@@ -1,0 +1,71 @@
+package git
+
+import (
+	"context"
+	"testing"
+)
+
+func TestParseVersion(t *testing.T) {
+	tests := []struct {
+		in   string
+		want Version
+	}{
+		{"git version 2.54.0.windows.1\n", Version{2, 54, 0, "2.54.0.windows.1"}},
+		{"git version 2.39.3 (Apple Git-146)", Version{2, 39, 3, "2.39.3"}},
+		{"git version 2.40.0", Version{2, 40, 0, "2.40.0"}},
+		{"git version 2.45", Version{2, 45, 0, "2.45"}},
+		{"git version 2.47.rc1", Version{2, 47, 0, "2.47.rc1"}},
+	}
+
+	for _, tt := range tests {
+		got, err := ParseVersion(tt.in)
+		if err != nil {
+			t.Errorf("ParseVersion(%q) error = %v", tt.in, err)
+
+			continue
+		}
+		if got != tt.want {
+			t.Errorf("ParseVersion(%q) = %+v, want %+v", tt.in, got, tt.want)
+		}
+	}
+}
+
+func TestParseVersionRejectsGarbage(t *testing.T) {
+	for _, in := range []string{"", "hg version 6.0", "git version", "git version x.y", "git version 2"} {
+		if _, err := ParseVersion(in); err == nil {
+			t.Errorf("ParseVersion(%q): verwachtte een fout", in)
+		}
+	}
+}
+
+func TestAtLeast(t *testing.T) {
+	tests := []struct {
+		v, other Version
+		want     bool
+	}{
+		{Version{Major: 2, Minor: 40}, MinimumVersion, true},
+		{Version{Major: 2, Minor: 54, Patch: 1}, MinimumVersion, true},
+		{Version{Major: 2, Minor: 39, Patch: 9}, MinimumVersion, false},
+		{Version{Major: 3}, MinimumVersion, true},
+		{Version{Major: 1, Minor: 99}, MinimumVersion, false},
+		{Version{Major: 2, Minor: 40, Patch: 1}, Version{Major: 2, Minor: 40, Patch: 2}, false},
+	}
+
+	for _, tt := range tests {
+		if got := tt.v.AtLeast(tt.other); got != tt.want {
+			t.Errorf("%+v.AtLeast(%+v) = %v, want %v", tt.v, tt.other, got, tt.want)
+		}
+	}
+}
+
+func TestVersionOfInstalledGit(t *testing.T) {
+	requireGit(t)
+
+	v, err := NewRunner().Version(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Major < 2 {
+		t.Errorf("Version() = %+v: onverwacht oud", v)
+	}
+}

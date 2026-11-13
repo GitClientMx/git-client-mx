@@ -1,0 +1,49 @@
+/**
+ * Foutcodes van de Go-services (internal/services/errors.go), plus `unknown` voor alles wat
+ * niet van een service komt, zoals een netwerkfout van de runtime.
+ */
+export type ErrorCode = 'invalid_argument' | 'git_not_found' | 'not_found' | 'not_repository' | 'git_failed' | 'cancelled' | 'internal' | 'unknown';
+
+const KNOWN_CODES: readonly ErrorCode[] = ['invalid_argument', 'git_not_found', 'not_found', 'not_repository', 'git_failed', 'cancelled', 'internal'];
+
+/**
+ * Een fout van de backend, met een code om op te reageren en het detail dat Go meegaf.
+ */
+export class AppError extends Error {
+
+  constructor(readonly code: ErrorCode, readonly detail: string, options?: ErrorOptions) {
+
+    super(detail === '' ? code : `${code}: ${detail}`, options);
+    this.name = 'AppError';
+  }
+}
+
+/**
+ * Zet een afgewezen aanroep om naar een AppError.
+ *
+ * Wails wijst af met een Error waarvan `cause` het JSON-object van de Go-fout is:
+ * `{ code, detail }`. Alles wat daar niet op lijkt, wordt `unknown`.
+ */
+export function toAppError(error: unknown): AppError {
+
+  if (error instanceof AppError) {
+    return error;
+  }
+
+  const cause: unknown = error instanceof Error ? error.cause : undefined;
+
+  if (isServiceError(cause)) {
+    const code = KNOWN_CODES.includes(cause.code as ErrorCode) ? (cause.code as ErrorCode) : 'unknown';
+
+    return new AppError(code, cause.detail ?? '', { cause: error });
+  }
+
+  const message = error instanceof Error ? error.message : String(error);
+
+  return new AppError('unknown', message, { cause: error });
+}
+
+function isServiceError(value: unknown): value is { code: string; detail?: string } {
+
+  return typeof value === 'object' && value !== null && typeof (value as { code?: unknown }).code === 'string';
+}

@@ -1,0 +1,35 @@
+version: "2"
+
+linters:
+  default: standard
+  enable:
+    # Fouten vergelijken met errors.Is/As: git-fouten zitten vaak verpakt.
+    - errorlint
+    - gocritic
+    - revive
+    - unparam
+    # Bij git-aanroepen hoort altijd een context, zodat ze te annuleren zijn.
+    - noctx
+  settings:
+    revive:
+      rules:
+        - name: exported
+        - name: package-comments
+        - name: var-naming
+        - name: error-strings
+        - name: receiver-naming
+  exclusions:
+    presets:
+      - std-error-handling
+    # In frontend/node_modules staan npm-pakketten met losse Go-bestanden (flatted).
+    paths:
+      - frontend
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - git-client-mx

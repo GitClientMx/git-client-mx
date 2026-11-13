@@ -1,0 +1,246 @@
+# git-client-mx — plan
+
+Een desktop-GUI om git-repositories te beheren: een Angular-frontend die draait in een
+Wails v3-venster, met een Go-backend die de geïnstalleerde `git` aanstuurt. Een ingebouwde
+MCP-server geeft Claude Code toegang tot dezelfde functies.
+
+## Stand van zaken
+
+| Mijlpaal | Status |
+|---|---|
+| M0 — Fundament | Klaar (13 nov. 2026) |
+| M1 — Wijzigingen en commit | Volgende |
+| M2 t/m M6 | Gepland |
+
+## Genomen beslissingen
+
+| Onderwerp | Keuze | Waarom |
+|---|---|---|
+| Git-backend | `git` CLI vanuit Go, output in porcelain/`-z`-formaten parsen | Volledige feature-set (rebase, worktrees, LFS); credentials, hooks en config gedragen zich precies als in de terminal. |
+| Desktop-shell | Wails v3 (`github.com/wailsapp/wails/v3` v3.1.0, 1 nov. 2026) | Meerdere vensters (bijv. aparte diff- of merge-vensters), nettere gegenereerde bindings, systray. |
+| Frontend | Angular 22: standalone, zoneless, signals, `OnPush`, strict TypeScript | Huidige Angular-standaard; signals passen goed bij events die van buiten Angular komen. |
+| UI-basis | Angular CDK + Angular Aria (`@angular/aria`) + eigen SCSS-design | Zie toelichting hieronder. |
+| MVP-scope | Status, stagen, diff, commit, historie met graph, branches + sync, hunk/regel-staging, merge-conflicten | — |
+| Claude Code | Ingebouwde MCP-server (M6) op dezelfde servicelaag als de GUI | Claude Code ziet wat de GUI ziet, en acties lopen via dezelfde validatie en bevestiging. |
+| Minimale git | 2.40 | Ingebouwd in M0 (`git.MinimumVersion`); oudere versies krijgen een melding. |
+
+### Over Radix
+
+Radix Primitives is een React-bibliotheek en is niet bruikbaar in Angular zonder React mee
+te bundelen. Hetzelfde idee (headless, toegankelijke primitives, eigen styling) bestaat in
+Angular als:
+
+- **Angular Aria** (`@angular/aria`, 22.2.7): officieel, van het Angular-team. Headless
+  patronen zoals listbox, tree, menu, tabs, toolbar en grid. Dit is de standaardkeuze; de
+  eerste echte inzet is de bestandenlijst in M1.
+- **Angular CDK**: virtual scroll, overlay, dialog, drag-drop, clipboard, a11y-utilities.
+- **ng-primitives** (0.131.x): community-bibliotheek die expliciet op Radix lijkt. Alleen
+  inzetten als Aria/CDK iets mist.
+
+## Architectuur
+
+```
+┌──────────────────────── Wails v3-venster ────────────────────────┐
+│  Angular 22                                                      │
+│   features/ (changes, diff, history, branches, sync, conflicts)  │
+│   core/state   — stores met signals                              │
+│   core/wails   — Backend: wrapper om bindings + events           │
+└──────────────┬──────────────────────────────▲────────────────────┘
+               │ bindings (aanroepen)         │ events (repo:changed,
+               ▼                              │ progress, askpass)
+┌──────────────────────── Go-backend ──────────┴───────────────────┐
+│  internal/desktop   — wat Wails nodig heeft (dialogen, vensters) │
+│  internal/mcp       — MCP-server voor Claude Code (M6)           │
+│  internal/services  — de API: validatie, DTO's, foutcodes        │
+│  internal/repo      — repo-sessie, cache, file-watcher (M1)      │
+│  internal/git       — runner, parsers, patch-builder, graph      │
+└──────────────┬───────────────────────────────────────────────────┘
+               ▼
+           git.exe (gebruikers-installatie, ≥ 2.40)
+```
+
+`internal/services` en alles daaronder weten niets van Wails. Daardoor kunnen de Wails-bindings
+en de MCP-server dezelfde services aanroepen, en is alles met een gewone `go test` te testen.
+
+### Projectstructuur
+
+```
+git-client-mx/
+├─ main.go              # bootstrap: services registreren, venster openen
+├─ Taskfile.yml, build/ # wails3 build- en dev-configuratie
+├─ internal/
+│  ├─ git/              # weet niets van Wails; puur en goed testbaar
+│  ├─ services/         # API voor frontend en MCP
+│  ├─ desktop/          # Wails-specifiek: dialogen
+│  ├─ repo/             # (M1)
+│  ├─ mcp/              # (M6)
+│  └─ settings/         # (M1) recente repo's, voorkeuren (os.UserConfigDir)
+├─ frontend/            # Angular 22-workspace
+│  ├─ bindings/         # gegenereerd door wails3, niet met de hand wijzigen
+│  ├─ eslint-rules/     # de eigen opmaakregels (uit booking-mx)
+│  └─ src/app/{core,shared,features,testing}
+└─ docs/
+```
+
+### Go-backend
+
+- **Runner** (`internal/git`): `exec.CommandContext` met losse argumenten, nooit via een
+  shell. Elke aanroep krijgt een `context` zodat lange acties (fetch, push, grote log) te
+  annuleren zijn; de services nemen die context als eerste parameter, en Wails koppelt hem
+  aan een annuleerbare promise in de frontend.
+  - Vaste opties: `-c core.quotepath=false`, `-c color.ui=false`, `GIT_TERMINAL_PROMPT=0`
+    (anders hangt git op een prompt die niemand ziet), `GIT_EDITOR=true`, en
+    `--no-optional-locks` voor leesacties (`Runner.Read`) zodat we de terminal van de
+    gebruiker niet blokkeren.
+  - Windows: git starten met `CREATE_NO_WINDOW`, anders flitst er bij elke aanroep een
+    consolevenster.
+- **Foutcodes**: services geven een `services.Error{code, detail}`; Wails zet die als `cause`
+  in de afgewezen promise, de frontend maakt er een `AppError` van en vertaalt de code naar
+  een Nederlandse melding.
+- **Parsers**: `status --porcelain=v2 -z`, `log` met een eigen format en `%x00`/`%x1e` als
+  scheidingstekens, `for-each-ref --format`, unified diff naar hunks en regels,
+  `ls-files -u` voor conflicten.
+- **Graph**: lanes worden in Go berekend uit `log --topo-order` met parents. De frontend
+  krijgt per rij kant-en-klare lane-informatie en tekent alleen. Resultaat per repo-staat
+  cachen en in pagina's uitserveren.
+- **Patch-builder** (voor hunk/regel-staging): bouwt uit een selectie van regels een
+  geldige patch met herberekende hunk-headers en past die toe met `git apply --cached`
+  (unstagen met `-R`, discarden zonder `--cached`).
+- **Watcher**: `fsnotify` op `.git` (`HEAD`, `index`, `refs/`, `MERGE_HEAD`,
+  `rebase-merge/`) en de werkmap, met debounce; daarna een `repo:changed`-event. Extra
+  refresh bij focus van het venster als vangnet.
+- **Credentials**: HTTPS gaat via Git Credential Manager (zit in Git for Windows), SSH via
+  ssh-agent. Als vangnet een `GIT_ASKPASS`-helper: de app-binary zelf, gestart met een
+  speciale vlag, die de vraag via de app als dialoog aan de gebruiker toont.
+
+### Frontend
+
+- `core/wails/backend.ts`: de enige plek die gegenereerde bindings en `@wailsio/runtime`
+  importeert. Stores en components praten met `Backend`, nooit direct met bindings; tests
+  vervangen hem door `createFakeBackend()` uit `src/app/testing`.
+- `core/state`: stores met signals (nu `SystemStore` en `RepositoryStore`; later status,
+  branches, lopende operatie). Verversen op `repo:changed`.
+- Hash-routing (`#/changes`): bij herladen vraagt de webview altijd `index.html` op.
+- Lijsten (status, historie, diff-regels) altijd via CDK virtual scroll.
+- Design tokens als Sass-maps in `src/styles/_tokens.scss`, uitgegeven als CSS custom
+  properties; licht, donker of systeem, compacte IDE-achtige dichtheid, volledig bedienbaar
+  met toetsenbord.
+
+### Beveiliging
+
+De bindings geven JavaScript in het venster feitelijk toegang tot git op de schijf van de
+gebruiker. Een XSS-lek is daarmee meteen ernstig.
+
+- Repo-inhoud (commit-messages, bestandsnamen, diffs) nooit via `innerHTML` of
+  `bypassSecurityTrust*`; alleen via Angular-templates.
+- Strikte CSP in `index.html` (alleen `'self'`; `style-src 'unsafe-inline'` voor Angular).
+  Daarom staat `inlineCritical` uit in de productiebuild: die zet een `onload`-handler op de
+  stylesheet-link.
+- Argument-injectie voorkomen: gebruikersinvoer (branch-, remote-, padnamen) altijd na
+  `--end-of-options` of `--`, en refnamen valideren met `git check-ref-format`.
+- Services valideren hun invoer in Go; de frontend is geen vertrouwde partij (zie
+  `RepositoryService.Open`: alleen absolute paden).
+
+## Mijlpalen
+
+Elke mijlpaal levert een werkende, bruikbare app op.
+
+### M0 — Fundament ✅
+
+Opgeleverd:
+- Wails v3.1.0-project met Angular 22-workspace in `frontend/`; Taskfiles draaien op
+  `ng serve` (dev, poort 9245) en `ng build` (embed vanuit `frontend/dist`). iOS, Android en
+  de Docker-server-image uit de template zijn verwijderd.
+- `internal/git`: runner (zie hierboven), versie-detectie, werkmap en HEAD bepalen
+  (branch, detached, nog geen commits).
+- Services: `SystemService.GitInfo`, `RepositoryService.Open`, `DialogService.ChooseDirectory`.
+- App-shell: zijbalk met repository en weergaven, versleepbare splitter (ook met toetsenbord),
+  statusbalk, thema licht/donker/systeem, startscherm. Weergaven zijn nog placeholders.
+- Tooling: ESLint met `angular-eslint` en de huisregels (geen Prettier), `golangci-lint` v2,
+  Vitest. `wails3 task test` en `wails3 task lint`.
+- Tests: 21 Go-tests (met echte git in tijdelijke repo's, geïsoleerd van de config van de
+  ontwikkelaar) en 22 Vitest-tests.
+
+Bevindingen:
+- `wails3 dev` met `ng serve` werkt, inclusief live reload door de proxy van Wails heen.
+- **Server-modus** (`wails3 task run:server`) serveert de app op http://localhost:8080 met
+  werkende bindings in een gewone browser. Dat is de route voor E2E-tests met Playwright.
+  Native dialogen werken daar niet ("file dialogs not available in server mode"), dus voor E2E
+  is een manier nodig om een repo op pad te openen (recente repo's in M1).
+- Gebruik geen `./...` voor Go-commando's: `frontend/node_modules` bevat npm-pakketten met
+  losse Go-bestanden. De Taskfile gebruikt `./internal/...`.
+- `wails3 task common:update:build-assets` zet `build/ios` terug; daarna weer verwijderen.
+- `npm audit`: 10 meldingen (moderate), allemaal `minimatch` in de ESLint-toolchain. Alleen
+  voor ontwikkeling, niet in de gebouwde app.
+
+### M1 — Wijzigingen en commit
+- Recente repo's (`internal/settings`), ook als manier om zonder dialoog te openen.
+- Status (staged/unstaged/untracked/conflicted), stagen en unstagen per bestand, wijzigingen
+  weggooien (met bevestiging). Bestandenlijst met Angular Aria (listbox of tree).
+- Diff-viewer: unified en side-by-side, staged versus werkmap, binaire bestanden en
+  hernoemingen.
+- Commit met message-editor (onderwerpregel-lengte, body), amend.
+- Watcher en auto-refresh via een `repo:changed`-event.
+
+### M2 — Historie
+- Log met commit-graph, virtueel gescrold en gepagineerd.
+- Commit-details: metadata, gewijzigde bestanden, diff per bestand.
+- Filteren op tekst, auteur en pad.
+
+### M3 — Branches en sync
+- Lokale en remote branches, tags (alleen tonen), ahead/behind.
+- Checkout, aanmaken, hernoemen, verwijderen (met waarschuwing bij unmerged).
+- Fetch, pull (merge of rebase volgens config), push met voortgang uit `--progress` en
+  een annuleerknop.
+- Credential-flow inclusief askpass-vangnet.
+
+### M4 — Hunk- en regel-staging
+- Hunks en losse regels selecteren in de diff-viewer en stagen, unstagen of weggooien.
+- Patch-builder met uitgebreide tests (randgevallen: geen newline op einde, CRLF,
+  hernoemde bestanden, nieuwe bestanden).
+
+### M5 — Merge en conflicten
+- Merge en niet-interactieve rebase starten; continue, abort en skip.
+- Conflictenlijst en per bestand: ours, theirs, of handmatig oplossen in een 3-way
+  weergave; markeren als opgelost.
+- Duidelijke statusbalk zolang een merge of rebase bezig is.
+
+### M6 — Ingebouwde MCP-server voor Claude Code
+Kan naar voren: het leesdeel heeft alleen M1 en M2 nodig.
+
+- **Transport**: Streamable HTTP op `127.0.0.1`, in de draaiende app, met de officiële Go
+  SDK (`github.com/modelcontextprotocol/go-sdk`). Dan ziet Claude Code ook wat de GUI open
+  en geselecteerd heeft. Bearer-token in de config-map van de app, en een controle op
+  `Host`/`Origin` tegen DNS-rebinding. Instellen met `claude mcp add --transport http`.
+- **Leestools**, standaard aan: open en recente repo's, status, diff (werkmap, staged, per
+  commit), log en commit-details, branches en remotes, en de huidige selectie in de GUI
+  (repo, bestand, commit, geselecteerde regels).
+- **GUI-tools**: iets tonen in de app, zoals een diff openen of een commit selecteren.
+- **Acties** (stagen, committen, branch wisselen of maken, fetch): standaard uit, aan te zetten
+  in de instellingen. Elke actie vraagt bevestiging in de app en komt in een auditlog.
+  Hetzelfde patroon als bij Docker Swarm MX.
+- Alle tools roepen `internal/services` aan, dus dezelfde validatie en foutcodes als de GUI.
+
+### Na de MVP
+Interactieve rebase, cherry-pick, revert, reset, stash, tags beheren, blame,
+bestandshistorie, worktrees, submodules, meerdere repo's in tabs of vensters,
+commit-signing, auto-update.
+
+## Testen
+
+- **Go**: table-driven parsertests met vaste fixtures; integratietests die met echte
+  `git` een repo in `t.TempDir()` opbouwen (conflicten, hernoemingen, binaire bestanden,
+  unicode-paden, CRLF). `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM` en
+  `GIT_CEILING_DIRECTORIES` houden de config van de ontwikkelaar buiten de test.
+- **Angular**: Vitest voor stores en components, met `createFakeBackend()`.
+- **End-to-end**: Playwright tegen de server-modus (zie bevindingen M0), zodra repo's
+  zonder native dialoog te openen zijn.
+
+## Nog open
+
+1. **Diff- en merge-editor**: eigen renderer met virtual scroll (beste voor
+   regel-selectie bij staging), CodeMirror 6 (heeft een merge-view), of Monaco (zwaar,
+   VS Code-gevoel). Beslissen vóór M1.
+2. **Platforms**: alleen Windows, of ook macOS en Linux? Bepaalt de CI-matrix.
+3. **Distributie**: installer (NSIS/MSIX), code-signing, auto-update.
+4. **App-icoon**: nu het standaard Wails-icoon (`build/appicon.png`).

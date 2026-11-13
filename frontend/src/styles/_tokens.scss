@@ -1,0 +1,61 @@
+// Design tokens. Ze worden in _themes.scss als CSS custom properties uitgegeven, zodat
+// componenten `var(--color-bg)` gebruiken en het thema tijdens het draaien kan wisselen.
+
+$light: (
+  bg: #ffffff,
+  bg-subtle: #f4f5f7,
+  bg-sunken: #eceef1,
+  bg-hover: #e6e8ec,
+  bg-selected: #dce7fb,
+  border: #d9dce1,
+  text: #1f2328,
+  text-muted: #636b76,
+  accent: #2f6fde,
+  accent-text: #ffffff,
+  danger: #c9372c,
+  warning: #9a6700,
+  success: #1a7f37,
+  focus: #2f6fde,
+);
+
+$dark: (
+  bg: #18191c,
+  bg-subtle: #1f2024,
+  bg-sunken: #141517,
+  bg-hover: #2a2c31,
+  bg-selected: #233554,
+  border: #2f3136,
+  text: #e3e5e8,
+  text-muted: #959ba5,
+  accent: #5a8ff0,
+  accent-text: #0d1117,
+  danger: #f0705f,
+  warning: #d9a53a,
+  success: #4cc36e,
+  focus: #7aa5f5,
+);
+
+// Compact, zoals een IDE: een raster van 4px.
+$space: (
+  1: 4px,
+  2: 8px,
+  3: 12px,
+  4: 16px,
+  6: 24px,
+  8: 32px,
+);
+
+$font-size: (
+  sm: 12px,
+  md: 13px,
+  lg: 15px,
+  xl: 20px,
+);
+
+$radius: (
+  sm: 4px,
+  md: 6px,
+);
+
+$font-sans: system-ui, 'Segoe UI', -apple-system, 'Helvetica Neue', Arial, sans-serif;
+$font-mono: 'Cascadia Mono', 'JetBrains Mono', Consolas, 'SF Mono', Menlo, monospace;

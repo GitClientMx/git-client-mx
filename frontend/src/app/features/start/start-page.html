@@ -1,0 +1,37 @@
+<section class="start">
+  <h1 class="start__title">Git Client MX</h1>
+  <p class="start__lead">Open een map in een git-werkmap om te beginnen.</p>
+
+  <button
+    type="button"
+    class="button button--primary button--large"
+    [disabled]="!system.gitUsable() || repository.opening()"
+    (click)="open()"
+  >
+    {{ repository.opening() ? 'Openen…' : 'Repository openen…' }}
+  </button>
+
+  @if (openProblem(); as problem) {
+    <div class="start__message start__message--error" role="alert">
+      <p>{{ problem }}</p>
+      @if (repository.error()?.detail; as detail) {
+        <p class="start__detail mono selectable">{{ detail }}</p>
+      }
+    </div>
+  }
+
+  <dl class="start__facts">
+    <dt>Git</dt>
+    <dd>
+      @if (gitProblem(); as problem) {
+        <span class="start__warning">{{ problem }}</span>
+        <button type="button" class="button" (click)="system.load()">Opnieuw zoeken</button>
+      } @else if (system.gitInfo(); as info) {
+        <span class="mono selectable">{{ info.version }}</span>
+        <span class="start__path mono selectable" [title]="info.path">{{ info.path }}</span>
+      } @else {
+        <span class="start__muted">Zoeken…</span>
+      }
+    </dd>
+  </dl>
+</section>

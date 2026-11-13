@@ -1,0 +1,82 @@
+package git
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+	"time"
+)
+
+func TestBinaryReportsMissingGit(t *testing.T) {
+	r := &Runner{lookPath: func(string) (string, error) { return "", errors.New("not found") }}
+
+	if _, err := r.Binary(); !errors.Is(err, ErrGitNotFound) {
+		t.Fatalf("Binary() error = %v, want ErrGitNotFound", err)
+	}
+	if _, err := r.Run(context.Background(), "", "version"); !errors.Is(err, ErrGitNotFound) {
+		t.Fatalf("Run() error = %v, want ErrGitNotFound", err)
+	}
+}
+
+func TestBinaryRemembersOnlyAFoundPath(t *testing.T) {
+	calls := 0
+	r := &Runner{lookPath: func(string) (string, error) {
+		calls++
+		if calls == 1 {
+			return "", errors.New("not found")
+		}
+
+		return "/usr/bin/git", nil
+	}}
+
+	if _, err := r.Binary(); err == nil {
+		t.Fatal("eerste aanroep: verwachtte een fout")
+	}
+	for range 2 {
+		if path, err := r.Binary(); err != nil || path != "/usr/bin/git" {
+			t.Fatalf("Binary() = %q, %v", path, err)
+		}
+	}
+	if calls != 2 {
+		t.Fatalf("lookPath %d keer aangeroepen, want 2", calls)
+	}
+}
+
+func TestRunReturnsGitError(t *testing.T) {
+	dir := newRepo(t)
+
+	_, err := NewRunner().Read(context.Background(), dir, "rev-parse", "--verify", "--quiet", "bestaat-niet")
+
+	var gitErr *Error
+	if !errors.As(err, &gitErr) {
+		t.Fatalf("error = %v (%T), want *Error", err, err)
+	}
+	if gitErr.ExitCode != 1 {
+		t.Errorf("ExitCode = %d, want 1", gitErr.ExitCode)
+	}
+	if !slices.Equal(gitErr.Args, []string{"rev-parse", "--verify", "--quiet", "bestaat-niet"}) {
+		t.Errorf("Args = %v: de vaste opties horen er niet in te staan", gitErr.Args)
+	}
+}
+
+func TestRunHonoursCancellation(t *testing.T) {
+	requireGit(t)
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Nanosecond)
+	defer cancel()
+	time.Sleep(time.Millisecond)
+
+	if _, err := NewRunner().Run(ctx, "", "version"); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("error = %v, want context.DeadlineExceeded", err)
+	}
+}
+
+func TestBaseArgs(t *testing.T) {
+	if got := baseArgs(false); slices.Contains(got, "--no-optional-locks") {
+		t.Errorf("baseArgs(false) = %v: hoort geen --no-optional-locks te bevatten", got)
+	}
+	if got := baseArgs(true); !slices.Contains(got, "--no-optional-locks") {
+		t.Errorf("baseArgs(true) = %v: mist --no-optional-locks", got)
+	}
+}

@@ -1,0 +1,54 @@
+<aside class="sidebar">
+  <div class="sidebar__repository">
+    @if (repository.repository(); as repo) {
+      <div class="sidebar__name" [title]="repo.root">{{ repo.name }}</div>
+      <div class="sidebar__head">{{ head() }}</div>
+    } @else {
+      <div class="sidebar__name sidebar__name--empty">Geen repository</div>
+    }
+
+    <div class="sidebar__actions">
+      <button type="button" class="button" [disabled]="!system.gitUsable() || repository.opening()" (click)="open()">Openen…</button>
+      @if (repository.isOpen()) {
+        <button type="button" class="button" (click)="close()">Sluiten</button>
+      }
+    </div>
+  </div>
+
+  <nav class="sidebar__nav" aria-label="Weergaven">
+    @for (view of views; track view.path) {
+      @if (repository.isOpen()) {
+        <a class="sidebar__link" [routerLink]="view.path" routerLinkActive="sidebar__link--active" ariaCurrentWhenActive="page">{{ view.label }}</a>
+      } @else {
+        <span class="sidebar__link sidebar__link--disabled" aria-disabled="true">{{ view.label }}</span>
+      }
+    }
+  </nav>
+
+  <div class="sidebar__footer">
+    <button type="button" class="button" (click)="theme.cycle()" [attr.aria-label]="'Thema: ' + themeLabel() + '. Klik om te wisselen.'">
+      Thema: {{ themeLabel() }}
+    </button>
+  </div>
+</aside>
+
+<div appSplitter class="splitter" [(size)]="sidebarWidth" [min]="180" [max]="480" aria-label="Breedte van de zijbalk"></div>
+
+<main class="content">
+  <router-outlet />
+</main>
+
+<footer class="statusbar">
+  <span class="statusbar__item">
+    @if (system.gitInfo(); as info) {
+      git {{ info.version }}
+    } @else if (system.error()) {
+      <span class="statusbar__warning">git niet gevonden</span>
+    }
+  </span>
+
+  @if (repository.repository(); as repo) {
+    <span class="statusbar__item statusbar__item--grow mono selectable" [title]="repo.root">{{ repo.root }}</span>
+    <span class="statusbar__item">{{ head() }}</span>
+  }
+</footer>

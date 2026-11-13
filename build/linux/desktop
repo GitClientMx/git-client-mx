@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=Git Client MX
+Comment=Desktop-GUI voor git
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/git-client-mx %u
+Terminal=false
+Type=Application
+Icon=git-client-mx
+Categories=Utility;
+StartupWMClass=git-client-mx
+
+ 

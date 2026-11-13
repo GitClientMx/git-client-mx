@@ -1,0 +1,35 @@
+@use 'tokens';
+
+// Zet een Sass-map om in custom properties met een prefix: (bg: #fff) wordt --color-bg.
+@mixin custom-properties($prefix, $values) {
+  @each $name, $value in $values {
+    --#{$prefix}-#{$name}: #{$value};
+  }
+}
+
+:root {
+  @include custom-properties('color', tokens.$light);
+  @include custom-properties('space', tokens.$space);
+  @include custom-properties('font-size', tokens.$font-size);
+  @include custom-properties('radius', tokens.$radius);
+
+  --font-sans: #{tokens.$font-sans};
+  --font-mono: #{tokens.$font-mono};
+
+  color-scheme: light;
+}
+
+// Het systeemthema geldt, tenzij de gebruiker in de app expliciet licht heeft gekozen.
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    @include custom-properties('color', tokens.$dark);
+
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme='dark'] {
+  @include custom-properties('color', tokens.$dark);
+
+  color-scheme: dark;
+}
