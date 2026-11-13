@@ -1,12 +1,13 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, Repository } from '../wails/backend';
+import { Backend, Head, RecentRepository, Repository } from '../wails/backend';
 
 const APP_TITLE = 'Git Client MX';
 
 /**
- * De geopende repository. Voor nu één tegelijk; meerdere tabs of vensters komen na de MVP.
+ * De geopende repository en de recente lijst. Voor nu één repository tegelijk; meerdere tabs
+ * of vensters komen na de MVP.
  */
 @Injectable({ providedIn: 'root' })
 export class RepositoryStore {
@@ -16,6 +17,7 @@ export class RepositoryStore {
   private readonly repositoryState = signal<Repository | null>(null);
   private readonly openingState = signal(false);
   private readonly errorState = signal<AppError | null>(null);
+  private readonly recentState = signal<RecentRepository[]>([]);
 
   /** De geopende repository, of `null`. */
   readonly repository = this.repositoryState.asReadonly();
@@ -25,6 +27,8 @@ export class RepositoryStore {
   readonly error = this.errorState.asReadonly();
   /** Of er een repository open is. */
   readonly isOpen = computed(() => this.repositoryState() !== null);
+  /** De recente repositories, de laatst geopende eerst. */
+  readonly recent = this.recentState.asReadonly();
 
   /**
    * Laat de gebruiker een map kiezen en opent die.
@@ -71,15 +75,53 @@ export class RepositoryStore {
       return false;
     } finally {
       this.openingState.set(false);
+      void this.loadRecent();
     }
   }
 
   /** Sluit de repository. */
   async close(): Promise<void> {
 
+    const repository = this.repositoryState();
+
     this.repositoryState.set(null);
     this.errorState.set(null);
+
+    if (repository !== null) {
+      try {
+        await this.backend.closeRepository(repository.root);
+      } catch {
+        // Ook als de backend niet meer weet dat hij open was: hier is hij dicht.
+      }
+    }
+
     await this.updateWindowTitle(null);
+  }
+
+  /** Werkt HEAD bij, bijvoorbeeld na een commit of een nieuwe status. */
+  updateHead(head: Head): void {
+
+    this.repositoryState.update((repository) => (repository === null ? null : { ...repository, head }));
+  }
+
+  /** Laadt de recente repositories (opnieuw). */
+  async loadRecent(): Promise<void> {
+
+    try {
+      this.recentState.set(await this.backend.recentRepositories());
+    } catch {
+      // Zonder recente lijst werkt de app gewoon; de lijst blijft dan zoals hij was.
+    }
+  }
+
+  /** Haalt een repository uit de recente lijst. */
+  async forgetRecent(path: string): Promise<void> {
+
+    try {
+      await this.backend.forgetRecentRepository(path);
+    } finally {
+      await this.loadRecent();
+    }
   }
 
   private async updateWindowTitle(repository: Repository | null): Promise<void> {

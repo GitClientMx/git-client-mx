@@ -1,11 +1,35 @@
 import { Injectable } from '@angular/core';
+import { RepoChanged } from '@bindings/events';
 import { DialogService } from '@bindings/git-client-mx/internal/desktop';
-import { GitInfo, Repository, RepositoryService, SystemService } from '@bindings/git-client-mx/internal/services';
-import { Window } from '@wailsio/runtime';
+import {
+  ChangesService,
+  CommitService,
+  DiffArea,
+  FileDiff,
+  GitInfo,
+  Head,
+  RecentRepository,
+  Repository,
+  RepositoryService,
+  Status,
+  SystemService,
+} from '@bindings/git-client-mx/internal/services';
+import { Events, Window } from '@wailsio/runtime';
 
 import { toAppError } from './app-error';
 
-export type { GitInfo, Head, Repository } from '@bindings/git-client-mx/internal/services';
+export type {
+  DiffLine,
+  FileDiff,
+  FileStatus,
+  GitInfo,
+  Head,
+  Hunk,
+  RecentRepository,
+  Repository,
+  Status,
+} from '@bindings/git-client-mx/internal/services';
+export { ChangeKind, ConflictKind, DiffArea, LineKind } from '@bindings/git-client-mx/internal/services';
 
 /**
  * De enige toegang tot de Go-backend. Components en stores praten met deze service, nooit
@@ -27,6 +51,66 @@ export class Backend {
     return call(() => RepositoryService.Open(path));
   }
 
+  /** Sluit de repository en stopt met volgen. */
+  closeRepository(root: string): Promise<void> {
+
+    return call(() => RepositoryService.Close(root));
+  }
+
+  /** De recente repositories, de laatst geopende eerst. */
+  recentRepositories(): Promise<RecentRepository[]> {
+
+    return call(() => RepositoryService.Recent());
+  }
+
+  /** Haalt een repository uit de recente lijst. */
+  forgetRecentRepository(path: string): Promise<void> {
+
+    return call(() => RepositoryService.ForgetRecent(path));
+  }
+
+  /** De status van de werkmap. */
+  status(root: string): Promise<Status> {
+
+    return call(() => ChangesService.Status(root));
+  }
+
+  /** Zet wijzigingen in de index. */
+  stage(root: string, paths: string[]): Promise<void> {
+
+    return call(() => ChangesService.Stage(root, paths));
+  }
+
+  /** Haalt wijzigingen uit de index. */
+  unstage(root: string, paths: string[]): Promise<void> {
+
+    return call(() => ChangesService.Unstage(root, paths));
+  }
+
+  /** Gooit ongestagede wijzigingen weg; de huidige inhoud gaat naar de prullenbak. */
+  discard(root: string, paths: string[]): Promise<void> {
+
+    return call(() => ChangesService.Discard(root, paths));
+  }
+
+  /** De diff van één bestand. */
+  diff(root: string, path: string, origPath: string, area: DiffArea): Promise<FileDiff> {
+
+    return call(() => ChangesService.Diff(root, path, origPath, area));
+  }
+
+  /** Maakt een commit (of past de laatste aan) en geeft de nieuwe HEAD. */
+  commit(root: string, message: string, amend: boolean): Promise<Head> {
+
+    return call(() => CommitService.Commit(root, message, amend));
+  }
+
+  /** Het bericht van de laatste commit; leeg zonder commits. */
+  lastCommitMessage(root: string): Promise<string> {
+
+    return call(() => CommitService.LastMessage(root));
+  }
+
   /** Toont de mapkiezer; `null` als de gebruiker annuleert. */
   async chooseDirectory(title: string): Promise<string | null> {
 
@@ -39,6 +123,16 @@ export class Backend {
   setWindowTitle(title: string): Promise<void> {
 
     return call(() => Window.SetTitle(title));
+  }
+
+  /**
+   * Roept `handler` aan als de git-metadata van een geopende repository verandert.
+   *
+   * @returns een functie die het luisteren stopt.
+   */
+  onRepositoryChanged(handler: (root: string) => void): () => void {
+
+    return Events.On(RepoChanged, (event) => handler(event.data));
   }
 }
 

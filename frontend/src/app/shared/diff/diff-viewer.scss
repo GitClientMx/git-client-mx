@@ -1,0 +1,94 @@
+// Breedte van een regelnummer en het +/- ervoor; samen met --diff-columns (langste regel in
+// tekens, gezet door de component) bepaalt dat de breedte van elke rij.
+$number-width: 6ch;
+$marker-width: 2ch;
+$gutter: $number-width * 2 + $marker-width;
+
+:host {
+  display: block;
+  height: 100%;
+
+  --diff-row-height: 20px;
+}
+
+.diff {
+  height: 100%;
+  font-size: var(--font-size-sm);
+  line-height: var(--diff-row-height);
+  tab-size: 4;
+
+  &__row {
+    height: var(--diff-row-height);
+    // Elke rij even breed als de langste regel, zodat horizontaal scrollen niet verspringt.
+    min-width: 100%;
+    width: calc(var(--diff-columns) * 1ch + #{$gutter} + 4ch);
+  }
+
+  &--split &__row {
+    width: calc(2 * (var(--diff-columns) * 1ch + #{$number-width + $marker-width} + 2ch));
+  }
+
+  &__hunk {
+    height: 100%;
+    padding: 0 var(--space-2);
+    background: var(--color-diff-hunk-bg);
+    color: var(--color-text-muted);
+    white-space: pre;
+  }
+
+  &__line,
+  &__cell {
+    display: flex;
+    height: 100%;
+    white-space: pre;
+  }
+
+  &__pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    height: 100%;
+  }
+
+  &__cell + &__cell {
+    border-left: 1px solid var(--color-border);
+  }
+
+  &__number {
+    flex: none;
+    width: $number-width;
+    padding-right: 1ch;
+    color: var(--color-text-muted);
+    text-align: right;
+    user-select: none;
+  }
+
+  &__marker {
+    flex: none;
+    width: $marker-width;
+    padding-left: 0.5ch;
+    color: var(--color-text-muted);
+    user-select: none;
+  }
+
+  &__content {
+    flex: none;
+  }
+
+  &__eof {
+    margin-left: 1ch;
+    color: var(--color-danger);
+    user-select: none;
+  }
+}
+
+.is-added {
+  background: var(--color-diff-added-bg);
+}
+
+.is-deleted {
+  background: var(--color-diff-deleted-bg);
+}
+
+.is-empty {
+  background: var(--color-bg-sunken);
+}

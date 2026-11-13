@@ -16,6 +16,9 @@ $light: (
   warning: #9a6700,
   success: #1a7f37,
   focus: #2f6fde,
+  diff-added-bg: #e6f6ea,
+  diff-deleted-bg: #fdebec,
+  diff-hunk-bg: #eef3fc,
 );
 
 $dark: (
@@ -33,6 +36,9 @@ $dark: (
   warning: #d9a53a,
   success: #4cc36e,
   focus: #7aa5f5,
+  diff-added-bg: #1b3326,
+  diff-deleted-bg: #3d2224,
+  diff-hunk-bg: #1f2a3d,
 );
 
 // Compact, zoals een IDE: een raster van 4px.

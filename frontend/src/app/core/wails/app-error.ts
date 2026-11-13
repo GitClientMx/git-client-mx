@@ -2,9 +2,33 @@
  * Foutcodes van de Go-services (internal/services/errors.go), plus `unknown` voor alles wat
  * niet van een service komt, zoals een netwerkfout van de runtime.
  */
-export type ErrorCode = 'invalid_argument' | 'git_not_found' | 'not_found' | 'not_repository' | 'git_failed' | 'cancelled' | 'internal' | 'unknown';
+export type ErrorCode =
+  | 'invalid_argument'
+  | 'git_not_found'
+  | 'not_found'
+  | 'not_repository'
+  | 'not_open'
+  | 'nothing_to_commit'
+  | 'git_failed'
+  | 'unsupported'
+  | 'aborted'
+  | 'cancelled'
+  | 'internal'
+  | 'unknown';
 
-const KNOWN_CODES: readonly ErrorCode[] = ['invalid_argument', 'git_not_found', 'not_found', 'not_repository', 'git_failed', 'cancelled', 'internal'];
+const KNOWN_CODES: readonly ErrorCode[] = [
+  'invalid_argument',
+  'git_not_found',
+  'not_found',
+  'not_repository',
+  'not_open',
+  'nothing_to_commit',
+  'git_failed',
+  'unsupported',
+  'aborted',
+  'cancelled',
+  'internal',
+];
 
 /**
  * Een fout van de backend, met een code om op te reageren en het detail dat Go meegaf.

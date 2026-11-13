@@ -20,6 +20,34 @@
     </div>
   }
 
+  @if (repository.recent().length > 0) {
+    <div class="recent">
+      <h2 class="recent__title">Recent</h2>
+      <ul class="recent__list">
+        @for (recent of repository.recent(); track recent.path) {
+          <li class="recent__item">
+            <button
+              type="button"
+              class="recent__open"
+              [disabled]="!recent.exists || !system.gitUsable() || repository.opening()"
+              [title]="recent.exists ? recent.path : recent.path + ' bestaat niet meer'"
+              (click)="openRecent(recent)"
+            >
+              <span class="recent__name">{{ recent.name }}</span>
+              <span class="recent__path mono">{{ recent.path }}</span>
+              @if (!recent.exists) {
+                <span class="recent__missing">bestaat niet meer</span>
+              } @else {
+                <span class="recent__date">{{ recent.openedAt | date: 'd MMM, HH:mm' }}</span>
+              }
+            </button>
+            <button type="button" class="recent__forget" title="Uit de lijst halen" [attr.aria-label]="recent.name + ' uit de lijst halen'" (click)="forget($event, recent)">×</button>
+          </li>
+        }
+      </ul>
+    </div>
+  }
+
   <dl class="start__facts">
     <dt>Git</dt>
     <dd>

@@ -1,0 +1,36 @@
+<cdk-virtual-scroll-viewport class="diff mono selectable" [itemSize]="rowHeight" [class.diff--split]="mode() === 'split'">
+  <div *cdkVirtualFor="let row of rows(); trackBy: trackRow" class="diff__row">
+    @switch (row.type) {
+      @case ('hunk') {
+        <div class="diff__hunk">{{ row.header }}</div>
+      }
+      @case ('line') {
+        <div class="diff__line" [class]="kindClass(row.kind)">
+          <span class="diff__number">{{ row.oldNumber || '' }}</span>
+          <span class="diff__number">{{ row.newNumber || '' }}</span>
+          <span class="diff__marker">{{ marker(row.kind) }}</span>
+          <span class="diff__content">{{ row.content }}</span>
+          @if (row.noNewline) {
+            <span class="diff__eof" title="Geen regeleinde aan het eind van het bestand">⊘</span>
+          }
+        </div>
+      }
+      @case ('pair') {
+        <div class="diff__pair">
+          @for (cell of [row.left, row.right]; track $index) {
+            <div class="diff__cell" [class]="kindClass(cell?.kind)" [class.is-empty]="cell === null">
+              @if (cell) {
+                <span class="diff__number">{{ cell.number || '' }}</span>
+                <span class="diff__marker">{{ marker(cell.kind) }}</span>
+                <span class="diff__content">{{ cell.content }}</span>
+                @if (cell.noNewline) {
+                  <span class="diff__eof" title="Geen regeleinde aan het eind van het bestand">⊘</span>
+                }
+              }
+            </div>
+          }
+        </div>
+      }
+    }
+  </div>
+</cdk-virtual-scroll-viewport>

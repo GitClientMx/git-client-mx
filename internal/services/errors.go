@@ -11,6 +11,7 @@ import (
 	"io/fs"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/trash"
 )
 
 // Foutcodes. Ze zijn stabiel: de frontend vertaalt ze naar een melding voor de gebruiker.
@@ -19,7 +20,11 @@ const (
 	CodeGitNotFound     = "git_not_found"
 	CodeNotFound        = "not_found"
 	CodeNotRepository   = "not_repository"
+	CodeNotOpen         = "not_open"
+	CodeNothingToCommit = "nothing_to_commit"
 	CodeGitFailed       = "git_failed"
+	CodeUnsupported     = "unsupported"
+	CodeAborted         = "aborted"
 	CodeCancelled       = "cancelled"
 	CodeInternal        = "internal"
 )
@@ -45,7 +50,7 @@ func invalidArgument(detail string) *Error {
 	return &Error{Code: CodeInvalidArgument, Detail: detail}
 }
 
-// toError zet een fout uit internal/git om naar een *Error voor de frontend.
+// toError zet een fout uit de lagen eronder om naar een *Error voor de frontend.
 func toError(err error) error {
 	if err == nil {
 		return nil
@@ -62,6 +67,12 @@ func toError(err error) error {
 		return &Error{Code: CodeGitNotFound}
 	case errors.Is(err, git.ErrNotRepository):
 		return &Error{Code: CodeNotRepository}
+	case errors.Is(err, git.ErrNothingToCommit):
+		return &Error{Code: CodeNothingToCommit}
+	case errors.Is(err, trash.ErrUnsupported):
+		return &Error{Code: CodeUnsupported, Detail: err.Error()}
+	case errors.Is(err, trash.ErrAborted):
+		return &Error{Code: CodeAborted}
 	case errors.Is(err, fs.ErrNotExist):
 		return &Error{Code: CodeNotFound, Detail: err.Error()}
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):

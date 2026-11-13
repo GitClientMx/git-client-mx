@@ -1,15 +1,19 @@
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { SystemStore } from '../../core/state/system-store';
+import { RecentRepository } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 
 /**
- * Het startscherm: een repository openen, en zien of git bruikbaar is.
+ * Het startscherm: een repository openen (via de mapkiezer of uit de recente lijst), en zien of
+ * git bruikbaar is.
  */
 @Component({
   selector: 'app-start-page',
+  imports: [DatePipe],
   templateUrl: './start-page.html',
   styleUrl: './start-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,10 +46,28 @@ export class StartPage {
     return error === null ? null : describeError(error);
   });
 
+  constructor() {
+
+    void this.repository.loadRecent();
+  }
+
   protected async open(): Promise<void> {
 
     if (await this.repository.chooseAndOpen()) {
       await this.router.navigate(['/changes']);
     }
+  }
+
+  protected async openRecent(recent: RecentRepository): Promise<void> {
+
+    if (await this.repository.open(recent.path)) {
+      await this.router.navigate(['/changes']);
+    }
+  }
+
+  protected forget(event: Event, recent: RecentRepository): void {
+
+    event.stopPropagation();
+    void this.repository.forgetRecent(recent.path);
   }
 }

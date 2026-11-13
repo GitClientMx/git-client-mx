@@ -1,0 +1,41 @@
+<form class="commit" (submit)="commit($event)">
+  <div class="commit__summary">
+    <input
+      class="commit__input"
+      type="text"
+      placeholder="Samenvatting (verplicht)"
+      aria-label="Samenvatting van de commit"
+      [value]="summary()"
+      (input)="onInput('summary', $event)"
+      (keydown)="onKeydown($event)"
+    />
+    <span class="commit__count" [class.is-warning]="length() > softLimit" [class.is-danger]="length() > hardLimit" [title]="countTitle">{{ length() }}</span>
+  </div>
+
+  <textarea
+    class="commit__input commit__description"
+    rows="3"
+    placeholder="Toelichting"
+    aria-label="Toelichting bij de commit"
+    [value]="description()"
+    (input)="onInput('description', $event)"
+    (keydown)="onKeydown($event)"
+  ></textarea>
+
+  <label class="commit__amend" [class.is-disabled]="!canAmend()">
+    <input type="checkbox" [checked]="amend()" [disabled]="!canAmend()" (change)="onAmendChange($event)" />
+    Laatste commit aanpassen (amend)
+  </label>
+
+  @if (errorMessage(); as message) {
+    <div class="commit__error" role="alert">
+      <p>{{ message }}</p>
+      @if (commits.error()?.detail; as detail) {
+        <p class="commit__detail mono selectable">{{ detail }}</p>
+      }
+      <button type="button" class="button button--small" (click)="commits.dismissError()">Sluiten</button>
+    </div>
+  }
+
+  <button type="submit" class="button button--primary commit__button" [disabled]="!canCommit()" title="Ctrl+Enter">{{ buttonLabel() }}</button>
+</form>

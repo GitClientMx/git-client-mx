@@ -10,7 +10,10 @@ import (
 
 	"git-client-mx/internal/desktop"
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/repo"
 	"git-client-mx/internal/services"
+	"git-client-mx/internal/settings"
+	"git-client-mx/internal/trash"
 )
 
 // De gebouwde Angular-app. `ng build` schrijft hem naar frontend/dist (zie angular.json).
@@ -18,15 +21,38 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
-func main() {
-	runner := git.NewRunner()
+// EventRepositoryChanged meldt dat de git-metadata van een geopende repository veranderd is.
+// De data is de root van die repository.
+const EventRepositoryChanged = "repo:changed"
 
-	app := application.New(application.Options{
+func init() {
+	// Geregistreerd, zodat de bindings er een getypeerd event voor maken.
+	application.RegisterEvent[string](EventRepositoryChanged)
+}
+
+func main() {
+	settingsPath, err := settings.DefaultPath()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	var app *application.App
+
+	runner := git.NewRunner()
+	workspace := services.NewWorkspace(runner)
+	// De watcher meldt pas iets na Open, en dan draait de app al.
+	watcher := repo.NewWatcher(func(root string) {
+		app.Event.Emit(EventRepositoryChanged, root)
+	}, repo.DefaultDebounce)
+
+	app = application.New(application.Options{
 		Name:        "Git Client MX",
 		Description: "Desktop-GUI voor git",
 		Services: []application.Service{
 			application.NewService(services.NewSystemService(runner)),
-			application.NewService(services.NewRepositoryService(runner)),
+			application.NewService(services.NewRepositoryService(workspace, settings.NewStore(settingsPath), watcher)),
+			application.NewService(services.NewChangesService(workspace, trash.Move)),
+			application.NewService(services.NewCommitService(workspace)),
 			application.NewService(&desktop.DialogService{}),
 		},
 		Assets: application.AssetOptions{
@@ -49,6 +75,8 @@ func main() {
 	})
 
 	if err := app.Run(); err != nil {
+		watcher.Stop()
 		log.Fatal(err)
 	}
+	watcher.Stop()
 }

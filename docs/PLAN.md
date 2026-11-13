@@ -9,8 +9,9 @@ MCP-server geeft Claude Code toegang tot dezelfde functies.
 | Mijlpaal | Status |
 |---|---|
 | M0 — Fundament | Klaar (13 nov. 2026) |
-| M1 — Wijzigingen en commit | Volgende |
-| M2 t/m M6 | Gepland |
+| M1 — Wijzigingen en commit | Klaar (13 nov. 2026) |
+| M2 — Historie | Volgende |
+| M3 t/m M6 | Gepland |
 
 ## Genomen beslissingen
 
@@ -23,6 +24,9 @@ MCP-server geeft Claude Code toegang tot dezelfde functies.
 | MVP-scope | Status, stagen, diff, commit, historie met graph, branches + sync, hunk/regel-staging, merge-conflicten | — |
 | Claude Code | Ingebouwde MCP-server (M6) op dezelfde servicelaag als de GUI | Claude Code ziet wat de GUI ziet, en acties lopen via dezelfde validatie en bevestiging. |
 | Minimale git | 2.40 | Ingebouwd in M0 (`git.MinimumVersion`); oudere versies krijgen een melding. |
+| Diff-viewer | Eigen renderer met CDK virtual scroll | Licht, en regel-selectie voor hunk-staging (M4) past er direct in. Syntax highlighting komt later met een losse highlighter. |
+| Bestandenlijst | Lijst, met schakelaar naar boom | Beide met Angular Aria (listbox en tree); de keuze wordt onthouden. |
+| Weggooien | Eerst naar de prullenbak, dan `git restore` | Een vergissing is terug te halen, zoals in GitHub Desktop. Lukt de prullenbak niet, dan verandert er niets. |
 
 ### Over Radix
 
@@ -72,9 +76,10 @@ git-client-mx/
 │  ├─ git/              # weet niets van Wails; puur en goed testbaar
 │  ├─ services/         # API voor frontend en MCP
 │  ├─ desktop/          # Wails-specifiek: dialogen
-│  ├─ repo/             # (M1)
-│  ├─ mcp/              # (M6)
-│  └─ settings/         # (M1) recente repo's, voorkeuren (os.UserConfigDir)
+│  ├─ repo/             # watcher op de git-metadata
+│  ├─ settings/         # recente repo's (os.UserConfigDir, of GIT_CLIENT_MX_SETTINGS)
+│  ├─ trash/            # prullenbak van het besturingssysteem (nu alleen Windows)
+│  └─ mcp/              # (M6)
 ├─ frontend/            # Angular 22-workspace
 │  ├─ bindings/         # gegenereerd door wails3, niet met de hand wijzigen
 │  ├─ eslint-rules/     # de eigen opmaakregels (uit booking-mx)
@@ -118,8 +123,9 @@ git-client-mx/
 - `core/wails/backend.ts`: de enige plek die gegenereerde bindings en `@wailsio/runtime`
   importeert. Stores en components praten met `Backend`, nooit direct met bindings; tests
   vervangen hem door `createFakeBackend()` uit `src/app/testing`.
-- `core/state`: stores met signals (nu `SystemStore` en `RepositoryStore`; later status,
-  branches, lopende operatie). Verversen op `repo:changed`.
+- `core/state`: stores met signals: `SystemStore`, `RepositoryStore` (open repo, recente
+  lijst), `ChangesStore` (status, selectie, diff, acties; ververst op `repo:changed` en bij
+  focus, en voegt gelijktijdige verversingen samen) en `CommitStore`.
 - Hash-routing (`#/changes`): bij herladen vraagt de webview altijd `index.html` op.
 - Lijsten (status, historie, diff-regels) altijd via CDK virtual scroll.
 - Design tokens als Sass-maps in `src/styles/_tokens.scss`, uitgegeven als CSS custom
@@ -173,14 +179,54 @@ Bevindingen:
 - `npm audit`: 10 meldingen (moderate), allemaal `minimatch` in de ESLint-toolchain. Alleen
   voor ontwikkeling, niet in de gebouwde app.
 
-### M1 — Wijzigingen en commit
-- Recente repo's (`internal/settings`), ook als manier om zonder dialoog te openen.
-- Status (staged/unstaged/untracked/conflicted), stagen en unstagen per bestand, wijzigingen
-  weggooien (met bevestiging). Bestandenlijst met Angular Aria (listbox of tree).
-- Diff-viewer: unified en side-by-side, staged versus werkmap, binaire bestanden en
-  hernoemingen.
-- Commit met message-editor (onderwerpregel-lengte, body), amend.
-- Watcher en auto-refresh via een `repo:changed`-event.
+### M1 — Wijzigingen en commit ✅
+
+Opgeleverd:
+- Recente repo's in `internal/settings` (`%APPDATA%\git-client-mx\settings.json`, max. 12),
+  op het startscherm te openen en te vergeten. `GIT_CLIENT_MX_SETTINGS` wijst een ander
+  bestand aan, voor tests en E2E.
+- `Workspace`: services werken alleen in een repository die via `Open` geopend is; paden uit
+  de frontend moeten lokaal zijn (`filepath.IsLocal`).
+- Status (`status --porcelain=v2 -z`), stagen, unstagen (ook op een branch zonder commits, en
+  bij een hernoeming gaat het oude pad automatisch mee), weggooien via de prullenbak, en
+  diffs voor werkmap, index en niet-gevolgde bestanden.
+- Paden gaan via stdin (`--pathspec-from-file`) en zijn altijd letterlijk
+  (`GIT_LITERAL_PATHSPECS=1`): geen grens aan de opdrachtregel, en een bestand dat `[ab].txt`
+  heet is geen patroon.
+- Commit en amend; "niets te committen" wordt vooraf bepaald met `git diff --cached --quiet`
+  in plaats van de (vertaalbare) melding van git te lezen.
+- Watcher (`internal/repo`) op `.git`, de gedeelde map en `refs/` met submappen; meldt
+  `repo:changed` na 250 ms rust. De frontend ververst daarop, en bij focus van het venster.
+- Frontend: wijzigingenpagina met conflicten, gestaged en wijzigingen (lijst of boom),
+  knoppen per regel en per groep, Enter staget/unstaget, Delete gooit weg na bevestiging (CDK
+  Dialog), diff onder elkaar of naast elkaar, commitpaneel met tekenteller en Ctrl+Enter.
+- Tests: 59 Go-tests (waarvan één alleen met `GIT_CLIENT_MX_TRASH_TEST=1`, omdat die de echte
+  prullenbak gebruikt) en 52 Vitest-tests. Handmatig doorgeklikt in server-modus met een
+  demo-repository: openen uit de recente lijst, selecteren, naast elkaar, stagen, boom,
+  hernoeming, weggooien-dialoog, commit, amend, en verversen na `git add` in de terminal.
+
+Bevindingen:
+- **Angular Aria-listbox in `follow`-modus** selecteert zelf het eerste item zolang er niets
+  gekozen is. Met meerdere lijsten en één gedeelde selectie pakken die elkaar de selectie
+  eindeloos af (NG0103). Oplossing: de listbox `readonly`, zodat Aria alleen navigeert, en de
+  selectie volgt de focus (`focusin`). `changes-page.spec.ts` vangt dit; de tree heeft het
+  probleem niet.
+- **fsnotify** kan (nog) niet recursief watchen via de publieke API. Bewerkingen in de werkmap
+  ziet de app daarom pas bij focus van het venster. Een eigen recursieve watcher met
+  `ReadDirectoryChangesW` kan later, als dat nodig blijkt.
+- **Prullenbak** werkt alleen op Windows (`SHFileOperationW` met `FOF_ALLOWUNDO`); past een
+  bestand er niet in, dan vraagt Windows eerst. Op andere platforms mislukt weggooien netjes
+  (`unsupported`). Volgt uit de platformkeuze.
+- **Server-modus** ondersteunt ook de events (via een WebSocket), dus de hele flow is in een
+  gewone browser te testen.
+- Het bundelbudget staat op 1 MB (waarschuwing) en 2 MB (fout): de app laadt van de eigen
+  schijf, niet over een netwerk.
+
+Bewust nog niet:
+- Een lijst tekent hoogstens 2000 bestanden (Aria heeft alle opties nodig voor de navigatie;
+  virtual scroll in de lijst kan later).
+- Geen syntax highlighting en geen diff van een conflict (gecombineerde diff, M5).
+- Uitzetten van amend laat het ingevulde bericht staan.
 
 ### M2 — Historie
 - Log met commit-graph, virtueel gescrold en gepagineerd.
@@ -233,14 +279,16 @@ commit-signing, auto-update.
   unicode-paden, CRLF). `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM` en
   `GIT_CEILING_DIRECTORIES` houden de config van de ontwikkelaar buiten de test.
 - **Angular**: Vitest voor stores en components, met `createFakeBackend()`.
-- **End-to-end**: Playwright tegen de server-modus (zie bevindingen M0), zodra repo's
-  zonder native dialoog te openen zijn.
+- **End-to-end**: Playwright tegen de server-modus. Sinds M1 kan dat: start de server met
+  `GIT_CLIENT_MX_SETTINGS` naar een instellingenbestand met een testrepo in de recente
+  lijst, en open die vanaf het startscherm. Nog niet ingericht; de handmatige ronde uit M1
+  is een goed eerste script.
 
 ## Nog open
 
-1. **Diff- en merge-editor**: eigen renderer met virtual scroll (beste voor
-   regel-selectie bij staging), CodeMirror 6 (heeft een merge-view), of Monaco (zwaar,
-   VS Code-gevoel). Beslissen vóór M1.
-2. **Platforms**: alleen Windows, of ook macOS en Linux? Bepaalt de CI-matrix.
+1. **Merge-editor (M5)**: de eigen diff-renderer uitbreiden naar een 3-way weergave, of
+   daarvoor CodeMirror 6 (heeft een merge-view) inzetten.
+2. **Platforms**: alleen Windows, of ook macOS en Linux? Bepaalt de CI-matrix, en of de
+   prullenbak en een recursieve watcher ook daar nodig zijn.
 3. **Distributie**: installer (NSIS/MSIX), code-signing, auto-update.
 4. **App-icoon**: nu het standaard Wails-icoon (`build/appicon.png`).

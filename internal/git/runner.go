@@ -68,7 +68,12 @@ func (r *Runner) Binary() (string, error) {
 //
 // Gebruik Run voor commando's die iets veranderen; voor alleen lezen is Read beter.
 func (r *Runner) Run(ctx context.Context, dir string, args ...string) ([]byte, error) {
-	return r.run(ctx, dir, false, args)
+	return r.run(ctx, dir, false, nil, args)
+}
+
+// RunInput is Run met input op stdin, zoals een commitbericht of een lijst paden.
+func (r *Runner) RunInput(ctx context.Context, dir string, input []byte, args ...string) ([]byte, error) {
+	return r.run(ctx, dir, false, input, args)
 }
 
 // Read voert een git-commando uit dat alleen leest.
@@ -76,10 +81,10 @@ func (r *Runner) Run(ctx context.Context, dir string, args ...string) ([]byte, e
 // Met --no-optional-locks schrijft git onderweg niets terug (zoals de index-cache bij `status`), zodat
 // een verversing op de achtergrond een git-commando in de terminal van de gebruiker niet blokkeert.
 func (r *Runner) Read(ctx context.Context, dir string, args ...string) ([]byte, error) {
-	return r.run(ctx, dir, true, args)
+	return r.run(ctx, dir, true, nil, args)
 }
 
-func (r *Runner) run(ctx context.Context, dir string, readOnly bool, args []string) ([]byte, error) {
+func (r *Runner) run(ctx context.Context, dir string, readOnly bool, input []byte, args []string) ([]byte, error) {
 	binary, err := r.Binary()
 	if err != nil {
 		return nil, err
@@ -89,6 +94,9 @@ func (r *Runner) run(ctx context.Context, dir string, readOnly bool, args []stri
 	cmd.Dir = dir
 	cmd.Env = environment()
 	cmd.SysProcAttr = sysProcAttr()
+	if input != nil {
+		cmd.Stdin = bytes.NewReader(input)
+	}
 
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -101,7 +109,7 @@ func (r *Runner) run(ctx context.Context, dir string, readOnly bool, args []stri
 
 	var exitErr *exec.ExitError
 	if errors.As(err, &exitErr) {
-		return stdout.Bytes(), &Error{Args: args, ExitCode: exitErr.ExitCode(), Stderr: strings.TrimSpace(stderr.String())}
+		return stdout.Bytes(), &Error{Args: args, ExitCode: exitErr.ExitCode(), Stderr: message(stderr.Bytes(), stdout.Bytes())}
 	}
 	if err != nil {
 		return nil, fmt.Errorf("git %s: %w", strings.Join(args, " "), err)
@@ -125,6 +133,24 @@ func baseArgs(readOnly bool) []string {
 	return args
 }
 
+// maxMessage is hoeveel van de uitvoer van een mislukte aanroep in Error terechtkomt.
+const maxMessage = 4096
+
+// message is de melding bij een mislukte aanroep. Meestal staat die op stderr, maar sommige
+// commando's (zoals `commit` zonder gestagede wijzigingen) melden het op stdout.
+func message(stderr, stdout []byte) string {
+	text := strings.TrimSpace(string(stderr))
+	if text == "" {
+		text = strings.TrimSpace(string(stdout))
+	}
+	if len(text) > maxMessage {
+		// Afkappen kan midden in een UTF-8-teken vallen; dat halve teken valt weg.
+		text = strings.ToValidUTF8(text[:maxMessage], "") + "…"
+	}
+
+	return text
+}
+
 // environment is de omgeving van de app, met een paar vaste waarden erbij.
 func environment() []string {
 	return append(os.Environ(),
@@ -134,5 +160,8 @@ func environment() []string {
 		// Een editor openen kan evenmin; commando's die er een willen, krijgen hun tekst mee.
 		"GIT_EDITOR=true",
 		"GIT_PAGER=cat",
+		// Paden zijn altijd letterlijk. Anders is een bestand dat ":(glob)*" heet een patroon
+		// dat naar andere bestanden kan wijzen.
+		"GIT_LITERAL_PATHSPECS=1",
 	)
 }

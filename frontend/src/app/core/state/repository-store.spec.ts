@@ -66,12 +66,35 @@ describe('RepositoryStore', () => {
     expect(store.error()).toBeNull();
   });
 
-  it('sluit de repository en zet de titel terug', async () => {
+  it('sluit de repository, ook in de backend, en zet de titel terug', async () => {
     await store.open('C:\\projects\\demo');
 
     await store.close();
 
     expect(store.repository()).toBeNull();
+    expect(backend.closeRepository).toHaveBeenCalledWith(REPOSITORY.root);
     expect(backend.setWindowTitle).toHaveBeenLastCalledWith('Git Client MX');
+  });
+
+  it('werkt HEAD bij zonder de rest van de repository te veranderen', async () => {
+    await store.open('C:\\projects\\demo');
+
+    store.updateHead({ branch: 'feature', commit: 'abc', detached: false, unborn: false });
+
+    expect(store.repository()).toEqual({ ...REPOSITORY, head: { branch: 'feature', commit: 'abc', detached: false, unborn: false } });
+  });
+
+  it('ververst de recente lijst na openen en vergeten', async () => {
+    const recent = [{ path: REPOSITORY.root, name: 'demo', openedAt: new Date(), exists: true }];
+
+    backend.recentRepositories.mockResolvedValue(recent);
+    await store.open('C:\\projects\\demo');
+    await vi.waitFor(() => expect(store.recent()).toEqual(recent));
+
+    backend.recentRepositories.mockResolvedValue([]);
+    await store.forgetRecent(REPOSITORY.root);
+
+    expect(backend.forgetRecentRepository).toHaveBeenCalledWith(REPOSITORY.root);
+    expect(store.recent()).toEqual([]);
   });
 });

@@ -22,6 +22,13 @@ geïnstalleerde `git` aanstuurt. Het plan en de mijlpalen staan in [docs/PLAN.md
 `wails3 task build:frontend` genereert eerst de bindings in `frontend/bindings` en bouwt dan de
 frontend naar `frontend/dist`, die Go embedt.
 
+## Omgevingsvariabelen
+
+| Variabele | Waarvoor |
+|---|---|
+| `GIT_CLIENT_MX_SETTINGS` | Ander instellingenbestand dan `%APPDATA%\git-client-mx\settings.json`, bijvoorbeeld voor E2E met een eigen recente lijst |
+| `GIT_CLIENT_MX_TRASH_TEST=1` | Draait ook de test die echt een bestand in de prullenbak zet |
+
 ## Opbouw
 
 ```
@@ -29,6 +36,9 @@ main.go              bootstrap: services registreren, venster openen
 internal/git         git aanroepen en uitvoer parsen; weet niets van Wails
 internal/services    de API voor de frontend (en later de MCP-server); weet niets van Wails
 internal/desktop     wat wel Wails nodig heeft, zoals native dialogen
+internal/repo        watcher op de git-metadata (meldt repo:changed)
+internal/settings    recente repositories
+internal/trash       prullenbak van het besturingssysteem
 frontend/            Angular-workspace
   bindings/          gegenereerd door wails3, niet met de hand wijzigen
   src/app/core       Backend (enige toegang tot de bindings), stores, thema

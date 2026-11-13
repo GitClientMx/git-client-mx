@@ -1,0 +1,145 @@
+<section class="files" aria-label="Gewijzigde bestanden">
+  <div class="files__toolbar" role="toolbar" aria-label="Weergave van de bestanden">
+    <button type="button" class="button button--small" [attr.aria-pressed]="view() === 'list'" (click)="view.set('list')">Lijst</button>
+    <button type="button" class="button button--small" [attr.aria-pressed]="view() === 'tree'" (click)="view.set('tree')">Boom</button>
+    <button type="button" class="button button--small files__refresh" title="Status verversen" aria-label="Status verversen" (click)="store.refresh()">⟳</button>
+  </div>
+
+  @if (errorMessage(); as message) {
+    <div class="banner banner--error" role="alert">
+      <p>{{ message }}</p>
+      @if (store.error()?.detail; as detail) {
+        <p class="banner__detail mono selectable">{{ detail }}</p>
+      }
+    </div>
+  }
+
+  @if (actionErrorMessage(); as message) {
+    <div class="banner banner--error" role="alert">
+      <p>{{ message }}</p>
+      @if (store.actionError()?.detail; as detail) {
+        <p class="banner__detail mono selectable">{{ detail }}</p>
+      }
+      <button type="button" class="button button--small" (click)="store.dismissActionError()">Sluiten</button>
+    </div>
+  }
+
+  <div class="files__lists">
+    @if (store.conflicted().length > 0) {
+      <div class="group">
+        <div class="group__header">
+          <h2 class="group__title">Conflicten <span class="group__count">{{ store.conflicted().length }}</span></h2>
+        </div>
+        <p class="group__note">Conflicten oplossen komt in M5. Los ze voorlopig op in je editor of terminal.</p>
+        <app-file-list
+          area="conflicted"
+          label="Bestanden met een conflict"
+          [files]="store.conflicted()"
+          [view]="view()"
+          [selected]="selected('conflicted')"
+          [busy]="store.busy()"
+          (selectFile)="select('conflicted', $event)"
+        />
+      </div>
+    }
+
+    <div class="group">
+      <div class="group__header">
+        <h2 class="group__title">Gestaged <span class="group__count">{{ store.staged().length }}</span></h2>
+        <button type="button" class="button button--small" [disabled]="store.staged().length === 0 || store.busy()" (click)="unstageAll()">Alles unstagen</button>
+      </div>
+      <app-file-list
+        area="staged"
+        label="Gestagede bestanden"
+        [files]="store.staged()"
+        [view]="view()"
+        [selected]="selected('staged')"
+        [busy]="store.busy()"
+        (selectFile)="select('staged', $event)"
+        (toggleStaged)="unstage($event)"
+      />
+    </div>
+
+    <div class="group">
+      <div class="group__header">
+        <h2 class="group__title">Wijzigingen <span class="group__count">{{ store.unstaged().length }}</span></h2>
+        <button type="button" class="button button--small" [disabled]="store.unstaged().length === 0 || store.busy()" (click)="discardAll()">Alles weggooien</button>
+        <button type="button" class="button button--small" [disabled]="store.unstaged().length === 0 || store.busy()" (click)="stageAll()">Alles stagen</button>
+      </div>
+      <app-file-list
+        area="unstaged"
+        label="Ongestagede bestanden"
+        [files]="store.unstaged()"
+        [view]="view()"
+        [selected]="selected('unstaged')"
+        [busy]="store.busy()"
+        (selectFile)="select('unstaged', $event)"
+        (toggleStaged)="stage($event)"
+        (discard)="discard($event)"
+      />
+    </div>
+
+    @if (store.status() !== null && !hasChanges()) {
+      <p class="files__empty">Geen wijzigingen. De werkmap is gelijk aan de laatste commit.</p>
+    }
+  </div>
+
+  <app-commit-panel />
+</section>
+
+<div appSplitter class="splitter page-splitter" [(size)]="listWidth" [min]="240" [max]="720" aria-label="Breedte van de bestandenlijst"></div>
+
+<section class="diff" aria-label="Diff">
+  @if (diffTitle(); as title) {
+    <header class="diff__header">
+      <span class="diff__path mono selectable" [title]="title.path">
+        @if (title.origPath) {
+          <span class="diff__orig">{{ title.origPath }} →</span>
+        }
+        {{ title.path }}
+      </span>
+      <span class="diff__where">{{ title.where }}</span>
+      <div class="diff__modes" role="toolbar" aria-label="Weergave van de diff">
+        <button type="button" class="button button--small" [attr.aria-pressed]="diffMode() === 'unified'" (click)="diffMode.set('unified')">Onder elkaar</button>
+        <button type="button" class="button button--small" [attr.aria-pressed]="diffMode() === 'split'" (click)="diffMode.set('split')">Naast elkaar</button>
+      </div>
+    </header>
+
+    <div class="diff__body">
+      @if (store.selection()?.area === 'conflicted') {
+        <p class="diff__message">Dit bestand heeft een conflict. Een conflictweergave komt in M5.</p>
+      } @else if (diffErrorMessage(); as message) {
+        <div class="diff__message">
+          <p>{{ message }}</p>
+          @if (store.diffError()?.detail; as detail) {
+            <p class="banner__detail mono selectable">{{ detail }}</p>
+          }
+        </div>
+      } @else if (store.diff(); as diff) {
+        @if (diff.binary) {
+          <p class="diff__message">Binair bestand; er is geen tekst-diff te tonen.</p>
+        } @else if (diff.tooLarge) {
+          <p class="diff__message">Deze diff is te groot om te tonen.</p>
+        } @else if (diff.hunks.length === 0) {
+          <p class="diff__message">
+            @if (diff.oldMode && diff.newMode && diff.oldMode !== diff.newMode) {
+              Alleen de bestandsmodus is gewijzigd: {{ diff.oldMode }} → {{ diff.newMode }}.
+            } @else if (diff.oldPath && diff.newPath && diff.oldPath !== diff.newPath) {
+              Alleen hernoemd; de inhoud is gelijk.
+            } @else if (store.diffLoading()) {
+              Laden…
+            } @else {
+              Geen inhoudelijke wijzigingen.
+            }
+          </p>
+        } @else {
+          <app-diff-viewer [diff]="diff" [mode]="diffMode()" />
+        }
+      } @else if (store.diffLoading()) {
+        <p class="diff__message">Laden…</p>
+      }
+    </div>
+  } @else {
+    <p class="diff__message">Kies een bestand om de wijzigingen te zien.</p>
+  }
+</section>

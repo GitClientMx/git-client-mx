@@ -8,9 +8,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"testing"
+	"time"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/settings"
+	"git-client-mx/internal/trash"
 )
 
 func TestToError(t *testing.T) {
@@ -20,6 +24,9 @@ func TestToError(t *testing.T) {
 	}{
 		{git.ErrGitNotFound, CodeGitNotFound},
 		{git.ErrNotRepository, CodeNotRepository},
+		{git.ErrNothingToCommit, CodeNothingToCommit},
+		{trash.ErrUnsupported, CodeUnsupported},
+		{trash.ErrAborted, CodeAborted},
 		{fmt.Errorf("stat: %w", fs.ErrNotExist), CodeNotFound},
 		{context.Canceled, CodeCancelled},
 		{context.DeadlineExceeded, CodeCancelled},
@@ -43,41 +50,405 @@ func TestToError(t *testing.T) {
 	}
 }
 
+func TestValidPath(t *testing.T) {
+	for _, ok := range []string{"a.txt", "map/b.txt", "één/twee.txt", "[ab].txt"} {
+		if err := validPath(ok); err != nil {
+			t.Errorf("validPath(%q) = %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"", "../buiten.txt", "map/../../buiten.txt", "/abs.txt", "C:/abs.txt", "a\x00b"} {
+		if err := validPath(bad); err == nil {
+			t.Errorf("validPath(%q): verwachtte een fout", bad)
+		}
+	}
+}
+
 func TestOpenRejectsRelativePath(t *testing.T) {
-	svc := NewRepositoryService(git.NewRunner())
+	env := newEnv(t)
 
 	for _, path := range []string{"", ".", filepath.Join("a", "b")} {
-		_, err := svc.Open(context.Background(), path)
+		_, err := env.repos.Open(context.Background(), path)
 		assertCode(t, err, CodeInvalidArgument)
 	}
 }
 
 func TestOpenOutsideRepository(t *testing.T) {
-	dir := isolatedDir(t)
+	env := newEnv(t)
 
-	_, err := NewRepositoryService(git.NewRunner()).Open(context.Background(), dir)
+	_, err := env.repos.Open(context.Background(), env.dir)
 	assertCode(t, err, CodeNotRepository)
+	if len(env.recent.list) != 0 || len(env.watcher.watched) != 0 {
+		t.Error("een mislukte Open hoort niets te onthouden of te volgen")
+	}
 }
 
-func TestOpenFromSubdirectory(t *testing.T) {
-	dir := isolatedDir(t)
-	run(t, dir, "init", "--quiet", "--initial-branch=main")
-	sub := filepath.Join(dir, "src")
+func TestOpenRegistersRemembersAndWatches(t *testing.T) {
+	env := newEnv(t)
+	env.git("init", "--quiet", "--initial-branch=main")
+	sub := filepath.Join(env.dir, "src")
 	if err := os.Mkdir(sub, 0o700); err != nil {
 		t.Fatal(err)
 	}
 
-	repo, err := NewRepositoryService(git.NewRunner()).Open(context.Background(), sub)
+	repo, err := env.repos.Open(context.Background(), sub)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if repo.Name != filepath.Base(dir) {
-		t.Errorf("Name = %q, want %q", repo.Name, filepath.Base(dir))
+	if repo.Name != filepath.Base(env.dir) {
+		t.Errorf("Name = %q, want %q", repo.Name, filepath.Base(env.dir))
 	}
 	if want := (Head{Branch: "main", Unborn: true}); repo.Head != want {
 		t.Errorf("Head = %+v, want %+v", repo.Head, want)
 	}
+	if len(env.recent.list) != 1 || env.recent.list[0].Path != repo.Root {
+		t.Errorf("recent = %+v", env.recent.list)
+	}
+	if !slices.Equal(env.watcher.watched, []string{repo.Root}) {
+		t.Errorf("watched = %v", env.watcher.watched)
+	}
+	if _, err := env.changes.Status(context.Background(), repo.Root); err != nil {
+		t.Errorf("Status na Open: %v", err)
+	}
+
+	env.repos.Close(repo.Root)
+
+	if !env.watcher.stopped {
+		t.Error("Close hoort de watcher te stoppen")
+	}
+	_, err = env.changes.Status(context.Background(), repo.Root)
+	assertCode(t, err, CodeNotOpen)
+}
+
+func TestServicesRequireAnOpenRepository(t *testing.T) {
+	env := newEnv(t)
+	ctx := context.Background()
+
+	_, err := env.changes.Status(ctx, env.dir)
+	assertCode(t, err, CodeNotOpen)
+	assertCode(t, env.changes.Stage(ctx, env.dir, []string{"a.txt"}), CodeNotOpen)
+	_, err = env.commits.Commit(ctx, env.dir, "x", false)
+	assertCode(t, err, CodeNotOpen)
+}
+
+func TestRecentReportsMissingDirectories(t *testing.T) {
+	env := newEnv(t)
+	gone := filepath.Join(env.dir, "weg")
+	env.recent.list = []settings.Recent{{Path: env.dir, Name: "hier"}, {Path: gone, Name: "weg"}}
+
+	recent, err := env.repos.Recent()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recent) != 2 || !recent[0].Exists || recent[1].Exists {
+		t.Errorf("Recent() = %+v", recent)
+	}
+
+	if err := env.repos.ForgetRecent(gone); err != nil {
+		t.Fatal(err)
+	}
+	if len(env.recent.list) != 1 {
+		t.Errorf("na ForgetRecent: %+v", env.recent.list)
+	}
+}
+
+func TestStageUnstageAndStatus(t *testing.T) {
+	env := openRepo(t)
+	ctx := context.Background()
+	env.commit("oud.txt", "inhoud\n")
+	env.git("mv", "oud.txt", "nieuw.txt")
+	env.write("los.txt", "los\n")
+
+	if err := env.changes.Stage(ctx, env.root, []string{"los.txt"}); err != nil {
+		t.Fatal(err)
+	}
+	// Alleen het nieuwe pad: het oude moet automatisch mee, anders blijft de verwijdering staan.
+	if err := env.changes.Unstage(ctx, env.root, []string{"nieuw.txt"}); err != nil {
+		t.Fatal(err)
+	}
+
+	status, err := env.changes.Status(ctx, env.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []FileStatus{
+		{Path: "los.txt", Staged: ChangeAdded},
+		{Path: "oud.txt", Unstaged: ChangeDeleted},
+		{Path: "nieuw.txt", Unstaged: ChangeUntracked},
+	}
+	if !slices.Equal(status.Files, want) {
+		t.Errorf("Files =\n%+v\nwant\n%+v", status.Files, want)
+	}
+}
+
+func TestStageRejectsPathsOutsideRoot(t *testing.T) {
+	env := openRepo(t)
+
+	assertCode(t, env.changes.Stage(context.Background(), env.root, []string{"../buiten.txt"}), CodeInvalidArgument)
+	assertCode(t, env.changes.Stage(context.Background(), env.root, nil), CodeInvalidArgument)
+}
+
+func TestDiscardMovesToTrashAndRestores(t *testing.T) {
+	env := openRepo(t)
+	ctx := context.Background()
+	env.commit("gewijzigd.txt", "origineel\n")
+	env.commit("verwijderd.txt", "terug\n")
+	env.write("gewijzigd.txt", "weg te gooien\n")
+	env.write("nieuw.txt", "ook weg\n")
+	if err := os.Remove(filepath.Join(env.root, "verwijderd.txt")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := env.changes.Discard(ctx, env.root, []string{"gewijzigd.txt", "nieuw.txt", "verwijderd.txt"}); err != nil {
+		t.Fatal(err)
+	}
+
+	wantTrash := []string{filepath.Join(env.root, "gewijzigd.txt"), filepath.Join(env.root, "nieuw.txt")}
+	if !slices.Equal(env.trash.moved, wantTrash) {
+		t.Errorf("naar prullenbak = %v, want %v", env.trash.moved, wantTrash)
+	}
+	env.assertContent("gewijzigd.txt", "origineel\n")
+	env.assertContent("verwijderd.txt", "terug\n")
+	if _, err := os.Stat(filepath.Join(env.root, "nieuw.txt")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("nieuw.txt bestaat nog: %v", err)
+	}
+}
+
+func TestDiscardChangesNothingWhenTrashFails(t *testing.T) {
+	env := openRepo(t)
+	env.commit("a.txt", "origineel\n")
+	env.write("a.txt", "bewaren\n")
+	env.trash.err = trash.ErrAborted
+
+	err := env.changes.Discard(context.Background(), env.root, []string{"a.txt"})
+
+	assertCode(t, err, CodeAborted)
+	env.assertContent("a.txt", "bewaren\n")
+}
+
+func TestDiscardOnlyUnstagedChanges(t *testing.T) {
+	env := openRepo(t)
+	env.commit("a.txt", "a\n")
+	env.write("a.txt", "gestaged\n")
+	env.git("add", "a.txt")
+
+	err := env.changes.Discard(context.Background(), env.root, []string{"a.txt"})
+
+	assertCode(t, err, CodeInvalidArgument)
+	if len(env.trash.moved) != 0 {
+		t.Errorf("naar prullenbak = %v", env.trash.moved)
+	}
+}
+
+func TestDiff(t *testing.T) {
+	env := openRepo(t)
+	ctx := context.Background()
+	env.commit("a.txt", "een\n")
+	env.write("a.txt", "twee\n")
+	env.write("nieuw.txt", "nieuw\n")
+
+	unstaged, err := env.changes.Diff(ctx, env.root, "a.txt", "", AreaUnstaged)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(unstaged.Hunks) != 1 || len(unstaged.Hunks[0].Lines) != 2 || unstaged.Hunks[0].Lines[1].Kind != LineAdded {
+		t.Errorf("unstaged = %+v", unstaged)
+	}
+
+	untracked, err := env.changes.Diff(ctx, env.root, "nieuw.txt", "", AreaUntracked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if untracked.NewPath != "nieuw.txt" || len(untracked.Hunks) != 1 {
+		t.Errorf("untracked = %+v", untracked)
+	}
+
+	staged, err := env.changes.Diff(ctx, env.root, "a.txt", "", AreaStaged)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(staged.Hunks) != 0 || staged.Hunks == nil {
+		t.Errorf("staged hoort leeg (maar geen nil) te zijn: %+v", staged)
+	}
+
+	_, err = env.changes.Diff(ctx, env.root, "a.txt", "", "onzin")
+	assertCode(t, err, CodeInvalidArgument)
+	_, err = env.changes.Diff(ctx, env.root, "a.txt", "../oud.txt", AreaStaged)
+	assertCode(t, err, CodeInvalidArgument)
+}
+
+func TestCommit(t *testing.T) {
+	env := openRepo(t)
+	ctx := context.Background()
+	env.write("a.txt", "a\n")
+
+	_, err := env.commits.Commit(ctx, env.root, "Eerste", false)
+	assertCode(t, err, CodeNothingToCommit)
+	_, err = env.commits.Commit(ctx, env.root, "  \n", false)
+	assertCode(t, err, CodeInvalidArgument)
+
+	env.git("add", "a.txt")
+	head, err := env.commits.Commit(ctx, env.root, "Eerste", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if head.Branch != "main" || head.Unborn || head.Commit == "" {
+		t.Errorf("Head = %+v", head)
+	}
+
+	message, err := env.commits.LastMessage(ctx, env.root)
+	if err != nil || message != "Eerste" {
+		t.Errorf("LastMessage() = %q, %v", message, err)
+	}
+
+	amended, err := env.commits.Commit(ctx, env.root, "Beter", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if amended.Commit == head.Commit {
+		t.Error("amend hoort een nieuwe commit te geven")
+	}
+}
+
+// env is een tijdelijke map met services erop, en nep-versies van wat buiten git valt.
+type env struct {
+	t       *testing.T
+	dir     string
+	root    string
+	recent  *fakeRecent
+	watcher *fakeWatcher
+	trash   *fakeTrash
+	repos   *RepositoryService
+	changes *ChangesService
+	commits *CommitService
+}
+
+func newEnv(t *testing.T) *env {
+	t.Helper()
+
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is niet geïnstalleerd")
+	}
+
+	dir := t.TempDir()
+	global := filepath.Join(t.TempDir(), "gitconfig")
+	if err := os.WriteFile(global, []byte("[user]\n\tname = Test\n\temail = test@example.invalid\n[commit]\n\tgpgsign = false\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", global)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(dir))
+
+	e := &env{t: t, dir: dir, recent: &fakeRecent{}, watcher: &fakeWatcher{}, trash: &fakeTrash{}}
+	workspace := NewWorkspace(git.NewRunner())
+	e.repos = NewRepositoryService(workspace, e.recent, e.watcher)
+	e.changes = NewChangesService(workspace, e.trash.move)
+	e.commits = NewCommitService(workspace)
+
+	return e
+}
+
+// openRepo maakt een lege repository op branch main en opent die.
+func openRepo(t *testing.T) *env {
+	t.Helper()
+
+	e := newEnv(t)
+	e.git("init", "--quiet", "--initial-branch=main")
+	repo, err := e.repos.Open(context.Background(), e.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.root = repo.Root
+
+	return e
+}
+
+func (e *env) git(args ...string) {
+	e.t.Helper()
+
+	if _, err := git.NewRunner().Run(context.Background(), e.dir, args...); err != nil {
+		e.t.Fatalf("git %v: %v", args, err)
+	}
+}
+
+func (e *env) write(file, content string) {
+	e.t.Helper()
+
+	if err := os.WriteFile(filepath.Join(e.dir, file), []byte(content), 0o600); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+func (e *env) commit(file, content string) {
+	e.t.Helper()
+
+	e.write(file, content)
+	e.git("add", file)
+	e.git("commit", "--quiet", "-m", "commit "+file)
+}
+
+func (e *env) assertContent(file, want string) {
+	e.t.Helper()
+
+	got, err := os.ReadFile(filepath.Join(e.dir, file))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	if string(got) != want {
+		e.t.Errorf("%s = %q, want %q", file, got, want)
+	}
+}
+
+type fakeRecent struct {
+	list []settings.Recent
+}
+
+func (f *fakeRecent) Recent() ([]settings.Recent, error) {
+	return f.list, nil
+}
+
+func (f *fakeRecent) AddRecent(path, name string, openedAt time.Time) error {
+	f.list = append([]settings.Recent{{Path: path, Name: name, OpenedAt: openedAt}}, f.list...)
+	return nil
+}
+
+func (f *fakeRecent) RemoveRecent(path string) error {
+	f.list = slices.DeleteFunc(f.list, func(r settings.Recent) bool { return r.Path == path })
+	return nil
+}
+
+type fakeWatcher struct {
+	watched []string
+	stopped bool
+}
+
+func (f *fakeWatcher) Watch(root, _, _ string) error {
+	f.watched = append(f.watched, root)
+	return nil
+}
+
+func (f *fakeWatcher) Stop() {
+	f.stopped = true
+}
+
+// fakeTrash verwijdert bestanden echt, zodat de werkmap eruitziet als na de echte prullenbak.
+type fakeTrash struct {
+	moved []string
+	err   error
+}
+
+func (f *fakeTrash) move(paths []string) error {
+	if f.err != nil {
+		return f.err
+	}
+	for _, path := range paths {
+		if err := os.Remove(path); err != nil {
+			return err
+		}
+	}
+	f.moved = append(f.moved, paths...)
+
+	return nil
 }
 
 func assertCode(t *testing.T, err error, code string) {
@@ -88,30 +459,6 @@ func assertCode(t *testing.T, err error, code string) {
 		t.Fatalf("error = %v (%T), want *Error met code %q", err, err, code)
 	}
 	if serviceErr.Code != code {
-		t.Fatalf("Code = %q, want %q", serviceErr.Code, code)
-	}
-}
-
-// isolatedDir geeft een lege map waarin git niets van de ontwikkelaar of daarboven ziet.
-func isolatedDir(t *testing.T) string {
-	t.Helper()
-
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git is niet geïnstalleerd")
-	}
-
-	dir := t.TempDir()
-	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(t.TempDir(), "gitconfig"))
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(dir))
-
-	return dir
-}
-
-func run(t *testing.T, dir string, args ...string) {
-	t.Helper()
-
-	if _, err := git.NewRunner().Run(context.Background(), dir, args...); err != nil {
-		t.Fatalf("git %v: %v", args, err)
+		t.Fatalf("Code = %q, want %q (%s)", serviceErr.Code, code, serviceErr.Detail)
 	}
 }

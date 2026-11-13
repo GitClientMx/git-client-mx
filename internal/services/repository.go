@@ -2,9 +2,13 @@ package services
 
 import (
 	"context"
+	"log/slog"
+	"os"
 	"path/filepath"
+	"time"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/settings"
 )
 
 // Head beschrijft waar HEAD naar wijst.
@@ -26,14 +30,38 @@ type Repository struct {
 	Head Head   `json:"head"`
 }
 
-// RepositoryService opent repositories.
-type RepositoryService struct {
-	git *git.Runner
+// RecentRepository is een eerder geopende repository.
+type RecentRepository struct {
+	Path     string    `json:"path"`
+	Name     string    `json:"name"`
+	OpenedAt time.Time `json:"openedAt"`
+	// Exists is onwaar als de map er niet meer is, bijvoorbeeld na verplaatsen.
+	Exists bool `json:"exists"`
 }
 
-// NewRepositoryService maakt een RepositoryService.
-func NewRepositoryService(runner *git.Runner) *RepositoryService {
-	return &RepositoryService{git: runner}
+// RecentStore bewaart de recente repositories; zie settings.Store.
+type RecentStore interface {
+	Recent() ([]settings.Recent, error)
+	AddRecent(path, name string, openedAt time.Time) error
+	RemoveRecent(path string) error
+}
+
+// Watcher meldt wijzigingen in een geopende repository; zie repo.Watcher.
+type Watcher interface {
+	Watch(root, gitDir, commonDir string) error
+	Stop()
+}
+
+// RepositoryService opent en sluit repositories en onthoudt de recente.
+type RepositoryService struct {
+	workspace *Workspace
+	recent    RecentStore
+	watcher   Watcher
+}
+
+// NewRepositoryService maakt een RepositoryService. watcher mag nil zijn.
+func NewRepositoryService(workspace *Workspace, recent RecentStore, watcher Watcher) *RepositoryService {
+	return &RepositoryService{workspace: workspace, recent: recent, watcher: watcher}
 }
 
 // Open opent de werkmap waar path in ligt. path mag ook een submap zijn.
@@ -44,19 +72,74 @@ func (s *RepositoryService) Open(ctx context.Context, path string) (Repository, 
 		return Repository{}, invalidArgument("path must be absolute")
 	}
 
-	root, err := s.git.Toplevel(ctx, filepath.Clean(path))
+	runner := s.workspace.git
+
+	root, err := runner.Toplevel(ctx, filepath.Clean(path))
 	if err != nil {
 		return Repository{}, toError(err)
 	}
 
-	head, err := s.git.Head(ctx, root)
+	head, err := runner.Head(ctx, root)
 	if err != nil {
 		return Repository{}, toError(err)
 	}
 
-	return Repository{
-		Root: root,
-		Name: filepath.Base(root),
-		Head: Head(head),
-	}, nil
+	s.workspace.add(root)
+	name := filepath.Base(root)
+
+	// Geen recente lijst of watcher is geen reden om het openen te laten mislukken: de app
+	// werkt zonder, alleen minder gemakkelijk.
+	if err := s.recent.AddRecent(root, name, time.Now()); err != nil {
+		slog.Warn("recent repositories", "error", err)
+	}
+	s.watch(ctx, root)
+
+	return Repository{Root: root, Name: name, Head: Head(head)}, nil
+}
+
+func (s *RepositoryService) watch(ctx context.Context, root string) {
+	if s.watcher == nil {
+		return
+	}
+
+	gitDir, commonDir, err := s.workspace.git.GitDirs(ctx, root)
+	if err == nil {
+		err = s.watcher.Watch(root, gitDir, commonDir)
+	}
+	if err != nil {
+		slog.Warn("repository watcher", "root", root, "error", err)
+	}
+}
+
+// Close sluit de repository in root.
+func (s *RepositoryService) Close(root string) {
+	s.workspace.remove(root)
+	if s.watcher != nil {
+		s.watcher.Stop()
+	}
+}
+
+// Recent geeft de recente repositories, de laatst geopende eerst.
+func (s *RepositoryService) Recent() ([]RecentRepository, error) {
+	list, err := s.recent.Recent()
+	if err != nil {
+		return nil, toError(err)
+	}
+
+	result := make([]RecentRepository, 0, len(list))
+	for _, r := range list {
+		info, err := os.Stat(r.Path)
+		result = append(result, RecentRepository{Path: r.Path, Name: r.Name, OpenedAt: r.OpenedAt, Exists: err == nil && info.IsDir()})
+	}
+
+	return result, nil
+}
+
+// ForgetRecent haalt path uit de recente repositories.
+func (s *RepositoryService) ForgetRecent(path string) error {
+	return toError(s.recent.RemoveRecent(path))
+}
+
+func toHead(head git.Head) Head {
+	return Head(head)
 }

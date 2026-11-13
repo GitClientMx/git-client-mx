@@ -6,6 +6,226 @@
 import { Create as $Create } from "@wailsio/runtime";
 
 /**
+ * ChangeKind is wat er met een bestand gebeurd is, in de index of in de werkmap.
+ */
+export enum ChangeKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De soorten wijzigingen. ChangeNone betekent: geen wijziging aan deze kant.
+     */
+    ChangeNone = "",
+    ChangeModified = "modified",
+    ChangeTypeChange = "typechange",
+    ChangeAdded = "added",
+    ChangeDeleted = "deleted",
+    ChangeRenamed = "renamed",
+    ChangeCopied = "copied",
+    ChangeUntracked = "untracked",
+};
+
+/**
+ * ConflictKind beschrijft een conflict tijdens een merge of rebase.
+ */
+export enum ConflictKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De soorten conflicten.
+     */
+    ConflictNone = "",
+    ConflictBothDeleted = "both-deleted",
+    ConflictAddedByUs = "added-by-us",
+    ConflictDeletedByThem = "deleted-by-them",
+    ConflictAddedByThem = "added-by-them",
+    ConflictDeletedByUs = "deleted-by-us",
+    ConflictBothAdded = "both-added",
+    ConflictBothModified = "both-modified",
+};
+
+/**
+ * DiffArea zegt welke wijzigingen van een bestand een diff toont.
+ */
+export enum DiffArea {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De gebieden van een diff.
+     *
+     * AreaStaged is index tegenover HEAD.
+     */
+    AreaStaged = "staged",
+
+    /**
+     * AreaUnstaged is werkmap tegenover index.
+     */
+    AreaUnstaged = "unstaged",
+
+    /**
+     * AreaUntracked toont een niet-gevolgd bestand als volledig nieuw.
+     */
+    AreaUntracked = "untracked",
+};
+
+/**
+ * DiffLine is één regel van een hunk.
+ */
+export class DiffLine {
+    "kind": LineKind;
+    "content": string;
+
+    /**
+     * OldNumber en NewNumber zijn 0 waar de regel aan die kant niet bestaat.
+     */
+    "oldNumber": number;
+    "newNumber": number;
+    "noNewline": boolean;
+
+    /** Creates a new DiffLine instance. */
+    constructor($$source: Partial<DiffLine> = {}) {
+        if (!("kind" in $$source)) {
+            this["kind"] = LineKind.$zero;
+        }
+        if (!("content" in $$source)) {
+            this["content"] = "";
+        }
+        if (!("oldNumber" in $$source)) {
+            this["oldNumber"] = 0;
+        }
+        if (!("newNumber" in $$source)) {
+            this["newNumber"] = 0;
+        }
+        if (!("noNewline" in $$source)) {
+            this["noNewline"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DiffLine instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DiffLine {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new DiffLine($$parsedSource as Partial<DiffLine>);
+    }
+}
+
+/**
+ * FileDiff is de diff van één bestand. Zonder hunks, binair en te groot betekent: er is
+ * inhoudelijk niets te tonen, hooguit een andere modus of naam.
+ */
+export class FileDiff {
+    "oldPath": string;
+    "newPath": string;
+    "binary": boolean;
+    "tooLarge": boolean;
+    "oldMode": string;
+    "newMode": string;
+    "hunks": Hunk[];
+
+    /** Creates a new FileDiff instance. */
+    constructor($$source: Partial<FileDiff> = {}) {
+        if (!("oldPath" in $$source)) {
+            this["oldPath"] = "";
+        }
+        if (!("newPath" in $$source)) {
+            this["newPath"] = "";
+        }
+        if (!("binary" in $$source)) {
+            this["binary"] = false;
+        }
+        if (!("tooLarge" in $$source)) {
+            this["tooLarge"] = false;
+        }
+        if (!("oldMode" in $$source)) {
+            this["oldMode"] = "";
+        }
+        if (!("newMode" in $$source)) {
+            this["newMode"] = "";
+        }
+        if (!("hunks" in $$source)) {
+            this["hunks"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new FileDiff instance from a string or object.
+     */
+    static createFrom($$source: any = {}): FileDiff {
+        const $$createField6_0 = $$createType1;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("hunks" in $$parsedSource) {
+            $$parsedSource["hunks"] = $$createField6_0($$parsedSource["hunks"]);
+        }
+        return new FileDiff($$parsedSource as Partial<FileDiff>);
+    }
+}
+
+/**
+ * FileStatus is één bestand met wijzigingen. Een bestand kan zowel gestagede als ongestagede
+ * wijzigingen hebben.
+ */
+export class FileStatus {
+    /**
+     * Path is relatief aan de root, met / als scheidingsteken.
+     */
+    "path": string;
+
+    /**
+     * OrigPath is het oude pad van een hernoemd of gekopieerd bestand.
+     */
+    "origPath": string;
+    "staged": ChangeKind;
+    "unstaged": ChangeKind;
+    "conflict": ConflictKind;
+    "submodule": boolean;
+
+    /** Creates a new FileStatus instance. */
+    constructor($$source: Partial<FileStatus> = {}) {
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("origPath" in $$source)) {
+            this["origPath"] = "";
+        }
+        if (!("staged" in $$source)) {
+            this["staged"] = ChangeKind.$zero;
+        }
+        if (!("unstaged" in $$source)) {
+            this["unstaged"] = ChangeKind.$zero;
+        }
+        if (!("conflict" in $$source)) {
+            this["conflict"] = ConflictKind.$zero;
+        }
+        if (!("submodule" in $$source)) {
+            this["submodule"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new FileStatus instance from a string or object.
+     */
+    static createFrom($$source: any = {}): FileStatus {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new FileStatus($$parsedSource as Partial<FileStatus>);
+    }
+}
+
+/**
  * GitInfo beschrijft de gevonden git-installatie.
  */
 export class GitInfo {
@@ -89,6 +309,115 @@ export class Head {
 }
 
 /**
+ * Hunk is een blok wijzigingen met wat context eromheen.
+ */
+export class Hunk {
+    "header": string;
+    "oldStart": number;
+    "oldLines": number;
+    "newStart": number;
+    "newLines": number;
+    "lines": DiffLine[];
+
+    /** Creates a new Hunk instance. */
+    constructor($$source: Partial<Hunk> = {}) {
+        if (!("header" in $$source)) {
+            this["header"] = "";
+        }
+        if (!("oldStart" in $$source)) {
+            this["oldStart"] = 0;
+        }
+        if (!("oldLines" in $$source)) {
+            this["oldLines"] = 0;
+        }
+        if (!("newStart" in $$source)) {
+            this["newStart"] = 0;
+        }
+        if (!("newLines" in $$source)) {
+            this["newLines"] = 0;
+        }
+        if (!("lines" in $$source)) {
+            this["lines"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Hunk instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Hunk {
+        const $$createField5_0 = $$createType3;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("lines" in $$parsedSource) {
+            $$parsedSource["lines"] = $$createField5_0($$parsedSource["lines"]);
+        }
+        return new Hunk($$parsedSource as Partial<Hunk>);
+    }
+}
+
+/**
+ * LineKind is het soort regel in een hunk.
+ */
+export enum LineKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De soorten regels.
+     */
+    LineContext = "context",
+    LineAdded = "added",
+    LineDeleted = "deleted",
+};
+
+/**
+ * RecentRepository is een eerder geopende repository.
+ */
+export class RecentRepository {
+    "path": string;
+    "name": string;
+    "openedAt": Date;
+
+    /**
+     * Exists is onwaar als de map er niet meer is, bijvoorbeeld na verplaatsen.
+     */
+    "exists": boolean;
+
+    /** Creates a new RecentRepository instance. */
+    constructor($$source: Partial<RecentRepository> = {}) {
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("openedAt" in $$source)) {
+            this["openedAt"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("exists" in $$source)) {
+            this["exists"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new RecentRepository instance from a string or object.
+     */
+    static createFrom($$source: any = {}): RecentRepository {
+        const $$createField2_0 = $Create.DateFromTime;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("openedAt" in $$parsedSource) {
+            $$parsedSource["openedAt"] = $$createField2_0($$parsedSource["openedAt"]);
+        }
+        return new RecentRepository($$parsedSource as Partial<RecentRepository>);
+    }
+}
+
+/**
  * Repository is een geopende werkmap.
  */
 export class Repository {
@@ -122,7 +451,7 @@ export class Repository {
      * Creates a new Repository instance from a string or object.
      */
     static createFrom($$source: any = {}): Repository {
-        const $$createField2_0 = $$createType0;
+        const $$createField2_0 = $$createType4;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField2_0($$parsedSource["head"]);
@@ -131,5 +460,59 @@ export class Repository {
     }
 }
 
+/**
+ * Status is de toestand van de werkmap.
+ */
+export class Status {
+    "head": Head;
+    "upstream": string;
+    "ahead": number;
+    "behind": number;
+    "files": FileStatus[];
+
+    /** Creates a new Status instance. */
+    constructor($$source: Partial<Status> = {}) {
+        if (!("head" in $$source)) {
+            this["head"] = (new Head());
+        }
+        if (!("upstream" in $$source)) {
+            this["upstream"] = "";
+        }
+        if (!("ahead" in $$source)) {
+            this["ahead"] = 0;
+        }
+        if (!("behind" in $$source)) {
+            this["behind"] = 0;
+        }
+        if (!("files" in $$source)) {
+            this["files"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Status instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Status {
+        const $$createField0_0 = $$createType4;
+        const $$createField4_0 = $$createType6;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("head" in $$parsedSource) {
+            $$parsedSource["head"] = $$createField0_0($$parsedSource["head"]);
+        }
+        if ("files" in $$parsedSource) {
+            $$parsedSource["files"] = $$createField4_0($$parsedSource["files"]);
+        }
+        return new Status($$parsedSource as Partial<Status>);
+    }
+}
+
 // Private type creation functions
-const $$createType0 = Head.createFrom;
+const $$createType0 = Hunk.createFrom;
+const $$createType1 = $Create.Array($$createType0);
+const $$createType2 = DiffLine.createFrom;
+const $$createType3 = $Create.Array($$createType2);
+const $$createType4 = Head.createFrom;
+const $$createType5 = FileStatus.createFrom;
+const $$createType6 = $Create.Array($$createType5);

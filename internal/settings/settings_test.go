@@ -1,0 +1,110 @@
+package settings
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func TestRecentStartsEmpty(t *testing.T) {
+	store := NewStore(filepath.Join(t.TempDir(), "sub", "settings.json"))
+
+	recent, err := store.Recent()
+	if err != nil || len(recent) != 0 {
+		t.Fatalf("Recent() = %v, %v", recent, err)
+	}
+}
+
+func TestAddRecentPutsNewestFirstWithoutDuplicates(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sub", "settings.json")
+	store := NewStore(path)
+	now := time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC)
+
+	for i, repo := range []string{"a", "b", "a"} {
+		if err := store.AddRecent(filepath.Join("C:", repo), repo, now.Add(time.Duration(i)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Een nieuwe Store leest het bestand opnieuw.
+	recent, err := NewStore(path).Recent()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recent) != 2 || recent[0].Name != "a" || recent[1].Name != "b" {
+		t.Fatalf("Recent() = %+v", recent)
+	}
+	if !recent[0].OpenedAt.Equal(now.Add(2 * time.Minute)) {
+		t.Errorf("OpenedAt = %v", recent[0].OpenedAt)
+	}
+}
+
+func TestAddRecentKeepsAtMostMaxRecent(t *testing.T) {
+	store := NewStore(filepath.Join(t.TempDir(), "settings.json"))
+
+	for i := range MaxRecent + 3 {
+		if err := store.AddRecent(fmt.Sprintf("/repo/%d", i), "r", time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	recent, err := store.Recent()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recent) != MaxRecent || recent[0].Path != fmt.Sprintf("/repo/%d", MaxRecent+2) {
+		t.Errorf("len = %d, eerste = %q", len(recent), recent[0].Path)
+	}
+}
+
+func TestRemoveRecent(t *testing.T) {
+	store := NewStore(filepath.Join(t.TempDir(), "settings.json"))
+	for _, p := range []string{"/a", "/b", "/c"} {
+		if err := store.AddRecent(p, p, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := store.RemoveRecent("/b"); err != nil {
+		t.Fatal(err)
+	}
+
+	recent, _ := store.Recent()
+	if len(recent) != 2 || recent[0].Path != "/c" || recent[1].Path != "/a" {
+		t.Errorf("Recent() = %+v", recent)
+	}
+}
+
+func TestDefaultPathHonoursEnvironment(t *testing.T) {
+	want := filepath.Join(t.TempDir(), "e2e.json")
+	t.Setenv(PathEnv, want)
+
+	if got, err := DefaultPath(); err != nil || got != want {
+		t.Fatalf("DefaultPath() = %q, %v; want %q", got, err, want)
+	}
+
+	t.Setenv(PathEnv, "")
+	if got, err := DefaultPath(); err != nil || filepath.Base(got) != "settings.json" {
+		t.Fatalf("DefaultPath() zonder %s = %q, %v", PathEnv, got, err)
+	}
+}
+
+func TestCorruptFileIsIgnored(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(path, []byte("{kapot"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store := NewStore(path)
+
+	if recent, err := store.Recent(); err != nil || len(recent) != 0 {
+		t.Fatalf("Recent() = %v, %v", recent, err)
+	}
+	if err := store.AddRecent("/a", "a", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if recent, _ := store.Recent(); len(recent) != 1 {
+		t.Errorf("Recent() na herstel = %+v", recent)
+	}
+}
