@@ -9,6 +9,11 @@
   &__buttons {
     display: flex;
     gap: var(--space-1);
+
+    // Icoon, tekst en aantal dicht bij elkaar in de kleine knoppen.
+    .button {
+      gap: 6px;
+    }
   }
 
   &__count {

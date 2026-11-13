@@ -5,6 +5,7 @@ import { ChangesStore } from '../../core/state/changes-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { SyncResult, SyncStore } from '../../core/state/sync-store';
 import { PullOutcome, SyncOperation } from '../../core/wails/backend';
+import { Icon } from '../../shared/ui/icon';
 import { choosePullStrategy } from './pull-strategy-dialog';
 
 const RUNNING_TEXT: Record<SyncOperation, string> = {
@@ -23,6 +24,7 @@ const RESULT_DURATION = 4000;
  */
 @Component({
   selector: 'app-sync-bar',
+  imports: [Icon],
   templateUrl: './sync-bar.html',
   styleUrl: './sync-bar.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

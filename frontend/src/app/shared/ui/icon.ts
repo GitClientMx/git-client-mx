@@ -1,7 +1,18 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 /** De iconen van de app. */
-export type IconName = 'repository' | 'branch' | 'chevron' | 'settings' | 'theme-system' | 'theme-light' | 'theme-dark';
+export type IconName =
+  | 'repository'
+  | 'branch'
+  | 'chevron'
+  | 'settings'
+  | 'theme-system'
+  | 'theme-light'
+  | 'theme-dark'
+  | 'fetch'
+  | 'pull'
+  | 'push'
+  | 'publish';
 
 /**
  * Een klein lijnicoon (16 px) in de kleur van de tekst eromheen. Alleen decoratie: de knop
@@ -52,6 +63,27 @@ export type IconName = 'repository' | 'branch' | 'chevron' | 'settings' | 'theme
         }
         @case ('theme-dark') {
           <svg:path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
+        }
+        @case ('fetch') {
+          <svg:path d="M20 11a8 8 0 0 0-14.6-4.5L4 8" />
+          <svg:path d="M4 4v4h4" />
+          <svg:path d="M4 13a8 8 0 0 0 14.6 4.5L20 16" />
+          <svg:path d="M20 20v-4h-4" />
+        }
+        @case ('pull') {
+          <svg:path d="M12 4v11" />
+          <svg:path d="M7 10l5 5 5-5" />
+          <svg:path d="M5 20h14" />
+        }
+        @case ('push') {
+          <svg:path d="M12 20V9" />
+          <svg:path d="M7 14l5-5 5 5" />
+          <svg:path d="M5 4h14" />
+        }
+        @case ('publish') {
+          <svg:path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a3.75 3.75 0 0 1 .5 7.47" />
+          <svg:path d="M12 12v8" />
+          <svg:path d="M9 15l3-3 3 3" />
         }
       }
     </svg>
