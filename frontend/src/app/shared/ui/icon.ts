@@ -9,14 +9,16 @@ export type IconName =
   | 'theme-system'
   | 'theme-light'
   | 'theme-dark'
-  | 'fetch'
+  | 'refresh'
   | 'pull'
   | 'push'
   | 'publish'
   | 'changes'
   | 'history'
   | 'unified'
-  | 'split';
+  | 'split'
+  | 'list'
+  | 'tree';
 
 /**
  * Een klein lijnicoon (16 px) in de kleur van de tekst eromheen. Alleen decoratie: de knop
@@ -68,7 +70,7 @@ export type IconName =
         @case ('theme-dark') {
           <svg:path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
         }
-        @case ('fetch') {
+        @case ('refresh') {
           <svg:path d="M20 11a8 8 0 0 0-14.6-4.5L4 8" />
           <svg:path d="M4 4v4h4" />
           <svg:path d="M4 13a8 8 0 0 0 14.6 4.5L20 16" />
@@ -101,6 +103,15 @@ export type IconName =
         @case ('split') {
           <svg:rect x="4" y="4" width="16" height="16" rx="2" />
           <svg:path d="M12 4v16" />
+        }
+        @case ('list') {
+          <svg:path d="M9 6h11M9 12h11M9 18h11" />
+          <svg:path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
+        }
+        @case ('tree') {
+          <svg:path d="M5 4v13h5M5 9h5" />
+          <svg:rect x="12" y="6.5" width="8" height="5" rx="1" />
+          <svg:rect x="12" y="14.5" width="8" height="5" rx="1" />
         }
         @case ('publish') {
           <svg:path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a3.75 3.75 0 0 1 .5 7.47" />

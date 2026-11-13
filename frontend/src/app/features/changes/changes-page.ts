@@ -6,6 +6,7 @@ import { describeError } from '../../core/wails/error-messages';
 import { DiffPanel } from '../../shared/diff/diff-panel';
 import { HunkAction, LineToggle } from '../../shared/diff/diff-viewer';
 import { confirm } from '../../shared/ui/confirm-dialog';
+import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
 import { CommitPanel } from './commit-panel';
 import { ConflictPanel } from './conflict-panel';
@@ -20,7 +21,7 @@ const VIEW_KEY = 'changes-view';
  */
 @Component({
   selector: 'app-changes-page',
-  imports: [FileList, CommitPanel, ConflictPanel, DiffPanel, Splitter],
+  imports: [FileList, CommitPanel, ConflictPanel, DiffPanel, Splitter, Icon],
   templateUrl: './changes-page.html',
   styleUrl: './changes-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
