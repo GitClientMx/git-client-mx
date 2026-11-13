@@ -29,6 +29,7 @@
   <nav class="tabs" aria-label="Weergaven">
     @for (view of views(); track view.path) {
       <a class="tabs__link" [routerLink]="view.path" routerLinkActive="tabs__link--active" ariaCurrentWhenActive="page">
+        <app-icon [name]="view.icon" [size]="15" />
         {{ view.label }}
         @if (view.count > 0) {
           <span class="tabs__count">{{ view.count }}</span>

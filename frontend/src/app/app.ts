@@ -37,10 +37,10 @@ export class App {
   private readonly changes = inject(ChangesStore);
 
   /** De weergaven, met bij Wijzigingen het aantal gewijzigde bestanden. */
-  protected readonly views = computed(() => [
-    { path: '/changes', label: 'Wijzigingen', count: this.changes.status()?.files.length ?? 0 },
-    { path: '/history', label: 'Historie', count: 0 },
-    { path: '/branches', label: 'Branches', count: 0 },
+  protected readonly views = computed<{ path: string; label: string; icon: IconName; count: number }[]>(() => [
+    { path: '/changes', label: 'Wijzigingen', icon: 'changes', count: this.changes.status()?.files.length ?? 0 },
+    { path: '/history', label: 'Historie', icon: 'history', count: 0 },
+    { path: '/branches', label: 'Branches', icon: 'branch', count: 0 },
   ]);
   protected readonly themeLabel = computed(() => `Thema: ${THEME_LABELS[this.theme.theme()]}. Klik om te wisselen.`);
   protected readonly themeIcon = computed(() => THEME_ICONS[this.theme.theme()]);

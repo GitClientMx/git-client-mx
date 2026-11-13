@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, outp
 import { AppError } from '../../core/wails/app-error';
 import { FileDiff } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
+import { Icon } from '../ui/icon';
 import { DiffMode, DiffViewer, HunkAction, LineToggle } from './diff-viewer';
 
 /**
@@ -15,7 +16,7 @@ import { DiffMode, DiffViewer, HunkAction, LineToggle } from './diff-viewer';
  */
 @Component({
   selector: 'app-diff-panel',
-  imports: [DiffViewer],
+  imports: [DiffViewer, Icon],
   templateUrl: './diff-panel.html',
   styleUrl: './diff-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -12,7 +12,11 @@ export type IconName =
   | 'fetch'
   | 'pull'
   | 'push'
-  | 'publish';
+  | 'publish'
+  | 'changes'
+  | 'history'
+  | 'unified'
+  | 'split';
 
 /**
  * Een klein lijnicoon (16 px) in de kleur van de tekst eromheen. Alleen decoratie: de knop
@@ -79,6 +83,24 @@ export type IconName =
           <svg:path d="M12 20V9" />
           <svg:path d="M7 14l5-5 5 5" />
           <svg:path d="M5 4h14" />
+        }
+        @case ('changes') {
+          <svg:path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+          <svg:path d="M14 3v5h5" />
+          <svg:path d="M12 10v4M10 12h4M10 17h4" />
+        }
+        @case ('history') {
+          <svg:path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+          <svg:path d="M3 3v5h5" />
+          <svg:path d="M12 7v5l3 2" />
+        }
+        @case ('unified') {
+          <svg:rect x="4" y="4" width="16" height="16" rx="2" />
+          <svg:path d="M4 12h16" />
+        }
+        @case ('split') {
+          <svg:rect x="4" y="4" width="16" height="16" rx="2" />
+          <svg:path d="M12 4v16" />
         }
         @case ('publish') {
           <svg:path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a3.75 3.75 0 0 1 .5 7.47" />
