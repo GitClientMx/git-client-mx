@@ -1,8 +1,9 @@
-// Breedte van een regelnummer en het +/- ervoor; samen met --diff-columns (langste regel in
-// tekens, gezet door de component) bepaalt dat de breedte van elke rij.
+// Breedte van een regelnummer, het vinkje en het +/- ervoor; samen met --diff-columns (langste
+// regel in tekens, gezet door de component) bepaalt dat de breedte van elke rij.
 $number-width: 6ch;
+$check-width: 2ch;
 $marker-width: 2ch;
-$gutter: $number-width * 2 + $marker-width;
+$gutter: $number-width * 2 + $check-width + $marker-width;
 
 :host {
   display: block;
@@ -29,11 +30,31 @@ $gutter: $number-width * 2 + $marker-width;
   }
 
   &__hunk {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
     height: 100%;
     padding: 0 var(--space-2);
     background: var(--color-diff-hunk-bg);
     color: var(--color-text-muted);
     white-space: pre;
+  }
+
+  &__hunk-action {
+    height: 16px;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+    color: var(--color-text);
+    cursor: pointer;
+    font-family: var(--font-sans);
+    font-size: 11px;
+    line-height: 14px;
+
+    &:hover {
+      background: var(--color-bg-hover);
+    }
   }
 
   &__line,
@@ -53,12 +74,25 @@ $gutter: $number-width * 2 + $marker-width;
     border-left: 1px solid var(--color-border);
   }
 
+  &__gutter {
+    display: flex;
+    flex: none;
+  }
+
   &__number {
     flex: none;
     width: $number-width;
     padding-right: 1ch;
     color: var(--color-text-muted);
     text-align: right;
+    user-select: none;
+  }
+
+  &__check {
+    flex: none;
+    width: $check-width;
+    color: var(--color-accent);
+    font-weight: 600;
     user-select: none;
   }
 
@@ -81,12 +115,29 @@ $gutter: $number-width * 2 + $marker-width;
   }
 }
 
+.is-pickable {
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-bg-hover);
+  }
+}
+
 .is-added {
   background: var(--color-diff-added-bg);
 }
 
 .is-deleted {
   background: var(--color-diff-deleted-bg);
+}
+
+// Een gekozen regel valt op met een rand links, zodat de kleur van de wijziging zichtbaar blijft.
+.is-selected {
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+.is-selected .diff__number {
+  color: var(--color-accent);
 }
 
 .is-empty {

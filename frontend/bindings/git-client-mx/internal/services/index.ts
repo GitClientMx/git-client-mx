@@ -40,6 +40,7 @@ export {
     HistoryQuery,
     Hunk,
     LineKind,
+    LineSelection,
     LogEntry,
     LogPage,
     PullOutcome,

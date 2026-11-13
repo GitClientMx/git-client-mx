@@ -1,8 +1,12 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
+import { changedLinesBetween, changedLinesOfHunk } from '../../shared/diff/diff-rows';
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, ChangeKind, ConflictKind, DiffArea, FileDiff, FileStatus, Head, Status } from '../wails/backend';
+import { Backend, ChangeKind, ConflictKind, DiffArea, FileDiff, FileStatus, Head, LineSelection, Status } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
+
+/** Wat er met gekozen regels kan. */
+export type LineAction = 'stage' | 'unstage' | 'discard';
 
 /** In welke lijst een bestand staat. Een bestand kan zowel gestaged als ongestaged zijn. */
 export type Area = 'staged' | 'unstaged' | 'conflicted';
@@ -35,6 +39,10 @@ export class ChangesStore {
   private readonly diffState = signal<FileDiff | null>(null);
   private readonly diffLoadingState = signal(false);
   private readonly diffErrorState = signal<AppError | null>(null);
+  private readonly linesState = signal<ReadonlySet<string>>(new Set());
+
+  /** De laatst aangeklikte regel, voor Shift-klik. */
+  private anchor: string | null = null;
 
   /** De root van de geopende repository; verandert niet als alleen HEAD verandert. */
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
@@ -55,6 +63,28 @@ export class ChangesStore {
   readonly diff = this.diffState.asReadonly();
   readonly diffLoading = this.diffLoadingState.asReadonly();
   readonly diffError = this.diffErrorState.asReadonly();
+  /** Gekozen regels in de getoonde diff, als "hunk:regel". */
+  readonly lines = this.linesState.asReadonly();
+
+  /**
+   * Of regels kiezen kan in de getoonde diff. Niet bij een conflict, een binair of te groot
+   * bestand, en niet bij een gestagede hernoeming (die diff gaat over twee paden).
+   */
+  readonly linesSelectable = computed(() => {
+    const selection = this.selectionState();
+    const file = this.selectedFile();
+    const diff = this.diffState();
+
+    if (selection === null || file === null || diff === null || selection.area === 'conflicted') {
+      return false;
+    }
+
+    if (diff.binary || diff.tooLarge || diff.hunks.length === 0) {
+      return false;
+    }
+
+    return !(selection.area === 'staged' && file.origPath !== '');
+  });
 
   /** Bestanden met gestagede wijzigingen. */
   readonly staged = computed(() => this.files().filter((f) => f.conflict === ConflictKind.ConflictNone && f.staged !== ChangeKind.ChangeNone));
@@ -122,7 +152,75 @@ export class ChangesStore {
   select(selection: Selection | null): void {
 
     this.selectionState.set(selection);
+    this.clearLines();
     void this.loadDiff();
+  }
+
+  /** Kiest een regel of haalt hem uit de keuze; met extend alle gewijzigde regels vanaf de vorige klik. */
+  toggleLine(key: string, extend: boolean): void {
+
+    const diff = this.diffState();
+
+    if (diff === null || !this.linesSelectable()) {
+      return;
+    }
+
+    const next = new Set(this.linesState());
+
+    if (extend && this.anchor !== null) {
+      changedLinesBetween(diff, this.anchor, key).forEach((k) => next.add(k));
+    } else if (next.has(key)) {
+      next.delete(key);
+    } else {
+      next.add(key);
+    }
+
+    this.anchor = key;
+    this.linesState.set(next);
+  }
+
+  /** Wist de gekozen regels. */
+  clearLines(): void {
+
+    this.anchor = null;
+    this.linesState.set(new Set());
+  }
+
+  /**
+   * Staget, unstaget of gooit de gekozen regels weg; met `hunk` alle wijzigingen van die hunk.
+   * Bij weggooien gaat de huidige versie van het bestand eerst naar de prullenbak.
+   */
+  applyLines(action: LineAction, hunk?: number): Promise<boolean> {
+
+    const file = this.selectedFile();
+    const diff = this.diffState();
+
+    if (file === null || diff === null) {
+      return Promise.resolve(false);
+    }
+
+    const keys = hunk === undefined ? [...this.linesState()] : changedLinesOfHunk(diff, hunk);
+    const selection = toSelection(diff, keys);
+
+    if (selection.length === 0) {
+      return Promise.resolve(false);
+    }
+
+    return this.act(async (root) => {
+      switch (action) {
+        case 'stage':
+          await this.backend.stageLines(root, file.path, selection);
+          break;
+        case 'unstage':
+          await this.backend.unstageLines(root, file.path, selection);
+          break;
+        case 'discard':
+          await this.backend.discardLines(root, file.path, selection);
+          break;
+      }
+
+      this.clearLines();
+    });
   }
 
   /** Zet bestanden in de index. */
@@ -274,11 +372,18 @@ export class ChangesStore {
       const diff = await this.backend.diff(root, file.path, selection.area === 'staged' ? file.origPath : '', diffArea(file, selection.area));
 
       if (request === this.diffRequest) {
+        // Een verversing (focus, repo:changed) mag de gekozen regels niet weggooien zolang ze nog
+        // op dezelfde plek staan.
+        if (!sameShape(this.diffState(), diff)) {
+          this.clearLines();
+        }
+
         this.diffState.set(diff);
         this.diffErrorState.set(null);
       }
     } catch (error) {
       if (request === this.diffRequest) {
+        this.clearLines();
         this.diffState.set(null);
         this.diffErrorState.set(toAppError(error));
       }
@@ -313,6 +418,30 @@ export class ChangesStore {
       await this.refresh();
     }
   }
+}
+
+/** Gelijk genoeg om gekozen regels te houden: dezelfde hunks met even veel regels. */
+function sameShape(a: FileDiff | null, b: FileDiff): boolean {
+
+  return a !== null && a.hunks.length === b.hunks.length && a.hunks.every((hunk, i) => hunk.header === b.hunks[i].header && hunk.lines.length === b.hunks[i].lines.length);
+}
+
+/** Groepeert sleutels "hunk:regel" per hunk, met de kop van die hunk ter controle in de backend. */
+export function toSelection(diff: FileDiff, keys: readonly string[]): LineSelection[] {
+
+  const byHunk = new Map<number, number[]>();
+
+  for (const key of keys) {
+    const [hunk, line] = key.split(':').map(Number);
+
+    if (diff.hunks[hunk] !== undefined) {
+      byHunk.set(hunk, [...(byHunk.get(hunk) ?? []), line]);
+    }
+  }
+
+  return [...byHunk.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([hunk, lines]) => ({ hunk, header: diff.hunks[hunk].header, lines: lines.sort((a, b) => a - b) }));
 }
 
 function diffArea(file: FileStatus, area: Area): DiffArea {

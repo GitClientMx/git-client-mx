@@ -15,6 +15,7 @@ import {
   Head,
   HistoryQuery,
   HistoryService,
+  LineSelection,
   LogPage,
   PullOutcome,
   PullStrategy,
@@ -45,6 +46,7 @@ export type {
   Head,
   HistoryQuery,
   Hunk,
+  LineSelection,
   LogEntry,
   LogPage,
   RecentRepository,
@@ -126,6 +128,24 @@ export class Backend {
   unstage(root: string, paths: string[]): Promise<void> {
 
     return call(() => ChangesService.Unstage(root, paths));
+  }
+
+  /** Zet gekozen regels van één bestand in de index. */
+  stageLines(root: string, path: string, selection: LineSelection[]): Promise<void> {
+
+    return call(() => ChangesService.StageLines(root, path, selection));
+  }
+
+  /** Haalt gekozen regels van één bestand uit de index. */
+  unstageLines(root: string, path: string, selection: LineSelection[]): Promise<void> {
+
+    return call(() => ChangesService.UnstageLines(root, path, selection));
+  }
+
+  /** Zet gekozen regels in de werkmap terug; een kopie van het bestand gaat eerst naar de prullenbak. */
+  discardLines(root: string, path: string, selection: LineSelection[]): Promise<void> {
+
+    return call(() => ChangesService.DiscardLines(root, path, selection));
   }
 
   /** Gooit ongestagede wijzigingen weg; de huidige inhoud gaat naar de prullenbak. */

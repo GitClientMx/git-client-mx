@@ -6,26 +6,44 @@ export interface Cell {
   content: string;
   kind: LineKind;
   noNewline: boolean;
+  /** Waar de regel in de diff staat: hunk en index in die hunk. */
+  hunk: number;
+  line: number;
 }
 
 /** Een rij in de diff-weergave; elke rij is even hoog, zodat virtual scroll eenvoudig blijft. */
 export type DiffRow =
-  | { type: 'hunk'; header: string }
-  | { type: 'line'; kind: LineKind; oldNumber: number; newNumber: number; content: string; noNewline: boolean }
+  | { type: 'hunk'; header: string; hunk: number }
+  | { type: 'line'; kind: LineKind; oldNumber: number; newNumber: number; content: string; noNewline: boolean; hunk: number; line: number }
   | { type: 'pair'; left: Cell | null; right: Cell | null };
+
+/** De sleutel van een regel in een selectie: "hunk:regel". */
+export function lineKey(hunk: number, line: number): string {
+
+  return `${hunk}:${line}`;
+}
 
 /** De rijen onder elkaar: elke regel één rij, zoals `git diff`. */
 export function unifiedRows(diff: FileDiff): DiffRow[] {
 
   const rows: DiffRow[] = [];
 
-  for (const hunk of diff.hunks) {
-    rows.push({ type: 'hunk', header: hunk.header });
+  diff.hunks.forEach((hunk, h) => {
+    rows.push({ type: 'hunk', header: hunk.header, hunk: h });
 
-    for (const line of hunk.lines) {
-      rows.push({ type: 'line', kind: line.kind, oldNumber: line.oldNumber, newNumber: line.newNumber, content: line.content, noNewline: line.noNewline });
-    }
-  }
+    hunk.lines.forEach((line, i) => {
+      rows.push({
+        type: 'line',
+        kind: line.kind,
+        oldNumber: line.oldNumber,
+        newNumber: line.newNumber,
+        content: line.content,
+        noNewline: line.noNewline,
+        hunk: h,
+        line: i,
+      });
+    });
+  });
 
   return rows;
 }
@@ -39,15 +57,15 @@ export function splitRows(diff: FileDiff): DiffRow[] {
 
   const rows: DiffRow[] = [];
 
-  for (const hunk of diff.hunks) {
-    rows.push({ type: 'hunk', header: hunk.header });
-    rows.push(...pairHunk(hunk));
-  }
+  diff.hunks.forEach((hunk, h) => {
+    rows.push({ type: 'hunk', header: hunk.header, hunk: h });
+    rows.push(...pairHunk(hunk, h));
+  });
 
   return rows;
 }
 
-function pairHunk(hunk: Hunk): DiffRow[] {
+function pairHunk(hunk: Hunk, h: number): DiffRow[] {
 
   const rows: DiffRow[] = [];
   let deleted: Cell[] = [];
@@ -62,29 +80,53 @@ function pairHunk(hunk: Hunk): DiffRow[] {
     added = [];
   };
 
-  for (const line of hunk.lines) {
+  hunk.lines.forEach((line, i) => {
+    const cell = (number: number): Cell => ({ number, content: line.content, kind: line.kind, noNewline: line.noNewline, hunk: h, line: i });
+
     if (line.kind === LineKind.LineDeleted) {
       // Een verwijdering na toevoegingen begint een nieuw blok.
       if (added.length > 0) {
         flush();
       }
 
-      deleted.push({ number: line.oldNumber, content: line.content, kind: line.kind, noNewline: line.noNewline });
+      deleted.push(cell(line.oldNumber));
     } else if (line.kind === LineKind.LineAdded) {
-      added.push({ number: line.newNumber, content: line.content, kind: line.kind, noNewline: line.noNewline });
+      added.push(cell(line.newNumber));
     } else {
       flush();
-      rows.push({
-        type: 'pair',
-        left: { number: line.oldNumber, content: line.content, kind: line.kind, noNewline: line.noNewline },
-        right: { number: line.newNumber, content: line.content, kind: line.kind, noNewline: line.noNewline },
-      });
+      rows.push({ type: 'pair', left: cell(line.oldNumber), right: cell(line.newNumber) });
     }
-  }
+  });
 
   flush();
 
   return rows;
+}
+
+/**
+ * De sleutels van alle gewijzigde regels tussen twee regels (inclusief), in de volgorde van de
+ * diff. Voor Shift-klik: alles van de vorige klik tot deze.
+ */
+export function changedLinesBetween(diff: FileDiff, from: string, to: string): string[] {
+
+  const all = diff.hunks.flatMap((hunk, h) => hunk.lines.map((line, i) => ({ key: lineKey(h, i), changed: line.kind !== LineKind.LineContext })));
+  const a = all.findIndex((entry) => entry.key === from);
+  const b = all.findIndex((entry) => entry.key === to);
+
+  if (a === -1 || b === -1) {
+    return [to];
+  }
+
+  return all
+    .slice(Math.min(a, b), Math.max(a, b) + 1)
+    .filter((entry) => entry.changed)
+    .map((entry) => entry.key);
+}
+
+/** De sleutels van alle gewijzigde regels van één hunk. */
+export function changedLinesOfHunk(diff: FileDiff, hunk: number): string[] {
+
+  return (diff.hunks[hunk]?.lines ?? []).flatMap((line, i) => (line.kind === LineKind.LineContext ? [] : [lineKey(hunk, i)]));
 }
 
 /**

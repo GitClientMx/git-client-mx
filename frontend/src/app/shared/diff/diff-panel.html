@@ -15,6 +15,8 @@
     </div>
   </header>
 
+  <ng-content select="[diffToolbar]" />
+
   <div class="panel__body">
     @if (notice(); as notice) {
       <p class="panel__message">{{ notice }}</p>
@@ -43,7 +45,15 @@
           }
         </p>
       } @else {
-        <app-diff-viewer [diff]="diff" [mode]="mode()" />
+        <app-diff-viewer
+          [diff]="diff"
+          [mode]="mode()"
+          [selectable]="selectable()"
+          [selected]="selected()"
+          [hunkActions]="hunkActions()"
+          (toggleLine)="toggleLine.emit($event)"
+          (hunkAction)="hunkAction.emit($event)"
+        />
       }
     } @else if (loading()) {
       <p class="panel__message">Laden…</p>

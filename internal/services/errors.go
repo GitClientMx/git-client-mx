@@ -31,6 +31,8 @@ const (
 	CodePushRejected    = "push_rejected"
 	CodeConflict        = "conflict"
 	CodeBusy            = "busy"
+	CodeStaleDiff       = "stale_diff"
+	CodePartial         = "partial_not_supported"
 	CodeGitFailed       = "git_failed"
 	CodeUnsupported     = "unsupported"
 	CodeAborted         = "aborted"
@@ -90,6 +92,10 @@ func toError(err error) error {
 		return &Error{Code: CodeDetached}
 	case errors.Is(err, git.ErrPushRejected):
 		return &Error{Code: CodePushRejected}
+	case errors.Is(err, git.ErrStaleDiff):
+		return &Error{Code: CodeStaleDiff}
+	case errors.Is(err, git.ErrPartialNotSupported):
+		return &Error{Code: CodePartial}
 	case errors.Is(err, trash.ErrUnsupported):
 		return &Error{Code: CodeUnsupported, Detail: err.Error()}
 	case errors.Is(err, trash.ErrAborted):

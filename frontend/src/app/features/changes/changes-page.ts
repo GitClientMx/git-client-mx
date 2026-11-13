@@ -1,9 +1,10 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 
-import { Area, ChangesStore } from '../../core/state/changes-store';
+import { Area, ChangesStore, LineAction } from '../../core/state/changes-store';
 import { describeError } from '../../core/wails/error-messages';
 import { DiffPanel } from '../../shared/diff/diff-panel';
+import { HunkAction, LineToggle } from '../../shared/diff/diff-viewer';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Splitter } from '../../shared/ui/splitter';
 import { CommitPanel } from './commit-panel';
@@ -57,6 +58,22 @@ export class ChangesPage {
     return { path: file.path, origPath: selection.area === 'staged' ? file.origPath : '', where };
   });
 
+  /** De knoppen per hunk: wat er met de wijzigingen van die hunk kan. */
+  protected readonly hunkActions = computed<HunkAction[]>(() => {
+    if (!this.store.linesSelectable()) {
+      return [];
+    }
+
+    return this.store.selection()?.area === 'staged'
+      ? [{ id: 'unstage', label: 'Hunk unstagen' }]
+      : [
+          { id: 'stage', label: 'Hunk stagen' },
+          { id: 'discard', label: 'Weggooien' },
+        ];
+  });
+  protected readonly lineCount = computed(() => this.store.lines().size);
+  protected readonly stagedArea = computed(() => this.store.selection()?.area === 'staged');
+
   constructor() {
 
     effect(() => write(LIST_WIDTH_KEY, String(this.listWidth())));
@@ -68,6 +85,36 @@ export class ChangesPage {
     const selection = this.store.selection();
 
     return selection?.area === area ? selection.path : null;
+  }
+
+  protected toggleLine(toggle: LineToggle): void {
+
+    this.store.toggleLine(toggle.key, toggle.extend);
+  }
+
+  protected onHunkAction(event: { hunk: number; action: string }): void {
+
+    void this.applyLines(event.action as LineAction, event.hunk);
+  }
+
+  /** Voert een actie uit op de gekozen regels, of met `hunk` op een hele hunk. Weggooien vraagt eerst. */
+  protected async applyLines(action: LineAction, hunk?: number): Promise<void> {
+
+    if (action === 'discard') {
+      const what = hunk === undefined ? (this.lineCount() === 1 ? 'deze regel' : `deze ${this.lineCount()} regels`) : 'deze hunk';
+      const ok = await confirm(this.dialog, {
+        title: 'Regels weggooien?',
+        message: `De wijzigingen in ${what} gaan verloren.\nDe huidige versie van het bestand gaat eerst naar de prullenbak, dus een vergissing is terug te halen.`,
+        confirm: 'Weggooien',
+        danger: true,
+      });
+
+      if (!ok) {
+        return;
+      }
+    }
+
+    await this.store.applyLines(action, hunk);
   }
 
   protected select(area: Area, path: string): void {

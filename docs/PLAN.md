@@ -12,8 +12,9 @@ MCP-server geeft Claude Code toegang tot dezelfde functies.
 | M1 — Wijzigingen en commit | Klaar (13 nov. 2026) |
 | M2 — Historie | Klaar (13 nov. 2026) |
 | M3 — Branches en sync | Klaar (13 nov. 2026) |
-| M4 — Hunk- en regel-staging | Volgende |
-| M5 en M6 | Gepland |
+| M4 — Hunk- en regel-staging | Klaar (13 nov. 2026) |
+| M5 — Merge en conflicten | Volgende |
+| M6 — Ingebouwde MCP-server | Gepland |
 
 ## Genomen beslissingen
 
@@ -329,10 +330,48 @@ Bewust nog niet:
 - Bij een fetch met meerdere remotes blijft de fout van één remote staan, ook als de andere
   gelukt zijn.
 
-### M4 — Hunk- en regel-staging
-- Hunks en losse regels selecteren in de diff-viewer en stagen, unstagen of weggooien.
-- Patch-builder met uitgebreide tests (randgevallen: geen newline op einde, CRLF,
-  hernoemde bestanden, nieuwe bestanden).
+### M4 — Hunk- en regel-staging ✅
+
+Opgeleverd:
+- Patch-builder (`internal/git/patch.go`): bouwt uit de getoonde diff en de gekozen regels
+  een patch voor `git apply` (via stdin, `--whitespace=nowarn`), vooruit (stagen) of achteruit
+  (unstagen, weggooien). Niet-gekozen regels worden context of vallen weg, zodat de patch
+  precies de keuze bevat; de kopregels krijgen nieuwe aantallen en een doorlopende verschuiving.
+- Elke keuze draagt de hunk-kop mee. De backend haalt de diff opnieuw op en weigert met
+  `stale_diff` als de kop of de regelsoort niet meer klopt; de app ververst dan de diff en
+  vraagt opnieuw te kiezen. Er wordt nooit een patch toegepast op een diff die de gebruiker
+  niet gezien heeft.
+- `StageLines`, `UnstageLines`, `DiscardLines`: alles gekozen valt terug op de gewone
+  stage/unstage/discard. Een nieuw, ongevolgd bestand gaat eerst met `add --intent-to-add` de
+  index in. Weggooien legt eerst een kopie van het hele bestand in de prullenbak.
+- Frontend: in de diff (onder elkaar en naast elkaar) zijn gewijzigde regels aan te klikken
+  op de regelnummers, Shift-klik kiest een reeks (ook over hunks heen). Een werkbalk boven de
+  diff telt de keuze en heeft Stagen/Weggooien of Unstagen; elke hunk heeft eigen knoppen.
+  Weggooien vraagt altijd eerst. De keuze blijft staan als een verversing dezelfde diff
+  oplevert, en verdwijnt bij een andere.
+- Tests: 131 Go-tests en 103 Vitest-tests. Doorgeklikt in server-modus: twee van de vier
+  regels uit een hunk stagen, een hunk unstagen, twee regels weggooien (met kopie in de
+  prullenbak), en een bestand dat buiten de app veranderde (`stale_diff`, index onaangeroerd).
+
+Bevindingen:
+- **Verwijderde en toegevoegde regels per rij koppelen.** Wie in "-twee +TWEE" alleen het
+  paar kiest, verwacht TWEE op de plek van twee. De builder zet daarom de gekozen toevoeging
+  direct na de verwijdering die erbij hoort, niet achteraan het blok.
+- **"\ No newline at end of file" maakt een hunk ondeelbaar** als een gewijzigde regel die
+  markering heeft: half toepassen geeft een bestand dat git zelf niet meer herkent. Zo'n hunk
+  gaat alleen in zijn geheel.
+- **Hernoemde bestanden in de index** kunnen niet per regel worden ge-unstaged (de patch zou
+  het verkeerde pad raken); dat geeft `partial_not_supported`, net als binair, conflict en
+  submodule. Een verwijderd bestand weggooien gaat alleen in zijn geheel.
+- **CRLF**: met `core.autocrlf=true` toont git de diff al in LF, en `git apply` zet de werkmap
+  bij het lezen om en schrijft weer CRLF terug, net als een checkout. Staat een bestand mét CRLF
+  in de index, dan blijft de `\r` in de regels staan en gaat hij byte voor byte mee in de patch.
+  Beide gevallen zijn getest.
+
+Bewust nog niet:
+- Regels kiezen met het toetsenbord (alleen de hunk-knoppen zijn bereikbaar met Tab).
+- Een hunk opsplitsen in kleinere hunks zoals `git add -p` met `s`; losse regels kiezen dekt
+  dat al.
 
 ### M5 — Merge en conflicten
 - Merge en niet-interactieve rebase starten; continue, abort en skip.

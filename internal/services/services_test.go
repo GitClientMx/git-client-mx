@@ -435,6 +435,8 @@ func (f *fakeWatcher) Stop() {
 type fakeTrash struct {
 	moved []string
 	err   error
+	// inspect wordt per bestand aangeroepen vlak voor het verwijderen.
+	inspect func(path string)
 }
 
 func (f *fakeTrash) move(paths []string) error {
@@ -442,6 +444,9 @@ func (f *fakeTrash) move(paths []string) error {
 		return f.err
 	}
 	for _, path := range paths {
+		if f.inspect != nil {
+			f.inspect(path)
+		}
 		if err := os.Remove(path); err != nil {
 			return err
 		}

@@ -100,4 +100,24 @@
   [loading]="store.diffLoading()"
   [error]="store.diffError()"
   [notice]="store.selection()?.area === 'conflicted' ? 'Dit bestand heeft een conflict. Een conflictweergave komt in M5.' : null"
-/>
+  [selectable]="store.linesSelectable()"
+  [selected]="store.lines()"
+  [hunkActions]="hunkActions()"
+  (toggleLine)="toggleLine($event)"
+  (hunkAction)="onHunkAction($event)"
+>
+  @if (lineCount() > 0) {
+    <div diffToolbar class="lines" role="toolbar" aria-label="Gekozen regels">
+      <span class="lines__count" aria-live="polite">{{ lineCount() === 1 ? '1 regel gekozen' : lineCount() + ' regels gekozen' }}</span>
+      @if (stagedArea()) {
+        <button type="button" class="button button--small button--primary" [disabled]="store.busy()" (click)="applyLines('unstage')">Unstagen</button>
+      } @else {
+        <button type="button" class="button button--small button--primary" [disabled]="store.busy()" (click)="applyLines('stage')">Stagen</button>
+        <button type="button" class="button button--small" [disabled]="store.busy()" (click)="applyLines('discard')">Weggooien</button>
+      }
+      <button type="button" class="button button--small" (click)="store.clearLines()">Keuze wissen</button>
+    </div>
+  } @else if (store.linesSelectable()) {
+    <p diffToolbar class="lines lines--hint">Klik op regelnummers om losse regels te kiezen, Shift-klik voor een reeks.</p>
+  }
+</app-diff-panel>

@@ -18,6 +18,8 @@ export type ErrorCode =
   | 'push_rejected'
   | 'conflict'
   | 'busy'
+  | 'stale_diff'
+  | 'partial_not_supported'
   | 'git_failed'
   | 'unsupported'
   | 'aborted'
@@ -41,6 +43,8 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'push_rejected',
   'conflict',
   'busy',
+  'stale_diff',
+  'partial_not_supported',
   'git_failed',
   'unsupported',
   'aborted',

@@ -802,6 +802,54 @@ export enum LineKind {
 };
 
 /**
+ * LineSelection kiest regels uit één hunk van de diff die de frontend toont.
+ */
+export class LineSelection {
+    /**
+     * Hunk is de index van de hunk in de diff.
+     */
+    "hunk": number;
+
+    /**
+     * Header is de kop van die hunk; past die niet meer, dan is de diff intussen veranderd en is
+     * de fout stale_diff.
+     */
+    "header": string;
+
+    /**
+     * Lines zijn indexen in de regels van die hunk; contextregels tellen niet.
+     */
+    "lines": number[];
+
+    /** Creates a new LineSelection instance. */
+    constructor($$source: Partial<LineSelection> = {}) {
+        if (!("hunk" in $$source)) {
+            this["hunk"] = 0;
+        }
+        if (!("header" in $$source)) {
+            this["header"] = "";
+        }
+        if (!("lines" in $$source)) {
+            this["lines"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new LineSelection instance from a string or object.
+     */
+    static createFrom($$source: any = {}): LineSelection {
+        const $$createField2_0 = $$createType15;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("lines" in $$parsedSource) {
+            $$parsedSource["lines"] = $$createField2_0($$parsedSource["lines"]);
+        }
+        return new LineSelection($$parsedSource as Partial<LineSelection>);
+    }
+}
+
+/**
  * LogEntry is één commit in de historie.
  */
 export class LogEntry {
@@ -855,7 +903,7 @@ export class LogEntry {
         const $$createField1_0 = $$createType4;
         const $$createField4_0 = $Create.DateFromTime;
         const $$createField6_0 = $$createType6;
-        const $$createField7_0 = $$createType15;
+        const $$createField7_0 = $$createType16;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("parents" in $$parsedSource) {
             $$parsedSource["parents"] = $$createField1_0($$parsedSource["parents"]);
@@ -905,7 +953,7 @@ export class LogPage {
      * Creates a new LogPage instance from a string or object.
      */
     static createFrom($$source: any = {}): LogPage {
-        const $$createField0_0 = $$createType17;
+        const $$createField0_0 = $$createType18;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("entries" in $$parsedSource) {
             $$parsedSource["entries"] = $$createField0_0($$parsedSource["entries"]);
@@ -1084,7 +1132,7 @@ export class Repository {
      * Creates a new Repository instance from a string or object.
      */
     static createFrom($$source: any = {}): Repository {
-        const $$createField2_0 = $$createType18;
+        const $$createField2_0 = $$createType19;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField2_0($$parsedSource["head"]);
@@ -1128,8 +1176,8 @@ export class Status {
      * Creates a new Status instance from a string or object.
      */
     static createFrom($$source: any = {}): Status {
-        const $$createField0_0 = $$createType18;
-        const $$createField4_0 = $$createType20;
+        const $$createField0_0 = $$createType19;
+        const $$createField4_0 = $$createType21;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField0_0($$parsedSource["head"]);
@@ -1262,9 +1310,10 @@ const $$createType11 = GraphEdge.createFrom;
 const $$createType12 = $Create.Array($$createType11);
 const $$createType13 = DiffLine.createFrom;
 const $$createType14 = $Create.Array($$createType13);
-const $$createType15 = GraphRow.createFrom;
-const $$createType16 = LogEntry.createFrom;
-const $$createType17 = $Create.Array($$createType16);
-const $$createType18 = Head.createFrom;
-const $$createType19 = FileStatus.createFrom;
-const $$createType20 = $Create.Array($$createType19);
+const $$createType15 = $Create.Array($Create.Any);
+const $$createType16 = GraphRow.createFrom;
+const $$createType17 = LogEntry.createFrom;
+const $$createType18 = $Create.Array($$createType17);
+const $$createType19 = Head.createFrom;
+const $$createType20 = FileStatus.createFrom;
+const $$createType21 = $Create.Array($$createType20);

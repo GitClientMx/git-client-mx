@@ -34,10 +34,26 @@ export function Discard(root: string, paths: string[]): $CancellablePromise<void
 }
 
 /**
+ * DiscardLines zet de gekozen regels van path in de werkmap terug naar de index. Het hele bestand
+ * zoals het nu is, gaat eerst als kopie naar de prullenbak; lukt dat niet, dan verandert er niets.
+ * Omvat de keuze alle wijzigingen, dan is dit hetzelfde als Discard.
+ */
+export function DiscardLines(root: string, path: string, selection: $models.LineSelection[]): $CancellablePromise<void> {
+    return $Call.ByID(1606961269, root, path, selection);
+}
+
+/**
  * Stage zet de wijzigingen in paths in de index.
  */
 export function Stage(root: string, paths: string[]): $CancellablePromise<void> {
     return $Call.ByID(1835969130, root, paths);
+}
+
+/**
+ * StageLines zet de gekozen regels van path in de index.
+ */
+export function StageLines(root: string, path: string, selection: $models.LineSelection[]): $CancellablePromise<void> {
+    return $Call.ByID(1263015553, root, path, selection);
 }
 
 /**
@@ -55,6 +71,13 @@ export function Status(root: string): $CancellablePromise<$models.Status> {
  */
 export function Unstage(root: string, paths: string[]): $CancellablePromise<void> {
     return $Call.ByID(1727794331, root, paths);
+}
+
+/**
+ * UnstageLines haalt de gekozen regels van path uit de index.
+ */
+export function UnstageLines(root: string, path: string, selection: $models.LineSelection[]): $CancellablePromise<void> {
+    return $Call.ByID(339588390, root, path, selection);
 }
 
 // Private type creation functions

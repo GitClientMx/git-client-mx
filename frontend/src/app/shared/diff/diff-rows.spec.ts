@@ -1,5 +1,27 @@
 import { DiffLine, FileDiff, LineKind } from '../../core/wails/backend';
-import { longestLine, splitRows, unifiedRows } from './diff-rows';
+import { TWO_HUNKS } from '../../testing/diff-fixture';
+import { changedLinesBetween, changedLinesOfHunk, longestLine, splitRows, unifiedRows } from './diff-rows';
+
+describe('regelsleutels', () => {
+  it('geven elke regel zijn hunk en index mee', () => {
+    const rows = unifiedRows(TWO_HUNKS);
+
+    expect(rows[2]).toMatchObject({ type: 'line', content: 'twee', hunk: 0, line: 1 });
+    expect(rows[7]).toMatchObject({ type: 'line', content: 'nieuw', hunk: 1, line: 1 });
+    expect(splitRows(TWO_HUNKS)[2]).toMatchObject({ type: 'pair', left: { hunk: 0, line: 1 }, right: { hunk: 0, line: 2 } });
+  });
+
+  it('kiezen bij Shift-klik alle gewijzigde regels ertussen, ook over hunks heen', () => {
+    expect(changedLinesBetween(TWO_HUNKS, '0:1', '1:1')).toEqual(['0:1', '0:2', '1:1']);
+    expect(changedLinesBetween(TWO_HUNKS, '1:1', '0:2')).toEqual(['0:2', '1:1']);
+  });
+
+  it('geven per hunk alle gewijzigde regels', () => {
+    expect(changedLinesOfHunk(TWO_HUNKS, 0)).toEqual(['0:1', '0:2']);
+    expect(changedLinesOfHunk(TWO_HUNKS, 1)).toEqual(['1:1']);
+    expect(changedLinesOfHunk(TWO_HUNKS, 9)).toEqual([]);
+  });
+});
 
 function line(kind: LineKind, content: string, oldNumber: number, newNumber: number): DiffLine {
 
@@ -37,7 +59,7 @@ describe('unifiedRows', () => {
     const rows = unifiedRows(DIFF);
 
     expect(rows).toHaveLength(7);
-    expect(rows[0]).toEqual({ type: 'hunk', header: '@@ -1,4 +1,4 @@' });
+    expect(rows[0]).toEqual({ type: 'hunk', header: '@@ -1,4 +1,4 @@', hunk: 0 });
     expect(rows[2]).toMatchObject({ type: 'line', kind: LineKind.LineDeleted, oldNumber: 2, newNumber: 0, content: 'twee' });
   });
 });

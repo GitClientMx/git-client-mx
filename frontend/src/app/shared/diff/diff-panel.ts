@@ -1,14 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output } from '@angular/core';
 
 import { AppError } from '../../core/wails/app-error';
 import { FileDiff } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { DiffMode, DiffViewer } from './diff-viewer';
+import { DiffMode, DiffViewer, HunkAction, LineToggle } from './diff-viewer';
 
 /**
  * De diff van één bestand met een kop erboven: het pad (met het oude pad bij een hernoeming),
  * waar de diff over gaat, en de keuze onder elkaar of naast elkaar. Toont ook de gevallen zonder
  * tekst-diff: binair, te groot, alleen hernoemd of alleen een andere modus.
+ *
+ * Met `selectable` en `hunkActions` zijn regels en hunks te kiezen (zie DiffViewer); een balk met
+ * acties voor de gekozen regels komt via `<ng-content select="[diffToolbar]">` onder de kop.
  */
 @Component({
   selector: 'app-diff-panel',
@@ -32,6 +35,12 @@ export class DiffPanel {
   /** Onder welke sleutel de keuze onder elkaar of naast elkaar onthouden wordt. */
   readonly storageKey = input('diff-mode');
   readonly emptyMessage = input('Kies een bestand om de wijzigingen te zien.');
+  readonly selectable = input(false);
+  readonly selected = input<ReadonlySet<string>>(new Set());
+  readonly hunkActions = input<HunkAction[]>([]);
+
+  readonly toggleLine = output<LineToggle>();
+  readonly hunkAction = output<{ hunk: number; action: string }>();
 
   /** Begint met de onthouden keuze; setMode past hem aan en onthoudt de nieuwe. */
   protected readonly mode = linkedSignal<DiffMode>(() => (read(this.storageKey()) === 'split' ? 'split' : 'unified'));

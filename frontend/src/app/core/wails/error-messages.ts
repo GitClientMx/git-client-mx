@@ -16,6 +16,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   push_rejected: 'De remote heeft commits die jij nog niet hebt. Doe eerst een pull.',
   conflict: 'Er zijn conflicten. Los ze op bij Wijzigingen en commit daarna, of breek de merge of rebase af in de terminal.',
   busy: 'Er loopt al een synchronisatie voor deze repository.',
+  stale_diff: 'Het bestand is intussen veranderd. De diff is ververst; kies de regels opnieuw.',
+  partial_not_supported: 'Dit bestand kan alleen in zijn geheel (binair, hernoemd of met een conflict).',
   git_failed: 'Git gaf een fout.',
   unsupported: 'Dit kan op dit besturingssysteem nog niet.',
   aborted: 'De actie is afgebroken; er is niets veranderd.',
