@@ -2,6 +2,7 @@ import { ScrollingModule } from '@angular/cdk/scrolling';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { FileDiff, LineKind } from '../../core/wails/backend';
+import { ViewportSize } from '../ui/viewport-size';
 import { DiffRow, lineKey, longestLine, splitRows, unifiedRows } from './diff-rows';
 
 /** Onder elkaar of naast elkaar. */
@@ -32,7 +33,7 @@ const ROW_HEIGHT = 20;
  */
 @Component({
   selector: 'app-diff-viewer',
-  imports: [ScrollingModule],
+  imports: [ScrollingModule, ViewportSize],
   templateUrl: './diff-viewer.html',
   styleUrl: './diff-viewer.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

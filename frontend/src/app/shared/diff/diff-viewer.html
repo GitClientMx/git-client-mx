@@ -1,4 +1,4 @@
-<cdk-virtual-scroll-viewport class="diff mono" [itemSize]="rowHeight" [class.diff--split]="mode() === 'split'" [class.diff--selectable]="selectable()">
+<cdk-virtual-scroll-viewport class="diff mono" appViewportSize [itemSize]="rowHeight" [class.diff--split]="mode() === 'split'" [class.diff--selectable]="selectable()">
   <div *cdkVirtualFor="let row of rows(); trackBy: trackRow" class="diff__row">
     @switch (row.type) {
       @case ('hunk') {

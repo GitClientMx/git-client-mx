@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output, viewChild } from '@angular/core';
 
 import { LogEntry } from '../../core/wails/backend';
+import { ViewportSize } from '../../shared/ui/viewport-size';
 import { GraphCell } from './graph-cell';
 import { LANE_WIDTH, ROW_HEIGHT } from './graph-paths';
 import { RefChips } from './ref-chips';
@@ -21,7 +22,7 @@ const MAX_LANES = 24;
  */
 @Component({
   selector: 'app-commit-list',
-  imports: [ScrollingModule, DatePipe, GraphCell, RefChips],
+  imports: [ScrollingModule, DatePipe, GraphCell, RefChips, ViewportSize],
   templateUrl: './commit-list.html',
   styleUrl: './commit-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -71,6 +72,12 @@ export class CommitList {
     if (firstVisible + visible >= this.entries().length - LOAD_AHEAD) {
       this.nearEnd.emit();
     }
+  }
+
+  /** Groter geworden (een splitter): misschien is het einde van wat er geladen is nu in beeld. */
+  protected onResized(): void {
+
+    this.onScrolled(Math.floor(this.viewport().measureScrollOffset() / ROW_HEIGHT));
   }
 
   protected onClick(event: MouseEvent): void {
