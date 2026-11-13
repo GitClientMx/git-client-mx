@@ -53,7 +53,9 @@
     <div class="group">
       <div class="group__header">
         <h2 class="group__title">Gestaged <span class="group__count">{{ store.staged().length }}</span></h2>
-        <button type="button" class="button button--small" [disabled]="store.staged().length === 0 || store.busy()" (click)="unstageAll()">Alles unstagen</button>
+        <div class="group__actions">
+          <button type="button" class="button button--small" [disabled]="store.staged().length === 0 || store.busy()" (click)="unstageAll()">Alles unstagen</button>
+        </div>
       </div>
       <app-file-list
         area="staged"
@@ -70,8 +72,10 @@
     <div class="group">
       <div class="group__header">
         <h2 class="group__title">Wijzigingen <span class="group__count">{{ store.unstaged().length }}</span></h2>
-        <button type="button" class="button button--small" [disabled]="store.unstaged().length === 0 || store.busy()" (click)="discardAll()">Alles weggooien</button>
-        <button type="button" class="button button--small" [disabled]="store.unstaged().length === 0 || store.busy()" (click)="stageAll()">Alles stagen</button>
+        <div class="group__actions">
+          <button type="button" class="button button--small" [disabled]="store.unstaged().length === 0 || store.busy()" (click)="discardAll()">Alles weggooien</button>
+          <button type="button" class="button button--small" [disabled]="store.unstaged().length === 0 || store.busy()" (click)="stageAll()">Alles stagen</button>
+        </div>
       </div>
       <app-file-list
         area="unstaged"

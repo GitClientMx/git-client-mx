@@ -35,15 +35,29 @@
 .group {
   padding-bottom: var(--space-2);
 
+  // Is de kolom te smal voor kop en knoppen samen, dan gaan de knoppen als geheel naar de regel
+  // eronder; de tekst in een knop breekt nooit.
   &__header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1);
     padding: var(--space-2) var(--space-2) var(--space-1) var(--space-3);
   }
 
+  &__actions {
+    display: flex;
+    gap: var(--space-1);
+    margin-left: auto;
+
+    .button {
+      white-space: nowrap;
+    }
+  }
+
   &__title {
-    flex: 1;
+    flex: 1 0 auto;
+    white-space: nowrap;
     font-size: var(--font-size-sm);
     font-weight: 600;
     text-transform: uppercase;
