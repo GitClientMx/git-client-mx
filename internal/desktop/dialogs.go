@@ -2,7 +2,13 @@
 // wat zonder venster kan, hoort in internal/services.
 package desktop
 
-import "github.com/wailsapp/wails/v3/pkg/application"
+import (
+	"github.com/wailsapp/wails/v3/pkg/application"
+)
+
+// cancelledMessage is de melding van cfd.ErrorCancelled in Wails. Dat package is intern en dus
+// niet te importeren; de tekst is het enige houvast.
+const cancelledMessage = "cancelled by user"
 
 // DialogService toont native dialogen van het besturingssysteem.
 type DialogService struct{}
@@ -20,5 +26,15 @@ func (s *DialogService) ChooseDirectory(title string) (string, error) {
 		dialog.AttachToWindow(window)
 	}
 
-	return dialog.PromptForSingleSelection()
+	path, err := dialog.PromptForSingleSelection()
+	if isCancelled(err) {
+		return "", nil
+	}
+
+	return path, err
+}
+
+// isCancelled zegt of err betekent dat de gebruiker de dialoog annuleerde. Dat is geen fout.
+func isCancelled(err error) bool {
+	return err != nil && err.Error() == cancelledMessage
 }

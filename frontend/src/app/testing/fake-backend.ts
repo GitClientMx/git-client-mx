@@ -2,7 +2,9 @@ import { Provider } from '@angular/core';
 import { Mock } from 'vitest';
 
 import {
+  AskpassRequest,
   Backend,
+  BranchList,
   ChangeKind,
   CommitDetails,
   CommitFile,
@@ -14,19 +16,52 @@ import {
   Head,
   LogEntry,
   LogPage,
+  Operation,
+  PullOutcome,
   Repository,
   Status,
+  SyncProgress,
 } from '../core/wails/backend';
 
 /** Methodes van Backend die een gewone vi.fn() zijn. */
-type Mocked = { [K in Exclude<keyof Backend, 'onRepositoryChanged'>]: Mock<Backend[K]> };
+type Mocked = { [K in keyof Backend]: Mock<Backend[K]> };
 
 /** Een Backend waarvan elke methode een vi.fn() is, plus een manier om events te sturen. */
 export type FakeBackend = Mocked & {
-  onRepositoryChanged: Mock<Backend['onRepositoryChanged']>;
   /** Doet alsof de Go-kant `repo:changed` meldt. */
   emitRepositoryChanged(root: string): void;
+  /** Doet alsof de Go-kant `sync:progress` meldt. */
+  emitSyncProgress(progress: SyncProgress): void;
+  /** Doet alsof git via askpass iets vraagt. */
+  emitAskpassRequest(request: AskpassRequest): void;
 };
+
+/** Een operatie die direct afloopt met `value`, of afwijst met `error`. */
+export function operation<T>(value: T, error?: Error): Operation<T> {
+
+  const result = error === undefined ? Promise.resolve(value) : Promise.reject(error);
+
+  // Klaargezet en pas later afgewacht: zonder dit meldt Vitest een onafgehandelde afwijzing.
+  result.catch(() => undefined);
+
+  return { result, cancel: vi.fn() };
+}
+
+/** Een branchlijst met main (huidig, volgt origin/main), feature en origin/main. */
+export function branchList(): BranchList {
+
+  const base = { commit: 'a'.repeat(40), upstream: '', upstreamGone: false, ahead: 0, behind: 0, subject: 'Laatste commit', commitTime: new Date('2026-11-13T12:00:00Z') };
+
+  return {
+    branches: [
+      { ...base, name: 'main', remote: false, current: true, upstream: 'origin/main', ahead: 1, behind: 2 },
+      { ...base, name: 'feature', remote: false, current: false },
+      { ...base, name: 'origin/main', remote: true, current: false },
+    ],
+    tags: [{ name: 'v1.0', commit: 'b'.repeat(40), subject: 'Release', commitTime: new Date('2026-11-13T12:00:00Z') }],
+    remotes: ['origin'],
+  };
+}
 
 /** Een git die gevonden is en nieuw genoeg is. */
 export const GIT_INFO: GitInfo = { path: 'C:\\Program Files\\Git\\cmd\\git.exe', version: '2.54.0.windows.1', supported: true, minimum: '2.40.0' };
@@ -100,8 +135,38 @@ export const EMPTY_DIFF: FileDiff = { oldPath: '', newPath: '', binary: false, t
 export function createFakeBackend(): FakeBackend {
 
   const listeners = new Set<(root: string) => void>();
+  const progressListeners = new Set<(progress: SyncProgress) => void>();
+  const askpassListeners = new Set<(request: AskpassRequest) => void>();
 
   return {
+    branches: vi.fn<Backend['branches']>(() => Promise.resolve(branchList())),
+    switchBranch: vi.fn<Backend['switchBranch']>().mockResolvedValue(undefined),
+    checkoutRemote: vi.fn<Backend['checkoutRemote']>((_root, remote) => Promise.resolve(remote.split('/').slice(1).join('/'))),
+    createBranch: vi.fn<Backend['createBranch']>().mockResolvedValue(undefined),
+    renameBranch: vi.fn<Backend['renameBranch']>().mockResolvedValue(undefined),
+    deleteBranch: vi.fn<Backend['deleteBranch']>().mockResolvedValue(undefined),
+    fetch: vi.fn<Backend['fetch']>(() => operation(undefined)),
+    pull: vi.fn<Backend['pull']>(() => operation(PullOutcome.PullFastForward)),
+    push: vi.fn<Backend['push']>(() => operation(undefined)),
+    answerAskpass: vi.fn<Backend['answerAskpass']>().mockResolvedValue(undefined),
+    onSyncProgress: vi.fn<Backend['onSyncProgress']>((handler) => {
+      progressListeners.add(handler);
+
+      return () => progressListeners.delete(handler);
+    }),
+    onAskpassRequest: vi.fn<Backend['onAskpassRequest']>((handler) => {
+      askpassListeners.add(handler);
+
+      return () => askpassListeners.delete(handler);
+    }),
+    emitSyncProgress(progress: SyncProgress): void {
+
+      progressListeners.forEach((listener) => listener(progress));
+    },
+    emitAskpassRequest(request: AskpassRequest): void {
+
+      askpassListeners.forEach((listener) => listener(request));
+    },
     gitInfo: vi.fn<Backend['gitInfo']>().mockResolvedValue(GIT_INFO),
     openRepository: vi.fn<Backend['openRepository']>().mockResolvedValue(REPOSITORY),
     closeRepository: vi.fn<Backend['closeRepository']>().mockResolvedValue(undefined),

@@ -1,0 +1,108 @@
+package git
+
+import (
+	"context"
+	"errors"
+)
+
+// ErrNotMerged betekent dat een branch commits heeft die nergens anders staan: niet in HEAD en
+// niet in zijn upstream. Verwijderen gooit die commits weg.
+var ErrNotMerged = errors.New("git: branch is not fully merged")
+
+// Switch wisselt naar lokale branch name. Ongecommitte wijzigingen gaan mee als dat zonder
+// conflict kan; anders weigert git en blijft alles zoals het was.
+func (r *Runner) Switch(ctx context.Context, root, name string) error {
+	_, err := r.Run(ctx, root, "switch", "--no-guess", "--end-of-options", name)
+
+	return err
+}
+
+// SwitchToRemote maakt een lokale branch die remote branch remote (zoals "origin/feature")
+// volgt, en wisselt ernaartoe. local is de naam van de nieuwe lokale branch.
+func (r *Runner) SwitchToRemote(ctx context.Context, root, remote, local string) error {
+	_, err := r.Run(ctx, root, "switch", "--create", local, "--track", "--end-of-options", "refs/remotes/"+remote)
+
+	return err
+}
+
+// CreateBranch maakt branch name op startPoint (een branch of hash; leeg is HEAD), en wisselt er
+// met checkout direct naartoe.
+func (r *Runner) CreateBranch(ctx context.Context, root, name, startPoint string, checkout bool) error {
+	args := []string{"branch", "--end-of-options", name}
+	if checkout {
+		args = []string{"switch", "--create", name, "--no-track", "--end-of-options"}
+	}
+	if startPoint != "" {
+		args = append(args, startPoint)
+	} else if checkout {
+		args = append(args, "HEAD")
+	}
+
+	_, err := r.Run(ctx, root, args...)
+
+	return err
+}
+
+// RenameBranch hernoemt lokale branch from naar to.
+func (r *Runner) RenameBranch(ctx context.Context, root, from, to string) error {
+	_, err := r.Run(ctx, root, "branch", "--move", "--end-of-options", from, to)
+
+	return err
+}
+
+// DeleteBranch verwijdert lokale branch name. Zonder force alleen als zijn commits ook in HEAD of
+// in zijn upstream staan; anders is de fout ErrNotMerged.
+func (r *Runner) DeleteBranch(ctx context.Context, root, name string, force bool) error {
+	if !force {
+		merged, err := r.isMergedSomewhere(ctx, root, name)
+		if err != nil {
+			return err
+		}
+		if !merged {
+			return ErrNotMerged
+		}
+	}
+
+	// Na de eigen controle altijd -D: -d kijkt naar iets andere dingen dan wij en zou alsnog
+	// kunnen weigeren met een melding die we dan weer moeten lezen.
+	_, err := r.Run(ctx, root, "branch", "--delete", "--force", "--end-of-options", name)
+
+	return err
+}
+
+func (r *Runner) isMergedSomewhere(ctx context.Context, root, name string) (bool, error) {
+	targets := []string{"HEAD"}
+
+	upstream, err := r.upstreamOf(ctx, root, name)
+	if err != nil {
+		return false, err
+	}
+	if upstream != "" {
+		targets = append(targets, "refs/remotes/"+upstream)
+	}
+
+	for _, target := range targets {
+		ok, err := r.IsAncestor(ctx, root, "refs/heads/"+name, target)
+		if err != nil {
+			return false, err
+		}
+		if ok {
+			return true, nil
+		}
+	}
+
+	return false, nil
+}
+
+// IsAncestor zegt of commit ancestor in de geschiedenis van descendant zit.
+func (r *Runner) IsAncestor(ctx context.Context, root, ancestor, descendant string) (bool, error) {
+	_, err := r.Read(ctx, root, "merge-base", "--is-ancestor", "--end-of-options", ancestor, descendant)
+	switch {
+	case err == nil:
+		return true, nil
+	case isExit(err, 1):
+		return false, nil
+	default:
+		return false, err
+	}
+}

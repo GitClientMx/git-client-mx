@@ -11,8 +11,9 @@ MCP-server geeft Claude Code toegang tot dezelfde functies.
 | M0 — Fundament | Klaar (13 nov. 2026) |
 | M1 — Wijzigingen en commit | Klaar (13 nov. 2026) |
 | M2 — Historie | Klaar (13 nov. 2026) |
-| M3 — Branches en sync | Volgende |
-| M4 t/m M6 | Gepland |
+| M3 — Branches en sync | Klaar (13 nov. 2026) |
+| M4 — Hunk- en regel-staging | Volgende |
+| M5 en M6 | Gepland |
 
 ## Genomen beslissingen
 
@@ -116,8 +117,11 @@ git-client-mx/
   `rebase-merge/`) en de werkmap, met debounce; daarna een `repo:changed`-event. Extra
   refresh bij focus van het venster als vangnet.
 - **Credentials**: HTTPS gaat via Git Credential Manager (zit in Git for Windows), SSH via
-  ssh-agent. Als vangnet een `GIT_ASKPASS`-helper: de app-binary zelf, gestart met een
-  speciale vlag, die de vraag via de app als dialoog aan de gebruiker toont.
+  ssh-agent. Als vangnet `internal/askpass`: de app-binary zelf staat in `GIT_ASKPASS` en
+  `SSH_ASKPASS` (met `SSH_ASKPASS_REQUIRE=force`). Start git hem, dan herkent `main` dat aan de
+  omgeving, vraagt het antwoord via een TCP-verbinding op 127.0.0.1 (met een geheim token) aan
+  de draaiende app, en stopt. De app toont de vraag als dialoog; het antwoord wordt nergens
+  bewaard.
 
 ### Frontend
 
@@ -276,12 +280,54 @@ Bewust nog niet:
 - Na een wijziging in de repository wordt alleen de eerste pagina vergeleken; een nieuwe ref
   diep in de historie verschijnt pas na opnieuw laden.
 
-### M3 — Branches en sync
-- Lokale en remote branches, tags (alleen tonen), ahead/behind.
-- Checkout, aanmaken, hernoemen, verwijderen (met waarschuwing bij unmerged).
-- Fetch, pull (merge of rebase volgens config), push met voortgang uit `--progress` en
-  een annuleerknop.
-- Credential-flow inclusief askpass-vangnet.
+### M3 — Branches en sync ✅
+
+Keuzes: een divergente pull vraagt elke keer merge of rebase (met "onthouden" als
+`pull.rebase` in de repo-config); bij wisselen met ongecommitte wijzigingen beslist git
+(meenemen als het kan, anders een melding); de askpass-helper zit erin.
+
+Opgeleverd:
+- `for-each-ref` voor branches (met upstream en ahead/behind uit `upstream:track`) en tags (ook
+  geannoteerde, naar hun commit).
+- Branchacties: wisselen, een remote branch uitchecken als lokale die hem volgt, aanmaken (vanaf
+  HEAD, een branch of een tag), hernoemen en verwijderen. Verwijderen controleert zelf of de
+  commits in HEAD of de upstream staan; zo niet, dan `not_merged` en vraagt de app nog een keer.
+  Namen gaan langs `check-ref-format --branch`, en bestaande namen moeten in de lijst van git
+  staan voordat ze terug naar git gaan.
+- Sync: `RunProgress` leest stderr regel voor regel (ook `\r`) en stuurt `sync:progress`-events.
+  Fetch haalt alle remotes op met `--prune`. Pull = fetch van de upstream-remote, dan niets,
+  fast-forward, of merge/rebase. Push zonder upstream gaat naar origin (of de enige remote) met
+  `--set-upstream`; een weigering komt uit `--porcelain`, niet uit de vertaalbare melding.
+  Annuleren stopt git via de context. Eén synchronisatie per repository tegelijk (`busy`).
+- Askpass (zie Credentials hierboven), getest met echte `git credential fill` via de
+  test-binary én via de gebouwde GUI-exe.
+- Frontend: sync-balk in de zijbalk (Ophalen, Pull ↓n, Push ↑n of Publiceren, voortgang met
+  Annuleren, korte uitkomst of fout), branchespagina (lokaal, per remote, tags, filter, acties
+  per regel), dialogen voor pull-strategie, invoer en askpass.
+- Tests: 108 Go-tests (twee alleen met een omgevingsvariabele, zie README) en 87 Vitest-tests.
+  Doorgeklikt in server-modus met een bare remote, een tweede kloon en een HTTP-servertje dat
+  om Basic-authenticatie vraagt: askpass van begin tot eind (de server kreeg precies wat in de
+  dialoog stond), pull met keuzedialoog, rebase met conflict, geweigerde push, uitchecken,
+  verwijderen in twee stappen, ongeldige en geldige nieuwe branch.
+
+Bevindingen:
+- **Git for Windows zet `pull.rebase=false` in de systeemconfig** (de standaard van de
+  installer). Daardoor zou de app nooit vragen. `PullRebase` leest de scope mee
+  (`--show-scope`) en negeert `system`; alleen een keuze in de repo of de globale config telt.
+- **`rev-parse` kent `--end-of-options` niet** en drukt het letterlijk af. De upstream komt
+  daarom uit `for-each-ref refs/heads/<naam>`.
+- **`check-ref-format --branch` klapt afkortingen uit** ("@" wordt de huidige branch). Een naam
+  die git bij de controle verandert, of "@", wordt afgewezen.
+- **Wails meldt een geannuleerde mapkiezer als fout** ("cancelled by user", uit een intern
+  package). `DialogService` herkent die tekst en geeft een leeg pad.
+- **De GUI-exe als askpass**: werkt, ook met `-H windowsgui`; git krijgt het antwoord via de
+  geërfde stdout-pipe.
+
+Bewust nog niet:
+- Een remote branch verwijderen (`push --delete`), force push, en remotes beheren.
+- Merge of rebase afbreken of voortzetten vanuit de app (M5).
+- Bij een fetch met meerdere remotes blijft de fout van één remote staan, ook als de andere
+  gelukt zijn.
 
 ### M4 — Hunk- en regel-staging
 - Hunks en losse regels selecteren in de diff-viewer en stagen, unstagen of weggooien.

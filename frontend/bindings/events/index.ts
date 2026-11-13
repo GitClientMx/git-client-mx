@@ -9,7 +9,17 @@ import type {} from "../github.com/wailsapp/wails/v3/internal/eventdata.js";
 import "../github.com/wailsapp/wails/v3/internal/eventcreate.js";
 
 /**
+ * Name of the custom event "askpass:request".
+ */
+export const AskpassRequest = "askpass:request";
+
+/**
  * Name of the custom event "repo:changed".
  */
 export const RepoChanged = "repo:changed";
+
+/**
+ * Name of the custom event "sync:progress".
+ */
+export const SyncProgress = "sync:progress";
 

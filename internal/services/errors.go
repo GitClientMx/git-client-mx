@@ -22,6 +22,15 @@ const (
 	CodeNotRepository   = "not_repository"
 	CodeNotOpen         = "not_open"
 	CodeNothingToCommit = "nothing_to_commit"
+	CodeInvalidBranch   = "invalid_branch_name"
+	CodeNotMerged       = "not_merged"
+	CodeNoUpstream      = "no_upstream"
+	CodeNoRemote        = "no_remote"
+	CodeDetached        = "detached"
+	CodeNeedsStrategy   = "needs_strategy"
+	CodePushRejected    = "push_rejected"
+	CodeConflict        = "conflict"
+	CodeBusy            = "busy"
 	CodeGitFailed       = "git_failed"
 	CodeUnsupported     = "unsupported"
 	CodeAborted         = "aborted"
@@ -71,6 +80,16 @@ func toError(err error) error {
 		return &Error{Code: CodeNothingToCommit}
 	case errors.Is(err, git.ErrInvalidRevision):
 		return &Error{Code: CodeInvalidArgument, Detail: err.Error()}
+	case errors.Is(err, git.ErrInvalidBranchName):
+		return &Error{Code: CodeInvalidBranch}
+	case errors.Is(err, git.ErrNotMerged):
+		return &Error{Code: CodeNotMerged}
+	case errors.Is(err, git.ErrNoUpstream):
+		return &Error{Code: CodeNoUpstream}
+	case errors.Is(err, git.ErrDetached):
+		return &Error{Code: CodeDetached}
+	case errors.Is(err, git.ErrPushRejected):
+		return &Error{Code: CodePushRejected}
 	case errors.Is(err, trash.ErrUnsupported):
 		return &Error{Code: CodeUnsupported, Detail: err.Error()}
 	case errors.Is(err, trash.ErrAborted):

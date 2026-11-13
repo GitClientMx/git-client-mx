@@ -29,6 +29,19 @@ describe('toAppError', () => {
     expect(error.detail).toBe('Failed to fetch');
   });
 
+  it('maakt van een geannuleerde aanroep cancelled', () => {
+    const cancel = new Error('Promise cancelled');
+
+    cancel.name = 'CancelError';
+
+    expect(toAppError(cancel).code).toBe('cancelled');
+  });
+
+  it('kent de codes van branches en sync', () => {
+    expect(toAppError(new Error('x', { cause: { code: 'needs_strategy' } })).code).toBe('needs_strategy');
+    expect(toAppError(new Error('x', { cause: { code: 'push_rejected' } })).code).toBe('push_rejected');
+  });
+
   it('laat een AppError ongemoeid', () => {
     const original = new AppError('cancelled', '');
 

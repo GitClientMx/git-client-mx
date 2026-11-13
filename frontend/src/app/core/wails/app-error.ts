@@ -9,6 +9,15 @@ export type ErrorCode =
   | 'not_repository'
   | 'not_open'
   | 'nothing_to_commit'
+  | 'invalid_branch_name'
+  | 'not_merged'
+  | 'no_upstream'
+  | 'no_remote'
+  | 'detached'
+  | 'needs_strategy'
+  | 'push_rejected'
+  | 'conflict'
+  | 'busy'
   | 'git_failed'
   | 'unsupported'
   | 'aborted'
@@ -23,6 +32,15 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'not_repository',
   'not_open',
   'nothing_to_commit',
+  'invalid_branch_name',
+  'not_merged',
+  'no_upstream',
+  'no_remote',
+  'detached',
+  'needs_strategy',
+  'push_rejected',
+  'conflict',
+  'busy',
   'git_failed',
   'unsupported',
   'aborted',
@@ -46,12 +64,17 @@ export class AppError extends Error {
  * Zet een afgewezen aanroep om naar een AppError.
  *
  * Wails wijst af met een Error waarvan `cause` het JSON-object van de Go-fout is:
- * `{ code, detail }`. Alles wat daar niet op lijkt, wordt `unknown`.
+ * `{ code, detail }`. Een geannuleerde aanroep wijst af met een CancelError. Alles wat daar niet
+ * op lijkt, wordt `unknown`.
  */
 export function toAppError(error: unknown): AppError {
 
   if (error instanceof AppError) {
     return error;
+  }
+
+  if (error instanceof Error && error.name === 'CancelError') {
+    return new AppError('cancelled', '', { cause: error });
   }
 
   const cause: unknown = error instanceof Error ? error.cause : undefined;

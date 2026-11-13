@@ -34,8 +34,19 @@ func (e *Error) Error() string {
 type Runner struct {
 	mu     sync.Mutex
 	binary string
+	// extraEnv komt bovenop de vaste omgeving, zoals de variabelen voor askpass.
+	extraEnv []string
 	// lookPath is te vervangen in tests.
 	lookPath func(string) (string, error)
+}
+
+// SetExtraEnv zet omgevingsvariabelen ("NAAM=waarde") die elk git-commando meekrijgt, bovenop de
+// vaste. Bedoeld voor bij het starten van de app.
+func (r *Runner) SetExtraEnv(env []string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.extraEnv = append([]string(nil), env...)
 }
 
 // NewRunner maakt een Runner. Het pad naar git wordt pas bij de eerste aanroep opgezocht, zodat
@@ -92,7 +103,7 @@ func (r *Runner) run(ctx context.Context, dir string, readOnly bool, input []byt
 
 	cmd := exec.CommandContext(ctx, binary, append(baseArgs(readOnly), args...)...)
 	cmd.Dir = dir
-	cmd.Env = environment()
+	cmd.Env = r.environment()
 	cmd.SysProcAttr = sysProcAttr()
 	if input != nil {
 		cmd.Stdin = bytes.NewReader(input)
@@ -151,11 +162,15 @@ func message(stderr, stdout []byte) string {
 	return text
 }
 
-// environment is de omgeving van de app, met een paar vaste waarden erbij.
-func environment() []string {
-	return append(os.Environ(),
+// environment is de omgeving van de app, met een paar vaste waarden en extraEnv erbij.
+func (r *Runner) environment() []string {
+	r.mu.Lock()
+	extra := r.extraEnv
+	r.mu.Unlock()
+
+	env := append(os.Environ(),
 		// Zonder terminal kan niemand een prompt beantwoorden: git moet dan falen in plaats van
-		// eeuwig te wachten. Credentials lopen via de credential manager of later via askpass.
+		// eeuwig te wachten. Credentials lopen via de credential manager of via askpass.
 		"GIT_TERMINAL_PROMPT=0",
 		// Een editor openen kan evenmin; commando's die er een willen, krijgen hun tekst mee.
 		"GIT_EDITOR=true",
@@ -164,4 +179,6 @@ func environment() []string {
 		// dat naar andere bestanden kan wijzen.
 		"GIT_LITERAL_PATHSPECS=1",
 	)
+
+	return append(env, extra...)
 }

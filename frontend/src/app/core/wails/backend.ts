@@ -1,7 +1,11 @@
 import { Injectable } from '@angular/core';
-import { RepoChanged } from '@bindings/events';
+import { AskpassRequest as AskpassRequestEvent, RepoChanged, SyncProgress as SyncProgressEvent } from '@bindings/events';
 import { DialogService } from '@bindings/git-client-mx/internal/desktop';
 import {
+  AskpassRequest,
+  AskpassService,
+  BranchList,
+  BranchService,
   ChangesService,
   CommitDetails,
   CommitService,
@@ -12,17 +16,24 @@ import {
   HistoryQuery,
   HistoryService,
   LogPage,
+  PullOutcome,
+  PullStrategy,
   RecentRepository,
   Repository,
   RepositoryService,
   Status,
+  SyncProgress,
+  SyncService,
   SystemService,
 } from '@bindings/git-client-mx/internal/services';
-import { Events, Window } from '@wailsio/runtime';
+import { CancellablePromise, Events, Window } from '@wailsio/runtime';
 
 import { toAppError } from './app-error';
 
 export type {
+  AskpassRequest,
+  BranchInfo,
+  BranchList,
   CommitDetails,
   CommitFile,
   DiffLine,
@@ -40,8 +51,26 @@ export type {
   Ref,
   Repository,
   Status,
+  SyncProgress,
+  TagInfo,
 } from '@bindings/git-client-mx/internal/services';
-export { ChangeKind, ConflictKind, DiffArea, EdgeKind, LineKind, RefKind } from '@bindings/git-client-mx/internal/services';
+export {
+  ChangeKind,
+  ConflictKind,
+  DiffArea,
+  EdgeKind,
+  LineKind,
+  PullOutcome,
+  PullStrategy,
+  RefKind,
+  SyncOperation,
+} from '@bindings/git-client-mx/internal/services';
+
+/** Een lopende aanroep die te annuleren is, zoals een fetch. Annuleren stopt ook git. */
+export interface Operation<T> {
+  result: Promise<T>;
+  cancel(): void;
+}
 
 /**
  * De enige toegang tot de Go-backend. Components en stores praten met deze service, nooit
@@ -141,6 +170,86 @@ export class Backend {
     return call(() => HistoryService.CommitDiff(root, hash, path, origPath));
   }
 
+  /** Branches, tags en remotes. */
+  branches(root: string): Promise<BranchList> {
+
+    return call(() => BranchService.List(root));
+  }
+
+  /** Wisselt naar een lokale branch. */
+  switchBranch(root: string, name: string): Promise<void> {
+
+    return call(() => BranchService.Switch(root, name));
+  }
+
+  /** Wisselt naar een remote branch via een lokale die hem volgt; geeft de naam daarvan. */
+  checkoutRemote(root: string, remoteBranch: string): Promise<string> {
+
+    return call(() => BranchService.CheckoutRemote(root, remoteBranch));
+  }
+
+  /** Maakt een branch op startPoint (leeg is HEAD), en wisselt er met checkout naartoe. */
+  createBranch(root: string, name: string, startPoint: string, checkout: boolean): Promise<void> {
+
+    return call(() => BranchService.Create(root, name, startPoint, checkout));
+  }
+
+  /** Hernoemt een lokale branch. */
+  renameBranch(root: string, from: string, to: string): Promise<void> {
+
+    return call(() => BranchService.Rename(root, from, to));
+  }
+
+  /** Verwijdert een lokale branch; zonder force alleen als hij nergens commits mee verliest. */
+  deleteBranch(root: string, name: string, force: boolean): Promise<void> {
+
+    return call(() => BranchService.Delete(root, name, force));
+  }
+
+  /** Haalt alle remotes op. */
+  fetch(root: string): Operation<void> {
+
+    return operation(() => SyncService.Fetch(root));
+  }
+
+  /** Haalt de upstream op en brengt de huidige branch bij. */
+  pull(root: string, strategy: PullStrategy, remember: boolean): Operation<PullOutcome> {
+
+    return operation(() => SyncService.Pull(root, strategy, remember));
+  }
+
+  /** Pusht de huidige branch. */
+  push(root: string): Operation<void> {
+
+    return operation(() => SyncService.Push(root));
+  }
+
+  /** Beantwoordt een vraag van git; ok onwaar betekent annuleren. */
+  answerAskpass(id: string, answer: string, ok: boolean): Promise<void> {
+
+    return call(() => AskpassService.Answer(id, answer, ok));
+  }
+
+  /**
+   * Roept `handler` aan bij elke voortgangsmelding van fetch, pull of push.
+   *
+   * @returns een functie die het luisteren stopt.
+   */
+  onSyncProgress(handler: (progress: SyncProgress) => void): () => void {
+
+    return Events.On(SyncProgressEvent, (event) => handler(event.data));
+  }
+
+  /**
+   * Roept `handler` aan als git de gebruiker iets vraagt, zoals een wachtwoord.
+   *
+   * @returns een functie die het luisteren stopt.
+   */
+  onAskpassRequest(handler: (request: AskpassRequest) => void): () => void {
+
+    return Events.On(AskpassRequestEvent, (event) => handler(event.data));
+  }
+
   /** Toont de mapkiezer; `null` als de gebruiker annuleert. */
   async chooseDirectory(title: string): Promise<string | null> {
 
@@ -173,4 +282,11 @@ async function call<T>(run: () => PromiseLike<T>): Promise<T> {
   } catch (error) {
     throw toAppError(error);
   }
+}
+
+function operation<T>(run: () => CancellablePromise<T>): Operation<T> {
+
+  const promise = run();
+
+  return { result: call(() => promise), cancel: () => void promise.cancel() };
 }

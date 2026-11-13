@@ -1,0 +1,180 @@
+package git
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+)
+
+// ErrNoUpstream betekent dat de huidige branch geen upstream heeft om mee te synchroniseren.
+var ErrNoUpstream = errors.New("git: branch has no upstream")
+
+// ErrPushRejected betekent dat de remote de push weigerde, meestal omdat er daar commits staan
+// die lokaal nog ontbreken.
+var ErrPushRejected = errors.New("git: push rejected")
+
+// ErrDetached betekent dat HEAD losgekoppeld is; pull en push hebben dan geen branch.
+var ErrDetached = errors.New("git: HEAD is detached")
+
+// Remotes geeft de namen van de remotes, zoals "origin".
+func (r *Runner) Remotes(ctx context.Context, root string) ([]string, error) {
+	out, err := r.Read(ctx, root, "remote")
+	if err != nil {
+		return nil, err
+	}
+
+	return strings.Fields(string(out)), nil
+}
+
+// Fetch haalt alle remotes op en ruimt remote branches op die op de server weg zijn.
+func (r *Runner) Fetch(ctx context.Context, root string, onProgress func(Progress)) error {
+	_, err := r.RunProgress(ctx, root, onProgress, "fetch", "--all", "--prune", "--progress")
+
+	return err
+}
+
+// Upstream geeft de upstream van de huidige branch, zoals "origin/main", en de remote ervan.
+func (r *Runner) Upstream(ctx context.Context, root string) (upstream, remote string, err error) {
+	branch, err := r.currentBranch(ctx, root)
+	if err != nil {
+		return "", "", err
+	}
+
+	upstream, err = r.upstreamOf(ctx, root, branch)
+	if err != nil {
+		return "", "", err
+	}
+	if upstream == "" {
+		return "", "", ErrNoUpstream
+	}
+
+	out, err := r.Read(ctx, root, "config", "--get", "branch."+branch+".remote")
+	if err != nil {
+		return "", "", ErrNoUpstream
+	}
+
+	return upstream, strings.TrimSpace(string(out)), nil
+}
+
+// AheadBehind telt de commits die HEAD voor en achter loopt op upstream.
+func (r *Runner) AheadBehind(ctx context.Context, root, upstream string) (ahead, behind int, err error) {
+	out, err := r.Read(ctx, root, "rev-list", "--left-right", "--count", "--end-of-options", "HEAD..."+upstream)
+	if err != nil {
+		return 0, 0, err
+	}
+
+	fields := strings.Fields(string(out))
+	if len(fields) != 2 {
+		return 0, 0, errors.New("git rev-list: unexpected output")
+	}
+
+	ahead, err1 := strconv.Atoi(fields[0])
+	behind, err2 := strconv.Atoi(fields[1])
+	if err := errors.Join(err1, err2); err != nil {
+		return 0, 0, fmt.Errorf("git rev-list: unexpected output: %w", err)
+	}
+
+	return ahead, behind, nil
+}
+
+// FetchRemote haalt één remote op.
+func (r *Runner) FetchRemote(ctx context.Context, root, remote string, onProgress func(Progress)) error {
+	_, err := r.RunProgress(ctx, root, onProgress, "fetch", "--prune", "--progress", "--end-of-options", remote)
+
+	return err
+}
+
+// FastForward zet de huidige branch vooruit naar upstream, als dat zonder merge kan.
+func (r *Runner) FastForward(ctx context.Context, root, upstream string) error {
+	_, err := r.Run(ctx, root, "merge", "--ff-only", "--end-of-options", upstream)
+
+	return err
+}
+
+// Merge voegt upstream samen in de huidige branch, met het standaardbericht van git.
+func (r *Runner) Merge(ctx context.Context, root, upstream string) error {
+	_, err := r.Run(ctx, root, "merge", "--no-edit", "--end-of-options", upstream)
+
+	return err
+}
+
+// Rebase zet de eigen commits van de huidige branch bovenop upstream.
+func (r *Runner) Rebase(ctx context.Context, root, upstream string) error {
+	_, err := r.Run(ctx, root, "rebase", "--end-of-options", upstream)
+
+	return err
+}
+
+// PullRebase leest pull.rebase uit de config: "true", "false", "merges", "interactive", of leeg
+// als de gebruiker het niet zelf ingesteld heeft.
+//
+// De systeemconfig telt niet mee: de installer van Git for Windows zet daar pull.rebase=false als
+// standaard, en dan zou de app nooit vragen. Alleen een keuze in de repository of in de globale
+// config van de gebruiker geldt als bewuste keuze.
+func (r *Runner) PullRebase(ctx context.Context, root string) (string, error) {
+	out, err := r.Read(ctx, root, "config", "--show-scope", "--get", "pull.rebase")
+	if isExit(err, 1) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+
+	// "<scope>\t<waarde>", zoals "system\tfalse".
+	scope, value, _ := strings.Cut(strings.TrimSpace(string(out)), "\t")
+	if scope == "system" {
+		return "", nil
+	}
+
+	return value, nil
+}
+
+// SetPullRebase zet pull.rebase in de config van deze repository.
+func (r *Runner) SetPullRebase(ctx context.Context, root string, rebase bool) error {
+	value := "false"
+	if rebase {
+		value = "true"
+	}
+	_, err := r.Run(ctx, root, "config", "--local", "pull.rebase", value)
+
+	return err
+}
+
+// Push pusht de huidige branch naar zijn upstream. Zonder upstream pusht hij naar remote en stelt
+// hem daar als upstream in. Een weigering van de server is ErrPushRejected.
+func (r *Runner) Push(ctx context.Context, root, remote string, setUpstream bool, onProgress func(Progress)) error {
+	args := []string{"push", "--progress", "--porcelain"}
+	if setUpstream {
+		branch, err := r.currentBranch(ctx, root)
+		if err != nil {
+			return err
+		}
+		args = append(args, "--set-upstream", "--end-of-options", remote, "refs/heads/"+branch)
+	}
+
+	out, err := r.RunProgress(ctx, root, onProgress, args...)
+
+	// Met --porcelain staat per ref een regel op stdout; "!" vooraan betekent geweigerd. Dat is
+	// betrouwbaarder dan de (vertaalbare) melding op stderr.
+	for _, line := range strings.Split(string(out), "\n") {
+		if strings.HasPrefix(line, "!\t") {
+			return ErrPushRejected
+		}
+	}
+
+	return err
+}
+
+func (r *Runner) currentBranch(ctx context.Context, root string) (string, error) {
+	head, err := r.Head(ctx, root)
+	if err != nil {
+		return "", err
+	}
+	if head.Detached {
+		return "", ErrDetached
+	}
+
+	return head.Branch, nil
+}

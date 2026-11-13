@@ -1,0 +1,123 @@
+import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+
+import { PullStrategy } from '../../core/wails/backend';
+
+/** De keuze uit de dialoog. */
+export interface PullChoice {
+  strategy: PullStrategy;
+  remember: boolean;
+}
+
+interface PullContext {
+  ahead: number;
+  behind: number;
+}
+
+/**
+ * Vraagt hoe een pull eigen en binnenkomende commits samenvoegt, als dat niet in de config staat.
+ */
+@Component({
+  selector: 'app-pull-strategy-dialog',
+  template: `
+    <div class="choice">
+      <h2 id="pull-title" class="choice__title">Je branch en de remote zijn uit elkaar gelopen</h2>
+      <p id="pull-message" class="choice__message">
+        @if (context.ahead > 0 && context.behind > 0) {
+          Jij hebt {{ context.ahead }} eigen {{ context.ahead === 1 ? 'commit' : 'commits' }}, de remote
+          {{ context.behind }} nieuwe.
+        }
+        Hoe wil je ze samenvoegen?
+      </p>
+      <ul class="choice__options">
+        <li><strong>Mergen</strong>: een merge-commit voegt beide samen; je eigen commits blijven zoals ze zijn.</li>
+        <li><strong>Rebasen</strong>: je eigen commits komen bovenop die van de remote; rechte historie, maar met nieuwe hashes.</li>
+      </ul>
+      <label class="choice__remember">
+        <input type="checkbox" [checked]="remember()" (change)="remember.set($any($event.target).checked)" />
+        Keuze onthouden voor deze repository (pull.rebase)
+      </label>
+      <div class="choice__actions">
+        <button type="button" class="button" cdkFocusInitial (click)="ref.close(null)">Annuleren</button>
+        <button type="button" class="button" (click)="choose(strategies.PullMerge)">Mergen</button>
+        <button type="button" class="button button--primary" (click)="choose(strategies.PullRebase)">Rebasen</button>
+      </div>
+    </div>
+  `,
+  styles: `
+    .choice {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      width: 500px;
+      max-width: calc(100vw - 32px);
+      padding: var(--space-4);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      background: var(--color-bg);
+      box-shadow: 0 8px 32px rgb(0 0 0 / 30%);
+    }
+
+    .choice__title {
+      font-size: var(--font-size-lg);
+      font-weight: 600;
+    }
+
+    .choice__message,
+    .choice__options {
+      color: var(--color-text-muted);
+    }
+
+    .choice__options {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
+      margin: 0;
+      padding-left: var(--space-4);
+    }
+
+    .choice__remember {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    .choice__actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: var(--space-2);
+    }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class PullStrategyDialog {
+
+  protected readonly context = inject<PullContext>(DIALOG_DATA);
+  protected readonly ref = inject<DialogRef<PullChoice | null>>(DialogRef);
+  protected readonly remember = signal(false);
+  protected readonly strategies = PullStrategy;
+
+  protected choose(strategy: PullStrategy): void {
+
+    this.ref.close({ strategy, remember: this.remember() });
+  }
+}
+
+/**
+ * Vraagt merge of rebase.
+ *
+ * @returns de keuze, of `null` bij annuleren.
+ */
+export async function choosePullStrategy(dialog: Dialog, ahead: number, behind: number): Promise<PullChoice | null> {
+
+  const ref = dialog.open<PullChoice | null, PullContext>(PullStrategyDialog, {
+    data: { ahead, behind },
+    role: 'alertdialog',
+    ariaLabelledBy: 'pull-title',
+    ariaDescribedBy: 'pull-message',
+    restoreFocus: true,
+  });
+
+  return (await firstValueFrom(ref.closed)) ?? null;
+}

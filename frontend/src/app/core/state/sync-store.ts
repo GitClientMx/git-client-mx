@@ -1,0 +1,138 @@
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+
+import { AppError, toAppError } from '../wails/app-error';
+import { Backend, Operation, PullOutcome, PullStrategy, SyncOperation, SyncProgress } from '../wails/backend';
+import { ChangesStore } from './changes-store';
+import { RepositoryStore } from './repository-store';
+
+/** Wat een afgeronde synchronisatie opleverde, voor een korte melding. */
+export type SyncResult = { operation: SyncOperation; outcome: PullOutcome | 'done' };
+
+/**
+ * Ophalen, pullen en pushen van de geopende repository. Er loopt er hoogstens één tegelijk; die
+ * is te annuleren, en de voortgang komt binnen via `sync:progress`.
+ */
+@Injectable({ providedIn: 'root' })
+export class SyncStore {
+
+  private readonly backend = inject(Backend);
+  private readonly repositories = inject(RepositoryStore);
+  private readonly changes = inject(ChangesStore);
+
+  private readonly runningState = signal<SyncOperation | null>(null);
+  private readonly progressState = signal<SyncProgress | null>(null);
+  private readonly errorState = signal<AppError | null>(null);
+  private readonly resultState = signal<SyncResult | null>(null);
+
+  private current: Operation<unknown> | null = null;
+
+  /** De lopende operatie, of `null`. */
+  readonly running = this.runningState.asReadonly();
+  /** De laatste voortgangsmelding van de lopende operatie. */
+  readonly progress = this.progressState.asReadonly();
+  readonly error = this.errorState.asReadonly();
+  /** De uitkomst van de laatste geslaagde operatie. */
+  readonly result = this.resultState.asReadonly();
+  readonly busy = computed(() => this.runningState() !== null);
+
+  constructor() {
+
+    const stopListening = this.backend.onSyncProgress((progress) => {
+      if (progress.root === this.repositories.repository()?.root && progress.operation === this.runningState()) {
+        this.progressState.set(progress);
+      }
+    });
+
+    inject(DestroyRef).onDestroy(stopListening);
+  }
+
+  /** Haalt alle remotes op. */
+  fetch(): Promise<boolean> {
+
+    return this.run(SyncOperation.SyncFetch, (root) => this.backend.fetch(root), () => 'done');
+  }
+
+  /**
+   * Pullt de huidige branch.
+   *
+   * @returns `needs_strategy` als de branches uit elkaar gelopen zijn en pull.rebase niet
+   * ingesteld is; vraag dan merge of rebase, en roep pull opnieuw aan met die keuze.
+   */
+  async pull(strategy: PullStrategy = PullStrategy.PullAuto, remember = false): Promise<'ok' | 'needs_strategy' | 'failed'> {
+
+    const ok = await this.run(SyncOperation.SyncPull, (root) => this.backend.pull(root, strategy, remember), (outcome) => outcome);
+
+    if (!ok && this.errorState()?.code === 'needs_strategy') {
+      this.errorState.set(null);
+
+      return 'needs_strategy';
+    }
+
+    return ok ? 'ok' : 'failed';
+  }
+
+  /** Pusht de huidige branch; zonder upstream naar origin, die dan de upstream wordt. */
+  push(): Promise<boolean> {
+
+    return this.run(SyncOperation.SyncPush, (root) => this.backend.push(root), () => 'done');
+  }
+
+  /** Breekt de lopende operatie af; git stopt dan ook. */
+  cancel(): void {
+
+    this.current?.cancel();
+  }
+
+  /** Verbergt fout en uitkomst. */
+  dismiss(): void {
+
+    this.errorState.set(null);
+    this.resultState.set(null);
+  }
+
+  private async run<T>(
+    operation: SyncOperation,
+    start: (root: string) => Operation<T>,
+    outcome: (result: T) => PullOutcome | 'done',
+  ): Promise<boolean> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined || this.runningState() !== null) {
+      return false;
+    }
+
+    this.runningState.set(operation);
+    this.progressState.set(null);
+    this.errorState.set(null);
+    this.resultState.set(null);
+
+    const running = start(root);
+
+    this.current = running;
+
+    try {
+      const result = await running.result;
+
+      this.resultState.set({ operation, outcome: outcome(result) });
+
+      return true;
+    } catch (error) {
+      const appError = toAppError(error);
+
+      // Zelf annuleren is geen fout om te melden.
+      if (appError.code !== 'cancelled') {
+        this.errorState.set(appError);
+      }
+
+      return false;
+    } finally {
+      this.current = null;
+      this.runningState.set(null);
+      this.progressState.set(null);
+      // Ahead/behind en de bestanden kunnen veranderd zijn; wie hierna de status leest (zoals de
+      // vraag merge of rebase), moet de nieuwe zien.
+      await this.changes.refresh();
+    }
+  }
+}

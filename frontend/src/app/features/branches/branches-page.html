@@ -1,0 +1,88 @@
+<div class="toolbar">
+  <input class="toolbar__filter" type="search" placeholder="Branches en tags filteren" aria-label="Branches en tags filteren" (input)="onFilter($event)" />
+  <button type="button" class="button button--small" [disabled]="store.busy()" (click)="create()">Nieuwe branch</button>
+</div>
+
+@if (actionErrorMessage(); as message) {
+  <div class="banner" role="alert">
+    <p>{{ message }}</p>
+    @if (store.actionError()?.detail; as detail) {
+      <p class="banner__detail mono selectable">{{ detail }}</p>
+    }
+    <button type="button" class="button button--small" (click)="store.dismissActionError()">Sluiten</button>
+  </div>
+}
+
+<div class="content">
+  @if (errorMessage(); as message) {
+    <p class="message message--error">{{ message }}</p>
+  } @else if (!store.loaded()) {
+    <p class="message">Laden…</p>
+  } @else {
+    <section class="group" aria-labelledby="local-title">
+      <h2 id="local-title" class="group__title">Lokaal <span class="group__count">{{ local().length }}</span></h2>
+      <ul class="rows">
+        @for (branch of local(); track branch.name) {
+          <li class="row" [class.row--current]="branch.current">
+            <span class="row__marker" [attr.aria-label]="branch.current ? 'Huidige branch' : null">{{ branch.current ? '●' : '' }}</span>
+            <span class="row__name selectable">{{ branch.name }}</span>
+            <span class="row__tracking" [class.row__tracking--gone]="branch.upstreamGone">{{ tracking(branch) }}</span>
+            <span class="row__subject" [title]="branch.subject">{{ branch.subject }}</span>
+            <span class="row__date">{{ branch.commitTime | date: 'd MMM y' }}</span>
+            <span class="row__actions">
+              <button type="button" class="button button--small" [disabled]="branch.current || store.busy()" (click)="switchTo(branch)">Wisselen</button>
+              <button type="button" class="button button--small" [disabled]="store.busy()" (click)="create(branch)" [attr.aria-label]="'Nieuwe branch vanaf ' + branch.name">Vanaf hier</button>
+              <button type="button" class="button button--small" [disabled]="store.busy()" (click)="rename(branch)">Hernoemen</button>
+              <button type="button" class="button button--small" [disabled]="branch.current || store.busy()" (click)="delete(branch)">Verwijderen</button>
+            </span>
+          </li>
+        } @empty {
+          <li class="row row--empty">Geen lokale branches{{ store.local().length > 0 ? ' met deze naam' : '' }}.</li>
+        }
+      </ul>
+    </section>
+
+    @for (group of remoteGroups(); track group.remote) {
+      <section class="group" [attr.aria-label]="'Remote ' + group.remote">
+        <h2 class="group__title">{{ group.remote }} <span class="group__count">{{ group.branches.length }}</span></h2>
+        <ul class="rows">
+          @for (branch of group.branches; track branch.name) {
+            <li class="row">
+              <span class="row__marker"></span>
+              <span class="row__name selectable" [title]="branch.name">{{ shortName(branch, group.remote) }}</span>
+              <span class="row__tracking"></span>
+              <span class="row__subject" [title]="branch.subject">{{ branch.subject }}</span>
+              <span class="row__date">{{ branch.commitTime | date: 'd MMM y' }}</span>
+              <span class="row__actions">
+                <button type="button" class="button button--small" [disabled]="store.busy()" (click)="checkout(branch)" title="Een lokale branch maken die deze volgt, en ernaartoe wisselen">Uitchecken</button>
+                <button type="button" class="button button--small" [disabled]="store.busy()" (click)="create(branch)" [attr.aria-label]="'Nieuwe branch vanaf ' + branch.name">Vanaf hier</button>
+              </span>
+            </li>
+          } @empty {
+            <li class="row row--empty">Geen branches{{ filter() ? ' met deze naam' : '; nog niet opgehaald?' }}</li>
+          }
+        </ul>
+      </section>
+    }
+
+    <section class="group" aria-labelledby="tags-title">
+      <h2 id="tags-title" class="group__title">Tags <span class="group__count">{{ tags().length }}</span></h2>
+      <ul class="rows">
+        @for (tag of tags(); track tag.name) {
+          <li class="row">
+            <span class="row__marker" aria-hidden="true">◆</span>
+            <span class="row__name selectable">{{ tag.name }}</span>
+            <span class="row__tracking mono">{{ tag.commit.slice(0, 7) }}</span>
+            <span class="row__subject" [title]="tag.subject">{{ tag.subject }}</span>
+            <span class="row__date">{{ tag.commitTime | date: 'd MMM y' }}</span>
+            <span class="row__actions">
+              <button type="button" class="button button--small" [disabled]="store.busy()" (click)="create(tag)" [attr.aria-label]="'Nieuwe branch vanaf ' + tag.name">Vanaf hier</button>
+            </span>
+          </li>
+        } @empty {
+          <li class="row row--empty">Geen tags.</li>
+        }
+      </ul>
+    </section>
+  }
+</div>

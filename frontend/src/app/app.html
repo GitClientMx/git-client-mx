@@ -13,6 +13,10 @@
         <button type="button" class="button" (click)="close()">Sluiten</button>
       }
     </div>
+
+    @if (repository.isOpen()) {
+      <app-sync-bar class="sidebar__sync" />
+    }
   </div>
 
   <nav class="sidebar__nav" aria-label="Weergaven">

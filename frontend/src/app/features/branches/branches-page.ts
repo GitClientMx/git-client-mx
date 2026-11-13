@@ -1,0 +1,159 @@
+import { Dialog } from '@angular/cdk/dialog';
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+
+import { BranchStore } from '../../core/state/branch-store';
+import { BranchInfo, TagInfo } from '../../core/wails/backend';
+import { describeError } from '../../core/wails/error-messages';
+import { confirm } from '../../shared/ui/confirm-dialog';
+import { prompt } from '../../shared/ui/prompt-dialog';
+
+/** De remote branches van één remote. */
+interface RemoteGroup {
+  remote: string;
+  branches: BranchInfo[];
+}
+
+/**
+ * De weergave Branches: lokale branches (wisselen, aanmaken, hernoemen, verwijderen), remote
+ * branches (uitchecken) en tags.
+ */
+@Component({
+  selector: 'app-branches-page',
+  imports: [DatePipe],
+  templateUrl: './branches-page.html',
+  styleUrl: './branches-page.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class BranchesPage {
+
+  protected readonly store = inject(BranchStore);
+  private readonly dialog = inject(Dialog);
+
+  protected readonly filter = signal('');
+
+  protected readonly local = computed(() => this.store.local().filter((b) => this.matches(b.name)));
+  protected readonly remoteGroups = computed<RemoteGroup[]>(() =>
+    this.store.remotes().map((remote) => ({
+      remote,
+      branches: this.store.remote().filter((b) => b.name.startsWith(`${remote}/`) && this.matches(b.name)),
+    })),
+  );
+  protected readonly tags = computed(() => this.store.tags().filter((t) => this.matches(t.name)));
+
+  protected readonly errorMessage = computed(() => {
+    const error = this.store.error();
+
+    return error === null ? null : describeError(error);
+  });
+  protected readonly actionErrorMessage = computed(() => {
+    const error = this.store.actionError();
+
+    return error === null ? null : describeError(error);
+  });
+
+  constructor() {
+
+    this.store.activate();
+  }
+
+  protected onFilter(event: Event): void {
+
+    this.filter.set((event.target as HTMLInputElement).value.trim().toLowerCase());
+  }
+
+  protected switchTo(branch: BranchInfo): void {
+
+    void this.store.switchTo(branch.name);
+  }
+
+  protected checkout(branch: BranchInfo): void {
+
+    void this.store.checkoutRemote(branch.name);
+  }
+
+  /** Een nieuwe branch vanaf HEAD, of vanaf een branch of tag als die is meegegeven. */
+  protected async create(from?: BranchInfo | TagInfo): Promise<void> {
+
+    const result = await prompt(this.dialog, {
+      title: from === undefined ? 'Nieuwe branch' : `Nieuwe branch vanaf ${from.name}`,
+      label: 'Naam',
+      confirm: 'Aanmaken',
+      hint: 'Bijvoorbeeld feature/inloggen. Geen spaties.',
+      checkbox: { label: 'Direct naar de nieuwe branch wisselen', value: true },
+    });
+
+    if (result !== null) {
+      await this.store.create(result.value, from === undefined ? '' : startPoint(from), result.checked);
+    }
+  }
+
+  protected async rename(branch: BranchInfo): Promise<void> {
+
+    const result = await prompt(this.dialog, { title: `${branch.name} hernoemen`, label: 'Nieuwe naam', value: branch.name, confirm: 'Hernoemen' });
+
+    if (result !== null && result.value !== branch.name) {
+      await this.store.rename(branch.name, result.value);
+    }
+  }
+
+  protected async delete(branch: BranchInfo): Promise<void> {
+
+    const remote = branch.upstream !== '' && !branch.upstreamGone ? `Op de remote blijft ${branch.upstream} bestaan.` : 'Hij staat niet op een remote.';
+    const ok = await confirm(this.dialog, {
+      title: `${branch.name} verwijderen?`,
+      message: `De branch verdwijnt lokaal. ${remote}`,
+      confirm: 'Verwijderen',
+      danger: true,
+    });
+
+    if (!ok || (await this.store.delete(branch.name, false)) !== 'not_merged') {
+      return;
+    }
+
+    const force = await confirm(this.dialog, {
+      title: `${branch.name} heeft commits die nergens anders staan`,
+      message: 'Ze staan niet in de huidige branch en niet op de remote. Na verwijderen zijn ze alleen nog via de reflog terug te halen.',
+      confirm: 'Toch verwijderen',
+      danger: true,
+    });
+
+    if (force) {
+      await this.store.delete(branch.name, true);
+    }
+  }
+
+  /** Een korte beschrijving van hoe een lokale branch zich tot zijn upstream verhoudt. */
+  protected tracking(branch: BranchInfo): string {
+
+    if (branch.upstream === '') {
+      return 'geen upstream';
+    }
+
+    if (branch.upstreamGone) {
+      return `${branch.upstream} is verwijderd`;
+    }
+
+    const parts = [branch.ahead > 0 ? `↑${branch.ahead}` : '', branch.behind > 0 ? `↓${branch.behind}` : ''].filter((part) => part !== '');
+
+    return parts.length === 0 ? branch.upstream : `${branch.upstream} ${parts.join(' ')}`;
+  }
+
+  protected shortName(branch: BranchInfo, remote: string): string {
+
+    return branch.name.slice(remote.length + 1);
+  }
+
+  private matches(name: string): boolean {
+
+    const filter = this.filter();
+
+    return filter === '' || name.toLowerCase().includes(filter);
+  }
+}
+
+/** Een branch op zijn naam; een tag op zijn commit, zodat een tag nooit als optie of revisie-uitdrukking gelezen wordt. */
+function startPoint(from: BranchInfo | TagInfo): string {
+
+  return 'remote' in from ? from.name : from.commit;
+}

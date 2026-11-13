@@ -1,0 +1,44 @@
+<div class="sync__buttons" role="toolbar" aria-label="Synchroniseren">
+  <button type="button" class="button button--small" title="Alle remotes ophalen (fetch)" [disabled]="sync.busy()" (click)="fetch()">Ophalen</button>
+  <button
+    type="button"
+    class="button button--small"
+    [title]="upstreamTitle()"
+    [attr.aria-label]="pullLabel()"
+    [disabled]="sync.busy() || !onBranch() || !hasUpstream()"
+    (click)="pull()"
+  >
+    Pull
+    @if (behind() > 0) {
+      <span class="sync__count">↓{{ behind() }}</span>
+    }
+  </button>
+  <button type="button" class="button button--small" [title]="upstreamTitle()" [attr.aria-label]="pushLabel()" [disabled]="sync.busy() || !onBranch()" (click)="push()">
+    {{ hasUpstream() ? 'Push' : 'Publiceren' }}
+    @if (ahead() > 0) {
+      <span class="sync__count">↑{{ ahead() }}</span>
+    }
+  </button>
+</div>
+
+@if (sync.running()) {
+  <div class="sync__progress" aria-live="polite">
+    <div class="sync__line">
+      <span class="sync__text" [title]="sync.progress()?.text ?? ''">{{ sync.progress()?.phase || runningText() }}</span>
+      <button type="button" class="sync__cancel" (click)="sync.cancel()">Annuleren</button>
+    </div>
+    <div class="sync__bar" role="progressbar" aria-label="Voortgang" [attr.aria-valuenow]="percent()" aria-valuemin="0" aria-valuemax="100">
+      <div class="sync__fill" [class.sync__fill--unknown]="percent() === null" [style.width.%]="percent() ?? 100"></div>
+    </div>
+  </div>
+} @else if (errorMessage(); as message) {
+  <div class="sync__error" role="alert">
+    <p>{{ message }}</p>
+    @if (sync.error()?.detail; as detail) {
+      <p class="sync__detail mono selectable">{{ detail }}</p>
+    }
+    <button type="button" class="button button--small" (click)="sync.dismiss()">Sluiten</button>
+  </div>
+} @else if (visibleResult(); as result) {
+  <p class="sync__result" aria-live="polite">{{ result }}</p>
+}
