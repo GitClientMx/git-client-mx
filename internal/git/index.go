@@ -55,7 +55,15 @@ func (r *Runner) Commit(ctx context.Context, root, message string, amend bool) e
 			return err
 		}
 		if !staged {
-			return ErrNothingToCommit
+			// Een merge mag zonder wijzigingen afgerond worden: wie elk conflict met de eigen
+			// versie oplost, maakt nog steeds een merge-commit.
+			op, err := r.Operation(ctx, root)
+			if err != nil {
+				return err
+			}
+			if op.Kind != OperationMerge {
+				return ErrNothingToCommit
+			}
 		}
 	}
 

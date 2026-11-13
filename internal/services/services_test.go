@@ -312,15 +312,17 @@ func TestCommit(t *testing.T) {
 
 // env is een tijdelijke map met services erop, en nep-versies van wat buiten git valt.
 type env struct {
-	t       *testing.T
-	dir     string
-	root    string
-	recent  *fakeRecent
-	watcher *fakeWatcher
-	trash   *fakeTrash
-	repos   *RepositoryService
-	changes *ChangesService
-	commits *CommitService
+	t          *testing.T
+	dir        string
+	root       string
+	recent     *fakeRecent
+	watcher    *fakeWatcher
+	trash      *fakeTrash
+	repos      *RepositoryService
+	changes    *ChangesService
+	commits    *CommitService
+	operations *OperationService
+	conflicts  *ConflictService
 }
 
 func newEnv(t *testing.T) *env {
@@ -344,6 +346,8 @@ func newEnv(t *testing.T) *env {
 	e.repos = NewRepositoryService(workspace, e.recent, e.watcher)
 	e.changes = NewChangesService(workspace, e.trash.move)
 	e.commits = NewCommitService(workspace)
+	e.operations = NewOperationService(workspace)
+	e.conflicts = NewConflictService(workspace, e.trash.move)
 
 	return e
 }

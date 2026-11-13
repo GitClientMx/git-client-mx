@@ -39,7 +39,12 @@
 <div appSplitter class="splitter" [(size)]="sidebarWidth" [min]="180" [max]="480" aria-label="Breedte van de zijbalk"></div>
 
 <main class="content">
-  <router-outlet />
+  @if (repository.isOpen()) {
+    <app-operation-bar />
+  }
+  <div class="content__page">
+    <router-outlet />
+  </div>
 </main>
 
 <footer class="statusbar">

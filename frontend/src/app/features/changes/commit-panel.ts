@@ -1,13 +1,19 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { ChangesStore } from '../../core/state/changes-store';
 import { CommitStore } from '../../core/state/commit-store';
+import { OperationStore } from '../../core/state/operation-store';
 import { RepositoryStore } from '../../core/state/repository-store';
+import { OperationKind } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { SUMMARY_HARD_LIMIT, SUMMARY_SOFT_LIMIT, composeMessage, splitMessage } from '../../shared/commit-message';
 
 /**
  * Het commitbericht en de commitknop, onder de bestandenlijst. Ctrl+Enter commit.
+ *
+ * Tijdens een merge rondt een commit de merge af, met het bericht dat git voorstelt als begin.
+ * Tijdens een rebase, cherry-pick of revert gaat het verder via de balk bovenaan; git neemt dan
+ * het bericht van de commit over.
  */
 @Component({
   selector: 'app-commit-panel',
@@ -20,6 +26,7 @@ export class CommitPanel {
   protected readonly commits = inject(CommitStore);
   private readonly changes = inject(ChangesStore);
   private readonly repositories = inject(RepositoryStore);
+  private readonly operations = inject(OperationStore);
 
   protected readonly summary = signal('');
   protected readonly description = signal('');
@@ -31,17 +38,33 @@ export class CommitPanel {
   protected readonly length = computed(() => this.summary().trim().length);
 
   private readonly head = computed(() => this.repositories.repository()?.head ?? null);
+  private readonly merging = computed(() => this.operations.operation()?.kind === OperationKind.OperationMerge);
 
-  /** Amend kan alleen als er al een commit is. */
-  protected readonly canAmend = computed(() => this.head()?.unborn === false);
-  protected readonly canCommit = computed(
-    () => this.length() > 0 && !this.commits.committing() && !this.changes.busy() && (this.amend() || this.changes.staged().length > 0),
-  );
+  /** Tijdens een rebase, cherry-pick of revert commit je niet zelf. */
+  protected readonly blocked = computed(() => this.operations.operation() !== null && !this.merging());
+  /** Amend kan alleen als er al een commit is, en niet midden in een merge. */
+  protected readonly canAmend = computed(() => this.head()?.unborn === false && this.operations.operation() === null);
+  protected readonly canCommit = computed(() => {
+    if (this.length() === 0 || this.commits.committing() || this.changes.busy() || this.blocked()) {
+      return false;
+    }
+
+    // Een merge mag zonder wijzigingen af, maar pas als elk conflict is opgelost.
+    if (this.merging()) {
+      return this.operations.conflicts() === 0;
+    }
+
+    return this.amend() || this.changes.staged().length > 0;
+  });
   protected readonly buttonLabel = computed(() => {
     const head = this.head();
 
     if (this.commits.committing()) {
       return 'Bezig met committen…';
+    }
+
+    if (this.merging()) {
+      return 'Merge committen';
     }
 
     if (this.amend()) {
@@ -50,11 +73,62 @@ export class CommitPanel {
 
     return head?.detached === true || head === null ? 'Committen' : `Commit naar ${head.branch}`;
   });
+
   protected readonly errorMessage = computed(() => {
     const error = this.commits.error();
 
     return error === null ? null : describeError(error);
   });
+
+  /**
+   * Het voorgestelde bericht dat bij een merge is ingevuld, en voor welke merge. Een tweede keer
+   * invullen zou getypte tekst overschrijven.
+   */
+  private prefilled: { merge: string; message: string } | null = null;
+
+  constructor() {
+
+    effect(() => {
+      const operation = this.operations.operation();
+
+      untracked(() => this.prefill(operation?.kind === OperationKind.OperationMerge ? operation.commit : null, operation?.message ?? ''));
+    });
+  }
+
+  /**
+   * Vult bij een nieuwe merge het voorgestelde bericht in, als er nog niets getypt is. Is de merge
+   * voorbij (afgerond via de balk, of afgebroken) en staat het voorstel er nog onveranderd, dan
+   * gaat het weer weg.
+   */
+  private prefill(merge: string | null, message: string): void {
+
+    if (merge === this.prefilled?.merge) {
+      return;
+    }
+
+    const untouched = this.prefilled !== null && composeMessage(this.summary(), this.description()) === this.prefilled.message;
+
+    if (merge === null) {
+      if (untouched) {
+        this.summary.set('');
+        this.description.set('');
+      }
+
+      this.prefilled = null;
+
+      return;
+    }
+
+    if (untouched || (this.summary().trim() === '' && this.description().trim() === '')) {
+      const { summary, description } = splitMessage(message);
+
+      this.summary.set(summary);
+      this.description.set(description);
+      this.amend.set(false);
+    }
+
+    this.prefilled = { merge, message: composeMessage(this.summary(), this.description()) };
+  }
 
   protected onInput(target: 'summary' | 'description', event: Event): void {
 

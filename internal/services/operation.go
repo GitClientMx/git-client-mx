@@ -1,0 +1,288 @@
+package services
+
+import (
+	"context"
+
+	"git-client-mx/internal/git"
+)
+
+// OperationKind is een bewerking die halverwege kan stoppen voor conflicten.
+type OperationKind string
+
+// De bewerkingen. OperationApply (`git am`) kan de app alleen tonen, niet voortzetten.
+const (
+	OperationNone       OperationKind = ""
+	OperationMerge      OperationKind = "merge"
+	OperationRebase     OperationKind = "rebase"
+	OperationCherryPick OperationKind = "cherry-pick"
+	OperationRevert     OperationKind = "revert"
+	OperationApply      OperationKind = "am"
+)
+
+// OperationState is de bewerking die bezig is, met namen die de frontend kan tonen.
+type OperationState struct {
+	Kind OperationKind `json:"kind"`
+	// Branch is de branch waar het om gaat: bij een rebase de branch die opnieuw wordt opgebouwd,
+	// anders de huidige. Leeg als HEAD los staat.
+	Branch string `json:"branch"`
+	// Ours en Theirs zijn de namen van de twee kanten van een conflict ("ons" is stage 2, "hun"
+	// stage 3). Bij een rebase is "ons" de branch waarop opgebouwd wordt, en "hun" de eigen commit.
+	Ours   string `json:"ours"`
+	Theirs string `json:"theirs"`
+	// Commit is de commit die binnenkomt (of bij een rebase nu wordt toegepast), met zijn onderwerp.
+	Commit  string `json:"commit"`
+	Subject string `json:"subject"`
+	// Step en Total zijn bij een rebase de huidige stap en het aantal stappen.
+	Step  int `json:"step"`
+	Total int `json:"total"`
+	// Message is bij een merge het voorgestelde commitbericht.
+	Message string `json:"message"`
+}
+
+// operationState leest de lopende bewerking en zoekt er leesbare namen bij. head is de huidige
+// HEAD, die de aanroeper meestal al heeft.
+func (w *Workspace) operationState(ctx context.Context, root string, head git.Head) (OperationState, error) {
+	op, err := w.operation(ctx, root)
+	if err != nil || op.Kind == git.OperationNone {
+		return OperationState{}, err
+	}
+
+	state := OperationState{
+		Kind:    OperationKind(op.Kind),
+		Branch:  head.Branch,
+		Ours:    headLabel(head),
+		Commit:  op.Incoming,
+		Step:    op.Step,
+		Total:   op.Total,
+		Message: op.Message,
+	}
+	// Namen zijn een hulp bij het lezen; zonder kunnen we verder met de korte hash.
+	state.Subject, _ = w.git.CommitSubject(ctx, root, op.Incoming)
+
+	switch op.Kind {
+	case git.OperationMerge:
+		state.Theirs = w.commitName(ctx, root, op.Incoming)
+	case git.OperationRebase:
+		state.Branch = op.HeadName
+		state.Ours = w.commitName(ctx, root, op.Onto)
+		state.Theirs = shortHash(op.Incoming)
+	case git.OperationCherryPick:
+		state.Theirs = shortHash(op.Incoming)
+	case git.OperationRevert:
+		state.Theirs = "revert van " + shortHash(op.Incoming)
+	}
+
+	return state, nil
+}
+
+// commitName is een branch of tag die op commit staat, of anders de korte hash.
+func (w *Workspace) commitName(ctx context.Context, root, commit string) string {
+	if name, err := w.git.RefNameFor(ctx, root, commit); err == nil && name != "" {
+		return name
+	}
+
+	return shortHash(commit)
+}
+
+func headLabel(head git.Head) string {
+	if head.Branch != "" {
+		return head.Branch
+	}
+	if head.Commit != "" {
+		return shortHash(head.Commit)
+	}
+
+	return "HEAD"
+}
+
+func shortHash(hash string) string {
+	if len(hash) > 7 {
+		return hash[:7]
+	}
+
+	return hash
+}
+
+// OperationService start merges en rebases, en zet een gestopte bewerking voort of breekt hem af.
+type OperationService struct {
+	workspace *Workspace
+}
+
+// NewOperationService maakt een OperationService.
+func NewOperationService(workspace *Workspace) *OperationService {
+	return &OperationService{workspace: workspace}
+}
+
+// Merge merget ref (een branch, remote branch of tag) in de huidige branch. Met noFF komt er
+// altijd een merge-commit. Stopt git voor conflicten, dan is de fout conflict en loopt de merge
+// nog; zie ChangesService.Status.
+func (s *OperationService) Merge(ctx context.Context, root, ref string, noFF bool) error {
+	release, err := s.start(ctx, root, ref)
+	if err != nil {
+		return err
+	}
+	defer release()
+
+	return s.workspace.conflictOr(ctx, root, s.workspace.git.Merge(ctx, root, ref, noFF))
+}
+
+// Rebase bouwt de huidige branch opnieuw op bovenop onto (een branch, remote branch of tag).
+// Stopt git voor conflicten, dan is de fout conflict en loopt de rebase nog.
+func (s *OperationService) Rebase(ctx context.Context, root, onto string) error {
+	release, err := s.start(ctx, root, onto)
+	if err != nil {
+		return err
+	}
+	defer release()
+
+	return s.workspace.conflictOr(ctx, root, s.workspace.git.Rebase(ctx, root, onto))
+}
+
+// Continue zet de lopende bewerking voort: een merge wordt afgerond met het voorgestelde bericht,
+// een rebase gaat naar de volgende commit. Zijn er nog conflicten, dan is de fout conflict; levert
+// de huidige stap niets meer op, dan empty_step (overslaan is dan de weg).
+func (s *OperationService) Continue(ctx context.Context, root string) error {
+	release, op, err := s.running(ctx, root)
+	if err != nil {
+		return err
+	}
+	defer release()
+
+	runner := s.workspace.git
+	if conflicted, err := s.workspace.hasConflicts(ctx, root); err != nil || conflicted {
+		if err != nil {
+			return toError(err)
+		}
+
+		return &Error{Code: CodeConflict}
+	}
+
+	err = runner.ContinueOperation(ctx, root, op.Kind)
+	if err == nil {
+		return nil
+	}
+
+	// Bij een rebase kan de volgende commit weer conflicten geven.
+	if conflicted, statusErr := s.workspace.hasConflicts(ctx, root); statusErr == nil && conflicted {
+		return &Error{Code: CodeConflict}
+	}
+	// Na het oplossen hetzelfde als ervoor: deze commit voegt niets meer toe. git zegt dat in een
+	// melding die vertaald kan zijn; daarom kijken we naar de toestand.
+	if op.Kind != git.OperationMerge {
+		after, opErr := s.workspace.operation(ctx, root)
+		staged, stagedErr := runner.HasStagedChanges(ctx, root)
+		if opErr == nil && stagedErr == nil && after.Kind == op.Kind && !staged {
+			return &Error{Code: CodeEmptyStep}
+		}
+	}
+
+	return toError(err)
+}
+
+// Abort breekt de lopende bewerking af: alles gaat terug naar hoe het ervoor was.
+func (s *OperationService) Abort(ctx context.Context, root string) error {
+	release, op, err := s.running(ctx, root)
+	if err != nil {
+		return err
+	}
+	defer release()
+
+	return toError(s.workspace.git.AbortOperation(ctx, root, op.Kind))
+}
+
+// Skip slaat de commit over waarbij een rebase, cherry-pick of revert stopte. Kan de volgende
+// commit niet, dan is de fout conflict.
+func (s *OperationService) Skip(ctx context.Context, root string) error {
+	release, op, err := s.running(ctx, root)
+	if err != nil {
+		return err
+	}
+	defer release()
+
+	// Vooraf, anders verstopt conflictOr deze fout achter de conflicten die er nog zijn.
+	if op.Kind == git.OperationMerge || op.Kind == git.OperationApply {
+		return toError(git.ErrOperationUnsupported)
+	}
+
+	return s.workspace.conflictOr(ctx, root, s.workspace.git.SkipOperation(ctx, root, op.Kind))
+}
+
+// start controleert dat er niets loopt en dat ref een bekende branch of tag is. Zo komt er nooit
+// iets anders bij git terecht dan een naam die git zelf eerder gaf.
+func (s *OperationService) start(ctx context.Context, root, ref string) (func(), error) {
+	release, err := s.workspace.acquire(root)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := s.requireIdle(ctx, root); err != nil {
+		release()
+
+		return nil, err
+	}
+	if err := s.requireRef(ctx, root, ref); err != nil {
+		release()
+
+		return nil, err
+	}
+
+	return release, nil
+}
+
+func (s *OperationService) requireIdle(ctx context.Context, root string) error {
+	op, err := s.workspace.operation(ctx, root)
+	if err != nil {
+		return toError(err)
+	}
+	if op.Kind != git.OperationNone {
+		return &Error{Code: CodeOperationInProgress, Detail: string(op.Kind)}
+	}
+
+	return nil
+}
+
+func (s *OperationService) requireRef(ctx context.Context, root, ref string) error {
+	runner := s.workspace.git
+
+	branches, err := runner.Branches(ctx, root)
+	if err != nil {
+		return toError(err)
+	}
+	for _, b := range branches {
+		if b.Name == ref {
+			return nil
+		}
+	}
+
+	tags, err := runner.Tags(ctx, root)
+	if err != nil {
+		return toError(err)
+	}
+	for _, t := range tags {
+		if t.Name == ref {
+			return nil
+		}
+	}
+
+	return invalidArgument("unknown branch or tag: " + ref)
+}
+
+// running geeft de lopende bewerking, met de repository vergrendeld.
+func (s *OperationService) running(ctx context.Context, root string) (func(), git.Operation, error) {
+	release, err := s.workspace.acquire(root)
+	if err != nil {
+		return nil, git.Operation{}, err
+	}
+
+	op, err := s.workspace.operation(ctx, root)
+	if err == nil && op.Kind == git.OperationNone {
+		err = git.ErrNoOperation
+	}
+	if err != nil {
+		release()
+
+		return nil, git.Operation{}, toError(err)
+	}
+
+	return release, op, nil
+}

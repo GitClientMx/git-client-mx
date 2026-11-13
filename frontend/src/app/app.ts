@@ -4,6 +4,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { RepositoryStore } from './core/state/repository-store';
 import { SystemStore } from './core/state/system-store';
 import { Theme, ThemeService } from './core/theme/theme.service';
+import { OperationBar } from './features/operation/operation-bar';
 import { AskpassPrompter } from './features/sync/askpass-dialog';
 import { SyncBar } from './features/sync/sync-bar';
 import { headLabel } from './shared/head-label';
@@ -20,7 +21,7 @@ const THEME_LABELS: Record<Theme, string> = { system: 'Systeem', light: 'Licht',
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Splitter, SyncBar],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Splitter, SyncBar, OperationBar],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

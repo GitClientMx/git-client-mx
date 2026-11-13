@@ -13,6 +13,16 @@
   </div>
 }
 
+@if (operationErrorMessage(); as message) {
+  <div class="banner" role="alert">
+    <p>{{ message }}</p>
+    @if (operations.error()?.detail; as detail) {
+      <p class="banner__detail mono selectable">{{ detail }}</p>
+    }
+    <button type="button" class="button button--small" (click)="operations.dismissError()">Sluiten</button>
+  </div>
+}
+
 <div class="content">
   @if (errorMessage(); as message) {
     <p class="message message--error">{{ message }}</p>
@@ -34,6 +44,8 @@
               <button type="button" class="button button--small" [disabled]="store.busy()" (click)="create(branch)" [attr.aria-label]="'Nieuwe branch vanaf ' + branch.name">Vanaf hier</button>
               <button type="button" class="button button--small" [disabled]="store.busy()" (click)="rename(branch)">Hernoemen</button>
               <button type="button" class="button button--small" [disabled]="branch.current || store.busy()" (click)="delete(branch)">Verwijderen</button>
+              <button type="button" class="button button--small" [disabled]="branch.current || !canIntegrate()" (click)="merge(branch)" [attr.aria-label]="branch.name + ' mergen in ' + current()">Mergen</button>
+              <button type="button" class="button button--small" [disabled]="branch.current || !canIntegrate()" (click)="rebase(branch)" [attr.aria-label]="current() + ' rebasen op ' + branch.name">Rebasen</button>
             </span>
           </li>
         } @empty {
@@ -56,6 +68,8 @@
               <span class="row__actions">
                 <button type="button" class="button button--small" [disabled]="store.busy()" (click)="checkout(branch)" title="Een lokale branch maken die deze volgt, en ernaartoe wisselen">Uitchecken</button>
                 <button type="button" class="button button--small" [disabled]="store.busy()" (click)="create(branch)" [attr.aria-label]="'Nieuwe branch vanaf ' + branch.name">Vanaf hier</button>
+                <button type="button" class="button button--small" [disabled]="!canIntegrate()" (click)="merge(branch)" [attr.aria-label]="branch.name + ' mergen in ' + current()">Mergen</button>
+                <button type="button" class="button button--small" [disabled]="!canIntegrate()" (click)="rebase(branch)" [attr.aria-label]="current() + ' rebasen op ' + branch.name">Rebasen</button>
               </span>
             </li>
           } @empty {
@@ -77,6 +91,8 @@
             <span class="row__date">{{ tag.commitTime | date: 'd MMM y' }}</span>
             <span class="row__actions">
               <button type="button" class="button button--small" [disabled]="store.busy()" (click)="create(tag)" [attr.aria-label]="'Nieuwe branch vanaf ' + tag.name">Vanaf hier</button>
+              <button type="button" class="button button--small" [disabled]="!canIntegrate()" (click)="merge(tag)" [attr.aria-label]="tag.name + ' mergen in ' + current()">Mergen</button>
+              <button type="button" class="button button--small" [disabled]="!canIntegrate()" (click)="rebase(tag)" [attr.aria-label]="current() + ' rebasen op ' + tag.name">Rebasen</button>
             </span>
           </li>
         } @empty {

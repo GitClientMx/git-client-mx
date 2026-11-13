@@ -112,6 +112,12 @@ func (s *ChangesService) fileWithChanges(ctx context.Context, root, path string)
 // trashCopy zet een kopie van het bestand op path in de prullenbak, onder dezelfde naam. Zo is de
 // versie van voor het weggooien van een paar regels terug te halen.
 func (s *ChangesService) trashCopy(path string) error {
+	return trashCopy(s.trash, path)
+}
+
+// trashCopy legt een kopie van path in de prullenbak. Het bestand zelf blijft staan, zodat er
+// niets verloren is als wat erna komt mislukt.
+func trashCopy(trash func(paths []string) error, path string) error {
 	dir, err := os.MkdirTemp("", "git-client-mx-discard-*")
 	if err != nil {
 		return err
@@ -123,7 +129,7 @@ func (s *ChangesService) trashCopy(path string) error {
 		return err
 	}
 
-	return s.trash([]string{copyPath})
+	return trash([]string{copyPath})
 }
 
 func copyFile(from, to string) error {

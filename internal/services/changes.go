@@ -57,6 +57,8 @@ type Status struct {
 	Ahead    int          `json:"ahead"`
 	Behind   int          `json:"behind"`
 	Files    []FileStatus `json:"files"`
+	// Operation is de merge, rebase, cherry-pick of revert die bezig is; Kind is leeg als er niets loopt.
+	Operation OperationState `json:"operation"`
 }
 
 // DiffArea zegt welke wijzigingen van een bestand een diff toont.
@@ -149,7 +151,12 @@ func (s *ChangesService) Status(ctx context.Context, root string) (Status, error
 		})
 	}
 
-	return Status{Head: toHead(status.Head), Upstream: status.Upstream, Ahead: status.Ahead, Behind: status.Behind, Files: files}, nil
+	operation, err := s.workspace.operationState(ctx, root, status.Head)
+	if err != nil {
+		return Status{}, toError(err)
+	}
+
+	return Status{Head: toHead(status.Head), Upstream: status.Upstream, Ahead: status.Ahead, Behind: status.Behind, Files: files, Operation: operation}, nil
 }
 
 // Stage zet de wijzigingen in paths in de index.

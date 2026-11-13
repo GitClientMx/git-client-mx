@@ -92,6 +92,8 @@ func main() {
 			application.NewService(services.NewHistoryService(workspace)),
 			application.NewService(services.NewBranchService(workspace)),
 			application.NewService(services.NewSyncService(workspace, notifier)),
+			application.NewService(services.NewOperationService(workspace)),
+			application.NewService(services.NewConflictService(workspace, trash.Move)),
 			application.NewService(services.NewAskpassService(broker)),
 			application.NewService(&desktop.DialogService{}),
 		},

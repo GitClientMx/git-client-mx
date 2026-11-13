@@ -30,7 +30,6 @@
         <div class="group__header">
           <h2 class="group__title">Conflicten <span class="group__count">{{ store.conflicted().length }}</span></h2>
         </div>
-        <p class="group__note">Conflicten oplossen komt in M5. Los ze voorlopig op in je editor of terminal.</p>
         <app-file-list
           area="conflicted"
           label="Bestanden met een conflict"
@@ -89,35 +88,38 @@
 
 <div appSplitter class="splitter page-splitter" [(size)]="listWidth" [min]="240" [max]="720" aria-label="Breedte van de bestandenlijst"></div>
 
-<app-diff-panel
-  class="diff"
-  aria-label="Diff"
-  storageKey="changes-diff-mode"
-  [path]="diffTitle()?.path ?? null"
-  [origPath]="diffTitle()?.origPath ?? ''"
-  [label]="diffTitle()?.where ?? ''"
-  [diff]="store.diff()"
-  [loading]="store.diffLoading()"
-  [error]="store.diffError()"
-  [notice]="store.selection()?.area === 'conflicted' ? 'Dit bestand heeft een conflict. Een conflictweergave komt in M5.' : null"
-  [selectable]="store.linesSelectable()"
-  [selected]="store.lines()"
-  [hunkActions]="hunkActions()"
-  (toggleLine)="toggleLine($event)"
-  (hunkAction)="onHunkAction($event)"
->
-  @if (lineCount() > 0) {
-    <div diffToolbar class="lines" role="toolbar" aria-label="Gekozen regels">
-      <span class="lines__count" aria-live="polite">{{ lineCount() === 1 ? '1 regel gekozen' : lineCount() + ' regels gekozen' }}</span>
-      @if (stagedArea()) {
-        <button type="button" class="button button--small button--primary" [disabled]="store.busy()" (click)="applyLines('unstage')">Unstagen</button>
-      } @else {
-        <button type="button" class="button button--small button--primary" [disabled]="store.busy()" (click)="applyLines('stage')">Stagen</button>
-        <button type="button" class="button button--small" [disabled]="store.busy()" (click)="applyLines('discard')">Weggooien</button>
-      }
-      <button type="button" class="button button--small" (click)="store.clearLines()">Keuze wissen</button>
-    </div>
-  } @else if (store.linesSelectable()) {
-    <p diffToolbar class="lines lines--hint">Klik op regelnummers om losse regels te kiezen, Shift-klik voor een reeks.</p>
-  }
-</app-diff-panel>
+@if (store.selection()?.area === 'conflicted') {
+  <app-conflict-panel class="diff" aria-label="Conflict" />
+} @else {
+  <app-diff-panel
+    class="diff"
+    aria-label="Diff"
+    storageKey="changes-diff-mode"
+    [path]="diffTitle()?.path ?? null"
+    [origPath]="diffTitle()?.origPath ?? ''"
+    [label]="diffTitle()?.where ?? ''"
+    [diff]="store.diff()"
+    [loading]="store.diffLoading()"
+    [error]="store.diffError()"
+    [selectable]="store.linesSelectable()"
+    [selected]="store.lines()"
+    [hunkActions]="hunkActions()"
+    (toggleLine)="toggleLine($event)"
+    (hunkAction)="onHunkAction($event)"
+  >
+    @if (lineCount() > 0) {
+      <div diffToolbar class="lines" role="toolbar" aria-label="Gekozen regels">
+        <span class="lines__count" aria-live="polite">{{ lineCount() === 1 ? '1 regel gekozen' : lineCount() + ' regels gekozen' }}</span>
+        @if (stagedArea()) {
+          <button type="button" class="button button--small button--primary" [disabled]="store.busy()" (click)="applyLines('unstage')">Unstagen</button>
+        } @else {
+          <button type="button" class="button button--small button--primary" [disabled]="store.busy()" (click)="applyLines('stage')">Stagen</button>
+          <button type="button" class="button button--small" [disabled]="store.busy()" (click)="applyLines('discard')">Weggooien</button>
+        }
+        <button type="button" class="button button--small" (click)="store.clearLines()">Keuze wissen</button>
+      </div>
+    } @else if (store.linesSelectable()) {
+      <p diffToolbar class="lines lines--hint">Klik op regelnummers om losse regels te kiezen, Shift-klik voor een reeks.</p>
+    }
+  </app-diff-panel>
+}

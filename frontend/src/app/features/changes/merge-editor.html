@@ -1,0 +1,46 @@
+<div class="merge-editor__toolbar" role="toolbar" aria-label="Conflicten oplossen">
+  @if (blocks().length === 0) {
+    <span class="merge-editor__position merge-editor__position--done" aria-live="polite">Geen conflicten meer in het resultaat</span>
+  } @else {
+    <span class="merge-editor__position" aria-live="polite">Conflict {{ active() + 1 }} van {{ blocks().length }} (regel {{ block()?.line }})</span>
+    <button type="button" class="button button--small" [disabled]="active() <= 0" (click)="goTo(active() - 1)" aria-label="Vorig conflict">‹</button>
+    <button type="button" class="button button--small" [disabled]="active() >= blocks().length - 1" (click)="goTo(active() + 1)" aria-label="Volgend conflict">›</button>
+    <span class="merge-editor__divider" aria-hidden="true"></span>
+    @for (button of choices(); track button.choice) {
+      <button
+        type="button"
+        class="button button--small"
+        [disabled]="button.choice === 'base' && block()?.base === null"
+        [title]="button.title"
+        (click)="choose(button.choice)"
+      >
+        {{ button.label }}
+      </button>
+    }
+  }
+</div>
+
+<div class="merge-editor__sides" [class.is-empty]="block() === null">
+  <section class="side side--ours" aria-label="Ons">
+    <h3 class="side__title">{{ file().oursLabel }} <span class="side__role">ons</span></h3>
+    <pre class="side__text mono selectable">{{ block()?.ours?.text || '(leeg)' }}</pre>
+  </section>
+  <section class="side side--base" aria-label="Basis">
+    <h3 class="side__title">basis <span class="side__role">voor beide wijzigingen</span></h3>
+    <pre class="side__text mono selectable">{{ block()?.base?.text || '(leeg)' }}</pre>
+  </section>
+  <section class="side side--theirs" aria-label="Hun">
+    <h3 class="side__title">{{ file().theirsLabel }} <span class="side__role">hun</span></h3>
+    <pre class="side__text mono selectable">{{ block()?.theirs?.text || '(leeg)' }}</pre>
+  </section>
+</div>
+
+<div class="merge-editor__result">
+  <h3 class="merge-editor__heading">Resultaat <span class="merge-editor__hint">Vrij te bewerken. Ctrl+Z maakt ongedaan, Ctrl+F zoekt.</span></h3>
+  <div #editor class="merge-editor__editor"></div>
+</div>
+
+<div class="merge-editor__footer">
+  <button type="button" class="button button--small" [disabled]="busy()" (click)="onRestart()">Opnieuw beginnen</button>
+  <button type="button" class="button button--small button--primary merge-editor__save" [disabled]="busy()" (click)="onSave()">Opslaan als opgelost</button>
+</div>

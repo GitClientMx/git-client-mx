@@ -1,7 +1,9 @@
 package services
 
 import (
+	"context"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -16,11 +18,15 @@ type Workspace struct {
 
 	mu   sync.Mutex
 	open map[string]struct{}
+	// busy zijn de repositories waarin een synchronisatie, merge of rebase loopt.
+	busy map[string]bool
+	// gitDirs onthoudt per repository de .git-map, voor het lezen van de lopende bewerking.
+	gitDirs map[string]string
 }
 
 // NewWorkspace maakt een Workspace zonder open repositories.
 func NewWorkspace(runner *git.Runner) *Workspace {
-	return &Workspace{git: runner, open: map[string]struct{}{}}
+	return &Workspace{git: runner, open: map[string]struct{}{}, busy: map[string]bool{}, gitDirs: map[string]string{}}
 }
 
 func (w *Workspace) add(root string) {
@@ -35,6 +41,88 @@ func (w *Workspace) remove(root string) {
 	defer w.mu.Unlock()
 
 	delete(w.open, root)
+	delete(w.gitDirs, root)
+}
+
+// acquire zorgt dat er per repository maar één langere bewerking tegelijk loopt: een fetch, pull
+// of push, of het starten en voortzetten van een merge of rebase. Release met de teruggegeven
+// functie.
+func (w *Workspace) acquire(root string) (func(), error) {
+	if err := w.require(root); err != nil {
+		return nil, err
+	}
+
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	if w.busy[root] {
+		return nil, &Error{Code: CodeBusy}
+	}
+	w.busy[root] = true
+
+	return func() {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		delete(w.busy, root)
+	}, nil
+}
+
+// gitDir geeft de .git-map van root; na de eerste keer zonder git aan te roepen.
+func (w *Workspace) gitDir(ctx context.Context, root string) (string, error) {
+	w.mu.Lock()
+	dir, ok := w.gitDirs[root]
+	w.mu.Unlock()
+	if ok {
+		return dir, nil
+	}
+
+	dir, _, err := w.git.GitDirs(ctx, root)
+	if err != nil {
+		return "", err
+	}
+
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	// Alleen onthouden zolang de repository open is; anders blijft er na sluiten iets hangen.
+	if _, open := w.open[root]; open {
+		w.gitDirs[root] = dir
+	}
+
+	return dir, nil
+}
+
+// operation leest de lopende bewerking in root.
+func (w *Workspace) operation(ctx context.Context, root string) (git.Operation, error) {
+	dir, err := w.gitDir(ctx, root)
+	if err != nil {
+		return git.Operation{}, err
+	}
+
+	return git.ReadOperation(dir), nil
+}
+
+// conflictOr maakt van een mislukte merge, rebase of voortzetting de fout conflict als er daarna
+// conflicten zijn: de repository staat dan midden in de bewerking en de gebruiker moet ze
+// oplossen. Anders is het de gewone fout.
+func (w *Workspace) conflictOr(ctx context.Context, root string, err error) error {
+	if err == nil {
+		return nil
+	}
+
+	if conflicted, statusErr := w.hasConflicts(ctx, root); statusErr == nil && conflicted {
+		return &Error{Code: CodeConflict}
+	}
+
+	return toError(err)
+}
+
+func (w *Workspace) hasConflicts(ctx context.Context, root string) (bool, error) {
+	status, err := w.git.Status(ctx, root)
+	if err != nil {
+		return false, err
+	}
+
+	return slices.ContainsFunc(status.Files, func(f git.FileStatus) bool { return f.Conflict != git.ConflictNone }), nil
 }
 
 // require controleert dat root geopend is.

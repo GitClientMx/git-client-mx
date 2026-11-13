@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
@@ -101,6 +102,32 @@ describe('BranchesPage', () => {
     button(document.body, 'Aanmaken').click();
 
     await vi.waitFor(() => expect(backend.createBranch).toHaveBeenCalledWith(ROOT, 'feature/nieuw', '', true));
+  });
+
+  it('merget met --no-ff en gaat bij conflicten naar Wijzigingen', async () => {
+    backend.merge.mockRejectedValueOnce(new AppError('conflict', ''));
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const root = await render();
+
+    expect(button(row(root, 'main'), 'Mergen').disabled).toBe(true);
+    button(row(root, 'feature'), 'Mergen').click();
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('feature mergen in main?'));
+    dialog()?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click();
+    button(dialog() ?? document, 'Mergen').click();
+
+    await vi.waitFor(() => expect(backend.merge).toHaveBeenCalledWith(ROOT, 'feature', true));
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/changes'));
+  });
+
+  it('rebaset na bevestiging, met een waarschuwing over de upstream', async () => {
+    const root = await render();
+
+    button(row(root, 'feature'), 'Rebasen').click();
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('main rebasen op feature?'));
+    expect(dialog()?.textContent).toContain('force push');
+    button(dialog() ?? document, 'Rebasen').click();
+
+    await vi.waitFor(() => expect(backend.rebase).toHaveBeenCalledWith(ROOT, 'feature'));
   });
 
   it('checkt een remote branch uit', async () => {

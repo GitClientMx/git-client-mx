@@ -1,12 +1,16 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 
 import { BranchStore } from '../../core/state/branch-store';
+import { OperationOutcome, OperationStore } from '../../core/state/operation-store';
+import { RepositoryStore } from '../../core/state/repository-store';
 import { BranchInfo, TagInfo } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { prompt } from '../../shared/ui/prompt-dialog';
+import { confirmMerge } from './merge-dialog';
 
 /** De remote branches van één remote. */
 interface RemoteGroup {
@@ -16,7 +20,8 @@ interface RemoteGroup {
 
 /**
  * De weergave Branches: lokale branches (wisselen, aanmaken, hernoemen, verwijderen), remote
- * branches (uitchecken) en tags.
+ * branches (uitchecken) en tags. Elk ervan is in de huidige branch te mergen, of de huidige
+ * branch erop te rebasen.
  */
 @Component({
   selector: 'app-branches-page',
@@ -28,7 +33,10 @@ interface RemoteGroup {
 export class BranchesPage {
 
   protected readonly store = inject(BranchStore);
+  protected readonly operations = inject(OperationStore);
+  private readonly repositories = inject(RepositoryStore);
   private readonly dialog = inject(Dialog);
+  private readonly router = inject(Router);
 
   protected readonly filter = signal('');
 
@@ -51,6 +59,18 @@ export class BranchesPage {
 
     return error === null ? null : describeError(error);
   });
+  protected readonly operationErrorMessage = computed(() => {
+    const error = this.operations.error();
+
+    return error === null ? null : describeError(error);
+  });
+
+  /** De naam van wat er nu uitgecheckt is: de branch, of HEAD als die los staat. */
+  protected readonly current = computed(() => this.repositories.repository()?.head.branch || 'HEAD');
+  /** Mergen en rebasen kan niet zonder commits, en niet terwijl er al iets loopt. */
+  protected readonly canIntegrate = computed(
+    () => this.repositories.repository()?.head.unborn === false && this.operations.operation() === null && !this.operations.busy() && !this.store.busy(),
+  );
 
   constructor() {
 
@@ -120,6 +140,43 @@ export class BranchesPage {
 
     if (force) {
       await this.store.delete(branch.name, true);
+    }
+  }
+
+  /** Merget een branch of tag in de huidige branch, na een dialoog met de keuze voor --no-ff. */
+  protected async merge(ref: BranchInfo | TagInfo): Promise<void> {
+
+    const choice = await confirmMerge(this.dialog, ref.name, this.current());
+
+    if (choice !== null) {
+      await this.afterOperation(await this.operations.merge(ref.name, choice.noFF));
+    }
+  }
+
+  /** Bouwt de huidige branch opnieuw op bovenop een branch of tag. */
+  protected async rebase(onto: BranchInfo | TagInfo): Promise<void> {
+
+    const current = this.current();
+    const branch = this.store.local().find((b) => b.current);
+    const pushed = branch !== undefined && branch.upstream !== '' && !branch.upstreamGone;
+    const ok = await confirm(this.dialog, {
+      title: `${current} rebasen op ${onto.name}?`,
+      message:
+        `De eigen commits van ${current} worden opnieuw toegepast bovenop ${onto.name}, en krijgen daarbij nieuwe hashes.` +
+        (pushed ? `\nStaan ze al op ${branch.upstream}, dan is daarna een force push nodig; dat kan nog niet vanuit de app.` : ''),
+      confirm: 'Rebasen',
+    });
+
+    if (ok) {
+      await this.afterOperation(await this.operations.rebase(onto.name));
+    }
+  }
+
+  /** Bij conflicten naar Wijzigingen: daar staan ze, met de balk om verder te gaan. */
+  private async afterOperation(outcome: OperationOutcome): Promise<void> {
+
+    if (outcome === 'conflict') {
+      await this.router.navigateByUrl('/changes');
     }
   }
 

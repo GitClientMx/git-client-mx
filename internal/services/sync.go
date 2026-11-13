@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"sync"
 
 	"git-client-mx/internal/git"
 )
@@ -65,14 +64,11 @@ const (
 type SyncService struct {
 	workspace *Workspace
 	notifier  Notifier
-
-	mu   sync.Mutex
-	busy map[string]bool
 }
 
 // NewSyncService maakt een SyncService. notifier mag nil zijn; dan is er geen voortgang.
 func NewSyncService(workspace *Workspace, notifier Notifier) *SyncService {
-	return &SyncService{workspace: workspace, notifier: notifier, busy: map[string]bool{}}
+	return &SyncService{workspace: workspace, notifier: notifier}
 }
 
 // Fetch haalt alle remotes op. Annuleren (via de context) stopt git.
@@ -126,7 +122,7 @@ func (s *SyncService) Pull(ctx context.Context, root string, strategy PullStrate
 		return PullRebased, s.mergeError(ctx, root, runner.Rebase(ctx, root, upstream))
 	}
 
-	return PullMerged, s.mergeError(ctx, root, runner.Merge(ctx, root, upstream))
+	return PullMerged, s.mergeError(ctx, root, runner.Merge(ctx, root, upstream, false))
 }
 
 // Push pusht de huidige branch. Zonder upstream gaat hij naar origin (of de enige remote) en
@@ -197,16 +193,7 @@ func (s *SyncService) resolveStrategy(ctx context.Context, root string, strategy
 // mergeError maakt van een mislukte merge of rebase met conflicten de fout conflict: de repository
 // staat dan midden in een merge of rebase, en de gebruiker moet de conflicten oplossen.
 func (s *SyncService) mergeError(ctx context.Context, root string, err error) error {
-	if err == nil {
-		return nil
-	}
-
-	status, statusErr := s.workspace.git.Status(ctx, root)
-	if statusErr == nil && slices.ContainsFunc(status.Files, func(f git.FileStatus) bool { return f.Conflict != git.ConflictNone }) {
-		return &Error{Code: CodeConflict}
-	}
-
-	return toError(err)
+	return s.workspace.conflictOr(ctx, root, err)
 }
 
 func (s *SyncService) progress(root string, operation SyncOperation) func(git.Progress) {
@@ -219,23 +206,7 @@ func (s *SyncService) progress(root string, operation SyncOperation) func(git.Pr
 	}
 }
 
-// acquire zorgt dat er per repository maar één synchronisatie tegelijk loopt.
+// acquire zorgt dat er per repository maar één synchronisatie (of merge of rebase) tegelijk loopt.
 func (s *SyncService) acquire(root string) (func(), error) {
-	if err := s.workspace.require(root); err != nil {
-		return nil, err
-	}
-
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	if s.busy[root] {
-		return nil, &Error{Code: CodeBusy}
-	}
-	s.busy[root] = true
-
-	return func() {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		delete(s.busy, root)
-	}, nil
+	return s.workspace.acquire(root)
 }

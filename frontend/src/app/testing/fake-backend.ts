@@ -8,6 +8,7 @@ import {
   ChangeKind,
   CommitDetails,
   CommitFile,
+  ConflictFile,
   ConflictKind,
   EdgeKind,
   FileDiff,
@@ -17,6 +18,8 @@ import {
   LogEntry,
   LogPage,
   Operation,
+  OperationKind,
+  OperationState,
   PullOutcome,
   Repository,
   Status,
@@ -78,10 +81,51 @@ export function file(path: string, overrides: Partial<FileStatus> = {}): FileSta
   return { path, origPath: '', staged: ChangeKind.ChangeNone, unstaged: ChangeKind.ChangeNone, conflict: ConflictKind.ConflictNone, submodule: false, ...overrides };
 }
 
-/** Een status met de gegeven bestanden. */
-export function status(files: FileStatus[], head: Head = HEAD): Status {
+/** Geen merge, rebase of andere bewerking bezig. */
+export const NO_OPERATION: OperationState = { kind: OperationKind.OperationNone, branch: '', ours: '', theirs: '', commit: '', subject: '', step: 0, total: 0, message: '' };
 
-  return { head, upstream: '', ahead: 0, behind: 0, files };
+/** Een lopende bewerking; standaard een merge van feature in main. */
+export function runningOperation(overrides: Partial<OperationState> = {}): OperationState {
+
+  return {
+    kind: OperationKind.OperationMerge,
+    branch: 'main',
+    ours: 'main',
+    theirs: 'feature',
+    commit: 'f'.repeat(40),
+    subject: 'Werk op feature',
+    step: 0,
+    total: 0,
+    message: "Merge branch 'feature'",
+    ...overrides,
+  };
+}
+
+/** Een status met de gegeven bestanden. */
+export function status(files: FileStatus[], head: Head = HEAD, operation: OperationState = NO_OPERATION): Status {
+
+  return { head, upstream: '', ahead: 0, behind: 0, files, operation };
+}
+
+/** Een tekstbestand met één conflict, zoals ConflictService.File het geeft. */
+export function conflictFile(path = 'a.txt', overrides: Partial<ConflictFile> = {}): ConflictFile {
+
+  return {
+    path,
+    kind: ConflictKind.ConflictBothModified,
+    base: { exists: true, text: 'een\ntwee\ndrie\n' },
+    ours: { exists: true, text: 'een\ntwee van main\ndrie\n' },
+    theirs: { exists: true, text: 'een\nTWEE van feature\ndrie\n' },
+    oursLabel: 'main',
+    theirsLabel: 'feature',
+    binary: false,
+    tooLarge: false,
+    editable: true,
+    merged: 'een\n<<<<<<< main\ntwee van main\n||||||| basis\ntwee\n=======\nTWEE van feature\n>>>>>>> feature\ndrie\n',
+    conflicts: 1,
+    crlf: false,
+    ...overrides,
+  };
 }
 
 /** Een commit in de log, met een rechte graph in baan 0. */
@@ -179,6 +223,15 @@ export function createFakeBackend(): FakeBackend {
     stageLines: vi.fn<Backend['stageLines']>().mockResolvedValue(undefined),
     unstageLines: vi.fn<Backend['unstageLines']>().mockResolvedValue(undefined),
     discardLines: vi.fn<Backend['discardLines']>().mockResolvedValue(undefined),
+    merge: vi.fn<Backend['merge']>().mockResolvedValue(undefined),
+    rebase: vi.fn<Backend['rebase']>().mockResolvedValue(undefined),
+    continueOperation: vi.fn<Backend['continueOperation']>().mockResolvedValue(undefined),
+    abortOperation: vi.fn<Backend['abortOperation']>().mockResolvedValue(undefined),
+    skipOperation: vi.fn<Backend['skipOperation']>().mockResolvedValue(undefined),
+    conflictFile: vi.fn<Backend['conflictFile']>((_root, path) => Promise.resolve(conflictFile(path))),
+    resolveConflict: vi.fn<Backend['resolveConflict']>().mockResolvedValue(undefined),
+    saveConflict: vi.fn<Backend['saveConflict']>().mockResolvedValue(undefined),
+    markResolved: vi.fn<Backend['markResolved']>().mockResolvedValue(undefined),
     diff: vi.fn<Backend['diff']>().mockResolvedValue(EMPTY_DIFF),
     commit: vi.fn<Backend['commit']>().mockResolvedValue(HEAD),
     lastCommitMessage: vi.fn<Backend['lastCommitMessage']>().mockResolvedValue(''),

@@ -1,0 +1,52 @@
+<header class="conflict__header">
+  @if (store.file(); as file) {
+    <div class="conflict__heading">
+      <h2 class="conflict__path selectable" [title]="file.path">{{ file.path }}</h2>
+      <p class="conflict__explanation">{{ explanation() }}</p>
+    </div>
+    <div class="conflict__actions">
+      @for (choice of wholeChoices(); track choice.resolution) {
+        <button type="button" class="button button--small" [disabled]="store.busy()" (click)="resolve(choice)">{{ choice.label }}</button>
+      }
+      <button
+        type="button"
+        class="button button--small"
+        [disabled]="store.busy()"
+        title="Voor als je het bestand zelf hebt opgelost, bijvoorbeeld in je eigen editor"
+        (click)="markResolved()"
+      >
+        Markeren als opgelost
+      </button>
+    </div>
+  }
+</header>
+
+@if (actionErrorMessage(); as message) {
+  <div class="conflict__error" role="alert">
+    <p>{{ message }}</p>
+    @if (store.actionError()?.detail; as detail) {
+      <p class="conflict__detail mono selectable">{{ detail }}</p>
+    }
+    <button type="button" class="button button--small" (click)="store.dismissActionError()">Sluiten</button>
+  </div>
+}
+
+@if (errorMessage(); as message) {
+  <p class="conflict__message conflict__message--error">{{ message }}</p>
+} @else if (store.loading()) {
+  <p class="conflict__message">Laden…</p>
+} @else if (store.file(); as file) {
+  @if (file.editable) {
+    <app-merge-editor
+      class="conflict__editor"
+      [file]="file"
+      [initialText]="store.initialText()"
+      [busy]="store.busy()"
+      (textChange)="store.keepDraft($event)"
+      (save)="save($event)"
+      (restart)="restart()"
+    />
+  } @else {
+    <p class="conflict__message">Kies hierboven hoe het bestand verder gaat.</p>
+  }
+}

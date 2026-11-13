@@ -92,9 +92,23 @@
 }
 
 .content {
+  display: flex;
   grid-area: content;
+  flex-direction: column;
   min-width: 0;
   min-height: 0;
+
+  // De weergave vult de rest, ook als de balk van een lopende merge erboven staat.
+  &__page {
+    display: grid;
+    flex: 1;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  &__page > router-outlet {
+    display: none;
+  }
 }
 
 .statusbar {

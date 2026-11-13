@@ -93,14 +93,20 @@ func (r *Runner) FastForward(ctx context.Context, root, upstream string) error {
 	return err
 }
 
-// Merge voegt upstream samen in de huidige branch, met het standaardbericht van git.
-func (r *Runner) Merge(ctx context.Context, root, upstream string) error {
-	_, err := r.Run(ctx, root, "merge", "--no-edit", "--end-of-options", upstream)
+// Merge voegt rev samen in de huidige branch, met het standaardbericht van git. Met noFF komt er
+// altijd een merge-commit, ook als een fast-forward kan; anders beslist git (en merge.ff in de
+// config). Bij conflicten stopt git halverwege; Operation meldt dan de merge.
+func (r *Runner) Merge(ctx context.Context, root, rev string, noFF bool) error {
+	args := []string{"merge", "--no-edit"}
+	if noFF {
+		args = append(args, "--no-ff")
+	}
+	_, err := r.Run(ctx, root, append(args, "--end-of-options", rev)...)
 
 	return err
 }
 
-// Rebase zet de eigen commits van de huidige branch bovenop upstream.
+// Rebase zet de eigen commits van de huidige branch bovenop upstream, zonder interactie.
 func (r *Runner) Rebase(ctx context.Context, root, upstream string) error {
 	_, err := r.Run(ctx, root, "rebase", "--end-of-options", upstream)
 

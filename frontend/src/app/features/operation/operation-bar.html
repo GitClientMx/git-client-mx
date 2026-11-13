@@ -1,0 +1,45 @@
+@if (texts(); as t) {
+  <section class="operation" [class.operation--resolved]="store.conflicts() === 0" aria-label="Lopende bewerking">
+    <div class="operation__text">
+      <strong class="operation__title">{{ t.title }}</strong>
+      @if (t.detail) {
+        <span class="operation__detail" [title]="t.detail">{{ t.detail }}</span>
+      }
+    </div>
+
+    <span class="operation__state" aria-live="polite">
+      @if (store.conflicts() === 0) {
+        Geen conflicten meer
+      } @else if (store.conflicts() === 1) {
+        1 bestand met een conflict
+      } @else {
+        {{ store.conflicts() }} bestanden met een conflict
+      }
+    </span>
+
+    <div class="operation__actions">
+      @if (showConflictsLink()) {
+        <a class="button button--small" routerLink="/changes">Conflicten oplossen</a>
+      }
+      @if (supported()) {
+        <button type="button" class="button button--small button--primary" [disabled]="store.busy() || store.conflicts() > 0" (click)="continue()">
+          {{ continueLabel() }}
+        </button>
+        @if (canSkip()) {
+          <button type="button" class="button button--small" [disabled]="store.busy()" (click)="skip()">Overslaan</button>
+        }
+        <button type="button" class="button button--small" [disabled]="store.busy()" (click)="abort()">Afbreken</button>
+      }
+    </div>
+
+    @if (errorMessage(); as message) {
+      <div class="operation__error" role="alert">
+        <p>{{ message }}</p>
+        @if (store.error()?.detail; as detail) {
+          <p class="operation__error-detail mono selectable">{{ detail }}</p>
+        }
+        <button type="button" class="button button--small" (click)="store.dismissError()">Sluiten</button>
+      </div>
+    }
+  </section>
+}

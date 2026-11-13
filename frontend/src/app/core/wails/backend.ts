@@ -9,6 +9,9 @@ import {
   ChangesService,
   CommitDetails,
   CommitService,
+  ConflictFile,
+  ConflictResolution,
+  ConflictService,
   DiffArea,
   FileDiff,
   GitInfo,
@@ -17,6 +20,7 @@ import {
   HistoryService,
   LineSelection,
   LogPage,
+  OperationService,
   PullOutcome,
   PullStrategy,
   RecentRepository,
@@ -37,6 +41,8 @@ export type {
   BranchList,
   CommitDetails,
   CommitFile,
+  ConflictFile,
+  ConflictVersion,
   DiffLine,
   FileDiff,
   FileStatus,
@@ -49,6 +55,7 @@ export type {
   LineSelection,
   LogEntry,
   LogPage,
+  OperationState,
   RecentRepository,
   Ref,
   Repository,
@@ -59,9 +66,11 @@ export type {
 export {
   ChangeKind,
   ConflictKind,
+  ConflictResolution,
   DiffArea,
   EdgeKind,
   LineKind,
+  OperationKind,
   PullOutcome,
   PullStrategy,
   RefKind,
@@ -242,6 +251,60 @@ export class Backend {
   push(root: string): Operation<void> {
 
     return operation(() => SyncService.Push(root));
+  }
+
+  /** Merget een branch, remote branch of tag in de huidige branch; met noFF altijd een merge-commit. */
+  merge(root: string, ref: string, noFF: boolean): Promise<void> {
+
+    return call(() => OperationService.Merge(root, ref, noFF));
+  }
+
+  /** Bouwt de huidige branch opnieuw op bovenop een branch, remote branch of tag. */
+  rebase(root: string, onto: string): Promise<void> {
+
+    return call(() => OperationService.Rebase(root, onto));
+  }
+
+  /** Zet de lopende merge, rebase, cherry-pick of revert voort. */
+  continueOperation(root: string): Promise<void> {
+
+    return call(() => OperationService.Continue(root));
+  }
+
+  /** Breekt de lopende bewerking af. */
+  abortOperation(root: string): Promise<void> {
+
+    return call(() => OperationService.Abort(root));
+  }
+
+  /** Slaat de commit over waarbij een rebase, cherry-pick of revert stopte. */
+  skipOperation(root: string): Promise<void> {
+
+    return call(() => OperationService.Skip(root));
+  }
+
+  /** De versies van een bestand met een conflict, en de samenvoeging van git. */
+  conflictFile(root: string, path: string): Promise<ConflictFile> {
+
+    return call(() => ConflictService.File(root, path));
+  }
+
+  /** Lost een conflict op met een hele kant, of door het bestand te verwijderen. */
+  resolveConflict(root: string, path: string, resolution: ConflictResolution): Promise<void> {
+
+    return call(() => ConflictService.Resolve(root, path, resolution));
+  }
+
+  /** Lost een conflict op met de tekst uit de merge-editor. */
+  saveConflict(root: string, path: string, text: string): Promise<void> {
+
+    return call(() => ConflictService.Save(root, path, text));
+  }
+
+  /** Markeert een conflict als opgelost zoals het in de werkmap staat; zonder force niet met markeringen erin. */
+  markResolved(root: string, path: string, force: boolean): Promise<void> {
+
+    return call(() => ConflictService.MarkResolved(root, path, force));
   }
 
   /** Beantwoordt een vraag van git; ok onwaar betekent annuleren. */

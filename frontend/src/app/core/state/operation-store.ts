@@ -1,0 +1,118 @@
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+
+import { AppError, toAppError } from '../wails/app-error';
+import { Backend, OperationKind, OperationState } from '../wails/backend';
+import { ChangesStore } from './changes-store';
+import { RepositoryStore } from './repository-store';
+
+/** Hoe een merge, rebase of voortzetting afliep. */
+export type OperationOutcome = 'done' | 'conflict' | 'failed';
+
+/**
+ * De merge, rebase, cherry-pick of revert die bezig is, en het starten, voortzetten en
+ * afbreken daarvan.
+ *
+ * De toestand komt uit de status van ChangesStore; die ververst zichzelf al bij elke wijziging in
+ * de repository. Conflicten zijn hier geen fout maar een uitkomst: de bewerking loopt dan nog, en
+ * de balk bovenaan laat zien wat er moet gebeuren.
+ */
+@Injectable({ providedIn: 'root' })
+export class OperationStore {
+
+  private readonly backend = inject(Backend);
+  private readonly repositories = inject(RepositoryStore);
+  private readonly changes = inject(ChangesStore);
+
+  private readonly busyState = signal(false);
+  private readonly errorState = signal<AppError | null>(null);
+
+  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+
+  /** De lopende bewerking, of `null` als er niets loopt. */
+  readonly operation = computed<OperationState | null>(() => {
+    const operation = this.changes.status()?.operation;
+
+    return operation === undefined || operation.kind === OperationKind.OperationNone ? null : operation;
+  });
+  /** Het aantal bestanden met een conflict. */
+  readonly conflicts = computed(() => this.changes.conflicted().length);
+  /** Of er een actie loopt. */
+  readonly busy = this.busyState.asReadonly();
+  /** Waarom de laatste actie mislukte. */
+  readonly error = this.errorState.asReadonly();
+
+  constructor() {
+
+    effect(() => {
+      this.root();
+      untracked(() => this.errorState.set(null));
+    });
+  }
+
+  /** Merget een branch, remote branch of tag in de huidige branch. */
+  merge(ref: string, noFF: boolean): Promise<OperationOutcome> {
+
+    return this.act((root) => this.backend.merge(root, ref, noFF));
+  }
+
+  /** Bouwt de huidige branch opnieuw op bovenop een branch, remote branch of tag. */
+  rebase(onto: string): Promise<OperationOutcome> {
+
+    return this.act((root) => this.backend.rebase(root, onto));
+  }
+
+  /** Zet de lopende bewerking voort (bij een merge: afronden). */
+  continue(): Promise<OperationOutcome> {
+
+    return this.act((root) => this.backend.continueOperation(root));
+  }
+
+  /** Slaat de commit over waarbij de bewerking stopte. */
+  skip(): Promise<OperationOutcome> {
+
+    return this.act((root) => this.backend.skipOperation(root));
+  }
+
+  /** Breekt de lopende bewerking af. */
+  abort(): Promise<OperationOutcome> {
+
+    return this.act((root) => this.backend.abortOperation(root));
+  }
+
+  /** Verbergt de fout van de laatste actie. */
+  dismissError(): void {
+
+    this.errorState.set(null);
+  }
+
+  private async act(action: (root: string) => Promise<void>): Promise<OperationOutcome> {
+
+    const root = this.root();
+
+    if (root === null || this.busyState()) {
+      return 'failed';
+    }
+
+    this.busyState.set(true);
+    this.errorState.set(null);
+
+    try {
+      await action(root);
+
+      return 'done';
+    } catch (error) {
+      const appError = toAppError(error);
+
+      if (appError.code === 'conflict') {
+        return 'conflict';
+      }
+
+      this.errorState.set(appError);
+
+      return 'failed';
+    } finally {
+      this.busyState.set(false);
+      await this.changes.refresh();
+    }
+  }
+}

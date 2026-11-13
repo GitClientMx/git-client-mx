@@ -33,11 +33,18 @@ const (
 	CodeBusy            = "busy"
 	CodeStaleDiff       = "stale_diff"
 	CodePartial         = "partial_not_supported"
-	CodeGitFailed       = "git_failed"
-	CodeUnsupported     = "unsupported"
-	CodeAborted         = "aborted"
-	CodeCancelled       = "cancelled"
-	CodeInternal        = "internal"
+	// CodeOperationInProgress: er loopt al een merge, rebase, cherry-pick of revert.
+	CodeOperationInProgress = "operation_in_progress"
+	CodeNoOperation         = "no_operation"
+	// CodeEmptyStep: na het oplossen voegt de huidige commit van een rebase niets meer toe.
+	CodeEmptyStep        = "empty_step"
+	CodeNotConflicted    = "not_conflicted"
+	CodeMarkersRemaining = "markers_remaining"
+	CodeGitFailed        = "git_failed"
+	CodeUnsupported      = "unsupported"
+	CodeAborted          = "aborted"
+	CodeCancelled        = "cancelled"
+	CodeInternal         = "internal"
 )
 
 // Error is een fout zoals de frontend hem krijgt. Wails zet hem als JSON in `cause` van de
@@ -96,6 +103,12 @@ func toError(err error) error {
 		return &Error{Code: CodeStaleDiff}
 	case errors.Is(err, git.ErrPartialNotSupported):
 		return &Error{Code: CodePartial}
+	case errors.Is(err, git.ErrNoOperation):
+		return &Error{Code: CodeNoOperation}
+	case errors.Is(err, git.ErrOperationUnsupported):
+		return &Error{Code: CodeUnsupported, Detail: err.Error()}
+	case errors.Is(err, git.ErrNotConflicted):
+		return &Error{Code: CodeNotConflicted}
 	case errors.Is(err, trash.ErrUnsupported):
 		return &Error{Code: CodeUnsupported, Detail: err.Error()}
 	case errors.Is(err, trash.ErrAborted):

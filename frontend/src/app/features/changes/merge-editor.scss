@@ -1,0 +1,131 @@
+// Ons, basis en hun hebben dezelfde tint als hun regels in het resultaat (zie editorTheme).
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.merge-editor {
+  &__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  &__position {
+    margin-right: var(--space-1);
+    color: var(--color-warning);
+    font-size: var(--font-size-sm);
+
+    &--done {
+      color: var(--color-success);
+    }
+  }
+
+  &__divider {
+    width: 1px;
+    height: 18px;
+    margin: 0 var(--space-1);
+    background: var(--color-border);
+  }
+
+  &__sides {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-height: 30%;
+    min-height: 96px;
+    border-bottom: 1px solid var(--color-border);
+
+    &.is-empty {
+      opacity: 0.5;
+    }
+  }
+
+  &__result {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  &__heading {
+    padding: var(--space-1) var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+  }
+
+  &__hint {
+    margin-left: var(--space-2);
+    color: var(--color-text-muted);
+    font-weight: 400;
+  }
+
+  &__editor {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  &__footer {
+    display: flex;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-top: 1px solid var(--color-border);
+  }
+
+  &__save {
+    margin-left: auto;
+  }
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--color-border);
+
+  &:last-child {
+    border-right: 0;
+  }
+
+  &__title {
+    overflow: hidden;
+    padding: var(--space-1) var(--space-2);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__role {
+    margin-left: var(--space-1);
+    color: var(--color-text-muted);
+    font-weight: 400;
+  }
+
+  &__text {
+    flex: 1;
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    overflow: auto;
+    font-size: var(--font-size-sm);
+    white-space: pre;
+  }
+
+  &--ours &__title {
+    background: var(--color-diff-hunk-bg);
+  }
+
+  &--base &__title {
+    background: var(--color-bg-sunken);
+  }
+
+  &--theirs &__title {
+    background: var(--color-diff-added-bg);
+  }
+}

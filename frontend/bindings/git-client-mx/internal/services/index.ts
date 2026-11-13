@@ -5,7 +5,9 @@ import * as AskpassService from "./askpassservice.js";
 import * as BranchService from "./branchservice.js";
 import * as ChangesService from "./changesservice.js";
 import * as CommitService from "./commitservice.js";
+import * as ConflictService from "./conflictservice.js";
 import * as HistoryService from "./historyservice.js";
+import * as OperationService from "./operationservice.js";
 import * as RepositoryService from "./repositoryservice.js";
 import * as SyncService from "./syncservice.js";
 import * as SystemService from "./systemservice.js";
@@ -14,7 +16,9 @@ export {
     BranchService,
     ChangesService,
     CommitService,
+    ConflictService,
     HistoryService,
+    OperationService,
     RepositoryService,
     SyncService,
     SystemService
@@ -27,7 +31,10 @@ export {
     ChangeKind,
     CommitDetails,
     CommitFile,
+    ConflictFile,
     ConflictKind,
+    ConflictResolution,
+    ConflictVersion,
     DiffArea,
     DiffLine,
     EdgeKind,
@@ -43,6 +50,8 @@ export {
     LineSelection,
     LogEntry,
     LogPage,
+    OperationKind,
+    OperationState,
     PullOutcome,
     PullStrategy,
     RecentRepository,

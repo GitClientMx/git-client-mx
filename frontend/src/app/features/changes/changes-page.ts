@@ -8,6 +8,7 @@ import { HunkAction, LineToggle } from '../../shared/diff/diff-viewer';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Splitter } from '../../shared/ui/splitter';
 import { CommitPanel } from './commit-panel';
+import { ConflictPanel } from './conflict-panel';
 import { FileList, FileView } from './file-list';
 
 const LIST_WIDTH_KEY = 'changes-list-width';
@@ -19,7 +20,7 @@ const VIEW_KEY = 'changes-view';
  */
 @Component({
   selector: 'app-changes-page',
-  imports: [FileList, CommitPanel, DiffPanel, Splitter],
+  imports: [FileList, CommitPanel, ConflictPanel, DiffPanel, Splitter],
   templateUrl: './changes-page.html',
   styleUrl: './changes-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

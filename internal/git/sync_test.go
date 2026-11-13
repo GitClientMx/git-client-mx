@@ -83,7 +83,7 @@ func TestMergeAndRebaseDivergedBranch(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-		} else if err := r.Merge(ctx, work, "origin/main"); err != nil {
+		} else if err := r.Merge(ctx, work, "origin/main", false); err != nil {
 			t.Fatal(err)
 		}
 

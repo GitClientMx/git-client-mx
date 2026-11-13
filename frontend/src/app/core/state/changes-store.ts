@@ -357,7 +357,7 @@ export class ChangesStore {
     const selection = this.selectionState();
     const file = this.selectedFile();
 
-    // Conflicten krijgen in git een gecombineerde diff; die tonen we pas in M5.
+    // Een bestand met een conflict krijgt geen diff maar de merge-editor; zie ConflictStore.
     if (root === null || selection === null || file === null || selection.area === 'conflicted') {
       this.diffState.set(null);
       this.diffErrorState.set(null);

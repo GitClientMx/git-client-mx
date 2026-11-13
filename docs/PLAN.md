@@ -13,8 +13,8 @@ MCP-server geeft Claude Code toegang tot dezelfde functies.
 | M2 — Historie | Klaar (13 nov. 2026) |
 | M3 — Branches en sync | Klaar (13 nov. 2026) |
 | M4 — Hunk- en regel-staging | Klaar (13 nov. 2026) |
-| M5 — Merge en conflicten | Volgende |
-| M6 — Ingebouwde MCP-server | Gepland |
+| M5 — Merge en conflicten | Klaar (13 nov. 2026) |
+| M6 — Ingebouwde MCP-server | Volgende |
 
 ## Genomen beslissingen
 
@@ -30,6 +30,9 @@ MCP-server geeft Claude Code toegang tot dezelfde functies.
 | Diff-viewer | Eigen renderer met CDK virtual scroll | Licht, en regel-selectie voor hunk-staging (M4) past er direct in. Syntax highlighting komt later met een losse highlighter. |
 | Bestandenlijst | Lijst, met schakelaar naar boom | Beide met Angular Aria (listbox en tree); de keuze wordt onthouden. |
 | Weggooien | Eerst naar de prullenbak, dan `git restore` | Een vergissing is terug te halen, zoals in GitHub Desktop. Lukt de prullenbak niet, dan verandert er niets. |
+| Merge-editor | Drie versies (ons, basis, hun) boven een bewerkbaar resultaat in CodeMirror 6 | Gekozen in M5. Een echte teksteditor (ongedaan maken, zoeken, regelnummers) zonder er zelf een te schrijven. |
+| Lokale wijzigingen bij merge/rebase | Git laat beslissen | Zoals bij wisselen (M3): een merge gaat door als hij je werk niet raakt, een rebase weigert met de melding van git. |
+| Fast-forward bij een merge | Per merge kiezen (`--no-ff`-vinkje) | Zonder vinkje volgt het je git-config (`merge.ff`). |
 
 ### Over Radix
 
@@ -373,11 +376,65 @@ Bewust nog niet:
 - Een hunk opsplitsen in kleinere hunks zoals `git add -p` met `s`; losse regels kiezen dekt
   dat al.
 
-### M5 — Merge en conflicten
-- Merge en niet-interactieve rebase starten; continue, abort en skip.
-- Conflictenlijst en per bestand: ours, theirs, of handmatig oplossen in een 3-way
-  weergave; markeren als opgelost.
-- Duidelijke statusbalk zolang een merge of rebase bezig is.
+### M5 — Merge en conflicten ✅
+
+Keuzes: een volledige merge-editor; bij lokale wijzigingen beslist git; `--no-ff` per merge.
+
+Opgeleverd:
+- Lopende bewerking (`internal/git/operation.go`): merge, rebase (beide backends),
+  cherry-pick, revert en `git am` worden herkend aan hun bestanden in de .git-map, met stap en
+  totaal bij een rebase. De status geeft de bewerking mee, met leesbare namen voor beide kanten
+  (een branch of tag op die commit, anders de korte hash); de .git-map wordt per repository
+  onthouden.
+- `OperationService`: mergen (met `--no-ff` als gekozen) en rebasen op een bekende branch,
+  remote branch of tag; doorgaan, overslaan en afbreken. Synchronisatie, merge en rebase delen
+  één slot per repository. Een conflict is geen fout maar een uitkomst (`conflict`); een stap die
+  na het oplossen niets meer toevoegt geeft `empty_step`.
+- `ConflictService`: de drie versies uit de index (`ls-files --unmerged`), opnieuw samengevoegd
+  met `git merge-file --zdiff3` zodat de basis er altijd bij staat, los van de
+  `merge.conflictStyle` van de gebruiker. Oplossen met een hele kant, met verwijderen, met de
+  tekst uit de editor, of "markeren als opgelost" voor wie het elders deed (met een controle
+  op markeringen). Wat er in de werkmap stond, gaat eerst als kopie naar de prullenbak.
+- Frontend: de balk boven elke weergave (wat er loopt, hoeveel conflicten, Merge
+  afronden/Doorgaan, Overslaan, Afbreken, met bevestiging). Mergen en Rebasen per branch, remote
+  branch en tag. Bij Wijzigingen opent een bestand met een conflict de merge-editor: bovenaan ons,
+  basis en hun van het conflict onder de cursor, daaronder het resultaat met gekleurde blokken,
+  vorige/volgende en de knoppen Ons, Hun, Beide (twee volgordes) en Basis. Andere conflicten
+  (verwijderd aan een kant, binair, te groot) krijgen keuzes voor het hele bestand. Het
+  commitpaneel vult bij een merge het voorgestelde bericht in en is geblokkeerd tijdens een
+  rebase, cherry-pick of revert.
+- Tests: 154 Go-tests en 132 Vitest-tests. Doorgeklikt in server-modus: een merge met twee
+  conflicten in één bestand en een aan één kant verwijderd bestand (Hun, Ons, zelf typen,
+  ongedaan maken, concept bewaard bij wisselen, opslaan, verwijderen, Merge afronden: een
+  merge-commit met twee ouders), en een rebase die bij stap 1 van 2 stopt en na oplossen en
+  Doorgaan beide commits met hun eigen bericht bovenop `main` zet.
+
+Bevindingen:
+- **"Ons" is bij een rebase de branch waarop je opbouwt**, en "hun" je eigen commit. De app
+  noemt de kanten daarom bij naam (`main`, `fafc63c`) en zegt er alleen klein "ons"/"hun" bij.
+- **Oplossen gaat via de index**, niet door het bestand te schrijven: `hash-object` van het
+  resultaat in repository-vorm, `update-index --index-info` met stage 0 (dat vervangt alle
+  conflictversies), dan `checkout-index`. Zo krijgt de werkmap dezelfde regeleinden en filters
+  als bij een checkout (getest met `core.autocrlf=true`).
+- **Een commit zonder wijzigingen mag tijdens een merge**: wie elk conflict met de eigen versie
+  oplost, maakt nog steeds een merge-commit. De controle op "niets gestaged" slaat dan over.
+- **`rebase --continue` laat een commit die leeg is geworden zelf weg**; `cherry-pick
+  --continue` niet. Dat laatste geeft `empty_step`, met Overslaan als weg. Het onderscheid komt
+  uit de toestand na de aanroep, niet uit de (vertaalbare) melding.
+- **De markeringen zijn de enige bron in de editor**: na elke wijziging wordt het resultaat
+  opnieuw doorzocht. Wie zelf de markeringen weghaalt, heeft dat conflict dus ook opgelost, en
+  ongedaan maken werkt voor knoppen en typen samen.
+- **CodeMirror in jsdom** meet tekst via `Range.getClientRects`, dat jsdom niet heeft; de test
+  vult het met een lege lijst.
+
+Bewust nog niet:
+- Interactieve rebase, en cherry-pick of revert starten vanuit de app (voortzetten en afbreken
+  kan wel).
+- Hernoem-conflicten waarbij de versies onder verschillende paden staan, en octopus-merges
+  (alleen de eerste binnenkomende commit krijgt een naam).
+- Syntax highlighting in de editor, en de volledige bestanden van ons en hun naast elkaar.
+- Een bestand met gemengde regeleinden krijgt bij opslaan het meest gebruikte; tekst die geen
+  UTF-8 is, kan alleen als hele kant.
 
 ### M6 — Ingebouwde MCP-server voor Claude Code
 Kan naar voren: het leesdeel heeft alleen M1 en M2 nodig.

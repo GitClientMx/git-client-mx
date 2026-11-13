@@ -20,6 +20,11 @@ export type ErrorCode =
   | 'busy'
   | 'stale_diff'
   | 'partial_not_supported'
+  | 'operation_in_progress'
+  | 'no_operation'
+  | 'empty_step'
+  | 'not_conflicted'
+  | 'markers_remaining'
   | 'git_failed'
   | 'unsupported'
   | 'aborted'
@@ -45,6 +50,11 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'busy',
   'stale_diff',
   'partial_not_supported',
+  'operation_in_progress',
+  'no_operation',
+  'empty_step',
+  'not_conflicted',
+  'markers_remaining',
   'git_failed',
   'unsupported',
   'aborted',

@@ -306,6 +306,112 @@ export class CommitFile {
 }
 
 /**
+ * ConflictFile is alles wat de merge-editor nodig heeft voor één bestand met een conflict.
+ */
+export class ConflictFile {
+    "path": string;
+    "kind": ConflictKind;
+    "base": ConflictVersion;
+    "ours": ConflictVersion;
+    "theirs": ConflictVersion;
+
+    /**
+     * OursLabel en TheirsLabel zijn de namen van de kanten, zoals "main" en "feature".
+     */
+    "oursLabel": string;
+    "theirsLabel": string;
+    "binary": boolean;
+    "tooLarge": boolean;
+
+    /**
+     * Editable zegt of het resultaat als tekst te maken is: beide kanten bestaan, het is tekst in
+     * UTF-8, niet te groot en geen symbolische link. Anders kan alleen een hele kant gekozen worden.
+     */
+    "editable": boolean;
+
+    /**
+     * Merged is de samenvoeging van git, met conflictmarkeringen (ook voor de basis). Leeg als
+     * Editable false is.
+     */
+    "merged": string;
+
+    /**
+     * Conflicts is het aantal conflicten in Merged.
+     */
+    "conflicts": number;
+
+    /**
+     * CRLF zegt of de versies CRLF gebruiken; bij opslaan krijgt het resultaat dat ook weer.
+     */
+    "crlf": boolean;
+
+    /** Creates a new ConflictFile instance. */
+    constructor($$source: Partial<ConflictFile> = {}) {
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("kind" in $$source)) {
+            this["kind"] = ConflictKind.$zero;
+        }
+        if (!("base" in $$source)) {
+            this["base"] = (new ConflictVersion());
+        }
+        if (!("ours" in $$source)) {
+            this["ours"] = (new ConflictVersion());
+        }
+        if (!("theirs" in $$source)) {
+            this["theirs"] = (new ConflictVersion());
+        }
+        if (!("oursLabel" in $$source)) {
+            this["oursLabel"] = "";
+        }
+        if (!("theirsLabel" in $$source)) {
+            this["theirsLabel"] = "";
+        }
+        if (!("binary" in $$source)) {
+            this["binary"] = false;
+        }
+        if (!("tooLarge" in $$source)) {
+            this["tooLarge"] = false;
+        }
+        if (!("editable" in $$source)) {
+            this["editable"] = false;
+        }
+        if (!("merged" in $$source)) {
+            this["merged"] = "";
+        }
+        if (!("conflicts" in $$source)) {
+            this["conflicts"] = 0;
+        }
+        if (!("crlf" in $$source)) {
+            this["crlf"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ConflictFile instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ConflictFile {
+        const $$createField2_0 = $$createType9;
+        const $$createField3_0 = $$createType9;
+        const $$createField4_0 = $$createType9;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("base" in $$parsedSource) {
+            $$parsedSource["base"] = $$createField2_0($$parsedSource["base"]);
+        }
+        if ("ours" in $$parsedSource) {
+            $$parsedSource["ours"] = $$createField3_0($$parsedSource["ours"]);
+        }
+        if ("theirs" in $$parsedSource) {
+            $$parsedSource["theirs"] = $$createField4_0($$parsedSource["theirs"]);
+        }
+        return new ConflictFile($$parsedSource as Partial<ConflictFile>);
+    }
+}
+
+/**
  * ConflictKind beschrijft een conflict tijdens een merge of rebase.
  */
 export enum ConflictKind {
@@ -326,6 +432,69 @@ export enum ConflictKind {
     ConflictBothAdded = "both-added",
     ConflictBothModified = "both-modified",
 };
+
+/**
+ * ConflictResolution is een oplossing voor een heel bestand.
+ */
+export enum ConflictResolution {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De oplossingen voor een heel bestand.
+     *
+     * ResolveOurs neemt de versie van "ons"; bestaat die niet, dan verdwijnt het bestand.
+     */
+    ResolveOurs = "ours",
+
+    /**
+     * ResolveTheirs neemt de versie van "hun"; bestaat die niet, dan verdwijnt het bestand.
+     */
+    ResolveTheirs = "theirs",
+
+    /**
+     * ResolveDelete verwijdert het bestand.
+     */
+    ResolveDelete = "delete",
+};
+
+/**
+ * ConflictVersion is één kant van een conflict.
+ */
+export class ConflictVersion {
+    /**
+     * Exists is false als die kant het bestand verwijderd heeft (of, voor de basis, als het aan
+     * beide kanten nieuw is).
+     */
+    "exists": boolean;
+
+    /**
+     * Text is de inhoud met "\n" als regeleinde; leeg als het bestand niet als tekst te bewerken is.
+     */
+    "text": string;
+
+    /** Creates a new ConflictVersion instance. */
+    constructor($$source: Partial<ConflictVersion> = {}) {
+        if (!("exists" in $$source)) {
+            this["exists"] = false;
+        }
+        if (!("text" in $$source)) {
+            this["text"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ConflictVersion instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ConflictVersion {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ConflictVersion($$parsedSource as Partial<ConflictVersion>);
+    }
+}
 
 /**
  * DiffArea zegt welke wijzigingen van een bestand een diff toont.
@@ -469,7 +638,7 @@ export class FileDiff {
      * Creates a new FileDiff instance from a string or object.
      */
     static createFrom($$source: any = {}): FileDiff {
-        const $$createField6_0 = $$createType10;
+        const $$createField6_0 = $$createType11;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("hunks" in $$parsedSource) {
             $$parsedSource["hunks"] = $$createField6_0($$parsedSource["hunks"]);
@@ -637,7 +806,7 @@ export class GraphRow {
      * Creates a new GraphRow instance from a string or object.
      */
     static createFrom($$source: any = {}): GraphRow {
-        const $$createField3_0 = $$createType12;
+        const $$createField3_0 = $$createType13;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("edges" in $$parsedSource) {
             $$parsedSource["edges"] = $$createField3_0($$parsedSource["edges"]);
@@ -775,7 +944,7 @@ export class Hunk {
      * Creates a new Hunk instance from a string or object.
      */
     static createFrom($$source: any = {}): Hunk {
-        const $$createField5_0 = $$createType14;
+        const $$createField5_0 = $$createType15;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lines" in $$parsedSource) {
             $$parsedSource["lines"] = $$createField5_0($$parsedSource["lines"]);
@@ -840,7 +1009,7 @@ export class LineSelection {
      * Creates a new LineSelection instance from a string or object.
      */
     static createFrom($$source: any = {}): LineSelection {
-        const $$createField2_0 = $$createType15;
+        const $$createField2_0 = $$createType16;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lines" in $$parsedSource) {
             $$parsedSource["lines"] = $$createField2_0($$parsedSource["lines"]);
@@ -903,7 +1072,7 @@ export class LogEntry {
         const $$createField1_0 = $$createType4;
         const $$createField4_0 = $Create.DateFromTime;
         const $$createField6_0 = $$createType6;
-        const $$createField7_0 = $$createType16;
+        const $$createField7_0 = $$createType17;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("parents" in $$parsedSource) {
             $$parsedSource["parents"] = $$createField1_0($$parsedSource["parents"]);
@@ -953,12 +1122,110 @@ export class LogPage {
      * Creates a new LogPage instance from a string or object.
      */
     static createFrom($$source: any = {}): LogPage {
-        const $$createField0_0 = $$createType18;
+        const $$createField0_0 = $$createType19;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("entries" in $$parsedSource) {
             $$parsedSource["entries"] = $$createField0_0($$parsedSource["entries"]);
         }
         return new LogPage($$parsedSource as Partial<LogPage>);
+    }
+}
+
+/**
+ * OperationKind is een bewerking die halverwege kan stoppen voor conflicten.
+ */
+export enum OperationKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De bewerkingen. OperationApply (`git am`) kan de app alleen tonen, niet voortzetten.
+     */
+    OperationNone = "",
+    OperationMerge = "merge",
+    OperationRebase = "rebase",
+    OperationCherryPick = "cherry-pick",
+    OperationRevert = "revert",
+    OperationApply = "am",
+};
+
+/**
+ * OperationState is de bewerking die bezig is, met namen die de frontend kan tonen.
+ */
+export class OperationState {
+    "kind": OperationKind;
+
+    /**
+     * Branch is de branch waar het om gaat: bij een rebase de branch die opnieuw wordt opgebouwd,
+     * anders de huidige. Leeg als HEAD los staat.
+     */
+    "branch": string;
+
+    /**
+     * Ours en Theirs zijn de namen van de twee kanten van een conflict ("ons" is stage 2, "hun"
+     * stage 3). Bij een rebase is "ons" de branch waarop opgebouwd wordt, en "hun" de eigen commit.
+     */
+    "ours": string;
+    "theirs": string;
+
+    /**
+     * Commit is de commit die binnenkomt (of bij een rebase nu wordt toegepast), met zijn onderwerp.
+     */
+    "commit": string;
+    "subject": string;
+
+    /**
+     * Step en Total zijn bij een rebase de huidige stap en het aantal stappen.
+     */
+    "step": number;
+    "total": number;
+
+    /**
+     * Message is bij een merge het voorgestelde commitbericht.
+     */
+    "message": string;
+
+    /** Creates a new OperationState instance. */
+    constructor($$source: Partial<OperationState> = {}) {
+        if (!("kind" in $$source)) {
+            this["kind"] = OperationKind.$zero;
+        }
+        if (!("branch" in $$source)) {
+            this["branch"] = "";
+        }
+        if (!("ours" in $$source)) {
+            this["ours"] = "";
+        }
+        if (!("theirs" in $$source)) {
+            this["theirs"] = "";
+        }
+        if (!("commit" in $$source)) {
+            this["commit"] = "";
+        }
+        if (!("subject" in $$source)) {
+            this["subject"] = "";
+        }
+        if (!("step" in $$source)) {
+            this["step"] = 0;
+        }
+        if (!("total" in $$source)) {
+            this["total"] = 0;
+        }
+        if (!("message" in $$source)) {
+            this["message"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new OperationState instance from a string or object.
+     */
+    static createFrom($$source: any = {}): OperationState {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new OperationState($$parsedSource as Partial<OperationState>);
     }
 }
 
@@ -1132,7 +1399,7 @@ export class Repository {
      * Creates a new Repository instance from a string or object.
      */
     static createFrom($$source: any = {}): Repository {
-        const $$createField2_0 = $$createType19;
+        const $$createField2_0 = $$createType20;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField2_0($$parsedSource["head"]);
@@ -1151,6 +1418,11 @@ export class Status {
     "behind": number;
     "files": FileStatus[];
 
+    /**
+     * Operation is de merge, rebase, cherry-pick of revert die bezig is; Kind is leeg als er niets loopt.
+     */
+    "operation": OperationState;
+
     /** Creates a new Status instance. */
     constructor($$source: Partial<Status> = {}) {
         if (!("head" in $$source)) {
@@ -1168,6 +1440,9 @@ export class Status {
         if (!("files" in $$source)) {
             this["files"] = [];
         }
+        if (!("operation" in $$source)) {
+            this["operation"] = (new OperationState());
+        }
 
         Object.assign(this, $$source);
     }
@@ -1176,14 +1451,18 @@ export class Status {
      * Creates a new Status instance from a string or object.
      */
     static createFrom($$source: any = {}): Status {
-        const $$createField0_0 = $$createType19;
-        const $$createField4_0 = $$createType21;
+        const $$createField0_0 = $$createType20;
+        const $$createField4_0 = $$createType22;
+        const $$createField5_0 = $$createType23;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField0_0($$parsedSource["head"]);
         }
         if ("files" in $$parsedSource) {
             $$parsedSource["files"] = $$createField4_0($$parsedSource["files"]);
+        }
+        if ("operation" in $$parsedSource) {
+            $$parsedSource["operation"] = $$createField5_0($$parsedSource["operation"]);
         }
         return new Status($$parsedSource as Partial<Status>);
     }
@@ -1304,16 +1583,18 @@ const $$createType5 = Ref.createFrom;
 const $$createType6 = $Create.Array($$createType5);
 const $$createType7 = CommitFile.createFrom;
 const $$createType8 = $Create.Array($$createType7);
-const $$createType9 = Hunk.createFrom;
-const $$createType10 = $Create.Array($$createType9);
-const $$createType11 = GraphEdge.createFrom;
-const $$createType12 = $Create.Array($$createType11);
-const $$createType13 = DiffLine.createFrom;
-const $$createType14 = $Create.Array($$createType13);
-const $$createType15 = $Create.Array($Create.Any);
-const $$createType16 = GraphRow.createFrom;
-const $$createType17 = LogEntry.createFrom;
-const $$createType18 = $Create.Array($$createType17);
-const $$createType19 = Head.createFrom;
-const $$createType20 = FileStatus.createFrom;
-const $$createType21 = $Create.Array($$createType20);
+const $$createType9 = ConflictVersion.createFrom;
+const $$createType10 = Hunk.createFrom;
+const $$createType11 = $Create.Array($$createType10);
+const $$createType12 = GraphEdge.createFrom;
+const $$createType13 = $Create.Array($$createType12);
+const $$createType14 = DiffLine.createFrom;
+const $$createType15 = $Create.Array($$createType14);
+const $$createType16 = $Create.Array($Create.Any);
+const $$createType17 = GraphRow.createFrom;
+const $$createType18 = LogEntry.createFrom;
+const $$createType19 = $Create.Array($$createType18);
+const $$createType20 = Head.createFrom;
+const $$createType21 = FileStatus.createFrom;
+const $$createType22 = $Create.Array($$createType21);
+const $$createType23 = OperationState.createFrom;

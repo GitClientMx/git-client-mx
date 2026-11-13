@@ -1,0 +1,220 @@
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+
+import { AppError, toAppError } from '../wails/app-error';
+import { Backend, ConflictFile, ConflictResolution } from '../wails/backend';
+import { ChangesStore } from './changes-store';
+import { RepositoryStore } from './repository-store';
+
+/** Hoe markeren als opgelost afliep; bij `markers` staan er nog conflictmarkeringen in. */
+export type MarkOutcome = 'done' | 'markers' | 'failed';
+
+/** Wat er in de editor stond, met de samenvoeging waar het van uitging. */
+interface Draft {
+  merged: string;
+  text: string;
+}
+
+/**
+ * Het bestand met een conflict dat bij Wijzigingen gekozen is: de versies voor de merge-editor,
+ * en het oplossen ervan.
+ *
+ * Wat er in de editor getypt is, blijft per bestand bewaard zolang git dezelfde samenvoeging
+ * geeft; zo gaat er niets verloren als je even een ander bestand bekijkt.
+ */
+@Injectable({ providedIn: 'root' })
+export class ConflictStore {
+
+  private readonly backend = inject(Backend);
+  private readonly repositories = inject(RepositoryStore);
+  private readonly changes = inject(ChangesStore);
+
+  private readonly fileState = signal<ConflictFile | null>(null);
+  private readonly loadingState = signal(false);
+  private readonly errorState = signal<AppError | null>(null);
+  private readonly actionErrorState = signal<AppError | null>(null);
+  private readonly busyState = signal(false);
+  private readonly drafts = new Map<string, Draft>();
+  private request = 0;
+
+  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  /** Het pad van het gekozen bestand met een conflict, of `null`. */
+  private readonly path = computed(() => {
+    const selection = this.changes.selection();
+
+    return selection?.area === 'conflicted' ? selection.path : null;
+  });
+
+  readonly file = this.fileState.asReadonly();
+  readonly loading = this.loadingState.asReadonly();
+  /** Waarom het bestand niet geladen kon worden. */
+  readonly error = this.errorState.asReadonly();
+  /** Waarom het oplossen mislukte. */
+  readonly actionError = this.actionErrorState.asReadonly();
+  readonly busy = this.busyState.asReadonly();
+
+  /** De tekst om de editor mee te beginnen: het bewaarde concept, of de samenvoeging van git. */
+  readonly initialText = computed(() => {
+    const file = this.fileState();
+
+    if (file === null) {
+      return '';
+    }
+
+    const draft = this.drafts.get(file.path);
+
+    return draft !== undefined && draft.merged === file.merged ? draft.text : file.merged;
+  });
+
+  constructor() {
+
+    effect(() => {
+      this.root();
+      untracked(() => this.drafts.clear());
+    });
+
+    effect(() => {
+      const root = this.root();
+      const path = this.path();
+
+      untracked(() => void this.load(root, path));
+    });
+  }
+
+  /** Onthoudt wat er in de editor staat. */
+  keepDraft(text: string): void {
+
+    const file = this.fileState();
+
+    if (file !== null) {
+      this.drafts.set(file.path, { merged: file.merged, text });
+    }
+  }
+
+  /** Vergeet het concept en haalt het bestand opnieuw op: de editor begint weer met de samenvoeging van git. */
+  reload(): Promise<void> {
+
+    const file = this.fileState();
+
+    if (file === null) {
+      return Promise.resolve();
+    }
+
+    this.drafts.delete(file.path);
+    this.fileState.set(null);
+
+    return this.load(this.root(), file.path);
+  }
+
+  /** Lost het conflict op met een hele kant, of door het bestand te verwijderen. */
+  resolve(resolution: ConflictResolution): Promise<boolean> {
+
+    return this.act((root, path) => this.backend.resolveConflict(root, path, resolution));
+  }
+
+  /** Lost het conflict op met de tekst uit de editor. */
+  save(text: string): Promise<boolean> {
+
+    return this.act((root, path) => this.backend.saveConflict(root, path, text));
+  }
+
+  /** Markeert het bestand als opgelost zoals het in de werkmap staat. */
+  async markResolved(force: boolean): Promise<MarkOutcome> {
+
+    let markers = false;
+    const ok = await this.act(async (root, path) => {
+      try {
+        await this.backend.markResolved(root, path, force);
+      } catch (error) {
+        markers = toAppError(error).code === 'markers_remaining';
+        throw error;
+      }
+    }, (error) => error.code !== 'markers_remaining');
+
+    if (ok) {
+      return 'done';
+    }
+
+    return markers ? 'markers' : 'failed';
+  }
+
+  /** Verbergt de fout van de laatste actie. */
+  dismissActionError(): void {
+
+    this.actionErrorState.set(null);
+  }
+
+  private async load(root: string | null, path: string | null): Promise<void> {
+
+    const request = ++this.request;
+
+    this.actionErrorState.set(null);
+
+    if (root === null || path === null) {
+      this.fileState.set(null);
+      this.errorState.set(null);
+      this.loadingState.set(false);
+
+      return;
+    }
+
+    // Hetzelfde bestand opnieuw gekozen: wat er in de editor staat, blijft staan.
+    if (this.fileState()?.path === path) {
+      return;
+    }
+
+    this.loadingState.set(true);
+    this.fileState.set(null);
+
+    try {
+      const file = await this.backend.conflictFile(root, path);
+
+      if (request === this.request) {
+        this.fileState.set(file);
+        this.errorState.set(null);
+      }
+    } catch (error) {
+      if (request === this.request) {
+        this.errorState.set(toAppError(error));
+      }
+    } finally {
+      if (request === this.request) {
+        this.loadingState.set(false);
+      }
+    }
+  }
+
+  /**
+   * Voert een oplossing uit voor het gekozen bestand. `report` zegt of een fout getoond moet
+   * worden; een fout die de aanroeper zelf afhandelt, hoeft dat niet.
+   */
+  private async act(action: (root: string, path: string) => Promise<void>, report: (error: AppError) => boolean = () => true): Promise<boolean> {
+
+    const root = this.root();
+    const file = this.fileState();
+
+    if (root === null || file === null || this.busyState()) {
+      return false;
+    }
+
+    this.busyState.set(true);
+    this.actionErrorState.set(null);
+
+    try {
+      await action(root, file.path);
+      this.drafts.delete(file.path);
+
+      return true;
+    } catch (error) {
+      const appError = toAppError(error);
+
+      if (report(appError)) {
+        this.actionErrorState.set(appError);
+      }
+
+      return false;
+    } finally {
+      this.busyState.set(false);
+      await this.changes.refresh();
+    }
+  }
+}
