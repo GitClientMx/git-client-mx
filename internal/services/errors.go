@@ -69,6 +69,8 @@ func toError(err error) error {
 		return &Error{Code: CodeNotRepository}
 	case errors.Is(err, git.ErrNothingToCommit):
 		return &Error{Code: CodeNothingToCommit}
+	case errors.Is(err, git.ErrInvalidRevision):
+		return &Error{Code: CodeInvalidArgument, Detail: err.Error()}
 	case errors.Is(err, trash.ErrUnsupported):
 		return &Error{Code: CodeUnsupported, Detail: err.Error()}
 	case errors.Is(err, trash.ErrAborted):

@@ -10,8 +10,9 @@ MCP-server geeft Claude Code toegang tot dezelfde functies.
 |---|---|
 | M0 — Fundament | Klaar (13 nov. 2026) |
 | M1 — Wijzigingen en commit | Klaar (13 nov. 2026) |
-| M2 — Historie | Volgende |
-| M3 t/m M6 | Gepland |
+| M2 — Historie | Klaar (13 nov. 2026) |
+| M3 — Branches en sync | Volgende |
+| M4 t/m M6 | Gepland |
 
 ## Genomen beslissingen
 
@@ -125,7 +126,11 @@ git-client-mx/
   vervangen hem door `createFakeBackend()` uit `src/app/testing`.
 - `core/state`: stores met signals: `SystemStore`, `RepositoryStore` (open repo, recente
   lijst), `ChangesStore` (status, selectie, diff, acties; ververst op `repo:changed` en bij
-  focus, en voegt gelijktijdige verversingen samen) en `CommitStore`.
+  focus, en voegt gelijktijdige verversingen samen), `CommitStore` en `HistoryStore`
+  (log in pagina's, filters, gekozen commit met bestanden en diff).
+- Gedeelde UI in `shared/`: `DiffPanel` (kop, meldingen, onder elkaar of naast elkaar) op
+  beide pagina's, `fileBadge` met de globale `tone--*`-kleuren, en de `Splitter` staand of
+  liggend.
 - Hash-routing (`#/changes`): bij herladen vraagt de webview altijd `index.html` op.
 - Lijsten (status, historie, diff-regels) altijd via CDK virtual scroll.
 - Design tokens als Sass-maps in `src/styles/_tokens.scss`, uitgegeven als CSS custom
@@ -228,10 +233,48 @@ Bewust nog niet:
 - Geen syntax highlighting en geen diff van een conflict (gecombineerde diff, M5).
 - Uitzetten van amend laat het ingevulde bericht staan.
 
-### M2 — Historie
-- Log met commit-graph, virtueel gescrold en gepagineerd.
-- Commit-details: metadata, gewijzigde bestanden, diff per bestand.
-- Filteren op tekst, auteur en pad.
+### M2 — Historie ✅
+
+Opgeleverd:
+- `git log --date-order --decorate=full` met NUL- en RS-scheiding; refs als branch, remote,
+  tag of losgekoppelde HEAD (`origin/HEAD`, stash en notes vallen weg). "Alle branches" is
+  `--branches --remotes --tags HEAD`, niet `--all`.
+- Graph (`internal/git/graph.go`): banen met de verwachte volgende hash, vrije banen worden
+  hergebruikt, elke nieuwe tip en merge-ouder krijgt een kleur. Per rij lijnen in drie soorten
+  (rechtdoor, naar de commit, van de commit), die de frontend als SVG tekent.
+- `HistoryService.Log` in pagina's van 300 commits. De graph-toestand blijft per repository
+  bewaard, zodat de volgende pagina naadloos aansluit; begint de frontend elders, dan rekent de
+  service de graph tot daar opnieuw uit. Een test bewaakt dat pagina's precies dezelfde graph
+  geven als alles in één keer.
+- Filters: tekst in het bericht en auteur (letterlijk, zonder hoofdlettergevoeligheid, en samen
+  als AND) en een pad. Gefilterd is er geen graph, want de lijnen zouden niet kloppen.
+- Commit-details met volledig bericht, auteur en committer, ouders (klikbaar), en de bestanden
+  ten opzichte van de eerste ouder (`diff-tree`, ook voor de eerste commit en voor merges),
+  met diff per bestand.
+- Revisies uit de frontend moeten een hash zijn (`ValidHash`) en staan na `--end-of-options`.
+- Frontend: commitlijst met virtual scroll, laadt bij het naderen van het einde de volgende
+  pagina; toetsenbord met pijltjes, Page Up/Down, Home en End (`aria-activedescendant`).
+  Daaronder de details en de diff, met verschuifbare splitters.
+- Tests: 79 Go-tests en 67 Vitest-tests. Doorgeklikt in server-modus met een demo-repository
+  van 717 commits met branches, merges en een tag: drie pagina's laden, graph over de
+  paginagrenzen, merge-details, tekstfilter, alleen de huidige branch, verversen na een commit
+  in de terminal, en toetsenbordnavigatie.
+
+Bevindingen:
+- **Store pas aangemaakt bij het eerste bezoek**: het effect op de repository-root draaide
+  ná `activate()` en brak het eerste laden af. Het effect reset nu alleen als de root echt
+  verandert; een test vangt dit.
+- **Virtual scroll in jsdom** tekent zonder layout geen rijen; tests geven de viewport via
+  een mock van `clientHeight` een hoogte.
+- **Regeleinden**: met `core.autocrlf=true` checkt Git Go-bestanden met CRLF uit, en dan klaagt
+  `gofmt`. `.gitattributes` houdt `*.go`, `*.sh`, `go.mod` en `go.sum` op LF.
+
+Bewust nog niet:
+- Zoeken op hash, en een relatieve datum ("3 uur geleden").
+- De graph kapt af boven 24 banen; banen schuiven niet in, dus een vrije baan midden in de
+  graph blijft leeg tot hij hergebruikt wordt.
+- Na een wijziging in de repository wordt alleen de eerste pagina vergeleken; een nieuwe ref
+  diep in de historie verschijnt pas na opnieuw laden.
 
 ### M3 — Branches en sync
 - Lokale en remote branches, tags (alleen tonen), ahead/behind.

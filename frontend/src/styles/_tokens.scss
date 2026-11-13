@@ -41,6 +41,30 @@ $dark: (
   diff-hunk-bg: #1f2a3d,
 );
 
+// Kleuren van de banen in de commit-graph, op volgorde; daarna begint het weer bij 0. Goed uit
+// elkaar te houden, en leesbaar op de achtergrond van het thema.
+$graph-light: (
+  0: #2f6fde,
+  1: #d1242f,
+  2: #1a7f37,
+  3: #9a6700,
+  4: #8250df,
+  5: #bf3989,
+  6: #0e7c86,
+  7: #bc4c00,
+);
+
+$graph-dark: (
+  0: #5a8ff0,
+  1: #f0705f,
+  2: #4cc36e,
+  3: #d9a53a,
+  4: #b392f0,
+  5: #ec6cb9,
+  6: #39c5cf,
+  7: #f0883e,
+);
+
 // Compact, zoals een IDE: een raster van 4px.
 $space: (
   1: 4px,

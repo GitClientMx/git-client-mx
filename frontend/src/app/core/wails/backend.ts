@@ -3,11 +3,15 @@ import { RepoChanged } from '@bindings/events';
 import { DialogService } from '@bindings/git-client-mx/internal/desktop';
 import {
   ChangesService,
+  CommitDetails,
   CommitService,
   DiffArea,
   FileDiff,
   GitInfo,
   Head,
+  HistoryQuery,
+  HistoryService,
+  LogPage,
   RecentRepository,
   Repository,
   RepositoryService,
@@ -19,17 +23,25 @@ import { Events, Window } from '@wailsio/runtime';
 import { toAppError } from './app-error';
 
 export type {
+  CommitDetails,
+  CommitFile,
   DiffLine,
   FileDiff,
   FileStatus,
   GitInfo,
+  GraphEdge,
+  GraphRow,
   Head,
+  HistoryQuery,
   Hunk,
+  LogEntry,
+  LogPage,
   RecentRepository,
+  Ref,
   Repository,
   Status,
 } from '@bindings/git-client-mx/internal/services';
-export { ChangeKind, ConflictKind, DiffArea, LineKind } from '@bindings/git-client-mx/internal/services';
+export { ChangeKind, ConflictKind, DiffArea, EdgeKind, LineKind, RefKind } from '@bindings/git-client-mx/internal/services';
 
 /**
  * De enige toegang tot de Go-backend. Components en stores praten met deze service, nooit
@@ -109,6 +121,24 @@ export class Backend {
   lastCommitMessage(root: string): Promise<string> {
 
     return call(() => CommitService.LastMessage(root));
+  }
+
+  /** Een pagina van de historie, met graph als er niet gefilterd wordt. */
+  log(root: string, query: HistoryQuery, offset: number, limit: number): Promise<LogPage> {
+
+    return call(() => HistoryService.Log(root, query, offset, limit));
+  }
+
+  /** Een commit met volledig bericht en gewijzigde bestanden. */
+  commitDetails(root: string, hash: string): Promise<CommitDetails> {
+
+    return call(() => HistoryService.Commit(root, hash));
+  }
+
+  /** De diff van één bestand in een commit, ten opzichte van de eerste ouder. */
+  commitDiff(root: string, hash: string, path: string, origPath: string): Promise<FileDiff> {
+
+    return call(() => HistoryService.CommitDiff(root, hash, path, origPath));
   }
 
   /** Toont de mapkiezer; `null` als de gebruiker annuleert. */

@@ -3,27 +3,39 @@
 
 import * as ChangesService from "./changesservice.js";
 import * as CommitService from "./commitservice.js";
+import * as HistoryService from "./historyservice.js";
 import * as RepositoryService from "./repositoryservice.js";
 import * as SystemService from "./systemservice.js";
 export {
     ChangesService,
     CommitService,
+    HistoryService,
     RepositoryService,
     SystemService
 };
 
 export {
     ChangeKind,
+    CommitDetails,
+    CommitFile,
     ConflictKind,
     DiffArea,
     DiffLine,
+    EdgeKind,
     FileDiff,
     FileStatus,
     GitInfo,
+    GraphEdge,
+    GraphRow,
     Head,
+    HistoryQuery,
     Hunk,
     LineKind,
+    LogEntry,
+    LogPage,
     RecentRepository,
+    Ref,
+    RefKind,
     Repository,
     Status
 } from "./models.js";

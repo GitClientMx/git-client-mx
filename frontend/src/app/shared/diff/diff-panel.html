@@ -1,0 +1,54 @@
+@if (path(); as path) {
+  <header class="panel__header">
+    <span class="panel__path mono selectable" [title]="path">
+      @if (origPath()) {
+        <span class="panel__muted">{{ origPath() }} →</span>
+      }
+      {{ path }}
+    </span>
+    @if (label()) {
+      <span class="panel__label">{{ label() }}</span>
+    }
+    <div class="panel__modes" role="toolbar" aria-label="Weergave van de diff">
+      <button type="button" class="button button--small" [attr.aria-pressed]="mode() === 'unified'" (click)="setMode('unified')">Onder elkaar</button>
+      <button type="button" class="button button--small" [attr.aria-pressed]="mode() === 'split'" (click)="setMode('split')">Naast elkaar</button>
+    </div>
+  </header>
+
+  <div class="panel__body">
+    @if (notice(); as notice) {
+      <p class="panel__message">{{ notice }}</p>
+    } @else if (errorMessage(); as message) {
+      <div class="panel__message">
+        <p>{{ message }}</p>
+        @if (error()?.detail; as detail) {
+          <p class="panel__detail mono selectable">{{ detail }}</p>
+        }
+      </div>
+    } @else if (diff(); as diff) {
+      @if (diff.binary) {
+        <p class="panel__message">Binair bestand; er is geen tekst-diff te tonen.</p>
+      } @else if (diff.tooLarge) {
+        <p class="panel__message">Deze diff is te groot om te tonen.</p>
+      } @else if (diff.hunks.length === 0) {
+        <p class="panel__message">
+          @if (diff.oldMode && diff.newMode && diff.oldMode !== diff.newMode) {
+            Alleen de bestandsmodus is gewijzigd: {{ diff.oldMode }} → {{ diff.newMode }}.
+          } @else if (diff.oldPath && diff.newPath && diff.oldPath !== diff.newPath) {
+            Alleen hernoemd; de inhoud is gelijk.
+          } @else if (loading()) {
+            Laden…
+          } @else {
+            Geen inhoudelijke wijzigingen.
+          }
+        </p>
+      } @else {
+        <app-diff-viewer [diff]="diff" [mode]="mode()" />
+      }
+    } @else if (loading()) {
+      <p class="panel__message">Laden…</p>
+    }
+  </div>
+} @else {
+  <p class="panel__message">{{ emptyMessage() }}</p>
+}

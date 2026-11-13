@@ -4,7 +4,8 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { Area } from '../../core/state/changes-store';
-import { ChangeKind, ConflictKind, FileStatus } from '../../core/wails/backend';
+import { ConflictKind, FileStatus } from '../../core/wails/backend';
+import { CONFLICT_BADGE, FileBadge, fileBadge } from '../../shared/file-badge';
 import { buildTree, splitPath } from '../../shared/paths';
 
 /** Als lijst of als mappenboom. */
@@ -15,12 +16,6 @@ const DIR_PREFIX = '\u0000dir:';
 
 /** Hoeveel bestanden er hoogstens getekend worden; daarboven wordt de lijst traag. */
 export const MAX_RENDERED = 2000;
-
-interface Badge {
-  letter: string;
-  title: string;
-  tone: 'modified' | 'added' | 'deleted' | 'renamed' | 'conflict';
-}
 
 /**
  * Eén lijst gewijzigde bestanden (gestaged, ongestaged of conflicten), als lijst of als boom.
@@ -130,29 +125,12 @@ export class FileList {
     return splitPath(file.path).dir;
   }
 
-  protected badge(file: FileStatus): Badge {
+  protected badge(file: FileStatus): FileBadge {
 
     if (file.conflict !== ConflictKind.ConflictNone) {
-      return { letter: '!', title: 'Conflict', tone: 'conflict' };
+      return CONFLICT_BADGE;
     }
 
-    const kind = this.area() === 'staged' ? file.staged : file.unstaged;
-
-    switch (kind) {
-      case ChangeKind.ChangeAdded:
-        return { letter: 'A', title: 'Nieuw', tone: 'added' };
-      case ChangeKind.ChangeUntracked:
-        return { letter: 'U', title: 'Niet gevolgd', tone: 'added' };
-      case ChangeKind.ChangeDeleted:
-        return { letter: 'D', title: 'Verwijderd', tone: 'deleted' };
-      case ChangeKind.ChangeRenamed:
-        return { letter: 'R', title: `Hernoemd van ${file.origPath}`, tone: 'renamed' };
-      case ChangeKind.ChangeCopied:
-        return { letter: 'C', title: `Gekopieerd van ${file.origPath}`, tone: 'renamed' };
-      case ChangeKind.ChangeTypeChange:
-        return { letter: 'T', title: 'Soort bestand gewijzigd', tone: 'modified' };
-      default:
-        return { letter: 'M', title: 'Gewijzigd', tone: 'modified' };
-    }
+    return fileBadge(this.area() === 'staged' ? file.staged : file.unstaged, file.origPath);
   }
 }

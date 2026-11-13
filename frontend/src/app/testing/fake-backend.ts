@@ -1,7 +1,22 @@
 import { Provider } from '@angular/core';
 import { Mock } from 'vitest';
 
-import { Backend, ChangeKind, ConflictKind, FileDiff, FileStatus, GitInfo, Head, Repository, Status } from '../core/wails/backend';
+import {
+  Backend,
+  ChangeKind,
+  CommitDetails,
+  CommitFile,
+  ConflictKind,
+  EdgeKind,
+  FileDiff,
+  FileStatus,
+  GitInfo,
+  Head,
+  LogEntry,
+  LogPage,
+  Repository,
+  Status,
+} from '../core/wails/backend';
 
 /** Methodes van Backend die een gewone vi.fn() zijn. */
 type Mocked = { [K in Exclude<keyof Backend, 'onRepositoryChanged'>]: Mock<Backend[K]> };
@@ -34,6 +49,47 @@ export function status(files: FileStatus[], head: Head = HEAD): Status {
   return { head, upstream: '', ahead: 0, behind: 0, files };
 }
 
+/** Een commit in de log, met een rechte graph in baan 0. */
+export function entry(hash: string, overrides: Partial<LogEntry> = {}): LogEntry {
+
+  return {
+    hash,
+    parents: [],
+    authorName: 'Ann',
+    authorEmail: 'ann@example.invalid',
+    authorTime: new Date('2026-11-13T12:00:00Z'),
+    subject: `Commit ${hash}`,
+    refs: [],
+    graph: { column: 0, color: 0, width: 1, edges: [{ from: 0, to: 0, kind: EdgeKind.EdgeThrough, color: 0 }] },
+    ...overrides,
+  };
+}
+
+/** Een pagina van de log. */
+export function page(entries: LogEntry[], hasMore = false): LogPage {
+
+  return { entries, hasMore, graph: true };
+}
+
+/** De details van een commit met één gewijzigd bestand. */
+export function details(hash: string, files: CommitFile[] = [{ path: 'a.txt', origPath: '', change: ChangeKind.ChangeModified }]): CommitDetails {
+
+  return {
+    hash,
+    parents: [],
+    authorName: 'Ann',
+    authorEmail: 'ann@example.invalid',
+    authorTime: new Date('2026-11-13T12:00:00Z'),
+    committerName: 'Ann',
+    committerEmail: 'ann@example.invalid',
+    commitTime: new Date('2026-11-13T12:00:00Z'),
+    subject: `Commit ${hash}`,
+    body: '',
+    refs: [],
+    files,
+  };
+}
+
 /** Een diff zonder hunks. */
 export const EMPTY_DIFF: FileDiff = { oldPath: '', newPath: '', binary: false, tooLarge: false, oldMode: '', newMode: '', hunks: [] };
 
@@ -58,6 +114,9 @@ export function createFakeBackend(): FakeBackend {
     diff: vi.fn<Backend['diff']>().mockResolvedValue(EMPTY_DIFF),
     commit: vi.fn<Backend['commit']>().mockResolvedValue(HEAD),
     lastCommitMessage: vi.fn<Backend['lastCommitMessage']>().mockResolvedValue(''),
+    log: vi.fn<Backend['log']>().mockResolvedValue({ entries: [], hasMore: false, graph: true }),
+    commitDetails: vi.fn<Backend['commitDetails']>((_root, hash) => Promise.resolve(details(hash))),
+    commitDiff: vi.fn<Backend['commitDiff']>().mockResolvedValue(EMPTY_DIFF),
     chooseDirectory: vi.fn<Backend['chooseDirectory']>().mockResolvedValue(null),
     setWindowTitle: vi.fn<Backend['setWindowTitle']>().mockResolvedValue(undefined),
     onRepositoryChanged: vi.fn<Backend['onRepositoryChanged']>((handler) => {

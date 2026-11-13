@@ -1,0 +1,55 @@
+:host {
+  display: block;
+  height: 100%;
+  outline: none;
+
+  &:focus-visible .commit[aria-selected='true'] {
+    outline: 2px solid var(--color-focus);
+    outline-offset: -2px;
+  }
+}
+
+.commits {
+  height: 100%;
+}
+
+.commit {
+  display: grid;
+  grid-template-columns: var(--graph-width) minmax(0, 1fr) 160px 132px 64px;
+  align-items: center;
+  gap: var(--space-3);
+  height: 24px;
+  padding-right: var(--space-3);
+  cursor: default;
+  white-space: nowrap;
+
+  &:hover {
+    background: var(--color-bg-hover);
+  }
+
+  &[aria-selected='true'] {
+    background: var(--color-bg-selected);
+  }
+
+  &__graph {
+    overflow: hidden;
+  }
+
+  &__subject {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__author,
+  &__date,
+  &__hash {
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    text-overflow: ellipsis;
+  }
+}

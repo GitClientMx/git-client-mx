@@ -1,22 +1,28 @@
-import { Directive, input, model } from '@angular/core';
+import { Directive, computed, input, model } from '@angular/core';
 
 const KEY_STEP = 16;
 
 /**
  * Een versleepbare scheidingslijn tussen twee panelen. De richtlijn rekent alleen de nieuwe
- * breedte uit en zet die in `size`; de ouder bepaalt wat er met die breedte gebeurt.
+ * maat uit en zet die in `size`; de ouder bepaalt wat er met die maat gebeurt.
  *
- * Toetsenbord: pijl links/rechts verschuift, Home/End gaat naar minimum/maximum.
+ * `vertical` (de standaard) is een staande lijn tussen links en rechts, en `size` is de breedte
+ * van het linkerpaneel. `horizontal` ligt tussen boven en onder, en `size` is de hoogte van het
+ * bovenste paneel.
+ *
+ * Toetsenbord: de pijltjes in de richting van de lijn verschuiven, Home/End gaat naar
+ * minimum/maximum.
  */
 @Directive({
   selector: '[appSplitter]',
   host: {
     role: 'separator',
     tabindex: '0',
-    'aria-orientation': 'vertical',
+    '[attr.aria-orientation]': 'orientation()',
     '[attr.aria-valuenow]': 'size()',
     '[attr.aria-valuemin]': 'min()',
     '[attr.aria-valuemax]': 'max()',
+    '[class.splitter--horizontal]': "orientation() === 'horizontal'",
     '(pointerdown)': 'start($event)',
     '(pointermove)': 'move($event)',
     '(pointerup)': 'end($event)',
@@ -26,12 +32,14 @@ const KEY_STEP = 16;
 })
 export class Splitter {
 
-  /** De breedte van het paneel links van de lijn, in pixels. */
+  /** De maat van het paneel links van (of boven) de lijn, in pixels. */
   readonly size = model.required<number>();
   readonly min = input(160);
   readonly max = input(480);
+  readonly orientation = input<'vertical' | 'horizontal'>('vertical');
 
-  private drag: { pointerId: number; startX: number; startSize: number } | null = null;
+  private readonly horizontal = computed(() => this.orientation() === 'horizontal');
+  private drag: { pointerId: number; start: number; startSize: number } | null = null;
 
   protected start(event: PointerEvent): void {
 
@@ -41,7 +49,7 @@ export class Splitter {
 
     // Met pointer capture blijven de events komen, ook als de muis even buiten de lijn schiet.
     (event.currentTarget as Element).setPointerCapture(event.pointerId);
-    this.drag = { pointerId: event.pointerId, startX: event.clientX, startSize: this.size() };
+    this.drag = { pointerId: event.pointerId, start: this.position(event), startSize: this.size() };
     event.preventDefault();
   }
 
@@ -51,7 +59,7 @@ export class Splitter {
       return;
     }
 
-    this.size.set(this.clamp(this.drag.startSize + event.clientX - this.drag.startX));
+    this.size.set(this.clamp(this.drag.startSize + this.position(event) - this.drag.start));
   }
 
   protected end(event: PointerEvent): void {
@@ -63,9 +71,10 @@ export class Splitter {
 
   protected key(event: KeyboardEvent): void {
 
-    const next = {
-      ArrowLeft: this.size() - KEY_STEP,
-      ArrowRight: this.size() + KEY_STEP,
+    const [smaller, larger] = this.horizontal() ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
+    const next: number | undefined = {
+      [smaller]: this.size() - KEY_STEP,
+      [larger]: this.size() + KEY_STEP,
       Home: this.min(),
       End: this.max(),
     }[event.key];
@@ -74,6 +83,11 @@ export class Splitter {
       this.size.set(this.clamp(next));
       event.preventDefault();
     }
+  }
+
+  private position(event: PointerEvent): number {
+
+    return this.horizontal() ? event.clientY : event.clientX;
   }
 
   private clamp(value: number): number {

@@ -1,0 +1,131 @@
+import { CdkVirtualScrollViewport, ScrollingModule } from '@angular/cdk/scrolling';
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, input, output, viewChild } from '@angular/core';
+
+import { LogEntry } from '../../core/wails/backend';
+import { GraphCell } from './graph-cell';
+import { LANE_WIDTH, ROW_HEIGHT } from './graph-paths';
+import { RefChips } from './ref-chips';
+
+/** Zo dicht bij het einde van de geladen commits begint het laden van de volgende pagina. */
+const LOAD_AHEAD = 60;
+
+/** Breder dan dit wordt de graph afgekapt; zoveel branches naast elkaar leest toch niemand. */
+const MAX_LANES = 24;
+
+/**
+ * De commits onder elkaar, met graph, refs, auteur, datum en korte hash. Virtual scroll houdt
+ * ook tienduizenden commits vlot; bij het naderen van het einde vraagt de lijst om meer.
+ *
+ * Toetsenbord: pijltjes, Page Up/Down, Home en End kiezen een commit.
+ */
+@Component({
+  selector: 'app-commit-list',
+  imports: [ScrollingModule, DatePipe, GraphCell, RefChips],
+  templateUrl: './commit-list.html',
+  styleUrl: './commit-list.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    role: 'listbox',
+    tabindex: '0',
+    'aria-label': 'Commits',
+    '[attr.aria-activedescendant]': 'activeId()',
+    '[style.--graph-width.px]': 'graphPixels()',
+    '(keydown)': 'onKeydown($event)',
+    // Eén handler voor alle rijen: de focus blijft op de lijst (aria-activedescendant).
+    '(click)': 'onClick($event)',
+  },
+})
+export class CommitList {
+
+  readonly entries = input.required<LogEntry[]>();
+  readonly graph = input(true);
+  /** De breedste rij van de graph in banen. */
+  readonly lanes = input(1);
+  readonly selected = input<string | null>(null);
+
+  readonly selectCommit = output<string>();
+  /** De lijst nadert het einde van wat geladen is. */
+  readonly nearEnd = output();
+
+  protected readonly rowHeight = ROW_HEIGHT;
+  protected readonly visibleLanes = computed(() => Math.min(this.lanes(), MAX_LANES));
+  protected readonly graphPixels = computed(() => (this.graph() ? this.visibleLanes() * LANE_WIDTH + 4 : 0));
+  protected readonly activeId = computed(() => {
+    const selected = this.selected();
+
+    return selected === null ? null : `commit-${selected}`;
+  });
+
+  private readonly viewport = viewChild.required(CdkVirtualScrollViewport);
+
+  protected trackHash(_index: number, entry: LogEntry): string {
+
+    return entry.hash;
+  }
+
+  protected onScrolled(firstVisible: number): void {
+
+    const visible = Math.ceil(this.viewport().getViewportSize() / ROW_HEIGHT);
+
+    if (firstVisible + visible >= this.entries().length - LOAD_AHEAD) {
+      this.nearEnd.emit();
+    }
+  }
+
+  protected onClick(event: MouseEvent): void {
+
+    const row = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-hash]') : null;
+    const hash = row?.dataset['hash'];
+
+    if (hash !== undefined) {
+      this.selectCommit.emit(hash);
+    }
+  }
+
+  protected onKeydown(event: KeyboardEvent): void {
+
+    const entries = this.entries();
+
+    if (entries.length === 0) {
+      return;
+    }
+
+    const current = entries.findIndex((entry) => entry.hash === this.selected());
+    const page = Math.max(1, Math.floor(this.viewport().getViewportSize() / ROW_HEIGHT) - 1);
+    const next: number | undefined = {
+      ArrowDown: current + 1,
+      ArrowUp: current === -1 ? 0 : current - 1,
+      PageDown: current + page,
+      PageUp: current - page,
+      Home: 0,
+      End: entries.length - 1,
+    }[event.key];
+
+    if (next === undefined) {
+      return;
+    }
+
+    event.preventDefault();
+
+    const index = Math.max(0, Math.min(entries.length - 1, next));
+
+    this.selectCommit.emit(entries[index].hash);
+    this.scrollIntoView(index);
+  }
+
+  /** Scrolt alleen als de rij buiten beeld valt, en dan zo weinig mogelijk. */
+  private scrollIntoView(index: number): void {
+
+    const viewport = this.viewport();
+    const top = index * ROW_HEIGHT;
+    const offset = viewport.measureScrollOffset('top');
+    const height = viewport.getViewportSize();
+
+    if (top < offset) {
+      viewport.scrollToOffset(top);
+    } else if (top + ROW_HEIGHT > offset + height) {
+      viewport.scrollToOffset(top + ROW_HEIGHT - height);
+    }
+  }
+}

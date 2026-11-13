@@ -53,6 +53,7 @@ func main() {
 			application.NewService(services.NewRepositoryService(workspace, settings.NewStore(settingsPath), watcher)),
 			application.NewService(services.NewChangesService(workspace, trash.Move)),
 			application.NewService(services.NewCommitService(workspace)),
+			application.NewService(services.NewHistoryService(workspace)),
 			application.NewService(&desktop.DialogService{}),
 		},
 		Assets: application.AssetOptions{

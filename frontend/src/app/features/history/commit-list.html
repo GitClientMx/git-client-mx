@@ -1,0 +1,21 @@
+<cdk-virtual-scroll-viewport class="commits" [itemSize]="rowHeight" (scrolledIndexChange)="onScrolled($event)">
+  <div
+    *cdkVirtualFor="let entry of entries(); trackBy: trackHash"
+    class="commit"
+    role="option"
+    [id]="'commit-' + entry.hash"
+    [attr.data-hash]="entry.hash"
+    [attr.aria-selected]="entry.hash === selected()"
+  >
+    @if (graph()) {
+      <app-graph-cell class="commit__graph" [row]="entry.graph" [lanes]="visibleLanes()" [merge]="entry.parents.length > 1" />
+    }
+    <span class="commit__subject" [title]="entry.subject">
+      <app-ref-chips [refs]="entry.refs" />
+      {{ entry.subject }}
+    </span>
+    <span class="commit__author" [title]="entry.authorEmail">{{ entry.authorName }}</span>
+    <span class="commit__date">{{ entry.authorTime | date: 'd MMM y, HH:mm' }}</span>
+    <span class="commit__hash mono">{{ entry.hash.slice(0, 7) }}</span>
+  </div>
+</cdk-virtual-scroll-viewport>

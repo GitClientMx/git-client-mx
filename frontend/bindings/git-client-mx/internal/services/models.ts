@@ -28,6 +28,126 @@ export enum ChangeKind {
 };
 
 /**
+ * CommitDetails is één commit met volledig bericht en gewijzigde bestanden.
+ */
+export class CommitDetails {
+    "hash": string;
+    "parents": string[];
+    "authorName": string;
+    "authorEmail": string;
+    "authorTime": Date;
+    "committerName": string;
+    "committerEmail": string;
+    "commitTime": Date;
+    "subject": string;
+    "body": string;
+    "refs": Ref[];
+    "files": CommitFile[];
+
+    /** Creates a new CommitDetails instance. */
+    constructor($$source: Partial<CommitDetails> = {}) {
+        if (!("hash" in $$source)) {
+            this["hash"] = "";
+        }
+        if (!("parents" in $$source)) {
+            this["parents"] = [];
+        }
+        if (!("authorName" in $$source)) {
+            this["authorName"] = "";
+        }
+        if (!("authorEmail" in $$source)) {
+            this["authorEmail"] = "";
+        }
+        if (!("authorTime" in $$source)) {
+            this["authorTime"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("committerName" in $$source)) {
+            this["committerName"] = "";
+        }
+        if (!("committerEmail" in $$source)) {
+            this["committerEmail"] = "";
+        }
+        if (!("commitTime" in $$source)) {
+            this["commitTime"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("subject" in $$source)) {
+            this["subject"] = "";
+        }
+        if (!("body" in $$source)) {
+            this["body"] = "";
+        }
+        if (!("refs" in $$source)) {
+            this["refs"] = [];
+        }
+        if (!("files" in $$source)) {
+            this["files"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new CommitDetails instance from a string or object.
+     */
+    static createFrom($$source: any = {}): CommitDetails {
+        const $$createField1_0 = $$createType0;
+        const $$createField4_0 = $Create.DateFromTime;
+        const $$createField7_0 = $Create.DateFromTime;
+        const $$createField10_0 = $$createType2;
+        const $$createField11_0 = $$createType4;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("parents" in $$parsedSource) {
+            $$parsedSource["parents"] = $$createField1_0($$parsedSource["parents"]);
+        }
+        if ("authorTime" in $$parsedSource) {
+            $$parsedSource["authorTime"] = $$createField4_0($$parsedSource["authorTime"]);
+        }
+        if ("commitTime" in $$parsedSource) {
+            $$parsedSource["commitTime"] = $$createField7_0($$parsedSource["commitTime"]);
+        }
+        if ("refs" in $$parsedSource) {
+            $$parsedSource["refs"] = $$createField10_0($$parsedSource["refs"]);
+        }
+        if ("files" in $$parsedSource) {
+            $$parsedSource["files"] = $$createField11_0($$parsedSource["files"]);
+        }
+        return new CommitDetails($$parsedSource as Partial<CommitDetails>);
+    }
+}
+
+/**
+ * CommitFile is een bestand dat een commit wijzigt.
+ */
+export class CommitFile {
+    "path": string;
+    "origPath": string;
+    "change": ChangeKind;
+
+    /** Creates a new CommitFile instance. */
+    constructor($$source: Partial<CommitFile> = {}) {
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("origPath" in $$source)) {
+            this["origPath"] = "";
+        }
+        if (!("change" in $$source)) {
+            this["change"] = ChangeKind.$zero;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new CommitFile instance from a string or object.
+     */
+    static createFrom($$source: any = {}): CommitFile {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new CommitFile($$parsedSource as Partial<CommitFile>);
+    }
+}
+
+/**
  * ConflictKind beschrijft een conflict tijdens een merge of rebase.
  */
 export enum ConflictKind {
@@ -121,6 +241,33 @@ export class DiffLine {
 }
 
 /**
+ * EdgeKind zegt welk deel van een rij een lijn in de graph beslaat.
+ */
+export enum EdgeKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De soorten lijnen.
+     *
+     * EdgeThrough loopt over de hele rij rechtdoor.
+     */
+    EdgeThrough = "through",
+
+    /**
+     * EdgeTop loopt van de bovenkant van baan From naar de commit in baan To.
+     */
+    EdgeTop = "top",
+
+    /**
+     * EdgeBottom loopt van de commit in baan From naar de onderkant van baan To.
+     */
+    EdgeBottom = "bottom",
+};
+
+/**
  * FileDiff is de diff van één bestand. Zonder hunks, binair en te groot betekent: er is
  * inhoudelijk niets te tonen, hooguit een andere modus of naam.
  */
@@ -164,7 +311,7 @@ export class FileDiff {
      * Creates a new FileDiff instance from a string or object.
      */
     static createFrom($$source: any = {}): FileDiff {
-        const $$createField6_0 = $$createType1;
+        const $$createField6_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("hunks" in $$parsedSource) {
             $$parsedSource["hunks"] = $$createField6_0($$parsedSource["hunks"]);
@@ -266,6 +413,82 @@ export class GitInfo {
 }
 
 /**
+ * GraphEdge is één lijn in een rij van de graph.
+ */
+export class GraphEdge {
+    "from": number;
+    "to": number;
+    "kind": EdgeKind;
+    "color": number;
+
+    /** Creates a new GraphEdge instance. */
+    constructor($$source: Partial<GraphEdge> = {}) {
+        if (!("from" in $$source)) {
+            this["from"] = 0;
+        }
+        if (!("to" in $$source)) {
+            this["to"] = 0;
+        }
+        if (!("kind" in $$source)) {
+            this["kind"] = EdgeKind.$zero;
+        }
+        if (!("color" in $$source)) {
+            this["color"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new GraphEdge instance from a string or object.
+     */
+    static createFrom($$source: any = {}): GraphEdge {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new GraphEdge($$parsedSource as Partial<GraphEdge>);
+    }
+}
+
+/**
+ * GraphRow is het deel van de graph bij één commit.
+ */
+export class GraphRow {
+    "column": number;
+    "color": number;
+    "width": number;
+    "edges": GraphEdge[];
+
+    /** Creates a new GraphRow instance. */
+    constructor($$source: Partial<GraphRow> = {}) {
+        if (!("column" in $$source)) {
+            this["column"] = 0;
+        }
+        if (!("color" in $$source)) {
+            this["color"] = 0;
+        }
+        if (!("width" in $$source)) {
+            this["width"] = 0;
+        }
+        if (!("edges" in $$source)) {
+            this["edges"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new GraphRow instance from a string or object.
+     */
+    static createFrom($$source: any = {}): GraphRow {
+        const $$createField3_0 = $$createType8;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("edges" in $$parsedSource) {
+            $$parsedSource["edges"] = $$createField3_0($$parsedSource["edges"]);
+        }
+        return new GraphRow($$parsedSource as Partial<GraphRow>);
+    }
+}
+
+/**
  * Head beschrijft waar HEAD naar wijst.
  */
 export class Head {
@@ -309,6 +532,53 @@ export class Head {
 }
 
 /**
+ * HistoryQuery bepaalt welke commits de historie toont.
+ */
+export class HistoryQuery {
+    /**
+     * All toont alle branches, remotes en tags in plaats van alleen HEAD.
+     */
+    "all": boolean;
+
+    /**
+     * Text zoekt letterlijk in het commitbericht, Author in naam en e-mail van de auteur.
+     */
+    "text": string;
+    "author": string;
+
+    /**
+     * Path beperkt de historie tot commits die dit bestand of deze map raken.
+     */
+    "path": string;
+
+    /** Creates a new HistoryQuery instance. */
+    constructor($$source: Partial<HistoryQuery> = {}) {
+        if (!("all" in $$source)) {
+            this["all"] = false;
+        }
+        if (!("text" in $$source)) {
+            this["text"] = "";
+        }
+        if (!("author" in $$source)) {
+            this["author"] = "";
+        }
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new HistoryQuery instance from a string or object.
+     */
+    static createFrom($$source: any = {}): HistoryQuery {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new HistoryQuery($$parsedSource as Partial<HistoryQuery>);
+    }
+}
+
+/**
  * Hunk is een blok wijzigingen met wat context eromheen.
  */
 export class Hunk {
@@ -347,7 +617,7 @@ export class Hunk {
      * Creates a new Hunk instance from a string or object.
      */
     static createFrom($$source: any = {}): Hunk {
-        const $$createField5_0 = $$createType3;
+        const $$createField5_0 = $$createType10;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lines" in $$parsedSource) {
             $$parsedSource["lines"] = $$createField5_0($$parsedSource["lines"]);
@@ -372,6 +642,119 @@ export enum LineKind {
     LineAdded = "added",
     LineDeleted = "deleted",
 };
+
+/**
+ * LogEntry is één commit in de historie.
+ */
+export class LogEntry {
+    "hash": string;
+    "parents": string[];
+    "authorName": string;
+    "authorEmail": string;
+    "authorTime": Date;
+    "subject": string;
+    "refs": Ref[];
+
+    /**
+     * Graph is leeg als de pagina geen graph heeft (zie LogPage.Graph).
+     */
+    "graph": GraphRow;
+
+    /** Creates a new LogEntry instance. */
+    constructor($$source: Partial<LogEntry> = {}) {
+        if (!("hash" in $$source)) {
+            this["hash"] = "";
+        }
+        if (!("parents" in $$source)) {
+            this["parents"] = [];
+        }
+        if (!("authorName" in $$source)) {
+            this["authorName"] = "";
+        }
+        if (!("authorEmail" in $$source)) {
+            this["authorEmail"] = "";
+        }
+        if (!("authorTime" in $$source)) {
+            this["authorTime"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("subject" in $$source)) {
+            this["subject"] = "";
+        }
+        if (!("refs" in $$source)) {
+            this["refs"] = [];
+        }
+        if (!("graph" in $$source)) {
+            this["graph"] = (new GraphRow());
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new LogEntry instance from a string or object.
+     */
+    static createFrom($$source: any = {}): LogEntry {
+        const $$createField1_0 = $$createType0;
+        const $$createField4_0 = $Create.DateFromTime;
+        const $$createField6_0 = $$createType2;
+        const $$createField7_0 = $$createType11;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("parents" in $$parsedSource) {
+            $$parsedSource["parents"] = $$createField1_0($$parsedSource["parents"]);
+        }
+        if ("authorTime" in $$parsedSource) {
+            $$parsedSource["authorTime"] = $$createField4_0($$parsedSource["authorTime"]);
+        }
+        if ("refs" in $$parsedSource) {
+            $$parsedSource["refs"] = $$createField6_0($$parsedSource["refs"]);
+        }
+        if ("graph" in $$parsedSource) {
+            $$parsedSource["graph"] = $$createField7_0($$parsedSource["graph"]);
+        }
+        return new LogEntry($$parsedSource as Partial<LogEntry>);
+    }
+}
+
+/**
+ * LogPage is een stuk van de historie.
+ */
+export class LogPage {
+    "entries": LogEntry[];
+    "hasMore": boolean;
+
+    /**
+     * Graph is onwaar bij een gefilterde historie: daar ontbreken commits, en een graph zou
+     * lijnen trekken die niet kloppen.
+     */
+    "graph": boolean;
+
+    /** Creates a new LogPage instance. */
+    constructor($$source: Partial<LogPage> = {}) {
+        if (!("entries" in $$source)) {
+            this["entries"] = [];
+        }
+        if (!("hasMore" in $$source)) {
+            this["hasMore"] = false;
+        }
+        if (!("graph" in $$source)) {
+            this["graph"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new LogPage instance from a string or object.
+     */
+    static createFrom($$source: any = {}): LogPage {
+        const $$createField0_0 = $$createType13;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("entries" in $$parsedSource) {
+            $$parsedSource["entries"] = $$createField0_0($$parsedSource["entries"]);
+        }
+        return new LogPage($$parsedSource as Partial<LogPage>);
+    }
+}
 
 /**
  * RecentRepository is een eerder geopende repository.
@@ -418,6 +801,60 @@ export class RecentRepository {
 }
 
 /**
+ * Ref is een branch, tag of losgekoppelde HEAD.
+ */
+export class Ref {
+    "name": string;
+    "kind": RefKind;
+
+    /**
+     * Current betekent dat HEAD naar deze branch wijst.
+     */
+    "current": boolean;
+
+    /** Creates a new Ref instance. */
+    constructor($$source: Partial<Ref> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("kind" in $$source)) {
+            this["kind"] = RefKind.$zero;
+        }
+        if (!("current" in $$source)) {
+            this["current"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Ref instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Ref {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new Ref($$parsedSource as Partial<Ref>);
+    }
+}
+
+/**
+ * RefKind is het soort ref dat naar een commit wijst.
+ */
+export enum RefKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De soorten refs.
+     */
+    RefHead = "head",
+    RefBranch = "branch",
+    RefRemote = "remote",
+    RefTag = "tag",
+};
+
+/**
  * Repository is een geopende werkmap.
  */
 export class Repository {
@@ -451,7 +888,7 @@ export class Repository {
      * Creates a new Repository instance from a string or object.
      */
     static createFrom($$source: any = {}): Repository {
-        const $$createField2_0 = $$createType4;
+        const $$createField2_0 = $$createType14;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField2_0($$parsedSource["head"]);
@@ -495,8 +932,8 @@ export class Status {
      * Creates a new Status instance from a string or object.
      */
     static createFrom($$source: any = {}): Status {
-        const $$createField0_0 = $$createType4;
-        const $$createField4_0 = $$createType6;
+        const $$createField0_0 = $$createType14;
+        const $$createField4_0 = $$createType16;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField0_0($$parsedSource["head"]);
@@ -509,10 +946,20 @@ export class Status {
 }
 
 // Private type creation functions
-const $$createType0 = Hunk.createFrom;
-const $$createType1 = $Create.Array($$createType0);
-const $$createType2 = DiffLine.createFrom;
-const $$createType3 = $Create.Array($$createType2);
-const $$createType4 = Head.createFrom;
-const $$createType5 = FileStatus.createFrom;
+const $$createType0 = $Create.Array($Create.Any);
+const $$createType1 = Ref.createFrom;
+const $$createType2 = $Create.Array($$createType1);
+const $$createType3 = CommitFile.createFrom;
+const $$createType4 = $Create.Array($$createType3);
+const $$createType5 = Hunk.createFrom;
 const $$createType6 = $Create.Array($$createType5);
+const $$createType7 = GraphEdge.createFrom;
+const $$createType8 = $Create.Array($$createType7);
+const $$createType9 = DiffLine.createFrom;
+const $$createType10 = $Create.Array($$createType9);
+const $$createType11 = GraphRow.createFrom;
+const $$createType12 = LogEntry.createFrom;
+const $$createType13 = $Create.Array($$createType12);
+const $$createType14 = Head.createFrom;
+const $$createType15 = FileStatus.createFrom;
+const $$createType16 = $Create.Array($$createType15);

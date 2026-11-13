@@ -1,5 +1,5 @@
 <ng-template #row let-file>
-  <span class="file__badge" [class]="'is-' + badge(file).tone" [title]="badge(file).title">{{ badge(file).letter }}</span>
+  <span class="file__badge" [class]="'tone--' + badge(file).tone" [title]="badge(file).title">{{ badge(file).letter }}</span>
   <span class="file__name">{{ name(file) }}</span>
   @if (view() === 'list' && dir(file)) {
     <span class="file__dir">{{ dir(file) }}</span>

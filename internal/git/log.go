@@ -1,0 +1,262 @@
+package git
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// ErrInvalidRevision betekent dat een hash geen hash is. Alles wat als revisie naar git gaat,
+// moet langs deze controle: een waarde als "--output=x" zou anders een optie zijn.
+var ErrInvalidRevision = errors.New("git: invalid revision")
+
+var hashPattern = regexp.MustCompile(`^[0-9a-f]{4,64}$`)
+
+// ValidHash zegt of s een (verkorte) commit-hash is.
+func ValidHash(s string) bool {
+	return hashPattern.MatchString(s)
+}
+
+// RefKind is het soort ref dat naar een commit wijst.
+type RefKind string
+
+// De soorten refs.
+const (
+	// RefHead is een losgekoppelde HEAD.
+	RefHead   RefKind = "head"
+	RefBranch RefKind = "branch"
+	RefRemote RefKind = "remote"
+	RefTag    RefKind = "tag"
+)
+
+// Ref is een branch, tag of HEAD die naar een commit wijst.
+type Ref struct {
+	// Name is de korte naam: "main", "origin/main", "v1.0" of "HEAD".
+	Name string
+	Kind RefKind
+	// Current betekent dat HEAD naar deze branch wijst.
+	Current bool
+}
+
+// Commit is één commit uit de log.
+type Commit struct {
+	Hash           string
+	Parents        []string
+	AuthorName     string
+	AuthorEmail    string
+	AuthorTime     time.Time
+	CommitterName  string
+	CommitterEmail string
+	CommitTime     time.Time
+	Subject        string
+	// Body is de rest van het bericht na de onderwerpregel; alleen gevuld door CommitDetails.
+	Body string
+	Refs []Ref
+}
+
+// LogOptions bepaalt welke commits Log geeft.
+type LogOptions struct {
+	// All toont alle branches, remotes en tags in plaats van alleen HEAD.
+	All   bool
+	Skip  int
+	Limit int
+	// Grep zoekt in het bericht, Author in naam en e-mail van de auteur. Beide letterlijk en
+	// zonder onderscheid tussen hoofd- en kleine letters.
+	Grep   string
+	Author string
+	// Path beperkt de log tot commits die dit bestand of deze map raken.
+	Path string
+}
+
+// Filtered zegt of er gefilterd wordt. Een gefilterde log heeft gaten, en dan is een graph
+// misleidend.
+func (o LogOptions) Filtered() bool {
+	return o.Grep != "" || o.Author != "" || o.Path != ""
+}
+
+// Velden gescheiden door NUL, commits door RS (0x1e): een bericht kan elk ander teken bevatten.
+const (
+	logFields  = "%H%x00%P%x00%an%x00%ae%x00%at%x00%cn%x00%ce%x00%ct%x00%D"
+	logFormat  = logFields + "%x00%s%x1e"
+	showFormat = logFields + "%x00%B%x1e"
+)
+
+// Log geeft commits, de nieuwste eerst, in date-order: kinderen altijd voor hun ouders, en
+// verder op datum. Dat houdt de graph rustig en voorspelbaar.
+func (r *Runner) Log(ctx context.Context, root string, opt LogOptions) ([]Commit, error) {
+	args := []string{"log", "--date-order", "--decorate=full", "--format=" + logFormat}
+	if opt.Skip > 0 {
+		args = append(args, "--skip="+strconv.Itoa(opt.Skip))
+	}
+	if opt.Limit > 0 {
+		args = append(args, "--max-count="+strconv.Itoa(opt.Limit))
+	}
+	if opt.Grep != "" {
+		args = append(args, "--grep="+opt.Grep)
+	}
+	if opt.Author != "" {
+		args = append(args, "--author="+opt.Author)
+	}
+	if opt.Grep != "" || opt.Author != "" {
+		args = append(args, "--regexp-ignore-case", "--fixed-strings")
+	}
+
+	born, err := r.hasHead(ctx, root)
+	if err != nil {
+		return nil, err
+	}
+	if opt.All {
+		// Niet --all: dat neemt ook refs/stash en refs/notes mee, met hun vreemde commits.
+		args = append(args, "--branches", "--remotes", "--tags")
+	} else if !born {
+		// Een branch zonder commits heeft geen geschiedenis.
+		return nil, nil
+	}
+	if born {
+		args = append(args, "HEAD")
+	}
+
+	args = append(args, "--")
+	if opt.Path != "" {
+		args = append(args, opt.Path)
+	}
+
+	out, err := r.Read(ctx, root, args...)
+	if err != nil {
+		return nil, err
+	}
+
+	return parseCommits(out)
+}
+
+// CommitDetails geeft één commit met het volledige bericht.
+func (r *Runner) CommitDetails(ctx context.Context, root, hash string) (Commit, error) {
+	if !ValidHash(hash) {
+		return Commit{}, ErrInvalidRevision
+	}
+
+	out, err := r.Read(ctx, root, "show", "--no-patch", "--decorate=full", "--format="+showFormat, "--end-of-options", hash)
+	if err != nil {
+		return Commit{}, err
+	}
+
+	commits, err := parseCommits(out)
+	if err != nil {
+		return Commit{}, err
+	}
+	if len(commits) != 1 {
+		return Commit{}, fmt.Errorf("git show: expected 1 commit, got %d", len(commits))
+	}
+
+	// Het tiende veld was %B: onderwerpregel, lege regel, rest.
+	commit := commits[0]
+	subject, body, _ := strings.Cut(commit.Subject, "\n")
+	commit.Subject = strings.TrimSpace(subject)
+	commit.Body = strings.Trim(body, "\n")
+
+	return commit, nil
+}
+
+func (r *Runner) hasHead(ctx context.Context, root string) (bool, error) {
+	_, err := r.Read(ctx, root, "rev-parse", "--quiet", "--verify", "HEAD^{commit}")
+	switch {
+	case err == nil:
+		return true, nil
+	case isExit(err, 1):
+		return false, nil
+	default:
+		return false, err
+	}
+}
+
+// commitFields is het aantal velden in logFormat en showFormat.
+const commitFields = 10
+
+// parseCommits leest records van logFormat of showFormat.
+func parseCommits(out []byte) ([]Commit, error) {
+	var commits []Commit
+
+	for _, record := range strings.Split(string(out), "\x1e") {
+		// git zet na elk record nog een regeleinde.
+		record = strings.TrimLeft(record, "\n")
+		if record == "" {
+			continue
+		}
+
+		fields := strings.SplitN(record, "\x00", commitFields)
+		if len(fields) != commitFields {
+			return nil, fmt.Errorf("git log: unexpected record %q", record)
+		}
+
+		authorTime, err1 := unixTime(fields[4])
+		commitTime, err2 := unixTime(fields[7])
+		if err := errors.Join(err1, err2); err != nil {
+			return nil, fmt.Errorf("git log: unexpected record %q: %w", record, err)
+		}
+
+		var parents []string
+		if fields[1] != "" {
+			parents = strings.Split(fields[1], " ")
+		}
+
+		commits = append(commits, Commit{
+			Hash:           fields[0],
+			Parents:        parents,
+			AuthorName:     fields[2],
+			AuthorEmail:    fields[3],
+			AuthorTime:     authorTime,
+			CommitterName:  fields[5],
+			CommitterEmail: fields[6],
+			CommitTime:     commitTime,
+			Refs:           ParseRefs(fields[8]),
+			Subject:        fields[9],
+		})
+	}
+
+	return commits, nil
+}
+
+func unixTime(s string) (time.Time, error) {
+	seconds, err := strconv.ParseInt(s, 10, 64)
+	if err != nil {
+		return time.Time{}, err
+	}
+
+	return time.Unix(seconds, 0).UTC(), nil
+}
+
+// ParseRefs leest %D met --decorate=full, zoals
+// "HEAD -> refs/heads/main, refs/remotes/origin/main, tag: refs/tags/v1.0".
+func ParseRefs(decoration string) []Ref {
+	var refs []Ref
+
+	for _, item := range strings.Split(decoration, ", ") {
+		current := false
+		if rest, ok := strings.CutPrefix(item, "HEAD -> "); ok {
+			item, current = rest, true
+		}
+		item = strings.TrimPrefix(item, "tag: ")
+
+		switch {
+		case item == "HEAD":
+			refs = append(refs, Ref{Name: "HEAD", Kind: RefHead})
+		case strings.HasPrefix(item, "refs/heads/"):
+			refs = append(refs, Ref{Name: strings.TrimPrefix(item, "refs/heads/"), Kind: RefBranch, Current: current})
+		case strings.HasPrefix(item, "refs/remotes/"):
+			name := strings.TrimPrefix(item, "refs/remotes/")
+			// origin/HEAD wijst alleen naar de standaardbranch van de remote; die staat er al.
+			if !strings.HasSuffix(name, "/HEAD") {
+				refs = append(refs, Ref{Name: name, Kind: RefRemote})
+			}
+		case strings.HasPrefix(item, "refs/tags/"):
+			refs = append(refs, Ref{Name: strings.TrimPrefix(item, "refs/tags/"), Kind: RefTag})
+		}
+		// Andere refs (stash, notes, replace) tonen we niet.
+	}
+
+	return refs
+}

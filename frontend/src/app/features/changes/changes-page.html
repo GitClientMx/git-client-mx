@@ -89,57 +89,15 @@
 
 <div appSplitter class="splitter page-splitter" [(size)]="listWidth" [min]="240" [max]="720" aria-label="Breedte van de bestandenlijst"></div>
 
-<section class="diff" aria-label="Diff">
-  @if (diffTitle(); as title) {
-    <header class="diff__header">
-      <span class="diff__path mono selectable" [title]="title.path">
-        @if (title.origPath) {
-          <span class="diff__orig">{{ title.origPath }} →</span>
-        }
-        {{ title.path }}
-      </span>
-      <span class="diff__where">{{ title.where }}</span>
-      <div class="diff__modes" role="toolbar" aria-label="Weergave van de diff">
-        <button type="button" class="button button--small" [attr.aria-pressed]="diffMode() === 'unified'" (click)="diffMode.set('unified')">Onder elkaar</button>
-        <button type="button" class="button button--small" [attr.aria-pressed]="diffMode() === 'split'" (click)="diffMode.set('split')">Naast elkaar</button>
-      </div>
-    </header>
-
-    <div class="diff__body">
-      @if (store.selection()?.area === 'conflicted') {
-        <p class="diff__message">Dit bestand heeft een conflict. Een conflictweergave komt in M5.</p>
-      } @else if (diffErrorMessage(); as message) {
-        <div class="diff__message">
-          <p>{{ message }}</p>
-          @if (store.diffError()?.detail; as detail) {
-            <p class="banner__detail mono selectable">{{ detail }}</p>
-          }
-        </div>
-      } @else if (store.diff(); as diff) {
-        @if (diff.binary) {
-          <p class="diff__message">Binair bestand; er is geen tekst-diff te tonen.</p>
-        } @else if (diff.tooLarge) {
-          <p class="diff__message">Deze diff is te groot om te tonen.</p>
-        } @else if (diff.hunks.length === 0) {
-          <p class="diff__message">
-            @if (diff.oldMode && diff.newMode && diff.oldMode !== diff.newMode) {
-              Alleen de bestandsmodus is gewijzigd: {{ diff.oldMode }} → {{ diff.newMode }}.
-            } @else if (diff.oldPath && diff.newPath && diff.oldPath !== diff.newPath) {
-              Alleen hernoemd; de inhoud is gelijk.
-            } @else if (store.diffLoading()) {
-              Laden…
-            } @else {
-              Geen inhoudelijke wijzigingen.
-            }
-          </p>
-        } @else {
-          <app-diff-viewer [diff]="diff" [mode]="diffMode()" />
-        }
-      } @else if (store.diffLoading()) {
-        <p class="diff__message">Laden…</p>
-      }
-    </div>
-  } @else {
-    <p class="diff__message">Kies een bestand om de wijzigingen te zien.</p>
-  }
-</section>
+<app-diff-panel
+  class="diff"
+  aria-label="Diff"
+  storageKey="changes-diff-mode"
+  [path]="diffTitle()?.path ?? null"
+  [origPath]="diffTitle()?.origPath ?? ''"
+  [label]="diffTitle()?.where ?? ''"
+  [diff]="store.diff()"
+  [loading]="store.diffLoading()"
+  [error]="store.diffError()"
+  [notice]="store.selection()?.area === 'conflicted' ? 'Dit bestand heeft een conflict. Een conflictweergave komt in M5.' : null"
+/>

@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } 
 
 import { Area, ChangesStore } from '../../core/state/changes-store';
 import { describeError } from '../../core/wails/error-messages';
-import { DiffMode, DiffViewer } from '../../shared/diff/diff-viewer';
+import { DiffPanel } from '../../shared/diff/diff-panel';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Splitter } from '../../shared/ui/splitter';
 import { CommitPanel } from './commit-panel';
@@ -11,7 +11,6 @@ import { FileList, FileView } from './file-list';
 
 const LIST_WIDTH_KEY = 'changes-list-width';
 const VIEW_KEY = 'changes-view';
-const DIFF_MODE_KEY = 'changes-diff-mode';
 
 /**
  * De weergave Wijzigingen: links de gewijzigde bestanden en het commitpaneel, rechts de diff van
@@ -19,7 +18,7 @@ const DIFF_MODE_KEY = 'changes-diff-mode';
  */
 @Component({
   selector: 'app-changes-page',
-  imports: [FileList, CommitPanel, DiffViewer, Splitter],
+  imports: [FileList, CommitPanel, DiffPanel, Splitter],
   templateUrl: './changes-page.html',
   styleUrl: './changes-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,7 +31,6 @@ export class ChangesPage {
 
   protected readonly listWidth = signal(Number(read(LIST_WIDTH_KEY)) || 340);
   protected readonly view = signal<FileView>(read(VIEW_KEY) === 'tree' ? 'tree' : 'list');
-  protected readonly diffMode = signal<DiffMode>(read(DIFF_MODE_KEY) === 'split' ? 'split' : 'unified');
 
   protected readonly hasChanges = computed(() => (this.store.status()?.files.length ?? 0) > 0);
   protected readonly errorMessage = computed(() => {
@@ -45,12 +43,6 @@ export class ChangesPage {
 
     return error === null ? null : describeError(error);
   });
-  protected readonly diffErrorMessage = computed(() => {
-    const error = this.store.diffError();
-
-    return error === null ? null : describeError(error);
-  });
-
   /** De kop boven de diff: het pad, bij een hernoeming met het oude pad erbij. */
   protected readonly diffTitle = computed(() => {
     const file = this.store.selectedFile();
@@ -69,7 +61,6 @@ export class ChangesPage {
 
     effect(() => write(LIST_WIDTH_KEY, String(this.listWidth())));
     effect(() => write(VIEW_KEY, this.view()));
-    effect(() => write(DIFF_MODE_KEY, this.diffMode()));
   }
 
   protected selected(area: Area): string | null {

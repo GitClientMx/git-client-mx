@@ -12,6 +12,15 @@ class Host {
   readonly width = signal(200);
 }
 
+@Component({
+  imports: [Splitter],
+  template: `<div appSplitter orientation="horizontal" [(size)]="height" [min]="100" [max]="300" aria-label="Hoogte"></div>`,
+})
+class HorizontalHost {
+
+  readonly height = signal(200);
+}
+
 describe('Splitter', () => {
   async function setup(): Promise<{ host: Host; element: HTMLElement }> {
 
@@ -48,6 +57,23 @@ describe('Splitter', () => {
     press(element, 'ArrowLeft');
     press(element, 'ArrowLeft');
     expect(host.width()).toBe(184);
+  });
+
+  it('gebruikt pijl omhoog en omlaag als hij horizontaal ligt', async () => {
+    const fixture = TestBed.createComponent(HorizontalHost);
+
+    await fixture.whenStable();
+
+    const element = (fixture.nativeElement as HTMLElement).querySelector('[appSplitter]') as HTMLElement;
+
+    expect(element.getAttribute('aria-orientation')).toBe('horizontal');
+    expect(element.classList).toContain('splitter--horizontal');
+
+    press(element, 'ArrowDown');
+    expect(fixture.componentInstance.height()).toBe(216);
+
+    press(element, 'ArrowRight');
+    expect(fixture.componentInstance.height()).toBe(216);
   });
 
   it('blijft binnen minimum en maximum', async () => {

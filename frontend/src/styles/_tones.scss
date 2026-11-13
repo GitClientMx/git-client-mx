@@ -1,0 +1,20 @@
+// Kleuren van de letter bij een gewijzigd bestand (zie src/app/shared/file-badge.ts), gedeeld door
+// de wijzigingen en de historie.
+.tone {
+  &--modified {
+    color: var(--color-warning);
+  }
+
+  &--added {
+    color: var(--color-success);
+  }
+
+  &--deleted,
+  &--conflict {
+    color: var(--color-danger);
+  }
+
+  &--renamed {
+    color: var(--color-accent);
+  }
+}

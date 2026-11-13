@@ -1,0 +1,127 @@
+import { TestBed } from '@angular/core/testing';
+
+import { createFakeBackend, details, entry, FakeBackend, page, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { AppError } from '../wails/app-error';
+import { ChangeKind, RefKind } from '../wails/backend';
+import { HistoryStore, PAGE_SIZE } from './history-store';
+import { RepositoryStore } from './repository-store';
+
+const ROOT = REPOSITORY.root;
+
+describe('HistoryStore', () => {
+  let backend: FakeBackend;
+  let store: HistoryStore;
+
+  beforeEach(async () => {
+    localStorage.clear();
+    backend = createFakeBackend();
+    TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
+    store = TestBed.inject(HistoryStore);
+    await TestBed.inject(RepositoryStore).open(ROOT);
+    TestBed.tick();
+  });
+
+  async function activate(): Promise<void> {
+
+    store.activate();
+    await vi.waitFor(() => expect(store.loading()).toBe(false));
+  }
+
+  // Regressie: het root-effect draaide na activate() en brak het eerste laden af.
+  it('breekt het eerste laden niet af als de store pas na het openen ontstaat', async () => {
+    TestBed.resetTestingModule();
+    backend = createFakeBackend();
+    backend.log.mockResolvedValue(page([entry('a')]));
+    TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
+    await TestBed.inject(RepositoryStore).open(ROOT);
+    store = TestBed.inject(HistoryStore);
+
+    store.activate();
+    TestBed.tick();
+
+    await vi.waitFor(() => expect(store.entries().map((e) => e.hash)).toEqual(['a']));
+  });
+
+  it('laadt pas als de weergave geactiveerd wordt', async () => {
+    expect(backend.log).not.toHaveBeenCalled();
+
+    backend.log.mockResolvedValue(page([entry('a'), entry('b')]));
+    await activate();
+
+    expect(backend.log).toHaveBeenCalledWith(ROOT, { all: true, text: '', author: '', path: '' }, 0, PAGE_SIZE);
+    expect(store.entries().map((e) => e.hash)).toEqual(['a', 'b']);
+  });
+
+  it('laadt de volgende pagina achter de eerste', async () => {
+    backend.log.mockResolvedValueOnce(page([entry('a'), entry('b')], true)).mockResolvedValueOnce(page([entry('c')]));
+    await activate();
+
+    await store.loadMore();
+
+    expect(backend.log).toHaveBeenLastCalledWith(ROOT, expect.anything(), 2, PAGE_SIZE);
+    expect(store.entries().map((e) => e.hash)).toEqual(['a', 'b', 'c']);
+    expect(store.hasMore()).toBe(false);
+
+    await store.loadMore();
+    expect(backend.log).toHaveBeenCalledTimes(2);
+  });
+
+  it('begint opnieuw bij een andere zoekopdracht, en onthoudt alle branches', async () => {
+    await activate();
+
+    store.setQuery({ text: 'fix' });
+    await vi.waitFor(() => expect(backend.log).toHaveBeenLastCalledWith(ROOT, { all: true, text: 'fix', author: '', path: '' }, 0, PAGE_SIZE));
+    expect(store.filtered()).toBe(true);
+
+    store.setQuery({ all: false });
+    expect(localStorage.getItem('history-all')).toBe('false');
+
+    const calls = backend.log.mock.calls.length;
+
+    store.setQuery({ all: false });
+    expect(backend.log.mock.calls.length).toBe(calls);
+  });
+
+  it('laat alles staan als het begin van de log niet veranderd is', async () => {
+    backend.log.mockResolvedValueOnce(page([entry('a'), entry('b')], true)).mockResolvedValueOnce(page([entry('c')]));
+    await activate();
+    await store.loadMore();
+    const before = store.entries();
+
+    backend.log.mockResolvedValue(page([entry('a'), entry('b')], true));
+    backend.emitRepositoryChanged(ROOT);
+    await vi.waitFor(() => expect(backend.log).toHaveBeenCalledTimes(3));
+    await vi.waitFor(() => expect(store.loading()).toBe(false));
+
+    expect(store.entries()).toBe(before);
+  });
+
+  it('vervangt de lijst als er nieuwe commits zijn of refs verschoven', async () => {
+    backend.log.mockResolvedValue(page([entry('a')]));
+    await activate();
+
+    backend.log.mockResolvedValue(page([entry('n', { refs: [{ name: 'main', kind: RefKind.RefBranch, current: true }] }), entry('a')]));
+    backend.emitRepositoryChanged(ROOT);
+
+    await vi.waitFor(() => expect(store.entries().map((e) => e.hash)).toEqual(['n', 'a']));
+  });
+
+  it('kiest een commit, laadt de details en toont het eerste bestand', async () => {
+    backend.commitDetails.mockResolvedValue(details('a', [{ path: 'src/x.ts', origPath: '', change: ChangeKind.ChangeAdded }]));
+    await activate();
+
+    await store.select('a');
+
+    expect(store.details()?.hash).toBe('a');
+    expect(store.selectedFile()?.path).toBe('src/x.ts');
+    await vi.waitFor(() => expect(backend.commitDiff).toHaveBeenCalledWith(ROOT, 'a', 'src/x.ts', ''));
+  });
+
+  it('bewaart de fout als de log niet geladen kan worden', async () => {
+    backend.log.mockRejectedValue(new AppError('git_failed', 'kapot'));
+
+    await activate();
+
+    expect(store.error()?.code).toBe('git_failed');
+  });
+});

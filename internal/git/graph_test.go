@@ -1,0 +1,89 @@
+package git
+
+import (
+	"reflect"
+	"testing"
+)
+
+func TestGraphLinear(t *testing.T) {
+	var g Graph
+
+	rows := []GraphRow{g.Next("c", []string{"b"}), g.Next("b", []string{"a"}), g.Next("a", nil)}
+
+	want := []GraphRow{
+		{Column: 0, Width: 1, Edges: []GraphEdge{{From: 0, To: 0, Kind: EdgeBottom}}},
+		{Column: 0, Width: 1, Edges: []GraphEdge{{From: 0, To: 0, Kind: EdgeTop}, {From: 0, To: 0, Kind: EdgeBottom}}},
+		{Column: 0, Width: 1, Edges: []GraphEdge{{From: 0, To: 0, Kind: EdgeTop}}},
+	}
+	if !reflect.DeepEqual(rows, want) {
+		t.Errorf("rows =\n%+v\nwant\n%+v", rows, want)
+	}
+}
+
+func TestGraphBranchAndMerge(t *testing.T) {
+	// m is een merge van b (main) en f (feature); beide komen uit a.
+	var g Graph
+
+	m := g.Next("m", []string{"b", "f"})
+	f := g.Next("f", []string{"a"})
+	b := g.Next("b", []string{"a"})
+	a := g.Next("a", nil)
+
+	assertRow(t, "m", m, GraphRow{Column: 0, Color: 0, Width: 2, Edges: []GraphEdge{
+		{From: 0, To: 0, Kind: EdgeBottom, Color: 0},
+		{From: 0, To: 1, Kind: EdgeBottom, Color: 1},
+	}})
+	assertRow(t, "f", f, GraphRow{Column: 1, Color: 1, Width: 2, Edges: []GraphEdge{
+		{From: 1, To: 1, Kind: EdgeTop, Color: 1},
+		{From: 1, To: 1, Kind: EdgeBottom, Color: 1},
+		{From: 0, To: 0, Kind: EdgeThrough, Color: 0},
+	}})
+	assertRow(t, "b", b, GraphRow{Column: 0, Color: 0, Width: 2, Edges: []GraphEdge{
+		{From: 0, To: 0, Kind: EdgeTop, Color: 0},
+		{From: 0, To: 0, Kind: EdgeBottom, Color: 0},
+		{From: 1, To: 1, Kind: EdgeThrough, Color: 1},
+	}})
+	// Beide banen verwachtten a: ze komen samen, en daarna is de graph leeg.
+	assertRow(t, "a", a, GraphRow{Column: 0, Color: 0, Width: 2, Edges: []GraphEdge{
+		{From: 0, To: 0, Kind: EdgeTop, Color: 0},
+		{From: 1, To: 0, Kind: EdgeTop, Color: 1},
+	}})
+	if len(g.lanes) != 0 {
+		t.Errorf("lanes na de root = %v, want leeg", g.lanes)
+	}
+}
+
+func TestGraphReusesFreeLanes(t *testing.T) {
+	// Twee losse tips na elkaar: de tweede krijgt de vrijgekomen baan 0, met een eigen kleur.
+	var g Graph
+
+	g.Next("x", nil)
+	y := g.Next("y", nil)
+
+	if y.Column != 0 || y.Color != 1 || y.Width != 1 {
+		t.Errorf("y = %+v", y)
+	}
+}
+
+func TestGraphMergeIntoExistingLane(t *testing.T) {
+	// t1 en t2 zijn tips van twee branches; t2 is een merge met als tweede ouder p, die al in
+	// de baan van t1 verwacht wordt.
+	var g Graph
+
+	g.Next("t1", []string{"p"})
+	row := g.Next("t2", []string{"q", "p"})
+
+	assertRow(t, "t2", row, GraphRow{Column: 1, Color: 1, Width: 2, Edges: []GraphEdge{
+		{From: 1, To: 1, Kind: EdgeBottom, Color: 1},
+		{From: 1, To: 0, Kind: EdgeBottom, Color: 0},
+		{From: 0, To: 0, Kind: EdgeThrough, Color: 0},
+	}})
+}
+
+func assertRow(t *testing.T, name string, got, want GraphRow) {
+	t.Helper()
+
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("%s =\n%+v\nwant\n%+v", name, got, want)
+	}
+}

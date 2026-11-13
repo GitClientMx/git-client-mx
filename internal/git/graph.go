@@ -1,0 +1,143 @@
+package git
+
+import "slices"
+
+// EdgeKind zegt welk deel van een rij een lijn in de graph beslaat.
+type EdgeKind string
+
+// De soorten lijnen in een rij. Een rij heeft een boven- en een onderhelft, met de commit in
+// het midden.
+const (
+	// EdgeThrough loopt over de hele rij rechtdoor: een branch die hier niets mee te maken heeft.
+	EdgeThrough EdgeKind = "through"
+	// EdgeTop loopt van de bovenkant van baan From naar de commit in baan To.
+	EdgeTop EdgeKind = "top"
+	// EdgeBottom loopt van de commit in baan From naar de onderkant van baan To.
+	EdgeBottom EdgeKind = "bottom"
+)
+
+// GraphEdge is één lijn in een rij van de graph.
+type GraphEdge struct {
+	From  int
+	To    int
+	Kind  EdgeKind
+	Color int
+}
+
+// GraphRow is het deel van de graph dat bij één commit hoort.
+type GraphRow struct {
+	// Column is de baan van de commit zelf.
+	Column int
+	Color  int
+	// Width is het aantal banen dat in deze rij iets heeft.
+	Width int
+	Edges []GraphEdge
+}
+
+// Graph legt commits in banen, één commit tegelijk, in de volgorde van Log. Een baan houdt de
+// hash vast van de commit die er als volgende in verwacht wordt; vrije banen worden hergebruikt,
+// zodat de graph niet breder wordt dan het aantal branches dat tegelijk loopt.
+//
+// De toestand na de laatste commit blijft bewaard, dus de volgende pagina van de log kan gewoon
+// verder.
+type Graph struct {
+	lanes     []string
+	colors    []int
+	nextColor int
+}
+
+// Next legt commit hash met deze ouders in de graph en geeft de rij die erbij hoort.
+func (g *Graph) Next(hash string, parents []string) GraphRow {
+	before := slices.Clone(g.lanes)
+	beforeColors := slices.Clone(g.colors)
+
+	column := slices.Index(g.lanes, hash)
+	if column == -1 {
+		// Niemand verwachtte deze commit: het begin (de tip) van een branch.
+		column = g.allocate(hash)
+	}
+	color := g.colors[column]
+
+	row := GraphRow{Column: column, Color: color}
+
+	// Bovenhelft: elke baan die deze commit verwachtte, komt hier samen. Een tweede kind van
+	// dezelfde ouder had die ouder ook in een baan staan; die baan is nu klaar.
+	for i, expected := range before {
+		if expected != hash {
+			continue
+		}
+		row.Edges = append(row.Edges, GraphEdge{From: i, To: column, Kind: EdgeTop, Color: beforeColors[i]})
+		if i != column {
+			g.free(i)
+		}
+	}
+
+	// Onderhelft: de eerste ouder gaat in dezelfde baan verder, elke volgende ouder (een merge)
+	// in de baan waar hij al verwacht wordt, of in een nieuwe.
+	if len(parents) == 0 {
+		g.free(column)
+	} else {
+		g.lanes[column] = parents[0]
+		row.Edges = append(row.Edges, GraphEdge{From: column, To: column, Kind: EdgeBottom, Color: color})
+	}
+	for i := 1; i < len(parents); i++ {
+		parent := parents[i]
+		lane := slices.Index(g.lanes, parent)
+		if lane == -1 {
+			lane = g.allocate(parent)
+		}
+		row.Edges = append(row.Edges, GraphEdge{From: column, To: lane, Kind: EdgeBottom, Color: g.colors[lane]})
+	}
+
+	// Banen die er voor en na zijn en dezelfde commit verwachten, lopen rechtdoor.
+	for i, expected := range before {
+		if expected != "" && expected != hash && i < len(g.lanes) && g.lanes[i] == expected {
+			row.Edges = append(row.Edges, GraphEdge{From: i, To: i, Kind: EdgeThrough, Color: beforeColors[i]})
+		}
+	}
+
+	row.Width = max(used(before), used(g.lanes), column+1)
+	g.trim()
+
+	return row
+}
+
+// allocate zet hash in de eerste vrije baan, met een nieuwe kleur.
+func (g *Graph) allocate(hash string) int {
+	color := g.nextColor
+	g.nextColor++
+
+	if lane := slices.Index(g.lanes, ""); lane != -1 {
+		g.lanes[lane] = hash
+		g.colors[lane] = color
+
+		return lane
+	}
+
+	g.lanes = append(g.lanes, hash)
+	g.colors = append(g.colors, color)
+
+	return len(g.lanes) - 1
+}
+
+func (g *Graph) free(lane int) {
+	g.lanes[lane] = ""
+}
+
+// trim haalt vrije banen aan het eind weg.
+func (g *Graph) trim() {
+	n := used(g.lanes)
+	g.lanes = g.lanes[:n]
+	g.colors = g.colors[:n]
+}
+
+// used is het aantal banen tot en met de laatste bezette.
+func used(lanes []string) int {
+	for i := len(lanes) - 1; i >= 0; i-- {
+		if lanes[i] != "" {
+			return i + 1
+		}
+	}
+
+	return 0
+}

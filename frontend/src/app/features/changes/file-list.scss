@@ -94,23 +94,6 @@
   }
 }
 
-.is-modified {
-  color: var(--color-warning);
-}
-
-.is-added {
-  color: var(--color-success);
-}
-
-.is-deleted,
-.is-conflict {
-  color: var(--color-danger);
-}
-
-.is-renamed {
-  color: var(--color-accent);
-}
-
 .folder {
   &__label {
     display: flex;

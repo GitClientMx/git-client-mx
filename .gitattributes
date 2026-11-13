@@ -1,0 +1,7 @@
+# Altijd LF in de werkkopie, ook met core.autocrlf=true op Windows:
+# - Go: gofmt schrijft LF en ziet CRLF als niet geformatteerd.
+# - Shellscripts: draaien in Linux-containers en in de Linux-build, en struikelen over CRLF.
+*.go text eol=lf
+*.sh text eol=lf
+go.mod text eol=lf
+go.sum text eol=lf

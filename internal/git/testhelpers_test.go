@@ -47,9 +47,7 @@ func newRepo(t *testing.T) string {
 func commit(t *testing.T, dir, file, content string) string {
 	t.Helper()
 
-	if err := os.WriteFile(filepath.Join(dir, file), []byte(content), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	write(t, dir, file, content)
 	git(t, dir, "add", "--", file)
 	git(t, dir, "commit", "--quiet", "--no-gpg-sign", "-m", "commit "+file)
 

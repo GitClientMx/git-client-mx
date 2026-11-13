@@ -1,0 +1,76 @@
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+
+import { Ref, RefKind } from '../../core/wails/backend';
+
+const TITLES: Record<RefKind, string> = {
+  [RefKind.$zero]: '',
+  [RefKind.RefHead]: 'Losgekoppelde HEAD',
+  [RefKind.RefBranch]: 'Lokale branch',
+  [RefKind.RefRemote]: 'Remote branch',
+  [RefKind.RefTag]: 'Tag',
+};
+
+/**
+ * De branches, tags en HEAD die naar een commit wijzen, als labels. De branch waar HEAD op staat,
+ * valt op.
+ */
+@Component({
+  selector: 'app-ref-chips',
+  template: `
+    @for (ref of refs(); track ref.kind + ref.name) {
+      <span class="ref" [class]="'ref--' + ref.kind" [class.ref--current]="ref.current" [title]="title(ref)">
+        @if (ref.kind === kinds.RefTag) {
+          <span aria-hidden="true">◆ </span>
+        }
+        {{ ref.name }}
+      </span>
+    }
+  `,
+  styles: `
+    :host {
+      display: contents;
+    }
+
+    .ref {
+      flex: none;
+      max-width: 220px;
+      overflow: hidden;
+      padding: 0 var(--space-1);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      color: var(--color-text-muted);
+      font-size: var(--font-size-sm);
+      line-height: 16px;
+      text-overflow: ellipsis;
+    }
+
+    .ref--branch,
+    .ref--head {
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+    }
+
+    .ref--current {
+      background: var(--color-accent);
+      color: var(--color-accent-text);
+      font-weight: 600;
+    }
+
+    .ref--tag {
+      border-color: var(--color-warning);
+      color: var(--color-warning);
+    }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class RefChips {
+
+  readonly refs = input.required<Ref[]>();
+
+  protected readonly kinds = RefKind;
+
+  protected title(ref: Ref): string {
+
+    return ref.current ? `${TITLES[ref.kind]} (HEAD)` : TITLES[ref.kind];
+  }
+}

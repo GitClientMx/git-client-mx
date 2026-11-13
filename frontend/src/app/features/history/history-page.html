@@ -1,0 +1,69 @@
+<div class="toolbar" role="search" aria-label="Commits zoeken">
+  <button type="button" class="button button--small" [attr.aria-pressed]="store.query().all" (click)="toggleAll()" title="Alle branches, remotes en tags, of alleen de huidige branch">
+    Alle branches
+  </button>
+  <input class="toolbar__input" type="search" placeholder="Zoeken in berichten" aria-label="Zoeken in commitberichten" [value]="store.query().text" (input)="onSearch('text', $event)" />
+  <input class="toolbar__input" type="search" placeholder="Auteur" aria-label="Filteren op auteur" [value]="store.query().author" (input)="onSearch('author', $event)" />
+  <input class="toolbar__input" type="search" placeholder="Pad, bijv. src/app" aria-label="Filteren op pad" [value]="store.query().path" (input)="onSearch('path', $event)" />
+  <span class="toolbar__status" aria-live="polite">
+    @if (store.loading()) {
+      Laden…
+    } @else if (store.filtered()) {
+      Gefilterd: {{ store.entries().length }}{{ store.hasMore() ? '+' : '' }} commits, zonder graph
+    } @else {
+      {{ store.entries().length }}{{ store.hasMore() ? '+' : '' }} commits
+    }
+  </span>
+</div>
+
+<section class="list" aria-label="Commits">
+  @if (errorMessage(); as message) {
+    <div class="message message--error" role="alert">
+      <p>{{ message }}</p>
+      @if (store.error()?.detail; as detail) {
+        <p class="message__detail mono selectable">{{ detail }}</p>
+      }
+    </div>
+  } @else if (store.entries().length === 0 && !store.loading()) {
+    <p class="message">{{ store.filtered() ? 'Geen commits gevonden.' : 'Deze branch heeft nog geen commits.' }}</p>
+  } @else {
+    <app-commit-list
+      [entries]="store.entries()"
+      [graph]="store.graph()"
+      [lanes]="store.graphWidth()"
+      [selected]="store.selected()"
+      (selectCommit)="select($event)"
+      (nearEnd)="loadMore()"
+    />
+  }
+</section>
+
+<div appSplitter class="splitter" orientation="horizontal" [(size)]="listHeight" [min]="120" [max]="900" aria-label="Hoogte van de commitlijst"></div>
+
+<div class="details">
+  @if (store.details(); as details) {
+    <app-commit-details
+      class="details__info"
+      [details]="details"
+      [selectedFile]="store.selectedFile()"
+      (selectFile)="store.selectFile($event)"
+      (selectCommit)="select($event)"
+    />
+    <div appSplitter class="splitter" [(size)]="detailsWidth" [min]="260" [max]="760" aria-label="Breedte van de commitdetails"></div>
+    <app-diff-panel
+      class="details__diff"
+      storageKey="history-diff-mode"
+      emptyMessage="Deze commit wijzigt geen bestanden."
+      [path]="store.selectedFile()?.path ?? null"
+      [origPath]="store.selectedFile()?.origPath ?? ''"
+      [label]="diffLabel()"
+      [diff]="store.diff()"
+      [loading]="store.diffLoading()"
+      [error]="store.diffError()"
+    />
+  } @else if (detailsErrorMessage(); as message) {
+    <p class="message message--error">{{ message }}</p>
+  } @else {
+    <p class="message">{{ store.selected() ? 'Laden…' : 'Kies een commit om de details te zien.' }}</p>
+  }
+</div>
