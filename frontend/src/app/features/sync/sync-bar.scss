@@ -1,7 +1,8 @@
+// In de top bar: de knoppen, met rechts ervan de voortgang of de uitkomst.
 :host {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  align-items: center;
+  gap: var(--space-3);
 }
 
 .sync {
@@ -18,6 +19,8 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
+    width: 200px;
+    min-width: 0;
   }
 
   &__line {
@@ -63,24 +66,14 @@
     }
   }
 
-  &__error {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-1);
+  &__failed {
     color: var(--color-danger);
     font-size: var(--font-size-sm);
-  }
-
-  &__detail {
-    max-height: 100px;
-    overflow: auto;
-    color: var(--color-text-muted);
-    white-space: pre-wrap;
   }
 
   &__result {
     color: var(--color-success);
     font-size: var(--font-size-sm);
+    white-space: nowrap;
   }
 }

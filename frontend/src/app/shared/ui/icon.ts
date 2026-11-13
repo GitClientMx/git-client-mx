@@ -1,0 +1,71 @@
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+
+/** De iconen van de app. */
+export type IconName = 'repository' | 'branch' | 'chevron' | 'settings' | 'theme-system' | 'theme-light' | 'theme-dark';
+
+/**
+ * Een klein lijnicoon (16 px) in de kleur van de tekst eromheen. Alleen decoratie: de knop
+ * eromheen heeft de tekst of het aria-label.
+ */
+@Component({
+  selector: 'app-icon',
+  template: `
+    <svg
+      viewBox="0 0 24 24"
+      [attr.width]="size()"
+      [attr.height]="size()"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      @switch (name()) {
+        @case ('repository') {
+          <svg:path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+        }
+        @case ('branch') {
+          <svg:circle cx="6" cy="5" r="2" />
+          <svg:circle cx="6" cy="19" r="2" />
+          <svg:circle cx="18" cy="7" r="2" />
+          <svg:path d="M6 7v10" />
+          <svg:path d="M18 9c0 4-4 5-8 6.5" />
+        }
+        @case ('chevron') {
+          <svg:path d="M6 9l6 6 6-6" />
+        }
+        @case ('settings') {
+          <svg:path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" />
+          <svg:circle cx="15" cy="6" r="2" />
+          <svg:circle cx="9" cy="12" r="2" />
+          <svg:circle cx="17" cy="18" r="2" />
+        }
+        @case ('theme-system') {
+          <svg:circle cx="12" cy="12" r="8" />
+          <svg:path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" />
+        }
+        @case ('theme-light') {
+          <svg:circle cx="12" cy="12" r="4" />
+          <svg:path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+        }
+        @case ('theme-dark') {
+          <svg:path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
+        }
+      }
+    </svg>
+  `,
+  styles: `
+    :host {
+      display: inline-flex;
+      flex: none;
+    }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class Icon {
+
+  readonly name = input.required<IconName>();
+  readonly size = input(16);
+}

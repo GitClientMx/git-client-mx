@@ -1,0 +1,36 @@
+@let repo = repositories.repository();
+<button
+  type="button"
+  class="trigger"
+  [cdkMenuTriggerFor]="menu"
+  [title]="repo?.root ?? ''"
+  [disabled]="!system.gitUsable() || repositories.opening()"
+  (cdkMenuOpened)="repositories.loadRecent()"
+>
+  <app-icon class="trigger__icon" name="repository" />
+  <span class="trigger__text">
+    <span class="trigger__label">Repository</span>
+    <span class="trigger__value" [class.trigger__value--empty]="repo === null">{{ repo?.name ?? 'Geen repository' }}</span>
+  </span>
+  <app-icon class="trigger__chevron" name="chevron" [size]="14" />
+</button>
+
+<ng-template #menu>
+  <div class="menu" cdkMenu>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="choose()">Repository openen…</button>
+    @if (recent().length > 0) {
+      <div class="menu__separator" role="separator"></div>
+      <div class="menu__heading" aria-hidden="true">Recent</div>
+      @for (item of recent(); track item.path) {
+        <button type="button" class="menu__item" cdkMenuItem [title]="item.path" [disabled]="!item.exists" (cdkMenuItemTriggered)="openRecent(item.path)">
+          <span>{{ item.name }}</span>
+          <span class="menu__hint">{{ item.exists ? item.path : 'Map niet gevonden' }}</span>
+        </button>
+      }
+    }
+    @if (repo !== null) {
+      <div class="menu__separator" role="separator"></div>
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="close()">{{ repo.name }} sluiten</button>
+    }
+  </div>
+</ng-template>

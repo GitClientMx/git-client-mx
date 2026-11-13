@@ -36,6 +36,7 @@ MCP-server geeft Claude Code toegang tot dezelfde functies.
 | Fast-forward bij een merge | Per merge kiezen (`--no-ff`-vinkje) | Zonder vinkje volgt het je git-config (`merge.ff`). |
 | MCP-techniek | Eigen JSON-RPC over Streamable HTTP, zonder SDK | Gekozen in M6, zoals docker-swarm-mx: vier berichten volstaan, geen jwt/oauth2/x/tools erbij, en elke controle (host, origin, token) vóór de rest. |
 | MCP-bereik | Alleen de repository die open is in de app | Claude ziet wat de app toont; een andere repo lees je door hem eerst te openen. Geen padparameter in de tools. |
+| Navigatie | Top bar met repository- en branch-menu en de sync-knoppen, daaronder tabs | Na M6, in plaats van de zijbalk: die was grotendeels leeg, en de diff en de merge-editor krijgen zo de volle breedte. Zoals GitHub Desktop. |
 | MCP-acties | Stagen/unstagen, committen, branch wisselen/maken, fetch/pull/push | Per groep aan te zetten (standaard uit), elke actie apart bevestigen in de app, alles in een auditlog. |
 
 ### Over Radix
@@ -491,6 +492,20 @@ Bewust nog niet:
 - Merge, rebase en conflicten oplossen via MCP, en regels stagen.
 - Het kopiëren naar het klembord is in deze app niet met de hand getest (de servermodus heeft
   geen klembord); de code is die van docker-swarm-mx.
+
+### Na M6: top bar in plaats van zijbalk ✅
+
+- Bovenaan: het repository-menu (CDK Menu: openen, de recente repositories, sluiten), het
+  branch-menu (een paneel met zoekveld als combobox: pijltjes en Enter wisselen; een nieuwe
+  branch; naar Branches), de sync-knoppen met voortgang of uitkomst ernaast, en rechts het thema
+  en Instellingen. Daaronder tabs, met bij Wijzigingen het aantal gewijzigde bestanden.
+- Een fout van fetch, pull of push staat als balk onder de top bar (daar past de melding van git),
+  net als de balk van een lopende merge of rebase.
+- Iconen als kleine SVG's (`shared/ui/icon.ts`): de Unicode-tekens die eerst dienden, waren in
+  het lettertype van Windows klein en onduidelijk.
+- De merge-editor laadt pas bij een conflict (`@defer`): de eerste lading ging van 1,01 MB naar
+  690 kB; CodeMirror (336 kB) komt pas als je hem nodig hebt.
+- Bekeken in de echte app op volle breedte; 148 Vitest-tests.
 
 ### Na de MVP
 Interactieve rebase, cherry-pick, revert, reset, stash, tags beheren, blame,

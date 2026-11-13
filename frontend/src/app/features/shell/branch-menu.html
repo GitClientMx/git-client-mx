@@ -1,0 +1,88 @@
+<button
+  type="button"
+  class="trigger"
+  cdkOverlayOrigin
+  #origin="cdkOverlayOrigin"
+  aria-haspopup="dialog"
+  [attr.aria-expanded]="open()"
+  [disabled]="disabled()"
+  [title]="disabled() ? 'Wisselen kan niet tijdens een merge of rebase, of zonder commits' : 'Branch wisselen'"
+  (click)="toggle()"
+>
+  <app-icon class="trigger__icon" name="branch" />
+  <span class="trigger__text">
+    <span class="trigger__label">Branch</span>
+    <span class="trigger__value">{{ label() }}</span>
+  </span>
+  <app-icon class="trigger__chevron" name="chevron" [size]="14" />
+</button>
+
+<ng-template
+  cdkConnectedOverlay
+  [cdkConnectedOverlayOrigin]="origin"
+  [cdkConnectedOverlayOpen]="open()"
+  [cdkConnectedOverlayPositions]="positions"
+  (attach)="focusSearch()"
+  (detach)="close()"
+  (overlayOutsideClick)="close()"
+>
+  <div class="menu branch-panel" role="dialog" aria-label="Branch wisselen">
+    <input
+      #search
+      class="branch-panel__search"
+      type="text"
+      role="combobox"
+      placeholder="Branch zoeken"
+      aria-label="Branch zoeken"
+      aria-autocomplete="list"
+      aria-controls="branch-options"
+      [attr.aria-expanded]="true"
+      [attr.aria-activedescendant]="branches().length > 0 ? optionId(active()) : null"
+      [value]="filter()"
+      (input)="onInput($event)"
+      (keydown)="onKeydown($event)"
+    />
+
+    <ul id="branch-options" class="branch-panel__list" role="listbox" aria-label="Lokale branches">
+      @for (branch of branches(); track branch.name; let i = $index) {
+        <li
+          class="menu__item branch-panel__option"
+          role="option"
+          [id]="optionId(i)"
+          [class.is-active]="i === active()"
+          [attr.aria-selected]="i === active()"
+          [attr.aria-label]="branch.current ? branch.name + ', huidige branch' : branch.name"
+          tabindex="-1"
+          (click)="switchTo(branch)"
+          (keydown.enter)="switchTo(branch)"
+          (mouseenter)="active.set(i)"
+        >
+          <span class="branch-panel__name">
+            <span class="branch-panel__marker" aria-hidden="true">{{ branch.current ? '●' : '' }}</span>
+            {{ branch.name }}
+          </span>
+          @if (branch.ahead > 0 || branch.behind > 0) {
+            <span class="menu__hint">{{ branch.ahead > 0 ? '↑' + branch.ahead : '' }} {{ branch.behind > 0 ? '↓' + branch.behind : '' }}</span>
+          }
+        </li>
+      } @empty {
+        <li class="branch-panel__empty">{{ store.loaded() ? 'Geen branch met deze naam.' : 'Laden…' }}</li>
+      }
+    </ul>
+
+    @if (errorMessage(); as message) {
+      <div class="branch-panel__error" role="alert">
+        <p>{{ message }}</p>
+        @if (store.actionError()?.detail; as detail) {
+          <p class="branch-panel__detail mono selectable">{{ detail }}</p>
+        }
+      </div>
+    }
+
+    <div class="menu__separator" role="separator"></div>
+    <div class="branch-panel__footer">
+      <button type="button" class="button button--small" [disabled]="store.busy()" (click)="create()">Nieuwe branch…</button>
+      <a class="button button--small" routerLink="/branches" (click)="close()">Alle branches</a>
+    </div>
+  </div>
+</ng-template>

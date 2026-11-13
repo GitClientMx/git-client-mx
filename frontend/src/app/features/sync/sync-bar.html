@@ -31,14 +31,8 @@
       <div class="sync__fill" [class.sync__fill--unknown]="percent() === null" [style.width.%]="percent() ?? 100"></div>
     </div>
   </div>
-} @else if (errorMessage(); as message) {
-  <div class="sync__error" role="alert">
-    <p>{{ message }}</p>
-    @if (sync.error()?.detail; as detail) {
-      <p class="sync__detail mono selectable">{{ detail }}</p>
-    }
-    <button type="button" class="button button--small" (click)="sync.dismiss()">Sluiten</button>
-  </div>
+} @else if (sync.error() !== null) {
+  <span class="sync__failed" role="status">Mislukt</span>
 } @else if (visibleResult(); as result) {
   <p class="sync__result" aria-live="polite">{{ result }}</p>
 }

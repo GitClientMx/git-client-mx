@@ -1,10 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
 import { App } from './app';
 import { routes } from './app.routes';
+import { RepositoryStore } from './core/state/repository-store';
 import { AppError } from './core/wails/app-error';
-import { createFakeBackend, FakeBackend, provideFakeBackend } from './testing/fake-backend';
+import { ChangeKind } from './core/wails/backend';
+import { createFakeBackend, FakeBackend, file, provideFakeBackend, REPOSITORY, status } from './testing/fake-backend';
 
 describe('App', () => {
   let backend: FakeBackend;
@@ -13,6 +15,8 @@ describe('App', () => {
     backend = createFakeBackend();
     TestBed.configureTestingModule({ providers: [provideRouter(routes), provideFakeBackend(backend)] });
   });
+
+  afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = '')));
 
   async function render(): Promise<HTMLElement> {
 
@@ -23,30 +27,42 @@ describe('App', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  function button(root: HTMLElement, label: string): HTMLButtonElement {
+  async function renderOpen(): Promise<HTMLElement> {
 
-    const found = Array.from(root.querySelectorAll('button')).find((candidate) => candidate.textContent?.trim().startsWith(label));
+    backend.status.mockResolvedValue(status([file('a.txt', { unstaged: ChangeKind.ChangeModified }), file('b.txt', { staged: ChangeKind.ChangeAdded })]));
+
+    const root = await render();
+
+    await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
+    await vi.waitFor(() => expect(root.querySelector('.tabs__count')?.textContent).toBe('2'));
+
+    return root;
+  }
+
+  function trigger(root: HTMLElement, label: string): HTMLButtonElement {
+
+    const found = [...root.querySelectorAll<HTMLButtonElement>('.trigger')].find((b) => b.querySelector('.trigger__label')?.textContent === label);
 
     if (found === undefined) {
-      throw new Error(`geen knop "${label}"`);
+      throw new Error(`geen knop ${label}`);
     }
 
     return found;
   }
 
-  it('toont de git-versie en nog geen repository', async () => {
+  function button(scope: ParentNode, label: string): HTMLElement | undefined {
+
+    return [...scope.querySelectorAll<HTMLElement>('button, [role="menuitem"]')].find((b) => b.textContent?.trim().startsWith(label));
+  }
+
+  it('toont de git-versie en nog geen repository, zonder tabs', async () => {
     const root = await render();
 
     expect(root.querySelector('.statusbar')?.textContent).toContain('git 2.54.0.windows.1');
-    expect(root.querySelector('.sidebar__name')?.textContent).toContain('Geen repository');
-    expect(button(root, 'Openen').disabled).toBe(false);
-  });
-
-  it('schakelt de weergaven pas in als er een repository open is', async () => {
-    const root = await render();
-
-    expect(root.querySelectorAll('.sidebar__nav a')).toHaveLength(0);
-    expect(root.querySelectorAll('.sidebar__link--disabled')).toHaveLength(3);
+    expect(trigger(root, 'Repository').textContent).toContain('Geen repository');
+    expect(trigger(root, 'Repository').disabled).toBe(false);
+    expect(root.querySelector('.tabs')).toBeNull();
+    expect(root.querySelector('app-branch-menu')).toBeNull();
   });
 
   it('kan niet openen zonder git', async () => {
@@ -55,6 +71,65 @@ describe('App', () => {
     const root = await render();
 
     expect(root.querySelector('.statusbar')?.textContent).toContain('git niet gevonden');
-    expect(button(root, 'Openen').disabled).toBe(true);
+    expect(trigger(root, 'Repository').disabled).toBe(true);
+  });
+
+  it('toont de tabs met het aantal wijzigingen, en de branch, als er een repository open is', async () => {
+    const root = await renderOpen();
+
+    expect([...root.querySelectorAll('.tabs__link')].map((a) => a.textContent?.trim().replace(/\s+/g, ' '))).toEqual(['Wijzigingen 2', 'Historie', 'Branches']);
+    expect(trigger(root, 'Repository').textContent).toContain('demo');
+    expect(trigger(root, 'Branch').textContent).toContain('main');
+  });
+
+  it('opent een recente repository uit het repository-menu', async () => {
+    backend.recentRepositories.mockResolvedValue([
+      { path: 'C:\\projects\\ander', name: 'ander', openedAt: new Date('2026-11-13T12:00:00Z'), exists: true },
+      { path: 'C:\\projects\\weg', name: 'weg', openedAt: new Date('2026-11-12T12:00:00Z'), exists: false },
+    ]);
+    const root = await render();
+
+    trigger(root, 'Repository').click();
+    await vi.waitFor(() => expect(button(document, 'ander')).toBeDefined());
+    expect(button(document, 'Repository openen')).toBeDefined();
+    expect(button(document, 'weg')?.textContent).toContain('Map niet gevonden');
+    expect(button(document, 'weg')?.hasAttribute('disabled')).toBe(true);
+    button(document, 'ander')?.click();
+
+    await vi.waitFor(() => expect(backend.openRepository).toHaveBeenCalledWith('C:\\projects\\ander'));
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/changes'));
+  });
+
+  it('wisselt van branch via het zoekveld in het branch-menu', async () => {
+    const root = await renderOpen();
+
+    trigger(root, 'Branch').click();
+
+    const search = await vi.waitFor(() => {
+      const input = document.querySelector<HTMLInputElement>('.branch-panel__search');
+
+      expect(input).not.toBeNull();
+
+      return input as HTMLInputElement;
+    });
+
+    await vi.waitFor(() => expect(document.querySelectorAll('.branch-panel__option')).toHaveLength(2));
+    search.value = 'feat';
+    search.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(document.querySelectorAll('.branch-panel__option')).toHaveLength(1));
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+
+    await vi.waitFor(() => expect(backend.switchBranch).toHaveBeenCalledWith(REPOSITORY.root, 'feature'));
+    await vi.waitFor(() => expect(document.querySelector('.branch-panel')).toBeNull());
+  });
+
+  it('wisselt het thema met de knop in de top bar', async () => {
+    const root = await render();
+    const theme = root.querySelector<HTMLButtonElement>('.topbar button.topbar__icon');
+    const before = theme?.getAttribute('aria-label');
+
+    theme?.click();
+    await vi.waitFor(() => expect(theme?.getAttribute('aria-label')).not.toBe(before));
+    expect(theme?.getAttribute('aria-label')).toMatch(/^Thema: /);
   });
 });

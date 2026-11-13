@@ -1,54 +1,49 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
+import { ChangesStore } from './core/state/changes-store';
 import { RepositoryStore } from './core/state/repository-store';
 import { SystemStore } from './core/state/system-store';
 import { Theme, ThemeService } from './core/theme/theme.service';
 import { McpBridge } from './features/mcp/mcp-bridge';
 import { McpPrompter } from './features/mcp/mcp-confirm';
 import { OperationBar } from './features/operation/operation-bar';
+import { BranchMenu } from './features/shell/branch-menu';
+import { RepositoryMenu } from './features/shell/repository-menu';
 import { AskpassPrompter } from './features/sync/askpass-dialog';
 import { SyncBar } from './features/sync/sync-bar';
-import { headLabel } from './shared/head-label';
-import { Splitter } from './shared/ui/splitter';
-
-const SIDEBAR_KEY = 'sidebar-width';
-const SIDEBAR_DEFAULT = 240;
+import { SyncError } from './features/sync/sync-error';
+import { Icon, IconName } from './shared/ui/icon';
 
 const THEME_LABELS: Record<Theme, string> = { system: 'Systeem', light: 'Licht', dark: 'Donker' };
+const THEME_ICONS: Record<Theme, IconName> = { system: 'theme-system', light: 'theme-light', dark: 'theme-dark' };
 
 /**
- * De app-shell: zijbalk met repository en weergaven, een versleepbare scheiding, de actieve
- * weergave en een statusbalk.
+ * De app-shell: bovenaan de top bar (repository, branch, synchroniseren, thema en instellingen)
+ * met de tabs van de weergaven, daaronder de actieve weergave, en onderaan een statusbalk.
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Splitter, SyncBar, OperationBar],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, RepositoryMenu, BranchMenu, SyncBar, SyncError, OperationBar, Icon],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[style.--sidebar-width.px]': 'sidebarWidth()' },
 })
 export class App {
 
   protected readonly system = inject(SystemStore);
   protected readonly repository = inject(RepositoryStore);
   protected readonly theme = inject(ThemeService);
-  private readonly router = inject(Router);
+  private readonly changes = inject(ChangesStore);
 
-  protected readonly views = [
-    { path: '/changes', label: 'Wijzigingen' },
-    { path: '/history', label: 'Historie' },
-    { path: '/branches', label: 'Branches' },
-  ];
-
-  protected readonly sidebarWidth = signal(readSidebarWidth());
-  protected readonly themeLabel = computed(() => THEME_LABELS[this.theme.theme()]);
-  protected readonly head = computed(() => {
-    const repository = this.repository.repository();
-
-    return repository === null ? '' : headLabel(repository.head);
-  });
+  /** De weergaven, met bij Wijzigingen het aantal gewijzigde bestanden. */
+  protected readonly views = computed(() => [
+    { path: '/changes', label: 'Wijzigingen', count: this.changes.status()?.files.length ?? 0 },
+    { path: '/history', label: 'Historie', count: 0 },
+    { path: '/branches', label: 'Branches', count: 0 },
+  ]);
+  protected readonly themeLabel = computed(() => `Thema: ${THEME_LABELS[this.theme.theme()]}. Klik om te wisselen.`);
+  protected readonly themeIcon = computed(() => THEME_ICONS[this.theme.theme()]);
 
   constructor() {
 
@@ -58,42 +53,5 @@ export class App {
     inject(McpPrompter);
     inject(McpBridge);
     void this.system.load();
-    effect(() => storeSidebarWidth(this.sidebarWidth()));
-  }
-
-  protected async open(): Promise<void> {
-
-    if (await this.repository.chooseAndOpen()) {
-      await this.router.navigate(['/changes']);
-    } else if (this.repository.error() !== null) {
-      // Het startscherm toont de fout.
-      await this.router.navigate(['/']);
-    }
-  }
-
-  protected async close(): Promise<void> {
-
-    await this.repository.close();
-    await this.router.navigate(['/']);
-  }
-}
-
-function readSidebarWidth(): number {
-
-  try {
-    const stored = Number(localStorage.getItem(SIDEBAR_KEY));
-
-    return Number.isFinite(stored) && stored > 0 ? stored : SIDEBAR_DEFAULT;
-  } catch {
-    return SIDEBAR_DEFAULT;
-  }
-}
-
-function storeSidebarWidth(width: number): void {
-
-  try {
-    localStorage.setItem(SIDEBAR_KEY, String(width));
-  } catch {
-    // Zonder opslag geldt de breedte alleen deze sessie.
   }
 }

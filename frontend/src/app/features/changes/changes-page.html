@@ -89,7 +89,12 @@
 <div appSplitter class="splitter page-splitter" [(size)]="listWidth" [min]="240" [max]="720" aria-label="Breedte van de bestandenlijst"></div>
 
 @if (store.selection()?.area === 'conflicted') {
-  <app-conflict-panel class="diff" aria-label="Conflict" />
+  <!-- De merge-editor (met CodeMirror) laadt pas als er een conflict is: dat houdt de app bij het starten klein. -->
+  @defer {
+    <app-conflict-panel class="diff" aria-label="Conflict" />
+  } @loading {
+    <p class="diff diff--loading">Laden…</p>
+  }
 } @else {
   <app-diff-panel
     class="diff"

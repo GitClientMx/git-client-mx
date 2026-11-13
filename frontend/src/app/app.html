@@ -1,51 +1,48 @@
-<aside class="sidebar">
-  <div class="sidebar__repository">
-    @if (repository.repository(); as repo) {
-      <div class="sidebar__name" [title]="repo.root">{{ repo.name }}</div>
-      <div class="sidebar__head">{{ head() }}</div>
-    } @else {
-      <div class="sidebar__name sidebar__name--empty">Geen repository</div>
-    }
+<header class="topbar">
+  <app-repository-menu />
 
-    <div class="sidebar__actions">
-      <button type="button" class="button" [disabled]="!system.gitUsable() || repository.opening()" (click)="open()">Openen…</button>
-      @if (repository.isOpen()) {
-        <button type="button" class="button" (click)="close()">Sluiten</button>
-      }
-    </div>
+  @if (repository.isOpen()) {
+    <span class="topbar__divider" aria-hidden="true"></span>
+    <app-branch-menu />
+    <span class="topbar__divider" aria-hidden="true"></span>
+    <app-sync-bar class="topbar__sync" />
+  }
 
-    @if (repository.isOpen()) {
-      <app-sync-bar class="sidebar__sync" />
-    }
-  </div>
+  <span class="topbar__spacer"></span>
 
-  <nav class="sidebar__nav" aria-label="Weergaven">
-    @for (view of views; track view.path) {
-      @if (repository.isOpen()) {
-        <a class="sidebar__link" [routerLink]="view.path" routerLinkActive="sidebar__link--active" ariaCurrentWhenActive="page">{{ view.label }}</a>
-      } @else {
-        <span class="sidebar__link sidebar__link--disabled" aria-disabled="true">{{ view.label }}</span>
-      }
+  <button type="button" class="topbar__icon" [title]="themeLabel()" [attr.aria-label]="themeLabel()" (click)="theme.cycle()">
+    <app-icon [name]="themeIcon()" />
+  </button>
+  <a
+    class="topbar__icon"
+    routerLink="/settings"
+    routerLinkActive="topbar__icon--active"
+    ariaCurrentWhenActive="page"
+    title="Instellingen"
+    aria-label="Instellingen"
+  >
+    <app-icon name="settings" />
+  </a>
+</header>
+
+@if (repository.isOpen()) {
+  <nav class="tabs" aria-label="Weergaven">
+    @for (view of views(); track view.path) {
+      <a class="tabs__link" [routerLink]="view.path" routerLinkActive="tabs__link--active" ariaCurrentWhenActive="page">
+        {{ view.label }}
+        @if (view.count > 0) {
+          <span class="tabs__count">{{ view.count }}</span>
+        }
+      </a>
     }
   </nav>
 
-  <div class="sidebar__footer">
-    <a class="sidebar__link" routerLink="/settings" routerLinkActive="sidebar__link--active" ariaCurrentWhenActive="page">Instellingen</a>
-    <button type="button" class="button" (click)="theme.cycle()" [attr.aria-label]="'Thema: ' + themeLabel() + '. Klik om te wisselen.'">
-      Thema: {{ themeLabel() }}
-    </button>
-  </div>
-</aside>
-
-<div appSplitter class="splitter" [(size)]="sidebarWidth" [min]="180" [max]="480" aria-label="Breedte van de zijbalk"></div>
+  <app-sync-error />
+  <app-operation-bar />
+}
 
 <main class="content">
-  @if (repository.isOpen()) {
-    <app-operation-bar />
-  }
-  <div class="content__page">
-    <router-outlet />
-  </div>
+  <router-outlet />
 </main>
 
 <footer class="statusbar">
@@ -59,6 +56,5 @@
 
   @if (repository.repository(); as repo) {
     <span class="statusbar__item statusbar__item--grow mono selectable" [title]="repo.root">{{ repo.root }}</span>
-    <span class="statusbar__item">{{ head() }}</span>
   }
 </footer>

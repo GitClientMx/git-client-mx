@@ -5,7 +5,6 @@ import { ChangesStore } from '../../core/state/changes-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { SyncResult, SyncStore } from '../../core/state/sync-store';
 import { PullOutcome, SyncOperation } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
 import { choosePullStrategy } from './pull-strategy-dialog';
 
 const RUNNING_TEXT: Record<SyncOperation, string> = {
@@ -70,11 +69,6 @@ export class SyncBar {
     return percent < 0 ? null : percent;
   });
   protected readonly visibleResult = signal<string | null>(null);
-  protected readonly errorMessage = computed(() => {
-    const error = this.sync.error();
-
-    return error === null ? null : describeError(error);
-  });
 
   constructor() {
 

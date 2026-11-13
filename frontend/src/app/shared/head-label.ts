@@ -1,7 +1,7 @@
 import type { Head } from '../core/wails/backend';
 
 /**
- * Een korte omschrijving van HEAD voor in de zijbalk en de statusbalk.
+ * Een korte omschrijving van HEAD, voor de branch-knop in de top bar.
  */
 export function headLabel(head: Head): string {
 

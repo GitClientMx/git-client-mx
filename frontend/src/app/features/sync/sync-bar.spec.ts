@@ -5,6 +5,7 @@ import { AppError } from '../../core/wails/app-error';
 import { PullOutcome, PullStrategy, SyncOperation } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, operation, provideFakeBackend, REPOSITORY, status } from '../../testing/fake-backend';
 import { resultText, SyncBar } from './sync-bar';
+import { SyncError } from './sync-error';
 
 const ROOT = REPOSITORY.root;
 
@@ -63,13 +64,24 @@ describe('SyncBar', () => {
     await vi.waitFor(() => expect(root.textContent).toContain('Bijgewerkt'));
   });
 
-  it('toont de fout van een geweigerde push', async () => {
-    backend.push.mockReturnValueOnce(operation(undefined, new AppError('push_rejected', '')));
+  it('meldt een geweigerde push kort, met de melding in de foutbalk', async () => {
+    backend.push.mockReturnValueOnce(operation(undefined, new AppError('push_rejected', 'rejected: main -> main (fetch first)')));
     const root = await render();
+    const banner = TestBed.createComponent(SyncError);
 
     button(root, 'Push').click();
 
-    await vi.waitFor(() => expect(root.textContent).toContain('Doe eerst een pull'));
+    await vi.waitFor(() => expect(root.querySelector('.sync__failed')?.textContent).toBe('Mislukt'));
+    await banner.whenStable();
+
+    const element = banner.nativeElement as HTMLElement;
+
+    expect(element.textContent).toContain('Doe eerst een pull');
+    expect(element.querySelector('.sync-error__detail')?.textContent).toBe('rejected: main -> main (fetch first)');
+
+    button(element, 'Sluiten').click();
+    await vi.waitFor(() => expect(element.querySelector('.sync-error')).toBeNull());
+    expect(root.querySelector('.sync__failed')).toBeNull();
   });
 
   it('heeft een korte melding per uitkomst', () => {
