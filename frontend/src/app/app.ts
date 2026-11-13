@@ -4,6 +4,8 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { RepositoryStore } from './core/state/repository-store';
 import { SystemStore } from './core/state/system-store';
 import { Theme, ThemeService } from './core/theme/theme.service';
+import { McpBridge } from './features/mcp/mcp-bridge';
+import { McpPrompter } from './features/mcp/mcp-confirm';
 import { OperationBar } from './features/operation/operation-bar';
 import { AskpassPrompter } from './features/sync/askpass-dialog';
 import { SyncBar } from './features/sync/sync-bar';
@@ -50,8 +52,11 @@ export class App {
 
   constructor() {
 
-    // Vanaf het begin luisteren: git kan bij elke fetch, pull of push om een wachtwoord vragen.
+    // Vanaf het begin luisteren: git kan bij elke fetch, pull of push om een wachtwoord vragen, en
+    // een MCP-client kan elk moment iets vragen of willen tonen.
     inject(AskpassPrompter);
+    inject(McpPrompter);
+    inject(McpBridge);
     void this.system.load();
     effect(() => storeSidebarWidth(this.sidebarWidth()));
   }

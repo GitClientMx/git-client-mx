@@ -8,17 +8,26 @@ import { Create as $Create } from "@wailsio/runtime";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as mcp$0 from "../../../../../git-client-mx/internal/mcp/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as services$0 from "../../../../../git-client-mx/internal/services/models.js";
 
 function configure() {
     Object.freeze(Object.assign($Create.Events, {
         "askpass:request": $$createType0,
-        "sync:progress": $$createType1,
+        "mcp:activity": $$createType1,
+        "mcp:confirm": $$createType2,
+        "mcp:show": $$createType3,
+        "sync:progress": $$createType4,
     }));
 }
 
 // Private type creation functions
 const $$createType0 = services$0.AskpassRequest.createFrom;
-const $$createType1 = services$0.SyncProgress.createFrom;
+const $$createType1 = mcp$0.LastCall.createFrom;
+const $$createType2 = mcp$0.ConfirmRequest.createFrom;
+const $$createType3 = mcp$0.ShowRequest.createFrom;
+const $$createType4 = services$0.SyncProgress.createFrom;
 
 configure();

@@ -1,0 +1,121 @@
+<div class="settings">
+  <h1 class="settings__title">Instellingen</h1>
+
+  <section class="section" aria-labelledby="mcp-title">
+    <h2 id="mcp-title" class="section__title">MCP-endpoint voor Claude Code</h2>
+    <p class="section__intro">
+      Met het MCP-endpoint leest Claude Code (of een andere MCP-client op deze computer) de repository die hier open is: status, diffs,
+      historie, branches en conflicten. Hij kan de app ook een bestand of commit laten tonen. Het endpoint luistert alleen op 127.0.0.1 en
+      vraagt een token.
+    </p>
+
+    <p class="state" [class]="'state--' + state().tone" aria-live="polite">{{ state().text }}</p>
+    @if (status()?.lastCall; as last) {
+      <p class="section__hint">
+        Laatste aanroep: <span class="mono">{{ last.tool }}</span> door {{ last.client || 'een client zonder naam' }},
+        {{ last.at | date: 'd MMM HH:mm:ss' }}{{ last.failed ? ' (mislukt)' : '' }}
+      </p>
+    }
+
+    <form class="endpoint" (submit)="save($event)">
+      <label class="endpoint__toggle">
+        <input type="checkbox" [checked]="enabled()" [disabled]="busy()" (change)="onEnabled($event)" />
+        Endpoint aanzetten
+      </label>
+      <label class="endpoint__port">
+        Poort
+        <input
+          class="endpoint__input mono"
+          type="text"
+          inputmode="numeric"
+          [value]="port()"
+          [attr.aria-invalid]="!portValid()"
+          [disabled]="busy()"
+          (input)="onPort($event)"
+        />
+      </label>
+      <button type="submit" class="button button--primary" [disabled]="busy() || !dirty() || !portValid()">Opslaan</button>
+      @if (!portValid()) {
+        <span class="endpoint__invalid">Kies een poort van 1024 tot en met 65535.</span>
+      }
+    </form>
+
+    <h3 class="section__subtitle">Een client instellen</h3>
+    @if (status()?.canCopy) {
+      <div class="buttons">
+        <button type="button" class="button" [disabled]="busy()" (click)="copy('claudeCode')">Commando voor Claude Code kopiëren</button>
+        <button type="button" class="button" [disabled]="busy()" (click)="copy('claudeDesktop')">Configuratie voor Claude Desktop kopiëren</button>
+        <button type="button" class="button" [disabled]="busy()" (click)="renew()">Token vernieuwen</button>
+      </div>
+      <p class="section__hint" aria-live="polite">
+        @if (copied(); as what) {
+          {{ what }} staat op het klembord, met het token. Na een minuut haalt de app het er weer af.
+        } @else {
+          Het token gaat alleen via het klembord, en niet in de klembordgeschiedenis of naar de cloud.
+        }
+      </p>
+    } @else {
+      <p class="section__hint">In de servermodus kan de configuratie niet naar het klembord.</p>
+    }
+
+    <h3 class="section__subtitle">Acties</h3>
+    <p class="section__hint">
+      Standaard leest een client alleen. Zet hier aan wat hij mag vragen. Elke actie wacht daarna nog op jouw bevestiging in de app, en komt
+      in het auditlog.
+    </p>
+    <ul class="actions">
+      @for (action of actions; track action.key) {
+        <li>
+          <label class="actions__option">
+            <input type="checkbox" [checked]="status()?.actions?.[action.key] ?? false" [disabled]="busy() || status() === null" (change)="toggleAction(action.key, $event)" />
+            <span>
+              {{ action.label }}
+              <span class="actions__hint">{{ action.hint }}</span>
+            </span>
+          </label>
+        </li>
+      }
+    </ul>
+
+    @if (errorMessage(); as message) {
+      <p class="settings__error" role="alert">{{ message }}</p>
+    }
+
+    <h3 class="section__subtitle">Auditlog</h3>
+    @if (audit().length === 0) {
+      <p class="section__hint">Nog geen acties gevraagd.</p>
+    } @else {
+      <div class="audit-scroll">
+        <table class="audit">
+          <thead>
+            <tr>
+              <th scope="col">Tijd</th>
+              <th scope="col">Client</th>
+              <th scope="col">Actie</th>
+              <th scope="col">Repository</th>
+              <th scope="col">Uitkomst</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (entry of audit(); track $index) {
+              <tr>
+                <td class="audit__time">{{ entry.at | date: 'd MMM HH:mm:ss' }}</td>
+                <td>{{ entry.client || '—' }}</td>
+                <td class="audit__action" [title]="entry.tool">{{ entry.title }}</td>
+                <td>{{ entry.repository }}</td>
+                <td [class]="'audit__outcome audit__outcome--' + entry.outcome" [title]="entry.detail">{{ outcomes[entry.outcome] ?? entry.outcome }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    @if (status(); as current) {
+      <details class="tools">
+        <summary>De tools ({{ current.tools.length }})</summary>
+        <p class="tools__list mono">{{ current.tools.join(', ') }}</p>
+      </details>
+    }
+  </section>
+</div>

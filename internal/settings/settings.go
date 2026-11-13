@@ -26,6 +26,73 @@ type Recent struct {
 
 type data struct {
 	Recent []Recent `json:"recent"`
+	MCP    MCP      `json:"mcp"`
+}
+
+// DefaultMCPPort is de poort van het MCP-endpoint zolang de gebruiker geen andere kiest. Naast
+// die van docker-client-mx (39217), zodat beide tegelijk aan kunnen.
+const DefaultMCPPort = 39218
+
+// MCP is het MCP-endpoint (internal/mcp): aan of uit (standaard uit), de poort op 127.0.0.1, en
+// welke acties een client mag vragen. Het token staat niet hier maar versleuteld in
+// mcp-secrets.dat.
+type MCP struct {
+	Enabled bool       `json:"enabled"`
+	Port    int        `json:"port"`
+	Actions MCPActions `json:"actions"`
+}
+
+// MCPActions zijn de groepen acties die een MCP-client mag vragen; standaard geen. Elke actie
+// vraagt daarna nog bevestiging in de app.
+type MCPActions struct {
+	// Stage: hele bestanden stagen en unstagen.
+	Stage bool `json:"stage"`
+	// Commit: een commit maken van wat gestaged is.
+	Commit bool `json:"commit"`
+	// Branches: wisselen naar een branch, of er een maken.
+	Branches bool `json:"branches"`
+	// Sync: fetch, pull en push.
+	Sync bool `json:"sync"`
+}
+
+// MCP geeft de instellingen van het MCP-endpoint, met de standaardpoort als er nog geen is.
+func (s *Store) MCP() (MCP, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return MCP{}, err
+	}
+
+	return withDefaults(d.MCP), nil
+}
+
+// UpdateMCP past de instellingen van het MCP-endpoint aan en bewaart ze.
+func (s *Store) UpdateMCP(edit func(*MCP)) (MCP, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return MCP{}, err
+	}
+
+	d.MCP = withDefaults(d.MCP)
+	edit(&d.MCP)
+	if err := s.save(d); err != nil {
+		return MCP{}, err
+	}
+
+	return d.MCP, nil
+}
+
+func withDefaults(m MCP) MCP {
+	if m.Port == 0 {
+		m.Port = DefaultMCPPort
+	}
+
+	return m
 }
 
 // Store leest en schrijft het instellingenbestand. Een Store is veilig voor gelijktijdig gebruik.

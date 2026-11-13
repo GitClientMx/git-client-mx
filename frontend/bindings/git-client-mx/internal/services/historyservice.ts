@@ -33,6 +33,16 @@ export function CommitDiff(root: string, hash: string, path: string, origPath: s
 }
 
 /**
+ * Commits geeft limit commits vanaf offset, zonder graph. Voor de MCP-server: anders dan Log raakt
+ * het de sessie van de GUI niet, zodat de volgende pagina daar niet opnieuw hoeft te rekenen.
+ */
+export function Commits(root: string, query: $models.HistoryQuery, offset: number, limit: number): $CancellablePromise<$models.LogPage> {
+    return $Call.ByID(2832909909, root, query, offset, limit).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * Log geeft limit commits vanaf offset. Pagina's na elkaar opvragen (offset 0, dan waar de vorige
  * ophield) is snel; een andere offset rekent de graph vanaf het begin opnieuw uit.
  */

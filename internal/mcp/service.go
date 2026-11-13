@@ -1,0 +1,192 @@
+package mcp
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"time"
+
+	"git-client-mx/internal/services"
+	"git-client-mx/internal/settings"
+)
+
+// EndpointStatus is wat Instellingen van het endpoint toont; nooit het token.
+type EndpointStatus struct {
+	// CanCopy: de configuratie kan op het klembord (niet in de servermodus).
+	CanCopy bool `json:"canCopy"`
+	Enabled bool `json:"enabled"`
+	// Running: het endpoint luistert.
+	Running bool   `json:"running"`
+	Port    int    `json:"port"`
+	URL     string `json:"url"`
+	// Problem is waarom het aan staat maar niet luistert (Problem…), Detail de fout zelf.
+	Problem  string              `json:"problem"`
+	Detail   string              `json:"detail"`
+	LastCall *LastCall           `json:"lastCall"`
+	Tools    []string            `json:"tools"`
+	Actions  settings.MCPActions `json:"actions"`
+}
+
+// EndpointService is de kant van het MCP-endpoint die de frontend ziet: Instellingen (aan of uit,
+// poort, acties, token, configuratie kopiëren, auditlog), het antwoord op een bevestiging, en de
+// stand van de GUI die de tools lezen.
+type EndpointService struct {
+	endpoint *Endpoint
+}
+
+// NewEndpointService maakt de service voor endpoint.
+func NewEndpointService(endpoint *Endpoint) *EndpointService {
+	return &EndpointService{endpoint: endpoint}
+}
+
+// Status is de stand van het endpoint.
+func (s *EndpointService) Status(_ context.Context) (EndpointStatus, error) {
+	return s.status()
+}
+
+// Save zet het endpoint aan of uit, op port, en bewaart dat.
+func (s *EndpointService) Save(_ context.Context, enabled bool, port int) (EndpointStatus, error) {
+	if err := ValidPort(port); err != nil {
+		return EndpointStatus{}, &services.Error{Code: services.CodeInvalidArgument, Detail: err.Error()}
+	}
+
+	prefs, err := s.endpoint.options.Settings.UpdateMCP(func(m *settings.MCP) {
+		m.Enabled, m.Port = enabled, port
+	})
+	if err != nil {
+		return EndpointStatus{}, &services.Error{Code: services.CodeInternal, Detail: err.Error()}
+	}
+
+	s.endpoint.server.Apply(prefs.Enabled, prefs.Port)
+
+	return s.status()
+}
+
+// SaveActions bewaart welke groepen acties een client mag vragen. Het geldt meteen, ook voor een
+// client die al verbonden is.
+func (s *EndpointService) SaveActions(_ context.Context, actions settings.MCPActions) (EndpointStatus, error) {
+	if _, err := s.endpoint.options.Settings.UpdateMCP(func(m *settings.MCP) { m.Actions = actions }); err != nil {
+		return EndpointStatus{}, &services.Error{Code: services.CodeInternal, Detail: err.Error()}
+	}
+
+	return s.status()
+}
+
+// RenewToken maakt een nieuw token; elke client met het oude moet de configuratie opnieuw krijgen.
+func (s *EndpointService) RenewToken(_ context.Context) (EndpointStatus, error) {
+	e := s.endpoint
+	if e.options.Token != "" {
+		return EndpointStatus{}, &services.Error{Code: services.CodeUnsupported, Detail: "the token is fixed in server mode"}
+	}
+
+	// Onder mu, net als ensureToken: de kluis en het geheugen houden zo hetzelfde token. Het
+	// endpoint vraagt het token bij elk verzoek, dus het oude werkt meteen niet meer.
+	e.mu.Lock()
+	token := NewToken()
+	err := e.vault.Set(tokenName, token)
+	if err == nil {
+		e.token = token
+	}
+	e.mu.Unlock()
+
+	if err != nil {
+		return EndpointStatus{}, &services.Error{Code: services.CodeInternal, Detail: err.Error()}
+	}
+
+	return s.status()
+}
+
+// CopyConfig zet de configuratie voor een client (ClientClaudeCode of ClientClaudeDesktop) met het
+// token op het klembord, en haalt hem er na een minuut weer af als hij er dan nog staat.
+func (s *EndpointService) CopyConfig(_ context.Context, client string) error {
+	e := s.endpoint
+	if e.options.ServerMode || e.options.Clipboard == nil {
+		return &services.Error{Code: services.CodeUnsupported, Detail: "there is no clipboard in server mode"}
+	}
+
+	token, err := e.ensureToken()
+	if err != nil {
+		return &services.Error{Code: services.CodeInternal, Detail: err.Error()}
+	}
+	prefs, err := e.options.Settings.MCP()
+	if err != nil {
+		return &services.Error{Code: services.CodeInternal, Detail: err.Error()}
+	}
+	text, err := ConfigText(client, URL(prefs.Port), token)
+	if err != nil {
+		return &services.Error{Code: services.CodeInvalidArgument, Detail: err.Error()}
+	}
+
+	if !e.options.Clipboard.SetText(text) {
+		return &services.Error{Code: services.CodeInternal, Detail: "the configuration could not be put on the clipboard"}
+	}
+
+	e.mu.Lock()
+	e.copied = text
+	e.mu.Unlock()
+	time.AfterFunc(clipboardClear, e.clearClipboard)
+
+	return nil
+}
+
+// AuditLog zijn de acties die MCP-clients vroegen, de nieuwste eerst.
+func (s *EndpointService) AuditLog(_ context.Context) []AuditEntry {
+	s.endpoint.mu.Lock()
+	defer s.endpoint.mu.Unlock()
+
+	return slices.Clone(s.endpoint.audit)
+}
+
+// Answer is het antwoord van de gebruiker op een bevestiging. Een vraag die al voorbij is (te laat,
+// of de client ging weg), negeert het.
+func (s *EndpointService) Answer(_ context.Context, id string, approved bool) {
+	e := s.endpoint
+
+	e.mu.Lock()
+	answer, ok := e.pending[id]
+	e.mu.Unlock()
+
+	if ok {
+		select {
+		case answer <- approved:
+		default:
+		}
+	}
+}
+
+// ReportState is wat de gebruiker nu ziet; de frontend meldt het bij elke verandering.
+func (s *EndpointService) ReportState(_ context.Context, state GuiState) {
+	state.View = cut(state.View, 20)
+	state.Commit = cut(strings.TrimSpace(state.Commit), 64)
+	if state.File != nil && state.File.Path == "" {
+		state.File = nil
+	}
+
+	e := s.endpoint
+	e.mu.Lock()
+	e.state = state
+	e.mu.Unlock()
+}
+
+func (s *EndpointService) status() (EndpointStatus, error) {
+	e := s.endpoint
+
+	prefs, err := e.options.Settings.MCP()
+	if err != nil {
+		return EndpointStatus{}, &services.Error{Code: services.CodeInternal, Detail: err.Error()}
+	}
+	current := e.server.Status()
+
+	return EndpointStatus{
+		CanCopy:  !e.options.ServerMode && e.options.Clipboard != nil,
+		Enabled:  prefs.Enabled,
+		Running:  current.Running,
+		Port:     prefs.Port,
+		URL:      URL(prefs.Port),
+		Problem:  current.Problem,
+		Detail:   current.Detail,
+		LastCall: current.LastCall,
+		Tools:    e.tools.Names(),
+		Actions:  prefs.Actions,
+	}, nil
+}

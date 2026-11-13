@@ -1,0 +1,43 @@
+package mcp
+
+import (
+	"encoding/json"
+	"fmt"
+)
+
+// Name is de naam van het endpoint in de configuratie van een client.
+const Name = "git-client-mx"
+
+// mcpRemote: Claude Desktop start een server op deze computer als programma (stdio); mcp-remote
+// zet dat om naar HTTP. Een vaste versie, zodat npx niet bij elke start de nieuwste van npm haalt.
+const mcpRemote = "mcp-remote@0.14.3"
+
+// De clients waarvoor de app een configuratie maakt.
+const (
+	ClientClaudeCode    = "claudeCode"
+	ClientClaudeDesktop = "claudeDesktop"
+)
+
+// ConfigText is de configuratie van een client voor het endpoint op url, om te kopiëren: een
+// commando voor Claude Code, of het stuk JSON voor claude_desktop_config.json.
+func ConfigText(client, url, token string) (string, error) {
+	switch client {
+	case ClientClaudeCode:
+		// Voor de gebruiker, niet per project: het endpoint toont wat er in de app open is, in
+		// welke map Claude Code ook draait.
+		return fmt.Sprintf(`claude mcp add --scope user --transport http %s %s --header "Authorization: Bearer %s"`, Name, url, token), nil
+	case ClientClaudeDesktop:
+		// De kop via een variabele: Claude Desktop op Windows geeft argumenten met een spatie niet
+		// heel door, zoals de handleiding van mcp-remote zegt.
+		config := map[string]any{"mcpServers": map[string]any{Name: map[string]any{
+			"command": "npx",
+			"args":    []string{"-y", mcpRemote, url, "--header", "Authorization:${MCP_AUTHORIZATION}"},
+			"env":     map[string]string{"MCP_AUTHORIZATION": "Bearer " + token},
+		}}}
+		data, err := json.MarshalIndent(config, "", "  ")
+
+		return string(data), err
+	default:
+		return "", fmt.Errorf("unknown client: %s", client)
+	}
+}

@@ -8,13 +8,16 @@ import {
   ChangeKind,
   CommitDetails,
   CommitFile,
+  ConfirmRequest,
   ConflictFile,
   ConflictKind,
   EdgeKind,
+  EndpointStatus,
   FileDiff,
   FileStatus,
   GitInfo,
   Head,
+  LastCall,
   LogEntry,
   LogPage,
   Operation,
@@ -22,6 +25,7 @@ import {
   OperationState,
   PullOutcome,
   Repository,
+  ShowRequest,
   Status,
   SyncProgress,
 } from '../core/wails/backend';
@@ -37,6 +41,14 @@ export type FakeBackend = Mocked & {
   emitSyncProgress(progress: SyncProgress): void;
   /** Doet alsof git via askpass iets vraagt. */
   emitAskpassRequest(request: AskpassRequest): void;
+  /** Doet alsof een MCP-client om bevestiging vraagt. */
+  emitMcpConfirm(request: ConfirmRequest): void;
+  /** Doet alsof een vraag van een MCP-client verlopen is. */
+  emitMcpConfirmClosed(id: string): void;
+  /** Doet alsof een MCP-client de app iets laat tonen. */
+  emitMcpShow(request: ShowRequest): void;
+  /** Doet alsof een MCP-client een tool aanriep. */
+  emitMcpActivity(call: LastCall): void;
 };
 
 /** Een operatie die direct afloopt met `value`, of afwijst met `error`. */
@@ -169,6 +181,24 @@ export function details(hash: string, files: CommitFile[] = [{ path: 'a.txt', or
   };
 }
 
+/** Het MCP-endpoint, uit, zonder acties. */
+export function endpointStatus(overrides: Partial<EndpointStatus> = {}): EndpointStatus {
+
+  return {
+    canCopy: true,
+    enabled: false,
+    running: false,
+    port: 39218,
+    url: 'http://127.0.0.1:39218/mcp',
+    problem: '',
+    detail: '',
+    lastCall: null,
+    tools: ['get_state', 'get_status', 'stage_files', 'push'],
+    actions: { stage: false, commit: false, branches: false, sync: false },
+    ...overrides,
+  };
+}
+
 /** Een diff zonder hunks. */
 export const EMPTY_DIFF: FileDiff = { oldPath: '', newPath: '', binary: false, tooLarge: false, oldMode: '', newMode: '', hunks: [] };
 
@@ -181,6 +211,10 @@ export function createFakeBackend(): FakeBackend {
   const listeners = new Set<(root: string) => void>();
   const progressListeners = new Set<(progress: SyncProgress) => void>();
   const askpassListeners = new Set<(request: AskpassRequest) => void>();
+  const confirmListeners = new Set<(request: ConfirmRequest) => void>();
+  const closedListeners = new Set<(id: string) => void>();
+  const showListeners = new Set<(request: ShowRequest) => void>();
+  const activityListeners = new Set<(call: LastCall) => void>();
 
   return {
     branches: vi.fn<Backend['branches']>(() => Promise.resolve(branchList())),
@@ -210,6 +244,50 @@ export function createFakeBackend(): FakeBackend {
     emitAskpassRequest(request: AskpassRequest): void {
 
       askpassListeners.forEach((listener) => listener(request));
+    },
+    mcpStatus: vi.fn<Backend['mcpStatus']>(() => Promise.resolve(endpointStatus())),
+    saveMcp: vi.fn<Backend['saveMcp']>((enabled, port) => Promise.resolve(endpointStatus({ enabled, running: enabled, port, url: `http://127.0.0.1:${port}/mcp` }))),
+    saveMcpActions: vi.fn<Backend['saveMcpActions']>((actions) => Promise.resolve(endpointStatus({ actions }))),
+    renewMcpToken: vi.fn<Backend['renewMcpToken']>(() => Promise.resolve(endpointStatus())),
+    copyMcpConfig: vi.fn<Backend['copyMcpConfig']>().mockResolvedValue(undefined),
+    mcpAuditLog: vi.fn<Backend['mcpAuditLog']>().mockResolvedValue([]),
+    answerMcp: vi.fn<Backend['answerMcp']>().mockResolvedValue(undefined),
+    reportGuiState: vi.fn<Backend['reportGuiState']>().mockResolvedValue(undefined),
+    onMcpConfirm: vi.fn<Backend['onMcpConfirm']>((handler) => {
+      confirmListeners.add(handler);
+
+      return () => confirmListeners.delete(handler);
+    }),
+    onMcpConfirmClosed: vi.fn<Backend['onMcpConfirmClosed']>((handler) => {
+      closedListeners.add(handler);
+
+      return () => closedListeners.delete(handler);
+    }),
+    onMcpShow: vi.fn<Backend['onMcpShow']>((handler) => {
+      showListeners.add(handler);
+
+      return () => showListeners.delete(handler);
+    }),
+    onMcpActivity: vi.fn<Backend['onMcpActivity']>((handler) => {
+      activityListeners.add(handler);
+
+      return () => activityListeners.delete(handler);
+    }),
+    emitMcpConfirm(request: ConfirmRequest): void {
+
+      confirmListeners.forEach((listener) => listener(request));
+    },
+    emitMcpConfirmClosed(id: string): void {
+
+      closedListeners.forEach((listener) => listener(id));
+    },
+    emitMcpShow(request: ShowRequest): void {
+
+      showListeners.forEach((listener) => listener(request));
+    },
+    emitMcpActivity(call: LastCall): void {
+
+      activityListeners.forEach((listener) => listener(call));
     },
     gitInfo: vi.fn<Backend['gitInfo']>().mockResolvedValue(GIT_INFO),
     openRepository: vi.fn<Backend['openRepository']>().mockResolvedValue(REPOSITORY),

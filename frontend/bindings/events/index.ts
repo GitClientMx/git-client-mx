@@ -14,6 +14,26 @@ import "../github.com/wailsapp/wails/v3/internal/eventcreate.js";
 export const AskpassRequest = "askpass:request";
 
 /**
+ * Name of the custom event "mcp:activity".
+ */
+export const McpActivity = "mcp:activity";
+
+/**
+ * Name of the custom event "mcp:confirm".
+ */
+export const McpConfirm = "mcp:confirm";
+
+/**
+ * Name of the custom event "mcp:confirm-closed".
+ */
+export const McpConfirmClosed = "mcp:confirm-closed";
+
+/**
+ * Name of the custom event "mcp:show".
+ */
+export const McpShow = "mcp:show";
+
+/**
  * Name of the custom event "repo:changed".
  */
 export const RepoChanged = "repo:changed";

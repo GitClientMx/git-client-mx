@@ -1,0 +1,123 @@
+import { TestBed } from '@angular/core/testing';
+
+import { AppError } from '../../core/wails/app-error';
+import { createFakeBackend, endpointStatus, FakeBackend, provideFakeBackend } from '../../testing/fake-backend';
+import { SettingsPage } from './settings-page';
+
+describe('SettingsPage', () => {
+  let backend: FakeBackend;
+
+  beforeEach(() => {
+    backend = createFakeBackend();
+    TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
+  });
+
+  afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = '')));
+
+  async function render(): Promise<HTMLElement> {
+
+    const fixture = TestBed.createComponent(SettingsPage);
+    const root = fixture.nativeElement as HTMLElement;
+
+    await vi.waitFor(() => expect(root.querySelector('.state')?.textContent?.trim()).not.toBe('Laden…'));
+    await fixture.whenStable();
+
+    return root;
+  }
+
+  function button(root: ParentNode, label: string): HTMLButtonElement | undefined {
+
+    return [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === label);
+  }
+
+  function setValue(input: HTMLInputElement | null, value: string): void {
+
+    if (input !== null) {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    }
+  }
+
+  it('zet het endpoint aan op een andere poort', async () => {
+    const root = await render();
+    const save = button(root, 'Opslaan');
+
+    expect(root.querySelector('.state')?.textContent?.trim()).toBe('Uit');
+    expect(save?.disabled).toBe(true);
+
+    root.querySelector<HTMLInputElement>('.endpoint__toggle input')?.click();
+    setValue(root.querySelector<HTMLInputElement>('.endpoint__input'), '40000');
+    await vi.waitFor(() => expect(save?.disabled).toBe(false));
+    save?.click();
+
+    await vi.waitFor(() => expect(backend.saveMcp).toHaveBeenCalledWith(true, 40000));
+    await vi.waitFor(() => expect(root.querySelector('.state')?.textContent?.trim()).toBe('Luistert op http://127.0.0.1:40000/mcp'));
+  });
+
+  it('weigert een poort buiten het bereik', async () => {
+    const root = await render();
+
+    setValue(root.querySelector<HTMLInputElement>('.endpoint__input'), '80');
+
+    await vi.waitFor(() => expect(root.querySelector('.endpoint__invalid')).not.toBeNull());
+    expect(button(root, 'Opslaan')?.disabled).toBe(true);
+  });
+
+  it('meldt waarom het endpoint niet luistert', async () => {
+    backend.mcpStatus.mockResolvedValue(endpointStatus({ enabled: true, running: false, problem: 'portInUse', detail: 'bind: address already in use' }));
+
+    const root = await render();
+
+    expect(root.querySelector('.state')?.textContent).toContain('De poort is bezet');
+  });
+
+  it('zet een groep acties aan', async () => {
+    const root = await render();
+    const commit = [...root.querySelectorAll<HTMLLabelElement>('.actions__option')].find((label) => label.textContent?.includes('Committen'));
+
+    commit?.querySelector('input')?.click();
+
+    await vi.waitFor(() => expect(backend.saveMcpActions).toHaveBeenCalledWith({ stage: false, commit: true, branches: false, sync: false }));
+  });
+
+  it('kopieert de configuratie en vernieuwt het token pas na bevestiging', async () => {
+    const root = await render();
+
+    button(root, 'Commando voor Claude Code kopiëren')?.click();
+    await vi.waitFor(() => expect(backend.copyMcpConfig).toHaveBeenCalledWith('claudeCode'));
+    await vi.waitFor(() => expect(root.textContent).toContain('staat op het klembord'));
+
+    button(root, 'Token vernieuwen')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('Token vernieuwen?'));
+    expect(backend.renewMcpToken).not.toHaveBeenCalled();
+    button(document.querySelector('.confirm') ?? document, 'Vernieuwen')?.click();
+
+    await vi.waitFor(() => expect(backend.renewMcpToken).toHaveBeenCalled());
+  });
+
+  it('toont het auditlog, en ververst na een aanroep', async () => {
+    const root = await render();
+
+    expect(root.textContent).toContain('Nog geen acties gevraagd.');
+
+    backend.mcpAuditLog.mockResolvedValue([
+      { at: new Date('2026-11-13T21:00:00Z'), client: 'claude-code', tool: 'push', repository: 'demo', title: 'Push van main', outcome: 'refused', detail: '' },
+    ]);
+    backend.emitMcpActivity({ at: new Date('2026-11-13T21:00:00Z'), tool: 'push', client: 'claude-code', failed: true });
+
+    await vi.waitFor(() => expect(root.querySelector('.audit__outcome')?.textContent).toBe('Geweigerd'));
+    expect(root.querySelector('.audit__action')?.textContent).toBe('Push van main');
+  });
+
+  it('toont een fout, en zegt het in de servermodus als kopiëren niet kan', async () => {
+    backend.mcpStatus.mockResolvedValue(endpointStatus({ canCopy: false }));
+    backend.saveMcpActions.mockRejectedValueOnce(new AppError('internal', 'schijf vol'));
+
+    const root = await render();
+
+    expect(root.textContent).toContain('In de servermodus kan de configuratie niet naar het klembord.');
+    root.querySelector<HTMLInputElement>('.actions__option input')?.click();
+
+    await vi.waitFor(() => expect(root.querySelector('.settings__error')?.textContent).toContain('schijf vol'));
+  });
+});

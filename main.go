@@ -10,12 +10,14 @@ import (
 	"log"
 	"log/slog"
 	"os"
+	"path/filepath"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"git-client-mx/internal/askpass"
 	"git-client-mx/internal/desktop"
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/mcp"
 	"git-client-mx/internal/repo"
 	"git-client-mx/internal/services"
 	"git-client-mx/internal/settings"
@@ -27,6 +29,13 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+// appVersion is de versie van de app, gelijk aan die in build/config.yml.
+const appVersion = "0.1.0"
+
+// mcpTokenEnv geeft in de servermodus het token van het MCP-endpoint, voor tests: daar is geen
+// klembord om de configuratie met het token op te zetten.
+const mcpTokenEnv = "GIT_CLIENT_MX_MCP_TOKEN"
+
 // EventRepositoryChanged meldt dat de git-metadata van een geopende repository veranderd is.
 // De data is de root van die repository.
 const EventRepositoryChanged = "repo:changed"
@@ -36,6 +45,10 @@ func init() {
 	application.RegisterEvent[string](EventRepositoryChanged)
 	application.RegisterEvent[services.SyncProgress](services.EventSyncProgress)
 	application.RegisterEvent[services.AskpassRequest](services.EventAskpass)
+	application.RegisterEvent[mcp.ConfirmRequest](mcp.EventConfirm)
+	application.RegisterEvent[string](mcp.EventConfirmClosed)
+	application.RegisterEvent[mcp.ShowRequest](mcp.EventShow)
+	application.RegisterEvent[mcp.LastCall](mcp.EventActivity)
 }
 
 // eventNotifier stuurt events van de services via Wails naar de frontend.
@@ -81,20 +94,51 @@ func main() {
 	}, repo.DefaultDebounce)
 	defer watcher.Stop()
 
+	store := settings.NewStore(settingsPath)
+	// Dezelfde services voor de GUI en het MCP-endpoint: dezelfde validatie, en de log-sessies en
+	// het slot per repository gedeeld.
+	toolServices := mcp.Services{
+		Changes:   services.NewChangesService(workspace, trash.Move),
+		Commits:   services.NewCommitService(workspace),
+		History:   services.NewHistoryService(workspace),
+		Branches:  services.NewBranchService(workspace),
+		Sync:      services.NewSyncService(workspace, notifier),
+		Conflicts: services.NewConflictService(workspace, trash.Move),
+	}
+
+	// attention haalt het venster naar voren als het endpoint de gebruiker iets vraagt of toont.
+	var attention func()
+	options := mcp.Options{
+		Settings:   store,
+		Dir:        filepath.Dir(settingsPath),
+		Services:   toolServices,
+		Notifier:   notifier,
+		Clipboard:  desktop.SecureClipboard{},
+		Attention:  func() { attention() },
+		Version:    appVersion,
+		ServerMode: serverMode,
+	}
+	if serverMode {
+		options.Token = os.Getenv(mcpTokenEnv)
+		options.Clipboard = nil
+	}
+	endpoint := mcp.NewEndpoint(options)
+
 	app := application.New(application.Options{
 		Name:        "Git Client MX",
 		Description: "Desktop-GUI voor git",
 		Services: []application.Service{
 			application.NewService(services.NewSystemService(runner)),
-			application.NewService(services.NewRepositoryService(workspace, settings.NewStore(settingsPath), watcher)),
-			application.NewService(services.NewChangesService(workspace, trash.Move)),
-			application.NewService(services.NewCommitService(workspace)),
-			application.NewService(services.NewHistoryService(workspace)),
-			application.NewService(services.NewBranchService(workspace)),
-			application.NewService(services.NewSyncService(workspace, notifier)),
+			application.NewService(services.NewRepositoryService(workspace, store, watcher)),
+			application.NewService(toolServices.Changes),
+			application.NewService(toolServices.Commits),
+			application.NewService(toolServices.History),
+			application.NewService(toolServices.Branches),
+			application.NewService(toolServices.Sync),
 			application.NewService(services.NewOperationService(workspace)),
-			application.NewService(services.NewConflictService(workspace, trash.Move)),
+			application.NewService(toolServices.Conflicts),
 			application.NewService(services.NewAskpassService(broker)),
+			application.NewService(mcp.NewEndpointService(endpoint)),
 			application.NewService(&desktop.DialogService{}),
 		},
 		Assets: application.AssetOptions{
@@ -106,7 +150,7 @@ func main() {
 	})
 	notifier.app = app
 
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
+	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:     "Git Client MX",
 		Width:     1280,
 		Height:    800,
@@ -116,6 +160,20 @@ func main() {
 		BackgroundColour: application.NewRGB(24, 25, 28),
 		URL:              "/",
 	})
+	attention = func() {
+		// In de servermodus is er geen venster; de vraag staat dan in de browser.
+		if serverMode {
+			return
+		}
+		if window.IsMinimised() {
+			window.UnMinimise()
+		}
+		window.Show()
+		window.Focus()
+	}
+
+	endpoint.Start()
+	defer endpoint.Stop()
 
 	if err := app.Run(); err != nil {
 		log.Fatal(err) //nolint:gocritic // De defers hierboven doen bij een crash niets wat telt.

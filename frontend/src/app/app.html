@@ -30,6 +30,7 @@
   </nav>
 
   <div class="sidebar__footer">
+    <a class="sidebar__link" routerLink="/settings" routerLinkActive="sidebar__link--active" ariaCurrentWhenActive="page">Instellingen</a>
     <button type="button" class="button" (click)="theme.cycle()" [attr.aria-label]="'Thema: ' + themeLabel() + '. Klik om te wisselen.'">
       Thema: {{ themeLabel() }}
     </button>

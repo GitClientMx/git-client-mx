@@ -7,12 +7,19 @@ import type { Events } from "@wailsio/runtime";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import type * as mcp$0 from "../../../../../git-client-mx/internal/mcp/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import type * as services$0 from "../../../../../git-client-mx/internal/services/models.js";
 
 declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
             "askpass:request": services$0.AskpassRequest;
+            "mcp:activity": mcp$0.LastCall;
+            "mcp:confirm": mcp$0.ConfirmRequest;
+            "mcp:confirm-closed": string;
+            "mcp:show": mcp$0.ShowRequest;
             "repo:changed": string;
             "sync:progress": services$0.SyncProgress;
         }

@@ -14,7 +14,8 @@ MCP-server geeft Claude Code toegang tot dezelfde functies.
 | M3 — Branches en sync | Klaar (13 nov. 2026) |
 | M4 — Hunk- en regel-staging | Klaar (13 nov. 2026) |
 | M5 — Merge en conflicten | Klaar (13 nov. 2026) |
-| M6 — Ingebouwde MCP-server | Volgende |
+| M6 — Ingebouwde MCP-server | Klaar (13 nov. 2026) |
+| Na de MVP | Nog te kiezen |
 
 ## Genomen beslissingen
 
@@ -33,6 +34,9 @@ MCP-server geeft Claude Code toegang tot dezelfde functies.
 | Merge-editor | Drie versies (ons, basis, hun) boven een bewerkbaar resultaat in CodeMirror 6 | Gekozen in M5. Een echte teksteditor (ongedaan maken, zoeken, regelnummers) zonder er zelf een te schrijven. |
 | Lokale wijzigingen bij merge/rebase | Git laat beslissen | Zoals bij wisselen (M3): een merge gaat door als hij je werk niet raakt, een rebase weigert met de melding van git. |
 | Fast-forward bij een merge | Per merge kiezen (`--no-ff`-vinkje) | Zonder vinkje volgt het je git-config (`merge.ff`). |
+| MCP-techniek | Eigen JSON-RPC over Streamable HTTP, zonder SDK | Gekozen in M6, zoals docker-swarm-mx: vier berichten volstaan, geen jwt/oauth2/x/tools erbij, en elke controle (host, origin, token) vóór de rest. |
+| MCP-bereik | Alleen de repository die open is in de app | Claude ziet wat de app toont; een andere repo lees je door hem eerst te openen. Geen padparameter in de tools. |
+| MCP-acties | Stagen/unstagen, committen, branch wisselen/maken, fetch/pull/push | Per groep aan te zetten (standaard uit), elke actie apart bevestigen in de app, alles in een auditlog. |
 
 ### Over Radix
 
@@ -60,7 +64,7 @@ Angular als:
                ▼                              │ progress, askpass)
 ┌──────────────────────── Go-backend ──────────┴───────────────────┐
 │  internal/desktop   — wat Wails nodig heeft (dialogen, vensters) │
-│  internal/mcp       — MCP-server voor Claude Code (M6)           │
+│  internal/mcp       — MCP-endpoint voor Claude Code              │
 │  internal/services  — de API: validatie, DTO's, foutcodes        │
 │  internal/repo      — repo-sessie, cache, file-watcher (M1)      │
 │  internal/git       — runner, parsers, patch-builder, graph      │
@@ -85,7 +89,7 @@ git-client-mx/
 │  ├─ repo/             # watcher op de git-metadata
 │  ├─ settings/         # recente repo's (os.UserConfigDir, of GIT_CLIENT_MX_SETTINGS)
 │  ├─ trash/            # prullenbak van het besturingssysteem (nu alleen Windows)
-│  └─ mcp/              # (M6)
+│  └─ mcp/              # MCP-endpoint: JSON-RPC, tools, bevestiging, auditlog
 ├─ frontend/            # Angular 22-workspace
 │  ├─ bindings/         # gegenereerd door wails3, niet met de hand wijzigen
 │  ├─ eslint-rules/     # de eigen opmaakregels (uit booking-mx)
@@ -436,21 +440,57 @@ Bewust nog niet:
 - Een bestand met gemengde regeleinden krijgt bij opslaan het meest gebruikte; tekst die geen
   UTF-8 is, kan alleen als hele kant.
 
-### M6 — Ingebouwde MCP-server voor Claude Code
-Kan naar voren: het leesdeel heeft alleen M1 en M2 nodig.
+### M6 — Ingebouwde MCP-server voor Claude Code ✅
 
-- **Transport**: Streamable HTTP op `127.0.0.1`, in de draaiende app, met de officiële Go
-  SDK (`github.com/modelcontextprotocol/go-sdk`). Dan ziet Claude Code ook wat de GUI open
-  en geselecteerd heeft. Bearer-token in de config-map van de app, en een controle op
-  `Host`/`Origin` tegen DNS-rebinding. Instellen met `claude mcp add --transport http`.
-- **Leestools**, standaard aan: open en recente repo's, status, diff (werkmap, staged, per
-  commit), log en commit-details, branches en remotes, en de huidige selectie in de GUI
-  (repo, bestand, commit, geselecteerde regels).
-- **GUI-tools**: iets tonen in de app, zoals een diff openen of een commit selecteren.
-- **Acties** (stagen, committen, branch wisselen of maken, fetch): standaard uit, aan te zetten
-  in de instellingen. Elke actie vraagt bevestiging in de app en komt in een auditlog.
-  Hetzelfde patroon als bij Docker Swarm MX.
-- Alle tools roepen `internal/services` aan, dus dezelfde validatie en foutcodes als de GUI.
+Keuzes: eigen JSON-RPC zoals docker-swarm-mx; alleen de open repository; alle vier groepen
+acties, elk standaard uit en per actie te bevestigen.
+
+Opgeleverd:
+- `internal/mcp`: het endpoint op `http://127.0.0.1:39218/mcp` (poort in te stellen),
+  overgenomen van docker-swarm-mx: alleen POST met één JSON-RPC-bericht, `Host` moet 127.0.0.1 of
+  localhost met de eigen poort zijn (tegen DNS-rebinding), een verzoek met `Origin` wordt
+  geweigerd (een browser), Bearer-token in vaste tijd vergeleken, hooguit 1 MB, sessies per
+  initialize met de naam van de client. Het token staat met DPAPI versleuteld in
+  `mcp-secrets.dat`; de configuratie gaat via het klembord, zonder geschiedenis en cloud, en
+  verdwijnt daar na een minuut.
+- Tools (17), allemaal op de repository die open is in de app:
+  - lezen: `get_state` (repo, branch, bewerking, weergave en selectie in de GUI), `get_status`,
+    `get_diff` (werkmap, staged of in een commit, als unified diff), `get_log`, `get_commit`,
+    `list_branches`, `get_conflict` (met markeringen in zdiff3-stijl);
+  - tonen: `show_file` en `show_commit` zetten de app op dat bestand of die commit;
+  - acties: `stage_files`, `unstage_files`, `commit`, `switch_branch`, `create_branch`, `fetch`,
+    `pull`, `push`. Alleen als de groep in Instellingen aan staat, en na "Toestaan" in de app
+    (standaard heeft Weigeren de focus; zonder antwoord na twee minuten gaat het niet door). De
+    bevestiging toont wat er precies gebeurt: de paden, het commitbericht met de gestagede
+    bestanden, de branch waar een push heen gaat. Elke uitkomst komt in `mcp-audit.json`.
+- Alle tools roepen dezelfde services aan als de GUI (dezelfde instanties, dus ook hetzelfde slot
+  per repository). `HistoryService.Commits` leest de log zonder de graph-sessie van de GUI te
+  verstoren.
+- Frontend: pagina **Instellingen** (aan/uit, poort, stand en laatste aanroep, configuratie
+  kopiëren voor Claude Code of Claude Desktop, token vernieuwen, de vier groepen acties, het
+  auditlog), de bevestigingsdialoog, en een brug die de GUI-stand meldt en `show_*` uitvoert.
+- Tests: 166 Go-tests en 145 Vitest-tests. Doorgelopen in server-modus met curl als client:
+  initialize met sessie, 401 zonder token en 403 met `Origin`, de leestools met de echte
+  GUI-stand, `show_commit` (de app sprong naar Historie met het bestand gekozen), `stage_files`
+  na Toestaan, `commit` na Weigeren (niets gecommit), `push` terwijl synchroniseren uit stond, en
+  die drie uitkomsten in het auditlog op de pagina.
+
+Bevindingen:
+- **Servermodus**: daar is geen klembord, dus geen configuratie om te kopiëren.
+  `GIT_CLIENT_MX_MCP_TOKEN` geeft dan een vast token, alleen voor tests.
+- **Een tool zonder padparameter** is eenvoudiger en veiliger: de app bepaalt de repository, en
+  de services controleren dat die echt geopend is.
+- **Geweigerd is definitief**: de foutmelding zegt het model dat het niet opnieuw moet proberen,
+  en een actie die uit staat zegt dat alleen de gebruiker hem kan aanzetten.
+- **De kolom met een lange actienaam** liet de pagina Instellingen opzij scrollen in een smal
+  venster; de tabel scrolt nu in een eigen vak.
+
+Bewust nog niet:
+- Resources en prompts van MCP; alleen tools.
+- Een andere repository dan de open repository lezen.
+- Merge, rebase en conflicten oplossen via MCP, en regels stagen.
+- Het kopiëren naar het klembord is in deze app niet met de hand getest (de servermodus heeft
+  geen klembord); de code is die van docker-swarm-mx.
 
 ### Na de MVP
 Interactieve rebase, cherry-pick, revert, reset, stash, tags beheren, blame,
@@ -471,9 +511,7 @@ commit-signing, auto-update.
 
 ## Nog open
 
-1. **Merge-editor (M5)**: de eigen diff-renderer uitbreiden naar een 3-way weergave, of
-   daarvoor CodeMirror 6 (heeft een merge-view) inzetten.
-2. **Platforms**: alleen Windows, of ook macOS en Linux? Bepaalt de CI-matrix, en of de
+1. **Platforms**: alleen Windows, of ook macOS en Linux? Bepaalt de CI-matrix, en of de
    prullenbak en een recursieve watcher ook daar nodig zijn.
-3. **Distributie**: installer (NSIS/MSIX), code-signing, auto-update.
-4. **App-icoon**: nu het standaard Wails-icoon (`build/appicon.png`).
+2. **Distributie**: installer (NSIS/MSIX), code-signing, auto-update.
+3. **App-icoon**: nu het standaard Wails-icoon (`build/appicon.png`).

@@ -1,0 +1,485 @@
+package mcp
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"git-client-mx/internal/git"
+	"git-client-mx/internal/services"
+	"git-client-mx/internal/settings"
+)
+
+// fakeApp is de app voor de tools: een vaste stand, en een antwoord op elke vraag.
+type fakeApp struct {
+	mu      sync.Mutex
+	state   GuiState
+	actions settings.MCPActions
+	approve bool
+	err     error
+	asked   []ConfirmRequest
+	shown   []ShowRequest
+	audited []AuditEntry
+}
+
+func (f *fakeApp) State() GuiState { return f.state }
+
+func (f *fakeApp) Show(request ShowRequest) { f.shown = append(f.shown, request) }
+
+func (f *fakeApp) Actions() settings.MCPActions { return f.actions }
+
+func (f *fakeApp) Confirm(_ context.Context, request ConfirmRequest) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.asked = append(f.asked, request)
+
+	return f.approve, f.err
+}
+
+func (f *fakeApp) Audit(entry AuditEntry) { f.audited = append(f.audited, entry) }
+
+// repo is een repository met twee commits op main en een paar wijzigingen, geopend in een
+// Workspace, met de tools erop.
+type repo struct {
+	t     *testing.T
+	dir   string
+	app   *fakeApp
+	tools *Tools
+}
+
+func newRepo(t *testing.T) *repo {
+	t.Helper()
+
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is niet geïnstalleerd")
+	}
+
+	dir := t.TempDir()
+	global := filepath.Join(t.TempDir(), "gitconfig")
+	if err := os.WriteFile(global, []byte("[user]\n\tname = Test\n\temail = test@example.invalid\n[commit]\n\tgpgsign = false\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", global)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(dir))
+
+	r := &repo{t: t, dir: dir}
+	r.git("init", "--quiet", "--initial-branch=main")
+	r.write("a.txt", "een\ntwee\n")
+	r.git("add", ".")
+	r.git("commit", "--quiet", "-m", "Eerste commit")
+	r.write("a.txt", "een\nTWEE\n")
+	r.git("commit", "--quiet", "-am", "Tweede commit\n\nMet uitleg.")
+	r.write("a.txt", "een\nTWEE\ndrie\n")
+	r.write("nieuw.txt", "nieuw\n")
+
+	runner := git.NewRunner()
+	workspace := services.NewWorkspace(runner)
+	repository, err := services.NewRepositoryService(workspace, settings.NewStore(filepath.Join(t.TempDir(), "s.json")), nil).Open(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	r.app = &fakeApp{state: GuiState{Root: repository.Root, View: "changes"}}
+	r.tools = NewTools(r.app, Services{
+		Changes:   services.NewChangesService(workspace, func([]string) error { return nil }),
+		Commits:   services.NewCommitService(workspace),
+		History:   services.NewHistoryService(workspace),
+		Branches:  services.NewBranchService(workspace),
+		Sync:      services.NewSyncService(workspace, nil),
+		Conflicts: services.NewConflictService(workspace, func([]string) error { return nil }),
+	})
+
+	return r
+}
+
+func (r *repo) git(args ...string) string {
+	r.t.Helper()
+
+	out, err := git.NewRunner().Run(context.Background(), r.dir, args...)
+	if err != nil {
+		r.t.Fatalf("git %v: %v", args, err)
+	}
+
+	return strings.TrimSpace(string(out))
+}
+
+func (r *repo) write(name, content string) {
+	r.t.Helper()
+
+	if err := os.WriteFile(filepath.Join(r.dir, name), []byte(content), 0o600); err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+// call roept een tool aan en geeft de tekst; failed zegt of het een fout was.
+func (r *repo) call(name, args string) (string, bool) {
+	r.t.Helper()
+
+	text, failed := r.tools.Call(context.Background(), "Claude Code", name, json.RawMessage(args))
+
+	return text, failed
+}
+
+func (r *repo) ok(name, args string) string {
+	r.t.Helper()
+
+	text, failed := r.call(name, args)
+	if failed {
+		r.t.Fatalf("%s(%s) failed: %s", name, args, text)
+	}
+
+	return text
+}
+
+func TestReadTools(t *testing.T) {
+	r := newRepo(t)
+
+	var status statusResult
+	if err := json.Unmarshal([]byte(r.ok("get_status", `{}`)), &status); err != nil {
+		t.Fatal(err)
+	}
+	if status.Branch != "main" || len(status.Unstaged) != 2 || len(status.Staged) != 0 || status.Unstaged[1].Change != "untracked" {
+		t.Errorf("status = %+v", status)
+	}
+
+	diff := r.ok("get_diff", `{"path":"a.txt"}`)
+	if !strings.Contains(diff, "--- a/a.txt\n+++ b/a.txt\n@@ -1,2 +1,3 @@\n een\n TWEE\n+drie\n") {
+		t.Errorf("get_diff =\n%s", diff)
+	}
+	if untracked := r.ok("get_diff", `{"path":"nieuw.txt"}`); !strings.Contains(untracked, "--- /dev/null\n+++ b/nieuw.txt") {
+		t.Errorf("get_diff of an untracked file =\n%s", untracked)
+	}
+
+	var log logResult
+	if err := json.Unmarshal([]byte(r.ok("get_log", `{"limit":1}`)), &log); err != nil {
+		t.Fatal(err)
+	}
+	if len(log.Commits) != 1 || log.Commits[0].Subject != "Tweede commit" || !log.HasMore || log.Commits[0].Refs[0] != "HEAD -> main" {
+		t.Errorf("log = %+v", log)
+	}
+
+	commit := r.ok("get_commit", `{"hash":"`+log.Commits[0].Hash[:8]+`"}`)
+	if !strings.Contains(commit, `"message":"Tweede commit\n\nMet uitleg."`) || !strings.Contains(commit, `"path":"a.txt"`) {
+		t.Errorf("get_commit = %s", commit)
+	}
+	if inCommit := r.ok("get_diff", `{"path":"a.txt","commit":"`+log.Commits[0].Hash+`"}`); !strings.Contains(inCommit, "-twee\n+TWEE\n") {
+		t.Errorf("get_diff in a commit =\n%s", inCommit)
+	}
+
+	if branches := r.ok("list_branches", `{}`); !strings.Contains(branches, `"name":"main","current":true`) {
+		t.Errorf("list_branches = %s", branches)
+	}
+
+	state := r.ok("get_state", `{}`)
+	if !strings.Contains(state, `"view":"changes"`) || !strings.Contains(state, `"counts":{"conflicted":0,"staged":0,"unstaged":2}`) {
+		t.Errorf("get_state = %s", state)
+	}
+}
+
+func TestReadToolErrors(t *testing.T) {
+	r := newRepo(t)
+
+	tests := []struct{ name, args, want string }{
+		{"get_diff", `{"path":"bestaat-niet.txt"}`, "has no changes"},
+		{"get_diff", `{"path":"a.txt","staged":true}`, "no staged changes"},
+		{"get_diff", `{"path":"a.txt","extra":1}`, "Invalid arguments"},
+		{"get_log", `{"limit":0}`, "limit must be"},
+		{"get_commit", `{"hash":"--help"}`, "invalid_argument"},
+		{"get_conflict", `{"path":"a.txt"}`, "not_conflicted"},
+	}
+	for _, tt := range tests {
+		if text, failed := r.call(tt.name, tt.args); !failed || !strings.Contains(text, tt.want) {
+			t.Errorf("%s(%s) = %v, %q; want an error with %q", tt.name, tt.args, failed, text, tt.want)
+		}
+	}
+
+	r.app.state = GuiState{}
+	if text, failed := r.call("get_status", `{}`); !failed || !strings.Contains(text, "No repository is open") {
+		t.Errorf("without a repository: %v, %q", failed, text)
+	}
+	if text := r.ok("get_state", `{}`); !strings.Contains(text, `"repository":null`) {
+		t.Errorf("get_state without a repository = %s", text)
+	}
+}
+
+func TestShowTools(t *testing.T) {
+	r := newRepo(t)
+
+	r.ok("show_file", `{"path":"a.txt"}`)
+	hash := r.git("rev-parse", "HEAD")
+	r.ok("show_commit", `{"hash":"`+hash[:7]+`","path":"a.txt"}`)
+
+	if len(r.app.shown) != 2 ||
+		r.app.shown[0] != (ShowRequest{Root: r.app.state.Root, Kind: "file", Path: "a.txt", Area: "unstaged"}) ||
+		r.app.shown[1] != (ShowRequest{Root: r.app.state.Root, Kind: "commit", Hash: hash, Path: "a.txt"}) {
+		t.Errorf("shown = %+v", r.app.shown)
+	}
+
+	if _, failed := r.call("show_commit", `{"hash":"`+hash+`","path":"nieuw.txt"}`); !failed {
+		t.Error("show_commit with a file outside the commit succeeded")
+	}
+}
+
+func TestActionsNeedSettingAndApproval(t *testing.T) {
+	r := newRepo(t)
+
+	// Uit in de instellingen: niets gevraagd, niets gedaan.
+	if text, failed := r.call("stage_files", `{"paths":["a.txt"]}`); !failed || !strings.Contains(text, "turned off") {
+		t.Errorf("disabled: %v, %q", failed, text)
+	}
+	if len(r.app.asked) != 0 || r.app.audited[0].Outcome != OutcomeDisabled {
+		t.Errorf("disabled: asked %v, audited %+v", r.app.asked, r.app.audited)
+	}
+
+	// Aan, maar geweigerd.
+	r.app.actions.Stage = true
+	if text, failed := r.call("stage_files", `{"paths":["a.txt"]}`); !failed || !strings.Contains(text, "refused") {
+		t.Errorf("refused: %v, %q", failed, text)
+	}
+	if r.git("diff", "--cached", "--name-only") != "" || r.app.audited[1].Outcome != OutcomeRefused {
+		t.Errorf("refused: something was staged, or audit = %+v", r.app.audited)
+	}
+
+	// Geen antwoord.
+	r.app.err = ErrNoAnswer
+	if text, failed := r.call("stage_files", `{"paths":["a.txt"]}`); !failed || !strings.Contains(text, "did not answer") {
+		t.Errorf("no answer: %v, %q", failed, text)
+	}
+	r.app.err = nil
+
+	// Goedgekeurd.
+	r.app.approve = true
+	r.ok("stage_files", `{"paths":["a.txt","nieuw.txt"]}`)
+	if got := r.git("diff", "--cached", "--name-only"); got != "a.txt\nnieuw.txt" {
+		t.Errorf("staged = %q", got)
+	}
+
+	asked := r.app.asked[len(r.app.asked)-1]
+	if asked.Title != "2 bestanden stagen" || asked.Client != "Claude Code" || asked.Tool != "stage_files" || len(asked.Details) != 2 {
+		t.Errorf("confirmation = %+v", asked)
+	}
+	if last := r.app.audited[len(r.app.audited)-1]; last.Outcome != OutcomeDone || last.Title != "2 bestanden stagen" {
+		t.Errorf("audit = %+v", last)
+	}
+
+	// Een pad zonder wijziging wordt niet eens gevraagd.
+	before := len(r.app.asked)
+	if text, failed := r.call("unstage_files", `{"paths":["a.txt","b.txt"]}`); !failed || !strings.Contains(text, "b.txt") {
+		t.Errorf("unknown path: %v, %q", failed, text)
+	}
+	if len(r.app.asked) != before {
+		t.Error("asked for a path without changes")
+	}
+}
+
+func TestCommitAndBranchActions(t *testing.T) {
+	r := newRepo(t)
+	r.app.actions = settings.MCPActions{Stage: true, Commit: true, Branches: true}
+	r.app.approve = true
+
+	if text, failed := r.call("commit", `{"message":"Niets"}`); !failed || !strings.Contains(text, "Nothing is staged") {
+		t.Errorf("commit without staged changes: %v, %q", failed, text)
+	}
+
+	r.ok("stage_files", `{"paths":["a.txt"]}`)
+	result := r.ok("commit", `{"message":"Derde commit\r\n\r\nVan Claude."}`)
+	if !strings.Contains(result, `"branch":"main"`) || r.git("log", "-1", "--format=%B") != "Derde commit\n\nVan Claude." {
+		t.Errorf("commit = %s, log = %q", result, r.git("log", "-1", "--format=%B"))
+	}
+
+	asked := r.app.asked[len(r.app.asked)-1]
+	if asked.Title != "Committen naar main" || strings.Join(asked.Details, "|") != "Derde commit||Van Claude.||1 bestand:|a.txt" {
+		t.Errorf("confirmation = %+v", asked)
+	}
+
+	r.ok("create_branch", `{"name":"feature","switch":false}`)
+	r.ok("switch_branch", `{"name":"feature"}`)
+	if got := r.git("branch", "--show-current"); got != "feature" {
+		t.Errorf("branch = %q", got)
+	}
+	if text, failed := r.call("switch_branch", `{"name":"--orphan"}`); !failed || !strings.Contains(text, "invalid_argument") {
+		t.Errorf("switch to an unknown branch: %v, %q", failed, text)
+	}
+	if text, failed := r.call("push", `{}`); !failed || !strings.Contains(text, "turned off") {
+		t.Errorf("push while sync is off: %v, %q", failed, text)
+	}
+}
+
+func TestConfirmWaitsForAnswer(t *testing.T) {
+	notifier := &recordingNotifier{}
+	endpoint := NewEndpoint(Options{Settings: settings.NewStore(filepath.Join(t.TempDir(), "s.json")), Dir: t.TempDir(), Notifier: notifier, Token: NewToken()})
+	service := NewEndpointService(endpoint)
+
+	done := make(chan bool)
+	go func() {
+		approved, err := endpoint.Confirm(context.Background(), ConfirmRequest{Title: "Pushen"})
+		done <- approved && err == nil
+	}()
+
+	request := notifier.wait(t, EventConfirm).(ConfirmRequest)
+	service.Answer(context.Background(), "onbekend", false)
+	service.Answer(context.Background(), request.ID, true)
+	if !<-done {
+		t.Error("Confirm did not return the approval")
+	}
+
+	// Te laat: de vraag gaat dicht.
+	endpoint.timeout = 10 * time.Millisecond
+	if _, err := endpoint.Confirm(context.Background(), ConfirmRequest{Title: "Te laat"}); !errors.Is(err, ErrNoAnswer) {
+		t.Errorf("Confirm without an answer = %v", err)
+	}
+	if notifier.wait(t, EventConfirmClosed) == nil {
+		t.Error("no close event")
+	}
+}
+
+func TestAuditLogIsKept(t *testing.T) {
+	dir := t.TempDir()
+	endpoint := NewEndpoint(Options{Settings: settings.NewStore(filepath.Join(dir, "s.json")), Dir: dir, Token: NewToken()})
+	endpoint.Audit(AuditEntry{Tool: "push", Outcome: OutcomeRefused})
+
+	again := NewEndpointService(NewEndpoint(Options{Settings: settings.NewStore(filepath.Join(dir, "s.json")), Dir: dir, Token: NewToken()}))
+	if log := again.AuditLog(context.Background()); len(log) != 1 || log[0].Tool != "push" {
+		t.Errorf("AuditLog = %+v", log)
+	}
+}
+
+func TestEndpointOverHTTP(t *testing.T) {
+	r := newRepo(t)
+	token := NewToken()
+	server := NewServer(r.tools, "test", func() (string, error) { return token, nil }, nil)
+
+	listener := httptest.NewServer(nil)
+	defer listener.Close()
+	port, _ := strconv.Atoi(listener.URL[strings.LastIndex(listener.URL, ":")+1:])
+	listener.Config.Handler = server.Handler(port)
+
+	post := func(body string, header map[string]string) (*http.Response, string) {
+		request, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, listener.URL+Path, strings.NewReader(body))
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("Authorization", "Bearer "+token)
+		for key, value := range header {
+			request.Header.Set(key, value)
+		}
+
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		data, _ := io.ReadAll(response.Body)
+
+		return response, string(data)
+	}
+
+	response, body := post(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","clientInfo":{"name":"claude-code"}}}`, nil)
+	session := response.Header.Get("Mcp-Session-Id")
+	if response.StatusCode != http.StatusOK || session == "" || !strings.Contains(body, `"protocolVersion":"2025-06-18"`) || !strings.Contains(body, `"name":"git-client-mx"`) {
+		t.Fatalf("initialize = %d %q %s", response.StatusCode, session, body)
+	}
+
+	if response, _ := post(`{"jsonrpc":"2.0","method":"notifications/initialized"}`, nil); response.StatusCode != http.StatusAccepted {
+		t.Errorf("notification = %d", response.StatusCode)
+	}
+
+	_, body = post(`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`, map[string]string{"Mcp-Session-Id": session})
+	if !strings.Contains(body, `"name":"get_status"`) || !strings.Contains(body, `"name":"push"`) || !strings.Contains(body, `"destructiveHint":true`) {
+		t.Errorf("tools/list = %s", body)
+	}
+
+	_, body = post(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_status","arguments":{}}}`, map[string]string{"Mcp-Session-Id": session})
+	if !strings.Contains(body, `"isError":false`) || !strings.Contains(body, `\"branch\":\"main\"`) {
+		t.Errorf("tools/call = %s", body)
+	}
+
+	for name, header := range map[string]map[string]string{
+		"no token":    {"Authorization": ""},
+		"wrong token": {"Authorization": "Bearer " + NewToken()},
+		"browser":     {"Origin": "https://example.invalid"},
+		"other host":  {"Host": "evil.example:" + strconv.Itoa(port)},
+		"text":        {"Content-Type": "text/plain"},
+	} {
+		request, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, listener.URL+Path, strings.NewReader(`{}`))
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("Authorization", "Bearer "+token)
+		for key, value := range header {
+			if key == "Host" {
+				request.Host = value
+			} else {
+				request.Header.Set(key, value)
+			}
+		}
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = response.Body.Close()
+		if response.StatusCode == http.StatusOK {
+			t.Errorf("%s: status 200, want a refusal", name)
+		}
+	}
+}
+
+func TestConfigText(t *testing.T) {
+	text, err := ConfigText(ClientClaudeCode, URL(39218), "abc")
+	if err != nil || text != `claude mcp add --scope user --transport http git-client-mx http://127.0.0.1:39218/mcp --header "Authorization: Bearer abc"` {
+		t.Errorf("ConfigText = %q, %v", text, err)
+	}
+
+	desktop, err := ConfigText(ClientClaudeDesktop, URL(39218), "abc")
+	if err != nil || !strings.Contains(desktop, `"MCP_AUTHORIZATION": "Bearer abc"`) {
+		t.Errorf("ConfigText(desktop) = %s, %v", desktop, err)
+	}
+}
+
+type recordingNotifier struct {
+	mu     sync.Mutex
+	events []struct {
+		name string
+		data any
+	}
+}
+
+func (n *recordingNotifier) Emit(name string, data any) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+
+	n.events = append(n.events, struct {
+		name string
+		data any
+	}{name, data})
+}
+
+// wait wacht op het laatste event met deze naam.
+func (n *recordingNotifier) wait(t *testing.T, name string) any {
+	t.Helper()
+
+	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		n.mu.Lock()
+		for i := len(n.events) - 1; i >= 0; i-- {
+			if n.events[i].name == name {
+				data := n.events[i].data
+				n.mu.Unlock()
+
+				return data
+			}
+		}
+		n.mu.Unlock()
+	}
+	t.Fatalf("no event %s", name)
+
+	return nil
+}

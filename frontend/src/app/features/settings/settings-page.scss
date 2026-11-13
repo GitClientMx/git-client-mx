@@ -1,0 +1,182 @@
+:host {
+  display: block;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.settings {
+  max-width: 820px;
+  padding: var(--space-4) var(--space-6);
+  overflow-wrap: break-word;
+
+  &__title {
+    margin-bottom: var(--space-4);
+    font-size: var(--font-size-xl);
+    font-weight: 600;
+  }
+
+  &__error {
+    margin-top: var(--space-2);
+    color: var(--color-danger);
+  }
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+
+  &__title {
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+  }
+
+  &__subtitle {
+    margin-top: var(--space-4);
+    font-size: var(--font-size-md);
+    font-weight: 600;
+  }
+
+  &__intro {
+    color: var(--color-text-muted);
+  }
+
+  &__hint {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+}
+
+.state {
+  font-weight: 600;
+
+  &--ok {
+    color: var(--color-success);
+  }
+
+  &--problem {
+    color: var(--color-danger);
+  }
+
+  &--muted {
+    color: var(--color-text-muted);
+  }
+}
+
+.endpoint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-2);
+
+  &__toggle,
+  &__port {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  &__input {
+    width: 8ch;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+    color: var(--color-text);
+
+    &[aria-invalid='true'] {
+      border-color: var(--color-danger);
+    }
+  }
+
+  &__invalid {
+    color: var(--color-danger);
+    font-size: var(--font-size-sm);
+  }
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &__option {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+  }
+
+  &__hint {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+}
+
+// De tabel scrolt zelf opzij als het venster smal is, niet de hele pagina.
+.audit-scroll {
+  overflow-x: auto;
+}
+
+.audit {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+
+  th,
+  td {
+    padding: var(--space-1) var(--space-2);
+    border-bottom: 1px solid var(--color-border);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  th {
+    color: var(--color-text-muted);
+    font-weight: 600;
+  }
+
+  &__time {
+    white-space: nowrap;
+  }
+
+  &__action {
+    overflow-wrap: break-word;
+  }
+
+  &__outcome--done {
+    color: var(--color-success);
+  }
+
+  &__outcome--failed,
+  &__outcome--refused {
+    color: var(--color-danger);
+  }
+
+  &__outcome--noAnswer,
+  &__outcome--disabled {
+    color: var(--color-text-muted);
+  }
+}
+
+.tools {
+  margin-top: var(--space-4);
+  color: var(--color-text-muted);
+
+  &__list {
+    margin-top: var(--space-1);
+    font-size: var(--font-size-sm);
+  }
+}

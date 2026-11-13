@@ -204,6 +204,42 @@ func (s *HistoryService) Log(ctx context.Context, root string, query HistoryQuer
 	return page, nil
 }
 
+// Commits geeft limit commits vanaf offset, zonder graph. Voor de MCP-server: anders dan Log raakt
+// het de sessie van de GUI niet, zodat de volgende pagina daar niet opnieuw hoeft te rekenen.
+func (s *HistoryService) Commits(ctx context.Context, root string, query HistoryQuery, offset, limit int) (LogPage, error) {
+	if err := s.workspace.require(root); err != nil {
+		return LogPage{}, err
+	}
+	if err := validQuery(query); err != nil {
+		return LogPage{}, err
+	}
+	if offset < 0 || limit < 1 || limit > MaxLogLimit {
+		return LogPage{}, invalidArgument("offset or limit out of range")
+	}
+
+	opt := git.LogOptions{All: query.All, Grep: query.Text, Author: query.Author, Path: query.Path, Skip: offset, Limit: limit + 1}
+	commits, err := s.workspace.git.Log(ctx, root, opt)
+	if err != nil {
+		return LogPage{}, toError(err)
+	}
+
+	page := LogPage{HasMore: len(commits) > limit, Entries: make([]LogEntry, 0, min(len(commits), limit))}
+	for _, c := range commits[:min(len(commits), limit)] {
+		page.Entries = append(page.Entries, LogEntry{
+			Hash:        c.Hash,
+			Parents:     nonNil(c.Parents),
+			AuthorName:  c.AuthorName,
+			AuthorEmail: c.AuthorEmail,
+			AuthorTime:  c.AuthorTime,
+			Subject:     c.Subject,
+			Refs:        toRefs(c.Refs),
+			Graph:       GraphRow{Edges: []GraphEdge{}},
+		})
+	}
+
+	return page, nil
+}
+
 // fail vergeet de sessie, zodat een volgende aanroep niet voortbouwt op een halve graph.
 func (s *HistoryService) fail(root string, err error) error {
 	delete(s.sessions, root)

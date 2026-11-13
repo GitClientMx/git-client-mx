@@ -1,6 +1,15 @@
 import { Injectable } from '@angular/core';
-import { AskpassRequest as AskpassRequestEvent, RepoChanged, SyncProgress as SyncProgressEvent } from '@bindings/events';
+import {
+  AskpassRequest as AskpassRequestEvent,
+  McpActivity,
+  McpConfirm,
+  McpConfirmClosed,
+  McpShow,
+  RepoChanged,
+  SyncProgress as SyncProgressEvent,
+} from '@bindings/events';
 import { DialogService } from '@bindings/git-client-mx/internal/desktop';
+import { AuditEntry, ConfirmRequest, EndpointService, EndpointStatus, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
 import {
   AskpassRequest,
   AskpassService,
@@ -31,6 +40,7 @@ import {
   SyncService,
   SystemService,
 } from '@bindings/git-client-mx/internal/services';
+import { MCPActions } from '@bindings/git-client-mx/internal/settings';
 import { CancellablePromise, Events, Window } from '@wailsio/runtime';
 
 import { toAppError } from './app-error';
@@ -63,6 +73,8 @@ export type {
   SyncProgress,
   TagInfo,
 } from '@bindings/git-client-mx/internal/services';
+export type { AuditEntry, ConfirmRequest, EndpointStatus, FileSelection, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
+export type { MCPActions } from '@bindings/git-client-mx/internal/settings';
 export {
   ChangeKind,
   ConflictKind,
@@ -331,6 +343,94 @@ export class Backend {
   onAskpassRequest(handler: (request: AskpassRequest) => void): () => void {
 
     return Events.On(AskpassRequestEvent, (event) => handler(event.data));
+  }
+
+  /** De stand van het MCP-endpoint. */
+  mcpStatus(): Promise<EndpointStatus> {
+
+    return call(() => EndpointService.Status());
+  }
+
+  /** Zet het MCP-endpoint aan of uit, op een poort. */
+  saveMcp(enabled: boolean, port: number): Promise<EndpointStatus> {
+
+    return call(() => EndpointService.Save(enabled, port));
+  }
+
+  /** Bewaart welke groepen acties een MCP-client mag vragen. */
+  saveMcpActions(actions: MCPActions): Promise<EndpointStatus> {
+
+    return call(() => EndpointService.SaveActions(actions));
+  }
+
+  /** Maakt een nieuw token; clients met het oude moeten opnieuw ingesteld worden. */
+  renewMcpToken(): Promise<EndpointStatus> {
+
+    return call(() => EndpointService.RenewToken());
+  }
+
+  /** Zet de configuratie voor een client op het klembord (claudeCode of claudeDesktop). */
+  copyMcpConfig(client: 'claudeCode' | 'claudeDesktop'): Promise<void> {
+
+    return call(() => EndpointService.CopyConfig(client));
+  }
+
+  /** De acties die MCP-clients vroegen, de nieuwste eerst. */
+  mcpAuditLog(): Promise<AuditEntry[]> {
+
+    return call(() => EndpointService.AuditLog());
+  }
+
+  /** Het antwoord op een bevestiging van een MCP-actie. */
+  answerMcp(id: string, approved: boolean): Promise<void> {
+
+    return call(() => EndpointService.Answer(id, approved));
+  }
+
+  /** Meldt wat de gebruiker ziet, voor de tools van het MCP-endpoint. */
+  reportGuiState(state: GuiState): Promise<void> {
+
+    return call(() => EndpointService.ReportState(state));
+  }
+
+  /**
+   * Roept `handler` aan als een MCP-client om bevestiging van een actie vraagt.
+   *
+   * @returns een functie die het luisteren stopt.
+   */
+  onMcpConfirm(handler: (request: ConfirmRequest) => void): () => void {
+
+    return Events.On(McpConfirm, (event) => handler(event.data));
+  }
+
+  /**
+   * Roept `handler` aan als een vraag niet meer beantwoord hoeft te worden (te laat, of de client ging weg).
+   *
+   * @returns een functie die het luisteren stopt.
+   */
+  onMcpConfirmClosed(handler: (id: string) => void): () => void {
+
+    return Events.On(McpConfirmClosed, (event) => handler(event.data));
+  }
+
+  /**
+   * Roept `handler` aan als een MCP-client de app iets wil laten tonen.
+   *
+   * @returns een functie die het luisteren stopt.
+   */
+  onMcpShow(handler: (request: ShowRequest) => void): () => void {
+
+    return Events.On(McpShow, (event) => handler(event.data));
+  }
+
+  /**
+   * Roept `handler` aan na elke aanroep van een MCP-tool.
+   *
+   * @returns een functie die het luisteren stopt.
+   */
+  onMcpActivity(handler: (call: LastCall) => void): () => void {
+
+    return Events.On(McpActivity, (event) => handler(event.data));
   }
 
   /** Toont de mapkiezer; `null` als de gebruiker annuleert. */
