@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { createFakeBackend, EMPTY_DIFF, FakeBackend, file, HEAD, provideFakeBackend, REPOSITORY, status } from '../../testing/fake-backend';
 import { AppError } from '../wails/app-error';
 import { ChangeKind, ConflictKind, DiffArea } from '../wails/backend';
+import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
 
@@ -51,7 +52,7 @@ describe('ChangesStore', () => {
     await open();
 
     expect(store.selection()).toEqual({ path: 'nieuw.txt', area: 'unstaged' });
-    expect(backend.diff).toHaveBeenLastCalledWith(ROOT, 'nieuw.txt', '', DiffArea.AreaUntracked);
+    expect(backend.diff).toHaveBeenLastCalledWith(ROOT, 'nieuw.txt', '', DiffArea.AreaUntracked, false);
     expect(store.diff()).toEqual(EMPTY_DIFF);
   });
 
@@ -61,7 +62,7 @@ describe('ChangesStore', () => {
     await open();
 
     expect(store.selection()).toEqual({ path: 'nieuw.txt', area: 'staged' });
-    expect(backend.diff).toHaveBeenLastCalledWith(ROOT, 'nieuw.txt', 'oud.txt', DiffArea.AreaStaged);
+    expect(backend.diff).toHaveBeenLastCalledWith(ROOT, 'nieuw.txt', 'oud.txt', DiffArea.AreaStaged, false);
   });
 
   it('volgt een bestand naar de andere lijst als het gestaged wordt', async () => {
@@ -138,5 +139,34 @@ describe('ChangesStore', () => {
 
     expect(store.selection()).toEqual({ path: 'c.txt', area: 'conflicted' });
     expect(backend.diff).not.toHaveBeenCalled();
+  });
+  it('laat witruimte weg als dat aan staat, en dan kan regels kiezen niet', async () => {
+    backend.status.mockResolvedValue(status([file('a.txt', { unstaged: ChangeKind.ChangeModified })]));
+    backend.diff.mockResolvedValue({ ...EMPTY_DIFF, hunks: [{ header: '@@ -1 +1 @@', oldStart: 1, oldLines: 1, newStart: 1, newLines: 1, lines: [] }] });
+
+    await open();
+    expect(store.linesSelectable()).toBe(true);
+
+    TestBed.inject(DiffPreferences).toggleWhitespace();
+    TestBed.tick();
+
+    await vi.waitFor(() => expect(backend.diff).toHaveBeenLastCalledWith(ROOT, 'a.txt', '', DiffArea.AreaUnstaged, true));
+    expect(store.linesSelectable()).toBe(false);
+
+    // De keuze wordt onthouden; niet laten doorwerken in andere tests.
+    TestBed.inject(DiffPreferences).toggleWhitespace();
+    TestBed.tick();
+    localStorage.removeItem('diff-ignore-whitespace');
+  });
+
+  it('haalt bij een gewijzigde afbeelding voor en na op', async () => {
+    backend.status.mockResolvedValue(status([file('logo.png', { unstaged: ChangeKind.ChangeModified })]));
+    backend.diff.mockResolvedValue({ ...EMPTY_DIFF, binary: true });
+    backend.images.mockResolvedValue({ before: 'data:image/png;base64,AA==', after: 'data:image/png;base64,AQ==', tooLarge: false });
+
+    await open();
+
+    await vi.waitFor(() => expect(store.images()?.after).toBe('data:image/png;base64,AQ=='));
+    expect(backend.images).toHaveBeenCalledWith(ROOT, 'logo.png', '', DiffArea.AreaUnstaged);
   });
 });

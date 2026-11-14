@@ -192,3 +192,31 @@ func isMarker(line []byte, c byte) bool {
 
 	return len(line) == 7 || line[7] == ' '
 }
+
+// ErrBlobTooLarge betekent dat een object groter is dan de aanroeper wil lezen.
+var ErrBlobTooLarge = errors.New("git: object too large")
+
+// BlobAt geeft de inhoud van spec (zoals "HEAD:pad", ":pad" of "<hash>:pad"), of nil als dat
+// object niet bestaat. Groter dan limit geeft ErrBlobTooLarge zonder het te lezen.
+func (r *Runner) BlobAt(ctx context.Context, root, spec string, limit int64) ([]byte, error) {
+	if strings.HasPrefix(spec, "-") {
+		return nil, ErrInvalidRevision
+	}
+
+	out, err := r.Read(ctx, root, "cat-file", "-s", spec)
+	if isExit(err, 128) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	size, err := strconv.ParseInt(strings.TrimSpace(string(out)), 10, 64)
+	if err != nil {
+		return nil, err
+	}
+	if size > limit {
+		return nil, ErrBlobTooLarge
+	}
+
+	return r.Read(ctx, root, "cat-file", "blob", spec)
+}

@@ -51,7 +51,7 @@ func TestStageAndUnstageLines(t *testing.T) {
 	e.commit("a.txt", "een\ntwee\ndrie\n")
 	e.write("a.txt", "EEN\ntwee\nDRIE\n")
 
-	diff, err := e.changes.Diff(ctx, e.root, "a.txt", "", AreaUnstaged)
+	diff, err := e.changes.Diff(ctx, e.root, "a.txt", "", AreaUnstaged, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func TestStageAndUnstageLines(t *testing.T) {
 		t.Errorf("index = %q", got)
 	}
 
-	staged, err := e.changes.Diff(ctx, e.root, "a.txt", "", AreaStaged)
+	staged, err := e.changes.Diff(ctx, e.root, "a.txt", "", AreaStaged, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestStageLinesWithStaleSelection(t *testing.T) {
 	e.commit("a.txt", "een\n")
 	e.write("a.txt", "twee\n")
 
-	diff, err := e.changes.Diff(ctx, e.root, "a.txt", "", AreaUnstaged)
+	diff, err := e.changes.Diff(ctx, e.root, "a.txt", "", AreaUnstaged, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func TestDiscardLinesTrashesACopyFirst(t *testing.T) {
 		trashed = string(content)
 	}
 
-	diff, err := e.changes.Diff(ctx, e.root, "a.txt", "", AreaUnstaged)
+	diff, err := e.changes.Diff(ctx, e.root, "a.txt", "", AreaUnstaged, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestDiscardAllLinesIsWholeFileDiscard(t *testing.T) {
 	e.commit("a.txt", "een\n")
 	e.write("a.txt", "twee\n")
 
-	diff, err := e.changes.Diff(ctx, e.root, "a.txt", "", AreaUnstaged)
+	diff, err := e.changes.Diff(ctx, e.root, "a.txt", "", AreaUnstaged, false)
 	if err != nil {
 		t.Fatal(err)
 	}

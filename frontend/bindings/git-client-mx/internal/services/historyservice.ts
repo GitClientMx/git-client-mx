@@ -35,11 +35,21 @@ export function Commit(root: string, hash: string): $CancellablePromise<$models.
 }
 
 /**
- * CommitDiff geeft de diff van één bestand in een commit, ten opzichte van de eerste ouder.
+ * CommitDiff geeft de diff van één bestand in een commit, ten opzichte van de eerste ouder; met
+ * ignoreWhitespace zonder verschillen in witruimte.
  */
-export function CommitDiff(root: string, hash: string, path: string, origPath: string): $CancellablePromise<$models.FileDiff> {
-    return $Call.ByID(1037781859, root, hash, path, origPath).then(($result: any) => {
+export function CommitDiff(root: string, hash: string, path: string, origPath: string, ignoreWhitespace: boolean): $CancellablePromise<$models.FileDiff> {
+    return $Call.ByID(1037781859, root, hash, path, origPath, ignoreWhitespace).then(($result: any) => {
         return $$createType2($result);
+    });
+}
+
+/**
+ * CommitImages geeft een afbeelding voor en na een commit (ten opzichte van de eerste ouder).
+ */
+export function CommitImages(root: string, hash: string, path: string, origPath: string): $CancellablePromise<$models.ImagePair> {
+    return $Call.ByID(3367027430, root, hash, path, origPath).then(($result: any) => {
+        return $$createType3($result);
     });
 }
 
@@ -49,7 +59,7 @@ export function CommitDiff(root: string, hash: string, path: string, origPath: s
  */
 export function Commits(root: string, query: $models.HistoryQuery, offset: number, limit: number): $CancellablePromise<$models.LogPage> {
     return $Call.ByID(2832909909, root, query, offset, limit).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
     });
 }
 
@@ -59,7 +69,7 @@ export function Commits(root: string, query: $models.HistoryQuery, offset: numbe
  */
 export function Log(root: string, query: $models.HistoryQuery, offset: number, limit: number): $CancellablePromise<$models.LogPage> {
     return $Call.ByID(181597865, root, query, offset, limit).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
     });
 }
 
@@ -67,4 +77,5 @@ export function Log(root: string, query: $models.HistoryQuery, offset: number, l
 const $$createType0 = $models.Blame.createFrom;
 const $$createType1 = $models.CommitDetails.createFrom;
 const $$createType2 = $models.FileDiff.createFrom;
-const $$createType3 = $models.LogPage.createFrom;
+const $$createType3 = $models.ImagePair.createFrom;
+const $$createType4 = $models.LogPage.createFrom;

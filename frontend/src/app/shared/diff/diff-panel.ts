@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output } from '@angular/core';
 
 import { AppError } from '../../core/wails/app-error';
-import { FileDiff } from '../../core/wails/backend';
+import { FileDiff, ImagePair } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { Icon } from '../ui/icon';
+import { DiffPreferences } from './diff-preferences';
 import { DiffMode, DiffViewer, HunkAction, LineToggle } from './diff-viewer';
+import { ImageDiff } from './image-diff';
 
 /**
  * De diff van één bestand met een kop erboven: het pad (met het oude pad bij een hernoeming),
@@ -17,7 +19,7 @@ import { DiffMode, DiffViewer, HunkAction, LineToggle } from './diff-viewer';
  */
 @Component({
   selector: 'app-diff-panel',
-  imports: [DiffViewer, Icon],
+  imports: [DiffViewer, ImageDiff, Icon],
   templateUrl: './diff-panel.html',
   styleUrl: './diff-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -30,6 +32,8 @@ export class DiffPanel {
   /** Waar de diff over gaat, zoals "Werkmap" of een korte hash. */
   readonly label = input('');
   readonly diff = input<FileDiff | null>(null);
+  /** Bij een gewijzigde afbeelding: voor en na, in plaats van de melding dat het binair is. */
+  readonly images = input<ImagePair | null>(null);
   readonly loading = input(false);
   readonly error = input<AppError | null>(null);
   /** Een melding in plaats van de diff, zoals bij een conflict. */
@@ -43,6 +47,8 @@ export class DiffPanel {
 
   readonly toggleLine = output<LineToggle>();
   readonly hunkAction = output<{ hunk: number; action: string }>();
+
+  protected readonly preferences = inject(DiffPreferences);
 
   /** Begint met de onthouden keuze; setMode past hem aan en onthoudt de nieuwe. */
   protected readonly mode = linkedSignal<DiffMode>(() => (read(this.storageKey()) === 'split' ? 'split' : 'unified'));

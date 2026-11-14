@@ -51,7 +51,7 @@ describe('ChangesPage', () => {
     const readme = root.querySelector<HTMLElement>('[data-path="README.md"]');
 
     readme?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
-    await vi.waitFor(() => expect(backend.diff).toHaveBeenLastCalledWith(REPOSITORY.root, 'README.md', '', 'staged'));
+    await vi.waitFor(() => expect(backend.diff).toHaveBeenLastCalledWith(REPOSITORY.root, 'README.md', '', 'staged', false));
   });
 
   it('staget met de knop in de regel', async () => {

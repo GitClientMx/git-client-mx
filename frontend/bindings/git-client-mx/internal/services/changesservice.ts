@@ -17,9 +17,12 @@ import * as $models from "./models.js";
 /**
  * Diff geeft de diff van path in het gegeven gebied. origPath hoort erbij voor een gestaged
  * hernoemd bestand.
+ * 
+ * Met ignoreWhitespace vallen verschillen in witruimte weg; zo'n diff is alleen om te lezen, niet
+ * om regels uit te stagen.
  */
-export function Diff(root: string, path: string, origPath: string, area: $models.DiffArea): $CancellablePromise<$models.FileDiff> {
-    return $Call.ByID(1328843803, root, path, origPath, area).then(($result: any) => {
+export function Diff(root: string, path: string, origPath: string, area: $models.DiffArea, ignoreWhitespace: boolean): $CancellablePromise<$models.FileDiff> {
+    return $Call.ByID(1328843803, root, path, origPath, area, ignoreWhitespace).then(($result: any) => {
         return $$createType0($result);
     });
 }
@@ -43,6 +46,15 @@ export function DiscardLines(root: string, path: string, selection: $models.Line
 }
 
 /**
+ * Images geeft een gewijzigde afbeelding voor en na, zoals Diff dat voor tekst doet.
+ */
+export function Images(root: string, path: string, origPath: string, area: $models.DiffArea): $CancellablePromise<$models.ImagePair> {
+    return $Call.ByID(2692832174, root, path, origPath, area).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
  * Stage zet de wijzigingen in paths in de index.
  */
 export function Stage(root: string, paths: string[]): $CancellablePromise<void> {
@@ -61,7 +73,7 @@ export function StageLines(root: string, path: string, selection: $models.LineSe
  */
 export function Status(root: string): $CancellablePromise<$models.Status> {
     return $Call.ByID(2329835158, root).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -82,4 +94,5 @@ export function UnstageLines(root: string, path: string, selection: $models.Line
 
 // Private type creation functions
 const $$createType0 = $models.FileDiff.createFrom;
-const $$createType1 = $models.Status.createFrom;
+const $$createType1 = $models.ImagePair.createFrom;
+const $$createType2 = $models.Status.createFrom;

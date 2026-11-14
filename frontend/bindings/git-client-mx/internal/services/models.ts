@@ -1079,6 +1079,39 @@ export class Hunk {
 }
 
 /**
+ * ImagePair is een afbeelding voor en na een wijziging, als data-URL; leeg als die kant er niet
+ * is. TooLarge: een van de twee is te groot om te tonen.
+ */
+export class ImagePair {
+    "before": string;
+    "after": string;
+    "tooLarge": boolean;
+
+    /** Creates a new ImagePair instance. */
+    constructor($$source: Partial<ImagePair> = {}) {
+        if (!("before" in $$source)) {
+            this["before"] = "";
+        }
+        if (!("after" in $$source)) {
+            this["after"] = "";
+        }
+        if (!("tooLarge" in $$source)) {
+            this["tooLarge"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ImagePair instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ImagePair {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ImagePair($$parsedSource as Partial<ImagePair>);
+    }
+}
+
+/**
  * LineKind is het soort regel in een hunk.
  */
 export enum LineKind {

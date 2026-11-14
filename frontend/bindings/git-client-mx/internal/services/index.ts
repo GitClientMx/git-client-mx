@@ -53,6 +53,7 @@ export {
     Head,
     HistoryQuery,
     Hunk,
+    ImagePair,
     LineKind,
     LineSelection,
     LogEntry,

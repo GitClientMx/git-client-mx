@@ -131,6 +131,17 @@ $gutter: $number-width * 2 + $check-width + $marker-width;
   background: var(--color-diff-deleted-bg);
 }
 
+// Wat er binnen een regel veranderde: een sterkere tint van dezelfde kleur.
+.is-added .diff__word {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--color-success) 32%, transparent);
+}
+
+.is-deleted .diff__word {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--color-danger) 32%, transparent);
+}
+
 // Een gekozen regel valt op met een rand links, zodat de kleur van de wijziging zichtbaar blijft.
 .is-selected {
   box-shadow: inset 3px 0 0 var(--color-accent);

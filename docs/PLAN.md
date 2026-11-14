@@ -24,6 +24,7 @@ vastloopt.
 | Claude in de merge-editor | Klaar (14 nov. 2026) |
 | Review door Claude | Klaar (14 nov. 2026) |
 | Bestandshistorie en blame | Klaar (14 nov. 2026) |
+| Betere diff | Klaar (14 nov. 2026) |
 | Na de MVP | Nog te kiezen |
 
 ## Genomen beslissingen
@@ -731,6 +732,24 @@ Opgeleverd:
   niet bij een verwijderd bestand). Vanuit Blame **Historie van dit bestand** en **Terug**.
 - Tests: 203 Go-tests en 202 Vitest-tests. In de servermodus doorgelopen: van Wijzigingen naar
   Blame (met een regel die nog niet gecommit is) en van daar naar de historie van het bestand.
+
+### Na M6: betere diff ✅
+
+Nummer 8 van [ROADMAP.md](ROADMAP.md).
+
+Opgeleverd:
+- **Woordniveau** (`shared/diff/word-diff.ts`): verwijderde en toegevoegde regels worden gekoppeld
+  zoals in de weergave naast elkaar, en per paar markeert een LCS op woorden, witruimte en
+  leestekens wat er binnen de regel veranderde, in een sterkere tint. Niet bij regels langer dan
+  500 tekens of met minder dan 30% gemeen: dan zegt het niets meer. Onder elkaar en naast elkaar.
+- **Witruimte negeren**: een knop in de kop van elke diff (onthouden, en overal tegelijk). De
+  backend geeft dan `--ignore-all-space` mee. Zo'n diff past niet meer als patch, dus losse regels
+  en hunks stagen kan dan niet; is alleen de witruimte veranderd, dan zegt de diff dat.
+- **Afbeeldingen**: bij een binaire png, jpg, gif, webp, avif, bmp, ico of svg staan voor en na
+  naast elkaar, op een geblokte achtergrond en met de afmetingen; als data-URL uit de backend
+  (`Images`, `CommitImages`), hooguit 8 MB per kant. Bij Wijzigingen en Historie.
+- Tests: 205 Go-tests en 209 Vitest-tests. In de servermodus doorgelopen: een gewijzigde PNG,
+  een regel met een andere waarde en andere inspringing, en dezelfde diff met witruimte negeren.
 
 ### Na de MVP
 Zie [ROADMAP.md](ROADMAP.md) voor de volgorde en de stand.

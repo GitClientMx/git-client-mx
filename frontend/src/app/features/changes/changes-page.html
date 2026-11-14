@@ -130,6 +130,7 @@
     [origPath]="diffTitle()?.origPath ?? ''"
     [label]="diffTitle()?.where ?? ''"
     [diff]="store.diff()"
+    [images]="store.images()"
     [loading]="store.diffLoading()"
     [error]="store.diffError()"
     [selectable]="store.linesSelectable()"

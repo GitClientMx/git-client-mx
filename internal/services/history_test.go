@@ -132,7 +132,7 @@ func TestCommitDetailsAndDiff(t *testing.T) {
 		t.Errorf("details = %+v", details)
 	}
 
-	diff, err := history.CommitDiff(ctx, e.root, merge.Hash, "f.txt", "")
+	diff, err := history.CommitDiff(ctx, e.root, merge.Hash, "f.txt", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestCommitDetailsAndDiff(t *testing.T) {
 
 	_, err = history.Commit(ctx, e.root, "--output=x")
 	assertCode(t, err, CodeInvalidArgument)
-	_, err = history.CommitDiff(ctx, e.root, merge.Hash, "../buiten", "")
+	_, err = history.CommitDiff(ctx, e.root, merge.Hash, "../buiten", "", false)
 	assertCode(t, err, CodeInvalidArgument)
 }
 

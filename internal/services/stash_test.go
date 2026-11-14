@@ -35,11 +35,11 @@ func TestStashServiceRoundTrip(t *testing.T) {
 		t.Fatalf("Files = %+v", files)
 	}
 
-	diff, err := e.stashes.Diff(ctx, e.root, stash.Hash, "nieuw.txt", "", true)
+	diff, err := e.stashes.Diff(ctx, e.root, stash.Hash, "nieuw.txt", "", true, false)
 	if err != nil || len(diff.Hunks) != 1 {
 		t.Fatalf("Diff(untracked) = %+v, %v", diff, err)
 	}
-	diff, err = e.stashes.Diff(ctx, e.root, stash.Hash, "a.txt", "", false)
+	diff, err = e.stashes.Diff(ctx, e.root, stash.Hash, "a.txt", "", false, false)
 	if err != nil || len(diff.Hunks) != 1 {
 		t.Fatalf("Diff(tracked) = %+v, %v", diff, err)
 	}

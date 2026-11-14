@@ -403,6 +403,8 @@ export function createFakeBackend(): FakeBackend {
     saveConflict: vi.fn<Backend['saveConflict']>().mockResolvedValue(undefined),
     markResolved: vi.fn<Backend['markResolved']>().mockResolvedValue(undefined),
     diff: vi.fn<Backend['diff']>().mockResolvedValue(EMPTY_DIFF),
+    images: vi.fn<Backend['images']>().mockResolvedValue({ before: '', after: '', tooLarge: false }),
+    commitImages: vi.fn<Backend['commitImages']>().mockResolvedValue({ before: '', after: '', tooLarge: false }),
     commit: vi.fn<Backend['commit']>().mockResolvedValue(HEAD),
     lastCommitMessage: vi.fn<Backend['lastCommitMessage']>().mockResolvedValue(''),
     log: vi.fn<Backend['log']>().mockResolvedValue({ entries: [], hasMore: false, graph: true }),

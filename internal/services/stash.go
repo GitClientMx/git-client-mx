@@ -109,8 +109,9 @@ func (s *StashService) Files(ctx context.Context, root, hash string) ([]StashFil
 	return files, nil
 }
 
-// Diff geeft de diff van één bestand in een stash; met untracked van een niet-gevolgd bestand.
-func (s *StashService) Diff(ctx context.Context, root, hash, path, origPath string, untracked bool) (FileDiff, error) {
+// Diff geeft de diff van één bestand in een stash; met untracked van een niet-gevolgd bestand, en
+// met ignoreWhitespace zonder verschillen in witruimte.
+func (s *StashService) Diff(ctx context.Context, root, hash, path, origPath string, untracked, ignoreWhitespace bool) (FileDiff, error) {
 	if err := s.workspace.require(root); err != nil {
 		return FileDiff{}, err
 	}
@@ -136,7 +137,7 @@ func (s *StashService) Diff(ctx context.Context, root, hash, path, origPath stri
 		}
 		diff, err = runner.CommitDiff(ctx, root, untrackedCommit, nil, path, "")
 	} else {
-		diff, err = runner.CommitDiff(ctx, root, hash, []string{head}, path, origPath)
+		diff, err = runner.CommitDiffWith(ctx, root, hash, []string{head}, path, origPath, git.DiffOptions{IgnoreWhitespace: ignoreWhitespace})
 	}
 	if err != nil {
 		return FileDiff{}, toError(err)

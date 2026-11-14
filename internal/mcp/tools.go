@@ -566,7 +566,7 @@ func (t *Tools) getDiff(ctx context.Context, c call) (any, error) {
 		if index < 0 {
 			return nil, toolError(fmt.Sprintf("Commit %s does not change %s; see get_commit for its files.", shortHash(details.Hash), in.Path))
 		}
-		diff, err := t.services.History.CommitDiff(ctx, c.root, details.Hash, in.Path, details.Files[index].OrigPath)
+		diff, err := t.services.History.CommitDiff(ctx, c.root, details.Hash, in.Path, details.Files[index].OrigPath, false)
 		if err != nil {
 			return nil, err
 		}
@@ -597,7 +597,7 @@ func (t *Tools) getDiff(ctx context.Context, c call) (any, error) {
 		area = services.AreaUntracked
 	}
 
-	diff, err := t.services.Changes.Diff(ctx, c.root, in.Path, origPath, area)
+	diff, err := t.services.Changes.Diff(ctx, c.root, in.Path, origPath, area, false)
 	if err != nil {
 		return nil, err
 	}

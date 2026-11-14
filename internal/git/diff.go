@@ -62,9 +62,30 @@ type FileDiff struct {
 // externe diff-tool of textconv, en altijd de prefixen a/ en b/.
 var diffArgs = []string{"--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", "--find-renames"}
 
+// DiffOptions zijn keuzes voor een diff om te bekijken.
+type DiffOptions struct {
+	// IgnoreWhitespace laat verschillen in witruimte weg (-w). Zo'n diff is alleen om te lezen:
+	// als patch past hij niet meer op het bestand.
+	IgnoreWhitespace bool
+}
+
+func (o DiffOptions) args() []string {
+	args := append([]string(nil), diffArgs...)
+	if o.IgnoreWhitespace {
+		args = append(args, "--ignore-all-space")
+	}
+
+	return args
+}
+
 // DiffWorktree geeft de ongestagede wijzigingen in path: werkmap tegenover index.
 func (r *Runner) DiffWorktree(ctx context.Context, root, path string) (FileDiff, error) {
-	args := append([]string{"diff"}, diffArgs...)
+	return r.DiffWorktreeWith(ctx, root, path, DiffOptions{})
+}
+
+// DiffWorktreeWith is DiffWorktree met opties.
+func (r *Runner) DiffWorktreeWith(ctx context.Context, root, path string, opts DiffOptions) (FileDiff, error) {
+	args := append([]string{"diff"}, opts.args()...)
 
 	return r.diffOne(ctx, root, append(args, "--", path), false)
 }
@@ -72,7 +93,12 @@ func (r *Runner) DiffWorktree(ctx context.Context, root, path string) (FileDiff,
 // DiffIndex geeft de gestagede wijzigingen in path: index tegenover HEAD. Bij een hernoemd
 // bestand hoort origPath erbij, anders ziet git een verwijdering en een nieuw bestand.
 func (r *Runner) DiffIndex(ctx context.Context, root, path, origPath string) (FileDiff, error) {
-	args := append([]string{"diff", "--cached"}, diffArgs...)
+	return r.DiffIndexWith(ctx, root, path, origPath, DiffOptions{})
+}
+
+// DiffIndexWith is DiffIndex met opties.
+func (r *Runner) DiffIndexWith(ctx context.Context, root, path, origPath string, opts DiffOptions) (FileDiff, error) {
+	args := append([]string{"diff", "--cached"}, opts.args()...)
 	args = append(args, "--", path)
 	if origPath != "" {
 		args = append(args, origPath)

@@ -1,8 +1,9 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, CommitDetails, CommitFile, FileDiff, HistoryQuery, LogEntry, LogPage } from '../wails/backend';
+import { Backend, CommitDetails, CommitFile, FileDiff, ImagePair, HistoryQuery, LogEntry, LogPage } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
+import { DiffPreferences, isImagePath } from '../../shared/diff/diff-preferences';
 
 /** Hoeveel commits er per keer geladen worden. */
 export const PAGE_SIZE = 300;
@@ -33,6 +34,8 @@ export class HistoryStore {
   private readonly detailsErrorState = signal<AppError | null>(null);
   private readonly selectedFileState = signal<CommitFile | null>(null);
   private readonly diffState = signal<FileDiff | null>(null);
+  private readonly imagesState = signal<ImagePair | null>(null);
+  private readonly preferences = inject(DiffPreferences);
   private readonly diffLoadingState = signal(false);
   private readonly diffErrorState = signal<AppError | null>(null);
 
@@ -56,6 +59,8 @@ export class HistoryStore {
   readonly detailsError = this.detailsErrorState.asReadonly();
   readonly selectedFile = this.selectedFileState.asReadonly();
   readonly diff = this.diffState.asReadonly();
+  /** Bij een gewijzigde afbeelding: voor en na. */
+  readonly images = this.imagesState.asReadonly();
   readonly diffLoading = this.diffLoadingState.asReadonly();
   readonly diffError = this.diffErrorState.asReadonly();
 
@@ -69,6 +74,12 @@ export class HistoryStore {
   });
 
   constructor() {
+
+    // Witruimte negeren aan of uit: de diff opnieuw.
+    effect(() => {
+      this.preferences.ignoreWhitespace();
+      untracked(() => void this.loadDiff());
+    });
 
     // Alleen bij een andere repository opnieuw beginnen. De eerste keer dat dit effect draait,
     // is de root nog dezelfde als bij het maken van de store; een reset zou dan het laden afbreken
@@ -290,15 +301,18 @@ export class HistoryStore {
     this.diffLoadingState.set(true);
 
     try {
-      const diff = await this.backend.commitDiff(root, hash, file.path, file.origPath);
+      const diff = await this.backend.commitDiff(root, hash, file.path, file.origPath, this.preferences.ignoreWhitespace());
+      const images = diff.binary && isImagePath(file.path) ? await this.backend.commitImages(root, hash, file.path, file.origPath).catch(() => null) : null;
 
       if (request === this.diffRequest) {
         this.diffState.set(diff);
+        this.imagesState.set(images);
         this.diffErrorState.set(null);
       }
     } catch (error) {
       if (request === this.diffRequest) {
         this.diffState.set(null);
+        this.imagesState.set(null);
         this.diffErrorState.set(toAppError(error));
       }
     } finally {

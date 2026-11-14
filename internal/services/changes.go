@@ -255,7 +255,10 @@ func (s *ChangesService) Discard(ctx context.Context, root string, paths []strin
 
 // Diff geeft de diff van path in het gegeven gebied. origPath hoort erbij voor een gestaged
 // hernoemd bestand.
-func (s *ChangesService) Diff(ctx context.Context, root, path, origPath string, area DiffArea) (FileDiff, error) {
+//
+// Met ignoreWhitespace vallen verschillen in witruimte weg; zo'n diff is alleen om te lezen, niet
+// om regels uit te stagen.
+func (s *ChangesService) Diff(ctx context.Context, root, path, origPath string, area DiffArea, ignoreWhitespace bool) (FileDiff, error) {
 	if err := s.check(root, []string{path}); err != nil {
 		return FileDiff{}, err
 	}
@@ -269,11 +272,12 @@ func (s *ChangesService) Diff(ctx context.Context, root, path, origPath string, 
 		diff git.FileDiff
 		err  error
 	)
+	opts := git.DiffOptions{IgnoreWhitespace: ignoreWhitespace}
 	switch area {
 	case AreaStaged:
-		diff, err = s.workspace.git.DiffIndex(ctx, root, path, origPath)
+		diff, err = s.workspace.git.DiffIndexWith(ctx, root, path, origPath, opts)
 	case AreaUnstaged:
-		diff, err = s.workspace.git.DiffWorktree(ctx, root, path)
+		diff, err = s.workspace.git.DiffWorktreeWith(ctx, root, path, opts)
 	case AreaUntracked:
 		diff, err = s.workspace.git.DiffUntracked(ctx, root, path)
 	default:

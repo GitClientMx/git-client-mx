@@ -247,7 +247,7 @@ func TestDiff(t *testing.T) {
 	env.write("a.txt", "twee\n")
 	env.write("nieuw.txt", "nieuw\n")
 
-	unstaged, err := env.changes.Diff(ctx, env.root, "a.txt", "", AreaUnstaged)
+	unstaged, err := env.changes.Diff(ctx, env.root, "a.txt", "", AreaUnstaged, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,7 +255,7 @@ func TestDiff(t *testing.T) {
 		t.Errorf("unstaged = %+v", unstaged)
 	}
 
-	untracked, err := env.changes.Diff(ctx, env.root, "nieuw.txt", "", AreaUntracked)
+	untracked, err := env.changes.Diff(ctx, env.root, "nieuw.txt", "", AreaUntracked, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +263,7 @@ func TestDiff(t *testing.T) {
 		t.Errorf("untracked = %+v", untracked)
 	}
 
-	staged, err := env.changes.Diff(ctx, env.root, "a.txt", "", AreaStaged)
+	staged, err := env.changes.Diff(ctx, env.root, "a.txt", "", AreaStaged, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,9 +271,9 @@ func TestDiff(t *testing.T) {
 		t.Errorf("staged hoort leeg (maar geen nil) te zijn: %+v", staged)
 	}
 
-	_, err = env.changes.Diff(ctx, env.root, "a.txt", "", "onzin")
+	_, err = env.changes.Diff(ctx, env.root, "a.txt", "", "onzin", false)
 	assertCode(t, err, CodeInvalidArgument)
-	_, err = env.changes.Diff(ctx, env.root, "a.txt", "../oud.txt", AreaStaged)
+	_, err = env.changes.Diff(ctx, env.root, "a.txt", "../oud.txt", AreaStaged, false)
 	assertCode(t, err, CodeInvalidArgument)
 }
 
@@ -307,6 +307,20 @@ func TestCommit(t *testing.T) {
 	}
 	if amended.Commit == head.Commit {
 		t.Error("amend hoort een nieuwe commit te geven")
+	}
+}
+
+func TestDiffIgnoringWhitespace(t *testing.T) {
+	env := openRepo(t)
+	ctx := context.Background()
+	env.commit("a.txt", "if x {\n\treturn\n}\n")
+	env.write("a.txt", "if x {\n        return\n}\n")
+
+	if diff, err := env.changes.Diff(ctx, env.root, "a.txt", "", AreaUnstaged, false); err != nil || len(diff.Hunks) != 1 {
+		t.Fatalf("Diff = %+v, %v", diff, err)
+	}
+	if diff, err := env.changes.Diff(ctx, env.root, "a.txt", "", AreaUnstaged, true); err != nil || len(diff.Hunks) != 0 {
+		t.Errorf("Diff(ignore whitespace) = %+v, %v; want no hunks", diff, err)
 	}
 }
 

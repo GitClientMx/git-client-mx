@@ -284,8 +284,9 @@ func (s *HistoryService) Commit(ctx context.Context, root, hash string) (CommitD
 	return result, nil
 }
 
-// CommitDiff geeft de diff van één bestand in een commit, ten opzichte van de eerste ouder.
-func (s *HistoryService) CommitDiff(ctx context.Context, root, hash, path, origPath string) (FileDiff, error) {
+// CommitDiff geeft de diff van één bestand in een commit, ten opzichte van de eerste ouder; met
+// ignoreWhitespace zonder verschillen in witruimte.
+func (s *HistoryService) CommitDiff(ctx context.Context, root, hash, path, origPath string, ignoreWhitespace bool) (FileDiff, error) {
 	if err := s.workspace.require(root); err != nil {
 		return FileDiff{}, err
 	}
@@ -303,7 +304,7 @@ func (s *HistoryService) CommitDiff(ctx context.Context, root, hash, path, origP
 		return FileDiff{}, toError(err)
 	}
 
-	diff, err := s.workspace.git.CommitDiff(ctx, root, hash, parents, path, origPath)
+	diff, err := s.workspace.git.CommitDiffWith(ctx, root, hash, parents, path, origPath, git.DiffOptions{IgnoreWhitespace: ignoreWhitespace})
 	if err != nil {
 		return FileDiff{}, toError(err)
 	}

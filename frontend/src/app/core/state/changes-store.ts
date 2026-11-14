@@ -2,8 +2,9 @@ import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } f
 
 import { changedLinesBetween, changedLinesOfHunk } from '../../shared/diff/diff-rows';
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, ChangeKind, ConflictKind, DiffArea, FileDiff, FileStatus, Head, LineSelection, Status } from '../wails/backend';
+import { Backend, ChangeKind, ConflictKind, DiffArea, FileDiff, ImagePair, FileStatus, Head, LineSelection, Status } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
+import { DiffPreferences, isImagePath } from '../../shared/diff/diff-preferences';
 
 /** Wat er met gekozen regels kan. */
 export type LineAction = 'stage' | 'unstage' | 'discard';
@@ -37,6 +38,8 @@ export class ChangesStore {
   private readonly busyState = signal(false);
   private readonly selectionState = signal<Selection | null>(null);
   private readonly diffState = signal<FileDiff | null>(null);
+  private readonly imagesState = signal<ImagePair | null>(null);
+  private readonly preferences = inject(DiffPreferences);
   private readonly diffLoadingState = signal(false);
   private readonly diffErrorState = signal<AppError | null>(null);
   private readonly linesState = signal<ReadonlySet<string>>(new Set());
@@ -61,6 +64,8 @@ export class ChangesStore {
   readonly busy = this.busyState.asReadonly();
   readonly selection = this.selectionState.asReadonly();
   readonly diff = this.diffState.asReadonly();
+  /** Bij een gewijzigde afbeelding: voor en na. */
+  readonly images = this.imagesState.asReadonly();
   readonly diffLoading = this.diffLoadingState.asReadonly();
   readonly diffError = this.diffErrorState.asReadonly();
   /** Gekozen regels in de getoonde diff, als "hunk:regel". */
@@ -68,7 +73,8 @@ export class ChangesStore {
 
   /**
    * Of regels kiezen kan in de getoonde diff. Niet bij een conflict, een binair of te groot
-   * bestand, en niet bij een gestagede hernoeming (die diff gaat over twee paden).
+   * bestand, niet bij een gestagede hernoeming (die diff gaat over twee paden), en niet als
+   * witruimte genegeerd wordt (die diff past niet als patch).
    */
   readonly linesSelectable = computed(() => {
     const selection = this.selectionState();
@@ -79,7 +85,7 @@ export class ChangesStore {
       return false;
     }
 
-    if (diff.binary || diff.tooLarge || diff.hunks.length === 0) {
+    if (diff.binary || diff.tooLarge || diff.hunks.length === 0 || this.preferences.ignoreWhitespace()) {
       return false;
     }
 
@@ -103,6 +109,12 @@ export class ChangesStore {
   private readonly files = computed(() => this.statusState()?.files ?? []);
 
   constructor() {
+
+    // Witruimte negeren aan of uit: de diff opnieuw.
+    effect(() => {
+      this.preferences.ignoreWhitespace();
+      untracked(() => void this.loadDiff());
+    });
 
     effect(() => {
       const root = this.root();
@@ -369,7 +381,10 @@ export class ChangesStore {
     this.diffLoadingState.set(true);
 
     try {
-      const diff = await this.backend.diff(root, file.path, selection.area === 'staged' ? file.origPath : '', diffArea(file, selection.area));
+      const origPath = selection.area === 'staged' ? file.origPath : '';
+      const area = diffArea(file, selection.area);
+      const diff = await this.backend.diff(root, file.path, origPath, area, this.preferences.ignoreWhitespace());
+      const images = diff.binary && isImagePath(file.path) ? await this.backend.images(root, file.path, origPath, area).catch(() => null) : null;
 
       if (request === this.diffRequest) {
         // Een verversing (focus, repo:changed) mag de gekozen regels niet weggooien zolang ze nog
@@ -379,12 +394,14 @@ export class ChangesStore {
         }
 
         this.diffState.set(diff);
+        this.imagesState.set(images);
         this.diffErrorState.set(null);
       }
     } catch (error) {
       if (request === this.diffRequest) {
         this.clearLines();
         this.diffState.set(null);
+        this.imagesState.set(null);
         this.diffErrorState.set(toAppError(error));
       }
     } finally {

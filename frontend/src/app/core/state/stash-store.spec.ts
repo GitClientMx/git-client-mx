@@ -26,10 +26,10 @@ describe('StashStore', () => {
     expect(store.selected()?.hash).toBe('c'.repeat(40));
 
     await vi.waitFor(() => expect(store.selectedFile()).toEqual(STASH_FILES[0]));
-    expect(backend.stashDiff).toHaveBeenCalledWith(REPOSITORY.root, 'c'.repeat(40), 'a.txt', '', false);
+    expect(backend.stashDiff).toHaveBeenCalledWith(REPOSITORY.root, 'c'.repeat(40), 'a.txt', '', false, false);
 
     store.selectFile(STASH_FILES[1]);
-    expect(backend.stashDiff).toHaveBeenLastCalledWith(REPOSITORY.root, 'c'.repeat(40), 'nieuw.txt', '', true);
+    expect(backend.stashDiff).toHaveBeenLastCalledWith(REPOSITORY.root, 'c'.repeat(40), 'nieuw.txt', '', true, false);
   });
 
   it('noemt een stash naar zijn bericht, of anders naar de branch', () => {

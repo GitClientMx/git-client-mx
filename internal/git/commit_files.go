@@ -36,12 +36,17 @@ func (r *Runner) CommitFiles(ctx context.Context, root, hash string, parents []s
 
 // CommitDiff geeft de diff van één bestand in commit hash, ten opzichte van de eerste ouder.
 func (r *Runner) CommitDiff(ctx context.Context, root, hash string, parents []string, path, origPath string) (FileDiff, error) {
+	return r.CommitDiffWith(ctx, root, hash, parents, path, origPath, DiffOptions{})
+}
+
+// CommitDiffWith is CommitDiff met opties.
+func (r *Runner) CommitDiffWith(ctx context.Context, root, hash string, parents []string, path, origPath string, opts DiffOptions) (FileDiff, error) {
 	options, revisions, err := commitRange(hash, parents)
 	if err != nil {
 		return FileDiff{}, err
 	}
 
-	args := append([]string{"diff-tree", "-p", "-r", "--no-commit-id"}, diffArgs...)
+	args := append([]string{"diff-tree", "-p", "-r", "--no-commit-id"}, opts.args()...)
 	args = append(args, options...)
 	args = append(args, "--end-of-options")
 	args = append(args, revisions...)

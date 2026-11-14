@@ -23,10 +23,11 @@ export function Apply(root: string, index: number, hash: string, pop: boolean): 
 }
 
 /**
- * Diff geeft de diff van één bestand in een stash; met untracked van een niet-gevolgd bestand.
+ * Diff geeft de diff van één bestand in een stash; met untracked van een niet-gevolgd bestand, en
+ * met ignoreWhitespace zonder verschillen in witruimte.
  */
-export function Diff(root: string, hash: string, path: string, origPath: string, untracked: boolean): $CancellablePromise<$models.FileDiff> {
-    return $Call.ByID(2392940251, root, hash, path, origPath, untracked).then(($result: any) => {
+export function Diff(root: string, hash: string, path: string, origPath: string, untracked: boolean, ignoreWhitespace: boolean): $CancellablePromise<$models.FileDiff> {
+    return $Call.ByID(2392940251, root, hash, path, origPath, untracked, ignoreWhitespace).then(($result: any) => {
         return $$createType0($result);
     });
 }

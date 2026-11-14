@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { FileDiff, LineKind } from '../../core/wails/backend';
 import { ViewportSize } from '../ui/viewport-size';
 import { DiffRow, lineKey, longestLine, splitRows, unifiedRows } from './diff-rows';
+import { Segment, lineSegments } from './word-diff';
 
 /** Onder elkaar of naast elkaar. */
 export type DiffMode = 'unified' | 'split';
@@ -60,6 +61,8 @@ export class DiffViewer {
 
   protected readonly rows = computed<DiffRow[]>(() => (this.mode() === 'split' ? splitRows(this.diff()) : unifiedRows(this.diff())));
   protected readonly columns = computed(() => Math.max(longestLine(this.diff()), 20));
+  /** Wat er binnen gekoppelde regels veranderde, per regel. */
+  private readonly segments = computed(() => lineSegments(this.diff()));
 
   protected trackRow(index: number): number {
 
@@ -113,5 +116,10 @@ export class DiffViewer {
       event.preventDefault();
       this.toggleLine.emit({ key, extend: event.shiftKey });
     }
+  }
+  /** De stukken van een regel voor de markering per woord, of `null`. */
+  protected wordsOf(hunk: number, line: number): Segment[] | null {
+
+    return this.segments().get(lineKey(hunk, line)) ?? null;
   }
 }

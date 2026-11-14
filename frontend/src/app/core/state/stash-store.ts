@@ -4,6 +4,7 @@ import { AppError, toAppError } from '../wails/app-error';
 import { Backend, FileDiff, OperationKind, Stash, StashFile } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
+import { DiffPreferences } from '../../shared/diff/diff-preferences';
 
 /** Hoe een actie afliep die na het opbergen opnieuw geprobeerd wordt. */
 export type RetryOutcome = 'done' | 'conflict' | 'failed';
@@ -42,6 +43,7 @@ export class StashStore {
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
   private readonly changes = inject(ChangesStore);
+  private readonly preferences = inject(DiffPreferences);
 
   private readonly listState = signal<Stash[] | null>(null);
   private readonly errorState = signal<AppError | null>(null);
@@ -86,6 +88,18 @@ export class StashStore {
   readonly operationRunning = computed(() => (this.changes.status()?.operation.kind ?? OperationKind.OperationNone) !== OperationKind.OperationNone);
 
   constructor() {
+
+    // Witruimte negeren aan of uit: de diff opnieuw.
+    effect(() => {
+      this.preferences.ignoreWhitespace();
+      untracked(() => {
+        const file = this.selectedFileState();
+
+        if (file !== null) {
+          this.selectFile(file);
+        }
+      });
+    });
 
     let lastRoot = untracked(this.root);
 
@@ -201,7 +215,7 @@ export class StashStore {
       return;
     }
 
-    this.backend.stashDiff(root, hash, file.path, file.origPath, file.untracked).then(
+    this.backend.stashDiff(root, hash, file.path, file.origPath, file.untracked, this.preferences.ignoreWhitespace()).then(
       (diff) => {
         if (request === this.detailRequest && this.selectedFileState() === file) {
           this.diffState.set(diff);

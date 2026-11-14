@@ -39,6 +39,7 @@ import {
   Head,
   HistoryQuery,
   HistoryService,
+  ImagePair,
   LineSelection,
   LogPage,
   OperationService,
@@ -83,6 +84,7 @@ export type {
   Head,
   HistoryQuery,
   Hunk,
+  ImagePair,
   LineSelection,
   LogEntry,
   LogPage,
@@ -217,10 +219,16 @@ export class Backend {
     return call(() => ChangesService.Discard(root, paths));
   }
 
-  /** De diff van één bestand. */
-  diff(root: string, path: string, origPath: string, area: DiffArea): Promise<FileDiff> {
+  /** De diff van één bestand; met ignoreWhitespace zonder verschillen in witruimte. */
+  diff(root: string, path: string, origPath: string, area: DiffArea, ignoreWhitespace = false): Promise<FileDiff> {
 
-    return call(() => ChangesService.Diff(root, path, origPath, area));
+    return call(() => ChangesService.Diff(root, path, origPath, area, ignoreWhitespace));
+  }
+
+  /** Een gewijzigde afbeelding voor en na, als data-URL. */
+  images(root: string, path: string, origPath: string, area: DiffArea): Promise<ImagePair> {
+
+    return call(() => ChangesService.Images(root, path, origPath, area));
   }
 
   /** Maakt een commit (of past de laatste aan) en geeft de nieuwe HEAD. */
@@ -248,9 +256,15 @@ export class Backend {
   }
 
   /** De diff van één bestand in een commit, ten opzichte van de eerste ouder. */
-  commitDiff(root: string, hash: string, path: string, origPath: string): Promise<FileDiff> {
+  commitDiff(root: string, hash: string, path: string, origPath: string, ignoreWhitespace = false): Promise<FileDiff> {
 
-    return call(() => HistoryService.CommitDiff(root, hash, path, origPath));
+    return call(() => HistoryService.CommitDiff(root, hash, path, origPath, ignoreWhitespace));
+  }
+
+  /** Een afbeelding voor en na een commit, als data-URL. */
+  commitImages(root: string, hash: string, path: string, origPath: string): Promise<ImagePair> {
+
+    return call(() => HistoryService.CommitImages(root, hash, path, origPath));
   }
 
   /** Per regel wie hem het laatst veranderde: op commit rev, of met een lege rev in de werkmap. */
@@ -386,9 +400,9 @@ export class Backend {
   }
 
   /** De diff van één bestand in een stash; met untracked van een niet-gevolgd bestand. */
-  stashDiff(root: string, hash: string, path: string, origPath: string, untracked: boolean): Promise<FileDiff> {
+  stashDiff(root: string, hash: string, path: string, origPath: string, untracked: boolean, ignoreWhitespace = false): Promise<FileDiff> {
 
-    return call(() => StashService.Diff(root, hash, path, origPath, untracked));
+    return call(() => StashService.Diff(root, hash, path, origPath, untracked, ignoreWhitespace));
   }
 
   /** Bergt de lokale wijzigingen op, met untracked ook de niet-gevolgde bestanden. */

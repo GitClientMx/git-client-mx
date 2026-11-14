@@ -114,7 +114,7 @@ describe('HistoryStore', () => {
 
     expect(store.details()?.hash).toBe('a');
     expect(store.selectedFile()?.path).toBe('src/x.ts');
-    await vi.waitFor(() => expect(backend.commitDiff).toHaveBeenCalledWith(ROOT, 'a', 'src/x.ts', ''));
+    await vi.waitFor(() => expect(backend.commitDiff).toHaveBeenCalledWith(ROOT, 'a', 'src/x.ts', '', false));
   });
 
   it('bewaart de fout als de log niet geladen kan worden', async () => {

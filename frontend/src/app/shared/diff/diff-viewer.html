@@ -25,7 +25,12 @@
             </span>
           }
           <span class="diff__marker">{{ marker(row.kind) }}</span>
-          <span class="diff__content selectable">{{ row.content }}</span>
+          <!-- Op één regel: witruimte tussen de stukken zou zichtbaar worden. -->
+          @if (wordsOf(row.hunk, row.line); as words) {
+            <span class="diff__content selectable">@for (word of words; track $index) {<span [class.diff__word]="word.changed">{{ word.text }}</span>}</span>
+          } @else {
+            <span class="diff__content selectable">{{ row.content }}</span>
+          }
           @if (row.noNewline) {
             <span class="diff__eof" title="Geen regeleinde aan het eind van het bestand">⊘</span>
           }
@@ -44,7 +49,11 @@
                   <span class="diff__number">{{ cell.number || '' }}</span>
                 }
                 <span class="diff__marker">{{ marker(cell.kind) }}</span>
-                <span class="diff__content selectable">{{ cell.content }}</span>
+                @if (wordsOf(cell.hunk, cell.line); as words) {
+                  <span class="diff__content selectable">@for (word of words; track $index) {<span [class.diff__word]="word.changed">{{ word.text }}</span>}</span>
+                } @else {
+                  <span class="diff__content selectable">{{ cell.content }}</span>
+                }
                 @if (cell.noNewline) {
                   <span class="diff__eof" title="Geen regeleinde aan het eind van het bestand">⊘</span>
                 }
