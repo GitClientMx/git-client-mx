@@ -23,6 +23,7 @@ vastloopt.
 | Commitbericht van Claude | Klaar (14 nov. 2026) |
 | Claude in de merge-editor | Klaar (14 nov. 2026) |
 | Review door Claude | Klaar (14 nov. 2026) |
+| Bestandshistorie en blame | Klaar (14 nov. 2026) |
 | Na de MVP | Nog te kiezen |
 
 ## Genomen beslissingen
@@ -712,6 +713,24 @@ Opgeleverd:
   verandert niets en houdt het committen niet tegen.
 - Tests: 200 Go-tests en 199 Vitest-tests. Het commitpaneel met de twee knoppen en de dialoog
   met een nagebootste review zijn in de servermodus bekeken; een echte review niet (geen sleutel).
+
+### Na M6: bestandshistorie en blame ✅
+
+Nummer 7 van [ROADMAP.md](ROADMAP.md).
+
+Opgeleverd:
+- **Bestandshistorie**: het padfilter van Historie, en is het pad één bestand in HEAD, dan met
+  `--follow`, zodat de commits van voor een hernoeming meekomen.
+- **Blame** (`git blame --porcelain`): per regel de commit die hem het laatst veranderde, op een
+  commit of in de werkmap (regels die nog niet gecommit zijn, staan apart). Een eigen weergave met
+  virtual scroll; hash, auteur en datum alleen bij de eerste regel van een reeks, en een klik
+  daarop opent die commit in Historie. Een binair bestand of een bestand met meer dan 50.000
+  regels geeft een nette melding.
+- Knoppen **Historie** en **Blame** in de kop van het diffpaneel: bij Wijzigingen voor een bestand
+  dat er in HEAD al was, bij Historie voor het bestand in de gekozen commit (Blame op die commit,
+  niet bij een verwijderd bestand). Vanuit Blame **Historie van dit bestand** en **Terug**.
+- Tests: 203 Go-tests en 202 Vitest-tests. In de servermodus doorgelopen: van Wijzigingen naar
+  Blame (met een regel die nog niet gecommit is) en van daar naar de historie van het bestand.
 
 ### Na de MVP
 Zie [ROADMAP.md](ROADMAP.md) voor de volgorde en de stand.

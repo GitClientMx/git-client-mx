@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 
 import { repositoryOpen } from './core/state/repository-open.guard';
+import { BlamePage } from './features/blame/blame-page';
 import { BranchesPage } from './features/branches/branches-page';
 import { ChangesPage } from './features/changes/changes-page';
 import { HistoryPage } from './features/history/history-page';
@@ -15,6 +16,7 @@ export const routes: Routes = [
   { path: 'history', component: HistoryPage, canActivate: [repositoryOpen] },
   { path: 'branches', component: BranchesPage, canActivate: [repositoryOpen] },
   { path: 'stashes', component: StashesPage, canActivate: [repositoryOpen] },
+  { path: 'blame', component: BlamePage, canActivate: [repositoryOpen] },
   { path: 'settings', component: SettingsPage, title: 'Instellingen — Git Client MX' },
   { path: '**', redirectTo: '' },
 ];

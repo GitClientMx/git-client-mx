@@ -12,7 +12,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 4 | Commitbericht laten voorstellen door Claude | Klaar (14 nov. 2026) |
 | 5 | Claude in de merge-editor | Klaar (14 nov. 2026) |
 | 6 | Review van gestagede wijzigingen door Claude | Klaar (14 nov. 2026) |
-| 7 | Bestandshistorie en blame | Gepland |
+| 7 | Bestandshistorie en blame | Klaar (14 nov. 2026) |
 | 8 | Diff op woordniveau, witruimte negeren, afbeeldingen | Gepland |
 | 9 | Vanzelf ophalen | Gepland |
 | 10 | Command palette en sneltoetsen | Gepland |

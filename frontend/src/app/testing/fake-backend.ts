@@ -408,6 +408,7 @@ export function createFakeBackend(): FakeBackend {
     log: vi.fn<Backend['log']>().mockResolvedValue({ entries: [], hasMore: false, graph: true }),
     commitDetails: vi.fn<Backend['commitDetails']>((_root, hash) => Promise.resolve(details(hash))),
     commitDiff: vi.fn<Backend['commitDiff']>().mockResolvedValue(EMPTY_DIFF),
+    blame: vi.fn<Backend['blame']>((_root, path, rev) => Promise.resolve({ path, rev, lines: [], commits: [] })),
     chooseDirectory: vi.fn<Backend['chooseDirectory']>().mockResolvedValue(null),
     setWindowTitle: vi.fn<Backend['setWindowTitle']>().mockResolvedValue(undefined),
     onRepositoryChanged: vi.fn<Backend['onRepositoryChanged']>((handler) => {

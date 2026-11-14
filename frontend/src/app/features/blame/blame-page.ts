@@ -1,0 +1,140 @@
+import { ScrollingModule } from '@angular/cdk/scrolling';
+import { DatePipe, Location } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
+
+import { FileNavigation } from '../../core/state/file-navigation';
+import { RepositoryStore } from '../../core/state/repository-store';
+import { AppError, toAppError } from '../../core/wails/app-error';
+import { Backend, Blame, BlameCommit } from '../../core/wails/backend';
+import { describeError } from '../../core/wails/error-messages';
+import { ViewportSize } from '../../shared/ui/viewport-size';
+
+/** De hash die git geeft voor regels die nog niet gecommit zijn. */
+const UNCOMMITTED = '0000000000000000000000000000000000000000';
+
+/** Hoogte van een regel in pixels; vast, voor virtual scroll. */
+const ROW_HEIGHT = 20;
+
+/** Eén regel zoals de weergave hem toont. */
+interface Row {
+  line: number;
+  text: string;
+  commit: BlameCommit | null;
+  /** De eerste regel van een reeks met dezelfde commit: daar staat de uitleg. */
+  first: boolean;
+  /** Even of oneven reeks, voor de achtergrond. */
+  odd: boolean;
+}
+
+/**
+ * Blame: elke regel van een bestand met de commit die hem het laatst veranderde. Bij de eerste
+ * regel van een reeks staan hash, auteur en datum; een klik daarop opent die commit in Historie.
+ * Op een commit (`rev`) of in de werkmap, waar nog niet gecommitte regels apart staan.
+ */
+@Component({
+  selector: 'app-blame-page',
+  imports: [ScrollingModule, DatePipe, ViewportSize],
+  templateUrl: './blame-page.html',
+  styleUrl: './blame-page.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class BlamePage {
+
+  private readonly backend = inject(Backend);
+  private readonly repositories = inject(RepositoryStore);
+  private readonly location = inject(Location);
+  protected readonly navigation = inject(FileNavigation);
+
+  private readonly params = toSignal(inject(ActivatedRoute).queryParamMap);
+
+  protected readonly rowHeight = ROW_HEIGHT;
+  protected readonly path = computed(() => this.params()?.get('path') ?? '');
+  protected readonly rev = computed(() => this.params()?.get('rev') ?? '');
+  protected readonly blame = signal<Blame | null>(null);
+  protected readonly error = signal<AppError | null>(null);
+  protected readonly loading = signal(false);
+
+  protected readonly errorMessage = computed(() => {
+    const error = this.error();
+
+    if (error === null) {
+      return null;
+    }
+
+    if (error.code === 'unsupported') {
+      return error.detail === 'binary' ? 'Dit is een binair bestand; per regel valt er niets te tonen.' : 'Dit bestand heeft te veel regels om hier te tonen.';
+    }
+
+    return describeError(error);
+  });
+
+  protected readonly rows = computed<Row[]>(() => {
+    const blame = this.blame();
+
+    if (blame === null) {
+      return [];
+    }
+
+    const commits = new Map(blame.commits.map((commit) => [commit.hash, commit]));
+    let previous = '';
+    let odd = true;
+
+    return blame.lines.map((line) => {
+      const first = line.commit !== previous;
+
+      if (first) {
+        odd = !odd;
+        previous = line.commit;
+      }
+
+      return { line: line.line, text: line.text, commit: line.commit === UNCOMMITTED ? null : (commits.get(line.commit) ?? null), first, odd };
+    });
+  });
+
+  constructor() {
+
+    effect(() => {
+      const root = this.repositories.repository()?.root;
+      const path = this.path();
+      const rev = this.rev();
+
+      untracked(() => void this.load(root, path, rev));
+    });
+  }
+
+  protected back(): void {
+
+    this.location.back();
+  }
+
+  protected trackLine(_index: number, row: Row): number {
+
+    return row.line;
+  }
+
+  private async load(root: string | undefined, path: string, rev: string): Promise<void> {
+
+    this.blame.set(null);
+    this.error.set(null);
+
+    if (root === undefined || path === '') {
+      return;
+    }
+
+    this.loading.set(true);
+
+    try {
+      const blame = await this.backend.blame(root, path, rev);
+
+      if (path === this.path() && rev === this.rev()) {
+        this.blame.set(blame);
+      }
+    } catch (error) {
+      this.error.set(toAppError(error));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+}

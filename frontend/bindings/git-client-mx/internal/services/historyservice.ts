@@ -15,11 +15,22 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * Blame geeft per regel van path wie hem het laatst veranderde: op commit rev, of met een lege
+ * rev in de werkmap. Een binair of heel groot bestand geeft unsupported (detail binary of
+ * too_large).
+ */
+export function Blame(root: string, path: string, rev: string): $CancellablePromise<$models.Blame> {
+    return $Call.ByID(3035438364, root, path, rev).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * Commit geeft een commit met volledig bericht en de bestanden die hij wijzigt.
  */
 export function Commit(root: string, hash: string): $CancellablePromise<$models.CommitDetails> {
     return $Call.ByID(3455101188, root, hash).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
 }
 
@@ -28,7 +39,7 @@ export function Commit(root: string, hash: string): $CancellablePromise<$models.
  */
 export function CommitDiff(root: string, hash: string, path: string, origPath: string): $CancellablePromise<$models.FileDiff> {
     return $Call.ByID(1037781859, root, hash, path, origPath).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -38,7 +49,7 @@ export function CommitDiff(root: string, hash: string, path: string, origPath: s
  */
 export function Commits(root: string, query: $models.HistoryQuery, offset: number, limit: number): $CancellablePromise<$models.LogPage> {
     return $Call.ByID(2832909909, root, query, offset, limit).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
 }
 
@@ -48,11 +59,12 @@ export function Commits(root: string, query: $models.HistoryQuery, offset: numbe
  */
 export function Log(root: string, query: $models.HistoryQuery, offset: number, limit: number): $CancellablePromise<$models.LogPage> {
     return $Call.ByID(181597865, root, query, offset, limit).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
 }
 
 // Private type creation functions
-const $$createType0 = $models.CommitDetails.createFrom;
-const $$createType1 = $models.FileDiff.createFrom;
-const $$createType2 = $models.LogPage.createFrom;
+const $$createType0 = $models.Blame.createFrom;
+const $$createType1 = $models.CommitDetails.createFrom;
+const $$createType2 = $models.FileDiff.createFrom;
+const $$createType3 = $models.LogPage.createFrom;

@@ -2,7 +2,9 @@ import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 
 import { Area, ChangesStore, LineAction } from '../../core/state/changes-store';
+import { FileNavigation } from '../../core/state/file-navigation';
 import { StashStore } from '../../core/state/stash-store';
+import { ChangeKind } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { DiffPanel } from '../../shared/diff/diff-panel';
 import { HunkAction, LineToggle } from '../../shared/diff/diff-viewer';
@@ -35,6 +37,7 @@ export class ChangesPage {
   protected readonly store = inject(ChangesStore);
   private readonly dialog = inject(Dialog);
   protected readonly stash = inject(StashStore);
+  protected readonly navigation = inject(FileNavigation);
 
   protected readonly listWidth = signal(Number(read(LIST_WIDTH_KEY)) || 340);
   protected readonly view = signal<FileView>(read(VIEW_KEY) === 'tree' ? 'tree' : 'list');
@@ -79,6 +82,17 @@ export class ChangesPage {
   });
   protected readonly lineCount = computed(() => this.store.lines().size);
   protected readonly stagedArea = computed(() => this.store.selection()?.area === 'staged');
+
+  /** Historie en blame alleen voor een bestand dat er in HEAD al was. */
+  protected readonly fileWithHistory = computed(() => {
+    const file = this.store.selectedFile();
+
+    if (file === null || file.unstaged === ChangeKind.ChangeUntracked || file.staged === ChangeKind.ChangeAdded) {
+      return null;
+    }
+
+    return file.origPath || file.path;
+  });
 
   /** Opbergen kan met wijzigingen en zonder conflicten: git kan een conflict niet opbergen. */
   protected readonly canStash = computed(() => this.hasChanges() && this.store.conflicted().length === 0 && !this.stash.busy());

@@ -12,7 +12,8 @@ import { DiffMode, DiffViewer, HunkAction, LineToggle } from './diff-viewer';
  * tekst-diff: binair, te groot, alleen hernoemd of alleen een andere modus.
  *
  * Met `selectable` en `hunkActions` zijn regels en hunks te kiezen (zie DiffViewer); een balk met
- * acties voor de gekozen regels komt via `<ng-content select="[diffToolbar]">` onder de kop.
+ * acties voor de gekozen regels komt via `<ng-content select="[diffToolbar]">` onder de kop, en
+ * knoppen voor het hele bestand via `[diffActions]` in de kop.
  */
 @Component({
   selector: 'app-diff-panel',

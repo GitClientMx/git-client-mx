@@ -145,3 +145,26 @@ func TestCommitDetailsAndDiff(t *testing.T) {
 	_, err = history.CommitDiff(ctx, e.root, merge.Hash, "../buiten", "")
 	assertCode(t, err, CodeInvalidArgument)
 }
+
+func TestBlameService(t *testing.T) {
+	e := openRepo(t)
+	ctx := context.Background()
+	e.commit("a.txt", "een\ntwee\n")
+
+	blame, err := NewHistoryService(e.repos.workspace).Blame(ctx, e.root, "a.txt", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(blame.Lines) != 2 || len(blame.Commits) != 1 || blame.Lines[1].Text != "twee" {
+		t.Errorf("blame = %+v", blame)
+	}
+
+	e.write("bin.dat", "a\x00b\n")
+	e.git("add", "bin.dat")
+	e.git("commit", "--quiet", "-m", "binair")
+	_, err = NewHistoryService(e.repos.workspace).Blame(ctx, e.root, "bin.dat", "")
+	assertCode(t, err, CodeUnsupported)
+
+	_, err = NewHistoryService(e.repos.workspace).Blame(ctx, e.root, "../buiten.txt", "")
+	assertCode(t, err, CodeInvalidArgument)
+}

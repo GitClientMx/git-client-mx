@@ -120,6 +120,12 @@ func (r *Runner) Log(ctx context.Context, root string, opt LogOptions) ([]Commit
 		args = append(args, "HEAD")
 	}
 
+	// De historie van één bestand loopt door over hernoemingen heen; --follow kan alleen bij
+	// precies één bestand.
+	if opt.Path != "" && born && r.IsFileAtHead(ctx, root, opt.Path) {
+		args = append(args, "--follow")
+	}
+
 	args = append(args, "--")
 	if opt.Path != "" {
 		args = append(args, opt.Path)

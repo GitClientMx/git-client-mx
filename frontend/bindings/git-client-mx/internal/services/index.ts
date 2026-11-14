@@ -30,6 +30,9 @@ export {
 
 export {
     AskpassRequest,
+    Blame,
+    BlameCommit,
+    BlameLine,
     BranchInfo,
     BranchList,
     ChangeKind,

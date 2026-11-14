@@ -6,9 +6,10 @@ import { Router } from '@angular/router';
 
 import { BranchStore } from '../../core/state/branch-store';
 import { ChangesStore } from '../../core/state/changes-store';
+import { FileNavigation } from '../../core/state/file-navigation';
 import { HistoryStore } from '../../core/state/history-store';
 import { OperationStore } from '../../core/state/operation-store';
-import { HistoryQuery } from '../../core/wails/backend';
+import { ChangeKind, HistoryQuery } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { DiffPanel } from '../../shared/diff/diff-panel';
 import { confirm } from '../../shared/ui/confirm-dialog';
@@ -60,6 +61,7 @@ export class HistoryPage {
   private readonly dialog = inject(Dialog);
   private readonly router = inject(Router);
   private readonly clipboard = inject(Clipboard);
+  protected readonly navigation = inject(FileNavigation);
 
   protected readonly listHeight = signal(Number(read(LIST_HEIGHT_KEY)) || 360);
   protected readonly detailsWidth = signal(Number(read(DETAILS_WIDTH_KEY)) || 380);
@@ -75,6 +77,13 @@ export class HistoryPage {
     return error === null ? null : describeError(error);
   });
   protected readonly diffLabel = computed(() => this.store.selected()?.slice(0, 7) ?? '');
+
+  /** Blame op deze commit kan niet voor een bestand dat de commit verwijderde. */
+  protected readonly canBlameFile = computed(() => {
+    const file = this.store.selectedFile();
+
+    return file !== null && file.change !== ChangeKind.ChangeDeleted;
+  });
 
   /** De gekozen commit, voor het menu. */
   protected readonly menuCommit = computed<MenuCommit | null>(() => {

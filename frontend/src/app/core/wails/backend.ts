@@ -24,6 +24,7 @@ import { AuditEntry, ConfirmRequest, EndpointService, EndpointStatus, GuiState, 
 import {
   AskpassRequest,
   AskpassService,
+  Blame,
   BranchList,
   BranchService,
   ChangesService,
@@ -64,6 +65,9 @@ import { toAppError } from './app-error';
 
 export type {
   AskpassRequest,
+  Blame,
+  BlameCommit,
+  BlameLine,
   BranchInfo,
   BranchList,
   CommitDetails,
@@ -247,6 +251,12 @@ export class Backend {
   commitDiff(root: string, hash: string, path: string, origPath: string): Promise<FileDiff> {
 
     return call(() => HistoryService.CommitDiff(root, hash, path, origPath));
+  }
+
+  /** Per regel wie hem het laatst veranderde: op commit rev, of met een lege rev in de werkmap. */
+  blame(root: string, path: string, rev: string): Promise<Blame> {
+
+    return call(() => HistoryService.Blame(root, path, rev));
   }
 
   /** Branches, tags en remotes. */
