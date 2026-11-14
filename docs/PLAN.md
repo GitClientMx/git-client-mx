@@ -22,6 +22,7 @@ vastloopt.
 | Acties op commits | Klaar (14 nov. 2026) |
 | Commitbericht van Claude | Klaar (14 nov. 2026) |
 | Claude in de merge-editor | Klaar (14 nov. 2026) |
+| Review door Claude | Klaar (14 nov. 2026) |
 | Na de MVP | Nog te kiezen |
 
 ## Genomen beslissingen
@@ -694,6 +695,23 @@ Opgeleverd:
 - Tests: 198 Go-tests (het verzoek tegen een nagebootste API, en het controleren van het
   antwoord) en 198 Vitest-tests (neerzetten, uitleg, opslaan pas na een klik, en een voorstel dat
   niet meer past). Een echt voorstel is niet doorgelopen: de servermodus heeft geen sleutel.
+
+### Na M6: review door Claude ✅
+
+Nummer 6 van [ROADMAP.md](ROADMAP.md).
+
+Opgeleverd:
+- `assistant.ReviewStaged`: Claude kijkt de gestagede diff na (hooguit 100.000 tekens) op
+  duidelijke fouten, vergeten debugcode, uitgecommentarieerde code en nieuwe TODO's, geheimen,
+  bestanden die er niet in horen en conflictmarkeringen. Alleen echte bevindingen in de
+  gewijzigde regels, geen smaak. Het antwoord is JSON met een samenvatting en hooguit 15
+  bevindingen (fout, let op, tip; met bestand en regel); de app laat onbekende soorten en lege
+  meldingen weg en zet de zwaarste bovenaan. Het model uit Instellingen, met adaptief denken.
+- Bij het commitbericht naast **Voorstel van Claude** de knop **Review door Claude**. De
+  uitkomst staat in een dialoog; **Bekijken** kiest het bestand in de gestagede lijst. De review
+  verandert niets en houdt het committen niet tegen.
+- Tests: 200 Go-tests en 199 Vitest-tests. Het commitpaneel met de twee knoppen en de dialoog
+  met een nagebootste review zijn in de servermodus bekeken; een echte review niet (geen sleutel).
 
 ### Na de MVP
 Zie [ROADMAP.md](ROADMAP.md) voor de volgorde en de stand.

@@ -61,6 +61,16 @@ export function RestorePoints(root: string): $CancellablePromise<$models.Restore
 }
 
 /**
+ * ReviewStaged laat Claude de gestagede wijzigingen in root nakijken. De diff gaat daarvoor naar
+ * Anthropic.
+ */
+export function ReviewStaged(root: string): $CancellablePromise<$models.Review> {
+    return $Call.ByID(4271170703, root).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
  * SaveKey controleert de sleutel bij de API (een model opvragen kost niets) en bewaart hem
  * versleuteld.
  */
@@ -108,7 +118,7 @@ export function Stop(id: string): $CancellablePromise<void> {
  */
 export function SuggestCommitMessage(root: string): $CancellablePromise<$models.CommitMessage> {
     return $Call.ByID(907239075, root).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
     });
 }
 
@@ -119,7 +129,7 @@ export function SuggestCommitMessage(root: string): $CancellablePromise<$models.
  */
 export function SuggestResolution(root: string, path: string, text: string, ours: string, theirs: string): $CancellablePromise<$models.BlockResolution[]> {
     return $Call.ByID(3756167623, root, path, text, ours, theirs).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType6($result);
     });
 }
 
@@ -127,6 +137,7 @@ export function SuggestResolution(root: string, path: string, text: string, ours
 const $$createType0 = $models.Status.createFrom;
 const $$createType1 = $models.RestorePoint.createFrom;
 const $$createType2 = $Create.Array($$createType1);
-const $$createType3 = $models.CommitMessage.createFrom;
-const $$createType4 = $models.BlockResolution.createFrom;
-const $$createType5 = $Create.Array($$createType4);
+const $$createType3 = $models.Review.createFrom;
+const $$createType4 = $models.CommitMessage.createFrom;
+const $$createType5 = $models.BlockResolution.createFrom;
+const $$createType6 = $Create.Array($$createType5);

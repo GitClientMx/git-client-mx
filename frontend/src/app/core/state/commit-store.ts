@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, CommitMessage } from '../wails/backend';
+import { Backend, CommitMessage, Review } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
 
@@ -19,6 +19,7 @@ export class CommitStore {
   private readonly errorState = signal<AppError | null>(null);
   private readonly suggestingState = signal(false);
   private readonly suggestErrorState = signal<AppError | null>(null);
+  private readonly reviewingState = signal(false);
 
   /** Of er nu een commit gemaakt wordt; hooks kunnen even duren. */
   readonly committing = this.committingState.asReadonly();
@@ -26,8 +27,10 @@ export class CommitStore {
   readonly error = this.errorState.asReadonly();
   /** Of Claude een bericht aan het bedenken is. */
   readonly suggesting = this.suggestingState.asReadonly();
-  /** Waarom het laatste voorstel niet lukte. */
+  /** Waarom het laatste voorstel of de laatste review niet lukte. */
   readonly suggestError = this.suggestErrorState.asReadonly();
+  /** Of Claude de gestagede wijzigingen aan het nakijken is. */
+  readonly reviewing = this.reviewingState.asReadonly();
 
   /**
    * Maakt een commit van wat gestaged is, of past met `amend` de laatste aan.
@@ -95,6 +98,29 @@ export class CommitStore {
       return null;
     } finally {
       this.suggestingState.set(false);
+    }
+  }
+
+  /** Laat Claude de gestagede wijzigingen nakijken; `null` als dat niet lukte. */
+  async review(): Promise<Review | null> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined || this.reviewingState()) {
+      return null;
+    }
+
+    this.reviewingState.set(true);
+    this.suggestErrorState.set(null);
+
+    try {
+      return await this.backend.reviewStaged(root);
+    } catch (error) {
+      this.suggestErrorState.set(toAppError(error));
+
+      return null;
+    } finally {
+      this.reviewingState.set(false);
     }
   }
 

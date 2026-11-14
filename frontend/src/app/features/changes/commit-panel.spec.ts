@@ -4,7 +4,7 @@ import { AssistantStore } from '../../core/state/assistant-store';
 import { ChangesStore } from '../../core/state/changes-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
-import { ChangeKind, ConflictKind, OperationKind } from '../../core/wails/backend';
+import { ChangeKind, ConflictKind, OperationKind, Severity } from '../../core/wails/backend';
 import { assistantStatus, createFakeBackend, FakeBackend, file, provideFakeBackend, REPOSITORY, runningOperation, status } from '../../testing/fake-backend';
 import { CommitPanel } from './commit-panel';
 
@@ -97,6 +97,8 @@ describe('CommitPanel tijdens een bewerking', () => {
 describe('CommitPanel met een voorstel van Claude', () => {
   let backend: FakeBackend;
 
+  afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = '')));
+
   beforeEach(() => {
     backend = createFakeBackend();
     backend.status.mockResolvedValue(status([file('a.txt', { staged: ChangeKind.ChangeModified })]));
@@ -142,6 +144,24 @@ describe('CommitPanel met een voorstel van Claude', () => {
     suggestButton(root)?.click();
 
     await vi.waitFor(() => expect(root.querySelector('.commit__suggest-error')?.textContent).toContain('Geen verbinding met api.anthropic.com'));
+  });
+
+  it('toont de review met de bevindingen, en Bekijken kiest het bestand', async () => {
+    backend.reviewStaged.mockResolvedValue({
+      summary: 'Past a.txt aan.',
+      findings: [{ severity: Severity.SeverityWarning, file: 'a.txt', line: 3, message: 'Er staat nog een console.log in.' }],
+    });
+
+    const root = await render();
+
+    [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Review door Claude'))?.click();
+
+    await vi.waitFor(() => expect(document.querySelector('.finding__message')?.textContent).toBe('Er staat nog een console.log in.'));
+    expect(document.querySelector('.finding__severity')?.textContent).toBe('Let op');
+    expect(document.querySelector('.finding__place')?.textContent).toBe('a.txt:3');
+
+    [...document.querySelectorAll<HTMLButtonElement>('.review button')].find((b) => b.textContent?.trim() === 'Bekijken')?.click();
+    await vi.waitFor(() => expect(TestBed.inject(ChangesStore).selection()).toEqual({ path: 'a.txt', area: 'staged' }));
   });
 
   it('toont de knop niet zonder sleutel', async () => {

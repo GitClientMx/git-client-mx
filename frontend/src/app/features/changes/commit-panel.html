@@ -33,16 +33,28 @@
         Laatste commit aanpassen (amend)
       </label>
       @if (assistant.hasKey()) {
-        <button
-          type="button"
-          class="button button--small"
-          [disabled]="!canSuggest()"
-          title="Claude (Haiku) leest de gestagede diff en stelt een bericht voor in de stijl van deze repository. De diff gaat daarvoor naar Anthropic."
-          (click)="suggest()"
-        >
-          <app-icon name="sparkles" [size]="14" />
-          {{ commits.suggesting() ? 'Bedenken…' : 'Voorstel van Claude' }}
-        </button>
+        <span class="commit__claude">
+          <button
+            type="button"
+            class="button button--small"
+            [disabled]="!canSuggest()"
+            title="Claude (Haiku) leest de gestagede diff en stelt een bericht voor in de stijl van deze repository. De diff gaat daarvoor naar Anthropic."
+            (click)="suggest()"
+          >
+            <app-icon name="sparkles" [size]="14" />
+            {{ commits.suggesting() ? 'Bedenken…' : 'Voorstel van Claude' }}
+          </button>
+          <button
+            type="button"
+            class="button button--small"
+            [disabled]="!canSuggest()"
+            title="Claude kijkt de gestagede wijzigingen na op fouten, vergeten debugcode, geheimen en bestanden die er niet in horen. De diff gaat daarvoor naar Anthropic."
+            (click)="review()"
+          >
+            <app-icon name="sparkles" [size]="14" />
+            {{ commits.reviewing() ? 'Nakijken…' : 'Review door Claude' }}
+          </button>
+        </span>
       }
     </div>
     @if (suggestErrorMessage(); as message) {

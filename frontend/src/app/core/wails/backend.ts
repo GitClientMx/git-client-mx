@@ -16,6 +16,7 @@ import {
   Service as AssistantService,
   Status as AssistantStatus,
   RestorePoint,
+  Review,
   Trouble,
 } from '@bindings/git-client-mx/internal/assistant';
 import { DialogService } from '@bindings/git-client-mx/internal/desktop';
@@ -104,10 +105,12 @@ export type {
   Plan as AssistantPlan,
   PlanStep as AssistantPlanStep,
   Status as AssistantStatus,
+  Finding,
   RestorePoint,
+  Review,
   Trouble,
 } from '@bindings/git-client-mx/internal/assistant';
-export { Class as CommandClass } from '@bindings/git-client-mx/internal/assistant';
+export { Class as CommandClass, Severity } from '@bindings/git-client-mx/internal/assistant';
 export {
   ChangeKind,
   ConflictKind,
@@ -610,6 +613,12 @@ export class Backend {
   suggestResolution(root: string, path: string, text: string, ours: string, theirs: string): Promise<BlockResolution[]> {
 
     return call(() => AssistantService.SuggestResolution(root, path, text, ours, theirs));
+  }
+
+  /** Laat Claude de gestagede wijzigingen nakijken; de diff gaat naar Anthropic. */
+  reviewStaged(root: string): Promise<Review> {
+
+    return call(() => AssistantService.ReviewStaged(root));
   }
 
   /** De herstelpunten van de assistent in een repository, het nieuwste eerst. */

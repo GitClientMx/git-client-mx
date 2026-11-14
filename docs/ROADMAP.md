@@ -11,7 +11,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 3 | Acties op commits in Historie | Klaar (14 nov. 2026) |
 | 4 | Commitbericht laten voorstellen door Claude | Klaar (14 nov. 2026) |
 | 5 | Claude in de merge-editor | Klaar (14 nov. 2026) |
-| 6 | Review van gestagede wijzigingen door Claude | Gepland |
+| 6 | Review van gestagede wijzigingen door Claude | Klaar (14 nov. 2026) |
 | 7 | Bestandshistorie en blame | Gepland |
 | 8 | Diff op woordniveau, witruimte negeren, afbeeldingen | Gepland |
 | 9 | Vanzelf ophalen | Gepland |

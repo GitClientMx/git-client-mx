@@ -13,10 +13,13 @@ export {
     CommitMessage,
     Confirmation,
     Event,
+    Finding,
     Model,
     Plan,
     PlanStep,
     RestorePoint,
+    Review,
+    Severity,
     Status,
     Trouble
 } from "./models.js";

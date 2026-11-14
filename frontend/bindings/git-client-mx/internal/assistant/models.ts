@@ -276,6 +276,50 @@ export class Event {
 }
 
 /**
+ * Finding is één bevinding van de review.
+ */
+export class Finding {
+    "severity": Severity;
+
+    /**
+     * File is het pad zoals in de diff; leeg als het over de hele wijziging gaat.
+     */
+    "file": string;
+
+    /**
+     * Line is het regelnummer in de nieuwe versie van het bestand; 0 als het niet om één regel gaat.
+     */
+    "line": number;
+    "message": string;
+
+    /** Creates a new Finding instance. */
+    constructor($$source: Partial<Finding> = {}) {
+        if (!("severity" in $$source)) {
+            this["severity"] = Severity.$zero;
+        }
+        if (!("file" in $$source)) {
+            this["file"] = "";
+        }
+        if (!("line" in $$source)) {
+            this["line"] = 0;
+        }
+        if (!("message" in $$source)) {
+            this["message"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Finding instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Finding {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new Finding($$parsedSource as Partial<Finding>);
+    }
+}
+
+/**
  * Model is een model van Claude dat de app aanbiedt.
  */
 export class Model {
@@ -467,6 +511,56 @@ export class RestorePoint {
 }
 
 /**
+ * Review is de uitkomst: een zin over de wijziging, en de bevindingen (de zwaarste eerst).
+ */
+export class Review {
+    "summary": string;
+    "findings": Finding[];
+
+    /** Creates a new Review instance. */
+    constructor($$source: Partial<Review> = {}) {
+        if (!("summary" in $$source)) {
+            this["summary"] = "";
+        }
+        if (!("findings" in $$source)) {
+            this["findings"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Review instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Review {
+        const $$createField1_0 = $$createType13;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("findings" in $$parsedSource) {
+            $$parsedSource["findings"] = $$createField1_0($$parsedSource["findings"]);
+        }
+        return new Review($$parsedSource as Partial<Review>);
+    }
+}
+
+/**
+ * Severity is hoe zwaar een bevinding is.
+ */
+export enum Severity {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De zwaartes: error moet eruit (een geheim, conflictmarkeringen, een duidelijke fout), warning is
+     * verdacht (debugcode, een TODO), info is een tip.
+     */
+    SeverityError = "error",
+    SeverityWarning = "warning",
+    SeverityInfo = "info",
+};
+
+/**
  * Status is wat Instellingen en het paneel van de assistent weten; nooit de sleutel.
  */
 export class Status {
@@ -493,7 +587,7 @@ export class Status {
      * Creates a new Status instance from a string or object.
      */
     static createFrom($$source: any = {}): Status {
-        const $$createField2_0 = $$createType13;
+        const $$createField2_0 = $$createType15;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("models" in $$parsedSource) {
             $$parsedSource["models"] = $$createField2_0($$parsedSource["models"]);
@@ -554,5 +648,7 @@ const $$createType8 = $Create.Nullable($$createType7);
 const $$createType9 = PlanStep.createFrom;
 const $$createType10 = $Create.Array($$createType9);
 const $$createType11 = $Create.Map($Create.Any, $Create.Any);
-const $$createType12 = Model.createFrom;
+const $$createType12 = Finding.createFrom;
 const $$createType13 = $Create.Array($$createType12);
+const $$createType14 = Model.createFrom;
+const $$createType15 = $Create.Array($$createType14);

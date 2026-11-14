@@ -1,3 +1,4 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AssistantStore, describeProblem } from '../../core/state/assistant-store';
@@ -10,6 +11,7 @@ import { describeError } from '../../core/wails/error-messages';
 import { SUMMARY_HARD_LIMIT, SUMMARY_SOFT_LIMIT, composeMessage, splitMessage } from '../../shared/commit-message';
 import { Icon } from '../../shared/ui/icon';
 import { AskClaude } from '../assistant/ask-claude';
+import { showReview } from './review-dialog';
 
 /**
  * Het commitbericht en de commitknop, onder de bestandenlijst. Ctrl+Enter commit.
@@ -32,6 +34,7 @@ export class CommitPanel {
   private readonly repositories = inject(RepositoryStore);
   private readonly operations = inject(OperationStore);
   protected readonly assistant = inject(AssistantStore);
+  private readonly dialog = inject(Dialog);
 
   protected readonly summary = signal('');
   protected readonly description = signal('');
@@ -85,7 +88,7 @@ export class CommitPanel {
     return error === null ? null : describeError(error);
   });
   /** Een voorstel kan als er iets gestaged is, en niet tijdens een rebase (de knop staat er alleen met een sleutel). */
-  protected readonly canSuggest = computed(() => this.changes.staged().length > 0 && !this.blocked() && !this.commits.suggesting());
+  protected readonly canSuggest = computed(() => this.changes.staged().length > 0 && !this.blocked() && !this.commits.suggesting() && !this.commits.reviewing());
   protected readonly suggestErrorMessage = computed(() => {
     const error = this.commits.suggestError();
 
@@ -154,6 +157,22 @@ export class CommitPanel {
     if (message !== null) {
       this.summary.set(message.summary);
       this.description.set(message.description);
+    }
+  }
+
+  /** Laat Claude de gestagede wijzigingen nakijken; Bekijken kiest het bestand. */
+  protected async review(): Promise<void> {
+
+    const review = await this.commits.review();
+
+    if (review === null) {
+      return;
+    }
+
+    const path = await showReview(this.dialog, review);
+
+    if (path !== null && this.changes.staged().some((file) => file.path === path)) {
+      this.changes.select({ path, area: 'staged' });
     }
   }
 

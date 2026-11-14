@@ -216,6 +216,33 @@ func (s *Service) SuggestResolution(ctx context.Context, root, path, text, ours,
 	}
 }
 
+// ReviewStaged laat Claude de gestagede wijzigingen in root nakijken. De diff gaat daarvoor naar
+// Anthropic.
+func (s *Service) ReviewStaged(ctx context.Context, root string) (Review, error) {
+	if !s.options.IsOpen(root) {
+		return Review{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	}
+
+	key := s.currentKey()
+	if key == "" {
+		return Review{}, &services.Error{Code: CodeNoKey}
+	}
+
+	review, err := ReviewStaged(ctx, s.options.Runner, root, s.currentModel(), key, s.options.Client...)
+	switch {
+	case err == nil:
+		return review, nil
+	case errors.Is(err, ErrNothingStaged):
+		return Review{}, &services.Error{Code: CodeNothingStaged}
+	case errors.Is(err, context.Canceled):
+		return Review{}, &services.Error{Code: services.CodeCancelled}
+	default:
+		problem := classify(err)
+
+		return Review{}, &services.Error{Code: CodeProblem, Detail: problem.Kind + ": " + problem.Detail}
+	}
+}
+
 // RestorePoints zijn de herstelpunten van root, het nieuwste eerst.
 func (s *Service) RestorePoints(ctx context.Context, root string) ([]RestorePoint, error) {
 	if !s.options.IsOpen(root) {
