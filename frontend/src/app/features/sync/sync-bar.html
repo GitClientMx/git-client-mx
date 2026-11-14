@@ -1,24 +1,24 @@
 <div class="sync__buttons" role="toolbar" aria-label="Synchroniseren">
-  <button type="button" class="button button--small" title="Alle remotes ophalen (fetch)" [disabled]="sync.busy()" (click)="fetch()">
-    <app-icon name="refresh" [size]="14" />
+  <button type="button" class="button sync__button" title="Alle remotes ophalen (fetch)" [disabled]="sync.busy()" (click)="fetch()">
+    <app-icon name="refresh" [size]="16" />
     Ophalen
   </button>
   <button
     type="button"
-    class="button button--small"
+    class="button sync__button"
     [title]="upstreamTitle()"
     [attr.aria-label]="pullLabel()"
     [disabled]="sync.busy() || !onBranch() || !hasUpstream()"
     (click)="pull()"
   >
-    <app-icon name="pull" [size]="14" />
+    <app-icon name="pull" [size]="16" />
     Pull
     @if (behind() > 0) {
       <span class="sync__count">↓{{ behind() }}</span>
     }
   </button>
-  <button type="button" class="button button--small" [title]="upstreamTitle()" [attr.aria-label]="pushLabel()" [disabled]="sync.busy() || !onBranch()" (click)="push()">
-    <app-icon [name]="hasUpstream() ? 'push' : 'publish'" [size]="14" />
+  <button type="button" class="button sync__button" [title]="upstreamTitle()" [attr.aria-label]="pushLabel()" [disabled]="sync.busy() || !onBranch()" (click)="push()">
+    <app-icon [name]="hasUpstream() ? 'push' : 'publish'" [size]="16" />
     {{ hasUpstream() ? 'Push' : 'Publiceren' }}
     @if (ahead() > 0) {
       <span class="sync__count">↑{{ ahead() }}</span>

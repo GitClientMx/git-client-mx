@@ -11,6 +11,12 @@
     gap: var(--space-1);
   }
 
+  // Even hoog als de andere knoppen in de top bar, zodat ze bij de tabs eronder passen.
+  &__button {
+    height: 32px;
+    padding: 0 var(--space-3);
+  }
+
   &__count {
     font-weight: 600;
   }
