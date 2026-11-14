@@ -62,7 +62,9 @@ export class ChangesPage {
       return null;
     }
 
-    const where = { staged: 'Gestaged', unstaged: 'Werkmap', conflicted: 'Conflict' }[selection.area];
+    // Een wijziging in de werkmap is het gewone geval en krijgt geen label; gestaged of een
+    // conflict wel, want dan is het een andere versie van het bestand.
+    const where = { staged: 'Gestaged', unstaged: '', conflicted: 'Conflict' }[selection.area];
 
     return { path: file.path, origPath: selection.area === 'staged' ? file.origPath : '', where };
   });

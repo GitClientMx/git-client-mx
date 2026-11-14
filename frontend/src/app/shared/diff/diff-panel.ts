@@ -29,7 +29,7 @@ export class DiffPanel {
   /** Het bestand; `null` als er niets gekozen is. */
   readonly path = input<string | null>(null);
   readonly origPath = input('');
-  /** Waar de diff over gaat, zoals "Werkmap" of een korte hash. */
+  /** Waar de diff over gaat, zoals "Gestaged" of een korte hash; leeg voor geen label. */
   readonly label = input('');
   readonly diff = input<FileDiff | null>(null);
   /** Bij een gewijzigde afbeelding: voor en na, in plaats van de melding dat het binair is. */

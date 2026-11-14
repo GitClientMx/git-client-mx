@@ -54,6 +54,16 @@ describe('ChangesPage', () => {
     await vi.waitFor(() => expect(backend.diff).toHaveBeenLastCalledWith(REPOSITORY.root, 'README.md', '', 'staged', false));
   });
 
+  it('zet alleen bij een gestaged bestand een label boven de diff, niet bij de werkmap', async () => {
+    const root = await render();
+
+    expect(root.querySelector('.panel__path')?.textContent).toContain('src/a.ts');
+    expect(root.querySelector('.panel__label')).toBeNull();
+
+    root.querySelector<HTMLElement>('[data-path="README.md"]')?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await vi.waitFor(() => expect(root.querySelector('.panel__label')?.textContent?.trim()).toBe('Gestaged'));
+  });
+
   it('staget met de knop in de regel', async () => {
     const root = await render();
     const button = root.querySelector<HTMLButtonElement>('[data-path="nieuw.txt"] button[aria-label="Stagen"]');
