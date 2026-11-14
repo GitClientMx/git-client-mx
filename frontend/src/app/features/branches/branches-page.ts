@@ -1,5 +1,7 @@
+import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
-import { DatePipe } from '@angular/common';
+import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -9,6 +11,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { BranchInfo, TagInfo } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
+import { Icon } from '../../shared/ui/icon';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { confirmMerge } from './merge-dialog';
 import { AskClaude } from '../assistant/ask-claude';
@@ -23,11 +26,11 @@ interface RemoteGroup {
 /**
  * De weergave Branches: lokale branches (wisselen, aanmaken, hernoemen, verwijderen), remote
  * branches (uitchecken) en tags. Elk ervan is in de huidige branch te mergen, of de huidige
- * branch erop te rebasen.
+ * branch erop te rebasen. Die acties staan per rij in een menu: de knop rechts, of een rechtsklik.
  */
 @Component({
   selector: 'app-branches-page',
-  imports: [DatePipe, AskClaude, StashRetry],
+  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, NgTemplateOutlet, AskClaude, Icon, StashRetry],
   templateUrl: './branches-page.html',
   styleUrl: './branches-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -38,6 +41,7 @@ export class BranchesPage {
   protected readonly operations = inject(OperationStore);
   private readonly repositories = inject(RepositoryStore);
   private readonly dialog = inject(Dialog);
+  private readonly clipboard = inject(Clipboard);
   private readonly router = inject(Router);
 
   protected readonly filter = signal('');
@@ -172,6 +176,12 @@ export class BranchesPage {
     if (ok) {
       await this.afterOperation(await this.operations.rebase(onto.name));
     }
+  }
+
+  /** De volledige naam, bij een remote branch met de remote ervoor (origin/main). */
+  protected copyName(ref: BranchInfo | TagInfo): void {
+
+    this.clipboard.copy(ref.name);
   }
 
   /** Bij conflicten naar Wijzigingen: daar staan ze, met de balk om verder te gaan. */

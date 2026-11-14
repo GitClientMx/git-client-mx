@@ -41,20 +41,13 @@
       <h2 id="local-title" class="group__title">Lokaal <span class="group__count">{{ local().length }}</span></h2>
       <ul class="rows">
         @for (branch of local(); track branch.name) {
-          <li class="row" [class.row--current]="branch.current">
+          <li class="row" [class.row--current]="branch.current" [cdkContextMenuTriggerFor]="localMenu" [cdkContextMenuTriggerData]="{ $implicit: branch }">
             <span class="row__marker" [attr.aria-label]="branch.current ? 'Huidige branch' : null">{{ branch.current ? '●' : '' }}</span>
             <span class="row__name selectable">{{ branch.name }}</span>
             <span class="row__tracking" [class.row__tracking--gone]="branch.upstreamGone">{{ tracking(branch) }}</span>
             <span class="row__subject" [title]="branch.subject">{{ branch.subject }}</span>
             <span class="row__date">{{ branch.commitTime | date: 'd MMM y' }}</span>
-            <span class="row__actions">
-              <button type="button" class="button button--small" [disabled]="branch.current || store.busy()" (click)="switchTo(branch)">Wisselen</button>
-              <button type="button" class="button button--small" [disabled]="store.busy()" (click)="create(branch)" [attr.aria-label]="'Nieuwe branch vanaf ' + branch.name">Vanaf hier</button>
-              <button type="button" class="button button--small" [disabled]="store.busy()" (click)="rename(branch)">Hernoemen</button>
-              <button type="button" class="button button--small" [disabled]="branch.current || store.busy()" (click)="delete(branch)">Verwijderen</button>
-              <button type="button" class="button button--small" [disabled]="branch.current || !canIntegrate()" (click)="merge(branch)" [attr.aria-label]="branch.name + ' mergen in ' + current()">Mergen</button>
-              <button type="button" class="button button--small" [disabled]="branch.current || !canIntegrate()" (click)="rebase(branch)" [attr.aria-label]="current() + ' rebasen op ' + branch.name">Rebasen</button>
-            </span>
+            <ng-container *ngTemplateOutlet="menuButton; context: { $implicit: branch, menu: localMenu }" />
           </li>
         } @empty {
           <li class="row row--empty">Geen lokale branches{{ store.local().length > 0 ? ' met deze naam' : '' }}.</li>
@@ -67,18 +60,13 @@
         <h2 class="group__title">{{ group.remote }} <span class="group__count">{{ group.branches.length }}</span></h2>
         <ul class="rows">
           @for (branch of group.branches; track branch.name) {
-            <li class="row">
+            <li class="row" [cdkContextMenuTriggerFor]="remoteMenu" [cdkContextMenuTriggerData]="{ $implicit: branch }">
               <span class="row__marker"></span>
               <span class="row__name selectable" [title]="branch.name">{{ shortName(branch, group.remote) }}</span>
               <span class="row__tracking"></span>
               <span class="row__subject" [title]="branch.subject">{{ branch.subject }}</span>
               <span class="row__date">{{ branch.commitTime | date: 'd MMM y' }}</span>
-              <span class="row__actions">
-                <button type="button" class="button button--small" [disabled]="store.busy()" (click)="checkout(branch)" title="Een lokale branch maken die deze volgt, en ernaartoe wisselen">Uitchecken</button>
-                <button type="button" class="button button--small" [disabled]="store.busy()" (click)="create(branch)" [attr.aria-label]="'Nieuwe branch vanaf ' + branch.name">Vanaf hier</button>
-                <button type="button" class="button button--small" [disabled]="!canIntegrate()" (click)="merge(branch)" [attr.aria-label]="branch.name + ' mergen in ' + current()">Mergen</button>
-                <button type="button" class="button button--small" [disabled]="!canIntegrate()" (click)="rebase(branch)" [attr.aria-label]="current() + ' rebasen op ' + branch.name">Rebasen</button>
-              </span>
+              <ng-container *ngTemplateOutlet="menuButton; context: { $implicit: branch, menu: remoteMenu }" />
             </li>
           } @empty {
             <li class="row row--empty">Geen branches{{ filter() ? ' met deze naam' : '; nog niet opgehaald?' }}</li>
@@ -91,17 +79,13 @@
       <h2 id="tags-title" class="group__title">Tags <span class="group__count">{{ tags().length }}</span></h2>
       <ul class="rows">
         @for (tag of tags(); track tag.name) {
-          <li class="row">
+          <li class="row" [cdkContextMenuTriggerFor]="tagMenu" [cdkContextMenuTriggerData]="{ $implicit: tag }">
             <span class="row__marker" aria-hidden="true">◆</span>
             <span class="row__name selectable">{{ tag.name }}</span>
             <span class="row__tracking mono">{{ tag.commit.slice(0, 7) }}</span>
             <span class="row__subject" [title]="tag.subject">{{ tag.subject }}</span>
             <span class="row__date">{{ tag.commitTime | date: 'd MMM y' }}</span>
-            <span class="row__actions">
-              <button type="button" class="button button--small" [disabled]="store.busy()" (click)="create(tag)" [attr.aria-label]="'Nieuwe branch vanaf ' + tag.name">Vanaf hier</button>
-              <button type="button" class="button button--small" [disabled]="!canIntegrate()" (click)="merge(tag)" [attr.aria-label]="tag.name + ' mergen in ' + current()">Mergen</button>
-              <button type="button" class="button button--small" [disabled]="!canIntegrate()" (click)="rebase(tag)" [attr.aria-label]="current() + ' rebasen op ' + tag.name">Rebasen</button>
-            </span>
+            <ng-container *ngTemplateOutlet="menuButton; context: { $implicit: tag, menu: tagMenu }" />
           </li>
         } @empty {
           <li class="row row--empty">Geen tags.</li>
@@ -110,3 +94,60 @@
     </section>
   }
 </div>
+
+<!--
+  De acties van een rij staan in een menu: achter de knop rechts in de rij, of met een rechtsklik
+  op de rij. Zo blijft de lijst rustig, ook als het venster smal is.
+-->
+<ng-template #menuButton let-ref let-menu="menu">
+  <button
+    type="button"
+    class="button button--small row__menu"
+    [cdkMenuTriggerFor]="menu"
+    [cdkMenuTriggerData]="{ $implicit: ref }"
+    [attr.aria-label]="'Acties voor ' + ref.name"
+    title="Acties"
+  >
+    <app-icon name="menu" [size]="14" />
+  </button>
+</ng-template>
+
+<ng-template #localMenu let-branch>
+  <div class="menu" cdkMenu>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="branch.current || store.busy()" (cdkMenuItemTriggered)="switchTo(branch)">Wisselen</button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="create(branch)">Nieuwe branch vanaf hier…</button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="rename(branch)">Hernoemen…</button>
+    <div class="menu__separator" role="separator"></div>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="branch.current || !canIntegrate()" (cdkMenuItemTriggered)="merge(branch)">Mergen in {{ current() }}…</button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="branch.current || !canIntegrate()" (cdkMenuItemTriggered)="rebase(branch)">{{ current() }} hierop rebasen…</button>
+    <div class="menu__separator" role="separator"></div>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyName(branch)">Naam kopiëren</button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="branch.current || store.busy()" (cdkMenuItemTriggered)="delete(branch)">Verwijderen…</button>
+  </div>
+</ng-template>
+
+<ng-template #remoteMenu let-branch>
+  <div class="menu" cdkMenu>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="checkout(branch)">
+      <span>Uitchecken</span>
+      <span class="menu__hint">Een lokale branch maken die deze volgt, en ernaartoe wisselen</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="create(branch)">Nieuwe branch vanaf hier…</button>
+    <div class="menu__separator" role="separator"></div>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="!canIntegrate()" (cdkMenuItemTriggered)="merge(branch)">Mergen in {{ current() }}…</button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="!canIntegrate()" (cdkMenuItemTriggered)="rebase(branch)">{{ current() }} hierop rebasen…</button>
+    <div class="menu__separator" role="separator"></div>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyName(branch)">Naam kopiëren</button>
+  </div>
+</ng-template>
+
+<ng-template #tagMenu let-tag>
+  <div class="menu" cdkMenu>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="create(tag)">Nieuwe branch vanaf hier…</button>
+    <div class="menu__separator" role="separator"></div>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="!canIntegrate()" (cdkMenuItemTriggered)="merge(tag)">Mergen in {{ current() }}…</button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="!canIntegrate()" (cdkMenuItemTriggered)="rebase(tag)">{{ current() }} hierop rebasen…</button>
+    <div class="menu__separator" role="separator"></div>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyName(tag)">Naam kopiëren</button>
+  </div>
+</ng-template>

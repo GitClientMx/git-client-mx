@@ -8,7 +8,6 @@ test('maakt een branch, wisselt ernaartoe en weer terug', async ({ page }) => {
   await openRepositories(page, repository);
   await page.getByRole('link', { name: 'Branches' }).click();
 
-  // Exact: de knoppen Vanaf hier heten Nieuwe branch vanaf ….
   await page.getByRole('button', { name: 'Nieuwe branch', exact: true }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Nieuwe branch' });
@@ -23,7 +22,8 @@ test('maakt een branch, wisselt ernaartoe en weer terug', async ({ page }) => {
   const local = page.getByRole('region', { name: /^Lokaal/ }).getByRole('listitem');
 
   await expect(local).toHaveCount(2);
-  await local.filter({ hasText: 'main' }).getByRole('button', { name: 'Wisselen' }).click();
+  await local.filter({ hasText: 'main' }).getByRole('button', { name: 'Acties voor main' }).click();
+  await page.getByRole('menuitem', { name: 'Wisselen' }).click();
 
   await expect(page.locator('app-branch-menu')).toContainText('main');
   await expect.poll(() => repository.git('branch', '--show-current')).toBe('main');

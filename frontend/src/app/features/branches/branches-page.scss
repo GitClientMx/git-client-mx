@@ -82,7 +82,9 @@
   min-height: 30px;
   padding: 0 var(--space-3);
 
-  &:hover {
+  // Ook zolang het menu van de rij open is: de muis staat dan in het menu, niet op de rij.
+  &:hover,
+  &:has(.row__menu[aria-expanded='true']) {
     background: var(--color-bg-hover);
   }
 
@@ -121,16 +123,18 @@
     color: var(--color-warning);
   }
 
-  // Onzichtbaar maar wel focusbaar: met Tab kom je erop, en dan verschijnen ze. Met visibility of
-  // display zouden ze voor het toetsenbord niet bestaan.
-  &__actions {
-    display: flex;
-    gap: var(--space-1);
+  // De knop met het menu. Onzichtbaar maar wel focusbaar: met Tab kom je erop, en dan verschijnt
+  // hij. Met visibility of display zou hij voor het toetsenbord niet bestaan.
+  &__menu {
+    justify-content: center;
+    width: 30px;
+    padding: 0;
     opacity: 0;
   }
 
-  &:hover &__actions,
-  &:focus-within &__actions {
+  &:hover &__menu,
+  &:focus-within &__menu,
+  &__menu[aria-expanded='true'] {
     opacity: 1;
   }
 }
