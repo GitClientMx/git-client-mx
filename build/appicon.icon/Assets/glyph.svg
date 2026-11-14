@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- De M uit build/appicon.svg, zonder achtergrond: die geeft Icon Composer (icon.json). -->
+  <g stroke-width="88" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M318 317 512 577 706 317" stroke="#8fe3a8"/>
+    <path d="M318 707V317M706 707V317" stroke="#fff"/>
+  </g>
+  <circle cx="512" cy="577" r="96" fill="#8fe3a8"/>
+  <g fill="#fff">
+    <circle cx="318" cy="317" r="96"/>
+    <circle cx="706" cy="317" r="96"/>
+    <circle cx="318" cy="707" r="96"/>
+    <circle cx="706" cy="707" r="96"/>
+  </g>
+</svg>

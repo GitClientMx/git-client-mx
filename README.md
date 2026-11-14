@@ -22,6 +22,11 @@ geïnstalleerde `git` aanstuurt. Het plan en de mijlpalen staan in [docs/PLAN.md
 `wails3 task build:frontend` genereert eerst de bindings in `frontend/bindings` en bouwt dan de
 frontend naar `frontend/dist`, die Go embedt.
 
+Het icon staat als vector in `build/appicon.svg`. `npm run icon` (in `frontend`) rendert daaruit
+`build/appicon.png` en `frontend/public/favicon.ico`. De volgende `wails3 build` maakt van de PNG
+het Windows- en het macOS-icon, of meteen met `wails3 task common:generate:icons`. Het ontwerp en de
+concepten staan in [docs/icon](docs/icon/ONTWERP.md).
+
 ## CI
 
 Forgejo Actions op Codeberg: [.forgejo/workflows/ci.yml](.forgejo/workflows/ci.yml). Bij elke push
