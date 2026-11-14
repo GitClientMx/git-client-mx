@@ -40,6 +40,34 @@ func TestStageAndUnstage(t *testing.T) {
 	})
 }
 
+// Regressie: "Stage all" met een lijst van even daarvoor, waarin een nieuw bestand stond dat
+// inmiddels weer weg is. git weigerde de hele add met "pathspec did not match any files".
+func TestStageSkipsFilesThatVanished(t *testing.T) {
+	dir := newRepo(t)
+	commit(t, dir, "weg.txt", "weg\n")
+	write(t, dir, "nieuw.txt", "n\n")
+	if err := os.Remove(filepath.Join(dir, "weg.txt")); err != nil {
+		t.Fatal(err)
+	}
+	r := NewRunner()
+
+	// tijdelijk.txt was er even, maar is nooit gevolgd en staat niet meer in de werkmap.
+	if err := r.Stage(context.Background(), dir, []string{"nieuw.txt", ".tijdelijk/tijdelijk.txt", "weg.txt"}); err != nil {
+		t.Fatal(err)
+	}
+
+	// De rest is gewoon gestaged, ook de verwijdering van het gevolgde weg.txt.
+	assertFiles(t, r, dir, []FileStatus{
+		{Path: "nieuw.txt", Staged: ChangeAdded},
+		{Path: "weg.txt", Staged: ChangeDeleted},
+	})
+
+	// Alleen verdwenen paden: niets te doen, en geen fout.
+	if err := r.Stage(context.Background(), dir, []string{"ook-weg.txt"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestPathsAreLiteral(t *testing.T) {
 	dir := newRepo(t)
 	// Als pathspec is "[ab].txt" een patroon dat ook a.txt en b.txt treft.

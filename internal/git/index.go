@@ -3,6 +3,9 @@ package git
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -11,8 +14,54 @@ var ErrNothingToCommit = errors.New("git: nothing to commit")
 
 // Stage zet de wijzigingen in paths in de index: nieuwe en gewijzigde bestanden, maar ook
 // verwijderde.
+//
+// Een pad dat nergens meer is, niet in de werkmap en niet in de index, slaat Stage over. Zo'n
+// bestand was nieuw en is alweer weg voordat de app het wist (een tijdelijk bestand van een build
+// of een ander programma); er valt niets te stagen, en git zou anders de hele opdracht weigeren
+// ("pathspec ... did not match any files").
 func (r *Runner) Stage(ctx context.Context, root string, paths []string) error {
+	paths, err := r.withoutVanished(ctx, root, paths)
+	if err != nil {
+		return err
+	}
+
 	return r.withPaths(ctx, root, paths, "add", "--all")
+}
+
+// withoutVanished laat de paden weg die niet in de werkmap staan en ook niet in de index. Een
+// gevolgd bestand dat uit de werkmap verdween, blijft: dat is een verwijdering om te stagen.
+func (r *Runner) withoutVanished(ctx context.Context, root string, paths []string) ([]string, error) {
+	var missing []string
+
+	for _, p := range paths {
+		if _, err := os.Lstat(filepath.Join(root, filepath.FromSlash(p))); err != nil {
+			missing = append(missing, p)
+		}
+	}
+
+	if len(missing) == 0 {
+		return paths, nil
+	}
+
+	// Alleen als er iets ontbreekt: de gevolgde bestanden die uit de werkmap weg zijn.
+	out, err := r.Run(ctx, root, "ls-files", "-z", "--deleted")
+	if err != nil {
+		return nil, err
+	}
+
+	deleted := make(map[string]bool)
+	for _, p := range strings.Split(string(out), "\x00") {
+		deleted[p] = true
+	}
+
+	kept := make([]string, 0, len(paths))
+	for _, p := range paths {
+		if !slices.Contains(missing, p) || deleted[p] {
+			kept = append(kept, p)
+		}
+	}
+
+	return kept, nil
 }
 
 // Unstage haalt paths uit de index terug naar de stand van HEAD. Op een branch zonder commits

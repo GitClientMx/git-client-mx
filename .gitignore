@@ -16,3 +16,6 @@ frontend/blob-report
 # Wat de installer-build ophaalt en maakt (wails3 generate webview2bootstrapper, release.yml).
 build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
 /dist
+
+# Het voorbeeld van de app in de servermodus voor de browser van Claude Code (preview_start).
+/.claude/launch.json
