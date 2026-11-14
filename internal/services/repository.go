@@ -49,7 +49,7 @@ type RecentStore interface {
 // Watcher meldt wijzigingen in een geopende repository; zie repo.Watcher.
 type Watcher interface {
 	Watch(root, gitDir, commonDir string) error
-	Stop()
+	Stop(root string)
 }
 
 // RepositoryService opent en sluit repositories en onthoudt de recente.
@@ -111,11 +111,11 @@ func (s *RepositoryService) watch(ctx context.Context, root string) {
 	}
 }
 
-// Close sluit de repository in root.
+// Close sluit de repository in root; andere open repositories blijven open.
 func (s *RepositoryService) Close(root string) {
 	s.workspace.remove(root)
 	if s.watcher != nil {
-		s.watcher.Stop()
+		s.watcher.Stop(root)
 	}
 }
 

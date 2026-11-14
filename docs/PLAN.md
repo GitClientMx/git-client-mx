@@ -27,6 +27,7 @@ vastloopt.
 | Betere diff | Klaar (14 nov. 2026) |
 | Vanzelf ophalen | Klaar (14 nov. 2026) |
 | Command palette en sneltoetsen | Klaar (14 nov. 2026) |
+| Meerdere repositories in tabs | Klaar (14 nov. 2026) |
 | Na de MVP | Nog te kiezen |
 
 ## Genomen beslissingen
@@ -795,6 +796,32 @@ Opgeleverd:
   laatste actie ongedaan maken. In een tekstveld of de editor alleen Ctrl+K.
 - Tests: 207 Go-tests en 218 Vitest-tests. In de servermodus doorgelopen: Ctrl+K, zoeken, en
   Ctrl+2 naar Historie.
+
+### Na M6: meerdere repositories in tabs ✅
+
+Nummer 11 van [ROADMAP.md](ROADMAP.md).
+
+Opgeleverd:
+- Backend: de watcher volgt meerdere repositories tegelijk (een sessie per hoofdmap); sluiten
+  laat alleen die repository los. De services werkten al per root, en de werkruimte hield al een
+  set open repositories bij.
+- `RepositoryStore`: de open repositories als tabs, met de actieve. Openen voegt een tab toe (of
+  wisselt naar de tab als hij al open is); sluiten maakt de tab ernaast actief, en pas zonder tabs
+  gaat de app naar het startscherm. De rest van de app werkt met de actieve repository en laadt
+  opnieuw bij een wissel, net als vroeger bij een andere repository. De tabs en de actieve komen
+  na een herstart terug (localStorage); wat niet meer bestaat, valt weg.
+- Een tabstrook boven de top bar, vanaf twee open repositories: wisselen, sluiten met het kruisje
+  of de middelste muisknop, en + voor nog een. Tijdens een synchronisatie, merge of rebase kan
+  er niet gewisseld worden. In de command palette Volgende en Vorige repository (Ctrl+PageDown en
+  Ctrl+PageUp) en Naar … per tab. MCP werkt op de actieve tab (die meldt de GUI).
+- Tests: een globale test-setup maakt localStorage voor elke test leeg (keuzes lekten anders
+  tussen testbestanden). 208 Go-tests en 222 Vitest-tests. In de servermodus doorgelopen: twee
+  repositories openen, wisselen, en na herladen staan de tabs er weer.
+
+Bewust nog niet:
+- Een gesprek met Claude, de selectie en de scrollpositie per tab bewaren; wisselen begint die
+  opnieuw, zoals het openen van een andere repository.
+- Synchroniseren in een tab die niet actief is.
 
 ### Na de MVP
 Zie [ROADMAP.md](ROADMAP.md) voor de volgorde en de stand.

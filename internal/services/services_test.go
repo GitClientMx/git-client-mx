@@ -451,7 +451,7 @@ func (f *fakeWatcher) Watch(root, _, _ string) error {
 	return nil
 }
 
-func (f *fakeWatcher) Stop() {
+func (f *fakeWatcher) Stop(string) {
 	f.stopped = true
 }
 

@@ -51,9 +51,13 @@ export class RepositoryMenu {
     await this.router.navigateByUrl((await this.repositories.open(path)) ? '/changes' : '/');
   }
 
+  /** Sluit de actieve tab; is er geen andere, dan naar het startscherm. */
   protected async close(): Promise<void> {
 
     await this.repositories.close();
-    await this.router.navigateByUrl('/');
+
+    if (!this.repositories.isOpen()) {
+      await this.router.navigateByUrl('/');
+    }
   }
 }

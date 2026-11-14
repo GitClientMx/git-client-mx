@@ -94,7 +94,7 @@ func main() {
 	watcher := repo.NewWatcher(func(root string) {
 		notifier.Emit(EventRepositoryChanged, root)
 	}, repo.DefaultDebounce)
-	defer watcher.Stop()
+	defer watcher.StopAll()
 
 	store := settings.NewStore(settingsPath)
 	// Dezelfde services voor de GUI en het MCP-endpoint: dezelfde validatie, en de log-sessies en

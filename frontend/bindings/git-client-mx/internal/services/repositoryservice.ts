@@ -15,7 +15,7 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
- * Close sluit de repository in root.
+ * Close sluit de repository in root; andere open repositories blijven open.
  */
 export function Close(root: string): $CancellablePromise<void> {
     return $Call.ByID(583128107, root);

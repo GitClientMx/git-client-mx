@@ -5,33 +5,48 @@ import { Backend, Head, RecentRepository, Repository } from '../wails/backend';
 
 const APP_TITLE = 'Git Client MX';
 
+/** Onder deze sleutel staan de open tabs, om ze na een herstart terug te zetten. */
+const TABS_KEY = 'open-repositories';
+
+/** Wat er van de tabs bewaard wordt. */
+interface SavedTabs {
+  roots: string[];
+  active: string | null;
+}
+
 /**
- * De geopende repository en de recente lijst. Voor nu één repository tegelijk; meerdere tabs
- * of vensters komen na de MVP.
+ * De open repositories, als tabs, met de actieve, en de recente lijst.
+ *
+ * De rest van de app werkt met de actieve repository (`repository`): wisselen van tab laat alle
+ * stores opnieuw laden, net als het openen van een andere repository. De andere tabs blijven in
+ * de backend open en gevolgd, zodat terugwisselen meteen kan.
  */
 @Injectable({ providedIn: 'root' })
 export class RepositoryStore {
 
   private readonly backend = inject(Backend);
 
-  private readonly repositoryState = signal<Repository | null>(null);
+  private readonly tabsState = signal<Repository[]>([]);
+  private readonly activeRoot = signal<string | null>(null);
   private readonly openingState = signal(false);
   private readonly errorState = signal<AppError | null>(null);
   private readonly recentState = signal<RecentRepository[]>([]);
 
-  /** De geopende repository, of `null`. */
-  readonly repository = this.repositoryState.asReadonly();
+  /** De open repositories, in de volgorde van de tabs. */
+  readonly tabs = this.tabsState.asReadonly();
+  /** De actieve repository, of `null`. */
+  readonly repository = computed(() => this.tabsState().find((tab) => tab.root === this.activeRoot()) ?? null);
   /** Of er nu een repository geopend wordt. */
   readonly opening = this.openingState.asReadonly();
   /** De fout van de laatste poging om te openen, of `null`. */
   readonly error = this.errorState.asReadonly();
   /** Of er een repository open is. */
-  readonly isOpen = computed(() => this.repositoryState() !== null);
+  readonly isOpen = computed(() => this.repository() !== null);
   /** De recente repositories, de laatst geopende eerst. */
   readonly recent = this.recentState.asReadonly();
 
   /**
-   * Laat de gebruiker een map kiezen en opent die.
+   * Laat de gebruiker een map kiezen en opent die in een nieuwe tab.
    *
    * @returns of er een repository geopend is; `false` bij annuleren of een fout.
    */
@@ -53,7 +68,8 @@ export class RepositoryStore {
   }
 
   /**
-   * Opent de werkmap waar `path` in ligt.
+   * Opent de werkmap waar `path` in ligt, in een nieuwe tab; staat hij al open, dan wordt die tab
+   * actief.
    *
    * @returns of het gelukt is; zo niet, dan staat de reden in `error`.
    */
@@ -65,8 +81,10 @@ export class RepositoryStore {
     try {
       const repository = await this.backend.openRepository(path);
 
-      this.repositoryState.set(repository);
-      await this.updateWindowTitle(repository);
+      this.tabsState.update((tabs) =>
+        tabs.some((tab) => tab.root === repository.root) ? tabs.map((tab) => (tab.root === repository.root ? repository : tab)) : [...tabs, repository],
+      );
+      await this.activate(repository.root);
 
       return true;
     } catch (error) {
@@ -79,29 +97,96 @@ export class RepositoryStore {
     }
   }
 
-  /** Sluit de repository. */
-  async close(): Promise<void> {
+  /** Maakt een open tab actief. */
+  async activate(root: string): Promise<void> {
 
-    const repository = this.repositoryState();
+    if (!this.tabsState().some((tab) => tab.root === root)) {
+      return;
+    }
 
-    this.repositoryState.set(null);
+    this.activeRoot.set(root);
+    this.save();
+    await this.updateWindowTitle(this.repository());
+  }
+
+  /** De volgende tab (of met `step` -1 de vorige) actief maken, rondom. */
+  async activateNext(step = 1): Promise<void> {
+
+    const tabs = this.tabsState();
+    const index = tabs.findIndex((tab) => tab.root === this.activeRoot());
+
+    if (tabs.length > 1 && index >= 0) {
+      await this.activate(tabs[(index + step + tabs.length) % tabs.length].root);
+    }
+  }
+
+  /** Sluit een tab, standaard de actieve; de tab ernaast wordt dan actief. */
+  async close(root = this.activeRoot()): Promise<void> {
+
+    const tabs = this.tabsState();
+    const index = tabs.findIndex((tab) => tab.root === root);
+
+    if (root === null || index < 0) {
+      return;
+    }
+
+    const rest = tabs.filter((tab) => tab.root !== root);
+
+    this.tabsState.set(rest);
     this.errorState.set(null);
 
-    if (repository !== null) {
+    if (this.activeRoot() === root) {
+      this.activeRoot.set(rest[Math.min(index, rest.length - 1)]?.root ?? null);
+    }
+
+    this.save();
+
+    try {
+      await this.backend.closeRepository(root);
+    } catch {
+      // Ook als de backend niet meer weet dat hij open was: hier is hij dicht.
+    }
+
+    await this.updateWindowTitle(this.repository());
+  }
+
+  /**
+   * Opent de tabs van de vorige keer weer, met dezelfde actieve. Wat niet meer bestaat, valt weg.
+   *
+   * @returns of er iets geopend is.
+   */
+  async restore(): Promise<boolean> {
+
+    const saved = readTabs();
+
+    for (const root of saved.roots) {
       try {
-        await this.backend.closeRepository(repository.root);
+        const repository = await this.backend.openRepository(root);
+
+        this.tabsState.update((tabs) => (tabs.some((tab) => tab.root === repository.root) ? tabs : [...tabs, repository]));
       } catch {
-        // Ook als de backend niet meer weet dat hij open was: hier is hij dicht.
+        // Weg of geen repository meer: die tab komt niet terug.
       }
     }
 
-    await this.updateWindowTitle(null);
+    const tabs = this.tabsState();
+
+    if (tabs.length === 0) {
+      return false;
+    }
+
+    await this.activate(tabs.some((tab) => tab.root === saved.active) && saved.active !== null ? saved.active : tabs[0].root);
+    void this.loadRecent();
+
+    return true;
   }
 
-  /** Werkt HEAD bij, bijvoorbeeld na een commit of een nieuwe status. */
+  /** Werkt HEAD van de actieve repository bij, bijvoorbeeld na een commit of een nieuwe status. */
   updateHead(head: Head): void {
 
-    this.repositoryState.update((repository) => (repository === null ? null : { ...repository, head }));
+    const root = this.activeRoot();
+
+    this.tabsState.update((tabs) => tabs.map((tab) => (tab.root === root ? { ...tab, head } : tab)));
   }
 
   /** Laadt de recente repositories (opnieuw). */
@@ -124,6 +209,17 @@ export class RepositoryStore {
     }
   }
 
+  private save(): void {
+
+    try {
+      const saved: SavedTabs = { roots: this.tabsState().map((tab) => tab.root), active: this.activeRoot() };
+
+      localStorage.setItem(TABS_KEY, JSON.stringify(saved));
+    } catch {
+      // Zonder opslag komen de tabs na een herstart niet terug.
+    }
+  }
+
   private async updateWindowTitle(repository: Repository | null): Promise<void> {
 
     const title = repository === null ? APP_TITLE : `${repository.name} — ${APP_TITLE}`;
@@ -137,4 +233,21 @@ export class RepositoryStore {
       // Bewust genegeerd.
     }
   }
+}
+
+function readTabs(): SavedTabs {
+
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(TABS_KEY) ?? 'null');
+
+    if (typeof parsed === 'object' && parsed !== null && Array.isArray((parsed as SavedTabs).roots)) {
+      const { roots, active } = parsed as SavedTabs;
+
+      return { roots: roots.filter((root): root is string => typeof root === 'string'), active: typeof active === 'string' ? active : null };
+    }
+  } catch {
+    // Kapot of niet te lezen: zonder tabs beginnen.
+  }
+
+  return { roots: [], active: null };
 }

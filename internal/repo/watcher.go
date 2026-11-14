@@ -1,4 +1,4 @@
-// Package repo houdt een geopende repository in de gaten.
+// Package repo houdt de geopende repositories in de gaten.
 package repo
 
 import (
@@ -27,8 +27,9 @@ type Watcher struct {
 	onChange func(root string)
 	debounce time.Duration
 
-	mu      sync.Mutex
-	current *session
+	mu sync.Mutex
+	// sessions zijn de gevolgde repositories, op hun hoofdmap.
+	sessions map[string]*session
 }
 
 type session struct {
@@ -39,11 +40,11 @@ type session struct {
 
 // NewWatcher maakt een Watcher die onChange aanroept met de hoofdmap van de repository.
 func NewWatcher(onChange func(root string), debounce time.Duration) *Watcher {
-	return &Watcher{onChange: onChange, debounce: debounce}
+	return &Watcher{onChange: onChange, debounce: debounce, sessions: map[string]*session{}}
 }
 
-// Watch volgt de repository in root; een eerder gevolgde repository wordt losgelaten. gitDir en
-// commonDir komen van git.Runner.GitDirs.
+// Watch volgt de repository in root, naast de andere die al gevolgd worden. Werd root al gevolgd,
+// dan begint dat opnieuw. gitDir en commonDir komen van git.Runner.GitDirs.
 func (w *Watcher) Watch(root, gitDir, commonDir string) error {
 	fsw, err := fsnotify.NewWatcher()
 	if err != nil {
@@ -75,8 +76,8 @@ func (w *Watcher) Watch(root, gitDir, commonDir string) error {
 	go w.loop(root, s)
 
 	w.mu.Lock()
-	previous := w.current
-	w.current = s
+	previous := w.sessions[root]
+	w.sessions[root] = s
 	w.mu.Unlock()
 
 	previous.stop()
@@ -84,14 +85,26 @@ func (w *Watcher) Watch(root, gitDir, commonDir string) error {
 	return nil
 }
 
-// Stop laat de gevolgde repository los.
-func (w *Watcher) Stop() {
+// Stop laat de repository in root los.
+func (w *Watcher) Stop(root string) {
 	w.mu.Lock()
-	previous := w.current
-	w.current = nil
+	previous := w.sessions[root]
+	delete(w.sessions, root)
 	w.mu.Unlock()
 
 	previous.stop()
+}
+
+// StopAll laat alle repositories los, bij het afsluiten van de app.
+func (w *Watcher) StopAll() {
+	w.mu.Lock()
+	sessions := w.sessions
+	w.sessions = map[string]*session{}
+	w.mu.Unlock()
+
+	for _, s := range sessions {
+		s.stop()
+	}
 }
 
 func (s *session) stop() {

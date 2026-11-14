@@ -39,7 +39,7 @@ function shortcut(key: string, shift = false): Shortcut {
 
   const name = key.length === 1 ? key.toUpperCase() : key;
 
-  return { key, shift, label: `Ctrl+${shift ? 'Shift+' : ''}${name}` };
+  return { key: key.toLowerCase(), shift, label: `Ctrl+${shift ? 'Shift+' : ''}${name}` };
 }
 
 const SHORTCUTS: Record<string, Shortcut> = {
@@ -54,6 +54,8 @@ const SHORTCUTS: Record<string, Shortcut> = {
   'sync.push': shortcut('p', true),
   'claude.toggle': shortcut('a', true),
   'undo.last': shortcut('z', true),
+  'repository.next': shortcut('PageDown'),
+  'repository.previous': shortcut('PageUp'),
 };
 
 /**
@@ -125,6 +127,21 @@ export class Commands {
         this.command('claude.toggle', this.assistant.open() ? 'Paneel van Claude sluiten' : 'Paneel van Claude openen', 'Claude', () => this.assistant.toggle()),
         this.command('repository.close', 'Repository sluiten', 'Repository', () => this.closeRepository()),
       );
+
+      const tabs = this.repositories.tabs();
+
+      if (tabs.length > 1) {
+        commands.push(
+          { ...this.command('repository.next', 'Volgende repository', 'Repository', () => this.repositories.activateNext()), disabled: syncBusy },
+          { ...this.command('repository.previous', 'Vorige repository', 'Repository', () => this.repositories.activateNext(-1)), disabled: syncBusy },
+        );
+
+        for (const tab of tabs) {
+          if (tab.root !== this.repositories.repository()?.root) {
+            commands.push({ ...this.command(`repository.tab.${tab.root}`, `Naar ${tab.name}`, 'Repository', () => this.repositories.activate(tab.root)), disabled: syncBusy });
+          }
+        }
+      }
     }
 
     commands.push(this.command('repository.open', 'Repository openen…', 'Repository', () => this.openRepository()));
@@ -236,7 +253,10 @@ export class Commands {
   private async closeRepository(): Promise<void> {
 
     await this.repositories.close();
-    await this.router.navigateByUrl('/');
+
+    if (!this.repositories.isOpen()) {
+      await this.router.navigateByUrl('/');
+    }
   }
 }
 

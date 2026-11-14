@@ -1,7 +1,7 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { Overlay } from '@angular/cdk/overlay';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { AssistantStore } from './core/state/assistant-store';
 import { AutoFetchStore } from './core/state/auto-fetch-store';
@@ -17,6 +17,7 @@ import { Commands } from './features/palette/commands';
 import { McpPrompter } from './features/mcp/mcp-confirm';
 import { OperationBar } from './features/operation/operation-bar';
 import { BranchMenu } from './features/shell/branch-menu';
+import { RepositoryTabs } from './features/shell/repository-tabs';
 import { RepositoryMenu } from './features/shell/repository-menu';
 import { StashNotice } from './features/stash/stash-notice';
 import { UndoBar } from './features/undo/undo-bar';
@@ -37,7 +38,7 @@ const THEME_ICONS: Record<Theme, IconName> = { system: 'theme-system', light: 't
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, RepositoryMenu, BranchMenu, SyncBar, SyncError, StashNotice, UndoBar, UndoMenu, OperationBar, AssistantPanel, Icon, Splitter],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, RepositoryTabs, RepositoryMenu, BranchMenu, SyncBar, SyncError, StashNotice, UndoBar, UndoMenu, OperationBar, AssistantPanel, Icon, Splitter],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -53,6 +54,7 @@ export class App {
   private readonly commands = inject(Commands);
   private readonly dialog = inject(Dialog);
   private readonly overlay = inject(Overlay);
+  private readonly router = inject(Router);
   private readonly changes = inject(ChangesStore);
   private readonly stashes = inject(StashStore);
 
@@ -75,6 +77,17 @@ export class App {
     inject(McpBridge);
     this.commands.openPalette = () => openPalette(this.dialog, this.overlay);
     void this.system.load();
+    void this.restoreTabs();
+  }
+
+  /** De tabs van de vorige keer terug; van het startscherm dan meteen naar Wijzigingen. */
+  private async restoreTabs(): Promise<void> {
+
+    const router = this.router;
+
+    if ((await this.repository.restore()) && (router.url === '/' || router.url === '')) {
+      await router.navigateByUrl('/changes');
+    }
   }
 
   /** De sneltoetsen van de app; zie Commands. */

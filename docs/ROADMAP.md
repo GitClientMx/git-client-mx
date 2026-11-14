@@ -16,7 +16,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 8 | Diff op woordniveau, witruimte negeren, afbeeldingen | Klaar (14 nov. 2026) |
 | 9 | Vanzelf ophalen | Klaar (14 nov. 2026) |
 | 10 | Command palette en sneltoetsen | Klaar (14 nov. 2026) |
-| 11 | Meerdere repositories in tabs | Gepland |
+| 11 | Meerdere repositories in tabs | Klaar (14 nov. 2026) |
 | 12 | CI op Codeberg | Gepland |
 | 13 | End-to-end-tests met Playwright | Gepland |
 | 14 | Installer, auto-update en code signing | Gepland |

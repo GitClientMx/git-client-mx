@@ -15,7 +15,7 @@ func TestWatcherReportsStagingAndBranches(t *testing.T) {
 	dir := newRepo(t)
 	changes := make(chan string, 16)
 	watcher := NewWatcher(func(root string) { changes <- root }, 50*time.Millisecond)
-	defer watcher.Stop()
+	defer watcher.StopAll()
 
 	if err := watcher.Watch(dir, filepath.Join(dir, ".git"), filepath.Join(dir, ".git")); err != nil {
 		t.Fatal(err)
@@ -51,7 +51,7 @@ func TestWatcherStops(t *testing.T) {
 	if err := watcher.Watch(dir, filepath.Join(dir, ".git"), filepath.Join(dir, ".git")); err != nil {
 		t.Fatal(err)
 	}
-	watcher.Stop()
+	watcher.Stop(dir)
 
 	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -63,6 +63,33 @@ func TestWatcherStops(t *testing.T) {
 		t.Fatalf("melding na Stop: %q", root)
 	case <-time.After(300 * time.Millisecond):
 	}
+}
+
+func TestWatcherFollowsTwoRepositories(t *testing.T) {
+	first, second := newRepo(t), newRepo(t)
+	changes := make(chan string, 16)
+	watcher := NewWatcher(func(root string) { changes <- root }, 20*time.Millisecond)
+	defer watcher.StopAll()
+
+	for _, dir := range []string{first, second} {
+		if err := watcher.Watch(dir, filepath.Join(dir, ".git"), filepath.Join(dir, ".git")); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Beide blijven gevolgd: de tweede Watch liet de eerste niet los.
+	for _, dir := range []string{first, second} {
+		if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		run(t, dir, "add", "a.txt")
+		expectChange(t, changes, dir)
+	}
+
+	// Eén loslaten laat de andere staan.
+	watcher.Stop(first)
+	run(t, second, "commit", "--quiet", "--no-gpg-sign", "-m", "eerste")
+	expectChange(t, changes, second)
 }
 
 func expectChange(t *testing.T, changes <-chan string, root string) {

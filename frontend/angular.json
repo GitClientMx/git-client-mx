@@ -86,7 +86,10 @@
           }
         },
         "test": {
-          "builder": "@angular/build:unit-test"
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "setupFiles": ["src/app/testing/test-setup.ts"]
+          }
         }
       }
     }
