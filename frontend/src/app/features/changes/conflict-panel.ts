@@ -1,6 +1,7 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, viewChild } from '@angular/core';
 
+import { AssistantStore, describeProblem } from '../../core/state/assistant-store';
 import { ConflictStore } from '../../core/state/conflict-store';
 import { ConflictFile, ConflictKind, ConflictResolution } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
@@ -29,7 +30,23 @@ interface WholeChoice {
 export class ConflictPanel {
 
   protected readonly store = inject(ConflictStore);
+  protected readonly assistant = inject(AssistantStore);
   private readonly dialog = inject(Dialog);
+  private readonly editor = viewChild(MergeEditor);
+
+  /** De uitleg bij het laatste voorstel van Claude, per conflict. */
+  protected readonly explanations = signal<string[] | null>(null);
+  /** Het voorstel kwam, maar de tekst was intussen veranderd. */
+  protected readonly outdated = signal(false);
+  protected readonly suggestErrorMessage = computed(() => {
+    const error = this.store.suggestError();
+
+    if (error === null) {
+      return this.outdated() ? 'Het resultaat is intussen veranderd. Vraag het voorstel opnieuw.' : null;
+    }
+
+    return error.code === 'assistant_problem' ? describeProblem(error.detail.split(':')[0]) : describeError(error);
+  });
 
   protected readonly errorMessage = computed(() => {
     const error = this.store.error();
@@ -52,6 +69,41 @@ export class ConflictPanel {
 
     return file === null ? [] : wholeChoices(file);
   });
+
+  constructor() {
+
+    // Bij een ander bestand hoort de uitleg niet meer.
+    effect(() => {
+      this.store.file();
+      this.explanations.set(null);
+      this.outdated.set(false);
+    });
+  }
+
+  protected async suggest(text: string): Promise<void> {
+
+    this.explanations.set(null);
+    this.outdated.set(false);
+
+    const blocks = await this.store.suggest(text);
+
+    if (blocks === null) {
+      return;
+    }
+
+    if (this.editor()?.applySuggestions(blocks.map((block) => block.text)) === true) {
+      this.explanations.set(blocks.map((block) => block.explanation));
+    } else {
+      this.outdated.set(true);
+    }
+  }
+
+  protected dismissSuggestion(): void {
+
+    this.explanations.set(null);
+    this.outdated.set(false);
+    this.store.dismissSuggestError();
+  }
 
   protected save(text: string): void {
 

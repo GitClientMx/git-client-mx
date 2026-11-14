@@ -21,6 +21,7 @@ vastloopt.
 | Ongedaan maken | Klaar (14 nov. 2026) |
 | Acties op commits | Klaar (14 nov. 2026) |
 | Commitbericht van Claude | Klaar (14 nov. 2026) |
+| Claude in de merge-editor | Klaar (14 nov. 2026) |
 | Na de MVP | Nog te kiezen |
 
 ## Genomen beslissingen
@@ -674,6 +675,25 @@ Opgeleverd:
   wat er stond; een fout van de API staat eronder in gewone woorden.
 - Tests: 196 Go-tests (het verzoek tegen een nagebootste API, en het uitpakken van het antwoord)
   en 196 Vitest-tests. Een echt voorstel is niet doorgelopen: de servermodus heeft geen sleutel.
+
+### Na M6: Claude in de merge-editor ✅
+
+Nummer 5 van [ROADMAP.md](ROADMAP.md).
+
+Opgeleverd:
+- `assistant.SuggestResolution`: Claude krijgt het resultaat zoals het in de editor staat (met de
+  conflicten in diff3-stijl, ook als een deel al is opgelost), de bestandsnaam en de namen van de
+  kanten, en geeft per conflictblok de tekst die ervoor in de plaats komt plus een zin uitleg, als
+  JSON. Het model uit Instellingen (standaard Opus), met adaptief denken en effort medium;
+  streamend. De app controleert het antwoord: precies één voorstel per blok en geen markeringen
+  erin.
+- In de werkbalk van de merge-editor **Voorstel van Claude** (alleen met een sleutel). De editor
+  vervangt alle blokken in één stap, zodat Ctrl+Z het hele voorstel terugdraait; boven de editor
+  staat de uitleg per conflict. Opslaan doet de gebruiker zelf. Is het resultaat intussen
+  veranderd (een ander aantal conflicten), dan verandert er niets en zegt de app dat.
+- Tests: 198 Go-tests (het verzoek tegen een nagebootste API, en het controleren van het
+  antwoord) en 198 Vitest-tests (neerzetten, uitleg, opslaan pas na een klik, en een voorstel dat
+  niet meer past). Een echt voorstel is niet doorgelopen: de servermodus heeft geen sleutel.
 
 ### Na de MVP
 Zie [ROADMAP.md](ROADMAP.md) voor de volgorde en de stand.

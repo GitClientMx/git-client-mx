@@ -8,6 +8,7 @@ import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate, drawSele
 import { ConflictFile } from '../../core/wails/backend';
 import { BlockChoice, ConflictBlock, blockAt, parseConflicts, resolveBlock } from '../../shared/merge/conflict-blocks';
 import { confirm } from '../../shared/ui/confirm-dialog';
+import { Icon } from '../../shared/ui/icon';
 
 /** Een knop om een conflict op te lossen. */
 interface ChoiceButton {
@@ -26,6 +27,7 @@ interface ChoiceButton {
  */
 @Component({
   selector: 'app-merge-editor',
+  imports: [Icon],
   templateUrl: './merge-editor.html',
   styleUrl: './merge-editor.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,6 +39,9 @@ export class MergeEditor {
   /** De tekst om mee te beginnen; anders dan `file().merged` als er een concept was. */
   readonly initialText = input.required<string>();
   readonly busy = input(false);
+  /** Of de knop voor een voorstel van Claude er staat (alleen met een sleutel). */
+  readonly canSuggest = input(false);
+  readonly suggesting = input(false);
 
   /** De tekst na elke wijziging, om als concept te bewaren. */
   readonly textChange = output<string>();
@@ -44,6 +49,8 @@ export class MergeEditor {
   readonly save = output<string>();
   /** Opnieuw beginnen met de samenvoeging van git. */
   readonly restart = output();
+  /** Claude om een voorstel vragen, met de tekst zoals hij nu is. */
+  readonly suggest = output<string>();
 
   private readonly dialog = inject(Dialog);
   private readonly host = viewChild.required<ElementRef<HTMLElement>>('editor');
@@ -118,6 +125,44 @@ export class MergeEditor {
 
     this.view.dispatch({ selection: { anchor: block.from }, effects: EditorView.scrollIntoView(block.from, { y: 'start', yMargin: 48 }) });
     this.view.focus();
+  }
+
+  protected onSuggest(): void {
+
+    this.suggest.emit(this.view?.state.doc.toString() ?? this.text());
+  }
+
+  /**
+   * Vervangt elk conflict door de tekst van een voorstel, in één stap: Ctrl+Z draait het hele
+   * voorstel terug.
+   *
+   * @returns `false` als het aantal conflicten intussen anders is; er verandert dan niets.
+   */
+  applySuggestions(texts: readonly string[]): boolean {
+
+    const view = this.view;
+
+    if (view === null) {
+      return false;
+    }
+
+    const doc = view.state.doc.toString();
+    const blocks = parseConflicts(doc);
+
+    if (blocks.length === 0 || blocks.length !== texts.length) {
+      return false;
+    }
+
+    const changes = blocks.map((block, i) => {
+      // Het blok eindigt met een regeleinde; de vervanging dan ook, anders plakt de volgende regel eraan.
+      const insert = doc.charAt(block.to - 1) === '\n' && texts[i] !== '' && !texts[i].endsWith('\n') ? `${texts[i]}\n` : texts[i];
+
+      return { from: block.from, to: block.to, insert };
+    });
+
+    view.dispatch({ changes, selection: { anchor: blocks[0].from }, scrollIntoView: true, userEvent: 'input.claude' });
+
+    return true;
   }
 
   protected async onSave(): Promise<void> {

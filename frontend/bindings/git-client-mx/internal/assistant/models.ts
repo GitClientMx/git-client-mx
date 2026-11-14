@@ -6,6 +6,35 @@
 import { Create as $Create } from "@wailsio/runtime";
 
 /**
+ * BlockResolution is het voorstel voor één conflictblok: de tekst die het hele blok vervangt (van
+ * <<<<<<< tot en met >>>>>>>), en waarom.
+ */
+export class BlockResolution {
+    "text": string;
+    "explanation": string;
+
+    /** Creates a new BlockResolution instance. */
+    constructor($$source: Partial<BlockResolution> = {}) {
+        if (!("text" in $$source)) {
+            this["text"] = "";
+        }
+        if (!("explanation" in $$source)) {
+            this["explanation"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new BlockResolution instance from a string or object.
+     */
+    static createFrom($$source: any = {}): BlockResolution {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new BlockResolution($$parsedSource as Partial<BlockResolution>);
+    }
+}
+
+/**
  * Class is wat een git-commando met de repository doet.
  */
 export enum Class {

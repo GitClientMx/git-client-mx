@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
+import { AssistantStore } from '../../core/state/assistant-store';
 import { ChangesStore } from '../../core/state/changes-store';
 import { ConflictStore } from '../../core/state/conflict-store';
 import { RepositoryStore } from '../../core/state/repository-store';
@@ -133,5 +134,35 @@ describe('ConflictPanel', () => {
 
     button(document.querySelector('.confirm') ?? document, 'Toch markeren')?.click();
     await vi.waitFor(() => expect(backend.markResolved).toHaveBeenLastCalledWith(REPOSITORY.root, 'a.txt', true));
+  });
+
+  it('zet een voorstel van Claude neer, met uitleg, en slaat pas op na een klik', async () => {
+    backend.suggestResolution.mockResolvedValue([{ text: 'twee van beide\n', explanation: 'Allebei samengevoegd.' }]);
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(TestBed.inject(AssistantStore).hasKey()).toBe(true));
+    await vi.waitFor(() => expect(button(root, 'Voorstel van Claude')).toBeDefined());
+    button(root, 'Voorstel van Claude')?.click();
+
+    await vi.waitFor(() => expect(root.querySelector('.conflict__claude li')?.textContent).toBe('Allebei samengevoegd.'));
+    expect(backend.suggestResolution).toHaveBeenCalledWith(REPOSITORY.root, 'a.txt', expect.stringContaining('<<<<<<< main'), 'main', 'feature');
+    expect(editorText(root)).toBe('een\ntwee van beide\ndrie\n');
+    expect(backend.saveConflict).not.toHaveBeenCalled();
+
+    button(root, 'Opslaan als opgelost')?.click();
+    await vi.waitFor(() => expect(backend.saveConflict).toHaveBeenCalledWith(REPOSITORY.root, 'a.txt', 'een\ntwee van beide\ndrie\n'));
+  });
+
+  it('zegt het als het voorstel niet meer past', async () => {
+    backend.suggestResolution.mockResolvedValue([{ text: 'a\n', explanation: '' }, { text: 'b\n', explanation: '' }]);
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(button(root, 'Voorstel van Claude')).toBeDefined());
+    button(root, 'Voorstel van Claude')?.click();
+
+    await vi.waitFor(() => expect(root.querySelector('.conflict__error')?.textContent).toContain('intussen veranderd'));
+    expect(editorText(root)).toContain('<<<<<<< main');
   });
 });

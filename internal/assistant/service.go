@@ -29,6 +29,7 @@ const (
 	CodeEmptyQuestion  = "assistant_empty"
 	CodeRestoreFailed  = "assistant_restore_failed"
 	CodeNothingStaged  = "assistant_nothing_staged"
+	CodeNoConflicts    = "assistant_no_conflicts"
 	// CodeProblem: de API gaf een fout; Detail is "soort: melding" (zie Problem).
 	CodeProblem = "assistant_problem"
 )
@@ -184,6 +185,34 @@ func (s *Service) SuggestCommitMessage(ctx context.Context, root string) (Commit
 		problem := classify(err)
 
 		return CommitMessage{}, &services.Error{Code: CodeProblem, Detail: problem.Kind + ": " + problem.Detail}
+	}
+}
+
+// SuggestResolution vraagt Claude om een oplossing voor elk conflict in text, het resultaat zoals
+// de merge-editor het toont voor path. ours en theirs zijn de namen van de kanten. De tekst gaat
+// daarvoor naar Anthropic.
+func (s *Service) SuggestResolution(ctx context.Context, root, path, text, ours, theirs string) ([]BlockResolution, error) {
+	if !s.options.IsOpen(root) {
+		return nil, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	}
+
+	key := s.currentKey()
+	if key == "" {
+		return nil, &services.Error{Code: CodeNoKey}
+	}
+
+	blocks, err := SuggestResolution(ctx, path, text, ours, theirs, s.currentModel(), key, s.options.Client...)
+	switch {
+	case err == nil:
+		return blocks, nil
+	case errors.Is(err, ErrNoConflicts):
+		return nil, &services.Error{Code: CodeNoConflicts}
+	case errors.Is(err, context.Canceled):
+		return nil, &services.Error{Code: services.CodeCancelled}
+	default:
+		problem := classify(err)
+
+		return nil, &services.Error{Code: CodeProblem, Detail: problem.Kind + ": " + problem.Detail}
 	}
 }
 

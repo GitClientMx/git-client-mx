@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, ConflictFile, ConflictResolution } from '../wails/backend';
+import { Backend, BlockResolution, ConflictFile, ConflictResolution } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
 
@@ -33,6 +33,8 @@ export class ConflictStore {
   private readonly errorState = signal<AppError | null>(null);
   private readonly actionErrorState = signal<AppError | null>(null);
   private readonly busyState = signal(false);
+  private readonly suggestingState = signal(false);
+  private readonly suggestErrorState = signal<AppError | null>(null);
   private readonly drafts = new Map<string, Draft>();
   private request = 0;
 
@@ -51,6 +53,9 @@ export class ConflictStore {
   /** Waarom het oplossen mislukte. */
   readonly actionError = this.actionErrorState.asReadonly();
   readonly busy = this.busyState.asReadonly();
+  /** Of Claude een voorstel aan het maken is. */
+  readonly suggesting = this.suggestingState.asReadonly();
+  readonly suggestError = this.suggestErrorState.asReadonly();
 
   /** De tekst om de editor mee te beginnen: het bewaarde concept, of de samenvoeging van git. */
   readonly initialText = computed(() => {
@@ -103,6 +108,35 @@ export class ConflictStore {
     this.fileState.set(null);
 
     return this.load(this.root(), file.path);
+  }
+
+  /** Laat Claude elk conflict in text oplossen; `null` als dat niet lukte (zie `suggestError`). */
+  async suggest(text: string): Promise<BlockResolution[] | null> {
+
+    const root = this.root();
+    const file = this.fileState();
+
+    if (root === null || file === null || this.suggestingState()) {
+      return null;
+    }
+
+    this.suggestingState.set(true);
+    this.suggestErrorState.set(null);
+
+    try {
+      return await this.backend.suggestResolution(root, file.path, text, file.oursLabel, file.theirsLabel);
+    } catch (error) {
+      this.suggestErrorState.set(toAppError(error));
+
+      return null;
+    } finally {
+      this.suggestingState.set(false);
+    }
+  }
+
+  dismissSuggestError(): void {
+
+    this.suggestErrorState.set(null);
   }
 
   /** Lost het conflict op met een hele kant, of door het bestand te verwijderen. */

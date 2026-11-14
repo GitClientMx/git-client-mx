@@ -112,8 +112,21 @@ export function SuggestCommitMessage(root: string): $CancellablePromise<$models.
     });
 }
 
+/**
+ * SuggestResolution vraagt Claude om een oplossing voor elk conflict in text, het resultaat zoals
+ * de merge-editor het toont voor path. ours en theirs zijn de namen van de kanten. De tekst gaat
+ * daarvoor naar Anthropic.
+ */
+export function SuggestResolution(root: string, path: string, text: string, ours: string, theirs: string): $CancellablePromise<$models.BlockResolution[]> {
+    return $Call.ByID(3756167623, root, path, text, ours, theirs).then(($result: any) => {
+        return $$createType5($result);
+    });
+}
+
 // Private type creation functions
 const $$createType0 = $models.Status.createFrom;
 const $$createType1 = $models.RestorePoint.createFrom;
 const $$createType2 = $Create.Array($$createType1);
 const $$createType3 = $models.CommitMessage.createFrom;
+const $$createType4 = $models.BlockResolution.createFrom;
+const $$createType5 = $Create.Array($$createType4);

@@ -42,6 +42,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   assistant_restore_failed: 'Terugzetten naar het herstelpunt is mislukt.',
   assistant_nothing_staged: 'Er is niets gestaged om een bericht voor te schrijven.',
   assistant_problem: 'Claude kon geen antwoord geven.',
+  assistant_no_conflicts: 'Er staan geen conflicten meer in het resultaat.',
   unknown: 'Er ging iets mis in de verbinding met de backend.',
 };
 

@@ -1,4 +1,17 @@
 <div class="merge-editor__toolbar" role="toolbar" aria-label="Conflicten oplossen">
+  @if (canSuggest() && blocks().length > 0) {
+    <button
+      type="button"
+      class="button button--small"
+      [disabled]="suggesting() || busy()"
+      title="Claude stelt voor elk conflict een oplossing voor, met uitleg. Je kijkt het na en slaat zelf op. Het bestand gaat daarvoor naar Anthropic."
+      (click)="onSuggest()"
+    >
+      <app-icon name="sparkles" [size]="14" />
+      {{ suggesting() ? 'Claude denkt na…' : 'Voorstel van Claude' }}
+    </button>
+    <span class="merge-editor__divider" aria-hidden="true"></span>
+  }
   @if (blocks().length === 0) {
     <span class="merge-editor__position merge-editor__position--done" aria-live="polite">Geen conflicten meer in het resultaat</span>
   } @else {

@@ -10,6 +10,7 @@ import {
   SyncProgress as SyncProgressEvent,
 } from '@bindings/events';
 import {
+  BlockResolution,
   CommitMessage,
   Event as AssistantEventData,
   Service as AssistantService,
@@ -94,6 +95,7 @@ export type {
 export type { AuditEntry, ConfirmRequest, EndpointStatus, FileSelection, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
 export type { MCPActions } from '@bindings/git-client-mx/internal/settings';
 export type {
+  BlockResolution,
   CommitMessage,
   Command as AssistantCommand,
   Confirmation as AssistantConfirmation,
@@ -602,6 +604,12 @@ export class Backend {
   suggestCommitMessage(root: string): Promise<CommitMessage> {
 
     return call(() => AssistantService.SuggestCommitMessage(root));
+  }
+
+  /** Laat Claude elk conflict in de tekst van de merge-editor oplossen; de tekst gaat naar Anthropic. */
+  suggestResolution(root: string, path: string, text: string, ours: string, theirs: string): Promise<BlockResolution[]> {
+
+    return call(() => AssistantService.SuggestResolution(root, path, text, ours, theirs));
   }
 
   /** De herstelpunten van de assistent in een repository, het nieuwste eerst. */

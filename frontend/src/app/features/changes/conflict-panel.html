@@ -34,6 +34,23 @@
   </div>
 }
 
+@if (explanations(); as items) {
+  <div class="conflict__claude" role="status">
+    <p><strong>Voorstel van Claude.</strong> Kijk het resultaat na voor je opslaat; Ctrl+Z in de editor draait het terug.</p>
+    <ol class="conflict__claude-list">
+      @for (item of items; track $index) {
+        <li>{{ item }}</li>
+      }
+    </ol>
+    <button type="button" class="button button--small" (click)="dismissSuggestion()">Sluiten</button>
+  </div>
+} @else if (suggestErrorMessage(); as message) {
+  <div class="conflict__error" role="alert">
+    <p>{{ message }}</p>
+    <button type="button" class="button button--small" (click)="dismissSuggestion()">Sluiten</button>
+  </div>
+}
+
 @if (errorMessage(); as message) {
   <p class="conflict__message conflict__message--error">{{ message }}</p>
 } @else if (store.loading()) {
@@ -45,6 +62,9 @@
       [file]="file"
       [initialText]="store.initialText()"
       [busy]="store.busy()"
+      [canSuggest]="assistant.hasKey()"
+      [suggesting]="store.suggesting()"
+      (suggest)="suggest($event)"
       (textChange)="store.keepDraft($event)"
       (save)="save($event)"
       (restart)="restart()"
