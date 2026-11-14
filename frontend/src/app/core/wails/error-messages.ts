@@ -40,6 +40,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   assistant_no_conversation: 'Dit gesprek bestaat niet meer. Begin een nieuw gesprek.',
   assistant_empty: 'Typ eerst een vraag.',
   assistant_restore_failed: 'Terugzetten naar het herstelpunt is mislukt.',
+  assistant_nothing_staged: 'Er is niets gestaged om een bericht voor te schrijven.',
+  assistant_problem: 'Claude kon geen antwoord geven.',
   unknown: 'Er ging iets mis in de verbinding met de backend.',
 };
 

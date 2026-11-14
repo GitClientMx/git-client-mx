@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 
+import { AssistantStore, describeProblem } from '../../core/state/assistant-store';
 import { ChangesStore } from '../../core/state/changes-store';
 import { CommitStore } from '../../core/state/commit-store';
 import { OperationStore } from '../../core/state/operation-store';
@@ -7,6 +8,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { OperationKind } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { SUMMARY_HARD_LIMIT, SUMMARY_SOFT_LIMIT, composeMessage, splitMessage } from '../../shared/commit-message';
+import { Icon } from '../../shared/ui/icon';
 import { AskClaude } from '../assistant/ask-claude';
 
 /**
@@ -18,7 +20,7 @@ import { AskClaude } from '../assistant/ask-claude';
  */
 @Component({
   selector: 'app-commit-panel',
-  imports: [AskClaude],
+  imports: [AskClaude, Icon],
   templateUrl: './commit-panel.html',
   styleUrl: './commit-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -29,6 +31,7 @@ export class CommitPanel {
   private readonly changes = inject(ChangesStore);
   private readonly repositories = inject(RepositoryStore);
   private readonly operations = inject(OperationStore);
+  protected readonly assistant = inject(AssistantStore);
 
   protected readonly summary = signal('');
   protected readonly description = signal('');
@@ -81,6 +84,17 @@ export class CommitPanel {
 
     return error === null ? null : describeError(error);
   });
+  /** Een voorstel kan als er iets gestaged is, en niet tijdens een rebase (de knop staat er alleen met een sleutel). */
+  protected readonly canSuggest = computed(() => this.changes.staged().length > 0 && !this.blocked() && !this.commits.suggesting());
+  protected readonly suggestErrorMessage = computed(() => {
+    const error = this.commits.suggestError();
+
+    if (error === null) {
+      return null;
+    }
+
+    return error.code === 'assistant_problem' ? describeProblem(error.detail.split(':')[0]) : describeError(error);
+  });
 
   /**
    * Het voorgestelde bericht dat bij een merge is ingevuld, en voor welke merge. Een tweede keer
@@ -130,6 +144,17 @@ export class CommitPanel {
     }
 
     this.prefilled = { merge, message: composeMessage(this.summary(), this.description()) };
+  }
+
+  /** Vult het bericht met een voorstel van Claude; wat er stond, wordt vervangen. */
+  protected async suggest(): Promise<void> {
+
+    const message = await this.commits.suggest();
+
+    if (message !== null) {
+      this.summary.set(message.summary);
+      this.description.set(message.description);
+    }
   }
 
   protected onInput(target: 'summary' | 'description', event: Event): void {

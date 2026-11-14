@@ -102,7 +102,18 @@ export function Stop(id: string): $CancellablePromise<void> {
     return $Call.ByID(3190202733, id);
 }
 
+/**
+ * SuggestCommitMessage vraagt Claude om een commitbericht voor wat in root gestaged is. De
+ * gestagede diff gaat daarvoor naar Anthropic.
+ */
+export function SuggestCommitMessage(root: string): $CancellablePromise<$models.CommitMessage> {
+    return $Call.ByID(907239075, root).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
 // Private type creation functions
 const $$createType0 = $models.Status.createFrom;
 const $$createType1 = $models.RestorePoint.createFrom;
 const $$createType2 = $Create.Array($$createType1);
+const $$createType3 = $models.CommitMessage.createFrom;

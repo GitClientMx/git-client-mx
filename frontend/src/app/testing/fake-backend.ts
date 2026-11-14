@@ -346,6 +346,7 @@ export function createFakeBackend(): FakeBackend {
     stopAssistant: vi.fn<Backend['stopAssistant']>().mockResolvedValue(undefined),
     closeAssistant: vi.fn<Backend['closeAssistant']>().mockResolvedValue(undefined),
     restorePoints: vi.fn<Backend['restorePoints']>().mockResolvedValue([]),
+    suggestCommitMessage: vi.fn<Backend['suggestCommitMessage']>().mockResolvedValue({ summary: 'Voorstel', description: '' }),
     restore: vi.fn<Backend['restore']>().mockResolvedValue(undefined),
     onAssistantEvent: vi.fn<Backend['onAssistantEvent']>((handler) => {
       assistantListeners.add(handler);

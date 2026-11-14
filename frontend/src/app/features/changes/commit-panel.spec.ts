@@ -1,9 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 
+import { AssistantStore } from '../../core/state/assistant-store';
 import { ChangesStore } from '../../core/state/changes-store';
 import { RepositoryStore } from '../../core/state/repository-store';
+import { AppError } from '../../core/wails/app-error';
 import { ChangeKind, ConflictKind, OperationKind } from '../../core/wails/backend';
-import { createFakeBackend, FakeBackend, file, provideFakeBackend, REPOSITORY, runningOperation, status } from '../../testing/fake-backend';
+import { assistantStatus, createFakeBackend, FakeBackend, file, provideFakeBackend, REPOSITORY, runningOperation, status } from '../../testing/fake-backend';
 import { CommitPanel } from './commit-panel';
 
 describe('CommitPanel tijdens een bewerking', () => {
@@ -89,5 +91,64 @@ describe('CommitPanel tijdens een bewerking', () => {
     expect(root.querySelector('.commit__note')?.textContent).toContain('balk bovenaan');
     expect(root.querySelector<HTMLFieldSetElement>('fieldset')?.disabled).toBe(true);
     expect(root.querySelector<HTMLButtonElement>('.commit__button')?.disabled).toBe(true);
+  });
+});
+
+describe('CommitPanel met een voorstel van Claude', () => {
+  let backend: FakeBackend;
+
+  beforeEach(() => {
+    backend = createFakeBackend();
+    backend.status.mockResolvedValue(status([file('a.txt', { staged: ChangeKind.ChangeModified })]));
+    TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
+  });
+
+  async function render(): Promise<HTMLElement> {
+
+    await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
+    TestBed.tick();
+    await TestBed.inject(ChangesStore).refresh();
+    await vi.waitFor(() => expect(TestBed.inject(AssistantStore).status()).not.toBeNull());
+
+    const fixture = TestBed.createComponent(CommitPanel);
+
+    await fixture.whenStable();
+
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function suggestButton(root: HTMLElement): HTMLButtonElement | undefined {
+
+    return [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Voorstel van Claude'));
+  }
+
+  it('vult het bericht met het voorstel', async () => {
+    backend.suggestCommitMessage.mockResolvedValue({ summary: 'Pas a.txt aan', description: 'Omdat het moest.' });
+
+    const root = await render();
+
+    suggestButton(root)?.click();
+
+    await vi.waitFor(() => expect(root.querySelector<HTMLInputElement>('input[type="text"]')?.value).toBe('Pas a.txt aan'));
+    expect(root.querySelector('textarea')?.value).toBe('Omdat het moest.');
+    expect(backend.suggestCommitMessage).toHaveBeenCalledWith(REPOSITORY.root);
+  });
+
+  it('zegt in gewone woorden waarom het niet lukte', async () => {
+    backend.suggestCommitMessage.mockRejectedValue(new AppError('assistant_problem', 'offline: dial tcp'));
+
+    const root = await render();
+
+    suggestButton(root)?.click();
+
+    await vi.waitFor(() => expect(root.querySelector('.commit__suggest-error')?.textContent).toContain('Geen verbinding met api.anthropic.com'));
+  });
+
+  it('toont de knop niet zonder sleutel', async () => {
+    backend.assistantStatus.mockResolvedValue(assistantStatus({ hasKey: false }));
+
+    const root = await render();
+
+    expect(suggestButton(root)).toBeUndefined();
   });
 });

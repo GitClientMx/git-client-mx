@@ -9,6 +9,7 @@ export {
 export {
     Class,
     Command,
+    CommitMessage,
     Confirmation,
     Event,
     Model,

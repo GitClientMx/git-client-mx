@@ -27,10 +27,27 @@
       (keydown)="onKeydown($event)"
     ></textarea>
 
-    <label class="commit__amend" [class.is-disabled]="!canAmend()">
-      <input type="checkbox" [checked]="amend()" [disabled]="!canAmend()" (change)="onAmendChange($event)" />
-      Laatste commit aanpassen (amend)
-    </label>
+    <div class="commit__options">
+      <label class="commit__amend" [class.is-disabled]="!canAmend()">
+        <input type="checkbox" [checked]="amend()" [disabled]="!canAmend()" (change)="onAmendChange($event)" />
+        Laatste commit aanpassen (amend)
+      </label>
+      @if (assistant.hasKey()) {
+        <button
+          type="button"
+          class="button button--small"
+          [disabled]="!canSuggest()"
+          title="Claude (Haiku) leest de gestagede diff en stelt een bericht voor in de stijl van deze repository. De diff gaat daarvoor naar Anthropic."
+          (click)="suggest()"
+        >
+          <app-icon name="sparkles" [size]="14" />
+          {{ commits.suggesting() ? 'Bedenken…' : 'Voorstel van Claude' }}
+        </button>
+      }
+    </div>
+    @if (suggestErrorMessage(); as message) {
+      <p class="commit__suggest-error" role="alert">{{ message }}</p>
+    }
   </fieldset>
 
   @if (errorMessage(); as message) {

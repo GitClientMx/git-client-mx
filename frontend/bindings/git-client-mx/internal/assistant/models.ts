@@ -87,6 +87,34 @@ export class Command {
 }
 
 /**
+ * CommitMessage is een voorgesteld commitbericht.
+ */
+export class CommitMessage {
+    "summary": string;
+    "description": string;
+
+    /** Creates a new CommitMessage instance. */
+    constructor($$source: Partial<CommitMessage> = {}) {
+        if (!("summary" in $$source)) {
+            this["summary"] = "";
+        }
+        if (!("description" in $$source)) {
+            this["description"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new CommitMessage instance from a string or object.
+     */
+    static createFrom($$source: any = {}): CommitMessage {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new CommitMessage($$parsedSource as Partial<CommitMessage>);
+    }
+}
+
+/**
  * Confirmation is de vraag of een gevaarlijk commando (push, weggooien) nu door mag.
  */
 export class Confirmation {

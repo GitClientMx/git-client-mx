@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend } from '../wails/backend';
+import { Backend, CommitMessage } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
 
@@ -17,11 +17,17 @@ export class CommitStore {
 
   private readonly committingState = signal(false);
   private readonly errorState = signal<AppError | null>(null);
+  private readonly suggestingState = signal(false);
+  private readonly suggestErrorState = signal<AppError | null>(null);
 
   /** Of er nu een commit gemaakt wordt; hooks kunnen even duren. */
   readonly committing = this.committingState.asReadonly();
   /** Waarom de laatste commit mislukte. */
   readonly error = this.errorState.asReadonly();
+  /** Of Claude een bericht aan het bedenken is. */
+  readonly suggesting = this.suggestingState.asReadonly();
+  /** Waarom het laatste voorstel niet lukte. */
+  readonly suggestError = this.suggestErrorState.asReadonly();
 
   /**
    * Maakt een commit van wat gestaged is, of past met `amend` de laatste aan.
@@ -66,6 +72,29 @@ export class CommitStore {
       return await this.backend.lastCommitMessage(root);
     } catch {
       return '';
+    }
+  }
+
+  /** Laat Claude een bericht voorstellen voor wat gestaged is; `null` als dat niet lukte. */
+  async suggest(): Promise<CommitMessage | null> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined || this.suggestingState()) {
+      return null;
+    }
+
+    this.suggestingState.set(true);
+    this.suggestErrorState.set(null);
+
+    try {
+      return await this.backend.suggestCommitMessage(root);
+    } catch (error) {
+      this.suggestErrorState.set(toAppError(error));
+
+      return null;
+    } finally {
+      this.suggestingState.set(false);
     }
   }
 

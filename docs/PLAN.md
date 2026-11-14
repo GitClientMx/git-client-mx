@@ -20,6 +20,7 @@ vastloopt.
 | Stash in de app | Klaar (14 nov. 2026) |
 | Ongedaan maken | Klaar (14 nov. 2026) |
 | Acties op commits | Klaar (14 nov. 2026) |
+| Commitbericht van Claude | Klaar (14 nov. 2026) |
 | Na de MVP | Nog te kiezen |
 
 ## Genomen beslissingen
@@ -657,6 +658,22 @@ Opgeleverd:
   meer plekken voor.
 - Tests: 194 Go-tests en 193 Vitest-tests. In de servermodus bekeken: het menu op de huidige
   commit (cherry-pick, checkout en reset uit) en op een oudere, en de resetdialoog.
+
+### Na M6: commitbericht van Claude ✅
+
+Nummer 4 van [ROADMAP.md](ROADMAP.md).
+
+Opgeleverd:
+- `assistant.SuggestCommitMessage`: één aanroep naar Claude Haiku 5.5, zonder tools en zonder
+  denken, met de branch, de onderwerpen van de laatste 20 commits (voor taal en stijl), de lijst
+  met gestagede bestanden en de gestagede diff (hooguit 60.000 tekens). Het antwoord wordt het
+  bericht: de eerste regel de samenvatting, de rest de toelichting; een codeblok of
+  aanhalingstekens eromheen gaan eraf.
+- Bij het commitbericht de knop **Voorstel van Claude**, alleen met een sleutel en als er iets
+  gestaged is. De uitleg bij de knop zegt dat de diff naar Anthropic gaat. Het voorstel vervangt
+  wat er stond; een fout van de API staat eronder in gewone woorden.
+- Tests: 196 Go-tests (het verzoek tegen een nagebootste API, en het uitpakken van het antwoord)
+  en 196 Vitest-tests. Een echt voorstel is niet doorgelopen: de servermodus heeft geen sleutel.
 
 ### Na de MVP
 Zie [ROADMAP.md](ROADMAP.md) voor de volgorde en de stand.

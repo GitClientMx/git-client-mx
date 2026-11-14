@@ -10,6 +10,7 @@ import {
   SyncProgress as SyncProgressEvent,
 } from '@bindings/events';
 import {
+  CommitMessage,
   Event as AssistantEventData,
   Service as AssistantService,
   Status as AssistantStatus,
@@ -93,6 +94,7 @@ export type {
 export type { AuditEntry, ConfirmRequest, EndpointStatus, FileSelection, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
 export type { MCPActions } from '@bindings/git-client-mx/internal/settings';
 export type {
+  CommitMessage,
   Command as AssistantCommand,
   Confirmation as AssistantConfirmation,
   Event as AssistantEventData,
@@ -594,6 +596,12 @@ export class Backend {
   closeAssistant(id: string): Promise<void> {
 
     return call(() => AssistantService.Close(id));
+  }
+
+  /** Laat Claude een commitbericht voorstellen voor wat gestaged is; de diff gaat naar Anthropic. */
+  suggestCommitMessage(root: string): Promise<CommitMessage> {
+
+    return call(() => AssistantService.SuggestCommitMessage(root));
   }
 
   /** De herstelpunten van de assistent in een repository, het nieuwste eerst. */

@@ -28,6 +28,9 @@ const (
 	CodeNoConversation = "assistant_no_conversation"
 	CodeEmptyQuestion  = "assistant_empty"
 	CodeRestoreFailed  = "assistant_restore_failed"
+	CodeNothingStaged  = "assistant_nothing_staged"
+	// CodeProblem: de API gaf een fout; Detail is "soort: melding" (zie Problem).
+	CodeProblem = "assistant_problem"
 )
 
 // Status is wat Instellingen en het paneel van de assistent weten; nooit de sleutel.
@@ -155,6 +158,33 @@ func (s *Service) Stop(_ context.Context, id string) {
 // Close sluit het gesprek.
 func (s *Service) Close(_ context.Context, id string) {
 	s.manager.Close(id)
+}
+
+// SuggestCommitMessage vraagt Claude om een commitbericht voor wat in root gestaged is. De
+// gestagede diff gaat daarvoor naar Anthropic.
+func (s *Service) SuggestCommitMessage(ctx context.Context, root string) (CommitMessage, error) {
+	if !s.options.IsOpen(root) {
+		return CommitMessage{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	}
+
+	key := s.currentKey()
+	if key == "" {
+		return CommitMessage{}, &services.Error{Code: CodeNoKey}
+	}
+
+	message, err := SuggestCommitMessage(ctx, s.options.Runner, root, key, s.options.Client...)
+	switch {
+	case err == nil:
+		return message, nil
+	case errors.Is(err, ErrNothingStaged):
+		return CommitMessage{}, &services.Error{Code: CodeNothingStaged}
+	case errors.Is(err, context.Canceled):
+		return CommitMessage{}, &services.Error{Code: services.CodeCancelled}
+	default:
+		problem := classify(err)
+
+		return CommitMessage{}, &services.Error{Code: CodeProblem, Detail: problem.Kind + ": " + problem.Detail}
+	}
 }
 
 // RestorePoints zijn de herstelpunten van root, het nieuwste eerst.
