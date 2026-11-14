@@ -37,11 +37,24 @@ type Stash struct {
 // Stashes geeft de stashes, de nieuwste eerst.
 func (r *Runner) Stashes(ctx context.Context, root string) ([]Stash, error) {
 	out, err := r.Read(ctx, root, "stash", "list", "-z", "--format=%H%x1f%ct%x1f%P%x1f%gs")
+	if stashRefGone(err) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}
 
 	return parseStashes(out)
+}
+
+// stashRefGone zegt of git stash list faalde omdat refs/stash net verdween. Git kijkt eerst of
+// refs/stash bestaat en leest daarna de reflog; haalt een pop of drop die nog loopt de laatste
+// stash daartussen weg, dan meldt git "bad revision". Er zijn dan geen stashes meer. De
+// end-to-end-tests troffen dit op Linux, waar de watcher snel genoeg ververst.
+func stashRefGone(err error) bool {
+	var gitErr *Error
+
+	return errors.As(err, &gitErr) && strings.Contains(gitErr.Stderr, "bad revision 'refs/stash'")
 }
 
 // parseStashes leest de uitvoer van Stashes: per stash "hash␟tijd␟ouders␟onderwerp", gescheiden

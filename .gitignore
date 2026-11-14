@@ -7,3 +7,8 @@ frontend/node_modules
 
 # Windows-resources (icoon, manifest) die de Wails-build tijdelijk maakt en daarna weggooit.
 *.syso
+
+# Uitvoer van de end-to-end-tests (Playwright).
+frontend/test-results
+frontend/playwright-report
+frontend/blob-report

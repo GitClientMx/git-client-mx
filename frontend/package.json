@@ -10,7 +10,9 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "lint": "eslint .",
-    "lint:fix": "eslint . --fix"
+    "lint:fix": "eslint . --fix",
+    "e2e": "playwright test",
+    "e2e:build": "ng build && node e2e/build-server.mjs"
   },
   "private": true,
   "packageManager": "npm@11.13.0",
@@ -36,6 +38,8 @@
     "@angular/cli": "^22.0.1",
     "@angular/compiler-cli": "^22.0.0",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.64.1",
+    "@types/node": "^24.19.2",
     "angular-eslint": "^22.6.0",
     "eslint": "^10.14.0",
     "eslint-plugin-jsdoc": "^65.4.6",

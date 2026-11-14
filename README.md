@@ -30,12 +30,31 @@ en pull request, behalve als alleen documentatie verandert, en met de hand via R
 - **Go**: de tests op Linux zonder cgo (`-tags purego`: de Linux-backend van Wails laadt GTK pas
   bij het starten), `golangci-lint` voor Linux en voor Windows, en een Windows-build.
 - **Frontend**: `npm ci`, ESLint, Vitest en de productiebuild met de budgetten.
+- **End-to-end**: de Playwright-tests hieronder, in de headless shell van Chromium.
 
 Actions staan op Codeberg standaard uit; aanzetten kan onder Instellingen → Eenheden → Overzicht.
 De gedeelde runners (`codeberg-medium`: 4 CPU, 8 GB, hoogstens 10 minuten per job) zijn er alleen
 voor publieke repositories met een vrije licentie. Anders kan een eigen
 [Forgejo-runner](https://forgejo.org/docs/latest/admin/actions/) die het label `codeberg-medium`
 krijgt, of `runs-on` in de workflow wordt aangepast.
+
+## End-to-end-tests
+
+Playwright tegen de app in de servermodus, in `frontend/e2e`. Elke test maakt een eigen
+repository in een tijdelijke map en opent die zoals de app na een herstart de tabs terugzet. De
+server krijgt een eigen git-config en eigen instellingen, met één voorbeeldrepository in de
+recente lijst voor de test van het startscherm.
+
+```bash
+cd frontend && npm run e2e:build && npm run e2e
+```
+
+`e2e:build` bouwt de frontend en `bin/git-client-mx-server(.exe)` (`go build -tags server`); daarna
+is `npm run e2e` genoeg zolang er alleen aan de tests iets verandert. Op Windows draaien ze in de
+geïnstalleerde Edge, elders in Chromium (`npx playwright install chromium`). De repositories en
+instellingen van de laatste run blijven in `git-client-mx-e2e` in de tijdelijke map staan om na
+te kijken. Instelbaar met `GCMX_E2E_PORT` (standaard 9877), `GCMX_E2E_CHANNEL` (een andere
+browser, bijvoorbeeld `chrome`) en `GCMX_E2E_ROOT` (een andere werkmap).
 
 ## Omgevingsvariabelen
 

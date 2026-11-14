@@ -18,7 +18,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 10 | Command palette en sneltoetsen | Klaar (14 nov. 2026) |
 | 11 | Meerdere repositories in tabs | Klaar (14 nov. 2026) |
 | 12 | CI op Codeberg | Klaar (14 nov. 2026); Actions nog aanzetten op Codeberg |
-| 13 | End-to-end-tests met Playwright | Gepland |
+| 13 | End-to-end-tests met Playwright | Klaar (14 nov. 2026) |
 | 14 | Installer, auto-update en code signing | Gepland |
 
 ## Sluit aan op waar je vastloopt

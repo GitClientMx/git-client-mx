@@ -1,0 +1,9 @@
+/* De end-to-end-tests met Playwright: Node en de browser, geen Angular. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./out-tsc/e2e",
+    "types": ["node"]
+  },
+  "include": ["e2e/**/*.ts", "playwright.config.ts"]
+}

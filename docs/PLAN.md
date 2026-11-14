@@ -854,6 +854,37 @@ Bewust nog niet:
 - Tests op Windows zelf: Codeberg heeft alleen Linux-runners.
 - End-to-end-tests: nummer 13.
 
+### Na M6: end-to-end-tests met Playwright ✅
+
+Nummer 13 van [ROADMAP.md](ROADMAP.md).
+
+Opgeleverd:
+- Playwright 1.64 in `frontend/e2e`, tegen de app in de servermodus. `npm run e2e:build` bouwt de
+  frontend en `bin/git-client-mx-server` (zonder cgo: op Linux halen een paar Wails-pakketten
+  anders ook in de servermodus GTK binnen); `npm run e2e` start de server via `serve.mjs` met een
+  eigen git-config, eigen instellingen en een voorbeeldrepository in de recente lijst.
+- Elke test maakt zijn eigen repository (`fixtures.ts`) en opent die via de bewaarde tabs, de weg
+  die de app na een herstart ook neemt; alleen de mapkeuze kan in de servermodus niet. De test
+  van het startscherm draait als eerste (een eigen project), want de recente lijst houdt er
+  twaalf en de andere tests duwen de voorbeeldrepository eruit.
+- Negen tests: openen vanaf het startscherm; stagen, diff, committen en ongedaan maken; een
+  wijziging uit de terminal; historie met details en zoeken; een branch maken en wisselen;
+  opbergen en terugzetten; pushen en pullen met een bare remote op schijf; de command palette en
+  sneltoetsen; twee repositories in tabs, ook na herladen.
+- Een derde CI-job: Chromium (alleen de headless shell), de server, de tests, en bij een fout
+  het rapport als artifact. In de runner-image van Codeberg (4 CPU, 8 GB) doorgelopen: zo’n 170 s,
+  en 25 van 25 groen met `--repeat-each=3 --retries=0`. Lokaal op Windows in de geïnstalleerde
+  Edge, met hoogstens vier workers: git starten is daar traag.
+- Gevonden: de app vroeg de stashlijst op terwijl een pop de laatste stash weghaalde; git meldt
+  dan "bad revision 'refs/stash'" en de app gaf een fout. Dat is nu een lege lijst.
+- Gevonden in de tests zelf: op Linux is de app zo snel dat lijsten er al staan voordat een test
+  klikt; de knoppen Vanaf hier heten "Nieuwe branch vanaf …", dus "Nieuwe branch" moet exact.
+
+Bewust nog niet:
+- Conflicten en de merge-editor, Claude (vraagt een API-sleutel), MCP, en de askpass-dialoog
+  (vraagt een remote met een wachtwoord).
+- Schermafdrukken vergelijken.
+
 ### Na de MVP
 Zie [ROADMAP.md](ROADMAP.md) voor de volgorde en de stand.
 
@@ -868,10 +899,10 @@ commit-signing, auto-update.
   unicode-paden, CRLF). `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM` en
   `GIT_CEILING_DIRECTORIES` houden de config van de ontwikkelaar buiten de test.
 - **Angular**: Vitest voor stores en components, met `createFakeBackend()`.
-- **End-to-end**: Playwright tegen de server-modus. Sinds M1 kan dat: start de server met
-  `GIT_CLIENT_MX_SETTINGS` naar een instellingenbestand met een testrepo in de recente
-  lijst, en open die vanaf het startscherm. Nog niet ingericht; de handmatige ronde uit M1
-  is een goed eerste script.
+- **End-to-end**: Playwright tegen de server-modus, in `frontend/e2e` (nummer 13 van de
+  roadmap). De server krijgt via `GIT_CLIENT_MX_SETTINGS` en `GIT_CONFIG_GLOBAL` eigen
+  instellingen en een eigen git-config; elke test maakt zijn eigen repository en opent die via
+  de bewaarde tabs. Zie End-to-end-tests in README.md.
 
 ## Nog open
 

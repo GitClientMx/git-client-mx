@@ -3,10 +3,24 @@ package git
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
 )
+
+func TestStashRefGone(t *testing.T) {
+	gone := &Error{ExitCode: 128, Stderr: "fatal: bad revision 'refs/stash'\n"}
+	if !stashRefGone(gone) || !stashRefGone(fmt.Errorf("lijst: %w", gone)) {
+		t.Error("een verdwenen refs/stash hoort geen fout te zijn")
+	}
+
+	for _, err := range []error{nil, errors.New("iets anders"), &Error{ExitCode: 128, Stderr: "fatal: bad revision 'HEAD'"}} {
+		if stashRefGone(err) {
+			t.Errorf("stashRefGone(%v) = true", err)
+		}
+	}
+}
 
 func TestParseStashSubject(t *testing.T) {
 	tests := []struct {

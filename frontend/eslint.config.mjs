@@ -26,7 +26,7 @@ export default tseslint.config(
       parserOptions: {
         // De root-tsconfig is een solution-config zonder eigen bestanden; de app en de specs
         // hebben elk een eigen tsconfig.
-        project: ['./tsconfig.app.json', './tsconfig.spec.json'],
+        project: ['./tsconfig.app.json', './tsconfig.spec.json', './tsconfig.e2e.json'],
         tsconfigRootDir: import.meta.dirname,
       },
     },
@@ -87,7 +87,7 @@ export default tseslint.config(
 
   {
     // De tests beschrijven zichzelf via hun testnamen; JSDoc erbovenop is ruis.
-    files: ['**/*.spec.ts'],
+    files: ['**/*.spec.ts', 'e2e/**/*.e2e.ts'],
     rules: { 'jsdoc/require-jsdoc': 'off' },
   },
 
