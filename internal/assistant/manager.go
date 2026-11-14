@@ -1,0 +1,798 @@
+package assistant
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/anthropics/anthropic-sdk-go/v2"
+	"github.com/anthropics/anthropic-sdk-go/v2/option"
+
+	"git-client-mx/internal/git"
+)
+
+// Het gesprek met Claude over een probleem in een repository. Alles hier draait in de backend: de
+// sleutel, de aanroepen naar de API en de git-commando's. De frontend krijgt alleen events, en
+// antwoordt met Decide op een plan of een vraag.
+
+const (
+	// maxTokens: ruim, want het denken telt mee en het antwoord streamt.
+	maxTokens = 64_000
+	// maxRounds: zoveel rondes (Claude vraagt iets, de app antwoordt) per vraag van de gebruiker.
+	maxRounds = 40
+	// maxConversations open tegelijk; het oudste valt weg.
+	maxConversations = 10
+	// maxQuestion tekens per vraag: genoeg voor een geplakte foutmelding.
+	maxQuestion = 8000
+	// maxToolOutput tekens van de uitvoer van git gaan naar Claude, maxShownOutput naar het paneel.
+	maxToolOutput  = 30_000
+	maxShownOutput = 4000
+	// maxPlanSteps: een plan dat langer is, is geen plan meer maar een script.
+	maxPlanSteps = 20
+	// commandTimeout: een fetch of push over een trage verbinding mag even duren.
+	commandTimeout = 5 * time.Minute
+	// apiBase is het enige adres waar gesprekken heen gaan.
+	apiBase = "https://api.anthropic.com/"
+)
+
+// De soorten events.
+const (
+	EventText         = "text"
+	EventProgress     = "progress"
+	EventCommand      = "command"
+	EventPlan         = "plan"
+	EventConfirm      = "confirm"
+	EventRestorePoint = "restorePoint"
+	EventDone         = "done"
+	EventStopped      = "stopped"
+	EventError        = "error"
+)
+
+// Fouten van Ask, Decide en Start.
+var (
+	ErrNoKey          = errors.New("assistant: no key")
+	ErrBusy           = errors.New("assistant: busy")
+	ErrNoConversation = errors.New("assistant: no such conversation")
+	ErrEmptyQuestion  = errors.New("assistant: empty question")
+	ErrNoRequest      = errors.New("assistant: no such question waiting")
+)
+
+// Event is wat de frontend van een antwoord krijgt.
+type Event struct {
+	Conversation string `json:"conversation"`
+	// Type is een van de Event-constanten.
+	Type string `json:"type"`
+	// Text is bij `text` een stuk van het antwoord, bij `progress` een korte statusregel.
+	Text         string        `json:"text"`
+	Command      *Command      `json:"command"`
+	Plan         *Plan         `json:"plan"`
+	Confirm      *Confirmation `json:"confirm"`
+	RestorePoint *RestorePoint `json:"restorePoint"`
+	Problem      string        `json:"problem"`
+	Detail       string        `json:"detail"`
+	// InputTokens zijn de tokens die gelezen werden en niet uit de cache kwamen, CachedTokens die wel.
+	InputTokens  int64 `json:"inputTokens"`
+	CachedTokens int64 `json:"cachedTokens"`
+	OutputTokens int64 `json:"outputTokens"`
+}
+
+// Command is een git-commando dat Claude uitvoerde, of probeerde.
+type Command struct {
+	Args    []string `json:"args"`
+	Purpose string   `json:"purpose"`
+	Class   Class    `json:"class"`
+	// Refused zegt waarom het niet doorging; leeg als het liep.
+	Refused  string `json:"refused"`
+	ExitCode int    `json:"exitCode"`
+	Output   string `json:"output"`
+}
+
+// Plan is wat Claude wil veranderen; de gebruiker keurt het in één keer goed of af.
+type Plan struct {
+	ID      string     `json:"id"`
+	Summary string     `json:"summary"`
+	Steps   []PlanStep `json:"steps"`
+}
+
+// PlanStep is één git-commando in een plan.
+type PlanStep struct {
+	Args        []string `json:"args"`
+	Explanation string   `json:"explanation"`
+	Class       Class    `json:"class"`
+	// Reason is bij ClassDanger waarom de app er straks nog een keer naar vraagt.
+	Reason string `json:"reason"`
+}
+
+// Confirmation is de vraag of een gevaarlijk commando (push, weggooien) nu door mag.
+type Confirmation struct {
+	ID     string   `json:"id"`
+	Args   []string `json:"args"`
+	Reason string   `json:"reason"`
+}
+
+// Trouble is de fout waar de gebruiker tegenaan liep, als hij Claude vanuit een melding opende.
+type Trouble struct {
+	// Title is de melding zoals de app hem toonde.
+	Title string `json:"title"`
+	Code  string `json:"code"`
+	// Detail is wat git zei.
+	Detail string `json:"detail"`
+}
+
+// Options zijn wat de Manager van buiten krijgt.
+type Options struct {
+	Runner *git.Runner
+	// Key is de bewaarde sleutel, of leeg.
+	Key func() string
+	// Model is het model uit de instellingen.
+	Model func() string
+	Emit  func(Event)
+	// Client komt achter de opties van de client; de tests zetten er een eigen adres in.
+	Client []option.RequestOption
+}
+
+// Manager houdt de gesprekken bij.
+type Manager struct {
+	options Options
+
+	mu            sync.Mutex
+	conversations map[string]*conversation
+	order         []string
+}
+
+type conversation struct {
+	id      string
+	root    string
+	trouble Trouble
+	history []anthropic.BetaMessageParam
+	cancel  context.CancelFunc
+	// plan is het plan dat de gebruiker goedkeurde, of nil.
+	plan *approvedPlan
+	// waiting zijn de plannen en vragen die op een antwoord van de gebruiker wachten.
+	waiting map[string]chan decision
+}
+
+type approvedPlan struct {
+	summary string
+	steps   []PlanStep
+	done    []bool
+	// restorePoint is het herstelpunt van dit plan, zodra er een is.
+	restorePoint string
+}
+
+type decision struct {
+	approved bool
+	note     string
+}
+
+// NewManager maakt een Manager.
+func NewManager(options Options) *Manager {
+	return &Manager{options: options, conversations: map[string]*conversation{}}
+}
+
+// Start begint een gesprek over root, eventueel vanuit een fout. Het oudste gesprek valt weg als
+// er te veel open zijn.
+func (m *Manager) Start(root string, trouble Trouble) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	for len(m.order) >= maxConversations {
+		m.closeLocked(m.order[0])
+	}
+
+	c := &conversation{id: newID(), root: root, trouble: trouble, waiting: map[string]chan decision{}}
+	m.conversations[c.id] = c
+	m.order = append(m.order, c.id)
+
+	return c.id
+}
+
+// Ask stelt een vraag in gesprek id. Het antwoord komt als events; Ask wacht er niet op.
+func (m *Manager) Ask(id, question string) error {
+	question = strings.TrimSpace(question)
+	if question == "" {
+		return ErrEmptyQuestion
+	}
+	question = cut(question, maxQuestion)
+
+	key := m.options.Key()
+	if key == "" {
+		return ErrNoKey
+	}
+
+	m.mu.Lock()
+	c, ok := m.conversations[id]
+	if !ok {
+		m.mu.Unlock()
+
+		return ErrNoConversation
+	}
+	if c.cancel != nil {
+		m.mu.Unlock()
+
+		return ErrBusy
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	c.cancel = cancel
+	m.mu.Unlock()
+
+	go m.answer(ctx, c, key, question)
+
+	return nil
+}
+
+// Decide is het antwoord van de gebruiker op een plan of een vraag (request is het id ervan).
+func (m *Manager) Decide(id, request string, approved bool, note string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	c, ok := m.conversations[id]
+	if !ok {
+		return ErrNoConversation
+	}
+	answer, ok := c.waiting[request]
+	if !ok {
+		return ErrNoRequest
+	}
+
+	select {
+	case answer <- decision{approved: approved, note: cut(strings.TrimSpace(note), 2000)}:
+	default:
+	}
+
+	return nil
+}
+
+// Stop breekt het antwoord in gesprek id af; een plan of vraag die wacht, gaat niet door.
+func (m *Manager) Stop(id string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if c, ok := m.conversations[id]; ok && c.cancel != nil {
+		c.cancel()
+	}
+}
+
+// Close sluit gesprek id.
+func (m *Manager) Close(id string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	m.closeLocked(id)
+}
+
+// Root is de repository van gesprek id.
+func (m *Manager) Root(id string) (string, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	c, ok := m.conversations[id]
+	if !ok {
+		return "", false
+	}
+
+	return c.root, true
+}
+
+func (m *Manager) closeLocked(id string) {
+	if c, ok := m.conversations[id]; ok && c.cancel != nil {
+		c.cancel()
+	}
+	delete(m.conversations, id)
+	m.order = slices.DeleteFunc(m.order, func(other string) bool { return other == id })
+}
+
+func (m *Manager) emit(event Event) {
+	if m.options.Emit != nil {
+		m.options.Emit(event)
+	}
+}
+
+// answer loopt in een eigen goroutine tot het antwoord er is, afgebroken wordt of mislukt.
+func (m *Manager) answer(ctx context.Context, c *conversation, key, question string) {
+	m.mu.Lock()
+	before := slices.Clone(c.history)
+	m.mu.Unlock()
+
+	history, total, err := m.run(ctx, c, key, before, question)
+
+	m.mu.Lock()
+	c.cancel = nil
+	// Alleen een heel antwoord komt in het gesprek: een half antwoord met een tool-aanroep zonder
+	// resultaat maakt de volgende vraag ongeldig.
+	if err == nil {
+		c.history = history
+	}
+	m.mu.Unlock()
+
+	event := Event{Conversation: c.id}
+	switch {
+	case err == nil:
+		event.Type = EventDone
+		event.InputTokens, event.CachedTokens, event.OutputTokens = total.input, total.cached, total.output
+	case ctx.Err() != nil:
+		event.Type = EventStopped
+	default:
+		problem := classify(err)
+		event.Type, event.Problem, event.Detail = EventError, problem.Kind, problem.Detail
+	}
+	m.emit(event)
+}
+
+type usage struct {
+	input, cached, output int64
+}
+
+// run is de lus: een ronde streamen, de tools uitvoeren als Claude erom vraagt, de uitkomsten terug,
+// tot Claude antwoordt. Geeft de geschiedenis met de vraag en het antwoord erbij.
+func (m *Manager) run(ctx context.Context, c *conversation, key string, history []anthropic.BetaMessageParam, question string) ([]anthropic.BetaMessageParam, usage, error) {
+	var total usage
+
+	content := question
+	if len(history) == 0 {
+		content = m.firstMessage(ctx, c, question)
+	}
+
+	model := ModelOr(m.options.Model())
+	messages := append(slices.Clone(history), anthropic.NewBetaUserMessage(anthropic.NewBetaTextBlock(content)))
+	client := anthropic.NewClient(clientOptions(key, m.options.Client)...)
+	wroteText := false
+
+	for range maxRounds {
+		stream := client.Beta.Messages.NewStreaming(ctx, requestParams(model, messages))
+		message := anthropic.BetaMessage{}
+		separated := false
+
+		for stream.Next() {
+			event := stream.Current()
+			if err := message.Accumulate(event); err != nil {
+				return nil, total, err
+			}
+
+			switch event := event.AsAny().(type) {
+			case anthropic.BetaRawContentBlockDeltaEvent:
+				part, ok := event.Delta.AsAny().(anthropic.BetaTextDelta)
+				if !ok || part.Text == "" {
+					continue
+				}
+				// Tekst van een volgende ronde, na een commando, begint op een nieuwe alinea.
+				if wroteText && !separated {
+					m.emit(Event{Conversation: c.id, Type: EventText, Text: "\n\n"})
+				}
+				separated, wroteText = true, true
+				m.emit(Event{Conversation: c.id, Type: EventText, Text: part.Text})
+			case anthropic.BetaRawContentBlockStopEvent:
+				// Met display "updates" is elk denkblok met tekst een korte voortgangsmelding. Pas
+				// aan het eind van het blok is hij heel: het paneel toont er dan één regel van.
+				if i := int(event.Index); i < len(message.Content) && message.Content[i].Type == "thinking" {
+					if text := strings.TrimSpace(message.Content[i].Thinking); text != "" {
+						m.emit(Event{Conversation: c.id, Type: EventProgress, Text: text})
+					}
+				}
+			}
+		}
+		if err := stream.Err(); err != nil {
+			return nil, total, err
+		}
+
+		total.input += message.Usage.InputTokens + message.Usage.CacheCreationInputTokens
+		total.cached += message.Usage.CacheReadInputTokens
+		total.output += message.Usage.OutputTokens
+
+		// Een weigering (ook na de fallback) kan een tool-aanroep halverwege afbreken; nooit uitvoeren.
+		if message.StopReason == anthropic.BetaStopReasonRefusal {
+			return nil, total, problemError{ProblemRefused}
+		}
+
+		var uses []anthropic.BetaContentBlockUnion
+		for _, block := range message.Content {
+			if block.Type == "tool_use" {
+				uses = append(uses, block)
+			}
+		}
+
+		// Een afgekapte invoer kan toch geldig lijken; niet uitvoeren.
+		if message.StopReason == anthropic.BetaStopReasonMaxTokens && len(uses) > 0 {
+			return nil, total, problemError{ProblemTooLong}
+		}
+
+		// Het antwoord ongewijzigd terug in de geschiedenis, met de denkblokken: de API controleert ze.
+		messages = append(messages, message.ToParam())
+		if message.StopReason != anthropic.BetaStopReasonToolUse || len(uses) == 0 {
+			return messages, total, nil
+		}
+
+		// Alle uitkomsten van een ronde in één bericht terug.
+		results := make([]anthropic.BetaContentBlockParamUnion, 0, len(uses))
+		for _, use := range uses {
+			if ctx.Err() != nil {
+				return nil, total, ctx.Err()
+			}
+			// Input is wat Accumulate uit de stukjes JSON samenstelde; JSON.Input is de lege start.
+			result, isError := m.tool(ctx, c, use.Name, use.Input)
+			results = append(results, anthropic.NewBetaToolResultBlock(use.ID, result, isError))
+		}
+		messages = append(messages, anthropic.NewBetaUserMessage(results...))
+	}
+
+	return nil, total, problemError{ProblemRounds}
+}
+
+// firstMessage is wat de app weet (status, een lopende bewerking, de fout), een streep, en de vraag.
+func (m *Manager) firstMessage(ctx context.Context, c *conversation, question string) string {
+	var b strings.Builder
+
+	fmt.Fprintf(&b, "Repository: %s\n\n", c.root)
+
+	if status, err := m.options.Runner.Exec(ctx, c.root, true, "status"); err == nil {
+		fmt.Fprintf(&b, "Output of `git status`:\n```\n%s\n```\n\n", cut(strings.TrimSpace(string(status.Stdout)+string(status.Stderr)), 8000))
+	}
+
+	if op, err := m.options.Runner.Operation(ctx, c.root); err == nil && op.Kind != git.OperationNone {
+		fmt.Fprintf(&b, "In progress: %s", op.Kind)
+		if op.Incoming != "" {
+			fmt.Fprintf(&b, " (incoming commit %s)", op.Incoming)
+		}
+		if op.Total > 0 {
+			fmt.Fprintf(&b, ", step %d of %d", op.Step, op.Total)
+		}
+		b.WriteString(".\n\n")
+	}
+
+	if c.trouble.Title != "" || c.trouble.Detail != "" {
+		b.WriteString("The user opened this conversation from an error in the app.\n")
+		fmt.Fprintf(&b, "Message shown by the app: %s\n", c.trouble.Title)
+		if c.trouble.Code != "" {
+			fmt.Fprintf(&b, "Error code: %s\n", c.trouble.Code)
+		}
+		if c.trouble.Detail != "" {
+			fmt.Fprintf(&b, "What git said:\n```\n%s\n```\n", cut(c.trouble.Detail, 4000))
+		}
+		b.WriteString("\n")
+	}
+
+	b.WriteString("---\n\n")
+	b.WriteString(question)
+
+	return b.String()
+}
+
+// requestParams is het verzoek voor één ronde. Alles voor de geschiedenis blijft elke ronde gelijk
+// (tools, prompt), zodat het uit de cache komt; de cache-markering schuift met het laatste bericht mee.
+func requestParams(model string, messages []anthropic.BetaMessageParam) anthropic.BetaMessageNewParams {
+	params := anthropic.BetaMessageNewParams{
+		Model:        anthropic.Model(model),
+		MaxTokens:    maxTokens,
+		System:       []anthropic.BetaTextBlockParam{{Text: systemPrompt}},
+		Tools:        toolDefinitions,
+		Messages:     messages,
+		CacheControl: anthropic.NewBetaCacheControlEphemeralParam(),
+		// Een probleem ontwarren is denkwerk: effort hoog (Opus 5.5 staat anders op medium).
+		OutputConfig: anthropic.BetaOutputConfigParam{Effort: anthropic.BetaOutputConfigEffortHigh},
+	}
+
+	// Met "updates" komen de korte meldingen tussen de commando's door als tekst, zodat het paneel
+	// niet minutenlang stil is. Haiku kent die weergave niet.
+	if withUpdates(model) {
+		params.Thinking = anthropic.BetaThinkingConfigParamUnion{
+			OfAdaptive: &anthropic.BetaThinkingConfigAdaptiveParam{Display: anthropic.BetaThinkingConfigAdaptiveDisplayUpdates},
+		}
+		params.Betas = append(params.Betas, anthropic.AnthropicBetaThinkingDisplayUpdates2026_08_18)
+	}
+
+	// Bij een weigering laat de API een ander model antwoorden, gekozen op de reden, binnen dezelfde
+	// aanroep.
+	if withFallback(model) {
+		params.Betas = append(params.Betas, anthropic.AnthropicBetaServerSideFallback2026_07_01)
+		params.Fallbacks = anthropic.BetaFallbacksParamOfDefault()
+	}
+
+	return params
+}
+
+// withUpdates zegt of het model voortgangsmeldingen als denkblokken kan geven.
+func withUpdates(model string) bool {
+	return model != "claude-haiku-5-5"
+}
+
+// clientOptions zijn de opties van de client: alleen de bewaarde sleutel en api.anthropic.com. Zonder
+// de standaarden van de SDK, die ANTHROPIC_BASE_URL, ANTHROPIC_AUTH_TOKEN en de profielen van
+// `ant auth login` lezen: dan zou een omgevingsvariabele de repository en de sleutel naar een ander
+// adres sturen. extra komt erachter; de tests zetten daar een eigen adres in.
+func clientOptions(key string, extra []option.RequestOption) []option.RequestOption {
+	return append([]option.RequestOption{option.WithoutEnvironmentDefaults(), option.WithBaseURL(apiBase), option.WithAPIKey(key)}, extra...)
+}
+
+// TestKey kijkt of de sleutel werkt met dit model: het opvragen van een model kost niets.
+func TestKey(ctx context.Context, key, model string, extra ...option.RequestOption) Problem {
+	client := anthropic.NewClient(clientOptions(key, extra)...)
+	if _, err := client.Models.Get(ctx, ModelOr(model), anthropic.ModelGetParams{}); err != nil {
+		return classify(err)
+	}
+
+	return Problem{}
+}
+
+// --- Tools ---
+
+// tool voert een tool van Claude uit. De tekst gaat terug naar Claude; isError zegt of het mislukte.
+func (m *Manager) tool(ctx context.Context, c *conversation, name string, input json.RawMessage) (string, bool) {
+	switch name {
+	case "git":
+		return m.gitTool(ctx, c, input)
+	case "propose_plan":
+		return m.planTool(ctx, c, input)
+	default:
+		return "Unknown tool: " + cut(name, 100), true
+	}
+}
+
+func (m *Manager) gitTool(ctx context.Context, c *conversation, input json.RawMessage) (string, bool) {
+	var in struct {
+		Args    []string `json:"args"`
+		Purpose string   `json:"purpose"`
+	}
+	if err := json.Unmarshal(input, &in); err != nil || len(in.Args) == 0 {
+		return "Invalid input: give args, the git arguments as a list without \"git\".", true
+	}
+	command := &Command{Args: in.Args, Purpose: cut(in.Purpose, 200)}
+	refuse := func(reason, toClaude string) (string, bool) {
+		command.Refused = reason
+		m.emit(Event{Conversation: c.id, Type: EventCommand, Command: command})
+
+		return toClaude, true
+	}
+
+	verdict, err := Check(in.Args)
+	if err != nil {
+		return refuse("Niet toegestaan", "Not allowed: "+err.Error())
+	}
+	command.Class = verdict.Class
+
+	if verdict.Class != ClassRead {
+		step, point, err := m.prepareChange(ctx, c, in.Args)
+		if err != nil {
+			return refuse("Herstelpunt mislukt", "Could not save a restore point, so nothing was changed: "+err.Error())
+		}
+		if step < 0 {
+			return refuse("Niet in het plan", "This command is not in the plan the user approved, so it was not run. Propose a new plan (propose_plan) with the steps that are left.")
+		}
+		if point != nil {
+			m.emit(Event{Conversation: c.id, Type: EventRestorePoint, RestorePoint: point})
+		}
+
+		if verdict.Class == ClassDanger {
+			confirmation := &Confirmation{ID: newID(), Args: in.Args, Reason: verdict.Reason}
+			m.emit(Event{Conversation: c.id, Type: EventConfirm, Confirm: confirmation})
+			answer, err := m.wait(ctx, c, confirmation.ID)
+			if err != nil {
+				return refuse("Afgebroken", "Stopped.")
+			}
+			if !answer.approved {
+				return refuse("Geweigerd", "The user refused this command; it was not run. Do not run it again unless the user asks."+noteFor(answer.note))
+			}
+		}
+
+		m.markDone(c, step)
+	}
+
+	runCtx, cancel := context.WithTimeout(ctx, commandTimeout)
+	defer cancel()
+
+	result, err := m.options.Runner.Exec(runCtx, c.root, verdict.Class == ClassRead, in.Args...)
+	if err != nil {
+		return refuse("Mislukt", "git could not run: "+err.Error())
+	}
+
+	output := strings.TrimSpace(string(result.Stdout) + "\n" + string(result.Stderr))
+	command.ExitCode = result.ExitCode
+	command.Output = cut(output, maxShownOutput)
+	m.emit(Event{Conversation: c.id, Type: EventCommand, Command: command})
+
+	return formatResult(result), result.ExitCode != 0
+}
+
+// prepareChange zoekt het commando in het goedgekeurde plan, en maakt het herstelpunt als dat de
+// eerste wijziging van het plan is. step is -1 als het commando niet in het plan staat.
+func (m *Manager) prepareChange(ctx context.Context, c *conversation, args []string) (int, *RestorePoint, error) {
+	m.mu.Lock()
+	plan := c.plan
+	step := -1
+	if plan != nil {
+		for i, s := range plan.steps {
+			if !plan.done[i] && slices.Equal(s.Args, args) {
+				step = i
+
+				break
+			}
+		}
+	}
+	needPoint := step >= 0 && plan.restorePoint == ""
+	summary := ""
+	if plan != nil {
+		summary = plan.summary
+	}
+	m.mu.Unlock()
+
+	if !needPoint {
+		return step, nil, nil
+	}
+
+	point, err := CreateRestorePoint(ctx, m.options.Runner, c.root, summary)
+	if err != nil {
+		return step, nil, err
+	}
+
+	m.mu.Lock()
+	plan.restorePoint = point.ID
+	m.mu.Unlock()
+
+	return step, &point, nil
+}
+
+func (m *Manager) markDone(c *conversation, step int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if c.plan != nil && step < len(c.plan.done) {
+		c.plan.done[step] = true
+	}
+}
+
+func (m *Manager) planTool(ctx context.Context, c *conversation, input json.RawMessage) (string, bool) {
+	var in struct {
+		Summary string `json:"summary"`
+		Steps   []struct {
+			Args        []string `json:"args"`
+			Explanation string   `json:"explanation"`
+		} `json:"steps"`
+	}
+	if err := json.Unmarshal(input, &in); err != nil || strings.TrimSpace(in.Summary) == "" || len(in.Steps) == 0 {
+		return "Invalid input: give a summary and at least one step.", true
+	}
+	if len(in.Steps) > maxPlanSteps {
+		return fmt.Sprintf("A plan has at most %d steps.", maxPlanSteps), true
+	}
+
+	plan := &Plan{ID: newID(), Summary: cut(in.Summary, 2000)}
+	var problems []string
+	for i, step := range in.Steps {
+		verdict, err := Check(step.Args)
+		if err != nil {
+			problems = append(problems, fmt.Sprintf("step %d: %v", i+1, err))
+
+			continue
+		}
+		plan.Steps = append(plan.Steps, PlanStep{Args: step.Args, Explanation: cut(step.Explanation, 500), Class: verdict.Class, Reason: verdict.Reason})
+	}
+	if len(problems) > 0 {
+		return "The plan was not shown to the user, because some steps are not allowed:\n" + strings.Join(problems, "\n"), true
+	}
+
+	m.emit(Event{Conversation: c.id, Type: EventPlan, Plan: plan})
+
+	answer, err := m.wait(ctx, c, plan.ID)
+	if err != nil {
+		return "Stopped.", true
+	}
+
+	m.mu.Lock()
+	if answer.approved {
+		c.plan = &approvedPlan{summary: plan.Summary, steps: plan.Steps, done: make([]bool, len(plan.Steps))}
+	} else {
+		c.plan = nil
+	}
+	m.mu.Unlock()
+
+	if !answer.approved {
+		return "The user did not approve the plan; nothing was changed." + noteFor(answer.note), false
+	}
+
+	return "The user approved the plan. Run the steps in order with the git tool, exactly as proposed. " +
+		"Steps marked as dangerous ask the user again when you run them." + noteFor(answer.note), false
+}
+
+// wait wacht op het antwoord van de gebruiker op een plan of vraag.
+func (m *Manager) wait(ctx context.Context, c *conversation, request string) (decision, error) {
+	answer := make(chan decision, 1)
+
+	m.mu.Lock()
+	c.waiting[request] = answer
+	m.mu.Unlock()
+
+	defer func() {
+		m.mu.Lock()
+		delete(c.waiting, request)
+		m.mu.Unlock()
+	}()
+
+	select {
+	case d := <-answer:
+		return d, nil
+	case <-ctx.Done():
+		return decision{}, ctx.Err()
+	}
+}
+
+func noteFor(note string) string {
+	if note == "" {
+		return ""
+	}
+
+	return "\nThe user added: " + note
+}
+
+// formatResult is de uitkomst van git voor Claude: de exitcode, uitvoer en foutuitvoer.
+func formatResult(result git.Result) string {
+	var b strings.Builder
+
+	fmt.Fprintf(&b, "exit code %d\n", result.ExitCode)
+	if stdout := strings.TrimRight(string(result.Stdout), "\n"); stdout != "" {
+		b.WriteString("stdout:\n" + stdout + "\n")
+	}
+	if stderr := strings.TrimRight(string(result.Stderr), "\n"); stderr != "" {
+		b.WriteString("stderr:\n" + stderr + "\n")
+	}
+
+	text := b.String()
+	if len(text) > maxToolOutput {
+		text = cut(text, maxToolOutput) + "\n… (cut off; narrow the command, for example with -n or a path)"
+	}
+
+	return text
+}
+
+// toolDefinitions zijn de twee tools. Invoer streamt meteen mee (eager_input_streaming); de app
+// controleert hem zelf, en een afgekapte invoer wordt nooit uitgevoerd (zie run).
+var toolDefinitions = []anthropic.BetaToolUnionParam{
+	{OfTool: &anthropic.BetaToolParam{
+		Name: "git",
+		Description: anthropic.String("Run one git command in the repository, without a shell. Give the arguments as a list, starting with the subcommand " +
+			"(for example [\"log\", \"--oneline\", \"-n\", \"20\"]). Read-only commands (status, log, show, diff, branch -vv, stash list, reflog, …) always run. " +
+			"Commands that change the repository run only when they are a step of the plan the user approved, exactly as written there. " +
+			"Push, clean, branch -D and stash drop ask the user once more. Not available: interactive options, editors, hooks skipping, changing the config or remotes, and global options such as -c."),
+		InputSchema: anthropic.BetaToolInputSchemaParam{
+			Properties: map[string]any{
+				"args": map[string]any{
+					"type":        "array",
+					"items":       map[string]any{"type": "string"},
+					"minItems":    1,
+					"description": "The arguments to git, starting with the subcommand",
+				},
+				"purpose": map[string]any{"type": "string", "description": "Why you run this, in a few Dutch words, shown to the user"},
+			},
+			Required: []string{"args", "purpose"},
+		},
+		EagerInputStreaming: anthropic.Bool(true),
+	}},
+	{OfTool: &anthropic.BetaToolParam{
+		Name: "propose_plan",
+		Description: anthropic.String("Propose the changes you want to make, as git commands in order. The user approves or rejects the whole plan at once; nothing changes before that. " +
+			"Before the first change the app saves a restore point. Only commands from an approved plan can change the repository."),
+		InputSchema: anthropic.BetaToolInputSchemaParam{
+			Properties: map[string]any{
+				"summary": map[string]any{"type": "string", "description": "In Dutch: what is wrong and what the plan does, in two or three sentences"},
+				"steps": map[string]any{
+					"type":     "array",
+					"minItems": 1,
+					"maxItems": maxPlanSteps,
+					"items": map[string]any{
+						"type": "object",
+						"properties": map[string]any{
+							"args":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "minItems": 1, "description": "The git arguments, starting with the subcommand"},
+							"explanation": map[string]any{"type": "string", "description": "In Dutch: what this step does"},
+						},
+						"required": []string{"args", "explanation"},
+					},
+				},
+			},
+			Required: []string{"summary", "steps"},
+		},
+		EagerInputStreaming: anthropic.Bool(true),
+	}},
+}

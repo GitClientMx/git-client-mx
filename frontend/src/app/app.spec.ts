@@ -4,9 +4,11 @@ import { Router, provideRouter } from '@angular/router';
 import { App } from './app';
 import { routes } from './app.routes';
 import { RepositoryStore } from './core/state/repository-store';
+import { SyncStore } from './core/state/sync-store';
 import { AppError } from './core/wails/app-error';
 import { ChangeKind } from './core/wails/backend';
-import { createFakeBackend, FakeBackend, file, provideFakeBackend, REPOSITORY, status } from './testing/fake-backend';
+import { describeError } from './core/wails/error-messages';
+import { createFakeBackend, FakeBackend, file, operation, provideFakeBackend, REPOSITORY, status } from './testing/fake-backend';
 
 describe('App', () => {
   let backend: FakeBackend;
@@ -125,11 +127,38 @@ describe('App', () => {
 
   it('wisselt het thema met de knop in de top bar', async () => {
     const root = await render();
-    const theme = root.querySelector<HTMLButtonElement>('.topbar button.topbar__icon');
+    const theme = root.querySelector<HTMLButtonElement>('.topbar button[aria-label^="Thema"]');
     const before = theme?.getAttribute('aria-label');
 
     theme?.click();
     await vi.waitFor(() => expect(theme?.getAttribute('aria-label')).not.toBe(before));
     expect(theme?.getAttribute('aria-label')).toMatch(/^Thema: /);
+  });
+  it('opent en sluit het paneel van Claude met de knop in de top bar', async () => {
+    const root = await render();
+    const claude = root.querySelector<HTMLButtonElement>('.topbar button[aria-label="Claude"]');
+
+    claude?.click();
+    await vi.waitFor(() => expect(root.querySelector('app-assistant-panel')).not.toBeNull());
+    expect(claude?.getAttribute('aria-pressed')).toBe('true');
+
+    claude?.click();
+    await vi.waitFor(() => expect(root.querySelector('app-assistant-panel')).toBeNull());
+  });
+
+  it('laat Claude een mislukte push oplossen', async () => {
+    backend.push.mockReturnValue(operation(undefined, new AppError('push_rejected', 'rejected: fetch first')));
+
+    const root = await renderOpen();
+
+    await TestBed.inject(SyncStore).push();
+    await vi.waitFor(() => expect(button(root, 'Laat Claude dit oplossen')).toBeDefined());
+    button(root, 'Laat Claude dit oplossen')?.click();
+
+    await vi.waitFor(() =>
+      expect(backend.startAssistant).toHaveBeenCalledWith(REPOSITORY.root, { title: describeError(new AppError('push_rejected', '')), code: 'push_rejected', detail: 'rejected: fetch first' }),
+    );
+    expect(backend.askAssistant).toHaveBeenCalledWith('gesprek-1', expect.stringContaining('Zoek uit wat er aan de hand is'));
+    await vi.waitFor(() => expect(root.querySelector('app-assistant-panel .question')).not.toBeNull());
   });
 });

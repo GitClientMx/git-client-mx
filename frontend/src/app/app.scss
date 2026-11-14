@@ -1,5 +1,6 @@
-// Van boven naar beneden: top bar, tabs, meldingen (synchroniseren, lopende merge), de weergave
-// en de statusbalk. Alleen de weergave rekt mee.
+// Van boven naar beneden: top bar, de werkruimte en de statusbalk. In de werkruimte links de tabs,
+// meldingen (synchroniseren, lopende merge) en de weergave, rechts eventueel het paneel van Claude.
+// Alleen de weergave rekt mee.
 :host {
   display: flex;
   flex-direction: column;
@@ -54,6 +55,29 @@
       background: var(--color-bg-selected);
       color: var(--color-text);
     }
+  }
+}
+
+.workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+
+  &__main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__splitter {
+    flex: none;
+    width: 5px;
+  }
+
+  &__assistant {
+    flex: none;
+    max-width: 70%;
   }
 }
 

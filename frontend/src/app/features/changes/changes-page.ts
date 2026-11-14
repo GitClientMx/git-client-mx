@@ -11,6 +11,7 @@ import { Splitter } from '../../shared/ui/splitter';
 import { CommitPanel } from './commit-panel';
 import { ConflictPanel } from './conflict-panel';
 import { FileList, FileView } from './file-list';
+import { AskClaude } from '../assistant/ask-claude';
 
 const LIST_WIDTH_KEY = 'changes-list-width';
 const VIEW_KEY = 'changes-view';
@@ -21,7 +22,7 @@ const VIEW_KEY = 'changes-view';
  */
 @Component({
   selector: 'app-changes-page',
-  imports: [FileList, CommitPanel, ConflictPanel, DiffPanel, Splitter, Icon],
+  imports: [FileList, CommitPanel, ConflictPanel, DiffPanel, Splitter, Icon, AskClaude],
   templateUrl: './changes-page.html',
   styleUrl: './changes-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

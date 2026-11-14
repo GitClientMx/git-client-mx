@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
+import { AssistantStore } from './core/state/assistant-store';
 import { ChangesStore } from './core/state/changes-store';
 import { RepositoryStore } from './core/state/repository-store';
 import { SystemStore } from './core/state/system-store';
 import { Theme, ThemeService } from './core/theme/theme.service';
+import { AssistantPanel } from './features/assistant/assistant-panel';
 import { McpBridge } from './features/mcp/mcp-bridge';
 import { McpPrompter } from './features/mcp/mcp-confirm';
 import { OperationBar } from './features/operation/operation-bar';
@@ -14,17 +16,19 @@ import { AskpassPrompter } from './features/sync/askpass-dialog';
 import { SyncBar } from './features/sync/sync-bar';
 import { SyncError } from './features/sync/sync-error';
 import { Icon, IconName } from './shared/ui/icon';
+import { Splitter } from './shared/ui/splitter';
 
 const THEME_LABELS: Record<Theme, string> = { system: 'Systeem', light: 'Licht', dark: 'Donker' };
 const THEME_ICONS: Record<Theme, IconName> = { system: 'theme-system', light: 'theme-light', dark: 'theme-dark' };
 
 /**
- * De app-shell: bovenaan de top bar (repository, branch, synchroniseren, thema en instellingen)
- * met de tabs van de weergaven, daaronder de actieve weergave, en onderaan een statusbalk.
+ * De app-shell: bovenaan de top bar (repository, branch, synchroniseren, Claude, thema en
+ * instellingen), daaronder de tabs van de weergaven en de actieve weergave, rechts het paneel van
+ * Claude als het open is, en onderaan een statusbalk.
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, RepositoryMenu, BranchMenu, SyncBar, SyncError, OperationBar, Icon],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, RepositoryMenu, BranchMenu, SyncBar, SyncError, OperationBar, AssistantPanel, Icon, Splitter],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,6 +38,7 @@ export class App {
   protected readonly system = inject(SystemStore);
   protected readonly repository = inject(RepositoryStore);
   protected readonly theme = inject(ThemeService);
+  protected readonly assistant = inject(AssistantStore);
   private readonly changes = inject(ChangesStore);
 
   /** De weergaven, met bij Wijzigingen het aantal gewijzigde bestanden. */

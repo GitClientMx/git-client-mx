@@ -1,5 +1,5 @@
 /**
- * Foutcodes van de Go-services (internal/services/errors.go), plus `unknown` voor alles wat
+ * Foutcodes van de Go-services (internal/services/errors.go en internal/assistant/service.go), plus `unknown` voor alles wat
  * niet van een service komt, zoals een netwerkfout van de runtime.
  */
 export type ErrorCode =
@@ -30,6 +30,13 @@ export type ErrorCode =
   | 'aborted'
   | 'cancelled'
   | 'internal'
+  | 'assistant_no_key'
+  | 'assistant_key_shape'
+  | 'assistant_key_rejected'
+  | 'assistant_busy'
+  | 'assistant_no_conversation'
+  | 'assistant_empty'
+  | 'assistant_restore_failed'
   | 'unknown';
 
 const KNOWN_CODES: readonly ErrorCode[] = [
@@ -60,6 +67,13 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'aborted',
   'cancelled',
   'internal',
+  'assistant_no_key',
+  'assistant_key_shape',
+  'assistant_key_rejected',
+  'assistant_busy',
+  'assistant_no_conversation',
+  'assistant_empty',
+  'assistant_restore_failed',
 ];
 
 /**

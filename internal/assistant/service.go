@@ -1,0 +1,224 @@
+package assistant
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"sync"
+
+	"github.com/anthropics/anthropic-sdk-go/v2/option"
+
+	"git-client-mx/internal/git"
+	"git-client-mx/internal/services"
+	"git-client-mx/internal/settings"
+)
+
+// EventAssistant brengt een Event naar de frontend.
+const EventAssistant = "assistant:event"
+
+// keyName is de naam van de sleutel in assistant-secrets.dat.
+const keyName = "anthropic"
+
+// Foutcodes van de service; de frontend maakt er tekst van.
+const (
+	CodeNoKey          = "assistant_no_key"
+	CodeKeyShape       = "assistant_key_shape"
+	CodeKeyRejected    = "assistant_key_rejected"
+	CodeBusy           = "assistant_busy"
+	CodeNoConversation = "assistant_no_conversation"
+	CodeEmptyQuestion  = "assistant_empty"
+	CodeRestoreFailed  = "assistant_restore_failed"
+)
+
+// Status is wat Instellingen en het paneel van de assistent weten; nooit de sleutel.
+type Status struct {
+	HasKey bool    `json:"hasKey"`
+	Model  string  `json:"model"`
+	Models []Model `json:"models"`
+}
+
+// ServiceOptions zijn wat de service van main krijgt.
+type ServiceOptions struct {
+	Settings *settings.Store
+	// Dir is de map voor assistant-secrets.dat, naast het instellingenbestand.
+	Dir    string
+	Runner *git.Runner
+	// IsOpen zegt of een repository geopend is: de assistent werkt alleen daar.
+	IsOpen func(root string) bool
+	Emit   func(Event)
+	// Client gaat naar de Manager en TestKey; voor de tests.
+	Client []option.RequestOption
+}
+
+// Service is de assistent voor de frontend: de sleutel en het model, gesprekken, en herstelpunten.
+type Service struct {
+	options ServiceOptions
+	vault   *settings.Vault
+	manager *Manager
+
+	mu  sync.Mutex
+	key string
+}
+
+// NewService maakt de service.
+func NewService(options ServiceOptions) *Service {
+	s := &Service{options: options, vault: settings.OpenVault(filepath.Join(options.Dir, "assistant-secrets.dat"))}
+	s.key = s.vault.Get(keyName)
+	s.manager = NewManager(Options{
+		Runner: options.Runner,
+		Key:    s.currentKey,
+		Model:  s.currentModel,
+		Emit:   options.Emit,
+		Client: options.Client,
+	})
+
+	return s
+}
+
+// Status is de stand: of er een sleutel is, en het model.
+func (s *Service) Status(_ context.Context) Status {
+	return Status{HasKey: s.currentKey() != "", Model: s.currentModel(), Models: Models}
+}
+
+// SaveKey controleert de sleutel bij de API (een model opvragen kost niets) en bewaart hem
+// versleuteld.
+func (s *Service) SaveKey(ctx context.Context, key string) (Status, error) {
+	key, err := CleanKey(key)
+	if err != nil {
+		return Status{}, &services.Error{Code: CodeKeyShape}
+	}
+
+	if problem := TestKey(ctx, key, s.currentModel(), s.options.Client...); problem.Kind != "" {
+		return Status{}, &services.Error{Code: CodeKeyRejected, Detail: problem.Kind + ": " + problem.Detail}
+	}
+
+	if err := s.vault.Set(keyName, key); err != nil {
+		return Status{}, &services.Error{Code: services.CodeInternal, Detail: err.Error()}
+	}
+
+	s.mu.Lock()
+	s.key = key
+	s.mu.Unlock()
+
+	return s.Status(ctx), nil
+}
+
+// RemoveKey haalt de sleutel weg.
+func (s *Service) RemoveKey(ctx context.Context) (Status, error) {
+	if err := s.vault.Set(keyName, ""); err != nil {
+		return Status{}, &services.Error{Code: services.CodeInternal, Detail: err.Error()}
+	}
+
+	s.mu.Lock()
+	s.key = ""
+	s.mu.Unlock()
+
+	return s.Status(ctx), nil
+}
+
+// SaveModel bewaart het model; een onbekend model wordt de standaard.
+func (s *Service) SaveModel(ctx context.Context, model string) (Status, error) {
+	if !KnownModel(model) {
+		return Status{}, &services.Error{Code: services.CodeInvalidArgument, Detail: "unknown model: " + model}
+	}
+	if err := s.options.Settings.SetAssistantModel(model); err != nil {
+		return Status{}, &services.Error{Code: services.CodeInternal, Detail: err.Error()}
+	}
+
+	return s.Status(ctx), nil
+}
+
+// Start begint een gesprek over root, eventueel vanuit een fout, en geeft het id.
+func (s *Service) Start(_ context.Context, root string, trouble Trouble) (string, error) {
+	if !s.options.IsOpen(root) {
+		return "", &services.Error{Code: services.CodeNotOpen, Detail: root}
+	}
+
+	return s.manager.Start(root, trouble), nil
+}
+
+// Ask stelt een vraag; het antwoord komt als events.
+func (s *Service) Ask(_ context.Context, id, question string) error {
+	return toError(s.manager.Ask(id, question))
+}
+
+// Decide is het antwoord op een plan of vraag van Claude.
+func (s *Service) Decide(_ context.Context, id, request string, approved bool, note string) error {
+	return toError(s.manager.Decide(id, request, approved, note))
+}
+
+// Stop breekt het antwoord af.
+func (s *Service) Stop(_ context.Context, id string) {
+	s.manager.Stop(id)
+}
+
+// Close sluit het gesprek.
+func (s *Service) Close(_ context.Context, id string) {
+	s.manager.Close(id)
+}
+
+// RestorePoints zijn de herstelpunten van root, het nieuwste eerst.
+func (s *Service) RestorePoints(ctx context.Context, root string) ([]RestorePoint, error) {
+	if !s.options.IsOpen(root) {
+		return nil, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	}
+
+	points, err := RestorePoints(ctx, s.options.Runner, root)
+	if err != nil {
+		return nil, &services.Error{Code: services.CodeGitFailed, Detail: err.Error()}
+	}
+
+	return points, nil
+}
+
+// Restore zet root terug naar een herstelpunt.
+func (s *Service) Restore(ctx context.Context, root, id string) error {
+	if !s.options.IsOpen(root) {
+		return &services.Error{Code: services.CodeNotOpen, Detail: root}
+	}
+	if err := Restore(ctx, s.options.Runner, root, id); err != nil {
+		if errors.Is(err, ErrNoRestorePoint) {
+			return &services.Error{Code: services.CodeNotFound, Detail: id}
+		}
+
+		return &services.Error{Code: CodeRestoreFailed, Detail: err.Error()}
+	}
+
+	return nil
+}
+
+func (s *Service) currentKey() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.key
+}
+
+func (s *Service) currentModel() string {
+	if s.options.Settings == nil {
+		return DefaultModel
+	}
+	prefs, err := s.options.Settings.Assistant()
+	if err != nil {
+		return DefaultModel
+	}
+
+	return ModelOr(prefs.Model)
+}
+
+func toError(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, ErrNoKey):
+		return &services.Error{Code: CodeNoKey}
+	case errors.Is(err, ErrBusy):
+		return &services.Error{Code: CodeBusy}
+	case errors.Is(err, ErrNoConversation), errors.Is(err, ErrNoRequest):
+		return &services.Error{Code: CodeNoConversation}
+	case errors.Is(err, ErrEmptyQuestion):
+		return &services.Error{Code: CodeEmptyQuestion}
+	default:
+		return &services.Error{Code: services.CodeInternal, Detail: err.Error()}
+	}
+}

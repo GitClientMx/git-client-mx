@@ -10,6 +10,17 @@
 
   <span class="topbar__spacer"></span>
 
+  <button
+    type="button"
+    class="topbar__icon"
+    [class.topbar__icon--active]="assistant.open()"
+    [attr.aria-pressed]="assistant.open()"
+    title="Claude: hulp als je vastloopt"
+    aria-label="Claude"
+    (click)="assistant.toggle()"
+  >
+    <app-icon name="sparkles" />
+  </button>
   <button type="button" class="topbar__icon" [title]="themeLabel()" [attr.aria-label]="themeLabel()" (click)="theme.cycle()">
     <app-icon [name]="themeIcon()" />
   </button>
@@ -25,26 +36,35 @@
   </a>
 </header>
 
-@if (repository.isOpen()) {
-  <nav class="tabs" aria-label="Weergaven">
-    @for (view of views(); track view.path) {
-      <a class="tabs__link" [routerLink]="view.path" routerLinkActive="tabs__link--active" ariaCurrentWhenActive="page">
-        <app-icon [name]="view.icon" [size]="15" />
-        {{ view.label }}
-        @if (view.count > 0) {
-          <span class="tabs__count">{{ view.count }}</span>
+<div class="workspace">
+  <div class="workspace__main">
+    @if (repository.isOpen()) {
+      <nav class="tabs" aria-label="Weergaven">
+        @for (view of views(); track view.path) {
+          <a class="tabs__link" [routerLink]="view.path" routerLinkActive="tabs__link--active" ariaCurrentWhenActive="page">
+            <app-icon [name]="view.icon" [size]="15" />
+            {{ view.label }}
+            @if (view.count > 0) {
+              <span class="tabs__count">{{ view.count }}</span>
+            }
+          </a>
         }
-      </a>
+      </nav>
+
+      <app-sync-error />
+      <app-operation-bar />
     }
-  </nav>
 
-  <app-sync-error />
-  <app-operation-bar />
-}
+    <main class="content">
+      <router-outlet />
+    </main>
+  </div>
 
-<main class="content">
-  <router-outlet />
-</main>
+  @if (assistant.open()) {
+    <div class="workspace__splitter splitter" appSplitter [after]="true" [(size)]="assistant.width" [min]="300" [max]="760" aria-label="Breedte van het paneel van Claude"></div>
+    <app-assistant-panel class="workspace__assistant" [style.width.px]="assistant.width()" />
+  }
+</div>
 
 <footer class="statusbar">
   <span class="statusbar__item">

@@ -30,6 +30,9 @@
         }
         <button type="button" class="button button--small" [disabled]="store.busy()" (click)="abort()">Afbreken</button>
       }
+      @if (!errorMessage()) {
+        <app-ask-claude [trouble]="trouble()" label="Hulp van Claude" [question]="operationQuestion" />
+      }
     </div>
 
     @if (errorMessage(); as message) {
@@ -38,7 +41,10 @@
         @if (store.error()?.detail; as detail) {
           <p class="operation__error-detail mono selectable">{{ detail }}</p>
         }
-        <button type="button" class="button button--small" (click)="store.dismissError()">Sluiten</button>
+        <div class="button-row">
+          <app-ask-claude [error]="store.error()" />
+          <button type="button" class="button button--small" (click)="store.dismissError()">Sluiten</button>
+        </div>
       </div>
     }
   </section>

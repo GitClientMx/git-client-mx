@@ -125,6 +125,16 @@ func (w *Workspace) hasConflicts(ctx context.Context, root string) (bool, error)
 	return slices.ContainsFunc(status.Files, func(f git.FileStatus) bool { return f.Conflict != git.ConflictNone }), nil
 }
 
+// IsOpen zegt of root geopend is; voor de assistent, die alleen in een open repository werkt.
+func (w *Workspace) IsOpen(root string) bool {
+	return w.require(root) == nil
+}
+
+// Runner is de git-runner van de werkmap.
+func (w *Workspace) Runner() *git.Runner {
+	return w.git
+}
+
 // require controleert dat root geopend is.
 func (w *Workspace) require(root string) error {
 	w.mu.Lock()

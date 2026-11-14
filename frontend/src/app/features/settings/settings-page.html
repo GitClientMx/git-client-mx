@@ -1,6 +1,69 @@
 <div class="settings">
   <h1 class="settings__title">Instellingen</h1>
 
+  <section class="section" aria-labelledby="assistant-title">
+    <h2 id="assistant-title" class="section__title">Claude</h2>
+    <p class="section__intro">
+      Loop je vast, dan zoekt Claude uit wat er aan de hand is in de repository die open is. Hij kijkt rond met git-commando's die alleen lezen,
+      stelt een plan voor en voert dat pas uit als jij het goedkeurt. Vlak daarvoor legt de app een herstelpunt vast. Pushen, niet-gevolgde
+      bestanden weggooien en een branch met eigen commits verwijderen vragen elke keer opnieuw.
+    </p>
+
+    @if (assistant.status(); as status) {
+      <p class="state" [class]="status.hasKey ? 'state--ok' : 'state--muted'" aria-live="polite">
+        @if (keySaved()) {
+          Sleutel gecontroleerd en opgeslagen.
+        } @else if (status.hasKey) {
+          Er is een sleutel gekoppeld.
+        } @else {
+          Nog geen sleutel.
+        }
+      </p>
+
+      <form class="key" (submit)="saveKey($event)">
+        <label class="key__label">
+          {{ status.hasKey ? 'Andere API-sleutel' : 'API-sleutel van Anthropic' }}
+          <input
+            class="key__input mono"
+            type="password"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="sk-ant-…"
+            [value]="key()"
+            [disabled]="keyBusy()"
+            (input)="onKey($event)"
+          />
+        </label>
+        <button type="submit" class="button button--primary" [disabled]="keyBusy() || key().trim() === ''">
+          {{ keyBusy() ? 'Controleren…' : 'Opslaan' }}
+        </button>
+        @if (status.hasKey) {
+          <button type="button" class="button" [disabled]="keyBusy()" (click)="removeKey()">Sleutel verwijderen</button>
+        }
+      </form>
+
+      <label class="key__label key__model">
+        Model
+        <select class="key__select" [disabled]="keyBusy()" (change)="onModel($event)">
+          @for (model of status.models; track model.id) {
+            <option [value]="model.id" [selected]="model.id === status.model">{{ model.name }}</option>
+          }
+        </select>
+      </label>
+
+      @if (keyErrorMessage(); as message) {
+        <p class="settings__error" role="alert">{{ message }}</p>
+      }
+
+      <p class="section__hint">
+        De sleutel staat versleuteld op deze computer en gaat alleen naar api.anthropic.com, samen met wat Claude over de repository leest.
+        Gesprekken kosten tokens op je eigen Anthropic-account. Een sleutel maak je op console.anthropic.com.
+      </p>
+    } @else {
+      <p class="state state--muted">Laden…</p>
+    }
+  </section>
+
   <section class="section" aria-labelledby="mcp-title">
     <h2 id="mcp-title" class="section__title">MCP-endpoint voor Claude Code</h2>
     <p class="section__intro">

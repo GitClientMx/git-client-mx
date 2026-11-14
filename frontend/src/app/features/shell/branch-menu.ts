@@ -11,6 +11,7 @@ import { describeError } from '../../core/wails/error-messages';
 import { headLabel } from '../../shared/head-label';
 import { Icon } from '../../shared/ui/icon';
 import { prompt } from '../../shared/ui/prompt-dialog';
+import { AskClaude } from '../assistant/ask-claude';
 
 /** Het paneel komt onder de knop, links uitgelijnd; past dat niet, dan erboven. */
 const POSITIONS: ConnectedPosition[] = [
@@ -27,7 +28,7 @@ const POSITIONS: ConnectedPosition[] = [
  */
 @Component({
   selector: 'app-branch-menu',
-  imports: [CdkConnectedOverlay, CdkOverlayOrigin, RouterLink, Icon],
+  imports: [CdkConnectedOverlay, CdkOverlayOrigin, RouterLink, Icon, AskClaude],
   templateUrl: './branch-menu.html',
   styleUrl: './menu.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

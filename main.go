@@ -15,6 +15,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"git-client-mx/internal/askpass"
+	"git-client-mx/internal/assistant"
 	"git-client-mx/internal/desktop"
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/mcp"
@@ -49,6 +50,7 @@ func init() {
 	application.RegisterEvent[string](mcp.EventConfirmClosed)
 	application.RegisterEvent[mcp.ShowRequest](mcp.EventShow)
 	application.RegisterEvent[mcp.LastCall](mcp.EventActivity)
+	application.RegisterEvent[assistant.Event](assistant.EventAssistant)
 }
 
 // eventNotifier stuurt events van de services via Wails naar de frontend.
@@ -124,6 +126,15 @@ func main() {
 	}
 	endpoint := mcp.NewEndpoint(options)
 
+	// De assistent werkt met dezelfde runner, alleen in een repository die open is.
+	helper := assistant.NewService(assistant.ServiceOptions{
+		Settings: store,
+		Dir:      filepath.Dir(settingsPath),
+		Runner:   runner,
+		IsOpen:   workspace.IsOpen,
+		Emit:     func(event assistant.Event) { notifier.Emit(assistant.EventAssistant, event) },
+	})
+
 	app := application.New(application.Options{
 		Name:        "Git Client MX",
 		Description: "Desktop-GUI voor git",
@@ -139,6 +150,7 @@ func main() {
 			application.NewService(toolServices.Conflicts),
 			application.NewService(services.NewAskpassService(broker)),
 			application.NewService(mcp.NewEndpointService(endpoint)),
+			application.NewService(helper),
 			application.NewService(&desktop.DialogService{}),
 		},
 		Assets: application.AssetOptions{

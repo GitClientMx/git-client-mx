@@ -21,6 +21,15 @@ class HorizontalHost {
   readonly height = signal(200);
 }
 
+@Component({
+  imports: [Splitter],
+  template: `<div appSplitter [after]="true" [(size)]="width" [min]="100" [max]="300" aria-label="Breedte van het paneel rechts"></div>`,
+})
+class AfterHost {
+
+  readonly width = signal(200);
+}
+
 describe('Splitter', () => {
   async function setup(): Promise<{ host: Host; element: HTMLElement }> {
 
@@ -74,6 +83,21 @@ describe('Splitter', () => {
 
     press(element, 'ArrowRight');
     expect(fixture.componentInstance.height()).toBe(216);
+  });
+
+  it('maakt met after het paneel rechts breder als de lijn naar links gaat', async () => {
+    const fixture = TestBed.createComponent(AfterHost);
+
+    await fixture.whenStable();
+
+    const element = (fixture.nativeElement as HTMLElement).querySelector('[appSplitter]') as HTMLElement;
+
+    press(element, 'ArrowLeft');
+    expect(fixture.componentInstance.width()).toBe(216);
+
+    press(element, 'ArrowRight');
+    press(element, 'ArrowRight');
+    expect(fixture.componentInstance.width()).toBe(184);
   });
 
   it('blijft binnen minimum en maximum', async () => {

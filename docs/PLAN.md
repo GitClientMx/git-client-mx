@@ -2,7 +2,8 @@
 
 Een desktop-GUI om git-repositories te beheren: een Angular-frontend die draait in een
 Wails v3-venster, met een Go-backend die de geïnstalleerde `git` aanstuurt. Een ingebouwde
-MCP-server geeft Claude Code toegang tot dezelfde functies.
+MCP-server geeft Claude Code toegang tot dezelfde functies, en Claude helpt in de app zelf als je
+vastloopt.
 
 ## Stand van zaken
 
@@ -15,6 +16,7 @@ MCP-server geeft Claude Code toegang tot dezelfde functies.
 | M4 — Hunk- en regel-staging | Klaar (13 nov. 2026) |
 | M5 — Merge en conflicten | Klaar (13 nov. 2026) |
 | M6 — Ingebouwde MCP-server | Klaar (13 nov. 2026) |
+| Claude in de app | Klaar (14 nov. 2026) |
 | Na de MVP | Nog te kiezen |
 
 ## Genomen beslissingen
@@ -506,6 +508,61 @@ Bewust nog niet:
 - De merge-editor laadt pas bij een conflict (`@defer`): de eerste lading ging van 1,01 MB naar
   690 kB; CodeMirror (336 kB) komt pas als je hem nodig hebt.
 - Bekeken in de echte app op volle breedte; 148 Vitest-tests.
+
+### Na M6: Claude in de app ✅
+
+Keuzes: Claude stelt een plan voor en de gebruiker keurt het één keer goed; git-commando's via
+een vaste lijst; een paneel rechts en een knop bij elke fout.
+
+Opgeleverd:
+- `internal/assistant`, zoals de assistent van docker-swarm-mx: de Messages API via
+  `anthropic-sdk-go`, streamend, met adaptief denken (weergave "updates": korte meldingen tussen
+  de commando's door), effort hoog, prompt caching, en bij een weigering de fallback van de API.
+  Standaard Opus 5.5; Sonnet, Haiku en Fable zijn te kiezen. Alleen naar api.anthropic.com: de
+  client leest geen `ANTHROPIC_*`-omgevingsvariabelen. De sleutel staat met DPAPI versleuteld in
+  `assistant-secrets.dat` en wordt bij opslaan gecontroleerd met een gratis aanroep.
+- Twee tools. `git` voert één commando uit zonder shell, na `Check` in `policy.go`: lezen
+  (status, log, diff, show, branch -vv, stash list, reflog, …) mag altijd; wat de repository
+  verandert (add, commit, stash, merge, rebase, reset, switch, fetch, pull, …) alleen als het
+  precies zo in het goedgekeurde plan staat, en elke stap één keer; gevaarlijk (push, clean,
+  branch -D, stash drop) vraagt daarna nog een keer. Nooit: globale opties zoals `-c`,
+  interactief (`-i`, `-p`), editors, hooks overslaan, de config of remotes veranderen,
+  `--exec`/`--upload-pack` en dergelijke, en alles wat niet op de lijst staat (gc, update-ref,
+  filter-branch). `propose_plan` toont het plan; vóór "Uitvoeren" verandert er niets.
+- Herstelpunt (`restore.go`) vlak voor de eerste wijziging van een plan: HEAD, de branch, alle
+  lokale branches, en index plus werkmap als stash-commit, vastgehouden met refs onder
+  `refs/git-client-mx/restore/`. Terugdraaien breekt een lopende bewerking af en zet alles terug.
+  Midden in een conflict kan git geen stash maken; het herstelpunt zegt dan dat de werkmap er
+  niet in zit.
+- Frontend: de knop met de sterretjes in de top bar opent het paneel rechts (breedte te slepen en
+  onthouden). Het gesprek toont de vraag, de meldingen, elk commando met uitvoer, het antwoord
+  (een eigen Markdown-weergave zonder `innerHTML`), het plan met Uitvoeren / Niet doen en een
+  opmerking, de bevestiging van een gevaarlijke stap, het herstelpunt met Terugdraaien, en de
+  tokens van het gesprek. **Laat Claude dit oplossen** staat bij de fout van fetch, pull en push,
+  van de lopende bewerking, van Wijzigingen, het commitpaneel, het conflictpaneel, Branches en het
+  branch-menu; **Hulp van Claude** in de balk van een lopende merge of rebase. Instellingen heeft
+  een sectie Claude: sleutel, verwijderen en model.
+- Tests: 178 Go-tests (de agentlus tegen een nagebootste API: lezen, een wijziging zonder plan
+  geweigerd, plan goedkeuren met herstelpunt, een stap maar één keer, push nog een keer gevraagd
+  en geweigerd, een plan met een verboden stap komt niet bij de gebruiker; het herstelpunt na
+  reset, branch -D en wisselen, en midden in een conflict) en 173 Vitest-tests. In de servermodus
+  doorgelopen: het paneel zonder sleutel, een sleutel van de verkeerde vorm, een verzonnen sleutel
+  die de echte API afwijst, en **Laat Claude dit oplossen** bij een mislukte push. De
+  gespreksregels zijn met nagebootste events bekeken in licht en donker.
+
+Bevindingen:
+- **De SDK stuurt de sleutel** in deze versie als `Authorization: Bearer`, niet als `x-api-key`.
+- **De tool-invoer staat na het streamen in `Input`**; `JSON.Input` is de lege start.
+- **Een voortgangsmelding** gaat pas naar het paneel als het denkblok af is: één regel per
+  melding in plaats van losse stukjes.
+- **Witruimte in een template met `pre-wrap`** werd zichtbaar als extra spaties rond `code`;
+  de inline-weergave staat nu op één regel.
+
+Bewust nog niet:
+- Een echt gesprek met Claude is niet in de tests of de controle doorgelopen (dat kost tokens).
+- Meer dan één gesprek tegelijk; het gesprek bewaren na sluiten van de app.
+- Conflicten laten oplossen door Claude in de merge-editor; nu kan hij alleen hele kanten kiezen
+  via git of de gebruiker naar de editor sturen.
 
 ### Na de MVP
 Interactieve rebase, cherry-pick, revert, reset, stash, tags beheren, blame,

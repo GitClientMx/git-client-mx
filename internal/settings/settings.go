@@ -25,8 +25,42 @@ type Recent struct {
 }
 
 type data struct {
-	Recent []Recent `json:"recent"`
-	MCP    MCP      `json:"mcp"`
+	Recent    []Recent  `json:"recent"`
+	MCP       MCP       `json:"mcp"`
+	Assistant Assistant `json:"assistant"`
+}
+
+// Assistant is de AI-assistent: het model. De sleutel staat niet hier maar versleuteld in
+// assistant-secrets.dat.
+type Assistant struct {
+	Model string `json:"model"`
+}
+
+// Assistant geeft de instellingen van de assistent.
+func (s *Store) Assistant() (Assistant, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return Assistant{}, err
+	}
+
+	return d.Assistant, nil
+}
+
+// SetAssistantModel bewaart het model van de assistent.
+func (s *Store) SetAssistantModel(model string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	d.Assistant.Model = model
+
+	return s.save(d)
 }
 
 // DefaultMCPPort is de poort van het MCP-endpoint zolang de gebruiker geen andere kiest. Naast

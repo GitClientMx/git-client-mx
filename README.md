@@ -51,6 +51,23 @@ de app een bestand of commit laat tonen. Het staat standaard uit.
 Het token staat met DPAPI versleuteld in `mcp-secrets.dat`, het auditlog in `mcp-audit.json`,
 beide naast `settings.json`.
 
+## Claude in de app
+
+Loop je vast, bijvoorbeeld met een merge die niet wil, dan zoekt Claude uit wat er aan de hand is
+in de repository die open is. Hij kijkt rond met git-commando's die alleen lezen, stelt een plan
+voor en voert dat uit zodra jij het goedkeurt. Vlak daarvoor legt de app een herstelpunt vast;
+**Terugdraaien** in het gesprek zet alles terug. Pushen, niet-gevolgde bestanden weggooien, een
+branch met eigen commits verwijderen en een stash weggooien vragen daarna nog een keer.
+
+1. Maak een API-sleutel op console.anthropic.com.
+2. Open **Instellingen**, plak de sleutel bij **Claude** en kies **Opslaan**. De app controleert hem
+   bij Anthropic en bewaart hem met DPAPI versleuteld in `assistant-secrets.dat`, naast
+   `settings.json`. Kies daar ook het model (standaard Claude Opus 5.5).
+3. Open het paneel met de knop met de sterretjes in de top bar, of kies **Laat Claude dit
+   oplossen** bij een foutmelding.
+
+Gesprekken kosten tokens op je eigen Anthropic-account; onder het invoerveld staat hoeveel.
+
 ## Opbouw
 
 ```
@@ -58,9 +75,10 @@ main.go              bootstrap: services registreren, venster openen
 internal/git         git aanroepen en uitvoer parsen; weet niets van Wails
 internal/services    de API voor de frontend en de MCP-server; weet niets van Wails
 internal/mcp         het MCP-endpoint voor Claude Code: JSON-RPC over HTTP, tools, bevestiging, auditlog
+internal/assistant   Claude in de app: de agentlus, de lijst met toegestane git-commando's, herstelpunten
 internal/desktop     wat wel Wails of Windows nodig heeft: native dialogen, het klembord
 internal/repo        watcher op de git-metadata (meldt repo:changed)
-internal/settings    recente repositories, instellingen van het MCP-endpoint, de kluis met het token
+internal/settings    recente repositories, instellingen van MCP en Claude, de kluis met tokens en sleutel
 internal/trash       prullenbak van het besturingssysteem
 internal/askpass     git en ssh vragen via een dialoog in de app om wachtwoord of passphrase
 frontend/            Angular-workspace

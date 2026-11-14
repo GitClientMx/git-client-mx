@@ -6,6 +6,7 @@ import { ConflictFile, ConflictKind, ConflictResolution } from '../../core/wails
 import { describeError } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { MergeEditor } from './merge-editor';
+import { AskClaude } from '../assistant/ask-claude';
 
 /** Een knop om het hele bestand op te lossen. */
 interface WholeChoice {
@@ -20,7 +21,7 @@ interface WholeChoice {
  */
 @Component({
   selector: 'app-conflict-panel',
-  imports: [MergeEditor],
+  imports: [MergeEditor, AskClaude],
   templateUrl: './conflict-panel.html',
   styleUrl: './conflict-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

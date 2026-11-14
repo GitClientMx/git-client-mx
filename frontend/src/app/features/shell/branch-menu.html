@@ -76,6 +76,7 @@
         @if (store.actionError()?.detail; as detail) {
           <p class="branch-panel__detail mono selectable">{{ detail }}</p>
         }
+        <app-ask-claude [error]="store.actionError()" (click)="close()" />
       </div>
     }
 

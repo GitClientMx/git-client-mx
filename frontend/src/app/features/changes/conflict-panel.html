@@ -27,7 +27,10 @@
     @if (store.actionError()?.detail; as detail) {
       <p class="conflict__detail mono selectable">{{ detail }}</p>
     }
-    <button type="button" class="button button--small" (click)="store.dismissActionError()">Sluiten</button>
+    <div class="button-row">
+      <app-ask-claude [error]="store.actionError()" />
+      <button type="button" class="button button--small" (click)="store.dismissActionError()">Sluiten</button>
+    </div>
   </div>
 }
 

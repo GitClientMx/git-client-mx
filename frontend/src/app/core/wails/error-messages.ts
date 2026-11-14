@@ -28,6 +28,13 @@ const MESSAGES: Record<ErrorCode, string> = {
   aborted: 'De actie is afgebroken; er is niets veranderd.',
   cancelled: 'De actie is afgebroken.',
   internal: 'Er ging intern iets mis.',
+  assistant_no_key: 'Koppel eerst een API-sleutel van Anthropic bij Instellingen.',
+  assistant_key_shape: 'Dit lijkt geen API-sleutel van Anthropic: die begint met "sk-ant-".',
+  assistant_key_rejected: 'Anthropic accepteerde de sleutel niet.',
+  assistant_busy: 'Claude is nog bezig met het vorige antwoord.',
+  assistant_no_conversation: 'Dit gesprek bestaat niet meer. Begin een nieuw gesprek.',
+  assistant_empty: 'Typ eerst een vraag.',
+  assistant_restore_failed: 'Terugzetten naar het herstelpunt is mislukt.',
   unknown: 'Er ging iets mis in de verbinding met de backend.',
 };
 

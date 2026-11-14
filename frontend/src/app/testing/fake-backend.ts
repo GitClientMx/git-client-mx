@@ -3,6 +3,8 @@ import { Mock } from 'vitest';
 
 import {
   AskpassRequest,
+  AssistantEventData,
+  AssistantStatus,
   Backend,
   BranchList,
   ChangeKind,
@@ -49,6 +51,8 @@ export type FakeBackend = Mocked & {
   emitMcpShow(request: ShowRequest): void;
   /** Doet alsof een MCP-client een tool aanriep. */
   emitMcpActivity(call: LastCall): void;
+  /** Doet alsof een gesprek met Claude een event stuurt. */
+  emitAssistantEvent(event: Partial<AssistantEventData> & Pick<AssistantEventData, 'conversation' | 'type'>): void;
 };
 
 /** Een operatie die direct afloopt met `value`, of afwijst met `error`. */
@@ -199,6 +203,20 @@ export function endpointStatus(overrides: Partial<EndpointStatus> = {}): Endpoin
   };
 }
 
+/** De assistent met een sleutel en Opus. */
+export function assistantStatus(overrides: Partial<AssistantStatus> = {}): AssistantStatus {
+
+  return {
+    hasKey: true,
+    model: 'claude-opus-5-5',
+    models: [
+      { id: 'claude-opus-5-5', name: 'Claude Opus 5.5' },
+      { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5' },
+    ],
+    ...overrides,
+  };
+}
+
 /** Een diff zonder hunks. */
 export const EMPTY_DIFF: FileDiff = { oldPath: '', newPath: '', binary: false, tooLarge: false, oldMode: '', newMode: '', hunks: [] };
 
@@ -215,6 +233,7 @@ export function createFakeBackend(): FakeBackend {
   const closedListeners = new Set<(id: string) => void>();
   const showListeners = new Set<(request: ShowRequest) => void>();
   const activityListeners = new Set<(call: LastCall) => void>();
+  const assistantListeners = new Set<(event: AssistantEventData) => void>();
 
   return {
     branches: vi.fn<Backend['branches']>(() => Promise.resolve(branchList())),
@@ -288,6 +307,40 @@ export function createFakeBackend(): FakeBackend {
     emitMcpActivity(call: LastCall): void {
 
       activityListeners.forEach((listener) => listener(call));
+    },
+    assistantStatus: vi.fn<Backend['assistantStatus']>(() => Promise.resolve(assistantStatus())),
+    saveAssistantKey: vi.fn<Backend['saveAssistantKey']>(() => Promise.resolve(assistantStatus())),
+    removeAssistantKey: vi.fn<Backend['removeAssistantKey']>(() => Promise.resolve(assistantStatus({ hasKey: false }))),
+    saveAssistantModel: vi.fn<Backend['saveAssistantModel']>((model) => Promise.resolve(assistantStatus({ model }))),
+    startAssistant: vi.fn<Backend['startAssistant']>().mockResolvedValue('gesprek-1'),
+    askAssistant: vi.fn<Backend['askAssistant']>().mockResolvedValue(undefined),
+    decideAssistant: vi.fn<Backend['decideAssistant']>().mockResolvedValue(undefined),
+    stopAssistant: vi.fn<Backend['stopAssistant']>().mockResolvedValue(undefined),
+    closeAssistant: vi.fn<Backend['closeAssistant']>().mockResolvedValue(undefined),
+    restorePoints: vi.fn<Backend['restorePoints']>().mockResolvedValue([]),
+    restore: vi.fn<Backend['restore']>().mockResolvedValue(undefined),
+    onAssistantEvent: vi.fn<Backend['onAssistantEvent']>((handler) => {
+      assistantListeners.add(handler);
+
+      return () => assistantListeners.delete(handler);
+    }),
+    emitAssistantEvent(event): void {
+
+      const full: AssistantEventData = {
+        text: '',
+        command: null,
+        plan: null,
+        confirm: null,
+        restorePoint: null,
+        problem: '',
+        detail: '',
+        inputTokens: 0,
+        cachedTokens: 0,
+        outputTokens: 0,
+        ...event,
+      };
+
+      assistantListeners.forEach((listener) => listener(full));
     },
     gitInfo: vi.fn<Backend['gitInfo']>().mockResolvedValue(GIT_INFO),
     openRepository: vi.fn<Backend['openRepository']>().mockResolvedValue(REPOSITORY),

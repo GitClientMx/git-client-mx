@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import {
   AskpassRequest as AskpassRequestEvent,
+  AssistantEvent,
   McpActivity,
   McpConfirm,
   McpConfirmClosed,
@@ -8,6 +9,13 @@ import {
   RepoChanged,
   SyncProgress as SyncProgressEvent,
 } from '@bindings/events';
+import {
+  Event as AssistantEventData,
+  Service as AssistantService,
+  Status as AssistantStatus,
+  RestorePoint,
+  Trouble,
+} from '@bindings/git-client-mx/internal/assistant';
 import { DialogService } from '@bindings/git-client-mx/internal/desktop';
 import { AuditEntry, ConfirmRequest, EndpointService, EndpointStatus, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
 import {
@@ -75,6 +83,18 @@ export type {
 } from '@bindings/git-client-mx/internal/services';
 export type { AuditEntry, ConfirmRequest, EndpointStatus, FileSelection, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
 export type { MCPActions } from '@bindings/git-client-mx/internal/settings';
+export type {
+  Command as AssistantCommand,
+  Confirmation as AssistantConfirmation,
+  Event as AssistantEventData,
+  Model as AssistantModel,
+  Plan as AssistantPlan,
+  PlanStep as AssistantPlanStep,
+  Status as AssistantStatus,
+  RestorePoint,
+  Trouble,
+} from '@bindings/git-client-mx/internal/assistant';
+export { Class as CommandClass } from '@bindings/git-client-mx/internal/assistant';
 export {
   ChangeKind,
   ConflictKind,
@@ -431,6 +451,82 @@ export class Backend {
   onMcpActivity(handler: (call: LastCall) => void): () => void {
 
     return Events.On(McpActivity, (event) => handler(event.data));
+  }
+
+  /** Of er een sleutel voor Claude is, en welk model. */
+  assistantStatus(): Promise<AssistantStatus> {
+
+    return call(() => AssistantService.Status());
+  }
+
+  /** Controleert de sleutel bij Anthropic en bewaart hem versleuteld. */
+  saveAssistantKey(key: string): Promise<AssistantStatus> {
+
+    return call(() => AssistantService.SaveKey(key));
+  }
+
+  /** Haalt de sleutel weg. */
+  removeAssistantKey(): Promise<AssistantStatus> {
+
+    return call(() => AssistantService.RemoveKey());
+  }
+
+  /** Bewaart het model van Claude. */
+  saveAssistantModel(model: string): Promise<AssistantStatus> {
+
+    return call(() => AssistantService.SaveModel(model));
+  }
+
+  /** Begint een gesprek over een open repository, eventueel vanuit een fout; geeft het id. */
+  startAssistant(root: string, trouble: Trouble): Promise<string> {
+
+    return call(() => AssistantService.Start(root, trouble));
+  }
+
+  /** Stelt een vraag; het antwoord komt via onAssistantEvent. */
+  askAssistant(id: string, question: string): Promise<void> {
+
+    return call(() => AssistantService.Ask(id, question));
+  }
+
+  /** Het antwoord op een plan of een bevestiging van Claude. */
+  decideAssistant(id: string, request: string, approved: boolean, note: string): Promise<void> {
+
+    return call(() => AssistantService.Decide(id, request, approved, note));
+  }
+
+  /** Breekt het antwoord af. */
+  stopAssistant(id: string): Promise<void> {
+
+    return call(() => AssistantService.Stop(id));
+  }
+
+  /** Sluit het gesprek. */
+  closeAssistant(id: string): Promise<void> {
+
+    return call(() => AssistantService.Close(id));
+  }
+
+  /** De herstelpunten van de assistent in een repository, het nieuwste eerst. */
+  restorePoints(root: string): Promise<RestorePoint[]> {
+
+    return call(() => AssistantService.RestorePoints(root));
+  }
+
+  /** Zet de repository terug naar een herstelpunt. */
+  restore(root: string, id: string): Promise<void> {
+
+    return call(() => AssistantService.Restore(root, id));
+  }
+
+  /**
+   * Roept `handler` aan bij elk event van een gesprek met Claude.
+   *
+   * @returns een functie die het luisteren stopt.
+   */
+  onAssistantEvent(handler: (event: AssistantEventData) => void): () => void {
+
+    return Events.On(AssistantEvent, (event) => handler(event.data));
   }
 
   /** Toont de mapkiezer; `null` als de gebruiker annuleert. */

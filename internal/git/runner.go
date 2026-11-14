@@ -129,6 +129,48 @@ func (r *Runner) run(ctx context.Context, dir string, readOnly bool, input []byt
 	return stdout.Bytes(), nil
 }
 
+// Result is alles wat een aanroep opleverde: uitvoer, foutuitvoer en exitcode.
+type Result struct {
+	Stdout   []byte
+	Stderr   []byte
+	ExitCode int
+}
+
+// Exec voert git uit en geeft alles terug, ook bij een andere exitcode dan 0: voor de assistent,
+// die zelf moet lezen wat git zei. De fout is alleen gezet als git niet kon starten of ctx afliep.
+// Met readOnly komt --no-optional-locks erbij, zoals bij Read.
+func (r *Runner) Exec(ctx context.Context, dir string, readOnly bool, args ...string) (Result, error) {
+	binary, err := r.Binary()
+	if err != nil {
+		return Result{}, err
+	}
+
+	cmd := exec.CommandContext(ctx, binary, append(baseArgs(readOnly), args...)...)
+	cmd.Dir = dir
+	cmd.Env = r.environment()
+	cmd.SysProcAttr = sysProcAttr()
+
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+
+	err = cmd.Run()
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return Result{}, ctxErr
+	}
+
+	result := Result{Stdout: stdout.Bytes(), Stderr: stderr.Bytes()}
+	var exitErr *exec.ExitError
+	switch {
+	case errors.As(err, &exitErr):
+		result.ExitCode = exitErr.ExitCode()
+	case err != nil:
+		return Result{}, fmt.Errorf("git %s: %w", strings.Join(args, " "), err)
+	}
+
+	return result, nil
+}
+
 // baseArgs zijn de opties die vóór elk subcommando staan.
 func baseArgs(readOnly bool) []string {
 	args := []string{

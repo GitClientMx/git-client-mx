@@ -5,9 +5,10 @@ import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map } from 'rxjs';
 
 import { OperationStore } from '../../core/state/operation-store';
-import { OperationKind, OperationState } from '../../core/wails/backend';
+import { OperationKind, OperationState, Trouble } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
+import { AskClaude } from '../assistant/ask-claude';
 
 /** Wat er bij een soort bewerking in de balk staat. */
 interface Texts {
@@ -23,7 +24,7 @@ interface Texts {
  */
 @Component({
   selector: 'app-operation-bar',
-  imports: [RouterLink],
+  imports: [RouterLink, AskClaude],
   templateUrl: './operation-bar.html',
   styleUrl: './operation-bar.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -31,6 +32,7 @@ interface Texts {
 export class OperationBar {
 
   protected readonly store = inject(OperationStore);
+  protected readonly operationQuestion = 'Help me deze bewerking af te ronden. Zoek uit hoe het ervoor staat en stel een plan voor.';
   private readonly dialog = inject(Dialog);
   private readonly router = inject(Router);
 
@@ -56,6 +58,19 @@ export class OperationBar {
   protected readonly supported = computed(() => this.store.operation()?.kind !== OperationKind.OperationApply);
   protected readonly continueLabel = computed(() => (this.store.operation()?.kind === OperationKind.OperationMerge ? 'Merge afronden' : 'Doorgaan'));
   protected readonly showConflictsLink = computed(() => this.store.conflicts() > 0 && !this.url().startsWith('/changes'));
+  /** De bewerking als probleem voor Claude: wat er loopt en hoeveel conflicten er nog zijn. */
+  protected readonly trouble = computed<Trouble | null>(() => {
+    const texts = this.texts();
+
+    if (texts === null) {
+      return null;
+    }
+
+    const conflicts = this.store.conflicts();
+    const state = conflicts === 0 ? 'Geen conflicten meer.' : `${conflicts} bestand(en) met een conflict.`;
+
+    return { title: `${texts.title}. ${state}`, code: 'operation_in_progress', detail: texts.detail };
+  });
   protected readonly errorMessage = computed(() => {
     const error = this.store.error();
 

@@ -7,6 +7,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { OperationKind } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { SUMMARY_HARD_LIMIT, SUMMARY_SOFT_LIMIT, composeMessage, splitMessage } from '../../shared/commit-message';
+import { AskClaude } from '../assistant/ask-claude';
 
 /**
  * Het commitbericht en de commitknop, onder de bestandenlijst. Ctrl+Enter commit.
@@ -17,6 +18,7 @@ import { SUMMARY_HARD_LIMIT, SUMMARY_SOFT_LIMIT, composeMessage, splitMessage } 
  */
 @Component({
   selector: 'app-commit-panel',
+  imports: [AskClaude],
   templateUrl: './commit-panel.html',
   styleUrl: './commit-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

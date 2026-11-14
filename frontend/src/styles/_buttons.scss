@@ -54,3 +54,10 @@
     font-size: var(--font-size-lg);
   }
 }
+
+// Een rij knoppen onder een melding, zoals "Laat Claude dit oplossen" en "Sluiten".
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

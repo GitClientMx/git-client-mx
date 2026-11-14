@@ -1,0 +1,191 @@
+:host {
+  display: flex;
+  flex-direction: column;
+}
+
+.question {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-selected);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.progress,
+.note {
+  color: var(--color-text-muted);
+}
+
+.progress {
+  font-size: var(--font-size-sm);
+  font-style: italic;
+}
+
+.command {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-subtle);
+  font-size: var(--font-size-sm);
+
+  &--failed {
+    border-left: 3px solid var(--color-warning);
+  }
+
+  &__summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    cursor: pointer;
+  }
+
+  &__line {
+    overflow-wrap: anywhere;
+  }
+
+  &__status {
+    color: var(--color-warning);
+  }
+
+  &__purpose {
+    flex-basis: 100%;
+    color: var(--color-text-muted);
+  }
+
+  &__output,
+  &__empty {
+    border-top: 1px solid var(--color-border);
+  }
+
+  &__output {
+    max-height: 240px;
+    margin: 0;
+    padding: var(--space-2);
+    overflow: auto;
+    white-space: pre;
+  }
+
+  &__empty {
+    padding: var(--space-1) var(--space-2);
+    color: var(--color-text-muted);
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+
+  &--waiting {
+    border-color: var(--color-accent);
+  }
+
+  &--danger.card--waiting {
+    border-color: var(--color-danger);
+  }
+
+  &__title {
+    font-size: var(--font-size-md);
+    font-weight: 600;
+  }
+
+  &__hint {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  &__note {
+    width: 100%;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+    color: var(--color-text);
+  }
+
+  &__state {
+    color: var(--color-text-muted);
+    font-weight: 600;
+
+    &--ok {
+      color: var(--color-success);
+    }
+  }
+}
+
+// Een gewone genummerde lijst: met display: flex op de li valt het nummer weg.
+.steps {
+  padding-left: 22px;
+  list-style: decimal;
+
+  &__step + &__step {
+    margin-top: var(--space-2);
+  }
+
+  &__command,
+  &__explanation,
+  &__danger {
+    display: block;
+  }
+
+  &__command {
+    margin-bottom: 2px;
+    padding: 2px var(--space-1);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg-sunken);
+    font-size: var(--font-size-sm);
+    overflow-wrap: anywhere;
+  }
+
+  &__explanation {
+    color: var(--color-text-muted);
+  }
+
+  &__danger {
+    color: var(--color-danger);
+    font-size: var(--font-size-sm);
+  }
+}
+
+.restore {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-subtle);
+  font-size: var(--font-size-sm);
+
+  &__text {
+    flex: 1;
+  }
+
+  &__hint {
+    color: var(--color-text-muted);
+  }
+
+  &__done {
+    color: var(--color-success);
+    font-weight: 600;
+  }
+}
+
+.problem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: var(--color-danger);
+
+  &__detail {
+    max-height: 120px;
+    overflow: auto;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    white-space: pre-wrap;
+  }
+}

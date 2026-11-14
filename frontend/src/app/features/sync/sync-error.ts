@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 
 import { SyncStore } from '../../core/state/sync-store';
 import { describeError } from '../../core/wails/error-messages';
+import { AskClaude } from '../assistant/ask-claude';
 
 /**
  * De fout van de laatste fetch, pull of push, als balk onder de top bar: daar is ruimte voor de
@@ -9,6 +10,7 @@ import { describeError } from '../../core/wails/error-messages';
  */
 @Component({
   selector: 'app-sync-error',
+  imports: [AskClaude],
   template: `
     @if (message(); as text) {
       <div class="sync-error" role="alert">
@@ -18,7 +20,10 @@ import { describeError } from '../../core/wails/error-messages';
             <p class="sync-error__detail mono selectable">{{ detail }}</p>
           }
         </div>
-        <button type="button" class="button button--small" (click)="sync.dismiss()">Sluiten</button>
+        <div class="button-row">
+          <app-ask-claude [error]="sync.error()" />
+          <button type="button" class="button button--small" (click)="sync.dismiss()">Sluiten</button>
+        </div>
       </div>
     }
   `,

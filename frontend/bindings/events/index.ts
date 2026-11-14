@@ -14,6 +14,11 @@ import "../github.com/wailsapp/wails/v3/internal/eventcreate.js";
 export const AskpassRequest = "askpass:request";
 
 /**
+ * Name of the custom event "assistant:event".
+ */
+export const AssistantEvent = "assistant:event";
+
+/**
  * Name of the custom event "mcp:activity".
  */
 export const McpActivity = "mcp:activity";

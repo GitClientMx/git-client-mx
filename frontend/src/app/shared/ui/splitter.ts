@@ -8,7 +8,8 @@ const KEY_STEP = 16;
  *
  * `vertical` (de standaard) is een staande lijn tussen links en rechts, en `size` is de breedte
  * van het linkerpaneel. `horizontal` ligt tussen boven en onder, en `size` is de hoogte van het
- * bovenste paneel.
+ * bovenste paneel. Met `after` is `size` de maat van het paneel ná de lijn (rechts of onder),
+ * zoals bij een paneel dat rechts tegen de rand zit.
  *
  * Toetsenbord: de pijltjes in de richting van de lijn verschuiven, Home/End gaat naar
  * minimum/maximum.
@@ -32,11 +33,12 @@ const KEY_STEP = 16;
 })
 export class Splitter {
 
-  /** De maat van het paneel links van (of boven) de lijn, in pixels. */
+  /** De maat van het paneel links van (of boven) de lijn, in pixels; met `after` rechts (of onder). */
   readonly size = model.required<number>();
   readonly min = input(160);
   readonly max = input(480);
   readonly orientation = input<'vertical' | 'horizontal'>('vertical');
+  readonly after = input(false);
 
   private readonly horizontal = computed(() => this.orientation() === 'horizontal');
   private drag: { pointerId: number; start: number; startSize: number } | null = null;
@@ -59,7 +61,9 @@ export class Splitter {
       return;
     }
 
-    this.size.set(this.clamp(this.drag.startSize + this.position(event) - this.drag.start));
+    const moved = this.position(event) - this.drag.start;
+
+    this.size.set(this.clamp(this.drag.startSize + (this.after() ? -moved : moved)));
   }
 
   protected end(event: PointerEvent): void {
@@ -71,7 +75,8 @@ export class Splitter {
 
   protected key(event: KeyboardEvent): void {
 
-    const [smaller, larger] = this.horizontal() ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
+    const keys = this.horizontal() ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
+    const [smaller, larger] = this.after() ? keys.reverse() : keys;
     const next: number | undefined = {
       [smaller]: this.size() - KEY_STEP,
       [larger]: this.size() + KEY_STEP,

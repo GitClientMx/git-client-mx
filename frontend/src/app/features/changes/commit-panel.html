@@ -39,7 +39,10 @@
       @if (commits.error()?.detail; as detail) {
         <p class="commit__detail mono selectable">{{ detail }}</p>
       }
-      <button type="button" class="button button--small" (click)="commits.dismissError()">Sluiten</button>
+      <div class="button-row">
+        <app-ask-claude [error]="commits.error()" />
+        <button type="button" class="button button--small" (click)="commits.dismissError()">Sluiten</button>
+      </div>
     </div>
   }
 

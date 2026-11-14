@@ -18,7 +18,13 @@ export type IconName =
   | 'unified'
   | 'split'
   | 'list'
-  | 'tree';
+  | 'tree'
+  | 'sparkles'
+  | 'send'
+  | 'stop'
+  | 'close'
+  | 'plus'
+  | 'undo';
 
 /**
  * Een klein lijnicoon (16 px) in de kleur van de tekst eromheen. Alleen decoratie: de knop
@@ -112,6 +118,27 @@ export type IconName =
           <svg:path d="M5 4v13h5M5 9h5" />
           <svg:rect x="12" y="6.5" width="8" height="5" rx="1" />
           <svg:rect x="12" y="14.5" width="8" height="5" rx="1" />
+        }
+        @case ('sparkles') {
+          <svg:path d="M10 3l1.8 5.2L17 10l-5.2 1.8L10 17l-1.8-5.2L3 10l5.2-1.8z" />
+          <svg:path d="M18 3v4M16 5h4M18 16v4M16 18h4" />
+        }
+        @case ('send') {
+          <svg:path d="M4 12l16-8-6 16-2.5-6.5z" />
+          <svg:path d="M11.5 13.5L20 4" />
+        }
+        @case ('stop') {
+          <svg:rect x="6" y="6" width="12" height="12" rx="2" />
+        }
+        @case ('close') {
+          <svg:path d="M6 6l12 12M18 6L6 18" />
+        }
+        @case ('plus') {
+          <svg:path d="M12 5v14M5 12h14" />
+        }
+        @case ('undo') {
+          <svg:path d="M9 14L4 9l5-5" />
+          <svg:path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
         }
         @case ('publish') {
           <svg:path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a3.75 3.75 0 0 1 .5 7.47" />

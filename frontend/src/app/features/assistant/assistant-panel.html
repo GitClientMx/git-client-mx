@@ -1,0 +1,100 @@
+<header class="panel-header">
+  <app-icon name="sparkles" />
+  <h2 class="panel-header__title">Claude</h2>
+  @if (store.hasKey()) {
+    <span class="panel-header__model" title="Het model, te kiezen bij Instellingen">{{ store.modelName() }}</span>
+  }
+  <span class="panel-header__spacer"></span>
+  <button
+    type="button"
+    class="panel-header__button"
+    title="Nieuw gesprek"
+    aria-label="Nieuw gesprek"
+    [disabled]="store.items().length === 0 && store.error() === null"
+    (click)="store.reset()"
+  >
+    <app-icon name="plus" />
+  </button>
+  <button type="button" class="panel-header__button" title="Paneel sluiten" aria-label="Paneel sluiten" (click)="store.hide()">
+    <app-icon name="close" />
+  </button>
+</header>
+
+<div #log class="log" aria-live="polite" (scroll)="onScroll($event)">
+  @if (store.status() === null) {
+    <p class="log__note">Laden…</p>
+  } @else if (!store.hasKey()) {
+    <div class="intro">
+      <p>
+        Loop je vast, bijvoorbeeld met een merge die niet wil, dan zoekt Claude uit wat er aan de hand is. Hij stelt een plan voor en voert het uit
+        zodra jij het goedkeurt, met een herstelpunt om naar terug te gaan.
+      </p>
+      <p>Koppel daarvoor een API-sleutel van Anthropic.</p>
+      <a class="button button--primary intro__link" routerLink="/settings">Naar Instellingen</a>
+    </div>
+  } @else if (!repository.isOpen()) {
+    <p class="log__note">Open een repository; Claude werkt in de repository die open is.</p>
+  } @else if (store.items().length === 0) {
+    <div class="intro">
+      <p>
+        Vraag Claude wat er aan de hand is. Hij kijkt zelf rond met git-commando's die alleen lezen. Wil hij iets veranderen, dan stelt hij eerst
+        een plan voor.
+      </p>
+      <div class="intro__suggestions">
+        @for (suggestion of suggestions; track suggestion) {
+          <button type="button" class="button button--small intro__suggestion" (click)="send(suggestion)">{{ suggestion }}</button>
+        }
+      </div>
+    </div>
+  }
+
+  @for (item of store.items(); track item.id) {
+    <app-conversation-item [item]="item" />
+  }
+
+  @if (working()) {
+    <p class="working" aria-label="Claude is bezig"><span class="working__dot"></span> Bezig…</p>
+  }
+</div>
+
+@if (errorMessage(); as message) {
+  <div class="error" role="alert">
+    <p>{{ message }}</p>
+    @if (store.error()?.detail; as detail) {
+      <p class="error__detail mono selectable">{{ detail }}</p>
+    }
+    <button type="button" class="button button--small" (click)="store.dismissError()">Sluiten</button>
+  </div>
+}
+
+<form class="composer" (submit)="$event.preventDefault(); send()">
+  <textarea
+    class="composer__input"
+    rows="3"
+    placeholder="Vraag Claude iets over deze repository"
+    aria-label="Vraag aan Claude"
+    [value]="store.draft()"
+    [disabled]="!canAsk()"
+    (input)="onDraft($event)"
+    (keydown)="onKeydown($event)"
+  ></textarea>
+  <div class="composer__bar">
+    @if (store.usage(); as usage) {
+      <span class="composer__usage" title="Tokens van dit gesprek: gelezen (waarvan uit de cache) en geschreven">
+        {{ usage.input + usage.cached | number }} gelezen ({{ usage.cached | number }} uit cache), {{ usage.output | number }} geschreven
+      </span>
+    }
+    <span class="composer__spacer"></span>
+    @if (store.busy()) {
+      <button type="button" class="button button--small composer__button" (click)="store.stop()">
+        <app-icon name="stop" [size]="14" />
+        Stop
+      </button>
+    } @else {
+      <button type="submit" class="button button--small button--primary composer__button" [disabled]="!canAsk() || store.draft().trim() === ''">
+        <app-icon name="send" [size]="14" />
+        Vraag
+      </button>
+    }
+  </div>
+</form>

@@ -1,7 +1,8 @@
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { AppError } from '../../core/wails/app-error';
-import { createFakeBackend, endpointStatus, FakeBackend, provideFakeBackend } from '../../testing/fake-backend';
+import { assistantStatus, createFakeBackend, endpointStatus, FakeBackend, provideFakeBackend } from '../../testing/fake-backend';
 import { SettingsPage } from './settings-page';
 
 describe('SettingsPage', () => {
@@ -19,7 +20,7 @@ describe('SettingsPage', () => {
     const fixture = TestBed.createComponent(SettingsPage);
     const root = fixture.nativeElement as HTMLElement;
 
-    await vi.waitFor(() => expect(root.querySelector('.state')?.textContent?.trim()).not.toBe('Laden…'));
+    await vi.waitFor(() => expect(root.querySelector('[aria-labelledby="mcp-title"] .state')?.textContent?.trim()).not.toBe('Laden…'));
     await fixture.whenStable();
 
     return root;
@@ -40,9 +41,9 @@ describe('SettingsPage', () => {
 
   it('zet het endpoint aan op een andere poort', async () => {
     const root = await render();
-    const save = button(root, 'Opslaan');
+    const save = button(root.querySelector('.endpoint') as HTMLElement, 'Opslaan');
 
-    expect(root.querySelector('.state')?.textContent?.trim()).toBe('Uit');
+    expect(root.querySelector('[aria-labelledby="mcp-title"] .state')?.textContent?.trim()).toBe('Uit');
     expect(save?.disabled).toBe(true);
 
     root.querySelector<HTMLInputElement>('.endpoint__toggle input')?.click();
@@ -51,7 +52,7 @@ describe('SettingsPage', () => {
     save?.click();
 
     await vi.waitFor(() => expect(backend.saveMcp).toHaveBeenCalledWith(true, 40000));
-    await vi.waitFor(() => expect(root.querySelector('.state')?.textContent?.trim()).toBe('Luistert op http://127.0.0.1:40000/mcp'));
+    await vi.waitFor(() => expect(root.querySelector('[aria-labelledby="mcp-title"] .state')?.textContent?.trim()).toBe('Luistert op http://127.0.0.1:40000/mcp'));
   });
 
   it('weigert een poort buiten het bereik', async () => {
@@ -60,7 +61,7 @@ describe('SettingsPage', () => {
     setValue(root.querySelector<HTMLInputElement>('.endpoint__input'), '80');
 
     await vi.waitFor(() => expect(root.querySelector('.endpoint__invalid')).not.toBeNull());
-    expect(button(root, 'Opslaan')?.disabled).toBe(true);
+    expect(button(root.querySelector('.endpoint') as HTMLElement, 'Opslaan')?.disabled).toBe(true);
   });
 
   it('meldt waarom het endpoint niet luistert', async () => {
@@ -68,7 +69,7 @@ describe('SettingsPage', () => {
 
     const root = await render();
 
-    expect(root.querySelector('.state')?.textContent).toContain('De poort is bezet');
+    expect(root.querySelector('[aria-labelledby="mcp-title"] .state')?.textContent).toContain('De poort is bezet');
   });
 
   it('zet een groep acties aan', async () => {
@@ -119,5 +120,45 @@ describe('SettingsPage', () => {
     root.querySelector<HTMLInputElement>('.actions__option input')?.click();
 
     await vi.waitFor(() => expect(root.querySelector('.settings__error')?.textContent).toContain('schijf vol'));
+  });
+  it('controleert en bewaart de sleutel van Claude', async () => {
+    backend.assistantStatus.mockResolvedValue(assistantStatus({ hasKey: false }));
+
+    const root = await render();
+    const section = root.querySelector('[aria-labelledby="assistant-title"]') as HTMLElement;
+
+    await vi.waitFor(() => expect(section.querySelector('.state')?.textContent?.trim()).toBe('Nog geen sleutel.'));
+    setValue(section.querySelector('input[type="password"]'), 'sk-ant-abc');
+    await TestBed.inject(ApplicationRef).whenStable();
+    button(section, 'Opslaan')?.click();
+
+    await vi.waitFor(() => expect(section.querySelector('.state')?.textContent?.trim()).toBe('Sleutel gecontroleerd en opgeslagen.'));
+    expect(backend.saveAssistantKey).toHaveBeenCalledWith('sk-ant-abc');
+    expect(section.querySelector<HTMLInputElement>('input[type="password"]')?.value).toBe('');
+    expect(button(section, 'Sleutel verwijderen')).toBeDefined();
+  });
+
+  it('zegt waarom Anthropic de sleutel niet accepteerde', async () => {
+    backend.saveAssistantKey.mockRejectedValue(new AppError('assistant_key_rejected', 'offline: dial tcp'));
+
+    const root = await render();
+    const section = root.querySelector('[aria-labelledby="assistant-title"]') as HTMLElement;
+
+    setValue(section.querySelector('input[type="password"]'), 'sk-ant-abc');
+    await TestBed.inject(ApplicationRef).whenStable();
+    button(section, 'Opslaan')?.click();
+
+    await vi.waitFor(() => expect(section.querySelector('[role="alert"]')?.textContent).toContain('Geen verbinding met api.anthropic.com'));
+  });
+
+  it('bewaart het gekozen model', async () => {
+    const root = await render();
+    const select = root.querySelector('[aria-labelledby="assistant-title"] select') as HTMLSelectElement;
+
+    await vi.waitFor(() => expect(select.value).toBe('claude-opus-5-5'));
+    select.value = 'claude-sonnet-5-5';
+    select.dispatchEvent(new Event('change'));
+
+    await vi.waitFor(() => expect(backend.saveAssistantModel).toHaveBeenCalledWith('claude-sonnet-5-5'));
   });
 });

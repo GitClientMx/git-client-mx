@@ -1,0 +1,120 @@
+@let it = item();
+
+@switch (it.kind) {
+  @case ('question') {
+    <p class="question selectable">{{ it.text }}</p>
+  }
+  @case ('answer') {
+    <app-markdown class="answer selectable" [text]="it.text" />
+  }
+  @case ('progress') {
+    <p class="progress">{{ it.text }}</p>
+  }
+  @case ('command') {
+    <details class="command" [class.command--failed]="it.command.refused !== '' || it.command.exitCode !== 0">
+      <summary class="command__summary">
+        <span class="command__line mono">git {{ commandLine(it.command.args) }}</span>
+        @if (it.command.refused) {
+          <span class="command__status">Niet uitgevoerd: {{ it.command.refused }}</span>
+        } @else if (it.command.exitCode !== 0) {
+          <span class="command__status">Exitcode {{ it.command.exitCode }}</span>
+        }
+        @if (it.command.purpose) {
+          <span class="command__purpose">{{ it.command.purpose }}</span>
+        }
+      </summary>
+      @if (it.command.output) {
+        <pre class="command__output mono selectable">{{ it.command.output }}</pre>
+      } @else if (!it.command.refused) {
+        <p class="command__empty">Geen uitvoer.</p>
+      }
+    </details>
+  }
+  @case ('plan') {
+    <section class="card" [class.card--waiting]="it.state === 'waiting'" aria-label="Plan van Claude">
+      <h3 class="card__title">Plan</h3>
+      <app-markdown class="selectable" [text]="it.plan.summary" />
+      <ol class="steps">
+        @for (step of it.plan.steps; track $index) {
+          <li class="steps__step">
+            <code class="steps__command mono selectable">git {{ commandLine(step.args) }}</code>
+            <span class="steps__explanation">{{ step.explanation }}</span>
+            @if (step.class === danger) {
+              <span class="steps__danger">Vraagt nog een keer: {{ step.reason }}</span>
+            }
+          </li>
+        }
+      </ol>
+      @switch (it.state) {
+        @case ('waiting') {
+          <p class="card__hint">Voordat Claude iets verandert, legt de app een herstelpunt vast.</p>
+          <input #note class="card__note" type="text" placeholder="Opmerking voor Claude (optioneel)" aria-label="Opmerking voor Claude" />
+          <div class="button-row">
+            <button type="button" class="button button--small button--primary" (click)="decide(true, note.value)">Uitvoeren</button>
+            <button type="button" class="button button--small" (click)="decide(false, note.value)">Niet doen</button>
+          </div>
+        }
+        @case ('approved') {
+          <p class="card__state card__state--ok">Goedgekeurd</p>
+        }
+        @case ('rejected') {
+          <p class="card__state">Niet uitgevoerd</p>
+        }
+        @default {
+          <p class="card__state">Vervallen</p>
+        }
+      }
+    </section>
+  }
+  @case ('confirm') {
+    <section class="card card--danger" [class.card--waiting]="it.state === 'waiting'" aria-label="Bevestiging">
+      <h3 class="card__title">Mag dit nu?</h3>
+      <code class="steps__command mono selectable">git {{ commandLine(it.confirm.args) }}</code>
+      <p>{{ it.confirm.reason }}</p>
+      @switch (it.state) {
+        @case ('waiting') {
+          <div class="button-row">
+            <button type="button" class="button button--small button--primary button--danger" (click)="decide(true)">Toestaan</button>
+            <button type="button" class="button button--small" (click)="decide(false)">Weigeren</button>
+          </div>
+        }
+        @case ('approved') {
+          <p class="card__state card__state--ok">Toegestaan</p>
+        }
+        @case ('rejected') {
+          <p class="card__state">Geweigerd</p>
+        }
+        @default {
+          <p class="card__state">Vervallen</p>
+        }
+      }
+    </section>
+  }
+  @case ('restorePoint') {
+    <div class="restore">
+      <app-icon name="undo" [size]="14" />
+      <div class="restore__text">
+        <p>Herstelpunt vastgelegd om {{ it.point.at | date: 'HH:mm:ss' }}, voordat Claude iets veranderde.</p>
+        @if (it.point.incomplete) {
+          <p class="restore__hint">Zonder de werkmap: midden in een conflict kan git die niet bewaren.</p>
+        }
+      </div>
+      @if (it.state === 'restored') {
+        <span class="restore__done">Teruggezet</span>
+      } @else {
+        <button type="button" class="button button--small" [disabled]="store.busy() || it.state === 'restoring'" (click)="restore()">Terugdraaien</button>
+      }
+    </div>
+  }
+  @case ('problem') {
+    <div class="problem" role="alert">
+      <p>{{ describeProblem(it.problem) }}</p>
+      @if (it.detail) {
+        <p class="problem__detail mono selectable">{{ it.detail }}</p>
+      }
+    </div>
+  }
+  @case ('stopped') {
+    <p class="note">Gestopt.</p>
+  }
+}

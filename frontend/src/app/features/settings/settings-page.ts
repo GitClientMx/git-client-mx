@@ -2,6 +2,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 
+import { AssistantStore, describeProblem } from '../../core/state/assistant-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { AuditEntry, Backend, EndpointStatus, MCPActions } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
@@ -35,8 +36,9 @@ const PROBLEMS: Record<string, string> = {
 };
 
 /**
- * Instellingen: het MCP-endpoint voor Claude Code (aan of uit, poort, configuratie kopiëren,
- * token), welke acties een client mag vragen, en het auditlog van die acties.
+ * Instellingen: Claude in de app (sleutel en model), het MCP-endpoint voor Claude Code (aan of
+ * uit, poort, configuratie kopiëren, token), welke acties een client mag vragen, en het auditlog
+ * van die acties.
  */
 @Component({
   selector: 'app-settings-page',
@@ -49,6 +51,7 @@ export class SettingsPage {
 
   private readonly backend = inject(Backend);
   private readonly dialog = inject(Dialog);
+  protected readonly assistant = inject(AssistantStore);
 
   protected readonly actions = ACTIONS;
   protected readonly outcomes = OUTCOMES;
@@ -60,11 +63,31 @@ export class SettingsPage {
   protected readonly busy = signal(false);
   protected readonly error = signal<AppError | null>(null);
   protected readonly copied = signal<string | null>(null);
+  protected readonly key = signal('');
+  protected readonly keyBusy = signal(false);
+  protected readonly keyError = signal<AppError | null>(null);
+  protected readonly keySaved = signal(false);
 
   protected readonly errorMessage = computed(() => {
     const error = this.error();
 
     return error === null ? null : `${describeError(error)}${error.detail ? ` (${error.detail})` : ''}`;
+  });
+  /** Bij een afgewezen sleutel zegt het detail waarom: "badKey: …", "offline: …". */
+  protected readonly keyErrorMessage = computed(() => {
+    const error = this.keyError();
+
+    if (error === null) {
+      return null;
+    }
+
+    if (error.code === 'assistant_key_rejected') {
+      const [problem] = error.detail.split(':', 1);
+
+      return problem === 'badKey' ? 'Anthropic accepteerde de sleutel niet. Kijk na of je hem helemaal gekopieerd hebt.' : describeProblem(problem);
+    }
+
+    return describeError(error);
   });
   protected readonly portValid = computed(() => /^\d+$/.test(this.port()) && Number(this.port()) >= 1024 && Number(this.port()) <= 65535);
   protected readonly dirty = computed(() => {
@@ -135,6 +158,51 @@ export class SettingsPage {
     await this.run(async () => this.apply(await this.backend.saveMcpActions(actions), false));
   }
 
+  protected onKey(event: Event): void {
+
+    this.key.set((event.target as HTMLInputElement).value);
+    this.keySaved.set(false);
+  }
+
+  protected async saveKey(event: Event): Promise<void> {
+
+    event.preventDefault();
+
+    if (this.key().trim() === '') {
+      return;
+    }
+
+    await this.runKey(async () => {
+      await this.assistant.saveKey(this.key());
+      this.key.set('');
+      this.keySaved.set(true);
+    });
+  }
+
+  protected async removeKey(): Promise<void> {
+
+    const ok = await confirm(this.dialog, {
+      title: 'Sleutel verwijderen?',
+      message: 'Claude kan daarna niet meer helpen tot je opnieuw een sleutel koppelt. De sleutel zelf blijft geldig bij Anthropic.',
+      confirm: 'Verwijderen',
+      danger: true,
+    });
+
+    if (ok) {
+      await this.runKey(async () => {
+        await this.assistant.removeKey();
+        this.keySaved.set(false);
+      });
+    }
+  }
+
+  protected async onModel(event: Event): Promise<void> {
+
+    const model = (event.target as HTMLSelectElement).value;
+
+    await this.runKey(() => this.assistant.saveModel(model));
+  }
+
   protected async copy(client: 'claudeCode' | 'claudeDesktop'): Promise<void> {
 
     this.copied.set(null);
@@ -176,6 +244,20 @@ export class SettingsPage {
     if (form) {
       this.enabled.set(status.enabled);
       this.port.set(String(status.port));
+    }
+  }
+
+  private async runKey(action: () => Promise<void>): Promise<void> {
+
+    this.keyBusy.set(true);
+    this.keyError.set(null);
+
+    try {
+      await action();
+    } catch (error) {
+      this.keyError.set(toAppError(error));
+    } finally {
+      this.keyBusy.set(false);
     }
   }
 
