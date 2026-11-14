@@ -10,9 +10,9 @@ import { pullWithChoice } from './pull-strategy-dialog';
 
 const RUNNING_TEXT: Record<SyncOperation, string> = {
   [SyncOperation.$zero]: '',
-  [SyncOperation.SyncFetch]: 'Ophalen…',
-  [SyncOperation.SyncPull]: 'Pullen…',
-  [SyncOperation.SyncPush]: 'Pushen…',
+  [SyncOperation.SyncFetch]: 'Fetching…',
+  [SyncOperation.SyncPull]: 'Pulling…',
+  [SyncOperation.SyncPush]: 'Pushing…',
 };
 
 /** Zo lang blijft de melding na een geslaagde synchronisatie staan. */
@@ -48,16 +48,16 @@ export class SyncBar {
     return head !== null && !head.detached && !head.unborn;
   });
   /** Toegankelijke namen met de aantallen erin; de tooltip zegt welke upstream. */
-  protected readonly pullLabel = computed(() => (this.behind() > 0 ? `Pull, ${this.behind()} binnenkomend` : 'Pull'));
+  protected readonly pullLabel = computed(() => (this.behind() > 0 ? `Pull, ${this.behind()} incoming` : 'Pull'));
   protected readonly pushLabel = computed(() => {
-    const action = this.hasUpstream() ? 'Push' : 'Publiceren';
+    const action = this.hasUpstream() ? 'Push' : 'Publish';
 
-    return this.ahead() > 0 ? `${action}, ${this.ahead()} uitgaand` : action;
+    return this.ahead() > 0 ? `${action}, ${this.ahead()} outgoing` : action;
   });
   protected readonly upstreamTitle = computed(() => {
     const upstream = this.status()?.upstream ?? '';
 
-    return upstream === '' ? 'Deze branch heeft nog geen upstream' : `Volgt ${upstream}`;
+    return upstream === '' ? 'This branch has no upstream yet' : `Tracks ${upstream}`;
   });
 
   protected readonly runningText = computed(() => {
@@ -112,14 +112,14 @@ export function resultText(result: SyncResult): string {
 
   switch (result.outcome) {
     case PullOutcome.PullUpToDate:
-      return 'Al bij';
+      return 'Up to date';
     case PullOutcome.PullMerged:
-      return 'Gemerged';
+      return 'Merged';
     case PullOutcome.PullRebased:
-      return 'Gerebased';
+      return 'Rebased';
     case PullOutcome.PullFastForward:
-      return 'Bijgewerkt';
+      return 'Updated';
     default:
-      return { [SyncOperation.SyncFetch]: 'Opgehaald', [SyncOperation.SyncPush]: 'Gepusht' }[result.operation as string] ?? 'Klaar';
+      return { [SyncOperation.SyncFetch]: 'Fetched', [SyncOperation.SyncPush]: 'Pushed' }[result.operation as string] ?? 'Done';
   }
 }

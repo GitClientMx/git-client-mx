@@ -15,7 +15,7 @@ import { Icon } from '../../shared/ui/icon';
     @if (errorMessage(); as message) {
       <div class="undo undo--error" role="alert">
         <p class="undo__text">{{ message }}</p>
-        <button type="button" class="button button--small" (click)="undo.dismissError()">Sluiten</button>
+        <button type="button" class="button button--small" (click)="undo.dismissError()">Close</button>
       </div>
     } @else if (undo.offer(); as offer) {
       <div class="undo" role="status">
@@ -23,15 +23,15 @@ import { Icon } from '../../shared/ui/icon';
         <div class="button-row">
           <button type="button" class="button button--small" [disabled]="undo.busy()" [title]="effect(offer)" (click)="undo.undo(offer)">
             <app-icon name="undo" [size]="14" />
-            Ongedaan maken
+            Undo
           </button>
-          <button type="button" class="button button--small" (click)="undo.dismissOffer()">Sluiten</button>
+          <button type="button" class="button button--small" (click)="undo.dismissOffer()">Close</button>
         </div>
       </div>
     } @else if (undo.notice(); as notice) {
       <div class="undo" role="status">
         <p class="undo__text">{{ notice }}</p>
-        <button type="button" class="button button--small" (click)="undo.dismissNotice()">Sluiten</button>
+        <button type="button" class="button button--small" (click)="undo.dismissNotice()">Close</button>
       </div>
     }
   `,

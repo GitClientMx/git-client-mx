@@ -57,7 +57,7 @@ export class FileList {
 
     return selected === null ? [] : [selected];
   });
-  protected readonly toggleLabel = computed(() => (this.area() === 'staged' ? 'Unstagen' : 'Stagen'));
+  protected readonly toggleLabel = computed(() => (this.area() === 'staged' ? 'Unstage' : 'Stage'));
   protected readonly toggleIcon = computed(() => (this.area() === 'staged' ? '−' : '+'));
   protected readonly canDiscard = computed(() => this.area() === 'unstaged');
   protected readonly canToggle = computed(() => this.area() !== 'conflicted');

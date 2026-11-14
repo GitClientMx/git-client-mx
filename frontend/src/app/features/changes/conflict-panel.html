@@ -12,10 +12,10 @@
         type="button"
         class="button button--small"
         [disabled]="store.busy()"
-        title="Voor als je het bestand zelf hebt opgelost, bijvoorbeeld in je eigen editor"
+        title="For when you resolved the file yourself, for example in your own editor"
         (click)="markResolved()"
       >
-        Markeren als opgelost
+        Mark as resolved
       </button>
     </div>
   }
@@ -29,32 +29,32 @@
     }
     <div class="button-row">
       <app-ask-claude [error]="store.actionError()" />
-      <button type="button" class="button button--small" (click)="store.dismissActionError()">Sluiten</button>
+      <button type="button" class="button button--small" (click)="store.dismissActionError()">Close</button>
     </div>
   </div>
 }
 
 @if (explanations(); as items) {
   <div class="conflict__claude" role="status">
-    <p><strong>Voorstel van Claude.</strong> Kijk het resultaat na voor je opslaat; Ctrl+Z in de editor draait het terug.</p>
+    <p><strong>Claude's suggestion.</strong> Check the result before you save; Ctrl+Z in the editor undoes it.</p>
     <ol class="conflict__claude-list">
       @for (item of items; track $index) {
         <li>{{ item }}</li>
       }
     </ol>
-    <button type="button" class="button button--small" (click)="dismissSuggestion()">Sluiten</button>
+    <button type="button" class="button button--small" (click)="dismissSuggestion()">Close</button>
   </div>
 } @else if (suggestErrorMessage(); as message) {
   <div class="conflict__error" role="alert">
     <p>{{ message }}</p>
-    <button type="button" class="button button--small" (click)="dismissSuggestion()">Sluiten</button>
+    <button type="button" class="button button--small" (click)="dismissSuggestion()">Close</button>
   </div>
 }
 
 @if (errorMessage(); as message) {
   <p class="conflict__message conflict__message--error">{{ message }}</p>
 } @else if (store.loading()) {
-  <p class="conflict__message">Laden…</p>
+  <p class="conflict__message">Loading…</p>
 } @else if (store.file(); as file) {
   @if (file.editable) {
     <app-merge-editor
@@ -70,6 +70,6 @@
       (restart)="restart()"
     />
   } @else {
-    <p class="conflict__message">Kies hierboven hoe het bestand verder gaat.</p>
+    <p class="conflict__message">Choose above what happens to this file.</p>
   }
 }

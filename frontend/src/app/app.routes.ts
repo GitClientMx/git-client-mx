@@ -17,6 +17,6 @@ export const routes: Routes = [
   { path: 'branches', component: BranchesPage, canActivate: [repositoryOpen] },
   { path: 'stashes', component: StashesPage, canActivate: [repositoryOpen] },
   { path: 'blame', component: BlamePage, canActivate: [repositoryOpen] },
-  { path: 'settings', component: SettingsPage, title: 'Instellingen — Git Client MX' },
+  { path: 'settings', component: SettingsPage, title: 'Settings — Git Client MX' },
   { path: '**', redirectTo: '' },
 ];

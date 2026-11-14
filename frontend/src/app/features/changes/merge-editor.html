@@ -1,23 +1,23 @@
-<div class="merge-editor__toolbar" role="toolbar" aria-label="Conflicten oplossen">
+<div class="merge-editor__toolbar" role="toolbar" aria-label="Resolve conflicts">
   @if (canSuggest() && blocks().length > 0) {
     <button
       type="button"
       class="button button--small"
       [disabled]="suggesting() || busy()"
-      title="Claude stelt voor elk conflict een oplossing voor, met uitleg. Je kijkt het na en slaat zelf op. Het bestand gaat daarvoor naar Anthropic."
+      title="Claude suggests a resolution for each conflict, with an explanation. You check it and save it yourself. The file is sent to Anthropic for this."
       (click)="onSuggest()"
     >
       <app-icon name="sparkles" [size]="14" />
-      {{ suggesting() ? 'Claude denkt na…' : 'Voorstel van Claude' }}
+      {{ suggesting() ? 'Claude is thinking…' : 'Suggest with Claude' }}
     </button>
     <span class="merge-editor__divider" aria-hidden="true"></span>
   }
   @if (blocks().length === 0) {
-    <span class="merge-editor__position merge-editor__position--done" aria-live="polite">Geen conflicten meer in het resultaat</span>
+    <span class="merge-editor__position merge-editor__position--done" aria-live="polite">No conflicts left in the result</span>
   } @else {
-    <span class="merge-editor__position" aria-live="polite">Conflict {{ active() + 1 }} van {{ blocks().length }} (regel {{ block()?.line }})</span>
-    <button type="button" class="button button--small" [disabled]="active() <= 0" (click)="goTo(active() - 1)" aria-label="Vorig conflict">‹</button>
-    <button type="button" class="button button--small" [disabled]="active() >= blocks().length - 1" (click)="goTo(active() + 1)" aria-label="Volgend conflict">›</button>
+    <span class="merge-editor__position" aria-live="polite">Conflict {{ active() + 1 }} of {{ blocks().length }} (line {{ block()?.line }})</span>
+    <button type="button" class="button button--small" [disabled]="active() <= 0" (click)="goTo(active() - 1)" aria-label="Previous conflict">‹</button>
+    <button type="button" class="button button--small" [disabled]="active() >= blocks().length - 1" (click)="goTo(active() + 1)" aria-label="Next conflict">›</button>
     <span class="merge-editor__divider" aria-hidden="true"></span>
     @for (button of choices(); track button.choice) {
       <button
@@ -34,26 +34,26 @@
 </div>
 
 <div class="merge-editor__sides" [class.is-empty]="block() === null">
-  <section class="side side--ours" aria-label="Ons">
-    <h3 class="side__title">{{ file().oursLabel }} <span class="side__role">ons</span></h3>
-    <pre class="side__text mono selectable">{{ block()?.ours?.text || '(leeg)' }}</pre>
+  <section class="side side--ours" aria-label="Ours">
+    <h3 class="side__title">{{ file().oursLabel }} <span class="side__role">ours</span></h3>
+    <pre class="side__text mono selectable">{{ block()?.ours?.text || '(empty)' }}</pre>
   </section>
-  <section class="side side--base" aria-label="Basis">
-    <h3 class="side__title">basis <span class="side__role">voor beide wijzigingen</span></h3>
-    <pre class="side__text mono selectable">{{ block()?.base?.text || '(leeg)' }}</pre>
+  <section class="side side--base" aria-label="Base">
+    <h3 class="side__title">base <span class="side__role">before both changes</span></h3>
+    <pre class="side__text mono selectable">{{ block()?.base?.text || '(empty)' }}</pre>
   </section>
-  <section class="side side--theirs" aria-label="Hun">
-    <h3 class="side__title">{{ file().theirsLabel }} <span class="side__role">hun</span></h3>
-    <pre class="side__text mono selectable">{{ block()?.theirs?.text || '(leeg)' }}</pre>
+  <section class="side side--theirs" aria-label="Theirs">
+    <h3 class="side__title">{{ file().theirsLabel }} <span class="side__role">theirs</span></h3>
+    <pre class="side__text mono selectable">{{ block()?.theirs?.text || '(empty)' }}</pre>
   </section>
 </div>
 
 <div class="merge-editor__result">
-  <h3 class="merge-editor__heading">Resultaat <span class="merge-editor__hint">Vrij te bewerken. Ctrl+Z maakt ongedaan, Ctrl+F zoekt.</span></h3>
+  <h3 class="merge-editor__heading">Result <span class="merge-editor__hint">Freely editable. Ctrl+Z undoes, Ctrl+F searches.</span></h3>
   <div #editor class="merge-editor__editor"></div>
 </div>
 
 <div class="merge-editor__footer">
-  <button type="button" class="button button--small" [disabled]="busy()" (click)="onRestart()">Opnieuw beginnen</button>
-  <button type="button" class="button button--small button--primary merge-editor__save" [disabled]="busy()" (click)="onSave()">Opslaan als opgelost</button>
+  <button type="button" class="button button--small" [disabled]="busy()" (click)="onRestart()">Start over</button>
+  <button type="button" class="button button--small button--primary merge-editor__save" [disabled]="busy()" (click)="onSave()">Save as resolved</button>
 </div>

@@ -15,9 +15,9 @@
       <summary class="command__summary">
         <span class="command__line mono">git {{ commandLine(it.command.args) }}</span>
         @if (it.command.refused) {
-          <span class="command__status">Niet uitgevoerd: {{ it.command.refused }}</span>
+          <span class="command__status">Not run: {{ it.command.refused }}</span>
         } @else if (it.command.exitCode !== 0) {
-          <span class="command__status">Exitcode {{ it.command.exitCode }}</span>
+          <span class="command__status">Exit code {{ it.command.exitCode }}</span>
         }
         @if (it.command.purpose) {
           <span class="command__purpose">{{ it.command.purpose }}</span>
@@ -26,12 +26,12 @@
       @if (it.command.output) {
         <pre class="command__output mono selectable">{{ it.command.output }}</pre>
       } @else if (!it.command.refused) {
-        <p class="command__empty">Geen uitvoer.</p>
+        <p class="command__empty">No output.</p>
       }
     </details>
   }
   @case ('plan') {
-    <section class="card" [class.card--waiting]="it.state === 'waiting'" aria-label="Plan van Claude">
+    <section class="card" [class.card--waiting]="it.state === 'waiting'" aria-label="Claude's plan">
       <h3 class="card__title">Plan</h3>
       <app-markdown class="selectable" [text]="it.plan.summary" />
       <ol class="steps">
@@ -40,52 +40,52 @@
             <code class="steps__command mono selectable">git {{ commandLine(step.args) }}</code>
             <span class="steps__explanation">{{ step.explanation }}</span>
             @if (step.class === danger) {
-              <span class="steps__danger">Vraagt nog een keer: {{ step.reason }}</span>
+              <span class="steps__danger">Will ask again: {{ step.reason }}</span>
             }
           </li>
         }
       </ol>
       @switch (it.state) {
         @case ('waiting') {
-          <p class="card__hint">Voordat Claude iets verandert, legt de app een herstelpunt vast.</p>
-          <input #note class="card__note" type="text" placeholder="Opmerking voor Claude (optioneel)" aria-label="Opmerking voor Claude" />
+          <p class="card__hint">Before Claude changes anything, the app creates a restore point.</p>
+          <input #note class="card__note" type="text" placeholder="Note for Claude (optional)" aria-label="Note for Claude" />
           <div class="button-row">
-            <button type="button" class="button button--small button--primary" (click)="decide(true, note.value)">Uitvoeren</button>
-            <button type="button" class="button button--small" (click)="decide(false, note.value)">Niet doen</button>
+            <button type="button" class="button button--small button--primary" (click)="decide(true, note.value)">Run</button>
+            <button type="button" class="button button--small" (click)="decide(false, note.value)">Don't run</button>
           </div>
         }
         @case ('approved') {
-          <p class="card__state card__state--ok">Goedgekeurd</p>
+          <p class="card__state card__state--ok">Approved</p>
         }
         @case ('rejected') {
-          <p class="card__state">Niet uitgevoerd</p>
+          <p class="card__state">Not run</p>
         }
         @default {
-          <p class="card__state">Vervallen</p>
+          <p class="card__state">Expired</p>
         }
       }
     </section>
   }
   @case ('confirm') {
-    <section class="card card--danger" [class.card--waiting]="it.state === 'waiting'" aria-label="Bevestiging">
-      <h3 class="card__title">Mag dit nu?</h3>
+    <section class="card card--danger" [class.card--waiting]="it.state === 'waiting'" aria-label="Confirmation">
+      <h3 class="card__title">Allow this now?</h3>
       <code class="steps__command mono selectable">git {{ commandLine(it.confirm.args) }}</code>
       <p>{{ it.confirm.reason }}</p>
       @switch (it.state) {
         @case ('waiting') {
           <div class="button-row">
-            <button type="button" class="button button--small button--primary button--danger" (click)="decide(true)">Toestaan</button>
-            <button type="button" class="button button--small" (click)="decide(false)">Weigeren</button>
+            <button type="button" class="button button--small button--primary button--danger" (click)="decide(true)">Allow</button>
+            <button type="button" class="button button--small" (click)="decide(false)">Deny</button>
           </div>
         }
         @case ('approved') {
-          <p class="card__state card__state--ok">Toegestaan</p>
+          <p class="card__state card__state--ok">Allowed</p>
         }
         @case ('rejected') {
-          <p class="card__state">Geweigerd</p>
+          <p class="card__state">Denied</p>
         }
         @default {
-          <p class="card__state">Vervallen</p>
+          <p class="card__state">Expired</p>
         }
       }
     </section>
@@ -94,15 +94,15 @@
     <div class="restore">
       <app-icon name="undo" [size]="14" />
       <div class="restore__text">
-        <p>Herstelpunt vastgelegd om {{ it.point.at | date: 'HH:mm:ss' }}, voordat Claude iets veranderde.</p>
+        <p>Restore point created at {{ it.point.at | date: 'HH:mm:ss' }}, before Claude changed anything.</p>
         @if (it.point.incomplete) {
-          <p class="restore__hint">Zonder de werkmap: midden in een conflict kan git die niet bewaren.</p>
+          <p class="restore__hint">Without the working tree: git cannot save it in the middle of a conflict.</p>
         }
       </div>
       @if (it.state === 'restored') {
-        <span class="restore__done">Teruggezet</span>
+        <span class="restore__done">Restored</span>
       } @else {
-        <button type="button" class="button button--small" [disabled]="store.busy() || it.state === 'restoring'" (click)="restore()">Terugdraaien</button>
+        <button type="button" class="button button--small" [disabled]="store.busy() || it.state === 'restoring'" (click)="restore()">Restore</button>
       }
     </div>
   }
@@ -115,6 +115,6 @@
     </div>
   }
   @case ('stopped') {
-    <p class="note">Gestopt.</p>
+    <p class="note">Stopped.</p>
   }
 }

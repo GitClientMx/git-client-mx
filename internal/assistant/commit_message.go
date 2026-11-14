@@ -35,7 +35,7 @@ const (
 
 const commitMessagePrompt = `You write git commit messages. You get the staged diff of a repository, its file summary, the current branch and the subjects of recent commits. Write one commit message for the staged changes.
 
-- Match the language, tone and conventions of the recent subjects (for example a Conventional Commits prefix, imperative mood, capitalisation). Without recent subjects, write in Dutch.
+- Match the language, tone and conventions of the recent subjects (for example a Conventional Commits prefix, imperative mood, capitalisation). Without recent subjects, write in English.
 - First line: a summary of at most 72 characters, without a trailing period.
 - If the change needs explaining, add a blank line and a short body, wrapped at 72 characters, about what changed and why. Leave the body out for small, obvious changes.
 - Describe only what the diff shows; do not invent reasons.

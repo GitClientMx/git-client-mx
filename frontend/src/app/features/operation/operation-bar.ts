@@ -14,7 +14,7 @@ import { AskClaude } from '../assistant/ask-claude';
 interface Texts {
   title: string;
   detail: string;
-  /** Het woord in "… afbreken?", zoals "Merge". */
+  /** Het woord in "Abort …?", zoals "merge". */
   noun: string;
 }
 
@@ -32,7 +32,7 @@ interface Texts {
 export class OperationBar {
 
   protected readonly store = inject(OperationStore);
-  protected readonly operationQuestion = 'Help me deze bewerking af te ronden. Zoek uit hoe het ervoor staat en stel een plan voor.';
+  protected readonly operationQuestion = 'Help me finish this operation. Find out where things stand and propose a plan.';
   private readonly dialog = inject(Dialog);
   private readonly router = inject(Router);
 
@@ -56,7 +56,7 @@ export class OperationBar {
     return kind === OperationKind.OperationRebase || kind === OperationKind.OperationCherryPick || kind === OperationKind.OperationRevert;
   });
   protected readonly supported = computed(() => this.store.operation()?.kind !== OperationKind.OperationApply);
-  protected readonly continueLabel = computed(() => (this.store.operation()?.kind === OperationKind.OperationMerge ? 'Merge afronden' : 'Doorgaan'));
+  protected readonly continueLabel = computed(() => (this.store.operation()?.kind === OperationKind.OperationMerge ? 'Complete merge' : 'Continue'));
   protected readonly showConflictsLink = computed(() => this.store.conflicts() > 0 && !this.url().startsWith('/changes'));
   /** De bewerking als probleem voor Claude: wat er loopt en hoeveel conflicten er nog zijn. */
   protected readonly trouble = computed<Trouble | null>(() => {
@@ -67,7 +67,7 @@ export class OperationBar {
     }
 
     const conflicts = this.store.conflicts();
-    const state = conflicts === 0 ? 'Geen conflicten meer.' : `${conflicts} bestand(en) met een conflict.`;
+    const state = conflicts === 0 ? 'No conflicts left.' : `${conflicts} ${conflicts === 1 ? 'file' : 'files'} with conflicts.`;
 
     return { title: `${texts.title}. ${state}`, code: 'operation_in_progress', detail: texts.detail };
   });
@@ -94,9 +94,9 @@ export class OperationBar {
     }
 
     const ok = await confirm(this.dialog, {
-      title: 'Commit overslaan?',
-      message: `De wijzigingen van ${describeCommit(operation)} komen niet in ${operation.branch || 'HEAD'}.`,
-      confirm: 'Overslaan',
+      title: 'Skip commit?',
+      message: `The changes from ${describeCommit(operation)} won't be added to ${operation.branch || 'HEAD'}.`,
+      confirm: 'Skip',
       danger: true,
     });
 
@@ -114,9 +114,9 @@ export class OperationBar {
     }
 
     const ok = await confirm(this.dialog, {
-      title: `${texts.noun} afbreken?`,
-      message: 'Alles gaat terug naar hoe het was voordat je begon. Wat je al hebt opgelost, gaat verloren.',
-      confirm: 'Afbreken',
+      title: `Abort ${texts.noun}?`,
+      message: 'Everything goes back to how it was before you started. Anything you already resolved is lost.',
+      confirm: 'Abort',
       danger: true,
     });
 
@@ -128,19 +128,19 @@ export class OperationBar {
 
 function texts(operation: OperationState): Texts {
 
-  const step = operation.total > 0 ? `Stap ${operation.step} van ${operation.total}: ` : '';
+  const step = operation.total > 0 ? `Step ${operation.step} of ${operation.total}: ` : '';
 
   switch (operation.kind) {
     case OperationKind.OperationMerge:
-      return { title: `Merge van ${operation.theirs} in ${operation.ours}`, detail: operation.subject, noun: 'Merge' };
+      return { title: `Merging ${operation.theirs} into ${operation.ours}`, detail: operation.subject, noun: 'merge' };
     case OperationKind.OperationRebase:
-      return { title: `Rebase van ${operation.branch || 'HEAD'} op ${operation.ours}`, detail: step + describeCommit(operation), noun: 'Rebase' };
+      return { title: `Rebasing ${operation.branch || 'HEAD'} onto ${operation.ours}`, detail: step + describeCommit(operation), noun: 'rebase' };
     case OperationKind.OperationCherryPick:
-      return { title: `Cherry-pick naar ${operation.branch || 'HEAD'}`, detail: describeCommit(operation), noun: 'Cherry-pick' };
+      return { title: `Cherry-picking onto ${operation.branch || 'HEAD'}`, detail: describeCommit(operation), noun: 'cherry-pick' };
     case OperationKind.OperationRevert:
-      return { title: `Revert op ${operation.branch || 'HEAD'}`, detail: describeCommit(operation), noun: 'Revert' };
+      return { title: `Reverting on ${operation.branch || 'HEAD'}`, detail: describeCommit(operation), noun: 'revert' };
     default:
-      return { title: 'git am is bezig', detail: 'Rond het af of breek het af in de terminal.', noun: 'git am' };
+      return { title: 'git am in progress', detail: 'Finish or abort it in the terminal.', noun: 'git am' };
   }
 }
 

@@ -550,17 +550,17 @@ func (m *Manager) gitTool(ctx context.Context, c *conversation, input json.RawMe
 
 	verdict, err := Check(in.Args)
 	if err != nil {
-		return refuse("Niet toegestaan", "Not allowed: "+err.Error())
+		return refuse("Not allowed", "Not allowed: "+err.Error())
 	}
 	command.Class = verdict.Class
 
 	if verdict.Class != ClassRead {
 		step, point, err := m.prepareChange(ctx, c, in.Args)
 		if err != nil {
-			return refuse("Herstelpunt mislukt", "Could not save a restore point, so nothing was changed: "+err.Error())
+			return refuse("Restore point failed", "Could not save a restore point, so nothing was changed: "+err.Error())
 		}
 		if step < 0 {
-			return refuse("Niet in het plan", "This command is not in the plan the user approved, so it was not run. Propose a new plan (propose_plan) with the steps that are left.")
+			return refuse("Not in the plan", "This command is not in the plan the user approved, so it was not run. Propose a new plan (propose_plan) with the steps that are left.")
 		}
 		if point != nil {
 			m.emit(Event{Conversation: c.id, Type: EventRestorePoint, RestorePoint: point})
@@ -571,10 +571,10 @@ func (m *Manager) gitTool(ctx context.Context, c *conversation, input json.RawMe
 			m.emit(Event{Conversation: c.id, Type: EventConfirm, Confirm: confirmation})
 			answer, err := m.wait(ctx, c, confirmation.ID)
 			if err != nil {
-				return refuse("Afgebroken", "Stopped.")
+				return refuse("Stopped", "Stopped.")
 			}
 			if !answer.approved {
-				return refuse("Geweigerd", "The user refused this command; it was not run. Do not run it again unless the user asks."+noteFor(answer.note))
+				return refuse("Declined", "The user refused this command; it was not run. Do not run it again unless the user asks."+noteFor(answer.note))
 			}
 		}
 
@@ -593,7 +593,7 @@ func (m *Manager) gitTool(ctx context.Context, c *conversation, input json.RawMe
 
 	result, err := m.options.Runner.Exec(runCtx, c.root, verdict.Class == ClassRead, args...)
 	if err != nil {
-		return refuse("Mislukt", "git could not run: "+err.Error())
+		return refuse("Failed", "git could not run: "+err.Error())
 	}
 
 	output := strings.TrimSpace(string(result.Stdout) + "\n" + string(result.Stderr))
@@ -771,7 +771,7 @@ var toolDefinitions = []anthropic.BetaToolUnionParam{
 					"minItems":    1,
 					"description": "The arguments to git, starting with the subcommand",
 				},
-				"purpose": map[string]any{"type": "string", "description": "Why you run this, in a few Dutch words, shown to the user"},
+				"purpose": map[string]any{"type": "string", "description": "Why you run this, in a few English words, shown to the user"},
 			},
 			Required: []string{"args", "purpose"},
 		},
@@ -783,7 +783,7 @@ var toolDefinitions = []anthropic.BetaToolUnionParam{
 			"Before the first change the app saves a restore point. Only commands from an approved plan can change the repository."),
 		InputSchema: anthropic.BetaToolInputSchemaParam{
 			Properties: map[string]any{
-				"summary": map[string]any{"type": "string", "description": "In Dutch: what is wrong and what the plan does, in two or three sentences"},
+				"summary": map[string]any{"type": "string", "description": "In English: what is wrong and what the plan does, in two or three sentences"},
 				"steps": map[string]any{
 					"type":     "array",
 					"minItems": 1,
@@ -792,7 +792,7 @@ var toolDefinitions = []anthropic.BetaToolUnionParam{
 						"type": "object",
 						"properties": map[string]any{
 							"args":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "minItems": 1, "description": "The git arguments, starting with the subcommand"},
-							"explanation": map[string]any{"type": "string", "description": "In Dutch: what this step does"},
+							"explanation": map[string]any{"type": "string", "description": "In English: what this step does"},
 						},
 						"required": []string{"args", "explanation"},
 					},

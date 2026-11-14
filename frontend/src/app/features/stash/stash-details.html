@@ -4,28 +4,28 @@
   <div class="header__text">
     <h2 class="header__title selectable">{{ title() }}</h2>
     <p class="header__meta">
-      Opgeborgen op <strong>{{ s.branch || 'een losse HEAD' }}</strong>, {{ s.time | date: 'EEEE d MMMM y, HH:mm' }}
+      Stashed on <strong>{{ s.branch || 'a detached HEAD' }}</strong>, {{ s.time | date: 'EEEE d MMMM y, HH:mm' }}
       @if (s.auto) {
-        · bij <span class="selectable">{{ s.message }}</span>
+        · at <span class="selectable">{{ s.message }}</span>
       }
       · <span class="mono selectable">{{ s.hash.slice(0, 7) }}</span>
     </p>
   </div>
   <div class="button-row">
-    <button type="button" class="button button--small button--primary" [disabled]="store.busy()" title="Zet de wijzigingen terug en gooit de stash weg" (click)="apply(true)">
-      Toepassen en weggooien
+    <button type="button" class="button button--small button--primary" [disabled]="store.busy()" title="Apply the changes and drop the stash" (click)="apply(true)">
+      Pop
     </button>
-    <button type="button" class="button button--small" [disabled]="store.busy()" title="Zet de wijzigingen terug; de stash blijft bewaard" (click)="apply(false)">
-      Toepassen
+    <button type="button" class="button button--small" [disabled]="store.busy()" title="Apply the changes and keep the stash" (click)="apply(false)">
+      Apply
     </button>
-    <button type="button" class="button button--small" [disabled]="store.busy()" (click)="drop()">Weggooien</button>
+    <button type="button" class="button button--small" [disabled]="store.busy()" (click)="drop()">Drop</button>
   </div>
 </header>
 
 <div class="body" [style.--files-width.px]="filesWidth()">
-  <section class="files" aria-label="Bestanden in de stash">
+  <section class="files" aria-label="Files in the stash">
     @if (store.files(); as files) {
-      <h3 class="files__title">{{ files.length === 1 ? '1 bestand' : files.length + ' bestanden' }}</h3>
+      <h3 class="files__title">{{ files.length === 1 ? '1 file' : files.length + ' files' }}</h3>
       <ul class="files__list">
         @for (file of files; track file.path + file.untracked) {
           <li>
@@ -49,16 +49,16 @@
     } @else if (filesErrorMessage(); as message) {
       <p class="files__message files__message--error">{{ message }}</p>
     } @else {
-      <p class="files__message">Laden…</p>
+      <p class="files__message">Loading…</p>
     }
   </section>
 
-  <div appSplitter class="splitter" [(size)]="filesWidth" [min]="200" [max]="600" aria-label="Breedte van de bestandenlijst"></div>
+  <div appSplitter class="splitter" [(size)]="filesWidth" [min]="200" [max]="600" aria-label="Width of the file list"></div>
 
   <app-diff-panel
     class="diff"
     storageKey="stash-diff-mode"
-    emptyMessage="Deze stash heeft geen bestanden."
+    emptyMessage="This stash has no files."
     [path]="store.selectedFile()?.path ?? null"
     [origPath]="store.selectedFile()?.origPath ?? ''"
     [label]="diffLabel()"

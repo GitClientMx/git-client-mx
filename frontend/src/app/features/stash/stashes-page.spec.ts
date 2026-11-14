@@ -25,7 +25,7 @@ describe('StashesPage', () => {
     const fixture = TestBed.createComponent(StashesPage);
     const root = fixture.nativeElement as HTMLElement;
 
-    await vi.waitFor(() => expect(root.textContent).not.toContain('Laden…'));
+    await vi.waitFor(() => expect(root.textContent).not.toContain('Loading…'));
     await fixture.whenStable();
 
     return root;
@@ -39,8 +39,8 @@ describe('StashesPage', () => {
   it('legt uit wat een stash is als er geen zijn', async () => {
     const root = await render();
 
-    expect(root.querySelector('.message')?.textContent).toContain('Er zijn geen stashes.');
-    expect(button(root, 'Wijzigingen opbergen')?.disabled).toBe(true);
+    expect(root.querySelector('.message')?.textContent).toContain('There are no stashes.');
+    expect(button(root, 'Stash changes')?.disabled).toBe(true);
   });
 
   it('toont de stashes, de bestanden en de diff, en zet een stash terug', async () => {
@@ -52,7 +52,7 @@ describe('StashesPage', () => {
     await vi.waitFor(() => expect(root.querySelectorAll('.file')).toHaveLength(2));
     expect(root.querySelector('.file__badge')?.textContent).toBe('M');
 
-    button(root, 'Toepassen en weggooien')?.click();
+    button(root, 'Pop')?.click();
     await vi.waitFor(() => expect(backend.stashApply).toHaveBeenCalledWith(REPOSITORY.root, 0, 'c'.repeat(40), true));
   });
 
@@ -62,9 +62,9 @@ describe('StashesPage', () => {
     const root = await render();
 
     await vi.waitFor(() => expect(root.querySelectorAll('.file')).toHaveLength(2));
-    button(root, 'Weggooien')?.click();
-    await vi.waitFor(() => expect(document.querySelector('.confirm__message')?.textContent).toContain('"Werk op main" gaat weg, met de 2 bestanden erin'));
-    button(document.querySelector('.confirm') as HTMLElement, 'Weggooien')?.click();
+    button(root, 'Drop')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.confirm__message')?.textContent).toContain('"Werk op main" is deleted, along with the 2 files in it'));
+    button(document.querySelector('.confirm') as HTMLElement, 'Drop')?.click();
 
     await vi.waitFor(() => expect(backend.stashDrop).toHaveBeenCalledWith(REPOSITORY.root, 0, 'c'.repeat(40)));
   });
@@ -74,12 +74,12 @@ describe('StashesPage', () => {
 
     const root = await render();
 
-    button(root, 'Wijzigingen opbergen')?.click();
-    await vi.waitFor(() => expect(document.querySelector<HTMLInputElement>('#prompt-input')?.value).toBe('Werk op main'));
+    button(root, 'Stash changes')?.click();
+    await vi.waitFor(() => expect(document.querySelector<HTMLInputElement>('#prompt-input')?.value).toBe('Work on main'));
     // Er is een niet-gevolgd bestand: meenemen staat aan.
     expect(document.querySelector<HTMLInputElement>('.prompt__check input')?.checked).toBe(true);
-    button(document.querySelector('.prompt') as HTMLElement, 'Opbergen')?.click();
+    button(document.querySelector('.prompt') as HTMLElement, 'Stash')?.click();
 
-    await vi.waitFor(() => expect(backend.stashPush).toHaveBeenCalledWith(REPOSITORY.root, 'Werk op main', true));
+    await vi.waitFor(() => expect(backend.stashPush).toHaveBeenCalledWith(REPOSITORY.root, 'Work on main', true));
   });
 });

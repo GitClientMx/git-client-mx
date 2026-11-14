@@ -11,7 +11,7 @@ export type RetryOutcome = 'done' | 'conflict' | 'failed';
 
 /** Een actie die mislukte omdat lokale wijzigingen in de weg stonden, om opnieuw te proberen. */
 export interface Retry {
-  /** Wat de actie doet, zoals "wisselen naar feature". */
+  /** Wat de actie doet, zoals "switching to feature". */
   label: string;
   run: () => Promise<RetryOutcome>;
 }
@@ -25,7 +25,7 @@ export interface PendingStash {
 /** De titel van een stash: het eigen bericht, of anders de branch. */
 export function stashTitle(stash: Stash): string {
 
-  return stash.auto ? `Wijzigingen op ${stash.branch || 'een losse HEAD'}` : stash.message;
+  return stash.auto ? `Changes on ${stash.branch || 'a detached HEAD'}` : stash.message;
 }
 
 /**
@@ -254,7 +254,7 @@ export class StashStore {
     const outcome = await this.applyStash(stash, pop);
 
     if (outcome === 'done') {
-      this.noticeState.set(`${pop ? 'Teruggezet en weggegooid' : 'Teruggezet'}: ${stashTitle(stash)}.`);
+      this.noticeState.set(`${pop ? 'Popped' : 'Applied'}: ${stashTitle(stash)}.`);
     }
 
     return outcome;
@@ -290,7 +290,7 @@ export class StashStore {
     this.noticeState.set(null);
 
     // Met de niet-gevolgde bestanden: ook die kunnen in de weg staan.
-    const stash = await this.push(`Opgeborgen voor ${retry.label}`, true);
+    const stash = await this.push(`Stashed before ${retry.label}`, true);
 
     if (stash === null) {
       return 'failed';
@@ -303,7 +303,7 @@ export class StashStore {
         const back = await this.applyStash(stash, true);
 
         if (back === 'done') {
-          this.noticeState.set(`Opgeborgen, ${retry.label} gelukt, en je wijzigingen zijn terug.`);
+          this.noticeState.set(`Stashed, ${retry.label} succeeded, and your changes are back.`);
         }
 
         return back === 'done' ? 'done' : 'conflict';
@@ -376,7 +376,7 @@ export class StashStore {
     });
 
     if (conflict) {
-      this.noticeState.set('Terugzetten gaf conflicten. Los ze op bij Wijzigingen; de stash blijft bewaard tot je hem weggooit.');
+      this.noticeState.set('Applying the stash caused conflicts. Resolve them in Changes; the stash is kept until you drop it.');
 
       return 'conflict';
     }

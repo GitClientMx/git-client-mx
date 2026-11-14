@@ -18,23 +18,23 @@ interface ActionOption {
 }
 
 const ACTIONS: ActionOption[] = [
-  { key: 'stage', label: 'Stagen en unstagen', hint: 'Hele bestanden in of uit de index.' },
-  { key: 'commit', label: 'Committen', hint: 'Een commit van wat gestaged is, met het bericht dat de client voorstelt.' },
-  { key: 'branches', label: 'Branch wisselen en maken', hint: 'Naar een bestaande branch wisselen, of een nieuwe maken.' },
-  { key: 'sync', label: 'Fetch, pull en push', hint: 'Synchroniseren met de remote. Push publiceert je commits.' },
+  { key: 'stage', label: 'Stage and unstage', hint: 'Whole files into or out of the index.' },
+  { key: 'commit', label: 'Commit', hint: 'A commit of what is staged, with the message the client suggests.' },
+  { key: 'branches', label: 'Switch and create branches', hint: 'Switch to an existing branch, or create a new one.' },
+  { key: 'sync', label: 'Fetch, pull and push', hint: 'Sync with the remote. Push publishes your commits.' },
 ];
 
 const OUTCOMES: Record<string, string> = {
-  done: 'Uitgevoerd',
-  failed: 'Mislukt',
-  refused: 'Geweigerd',
-  noAnswer: 'Geen antwoord',
-  disabled: 'Stond uit',
+  done: 'Done',
+  failed: 'Failed',
+  refused: 'Denied',
+  noAnswer: 'No answer',
+  disabled: 'Disabled',
 };
 
 const PROBLEMS: Record<string, string> = {
-  portInUse: 'De poort is bezet of door Windows gereserveerd. Kies een andere.',
-  token: 'Het token kan niet bewaard worden op dit Windows-account.',
+  portInUse: 'The port is in use or reserved by Windows. Choose another one.',
+  token: 'The token cannot be stored on this Windows account.',
 };
 
 /**
@@ -88,7 +88,7 @@ export class SettingsPage {
     if (error.code === 'assistant_key_rejected') {
       const [problem] = error.detail.split(':', 1);
 
-      return problem === 'badKey' ? 'Anthropic accepteerde de sleutel niet. Kijk na of je hem helemaal gekopieerd hebt.' : describeProblem(problem);
+      return problem === 'badKey' ? 'Anthropic did not accept the key. Check that you copied all of it.' : describeProblem(problem);
     }
 
     return describeError(error);
@@ -104,18 +104,18 @@ export class SettingsPage {
     const status = this.status();
 
     if (status === null) {
-      return { text: 'Laden…', tone: 'muted' };
+      return { text: 'Loading…', tone: 'muted' };
     }
 
     if (!status.enabled) {
-      return { text: 'Uit', tone: 'muted' };
+      return { text: 'Off', tone: 'muted' };
     }
 
     if (status.running) {
-      return { text: `Luistert op ${status.url}`, tone: 'ok' };
+      return { text: `Listening on ${status.url}`, tone: 'ok' };
     }
 
-    return { text: `Aan, maar luistert niet. ${PROBLEMS[status.problem] ?? status.detail}`, tone: 'problem' };
+    return { text: `On, but not listening. ${PROBLEMS[status.problem] ?? status.detail}`, tone: 'problem' };
   });
 
   constructor() {
@@ -191,9 +191,9 @@ export class SettingsPage {
   protected async removeKey(): Promise<void> {
 
     const ok = await confirm(this.dialog, {
-      title: 'Sleutel verwijderen?',
-      message: 'Claude kan daarna niet meer helpen tot je opnieuw een sleutel koppelt. De sleutel zelf blijft geldig bij Anthropic.',
-      confirm: 'Verwijderen',
+      title: 'Delete key?',
+      message: 'Claude can no longer help until you connect a key again. The key itself stays valid at Anthropic.',
+      confirm: 'Delete',
       danger: true,
     });
 
@@ -217,16 +217,16 @@ export class SettingsPage {
     this.copied.set(null);
     await this.run(async () => {
       await this.backend.copyMcpConfig(client);
-      this.copied.set(client === 'claudeCode' ? 'Het commando voor Claude Code' : 'De configuratie voor Claude Desktop');
+      this.copied.set(client === 'claudeCode' ? 'The command for Claude Code' : 'The configuration for Claude Desktop');
     });
   }
 
   protected async renew(): Promise<void> {
 
     const ok = await confirm(this.dialog, {
-      title: 'Token vernieuwen?',
-      message: 'Clients met het oude token kunnen daarna niet meer verbinden; geef ze de nieuwe configuratie.',
-      confirm: 'Vernieuwen',
+      title: 'Renew token?',
+      message: 'Clients with the old token can no longer connect; give them the new configuration.',
+      confirm: 'Renew',
       danger: true,
     });
 

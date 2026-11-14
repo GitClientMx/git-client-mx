@@ -7,9 +7,9 @@ export interface PromptOptions {
   title: string;
   label: string;
   value?: string;
-  /** Tekst van de knop die bevestigt, zoals "Aanmaken". */
+  /** Tekst van de knop die bevestigt, zoals "Create". */
   confirm: string;
-  /** Een extra keuze onder het veld, zoals "Direct wisselen". */
+  /** Een extra keuze onder het veld, zoals "Switch to the new branch right away". */
   checkbox?: { label: string; value: boolean };
   /** Een toelichting onder het veld. */
   hint?: string;
@@ -50,7 +50,7 @@ export interface PromptResult {
         </label>
       }
       <div class="prompt__actions">
-        <button type="button" class="button" (click)="ref.close(null)">Annuleren</button>
+        <button type="button" class="button" (click)="ref.close(null)">Cancel</button>
         <button type="submit" class="button button--primary" [disabled]="value().trim() === ''">{{ options.confirm }}</button>
       </div>
     </form>

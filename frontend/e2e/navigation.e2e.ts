@@ -7,10 +7,10 @@ test('gaat met de command palette en de sneltoetsen naar een andere weergave', a
 
   await page.keyboard.press('Control+k');
 
-  const search = page.getByRole('combobox', { name: 'Commando zoeken' });
+  const search = page.getByRole('combobox', { name: 'Search commands' });
 
   await expect(search).toBeFocused();
-  await search.fill('naar branches');
+  await search.fill('go to branches');
   await search.press('Enter');
 
   await expect(page).toHaveURL(/\/branches$/);
@@ -39,7 +39,7 @@ test('houdt twee repositories open in tabs, ook na herladen', async ({ page }) =
   await expect(tabs.getByRole('tab')).toHaveText(['een', 'twee']);
   await expect(tabs.getByRole('tab', { selected: true })).toHaveText('twee');
 
-  await page.getByRole('button', { name: 'twee sluiten' }).click();
+  await page.getByRole('button', { name: 'Close twee' }).click();
   await expect(tabs).toBeHidden();
   await expect(page).toHaveTitle('een — Git Client MX');
 });

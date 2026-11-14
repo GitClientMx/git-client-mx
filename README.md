@@ -3,6 +3,9 @@
 Desktop-GUI voor git: een Angular 22-frontend in een Wails v3-venster, met een Go-backend die de
 geïnstalleerde `git` aanstuurt. Het plan en de mijlpalen staan in [docs/PLAN.md](docs/PLAN.md).
 
+De interface is Engels, ook wat Claude in de app zegt; het commentaar in de code en de
+documentatie zijn Nederlands.
+
 ## Nodig
 
 - Go 1.26 of nieuwer, Node.js 24 met npm, git 2.40 of nieuwer
@@ -76,8 +79,8 @@ git tag v0.2.0 && git push origin v0.2.0
 - **Updates**: alleen een build uit zo'n release zoekt naar updates (de workflow geeft de bron mee
   met `-X main.updateSource`); een eigen build niet. De app vraagt de nieuwste release op bij
   Codeberg, een halve minuut na het starten en daarna elke dag. Is er een nieuwere, dan staat dat
-  in de statusbalk. Bijwerken haalt de installer op, controleert hem met `SHA256SUMS`, start hem
-  en sluit de app. Vanzelf zoeken kan uit bij Instellingen; met de hand zoeken kan daar ook.
+  in de statusbalk. **Update** haalt de installer op, controleert hem met `SHA256SUMS`, start hem
+  en sluit de app. Vanzelf zoeken kan uit bij **Settings**; met de hand zoeken (**Check now**) kan daar ook.
 - **Ondertekenen**: alleen als de repository de secrets `SIGN_PFX_BASE64` (een
   code-signing-certificaat als .pfx, in base64) en `SIGN_PFX_PASSWORD` heeft. Dan ondertekent
   `build/windows/sign.sh` (osslsigncode) de exe, de installer en de uninstaller. Zonder
@@ -103,12 +106,12 @@ askpass-helper in plaats van de app te openen.
 De app heeft een MCP-endpoint waarmee Claude Code de repository leest die in de app open is, en
 de app een bestand of commit laat tonen. Het staat standaard uit.
 
-1. Open **Instellingen** in de app, zet **Endpoint aanzetten** aan en kies **Opslaan** (poort 39218,
+1. Open **Settings** in de app, zet **Enable endpoint** aan en kies **Save** (poort 39218,
    alleen op 127.0.0.1).
-2. Kies **Commando voor Claude Code kopiëren** en plak het in een terminal. Het commando bevat het
+2. Kies **Copy command for Claude Code** en plak het in een terminal. Het commando bevat het
    token; de app haalt het na een minuut weer van het klembord.
 3. Wil je dat Claude Code ook mag stagen, committen, van branch wisselen of synchroniseren, zet
-   die groepen dan aan onder **Acties**. Elke actie vraagt daarna nog bevestiging in de app en komt
+   die groepen dan aan onder **Actions**. Elke actie vraagt daarna nog bevestiging in de app en komt
    in het auditlog.
 
 Het token staat met DPAPI versleuteld in `mcp-secrets.dat`, het auditlog in `mcp-audit.json`,
@@ -119,15 +122,15 @@ beide naast `settings.json`.
 Loop je vast, bijvoorbeeld met een merge die niet wil, dan zoekt Claude uit wat er aan de hand is
 in de repository die open is. Hij kijkt rond met git-commando's die alleen lezen, stelt een plan
 voor en voert dat uit zodra jij het goedkeurt. Vlak daarvoor legt de app een herstelpunt vast;
-**Terugdraaien** in het gesprek zet alles terug. Pushen, niet-gevolgde bestanden weggooien, een
+**Restore** in het gesprek zet alles terug. Pushen, niet-gevolgde bestanden weggooien, een
 branch met eigen commits verwijderen en een stash weggooien vragen daarna nog een keer.
 
 1. Maak een API-sleutel op console.anthropic.com.
-2. Open **Instellingen**, plak de sleutel bij **Claude** en kies **Opslaan**. De app controleert hem
+2. Open **Settings**, plak de sleutel bij **Claude** en kies **Save**. De app controleert hem
    bij Anthropic en bewaart hem met DPAPI versleuteld in `assistant-secrets.dat`, naast
    `settings.json`. Kies daar ook het model (standaard Claude Opus 5.5).
-3. Open het paneel met de knop met de sterretjes in de top bar, of kies **Laat Claude dit
-   oplossen** bij een foutmelding.
+3. Open het paneel met de knop met de sterretjes in de top bar, of kies **Let Claude fix
+   this** bij een foutmelding.
 
 Gesprekken kosten tokens op je eigen Anthropic-account; onder het invoerveld staat hoeveel.
 
@@ -136,9 +139,9 @@ Gesprekken kosten tokens op je eigen Anthropic-account; onder het invoerveld sta
 | Toets | Doet |
 |---|---|
 | Ctrl+K | Command palette: elk commando, elke branch en elke recente repository |
-| Ctrl+1 … Ctrl+4 | Wijzigingen, Historie, Branches, Stashes |
-| Ctrl+, | Instellingen |
-| Ctrl+Shift+F / L / P | Ophalen, pull, push |
+| Ctrl+1 … Ctrl+4 | Changes, History, Branches, Stashes |
+| Ctrl+, | Settings |
+| Ctrl+Shift+F / L / P | Fetch, pull, push |
 | Ctrl+Shift+A | Paneel van Claude |
 | Ctrl+Shift+Z | De laatste actie ongedaan maken |
 | Ctrl+Enter | Committen (in het commitbericht) |

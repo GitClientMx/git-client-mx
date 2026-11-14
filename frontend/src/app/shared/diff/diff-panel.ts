@@ -40,7 +40,7 @@ export class DiffPanel {
   readonly notice = input<string | null>(null);
   /** Onder welke sleutel de keuze onder elkaar of naast elkaar onthouden wordt. */
   readonly storageKey = input('diff-mode');
-  readonly emptyMessage = input('Kies een bestand om de wijzigingen te zien.');
+  readonly emptyMessage = input('Select a file to see its changes.');
   readonly selectable = input(false);
   readonly selected = input<ReadonlySet<string>>(new Set());
   readonly hunkActions = input<HunkAction[]>([]);

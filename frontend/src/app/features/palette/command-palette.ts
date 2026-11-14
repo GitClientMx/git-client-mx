@@ -17,12 +17,12 @@ import { Command, Commands, filterCommands } from './commands';
         class="palette__input"
         type="text"
         role="combobox"
-        aria-label="Commando zoeken"
+        aria-label="Search commands"
         aria-controls="palette-list"
         aria-autocomplete="list"
         [attr.aria-expanded]="true"
         [attr.aria-activedescendant]="activeId()"
-        placeholder="Typ een commando, branch of repository"
+        placeholder="Type a command, branch or repository"
         autocomplete="off"
         spellcheck="false"
         cdkFocusInitial
@@ -30,7 +30,7 @@ import { Command, Commands, filterCommands } from './commands';
         (input)="onInput($event)"
         (keydown)="onKeydown($event)"
       />
-      <ul id="palette-list" class="palette__list" role="listbox" aria-label="Commando's">
+      <ul id="palette-list" class="palette__list" role="listbox" aria-label="Commands">
         @for (command of results(); track command.id; let i = $index) {
           <li
             class="palette__item"
@@ -52,7 +52,7 @@ import { Command, Commands, filterCommands } from './commands';
             }
           </li>
         } @empty {
-          <li class="palette__empty">Geen commando gevonden.</li>
+          <li class="palette__empty">No commands found.</li>
         }
       </ul>
     </div>

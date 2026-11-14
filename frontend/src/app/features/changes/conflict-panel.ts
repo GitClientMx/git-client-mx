@@ -42,7 +42,7 @@ export class ConflictPanel {
     const error = this.store.suggestError();
 
     if (error === null) {
-      return this.outdated() ? 'Het resultaat is intussen veranderd. Vraag het voorstel opnieuw.' : null;
+      return this.outdated() ? 'The result has changed in the meantime. Ask for a new suggestion.' : null;
     }
 
     return error.code === 'assistant_problem' ? describeProblem(error.detail.split(':')[0]) : describeError(error);
@@ -125,7 +125,7 @@ export class ConflictPanel {
 
     const ok = await confirm(this.dialog, {
       title: `${choice.label}?`,
-      message: `Dit lost het conflict in ${file.path} op voor het hele bestand. Wat er nu in de werkmap staat, gaat eerst als kopie naar de prullenbak.`,
+      message: `This resolves the conflict in ${file.path} for the whole file. What is in the working tree now is first copied to the trash.`,
       confirm: choice.label,
       danger: choice.resolution === ConflictResolution.ResolveDelete,
     });
@@ -143,9 +143,9 @@ export class ConflictPanel {
     }
 
     const ok = await confirm(this.dialog, {
-      title: 'Er staan nog conflictmarkeringen in',
-      message: 'Het bestand in de werkmap bevat nog <<<<<<<, ======= en >>>>>>>. Toch als opgelost markeren?',
-      confirm: 'Toch markeren',
+      title: 'The file still contains conflict markers',
+      message: 'The file in the working tree still contains <<<<<<<, ======= and >>>>>>>. Mark it as resolved anyway?',
+      confirm: 'Mark anyway',
       danger: true,
     });
 
@@ -161,34 +161,34 @@ function explain(file: ConflictFile): string {
 
   switch (file.kind) {
     case ConflictKind.ConflictDeletedByThem:
-      return `${theirs} heeft dit bestand verwijderd, ${ours} heeft het aangepast.`;
+      return `${theirs} deleted this file, ${ours} modified it.`;
     case ConflictKind.ConflictDeletedByUs:
-      return `${ours} heeft dit bestand verwijderd, ${theirs} heeft het aangepast.`;
+      return `${ours} deleted this file, ${theirs} modified it.`;
     case ConflictKind.ConflictAddedByUs:
-      return `Alleen ${ours} heeft dit bestand; aan de kant van ${theirs} is het hernoemd of verwijderd.`;
+      return `Only ${ours} has this file; on the ${theirs} side it was renamed or deleted.`;
     case ConflictKind.ConflictAddedByThem:
-      return `Alleen ${theirs} heeft dit bestand; aan de kant van ${ours} is het hernoemd of verwijderd.`;
+      return `Only ${theirs} has this file; on the ${ours} side it was renamed or deleted.`;
     case ConflictKind.ConflictBothDeleted:
-      return 'Beide kanten hebben dit bestand verwijderd of hernoemd.';
+      return 'Both sides deleted or renamed this file.';
     default:
       break;
   }
 
   if (file.binary) {
-    return `${ours} en ${theirs} hebben dit binaire bestand allebei aangepast. Kies een van de twee versies.`;
+    return `${ours} and ${theirs} both modified this binary file. Choose one of the two versions.`;
   }
 
   if (file.tooLarge) {
-    return `Dit bestand is te groot om hier samen te voegen. Kies een versie, of los het op in je eigen editor.`;
+    return `This file is too large to merge here. Choose a version, or resolve it in your own editor.`;
   }
 
   if (!file.editable) {
-    return `Dit bestand is hier niet als tekst te bewerken (geen UTF-8, of een symbolische link). Kies een versie, of los het op in je eigen editor.`;
+    return `This file cannot be edited as text here (not UTF-8, or a symbolic link). Choose a version, or resolve it in your own editor.`;
   }
 
   return file.conflicts === 1
-    ? `${ours} en ${theirs} hebben dezelfde regels aangepast.`
-    : `${ours} en ${theirs} hebben op ${file.conflicts} plekken dezelfde regels aangepast.`;
+    ? `${ours} and ${theirs} changed the same lines.`
+    : `${ours} and ${theirs} changed the same lines in ${file.conflicts} places.`;
 }
 
 function wholeChoices(file: ConflictFile): WholeChoice[] {
@@ -196,15 +196,15 @@ function wholeChoices(file: ConflictFile): WholeChoice[] {
   const choices: WholeChoice[] = [];
 
   if (file.ours.exists) {
-    choices.push({ resolution: ConflictResolution.ResolveOurs, label: `Versie van ${file.oursLabel} houden`, primary: false });
+    choices.push({ resolution: ConflictResolution.ResolveOurs, label: `Keep version from ${file.oursLabel}`, primary: false });
   }
 
   if (file.theirs.exists) {
-    choices.push({ resolution: ConflictResolution.ResolveTheirs, label: `Versie van ${file.theirsLabel} houden`, primary: false });
+    choices.push({ resolution: ConflictResolution.ResolveTheirs, label: `Keep version from ${file.theirsLabel}`, primary: false });
   }
 
   if (!file.ours.exists || !file.theirs.exists) {
-    choices.push({ resolution: ConflictResolution.ResolveDelete, label: 'Bestand verwijderen', primary: false });
+    choices.push({ resolution: ConflictResolution.ResolveDelete, label: 'Delete file', primary: false });
   }
 
   return choices;

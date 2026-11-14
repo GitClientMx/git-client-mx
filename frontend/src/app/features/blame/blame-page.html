@@ -1,10 +1,10 @@
 <header class="toolbar">
   <div class="toolbar__title">
     <h1 class="toolbar__path mono selectable" [title]="path()">{{ path() }}</h1>
-    <span class="toolbar__where">{{ rev() ? 'op ' + rev().slice(0, 7) : 'werkmap' }}</span>
+    <span class="toolbar__where">{{ rev() ? 'at ' + rev().slice(0, 7) : 'working tree' }}</span>
   </div>
-  <button type="button" class="button button--small" (click)="navigation.showHistory(path())">Historie van dit bestand</button>
-  <button type="button" class="button button--small" (click)="back()">Terug</button>
+  <button type="button" class="button button--small" (click)="navigation.showHistory(path())">File history</button>
+  <button type="button" class="button button--small" (click)="back()">Back</button>
 </header>
 
 @if (errorMessage(); as message) {
@@ -15,7 +15,7 @@
     }
   </div>
 } @else if (loading()) {
-  <p class="message">Laden…</p>
+  <p class="message">Loading…</p>
 } @else if (blame()) {
   <cdk-virtual-scroll-viewport class="lines" appViewportSize [itemSize]="rowHeight">
     <div *cdkVirtualFor="let row of rows(); trackBy: trackLine" class="row" [class.row--odd]="row.odd" [class.row--first]="row.first">
@@ -28,7 +28,7 @@
               <span class="who__date">{{ commit.authorTime | date: 'd MMM y' }}</span>
             </button>
           } @else {
-            <span class="who who--uncommitted">Nog niet gecommit</span>
+            <span class="who who--uncommitted">Not committed yet</span>
           }
         }
       </span>

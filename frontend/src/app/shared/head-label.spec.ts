@@ -6,10 +6,10 @@ describe('headLabel', () => {
   });
 
   it('meldt een branch zonder commits', () => {
-    expect(headLabel({ branch: 'main', commit: '', detached: false, unborn: true })).toBe('main (nog geen commits)');
+    expect(headLabel({ branch: 'main', commit: '', detached: false, unborn: true })).toBe('main (no commits yet)');
   });
 
   it('geeft bij een losgekoppelde HEAD de korte hash', () => {
-    expect(headLabel({ branch: '', commit: '0123456789abcdef', detached: true, unborn: false })).toBe('losgekoppeld op 0123456');
+    expect(headLabel({ branch: '', commit: '0123456789abcdef', detached: true, unborn: false })).toBe('detached at 0123456');
   });
 });

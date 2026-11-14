@@ -149,11 +149,11 @@ export class BranchMenu {
     this.close();
 
     const result = await prompt(this.dialog, {
-      title: 'Nieuwe branch',
-      label: 'Naam',
-      confirm: 'Aanmaken',
-      hint: 'Vanaf de huidige commit. Bijvoorbeeld feature/inloggen. Geen spaties.',
-      checkbox: { label: 'Direct naar de nieuwe branch wisselen', value: true },
+      title: 'New branch',
+      label: 'Name',
+      confirm: 'Create',
+      hint: 'From the current commit. For example feature/login. No spaces.',
+      checkbox: { label: 'Switch to the new branch right away', value: true },
     });
 
     if (result !== null) {

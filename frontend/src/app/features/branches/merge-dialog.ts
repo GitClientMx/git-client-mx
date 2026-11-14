@@ -20,19 +20,19 @@ export interface MergeChoice {
   selector: 'app-merge-dialog',
   template: `
     <div class="merge">
-      <h2 id="merge-title" class="merge__title">{{ context.source }} mergen in {{ context.target }}?</h2>
+      <h2 id="merge-title" class="merge__title">Merge {{ context.source }} into {{ context.target }}?</h2>
       <p id="merge-message" class="merge__message">
-        De commits van {{ context.source }} komen in {{ context.target }}. Geven ze conflicten, dan stopt de merge en los je die op
-        bij Wijzigingen.
+        The commits from {{ context.source }} are added to {{ context.target }}. If they conflict, the merge stops and you resolve the
+        conflicts in Changes.
       </p>
       <label class="merge__option">
         <input type="checkbox" [checked]="noFF()" (change)="noFF.set($any($event.target).checked)" />
-        Altijd een merge-commit maken (--no-ff)
+        Always create a merge commit (--no-ff)
       </label>
-      <p class="merge__hint">Zonder dit vinkje zet git {{ context.target }} gewoon vooruit als dat kan (tenzij merge.ff in je config anders zegt).</p>
+      <p class="merge__hint">Without this, git simply fast-forwards {{ context.target }} when it can (unless merge.ff in your config says otherwise).</p>
       <div class="merge__actions">
-        <button type="button" class="button" (click)="ref.close(null)">Annuleren</button>
-        <button type="button" class="button button--primary" cdkFocusInitial (click)="ref.close({ noFF: noFF() })">Mergen</button>
+        <button type="button" class="button" (click)="ref.close(null)">Cancel</button>
+        <button type="button" class="button button--primary" cdkFocusInitial (click)="ref.close({ noFF: noFF() })">Merge</button>
       </div>
     </div>
   `,

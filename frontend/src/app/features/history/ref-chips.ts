@@ -4,8 +4,8 @@ import { Ref, RefKind } from '../../core/wails/backend';
 
 const TITLES: Record<RefKind, string> = {
   [RefKind.$zero]: '',
-  [RefKind.RefHead]: 'Losgekoppelde HEAD',
-  [RefKind.RefBranch]: 'Lokale branch',
+  [RefKind.RefHead]: 'Detached HEAD',
+  [RefKind.RefBranch]: 'Local branch',
   [RefKind.RefRemote]: 'Remote branch',
   [RefKind.RefTag]: 'Tag',
 };

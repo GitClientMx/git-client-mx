@@ -6,7 +6,7 @@
   }
   <span class="file__actions">
     @if (canDiscard()) {
-      <button type="button" class="file__action" tabindex="-1" title="Wijzigingen weggooien" aria-label="Wijzigingen weggooien" [disabled]="busy()" (click)="onDiscard($event, file)">↺</button>
+      <button type="button" class="file__action" tabindex="-1" title="Discard changes" aria-label="Discard changes" [disabled]="busy()" (click)="onDiscard($event, file)">↺</button>
     }
     @if (canToggle()) {
       <button type="button" class="file__action" tabindex="-1" [title]="toggleLabel()" [attr.aria-label]="toggleLabel()" [disabled]="busy()" (click)="onToggle($event, file)">
@@ -55,5 +55,5 @@
 }
 
 @if (hidden() > 0) {
-  <p class="files__more">en nog {{ hidden() }} bestanden</p>
+  <p class="files__more">and {{ hidden() }} more {{ hidden() === 1 ? 'file' : 'files' }}</p>
 }

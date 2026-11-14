@@ -39,18 +39,18 @@ describe('McpPrompter', () => {
     backend.emitMcpConfirm(REQUEST);
 
     await vi.waitFor(() => expect(document.querySelector('.mcp-confirm__title')?.textContent).toBe('Committen naar main'));
-    expect(document.querySelector('.mcp-confirm__who')?.textContent).toBe('claude-code vraagt in demo:');
+    expect(document.querySelector('.mcp-confirm__who')?.textContent).toBe('claude-code asks in demo:');
     expect(document.querySelector('.mcp-confirm__details')?.textContent).toBe('Voeg iets toe\n\n1 bestand:\na.txt');
 
-    button('Toestaan')?.click();
+    button('Allow')?.click();
     await vi.waitFor(() => expect(backend.answerMcp).toHaveBeenCalledWith('vraag-1', true));
   });
 
   it('weigert bij Weigeren', async () => {
     backend.emitMcpConfirm(REQUEST);
 
-    await vi.waitFor(() => expect(button('Weigeren')).toBeDefined());
-    button('Weigeren')?.click();
+    await vi.waitFor(() => expect(button('Deny')).toBeDefined());
+    button('Deny')?.click();
 
     await vi.waitFor(() => expect(backend.answerMcp).toHaveBeenCalledWith('vraag-1', false));
   });

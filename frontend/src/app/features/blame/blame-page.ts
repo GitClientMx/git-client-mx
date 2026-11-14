@@ -64,7 +64,7 @@ export class BlamePage {
     }
 
     if (error.code === 'unsupported') {
-      return error.detail === 'binary' ? 'Dit is een binair bestand; per regel valt er niets te tonen.' : 'Dit bestand heeft te veel regels om hier te tonen.';
+      return error.detail === 'binary' ? 'This is a binary file; there are no lines to show.' : 'This file has too many lines to show here.';
     }
 
     return describeError(error);

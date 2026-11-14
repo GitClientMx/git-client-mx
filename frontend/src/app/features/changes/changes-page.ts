@@ -64,7 +64,7 @@ export class ChangesPage {
 
     // Een wijziging in de werkmap is het gewone geval en krijgt geen label; gestaged of een
     // conflict wel, want dan is het een andere versie van het bestand.
-    const where = { staged: 'Gestaged', unstaged: '', conflicted: 'Conflict' }[selection.area];
+    const where = { staged: 'Staged', unstaged: '', conflicted: 'Conflict' }[selection.area];
 
     return { path: file.path, origPath: selection.area === 'staged' ? file.origPath : '', where };
   });
@@ -76,10 +76,10 @@ export class ChangesPage {
     }
 
     return this.store.selection()?.area === 'staged'
-      ? [{ id: 'unstage', label: 'Hunk unstagen' }]
+      ? [{ id: 'unstage', label: 'Unstage hunk' }]
       : [
-          { id: 'stage', label: 'Hunk stagen' },
-          { id: 'discard', label: 'Weggooien' },
+          { id: 'stage', label: 'Stage hunk' },
+          { id: 'discard', label: 'Discard' },
         ];
   });
   protected readonly lineCount = computed(() => this.store.lines().size);
@@ -132,11 +132,11 @@ export class ChangesPage {
   protected async applyLines(action: LineAction, hunk?: number): Promise<void> {
 
     if (action === 'discard') {
-      const what = hunk === undefined ? (this.lineCount() === 1 ? 'deze regel' : `deze ${this.lineCount()} regels`) : 'deze hunk';
+      const what = hunk === undefined ? (this.lineCount() === 1 ? 'this line' : `these ${this.lineCount()} lines`) : 'this hunk';
       const ok = await confirm(this.dialog, {
-        title: 'Regels weggooien?',
-        message: `De wijzigingen in ${what} gaan verloren.\nDe huidige versie van het bestand gaat eerst naar de prullenbak, dus een vergissing is terug te halen.`,
-        confirm: 'Weggooien',
+        title: 'Discard lines?',
+        message: `The changes in ${what} will be lost.\nThe current version of the file is moved to the trash first, so a mistake can be undone.`,
+        confirm: 'Discard',
         danger: true,
       });
 
@@ -176,11 +176,11 @@ export class ChangesPage {
   protected async discard(paths: string[]): Promise<void> {
 
     const single = paths.length === 1;
-    const message = single ? `De wijzigingen in ${paths[0]} gaan verloren.` : `De wijzigingen in ${paths.length} bestanden gaan verloren.`;
+    const message = single ? `The changes in ${paths[0]} will be lost.` : `The changes in ${paths.length} files will be lost.`;
     const ok = await confirm(this.dialog, {
-      title: single ? 'Wijzigingen weggooien?' : `Wijzigingen in ${paths.length} bestanden weggooien?`,
-      message: `${message}\nDe huidige versie gaat eerst naar de prullenbak, dus een vergissing is terug te halen.`,
-      confirm: 'Weggooien',
+      title: single ? 'Discard changes?' : `Discard changes in ${paths.length} files?`,
+      message: `${message}\nThe current version is moved to the trash first, so a mistake can be undone.`,
+      confirm: 'Discard',
       danger: true,
     });
 

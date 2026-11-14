@@ -268,10 +268,10 @@ func TestActionsNeedSettingAndApproval(t *testing.T) {
 	}
 
 	asked := r.app.asked[len(r.app.asked)-1]
-	if asked.Title != "2 bestanden stagen" || asked.Client != "Claude Code" || asked.Tool != "stage_files" || len(asked.Details) != 2 {
+	if asked.Title != "Stage 2 files" || asked.Client != "Claude Code" || asked.Tool != "stage_files" || len(asked.Details) != 2 {
 		t.Errorf("confirmation = %+v", asked)
 	}
-	if last := r.app.audited[len(r.app.audited)-1]; last.Outcome != OutcomeDone || last.Title != "2 bestanden stagen" {
+	if last := r.app.audited[len(r.app.audited)-1]; last.Outcome != OutcomeDone || last.Title != "Stage 2 files" {
 		t.Errorf("audit = %+v", last)
 	}
 
@@ -301,7 +301,7 @@ func TestCommitAndBranchActions(t *testing.T) {
 	}
 
 	asked := r.app.asked[len(r.app.asked)-1]
-	if asked.Title != "Committen naar main" || strings.Join(asked.Details, "|") != "Derde commit||Van Claude.||1 bestand:|a.txt" {
+	if asked.Title != "Commit to main" || strings.Join(asked.Details, "|") != "Derde commit||Van Claude.||1 file:|a.txt" {
 		t.Errorf("confirmation = %+v", asked)
 	}
 

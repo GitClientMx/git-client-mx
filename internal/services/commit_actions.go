@@ -26,12 +26,12 @@ const CodeInvalidTagName = "invalid_tag_name"
 // CherryPick past commit hash toe op de huidige branch. Stopt git voor conflicten, dan is de fout
 // conflict en loopt de cherry-pick nog. Een merge-commit kan niet: welke kant zou het zijn?
 func (s *OperationService) CherryPick(ctx context.Context, root, hash string) error {
-	return s.commitAction(ctx, root, hash, UndoCherryPick, "Cherry-pick van ", s.workspace.git.CherryPick)
+	return s.commitAction(ctx, root, hash, UndoCherryPick, "Cherry-pick of ", s.workspace.git.CherryPick)
 }
 
 // Revert maakt een commit die commit hash terugdraait. Bij conflicten loopt de revert nog.
 func (s *OperationService) Revert(ctx context.Context, root, hash string) error {
-	return s.commitAction(ctx, root, hash, UndoRevert, "Revert van ", s.workspace.git.Revert)
+	return s.commitAction(ctx, root, hash, UndoRevert, "Revert of ", s.workspace.git.Revert)
 }
 
 func (s *OperationService) commitAction(
@@ -146,7 +146,7 @@ func (s *BranchService) Reset(ctx context.Context, root, hash string, mode Reset
 
 	s.workspace.record(ctx, root, undoRecord{
 		Kind:   UndoReset,
-		Title:  headLabel(before) + " gereset naar " + shortHash(hash) + " (" + string(mode) + ")",
+		Title:  "Reset " + headLabel(before) + " to " + shortHash(hash) + " (" + string(mode) + ")",
 		Branch: before.Branch,
 		Before: before.Commit,
 		After:  after.Commit,
@@ -179,7 +179,7 @@ func (s *BranchService) CreateTag(ctx context.Context, root, name, hash string) 
 		return toError(err)
 	}
 
-	s.workspace.record(ctx, root, undoRecord{Kind: UndoCreateTag, Title: "Tag \"" + name + "\" gemaakt", Name: name, Hash: hash})
+	s.workspace.record(ctx, root, undoRecord{Kind: UndoCreateTag, Title: "Created tag \"" + name + "\"", Name: name, Hash: hash})
 
 	return nil
 }

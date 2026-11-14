@@ -17,12 +17,12 @@ export async function stashChanges(dialog: Dialog, stash: StashStore, changes: C
   const branch = status?.head.branch;
   const hasUntracked = changes.unstaged().some((file) => file.unstaged === ChangeKind.ChangeUntracked);
   const answer = await prompt(dialog, {
-    title: 'Wijzigingen opbergen',
-    label: 'Omschrijving',
-    value: branch ? `Werk op ${branch}` : 'Opgeborgen werk',
-    confirm: 'Opbergen',
-    checkbox: { label: 'Ook niet-gevolgde bestanden', value: hasUntracked },
-    hint: 'Gestagede en niet-gestagede wijzigingen gaan naar een stash; de werkmap is daarna schoon.',
+    title: 'Stash changes',
+    label: 'Message',
+    value: branch ? `Work on ${branch}` : 'Stashed work',
+    confirm: 'Stash',
+    checkbox: { label: 'Include untracked files', value: hasUntracked },
+    hint: 'Staged and unstaged changes go into a stash, leaving the working tree clean.',
   });
 
   if (answer === null) {

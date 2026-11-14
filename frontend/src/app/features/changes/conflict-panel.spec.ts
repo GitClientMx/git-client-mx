@@ -57,8 +57,8 @@ describe('ConflictPanel', () => {
 
     await vi.waitFor(() => expect(root.querySelectorAll('.cm-line').length).toBeGreaterThan(0));
 
-    expect(root.querySelector('.conflict__explanation')?.textContent).toBe('main en feature hebben dezelfde regels aangepast.');
-    expect(root.querySelector('.merge-editor__position')?.textContent).toBe('Conflict 1 van 1 (regel 2)');
+    expect(root.querySelector('.conflict__explanation')?.textContent).toBe('main and feature changed the same lines.');
+    expect(root.querySelector('.merge-editor__position')?.textContent).toBe('Conflict 1 of 1 (line 2)');
     expect([...root.querySelectorAll('.side__text')].map((side) => side.textContent)).toEqual(['twee van main\n', 'twee\n', 'TWEE van feature\n']);
     expect(editorText(root)).toContain('<<<<<<< main');
     expect(root.querySelectorAll('.cm-conflict-marker')).toHaveLength(4);
@@ -68,12 +68,12 @@ describe('ConflictPanel', () => {
     const root = await render();
 
     await vi.waitFor(() => expect(root.querySelectorAll('.cm-line').length).toBeGreaterThan(0));
-    button(root, 'Hun')?.click();
+    button(root, 'Theirs')?.click();
 
-    await vi.waitFor(() => expect(root.querySelector('.merge-editor__position')?.textContent).toBe('Geen conflicten meer in het resultaat'));
+    await vi.waitFor(() => expect(root.querySelector('.merge-editor__position')?.textContent).toBe('No conflicts left in the result'));
     expect(editorText(root)).toBe('een\nTWEE van feature\ndrie\n');
 
-    button(root, 'Opslaan als opgelost')?.click();
+    button(root, 'Save as resolved')?.click();
     await vi.waitFor(() => expect(backend.saveConflict).toHaveBeenCalledWith(REPOSITORY.root, 'a.txt', 'een\nTWEE van feature\ndrie\n'));
   });
 
@@ -81,9 +81,9 @@ describe('ConflictPanel', () => {
     const root = await render();
 
     await vi.waitFor(() => expect(root.querySelectorAll('.cm-line').length).toBeGreaterThan(0));
-    button(root, 'Opslaan als opgelost')?.click();
+    button(root, 'Save as resolved')?.click();
 
-    await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('Er staat nog een conflict in'));
+    await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('1 conflict remains'));
     expect(backend.saveConflict).not.toHaveBeenCalled();
   });
 
@@ -92,7 +92,7 @@ describe('ConflictPanel', () => {
     const store = TestBed.inject(ConflictStore);
 
     await vi.waitFor(() => expect(root.querySelectorAll('.cm-line').length).toBeGreaterThan(0));
-    button(root, 'Beide, ons eerst')?.click();
+    button(root, 'Both, ours first')?.click();
 
     TestBed.inject(ChangesStore).select(null);
     await vi.waitFor(() => expect(store.file()).toBeNull());
@@ -108,17 +108,17 @@ describe('ConflictPanel', () => {
 
     const root = await render();
 
-    await vi.waitFor(() => expect(root.querySelector('.conflict__explanation')?.textContent).toBe('feature heeft dit bestand verwijderd, main heeft het aangepast.'));
+    await vi.waitFor(() => expect(root.querySelector('.conflict__explanation')?.textContent).toBe('feature deleted this file, main modified it.'));
     expect(root.querySelector('app-merge-editor')).toBeNull();
     expect([...root.querySelectorAll('.conflict__actions button')].map((b) => b.textContent?.trim())).toEqual([
-      'Versie van main houden',
-      'Bestand verwijderen',
-      'Markeren als opgelost',
+      'Keep version from main',
+      'Delete file',
+      'Mark as resolved',
     ]);
 
-    button(root, 'Bestand verwijderen')?.click();
-    await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('Bestand verwijderen?'));
-    button(document.querySelector('.confirm') ?? document, 'Bestand verwijderen')?.click();
+    button(root, 'Delete file')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('Delete file?'));
+    button(document.querySelector('.confirm') ?? document, 'Delete file')?.click();
 
     await vi.waitFor(() => expect(backend.resolveConflict).toHaveBeenCalledWith(REPOSITORY.root, 'a.txt', ConflictResolution.ResolveDelete));
   });
@@ -128,11 +128,11 @@ describe('ConflictPanel', () => {
 
     const root = await render();
 
-    button(root, 'Markeren als opgelost')?.click();
-    await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('Er staan nog conflictmarkeringen in'));
+    button(root, 'Mark as resolved')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('The file still contains conflict markers'));
     expect(root.querySelector('.conflict__error')).toBeNull();
 
-    button(document.querySelector('.confirm') ?? document, 'Toch markeren')?.click();
+    button(document.querySelector('.confirm') ?? document, 'Mark anyway')?.click();
     await vi.waitFor(() => expect(backend.markResolved).toHaveBeenLastCalledWith(REPOSITORY.root, 'a.txt', true));
   });
 
@@ -142,15 +142,15 @@ describe('ConflictPanel', () => {
     const root = await render();
 
     await vi.waitFor(() => expect(TestBed.inject(AssistantStore).hasKey()).toBe(true));
-    await vi.waitFor(() => expect(button(root, 'Voorstel van Claude')).toBeDefined());
-    button(root, 'Voorstel van Claude')?.click();
+    await vi.waitFor(() => expect(button(root, 'Suggest with Claude')).toBeDefined());
+    button(root, 'Suggest with Claude')?.click();
 
     await vi.waitFor(() => expect(root.querySelector('.conflict__claude li')?.textContent).toBe('Allebei samengevoegd.'));
     expect(backend.suggestResolution).toHaveBeenCalledWith(REPOSITORY.root, 'a.txt', expect.stringContaining('<<<<<<< main'), 'main', 'feature');
     expect(editorText(root)).toBe('een\ntwee van beide\ndrie\n');
     expect(backend.saveConflict).not.toHaveBeenCalled();
 
-    button(root, 'Opslaan als opgelost')?.click();
+    button(root, 'Save as resolved')?.click();
     await vi.waitFor(() => expect(backend.saveConflict).toHaveBeenCalledWith(REPOSITORY.root, 'a.txt', 'een\ntwee van beide\ndrie\n'));
   });
 
@@ -159,10 +159,10 @@ describe('ConflictPanel', () => {
 
     const root = await render();
 
-    await vi.waitFor(() => expect(button(root, 'Voorstel van Claude')).toBeDefined());
-    button(root, 'Voorstel van Claude')?.click();
+    await vi.waitFor(() => expect(button(root, 'Suggest with Claude')).toBeDefined());
+    button(root, 'Suggest with Claude')?.click();
 
-    await vi.waitFor(() => expect(root.querySelector('.conflict__error')?.textContent).toContain('intussen veranderd'));
+    await vi.waitFor(() => expect(root.querySelector('.conflict__error')?.textContent).toContain('changed in the meantime'));
     expect(editorText(root)).toContain('<<<<<<< main');
   });
 });

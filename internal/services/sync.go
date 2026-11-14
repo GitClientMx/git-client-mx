@@ -112,7 +112,7 @@ func (s *SyncService) Pull(ctx context.Context, root string, strategy PullStrate
 
 	// Om ongedaan te kunnen maken: HEAD ervoor.
 	before, _ := runner.Head(ctx, root)
-	title := "Pull van \"" + upstream + "\""
+	title := "Pull from \"" + upstream + "\""
 
 	if ahead == 0 {
 		err := toError(runner.FastForward(ctx, root, upstream))

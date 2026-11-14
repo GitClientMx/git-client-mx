@@ -8,7 +8,7 @@ test('toont de commits, de details van een commit en zoekt in de berichten', asy
     .commit('Uitloggen toegevoegd', { 'uitloggen.txt': 'uitloggen\n' });
 
   await openRepositories(page, repository);
-  await page.getByRole('link', { name: 'Historie' }).click();
+  await page.getByRole('link', { name: 'History' }).click();
   await expect(page).toHaveURL(/\/history$/);
 
   const commits = page.getByRole('region', { name: 'Commits' }).getByRole('option');
@@ -21,9 +21,9 @@ test('toont de commits, de details van een commit en zoekt in de berichten', asy
   const details = page.locator('app-commit-details');
 
   await expect(details.getByRole('heading', { name: 'Inloggen toegevoegd' })).toBeVisible();
-  await expect(details.getByRole('listbox', { name: 'Gewijzigde bestanden in deze commit' })).toContainText('inloggen.txt');
+  await expect(details.getByRole('listbox', { name: 'Files changed in this commit' })).toContainText('inloggen.txt');
 
-  await page.getByLabel('Zoeken in commitberichten').fill('uitloggen');
+  await page.getByLabel('Search commit messages').fill('uitloggen');
   await expect(commits).toHaveCount(1);
   await expect(commits).toContainText('Uitloggen toegevoegd');
 });

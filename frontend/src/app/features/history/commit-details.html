@@ -10,9 +10,9 @@
   }
 
   <dl class="meta__facts">
-    <dt>Auteur</dt>
+    <dt>Author</dt>
     <dd class="selectable">{{ d.authorName }} <span class="meta__muted">&lt;{{ d.authorEmail }}&gt;</span></dd>
-    <dt>Datum</dt>
+    <dt>Date</dt>
     <dd>{{ d.authorTime | date: 'EEEE d MMMM y, HH:mm' }}</dd>
     @if (showCommitter()) {
       <dt>Committer</dt>
@@ -21,16 +21,16 @@
     <dt>Commit</dt>
     <dd class="meta__hash">
       <span class="mono selectable">{{ d.hash }}</span>
-      <button type="button" class="button button--small" (click)="copyHash()">{{ copied() ? 'Gekopieerd' : 'Kopiëren' }}</button>
+      <button type="button" class="button button--small" (click)="copyHash()">{{ copied() ? 'Copied' : 'Copy' }}</button>
       @if (menu(); as actions) {
-        <button type="button" class="button button--small" [cdkMenuTriggerFor]="actions">Acties</button>
+        <button type="button" class="button button--small" [cdkMenuTriggerFor]="actions">Actions</button>
       }
     </dd>
     @if (d.parents.length > 0) {
-      <dt>{{ d.parents.length === 1 ? 'Ouder' : 'Ouders' }}</dt>
+      <dt>{{ d.parents.length === 1 ? 'Parent' : 'Parents' }}</dt>
       <dd class="meta__parents">
         @for (parent of d.parents; track parent) {
-          <button type="button" class="meta__parent mono" [title]="'Naar ' + parent" (click)="selectCommit.emit(parent)">{{ parent.slice(0, 7) }}</button>
+          <button type="button" class="meta__parent mono" [title]="'Go to ' + parent" (click)="selectCommit.emit(parent)">{{ parent.slice(0, 7) }}</button>
         }
       </dd>
     }
@@ -39,13 +39,13 @@
 
 <div class="files">
   <h3 class="files__title">
-    {{ d.files.length === 1 ? '1 bestand' : d.files.length + ' bestanden' }}
+    {{ d.files.length === 1 ? '1 file' : d.files.length + ' files' }}
     @if (d.parents.length > 1) {
-      <span class="files__note">ten opzichte van de eerste ouder</span>
+      <span class="files__note">compared to the first parent</span>
     }
   </h3>
   @if (d.files.length > 0) {
-    <ul ngListbox class="files__list" selectionMode="explicit" [readonly]="true" [value]="value()" aria-label="Gewijzigde bestanden in deze commit">
+    <ul ngListbox class="files__list" selectionMode="explicit" [readonly]="true" [value]="value()" aria-label="Files changed in this commit">
       @for (file of d.files; track file.path) {
         <li ngOption class="file" [value]="file.path" [label]="file.path" [title]="file.path" [attr.data-path]="file.path">
           <span class="file__badge" [class]="'tone--' + badge(file).tone" [title]="badge(file).title">{{ badge(file).letter }}</span>
@@ -57,6 +57,6 @@
       }
     </ul>
   } @else {
-    <p class="files__empty">Deze commit wijzigt geen bestanden.</p>
+    <p class="files__empty">This commit doesn't change any files.</p>
   }
 </div>

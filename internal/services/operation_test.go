@@ -70,7 +70,7 @@ func TestConflictFileAndSave(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "een\n<<<<<<< main\ntwee van main\n||||||| basis\ntwee\n=======\nTWEE van feature\n>>>>>>> feature\ndrie\n"
+	want := "een\n<<<<<<< main\ntwee van main\n||||||| base\ntwee\n=======\nTWEE van feature\n>>>>>>> feature\ndrie\n"
 	if !file.Editable || file.Kind != ConflictBothModified || file.Conflicts != 1 || file.Merged != want || file.CRLF {
 		t.Errorf("File = %+v", file)
 	}

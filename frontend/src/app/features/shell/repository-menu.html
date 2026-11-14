@@ -10,27 +10,27 @@
   <app-icon class="trigger__icon" name="repository" />
   <span class="trigger__text">
     <span class="trigger__label">Repository</span>
-    <span class="trigger__value" [class.trigger__value--empty]="repo === null">{{ repo?.name ?? 'Geen repository' }}</span>
+    <span class="trigger__value" [class.trigger__value--empty]="repo === null">{{ repo?.name ?? 'No repository' }}</span>
   </span>
   <app-icon class="trigger__chevron" name="chevron" [size]="14" />
 </button>
 
 <ng-template #menu>
   <div class="menu" cdkMenu>
-    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="choose()">Repository openen…</button>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="choose()">Open repository…</button>
     @if (recent().length > 0) {
       <div class="menu__separator" role="separator"></div>
       <div class="menu__heading" aria-hidden="true">Recent</div>
       @for (item of recent(); track item.path) {
         <button type="button" class="menu__item" cdkMenuItem [title]="item.path" [disabled]="!item.exists" (cdkMenuItemTriggered)="openRecent(item.path)">
           <span>{{ item.name }}</span>
-          <span class="menu__hint">{{ item.exists ? item.path : 'Map niet gevonden' }}</span>
+          <span class="menu__hint">{{ item.exists ? item.path : 'Folder not found' }}</span>
         </button>
       }
     }
     @if (repo !== null) {
       <div class="menu__separator" role="separator"></div>
-      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="close()">{{ repo.name }} sluiten</button>
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="close()">Close {{ repo.name }}</button>
     }
   </div>
 </ng-template>

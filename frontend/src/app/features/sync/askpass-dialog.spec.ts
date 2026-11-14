@@ -44,7 +44,7 @@ describe('AskpassPrompter', () => {
 
     expect(input()?.type).toBe('text');
     Array.from(document.querySelectorAll('button'))
-      .find((b) => b.textContent?.trim() === 'Annuleren')
+      .find((b) => b.textContent?.trim() === 'Cancel')
       ?.click();
 
     await vi.waitFor(() => expect(backend.answerAskpass).toHaveBeenCalledWith('v2', '', false));

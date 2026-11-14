@@ -34,14 +34,14 @@ describe('StashStore', () => {
 
   it('noemt een stash naar zijn bericht, of anders naar de branch', () => {
     expect(stashTitle(stash())).toBe('Werk op main');
-    expect(stashTitle(stash({ auto: true, branch: '' }))).toBe('Wijzigingen op een losse HEAD');
+    expect(stashTitle(stash({ auto: true, branch: '' }))).toBe('Changes on a detached HEAD');
   });
 
   it('meldt conflicten bij terugzetten, en de stash blijft', async () => {
     backend.stashApply.mockRejectedValue(new AppError('conflict', ''));
 
     expect(await store.apply(store.stashes()[0], true)).toBe('conflict');
-    expect(store.notice()).toContain('conflicten');
+    expect(store.notice()).toContain('conflicts');
     expect(store.actionError()).toBeNull();
   });
 
@@ -50,13 +50,13 @@ describe('StashStore', () => {
     const branches = TestBed.inject(BranchStore);
 
     expect(await branches.switchTo('feature')).toBe(false);
-    expect(store.retry()?.label).toBe('wisselen naar feature');
+    expect(store.retry()?.label).toBe('switching to feature');
 
     expect(await store.retryWithStash()).toBe('done');
-    expect(backend.stashPush).toHaveBeenCalledWith(REPOSITORY.root, 'Opgeborgen voor wisselen naar feature', true);
+    expect(backend.stashPush).toHaveBeenCalledWith(REPOSITORY.root, 'Stashed before switching to feature', true);
     expect(backend.switchBranch).toHaveBeenCalledTimes(2);
     expect(backend.stashApply).toHaveBeenCalledWith(REPOSITORY.root, 0, 'c'.repeat(40), true);
-    expect(store.notice()).toContain('gelukt');
+    expect(store.notice()).toContain('succeeded');
     expect(branches.actionError()).toBeNull();
     expect(store.retry()).toBeNull();
   });
@@ -69,7 +69,7 @@ describe('StashStore', () => {
     expect(await operations.merge('feature', false)).toBe('failed');
     expect(await store.retryWithStash()).toBe('conflict');
     expect(backend.stashApply).not.toHaveBeenCalled();
-    expect(store.pending()?.label).toBe('de merge van feature');
+    expect(store.pending()?.label).toBe('the merge of feature');
 
     expect(await store.restorePending()).toBe('done');
     expect(backend.stashApply).toHaveBeenCalledWith(REPOSITORY.root, 0, 'c'.repeat(40), true);

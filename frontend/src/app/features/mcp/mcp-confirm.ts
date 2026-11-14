@@ -12,15 +12,15 @@ import { Backend, ConfirmRequest } from '../../core/wails/backend';
   selector: 'app-mcp-confirm-dialog',
   template: `
     <div class="mcp-confirm">
-      <p class="mcp-confirm__who">{{ request.client || 'Een MCP-client' }} vraagt in {{ request.repository }}:</p>
+      <p class="mcp-confirm__who">{{ request.client || 'An MCP client' }} asks in {{ request.repository }}:</p>
       <h2 id="mcp-confirm-title" class="mcp-confirm__title">{{ request.title }}</h2>
       @if (request.details.length > 0) {
         <pre id="mcp-confirm-details" class="mcp-confirm__details mono selectable">{{ request.details.join('\n') }}</pre>
       }
-      <p class="mcp-confirm__note">Sta het alleen toe als je dit zelf gevraagd hebt. Zonder antwoord gaat het na twee minuten niet door.</p>
+      <p class="mcp-confirm__note">Only allow this if you asked for it yourself. Without an answer, it is canceled after two minutes.</p>
       <div class="mcp-confirm__actions">
-        <button type="button" class="button" cdkFocusInitial (click)="ref.close(false)">Weigeren</button>
-        <button type="button" class="button button--primary" [class.button--danger]="request.danger" (click)="ref.close(true)">Toestaan</button>
+        <button type="button" class="button" cdkFocusInitial (click)="ref.close(false)">Deny</button>
+        <button type="button" class="button button--primary" [class.button--danger]="request.danger" (click)="ref.close(true)">Allow</button>
       </div>
     </div>
   `,

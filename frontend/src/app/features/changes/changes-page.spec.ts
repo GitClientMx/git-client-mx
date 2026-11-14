@@ -61,12 +61,12 @@ describe('ChangesPage', () => {
     expect(root.querySelector('.panel__label')).toBeNull();
 
     root.querySelector<HTMLElement>('[data-path="README.md"]')?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
-    await vi.waitFor(() => expect(root.querySelector('.panel__label')?.textContent?.trim()).toBe('Gestaged'));
+    await vi.waitFor(() => expect(root.querySelector('.panel__label')?.textContent?.trim()).toBe('Staged'));
   });
 
   it('staget met de knop in de regel', async () => {
     const root = await render();
-    const button = root.querySelector<HTMLButtonElement>('[data-path="nieuw.txt"] button[aria-label="Stagen"]');
+    const button = root.querySelector<HTMLButtonElement>('[data-path="nieuw.txt"] button[aria-label="Stage"]');
 
     button?.click();
 
@@ -104,9 +104,9 @@ describe('ChangesPage', () => {
 
       expect(root.querySelector('.lines--hint')).not.toBeNull();
       root.querySelector<HTMLElement>('[data-line-key="1:1"]')?.click();
-      await vi.waitFor(() => expect(root.querySelector('.lines__count')?.textContent).toBe('1 regel gekozen'));
+      await vi.waitFor(() => expect(root.querySelector('.lines__count')?.textContent).toBe('1 line selected'));
 
-      button(root, 'Stagen')?.click();
+      button(root, 'Stage')?.click();
 
       await vi.waitFor(() => expect(backend.stageLines).toHaveBeenCalledWith(REPOSITORY.root, 'src/a.ts', [{ hunk: 1, header: '@@ -20,2 +20,3 @@', lines: [1] }]));
     });
@@ -115,10 +115,10 @@ describe('ChangesPage', () => {
       const root = await renderDiff();
 
       root.querySelectorAll<HTMLButtonElement>('.diff__hunk-action')[1].click();
-      await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('Regels weggooien?'));
+      await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('Discard lines?'));
       expect(backend.discardLines).not.toHaveBeenCalled();
 
-      button(document.querySelector('.confirm') ?? document, 'Weggooien')?.click();
+      button(document.querySelector('.confirm') ?? document, 'Discard')?.click();
       await vi.waitFor(() => expect(backend.discardLines).toHaveBeenCalledWith(REPOSITORY.root, 'src/a.ts', [{ hunk: 0, header: '@@ -1,3 +1,3 @@', lines: [1, 2] }]));
     });
   });

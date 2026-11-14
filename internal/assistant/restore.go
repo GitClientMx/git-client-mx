@@ -73,7 +73,7 @@ func CreateRestorePoint(ctx context.Context, runner *git.Runner, root, note stri
 	}
 
 	if point.Head != "" {
-		stash, err := runner.Exec(ctx, root, false, "stash", "create", "herstelpunt van Git Client MX")
+		stash, err := runner.Exec(ctx, root, false, "stash", "create", "restore point of Git Client MX")
 		switch {
 		case err != nil:
 			return RestorePoint{}, err

@@ -75,11 +75,11 @@ export class MergeEditor {
     const { oursLabel: ours, theirsLabel: theirs } = this.file();
 
     return [
-      { choice: 'ours', label: 'Ons', title: `De versie van ${ours}` },
-      { choice: 'theirs', label: 'Hun', title: `De versie van ${theirs}` },
-      { choice: 'ours-theirs', label: 'Beide, ons eerst', title: `${ours} en daaronder ${theirs}` },
-      { choice: 'theirs-ours', label: 'Beide, hun eerst', title: `${theirs} en daaronder ${ours}` },
-      { choice: 'base', label: 'Basis', title: 'De versie van voor beide wijzigingen' },
+      { choice: 'ours', label: 'Ours', title: `The version from ${ours}` },
+      { choice: 'theirs', label: 'Theirs', title: `The version from ${theirs}` },
+      { choice: 'ours-theirs', label: 'Both, ours first', title: `${ours}, with ${theirs} below it` },
+      { choice: 'theirs-ours', label: 'Both, theirs first', title: `${theirs}, with ${ours} below it` },
+      { choice: 'base', label: 'Base', title: 'The version from before both changes' },
     ];
   });
 
@@ -172,9 +172,9 @@ export class MergeEditor {
 
     if (left > 0) {
       const ok = await confirm(this.dialog, {
-        title: left === 1 ? 'Er staat nog een conflict in' : `Er staan nog ${left} conflicten in`,
-        message: 'De markeringen komen dan zo in het bestand, en git ziet het als opgelost. Toch opslaan?',
-        confirm: 'Toch opslaan',
+        title: left === 1 ? '1 conflict remains' : `${left} conflicts remain`,
+        message: 'The markers will end up in the file as they are, and git will consider it resolved. Save anyway?',
+        confirm: 'Save anyway',
         danger: true,
       });
 
@@ -189,9 +189,9 @@ export class MergeEditor {
   protected async onRestart(): Promise<void> {
 
     const ok = await confirm(this.dialog, {
-      title: 'Opnieuw beginnen?',
-      message: 'Wat je in het resultaat hebt gedaan, gaat verloren. Je begint weer met de samenvoeging van git.',
-      confirm: 'Opnieuw beginnen',
+      title: 'Start over?',
+      message: 'Your edits to the result will be lost. You start again from the merge that git made.',
+      confirm: 'Start over',
       danger: true,
     });
 
@@ -235,7 +235,7 @@ export class MergeEditor {
       keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
       conflictHighlight,
       editorTheme,
-      EditorView.contentAttributes.of({ 'aria-label': 'Resultaat van de samenvoeging' }),
+      EditorView.contentAttributes.of({ 'aria-label': 'Merge result' }),
       EditorView.updateListener.of((update: ViewUpdate) => {
         if (update.docChanged) {
           const text = update.state.doc.toString();

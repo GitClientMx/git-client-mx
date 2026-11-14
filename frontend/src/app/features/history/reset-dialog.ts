@@ -19,12 +19,12 @@ interface Choice {
 }
 
 const CHOICES: Choice[] = [
-  { mode: ResetMode.ResetSoft, label: 'Soft', hint: 'Alleen de branch. Wat de commits erna veranderden, staat daarna gestaged.' },
-  { mode: ResetMode.ResetMixed, label: 'Mixed', hint: 'De branch en de index. De wijzigingen blijven in de werkmap, niet gestaged.' },
+  { mode: ResetMode.ResetSoft, label: 'Soft', hint: 'Only the branch. Whatever the later commits changed ends up staged.' },
+  { mode: ResetMode.ResetMixed, label: 'Mixed', hint: 'The branch and the index. The changes stay in the working tree, unstaged.' },
   {
     mode: ResetMode.ResetHard,
     label: 'Hard',
-    hint: 'Alles. De commits erna en je niet-gecommitte wijzigingen verdwijnen uit de werkmap; Ongedaan maken zet ze terug.',
+    hint: 'Everything. The later commits and your uncommitted changes disappear from the working tree; Undo brings them back.',
   },
 ];
 
@@ -36,9 +36,9 @@ const CHOICES: Choice[] = [
   selector: 'app-reset-dialog',
   template: `
     <form class="reset" (submit)="$event.preventDefault(); ref.close(mode())">
-      <h2 id="reset-title" class="reset__title">{{ options.branch }} resetten naar {{ options.commit }}?</h2>
+      <h2 id="reset-title" class="reset__title">Reset {{ options.branch }} to {{ options.commit }}?</h2>
       <fieldset class="reset__choices">
-        <legend class="reset__legend">Wat gaat er terug?</legend>
+        <legend class="reset__legend">What gets reset?</legend>
         @for (choice of choices; track choice.mode) {
           <label class="reset__choice" [class.reset__choice--danger]="choice.mode === hard">
             <input type="radio" name="mode" [value]="choice.mode" [checked]="mode() === choice.mode" (change)="mode.set(choice.mode)" />
@@ -50,8 +50,8 @@ const CHOICES: Choice[] = [
         }
       </fieldset>
       <div class="reset__actions">
-        <button type="button" class="button" cdkFocusInitial (click)="ref.close(null)">Annuleren</button>
-        <button type="submit" class="button button--primary" [class.button--danger]="mode() === hard">Resetten</button>
+        <button type="button" class="button" cdkFocusInitial (click)="ref.close(null)">Cancel</button>
+        <button type="submit" class="button button--primary" [class.button--danger]="mode() === hard">Reset</button>
       </div>
     </form>
   `,

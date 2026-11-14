@@ -42,7 +42,7 @@ describe('AssistantPanel', () => {
 
     const root = await render();
 
-    expect(root.querySelector('a[href="/settings"]')?.textContent).toContain('Naar Instellingen');
+    expect(root.querySelector('a[href="/settings"]')?.textContent).toContain('Go to Settings');
     expect(root.querySelector<HTMLTextAreaElement>('textarea')?.disabled).toBe(true);
   });
 
@@ -96,10 +96,10 @@ describe('AssistantPanel', () => {
     const note = root.querySelector('.card__note') as HTMLInputElement;
 
     note.value = 'maar niet pushen';
-    button(root, 'Uitvoeren')?.click();
+    button(root, 'Run')?.click();
 
     await vi.waitFor(() => expect(backend.decideAssistant).toHaveBeenCalledWith('gesprek-1', 'plan-1', true, 'maar niet pushen'));
-    await vi.waitFor(() => expect(root.querySelector('.card__state')?.textContent).toBe('Goedgekeurd'));
+    await vi.waitFor(() => expect(root.querySelector('.card__state')?.textContent).toBe('Approved'));
   });
 
   it('draait na bevestiging terug naar het herstelpunt', async () => {
@@ -113,14 +113,14 @@ describe('AssistantPanel', () => {
     });
     backend.emitAssistantEvent({ conversation: 'gesprek-1', type: 'done' });
 
-    await vi.waitFor(() => expect(root.querySelector('.restore__hint')?.textContent).toContain('Zonder de werkmap'));
-    button(root, 'Terugdraaien')?.click();
+    await vi.waitFor(() => expect(root.querySelector('.restore__hint')?.textContent).toContain('Without the working tree'));
+    button(root, 'Restore')?.click();
 
-    await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('Terug naar het herstelpunt?'));
-    [...document.querySelectorAll<HTMLButtonElement>('.confirm button')].find((b) => b.textContent?.trim() === 'Terugdraaien')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('Go back to the restore point?'));
+    [...document.querySelectorAll<HTMLButtonElement>('.confirm button')].find((b) => b.textContent?.trim() === 'Restore')?.click();
 
     await vi.waitFor(() => expect(backend.restore).toHaveBeenCalledWith(REPOSITORY.root, 'herstel-1'));
-    await vi.waitFor(() => expect(root.querySelector('.restore__done')?.textContent).toBe('Teruggezet'));
+    await vi.waitFor(() => expect(root.querySelector('.restore__done')?.textContent).toBe('Restored'));
   });
 
   it('meldt een probleem met de API in gewone woorden', async () => {
@@ -129,7 +129,7 @@ describe('AssistantPanel', () => {
     await TestBed.inject(AssistantStore).ask('Hoi');
     backend.emitAssistantEvent({ conversation: 'gesprek-1', type: 'error', problem: 'rateLimit', detail: 'rate_limit_error' });
 
-    await vi.waitFor(() => expect(root.querySelector('.problem')?.textContent).toContain('limiet'));
-    expect(button(root, 'Vraag')).toBeDefined();
+    await vi.waitFor(() => expect(root.querySelector('.problem')?.textContent).toContain('limit'));
+    expect(button(root, 'Ask')).toBeDefined();
   });
 });

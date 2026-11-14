@@ -40,13 +40,13 @@ describe('Commands', () => {
 
   it('zoekt op woorden in naam en groep, wat ermee begint eerst', () => {
     const list: Command[] = [
-      { id: 'a', label: 'Naar Historie', group: 'Weergave', run: () => undefined },
-      { id: 'b', label: 'Historie van dit bestand', group: 'Bestand', run: () => undefined },
-      { id: 'c', label: 'Ophalen', group: 'Synchroniseren', run: () => undefined },
+      { id: 'a', label: 'Go to History', group: 'View', run: () => undefined },
+      { id: 'b', label: 'History of this file', group: 'File', run: () => undefined },
+      { id: 'c', label: 'Fetch', group: 'Sync', run: () => undefined },
     ];
 
     expect(filterCommands(list, 'histo').map((c) => c.id)).toEqual(['b', 'a']);
-    expect(filterCommands(list, 'sync oph').map((c) => c.id)).toEqual(['c']);
+    expect(filterCommands(list, 'sync fet').map((c) => c.id)).toEqual(['c']);
     expect(filterCommands(list, '')).toHaveLength(3);
   });
 
@@ -69,8 +69,8 @@ describe('Commands', () => {
   it('heeft commando’s voor de branches en de laatste actie, met sneltoetsen', async () => {
     commands.prepare();
 
-    await vi.waitFor(() => expect(commands.list().some((c) => c.label === 'Wisselen naar feature')).toBe(true));
-    expect(commands.list().some((c) => c.label === 'Wisselen naar main')).toBe(false);
+    await vi.waitFor(() => expect(commands.list().some((c) => c.label === 'Switch to feature')).toBe(true));
+    expect(commands.list().some((c) => c.label === 'Switch to main')).toBe(false);
     expect(commands.list().find((c) => c.id === 'sync.pull')?.shortcut).toBe('Ctrl+Shift+L');
     expect(commands.list().find((c) => c.id === 'changes.stageAll')?.disabled).toBe(false);
   });
@@ -88,9 +88,9 @@ describe('Commands', () => {
       return found as HTMLInputElement;
     });
 
-    input.value = 'naar branches';
+    input.value = 'go to branches';
     input.dispatchEvent(new Event('input'));
-    await vi.waitFor(() => expect(document.querySelector('.palette__item--active .palette__label')?.textContent).toBe('Naar Branches'));
+    await vi.waitFor(() => expect(document.querySelector('.palette__item--active .palette__label')?.textContent).toBe('Go to Branches'));
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
 
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/branches'));

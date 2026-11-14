@@ -42,7 +42,7 @@ export class CommitPanel {
 
   protected readonly softLimit = SUMMARY_SOFT_LIMIT;
   protected readonly hardLimit = SUMMARY_HARD_LIMIT;
-  protected readonly countTitle = `Houd de samenvatting bij voorkeur onder ${SUMMARY_SOFT_LIMIT} tekens, en zeker onder ${SUMMARY_HARD_LIMIT}.`;
+  protected readonly countTitle = `Ideally keep the summary under ${SUMMARY_SOFT_LIMIT} characters, and certainly under ${SUMMARY_HARD_LIMIT}.`;
   protected readonly length = computed(() => this.summary().trim().length);
 
   private readonly head = computed(() => this.repositories.repository()?.head ?? null);
@@ -68,18 +68,18 @@ export class CommitPanel {
     const head = this.head();
 
     if (this.commits.committing()) {
-      return 'Bezig met committen…';
+      return 'Committing…';
     }
 
     if (this.merging()) {
-      return 'Merge committen';
+      return 'Commit merge';
     }
 
     if (this.amend()) {
-      return 'Laatste commit aanpassen';
+      return 'Amend last commit';
     }
 
-    return head?.detached === true || head === null ? 'Committen' : `Commit naar ${head.branch}`;
+    return head?.detached === true || head === null ? 'Commit' : `Commit to ${head.branch}`;
   });
 
   protected readonly errorMessage = computed(() => {

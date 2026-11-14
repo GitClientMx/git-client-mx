@@ -10,23 +10,23 @@
       <span class="panel__label">{{ label() }}</span>
     }
     <ng-content select="[diffActions]" />
-    <div class="panel__modes" role="toolbar" aria-label="Weergave van de diff">
+    <div class="panel__modes" role="toolbar" aria-label="Diff view">
       <button
         type="button"
         class="button button--small"
         [attr.aria-pressed]="preferences.ignoreWhitespace()"
-        title="Verschillen in witruimte niet tonen. Losse regels stagen kan dan niet."
+        title="Hide whitespace differences. Staging individual lines is not possible while this is on."
         (click)="preferences.toggleWhitespace()"
       >
-        Witruimte negeren
+        Ignore whitespace
       </button>
       <button type="button" class="button button--small" [attr.aria-pressed]="mode() === 'unified'" (click)="setMode('unified')">
         <app-icon name="unified" [size]="14" />
-        Onder elkaar
+        Unified
       </button>
       <button type="button" class="button button--small" [attr.aria-pressed]="mode() === 'split'" (click)="setMode('split')">
         <app-icon name="split" [size]="14" />
-        Naast elkaar
+        Split
       </button>
     </div>
   </header>
@@ -47,21 +47,21 @@
       @if (diff.binary && images(); as pair) {
         <app-image-diff [pair]="pair" />
       } @else if (diff.binary) {
-        <p class="panel__message">Binair bestand; er is geen tekst-diff te tonen.</p>
+        <p class="panel__message">Binary file; there is no text diff to show.</p>
       } @else if (diff.tooLarge) {
-        <p class="panel__message">Deze diff is te groot om te tonen.</p>
+        <p class="panel__message">This diff is too large to show.</p>
       } @else if (diff.hunks.length === 0) {
         <p class="panel__message">
           @if (diff.oldMode && diff.newMode && diff.oldMode !== diff.newMode) {
-            Alleen de bestandsmodus is gewijzigd: {{ diff.oldMode }} → {{ diff.newMode }}.
+            Only the file mode changed: {{ diff.oldMode }} → {{ diff.newMode }}.
           } @else if (diff.oldPath && diff.newPath && diff.oldPath !== diff.newPath) {
-            Alleen hernoemd; de inhoud is gelijk.
+            Only renamed; the content is the same.
           } @else if (loading()) {
-            Laden…
+            Loading…
           } @else if (preferences.ignoreWhitespace()) {
-            Alleen de witruimte is veranderd.
+            Only whitespace changed.
           } @else {
-            Geen inhoudelijke wijzigingen.
+            No content changes.
           }
         </p>
       } @else {
@@ -76,7 +76,7 @@
         />
       }
     } @else if (loading()) {
-      <p class="panel__message">Laden…</p>
+      <p class="panel__message">Loading…</p>
     }
   </div>
 } @else {

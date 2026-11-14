@@ -1,7 +1,7 @@
-<div class="sync__buttons" role="toolbar" aria-label="Synchroniseren">
-  <button type="button" class="button sync__button" title="Alle remotes ophalen (fetch)" [disabled]="sync.busy()" (click)="fetch()">
+<div class="sync__buttons" role="toolbar" aria-label="Sync">
+  <button type="button" class="button sync__button" title="Fetch all remotes" [disabled]="sync.busy()" (click)="fetch()">
     <app-icon name="refresh" [size]="16" />
-    Ophalen
+    Fetch
   </button>
   <button
     type="button"
@@ -19,7 +19,7 @@
   </button>
   <button type="button" class="button sync__button" [title]="upstreamTitle()" [attr.aria-label]="pushLabel()" [disabled]="sync.busy() || !onBranch()" (click)="push()">
     <app-icon [name]="hasUpstream() ? 'push' : 'publish'" [size]="16" />
-    {{ hasUpstream() ? 'Push' : 'Publiceren' }}
+    {{ hasUpstream() ? 'Push' : 'Publish' }}
     @if (ahead() > 0) {
       <span class="sync__count">↑{{ ahead() }}</span>
     }
@@ -30,14 +30,14 @@
   <div class="sync__progress" aria-live="polite">
     <div class="sync__line">
       <span class="sync__text" [title]="sync.progress()?.text ?? ''">{{ sync.progress()?.phase || runningText() }}</span>
-      <button type="button" class="sync__cancel" (click)="sync.cancel()">Annuleren</button>
+      <button type="button" class="sync__cancel" (click)="sync.cancel()">Cancel</button>
     </div>
-    <div class="sync__bar" role="progressbar" aria-label="Voortgang" [attr.aria-valuenow]="percent()" aria-valuemin="0" aria-valuemax="100">
+    <div class="sync__bar" role="progressbar" aria-label="Progress" [attr.aria-valuenow]="percent()" aria-valuemin="0" aria-valuemax="100">
       <div class="sync__fill" [class.sync__fill--unknown]="percent() === null" [style.width.%]="percent() ?? 100"></div>
     </div>
   </div>
 } @else if (sync.error() !== null) {
-  <span class="sync__failed" role="status">Mislukt</span>
+  <span class="sync__failed" role="status">Failed</span>
 } @else if (visibleResult(); as result) {
   <p class="sync__result" aria-live="polite">{{ result }}</p>
 }

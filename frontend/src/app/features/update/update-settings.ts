@@ -10,30 +10,30 @@ import { openUpdateDialog } from './update-dialog';
   selector: 'app-update-settings',
   template: `
     @if (updates.status(); as status) {
-      <p>Je hebt versie <strong>{{ status.version }}</strong>.</p>
+      <p>You have version <strong>{{ status.version }}</strong>.</p>
 
       @if (!status.supported) {
         <p class="updates__hint">
-          Deze build zoekt niet naar updates. Dat doen alleen de builds uit de releases op Codeberg, op Windows; een eigen build werk je bij
-          met git en <span class="mono">wails3 build</span>.
+          This build does not check for updates. Only the builds from the releases on Codeberg do, on Windows; you update your own build
+          with git and <span class="mono">wails3 build</span>.
         </p>
       } @else {
         <div class="updates__row">
           <label class="updates__toggle">
             <input type="checkbox" [checked]="status.automatic" (change)="onAutomatic($event)" />
-            Vanzelf zoeken, bij het starten en daarna elke dag
+            Check automatically, at startup and then every day
           </label>
           <button type="button" class="button button--small" [disabled]="updates.checking() || updates.installing()" (click)="updates.check(true)">
-            {{ updates.checking() ? 'Zoeken…' : 'Nu zoeken' }}
+            {{ updates.checking() ? 'Checking…' : 'Check now' }}
           </button>
         </div>
 
         <p class="updates__result" aria-live="polite">
           @if (updates.release(); as release) {
-            Versie {{ release.version }} is er.
-            <button type="button" class="button button--small button--primary" (click)="open()">Bekijken</button>
+            Version {{ release.version }} is available.
+            <button type="button" class="button button--small button--primary" (click)="open()">View</button>
           } @else if (updates.checked()) {
-            Je hebt de nieuwste versie.
+            You have the latest version.
           }
         </p>
 
@@ -42,8 +42,8 @@ import { openUpdateDialog } from './update-dialog';
         }
 
         <p class="updates__hint">
-          De app vraagt alleen de nieuwste release op bij Codeberg. Bijwerken haalt de installer op, controleert hem met de SHA-256 uit de
-          release en start hem.
+          The app only asks Codeberg for the latest release. Updating downloads the installer, verifies it against the SHA-256 from the
+          release and runs it.
         </p>
       }
     }

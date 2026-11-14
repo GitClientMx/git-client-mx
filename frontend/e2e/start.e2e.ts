@@ -16,7 +16,7 @@ test('opent een repository uit de recente lijst op het startscherm', async ({ pa
   await expect(page).toHaveTitle('voorbeeld — Git Client MX');
   await expect(page.locator('app-branch-menu')).toContainText('main');
 
-  const unstaged = page.getByRole('listbox', { name: 'Ongestagede bestanden', exact: true }).getByRole('option');
+  const unstaged = page.getByRole('listbox', { name: 'Unstaged files', exact: true }).getByRole('option');
 
   await expect(unstaged).toHaveCount(2);
   await expect(unstaged.filter({ hasText: 'README.md' })).toBeVisible();

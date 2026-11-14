@@ -6,7 +6,7 @@ import { Trouble } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { Icon } from '../../shared/ui/icon';
 
-const QUESTION = 'Ik liep hier tegenaan. Zoek uit wat er aan de hand is en stel voor hoe we het oplossen.';
+const QUESTION = 'I ran into this. Find out what is going on and suggest how we can fix it.';
 
 /**
  * De knop bij een fout of een vastgelopen bewerking die het paneel van Claude opent, met een
@@ -42,11 +42,11 @@ export class AskClaude {
   /** De fout waar het om gaat; of anders `trouble`. */
   readonly error = input<AppError | null>(null);
   readonly trouble = input<Trouble | null>(null);
-  readonly label = input('Laat Claude dit oplossen');
+  readonly label = input('Let Claude fix this');
   readonly question = input(QUESTION);
 
   protected readonly title = computed(() =>
-    this.assistant.hasKey() ? 'Claude zoekt uit wat er mis is en stelt een plan voor; jij keurt het goed.' : 'Koppel eerst een API-sleutel van Anthropic bij Instellingen.',
+    this.assistant.hasKey() ? 'Claude finds out what is wrong and proposes a plan; you approve it.' : 'Connect an Anthropic API key in Settings first.',
   );
 
   protected ask(): void {

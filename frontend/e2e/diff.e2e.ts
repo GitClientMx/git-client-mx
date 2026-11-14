@@ -8,11 +8,11 @@ test('naast elkaar: de scheiding is te verslepen en elke kant scrolt zelf opzij'
   const repository = createRepository('naast-elkaar', { 'imports.ts': `${short.join('\n')}\n` }).write('imports.ts', `${long.join('\n')}\n`);
 
   await openRepositories(page, repository);
-  await page.getByRole('listbox', { name: 'Ongestagede bestanden', exact: true }).getByRole('option', { name: 'imports.ts' }).click();
-  await page.getByRole('button', { name: 'Naast elkaar' }).click();
+  await page.getByRole('listbox', { name: 'Unstaged files', exact: true }).getByRole('option', { name: 'imports.ts' }).click();
+  await page.getByRole('button', { name: 'Split' }).click();
 
   const viewer = page.locator('app-diff-viewer');
-  const divider = viewer.getByRole('separator', { name: 'Verdeling tussen oud en nieuw' });
+  const divider = viewer.getByRole('separator', { name: 'Split between old and new' });
   const before = await divider.boundingBox();
 
   expect(before).not.toBeNull();

@@ -61,7 +61,7 @@ describe('BlamePage', () => {
     const root = await render();
 
     expect(backend.blame).toHaveBeenCalledWith(REPOSITORY.root, 'src/a.txt', '');
-    expect(root.querySelector('.toolbar__where')?.textContent).toBe('werkmap');
+    expect(root.querySelector('.toolbar__where')?.textContent).toBe('working tree');
 
     const rows = [...root.querySelectorAll('.row')];
 
@@ -69,7 +69,7 @@ describe('BlamePage', () => {
     expect(rows[0].querySelector('.who__author')?.textContent).toBe('Ann');
     expect(rows[1].querySelector('.row__who')?.textContent?.trim()).toBe('');
     expect(rows[2].querySelector('.who__author')?.textContent).toBe('Bob');
-    expect(rows[3].querySelector('.row__who')?.textContent?.trim()).toBe('Nog niet gecommit');
+    expect(rows[3].querySelector('.row__who')?.textContent?.trim()).toBe('Not committed yet');
     expect(root.querySelectorAll('.row__text')[2].textContent).toBe('drie');
   });
 
@@ -93,6 +93,6 @@ describe('BlamePage', () => {
 
     const fixture = TestBed.createComponent(BlamePage);
 
-    await vi.waitFor(() => expect((fixture.nativeElement as HTMLElement).querySelector('.message--error')?.textContent).toContain('binair bestand'));
+    await vi.waitFor(() => expect((fixture.nativeElement as HTMLElement).querySelector('.message--error')?.textContent).toContain('binary file'));
   });
 });

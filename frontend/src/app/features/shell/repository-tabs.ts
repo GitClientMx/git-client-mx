@@ -26,19 +26,19 @@ import { Icon } from '../../shared/ui/icon';
               class="repo-tab__name"
               [attr.aria-selected]="tab.root === activeRoot()"
               [disabled]="tab.root !== activeRoot() && locked()"
-              [title]="locked() && tab.root !== activeRoot() ? 'Wacht tot de synchronisatie of bewerking klaar is' : tab.root"
+              [title]="locked() && tab.root !== activeRoot() ? 'Wait until the sync or operation has finished' : tab.root"
               (click)="activate(tab)"
               (auxclick)="onAuxClick($event, tab)"
             >
               <app-icon name="repository" [size]="14" />
               {{ tab.name }}
             </button>
-            <button type="button" class="repo-tab__close" [attr.aria-label]="tab.name + ' sluiten'" [title]="tab.name + ' sluiten'" (click)="close(tab)">
+            <button type="button" class="repo-tab__close" [attr.aria-label]="'Close ' + tab.name" [title]="'Close ' + tab.name" (click)="close(tab)">
               <app-icon name="close" [size]="12" />
             </button>
           </div>
         }
-        <button type="button" class="repo-tabs__add" title="Nog een repository openen" aria-label="Nog een repository openen" [disabled]="locked()" (click)="openAnother()">
+        <button type="button" class="repo-tabs__add" title="Open another repository" aria-label="Open another repository" [disabled]="locked()" (click)="openAnother()">
           <app-icon name="plus" [size]="14" />
         </button>
       </div>

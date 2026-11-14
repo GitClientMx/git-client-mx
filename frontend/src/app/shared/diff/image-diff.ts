@@ -10,23 +10,23 @@ import { ImagePair } from '../../core/wails/backend';
   selector: 'app-image-diff',
   template: `
     @if (pair().tooLarge) {
-      <p class="images__message">Deze afbeelding is te groot om hier te tonen.</p>
+      <p class="images__message">This image is too large to show here.</p>
     } @else {
       <div class="images">
         <figure class="image">
-          <figcaption class="image__caption">Voor{{ size(before()) }}</figcaption>
+          <figcaption class="image__caption">Before{{ size(before()) }}</figcaption>
           @if (pair().before) {
-            <img class="image__picture" alt="De afbeelding voor de wijziging" [src]="pair().before" (load)="measure($event, before)" />
+            <img class="image__picture" alt="The image before the change" [src]="pair().before" (load)="measure($event, before)" />
           } @else {
-            <p class="images__message">Nieuw bestand</p>
+            <p class="images__message">New file</p>
           }
         </figure>
         <figure class="image">
-          <figcaption class="image__caption">Na{{ size(after()) }}</figcaption>
+          <figcaption class="image__caption">After{{ size(after()) }}</figcaption>
           @if (pair().after) {
-            <img class="image__picture" alt="De afbeelding na de wijziging" [src]="pair().after" (load)="measure($event, after)" />
+            <img class="image__picture" alt="The image after the change" [src]="pair().after" (load)="measure($event, after)" />
           } @else {
-            <p class="images__message">Verwijderd</p>
+            <p class="images__message">Deleted</p>
           }
         </figure>
       </div>

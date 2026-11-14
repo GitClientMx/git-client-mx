@@ -6,7 +6,7 @@ import { firstValueFrom } from 'rxjs';
 export interface ConfirmOptions {
   title: string;
   message: string;
-  /** Tekst van de knop die bevestigt, zoals "Weggooien". */
+  /** Tekst van de knop die bevestigt, zoals "Discard". */
   confirm: string;
   /** Rood maken: de actie is niet zomaar terug te draaien. */
   danger?: boolean;
@@ -23,7 +23,7 @@ export interface ConfirmOptions {
       <h2 id="confirm-title" class="confirm__title">{{ options.title }}</h2>
       <p id="confirm-message" class="confirm__message">{{ options.message }}</p>
       <div class="confirm__actions">
-        <button type="button" class="button" cdkFocusInitial (click)="ref.close(false)">Annuleren</button>
+        <button type="button" class="button" cdkFocusInitial (click)="ref.close(false)">Cancel</button>
         <button type="button" class="button button--primary" [class.button--danger]="options.danger" (click)="ref.close(true)">{{ options.confirm }}</button>
       </div>
     </div>

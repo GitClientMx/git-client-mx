@@ -220,7 +220,7 @@ func (s *StashService) Drop(ctx context.Context, root string, index int, hash st
 	if dropped.Hash == hash {
 		s.workspace.record(ctx, root, undoRecord{
 			Kind:    UndoDropStash,
-			Title:   "Stash \"" + stashLabel(dropped) + "\" weggegooid",
+			Title:   "Dropped stash \"" + stashLabel(dropped) + "\"",
 			Hash:    hash,
 			Message: stashSubject(dropped),
 		})
@@ -233,10 +233,10 @@ func (s *StashService) Drop(ctx context.Context, root string, index int, hash st
 func stashLabel(st git.Stash) string {
 	if st.Auto {
 		if st.Branch == "" {
-			return "Wijzigingen op een losse HEAD"
+			return "Changes on a detached HEAD"
 		}
 
-		return "Wijzigingen op " + st.Branch
+		return "Changes on " + st.Branch
 	}
 
 	return st.Message

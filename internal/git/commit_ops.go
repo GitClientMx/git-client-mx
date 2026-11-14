@@ -77,7 +77,7 @@ func (r *Runner) Reset(ctx context.Context, root string, mode ResetMode, hash st
 // StashCreate legt index en werkmap vast als stash-commit zonder hem in de lijst te zetten, en
 // geeft de hash; leeg als er niets te bewaren is.
 func (r *Runner) StashCreate(ctx context.Context, root string) (string, error) {
-	out, err := r.Run(ctx, root, "stash", "create", "voor een reset in Git Client MX")
+	out, err := r.Run(ctx, root, "stash", "create", "before a reset in Git Client MX")
 	if err != nil {
 		return "", err
 	}

@@ -1,28 +1,28 @@
 <div class="settings">
-  <h1 class="settings__title">Instellingen</h1>
+  <h1 class="settings__title">Settings</h1>
 
   <section class="section" aria-labelledby="assistant-title">
     <h2 id="assistant-title" class="section__title">Claude</h2>
     <p class="section__intro">
-      Loop je vast, dan zoekt Claude uit wat er aan de hand is in de repository die open is. Hij kijkt rond met git-commando's die alleen lezen,
-      stelt een plan voor en voert dat pas uit als jij het goedkeurt. Vlak daarvoor legt de app een herstelpunt vast. Pushen, niet-gevolgde
-      bestanden weggooien en een branch met eigen commits verwijderen vragen elke keer opnieuw.
+      If you get stuck, Claude finds out what is going on in the repository that is open. It looks around with read-only git commands,
+      proposes a plan and only carries it out once you approve it. Just before that, the app creates a restore point. Pushing, discarding
+      untracked files and deleting a branch with its own commits ask for confirmation every time.
     </p>
 
     @if (assistant.status(); as status) {
       <p class="state" [class]="status.hasKey ? 'state--ok' : 'state--muted'" aria-live="polite">
         @if (keySaved()) {
-          Sleutel gecontroleerd en opgeslagen.
+          Key checked and saved.
         } @else if (status.hasKey) {
-          Er is een sleutel gekoppeld.
+          A key is connected.
         } @else {
-          Nog geen sleutel.
+          No key yet.
         }
       </p>
 
       <form class="key" (submit)="saveKey($event)">
         <label class="key__label">
-          {{ status.hasKey ? 'Andere API-sleutel' : 'API-sleutel van Anthropic' }}
+          {{ status.hasKey ? 'New API key' : 'Anthropic API key' }}
           <input
             class="key__input mono"
             type="password"
@@ -35,10 +35,10 @@
           />
         </label>
         <button type="submit" class="button button--primary" [disabled]="keyBusy() || key().trim() === ''">
-          {{ keyBusy() ? 'Controleren…' : 'Opslaan' }}
+          {{ keyBusy() ? 'Checking…' : 'Save' }}
         </button>
         @if (status.hasKey) {
-          <button type="button" class="button" [disabled]="keyBusy()" (click)="removeKey()">Sleutel verwijderen</button>
+          <button type="button" class="button" [disabled]="keyBusy()" (click)="removeKey()">Delete key</button>
         }
       </form>
 
@@ -56,27 +56,27 @@
       }
 
       <p class="section__hint">
-        De sleutel staat versleuteld op deze computer en gaat alleen naar api.anthropic.com, samen met wat Claude over de repository leest.
-        Gesprekken kosten tokens op je eigen Anthropic-account. Een sleutel maak je op console.anthropic.com.
+        The key is stored encrypted on this computer and only goes to api.anthropic.com, together with what Claude reads about the repository.
+        Conversations cost tokens on your own Anthropic account. You can create a key at console.anthropic.com.
       </p>
     } @else {
-      <p class="state state--muted">Laden…</p>
+      <p class="state state--muted">Loading…</p>
     }
   </section>
 
   <section class="section" aria-labelledby="sync-title">
-    <h2 id="sync-title" class="section__title">Synchroniseren</h2>
+    <h2 id="sync-title" class="section__title">Sync</h2>
     <label class="key__label key__model">
-      Vanzelf ophalen
+      Fetch automatically
       <select class="key__select" (change)="onAutoFetch($event)">
         @for (minutes of fetchChoices; track minutes) {
-          <option [value]="minutes" [selected]="minutes === autoFetch.minutes()">{{ minutes === 0 ? 'Uit' : 'Elke ' + minutes + ' minuten' }}</option>
+          <option [value]="minutes" [selected]="minutes === autoFetch.minutes()">{{ minutes === 0 ? 'Off' : 'Every ' + minutes + ' minutes' }}</option>
         }
       </select>
     </label>
     <p class="section__hint">
-      Haalt op de achtergrond nieuwe commits van de remotes op, zodat je in de top bar ziet of je achterloopt. Je branches en werkmap veranderen
-      niet. Vraagt een remote om een wachtwoord, dan slaat de app het over en zegt de statusbalk dat; met de hand ophalen vraagt het wel.
+      Fetches new commits from the remotes in the background, so the top bar shows whether you are behind. Your branches and working tree do
+      not change. If a remote asks for a password, the app skips it and the status bar says so; a manual fetch does ask for it.
     </p>
   </section>
 
@@ -86,28 +86,28 @@
   </section>
 
   <section class="section" aria-labelledby="mcp-title">
-    <h2 id="mcp-title" class="section__title">MCP-endpoint voor Claude Code</h2>
+    <h2 id="mcp-title" class="section__title">MCP endpoint for Claude Code</h2>
     <p class="section__intro">
-      Met het MCP-endpoint leest Claude Code (of een andere MCP-client op deze computer) de repository die hier open is: status, diffs,
-      historie, branches en conflicten. Hij kan de app ook een bestand of commit laten tonen. Het endpoint luistert alleen op 127.0.0.1 en
-      vraagt een token.
+      With the MCP endpoint, Claude Code (or another MCP client on this computer) reads the repository that is open here: status, diffs,
+      history, branches and conflicts. It can also make the app show a file or commit. The endpoint only listens on 127.0.0.1 and requires
+      a token.
     </p>
 
     <p class="state" [class]="'state--' + state().tone" aria-live="polite">{{ state().text }}</p>
     @if (status()?.lastCall; as last) {
       <p class="section__hint">
-        Laatste aanroep: <span class="mono">{{ last.tool }}</span> door {{ last.client || 'een client zonder naam' }},
-        {{ last.at | date: 'd MMM HH:mm:ss' }}{{ last.failed ? ' (mislukt)' : '' }}
+        Last call: <span class="mono">{{ last.tool }}</span> by {{ last.client || 'an unnamed client' }},
+        {{ last.at | date: 'd MMM HH:mm:ss' }}{{ last.failed ? ' (failed)' : '' }}
       </p>
     }
 
     <form class="endpoint" (submit)="save($event)">
       <label class="endpoint__toggle">
         <input type="checkbox" [checked]="enabled()" [disabled]="busy()" (change)="onEnabled($event)" />
-        Endpoint aanzetten
+        Enable endpoint
       </label>
       <label class="endpoint__port">
-        Poort
+        Port
         <input
           class="endpoint__input mono"
           type="text"
@@ -118,34 +118,34 @@
           (input)="onPort($event)"
         />
       </label>
-      <button type="submit" class="button button--primary" [disabled]="busy() || !dirty() || !portValid()">Opslaan</button>
+      <button type="submit" class="button button--primary" [disabled]="busy() || !dirty() || !portValid()">Save</button>
       @if (!portValid()) {
-        <span class="endpoint__invalid">Kies een poort van 1024 tot en met 65535.</span>
+        <span class="endpoint__invalid">Choose a port from 1024 to 65535.</span>
       }
     </form>
 
-    <h3 class="section__subtitle">Een client instellen</h3>
+    <h3 class="section__subtitle">Set up a client</h3>
     @if (status()?.canCopy) {
       <div class="buttons">
-        <button type="button" class="button" [disabled]="busy()" (click)="copy('claudeCode')">Commando voor Claude Code kopiëren</button>
-        <button type="button" class="button" [disabled]="busy()" (click)="copy('claudeDesktop')">Configuratie voor Claude Desktop kopiëren</button>
-        <button type="button" class="button" [disabled]="busy()" (click)="renew()">Token vernieuwen</button>
+        <button type="button" class="button" [disabled]="busy()" (click)="copy('claudeCode')">Copy command for Claude Code</button>
+        <button type="button" class="button" [disabled]="busy()" (click)="copy('claudeDesktop')">Copy configuration for Claude Desktop</button>
+        <button type="button" class="button" [disabled]="busy()" (click)="renew()">Renew token</button>
       </div>
       <p class="section__hint" aria-live="polite">
         @if (copied(); as what) {
-          {{ what }} staat op het klembord, met het token. Na een minuut haalt de app het er weer af.
+          {{ what }} is on the clipboard, with the token. After a minute, the app removes it again.
         } @else {
-          Het token gaat alleen via het klembord, en niet in de klembordgeschiedenis of naar de cloud.
+          The token only goes through the clipboard, not into the clipboard history or to the cloud.
         }
       </p>
     } @else {
-      <p class="section__hint">In de servermodus kan de configuratie niet naar het klembord.</p>
+      <p class="section__hint">In server mode, the configuration cannot be copied to the clipboard.</p>
     }
 
-    <h3 class="section__subtitle">Acties</h3>
+    <h3 class="section__subtitle">Actions</h3>
     <p class="section__hint">
-      Standaard leest een client alleen. Zet hier aan wat hij mag vragen. Elke actie wacht daarna nog op jouw bevestiging in de app, en komt
-      in het auditlog.
+      By default, a client can only read. Turn on here what it may ask for. Each action then still waits for your confirmation in the app, and
+      is recorded in the audit log.
     </p>
     <ul class="actions">
       @for (action of actions; track action.key) {
@@ -165,19 +165,19 @@
       <p class="settings__error" role="alert">{{ message }}</p>
     }
 
-    <h3 class="section__subtitle">Auditlog</h3>
+    <h3 class="section__subtitle">Audit log</h3>
     @if (audit().length === 0) {
-      <p class="section__hint">Nog geen acties gevraagd.</p>
+      <p class="section__hint">No actions requested yet.</p>
     } @else {
       <div class="audit-scroll">
         <table class="audit">
           <thead>
             <tr>
-              <th scope="col">Tijd</th>
+              <th scope="col">Time</th>
               <th scope="col">Client</th>
-              <th scope="col">Actie</th>
+              <th scope="col">Action</th>
               <th scope="col">Repository</th>
-              <th scope="col">Uitkomst</th>
+              <th scope="col">Outcome</th>
             </tr>
           </thead>
           <tbody>
@@ -197,7 +197,7 @@
 
     @if (status(); as current) {
       <details class="tools">
-        <summary>De tools ({{ current.tools.length }})</summary>
+        <summary>Tools ({{ current.tools.length }})</summary>
         <p class="tools__list mono">{{ current.tools.join(', ') }}</p>
       </details>
     }

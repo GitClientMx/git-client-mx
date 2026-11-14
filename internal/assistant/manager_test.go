@@ -250,7 +250,7 @@ func TestChangesNeedAnApprovedPlan(t *testing.T) {
 	}
 
 	// Zonder plan: geweigerd, en git liep niet.
-	if refused := h.next(t, EventCommand).Command; refused.Refused != "Niet in het plan" {
+	if refused := h.next(t, EventCommand).Command; refused.Refused != "Not in the plan" {
 		t.Errorf("first command = %+v", refused)
 	}
 
@@ -270,7 +270,7 @@ func TestChangesNeedAnApprovedPlan(t *testing.T) {
 		t.Errorf("planned command = %+v", ran)
 	}
 	// Een stap van het plan loopt maar één keer.
-	if again := h.next(t, EventCommand).Command; again.Refused != "Niet in het plan" {
+	if again := h.next(t, EventCommand).Command; again.Refused != "Not in the plan" {
 		t.Errorf("repeated command = %+v", again)
 	}
 	h.next(t, EventDone)
@@ -311,7 +311,7 @@ func TestDangerousStepsAskAgain(t *testing.T) {
 	}
 	_ = h.manager.Decide(id, confirm.ID, false, "liever later")
 
-	if refused := h.next(t, EventCommand).Command; refused.Refused != "Geweigerd" {
+	if refused := h.next(t, EventCommand).Command; refused.Refused != "Declined" {
 		t.Errorf("command = %+v", refused)
 	}
 	h.next(t, EventDone)

@@ -48,7 +48,7 @@ describe('UndoStore', () => {
     expect(await store.undo(item('nieuw'))).toBe(true);
     expect(backend.undo).toHaveBeenCalledWith(REPOSITORY.root, 'nieuw');
     expect(store.offer()).toBeNull();
-    expect(store.notice()).toBe('Ongedaan gemaakt: Commit "nieuw".');
+    expect(store.notice()).toBe('Undone: Commit "nieuw".');
   });
 
   it('zegt waarom het niet meer kon', async () => {
@@ -56,11 +56,11 @@ describe('UndoStore', () => {
 
     expect(await store.undo(item('oud'))).toBe(false);
     expect(store.error()?.detail).toBe('file_changed');
-    expect(describeBlocked('file_changed')).toContain('veranderd');
+    expect(describeBlocked('file_changed')).toContain('changed');
   });
 
   it('legt per soort uit wat ongedaan maken doet', () => {
-    expect(describeUndo(item('x'))).toContain('gestaged');
-    expect(describeUndo(item('x', { kind: UndoKind.UndoDiscard }))).toContain('weggegooide inhoud');
+    expect(describeUndo(item('x'))).toContain('staged');
+    expect(describeUndo(item('x', { kind: UndoKind.UndoDiscard }))).toContain('discarded content');
   });
 });

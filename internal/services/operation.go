@@ -69,7 +69,7 @@ func (w *Workspace) operationState(ctx context.Context, root string, head git.He
 	case git.OperationCherryPick:
 		state.Theirs = shortHash(op.Incoming)
 	case git.OperationRevert:
-		state.Theirs = "revert van " + shortHash(op.Incoming)
+		state.Theirs = "revert of " + shortHash(op.Incoming)
 	}
 
 	return state, nil
@@ -125,7 +125,7 @@ func (s *OperationService) Merge(ctx context.Context, root, ref string, noFF boo
 
 	before, _ := s.workspace.git.Head(ctx, root)
 	err = s.workspace.conflictOr(ctx, root, s.workspace.git.Merge(ctx, root, ref, noFF))
-	s.workspace.afterOperation(ctx, root, UndoMerge, "\""+ref+"\" gemerged in "+headLabel(before), before, err)
+	s.workspace.afterOperation(ctx, root, UndoMerge, "Merged \""+ref+"\" into "+headLabel(before), before, err)
 
 	return err
 }
@@ -141,7 +141,7 @@ func (s *OperationService) Rebase(ctx context.Context, root, onto string) error 
 
 	before, _ := s.workspace.git.Head(ctx, root)
 	err = s.workspace.conflictOr(ctx, root, s.workspace.git.Rebase(ctx, root, onto))
-	s.workspace.afterOperation(ctx, root, UndoRebase, headLabel(before)+" opnieuw opgebouwd op \""+onto+"\"", before, err)
+	s.workspace.afterOperation(ctx, root, UndoRebase, "Rebased "+headLabel(before)+" onto \""+onto+"\"", before, err)
 
 	return err
 }

@@ -38,7 +38,7 @@ export class StashDetails {
 
     return error === null ? null : describeError(error);
   });
-  protected readonly diffLabel = computed(() => (this.store.selectedFile()?.untracked ? 'Niet gevolgd' : 'Stash'));
+  protected readonly diffLabel = computed(() => (this.store.selectedFile()?.untracked ? 'Untracked' : 'Stash'));
 
   protected badge(file: StashFile): FileBadge {
 
@@ -66,9 +66,9 @@ export class StashDetails {
 
     const count = this.store.files()?.length ?? 0;
     const ok = await confirm(this.dialog, {
-      title: 'Stash weggooien?',
-      message: `"${this.title()}" gaat weg, met ${count === 1 ? 'het bestand' : `de ${count} bestanden`} erin. Dat is niet ongedaan te maken.`,
-      confirm: 'Weggooien',
+      title: 'Drop stash?',
+      message: `"${this.title()}" is deleted, along with ${count === 1 ? 'the file' : `the ${count} files`} in it. This can't be undone.`,
+      confirm: 'Drop',
       danger: true,
     });
 

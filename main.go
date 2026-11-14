@@ -138,7 +138,7 @@ func main() {
 
 	app = application.New(application.Options{
 		Name:        "Git Client MX",
-		Description: "Desktop-GUI voor git",
+		Description: "Desktop GUI for Git",
 		Services: []application.Service{
 			application.NewService(services.NewSystemService(runner)),
 			application.NewService(services.NewRepositoryService(workspace, store, watcher)),

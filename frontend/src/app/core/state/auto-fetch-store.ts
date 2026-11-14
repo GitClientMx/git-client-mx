@@ -41,13 +41,13 @@ export class AutoFetchStore {
   /** Een korte regel voor de statusbalk; leeg als er niets te melden is. */
   readonly status = computed(() => {
     if (this.error() !== null) {
-      return 'Vanzelf ophalen mislukt';
+      return 'Automatic fetch failed';
     }
 
     const last = this.lastFetch();
 
     if (last !== null) {
-      return `Opgehaald om ${last.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}`;
+      return `Fetched at ${last.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
     }
 
     return '';

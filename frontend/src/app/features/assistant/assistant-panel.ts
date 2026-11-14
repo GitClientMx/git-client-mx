@@ -9,7 +9,7 @@ import { Icon } from '../../shared/ui/icon';
 import { ConversationItem } from './conversation-item';
 
 /** Vragen om mee te beginnen, als het gesprek nog leeg is. */
-const SUGGESTIONS = ['Wat is de stand van deze repository?', 'Waarom lukt mijn merge of rebase niet?', 'Ruim mijn lokale wijzigingen netjes op.'];
+const SUGGESTIONS = ['What is the state of this repository?', 'Why does my merge or rebase not work?', 'Tidy up my local changes.'];
 
 /** Binnen zoveel pixels van de onderkant blijft het gesprek meescrollen met nieuwe regels. */
 const STICK_DISTANCE = 48;

@@ -55,13 +55,13 @@ describe('SyncBar', () => {
     const root = await render();
 
     button(root, 'Pull').click();
-    await vi.waitFor(() => expect(document.body.textContent).toContain('uit elkaar gelopen'));
-    expect(document.body.textContent).toContain('Jij hebt 1 eigen commit, de remote 2 nieuwe.');
+    await vi.waitFor(() => expect(document.body.textContent).toContain('have diverged'));
+    expect(document.body.textContent).toContain('You have 1 local commit; the remote has 2 new commits.');
 
-    button(document.body, 'Rebasen').click();
+    button(document.body, 'Rebase').click();
 
     await vi.waitFor(() => expect(backend.pull).toHaveBeenLastCalledWith(ROOT, PullStrategy.PullRebase, false));
-    await vi.waitFor(() => expect(root.textContent).toContain('Bijgewerkt'));
+    await vi.waitFor(() => expect(root.textContent).toContain('Updated'));
   });
 
   it('meldt een geweigerde push kort, met de melding in de foutbalk', async () => {
@@ -71,23 +71,23 @@ describe('SyncBar', () => {
 
     button(root, 'Push').click();
 
-    await vi.waitFor(() => expect(root.querySelector('.sync__failed')?.textContent).toBe('Mislukt'));
+    await vi.waitFor(() => expect(root.querySelector('.sync__failed')?.textContent).toBe('Failed'));
     await banner.whenStable();
 
     const element = banner.nativeElement as HTMLElement;
 
-    expect(element.textContent).toContain('Doe eerst een pull');
+    expect(element.textContent).toContain('Pull first');
     expect(element.querySelector('.sync-error__detail')?.textContent).toBe('rejected: main -> main (fetch first)');
 
-    button(element, 'Sluiten').click();
+    button(element, 'Close').click();
     await vi.waitFor(() => expect(element.querySelector('.sync-error')).toBeNull());
     expect(root.querySelector('.sync__failed')).toBeNull();
   });
 
   it('heeft een korte melding per uitkomst', () => {
-    expect(resultText({ operation: SyncOperation.SyncFetch, outcome: 'done' })).toBe('Opgehaald');
-    expect(resultText({ operation: SyncOperation.SyncPush, outcome: 'done' })).toBe('Gepusht');
-    expect(resultText({ operation: SyncOperation.SyncPull, outcome: PullOutcome.PullUpToDate })).toBe('Al bij');
-    expect(resultText({ operation: SyncOperation.SyncPull, outcome: PullOutcome.PullMerged })).toBe('Gemerged');
+    expect(resultText({ operation: SyncOperation.SyncFetch, outcome: 'done' })).toBe('Fetched');
+    expect(resultText({ operation: SyncOperation.SyncPush, outcome: 'done' })).toBe('Pushed');
+    expect(resultText({ operation: SyncOperation.SyncPull, outcome: PullOutcome.PullUpToDate })).toBe('Up to date');
+    expect(resultText({ operation: SyncOperation.SyncPull, outcome: PullOutcome.PullMerged })).toBe('Merged');
   });
 });

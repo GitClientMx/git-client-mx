@@ -1,15 +1,15 @@
-<div class="toolbar" role="search" aria-label="Commits zoeken">
-  <button type="button" class="button button--small" [attr.aria-pressed]="store.query().all" (click)="toggleAll()" title="Alle branches, remotes en tags, of alleen de huidige branch">
-    Alle branches
+<div class="toolbar" role="search" aria-label="Search commits">
+  <button type="button" class="button button--small" [attr.aria-pressed]="store.query().all" (click)="toggleAll()" title="All branches, remotes and tags, or only the current branch">
+    All branches
   </button>
-  <input class="toolbar__input" type="search" placeholder="Zoeken in berichten" aria-label="Zoeken in commitberichten" [value]="store.query().text" (input)="onSearch('text', $event)" />
-  <input class="toolbar__input" type="search" placeholder="Auteur" aria-label="Filteren op auteur" [value]="store.query().author" (input)="onSearch('author', $event)" />
-  <input class="toolbar__input" type="search" placeholder="Pad, bijv. src/app" aria-label="Filteren op pad" [value]="store.query().path" (input)="onSearch('path', $event)" />
+  <input class="toolbar__input" type="search" placeholder="Search messages" aria-label="Search commit messages" [value]="store.query().text" (input)="onSearch('text', $event)" />
+  <input class="toolbar__input" type="search" placeholder="Author" aria-label="Filter by author" [value]="store.query().author" (input)="onSearch('author', $event)" />
+  <input class="toolbar__input" type="search" placeholder="Path, e.g. src/app" aria-label="Filter by path" [value]="store.query().path" (input)="onSearch('path', $event)" />
   <span class="toolbar__status" aria-live="polite">
     @if (store.loading()) {
-      Laden…
+      Loading…
     } @else if (store.filtered()) {
-      Gefilterd: {{ store.entries().length }}{{ store.hasMore() ? '+' : '' }} commits, zonder graph
+      Filtered: {{ store.entries().length }}{{ store.hasMore() ? '+' : '' }} commits, no graph
     } @else {
       {{ store.entries().length }}{{ store.hasMore() ? '+' : '' }} commits
     }
@@ -27,7 +27,7 @@
       <div class="button-row">
         <app-stash-retry [error]="actionError()" />
         <app-ask-claude [error]="actionError()" />
-        <button type="button" class="button button--small" (click)="dismissActionError()">Sluiten</button>
+        <button type="button" class="button button--small" (click)="dismissActionError()">Close</button>
       </div>
     </div>
   }
@@ -42,7 +42,7 @@
       }
     </div>
   } @else if (store.entries().length === 0 && !store.loading()) {
-    <p class="message">{{ store.filtered() ? 'Geen commits gevonden.' : 'Deze branch heeft nog geen commits.' }}</p>
+    <p class="message">{{ store.filtered() ? 'No commits found.' : 'This branch has no commits yet.' }}</p>
   } @else {
     <app-commit-list
       [entries]="store.entries()"
@@ -56,7 +56,7 @@
   }
 </section>
 
-<div appSplitter class="splitter" orientation="horizontal" [(size)]="listHeight" [min]="120" [max]="900" aria-label="Hoogte van de commitlijst"></div>
+<div appSplitter class="splitter" orientation="horizontal" [(size)]="listHeight" [min]="120" [max]="900" aria-label="Height of the commit list"></div>
 
 <div class="details">
   @if (store.details(); as details) {
@@ -68,11 +68,11 @@
       (selectFile)="store.selectFile($event)"
       (selectCommit)="select($event)"
     />
-    <div appSplitter class="splitter" [(size)]="detailsWidth" [min]="260" [max]="760" aria-label="Breedte van de commitdetails"></div>
+    <div appSplitter class="splitter" [(size)]="detailsWidth" [min]="260" [max]="760" aria-label="Width of the commit details"></div>
     <app-diff-panel
       class="details__diff"
       storageKey="history-diff-mode"
-      emptyMessage="Deze commit wijzigt geen bestanden."
+      emptyMessage="This commit doesn't change any files."
       [path]="store.selectedFile()?.path ?? null"
       [origPath]="store.selectedFile()?.origPath ?? ''"
       [label]="diffLabel()"
@@ -83,11 +83,11 @@
     >
       @if (store.selectedFile(); as file) {
         <span diffActions class="button-row">
-          <button type="button" class="button button--small" title="Alle commits die dit bestand veranderden" (click)="navigation.showHistory(file.path)">Historie</button>
+          <button type="button" class="button button--small" title="All commits that changed this file" (click)="navigation.showHistory(file.path)">History</button>
           <button
             type="button"
             class="button button--small"
-            title="Per regel wie hem het laatst veranderde, op deze commit"
+            title="Who last changed each line, as of this commit"
             [disabled]="!canBlameFile()"
             (click)="navigation.showBlame(file.path, store.selected() ?? '')"
           >
@@ -99,7 +99,7 @@
   } @else if (detailsErrorMessage(); as message) {
     <p class="message message--error">{{ message }}</p>
   } @else {
-    <p class="message">{{ store.selected() ? 'Laden…' : 'Kies een commit om de details te zien.' }}</p>
+    <p class="message">{{ store.selected() ? 'Loading…' : 'Select a commit to see its details.' }}</p>
   }
 </div>
 
@@ -107,24 +107,24 @@
   @if (menuCommit(); as c) {
     <div class="menu" cdkMenu>
       <div class="menu__heading" aria-hidden="true">Commit {{ c.hash.slice(0, 7) }}</div>
-      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy()" (cdkMenuItemTriggered)="createBranch(c)">Branch hier maken…</button>
-      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy()" (cdkMenuItemTriggered)="createTag(c)">Tag hier maken…</button>
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy()" (cdkMenuItemTriggered)="createBranch(c)">Create branch here…</button>
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy()" (cdkMenuItemTriggered)="createTag(c)">Create tag here…</button>
       <div class="menu__separator" role="separator"></div>
       <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy() || isMerge(c) || isHead(c)" (cdkMenuItemTriggered)="cherryPick(c)">
-        <span>Cherry-pick naar {{ branchLabel() }}</span>
-        <span class="menu__hint">Deze wijzigingen als nieuwe commit erbij</span>
+        <span>Cherry-pick onto {{ branchLabel() }}</span>
+        <span class="menu__hint">Add these changes as a new commit</span>
       </button>
       <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy() || isMerge(c)" (cdkMenuItemTriggered)="revert(c)">
         <span>Revert</span>
-        <span class="menu__hint">Een nieuwe commit die deze terugdraait</span>
+        <span class="menu__hint">A new commit that undoes this one</span>
       </button>
       <div class="menu__separator" role="separator"></div>
-      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy() || isHead(c)" (cdkMenuItemTriggered)="checkout(c)">Checkout (losse HEAD)…</button>
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy() || isHead(c)" (cdkMenuItemTriggered)="checkout(c)">Check out (detached HEAD)…</button>
       <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy() || isHead(c)" (cdkMenuItemTriggered)="reset(c)">
-        {{ branchLabel() }} resetten naar deze commit…
+        Reset {{ branchLabel() }} to this commit…
       </button>
       <div class="menu__separator" role="separator"></div>
-      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyHash(c)">Hash kopiëren</button>
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyHash(c)">Copy hash</button>
     </div>
   }
 </ng-template>

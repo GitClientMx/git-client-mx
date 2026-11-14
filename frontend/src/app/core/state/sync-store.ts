@@ -71,7 +71,7 @@ export class SyncStore {
     }
 
     if (!ok && this.errorState()?.code === 'local_changes') {
-      this.stash.offer('de pull', async () => {
+      this.stash.offer('the pull', async () => {
         if ((await this.pull(strategy, remember)) === 'ok') {
           return 'done';
         }

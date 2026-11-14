@@ -6,11 +6,11 @@ import type { Head } from '../core/wails/backend';
 export function headLabel(head: Head): string {
 
   if (head.detached) {
-    return `losgekoppeld op ${head.commit.slice(0, 7)}`;
+    return `detached at ${head.commit.slice(0, 7)}`;
   }
 
   if (head.unborn) {
-    return `${head.branch} (nog geen commits)`;
+    return `${head.branch} (no commits yet)`;
   }
 
   return head.branch;

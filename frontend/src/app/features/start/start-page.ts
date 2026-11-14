@@ -34,7 +34,7 @@ export class StartPage {
     const info = this.system.gitInfo();
 
     if (info !== null && !info.supported) {
-      return `Git ${info.version} is te oud; deze app heeft minstens ${info.minimum} nodig.`;
+      return `Git ${info.version} is too old; this app needs at least ${info.minimum}.`;
     }
 
     return null;

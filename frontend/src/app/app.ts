@@ -30,7 +30,7 @@ import { openUpdateDialog } from './features/update/update-dialog';
 import { Icon, IconName } from './shared/ui/icon';
 import { Splitter } from './shared/ui/splitter';
 
-const THEME_LABELS: Record<Theme, string> = { system: 'Systeem', light: 'Licht', dark: 'Donker' };
+const THEME_LABELS: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' };
 const THEME_ICONS: Record<Theme, IconName> = { system: 'theme-system', light: 'theme-light', dark: 'theme-dark' };
 
 /**
@@ -63,12 +63,12 @@ export class App {
 
   /** De weergaven, met bij Wijzigingen het aantal gewijzigde bestanden. */
   protected readonly views = computed<{ path: string; label: string; icon: IconName; count: number }[]>(() => [
-    { path: '/changes', label: 'Wijzigingen', icon: 'changes', count: this.changes.status()?.files.length ?? 0 },
-    { path: '/history', label: 'Historie', icon: 'history', count: 0 },
+    { path: '/changes', label: 'Changes', icon: 'changes', count: this.changes.status()?.files.length ?? 0 },
+    { path: '/history', label: 'History', icon: 'history', count: 0 },
     { path: '/branches', label: 'Branches', icon: 'branch', count: 0 },
     { path: '/stashes', label: 'Stashes', icon: 'stash', count: this.stashes.stashes().length },
   ]);
-  protected readonly themeLabel = computed(() => `Thema: ${THEME_LABELS[this.theme.theme()]}. Klik om te wisselen.`);
+  protected readonly themeLabel = computed(() => `Theme: ${THEME_LABELS[this.theme.theme()]}. Click to switch.`);
   protected readonly themeIcon = computed(() => THEME_ICONS[this.theme.theme()]);
 
   constructor() {

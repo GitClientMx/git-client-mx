@@ -48,11 +48,11 @@ export class ConversationItem {
     }
 
     const ok = await confirm(this.dialog, {
-      title: 'Terug naar het herstelpunt?',
+      title: 'Go back to the restore point?',
       message:
-        'De branches, HEAD, de index en de werkmap gaan terug naar hoe ze waren voordat Claude iets veranderde. Een lopende merge of rebase wordt ' +
-        'afgebroken. Wat al naar een remote gepusht is, blijft daar staan.',
-      confirm: 'Terugdraaien',
+        'The branches, HEAD, the index and the working tree go back to how they were before Claude changed anything. A merge or rebase in progress is ' +
+        'aborted. Anything already pushed to a remote stays there.',
+      confirm: 'Restore',
       danger: true,
     });
 

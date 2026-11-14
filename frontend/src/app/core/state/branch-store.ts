@@ -97,7 +97,7 @@ export class BranchStore {
   /** Wisselt naar een lokale branch. */
   switchTo(name: string): Promise<boolean> {
 
-    return this.act((root) => this.backend.switchBranch(root, name), `wisselen naar ${name}`);
+    return this.act((root) => this.backend.switchBranch(root, name), `switching to ${name}`);
   }
 
   /** Wisselt naar een remote branch, via een lokale branch die hem volgt. */
@@ -105,19 +105,19 @@ export class BranchStore {
 
     return this.act(async (root) => {
       await this.backend.checkoutRemote(root, remoteBranch);
-    }, `wisselen naar ${remoteBranch}`);
+    }, `switching to ${remoteBranch}`);
   }
 
   /** Maakt een branch op startPoint (leeg is HEAD) en wisselt er met checkout naartoe. */
   create(name: string, startPoint: string, checkout: boolean): Promise<boolean> {
 
-    return this.act((root) => this.backend.createBranch(root, name, startPoint, checkout), checkout ? `wisselen naar ${name}` : undefined);
+    return this.act((root) => this.backend.createBranch(root, name, startPoint, checkout), checkout ? `switching to ${name}` : undefined);
   }
 
   /** Zet HEAD los op een commit. */
   checkoutCommit(hash: string): Promise<boolean> {
 
-    return this.act((root) => this.backend.checkoutCommit(root, hash), `de checkout van ${hash.slice(0, 7)}`);
+    return this.act((root) => this.backend.checkoutCommit(root, hash), `the checkout of ${hash.slice(0, 7)}`);
   }
 
   /** Zet de huidige branch op een commit. */

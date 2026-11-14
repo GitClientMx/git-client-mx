@@ -54,25 +54,25 @@ export class OperationStore {
   /** Merget een branch, remote branch of tag in de huidige branch. */
   merge(ref: string, noFF: boolean): Promise<OperationOutcome> {
 
-    return this.act((root) => this.backend.merge(root, ref, noFF), `de merge van ${ref}`);
+    return this.act((root) => this.backend.merge(root, ref, noFF), `the merge of ${ref}`);
   }
 
   /** Bouwt de huidige branch opnieuw op bovenop een branch, remote branch of tag. */
   rebase(onto: string): Promise<OperationOutcome> {
 
-    return this.act((root) => this.backend.rebase(root, onto), `de rebase op ${onto}`);
+    return this.act((root) => this.backend.rebase(root, onto), `the rebase onto ${onto}`);
   }
 
   /** Past een commit toe op de huidige branch. */
   cherryPick(hash: string): Promise<OperationOutcome> {
 
-    return this.act((root) => this.backend.cherryPick(root, hash), `de cherry-pick van ${hash.slice(0, 7)}`);
+    return this.act((root) => this.backend.cherryPick(root, hash), `the cherry-pick of ${hash.slice(0, 7)}`);
   }
 
   /** Maakt een commit die een commit terugdraait. */
   revert(hash: string): Promise<OperationOutcome> {
 
-    return this.act((root) => this.backend.revert(root, hash), `de revert van ${hash.slice(0, 7)}`);
+    return this.act((root) => this.backend.revert(root, hash), `the revert of ${hash.slice(0, 7)}`);
   }
 
   /** Zet de lopende bewerking voort (bij een merge: afronden). */

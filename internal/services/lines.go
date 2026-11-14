@@ -89,7 +89,7 @@ func (s *ChangesService) DiscardLines(ctx context.Context, root, path string, se
 	}
 	if snapErr == nil {
 		s.workspace.afterSnapshot(ctx, root, files)
-		s.workspace.record(ctx, root, undoRecord{Kind: UndoDiscard, Title: "Regels weggegooid in \"" + path + "\"", Files: files})
+		s.workspace.record(ctx, root, undoRecord{Kind: UndoDiscard, Title: "Discarded lines in \"" + path + "\"", Files: files})
 	}
 
 	return nil

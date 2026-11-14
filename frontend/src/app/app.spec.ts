@@ -61,7 +61,7 @@ describe('App', () => {
     const root = await render();
 
     expect(root.querySelector('.statusbar')?.textContent).toContain('git 2.54.0.windows.1');
-    expect(trigger(root, 'Repository').textContent).toContain('Geen repository');
+    expect(trigger(root, 'Repository').textContent).toContain('No repository');
     expect(trigger(root, 'Repository').disabled).toBe(false);
     expect(root.querySelector('.tabs')).toBeNull();
     expect(root.querySelector('app-branch-menu')).toBeNull();
@@ -72,7 +72,7 @@ describe('App', () => {
 
     const root = await render();
 
-    expect(root.querySelector('.statusbar')?.textContent).toContain('git niet gevonden');
+    expect(root.querySelector('.statusbar')?.textContent).toContain('git not found');
     expect(trigger(root, 'Repository').disabled).toBe(true);
   });
 
@@ -82,7 +82,7 @@ describe('App', () => {
     const root = await renderOpen();
     const tabs = (): (string | undefined)[] => [...root.querySelectorAll('.tabs__link')].map((a) => a.textContent?.trim().replace(/\s+/g, ' '));
 
-    await vi.waitFor(() => expect(tabs()).toEqual(['Wijzigingen 2', 'Historie', 'Branches', 'Stashes 1']));
+    await vi.waitFor(() => expect(tabs()).toEqual(['Changes 2', 'History', 'Branches', 'Stashes 1']));
     expect(trigger(root, 'Repository').textContent).toContain('demo');
     expect(trigger(root, 'Branch').textContent).toContain('main');
   });
@@ -96,8 +96,8 @@ describe('App', () => {
 
     trigger(root, 'Repository').click();
     await vi.waitFor(() => expect(button(document, 'ander')).toBeDefined());
-    expect(button(document, 'Repository openen')).toBeDefined();
-    expect(button(document, 'weg')?.textContent).toContain('Map niet gevonden');
+    expect(button(document, 'Open repository')).toBeDefined();
+    expect(button(document, 'weg')?.textContent).toContain('Folder not found');
     expect(button(document, 'weg')?.hasAttribute('disabled')).toBe(true);
     button(document, 'ander')?.click();
 
@@ -130,12 +130,12 @@ describe('App', () => {
 
   it('wisselt het thema met de knop in de top bar', async () => {
     const root = await render();
-    const theme = root.querySelector<HTMLButtonElement>('.topbar button[aria-label^="Thema"]');
+    const theme = root.querySelector<HTMLButtonElement>('.topbar button[aria-label^="Theme"]');
     const before = theme?.getAttribute('aria-label');
 
     theme?.click();
     await vi.waitFor(() => expect(theme?.getAttribute('aria-label')).not.toBe(before));
-    expect(theme?.getAttribute('aria-label')).toMatch(/^Thema: /);
+    expect(theme?.getAttribute('aria-label')).toMatch(/^Theme: /);
   });
   it('opent en sluit het paneel van Claude met de knop in de top bar', async () => {
     const root = await render();
@@ -155,13 +155,13 @@ describe('App', () => {
     const root = await renderOpen();
 
     await TestBed.inject(SyncStore).push();
-    await vi.waitFor(() => expect(button(root, 'Laat Claude dit oplossen')).toBeDefined());
-    button(root, 'Laat Claude dit oplossen')?.click();
+    await vi.waitFor(() => expect(button(root, 'Let Claude fix this')).toBeDefined());
+    button(root, 'Let Claude fix this')?.click();
 
     await vi.waitFor(() =>
       expect(backend.startAssistant).toHaveBeenCalledWith(REPOSITORY.root, { title: describeError(new AppError('push_rejected', '')), code: 'push_rejected', detail: 'rejected: fetch first' }),
     );
-    expect(backend.askAssistant).toHaveBeenCalledWith('gesprek-1', expect.stringContaining('Zoek uit wat er aan de hand is'));
+    expect(backend.askAssistant).toHaveBeenCalledWith('gesprek-1', expect.stringContaining('Find out what is going on'));
     await vi.waitFor(() => expect(root.querySelector('app-assistant-panel .question')).not.toBeNull());
   });
   it('biedt aan een nieuwe actie ongedaan te maken, en heeft een menu met de laatste acties', async () => {
@@ -172,16 +172,16 @@ describe('App', () => {
     backend.emitRepositoryChanged(REPOSITORY.root);
 
     await vi.waitFor(() => expect(root.querySelector('app-undo-bar')?.textContent).toContain('Commit "Eerste".'));
-    button(root.querySelector('app-undo-bar') as HTMLElement, 'Ongedaan maken')?.click();
+    button(root.querySelector('app-undo-bar') as HTMLElement, 'Undo')?.click();
     await vi.waitFor(() => expect(backend.undo).toHaveBeenCalledWith(REPOSITORY.root, 'c1'));
-    await vi.waitFor(() => expect(root.querySelector('app-undo-bar')?.textContent).toContain('Ongedaan gemaakt: Commit "Eerste".'));
+    await vi.waitFor(() => expect(root.querySelector('app-undo-bar')?.textContent).toContain('Undone: Commit "Eerste".'));
 
-    root.querySelector<HTMLButtonElement>('.topbar button[aria-label="Ongedaan maken"]')?.click();
+    root.querySelector<HTMLButtonElement>('.topbar button[aria-label="Undo"]')?.click();
     await vi.waitFor(() => expect(document.querySelectorAll('.cdk-overlay-container .menu__item')).toHaveLength(2));
 
     const older = [...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container .menu__item')][1];
 
     expect(older.disabled).toBe(true);
-    expect(older.textContent).toContain('andere commit gemaakt');
+    expect(older.textContent).toContain('another commit was made');
   });
 });

@@ -6,7 +6,7 @@
   aria-haspopup="dialog"
   [attr.aria-expanded]="open()"
   [disabled]="disabled()"
-  [title]="disabled() ? 'Wisselen kan niet tijdens een merge of rebase, of zonder commits' : 'Branch wisselen'"
+  [title]="disabled() ? 'You cannot switch during a merge or rebase, or without commits' : 'Switch branch'"
   (click)="toggle()"
 >
   <app-icon class="trigger__icon" name="branch" />
@@ -26,14 +26,14 @@
   (detach)="close()"
   (overlayOutsideClick)="close()"
 >
-  <div class="menu branch-panel" role="dialog" aria-label="Branch wisselen">
+  <div class="menu branch-panel" role="dialog" aria-label="Switch branch">
     <input
       #search
       class="branch-panel__search"
       type="text"
       role="combobox"
-      placeholder="Branch zoeken"
-      aria-label="Branch zoeken"
+      placeholder="Search branches"
+      aria-label="Search branches"
       aria-autocomplete="list"
       aria-controls="branch-options"
       [attr.aria-expanded]="true"
@@ -43,7 +43,7 @@
       (keydown)="onKeydown($event)"
     />
 
-    <ul id="branch-options" class="branch-panel__list" role="listbox" aria-label="Lokale branches">
+    <ul id="branch-options" class="branch-panel__list" role="listbox" aria-label="Local branches">
       @for (branch of branches(); track branch.name; let i = $index) {
         <li
           class="menu__item branch-panel__option"
@@ -51,7 +51,7 @@
           [id]="optionId(i)"
           [class.is-active]="i === active()"
           [attr.aria-selected]="i === active()"
-          [attr.aria-label]="branch.current ? branch.name + ', huidige branch' : branch.name"
+          [attr.aria-label]="branch.current ? branch.name + ', current branch' : branch.name"
           tabindex="-1"
           (click)="switchTo(branch)"
           (keydown.enter)="switchTo(branch)"
@@ -66,7 +66,7 @@
           }
         </li>
       } @empty {
-        <li class="branch-panel__empty">{{ store.loaded() ? 'Geen branch met deze naam.' : 'Laden…' }}</li>
+        <li class="branch-panel__empty">{{ store.loaded() ? 'No branch with this name.' : 'Loading…' }}</li>
       }
     </ul>
 
@@ -85,8 +85,8 @@
 
     <div class="menu__separator" role="separator"></div>
     <div class="branch-panel__footer">
-      <button type="button" class="button button--small" [disabled]="store.busy()" (click)="create()">Nieuwe branch…</button>
-      <a class="button button--small" routerLink="/branches" (click)="close()">Alle branches</a>
+      <button type="button" class="button button--small" [disabled]="store.busy()" (click)="create()">New branch…</button>
+      <a class="button button--small" routerLink="/branches" (click)="close()">All branches</a>
     </div>
   </div>
 </ng-template>

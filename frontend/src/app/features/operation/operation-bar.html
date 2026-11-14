@@ -1,5 +1,5 @@
 @if (texts(); as t) {
-  <section class="operation" [class.operation--resolved]="store.conflicts() === 0" aria-label="Lopende bewerking">
+  <section class="operation" [class.operation--resolved]="store.conflicts() === 0" aria-label="Operation in progress">
     <div class="operation__text">
       <strong class="operation__title">{{ t.title }}</strong>
       @if (t.detail) {
@@ -9,29 +9,29 @@
 
     <span class="operation__state" aria-live="polite">
       @if (store.conflicts() === 0) {
-        Geen conflicten meer
+        No conflicts left
       } @else if (store.conflicts() === 1) {
-        1 bestand met een conflict
+        1 file with a conflict
       } @else {
-        {{ store.conflicts() }} bestanden met een conflict
+        {{ store.conflicts() }} files with conflicts
       }
     </span>
 
     <div class="operation__actions">
       @if (showConflictsLink()) {
-        <a class="button button--small" routerLink="/changes">Conflicten oplossen</a>
+        <a class="button button--small" routerLink="/changes">Resolve conflicts</a>
       }
       @if (supported()) {
         <button type="button" class="button button--small button--primary" [disabled]="store.busy() || store.conflicts() > 0" (click)="continue()">
           {{ continueLabel() }}
         </button>
         @if (canSkip()) {
-          <button type="button" class="button button--small" [disabled]="store.busy()" (click)="skip()">Overslaan</button>
+          <button type="button" class="button button--small" [disabled]="store.busy()" (click)="skip()">Skip</button>
         }
-        <button type="button" class="button button--small" [disabled]="store.busy()" (click)="abort()">Afbreken</button>
+        <button type="button" class="button button--small" [disabled]="store.busy()" (click)="abort()">Abort</button>
       }
       @if (!errorMessage()) {
-        <app-ask-claude [trouble]="trouble()" label="Hulp van Claude" [question]="operationQuestion" />
+        <app-ask-claude [trouble]="trouble()" label="Get help from Claude" [question]="operationQuestion" />
       }
     </div>
 
@@ -43,7 +43,7 @@
         }
         <div class="button-row">
           <app-ask-claude [error]="store.error()" />
-          <button type="button" class="button button--small" (click)="store.dismissError()">Sluiten</button>
+          <button type="button" class="button button--small" (click)="store.dismissError()">Close</button>
         </div>
       </div>
     }

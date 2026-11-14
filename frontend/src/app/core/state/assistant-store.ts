@@ -39,16 +39,16 @@ export interface Usage {
 }
 
 const PROBLEMS: Record<string, string> = {
-  badKey: 'Anthropic accepteert de sleutel niet (meer). Kijk hem na bij Instellingen.',
-  forbidden: 'Deze sleutel mag dit model niet gebruiken. Kies een ander model bij Instellingen.',
-  notFound: 'Dit model is niet beschikbaar voor deze sleutel. Kies een ander model bij Instellingen.',
-  rateLimit: 'De limiet van je Anthropic-account is (even) bereikt. Probeer het zo opnieuw.',
-  overloaded: 'Claude is even overbelast. Probeer het zo opnieuw.',
-  offline: 'Geen verbinding met api.anthropic.com.',
-  refused: 'Claude wilde hier niet op antwoorden.',
-  tooLong: 'Het antwoord werd te lang en is afgebroken; er is niets uitgevoerd. Stel een kleinere vraag.',
-  rounds: 'Claude had te veel stappen nodig en is gestopt. Vraag hem verder te gaan waar hij bleef.',
-  api: 'De API van Anthropic gaf een fout.',
+  badKey: 'Anthropic does not accept the key (anymore). Check it in Settings.',
+  forbidden: 'This key is not allowed to use this model. Choose another model in Settings.',
+  notFound: 'This model is not available for this key. Choose another model in Settings.',
+  rateLimit: 'Your Anthropic account has reached its limit (for now). Try again in a moment.',
+  overloaded: 'Claude is overloaded right now. Try again in a moment.',
+  offline: 'No connection to api.anthropic.com.',
+  refused: 'Claude declined to answer this.',
+  tooLong: 'The answer got too long and was cut off; nothing was run. Ask a smaller question.',
+  rounds: 'Claude needed too many steps and stopped. Ask it to continue where it left off.',
+  api: 'The Anthropic API returned an error.',
 };
 
 const WIDTH_KEY = 'git-client-mx.assistant.width';

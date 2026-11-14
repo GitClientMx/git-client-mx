@@ -23,26 +23,26 @@ interface PullContext {
   selector: 'app-pull-strategy-dialog',
   template: `
     <div class="choice">
-      <h2 id="pull-title" class="choice__title">Je branch en de remote zijn uit elkaar gelopen</h2>
+      <h2 id="pull-title" class="choice__title">Your branch and the remote have diverged</h2>
       <p id="pull-message" class="choice__message">
         @if (context.ahead > 0 && context.behind > 0) {
-          Jij hebt {{ context.ahead }} eigen {{ context.ahead === 1 ? 'commit' : 'commits' }}, de remote
-          {{ context.behind }} nieuwe.
+          You have {{ context.ahead }} local {{ context.ahead === 1 ? 'commit' : 'commits' }}; the remote has
+          {{ context.behind }} new {{ context.behind === 1 ? 'commit' : 'commits' }}.
         }
-        Hoe wil je ze samenvoegen?
+        How do you want to combine them?
       </p>
       <ul class="choice__options">
-        <li><strong>Mergen</strong>: een merge-commit voegt beide samen; je eigen commits blijven zoals ze zijn.</li>
-        <li><strong>Rebasen</strong>: je eigen commits komen bovenop die van de remote; rechte historie, maar met nieuwe hashes.</li>
+        <li><strong>Merge</strong>: a merge commit combines both; your own commits stay as they are.</li>
+        <li><strong>Rebase</strong>: your own commits go on top of the remote's; a straight history, but with new hashes.</li>
       </ul>
       <label class="choice__remember">
         <input type="checkbox" [checked]="remember()" (change)="remember.set($any($event.target).checked)" />
-        Keuze onthouden voor deze repository (pull.rebase)
+        Remember my choice for this repository (pull.rebase)
       </label>
       <div class="choice__actions">
-        <button type="button" class="button" cdkFocusInitial (click)="ref.close(null)">Annuleren</button>
-        <button type="button" class="button" (click)="choose(strategies.PullMerge)">Mergen</button>
-        <button type="button" class="button button--primary" (click)="choose(strategies.PullRebase)">Rebasen</button>
+        <button type="button" class="button" cdkFocusInitial (click)="ref.close(null)">Cancel</button>
+        <button type="button" class="button" (click)="choose(strategies.PullMerge)">Merge</button>
+        <button type="button" class="button button--primary" (click)="choose(strategies.PullRebase)">Rebase</button>
       </div>
     </div>
   `,

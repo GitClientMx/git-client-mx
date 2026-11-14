@@ -80,7 +80,7 @@ describe('HistoryPage', () => {
 
     await vi.waitFor(() => expect(root.querySelector(`[data-hash="${hash}"]`)).not.toBeNull());
     root.querySelector(`[data-hash="${hash}"]`)?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }));
-    await vi.waitFor(() => expect(menuItem('Hash kopiëren')).toBeDefined());
+    await vi.waitFor(() => expect(menuItem('Copy hash')).toBeDefined());
   }
 
   it('opent met een rechtsklik het menu op die commit, en revert hem', async () => {
@@ -97,13 +97,13 @@ describe('HistoryPage', () => {
     const root = await render();
 
     await openMenu(root, 'bbbbbbb2');
-    menuItem('resetten naar deze commit')?.click();
+    menuItem('to this commit')?.click();
 
-    await vi.waitFor(() => expect(document.querySelector('#reset-title')?.textContent).toContain('resetten naar bbbbbbb'));
+    await vi.waitFor(() => expect(document.querySelector('#reset-title')?.textContent).toContain('to bbbbbbb'));
     // Mixed is de standaard; kies hard.
     expect(document.querySelector<HTMLInputElement>('input[value="mixed"]')?.checked).toBe(true);
     document.querySelector<HTMLInputElement>('input[value="hard"]')?.click();
-    [...document.querySelectorAll<HTMLButtonElement>('.reset button')].find((b) => b.textContent?.trim() === 'Resetten')?.click();
+    [...document.querySelectorAll<HTMLButtonElement>('.reset button')].find((b) => b.textContent?.trim() === 'Reset')?.click();
 
     await vi.waitFor(() => expect(backend.reset).toHaveBeenCalledWith(REPOSITORY.root, 'bbbbbbb2', 'hard'));
   });
@@ -117,6 +117,6 @@ describe('HistoryPage', () => {
 
     expect(menuItem('Cherry-pick')?.disabled).toBe(true);
     expect(menuItem('Revert')?.disabled).toBe(true);
-    expect(menuItem('Branch hier maken')?.disabled).toBe(false);
+    expect(menuItem('Create branch here')?.disabled).toBe(false);
   });
 });

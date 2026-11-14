@@ -37,14 +37,14 @@ describe('Updates in de app', () => {
       return found as HTMLElement;
     });
 
-    expect(dialog.querySelector('h2')?.textContent).toContain('Versie 0.2.0 is er');
-    expect(dialog.textContent).toContain('Je hebt 0.1.0.');
+    expect(dialog.querySelector('h2')?.textContent).toContain('Version 0.2.0 is available');
+    expect(dialog.textContent).toContain('You have 0.1.0.');
     expect(dialog.querySelector('app-markdown')?.textContent).toContain('Sneller openen');
 
-    button('Release bekijken', dialog)?.click();
+    button('View release', dialog)?.click();
     expect(backend.openUrl).toHaveBeenCalledWith(updateRelease().url);
 
-    button('Bijwerken', dialog)?.click();
+    button('Update', dialog)?.click();
     await vi.waitFor(() => expect(backend.installUpdate).toHaveBeenCalled());
   });
 
@@ -64,10 +64,10 @@ describe('Updates in de app', () => {
     const root = fixture.nativeElement as HTMLElement;
 
     await fixture.whenStable();
-    expect(root.textContent).toContain('Je hebt versie 0.1.0.');
+    expect(root.textContent).toContain('You have version 0.1.0.');
 
-    button('Nu zoeken', root)?.click();
-    await vi.waitFor(() => expect(root.textContent).toContain('Versie 0.2.0 is er.'));
+    button('Check now', root)?.click();
+    await vi.waitFor(() => expect(root.textContent).toContain('Version 0.2.0 is available.'));
 
     root.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click();
     await vi.waitFor(() => expect(backend.setAutomaticUpdates).toHaveBeenCalledWith(false));
@@ -80,7 +80,7 @@ describe('Updates in de app', () => {
     const fixture = TestBed.createComponent(UpdateSettings);
 
     await fixture.whenStable();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Deze build zoekt niet naar updates.');
-    expect(button('Nu zoeken', fixture.nativeElement as HTMLElement)).toBeUndefined();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('This build does not check for updates.');
+    expect(button('Check now', fixture.nativeElement as HTMLElement)).toBeUndefined();
   });
 });

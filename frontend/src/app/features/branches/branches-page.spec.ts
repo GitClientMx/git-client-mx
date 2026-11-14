@@ -51,7 +51,7 @@ describe('BranchesPage', () => {
   /** Opent het menu van een rij met de knop rechts (Acties voor …). */
   async function openMenu(root: HTMLElement, ref: string): Promise<HTMLElement> {
 
-    root.querySelector<HTMLButtonElement>(`button[aria-label="Acties voor ${ref}"]`)?.click();
+    root.querySelector<HTMLButtonElement>(`button[aria-label="Actions for ${ref}"]`)?.click();
 
     return vi.waitFor(() => {
       const menu = document.querySelector<HTMLElement>('.menu');
@@ -91,7 +91,7 @@ describe('BranchesPage', () => {
 
     expect(main.classList).toContain('row--current');
     expect(main.querySelector('.row__tracking')?.textContent?.trim()).toBe('origin/main ↑1 ↓2');
-    expect(row(root, 'feature').querySelector('.row__tracking')?.textContent?.trim()).toBe('geen upstream');
+    expect(row(root, 'feature').querySelector('.row__tracking')?.textContent?.trim()).toBe('no upstream');
     expect(root.textContent).toContain('v1.0');
   });
 
@@ -99,10 +99,10 @@ describe('BranchesPage', () => {
     const root = await render();
     const menu = await openMenu(root, 'main');
 
-    expect(item(menu, 'Wisselen').disabled).toBe(true);
-    expect(item(menu, 'Mergen in main…').disabled).toBe(true);
-    expect(item(menu, 'Verwijderen…').disabled).toBe(true);
-    expect(item(menu, 'Hernoemen…').disabled).toBe(false);
+    expect(item(menu, 'Switch').disabled).toBe(true);
+    expect(item(menu, 'Merge into main…').disabled).toBe(true);
+    expect(item(menu, 'Delete…').disabled).toBe(true);
+    expect(item(menu, 'Rename…').disabled).toBe(false);
   });
 
   it('opent hetzelfde menu met een rechtsklik op de rij', async () => {
@@ -116,7 +116,7 @@ describe('BranchesPage', () => {
 
       return found as HTMLElement;
     });
-    item(menu, 'Wisselen').click();
+    item(menu, 'Switch').click();
 
     await vi.waitFor(() => expect(backend.switchBranch).toHaveBeenCalledWith(ROOT, 'feature'));
   });
@@ -125,14 +125,14 @@ describe('BranchesPage', () => {
     backend.deleteBranch.mockRejectedValueOnce(new AppError('not_merged', ''));
     const root = await render();
 
-    item(await openMenu(root, 'feature'), 'Verwijderen…').click();
+    item(await openMenu(root, 'feature'), 'Delete…').click();
     // De container bestaat al voordat de inhoud erin staat.
-    await vi.waitFor(() => expect(dialog()?.textContent).toContain('feature verwijderen?'));
-    button(dialog() ?? document, 'Verwijderen').click();
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('Delete feature?'));
+    button(dialog() ?? document, 'Delete').click();
 
     await vi.waitFor(() => expect(backend.deleteBranch).toHaveBeenCalledWith(ROOT, 'feature', false));
-    await vi.waitFor(() => expect(dialog()?.textContent).toContain('commits die nergens anders staan'));
-    button(dialog() ?? document, 'Toch verwijderen').click();
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain("commits that aren't anywhere else"));
+    button(dialog() ?? document, 'Delete anyway').click();
 
     await vi.waitFor(() => expect(backend.deleteBranch).toHaveBeenLastCalledWith(ROOT, 'feature', true));
   });
@@ -140,7 +140,7 @@ describe('BranchesPage', () => {
   it('maakt een nieuwe branch en wisselt er direct naartoe', async () => {
     const root = await render();
 
-    button(root, 'Nieuwe branch').click();
+    button(root, 'New branch').click();
     await vi.waitFor(() => expect(document.querySelector('#prompt-input')).not.toBeNull());
 
     const input = document.querySelector<HTMLInputElement>('#prompt-input');
@@ -150,8 +150,8 @@ describe('BranchesPage', () => {
       input.dispatchEvent(new Event('input'));
     }
 
-    await vi.waitFor(() => expect(button(document.body, 'Aanmaken').disabled).toBe(false));
-    button(document.body, 'Aanmaken').click();
+    await vi.waitFor(() => expect(button(document.body, 'Create').disabled).toBe(false));
+    button(document.body, 'Create').click();
 
     await vi.waitFor(() => expect(backend.createBranch).toHaveBeenCalledWith(ROOT, 'feature/nieuw', '', true));
   });
@@ -161,10 +161,10 @@ describe('BranchesPage', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const root = await render();
 
-    item(await openMenu(root, 'feature'), 'Mergen in main…').click();
-    await vi.waitFor(() => expect(dialog()?.textContent).toContain('feature mergen in main?'));
+    item(await openMenu(root, 'feature'), 'Merge into main…').click();
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('Merge feature into main?'));
     dialog()?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click();
-    button(dialog() ?? document, 'Mergen').click();
+    button(dialog() ?? document, 'Merge').click();
 
     await vi.waitFor(() => expect(backend.merge).toHaveBeenCalledWith(ROOT, 'feature', true));
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/changes'));
@@ -173,10 +173,10 @@ describe('BranchesPage', () => {
   it('rebaset na bevestiging, met een waarschuwing over de upstream', async () => {
     const root = await render();
 
-    item(await openMenu(root, 'feature'), 'main hierop rebasen…').click();
-    await vi.waitFor(() => expect(dialog()?.textContent).toContain('main rebasen op feature?'));
+    item(await openMenu(root, 'feature'), 'Rebase main onto this…').click();
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('Rebase main onto feature?'));
     expect(dialog()?.textContent).toContain('force push');
-    button(dialog() ?? document, 'Rebasen').click();
+    button(dialog() ?? document, 'Rebase').click();
 
     await vi.waitFor(() => expect(backend.rebase).toHaveBeenCalledWith(ROOT, 'feature'));
   });
@@ -184,7 +184,7 @@ describe('BranchesPage', () => {
   it('checkt een remote branch uit', async () => {
     const root = await render();
 
-    item(await openMenu(root, 'origin/main'), 'Uitchecken').click();
+    item(await openMenu(root, 'origin/main'), 'Check out').click();
 
     await vi.waitFor(() => expect(backend.checkoutRemote).toHaveBeenCalledWith(ROOT, 'origin/main'));
   });
@@ -193,7 +193,7 @@ describe('BranchesPage', () => {
     const copy = vi.spyOn(TestBed.inject(Clipboard), 'copy').mockReturnValue(true);
     const root = await render();
 
-    item(await openMenu(root, 'origin/main'), 'Naam kopiëren').click();
+    item(await openMenu(root, 'origin/main'), 'Copy name').click();
 
     expect(copy).toHaveBeenCalledWith('origin/main');
   });

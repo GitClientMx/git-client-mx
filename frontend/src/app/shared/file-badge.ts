@@ -14,19 +14,19 @@ export function fileBadge(change: ChangeKind, origPath = ''): FileBadge {
 
   switch (change) {
     case ChangeKind.ChangeAdded:
-      return { letter: 'A', title: 'Nieuw', tone: 'added' };
+      return { letter: 'A', title: 'Added', tone: 'added' };
     case ChangeKind.ChangeUntracked:
-      return { letter: 'U', title: 'Niet gevolgd', tone: 'added' };
+      return { letter: 'U', title: 'Untracked', tone: 'added' };
     case ChangeKind.ChangeDeleted:
-      return { letter: 'D', title: 'Verwijderd', tone: 'deleted' };
+      return { letter: 'D', title: 'Deleted', tone: 'deleted' };
     case ChangeKind.ChangeRenamed:
-      return { letter: 'R', title: `Hernoemd van ${origPath}`, tone: 'renamed' };
+      return { letter: 'R', title: `Renamed from ${origPath}`, tone: 'renamed' };
     case ChangeKind.ChangeCopied:
-      return { letter: 'C', title: `Gekopieerd van ${origPath}`, tone: 'renamed' };
+      return { letter: 'C', title: `Copied from ${origPath}`, tone: 'renamed' };
     case ChangeKind.ChangeTypeChange:
-      return { letter: 'T', title: 'Soort bestand gewijzigd', tone: 'modified' };
+      return { letter: 'T', title: 'File type changed', tone: 'modified' };
     default:
-      return { letter: 'M', title: 'Gewijzigd', tone: 'modified' };
+      return { letter: 'M', title: 'Modified', tone: 'modified' };
   }
 }
 

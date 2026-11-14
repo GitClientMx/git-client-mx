@@ -21,7 +21,7 @@
       @case ('line') {
         <div class="diff__line" [class]="kindClass(row.kind)" [class.is-selected]="isSelected(row.hunk, row.line)">
           @if (selectable() && isChange(row.kind)) {
-            <span class="diff__gutter is-pickable" [attr.data-line-key]="row.hunk + ':' + row.line" title="Klik om deze regel te kiezen; Shift-klik voor een reeks">
+            <span class="diff__gutter is-pickable" [attr.data-line-key]="row.hunk + ':' + row.line" title="Click to select this line; Shift-click to select a range">
               <span class="diff__number">{{ row.oldNumber || '' }}</span>
               <span class="diff__number">{{ row.newNumber || '' }}</span>
               <span class="diff__check" aria-hidden="true">{{ isSelected(row.hunk, row.line) ? '✓' : '' }}</span>
@@ -41,7 +41,7 @@
             <span class="diff__content selectable">{{ row.content }}</span>
           }
           @if (row.noNewline) {
-            <span class="diff__eof" title="Geen regeleinde aan het eind van het bestand">⊘</span>
+            <span class="diff__eof" title="No newline at end of file">⊘</span>
           }
         </div>
       }
@@ -57,7 +57,7 @@
             >
               @if (cell) {
                 @if (selectable() && isChange(cell.kind)) {
-                  <span class="diff__number is-pickable" [attr.data-line-key]="cell.hunk + ':' + cell.line" title="Klik om deze regel te kiezen; Shift-klik voor een reeks">
+                  <span class="diff__number is-pickable" [attr.data-line-key]="cell.hunk + ':' + cell.line" title="Click to select this line; Shift-click to select a range">
                     {{ isSelected(cell.hunk, cell.line) ? '✓' : cell.number || '' }}
                   </span>
                 } @else {
@@ -72,7 +72,7 @@
                     <span class="diff__content selectable">{{ cell.content }}</span>
                   }
                   @if (cell.noNewline) {
-                    <span class="diff__eof" title="Geen regeleinde aan het eind van het bestand">⊘</span>
+                    <span class="diff__eof" title="No newline at end of file">⊘</span>
                   }
                 </span>
               }
@@ -93,8 +93,8 @@
     (sizeChange)="setLeftWidth($event)"
     [min]="minSide"
     [max]="maxLeft()"
-    aria-label="Verdeling tussen oud en nieuw"
-    title="Sleep om de verdeling te veranderen; dubbelklik voor half om half"
+    aria-label="Split between old and new"
+    title="Drag to change the split; double-click to split it evenly"
     (dblclick)="resetSplit()"
   ></div>
 }

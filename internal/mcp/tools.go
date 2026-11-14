@@ -16,14 +16,14 @@ import (
 )
 
 // De tools van het endpoint. Beschrijvingen en uitkomsten zijn voor een model en dus Engels; wat de
-// gebruiker te zien krijgt (de bevestiging), is Nederlands.
+// gebruiker te zien krijgt (de bevestiging, het auditlog), is ook Engels, zoals de rest van de app.
 
 const (
 	// maxResult: een antwoord groter dan dit wordt ingekort; een client kan er toch niet meer mee.
 	maxResult = 400_000
 	// maxPaths: zoveel paden per keer stagen of unstagen.
 	maxPaths = 1000
-	// maxShownPaths: zoveel paden staan er in de bevestiging; de rest als "en nog N".
+	// maxShownPaths: zoveel paden staan er in de bevestiging; de rest als "and N more".
 	maxShownPaths = 15
 	// defaultLog en maxLog: commits per aanroep van get_log.
 	defaultLog = 30
@@ -863,7 +863,7 @@ func (t *Tools) act(ctx context.Context, c call, group, toolName string, request
 	if !allowed(t.app.Actions(), group) {
 		t.audit(entry, OutcomeDisabled, "")
 
-		return nil, toolError(fmt.Sprintf("This action is turned off in Git Client MX. Only the user can turn it on, under Instellingen > MCP (%s). Do not ask the user to do this unless they want you to perform such actions.", groupLabels[group]))
+		return nil, toolError(fmt.Sprintf("This action is turned off in Git Client MX. Only the user can turn it on, under Settings > MCP (%s). Do not ask the user to do this unless they want you to perform such actions.", groupLabels[group]))
 	}
 
 	approved, err := t.app.Confirm(ctx, request)
@@ -899,10 +899,10 @@ func (t *Tools) audit(entry AuditEntry, outcome, detail string) {
 }
 
 var groupLabels = map[string]string{
-	groupStage:    "Stagen en unstagen",
-	groupCommit:   "Committen",
-	groupBranches: "Branch wisselen en maken",
-	groupSync:     "Fetch, pull en push",
+	groupStage:    "Stage and unstage",
+	groupCommit:   "Commit",
+	groupBranches: "Switch and create branches",
+	groupSync:     "Fetch, pull and push",
 }
 
 func allowed(actions settings.MCPActions, group string) bool {
@@ -920,21 +920,21 @@ func allowed(actions settings.MCPActions, group string) bool {
 	}
 }
 
-// listPaths zijn de paden voor in de bevestiging, met "en nog N" als het er veel zijn.
+// listPaths zijn de paden voor in de bevestiging, met "and N more" als het er veel zijn.
 func listPaths(paths []string) []string {
 	if len(paths) <= maxShownPaths {
 		return paths
 	}
 
-	return append(slices.Clone(paths[:maxShownPaths]), fmt.Sprintf("… en nog %d", len(paths)-maxShownPaths))
+	return append(slices.Clone(paths[:maxShownPaths]), fmt.Sprintf("… and %d more", len(paths)-maxShownPaths))
 }
 
 func countFiles(n int) string {
 	if n == 1 {
-		return "1 bestand"
+		return "1 file"
 	}
 
-	return fmt.Sprintf("%d bestanden", n)
+	return fmt.Sprintf("%d files", n)
 }
 
 // requirePaths controleert dat elk pad in de gegeven lijst van de status staat, zodat de
@@ -983,7 +983,7 @@ func (t *Tools) stageFiles(ctx context.Context, c call) (any, error) {
 		return nil, err
 	}
 
-	request := ConfirmRequest{Title: countFiles(len(in.Paths)) + " stagen", Details: listPaths(in.Paths)}
+	request := ConfirmRequest{Title: "Stage " + countFiles(len(in.Paths)), Details: listPaths(in.Paths)}
 
 	return t.act(ctx, c, groupStage, "stage_files", request, func() (any, error) {
 		if err := t.services.Changes.Stage(ctx, c.root, in.Paths); err != nil {
@@ -1005,7 +1005,7 @@ func (t *Tools) unstageFiles(ctx context.Context, c call) (any, error) {
 		return nil, err
 	}
 
-	request := ConfirmRequest{Title: countFiles(len(in.Paths)) + " unstagen", Details: listPaths(in.Paths)}
+	request := ConfirmRequest{Title: "Unstage " + countFiles(len(in.Paths)), Details: listPaths(in.Paths)}
 
 	return t.act(ctx, c, groupStage, "unstage_files", request, func() (any, error) {
 		if err := t.services.Changes.Unstage(ctx, c.root, in.Paths); err != nil {
@@ -1047,9 +1047,9 @@ func (t *Tools) commit(ctx context.Context, c call) (any, error) {
 	if target == "" {
 		target = "HEAD"
 	}
-	title := "Committen naar " + target
+	title := "Commit to " + target
 	if kind == services.OperationMerge {
-		title = "Merge afronden op " + target
+		title = "Finish merge on " + target
 	}
 	details := append(strings.Split(message, "\n"), "")
 	paths := make([]string, 0, len(staged))
@@ -1079,7 +1079,7 @@ func (t *Tools) switchBranch(ctx context.Context, c call) (any, error) {
 		return nil, err
 	}
 
-	request := ConfirmRequest{Title: "Wisselen naar " + in.Name}
+	request := ConfirmRequest{Title: "Switch to " + in.Name}
 
 	return t.act(ctx, c, groupBranches, "switch_branch", request, func() (any, error) {
 		if err := t.services.Branches.Switch(ctx, c.root, in.Name); err != nil {
@@ -1105,9 +1105,9 @@ func (t *Tools) createBranch(ctx context.Context, c call) (any, error) {
 	if from == "" {
 		from = "HEAD"
 	}
-	title := fmt.Sprintf("Branch %s maken vanaf %s", in.Name, from)
+	title := fmt.Sprintf("Create branch %s from %s", in.Name, from)
 	if checkout {
-		title += " en ernaartoe wisselen"
+		title += " and switch to it"
 	}
 
 	return t.act(ctx, c, groupBranches, "create_branch", ConfirmRequest{Title: title}, func() (any, error) {
@@ -1124,7 +1124,7 @@ func (t *Tools) fetch(ctx context.Context, c call) (any, error) {
 		return nil, err
 	}
 
-	return t.act(ctx, c, groupSync, "fetch", ConfirmRequest{Title: "Alle remotes ophalen (fetch)"}, func() (any, error) {
+	return t.act(ctx, c, groupSync, "fetch", ConfirmRequest{Title: "Fetch all remotes"}, func() (any, error) {
 		if err := t.services.Sync.Fetch(ctx, c.root); err != nil {
 			return nil, err
 		}
@@ -1154,9 +1154,9 @@ func (t *Tools) pull(ctx context.Context, c call) (any, error) {
 		return nil, toolError("The current branch has no upstream; push it first.")
 	}
 
-	request := ConfirmRequest{Title: fmt.Sprintf("Pull van %s naar %s", status.Upstream, status.Head.Branch)}
+	request := ConfirmRequest{Title: fmt.Sprintf("Pull from %s into %s", status.Upstream, status.Head.Branch)}
 	if strategy != services.PullAuto {
-		request.Details = []string{"Bij uiteengelopen branches: " + map[services.PullStrategy]string{services.PullMerge: "mergen", services.PullRebase: "rebasen"}[strategy]}
+		request.Details = []string{"If the branches have diverged: " + map[services.PullStrategy]string{services.PullMerge: "merge", services.PullRebase: "rebase"}[strategy]}
 	}
 
 	return t.act(ctx, c, groupSync, "pull", request, func() (any, error) {
@@ -1182,14 +1182,14 @@ func (t *Tools) push(ctx context.Context, c call) (any, error) {
 		return nil, toolError("HEAD is detached; there is no branch to push.")
 	}
 
-	request := ConfirmRequest{Title: "Push van " + status.Head.Branch, Danger: true}
+	request := ConfirmRequest{Title: "Push " + status.Head.Branch, Danger: true}
 	switch {
 	case status.Upstream == "":
-		request.Details = []string{"Nieuw op de remote, met upstream."}
+		request.Details = []string{"New on the remote; sets the upstream."}
 	case status.Ahead == 1:
-		request.Details = []string{"1 commit naar " + status.Upstream}
+		request.Details = []string{"1 commit to " + status.Upstream}
 	default:
-		request.Details = []string{fmt.Sprintf("%d commits naar %s", status.Ahead, status.Upstream)}
+		request.Details = []string{fmt.Sprintf("%d commits to %s", status.Ahead, status.Upstream)}
 	}
 
 	return t.act(ctx, c, groupSync, "push", request, func() (any, error) {

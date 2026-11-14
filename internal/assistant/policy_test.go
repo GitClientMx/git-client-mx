@@ -81,7 +81,7 @@ func TestCheckRejectsOddArguments(t *testing.T) {
 		}
 	}
 
-	if verdict, _ := Check([]string{"push", "origin", ":oud"}); verdict.Reason != "Verwijdert iets op de remote." {
+	if verdict, _ := Check([]string{"push", "origin", ":oud"}); verdict.Reason != "Deletes something on the remote." {
 		t.Errorf("deleting push reason = %q", verdict.Reason)
 	}
 }

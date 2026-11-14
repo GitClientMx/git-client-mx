@@ -124,6 +124,6 @@ export async function openRepositories(page: Page, ...repositories: Repository[]
   await page.goto('/');
   await page.evaluate((value) => localStorage.setItem('open-repositories', value), JSON.stringify(saved));
   await page.reload();
-  await expect(page.getByRole('navigation', { name: 'Weergaven' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Views' })).toBeVisible();
   await expect(page).toHaveURL(/\/changes$/);
 }

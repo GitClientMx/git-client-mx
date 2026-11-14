@@ -17,13 +17,13 @@ const MAX_ITEMS = 12;
   selector: 'app-undo-menu',
   imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, Icon],
   template: `
-    <button type="button" class="undo-trigger" [cdkMenuTriggerFor]="menu" title="Ongedaan maken" aria-label="Ongedaan maken" (cdkMenuOpened)="undo.load()">
+    <button type="button" class="undo-trigger" [cdkMenuTriggerFor]="menu" title="Undo" aria-label="Undo" (cdkMenuOpened)="undo.load()">
       <app-icon name="undo" />
     </button>
 
     <ng-template #menu>
       <div class="menu" cdkMenu>
-        <div class="menu__heading" aria-hidden="true">Ongedaan maken</div>
+        <div class="menu__heading" aria-hidden="true">Undo</div>
         @for (item of items(); track item.id) {
           <button
             type="button"
@@ -37,7 +37,7 @@ const MAX_ITEMS = 12;
             <span class="menu__hint">{{ item.at | date: 'd MMM, HH:mm' }}{{ item.blocked ? ' · ' + blocked(item) : '' }}</span>
           </button>
         } @empty {
-          <p class="menu__hint undo-empty">Nog niets om ongedaan te maken.</p>
+          <p class="menu__hint undo-empty">Nothing to undo yet.</p>
         }
       </div>
     </ng-template>

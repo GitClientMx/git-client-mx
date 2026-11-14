@@ -16,17 +16,17 @@ test('pusht een eigen commit en pullt er een van iemand anders', async ({ page }
 
   await openRepositories(page, repository);
 
-  const sync = page.getByRole('toolbar', { name: 'Synchroniseren' });
+  const sync = page.getByRole('toolbar', { name: 'Sync' });
 
-  await sync.getByRole('button', { name: 'Push, 1 uitgaand' }).click();
+  await sync.getByRole('button', { name: 'Push, 1 outgoing' }).click();
   await expect(sync.getByRole('button', { name: 'Push', exact: true })).toBeVisible({ timeout: NETWORK });
   expect(git(remote, 'log', '-1', '--format=%s', 'main')).toBe('Eigen werk');
 
   // Iemand anders pusht intussen ook.
   cloneRepository(remote, 'ander').commit('Werk van een ander', { 'ander.txt': 'ander\n' }).git('push', '--quiet');
 
-  await sync.getByRole('button', { name: 'Ophalen' }).click();
-  await sync.getByRole('button', { name: 'Pull, 1 binnenkomend' }).click({ timeout: NETWORK });
+  await sync.getByRole('button', { name: 'Fetch' }).click();
+  await sync.getByRole('button', { name: 'Pull, 1 incoming' }).click({ timeout: NETWORK });
 
   await expect(sync.getByRole('button', { name: 'Pull', exact: true })).toBeVisible({ timeout: NETWORK });
   expect(repository.lastSubject()).toBe('Werk van een ander');

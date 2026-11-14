@@ -97,7 +97,7 @@ describe('Repositories in tabs', () => {
     expect([...root.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent?.trim())).toEqual(['een', 'twee']);
     expect(root.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('twee');
 
-    root.querySelector<HTMLButtonElement>('[aria-label="twee sluiten"]')?.click();
+    root.querySelector<HTMLButtonElement>('[aria-label="Close twee"]')?.click();
     await vi.waitFor(() => expect(store.tabs()).toHaveLength(1));
     expect(store.repository()?.name).toBe('een');
     // Er is nog een repository open: niet naar het startscherm.

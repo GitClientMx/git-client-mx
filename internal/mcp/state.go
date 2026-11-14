@@ -55,14 +55,14 @@ type ShowRequest struct {
 }
 
 // ConfirmRequest vraagt de gebruiker een actie van een MCP-client goed te keuren. De teksten zijn
-// voor de gebruiker, dus in het Nederlands.
+// voor de gebruiker, en Engels zoals de rest van de app.
 type ConfirmRequest struct {
 	ID string `json:"id"`
 	// Client is de naam die de client opgaf, of leeg.
 	Client     string `json:"client"`
 	Tool       string `json:"tool"`
 	Repository string `json:"repository"`
-	// Title is wat er gebeurt, zoals "Committen naar main".
+	// Title is wat er gebeurt, zoals "Commit to main".
 	Title string `json:"title"`
 	// Details zijn de regels eronder: paden, het commitbericht.
 	Details []string `json:"details"`

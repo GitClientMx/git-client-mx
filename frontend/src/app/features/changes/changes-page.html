@@ -1,24 +1,24 @@
-<section class="files" aria-label="Gewijzigde bestanden">
-  <div class="files__toolbar" role="toolbar" aria-label="Weergave van de bestanden">
+<section class="files" aria-label="Changed files">
+  <div class="files__toolbar" role="toolbar" aria-label="File view">
     <button type="button" class="button button--small" [attr.aria-pressed]="view() === 'list'" (click)="view.set('list')">
       <app-icon name="list" [size]="14" />
-      Lijst
+      List
     </button>
     <button type="button" class="button button--small" [attr.aria-pressed]="view() === 'tree'" (click)="view.set('tree')">
       <app-icon name="tree" [size]="14" />
-      Boom
+      Tree
     </button>
     <button
       type="button"
       class="button button--small files__stash"
       [disabled]="!canStash()"
-      title="Je lokale wijzigingen tijdelijk apart zetten (stash)"
+      title="Temporarily set your local changes aside (stash)"
       (click)="stashChanges()"
     >
       <app-icon name="stash" [size]="14" />
-      Opbergen
+      Stash
     </button>
-    <button type="button" class="button button--small" title="Status verversen" aria-label="Status verversen" (click)="store.refresh()">
+    <button type="button" class="button button--small" title="Refresh status" aria-label="Refresh status" (click)="store.refresh()">
       <app-icon name="refresh" [size]="14" />
     </button>
   </div>
@@ -41,7 +41,7 @@
       }
       <div class="button-row">
         <app-ask-claude [error]="store.actionError()" />
-        <button type="button" class="button button--small" (click)="store.dismissActionError()">Sluiten</button>
+        <button type="button" class="button button--small" (click)="store.dismissActionError()">Close</button>
       </div>
     </div>
   }
@@ -50,11 +50,11 @@
     @if (store.conflicted().length > 0) {
       <div class="group">
         <div class="group__header">
-          <h2 class="group__title">Conflicten <span class="group__count">{{ store.conflicted().length }}</span></h2>
+          <h2 class="group__title">Conflicts <span class="group__count">{{ store.conflicted().length }}</span></h2>
         </div>
         <app-file-list
           area="conflicted"
-          label="Bestanden met een conflict"
+          label="Conflicted files"
           [files]="store.conflicted()"
           [view]="view()"
           [selected]="selected('conflicted')"
@@ -66,14 +66,14 @@
 
     <div class="group">
       <div class="group__header">
-        <h2 class="group__title">Gestaged <span class="group__count">{{ store.staged().length }}</span></h2>
+        <h2 class="group__title">Staged <span class="group__count">{{ store.staged().length }}</span></h2>
         <div class="group__actions">
-          <button type="button" class="button button--small" [disabled]="store.staged().length === 0 || store.busy()" (click)="unstageAll()">Alles unstagen</button>
+          <button type="button" class="button button--small" [disabled]="store.staged().length === 0 || store.busy()" (click)="unstageAll()">Unstage all</button>
         </div>
       </div>
       <app-file-list
         area="staged"
-        label="Gestagede bestanden"
+        label="Staged files"
         [files]="store.staged()"
         [view]="view()"
         [selected]="selected('staged')"
@@ -85,15 +85,15 @@
 
     <div class="group">
       <div class="group__header">
-        <h2 class="group__title">Wijzigingen <span class="group__count">{{ store.unstaged().length }}</span></h2>
+        <h2 class="group__title">Unstaged <span class="group__count">{{ store.unstaged().length }}</span></h2>
         <div class="group__actions">
-          <button type="button" class="button button--small" [disabled]="store.unstaged().length === 0 || store.busy()" (click)="discardAll()">Alles weggooien</button>
-          <button type="button" class="button button--small" [disabled]="store.unstaged().length === 0 || store.busy()" (click)="stageAll()">Alles stagen</button>
+          <button type="button" class="button button--small" [disabled]="store.unstaged().length === 0 || store.busy()" (click)="discardAll()">Discard all</button>
+          <button type="button" class="button button--small" [disabled]="store.unstaged().length === 0 || store.busy()" (click)="stageAll()">Stage all</button>
         </div>
       </div>
       <app-file-list
         area="unstaged"
-        label="Ongestagede bestanden"
+        label="Unstaged files"
         [files]="store.unstaged()"
         [view]="view()"
         [selected]="selected('unstaged')"
@@ -105,21 +105,21 @@
     </div>
 
     @if (store.status() !== null && !hasChanges()) {
-      <p class="files__empty">Geen wijzigingen. De werkmap is gelijk aan de laatste commit.</p>
+      <p class="files__empty">No changes. The working tree matches the last commit.</p>
     }
   </div>
 
   <app-commit-panel />
 </section>
 
-<div appSplitter class="splitter page-splitter" [(size)]="listWidth" [min]="240" [max]="720" aria-label="Breedte van de bestandenlijst"></div>
+<div appSplitter class="splitter page-splitter" [(size)]="listWidth" [min]="240" [max]="720" aria-label="Width of the file list"></div>
 
 @if (store.selection()?.area === 'conflicted') {
   <!-- De merge-editor (met CodeMirror) laadt pas als er een conflict is: dat houdt de app bij het starten klein. -->
   @defer {
     <app-conflict-panel class="diff" aria-label="Conflict" />
   } @loading {
-    <p class="diff diff--loading">Laden…</p>
+    <p class="diff diff--loading">Loading…</p>
   }
 } @else {
   <app-diff-panel
@@ -141,23 +141,23 @@
   >
     @if (fileWithHistory(); as path) {
       <span diffActions class="button-row">
-        <button type="button" class="button button--small" title="De commits die dit bestand veranderden" (click)="navigation.showHistory(path)">Historie</button>
-        <button type="button" class="button button--small" title="Per regel wie hem het laatst veranderde" (click)="navigation.showBlame(path)">Blame</button>
+        <button type="button" class="button button--small" title="The commits that changed this file" (click)="navigation.showHistory(path)">History</button>
+        <button type="button" class="button button--small" title="Who last changed each line" (click)="navigation.showBlame(path)">Blame</button>
       </span>
     }
     @if (lineCount() > 0) {
-      <div diffToolbar class="lines" role="toolbar" aria-label="Gekozen regels">
-        <span class="lines__count" aria-live="polite">{{ lineCount() === 1 ? '1 regel gekozen' : lineCount() + ' regels gekozen' }}</span>
+      <div diffToolbar class="lines" role="toolbar" aria-label="Selected lines">
+        <span class="lines__count" aria-live="polite">{{ lineCount() === 1 ? '1 line selected' : lineCount() + ' lines selected' }}</span>
         @if (stagedArea()) {
-          <button type="button" class="button button--small button--primary" [disabled]="store.busy()" (click)="applyLines('unstage')">Unstagen</button>
+          <button type="button" class="button button--small button--primary" [disabled]="store.busy()" (click)="applyLines('unstage')">Unstage</button>
         } @else {
-          <button type="button" class="button button--small button--primary" [disabled]="store.busy()" (click)="applyLines('stage')">Stagen</button>
-          <button type="button" class="button button--small" [disabled]="store.busy()" (click)="applyLines('discard')">Weggooien</button>
+          <button type="button" class="button button--small button--primary" [disabled]="store.busy()" (click)="applyLines('stage')">Stage</button>
+          <button type="button" class="button button--small" [disabled]="store.busy()" (click)="applyLines('discard')">Discard</button>
         }
-        <button type="button" class="button button--small" (click)="store.clearLines()">Keuze wissen</button>
+        <button type="button" class="button button--small" (click)="store.clearLines()">Clear selection</button>
       </div>
     } @else if (store.linesSelectable()) {
-      <p diffToolbar class="lines lines--hint">Klik op regelnummers om losse regels te kiezen, Shift-klik voor een reeks.</p>
+      <p diffToolbar class="lines lines--hint">Click line numbers to select individual lines; Shift-click to select a range.</p>
     }
   </app-diff-panel>
 }

@@ -12,7 +12,7 @@
 
   <span class="topbar__spacer"></span>
 
-  <button type="button" class="topbar__icon" title="Commando's (Ctrl+K)" aria-label="Commando's" (click)="openPalette()">
+  <button type="button" class="topbar__icon" title="Commands (Ctrl+K)" aria-label="Commands" (click)="openPalette()">
     <app-icon name="command" />
   </button>
   @if (repository.isOpen()) {
@@ -23,7 +23,7 @@
     class="topbar__icon"
     [class.topbar__icon--active]="assistant.open()"
     [attr.aria-pressed]="assistant.open()"
-    title="Claude: hulp als je vastloopt"
+    title="Claude: help when you get stuck"
     aria-label="Claude"
     (click)="assistant.toggle()"
   >
@@ -37,8 +37,8 @@
     routerLink="/settings"
     routerLinkActive="topbar__icon--active"
     ariaCurrentWhenActive="page"
-    title="Instellingen"
-    aria-label="Instellingen"
+    title="Settings"
+    aria-label="Settings"
   >
     <app-icon name="settings" />
   </a>
@@ -47,7 +47,7 @@
 <div class="workspace">
   <div class="workspace__main">
     @if (repository.isOpen()) {
-      <nav class="tabs" aria-label="Weergaven">
+      <nav class="tabs" aria-label="Views">
         @for (view of views(); track view.path) {
           <a class="tabs__link" [routerLink]="view.path" routerLinkActive="tabs__link--active" ariaCurrentWhenActive="page">
             <app-icon [name]="view.icon" [size]="15" />
@@ -71,7 +71,7 @@
   </div>
 
   @if (assistant.open()) {
-    <div class="workspace__splitter splitter" appSplitter [after]="true" [(size)]="assistant.width" [min]="300" [max]="760" aria-label="Breedte van het paneel van Claude"></div>
+    <div class="workspace__splitter splitter" appSplitter [after]="true" [(size)]="assistant.width" [min]="300" [max]="760" aria-label="Width of the Claude panel"></div>
     <app-assistant-panel class="workspace__assistant" [style.width.px]="assistant.width()" />
   }
 </div>
@@ -81,7 +81,7 @@
     @if (system.gitInfo(); as info) {
       git {{ info.version }}
     } @else if (system.error()) {
-      <span class="statusbar__warning">git niet gevonden</span>
+      <span class="statusbar__warning">git not found</span>
     }
   </span>
 
@@ -93,8 +93,8 @@
   }
 
   @if (updates.offer(); as release) {
-    <button type="button" class="statusbar__item statusbar__update" title="Bekijken en bijwerken" (click)="openUpdate()">
-      Versie {{ release.version }} is er
+    <button type="button" class="statusbar__item statusbar__update" title="View and update" (click)="openUpdate()">
+      Version {{ release.version }} is available
     </button>
   }
 </footer>

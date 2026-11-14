@@ -20,7 +20,7 @@ describe('SettingsPage', () => {
     const fixture = TestBed.createComponent(SettingsPage);
     const root = fixture.nativeElement as HTMLElement;
 
-    await vi.waitFor(() => expect(root.querySelector('[aria-labelledby="mcp-title"] .state')?.textContent?.trim()).not.toBe('Laden…'));
+    await vi.waitFor(() => expect(root.querySelector('[aria-labelledby="mcp-title"] .state')?.textContent?.trim()).not.toBe('Loading…'));
     await fixture.whenStable();
 
     return root;
@@ -41,9 +41,9 @@ describe('SettingsPage', () => {
 
   it('zet het endpoint aan op een andere poort', async () => {
     const root = await render();
-    const save = button(root.querySelector('.endpoint') as HTMLElement, 'Opslaan');
+    const save = button(root.querySelector('.endpoint') as HTMLElement, 'Save');
 
-    expect(root.querySelector('[aria-labelledby="mcp-title"] .state')?.textContent?.trim()).toBe('Uit');
+    expect(root.querySelector('[aria-labelledby="mcp-title"] .state')?.textContent?.trim()).toBe('Off');
     expect(save?.disabled).toBe(true);
 
     root.querySelector<HTMLInputElement>('.endpoint__toggle input')?.click();
@@ -52,7 +52,7 @@ describe('SettingsPage', () => {
     save?.click();
 
     await vi.waitFor(() => expect(backend.saveMcp).toHaveBeenCalledWith(true, 40000));
-    await vi.waitFor(() => expect(root.querySelector('[aria-labelledby="mcp-title"] .state')?.textContent?.trim()).toBe('Luistert op http://127.0.0.1:40000/mcp'));
+    await vi.waitFor(() => expect(root.querySelector('[aria-labelledby="mcp-title"] .state')?.textContent?.trim()).toBe('Listening on http://127.0.0.1:40000/mcp'));
   });
 
   it('weigert een poort buiten het bereik', async () => {
@@ -61,7 +61,7 @@ describe('SettingsPage', () => {
     setValue(root.querySelector<HTMLInputElement>('.endpoint__input'), '80');
 
     await vi.waitFor(() => expect(root.querySelector('.endpoint__invalid')).not.toBeNull());
-    expect(button(root.querySelector('.endpoint') as HTMLElement, 'Opslaan')?.disabled).toBe(true);
+    expect(button(root.querySelector('.endpoint') as HTMLElement, 'Save')?.disabled).toBe(true);
   });
 
   it('meldt waarom het endpoint niet luistert', async () => {
@@ -69,12 +69,12 @@ describe('SettingsPage', () => {
 
     const root = await render();
 
-    expect(root.querySelector('[aria-labelledby="mcp-title"] .state')?.textContent).toContain('De poort is bezet');
+    expect(root.querySelector('[aria-labelledby="mcp-title"] .state')?.textContent).toContain('The port is in use');
   });
 
   it('zet een groep acties aan', async () => {
     const root = await render();
-    const commit = [...root.querySelectorAll<HTMLLabelElement>('.actions__option')].find((label) => label.textContent?.includes('Committen'));
+    const commit = [...root.querySelectorAll<HTMLLabelElement>('.actions__option')].find((label) => label.textContent?.includes('Commit'));
 
     commit?.querySelector('input')?.click();
 
@@ -84,14 +84,14 @@ describe('SettingsPage', () => {
   it('kopieert de configuratie en vernieuwt het token pas na bevestiging', async () => {
     const root = await render();
 
-    button(root, 'Commando voor Claude Code kopiëren')?.click();
+    button(root, 'Copy command for Claude Code')?.click();
     await vi.waitFor(() => expect(backend.copyMcpConfig).toHaveBeenCalledWith('claudeCode'));
-    await vi.waitFor(() => expect(root.textContent).toContain('staat op het klembord'));
+    await vi.waitFor(() => expect(root.textContent).toContain('is on the clipboard'));
 
-    button(root, 'Token vernieuwen')?.click();
-    await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('Token vernieuwen?'));
+    button(root, 'Renew token')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('Renew token?'));
     expect(backend.renewMcpToken).not.toHaveBeenCalled();
-    button(document.querySelector('.confirm') ?? document, 'Vernieuwen')?.click();
+    button(document.querySelector('.confirm') ?? document, 'Renew')?.click();
 
     await vi.waitFor(() => expect(backend.renewMcpToken).toHaveBeenCalled());
   });
@@ -99,14 +99,14 @@ describe('SettingsPage', () => {
   it('toont het auditlog, en ververst na een aanroep', async () => {
     const root = await render();
 
-    expect(root.textContent).toContain('Nog geen acties gevraagd.');
+    expect(root.textContent).toContain('No actions requested yet.');
 
     backend.mcpAuditLog.mockResolvedValue([
       { at: new Date('2026-11-13T21:00:00Z'), client: 'claude-code', tool: 'push', repository: 'demo', title: 'Push van main', outcome: 'refused', detail: '' },
     ]);
     backend.emitMcpActivity({ at: new Date('2026-11-13T21:00:00Z'), tool: 'push', client: 'claude-code', failed: true });
 
-    await vi.waitFor(() => expect(root.querySelector('.audit__outcome')?.textContent).toBe('Geweigerd'));
+    await vi.waitFor(() => expect(root.querySelector('.audit__outcome')?.textContent).toBe('Denied'));
     expect(root.querySelector('.audit__action')?.textContent).toBe('Push van main');
   });
 
@@ -116,7 +116,7 @@ describe('SettingsPage', () => {
 
     const root = await render();
 
-    expect(root.textContent).toContain('In de servermodus kan de configuratie niet naar het klembord.');
+    expect(root.textContent).toContain('In server mode, the configuration cannot be copied to the clipboard.');
     root.querySelector<HTMLInputElement>('.actions__option input')?.click();
 
     await vi.waitFor(() => expect(root.querySelector('.settings__error')?.textContent).toContain('schijf vol'));
@@ -127,15 +127,15 @@ describe('SettingsPage', () => {
     const root = await render();
     const section = root.querySelector('[aria-labelledby="assistant-title"]') as HTMLElement;
 
-    await vi.waitFor(() => expect(section.querySelector('.state')?.textContent?.trim()).toBe('Nog geen sleutel.'));
+    await vi.waitFor(() => expect(section.querySelector('.state')?.textContent?.trim()).toBe('No key yet.'));
     setValue(section.querySelector('input[type="password"]'), 'sk-ant-abc');
     await TestBed.inject(ApplicationRef).whenStable();
-    button(section, 'Opslaan')?.click();
+    button(section, 'Save')?.click();
 
-    await vi.waitFor(() => expect(section.querySelector('.state')?.textContent?.trim()).toBe('Sleutel gecontroleerd en opgeslagen.'));
+    await vi.waitFor(() => expect(section.querySelector('.state')?.textContent?.trim()).toBe('Key checked and saved.'));
     expect(backend.saveAssistantKey).toHaveBeenCalledWith('sk-ant-abc');
     expect(section.querySelector<HTMLInputElement>('input[type="password"]')?.value).toBe('');
-    expect(button(section, 'Sleutel verwijderen')).toBeDefined();
+    expect(button(section, 'Delete key')).toBeDefined();
   });
 
   it('zegt waarom Anthropic de sleutel niet accepteerde', async () => {
@@ -146,9 +146,9 @@ describe('SettingsPage', () => {
 
     setValue(section.querySelector('input[type="password"]'), 'sk-ant-abc');
     await TestBed.inject(ApplicationRef).whenStable();
-    button(section, 'Opslaan')?.click();
+    button(section, 'Save')?.click();
 
-    await vi.waitFor(() => expect(section.querySelector('[role="alert"]')?.textContent).toContain('Geen verbinding met api.anthropic.com'));
+    await vi.waitFor(() => expect(section.querySelector('[role="alert"]')?.textContent).toContain('No connection to api.anthropic.com'));
   });
 
   it('bewaart het gekozen model', async () => {

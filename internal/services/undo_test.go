@@ -108,7 +108,7 @@ func TestUndoDiscard(t *testing.T) {
 	e.assertContent("a.txt", "een\n")
 
 	items, _ := e.undo.List(ctx, e.root)
-	if len(items) != 1 || items[0].Title != "2 bestanden weggegooid" {
+	if len(items) != 1 || items[0].Title != "Discarded 2 files" {
 		t.Fatalf("List = %+v", items)
 	}
 
@@ -181,7 +181,7 @@ func TestUndoMergeAfterConflicts(t *testing.T) {
 	}
 
 	items, _ := e.undo.List(ctx, e.root)
-	if len(items) != 1 || items[0].Title != `"feature" gemerged in main` {
+	if len(items) != 1 || items[0].Title != `Merged "feature" into main` {
 		t.Fatalf("List = %+v", items)
 	}
 	e.undoFirst(UndoMerge)

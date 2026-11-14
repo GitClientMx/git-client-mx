@@ -102,11 +102,11 @@ export class BranchesPage {
   protected async create(from?: BranchInfo | TagInfo): Promise<void> {
 
     const result = await prompt(this.dialog, {
-      title: from === undefined ? 'Nieuwe branch' : `Nieuwe branch vanaf ${from.name}`,
-      label: 'Naam',
-      confirm: 'Aanmaken',
-      hint: 'Bijvoorbeeld feature/inloggen. Geen spaties.',
-      checkbox: { label: 'Direct naar de nieuwe branch wisselen', value: true },
+      title: from === undefined ? 'New branch' : `New branch from ${from.name}`,
+      label: 'Name',
+      confirm: 'Create',
+      hint: 'For example feature/login. No spaces.',
+      checkbox: { label: 'Switch to the new branch', value: true },
     });
 
     if (result !== null) {
@@ -116,7 +116,7 @@ export class BranchesPage {
 
   protected async rename(branch: BranchInfo): Promise<void> {
 
-    const result = await prompt(this.dialog, { title: `${branch.name} hernoemen`, label: 'Nieuwe naam', value: branch.name, confirm: 'Hernoemen' });
+    const result = await prompt(this.dialog, { title: `Rename ${branch.name}`, label: 'New name', value: branch.name, confirm: 'Rename' });
 
     if (result !== null && result.value !== branch.name) {
       await this.store.rename(branch.name, result.value);
@@ -125,11 +125,11 @@ export class BranchesPage {
 
   protected async delete(branch: BranchInfo): Promise<void> {
 
-    const remote = branch.upstream !== '' && !branch.upstreamGone ? `Op de remote blijft ${branch.upstream} bestaan.` : 'Hij staat niet op een remote.';
+    const remote = branch.upstream !== '' && !branch.upstreamGone ? `${branch.upstream} stays on the remote.` : "It isn't on a remote.";
     const ok = await confirm(this.dialog, {
-      title: `${branch.name} verwijderen?`,
-      message: `De branch verdwijnt lokaal. ${remote}`,
-      confirm: 'Verwijderen',
+      title: `Delete ${branch.name}?`,
+      message: `The branch is deleted locally. ${remote}`,
+      confirm: 'Delete',
       danger: true,
     });
 
@@ -138,9 +138,9 @@ export class BranchesPage {
     }
 
     const force = await confirm(this.dialog, {
-      title: `${branch.name} heeft commits die nergens anders staan`,
-      message: 'Ze staan niet in de huidige branch en niet op de remote. Na verwijderen zijn ze alleen nog via de reflog terug te halen.',
-      confirm: 'Toch verwijderen',
+      title: `${branch.name} has commits that aren't anywhere else`,
+      message: "They aren't in the current branch or on the remote. Once deleted, they can only be recovered through the reflog.",
+      confirm: 'Delete anyway',
       danger: true,
     });
 
@@ -166,11 +166,11 @@ export class BranchesPage {
     const branch = this.store.local().find((b) => b.current);
     const pushed = branch !== undefined && branch.upstream !== '' && !branch.upstreamGone;
     const ok = await confirm(this.dialog, {
-      title: `${current} rebasen op ${onto.name}?`,
+      title: `Rebase ${current} onto ${onto.name}?`,
       message:
-        `De eigen commits van ${current} worden opnieuw toegepast bovenop ${onto.name}, en krijgen daarbij nieuwe hashes.` +
-        (pushed ? `\nStaan ze al op ${branch.upstream}, dan is daarna een force push nodig; dat kan nog niet vanuit de app.` : ''),
-      confirm: 'Rebasen',
+        `The commits that are only on ${current} are reapplied on top of ${onto.name} and get new hashes.` +
+        (pushed ? `\nIf they're already on ${branch.upstream}, you'll need a force push afterwards; the app can't do that yet.` : ''),
+      confirm: 'Rebase',
     });
 
     if (ok) {
@@ -196,11 +196,11 @@ export class BranchesPage {
   protected tracking(branch: BranchInfo): string {
 
     if (branch.upstream === '') {
-      return 'geen upstream';
+      return 'no upstream';
     }
 
     if (branch.upstreamGone) {
-      return `${branch.upstream} is verwijderd`;
+      return `${branch.upstream} is gone`;
     }
 
     const parts = [branch.ahead > 0 ? `↑${branch.ahead}` : '', branch.behind > 0 ? `↓${branch.behind}` : ''].filter((part) => part !== '');

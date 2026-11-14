@@ -176,7 +176,7 @@ func (s *BranchService) Delete(ctx context.Context, root, name string, force boo
 	if deleted.Commit != "" {
 		s.workspace.record(ctx, root, undoRecord{
 			Kind:     UndoDeleteBranch,
-			Title:    "Branch \"" + name + "\" verwijderd",
+			Title:    "Deleted branch \"" + name + "\"",
 			Name:     name,
 			Hash:     deleted.Commit,
 			Upstream: deleted.Upstream,

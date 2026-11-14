@@ -5,8 +5,8 @@ import { firstValueFrom } from 'rxjs';
 import { Finding, Review, Severity } from '../../core/wails/backend';
 
 const LABELS: Record<string, string> = {
-  [Severity.SeverityError]: 'Fout',
-  [Severity.SeverityWarning]: 'Let op',
+  [Severity.SeverityError]: 'Error',
+  [Severity.SeverityWarning]: 'Warning',
   [Severity.SeverityInfo]: 'Tip',
 };
 
@@ -18,12 +18,12 @@ const LABELS: Record<string, string> = {
   selector: 'app-review-dialog',
   template: `
     <div class="review">
-      <h2 id="review-title" class="review__title">Review door Claude</h2>
+      <h2 id="review-title" class="review__title">Claude review</h2>
       @if (review.summary) {
         <p class="review__summary">{{ review.summary }}</p>
       }
       @if (review.findings.length === 0) {
-        <p class="review__empty">Claude vond niets om op te letten.</p>
+        <p class="review__empty">Claude found nothing to flag.</p>
       } @else {
         <ul class="review__findings">
           @for (finding of review.findings; track $index) {
@@ -36,15 +36,15 @@ const LABELS: Record<string, string> = {
                 <p class="finding__message">{{ finding.message }}</p>
               </div>
               @if (finding.file) {
-                <button type="button" class="button button--small" (click)="ref.close(finding.file)">Bekijken</button>
+                <button type="button" class="button button--small" (click)="ref.close(finding.file)">View</button>
               }
             </li>
           }
         </ul>
       }
-      <p class="review__note">Claude kijkt alleen naar de gestagede regels en kan zich vergissen; jij beslist.</p>
+      <p class="review__note">Claude only looks at the staged lines and can make mistakes; the decision is yours.</p>
       <div class="review__actions">
-        <button type="button" class="button button--primary" cdkFocusInitial (click)="ref.close(null)">Sluiten</button>
+        <button type="button" class="button button--primary" cdkFocusInitial (click)="ref.close(null)">Close</button>
       </div>
     </div>
   `,

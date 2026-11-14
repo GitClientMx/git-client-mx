@@ -38,7 +38,7 @@ describe('CommitPanel tijdens een bewerking', () => {
     expect(root.querySelector<HTMLInputElement>('input[type="text"]')?.value).toBe("Merge branch 'feature'");
     expect(root.querySelector('textarea')?.value).toBe('Met een toelichting.');
     expect(root.querySelector<HTMLInputElement>('input[type="checkbox"]')?.disabled).toBe(true);
-    expect(submit?.textContent).toBe('Merge committen');
+    expect(submit?.textContent).toBe('Commit merge');
     expect(submit?.disabled).toBe(false);
 
     submit?.click();
@@ -88,7 +88,7 @@ describe('CommitPanel tijdens een bewerking', () => {
 
     const root = await render();
 
-    expect(root.querySelector('.commit__note')?.textContent).toContain('balk bovenaan');
+    expect(root.querySelector('.commit__note')?.textContent).toContain('bar at the top');
     expect(root.querySelector<HTMLFieldSetElement>('fieldset')?.disabled).toBe(true);
     expect(root.querySelector<HTMLButtonElement>('.commit__button')?.disabled).toBe(true);
   });
@@ -121,7 +121,7 @@ describe('CommitPanel met een voorstel van Claude', () => {
 
   function suggestButton(root: HTMLElement): HTMLButtonElement | undefined {
 
-    return [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Voorstel van Claude'));
+    return [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Suggest with Claude'));
   }
 
   it('vult het bericht met het voorstel', async () => {
@@ -143,7 +143,7 @@ describe('CommitPanel met een voorstel van Claude', () => {
 
     suggestButton(root)?.click();
 
-    await vi.waitFor(() => expect(root.querySelector('.commit__suggest-error')?.textContent).toContain('Geen verbinding met api.anthropic.com'));
+    await vi.waitFor(() => expect(root.querySelector('.commit__suggest-error')?.textContent).toContain('api.anthropic.com'));
   });
 
   it('toont de review met de bevindingen, en Bekijken kiest het bestand', async () => {
@@ -154,13 +154,13 @@ describe('CommitPanel met een voorstel van Claude', () => {
 
     const root = await render();
 
-    [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Review door Claude'))?.click();
+    [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Claude review'))?.click();
 
     await vi.waitFor(() => expect(document.querySelector('.finding__message')?.textContent).toBe('Er staat nog een console.log in.'));
-    expect(document.querySelector('.finding__severity')?.textContent).toBe('Let op');
+    expect(document.querySelector('.finding__severity')?.textContent).toBe('Warning');
     expect(document.querySelector('.finding__place')?.textContent).toBe('a.txt:3');
 
-    [...document.querySelectorAll<HTMLButtonElement>('.review button')].find((b) => b.textContent?.trim() === 'Bekijken')?.click();
+    [...document.querySelectorAll<HTMLButtonElement>('.review button')].find((b) => b.textContent?.trim() === 'View')?.click();
     await vi.waitFor(() => expect(TestBed.inject(ChangesStore).selection()).toEqual({ path: 'a.txt', area: 'staged' }));
   });
 

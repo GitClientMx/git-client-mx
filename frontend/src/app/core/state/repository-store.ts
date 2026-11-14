@@ -57,7 +57,7 @@ export class RepositoryStore {
     let path: string | null;
 
     try {
-      path = await this.backend.chooseDirectory('Repository openen');
+      path = await this.backend.chooseDirectory('Open repository');
     } catch (error) {
       this.errorState.set(toAppError(error));
 

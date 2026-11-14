@@ -15,7 +15,7 @@ type AskpassAnswer = string | null;
   selector: 'app-askpass-dialog',
   template: `
     <form class="askpass" (submit)="submit($event)">
-      <h2 id="askpass-title" class="askpass__title">Git vraagt om invoer</h2>
+      <h2 id="askpass-title" class="askpass__title">Git needs input</h2>
       <label class="askpass__prompt" for="askpass-input">{{ request.prompt }}</label>
       <input
         id="askpass-input"
@@ -27,9 +27,9 @@ type AskpassAnswer = string | null;
         [value]="value()"
         (input)="value.set($any($event.target).value)"
       />
-      <p class="askpass__note">Het antwoord gaat alleen naar git en wordt niet bewaard.</p>
+      <p class="askpass__note">Your answer goes only to git and isn't saved.</p>
       <div class="askpass__actions">
-        <button type="button" class="button" (click)="ref.close(null)">Annuleren</button>
+        <button type="button" class="button" (click)="ref.close(null)">Cancel</button>
         <button type="submit" class="button button--primary">OK</button>
       </div>
     </form>

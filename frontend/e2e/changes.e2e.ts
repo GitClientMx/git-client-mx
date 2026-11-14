@@ -9,8 +9,8 @@ test('staget, toont de diff, commit en maakt de commit weer ongedaan', async ({ 
 
   await openRepositories(page, repository);
 
-  const unstaged = page.getByRole('listbox', { name: 'Ongestagede bestanden', exact: true }).getByRole('option');
-  const staged = page.getByRole('listbox', { name: 'Gestagede bestanden', exact: true }).getByRole('option');
+  const unstaged = page.getByRole('listbox', { name: 'Unstaged files', exact: true }).getByRole('option');
+  const staged = page.getByRole('listbox', { name: 'Staged files', exact: true }).getByRole('option');
   const readme = unstaged.filter({ hasText: 'README.md' });
 
   await expect(unstaged).toHaveCount(2);
@@ -19,25 +19,25 @@ test('staget, toont de diff, commit en maakt de commit weer ongedaan', async ({ 
   await expect(page.locator('app-diff-panel')).toContainText('Een nieuwe regel.');
 
   // De knop in de rij verschijnt bij de gekozen rij.
-  await readme.getByRole('button', { name: 'Stagen' }).click();
+  await readme.getByRole('button', { name: 'Stage' }).click();
   await expect(staged).toHaveCount(1);
   await expect(staged.filter({ hasText: 'README.md' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Alles stagen' }).click();
+  await page.getByRole('button', { name: 'Stage all', exact: true }).click();
   await expect(staged).toHaveCount(2);
   await expect(unstaged).toHaveCount(0);
 
-  await page.getByLabel('Samenvatting van de commit').fill('Regel en notities toegevoegd');
-  await page.getByRole('button', { name: 'Commit naar main' }).click();
+  await page.getByLabel('Commit summary').fill('Regel en notities toegevoegd');
+  await page.getByRole('button', { name: 'Commit to main' }).click();
 
-  await expect(page.getByText('Geen wijzigingen. De werkmap is gelijk aan de laatste commit.')).toBeVisible();
+  await expect(page.getByText('No changes. The working tree matches the last commit.')).toBeVisible();
   expect(repository.lastSubject()).toBe('Regel en notities toegevoegd');
 
   // Ongedaan maken zet de commit terug: de wijzigingen staan weer gestaged.
   const undo = page.locator('app-undo-bar');
 
   await expect(undo).toContainText('Regel en notities toegevoegd');
-  await undo.getByRole('button', { name: 'Ongedaan maken' }).click();
+  await undo.getByRole('button', { name: 'Undo' }).click();
 
   await expect(staged).toHaveCount(2);
   expect(repository.lastSubject()).toBe('Eerste commit');
@@ -47,10 +47,10 @@ test('ziet een wijziging die buiten de app gemaakt is', async ({ page }) => {
   const repository = createRepository('buiten-de-app');
 
   await openRepositories(page, repository);
-  await expect(page.getByText('Geen wijzigingen. De werkmap is gelijk aan de laatste commit.')).toBeVisible();
+  await expect(page.getByText('No changes. The working tree matches the last commit.')).toBeVisible();
 
   // Stagen in de terminal: de watcher volgt de index.
   repository.write('los.txt', 'van buiten\n').git('add', 'los.txt');
 
-  await expect(page.getByRole('listbox', { name: 'Gestagede bestanden', exact: true }).getByRole('option').filter({ hasText: 'los.txt' })).toBeVisible();
+  await expect(page.getByRole('listbox', { name: 'Staged files', exact: true }).getByRole('option').filter({ hasText: 'los.txt' })).toBeVisible();
 });

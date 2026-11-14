@@ -5,7 +5,7 @@ import { Splitter } from './splitter';
 
 @Component({
   imports: [Splitter],
-  template: `<div appSplitter [(size)]="width" [min]="100" [max]="300" aria-label="Breedte"></div>`,
+  template: `<div appSplitter [(size)]="width" [min]="100" [max]="300" aria-label="Width"></div>`,
 })
 class Host {
 
@@ -14,7 +14,7 @@ class Host {
 
 @Component({
   imports: [Splitter],
-  template: `<div appSplitter orientation="horizontal" [(size)]="height" [min]="100" [max]="300" aria-label="Hoogte"></div>`,
+  template: `<div appSplitter orientation="horizontal" [(size)]="height" [min]="100" [max]="300" aria-label="Height"></div>`,
 })
 class HorizontalHost {
 
@@ -23,7 +23,7 @@ class HorizontalHost {
 
 @Component({
   imports: [Splitter],
-  template: `<div appSplitter [after]="true" [(size)]="width" [min]="100" [max]="300" aria-label="Breedte van het paneel rechts"></div>`,
+  template: `<div appSplitter [after]="true" [(size)]="width" [min]="100" [max]="300" aria-label="Width of the right panel"></div>`,
 })
 class AfterHost {
 

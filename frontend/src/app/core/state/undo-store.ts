@@ -9,34 +9,34 @@ import { RepositoryStore } from './repository-store';
 const OFFER_MS = 30_000;
 
 const BLOCKED: Record<string, string> = {
-  head_moved: 'Er is intussen een andere commit gemaakt, gewisseld of gereset.',
-  file_changed: 'Het bestand is intussen weer veranderd.',
-  branch_exists: 'Er is weer een branch met die naam.',
-  operation: 'Er loopt een merge of rebase.',
-  stash_back: 'De stash staat er al weer.',
-  worktree_changed: 'Er zijn intussen nieuwe wijzigingen in de werkmap.',
-  tag_moved: 'De tag is weg of wijst intussen naar een andere commit.',
+  head_moved: 'Since then, another commit was made, or HEAD was switched or reset.',
+  file_changed: 'The file has changed again since then.',
+  branch_exists: 'A branch with that name exists again.',
+  operation: 'A merge or rebase is in progress.',
+  stash_back: 'The stash is already back.',
+  worktree_changed: 'The working tree has new changes since then.',
+  tag_moved: 'The tag is gone or now points to a different commit.',
 };
 
 const EFFECTS: Record<string, string> = {
-  [UndoKind.UndoCommit]: 'De commit verdwijnt; de wijzigingen staan weer gestaged.',
-  [UndoKind.UndoAmend]: 'De commit van voor de aanpassing komt terug; de aanpassing staat weer gestaged.',
-  [UndoKind.UndoDiscard]: 'De weggegooide inhoud komt terug.',
-  [UndoKind.UndoDeleteBranch]: 'De branch komt terug op dezelfde commit.',
-  [UndoKind.UndoMerge]: 'De branch gaat terug naar waar hij voor de merge stond; lokale wijzigingen blijven.',
-  [UndoKind.UndoRebase]: 'De branch gaat terug naar waar hij voor de rebase stond; lokale wijzigingen blijven.',
-  [UndoKind.UndoPull]: 'De branch gaat terug naar waar hij voor de pull stond; lokale wijzigingen blijven.',
-  [UndoKind.UndoDropStash]: 'De stash komt terug in de lijst.',
-  [UndoKind.UndoCherryPick]: 'De branch gaat terug naar waar hij voor de cherry-pick stond.',
-  [UndoKind.UndoRevert]: 'De branch gaat terug naar waar hij voor de revert stond.',
-  [UndoKind.UndoReset]: 'De branch gaat terug naar waar hij voor de reset stond; na een harde reset ook je wijzigingen.',
-  [UndoKind.UndoCreateTag]: 'De tag verdwijnt weer.',
+  [UndoKind.UndoCommit]: 'The commit is removed; its changes are staged again.',
+  [UndoKind.UndoAmend]: 'The commit from before the amend comes back; the amended changes are staged again.',
+  [UndoKind.UndoDiscard]: 'The discarded content comes back.',
+  [UndoKind.UndoDeleteBranch]: 'The branch comes back on the same commit.',
+  [UndoKind.UndoMerge]: 'The branch goes back to where it was before the merge; local changes are kept.',
+  [UndoKind.UndoRebase]: 'The branch goes back to where it was before the rebase; local changes are kept.',
+  [UndoKind.UndoPull]: 'The branch goes back to where it was before the pull; local changes are kept.',
+  [UndoKind.UndoDropStash]: 'The stash comes back in the list.',
+  [UndoKind.UndoCherryPick]: 'The branch goes back to where it was before the cherry-pick.',
+  [UndoKind.UndoRevert]: 'The branch goes back to where it was before the revert.',
+  [UndoKind.UndoReset]: 'The branch goes back to where it was before the reset; after a hard reset, your changes come back too.',
+  [UndoKind.UndoCreateTag]: 'The tag is removed again.',
 };
 
 /** Waarom een actie niet meer ongedaan gemaakt kan worden, voor de gebruiker. */
 export function describeBlocked(reason: string): string {
 
-  return BLOCKED[reason] ?? 'Het kan niet meer.';
+  return BLOCKED[reason] ?? 'This is no longer possible.';
 }
 
 /** Wat ongedaan maken doet, als uitleg bij de knop. */
@@ -172,7 +172,7 @@ export class UndoStore {
     try {
       await this.backend.undo(root, item.id);
       this.offerState.set(null);
-      this.noticeState.set(`Ongedaan gemaakt: ${item.title}.`);
+      this.noticeState.set(`Undone: ${item.title}.`);
 
       return true;
     } catch (error) {

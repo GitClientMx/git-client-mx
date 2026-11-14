@@ -19,7 +19,7 @@ import { pullWithChoice } from '../sync/pull-strategy-dialog';
 export interface Command {
   id: string;
   label: string;
-  /** Waar het bij hoort, zoals "Synchroniseren"; ook om op te zoeken. */
+  /** Waar het bij hoort, zoals "Sync"; ook om op te zoeken. */
   group: string;
   /** De sneltoets zoals de gebruiker hem ziet, zoals "Ctrl+Shift+F". */
   shortcut?: string;
@@ -90,75 +90,75 @@ export class Commands {
 
     if (open) {
       commands.push(
-        this.command('view.changes', 'Naar Wijzigingen', 'Weergave', () => this.router.navigateByUrl('/changes')),
-        this.command('view.history', 'Naar Historie', 'Weergave', () => this.router.navigateByUrl('/history')),
-        this.command('view.branches', 'Naar Branches', 'Weergave', () => this.router.navigateByUrl('/branches')),
-        this.command('view.stashes', 'Naar Stashes', 'Weergave', () => this.router.navigateByUrl('/stashes')),
-        { ...this.command('sync.fetch', 'Ophalen', 'Synchroniseren', () => this.sync.fetch()), disabled: syncBusy },
+        this.command('view.changes', 'Go to Changes', 'View', () => this.router.navigateByUrl('/changes')),
+        this.command('view.history', 'Go to History', 'View', () => this.router.navigateByUrl('/history')),
+        this.command('view.branches', 'Go to Branches', 'View', () => this.router.navigateByUrl('/branches')),
+        this.command('view.stashes', 'Go to Stashes', 'View', () => this.router.navigateByUrl('/stashes')),
+        { ...this.command('sync.fetch', 'Fetch', 'Sync', () => this.sync.fetch()), disabled: syncBusy },
         {
-          ...this.command('sync.pull', 'Pull', 'Synchroniseren', () => pullWithChoice(this.dialog, this.sync, status?.ahead ?? 0, status?.behind ?? 0)),
+          ...this.command('sync.pull', 'Pull', 'Sync', () => pullWithChoice(this.dialog, this.sync, status?.ahead ?? 0, status?.behind ?? 0)),
           disabled: syncBusy || !onBranch || (status?.upstream ?? '') === '',
         },
-        { ...this.command('sync.push', status?.upstream ? 'Push' : 'Publiceren', 'Synchroniseren', () => this.sync.push()), disabled: syncBusy || !onBranch },
+        { ...this.command('sync.push', status?.upstream ? 'Push' : 'Publish', 'Sync', () => this.sync.push()), disabled: syncBusy || !onBranch },
         {
-          ...this.command('changes.stageAll', 'Alles stagen', 'Wijzigingen', () => this.changes.stage(this.changes.unstaged().map((file) => file.path))),
+          ...this.command('changes.stageAll', 'Stage all', 'Changes', () => this.changes.stage(this.changes.unstaged().map((file) => file.path))),
           disabled: this.changes.unstaged().length === 0,
         },
         {
-          ...this.command('changes.stash', 'Wijzigingen opbergen…', 'Wijzigingen', () => stashChanges(this.dialog, this.stashes, this.changes)),
+          ...this.command('changes.stash', 'Stash changes…', 'Changes', () => stashChanges(this.dialog, this.stashes, this.changes)),
           disabled: (status?.files.length ?? 0) === 0 || this.changes.conflicted().length > 0,
         },
-        this.command('branch.create', 'Nieuwe branch…', 'Branches', () => this.createBranch()),
+        this.command('branch.create', 'New branch…', 'Branches', () => this.createBranch()),
       );
 
       for (const branch of this.branches.local()) {
         if (!branch.current) {
-          commands.push(this.command(`branch.switch.${branch.name}`, `Wisselen naar ${branch.name}`, 'Branches', () => this.branches.switchTo(branch.name)));
+          commands.push(this.command(`branch.switch.${branch.name}`, `Switch to ${branch.name}`, 'Branches', () => this.branches.switchTo(branch.name)));
         }
       }
 
       const last = this.undo.items()[0];
 
       if (last !== undefined && last.blocked === '') {
-        commands.push(this.command('undo.last', `Ongedaan maken: ${last.title}`, 'Ongedaan maken', () => this.undo.undo(last)));
+        commands.push(this.command('undo.last', `Undo: ${last.title}`, 'Undo', () => this.undo.undo(last)));
       }
 
       commands.push(
-        this.command('claude.toggle', this.assistant.open() ? 'Paneel van Claude sluiten' : 'Paneel van Claude openen', 'Claude', () => this.assistant.toggle()),
-        this.command('repository.close', 'Repository sluiten', 'Repository', () => this.closeRepository()),
+        this.command('claude.toggle', this.assistant.open() ? 'Close Claude panel' : 'Open Claude panel', 'Claude', () => this.assistant.toggle()),
+        this.command('repository.close', 'Close repository', 'Repository', () => this.closeRepository()),
       );
 
       const tabs = this.repositories.tabs();
 
       if (tabs.length > 1) {
         commands.push(
-          { ...this.command('repository.next', 'Volgende repository', 'Repository', () => this.repositories.activateNext()), disabled: syncBusy },
-          { ...this.command('repository.previous', 'Vorige repository', 'Repository', () => this.repositories.activateNext(-1)), disabled: syncBusy },
+          { ...this.command('repository.next', 'Next repository', 'Repository', () => this.repositories.activateNext()), disabled: syncBusy },
+          { ...this.command('repository.previous', 'Previous repository', 'Repository', () => this.repositories.activateNext(-1)), disabled: syncBusy },
         );
 
         for (const tab of tabs) {
           if (tab.root !== this.repositories.repository()?.root) {
-            commands.push({ ...this.command(`repository.tab.${tab.root}`, `Naar ${tab.name}`, 'Repository', () => this.repositories.activate(tab.root)), disabled: syncBusy });
+            commands.push({ ...this.command(`repository.tab.${tab.root}`, `Go to ${tab.name}`, 'Repository', () => this.repositories.activate(tab.root)), disabled: syncBusy });
           }
         }
       }
     }
 
-    commands.push(this.command('repository.open', 'Repository openen…', 'Repository', () => this.openRepository()));
+    commands.push(this.command('repository.open', 'Open repository…', 'Repository', () => this.openRepository()));
 
     for (const recent of this.repositories.recent()) {
       if (recent.exists && recent.path !== this.repositories.repository()?.root) {
-        commands.push(this.command(`repository.recent.${recent.path}`, `${recent.name} openen`, 'Recent', () => this.openRecent(recent.path)));
+        commands.push(this.command(`repository.recent.${recent.path}`, `Open ${recent.name}`, 'Recent', () => this.openRecent(recent.path)));
       }
     }
 
     commands.push(
-      this.command('view.settings', 'Naar Instellingen', 'Weergave', () => this.router.navigateByUrl('/settings')),
-      this.command('theme.cycle', 'Thema wisselen', 'Weergave', () => this.theme.cycle()),
+      this.command('view.settings', 'Go to Settings', 'View', () => this.router.navigateByUrl('/settings')),
+      this.command('theme.cycle', 'Switch theme', 'View', () => this.theme.cycle()),
       this.command(
         'diff.whitespace',
-        this.diff.ignoreWhitespace() ? 'Witruimte weer tonen in de diff' : 'Witruimte negeren in de diff',
-        'Weergave',
+        this.diff.ignoreWhitespace() ? 'Show whitespace in the diff' : 'Ignore whitespace in the diff',
+        'View',
         () => this.diff.toggleWhitespace(),
       ),
     );
@@ -227,10 +227,10 @@ export class Commands {
   private async createBranch(): Promise<void> {
 
     const answer = await prompt(this.dialog, {
-      title: 'Nieuwe branch',
-      label: 'Naam',
-      confirm: 'Maken',
-      checkbox: { label: 'Direct naar de nieuwe branch wisselen', value: true },
+      title: 'New branch',
+      label: 'Name',
+      confirm: 'Create',
+      checkbox: { label: 'Switch to the new branch right away', value: true },
     });
 
     if (answer !== null) {

@@ -45,7 +45,7 @@ func (s *CommitService) Commit(ctx context.Context, root, message string, amend 
 		// Deze commit rondt een merge (of een stap van een rebase) af: die komt als geheel in de lijst.
 		s.workspace.finishPending(ctx, root)
 	case amend:
-		s.workspace.recordHeadChange(ctx, root, UndoAmend, "Laatste commit aangepast: \""+subject(message)+"\"", before)
+		s.workspace.recordHeadChange(ctx, root, UndoAmend, "Amended last commit: \""+subject(message)+"\"", before)
 	default:
 		s.workspace.recordHeadChange(ctx, root, UndoCommit, "Commit \""+subject(message)+"\"", before)
 	}

@@ -1,6 +1,6 @@
 <form class="commit" (submit)="commit($event)">
   @if (blocked()) {
-    <p class="commit__note">Tijdens deze bewerking ga je verder via de balk bovenaan. Git neemt het bericht van de commit over.</p>
+    <p class="commit__note">While this is in progress, continue from the bar at the top. Git keeps the message of the original commit.</p>
   }
 
   <fieldset class="commit__fields" [disabled]="blocked()">
@@ -8,8 +8,8 @@
       <input
         class="commit__input"
         type="text"
-        placeholder="Samenvatting (verplicht)"
-        aria-label="Samenvatting van de commit"
+        placeholder="Summary (required)"
+        aria-label="Commit summary"
         [value]="summary()"
         (input)="onInput('summary', $event)"
         (keydown)="onKeydown($event)"
@@ -20,8 +20,8 @@
     <textarea
       class="commit__input commit__description"
       rows="3"
-      placeholder="Toelichting"
-      aria-label="Toelichting bij de commit"
+      placeholder="Description"
+      aria-label="Commit description"
       [value]="description()"
       (input)="onInput('description', $event)"
       (keydown)="onKeydown($event)"
@@ -30,7 +30,7 @@
     <div class="commit__options">
       <label class="commit__amend" [class.is-disabled]="!canAmend()">
         <input type="checkbox" [checked]="amend()" [disabled]="!canAmend()" (change)="onAmendChange($event)" />
-        Laatste commit aanpassen (amend)
+        Amend last commit
       </label>
       @if (assistant.hasKey()) {
         <span class="commit__claude">
@@ -38,21 +38,21 @@
             type="button"
             class="button button--small"
             [disabled]="!canSuggest()"
-            title="Claude (Haiku) leest de gestagede diff en stelt een bericht voor in de stijl van deze repository. De diff gaat daarvoor naar Anthropic."
+            title="Claude (Haiku) reads the staged diff and suggests a message in the style of this repository. The diff is sent to Anthropic for this."
             (click)="suggest()"
           >
             <app-icon name="sparkles" [size]="14" />
-            {{ commits.suggesting() ? 'Bedenken…' : 'Voorstel van Claude' }}
+            {{ commits.suggesting() ? 'Suggesting…' : 'Suggest with Claude' }}
           </button>
           <button
             type="button"
             class="button button--small"
             [disabled]="!canSuggest()"
-            title="Claude kijkt de gestagede wijzigingen na op fouten, vergeten debugcode, geheimen en bestanden die er niet in horen. De diff gaat daarvoor naar Anthropic."
+            title="Claude checks the staged changes for bugs, leftover debug code, secrets and files that do not belong in the commit. The diff is sent to Anthropic for this."
             (click)="review()"
           >
             <app-icon name="sparkles" [size]="14" />
-            {{ commits.reviewing() ? 'Nakijken…' : 'Review door Claude' }}
+            {{ commits.reviewing() ? 'Reviewing…' : 'Claude review' }}
           </button>
         </span>
       }
@@ -70,7 +70,7 @@
       }
       <div class="button-row">
         <app-ask-claude [error]="commits.error()" />
-        <button type="button" class="button button--small" (click)="commits.dismissError()">Sluiten</button>
+        <button type="button" class="button button--small" (click)="commits.dismissError()">Close</button>
       </div>
     </div>
   }

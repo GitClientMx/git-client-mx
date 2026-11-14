@@ -243,9 +243,9 @@ func (s *ChangesService) Discard(ctx context.Context, root string, paths []strin
 
 	if snapErr == nil {
 		s.workspace.afterSnapshot(ctx, root, files)
-		title := strconv.Itoa(len(paths)) + " bestanden weggegooid"
+		title := "Discarded " + strconv.Itoa(len(paths)) + " files"
 		if len(paths) == 1 {
-			title = "\"" + paths[0] + "\" weggegooid"
+			title = "Discarded \"" + paths[0] + "\""
 		}
 		s.workspace.record(ctx, root, undoRecord{Kind: UndoDiscard, Title: title, Files: files})
 	}

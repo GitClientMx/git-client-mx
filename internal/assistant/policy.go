@@ -126,14 +126,14 @@ func Check(args []string) (Verdict, error) {
 			return Verdict{Class: ClassRead}, nil
 		}
 
-		return Verdict{Class: ClassDanger, Reason: "Gooit niet-gevolgde bestanden weg; die zijn niet terug te halen."}, nil
+		return Verdict{Class: ClassDanger, Reason: "Deletes untracked files; they cannot be recovered."}, nil
 	case "push":
-		reason := "Pusht naar de remote; dat is niet met het herstelpunt terug te draaien."
+		reason := "Pushes to the remote; the restore point cannot undo this."
 		if hasAny(rest, "-f", "--force", "--force-with-lease", "--force-if-includes") || anyPrefix(rest, "+", "--force-with-lease=") {
-			reason = "Pusht geforceerd naar de remote: commits daar kunnen verdwijnen."
+			reason = "Force-pushes to the remote: commits there may be lost."
 		}
 		if hasAny(rest, "-d", "--delete") || anyPrefix(rest, ":") {
-			reason = "Verwijdert iets op de remote."
+			reason = "Deletes something on the remote."
 		}
 
 		return Verdict{Class: ClassDanger, Reason: reason}, nil
@@ -145,7 +145,7 @@ func Check(args []string) (Verdict, error) {
 func checkBranch(rest []string) (Verdict, error) {
 	switch {
 	case hasAny(rest, "-D", "-f", "--force") || (hasAny(rest, "-d", "--delete") && hasAny(rest, "-f", "--force")):
-		return Verdict{Class: ClassDanger, Reason: "Verwijdert of overschrijft een branch, ook als zijn commits nergens anders staan."}, nil
+		return Verdict{Class: ClassDanger, Reason: "Deletes or overwrites a branch, even if its commits exist nowhere else."}, nil
 	case hasAny(rest, "-d", "--delete", "-m", "--move", "-M", "-c", "--copy", "-C", "-u", "--unset-upstream") || anyPrefix(rest, "--set-upstream-to"):
 		return Verdict{Class: ClassChange}, nil
 	case len(positional(rest)) == 0 || hasAny(rest, "-l", "--list", "-a", "--all", "-r", "--remotes", "--show-current") ||
@@ -160,7 +160,7 @@ func checkBranch(rest []string) (Verdict, error) {
 func checkTag(rest []string) (Verdict, error) {
 	switch {
 	case hasAny(rest, "-d", "--delete", "-f", "--force"):
-		return Verdict{Class: ClassDanger, Reason: "Verwijdert of verplaatst een tag."}, nil
+		return Verdict{Class: ClassDanger, Reason: "Deletes or moves a tag."}, nil
 	case len(positional(rest)) == 0 || hasAny(rest, "-l", "--list") || anyPrefix(rest, "-n", "--contains", "--points-at", "--merged", "--sort", "--format"):
 		return Verdict{Class: ClassRead}, nil
 	default:
@@ -180,7 +180,7 @@ func checkStash(rest []string) (Verdict, error) {
 	case "push", "save", "pop", "apply", "branch":
 		return Verdict{Class: ClassChange}, nil
 	case "drop", "clear":
-		return Verdict{Class: ClassDanger, Reason: "Gooit opgeborgen wijzigingen (stash) weg."}, nil
+		return Verdict{Class: ClassDanger, Reason: "Drops stashed changes."}, nil
 	default:
 		return Verdict{}, fmt.Errorf("git stash %s is not allowed", rest[0])
 	}

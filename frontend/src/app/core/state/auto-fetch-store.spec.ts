@@ -39,7 +39,7 @@ describe('AutoFetchStore', () => {
 
     await vi.advanceTimersByTimeAsync(15_000);
     expect(backend.fetchInBackground).toHaveBeenCalledWith(REPOSITORY.root);
-    expect(store.status()).toMatch(/^Opgehaald om \d\d:\d\d$/);
+    expect(store.status()).toMatch(/^Fetched at \d\d:\d\d$/);
 
     await vi.advanceTimersByTimeAsync(10 * 60_000);
     expect(backend.fetchInBackground).toHaveBeenCalledTimes(2);
@@ -65,7 +65,7 @@ describe('AutoFetchStore', () => {
 
     backend.fetchInBackground.mockRejectedValueOnce(new AppError('git_failed', 'Authentication failed'));
     await store.fetchNow();
-    expect(store.status()).toBe('Vanzelf ophalen mislukt');
+    expect(store.status()).toBe('Automatic fetch failed');
     expect(store.error()?.detail).toBe('Authentication failed');
   });
 

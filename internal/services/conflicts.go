@@ -92,7 +92,7 @@ func (s *ConflictService) File(ctx context.Context, root, path string) (Conflict
 	file.OursLabel, file.TheirsLabel = state.Ours, state.Theirs
 	if state.Kind == OperationNone {
 		// Bijvoorbeeld na `git stash pop`: geen bewerking om de namen uit te halen.
-		file.OursLabel, file.TheirsLabel = headLabel(head), "binnenkomend"
+		file.OursLabel, file.TheirsLabel = headLabel(head), "incoming"
 	}
 
 	contents := make([][]byte, 3)
@@ -124,7 +124,7 @@ func (s *ConflictService) File(ctx context.Context, root, path string) (Conflict
 	file.Base.Text, file.Ours.Text, file.Theirs.Text = toLF(contents[0]), toLF(contents[1]), toLF(contents[2])
 
 	merged, conflicts, err := runner.MergeFile(ctx, root, contents[1], contents[0], contents[2],
-		git.MergeLabels{Ours: file.OursLabel, Base: "basis", Theirs: file.TheirsLabel})
+		git.MergeLabels{Ours: file.OursLabel, Base: "base", Theirs: file.TheirsLabel})
 	if err != nil {
 		return ConflictFile{}, toError(err)
 	}

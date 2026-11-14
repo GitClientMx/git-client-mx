@@ -78,7 +78,7 @@ func (s *UpdateService) SetAutomatic(_ context.Context, automatic bool) error {
 // Check zoekt de nieuwste release. Het geeft nil als er geen nieuwere is dan deze app.
 func (s *UpdateService) Check(ctx context.Context) (*update.Release, error) {
 	if s.options.Client == nil {
-		return nil, &Error{Code: CodeUnsupported, Detail: "deze build zoekt niet naar updates"}
+		return nil, &Error{Code: CodeUnsupported, Detail: "this build does not check for updates"}
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
@@ -112,7 +112,7 @@ func (s *UpdateService) Install(ctx context.Context) error {
 	s.mu.Unlock()
 
 	if s.options.Client == nil || latest == nil {
-		return &Error{Code: CodeUnsupported, Detail: "geen nieuwere versie gevonden; zoek eerst"}
+		return &Error{Code: CodeUnsupported, Detail: "no newer version found; check first"}
 	}
 
 	path, err := s.options.Client.Download(ctx, *latest, s.options.Dir)

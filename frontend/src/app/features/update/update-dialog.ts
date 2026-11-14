@@ -17,11 +17,11 @@ import { Markdown } from '../../shared/markdown/markdown';
   template: `
     @if (updates.release(); as release) {
       <div class="update">
-        <h2 id="update-title" class="update__title">Versie {{ release.version }} is er</h2>
+        <h2 id="update-title" class="update__title">Version {{ release.version }} is available</h2>
         <p class="update__meta">
-          Je hebt {{ updates.status()?.version }}.
+          You have {{ updates.status()?.version }}.
           @if (release.published) {
-            Uitgebracht op {{ release.published | date: 'd MMMM y' }}.
+            Released on {{ release.published | date: 'd MMMM y' }}.
           }
         </p>
 
@@ -30,8 +30,8 @@ import { Markdown } from '../../shared/markdown/markdown';
         }
 
         <p class="update__hint">
-          Bijwerken haalt de installer op van Codeberg, controleert hem en start hem. De app sluit dan; de installer start hem aan het eind
-          weer.
+          Updating downloads the installer from Codeberg, verifies it and runs it. The app then closes; the installer starts it again at the
+          end.
         </p>
 
         @if (errorMessage(); as message) {
@@ -40,9 +40,9 @@ import { Markdown } from '../../shared/markdown/markdown';
 
         <div class="update__actions">
           <button type="button" class="button" (click)="later()">Later</button>
-          <button type="button" class="button" (click)="updates.openReleasePage()">Release bekijken</button>
+          <button type="button" class="button" (click)="updates.openReleasePage()">View release</button>
           <button type="button" class="button button--primary" cdkFocusInitial [disabled]="updates.installing()" (click)="updates.install()">
-            {{ updates.installing() ? 'Ophalen…' : 'Bijwerken' }}
+            {{ updates.installing() ? 'Downloading…' : 'Update' }}
           </button>
         </div>
       </div>

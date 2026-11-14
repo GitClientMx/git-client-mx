@@ -1,6 +1,6 @@
 <section class="start">
   <h1 class="start__title">Git Client MX</h1>
-  <p class="start__lead">Open een map in een git-werkmap om te beginnen.</p>
+  <p class="start__lead">Open a folder in a git working tree to get started.</p>
 
   <button
     type="button"
@@ -8,7 +8,7 @@
     [disabled]="!system.gitUsable() || repository.opening()"
     (click)="open()"
   >
-    {{ repository.opening() ? 'Openen…' : 'Repository openen…' }}
+    {{ repository.opening() ? 'Opening…' : 'Open repository…' }}
   </button>
 
   @if (openProblem(); as problem) {
@@ -30,18 +30,18 @@
               type="button"
               class="recent__open"
               [disabled]="!recent.exists || !system.gitUsable() || repository.opening()"
-              [title]="recent.exists ? recent.path : recent.path + ' bestaat niet meer'"
+              [title]="recent.exists ? recent.path : recent.path + ' no longer exists'"
               (click)="openRecent(recent)"
             >
               <span class="recent__name">{{ recent.name }}</span>
               <span class="recent__path mono">{{ recent.path }}</span>
               @if (!recent.exists) {
-                <span class="recent__missing">bestaat niet meer</span>
+                <span class="recent__missing">no longer exists</span>
               } @else {
                 <span class="recent__date">{{ recent.openedAt | date: 'd MMM, HH:mm' }}</span>
               }
             </button>
-            <button type="button" class="recent__forget" title="Uit de lijst halen" [attr.aria-label]="recent.name + ' uit de lijst halen'" (click)="forget($event, recent)">×</button>
+            <button type="button" class="recent__forget" title="Remove from list" [attr.aria-label]="'Remove ' + recent.name + ' from list'" (click)="forget($event, recent)">×</button>
           </li>
         }
       </ul>
@@ -53,12 +53,12 @@
     <dd>
       @if (gitProblem(); as problem) {
         <span class="start__warning">{{ problem }}</span>
-        <button type="button" class="button" (click)="system.load()">Opnieuw zoeken</button>
+        <button type="button" class="button" (click)="system.load()">Search again</button>
       } @else if (system.gitInfo(); as info) {
         <span class="mono selectable">{{ info.version }}</span>
         <span class="start__path mono selectable" [title]="info.path">{{ info.path }}</span>
       } @else {
-        <span class="start__muted">Zoeken…</span>
+        <span class="start__muted">Searching…</span>
       }
     </dd>
   </dl>

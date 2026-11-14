@@ -22,7 +22,7 @@ import { AskClaude } from '../assistant/ask-claude';
         </div>
         <div class="button-row">
           <app-ask-claude [error]="stash.actionError()" />
-          <button type="button" class="button button--small" (click)="stash.dismissActionError()">Sluiten</button>
+          <button type="button" class="button button--small" (click)="stash.dismissActionError()">Close</button>
         </div>
       </div>
     }
@@ -30,26 +30,26 @@ import { AskClaude } from '../assistant/ask-claude';
       <div class="notice" role="status">
         <div class="notice__text">
           <p>
-            Je wijzigingen zijn opgeborgen voor {{ pending.label }} ("{{ title(pending.stash) }}").
+            Your changes were stashed before {{ pending.label }} ("{{ title(pending.stash) }}").
             @if (stash.operationRunning()) {
-              Zet ze terug zodra de bewerking klaar is.
+              Pop the stash once the operation is finished.
             } @else {
-              Zet ze nu terug.
+              Pop the stash to get them back.
             }
           </p>
         </div>
         <div class="button-row">
           <button type="button" class="button button--small button--primary" [disabled]="stash.busy() || stash.operationRunning()" (click)="stash.restorePending()">
-            Terugzetten
+            Pop
           </button>
-          <button type="button" class="button button--small" title="De stash blijft in de lijst bij Stashes" (click)="stash.forgetPending()">Laten staan</button>
+          <button type="button" class="button button--small" title="The stash stays in the list under Stashes" (click)="stash.forgetPending()">Leave it</button>
         </div>
       </div>
     }
     @if (stash.notice(); as notice) {
       <div class="notice" role="status">
         <p class="notice__text">{{ notice }}</p>
-        <button type="button" class="button button--small" (click)="stash.dismissNotice()">Sluiten</button>
+        <button type="button" class="button button--small" (click)="stash.dismissNotice()">Close</button>
       </div>
     }
   `,

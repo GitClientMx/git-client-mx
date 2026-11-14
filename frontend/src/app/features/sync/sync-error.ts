@@ -24,7 +24,7 @@ import { StashRetry } from '../stash/stash-retry';
         <div class="button-row">
           <app-stash-retry [error]="sync.error()" />
           <app-ask-claude [error]="sync.error()" />
-          <button type="button" class="button button--small" (click)="sync.dismiss()">Sluiten</button>
+          <button type="button" class="button button--small" (click)="sync.dismiss()">Close</button>
         </div>
       </div>
     }

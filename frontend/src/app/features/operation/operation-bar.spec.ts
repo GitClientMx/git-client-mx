@@ -48,11 +48,11 @@ describe('OperationBar', () => {
 
     const root = await render();
 
-    expect(root.querySelector('.operation__title')?.textContent).toBe('Merge van feature in main');
-    expect(root.querySelector('.operation__state')?.textContent?.trim()).toBe('1 bestand met een conflict');
-    expect(button(root, 'Merge afronden')?.disabled).toBe(true);
-    expect(button(root, 'Overslaan')).toBeUndefined();
-    expect(root.querySelector('a[href="/changes"]')?.textContent).toBe('Conflicten oplossen');
+    expect(root.querySelector('.operation__title')?.textContent).toBe('Merging feature into main');
+    expect(root.querySelector('.operation__state')?.textContent?.trim()).toBe('1 file with a conflict');
+    expect(button(root, 'Complete merge')?.disabled).toBe(true);
+    expect(button(root, 'Skip')).toBeUndefined();
+    expect(root.querySelector('a[href="/changes"]')?.textContent).toBe('Resolve conflicts');
   });
 
   it('rondt een merge af als alles opgelost is', async () => {
@@ -60,8 +60,8 @@ describe('OperationBar', () => {
 
     const root = await render();
 
-    expect(root.querySelector('.operation__state')?.textContent?.trim()).toBe('Geen conflicten meer');
-    button(root, 'Merge afronden')?.click();
+    expect(root.querySelector('.operation__state')?.textContent?.trim()).toBe('No conflicts left');
+    button(root, 'Complete merge')?.click();
 
     await vi.waitFor(() => expect(backend.continueOperation).toHaveBeenCalledWith(REPOSITORY.root));
   });
@@ -73,14 +73,14 @@ describe('OperationBar', () => {
 
     const root = await render();
 
-    expect(root.querySelector('.operation__title')?.textContent).toBe('Rebase van feature op main');
-    expect(root.querySelector('.operation__detail')?.textContent).toBe('Stap 2 van 5: abc1234 Werk op feature');
+    expect(root.querySelector('.operation__title')?.textContent).toBe('Rebasing feature onto main');
+    expect(root.querySelector('.operation__detail')?.textContent).toBe('Step 2 of 5: abc1234 Werk op feature');
 
-    button(root, 'Overslaan')?.click();
-    await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('Commit overslaan?'));
+    button(root, 'Skip')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('Skip commit?'));
     expect(backend.skipOperation).not.toHaveBeenCalled();
 
-    button(document.querySelector('.confirm') ?? document, 'Overslaan')?.click();
+    button(document.querySelector('.confirm') ?? document, 'Skip')?.click();
     await vi.waitFor(() => expect(backend.skipOperation).toHaveBeenCalledWith(REPOSITORY.root));
   });
 
@@ -89,9 +89,9 @@ describe('OperationBar', () => {
 
     const root = await render();
 
-    button(root, 'Afbreken')?.click();
-    await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('Merge afbreken?'));
-    button(document.querySelector('.confirm') ?? document, 'Afbreken')?.click();
+    button(root, 'Abort')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('Abort merge?'));
+    button(document.querySelector('.confirm') ?? document, 'Abort')?.click();
 
     await vi.waitFor(() => expect(backend.abortOperation).toHaveBeenCalledWith(REPOSITORY.root));
   });
@@ -102,9 +102,9 @@ describe('OperationBar', () => {
 
     const root = await render();
 
-    button(root, 'Doorgaan')?.click();
+    button(root, 'Continue')?.click();
 
-    await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain('Sla hem over'));
+    await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain('Skip it'));
   });
 });
 

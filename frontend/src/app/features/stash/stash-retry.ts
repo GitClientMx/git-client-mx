@@ -17,11 +17,11 @@ import { Icon } from '../../shared/ui/icon';
         type="button"
         class="button button--small button--primary"
         [disabled]="stash.busy()"
-        title="Bergt je lokale wijzigingen op, probeert het opnieuw en zet ze daarna terug"
+        title="Stashes your local changes, tries again and then restores them"
         (click)="stash.retryWithStash()"
       >
         <app-icon name="stash" [size]="14" />
-        Opbergen en opnieuw proberen
+        Stash and retry
       </button>
     }
   `,

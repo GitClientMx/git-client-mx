@@ -161,10 +161,10 @@ export class HistoryPage {
   protected async createBranch(commit: MenuCommit): Promise<void> {
 
     const answer = await prompt(this.dialog, {
-      title: `Branch maken op ${commit.hash.slice(0, 7)}`,
-      label: 'Naam',
-      confirm: 'Maken',
-      checkbox: { label: 'Direct naar de nieuwe branch wisselen', value: true },
+      title: `Create branch at ${commit.hash.slice(0, 7)}`,
+      label: 'Name',
+      confirm: 'Create',
+      checkbox: { label: 'Switch to the new branch', value: true },
     });
 
     if (answer !== null) {
@@ -174,7 +174,7 @@ export class HistoryPage {
 
   protected async createTag(commit: MenuCommit): Promise<void> {
 
-    const answer = await prompt(this.dialog, { title: `Tag maken op ${commit.hash.slice(0, 7)}`, label: 'Naam', confirm: 'Maken', hint: 'Bijvoorbeeld v1.2.0.' });
+    const answer = await prompt(this.dialog, { title: `Create tag at ${commit.hash.slice(0, 7)}`, label: 'Name', confirm: 'Create', hint: 'For example v1.2.0.' });
 
     if (answer !== null) {
       await this.branches.createTag(answer.value.trim(), commit.hash);
@@ -198,9 +198,9 @@ export class HistoryPage {
   protected async checkout(commit: MenuCommit): Promise<void> {
 
     const ok = await confirm(this.dialog, {
-      title: `Checkout van ${commit.hash.slice(0, 7)}?`,
-      message: 'HEAD staat daarna los, niet op een branch. Wil je hier verder werken, maak dan een branch op deze commit.',
-      confirm: 'Checkout',
+      title: `Check out ${commit.hash.slice(0, 7)}?`,
+      message: 'HEAD will be detached, not on a branch. To keep working here, create a branch at this commit.',
+      confirm: 'Check out',
     });
 
     if (ok) {
