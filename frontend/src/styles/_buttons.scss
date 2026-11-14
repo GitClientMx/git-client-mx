@@ -39,11 +39,11 @@
     color: var(--color-bg);
   }
 
-  // Lager dan een gewone knop, maar 24px: bij de hoogte van de tekst alleen (±19px) waren ze
-  // te krap om prettig te raken.
+  // Kleinere tekst, maar 30px hoog, zo hoog als een rij in de branches-lijst. Met alleen de
+  // hoogte van de tekst (±19px) waren ze te krap om prettig te raken.
   &--small {
     gap: 6px;
-    min-height: 24px;
+    min-height: 30px;
     padding: 0 var(--space-2);
     font-size: var(--font-size-sm);
   }
