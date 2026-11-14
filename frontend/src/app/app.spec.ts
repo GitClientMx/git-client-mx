@@ -118,7 +118,8 @@ describe('App', () => {
       return input as HTMLInputElement;
     });
 
-    await vi.waitFor(() => expect(document.querySelectorAll('.branch-panel__option')).toHaveLength(2));
+    // main en feature, en onder origin de remote branch origin/main.
+    await vi.waitFor(() => expect(document.querySelectorAll('.branch-panel__option')).toHaveLength(3));
     search.value = 'feat';
     search.dispatchEvent(new Event('input'));
     await vi.waitFor(() => expect(document.querySelectorAll('.branch-panel__option')).toHaveLength(1));

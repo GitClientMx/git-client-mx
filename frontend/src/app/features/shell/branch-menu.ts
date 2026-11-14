@@ -20,9 +20,28 @@ const POSITIONS: ConnectedPosition[] = [
   { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -4 },
 ];
 
+/** Een branch in het paneel, met zijn plaats in de hele lijst (voor de pijltjes). */
+interface Choice {
+  branch: BranchInfo;
+  index: number;
+  /** Zoals hij in de lijst staat: bij een remote branch zonder de remote ervoor. */
+  label: string;
+  remote: boolean;
+}
+
+/** Een kop met zijn branches: Local, of de naam van een remote. */
+interface Group {
+  label: string;
+  choices: Choice[];
+}
+
 /**
  * De branch-knop in de top bar: de huidige branch, en een paneel om snel te wisselen (met een
  * zoekveld) of een nieuwe branch te maken. Alles verder staat bij Branches.
+ *
+ * Het paneel toont de lokale branches en daaronder die van elke remote. Een remote branch kiezen
+ * wisselt naar de lokale branch met dezelfde naam, of maakt er een die hem volgt (zoals Check out
+ * bij Branches).
  *
  * Het zoekveld is een combobox: pijltjes kiezen een branch in de lijst, Enter wisselt, Escape
  * sluit.
@@ -55,11 +74,31 @@ export class BranchMenu {
   });
   /** Wisselen kan niet zonder commits, en niet midden in een merge of rebase. */
   protected readonly disabled = computed(() => this.repositories.repository()?.head.unborn !== false || this.operations.operation() !== null);
-  protected readonly branches = computed(() => {
+  /** Lokaal, dan per remote; het zoekveld filtert op de hele naam, dus ook op "origin/". */
+  protected readonly groups = computed<Group[]>(() => {
     const filter = this.filter().toLowerCase();
+    const matches = (branch: BranchInfo): boolean => branch.name.toLowerCase().includes(filter);
+    const groups: Group[] = [];
+    let index = 0;
 
-    return this.store.local().filter((b) => b.name.toLowerCase().includes(filter));
+    const local = this.store.local().filter(matches);
+
+    if (local.length > 0) {
+      groups.push({ label: 'Local', choices: local.map((branch) => ({ branch, index: index++, label: branch.name, remote: false })) });
+    }
+
+    for (const remote of this.store.remotes()) {
+      const branches = this.store.remote().filter((branch) => branch.name.startsWith(`${remote}/`) && matches(branch));
+
+      if (branches.length > 0) {
+        groups.push({ label: remote, choices: branches.map((branch) => ({ branch, index: index++, label: branch.name.slice(remote.length + 1), remote: true })) });
+      }
+    }
+
+    return groups;
   });
+  /** Alle branches in de volgorde van het paneel. */
+  protected readonly choices = computed(() => this.groups().flatMap((group) => group.choices));
   protected readonly errorMessage = computed(() => {
     const error = this.store.actionError();
 
@@ -101,24 +140,24 @@ export class BranchMenu {
 
   protected onKeydown(event: KeyboardEvent): void {
 
-    const count = this.branches().length;
+    const count = this.choices().length;
 
     switch (event.key) {
       case 'ArrowDown':
         event.preventDefault();
-        this.active.set(count === 0 ? 0 : (this.active() + 1) % count);
+        this.moveTo(count === 0 ? 0 : (this.active() + 1) % count);
         break;
       case 'ArrowUp':
         event.preventDefault();
-        this.active.set(count === 0 ? 0 : (this.active() - 1 + count) % count);
+        this.moveTo(count === 0 ? 0 : (this.active() - 1 + count) % count);
         break;
       case 'Enter': {
         event.preventDefault();
 
-        const branch = this.branches()[this.active()];
+        const choice = this.choices()[this.active()];
 
-        if (branch !== undefined) {
-          void this.switchTo(branch);
+        if (choice !== undefined) {
+          void this.choose(choice);
         }
 
         break;
@@ -130,18 +169,42 @@ export class BranchMenu {
     }
   }
 
-  protected async switchTo(branch: BranchInfo): Promise<void> {
+  /** Kiest de branch met de pijltjes, en houdt hem in beeld als de lijst langer is dan het paneel. */
+  private moveTo(index: number): void {
 
-    if (branch.current) {
+    this.active.set(index);
+    document.getElementById(this.optionId(index))?.scrollIntoView?.({ block: 'nearest' });
+  }
+
+  /**
+   * Wisselt naar de gekozen branch. Een remote branch gaat via de lokale branch met dezelfde
+   * naam: staat die er al en is hij de huidige, dan valt er niets te wisselen.
+   */
+  protected async choose(choice: Choice): Promise<void> {
+
+    const local = choice.remote ? this.store.local().find((branch) => branch.name === choice.label) : choice.branch;
+
+    if (local?.current) {
       this.close();
 
       return;
     }
 
     // Lukt het niet (git weigert om lokale wijzigingen), dan blijft het paneel open met de melding.
-    if (await this.store.switchTo(branch.name)) {
+    const switched = choice.remote ? await this.store.checkoutRemote(choice.branch.name) : await this.store.switchTo(choice.branch.name);
+
+    if (switched) {
       this.close();
     }
+  }
+
+  protected ariaLabel(choice: Choice): string {
+
+    if (choice.remote) {
+      return `${choice.branch.name}, remote branch`;
+    }
+
+    return choice.branch.current ? `${choice.branch.name}, current branch` : choice.branch.name;
   }
 
   protected async create(): Promise<void> {

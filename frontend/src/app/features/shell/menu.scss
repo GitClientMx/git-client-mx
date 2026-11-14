@@ -83,6 +83,13 @@
     list-style: none;
   }
 
+  // De branches onder een kop (Local, of een remote).
+  &__group {
+    margin: 0 0 var(--space-1);
+    padding: 0;
+    list-style: none;
+  }
+
   &__option {
     flex-direction: row;
     justify-content: space-between;
