@@ -25,6 +25,7 @@ vastloopt.
 | Review door Claude | Klaar (14 nov. 2026) |
 | Bestandshistorie en blame | Klaar (14 nov. 2026) |
 | Betere diff | Klaar (14 nov. 2026) |
+| Vanzelf ophalen | Klaar (14 nov. 2026) |
 | Na de MVP | Nog te kiezen |
 
 ## Genomen beslissingen
@@ -750,6 +751,30 @@ Opgeleverd:
   (`Images`, `CommitImages`), hooguit 8 MB per kant. Bij Wijzigingen en Historie.
 - Tests: 205 Go-tests en 209 Vitest-tests. In de servermodus doorgelopen: een gewijzigde PNG,
   een regel met een andere waarde en andere inspringing, en dezelfde diff met witruimte negeren.
+
+### Na M6: vanzelf ophalen ✅
+
+Nummer 9 van [ROADMAP.md](ROADMAP.md).
+
+Opgeleverd:
+- `SyncService.FetchInBackground`: `fetch --all --prune` zonder iets te vragen. De runner zet
+  daarvoor de askpass-variabelen leeg en geeft `GCM_INTERACTIVE=never`,
+  `SSH_ASKPASS_REQUIRE=never` en `GIT_TERMINAL_PROMPT=0` mee (`Runner.RunQuietly`): een remote
+  die een wachtwoord wil, laat het ophalen mislukken in plaats van een dialoog te tonen. Zegt of
+  er opgehaald is (niet zonder remotes); busy als er al iets loopt.
+- `AutoFetchStore`: 15 seconden na het openen van een repository en daarna elke 10 minuten
+  (instelbaar bij Instellingen → Synchroniseren: uit, 5, 10, 15 of 30 minuten; onthouden per
+  machine). Niet tijdens een andere synchronisatie. De statusbalk zegt "Opgehaald om …", of
+  "Vanzelf ophalen mislukt" met de melding van git als tooltip. Met de hand ophalen of pullen telt
+  ook.
+- Tests: 207 Go-tests en 214 Vitest-tests (met nep-tijd). In de servermodus doorgelopen met een
+  repository met een remote achter een testserver die om een wachtwoord vraagt: de statusbalk
+  meldde de mislukking, er kwam geen dialoog, en de server kreeg alleen een verzoek zonder
+  credentials.
+
+Bewust nog niet:
+- Een remote met een wachtwoord in de achtergrond toch ophalen (met een opgeslagen wachtwoord van
+  de credential manager lukt dat wel; alleen vragen gebeurt niet).
 
 ### Na de MVP
 Zie [ROADMAP.md](ROADMAP.md) voor de volgorde en de stand.

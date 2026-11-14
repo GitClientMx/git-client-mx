@@ -96,6 +96,21 @@ func (r *Runner) Read(ctx context.Context, dir string, args ...string) ([]byte, 
 }
 
 func (r *Runner) run(ctx context.Context, dir string, readOnly bool, input []byte, args []string) ([]byte, error) {
+	return r.runEnv(ctx, dir, readOnly, input, args, nil)
+}
+
+// quietEnv laat git en wat het aanroept niets vragen: geen askpass-dialoog van de app, geen
+// venster van de Git Credential Manager, geen ssh-wachtwoord. Wat een vraag nodig heeft, mislukt.
+// Later in de omgeving telt: dit overschrijft de askpass-variabelen van SetExtraEnv.
+var quietEnv = []string{"GIT_ASKPASS=", "SSH_ASKPASS=", "SSH_ASKPASS_REQUIRE=never", "GCM_INTERACTIVE=never", "GIT_TERMINAL_PROMPT=0"}
+
+// RunQuietly is Run zonder dat git iets aan de gebruiker kan vragen; voor werk op de
+// achtergrond, zoals vanzelf ophalen.
+func (r *Runner) RunQuietly(ctx context.Context, dir string, args ...string) ([]byte, error) {
+	return r.runEnv(ctx, dir, false, nil, args, quietEnv)
+}
+
+func (r *Runner) runEnv(ctx context.Context, dir string, readOnly bool, input []byte, args, extraEnv []string) ([]byte, error) {
 	binary, err := r.Binary()
 	if err != nil {
 		return nil, err
@@ -103,7 +118,7 @@ func (r *Runner) run(ctx context.Context, dir string, readOnly bool, input []byt
 
 	cmd := exec.CommandContext(ctx, binary, append(baseArgs(readOnly), args...)...)
 	cmd.Dir = dir
-	cmd.Env = r.environment()
+	cmd.Env = append(r.environment(), extraEnv...)
 	cmd.SysProcAttr = sysProcAttr()
 	if input != nil {
 		cmd.Stdin = bytes.NewReader(input)

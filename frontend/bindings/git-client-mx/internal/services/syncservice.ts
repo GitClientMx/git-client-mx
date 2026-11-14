@@ -22,6 +22,16 @@ export function Fetch(root: string): $CancellablePromise<void> {
 }
 
 /**
+ * FetchInBackground haalt alle remotes op zonder iets te vragen, voor vanzelf ophalen, en zegt
+ * of er opgehaald is: zonder remotes doet hij niets. Loopt er al iets in de repository, dan is de
+ * fout busy; vraagt een remote om een wachtwoord, dan mislukt hij (git_failed) in plaats van een
+ * dialoog te tonen.
+ */
+export function FetchInBackground(root: string): $CancellablePromise<boolean> {
+    return $Call.ByID(1651568081, root);
+}
+
+/**
  * Pull haalt de upstream op en brengt de huidige branch bij: vooruitzetten als dat kan, anders
  * mergen of rebasen volgens strategy. Met remember wordt de gekozen strategie als pull.rebase in
  * de config van de repository bewaard.

@@ -271,6 +271,7 @@ export function createFakeBackend(): FakeBackend {
     revert: vi.fn<Backend['revert']>().mockResolvedValue(undefined),
     deleteBranch: vi.fn<Backend['deleteBranch']>().mockResolvedValue(undefined),
     fetch: vi.fn<Backend['fetch']>(() => operation(undefined)),
+    fetchInBackground: vi.fn<Backend['fetchInBackground']>().mockResolvedValue(true),
     pull: vi.fn<Backend['pull']>(() => operation(PullOutcome.PullFastForward)),
     push: vi.fn<Backend['push']>(() => operation(undefined)),
     answerAskpass: vi.fn<Backend['answerAskpass']>().mockResolvedValue(undefined),

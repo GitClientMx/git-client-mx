@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 
 import { AssistantStore, describeProblem } from '../../core/state/assistant-store';
+import { AUTO_FETCH_CHOICES, AutoFetchStore } from '../../core/state/auto-fetch-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { AuditEntry, Backend, EndpointStatus, MCPActions } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
@@ -52,6 +53,8 @@ export class SettingsPage {
   private readonly backend = inject(Backend);
   private readonly dialog = inject(Dialog);
   protected readonly assistant = inject(AssistantStore);
+  protected readonly autoFetch = inject(AutoFetchStore);
+  protected readonly fetchChoices = AUTO_FETCH_CHOICES;
 
   protected readonly actions = ACTIONS;
   protected readonly outcomes = OUTCOMES;
@@ -156,6 +159,11 @@ export class SettingsPage {
     const actions = { ...status.actions, [key]: (event.target as HTMLInputElement).checked };
 
     await this.run(async () => this.apply(await this.backend.saveMcpActions(actions), false));
+  }
+
+  protected onAutoFetch(event: Event): void {
+
+    this.autoFetch.minutes.set(Number((event.target as HTMLSelectElement).value));
   }
 
   protected onKey(event: Event): void {

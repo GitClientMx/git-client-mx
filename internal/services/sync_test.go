@@ -321,3 +321,31 @@ func (f *fakeNotifier) askpass() []AskpassRequest {
 
 	return result
 }
+
+func TestFetchInBackground(t *testing.T) {
+	s := newSyncEnv(t)
+	ctx := context.Background()
+	s.otherCommit("b.txt")
+
+	if fetched, err := s.sync.FetchInBackground(ctx, s.root); err != nil || !fetched {
+		t.Fatalf("FetchInBackground = %v, %v", fetched, err)
+	}
+	ahead, behind, err := s.repos.workspace.git.AheadBehind(ctx, s.root, "origin/main")
+	if err != nil || ahead != 0 || behind != 1 {
+		t.Errorf("after fetch: ahead %d, behind %d, %v", ahead, behind, err)
+	}
+
+	// Een remote die niet bereikbaar is: een fout, zonder te vragen of te blijven hangen.
+	s.git("remote", "add", "weg", "https://127.0.0.1:1/bestaat-niet.git")
+	_, err = s.sync.FetchInBackground(ctx, s.root)
+	assertCode(t, err, CodeGitFailed)
+}
+
+func TestFetchInBackgroundWithoutRemotes(t *testing.T) {
+	e := openRepo(t)
+	e.commit("a.txt", "een\n")
+
+	if fetched, err := NewSyncService(e.repos.workspace, &fakeNotifier{}).FetchInBackground(context.Background(), e.root); err != nil || fetched {
+		t.Errorf("FetchInBackground without remotes = %v, %v", fetched, err)
+	}
+}

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { AssistantStore } from './core/state/assistant-store';
+import { AutoFetchStore } from './core/state/auto-fetch-store';
 import { ChangesStore } from './core/state/changes-store';
 import { RepositoryStore } from './core/state/repository-store';
 import { StashStore } from './core/state/stash-store';
@@ -43,6 +44,7 @@ export class App {
   protected readonly repository = inject(RepositoryStore);
   protected readonly theme = inject(ThemeService);
   protected readonly assistant = inject(AssistantStore);
+  protected readonly autoFetch = inject(AutoFetchStore);
   private readonly changes = inject(ChangesStore);
   private readonly stashes = inject(StashStore);
 

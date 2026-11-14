@@ -333,6 +333,12 @@ export class Backend {
     return operation(() => SyncService.Fetch(root));
   }
 
+  /** Haalt alle remotes op zonder iets te vragen, voor vanzelf ophalen; `false` zonder remotes. */
+  fetchInBackground(root: string): Promise<boolean> {
+
+    return call(() => SyncService.FetchInBackground(root));
+  }
+
   /** Haalt de upstream op en brengt de huidige branch bij. */
   pull(root: string, strategy: PullStrategy, remember: boolean): Operation<PullOutcome> {
 

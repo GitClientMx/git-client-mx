@@ -64,6 +64,22 @@
     }
   </section>
 
+  <section class="section" aria-labelledby="sync-title">
+    <h2 id="sync-title" class="section__title">Synchroniseren</h2>
+    <label class="key__label key__model">
+      Vanzelf ophalen
+      <select class="key__select" (change)="onAutoFetch($event)">
+        @for (minutes of fetchChoices; track minutes) {
+          <option [value]="minutes" [selected]="minutes === autoFetch.minutes()">{{ minutes === 0 ? 'Uit' : 'Elke ' + minutes + ' minuten' }}</option>
+        }
+      </select>
+    </label>
+    <p class="section__hint">
+      Haalt op de achtergrond nieuwe commits van de remotes op, zodat je in de top bar ziet of je achterloopt. Je branches en werkmap veranderen
+      niet. Vraagt een remote om een wachtwoord, dan slaat de app het over en zegt de statusbalk dat; met de hand ophalen vraagt het wel.
+    </p>
+  </section>
+
   <section class="section" aria-labelledby="mcp-title">
     <h2 id="mcp-title" class="section__title">MCP-endpoint voor Claude Code</h2>
     <p class="section__intro">

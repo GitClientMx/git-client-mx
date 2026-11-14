@@ -35,6 +35,14 @@ func (r *Runner) Fetch(ctx context.Context, root string, onProgress func(Progres
 	return err
 }
 
+// FetchQuietly haalt alle remotes op zonder iets te vragen: vraagt een remote om een wachtwoord
+// of passphrase, dan mislukt het. Voor ophalen op de achtergrond.
+func (r *Runner) FetchQuietly(ctx context.Context, root string) error {
+	_, err := r.RunQuietly(ctx, root, "fetch", "--all", "--prune", "--quiet")
+
+	return err
+}
+
 // Upstream geeft de upstream van de huidige branch, zoals "origin/main", en de remote ervan.
 func (r *Runner) Upstream(ctx context.Context, root string) (upstream, remote string, err error) {
 	branch, err := r.currentBranch(ctx, root)

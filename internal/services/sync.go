@@ -138,6 +138,31 @@ func (s *SyncService) Pull(ctx context.Context, root string, strategy PullStrate
 	return outcome, err
 }
 
+// FetchInBackground haalt alle remotes op zonder iets te vragen, voor vanzelf ophalen, en zegt
+// of er opgehaald is: zonder remotes doet hij niets. Loopt er al iets in de repository, dan is de
+// fout busy; vraagt een remote om een wachtwoord, dan mislukt hij (git_failed) in plaats van een
+// dialoog te tonen.
+func (s *SyncService) FetchInBackground(ctx context.Context, root string) (bool, error) {
+	release, err := s.acquire(root)
+	if err != nil {
+		return false, err
+	}
+	defer release()
+
+	remotes, err := s.workspace.git.Remotes(ctx, root)
+	if err != nil {
+		return false, toError(err)
+	}
+	if len(remotes) == 0 {
+		return false, nil
+	}
+	if err := s.workspace.git.FetchQuietly(ctx, root); err != nil {
+		return false, toError(err)
+	}
+
+	return true, nil
+}
+
 // Push pusht de huidige branch. Zonder upstream gaat hij naar origin (of de enige remote) en
 // wordt daar de upstream.
 func (s *SyncService) Push(ctx context.Context, root string) error {
