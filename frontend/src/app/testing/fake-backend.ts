@@ -32,6 +32,8 @@ import {
   StashFile,
   Status,
   SyncProgress,
+  UpdateRelease,
+  UpdateStatus,
 } from '../core/wails/backend';
 
 /** Methodes van Backend die een gewone vi.fn() zijn. */
@@ -215,6 +217,27 @@ export function assistantStatus(overrides: Partial<AssistantStatus> = {}): Assis
       { id: 'claude-opus-5-5', name: 'Claude Opus 5.5' },
       { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5' },
     ],
+    ...overrides,
+  };
+}
+
+/** Een release-build van 0.1.0 die vanzelf naar updates zoekt. */
+export function updateStatus(overrides: Partial<UpdateStatus> = {}): UpdateStatus {
+
+  return { version: '0.1.0', supported: true, automatic: true, ...overrides };
+}
+
+/** Release 0.2.0 met een installer. */
+export function updateRelease(overrides: Partial<UpdateRelease> = {}): UpdateRelease {
+
+  return {
+    version: '0.2.0',
+    name: 'Versie 0.2.0',
+    notes: '- Sneller openen',
+    url: 'https://codeberg.org/iemand/git-client-mx/releases/tag/v0.2.0',
+    published: new Date('2026-11-14T10:00:00Z'),
+    installer: { name: 'git-client-mx-amd64-installer.exe', size: 30_000_000, url: 'https://codeberg.org/attachments/1' },
+    checksums: { name: 'SHA256SUMS', size: 100, url: 'https://codeberg.org/attachments/2' },
     ...overrides,
   };
 }
@@ -412,6 +435,11 @@ export function createFakeBackend(): FakeBackend {
     commitDetails: vi.fn<Backend['commitDetails']>((_root, hash) => Promise.resolve(details(hash))),
     commitDiff: vi.fn<Backend['commitDiff']>().mockResolvedValue(EMPTY_DIFF),
     blame: vi.fn<Backend['blame']>((_root, path, rev) => Promise.resolve({ path, rev, lines: [], commits: [] })),
+    updateStatus: vi.fn<Backend['updateStatus']>(() => Promise.resolve(updateStatus())),
+    setAutomaticUpdates: vi.fn<Backend['setAutomaticUpdates']>().mockResolvedValue(undefined),
+    checkForUpdate: vi.fn<Backend['checkForUpdate']>().mockResolvedValue(null),
+    installUpdate: vi.fn<Backend['installUpdate']>().mockResolvedValue(undefined),
+    openUrl: vi.fn<Backend['openUrl']>().mockResolvedValue(undefined),
     chooseDirectory: vi.fn<Backend['chooseDirectory']>().mockResolvedValue(null),
     setWindowTitle: vi.fn<Backend['setWindowTitle']>().mockResolvedValue(undefined),
     onRepositoryChanged: vi.fn<Backend['onRepositoryChanged']>((handler) => {

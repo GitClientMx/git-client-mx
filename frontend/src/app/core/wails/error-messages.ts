@@ -43,6 +43,9 @@ const MESSAGES: Record<ErrorCode, string> = {
   assistant_nothing_staged: 'Er is niets gestaged om een bericht voor te schrijven.',
   assistant_problem: 'Claude kon geen antwoord geven.',
   assistant_no_conflicts: 'Er staan geen conflicten meer in het resultaat.',
+  update_failed: 'Codeberg was niet te bereiken, of gaf iets onverwachts.',
+  update_checksum: 'De opgehaalde installer klopt niet met de controlesom van de release. Hij is weggegooid; er is niets geïnstalleerd.',
+  update_no_installer: 'Deze release heeft geen installer voor deze computer.',
   unknown: 'Er ging iets mis in de verbinding met de backend.',
 };
 

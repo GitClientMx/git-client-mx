@@ -19,7 +19,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 11 | Meerdere repositories in tabs | Klaar (14 nov. 2026) |
 | 12 | CI op Codeberg | Klaar (14 nov. 2026); Actions nog aanzetten op Codeberg |
 | 13 | End-to-end-tests met Playwright | Klaar (14 nov. 2026) |
-| 14 | Installer, auto-update en code signing | Gepland |
+| 14 | Installer, auto-update en code signing | Klaar (14 nov. 2026); een certificaat en de eerste release zijn aan jou |
 
 ## Sluit aan op waar je vastloopt
 
@@ -103,3 +103,7 @@ Tegen de servermodus, met een testrepository in de recente lijst (zie Testen in 
 
 Als de app ook naar anderen gaat: een installer, updates vanuit de app, en een ondertekende exe
 zodat Windows niet waarschuwt.
+
+Gedaan: een release-workflow bij een tag (NSIS-installer per gebruiker, SHA256SUMS, ondertekenen
+als er een certificaat in de secrets staat) en een update-check in de app tegen de releases op
+Codeberg. Zie Releases en updates in [README.md](../README.md).

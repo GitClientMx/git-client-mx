@@ -1930,6 +1930,50 @@ export enum UndoKind {
     UndoCreateTag = "createTag",
 };
 
+/**
+ * UpdateStatus is wat de app over updates laat zien.
+ */
+export class UpdateStatus {
+    /**
+     * Version is de versie van deze app.
+     */
+    "version": string;
+
+    /**
+     * Supported zegt of deze build naar updates zoekt: alleen een release-build voor Windows,
+     * en niet in de servermodus.
+     */
+    "supported": boolean;
+
+    /**
+     * Automatic: vanzelf zoeken, bij het starten en daarna elke dag.
+     */
+    "automatic": boolean;
+
+    /** Creates a new UpdateStatus instance. */
+    constructor($$source: Partial<UpdateStatus> = {}) {
+        if (!("version" in $$source)) {
+            this["version"] = "";
+        }
+        if (!("supported" in $$source)) {
+            this["supported"] = false;
+        }
+        if (!("automatic" in $$source)) {
+            this["automatic"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new UpdateStatus instance from a string or object.
+     */
+    static createFrom($$source: any = {}): UpdateStatus {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new UpdateStatus($$parsedSource as Partial<UpdateStatus>);
+    }
+}
+
 // Private type creation functions
 const $$createType0 = BlameLine.createFrom;
 const $$createType1 = $Create.Array($$createType0);

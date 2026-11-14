@@ -13,6 +13,7 @@ import * as StashService from "./stashservice.js";
 import * as SyncService from "./syncservice.js";
 import * as SystemService from "./systemservice.js";
 import * as UndoService from "./undoservice.js";
+import * as UpdateService from "./updateservice.js";
 export {
     AskpassService,
     BranchService,
@@ -25,7 +26,8 @@ export {
     StashService,
     SyncService,
     SystemService,
-    UndoService
+    UndoService,
+    UpdateService
 };
 
 export {
@@ -74,5 +76,6 @@ export {
     SyncProgress,
     TagInfo,
     UndoItem,
-    UndoKind
+    UndoKind,
+    UpdateStatus
 } from "./models.js";

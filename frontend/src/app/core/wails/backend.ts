@@ -58,9 +58,12 @@ import {
   SystemService,
   UndoItem,
   UndoService,
+  UpdateService,
+  UpdateStatus,
 } from '@bindings/git-client-mx/internal/services';
 import { MCPActions } from '@bindings/git-client-mx/internal/settings';
-import { CancellablePromise, Events, Window } from '@wailsio/runtime';
+import { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
+import { Browser, CancellablePromise, Events, Window } from '@wailsio/runtime';
 
 import { toAppError } from './app-error';
 
@@ -98,7 +101,9 @@ export type {
   SyncProgress,
   TagInfo,
   UndoItem,
+  UpdateStatus,
 } from '@bindings/git-client-mx/internal/services';
+export type { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
 export type { AuditEntry, ConfirmRequest, EndpointStatus, FileSelection, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
 export type { MCPActions } from '@bindings/git-client-mx/internal/settings';
 export type {
@@ -671,6 +676,36 @@ export class Backend {
   onAssistantEvent(handler: (event: AssistantEventData) => void): () => void {
 
     return Events.On(AssistantEvent, (event) => handler(event.data));
+  }
+
+  /** De versie van de app, en of en hoe hij naar updates zoekt. */
+  updateStatus(): Promise<UpdateStatus> {
+
+    return call(() => UpdateService.Status());
+  }
+
+  /** Zet het vanzelf zoeken naar updates aan of uit. */
+  setAutomaticUpdates(automatic: boolean): Promise<void> {
+
+    return call(() => UpdateService.SetAutomatic(automatic));
+  }
+
+  /** Zoekt de nieuwste release; `null` als er geen nieuwere is dan deze app. */
+  checkForUpdate(): Promise<UpdateRelease | null> {
+
+    return call(() => UpdateService.Check());
+  }
+
+  /** Haalt de installer van de gevonden release op, controleert hem, start hem en sluit de app. */
+  installUpdate(): Promise<void> {
+
+    return call(() => UpdateService.Install());
+  }
+
+  /** Opent een adres in de browser van de gebruiker. */
+  openUrl(url: string): Promise<void> {
+
+    return call(() => Browser.OpenURL(url));
   }
 
   /** Toont de mapkiezer; `null` als de gebruiker annuleert. */

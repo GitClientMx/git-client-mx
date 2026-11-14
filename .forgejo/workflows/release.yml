@@ -1,0 +1,111 @@
+# Een release op Codeberg bij elke tag v*: de Windows-installer en SHA256SUMS. De app zoekt naar
+# deze releases (internal/update) en controleert de installer met SHA256SUMS.
+#
+# Ondertekenen gebeurt alleen als de secrets SIGN_PFX_BASE64 en SIGN_PFX_PASSWORD bestaan (zie
+# build/windows/sign.sh). Kan de automatische token geen release maken, zet dan een token met
+# write:repository in het secret RELEASE_TOKEN.
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  windows:
+    name: Windows-installer
+    runs-on: codeberg-medium
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@v4
+        with:
+          # De hele historie: de release-notes zijn de commits sinds de vorige tag.
+          fetch-depth: 0
+
+      - uses: https://data.forgejo.org/actions/setup-go@v5
+        with:
+          go-version: '1.27'
+          cache-dependency-path: go.sum
+
+      - uses: https://data.forgejo.org/actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Versie en bron
+        run: |
+          echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          # Waar de app naar updates zoekt: deze repository, bijv. codeberg.org/eigenaar/naam.
+          echo "UPDATE_SOURCE=${GITHUB_SERVER_URL#https://}/${GITHUB_REPOSITORY}" >> "$GITHUB_ENV"
+
+      - name: Gereedschap
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq nsis osslsigncode > /dev/null
+          # Zonder cgo: met cgo haalt de CLI op Linux de GTK-headers erbij.
+          CGO_ENABLED=0 go install -tags purego github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+
+      - name: Frontend
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund && npx ng build
+
+      # Het icoon, het manifest en de versie in de exe.
+      - name: Windows-resources
+        run: |
+          node -e '
+            const fs = require("fs");
+            const info = JSON.parse(fs.readFileSync("build/windows/info.json", "utf8"));
+            const v = process.env.VERSION;
+            info.fixed.file_version = info.fixed.product_version = v;
+            info.info["0409"].FileVersion = info.info["0409"].ProductVersion = v;
+            fs.writeFileSync(process.env.RUNNER_TEMP + "/info.json", JSON.stringify(info));
+          '
+          wails3 generate syso -arch amd64 -icon build/windows/icon.ico -manifest build/windows/wails.exe.manifest \
+            -info "$RUNNER_TEMP/info.json" -out wails_windows_amd64.syso
+
+      - name: App
+        env:
+          GOOS: windows
+          GOARCH: amd64
+          CGO_ENABLED: '0'
+        run: >-
+          go build -tags production -trimpath -buildvcs=false
+          -ldflags "-w -s -H windowsgui -X main.appVersion=${VERSION} -X main.updateSource=${UPDATE_SOURCE}"
+          -o bin/git-client-mx.exe .
+
+      - name: Installer
+        env:
+          SIGN_PFX_BASE64: ${{ secrets.SIGN_PFX_BASE64 }}
+          SIGN_PFX_PASSWORD: ${{ secrets.SIGN_PFX_PASSWORD }}
+        run: |
+          build/windows/sign.sh bin/git-client-mx.exe
+          wails3 generate webview2bootstrapper -dir build/windows/nsis
+          # Per gebruiker, zonder UAC: dan kan een update vanuit de app zonder beheerder.
+          makensis -V2 \
+            -DWAILS_INSTALL_SCOPE=user -DREQUEST_EXECUTION_LEVEL=user \
+            -DINFO_PRODUCTVERSION="${VERSION}" \
+            -DARG_WAILS_AMD64_BINARY="${PWD}/bin/git-client-mx.exe" \
+            -DSIGN_COMMAND="${PWD}/build/windows/sign.sh" \
+            build/windows/nsis/project.nsi
+          mkdir -p dist/release
+          mv bin/git-client-mx-amd64-installer.exe dist/release/
+          (cd dist/release && sha256sum git-client-mx-amd64-installer.exe > SHA256SUMS)
+          cat dist/release/SHA256SUMS
+
+      - name: Release-notes
+        run: |
+          previous="$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)"
+          {
+            echo "Wat er veranderd is${previous:+ sinds $previous}:"
+            echo
+            git log --no-merges --format='- %s' "${previous:+$previous..}${GITHUB_REF_NAME}"
+          } > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md"
+
+      - uses: https://data.forgejo.org/actions/forgejo-release@v2
+        with:
+          direction: upload
+          release-dir: dist/release
+          release-notes-file: ${{ runner.temp }}/notes.md
+          title: Git Client MX ${{ env.VERSION }}
+          token: ${{ secrets.RELEASE_TOKEN || github.token }}

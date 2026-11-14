@@ -91,4 +91,10 @@
       <span class="statusbar__item" [class.statusbar__warning]="autoFetch.error() !== null" [title]="autoFetch.error()?.detail ?? ''">{{ status }}</span>
     }
   }
+
+  @if (updates.offer(); as release) {
+    <button type="button" class="statusbar__item statusbar__update" title="Bekijken en bijwerken" (click)="openUpdate()">
+      Versie {{ release.version }} is er
+    </button>
+  }
 </footer>

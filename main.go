@@ -30,9 +30,6 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
-// appVersion is de versie van de app, gelijk aan die in build/config.yml.
-const appVersion = "0.1.0"
-
 // mcpTokenEnv geeft in de servermodus het token van het MCP-endpoint, voor tests: daar is geen
 // klembord om de configuratie met het token op te zetten.
 const mcpTokenEnv = "GIT_CLIENT_MX_MCP_TOKEN"
@@ -135,7 +132,11 @@ func main() {
 		Emit:     func(event assistant.Event) { notifier.Emit(assistant.EventAssistant, event) },
 	})
 
-	app := application.New(application.Options{
+	// De installer van een update kan de bestanden pas vervangen als de app dicht is.
+	var app *application.App
+	updates := newUpdateService(store, func() { app.Quit() })
+
+	app = application.New(application.Options{
 		Name:        "Git Client MX",
 		Description: "Desktop-GUI voor git",
 		Services: []application.Service{
@@ -153,6 +154,7 @@ func main() {
 			application.NewService(services.NewAskpassService(broker)),
 			application.NewService(mcp.NewEndpointService(endpoint)),
 			application.NewService(helper),
+			application.NewService(updates),
 			application.NewService(&desktop.DialogService{}),
 		},
 		Assets: application.AssetOptions{

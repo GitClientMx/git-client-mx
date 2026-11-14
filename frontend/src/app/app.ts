@@ -9,6 +9,7 @@ import { ChangesStore } from './core/state/changes-store';
 import { RepositoryStore } from './core/state/repository-store';
 import { StashStore } from './core/state/stash-store';
 import { SystemStore } from './core/state/system-store';
+import { UpdateStore } from './core/state/update-store';
 import { Theme, ThemeService } from './core/theme/theme.service';
 import { AssistantPanel } from './features/assistant/assistant-panel';
 import { McpBridge } from './features/mcp/mcp-bridge';
@@ -25,6 +26,7 @@ import { UndoMenu } from './features/undo/undo-menu';
 import { AskpassPrompter } from './features/sync/askpass-dialog';
 import { SyncBar } from './features/sync/sync-bar';
 import { SyncError } from './features/sync/sync-error';
+import { openUpdateDialog } from './features/update/update-dialog';
 import { Icon, IconName } from './shared/ui/icon';
 import { Splitter } from './shared/ui/splitter';
 
@@ -51,6 +53,7 @@ export class App {
   protected readonly theme = inject(ThemeService);
   protected readonly assistant = inject(AssistantStore);
   protected readonly autoFetch = inject(AutoFetchStore);
+  protected readonly updates = inject(UpdateStore);
   private readonly commands = inject(Commands);
   private readonly dialog = inject(Dialog);
   private readonly overlay = inject(Overlay);
@@ -78,6 +81,7 @@ export class App {
     this.commands.openPalette = () => openPalette(this.dialog, this.overlay);
     void this.system.load();
     void this.restoreTabs();
+    void this.updates.start();
   }
 
   /** De tabs van de vorige keer terug; van het startscherm dan meteen naar Wijzigingen. */
@@ -101,5 +105,10 @@ export class App {
   protected openPalette(): void {
 
     openPalette(this.dialog, this.overlay);
+  }
+
+  protected openUpdate(): void {
+
+    openUpdateDialog(this.dialog);
   }
 }

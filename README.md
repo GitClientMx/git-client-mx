@@ -56,6 +56,30 @@ instellingen van de laatste run blijven in `git-client-mx-e2e` in de tijdelijke 
 te kijken. Instelbaar met `GCMX_E2E_PORT` (standaard 9877), `GCMX_E2E_CHANNEL` (een andere
 browser, bijvoorbeeld `chrome`) en `GCMX_E2E_ROOT` (een andere werkmap).
 
+## Releases en updates
+
+Een tag `v*` (bijvoorbeeld `v0.2.0`) maakt via [.forgejo/workflows/release.yml](.forgejo/workflows/release.yml)
+een release op Codeberg met de Windows-installer en `SHA256SUMS`:
+
+```bash
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+- **Installer**: NSIS (`build/windows/nsis/project.nsi`), per gebruiker in
+  `%LOCALAPPDATA%\Programs\Git Client MX`, zonder UAC. Met snelkoppelingen, een uninstaller en
+  op de laatste pagina de app starten. De versie komt uit de tag.
+- **Updates**: alleen een build uit zo'n release zoekt naar updates (de workflow geeft de bron mee
+  met `-X main.updateSource`); een eigen build niet. De app vraagt de nieuwste release op bij
+  Codeberg, een halve minuut na het starten en daarna elke dag. Is er een nieuwere, dan staat dat
+  in de statusbalk. Bijwerken haalt de installer op, controleert hem met `SHA256SUMS`, start hem
+  en sluit de app. Vanzelf zoeken kan uit bij Instellingen; met de hand zoeken kan daar ook.
+- **Ondertekenen**: alleen als de repository de secrets `SIGN_PFX_BASE64` (een
+  code-signing-certificaat als .pfx, in base64) en `SIGN_PFX_PASSWORD` heeft. Dan ondertekent
+  `build/windows/sign.sh` (osslsigncode) de exe, de installer en de uninstaller. Zonder
+  certificaat is de release niet ondertekend en waarschuwt Windows SmartScreen bij het installeren.
+- Kan de automatische token van de workflow geen release maken, zet dan een token met
+  `write:repository` in het secret `RELEASE_TOKEN`.
+
 ## Omgevingsvariabelen
 
 | Variabele | Waarvoor |

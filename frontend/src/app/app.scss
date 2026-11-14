@@ -154,4 +154,18 @@
   &__warning {
     color: var(--color-warning);
   }
+
+  &__update {
+    margin-left: auto;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--color-accent);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
 }

@@ -885,6 +885,49 @@ Bewust nog niet:
   (vraagt een remote met een wachtwoord).
 - Schermafdrukken vergelijken.
 
+### Na M6: installer, updates en ondertekenen ✅
+
+Nummer 14 van [ROADMAP.md](ROADMAP.md).
+
+Opgeleverd:
+- `.forgejo/workflows/release.yml`: bij een tag `v*` een release op Codeberg met de
+  Windows-installer en `SHA256SUMS`. De versie komt uit de tag (in de exe via `-X
+  main.appVersion` en de versie-informatie, in de installer via `INFO_PRODUCTVERSION`), de
+  release-notes zijn de commits sinds de vorige tag. `wails3` gaat er zonder cgo in
+  (`-tags purego`), anders wil hij op Linux GTK.
+- De NSIS-installer per gebruiker (`%LOCALAPPDATA%\Programs`, zonder UAC), in het Nederlands, en
+  op de laatste pagina de app starten.
+- Ondertekenen met `build/windows/sign.sh` (osslsigncode), alleen als de secrets
+  `SIGN_PFX_BASE64` en `SIGN_PFX_PASSWORD` er zijn: de exe, en via `!finalize` en
+  `!uninstfinalize` ook de installer en de uninstaller, met een tijdstempel van DigiCert.
+- `internal/update`: de nieuwste release via de Forgejo-API, de versie vergelijken
+  (major.minor.patch, een pre-release is ouder), de installer ophalen en controleren met
+  `SHA256SUMS`. Alleen van dezelfde server als de API, en de bestandsnaam zonder map.
+- `UpdateService`: alleen in een release-build voor Windows (de workflow zet
+  `-X main.updateSource=<host>/<eigenaar>/<naam>`); een eigen build en de servermodus zoeken niet.
+  Install haalt de installer op, start hem en sluit de app.
+- Frontend: `UpdateStore` zoekt een halve minuut na het starten en daarna elke dag, stil (geen
+  melding als het niet lukt). Een nieuwere versie staat rechts in de statusbalk; de dialoog toont
+  de notes, met Bijwerken, Release bekijken en Later (die versie niet meer melden). Bij
+  Instellingen: de versie, vanzelf zoeken aan of uit, en Nu zoeken.
+- Tests: 13 Go-tests (update, service, instelling) en 10 Vitest-tests. De release-workflow in de
+  runner-image van Codeberg doorgelopen met een zelfgemaakt certificaat: 189 s, alles ondertekend
+  en geverifieerd, `sha256sum -c` in orde. De installer ook lokaal gebouwd met NSIS voor Windows;
+  de UI in de servermodus nagekeken met ingespoten state.
+
+Nog aan de gebruiker:
+- Een code-signing-certificaat kopen en in de secrets zetten; zonder waarschuwt SmartScreen.
+- De eerste release (`git tag v0.2.0 && git push origin v0.2.0`) en de installer een keer zelf
+  installeren: dat is nog niet gedaan, want het installeert de app op deze computer.
+
+Bewust nog niet:
+- De updater van Wails 3.1 (`pkg/updater`): die vervangt de exe zelf en wil ed25519-handtekeningen,
+  maar zijn providers kennen Codeberg niet zonder eigen feed. Kan later, zeker met een eigen
+  sleutel voor handtekeningen.
+- De Authenticode-handtekening van een gedownloade installer controleren in de app; nu alleen de
+  SHA-256 uit de release.
+- Een MSIX voor de Microsoft Store, en macOS of Linux.
+
 ### Na de MVP
 Zie [ROADMAP.md](ROADMAP.md) voor de volgorde en de stand.
 
@@ -908,5 +951,7 @@ commit-signing, auto-update.
 
 1. **Platforms**: alleen Windows, of ook macOS en Linux? Bepaalt de CI-matrix, en of de
    prullenbak en een recursieve watcher ook daar nodig zijn.
-2. **Distributie**: installer (NSIS/MSIX), code-signing, auto-update.
+2. **Distributie**: NSIS-installer, updates en ondertekenen zijn er (nummer 14). Open: een
+   code-signing-certificaat (kost geld; zonder waarschuwt SmartScreen), en of er ook een MSIX
+   voor de Microsoft Store komt.
 3. **App-icoon**: nu het standaard Wails-icoon (`build/appicon.png`).

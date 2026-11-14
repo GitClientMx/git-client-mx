@@ -45,6 +45,9 @@ export type ErrorCode =
   | 'assistant_nothing_staged'
   | 'assistant_problem'
   | 'assistant_no_conflicts'
+  | 'update_failed'
+  | 'update_checksum'
+  | 'update_no_installer'
   | 'unknown';
 
 const KNOWN_CODES: readonly ErrorCode[] = [
@@ -90,6 +93,9 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'assistant_nothing_staged',
   'assistant_problem',
   'assistant_no_conflicts',
+  'update_failed',
+  'update_checksum',
+  'update_no_installer',
 ];
 
 /**

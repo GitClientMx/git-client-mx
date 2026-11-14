@@ -28,6 +28,41 @@ type data struct {
 	Recent    []Recent  `json:"recent"`
 	MCP       MCP       `json:"mcp"`
 	Assistant Assistant `json:"assistant"`
+	Updates   Updates   `json:"updates"`
+}
+
+// Updates is het zoeken naar een nieuwe versie van de app (internal/update). Standaard zoekt
+// de app vanzelf; met de hand zoeken kan altijd.
+type Updates struct {
+	// Manual zet het vanzelf zoeken uit.
+	Manual bool `json:"manual"`
+}
+
+// Updates geeft de instellingen voor het zoeken naar updates.
+func (s *Store) Updates() (Updates, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return Updates{}, err
+	}
+
+	return d.Updates, nil
+}
+
+// SetUpdatesManual zet het vanzelf zoeken naar updates uit (true) of aan (false).
+func (s *Store) SetUpdatesManual(manual bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	d.Updates.Manual = manual
+
+	return s.save(d)
 }
 
 // Assistant is de AI-assistent: het model. De sleutel staat niet hier maar versleuteld in

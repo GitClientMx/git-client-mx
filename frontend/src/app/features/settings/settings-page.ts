@@ -8,6 +8,7 @@ import { AppError, toAppError } from '../../core/wails/app-error';
 import { AuditEntry, Backend, EndpointStatus, MCPActions } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
+import { UpdateSettings } from '../update/update-settings';
 
 /** Een groep acties die een MCP-client mag vragen. */
 interface ActionOption {
@@ -37,13 +38,13 @@ const PROBLEMS: Record<string, string> = {
 };
 
 /**
- * Instellingen: Claude in de app (sleutel en model), het MCP-endpoint voor Claude Code (aan of
- * uit, poort, configuratie kopiëren, token), welke acties een client mag vragen, en het auditlog
- * van die acties.
+ * Instellingen: Claude in de app (sleutel en model), vanzelf ophalen, updates, het MCP-endpoint
+ * voor Claude Code (aan of uit, poort, configuratie kopiëren, token), welke acties een client mag
+ * vragen, en het auditlog van die acties.
  */
 @Component({
   selector: 'app-settings-page',
-  imports: [DatePipe],
+  imports: [DatePipe, UpdateSettings],
   templateUrl: './settings-page.html',
   styleUrl: './settings-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
