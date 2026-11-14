@@ -1,4 +1,13 @@
-<cdk-virtual-scroll-viewport class="diff mono" appViewportSize [itemSize]="rowHeight" [class.diff--split]="mode() === 'split'" [class.diff--selectable]="selectable()">
+<div class="diff__area">
+<cdk-virtual-scroll-viewport
+  class="diff mono"
+  appViewportSize
+  [itemSize]="rowHeight"
+  [class.diff--split]="mode() === 'split'"
+  [class.diff--selectable]="selectable()"
+  (viewportResize)="measure()"
+  (wheel)="onWheel($event)"
+>
   <div *cdkVirtualFor="let row of rows(); trackBy: trackRow" class="diff__row">
     @switch (row.type) {
       @case ('hunk') {
@@ -39,7 +48,13 @@
       @case ('pair') {
         <div class="diff__pair">
           @for (cell of [row.left, row.right]; track $index) {
-            <div class="diff__cell" [class]="kindClass(cell?.kind)" [class.is-empty]="cell === null" [class.is-selected]="cell !== null && isSelected(cell.hunk, cell.line)">
+            <div
+              class="diff__cell"
+              [class]="kindClass(cell?.kind)"
+              [class.diff__cell--right]="!$first"
+              [class.is-empty]="cell === null"
+              [class.is-selected]="cell !== null && isSelected(cell.hunk, cell.line)"
+            >
               @if (cell) {
                 @if (selectable() && isChange(cell.kind)) {
                   <span class="diff__number is-pickable" [attr.data-line-key]="cell.hunk + ':' + cell.line" title="Klik om deze regel te kiezen; Shift-klik voor een reeks">
@@ -49,14 +64,17 @@
                   <span class="diff__number">{{ cell.number || '' }}</span>
                 }
                 <span class="diff__marker">{{ marker(cell.kind) }}</span>
-                @if (wordsOf(cell.hunk, cell.line); as words) {
-                  <span class="diff__content selectable">@for (word of words; track $index) {<span [class.diff__word]="word.changed">{{ word.text }}</span>}</span>
-                } @else {
-                  <span class="diff__content selectable">{{ cell.content }}</span>
-                }
-                @if (cell.noNewline) {
-                  <span class="diff__eof" title="Geen regeleinde aan het eind van het bestand">⊘</span>
-                }
+                <!-- Alleen de tekst schuift opzij als de kant horizontaal scrolt; nummer en +/- blijven staan. -->
+                <span class="diff__text">
+                  @if (wordsOf(cell.hunk, cell.line); as words) {
+                    <span class="diff__content selectable">@for (word of words; track $index) {<span [class.diff__word]="word.changed">{{ word.text }}</span>}</span>
+                  } @else {
+                    <span class="diff__content selectable">{{ cell.content }}</span>
+                  }
+                  @if (cell.noNewline) {
+                    <span class="diff__eof" title="Geen regeleinde aan het eind van het bestand">⊘</span>
+                  }
+                </span>
               }
             </div>
           }
@@ -65,3 +83,34 @@
     }
   </div>
 </cdk-virtual-scroll-viewport>
+
+@if (mode() === 'split') {
+  <div
+    appSplitter
+    class="splitter diff__divider"
+    [style.left]="leftWidth() === null ? '50%' : leftWidth() + 'px'"
+    [size]="leftWidth() ?? 0"
+    (sizeChange)="setLeftWidth($event)"
+    [min]="minSide"
+    [max]="maxLeft()"
+    aria-label="Verdeling tussen oud en nieuw"
+    title="Sleep om de verdeling te veranderen; dubbelklik voor half om half"
+    (dblclick)="resetSplit()"
+  ></div>
+}
+</div>
+
+<!-- Naast elkaar heeft elke kant zijn eigen horizontale scrollbalk; die schuift de tekst van die kant. -->
+@if (mode() === 'split') {
+  <div class="diff__scrollbars">
+    <div #leftBar class="diff__scrollbar" (scroll)="onBarScroll('left', $event)">
+      <div class="diff__scrollbar-track" [style.width]="'calc(100% + ' + overflow().left + 'px)'"></div>
+    </div>
+    <div #rightBar class="diff__scrollbar" (scroll)="onBarScroll('right', $event)">
+      <div class="diff__scrollbar-track" [style.width]="'calc(100% + ' + overflow().right + 'px)'"></div>
+    </div>
+  </div>
+}
+
+<!-- Meet hoe breed een teken is, voor hoe ver een kant kan scrollen. -->
+<span #probe class="diff__probe mono" aria-hidden="true">0000000000</span>

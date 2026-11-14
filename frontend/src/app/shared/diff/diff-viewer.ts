@@ -1,9 +1,11 @@
-import { ScrollingModule } from '@angular/cdk/scrolling';
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { CdkVirtualScrollViewport, ScrollingModule } from '@angular/cdk/scrolling';
+import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 
 import { FileDiff, LineKind } from '../../core/wails/backend';
+import { Splitter } from '../ui/splitter';
 import { ViewportSize } from '../ui/viewport-size';
-import { DiffRow, lineKey, longestLine, splitRows, unifiedRows } from './diff-rows';
+import { DiffPreferences } from './diff-preferences';
+import { DiffRow, lineKey, longestLine, longestSides, splitRows, unifiedRows } from './diff-rows';
 import { Segment, lineSegments } from './word-diff';
 
 /** Onder elkaar of naast elkaar. */
@@ -22,8 +24,19 @@ export interface LineToggle {
   extend: boolean;
 }
 
+/** Een kant bij naast elkaar: links de oude versie, rechts de nieuwe. */
+type Side = 'left' | 'right';
+
 /** Hoogte van een rij in pixels; moet gelijk zijn aan --diff-row-height in de SCSS. */
 const ROW_HEIGHT = 20;
+/** Naast elkaar is elke kant minstens zo breed, in pixels. */
+const MIN_SIDE = 160;
+/** Regelnummer en +/- voor de tekst van een kant, in tekens ($number-width + $marker-width), plus één teken lucht erna. */
+const SIDE_GUTTER = 9;
+/** Zoveel tekens staan er in de meetstrook (`#probe`). */
+const PROBE_LENGTH = 10;
+/** Een scrollwiel dat in regels telt in plaats van pixels (DOM_DELTA_LINE). */
+const LINE_DELTA = 20;
 
 /**
  * Toont een diff, met virtual scroll zodat ook duizenden regels vlot blijven.
@@ -31,15 +44,22 @@ const ROW_HEIGHT = 20;
  * Met `selectable` zijn gewijzigde regels te kiezen door op hun regelnummers te klikken (Shift
  * voor een reeks); dat is alleen met de muis. De knoppen in de kop van elke hunk werken ook met
  * het toetsenbord.
+ *
+ * Naast elkaar staat er een versleepbare lijn tussen oud en nieuw, en scrolt elke kant los van de
+ * andere horizontaal: met de balk eronder, of met Shift en het scrollwiel boven die kant. De
+ * regelnummers blijven daarbij staan.
  */
 @Component({
   selector: 'app-diff-viewer',
-  imports: [ScrollingModule, ViewportSize],
+  imports: [ScrollingModule, Splitter, ViewportSize],
   templateUrl: './diff-viewer.html',
   styleUrl: './diff-viewer.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[style.--diff-columns]': 'columns()',
+    '[style.--diff-left]': "leftWidth() === null ? null : leftWidth() + 'px'",
+    '[style.--diff-shift-left]': "-shift().left + 'px'",
+    '[style.--diff-shift-right]': "-shift().right + 'px'",
     // Eén handler voor alle regels; de rijen zelf komen en gaan met virtual scroll.
     '(click)': 'onClick($event)',
   },
@@ -56,13 +76,127 @@ export class DiffViewer {
   readonly toggleLine = output<LineToggle>();
   readonly hunkAction = output<{ hunk: number; action: string }>();
 
+  protected readonly preferences = inject(DiffPreferences);
   protected readonly rowHeight = ROW_HEIGHT;
   protected readonly kinds = LineKind;
+  protected readonly minSide = MIN_SIDE;
 
   protected readonly rows = computed<DiffRow[]>(() => (this.mode() === 'split' ? splitRows(this.diff()) : unifiedRows(this.diff())));
   protected readonly columns = computed(() => Math.max(longestLine(this.diff()), 20));
   /** Wat er binnen gekoppelde regels veranderde, per regel. */
   private readonly segments = computed(() => lineSegments(this.diff()));
+
+  private readonly viewport = viewChild.required<CdkVirtualScrollViewport, ElementRef<HTMLElement>>(CdkVirtualScrollViewport, { read: ElementRef });
+  private readonly probe = viewChild.required<ElementRef<HTMLElement>>('probe');
+  private readonly leftBar = viewChild<ElementRef<HTMLElement>>('leftBar');
+  private readonly rightBar = viewChild<ElementRef<HTMLElement>>('rightBar');
+
+  /** Gemeten: de breedte van de rijen (de viewport zonder zijn scrollbalk) en van één teken. */
+  private readonly rowWidth = signal(0);
+  private readonly charWidth = signal(0);
+  /** Hoe ver elke kant horizontaal gescrold is, in pixels. */
+  protected readonly shift = signal({ left: 0, right: 0 });
+
+  /** Naast elkaar: de breedte van de oude kant in pixels; `null` zolang er niets gemeten is (dan half om half). */
+  protected readonly leftWidth = computed(() => {
+    const width = this.rowWidth();
+
+    return width === 0 ? null : Math.round(Math.min(this.maxLeft(), Math.max(MIN_SIDE, width * this.preferences.splitRatio())));
+  });
+  protected readonly maxLeft = computed(() => Math.max(MIN_SIDE, this.rowWidth() - MIN_SIDE));
+
+  /** Hoe ver elke kant horizontaal kan scrollen: zijn langste regel min de ruimte die er is. */
+  protected readonly overflow = computed(() => {
+    const left = this.leftWidth();
+    const char = this.charWidth();
+
+    if (left === null || char === 0) {
+      return { left: 0, right: 0 };
+    }
+
+    const longest = longestSides(this.diff());
+    // De rechterkant heeft links een rand van 1px.
+    const space = { left, right: this.rowWidth() - left - 1 };
+
+    return {
+      left: Math.max(0, Math.ceil((longest.left + SIDE_GUTTER) * char - space.left)),
+      right: Math.max(0, Math.ceil((longest.right + SIDE_GUTTER) * char - space.right)),
+    };
+  });
+
+  constructor() {
+
+    afterNextRender(() => this.measure());
+
+    // Een ander bestand of een andere weergave begint weer links.
+    effect(() => {
+      this.diff();
+      this.mode();
+      untracked(() => {
+        for (const bar of [this.leftBar(), this.rightBar()]) {
+          bar?.nativeElement.scrollTo({ left: 0 });
+        }
+
+        this.shift.set({ left: 0, right: 0 });
+      });
+    });
+  }
+
+  /** Meet de rijen en de tekens opnieuw; na het starten en als de viewport van grootte verandert. */
+  protected measure(): void {
+
+    this.rowWidth.set(this.viewport().nativeElement.clientWidth);
+    this.charWidth.set(this.probe().nativeElement.getBoundingClientRect().width / PROBE_LENGTH);
+  }
+
+  /** De lijn tussen oud en nieuw is versleept; onthouden als deel van de breedte. */
+  protected setLeftWidth(width: number): void {
+
+    const total = this.rowWidth();
+
+    if (total > 0) {
+      this.preferences.setSplitRatio(width / total);
+    }
+  }
+
+  protected resetSplit(): void {
+
+    this.preferences.setSplitRatio(0.5);
+  }
+
+  protected onBarScroll(side: Side, event: Event): void {
+
+    const scrolled = (event.target as HTMLElement).scrollLeft;
+
+    this.shift.update((shift) => ({ ...shift, [side]: scrolled }));
+  }
+
+  /**
+   * Naast elkaar scrolt een horizontale beweging (Shift met het wiel, of opzij op een touchpad)
+   * de kant onder de muis, via zijn scrollbalk. Verticaal scrolt de viewport zelf, zoals altijd.
+   */
+  protected onWheel(event: WheelEvent): void {
+
+    const left = this.leftWidth();
+
+    if (this.mode() !== 'split' || left === null) {
+      return;
+    }
+
+    const sideways = event.shiftKey ? event.deltaX || event.deltaY : Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : 0;
+
+    if (sideways === 0) {
+      return;
+    }
+
+    const x = event.clientX - this.viewport().nativeElement.getBoundingClientRect().left;
+    const bar = (x < left ? this.leftBar() : this.rightBar())?.nativeElement;
+
+    if (bar !== undefined) {
+      bar.scrollLeft += event.deltaMode === WheelEvent.DOM_DELTA_LINE ? sideways * LINE_DELTA : sideways;
+      event.preventDefault();
+    }
+  }
 
   protected trackRow(index: number): number {
 

@@ -141,9 +141,42 @@ export function longestLine(diff: FileDiff): number {
     longest = Math.max(longest, hunk.header.length);
 
     for (const line of hunk.lines) {
-      longest = Math.max(longest, line.content.length + 3 * (line.content.split('\t').length - 1));
+      longest = Math.max(longest, columnsOf(line.content));
     }
   }
 
   return longest;
+}
+
+/**
+ * De langste regel per kant voor naast elkaar, in tekens: links de oude versie (verwijderd en
+ * ongewijzigd), rechts de nieuwe (toegevoegd en ongewijzigd). Elke kant scrolt zo ver als zijn
+ * eigen langste regel.
+ */
+export function longestSides(diff: FileDiff): { left: number; right: number } {
+
+  let left = 0;
+  let right = 0;
+
+  for (const hunk of diff.hunks) {
+    for (const line of hunk.lines) {
+      const width = columnsOf(line.content);
+
+      if (line.kind !== LineKind.LineAdded) {
+        left = Math.max(left, width);
+      }
+
+      if (line.kind !== LineKind.LineDeleted) {
+        right = Math.max(right, width);
+      }
+    }
+  }
+
+  return { left, right };
+}
+
+/** De breedte van een regel in tekens, met een tab als vier (zoals tab-size in de SCSS). */
+function columnsOf(content: string): number {
+
+  return content.length + 3 * (content.split('\t').length - 1);
 }

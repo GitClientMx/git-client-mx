@@ -1,6 +1,6 @@
 import { DiffLine, FileDiff, LineKind } from '../../core/wails/backend';
 import { TWO_HUNKS } from '../../testing/diff-fixture';
-import { changedLinesBetween, changedLinesOfHunk, longestLine, splitRows, unifiedRows } from './diff-rows';
+import { changedLinesBetween, changedLinesOfHunk, longestLine, longestSides, splitRows, unifiedRows } from './diff-rows';
 
 describe('regelsleutels', () => {
   it('geven elke regel zijn hunk en index mee', () => {
@@ -108,5 +108,27 @@ describe('longestLine', () => {
     const diff: FileDiff = { ...DIFF, hunks: [{ ...DIFF.hunks[0], header: '@@', lines: [line(LineKind.LineAdded, '\t\tx', 0, 1)] }] };
 
     expect(longestLine(diff)).toBe(9);
+  });
+});
+
+describe('longestSides', () => {
+  it('meet links de oude versie en rechts de nieuwe, zonder de hunk-kop', () => {
+    const diff: FileDiff = {
+      ...DIFF,
+      hunks: [
+        {
+          ...DIFF.hunks[0],
+          header: '@@ een hele lange kop die niet meetelt @@',
+          lines: [
+            line(LineKind.LineContext, 'zelfde', 1, 1),
+            line(LineKind.LineDeleted, 'oud en lang', 2, 0),
+            line(LineKind.LineAdded, 'nieuw, en nog veel langer', 0, 2),
+            line(LineKind.LineAdded, '	x', 0, 3),
+          ],
+        },
+      ],
+    };
+
+    expect(longestSides(diff)).toEqual({ left: 'oud en lang'.length, right: 'nieuw, en nog veel langer'.length });
   });
 });

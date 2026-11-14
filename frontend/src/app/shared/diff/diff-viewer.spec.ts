@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { FileDiff, LineKind } from '../../core/wails/backend';
 import { TWO_HUNKS } from '../../testing/diff-fixture';
+import { DiffPreferences } from './diff-preferences';
 import { DiffMode, DiffViewer, HunkAction, LineToggle } from './diff-viewer';
 
 @Component({
@@ -59,7 +60,10 @@ describe('DiffViewer', () => {
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.removeItem('diff-split-ratio');
+  });
 
   async function render(): Promise<{ host: Host; root: HTMLElement; stable: () => Promise<void> }> {
 
@@ -121,5 +125,61 @@ describe('DiffViewer', () => {
     fixture.componentInstance.mode.set('split');
     await fixture.whenStable();
     await vi.waitFor(() => expect(root.querySelectorAll('.diff__cell .diff__word').length).toBe(2));
+  });
+
+  describe('naast elkaar', () => {
+    beforeEach(() => {
+      // De rijen zijn 1000px breed; zonder die maat blijft het half om half in CSS.
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1000);
+    });
+
+    it('heeft onder elkaar geen scheiding en geen eigen scrollbalken', async () => {
+      const { root } = await render();
+
+      expect(root.querySelector('[role="separator"]')).toBeNull();
+      expect(root.querySelectorAll('.diff__scrollbar')).toHaveLength(0);
+    });
+
+    it('heeft een versleepbare scheiding tussen oud en nieuw, die de verdeling onthoudt', async () => {
+      const { host, root, stable } = await render();
+      const viewer = root.querySelector<HTMLElement>('app-diff-viewer');
+
+      host.mode.set('split');
+      await stable();
+
+      const divider = await vi.waitFor(() => {
+        const found = root.querySelector<HTMLElement>('[role="separator"]');
+
+        expect(found?.getAttribute('aria-valuenow')).toBe('500');
+
+        return found as HTMLElement;
+      });
+
+      expect(root.querySelectorAll('.diff__scrollbar')).toHaveLength(2);
+      expect(viewer?.style.getPropertyValue('--diff-left')).toBe('500px');
+
+      divider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+      await stable();
+
+      expect(TestBed.inject(DiffPreferences).splitRatio()).toBe(0.484);
+      expect(viewer?.style.getPropertyValue('--diff-left')).toBe('484px');
+      expect(localStorage.getItem('diff-split-ratio')).toBe('0.484');
+
+      divider.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      await stable();
+
+      expect(viewer?.style.getPropertyValue('--diff-left')).toBe('500px');
+    });
+
+    it('houdt elke kant minstens 160px breed', async () => {
+      const { host, root, stable } = await render();
+
+      TestBed.inject(DiffPreferences).setSplitRatio(0.05);
+      host.mode.set('split');
+      await stable();
+
+      expect(TestBed.inject(DiffPreferences).splitRatio()).toBe(0.1);
+      await vi.waitFor(() => expect(root.querySelector('[role="separator"]')?.getAttribute('aria-valuenow')).toBe('160'));
+    });
   });
 });

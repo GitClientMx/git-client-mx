@@ -6,7 +6,9 @@ $marker-width: 2ch;
 $gutter: $number-width * 2 + $check-width + $marker-width;
 
 :host {
-  display: block;
+  display: flex;
+  position: relative;
+  flex-direction: column;
   height: 100%;
 
   --diff-row-height: 20px;
@@ -14,6 +16,14 @@ $gutter: $number-width * 2 + $check-width + $marker-width;
 
 .diff {
   height: 100%;
+
+  // De viewport, met naast elkaar de lijn tussen oud en nieuw erover.
+  &__area {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+  }
+
   font-size: var(--font-size-sm);
   line-height: var(--diff-row-height);
   tab-size: 4;
@@ -25,8 +35,10 @@ $gutter: $number-width * 2 + $check-width + $marker-width;
     width: calc(var(--diff-columns) * 1ch + #{$gutter} + 4ch);
   }
 
+  // Naast elkaar scrolt elke kant zelf horizontaal (zie &__text), dus de rijen niet.
   &--split &__row {
-    width: calc(2 * (var(--diff-columns) * 1ch + #{$number-width + $marker-width} + 2ch));
+    width: 100%;
+    overflow: hidden;
   }
 
   &__hunk {
@@ -64,10 +76,69 @@ $gutter: $number-width * 2 + $check-width + $marker-width;
     white-space: pre;
   }
 
+  // --diff-left zet de component zodra hij de breedte gemeten heeft; tot dan half om half.
   &__pair {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: var(--diff-left, 50%) minmax(0, 1fr);
     height: 100%;
+  }
+
+  &__cell {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  // De tekst van een kant, die opzij schuift als die kant horizontaal scrolt.
+  &__text {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  &__text > * {
+    transform: translateX(var(--diff-shift-left, 0));
+  }
+
+  &__cell--right &__text > * {
+    transform: translateX(var(--diff-shift-right, 0));
+  }
+
+  // Een greep over de rand tussen de kanten; de lijn zelf is de rand van de rechtercel.
+  &__divider {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 1;
+    width: 5px;
+    margin-left: -2px;
+    border-left: none;
+  }
+
+  &__scrollbars {
+    display: grid;
+    flex: none;
+    grid-template-columns: var(--diff-left, 50%) minmax(0, 1fr);
+  }
+
+  &__scrollbar {
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  // Zonder hoogte telt hij niet mee voor de overloop, en komt er geen balk.
+  &__scrollbar-track {
+    height: 1px;
+  }
+
+  &__probe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    visibility: hidden;
+    font-size: var(--font-size-sm);
+    white-space: pre;
+    pointer-events: none;
   }
 
   &__cell + &__cell {
