@@ -26,6 +26,7 @@ vastloopt.
 | Bestandshistorie en blame | Klaar (14 nov. 2026) |
 | Betere diff | Klaar (14 nov. 2026) |
 | Vanzelf ophalen | Klaar (14 nov. 2026) |
+| Command palette en sneltoetsen | Klaar (14 nov. 2026) |
 | Na de MVP | Nog te kiezen |
 
 ## Genomen beslissingen
@@ -775,6 +776,25 @@ Opgeleverd:
 Bewust nog niet:
 - Een remote met een wachtwoord in de achtergrond toch ophalen (met een opgeslagen wachtwoord van
   de credential manager lukt dat wel; alleen vragen gebeurt niet).
+
+### Na M6: command palette en sneltoetsen ✅
+
+Nummer 10 van [ROADMAP.md](ROADMAP.md).
+
+Opgeleverd:
+- `Commands` (`features/palette/commands.ts`): alle commando's op één plek, met wat er open is:
+  naar een weergave, ophalen, pull (met dezelfde vraag om merge of rebase als de knop), push of
+  publiceren, alles stagen, opbergen, een nieuwe branch, wisselen naar elke lokale branch, de
+  laatste actie ongedaan maken, het paneel van Claude, een repository openen of sluiten, de
+  recente repositories, Instellingen, het thema en witruimte negeren. Wat nu niet kan, staat grijs.
+- **Command palette** met Ctrl+K of de knop in de top bar: bovenin het venster, zoeken op woorden
+  in naam en groep (wat ermee begint eerst), pijltjes en Enter; een combobox met
+  `aria-activedescendant`.
+- **Sneltoetsen**: Ctrl+1 tot en met Ctrl+4 voor de weergaven, Ctrl+, voor Instellingen,
+  Ctrl+Shift+F/L/P voor ophalen, pull en push, Ctrl+Shift+A voor Claude en Ctrl+Shift+Z voor de
+  laatste actie ongedaan maken. In een tekstveld of de editor alleen Ctrl+K.
+- Tests: 207 Go-tests en 218 Vitest-tests. In de servermodus doorgelopen: Ctrl+K, zoeken, en
+  Ctrl+2 naar Historie.
 
 ### Na de MVP
 Zie [ROADMAP.md](ROADMAP.md) voor de volgorde en de stand.

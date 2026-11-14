@@ -68,6 +68,20 @@ branch met eigen commits verwijderen en een stash weggooien vragen daarna nog ee
 
 Gesprekken kosten tokens op je eigen Anthropic-account; onder het invoerveld staat hoeveel.
 
+## Sneltoetsen
+
+| Toets | Doet |
+|---|---|
+| Ctrl+K | Command palette: elk commando, elke branch en elke recente repository |
+| Ctrl+1 … Ctrl+4 | Wijzigingen, Historie, Branches, Stashes |
+| Ctrl+, | Instellingen |
+| Ctrl+Shift+F / L / P | Ophalen, pull, push |
+| Ctrl+Shift+A | Paneel van Claude |
+| Ctrl+Shift+Z | De laatste actie ongedaan maken |
+| Ctrl+Enter | Committen (in het commitbericht) |
+
+In een tekstveld of de merge-editor werkt alleen Ctrl+K; de rest is daar van het veld zelf.
+
 ## Opbouw
 
 ```

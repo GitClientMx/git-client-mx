@@ -2,6 +2,7 @@ import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
+import { SyncStore } from '../../core/state/sync-store';
 import { PullStrategy } from '../../core/wails/backend';
 
 /** De keuze uit de dialoog. */
@@ -120,4 +121,21 @@ export async function choosePullStrategy(dialog: Dialog, ahead: number, behind: 
   });
 
   return (await firstValueFrom(ref.closed)) ?? null;
+}
+
+/**
+ * Pullt de huidige branch; zijn de branches uit elkaar gelopen en is pull.rebase niet ingesteld,
+ * dan vraagt hij eerst merge of rebase. Voor de knop in de top bar en de command palette.
+ */
+export async function pullWithChoice(dialog: Dialog, sync: SyncStore, ahead: number, behind: number): Promise<void> {
+
+  if ((await sync.pull()) !== 'needs_strategy') {
+    return;
+  }
+
+  const choice = await choosePullStrategy(dialog, ahead, behind);
+
+  if (choice !== null) {
+    await sync.pull(choice.strategy, choice.remember);
+  }
 }

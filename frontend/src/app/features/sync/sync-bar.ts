@@ -6,7 +6,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { SyncResult, SyncStore } from '../../core/state/sync-store';
 import { PullOutcome, SyncOperation } from '../../core/wails/backend';
 import { Icon } from '../../shared/ui/icon';
-import { choosePullStrategy } from './pull-strategy-dialog';
+import { pullWithChoice } from './pull-strategy-dialog';
 
 const RUNNING_TEXT: Record<SyncOperation, string> = {
   [SyncOperation.$zero]: '',
@@ -96,17 +96,9 @@ export class SyncBar {
     void this.sync.fetch();
   }
 
-  protected async pull(): Promise<void> {
+  protected pull(): Promise<void> {
 
-    if ((await this.sync.pull()) !== 'needs_strategy') {
-      return;
-    }
-
-    const choice = await choosePullStrategy(this.dialog, this.ahead(), this.behind());
-
-    if (choice !== null) {
-      await this.sync.pull(choice.strategy, choice.remember);
-    }
+    return pullWithChoice(this.dialog, this.sync, this.ahead(), this.behind());
   }
 
   protected push(): void {

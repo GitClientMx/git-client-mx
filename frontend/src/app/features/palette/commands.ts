@@ -1,0 +1,272 @@
+import { Dialog } from '@angular/cdk/dialog';
+import { Injectable, computed, inject } from '@angular/core';
+import { Router } from '@angular/router';
+
+import { AssistantStore } from '../../core/state/assistant-store';
+import { BranchStore } from '../../core/state/branch-store';
+import { ChangesStore } from '../../core/state/changes-store';
+import { RepositoryStore } from '../../core/state/repository-store';
+import { StashStore } from '../../core/state/stash-store';
+import { SyncStore } from '../../core/state/sync-store';
+import { UndoStore } from '../../core/state/undo-store';
+import { ThemeService } from '../../core/theme/theme.service';
+import { DiffPreferences } from '../../shared/diff/diff-preferences';
+import { prompt } from '../../shared/ui/prompt-dialog';
+import { stashChanges } from '../stash/stash-dialog';
+import { pullWithChoice } from '../sync/pull-strategy-dialog';
+
+/** Een commando in de command palette, eventueel met een sneltoets. */
+export interface Command {
+  id: string;
+  label: string;
+  /** Waar het bij hoort, zoals "Synchroniseren"; ook om op te zoeken. */
+  group: string;
+  /** De sneltoets zoals de gebruiker hem ziet, zoals "Ctrl+Shift+F". */
+  shortcut?: string;
+  disabled?: boolean;
+  run: () => unknown;
+}
+
+/** Een sneltoets: de toets (`event.key`, kleine letters) met de modifiers. */
+interface Shortcut {
+  key: string;
+  shift: boolean;
+  label: string;
+}
+
+/** Ctrl (of Cmd op een Mac) met een toets; met shift ook Shift. */
+function shortcut(key: string, shift = false): Shortcut {
+
+  const name = key.length === 1 ? key.toUpperCase() : key;
+
+  return { key, shift, label: `Ctrl+${shift ? 'Shift+' : ''}${name}` };
+}
+
+const SHORTCUTS: Record<string, Shortcut> = {
+  palette: shortcut('k'),
+  'view.changes': shortcut('1'),
+  'view.history': shortcut('2'),
+  'view.branches': shortcut('3'),
+  'view.stashes': shortcut('4'),
+  'view.settings': shortcut(','),
+  'sync.fetch': shortcut('f', true),
+  'sync.pull': shortcut('l', true),
+  'sync.push': shortcut('p', true),
+  'claude.toggle': shortcut('a', true),
+  'undo.last': shortcut('z', true),
+};
+
+/**
+ * Alle commando's van de app op één plek: voor de command palette (Ctrl+K) en de sneltoetsen. De
+ * lijst hangt af van wat er open is: zonder repository alleen openen, thema en instellingen.
+ */
+@Injectable({ providedIn: 'root' })
+export class Commands {
+
+  private readonly router = inject(Router);
+  private readonly dialog = inject(Dialog);
+  private readonly repositories = inject(RepositoryStore);
+  private readonly branches = inject(BranchStore);
+  private readonly changes = inject(ChangesStore);
+  private readonly sync = inject(SyncStore);
+  private readonly stashes = inject(StashStore);
+  private readonly undo = inject(UndoStore);
+  private readonly assistant = inject(AssistantStore);
+  private readonly theme = inject(ThemeService);
+  private readonly diff = inject(DiffPreferences);
+
+  /** Wordt gezet door de App: opent de command palette. */
+  openPalette: () => void = () => undefined;
+
+  readonly list = computed<Command[]>(() => {
+    const open = this.repositories.isOpen();
+    const status = this.changes.status();
+    const head = this.repositories.repository()?.head;
+    const onBranch = head !== undefined && !head.detached && !head.unborn;
+    const syncBusy = this.sync.busy();
+    const commands: Command[] = [];
+
+    if (open) {
+      commands.push(
+        this.command('view.changes', 'Naar Wijzigingen', 'Weergave', () => this.router.navigateByUrl('/changes')),
+        this.command('view.history', 'Naar Historie', 'Weergave', () => this.router.navigateByUrl('/history')),
+        this.command('view.branches', 'Naar Branches', 'Weergave', () => this.router.navigateByUrl('/branches')),
+        this.command('view.stashes', 'Naar Stashes', 'Weergave', () => this.router.navigateByUrl('/stashes')),
+        { ...this.command('sync.fetch', 'Ophalen', 'Synchroniseren', () => this.sync.fetch()), disabled: syncBusy },
+        {
+          ...this.command('sync.pull', 'Pull', 'Synchroniseren', () => pullWithChoice(this.dialog, this.sync, status?.ahead ?? 0, status?.behind ?? 0)),
+          disabled: syncBusy || !onBranch || (status?.upstream ?? '') === '',
+        },
+        { ...this.command('sync.push', status?.upstream ? 'Push' : 'Publiceren', 'Synchroniseren', () => this.sync.push()), disabled: syncBusy || !onBranch },
+        {
+          ...this.command('changes.stageAll', 'Alles stagen', 'Wijzigingen', () => this.changes.stage(this.changes.unstaged().map((file) => file.path))),
+          disabled: this.changes.unstaged().length === 0,
+        },
+        {
+          ...this.command('changes.stash', 'Wijzigingen opbergen…', 'Wijzigingen', () => stashChanges(this.dialog, this.stashes, this.changes)),
+          disabled: (status?.files.length ?? 0) === 0 || this.changes.conflicted().length > 0,
+        },
+        this.command('branch.create', 'Nieuwe branch…', 'Branches', () => this.createBranch()),
+      );
+
+      for (const branch of this.branches.local()) {
+        if (!branch.current) {
+          commands.push(this.command(`branch.switch.${branch.name}`, `Wisselen naar ${branch.name}`, 'Branches', () => this.branches.switchTo(branch.name)));
+        }
+      }
+
+      const last = this.undo.items()[0];
+
+      if (last !== undefined && last.blocked === '') {
+        commands.push(this.command('undo.last', `Ongedaan maken: ${last.title}`, 'Ongedaan maken', () => this.undo.undo(last)));
+      }
+
+      commands.push(
+        this.command('claude.toggle', this.assistant.open() ? 'Paneel van Claude sluiten' : 'Paneel van Claude openen', 'Claude', () => this.assistant.toggle()),
+        this.command('repository.close', 'Repository sluiten', 'Repository', () => this.closeRepository()),
+      );
+    }
+
+    commands.push(this.command('repository.open', 'Repository openen…', 'Repository', () => this.openRepository()));
+
+    for (const recent of this.repositories.recent()) {
+      if (recent.exists && recent.path !== this.repositories.repository()?.root) {
+        commands.push(this.command(`repository.recent.${recent.path}`, `${recent.name} openen`, 'Recent', () => this.openRecent(recent.path)));
+      }
+    }
+
+    commands.push(
+      this.command('view.settings', 'Naar Instellingen', 'Weergave', () => this.router.navigateByUrl('/settings')),
+      this.command('theme.cycle', 'Thema wisselen', 'Weergave', () => this.theme.cycle()),
+      this.command(
+        'diff.whitespace',
+        this.diff.ignoreWhitespace() ? 'Witruimte weer tonen in de diff' : 'Witruimte negeren in de diff',
+        'Weergave',
+        () => this.diff.toggleWhitespace(),
+      ),
+    );
+
+    return commands;
+  });
+
+  /** De sneltoets van een commando, zoals "Ctrl+Shift+F". */
+  shortcutOf(id: string): string | undefined {
+
+    return SHORTCUTS[id]?.label;
+  }
+
+  /** Laadt wat de palette nodig heeft: branches en recente repositories. */
+  prepare(): void {
+
+    this.branches.activate();
+    void this.repositories.loadRecent();
+  }
+
+  /**
+   * Voert de sneltoets van een toetsaanslag uit, als die er is.
+   *
+   * @returns of de toets een sneltoets was.
+   */
+  handleKey(event: KeyboardEvent): boolean {
+
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+      return false;
+    }
+
+    const key = event.key.toLowerCase();
+    const id = Object.keys(SHORTCUTS).find((name) => SHORTCUTS[name].key === key && SHORTCUTS[name].shift === event.shiftKey);
+
+    if (id === undefined) {
+      return false;
+    }
+
+    // In een tekstveld of de editor alleen de palette: de rest kan daar iets anders betekenen.
+    if (id !== 'palette' && isEditable(event.target)) {
+      return false;
+    }
+
+    if (id === 'palette') {
+      this.openPalette();
+
+      return true;
+    }
+
+    const command = this.list().find((candidate) => candidate.id === id);
+
+    if (command === undefined || command.disabled) {
+      return false;
+    }
+
+    void command.run();
+
+    return true;
+  }
+
+  private command(id: string, label: string, group: string, run: () => unknown): Command {
+
+    return { id, label, group, shortcut: SHORTCUTS[id]?.label, run };
+  }
+
+  private async createBranch(): Promise<void> {
+
+    const answer = await prompt(this.dialog, {
+      title: 'Nieuwe branch',
+      label: 'Naam',
+      confirm: 'Maken',
+      checkbox: { label: 'Direct naar de nieuwe branch wisselen', value: true },
+    });
+
+    if (answer !== null) {
+      await this.branches.create(answer.value.trim(), '', answer.checked);
+    }
+  }
+
+  private async openRepository(): Promise<void> {
+
+    if (await this.repositories.chooseAndOpen()) {
+      await this.router.navigateByUrl('/changes');
+    }
+  }
+
+  private async openRecent(path: string): Promise<void> {
+
+    await this.router.navigateByUrl((await this.repositories.open(path)) ? '/changes' : '/');
+  }
+
+  private async closeRepository(): Promise<void> {
+
+    await this.repositories.close();
+    await this.router.navigateByUrl('/');
+  }
+}
+
+function isEditable(target: EventTarget | null): boolean {
+
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+
+  return target.isContentEditable || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
+}
+
+/**
+ * Zoekt in de commando's: elk woord van de zoekopdracht moet in de naam of de groep staan. Wat
+ * met de zoekopdracht begint, staat bovenaan.
+ */
+export function filterCommands(commands: readonly Command[], query: string): Command[] {
+
+  const words = query.toLowerCase().split(/\s+/).filter((word) => word !== '');
+
+  if (words.length === 0) {
+    return [...commands];
+  }
+
+  const matches = commands.filter((command) => {
+    const text = `${command.label} ${command.group}`.toLowerCase();
+
+    return words.every((word) => text.includes(word));
+  });
+  const start = words.join(' ');
+
+  return matches.sort((a, b) => Number(b.label.toLowerCase().startsWith(start)) - Number(a.label.toLowerCase().startsWith(start)));
+}

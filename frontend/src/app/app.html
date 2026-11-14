@@ -10,6 +10,9 @@
 
   <span class="topbar__spacer"></span>
 
+  <button type="button" class="topbar__icon" title="Commando's (Ctrl+K)" aria-label="Commando's" (click)="openPalette()">
+    <app-icon name="command" />
+  </button>
   @if (repository.isOpen()) {
     <app-undo-menu />
   }

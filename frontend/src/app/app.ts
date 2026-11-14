@@ -1,3 +1,5 @@
+import { Dialog } from '@angular/cdk/dialog';
+import { Overlay } from '@angular/cdk/overlay';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
@@ -10,6 +12,8 @@ import { SystemStore } from './core/state/system-store';
 import { Theme, ThemeService } from './core/theme/theme.service';
 import { AssistantPanel } from './features/assistant/assistant-panel';
 import { McpBridge } from './features/mcp/mcp-bridge';
+import { openPalette } from './features/palette/command-palette';
+import { Commands } from './features/palette/commands';
 import { McpPrompter } from './features/mcp/mcp-confirm';
 import { OperationBar } from './features/operation/operation-bar';
 import { BranchMenu } from './features/shell/branch-menu';
@@ -37,6 +41,7 @@ const THEME_ICONS: Record<Theme, IconName> = { system: 'theme-system', light: 't
   templateUrl: './app.html',
   styleUrl: './app.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown)': 'onKeydown($event)' },
 })
 export class App {
 
@@ -45,6 +50,9 @@ export class App {
   protected readonly theme = inject(ThemeService);
   protected readonly assistant = inject(AssistantStore);
   protected readonly autoFetch = inject(AutoFetchStore);
+  private readonly commands = inject(Commands);
+  private readonly dialog = inject(Dialog);
+  private readonly overlay = inject(Overlay);
   private readonly changes = inject(ChangesStore);
   private readonly stashes = inject(StashStore);
 
@@ -65,6 +73,20 @@ export class App {
     inject(AskpassPrompter);
     inject(McpPrompter);
     inject(McpBridge);
+    this.commands.openPalette = () => openPalette(this.dialog, this.overlay);
     void this.system.load();
+  }
+
+  /** De sneltoetsen van de app; zie Commands. */
+  protected onKeydown(event: KeyboardEvent): void {
+
+    if (!event.defaultPrevented && this.commands.handleKey(event)) {
+      event.preventDefault();
+    }
+  }
+
+  protected openPalette(): void {
+
+    openPalette(this.dialog, this.overlay);
   }
 }
