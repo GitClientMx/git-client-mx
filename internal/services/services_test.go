@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 	"time"
@@ -56,7 +57,14 @@ func TestValidPath(t *testing.T) {
 			t.Errorf("validPath(%q) = %v", ok, err)
 		}
 	}
-	for _, bad := range []string{"", "../buiten.txt", "map/../../buiten.txt", "/abs.txt", "C:/abs.txt", "a\x00b"} {
+
+	invalid := []string{"", "../buiten.txt", "map/../../buiten.txt", "/abs.txt", "a\x00b"}
+	// Alleen op Windows een absoluut pad of een apparaat; elders een gewone bestandsnaam.
+	if runtime.GOOS == "windows" {
+		invalid = append(invalid, "C:/abs.txt", "NUL")
+	}
+
+	for _, bad := range invalid {
 		if err := validPath(bad); err == nil {
 			t.Errorf("validPath(%q): verwachtte een fout", bad)
 		}

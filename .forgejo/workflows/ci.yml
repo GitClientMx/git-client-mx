@@ -1,0 +1,89 @@
+# CI op Codeberg (Forgejo Actions): bij elke push de Go-tests, golangci-lint, ESLint, Vitest en
+# de build. Codeberg vraagt zuinig te zijn met de gedeelde runners, dus een push die alleen de
+# documentatie raakt, draait niets; met "Run workflow" kan het altijd met de hand.
+name: CI
+
+on:
+  push:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  workflow_dispatch:
+
+jobs:
+  go:
+    name: Go — tests, lint en Windows-build
+    # 4 CPU, 8 GB, hoogstens 10 minuten.
+    runs-on: codeberg-medium
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@v4
+
+      - uses: https://data.forgejo.org/actions/setup-go@v5
+        with:
+          go-version: '1.27'
+          cache-dependency-path: go.sum
+
+      # main.go bedt frontend/dist in; die bouwt de frontend-job. Voor tests en lint is een
+      # lege index genoeg.
+      - name: Lege frontend/dist
+        run: mkdir -p frontend/dist && touch frontend/dist/index.html
+
+      # Op Linux zonder cgo: de purego-backend van Wails laadt GTK pas bij het starten, dus de
+      # runner heeft geen GTK- en WebKit-headers nodig.
+      - name: Tests
+        run: go test -tags purego ./...
+        env:
+          CGO_ENABLED: '0'
+
+      - name: golangci-lint installeren
+        run: curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b "$(go env GOPATH)/bin" v2.15.0
+
+      - name: Lint (Linux)
+        run: golangci-lint run --build-tags purego
+        env:
+          CGO_ENABLED: '0'
+
+      # De app is voor Windows; daar horen o.a. het klembord en de dialogen bij.
+      - name: Lint (Windows)
+        run: golangci-lint run
+        env:
+          GOOS: windows
+
+      - name: Build (Windows)
+        run: go build -o bin/git-client-mx.exe .
+        env:
+          GOOS: windows
+          GOARCH: amd64
+          CGO_ENABLED: '0'
+
+  frontend:
+    name: Frontend — lint, tests en build
+    runs-on: codeberg-medium
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@v4
+
+      - uses: https://data.forgejo.org/actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Afhankelijkheden
+        run: npm ci --no-audit --no-fund
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: Vitest
+        run: npx ng test --watch=false
+
+      # De productiebuild, met de budgetten uit angular.json.
+      - name: Build
+        run: npx ng build

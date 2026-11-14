@@ -22,6 +22,21 @@ geïnstalleerde `git` aanstuurt. Het plan en de mijlpalen staan in [docs/PLAN.md
 `wails3 task build:frontend` genereert eerst de bindings in `frontend/bindings` en bouwt dan de
 frontend naar `frontend/dist`, die Go embedt.
 
+## CI
+
+Forgejo Actions op Codeberg: [.forgejo/workflows/ci.yml](.forgejo/workflows/ci.yml). Bij elke push
+en pull request, behalve als alleen documentatie verandert, en met de hand via Run workflow:
+
+- **Go**: de tests op Linux zonder cgo (`-tags purego`: de Linux-backend van Wails laadt GTK pas
+  bij het starten), `golangci-lint` voor Linux en voor Windows, en een Windows-build.
+- **Frontend**: `npm ci`, ESLint, Vitest en de productiebuild met de budgetten.
+
+Actions staan op Codeberg standaard uit; aanzetten kan onder Instellingen → Eenheden → Overzicht.
+De gedeelde runners (`codeberg-medium`: 4 CPU, 8 GB, hoogstens 10 minuten per job) zijn er alleen
+voor publieke repositories met een vrije licentie. Anders kan een eigen
+[Forgejo-runner](https://forgejo.org/docs/latest/admin/actions/) die het label `codeberg-medium`
+krijgt, of `runs-on` in de workflow wordt aangepast.
+
 ## Omgevingsvariabelen
 
 | Variabele | Waarvoor |

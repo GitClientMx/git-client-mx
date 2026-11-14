@@ -17,7 +17,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 9 | Vanzelf ophalen | Klaar (14 nov. 2026) |
 | 10 | Command palette en sneltoetsen | Klaar (14 nov. 2026) |
 | 11 | Meerdere repositories in tabs | Klaar (14 nov. 2026) |
-| 12 | CI op Codeberg | Gepland |
+| 12 | CI op Codeberg | Klaar (14 nov. 2026); Actions nog aanzetten op Codeberg |
 | 13 | End-to-end-tests met Playwright | Gepland |
 | 14 | Installer, auto-update en code signing | Gepland |
 
@@ -91,6 +91,9 @@ Meer dan één repository tegelijk open, elk in een eigen tab.
 ### 12. CI op Codeberg
 
 Forgejo Actions of Woodpecker: bij elke push de Go-tests, golangci-lint, Vitest en de build.
+
+Gekozen: Forgejo Actions ([.forgejo/workflows/ci.yml](../.forgejo/workflows/ci.yml)); Woodpecker
+op Codeberg vraagt eerst toegang aan. Zie CI in [README.md](../README.md).
 
 ### 13. End-to-end-tests met Playwright
 

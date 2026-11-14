@@ -823,6 +823,37 @@ Bewust nog niet:
   opnieuw, zoals het openen van een andere repository.
 - Synchroniseren in een tab die niet actief is.
 
+### Na M6: CI op Codeberg ✅
+
+Nummer 12 van [ROADMAP.md](ROADMAP.md).
+
+Opgeleverd:
+- Forgejo Actions in `.forgejo/workflows/ci.yml`, bij elke push en pull request (niet als alleen
+  documentatie verandert) en met de hand. Twee jobs op `codeberg-medium`, naast elkaar:
+  - Go: de tests op Linux zonder cgo met `-tags purego` (de Linux-backend van Wails 3.1 laadt
+    GTK en WebKit pas bij het starten, dus de runner heeft geen headers nodig), `golangci-lint`
+    v2.15.0 voor Linux en voor Windows (`GOOS=windows`: het klembord, de dialogen en de
+    prullenbak), en een Windows-build. Een lege `frontend/dist` volstaat voor `go:embed`.
+  - Frontend: `npm ci`, ESLint, Vitest en de productiebuild met de budgetten.
+- Beide jobs lokaal doorgelopen in verse containers (`golang:1.27`, `node:24`), met alleen de
+  bestanden uit Git: Go 151 s, frontend 144 s met een koude `npm ci`. Ruim binnen de 10 minuten
+  van `codeberg-medium`.
+- Gevonden op Linux: `TestValidPath` verwachtte dat `C:/abs.txt` overal ongeldig is, maar
+  `filepath.IsLocal` volgt het platform; dat geval (en `NUL`) test nu alleen op Windows.
+- `wails_windows_amd64.syso` uit Git: de Windows-build maakt dat bestand tijdelijk en gooit het
+  daarna weg; een build die toevallig liep tijdens een commit, nam het mee. `*.syso` staat nu
+  in `.gitignore`.
+
+Nog te doen op Codeberg (niet vanuit de code):
+- Actions aanzetten: Instellingen → Eenheden → Overzicht.
+- De gedeelde runners zijn er alleen voor publieke repositories met een vrije licentie. Zonder
+  licentie: een eigen Forgejo-runner met het label `codeberg-medium`, of `runs-on` aanpassen.
+
+Bewust nog niet:
+- Controleren of `frontend/bindings` bij de Go-code past (dat vraagt `wails3` in de CI).
+- Tests op Windows zelf: Codeberg heeft alleen Linux-runners.
+- End-to-end-tests: nummer 13.
+
 ### Na de MVP
 Zie [ROADMAP.md](ROADMAP.md) voor de volgorde en de stand.
 
