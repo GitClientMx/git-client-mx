@@ -67,7 +67,7 @@ export class AuditEntry {
 
 /**
  * ConfirmRequest vraagt de gebruiker een actie van een MCP-client goed te keuren. De teksten zijn
- * voor de gebruiker, dus in het Nederlands.
+ * voor de gebruiker, en Engels zoals de rest van de app.
  */
 export class ConfirmRequest {
     "id": string;
@@ -80,7 +80,7 @@ export class ConfirmRequest {
     "repository": string;
 
     /**
-     * Title is wat er gebeurt, zoals "Committen naar main".
+     * Title is wat er gebeurt, zoals "Commit to main".
      */
     "title": string;
 
