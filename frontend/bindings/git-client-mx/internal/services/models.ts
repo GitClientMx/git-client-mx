@@ -1681,6 +1681,76 @@ export class TagInfo {
     }
 }
 
+/**
+ * UndoItem is een actie in de lijst van Ongedaan maken.
+ */
+export class UndoItem {
+    "id": string;
+    "kind": UndoKind;
+    "title": string;
+    "at": Date;
+
+    /**
+     * Blocked zegt waarom het niet meer kan (een van de Blocked-constanten); leeg als het kan.
+     */
+    "blocked": string;
+
+    /** Creates a new UndoItem instance. */
+    constructor($$source: Partial<UndoItem> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("kind" in $$source)) {
+            this["kind"] = UndoKind.$zero;
+        }
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("at" in $$source)) {
+            this["at"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("blocked" in $$source)) {
+            this["blocked"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new UndoItem instance from a string or object.
+     */
+    static createFrom($$source: any = {}): UndoItem {
+        const $$createField3_0 = $Create.DateFromTime;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("at" in $$parsedSource) {
+            $$parsedSource["at"] = $$createField3_0($$parsedSource["at"]);
+        }
+        return new UndoItem($$parsedSource as Partial<UndoItem>);
+    }
+}
+
+/**
+ * UndoKind is de soort actie die ongedaan gemaakt kan worden.
+ */
+export enum UndoKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De acties die terug kunnen.
+     */
+    UndoCommit = "commit",
+    UndoAmend = "amend",
+    UndoDiscard = "discard",
+    UndoDeleteBranch = "deleteBranch",
+    UndoMerge = "merge",
+    UndoRebase = "rebase",
+    UndoPull = "pull",
+    UndoDropStash = "dropStash",
+};
+
 // Private type creation functions
 const $$createType0 = BranchInfo.createFrom;
 const $$createType1 = $Create.Array($$createType0);

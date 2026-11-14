@@ -50,6 +50,8 @@ import {
   SyncProgress,
   SyncService,
   SystemService,
+  UndoItem,
+  UndoService,
 } from '@bindings/git-client-mx/internal/services';
 import { MCPActions } from '@bindings/git-client-mx/internal/settings';
 import { CancellablePromise, Events, Window } from '@wailsio/runtime';
@@ -85,6 +87,7 @@ export type {
   Status,
   SyncProgress,
   TagInfo,
+  UndoItem,
 } from '@bindings/git-client-mx/internal/services';
 export type { AuditEntry, ConfirmRequest, EndpointStatus, FileSelection, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
 export type { MCPActions } from '@bindings/git-client-mx/internal/settings';
@@ -112,6 +115,7 @@ export {
   PullStrategy,
   RefKind,
   SyncOperation,
+  UndoKind,
 } from '@bindings/git-client-mx/internal/services';
 
 /** Een lopende aanroep die te annuleren is, zoals een fetch. Annuleren stopt ook git. */
@@ -354,6 +358,18 @@ export class Backend {
   stashDrop(root: string, index: number, hash: string): Promise<void> {
 
     return call(() => StashService.Drop(root, index, hash));
+  }
+
+  /** De acties die ongedaan gemaakt kunnen worden, de nieuwste eerst. */
+  undoList(root: string): Promise<UndoItem[]> {
+
+    return call(() => UndoService.List(root));
+  }
+
+  /** Draait een actie terug; kan dat niet meer, dan is de fout undo_blocked met de reden. */
+  undo(root: string, id: string): Promise<void> {
+
+    return call(() => UndoService.Undo(root, id));
   }
 
   /** De versies van een bestand met een conflict, en de samenvoeging van git. */

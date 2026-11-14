@@ -159,7 +159,31 @@ func (s *BranchService) Delete(ctx context.Context, root, name string, force boo
 		return err
 	}
 
-	return toError(s.workspace.git.DeleteBranch(ctx, root, name, force))
+	// Om ongedaan te kunnen maken: waar de branch stond en wat hij volgde.
+	var deleted git.Branch
+	if branches, err := s.workspace.git.Branches(ctx, root); err == nil {
+		for _, b := range branches {
+			if !b.Remote && b.Name == name {
+				deleted = b
+			}
+		}
+	}
+
+	if err := s.workspace.git.DeleteBranch(ctx, root, name, force); err != nil {
+		return toError(err)
+	}
+
+	if deleted.Commit != "" {
+		s.workspace.record(ctx, root, undoRecord{
+			Kind:     UndoDeleteBranch,
+			Title:    "Branch \"" + name + "\" verwijderd",
+			Name:     name,
+			Hash:     deleted.Commit,
+			Upstream: deleted.Upstream,
+		})
+	}
+
+	return nil
 }
 
 // requireLocal controleert dat name een bestaande lokale branch is. Zo komt er nooit iets anders

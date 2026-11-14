@@ -26,6 +26,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   local_changes: 'Je lokale wijzigingen staan in de weg: git zou ze overschrijven.',
   nothing_to_stash: 'Er zijn geen lokale wijzigingen om op te bergen.',
   stale_stash: 'De lijst met stashes is intussen veranderd. Kies de stash opnieuw.',
+  undo_blocked: 'Dit kan niet meer ongedaan gemaakt worden.',
   git_failed: 'Git gaf een fout.',
   unsupported: 'Dit kan de app (nog) niet.',
   aborted: 'De actie is afgebroken; er is niets veranderd.',

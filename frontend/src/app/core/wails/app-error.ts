@@ -28,6 +28,7 @@ export type ErrorCode =
   | 'local_changes'
   | 'nothing_to_stash'
   | 'stale_stash'
+  | 'undo_blocked'
   | 'git_failed'
   | 'unsupported'
   | 'aborted'
@@ -68,6 +69,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'local_changes',
   'nothing_to_stash',
   'stale_stash',
+  'undo_blocked',
   'git_failed',
   'unsupported',
   'aborted',

@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"path/filepath"
+	"strconv"
 
 	"git-client-mx/internal/git"
 )
@@ -230,11 +231,26 @@ func (s *ChangesService) Discard(ctx context.Context, root string, paths []strin
 		}
 	}
 
+	// Om ongedaan te kunnen maken: de inhoud ervoor. Lukt dat niet, dan toch weggooien.
+	files, snapErr := s.workspace.snapshot(ctx, root, paths)
+
 	if err := s.trash(toTrash); err != nil {
 		return toError(err)
 	}
+	if err := s.workspace.git.RestoreWorktree(ctx, root, toRestore); err != nil {
+		return toError(err)
+	}
 
-	return toError(s.workspace.git.RestoreWorktree(ctx, root, toRestore))
+	if snapErr == nil {
+		s.workspace.afterSnapshot(ctx, root, files)
+		title := strconv.Itoa(len(paths)) + " bestanden weggegooid"
+		if len(paths) == 1 {
+			title = "\"" + paths[0] + "\" weggegooid"
+		}
+		s.workspace.record(ctx, root, undoRecord{Kind: UndoDiscard, Title: title, Files: files})
+	}
+
+	return nil
 }
 
 // Diff geeft de diff van path in het gegeven gebied. origPath hoort erbij voor een gestaged

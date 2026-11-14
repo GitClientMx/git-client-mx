@@ -6,7 +6,7 @@ import { routes } from './app.routes';
 import { RepositoryStore } from './core/state/repository-store';
 import { SyncStore } from './core/state/sync-store';
 import { AppError } from './core/wails/app-error';
-import { ChangeKind } from './core/wails/backend';
+import { ChangeKind, UndoKind } from './core/wails/backend';
 import { describeError } from './core/wails/error-messages';
 import { createFakeBackend, FakeBackend, file, operation, provideFakeBackend, REPOSITORY, stash, status } from './testing/fake-backend';
 
@@ -163,5 +163,25 @@ describe('App', () => {
     );
     expect(backend.askAssistant).toHaveBeenCalledWith('gesprek-1', expect.stringContaining('Zoek uit wat er aan de hand is'));
     await vi.waitFor(() => expect(root.querySelector('app-assistant-panel .question')).not.toBeNull());
+  });
+  it('biedt aan een nieuwe actie ongedaan te maken, en heeft een menu met de laatste acties', async () => {
+    const root = await renderOpen();
+    const commit = { id: 'c1', kind: UndoKind.UndoCommit, title: 'Commit "Eerste"', at: new Date(), blocked: '' };
+
+    backend.undoList.mockResolvedValue([commit, { ...commit, id: 'c0', title: 'Commit "Ouder"', blocked: 'head_moved' }]);
+    backend.emitRepositoryChanged(REPOSITORY.root);
+
+    await vi.waitFor(() => expect(root.querySelector('app-undo-bar')?.textContent).toContain('Commit "Eerste".'));
+    button(root.querySelector('app-undo-bar') as HTMLElement, 'Ongedaan maken')?.click();
+    await vi.waitFor(() => expect(backend.undo).toHaveBeenCalledWith(REPOSITORY.root, 'c1'));
+    await vi.waitFor(() => expect(root.querySelector('app-undo-bar')?.textContent).toContain('Ongedaan gemaakt: Commit "Eerste".'));
+
+    root.querySelector<HTMLButtonElement>('.topbar button[aria-label="Ongedaan maken"]')?.click();
+    await vi.waitFor(() => expect(document.querySelectorAll('.cdk-overlay-container .menu__item')).toHaveLength(2));
+
+    const older = [...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container .menu__item')][1];
+
+    expect(older.disabled).toBe(true);
+    expect(older.textContent).toContain('andere commit gemaakt');
   });
 });

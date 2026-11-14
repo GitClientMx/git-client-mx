@@ -123,7 +123,11 @@ func (s *OperationService) Merge(ctx context.Context, root, ref string, noFF boo
 	}
 	defer release()
 
-	return s.workspace.conflictOr(ctx, root, s.workspace.git.Merge(ctx, root, ref, noFF))
+	before, _ := s.workspace.git.Head(ctx, root)
+	err = s.workspace.conflictOr(ctx, root, s.workspace.git.Merge(ctx, root, ref, noFF))
+	s.workspace.afterOperation(ctx, root, UndoMerge, "\""+ref+"\" gemerged in "+headLabel(before), before, err)
+
+	return err
 }
 
 // Rebase bouwt de huidige branch opnieuw op bovenop onto (een branch, remote branch of tag).
@@ -135,7 +139,11 @@ func (s *OperationService) Rebase(ctx context.Context, root, onto string) error 
 	}
 	defer release()
 
-	return s.workspace.conflictOr(ctx, root, s.workspace.git.Rebase(ctx, root, onto))
+	before, _ := s.workspace.git.Head(ctx, root)
+	err = s.workspace.conflictOr(ctx, root, s.workspace.git.Rebase(ctx, root, onto))
+	s.workspace.afterOperation(ctx, root, UndoRebase, headLabel(before)+" opnieuw opgebouwd op \""+onto+"\"", before, err)
+
+	return err
 }
 
 // Continue zet de lopende bewerking voort: een merge wordt afgerond met het voorgestelde bericht,
@@ -159,6 +167,8 @@ func (s *OperationService) Continue(ctx context.Context, root string) error {
 
 	err = runner.ContinueOperation(ctx, root, op.Kind)
 	if err == nil {
+		s.workspace.finishPending(ctx, root)
+
 		return nil
 	}
 
@@ -187,7 +197,12 @@ func (s *OperationService) Abort(ctx context.Context, root string) error {
 	}
 	defer release()
 
-	return toError(s.workspace.git.AbortOperation(ctx, root, op.Kind))
+	if err := s.workspace.git.AbortOperation(ctx, root, op.Kind); err != nil {
+		return toError(err)
+	}
+	s.workspace.dropPending(root)
+
+	return nil
 }
 
 // Skip slaat de commit over waarbij een rebase, cherry-pick of revert stopte. Kan de volgende
@@ -204,7 +219,12 @@ func (s *OperationService) Skip(ctx context.Context, root string) error {
 		return toError(git.ErrOperationUnsupported)
 	}
 
-	return s.workspace.conflictOr(ctx, root, s.workspace.git.SkipOperation(ctx, root, op.Kind))
+	err = s.workspace.conflictOr(ctx, root, s.workspace.git.SkipOperation(ctx, root, op.Kind))
+	if err == nil {
+		s.workspace.finishPending(ctx, root)
+	}
+
+	return err
 }
 
 // start controleert dat er niets loopt en dat ref een bekende branch of tag is. Zo komt er nooit

@@ -1,0 +1,467 @@
+package services
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"git-client-mx/internal/git"
+)
+
+// Ongedaan maken. De services leggen na een geslaagde actie vast hoe hij terug kan (record); de
+// UndoService toont die lijst en voert het terugdraaien uit, maar pas na een controle dat dat nog
+// veilig kan: is HEAD intussen verschoven of een bestand weer veranderd, dan weigert hij.
+
+// UndoKind is de soort actie die ongedaan gemaakt kan worden.
+type UndoKind string
+
+// De acties die terug kunnen.
+const (
+	UndoCommit       UndoKind = "commit"
+	UndoAmend        UndoKind = "amend"
+	UndoDiscard      UndoKind = "discard"
+	UndoDeleteBranch UndoKind = "deleteBranch"
+	UndoMerge        UndoKind = "merge"
+	UndoRebase       UndoKind = "rebase"
+	UndoPull         UndoKind = "pull"
+	UndoDropStash    UndoKind = "dropStash"
+)
+
+// Waarom ongedaan maken niet (meer) kan.
+const (
+	// BlockedHeadMoved: er is sindsdien een commit gemaakt, gewisseld of gereset.
+	BlockedHeadMoved = "head_moved"
+	// BlockedFileChanged: een weggegooid bestand is sindsdien weer veranderd.
+	BlockedFileChanged = "file_changed"
+	// BlockedBranchExists: er is weer een branch met die naam.
+	BlockedBranchExists = "branch_exists"
+	// BlockedOperation: er loopt een merge, rebase of andere bewerking.
+	BlockedOperation = "operation"
+	// BlockedStashBack: de stash staat al weer in de lijst.
+	BlockedStashBack = "stash_back"
+)
+
+// CodeUndoBlocked betekent: ongedaan maken kan niet meer; Detail is een van de Blocked-redenen.
+const CodeUndoBlocked = "undo_blocked"
+
+// maxUndo is hoeveel acties per repository bewaard blijven.
+const maxUndo = 30
+
+// UndoItem is een actie in de lijst van Ongedaan maken.
+type UndoItem struct {
+	ID    string    `json:"id"`
+	Kind  UndoKind  `json:"kind"`
+	Title string    `json:"title"`
+	At    time.Time `json:"at"`
+	// Blocked zegt waarom het niet meer kan (een van de Blocked-constanten); leeg als het kan.
+	Blocked string `json:"blocked"`
+}
+
+// undoRecord is wat er nodig is om een actie terug te draaien.
+type undoRecord struct {
+	ID    string    `json:"id"`
+	Kind  UndoKind  `json:"kind"`
+	Title string    `json:"title"`
+	At    time.Time `json:"at"`
+	// Branch, Before en After: de branch en HEAD voor en na een commit, merge, rebase of pull.
+	Branch string `json:"branch,omitempty"`
+	Before string `json:"before,omitempty"`
+	After  string `json:"after,omitempty"`
+	// Files: de weggegooide bestanden.
+	Files []undoFile `json:"files,omitempty"`
+	// Name, Hash en Upstream: een verwijderde branch. Hash en Message: een weggegooide stash.
+	Name     string `json:"name,omitempty"`
+	Hash     string `json:"hash,omitempty"`
+	Upstream string `json:"upstream,omitempty"`
+	Message  string `json:"message,omitempty"`
+}
+
+// undoFile is een bestand in de werkmap voor en na het weggooien: de hash van de inhoud, of leeg
+// als het bestand er niet was.
+type undoFile struct {
+	Path   string      `json:"path"`
+	Before string      `json:"before,omitempty"`
+	After  string      `json:"after,omitempty"`
+	Mode   fs.FileMode `json:"mode,omitempty"`
+}
+
+// undoLog bewaart per repository de acties in <git-dir>/git-client-mx/undo.json, en houdt in het
+// geheugen een merge, rebase of pull bij die voor conflicten stopte: die komt pas in de lijst als
+// hij af is.
+type undoLog struct {
+	mu      sync.Mutex
+	pending map[string]undoRecord
+}
+
+func newUndoLog() *undoLog {
+	return &undoLog{pending: map[string]undoRecord{}}
+}
+
+func undoPath(gitDir string) string {
+	return filepath.Join(gitDir, "git-client-mx", "undo.json")
+}
+
+func readUndo(gitDir string) []undoRecord {
+	data, err := os.ReadFile(undoPath(gitDir))
+	if err != nil {
+		return nil
+	}
+
+	var records []undoRecord
+	if json.Unmarshal(data, &records) != nil {
+		return nil
+	}
+
+	return records
+}
+
+func writeUndo(gitDir string, records []undoRecord) error {
+	path := undoPath(gitDir)
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		return err
+	}
+
+	data, err := json.MarshalIndent(records, "", "  ")
+	if err != nil {
+		return err
+	}
+
+	return os.WriteFile(path, data, 0o600)
+}
+
+// record legt een geslaagde actie vast. Lukt dat niet, dan gaat de actie gewoon door: ongedaan
+// maken is een hulp, geen voorwaarde.
+func (w *Workspace) record(ctx context.Context, root string, rec undoRecord) {
+	gitDir, err := w.gitDir(ctx, root)
+	if err != nil {
+		return
+	}
+
+	rec.ID = newUndoID()
+	if rec.At.IsZero() {
+		rec.At = time.Now()
+	}
+
+	w.undo.mu.Lock()
+	defer w.undo.mu.Unlock()
+
+	records := append([]undoRecord{rec}, readUndo(gitDir)...)
+	if len(records) > maxUndo {
+		records = records[:maxUndo]
+	}
+	_ = writeUndo(gitDir, records)
+}
+
+// startPending onthoudt een merge, rebase of pull die voor conflicten stopte.
+func (w *Workspace) startPending(root string, rec undoRecord) {
+	w.undo.mu.Lock()
+	defer w.undo.mu.Unlock()
+
+	w.undo.pending[root] = rec
+}
+
+// finishPending legt de bewerking vast die voor conflicten stopte, nu hij af is.
+func (w *Workspace) finishPending(ctx context.Context, root string) {
+	w.undo.mu.Lock()
+	rec, ok := w.undo.pending[root]
+	delete(w.undo.pending, root)
+	w.undo.mu.Unlock()
+
+	if !ok {
+		return
+	}
+	if op, err := w.operation(ctx, root); err != nil || op.Kind != git.OperationNone {
+		// Nog niet af (een rebase met meer stappen): blijven wachten.
+		w.startPending(root, rec)
+
+		return
+	}
+
+	head, err := w.git.Head(ctx, root)
+	if err != nil || head.Commit == rec.Before {
+		return
+	}
+	rec.After = head.Commit
+	w.record(ctx, root, rec)
+}
+
+// dropPending vergeet een afgebroken bewerking.
+func (w *Workspace) dropPending(root string) {
+	w.undo.mu.Lock()
+	defer w.undo.mu.Unlock()
+
+	delete(w.undo.pending, root)
+}
+
+// afterOperation legt een merge, rebase of pull vast: meteen als hij lukte, of als hij voor
+// conflicten stopte pas als hij af is (zie finishPending).
+func (w *Workspace) afterOperation(ctx context.Context, root string, kind UndoKind, title string, before git.Head, err error) {
+	var serviceErr *Error
+	switch {
+	case err == nil:
+		w.recordHeadChange(ctx, root, kind, title, before)
+	case errors.As(err, &serviceErr) && serviceErr.Code == CodeConflict:
+		w.startPending(root, undoRecord{Kind: kind, Title: title, Branch: before.Branch, Before: before.Commit})
+	}
+}
+
+// recordHeadChange legt een commit, merge, rebase of pull vast als HEAD veranderde.
+func (w *Workspace) recordHeadChange(ctx context.Context, root string, kind UndoKind, title string, before git.Head) {
+	after, err := w.git.Head(ctx, root)
+	if err != nil || after.Commit == before.Commit || after.Commit == "" {
+		return
+	}
+
+	w.record(ctx, root, undoRecord{Kind: kind, Title: title, Branch: before.Branch, Before: before.Commit, After: after.Commit})
+}
+
+// snapshot bewaart de inhoud van bestanden in de werkmap als objecten, om ze terug te kunnen
+// zetten. Een bestand dat er niet is, krijgt een lege hash.
+func (w *Workspace) snapshot(ctx context.Context, root string, paths []string) ([]undoFile, error) {
+	files := make([]undoFile, 0, len(paths))
+	for _, path := range paths {
+		file := undoFile{Path: path}
+
+		full := filepath.Join(root, filepath.FromSlash(path))
+		info, err := os.Lstat(full)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+		case err != nil:
+			return nil, err
+		case info.Mode().IsRegular():
+			content, err := os.ReadFile(full)
+			if err != nil {
+				return nil, err
+			}
+			if file.Before, err = w.git.WriteBlob(ctx, root, content); err != nil {
+				return nil, err
+			}
+			file.Mode = info.Mode().Perm()
+		default:
+			// Een symlink of map is niet terug te zetten als bestand; dan geen undo.
+			return nil, errors.New("not a regular file: " + path)
+		}
+
+		files = append(files, file)
+	}
+
+	return files, nil
+}
+
+// afterSnapshot vult de hash na het weggooien in.
+func (w *Workspace) afterSnapshot(ctx context.Context, root string, files []undoFile) {
+	for i := range files {
+		files[i].After, _ = w.currentHash(ctx, root, files[i].Path)
+	}
+}
+
+// currentHash is de hash van het bestand zoals het nu in de werkmap staat, of leeg als het er niet is.
+func (w *Workspace) currentHash(ctx context.Context, root, path string) (string, error) {
+	content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(path)))
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+
+	return w.git.HashBlob(ctx, root, content)
+}
+
+func newUndoID() string {
+	b := make([]byte, 4)
+	_, _ = rand.Read(b)
+
+	return time.Now().Format("20060102-150405") + "-" + hex.EncodeToString(b)
+}
+
+// UndoService toont de acties die terug kunnen, en draait ze terug.
+type UndoService struct {
+	workspace *Workspace
+}
+
+// NewUndoService maakt een UndoService.
+func NewUndoService(workspace *Workspace) *UndoService {
+	return &UndoService{workspace: workspace}
+}
+
+// List geeft de acties die ongedaan gemaakt kunnen worden, de nieuwste eerst, met bij elke actie
+// of het nog kan.
+func (s *UndoService) List(ctx context.Context, root string) ([]UndoItem, error) {
+	if err := s.workspace.require(root); err != nil {
+		return nil, err
+	}
+
+	gitDir, err := s.workspace.gitDir(ctx, root)
+	if err != nil {
+		return nil, toError(err)
+	}
+
+	s.workspace.undo.mu.Lock()
+	records := readUndo(gitDir)
+	s.workspace.undo.mu.Unlock()
+
+	items := make([]UndoItem, 0, len(records))
+	for _, rec := range records {
+		items = append(items, UndoItem{ID: rec.ID, Kind: rec.Kind, Title: rec.Title, At: rec.At, Blocked: s.blocked(ctx, root, rec)})
+	}
+
+	return items, nil
+}
+
+// Undo draait actie id terug. Kan dat niet meer, dan is de fout undo_blocked met de reden.
+func (s *UndoService) Undo(ctx context.Context, root, id string) error {
+	release, err := s.workspace.acquire(root)
+	if err != nil {
+		return err
+	}
+	defer release()
+
+	gitDir, err := s.workspace.gitDir(ctx, root)
+	if err != nil {
+		return toError(err)
+	}
+
+	s.workspace.undo.mu.Lock()
+	records := readUndo(gitDir)
+	s.workspace.undo.mu.Unlock()
+
+	i := slices.IndexFunc(records, func(rec undoRecord) bool { return rec.ID == id })
+	if i < 0 {
+		return &Error{Code: CodeNotFound, Detail: id}
+	}
+	rec := records[i]
+
+	if reason := s.blocked(ctx, root, rec); reason != "" {
+		return &Error{Code: CodeUndoBlocked, Detail: reason}
+	}
+	if err := s.apply(ctx, root, rec); err != nil {
+		return toError(err)
+	}
+
+	s.workspace.undo.mu.Lock()
+	defer s.workspace.undo.mu.Unlock()
+
+	records = slices.DeleteFunc(readUndo(gitDir), func(other undoRecord) bool { return other.ID == id })
+	_ = writeUndo(gitDir, records)
+
+	return nil
+}
+
+// blocked zegt waarom rec niet (meer) terug kan, of leeg als het kan.
+func (s *UndoService) blocked(ctx context.Context, root string, rec undoRecord) string {
+	runner := s.workspace.git
+
+	switch rec.Kind {
+	case UndoCommit, UndoAmend, UndoMerge, UndoRebase, UndoPull:
+		if op, err := s.workspace.operation(ctx, root); err != nil || op.Kind != git.OperationNone {
+			return BlockedOperation
+		}
+		head, err := runner.Head(ctx, root)
+		if err != nil || head.Commit != rec.After || head.Branch != rec.Branch {
+			return BlockedHeadMoved
+		}
+	case UndoDiscard:
+		for _, f := range rec.Files {
+			if current, err := s.workspace.currentHash(ctx, root, f.Path); err != nil || current != f.After {
+				return BlockedFileChanged
+			}
+		}
+	case UndoDeleteBranch:
+		branches, err := runner.Branches(ctx, root)
+		if err != nil || slices.ContainsFunc(branches, func(b git.Branch) bool { return !b.Remote && b.Name == rec.Name }) {
+			return BlockedBranchExists
+		}
+	case UndoDropStash:
+		stashes, err := runner.Stashes(ctx, root)
+		if err != nil || slices.ContainsFunc(stashes, func(st git.Stash) bool { return st.Hash == rec.Hash }) {
+			return BlockedStashBack
+		}
+	}
+
+	return ""
+}
+
+// apply draait rec terug; blocked heeft al gezegd dat het kan.
+func (s *UndoService) apply(ctx context.Context, root string, rec undoRecord) error {
+	runner := s.workspace.git
+
+	switch rec.Kind {
+	case UndoCommit, UndoAmend:
+		// De wijzigingen van de commit blijven gestaged; de commit zelf staat nog in de reflog.
+		return runner.ResetSoft(ctx, root, rec.Before)
+	case UndoMerge, UndoRebase, UndoPull:
+		return runner.ResetMerge(ctx, root, rec.Before)
+	case UndoDiscard:
+		return s.restoreFiles(ctx, root, rec.Files)
+	case UndoDeleteBranch:
+		if err := runner.CreateBranch(ctx, root, rec.Name, rec.Hash, false); err != nil {
+			return err
+		}
+		if rec.Upstream != "" {
+			// De upstream kan intussen weg zijn; de branch is er dan toch weer.
+			_ = runner.SetUpstream(ctx, root, rec.Name, rec.Upstream)
+		}
+
+		return nil
+	case UndoDropStash:
+		return runner.StoreStash(ctx, root, rec.Hash, rec.Message)
+	default:
+		return errors.New("unknown undo kind: " + string(rec.Kind))
+	}
+}
+
+// restoreFiles zet bestanden terug zoals ze voor het weggooien waren.
+func (s *UndoService) restoreFiles(ctx context.Context, root string, files []undoFile) error {
+	for _, f := range files {
+		if err := validPath(f.Path); err != nil {
+			return err
+		}
+		full := filepath.Join(root, filepath.FromSlash(f.Path))
+
+		if f.Before == "" {
+			if err := os.Remove(full); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
+
+			continue
+		}
+
+		content, err := s.workspace.git.Blob(ctx, root, f.Before)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(full), 0o750); err != nil {
+			return err
+		}
+		mode := f.Mode
+		if mode == 0 {
+			mode = 0o644
+		}
+		if err := os.WriteFile(full, content, mode); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// subject is de eerste regel van een commitbericht, ingekort voor een titel.
+func subject(message string) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(message), "\n")
+	line = strings.TrimSpace(line)
+	if len([]rune(line)) > 60 {
+		line = string([]rune(line)[:59]) + "…"
+	}
+
+	return line
+}

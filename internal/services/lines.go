@@ -83,7 +83,16 @@ func (s *ChangesService) DiscardLines(ctx context.Context, root, path string, se
 		return toError(err)
 	}
 
-	return toError(runner.DiscardLines(ctx, root, path, untracked, toGitSelection(selection)))
+	files, snapErr := s.workspace.snapshot(ctx, root, []string{path})
+	if err := runner.DiscardLines(ctx, root, path, untracked, toGitSelection(selection)); err != nil {
+		return toError(err)
+	}
+	if snapErr == nil {
+		s.workspace.afterSnapshot(ctx, root, files)
+		s.workspace.record(ctx, root, undoRecord{Kind: UndoDiscard, Title: "Regels weggegooid in \"" + path + "\"", Files: files})
+	}
+
+	return nil
 }
 
 // fileWithChanges controleert root en path en geeft de status van het bestand.

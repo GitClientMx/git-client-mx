@@ -18,6 +18,7 @@ vastloopt.
 | M6 — Ingebouwde MCP-server | Klaar (13 nov. 2026) |
 | Claude in de app | Klaar (14 nov. 2026) |
 | Stash in de app | Klaar (14 nov. 2026) |
+| Ongedaan maken | Klaar (14 nov. 2026) |
 | Na de MVP | Nog te kiezen |
 
 ## Genomen beslissingen
@@ -598,6 +599,38 @@ Bevindingen:
   dat ook voor `stash`.
 - **`local_changes` herkent de app aan de Engelse melding** ("would be overwritten by", "or stash
   them"). Een vertaalde git geeft dan een gewone fout, met Claude als uitweg.
+
+### Na M6: ongedaan maken ✅
+
+Nummer 2 van [ROADMAP.md](ROADMAP.md).
+
+Opgeleverd:
+- `UndoService` met een logboek per repository in `<git-dir>/git-client-mx/undo.json` (de
+  laatste 30 acties). De services leggen na een geslaagde actie vast hoe hij terug kan:
+  - **commit**: `reset --soft` naar de vorige HEAD, de wijzigingen staan weer gestaged; de eerste
+    commit van een branch maakt de branch weer leeg;
+  - **amend**: `reset --soft` naar de commit van voor de aanpassing;
+  - **weggooien** (hele bestanden en losse regels): de inhoud ervoor als object, en die komt
+    precies zo terug, met dezelfde regeleinden;
+  - **branch verwijderen**: de branch terug op dezelfde commit, met zijn upstream;
+  - **merge, rebase en pull**: `reset --merge` naar de HEAD ervoor; lokale wijzigingen blijven.
+    Stopt zo'n actie voor conflicten, dan komt hij pas in de lijst als hij afgerond is (afronden,
+    doorgaan, overslaan of committen); afbreken vergeet hem;
+  - **stash weggooien**: `stash store` met het oude onderwerp.
+- Vóór het terugdraaien controleert de app of het nog veilig kan: HEAD en branch nog hetzelfde en
+  geen bewerking bezig, het bestand niet weer veranderd, geen branch met die naam, de stash niet
+  al terug. Zo niet, dan `undo_blocked` met de reden.
+- Ook acties via MCP komen in de lijst: die gaan door dezelfde services.
+- Frontend: na een actie die terug kan, een balk met **Ongedaan maken** (30 seconden, of tot de
+  volgende actie); een knop in de top bar met een menu van de laatste acties, en wat niet meer
+  kan grijs met de reden.
+- Tests: 190 Go-tests en 190 Vitest-tests. In de servermodus doorgelopen: alles stagen,
+  committen, de balk, Ongedaan maken (HEAD terug, de wijzigingen weer gestaged) en het menu.
+
+Bewust nog niet:
+- Opnieuw doen (redo) na ongedaan maken; de commit staat nog in de reflog.
+- Ongedaan maken van stagen, wisselen van branch en een stash toepassen; die zijn met één klik
+  zelf terug te zetten.
 
 ### Na de MVP
 Zie [ROADMAP.md](ROADMAP.md) voor de volgorde en de stand.

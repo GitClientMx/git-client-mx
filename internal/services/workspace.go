@@ -22,11 +22,13 @@ type Workspace struct {
 	busy map[string]bool
 	// gitDirs onthoudt per repository de .git-map, voor het lezen van de lopende bewerking.
 	gitDirs map[string]string
+	// undo legt vast hoe acties terug kunnen (zie UndoService).
+	undo *undoLog
 }
 
 // NewWorkspace maakt een Workspace zonder open repositories.
 func NewWorkspace(runner *git.Runner) *Workspace {
-	return &Workspace{git: runner, open: map[string]struct{}{}, busy: map[string]bool{}, gitDirs: map[string]string{}}
+	return &Workspace{git: runner, open: map[string]struct{}{}, busy: map[string]bool{}, gitDirs: map[string]string{}, undo: newUndoLog()}
 }
 
 func (w *Workspace) add(root string) {

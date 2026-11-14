@@ -325,6 +325,7 @@ type env struct {
 	conflicts  *ConflictService
 	branches   *BranchService
 	stashes    *StashService
+	undo       *UndoService
 }
 
 func newEnv(t *testing.T) *env {
@@ -352,6 +353,7 @@ func newEnv(t *testing.T) *env {
 	e.conflicts = NewConflictService(workspace, e.trash.move)
 	e.branches = NewBranchService(workspace)
 	e.stashes = NewStashService(workspace)
+	e.undo = NewUndoService(workspace)
 
 	return e
 }

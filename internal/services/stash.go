@@ -206,5 +206,50 @@ func (s *StashService) Drop(ctx context.Context, root string, index int, hash st
 	}
 	defer release()
 
-	return toError(s.workspace.git.DropStash(ctx, root, index, hash))
+	// Om ongedaan te kunnen maken: het onderwerp, zodat hij er na terugzetten hetzelfde uitziet.
+	var dropped git.Stash
+	if stashes, err := s.workspace.git.Stashes(ctx, root); err == nil && index >= 0 && index < len(stashes) {
+		dropped = stashes[index]
+	}
+
+	if err := s.workspace.git.DropStash(ctx, root, index, hash); err != nil {
+		return toError(err)
+	}
+
+	if dropped.Hash == hash {
+		s.workspace.record(ctx, root, undoRecord{
+			Kind:    UndoDropStash,
+			Title:   "Stash \"" + stashLabel(dropped) + "\" weggegooid",
+			Hash:    hash,
+			Message: stashSubject(dropped),
+		})
+	}
+
+	return nil
+}
+
+// stashLabel is de naam van een stash zoals de app hem toont.
+func stashLabel(st git.Stash) string {
+	if st.Auto {
+		if st.Branch == "" {
+			return "Wijzigingen op een losse HEAD"
+		}
+
+		return "Wijzigingen op " + st.Branch
+	}
+
+	return st.Message
+}
+
+// stashSubject is het onderwerp zoals git het in de lijst zet ("On main: bericht").
+func stashSubject(st git.Stash) string {
+	branch := st.Branch
+	if branch == "" {
+		branch = "(no branch)"
+	}
+	if st.Auto {
+		return "WIP on " + branch + ": " + st.Message
+	}
+
+	return "On " + branch + ": " + st.Message
 }

@@ -148,6 +148,7 @@ func main() {
 			application.NewService(toolServices.Sync),
 			application.NewService(services.NewOperationService(workspace)),
 			application.NewService(services.NewStashService(workspace)),
+			application.NewService(services.NewUndoService(workspace)),
 			application.NewService(toolServices.Conflicts),
 			application.NewService(services.NewAskpassService(broker)),
 			application.NewService(mcp.NewEndpointService(endpoint)),

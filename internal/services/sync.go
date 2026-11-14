@@ -109,8 +109,16 @@ func (s *SyncService) Pull(ctx context.Context, root string, strategy PullStrate
 	if behind == 0 {
 		return PullUpToDate, nil
 	}
+
+	// Om ongedaan te kunnen maken: HEAD ervoor.
+	before, _ := runner.Head(ctx, root)
+	title := "Pull van \"" + upstream + "\""
+
 	if ahead == 0 {
-		return PullFastForward, toError(runner.FastForward(ctx, root, upstream))
+		err := toError(runner.FastForward(ctx, root, upstream))
+		s.workspace.afterOperation(ctx, root, UndoPull, title, before, err)
+
+		return PullFastForward, err
 	}
 
 	strategy, err = s.resolveStrategy(ctx, root, strategy, remember)
@@ -118,11 +126,16 @@ func (s *SyncService) Pull(ctx context.Context, root string, strategy PullStrate
 		return "", err
 	}
 
+	outcome := PullMerged
 	if strategy == PullRebase {
-		return PullRebased, s.mergeError(ctx, root, runner.Rebase(ctx, root, upstream))
+		outcome = PullRebased
+		err = s.mergeError(ctx, root, runner.Rebase(ctx, root, upstream))
+	} else {
+		err = s.mergeError(ctx, root, runner.Merge(ctx, root, upstream, false))
 	}
+	s.workspace.afterOperation(ctx, root, UndoPull, title, before, err)
 
-	return PullMerged, s.mergeError(ctx, root, runner.Merge(ctx, root, upstream, false))
+	return outcome, err
 }
 
 // Push pusht de huidige branch. Zonder upstream gaat hij naar origin (of de enige remote) en

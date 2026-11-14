@@ -10,6 +10,9 @@
 
   <span class="topbar__spacer"></span>
 
+  @if (repository.isOpen()) {
+    <app-undo-menu />
+  }
   <button
     type="button"
     class="topbar__icon"
@@ -53,6 +56,7 @@
 
       <app-sync-error />
       <app-stash-notice />
+      <app-undo-bar />
       <app-operation-bar />
     }
 

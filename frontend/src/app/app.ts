@@ -14,6 +14,8 @@ import { OperationBar } from './features/operation/operation-bar';
 import { BranchMenu } from './features/shell/branch-menu';
 import { RepositoryMenu } from './features/shell/repository-menu';
 import { StashNotice } from './features/stash/stash-notice';
+import { UndoBar } from './features/undo/undo-bar';
+import { UndoMenu } from './features/undo/undo-menu';
 import { AskpassPrompter } from './features/sync/askpass-dialog';
 import { SyncBar } from './features/sync/sync-bar';
 import { SyncError } from './features/sync/sync-error';
@@ -30,7 +32,7 @@ const THEME_ICONS: Record<Theme, IconName> = { system: 'theme-system', light: 't
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, RepositoryMenu, BranchMenu, SyncBar, SyncError, StashNotice, OperationBar, AssistantPanel, Icon, Splitter],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, RepositoryMenu, BranchMenu, SyncBar, SyncError, StashNotice, UndoBar, UndoMenu, OperationBar, AssistantPanel, Icon, Splitter],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

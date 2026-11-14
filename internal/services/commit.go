@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"strings"
+
+	"git-client-mx/internal/git"
 )
 
 // CommitService maakt commits.
@@ -25,6 +27,10 @@ func (s *CommitService) Commit(ctx context.Context, root, message string, amend 
 		return Head{}, invalidArgument("empty commit message")
 	}
 
+	// Om ongedaan te kunnen maken: HEAD ervoor, en of dit een merge afrondt.
+	before, _ := s.workspace.git.Head(ctx, root)
+	op, _ := s.workspace.operation(ctx, root)
+
 	if err := s.workspace.git.Commit(ctx, root, message, amend); err != nil {
 		return Head{}, toError(err)
 	}
@@ -32,6 +38,16 @@ func (s *CommitService) Commit(ctx context.Context, root, message string, amend 
 	head, err := s.workspace.git.Head(ctx, root)
 	if err != nil {
 		return Head{}, toError(err)
+	}
+
+	switch {
+	case op.Kind != git.OperationNone:
+		// Deze commit rondt een merge (of een stap van een rebase) af: die komt als geheel in de lijst.
+		s.workspace.finishPending(ctx, root)
+	case amend:
+		s.workspace.recordHeadChange(ctx, root, UndoAmend, "Laatste commit aangepast: \""+subject(message)+"\"", before)
+	default:
+		s.workspace.recordHeadChange(ctx, root, UndoCommit, "Commit \""+subject(message)+"\"", before)
 	}
 
 	return toHead(head), nil
