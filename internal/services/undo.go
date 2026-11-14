@@ -34,6 +34,10 @@ const (
 	UndoRebase       UndoKind = "rebase"
 	UndoPull         UndoKind = "pull"
 	UndoDropStash    UndoKind = "dropStash"
+	UndoCherryPick   UndoKind = "cherryPick"
+	UndoRevert       UndoKind = "revert"
+	UndoReset        UndoKind = "reset"
+	UndoCreateTag    UndoKind = "createTag"
 )
 
 // Waarom ongedaan maken niet (meer) kan.
@@ -48,6 +52,10 @@ const (
 	BlockedOperation = "operation"
 	// BlockedStashBack: de stash staat al weer in de lijst.
 	BlockedStashBack = "stash_back"
+	// BlockedWorktreeChanged: er zijn sinds een harde reset weer wijzigingen in de werkmap.
+	BlockedWorktreeChanged = "worktree_changed"
+	// BlockedTagMoved: de tag is weg of wijst intussen naar een andere commit.
+	BlockedTagMoved = "tag_moved"
 )
 
 // CodeUndoBlocked betekent: ongedaan maken kan niet meer; Detail is een van de Blocked-redenen.
@@ -83,6 +91,8 @@ type undoRecord struct {
 	Hash     string `json:"hash,omitempty"`
 	Upstream string `json:"upstream,omitempty"`
 	Message  string `json:"message,omitempty"`
+	// Mode is de soort reset; Hash is dan de stash-commit met de wijzigingen van voor een harde reset.
+	Mode string `json:"mode,omitempty"`
 }
 
 // undoFile is een bestand in de werkmap voor en na het weggooien: de hash van de inhoud, of leeg
@@ -362,13 +372,23 @@ func (s *UndoService) blocked(ctx context.Context, root string, rec undoRecord) 
 	runner := s.workspace.git
 
 	switch rec.Kind {
-	case UndoCommit, UndoAmend, UndoMerge, UndoRebase, UndoPull:
+	case UndoCommit, UndoAmend, UndoMerge, UndoRebase, UndoPull, UndoCherryPick, UndoRevert, UndoReset:
 		if op, err := s.workspace.operation(ctx, root); err != nil || op.Kind != git.OperationNone {
 			return BlockedOperation
 		}
 		head, err := runner.Head(ctx, root)
 		if err != nil || head.Commit != rec.After || head.Branch != rec.Branch {
 			return BlockedHeadMoved
+		}
+		// Een harde reset terugdraaien zet de werkmap terug; wat er sindsdien veranderde, zou weg zijn.
+		if rec.Kind == UndoReset && rec.Mode == string(ResetHard) {
+			if dirty, err := s.workspace.hasTrackedChanges(ctx, root); err != nil || dirty {
+				return BlockedWorktreeChanged
+			}
+		}
+	case UndoCreateTag:
+		if !runner.TagPointsTo(ctx, root, rec.Name, rec.Hash) {
+			return BlockedTagMoved
 		}
 	case UndoDiscard:
 		for _, f := range rec.Files {
@@ -399,8 +419,12 @@ func (s *UndoService) apply(ctx context.Context, root string, rec undoRecord) er
 	case UndoCommit, UndoAmend:
 		// De wijzigingen van de commit blijven gestaged; de commit zelf staat nog in de reflog.
 		return runner.ResetSoft(ctx, root, rec.Before)
-	case UndoMerge, UndoRebase, UndoPull:
+	case UndoMerge, UndoRebase, UndoPull, UndoCherryPick, UndoRevert:
 		return runner.ResetMerge(ctx, root, rec.Before)
+	case UndoReset:
+		return s.undoReset(ctx, root, rec)
+	case UndoCreateTag:
+		return runner.DeleteTag(ctx, root, rec.Name)
 	case UndoDiscard:
 		return s.restoreFiles(ctx, root, rec.Files)
 	case UndoDeleteBranch:
@@ -418,6 +442,40 @@ func (s *UndoService) apply(ctx context.Context, root string, rec undoRecord) er
 	default:
 		return errors.New("unknown undo kind: " + string(rec.Kind))
 	}
+}
+
+// undoReset zet de branch terug waar hij voor de reset stond. Soft en mixed laten de werkmap
+// staan; hard zet ook de werkmap terug, met de wijzigingen die de reset weggooide.
+func (s *UndoService) undoReset(ctx context.Context, root string, rec undoRecord) error {
+	runner := s.workspace.git
+
+	switch ResetMode(rec.Mode) {
+	case ResetSoft:
+		return runner.ResetSoft(ctx, root, rec.Before)
+	case ResetMixed:
+		return runner.Reset(ctx, root, git.ResetMixed, rec.Before)
+	default:
+		if err := runner.Reset(ctx, root, git.ResetHard, rec.Before); err != nil {
+			return err
+		}
+		if rec.Hash == "" {
+			return nil
+		}
+
+		return runner.ApplyStashCommit(ctx, root, rec.Hash)
+	}
+}
+
+// hasTrackedChanges zegt of er gestagede of ongestagede wijzigingen zijn in gevolgde bestanden.
+func (w *Workspace) hasTrackedChanges(ctx context.Context, root string) (bool, error) {
+	status, err := w.git.Status(ctx, root)
+	if err != nil {
+		return false, err
+	}
+
+	return slices.ContainsFunc(status.Files, func(f git.FileStatus) bool {
+		return f.Staged != git.ChangeNone || (f.Unstaged != git.ChangeNone && f.Unstaged != git.ChangeUntracked)
+	}), nil
 }
 
 // restoreFiles zet bestanden terug zoals ze voor het weggooien waren.

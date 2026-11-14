@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, BranchInfo, BranchList, TagInfo } from '../wails/backend';
+import { Backend, BranchInfo, BranchList, ResetMode, TagInfo } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
 import { StashStore } from './stash-store';
 
@@ -112,6 +112,24 @@ export class BranchStore {
   create(name: string, startPoint: string, checkout: boolean): Promise<boolean> {
 
     return this.act((root) => this.backend.createBranch(root, name, startPoint, checkout), checkout ? `wisselen naar ${name}` : undefined);
+  }
+
+  /** Zet HEAD los op een commit. */
+  checkoutCommit(hash: string): Promise<boolean> {
+
+    return this.act((root) => this.backend.checkoutCommit(root, hash), `de checkout van ${hash.slice(0, 7)}`);
+  }
+
+  /** Zet de huidige branch op een commit. */
+  resetTo(hash: string, mode: ResetMode): Promise<boolean> {
+
+    return this.act((root) => this.backend.reset(root, hash, mode));
+  }
+
+  /** Maakt een lichte tag op een commit. */
+  createTag(name: string, hash: string): Promise<boolean> {
+
+    return this.act((root) => this.backend.createTag(root, name, hash));
   }
 
   /** Hernoemt een lokale branch. */

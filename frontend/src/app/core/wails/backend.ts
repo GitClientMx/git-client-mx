@@ -43,6 +43,7 @@ import {
   RecentRepository,
   Repository,
   RepositoryService,
+  ResetMode,
   Stash,
   StashFile,
   StashService,
@@ -114,6 +115,7 @@ export {
   PullOutcome,
   PullStrategy,
   RefKind,
+  ResetMode,
   SyncOperation,
   UndoKind,
 } from '@bindings/git-client-mx/internal/services';
@@ -264,6 +266,24 @@ export class Backend {
     return call(() => BranchService.Create(root, name, startPoint, checkout));
   }
 
+  /** Zet HEAD los op een commit. */
+  checkoutCommit(root: string, hash: string): Promise<void> {
+
+    return call(() => BranchService.CheckoutCommit(root, hash));
+  }
+
+  /** Zet de huidige branch op een commit: soft, mixed of hard. */
+  reset(root: string, hash: string, mode: ResetMode): Promise<void> {
+
+    return call(() => BranchService.Reset(root, hash, mode));
+  }
+
+  /** Maakt een lichte tag op een commit. */
+  createTag(root: string, name: string, hash: string): Promise<void> {
+
+    return call(() => BranchService.CreateTag(root, name, hash));
+  }
+
   /** Hernoemt een lokale branch. */
   renameBranch(root: string, from: string, to: string): Promise<void> {
 
@@ -298,6 +318,18 @@ export class Backend {
   merge(root: string, ref: string, noFF: boolean): Promise<void> {
 
     return call(() => OperationService.Merge(root, ref, noFF));
+  }
+
+  /** Past een commit toe op de huidige branch. */
+  cherryPick(root: string, hash: string): Promise<void> {
+
+    return call(() => OperationService.CherryPick(root, hash));
+  }
+
+  /** Maakt een commit die een commit terugdraait. */
+  revert(root: string, hash: string): Promise<void> {
+
+    return call(() => OperationService.Revert(root, hash));
   }
 
   /** Bouwt de huidige branch opnieuw op bovenop een branch, remote branch of tag. */

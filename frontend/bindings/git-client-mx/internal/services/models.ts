@@ -1409,6 +1409,23 @@ export class Repository {
 }
 
 /**
+ * ResetMode is hoe ver een reset gaat.
+ */
+export enum ResetMode {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De soorten reset: alleen de branch, ook de index, of ook de werkmap.
+     */
+    ResetSoft = "soft",
+    ResetMixed = "mixed",
+    ResetHard = "hard",
+};
+
+/**
  * Stash is een stel opgeborgen wijzigingen.
  */
 export class Stash {
@@ -1749,6 +1766,10 @@ export enum UndoKind {
     UndoRebase = "rebase",
     UndoPull = "pull",
     UndoDropStash = "dropStash",
+    UndoCherryPick = "cherryPick",
+    UndoRevert = "revert",
+    UndoReset = "reset",
+    UndoCreateTag = "createTag",
 };
 
 // Private type creation functions

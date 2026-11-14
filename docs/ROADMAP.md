@@ -8,7 +8,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 |---|---|---|
 | 1 | Stash in de app | Klaar (14 nov. 2026) |
 | 2 | Ongedaan maken voor elke actie | Klaar (14 nov. 2026) |
-| 3 | Acties op commits in Historie | Gepland |
+| 3 | Acties op commits in Historie | Klaar (14 nov. 2026) |
 | 4 | Commitbericht laten voorstellen door Claude | Gepland |
 | 5 | Claude in de merge-editor | Gepland |
 | 6 | Review van gestagede wijzigingen door Claude | Gepland |

@@ -62,6 +62,7 @@ export {
     Ref,
     RefKind,
     Repository,
+    ResetMode,
     Stash,
     StashFile,
     Status,

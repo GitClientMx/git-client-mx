@@ -16,6 +16,23 @@
   </span>
 </div>
 
+<!-- Altijd aanwezig, zodat de rijen van de grid kloppen; leeg zonder fout. -->
+<div class="alert">
+  @if (actionErrorMessage(); as message) {
+    <div class="banner" role="alert">
+      <p>{{ message }}</p>
+      @if (actionError()?.detail; as detail) {
+        <p class="banner__detail mono selectable">{{ detail }}</p>
+      }
+      <div class="button-row">
+        <app-stash-retry [error]="actionError()" />
+        <app-ask-claude [error]="actionError()" />
+        <button type="button" class="button button--small" (click)="dismissActionError()">Sluiten</button>
+      </div>
+    </div>
+  }
+</div>
+
 <section class="list" aria-label="Commits">
   @if (errorMessage(); as message) {
     <div class="message message--error" role="alert">
@@ -32,6 +49,7 @@
       [graph]="store.graph()"
       [lanes]="store.graphWidth()"
       [selected]="store.selected()"
+      [menu]="commitMenu"
       (selectCommit)="select($event)"
       (nearEnd)="loadMore()"
     />
@@ -46,6 +64,7 @@
       class="details__info"
       [details]="details"
       [selectedFile]="store.selectedFile()"
+      [menu]="commitMenu"
       (selectFile)="store.selectFile($event)"
       (selectCommit)="select($event)"
     />
@@ -67,3 +86,29 @@
     <p class="message">{{ store.selected() ? 'Laden…' : 'Kies een commit om de details te zien.' }}</p>
   }
 </div>
+
+<ng-template #commitMenu>
+  @if (menuCommit(); as c) {
+    <div class="menu" cdkMenu>
+      <div class="menu__heading" aria-hidden="true">Commit {{ c.hash.slice(0, 7) }}</div>
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy()" (cdkMenuItemTriggered)="createBranch(c)">Branch hier maken…</button>
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy()" (cdkMenuItemTriggered)="createTag(c)">Tag hier maken…</button>
+      <div class="menu__separator" role="separator"></div>
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy() || isMerge(c) || isHead(c)" (cdkMenuItemTriggered)="cherryPick(c)">
+        <span>Cherry-pick naar {{ branchLabel() }}</span>
+        <span class="menu__hint">Deze wijzigingen als nieuwe commit erbij</span>
+      </button>
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy() || isMerge(c)" (cdkMenuItemTriggered)="revert(c)">
+        <span>Revert</span>
+        <span class="menu__hint">Een nieuwe commit die deze terugdraait</span>
+      </button>
+      <div class="menu__separator" role="separator"></div>
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy() || isHead(c)" (cdkMenuItemTriggered)="checkout(c)">Checkout (losse HEAD)…</button>
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy() || isHead(c)" (cdkMenuItemTriggered)="reset(c)">
+        {{ branchLabel() }} resetten naar deze commit…
+      </button>
+      <div class="menu__separator" role="separator"></div>
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyHash(c)">Hash kopiëren</button>
+    </div>
+  }
+</ng-template>

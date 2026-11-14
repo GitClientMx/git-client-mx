@@ -15,6 +15,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * CheckoutCommit zet HEAD los op commit hash, om hem te bekijken of er een branch op te maken.
+ * Staan lokale wijzigingen in de weg, dan is de fout local_changes.
+ */
+export function CheckoutCommit(root: string, hash: string): $CancellablePromise<void> {
+    return $Call.ByID(2005739296, root, hash);
+}
+
+/**
  * CheckoutRemote wisselt naar remote branch remoteBranch ("origin/feature"). Bestaat er al een
  * lokale branch met dezelfde naam ("feature"), dan wordt het die; anders komt er een nieuwe die
  * de remote branch volgt. Het resultaat is de naam van de lokale branch.
@@ -29,6 +37,13 @@ export function CheckoutRemote(root: string, remoteBranch: string): $Cancellable
  */
 export function Create(root: string, name: string, startPoint: string, checkout: boolean): $CancellablePromise<void> {
     return $Call.ByID(1583089821, root, name, startPoint, checkout);
+}
+
+/**
+ * CreateTag maakt een lichte tag name op commit hash.
+ */
+export function CreateTag(root: string, name: string, hash: string): $CancellablePromise<void> {
+    return $Call.ByID(1170269851, root, name, hash);
 }
 
 /**
@@ -53,6 +68,15 @@ export function List(root: string): $CancellablePromise<$models.BranchList> {
  */
 export function Rename(root: string, $from: string, to: string): $CancellablePromise<void> {
     return $Call.ByID(731404563, root, $from, to);
+}
+
+/**
+ * Reset zet de huidige branch op commit hash. Soft laat index en werkmap staan, mixed ook de
+ * werkmap, en hard zet alles terug (de wijzigingen gaan eerst naar een stash-commit, zodat
+ * ongedaan maken ze terug kan zetten).
+ */
+export function Reset(root: string, hash: string, mode: $models.ResetMode): $CancellablePromise<void> {
+    return $Call.ByID(2653607424, root, hash, mode);
 }
 
 /**

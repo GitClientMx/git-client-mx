@@ -63,6 +63,18 @@ export class OperationStore {
     return this.act((root) => this.backend.rebase(root, onto), `de rebase op ${onto}`);
   }
 
+  /** Past een commit toe op de huidige branch. */
+  cherryPick(hash: string): Promise<OperationOutcome> {
+
+    return this.act((root) => this.backend.cherryPick(root, hash), `de cherry-pick van ${hash.slice(0, 7)}`);
+  }
+
+  /** Maakt een commit die een commit terugdraait. */
+  revert(hash: string): Promise<OperationOutcome> {
+
+    return this.act((root) => this.backend.revert(root, hash), `de revert van ${hash.slice(0, 7)}`);
+  }
+
   /** Zet de lopende bewerking voort (bij een merge: afronden). */
   continue(): Promise<OperationOutcome> {
 

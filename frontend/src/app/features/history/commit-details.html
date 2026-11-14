@@ -22,6 +22,9 @@
     <dd class="meta__hash">
       <span class="mono selectable">{{ d.hash }}</span>
       <button type="button" class="button button--small" (click)="copyHash()">{{ copied() ? 'Gekopieerd' : 'Kopiëren' }}</button>
+      @if (menu(); as actions) {
+        <button type="button" class="button button--small" [cdkMenuTriggerFor]="actions">Acties</button>
+      }
     </dd>
     @if (d.parents.length > 0) {
       <dt>{{ d.parents.length === 1 ? 'Ouder' : 'Ouders' }}</dt>

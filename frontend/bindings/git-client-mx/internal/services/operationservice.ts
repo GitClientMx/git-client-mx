@@ -18,6 +18,14 @@ export function Abort(root: string): $CancellablePromise<void> {
 }
 
 /**
+ * CherryPick past commit hash toe op de huidige branch. Stopt git voor conflicten, dan is de fout
+ * conflict en loopt de cherry-pick nog. Een merge-commit kan niet: welke kant zou het zijn?
+ */
+export function CherryPick(root: string, hash: string): $CancellablePromise<void> {
+    return $Call.ByID(557006956, root, hash);
+}
+
+/**
  * Continue zet de lopende bewerking voort: een merge wordt afgerond met het voorgestelde bericht,
  * een rebase gaat naar de volgende commit. Zijn er nog conflicten, dan is de fout conflict; levert
  * de huidige stap niets meer op, dan empty_step (overslaan is dan de weg).
@@ -41,6 +49,13 @@ export function Merge(root: string, ref: string, noFF: boolean): $CancellablePro
  */
 export function Rebase(root: string, onto: string): $CancellablePromise<void> {
     return $Call.ByID(216721448, root, onto);
+}
+
+/**
+ * Revert maakt een commit die commit hash terugdraait. Bij conflicten loopt de revert nog.
+ */
+export function Revert(root: string, hash: string): $CancellablePromise<void> {
+    return $Call.ByID(393193554, root, hash);
 }
 
 /**

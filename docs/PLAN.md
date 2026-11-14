@@ -19,6 +19,7 @@ vastloopt.
 | Claude in de app | Klaar (14 nov. 2026) |
 | Stash in de app | Klaar (14 nov. 2026) |
 | Ongedaan maken | Klaar (14 nov. 2026) |
+| Acties op commits | Klaar (14 nov. 2026) |
 | Na de MVP | Nog te kiezen |
 
 ## Genomen beslissingen
@@ -631,6 +632,31 @@ Bewust nog niet:
 - Opnieuw doen (redo) na ongedaan maken; de commit staat nog in de reflog.
 - Ongedaan maken van stagen, wisselen van branch en een stash toepassen; die zijn met één klik
   zelf terug te zetten.
+
+### Na M6: acties op commits in Historie ✅
+
+Nummer 3 van [ROADMAP.md](ROADMAP.md).
+
+Opgeleverd:
+- Een menu op een commit: met de rechtermuisknop (of de contextmenutoets) in de lijst, of met
+  **Acties** bij de details. Een rechtsklik kiest de commit eerst.
+  - **Branch hier maken** (direct wisselen staat aan) en **Tag hier maken** (een lichte tag).
+  - **Cherry-pick** naar de huidige branch en **Revert**; niet bij een merge-commit (welke kant?).
+    Bij conflicten loopt de bewerking zoals een merge, met de balk bovenaan.
+  - **Checkout** (losse HEAD), na een uitleg wat dat betekent.
+  - **Resetten naar deze commit**, met een dialoog voor soft, mixed (standaard) of hard en wat
+    elk doet. Hard is rood.
+  - **Hash kopiëren**.
+- Alles kan ongedaan gemaakt worden: cherry-pick en revert met `reset --merge`, een tag
+  verdwijnt weer, en een reset gaat terug. Bij een harde reset legt de app eerst index en
+  werkmap vast (`stash create`), en ongedaan maken zet die terug; zijn er sindsdien nieuwe
+  wijzigingen, dan weigert hij (`worktree_changed`).
+- Staan lokale wijzigingen een checkout of cherry-pick in de weg, dan is er ook hier
+  **Opbergen en opnieuw proberen**.
+- De menustijl is globaal (`styles/_menu.scss`): menu's staan in een overlay en komen nu op
+  meer plekken voor.
+- Tests: 194 Go-tests en 193 Vitest-tests. In de servermodus bekeken: het menu op de huidige
+  commit (cherry-pick, checkout en reset uit) en op een oudere, en de resetdialoog.
 
 ### Na de MVP
 Zie [ROADMAP.md](ROADMAP.md) voor de volgorde en de stand.

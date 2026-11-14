@@ -1,7 +1,8 @@
 import { Listbox, Option } from '@angular/aria/listbox';
 import { Clipboard } from '@angular/cdk/clipboard';
+import { CdkMenuTrigger } from '@angular/cdk/menu';
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, TemplateRef, computed, inject, input, output, signal } from '@angular/core';
 
 import { CommitDetails, CommitFile } from '../../core/wails/backend';
 import { fileBadge } from '../../shared/file-badge';
@@ -16,7 +17,7 @@ import { RefChips } from './ref-chips';
  */
 @Component({
   selector: 'app-commit-details',
-  imports: [DatePipe, Listbox, Option, RefChips],
+  imports: [CdkMenuTrigger, DatePipe, Listbox, Option, RefChips],
   templateUrl: './commit-details.html',
   styleUrl: './commit-details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -26,6 +27,8 @@ export class CommitDetailsView {
 
   readonly details = input.required<CommitDetails>();
   readonly selectedFile = input<CommitFile | null>(null);
+  /** Het menu met acties op deze commit, of `null`. */
+  readonly menu = input<TemplateRef<unknown> | null>(null);
 
   readonly selectFile = output<CommitFile>();
   /** Een ouder aangeklikt. */

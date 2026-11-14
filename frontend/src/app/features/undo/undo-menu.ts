@@ -42,7 +42,6 @@ const MAX_ITEMS = 12;
       </div>
     </ng-template>
   `,
-  styleUrl: '../shell/menu.scss',
   styles: `
     .undo-trigger {
       display: inline-flex;

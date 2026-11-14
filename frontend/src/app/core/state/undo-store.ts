@@ -14,6 +14,8 @@ const BLOCKED: Record<string, string> = {
   branch_exists: 'Er is weer een branch met die naam.',
   operation: 'Er loopt een merge of rebase.',
   stash_back: 'De stash staat er al weer.',
+  worktree_changed: 'Er zijn intussen nieuwe wijzigingen in de werkmap.',
+  tag_moved: 'De tag is weg of wijst intussen naar een andere commit.',
 };
 
 const EFFECTS: Record<string, string> = {
@@ -25,6 +27,10 @@ const EFFECTS: Record<string, string> = {
   [UndoKind.UndoRebase]: 'De branch gaat terug naar waar hij voor de rebase stond; lokale wijzigingen blijven.',
   [UndoKind.UndoPull]: 'De branch gaat terug naar waar hij voor de pull stond; lokale wijzigingen blijven.',
   [UndoKind.UndoDropStash]: 'De stash komt terug in de lijst.',
+  [UndoKind.UndoCherryPick]: 'De branch gaat terug naar waar hij voor de cherry-pick stond.',
+  [UndoKind.UndoRevert]: 'De branch gaat terug naar waar hij voor de revert stond.',
+  [UndoKind.UndoReset]: 'De branch gaat terug naar waar hij voor de reset stond; na een harde reset ook je wijzigingen.',
+  [UndoKind.UndoCreateTag]: 'De tag verdwijnt weer.',
 };
 
 /** Waarom een actie niet meer ongedaan gemaakt kan worden, voor de gebruiker. */

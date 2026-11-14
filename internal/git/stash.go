@@ -146,12 +146,28 @@ func (r *Runner) ApplyStash(ctx context.Context, root string, index int, hash st
 		command = "pop"
 	}
 
+	return r.applyWithIndex(ctx, root, command, ref)
+}
+
+// ApplyStashCommit zet een stash-commit terug die niet in de lijst staat (zie StashCreate), met de
+// index als dat kan.
+func (r *Runner) ApplyStashCommit(ctx context.Context, root, hash string) error {
+	if !ValidHash(hash) {
+		return ErrInvalidRevision
+	}
+
+	return r.applyWithIndex(ctx, root, "apply", hash)
+}
+
+// applyWithIndex probeert `stash <command> --index`; kan dat niet en is er nog niets veranderd,
+// dan zonder --index: de wijzigingen komen dan ongestaged terug.
+func (r *Runner) applyWithIndex(ctx context.Context, root, command, target string) error {
 	before, err := r.Read(ctx, root, "status", "--porcelain=v2", "-z", "--untracked-files=all")
 	if err != nil {
 		return err
 	}
 
-	err = r.runStash(ctx, root, command, "--index", ref)
+	err = r.runStash(ctx, root, command, "--index", target)
 	if err == nil {
 		return nil
 	}
@@ -161,7 +177,7 @@ func (r *Runner) ApplyStash(ctx context.Context, root string, index int, hash st
 		return err
 	}
 
-	return r.runStash(ctx, root, command, ref)
+	return r.runStash(ctx, root, command, target)
 }
 
 // DropStash gooit stash@{index} weg; hash zoals bij ApplyStash.

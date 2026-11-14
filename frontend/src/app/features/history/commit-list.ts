@@ -1,3 +1,4 @@
+import { CdkContextMenuTrigger } from '@angular/cdk/menu';
 import { CdkVirtualScrollViewport, ScrollingModule } from '@angular/cdk/scrolling';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output, viewChild } from '@angular/core';
@@ -18,7 +19,8 @@ const MAX_LANES = 24;
  * De commits onder elkaar, met graph, refs, auteur, datum en korte hash. Virtual scroll houdt
  * ook tienduizenden commits vlot; bij het naderen van het einde vraagt de lijst om meer.
  *
- * Toetsenbord: pijltjes, Page Up/Down, Home en End kiezen een commit.
+ * Toetsenbord: pijltjes, Page Up/Down, Home en End kiezen een commit. Met `menu` opent een
+ * rechtsklik (of de contextmenutoets) een menu voor de gekozen commit; de rechtsklik kiest hem eerst.
  */
 @Component({
   selector: 'app-commit-list',
@@ -26,6 +28,7 @@ const MAX_LANES = 24;
   templateUrl: './commit-list.html',
   styleUrl: './commit-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  hostDirectives: [{ directive: CdkContextMenuTrigger, inputs: ['cdkContextMenuTriggerFor: menu'] }],
   host: {
     role: 'listbox',
     tabindex: '0',

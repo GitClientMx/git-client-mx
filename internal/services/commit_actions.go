@@ -1,0 +1,185 @@
+package services
+
+import (
+	"context"
+	"errors"
+
+	"git-client-mx/internal/git"
+)
+
+// Acties op één commit uit de historie. Elke actie controleert dat hash een commit in de
+// repository is, en legt vast hoe hij ongedaan kan.
+
+// ResetMode is hoe ver een reset gaat.
+type ResetMode string
+
+// De soorten reset: alleen de branch, ook de index, of ook de werkmap.
+const (
+	ResetSoft  ResetMode = "soft"
+	ResetMixed ResetMode = "mixed"
+	ResetHard  ResetMode = "hard"
+)
+
+// CodeInvalidTagName betekent: git staat deze tagnaam niet toe.
+const CodeInvalidTagName = "invalid_tag_name"
+
+// CherryPick past commit hash toe op de huidige branch. Stopt git voor conflicten, dan is de fout
+// conflict en loopt de cherry-pick nog. Een merge-commit kan niet: welke kant zou het zijn?
+func (s *OperationService) CherryPick(ctx context.Context, root, hash string) error {
+	return s.commitAction(ctx, root, hash, UndoCherryPick, "Cherry-pick van ", s.workspace.git.CherryPick)
+}
+
+// Revert maakt een commit die commit hash terugdraait. Bij conflicten loopt de revert nog.
+func (s *OperationService) Revert(ctx context.Context, root, hash string) error {
+	return s.commitAction(ctx, root, hash, UndoRevert, "Revert van ", s.workspace.git.Revert)
+}
+
+func (s *OperationService) commitAction(
+	ctx context.Context,
+	root, hash string,
+	kind UndoKind,
+	titlePrefix string,
+	run func(ctx context.Context, root, hash string) error,
+) error {
+	release, err := s.workspace.acquire(root)
+	if err != nil {
+		return err
+	}
+	defer release()
+
+	if err := s.requireIdle(ctx, root); err != nil {
+		return err
+	}
+	if err := s.workspace.requireSingleParent(ctx, root, hash); err != nil {
+		return err
+	}
+
+	before, _ := s.workspace.git.Head(ctx, root)
+	title := titlePrefix + "\"" + subject(s.commitSubject(ctx, root, hash)) + "\""
+	err = s.workspace.conflictOr(ctx, root, run(ctx, root, hash))
+	s.workspace.afterOperation(ctx, root, kind, title, before, err)
+
+	return err
+}
+
+func (s *OperationService) commitSubject(ctx context.Context, root, hash string) string {
+	if text, err := s.workspace.git.CommitSubject(ctx, root, hash); err == nil && text != "" {
+		return text
+	}
+
+	return shortHash(hash)
+}
+
+// requireSingleParent controleert dat hash een commit is met hoogstens één ouder.
+func (w *Workspace) requireSingleParent(ctx context.Context, root, hash string) error {
+	if !w.git.CommitExists(ctx, root, hash) {
+		return &Error{Code: CodeNotFound, Detail: hash}
+	}
+
+	parents, err := w.git.Parents(ctx, root, hash)
+	if err != nil {
+		return toError(err)
+	}
+	if len(parents) > 1 {
+		return invalidArgument("merge commit: " + hash)
+	}
+
+	return nil
+}
+
+// CheckoutCommit zet HEAD los op commit hash, om hem te bekijken of er een branch op te maken.
+// Staan lokale wijzigingen in de weg, dan is de fout local_changes.
+func (s *BranchService) CheckoutCommit(ctx context.Context, root, hash string) error {
+	if err := s.workspace.require(root); err != nil {
+		return err
+	}
+	if !s.workspace.git.CommitExists(ctx, root, hash) {
+		return &Error{Code: CodeNotFound, Detail: hash}
+	}
+
+	return toError(s.workspace.git.SwitchDetach(ctx, root, hash))
+}
+
+// Reset zet de huidige branch op commit hash. Soft laat index en werkmap staan, mixed ook de
+// werkmap, en hard zet alles terug (de wijzigingen gaan eerst naar een stash-commit, zodat
+// ongedaan maken ze terug kan zetten).
+func (s *BranchService) Reset(ctx context.Context, root, hash string, mode ResetMode) error {
+	release, err := s.workspace.acquire(root)
+	if err != nil {
+		return err
+	}
+	defer release()
+
+	runner := s.workspace.git
+	if !runner.CommitExists(ctx, root, hash) {
+		return &Error{Code: CodeNotFound, Detail: hash}
+	}
+	if op, err := s.workspace.operation(ctx, root); err != nil || op.Kind != git.OperationNone {
+		if err != nil {
+			return toError(err)
+		}
+
+		return &Error{Code: CodeOperationInProgress, Detail: string(op.Kind)}
+	}
+
+	before, err := runner.Head(ctx, root)
+	if err != nil {
+		return toError(err)
+	}
+
+	var snapshot string
+	if mode == ResetHard {
+		if snapshot, err = runner.StashCreate(ctx, root); err != nil {
+			return toError(err)
+		}
+	}
+
+	if err := runner.Reset(ctx, root, git.ResetMode(mode), hash); err != nil {
+		return toError(err)
+	}
+
+	// Alleen vastleggen als er iets veranderde: de branch, of bij hard de werkmap.
+	after, err := runner.Head(ctx, root)
+	if err != nil || (after.Commit == before.Commit && snapshot == "") {
+		return nil
+	}
+
+	s.workspace.record(ctx, root, undoRecord{
+		Kind:   UndoReset,
+		Title:  headLabel(before) + " gereset naar " + shortHash(hash) + " (" + string(mode) + ")",
+		Branch: before.Branch,
+		Before: before.Commit,
+		After:  after.Commit,
+		Mode:   string(mode),
+		Hash:   snapshot,
+	})
+
+	return nil
+}
+
+// CreateTag maakt een lichte tag name op commit hash.
+func (s *BranchService) CreateTag(ctx context.Context, root, name, hash string) error {
+	if err := s.workspace.require(root); err != nil {
+		return err
+	}
+
+	runner := s.workspace.git
+	if err := runner.CheckTagName(ctx, root, name); err != nil {
+		if errors.Is(err, git.ErrInvalidTagName) {
+			return &Error{Code: CodeInvalidTagName}
+		}
+
+		return toError(err)
+	}
+	if !runner.CommitExists(ctx, root, hash) {
+		return &Error{Code: CodeNotFound, Detail: hash}
+	}
+
+	if err := runner.CreateTag(ctx, root, name, hash); err != nil {
+		return toError(err)
+	}
+
+	s.workspace.record(ctx, root, undoRecord{Kind: UndoCreateTag, Title: "Tag \"" + name + "\" gemaakt", Name: name, Hash: hash})
+
+	return nil
+}

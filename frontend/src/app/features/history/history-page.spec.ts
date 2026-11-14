@@ -21,7 +21,10 @@ describe('HistoryPage', () => {
     TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
+  });
 
   async function render(): Promise<HTMLElement> {
 
@@ -67,5 +70,53 @@ describe('HistoryPage', () => {
 
     list?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     await vi.waitFor(() => expect(backend.commitDetails).toHaveBeenLastCalledWith(REPOSITORY.root, 'bbbbbbb2'));
+  });
+  function menuItem(label: string): HTMLButtonElement | undefined {
+
+    return [...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container .menu__item')].find((b) => b.textContent?.includes(label));
+  }
+
+  async function openMenu(root: HTMLElement, hash: string): Promise<void> {
+
+    await vi.waitFor(() => expect(root.querySelector(`[data-hash="${hash}"]`)).not.toBeNull());
+    root.querySelector(`[data-hash="${hash}"]`)?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }));
+    await vi.waitFor(() => expect(menuItem('Hash kopiëren')).toBeDefined());
+  }
+
+  it('opent met een rechtsklik het menu op die commit, en revert hem', async () => {
+    const root = await render();
+
+    await openMenu(root, 'bbbbbbb2');
+
+    expect(document.querySelector('.cdk-overlay-container .menu__heading')?.textContent).toContain('bbbbbbb');
+    menuItem('Revert')?.click();
+    await vi.waitFor(() => expect(backend.revert).toHaveBeenCalledWith(REPOSITORY.root, 'bbbbbbb2'));
+  });
+
+  it('vraagt hoe ver een reset gaat', async () => {
+    const root = await render();
+
+    await openMenu(root, 'bbbbbbb2');
+    menuItem('resetten naar deze commit')?.click();
+
+    await vi.waitFor(() => expect(document.querySelector('#reset-title')?.textContent).toContain('resetten naar bbbbbbb'));
+    // Mixed is de standaard; kies hard.
+    expect(document.querySelector<HTMLInputElement>('input[value="mixed"]')?.checked).toBe(true);
+    document.querySelector<HTMLInputElement>('input[value="hard"]')?.click();
+    [...document.querySelectorAll<HTMLButtonElement>('.reset button')].find((b) => b.textContent?.trim() === 'Resetten')?.click();
+
+    await vi.waitFor(() => expect(backend.reset).toHaveBeenCalledWith(REPOSITORY.root, 'bbbbbbb2', 'hard'));
+  });
+
+  it('kan een merge-commit niet cherry-picken of reverten', async () => {
+    backend.log.mockResolvedValue(page([entry('ccccccc3', { subject: 'Merge', parents: ['aaaaaaa1', 'bbbbbbb2'] })]));
+
+    const root = await render();
+
+    await openMenu(root, 'ccccccc3');
+
+    expect(menuItem('Cherry-pick')?.disabled).toBe(true);
+    expect(menuItem('Revert')?.disabled).toBe(true);
+    expect(menuItem('Branch hier maken')?.disabled).toBe(false);
   });
 });

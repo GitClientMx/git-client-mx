@@ -29,6 +29,7 @@ export type ErrorCode =
   | 'nothing_to_stash'
   | 'stale_stash'
   | 'undo_blocked'
+  | 'invalid_tag_name'
   | 'git_failed'
   | 'unsupported'
   | 'aborted'
@@ -70,6 +71,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'nothing_to_stash',
   'stale_stash',
   'undo_blocked',
+  'invalid_tag_name',
   'git_failed',
   'unsupported',
   'aborted',
