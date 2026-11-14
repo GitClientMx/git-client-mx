@@ -12,6 +12,7 @@ import { headLabel } from '../../shared/head-label';
 import { Icon } from '../../shared/ui/icon';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { AskClaude } from '../assistant/ask-claude';
+import { StashRetry } from '../stash/stash-retry';
 
 /** Het paneel komt onder de knop, links uitgelijnd; past dat niet, dan erboven. */
 const POSITIONS: ConnectedPosition[] = [
@@ -28,7 +29,7 @@ const POSITIONS: ConnectedPosition[] = [
  */
 @Component({
   selector: 'app-branch-menu',
-  imports: [CdkConnectedOverlay, CdkOverlayOrigin, RouterLink, Icon, AskClaude],
+  imports: [CdkConnectedOverlay, CdkOverlayOrigin, RouterLink, Icon, AskClaude, StashRetry],
   templateUrl: './branch-menu.html',
   styleUrl: './menu.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

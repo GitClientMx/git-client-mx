@@ -4,6 +4,7 @@ import { AppError, toAppError } from '../wails/app-error';
 import { Backend, Operation, PullOutcome, PullStrategy, SyncOperation, SyncProgress } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
+import { StashStore } from './stash-store';
 
 /** Wat een afgeronde synchronisatie opleverde, voor een korte melding. */
 export type SyncResult = { operation: SyncOperation; outcome: PullOutcome | 'done' };
@@ -18,6 +19,7 @@ export class SyncStore {
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
   private readonly changes = inject(ChangesStore);
+  private readonly stash = inject(StashStore);
 
   private readonly runningState = signal<SyncOperation | null>(null);
   private readonly progressState = signal<SyncProgress | null>(null);
@@ -66,6 +68,16 @@ export class SyncStore {
       this.errorState.set(null);
 
       return 'needs_strategy';
+    }
+
+    if (!ok && this.errorState()?.code === 'local_changes') {
+      this.stash.offer('de pull', async () => {
+        if ((await this.pull(strategy, remember)) === 'ok') {
+          return 'done';
+        }
+
+        return this.errorState()?.code === 'conflict' ? 'conflict' : 'failed';
+      });
     }
 
     return ok ? 'ok' : 'failed';

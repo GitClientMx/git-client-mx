@@ -9,6 +9,7 @@ import * as ConflictService from "./conflictservice.js";
 import * as HistoryService from "./historyservice.js";
 import * as OperationService from "./operationservice.js";
 import * as RepositoryService from "./repositoryservice.js";
+import * as StashService from "./stashservice.js";
 import * as SyncService from "./syncservice.js";
 import * as SystemService from "./systemservice.js";
 export {
@@ -20,6 +21,7 @@ export {
     HistoryService,
     OperationService,
     RepositoryService,
+    StashService,
     SyncService,
     SystemService
 };
@@ -58,6 +60,8 @@ export {
     Ref,
     RefKind,
     Repository,
+    Stash,
+    StashFile,
     Status,
     SyncOperation,
     SyncProgress,

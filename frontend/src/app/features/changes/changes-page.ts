@@ -2,6 +2,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 
 import { Area, ChangesStore, LineAction } from '../../core/state/changes-store';
+import { StashStore } from '../../core/state/stash-store';
 import { describeError } from '../../core/wails/error-messages';
 import { DiffPanel } from '../../shared/diff/diff-panel';
 import { HunkAction, LineToggle } from '../../shared/diff/diff-viewer';
@@ -12,6 +13,7 @@ import { CommitPanel } from './commit-panel';
 import { ConflictPanel } from './conflict-panel';
 import { FileList, FileView } from './file-list';
 import { AskClaude } from '../assistant/ask-claude';
+import { stashChanges } from '../stash/stash-dialog';
 
 const LIST_WIDTH_KEY = 'changes-list-width';
 const VIEW_KEY = 'changes-view';
@@ -32,6 +34,7 @@ export class ChangesPage {
 
   protected readonly store = inject(ChangesStore);
   private readonly dialog = inject(Dialog);
+  protected readonly stash = inject(StashStore);
 
   protected readonly listWidth = signal(Number(read(LIST_WIDTH_KEY)) || 340);
   protected readonly view = signal<FileView>(read(VIEW_KEY) === 'tree' ? 'tree' : 'list');
@@ -77,10 +80,19 @@ export class ChangesPage {
   protected readonly lineCount = computed(() => this.store.lines().size);
   protected readonly stagedArea = computed(() => this.store.selection()?.area === 'staged');
 
+  /** Opbergen kan met wijzigingen en zonder conflicten: git kan een conflict niet opbergen. */
+  protected readonly canStash = computed(() => this.hasChanges() && this.store.conflicted().length === 0 && !this.stash.busy());
+
   constructor() {
 
     effect(() => write(LIST_WIDTH_KEY, String(this.listWidth())));
     effect(() => write(VIEW_KEY, this.view()));
+  }
+
+  /** Bergt de lokale wijzigingen op, na een vraag om een omschrijving. */
+  protected stashChanges(): void {
+
+    void stashChanges(this.dialog, this.stash, this.store);
   }
 
   protected selected(area: Area): string | null {

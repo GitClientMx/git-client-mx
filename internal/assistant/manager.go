@@ -584,7 +584,14 @@ func (m *Manager) gitTool(ctx context.Context, c *conversation, input json.RawMe
 	runCtx, cancel := context.WithTimeout(ctx, commandTimeout)
 	defer cancel()
 
-	result, err := m.options.Runner.Exec(runCtx, c.root, verdict.Class == ClassRead, in.Args...)
+	// stash -u ruimt op met `git clean … :/`; met de letterlijke paden van de runner blijven de
+	// niet-gevolgde bestanden dan staan (zie git.PushStash).
+	args := in.Args
+	if args[0] == "stash" {
+		args = append([]string{"--no-literal-pathspecs"}, args...)
+	}
+
+	result, err := m.options.Runner.Exec(runCtx, c.root, verdict.Class == ClassRead, args...)
 	if err != nil {
 		return refuse("Mislukt", "git could not run: "+err.Error())
 	}

@@ -40,11 +40,17 @@ const (
 	CodeEmptyStep        = "empty_step"
 	CodeNotConflicted    = "not_conflicted"
 	CodeMarkersRemaining = "markers_remaining"
-	CodeGitFailed        = "git_failed"
-	CodeUnsupported      = "unsupported"
-	CodeAborted          = "aborted"
-	CodeCancelled        = "cancelled"
-	CodeInternal         = "internal"
+	// CodeLocalChanges: git weigert omdat lokale wijzigingen overschreven zouden worden. Opbergen
+	// (StashService.Push) en opnieuw proberen lost het op.
+	CodeLocalChanges   = "local_changes"
+	CodeNothingToStash = "nothing_to_stash"
+	// CodeStaleStash: de lijst met stashes is intussen veranderd; laad hem opnieuw.
+	CodeStaleStash  = "stale_stash"
+	CodeGitFailed   = "git_failed"
+	CodeUnsupported = "unsupported"
+	CodeAborted     = "aborted"
+	CodeCancelled   = "cancelled"
+	CodeInternal    = "internal"
 )
 
 // Error is een fout zoals de frontend hem krijgt. Wails zet hem als JSON in `cause` van de
@@ -109,6 +115,10 @@ func toError(err error) error {
 		return &Error{Code: CodeUnsupported, Detail: err.Error()}
 	case errors.Is(err, git.ErrNotConflicted):
 		return &Error{Code: CodeNotConflicted}
+	case errors.Is(err, git.ErrNothingToStash):
+		return &Error{Code: CodeNothingToStash}
+	case errors.Is(err, git.ErrStaleStash):
+		return &Error{Code: CodeStaleStash}
 	case errors.Is(err, trash.ErrUnsupported):
 		return &Error{Code: CodeUnsupported, Detail: err.Error()}
 	case errors.Is(err, trash.ErrAborted):
@@ -117,6 +127,8 @@ func toError(err error) error {
 		return &Error{Code: CodeNotFound, Detail: err.Error()}
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return &Error{Code: CodeCancelled}
+	case errors.As(err, &gitErr) && git.BlockedByLocalChanges(gitErr.Stderr):
+		return &Error{Code: CodeLocalChanges, Detail: gitErr.Stderr}
 	case errors.As(err, &gitErr):
 		return &Error{Code: CodeGitFailed, Detail: gitErr.Stderr}
 	default:

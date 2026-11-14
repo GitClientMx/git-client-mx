@@ -24,7 +24,8 @@ export type IconName =
   | 'stop'
   | 'close'
   | 'plus'
-  | 'undo';
+  | 'undo'
+  | 'stash';
 
 /**
  * Een klein lijnicoon (16 px) in de kleur van de tekst eromheen. Alleen decoratie: de knop
@@ -139,6 +140,11 @@ export type IconName =
         @case ('undo') {
           <svg:path d="M9 14L4 9l5-5" />
           <svg:path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+        }
+        @case ('stash') {
+          <svg:rect x="3" y="4" width="18" height="5" rx="1" />
+          <svg:path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9" />
+          <svg:path d="M10 13h4" />
         }
         @case ('publish') {
           <svg:path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a3.75 3.75 0 0 1 .5 7.47" />

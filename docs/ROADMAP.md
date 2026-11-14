@@ -1,0 +1,102 @@
+# git-client-mx — roadmap na de MVP
+
+Suggesties van 14 nov. 2026, op volgorde van wat het meest oplevert. De eerste drie gaan over
+vastlopen en veilig werken: daar liep het in de praktijk het eerst op vast. Wat af is, staat
+ook in [PLAN.md](PLAN.md) onder de mijlpalen.
+
+| # | Onderdeel | Status |
+|---|---|---|
+| 1 | Stash in de app | Klaar (14 nov. 2026) |
+| 2 | Ongedaan maken voor elke actie | Gepland |
+| 3 | Acties op commits in Historie | Gepland |
+| 4 | Commitbericht laten voorstellen door Claude | Gepland |
+| 5 | Claude in de merge-editor | Gepland |
+| 6 | Review van gestagede wijzigingen door Claude | Gepland |
+| 7 | Bestandshistorie en blame | Gepland |
+| 8 | Diff op woordniveau, witruimte negeren, afbeeldingen | Gepland |
+| 9 | Vanzelf ophalen | Gepland |
+| 10 | Command palette en sneltoetsen | Gepland |
+| 11 | Meerdere repositories in tabs | Gepland |
+| 12 | CI op Codeberg | Gepland |
+| 13 | End-to-end-tests met Playwright | Gepland |
+| 14 | Installer, auto-update en code signing | Gepland |
+
+## Sluit aan op waar je vastloopt
+
+### 1. Stash in de app
+
+Een weergave **Stashes** met de lijst (bericht, branch, wanneer), de bestanden en de diff van een
+stash, en **Toepassen**, **Toepassen en weggooien** en **Weggooien**. Bij Wijzigingen een knop
+**Opbergen**, met een bericht en de keuze om niet-gevolgde bestanden mee te nemen.
+
+Het belangrijkste: bij de fout "je lokale wijzigingen zouden overschreven worden" (wisselen van
+branch, merge, rebase, pull) een knop **Opbergen en opnieuw proberen**. De app bergt de
+wijzigingen op, doet de actie opnieuw en zet ze terug. Stopt de actie voor conflicten, dan blijft
+de stash staan en meldt de app dat hij klaarstaat om terug te zetten. Zo lost het meest
+voorkomende vastloopprobleem zich op zonder Claude en zonder tokens.
+
+### 2. Ongedaan maken voor elke actie
+
+Het herstelpunt van de assistent (`internal/assistant/restore.go`) breder inzetten: na een
+commit, amend, weggooien, reset, het verwijderen van een branch of een merge een melding met
+**Ongedaan maken**, en een menu met de herstelpunten van de laatste tijd.
+
+### 3. Acties op commits in Historie
+
+Historie is nu alleen om te lezen. Een rechtermuismenu op een commit: branch of tag hier maken,
+cherry-pick, revert, checkout, en reset (soft, mixed of hard, met uitleg wat er verloren gaat).
+
+## Claude verder benutten
+
+### 4. Commitbericht laten voorstellen
+
+Een knop bij het commitbericht: Claude leest de gestagede diff en stelt een bericht voor in de
+stijl van de repository. Eén aanroep, goedkoop met Haiku.
+
+### 5. Claude in de merge-editor
+
+Per conflictblok een voorstel met uitleg, dat de gebruiker overneemt of aanpast.
+
+### 6. Review van gestagede wijzigingen
+
+Vlak voor het committen: Claude kijkt de gestagede diff na op fouten, vergeten debugcode en
+geheimen.
+
+## Dagelijks gemak
+
+### 7. Bestandshistorie en blame
+
+Vanuit Wijzigingen en Historie: alle commits van één bestand, en per regel wie hem het laatst
+veranderde.
+
+### 8. Betere diff
+
+Verschillen op woordniveau binnen een regel, witruimte negeren, en afbeeldingen naast elkaar.
+
+### 9. Vanzelf ophalen
+
+Elke paar minuten een fetch op de achtergrond, zodat ↓n in de top bar klopt zonder op Ophalen te
+drukken.
+
+### 10. Command palette en sneltoetsen
+
+Ctrl+K voor alle acties en repositories, en sneltoetsen voor de weergaven en de sync-knoppen.
+
+### 11. Meerdere repositories in tabs
+
+Meer dan één repository tegelijk open, elk in een eigen tab.
+
+## Fundament
+
+### 12. CI op Codeberg
+
+Forgejo Actions of Woodpecker: bij elke push de Go-tests, golangci-lint, Vitest en de build.
+
+### 13. End-to-end-tests met Playwright
+
+Tegen de servermodus, met een testrepository in de recente lijst (zie Testen in PLAN.md).
+
+### 14. Installer, auto-update en code signing
+
+Als de app ook naar anderen gaat: een installer, updates vanuit de app, en een ondertekende exe
+zodat Windows niet waarschuwt.

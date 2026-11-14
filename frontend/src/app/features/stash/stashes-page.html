@@ -1,0 +1,59 @@
+<div class="toolbar">
+  <button type="button" class="button button--small" [disabled]="!canStash()" title="Je lokale wijzigingen tijdelijk apart zetten" (click)="stashChanges()">
+    <app-icon name="stash" [size]="14" />
+    Wijzigingen opbergen
+  </button>
+  <span class="toolbar__status" aria-live="polite">
+    @if (store.loaded()) {
+      {{ store.stashes().length === 1 ? '1 stash' : store.stashes().length + ' stashes' }}
+    }
+  </span>
+</div>
+
+<div class="body" [style.--list-width.px]="listWidth()">
+  <section class="list" aria-label="Stashes">
+    @if (errorMessage(); as message) {
+      <p class="message message--error">{{ message }}</p>
+    } @else if (!store.loaded()) {
+      <p class="message">Laden…</p>
+    } @else if (store.stashes().length === 0) {
+      <div class="message">
+        <p>Er zijn geen stashes.</p>
+        <p>
+          Met Opbergen zet je je lokale wijzigingen even apart, bijvoorbeeld om van branch te wisselen of een pull te doen. Daarna zet je ze hier
+          terug.
+        </p>
+      </div>
+    } @else {
+      <ul class="stashes">
+        @for (stash of store.stashes(); track stash.hash) {
+          <li>
+            <button
+              type="button"
+              class="stash"
+              [class.stash--selected]="stash.hash === store.selected()?.hash"
+              [attr.aria-current]="stash.hash === store.selected()?.hash ? 'true' : null"
+              (click)="store.select(stash.hash)"
+            >
+              <span class="stash__title">{{ title(stash) }}</span>
+              <span class="stash__meta">
+                {{ stash.branch || 'losse HEAD' }} · {{ stash.time | date: 'd MMM, HH:mm' }}
+                @if (stash.untracked) {
+                  · met niet-gevolgde bestanden
+                }
+              </span>
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <div appSplitter class="splitter" [(size)]="listWidth" [min]="220" [max]="560" aria-label="Breedte van de lijst met stashes"></div>
+
+  @if (store.selected(); as stash) {
+    <app-stash-details class="details" [stash]="stash" />
+  } @else if (store.stashes().length > 0) {
+    <p class="message">Kies een stash.</p>
+  }
+</div>

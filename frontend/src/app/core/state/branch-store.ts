@@ -3,6 +3,7 @@ import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } f
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, BranchInfo, BranchList, TagInfo } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
+import { StashStore } from './stash-store';
 
 /**
  * Branches, tags en remotes van de geopende repository, en de acties erop.
@@ -15,6 +16,7 @@ export class BranchStore {
 
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
+  private readonly stash = inject(StashStore);
 
   private readonly listState = signal<BranchList | null>(null);
   private readonly errorState = signal<AppError | null>(null);
@@ -95,7 +97,7 @@ export class BranchStore {
   /** Wisselt naar een lokale branch. */
   switchTo(name: string): Promise<boolean> {
 
-    return this.act((root) => this.backend.switchBranch(root, name));
+    return this.act((root) => this.backend.switchBranch(root, name), `wisselen naar ${name}`);
   }
 
   /** Wisselt naar een remote branch, via een lokale branch die hem volgt. */
@@ -103,13 +105,13 @@ export class BranchStore {
 
     return this.act(async (root) => {
       await this.backend.checkoutRemote(root, remoteBranch);
-    });
+    }, `wisselen naar ${remoteBranch}`);
   }
 
   /** Maakt een branch op startPoint (leeg is HEAD) en wisselt er met checkout naartoe. */
   create(name: string, startPoint: string, checkout: boolean): Promise<boolean> {
 
-    return this.act((root) => this.backend.createBranch(root, name, startPoint, checkout));
+    return this.act((root) => this.backend.createBranch(root, name, startPoint, checkout), checkout ? `wisselen naar ${name}` : undefined);
   }
 
   /** Hernoemt een lokale branch. */
@@ -156,7 +158,11 @@ export class BranchStore {
     this.actionErrorState.set(null);
   }
 
-  private async act(action: (root: string) => Promise<void>): Promise<boolean> {
+  /**
+   * Voert een actie uit. Met `label` kan hij na opbergen opnieuw (zie StashStore) als lokale
+   * wijzigingen in de weg stonden.
+   */
+  private async act(action: (root: string) => Promise<void>, label?: string): Promise<boolean> {
 
     const root = this.root();
 
@@ -172,7 +178,13 @@ export class BranchStore {
 
       return true;
     } catch (error) {
-      this.actionErrorState.set(toAppError(error));
+      const appError = toAppError(error);
+
+      this.actionErrorState.set(appError);
+
+      if (appError.code === 'local_changes' && label !== undefined) {
+        this.stash.offer(label, async () => ((await this.act(action, label)) ? 'done' : 'failed'));
+      }
 
       return false;
     } finally {

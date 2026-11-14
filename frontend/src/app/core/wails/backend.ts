@@ -43,6 +43,9 @@ import {
   RecentRepository,
   Repository,
   RepositoryService,
+  Stash,
+  StashFile,
+  StashService,
   Status,
   SyncProgress,
   SyncService,
@@ -77,6 +80,8 @@ export type {
   RecentRepository,
   Ref,
   Repository,
+  Stash,
+  StashFile,
   Status,
   SyncProgress,
   TagInfo,
@@ -313,6 +318,42 @@ export class Backend {
   skipOperation(root: string): Promise<void> {
 
     return call(() => OperationService.Skip(root));
+  }
+
+  /** De stashes, de nieuwste eerst. */
+  stashes(root: string): Promise<Stash[]> {
+
+    return call(() => StashService.List(root));
+  }
+
+  /** De bestanden in een stash, de niet-gevolgde als laatste. */
+  stashFiles(root: string, hash: string): Promise<StashFile[]> {
+
+    return call(() => StashService.Files(root, hash));
+  }
+
+  /** De diff van één bestand in een stash; met untracked van een niet-gevolgd bestand. */
+  stashDiff(root: string, hash: string, path: string, origPath: string, untracked: boolean): Promise<FileDiff> {
+
+    return call(() => StashService.Diff(root, hash, path, origPath, untracked));
+  }
+
+  /** Bergt de lokale wijzigingen op, met untracked ook de niet-gevolgde bestanden. */
+  stashPush(root: string, message: string, untracked: boolean): Promise<Stash> {
+
+    return call(() => StashService.Push(root, message, untracked));
+  }
+
+  /** Zet een stash terug; met pop wordt hij daarna weggegooid (niet bij conflicten). */
+  stashApply(root: string, index: number, hash: string, pop: boolean): Promise<void> {
+
+    return call(() => StashService.Apply(root, index, hash, pop));
+  }
+
+  /** Gooit een stash weg. */
+  stashDrop(root: string, index: number, hash: string): Promise<void> {
+
+    return call(() => StashService.Drop(root, index, hash));
   }
 
   /** De versies van een bestand met een conflict, en de samenvoeging van git. */

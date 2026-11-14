@@ -6,6 +6,7 @@ import { ChangesPage } from './features/changes/changes-page';
 import { HistoryPage } from './features/history/history-page';
 import { SettingsPage } from './features/settings/settings-page';
 import { StartPage } from './features/start/start-page';
+import { StashesPage } from './features/stash/stashes-page';
 
 /** De weergaven van de app. */
 export const routes: Routes = [
@@ -13,6 +14,7 @@ export const routes: Routes = [
   { path: 'changes', component: ChangesPage, canActivate: [repositoryOpen] },
   { path: 'history', component: HistoryPage, canActivate: [repositoryOpen] },
   { path: 'branches', component: BranchesPage, canActivate: [repositoryOpen] },
+  { path: 'stashes', component: StashesPage, canActivate: [repositoryOpen] },
   { path: 'settings', component: SettingsPage, title: 'Instellingen — Git Client MX' },
   { path: '**', redirectTo: '' },
 ];

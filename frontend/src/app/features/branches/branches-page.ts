@@ -12,6 +12,7 @@ import { confirm } from '../../shared/ui/confirm-dialog';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { confirmMerge } from './merge-dialog';
 import { AskClaude } from '../assistant/ask-claude';
+import { StashRetry } from '../stash/stash-retry';
 
 /** De remote branches van één remote. */
 interface RemoteGroup {
@@ -26,7 +27,7 @@ interface RemoteGroup {
  */
 @Component({
   selector: 'app-branches-page',
-  imports: [DatePipe, AskClaude],
+  imports: [DatePipe, AskClaude, StashRetry],
   templateUrl: './branches-page.html',
   styleUrl: './branches-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

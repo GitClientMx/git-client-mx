@@ -17,6 +17,7 @@ vastloopt.
 | M5 — Merge en conflicten | Klaar (13 nov. 2026) |
 | M6 — Ingebouwde MCP-server | Klaar (13 nov. 2026) |
 | Claude in de app | Klaar (14 nov. 2026) |
+| Stash in de app | Klaar (14 nov. 2026) |
 | Na de MVP | Nog te kiezen |
 
 ## Genomen beslissingen
@@ -564,7 +565,43 @@ Bewust nog niet:
 - Conflicten laten oplossen door Claude in de merge-editor; nu kan hij alleen hele kanten kiezen
   via git of de gebruiker naar de editor sturen.
 
+### Na M6: stash in de app ✅
+
+Nummer 1 van [ROADMAP.md](ROADMAP.md).
+
+Opgeleverd:
+- `git/stash.go` en `StashService`: de lijst (met branch, tijd, eigen bericht of dat van git, en
+  of er niet-gevolgde bestanden in zitten), de bestanden en de diff van een stash (ook de
+  niet-gevolgde, uit de derde ouder), opbergen, toepassen, toepassen en weggooien, en weggooien.
+  Toepassen zet ook terug wat gestaged was (`--index`); kan dat niet, dan gaat het zonder. Bij
+  conflicten blijft de stash bewaard. Toepassen en weggooien geven index en hash mee: verschuift
+  de lijst intussen (een terminal, Claude), dan is de fout `stale_stash` in plaats van de
+  verkeerde stash.
+- Een nieuwe fout `local_changes`: git weigert te wisselen, mergen, rebasen of pullen omdat
+  lokale wijzigingen overschreven zouden worden. Bij die fout staat **Opbergen en opnieuw
+  proberen**: de app bergt de wijzigingen op (met de niet-gevolgde), doet de actie opnieuw en zet
+  ze terug. Stopt de actie voor conflicten, dan blijft de stash klaarstaan met **Terugzetten**
+  zodra de bewerking klaar is; mislukt hij, dan gaan de wijzigingen meteen terug.
+- Frontend: de tab **Stashes** (met het aantal), met de lijst, de gekozen stash met bestanden en
+  diff, en de knoppen; **Opbergen** bij Wijzigingen (met omschrijving en de keuze voor
+  niet-gevolgde bestanden, die aan staat als er zulke bestanden zijn); een balk onder de top bar
+  voor de melding na opnieuw proberen en de stash die nog terug moet.
+- Tests: 185 Go-tests en 184 Vitest-tests. In de servermodus doorgelopen met een repository
+  waarin wisselen naar een andere branch een lokale wijziging zou overschrijven: de fout met de
+  knop, opbergen, wisselen en terugzetten (de wijziging in een andere regel kwam zonder conflict
+  mee), en een oudere stash die bleef staan.
+
+Bevindingen:
+- **`git stash push -u` liet niet-gevolgde bestanden staan.** Stash ruimt ze op met
+  `git clean … :/`, en met `GIT_LITERAL_PATHSPECS=1` uit de runner is `:/` een bestandsnaam.
+  Opbergen draait daarom met `--no-literal-pathspecs` (er gaan geen paden mee); de assistent doet
+  dat ook voor `stash`.
+- **`local_changes` herkent de app aan de Engelse melding** ("would be overwritten by", "or stash
+  them"). Een vertaalde git geeft dan een gewone fout, met Claude als uitweg.
+
 ### Na de MVP
+Zie [ROADMAP.md](ROADMAP.md) voor de volgorde en de stand.
+
 Interactieve rebase, cherry-pick, revert, reset, stash, tags beheren, blame,
 bestandshistorie, worktrees, submodules, meerdere repo's in tabs of vensters,
 commit-signing, auto-update.

@@ -8,7 +8,17 @@
       <app-icon name="tree" [size]="14" />
       Boom
     </button>
-    <button type="button" class="button button--small files__refresh" title="Status verversen" aria-label="Status verversen" (click)="store.refresh()">
+    <button
+      type="button"
+      class="button button--small files__stash"
+      [disabled]="!canStash()"
+      title="Je lokale wijzigingen tijdelijk apart zetten (stash)"
+      (click)="stashChanges()"
+    >
+      <app-icon name="stash" [size]="14" />
+      Opbergen
+    </button>
+    <button type="button" class="button button--small" title="Status verversen" aria-label="Status verversen" (click)="store.refresh()">
       <app-icon name="refresh" [size]="14" />
     </button>
   </div>

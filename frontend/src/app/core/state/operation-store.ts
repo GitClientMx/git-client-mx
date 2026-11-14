@@ -4,6 +4,7 @@ import { AppError, toAppError } from '../wails/app-error';
 import { Backend, OperationKind, OperationState } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
+import { StashStore } from './stash-store';
 
 /** Hoe een merge, rebase of voortzetting afliep. */
 export type OperationOutcome = 'done' | 'conflict' | 'failed';
@@ -22,6 +23,7 @@ export class OperationStore {
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
   private readonly changes = inject(ChangesStore);
+  private readonly stash = inject(StashStore);
 
   private readonly busyState = signal(false);
   private readonly errorState = signal<AppError | null>(null);
@@ -52,13 +54,13 @@ export class OperationStore {
   /** Merget een branch, remote branch of tag in de huidige branch. */
   merge(ref: string, noFF: boolean): Promise<OperationOutcome> {
 
-    return this.act((root) => this.backend.merge(root, ref, noFF));
+    return this.act((root) => this.backend.merge(root, ref, noFF), `de merge van ${ref}`);
   }
 
   /** Bouwt de huidige branch opnieuw op bovenop een branch, remote branch of tag. */
   rebase(onto: string): Promise<OperationOutcome> {
 
-    return this.act((root) => this.backend.rebase(root, onto));
+    return this.act((root) => this.backend.rebase(root, onto), `de rebase op ${onto}`);
   }
 
   /** Zet de lopende bewerking voort (bij een merge: afronden). */
@@ -85,7 +87,8 @@ export class OperationStore {
     this.errorState.set(null);
   }
 
-  private async act(action: (root: string) => Promise<void>): Promise<OperationOutcome> {
+  /** Voert een actie uit; met `label` kan hij na opbergen opnieuw (zie StashStore). */
+  private async act(action: (root: string) => Promise<void>, label?: string): Promise<OperationOutcome> {
 
     const root = this.root();
 
@@ -108,6 +111,10 @@ export class OperationStore {
       }
 
       this.errorState.set(appError);
+
+      if (appError.code === 'local_changes' && label !== undefined) {
+        this.stash.offer(label, () => this.act(action, label));
+      }
 
       return 'failed';
     } finally {

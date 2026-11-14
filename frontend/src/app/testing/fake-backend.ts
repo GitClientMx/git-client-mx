@@ -28,6 +28,8 @@ import {
   PullOutcome,
   Repository,
   ShowRequest,
+  Stash,
+  StashFile,
   Status,
   SyncProgress,
 } from '../core/wails/backend';
@@ -217,6 +219,27 @@ export function assistantStatus(overrides: Partial<AssistantStatus> = {}): Assis
   };
 }
 
+/** Een stash op main met een eigen bericht; `overrides` vult de rest in. */
+export function stash(overrides: Partial<Stash> = {}): Stash {
+
+  return {
+    index: 0,
+    hash: 'c'.repeat(40),
+    time: new Date('2026-11-14T09:00:00Z'),
+    branch: 'main',
+    message: 'Werk op main',
+    auto: false,
+    untracked: false,
+    ...overrides,
+  };
+}
+
+/** De bestanden van een stash: één gewijzigd, één niet gevolgd. */
+export const STASH_FILES: StashFile[] = [
+  { path: 'a.txt', origPath: '', change: ChangeKind.ChangeModified, untracked: false },
+  { path: 'nieuw.txt', origPath: '', change: ChangeKind.ChangeUntracked, untracked: true },
+];
+
 /** Een diff zonder hunks. */
 export const EMPTY_DIFF: FileDiff = { oldPath: '', newPath: '', binary: false, tooLarge: false, oldMode: '', newMode: '', hunks: [] };
 
@@ -359,6 +382,12 @@ export function createFakeBackend(): FakeBackend {
     continueOperation: vi.fn<Backend['continueOperation']>().mockResolvedValue(undefined),
     abortOperation: vi.fn<Backend['abortOperation']>().mockResolvedValue(undefined),
     skipOperation: vi.fn<Backend['skipOperation']>().mockResolvedValue(undefined),
+    stashes: vi.fn<Backend['stashes']>().mockResolvedValue([]),
+    stashFiles: vi.fn<Backend['stashFiles']>().mockResolvedValue(STASH_FILES),
+    stashDiff: vi.fn<Backend['stashDiff']>().mockResolvedValue(EMPTY_DIFF),
+    stashPush: vi.fn<Backend['stashPush']>((_root, message) => Promise.resolve(stash({ message }))),
+    stashApply: vi.fn<Backend['stashApply']>().mockResolvedValue(undefined),
+    stashDrop: vi.fn<Backend['stashDrop']>().mockResolvedValue(undefined),
     conflictFile: vi.fn<Backend['conflictFile']>((_root, path) => Promise.resolve(conflictFile(path))),
     resolveConflict: vi.fn<Backend['resolveConflict']>().mockResolvedValue(undefined),
     saveConflict: vi.fn<Backend['saveConflict']>().mockResolvedValue(undefined),

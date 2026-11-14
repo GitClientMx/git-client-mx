@@ -25,6 +25,9 @@ export type ErrorCode =
   | 'empty_step'
   | 'not_conflicted'
   | 'markers_remaining'
+  | 'local_changes'
+  | 'nothing_to_stash'
+  | 'stale_stash'
   | 'git_failed'
   | 'unsupported'
   | 'aborted'
@@ -62,6 +65,9 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'empty_step',
   'not_conflicted',
   'markers_remaining',
+  'local_changes',
+  'nothing_to_stash',
+  'stale_stash',
   'git_failed',
   'unsupported',
   'aborted',

@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { SyncStore } from '../../core/state/sync-store';
 import { describeError } from '../../core/wails/error-messages';
 import { AskClaude } from '../assistant/ask-claude';
+import { StashRetry } from '../stash/stash-retry';
 
 /**
  * De fout van de laatste fetch, pull of push, als balk onder de top bar: daar is ruimte voor de
@@ -10,7 +11,7 @@ import { AskClaude } from '../assistant/ask-claude';
  */
 @Component({
   selector: 'app-sync-error',
-  imports: [AskClaude],
+  imports: [AskClaude, StashRetry],
   template: `
     @if (message(); as text) {
       <div class="sync-error" role="alert">
@@ -21,6 +22,7 @@ import { AskClaude } from '../assistant/ask-claude';
           }
         </div>
         <div class="button-row">
+          <app-stash-retry [error]="sync.error()" />
           <app-ask-claude [error]="sync.error()" />
           <button type="button" class="button button--small" (click)="sync.dismiss()">Sluiten</button>
         </div>

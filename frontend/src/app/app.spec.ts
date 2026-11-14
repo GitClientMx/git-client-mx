@@ -8,7 +8,7 @@ import { SyncStore } from './core/state/sync-store';
 import { AppError } from './core/wails/app-error';
 import { ChangeKind } from './core/wails/backend';
 import { describeError } from './core/wails/error-messages';
-import { createFakeBackend, FakeBackend, file, operation, provideFakeBackend, REPOSITORY, status } from './testing/fake-backend';
+import { createFakeBackend, FakeBackend, file, operation, provideFakeBackend, REPOSITORY, stash, status } from './testing/fake-backend';
 
 describe('App', () => {
   let backend: FakeBackend;
@@ -76,10 +76,13 @@ describe('App', () => {
     expect(trigger(root, 'Repository').disabled).toBe(true);
   });
 
-  it('toont de tabs met het aantal wijzigingen, en de branch, als er een repository open is', async () => {
-    const root = await renderOpen();
+  it('toont de tabs met het aantal wijzigingen en stashes, en de branch, als er een repository open is', async () => {
+    backend.stashes.mockResolvedValue([stash()]);
 
-    expect([...root.querySelectorAll('.tabs__link')].map((a) => a.textContent?.trim().replace(/\s+/g, ' '))).toEqual(['Wijzigingen 2', 'Historie', 'Branches']);
+    const root = await renderOpen();
+    const tabs = (): (string | undefined)[] => [...root.querySelectorAll('.tabs__link')].map((a) => a.textContent?.trim().replace(/\s+/g, ' '));
+
+    await vi.waitFor(() => expect(tabs()).toEqual(['Wijzigingen 2', 'Historie', 'Branches', 'Stashes 1']));
     expect(trigger(root, 'Repository').textContent).toContain('demo');
     expect(trigger(root, 'Branch').textContent).toContain('main');
   });

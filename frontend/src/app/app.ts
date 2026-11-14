@@ -4,6 +4,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AssistantStore } from './core/state/assistant-store';
 import { ChangesStore } from './core/state/changes-store';
 import { RepositoryStore } from './core/state/repository-store';
+import { StashStore } from './core/state/stash-store';
 import { SystemStore } from './core/state/system-store';
 import { Theme, ThemeService } from './core/theme/theme.service';
 import { AssistantPanel } from './features/assistant/assistant-panel';
@@ -12,6 +13,7 @@ import { McpPrompter } from './features/mcp/mcp-confirm';
 import { OperationBar } from './features/operation/operation-bar';
 import { BranchMenu } from './features/shell/branch-menu';
 import { RepositoryMenu } from './features/shell/repository-menu';
+import { StashNotice } from './features/stash/stash-notice';
 import { AskpassPrompter } from './features/sync/askpass-dialog';
 import { SyncBar } from './features/sync/sync-bar';
 import { SyncError } from './features/sync/sync-error';
@@ -28,7 +30,7 @@ const THEME_ICONS: Record<Theme, IconName> = { system: 'theme-system', light: 't
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, RepositoryMenu, BranchMenu, SyncBar, SyncError, OperationBar, AssistantPanel, Icon, Splitter],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, RepositoryMenu, BranchMenu, SyncBar, SyncError, StashNotice, OperationBar, AssistantPanel, Icon, Splitter],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,12 +42,14 @@ export class App {
   protected readonly theme = inject(ThemeService);
   protected readonly assistant = inject(AssistantStore);
   private readonly changes = inject(ChangesStore);
+  private readonly stashes = inject(StashStore);
 
   /** De weergaven, met bij Wijzigingen het aantal gewijzigde bestanden. */
   protected readonly views = computed<{ path: string; label: string; icon: IconName; count: number }[]>(() => [
     { path: '/changes', label: 'Wijzigingen', icon: 'changes', count: this.changes.status()?.files.length ?? 0 },
     { path: '/history', label: 'Historie', icon: 'history', count: 0 },
     { path: '/branches', label: 'Branches', icon: 'branch', count: 0 },
+    { path: '/stashes', label: 'Stashes', icon: 'stash', count: this.stashes.stashes().length },
   ]);
   protected readonly themeLabel = computed(() => `Thema: ${THEME_LABELS[this.theme.theme()]}. Klik om te wisselen.`);
   protected readonly themeIcon = computed(() => THEME_ICONS[this.theme.theme()]);

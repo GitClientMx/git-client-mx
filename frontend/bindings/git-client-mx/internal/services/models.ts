@@ -1409,6 +1409,114 @@ export class Repository {
 }
 
 /**
+ * Stash is een stel opgeborgen wijzigingen.
+ */
+export class Stash {
+    /**
+     * Index is n in stash@{n}: 0 is de nieuwste. Toepassen en weggooien geven hem mee, samen met
+     * de hash: verschuift de lijst intussen, dan is de fout stale_stash.
+     */
+    "index": number;
+    "hash": string;
+    "time": Date;
+
+    /**
+     * Branch is de branch waarop opgeborgen is; leeg als HEAD los stond.
+     */
+    "branch": string;
+
+    /**
+     * Message is het eigen bericht, of bij een bericht van git de commit waarop het stond.
+     */
+    "message": string;
+
+    /**
+     * Auto zegt of git het bericht maakte.
+     */
+    "auto": boolean;
+
+    /**
+     * Untracked zegt of er niet-gevolgde bestanden in zitten.
+     */
+    "untracked": boolean;
+
+    /** Creates a new Stash instance. */
+    constructor($$source: Partial<Stash> = {}) {
+        if (!("index" in $$source)) {
+            this["index"] = 0;
+        }
+        if (!("hash" in $$source)) {
+            this["hash"] = "";
+        }
+        if (!("time" in $$source)) {
+            this["time"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("branch" in $$source)) {
+            this["branch"] = "";
+        }
+        if (!("message" in $$source)) {
+            this["message"] = "";
+        }
+        if (!("auto" in $$source)) {
+            this["auto"] = false;
+        }
+        if (!("untracked" in $$source)) {
+            this["untracked"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Stash instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Stash {
+        const $$createField2_0 = $Create.DateFromTime;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("time" in $$parsedSource) {
+            $$parsedSource["time"] = $$createField2_0($$parsedSource["time"]);
+        }
+        return new Stash($$parsedSource as Partial<Stash>);
+    }
+}
+
+/**
+ * StashFile is een bestand in een stash. Untracked: een niet-gevolgd bestand, dat nieuw terugkomt.
+ */
+export class StashFile {
+    "path": string;
+    "origPath": string;
+    "change": ChangeKind;
+    "untracked": boolean;
+
+    /** Creates a new StashFile instance. */
+    constructor($$source: Partial<StashFile> = {}) {
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("origPath" in $$source)) {
+            this["origPath"] = "";
+        }
+        if (!("change" in $$source)) {
+            this["change"] = ChangeKind.$zero;
+        }
+        if (!("untracked" in $$source)) {
+            this["untracked"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new StashFile instance from a string or object.
+     */
+    static createFrom($$source: any = {}): StashFile {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new StashFile($$parsedSource as Partial<StashFile>);
+    }
+}
+
+/**
  * Status is de toestand van de werkmap.
  */
 export class Status {
