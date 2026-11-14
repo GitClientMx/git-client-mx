@@ -6,6 +6,7 @@ import { ChangeDetectionStrategy, Component, TemplateRef, computed, inject, inpu
 
 import { CommitDetails, CommitFile } from '../../core/wails/backend';
 import { fileBadge } from '../../shared/file-badge';
+import { Icon } from '../../shared/ui/icon';
 import { splitPath } from '../../shared/paths';
 import { RefChips } from './ref-chips';
 
@@ -17,7 +18,7 @@ import { RefChips } from './ref-chips';
  */
 @Component({
   selector: 'app-commit-details',
-  imports: [CdkMenuTrigger, DatePipe, Listbox, Option, RefChips],
+  imports: [CdkMenuTrigger, DatePipe, Icon, Listbox, Option, RefChips],
   templateUrl: './commit-details.html',
   styleUrl: './commit-details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -12,6 +12,14 @@
   padding: var(--space-3);
   border-bottom: 1px solid var(--color-border);
 
+  // Kopiëren en het menu met acties, rechts boven de titel.
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+
   &__subject {
     display: flex;
     flex-wrap: wrap;
@@ -45,7 +53,6 @@
     overflow-wrap: anywhere;
   }
 
-  &__hash,
   &__parents {
     display: flex;
     flex-wrap: wrap;

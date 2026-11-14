@@ -1,6 +1,19 @@
 @let d = details();
 
 <div class="meta">
+  <div class="meta__actions" role="toolbar" aria-label="Commit actions">
+    <button type="button" class="button button--small" (click)="copyHash()">
+      <app-icon [name]="copied() ? 'check' : 'copy'" [size]="14" />
+      {{ copied() ? 'Copied' : 'Copy hash' }}
+    </button>
+    @if (menu(); as actions) {
+      <button type="button" class="button button--small" [cdkMenuTriggerFor]="actions">
+        <app-icon name="menu" [size]="14" />
+        Actions
+      </button>
+    }
+  </div>
+
   <h2 class="meta__subject selectable">
     <app-ref-chips [refs]="d.refs" />
     {{ d.subject }}
@@ -19,13 +32,7 @@
       <dd class="selectable">{{ d.committerName }} <span class="meta__muted">&lt;{{ d.committerEmail }}&gt;, {{ d.commitTime | date: 'd MMM y, HH:mm' }}</span></dd>
     }
     <dt>Commit</dt>
-    <dd class="meta__hash">
-      <span class="mono selectable">{{ d.hash }}</span>
-      <button type="button" class="button button--small" (click)="copyHash()">{{ copied() ? 'Copied' : 'Copy' }}</button>
-      @if (menu(); as actions) {
-        <button type="button" class="button button--small" [cdkMenuTriggerFor]="actions">Actions</button>
-      }
-    </dd>
+    <dd class="mono selectable">{{ d.hash }}</dd>
     @if (d.parents.length > 0) {
       <dt>{{ d.parents.length === 1 ? 'Parent' : 'Parents' }}</dt>
       <dd class="meta__parents">

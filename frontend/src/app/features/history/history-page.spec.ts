@@ -1,3 +1,4 @@
+import { Clipboard } from '@angular/cdk/clipboard';
 import { TestBed } from '@angular/core/testing';
 
 import { RepositoryStore } from '../../core/state/repository-store';
@@ -56,6 +57,34 @@ describe('HistoryPage', () => {
     root.querySelector<HTMLElement>('[data-hash="bbbbbbb2"] .commit__subject')?.click();
 
     await vi.waitFor(() => expect(backend.commitDetails).toHaveBeenCalledWith(REPOSITORY.root, 'bbbbbbb2'));
+  });
+
+  it('zet Copy hash en Actions boven de titel van de commit', async () => {
+    const copy = vi.spyOn(TestBed.inject(Clipboard), 'copy').mockReturnValue(true);
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('[data-hash="bbbbbbb2"]')).not.toBeNull());
+    root.querySelector<HTMLElement>('[data-hash="bbbbbbb2"] .commit__subject')?.click();
+
+    const toolbar = await vi.waitFor(() => {
+      const found = root.querySelector<HTMLElement>('app-commit-details [role="toolbar"]');
+
+      expect(found).not.toBeNull();
+
+      return found as HTMLElement;
+    });
+    const title = root.querySelector('app-commit-details .meta__subject');
+    const buttons = [...toolbar.querySelectorAll('button')];
+
+    expect(title !== null && toolbar.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(buttons.map((button) => button.textContent?.trim())).toEqual(['Copy hash', 'Actions']);
+    expect(buttons.map((button) => button.querySelector('app-icon')?.getAttribute('data-icon'))).toEqual(['copy', 'menu']);
+
+    buttons[0].click();
+
+    expect(copy).toHaveBeenCalledWith(expect.stringMatching(/^bbbbbbb2/));
+    await vi.waitFor(() => expect(buttons[0].textContent?.trim()).toBe('Copied'));
+    expect(buttons[0].querySelector('app-icon')?.getAttribute('data-icon')).toBe('check');
   });
 
   it('kiest met de pijltjes de volgende commit', async () => {

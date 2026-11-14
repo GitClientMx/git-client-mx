@@ -27,7 +27,9 @@ export type IconName =
   | 'undo'
   | 'stash'
   | 'command'
-  | 'menu';
+  | 'menu'
+  | 'copy'
+  | 'check';
 
 /**
  * Een klein lijnicoon (16 px) in de kleur van de tekst eromheen. Alleen decoratie: de knop
@@ -150,6 +152,13 @@ export type IconName =
         }
         @case ('command') {
           <svg:path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z" />
+        }
+        @case ('copy') {
+          <svg:rect x="9" y="9" width="11" height="11" rx="2" />
+          <svg:path d="M5 15V5a2 2 0 0 1 2-2h10" />
+        }
+        @case ('check') {
+          <svg:path d="M5 12.5l4.5 4.5L19 7.5" />
         }
         @case ('menu') {
           <svg:path d="M4 6h16M4 12h16M4 18h16" />
