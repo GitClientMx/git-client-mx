@@ -1,15 +1,19 @@
-// Iconen in knoppen krijgen een kleur: het accent, of een eigen kleur waar het icoon iets betekent.
-// Alles via de tokens, zodat het licht en donker klopt. Een primaire of gevaarlijke knop houdt de
-// kleur van zijn tekst: daar is de achtergrond al gekleurd.
+// Iconen in knoppen en tabbladen krijgen een kleur: het accent, of een eigen kleur waar het icoon
+// iets betekent. Alles via de tokens, zodat het licht en donker klopt. Een primaire of gevaarlijke
+// knop houdt de kleur van zijn tekst: daar is de achtergrond al gekleurd.
 //
-// Het icoon zet zijn naam in data-icon (src/app/shared/ui/icon.ts).
+// Het icoon zet zijn naam in data-icon (src/app/shared/ui/icon.ts), dus een icoon heeft overal
+// dezelfde kleur: Branches als tabblad en in het keuzemenu Branch.
 $colors: (
+  // De tabbladen; Historie houdt het accent.
+  changes: var(--color-warning),
+  branch: var(--graph-6),
+  stash: var(--graph-5),
   // Wat naar de remote gaat, en iets toevoegen.
   push: var(--color-success),
   publish: var(--color-success),
   plus: var(--color-success),
-  // Opzij zetten en terugdraaien.
-  stash: var(--color-warning),
+  // Terugdraaien.
   undo: var(--graph-7),
   // Claude.
   sparkles: var(--graph-4),
@@ -19,8 +23,8 @@ $colors: (
   chevron: var(--color-text-muted),
 );
 
-// Ook de knoppen rechts in de top bar, waarvan Instellingen een link is.
-:is(button, .topbar__icon):not(.button--primary, .button--danger) app-icon {
+// Ook de knoppen rechts in de top bar, waarvan Instellingen een link is, en de tabbladen.
+:is(button, .topbar__icon, .tabs__link):not(.button--primary, .button--danger) app-icon {
   color: var(--color-accent);
 
   @each $name, $color in $colors {
