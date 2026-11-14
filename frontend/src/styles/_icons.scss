@@ -1,0 +1,31 @@
+// Iconen in knoppen krijgen een kleur: het accent, of een eigen kleur waar het icoon iets betekent.
+// Alles via de tokens, zodat het licht en donker klopt. Een primaire of gevaarlijke knop houdt de
+// kleur van zijn tekst: daar is de achtergrond al gekleurd.
+//
+// Het icoon zet zijn naam in data-icon (src/app/shared/ui/icon.ts).
+$colors: (
+  // Wat naar de remote gaat, en iets toevoegen.
+  push: var(--color-success),
+  publish: var(--color-success),
+  plus: var(--color-success),
+  // Opzij zetten en terugdraaien.
+  stash: var(--color-warning),
+  undo: var(--graph-7),
+  // Claude.
+  sparkles: var(--graph-4),
+  stop: var(--color-danger),
+  // Sluiten en het pijltje van een keuzemenu horen niet op te vallen.
+  close: var(--color-text-muted),
+  chevron: var(--color-text-muted),
+);
+
+// Ook de knoppen rechts in de top bar, waarvan Instellingen een link is.
+:is(button, .topbar__icon):not(.button--primary, .button--danger) app-icon {
+  color: var(--color-accent);
+
+  @each $name, $color in $colors {
+    &[data-icon='#{$name}'] {
+      color: $color;
+    }
+  }
+}

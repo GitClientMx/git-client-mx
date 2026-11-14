@@ -169,6 +169,8 @@ export type IconName =
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // Voor de kleur per icoon in een knop (src/styles/_icons.scss).
+  host: { '[attr.data-icon]': 'name()' },
 })
 export class Icon {
 
