@@ -48,6 +48,7 @@ const SHORTCUTS: Record<string, Shortcut> = {
   'view.history': shortcut('2'),
   'view.branches': shortcut('3'),
   'view.stashes': shortcut('4'),
+  'view.worktrees': shortcut('5'),
   'view.settings': shortcut(','),
   'sync.fetch': shortcut('f', true),
   'sync.pull': shortcut('l', true),
@@ -94,6 +95,7 @@ export class Commands {
         this.command('view.history', 'Go to History', 'View', () => this.router.navigateByUrl('/history')),
         this.command('view.branches', 'Go to Branches', 'View', () => this.router.navigateByUrl('/branches')),
         this.command('view.stashes', 'Go to Stashes', 'View', () => this.router.navigateByUrl('/stashes')),
+        this.command('view.worktrees', 'Go to Worktrees', 'View', () => this.router.navigateByUrl('/worktrees')),
         { ...this.command('sync.fetch', 'Fetch', 'Sync', () => this.sync.fetch()), disabled: syncBusy },
         {
           ...this.command('sync.pull', 'Pull', 'Sync', () => pullWithChoice(this.dialog, this.sync, status?.ahead ?? 0, status?.behind ?? 0)),

@@ -112,12 +112,21 @@ type WorktreeService struct {
 	// conflicts onthoudt MergeConflicts per paar commits: die uitkomst verandert nooit, en
 	// merge-tree schrijft bij elke aanroep objecten.
 	conflicts map[[2]string][]string
+	// excluded zijn de repositories waarin de map met agent-worktrees al uitgesloten is.
+	excluded map[string]bool
 }
 
 // NewWorktreeService maakt een WorktreeService. launch is nil waar de app geen terminal kan
 // openen, zoals in de servermodus.
 func NewWorktreeService(workspace *Workspace, trash func(paths []string) error, launch Launcher, statuses *AgentStatuses) *WorktreeService {
-	return &WorktreeService{workspace: workspace, trash: trash, launch: launch, statuses: statuses, conflicts: map[[2]string][]string{}}
+	return &WorktreeService{
+		workspace: workspace,
+		trash:     trash,
+		launch:    launch,
+		statuses:  statuses,
+		conflicts: map[[2]string][]string{},
+		excluded:  map[string]bool{},
+	}
 }
 
 // List geeft de werkmappen van de repository in root, vergeleken met de branch van root.
@@ -187,7 +196,27 @@ func (s *WorktreeService) List(ctx context.Context, root string) (WorktreeList, 
 
 	s.addOverlaps(ctx, root, list.Worktrees)
 
+	if slices.ContainsFunc(list.Worktrees, func(info WorktreeInfo) bool { return info.Agent }) {
+		s.excludeAgentFolder(ctx, root)
+	}
+
 	return list, nil
+}
+
+// excludeAgentFolder houdt .claude/worktrees uit Wijzigingen, ook als Claude Code de worktrees
+// maakte en niet de app: anders staat daar "?? .claude/". Eén keer per repository; de regel in
+// .git/info/exclude is lokaal en verandert niets aan wat er gecommit wordt.
+func (s *WorktreeService) excludeAgentFolder(ctx context.Context, root string) {
+	key := pathKey(root)
+
+	s.mu.Lock()
+	done := s.excluded[key]
+	s.excluded[key] = true
+	s.mu.Unlock()
+
+	if !done {
+		_ = s.workspace.git.ExcludeLocally(ctx, root, agentExclude) //nolint:errcheck // Zonder de regel werkt alles, alleen staat de map in Wijzigingen.
+	}
 }
 
 // readWorkingTree telt de wijzigingen in de werkmap zelf, en wanneer daar het laatst iets veranderde.

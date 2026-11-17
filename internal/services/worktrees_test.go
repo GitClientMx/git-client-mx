@@ -125,6 +125,28 @@ func TestCreateMakesAnAgentWorktree(t *testing.T) {
 	}
 }
 
+func TestListExcludesTheAgentFolderOfClaudeCode(t *testing.T) {
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+
+	// Zoals Claude Code het doet: met git zelf, niet via Create.
+	w.git("worktree", "add", "--quiet", "-b", "worktree-agent-x", filepath.Join(w.root, ".claude", "worktrees", "agent-x"))
+
+	status, err := w.changes.Status(ctx, w.root)
+	if err != nil || len(status.Files) != 1 {
+		t.Fatalf("status voor List = %+v, %v", status.Files, err)
+	}
+
+	if got := findWorktree(t, w.list(), "agent-x"); !got.Agent {
+		t.Errorf("agent-x = %+v, want een agent", got)
+	}
+
+	status, err = w.changes.Status(ctx, w.root)
+	if err != nil || len(status.Files) != 0 {
+		t.Errorf("status na List = %+v, %v", status.Files, err)
+	}
+}
+
 func TestCreateValidatesNameAndBase(t *testing.T) {
 	w := newWorktreeEnv(t)
 	ctx := context.Background()

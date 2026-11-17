@@ -9,6 +9,7 @@ $colors: (
   changes: var(--color-warning),
   branch: var(--graph-6),
   stash: var(--graph-5),
+  worktree: var(--graph-3),
   // Wat naar de remote gaat, en iets toevoegen.
   push: var(--color-success),
   publish: var(--color-success),

@@ -1,0 +1,96 @@
+<div class="toolbar">
+  <span class="toolbar__status" aria-live="polite">
+    @if (store.loaded()) {
+      {{ summary() }}
+    }
+  </span>
+</div>
+
+<div class="body" [style.--list-width.px]="listWidth()">
+  <section class="list" aria-label="Worktrees">
+    @if (errorMessage(); as message) {
+      <p class="message message--error">{{ message }}</p>
+    } @else if (!store.loaded()) {
+      <p class="message">Loading…</p>
+    } @else {
+      <ul class="worktrees">
+        @for (worktree of store.worktrees(); track worktree.path) {
+          <li>
+            <button
+              type="button"
+              class="worktree"
+              [class.worktree--selected]="worktree.path === store.selected()?.path"
+              [attr.aria-current]="worktree.path === store.selected()?.path ? 'true' : null"
+              [title]="worktree.path"
+              [cdkContextMenuTriggerFor]="worktreeMenu"
+              [cdkContextMenuTriggerData]="{ $implicit: worktree }"
+              (click)="choose(worktree)"
+              (contextmenu)="choose(worktree)"
+            >
+              <span class="worktree__head">
+                <app-icon [name]="worktree.agent ? 'sparkles' : 'worktree'" [size]="14" />
+                <span class="worktree__name">{{ worktree.name }}</span>
+                @if (worktree.main) {
+                  <span class="label">Main</span>
+                }
+                @if (worktree.current) {
+                  <span class="label">This tab</span>
+                }
+                <app-worktree-state class="worktree__state" [worktree]="worktree" />
+              </span>
+              <span class="worktree__meta">
+                <span class="mono">{{ worktree.branch || 'detached HEAD' }}</span>
+                @if (divergence(worktree); as text) {
+                  · {{ text }}
+                }
+                @if (worktree.changed > 0) {
+                  · {{ plural(worktree.changed, 'uncommitted file') }}
+                }
+              </span>
+              @if (worktree.status?.message; as message) {
+                <span class="worktree__message">{{ message }} · {{ ago(worktree.status!.at) }}</span>
+              } @else if (!worktree.prunable) {
+                <span class="worktree__meta">Active {{ ago(worktree.lastActivity) }}</span>
+              }
+              @if (worktree.conflicts.length > 0) {
+                <span class="worktree__warning">Conflicts with {{ store.base() || 'HEAD' }} in {{ plural(worktree.conflicts.length, 'file') }}</span>
+              }
+              @for (overlap of worktree.overlaps; track overlap.path) {
+                <span class="worktree__warning">Conflicts with {{ overlap.name }} in {{ plural(overlap.files.length, 'file') }}</span>
+              }
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <div appSplitter class="splitter" [(size)]="listWidth" [min]="240" [max]="600" aria-label="Width of the worktree list"></div>
+
+  @if (store.selected(); as worktree) {
+    <app-worktree-details class="details" [worktree]="worktree" (openTab)="openTab(worktree)" />
+  } @else if (store.loaded()) {
+    <div class="message">
+      <p>There are no other worktrees yet.</p>
+      <p>
+        A worktree is a second working folder of the same repository, on its own branch. Claude Code runs its agents in worktrees
+        under .claude/worktrees; they appear here, with what they changed and whether they would conflict.
+      </p>
+    </div>
+  }
+</div>
+
+<!-- Een rechtsklik kiest de worktree eerst: rechts staat dan wat zijn branch veranderde. -->
+<ng-template #worktreeMenu let-worktree>
+  <div class="menu" cdkMenu>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="worktree.current || worktree.prunable" (cdkMenuItemTriggered)="openTab(worktree)">
+      <app-icon name="repository" [size]="14" />
+      <span>Open as tab</span>
+    </button>
+    <div class="menu__separator" role="separator"></div>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(worktree.path)">
+      <app-icon name="copy" [size]="14" />
+      <span>Copy path</span>
+    </button>
+  </div>
+</ng-template>

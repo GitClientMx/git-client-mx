@@ -46,7 +46,9 @@ export type IconName =
   | 'blame'
   | 'commit'
   | 'apply'
-  | 'whitespace';
+  | 'whitespace'
+  | 'worktree'
+  | 'terminal';
 
 /**
  * Een klein lijnicoon (16 px) in de kleur van de tekst eromheen. Alleen decoratie: de knop
@@ -259,6 +261,16 @@ export type IconName =
         @case ('whitespace') {
           <!-- Het teken voor een spatie (␣). -->
           <svg:path d="M4 10v5h16v-5" />
+        }
+        @case ('worktree') {
+          <!-- Lagen: meer werkmappen van dezelfde repository. -->
+          <svg:path d="M12 3l9 4.5-9 4.5-9-4.5z" />
+          <svg:path d="M3 12l9 4.5 9-4.5" />
+          <svg:path d="M3 16.5l9 4.5 9-4.5" />
+        }
+        @case ('terminal') {
+          <svg:rect x="3" y="4" width="18" height="16" rx="2" />
+          <svg:path d="M7 9l3 3-3 3M13 15h4" />
         }
       }
     </svg>

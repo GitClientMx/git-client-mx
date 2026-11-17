@@ -8,6 +8,7 @@ import {
   McpShow,
   RepoChanged,
   SyncProgress as SyncProgressEvent,
+  WorktreesStatus,
 } from '@bindings/events';
 import {
   BlockResolution,
@@ -29,6 +30,7 @@ import {
   BranchService,
   ChangesService,
   CommitDetails,
+  CommitFile,
   CommitService,
   ConflictFile,
   ConflictResolution,
@@ -67,6 +69,9 @@ import {
   UndoService,
   UpdateService,
   UpdateStatus,
+  WorktreeList,
+  WorktreeRemoval,
+  WorktreeService,
 } from '@bindings/git-client-mx/internal/services';
 import { MCPActions } from '@bindings/git-client-mx/internal/settings';
 import { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
@@ -76,6 +81,7 @@ import { Browser, CancellablePromise, Events, Window } from '@wailsio/runtime';
 import { toAppError } from './app-error';
 
 export type {
+  AgentStatus,
   AskpassRequest,
   Blame,
   BlameCommit,
@@ -115,6 +121,10 @@ export type {
   TagInfo,
   UndoItem,
   UpdateStatus,
+  WorktreeInfo,
+  WorktreeList,
+  WorktreeOverlap,
+  WorktreeRemoval,
 } from '@bindings/git-client-mx/internal/services';
 export type { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
 export type { AuditEntry, ConfirmRequest, EndpointStatus, FileSelection, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
@@ -137,6 +147,7 @@ export type {
 } from '@bindings/git-client-mx/internal/assistant';
 export { Class as CommandClass, Severity } from '@bindings/git-client-mx/internal/assistant';
 export {
+  AgentState,
   ChangeKind,
   ConflictKind,
   ConflictResolution,
@@ -532,6 +543,58 @@ export class Backend {
   setIdentity(root: string, scope: IdentityScope, name: string, email: string): Promise<IdentityInfo> {
 
     return call(() => IdentityService.SetIdentity(root, scope, { name, email }));
+  }
+
+  /** De worktrees van de repository, vergeleken met de branch van root: voor de agent-cockpit. */
+  worktrees(root: string): Promise<WorktreeList> {
+
+    return call(() => WorktreeService.List(root));
+  }
+
+  /** De bestanden die de branch van een worktree veranderde sinds hij van de basis afsplitste. */
+  worktreeFiles(root: string, path: string): Promise<CommitFile[]> {
+
+    return call(() => WorktreeService.Files(root, path));
+  }
+
+  /** De diff van één bestand uit `worktreeFiles`. */
+  worktreeDiff(root: string, path: string, file: string, origPath: string, ignoreWhitespace = false): Promise<FileDiff> {
+
+    return call(() => WorktreeService.Diff(root, path, file, origPath, ignoreWhitespace));
+  }
+
+  /** Maakt een agent-worktree `.claude/worktrees/<name>` op een nieuwe branch `agent/<name>`; geeft het pad. */
+  createWorktree(root: string, name: string, base: string): Promise<string> {
+
+    return call(() => WorktreeService.Create(root, name, base));
+  }
+
+  /** Haalt een worktree weg; met wijzigingen alleen met `force` (de map gaat dan naar de prullenbak). */
+  removeWorktree(root: string, path: string, removal: WorktreeRemoval): Promise<void> {
+
+    return call(() => WorktreeService.Remove(root, path, removal));
+  }
+
+  /** Ruimt de vermeldingen op van worktrees waarvan de map weg is. */
+  pruneWorktrees(root: string): Promise<void> {
+
+    return call(() => WorktreeService.Prune(root));
+  }
+
+  /** Opent een terminal met Claude Code in de worktree op `path`. */
+  startAgent(root: string, path: string): Promise<void> {
+
+    return call(() => WorktreeService.StartAgent(root, path));
+  }
+
+  /**
+   * Roept `handler` aan als een agent zijn status meldt, met het pad van zijn worktree.
+   *
+   * @returns een functie die het luisteren stopt.
+   */
+  onWorktreeStatus(handler: (path: string) => void): () => void {
+
+    return Events.On(WorktreesStatus, (event) => handler(event.data));
   }
 
   /** De SSH-sleutels in ~/.ssh. */
