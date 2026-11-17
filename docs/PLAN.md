@@ -1005,6 +1005,79 @@ Bewust nog niet:
   (`credential.<url>.username`).
 - Logins van een helper buiten Referentiebeheer (store, cache) tonen.
 
+### Na M6: security-review van de rest van de app ✅
+
+Security-review (17 nov. 2026) van wat de review van credentials niet bekeek: git-aanroepen,
+paden, de assistent, MCP, de servermodus, de updater, de instellingen, de frontend en de
+dependencies. Wat eruit is opgelost, allemaal in `Check` (`internal/assistant/policy.go`):
+- **Lezen dat geen lezen was.** Deze commando's gingen als "alleen lezen" door, dus zonder plan en
+  zonder vraag. Een prompt-injectie in een commitbericht of bestand kan Claude ze laten draaien:
+  - `grep -O<programma>` (`--open-files-in-pager`) start een programma via de shell: code
+    uitvoeren zonder bevestiging. Nu geweigerd, ook samen met andere korte opties (`-iO`).
+  - `clean -n --no-dry-run -f` en `clean -e -n -f` gooien niet-gevolgde bestanden weg:
+    `--no-dry-run` zet de dry run weer uit, en `-e` eet de `-n` op als patroon. Een clean is nu
+    alleen lezen met `-n` of `--dry-run` en verder alleen opties zonder waarde; anders vraagt de app
+    het, zoals elke clean.
+  - `branch --sort=… --del --forc <branch>` en `tag --sort=… --del <tag>` verwijderden zonder
+    vraag: git leest een afgekorte optie als de hele, en `--sort`, `--format`, `-a` en `-r` golden
+    als lijst. Lezen is nu: zonder naam, of met een optie waar git zelf een lijst van maakt (`-l`,
+    `--contains`, `--merged`, …) en dan elke wijziging weigert.
+  - `blame --contents`, `blame -S`, `blame --ignore-revs-file`, `grep -f` en `config --file` of
+    `--blob` lezen een bestand buiten de repository, en de inhoud ging naar Anthropic (`-S` zet
+    elke regel in een foutmelding, `grep -f` een patroon dat geen geldige regex is).
+  - `remote show <URL of pad>`: een onbekende naam is voor git een adres, dus verbinding met elke
+    server (gegevens in de URL, of een inlogvraag van askpass voor die server). Alleen namen nog.
+  - `reflog write` veranderde de reflog; alleen `show`, `list` en `exists` mogen nog.
+- **Afkortingen en samengevoegde korte opties.** `Runner.Exec` (alleen voor de assistent) zet
+  `GIT_TEST_DISALLOW_ABBREVIATED_OPTIONS`, zodat git `--upload-p`, `--no-verif` en dergelijke
+  weigert. `Check` herkent afkortingen daarnaast zelf bij de verboden en de gevaarlijke opties, en
+  korte opties in één argument (`commit -nm`, `rebase -xmake`, `branch -Df`).
+- Tests: alle commando's hierboven door de agentlus met een nagebootste API (geweigerd; het
+  programma liep niet, en het bestand, de branch en de tag zijn er nog; met de oude `Check` gingen
+  ze allemaal door), de indeling met wat wel moet blijven werken (`log --merge`,
+  `branch --sort=-committerdate`, `clean -nd`, `remote show origin`, `blame --ignore-rev`), en git
+  zelf met een afgekorte optie via `Exec`.
+
+In orde bevonden:
+- **Git-aanroepen**: invoer staat na `--end-of-options` of `--`, hashes via `ValidHash`, namen via
+  `check-ref-format`; `GIT_LITERAL_PATHSPECS` maakt van `:(glob)` een gewone bestandsnaam.
+- **Paden**: `validPath` (`filepath.IsLocal`, op Windows ook zonder `:` en apparaatnamen) houdt
+  elk pad binnen de repository; weggooien werkt alleen op paden uit de status, een conflict
+  oplossen alleen op paden met conflictversies.
+- **Herstelpunten**: gemaakt vlak voor de eerste stap van een goedgekeurd plan; terugzetten kan
+  alleen met een id uit het eigen bestand in de `.git`-map.
+- **MCP**: 17 tools, waarvan 8 acties (stagen, committen, branches, fetch, pull, push); die staan
+  per groep uit, vragen elke keer toestemming en komen in het auditlog. Host, `Origin` en token
+  gaan voor alles.
+- **Servermodus**, nagelopen met curl tegen de echte server: alleen dezelfde origin komt bij de
+  bindings. Een andere poort, een andere site, `Origin: null`, een DNS-rebinding-host en
+  `Sec-Fetch-Site: cross-site` krijgen 403, ook bij de websocket.
+- **Updater**: alleen `https://` op de host uit de build, de installer en `SHA256SUMS` van dezelfde
+  server, alleen een nieuwere versie (geen downgrade), en alleen de bestandsnaam in een eigen map
+  in `%TEMP%`.
+- **Instellingen**: de sleutel staat met DPAPI in `assistant-secrets.dat`, gaat alleen naar
+  api.anthropic.com, en een fout van de SDK komt zonder de headers in de app.
+- **Frontend**: geen `innerHTML` of `bypassSecurityTrust*`, de eigen Markdown kent geen links, en
+  alleen de releasepagina gaat via `Browser.OpenURL` open.
+- **Dependencies**: `npm audit --omit=dev` vindt niets. `govulncheck` vindt twee kwetsbaarheden in
+  de standaardbibliotheek van de lokale Go 1.27.2 (GO-2026-6859 in net/http, GO-2026-6809 in
+  crypto/x509, opgelost in 1.27.4 en 1.27.3); CI en de release nemen met `go-version: '1.27'` de
+  nieuwste patch. Verder alleen `x/crypto/openpgp`, dat de app niet aanroept.
+
+Bewust nog niet:
+- Het herstelpunt bewaart geen niet-gevolgde bestanden: een goedgekeurd plan met `add -A` en
+  `reset --hard`, of `checkout -f`, kan ze kwijtmaken zonder dat de app het nog een keer vraagt.
+- Een stap van een plan kan een bestand buiten de repository lezen (`commit -F`,
+  `--pathspec-from-file`) of een willekeurige URL ophalen (`fetch <URL>`); de gebruiker ziet het
+  commando voluit voordat hij het plan goedkeurt.
+- `GIT_TEST_DISALLOW_ABBREVIATED_OPTIONS` geldt ook voor een hook die git bij een stap van de
+  assistent start; een hook die zelf afgekorte opties gebruikt, faalt dan.
+- De servermodus heeft geen login: een programma zonder `Origin` (geen browser) kan de bindings
+  aanroepen, en `GIT_CLIENT_MX_MCP_TOKEN` wordt niet op vorm gecontroleerd. Het is een testbuild
+  (`-tags server`) die niet in de release zit.
+- Askpass vergelijkt het token niet in vaste tijd: 32 willekeurige bytes, alleen op 127.0.0.1 en
+  alleen in de omgeving van git.
+
 ### Na de MVP
 Zie [ROADMAP.md](ROADMAP.md) voor de volgorde en de stand.
 

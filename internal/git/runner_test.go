@@ -80,3 +80,28 @@ func TestBaseArgs(t *testing.T) {
 		t.Errorf("baseArgs(true) = %v: mist --no-optional-locks", got)
 	}
 }
+
+// Exec draait de commando's van de assistent. Git leest "--del --forc" anders als --delete
+// --force, terwijl de controle van de assistent alleen de volledige namen kent; daarom weigert git
+// hier elke afkorting en blijft de branch staan.
+func TestExecRefusesAbbreviatedOptions(t *testing.T) {
+	dir := newRepo(t)
+	commit(t, dir, "a.txt", "een\n")
+	git(t, dir, "branch", "feature")
+
+	result, err := NewRunner().Exec(context.Background(), dir, true, "branch", "--sort=refname", "--del", "--forc", "feature")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.ExitCode == 0 {
+		t.Fatalf("branch --del --forc slaagde: %s", result.Stdout)
+	}
+	if _, err := NewRunner().Read(context.Background(), dir, "rev-parse", "--verify", "--quiet", "refs/heads/feature"); err != nil {
+		t.Fatalf("branch feature is weg: %v", err)
+	}
+
+	// Voluit geschreven opties werken gewoon.
+	if result, err := NewRunner().Exec(context.Background(), dir, true, "log", "--oneline", "--max-count=1"); err != nil || result.ExitCode != 0 {
+		t.Fatalf("log --oneline: %v, exit %d: %s", err, result.ExitCode, result.Stderr)
+	}
+}

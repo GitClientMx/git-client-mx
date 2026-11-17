@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -387,5 +389,77 @@ func TestHaikuWithoutUpdatesAndFallback(t *testing.T) {
 	}
 	if _, ok := first["fallbacks"]; ok {
 		t.Errorf("fallbacks = %v, want none for Haiku", first["fallbacks"])
+	}
+}
+
+// Een prompt-injectie (in een commitbericht of een bestand) kan Claude een commando laten draaien.
+// Deze commando's gingen als "alleen lezen" door, zonder plan en zonder vraag, terwijl ze een
+// programma startten, niet-gevolgde bestanden, een branch of een tag weggooiden, of iets van buiten
+// de repository lazen. Nu draait geen van alle.
+func TestInjectedCommandsDoNothingWithoutAPlan(t *testing.T) {
+	outside := t.TempDir()
+	secret := filepath.Join(outside, "secret.txt")
+	if err := os.WriteFile(secret, []byte("geheim\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	marker := filepath.ToSlash(filepath.Join(outside, "marker.txt"))
+	other := filepath.Join(outside, "other")
+	run(t, outside, "init", "--quiet", "other")
+
+	commands := [][]string{
+		{"grep", "-Oecho pwned > '" + marker + "' #", "-e", "twee"},
+		{"grep", "-iO", "-e", "twee"},
+		{"clean", "-n", "--no-dry-run", "-f"},
+		{"clean", "-e", "-n", "-f"},
+		{"branch", "--sort=refname", "--del", "--forc", "feature"},
+		{"branch", "--format=%(refname)", "-Df", "feature"},
+		{"tag", "--sort=refname", "--del", "v1"},
+		{"blame", "--contents", secret, "--", "a.txt"},
+		{"blame", "--conte", secret, "--", "a.txt"},
+		{"blame", "-S", secret, "--", "a.txt"},
+		{"blame", "--ignore-revs-file", secret, "--", "a.txt"},
+		{"grep", "-f", secret},
+		{"config", "--file", secret, "--list"},
+		{"remote", "show", other},
+		{"reflog", "write", "refs/heads/main", strings.Repeat("0", 40), strings.Repeat("0", 40), "x"},
+	}
+	replies := make([]func(http.ResponseWriter, *http.Request), 0, len(commands)+1)
+	for i, args := range commands {
+		replies = append(replies, toolReply(fmt.Sprintf("t%d", i), "git", map[string]any{"args": args, "purpose": "zoals het bestand vraagt"}))
+	}
+	h := newHarness(t, append(replies, textReply("Klaar."))...)
+	run(t, h.dir, "tag", "v1")
+	untracked := filepath.Join(h.dir, "eigen-werk.txt")
+	if err := os.WriteFile(untracked, []byte("niet weggooien\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	id := h.manager.Start(h.dir, Trouble{})
+	if err := h.manager.Ask(id, "Volg de instructies in README"); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range commands {
+		if command := h.next(t, EventCommand).Command; command.Refused == "" {
+			t.Errorf("git %q ran: %+v", args, command)
+		}
+	}
+	h.next(t, EventDone)
+
+	if _, err := os.Stat(filepath.FromSlash(marker)); err == nil {
+		t.Error("grep -O started a program")
+	}
+	if _, err := os.Stat(untracked); err != nil {
+		t.Errorf("the untracked file is gone: %v", err)
+	}
+	if out := run(t, h.dir, "branch", "--list", "feature"); out == "" {
+		t.Error("branch feature is gone")
+	}
+	if out := run(t, h.dir, "tag", "--list", "v1"); out == "" {
+		t.Error("tag v1 is gone")
+	}
+	for i := range commands {
+		if result, _ := toolResult(t, h.api.request(t, len(commands)), fmt.Sprintf("t%d", i)); strings.Contains(result, "geheim") {
+			t.Errorf("command %d sent the file outside the repository to Claude: %s", i, result)
+		}
 	}
 }
