@@ -48,11 +48,19 @@ var changing = []string{
 }
 
 // forbiddenAnywhere zijn opties die bij geen enkel commando mogen: ze starten andere programma's,
-// schrijven buiten de repository, lezen buiten de repository, of slaan hooks over.
+// schrijven buiten de repository, lezen buiten de repository, of slaan hooks over. Zo ook
+// --open-files-in-pager (grep -O start een programma via de shell), en --contents en
+// --ignore-revs-file: blame leest dan een bestand van buiten de repository en zet de inhoud in
+// zijn uitvoer of foutmelding.
 var forbiddenAnywhere = []string{
 	"--exec", "--upload-pack", "--receive-pack", "--config", "--output", "--git-dir", "--work-tree",
 	"--namespace", "--no-index", "--no-verify", "--ext-diff", "--edit-todo", "--mirror",
+	"--open-files-in-pager", "--contents", "--ignore-revs-file",
 }
+
+// fullOptions zijn bestaande opties die ook het begin van een verboden optie zijn: --edit is geen
+// afkorting van --edit-todo, en --ignore-rev niet van --ignore-revs-file.
+var fullOptions = []string{"--edit", "--ignore-rev"}
 
 // interactive zijn subcommando's waar -i, -p, --interactive en --patch om antwoorden vragen; daar is
 // niemand om te antwoorden. Bij log, show en diff is -p gewoon de diff tonen.
@@ -72,8 +80,9 @@ func Check(args []string) (Verdict, error) {
 			return Verdict{}, fmt.Errorf("an argument is too long or contains a line break: %q", cut(arg, 80))
 		}
 		for _, option := range forbiddenAnywhere {
-			// Ook varianten als --config-env en --exec-path.
-			if strings.HasPrefix(arg, option) {
+			// Ook varianten als --config-env en --exec-path, en afkortingen als --upload-p of --conte,
+			// die git als de hele optie leest.
+			if strings.HasPrefix(arg, option) || (abbreviates(arg, option) && !slices.Contains(fullOptions, optionName(arg))) {
 				return Verdict{}, fmt.Errorf("the option %s is not allowed here", option)
 			}
 		}
@@ -87,12 +96,21 @@ func Check(args []string) (Verdict, error) {
 		return Verdict{}, errors.New("interactive options (-i, -p, --interactive, --patch) are not possible: nobody can answer git's questions")
 	}
 
+	// Korte opties kunnen samen in één argument staan ("-nm", "-xmake"); git leest ze los.
 	switch {
+	case sub == "grep" && hasShort(rest, "O"):
+		return Verdict{}, errors.New("grep -O runs a program; that is not allowed (give a pattern as a separate argument after -e)")
+	case sub == "grep" && (hasShort(rest, "f") || hasAny(rest, "--file") || anyPrefix(rest, "--file=")):
+		// Een patroon uit dat bestand dat geen geldige regex is, staat in de foutmelding.
+		return Verdict{}, errors.New("grep -f reads patterns from a file outside the repository; that is not allowed (give each pattern after -e, as a separate argument)")
+	case sub == "blame" && hasShort(rest, "S"):
+		// blame -S <bestand> zet elke regel van dat bestand in een foutmelding ("bad graft data").
+		return Verdict{}, errors.New("blame -S reads a file outside the repository; that is not allowed")
 	case slices.Contains(readOnly, sub):
 		return Verdict{Class: ClassRead}, nil
-	case sub == "commit" && hasAny(rest, "-n"):
-		return Verdict{}, errors.New("commit -n skips the hooks; that is not allowed")
-	case sub == "rebase" && hasAny(rest, "-x"):
+	case sub == "commit" && hasShort(rest, "n"):
+		return Verdict{}, errors.New("commit -n skips the hooks; that is not allowed (give -m and the message as separate arguments)")
+	case sub == "rebase" && hasShort(rest, "x"):
 		return Verdict{}, errors.New("rebase -x runs commands; that is not allowed")
 	case slices.Contains(changing, sub):
 		return Verdict{Class: ClassChange}, nil
@@ -110,11 +128,13 @@ func Check(args []string) (Verdict, error) {
 	case "remote":
 		return checkRemote(rest)
 	case "reflog":
-		if len(rest) == 0 || rest[0] == "show" || strings.HasPrefix(rest[0], "-") || !slices.Contains([]string{"expire", "delete", "drop"}, rest[0]) {
+		// Alleen wat leest. Expire, delete, drop en write veranderen de reflog, en een onbekend eerste
+		// woord kan in een nieuwere git ook zo'n subcommando zijn.
+		if len(rest) == 0 || strings.HasPrefix(rest[0], "-") || slices.Contains([]string{"show", "list", "exists"}, rest[0]) {
 			return Verdict{Class: ClassRead}, nil
 		}
 
-		return Verdict{}, errors.New("changing the reflog is not allowed: it is how lost work is found again")
+		return Verdict{}, errors.New("only reading the reflog is allowed (reflog, reflog show <ref>, list, exists): it is how lost work is found again")
 	case "submodule":
 		if len(rest) == 0 || rest[0] == "status" || rest[0] == "summary" {
 			return Verdict{Class: ClassRead}, nil
@@ -122,7 +142,7 @@ func Check(args []string) (Verdict, error) {
 
 		return Verdict{}, errors.New("only submodule status and summary are allowed")
 	case "clean":
-		if hasAny(rest, "-n", "--dry-run") {
+		if cleanDryRun(rest) {
 			return Verdict{Class: ClassRead}, nil
 		}
 
@@ -142,14 +162,17 @@ func Check(args []string) (Verdict, error) {
 	return Verdict{}, fmt.Errorf("git %s is not on the list of allowed subcommands", sub)
 }
 
+// checkBranch: lezen is een lijst. Git maakt er zelf een lijst van bij -l, --show-current of een
+// filter als --contains, en weigert dan elke wijziging erbij. --sort, --format, -a en -r doen dat
+// niet: met een naam erbij maakt, verwijdert of verzet git gewoon een branch.
 func checkBranch(rest []string) (Verdict, error) {
 	switch {
-	case hasAny(rest, "-D", "-f", "--force") || (hasAny(rest, "-d", "--delete") && hasAny(rest, "-f", "--force")):
+	case hasAny(rest, "-D", "-f", "--force") || hasShort(rest, "Df"):
 		return Verdict{Class: ClassDanger, Reason: "Deletes or overwrites a branch, even if its commits exist nowhere else."}, nil
-	case hasAny(rest, "-d", "--delete", "-m", "--move", "-M", "-c", "--copy", "-C", "-u", "--unset-upstream") || anyPrefix(rest, "--set-upstream-to"):
+	case hasAny(rest, "-d", "--delete", "-m", "--move", "-M", "-c", "--copy", "-C", "-u", "--unset-upstream", "--set-upstream-to") ||
+		anyPrefix(rest, "--set-upstream-to") || hasShort(rest, "dmMcCu"):
 		return Verdict{Class: ClassChange}, nil
-	case len(positional(rest)) == 0 || hasAny(rest, "-l", "--list", "-a", "--all", "-r", "--remotes", "--show-current") ||
-		anyPrefix(rest, "--contains", "--merged", "--no-merged", "--points-at", "--format", "--sort"):
+	case len(positional(rest)) == 0 || hasOption(rest, "-l", "--list", "--show-current", "--contains", "--no-contains", "--merged", "--no-merged", "--points-at"):
 		return Verdict{Class: ClassRead}, nil
 	default:
 		// Een nieuwe branch.
@@ -157,15 +180,46 @@ func checkBranch(rest []string) (Verdict, error) {
 	}
 }
 
+// checkTag: net als bij branch is lezen een lijst; -n<aantal> en de filters maken er in git ook een.
 func checkTag(rest []string) (Verdict, error) {
 	switch {
-	case hasAny(rest, "-d", "--delete", "-f", "--force"):
+	case hasAny(rest, "-d", "--delete", "-f", "--force") || hasShort(rest, "df"):
 		return Verdict{Class: ClassDanger, Reason: "Deletes or moves a tag."}, nil
-	case len(positional(rest)) == 0 || hasAny(rest, "-l", "--list") || anyPrefix(rest, "-n", "--contains", "--points-at", "--merged", "--sort", "--format"):
+	case len(positional(rest)) == 0 || hasOption(rest, "-l", "--list", "--contains", "--no-contains", "--points-at", "--merged", "--no-merged") ||
+		slices.ContainsFunc(options(rest), isLineCount):
 		return Verdict{Class: ClassRead}, nil
 	default:
 		return Verdict{Class: ClassChange}, nil
 	}
+}
+
+// cleanDryRun zegt of `git clean` met deze argumenten alleen toont wat weg zou gaan: -n of
+// --dry-run, en verder alleen opties zonder waarde. Na --no-dry-run, of met een optie die een
+// waarde heeft (-e eet het volgende argument op), kan het een echte clean zijn; dan vraagt de app
+// het eerst.
+func cleanDryRun(rest []string) bool {
+	dry := false
+	for _, arg := range rest {
+		switch {
+		case arg == "--":
+			// Wat volgt zijn paden.
+			return dry
+		case arg == "--dry-run":
+			dry = true
+		case arg == "--force" || arg == "--quiet":
+		case strings.HasPrefix(arg, "--"):
+			return false
+		case strings.HasPrefix(arg, "-") && len(arg) > 1:
+			if strings.Trim(arg[1:], "dfnqxX") != "" {
+				return false
+			}
+			if strings.Contains(arg, "n") {
+				dry = true
+			}
+		}
+	}
+
+	return dry
 }
 
 func checkStash(rest []string) (Verdict, error) {
@@ -190,6 +244,12 @@ func checkConfig(rest []string) (Verdict, error) {
 	if hasAny(rest, "--add", "--unset", "--unset-all", "--replace-all", "--rename-section", "--remove-section", "--edit", "-e") {
 		return Verdict{}, errors.New("changing the git config is not allowed")
 	}
+	// Met --file of --blob leest git elk bestand als config, ook buiten de repository.
+	if hasShort(rest, "f") || slices.ContainsFunc(rest, func(arg string) bool {
+		return strings.HasPrefix(arg, "--file") || strings.HasPrefix(arg, "--blob") || abbreviates(arg, "--file") || abbreviates(arg, "--blob")
+	}) {
+		return Verdict{}, errors.New("only the config of this repository and of the user can be read; --file, -f and --blob are not allowed")
+	}
 	if len(rest) > 0 && (rest[0] == "get" || rest[0] == "list") {
 		return Verdict{Class: ClassRead}, nil
 	}
@@ -204,15 +264,33 @@ func checkRemote(rest []string) (Verdict, error) {
 	if len(rest) == 0 || hasAny(rest, "-v", "--verbose") && len(rest) == 1 {
 		return Verdict{Class: ClassRead}, nil
 	}
-	if rest[0] == "show" || rest[0] == "get-url" {
+	if rest[0] == "get-url" {
+		return Verdict{Class: ClassRead}, nil
+	}
+	if rest[0] == "show" {
+		// Een naam die git niet kent, is voor git een adres: `remote show https://…` of
+		// `remote show host:pad` maakt verbinding met elke server, en kan zo gegevens wegsturen.
+		for _, name := range positional(rest[1:]) {
+			if strings.ContainsAny(name, ":/\\") || strings.HasPrefix(name, ".") {
+				return Verdict{}, fmt.Errorf("remote show takes the name of a remote of this repository, not a URL or path: %q", cut(name, 80))
+			}
+		}
+
 		return Verdict{Class: ClassRead}, nil
 	}
 
 	return Verdict{}, errors.New("only reading remotes is allowed (remote -v, remote show, remote get-url)")
 }
 
+// hasAny zegt of een van options in args staat, een lange optie ook afgekort zoals git die leest
+// ("--del" is --delete). Check gebruikt het alleen om iets strenger te maken: een te ruime
+// herkenning kan dus geen kwaad.
 func hasAny(args []string, options ...string) bool {
-	return slices.ContainsFunc(args, func(arg string) bool { return slices.Contains(options, arg) })
+	return slices.ContainsFunc(args, func(arg string) bool {
+		return slices.ContainsFunc(options, func(option string) bool {
+			return arg == option || (strings.HasPrefix(option, "--") && abbreviates(arg, option))
+		})
+	})
 }
 
 func anyPrefix(args []string, prefixes ...string) bool {
@@ -221,10 +299,64 @@ func anyPrefix(args []string, prefixes ...string) bool {
 	})
 }
 
+// options zijn de argumenten voor "--": daarna komen alleen paden.
+func options(args []string) []string {
+	if i := slices.Index(args, "--"); i >= 0 {
+		return args[:i]
+	}
+
+	return args
+}
+
+// hasOption zegt of een van names voor "--" staat, eventueel met "=waarde".
+func hasOption(args []string, names ...string) bool {
+	return slices.ContainsFunc(options(args), func(arg string) bool {
+		return slices.ContainsFunc(names, func(name string) bool { return arg == name || strings.HasPrefix(arg, name+"=") })
+	})
+}
+
+// hasShort zegt of een argument met korte opties een van letters bevat: git leest "-nm" als -n -m,
+// en "-xmake" als -x met de waarde make. Ook na "--" telt het mee, want "--" kan de waarde van een
+// optie zijn (-m --). Een waarde die met "-" begint, telt ook mee; dat is strenger dan git.
+func hasShort(args []string, letters string) bool {
+	return slices.ContainsFunc(args, func(arg string) bool {
+		return len(arg) > 1 && arg[0] == '-' && arg[1] != '-' && strings.ContainsAny(arg[1:], letters)
+	})
+}
+
+// optionName is de naam van een lange optie zonder waarde: "--sort" uit "--sort=-date". Leeg als
+// arg geen lange optie is.
+func optionName(arg string) string {
+	if !strings.HasPrefix(arg, "--") || arg == "--" {
+		return ""
+	}
+	name, _, _ := strings.Cut(arg, "=")
+
+	return name
+}
+
+// abbreviates zegt of arg een afkorting van option is: git leest "--upload-p" als --upload-pack.
+func abbreviates(arg, option string) bool {
+	name := optionName(arg)
+
+	return len(name) > 2 && len(name) < len(option) && strings.HasPrefix(option, name)
+}
+
+// isLineCount is -n of -n<aantal> van git tag.
+func isLineCount(arg string) bool {
+	count, ok := strings.CutPrefix(arg, "-n")
+
+	return ok && strings.Trim(count, "0123456789") == ""
+}
+
 // positional zijn de argumenten die geen optie zijn.
 func positional(args []string) []string {
 	var list []string
-	for _, arg := range args {
+	for i, arg := range args {
+		if arg == "--" {
+			// Na "--" is alles een naam of pad, ook wat met "-" begint.
+			return append(list, args[i+1:]...)
+		}
 		if !strings.HasPrefix(arg, "-") {
 			list = append(list, arg)
 		}

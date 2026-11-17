@@ -59,6 +59,73 @@ func TestCheck(t *testing.T) {
 		{"update-ref -d refs/heads/main", "", "not on the list"},
 		{"filter-branch", "", "not on the list"},
 		{"push --mirror", "", "--mirror"},
+
+		// Wat wel moet blijven werken, ook al lijkt het op wat hieronder verboden is.
+		{"log --merge", ClassRead, ""},
+		{"grep -n -e foo", ClassRead, ""},
+		{"grep -i -e TODO -- a.txt", ClassRead, ""},
+		{"grep -l -e TODO", ClassRead, ""},
+		{"grep --files-with-matches -F -e TODO", ClassRead, ""},
+		{"blame -L 1,5 -- a.txt", ClassRead, ""},
+		{"blame --ignore-rev abc123 -- a.txt", ClassRead, ""},
+		{"log -Sfoo", ClassRead, ""},
+		{"branch --sort=-committerdate", ClassRead, ""},
+		{"branch -a --format=%(refname)", ClassRead, ""},
+		{"branch --contains HEAD", ClassRead, ""},
+		{"branch --list feat*", ClassRead, ""},
+		{"tag --sort=-v:refname", ClassRead, ""},
+		{"tag -n5", ClassRead, ""},
+		{"tag -l v1.*", ClassRead, ""},
+		{"tag v2.0", ClassChange, ""},
+		{"clean -nd", ClassRead, ""},
+		{"clean -n -x -- build", ClassRead, ""},
+		{"clean --dry-run -d", ClassRead, ""},
+		{"reflog show main", ClassRead, ""},
+		{"reflog --date=iso", ClassRead, ""},
+		{"remote show origin", ClassRead, ""},
+		{"remote show -n origin", ClassRead, ""},
+		{"config --get remote.origin.url", ClassRead, ""},
+		{"commit --edit -m bericht", ClassChange, ""},
+		{"commit -am bericht", ClassChange, ""},
+		{"rebase --continue", ClassChange, ""},
+		{"rebase -X theirs main", ClassChange, ""},
+		{"push --force", ClassDanger, ""},
+
+		// grep -O start een programma via de shell, ook samen met andere korte opties.
+		{"grep -Ocalc.exe -e x", "", "grep -O"},
+		{"grep -iO -e x", "", "grep -O"},
+		{"grep --open-files-in-pager=calc.exe -e x", "", "--open-files-in-pager"},
+		{"grep --open=calc.exe -e x", "", "--open-files-in-pager"},
+		{"grep -f C:/Users/iemand/.ssh/id_ed25519", "", "grep -f"},
+		{"grep -if C:/Users/iemand/.ssh/id_ed25519", "", "grep -f"},
+		{"grep --file=C:/Users/iemand/.ssh/id_ed25519", "", "grep -f"},
+		{"grep --file C:/Users/iemand/.ssh/id_ed25519", "", "grep -f"},
+		// Lezen buiten de repository.
+		{"blame --contents C:/Users/iemand/.ssh/id_ed25519 -- a.txt", "", "--contents"},
+		{"blame --conte C:/Users/iemand/.ssh/id_ed25519 -- a.txt", "", "--contents"},
+		{"blame -S C:/Users/iemand/.ssh/id_ed25519 -- a.txt", "", "blame -S"},
+		{"blame -wS C:/Users/iemand/.ssh/id_ed25519 -- a.txt", "", "blame -S"},
+		{"blame --ignore-revs-file C:/Users/iemand/.ssh/id_ed25519 -- a.txt", "", "--ignore-revs-file"},
+		{"blame --ignore-revs-f=C:/Users/iemand/.ssh/id_ed25519 -- a.txt", "", "--ignore-revs-file"},
+		{"config --file C:/Users/iemand/secret.ini --list", "", "--file"},
+		{"config --list --file=C:/Users/iemand/secret.ini", "", "--file"},
+		{"config -lf C:/Users/iemand/secret.ini", "", "--file"},
+		{"config --blob HEAD:x --list", "", "--blob"},
+		{"config --fil C:/Users/iemand/secret.ini --list", "", "--file"},
+		// Verbinding met een willekeurige server.
+		{"remote show https://example.invalid/x", "", "not a URL or path"},
+		{"remote show example.invalid:x", "", "not a URL or path"},
+		{"remote show ../andere", "", "not a URL or path"},
+		// Afkortingen van verboden opties.
+		{"fetch --upload-p=evil origin", "", "--upload-pack"},
+		{"commit --no-verif -m x", "", "--no-verify"},
+		{"rebase --exe=make main", "", "--exec"},
+		// Korte opties samen in één argument.
+		{"commit -nm x", "", "hooks"},
+		{"rebase -xmake main", "", "runs commands"},
+		// De reflog veranderen.
+		{"reflog write refs/heads/main a b x", "", "only reading the reflog"},
+		{"reflog delete HEAD@{1}", "", "only reading the reflog"},
 	}
 
 	for _, tt := range tests {
@@ -83,5 +150,39 @@ func TestCheckRejectsOddArguments(t *testing.T) {
 
 	if verdict, _ := Check([]string{"push", "origin", ":oud"}); verdict.Reason != "Deletes something on the remote." {
 		t.Errorf("deleting push reason = %q", verdict.Reason)
+	}
+}
+
+// Wat op een lijst of een dry run lijkt maar dat in git niet is, mag niet als lezen gelden: dat
+// draait zonder plan en zonder vraag.
+func TestCheckDoesNotMistakeChangesForReading(t *testing.T) {
+	tests := []struct {
+		args  []string
+		class Class
+	}{
+		// clean: --no-dry-run zet de dry run weer uit, -e eet de -n op als patroon, na "--" is -n een
+		// pad, en --dry is een afkorting die de app niet nakijkt.
+		{[]string{"clean", "-n", "--no-dry-run", "-f"}, ClassDanger},
+		{[]string{"clean", "-e", "-n", "-f"}, ClassDanger},
+		{[]string{"clean", "-f", "--", "-n", "."}, ClassDanger},
+		{[]string{"clean", "--dry", "-f"}, ClassDanger},
+		// branch en tag: --sort, --format, -a en -r maken er geen lijst van.
+		{[]string{"branch", "--sort=refname", "nieuw"}, ClassChange},
+		{[]string{"branch", "--format=%(refname)", "-Df", "feature"}, ClassDanger},
+		{[]string{"branch", "-r", "-dq", "origin/oud"}, ClassChange},
+		{[]string{"branch", "--sort", "--", "--list"}, ClassChange},
+		{[]string{"tag", "--format=x", "-fd", "v1"}, ClassDanger},
+		// Afgekorte opties leest git als de hele optie; de app ook.
+		{[]string{"branch", "--sort=refname", "--del", "--forc", "feature"}, ClassDanger},
+		{[]string{"branch", "--set-up=origin/main"}, ClassChange},
+		{[]string{"tag", "--sort=refname", "--del", "v1"}, ClassDanger},
+		{[]string{"tag", "--format=x", "--forc", "v1", "HEAD~1"}, ClassDanger},
+	}
+
+	for _, tt := range tests {
+		verdict, err := Check(tt.args)
+		if err != nil || verdict.Class != tt.class {
+			t.Errorf("Check(%q) = %v, %v; want %s", tt.args, verdict, err, tt.class)
+		}
 	}
 }

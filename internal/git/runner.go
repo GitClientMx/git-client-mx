@@ -151,9 +151,16 @@ type Result struct {
 	ExitCode int
 }
 
+// noAbbreviations laat git een afgekorte lange optie weigeren. Git leest "--del" anders als
+// --delete en "--forc" als --force, en de controle van de assistent (assistant.Check) kent alleen
+// de volledige namen: zo'n afkorting zou er ongezien langs gaan. Git kent deze variabele sinds
+// 2.24; hij heet een testvariabele, maar doet precies dit.
+const noAbbreviations = "GIT_TEST_DISALLOW_ABBREVIATED_OPTIONS=true"
+
 // Exec voert git uit en geeft alles terug, ook bij een andere exitcode dan 0: voor de assistent,
 // die zelf moet lezen wat git zei. De fout is alleen gezet als git niet kon starten of ctx afliep.
-// Met readOnly komt --no-optional-locks erbij, zoals bij Read.
+// Met readOnly komt --no-optional-locks erbij, zoals bij Read. De argumenten komen van Claude,
+// dus afgekorte opties weigert git hier (zie noAbbreviations).
 func (r *Runner) Exec(ctx context.Context, dir string, readOnly bool, args ...string) (Result, error) {
 	binary, err := r.Binary()
 	if err != nil {
@@ -162,7 +169,7 @@ func (r *Runner) Exec(ctx context.Context, dir string, readOnly bool, args ...st
 
 	cmd := exec.CommandContext(ctx, binary, append(baseArgs(readOnly), args...)...)
 	cmd.Dir = dir
-	cmd.Env = r.environment()
+	cmd.Env = append(r.environment(), noAbbreviations)
 	cmd.SysProcAttr = sysProcAttr()
 
 	var stdout, stderr bytes.Buffer
