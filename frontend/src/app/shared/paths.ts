@@ -57,6 +57,12 @@ export function buildTree<T>(items: readonly T[], pathOf: (item: T) => string): 
   return root.children.map(compact).sort(byKindAndName);
 }
 
+/** De bestanden in een map van de boom, ook die in submappen. */
+export function itemsIn<T>(node: TreeNode<T>): T[] {
+
+  return node.item === null ? node.children.flatMap((child) => itemsIn(child)) : [node.item];
+}
+
 function compact<T>(node: TreeNode<T>): TreeNode<T> {
 
   let current = node;

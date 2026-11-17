@@ -2,6 +2,7 @@ import { CdkVirtualScrollViewport, ScrollingModule } from '@angular/cdk/scrollin
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 
 import { FileDiff, LineKind } from '../../core/wails/backend';
+import { IconName } from '../ui/icon';
 import { Splitter } from '../ui/splitter';
 import { ViewportSize } from '../ui/viewport-size';
 import { DiffPreferences } from './diff-preferences';
@@ -11,10 +12,11 @@ import { Segment, lineSegments } from './word-diff';
 /** Onder elkaar of naast elkaar. */
 export type DiffMode = 'unified' | 'split';
 
-/** Een knop in de kop van elke hunk, zoals "Hunk stagen". */
+/** Een knop in de kop van elke hunk, zoals "Hunk stagen"; het icoon staat in het contextmenu. */
 export interface HunkAction {
   id: string;
   label: string;
+  icon: IconName;
 }
 
 /** Een klik op een regel om hem te (de)selecteren. */
@@ -201,6 +203,12 @@ export class DiffViewer {
   protected trackRow(index: number): number {
 
     return index;
+  }
+
+  /** De hunk van een rij, voor het contextmenu van het diff-paneel (`data-hunk`). */
+  protected hunkOf(row: DiffRow): number | null {
+
+    return row.type === 'pair' ? (row.left ?? row.right)?.hunk ?? null : row.hunk;
   }
 
   protected isSelected(hunk: number, line: number): boolean {

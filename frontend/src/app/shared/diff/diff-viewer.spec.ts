@@ -24,7 +24,7 @@ class Host {
   readonly mode = signal<DiffMode>('unified');
   readonly selectable = signal(true);
   readonly selected = signal<ReadonlySet<string>>(new Set(['0:2']));
-  readonly actions: HunkAction[] = [{ id: 'stage', label: 'Stage hunk' }];
+  readonly actions: HunkAction[] = [{ id: 'stage', label: 'Stage hunk', icon: 'plus' }];
   readonly toggles: LineToggle[] = [];
   readonly hunkActions: { hunk: number; action: string }[] = [];
 }

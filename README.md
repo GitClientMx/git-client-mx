@@ -3,6 +3,8 @@
 Desktop-GUI voor git: een Angular 22-frontend in een Wails v3-venster, met een Go-backend die de
 geïnstalleerde `git` aanstuurt. Het plan en de mijlpalen staan in [docs/PLAN.md](docs/PLAN.md).
 
+![Git Client MX met de weergave Changes: links de gewijzigde bestanden als mappenboom, rechts de diff van het gekozen bestand](docs/screenshots/changes.png)
+
 De interface is Engels, ook wat Claude in de app zegt; het commentaar in de code en de
 documentatie zijn Nederlands.
 

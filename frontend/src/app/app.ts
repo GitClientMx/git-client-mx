@@ -29,6 +29,7 @@ import { SyncError } from './features/sync/sync-error';
 import { openUpdateDialog } from './features/update/update-dialog';
 import { Icon, IconName } from './shared/ui/icon';
 import { Splitter } from './shared/ui/splitter';
+import { TextMenu } from './shared/ui/text-menu';
 
 const THEME_LABELS: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' };
 const THEME_ICONS: Record<Theme, IconName> = { system: 'theme-system', light: 'theme-light', dark: 'theme-dark' };
@@ -40,7 +41,10 @@ const THEME_ICONS: Record<Theme, IconName> = { system: 'theme-system', light: 't
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, RepositoryTabs, RepositoryMenu, BranchMenu, SyncBar, SyncError, StashNotice, UndoBar, UndoMenu, OperationBar, AssistantPanel, Icon, Splitter],
+  imports: [
+    RouterOutlet, RouterLink, RouterLinkActive, RepositoryTabs, RepositoryMenu, BranchMenu, SyncBar, SyncError, StashNotice, UndoBar, UndoMenu, OperationBar,
+    AssistantPanel, Icon, Splitter, TextMenu,
+  ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

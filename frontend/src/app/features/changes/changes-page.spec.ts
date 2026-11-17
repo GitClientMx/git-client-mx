@@ -21,6 +21,8 @@ describe('ChangesPage', () => {
     TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
   });
 
+  afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = '')));
+
   async function render(): Promise<HTMLElement> {
 
     await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
@@ -32,6 +34,25 @@ describe('ChangesPage', () => {
     await fixture.whenStable();
 
     return fixture.nativeElement as HTMLElement;
+  }
+
+  /** Een rechtsklik, zoals de webview hem doorgeeft. */
+  function rightClick(target: Element | null | undefined): void {
+
+    target?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }));
+  }
+
+  /** De labels in het open menu, zonder de uitleg eronder. */
+  function menuLabels(): string[] {
+
+    return [...document.querySelectorAll('.cdk-overlay-container .menu__item')].map((b) => b.querySelector(':scope > span')?.textContent?.trim() ?? '');
+  }
+
+  function menuItem(label: string): HTMLButtonElement | undefined {
+
+    return [...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container .menu__item')].find(
+      (b) => b.querySelector(':scope > span')?.textContent?.trim() === label,
+    );
   }
 
   // Regressie: twee Aria-listboxen in follow-modus pakten elkaar de selectie af (NG0103).
@@ -73,6 +94,43 @@ describe('ChangesPage', () => {
     await vi.waitFor(() => expect(backend.stage).toHaveBeenCalledWith(REPOSITORY.root, ['nieuw.txt']));
   });
 
+  it('opent met een rechtsklik op een bestand een menu, kiest het bestand en staget het', async () => {
+    const root = await render();
+
+    rightClick(root.querySelector('[data-path="nieuw.txt"]'));
+    await vi.waitFor(() => expect(menuItem('Stage')).toBeDefined());
+
+    // Een nieuw bestand heeft nog geen historie.
+    expect(menuLabels()).toEqual(['Stage', 'Discard changes…', 'Copy path']);
+    await vi.waitFor(() => expect(backend.diff).toHaveBeenLastCalledWith(REPOSITORY.root, 'nieuw.txt', '', 'untracked', false));
+
+    menuItem('Stage')?.click();
+    await vi.waitFor(() => expect(backend.stage).toHaveBeenCalledWith(REPOSITORY.root, ['nieuw.txt']));
+  });
+
+  it('biedt historie en blame bij een bestand dat er al was, en unstaget in de gestagede lijst', async () => {
+    const root = await render();
+
+    rightClick(root.querySelector('[data-path="src/a.ts"]'));
+    await vi.waitFor(() => expect(menuLabels()).toEqual(['Stage', 'Discard changes…', 'History', 'Blame', 'Copy path']));
+
+    rightClick(root.querySelector('[data-path="README.md"]'));
+    await vi.waitFor(() => expect(menuLabels()).toEqual(['Unstage', 'History', 'Blame', 'Copy path']));
+    menuItem('Unstage')?.click();
+    await vi.waitFor(() => expect(backend.unstage).toHaveBeenCalledWith(REPOSITORY.root, ['README.md']));
+  });
+
+  it('staget met een rechtsklik naast de bestanden de hele groep', async () => {
+    const root = await render();
+    const unstaged = [...root.querySelectorAll('.group__header')].find((header) => header.textContent?.includes('Unstaged'));
+
+    rightClick(unstaged);
+    await vi.waitFor(() => expect(menuLabels()).toEqual(['Stage all', 'Discard all…']));
+    menuItem('Stage all')?.click();
+
+    await vi.waitFor(() => expect(backend.stage).toHaveBeenCalledWith(REPOSITORY.root, ['src/a.ts', 'nieuw.txt']));
+  });
+
   describe('regels', () => {
     beforeEach(() => {
       backend.diff.mockResolvedValue(TWO_HUNKS);
@@ -109,6 +167,37 @@ describe('ChangesPage', () => {
       button(root, 'Stage')?.click();
 
       await vi.waitFor(() => expect(backend.stageLines).toHaveBeenCalledWith(REPOSITORY.root, 'src/a.ts', [{ hunk: 1, header: '@@ -20,2 +20,3 @@', lines: [1] }]));
+    });
+
+    it('opent in de diff een menu met de hunk onder de muis, het bestand en de weergave', async () => {
+      const root = await renderDiff();
+
+      rightClick(root.querySelector('[data-line-key="1:1"]'));
+      await vi.waitFor(() => expect(menuItem('Stage hunk')).toBeDefined());
+
+      expect(menuLabels()).toEqual(['Copy', 'Stage hunk', 'Discard hunk', 'History', 'Blame', 'Copy path', 'Ignore whitespace', 'Unified', 'Split']);
+      // Niets geselecteerd, dus niets te kopiëren; de weergave staat onder elkaar.
+      expect(menuItem('Copy')?.disabled).toBe(true);
+      expect(menuItem('Unified')?.getAttribute('aria-checked')).toBe('true');
+      expect(menuItem('Ignore whitespace')?.getAttribute('aria-checked')).toBe('false');
+
+      menuItem('Stage hunk')?.click();
+      await vi.waitFor(() => expect(backend.stageLines).toHaveBeenCalled());
+      expect(backend.stageLines.mock.calls[0][2].map((selection) => selection.hunk)).toEqual([1]);
+    });
+
+    it('zet gekozen regels in het menu van de diff', async () => {
+      const root = await renderDiff();
+
+      root.querySelector<HTMLElement>('[data-line-key="1:1"]')?.click();
+      await vi.waitFor(() => expect(root.querySelector('.lines__count')?.textContent).toBe('1 line selected'));
+
+      rightClick(root.querySelector('[data-line-key="1:1"]'));
+      await vi.waitFor(() => expect(menuItem('Stage selected lines')).toBeDefined());
+      expect(menuItem('Discard selected lines')).toBeDefined();
+      menuItem('Clear selection')?.click();
+
+      await vi.waitFor(() => expect(root.querySelector('.lines__count')).toBeNull());
     });
 
     it('vraagt het eerst voordat een hunk wordt weggegooid', async () => {

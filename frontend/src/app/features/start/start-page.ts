@@ -1,3 +1,5 @@
+import { Clipboard } from '@angular/cdk/clipboard';
+import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
@@ -6,14 +8,16 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { SystemStore } from '../../core/state/system-store';
 import { RecentRepository } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
+import { Icon } from '../../shared/ui/icon';
 
 /**
  * Het startscherm: een repository openen (via de mapkiezer of uit de recente lijst), en zien of
- * git bruikbaar is.
+ * git bruikbaar is. Een rechtsklik op een recente repository opent hem, kopieert het pad of haalt
+ * hem uit de lijst.
  */
 @Component({
   selector: 'app-start-page',
-  imports: [DatePipe],
+  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, DatePipe, Icon],
   templateUrl: './start-page.html',
   styleUrl: './start-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -23,6 +27,7 @@ export class StartPage {
   protected readonly system = inject(SystemStore);
   protected readonly repository = inject(RepositoryStore);
   private readonly router = inject(Router);
+  protected readonly clipboard = inject(Clipboard);
 
   protected readonly gitProblem = computed(() => {
     const error = this.system.error();

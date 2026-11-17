@@ -1,10 +1,11 @@
 import { Listbox, Option } from '@angular/aria/listbox';
 import { Clipboard } from '@angular/cdk/clipboard';
-import { CdkMenuTrigger } from '@angular/cdk/menu';
+import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, TemplateRef, computed, inject, input, output, signal } from '@angular/core';
 
-import { CommitDetails, CommitFile } from '../../core/wails/backend';
+import { FileNavigation } from '../../core/state/file-navigation';
+import { ChangeKind, CommitDetails, CommitFile } from '../../core/wails/backend';
 import { fileBadge } from '../../shared/file-badge';
 import { Icon } from '../../shared/ui/icon';
 import { splitPath } from '../../shared/paths';
@@ -18,7 +19,7 @@ import { RefChips } from './ref-chips';
  */
 @Component({
   selector: 'app-commit-details',
-  imports: [CdkMenuTrigger, DatePipe, Icon, Listbox, Option, RefChips],
+  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, Icon, Listbox, Option, RefChips],
   templateUrl: './commit-details.html',
   styleUrl: './commit-details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,7 +36,10 @@ export class CommitDetailsView {
   /** Een ouder aangeklikt. */
   readonly selectCommit = output<string>();
 
-  private readonly clipboard = inject(Clipboard);
+  protected readonly clipboard = inject(Clipboard);
+  protected readonly navigation = inject(FileNavigation);
+  /** Van een verwijderd bestand is er op deze commit niets om blame op te doen. */
+  protected readonly deleted = ChangeKind.ChangeDeleted;
 
   protected readonly copied = signal(false);
   protected readonly value = computed(() => {
@@ -70,6 +74,13 @@ export class CommitDetailsView {
     if (this.clipboard.copy(this.details().hash)) {
       this.copied.set(true);
       setTimeout(() => this.copied.set(false), 1500);
+    }
+  }
+
+  protected choose(file: CommitFile): void {
+
+    if (file.path !== this.selectedFile()?.path) {
+      this.selectFile.emit(file);
     }
   }
 

@@ -1,12 +1,23 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output } from '@angular/core';
+import { Clipboard } from '@angular/cdk/clipboard';
+import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemCheckbox, CdkMenuItemRadio } from '@angular/cdk/menu';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 
 import { AppError } from '../../core/wails/app-error';
 import { FileDiff, ImagePair } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { Icon } from '../ui/icon';
+import { Icon, IconName } from '../ui/icon';
+import { selectedTextAt } from '../ui/selection';
 import { DiffPreferences } from './diff-preferences';
 import { DiffMode, DiffViewer, HunkAction, LineToggle } from './diff-viewer';
 import { ImageDiff } from './image-diff';
+
+/** Een actie van de pagina in het contextmenu van de diff, zoals historie of de gekozen regels stagen. */
+export interface DiffMenuAction {
+  label: string;
+  icon: IconName;
+  disabled?: boolean;
+  run: () => void;
+}
 
 /**
  * De diff van één bestand met een kop erboven: het pad (met het oude pad bij een hernoeming),
@@ -16,10 +27,14 @@ import { ImageDiff } from './image-diff';
  * Met `selectable` en `hunkActions` zijn regels en hunks te kiezen (zie DiffViewer); een balk met
  * acties voor de gekozen regels komt via `<ng-content select="[diffToolbar]">` onder de kop, en
  * knoppen voor het hele bestand via `[diffActions]` in de kop.
+ *
+ * Een rechtsklik opent een menu: de geselecteerde tekst kopiëren, de acties van de hunk onder de
+ * muis, de acties van de pagina (`menuActions`, in groepen met een streep ertussen), het pad
+ * kopiëren en de weergave.
  */
 @Component({
   selector: 'app-diff-panel',
-  imports: [DiffViewer, ImageDiff, Icon],
+  imports: [DiffViewer, ImageDiff, Icon, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemCheckbox, CdkMenuItemRadio],
   templateUrl: './diff-panel.html',
   styleUrl: './diff-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,11 +59,17 @@ export class DiffPanel {
   readonly selectable = input(false);
   readonly selected = input<ReadonlySet<string>>(new Set());
   readonly hunkActions = input<HunkAction[]>([]);
+  /** De acties van de pagina in het contextmenu, per groep. */
+  readonly menuActions = input<DiffMenuAction[][]>([]);
 
   readonly toggleLine = output<LineToggle>();
   readonly hunkAction = output<{ hunk: number; action: string }>();
 
   protected readonly preferences = inject(DiffPreferences);
+  protected readonly clipboard = inject(Clipboard);
+
+  /** Waar de rechtsklik op viel: de geselecteerde tekst daar, en de hunk. */
+  protected readonly menuTarget = signal<{ text: string; hunk: number | null }>({ text: '', hunk: null });
 
   /** Begint met de onthouden keuze; setMode past hem aan en onthoudt de nieuwe. */
   protected readonly mode = linkedSignal<DiffMode>(() => (read(this.storageKey()) === 'split' ? 'split' : 'unified'));
@@ -57,6 +78,14 @@ export class DiffPanel {
 
     return error === null ? null : describeError(error);
   });
+
+  protected onContextMenu(event: MouseEvent): void {
+
+    const row = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-hunk]') : null;
+    const hunk = row?.dataset['hunk'];
+
+    this.menuTarget.set({ text: selectedTextAt(event), hunk: hunk === undefined ? null : Number(hunk) });
+  }
 
   protected setMode(mode: DiffMode): void {
 

@@ -36,6 +36,25 @@ describe('StashesPage', () => {
     return [...scope.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === label);
   }
 
+  /** Een rechtsklik, zoals de webview hem doorgeeft. */
+  function rightClick(target: Element | null | undefined): void {
+
+    target?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }));
+  }
+
+  /** De labels in het open menu, zonder de uitleg eronder. */
+  function menuLabels(): string[] {
+
+    return [...document.querySelectorAll('.cdk-overlay-container .menu__item')].map((b) => b.querySelector(':scope > span')?.textContent?.trim() ?? '');
+  }
+
+  function menuItem(label: string): HTMLButtonElement | undefined {
+
+    return [...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container .menu__item')].find(
+      (b) => b.querySelector(':scope > span')?.textContent?.trim() === label,
+    );
+  }
+
   it('legt uit wat een stash is als er geen zijn', async () => {
     const root = await render();
 
@@ -67,6 +86,29 @@ describe('StashesPage', () => {
     button(document.querySelector('.confirm') as HTMLElement, 'Drop')?.click();
 
     await vi.waitFor(() => expect(backend.stashDrop).toHaveBeenCalledWith(REPOSITORY.root, 0, 'c'.repeat(40)));
+  });
+
+  it('zet een stash terug of gooit hem weg met een rechtsklik, en kiest hem daarbij', async () => {
+    backend.stashes.mockResolvedValue([stash(), stash({ index: 1, hash: 'd'.repeat(40), message: 'Ouder werk' })]);
+
+    const root = await render();
+    const older = [...root.querySelectorAll('.stash')].find((s) => s.textContent?.includes('Ouder werk'));
+
+    rightClick(older);
+    await vi.waitFor(() => expect(menuLabels()).toEqual(['Pop', 'Apply', 'Drop…']));
+    await vi.waitFor(() => expect(root.querySelector('.stash--selected')?.textContent).toContain('Ouder werk'));
+
+    menuItem('Apply')?.click();
+    await vi.waitFor(() => expect(backend.stashApply).toHaveBeenCalledWith(REPOSITORY.root, 1, 'd'.repeat(40), false));
+
+    // Na het terugzetten is de store even bezig; daarna kan weggooien.
+    rightClick(older);
+    await vi.waitFor(() => expect(menuItem('Drop…')?.disabled).toBe(false));
+    menuItem('Drop…')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.confirm__message')?.textContent).toContain('"Ouder werk" is deleted'));
+    button(document.querySelector('.confirm') as HTMLElement, 'Drop')?.click();
+
+    await vi.waitFor(() => expect(backend.stashDrop).toHaveBeenCalledWith(REPOSITORY.root, 1, 'd'.repeat(40)));
   });
 
   it('bergt de wijzigingen op met een omschrijving', async () => {

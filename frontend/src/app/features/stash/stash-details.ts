@@ -1,16 +1,20 @@
+import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
+import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { FileNavigation } from '../../core/state/file-navigation';
 import { StashStore, stashTitle } from '../../core/state/stash-store';
 import { Stash, StashFile } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { FileBadge, fileBadge } from '../../shared/file-badge';
 import { DiffPanel } from '../../shared/diff/diff-panel';
+import { Icon } from '../../shared/ui/icon';
 import { splitPath } from '../../shared/paths';
-import { confirm } from '../../shared/ui/confirm-dialog';
 import { Splitter } from '../../shared/ui/splitter';
+import { applyStash, dropStash } from './stash-actions';
 
 /**
  * De gekozen stash: wanneer en waarop hij gemaakt is, toepassen en weggooien, de bestanden en de
@@ -18,7 +22,7 @@ import { Splitter } from '../../shared/ui/splitter';
  */
 @Component({
   selector: 'app-stash-details',
-  imports: [DatePipe, DiffPanel, Splitter],
+  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, DatePipe, DiffPanel, Icon, Splitter],
   templateUrl: './stash-details.html',
   styleUrl: './stash-details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -28,6 +32,8 @@ export class StashDetails {
   protected readonly store = inject(StashStore);
   private readonly dialog = inject(Dialog);
   private readonly router = inject(Router);
+  protected readonly navigation = inject(FileNavigation);
+  protected readonly clipboard = inject(Clipboard);
 
   readonly stash = input.required<Stash>();
 
@@ -55,25 +61,13 @@ export class StashDetails {
     return splitPath(file.path).dir;
   }
 
-  protected async apply(pop: boolean): Promise<void> {
+  protected apply(pop: boolean): Promise<void> {
 
-    if ((await this.store.apply(this.stash(), pop)) === 'conflict') {
-      await this.router.navigateByUrl('/changes');
-    }
+    return applyStash(this.store, this.router, this.stash(), pop);
   }
 
-  protected async drop(): Promise<void> {
+  protected drop(): Promise<void> {
 
-    const count = this.store.files()?.length ?? 0;
-    const ok = await confirm(this.dialog, {
-      title: 'Drop stash?',
-      message: `"${this.title()}" is deleted, along with ${count === 1 ? 'the file' : `the ${count} files`} in it. This can't be undone.`,
-      confirm: 'Drop',
-      danger: true,
-    });
-
-    if (ok) {
-      await this.store.drop(this.stash());
-    }
+    return dropStash(this.dialog, this.store, this.stash(), this.store.files()?.length ?? null);
   }
 }

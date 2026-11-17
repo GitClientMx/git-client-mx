@@ -175,6 +175,11 @@ func main() {
 		// Gelijk aan --color-bg van het donkere thema, zodat er bij het openen geen witte flits is.
 		BackgroundColour: application.NewRGB(24, 25, 28),
 		URL:              "/",
+		// Plakken uit het eigen contextmenu leest het klembord; zonder dit vraagt WebView2 elke
+		// keer toestemming, alsof de app een vreemde website is.
+		Permissions: map[application.PermissionType]application.Permission{
+			application.PermissionClipboardRead: application.PermissionAllow,
+		},
 	})
 	attention = func() {
 		// In de servermodus is er geen venster; de vraag staat dan in de browser.

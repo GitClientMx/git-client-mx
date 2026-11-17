@@ -35,7 +35,10 @@
               [class.file--selected]="file === store.selectedFile()"
               [attr.aria-current]="file === store.selectedFile() ? 'true' : null"
               [title]="file.path"
+              [cdkContextMenuTriggerFor]="fileMenu"
+              [cdkContextMenuTriggerData]="{ $implicit: file }"
               (click)="store.selectFile(file)"
+              (contextmenu)="store.selectFile(file)"
             >
               <span class="file__badge" [class]="'tone--' + badge(file).tone" [title]="badge(file).title">{{ badge(file).letter }}</span>
               <span class="file__name">{{ name(file) }}</span>
@@ -67,3 +70,20 @@
     [error]="store.diffError()"
   />
 </div>
+
+<!-- Een rechtsklik kiest het bestand eerst; een nieuw bestand heeft nog geen historie. -->
+<ng-template #fileMenu let-file>
+  <div class="menu" cdkMenu>
+    @if (!file.untracked) {
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="navigation.showHistory(file.path)">
+        <app-icon name="history" [size]="14" />
+        <span>History</span>
+      </button>
+      <div class="menu__separator" role="separator"></div>
+    }
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(file.path)">
+      <app-icon name="copy" [size]="14" />
+      <span>Copy path</span>
+    </button>
+  </div>
+</ng-template>

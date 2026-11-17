@@ -48,6 +48,12 @@
     > app-icon ~ * {
       grid-column: 2;
     }
+
+    // Een keuze aan of uit (cdkMenuItemCheckbox, cdkMenuItemRadio): het vinkje staat op de plek
+    // van het icoon en verdwijnt als de keuze uit staat, zodat de tekst op zijn plek blijft.
+    &[aria-checked='false'] > app-icon {
+      visibility: hidden;
+    }
   }
 
   &__hint {

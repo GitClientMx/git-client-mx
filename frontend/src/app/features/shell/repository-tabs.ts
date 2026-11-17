@@ -1,3 +1,5 @@
+import { Clipboard } from '@angular/cdk/clipboard';
+import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -10,16 +12,22 @@ import { Icon } from '../../shared/ui/icon';
 /**
  * De tabs met open repositories, boven de top bar; pas te zien vanaf twee. Klikken wisselt,
  * het kruisje of de middelste muisknop sluit, + opent er nog een. Tijdens een synchronisatie,
- * merge of rebase kan er niet gewisseld worden: die loopt in de actieve repository.
+ * merge of rebase kan er niet gewisseld worden: die loopt in de actieve repository. Een
+ * rechtsklik op een tab sluit hem of de andere, of kopieert het pad.
  */
 @Component({
   selector: 'app-repository-tabs',
-  imports: [Icon],
+  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, Icon],
   template: `
     @if (repositories.tabs().length > 1) {
       <div class="repo-tabs" role="tablist" aria-label="Open repositories">
         @for (tab of repositories.tabs(); track tab.root) {
-          <div class="repo-tab" [class.repo-tab--active]="tab.root === activeRoot()">
+          <div
+            class="repo-tab"
+            [class.repo-tab--active]="tab.root === activeRoot()"
+            [cdkContextMenuTriggerFor]="tabMenu"
+            [cdkContextMenuTriggerData]="{ $implicit: tab }"
+          >
             <button
               type="button"
               role="tab"
@@ -43,6 +51,25 @@ import { Icon } from '../../shared/ui/icon';
         </button>
       </div>
     }
+
+    <ng-template #tabMenu let-tab>
+      <div class="menu" cdkMenu>
+        <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="close(tab)">
+          <app-icon name="close" [size]="14" />
+          <span>Close</span>
+        </button>
+        <!-- De andere sluiten maakt deze actief, en wisselen kan niet tijdens een synchronisatie. -->
+        <button type="button" class="menu__item" cdkMenuItem [disabled]="tab.root !== activeRoot() && locked()" (cdkMenuItemTriggered)="closeOthers(tab)">
+          <app-icon name="close" [size]="14" />
+          <span>Close other tabs</span>
+        </button>
+        <div class="menu__separator" role="separator"></div>
+        <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(tab.root)">
+          <app-icon name="copy" [size]="14" />
+          <span>Copy path</span>
+        </button>
+      </div>
+    </ng-template>
   `,
   styles: `
     .repo-tabs {
@@ -130,6 +157,7 @@ export class RepositoryTabs {
   private readonly sync = inject(SyncStore);
   private readonly operations = inject(OperationStore);
   private readonly router = inject(Router);
+  protected readonly clipboard = inject(Clipboard);
 
   protected readonly activeRoot = computed(() => this.repositories.repository()?.root ?? null);
   /** Wisselen kan niet terwijl er iets loopt in de actieve repository. */
@@ -154,6 +182,16 @@ export class RepositoryTabs {
 
     if (!this.repositories.isOpen()) {
       await this.router.navigateByUrl('/');
+    }
+  }
+
+  /** Sluit alle tabs behalve deze, die dan actief is. */
+  protected async closeOthers(tab: Repository): Promise<void> {
+
+    await this.repositories.activate(tab.root);
+
+    for (const other of this.repositories.tabs().filter((t) => t.root !== tab.root)) {
+      await this.repositories.close(other.root);
     }
   }
 

@@ -1,14 +1,17 @@
+import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
+import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap, indentWithTab, redo, redoDepth, selectAll, undo, undoDepth } from '@codemirror/commands';
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
-import { EditorState, Extension, RangeSetBuilder } from '@codemirror/state';
+import { EditorState, Extension, RangeSetBuilder, StateCommand } from '@codemirror/state';
 import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate, drawSelection, highlightActiveLine, highlightSpecialChars, keymap, lineNumbers } from '@codemirror/view';
 
 import { ConflictFile } from '../../core/wails/backend';
 import { BlockChoice, ConflictBlock, blockAt, parseConflicts, resolveBlock } from '../../shared/merge/conflict-blocks';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
+import { canReadClipboard, readClipboardText } from '../../shared/ui/selection';
 
 /** Een knop om een conflict op te lossen. */
 interface ChoiceButton {
@@ -24,10 +27,14 @@ interface ChoiceButton {
  * De markeringen in de tekst zijn de enige bron: een knop vervangt het blok onder de cursor, en
  * wie zelf de markeringen weghaalt, heeft dat conflict ook opgelost. Ongedaan maken werkt voor
  * beide (Ctrl+Z).
+ *
+ * Een rechtsklik in het resultaat zet de cursor daar (buiten de selectie) en opent een menu: het
+ * conflict daar oplossen, ongedaan maken en de gewone bewerkingen. Die gaan via CodeMirror en niet
+ * via de browser, zodat ook Alles selecteren het hele bestand pakt en niet alleen wat in beeld is.
  */
 @Component({
   selector: 'app-merge-editor',
-  imports: [Icon],
+  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, Icon],
   templateUrl: './merge-editor.html',
   styleUrl: './merge-editor.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -53,6 +60,7 @@ export class MergeEditor {
   readonly suggest = output<string>();
 
   private readonly dialog = inject(Dialog);
+  private readonly clipboard = inject(Clipboard);
   private readonly host = viewChild.required<ElementRef<HTMLElement>>('editor');
 
   private view: EditorView | null = null;
@@ -71,6 +79,16 @@ export class MergeEditor {
     return index === -1 ? blocks.length - 1 : index;
   });
   protected readonly block = computed<ConflictBlock | null>(() => this.blocks()[this.active()] ?? null);
+  /** Alleen het conflict waar de cursor echt in staat: het menu lost niet een ander op. */
+  protected readonly blockAtCursor = computed<ConflictBlock | null>(() => {
+    const cursor = this.cursor();
+
+    return this.blocks().find((block) => cursor >= block.from && cursor <= block.to) ?? null;
+  });
+  protected readonly pasteAllowed = signal(true);
+  protected readonly undo = undo;
+  protected readonly redo = redo;
+  protected readonly selectAll = selectAll;
   protected readonly choices = computed<ChoiceButton[]>(() => {
     const { oursLabel: ours, theirsLabel: theirs } = this.file();
 
@@ -95,6 +113,81 @@ export class MergeEditor {
     });
 
     inject(DestroyRef).onDestroy(() => this.view?.destroy());
+  }
+
+  /** Een rechtsklik buiten de selectie zet de cursor op die plek, zoals in een gewone editor. */
+  protected onEditorContextMenu(event: MouseEvent): void {
+
+    void canReadClipboard().then((allowed) => this.pasteAllowed.set(allowed));
+
+    const view = this.view;
+    const pos = view?.posAtCoords({ x: event.clientX, y: event.clientY }) ?? null;
+
+    if (view === null || pos === null) {
+      return;
+    }
+
+    const { from, to } = view.state.selection.main;
+
+    if (pos < from || pos > to) {
+      view.dispatch({ selection: { anchor: pos }, userEvent: 'select.pointer' });
+    }
+  }
+
+  protected canUndo(): boolean {
+
+    return this.view !== null && undoDepth(this.view.state) > 0;
+  }
+
+  protected canRedo(): boolean {
+
+    return this.view !== null && redoDepth(this.view.state) > 0;
+  }
+
+  protected hasSelection(): boolean {
+
+    return this.view !== null && !this.view.state.selection.main.empty;
+  }
+
+  /** Een commando van CodeMirror, zoals ongedaan maken; daarna terug in de editor. */
+  protected edit(command: StateCommand): void {
+
+    if (this.view !== null) {
+      command(this.view);
+      this.view.focus();
+    }
+  }
+
+  protected copy(cut: boolean): void {
+
+    const view = this.view;
+
+    if (view === null) {
+      return;
+    }
+
+    const { from, to } = view.state.selection.main;
+
+    this.clipboard.copy(view.state.sliceDoc(from, to));
+
+    if (cut) {
+      view.dispatch({ changes: { from, to }, userEvent: 'delete.cut' });
+    }
+
+    view.focus();
+  }
+
+  protected async paste(): Promise<void> {
+
+    const text = await readClipboardText();
+    const view = this.view;
+
+    if (view === null || text === null) {
+      return;
+    }
+
+    view.dispatch({ ...view.state.replaceSelection(text), scrollIntoView: true, userEvent: 'input.paste' });
+    view.focus();
   }
 
   /** Vervangt het conflict onder de cursor door een keuze. */

@@ -1,19 +1,19 @@
 import { Dialog } from '@angular/cdk/dialog';
+import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 
 import { Area, ChangesStore, LineAction } from '../../core/state/changes-store';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { StashStore } from '../../core/state/stash-store';
-import { ChangeKind } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { DiffPanel } from '../../shared/diff/diff-panel';
+import { DiffMenuAction, DiffPanel } from '../../shared/diff/diff-panel';
 import { HunkAction, LineToggle } from '../../shared/diff/diff-viewer';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
 import { CommitPanel } from './commit-panel';
 import { ConflictPanel } from './conflict-panel';
-import { FileList, FileView } from './file-list';
+import { FileList, FileView, historyPath } from './file-list';
 import { AskClaude } from '../assistant/ask-claude';
 import { stashChanges } from '../stash/stash-dialog';
 
@@ -26,7 +26,7 @@ const VIEW_KEY = 'changes-view';
  */
 @Component({
   selector: 'app-changes-page',
-  imports: [FileList, CommitPanel, ConflictPanel, DiffPanel, Splitter, Icon, AskClaude],
+  imports: [FileList, CommitPanel, ConflictPanel, DiffPanel, Splitter, Icon, AskClaude, CdkContextMenuTrigger, CdkMenu, CdkMenuItem],
   templateUrl: './changes-page.html',
   styleUrl: './changes-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -76,10 +76,10 @@ export class ChangesPage {
     }
 
     return this.store.selection()?.area === 'staged'
-      ? [{ id: 'unstage', label: 'Unstage hunk' }]
+      ? [{ id: 'unstage', label: 'Unstage hunk', icon: 'minus' }]
       : [
-          { id: 'stage', label: 'Stage hunk' },
-          { id: 'discard', label: 'Discard' },
+          { id: 'stage', label: 'Stage hunk', icon: 'plus' },
+          { id: 'discard', label: 'Discard hunk', icon: 'undo' },
         ];
   });
   protected readonly lineCount = computed(() => this.store.lines().size);
@@ -89,11 +89,32 @@ export class ChangesPage {
   protected readonly fileWithHistory = computed(() => {
     const file = this.store.selectedFile();
 
-    if (file === null || file.unstaged === ChangeKind.ChangeUntracked || file.staged === ChangeKind.ChangeAdded) {
-      return null;
+    return file === null ? null : historyPath(file);
+  });
+
+  /** Het contextmenu van de diff: de gekozen regels, en historie en blame van het bestand. */
+  protected readonly diffMenu = computed<DiffMenuAction[][]>(() => {
+    const busy = this.store.busy();
+    const lines: DiffMenuAction[] = [];
+
+    if (this.lineCount() > 0) {
+      if (this.stagedArea()) {
+        lines.push({ label: 'Unstage selected lines', icon: 'minus', disabled: busy, run: () => void this.applyLines('unstage') });
+      } else {
+        lines.push({ label: 'Stage selected lines', icon: 'plus', disabled: busy, run: () => void this.applyLines('stage') });
+        lines.push({ label: 'Discard selected lines', icon: 'undo', disabled: busy, run: () => void this.applyLines('discard') });
+      }
+
+      lines.push({ label: 'Clear selection', icon: 'close', run: () => this.store.clearLines() });
     }
 
-    return file.origPath || file.path;
+    const path = this.fileWithHistory();
+    const file: DiffMenuAction[] = path === null ? [] : [
+      { label: 'History', icon: 'history', run: () => void this.navigation.showHistory(path) },
+      { label: 'Blame', icon: 'blame', run: () => void this.navigation.showBlame(path) },
+    ];
+
+    return [lines, file];
   });
 
   /** Opbergen kan met wijzigingen en zonder conflicten: git kan een conflict niet opbergen. */

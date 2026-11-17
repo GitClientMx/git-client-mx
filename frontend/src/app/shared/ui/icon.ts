@@ -37,7 +37,16 @@ export type IconName =
   | 'cherry-pick'
   | 'reset'
   | 'rename'
-  | 'trash';
+  | 'trash'
+  | 'cut'
+  | 'paste'
+  | 'select-all'
+  | 'redo'
+  | 'minus'
+  | 'blame'
+  | 'commit'
+  | 'apply'
+  | 'whitespace';
 
 /**
  * Een klein lijnicoon (16 px) in de kleur van de tekst eromheen. Alleen decoratie: de knop
@@ -214,6 +223,42 @@ export type IconName =
           <svg:path d="M4 7h16M9 7V4h6v3" />
           <svg:path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12" />
           <svg:path d="M10 11v6M14 11v6" />
+        }
+        @case ('cut') {
+          <svg:circle cx="6" cy="7" r="3" />
+          <svg:circle cx="6" cy="17" r="3" />
+          <svg:path d="M8.5 8.5L20 18M8.5 15.5L20 6" />
+        }
+        @case ('paste') {
+          <svg:rect x="9" y="3" width="6" height="4" rx="1" />
+          <svg:path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+        }
+        @case ('select-all') {
+          <svg:rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="3 3" />
+          <svg:rect x="8.5" y="8.5" width="7" height="7" rx="1" />
+        }
+        @case ('redo') {
+          <svg:path d="M15 14l5-5-5-5" />
+          <svg:path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
+        }
+        @case ('minus') {
+          <svg:path d="M5 12h14" />
+        }
+        @case ('blame') {
+          <svg:circle cx="12" cy="8" r="4" />
+          <svg:path d="M4 21a8 8 0 0 1 16 0" />
+        }
+        @case ('commit') {
+          <svg:circle cx="12" cy="12" r="3" />
+          <svg:path d="M3 12h6M15 12h6" />
+        }
+        @case ('apply') {
+          <svg:path d="M12 15V4M8 8l4-4 4 4" />
+          <svg:path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
+        }
+        @case ('whitespace') {
+          <!-- Het teken voor een spatie (␣). -->
+          <svg:path d="M4 10v5h16v-5" />
         }
       }
     </svg>

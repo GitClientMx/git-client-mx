@@ -1,12 +1,16 @@
 import { Listbox, Option } from '@angular/aria/listbox';
 import { Tree, TreeItem, TreeItemGroup } from '@angular/aria/tree';
+import { Clipboard } from '@angular/cdk/clipboard';
+import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { Area } from '../../core/state/changes-store';
-import { ConflictKind, FileStatus } from '../../core/wails/backend';
+import { FileNavigation } from '../../core/state/file-navigation';
+import { ChangeKind, ConflictKind, FileStatus } from '../../core/wails/backend';
 import { CONFLICT_BADGE, FileBadge, fileBadge } from '../../shared/file-badge';
-import { buildTree, splitPath } from '../../shared/paths';
+import { TreeNode, buildTree, itemsIn, splitPath } from '../../shared/paths';
+import { Icon } from '../../shared/ui/icon';
 
 /** Als lijst of als mappenboom. */
 export type FileView = 'list' | 'tree';
@@ -18,14 +22,28 @@ const DIR_PREFIX = '\u0000dir:';
 export const MAX_RENDERED = 2000;
 
 /**
+ * Het pad waarop historie en blame van een gewijzigd bestand te vinden zijn: bij een hernoeming het
+ * oude pad. `null` voor een bestand dat er in HEAD nog niet was.
+ */
+export function historyPath(file: FileStatus): string | null {
+
+  if (file.unstaged === ChangeKind.ChangeUntracked || file.staged === ChangeKind.ChangeAdded) {
+    return null;
+  }
+
+  return file.origPath || file.path;
+}
+
+/**
  * Eén lijst gewijzigde bestanden (gestaged, ongestaged of conflicten), als lijst of als boom.
  *
  * Toetsenbord: pijltjes kiezen een bestand, Enter staget of unstaget het, Delete gooit de
- * wijzigingen weg (alleen in de ongestagede lijst).
+ * wijzigingen weg (alleen in de ongestagede lijst). Een rechtsklik op een bestand of een map
+ * opent een menu met dezelfde acties, plus historie, blame en het pad kopiëren.
  */
 @Component({
   selector: 'app-file-list',
-  imports: [Listbox, Option, Tree, TreeItem, TreeItemGroup, NgTemplateOutlet],
+  imports: [Listbox, Option, Tree, TreeItem, TreeItemGroup, NgTemplateOutlet, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, Icon],
   templateUrl: './file-list.html',
   styleUrl: './file-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -48,6 +66,10 @@ export class FileList {
   readonly toggleStaged = output<string[]>();
   /** Wijzigingen weggooien; alleen in de ongestagede lijst. */
   readonly discard = output<string[]>();
+
+  protected readonly navigation = inject(FileNavigation);
+  protected readonly clipboard = inject(Clipboard);
+  protected readonly historyPath = historyPath;
 
   protected readonly rendered = computed(() => this.files().slice(0, MAX_RENDERED));
   protected readonly hidden = computed(() => Math.max(0, this.files().length - MAX_RENDERED));
@@ -77,6 +99,17 @@ export class FileList {
     const item = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-path]') : null;
 
     this.choose(item?.dataset['path']);
+  }
+
+  protected onContextMenu(path: string): void {
+
+    this.choose(path);
+  }
+
+  /** De paden van alle bestanden in een map, om ze in één keer te stagen of weg te gooien. */
+  protected pathsIn(node: TreeNode<FileStatus>): string[] {
+
+    return itemsIn(node).map((file) => file.path);
   }
 
   private choose(path: string | undefined): void {

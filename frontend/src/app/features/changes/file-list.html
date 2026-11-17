@@ -24,7 +24,17 @@
   -->
   <ul ngListbox class="files" selectionMode="explicit" [readonly]="true" [value]="value()" [attr.aria-label]="label()">
     @for (file of rendered(); track file.path) {
-      <li ngOption class="file" [value]="file.path" [label]="file.path" [title]="file.path" [attr.data-path]="file.path">
+      <li
+        ngOption
+        class="file"
+        [value]="file.path"
+        [label]="file.path"
+        [title]="file.path"
+        [attr.data-path]="file.path"
+        [cdkContextMenuTriggerFor]="fileMenu"
+        [cdkContextMenuTriggerData]="{ $implicit: file }"
+        (contextmenu)="onContextMenu(file.path)"
+      >
         <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: file }" />
       </li>
     }
@@ -37,11 +47,33 @@
   <ng-template #nodes let-list let-parent="parent">
     @for (node of list; track node.key) {
       @if (node.item) {
-        <li ngTreeItem class="file" [parent]="parent" [value]="node.key" [label]="node.label" [title]="node.key" [attr.data-path]="node.key">
+        <li
+          ngTreeItem
+          class="file"
+          [parent]="parent"
+          [value]="node.key"
+          [label]="node.label"
+          [title]="node.key"
+          [attr.data-path]="node.key"
+          [cdkContextMenuTriggerFor]="fileMenu"
+          [cdkContextMenuTriggerData]="{ $implicit: node.item }"
+          (contextmenu)="onContextMenu(node.key)"
+        >
           <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: node.item }" />
         </li>
       } @else {
-        <li ngTreeItem #folder="ngTreeItem" class="folder" [parent]="parent" [value]="dirPrefix + node.key" [label]="node.label" [selectable]="false" [expanded]="true">
+        <li
+          ngTreeItem
+          #folder="ngTreeItem"
+          class="folder"
+          [parent]="parent"
+          [value]="dirPrefix + node.key"
+          [label]="node.label"
+          [selectable]="false"
+          [expanded]="true"
+          [cdkContextMenuTriggerFor]="folderMenu"
+          [cdkContextMenuTriggerData]="{ $implicit: node }"
+        >
           <span class="folder__label" [title]="node.key"><span class="folder__chevron" aria-hidden="true">{{ folder.expanded() ? '▾' : '▸' }}</span>{{ node.label }}</span>
           <ul role="group" class="folder__children">
             <ng-template ngTreeItemGroup #group="ngTreeItemGroup" [ownedBy]="folder">
@@ -57,3 +89,65 @@
 @if (hidden() > 0) {
   <p class="files__more">and {{ hidden() }} more {{ hidden() === 1 ? 'file' : 'files' }}</p>
 }
+
+<!-- Een rechtsklik op een bestand kiest het eerst, zoals in Historie; op een map niet. -->
+<ng-template #fileMenu let-file>
+  <div class="menu" cdkMenu>
+    @if (canToggle()) {
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="busy()" (cdkMenuItemTriggered)="toggleStaged.emit([file.path])">
+        <app-icon [name]="area() === 'staged' ? 'minus' : 'plus'" [size]="14" />
+        <span>{{ toggleLabel() }}</span>
+      </button>
+    }
+    @if (canDiscard()) {
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="busy()" (cdkMenuItemTriggered)="discard.emit([file.path])">
+        <app-icon name="undo" [size]="14" />
+        <span>Discard changes…</span>
+      </button>
+    }
+    @if (historyPath(file); as path) {
+      @if (canToggle() || canDiscard()) {
+        <div class="menu__separator" role="separator"></div>
+      }
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="navigation.showHistory(path)">
+        <app-icon name="history" [size]="14" />
+        <span>History</span>
+      </button>
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="navigation.showBlame(path)">
+        <app-icon name="blame" [size]="14" />
+        <span>Blame</span>
+      </button>
+    }
+    @if (canToggle() || canDiscard() || historyPath(file)) {
+      <div class="menu__separator" role="separator"></div>
+    }
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(file.path)">
+      <app-icon name="copy" [size]="14" />
+      <span>Copy path</span>
+    </button>
+  </div>
+</ng-template>
+
+<ng-template #folderMenu let-node>
+  <div class="menu" cdkMenu>
+    @if (canToggle()) {
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="busy()" (cdkMenuItemTriggered)="toggleStaged.emit(pathsIn(node))">
+        <app-icon [name]="area() === 'staged' ? 'minus' : 'plus'" [size]="14" />
+        <span>{{ toggleLabel() }} folder</span>
+      </button>
+    }
+    @if (canDiscard()) {
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="busy()" (cdkMenuItemTriggered)="discard.emit(pathsIn(node))">
+        <app-icon name="undo" [size]="14" />
+        <span>Discard changes in folder…</span>
+      </button>
+    }
+    @if (canToggle() || canDiscard()) {
+      <div class="menu__separator" role="separator"></div>
+    }
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(node.key)">
+      <app-icon name="copy" [size]="14" />
+      <span>Copy path</span>
+    </button>
+  </div>
+</ng-template>

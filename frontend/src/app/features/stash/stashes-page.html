@@ -33,7 +33,10 @@
               class="stash"
               [class.stash--selected]="stash.hash === store.selected()?.hash"
               [attr.aria-current]="stash.hash === store.selected()?.hash ? 'true' : null"
+              [cdkContextMenuTriggerFor]="stashMenu"
+              [cdkContextMenuTriggerData]="{ $implicit: stash }"
               (click)="store.select(stash.hash)"
+              (contextmenu)="choose(stash)"
             >
               <span class="stash__title">{{ title(stash) }}</span>
               <span class="stash__meta">
@@ -57,3 +60,24 @@
     <p class="message">Select a stash.</p>
   }
 </div>
+
+<!-- Een rechtsklik kiest de stash eerst: rechts staat dan wat er in zit. -->
+<ng-template #stashMenu let-stash>
+  <div class="menu" cdkMenu>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="apply(stash, true)">
+      <app-icon name="apply" [size]="14" />
+      <span>Pop</span>
+      <span class="menu__hint">Apply the changes and drop the stash</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="apply(stash, false)">
+      <app-icon name="apply" [size]="14" />
+      <span>Apply</span>
+      <span class="menu__hint">Apply the changes and keep the stash</span>
+    </button>
+    <div class="menu__separator" role="separator"></div>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="drop(stash)">
+      <app-icon name="trash" [size]="14" />
+      <span>Drop…</span>
+    </button>
+  </div>
+</ng-template>

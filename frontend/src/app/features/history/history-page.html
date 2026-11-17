@@ -80,10 +80,14 @@
       [images]="store.images()"
       [loading]="store.diffLoading()"
       [error]="store.diffError()"
+      [menuActions]="diffMenu()"
     >
       @if (store.selectedFile(); as file) {
         <span diffActions class="button-row">
-          <button type="button" class="button button--small" title="All commits that changed this file" (click)="navigation.showHistory(file.path)">History</button>
+          <button type="button" class="button button--small" title="All commits that changed this file" (click)="navigation.showHistory(file.path)">
+            <app-icon name="history" [size]="14" />
+            History
+          </button>
           <button
             type="button"
             class="button button--small"
@@ -91,6 +95,7 @@
             [disabled]="!canBlameFile()"
             (click)="navigation.showBlame(file.path, store.selected() ?? '')"
           >
+            <app-icon name="blame" [size]="14" />
             Blame
           </button>
         </span>

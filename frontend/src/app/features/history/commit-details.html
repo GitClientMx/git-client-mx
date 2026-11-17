@@ -37,7 +37,16 @@
       <dt>{{ d.parents.length === 1 ? 'Parent' : 'Parents' }}</dt>
       <dd class="meta__parents">
         @for (parent of d.parents; track parent) {
-          <button type="button" class="meta__parent mono" [title]="'Go to ' + parent" (click)="selectCommit.emit(parent)">{{ parent.slice(0, 7) }}</button>
+          <button
+            type="button"
+            class="meta__parent mono"
+            [title]="'Go to ' + parent"
+            [cdkContextMenuTriggerFor]="parentMenu"
+            [cdkContextMenuTriggerData]="{ $implicit: parent }"
+            (click)="selectCommit.emit(parent)"
+          >
+            {{ parent.slice(0, 7) }}
+          </button>
         }
       </dd>
     }
@@ -54,7 +63,17 @@
   @if (d.files.length > 0) {
     <ul ngListbox class="files__list" selectionMode="explicit" [readonly]="true" [value]="value()" aria-label="Files changed in this commit">
       @for (file of d.files; track file.path) {
-        <li ngOption class="file" [value]="file.path" [label]="file.path" [title]="file.path" [attr.data-path]="file.path">
+        <li
+          ngOption
+          class="file"
+          [value]="file.path"
+          [label]="file.path"
+          [title]="file.path"
+          [attr.data-path]="file.path"
+          [cdkContextMenuTriggerFor]="fileMenu"
+          [cdkContextMenuTriggerData]="{ $implicit: file }"
+          (contextmenu)="choose(file)"
+        >
           <span class="file__badge" [class]="'tone--' + badge(file).tone" [title]="badge(file).title">{{ badge(file).letter }}</span>
           <span class="file__name">{{ name(file) }}</span>
           @if (dir(file)) {
@@ -67,3 +86,35 @@
     <p class="files__empty">This commit doesn't change any files.</p>
   }
 </div>
+
+<ng-template #parentMenu let-parent>
+  <div class="menu" cdkMenu>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="selectCommit.emit(parent)">
+      <app-icon name="commit" [size]="14" />
+      <span>Go to commit</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(parent)">
+      <app-icon name="copy" [size]="14" />
+      <span>Copy hash</span>
+    </button>
+  </div>
+</ng-template>
+
+<!-- Een rechtsklik kiest het bestand eerst, zoals een rechtsklik op een commit. -->
+<ng-template #fileMenu let-file>
+  <div class="menu" cdkMenu>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="navigation.showHistory(file.path)">
+      <app-icon name="history" [size]="14" />
+      <span>History</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="file.change === deleted" (cdkMenuItemTriggered)="navigation.showBlame(file.path, details().hash)">
+      <app-icon name="blame" [size]="14" />
+      <span>Blame</span>
+    </button>
+    <div class="menu__separator" role="separator"></div>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(file.path)">
+      <app-icon name="copy" [size]="14" />
+      <span>Copy path</span>
+    </button>
+  </div>
+</ng-template>

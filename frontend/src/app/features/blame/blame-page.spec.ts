@@ -1,3 +1,4 @@
+import { Clipboard } from '@angular/cdk/clipboard';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
@@ -38,7 +39,29 @@ describe('BlamePage', () => {
     });
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
+  });
+
+  /** Een rechtsklik, zoals de webview hem doorgeeft. */
+  function rightClick(target: Element | null | undefined): void {
+
+    target?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }));
+  }
+
+  /** De labels in het open menu, zonder de uitleg eronder. */
+  function menuLabels(): string[] {
+
+    return [...document.querySelectorAll('.cdk-overlay-container .menu__item')].map((b) => b.querySelector(':scope > span')?.textContent?.trim() ?? '');
+  }
+
+  function menuItem(label: string): HTMLButtonElement | undefined {
+
+    return [...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container .menu__item')].find(
+      (b) => b.querySelector(':scope > span')?.textContent?.trim() === label,
+    );
+  }
 
   async function render(url = '/blame?path=src%2Fa.txt'): Promise<HTMLElement> {
 
@@ -94,5 +117,19 @@ describe('BlamePage', () => {
     const fixture = TestBed.createComponent(BlamePage);
 
     await vi.waitFor(() => expect((fixture.nativeElement as HTMLElement).querySelector('.message--error')?.textContent).toContain('binary file'));
+  });
+
+  it('opent met een rechtsklik op een regel een menu met de commit en de historie', async () => {
+    const root = await render();
+    const copy = vi.spyOn(TestBed.inject(Clipboard), 'copy').mockReturnValue(true);
+
+    rightClick(root.querySelectorAll('.row')[2]);
+    await vi.waitFor(() => expect(menuLabels()).toEqual(['Copy', 'Show commit', 'Copy hash', 'File history']));
+    menuItem('Copy hash')?.click();
+    expect(copy).toHaveBeenCalledWith(B);
+
+    // Een regel die nog niet gecommit is, heeft geen commit om te tonen.
+    rightClick(root.querySelectorAll('.row')[3]);
+    await vi.waitFor(() => expect(menuLabels()).toEqual(['Copy', 'File history']));
   });
 });

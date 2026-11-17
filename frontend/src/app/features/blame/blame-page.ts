@@ -1,3 +1,5 @@
+import { Clipboard } from '@angular/cdk/clipboard';
+import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { ScrollingModule } from '@angular/cdk/scrolling';
 import { DatePipe, Location } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
@@ -9,6 +11,8 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, Blame, BlameCommit } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
+import { Icon } from '../../shared/ui/icon';
+import { selectedTextAt } from '../../shared/ui/selection';
 import { ViewportSize } from '../../shared/ui/viewport-size';
 
 /** De hash die git geeft voor regels die nog niet gecommit zijn. */
@@ -35,7 +39,7 @@ interface Row {
  */
 @Component({
   selector: 'app-blame-page',
-  imports: [ScrollingModule, DatePipe, ViewportSize],
+  imports: [ScrollingModule, DatePipe, ViewportSize, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, Icon],
   templateUrl: './blame-page.html',
   styleUrl: './blame-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,6 +50,7 @@ export class BlamePage {
   private readonly repositories = inject(RepositoryStore);
   private readonly location = inject(Location);
   protected readonly navigation = inject(FileNavigation);
+  protected readonly clipboard = inject(Clipboard);
 
   private readonly params = toSignal(inject(ActivatedRoute).queryParamMap);
 
@@ -55,6 +60,8 @@ export class BlamePage {
   protected readonly blame = signal<Blame | null>(null);
   protected readonly error = signal<AppError | null>(null);
   protected readonly loading = signal(false);
+  /** De geselecteerde tekst waarop de rechtsklik viel, voor Kopiëren in het menu. */
+  protected readonly selectedText = signal('');
 
   protected readonly errorMessage = computed(() => {
     const error = this.error();
@@ -102,6 +109,11 @@ export class BlamePage {
 
       untracked(() => void this.load(root, path, rev));
     });
+  }
+
+  protected onContextMenu(event: MouseEvent): void {
+
+    this.selectedText.set(selectedTextAt(event));
   }
 
   protected back(): void {

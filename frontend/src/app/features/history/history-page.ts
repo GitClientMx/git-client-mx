@@ -11,7 +11,7 @@ import { HistoryStore } from '../../core/state/history-store';
 import { OperationStore } from '../../core/state/operation-store';
 import { ChangeKind, HistoryQuery } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { DiffPanel } from '../../shared/diff/diff-panel';
+import { DiffMenuAction, DiffPanel } from '../../shared/diff/diff-panel';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { prompt } from '../../shared/ui/prompt-dialog';
@@ -84,6 +84,23 @@ export class HistoryPage {
     const file = this.store.selectedFile();
 
     return file !== null && file.change !== ChangeKind.ChangeDeleted;
+  });
+
+  /** Het contextmenu van de diff: historie en blame van het gekozen bestand. */
+  protected readonly diffMenu = computed<DiffMenuAction[][]>(() => {
+    const file = this.store.selectedFile();
+    const hash = this.store.selected() ?? '';
+
+    if (file === null) {
+      return [];
+    }
+
+    return [
+      [
+        { label: 'History', icon: 'history', run: () => void this.navigation.showHistory(file.path) },
+        { label: 'Blame', icon: 'blame', disabled: !this.canBlameFile(), run: () => void this.navigation.showBlame(file.path, hash) },
+      ],
+    ];
   });
 
   /** De gekozen commit, voor het menu. */

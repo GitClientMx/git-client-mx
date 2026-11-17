@@ -15,9 +15,12 @@ $colors: (
   plus: var(--color-success),
   // Gelukt, zoals "Copied".
   check: var(--color-success),
-  // Terugdraaien, ook een branch terugzetten.
+  // Terugdraaien, ook een branch terugzetten; opnieuw doen hoort erbij.
   undo: var(--graph-7),
+  redo: var(--graph-7),
   reset: var(--graph-7),
+  // Een stash terugzetten.
+  apply: var(--graph-5),
   // Zoals een tag tussen de refs bij een commit.
   tag: var(--color-warning),
   // Paars, zoals een samengevoegde pull request.

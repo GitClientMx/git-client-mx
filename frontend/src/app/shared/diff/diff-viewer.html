@@ -8,7 +8,7 @@
   (viewportResize)="measure()"
   (wheel)="onWheel($event)"
 >
-  <div *cdkVirtualFor="let row of rows(); trackBy: trackRow" class="diff__row">
+  <div *cdkVirtualFor="let row of rows(); trackBy: trackRow" class="diff__row" [attr.data-hunk]="hunkOf(row)">
     @switch (row.type) {
       @case ('hunk') {
         <div class="diff__hunk">

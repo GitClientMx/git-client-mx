@@ -25,7 +25,7 @@
       <h2 class="recent__title">Recent</h2>
       <ul class="recent__list">
         @for (recent of repository.recent(); track recent.path) {
-          <li class="recent__item">
+          <li class="recent__item" [cdkContextMenuTriggerFor]="recentMenu" [cdkContextMenuTriggerData]="{ $implicit: recent }">
             <button
               type="button"
               class="recent__open"
@@ -63,3 +63,21 @@
     </dd>
   </dl>
 </section>
+
+<ng-template #recentMenu let-recent>
+  <div class="menu" cdkMenu>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="!recent.exists || !system.gitUsable() || repository.opening()" (cdkMenuItemTriggered)="openRecent(recent)">
+      <app-icon name="repository" [size]="14" />
+      <span>Open</span>
+    </button>
+    <div class="menu__separator" role="separator"></div>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(recent.path)">
+      <app-icon name="copy" [size]="14" />
+      <span>Copy path</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="repository.forgetRecent(recent.path)">
+      <app-icon name="close" [size]="14" />
+      <span>Remove from list</span>
+    </button>
+  </div>
+</ng-template>

@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { EditorView } from '@codemirror/view';
 
 import { AssistantStore } from '../../core/state/assistant-store';
 import { ChangesStore } from '../../core/state/changes-store';
@@ -47,6 +48,25 @@ describe('ConflictPanel', () => {
     return [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === label);
   }
 
+  /** Een rechtsklik, zoals de webview hem doorgeeft. */
+  function rightClick(target: Element | null | undefined): void {
+
+    target?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }));
+  }
+
+  /** De labels in het open menu, zonder de uitleg eronder. */
+  function menuLabels(): string[] {
+
+    return [...document.querySelectorAll('.cdk-overlay-container .menu__item')].map((b) => b.querySelector(':scope > span')?.textContent?.trim() ?? '');
+  }
+
+  function menuItem(label: string): HTMLButtonElement | undefined {
+
+    return [...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container .menu__item')].find(
+      (b) => b.querySelector(':scope > span')?.textContent?.trim() === label,
+    );
+  }
+
   function editorText(root: HTMLElement): string {
 
     return [...root.querySelectorAll('.cm-line')].map((line) => line.textContent).join('\n');
@@ -75,6 +95,38 @@ describe('ConflictPanel', () => {
 
     button(root, 'Save as resolved')?.click();
     await vi.waitFor(() => expect(backend.saveConflict).toHaveBeenCalledWith(REPOSITORY.root, 'a.txt', 'een\nTWEE van feature\ndrie\n'));
+  });
+
+  it('lost met een rechtsklik het conflict onder de cursor op, en maakt dat ongedaan', async () => {
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.cm-line').length).toBeGreaterThan(0));
+
+    const view = EditorView.findFromDOM(root.querySelector('.cm-editor') as HTMLElement) as EditorView;
+
+    // jsdom kent geen layout, dus geen plek onder de muis: de cursor blijft waar hij staat.
+    vi.spyOn(view, 'posAtCoords').mockReturnValue(null);
+
+    // Op de eerste regel staat geen conflict: alleen bewerken.
+    view.dispatch({ selection: { anchor: 0 } });
+    rightClick(root.querySelector('.cm-content'));
+    await vi.waitFor(() => expect(menuLabels()).toEqual(['Undo', 'Redo', 'Cut', 'Copy', 'Paste', 'Select all']));
+    expect(menuItem('Undo')?.disabled).toBe(true);
+    expect(menuItem('Copy')?.disabled).toBe(true);
+
+    view.dispatch({ selection: { anchor: view.state.doc.line(3).from } });
+    rightClick(root.querySelector('.cm-content'));
+    await vi.waitFor(() => expect(menuItem('Use theirs')).toBeDefined());
+    expect(menuLabels().slice(0, 5)).toEqual(['Use ours', 'Use theirs', 'Use both, ours first', 'Use both, theirs first', 'Use base']);
+    expect(document.querySelector('.cdk-overlay-container .menu__heading')?.textContent).toBe('Conflict 1 of 1');
+
+    menuItem('Use theirs')?.click();
+    await vi.waitFor(() => expect(editorText(root)).toBe('een\nTWEE van feature\ndrie\n'));
+
+    rightClick(root.querySelector('.cm-content'));
+    await vi.waitFor(() => expect(menuItem('Undo')?.disabled).toBe(false));
+    menuItem('Undo')?.click();
+    await vi.waitFor(() => expect(editorText(root)).toContain('<<<<<<< main'));
   });
 
   it('vraagt het eerst als er nog conflicten in staan', async () => {
