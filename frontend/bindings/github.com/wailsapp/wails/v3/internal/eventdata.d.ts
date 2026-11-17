@@ -26,6 +26,7 @@ declare module "@wailsio/runtime" {
             "mcp:show": mcp$0.ShowRequest;
             "repo:changed": string;
             "sync:progress": services$0.SyncProgress;
+            "worktrees:status": string;
         }
     }
 }

@@ -64,6 +64,19 @@ const (
 	CodeInvalidKeyName = "invalid_key_name"
 )
 
+// Foutcodes van de cockpit voor worktrees en agents (WorktreeService).
+const (
+	// CodeWorktreeLocked: er draait nog een agent in de worktree (git worktree lock).
+	CodeWorktreeLocked = "worktree_locked"
+	// CodeWorktreeDirty: de worktree heeft wijzigingen die niet gecommit zijn; met Force gaan ze
+	// naar de prullenbak.
+	CodeWorktreeDirty       = "worktree_dirty"
+	CodeWorktreeExists      = "worktree_exists"
+	CodeInvalidWorktreeName = "invalid_worktree_name"
+	// CodeClaudeNotFound: Claude Code staat niet op het PATH.
+	CodeClaudeNotFound = "claude_not_found"
+)
+
 // Error is een fout zoals de frontend hem krijgt. Wails zet hem als JSON in `cause` van de
 // afgewezen promise.
 type Error struct {
@@ -132,6 +145,8 @@ func toError(err error) error {
 		return &Error{Code: CodeNothingToStash}
 	case errors.Is(err, git.ErrStaleStash):
 		return &Error{Code: CodeStaleStash}
+	case errors.Is(err, git.ErrNoMergeBase):
+		return &Error{Code: CodeGitFailed, Detail: "the branches have no common history"}
 	case errors.Is(err, trash.ErrUnsupported):
 		return &Error{Code: CodeUnsupported, Detail: err.Error()}
 	case errors.Is(err, trash.ErrAborted):

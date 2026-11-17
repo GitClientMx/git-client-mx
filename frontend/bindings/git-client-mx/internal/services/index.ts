@@ -17,6 +17,7 @@ import * as SyncService from "./syncservice.js";
 import * as SystemService from "./systemservice.js";
 import * as UndoService from "./undoservice.js";
 import * as UpdateService from "./updateservice.js";
+import * as WorktreeService from "./worktreeservice.js";
 export {
     AskpassService,
     BranchService,
@@ -33,10 +34,13 @@ export {
     SyncService,
     SystemService,
     UndoService,
-    UpdateService
+    UpdateService,
+    WorktreeService
 };
 
 export {
+    AgentState,
+    AgentStatus,
     AskpassRequest,
     Blame,
     BlameCommit,
@@ -90,5 +94,9 @@ export {
     TagInfo,
     UndoItem,
     UndoKind,
-    UpdateStatus
+    UpdateStatus,
+    WorktreeInfo,
+    WorktreeList,
+    WorktreeOverlap,
+    WorktreeRemoval
 } from "./models.js";

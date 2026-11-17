@@ -50,6 +50,7 @@ func init() {
 	application.RegisterEvent[mcp.ShowRequest](mcp.EventShow)
 	application.RegisterEvent[mcp.LastCall](mcp.EventActivity)
 	application.RegisterEvent[assistant.Event](assistant.EventAssistant)
+	application.RegisterEvent[string](services.EventWorktreeStatus)
 }
 
 // eventNotifier stuurt events van de services via Wails naar de frontend.
@@ -134,6 +135,14 @@ func main() {
 		Emit:     func(event assistant.Event) { notifier.Emit(assistant.EventAssistant, event) },
 	})
 
+	// De cockpit voor worktrees. Wat agents via MCP melden, komt in statuses. In de servermodus
+	// opent de app geen terminals: daar draaien de end-to-end-tests.
+	statuses := services.NewAgentStatuses(notifier)
+	var launcher services.Launcher
+	if !serverMode {
+		launcher = desktop.OpenTerminal
+	}
+
 	// De installer van een update kan de bestanden pas vervangen als de app dicht is.
 	var app *application.App
 	updates := newUpdateService(store, func() { app.Quit() })
@@ -157,6 +166,7 @@ func main() {
 			application.NewService(services.NewCredentialService(runner, credstore.Store{})),
 			application.NewService(services.NewSSHKeyService(sshkeys.Dir, trash.Move)),
 			application.NewService(services.NewIdentityService(workspace)),
+			application.NewService(services.NewWorktreeService(workspace, trash.Move, launcher, statuses)),
 			application.NewService(mcp.NewEndpointService(endpoint)),
 			application.NewService(helper),
 			application.NewService(updates),
