@@ -114,40 +114,86 @@
 
 <ng-template #localMenu let-branch>
   <div class="menu" cdkMenu>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="branch.current || store.busy()" (cdkMenuItemTriggered)="switchTo(branch)">Switch</button>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="create(branch)">New branch from here…</button>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="rename(branch)">Rename…</button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="branch.current || store.busy()" (cdkMenuItemTriggered)="switchTo(branch)">
+      <app-icon name="switch" [size]="14" />
+      <span>Switch</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="create(branch)">
+      <app-icon name="branch" [size]="14" />
+      <span>New branch from here…</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="rename(branch)">
+      <app-icon name="rename" [size]="14" />
+      <span>Rename…</span>
+    </button>
     <div class="menu__separator" role="separator"></div>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="branch.current || !canIntegrate()" (cdkMenuItemTriggered)="merge(branch)">Merge into {{ current() }}…</button>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="branch.current || !canIntegrate()" (cdkMenuItemTriggered)="rebase(branch)">Rebase {{ current() }} onto this…</button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="branch.current || !canIntegrate()" (cdkMenuItemTriggered)="merge(branch)">
+      <app-icon name="merge" [size]="14" />
+      <span>Merge into {{ current() }}…</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="branch.current || !canIntegrate()" (cdkMenuItemTriggered)="rebase(branch)">
+      <app-icon name="rebase" [size]="14" />
+      <span>Rebase {{ current() }} onto this…</span>
+    </button>
     <div class="menu__separator" role="separator"></div>
-    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyName(branch)">Copy name</button>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="branch.current || store.busy()" (cdkMenuItemTriggered)="delete(branch)">Delete…</button>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyName(branch)">
+      <app-icon name="copy" [size]="14" />
+      <span>Copy name</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="branch.current || store.busy()" (cdkMenuItemTriggered)="delete(branch)">
+      <app-icon name="trash" [size]="14" />
+      <span>Delete…</span>
+    </button>
   </div>
 </ng-template>
 
 <ng-template #remoteMenu let-branch>
   <div class="menu" cdkMenu>
     <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="checkout(branch)">
+      <app-icon name="switch" [size]="14" />
       <span>Check out</span>
       <span class="menu__hint">Create a local branch that tracks this one and switch to it</span>
     </button>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="create(branch)">New branch from here…</button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="create(branch)">
+      <app-icon name="branch" [size]="14" />
+      <span>New branch from here…</span>
+    </button>
     <div class="menu__separator" role="separator"></div>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="!canIntegrate()" (cdkMenuItemTriggered)="merge(branch)">Merge into {{ current() }}…</button>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="!canIntegrate()" (cdkMenuItemTriggered)="rebase(branch)">Rebase {{ current() }} onto this…</button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="!canIntegrate()" (cdkMenuItemTriggered)="merge(branch)">
+      <app-icon name="merge" [size]="14" />
+      <span>Merge into {{ current() }}…</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="!canIntegrate()" (cdkMenuItemTriggered)="rebase(branch)">
+      <app-icon name="rebase" [size]="14" />
+      <span>Rebase {{ current() }} onto this…</span>
+    </button>
     <div class="menu__separator" role="separator"></div>
-    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyName(branch)">Copy name</button>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyName(branch)">
+      <app-icon name="copy" [size]="14" />
+      <span>Copy name</span>
+    </button>
   </div>
 </ng-template>
 
 <ng-template #tagMenu let-tag>
   <div class="menu" cdkMenu>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="create(tag)">New branch from here…</button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="create(tag)">
+      <app-icon name="branch" [size]="14" />
+      <span>New branch from here…</span>
+    </button>
     <div class="menu__separator" role="separator"></div>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="!canIntegrate()" (cdkMenuItemTriggered)="merge(tag)">Merge into {{ current() }}…</button>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="!canIntegrate()" (cdkMenuItemTriggered)="rebase(tag)">Rebase {{ current() }} onto this…</button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="!canIntegrate()" (cdkMenuItemTriggered)="merge(tag)">
+      <app-icon name="merge" [size]="14" />
+      <span>Merge into {{ current() }}…</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="!canIntegrate()" (cdkMenuItemTriggered)="rebase(tag)">
+      <app-icon name="rebase" [size]="14" />
+      <span>Rebase {{ current() }} onto this…</span>
+    </button>
     <div class="menu__separator" role="separator"></div>
-    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyName(tag)">Copy name</button>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyName(tag)">
+      <app-icon name="copy" [size]="14" />
+      <span>Copy name</span>
+    </button>
   </div>
 </ng-template>

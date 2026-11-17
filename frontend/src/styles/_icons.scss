@@ -15,8 +15,16 @@ $colors: (
   plus: var(--color-success),
   // Gelukt, zoals "Copied".
   check: var(--color-success),
-  // Terugdraaien.
+  // Terugdraaien, ook een branch terugzetten.
   undo: var(--graph-7),
+  reset: var(--graph-7),
+  // Zoals een tag tussen de refs bij een commit.
+  tag: var(--color-warning),
+  // Paars, zoals een samengevoegde pull request.
+  merge: var(--graph-4),
+  // Een kers is rood.
+  cherry-pick: var(--graph-1),
+  trash: var(--color-danger),
   // Claude.
   sparkles: var(--graph-4),
   stop: var(--color-danger),
@@ -25,7 +33,8 @@ $colors: (
   chevron: var(--color-text-muted),
 );
 
-// Ook de knoppen rechts in de top bar, waarvan Instellingen een link is, en de tabbladen.
+// Ook de knoppen rechts in de top bar, waarvan Instellingen een link is, de tabbladen en de items
+// van een menu (dat zijn knoppen).
 :is(button, .topbar__icon, .tabs__link):not(.button--primary, .button--danger) app-icon {
   color: var(--color-accent);
 

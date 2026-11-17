@@ -29,7 +29,15 @@ export type IconName =
   | 'command'
   | 'menu'
   | 'copy'
-  | 'check';
+  | 'check'
+  | 'tag'
+  | 'switch'
+  | 'merge'
+  | 'rebase'
+  | 'cherry-pick'
+  | 'reset'
+  | 'rename'
+  | 'trash';
 
 /**
  * Een klein lijnicoon (16 px) in de kleur van de tekst eromheen. Alleen decoratie: de knop
@@ -167,6 +175,45 @@ export type IconName =
           <svg:path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a3.75 3.75 0 0 1 .5 7.47" />
           <svg:path d="M12 12v8" />
           <svg:path d="M9 15l3-3 3 3" />
+        }
+        @case ('tag') {
+          <svg:path d="M4 4h7l9 9-7 7-9-9z" />
+          <svg:circle cx="8" cy="8" r="1.5" />
+        }
+        @case ('switch') {
+          <svg:path d="M4 8h15M16 5l3 3-3 3" />
+          <svg:path d="M20 16H5M8 13l-3 3 3 3" />
+        }
+        @case ('merge') {
+          <svg:path d="M8 7l4-4 4 4" />
+          <svg:path d="M12 3v8c0 2-1 3-2.5 4.5L5 20" />
+          <svg:path d="M19 20l-4.5-4.5" />
+        }
+        @case ('rebase') {
+          <svg:circle cx="6" cy="6" r="2" />
+          <svg:circle cx="6" cy="18" r="2" />
+          <svg:path d="M6 8v8" />
+          <svg:circle cx="18" cy="18" r="2" />
+          <svg:path d="M18 16V5M15 8l3-3 3 3" />
+        }
+        @case ('cherry-pick') {
+          <svg:circle cx="7" cy="17" r="3.5" />
+          <svg:circle cx="17" cy="16" r="3.5" />
+          <svg:path d="M7 13.5c1-4.5 3-8.5 6-10.5c1.5 3.5 3 7 4 9.5" />
+          <svg:path d="M13 3c2-1 5-1 7 1c-2 1.5-5 1.5-7-1z" />
+        }
+        @case ('reset') {
+          <svg:path d="M11 6l-7 6 7 6z" />
+          <svg:path d="M20 6l-7 6 7 6z" />
+        }
+        @case ('rename') {
+          <svg:path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z" />
+          <svg:path d="M13.5 6.5l4 4" />
+        }
+        @case ('trash') {
+          <svg:path d="M4 7h16M9 7V4h6v3" />
+          <svg:path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12" />
+          <svg:path d="M10 11v6M14 11v6" />
         }
       }
     </svg>

@@ -107,24 +107,39 @@
   @if (menuCommit(); as c) {
     <div class="menu" cdkMenu>
       <div class="menu__heading" aria-hidden="true">Commit {{ c.hash.slice(0, 7) }}</div>
-      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy()" (cdkMenuItemTriggered)="createBranch(c)">Create branch here…</button>
-      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy()" (cdkMenuItemTriggered)="createTag(c)">Create tag here…</button>
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy()" (cdkMenuItemTriggered)="createBranch(c)">
+        <app-icon name="branch" [size]="14" />
+        <span>Create branch here…</span>
+      </button>
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy()" (cdkMenuItemTriggered)="createTag(c)">
+        <app-icon name="tag" [size]="14" />
+        <span>Create tag here…</span>
+      </button>
       <div class="menu__separator" role="separator"></div>
       <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy() || isMerge(c) || isHead(c)" (cdkMenuItemTriggered)="cherryPick(c)">
+        <app-icon name="cherry-pick" [size]="14" />
         <span>Cherry-pick onto {{ branchLabel() }}</span>
         <span class="menu__hint">Add these changes as a new commit</span>
       </button>
       <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy() || isMerge(c)" (cdkMenuItemTriggered)="revert(c)">
+        <app-icon name="undo" [size]="14" />
         <span>Revert</span>
         <span class="menu__hint">A new commit that undoes this one</span>
       </button>
       <div class="menu__separator" role="separator"></div>
-      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy() || isHead(c)" (cdkMenuItemTriggered)="checkout(c)">Check out (detached HEAD)…</button>
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy() || isHead(c)" (cdkMenuItemTriggered)="checkout(c)">
+        <app-icon name="switch" [size]="14" />
+        <span>Check out (detached HEAD)…</span>
+      </button>
       <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy() || isHead(c)" (cdkMenuItemTriggered)="reset(c)">
-        Reset {{ branchLabel() }} to this commit…
+        <app-icon name="reset" [size]="14" />
+        <span>Reset {{ branchLabel() }} to this commit…</span>
       </button>
       <div class="menu__separator" role="separator"></div>
-      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyHash(c)">Copy hash</button>
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyHash(c)">
+        <app-icon name="copy" [size]="14" />
+        <span>Copy hash</span>
+      </button>
     </div>
   }
 </ng-template>

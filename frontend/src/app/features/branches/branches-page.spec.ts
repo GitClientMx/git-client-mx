@@ -62,10 +62,10 @@ describe('BranchesPage', () => {
     });
   }
 
-  /** Een item op zijn label; bij een item met een uitleg eronder is dat het eerste stuk tekst. */
+  /** Een item op zijn label: de eerste span, naast het icoon en boven een eventuele uitleg. */
   function item(menu: HTMLElement, label: string): HTMLButtonElement {
 
-    const found = Array.from(menu.querySelectorAll<HTMLButtonElement>('.menu__item')).find((b) => (b.firstElementChild ?? b).textContent?.trim() === label);
+    const found = Array.from(menu.querySelectorAll<HTMLButtonElement>('.menu__item')).find((b) => (b.querySelector(':scope > span') ?? b).textContent?.trim() === label);
 
     if (found === undefined) {
       throw new Error(`geen menu-item ${label}`);

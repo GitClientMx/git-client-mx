@@ -13,6 +13,7 @@ import { ChangeKind, HistoryQuery } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { DiffPanel } from '../../shared/diff/diff-panel';
 import { confirm } from '../../shared/ui/confirm-dialog';
+import { Icon } from '../../shared/ui/icon';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { Splitter } from '../../shared/ui/splitter';
 import { AskClaude } from '../assistant/ask-claude';
@@ -43,7 +44,7 @@ interface MenuCommit {
  */
 @Component({
   selector: 'app-history-page',
-  imports: [CdkMenu, CdkMenuItem, CommitList, CommitDetailsView, DiffPanel, Splitter, AskClaude, StashRetry],
+  imports: [CdkMenu, CdkMenuItem, CommitList, CommitDetailsView, DiffPanel, Icon, Splitter, AskClaude, StashRetry],
   templateUrl: './history-page.html',
   styleUrl: './history-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
