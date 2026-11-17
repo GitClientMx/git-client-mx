@@ -1,6 +1,7 @@
 package services
 
 import (
+	"context"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -79,6 +80,52 @@ func (s *AgentStatuses) forget(path string) {
 	defer s.mu.Unlock()
 
 	delete(s.byPath, pathKey(path))
+}
+
+// AgentReporter neemt de meldingen van agents aan: de MCP-tool report_status. Hij hoort niet bij
+// de bindings van de frontend; alleen het MCP-endpoint gebruikt hem.
+type AgentReporter struct {
+	workspace *Workspace
+	statuses  *AgentStatuses
+}
+
+// NewAgentReporter maakt een AgentReporter.
+func NewAgentReporter(workspace *Workspace, statuses *AgentStatuses) *AgentReporter {
+	return &AgentReporter{workspace: workspace, statuses: statuses}
+}
+
+// Report bewaart wat een agent meldt voor de worktree waar path in ligt. Dat moet een worktree
+// zijn van een repository die in de app open is; path mag ook een map daarbinnen zijn, zoals de
+// werkmap van de agent. Het resultaat is het pad van die worktree.
+func (r *AgentReporter) Report(ctx context.Context, path string, state AgentState, message string) (string, error) {
+	message = strings.TrimSpace(message)
+	if err := validAgentStatus(state, message); err != nil {
+		return "", err
+	}
+	if path == "" || !filepath.IsAbs(path) {
+		return "", invalidArgument("worktree must be an absolute path")
+	}
+
+	// De diepste worktree waar path in ligt: een agent-worktree ligt ook binnen de hoofdwerkmap.
+	best := ""
+	for _, root := range r.workspace.roots() {
+		worktrees, err := r.workspace.git.Worktrees(ctx, root)
+		if err != nil {
+			continue
+		}
+		for _, wt := range worktrees {
+			if !wt.Bare && !wt.Prunable && insidePath(path, wt.Path) && len(wt.Path) > len(best) {
+				best = wt.Path
+			}
+		}
+	}
+	if best == "" {
+		return "", invalidArgument("not a worktree of a repository that is open in Git Client MX: " + cutText(path, 200))
+	}
+
+	r.statuses.set(best, state, message)
+
+	return best, nil
 }
 
 // validAgentStatus controleert een melding van een agent: een bekende toestand, en een kort

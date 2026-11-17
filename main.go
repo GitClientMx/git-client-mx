@@ -97,6 +97,8 @@ func main() {
 	defer watcher.StopAll()
 
 	store := settings.NewStore(settingsPath)
+	// Wat agents via MCP melden (report_status), voor de cockpit van worktrees.
+	statuses := services.NewAgentStatuses(notifier)
 	// Dezelfde services voor de GUI en het MCP-endpoint: dezelfde validatie, en de log-sessies en
 	// het slot per repository gedeeld.
 	toolServices := mcp.Services{
@@ -106,6 +108,7 @@ func main() {
 		Branches:  services.NewBranchService(workspace),
 		Sync:      services.NewSyncService(workspace, notifier),
 		Conflicts: services.NewConflictService(workspace, trash.Move),
+		Agents:    services.NewAgentReporter(workspace, statuses),
 	}
 
 	// attention haalt het venster naar voren als het endpoint de gebruiker iets vraagt of toont.
@@ -135,9 +138,8 @@ func main() {
 		Emit:     func(event assistant.Event) { notifier.Emit(assistant.EventAssistant, event) },
 	})
 
-	// De cockpit voor worktrees. Wat agents via MCP melden, komt in statuses. In de servermodus
-	// opent de app geen terminals: daar draaien de end-to-end-tests.
-	statuses := services.NewAgentStatuses(notifier)
+	// De cockpit voor worktrees. In de servermodus opent de app geen terminals: daar draaien de
+	// end-to-end-tests.
 	var launcher services.Launcher
 	if !serverMode {
 		launcher = desktop.OpenTerminal

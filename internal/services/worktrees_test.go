@@ -407,6 +407,42 @@ func TestListShowsTheStatusOfAnAgent(t *testing.T) {
 	}
 }
 
+func TestAgentReporter(t *testing.T) {
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+	one := w.create("one")
+	reporter := NewAgentReporter(w.workspace, w.statuses)
+
+	// Een map binnen de worktree telt als de worktree; die in .claude/worktrees ligt ook in de
+	// hoofdwerkmap, maar de diepste wint.
+	if err := os.MkdirAll(filepath.Join(one, "src"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	got, err := reporter.Report(ctx, filepath.Join(one, "src"), AgentWorking, "  Tests schrijven  ")
+	if err != nil || !samePath(got, one) {
+		t.Fatalf("Report = %q, %v", got, err)
+	}
+	if status, ok := w.statuses.get(one); !ok || status.State != AgentWorking || status.Message != "Tests schrijven" {
+		t.Errorf("status = %+v, %v", status, ok)
+	}
+
+	if got, err := reporter.Report(ctx, w.root, AgentDone, ""); err != nil || !samePath(got, w.root) {
+		t.Errorf("Report voor de hoofdwerkmap = %q, %v", got, err)
+	}
+
+	for _, path := range []string{"", "relatief", t.TempDir()} {
+		_, err := reporter.Report(ctx, path, AgentWorking, "x")
+		assertCode(t, err, CodeInvalidArgument)
+	}
+	_, err = reporter.Report(ctx, one, "slapen", "x")
+	assertCode(t, err, CodeInvalidArgument)
+
+	// Een repository die niet meer open is, telt niet.
+	w.repos.Close(w.root)
+	_, err = reporter.Report(ctx, one, AgentWorking, "x")
+	assertCode(t, err, CodeInvalidArgument)
+}
+
 func TestPathHelpers(t *testing.T) {
 	base := filepath.Join(t.TempDir(), "repo")
 
