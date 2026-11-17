@@ -6,9 +6,12 @@ import * as BranchService from "./branchservice.js";
 import * as ChangesService from "./changesservice.js";
 import * as CommitService from "./commitservice.js";
 import * as ConflictService from "./conflictservice.js";
+import * as CredentialService from "./credentialservice.js";
 import * as HistoryService from "./historyservice.js";
+import * as IdentityService from "./identityservice.js";
 import * as OperationService from "./operationservice.js";
 import * as RepositoryService from "./repositoryservice.js";
+import * as SSHKeyService from "./sshkeyservice.js";
 import * as StashService from "./stashservice.js";
 import * as SyncService from "./syncservice.js";
 import * as SystemService from "./systemservice.js";
@@ -20,9 +23,12 @@ export {
     ChangesService,
     CommitService,
     ConflictService,
+    CredentialService,
     HistoryService,
+    IdentityService,
     OperationService,
     RepositoryService,
+    SSHKeyService,
     StashService,
     SyncService,
     SystemService,
@@ -55,11 +61,17 @@ export {
     Head,
     HistoryQuery,
     Hunk,
+    Identity,
+    IdentityInfo,
+    IdentityScope,
     ImagePair,
     LineKind,
     LineSelection,
     LogEntry,
     LogPage,
+    Login,
+    LoginProblem,
+    Logins,
     OperationKind,
     OperationState,
     PullOutcome,
@@ -69,6 +81,7 @@ export {
     RefKind,
     Repository,
     ResetMode,
+    SSHKeys,
     Stash,
     StashFile,
     Status,

@@ -11,6 +11,7 @@ import { describeError } from '../../core/wails/error-messages';
 import { SUMMARY_HARD_LIMIT, SUMMARY_SOFT_LIMIT, composeMessage, splitMessage } from '../../shared/commit-message';
 import { Icon } from '../../shared/ui/icon';
 import { AskClaude } from '../assistant/ask-claude';
+import { IdentityFix } from '../credentials/identity-fix';
 import { showReview } from './review-dialog';
 
 /**
@@ -22,7 +23,7 @@ import { showReview } from './review-dialog';
  */
 @Component({
   selector: 'app-commit-panel',
-  imports: [AskClaude, Icon],
+  imports: [AskClaude, IdentityFix, Icon],
   templateUrl: './commit-panel.html',
   styleUrl: './commit-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

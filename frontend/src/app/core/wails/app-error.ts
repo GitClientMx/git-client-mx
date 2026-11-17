@@ -30,6 +30,10 @@ export type ErrorCode =
   | 'stale_stash'
   | 'undo_blocked'
   | 'invalid_tag_name'
+  | 'auth_failed'
+  | 'no_identity'
+  | 'key_exists'
+  | 'invalid_key_name'
   | 'git_failed'
   | 'unsupported'
   | 'aborted'
@@ -78,6 +82,10 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'stale_stash',
   'undo_blocked',
   'invalid_tag_name',
+  'auth_failed',
+  'no_identity',
+  'key_exists',
+  'invalid_key_name',
   'git_failed',
   'unsupported',
   'aborted',
@@ -98,15 +106,25 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'update_no_installer',
 ];
 
+/** Wat een AppError naast de oorzaak nog kan meekrijgen. */
+export interface AppErrorOptions extends ErrorOptions {
+  /** Bij `auth_failed`: de remote die weigerde, een URL of bij SSH "gebruiker@host". */
+  remote?: string;
+}
+
 /**
  * Een fout van de backend, met een code om op te reageren en het detail dat Go meegaf.
  */
 export class AppError extends Error {
 
-  constructor(readonly code: ErrorCode, readonly detail: string, options?: ErrorOptions) {
+  /** Bij `auth_failed`: de remote die weigerde; anders leeg. */
+  readonly remote: string;
+
+  constructor(readonly code: ErrorCode, readonly detail: string, options?: AppErrorOptions) {
 
     super(detail === '' ? code : `${code}: ${detail}`, options);
     this.name = 'AppError';
+    this.remote = options?.remote ?? '';
   }
 }
 
@@ -132,7 +150,7 @@ export function toAppError(error: unknown): AppError {
   if (isServiceError(cause)) {
     const code = KNOWN_CODES.includes(cause.code as ErrorCode) ? (cause.code as ErrorCode) : 'unknown';
 
-    return new AppError(code, cause.detail ?? '', { cause: error });
+    return new AppError(code, cause.detail ?? '', { cause: error, remote: cause.remote ?? '' });
   }
 
   const message = error instanceof Error ? error.message : String(error);
@@ -140,7 +158,7 @@ export function toAppError(error: unknown): AppError {
   return new AppError('unknown', message, { cause: error });
 }
 
-function isServiceError(value: unknown): value is { code: string; detail?: string } {
+function isServiceError(value: unknown): value is { code: string; detail?: string; remote?: string } {
 
   return typeof value === 'object' && value !== null && typeof (value as { code?: unknown }).code === 'string';
 }

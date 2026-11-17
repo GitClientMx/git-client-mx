@@ -28,6 +28,10 @@ const MESSAGES: Record<ErrorCode, string> = {
   stale_stash: 'The list of stashes has changed in the meantime. Choose the stash again.',
   undo_blocked: 'This can no longer be undone.',
   invalid_tag_name: 'That is not a valid tag name: no spaces, "..", "~", "^", ":", "?", "*", "[" or "\\".',
+  auth_failed: 'The remote did not accept your login.',
+  no_identity: 'Git does not know your name and email address yet; every commit needs them.',
+  key_exists: 'A key with this name already exists. Choose another name; the app never overwrites a key.',
+  invalid_key_name: 'A key name can only contain letters, digits, ".", "_" and "-", and cannot end in ".pub".',
   git_failed: 'Git returned an error.',
   unsupported: 'The app cannot do this (yet).',
   aborted: 'The action was aborted; nothing has changed.',
@@ -54,5 +58,39 @@ const MESSAGES: Record<ErrorCode, string> = {
  */
 export function describeError(error: AppError): string {
 
+  if (error.code === 'auth_failed') {
+    return describeAuthFailure(error.remote);
+  }
+
   return MESSAGES[error.code];
+}
+
+/** De melding bij een remote die de login of SSH-sleutel weigerde, met de host erin als git hem noemde. */
+function describeAuthFailure(remote: string): string {
+
+  if (remote === '') {
+    return MESSAGES.auth_failed;
+  }
+
+  if (/^https?:\/\//i.test(remote)) {
+    return `${remoteHost(remote)} did not accept your login. Sign in again, perhaps with another account or a new token.`;
+  }
+
+  return `${remoteHost(remote)} did not accept your SSH key. Check that the public key is added to your account there.`;
+}
+
+/**
+ * De host van een remote: uit een URL, of uit "gebruiker@host" bij SSH.
+ */
+export function remoteHost(remote: string): string {
+
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(remote)) {
+    try {
+      return new URL(remote).host;
+    } catch {
+      return remote;
+    }
+  }
+
+  return remote.slice(remote.lastIndexOf('@') + 1).split(':')[0];
 }

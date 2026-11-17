@@ -154,6 +154,8 @@ export class Commands {
 
     commands.push(
       this.command('view.settings', 'Go to Settings', 'View', () => this.router.navigateByUrl('/settings')),
+      this.command('settings.identity', 'Set name and email address', 'Settings', () => this.router.navigateByUrl('/settings?section=identity')),
+      this.command('settings.credentials', 'Manage logins and SSH keys', 'Settings', () => this.router.navigateByUrl('/settings?section=credentials')),
       this.command('theme.cycle', 'Switch theme', 'View', () => this.theme.cycle()),
       this.command(
         'diff.whitespace',

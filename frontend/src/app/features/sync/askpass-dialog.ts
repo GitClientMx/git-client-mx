@@ -27,7 +27,9 @@ type AskpassAnswer = string | null;
         [value]="value()"
         (input)="value.set($any($event.target).value)"
       />
-      <p class="askpass__note">Your answer goes only to git and isn't saved.</p>
+      <p class="askpass__note">
+        The app does not save your answer. If it works, git's credential manager may remember a password; you can remove it under Settings.
+      </p>
       <div class="askpass__actions">
         <button type="button" class="button" (click)="ref.close(null)">Cancel</button>
         <button type="submit" class="button button--primary">OK</button>

@@ -194,6 +194,8 @@ var explanations = map[string]string{
 	services.CodeBusy:                "a sync, merge or rebase is already running in this repository",
 	services.CodeOperationInProgress: "a merge, rebase, cherry-pick or revert is in progress",
 	services.CodeNotConflicted:       "this file has no conflict",
+	services.CodeAuthFailed:          "the remote did not accept the login or SSH key; the user can sign in again from the error in the app",
+	services.CodeNoIdentity:          "git has no user.name and user.email; the user sets them in the app (Settings, Identity)",
 	services.CodeGitFailed:           "git failed",
 }
 

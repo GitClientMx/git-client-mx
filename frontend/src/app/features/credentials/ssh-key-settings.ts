@@ -1,0 +1,199 @@
+import { Clipboard } from '@angular/cdk/clipboard';
+import { Dialog } from '@angular/cdk/dialog';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+
+import { AppError, toAppError } from '../../core/wails/app-error';
+import { Backend, SSHKey, SSHKeys } from '../../core/wails/backend';
+import { describeError } from '../../core/wails/error-messages';
+import { confirm } from '../../shared/ui/confirm-dialog';
+import { openSshKeyDialog } from './ssh-key-dialog';
+
+/** Hoe lang "Copied" blijft staan. */
+const COPIED_DURATION = 2000;
+
+/**
+ * Bij Instellingen: de SSH-sleutels in ~/.ssh, met de publieke sleutel kopiëren, een nieuwe maken
+ * en een sleutel naar de prullenbak.
+ */
+@Component({
+  selector: 'app-ssh-key-settings',
+  template: `
+    @if (keys(); as current) {
+      <p class="hint">
+        Git uses an SSH key for remotes such as git&#64;github.com:team/repo.git. The keys are in <span class="mono">{{ current.dir }}</span>.
+      </p>
+
+      @if (current.keys.length === 0) {
+        <p class="hint">You have no SSH keys yet.</p>
+      } @else {
+        <ul class="list" aria-label="SSH keys">
+          @for (key of current.keys; track key.name) {
+            <li class="list__item">
+              <div class="list__main">
+                <span class="list__title">
+                  <span class="mono">{{ key.name }}</span>
+                  <span class="tag">{{ typeLabel(key) }}</span>
+                  @if (key.encrypted) {
+                    <span class="tag">passphrase</span>
+                  }
+                </span>
+                <span class="list__meta mono">{{ key.fingerprint }}</span>
+                <span class="list__meta">{{ usage(key) }}{{ key.comment ? ' · ' + key.comment : '' }}</span>
+                @if (!key.hasPrivate) {
+                  <span class="list__warning">The private key is missing, so ssh cannot sign in with this key.</span>
+                }
+              </div>
+              <div class="list__actions">
+                <button type="button" class="button button--small" [attr.aria-label]="'Copy public key of ' + key.name" (click)="copy(key)">
+                  {{ copied() === key.name ? 'Copied' : 'Copy public key' }}
+                </button>
+                <button type="button" class="button button--small" [disabled]="busy()" [attr.aria-label]="'Remove ' + key.name" (click)="remove(key)">
+                  Remove
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+
+      <div class="row">
+        <button type="button" class="button" [disabled]="busy()" (click)="create()">New key…</button>
+      </div>
+      <p class="hint">Add the public key to your account at the host. Git asks for a passphrase in the app when it needs one.</p>
+    } @else if (!errorMessage()) {
+      <p class="hint">Loading…</p>
+    }
+
+    @if (errorMessage(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+  `,
+  styleUrl: './credentials.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class SshKeySettings {
+
+  private readonly backend = inject(Backend);
+  private readonly dialog = inject(Dialog);
+  private readonly clipboard = inject(Clipboard);
+
+  protected readonly keys = signal<SSHKeys | null>(null);
+  protected readonly busy = signal(false);
+  protected readonly error = signal<AppError | null>(null);
+  protected readonly copied = signal<string | null>(null);
+
+  protected readonly errorMessage = computed(() => {
+    const error = this.error();
+
+    return error === null ? null : `${describeError(error)}${error.detail ? ` (${error.detail})` : ''}`;
+  });
+
+  private copiedTimer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor() {
+
+    void this.load();
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.copiedTimer));
+  }
+
+  protected typeLabel(key: SSHKey): string {
+
+    return keyTypeLabel(key);
+  }
+
+  protected usage(key: SSHKey): string {
+
+    if (key.hosts.length > 0) {
+      return `For ${key.hosts.join(', ')}`;
+    }
+
+    return key.default ? 'ssh tries it for every host' : 'Not used until ~/.ssh/config names it for a host';
+  }
+
+  protected copy(key: SSHKey): void {
+
+    if (this.clipboard.copy(key.publicKey)) {
+      clearTimeout(this.copiedTimer);
+      this.copied.set(key.name);
+      this.copiedTimer = setTimeout(() => this.copied.set(null), COPIED_DURATION);
+    }
+  }
+
+  protected async create(): Promise<void> {
+
+    const existing = this.keys()?.keys.map((key) => key.name) ?? [];
+    let email = '';
+
+    try {
+      email = (await this.backend.identity('')).global.email;
+    } catch {
+      // Zonder adres is het commentaar gewoon leeg.
+    }
+
+    const key = await openSshKeyDialog(this.dialog, { existing, email });
+
+    if (key !== null) {
+      await this.load();
+    }
+  }
+
+  protected async remove(key: SSHKey): Promise<void> {
+
+    const ok = await confirm(this.dialog, {
+      title: `Move ${key.name} to the Recycle Bin?`,
+      message:
+        'Hosts that only know this key no longer let you in over SSH. You can restore both files from the Recycle Bin, as long as it has ' +
+        'not been emptied.',
+      confirm: 'Move to Recycle Bin',
+      danger: true,
+    });
+
+    if (!ok) {
+      return;
+    }
+
+    this.busy.set(true);
+    this.error.set(null);
+
+    try {
+      await this.backend.removeSshKey(key.name);
+    } catch (error) {
+      this.error.set(toAppError(error));
+    } finally {
+      this.busy.set(false);
+    }
+
+    await this.load();
+  }
+
+  private async load(): Promise<void> {
+
+    try {
+      this.keys.set(await this.backend.sshKeys());
+    } catch (error) {
+      this.error.set(toAppError(error));
+    }
+  }
+}
+
+/**
+ * Het type van een sleutel in woorden: "Ed25519", "RSA 4096", "ECDSA 256".
+ */
+export function keyTypeLabel(key: Pick<SSHKey, 'type' | 'bits'>): string {
+
+  const security = key.type.startsWith('sk-') ? ' (security key)' : '';
+
+  if (key.type.includes('ed25519')) {
+    return `Ed25519${security}`;
+  }
+
+  if (key.type.includes('ecdsa')) {
+    return `ECDSA${key.bits > 0 ? ` ${key.bits}` : ''}${security}`;
+  }
+
+  if (key.type === 'ssh-rsa') {
+    return `RSA ${key.bits}`;
+  }
+
+  return key.type === 'ssh-dss' ? 'DSA' : key.type;
+}

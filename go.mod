@@ -6,6 +6,7 @@ require (
 	github.com/anthropics/anthropic-sdk-go/v2 v2.9.0
 	github.com/fsnotify/fsnotify v1.9.0
 	github.com/wailsapp/wails/v3 v3.1.0
+	golang.org/x/crypto v0.57.0
 	golang.org/x/sys v0.48.0
 )
 

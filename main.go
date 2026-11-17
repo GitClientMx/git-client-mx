@@ -16,12 +16,14 @@ import (
 
 	"git-client-mx/internal/askpass"
 	"git-client-mx/internal/assistant"
+	"git-client-mx/internal/credstore"
 	"git-client-mx/internal/desktop"
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/mcp"
 	"git-client-mx/internal/repo"
 	"git-client-mx/internal/services"
 	"git-client-mx/internal/settings"
+	"git-client-mx/internal/sshkeys"
 	"git-client-mx/internal/trash"
 )
 
@@ -152,6 +154,9 @@ func main() {
 			application.NewService(services.NewUndoService(workspace)),
 			application.NewService(toolServices.Conflicts),
 			application.NewService(services.NewAskpassService(broker)),
+			application.NewService(services.NewCredentialService(runner, credstore.Store{})),
+			application.NewService(services.NewSSHKeyService(sshkeys.Dir, trash.Move)),
+			application.NewService(services.NewIdentityService(workspace)),
 			application.NewService(mcp.NewEndpointService(endpoint)),
 			application.NewService(helper),
 			application.NewService(updates),

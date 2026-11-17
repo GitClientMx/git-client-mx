@@ -33,14 +33,19 @@ import {
   ConflictFile,
   ConflictResolution,
   ConflictService,
+  CredentialService,
   DiffArea,
   FileDiff,
   GitInfo,
   Head,
   HistoryQuery,
   HistoryService,
+  IdentityInfo,
+  IdentityScope,
+  IdentityService,
   ImagePair,
   LineSelection,
+  Logins,
   LogPage,
   OperationService,
   PullOutcome,
@@ -49,6 +54,8 @@ import {
   Repository,
   RepositoryService,
   ResetMode,
+  SSHKeyService,
+  SSHKeys,
   Stash,
   StashFile,
   StashService,
@@ -62,6 +69,7 @@ import {
   UpdateStatus,
 } from '@bindings/git-client-mx/internal/services';
 import { MCPActions } from '@bindings/git-client-mx/internal/settings';
+import { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
 import { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
 import { Browser, CancellablePromise, Events, Window } from '@wailsio/runtime';
 
@@ -87,14 +95,19 @@ export type {
   Head,
   HistoryQuery,
   Hunk,
+  Identity,
+  IdentityInfo,
   ImagePair,
   LineSelection,
   LogEntry,
+  Login,
+  Logins,
   LogPage,
   OperationState,
   RecentRepository,
   Ref,
   Repository,
+  SSHKeys,
   Stash,
   StashFile,
   Status,
@@ -106,6 +119,7 @@ export type {
 export type { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
 export type { AuditEntry, ConfirmRequest, EndpointStatus, FileSelection, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
 export type { MCPActions } from '@bindings/git-client-mx/internal/settings';
+export type { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
 export type {
   BlockResolution,
   CommitMessage,
@@ -128,7 +142,9 @@ export {
   ConflictResolution,
   DiffArea,
   EdgeKind,
+  IdentityScope,
   LineKind,
+  LoginProblem,
   OperationKind,
   PullOutcome,
   PullStrategy,
@@ -474,6 +490,66 @@ export class Backend {
   answerAskpass(id: string, answer: string, ok: boolean): Promise<void> {
 
     return call(() => AskpassService.Answer(id, answer, ok));
+  }
+
+  /** De credential helpers van git en de opgeslagen logins voor HTTP(S). */
+  logins(): Promise<Logins> {
+
+    return call(() => CredentialService.Logins());
+  }
+
+  /** Bewaart een gebruikersnaam met wachtwoord of token voor een host, via de credential helper. */
+  saveLogin(url: string, username: string, secret: string): Promise<void> {
+
+    return call(() => CredentialService.SaveLogin(url, username, secret));
+  }
+
+  /** Meldt aan bij een host zoals git dat zou doen (het venster van de Git Credential Manager, of askpass); geeft de gebruikersnaam. */
+  signIn(url: string, username: string): Operation<string> {
+
+    return operation(() => CredentialService.SignIn(url, username));
+  }
+
+  /** Verwijdert een opgeslagen login uit Windows Referentiebeheer. */
+  removeLogin(id: string): Promise<void> {
+
+    return call(() => CredentialService.RemoveLogin(id));
+  }
+
+  /** Laat git de login voor een remote vergeten, na een geweigerde login; de volgende keer vraagt git opnieuw. */
+  forgetLogin(remote: string): Promise<void> {
+
+    return call(() => CredentialService.Forget(remote));
+  }
+
+  /** Naam en e-mailadres voor commits: globaal, en met een root ook in die repository. */
+  identity(root: string): Promise<IdentityInfo> {
+
+    return call(() => IdentityService.Identity(root));
+  }
+
+  /** Zet naam en e-mailadres globaal of in de repository; leeg in de repository gebruikt weer de globale. */
+  setIdentity(root: string, scope: IdentityScope, name: string, email: string): Promise<IdentityInfo> {
+
+    return call(() => IdentityService.SetIdentity(root, scope, { name, email }));
+  }
+
+  /** De SSH-sleutels in ~/.ssh. */
+  sshKeys(): Promise<SSHKeys> {
+
+    return call(() => SSHKeyService.Keys());
+  }
+
+  /** Maakt een nieuwe ed25519-sleutel; een bestaande wordt nooit overschreven. */
+  generateSshKey(name: string, comment: string, passphrase: string): Promise<SSHKey> {
+
+    return call(() => SSHKeyService.Generate(name, comment, passphrase));
+  }
+
+  /** Zet een SSH-sleutel (privé en publiek) in de prullenbak. */
+  removeSshKey(name: string): Promise<void> {
+
+    return call(() => SSHKeyService.Remove(name));
   }
 
   /**

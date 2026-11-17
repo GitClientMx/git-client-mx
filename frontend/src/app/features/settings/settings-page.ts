@@ -1,6 +1,6 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, inject, input, signal } from '@angular/core';
 
 import { AssistantStore, describeProblem } from '../../core/state/assistant-store';
 import { AUTO_FETCH_CHOICES, AutoFetchStore } from '../../core/state/auto-fetch-store';
@@ -8,6 +8,9 @@ import { AppError, toAppError } from '../../core/wails/app-error';
 import { AuditEntry, Backend, EndpointStatus, MCPActions } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
+import { IdentitySettings } from '../credentials/identity-settings';
+import { LoginSettings } from '../credentials/login-settings';
+import { SshKeySettings } from '../credentials/ssh-key-settings';
 import { UpdateSettings } from '../update/update-settings';
 
 /** Een groep acties die een MCP-client mag vragen. */
@@ -38,13 +41,14 @@ const PROBLEMS: Record<string, string> = {
 };
 
 /**
- * Instellingen: Claude in de app (sleutel en model), vanzelf ophalen, updates, het MCP-endpoint
- * voor Claude Code (aan of uit, poort, configuratie kopiëren, token), welke acties een client mag
- * vragen, en het auditlog van die acties.
+ * Instellingen: naam en e-mailadres voor commits, de logins en SSH-sleutels van git, Claude in
+ * de app (sleutel en model), vanzelf ophalen, updates, het MCP-endpoint voor Claude Code (aan of
+ * uit, poort, configuratie kopiëren, token), welke acties een client mag vragen, en het auditlog
+ * van die acties.
  */
 @Component({
   selector: 'app-settings-page',
-  imports: [DatePipe, UpdateSettings],
+  imports: [DatePipe, IdentitySettings, LoginSettings, SshKeySettings, UpdateSettings],
   templateUrl: './settings-page.html',
   styleUrl: './settings-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -56,6 +60,9 @@ export class SettingsPage {
   protected readonly assistant = inject(AssistantStore);
   protected readonly autoFetch = inject(AutoFetchStore);
   protected readonly fetchChoices = AUTO_FETCH_CHOICES;
+
+  /** Naar welk deel te scrollen, uit `?section=` in de route: identity, credentials of ssh-keys. */
+  readonly section = input<string>();
 
   protected readonly actions = ACTIONS;
   protected readonly outcomes = OUTCOMES;
@@ -121,6 +128,16 @@ export class SettingsPage {
   constructor() {
 
     void this.load();
+
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+    afterRenderEffect(() => {
+      const section = this.section();
+
+      if (section) {
+        host.querySelector(`[id="${CSS.escape(section)}"]`)?.scrollIntoView({ block: 'start' });
+      }
+    });
 
     // Een aanroep van een client: de laatste aanroep en het auditlog bijwerken.
     const stop = this.backend.onMcpActivity(() => void this.load(false));

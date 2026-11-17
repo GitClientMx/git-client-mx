@@ -1,6 +1,19 @@
 <div class="settings">
   <h1 class="settings__title">Settings</h1>
 
+  <section id="identity" class="section" aria-labelledby="identity-title">
+    <h2 id="identity-title" class="section__title">Identity</h2>
+    <app-identity-settings />
+  </section>
+
+  <section id="credentials" class="section" aria-labelledby="credentials-title">
+    <h2 id="credentials-title" class="section__title">Credentials</h2>
+    <h3 class="section__subtitle">HTTPS logins</h3>
+    <app-login-settings />
+    <h3 id="ssh-keys" class="section__subtitle">SSH keys</h3>
+    <app-ssh-key-settings />
+  </section>
+
   <section class="section" aria-labelledby="assistant-title">
     <h2 id="assistant-title" class="section__title">Claude</h2>
     <p class="section__intro">

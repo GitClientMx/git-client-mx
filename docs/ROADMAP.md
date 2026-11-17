@@ -20,6 +20,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 12 | CI op Codeberg | Klaar (14 nov. 2026); Actions nog aanzetten op Codeberg |
 | 13 | End-to-end-tests met Playwright | Klaar (14 nov. 2026) |
 | 14 | Installer, auto-update en code signing | Klaar (14 nov. 2026); een certificaat en de eerste release zijn aan jou |
+| 15 | Credentials en identiteit | Klaar (17 nov. 2026) |
 
 ## Sluit aan op waar je vastloopt
 
@@ -107,3 +108,10 @@ zodat Windows niet waarschuwt.
 Gedaan: een release-workflow bij een tag (NSIS-installer per gebruiker, SHA256SUMS, ondertekenen
 als er een certificaat in de secrets staat) en een update-check in de app tegen de releases op
 Codeberg. Zie Releases en updates in [README.md](../README.md).
+
+### 15. Credentials en identiteit
+
+Opgeslagen HTTPS-logins bekijken, toevoegen (aanmelden of een token) en verwijderen; bij een
+geweigerde login opnieuw aanmelden vanuit de fout; SSH-sleutels bekijken en maken; naam en
+e-mailadres globaal en per repository. Zie Credentials en identiteit in
+[README.md](../README.md).

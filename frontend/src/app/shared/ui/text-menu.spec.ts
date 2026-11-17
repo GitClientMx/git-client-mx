@@ -57,25 +57,33 @@ describe('TextMenu', () => {
     return items().find((b) => b.textContent?.trim() === label);
   }
 
-  it('laat het menu van de webview nooit zien, ook niet waar geen menu is', () => {
+  it('laat het menu van de webview nooit zien, ook niet waar geen menu is, en houdt de rechtsklik bij Wails weg', () => {
+    // Zoals de runtime van Wails, die op window over het menu van de webview beslist.
+    const wails = vi.fn();
+
+    window.addEventListener('contextmenu', wails);
     const event = rightClick(element('text'));
+    window.removeEventListener('contextmenu', wails);
 
     expect(event.defaultPrevented).toBe(true);
+    expect(wails).not.toHaveBeenCalled();
     expect(items()).toHaveLength(0);
   });
 
-  it('laat met Shift het menu van de webview staan, voor Inspecteren', () => {
-    // Na het menu en vóór de runtime van Wails (op window), die in een ontwikkelbuild alles laat staan.
-    let prevented: boolean | null = null;
-    const listener = (event: Event): void => {
-      prevented = event.defaultPrevented;
-    };
+  it('laat met Shift de rechtsklik aan Wails, voor Inspecteren', () => {
+    // Na het menu, op document: daar is de rechtsklik nog niet tegengehouden. Op window beslist
+    // Wails (als de runtime geladen is); in een ontwikkelbuild laat die het menu van de webview staan.
+    const afterMenu = vi.fn((event: Event) => event.defaultPrevented);
+    const wails = vi.fn();
 
-    document.addEventListener('contextmenu', listener);
+    document.addEventListener('contextmenu', afterMenu);
+    window.addEventListener('contextmenu', wails);
     rightClick(element('text'), { shiftKey: true });
-    document.removeEventListener('contextmenu', listener);
+    document.removeEventListener('contextmenu', afterMenu);
+    window.removeEventListener('contextmenu', wails);
 
-    expect(prevented).toBe(false);
+    expect(afterMenu.mock.results[0].value).toBe(false);
+    expect(wails).toHaveBeenCalledTimes(1);
     expect(items()).toHaveLength(0);
   });
 

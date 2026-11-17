@@ -143,7 +143,8 @@ git-client-mx/
   `SSH_ASKPASS` (met `SSH_ASKPASS_REQUIRE=force`). Start git hem, dan herkent `main` dat aan de
   omgeving, vraagt het antwoord via een TCP-verbinding op 127.0.0.1 (met een geheim token) aan
   de draaiende app, en stopt. De app toont de vraag als dialoog; het antwoord wordt nergens
-  bewaard.
+  bewaard. Beheren (logins, SSH-sleutels, identiteit) staat onder "Na M6: credentials en
+  identiteit".
 
 ### Frontend
 
@@ -928,6 +929,56 @@ Bewust nog niet:
   SHA-256 uit de release.
 - Een MSIX voor de Microsoft Store, en macOS of Linux.
 
+### Na M6: credentials en identiteit ✅
+
+Nummer 15 van [ROADMAP.md](ROADMAP.md).
+
+Opgeleverd:
+- **HTTPS-logins** (`CredentialService`, `internal/credstore`): de logins die de Git Credential
+  Manager (of git-credential-wincred) in Windows Referentiebeheer zet, gelezen met
+  `CredEnumerateW` op `git:*` (doelnaam, gebruiker, datum; nooit het geheim). Een
+  refresh-token (`git:https://refresh_token.host`) hoort bij de login van die host en gaat bij
+  verwijderen mee, anders maakt de GCM de login er stil weer mee aan. Verwijderen kan alleen voor
+  een id uit de lijst. Toevoegen gaat via `git credential approve` (met een token), of
+  `credential fill` gevolgd door `approve` (aanmelden: de GCM toont zijn eigen venster, anders
+  askpass), zodat de helper bepaalt hoe hij bewaart. Zonder helper, met een andere helper of een
+  andere `credentialStore` zegt de app waarom er geen lijst is.
+- **Herstel bij een geweigerde login**: `git.FindAuthProblem` herkent "Authentication failed",
+  "could not read Username", 401/403 en "Permission denied (publickey)"; de fout wordt
+  `auth_failed` met de remote erbij. Bij HTTPS: **Sign in again** vergeet de login
+  (`credential reject` plus de referenties van die host) en doet de fetch, pull of push opnieuw
+  (`SyncStore.retry`). Bij SSH: naar de sleutels bij Instellingen.
+- **SSH-sleutels** (`SSHKeyService`, `internal/sshkeys`): de sleutels in `~/.ssh` met type,
+  vingerafdruk, passphrase ja of nee, en voor welke hosts `~/.ssh/config` ze gebruikt. Een nieuwe
+  Ed25519-sleutel met `golang.org/x/crypto/ssh` (geen passphrase op de commandoregel), nooit over
+  een bestaande; verwijderen naar de prullenbak.
+- **Identiteit** (`IdentityService`): `user.name` en `user.email` globaal en per repository, met
+  waar de gebruikte waarde vandaan komt (`--show-scope`, ook via includeIf). Een commit zonder
+  identiteit geeft `no_identity`, met **Set name and email** in het commitpaneel.
+- Frontend: bij Instellingen de secties Identity en Credentials (`?section=identity`,
+  `credentials` of `ssh-keys` scrolt erheen), twee commando's in de palette, en de knoppen in de
+  foutbalken. De askpass-dialoog zegt nu dat de credential helper een werkend wachtwoord kan
+  onthouden.
+- Tests: 24 Go-tests en 21 Vitest-tests. In de servermodus doorgelopen: de secties, aanmelden met
+  annuleren in askpass, een eigen identiteit in de voorbeeldrepository, de dialoog voor een
+  sleutel, en `?section=ssh-keys` in het donkere thema.
+
+Bevindingen:
+- **Een eigen `GIT_CONFIG_GLOBAL` isoleert de credential helper niet.** Met
+  `credential.helper=manager` in een test verwijderde `credential reject` echte logins uit
+  Windows Referentiebeheer. Tests gebruiken daarom `store --file` of de nep-helper
+  `!true manager`; de echte Referentiebeheer-test draait alleen met
+  `GIT_CLIENT_MX_CREDENTIAL_TEST=1` en een eigen voorvoegsel.
+- `git config <key> -- <waarde>` zet de waarde op "--" (dat is een value-pattern); het moet
+  `git config -- <key> <waarde>` zijn.
+
+Bewust nog niet:
+- Een verbinding over SSH testen (`ssh -T`), ssh-agent beheren, en een sleutel aan een host
+  koppelen in `~/.ssh/config`.
+- Een remote omzetten tussen HTTPS en SSH, en per remote een account kiezen
+  (`credential.<url>.username`).
+- Logins van een helper buiten Referentiebeheer (store, cache) tonen.
+
 ### Na de MVP
 Zie [ROADMAP.md](ROADMAP.md) voor de volgorde en de stand.
 
@@ -940,7 +991,9 @@ commit-signing, auto-update.
 - **Go**: table-driven parsertests met vaste fixtures; integratietests die met echte
   `git` een repo in `t.TempDir()` opbouwen (conflicten, hernoemingen, binaire bestanden,
   unicode-paden, CRLF). `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM` en
-  `GIT_CEILING_DIRECTORIES` houden de config van de ontwikkelaar buiten de test.
+  `GIT_CEILING_DIRECTORIES` houden de config van de ontwikkelaar buiten de test. Maar niet de
+  opslag van een credential helper: zet in een test nooit `credential.helper=manager` (zie
+  credentials hierboven).
 - **Angular**: Vitest voor stores en components, met `createFakeBackend()`.
 - **End-to-end**: Playwright tegen de server-modus, in `frontend/e2e` (nummer 13 van de
   roadmap). De server krijgt via `GIT_CLIENT_MX_SETTINGS` en `GIT_CONFIG_GLOBAL` eigen

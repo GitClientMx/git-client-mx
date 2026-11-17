@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { SyncStore } from '../../core/state/sync-store';
 import { describeError } from '../../core/wails/error-messages';
 import { AskClaude } from '../assistant/ask-claude';
+import { AuthRetry } from '../credentials/auth-retry';
 import { StashRetry } from '../stash/stash-retry';
 
 /**
@@ -11,7 +12,7 @@ import { StashRetry } from '../stash/stash-retry';
  */
 @Component({
   selector: 'app-sync-error',
-  imports: [AskClaude, StashRetry],
+  imports: [AskClaude, AuthRetry, StashRetry],
   template: `
     @if (message(); as text) {
       <div class="sync-error" role="alert">
@@ -23,6 +24,7 @@ import { StashRetry } from '../stash/stash-retry';
         </div>
         <div class="button-row">
           <app-stash-retry [error]="sync.error()" />
+          <app-auth-retry [error]="sync.error()" />
           <app-ask-claude [error]="sync.error()" />
           <button type="button" class="button button--small" (click)="sync.dismiss()">Close</button>
         </div>

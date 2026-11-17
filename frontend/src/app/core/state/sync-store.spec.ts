@@ -39,6 +39,19 @@ describe('SyncStore', () => {
     expect(store.result()?.outcome).toBe(PullOutcome.PullFastForward);
   });
 
+  it('doet de laatste synchronisatie opnieuw, met dezelfde keuze', async () => {
+    await store.retry();
+    expect(backend.fetch).not.toHaveBeenCalled();
+
+    backend.pull.mockReturnValueOnce(operation(PullOutcome.$zero, new AppError('auth_failed', '', { remote: 'https://example.invalid' })));
+    expect(await store.pull(PullStrategy.PullRebase, false)).toBe('failed');
+
+    await store.retry();
+    expect(backend.pull).toHaveBeenCalledTimes(2);
+    expect(backend.pull).toHaveBeenLastCalledWith(ROOT, PullStrategy.PullRebase, false);
+    expect(store.error()).toBeNull();
+  });
+
   it('bewaart een fout, maar niet bij zelf annuleren', async () => {
     backend.push.mockReturnValueOnce(operation(undefined, new AppError('push_rejected', '')));
     expect(await store.push()).toBe(false);

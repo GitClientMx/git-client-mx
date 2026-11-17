@@ -1,0 +1,155 @@
+import { Dialog } from '@angular/cdk/dialog';
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+
+import { AppError, toAppError } from '../../core/wails/app-error';
+import { Backend, Login, LoginProblem, Logins } from '../../core/wails/backend';
+import { describeError } from '../../core/wails/error-messages';
+import { confirm } from '../../shared/ui/confirm-dialog';
+import { loginUser } from './credential-text';
+import { openLoginDialog } from './login-dialog';
+
+/**
+ * Bij Instellingen: de logins voor HTTPS-remotes die git's credential helper bewaart, met
+ * toevoegen (aanmelden of een token) en verwijderen.
+ */
+@Component({
+  selector: 'app-login-settings',
+  imports: [DatePipe],
+  template: `
+    @if (logins(); as current) {
+      <p class="hint">{{ helperText() }}</p>
+
+      @if (problemText(); as problem) {
+        <p class="notice">{{ problem }}</p>
+      } @else if (current.logins.length === 0) {
+        <p class="hint">No logins stored yet. Git asks for one the first time you fetch or push over HTTPS, or add one here.</p>
+      } @else {
+        <ul class="list" aria-label="Stored logins">
+          @for (login of current.logins; track login.id) {
+            <li class="list__item">
+              <div class="list__main">
+                <span class="list__title mono">{{ login.url }}</span>
+                <span class="list__meta">{{ user(login) }} · saved {{ login.updated | date: 'd MMM y' }}</span>
+              </div>
+              <button type="button" class="button button--small" [disabled]="busy()" [attr.aria-label]="'Remove login for ' + login.url" (click)="remove(login)">
+                Remove
+              </button>
+            </li>
+          }
+        </ul>
+      }
+
+      <div class="row">
+        <button type="button" class="button" [disabled]="busy()" (click)="add()">Add login…</button>
+      </div>
+    } @else if (!errorMessage()) {
+      <p class="hint">Loading…</p>
+    }
+
+    @if (errorMessage(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+  `,
+  styleUrl: './credentials.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class LoginSettings {
+
+  private readonly backend = inject(Backend);
+  private readonly dialog = inject(Dialog);
+
+  protected readonly logins = signal<Logins | null>(null);
+  protected readonly busy = signal(false);
+  protected readonly error = signal<AppError | null>(null);
+
+  protected readonly errorMessage = computed(() => {
+    const error = this.error();
+
+    return error === null ? null : `${describeError(error)}${error.detail ? ` (${error.detail})` : ''}`;
+  });
+  protected readonly helperText = computed(() => {
+    const logins = this.logins();
+
+    if (logins === null || logins.helpers.length === 0) {
+      return 'Git uses these logins for HTTPS remotes, such as https://github.com/team/repo.git. SSH remotes use the keys below.';
+    }
+
+    const helper = logins.manager ? 'Git Credential Manager' : `The credential helper "${logins.helpers.join('", "')}"`;
+    const where = logins.problem === LoginProblem.LoginProblemNone ? ' keeps them in Windows Credential Manager' : ' keeps them';
+
+    return `Git uses these logins for HTTPS remotes; SSH remotes use the keys below. ${helper}${where}, and the app stores none itself.`;
+  });
+  /** Waarom de lijst niet te tonen is; `null` als dat wel kan. */
+  protected readonly problemText = computed(() => {
+    switch (this.logins()?.problem) {
+      case LoginProblem.LoginProblemNoHelper:
+        return 'Git has no credential helper, so it asks for your password every time and remembers nothing. Git for Windows comes with ' +
+          'Git Credential Manager; turn it on with: git config --global credential.helper manager';
+      case LoginProblem.LoginProblemOtherHelper:
+        return 'Your credential helper keeps logins somewhere other than Windows Credential Manager, so the app cannot list them. Adding a login ' +
+          'still works.';
+      case LoginProblem.LoginProblemUnsupported:
+        return 'Listing stored logins needs Windows Credential Manager. Adding a login still works.';
+      default:
+        return null;
+    }
+  });
+
+  constructor() {
+
+    void this.load();
+  }
+
+  protected user(login: Login): string {
+
+    return loginUser(login);
+  }
+
+  protected async add(): Promise<void> {
+
+    const saved = await openLoginDialog(this.dialog, { manager: this.logins()?.manager ?? false });
+
+    if (saved !== null) {
+      await this.load();
+    }
+  }
+
+  protected async remove(login: Login): Promise<void> {
+
+    const ok = await confirm(this.dialog, {
+      title: `Remove login for ${login.host}?`,
+      message:
+        `${this.user(login)} is removed from Windows Credential Manager. The next time git needs it for ${login.url}, it asks you to sign in ` +
+        'again. The password or token itself stays valid at the host.',
+      confirm: 'Remove',
+      danger: true,
+    });
+
+    if (!ok) {
+      return;
+    }
+
+    this.busy.set(true);
+    this.error.set(null);
+
+    try {
+      await this.backend.removeLogin(login.id);
+    } catch (error) {
+      this.error.set(toAppError(error));
+    } finally {
+      this.busy.set(false);
+    }
+
+    await this.load();
+  }
+
+  private async load(): Promise<void> {
+
+    try {
+      this.logins.set(await this.backend.logins());
+    } catch (error) {
+      this.error.set(toAppError(error));
+    }
+  }
+}

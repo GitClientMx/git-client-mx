@@ -32,6 +32,8 @@ func TestToError(t *testing.T) {
 		{context.Canceled, CodeCancelled},
 		{context.DeadlineExceeded, CodeCancelled},
 		{&git.Error{ExitCode: 128, Stderr: "fatal: kapot"}, CodeGitFailed},
+		{&git.Error{ExitCode: 128, Stderr: "fatal: Authentication failed for 'https://example.invalid/r.git/'"}, CodeAuthFailed},
+		{&git.Error{ExitCode: 128, Stderr: "*** Please tell me who you are."}, CodeNoIdentity},
 		{invalidArgument("x"), CodeInvalidArgument},
 		{errors.New("iets anders"), CodeInternal},
 	}
@@ -340,6 +342,7 @@ type env struct {
 	recent     *fakeRecent
 	watcher    *fakeWatcher
 	trash      *fakeTrash
+	workspace  *Workspace
 	repos      *RepositoryService
 	changes    *ChangesService
 	commits    *CommitService
@@ -368,6 +371,7 @@ func newEnv(t *testing.T) *env {
 
 	e := &env{t: t, dir: dir, recent: &fakeRecent{}, watcher: &fakeWatcher{}, trash: &fakeTrash{}}
 	workspace := NewWorkspace(git.NewRunner())
+	e.workspace = workspace
 	e.repos = NewRepositoryService(workspace, e.recent, e.watcher)
 	e.changes = NewChangesService(workspace, e.trash.move)
 	e.commits = NewCommitService(workspace)

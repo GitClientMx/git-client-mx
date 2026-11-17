@@ -53,6 +53,17 @@ const (
 	CodeInternal    = "internal"
 )
 
+// Foutcodes rond logins, SSH-sleutels en identiteit.
+const (
+	// CodeAuthFailed: de remote liet de gebruiker niet binnen (een login of SSH-sleutel). Remote
+	// in de fout zegt welke; CredentialService.Forget en opnieuw proberen lost het vaak op.
+	CodeAuthFailed = "auth_failed"
+	// CodeNoIdentity: committen kan niet zonder user.name en user.email (IdentityService).
+	CodeNoIdentity     = "no_identity"
+	CodeKeyExists      = "key_exists"
+	CodeInvalidKeyName = "invalid_key_name"
+)
+
 // Error is een fout zoals de frontend hem krijgt. Wails zet hem als JSON in `cause` van de
 // afgewezen promise.
 type Error struct {
@@ -60,6 +71,8 @@ type Error struct {
 	Code string `json:"code"`
 	// Detail is voor wie wil weten wat er precies misging, zoals de melding van git.
 	Detail string `json:"detail,omitempty"`
+	// Remote is bij auth_failed de remote die weigerde: een URL, of "gebruiker@host" bij SSH.
+	Remote string `json:"remote,omitempty"`
 }
 
 func (e *Error) Error() string {
@@ -129,7 +142,12 @@ func toError(err error) error {
 		return &Error{Code: CodeCancelled}
 	case errors.As(err, &gitErr) && git.BlockedByLocalChanges(gitErr.Stderr):
 		return &Error{Code: CodeLocalChanges, Detail: gitErr.Stderr}
+	case errors.As(err, &gitErr) && git.MissingIdentity(gitErr.Stderr):
+		return &Error{Code: CodeNoIdentity, Detail: gitErr.Stderr}
 	case errors.As(err, &gitErr):
+		if problem, ok := git.FindAuthProblem(gitErr.Stderr); ok {
+			return &Error{Code: CodeAuthFailed, Detail: gitErr.Stderr, Remote: problem.Remote}
+		}
 		return &Error{Code: CodeGitFailed, Detail: gitErr.Stderr}
 	default:
 		return &Error{Code: CodeInternal, Detail: err.Error()}

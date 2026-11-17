@@ -99,7 +99,10 @@ export class TextMenu {
       return;
     }
 
+    // De runtime van Wails heeft op window een eigen handler die over het menu van de webview
+    // beslist; dat doet dit menu al, dus die hoeft de rechtsklik niet meer te zien.
     event.preventDefault();
+    event.stopPropagation();
 
     const element = event.target instanceof Element ? event.target : null;
 

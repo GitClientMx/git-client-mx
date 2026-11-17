@@ -19,15 +19,21 @@ import {
   FileStatus,
   GitInfo,
   Head,
+  IdentityInfo,
   LastCall,
   LogEntry,
   LogPage,
+  Login,
+  LoginProblem,
+  Logins,
   Operation,
   OperationKind,
   OperationState,
   PullOutcome,
   Repository,
   ShowRequest,
+  SSHKey,
+  SSHKeys,
   Stash,
   StashFile,
   Status,
@@ -263,6 +269,56 @@ export const STASH_FILES: StashFile[] = [
   { path: 'nieuw.txt', origPath: '', change: ChangeKind.ChangeUntracked, untracked: true },
 ];
 
+/** Een login bij een host, standaard jan bij github.com. */
+export function login(overrides: Partial<Login> = {}): Login {
+
+  return { id: 'git:https://github.com', url: 'https://github.com', host: 'github.com', username: 'jan', oauth: false, updated: new Date(2026, 10, 1), ...overrides };
+}
+
+/** De logins met de Git Credential Manager: jan bij github.com en een login via de browser bij codeberg.org. */
+export function logins(overrides: Partial<Logins> = {}): Logins {
+
+  return {
+    helpers: ['manager'],
+    manager: true,
+    problem: LoginProblem.LoginProblemNone,
+    logins: [login(), login({ id: 'git:https://codeberg.org', url: 'https://codeberg.org', host: 'codeberg.org', username: 'OAUTH_USER', oauth: true })],
+    ...overrides,
+  };
+}
+
+/** Naam en adres: Jan globaal, niets eigens in de repository. */
+export function identityInfo(overrides: Partial<IdentityInfo> = {}): IdentityInfo {
+
+  const global = { name: 'Jan', email: 'jan@example.invalid' };
+
+  return { global, local: { name: '', email: '' }, effective: global, nameScope: 'global', emailScope: 'global', ...overrides };
+}
+
+/** Een SSH-sleutel, standaard id_ed25519 zonder passphrase. */
+export function sshKey(overrides: Partial<SSHKey> = {}): SSHKey {
+
+  return {
+    name: 'id_ed25519',
+    type: 'ssh-ed25519',
+    bits: 0,
+    fingerprint: 'SHA256:abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG',
+    comment: 'jan@example.invalid',
+    publicKey: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample jan@example.invalid',
+    hasPrivate: true,
+    encrypted: false,
+    default: true,
+    hosts: [],
+    ...overrides,
+  };
+}
+
+/** De map met SSH-sleutels, met één sleutel. */
+export function sshKeys(keys: SSHKey[] = [sshKey()]): SSHKeys {
+
+  return { dir: 'C:\\Users\\jan\\.ssh', keys };
+}
+
 /** Een diff zonder hunks. */
 export const EMPTY_DIFF: FileDiff = { oldPath: '', newPath: '', binary: false, tooLarge: false, oldMode: '', newMode: '', hunks: [] };
 
@@ -298,6 +354,16 @@ export function createFakeBackend(): FakeBackend {
     pull: vi.fn<Backend['pull']>(() => operation(PullOutcome.PullFastForward)),
     push: vi.fn<Backend['push']>(() => operation(undefined)),
     answerAskpass: vi.fn<Backend['answerAskpass']>().mockResolvedValue(undefined),
+    logins: vi.fn<Backend['logins']>(() => Promise.resolve(logins())),
+    saveLogin: vi.fn<Backend['saveLogin']>().mockResolvedValue(undefined),
+    signIn: vi.fn<Backend['signIn']>(() => operation('jan')),
+    removeLogin: vi.fn<Backend['removeLogin']>().mockResolvedValue(undefined),
+    forgetLogin: vi.fn<Backend['forgetLogin']>().mockResolvedValue(undefined),
+    identity: vi.fn<Backend['identity']>(() => Promise.resolve(identityInfo())),
+    setIdentity: vi.fn<Backend['setIdentity']>(() => Promise.resolve(identityInfo())),
+    sshKeys: vi.fn<Backend['sshKeys']>(() => Promise.resolve(sshKeys())),
+    generateSshKey: vi.fn<Backend['generateSshKey']>((name, comment) => Promise.resolve(sshKey({ name, comment, default: false }))),
+    removeSshKey: vi.fn<Backend['removeSshKey']>().mockResolvedValue(undefined),
     onSyncProgress: vi.fn<Backend['onSyncProgress']>((handler) => {
       progressListeners.add(handler);
 

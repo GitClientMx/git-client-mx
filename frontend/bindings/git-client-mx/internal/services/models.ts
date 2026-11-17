@@ -5,6 +5,10 @@
 // @ts-ignore: Unused imports
 import { Create as $Create } from "@wailsio/runtime";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as sshkeys$0 from "../sshkeys/models.js";
+
 /**
  * AskpassRequest is een vraag van git of ssh aan de gebruiker.
  */
@@ -1079,6 +1083,119 @@ export class Hunk {
 }
 
 /**
+ * Identity is de naam en het e-mailadres in commits: user.name en user.email.
+ */
+export class Identity {
+    "name": string;
+    "email": string;
+
+    /** Creates a new Identity instance. */
+    constructor($$source: Partial<Identity> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("email" in $$source)) {
+            this["email"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Identity instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Identity {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new Identity($$parsedSource as Partial<Identity>);
+    }
+}
+
+/**
+ * IdentityInfo is de identiteit van de gebruiker, globaal en in een repository.
+ */
+export class IdentityInfo {
+    /**
+     * Global staat in de globale config (~/.gitconfig).
+     */
+    "global": Identity;
+
+    /**
+     * Local staat in de config van de repository; leeg zonder repository.
+     */
+    "local": Identity;
+
+    /**
+     * Effective is wat git in de repository (of daarbuiten) echt gebruikt, ook uit een includeIf of
+     * de systeemconfig.
+     */
+    "effective": Identity;
+
+    /**
+     * NameScope en EmailScope zeggen waar Effective vandaan komt: "global", "local", "system", …;
+     * leeg als het nergens staat.
+     */
+    "nameScope": string;
+    "emailScope": string;
+
+    /** Creates a new IdentityInfo instance. */
+    constructor($$source: Partial<IdentityInfo> = {}) {
+        if (!("global" in $$source)) {
+            this["global"] = (new Identity());
+        }
+        if (!("local" in $$source)) {
+            this["local"] = (new Identity());
+        }
+        if (!("effective" in $$source)) {
+            this["effective"] = (new Identity());
+        }
+        if (!("nameScope" in $$source)) {
+            this["nameScope"] = "";
+        }
+        if (!("emailScope" in $$source)) {
+            this["emailScope"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new IdentityInfo instance from a string or object.
+     */
+    static createFrom($$source: any = {}): IdentityInfo {
+        const $$createField0_0 = $$createType20;
+        const $$createField1_0 = $$createType20;
+        const $$createField2_0 = $$createType20;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("global" in $$parsedSource) {
+            $$parsedSource["global"] = $$createField0_0($$parsedSource["global"]);
+        }
+        if ("local" in $$parsedSource) {
+            $$parsedSource["local"] = $$createField1_0($$parsedSource["local"]);
+        }
+        if ("effective" in $$parsedSource) {
+            $$parsedSource["effective"] = $$createField2_0($$parsedSource["effective"]);
+        }
+        return new IdentityInfo($$parsedSource as Partial<IdentityInfo>);
+    }
+}
+
+/**
+ * IdentityScope is waar een identiteit komt te staan.
+ */
+export enum IdentityScope {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De scopes.
+     */
+    IdentityGlobal = "global",
+    IdentityLocal = "local",
+};
+
+/**
  * ImagePair is een afbeelding voor en na een wijziging, als data-URL; leeg als die kant er niet
  * is. TooLarge: een van de twee is te groot om te tonen.
  */
@@ -1167,7 +1284,7 @@ export class LineSelection {
      * Creates a new LineSelection instance from a string or object.
      */
     static createFrom($$source: any = {}): LineSelection {
-        const $$createField2_0 = $$createType20;
+        const $$createField2_0 = $$createType21;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lines" in $$parsedSource) {
             $$parsedSource["lines"] = $$createField2_0($$parsedSource["lines"]);
@@ -1230,7 +1347,7 @@ export class LogEntry {
         const $$createField1_0 = $$createType8;
         const $$createField4_0 = $Create.DateFromTime;
         const $$createField6_0 = $$createType10;
-        const $$createField7_0 = $$createType21;
+        const $$createField7_0 = $$createType22;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("parents" in $$parsedSource) {
             $$parsedSource["parents"] = $$createField1_0($$parsedSource["parents"]);
@@ -1280,12 +1397,156 @@ export class LogPage {
      * Creates a new LogPage instance from a string or object.
      */
     static createFrom($$source: any = {}): LogPage {
-        const $$createField0_0 = $$createType23;
+        const $$createField0_0 = $$createType24;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("entries" in $$parsedSource) {
             $$parsedSource["entries"] = $$createField0_0($$parsedSource["entries"]);
         }
         return new LogPage($$parsedSource as Partial<LogPage>);
+    }
+}
+
+/**
+ * Login is een opgeslagen login voor een HTTP(S)-host.
+ */
+export class Login {
+    /**
+     * ID is de doelnaam in Windows Referentiebeheer; RemoveLogin vraagt hem terug.
+     */
+    "id": string;
+
+    /**
+     * URL is protocol, host en eventueel pad, zonder gebruikersnaam: "https://github.com".
+     */
+    "url": string;
+    "host": string;
+
+    /**
+     * Username is leeg als er alleen een refresh-token is.
+     */
+    "username": string;
+
+    /**
+     * OAuth: aangemeld via de browser; de Git Credential Manager vernieuwt het token zelf.
+     */
+    "oauth": boolean;
+    "updated": Date;
+
+    /** Creates a new Login instance. */
+    constructor($$source: Partial<Login> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("url" in $$source)) {
+            this["url"] = "";
+        }
+        if (!("host" in $$source)) {
+            this["host"] = "";
+        }
+        if (!("username" in $$source)) {
+            this["username"] = "";
+        }
+        if (!("oauth" in $$source)) {
+            this["oauth"] = false;
+        }
+        if (!("updated" in $$source)) {
+            this["updated"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Login instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Login {
+        const $$createField5_0 = $Create.DateFromTime;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("updated" in $$parsedSource) {
+            $$parsedSource["updated"] = $$createField5_0($$parsedSource["updated"]);
+        }
+        return new Login($$parsedSource as Partial<Login>);
+    }
+}
+
+/**
+ * LoginProblem zegt waarom de app de opgeslagen logins niet kan tonen.
+ */
+export enum LoginProblem {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De problemen.
+     */
+    LoginProblemNone = "",
+
+    /**
+     * LoginProblemUnsupported: geen Windows, dus geen Referentiebeheer.
+     */
+    LoginProblemUnsupported = "unsupported",
+
+    /**
+     * LoginProblemNoHelper: git heeft geen credential helper en vraagt elke keer opnieuw.
+     */
+    LoginProblemNoHelper = "noHelper",
+
+    /**
+     * LoginProblemOtherHelper: de helper bewaart logins ergens anders (store, cache, gpg).
+     */
+    LoginProblemOtherHelper = "otherHelper",
+};
+
+/**
+ * Logins is wat git met logins voor HTTP(S) doet, en de logins zelf.
+ */
+export class Logins {
+    /**
+     * Helpers zijn de credential helpers van git, zoals ["manager"].
+     */
+    "helpers": string[];
+
+    /**
+     * Manager: een van de helpers is de Git Credential Manager.
+     */
+    "manager": boolean;
+    "problem": LoginProblem;
+    "logins": Login[];
+
+    /** Creates a new Logins instance. */
+    constructor($$source: Partial<Logins> = {}) {
+        if (!("helpers" in $$source)) {
+            this["helpers"] = [];
+        }
+        if (!("manager" in $$source)) {
+            this["manager"] = false;
+        }
+        if (!("problem" in $$source)) {
+            this["problem"] = LoginProblem.$zero;
+        }
+        if (!("logins" in $$source)) {
+            this["logins"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Logins instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Logins {
+        const $$createField0_0 = $$createType8;
+        const $$createField3_0 = $$createType26;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("helpers" in $$parsedSource) {
+            $$parsedSource["helpers"] = $$createField0_0($$parsedSource["helpers"]);
+        }
+        if ("logins" in $$parsedSource) {
+            $$parsedSource["logins"] = $$createField3_0($$parsedSource["logins"]);
+        }
+        return new Logins($$parsedSource as Partial<Logins>);
     }
 }
 
@@ -1557,7 +1818,7 @@ export class Repository {
      * Creates a new Repository instance from a string or object.
      */
     static createFrom($$source: any = {}): Repository {
-        const $$createField2_0 = $$createType24;
+        const $$createField2_0 = $$createType27;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField2_0($$parsedSource["head"]);
@@ -1582,6 +1843,41 @@ export enum ResetMode {
     ResetMixed = "mixed",
     ResetHard = "hard",
 };
+
+/**
+ * SSHKeys zijn de SSH-sleutels van de gebruiker.
+ */
+export class SSHKeys {
+    /**
+     * Dir is de map met de sleutels, zoals C:\Users\jan\.ssh.
+     */
+    "dir": string;
+    "keys": sshkeys$0.Key[];
+
+    /** Creates a new SSHKeys instance. */
+    constructor($$source: Partial<SSHKeys> = {}) {
+        if (!("dir" in $$source)) {
+            this["dir"] = "";
+        }
+        if (!("keys" in $$source)) {
+            this["keys"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SSHKeys instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SSHKeys {
+        const $$createField1_0 = $$createType29;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("keys" in $$parsedSource) {
+            $$parsedSource["keys"] = $$createField1_0($$parsedSource["keys"]);
+        }
+        return new SSHKeys($$parsedSource as Partial<SSHKeys>);
+    }
+}
 
 /**
  * Stash is een stel opgeborgen wijzigingen.
@@ -1734,9 +2030,9 @@ export class Status {
      * Creates a new Status instance from a string or object.
      */
     static createFrom($$source: any = {}): Status {
-        const $$createField0_0 = $$createType24;
-        const $$createField4_0 = $$createType26;
-        const $$createField5_0 = $$createType27;
+        const $$createField0_0 = $$createType27;
+        const $$createField4_0 = $$createType31;
+        const $$createField5_0 = $$createType32;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField0_0($$parsedSource["head"]);
@@ -1995,11 +2291,16 @@ const $$createType16 = GraphEdge.createFrom;
 const $$createType17 = $Create.Array($$createType16);
 const $$createType18 = DiffLine.createFrom;
 const $$createType19 = $Create.Array($$createType18);
-const $$createType20 = $Create.Array($Create.Any);
-const $$createType21 = GraphRow.createFrom;
-const $$createType22 = LogEntry.createFrom;
-const $$createType23 = $Create.Array($$createType22);
-const $$createType24 = Head.createFrom;
-const $$createType25 = FileStatus.createFrom;
+const $$createType20 = Identity.createFrom;
+const $$createType21 = $Create.Array($Create.Any);
+const $$createType22 = GraphRow.createFrom;
+const $$createType23 = LogEntry.createFrom;
+const $$createType24 = $Create.Array($$createType23);
+const $$createType25 = Login.createFrom;
 const $$createType26 = $Create.Array($$createType25);
-const $$createType27 = OperationState.createFrom;
+const $$createType27 = Head.createFrom;
+const $$createType28 = sshkeys$0.Key.createFrom;
+const $$createType29 = $Create.Array($$createType28);
+const $$createType30 = FileStatus.createFrom;
+const $$createType31 = $Create.Array($$createType30);
+const $$createType32 = OperationState.createFrom;

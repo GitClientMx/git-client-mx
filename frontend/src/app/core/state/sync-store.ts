@@ -27,6 +27,8 @@ export class SyncStore {
   private readonly resultState = signal<SyncResult | null>(null);
 
   private current: Operation<unknown> | null = null;
+  /** De laatste fetch, pull of push, om na bijvoorbeeld opnieuw aanmelden te herhalen. */
+  private last: (() => Promise<unknown>) | null = null;
 
   /** De lopende operatie, of `null`. */
   readonly running = this.runningState.asReadonly();
@@ -51,6 +53,8 @@ export class SyncStore {
   /** Haalt alle remotes op. */
   fetch(): Promise<boolean> {
 
+    this.last = () => this.fetch();
+
     return this.run(SyncOperation.SyncFetch, (root) => this.backend.fetch(root), () => 'done');
   }
 
@@ -61,6 +65,8 @@ export class SyncStore {
    * ingesteld is; vraag dan merge of rebase, en roep pull opnieuw aan met die keuze.
    */
   async pull(strategy: PullStrategy = PullStrategy.PullAuto, remember = false): Promise<'ok' | 'needs_strategy' | 'failed'> {
+
+    this.last = () => this.pull(strategy, remember);
 
     const ok = await this.run(SyncOperation.SyncPull, (root) => this.backend.pull(root, strategy, remember), (outcome) => outcome);
 
@@ -86,7 +92,15 @@ export class SyncStore {
   /** Pusht de huidige branch; zonder upstream naar origin, die dan de upstream wordt. */
   push(): Promise<boolean> {
 
+    this.last = () => this.push();
+
     return this.run(SyncOperation.SyncPush, (root) => this.backend.push(root), () => 'done');
+  }
+
+  /** Doet de laatste fetch, pull of push nog een keer, met dezelfde keuze voor merge of rebase. */
+  async retry(): Promise<void> {
+
+    await this.last?.();
   }
 
   /** Breekt de lopende operatie af; git stopt dan ook. */
