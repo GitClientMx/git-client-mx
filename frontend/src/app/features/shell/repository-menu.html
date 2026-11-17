@@ -17,12 +17,16 @@
 
 <ng-template #menu>
   <div class="menu" cdkMenu>
-    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="choose()">Open repository…</button>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="choose()">
+      <app-icon name="plus" [size]="14" />
+      <span>Open repository…</span>
+    </button>
     @if (recent().length > 0) {
       <div class="menu__separator" role="separator"></div>
       <div class="menu__heading" aria-hidden="true">Recent</div>
       @for (item of recent(); track item.path) {
         <button type="button" class="menu__item" cdkMenuItem [title]="item.path" [disabled]="!item.exists" (cdkMenuItemTriggered)="openRecent(item.path)">
+          <app-icon name="repository" [size]="14" />
           <span>{{ item.name }}</span>
           <span class="menu__hint">{{ item.exists ? item.path : 'Folder not found' }}</span>
         </button>
@@ -30,7 +34,10 @@
     }
     @if (repo !== null) {
       <div class="menu__separator" role="separator"></div>
-      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="close()">Close {{ repo.name }}</button>
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="close()">
+        <app-icon name="close" [size]="14" />
+        <span>Close {{ repo.name }}</span>
+      </button>
     }
   </div>
 </ng-template>
