@@ -14,6 +14,7 @@ import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { stashChanges } from '../stash/stash-dialog';
 import { pullWithChoice } from '../sync/pull-strategy-dialog';
+import { WorktreeActions } from '../worktrees/worktree-actions';
 
 /** Een commando in de command palette, eventueel met een sneltoets. */
 export interface Command {
@@ -77,6 +78,7 @@ export class Commands {
   private readonly assistant = inject(AssistantStore);
   private readonly theme = inject(ThemeService);
   private readonly diff = inject(DiffPreferences);
+  private readonly worktrees = inject(WorktreeActions);
 
   /** Wordt gezet door de App: opent de command palette. */
   openPalette: () => void = () => undefined;
@@ -111,6 +113,11 @@ export class Commands {
           disabled: (status?.files.length ?? 0) === 0 || this.changes.conflicted().length > 0,
         },
         this.command('branch.create', 'New branch…', 'Branches', () => this.createBranch()),
+        // Eerst naar de cockpit: daar staat de nieuwe worktree, met wat er gebeurt.
+        this.command('worktree.new', 'New agent worktree…', 'Worktrees', async () => {
+          await this.router.navigateByUrl('/worktrees');
+          await this.worktrees.newAgent();
+        }),
       );
 
       for (const branch of this.branches.local()) {

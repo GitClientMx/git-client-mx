@@ -35,6 +35,9 @@ export class WorktreeStore {
   private readonly diffState = signal<FileDiff | null>(null);
   private readonly diffLoadingState = signal(false);
   private readonly diffErrorState = signal<AppError | null>(null);
+  private readonly busyState = signal(false);
+  private readonly actionErrorState = signal<AppError | null>(null);
+  private readonly noticeState = signal<string | null>(null);
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
   private request = 0;
@@ -64,6 +67,12 @@ export class WorktreeStore {
   readonly diff = this.diffState.asReadonly();
   readonly diffLoading = this.diffLoadingState.asReadonly();
   readonly diffError = this.diffErrorState.asReadonly();
+  /** Of er een actie loopt, zoals een worktree maken of weghalen. */
+  readonly busy = this.busyState.asReadonly();
+  /** Waarom de laatste actie mislukte. */
+  readonly actionError = this.actionErrorState.asReadonly();
+  /** Een korte melding over wat er gebeurde. */
+  readonly notice = this.noticeState.asReadonly();
 
   constructor() {
 
@@ -144,13 +153,16 @@ export class WorktreeStore {
     };
   }
 
-  /** Haalt de lijst (opnieuw) op; de gekozen worktree blijft gekozen als hij er nog is. */
-  async load(): Promise<void> {
+  /**
+   * Haalt de lijst (opnieuw) op; de gekozen worktree blijft gekozen als hij er nog is. Loopt er
+   * al een, dan komt die net zo goed met de nieuwste stand; behalve met `force`, na een actie:
+   * dan telt alleen deze.
+   */
+  async load(force = false): Promise<void> {
 
     const root = this.root();
 
-    // Loopt er al een, dan komt die net zo goed met de nieuwste stand.
-    if (root === null || this.loading) {
+    if (root === null || (this.loading && !force)) {
       return;
     }
 
@@ -174,7 +186,9 @@ export class WorktreeStore {
         this.errorState.set(toAppError(error));
       }
     } finally {
-      this.loading = false;
+      if (request === this.request) {
+        this.loading = false;
+      }
     }
   }
 
@@ -256,6 +270,134 @@ export class WorktreeStore {
   }
 
   /**
+   * Maakt een agent-worktree `.claude/worktrees/<name>` op een nieuwe branch `agent/<name>`, vanaf
+   * de branch van de tab, en kiest hem.
+   *
+   * @returns het pad, of `null` als het mislukte (de reden staat in `actionError`).
+   */
+  async create(name: string): Promise<string | null> {
+
+    let path: string | null = null;
+
+    await this.act(async (root) => {
+      path = await this.backend.createWorktree(root, name, '');
+    });
+
+    if (path !== null) {
+      this.select(path);
+      this.noticeState.set(`Created ${name} on agent/${name}.`);
+    }
+
+    return path;
+  }
+
+  /**
+   * Haalt een worktree weg, en met `deleteBranch` ook zijn branch (terug te halen met Undo).
+   * `force` gaat door ondanks wijzigingen die nog niet gecommit zijn (die gaan naar de
+   * prullenbak) en verwijdert ook een branch die nog niet gemerged is.
+   *
+   * @returns `not_merged` als de worktree weg is maar de branch nog commits had die nergens
+   *   anders staan; de weergave kan dan vragen of die toch weg mag.
+   */
+  async remove(worktree: WorktreeInfo, deleteBranch: boolean, force: boolean): Promise<'ok' | 'not_merged' | 'failed'> {
+
+    let notMerged = false;
+    const ok = await this.act(async (root) => {
+      try {
+        await this.backend.removeWorktree(root, worktree.path, { deleteBranch, force });
+      } catch (error) {
+        const appError = toAppError(error);
+
+        if (appError.code !== 'not_merged') {
+          throw appError;
+        }
+
+        notMerged = true;
+      }
+    });
+
+    if (notMerged) {
+      return 'not_merged';
+    }
+
+    if (ok) {
+      this.noticeState.set(deleteBranch && worktree.branch !== '' ? `Removed ${worktree.name} and its branch ${worktree.branch}.` : `Removed ${worktree.name}.`);
+    }
+
+    return ok ? 'ok' : 'failed';
+  }
+
+  /** Verwijdert alleen een branch, na een worktree die al weg is (zie `remove`). */
+  async deleteBranch(branch: string): Promise<boolean> {
+
+    const ok = await this.act((root) => this.backend.deleteBranch(root, branch, true));
+
+    if (ok) {
+      this.noticeState.set(`Deleted the branch ${branch}. Undo brings it back.`);
+    }
+
+    return ok;
+  }
+
+  /** Ruimt de worktrees op waarvan de map weg is. */
+  prune(): Promise<boolean> {
+
+    return this.act((root) => this.backend.pruneWorktrees(root));
+  }
+
+  /** Opent een terminal met Claude Code in de worktree. */
+  async startAgent(worktree: WorktreeInfo): Promise<boolean> {
+
+    const ok = await this.act((root) => this.backend.startAgent(root, worktree.path), false);
+
+    if (ok) {
+      this.noticeState.set(`Started Claude Code in ${worktree.name}.`);
+    }
+
+    return ok;
+  }
+
+  dismissActionError(): void {
+
+    this.actionErrorState.set(null);
+  }
+
+  dismissNotice(): void {
+
+    this.noticeState.set(null);
+  }
+
+  /** Voert een actie uit; met `reload` daarna de lijst opnieuw. */
+  private async act(action: (root: string) => Promise<void>, reload = true): Promise<boolean> {
+
+    const root = this.root();
+
+    if (root === null || this.busyState()) {
+      return false;
+    }
+
+    this.busyState.set(true);
+    this.actionErrorState.set(null);
+    this.noticeState.set(null);
+
+    try {
+      await action(root);
+
+      return true;
+    } catch (error) {
+      this.actionErrorState.set(toAppError(error));
+
+      return false;
+    } finally {
+      this.busyState.set(false);
+
+      if (reload) {
+        await this.load(true);
+      }
+    }
+  }
+
+  /**
    * Na het laden: de gekozen worktree blijft gekozen, en zijn bestanden komen opnieuw als zijn
    * branch verschoof. Is er nog niets gekozen, dan de eerste agent, of anders de eerste andere.
    */
@@ -282,6 +424,8 @@ export class WorktreeStore {
     this.loading = false;
     this.listState.set(null);
     this.errorState.set(null);
+    this.actionErrorState.set(null);
+    this.noticeState.set(null);
     this.select(null);
   }
 }

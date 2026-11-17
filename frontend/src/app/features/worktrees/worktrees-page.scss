@@ -20,6 +20,36 @@
   }
 }
 
+// Een fout van de laatste actie, en een korte melding van wat er gebeurde.
+.banner,
+.notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin: var(--space-2) var(--space-3) 0;
+  padding: var(--space-2);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-sm);
+  color: var(--color-danger);
+
+  &__detail {
+    max-height: 120px;
+    overflow: auto;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    white-space: pre-wrap;
+  }
+}
+
+.notice {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+
 .body {
   display: grid;
   flex: 1;

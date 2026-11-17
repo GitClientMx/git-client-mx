@@ -112,6 +112,8 @@ type WorktreeService struct {
 	// conflicts onthoudt MergeConflicts per paar commits: die uitkomst verandert nooit, en
 	// merge-tree schrijft bij elke aanroep objecten.
 	conflicts map[[2]string][]string
+	// changed onthoudt per basis en branch welke bestanden de branch zelf veranderde.
+	changed map[[2]string][]string
 	// excluded zijn de repositories waarin de map met agent-worktrees al uitgesloten is.
 	excluded map[string]bool
 }
@@ -125,6 +127,7 @@ func NewWorktreeService(workspace *Workspace, trash func(paths []string) error, 
 		launch:    launch,
 		statuses:  statuses,
 		conflicts: map[[2]string][]string{},
+		changed:   map[[2]string][]string{},
 		excluded:  map[string]bool{},
 	}
 }
@@ -194,7 +197,7 @@ func (s *WorktreeService) List(ctx context.Context, root string) (WorktreeList, 
 		list.Worktrees = append(list.Worktrees, info)
 	}
 
-	s.addOverlaps(ctx, root, list.Worktrees)
+	s.addOverlaps(ctx, root, head.Commit, list.Worktrees)
 
 	if slices.ContainsFunc(list.Worktrees, func(info WorktreeInfo) bool { return info.Agent }) {
 		s.excludeAgentFolder(ctx, root)
@@ -256,8 +259,15 @@ func (s *WorktreeService) compare(ctx context.Context, root, base string, info *
 	}
 }
 
-// addOverlaps vergelijkt de agent-branches met eigen commits onderling.
-func (s *WorktreeService) addOverlaps(ctx context.Context, root string, list []WorktreeInfo) {
+// addOverlaps vergelijkt de agent-branches met eigen commits onderling. Een overlap is een
+// bestand dat beide agents zelf veranderden en waarin ze zouden conflicteren. Een conflict dat
+// alleen komt doordat de ene agent een nieuwere basis heeft dan de andere, telt niet: dat staat
+// al bij Conflicts van die andere.
+func (s *WorktreeService) addOverlaps(ctx context.Context, root, base string, list []WorktreeInfo) {
+	if base == "" {
+		return
+	}
+
 	var agents []int
 	for i, info := range list {
 		if info.Agent && !info.Current && info.Ahead > 0 {
@@ -274,14 +284,71 @@ func (s *WorktreeService) addOverlaps(ctx context.Context, root string, list []W
 			if a.Head == b.Head {
 				continue
 			}
-			files, ok := s.mergeConflicts(ctx, root, a.Head, b.Head)
-			if !ok || len(files) == 0 {
+			files := s.sharedConflicts(ctx, root, base, a.Head, b.Head)
+			if len(files) == 0 {
 				continue
 			}
 			a.Overlaps = append(a.Overlaps, WorktreeOverlap{Name: b.Name, Path: b.Path, Files: files})
 			b.Overlaps = append(b.Overlaps, WorktreeOverlap{Name: a.Name, Path: a.Path, Files: files})
 		}
 	}
+}
+
+// sharedConflicts zijn de bestanden waarin a en b conflicteren én die ze allebei zelf veranderden
+// sinds ze van base afsplitsten.
+func (s *WorktreeService) sharedConflicts(ctx context.Context, root, base, a, b string) []string {
+	conflicts, ok := s.mergeConflicts(ctx, root, a, b)
+	if !ok || len(conflicts) == 0 {
+		return nil
+	}
+	ownA, okA := s.changedFiles(ctx, root, base, a)
+	ownB, okB := s.changedFiles(ctx, root, base, b)
+	if !okA || !okB {
+		return nil
+	}
+
+	var shared []string
+	for _, file := range conflicts {
+		if slices.Contains(ownA, file) && slices.Contains(ownB, file) {
+			shared = append(shared, file)
+		}
+	}
+
+	return shared
+}
+
+// changedFiles is git.RangeFiles als lijst paden (ook het oude pad bij een hernoeming), met een
+// geheugen per basis en branch.
+func (s *WorktreeService) changedFiles(ctx context.Context, root, base, head string) ([]string, bool) {
+	key := [2]string{base, head}
+
+	s.mu.Lock()
+	paths, ok := s.changed[key]
+	s.mu.Unlock()
+	if ok {
+		return paths, true
+	}
+
+	files, err := s.workspace.git.RangeFiles(ctx, root, base, head)
+	if err != nil {
+		return nil, false
+	}
+	paths = []string{}
+	for _, f := range files {
+		paths = append(paths, f.Path)
+		if f.OrigPath != "" {
+			paths = append(paths, f.OrigPath)
+		}
+	}
+
+	s.mu.Lock()
+	if len(s.changed) >= maxConflictCache {
+		clear(s.changed)
+	}
+	s.changed[key] = paths
+	s.mu.Unlock()
+
+	return paths, true
 }
 
 // mergeConflicts is git.MergeConflicts met een geheugen. ok is onwaar als git het niet kon

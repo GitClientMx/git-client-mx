@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
+import { AppError } from '../../core/wails/app-error';
 import { AgentState, ChangeKind } from '../../core/wails/backend';
 import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, worktree, worktreeList } from '../../testing/fake-backend';
 import { divergenceText, timeAgo, worktreeState } from './worktree-text';
@@ -99,6 +100,97 @@ describe('WorktreesPage', () => {
 
     button(root, 'Open as tab')?.click();
     await vi.waitFor(() => expect(backend.openRepository).toHaveBeenCalledWith(agentWorktree('one').path));
+  });
+
+  it('maakt een agent-worktree en start Claude Code erin', async () => {
+    const one = agentWorktree('login', { ahead: 0 });
+
+    const root = await render();
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
+    button(root, 'New agent…')?.click();
+
+    const input = await vi.waitFor(() => {
+      const element = document.querySelector<HTMLInputElement>('#prompt-input');
+
+      expect(element).not.toBeNull();
+
+      return element as HTMLInputElement;
+    });
+
+    await vi.waitFor(() => expect(document.querySelector('.prompt__hint')?.textContent).toContain('agent/<name> from main'));
+    input.value = 'login';
+    input.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(button(document.querySelector('.prompt') as HTMLElement, 'Create')?.disabled).toBe(false));
+    button(document.querySelector('.prompt') as HTMLElement, 'Create')?.click();
+
+    await vi.waitFor(() => expect(backend.createWorktree).toHaveBeenCalledWith(REPOSITORY.root, 'login', ''));
+    await vi.waitFor(() => expect(backend.startAgent).toHaveBeenCalledWith(REPOSITORY.root, one.path));
+    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Started Claude Code in login.'));
+  });
+
+  it('merget een agent altijd met een merge-commit, na een waarschuwing over conflicten', async () => {
+    const one = agentWorktree('one', { ahead: 2, behind: 1, conflicts: ['a.txt'] });
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
+
+    const root = await render();
+
+    button(root, 'Merge into main…')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('Merge agent/one into main?'));
+    expect(document.querySelector('.confirm__message')?.textContent).toContain('Git expects conflicts in a.txt');
+    button(document.querySelector('.confirm') as HTMLElement, 'Merge')?.click();
+
+    await vi.waitFor(() => expect(backend.merge).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', true));
+  });
+
+  it('haalt een worktree weg met zijn branch; ongecommit werk gaat naar de prullenbak', async () => {
+    const one = agentWorktree('one', { changed: 2, ahead: 1 });
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
+
+    const root = await render();
+
+    button(root, 'Remove…')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.remove__warning')?.textContent).toContain('It has 2 uncommitted files'));
+    expect(document.querySelector('.remove__hint')?.textContent).toContain('agent/one has 1 commit that is not in main');
+    button(document.querySelector('.remove') as HTMLElement, 'Remove')?.click();
+
+    await vi.waitFor(() => expect(backend.removeWorktree).toHaveBeenCalledWith(REPOSITORY.root, one.path, { deleteBranch: true, force: true }));
+    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Removed one and its branch agent/one.'));
+  });
+
+  it('laat een worktree staan waar een agent in draait', async () => {
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), agentWorktree('one', { locked: true })]));
+
+    const root = await render();
+
+    expect(button(root, 'Remove…')?.disabled).toBe(true);
+    expect(button(root, 'Remove…')?.title).toBe('An agent is still running in it');
+    expect(button(root, 'Start Claude Code')?.disabled).toBe(true);
+  });
+
+  it('meldt het als Claude Code niet te vinden is', async () => {
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), agentWorktree('one')]));
+    backend.startAgent.mockRejectedValue(new AppError('claude_not_found', ''));
+
+    const root = await render();
+
+    button(root, 'Start Claude Code')?.click();
+    await vi.waitFor(() => expect(root.querySelector('.banner')?.textContent).toContain('Claude Code was not found'));
+  });
+
+  it('ruimt worktrees op waarvan de map weg is', async () => {
+    const root = await render();
+
+    expect(button(root, 'Prune')).toBeUndefined();
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), agentWorktree('weg', { prunable: true })]));
+    backend.emitRepositoryChanged(REPOSITORY.root);
+    await vi.waitFor(() => expect(button(root, 'Prune')).toBeDefined());
+
+    button(root, 'Prune')?.click();
+    await vi.waitFor(() => expect(backend.pruneWorktrees).toHaveBeenCalledWith(REPOSITORY.root));
   });
 });
 

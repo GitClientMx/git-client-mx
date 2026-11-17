@@ -1,10 +1,47 @@
 <div class="toolbar">
+  <button type="button" class="button button--small" [disabled]="store.busy() || !store.loaded()" (click)="actions.newAgent()">
+    <app-icon name="plus" [size]="14" />
+    New agent…
+  </button>
+  @if (store.prunable()) {
+    <button type="button" class="button button--small" [disabled]="store.busy()" title="Remove worktrees whose folder no longer exists from the list" (click)="actions.prune()">
+      <app-icon name="trash" [size]="14" />
+      Prune
+    </button>
+  }
   <span class="toolbar__status" aria-live="polite">
     @if (store.loaded()) {
       {{ summary() }}
     }
   </span>
 </div>
+
+@if (store.actionError(); as error) {
+  <div class="banner" role="alert">
+    <p>{{ describe(error) }}</p>
+    @if (error.detail) {
+      <p class="banner__detail mono selectable">{{ error.detail }}</p>
+    }
+    <button type="button" class="button button--small" (click)="store.dismissActionError()">Close</button>
+  </div>
+}
+
+@if (operations.error(); as error) {
+  <div class="banner" role="alert">
+    <p>{{ describe(error) }}</p>
+    @if (error.detail) {
+      <p class="banner__detail mono selectable">{{ error.detail }}</p>
+    }
+    <button type="button" class="button button--small" (click)="operations.dismissError()">Close</button>
+  </div>
+}
+
+@if (store.notice(); as notice) {
+  <div class="notice" role="status">
+    <p>{{ notice }}</p>
+    <button type="button" class="button button--small" (click)="store.dismissNotice()">Close</button>
+  </div>
+}
 
 <div class="body" [style.--list-width.px]="listWidth()">
   <section class="list" aria-label="Worktrees">
@@ -68,7 +105,7 @@
   <div appSplitter class="splitter" [(size)]="listWidth" [min]="240" [max]="600" aria-label="Width of the worktree list"></div>
 
   @if (store.selected(); as worktree) {
-    <app-worktree-details class="details" [worktree]="worktree" (openTab)="openTab(worktree)" />
+    <app-worktree-details class="details" [worktree]="worktree" />
   } @else if (store.loaded()) {
     <div class="message">
       <p>There are no other worktrees yet.</p>
@@ -83,9 +120,25 @@
 <!-- Een rechtsklik kiest de worktree eerst: rechts staat dan wat zijn branch veranderde. -->
 <ng-template #worktreeMenu let-worktree>
   <div class="menu" cdkMenu>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="worktree.current || worktree.prunable" (cdkMenuItemTriggered)="openTab(worktree)">
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canOpen(worktree)" (cdkMenuItemTriggered)="actions.openTab(worktree)">
       <app-icon name="repository" [size]="14" />
       <span>Open as tab</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canStart(worktree)" (cdkMenuItemTriggered)="actions.start(worktree)">
+      <app-icon name="terminal" [size]="14" />
+      <span>Start Claude Code here</span>
+    </button>
+    <div class="menu__separator" role="separator"></div>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canMerge(worktree)" (cdkMenuItemTriggered)="actions.merge(worktree)">
+      <app-icon name="merge" [size]="14" />
+      <span>Merge into {{ actions.base() }}…</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canRemove(worktree)" (cdkMenuItemTriggered)="actions.remove(worktree)">
+      <app-icon name="trash" [size]="14" />
+      <span>Remove…</span>
+      @if (actions.removeHint(worktree); as hint) {
+        <span class="menu__hint">{{ hint }}</span>
+      }
     </button>
     <div class="menu__separator" role="separator"></div>
     <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(worktree.path)">

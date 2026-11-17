@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, worktree, worktreeList } from '../../testing/fake-backend';
+import { AppError } from '../wails/app-error';
 import { ChangeKind, CommitFile } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
 import { WORKTREE_POLL_MS, WorktreeStore } from './worktree-store';
@@ -112,6 +113,28 @@ describe('WorktreeStore', () => {
 
     await vi.waitFor(() => expect(backend.worktreeFiles).toHaveBeenCalledTimes(1));
     await vi.waitFor(() => expect(store.selectedFile()).toEqual(FILES[1]));
+  });
+
+  it('meldt not_merged als de worktree weg is maar de branch nog commits heeft', async () => {
+    await open();
+    backend.removeWorktree.mockRejectedValueOnce(new AppError('not_merged', ''));
+
+    expect(await store.remove(agentWorktree('one'), true, false)).toBe('not_merged');
+    expect(store.actionError()).toBeNull();
+
+    expect(await store.deleteBranch('agent/one')).toBe(true);
+    expect(backend.deleteBranch).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', true);
+    expect(store.notice()).toContain('Undo brings it back');
+  });
+
+  it('toont een fout van een actie, en laadt daarna opnieuw', async () => {
+    await open();
+    backend.worktrees.mockClear();
+    backend.createWorktree.mockRejectedValueOnce(new AppError('invalid_worktree_name', ''));
+
+    expect(await store.create('a b')).toBeNull();
+    expect(store.actionError()?.code).toBe('invalid_worktree_name');
+    expect(backend.worktrees).toHaveBeenCalledTimes(1);
   });
 
   it('kiest een andere worktree als de gekozen weg is', async () => {

@@ -27,10 +27,24 @@
     }
   </div>
   <div class="button-row">
-    <button type="button" class="button button--small" [disabled]="w.current || w.prunable" (click)="openTab.emit()">
+    <button type="button" class="button button--small" [disabled]="!actions.canOpen(w)" (click)="actions.openTab(w)">
       <app-icon name="repository" [size]="14" />
       Open as tab
     </button>
+    <button type="button" class="button button--small" [disabled]="!actions.canStart(w)" title="Open a terminal with Claude Code in this worktree" (click)="actions.start(w)">
+      <app-icon name="terminal" [size]="14" />
+      Start Claude Code
+    </button>
+    @if (!w.current) {
+      <button type="button" class="button button--small" [disabled]="!actions.canMerge(w)" (click)="actions.merge(w)">
+        <app-icon name="merge" [size]="14" />
+        Merge into {{ base() }}…
+      </button>
+      <button type="button" class="button button--small" [disabled]="!actions.canRemove(w)" [title]="actions.removeHint(w)" (click)="actions.remove(w)">
+        <app-icon name="trash" [size]="14" />
+        Remove…
+      </button>
+    }
   </div>
 </header>
 

@@ -217,6 +217,27 @@ func TestListComparesWorktreesWithTheBase(t *testing.T) {
 	}
 }
 
+func TestOverlapsOnlyCountFilesBothAgentsChanged(t *testing.T) {
+	w := newWorktreeEnv(t)
+	one := w.create("one")
+
+	w.commit("a.txt", "main\n")
+	w.commitIn(one, "a.txt", "one\n")
+
+	// three begint na de commit op main en verandert alleen een eigen bestand. Samen met one zou
+	// a.txt conflicteren, maar dat komt door main: dat staat al bij de conflicten van one.
+	three := w.create("three")
+	w.commitIn(three, "c.txt", "c\n")
+
+	list := w.list()
+	if got := findWorktree(t, list, "three"); len(got.Overlaps) != 0 || len(got.Conflicts) != 0 {
+		t.Errorf("three = %+v", got)
+	}
+	if got := findWorktree(t, list, "one"); len(got.Overlaps) != 0 || !reflect.DeepEqual(got.Conflicts, []string{"a.txt"}) {
+		t.Errorf("one = %+v", got)
+	}
+}
+
 func TestWorktreeFilesAndDiff(t *testing.T) {
 	w := newWorktreeEnv(t)
 	ctx := context.Background()

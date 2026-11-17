@@ -1,6 +1,6 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 
 import { FileNavigation } from '../../core/state/file-navigation';
 import { WorktreeStore } from '../../core/state/worktree-store';
@@ -11,6 +11,7 @@ import { FileBadge, fileBadge } from '../../shared/file-badge';
 import { splitPath } from '../../shared/paths';
 import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
+import { WorktreeActions } from './worktree-actions';
 import { WorktreeStateLabel } from './worktree-state';
 import { divergenceText, plural, timeAgo } from './worktree-text';
 
@@ -18,6 +19,7 @@ import { divergenceText, plural, timeAgo } from './worktree-text';
  * De gekozen worktree: waar hij staat, wat de agent meldde, met welke branches hij zou
  * conflicteren, en wat zijn branch veranderde sinds hij van de basis afsplitste, met de diff.
  * Dat zijn de commits: wat de agent nog niet committe, staat in de worktree zelf (Open as tab).
+ * In de kop de acties: als tab openen, Claude Code starten, mergen in de basis en weghalen.
  */
 @Component({
   selector: 'app-worktree-details',
@@ -29,18 +31,17 @@ import { divergenceText, plural, timeAgo } from './worktree-text';
 export class WorktreeDetails {
 
   protected readonly store = inject(WorktreeStore);
+  protected readonly actions = inject(WorktreeActions);
   protected readonly navigation = inject(FileNavigation);
   protected readonly clipboard = inject(Clipboard);
 
   readonly worktree = input.required<WorktreeInfo>();
-  /** De gebruiker wil de worktree als eigen tab openen. */
-  readonly openTab = output();
 
   protected readonly divergence = divergenceText;
   protected readonly plural = plural;
   protected readonly filesWidth = signal(280);
   /** De basis bij naam, of HEAD als die detached is. */
-  protected readonly base = computed(() => this.store.base() || 'HEAD');
+  protected readonly base = this.actions.base;
   protected readonly filesErrorMessage = computed(() => {
     const error = this.store.filesError();
 
