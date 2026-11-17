@@ -1,6 +1,9 @@
 <div class="toolbar">
   <input class="toolbar__filter" type="search" placeholder="Filter branches and tags" aria-label="Filter branches and tags" (input)="onFilter($event)" />
-  <button type="button" class="button button--small" [disabled]="store.busy()" (click)="create()">New branch</button>
+  <button type="button" class="button button--small" [disabled]="store.busy()" (click)="create()">
+    <app-icon name="branch" [size]="14" />
+    New branch
+  </button>
 </div>
 
 @if (actionErrorMessage(); as message) {
