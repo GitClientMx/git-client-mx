@@ -67,8 +67,11 @@
     background: var(--color-accent);
     transition: width 150ms ease-out;
 
+    // Zonder percentage (git maakt nog verbinding, of meldt alleen tekst) schuift een stuk balk
+    // steeds van links naar rechts. Een stilstaande balk leek op een app die vastzat.
     &--unknown {
-      opacity: 0.4;
+      width: 35%;
+      animation: sync-slide 1.4s ease-in-out infinite;
     }
   }
 
@@ -81,5 +84,32 @@
     color: var(--color-success);
     font-size: var(--font-size-sm);
     white-space: nowrap;
+  }
+}
+
+// Wie in Windows animaties uit heeft gezet, krijgt een volle balk die rustig oplicht en weer
+// dooft: nog steeds te zien dat er iets gebeurt, zonder beweging over het scherm.
+@media (prefers-reduced-motion: reduce) {
+  .sync__fill--unknown {
+    width: 100%;
+    animation: sync-pulse 2s ease-in-out infinite;
+  }
+}
+
+// Van net links buiten de balk tot net rechts erbuiten: het stuk is 35% breed, dus 300% van
+// zichzelf is ruim de hele balk.
+@keyframes sync-slide {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(300%);
+  }
+}
+
+@keyframes sync-pulse {
+  50% {
+    opacity: 0.35;
   }
 }

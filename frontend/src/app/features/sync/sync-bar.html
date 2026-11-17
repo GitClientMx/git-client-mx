@@ -33,7 +33,7 @@
       <button type="button" class="sync__cancel" (click)="sync.cancel()">Cancel</button>
     </div>
     <div class="sync__bar" role="progressbar" aria-label="Progress" [attr.aria-valuenow]="percent()" aria-valuemin="0" aria-valuemax="100">
-      <div class="sync__fill" [class.sync__fill--unknown]="percent() === null" [style.width.%]="percent() ?? 100"></div>
+      <div class="sync__fill" [class.sync__fill--unknown]="percent() === null" [style.width.%]="percent()"></div>
     </div>
   </div>
 } @else if (sync.error() !== null) {
