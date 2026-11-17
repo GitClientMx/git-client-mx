@@ -191,3 +191,45 @@ func TestIdentityConfig(t *testing.T) {
 		t.Fatalf("IdentityKey van iets wat er niet is = %+v, %v", missing, err)
 	}
 }
+
+func TestProtectsCredentialProtocolNeverCallsTheRealHelper(t *testing.T) {
+	requireGit(t)
+	dir := t.TempDir()
+	isolate(t, dir)
+	// Een helper die zichtbaar maakt dat hij aangeroepen is; de test mag hem niet bereiken.
+	called := filepath.Join(dir, "called")
+	git(t, dir, "config", "--global", "credential.helper", "!f() { cat > '"+filepath.ToSlash(called)+"'; }; f")
+
+	runner := NewRunner()
+	protected, err := runner.ProtectsCredentialProtocol(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(called); err == nil {
+		t.Fatal("de test riep de geconfigureerde helper aan")
+	}
+
+	// Vanaf 2.48.1 zit de fix er zeker in; oudere versies kunnen hem als backport hebben.
+	version, err := runner.Version(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if version.AtLeast(Version{Major: 2, Minor: 48, Patch: 1}) && !protected {
+		t.Errorf("git %s beschermt het credential-protocol niet volgens de test", version.Raw)
+	}
+}
+
+func TestWincredPatched(t *testing.T) {
+	for raw, want := range map[string]bool{
+		"2.40.1": false, "2.43.6": false, "2.43.7": true, "2.47.2": false, "2.47.3.windows.1": true,
+		"2.49.0": false, "2.49.1": true, "2.50.0": false, "2.50.1": true, "2.54.0.windows.1": true, "3.0.0": true,
+	} {
+		version, err := ParseVersion("git version " + raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := version.WincredPatched(); got != want {
+			t.Errorf("WincredPatched(%s) = %v, want %v", raw, got, want)
+		}
+	}
+}

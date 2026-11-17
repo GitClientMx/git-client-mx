@@ -155,6 +155,9 @@ branch met eigen commits verwijderen en een stash weggooien vragen daarna nog ee
 
 Gesprekken kosten tokens op je eigen Anthropic-account; onder het invoerveld staat hoeveel.
 
+Wat Claude van git ziet, gaat naar Anthropic. Wachtwoorden en tokens in remote-URL's en in
+`http.extraHeader` haalt de app er eerst uit; een geheim dat in een bestand of commit staat niet.
+
 ## Sneltoetsen
 
 | Toets | Doet |

@@ -72,6 +72,41 @@ func (r *Runner) RejectCredential(ctx context.Context, url string) error {
 	return err
 }
 
+// ProtectsCredentialProtocol zegt of git een carriage return in een veld van het
+// credential-protocol weigert. Dat is de fix voor CVE-2024-52006 (git 2.48.1 en de backports van
+// januari 2025): oudere git geeft "%0d" uit een URL door aan de helper, en een helper die een losse
+// CR als regeleinde leest (zoals de Git Credential Manager) ziet dan een veld dat er niet stond.
+// De test gebruikt alleen de helper "!true", zodat er geen echte login bij komt.
+func (r *Runner) ProtectsCredentialProtocol(ctx context.Context) (bool, error) {
+	probe := []byte("url=https://probe%0d@example.invalid\n\n")
+	_, err := r.runEnv(ctx, credentialDir(), false, probe, []string{"-c", "credential.helper=", "-c", "credential.helper=!true", "credential", "reject"}, quietEnv)
+
+	var gitErr *Error
+	switch {
+	case err == nil:
+		return false, nil
+	case errors.As(err, &gitErr) && strings.Contains(gitErr.Stderr, "carriage return"):
+		return true, nil
+	default:
+		return false, err
+	}
+}
+
+// WincredPatched zegt of git-credential-wincred van deze versie de buffer overflow van
+// CVE-2025-48386 niet meer heeft: 2.50.1, of een van de backports van juli 2025.
+func (v Version) WincredPatched() bool {
+	if v.Major != 2 {
+		return v.Major > 2
+	}
+
+	backports := map[int]int{43: 7, 44: 4, 45: 4, 46: 4, 47: 3, 48: 2, 49: 1, 50: 1}
+	if patch, ok := backports[v.Minor]; ok {
+		return v.Patch >= patch
+	}
+
+	return v.Minor > 50
+}
+
 // CredentialHelpers geeft de credential helpers die git gebruikt, in volgorde. Een lege waarde in
 // de config maakt de lijst tot dan toe leeg; dat doet git ook.
 func (r *Runner) CredentialHelpers(ctx context.Context) ([]string, error) {

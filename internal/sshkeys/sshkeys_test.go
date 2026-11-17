@@ -84,12 +84,16 @@ func TestGenerateNeverOverwrites(t *testing.T) {
 }
 
 func TestValidName(t *testing.T) {
-	for _, name := range []string{"id_ed25519", "github.com", "werk-2026", "a"} {
+	for _, name := range []string{"id_ed25519", "github.com", "werk-2026", "a", "console", "nullable", "com10", "auxiliary"} {
 		if !ValidName(name) {
 			t.Errorf("ValidName(%q) = false", name)
 		}
 	}
-	for _, name := range []string{"", "../id_rsa", `..\x`, "map/sleutel", ".verborgen", "-optie", "sleutel.pub", "met spatie", "C:x"} {
+	for _, name := range []string{
+		"", "../id_rsa", `..\x`, "map/sleutel", ".verborgen", "-optie", "sleutel.pub", "met spatie", "C:x", "sleutel.",
+		// Apparaten van Windows: een privésleutel in NUL is weg.
+		"NUL", "nul", "CON", "aux.key", "COM1", "lpt9.pub", "prn",
+	} {
 		if ValidName(name) {
 			t.Errorf("ValidName(%q) = true", name)
 		}

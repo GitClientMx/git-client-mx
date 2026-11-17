@@ -1,0 +1,73 @@
+package assistant
+
+import (
+	"regexp"
+	"strings"
+)
+
+// redacted staat op de plek van een weggepoetst geheim.
+const redacted = "<redacted>"
+
+var (
+	// Een wachtwoord of token in een URL: "https://jan:ghp_…@github.com". Het deel na de dubbele
+	// punt gaat weg; de gebruikersnaam blijft, die helpt bij het zoeken naar de oorzaak.
+	urlPassword = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.-]*://[^\s/:@'"]*):[^\s/@'"]+@`)
+	// Een token als gebruikersnaam: "https://ghp_…@github.com" of "https://glpat-…@gitlab.com".
+	urlTokenUser = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.-]*://)([^\s/:@'"]+)@`)
+	// Een Authorization-header, zoals in http.extraHeader: "AUTHORIZATION: bearer …".
+	authorization = regexp.MustCompile(`(?i)(authorization\s*:\s*(?:basic|bearer|token|negotiate|digest)?\s*)\S+`)
+	// Een regel uit `git config --list` of `--get-regexp` met een sleutel die naar een geheim
+	// klinkt: "http.https://x.extraheader=…", "remote.origin.password …".
+	secretKey = regexp.MustCompile(`(?im)^(\S*(?:extraheader|password|passwd|token|secret|apikey|api-key)\S*?)([=\s])\S.*$`)
+)
+
+// tokenPrefixes zijn de voorvoegsels van tokens die als gebruikersnaam in een URL kunnen staan.
+var tokenPrefixes = []string{"ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "glpat-", "gldt-", "ATBB", "x-token-auth"}
+
+// redactSecrets haalt wachtwoorden en tokens weg uit uitvoer van git, voordat die naar Claude gaat
+// of in het gesprek staat: uit URL's (`git remote -v`, `git config --list`) en uit waarden in de
+// config die naar een geheim klinken (http.extraHeader). Een gewone gebruikersnaam als "git" in
+// ssh://git@github.com blijft staan.
+func redactSecrets(text string) string {
+	text = urlPassword.ReplaceAllString(text, "$1:"+redacted+"@")
+	text = urlTokenUser.ReplaceAllStringFunc(text, func(match string) string {
+		parts := urlTokenUser.FindStringSubmatch(match)
+		if !looksLikeToken(parts[2]) {
+			return match
+		}
+
+		return parts[1] + redacted + "@"
+	})
+	text = authorization.ReplaceAllString(text, "${1}"+redacted)
+
+	return secretKey.ReplaceAllString(text, "${1}${2}"+redacted)
+}
+
+// looksLikeToken zegt of een gebruikersnaam in een URL eigenlijk een token is: een bekend
+// voorvoegsel, of een lange reeks letters en cijfers zoals geen mens als naam kiest.
+func looksLikeToken(user string) bool {
+	for _, prefix := range tokenPrefixes {
+		if strings.HasPrefix(user, prefix) {
+			return true
+		}
+	}
+
+	if len(user) < 32 {
+		return false
+	}
+
+	letters, digits := false, false
+	for _, r := range user {
+		switch {
+		case r >= '0' && r <= '9':
+			digits = true
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z':
+			letters = true
+		case r == '-' || r == '_' || r == '.' || r == '%':
+		default:
+			return false
+		}
+	}
+
+	return letters && digits
+}

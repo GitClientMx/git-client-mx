@@ -7,7 +7,9 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"time"
+	"unicode"
 
 	"git-client-mx/internal/credstore"
 	"git-client-mx/internal/git"
@@ -43,6 +45,10 @@ type Login struct {
 	// OAuth: aangemeld via de browser; de Git Credential Manager vernieuwt het token zelf.
 	OAuth   bool      `json:"oauth"`
 	Updated time.Time `json:"updated"`
+
+	// refreshID is de doelnaam van het refresh-token van deze host, zoals hij in Referentiebeheer
+	// staat; leeg zonder token.
+	refreshID string
 }
 
 // LoginProblem zegt waarom de app de opgeslagen logins niet kan tonen.
@@ -67,6 +73,12 @@ type Logins struct {
 	Manager bool         `json:"manager"`
 	Problem LoginProblem `json:"problem"`
 	Logins  []Login      `json:"logins"`
+	// GitVersion is de versie van git, zoals "2.54.0.windows.1".
+	GitVersion string `json:"gitVersion"`
+	// Outdated: deze git mist beveiligingsfixes voor logins. Hij geeft een carriage return uit een
+	// URL door aan de helper (CVE-2024-52006), of zijn git-credential-wincred kan overlopen
+	// (CVE-2025-48386).
+	Outdated bool `json:"outdated"`
 }
 
 // CredentialService beheert de logins die git voor HTTP(S)-remotes gebruikt. Ze staan bij de
@@ -76,6 +88,11 @@ type Logins struct {
 type CredentialService struct {
 	git   *git.Runner
 	store LoginStore
+
+	mu sync.Mutex
+	// probed onthoudt per git-versie of git het credential-protocol beschermt; de test start een
+	// eigen git-proces, en de versie verandert pas als de gebruiker git bijwerkt.
+	probed map[string]bool
 }
 
 // NewCredentialService maakt een CredentialService.
@@ -93,6 +110,11 @@ func (s *CredentialService) Logins(ctx context.Context) (Logins, error) {
 	result := Logins{Helpers: helpers, Logins: []Login{}}
 	if result.Helpers == nil {
 		result.Helpers = []string{}
+	}
+
+	result.GitVersion, result.Outdated, err = s.safety(ctx, helpers)
+	if err != nil {
+		return Logins{}, toError(err)
 	}
 
 	stored := false
@@ -127,7 +149,7 @@ func (s *CredentialService) Logins(ctx context.Context) (Logins, error) {
 		}
 	}
 
-	_, logins, err := s.list(ctx)
+	logins, err := s.list(ctx)
 	if errors.Is(err, credstore.ErrUnsupported) {
 		result.Problem = LoginProblemUnsupported
 		return result, nil
@@ -138,6 +160,39 @@ func (s *CredentialService) Logins(ctx context.Context) (Logins, error) {
 	result.Logins = logins
 
 	return result, nil
+}
+
+// safety geeft de versie van git en of die beveiligingsfixes voor logins mist: de bescherming van
+// het credential-protocol (gemeten, niet afgeleid uit het nummer: Git for Windows en
+// Linux-distributies brengen fixes ook uit onder een ouder versienummer), en bij
+// git-credential-wincred de fix van juli 2025.
+func (s *CredentialService) safety(ctx context.Context, helpers []string) (string, bool, error) {
+	version, err := s.git.Version(ctx)
+	if err != nil {
+		return "", false, err
+	}
+
+	s.mu.Lock()
+	protected, known := s.probed[version.Raw]
+	s.mu.Unlock()
+
+	if !known {
+		protected, err = s.git.ProtectsCredentialProtocol(ctx)
+		if err != nil {
+			return "", false, err
+		}
+
+		s.mu.Lock()
+		if s.probed == nil {
+			s.probed = map[string]bool{}
+		}
+		s.probed[version.Raw] = protected
+		s.mu.Unlock()
+	}
+
+	wincred := slices.ContainsFunc(helpers, func(helper string) bool { return strings.Contains(strings.ToLower(helper), "wincred") })
+
+	return version.Raw, !protected || (wincred && !version.WincredPatched()), nil
 }
 
 // SaveLogin bewaart een gebruikersnaam met een wachtwoord of token voor een host, via de
@@ -185,7 +240,7 @@ func (s *CredentialService) SignIn(ctx context.Context, rawURL, username string)
 // frontend geen willekeurige referentie verwijderen. Bij een login via de browser gaat het
 // refresh-token mee, anders maakt de Git Credential Manager de login er stilletjes weer mee aan.
 func (s *CredentialService) RemoveLogin(ctx context.Context, id string) error {
-	namespace, logins, err := s.list(ctx)
+	logins, err := s.list(ctx)
 	if err != nil {
 		return toError(err)
 	}
@@ -195,7 +250,7 @@ func (s *CredentialService) RemoveLogin(ctx context.Context, id string) error {
 		return &Error{Code: CodeNotFound, Detail: "this login is no longer stored"}
 	}
 
-	return toError(s.remove(ctx, namespace, logins, []Login{logins[index]}))
+	return toError(s.remove(ctx, logins, []Login{logins[index]}))
 }
 
 // Forget laat git de login voor een remote vergeten, na een fout waarbij de remote de login
@@ -220,7 +275,7 @@ func (s *CredentialService) Forget(ctx context.Context, remote string) error {
 		return toError(err)
 	}
 
-	namespace, logins, err := s.list(ctx)
+	logins, err := s.list(ctx)
 	if errors.Is(err, credstore.ErrUnsupported) {
 		return nil
 	}
@@ -230,24 +285,26 @@ func (s *CredentialService) Forget(ctx context.Context, remote string) error {
 
 	parsed, _ := url.Parse(target)
 	user := parsed.User.Username()
-	base := parsed.Scheme + "://" + parsed.Host
+	base := hostBase(parsed.Scheme, parsed.Host)
 
 	var forget []Login
 	for _, login := range logins {
-		if loginBase(login) == base && (user == "" || login.Username == user) {
+		// Hoofdletters maken bij een host en bij de meeste gebruikersnamen niet uit; liever een
+		// login te veel vergeten dan de oude stilletjes houden.
+		if loginBase(login) == base && (user == "" || strings.EqualFold(login.Username, user)) {
 			forget = append(forget, login)
 		}
 	}
 
-	return toError(s.remove(ctx, namespace, logins, forget))
+	return toError(s.remove(ctx, logins, forget))
 }
 
-// list leest de logins uit Referentiebeheer, met de refresh-tokens bij hun host. De namespace is
-// het voorvoegsel van de doelnamen: "git", tenzij credential.namespace iets anders zegt.
-func (s *CredentialService) list(ctx context.Context) (string, []Login, error) {
+// list leest de logins uit Referentiebeheer, met de refresh-tokens bij hun host. De doelnamen
+// beginnen met de namespace: "git", tenzij credential.namespace iets anders zegt.
+func (s *CredentialService) list(ctx context.Context) ([]Login, error) {
 	namespace, err := s.git.GlobalConfig(ctx, "credential.namespace")
 	if err != nil {
-		return "", nil, err
+		return nil, err
 	}
 	if namespace == "" {
 		namespace = "git"
@@ -255,15 +312,15 @@ func (s *CredentialService) list(ctx context.Context) (string, []Login, error) {
 
 	entries, err := s.store.List(namespace + ":")
 	if err != nil {
-		return "", nil, err
+		return nil, err
 	}
 
-	return namespace, parseLogins(namespace, entries), nil
+	return parseLogins(namespace, entries), nil
 }
 
 // remove verwijdert logins uit Referentiebeheer, met het refresh-token van hun host als het een
 // login via de browser was of als er voor die host niets overblijft.
-func (s *CredentialService) remove(ctx context.Context, namespace string, all, logins []Login) error {
+func (s *CredentialService) remove(ctx context.Context, all, logins []Login) error {
 	for _, login := range logins {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -274,20 +331,17 @@ func (s *CredentialService) remove(ctx context.Context, namespace string, all, l
 	}
 
 	for _, login := range logins {
+		if login.refreshID == "" {
+			continue
+		}
 		others := slices.ContainsFunc(all, func(other Login) bool {
 			return loginBase(other) == loginBase(login) && !slices.ContainsFunc(logins, func(gone Login) bool { return gone.ID == other.ID })
 		})
 		if !login.OAuth && others {
 			continue
 		}
-
-		parsed, err := url.Parse(login.URL)
-		if err != nil {
-			continue
-		}
-		// Het token staat los, met "refresh_token." voor de host; het mag er al niet meer zijn.
-		token := namespace + ":" + parsed.Scheme + "://" + refreshPrefix + parsed.Host
-		if err := s.store.Delete(token); err != nil {
+		// Het token mag er al niet meer zijn, bijvoorbeeld na een andere login van dezelfde host.
+		if err := s.store.Delete(login.refreshID); err != nil {
 			return err
 		}
 	}
@@ -297,7 +351,9 @@ func (s *CredentialService) remove(ctx context.Context, namespace string, all, l
 
 // parseLogins maakt van de referenties met doelnamen als "git:https://jan@github.com" logins.
 // Een refresh-token komt bij de login voor dezelfde host; zonder login wordt het er zelf een, zodat
-// het te verwijderen is. Wat geen URL is, valt weg.
+// het te verwijderen is. Wat geen URL is, valt weg. Host en URL zijn genormaliseerd (kleine
+// letters, zonder standaardpoort), zodat ze met een remote te vergelijken zijn; het ID is de
+// doelnaam zoals hij in Referentiebeheer staat.
 func parseLogins(namespace string, entries []credstore.Entry) []Login {
 	var logins []Login
 	tokens := map[string]credstore.Entry{}
@@ -312,8 +368,8 @@ func parseLogins(namespace string, entries []credstore.Entry) []Login {
 			continue
 		}
 
-		if host, isToken := strings.CutPrefix(parsed.Host, refreshPrefix); isToken {
-			tokens[parsed.Scheme+"://"+host] = entry
+		if host, isToken := strings.CutPrefix(strings.ToLower(parsed.Host), refreshPrefix); isToken {
+			tokens[hostBase(parsed.Scheme, host)] = entry
 			continue
 		}
 
@@ -321,11 +377,11 @@ func parseLogins(namespace string, entries []credstore.Entry) []Login {
 		if username == "" {
 			username = parsed.User.Username()
 		}
-		path := strings.TrimSuffix(parsed.EscapedPath(), "/")
+		base := hostBase(parsed.Scheme, parsed.Host)
 		logins = append(logins, Login{
 			ID:       entry.Target,
-			URL:      parsed.Scheme + "://" + parsed.Host + path,
-			Host:     parsed.Host,
+			URL:      base + strings.TrimSuffix(parsed.EscapedPath(), "/"),
+			Host:     strings.TrimPrefix(base, parsed.Scheme+"://"),
 			Username: username,
 			OAuth:    username == oauthUser,
 			Updated:  entry.Written,
@@ -333,8 +389,9 @@ func parseLogins(namespace string, entries []credstore.Entry) []Login {
 	}
 
 	for i, login := range logins {
-		if _, ok := tokens[loginBase(login)]; ok {
+		if token, ok := tokens[loginBase(login)]; ok {
 			logins[i].OAuth = true
+			logins[i].refreshID = token.Target
 		}
 	}
 	for base, entry := range tokens {
@@ -359,11 +416,28 @@ func loginBase(login Login) string {
 		return login.URL
 	}
 
-	return parsed.Scheme + "://" + parsed.Host
+	return hostBase(parsed.Scheme, parsed.Host)
+}
+
+// hostBase is protocol en host zoals een host te vergelijken is: in kleine letters, zonder de
+// standaardpoort. "https://GitHub.com:443" en "https://github.com" zijn dezelfde.
+func hostBase(scheme, host string) string {
+	scheme = strings.ToLower(scheme)
+	host = strings.ToLower(host)
+
+	if (scheme == "https" && strings.HasSuffix(host, ":443")) || (scheme == "http" && strings.HasSuffix(host, ":80")) {
+		host = host[:strings.LastIndex(host, ":")]
+	}
+
+	return scheme + "://" + host
 }
 
 // loginURL controleert een adres voor een login: http of https, met een host en zonder
 // wachtwoord erin. Een pad mag (voor credential.useHttpPath); query en fragment vallen weg.
+//
+// Een stuurteken, ook gecodeerd ("%0d"), wordt geweigerd: git vóór de fix voor CVE-2024-52006 geeft
+// een carriage return in de gebruikersnaam of het pad door aan de helper, en die kan hem lezen als
+// een nieuw veld, zoals een andere host.
 func loginURL(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	if !strings.Contains(raw, "://") {
@@ -376,6 +450,11 @@ func loginURL(raw string) (string, error) {
 	}
 	if _, hasPassword := parsed.User.Password(); hasPassword {
 		return "", invalidArgument("the address cannot contain a password")
+	}
+	for _, part := range []string{raw, parsed.User.Username(), parsed.Host, parsed.Path} {
+		if strings.ContainsFunc(part, unicode.IsControl) {
+			return "", invalidArgument("the address cannot contain control characters")
+		}
 	}
 
 	parsed.RawQuery = ""

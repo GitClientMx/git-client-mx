@@ -972,6 +972,32 @@ Bevindingen:
 - `git config <key> -- <waarde>` zet de waarde op "--" (dat is een value-pattern); het moet
   `git config -- <key> <waarde>` zijn.
 
+Security-review (17 nov. 2026), en wat eruit is opgelost:
+- **Tokens naar Anthropic**: de assistent mag `git remote -v`, `remote get-url` en
+  `config --list`/`--get` draaien, en die tonen een token in een remote-URL of
+  `http.extraHeader` letterlijk. `redactSecrets` (`internal/assistant/redact.go`) haalt
+  wachtwoorden en tokens uit URL's, Authorization-headers en config-regels met een sleutel als
+  `extraheader`, `password` of `token`, in de uitvoer van commando's, in `git status` aan het
+  begin en in de foutmelding waarmee een gesprek begint.
+- **Stuurtekens in een adres**: `loginURL` weigert een stuurteken, ook gecodeerd (`%0d`). Git
+  vóór de fix voor CVE-2024-52006 (januari 2025) gaf een CR uit de gebruikersnaam of het pad door
+  aan de helper, die hem als nieuw veld kon lezen. Git 2.54 weigert het zelf ook.
+- **Oude git**: de app accepteert git vanaf 2.40.0. `ProtectsCredentialProtocol` meet of git het
+  credential-protocol beschermt (met alleen de helper `!true`; een test bewijst dat de echte
+  helper niet meedoet), en bij git-credential-wincred telt ook de fix voor CVE-2025-48386 (2.50.1
+  en de backports). Mist er een, dan waarschuwt HTTPS logins.
+- **Apparaatnamen**: een sleutel `NUL` liet de privésleutel in het NUL-apparaat verdwijnen
+  terwijl `NUL.pub` wel bleef (gezien op Windows 11). Namen van Windows-apparaten, ook met
+  extensie, en een punt aan het eind worden nu geweigerd.
+- **Sign in again** vergelijkt hosts nu in kleine letters en zonder standaardpoort, en de
+  gebruiker zonder op hoofdletters te letten; het refresh-token wordt verwijderd met de doelnaam
+  zoals hij in Referentiebeheer staat.
+- **Een sleutel verwijderen** kan alleen nog voor een sleutel uit de lijst, zoals bij logins.
+- In orde bevonden: geen aanroep geeft een geheim terug; wachtwoorden gaan via stdin naar git;
+  Wails logt argumenten alleen op Debug en releasebuilds loggen niets; geen HTML-sinks in de
+  frontend; de servermodus houdt andere origins en DNS-rebinding tegen; MCP geeft de nieuwe
+  services niet door.
+
 Bewust nog niet:
 - Een verbinding over SSH testen (`ssh -T`), ssh-agent beheren, en een sleutel aan een host
   koppelen in `~/.ssh/config`.

@@ -78,6 +78,16 @@ describe('credentials', () => {
       expect(validKeyName('../id')).toBe(false);
       expect(validKeyName('.verborgen')).toBe(false);
       expect(validKeyName('sleutel.pub')).toBe(false);
+      expect(validKeyName('sleutel.')).toBe(false);
+
+      // Apparaten van Windows, ook met extensie; namen die er alleen op lijken mogen wel.
+      for (const device of ['NUL', 'nul', 'CON', 'aux.key', 'COM1', 'lpt9.pub', 'prn']) {
+        expect(validKeyName(device), device).toBe(false);
+      }
+
+      for (const name of ['console', 'nullable', 'com10', 'auxiliary']) {
+        expect(validKeyName(name), name).toBe(true);
+      }
     });
 
     it('stelt een vrije naam voor', () => {
@@ -204,6 +214,16 @@ describe('credentials', () => {
 
       expect(root.querySelector('.notice')?.textContent).toContain('git config --global credential.helper manager');
       expect(root.querySelector('.list')).toBeNull();
+    });
+
+    it('waarschuwt bij een git zonder de beveiligingsfixes voor logins', async () => {
+      expect((await render()).querySelector('.notice--danger')).toBeNull();
+
+      backend.logins.mockResolvedValue(logins({ gitVersion: '2.45.1.windows.1', outdated: true }));
+      const root = await render();
+
+      expect(root.querySelector('.notice--danger')?.textContent).toContain('Your git (2.45.1.windows.1) is missing security fixes');
+      expect(root.querySelectorAll('.list__item').length).toBe(2);
     });
 
     it('bewaart een token uit de dialoog', async () => {
@@ -344,6 +364,14 @@ describe('credentials', () => {
 
       await vi.waitFor(() => expect(retry).toHaveBeenCalled());
       expect(backend.forgetLogin).toHaveBeenCalledWith('https://github.com/team/repo.git/');
+    });
+
+    it('noemt de login ook als hoofdletters en poort in de remote anders zijn', async () => {
+      const root = render(new AppError('auth_failed', '', { remote: 'https://JAN@GitHub.com:443/team/repo.git/' }));
+
+      button(root, 'Sign in again')?.click();
+      await vi.waitFor(() => expect(overlay().textContent).toContain('Sign in to github.com again?'));
+      expect(overlay().textContent).toContain('The app forgets the saved login (jan)');
     });
 
     it('stuurt bij SSH naar de sleutels', () => {

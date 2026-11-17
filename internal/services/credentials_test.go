@@ -150,6 +150,27 @@ func TestLoginsReportsHelperProblems(t *testing.T) {
 	if err != nil || logins.Problem != LoginProblemNone || !logins.Manager || len(logins.Logins) != 6 || !slices.Equal(logins.Helpers, []string{fakeManager}) {
 		t.Fatalf("met manager: %+v, %v", logins, err)
 	}
+	if logins.GitVersion == "" {
+		t.Error("Logins zonder git-versie")
+	}
+}
+
+func TestLoginsWarnsAboutAnOldWincred(t *testing.T) {
+	ctx := context.Background()
+	version, err := git.NewRunner().Version(ctx)
+	if err != nil {
+		t.Skip("geen git")
+	}
+
+	_, service, _ := credentialEnv(t, "!true wincred")
+	logins, err := service.Logins(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Met een git die de fix van januari 2025 heeft, hangt het alleen nog af van wincred.
+	if protected, _ := git.NewRunner().ProtectsCredentialProtocol(ctx); protected && logins.Outdated != !version.WincredPatched() {
+		t.Errorf("Outdated = %v bij git %s met wincred", logins.Outdated, version.Raw)
+	}
 }
 
 func TestLoginsUsesTheNamespace(t *testing.T) {
@@ -241,6 +262,34 @@ func TestForget(t *testing.T) {
 	if err := service.Forget(ctx, "git@github.com"); !errors.As(err, &appErr) || appErr.Code != CodeInvalidArgument {
 		t.Errorf("Forget van een SSH-remote = %v", err)
 	}
+
+	// Hoofdletters en de standaardpoort in de remote maken niet uit, ook niet bij de gebruiker.
+	_, service, store = credentialEnv(t, fakeManager)
+	if err := service.Forget(ctx, "https://WERK-JAN@GitHub.com:443/team/repo.git/"); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(store.deleted, []string{"git:https://werk-jan@github.com"}) {
+		t.Errorf("Forget met hoofdletters en poort verwijderde %v", store.deleted)
+	}
+}
+
+func TestParseLoginsNormalizesHosts(t *testing.T) {
+	logins := parseLogins("git", []credstore.Entry{
+		{Target: "git:https://GitHub.com:443", UserName: "jan"},
+		{Target: "git:https://refresh_token.GitHub.com", UserName: "OAUTH_USER"},
+		{Target: "git:http://Example.invalid:8080", UserName: "piet"},
+	})
+
+	if len(logins) != 2 {
+		t.Fatalf("parseLogins = %+v", logins)
+	}
+	if logins[0].Host != "example.invalid:8080" || logins[0].URL != "http://example.invalid:8080" || logins[0].ID != "git:http://Example.invalid:8080" {
+		t.Errorf("met poort: %+v", logins[0])
+	}
+	// Het refresh-token hoort bij de login, met zijn eigen doelnaam om te verwijderen.
+	if logins[1].Host != "github.com" || logins[1].URL != "https://github.com" || !logins[1].OAuth || logins[1].refreshID != "git:https://refresh_token.GitHub.com" {
+		t.Errorf("zonder poort: %+v", logins[1])
+	}
 }
 
 func TestForgetAlsoAsksTheHelper(t *testing.T) {
@@ -269,10 +318,22 @@ func TestLoginValidation(t *testing.T) {
 	_, service, _ := credentialEnv(t, fakeManager)
 	ctx := context.Background()
 
-	for _, bad := range []string{"", "ftp://example.invalid", "https://", "https://jan:geheim@example.invalid", "git@github.com:team/repo.git"} {
+	for _, bad := range []string{
+		"", "ftp://example.invalid", "https://", "https://jan:geheim@example.invalid", "git@github.com:team/repo.git",
+		// Een gecodeerde CR of LF zou bij git vóór de fix voor CVE-2024-52006 een veld voor de helper
+		// toevoegen, zoals een andere host.
+		"https://x%0dhost=github.com@evil.invalid/", "https://evil.invalid/team%0dhost=github.com", "https://evil.invalid/a%0ab",
+		"https://x%09@evil.invalid", "https://evil.invalid/\tx",
+	} {
 		if err := service.SaveLogin(ctx, bad, "jan", "geheim"); err == nil {
 			t.Errorf("SaveLogin(%q) gaf geen fout", bad)
 		}
+		if _, err := service.SignIn(ctx, bad, ""); err == nil {
+			t.Errorf("SignIn(%q) gaf geen fout", bad)
+		}
+	}
+	if err := service.Forget(ctx, "https://x%0dhost=github.com@evil.invalid/team/repo.git"); err == nil {
+		t.Error("Forget met een gecodeerde CR gaf geen fout")
 	}
 	if err := service.SaveLogin(ctx, "https://example.invalid", "  ", "geheim"); err == nil {
 		t.Error("SaveLogin zonder gebruikersnaam gaf geen fout")
@@ -398,6 +459,25 @@ func TestSSHKeyService(t *testing.T) {
 	if err := service.Remove(ctx, "anders"); !errors.As(err, &appErr) || appErr.Code != CodeNotFound {
 		t.Errorf("Remove van een onbekende = %v", err)
 	}
+	if _, err := service.Generate(ctx, "NUL", "", ""); !errors.As(err, &appErr) || appErr.Code != CodeInvalidKeyName {
+		t.Errorf("Generate met de naam NUL = %v", err)
+	}
+
+	// Een .pub die geen sleutel is, staat niet in de lijst en blijft staan.
+	notes := filepath.Join(dir, "notities")
+	for _, path := range []string{notes, notes + ".pub"} {
+		if err := os.WriteFile(path, []byte("geen sleutel\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := service.Remove(ctx, "notities"); !errors.As(err, &appErr) || appErr.Code != CodeNotFound {
+		t.Errorf("Remove van iets wat geen sleutel is = %v", err)
+	}
+	if len(trash.moved) != 0 {
+		t.Fatalf("er ging toch iets naar de prullenbak: %v", trash.moved)
+	}
+	_ = os.Remove(notes)
+	_ = os.Remove(notes + ".pub")
 
 	if err := service.Remove(ctx, "id_ed25519"); err != nil {
 		t.Fatal(err)

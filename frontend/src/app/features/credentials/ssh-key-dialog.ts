@@ -167,11 +167,15 @@ export class SshKeyDialog {
 }
 
 /**
- * Zegt of een naam als bestandsnaam voor een sleutel kan, zoals de backend dat controleert.
+ * Zegt of een naam als bestandsnaam voor een sleutel kan, zoals de backend dat controleert: geen
+ * .pub of punt aan het eind, en geen apparaat van Windows (NUL, CON, COM1, …), ook niet met extensie.
  */
 export function validKeyName(name: string): boolean {
 
-  return /^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$/.test(name) && !name.toLowerCase().endsWith('.pub');
+  return /^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$/.test(name) &&
+    !name.toLowerCase().endsWith('.pub') &&
+    !name.endsWith('.') &&
+    !/^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(name);
 }
 
 /**

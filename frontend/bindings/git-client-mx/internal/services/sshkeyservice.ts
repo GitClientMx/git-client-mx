@@ -38,7 +38,9 @@ export function Keys(): $CancellablePromise<$models.SSHKeys> {
 }
 
 /**
- * Remove zet een sleutel (privé en publiek) in de prullenbak; daar is hij terug te halen.
+ * Remove zet een sleutel (privé en publiek) in de prullenbak; daar is hij terug te halen. Alleen
+ * een sleutel die Keys toont: zo gaat er geen ander bestand uit ~/.ssh weg dat toevallig een .pub
+ * naast zich heeft.
  */
 export function Remove(name: string): $CancellablePromise<void> {
     return $Call.ByID(2100068788, name);

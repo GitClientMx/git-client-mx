@@ -20,6 +20,13 @@ import { openLoginDialog } from './login-dialog';
     @if (logins(); as current) {
       <p class="hint">{{ helperText() }}</p>
 
+      @if (current.outdated) {
+        <p class="notice notice--danger" role="status">
+          Your git ({{ current.gitVersion }}) is missing security fixes for logins (CVE-2024-52006 or CVE-2025-48386): a crafted address
+          could make the credential helper hand a password to another server. Update git; with Git for Windows: git update-git-for-windows
+        </p>
+      }
+
       @if (problemText(); as problem) {
         <p class="notice">{{ problem }}</p>
       } @else if (current.logins.length === 0) {

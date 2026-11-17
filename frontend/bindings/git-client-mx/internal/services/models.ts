@@ -1515,6 +1515,18 @@ export class Logins {
     "problem": LoginProblem;
     "logins": Login[];
 
+    /**
+     * GitVersion is de versie van git, zoals "2.54.0.windows.1".
+     */
+    "gitVersion": string;
+
+    /**
+     * Outdated: deze git mist beveiligingsfixes voor logins. Hij geeft een carriage return uit een
+     * URL door aan de helper (CVE-2024-52006), of zijn git-credential-wincred kan overlopen
+     * (CVE-2025-48386).
+     */
+    "outdated": boolean;
+
     /** Creates a new Logins instance. */
     constructor($$source: Partial<Logins> = {}) {
         if (!("helpers" in $$source)) {
@@ -1528,6 +1540,12 @@ export class Logins {
         }
         if (!("logins" in $$source)) {
             this["logins"] = [];
+        }
+        if (!("gitVersion" in $$source)) {
+            this["gitVersion"] = "";
+        }
+        if (!("outdated" in $$source)) {
+            this["outdated"] = false;
         }
 
         Object.assign(this, $$source);

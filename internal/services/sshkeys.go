@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"slices"
 	"strings"
 
 	"git-client-mx/internal/sshkeys"
@@ -67,11 +68,21 @@ func (s *SSHKeyService) Generate(_ context.Context, name, comment, passphrase st
 	return key, nil
 }
 
-// Remove zet een sleutel (privé en publiek) in de prullenbak; daar is hij terug te halen.
+// Remove zet een sleutel (privé en publiek) in de prullenbak; daar is hij terug te halen. Alleen
+// een sleutel die Keys toont: zo gaat er geen ander bestand uit ~/.ssh weg dat toevallig een .pub
+// naast zich heeft.
 func (s *SSHKeyService) Remove(_ context.Context, name string) error {
 	dir, err := s.dir()
 	if err != nil {
 		return toError(err)
+	}
+
+	keys, err := sshkeys.List(dir)
+	if err != nil {
+		return toError(err)
+	}
+	if !slices.ContainsFunc(keys, func(key sshkeys.Key) bool { return key.Name == name }) {
+		return &Error{Code: CodeNotFound, Detail: "this key no longer exists"}
 	}
 
 	paths, err := sshkeys.Paths(dir, name)

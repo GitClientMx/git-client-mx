@@ -114,12 +114,17 @@ export class AuthRetry {
     void this.router.navigate(['/settings'], { queryParams: { section } });
   }
 
-  /** Wie er voor de host is opgeslagen; met een gebruiker in de URL alleen die. Leeg als de lijst niet te lezen is. */
+  /**
+   * Wie er voor de host is opgeslagen; met een gebruiker in de URL alleen die. Hoofdletters tellen niet, net als bij Forget; de
+   * host is aan beide kanten al genormaliseerd (kleine letters, zonder standaardpoort). Leeg als de lijst niet te lezen is.
+   */
   private async storedUsers(remote: string, host: string): Promise<string[]> {
 
     try {
-      const user = decodeURIComponent(new URL(remote).username);
-      const logins = (await this.backend.logins()).logins.filter((login) => login.host === host && (user === '' || login.username === user));
+      const user = decodeURIComponent(new URL(remote).username).toLowerCase();
+      const logins = (await this.backend.logins()).logins.filter(
+        (login) => login.host === host.toLowerCase() && (user === '' || login.username.toLowerCase() === user),
+      );
 
       return logins.map((login) => loginUser(login));
     } catch {

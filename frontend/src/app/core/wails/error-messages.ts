@@ -31,7 +31,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   auth_failed: 'The remote did not accept your login.',
   no_identity: 'Git does not know your name and email address yet; every commit needs them.',
   key_exists: 'A key with this name already exists. Choose another name; the app never overwrites a key.',
-  invalid_key_name: 'A key name can only contain letters, digits, ".", "_" and "-", and cannot end in ".pub".',
+  invalid_key_name: 'A key name can only contain letters, digits, ".", "_" and "-", cannot end in ".pub" or ".", and cannot be a Windows device name such as NUL or CON.',
   git_failed: 'Git returned an error.',
   unsupported: 'The app cannot do this (yet).',
   aborted: 'The action was aborted; nothing has changed.',

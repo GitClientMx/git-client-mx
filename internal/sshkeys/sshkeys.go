@@ -59,10 +59,15 @@ var defaultNames = []string{"id_rsa", "id_ecdsa", "id_ecdsa_sk", "id_ed25519", "
 
 var validName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$`)
 
+// deviceName is een apparaatnaam van Windows, met of zonder extensie: "NUL", "con.txt", "COM1".
+// Een bestand met zo'n naam is een apparaat: een privésleutel in NUL is weg, in CON staat hij op de
+// console. Op elk platform geweigerd, zodat een map met sleutels ook op Windows te gebruiken is.
+var deviceName = regexp.MustCompile(`(?i)^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)`)
+
 // ValidName zegt of name een bruikbare naam voor een sleutel is: een gewone bestandsnaam zonder
-// map, die niet op .pub eindigt.
+// map, die niet op .pub of een punt eindigt (Windows haalt die weg) en geen apparaat is.
 func ValidName(name string) bool {
-	return validName.MatchString(name) && !strings.HasSuffix(strings.ToLower(name), ".pub")
+	return validName.MatchString(name) && !strings.HasSuffix(strings.ToLower(name), ".pub") && !strings.HasSuffix(name, ".") && !deviceName.MatchString(name)
 }
 
 // Dir geeft de map met de sleutels van de gebruiker: ~/.ssh.

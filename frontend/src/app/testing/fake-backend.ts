@@ -283,6 +283,8 @@ export function logins(overrides: Partial<Logins> = {}): Logins {
     manager: true,
     problem: LoginProblem.LoginProblemNone,
     logins: [login(), login({ id: 'git:https://codeberg.org', url: 'https://codeberg.org', host: 'codeberg.org', username: 'OAUTH_USER', oauth: true })],
+    gitVersion: '2.54.0.windows.1',
+    outdated: false,
     ...overrides,
   };
 }
