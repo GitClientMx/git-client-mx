@@ -28,13 +28,15 @@
 
 @if (sync.running()) {
   <div class="sync__progress" aria-live="polite">
-    <div class="sync__line">
+    <div class="sync__status">
       <span class="sync__text" [title]="sync.progress()?.text ?? ''">{{ sync.progress()?.phase || runningText() }}</span>
-      <button type="button" class="sync__cancel" (click)="sync.cancel()">Cancel</button>
+      <div class="sync__bar" role="progressbar" aria-label="Progress" [attr.aria-valuenow]="percent()" aria-valuemin="0" aria-valuemax="100">
+        <div class="sync__fill" [class.sync__fill--unknown]="percent() === null" [style.width.%]="percent()"></div>
+      </div>
     </div>
-    <div class="sync__bar" role="progressbar" aria-label="Progress" [attr.aria-valuenow]="percent()" aria-valuemin="0" aria-valuemax="100">
-      <div class="sync__fill" [class.sync__fill--unknown]="percent() === null" [style.width.%]="percent()"></div>
-    </div>
+    <button type="button" class="sync__cancel" title="Cancel" aria-label="Cancel" (click)="sync.cancel()">
+      <app-icon name="stop" [size]="14" />
+    </button>
   </div>
 } @else if (sync.error() !== null) {
   <span class="sync__failed" role="status">Failed</span>

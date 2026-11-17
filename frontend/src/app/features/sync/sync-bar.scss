@@ -21,38 +21,49 @@
     font-weight: 600;
   }
 
+  // De tekst met de balk eronder, en rechts daarvan de knop om af te breken.
   &__progress {
     display: flex;
-    flex-direction: column;
-    gap: 2px;
+    align-items: center;
+    gap: var(--space-2);
     width: 200px;
     min-width: 0;
   }
 
-  &__line {
+  &__status {
     display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--font-size-sm);
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
   }
 
   &__text {
-    flex: 1;
-    min-width: 0;
     overflow: hidden;
     color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
+  // Alleen een icoon, net als Stop bij de assistent; title en aria-label zeggen wat hij doet.
   &__cancel {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
     padding: 0;
-    border: none;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
     background: none;
-    color: var(--color-accent);
     cursor: pointer;
-    font-size: var(--font-size-sm);
-    text-decoration: underline;
+
+    &:hover {
+      border-color: var(--color-border);
+      background: var(--color-bg-hover);
+    }
   }
 
   &__bar {
