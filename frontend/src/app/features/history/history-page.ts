@@ -6,6 +6,7 @@ import { Router } from '@angular/router';
 
 import { BranchStore } from '../../core/state/branch-store';
 import { ChangesStore } from '../../core/state/changes-store';
+import { CiStore } from '../../core/state/ci-store';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { HistoryStore } from '../../core/state/history-store';
 import { OperationStore } from '../../core/state/operation-store';
@@ -66,6 +67,7 @@ interface MenuCommit {
 export class HistoryPage {
 
   protected readonly store = inject(HistoryStore);
+  protected readonly ci = inject(CiStore);
   protected readonly branches = inject(BranchStore);
   protected readonly operations = inject(OperationStore);
   private readonly changes = inject(ChangesStore);

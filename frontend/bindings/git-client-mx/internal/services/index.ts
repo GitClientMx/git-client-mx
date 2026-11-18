@@ -8,6 +8,7 @@ import * as ChangesService from "./changesservice.js";
 import * as CommitService from "./commitservice.js";
 import * as ConflictService from "./conflictservice.js";
 import * as CredentialService from "./credentialservice.js";
+import * as ForgeService from "./forgeservice.js";
 import * as HistoryService from "./historyservice.js";
 import * as IdentityService from "./identityservice.js";
 import * as MergeQueue from "./mergequeue.js";
@@ -29,6 +30,7 @@ export {
     CommitService,
     ConflictService,
     CredentialService,
+    ForgeService,
     HistoryService,
     IdentityService,
     MergeQueue,

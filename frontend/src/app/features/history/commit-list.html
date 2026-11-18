@@ -12,6 +12,9 @@
       <app-graph-cell class="commit__graph" [row]="entry.graph" [lanes]="visibleLanes()" [merge]="entry.parents.length > 1" />
     }
     <span class="commit__subject" [title]="entry.subject">
+      @if (ci()[entry.hash]; as state) {
+        <app-ci-status [state]="state" />
+      }
       <app-ref-chips [refs]="entry.refs" />
       {{ entry.subject }}
     </span>

@@ -120,6 +120,33 @@ Weigert een remote je login bij fetch, pull of push, dan staat bij de fout **Sig
 app vergeet de opgeslagen login voor die host en probeert het opnieuw, zodat git weer vraagt
 (bijvoorbeeld met een ander account). Bij SSH brengt **SSH keys** je naar de sleutels.
 
+## CI-status in Historie
+
+Historie zet bij elke commit (en dus bij een tag) in beeld een klein teken voor CI: een vinkje
+(geslaagd), een kruis (gefaald) of een knipperende stip (bezig). Zonder status staat er niets.
+De app heeft geen voorkeur voor een forge (`internal/forge`):
+
+- Hij leidt de forge af uit de remote die `git.RemoteURL` kiest, in elke vorm (`https://…`,
+  `ssh://…`, `git@host:…`, ook GitLab-subgroepen). `github.com`, `gitlab.com`, `codeberg.org`,
+  `bitbucket.org` en `dev.azure.com` herkent hij meteen.
+- Een eigen server vraagt hij één keer: Forgejo en Gitea `/api/v1/version`, GitLab
+  `/api/v4/version`, GitHub Enterprise `/api/v3/meta`. Het antwoord (ook "none") staat per host
+  onder `forges` in `settings.json`; weghalen laat de app het opnieuw vragen. Antwoordt de server
+  niet, dan probeert hij het pas na tien minuten weer en onthoudt hij niets.
+- GitHub (checks en commit statuses), GitLab (de nieuwste pipeline per ref) en Forgejo/Gitea
+  (combined status) zijn er; Bitbucket en Azure DevOps nog niet.
+- Alleen commits die al op een remote branch of tag staan, en alleen wat in beeld is. De backend
+  bewaart een uitslag tien minuten, een lopende CI vijftien seconden en "geen status" twee minuten;
+  zolang er CI loopt in beeld, vraagt Historie elke twintig seconden opnieuw.
+- Aanmelden: een publieke repository werkt zonder token. Bij een HTTPS-remote neemt de app het
+  token dat git al heeft (`git credential fill`, met `GCM_INTERACTIVE=never` en
+  `GIT_TERMINAL_PROMPT=0`, dus nooit een venster), alleen over https, en nooit een `approve` of
+  `reject`. Weigert de forge het token, dan gaat het zonder verder. Bij een SSH-remote is er geen
+  token; eigen tokens in Instellingen komen later.
+- Fouten blijven stil: geen verbinding, geen toegang (dan tien minuten niets), of een rate limit
+  (tot die voorbij is). Let op: GitHub geeft zonder token 60 verzoeken per uur, en een commit kost
+  er twee (checks en statuses).
+
 ## Claude Code koppelen (MCP)
 
 De app heeft een MCP-endpoint waarmee Claude Code de repository leest die in de app open is, en
@@ -312,6 +339,7 @@ internal/trash       prullenbak van het besturingssysteem
 internal/askpass     git en ssh vragen via een dialoog in de app om wachtwoord of passphrase
 internal/credstore   de logins van git in Windows Referentiebeheer: lijst en verwijderen
 internal/sshkeys     SSH-sleutels in ~/.ssh: lezen, maken, waarvoor ~/.ssh/config ze gebruikt
+internal/forge       de forge achter de remote herkennen, en de CI-status van een commit (GitHub, GitLab, Forgejo/Gitea)
 frontend/            Angular-workspace
   bindings/          gegenereerd door wails3, niet met de hand wijzigen
   src/app/core       Backend (enige toegang tot de bindings), stores, thema

@@ -45,6 +45,34 @@ func TestTestCommandPerRepository(t *testing.T) {
 	}
 }
 
+func TestForgeKindPerHost(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	store := NewStore(path)
+
+	if kind, err := store.ForgeKind("git.example.com"); err != nil || kind != "" {
+		t.Fatalf("ForgeKind zonder instelling = %q, %v", kind, err)
+	}
+	if err := store.SetForgeKind("Git.Example.com:3000", "forgejo"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Blijft na opnieuw openen; de poort hoort bij de host, hoofdletters niet.
+	reopened := NewStore(path)
+	if kind, _ := reopened.ForgeKind("git.example.com:3000"); kind != "forgejo" {
+		t.Errorf("ForgeKind na opnieuw openen = %q", kind)
+	}
+	if kind, _ := reopened.ForgeKind("git.example.com"); kind != "" {
+		t.Errorf("ForgeKind zonder poort = %q", kind)
+	}
+
+	if err := reopened.SetForgeKind("git.example.com:3000", ""); err != nil {
+		t.Fatal(err)
+	}
+	if kind, _ := NewStore(path).ForgeKind("git.example.com:3000"); kind != "" {
+		t.Errorf("ForgeKind na leegmaken = %q", kind)
+	}
+}
+
 func TestRecentStartsEmpty(t *testing.T) {
 	store := NewStore(filepath.Join(t.TempDir(), "sub", "settings.json"))
 
