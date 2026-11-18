@@ -1,6 +1,6 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { openDialog } from './open-dialog';
 
 /** Wat een invoerdialoog toont. */
 export interface PromptOptions {
@@ -81,7 +81,5 @@ export class PromptDialog {
  */
 export async function prompt(dialog: Dialog, options: PromptOptions): Promise<PromptResult | null> {
 
-  const ref = dialog.open<PromptResult | null, PromptOptions>(PromptDialog, { data: options, ariaLabelledBy: 'prompt-title', restoreFocus: true });
-
-  return (await firstValueFrom(ref.closed)) ?? null;
+  return (await openDialog<PromptResult | null, PromptOptions>(dialog, PromptDialog, { data: options, ariaLabelledBy: 'prompt-title' })) ?? null;
 }

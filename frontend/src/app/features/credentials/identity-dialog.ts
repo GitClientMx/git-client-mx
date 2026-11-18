@@ -1,12 +1,12 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, IdentityScope } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { validEmail } from './credential-text';
 import { inputValue } from '../../shared/format';
+import { openDialog } from '../../shared/ui/open-dialog';
 
 /** Wat de dialoog voor naam en e-mailadres nodig heeft. */
 export interface IdentityDialogData {
@@ -122,7 +122,5 @@ export class IdentityDialog {
  */
 export async function openIdentityDialog(dialog: Dialog, data: IdentityDialogData): Promise<boolean> {
 
-  const ref = dialog.open<boolean, IdentityDialogData>(IdentityDialog, { data, ariaLabelledBy: 'identity-title', restoreFocus: true });
-
-  return (await firstValueFrom(ref.closed)) ?? false;
+  return (await openDialog<boolean, IdentityDialogData>(dialog, IdentityDialog, { data, ariaLabelledBy: 'identity-title' })) ?? false;
 }

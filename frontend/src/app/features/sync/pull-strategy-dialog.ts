@@ -1,9 +1,9 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 
 import { SyncStore } from '../../core/state/sync-store';
 import { PullStrategy } from '../../core/wails/backend';
+import { openDialog } from '../../shared/ui/open-dialog';
 
 /** De keuze uit de dialoog. */
 export interface PullChoice {
@@ -78,15 +78,12 @@ export class PullStrategyDialog {
  */
 export async function choosePullStrategy(dialog: Dialog, ahead: number, behind: number): Promise<PullChoice | null> {
 
-  const ref = dialog.open<PullChoice | null, PullContext>(PullStrategyDialog, {
+  return (await openDialog<PullChoice | null, PullContext>(dialog, PullStrategyDialog, {
     data: { ahead, behind },
     role: 'alertdialog',
     ariaLabelledBy: 'pull-title',
     ariaDescribedBy: 'pull-message',
-    restoreFocus: true,
-  });
-
-  return (await firstValueFrom(ref.closed)) ?? null;
+  })) ?? null;
 }
 
 /**

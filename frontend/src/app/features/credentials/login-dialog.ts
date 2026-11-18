@@ -1,11 +1,11 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, Operation } from '../../core/wails/backend';
 import { describeErrorDetailed } from '../../core/wails/error-messages';
 import { inputValue } from '../../shared/format';
+import { openDialog } from '../../shared/ui/open-dialog';
 
 /** Wat de dialoog voor een login nodig heeft. */
 export interface LoginDialogData {
@@ -156,7 +156,5 @@ export class LoginDialog {
  */
 export async function openLoginDialog(dialog: Dialog, data: LoginDialogData): Promise<string | null> {
 
-  const ref = dialog.open<string | null, LoginDialogData>(LoginDialog, { data, ariaLabelledBy: 'login-title', restoreFocus: true });
-
-  return (await firstValueFrom(ref.closed)) ?? null;
+  return (await openDialog<string | null, LoginDialogData>(dialog, LoginDialog, { data, ariaLabelledBy: 'login-title' })) ?? null;
 }

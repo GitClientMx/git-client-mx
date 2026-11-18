@@ -1,8 +1,8 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 
 import { ResetMode } from '../../core/wails/backend';
+import { openDialog } from '../../shared/ui/open-dialog';
 
 /** Waar de reset over gaat. */
 export interface ResetOptions {
@@ -105,7 +105,5 @@ export class ResetDialog {
  */
 export async function askReset(dialog: Dialog, options: ResetOptions): Promise<ResetMode | null> {
 
-  const ref = dialog.open<ResetMode | null, ResetOptions>(ResetDialog, { data: options, ariaLabelledBy: 'reset-title', restoreFocus: true });
-
-  return (await firstValueFrom(ref.closed)) ?? null;
+  return (await openDialog<ResetMode | null, ResetOptions>(dialog, ResetDialog, { data: options, ariaLabelledBy: 'reset-title' })) ?? null;
 }

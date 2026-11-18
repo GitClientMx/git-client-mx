@@ -1,8 +1,8 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 
 import { Finding, Review, Severity } from '../../core/wails/backend';
+import { openDialog } from '../../shared/ui/open-dialog';
 
 const LABELS: Record<string, string> = {
   [Severity.SeverityError]: 'Error',
@@ -114,7 +114,5 @@ export class ReviewDialog {
  */
 export async function showReview(dialog: Dialog, review: Review): Promise<string | null> {
 
-  const ref = dialog.open<string | null, Review>(ReviewDialog, { data: review, ariaLabelledBy: 'review-title', restoreFocus: true });
-
-  return (await firstValueFrom(ref.closed)) ?? null;
+  return (await openDialog<string | null, Review>(dialog, ReviewDialog, { data: review, ariaLabelledBy: 'review-title' })) ?? null;
 }

@@ -1,12 +1,12 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, SSHKey } from '../../core/wails/backend';
 import { describeError, describeErrorDetailed } from '../../core/wails/error-messages';
 import { inputValue } from '../../shared/format';
+import { openDialog } from '../../shared/ui/open-dialog';
 
 /** Wat de dialoog voor een nieuwe sleutel nodig heeft. */
 export interface SshKeyDialogData {
@@ -209,7 +209,5 @@ export function freeName(existing: readonly string[]): string {
  */
 export async function openSshKeyDialog(dialog: Dialog, data: SshKeyDialogData): Promise<SSHKey | null> {
 
-  const ref = dialog.open<SSHKey | null, SshKeyDialogData>(SshKeyDialog, { data, ariaLabelledBy: 'ssh-key-title', restoreFocus: true });
-
-  return (await firstValueFrom(ref.closed)) ?? null;
+  return (await openDialog<SSHKey | null, SshKeyDialogData>(dialog, SshKeyDialog, { data, ariaLabelledBy: 'ssh-key-title' })) ?? null;
 }

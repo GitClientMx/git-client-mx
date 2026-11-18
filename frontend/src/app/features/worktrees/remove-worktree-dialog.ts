@@ -1,9 +1,9 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 
 import { WorktreeInfo } from '../../core/wails/backend';
 import { plural } from '../../shared/format';
+import { openDialog } from '../../shared/ui/open-dialog';
 
 /** Wat de dialoog nodig heeft: de worktree en de branch waar hij tegen vergeleken wordt. */
 interface RemoveContext {
@@ -85,13 +85,10 @@ export class RemoveWorktreeDialog {
  */
 export async function confirmRemove(dialog: Dialog, worktree: WorktreeInfo, base: string): Promise<RemoveChoice | null> {
 
-  const ref = dialog.open<RemoveChoice | null, RemoveContext>(RemoveWorktreeDialog, {
+  return (await openDialog<RemoveChoice | null, RemoveContext>(dialog, RemoveWorktreeDialog, {
     data: { worktree, base },
     role: 'alertdialog',
     ariaLabelledBy: 'remove-title',
     ariaDescribedBy: 'remove-message',
-    restoreFocus: true,
-  });
-
-  return (await firstValueFrom(ref.closed)) ?? null;
+  })) ?? null;
 }

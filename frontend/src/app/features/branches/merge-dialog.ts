@@ -1,6 +1,6 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { openDialog } from '../../shared/ui/open-dialog';
 
 /** Wat er gemerged wordt, en waarin. */
 interface MergeContext {
@@ -52,13 +52,10 @@ export class MergeDialog {
  */
 export async function confirmMerge(dialog: Dialog, source: string, target: string): Promise<MergeChoice | null> {
 
-  const ref = dialog.open<MergeChoice | null, MergeContext>(MergeDialog, {
+  return (await openDialog<MergeChoice | null, MergeContext>(dialog, MergeDialog, {
     data: { source, target },
     role: 'dialog',
     ariaLabelledBy: 'merge-title',
     ariaDescribedBy: 'merge-message',
-    restoreFocus: true,
-  });
-
-  return (await firstValueFrom(ref.closed)) ?? null;
+  })) ?? null;
 }
