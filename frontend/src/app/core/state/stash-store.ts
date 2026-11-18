@@ -5,6 +5,7 @@ import { Backend, FileDiff, OperationKind, Stash, StashFile } from '../wails/bac
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
 import { DiffPreferences } from '../../shared/diff/diff-preferences';
+import { Latest } from './latest';
 
 /** Hoe een actie afliep die na het opbergen opnieuw geprobeerd wordt. */
 export type RetryOutcome = 'done' | 'conflict' | 'failed';
@@ -61,8 +62,8 @@ export class StashStore {
   private readonly pendingState = signal<PendingStash | null>(null);
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
-  private request = 0;
-  private detailRequest = 0;
+  private readonly request = new Latest();
+  private readonly detailRequest = new Latest();
 
   /** De stashes, de nieuwste eerst. */
   readonly stashes = computed(() => this.listState() ?? []);
@@ -132,7 +133,7 @@ export class StashStore {
   async load(): Promise<void> {
 
     const root = this.root();
-    const request = ++this.request;
+    const isCurrent = this.request.next();
 
     if (root === null) {
       return;
@@ -141,7 +142,7 @@ export class StashStore {
     try {
       const list = await this.backend.stashes(root);
 
-      if (request !== this.request) {
+      if (!isCurrent()) {
         return;
       }
 
@@ -159,7 +160,7 @@ export class StashStore {
         this.pendingState.set(null);
       }
     } catch (error) {
-      if (request === this.request) {
+      if (isCurrent()) {
         this.errorState.set(toAppError(error));
       }
     }
@@ -169,7 +170,7 @@ export class StashStore {
   select(hash: string | null): void {
 
     const root = this.root();
-    const request = ++this.detailRequest;
+    const isCurrent = this.detailRequest.next();
 
     this.selectedHash.set(hash);
     this.filesState.set(null);
@@ -184,7 +185,7 @@ export class StashStore {
 
     this.backend.stashFiles(root, hash).then(
       (files) => {
-        if (request === this.detailRequest) {
+        if (isCurrent()) {
           this.filesState.set(files);
 
           if (files.length > 0) {
@@ -193,7 +194,7 @@ export class StashStore {
         }
       },
       (error: unknown) => {
-        if (request === this.detailRequest) {
+        if (isCurrent()) {
           this.filesErrorState.set(toAppError(error));
         }
       },
@@ -205,7 +206,7 @@ export class StashStore {
 
     const root = this.root();
     const hash = this.selectedHash();
-    const request = this.detailRequest;
+    const isCurrent = this.detailRequest.current();
 
     this.selectedFileState.set(file);
     this.diffLoadingState.set(true);
@@ -217,13 +218,13 @@ export class StashStore {
 
     this.backend.stashDiff(root, hash, file.path, file.origPath, file.untracked, this.preferences.ignoreWhitespace()).then(
       (diff) => {
-        if (request === this.detailRequest && this.selectedFileState() === file) {
+        if (isCurrent() && this.selectedFileState() === file) {
           this.diffState.set(diff);
           this.diffLoadingState.set(false);
         }
       },
       (error: unknown) => {
-        if (request === this.detailRequest && this.selectedFileState() === file) {
+        if (isCurrent() && this.selectedFileState() === file) {
           this.diffState.set(null);
           this.diffErrorState.set(toAppError(error));
           this.diffLoadingState.set(false);
@@ -415,7 +416,7 @@ export class StashStore {
 
   private reset(): void {
 
-    this.request++;
+    this.request.invalidate();
     this.listState.set(null);
     this.errorState.set(null);
     this.actionErrorState.set(null);

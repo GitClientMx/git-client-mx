@@ -4,6 +4,7 @@ import { AppError, toAppError } from '../wails/app-error';
 import { Backend, UndoItem, UndoKind } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
+import { Latest } from './latest';
 
 /** Zo lang staat het aanbod om de laatste actie ongedaan te maken in beeld. */
 const OFFER_MS = 30_000;
@@ -68,7 +69,7 @@ export class UndoStore {
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
   private known = new Set<string>();
   private primed = false;
-  private request = 0;
+  private readonly request = new Latest();
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   /** De acties, de nieuwste eerst. */
@@ -119,7 +120,7 @@ export class UndoStore {
   async load(): Promise<void> {
 
     const root = this.root();
-    const request = ++this.request;
+    const isCurrent = this.request.next();
 
     if (root === null) {
       return;
@@ -133,7 +134,7 @@ export class UndoStore {
       return;
     }
 
-    if (request !== this.request) {
+    if (!isCurrent()) {
       return;
     }
 
@@ -215,7 +216,7 @@ export class UndoStore {
 
   private reset(): void {
 
-    this.request++;
+    this.request.invalidate();
     this.known = new Set();
     this.primed = false;
     this.itemsState.set([]);

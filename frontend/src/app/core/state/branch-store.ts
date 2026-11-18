@@ -4,6 +4,7 @@ import { AppError, toAppError } from '../wails/app-error';
 import { Backend, BranchInfo, BranchList, ResetMode, TagInfo } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
 import { StashStore } from './stash-store';
+import { Latest } from './latest';
 
 /**
  * Branches, tags en remotes van de geopende repository, en de acties erop.
@@ -25,7 +26,7 @@ export class BranchStore {
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
   private activated = false;
-  private request = 0;
+  private readonly request = new Latest();
 
   readonly error = this.errorState.asReadonly();
   /** Waarom de laatste actie mislukte. */
@@ -74,7 +75,7 @@ export class BranchStore {
   async load(): Promise<void> {
 
     const root = this.root();
-    const request = ++this.request;
+    const isCurrent = this.request.next();
 
     if (root === null) {
       return;
@@ -83,12 +84,12 @@ export class BranchStore {
     try {
       const list = await this.backend.branches(root);
 
-      if (request === this.request) {
+      if (isCurrent()) {
         this.listState.set(list);
         this.errorState.set(null);
       }
     } catch (error) {
-      if (request === this.request) {
+      if (isCurrent()) {
         this.errorState.set(toAppError(error));
       }
     }
@@ -213,7 +214,7 @@ export class BranchStore {
 
   private reset(): void {
 
-    this.request++;
+    this.request.invalidate();
     this.activated = false;
     this.listState.set(null);
     this.errorState.set(null);

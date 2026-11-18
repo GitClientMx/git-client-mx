@@ -4,6 +4,7 @@ import { AppError, toAppError } from '../wails/app-error';
 import { Backend, BlockResolution, ConflictFile, ConflictResolution } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
+import { Latest } from './latest';
 
 /** Hoe markeren als opgelost afliep; bij `markers` staan er nog conflictmarkeringen in. */
 export type MarkOutcome = 'done' | 'markers' | 'failed';
@@ -36,7 +37,7 @@ export class ConflictStore {
   private readonly suggestingState = signal(false);
   private readonly suggestErrorState = signal<AppError | null>(null);
   private readonly drafts = new Map<string, Draft>();
-  private request = 0;
+  private readonly request = new Latest();
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
   /** Het pad van het gekozen bestand met een conflict, of `null`. */
@@ -179,7 +180,7 @@ export class ConflictStore {
 
   private async load(root: string | null, path: string | null): Promise<void> {
 
-    const request = ++this.request;
+    const isCurrent = this.request.next();
 
     this.actionErrorState.set(null);
 
@@ -202,16 +203,16 @@ export class ConflictStore {
     try {
       const file = await this.backend.conflictFile(root, path);
 
-      if (request === this.request) {
+      if (isCurrent()) {
         this.fileState.set(file);
         this.errorState.set(null);
       }
     } catch (error) {
-      if (request === this.request) {
+      if (isCurrent()) {
         this.errorState.set(toAppError(error));
       }
     } finally {
-      if (request === this.request) {
+      if (isCurrent()) {
         this.loadingState.set(false);
       }
     }
