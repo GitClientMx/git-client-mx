@@ -3,11 +3,13 @@ package git
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestParseWorktrees(t *testing.T) {
@@ -332,5 +334,145 @@ func TestLockAndUnlockWorktree(t *testing.T) {
 	}
 	if list, err := r.Worktrees(ctx, dir); err != nil || list[1].Locked {
 		t.Errorf("Worktrees na unlock = %+v, %v", list, err)
+	}
+}
+
+// unreadableLock maakt een repository met een gekoppelde werkmap, en zet in de beheermap daarvan
+// (.git/worktrees/<id>) een map "locked" in plaats van een bestand. Git ziet dan een lock die het
+// niet kan lezen: dezelfde fout als wanneer `git worktree add` zijn lock weghaalt terwijl
+// `git worktree list` hem leest.
+func unreadableLock(t *testing.T) (dir, lock string) {
+	t.Helper()
+
+	dir = newRepo(t)
+	head := commit(t, dir, "a.txt", "a\n")
+	worktree := filepath.Join(dir, ".claude", "worktrees", "proef")
+
+	r := NewRunner()
+	ctx := context.Background()
+	if err := r.AddDetachedWorktree(ctx, dir, worktree, head); err != nil {
+		t.Fatal(err)
+	}
+	gitDir, _, err := r.GitDirs(ctx, worktree)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	lock = filepath.Join(gitDir, "locked")
+	if err := os.Mkdir(lock, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	return dir, lock
+}
+
+func TestWorktreesRetriesWhenALockVanishesWhileGitReadsIt(t *testing.T) {
+	dir, lock := unreadableLock(t)
+
+	// Tijdens het eerste wachten verdwijnt de lock, zoals bij `git worktree add` die klaar is.
+	var waits []time.Duration
+	r := NewRunner()
+	r.pause = func(_ context.Context, d time.Duration) error {
+		waits = append(waits, d)
+		if len(waits) == 1 {
+			return os.Remove(lock)
+		}
+
+		return nil
+	}
+
+	list, err := r.Worktrees(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 2 || list[1].Locked {
+		t.Errorf("Worktrees = %+v", list)
+	}
+	if !reflect.DeepEqual(waits, []time.Duration{20 * time.Millisecond}) {
+		t.Errorf("gewacht: %v, want één keer 20ms", waits)
+	}
+}
+
+func TestWorktreesGivesUpOnALockItCannotRead(t *testing.T) {
+	dir, _ := unreadableLock(t)
+
+	waits := 0
+	r := NewRunner()
+	r.pause = func(context.Context, time.Duration) error {
+		waits++
+
+		return nil
+	}
+
+	_, err := r.Worktrees(context.Background(), dir)
+	var gitErr *Error
+	if !errors.As(err, &gitErr) || !lockVanished(err) {
+		t.Fatalf("Worktrees = %v, want de fout van git over de lock", err)
+	}
+	if waits != worktreeListAttempts-1 {
+		t.Errorf("%d keer gewacht, want %d", waits, worktreeListAttempts-1)
+	}
+}
+
+func TestWorktreesStopsWaitingWhenCanceled(t *testing.T) {
+	dir, _ := unreadableLock(t)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	// Afbreken tijdens het wachten; daarna wacht de echte wait, die meteen moet stoppen.
+	r := NewRunner()
+	r.pause = func(ctx context.Context, _ time.Duration) error {
+		cancel()
+
+		return (&Runner{}).wait(ctx, time.Hour)
+	}
+
+	if _, err := r.Worktrees(ctx, dir); !errors.Is(err, context.Canceled) {
+		t.Errorf("Worktrees = %v, want context.Canceled", err)
+	}
+}
+
+func TestWorktreesDoesNotRetryOtherErrors(t *testing.T) {
+	requireGit(t)
+	dir := t.TempDir()
+	isolate(t, dir)
+
+	r := NewRunner()
+	r.pause = func(context.Context, time.Duration) error {
+		t.Error("bij een andere fout hoort Worktrees niet opnieuw te proberen")
+
+		return nil
+	}
+
+	if _, err := r.Worktrees(context.Background(), dir); err == nil {
+		t.Fatal("Worktrees buiten een repository hoort te falen")
+	}
+}
+
+func TestLockVanished(t *testing.T) {
+	gitErr := func(code int, stderr string) error {
+		return &Error{Args: []string{"worktree", "list"}, ExitCode: code, Stderr: stderr}
+	}
+	vanished := gitErr(128, "fatal: failed to read '.git/worktrees/3f9a1c/locked': No such file or directory")
+
+	tests := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"lock verdwenen", vanished, true},
+		{"verpakt", fmt.Errorf("worktrees: %w", vanished), true},
+		{"lock is een map, op Linux", gitErr(128, "fatal: failed to read '/repo/.git/worktrees/a/locked': Is a directory"), true},
+		{"ander bestand", gitErr(128, "fatal: failed to read '.git/worktrees/a/gitdir': No such file or directory"), false},
+		{"andere exitcode", gitErr(1, "fatal: failed to read '.git/worktrees/a/locked': No such file or directory"), false},
+		{"geen repository", gitErr(128, "fatal: not a git repository (or any of the parent directories): .git"), false},
+		{"geen git-fout", errors.New("failed to read '.git/worktrees/a/locked'"), false},
+		{"geen fout", nil, false},
+	}
+	for _, tt := range tests {
+		if got := lockVanished(tt.err); got != tt.want {
+			t.Errorf("%s: lockVanished = %v, want %v", tt.name, got, tt.want)
+		}
 	}
 }
