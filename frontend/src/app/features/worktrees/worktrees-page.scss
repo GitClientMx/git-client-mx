@@ -20,81 +20,19 @@
   }
 }
 
-// Een fout van de laatste actie, en een korte melding van wat er gebeurde.
+// Een korte melding van wat er gebeurde.
 .notice {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-1);
   margin: var(--space-2) var(--space-3) 0;
   padding: var(--space-2);
-  border: 1px solid var(--color-danger);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  color: var(--color-danger);
-
-  &__detail {
-    max-height: 120px;
-    overflow: auto;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-    white-space: pre-wrap;
-  }
-}
-
-.notice {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  border-color: var(--color-border);
-  color: var(--color-text);
-}
-
-.body {
-  display: grid;
-  flex: 1;
-  grid-template-columns: var(--list-width) 4px minmax(0, 1fr);
-  min-height: 0;
-}
-
-.list,
-.details {
-  min-width: 0;
-  min-height: 0;
-}
-
-.list {
-  overflow-y: auto;
-}
-
-.worktrees {
-  margin: 0;
-  padding: var(--space-1);
-  list-style: none;
 }
 
 .worktree {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 100%;
-  padding: var(--space-2);
-  border: none;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--color-text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-
-  &:hover {
-    background: var(--color-bg-hover);
-  }
-
-  &--selected,
-  &--selected:hover {
-    background: var(--color-bg-selected);
-  }
-
   &__head {
     display: flex;
     align-items: center;

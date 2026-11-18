@@ -67,7 +67,7 @@ describe('StashesPage', () => {
 
     const root = await render();
 
-    expect([...root.querySelectorAll('.stash__title')].map((t) => t.textContent)).toEqual(['Werk op main', 'Ouder werk']);
+    expect([...root.querySelectorAll('.pick__title')].map((t) => t.textContent)).toEqual(['Werk op main', 'Ouder werk']);
     await vi.waitFor(() => expect(root.querySelectorAll('.file')).toHaveLength(2));
     expect(root.querySelector('.file__badge')?.textContent).toBe('M');
 
@@ -92,11 +92,11 @@ describe('StashesPage', () => {
     backend.stashes.mockResolvedValue([stash(), stash({ index: 1, hash: 'd'.repeat(40), message: 'Ouder werk' })]);
 
     const root = await render();
-    const older = [...root.querySelectorAll('.stash')].find((s) => s.textContent?.includes('Ouder werk'));
+    const older = [...root.querySelectorAll('.pick')].find((s) => s.textContent?.includes('Ouder werk'));
 
     rightClick(older);
     await vi.waitFor(() => expect(menuLabels()).toEqual(['Pop', 'Apply', 'Drop…']));
-    await vi.waitFor(() => expect(root.querySelector('.stash--selected')?.textContent).toContain('Ouder werk'));
+    await vi.waitFor(() => expect(root.querySelector('.pick--selected')?.textContent).toContain('Ouder werk'));
 
     menuItem('Apply')?.click();
     await vi.waitFor(() => expect(backend.stashApply).toHaveBeenCalledWith(REPOSITORY.root, 1, 'd'.repeat(40), false));

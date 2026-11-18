@@ -31,20 +31,20 @@
   </div>
 }
 
-<div class="body" [style.--list-width.px]="listWidth()">
-  <section class="list" aria-label="Worktrees">
+<div class="master-detail" [style.--list-width.px]="listWidth()">
+  <section class="master-detail__list" aria-label="Worktrees">
     @if (errorMessage(); as message) {
       <p class="message message--error">{{ message }}</p>
     } @else if (!store.loaded()) {
       <p class="message">Loading…</p>
     } @else {
-      <ul class="worktrees">
+      <ul class="pick-list">
         @for (worktree of store.worktrees(); track worktree.path) {
           <li>
             <button
               type="button"
-              class="worktree"
-              [class.worktree--selected]="worktree.path === store.selected()?.path"
+              class="pick"
+              [class.pick--selected]="worktree.path === store.selected()?.path"
               [attr.aria-current]="worktree.path === store.selected()?.path ? 'true' : null"
               [title]="worktree.path"
               [cdkContextMenuTriggerFor]="worktreeMenu"
@@ -93,7 +93,7 @@
   <div appSplitter class="splitter" [(size)]="listWidth" [min]="240" [max]="600" aria-label="Width of the worktree list"></div>
 
   @if (store.selected(); as worktree) {
-    <app-worktree-details class="details" [worktree]="worktree" />
+    <app-worktree-details class="master-detail__details" [worktree]="worktree" />
   } @else if (store.loaded()) {
     <div class="message">
       <p>There are no other worktrees yet.</p>

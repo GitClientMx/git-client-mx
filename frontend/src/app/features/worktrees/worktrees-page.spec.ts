@@ -71,9 +71,9 @@ describe('WorktreesPage', () => {
 
     expect(texts(root, '.worktree__name')).toEqual(['demo', 'one', 'two']);
     expect(texts(root, '.label')).toEqual(['Main', 'This tab']);
-    expect(texts(root, '.worktree .state')).toEqual(['Waiting for you', 'Running']);
+    expect(texts(root, '.pick .state')).toEqual(['Waiting for you', 'Running']);
 
-    const one = root.querySelectorAll<HTMLElement>('.worktree')[1];
+    const one = root.querySelectorAll<HTMLElement>('.pick')[1];
 
     expect(texts(one, '.worktree__meta')[0]).toBe('agent/one · ↑2 ↓1 · 3 uncommitted files');
     expect(texts(one, '.worktree__message')).toEqual(['Approve the plan · 4 min ago']);
