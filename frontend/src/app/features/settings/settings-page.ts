@@ -1,6 +1,6 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, inject, input, linkedSignal, signal } from '@angular/core';
 
 import { AssistantStore, describeProblem } from '../../core/state/assistant-store';
 import { AUTO_FETCH_CHOICES, AutoFetchStore } from '../../core/state/auto-fetch-store';
@@ -31,6 +31,31 @@ const ACTIONS: ActionOption[] = [
   { key: 'undo', label: 'Undo', hint: 'Undo an action from the Undo list, such as a commit, a merge or a dropped stash.' },
 ];
 
+type TabId = 'general' | 'credentials' | 'claude' | 'mcp';
+
+const TABS: { id: TabId; label: string }[] = [
+  { id: 'general', label: 'General' },
+  { id: 'credentials', label: 'Credentials' },
+  { id: 'claude', label: 'Claude' },
+  { id: 'mcp', label: 'MCP endpoint' },
+];
+
+/** In welk tabblad een `?section=` uit de route staat. */
+function tabFor(section: string | undefined): TabId {
+
+  switch (section) {
+    case 'credentials':
+    case 'ssh-keys':
+      return 'credentials';
+    case 'claude':
+      return 'claude';
+    case 'mcp':
+      return 'mcp';
+    default:
+      return 'general';
+  }
+}
+
 const OUTCOMES: Record<string, string> = {
   done: 'Done',
   failed: 'Failed',
@@ -45,8 +70,8 @@ const PROBLEMS: Record<string, string> = {
 };
 
 /**
- * Instellingen: naam en e-mailadres voor commits, de logins en SSH-sleutels van git, Claude in
- * de app (sleutel en model), vanzelf ophalen, updates, het MCP-endpoint voor Claude Code (aan of
+ * Instellingen, in vier tabbladen. Algemeen: naam en e-mailadres voor commits, vanzelf ophalen, opstarten en updates. Credentials: de logins en
+ * SSH-sleutels van git. Claude: de sleutel en het model. MCP: het endpoint voor Claude Code (aan of
  * uit, poort, configuratie kopiëren, token), welke acties een client mag vragen, en het auditlog
  * van die acties.
  */
@@ -68,6 +93,8 @@ export class SettingsPage {
   /** Naar welk deel te scrollen, uit `?section=` in de route: identity, credentials of ssh-keys. */
   readonly section = input<string>();
 
+  protected readonly tabs = TABS;
+  protected readonly tab = linkedSignal<TabId>(() => tabFor(this.section()));
   protected readonly actions = ACTIONS;
   protected readonly outcomes = OUTCOMES;
 
@@ -147,6 +174,24 @@ export class SettingsPage {
     const stop = this.backend.onMcpActivity(() => void this.load(false));
 
     inject(DestroyRef).onDestroy(stop);
+  }
+
+  /** Pijltjestoetsen, Home en End wisselen van tabblad en zetten de focus mee. */
+  protected onTabKey(event: KeyboardEvent): void {
+
+    const index = TABS.findIndex((item) => item.id === this.tab());
+    const target = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: TABS.length - 1 }[event.key];
+
+    if (target === undefined) {
+      return;
+    }
+
+    event.preventDefault();
+
+    const next = TABS[(target + TABS.length) % TABS.length];
+
+    this.tab.set(next.id);
+    (event.currentTarget as HTMLElement).parentElement?.querySelector<HTMLElement>(`#tab-${next.id}`)?.focus();
   }
 
   protected onEnabled(event: Event): void {

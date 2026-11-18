@@ -1,223 +1,249 @@
 <div class="settings">
   <h1 class="settings__title">Settings</h1>
 
-  <section id="identity" class="section" aria-labelledby="identity-title">
-    <h2 id="identity-title" class="section__title">Identity</h2>
-    <app-identity-settings />
-  </section>
+  <div class="tabs" role="tablist" aria-label="Settings">
+    @for (item of tabs; track item.id) {
+      <button
+        type="button"
+        role="tab"
+        class="tabs__tab"
+        [id]="'tab-' + item.id"
+        [attr.aria-selected]="tab() === item.id"
+        [attr.aria-controls]="'panel-' + item.id"
+        [attr.tabindex]="tab() === item.id ? 0 : -1"
+        (click)="tab.set(item.id)"
+        (keydown)="onTabKey($event)"
+      >
+        {{ item.label }}
+      </button>
+    }
+  </div>
 
-  <section id="credentials" class="section" aria-labelledby="credentials-title">
-    <h2 id="credentials-title" class="section__title">Credentials</h2>
-    <h3 class="section__subtitle">HTTPS logins</h3>
-    <app-login-settings />
-    <h3 id="ssh-keys" class="section__subtitle">SSH keys</h3>
-    <app-ssh-key-settings />
-  </section>
+  <div id="panel-general" class="panel" role="tabpanel" aria-labelledby="tab-general" [hidden]="tab() !== 'general'">
+    <section id="identity" class="section" aria-labelledby="identity-title">
+      <h2 id="identity-title" class="section__title">Identity</h2>
+      <app-identity-settings />
+    </section>
 
-  <section class="section" aria-labelledby="assistant-title">
-    <h2 id="assistant-title" class="section__title">Claude</h2>
-    <p class="section__intro">
-      If you get stuck, Claude finds out what is going on in the repository that is open. It looks around with read-only git commands,
-      proposes a plan and only carries it out once you approve it. Just before that, the app creates a restore point. Pushing, discarding
-      untracked files and deleting a branch with its own commits ask for confirmation every time.
-    </p>
-
-    @if (assistant.status(); as status) {
-      <p class="state" [class]="status.hasKey ? 'state--ok' : 'state--muted'" aria-live="polite">
-        @if (keySaved()) {
-          Key checked and saved.
-        } @else if (status.hasKey) {
-          A key is connected.
-        } @else {
-          No key yet.
-        }
-      </p>
-
-      <form class="key" (submit)="saveKey($event)">
-        <label class="key__label">
-          {{ status.hasKey ? 'New API key' : 'Anthropic API key' }}
-          <input
-            class="key__input mono"
-            type="password"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="sk-ant-…"
-            [value]="key()"
-            [disabled]="keyBusy()"
-            (input)="onKey($event)"
-          />
-        </label>
-        <button type="submit" class="button button--primary" [disabled]="keyBusy() || key().trim() === ''">
-          {{ keyBusy() ? 'Checking…' : 'Save' }}
-        </button>
-        @if (status.hasKey) {
-          <button type="button" class="button" [disabled]="keyBusy()" (click)="removeKey()">Delete key</button>
-        }
-      </form>
-
+    <section class="section" aria-labelledby="sync-title">
+      <h2 id="sync-title" class="section__title">Sync</h2>
       <label class="key__label key__model">
-        Model
-        <select class="key__select" [disabled]="keyBusy()" (change)="onModel($event)">
-          @for (model of status.models; track model.id) {
-            <option [value]="model.id" [selected]="model.id === status.model">{{ model.name }}</option>
+        Fetch automatically
+        <select class="key__select" (change)="onAutoFetch($event)">
+          @for (minutes of fetchChoices; track minutes) {
+            <option [value]="minutes" [selected]="minutes === autoFetch.minutes()">{{ minutes === 0 ? 'Off' : 'Every ' + minutes + ' minutes' }}</option>
           }
         </select>
       </label>
+      <p class="section__hint">
+        Fetches new commits from the remotes in the background, so the top bar shows whether you are behind. Your branches and working tree do
+        not change. If a remote asks for a password, the app skips it and the status bar says so; a manual fetch does ask for it.
+      </p>
+    </section>
 
-      @if (keyErrorMessage(); as message) {
+    <section class="section" aria-labelledby="startup-title">
+      <h2 id="startup-title" class="section__title">Startup</h2>
+      <app-autostart-settings />
+    </section>
+
+    <section class="section" aria-labelledby="updates-title">
+      <h2 id="updates-title" class="section__title">Updates</h2>
+      <app-update-settings />
+    </section>
+  </div>
+
+  <div id="panel-credentials" class="panel" role="tabpanel" aria-labelledby="tab-credentials" [hidden]="tab() !== 'credentials'">
+    <section id="credentials" class="section" aria-labelledby="credentials-title">
+      <h2 id="credentials-title" class="section__title">Credentials</h2>
+      <h3 class="section__subtitle">HTTPS logins</h3>
+      <app-login-settings />
+      <h3 id="ssh-keys" class="section__subtitle">SSH keys</h3>
+      <app-ssh-key-settings />
+    </section>
+  </div>
+
+  <div id="panel-claude" class="panel" role="tabpanel" aria-labelledby="tab-claude" [hidden]="tab() !== 'claude'">
+    <section class="section" aria-labelledby="assistant-title">
+      <h2 id="assistant-title" class="section__title">Claude</h2>
+      <p class="section__intro">
+        If you get stuck, Claude finds out what is going on in the repository that is open. It looks around with read-only git commands,
+        proposes a plan and only carries it out once you approve it. Just before that, the app creates a restore point. Pushing, discarding
+        untracked files and deleting a branch with its own commits ask for confirmation every time.
+      </p>
+
+      @if (assistant.status(); as status) {
+        <p class="state" [class]="status.hasKey ? 'state--ok' : 'state--muted'" aria-live="polite">
+          @if (keySaved()) {
+            Key checked and saved.
+          } @else if (status.hasKey) {
+            A key is connected.
+          } @else {
+            No key yet.
+          }
+        </p>
+
+        <form class="key" (submit)="saveKey($event)">
+          <label class="key__label">
+            {{ status.hasKey ? 'New API key' : 'Anthropic API key' }}
+            <input
+              class="key__input mono"
+              type="password"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="sk-ant-…"
+              [value]="key()"
+              [disabled]="keyBusy()"
+              (input)="onKey($event)"
+            />
+          </label>
+          <button type="submit" class="button button--primary" [disabled]="keyBusy() || key().trim() === ''">
+            {{ keyBusy() ? 'Checking…' : 'Save' }}
+          </button>
+          @if (status.hasKey) {
+            <button type="button" class="button" [disabled]="keyBusy()" (click)="removeKey()">Delete key</button>
+          }
+        </form>
+
+        <label class="key__label key__model">
+          Model
+          <select class="key__select" [disabled]="keyBusy()" (change)="onModel($event)">
+            @for (model of status.models; track model.id) {
+              <option [value]="model.id" [selected]="model.id === status.model">{{ model.name }}</option>
+            }
+          </select>
+        </label>
+
+        @if (keyErrorMessage(); as message) {
+          <p class="settings__error" role="alert">{{ message }}</p>
+        }
+
+        <p class="section__hint">
+          The key is stored encrypted on this computer and only goes to api.anthropic.com, together with what Claude reads about the repository.
+          Conversations cost tokens on your own Anthropic account. You can create a key at console.anthropic.com.
+        </p>
+      } @else {
+        <p class="state state--muted">Loading…</p>
+      }
+    </section>
+  </div>
+
+  <div id="panel-mcp" class="panel" role="tabpanel" aria-labelledby="tab-mcp" [hidden]="tab() !== 'mcp'">
+    <section class="section" aria-labelledby="mcp-title">
+      <h2 id="mcp-title" class="section__title">MCP endpoint for Claude Code</h2>
+      <p class="section__intro">
+        With the MCP endpoint, Claude Code (or another MCP client on this computer) reads the repository that is open here: status, diffs,
+        history, branches and conflicts. It can also make the app show a file or commit. The endpoint only listens on 127.0.0.1 and requires
+        a token.
+      </p>
+
+      <p class="state" [class]="'state--' + state().tone" aria-live="polite">{{ state().text }}</p>
+      @if (status()?.lastCall; as last) {
+        <p class="section__hint">
+          Last call: <span class="mono">{{ last.tool }}</span> by {{ last.client || 'an unnamed client' }},
+          {{ last.at | date: 'd MMM HH:mm:ss' }}{{ last.failed ? ' (failed)' : '' }}
+        </p>
+      }
+
+      <form class="endpoint" (submit)="save($event)">
+        <label class="endpoint__toggle">
+          <input type="checkbox" [checked]="enabled()" [disabled]="busy()" (change)="onEnabled($event)" />
+          Enable endpoint
+        </label>
+        <label class="endpoint__port">
+          Port
+          <input
+            class="endpoint__input mono"
+            type="text"
+            inputmode="numeric"
+            [value]="port()"
+            [attr.aria-invalid]="!portValid()"
+            [disabled]="busy()"
+            (input)="onPort($event)"
+          />
+        </label>
+        <button type="submit" class="button button--primary" [disabled]="busy() || !dirty() || !portValid()">Save</button>
+        @if (!portValid()) {
+          <span class="endpoint__invalid">Choose a port from 1024 to 65535.</span>
+        }
+      </form>
+
+      <h3 class="section__subtitle">Set up a client</h3>
+      @if (status()?.canCopy) {
+        <div class="buttons">
+          <button type="button" class="button" [disabled]="busy()" (click)="copy('claudeCode')">Copy command for Claude Code</button>
+          <button type="button" class="button" [disabled]="busy()" (click)="copy('claudeDesktop')">Copy configuration for Claude Desktop</button>
+          <button type="button" class="button" [disabled]="busy()" (click)="renew()">Renew token</button>
+        </div>
+        <p class="section__hint" aria-live="polite">
+          @if (copied(); as what) {
+            {{ what }} is on the clipboard, with the token. After a minute, the app removes it again.
+          } @else {
+            The token only goes through the clipboard, not into the clipboard history or to the cloud.
+          }
+        </p>
+      } @else {
+        <p class="section__hint">In server mode, the configuration cannot be copied to the clipboard.</p>
+      }
+
+      <h3 class="section__subtitle">Actions</h3>
+      <p class="section__hint">
+        By default, a client can only read. Turn on here what it may ask for. Each action then still waits for your confirmation in the app, and
+        is recorded in the audit log.
+      </p>
+      <ul class="actions">
+        @for (action of actions; track action.key) {
+          <li>
+            <label class="actions__option">
+              <input type="checkbox" [checked]="status()?.actions?.[action.key] ?? false" [disabled]="busy() || status() === null" (change)="toggleAction(action.key, $event)" />
+              <span>
+                {{ action.label }}
+                <span class="actions__hint">{{ action.hint }}</span>
+              </span>
+            </label>
+          </li>
+        }
+      </ul>
+
+      @if (errorMessage(); as message) {
         <p class="settings__error" role="alert">{{ message }}</p>
       }
 
-      <p class="section__hint">
-        The key is stored encrypted on this computer and only goes to api.anthropic.com, together with what Claude reads about the repository.
-        Conversations cost tokens on your own Anthropic account. You can create a key at console.anthropic.com.
-      </p>
-    } @else {
-      <p class="state state--muted">Loading…</p>
-    }
-  </section>
-
-  <section class="section" aria-labelledby="sync-title">
-    <h2 id="sync-title" class="section__title">Sync</h2>
-    <label class="key__label key__model">
-      Fetch automatically
-      <select class="key__select" (change)="onAutoFetch($event)">
-        @for (minutes of fetchChoices; track minutes) {
-          <option [value]="minutes" [selected]="minutes === autoFetch.minutes()">{{ minutes === 0 ? 'Off' : 'Every ' + minutes + ' minutes' }}</option>
-        }
-      </select>
-    </label>
-    <p class="section__hint">
-      Fetches new commits from the remotes in the background, so the top bar shows whether you are behind. Your branches and working tree do
-      not change. If a remote asks for a password, the app skips it and the status bar says so; a manual fetch does ask for it.
-    </p>
-  </section>
-
-  <section class="section" aria-labelledby="startup-title">
-    <h2 id="startup-title" class="section__title">Startup</h2>
-    <app-autostart-settings />
-  </section>
-
-  <section class="section" aria-labelledby="updates-title">
-    <h2 id="updates-title" class="section__title">Updates</h2>
-    <app-update-settings />
-  </section>
-
-  <section class="section" aria-labelledby="mcp-title">
-    <h2 id="mcp-title" class="section__title">MCP endpoint for Claude Code</h2>
-    <p class="section__intro">
-      With the MCP endpoint, Claude Code (or another MCP client on this computer) reads the repository that is open here: status, diffs,
-      history, branches and conflicts. It can also make the app show a file or commit. The endpoint only listens on 127.0.0.1 and requires
-      a token.
-    </p>
-
-    <p class="state" [class]="'state--' + state().tone" aria-live="polite">{{ state().text }}</p>
-    @if (status()?.lastCall; as last) {
-      <p class="section__hint">
-        Last call: <span class="mono">{{ last.tool }}</span> by {{ last.client || 'an unnamed client' }},
-        {{ last.at | date: 'd MMM HH:mm:ss' }}{{ last.failed ? ' (failed)' : '' }}
-      </p>
-    }
-
-    <form class="endpoint" (submit)="save($event)">
-      <label class="endpoint__toggle">
-        <input type="checkbox" [checked]="enabled()" [disabled]="busy()" (change)="onEnabled($event)" />
-        Enable endpoint
-      </label>
-      <label class="endpoint__port">
-        Port
-        <input
-          class="endpoint__input mono"
-          type="text"
-          inputmode="numeric"
-          [value]="port()"
-          [attr.aria-invalid]="!portValid()"
-          [disabled]="busy()"
-          (input)="onPort($event)"
-        />
-      </label>
-      <button type="submit" class="button button--primary" [disabled]="busy() || !dirty() || !portValid()">Save</button>
-      @if (!portValid()) {
-        <span class="endpoint__invalid">Choose a port from 1024 to 65535.</span>
-      }
-    </form>
-
-    <h3 class="section__subtitle">Set up a client</h3>
-    @if (status()?.canCopy) {
-      <div class="buttons">
-        <button type="button" class="button" [disabled]="busy()" (click)="copy('claudeCode')">Copy command for Claude Code</button>
-        <button type="button" class="button" [disabled]="busy()" (click)="copy('claudeDesktop')">Copy configuration for Claude Desktop</button>
-        <button type="button" class="button" [disabled]="busy()" (click)="renew()">Renew token</button>
-      </div>
-      <p class="section__hint" aria-live="polite">
-        @if (copied(); as what) {
-          {{ what }} is on the clipboard, with the token. After a minute, the app removes it again.
-        } @else {
-          The token only goes through the clipboard, not into the clipboard history or to the cloud.
-        }
-      </p>
-    } @else {
-      <p class="section__hint">In server mode, the configuration cannot be copied to the clipboard.</p>
-    }
-
-    <h3 class="section__subtitle">Actions</h3>
-    <p class="section__hint">
-      By default, a client can only read. Turn on here what it may ask for. Each action then still waits for your confirmation in the app, and
-      is recorded in the audit log.
-    </p>
-    <ul class="actions">
-      @for (action of actions; track action.key) {
-        <li>
-          <label class="actions__option">
-            <input type="checkbox" [checked]="status()?.actions?.[action.key] ?? false" [disabled]="busy() || status() === null" (change)="toggleAction(action.key, $event)" />
-            <span>
-              {{ action.label }}
-              <span class="actions__hint">{{ action.hint }}</span>
-            </span>
-          </label>
-        </li>
-      }
-    </ul>
-
-    @if (errorMessage(); as message) {
-      <p class="settings__error" role="alert">{{ message }}</p>
-    }
-
-    <h3 class="section__subtitle">Audit log</h3>
-    @if (audit().length === 0) {
-      <p class="section__hint">No actions requested yet.</p>
-    } @else {
-      <div class="audit-scroll">
-        <table class="audit">
-          <thead>
-            <tr>
-              <th scope="col">Time</th>
-              <th scope="col">Client</th>
-              <th scope="col">Action</th>
-              <th scope="col">Repository</th>
-              <th scope="col">Outcome</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (entry of audit(); track $index) {
+      <h3 class="section__subtitle">Audit log</h3>
+      @if (audit().length === 0) {
+        <p class="section__hint">No actions requested yet.</p>
+      } @else {
+        <div class="audit-scroll">
+          <table class="audit">
+            <thead>
               <tr>
-                <td class="audit__time">{{ entry.at | date: 'd MMM HH:mm:ss' }}</td>
-                <td>{{ entry.client || '—' }}</td>
-                <td class="audit__action" [title]="entry.tool">{{ entry.title }}</td>
-                <td>{{ entry.repository }}</td>
-                <td [class]="'audit__outcome audit__outcome--' + entry.outcome" [title]="entry.detail">{{ outcomes[entry.outcome] ?? entry.outcome }}</td>
+                <th scope="col">Time</th>
+                <th scope="col">Client</th>
+                <th scope="col">Action</th>
+                <th scope="col">Repository</th>
+                <th scope="col">Outcome</th>
               </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    }
+            </thead>
+            <tbody>
+              @for (entry of audit(); track $index) {
+                <tr>
+                  <td class="audit__time">{{ entry.at | date: 'd MMM HH:mm:ss' }}</td>
+                  <td>{{ entry.client || '—' }}</td>
+                  <td class="audit__action" [title]="entry.tool">{{ entry.title }}</td>
+                  <td>{{ entry.repository }}</td>
+                  <td [class]="'audit__outcome audit__outcome--' + entry.outcome" [title]="entry.detail">{{ outcomes[entry.outcome] ?? entry.outcome }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
 
-    @if (status(); as current) {
-      <details class="tools">
-        <summary>Tools ({{ current.tools.length }})</summary>
-        <p class="tools__list mono">{{ current.tools.join(', ') }}</p>
-      </details>
-    }
-  </section>
+      @if (status(); as current) {
+        <details class="tools">
+          <summary>Tools ({{ current.tools.length }})</summary>
+          <p class="tools__list mono">{{ current.tools.join(', ') }}</p>
+        </details>
+      }
+    </section>
+  </div>
 </div>
