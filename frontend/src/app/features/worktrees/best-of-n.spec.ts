@@ -1,0 +1,435 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+
+import { RepositoryStore } from '../../core/state/repository-store';
+import { TerminalStore } from '../../core/state/terminal-store';
+import { AppError } from '../../core/wails/app-error';
+import { QueueState, SmellKind, WorktreeInfo, WorktreeList } from '../../core/wails/backend';
+import {
+  agentWorktree,
+  attemptGroup,
+  createFakeBackend,
+  FakeBackend,
+  mergeQueueList,
+  provideFakeBackend,
+  queueItem,
+  REPOSITORY,
+  worktree,
+  worktreeList,
+} from '../../testing/fake-backend';
+import { attemptDuration, attemptReview, attemptSmells, attemptTests, firstLine, statText } from './attempt-text';
+import { agentNameError, taskError } from './new-agent-dialog';
+import { WorktreesPage } from './worktrees-page';
+
+describe('Best-of-N in de cockpit', () => {
+  let backend: FakeBackend;
+
+  beforeEach(() => {
+    backend = createFakeBackend();
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideFakeBackend(backend)] });
+  });
+
+  afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = '')));
+
+  async function render(): Promise<HTMLElement> {
+
+    await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
+
+    const fixture = TestBed.createComponent(WorktreesPage);
+    const root = fixture.nativeElement as HTMLElement;
+
+    await vi.waitFor(() => expect(root.textContent).not.toContain('Loading…'));
+    await fixture.whenStable();
+
+    return root;
+  }
+
+  function button(scope: ParentNode, label: string): HTMLButtonElement | undefined {
+
+    return [...scope.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.replace(/\s+/g, ' ').trim() === label);
+  }
+
+  function texts(scope: ParentNode, selector: string): string[] {
+
+    return [...scope.querySelectorAll(selector)].map((element) => element.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+  }
+
+  /** De worktrees met een groep pogingen erin. */
+  function listWith(worktrees: WorktreeInfo[], group: ReturnType<typeof attemptGroup>['group']): WorktreeList {
+
+    return { ...worktreeList(worktrees), groups: [group] };
+  }
+
+  /** De knop van de groep in de lijst: kiest de vergelijking. */
+  function groupButton(root: HTMLElement): HTMLButtonElement {
+
+    return root.querySelector('.group > .pick') as HTMLButtonElement;
+  }
+
+  /** Opent New agent… en geeft het formulier. */
+  async function openDialog(root: HTMLElement): Promise<HTMLFormElement> {
+
+    button(root, 'New agent…')?.click();
+
+    return vi.waitFor(() => {
+      const form = document.querySelector<HTMLFormElement>('form.new-agent');
+
+      // Pas na de eerste change detection staan de teksten erin.
+      expect(button(form as HTMLFormElement, 'Create')).toBeDefined();
+
+      return form as HTMLFormElement;
+    });
+  }
+
+  function type(field: HTMLInputElement | HTMLTextAreaElement, value: string): void {
+
+    field.value = value;
+    field.dispatchEvent(new Event('input'));
+  }
+
+  /** Vult de dialoog in: naam, opdracht, aantal pogingen en waar Claude Code start. */
+  async function fill(form: HTMLFormElement, name: string, task: string, attempts: number, start: 'terminal' | 'app' | 'none'): Promise<void> {
+
+    type(form.querySelector('input.field__input') as HTMLInputElement, name);
+    type(form.querySelector('textarea') as HTMLTextAreaElement, task);
+    form.querySelectorAll<HTMLInputElement>('input[name="new-agent-attempts"]')[attempts - 1]?.click();
+
+    const select = form.querySelector('select') as HTMLSelectElement;
+
+    select.value = start;
+    select.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(button(form, attempts === 1 ? 'Create' : `Create ${attempts} agents`)?.disabled).toBe(false));
+  }
+
+  describe('de dialoog New agent', () => {
+    it('vraagt naam, opdracht, pogingen en waar Claude Code start, en zegt welke branches er komen', async () => {
+      const root = await render();
+      const form = await openDialog(root);
+
+      expect(form.querySelector('.dialog__title')?.textContent).toBe('New agent');
+      expect(button(form, 'Create')?.disabled).toBe(true);
+      expect(form.querySelectorAll('input[name="new-agent-attempts"]')).toHaveLength(3);
+      expect([...form.querySelectorAll('option')].map((option) => option.textContent?.trim())).toEqual(['In a terminal window', 'In the app', 'Do not start it']);
+
+      await fill(form, 'fix', 'Fix the parser', 3, 'terminal');
+
+      expect(texts(form, 'p.dialog__hint').join(' ')).toContain('Creates agent/fix-1 to agent/fix-3 from main. Each one starts on the same task.');
+    });
+
+    it('houdt een ongeldige naam of een opdracht van één woord tegen', async () => {
+      const root = await render();
+      const form = await openDialog(root);
+
+      type(form.querySelector('input.field__input') as HTMLInputElement, 'a b');
+      await vi.waitFor(() => expect(texts(form, '.dialog__error')).toEqual(['Use letters, digits, "-" and "_", starting with a letter or digit.']));
+      expect(button(form, 'Create')?.disabled).toBe(true);
+
+      type(form.querySelector('input.field__input') as HTMLInputElement, 'fix');
+      type(form.querySelector('textarea') as HTMLTextAreaElement, 'update');
+      await vi.waitFor(() => expect(texts(form, '.dialog__error')).toEqual(['Describe the task in more than one word.']));
+      expect(button(form, 'Create')?.disabled).toBe(true);
+
+      button(form, 'Cancel')?.click();
+      await vi.waitFor(() => expect(document.querySelector('form.new-agent')).toBeNull());
+      expect(backend.createAgents).not.toHaveBeenCalled();
+    });
+
+    it('maakt één agent en start Claude Code met de opdracht als los argument', async () => {
+      const login = agentWorktree('login', { ahead: 0 });
+      const task = 'Fix the login & run "the tests" | 100%\nthen commit';
+      const root = await render();
+
+      backend.worktrees.mockResolvedValue(worktreeList([worktree(), login]));
+      await fill(await openDialog(root), 'login', task, 1, 'terminal');
+      button(document.querySelector('form.new-agent') as HTMLElement, 'Create')?.click();
+
+      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'login', base: '', attempts: 1, task }));
+      await vi.waitFor(() => expect(backend.startTask).toHaveBeenCalledWith(REPOSITORY.root, login.path, task));
+      expect(backend.startAgent).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Started Claude Code in login.'));
+    });
+
+    it('start Claude Code zonder opdracht zoals voorheen, of helemaal niet', async () => {
+      const login = agentWorktree('login', { ahead: 0 });
+      const root = await render();
+
+      backend.worktrees.mockResolvedValue(worktreeList([worktree(), login]));
+      await fill(await openDialog(root), 'login', '', 1, 'terminal');
+      button(document.querySelector('form.new-agent') as HTMLElement, 'Create')?.click();
+      await vi.waitFor(() => expect(backend.startAgent).toHaveBeenCalledWith(REPOSITORY.root, login.path));
+      expect(backend.startTask).not.toHaveBeenCalled();
+
+      await fill(await openDialog(root), 'other', 'Do something else', 1, 'none');
+      button(document.querySelector('form.new-agent') as HTMLElement, 'Create')?.click();
+      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledTimes(2));
+      expect(backend.startTask).not.toHaveBeenCalled();
+      expect(backend.startAgent).toHaveBeenCalledTimes(1);
+    });
+
+    it('maakt drie pogingen, start ze in de app en zet ze naast elkaar', async () => {
+      const { group, worktrees } = attemptGroup('fix', 3, [{ ahead: 0, stat: null }, { ahead: 0, stat: null }, { ahead: 0, stat: null }]);
+      const root = await render();
+
+      backend.worktrees.mockResolvedValue(listWith([worktree(), ...worktrees], group));
+      await fill(await openDialog(root), 'fix', 'Fix the parser', 3, 'app');
+      button(document.querySelector('form.new-agent') as HTMLElement, 'Create 3 agents')?.click();
+
+      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'fix', base: '', attempts: 3, task: 'Fix the parser' }));
+      await vi.waitFor(() => expect(backend.startTaskInApp).toHaveBeenCalledTimes(3));
+      expect(backend.startTaskInApp.mock.calls.map((call) => call[1])).toEqual(worktrees.map((attempt) => attempt.path));
+      expect(TestBed.inject(TerminalStore).terminals().map((terminal) => terminal.path)).toEqual(worktrees.map((attempt) => attempt.path));
+
+      // De groep is gekozen: rechts staan de pogingen naast elkaar.
+      await vi.waitFor(() => expect(texts(root, '.attempt__name')).toEqual(['fix-1', 'fix-2', 'fix-3']));
+      expect(root.querySelector('.notice')?.textContent).toContain('Started Claude Code in fix-1, fix-2 and fix-3, in the terminal panel.');
+    });
+
+    it('stopt bij de eerste poging waarin Claude Code niet start', async () => {
+      const { group, worktrees } = attemptGroup('fix', 2);
+      const root = await render();
+
+      backend.worktrees.mockResolvedValue(listWith([worktree(), ...worktrees], group));
+      backend.startTask.mockRejectedValueOnce(new AppError('claude_script', 'claude.cmd'));
+      await fill(await openDialog(root), 'fix', 'Fix the parser', 2, 'terminal');
+      button(document.querySelector('form.new-agent') as HTMLElement, 'Create 2 agents')?.click();
+
+      await vi.waitFor(() => expect(root.querySelector('app-error-banner')?.textContent).toContain('installed as a script'));
+      expect(backend.startTask).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('de groep pogingen', () => {
+    it('zet de pogingen onder hun opdracht in de lijst', async () => {
+      const { group, worktrees } = attemptGroup('fix', 3);
+
+      backend.worktrees.mockResolvedValue(listWith([worktree(), ...worktrees.slice(0, 1), agentWorktree('other'), ...worktrees.slice(1)], group));
+
+      const root = await render();
+
+      expect(texts(root, '.master-detail__list > .pick-list > li > .pick .worktree__name')).toEqual(['demo', 'fix', 'other']);
+      expect(texts(root, '.group__attempts .worktree__name')).toEqual(['fix-1', 'fix-2', 'fix-3']);
+      expect(texts(root, '.group .label')[0]).toBe('3 attempts');
+      expect(texts(root, '.group > .pick .worktree__meta')).toContain('Do fix');
+    });
+
+    it('vergelijkt de pogingen: commits, diffstat, looptijd, wachtrij, tests, rondes, review en smells', async () => {
+      const { group, worktrees } = attemptGroup('fix', 3, [
+        { ahead: 2, stat: { files: 3, added: 40, deleted: 12 }, lastActivity: new Date('2026-11-18T08:45:00Z') },
+        { ahead: 1, lastActivity: new Date('2026-11-18T09:05:00Z') },
+        { ahead: 0, stat: null, locked: true, lockReason: 'Claude Code, started by Git Client MX (pid 1, x)' },
+      ]);
+      const test = { command: 'npm test', passed: true, exitCode: 0, timedOut: false, output: '', durationMs: 63_000 };
+      const review = { summary: 'Small and focused.', findings: [{ severity: 'warning', file: 'a.ts', line: 1, message: 'x' }] };
+      const smells = [{ kind: SmellKind.SmellSkippedTest, pattern: 'it.skip', file: 'src/a.spec.ts', line: 12, text: "it.skip('parses', () => {" }];
+
+      backend.worktrees.mockResolvedValue(listWith([worktree(), ...worktrees], group));
+      backend.mergeQueue.mockResolvedValue(mergeQueueList([
+        queueItem('fix-1', { rounds: 2, test, review, smells }),
+        queueItem('fix-2', { state: QueueState.QueueFailed, rounds: 1, test: { ...test, passed: false, exitCode: 1 } }),
+      ], 'npm test'));
+
+      const root = await render();
+
+      groupButton(root).click();
+      await vi.waitFor(() => expect(root.querySelectorAll('.attempt')).toHaveLength(3));
+
+      const [first, second, third] = [...root.querySelectorAll('.attempt')].map((attempt) => texts(attempt, 'dd'));
+
+      expect(first).toEqual(['↑2', '3 files, +40 −12', '45 min', 'Ready to merge', 'Tests passed in 1 min 3 s', '2', '1 warning', '1 skipped test']);
+      expect(second).toEqual(['↑1', '1 file, +10 −2', '1 h 5 min', 'Failed', 'Tests failed (exit code 1)', '1', 'No review', 'None found']);
+      expect(third?.[0]).toBe('None yet');
+      expect(third?.[1]).toBe('No commits yet');
+      expect(third?.[2]).toMatch(/so far$/);
+      expect(third?.slice(3)).toEqual(['Not in the queue', 'Not tested: not in the merge queue', '–', 'No review yet', 'Not checked yet']);
+      expect(root.querySelector('.task__text')?.textContent).toBe('Do fix');
+      expect(texts(root, '.attempt__note')).toContain('Small and focused.');
+
+      const smell = [...root.querySelectorAll<HTMLElement>('.attempt dd')].find((dd) => dd.textContent?.trim() === '1 skipped test');
+
+      expect(smell?.classList).toContain('attempt__warning');
+      expect(smell?.title).toBe('Skipped test: src/a.spec.ts:12');
+    });
+
+    it('zet alle pogingen met commits in de wachtrij om ze te testen, zonder te mergen', async () => {
+      const { group, worktrees } = attemptGroup('fix', 3, [{}, {}, { ahead: 0, stat: null }]);
+
+      backend.worktrees.mockResolvedValue(listWith([worktree(), ...worktrees], group));
+      backend.mergeQueue.mockResolvedValue(mergeQueueList([queueItem('fix-1')]));
+
+      const root = await render();
+
+      groupButton(root).click();
+      await vi.waitFor(() => expect(button(root, 'Test all in the merge queue')?.disabled).toBe(false));
+      button(root, 'Test all in the merge queue')?.click();
+
+      // fix-1 staat er al in, fix-3 heeft geen commits: alleen fix-2.
+      await vi.waitFor(() => expect(backend.enqueueMerge).toHaveBeenCalledTimes(1));
+      expect(backend.enqueueMerge).toHaveBeenCalledWith(REPOSITORY.root, worktrees[1]?.path);
+      expect(backend.landMerge).not.toHaveBeenCalled();
+    });
+
+    it('springt van een poging naar zijn details en terug naar de vergelijking', async () => {
+      const { group, worktrees } = attemptGroup('fix', 2);
+
+      backend.worktrees.mockResolvedValue(listWith([worktree(), ...worktrees], group));
+
+      const root = await render();
+
+      groupButton(root).click();
+      await vi.waitFor(() => expect(root.querySelectorAll('.attempt')).toHaveLength(2));
+      button(root.querySelector('.compare') as HTMLElement, 'fix-2')?.click();
+
+      await vi.waitFor(() => expect(root.querySelector('app-worktree-details .header__title')?.textContent).toContain('fix-2'));
+      expect(root.querySelector('app-attempt-group')).toBeNull();
+      expect(texts(root, 'app-worktree-details .header__meta').join(' ')).toContain('Attempt 2 of the task fix');
+
+      button(root.querySelector('app-worktree-details') as HTMLElement, 'fix')?.click();
+      await vi.waitFor(() => expect(root.querySelectorAll('.attempt')).toHaveLength(2));
+    });
+  });
+
+  describe('Pick this one', () => {
+    async function pickFromGroup(root: HTMLElement, name: string): Promise<void> {
+
+      groupButton(root).click();
+
+      const attempt = await vi.waitFor(() => {
+        const section = root.querySelector<HTMLElement>(`.attempt[aria-label$=": ${name}"]`);
+
+        expect(button(section as HTMLElement, 'Pick this one')?.disabled).toBe(false);
+
+        return section as HTMLElement;
+      });
+
+      button(attempt, 'Pick this one')?.click();
+      await vi.waitFor(() => expect(document.querySelector('.confirm .dialog__title')?.textContent).toBe(`Pick ${name}?`));
+    }
+
+    it('zet de poging in de wachtrij en ruimt de andere op, na een bevestiging', async () => {
+      const { group, worktrees } = attemptGroup('fix', 3, [{}, {}, { changed: 2 }]);
+
+      backend.worktrees.mockResolvedValue(listWith([worktree(), ...worktrees], group));
+      backend.pickAttempt.mockResolvedValue(['fix-1', 'fix-3']);
+
+      const root = await render();
+
+      await pickFromGroup(root, 'fix-2');
+
+      const message = document.querySelector('.confirm .dialog__message')?.textContent ?? '';
+
+      expect(message).toContain('agent/fix-2 goes into the merge queue');
+      expect(message).toContain('The other attempts are removed: fix-1 and fix-3. Their branches are deleted; Undo brings them back.');
+      expect(message).toContain('fix-3 has 2 uncommitted files: its folder goes to the Recycle Bin.');
+
+      button(document.querySelector('.confirm') as HTMLElement, 'Pick this one')?.click();
+
+      await vi.waitFor(() => expect(backend.pickAttempt).toHaveBeenCalledWith(REPOSITORY.root, worktrees[1]?.path));
+      expect(backend.enqueueMerge).toHaveBeenCalledWith(REPOSITORY.root, worktrees[1]?.path);
+      expect(backend.enqueueMerge.mock.invocationCallOrder[0]).toBeLessThan(backend.pickAttempt.mock.invocationCallOrder[0]);
+      await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Picked fix-2. Removed fix-1 and fix-3; Undo brings their branches back.'));
+    });
+
+    it('verandert niets als je annuleert, of als de wachtrij de poging weigert', async () => {
+      const { group, worktrees } = attemptGroup('fix', 3);
+
+      backend.worktrees.mockResolvedValue(listWith([worktree(), ...worktrees], group));
+
+      const root = await render();
+
+      await pickFromGroup(root, 'fix-1');
+      button(document.querySelector('.confirm') as HTMLElement, 'Cancel')?.click();
+      await vi.waitFor(() => expect(document.querySelector('.confirm')).toBeNull());
+      expect(backend.enqueueMerge).not.toHaveBeenCalled();
+
+      backend.enqueueMerge.mockRejectedValueOnce(new AppError('nothing_to_merge', 'agent/fix-1'));
+      await pickFromGroup(root, 'fix-1');
+      button(document.querySelector('.confirm') as HTMLElement, 'Pick this one')?.click();
+      await vi.waitFor(() => expect(backend.enqueueMerge).toHaveBeenCalled());
+      await vi.waitFor(() => expect(root.querySelector('app-error-banner')).not.toBeNull());
+      expect(backend.pickAttempt).not.toHaveBeenCalled();
+    });
+
+    it('wacht tot de agents in de andere pogingen gestopt zijn, en kiest geen poging zonder commits', async () => {
+      const { group, worktrees } = attemptGroup('fix', 3, [{ locked: true }, {}, { ahead: 0, stat: null }]);
+
+      backend.worktrees.mockResolvedValue(listWith([worktree(), ...worktrees], group));
+
+      const root = await render();
+
+      groupButton(root).click();
+      await vi.waitFor(() => expect(root.querySelectorAll('.attempt')).toHaveLength(3));
+
+      const picks = [...root.querySelectorAll('.attempt')].map((attempt) => button(attempt, 'Pick this one'));
+
+      // fix-1 zelf kiezen mag: zijn agent mag doorwerken. De andere pas als fix-1 stopt.
+      expect(picks.map((pick) => pick?.disabled)).toEqual([false, true, true]);
+      expect(picks[1]?.title).toBe('An agent is still running in fix-1');
+      expect(picks[2]?.title).toBe('This attempt has no commits yet');
+    });
+
+    it('kan ook vanuit de details van een poging', async () => {
+      const { group, worktrees } = attemptGroup('fix', 2);
+
+      backend.worktrees.mockResolvedValue(listWith([worktree(), ...worktrees], group));
+
+      const root = await render();
+
+      // De eerste agent is vanzelf gekozen: fix-1.
+      await vi.waitFor(() => expect(button(root.querySelector('app-worktree-details') as HTMLElement, 'Pick this one…')?.disabled).toBe(false));
+      button(root.querySelector('app-worktree-details') as HTMLElement, 'Pick this one…')?.click();
+      await vi.waitFor(() => expect(document.querySelector('.confirm .dialog__title')?.textContent).toBe('Pick fix-1?'));
+    });
+  });
+});
+
+describe('new-agent-dialog', () => {
+  it('controleert de naam, met de pogingen erachter', () => {
+    expect(agentNameError('', 3)).toBeNull();
+    expect(agentNameError('fix_login-2', 3)).toBeNull();
+    expect(agentNameError('a'.repeat(64), 1)).toBeNull();
+    expect(agentNameError('a'.repeat(63), 3)).toBe('With 3 attempts the name gets "-3" at the end: keep it at most 62 characters.');
+    expect(agentNameError('-x', 1)).toContain('starting with a letter or digit');
+    expect(agentNameError('a/b', 2)).toContain('Use letters, digits');
+  });
+
+  it('controleert de opdracht zoals Go', () => {
+    expect(taskError('')).toBeNull();
+    expect(taskError('   ')).toBeNull();
+    expect(taskError('Fix "it" & test | 100%')).toBeNull();
+    expect(taskError('update')).toBe('Describe the task in more than one word.');
+    expect(taskError(' doctor\n')).toBe('Describe the task in more than one word.');
+    expect(taskError('word '.repeat(1201))).toBe('Keep the task at most 6000 characters.');
+  });
+});
+
+describe('attempt-text', () => {
+  const created = new Date('2026-11-18T08:00:00Z');
+  const now = new Date('2026-11-18T10:30:00Z');
+
+  it('schrijft hoe lang een poging liep', () => {
+    expect(attemptDuration(created, agentWorktree('a', { lastActivity: new Date('2026-11-18T08:00:12Z') }), now)).toBe('12 s');
+    expect(attemptDuration(created, agentWorktree('a', { lastActivity: new Date('2026-11-18T08:45:20Z') }), now)).toBe('45 min');
+    expect(attemptDuration(created, agentWorktree('a', { lastActivity: new Date('2026-11-18T10:00:00Z') }), now)).toBe('2 h');
+    expect(attemptDuration(created, agentWorktree('a', { lastActivity: new Date('2026-11-17T08:00:00Z') }), now)).toBe('No changes yet');
+    expect(attemptDuration(created, agentWorktree('a', { locked: true }), now)).toBe('2 h 30 min so far');
+  });
+
+  it('vat de diffstat, de tests en de review samen', () => {
+    expect(statText(null)).toBe('No commits yet');
+    expect(statText({ files: 1, added: 3, deleted: 0 })).toBe('1 file, +3 −0');
+    expect(attemptTests(null)).toBe('Not tested: not in the merge queue');
+    expect(attemptTests(queueItem('a', { state: QueueState.QueueWaiting, merge: '' }))).toBe('Not tested yet');
+    expect(attemptTests(queueItem('a'))).toBe('No test command');
+    expect(attemptReview(null)).toBe('No review yet');
+    expect(attemptReview(queueItem('a'))).toBe('No review');
+    expect(attemptReview(queueItem('a', { review: { summary: 'ok', findings: [] } }))).toBe('No findings');
+    expect(attemptSmells(null)).toBe('Not checked yet');
+    expect(attemptSmells(queueItem('a', { state: QueueState.QueueConflict, merge: '' }))).toBe('Not checked yet');
+    expect(attemptSmells(queueItem('a'))).toBe('None found');
+  });
+
+  it('neemt de eerste regel van een opdracht', () => {
+    expect(firstLine('Fix the parser\nand add a test')).toBe('Fix the parser');
+    expect(firstLine('')).toBe('');
+  });
+});

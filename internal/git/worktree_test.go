@@ -109,6 +109,11 @@ func TestDivergenceAndRangeFiles(t *testing.T) {
 		t.Errorf("RangeFiles = %+v, %v", files, err)
 	}
 
+	stat, err := r.RangeStat(ctx, dir, main, agent)
+	if err != nil || stat.Files != 2 || stat.Added < 2 {
+		t.Errorf("RangeStat = %+v, %v", stat, err)
+	}
+
 	diff, err := r.RangeDiff(ctx, dir, main, agent, "a.txt", "", DiffOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -119,6 +124,24 @@ func TestDivergenceAndRangeFiles(t *testing.T) {
 
 	if _, _, err := r.Divergence(ctx, dir, "main", agent); !errors.Is(err, ErrInvalidRevision) {
 		t.Errorf("een branchnaam in plaats van een hash: %v", err)
+	}
+}
+
+func TestParseNumstat(t *testing.T) {
+	// Een gewijzigd bestand, een binair bestand en een hernoeming met een regel erbij.
+	out := "3\t1\ta.txt\x00-\t-\tlogo.png\x001\t0\t\x00old name.txt\x00new\tname.txt\x00"
+
+	stat, err := parseNumstat([]byte(out))
+	want := DiffStat{Files: 3, Added: 4, Deleted: 1}
+	if err != nil || stat != want {
+		t.Errorf("parseNumstat = %+v, %v; want %+v", stat, err, want)
+	}
+
+	if _, err := parseNumstat([]byte("x\x00")); err == nil {
+		t.Error("een kapotte regel hoort een fout te geven")
+	}
+	if stat, err := parseNumstat(nil); err != nil || stat != (DiffStat{}) {
+		t.Errorf("leeg = %+v, %v", stat, err)
 	}
 }
 

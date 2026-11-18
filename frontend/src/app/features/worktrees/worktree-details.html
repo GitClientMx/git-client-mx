@@ -30,6 +30,18 @@
       <app-icon name="sparkles" [size]="14" />
       Open in Claude Desktop
     </button>
+    @if (w.group) {
+      <button
+        type="button"
+        class="button button--small"
+        [disabled]="!actions.canPick(w)"
+        [title]="actions.pickHint(w) || 'Keep this attempt: it goes into the merge queue, and the other attempts are removed'"
+        (click)="actions.pick(w)"
+      >
+        <app-icon name="check" [size]="14" />
+        Pick this one…
+      </button>
+    }
     @if (!w.current) {
       <button
         type="button"
@@ -57,6 +69,12 @@
       <app-worktree-state [worktree]="w" />
     </h2>
     <p class="header__meta mono selectable">{{ w.path }}</p>
+    @if (w.group) {
+      <p class="header__meta">
+        Attempt {{ w.attempt }} of the task
+        <button type="button" class="header__link" title="Compare the attempts side by side" (click)="store.selectGroup(w.group)">{{ w.group }}</button>
+      </p>
+    }
     <p class="header__meta">
       On <strong class="mono selectable">{{ w.branch || 'a detached HEAD' }}</strong>
       @if (!w.current && divergence(w); as text) {

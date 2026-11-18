@@ -45,6 +45,63 @@ func TestTestCommandPerRepository(t *testing.T) {
 	}
 }
 
+func TestAgentGroupsPerRepository(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	repo := filepath.Join(t.TempDir(), "Repo")
+	group := AgentGroup{
+		Name:     "fix",
+		Task:     "Fix \"the bug\"\nand test it",
+		Created:  time.Date(2026, 11, 18, 9, 0, 0, 0, time.UTC),
+		Branches: []string{"agent/fix-1", "agent/fix-2"},
+	}
+
+	if err := NewStore(path).SetAgentGroups(repo, []AgentGroup{group}); err != nil {
+		t.Fatal(err)
+	}
+	groups, err := NewStore(path).AgentGroups(repo + string(filepath.Separator))
+	if err != nil || len(groups) != 1 || groups[0].Task != group.Task || !groups[0].Created.Equal(group.Created) || len(groups[0].Branches) != 2 {
+		t.Errorf("AgentGroups na opnieuw openen = %+v, %v", groups, err)
+	}
+	if other, _ := NewStore(path).AgentGroups(filepath.Join(t.TempDir(), "Ander")); len(other) != 0 {
+		t.Errorf("AgentGroups van een andere repository = %+v", other)
+	}
+
+	if err := NewStore(path).SetAgentGroups(repo, nil); err != nil {
+		t.Fatal(err)
+	}
+	if groups, _ := NewStore(path).AgentGroups(repo); len(groups) != 0 {
+		t.Errorf("AgentGroups na leegmaken = %+v", groups)
+	}
+}
+
+func TestForgeKindPerHost(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	store := NewStore(path)
+
+	if kind, err := store.ForgeKind("git.example.com"); err != nil || kind != "" {
+		t.Fatalf("ForgeKind zonder instelling = %q, %v", kind, err)
+	}
+	if err := store.SetForgeKind("Git.Example.com:3000", "forgejo"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Blijft na opnieuw openen; de poort hoort bij de host, hoofdletters niet.
+	reopened := NewStore(path)
+	if kind, _ := reopened.ForgeKind("git.example.com:3000"); kind != "forgejo" {
+		t.Errorf("ForgeKind na opnieuw openen = %q", kind)
+	}
+	if kind, _ := reopened.ForgeKind("git.example.com"); kind != "" {
+		t.Errorf("ForgeKind zonder poort = %q", kind)
+	}
+
+	if err := reopened.SetForgeKind("git.example.com:3000", ""); err != nil {
+		t.Fatal(err)
+	}
+	if kind, _ := NewStore(path).ForgeKind("git.example.com:3000"); kind != "" {
+		t.Errorf("ForgeKind na leegmaken = %q", kind)
+	}
+}
+
 func TestRecentStartsEmpty(t *testing.T) {
 	store := NewStore(filepath.Join(t.TempDir(), "sub", "settings.json"))
 

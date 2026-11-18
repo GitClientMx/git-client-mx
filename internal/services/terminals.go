@@ -71,8 +71,9 @@ type PTY interface {
 	Close()
 }
 
-// PTYStarter start Claude Code in dir, in een pseudoconsole van cols bij rows.
-type PTYStarter func(dir string, cols, rows int) (PTY, error)
+// PTYStarter start Claude Code in dir, in een pseudoconsole van cols bij rows, met task als eerste
+// prompt (leeg: zonder). De opdracht gaat als los argument naar Claude Code, nooit via een shell.
+type PTYStarter func(dir, task string, cols, rows int) (PTY, error)
 
 // TerminalService houdt de terminals in de app bij: elk een Claude Code in een pseudoconsole.
 // De uitvoer gaat als EventTerminalOutput naar de frontend, die hem met xterm.js toont; wat de
@@ -188,14 +189,15 @@ func (s *TerminalService) Close(id string) error {
 	return nil
 }
 
-// startClaude start Claude Code in dir, in een nieuwe terminal met title als naam. Het
-// LaunchedAgent is voor de lock op de worktree: zijn Wait keert terug als Claude Code stopt.
-func (s *TerminalService) startClaude(dir, title string) (Terminal, LaunchedAgent, error) {
+// startClaude start Claude Code in dir, in een nieuwe terminal met title als naam, met task als
+// eerste prompt (leeg: zonder). Het LaunchedAgent is voor de lock op de worktree: zijn Wait keert
+// terug als Claude Code stopt.
+func (s *TerminalService) startClaude(dir, title, task string) (Terminal, LaunchedAgent, error) {
 	if s.start == nil {
 		return Terminal{}, LaunchedAgent{}, &Error{Code: CodeUnsupported, Detail: "terminals are only possible in the desktop app"}
 	}
 
-	pty, err := s.start(dir, defaultTerminalCols, defaultTerminalRows)
+	pty, err := s.start(dir, task, defaultTerminalCols, defaultTerminalRows)
 	if err != nil {
 		return Terminal{}, LaunchedAgent{}, err
 	}

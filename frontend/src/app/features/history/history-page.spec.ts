@@ -2,7 +2,7 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { TestBed } from '@angular/core/testing';
 
 import { RepositoryStore } from '../../core/state/repository-store';
-import { RefKind } from '../../core/wails/backend';
+import { CIState, RefKind } from '../../core/wails/backend';
 import { createFakeBackend, details, entry, FakeBackend, page, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { HistoryPage } from './history-page';
 
@@ -49,6 +49,31 @@ describe('HistoryPage', () => {
     expect(root.querySelector('.ref--current')?.textContent?.trim()).toBe('main');
     expect(root.querySelector('app-graph-cell svg circle')).not.toBeNull();
     expect(root.textContent).toContain('2 commits');
+  });
+
+  it('toont de CI-status bij commits en tags in beeld, en niets zonder status', async () => {
+    backend.log.mockResolvedValue(
+      page([
+        entry('aaaaaaa1', { subject: 'Nieuwste', refs: [{ name: 'v1.0', kind: RefKind.RefTag, current: false }] }),
+        entry('bbbbbbb2', { subject: 'Daarvoor' }),
+        entry('ccccccc3', { subject: 'Eerste' }),
+      ]),
+    );
+    backend.ciStatuses.mockResolvedValue({ aaaaaaa1: CIState.CIFailed, bbbbbbb2: CIState.CIRunning });
+
+    const root = await render();
+    const status = (hash: string): Element | null => root.querySelector(`[data-hash="${hash}"] app-ci-status`);
+
+    await vi.waitFor(() => expect(backend.ciStatuses).toHaveBeenCalledWith(REPOSITORY.root, ['aaaaaaa1', 'bbbbbbb2', 'ccccccc3']));
+    await vi.waitFor(() => expect(status('aaaaaaa1')?.getAttribute('aria-label')).toBe('CI failed'));
+
+    // Bij de tag, in dezelfde rij.
+    expect(root.querySelector('[data-hash="aaaaaaa1"] .ref--tag')).not.toBeNull();
+    expect(status('aaaaaaa1')?.classList).toContain('ci--failed');
+    expect(status('bbbbbbb2')?.getAttribute('title')).toBe('CI running');
+    expect(status('ccccccc3')).toBeNull();
+    // Neutrale woorden: geen naam van een forge.
+    expect(root.textContent).not.toMatch(/GitHub|GitLab|Forgejo|Gitea|Bitbucket|Azure/);
   });
 
   it('houdt de details onderaan in beeld, hoe ver de lijst ook omlaag gaat', async () => {

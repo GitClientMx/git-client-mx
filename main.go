@@ -8,6 +8,7 @@ package main
 import (
 	"context"
 	"embed"
+	"errors"
 	"io"
 	"log"
 	"log/slog"
@@ -75,10 +76,13 @@ func (n *eventNotifier) Emit(name string, data any) {
 // in een terminal, of als sessie in Claude Desktop.
 type terminal struct{}
 
-func (terminal) Launch(dir string) (services.LaunchedAgent, error) {
-	claude, err := desktop.OpenTerminal(dir)
+func (terminal) Launch(dir, task string) (services.LaunchedAgent, error) {
+	claude, err := desktop.OpenTerminal(dir, task)
+	if err != nil {
+		return services.LaunchedAgent{}, claudeError(err)
+	}
 
-	return services.LaunchedAgent{PID: claude.PID, Started: claude.Started, Wait: claude.Wait}, err
+	return services.LaunchedAgent{PID: claude.PID, Started: claude.Started, Wait: claude.Wait}, nil
 }
 
 func (terminal) Running(pid int, started time.Time) bool {
@@ -90,13 +94,23 @@ func (terminal) OpenDesktop(dir string) error {
 }
 
 // startPseudoConsole start Claude Code voor het terminalpaneel van de app (services.PTYStarter).
-func startPseudoConsole(dir string, cols, rows int) (services.PTY, error) {
-	console, err := desktop.StartClaudeInPseudoConsole(dir, cols, rows)
+func startPseudoConsole(dir, task string, cols, rows int) (services.PTY, error) {
+	console, err := desktop.StartClaudeInPseudoConsole(dir, task, cols, rows)
 	if err != nil {
-		return nil, err
+		return nil, claudeError(err)
 	}
 
 	return console, nil
+}
+
+// claudeError maakt van desktop.ErrClaudeScript de foutcode voor de frontend; de rest blijft zoals
+// hij is (services.launchError kijkt er verder naar).
+func claudeError(err error) error {
+	if errors.Is(err, desktop.ErrClaudeScript) {
+		return &services.Error{Code: services.CodeClaudeScript, Detail: err.Error()}
+	}
+
+	return err
 }
 
 func main() {
@@ -146,6 +160,8 @@ func main() {
 	// De terminals onderin het venster, met een Claude Code die de app zelf draait.
 	terminals := services.NewTerminalService(pseudoConsoles, notifier)
 	worktrees := services.NewWorktreeService(workspace, trash.Move, launcher, terminals, statuses)
+	// De groepen pogingen van Best-of-N staan in de instellingen, per repository.
+	services.KeepGroupsIn(worktrees, store)
 
 	// Dezelfde services voor de GUI en het MCP-endpoint: dezelfde validatie, en de log-sessies en
 	// het slot per repository gedeeld.
@@ -203,6 +219,15 @@ func main() {
 	options.Services.Queue = services.NewAgentQueue(queue)
 	endpoint := mcp.NewEndpoint(options)
 
+	// De CI-status in Historie, van de forge achter de remote. Het token komt stil uit de
+	// credential helpers van git, alleen voor een HTTPS-remote; zonder token werkt een publieke
+	// repository ook.
+	forges := services.NewForgeService(workspace, services.ForgeOptions{
+		Memory:    store,
+		Token:     runner.StoredCredential,
+		UserAgent: "git-client-mx/" + appVersion,
+	})
+
 	// De installer van een update kan de bestanden pas vervangen als de app dicht is.
 	var app *application.App
 	autostart := newAutostartService()
@@ -233,6 +258,7 @@ func main() {
 			application.NewService(worktrees),
 			application.NewService(terminals),
 			application.NewService(queue),
+			application.NewService(forges),
 			application.NewService(mcp.NewEndpointService(endpoint)),
 			application.NewService(helper),
 			application.NewService(updates),

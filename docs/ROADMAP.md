@@ -26,12 +26,12 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 18 | Blame met de vraag: waarom een agent een regel schreef | Klaar (18 nov. 2026); meepushen nog niet |
 | 19 | Botsingen tussen agents voorkomen, op ongecommit werk | Klaar (18 nov. 2026) |
 | 20 | Lokale merge-wachtrij voor agents | Klaar (18 nov. 2026) |
-| 21 | Agent-smells in de merge-wachtrij | Idee (18 nov. 2026) |
+| 21 | Agent-smells in de merge-wachtrij | Klaar (18 nov. 2026); agents lezen ze via 22 |
 | 22 | De wachtrij laat de agent zijn fout herstellen | Klaar (18 nov. 2026); vanzelf sturen nog open |
-| 23 | Best-of-N: één taak, meerdere agents | Idee (18 nov. 2026) |
+| 23 | Best-of-N: één taak, meerdere agents | Klaar (18 nov. 2026) |
 | 24 | Merge-dossier per agent-branch | Idee (18 nov. 2026) |
 | 25 | Grenzen voor agents per repository | Idee (18 nov. 2026) |
-| 26 | De forge in de app: CI-status, pull/merge requests en releases, herkend aan de remote | Idee (18 nov. 2026) |
+| 26 | De forge in de app: CI-status, pull/merge requests en releases, herkend aan de remote | Fase 1 klaar (18 nov. 2026): herkennen en CI-status in Historie; PR/MR en **Release…** open |
 
 ## Sluit aan op waar je vastloopt
 
@@ -266,6 +266,31 @@ ze. Ook voor agents: een nieuwe leestool voor de wachtrij (MCP heeft er nog geen
 de `instructions` vragen agents dit niet te doen. Eerste stap: een tabel met patronen per taal in
 `internal/services`, met een test per patroon.
 
+Klaar (18 nov. 2026), zonder de leestool voor agents:
+- De patronen staan in `internal/services/queue_smells.go`, per taal aan de extensie, met een
+  tabeltest per patroon, ook voor wat níét mag tellen (`t.Skipped()`, `pytest.mark.skipif`, een
+  `catch` met inhoud). Ze kijken naar `base..trial`, dus alleen naar wat de agent binnenbrengt:
+  wat main intussen zelf deed, telt niet. `vendor/`, `node_modules/` en `*.min.js` slaat de app
+  over.
+- Erbij gekomen: `xdescribe`, `xtest`, `markTestIncomplete`, `pytest.mark.skip`,
+  `unittest.skip`, `skipTest`, `@ts-nocheck`, `# noqa`, `except: pass` en een catch die de agent
+  leegmaakte (alleen de body weg). Een testbestand dat zo hernoemd is dat het geen test meer is
+  (`a_test.go` naar `a_test.go.bak`), telt als verwijderd. In een baseline telt elke nieuwe fout,
+  en een `count` die omhooggaat.
+- Een lager PHPStan-level is `level: 8` weg en `level: 5` erbij in `phpstan.neon(.dist)`; nieuwe
+  `ignoreErrors`-regels en de sleutel `excludePaths` tellen ook, losse paden onder een bestaande
+  `excludePaths` niet (daarvoor moet je de neon lezen). In `phpunit.xml(.dist)` telt `<exclude>`.
+  Bij `eslint.config.*`, `.eslintrc*` en `.golangci.*` telt elke wijziging, één keer per bestand.
+  Een snapshot telt als er regels af gingen; alleen regels erbij is een nieuwe test.
+- Een eigen veld `Smells []QueueSmell` op `QueueItem`, niet de bevindingen van de review: die zijn
+  een oordeel van Claude met een zwaarte, dit zijn vaste treffers met een soort (`kind`). De
+  frontend maakt van de soort de tekst, de vraag bij **Merge** telt ze per soort, en 22 en de
+  leestool kunnen op de soort werken.
+- Via 22 (18 nov. 2026): de MCP-leestool `get_queue_feedback` geeft agents de smells van hun
+  branch, en de `instructions` vragen ze geen tests over te slaan of meldingen te onderdrukken.
+- Nog niet: een kleiner aantal testfuncties (verschuivende en hernoemde tests maken dat
+  onbetrouwbaar zonder de code te parsen), en een oordeel van Claude over de smells in zijn review.
+
 ### 22. De wachtrij laat de agent zijn fout herstellen
 
 Nu leest de gebruiker de uitvoer van een gefaalde test en geeft hij die door. Bij een gefaalde
@@ -278,12 +303,13 @@ test, een conflict of een bevinding (ook van 21) komt op de kaart **Send to agen
 
 Klaar (18 nov. 2026):
 - De opdracht (`queue_feedback.go`): het testcommando met de exitcode en het eind van de
-  uitvoer (hoogstens 100 regels en 8 KB, zonder kleurcodes en voortgangsbalken), of de bestanden
-  met een conflict, of de fouten en waarschuwingen van de review (`bestand:regel`). Erachter de
-  vraag het te herstellen zonder tests over te slaan of meldingen te onderdrukken, te committen en
-  `report_status done` te melden. Elke soort bevinding is een functie in `feedbackParts`; de
-  agent-smells van 21 komen er zo bij. Elk item in de rij heeft de opdracht als `feedback`; een
-  test die niet eens kon starten of een git-fout geeft er geen, want dat ligt niet aan de branch.
+  uitvoer (hoogstens 100 regels en 8 KB, zonder kleurcodes en voortgangsbalken), de bestanden met
+  een conflict, de agent-smells van 21 (soort, plek, patroon en regel) en de fouten en
+  waarschuwingen van de review (`bestand:regel`). Erachter de vraag het te herstellen zonder tests
+  over te slaan of meldingen te onderdrukken, te committen en `report_status done` te melden. Elke
+  soort bevinding is een functie in `feedbackParts`. Elk item in de rij heeft de opdracht als
+  `feedback`, ook een dat klaar is maar smells of bevindingen heeft; een test die niet eens kon
+  starten of een git-fout geeft er geen, want dat ligt niet aan de branch.
 - In de app (`TerminalService.submit`): bracketed paste met `\r` als regeleinde, zoals xterm.js
   plakt, en daarna Enter. Uitgezocht met een echte Claude Code 2.1.327 in de pseudoconsole van de
   app (zie ONTWIKKELEN.md): dat werkt, ook met 120 regels, en terwijl Claude Code nog werkt komt
@@ -312,6 +338,31 @@ krijgt een veld voor de opdracht (Claude Code start ermee) en een aantal poginge
 testuitslag en review (via de proef-merge van de wachtrij, zonder te mergen), agent-smells (21),
 en hoe lang elke poging duurde en hoeveel testrondes hij nodig had. Kies je er een, dan gaat die door de wachtrij en gaan de andere naar de
 prullenbak, met Undo.
+
+Klaar (18 nov. 2026):
+- **New agent…** is een eigen dialoog: naam, opdracht (meerdere regels, optioneel), 1 tot 3
+  pogingen, en waar Claude Code start (terminalvenster, in de app, of niet). `CreateAgents` maakt
+  `agent/<naam>-1` tot en met `-N` alles-of-niets: bestaat er een naam al, dan komt er geen.
+- De opdracht gaat als los argument naar Claude Code (`claude -- <opdracht>`), via
+  `CreateProcess` en zonder shell; `--` houdt een opdracht die met `-` begint uit de opties. Een
+  npm-shim (`claude.cmd`) herleidt de app naar `node` met het script van Claude Code, want
+  `cmd.exe` leest `&`, `|`, `%`, `^` en regeleinden in een argument als commando. Lukt dat niet,
+  dan weigert hij (`claude_script`). Eén woord weigert de app ook: Claude Code leest `update` of
+  `doctor` als eigen commando, ook na `--`. Getest met echte processen (`TestTaskReachesClaudeUnchanged`).
+- De groep staat in de instellingen van de app (`agentGroups`, per repository): naam, opdracht,
+  begintijd en de mappen en branches van de pogingen. Niet alleen aan de naam, want dan lijkt elke
+  `iets-1` een poging en zijn de opdracht en de begintijd weg; niet in de repository, want dan kan
+  een agent zijn groep aanpassen. Een groep zonder worktrees vergeet de app vanzelf.
+- De cockpit zet de pogingen onder hun opdracht; de opdracht kiezen toont ze naast elkaar:
+  commits, diffstat, looptijd (begin van de groep tot de laatste wijziging, of tot nu als er een
+  agent draait), staat in de wachtrij, tests, testrondes (`QueueItem.Rounds`), review en de
+  agent-smells van 21 (per soort, met de plekken in de tooltip). **Test all in the merge queue**
+  zet ze allemaal in de rij, zonder te mergen.
+- **Pick this one**: na een bevestiging in de wachtrij, en de andere pogingen weg zoals Remove met
+  hun branch (Undo per branch; ongecommit werk naar de prullenbak). Draait er in een andere poging
+  nog een agent, of is die als tab open, dan verandert er niets.
+- De testrondes staan, net als de wachtrij, alleen in het geheugen: na een herstart begint de
+  telling opnieuw.
 
 ### 24. Merge-dossier per agent-branch
 
@@ -368,3 +419,22 @@ Aanmelden per host: eerst het token dat de Git Credential Manager al voor die ho
 niets extra hoeft te doen. Bij een SSH-remote is dat er niet; dan een eigen token per host,
 versleuteld met DPAPI zoals de andere sleutels. Uitzoeken: welke rechten die tokens per forge
 hebben, en welke adapter het eerst komt. Het ontwerp gaat van geen enkele forge uit.
+
+Fase 1 is klaar (18 nov. 2026): herkennen en de CI-status in Historie.
+- `internal/forge` parset de remote in elke vorm (ook GitLab-subgroepen), herkent de bekende hosts
+  meteen en vraagt een eigen server één keer; het antwoord staat per host onder `forges` in
+  `settings.json`. Een server die niet antwoordt, vraagt hij pas na tien minuten opnieuw.
+- Een adapter-interface met alleen `CIStatus`, voor GitHub (checks en combined status), GitLab
+  (de nieuwste pipeline per ref, zodat een gefaalde tag-pipeline ook rood is als de branch
+  slaagde) en Forgejo/Gitea (combined status). Bitbucket en Azure DevOps geven `ErrUnsupported`.
+- Het token komt stil uit `git credential fill` (zie `StoredCredential`), alleen bij een
+  HTTPS-remote en alleen over https; weigert de forge het, dan gaat het zonder verder.
+- Historie toont geslaagd, gefaald of bezig bij de commits in beeld, alleen voor commits die al op
+  een remote staan, met een cache in de backend. Fouten, geen toegang en rate limits blijven stil.
+
+Nog open:
+- **Pull of merge request vanuit de cockpit** en **Release…** (fasen 2 en 3).
+- In Instellingen de forge per host zelf kiezen, en eigen tokens per host (voor een SSH-remote,
+  en voor de 60 verzoeken per uur die GitHub zonder token geeft).
+- Een klik op de status die de CI-pagina in de browser opent; Bitbucket Pipelines en Azure
+  Pipelines.

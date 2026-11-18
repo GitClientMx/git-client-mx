@@ -121,11 +121,27 @@ func TestGetQueueFeedback(t *testing.T) {
 	if err := queue.SetTestCommand(ctx, r.dir, "exit 0"); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(filepath.Join(x, "sub"), "passed the merge queue")
+	if text := waitFor(filepath.Join(x, "sub"), "passed the merge queue"); !strings.Contains(text, "nothing for you to fix") {
+		t.Errorf("x na de reparatie: %s", text)
+	}
 
 	// Een andere worktree staat er niet in.
 	if text := feedback(y); !strings.Contains(text, "not in the merge queue") {
 		t.Errorf("y: %s", text)
+	}
+
+	// Geslaagd, maar met een overgeslagen test (roadmap 21): de agent hoort het, en mag kiezen.
+	if err := os.WriteFile(filepath.Join(y, "y_test.go"), []byte("package y\n\nfunc TestY(t *testing.T) {\n\tt.Skip(\"later\")\n}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gitIn(y, "add", "y_test.go")
+	gitIn(y, "commit", "--quiet", "-m", "y")
+	r.ok("report_status", `{"worktree":`+quoted(y)+`,"state":"done"}`)
+	text = waitFor(y, "passed the merge queue")
+	for _, want := range []string{"The queue did find something", "- y_test.go:4, skipped test: t.Skip(\"later\")"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("y met een smell mist %q:\n%s", want, text)
+		}
 	}
 
 	for name, args := range map[string]string{

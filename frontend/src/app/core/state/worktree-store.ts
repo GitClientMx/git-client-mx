@@ -1,7 +1,8 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, CommitFile, FileDiff, Terminal, WorktreeInfo, WorktreeList } from '../wails/backend';
+import { Backend, CommitFile, FileDiff, Terminal, WorktreeGroup, WorktreeInfo, WorktreeList } from '../wails/backend';
+import { listText } from '../../shared/format';
 import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { RepositoryStore } from './repository-store';
 import { Latest } from './latest';
@@ -31,6 +32,7 @@ export class WorktreeStore {
   private readonly loadedAtState = signal(new Date());
   private readonly errorState = signal<AppError | null>(null);
   private readonly selectedPath = signal<string | null>(null);
+  private readonly selectedGroupName = signal<string | null>(null);
   private readonly filesState = signal<CommitFile[] | null>(null);
   private readonly filesErrorState = signal<AppError | null>(null);
   private readonly selectedFileState = signal<CommitFile | null>(null);
@@ -62,6 +64,10 @@ export class WorktreeStore {
   /** Of er worktrees zijn waarvan de map weg is. */
   readonly prunable = computed(() => this.worktrees().some((worktree) => worktree.prunable));
   readonly selected = computed(() => this.worktrees().find((worktree) => worktree.path === this.selectedPath()) ?? null);
+  /** De opdrachten met meer pogingen (Best-of-N), de oudste eerst. */
+  readonly groups = computed(() => this.listState()?.groups ?? []);
+  /** De gekozen groep pogingen: rechts staat dan de vergelijking, in plaats van één worktree. */
+  readonly selectedGroup = computed(() => this.groups().find((group) => group.name === this.selectedGroupName()) ?? null);
   readonly files = this.filesState.asReadonly();
   readonly filesError = this.filesErrorState.asReadonly();
   readonly selectedFile = this.selectedFileState.asReadonly();
@@ -199,6 +205,10 @@ export class WorktreeStore {
    */
   select(path: string | null, keepFile: string | null = null): void {
 
+    if (path !== null) {
+      this.selectedGroupName.set(null);
+    }
+
     const root = this.root();
     const isCurrent = this.detailRequest.next();
     const worktree = this.worktrees().find((item) => item.path === path) ?? null;
@@ -236,6 +246,27 @@ export class WorktreeStore {
         }
       },
     );
+  }
+
+  /** Kiest een groep pogingen: rechts komt de vergelijking, en geen worktree is meer gekozen. */
+  selectGroup(name: string): void {
+
+    this.select(null);
+    this.selectedGroupName.set(name);
+  }
+
+  /** De pogingen van `group` die er nog zijn, op volgorde. */
+  attemptsOf(group: WorktreeGroup): WorktreeInfo[] {
+
+    return group.paths
+      .map((path) => this.worktrees().find((worktree) => worktree.path === path))
+      .filter((worktree) => worktree !== undefined);
+  }
+
+  /** De groep waar `worktree` een poging van is, of `null`. */
+  groupOf(worktree: WorktreeInfo): WorktreeGroup | null {
+
+    return worktree.group === '' ? null : (this.groups().find((group) => group.name === worktree.group) ?? null);
   }
 
   /** Kiest een bestand van de gekozen worktree en laadt de diff. */
@@ -290,6 +321,89 @@ export class WorktreeStore {
     }
 
     return path;
+  }
+
+  /**
+   * Maakt de agent-worktrees voor een opdracht vanaf de branch van de tab: één, of met meer
+   * `attempts` de worktrees `<name>-1` tot en met `-N` als groep. Kiest daarna de worktree, of de
+   * groep met de vergelijking.
+   *
+   * @returns de paden op volgorde, of `null` als het mislukte (de reden staat in `actionError`).
+   */
+  async createAgents(name: string, task: string, attempts: number): Promise<string[] | null> {
+
+    let paths: string[] | null = null;
+
+    await this.act(async (root) => {
+      paths = await this.backend.createAgents(root, { name, base: '', attempts, task });
+    });
+
+    if (paths === null) {
+      return null;
+    }
+
+    const created: string[] = paths;
+
+    if (attempts === 1) {
+      this.select(created[0] ?? null);
+      this.noticeState.set(`Created ${name} on agent/${name}.`);
+    } else {
+      this.selectGroup(name);
+      this.noticeState.set(`Created ${name}-1 to ${name}-${attempts}, on agent/${name}-1 to agent/${name}-${attempts}.`);
+    }
+
+    return created;
+  }
+
+  /**
+   * Start Claude Code in elk van `worktrees`, met `task` als eerste prompt (leeg: zonder): in een
+   * eigen terminal, of met `inApp` in het terminalpaneel. Stopt bij de eerste fout.
+   *
+   * @returns de terminals in de app die startten, ook als een latere niet startte.
+   */
+  async startAgents(worktrees: WorktreeInfo[], task: string, inApp: boolean): Promise<Terminal[]> {
+
+    const started: Terminal[] = [];
+    const names: string[] = [];
+    const ok = await this.act(async (root) => {
+      for (const worktree of worktrees) {
+        if (inApp) {
+          started.push(await (task === '' ? this.backend.startAgentInApp(root, worktree.path) : this.backend.startTaskInApp(root, worktree.path, task)));
+        } else {
+          await (task === '' ? this.backend.startAgent(root, worktree.path) : this.backend.startTask(root, worktree.path, task));
+        }
+
+        names.push(worktree.name);
+      }
+    }, false);
+
+    if (ok && names.length > 0) {
+      this.noticeState.set(`Started Claude Code in ${listText(names)}${inApp ? ', in the terminal panel' : ''}.`);
+    }
+
+    return started;
+  }
+
+  /**
+   * Kiest een poging: de andere pogingen van zijn groep gaan weg, met hun branch (terug te halen
+   * met Undo) en ongecommit werk naar de prullenbak. De gekozen poging blijft gekozen.
+   */
+  async pickAttempt(worktree: WorktreeInfo): Promise<boolean> {
+
+    let removed: string[] = [];
+    const ok = await this.act(async (root) => {
+      removed = await this.backend.pickAttempt(root, worktree.path);
+    });
+
+    if (ok) {
+      this.select(worktree.path);
+
+      const others = removed.length === 0 ? '' : ` Removed ${listText(removed)}; Undo brings their branches back.`;
+
+      this.noticeState.set(`Picked ${worktree.name}.${others}`);
+    }
+
+    return ok;
   }
 
   /**
@@ -415,6 +529,16 @@ export class WorktreeStore {
    */
   private keepSelection(worktrees: WorktreeInfo[]): void {
 
+    const group = this.selectedGroupName();
+
+    if (group !== null) {
+      if (this.groups().some((item) => item.name === group)) {
+        return;
+      }
+
+      this.selectedGroupName.set(null);
+    }
+
     const current = worktrees.find((worktree) => worktree.path === this.selectedPath());
 
     if (current === undefined) {
@@ -439,5 +563,6 @@ export class WorktreeStore {
     this.action.clear();
     this.noticeState.set(null);
     this.select(null);
+    this.selectedGroupName.set(null);
   }
 }

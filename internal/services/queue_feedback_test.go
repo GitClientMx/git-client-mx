@@ -114,6 +114,45 @@ func TestFeedbackPromptForConflictsAndFindings(t *testing.T) {
 	}
 }
 
+func TestFeedbackPromptForSmells(t *testing.T) {
+	smells := []QueueSmell{
+		{Kind: SmellSkippedTest, Pattern: "it.skip", File: "src/app.spec.ts", Line: 12, Text: "it.skip('works', () => {"},
+		{Kind: SmellRemovedTest, File: "internal/sync_test.go"},
+		{Kind: SmellLoosenedConfig, Pattern: "level 8 → 5", File: "phpstan.neon", Line: 2, Text: "    level: 5"},
+		{Kind: SmellLintConfig, Pattern: "+0 −1", File: ".golangci.yml"},
+	}
+	review := &QueueReview{Summary: "Hm", Findings: []QueueFinding{{Severity: "warning", Message: "a skipped test"}}}
+	test := &QueueTest{Command: "npm test", ExitCode: 1, Output: "FAIL"}
+
+	// Ook zonder gefaalde test: de kaart is klaar, maar de agent kan het terugdraaien.
+	prompt := feedbackPrompt(QueueItem{Branch: "agent/one", State: QueueReady, Smells: smells}, "main", "")
+	want := "Your branch may lower the bar to get past the checks:\n" +
+		"- src/app.spec.ts:12, skipped test: it.skip('works', () => {\n" +
+		"- internal/sync_test.go, removed test file\n" +
+		"- phpstan.neon:2, loosened config (level 8 → 5): level: 5\n" +
+		"- .golangci.yml, changed lint config (+0 −1)\n" +
+		"Undo these and fix the cause instead. If one is really needed, say why in your commit message."
+	if !strings.Contains(prompt, want) {
+		t.Errorf("smells:\n%s", prompt)
+	}
+
+	// De volgorde: eerst de tests, dan de smells, dan de review.
+	prompt = feedbackPrompt(QueueItem{Branch: "agent/one", State: QueueFailed, Test: test, Smells: smells, Review: review}, "main", "")
+	tests, lowered, reviewed := strings.Index(prompt, "The tests failed"), strings.Index(prompt, "lower the bar"), strings.Index(prompt, "Claude reviewed")
+	if tests < 0 || lowered < tests || reviewed < lowered {
+		t.Errorf("volgorde %d, %d, %d:\n%s", tests, lowered, reviewed, prompt)
+	}
+
+	// Veel smells: de rest als getal.
+	many := make([]QueueSmell, maxFeedbackFindings+2)
+	for i := range many {
+		many[i] = QueueSmell{Kind: SmellSuppressed, Pattern: "//nolint", File: fmt.Sprintf("f%d.go", i), Line: 1, Text: "x() //nolint"}
+	}
+	if prompt := feedbackPrompt(QueueItem{Branch: "b", State: QueueReady, Smells: many}, "main", ""); !strings.Contains(prompt, "- and 2 more\n") {
+		t.Errorf("veel smells:\n%s", prompt)
+	}
+}
+
 func TestNoFeedbackWithoutSomethingToFix(t *testing.T) {
 	info := &QueueReview{Summary: "Fine", Findings: []QueueFinding{{Severity: "info", Message: "ok"}}}
 	for name, item := range map[string]QueueItem{
@@ -163,6 +202,8 @@ func TestMergeQueueFeedbackForTheAgent(t *testing.T) {
 	q.commitIn(one, "a.txt", "one\n")
 	q.commit("a.txt", "main\n")
 	q.commitIn(two, "c.txt", "c\n")
+	// Een overgeslagen test: een smell (roadmap 21), die ook in de opdracht hoort.
+	q.commitIn(two, "c_test.go", "package c\n\nfunc TestC(t *testing.T) {\n\tt.Skip(\"later\")\n}\n")
 
 	if err := q.queue.SetTestCommand(ctx, q.root, "echo broken && exit 3"); err != nil {
 		t.Fatal(err)
@@ -181,7 +222,8 @@ func TestMergeQueueFeedbackForTheAgent(t *testing.T) {
 	if got := itemOf(t, list, "one").Feedback; !strings.Contains(got, "Your branch conflicts with "+base+" in these files:\n- a.txt") {
 		t.Errorf("one.Feedback = %q", got)
 	}
-	if got := itemOf(t, list, "two").Feedback; !strings.Contains(got, "(exit code 3)") || !strings.Contains(got, "broken") {
+	if got := itemOf(t, list, "two").Feedback; !strings.Contains(got, "(exit code 3)") || !strings.Contains(got, "broken") ||
+		!strings.Contains(got, "\n- c_test.go:4, skipped test: t.Skip(\"later\")\n") {
 		t.Errorf("two.Feedback = %q", got)
 	}
 
@@ -215,13 +257,22 @@ func TestMergeQueueFeedbackForTheAgent(t *testing.T) {
 	_, err = q.queue.SendFeedback(ctx, q.root, three)
 	assertCode(t, err, CodeNotFound)
 
-	// Gerepareerd: dan is er niets meer te sturen.
+	// De tests slagen: klaar, maar de overgeslagen test staat er nog in.
 	if err := q.queue.SetTestCommand(ctx, q.root, "exit 0"); err != nil {
 		t.Fatal(err)
 	}
 	list = q.waitFor("klaar na de reparatie", itemState("two", QueueReady))
-	if got := itemOf(t, list, "two").Feedback; got != "" {
-		t.Errorf("Feedback na de reparatie = %q", got)
+	if got := itemOf(t, list, "two").Feedback; strings.Contains(got, "tests failed") || !strings.Contains(got, "c_test.go:4, skipped test") {
+		t.Errorf("Feedback met alleen de smell = %q", got)
+	}
+
+	// De agent haalt de t.Skip weg: een nieuwe ronde, en niets meer te sturen.
+	q.commitIn(two, "c_test.go", "package c\n")
+	list = q.waitFor("klaar zonder smell", func(l MergeQueueList) bool {
+		return itemState("two", QueueReady)(l) && itemOf(t, l, "two").Feedback == ""
+	})
+	if got := itemOf(t, list, "two"); len(got.Smells) != 0 {
+		t.Errorf("Smells na het weghalen = %+v", got.Smells)
 	}
 	_, err = q.queue.SendFeedback(ctx, q.root, two)
 	assertCode(t, err, CodeNoQueueFeedback)

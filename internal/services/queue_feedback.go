@@ -32,12 +32,13 @@ const (
 )
 
 // feedbackPart is één soort probleem in de opdracht: een stuk tekst, of leeg als het er niet is.
-// base is de branch waarin gemerged wordt. Een nieuwe soort bevinding, zoals de agent-smells van
-// roadmap 21, is een functie erbij in feedbackParts.
+// base is de branch waarin gemerged wordt. Een nieuwe soort bevinding is een functie erbij in
+// feedbackParts.
 type feedbackPart func(item QueueItem, base string) string
 
-// feedbackParts in de volgorde waarin ze in de opdracht staan: eerst wat de merge tegenhoudt.
-var feedbackParts = []feedbackPart{conflictFeedback, testFeedback, reviewFeedback}
+// feedbackParts in de volgorde waarin ze in de opdracht staan: eerst wat de merge tegenhoudt, dan
+// de vaste treffers van de smells, en als laatste het oordeel van de review.
+var feedbackParts = []feedbackPart{conflictFeedback, testFeedback, smellFeedback, reviewFeedback}
 
 // feedbackPrompt is de opdracht voor de agent van item: wat de wachtrij vond, met de vraag het te
 // herstellen. Leeg als er niets te herstellen is, zoals zolang het item wacht of test. id is een
@@ -118,6 +119,55 @@ func testFeedback(item QueueItem, base string) string {
 	}
 	fence := codeFence(output)
 	b.WriteString(fence + "\n" + output + "\n" + fence)
+
+	return b.String()
+}
+
+// smellNames zijn de soorten smells in de opdracht, met dezelfde woorden als de kaart
+// (merge-queue-text.ts).
+var smellNames = map[SmellKind]string{
+	SmellSkippedTest:    "skipped test",
+	SmellRemovedTest:    "removed test file",
+	SmellSuppressed:     "suppressed warning",
+	SmellEmptyCatch:     "swallowed error",
+	SmellBaseline:       "baseline entry",
+	SmellLoosenedConfig: "loosened config",
+	SmellLintConfig:     "changed lint config",
+	SmellSnapshot:       "updated snapshot",
+}
+
+// smellFeedback noemt de plekken waar de agent de lat lager lijkt te leggen (roadmap 21), in de
+// volgorde van de backend: wat het meest zegt, eerst. Per plek de soort, het patroon als dat niet
+// al in de regel staat (zoals "level 8 → 5"), en de regel zelf.
+func smellFeedback(item QueueItem, _ string) string {
+	if len(item.Smells) == 0 {
+		return ""
+	}
+
+	var b strings.Builder
+	b.WriteString("Your branch may lower the bar to get past the checks:\n")
+	writeList(&b, item.Smells, maxFeedbackFindings, func(smell QueueSmell) string {
+		name, ok := smellNames[smell.Kind]
+		if !ok {
+			name = "other sign"
+		}
+		line := literalLine(smell.File, 300)
+		if smell.Line > 0 {
+			line += fmt.Sprintf(":%d", smell.Line)
+		}
+		line += ", " + name
+
+		text := strings.TrimSpace(literalLine(smell.Text, maxFeedbackMessage))
+		if pattern := oneLine(smell.Pattern, 100); pattern != "" && !strings.Contains(text, pattern) {
+			line += " (" + pattern + ")"
+		}
+		if text != "" {
+			line += ": " + text
+		}
+
+		return line
+	})
+	b.WriteString("Undo these and fix the cause instead. If one is really needed, say why in your commit message.")
 
 	return b.String()
 }

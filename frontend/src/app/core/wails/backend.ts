@@ -24,6 +24,7 @@ import {
   Trouble,
 } from '@bindings/git-client-mx/internal/assistant';
 import { DialogService } from '@bindings/git-client-mx/internal/desktop';
+import { CIState } from '@bindings/git-client-mx/internal/forge';
 import { AuditEntry, ConfirmRequest, EndpointService, EndpointStatus, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
 import {
   AskpassRequest,
@@ -43,6 +44,7 @@ import {
   CredentialService,
   DiffArea,
   FeedbackDelivery,
+  ForgeService,
   FileDiff,
   GitInfo,
   Head,
@@ -57,6 +59,7 @@ import {
   LogPage,
   MergeQueue as MergeQueueService,
   MergeQueueList,
+  NewAgents,
   OperationService,
   PullOutcome,
   PullStrategy,
@@ -106,6 +109,7 @@ export type {
   ConflictFile,
   ConflictVersion,
   DiffLine,
+  DiffStat,
   FeedbackDelivery,
   FileDiff,
   FileStatus,
@@ -124,10 +128,12 @@ export type {
   Logins,
   LogPage,
   MergeQueueList,
+  NewAgents,
   OperationState,
   QueueFinding,
   QueueItem,
   QueueReview,
+  QueueSmell,
   QueueTest,
   RecentRepository,
   Ref,
@@ -143,12 +149,17 @@ export type {
   TestSuggestion,
   UndoItem,
   UpdateStatus,
+  WorktreeGroup,
   WorktreeInfo,
   WorktreeList,
   WorktreeOverlap,
   WorktreeRemoval,
 } from '@bindings/git-client-mx/internal/services';
 export type { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
+export { CIState } from '@bindings/git-client-mx/internal/forge';
+
+/** De CI-status per commit-hash; een commit zonder status staat er niet in. */
+export type CiStatuses = Partial<Record<string, CIState>>;
 export type { AuditEntry, ConfirmRequest, EndpointStatus, FileSelection, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
 export type { MCPActions } from '@bindings/git-client-mx/internal/settings';
 export type { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
@@ -184,6 +195,7 @@ export {
   QueueState,
   RefKind,
   ResetMode,
+  SmellKind,
   SyncOperation,
   UndoKind,
 } from '@bindings/git-client-mx/internal/services';
@@ -332,6 +344,15 @@ export class Backend {
   blame(root: string, path: string, rev: string): Promise<Blame> {
 
     return call(() => HistoryService.Blame(root, path, rev));
+  }
+
+  /**
+   * De CI-status van commits (volledige hashes), van de forge achter de remote. Alleen commits met
+   * een status staan erin; zonder forge, verbinding of toegang is het antwoord leeg.
+   */
+  ciStatuses(root: string, hashes: string[]): Promise<CiStatuses> {
+
+    return call(() => ForgeService.CIStatuses(root, hashes));
   }
 
   /** Branches, tags en remotes. */
@@ -681,6 +702,36 @@ export class Backend {
   startAgentInApp(root: string, path: string): Promise<Terminal> {
 
     return call(() => WorktreeService.StartAgentInApp(root, path));
+  }
+
+  /**
+   * Maakt de agent-worktrees voor een opdracht: één, of met meer pogingen `<name>-1` tot en met
+   * `-N` als groep (Best-of-N). Alles of niets; geeft de paden op volgorde.
+   */
+  createAgents(root: string, request: NewAgents): Promise<string[]> {
+
+    return call(() => WorktreeService.CreateAgents(root, request));
+  }
+
+  /** Als `startAgent`, met `task` als eerste prompt van Claude Code; als los argument, nooit via een shell. */
+  startTask(root: string, path: string, task: string): Promise<void> {
+
+    return call(() => WorktreeService.StartTask(root, path, task));
+  }
+
+  /** Als `startAgentInApp`, met `task` als eerste prompt van Claude Code. */
+  startTaskInApp(root: string, path: string, task: string): Promise<Terminal> {
+
+    return call(() => WorktreeService.StartTaskInApp(root, path, task));
+  }
+
+  /**
+   * Kiest de poging op `path`: de andere pogingen van zijn groep gaan weg (ongecommit werk naar de
+   * prullenbak, de branches terug te halen met Undo). Geeft de namen van wat wegging.
+   */
+  pickAttempt(root: string, path: string): Promise<string[]> {
+
+    return call(() => WorktreeService.PickAttempt(root, path));
   }
 
   /** De terminals in de app, ook die waarin Claude Code al stopte. */

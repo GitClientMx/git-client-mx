@@ -43,6 +43,35 @@ func (r *Runner) SignIn(ctx context.Context, url, username string) (string, erro
 	return fields["username"], nil
 }
 
+// StoredCredential geeft het wachtwoord of token dat de credential helpers al voor url hebben,
+// zonder iets te vragen: geen venster van de Git Credential Manager, geen askpass, geen terminal
+// (quietEnv). Hebben ze niets, dan ErrNoCredential. Er gaat niets terug naar de helpers: geen
+// approve, en vooral geen reject, ook niet als een forge het token later weigert. Een reject zou
+// de login ook voor git zelf weggooien.
+func (r *Runner) StoredCredential(ctx context.Context, url string) (string, error) {
+	request, err := credentialInput(map[string]string{"url": url})
+	if err != nil {
+		return "", err
+	}
+
+	out, err := r.runEnv(ctx, credentialDir(), false, request, []string{"credential", "fill"}, quietEnv)
+	var gitErr *Error
+	if errors.As(err, &gitErr) {
+		// Zonder login vraagt git erom, en dat mag hier niet: "terminal prompts disabled".
+		return "", ErrNoCredential
+	}
+	if err != nil {
+		return "", err
+	}
+
+	password := parseCredential(out)["password"]
+	if password == "" {
+		return "", ErrNoCredential
+	}
+
+	return password, nil
+}
+
 // ApproveCredential bewaart een login voor url bij de credential helpers.
 func (r *Runner) ApproveCredential(ctx context.Context, url, username, password string) error {
 	if username == "" || password == "" {

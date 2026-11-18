@@ -39,6 +39,32 @@
           }
         }
 
+        @if (item.smells.length > 0) {
+          <p
+            class="card__line card__line--warning card__smells"
+            title="Fixed patterns in the trial merge that often mean tests were made green by skipping or silencing them. They do not block the merge."
+          >
+            Lowered the bar? {{ smellsText(item.smells) }}
+          </p>
+          @for (smell of smellsOf(item); track $index) {
+            <p class="card__smell">
+              <span class="card__smell-kind">{{ smellLabel(smell) }}</span>
+              <span class="mono selectable">{{ smellLocation(smell) }}</span>
+              @if (smell.pattern) {
+                <code class="card__smell-pattern">{{ smell.pattern }}</code>
+              }
+              @if (smell.text) {
+                <span class="card__smell-text mono selectable" [title]="smell.text">{{ smell.text }}</span>
+              }
+            </p>
+          }
+          @if (item.smells.length > shownSmells) {
+            <button type="button" class="card__toggle card__smell-toggle" [attr.aria-expanded]="allSmells().has(item.path)" (click)="toggleSmells(item)">
+              {{ allSmells().has(item.path) ? 'Show fewer' : 'Show all ' + item.smells.length }}
+            </button>
+          }
+        }
+
         @if (item.review; as review) {
           <p class="card__line">
             <app-icon name="sparkles" [size]="12" />

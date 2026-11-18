@@ -120,6 +120,33 @@ Weigert een remote je login bij fetch, pull of push, dan staat bij de fout **Sig
 app vergeet de opgeslagen login voor die host en probeert het opnieuw, zodat git weer vraagt
 (bijvoorbeeld met een ander account). Bij SSH brengt **SSH keys** je naar de sleutels.
 
+## CI-status in Historie
+
+Historie zet bij elke commit (en dus bij een tag) in beeld een klein teken voor CI: een vinkje
+(geslaagd), een kruis (gefaald) of een knipperende stip (bezig). Zonder status staat er niets.
+De app heeft geen voorkeur voor een forge (`internal/forge`):
+
+- Hij leidt de forge af uit de remote die `git.RemoteURL` kiest, in elke vorm (`https://…`,
+  `ssh://…`, `git@host:…`, ook GitLab-subgroepen). `github.com`, `gitlab.com`, `codeberg.org`,
+  `bitbucket.org` en `dev.azure.com` herkent hij meteen.
+- Een eigen server vraagt hij één keer: Forgejo en Gitea `/api/v1/version`, GitLab
+  `/api/v4/version`, GitHub Enterprise `/api/v3/meta`. Het antwoord (ook "none") staat per host
+  onder `forges` in `settings.json`; weghalen laat de app het opnieuw vragen. Antwoordt de server
+  niet, dan probeert hij het pas na tien minuten weer en onthoudt hij niets.
+- GitHub (checks en commit statuses), GitLab (de nieuwste pipeline per ref) en Forgejo/Gitea
+  (combined status) zijn er; Bitbucket en Azure DevOps nog niet.
+- Alleen commits die al op een remote branch of tag staan, en alleen wat in beeld is. De backend
+  bewaart een uitslag tien minuten, een lopende CI vijftien seconden en "geen status" twee minuten;
+  zolang er CI loopt in beeld, vraagt Historie elke twintig seconden opnieuw.
+- Aanmelden: een publieke repository werkt zonder token. Bij een HTTPS-remote neemt de app het
+  token dat git al heeft (`git credential fill`, met `GCM_INTERACTIVE=never` en
+  `GIT_TERMINAL_PROMPT=0`, dus nooit een venster), alleen over https, en nooit een `approve` of
+  `reject`. Weigert de forge het token, dan gaat het zonder verder. Bij een SSH-remote is er geen
+  token; eigen tokens in Instellingen komen later.
+- Fouten blijven stil: geen verbinding, geen toegang (dan tien minuten niets), of een rate limit
+  (tot die voorbij is). Let op: GitHub geeft zonder token 60 verzoeken per uur, en een commit kost
+  er twee (checks en statuses).
+
 ## Claude Code koppelen (MCP)
 
 De app heeft een MCP-endpoint waarmee Claude Code de repository leest die in de app open is, en
@@ -192,10 +219,42 @@ weergave kan het volgende:
 - **Remove…**: de worktree weghalen, en desgewenst zijn branch (terug te halen met Undo). Werk dat
   nog niet gecommit is, gaat naar de prullenbak. Een worktree waar een agent in draait, blijft staan.
 - **New agent…**: een worktree `.claude/worktrees/<naam>` op een nieuwe branch `agent/<naam>`,
-  vanaf de branch van de tab, en meteen Claude Code erin.
+  vanaf de branch van de tab. Met een **Task** start Claude Code meteen met die opdracht als eerste
+  prompt; kies waar: in een terminalvenster, in de app (het terminalpaneel), of niet. Met 2 of 3
+  **Attempts** zie Best-of-N hieronder.
 
 De app zet `/.claude/worktrees/` in `.git/info/exclude` zodra er agent-worktrees zijn. Dat bestand
 is lokaal. Zo staan de mappen van de agents niet als niet-gevolgd in Changes.
+
+### Best-of-N: één opdracht, meer pogingen
+
+Kies je bij **New agent…** 2 of 3 pogingen, dan maakt de app de worktrees `<naam>-1` tot en met
+`<naam>-N` op `agent/<naam>-1` enzovoort, allemaal vanaf de branch van de tab, en start in elk
+Claude Code met dezelfde opdracht. Bestaat een van die namen al, dan maakt hij er geen.
+
+De opdracht gaat als los argument naar Claude Code, nooit via een shell: wat erin staat (`&`, `|`,
+`%`, `^`, aanhalingstekens, regeleinden) komt letterlijk aan. Met de installer van Anthropic is
+`claude` een programma (`claude.exe`) en kan dat zo. Is hij met npm geïnstalleerd (`claude.cmd`),
+dan start de app `node` met het script van Claude Code zelf, omdat `cmd.exe` die tekens als
+commando zou lezen; herkent hij de shim niet, dan zegt hij dat en start hij niets. Een opdracht van
+één woord weigert de app: Claude Code leest bijvoorbeeld `update` als eigen commando.
+
+In de lijst staan de pogingen onder hun opdracht. Kies je de opdracht, dan staan ze rechts naast
+elkaar: commits en diffstat, hoe lang elke poging liep (van het begin tot de laatste wijziging, of
+tot nu als er een agent draait), de staat in de merge-wachtrij met de tests, het aantal testrondes,
+de review, en de agent-smells die de wachtrij in de proef-merge vond (de plekken staan in de
+tooltip). **Test all in the merge queue** zet ze allemaal in de rij: die test en reviewt ze één
+voor één, zonder te mergen.
+
+**Pick this one** (ook in de details van een poging en in het rechtsklikmenu) vraagt eerst, zet de
+poging dan in de merge-wachtrij en haalt de andere pogingen weg zoals **Remove…** met hun branch:
+ongecommit werk gaat naar de prullenbak, en Undo haalt elke branch terug. Draait er in een andere
+poging nog een agent, of is die als tab open, dan kan het nog niet. De gekozen poging is daarna een
+gewone agent-worktree.
+
+Welke worktrees bij elkaar horen, staat in de instellingen van de app (`agentGroups` in
+`settings.json`, per repository), met de opdracht en de begintijd. Niet in de repository: een agent
+zou zijn groep anders zelf kunnen aanpassen. Zijn alle pogingen weg, dan vergeet de app de groep.
 
 ### Merge-wachtrij
 
@@ -218,6 +277,18 @@ zonder main, de branch of de werkmap van de agent aan te raken. Daarop:
 - kijkt **Claude** na wat de branch binnenbrengt, als er een API-sleutel is (zie Claude in de app).
   De diff gaat daarvoor naar Anthropic. De bevindingen staan op de kaart; ze houden de merge niet
   tegen.
+- zoekt de app naar **tekenen dat de agent de lat lager legde** (*Lowered the bar?* op de kaart),
+  in wat de proef-merge binnenbrengt: een overgeslagen test (`it.skip`, `xit`, `t.Skip`,
+  `markTestSkipped`, Pest `->skip()`, `pytest.mark.skip`) of een verwijderd testbestand; een
+  onderdrukte melding (`@phpstan-ignore`, `eslint-disable`, `//nolint`, `@ts-ignore`,
+  `@ts-expect-error`, `# type: ignore`, `# noqa`); een nieuwe fout of hogere `count` in een
+  PHPStan-baseline; een lager `level`, nieuwe `ignoreErrors` of `excludePaths` in
+  `phpstan.neon(.dist)`, of `<exclude>` in `phpunit.xml(.dist)`; elke wijziging in
+  `eslint.config.*`, `.eslintrc*` of `.golangci.*`; een bijgewerkte snapshot (`*.snap`,
+  `__snapshots__/`); en een lege `catch`, `except: pass` of losse `recover()`. Het zijn vaste
+  patronen, zonder Claude en dus zonder dat er iets de deur uit gaat, en geen oordeel: een
+  `//nolint` met een goede reden telt ook. Ze houden de merge niet tegen, maar de vraag bij
+  **Merge into main** noemt ze. `vendor/`, `node_modules/` en `*.min.js` tellen niet mee.
 
 Een kaart zegt *Waiting*, *Testing…*, *Ready to merge*, *Conflicts* of *Failed*, met de uitvoer van
 de tests op verzoek. **Merge into main** op een kaart die klaar is, vraagt het eerst, en zet dan
@@ -227,11 +298,14 @@ geldt dat voor de hele rij. **Retry** na een gerepareerde test, **Remove** haalt
 en stopt zijn test.
 
 **Send to agent** staat op een kaart waar de agent iets moet herstellen: een gefaalde test, een
-conflict of fouten en waarschuwingen van de review. De app stelt een korte opdracht samen: het
-testcommando met de exitcode en het eind van de uitvoer (hoogstens 100 regels en 8 KB), of de
-bestanden met een conflict, of de bevindingen als `bestand:regel`. Erachter de vraag het te
-herstellen, te committen en `report_status done` te melden; dan test de rij de branch opnieuw. Een
-test die niet kon starten of een git-fout geeft geen opdracht: dat ligt niet aan de branch.
+conflict, tekenen dat hij de lat lager legde, of fouten en waarschuwingen van de review. De app
+stelt een korte opdracht samen: het testcommando met de exitcode en het eind van de uitvoer
+(hoogstens 100 regels en 8 KB), de bestanden met een conflict, de smells met soort, plek en regel,
+en de bevindingen als `bestand:regel`. Erachter de vraag het te herstellen zonder tests over te
+slaan of meldingen te onderdrukken, te committen en `report_status done` te melden; dan test de rij
+de branch opnieuw. Ook een kaart die klaar is maar smells of bevindingen heeft, krijgt de knop: of
+de agent ermee aan de slag moet, kies jij. Een test die niet kon starten of een git-fout geeft geen
+opdracht: dat ligt niet aan de branch.
 
 - Draait de agent in de app (**Start in app**), dan zet de app de opdracht in zijn terminal en
   verstuurt hem, en toont het paneel die terminal. Werkt Claude Code nog, dan komt de opdracht na
@@ -338,6 +412,7 @@ internal/trash       prullenbak van het besturingssysteem
 internal/askpass     git en ssh vragen via een dialoog in de app om wachtwoord of passphrase
 internal/credstore   de logins van git in Windows Referentiebeheer: lijst en verwijderen
 internal/sshkeys     SSH-sleutels in ~/.ssh: lezen, maken, waarvoor ~/.ssh/config ze gebruikt
+internal/forge       de forge achter de remote herkennen, en de CI-status van een commit (GitHub, GitLab, Forgejo/Gitea)
 frontend/            Angular-workspace
   bindings/          gegenereerd door wails3, niet met de hand wijzigen
   src/app/core       Backend (enige toegang tot de bindings), stores, thema

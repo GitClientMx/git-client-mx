@@ -21,7 +21,8 @@ func (t *Tools) queueTools() []tool {
 				Description: "After you reported done with report_status, the merge queue of Git Client MX tests your branch: a trial merge " +
 					"into the branch the app has open, the test command of the repository on it, and a review by Claude. Call this to see " +
 					"how your branch is doing there and, when something failed, what to fix: the failed test command with the end of its " +
-					"output, the files that conflict, or the findings of the review. Pass the absolute path of your worktree. Changes nothing.",
+					"output, the files that conflict, places where your branch skips tests or silences checks, or the findings of the " +
+					"review. Pass the absolute path of your worktree. Changes nothing.",
 				InputSchema: schema(map[string]any{
 					"worktree": stringProperty("Absolute path of the worktree you work in: your working directory"),
 				}, "worktree"),
@@ -59,8 +60,8 @@ func (t *Tools) getQueueFeedback(ctx context.Context, c call) (any, error) {
 		return fmt.Sprintf("Your branch is not in the merge queue of Git Client MX. When your work is committed, call report_status "+
 			"with state done: the queue then tests a trial merge of your branch into %s.", base), nil
 	case feedback.Feedback != "" && feedback.State == services.QueueReady:
-		return fmt.Sprintf("Your branch %s passed the merge queue: the user can merge it into %s as it is. The review did find "+
-			"something; fix it if you agree, otherwise leave it.\n\n%s", feedback.Branch, base, feedback.Feedback), nil
+		return fmt.Sprintf("Your branch %s passed the merge queue: the user can merge it into %s as it is. The queue did find "+
+			"something, below; fix it if you agree, otherwise leave it.\n\n%s", feedback.Branch, base, feedback.Feedback), nil
 	case feedback.Feedback != "":
 		return feedback.Feedback, nil
 	case feedback.State == services.QueueWaiting:

@@ -1,10 +1,11 @@
 import { CdkContextMenuTrigger } from '@angular/cdk/menu';
 import { CdkVirtualScrollViewport, ScrollingModule } from '@angular/cdk/scrolling';
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, output, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, untracked, viewChild } from '@angular/core';
 
-import { LogEntry } from '../../core/wails/backend';
+import { CiStatuses, LogEntry } from '../../core/wails/backend';
 import { ViewportSize } from '../../shared/ui/viewport-size';
+import { CiStatus } from './ci-status';
 import { GraphCell } from './graph-cell';
 import { LANE_WIDTH, ROW_HEIGHT } from './graph-paths';
 import { RefChips } from './ref-chips';
@@ -16,15 +17,16 @@ const LOAD_AHEAD = 60;
 const MAX_LANES = 24;
 
 /**
- * De commits onder elkaar, met graph, refs, auteur, datum en korte hash. Virtual scroll houdt
- * ook tienduizenden commits vlot; bij het naderen van het einde vraagt de lijst om meer.
+ * De commits onder elkaar, met graph, CI-status, refs, auteur, datum en korte hash. Virtual
+ * scroll houdt ook tienduizenden commits vlot; bij het naderen van het einde vraagt de lijst om
+ * meer, en `visible` meldt welke commits in beeld zijn, voor hun CI-status.
  *
  * Toetsenbord: pijltjes, Page Up/Down, Home en End kiezen een commit. Met `menu` opent een
  * rechtsklik (of de contextmenutoets) een menu voor de gekozen commit; de rechtsklik kiest hem eerst.
  */
 @Component({
   selector: 'app-commit-list',
-  imports: [ScrollingModule, DatePipe, GraphCell, RefChips, ViewportSize],
+  imports: [ScrollingModule, DatePipe, CiStatus, GraphCell, RefChips, ViewportSize],
   templateUrl: './commit-list.html',
   styleUrl: './commit-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,10 +49,14 @@ export class CommitList {
   /** De breedste rij van de graph in banen. */
   readonly lanes = input(1);
   readonly selected = input<string | null>(null);
+  /** De CI-status per commit; een commit zonder status krijgt geen teken. */
+  readonly ci = input<CiStatuses>({});
 
   readonly selectCommit = output<string>();
   /** De lijst nadert het einde van wat geladen is. */
   readonly nearEnd = output();
+  /** De hashes van de commits in beeld, als die veranderen. */
+  readonly visible = output<string[]>();
 
   protected readonly rowHeight = ROW_HEIGHT;
   protected readonly visibleLanes = computed(() => Math.min(this.lanes(), MAX_LANES));
@@ -63,6 +69,30 @@ export class CommitList {
 
   private readonly viewport = viewChild.required(CdkVirtualScrollViewport);
 
+  /** De eerste rij in beeld en hoeveel rijen er passen; gezet bij elke scroll en resize. */
+  private readonly window = signal({ first: 0, rows: 0 });
+  private readonly visibleHashes = computed(
+    () => {
+      const { first, rows } = this.window();
+
+      return this.entries()
+        .slice(first, first + rows + 1)
+        .map((entry) => entry.hash);
+    },
+    { equal: sameHashes },
+  );
+
+  constructor() {
+
+    effect(() => {
+      const hashes = this.visibleHashes();
+
+      if (hashes.length > 0) {
+        untracked(() => this.visible.emit(hashes));
+      }
+    });
+  }
+
   protected trackHash(_index: number, entry: LogEntry): string {
 
     return entry.hash;
@@ -71,6 +101,8 @@ export class CommitList {
   protected onScrolled(firstVisible: number): void {
 
     const visible = Math.ceil(this.viewport().getViewportSize() / ROW_HEIGHT);
+
+    this.window.set({ first: firstVisible, rows: visible });
 
     if (firstVisible + visible >= this.entries().length - LOAD_AHEAD) {
       this.nearEnd.emit();
@@ -138,4 +170,9 @@ export class CommitList {
       viewport.scrollToOffset(top + ROW_HEIGHT - height);
     }
   }
+}
+
+function sameHashes(a: string[], b: string[]): boolean {
+
+  return a.length === b.length && a.every((hash, i) => hash === b[i]);
 }
