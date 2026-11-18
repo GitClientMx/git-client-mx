@@ -26,7 +26,7 @@ import (
 // die getest is.
 
 const (
-	// MaxDossierCommits: zoveel commits toont het dossier; More telt de rest.
+	// MaxDossierCommits is hoeveel commits het dossier toont; More telt de rest.
 	MaxDossierCommits = 100
 	// MaxMergeMessage is het langste merge-commitbericht, in tekens.
 	MaxMergeMessage = 10_000
