@@ -578,6 +578,15 @@ func TestEndpointOverHTTP(t *testing.T) {
 		t.Errorf("tools/call = %s", body)
 	}
 
+	_, body = post(`{"jsonrpc":"2.0","id":4,"method":"prompts/list"}`, map[string]string{"Mcp-Session-Id": session})
+	if !strings.Contains(body, `"name":"review_staged"`) || !strings.Contains(body, `"name":"summarize_agents"`) {
+		t.Errorf("prompts/list = %s", body)
+	}
+	_, body = post(`{"jsonrpc":"2.0","id":5,"method":"prompts/get","params":{"name":"explain_commit","arguments":{"hash":"abcd1234"}}}`, map[string]string{"Mcp-Session-Id": session})
+	if !strings.Contains(body, `"role":"user"`) || !strings.Contains(body, "Explain commit abcd1234") {
+		t.Errorf("prompts/get = %s", body)
+	}
+
 	for name, header := range map[string]map[string]string{
 		"no token":    {"Authorization": ""},
 		"wrong token": {"Authorization": "Bearer " + NewToken()},

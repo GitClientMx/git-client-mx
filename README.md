@@ -139,6 +139,12 @@ Claude Code leest ook de worktrees van de cockpit (`list_worktrees`, met wat and
 meldden), de stashes (`list_stashes`, `get_stash`) en wie een regel het laatst veranderde
 (`get_blame`), en `get_diff` zonder pad geeft een diffstat van alle bestanden. Dat verandert niets en vraagt geen bevestiging.
 
+De app biedt ook prompts aan die je zelf start: `review_staged`, `suggest_commit_message`,
+`explain_commit`, `summarize_agents` en `resolve_conflict`. In Claude Code zijn dat slash-commando's
+van de vorm `/mcp__git-client-mx__review_staged` (controleer de schrijfwijze in je versie). Een prompt
+bevat alleen instructies: Claude haalt de gegevens zelf op met de tools hierboven, en voor een
+actie, zoals committen, vraagt de app daarna nog steeds toestemming.
+
 Het token staat met DPAPI versleuteld in `mcp-secrets.dat`, het auditlog in `mcp-audit.json`,
 beide naast `settings.json`.
 

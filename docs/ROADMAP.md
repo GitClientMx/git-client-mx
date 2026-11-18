@@ -22,7 +22,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 14 | Installer, auto-update en code signing | Klaar (14 nov. 2026); een certificaat en de eerste release zijn aan jou |
 | 15 | Credentials en identiteit | Klaar (17 nov. 2026) |
 | 16 | Agent-cockpit: worktrees en parallelle agents | Klaar (18 nov. 2026) |
-| 17 | MCP uitbreiden: meer lezen, daarna nieuwe actiegroepen | Fase 1 en 2 klaar (18 nov. 2026); fase 3 open |
+| 17 | MCP uitbreiden: meer lezen, daarna nieuwe actiegroepen | Fase 1, 2 en 3A klaar (18 nov. 2026); resources open |
 
 ## Sluit aan op waar je vastloopt
 
@@ -168,7 +168,11 @@ zijn meegegeven; `main.go` deelt dezelfde instanties met de GUI.
 Fase 2 is klaar (18 nov. 2026), met tests in `stash_history_test.go` en de drie groepen op de pagina
 Instellingen. 29 tools in totaal.
 
-**Fase 3: optioneel**
-- MCP-resources en prompts (`protocol.go` kondigt nu alleen `tools` aan).
+**Fase 3: prompts en resources** (ontwerp: [MCP-RESOURCES-PROMPTS.md](MCP-RESOURCES-PROMPTS.md), 18 nov. 2026)
+- Stap A is klaar (18 nov. 2026): de tekst `instructions` noemt nu alle groepen en leestools, en
+  `prompts/list` en `prompts/get` bieden `review_staged`, `suggest_commit_message`, `explain_commit`,
+  `summarize_agents` en `resolve_conflict` aan (tests in `prompts_test.go`).
+- Stap B, resources (`resources/list`, `resources/read`), is nog open; het ontwerp raadt dat af
+  tenzij er vraag naar komt, omdat ze weinig toevoegen aan de leestools.
 - Een andere repository dan de open repository lezen: laten liggen, het botst met de keuze in M6
   dat tools geen padparameter hebben.
