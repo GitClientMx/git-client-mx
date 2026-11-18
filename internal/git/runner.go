@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"time"
 )
 
 // ErrGitNotFound betekent dat er geen git-binary op het PATH staat.
@@ -38,6 +39,25 @@ type Runner struct {
 	extraEnv []string
 	// lookPath is te vervangen in tests.
 	lookPath func(string) (string, error)
+	// pause wacht tussen twee pogingen, zie wait. Nil betekent echt wachten; te vervangen in tests.
+	pause func(ctx context.Context, d time.Duration) error
+}
+
+// wait wacht d, of korter als ctx eerder afloopt; dan is de fout die van ctx.
+func (r *Runner) wait(ctx context.Context, d time.Duration) error {
+	if r.pause != nil {
+		return r.pause(ctx, d)
+	}
+
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
 }
 
 // SetExtraEnv zet omgevingsvariabelen ("NAAM=waarde") die elk git-commando meekrijgt, bovenop de

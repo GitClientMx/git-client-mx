@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // ErrNoMergeBase betekent dat twee commits geen gemeenschappelijke voorouder hebben.
@@ -31,14 +32,38 @@ type Worktree struct {
 	PrunableReason string
 }
 
+// worktreeListAttempts is hoe vaak Worktrees `git worktree list` probeert als git een lock-bestand
+// zag verdwijnen (zie lockVanished). Tussen de pogingen wacht het 20 ms, 40 ms, enzovoort.
+const worktreeListAttempts = 5
+
 // Worktrees geeft de werkmappen van de repository waar root in ligt; de hoofdwerkmap eerst.
 func (r *Runner) Worktrees(ctx context.Context, root string) ([]Worktree, error) {
-	out, err := r.Read(ctx, root, "worktree", "list", "--porcelain", "-z")
-	if err != nil {
-		return nil, err
-	}
+	for attempt := 1; ; attempt++ {
+		out, err := r.Read(ctx, root, "worktree", "list", "--porcelain", "-z")
+		if err == nil {
+			return ParseWorktrees(out)
+		}
+		if attempt == worktreeListAttempts || !lockVanished(err) {
+			return nil, err
+		}
 
-	return ParseWorktrees(out)
+		if err := r.wait(ctx, time.Duration(attempt)*20*time.Millisecond); err != nil {
+			return nil, err
+		}
+	}
+}
+
+// lockVanished zegt of `git worktree list` stopte omdat het lock-bestand van een werkmap verdween
+// terwijl git het las. `git worktree add` zet tijdens het aanmaken een lock ("initializing") en
+// haalt die daarna weg. List kijkt eerst of `worktrees/<id>/locked` bestaat en leest het daarna;
+// valt het weghalen daartussen, dan stopt git met "fatal: failed to read '…/locked'". Een paar
+// milliseconden later is de lock weg en lukt list gewoon. De merge-wachtrij maakt zulke werkmappen
+// om te testen, terwijl de cockpit de lijst steeds opnieuw leest.
+func lockVanished(err error) bool {
+	var gitErr *Error
+
+	return errors.As(err, &gitErr) && gitErr.ExitCode == 128 &&
+		strings.Contains(gitErr.Stderr, "failed to read '") && strings.Contains(gitErr.Stderr, "/locked'")
 }
 
 // ParseWorktrees leest `git worktree list --porcelain -z`: per werkmap regels als "worktree <pad>"
