@@ -1,6 +1,8 @@
+// De details houden altijd hun minimale hoogte, onderaan: is er te weinig ruimte, dan krimpt de
+// lijst, niet de details. history-page.ts houdt de splitter binnen dezelfde grens.
 :host {
   display: grid;
-  grid-template-rows: auto auto var(--list-height) 4px minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, var(--list-height)) 4px minmax(var(--details-min-height), 1fr);
   height: 100%;
 }
 

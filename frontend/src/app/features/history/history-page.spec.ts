@@ -24,6 +24,7 @@ describe('HistoryPage', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
   });
 
@@ -48,6 +49,65 @@ describe('HistoryPage', () => {
     expect(root.querySelector('.ref--current')?.textContent?.trim()).toBe('main');
     expect(root.querySelector('app-graph-cell svg circle')).not.toBeNull();
     expect(root.textContent).toContain('2 commits');
+  });
+
+  it('houdt de details onderaan in beeld, hoe ver de lijst ook omlaag gaat', async () => {
+    // jsdom heeft geen layout: de hoogtes en de ResizeObserver zijn hier met de hand.
+    const observers: { callback: ResizeObserverCallback; targets: Element[] }[] = [];
+    const heights = { list: 300, details: 296 };
+
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+
+        private readonly observer: { callback: ResizeObserverCallback; targets: Element[] };
+
+        constructor(callback: ResizeObserverCallback) {
+
+          this.observer = { callback, targets: [] };
+          observers.push(this.observer);
+        }
+
+        observe(target: Element): void {
+
+          this.observer.targets.push(target);
+        }
+
+        unobserve(): void {}
+
+        disconnect(): void {}
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('list') ? heights.list : this.classList.contains('details') ? heights.details : 0;
+    });
+
+    const root = await render();
+    const splitter = root.querySelector('[aria-label="Height of the commit list"]') as HTMLElement;
+    const resize = (list: number, details: number): void => {
+      heights.list = list;
+      heights.details = details;
+      observers.find((observer) => observer.targets.some((target) => target.classList.contains('list')))?.callback([], {} as ResizeObserver);
+    };
+
+    await vi.waitFor(() => expect(observers.some((observer) => observer.targets.some((target) => target.classList.contains('list')))).toBe(true));
+
+    // 600px voor lijst, splitter en details: de lijst mag 600 - 4 - 240 = 356 hoog, niet de 360 die hij wilde.
+    resize(300, 296);
+    await vi.waitFor(() => expect(splitter.getAttribute('aria-valuemax')).toBe('356'));
+    expect(splitter.getAttribute('aria-valuenow')).toBe('356');
+    expect(root.style.getPropertyValue('--list-height')).toBe('356px');
+    expect(root.style.getPropertyValue('--details-min-height')).toBe('240px');
+
+    // Een groter venster geeft de lijst zijn eigen hoogte terug.
+    resize(360, 436);
+    await vi.waitFor(() => expect(splitter.getAttribute('aria-valuenow')).toBe('360'));
+
+    // Weer kleiner, en dan omhoog: de lijst krimpt meteen, zonder eerst de te grote hoogte terug te lopen.
+    resize(300, 296);
+    await vi.waitFor(() => expect(splitter.getAttribute('aria-valuenow')).toBe('356'));
+    splitter.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+    await vi.waitFor(() => expect(root.style.getPropertyValue('--list-height')).toBe('340px'));
   });
 
   it('kiest een commit met een klik en laadt de details', async () => {

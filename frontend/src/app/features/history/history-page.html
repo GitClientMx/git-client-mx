@@ -26,7 +26,7 @@
   }
 </div>
 
-<section class="list" aria-label="Commits">
+<section #list class="list" aria-label="Commits">
   @if (errorMessage(); as message) {
     <div class="message message--error" role="alert">
       <p>{{ message }}</p>
@@ -49,9 +49,18 @@
   }
 </section>
 
-<div appSplitter class="splitter" orientation="horizontal" [(size)]="listHeight" [min]="120" [max]="900" aria-label="Height of the commit list"></div>
+<div
+  appSplitter
+  class="splitter"
+  orientation="horizontal"
+  [size]="shownListHeight()"
+  (sizeChange)="listHeight.set($event)"
+  [min]="minListHeight"
+  [max]="maxListHeight()"
+  aria-label="Height of the commit list"
+></div>
 
-<div class="details">
+<div #details class="details">
   @if (store.details(); as details) {
     <app-commit-details
       class="details__info"

@@ -1,7 +1,7 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { BranchStore } from '../../core/state/branch-store';
@@ -25,6 +25,14 @@ import { ErrorBanner } from '../../shared/ui/error-banner';
 
 const LIST_HEIGHT_KEY = 'history-list-height';
 const DETAILS_WIDTH_KEY = 'history-details-width';
+
+const MIN_LIST_HEIGHT = 120;
+/** Zoveel houden de details altijd, onderaan in beeld, hoe ver de lijst ook omlaag gaat. */
+const MIN_DETAILS_HEIGHT = 240;
+/** De rij van de splitter in history-page.scss. */
+const SPLITTER_HEIGHT = 4;
+/** Het maximum zolang er niets gemeten is, zoals in een test zonder layout. */
+const UNMEASURED_MAX = 900;
 
 /** Zo lang na de laatste toetsaanslag wordt er pas gezocht. */
 const SEARCH_DELAY = 300;
@@ -50,7 +58,8 @@ interface MenuCommit {
   styleUrl: './history-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    '[style.--list-height.px]': 'listHeight()',
+    '[style.--list-height.px]': 'shownListHeight()',
+    '[style.--details-min-height.px]': 'minDetailsHeight',
     '[style.--details-width.px]': 'detailsWidth()',
   },
 })
@@ -65,8 +74,28 @@ export class HistoryPage {
   private readonly clipboard = inject(Clipboard);
   protected readonly navigation = inject(FileNavigation);
 
+  /** De hoogte van de lijst die de gebruiker koos; past die niet, dan geldt shownListHeight. */
   protected readonly listHeight = signal(Number(read(LIST_HEIGHT_KEY)) || 360);
   protected readonly detailsWidth = signal(Number(read(DETAILS_WIDTH_KEY)) || 380);
+  protected readonly minListHeight = MIN_LIST_HEIGHT;
+  protected readonly minDetailsHeight = MIN_DETAILS_HEIGHT;
+
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly list = viewChild.required<ElementRef<HTMLElement>>('list');
+  private readonly details = viewChild.required<ElementRef<HTMLElement>>('details');
+  /** De hoogte van lijst, splitter en details samen; 0 zolang er niets gemeten is. */
+  private readonly available = signal(0);
+  /** Hoe hoog de lijst mag worden: de details houden er altijd MIN_DETAILS_HEIGHT onder. */
+  protected readonly maxListHeight = computed(() => {
+    const available = this.available();
+
+    return available > 0 ? Math.max(MIN_LIST_HEIGHT, available - SPLITTER_HEIGHT - MIN_DETAILS_HEIGHT) : UNMEASURED_MAX;
+  });
+  /**
+   * De lijst zoals hij past. De splitter rekent hiermee, zodat terugslepen meteen werkt, ook als
+   * de gekozen hoogte niet meer past; die blijft bewaard voor als het venster weer groter wordt.
+   */
+  protected readonly shownListHeight = computed(() => Math.min(this.listHeight(), this.maxListHeight()));
 
   protected readonly errorMessage = errorText(this.store.error);
   protected readonly detailsErrorMessage = errorText(this.store.detailsError);
@@ -119,7 +148,28 @@ export class HistoryPage {
     effect(() => write(LIST_HEIGHT_KEY, String(this.listHeight())));
     effect(() => write(DETAILS_WIDTH_KEY, String(this.detailsWidth())));
 
-    inject(DestroyRef).onDestroy(() => this.timers.forEach((timer) => clearTimeout(timer)));
+    this.destroyRef.onDestroy(() => this.timers.forEach((timer) => clearTimeout(timer)));
+    afterNextRender(() => this.observeHeight());
+  }
+
+  /**
+   * Meet de ruimte voor lijst en details, en opnieuw als die verandert: een ander venster, of een
+   * foutmelding erboven. Het grid verdeelt precies die ruimte, dus de som van beide is wat er is.
+   */
+  private observeHeight(): void {
+
+    // Niet in elke omgeving (jsdom); daar blijft het maximum vast.
+    if (typeof ResizeObserver === 'undefined') {
+      return;
+    }
+
+    const list = this.list().nativeElement;
+    const details = this.details().nativeElement;
+    const observer = new ResizeObserver(() => this.available.set(list.offsetHeight + SPLITTER_HEIGHT + details.offsetHeight));
+
+    observer.observe(list);
+    observer.observe(details);
+    this.destroyRef.onDestroy(() => observer.disconnect());
   }
 
   protected toggleAll(): void {
