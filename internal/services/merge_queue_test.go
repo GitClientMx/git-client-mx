@@ -251,10 +251,11 @@ func TestMergeQueueFindsSmellsInTheTrialMerge(t *testing.T) {
 		return itemState("one", QueueReady)(l) && itemState("two", QueueReady)(l)
 	})
 
-	// Tekenen houden de merge niet tegen: one is gewoon klaar.
+	// Tekenen houden de merge niet tegen: one is gewoon klaar. De overgeslagen test staat voor het
+	// verwijderde bestand, ook al vond git dat eerst.
 	want := []QueueSmell{
-		{Kind: SmellRemovedTest, File: "old_test.go"},
 		{Kind: SmellSkippedTest, Pattern: "t.Skip", File: "sync_test.go", Line: 4, Text: `t.Skip("later")`},
+		{Kind: SmellRemovedTest, File: "old_test.go"},
 	}
 	if got := itemOf(t, list, "one").Smells; !reflect.DeepEqual(got, want) {
 		t.Errorf("one.Smells = %+v", got)

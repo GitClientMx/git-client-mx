@@ -68,16 +68,19 @@ export function findingsText(review: QueueReview): string {
     .join(', ');
 }
 
-/** Per soort smell: hoe hij heet, enkel en meervoud. De volgorde is die van de samenvatting. */
+/**
+ * Per soort smell: hoe hij heet, enkel en meervoud. De volgorde is die van de samenvatting, en
+ * dezelfde als die van de backend (smellOrder in queue_smells.go): wat het meest zegt, eerst.
+ */
 const SMELL_KINDS: Record<SmellKind, { one: string; many: string }> = {
   [SmellKind.SmellSkippedTest]: { one: 'skipped test', many: 'skipped tests' },
   [SmellKind.SmellRemovedTest]: { one: 'removed test file', many: 'removed test files' },
   [SmellKind.SmellSuppressed]: { one: 'suppressed warning', many: 'suppressed warnings' },
+  [SmellKind.SmellEmptyCatch]: { one: 'swallowed error', many: 'swallowed errors' },
   [SmellKind.SmellBaseline]: { one: 'baseline entry', many: 'baseline entries' },
   [SmellKind.SmellLoosenedConfig]: { one: 'loosened config', many: 'loosened configs' },
   [SmellKind.SmellLintConfig]: { one: 'changed lint config', many: 'changed lint configs' },
   [SmellKind.SmellSnapshot]: { one: 'updated snapshot', many: 'updated snapshots' },
-  [SmellKind.SmellEmptyCatch]: { one: 'swallowed error', many: 'swallowed errors' },
   [SmellKind.$zero]: { one: 'other sign', many: 'other signs' },
 };
 

@@ -340,14 +340,15 @@ describe('WorktreesPage', () => {
       mergeQueueList([
         queueItem('one', {
           test: { command: 'task test', passed: true, exitCode: 0, timedOut: false, output: 'ok', durationMs: 2_000 },
+          // In de volgorde van de backend: de zwaarste soort eerst.
           smells: [
+            smell(SmellKind.SmellSkippedTest, 'internal/b_test.go', 7, 't.Skip', 't.Skip("later")'),
             smell(SmellKind.SmellSkippedTest, 'src/app.spec.ts', 12, 'it.skip', "it.skip('works', () => {"),
             smell(SmellKind.SmellRemovedTest, 'internal/sync_test.go', 0, '', ''),
             smell(SmellKind.SmellSuppressed, 'internal/a.go', 3, '//nolint', '_ = f.Close() //nolint:errcheck'),
-            smell(SmellKind.SmellLoosenedConfig, 'phpstan.neon', 2, 'level 8 → 5', 'level: 5'),
-            smell(SmellKind.SmellSkippedTest, 'internal/b_test.go', 7, 't.Skip', 't.Skip("later")'),
-            smell(SmellKind.SmellLintConfig, '.golangci.yml', 0, '+0 −1', ''),
             smell(SmellKind.SmellEmptyCatch, 'src/a.ts', 40, 'catch {}', '} catch (e) {}'),
+            smell(SmellKind.SmellLoosenedConfig, 'phpstan.neon', 2, 'level 8 → 5', 'level: 5'),
+            smell(SmellKind.SmellLintConfig, '.golangci.yml', 0, '+0 −1', ''),
           ],
         }),
       ]),
@@ -361,20 +362,20 @@ describe('WorktreesPage', () => {
 
     // Een samenvatting per soort, en de eerste vijf met waar ze staan.
     expect(texts(card, '.card__smells')).toEqual([
-      'Lowered the bar? 2 skipped tests, 1 removed test file, 1 suppressed warning, 1 loosened config, 1 changed lint config, 1 swallowed error',
+      'Lowered the bar? 2 skipped tests, 1 removed test file, 1 suppressed warning, 1 swallowed error, 1 loosened config, 1 changed lint config',
     ]);
     expect(smellParts(card)).toEqual([
+      'Skipped test | internal/b_test.go:7 | t.Skip | t.Skip("later")',
       "Skipped test | src/app.spec.ts:12 | it.skip | it.skip('works', () => {",
       'Removed test file | internal/sync_test.go',
       'Suppressed warning | internal/a.go:3 | //nolint | _ = f.Close() //nolint:errcheck',
-      'Loosened config | phpstan.neon:2 | level 8 → 5 | level: 5',
-      'Skipped test | internal/b_test.go:7 | t.Skip | t.Skip("later")',
+      'Swallowed error | src/a.ts:40 | catch {} | } catch (e) {}',
     ]);
 
     // De rest op verzoek, en weer terug.
     button(card, 'Show all 7')?.click();
     await vi.waitFor(() => expect(card.querySelectorAll('.card__smell').length).toBe(7));
-    expect(smellParts(card).slice(5)).toEqual(['Changed lint config | .golangci.yml | +0 −1', 'Swallowed error | src/a.ts:40 | catch {} | } catch (e) {}']);
+    expect(smellParts(card).slice(5)).toEqual(['Loosened config | phpstan.neon:2 | level 8 → 5 | level: 5', 'Changed lint config | .golangci.yml | +0 −1']);
     button(card, 'Show fewer')?.click();
     await vi.waitFor(() => expect(card.querySelectorAll('.card__smell').length).toBe(5));
 
@@ -383,7 +384,7 @@ describe('WorktreesPage', () => {
     button(card, 'Merge into main')?.click();
     await vi.waitFor(() => expect(document.querySelector('.confirm .dialog__title')?.textContent).toBe('Merge agent/one into main?'));
     expect(document.querySelector('.confirm .dialog__message')?.textContent).toContain(
-      'The agent may have lowered the bar: 2 skipped tests, 1 removed test file, 1 suppressed warning, 1 loosened config, 1 changed lint config, 1 swallowed error. '
+      'The agent may have lowered the bar: 2 skipped tests, 1 removed test file, 1 suppressed warning, 1 swallowed error, 1 loosened config, 1 changed lint config. '
         + 'Check them on the card before you merge.',
     );
     button(document.querySelector('.confirm') as HTMLElement, 'Merge')?.click();

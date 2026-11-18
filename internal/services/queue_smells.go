@@ -162,11 +162,22 @@ func findSmells(ctx context.Context, runner *git.Runner, root, base, merge strin
 		}
 	}
 
+	// Het zwaarste eerst, ook als er meer zijn dan maxSmells. Binnen een soort blijft de volgorde
+	// waarin git ze gaf: op pad, en daarbinnen op regel.
+	slices.SortStableFunc(smells, func(a, b QueueSmell) int {
+		return slices.Index(smellOrder, a.Kind) - slices.Index(smellOrder, b.Kind)
+	})
 	if len(smells) > maxSmells {
 		smells = smells[:maxSmells]
 	}
 
 	return smells, nil
+}
+
+// smellOrder is de volgorde van de soorten op de kaart: wat het meest zegt over de tests, eerst.
+var smellOrder = []SmellKind{
+	SmellSkippedTest, SmellRemovedTest, SmellSuppressed, SmellEmptyCatch,
+	SmellBaseline, SmellLoosenedConfig, SmellLintConfig, SmellSnapshot,
 }
 
 // removedSmells zijn de testbestanden en snapshots die weggingen. Een testbestand dat zo hernoemd
