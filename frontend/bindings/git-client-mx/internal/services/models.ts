@@ -204,6 +204,11 @@ export class BlameCommit {
     "authorTime": Date;
     "summary": string;
 
+    /**
+     * Intent is de vraag waarop een agent deze commit schreef (record_intent); leeg als er geen is.
+     */
+    "intent": string;
+
     /** Creates a new BlameCommit instance. */
     constructor($$source: Partial<BlameCommit> = {}) {
         if (!("hash" in $$source)) {
@@ -220,6 +225,9 @@ export class BlameCommit {
         }
         if (!("summary" in $$source)) {
             this["summary"] = "";
+        }
+        if (!("intent" in $$source)) {
+            this["intent"] = "";
         }
 
         Object.assign(this, $$source);
@@ -429,6 +437,11 @@ export class CommitDetails {
     "refs": Ref[];
     "files": CommitFile[];
 
+    /**
+     * Intent is de vraag waarop een agent deze commit schreef (record_intent); leeg als er geen is.
+     */
+    "intent": string;
+
     /** Creates a new CommitDetails instance. */
     constructor($$source: Partial<CommitDetails> = {}) {
         if (!("hash" in $$source)) {
@@ -466,6 +479,9 @@ export class CommitDetails {
         }
         if (!("files" in $$source)) {
             this["files"] = [];
+        }
+        if (!("intent" in $$source)) {
+            this["intent"] = "";
         }
 
         Object.assign(this, $$source);

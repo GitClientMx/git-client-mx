@@ -450,6 +450,33 @@ func (t *Tools) agentTools() []tool {
 			noRepository: true,
 			run:          t.reportStatus,
 		},
+		{
+			// Geen groep en geen bevestiging: een note verandert geen branch, commit of bestand, en
+			// blijft lokaal. Bij elke commit van een agent om toestemming vragen, zou het onbruikbaar maken.
+			Tool: Tool{
+				Name: "record_intent",
+				Description: "After you commit, record the request of the user that the commit answers, and in a sentence or two your approach. " +
+					"Git Client MX keeps it as a git note on the commit (refs/notes/agents) and shows it in Blame and History, so a reader later " +
+					"sees why a line was written. Pass the absolute path of your worktree; commit defaults to its HEAD. Changes no branch, commit " +
+					"or file, and the note stays on this machine.",
+				InputSchema: schema(map[string]any{
+					"worktree": stringProperty("Absolute path of the worktree you work in: your working directory"),
+					"request": map[string]any{
+						"type":        "string",
+						"maxLength":   services.MaxIntentRequest,
+						"description": "The request of the user that this commit answers, in their words where you can (at most 500 characters)",
+					},
+					"approach": map[string]any{
+						"type":        "string",
+						"maxLength":   services.MaxIntentApproach,
+						"description": "How you approached it, in a sentence or two (at most 2000 characters)",
+					},
+					"commit": stringProperty("The commit hash; leave it out for the HEAD of your worktree"),
+				}, "worktree", "request"),
+			},
+			noRepository: true,
+			run:          t.recordIntent,
+		},
 	}
 }
 
@@ -742,6 +769,8 @@ type commitResult struct {
 	Refs       []string     `json:"refs,omitempty"`
 	Message    string       `json:"message"`
 	Files      []fileChange `json:"files"`
+	// Intent is de vraag waarop een agent de commit schreef (record_intent).
+	Intent string `json:"intent,omitempty"`
 }
 
 func (t *Tools) getCommit(ctx context.Context, c call) (any, error) {
@@ -770,6 +799,7 @@ func (t *Tools) getCommit(ctx context.Context, c call) (any, error) {
 		Refs:       refNames(details.Refs),
 		Message:    message,
 		Files:      make([]fileChange, 0, len(details.Files)),
+		Intent:     details.Intent,
 	}
 	for _, f := range details.Files {
 		result.Files = append(result.Files, fileChange{Path: f.Path, OrigPath: f.OrigPath, Change: string(f.Change)})
@@ -875,6 +905,26 @@ func (t *Tools) reportStatus(ctx context.Context, c call) (any, error) {
 	}
 
 	return fmt.Sprintf("Reported %s for %s; the user sees it in the Worktrees view of the app.", in.State, filepath.Base(path)), nil
+}
+
+func (t *Tools) recordIntent(ctx context.Context, c call) (any, error) {
+	var in struct {
+		Worktree string `json:"worktree"`
+		Request  string `json:"request"`
+		Approach string `json:"approach"`
+		Commit   string `json:"commit"`
+	}
+	if err := decode(c.args, &in); err != nil {
+		return nil, err
+	}
+
+	recorded, err := t.services.Agents.RecordIntent(ctx, in.Worktree, in.Commit, in.Request, in.Approach)
+	if err != nil {
+		return nil, err
+	}
+
+	return fmt.Sprintf("Recorded the request for %s (%s) in %s; Blame and History in the app show it.",
+		shortHash(recorded.Commit), recorded.Subject, filepath.Base(recorded.Worktree)), nil
 }
 
 func (t *Tools) showFile(ctx context.Context, c call) (any, error) {

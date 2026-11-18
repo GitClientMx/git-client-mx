@@ -21,8 +21,15 @@ const BLAME: Blame = {
     { commit: '0'.repeat(40), line: 4, text: 'vier' },
   ],
   commits: [
-    { hash: A, authorName: 'Ann', authorEmail: 'ann@example.invalid', authorTime: new Date('2026-11-01T10:00:00Z'), summary: 'Eerste' },
-    { hash: B, authorName: 'Bob', authorEmail: 'bob@example.invalid', authorTime: new Date('2026-11-10T10:00:00Z'), summary: 'Tweede' },
+    { hash: A, authorName: 'Ann', authorEmail: 'ann@example.invalid', authorTime: new Date('2026-11-01T10:00:00Z'), summary: 'Eerste', intent: '' },
+    {
+      hash: B,
+      authorName: 'Bob',
+      authorEmail: 'bob@example.invalid',
+      authorTime: new Date('2026-11-10T10:00:00Z'),
+      summary: 'Tweede',
+      intent: 'Request: Maak het laden sneller\nApproach: Een cache per bestand.',
+    },
   ],
 };
 
@@ -96,6 +103,16 @@ describe('BlamePage', () => {
     expect(root.querySelectorAll('.row__text')[2].textContent).toBe('drie');
   });
 
+  it('laat zien op welke vraag een agent een regel schreef', async () => {
+    const root = await render();
+    const [ann, bob] = [...root.querySelectorAll<HTMLButtonElement>('.who:not(.who--uncommitted)')];
+
+    expect(ann.querySelector('.who__intent')).toBeNull();
+    expect(ann.title).toBe('Eerste — ann@example.invalid');
+    expect(bob.querySelector('.who__intent')).not.toBeNull();
+    expect(bob.title).toBe('Tweede — bob@example.invalid\n\nRequest: Maak het laden sneller\nApproach: Een cache per bestand.');
+  });
+
   it('opent een commit in Historie met een klik', async () => {
     const select = vi.spyOn(TestBed.inject(HistoryStore), 'select').mockResolvedValue(undefined);
     const root = await render('/blame?path=src%2Fa.txt&rev=' + B);
@@ -124,7 +141,7 @@ describe('BlamePage', () => {
     const copy = vi.spyOn(TestBed.inject(Clipboard), 'copy').mockReturnValue(true);
 
     rightClick(root.querySelectorAll('.row')[2]);
-    await vi.waitFor(() => expect(menuLabels()).toEqual(['Copy', 'Show commit', 'Copy hash', 'File history']));
+    await vi.waitFor(() => expect(menuLabels()).toEqual(['Copy', 'Show commit', 'Why: Maak het laden sneller', 'Copy hash', 'File history']));
     menuItem('Copy hash')?.click();
     expect(copy).toHaveBeenCalledWith(B);
 

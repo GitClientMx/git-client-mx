@@ -100,6 +100,12 @@
     cursor: default;
   }
 
+  // Een agent gaf de vraag achter deze commit (record_intent); de tooltip toont hem.
+  &__intent {
+    align-self: center;
+    color: var(--color-accent);
+  }
+
   &__hash {
     flex: none;
     color: var(--color-accent);

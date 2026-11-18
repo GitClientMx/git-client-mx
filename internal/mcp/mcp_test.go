@@ -406,6 +406,69 @@ func TestReportStatus(t *testing.T) {
 	}
 }
 
+func TestRecordIntent(t *testing.T) {
+	r := newRepo(t)
+	x := filepath.Join(r.dir, ".claude", "worktrees", "x")
+	r.git("worktree", "add", "--quiet", "-b", "agent/x", x)
+
+	quoted := func(s string) string {
+		b, err := json.Marshal(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return string(b)
+	}
+
+	if err := os.WriteFile(filepath.Join(x, "retry.txt"), []byte("retry\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gitIn := func(dir string, args ...string) string {
+		out, err := exec.CommandContext(context.Background(), "git", append([]string{"-C", dir}, args...)...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+
+		return strings.TrimSpace(string(out))
+	}
+	gitIn(x, "add", "retry.txt")
+	gitIn(x, "commit", "--quiet", "-m", "Retry bij fetch")
+	head := gitIn(x, "rev-parse", "HEAD")
+
+	// Ook zonder gekozen repository in de app, zoals report_status.
+	r.app.state.Root = ""
+	text := r.ok("record_intent", `{"worktree":`+quoted(x)+`,"request":"Maak fetch robuuster","approach":"Drie pogingen met backoff."}`)
+	if !strings.Contains(text, "Recorded the request for "+head[:7]) || !strings.Contains(text, "Retry bij fetch") {
+		t.Errorf("record_intent = %q", text)
+	}
+
+	r.app.state.Root = r.dir
+	if details := r.ok("get_commit", `{"hash":"`+head+`"}`); !strings.Contains(details, `"intent":"Request: Maak fetch robuuster\nApproach: Drie pogingen met backoff."`) {
+		t.Errorf("get_commit mist de vraag:\n%s", details)
+	}
+	if blame := r.ok("get_blame", `{"path":"retry.txt","rev":"`+head+`"}`); !strings.Contains(blame, "\n  Request: Maak fetch robuuster\n  Approach: Drie pogingen met backoff.\n") {
+		t.Errorf("get_blame mist de vraag:\n%s", blame)
+	}
+
+	for name, args := range map[string]string{
+		"zonder vraag":    `{"worktree":` + quoted(x) + `}`,
+		"lege vraag":      `{"worktree":` + quoted(x) + `,"request":"  "}`,
+		"elders":          `{"worktree":` + quoted(t.TempDir()) + `,"request":"x"}`,
+		"geen hash":       `{"worktree":` + quoted(x) + `,"request":"x","commit":"HEAD"}`,
+		"onbekend veld":   `{"worktree":` + quoted(x) + `,"request":"x","branch":"main"}`,
+		"zonder worktree": `{"request":"x"}`,
+	} {
+		if text, failed := r.call("record_intent", args); !failed {
+			t.Errorf("%s: record_intent lukte: %s", name, text)
+		}
+	}
+
+	// Zonder AgentReporter is de tool er niet.
+	if NewTools(r.app, Services{}).Has("record_intent") {
+		t.Error("record_intent zonder AgentReporter")
+	}
+}
+
 func TestWhoEdits(t *testing.T) {
 	r := newRepo(t)
 	x := filepath.Join(r.dir, ".claude", "worktrees", "x")

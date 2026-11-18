@@ -23,7 +23,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 15 | Credentials en identiteit | Klaar (17 nov. 2026) |
 | 16 | Agent-cockpit: worktrees en parallelle agents | Klaar (18 nov. 2026) |
 | 17 | MCP uitbreiden: meer lezen, daarna nieuwe actiegroepen | Fase 1, 2 en 3A klaar (18 nov. 2026); resources open |
-| 18 | Blame met de vraag: waarom een agent een regel schreef | Idee (18 nov. 2026) |
+| 18 | Blame met de vraag: waarom een agent een regel schreef | Klaar (18 nov. 2026); meepushen nog niet |
 | 19 | Botsingen tussen agents voorkomen, op ongecommit werk | Klaar (18 nov. 2026) |
 | 20 | Lokale merge-wachtrij voor agents | Klaar (18 nov. 2026) |
 
@@ -183,15 +183,21 @@ Instellingen. 29 tools in totaal.
 ### 18. Blame met de vraag
 
 Bij een regel van een agent zegt blame nu alleen "Claude, 14:32". Wat je wilt weten, is op welke
-vraag hij die regel schreef. Idee van 18 nov. 2026:
-- Een MCP-tool `record_intent`: de agent geeft vóór een commit in een paar zinnen de vraag en zijn
-  aanpak. De app zet dat als git note (`refs/notes/agents`) bij de commit.
-- Blame en Historie tonen de note bij een regel of commit: "op de vraag: …".
+vraag hij die regel schreef.
+
+Klaar (18 nov. 2026):
+- De MCP-tool `record_intent`: de agent geeft **na** een commit de vraag en in een paar zinnen zijn
+  aanpak; de app zet dat als git note (`refs/notes/agents`) bij die commit, standaard de HEAD van
+  zijn worktree. Na en niet vóór: vóór de commit is er nog geen hash om de note aan te hangen.
+- Historie toont de vraag onder het commitbericht ("Why this commit"); Blame met een icoon bij de
+  commit, de vraag in de tooltip en "Why: …" in het rechtsklikmenu. `get_commit` en `get_blame`
+  geven hem ook aan agents.
 - Via MCP en niet door de transcripts van Claude Code te lezen: dat formaat is intern en kan per
   versie veranderen.
-- Notes blijven lokaal. Meepushen is een instelling, standaard uit: een vraag kan gevoelig zijn.
-- Notes in plaats van een trailer in het commitbericht: een note kan er later bij of anders, zonder
-  dat de hash verandert.
+- Notes in plaats van een trailer in het commitbericht: een note kan er later bij, zonder dat de
+  hash verandert. Een tweede vraag bij dezelfde commit komt eronder.
+- Notes blijven lokaal: git pusht ze alleen op verzoek. Meepushen als instelling (standaard uit,
+  want een vraag kan gevoelig zijn) is nog niet gebouwd.
 
 ### 19. Botsingen tussen agents voorkomen
 

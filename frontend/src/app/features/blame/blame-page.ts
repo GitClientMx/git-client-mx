@@ -121,6 +121,22 @@ export class BlamePage {
     this.location.back();
   }
 
+  /** De tooltip van een commit in de kantlijn: het bericht en de auteur, en de vraag van een agent. */
+  protected whoTitle(commit: BlameCommit): string {
+
+    const title = `${commit.summary} — ${commit.authorEmail}`;
+
+    return commit.intent === '' ? title : `${title}\n\n${commit.intent}`;
+  }
+
+  /** De eerste regel van de vraag, zonder "Request: ", voor in het menu. */
+  protected firstLine(intent: string): string {
+
+    const line = intent.split('\n')[0].replace(/^Request:\s*/, '');
+
+    return line.length > 80 ? `${line.slice(0, 79)}…` : line;
+  }
+
   protected trackLine(_index: number, row: Row): number {
 
     return row.line;
