@@ -68,7 +68,7 @@
   </div>
 </header>
 
-@if (w.conflicts.length > 0 || w.overlaps.length > 0) {
+@if (w.conflicts.length > 0 || w.overlaps.length > 0 || w.editing.length > 0) {
   <section class="warnings" aria-label="Conflicts">
     @if (w.conflicts.length > 0) {
       <p>
@@ -80,6 +80,12 @@
       <p>
         Conflicts with <strong>{{ overlap.name }}</strong> in
         <span class="mono selectable">{{ overlap.files.join(', ') }}</span>
+      </p>
+    }
+    @for (edit of w.editing; track edit.path) {
+      <p class="warnings__editing">
+        <strong>{{ edit.name }}</strong> is changing {{ edit.files.length === 1 ? 'this file' : 'these files' }} too, and not everything is
+        committed yet: <span class="mono selectable">{{ edit.files.join(', ') }}</span>
       </p>
     }
   </section>

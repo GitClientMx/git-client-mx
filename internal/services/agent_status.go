@@ -113,19 +113,7 @@ func (r *AgentReporter) Report(ctx context.Context, path string, state AgentStat
 		return "", invalidArgument("worktree must be an absolute path")
 	}
 
-	// De diepste worktree waar path in ligt: een agent-worktree ligt ook binnen de hoofdwerkmap.
-	best := ""
-	for _, root := range r.workspace.roots() {
-		worktrees, err := r.workspace.git.Worktrees(ctx, root)
-		if err != nil {
-			continue
-		}
-		for _, wt := range worktrees {
-			if !wt.Bare && !wt.Prunable && insidePath(path, wt.Path) && len(wt.Path) > len(best) {
-				best = wt.Path
-			}
-		}
-	}
+	_, best := r.workspace.worktreeOf(ctx, path)
 	if best == "" {
 		return "", invalidArgument("not a worktree of a repository that is open in Git Client MX: " + cutText(path, 200))
 	}

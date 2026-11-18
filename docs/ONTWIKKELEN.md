@@ -134,7 +134,7 @@ de app een bestand of commit laat tonen. Het staat standaard uit.
    in het auditlog.
 
 Claude Code leest ook de worktrees van de cockpit (`list_worktrees`, met wat andere agents
-meldden), de stashes (`list_stashes`, `get_stash`) en wie een regel het laatst veranderde
+meldden), wie de bestanden die hij wil aanpassen al verandert (`who_edits`), de stashes (`list_stashes`, `get_stash`) en wie een regel het laatst veranderde
 (`get_blame`), en `get_diff` zonder pad geeft een diffstat van alle bestanden. Dat verandert niets en vraagt geen bevestiging.
 
 De app biedt ook prompts aan die je zelf start: `review_staged`, `suggest_commit_message`,
@@ -159,6 +159,10 @@ naast elkaar, vergeleken met de branch van de tab (meestal `main`). Per worktree
 - **waar het botst**: welke bestanden zouden conflicteren als je hem merget, en met welke andere
   agent hij dezelfde bestanden anders veranderde. De app rekent dat uit met `git merge-tree`, zonder
   een werkmap aan te raken.
+- **waar het gaat botsen**: in oranje, welke andere werkmap nu dezelfde bestanden verandert
+  (*Same file as two right now*), terwijl aan minstens één kant nog niet alles gecommit is.
+  `merge-tree` ziet dat pas na een commit; dit al zodra er iets in de werkmap verandert. Ook je
+  eigen hoofdwerkmap telt mee: werk jij in een bestand waar een agent ook in zit, dan zie je dat.
 
 Rechts staan de bestanden en de diff van de gekozen worktree sinds hij afsplitste. Vanuit de
 weergave kan het volgende:
@@ -197,11 +201,18 @@ Wil je dat agents hun status melden, zet dan het MCP-endpoint aan (zie hierboven
 ```
 Report your progress with the git-client-mx tool report_status: when you start, at milestones,
 when you wait for me, and when you are done or blocked. Use your working directory as worktree.
+Before you change files, call who_edits with them; if another worktree already changes one,
+avoid it or ask me first.
 ```
 
 `report_status` verandert niets aan git en vraagt dus geen bevestiging. Hij werkt alleen voor een
 worktree van een repository die in de app open is. Meldingen staan alleen in het geheugen van de
 app.
+
+`who_edits` zegt per bestand welke andere worktrees het al veranderen: ongecommit in hun werkmap,
+of in commits die nog niet in de basis zitten, met wat die agent meldde. Ook dat verandert niets.
+De instructies van het MCP-endpoint vragen agents al om het te gebruiken; de regel in `CLAUDE.md`
+maakt het steviger.
 
 ## Claude in de app
 

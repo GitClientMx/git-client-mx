@@ -54,7 +54,8 @@
 
   &__meta,
   &__message,
-  &__warning {
+  &__warning,
+  &__editing {
     overflow: hidden;
     font-size: var(--font-size-sm);
     text-overflow: ellipsis;
@@ -67,6 +68,11 @@
 
   &__warning {
     color: var(--color-danger);
+  }
+
+  // Nog geen conflict, wel een op komst: twee werkmappen in hetzelfde bestand.
+  &__editing {
+    color: var(--color-warning);
   }
 }
 

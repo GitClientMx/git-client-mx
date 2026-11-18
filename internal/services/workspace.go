@@ -141,6 +141,34 @@ func (w *Workspace) roots() []string {
 	return roots
 }
 
+// worktreeOf zoekt in de open repositories de worktree waar path in ligt: de diepste, want een
+// agent-worktree ligt ook binnen de hoofdwerkmap. root is een open repository met die worktree,
+// het liefst de hoofdwerkmap, zodat List tegen diens branch vergelijkt. Allebei leeg als path in
+// geen ervan ligt.
+func (w *Workspace) worktreeOf(ctx context.Context, path string) (root, worktree string) {
+	rootIsMain := false
+	for _, candidate := range w.roots() {
+		worktrees, err := w.git.Worktrees(ctx, candidate)
+		if err != nil || len(worktrees) == 0 {
+			continue
+		}
+		isMain := samePath(candidate, worktrees[0].Path)
+		for _, wt := range worktrees {
+			if wt.Bare || wt.Prunable || !insidePath(path, wt.Path) {
+				continue
+			}
+			deeper := len(wt.Path) > len(worktree)
+			// Dezelfde worktree via een andere open tab: de hoofdwerkmap gaat voor.
+			betterRoot := samePath(wt.Path, worktree) && isMain && !rootIsMain
+			if deeper || betterRoot {
+				root, worktree, rootIsMain = candidate, wt.Path, isMain
+			}
+		}
+	}
+
+	return root, worktree
+}
+
 // IsOpen zegt of root geopend is; voor de assistent, die alleen in een open repository werkt.
 func (w *Workspace) IsOpen(root string) bool {
 	return w.require(root) == nil

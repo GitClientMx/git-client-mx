@@ -11,7 +11,7 @@ import { Splitter } from '../../shared/ui/splitter';
 import { WorktreeActions } from './worktree-actions';
 import { WorktreeDetails } from './worktree-details';
 import { WorktreeStateLabel } from './worktree-state';
-import { divergenceText, timeAgo } from './worktree-text';
+import { divergenceText, editingText, timeAgo } from './worktree-text';
 import { plural } from '../../shared/format';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 
@@ -41,6 +41,7 @@ export class WorktreesPage {
   protected readonly clipboard = inject(Clipboard);
 
   protected readonly divergence = divergenceText;
+  protected readonly editing = editingText;
   protected readonly plural = plural;
   protected readonly describe = describeError;
   protected readonly listWidth = signal(360);

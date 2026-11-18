@@ -63,6 +63,8 @@ export {
     DiffLine,
     EdgeKind,
     FileDiff,
+    FileEditor,
+    FileEditors,
     FileStatus,
     GitInfo,
     GraphEdge,

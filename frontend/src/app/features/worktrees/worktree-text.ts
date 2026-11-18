@@ -1,4 +1,4 @@
-import { AgentState, WorktreeInfo } from '../../core/wails/backend';
+import { AgentState, WorktreeInfo, WorktreeOverlap } from '../../core/wails/backend';
 
 /** De kleur van een status: de kleuren van de app. */
 export type StateTone = 'accent' | 'success' | 'warning' | 'danger' | 'muted';
@@ -57,6 +57,17 @@ export function divergenceText(worktree: WorktreeInfo): string {
   }
 
   return parts.join(' ');
+}
+
+/**
+ * Kort voor in de lijst, als een andere worktree nu dezelfde bestanden verandert:
+ * "Same file as one right now" of "Same 3 files as one right now".
+ */
+export function editingText(overlap: WorktreeOverlap): string {
+
+  const files = overlap.files.length === 1 ? 'file' : `${overlap.files.length} files`;
+
+  return `Same ${files} as ${overlap.name} right now`;
 }
 
 /** Een aantal met het woord erbij, zoals "1 file" of "3 files". */
