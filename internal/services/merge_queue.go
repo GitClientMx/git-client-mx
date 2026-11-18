@@ -689,12 +689,16 @@ func (q *MergeQueue) runTests(ctx context.Context, root, merge, command string) 
 
 // removeTrial haalt de tijdelijke worktree weg, ook als de context van de tests al voorbij is.
 func (q *MergeQueue) removeTrial(root, dir string) {
+	removeTrialWorktree(q.workspace.git, root, dir)
+}
+
+func removeTrialWorktree(runner *git.Runner, root, dir string) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 
-	if err := q.workspace.git.ForceRemoveWorktree(ctx, root, dir); err != nil {
-		_ = os.RemoveAll(dir)                         //nolint:errcheck // Wat blijft staan, ruimt prune op.
-		_ = q.workspace.git.PruneWorktrees(ctx, root) //nolint:errcheck // Zie hierboven.
+	if err := runner.ForceRemoveWorktree(ctx, root, dir); err != nil {
+		_ = os.RemoveAll(dir)                //nolint:errcheck // Wat blijft staan, ruimt prune op.
+		_ = runner.PruneWorktrees(ctx, root) //nolint:errcheck // Zie hierboven.
 	}
 }
 
@@ -727,6 +731,72 @@ func trialPath() (string, error) {
 // isTrial zegt of path een tijdelijke worktree van de wachtrij is.
 func isTrial(path string) bool {
 	return insidePath(path, trialRoot()) && !samePath(path, trialRoot())
+}
+
+// staleTrialAge: zo oud is een tijdelijke worktree zeker een rest. Een proef leeft hoogstens het
+// uitchecken, testTimeout en removeTrial (een minuut); de rest is marge voor het uitchecken van
+// een grote repository.
+const staleTrialAge = testTimeout + 10*time.Minute
+
+// RemoveStaleTrials haalt de tijdelijke worktrees van de wachtrij weg die een eerder proces liet
+// staan, en geeft hoeveel. Stopt de app terwijl een test loopt, dan komt removeTrial niet meer aan
+// de beurt. Een losse functie en geen methode van MergeQueue: Wails zou die aan de frontend geven.
+//
+// De map is gedeeld: de app en de servermodus kunnen tegelijk testen, ook met een oudere build.
+// Daarom telt alleen de leeftijd, niet wie de proef maakte: wat ouder is dan staleTrialAge, kan
+// niet meer lopen. De wijzigingstijd van de map is nooit ouder dan het aanmaken, dus een lopende
+// proef gaat nooit weg; een rest die nog te jong is, gaat bij de volgende start.
+func RemoveStaleTrials(runner *git.Runner) int {
+	entries, err := os.ReadDir(trialRoot())
+	if err != nil {
+		return 0
+	}
+
+	removed := 0
+	for _, entry := range entries {
+		info, err := entry.Info()
+		if err != nil || !entry.IsDir() || time.Since(info.ModTime()) < staleTrialAge {
+			continue
+		}
+
+		dir := filepath.Join(trialRoot(), entry.Name())
+		if root := trialRepository(dir); root != "" {
+			removeTrialWorktree(runner, root, dir)
+		} else {
+			_ = os.RemoveAll(dir) //nolint:errcheck // Wat blijft staan, komt bij de volgende start terug.
+		}
+		if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
+			removed++
+		}
+	}
+
+	return removed
+}
+
+// trialRepository is de hoofdwerkmap van de repository waar de tijdelijke worktree dir bij hoort,
+// uit zijn .git-bestand ("gitdir: <repo>/.git/worktrees/<naam>"). Leeg als dat niet te lezen is,
+// of als de repository geen gewone .git-map heeft; dan blijft het bij de map weghalen, en ruimt git
+// zijn eigen administratie later op (worktree prune).
+func trialRepository(dir string) string {
+	data, err := os.ReadFile(filepath.Join(dir, ".git"))
+	if err != nil {
+		return ""
+	}
+	gitdir, ok := strings.CutPrefix(strings.TrimSpace(string(data)), "gitdir: ")
+	if !ok || gitdir == "" {
+		return ""
+	}
+	// Met worktree.useRelativePaths (git 2.48) staat er een pad vanaf de worktree.
+	if !filepath.IsAbs(gitdir) {
+		gitdir = filepath.Join(dir, gitdir)
+	}
+
+	common := filepath.Dir(filepath.Dir(filepath.Clean(gitdir)))
+	if filepath.Base(common) != ".git" || filepath.Base(filepath.Dir(filepath.Clean(gitdir))) != "worktrees" {
+		return ""
+	}
+
+	return filepath.Dir(common)
 }
 
 func (rq *repoQueue) find(path string) *queueEntry {

@@ -217,6 +217,9 @@ func main() {
 		}
 	}
 	queue := services.NewMergeQueue(workspace, worktrees, statuses, store, runShell, helper, notifier)
+	// Proef-worktrees van een eerder proces dat tijdens een test stopte; op de achtergrond, want
+	// git kan er even over doen en de app hoeft er niet op te wachten.
+	go services.RemoveStaleTrials(runner)
 	// Het merge-dossier per agent-branch; de wachtrij maakt er ook het bericht van zijn proef-merges
 	// mee, van Claude als er een API-sleutel is.
 	dossiers := services.NewDossierService(workspace, worktrees, statuses, queue, helper)

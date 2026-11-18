@@ -279,7 +279,10 @@ zonder main, de branch of de werkmap van de agent aan te raken. Daarop:
   kan zo niet bepalen wat er op je machine draait. Zonder testcommando telt alleen of de merge
   schoon is. Is er nog geen, dan stelt de dialoog er een voor uit `composer.json`, `package.json`
   en `go.mod` in de hoofdwerkmap (bijvoorbeeld `composer install && composer test` of
-  `npm ci && npm test`); dat voorstel kijk je na en sla je zelf op.
+  `npm ci && npm test`); dat voorstel kijk je na en sla je zelf op. De checkouts staan in
+  `git-client-mx-trials` in de tijdelijke map en gaan na de test weg. Stopte de app tijdens een
+  test, dan ruimt hij bij de volgende start op wat ouder is dan een half uur (de test mag 20
+  minuten, plus marge): zo raakt hij nooit een test die een ander proces nog draait.
 - kijkt **Claude** na wat de branch binnenbrengt, als er een API-sleutel is (zie Claude in de app).
   De diff gaat daarvoor naar Anthropic. De bevindingen staan op de kaart; ze houden de merge niet
   tegen.
