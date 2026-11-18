@@ -111,6 +111,42 @@ export class AskpassRequest {
 }
 
 /**
+ * AutostartStatus is wat de app over starten met Windows laat zien.
+ */
+export class AutostartStatus {
+    /**
+     * Supported: deze build kan zich bij het inloggen laten starten (alleen Windows, met venster).
+     */
+    "supported": boolean;
+
+    /**
+     * Enabled: de app staat in de Run-sleutel. Het register is de bron van de waarheid, zodat een
+     * wijziging via Taakbeheer of Instellingen van Windows meteen klopt.
+     */
+    "enabled": boolean;
+
+    /** Creates a new AutostartStatus instance. */
+    constructor($$source: Partial<AutostartStatus> = {}) {
+        if (!("supported" in $$source)) {
+            this["supported"] = false;
+        }
+        if (!("enabled" in $$source)) {
+            this["enabled"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new AutostartStatus instance from a string or object.
+     */
+    static createFrom($$source: any = {}): AutostartStatus {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new AutostartStatus($$parsedSource as Partial<AutostartStatus>);
+    }
+}
+
+/**
  * Blame is een bestand per regel, met de commits die erin voorkomen.
  */
 export class Blame {

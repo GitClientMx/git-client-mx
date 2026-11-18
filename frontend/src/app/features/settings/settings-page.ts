@@ -11,6 +11,7 @@ import { confirm } from '../../shared/ui/confirm-dialog';
 import { IdentitySettings } from '../credentials/identity-settings';
 import { LoginSettings } from '../credentials/login-settings';
 import { SshKeySettings } from '../credentials/ssh-key-settings';
+import { AutostartSettings } from '../autostart/autostart-settings';
 import { UpdateSettings } from '../update/update-settings';
 
 /** Een groep acties die een MCP-client mag vragen. */
@@ -48,7 +49,7 @@ const PROBLEMS: Record<string, string> = {
  */
 @Component({
   selector: 'app-settings-page',
-  imports: [DatePipe, IdentitySettings, LoginSettings, SshKeySettings, UpdateSettings],
+  imports: [DatePipe, IdentitySettings, LoginSettings, SshKeySettings, UpdateSettings, AutostartSettings],
   templateUrl: './settings-page.html',
   styleUrl: './settings-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
