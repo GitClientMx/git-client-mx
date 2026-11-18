@@ -1118,7 +1118,8 @@ Opgeleverd:
     met een eigen dialoog.
   - New agent, Prune, en een commando in de palette.
 - **Tests**:
-  - 21 Go-tests (git-laag, service, reporter, MCP) en 21 Vitest-tests.
+  - 23 Go-tests (git-laag, service, reporter, MCP), 21 Vitest-tests en een Playwright-test
+    (`e2e/worktrees.e2e.ts`: twee agents die conflicteren, en er een weghalen met zijn branch).
   - In de servermodus doorgelopen, met twee agents die met main en met elkaar conflicteren:
     aanmaken, mergen met een merge-commit, weghalen met de branch (Undo staat klaar), en
     `report_status` via het MCP-endpoint, live in de weergave.
