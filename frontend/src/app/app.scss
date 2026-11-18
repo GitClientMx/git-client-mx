@@ -1,4 +1,4 @@
-// Van boven naar beneden: top bar, de werkruimte en de statusbalk. In de werkruimte links de tabs,
+// Van boven naar beneden: top bar, de werkruimte, eventueel de terminals en de statusbalk. In de werkruimte links de tabs,
 // meldingen (synchroniseren, lopende merge) en de weergave, rechts eventueel het paneel van Claude.
 // Alleen de weergave rekt mee.
 :host {
@@ -117,6 +117,18 @@
     font-size: 11px;
     font-weight: 600;
     text-align: center;
+  }
+}
+
+// Het terminalpaneel onder de werkruimte. De werkruimte rekt mee, het paneel niet: zijn hoogte
+// komt van de splitter. Hoogstens 70% van het venster, zodat de werkruimte zichtbaar blijft.
+.terminals {
+  flex: none;
+  max-height: 70%;
+
+  &__splitter {
+    flex: none;
+    height: 5px;
   }
 }
 

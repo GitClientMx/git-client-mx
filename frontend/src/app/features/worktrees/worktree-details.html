@@ -35,6 +35,16 @@
       <app-icon name="terminal" [size]="14" />
       Start Claude Code
     </button>
+    <button
+      type="button"
+      class="button button--small"
+      [disabled]="!actions.canStart(w)"
+      title="Run Claude Code in the terminal panel of this app. It stops when the app closes."
+      (click)="actions.startInApp(w)"
+    >
+      <app-icon name="terminal" [size]="14" />
+      Start in app
+    </button>
     @if (!w.current) {
       <button type="button" class="button button--small" [disabled]="!actions.canMerge(w)" (click)="actions.merge(w)">
         <app-icon name="merge" [size]="14" />

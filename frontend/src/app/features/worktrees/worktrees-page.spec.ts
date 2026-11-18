@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
+import { TerminalStore } from '../../core/state/terminal-store';
 import { AppError } from '../../core/wails/app-error';
 import { AgentState, ChangeKind } from '../../core/wails/backend';
 import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, worktree, worktreeList } from '../../testing/fake-backend';
@@ -178,6 +179,23 @@ describe('WorktreesPage', () => {
 
     button(root, 'Start Claude Code')?.click();
     await vi.waitFor(() => expect(root.querySelector('.banner')?.textContent).toContain('Claude Code was not found'));
+  });
+
+  it('start Claude Code in het terminalpaneel van de app', async () => {
+    const one = agentWorktree('one');
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
+
+    const root = await render();
+    const terminals = TestBed.inject(TerminalStore);
+
+    button(root, 'Start in app')?.click();
+
+    await vi.waitFor(() => expect(backend.startAgentInApp).toHaveBeenCalledWith(REPOSITORY.root, one.path));
+    await vi.waitFor(() => expect(terminals.terminals()).toHaveLength(1));
+    expect(terminals.active()).toBe(terminals.terminals()[0].id);
+    expect(terminals.open()).toBe(true);
+    expect(backend.startAgent).not.toHaveBeenCalled();
   });
 
   it('ruimt worktrees op waarvan de map weg is', async () => {

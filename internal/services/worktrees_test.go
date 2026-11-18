@@ -24,6 +24,7 @@ type worktreeEnv struct {
 	notifier *fakeNotifier
 	trashed  []string
 	launcher *fakeLauncher
+	consoles *fakeConsoles
 }
 
 func newWorktreeEnv(t *testing.T) *worktreeEnv {
@@ -32,9 +33,11 @@ func newWorktreeEnv(t *testing.T) *worktreeEnv {
 	e := openRepo(t)
 	e.commit("a.txt", "a\n")
 
-	w := &worktreeEnv{env: e, notifier: &fakeNotifier{}, launcher: &fakeLauncher{running: map[int]chan struct{}{}}}
+	launcher := &fakeLauncher{running: map[int]chan struct{}{}}
+	w := &worktreeEnv{env: e, notifier: &fakeNotifier{}, launcher: launcher, consoles: &fakeConsoles{launcher: launcher}}
 	w.statuses = NewAgentStatuses(w.notifier)
-	w.service = NewWorktreeService(e.workspace, w.trash, w.launcher, w.statuses)
+	terminals := NewTerminalService(w.consoles.start, w.notifier)
+	w.service = NewWorktreeService(e.workspace, w.trash, w.launcher, terminals, w.statuses)
 
 	return w
 }
@@ -480,7 +483,7 @@ func TestStartAgent(t *testing.T) {
 	}
 
 	// Zonder terminal, zoals in de servermodus.
-	server := NewWorktreeService(w.workspace, w.trash, nil, w.statuses)
+	server := NewWorktreeService(w.workspace, w.trash, nil, nil, w.statuses)
 	assertCode(t, server.StartAgent(ctx, w.root, two), CodeUnsupported)
 }
 
@@ -539,7 +542,7 @@ func TestListReleasesTheLockOfAClaudeThatStopped(t *testing.T) {
 	runIn(t, w.root, "worktree", "lock", "--reason", "claude agent own (pid 4242)", own)
 
 	// Zonder terminal, zoals in de servermodus, kan de app niet kijken: alles blijft staan.
-	server := NewWorktreeService(w.workspace, w.trash, nil, w.statuses)
+	server := NewWorktreeService(w.workspace, w.trash, nil, nil, w.statuses)
 	if _, err := server.List(context.Background(), w.root); err != nil {
 		t.Fatal(err)
 	}

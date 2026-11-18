@@ -7,3 +7,5 @@
 @use 'styles/tones';
 @use 'styles/overlay';
 @use 'styles/menu';
+// De opmaak van xterm.js, voor het terminalpaneel; zonder deze staat de invoer-textarea in beeld.
+@use '@xterm/xterm/css/xterm';

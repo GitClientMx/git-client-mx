@@ -49,6 +49,16 @@ export const RepoChanged = "repo:changed";
 export const SyncProgress = "sync:progress";
 
 /**
+ * Name of the custom event "terminal:exited".
+ */
+export const TerminalExited = "terminal:exited";
+
+/**
+ * Name of the custom event "terminal:output".
+ */
+export const TerminalOutput = "terminal:output";
+
+/**
  * Name of the custom event "worktrees:status".
  */
 export const WorktreesStatus = "worktrees:status";

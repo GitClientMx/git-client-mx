@@ -9,6 +9,7 @@ import { ChangesStore } from './core/state/changes-store';
 import { RepositoryStore } from './core/state/repository-store';
 import { StashStore } from './core/state/stash-store';
 import { SystemStore } from './core/state/system-store';
+import { TerminalStore } from './core/state/terminal-store';
 import { UpdateStore } from './core/state/update-store';
 import { WorktreeStore } from './core/state/worktree-store';
 import { Theme, ThemeService } from './core/theme/theme.service';
@@ -27,6 +28,7 @@ import { UndoMenu } from './features/undo/undo-menu';
 import { AskpassPrompter } from './features/sync/askpass-dialog';
 import { SyncBar } from './features/sync/sync-bar';
 import { SyncError } from './features/sync/sync-error';
+import { TerminalPanel } from './features/terminal/terminal-panel';
 import { openUpdateDialog } from './features/update/update-dialog';
 import { Icon, IconName } from './shared/ui/icon';
 import { Splitter } from './shared/ui/splitter';
@@ -38,13 +40,14 @@ const THEME_ICONS: Record<Theme, IconName> = { system: 'theme-system', light: 't
 /**
  * De app-shell: bovenaan de top bar (repository, branch, synchroniseren, Claude, thema en
  * instellingen), daaronder de tabs van de weergaven en de actieve weergave, rechts het paneel van
- * Claude als het open is, en onderaan een statusbalk.
+ * Claude als het open is, daaronder de terminals van de app als die er zijn, en onderaan een
+ * statusbalk.
  */
 @Component({
   selector: 'app-root',
   imports: [
     RouterOutlet, RouterLink, RouterLinkActive, RepositoryTabs, RepositoryMenu, BranchMenu, SyncBar, SyncError, StashNotice, UndoBar, UndoMenu, OperationBar,
-    AssistantPanel, Icon, Splitter, TextMenu,
+    AssistantPanel, TerminalPanel, Icon, Splitter, TextMenu,
   ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
@@ -59,6 +62,8 @@ export class App {
   protected readonly assistant = inject(AssistantStore);
   protected readonly autoFetch = inject(AutoFetchStore);
   protected readonly updates = inject(UpdateStore);
+  // Vanaf het begin: de uitvoer van een nieuwe terminal komt al voor de terminal zelf.
+  protected readonly terminals = inject(TerminalStore);
   private readonly commands = inject(Commands);
   private readonly dialog = inject(Dialog);
   private readonly overlay = inject(Overlay);

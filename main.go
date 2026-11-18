@@ -53,6 +53,8 @@ func init() {
 	application.RegisterEvent[mcp.LastCall](mcp.EventActivity)
 	application.RegisterEvent[assistant.Event](assistant.EventAssistant)
 	application.RegisterEvent[string](services.EventWorktreeStatus)
+	application.RegisterEvent[services.TerminalOutput](services.EventTerminalOutput)
+	application.RegisterEvent[services.TerminalExit](services.EventTerminalExited)
 }
 
 // eventNotifier stuurt events van de services via Wails naar de frontend.
@@ -77,6 +79,16 @@ func (terminal) Launch(dir string) (services.LaunchedAgent, error) {
 
 func (terminal) Running(pid int, started time.Time) bool {
 	return desktop.Running(pid, started)
+}
+
+// startPseudoConsole start Claude Code voor het terminalpaneel van de app (services.PTYStarter).
+func startPseudoConsole(dir string, cols, rows int) (services.PTY, error) {
+	console, err := desktop.StartClaudeInPseudoConsole(dir, cols, rows)
+	if err != nil {
+		return nil, err
+	}
+
+	return console, nil
 }
 
 func main() {
@@ -117,11 +129,15 @@ func main() {
 	// De cockpit voor worktrees, ook voor list_worktrees van het MCP-endpoint. In de servermodus opent de app geen terminals: daar draaien de
 	// end-to-end-tests.
 	var launcher services.Launcher
+	var pseudoConsoles services.PTYStarter
 	if !serverMode {
 		launcher = terminal{}
+		pseudoConsoles = startPseudoConsole
 	}
 
-	worktrees := services.NewWorktreeService(workspace, trash.Move, launcher, statuses)
+	// De terminals onderin het venster, met een Claude Code die de app zelf draait.
+	terminals := services.NewTerminalService(pseudoConsoles, notifier)
+	worktrees := services.NewWorktreeService(workspace, trash.Move, launcher, terminals, statuses)
 
 	// Dezelfde services voor de GUI en het MCP-endpoint: dezelfde validatie, en de log-sessies en
 	// het slot per repository gedeeld.
@@ -194,6 +210,7 @@ func main() {
 			application.NewService(services.NewSSHKeyService(sshkeys.Dir, trash.Move)),
 			application.NewService(services.NewIdentityService(workspace)),
 			application.NewService(worktrees),
+			application.NewService(terminals),
 			application.NewService(mcp.NewEndpointService(endpoint)),
 			application.NewService(helper),
 			application.NewService(updates),

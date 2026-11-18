@@ -1111,6 +1111,20 @@ Opgeleverd:
     `Claude Code, started by Git Client MX (pid <pid>, <starttijd>)`. Stopt het proces, dan haalt de
     app de lock weg. Na een herstart doet `List` dat, als dat pid met die starttijd niet meer
     loopt. Locks met een andere reden blijven staan.
+- **Claude Code in de app** (`StartAgentInApp`, `TerminalService`, `desktop.PseudoConsole`), naast
+  de eigen terminal, die de standaard blijft (18 nov. 2026):
+  - Claude Code draait in een pseudoconsole (ConPTY) en in een Job object met
+    `KILL_ON_JOB_CLOSE`: stopt de app, of sluit de gebruiker de tab, dan stopt ook alles wat
+    Claude Code startte. Dezelfde lock als bij Start Claude Code, via een gedeelde `startAgent`.
+  - Uitvoer gaat als event `terminal:output` naar de frontend, in base64 (`[]byte`), want een stuk
+    kan midden in een UTF-8-teken ophouden; xterm.js zet de bytes zelf om. `terminal:exited`
+    komt na de laatste uitvoer: de service sluit de pseudoconsole pas als het proces stopte, en
+    meldt het einde als `Read` `io.EOF` gaf.
+  - Go onthoudt de laatste 256 KiB per terminal (`Backlog`), zodat de frontend na herladen het
+    scherm opnieuw opbouwt. De `TerminalStore` luistert vanaf de start, want de eerste uitvoer
+    komt voordat `StartAgentInApp` de terminal teruggeeft.
+  - Het paneel en xterm.js laden met `@defer` bij de eerste terminal; zo blijft de initiële bundel
+    onder 1 MB.
 - **Status via MCP** (`AgentStatuses`, `AgentReporter`, de tool `report_status`):
   - Een agent meldt *working*, *waiting*, *done* of *blocked* met één regel tekst.
   - Het pad moet in een worktree van een open repository liggen.
@@ -1144,6 +1158,10 @@ Bevindingen:
   meteen: het venster flitste alleen even op. `startConsole` roept `CreateProcess` aan zonder die
   vlag, en `TestStartConsole` kijkt of het kind zijn console als stdin, stdout en stderr heeft
   (18 nov. 2026).
+- **Bij een pseudoconsole juist wél `STARTF_USESTDHANDLES`, met ongeldige handles.** Zonder de
+  vlag erft het programma de stdin, stdout en stderr van de app als die omgeleid zijn, zoals
+  onder `go test`, en komt er in de pseudoconsole niets aan. Met `INVALID_HANDLE_VALUE` krijgt
+  het de handles van de pseudoconsole. `TestPseudoConsole` faalt zonder.
 - **Bindings via Bash, niet via PowerShell 5.1.** Daar valt de lege `-f ''` van
   `wails3 generate bindings` weg, waarna `-clean=true` als waarde van `-f` geldt.
 - **Claude Code locked een worktree alleen als hij die zelf maakt.** Een `claude` die je in een

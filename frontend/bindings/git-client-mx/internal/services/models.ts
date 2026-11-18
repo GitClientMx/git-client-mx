@@ -2269,6 +2269,123 @@ export class TagInfo {
 }
 
 /**
+ * Terminal is een Claude Code die in de app draait, in het terminalpaneel onderin het venster.
+ */
+export class Terminal {
+    "id": string;
+
+    /**
+     * Title is de naam van de worktree.
+     */
+    "title": string;
+
+    /**
+     * Path is de map waarin Claude Code draait.
+     */
+    "path": string;
+    "running": boolean;
+
+    /**
+     * ExitCode is de exitcode van Claude Code, als Running onwaar is; -1 als die onbekend is.
+     */
+    "exitCode": number;
+
+    /** Creates a new Terminal instance. */
+    constructor($$source: Partial<Terminal> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("running" in $$source)) {
+            this["running"] = false;
+        }
+        if (!("exitCode" in $$source)) {
+            this["exitCode"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Terminal instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Terminal {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new Terminal($$parsedSource as Partial<Terminal>);
+    }
+}
+
+/**
+ * TerminalExit meldt dat het programma in een terminal stopte.
+ */
+export class TerminalExit {
+    "id": string;
+    "exitCode": number;
+
+    /** Creates a new TerminalExit instance. */
+    constructor($$source: Partial<TerminalExit> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("exitCode" in $$source)) {
+            this["exitCode"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TerminalExit instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TerminalExit {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new TerminalExit($$parsedSource as Partial<TerminalExit>);
+    }
+}
+
+/**
+ * TerminalOutput is wat het programma in een terminal schreef.
+ */
+export class TerminalOutput {
+    "id": string;
+
+    /**
+     * Data is tekst met VT-escapecodes, voor xterm.js. In JSON is het base64: een stuk kan midden
+     * in een UTF-8-teken ophouden.
+     */
+    "data": string;
+
+    /** Creates a new TerminalOutput instance. */
+    constructor($$source: Partial<TerminalOutput> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("data" in $$source)) {
+            this["data"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TerminalOutput instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TerminalOutput {
+        const $$createField1_0 = $Create.ByteSlice;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("data" in $$parsedSource) {
+            $$parsedSource["data"] = $$createField1_0($$parsedSource["data"]);
+        }
+        return new TerminalOutput($$parsedSource as Partial<TerminalOutput>);
+    }
+}
+
+/**
  * UndoItem is een actie in de lijst van Ongedaan maken.
  */
 export class UndoItem {

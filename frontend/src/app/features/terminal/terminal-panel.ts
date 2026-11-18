@@ -1,0 +1,53 @@
+import { Dialog } from '@angular/cdk/dialog';
+import { Component, computed, inject } from '@angular/core';
+
+import { TerminalStore } from '../../core/state/terminal-store';
+import { Terminal } from '../../core/wails/backend';
+import { describeError } from '../../core/wails/error-messages';
+import { confirm } from '../../shared/ui/confirm-dialog';
+import { Icon } from '../../shared/ui/icon';
+import { TerminalView } from './terminal-view';
+
+/**
+ * Het paneel onderin het venster met de terminals van de app: een tab per Claude Code die de
+ * app zelf draait. Ingeklapt staan alleen de tabs er; de terminals blijven dan bestaan, zodat
+ * hun scherm en scrollback niet verloren gaan.
+ */
+@Component({
+  selector: 'app-terminal-panel',
+  imports: [Icon, TerminalView],
+  templateUrl: './terminal-panel.html',
+  styleUrl: './terminal-panel.scss',
+  host: { '[class.terminal-panel--closed]': '!store.open()' },
+})
+export class TerminalPanel {
+
+  protected readonly store = inject(TerminalStore);
+  private readonly dialog = inject(Dialog);
+
+  protected readonly errorMessage = computed(() => {
+    const error = this.store.error();
+
+    return error === null ? null : describeError(error);
+  });
+
+  /** Sluit de tab; loopt Claude Code er nog, dan eerst vragen, want die stopt dan. */
+  protected async close(terminal: Terminal): Promise<void> {
+
+    if (terminal.running) {
+      const ok = await confirm(this.dialog, {
+        title: `Stop Claude Code in ${terminal.title}?`,
+        message: 'Claude Code stops, together with everything it started, and the conversation in this terminal is gone. '
+          + 'With claude --continue you can pick it up again in the worktree.',
+        confirm: 'Stop and close',
+        danger: true,
+      });
+
+      if (!ok) {
+        return;
+      }
+    }
+
+    await this.store.close(terminal.id);
+  }
+}

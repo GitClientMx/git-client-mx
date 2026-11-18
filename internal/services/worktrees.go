@@ -156,6 +156,7 @@ type WorktreeService struct {
 	workspace *Workspace
 	trash     func(paths []string) error
 	launch    Launcher
+	terminals *TerminalService
 	statuses  *AgentStatuses
 
 	mu sync.Mutex
@@ -169,12 +170,13 @@ type WorktreeService struct {
 }
 
 // NewWorktreeService maakt een WorktreeService. launch is nil waar de app geen terminal kan
-// openen, zoals in de servermodus.
-func NewWorktreeService(workspace *Workspace, trash func(paths []string) error, launch Launcher, statuses *AgentStatuses) *WorktreeService {
+// openen, zoals in de servermodus; terminals start Claude Code in de app zelf (StartAgentInApp).
+func NewWorktreeService(workspace *Workspace, trash func(paths []string) error, launch Launcher, terminals *TerminalService, statuses *AgentStatuses) *WorktreeService {
 	return &WorktreeService{
 		workspace: workspace,
 		trash:     trash,
 		launch:    launch,
+		terminals: terminals,
 		statuses:  statuses,
 		conflicts: map[[2]string][]string{},
 		changed:   map[[2]string][]string{},
@@ -683,11 +685,42 @@ func (s *WorktreeService) Prune(ctx context.Context, root string) error {
 // loopt, heeft de worktree een lock: de cockpit toont hem als Running, en Remove weigert. Heeft
 // de worktree al een lock, dan werkt daar al een agent, en weigert StartAgent.
 func (s *WorktreeService) StartAgent(ctx context.Context, root, path string) error {
+	var launch func(dir string) (LaunchedAgent, error)
+	if s.launch != nil {
+		launch = s.launch.Launch
+	}
+
+	return s.startAgent(ctx, root, path, launch)
+}
+
+// StartAgentInApp start Claude Code in de worktree op path, in een terminal in de app zelf (zie
+// TerminalService), met dezelfde lock als StartAgent. Anders dan in een eigen terminal stopt
+// Claude Code dan als de app stopt.
+func (s *WorktreeService) StartAgentInApp(ctx context.Context, root, path string) (Terminal, error) {
+	var started Terminal
+	var launch func(dir string) (LaunchedAgent, error)
+	if s.terminals != nil && s.terminals.start != nil {
+		launch = func(dir string) (LaunchedAgent, error) {
+			terminal, agent, err := s.terminals.startClaude(dir, filepath.Base(dir))
+			started = terminal
+
+			return agent, err
+		}
+	}
+
+	err := s.startAgent(ctx, root, path, launch)
+
+	return started, err
+}
+
+// startAgent start Claude Code met launch in de worktree op path, en locked de worktree zolang
+// hij loopt. launch is nil waar dat niet kan.
+func (s *WorktreeService) startAgent(ctx context.Context, root, path string, launch func(dir string) (LaunchedAgent, error)) error {
 	wt, err := s.find(ctx, root, path)
 	if err != nil {
 		return err
 	}
-	if s.launch == nil {
+	if launch == nil {
 		return &Error{Code: CodeUnsupported, Detail: "starting Claude Code is only possible in the desktop app"}
 	}
 	if wt.Prunable {
@@ -698,9 +731,12 @@ func (s *WorktreeService) StartAgent(ctx context.Context, root, path string) err
 		return &Error{Code: CodeWorktreeLocked, Detail: wt.LockReason}
 	}
 
-	agent, err := s.launch.Launch(wt.Path)
+	agent, err := launch(wt.Path)
 	if err != nil {
+		var appErr *Error
 		switch {
+		case errors.As(err, &appErr):
+			return appErr
 		case errors.Is(err, exec.ErrNotFound):
 			return &Error{Code: CodeClaudeNotFound}
 		case errors.Is(err, errors.ErrUnsupported):

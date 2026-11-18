@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 
 import { OperationStore } from '../../core/state/operation-store';
 import { RepositoryStore } from '../../core/state/repository-store';
+import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { AgentState, WorktreeInfo } from '../../core/wails/backend';
 import { confirm } from '../../shared/ui/confirm-dialog';
@@ -24,6 +25,7 @@ export class WorktreeActions {
   private readonly store = inject(WorktreeStore);
   private readonly operations = inject(OperationStore);
   private readonly repositories = inject(RepositoryStore);
+  private readonly terminals = inject(TerminalStore);
 
   /** De basis bij naam; HEAD als die detached is. */
   readonly base = computed(() => this.store.base() || 'HEAD');
@@ -79,6 +81,16 @@ export class WorktreeActions {
   start(worktree: WorktreeInfo): Promise<boolean> {
 
     return this.store.startAgent(worktree);
+  }
+
+  /** Start Claude Code in het terminalpaneel van de app, en toont hem daar. */
+  async startInApp(worktree: WorktreeInfo): Promise<void> {
+
+    const terminal = await this.store.startAgentInApp(worktree);
+
+    if (terminal !== null) {
+      this.terminals.add(terminal);
+    }
   }
 
   prune(): Promise<boolean> {

@@ -1,0 +1,243 @@
+import { DestroyRef, Injectable, effect, inject, signal } from '@angular/core';
+
+import { AppError, toAppError } from '../wails/app-error';
+import { Backend, Terminal, TerminalExit } from '../wails/backend';
+
+const HEIGHT_KEY = 'git-client-mx.terminals.height';
+const DEFAULT_HEIGHT = 320;
+const MIN_HEIGHT = 120;
+
+/**
+ * Hoeveel uitvoer de store per terminal bewaart zolang er geen view aan hangt. Meer dan dit is
+ * oud scherm van Claude Code: wat telt, staat aan het eind.
+ */
+const MAX_PENDING = 1 << 20;
+
+/**
+ * De terminals onderin het venster: elk een Claude Code die de app zelf draait (zie
+ * `TerminalService` in Go). De store luistert vanaf de start naar de uitvoer, want die komt al
+ * voordat `startAgentInApp` de terminal teruggeeft, en bewaart hem tot een view aanhaakt.
+ */
+@Injectable({ providedIn: 'root' })
+export class TerminalStore {
+
+  private readonly backend = inject(Backend);
+
+  private readonly terminalsState = signal<Terminal[]>([]);
+  private readonly activeState = signal<string | null>(null);
+  private readonly openState = signal(true);
+  private readonly errorState = signal<AppError | null>(null);
+
+  /** De terminals, in de volgorde waarin ze begonnen. */
+  readonly terminals = this.terminalsState.asReadonly();
+  /** De terminal die het paneel toont. */
+  readonly active = this.activeState.asReadonly();
+  /** Of het paneel uitgeklapt is; ingeklapt staan alleen de tabs er. */
+  readonly open = this.openState.asReadonly();
+  /** Een fout bij sluiten. */
+  readonly error = this.errorState.asReadonly();
+  /** De hoogte van het uitgeklapte paneel; onthouden per machine. */
+  readonly height = signal(readHeight());
+
+  /** Waar de uitvoer per terminal heen gaat, als er een view aan hangt. */
+  private readonly sinks = new Map<string, (data: Uint8Array) => void>();
+  /** Uitvoer die nog op een view wacht. */
+  private readonly pending = new Map<string, Uint8Array[]>();
+  /** Gesloten terminals: late uitvoer daarvan hoort nergens meer bij. */
+  private readonly closed = new Set<string>();
+
+  constructor() {
+
+    const stopOutput = this.backend.onTerminalOutput((id, data) => this.receive(id, data));
+    const stopExit = this.backend.onTerminalExited((exit) => this.exited(exit));
+
+    inject(DestroyRef).onDestroy(() => {
+      stopOutput();
+      stopExit();
+    });
+
+    effect(() => {
+      const height = this.height();
+
+      try {
+        localStorage.setItem(HEIGHT_KEY, String(height));
+      } catch {
+        // Zonder opslag is de hoogte er alleen tot de app sluit.
+      }
+    });
+
+    void this.restore();
+  }
+
+  /** Neemt een nieuwe terminal op, toont hem en klapt het paneel uit. */
+  add(terminal: Terminal): void {
+
+    this.terminalsState.update((list) => (list.some((t) => t.id === terminal.id) ? list : [...list, terminal]));
+    this.activeState.set(terminal.id);
+    this.openState.set(true);
+  }
+
+  select(id: string): void {
+
+    this.activeState.set(id);
+    this.openState.set(true);
+  }
+
+  toggle(): void {
+
+    this.openState.update((open) => !open);
+  }
+
+  /** Sluit een terminal; loopt Claude Code er nog, dan stopt die. */
+  async close(id: string): Promise<void> {
+
+    this.errorState.set(null);
+
+    try {
+      await this.backend.closeTerminal(id);
+    } catch (error) {
+      const appError = toAppError(error);
+
+      // Weg is weg: ook dan hoort de tab te verdwijnen.
+      if (appError.code !== 'not_found') {
+        this.errorState.set(appError);
+
+        return;
+      }
+    }
+
+    this.forget(id);
+  }
+
+  /** Geeft wat de gebruiker typte aan Claude Code. */
+  write(id: string, data: string): void {
+
+    this.backend.writeTerminal(id, data).catch(() => {
+      // Stopt Claude Code net, dan gaat de invoer nergens heen; de tab laat dat zien.
+    });
+  }
+
+  resize(id: string, cols: number, rows: number): void {
+
+    this.backend.resizeTerminal(id, cols, rows).catch(() => {
+      // Een maat die niet past, of een Claude Code die net stopte: de volgende maat telt weer.
+    });
+  }
+
+  /**
+   * Stuurt de uitvoer van terminal `id` naar `sink`: eerst wat er al was, dan wat erbij komt.
+   *
+   * @returns een functie die de view weer loskoppelt; nieuwe uitvoer wacht dan weer in de store.
+   */
+  attach(id: string, sink: (data: Uint8Array) => void): () => void {
+
+    for (const chunk of this.pending.get(id) ?? []) {
+      sink(chunk);
+    }
+
+    this.pending.delete(id);
+    this.sinks.set(id, sink);
+
+    return () => {
+      if (this.sinks.get(id) === sink) {
+        this.sinks.delete(id);
+      }
+    };
+  }
+
+  dismissError(): void {
+
+    this.errorState.set(null);
+  }
+
+  /** Na herladen draaien de terminals in Go nog: haal ze op, met hun laatste uitvoer. */
+  private async restore(): Promise<void> {
+
+    let terminals: Terminal[];
+
+    try {
+      terminals = await this.backend.terminals();
+    } catch {
+      return;
+    }
+
+    for (const terminal of terminals) {
+      this.terminalsState.update((list) => (list.some((t) => t.id === terminal.id) ? list : [...list, terminal]));
+
+      try {
+        const backlog = await this.backend.terminalBacklog(terminal.id);
+
+        // De backlog bevat ook wat er intussen als event binnenkwam.
+        if (!this.sinks.has(terminal.id)) {
+          this.pending.set(terminal.id, [backlog]);
+        }
+      } catch {
+        // Zonder backlog begint de terminal leeg; nieuwe uitvoer komt gewoon.
+      }
+    }
+
+    if (this.activeState() === null && terminals.length > 0) {
+      this.activeState.set(terminals[terminals.length - 1].id);
+    }
+  }
+
+  private receive(id: string, data: Uint8Array): void {
+
+    if (this.closed.has(id)) {
+      return;
+    }
+
+    const sink = this.sinks.get(id);
+
+    if (sink !== undefined) {
+      sink(data);
+
+      return;
+    }
+
+    const chunks = this.pending.get(id) ?? [];
+
+    chunks.push(data);
+    let size = chunks.reduce((total, chunk) => total + chunk.length, 0);
+
+    while (size > MAX_PENDING && chunks.length > 1) {
+      size -= chunks.shift()?.length ?? 0;
+    }
+
+    this.pending.set(id, chunks);
+  }
+
+  private exited(exit: TerminalExit): void {
+
+    this.terminalsState.update((list) => list.map((t) => (t.id === exit.id ? { ...t, running: false, exitCode: exit.exitCode } : t)));
+  }
+
+  private forget(id: string): void {
+
+    this.closed.add(id);
+    this.sinks.delete(id);
+    this.pending.delete(id);
+
+    const list = this.terminalsState();
+    const index = list.findIndex((t) => t.id === id);
+    const rest = list.filter((t) => t.id !== id);
+
+    this.terminalsState.set(rest);
+
+    if (this.activeState() === id) {
+      // De buur rechts, anders links: zoals bij tabs in een browser.
+      this.activeState.set(rest[Math.min(index, rest.length - 1)]?.id ?? null);
+    }
+  }
+}
+
+function readHeight(): number {
+
+  try {
+    const stored = Number(localStorage.getItem(HEIGHT_KEY));
+
+    return Number.isFinite(stored) && stored >= MIN_HEIGHT ? stored : DEFAULT_HEIGHT;
+  } catch {
+    return DEFAULT_HEIGHT;
+  }
+}

@@ -16,6 +16,7 @@ import * as SSHKeyService from "./sshkeyservice.js";
 import * as StashService from "./stashservice.js";
 import * as SyncService from "./syncservice.js";
 import * as SystemService from "./systemservice.js";
+import * as TerminalService from "./terminalservice.js";
 import * as UndoService from "./undoservice.js";
 import * as UpdateService from "./updateservice.js";
 import * as WorktreeService from "./worktreeservice.js";
@@ -35,6 +36,7 @@ export {
     StashService,
     SyncService,
     SystemService,
+    TerminalService,
     UndoService,
     UpdateService,
     WorktreeService
@@ -95,6 +97,9 @@ export {
     SyncOperation,
     SyncProgress,
     TagInfo,
+    Terminal,
+    TerminalExit,
+    TerminalOutput,
     UndoItem,
     UndoKind,
     UpdateStatus,

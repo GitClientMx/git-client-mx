@@ -38,6 +38,8 @@ import {
   StashFile,
   Status,
   SyncProgress,
+  Terminal,
+  TerminalExit,
   UpdateRelease,
   UpdateStatus,
   WorktreeInfo,
@@ -67,7 +69,17 @@ export type FakeBackend = Mocked & {
   emitAssistantEvent(event: Partial<AssistantEventData> & Pick<AssistantEventData, 'conversation' | 'type'>): void;
   /** Doet alsof een agent via MCP zijn status meldt. */
   emitWorktreeStatus(path: string): void;
+  /** Doet alsof Claude Code in een terminal in de app `text` schrijft. */
+  emitTerminalOutput(id: string, text: string): void;
+  /** Doet alsof Claude Code in een terminal in de app stopt. */
+  emitTerminalExited(exit: TerminalExit): void;
 };
+
+/** Een terminal in de app met een lopende Claude Code. */
+export function terminal(overrides: Partial<Terminal> = {}): Terminal {
+
+  return { id: 'terminal-1', title: 'one', path: `${REPOSITORY.root}\\.claude\\worktrees\\one`, running: true, exitCode: 0, ...overrides };
+}
 
 /** Een operatie die direct afloopt met `value`, of afwijst met `error`. */
 export function operation<T>(value: T, error?: Error): Operation<T> {
@@ -394,6 +406,8 @@ export function createFakeBackend(): FakeBackend {
   const activityListeners = new Set<(call: LastCall) => void>();
   const assistantListeners = new Set<(event: AssistantEventData) => void>();
   const worktreeListeners = new Set<(path: string) => void>();
+  const outputListeners = new Set<(id: string, data: Uint8Array) => void>();
+  const exitListeners = new Set<(exit: TerminalExit) => void>();
 
   return {
     worktrees: vi.fn<Backend['worktrees']>(() => Promise.resolve(worktreeList())),
@@ -411,6 +425,32 @@ export function createFakeBackend(): FakeBackend {
     emitWorktreeStatus(path: string): void {
 
       worktreeListeners.forEach((listener) => listener(path));
+    },
+    startAgentInApp: vi.fn<Backend['startAgentInApp']>((_root, path) => Promise.resolve(terminal({ path, title: path.split('\\').pop() ?? path }))),
+    terminals: vi.fn<Backend['terminals']>().mockResolvedValue([]),
+    terminalBacklog: vi.fn<Backend['terminalBacklog']>().mockResolvedValue(new Uint8Array()),
+    writeTerminal: vi.fn<Backend['writeTerminal']>().mockResolvedValue(undefined),
+    resizeTerminal: vi.fn<Backend['resizeTerminal']>().mockResolvedValue(undefined),
+    closeTerminal: vi.fn<Backend['closeTerminal']>().mockResolvedValue(undefined),
+    onTerminalOutput: vi.fn<Backend['onTerminalOutput']>((handler) => {
+      outputListeners.add(handler);
+
+      return () => outputListeners.delete(handler);
+    }),
+    onTerminalExited: vi.fn<Backend['onTerminalExited']>((handler) => {
+      exitListeners.add(handler);
+
+      return () => exitListeners.delete(handler);
+    }),
+    emitTerminalOutput(id: string, text: string): void {
+
+      const data = new TextEncoder().encode(text);
+
+      outputListeners.forEach((listener) => listener(id, data));
+    },
+    emitTerminalExited(exit: TerminalExit): void {
+
+      exitListeners.forEach((listener) => listener(exit));
     },
     branches: vi.fn<Backend['branches']>(() => Promise.resolve(branchList())),
     switchBranch: vi.fn<Backend['switchBranch']>().mockResolvedValue(undefined),
