@@ -76,6 +76,16 @@
   }
 </div>
 
+<!-- Het paneel en xterm.js laden pas bij de eerste terminal: de meeste sessies hebben er geen. -->
+@if (terminals.terminals().length > 0) {
+  @if (terminals.open()) {
+    <div class="terminals__splitter splitter" appSplitter orientation="horizontal" [after]="true" [(size)]="terminals.height" [min]="120" [max]="900" aria-label="Height of the terminal panel"></div>
+  }
+  @defer {
+    <app-terminal-panel class="terminals" [style.height.px]="terminals.open() ? terminals.height() : null" />
+  }
+}
+
 <footer class="statusbar">
   <span class="statusbar__item">
     @if (system.gitInfo(); as info) {

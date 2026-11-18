@@ -105,7 +105,7 @@ func newRepo(t *testing.T) *repo {
 		Sync:       services.NewSyncService(workspace, nil),
 		Conflicts:  services.NewConflictService(workspace, func([]string) error { return nil }),
 		Agents:     services.NewAgentReporter(workspace, r.statuses),
-		Worktrees:  services.NewWorktreeService(workspace, nil, nil, r.statuses),
+		Worktrees:  services.NewWorktreeService(workspace, nil, nil, nil, r.statuses),
 		Stashes:    services.NewStashService(workspace),
 		Operations: services.NewOperationService(workspace),
 		Undo:       services.NewUndoService(workspace),
@@ -368,7 +368,7 @@ func TestReportStatus(t *testing.T) {
 	}
 
 	// De cockpit toont het.
-	list, err := services.NewWorktreeService(r.workspace, nil, nil, r.statuses).List(ctx, r.app.state.Root)
+	list, err := services.NewWorktreeService(r.workspace, nil, nil, nil, r.statuses).List(ctx, r.app.state.Root)
 	if err != nil {
 		t.Fatal(err)
 	}

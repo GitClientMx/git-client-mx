@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, CommitFile, FileDiff, WorktreeInfo, WorktreeList } from '../wails/backend';
+import { Backend, CommitFile, FileDiff, Terminal, WorktreeInfo, WorktreeList } from '../wails/backend';
 import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { RepositoryStore } from './repository-store';
 
@@ -355,6 +355,17 @@ export class WorktreeStore {
     }
 
     return ok;
+  }
+
+  /** Start Claude Code in de worktree, in een terminal in de app; geeft die terminal, of null bij een fout. */
+  async startAgentInApp(worktree: WorktreeInfo): Promise<Terminal | null> {
+
+    let terminal: Terminal | null = null;
+    const ok = await this.act(async (root) => {
+      terminal = await this.backend.startAgentInApp(root, worktree.path);
+    }, false);
+
+    return ok ? terminal : null;
   }
 
   /** Opent een Claude Code-sessie in Claude Desktop; die vraagt eerst of de map te vertrouwen is. */

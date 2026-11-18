@@ -8,6 +8,8 @@ import {
   McpShow,
   RepoChanged,
   SyncProgress as SyncProgressEvent,
+  TerminalExited,
+  TerminalOutput as TerminalOutputEvent,
   WorktreesStatus,
 } from '@bindings/events';
 import {
@@ -67,6 +69,9 @@ import {
   SyncProgress,
   SyncService,
   SystemService,
+  Terminal,
+  TerminalExit,
+  TerminalService,
   UndoItem,
   UndoService,
   UpdateService,
@@ -122,6 +127,8 @@ export type {
   Status,
   SyncProgress,
   TagInfo,
+  Terminal,
+  TerminalExit,
   UndoItem,
   UpdateStatus,
   WorktreeInfo,
@@ -590,6 +597,62 @@ export class Backend {
     return call(() => WorktreeService.StartAgent(root, path));
   }
 
+  /** Start Claude Code in de worktree op `path`, in een terminal in de app zelf; geeft die terminal. */
+  startAgentInApp(root: string, path: string): Promise<Terminal> {
+
+    return call(() => WorktreeService.StartAgentInApp(root, path));
+  }
+
+  /** De terminals in de app, ook die waarin Claude Code al stopte. */
+  terminals(): Promise<Terminal[]> {
+
+    return call(() => TerminalService.List());
+  }
+
+  /** De laatste uitvoer van een terminal, om hem na herladen opnieuw op te bouwen. */
+  async terminalBacklog(id: string): Promise<Uint8Array> {
+
+    return decodeBase64(await call(() => TerminalService.Backlog(id)));
+  }
+
+  /** Geeft wat de gebruiker in de terminal typte aan Claude Code. */
+  writeTerminal(id: string, data: string): Promise<void> {
+
+    return call(() => TerminalService.Write(id, data));
+  }
+
+  /** Geeft de terminal een nieuwe maat in kolommen en rijen. */
+  resizeTerminal(id: string, cols: number, rows: number): Promise<void> {
+
+    return call(() => TerminalService.Resize(id, cols, rows));
+  }
+
+  /** Haalt een terminal weg; loopt Claude Code er nog, dan stopt die. */
+  closeTerminal(id: string): Promise<void> {
+
+    return call(() => TerminalService.Close(id));
+  }
+
+  /**
+   * Roept `handler` aan bij nieuwe uitvoer van een terminal: bytes met VT-escapecodes, voor xterm.js.
+   *
+   * @returns een functie die het luisteren stopt.
+   */
+  onTerminalOutput(handler: (id: string, data: Uint8Array) => void): () => void {
+
+    return Events.On(TerminalOutputEvent, (event) => handler(event.data.id, decodeBase64(event.data.data)));
+  }
+
+  /**
+   * Roept `handler` aan als Claude Code in een terminal stopt, na zijn laatste uitvoer.
+   *
+   * @returns een functie die het luisteren stopt.
+   */
+  onTerminalExited(handler: (exit: TerminalExit) => void): () => void {
+
+    return Events.On(TerminalExited, (event) => handler(event.data));
+  }
+
   /** Opent in Claude Desktop een nieuwe Claude Code-sessie in de worktree op `path`; de app volgt die sessie niet. */
   openInClaudeDesktop(root: string, path: string): Promise<void> {
 
@@ -891,6 +954,22 @@ export class Backend {
 
     return Events.On(RepoChanged, (event) => handler(event.data));
   }
+}
+
+/**
+ * Zet base64 om naar bytes. Go stuurt `[]byte` als base64: een stuk uitvoer kan midden in een
+ * UTF-8-teken ophouden, en xterm.js zet de bytes pas zelf om naar tekst.
+ */
+export function decodeBase64(text: string): Uint8Array {
+
+  const binary = atob(text);
+  const bytes = new Uint8Array(binary.length);
+
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+
+  return bytes;
 }
 
 async function call<T>(run: () => PromiseLike<T>): Promise<T> {

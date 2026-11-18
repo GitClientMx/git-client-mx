@@ -1,0 +1,7 @@
+// De FitAddon rekent met de maat van dit element, zonder de padding: xterm zelf vult de rest.
+:host {
+  display: block;
+  height: 100%;
+  padding: var(--space-1) 0 0 var(--space-2);
+  background: var(--color-bg);
+}

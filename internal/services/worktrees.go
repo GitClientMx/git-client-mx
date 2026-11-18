@@ -160,6 +160,7 @@ type WorktreeService struct {
 	workspace *Workspace
 	trash     func(paths []string) error
 	launch    Launcher
+	terminals *TerminalService
 	statuses  *AgentStatuses
 
 	mu sync.Mutex
@@ -173,12 +174,13 @@ type WorktreeService struct {
 }
 
 // NewWorktreeService maakt een WorktreeService. launch is nil waar de app geen terminal kan
-// openen, zoals in de servermodus.
-func NewWorktreeService(workspace *Workspace, trash func(paths []string) error, launch Launcher, statuses *AgentStatuses) *WorktreeService {
+// openen, zoals in de servermodus; terminals start Claude Code in de app zelf (StartAgentInApp).
+func NewWorktreeService(workspace *Workspace, trash func(paths []string) error, launch Launcher, terminals *TerminalService, statuses *AgentStatuses) *WorktreeService {
 	return &WorktreeService{
 		workspace: workspace,
 		trash:     trash,
 		launch:    launch,
+		terminals: terminals,
 		statuses:  statuses,
 		conflicts: map[[2]string][]string{},
 		changed:   map[[2]string][]string{},
@@ -696,22 +698,48 @@ func (s *WorktreeService) StartAgent(ctx context.Context, root, path string) err
 	if err != nil {
 		return launchError(err, CodeClaudeNotFound)
 	}
-
-	// Zonder starttijd kan de app na een herstart niet zien of dit proces nog loopt; dan liever
-	// geen lock dan een die blijft hangen. Lukt de lock niet, dan loopt Claude Code toch; alleen
-	// houdt de cockpit hem dan niet tegen.
-	if agent.Started.IsZero() || agent.Wait == nil {
-		return nil
-	}
-	reason := agentLockReason(agent)
-	if err := s.workspace.git.LockWorktree(ctx, root, wt.Path, reason); err != nil {
-		return nil //nolint:nilerr // Zie hierboven: Claude Code is gestart.
-	}
-	s.statuses.changed(wt.Path)
-
-	go s.unlockWhenDone(root, wt.Path, reason, agent.Wait)
+	s.lockWhileRunning(ctx, root, wt.Path, agent)
 
 	return nil
+}
+
+// StartAgentInApp start Claude Code in de worktree op path, in een terminal in de app zelf (zie
+// TerminalService), met dezelfde lock als StartAgent. Anders dan in een eigen terminal stopt
+// Claude Code dan als de app stopt.
+func (s *WorktreeService) StartAgentInApp(ctx context.Context, root, path string) (Terminal, error) {
+	wt, err := s.agentWorktree(ctx, root, path)
+	if err != nil {
+		return Terminal{}, err
+	}
+	if s.terminals == nil {
+		return Terminal{}, &Error{Code: CodeUnsupported, Detail: "terminals are only possible in the desktop app"}
+	}
+
+	terminal, agent, err := s.terminals.startClaude(wt.Path, filepath.Base(wt.Path))
+	if err != nil {
+		return Terminal{}, launchError(err, CodeClaudeNotFound)
+	}
+	s.lockWhileRunning(ctx, root, wt.Path, agent)
+
+	return terminal, nil
+}
+
+// lockWhileRunning locked de worktree op path zolang de Claude Code van agent loopt.
+//
+// Zonder starttijd kan de app na een herstart niet zien of dit proces nog loopt; dan liever geen
+// lock dan een die blijft hangen. Lukt de lock niet, dan loopt Claude Code toch; alleen houdt de
+// cockpit hem dan niet tegen.
+func (s *WorktreeService) lockWhileRunning(ctx context.Context, root, path string, agent LaunchedAgent) {
+	if agent.Started.IsZero() || agent.Wait == nil {
+		return
+	}
+	reason := agentLockReason(agent)
+	if err := s.workspace.git.LockWorktree(ctx, root, path, reason); err != nil {
+		return
+	}
+	s.statuses.changed(path)
+
+	go s.unlockWhenDone(root, path, reason, agent.Wait)
 }
 
 // OpenInClaudeDesktop opent in Claude Desktop een nieuwe Claude Code-sessie in de worktree op
@@ -753,9 +781,13 @@ func (s *WorktreeService) agentWorktree(ctx context.Context, root, path string) 
 }
 
 // launchError is de fout voor de frontend als Claude Code niet startte; notFound is de code als
-// het programma er niet is (exec.ErrNotFound).
+// het programma er niet is (exec.ErrNotFound). Een *Error, zoals van TerminalService, blijft
+// zoals hij is.
 func launchError(err error, notFound string) *Error {
+	var appErr *Error
 	switch {
+	case errors.As(err, &appErr):
+		return appErr
 	case errors.Is(err, exec.ErrNotFound):
 		return &Error{Code: notFound}
 	case errors.Is(err, errors.ErrUnsupported):

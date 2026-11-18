@@ -24,6 +24,8 @@ function configure() {
         "mcp:confirm": $$createType3,
         "mcp:show": $$createType4,
         "sync:progress": $$createType5,
+        "terminal:exited": $$createType6,
+        "terminal:output": $$createType7,
     }));
 }
 
@@ -34,5 +36,7 @@ const $$createType2 = mcp$0.LastCall.createFrom;
 const $$createType3 = mcp$0.ConfirmRequest.createFrom;
 const $$createType4 = mcp$0.ShowRequest.createFrom;
 const $$createType5 = services$0.SyncProgress.createFrom;
+const $$createType6 = services$0.TerminalExit.createFrom;
+const $$createType7 = services$0.TerminalOutput.createFrom;
 
 configure();

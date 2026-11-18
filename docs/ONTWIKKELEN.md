@@ -170,6 +170,11 @@ weergave kan het volgende:
   terminal, dan gaat de lock eraf. Stopt Claude Code terwijl de app dicht is, dan ruimt de app de
   lock op bij de volgende start: hij herkent zijn eigen lock aan het pid en de starttijd van het
   proces. Een lock van Claude Code zelf, of een die je zelf zette, laat de app staan.
+- **Start in app**: dezelfde Claude Code, met dezelfde lock, maar in het terminalpaneel onderin
+  het venster, met een tab per Claude Code. De app draait hem in een pseudoconsole (ConPTY) en
+  toont hem met xterm.js. Ctrl+C kopieert als er iets geselecteerd is, Ctrl+V plakt. Anders dan
+  in Windows Terminal stopt Claude Code als de app sluit, met alles wat hij startte; een tab
+  sluiten terwijl hij loopt, vraagt eerst of dat mag.
 - **Open in Claude Desktop**: een nieuwe Claude Code-sessie in de Code-tab van Claude Desktop,
   met de worktree als werkmap, via de link `claude://code/new?folder=…`. Claude Desktop vraagt
   eerst of je de map vertrouwt, ook als je dat eerder deed. Die sessie is geen proces van de app:
@@ -240,7 +245,7 @@ internal/git         git aanroepen en uitvoer parsen; weet niets van Wails
 internal/services    de API voor de frontend en de MCP-server; weet niets van Wails
 internal/mcp         het MCP-endpoint voor Claude Code: JSON-RPC over HTTP, tools, bevestiging, auditlog
 internal/assistant   Claude in de app: de agentlus, de lijst met toegestane git-commando's, herstelpunten
-internal/desktop     wat wel Wails of Windows nodig heeft: native dialogen, het klembord, een terminal met Claude Code
+internal/desktop     wat wel Wails of Windows nodig heeft: native dialogen, het klembord, een terminal met Claude Code, een pseudoconsole
 internal/repo        watcher op de git-metadata (meldt repo:changed)
 internal/settings    recente repositories, instellingen van MCP en Claude, de kluis met tokens en sleutel
 internal/trash       prullenbak van het besturingssysteem

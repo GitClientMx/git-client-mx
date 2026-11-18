@@ -85,8 +85,20 @@ export function StartAgent(root: string, path: string): $CancellablePromise<void
     return $Call.ByID(1509495741, root, path);
 }
 
+/**
+ * StartAgentInApp start Claude Code in de worktree op path, in een terminal in de app zelf (zie
+ * TerminalService), met dezelfde lock als StartAgent. Anders dan in een eigen terminal stopt
+ * Claude Code dan als de app stopt.
+ */
+export function StartAgentInApp(root: string, path: string): $CancellablePromise<$models.Terminal> {
+    return $Call.ByID(1045135261, root, path).then(($result: any) => {
+        return $$createType4($result);
+    });
+}
+
 // Private type creation functions
 const $$createType0 = $models.FileDiff.createFrom;
 const $$createType1 = $models.CommitFile.createFrom;
 const $$createType2 = $Create.Array($$createType1);
 const $$createType3 = $models.WorktreeList.createFrom;
+const $$createType4 = $models.Terminal.createFrom;

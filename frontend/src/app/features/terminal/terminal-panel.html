@@ -1,0 +1,59 @@
+<div class="bar">
+  <div class="bar__tabs" role="tablist" aria-label="Terminals">
+    @for (terminal of store.terminals(); track terminal.id) {
+      @let active = terminal.id === store.active();
+      <div class="tab" [class.tab--active]="active && store.open()">
+        <button
+          type="button"
+          role="tab"
+          class="tab__select"
+          [attr.aria-selected]="active"
+          [title]="terminal.path"
+          (click)="store.select(terminal.id)"
+        >
+          <span class="tab__state" [class.tab__state--running]="terminal.running" aria-hidden="true"></span>
+          <span class="tab__title">{{ terminal.title }}</span>
+          @if (!terminal.running) {
+            <span class="tab__stopped">stopped</span>
+          }
+        </button>
+        <button
+          type="button"
+          class="tab__close"
+          [title]="terminal.running ? 'Stop Claude Code and close' : 'Close'"
+          [attr.aria-label]="'Close ' + terminal.title"
+          (click)="close(terminal)"
+        >
+          <app-icon name="close" [size]="12" />
+        </button>
+      </div>
+    }
+  </div>
+
+  @if (errorMessage(); as message) {
+    <span class="bar__error" role="alert">
+      {{ message }}
+      <button type="button" class="bar__dismiss" aria-label="Dismiss" (click)="store.dismissError()">
+        <app-icon name="close" [size]="12" />
+      </button>
+    </span>
+  }
+
+  <button
+    type="button"
+    class="bar__toggle"
+    [attr.aria-expanded]="store.open()"
+    [title]="store.open() ? 'Hide the terminals' : 'Show the terminals'"
+    [attr.aria-label]="store.open() ? 'Hide the terminals' : 'Show the terminals'"
+    (click)="store.toggle()"
+  >
+    <app-icon name="chevron" class="bar__chevron" [class.bar__chevron--open]="store.open()" />
+  </button>
+</div>
+
+<div class="body" [class.body--closed]="!store.open()">
+  @for (terminal of store.terminals(); track terminal.id) {
+    @let shown = terminal.id === store.active();
+    <app-terminal-view class="body__view" [class.body__view--hidden]="!shown" [terminal]="terminal" [visible]="shown && store.open()" />
+  }
+</div>
