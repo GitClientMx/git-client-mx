@@ -49,7 +49,8 @@ export type IconName =
   | 'whitespace'
   | 'worktree'
   | 'terminal'
-  | 'key';
+  | 'key'
+  | 'shield';
 
 /**
  * Een klein lijnicoon (16 px) in de kleur van de tekst eromheen. Alleen decoratie: de knop
@@ -276,6 +277,9 @@ export type IconName =
         @case ('key') {
           <svg:circle cx="8" cy="15" r="4" />
           <svg:path d="M11 12l9-9M16 7l3 3M14 9l2 2" />
+        }
+        @case ('shield') {
+          <svg:path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" />
         }
       }
     </svg>

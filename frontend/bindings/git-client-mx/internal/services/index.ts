@@ -3,6 +3,7 @@
 
 import * as AskpassService from "./askpassservice.js";
 import * as AutostartService from "./autostartservice.js";
+import * as BoundaryService from "./boundaryservice.js";
 import * as BranchService from "./branchservice.js";
 import * as ChangesService from "./changesservice.js";
 import * as CommitService from "./commitservice.js";
@@ -26,6 +27,7 @@ import * as WorktreeService from "./worktreeservice.js";
 export {
     AskpassService,
     AutostartService,
+    BoundaryService,
     BranchService,
     ChangesService,
     CommitService,
@@ -56,6 +58,7 @@ export {
     Blame,
     BlameCommit,
     BlameLine,
+    BoundaryFile,
     BranchInfo,
     BranchList,
     ChangeKind,

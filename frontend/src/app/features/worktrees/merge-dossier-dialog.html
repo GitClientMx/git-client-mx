@@ -6,6 +6,34 @@
     }
   </div>
 
+  @if (boundaries.length > 0) {
+    <section class="dossier__section" aria-labelledby="dossier-boundaries">
+      <h3 id="dossier-boundaries" class="dossier__heading">Inside a boundary</h3>
+      <p class="dossier__line dossier__line--danger">
+        {{ context.branch }} changes {{ boundaries.length === 1 ? 'a file' : boundaries.length + ' files' }} inside the boundaries you set for
+        agents.
+      </p>
+      @for (file of boundaries.slice(0, shownBoundaries); track file.file) {
+        <p class="dossier__boundary">
+          <span class="mono selectable">{{ file.file }}</span>
+          @if (file.reason) {
+            <span class="selectable">{{ file.reason }}</span>
+          }
+          <code class="dossier__boundary-pattern">{{ file.pattern }}</code>
+        </p>
+      }
+      @if (boundaries.length > shownBoundaries) {
+        <p class="dossier__boundary dossier__muted">… and {{ boundaries.length - shownBoundaries }} more in the Worktrees view</p>
+      }
+      @if (needsBoundaryCheck()) {
+        <label class="dialog__option dossier__check">
+          <input type="checkbox" [checked]="boundariesChecked()" (change)="boundariesChecked.set($any($event.target).checked)" />
+          I looked at these changes and want them in {{ context.base }}
+        </label>
+      }
+    </section>
+  }
+
   @if (loading()) {
     <p class="dialog__hint" role="status">Loading the dossier…</p>
   } @else if (dossier(); as d) {
@@ -146,7 +174,7 @@
       </button>
     }
     <button type="button" class="button" cdkFocusInitial (click)="ref.close(null)">Cancel</button>
-    <button type="button" class="button button--primary" [disabled]="!canConfirm()" (click)="confirm()">
+    <button type="button" class="button button--primary" [class.button--danger]="needsBoundaryCheck()" [disabled]="!canConfirm()" (click)="confirm()">
       {{ retest() ? 'Retest with this message' : 'Merge' }}
     </button>
   </div>

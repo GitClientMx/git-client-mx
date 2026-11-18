@@ -162,6 +162,8 @@ func main() {
 	worktrees := services.NewWorktreeService(workspace, trash.Move, launcher, terminals, statuses)
 	// De groepen pogingen van Best-of-N staan in de instellingen, per repository.
 	services.KeepGroupsIn(worktrees, store)
+	// De grenzen voor agents per repository, uit de instellingen: voor de cockpit en who_edits.
+	boundaries := services.NewBoundaryService(workspace, store, worktrees)
 
 	// Dezelfde services voor de GUI en het MCP-endpoint: dezelfde validatie, en de log-sessies en
 	// het slot per repository gedeeld.
@@ -259,6 +261,7 @@ func main() {
 			application.NewService(services.NewSSHKeyService(sshkeys.Dir, trash.Move)),
 			application.NewService(services.NewIdentityService(workspace)),
 			application.NewService(worktrees),
+			application.NewService(boundaries),
 			application.NewService(terminals),
 			application.NewService(queue),
 			application.NewService(dossiers),

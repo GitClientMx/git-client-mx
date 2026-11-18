@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 
 import { AssistantStore } from '../../core/state/assistant-store';
 import { toAppError } from '../../core/wails/app-error';
-import { Backend, MergeDossier, QueueFinding, QueueItem } from '../../core/wails/backend';
+import { Backend, BoundaryFile, MergeDossier, QueueFinding, QueueItem } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { inputValue, plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
@@ -23,6 +23,11 @@ export interface MergeDossierContext {
   lines: string[];
   /** Via de merge-wachtrij: het bericht is dan dat van de geteste proef-merge. */
   queued: boolean;
+  /**
+   * De bestanden binnen een grens voor agents die de merge binnenbrengt (ROADMAP 25). Zijn die er,
+   * dan kan mergen pas na een vinkje dat de gebruiker ze bekeek.
+   */
+  boundaries?: BoundaryFile[];
 }
 
 /**
@@ -86,6 +91,14 @@ export class MergeDossierDialog {
   protected readonly inputValue = inputValue;
   /** Zoveel smells staan er per stuk in het dossier; de rest staat op de kaart. */
   protected readonly shownSmells = 10;
+  /** Zoveel bestanden binnen een grens staan er per stuk; de rest staat in de cockpit. */
+  protected readonly shownBoundaries = 10;
+  protected readonly boundaries = this.context.boundaries ?? [];
+  /**
+   * Het vinkje bij de grenzen: de extra bevestiging. De app kan een agent niet tegenhouden, wel
+   * zorgen dat wie mergt deze bestanden bewust doorlaat.
+   */
+  protected readonly boundariesChecked = signal(false);
 
   protected readonly dossier = signal<MergeDossier | null>(null);
   protected readonly loading = signal(true);
@@ -105,7 +118,10 @@ export class MergeDossierDialog {
   protected readonly retest = computed(() => this.context.queued && this.edited());
   /** Zonder dossier in de wachtrij is het bericht onbekend: dan landt de proef-merge zoals hij is. */
   protected readonly showEditor = computed(() => !this.loading() && (!this.context.queued || this.dossier() !== null));
-  protected readonly canConfirm = computed(() => !this.loading() && (!this.showEditor() || this.message().trim() !== ''));
+  /** Mergen over een grens heen kan pas met het vinkje; opnieuw testen merget nog niets. */
+  protected readonly needsBoundaryCheck = computed(() => this.boundaries.length > 0 && !this.retest());
+  protected readonly canConfirm = computed(() => !this.loading() && (!this.showEditor() || this.message().trim() !== '')
+    && (!this.needsBoundaryCheck() || this.boundariesChecked()));
   /** Claude om een bericht vragen kan bij een gewone merge; in de wachtrij deed die dat al. */
   protected readonly canSuggest = computed(() => !this.context.queued && this.dossier() !== null && this.assistant.hasKey());
   protected readonly sourceText = computed(() => (this.edited() ? 'Edited by you.' : SOURCES[this.source()]));

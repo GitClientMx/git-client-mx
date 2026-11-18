@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/settings"
 )
 
 // agentFolder is waar Claude Code de worktrees van zijn agents maakt, en de app ook: relatief aan
@@ -97,6 +98,9 @@ type WorktreeInfo struct {
 	Editing []WorktreeOverlap `json:"editing"`
 	// Status is wat de agent zelf meldde (de MCP-tool report_status); nil als hij niets meldde.
 	Status *AgentStatus `json:"status"`
+	// Boundaries zijn de bestanden die de worktree raakt binnen een grens voor agents (zie
+	// BoundaryService); leeg voor de hoofdwerkmap en zonder grenzen.
+	Boundaries []BoundaryFile `json:"boundaries"`
 
 	// uncommitted en committed zijn de bestanden die de worktree raakt: veranderd in de werkmap,
 	// en in eigen commits sinds de basis. Voor Editing en WhoEdits; niet naar buiten.
@@ -109,6 +113,8 @@ type FileEditors struct {
 	// File is het pad vanaf de root van de worktree, met "/".
 	File    string       `json:"file"`
 	Editors []FileEditor `json:"editors"`
+	// Boundary is de grens voor agents waar het bestand in valt; nil als het vrij is.
+	Boundary *settings.AgentBoundary `json:"boundary,omitempty"`
 }
 
 // FileEditor is een andere worktree die een bestand verandert.
@@ -207,6 +213,8 @@ type WorktreeService struct {
 	launch    Launcher
 	terminals *TerminalService
 	statuses  *AgentStatuses
+	// boundaries zijn de grenzen voor agents; nil zonder (zie NewBoundaryService).
+	boundaries *BoundaryService
 
 	mu sync.Mutex
 	// conflicts onthoudt MergeConflicts per paar commits: die uitkomst verandert nooit, en
@@ -292,6 +300,7 @@ func (s *WorktreeService) List(ctx context.Context, root string) (WorktreeList, 
 			Conflicts:  []string{},
 			Overlaps:   []WorktreeOverlap{},
 			Editing:    []WorktreeOverlap{},
+			Boundaries: []BoundaryFile{},
 		}
 		for _, b := range branches {
 			if !b.Remote && b.Name == wt.Branch && wt.Branch != "" {
@@ -313,6 +322,9 @@ func (s *WorktreeService) List(ctx context.Context, root string) (WorktreeList, 
 
 	s.addOverlaps(ctx, root, head.Commit, list.Worktrees)
 	addEditing(list.Worktrees)
+	if len(worktrees) > 0 {
+		s.boundaries.rules(worktrees[0].Path).mark(list.Worktrees)
+	}
 
 	if slices.ContainsFunc(list.Worktrees, func(info WorktreeInfo) bool { return info.Agent }) {
 		s.excludeAgentFolder(ctx, root)
@@ -510,10 +522,15 @@ func (s *WorktreeService) WhoEdits(ctx context.Context, worktree string, files [
 	if err != nil {
 		return nil, err
 	}
+	// De grenzen gelden ook als de agent in de hoofdwerkmap werkt: het gaat om wie er vraagt.
+	boundaries := s.boundaries.rulesFor(ctx, root)
 
 	result := make([]FileEditors, 0, len(paths))
 	for _, path := range paths {
 		entry := FileEditors{File: path, Editors: []FileEditor{}}
+		if boundary, ok := boundaries.match(path); ok {
+			entry.Boundary = &boundary
+		}
 		for _, info := range list.Worktrees {
 			if samePath(info.Path, own) {
 				continue

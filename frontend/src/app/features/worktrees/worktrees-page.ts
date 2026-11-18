@@ -1,8 +1,10 @@
 import { Clipboard } from '@angular/cdk/clipboard';
+import { Dialog } from '@angular/cdk/dialog';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 
+import { BoundaryStore } from '../../core/state/boundary-store';
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { OperationStore } from '../../core/state/operation-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
@@ -12,6 +14,8 @@ import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
 import { AttemptGroup } from './attempt-group';
 import { firstLine } from './attempt-text';
+import { boundaryLine, boundaryText } from './boundaries';
+import { editBoundaries } from './boundaries-dialog';
 import { MergeQueue } from './merge-queue';
 import { queueState } from './merge-queue-text';
 import { WorktreeActions } from './worktree-actions';
@@ -36,9 +40,9 @@ interface ListRow {
  * voor of achter loopt op de branch van deze tab, en of hij met die branch of met een andere
  * agent zou conflicteren. Rechts de gekozen worktree met wat zijn branch veranderde.
  *
- * Bovenaan een nieuwe agent-worktree maken en het testcommando van de merge-wachtrij, en de
- * wachtrij zelf als er iets in staat; per worktree (menu of rechtsklik) openen als tab, Claude
- * Code erin starten, in de wachtrij zetten, mergen in de basis en weghalen.
+ * Bovenaan een nieuwe agent-worktree maken, het testcommando van de merge-wachtrij en de grenzen
+ * voor agents, en de wachtrij zelf als er iets in staat; per worktree (menu of rechtsklik) openen
+ * als tab, Claude Code erin starten, in de wachtrij zetten, mergen in de basis en weghalen.
  *
  * De pogingen van één opdracht (Best-of-N) staan samen onder die opdracht; kies je de opdracht,
  * dan staan ze rechts naast elkaar (AttemptGroup).
@@ -60,6 +64,8 @@ export class WorktreesPage {
   protected readonly actions = inject(WorktreeActions);
   protected readonly operations = inject(OperationStore);
   protected readonly clipboard = inject(Clipboard);
+  protected readonly boundaries = inject(BoundaryStore);
+  private readonly dialog = inject(Dialog);
 
   protected readonly divergence = divergenceText;
   protected readonly editing = editingText;
@@ -76,6 +82,18 @@ export class WorktreesPage {
   });
 
   protected readonly queueState = queueState;
+  protected readonly boundaryText = boundaryText;
+  protected readonly boundariesLabel = computed(() => {
+    const count = this.boundaries.boundaries().length;
+
+    return count === 0 ? 'No boundaries' : plural(count, 'boundary', 'boundaries');
+  });
+  protected readonly boundariesTitle = computed(() => {
+    const patterns = this.boundaries.boundaries().map((boundary) => boundary.pattern);
+    const intro = 'Files agents should not change without your OK';
+
+    return patterns.length === 0 ? intro : `${intro}:\n${patterns.join('\n')}`;
+  });
   protected readonly firstLine = firstLine;
 
   /** De rijen van de lijst: een groep op de plek van zijn eerste poging, met alle pogingen eronder. */
@@ -109,6 +127,18 @@ export class WorktreesPage {
   protected ago(date: Date): string {
 
     return timeAgo(date, this.store.loadedAt());
+  }
+
+  /** De bestanden binnen een grens met hun reden, voor de tooltip in de lijst. */
+  protected boundaryLines(worktree: WorktreeInfo): string {
+
+    return worktree.boundaries.map(boundaryLine).join('\n');
+  }
+
+  /** Opent de grenzen voor agents van deze repository. */
+  protected editBoundaries(): Promise<boolean> {
+
+    return editBoundaries(this.dialog);
   }
 
   /** Kiest een worktree, maar niet opnieuw: dat zou zijn bestanden opnieuw laden. */

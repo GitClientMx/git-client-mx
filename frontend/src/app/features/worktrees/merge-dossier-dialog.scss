@@ -60,8 +60,10 @@
     color: var(--color-text-muted);
   }
 
-  // Een smell (21): wat het is, waar, en het patroon; zoals op de kaart van de wachtrij.
-  &__smell {
+  // Een smell (21): wat het is, waar, en het patroon; zoals op de kaart van de wachtrij. Een
+  // bestand binnen een grens (25) staat er net zo: het bestand, de reden en de grens.
+  &__smell,
+  &__boundary {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -75,7 +77,14 @@
     color: var(--color-warning);
   }
 
-  &__smell-pattern {
+  // Het vinkje bij de grenzen: in de kleur van de waarschuwing erboven.
+  &__check {
+    color: var(--color-danger);
+    font-size: var(--font-size-sm);
+  }
+
+  &__smell-pattern,
+  &__boundary-pattern {
     padding: 0 var(--space-1);
     border-radius: var(--radius-sm);
     background: var(--color-bg-sunken);

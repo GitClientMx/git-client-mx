@@ -9,6 +9,7 @@ import (
 
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/services"
+	"git-client-mx/internal/settings"
 )
 
 // Meer tools om te lezen: de worktrees van de agent-cockpit, stashes en blame. Ze veranderen niets
@@ -44,7 +45,8 @@ func (t *Tools) inspectTools() []tool {
 					Name: "who_edits",
 					Description: "Before you change files, ask which other worktrees already change them: with uncommitted work in their working " +
 						"directory, or in commits on their branch that are not merged yet. Another agent (or the user) working in the same file means a " +
-						"merge conflict later. Pass the absolute path of your own worktree and the files you are about to change. " +
+						"merge conflict later. It also names the boundaries the user set for agents, with the reason: files you must not change " +
+						"without asking the user first. Pass the absolute path of your own worktree and the files you are about to change. " +
 						"Changes nothing in the repository.",
 					InputSchema: schema(map[string]any{
 						"worktree": stringProperty("Absolute path of the worktree you work in: your working directory"),
@@ -137,8 +139,12 @@ func (t *Tools) whoEdits(ctx context.Context, c call) (any, error) {
 	}
 
 	var b strings.Builder
-	busy := false
+	busy, guarded := false, false
 	for _, file := range files {
+		if file.Boundary != nil {
+			guarded = true
+			fmt.Fprintf(&b, "%s is inside a boundary the user set for agents: %s\n", file.File, boundaryText(*file.Boundary))
+		}
 		if len(file.Editors) == 0 {
 			fmt.Fprintf(&b, "%s: no other worktree changes it.\n", file.File)
 
@@ -151,12 +157,25 @@ func (t *Tools) whoEdits(ctx context.Context, c call) (any, error) {
 			fmt.Fprintf(&b, "- %s: %s\n", editorName(editor), editorDetails(editor))
 		}
 	}
+	if guarded {
+		b.WriteString("\nDo not change a file inside a boundary on your own: ask the user first, explain why you need to, " +
+			"and wait for their answer. The app shows these files when the user merges your branch.\n")
+	}
 	if busy {
 		b.WriteString("\nSomeone else is working in these files. Avoid them if you can; otherwise tell the user before you change them, " +
 			"so the merge conflict does not come as a surprise.")
 	}
 
 	return strings.TrimRight(b.String(), "\n"), nil
+}
+
+// boundaryText is een grens in één regel: het patroon en de reden die de gebruiker gaf.
+func boundaryText(boundary settings.AgentBoundary) string {
+	if boundary.Reason == "" {
+		return strconv.Quote(boundary.Pattern) + " (no reason given)"
+	}
+
+	return strconv.Quote(boundary.Pattern) + ", because: " + strconv.Quote(boundary.Reason)
 }
 
 // editorName is de naam van de worktree, met de branch erbij als die er is.

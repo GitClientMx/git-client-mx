@@ -11,6 +11,7 @@ import { FileBadge, fileBadge } from '../../shared/file-badge';
 import { splitPath } from '../../shared/paths';
 import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
+import { boundaryChange } from './boundaries';
 import { WorktreeActions } from './worktree-actions';
 import { WorktreeStateLabel } from './worktree-state';
 import { divergenceText, timeAgo } from './worktree-text';
@@ -40,6 +41,7 @@ export class WorktreeDetails {
 
   protected readonly divergence = divergenceText;
   protected readonly plural = plural;
+  protected readonly boundaryChange = boundaryChange;
   protected readonly filesWidth = signal(280);
   /** De basis bij naam, of HEAD als die detached is. */
   protected readonly base = this.actions.base;

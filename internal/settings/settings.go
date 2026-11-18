@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -34,9 +35,60 @@ type data struct {
 	// TestCommands is per repository (het pad van de hoofdwerkmap, zie repositoryKey) het
 	// testcommando van de merge-wachtrij.
 	TestCommands map[string]string `json:"testCommands,omitempty"`
+	// AgentBoundaries zijn per repository (zie repositoryKey) de grenzen voor agents.
+	AgentBoundaries map[string][]AgentBoundary `json:"agentBoundaries,omitempty"`
 	// Forges is per host (met poort als die niet de standaard is) de forge die de app herkende,
 	// zoals "gitlab", of "none" (zie internal/forge).
 	Forges map[string]string `json:"forges,omitempty"`
+}
+
+// AgentBoundary is een grens voor agents: een patroon zoals in .gitignore (database/migrations/**,
+// composer.lock; zie package pathglob) voor bestanden waar een agent niet zonder akkoord van de
+// gebruiker aan komt, en waarom.
+type AgentBoundary struct {
+	Pattern string `json:"pattern"`
+	Reason  string `json:"reason"`
+}
+
+// AgentBoundaries zijn de grenzen voor agents van de repository met hoofdwerkmap repository, in
+// de volgorde van de gebruiker; leeg als er geen zijn.
+//
+// Ze staan in de instellingen van de app en niet in de repository, net als het testcommando. Een
+// agent werkt in een eigen branch: stond er een bestand met grenzen in de repository, dan kon hij
+// het daar zelf versoepelen, en gold zijn versie in zijn worktree, en na een merge overal. Wat
+// hier staat, kan alleen de gebruiker veranderen.
+func (s *Store) AgentBoundaries(repository string) ([]AgentBoundary, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+
+	return slices.Clone(d.AgentBoundaries[repositoryKey(repository)]), nil
+}
+
+// SetAgentBoundaries bewaart de grenzen voor agents van de repository; een lege lijst haalt ze weg.
+func (s *Store) SetAgentBoundaries(repository string, boundaries []AgentBoundary) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	key := repositoryKey(repository)
+	if len(boundaries) == 0 {
+		delete(d.AgentBoundaries, key)
+	} else {
+		if d.AgentBoundaries == nil {
+			d.AgentBoundaries = map[string][]AgentBoundary{}
+		}
+		d.AgentBoundaries[key] = slices.Clone(boundaries)
+	}
+
+	return s.save(d)
 }
 
 // ForgeKind geeft de forge die voor host onthouden is; leeg als er niets is.

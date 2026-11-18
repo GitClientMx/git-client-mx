@@ -161,8 +161,9 @@ de app een bestand of commit laat tonen. Het staat standaard uit.
    in het auditlog.
 
 Claude Code leest ook de worktrees van de cockpit (`list_worktrees`, met wat andere agents
-meldden), wie de bestanden die hij wil aanpassen al verandert (`who_edits`), wat de merge-wachtrij
-over zijn branch vond (`get_queue_feedback`), de stashes (`list_stashes`, `get_stash`) en wie een regel het laatst veranderde
+meldden), wie de bestanden die hij wil aanpassen al verandert en of ze binnen een grens voor
+agents vallen (`who_edits`), wat de merge-wachtrij over zijn branch vond (`get_queue_feedback`),
+de stashes (`list_stashes`, `get_stash`) en wie een regel het laatst veranderde
 (`get_blame`), en `get_diff` zonder pad geeft een diffstat van alle bestanden. Dat verandert niets en vraagt geen bevestiging.
 
 De app biedt ook prompts aan die je zelf start: `review_staged`, `suggest_commit_message`,
@@ -191,6 +192,9 @@ naast elkaar, vergeleken met de branch van de tab (meestal `main`). Per worktree
   (*Same file as two right now*), terwijl aan minstens één kant nog niet alles gecommit is.
   `merge-tree` ziet dat pas na een commit; dit al zodra er iets in de werkmap verandert. Ook je
   eigen hoofdwerkmap telt mee: werk jij in een bestand waar een agent ook in zit, dan zie je dat.
+- **waar hij een grens overschrijdt**: in rood (*Inside a boundary: …*), als de worktree een
+  bestand verandert binnen een van de grenzen voor agents (zie hieronder), ongecommit of in eigen
+  commits. Het detailpaneel noemt per bestand de grens en de reden.
 
 Rechts staan de bestanden en de diff van de gekozen worktree sinds hij afsplitste. Vanuit de
 weergave kan het volgende:
@@ -216,7 +220,8 @@ weergave kan het volgende:
 - **Add to merge queue**: zie de merge-wachtrij hieronder.
 - **Merge into main…**: altijd met een merge-commit, zodat History laat zien wat van welke agent
   kwam. Eerst toont de app het merge-dossier (zie hieronder), met het bericht om aan te passen. Bij
-  een conflict ga je naar Changes, zoals bij elke merge.
+  een conflict ga je naar Changes, zoals bij elke merge. Verandert de branch bestanden binnen een
+  grens, dan noemt het dossier die met de redenen, en kun je pas mergen na een extra vinkje.
 - **Remove…**: de worktree weghalen, en desgewenst zijn branch (terug te halen met Undo). Werk dat
   nog niet gecommit is, gaat naar de prullenbak. Een worktree waar een agent in draait, blijft staan.
 - **New agent…**: een worktree `.claude/worktrees/<naam>` op een nieuwe branch `agent/<naam>`,
@@ -368,8 +373,9 @@ Wil je dat agents hun status melden, zet dan het MCP-endpoint aan (zie hierboven
 Report your progress with the git-client-mx tool report_status: when you start, at milestones,
 when you wait for me, and when you are done or blocked. Use your working directory as worktree.
 Before you change files, call who_edits with them; if another worktree already changes one,
-avoid it or ask me first. After each commit, call record_intent with my request and your approach.
-After you report done, call get_queue_feedback later; if the merge queue found something, fix it.
+avoid it or ask me first, and if one is inside a boundary, ask me first. After each commit, call
+record_intent with my request and your approach. After you report done, call get_queue_feedback
+later; if the merge queue found something, fix it.
 ```
 
 `report_status` verandert niets aan git en vraagt dus geen bevestiging. Hij werkt alleen voor een
@@ -387,6 +393,30 @@ Blame zet een icoon bij de commit, met de vraag in de tooltip en *Why: …* in h
 note verandert de commit niet (de hash blijft), en git pusht notes alleen als je erom vraagt: de
 vragen blijven op je eigen machine. Wil je ze toch delen, dan kan dat met de hand:
 `git push origin refs/notes/agents`.
+
+### Grenzen voor agents
+
+Paden waar agents niet zonder jouw akkoord aan komen, met de reden: bijvoorbeeld
+`database/migrations/**` (*Migrations run on production*), `.github/**` of `composer.lock`. Een
+soort CODEOWNERS voor agents. Je zet ze per repository met de knop **Boundaries** in de toolbar van
+de cockpit; ze gelden voor de hoofdwerkmap en al zijn worktrees.
+
+Een pad werkt zoals in `.gitignore`: `*` binnen een map, `**` over mappen heen, een naam zonder `/`
+op elk niveau (`composer.lock` ook in een submap), en een map dekt alles erin. Anders dan in
+`.gitignore` kent het geen `!` om uit te zonderen, mag `\` als scheidingsteken, en tellen
+hoofdletters niet mee.
+
+De app kan een agent niet tegenhouden als hij schrijft. Hij meldt het, en bewaakt de merge:
+
+- `who_edits` noemt de grens en de reden voordat de agent begint, en vraagt hem eerst met jou te
+  overleggen; de instructies van het MCP-endpoint zeggen hetzelfde;
+- de cockpit markeert een worktree die er toch aan zit;
+- **Merge into main…** en **Merge into main** in de wachtrij: het merge-dossier noemt bovenaan de
+  bestanden en de redenen (*Inside a boundary*), en **Merge** kan pas na het vinkje dat je ze
+  bekeek. Alleen wat in eigen commits zit telt, want alleen dat komt mee.
+
+De grenzen staan in de instellingen van de app (`settings.json`), niet in de repository: een agent
+werkt in een eigen branch, en zou een bestand met grenzen daar zelf kunnen versoepelen.
 
 ## Claude in de app
 

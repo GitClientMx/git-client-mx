@@ -23,6 +23,10 @@
       No test command
     }
   </button>
+  <button type="button" class="button button--small" [disabled]="boundaries.busy() || !store.loaded()" [title]="boundariesTitle()" (click)="editBoundaries()">
+    <app-icon name="shield" [size]="14" />
+    {{ boundariesLabel() }}
+  </button>
   <span class="toolbar__status" aria-live="polite">
     @if (store.loaded()) {
       {{ summary() }}
@@ -159,6 +163,9 @@
     }
     @for (edit of worktree.editing; track edit.path) {
       <span class="worktree__editing" [title]="edit.files.join(', ')">{{ editing(edit) }}</span>
+    }
+    @if (worktree.boundaries.length > 0) {
+      <span class="worktree__warning" [title]="boundaryLines(worktree)">{{ boundaryText(worktree.boundaries) }}</span>
     }
     @if (queue.itemOf(worktree); as item) {
       <span class="worktree__queue">Merge queue: {{ queueState(item).label }}</span>

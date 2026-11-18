@@ -9,9 +9,10 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { askNewAgent } from './new-agent-dialog';
-import { AgentState, QueueItem, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
+import { AgentState, BoundaryFile, QueueItem, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { prompt } from '../../shared/ui/prompt-dialog';
+import { mergedBoundaryFiles } from './boundaries';
 import { MergeDossierChoice, confirmMergeDossier } from './merge-dossier-dialog';
 import { confirmRemove } from './remove-worktree-dialog';
 import { smellsText } from './merge-queue-text';
@@ -188,7 +189,9 @@ export class WorktreeActions {
       lines.push(`The agent may have lowered the bar: ${smellsText(item.smells)}. Check them below before you merge.`);
     }
 
-    const choice = await this.confirmDossier(item.path, item.branch, lines, true);
+    // De grenzen voor agents: wat de branch in eigen commits verandert, komt mee met de proef-merge.
+    const guarded = mergedBoundaryFiles(this.store.worktrees().find((worktree) => worktree.path === item.path));
+    const choice = await this.confirmDossier(item.path, item.branch, lines, true, guarded);
 
     if (choice?.action === 'retest') {
       await this.queue.setMessage(item, choice.message);
@@ -247,7 +250,7 @@ export class WorktreeActions {
       lines.push(`${plural(worktree.changed, 'uncommitted file')} in the worktree ${worktree.changed === 1 ? 'is' : 'are'} not part of the merge.`);
     }
 
-    const choice = await this.confirmDossier(worktree.path, worktree.branch, lines, false);
+    const choice = await this.confirmDossier(worktree.path, worktree.branch, lines, false, mergedBoundaryFiles(worktree));
 
     if (choice === null) {
       return;
@@ -426,12 +429,21 @@ export class WorktreeActions {
     return this.store.attemptsOf(group).filter((other) => other.path !== worktree.path);
   }
 
-  /** Het merge-dossier vóór de bevestiging (zie MergeDossierDialog). */
-  private confirmDossier(path: string, branch: string, lines: string[], queued: boolean): Promise<MergeDossierChoice | null> {
+  /**
+   * Het merge-dossier vóór de bevestiging (zie MergeDossierDialog), met de bestanden binnen een
+   * grens voor agents die de merge binnenbrengt: dan kan mergen pas na een extra vinkje.
+   */
+  private confirmDossier(
+    path: string,
+    branch: string,
+    lines: string[],
+    queued: boolean,
+    boundaries: BoundaryFile[],
+  ): Promise<MergeDossierChoice | null> {
 
     const root = this.repositories.repository()?.root ?? '';
 
-    return confirmMergeDossier(this.dialog, { root, path, branch, base: this.base(), lines, queued });
+    return confirmMergeDossier(this.dialog, { root, path, branch, base: this.base(), lines, queued, boundaries });
   }
 
   private isOpen(worktree: WorktreeInfo): boolean {

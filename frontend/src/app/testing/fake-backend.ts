@@ -440,6 +440,7 @@ export function worktree(overrides: Partial<WorktreeInfo> = {}): WorktreeInfo {
     overlaps: [],
     editing: [],
     status: null,
+    boundaries: [],
     ...overrides,
   };
 }
@@ -525,6 +526,8 @@ export function createFakeBackend(): FakeBackend {
     sendQueueFeedback: vi.fn<Backend['sendQueueFeedback']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
     setTestCommand: vi.fn<Backend['setTestCommand']>().mockResolvedValue(undefined),
     suggestTestCommand: vi.fn<Backend['suggestTestCommand']>().mockResolvedValue({ command: '', from: [] }),
+    agentBoundaries: vi.fn<Backend['agentBoundaries']>().mockResolvedValue([]),
+    saveAgentBoundaries: vi.fn<Backend['saveAgentBoundaries']>((_root, boundaries) => Promise.resolve(boundaries)),
     onMergeQueue: vi.fn<Backend['onMergeQueue']>((handler) => {
       queueListeners.add(handler);
 
