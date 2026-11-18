@@ -159,6 +159,77 @@ func TestMergeConflicts(t *testing.T) {
 	}
 }
 
+func TestTrialMergeAndFastForward(t *testing.T) {
+	dir, worktree, main, agent := agentRepo(t)
+	r := NewRunner()
+	ctx := context.Background()
+
+	// Met conflict: geen commit, wel de bestanden.
+	commitHash, conflicts, err := r.TrialMerge(ctx, dir, main, agent, "Merge branch 'agent/a'")
+	if err != nil || commitHash != "" || !reflect.DeepEqual(conflicts, []string{"a.txt"}) {
+		t.Fatalf("TrialMerge met conflict = %q, %v, %v", commitHash, conflicts, err)
+	}
+
+	// Zonder conflict: een merge-commit met main en de agent als ouders, en de tree die git merge
+	// --no-ff ook zou maken. Niets aan de werkmap of de branches veranderd.
+	git(t, worktree, "reset", "--quiet", "--hard", "HEAD~2")
+	clean := commit(t, worktree, "c.txt", "c\n")
+	before := trim(git(t, dir, "status", "--porcelain"))
+
+	trial, conflicts, err := r.TrialMerge(ctx, dir, main, clean, "Merge branch 'agent/a'")
+	if err != nil || len(conflicts) != 0 || !ValidHash(trial) {
+		t.Fatalf("TrialMerge zonder conflict = %q, %v, %v", trial, conflicts, err)
+	}
+	if parents := trim(git(t, dir, "rev-list", "--parents", "-n", "1", trial)); parents != trial+" "+main+" "+clean {
+		t.Errorf("ouders = %q", parents)
+	}
+	if subject := trim(git(t, dir, "log", "-1", "--format=%s", trial)); subject != "Merge branch 'agent/a'" {
+		t.Errorf("bericht = %q", subject)
+	}
+	if head := trim(git(t, dir, "rev-parse", "HEAD")); head != main {
+		t.Errorf("HEAD na TrialMerge = %s, hoort %s te blijven", head, main)
+	}
+	if after := trim(git(t, dir, "status", "--porcelain")); after != before {
+		t.Errorf("status na TrialMerge = %q, ervoor %q", after, before)
+	}
+
+	git(t, dir, "merge", "--quiet", "--no-ff", "--no-edit", clean)
+	if real, want := trim(git(t, dir, "rev-parse", "HEAD^{tree}")), trim(git(t, dir, "rev-parse", trial+"^{tree}")); real != want {
+		t.Errorf("tree van git merge = %s, van TrialMerge %s", real, want)
+	}
+	git(t, dir, "reset", "--quiet", "--hard", main)
+
+	// De proef-merge in een losse werkmap, en weer weg, ook met bestanden van de tests erin.
+	trialDir := filepath.Join(t.TempDir(), "trial")
+	if err := r.AddDetachedWorktree(ctx, dir, trialDir, trial); err != nil {
+		t.Fatal(err)
+	}
+	if head := trim(git(t, trialDir, "rev-parse", "HEAD")); head != trial {
+		t.Errorf("HEAD van de proefwerkmap = %s", head)
+	}
+	if err := os.WriteFile(filepath.Join(trialDir, "build.log"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.ForceRemoveWorktree(ctx, dir, trialDir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(trialDir); !os.IsNotExist(err) {
+		t.Errorf("proefwerkmap bestaat nog: %v", err)
+	}
+
+	// Doorschuiven naar precies de geteste commit; weigeren als main intussen verder is.
+	if err := r.FastForward(ctx, dir, trial); err != nil {
+		t.Fatal(err)
+	}
+	if head := trim(git(t, dir, "rev-parse", "HEAD")); head != trial {
+		t.Errorf("HEAD na FastForward = %s, hoort %s te zijn", head, trial)
+	}
+	other := commit(t, worktree, "d.txt", "d\n")
+	if err := r.FastForward(ctx, dir, other); err == nil {
+		t.Error("FastForward naar een commit die er niet op volgt, hoort te weigeren")
+	}
+}
+
 func TestAddWorktreeExcludesTheAgentFolder(t *testing.T) {
 	dir := newRepo(t)
 	base := commit(t, dir, "a.txt", "a\n")

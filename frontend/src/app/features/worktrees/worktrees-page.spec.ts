@@ -4,8 +4,19 @@ import { provideRouter } from '@angular/router';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { AppError } from '../../core/wails/app-error';
-import { AgentState, ChangeKind } from '../../core/wails/backend';
-import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, worktree, worktreeList } from '../../testing/fake-backend';
+import { AgentState, ChangeKind, QueueFinding, QueueState } from '../../core/wails/backend';
+import {
+  agentWorktree,
+  createFakeBackend,
+  FakeBackend,
+  mergeQueueList,
+  provideFakeBackend,
+  queueItem,
+  REPOSITORY,
+  worktree,
+  worktreeList,
+} from '../../testing/fake-backend';
+import { durationText, findingsText, queueState, testText } from './merge-queue-text';
 import { divergenceText, editingText, timeAgo, worktreeState } from './worktree-text';
 import { WorktreesPage } from './worktrees-page';
 
@@ -255,6 +266,103 @@ describe('WorktreesPage', () => {
     await vi.waitFor(() => expect(root.querySelector('.banner')?.textContent).toContain('Claude Desktop was not found'));
   });
 
+  it('toont de merge-wachtrij met per branch zijn stand, en merget wat klaar is na een vraag', async () => {
+    const one = agentWorktree('one', { ahead: 1 });
+    const two = agentWorktree('two', { ahead: 2 });
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one, two]));
+    backend.mergeQueue.mockResolvedValue(
+      mergeQueueList(
+        [
+          queueItem('one', {
+            test: { command: 'task test', passed: true, exitCode: 0, timedOut: false, output: 'ok', durationMs: 72_000 },
+            review: { summary: 'Adds a retry.', findings: [{ severity: 'warning', file: 'sync.go', line: 12, message: 'Leftover debug print.' }] },
+          }),
+          queueItem('two', {
+            state: QueueState.QueueFailed,
+            test: { command: 'task test', passed: false, exitCode: 1, timedOut: false, output: 'FAIL TestX', durationMs: 5_000 },
+          }),
+        ],
+        'task test',
+      ),
+    );
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(texts(root, '.card__name')).toEqual(['one', 'two']));
+    expect(texts(root, '.card app-state-dot')).toEqual(['Ready to merge', 'Failed']);
+    expect(root.querySelector('.toolbar')?.textContent).toContain('Tests: task test');
+
+    const [ready, failed] = [...root.querySelectorAll<HTMLElement>('.card')];
+
+    expect(ready.textContent).toContain('Tests passed in 1 min 12 s');
+    expect(ready.textContent).toContain('Claude: Adds a retry. (1 warning)');
+    expect(texts(ready, '.card__finding')).toEqual(['sync.go:12 Leftover debug print.']);
+    expect(failed.textContent).toContain('Tests failed (exit code 1)');
+    expect(button(failed, 'Merge into main')).toBeUndefined();
+
+    // De uitvoer van een mislukte test, op verzoek.
+    button(failed, 'Show output')?.click();
+    await vi.waitFor(() => expect(failed.querySelector('.card__output')?.textContent).toBe('FAIL TestX'));
+
+    // In de lijst staat ook waar elke branch in de rij is.
+    expect(texts(root, '.worktree__queue')).toEqual(['Merge queue: Ready to merge', 'Merge queue: Failed']);
+
+    // Opnieuw, en weghalen.
+    button(failed, 'Retry')?.click();
+    await vi.waitFor(() => expect(backend.retryMerge).toHaveBeenCalledWith(REPOSITORY.root, two.path));
+    button(failed, 'Remove')?.click();
+    await vi.waitFor(() => expect(backend.dequeueMerge).toHaveBeenCalledWith(REPOSITORY.root, two.path));
+
+    // Mergen vraagt het eerst, en zet dan de geteste proef-merge in main.
+    button(ready, 'Merge into main')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.confirm .dialog__title')?.textContent).toBe('Merge agent/one into main?'));
+    expect(document.querySelector('.confirm .dialog__message')?.textContent).toContain('exactly as it was tested');
+    button(document.querySelector('.confirm') as HTMLElement, 'Merge')?.click();
+    await vi.waitFor(() => expect(backend.landMerge).toHaveBeenCalledWith(REPOSITORY.root, one.path));
+    expect(backend.merge).not.toHaveBeenCalled();
+  });
+
+  it('zet een agent in de merge-wachtrij, en bewaart het testcommando', async () => {
+    const one = agentWorktree('one', { ahead: 1 });
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
+
+    const root = await render();
+
+    // Zonder iets in de rij is er geen paneel, wel de knop voor het testcommando.
+    expect(root.querySelector('app-merge-queue')).toBeNull();
+    expect(root.querySelector('.toolbar')?.textContent).toContain('No test command');
+
+    button(root, 'Add to merge queue')?.click();
+    await vi.waitFor(() => expect(backend.enqueueMerge).toHaveBeenCalledWith(REPOSITORY.root, one.path));
+
+    button(root, 'No test command')?.click();
+
+    const input = await vi.waitFor(() => {
+      const element = document.querySelector<HTMLInputElement>('#prompt-input');
+
+      expect(element).not.toBeNull();
+
+      return element as HTMLInputElement;
+    });
+
+    await vi.waitFor(() => expect(document.querySelector('.prompt p.dialog__hint')?.textContent).toContain('fresh checkout of every trial merge'));
+    input.value = '  npm ci && npm test  ';
+    input.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(button(document.querySelector('.prompt') as HTMLElement, 'Save')?.disabled).toBe(false));
+    button(document.querySelector('.prompt') as HTMLElement, 'Save')?.click();
+    await vi.waitFor(() => expect(backend.setTestCommand).toHaveBeenCalledWith(REPOSITORY.root, 'npm ci && npm test'));
+  });
+
+  it('laat een branch zonder eigen commits, of die al in de rij staat, niet in de rij zetten', async () => {
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), agentWorktree('one', { ahead: 0 })]));
+
+    const root = await render();
+
+    expect(button(root, 'Add to merge queue')?.disabled).toBe(true);
+  });
+
   it('ruimt worktrees op waarvan de map weg is', async () => {
     const root = await render();
 
@@ -266,6 +374,36 @@ describe('WorktreesPage', () => {
 
     button(root, 'Prune')?.click();
     await vi.waitFor(() => expect(backend.pruneWorktrees).toHaveBeenCalledWith(REPOSITORY.root));
+  });
+});
+
+describe('merge-queue-text', () => {
+  it('schrijft een duur kort', () => {
+    expect(durationText(850)).toBe('850 ms');
+    expect(durationText(12_400)).toBe('12 s');
+    expect(durationText(180_000)).toBe('3 min');
+    expect(durationText(185_000)).toBe('3 min 5 s');
+  });
+
+  it('vat de uitslag van de tests samen', () => {
+    const test = { command: 'x', passed: true, exitCode: 0, timedOut: false, output: '', durationMs: 2_000 };
+
+    expect(testText(test)).toBe('Tests passed in 2 s');
+    expect(testText({ ...test, passed: false, exitCode: 2 })).toBe('Tests failed (exit code 2)');
+    expect(testText({ ...test, passed: false, exitCode: -1, timedOut: true, durationMs: 1_200_000 })).toBe('Tests stopped after 20 min');
+    expect(testText({ ...test, passed: false, exitCode: -1 })).toBe('Tests could not run');
+  });
+
+  it('telt de bevindingen van Claude per zwaarte', () => {
+    const finding = (severity: string): QueueFinding => ({ severity, file: '', line: 0, message: '' });
+
+    expect(findingsText({ summary: '', findings: [] })).toBe('');
+    expect(findingsText({ summary: '', findings: [finding('info'), finding('error'), finding('error'), finding('warning')] })).toBe('2 errors, 1 warning, 1 note');
+  });
+
+  it('geeft elke stand een label', () => {
+    expect(queueState(queueItem('one', { state: QueueState.QueueTesting })).label).toBe('Testing…');
+    expect(queueState(queueItem('one', { state: QueueState.QueueConflict })).tone).toBe('danger');
   });
 });
 

@@ -158,25 +158,38 @@ func (p *PseudoConsole) startProcess(dir, path string, args []string) error {
 // sluit: bij Close, of als de app stopt. Lukt dat niet, dan is het 0, en stopt Kill alleen het
 // programma zelf.
 func killOnCloseJob(process windows.Handle) windows.Handle {
-	job, err := windows.CreateJobObject(nil, nil)
+	job, err := newKillOnCloseJob()
 	if err != nil {
 		return 0
 	}
-
-	limits := windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION{}
-	limits.BasicLimitInformation.LimitFlags = windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-	_, err = windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation,
-		uintptr(unsafe.Pointer(&limits)), uint32(unsafe.Sizeof(limits)))
-	if err == nil {
-		err = windows.AssignProcessToJobObject(job, process)
-	}
-	if err != nil {
+	if err := windows.AssignProcessToJobObject(job, process); err != nil {
 		_ = windows.CloseHandle(job) //nolint:errcheck // Dan zonder Job object.
 
 		return 0
 	}
 
 	return job
+}
+
+// newKillOnCloseJob maakt een leeg Job object dat alles erin stopt zodra de laatste handle erop
+// sluit.
+func newKillOnCloseJob() (windows.Handle, error) {
+	job, err := windows.CreateJobObject(nil, nil)
+	if err != nil {
+		return 0, os.NewSyscallError("CreateJobObject", err)
+	}
+
+	limits := windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION{}
+	limits.BasicLimitInformation.LimitFlags = windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+	_, err = windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation,
+		uintptr(unsafe.Pointer(&limits)), uint32(unsafe.Sizeof(limits)))
+	if err != nil {
+		_ = windows.CloseHandle(job) //nolint:errcheck // Het Job object is onbruikbaar.
+
+		return 0, os.NewSyscallError("SetInformationJobObject", err)
+	}
+
+	return job, nil
 }
 
 // PID is het proces-id van het programma.

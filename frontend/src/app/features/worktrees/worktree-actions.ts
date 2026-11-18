@@ -2,11 +2,12 @@ import { Dialog } from '@angular/cdk/dialog';
 import { Injectable, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { OperationStore } from '../../core/state/operation-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
-import { AgentState, WorktreeInfo } from '../../core/wails/backend';
+import { AgentState, QueueItem, WorktreeInfo } from '../../core/wails/backend';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { confirmRemove } from './remove-worktree-dialog';
@@ -27,6 +28,7 @@ export class WorktreeActions {
   private readonly operations = inject(OperationStore);
   private readonly repositories = inject(RepositoryStore);
   private readonly terminals = inject(TerminalStore);
+  private readonly queue = inject(MergeQueueStore);
 
   /** De basis bij naam; HEAD als die detached is. */
   readonly base = computed(() => this.store.base() || 'HEAD');
@@ -107,6 +109,60 @@ export class WorktreeActions {
   prune(): Promise<boolean> {
 
     return this.store.prune();
+  }
+
+  /**
+   * In de merge-wachtrij kan een andere worktree dan die van de tab, met een branch met eigen
+   * commits, die er nog niet in staat. De basis moet een branch zijn.
+   */
+  canQueue(worktree: WorktreeInfo): boolean {
+
+    const head = this.repositories.repository()?.head;
+
+    return !this.queue.busy() && head !== undefined && !head.detached && !head.unborn && !worktree.main && !worktree.current
+      && !worktree.prunable && worktree.branch !== '' && worktree.ahead > 0 && this.queue.itemOf(worktree) === null;
+  }
+
+  /** Zet de worktree achteraan in de merge-wachtrij. */
+  queueMerge(worktree: WorktreeInfo): Promise<boolean> {
+
+    return this.queue.enqueue(worktree);
+  }
+
+  /** Vraagt of de geteste proef-merge in de basis mag, en zet hem er dan in. */
+  async land(item: QueueItem): Promise<void> {
+
+    const base = this.base();
+    const lines = [
+      `The trial merge of ${item.branch} is added to ${base} exactly as it was tested: a merge commit, so History shows what came from this worktree.`,
+    ];
+
+    if (item.test === null) {
+      lines.push('There is no test command for this repository, so only the merge itself was checked.');
+    }
+
+    const ok = await confirm(this.dialog, { title: `Merge ${item.branch} into ${base}?`, message: lines.join('\n\n'), confirm: 'Merge' });
+
+    if (ok && (await this.queue.land(item))) {
+      await this.store.load(true);
+    }
+  }
+
+  /** Vraagt het testcommando van de merge-wachtrij voor deze repository. */
+  async editTestCommand(): Promise<void> {
+
+    const result = await prompt(this.dialog, {
+      title: 'Test command for the merge queue',
+      label: 'Command',
+      value: this.queue.testCommand(),
+      confirm: 'Save',
+      hint: 'Runs in a fresh checkout of every trial merge, like CI, with CI=true: install dependencies first, for example "npm ci && npm test". '
+        + 'It is stored in the app, not in the repository. Leave it empty for no tests.',
+    });
+
+    if (result !== null) {
+      await this.queue.setTestCommand(result.value);
+    }
   }
 
   /** Vraagt of de branch van de worktree in de basis gemerged moet worden, altijd met een merge-commit. */

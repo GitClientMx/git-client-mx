@@ -251,7 +251,8 @@ func (s *WorktreeService) List(ctx context.Context, root string) (WorktreeList, 
 	}
 
 	for i, wt := range worktrees {
-		if wt.Bare {
+		// Een proef-merge van de merge-wachtrij is geen werkmap van de gebruiker of een agent.
+		if wt.Bare || isTrial(wt.Path) {
 			continue
 		}
 		s.releaseStaleLock(ctx, root, &wt)

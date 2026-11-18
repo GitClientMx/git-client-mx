@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { WorktreeInfo } from '../../core/wails/backend';
+import { StateDot } from './state-dot';
 import { worktreeState } from './worktree-text';
 
 /**
@@ -10,39 +11,10 @@ import { worktreeState } from './worktree-text';
  */
 @Component({
   selector: 'app-worktree-state',
+  imports: [StateDot],
   template: `
     @if (state(); as s) {
-      <span class="state" [class]="'state--' + s.tone" [title]="s.title">{{ s.label }}</span>
-    }
-  `,
-  styles: `
-    .state {
-      font-size: var(--font-size-sm);
-      white-space: nowrap;
-
-      &::before {
-        content: '● ';
-      }
-
-      &--accent {
-        color: var(--color-accent);
-      }
-
-      &--success {
-        color: var(--color-success);
-      }
-
-      &--warning {
-        color: var(--color-warning);
-      }
-
-      &--danger {
-        color: var(--color-danger);
-      }
-
-      &--muted {
-        color: var(--color-text-muted);
-      }
+      <app-state-dot [state]="s" />
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

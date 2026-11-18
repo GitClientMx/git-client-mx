@@ -4,9 +4,46 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 	"time"
 )
+
+func TestTestCommandPerRepository(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	store := NewStore(path)
+	repo := filepath.Join(t.TempDir(), "Repo")
+
+	if command, err := store.TestCommand(repo); err != nil || command != "" {
+		t.Fatalf("TestCommand zonder instelling = %q, %v", command, err)
+	}
+	if err := store.SetTestCommand(repo, "task test"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Blijft na opnieuw openen, en hoort niet bij een andere repository.
+	reopened := NewStore(path)
+	if command, err := reopened.TestCommand(repo + string(filepath.Separator)); err != nil || command != "task test" {
+		t.Errorf("TestCommand na opnieuw openen = %q, %v", command, err)
+	}
+	if command, _ := reopened.TestCommand(filepath.Join(t.TempDir(), "Ander")); command != "" {
+		t.Errorf("TestCommand van een andere repository = %q", command)
+	}
+	if runtime.GOOS == "windows" {
+		if command, _ := reopened.TestCommand(strings.ToUpper(repo)); command != "task test" {
+			t.Errorf("TestCommand in hoofdletters = %q", command)
+		}
+	}
+
+	// Leeg haalt het weg.
+	if err := reopened.SetTestCommand(repo, ""); err != nil {
+		t.Fatal(err)
+	}
+	if command, _ := NewStore(path).TestCommand(repo); command != "" {
+		t.Errorf("TestCommand na leegmaken = %q", command)
+	}
+}
 
 func TestRecentStartsEmpty(t *testing.T) {
 	store := NewStore(filepath.Join(t.TempDir(), "sub", "settings.json"))

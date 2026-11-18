@@ -78,6 +78,12 @@ const (
 	// CodeClaudeDesktopNotFound: Windows kent geen app voor claude://-links. Claude Desktop is er
 	// niet, of registreert die links pas als hij een keer gestart is.
 	CodeClaudeDesktopNotFound = "claude_desktop_not_found"
+	// CodeNothingToMerge: de branch heeft geen eigen commits die nog niet in de basis zitten.
+	CodeNothingToMerge = "nothing_to_merge"
+	// CodeQueueNotReady: de branch staat in de merge-wachtrij, maar is nog niet klaar om te mergen.
+	CodeQueueNotReady = "queue_not_ready"
+	// CodeQueueStale: de basis of de branch verschoof sinds de test; de wachtrij test opnieuw.
+	CodeQueueStale = "queue_stale"
 )
 
 // Error is een fout zoals de frontend hem krijgt. Wails zet hem als JSON in `cause` van de

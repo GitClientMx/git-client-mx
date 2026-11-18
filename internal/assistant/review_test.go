@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -70,5 +72,54 @@ func TestReviewStaged(t *testing.T) {
 	}
 	if content := fmt.Sprint(body["messages"]); !strings.Contains(content, "+console.log('hier')") || !strings.Contains(content, "Branch: main") {
 		t.Errorf("request = %s", content)
+	}
+}
+
+func TestReviewBranch(t *testing.T) {
+	dir := newRepo(t)
+	runner := git.NewRunner()
+	ctx := context.Background()
+
+	var body map[string]any
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		data, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(data, &body)
+		textReply(`{"summary":"Klaar om te mergen.","findings":[{"severity":"warning","file":"b.txt","line":1,"message":"Debugcode."}]}`)(w, r)
+	}))
+	t.Cleanup(api.Close)
+	client := []option.RequestOption{option.WithBaseURL(api.URL), option.WithMaxRetries(0)}
+
+	base := strings.TrimSpace(run(t, dir, "rev-parse", "HEAD"))
+	run(t, dir, "switch", "--quiet", "-c", "agent/x")
+	if err := os.WriteFile(filepath.Join(dir, "b.txt"), []byte("console.log('agent')\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	run(t, dir, "add", "b.txt")
+	run(t, dir, "commit", "--quiet", "-m", "b")
+	head := strings.TrimSpace(run(t, dir, "rev-parse", "HEAD"))
+
+	review, err := ReviewBranch(ctx, runner, dir, base, head, "agent/x", DefaultModel, testKey, client...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if review.Summary != "Klaar om te mergen." || len(review.Findings) != 1 || review.Findings[0].Severity != SeverityWarning {
+		t.Errorf("review = %+v", review)
+	}
+	content := fmt.Sprint(body["messages"])
+	for _, want := range []string{"Branch: agent/x", "Changed files:", "Diff since the branch split off:", "+console.log('agent')"} {
+		if !strings.Contains(content, want) {
+			t.Errorf("request mist %q: %s", want, content)
+		}
+	}
+	if system := fmt.Sprint(body["system"]); !strings.Contains(system, "right before it is merged") {
+		t.Errorf("system = %s", system)
+	}
+
+	// Niets te mergen, of geen hash: geen verzoek.
+	if _, err := ReviewBranch(ctx, runner, dir, head, head, "agent/x", DefaultModel, testKey, client...); !errors.Is(err, ErrNothingStaged) {
+		t.Errorf("ReviewBranch zonder verschil = %v", err)
+	}
+	if _, err := ReviewBranch(ctx, runner, dir, "main", head, "agent/x", DefaultModel, testKey, client...); !errors.Is(err, git.ErrInvalidRevision) {
+		t.Errorf("ReviewBranch met een naam = %v", err)
 	}
 }

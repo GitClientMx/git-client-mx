@@ -29,6 +29,57 @@ type data struct {
 	MCP       MCP       `json:"mcp"`
 	Assistant Assistant `json:"assistant"`
 	Updates   Updates   `json:"updates"`
+	// TestCommands is per repository (het pad van de hoofdwerkmap, zie repositoryKey) het
+	// testcommando van de merge-wachtrij.
+	TestCommands map[string]string `json:"testCommands,omitempty"`
+}
+
+// TestCommand is het testcommando van de merge-wachtrij voor de repository met hoofdwerkmap
+// repository; leeg als er geen is. Het staat in de instellingen van de app en niet in de
+// repository: een repository die je kloont, kan zo niet bepalen wat er op je machine draait.
+func (s *Store) TestCommand(repository string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return "", err
+	}
+
+	return d.TestCommands[repositoryKey(repository)], nil
+}
+
+// SetTestCommand bewaart het testcommando voor de repository; leeg haalt het weg.
+func (s *Store) SetTestCommand(repository, command string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	key := repositoryKey(repository)
+	if command == "" {
+		delete(d.TestCommands, key)
+	} else {
+		if d.TestCommands == nil {
+			d.TestCommands = map[string]string{}
+		}
+		d.TestCommands[key] = command
+	}
+
+	return s.save(d)
+}
+
+// repositoryKey is de sleutel van een repository in de instellingen: het schone pad, op Windows
+// in kleine letters, zodat C:\Repo en c:\repo hetzelfde zijn.
+func repositoryKey(path string) string {
+	key := filepath.Clean(path)
+	if runtime.GOOS == "windows" {
+		key = strings.ToLower(key)
+	}
+
+	return key
 }
 
 // Updates is het zoeken naar een nieuwe versie van de app (internal/update). Standaard zoekt

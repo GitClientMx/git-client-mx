@@ -53,7 +53,15 @@ const (
 
 const reviewPrompt = `You review staged changes in a git repository right before the user commits them. You get the branch, the list of staged files and the staged diff.
 
-Look for what should not be committed as it is:
+` + reviewRules
+
+// branchReviewPrompt is voor de merge-wachtrij: wat een branch binnenbrengt, vlak voor de merge.
+const branchReviewPrompt = `You review what a branch brings into its base branch, right before it is merged. You get the branch, the list of files it changed and the diff since it split off from the base. Read "commit" below as "merge".
+
+` + reviewRules
+
+// reviewRules zijn de regels van beide reviews: waar Claude op let en hoe hij antwoordt.
+const reviewRules = `Look for what should not be committed as it is:
 - bugs the diff makes obvious (wrong condition, missing null check, a typo in a name, broken syntax);
 - leftover debug code (console.log, debugger, fmt.Println, print, dump, var_dump), commented-out code and new TODO or FIXME notes;
 - secrets: API keys, tokens, passwords, private keys, connection strings with credentials;
@@ -77,10 +85,30 @@ func ReviewStaged(ctx context.Context, runner *git.Runner, root, model, key stri
 		return Review{}, err
 	}
 
+	return runReview(ctx, reviewPrompt, content, model, key, extra)
+}
+
+// ReviewBranch laat Claude nakijken wat head binnenbrengt sinds hij van base afsplitste, zoals
+// een merge van branch het zou doen. Zonder verschil ErrNothingStaged.
+func ReviewBranch(ctx context.Context, runner *git.Runner, root, base, head, branch, model, key string, extra ...option.RequestOption) (Review, error) {
+	if !git.ValidHash(base) || !git.ValidHash(head) {
+		return Review{}, git.ErrInvalidRevision
+	}
+
+	content, err := diffInput(ctx, runner, root, "Branch: "+branch, "Changed files", "Diff since the branch split off", base+"..."+head)
+	if err != nil {
+		return Review{}, err
+	}
+
+	return runReview(ctx, branchReviewPrompt, content, model, key, extra)
+}
+
+// runReview stuurt content met system als instructie naar Claude, en leest de review terug.
+func runReview(ctx context.Context, system, content, model, key string, extra []option.RequestOption) (Review, error) {
 	params := anthropic.BetaMessageNewParams{
 		Model:     anthropic.Model(model),
 		MaxTokens: reviewTokens,
-		System:    []anthropic.BetaTextBlockParam{{Text: reviewPrompt}},
+		System:    []anthropic.BetaTextBlockParam{{Text: system}},
 		Messages:  []anthropic.BetaMessageParam{anthropic.NewBetaUserMessage(anthropic.NewBetaTextBlock(content))},
 	}
 	if withUpdates(model) {
@@ -119,12 +147,23 @@ func ReviewStaged(ctx context.Context, runner *git.Runner, root, model, key stri
 
 // reviewInput is wat Claude te lezen krijgt; zonder gestagede wijzigingen ErrNothingStaged.
 func reviewInput(ctx context.Context, runner *git.Runner, root string) (string, error) {
-	diff, err := runner.Exec(ctx, root, true, "diff", "--cached", "--no-color", "--no-ext-diff", "--find-renames")
+	header := ""
+	if branch, err := runner.Exec(ctx, root, true, "branch", "--show-current"); err == nil && branch.ExitCode == 0 {
+		header = "Branch: " + strings.TrimSpace(string(branch.Stdout))
+	}
+
+	return diffInput(ctx, runner, root, header, "Staged files", "Staged diff", "--cached")
+}
+
+// diffInput is header, de diffstat en de diff van `git diff spec`, met labels voor de laatste
+// twee; zonder verschil ErrNothingStaged.
+func diffInput(ctx context.Context, runner *git.Runner, root, header, filesLabel, diffLabel, spec string) (string, error) {
+	diff, err := runner.Exec(ctx, root, true, "diff", "--no-color", "--no-ext-diff", "--find-renames", spec)
 	if err != nil {
 		return "", err
 	}
 	if diff.ExitCode != 0 {
-		return "", fmt.Errorf("git diff --cached: %s", strings.TrimSpace(string(diff.Stderr)))
+		return "", fmt.Errorf("git diff %s: %s", spec, strings.TrimSpace(string(diff.Stderr)))
 	}
 	if strings.TrimSpace(string(diff.Stdout)) == "" {
 		return "", ErrNothingStaged
@@ -132,18 +171,18 @@ func reviewInput(ctx context.Context, runner *git.Runner, root string) (string, 
 
 	var b strings.Builder
 
-	if branch, err := runner.Exec(ctx, root, true, "branch", "--show-current"); err == nil && branch.ExitCode == 0 {
-		fmt.Fprintf(&b, "Branch: %s\n\n", strings.TrimSpace(string(branch.Stdout)))
+	if header != "" {
+		fmt.Fprintf(&b, "%s\n\n", header)
 	}
-	if stat, err := runner.Exec(ctx, root, true, "diff", "--cached", "--stat", "--no-color"); err == nil && stat.ExitCode == 0 {
-		fmt.Fprintf(&b, "Staged files:\n%s\n\n", strings.TrimSpace(string(stat.Stdout)))
+	if stat, err := runner.Exec(ctx, root, true, "diff", "--stat", "--no-color", spec); err == nil && stat.ExitCode == 0 {
+		fmt.Fprintf(&b, "%s:\n%s\n\n", filesLabel, strings.TrimSpace(string(stat.Stdout)))
 	}
 
 	text := string(diff.Stdout)
 	if len(text) > maxReviewDiff {
 		text = cut(text, maxReviewDiff) + fmt.Sprintf("\n… (diff cut off after %d characters)", maxReviewDiff)
 	}
-	fmt.Fprintf(&b, "Staged diff:\n%s", text)
+	fmt.Fprintf(&b, "%s:\n%s", diffLabel, text)
 
 	return b.String(), nil
 }

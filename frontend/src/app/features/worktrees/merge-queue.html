@@ -1,0 +1,82 @@
+<section class="queue" aria-label="Merge queue">
+  <h3 class="queue__title">
+    Merge queue
+    <span class="queue__hint">
+      into {{ queue.base() || 'HEAD' }}, one branch at a time
+      @if (queue.testCommand() === '') {
+        · no test command, only the trial merge is checked
+      }
+    </span>
+  </h3>
+
+  <ol class="queue__items">
+    @for (item of queue.items(); track item.path; let position = $index) {
+      @let state = stateOf(item);
+      <li class="card">
+        <div class="card__head">
+          <span class="card__position" aria-hidden="true">{{ position + 1 }}</span>
+          <span class="card__name">{{ item.name }}</span>
+          <span class="card__branch mono">{{ item.branch }}</span>
+          <app-state-dot class="card__state" [state]="state" />
+        </div>
+
+        @if (item.state === states.QueueConflict) {
+          <p class="card__line card__line--danger">
+            Conflicts with {{ queue.base() }} in <span class="mono selectable">{{ item.conflicts.join(', ') }}</span>
+          </p>
+        }
+
+        @if (item.test; as test) {
+          <p class="card__line" [class.card__line--danger]="!test.passed">
+            {{ testText(test) }}
+            <span class="mono">· {{ test.command }}</span>
+            <button type="button" class="card__toggle" [attr.aria-expanded]="open() === item.path" (click)="toggleOutput(item)">
+              {{ open() === item.path ? 'Hide output' : 'Show output' }}
+            </button>
+          </p>
+          @if (open() === item.path) {
+            <pre class="card__output selectable">{{ test.output || '(no output)' }}</pre>
+          }
+        }
+
+        @if (item.review; as review) {
+          <p class="card__line">
+            <app-icon name="sparkles" [size]="12" />
+            Claude: {{ review.summary }}
+            @if (findingsText(review); as findings) {
+              <span class="card__findings">({{ findings }})</span>
+            }
+          </p>
+          @for (finding of topFindings(item); track $index) {
+            <p class="card__finding" [class]="'card__finding--' + finding.severity">
+              @if (finding.file) {
+                <span class="mono">{{ finding.file }}{{ finding.line > 0 ? ':' + finding.line : '' }}</span>
+              }
+              {{ finding.message }}
+            </p>
+          }
+        }
+
+        @if (item.error) {
+          <p class="card__line card__line--danger selectable">{{ item.error }}</p>
+        }
+
+        <div class="card__actions">
+          @if (item.state === states.QueueReady) {
+            <button type="button" class="button button--small button--primary" [disabled]="queue.busy()" (click)="actions.land(item)">
+              <app-icon name="merge" [size]="14" />
+              Merge into {{ queue.base() }}
+            </button>
+          }
+          @if (item.state === states.QueueConflict || item.state === states.QueueFailed) {
+            <button type="button" class="button button--small" [disabled]="queue.busy()" (click)="queue.retry(item)">
+              <app-icon name="refresh" [size]="14" />
+              Retry
+            </button>
+          }
+          <button type="button" class="button button--small" [disabled]="queue.busy()" (click)="queue.remove(item)">Remove</button>
+        </div>
+      </li>
+    }
+  </ol>
+</section>

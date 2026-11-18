@@ -2,12 +2,15 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 
+import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { OperationStore } from '../../core/state/operation-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { WorktreeInfo } from '../../core/wails/backend';
 import { describeError, errorText } from '../../core/wails/error-messages';
 import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
+import { MergeQueue } from './merge-queue';
+import { queueState } from './merge-queue-text';
 import { WorktreeActions } from './worktree-actions';
 import { WorktreeDetails } from './worktree-details';
 import { WorktreeStateLabel } from './worktree-state';
@@ -20,15 +23,16 @@ import { ErrorBanner } from '../../shared/ui/error-banner';
  * voor of achter loopt op de branch van deze tab, en of hij met die branch of met een andere
  * agent zou conflicteren. Rechts de gekozen worktree met wat zijn branch veranderde.
  *
- * Bovenaan een nieuwe agent-worktree maken; per worktree (menu of rechtsklik) openen als tab,
- * Claude Code erin starten, mergen in de basis en weghalen.
+ * Bovenaan een nieuwe agent-worktree maken en het testcommando van de merge-wachtrij, en de
+ * wachtrij zelf als er iets in staat; per worktree (menu of rechtsklik) openen als tab, Claude
+ * Code erin starten, in de wachtrij zetten, mergen in de basis en weghalen.
  *
  * Zolang de weergave open is, kijkt de store elke paar seconden opnieuw: wijzigingen die een
  * agent nog niet committe, meldt de watcher niet.
  */
 @Component({
   selector: 'app-worktrees-page',
-  imports: [ErrorBanner, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, Icon, Splitter, WorktreeDetails, WorktreeStateLabel],
+  imports: [ErrorBanner, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, Icon, MergeQueue, Splitter, WorktreeDetails, WorktreeStateLabel],
   templateUrl: './worktrees-page.html',
   styleUrl: './worktrees-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,6 +40,7 @@ import { ErrorBanner } from '../../shared/ui/error-banner';
 export class WorktreesPage {
 
   protected readonly store = inject(WorktreeStore);
+  protected readonly queue = inject(MergeQueueStore);
   protected readonly actions = inject(WorktreeActions);
   protected readonly operations = inject(OperationStore);
   protected readonly clipboard = inject(Clipboard);
@@ -48,9 +53,14 @@ export class WorktreesPage {
   protected readonly errorMessage = errorText(this.store.error);
   protected readonly summary = computed(() => `${plural(this.store.worktrees().length, 'worktree')}, compared with ${this.actions.base()}`);
 
+  protected readonly queueState = queueState;
+
   constructor() {
 
-    inject(DestroyRef).onDestroy(this.store.watch());
+    const destroyRef = inject(DestroyRef);
+
+    destroyRef.onDestroy(this.store.watch());
+    destroyRef.onDestroy(this.queue.watch());
   }
 
   /** Hoe lang geleden, gerekend vanaf het laatste laden van de lijst. */

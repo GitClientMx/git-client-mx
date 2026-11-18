@@ -1141,6 +1141,24 @@ Opgeleverd:
   - `who_edits` werkt zoals `report_status` zonder gekozen repository: de agent geeft zijn worktree,
     en `Workspace.worktreeOf` zoekt die in de open repositories, met de hoofdwerkmap als root.
   - Op Windows vergelijkt `who_edits` bestandsnamen zonder op hoofdletters te letten.
+- **Merge-wachtrij** (`MergeQueue`, ROADMAP 20, 18 nov. 2026):
+  - `git.TrialMerge`: `merge-tree --write-tree` voor de tree, `commit-tree -p base -p head` voor de
+    commit, met het bericht van `git merge --no-ff` ("Merge branch 'agent/x'"). Geen werkmap, geen
+    branch; `TestTrialMergeAndFastForward` controleert dat de tree gelijk is aan die van een echte
+    merge.
+  - Eén worker per repository (sleutel: de hoofdwerkmap) zet de wachtende items één voor één klaar.
+    Het testcommando draait in een losse worktree (`git worktree add --detach`) onder
+    `%TEMP%\git-client-mx-trials`, die `List` weglaat en die daarna met `--force` weggaat. De review
+    (`assistant.ReviewBranch`, op `base...head`) loopt ernaast.
+  - Elk item heeft een generatie: weghalen of opnieuw beginnen maakt een lopende uitslag oud.
+  - `List` kijkt of een uitslag nog klopt (basis en branch onveranderd), anders begint het item
+    opnieuw. `Land` controleert dat nog eens onder het slot van de repository, en doet dan een
+    fast-forward naar de proef-merge, met Undo zoals elke merge.
+  - Het testcommando staat per repository in `settings.json` (`testCommands`), op het pad van de
+    hoofdwerkmap. Het draait met `cmd.exe /d /s /c`, zoals getypt, met `CI=true` en zonder venster
+    (`CREATE_NO_WINDOW`); in de desktop-app in een Job object (`desktop.RunShell`), zodat afbreken
+    ook `go test` of `node` stopt.
+  - `report_status` met `done` zet de agent in de rij (`AgentStatuses.onDone`), naast de melding.
 - **Frontend**:
   - Het tabblad Worktrees (Ctrl+5), met de `WorktreeStore`, die elke 5 seconden opnieuw kijkt
     zolang de weergave open is.
@@ -1173,6 +1191,16 @@ Bevindingen:
   vlag erft het programma de stdin, stdout en stderr van de app als die omgeleid zijn, zoals
   onder `go test`, en komt er in de pseudoconsole niets aan. Met `INVALID_HANDLE_VALUE` krijgt
   het de handles van de pseudoconsole. `TestPseudoConsole` faalt zonder.
+- **Afbreken van een testcommando moet de hele boom stoppen.** `exec.CommandContext` stopt alleen
+  `cmd.exe`; het programma dat die startte (`go test`, `ping` in de test) houdt de uitvoer open, en
+  `Wait` wacht dan de volle `WaitDelay`, terwijl het programma de tijdelijke worktree vasthoudt.
+  `desktop.RunShell` zet `cmd.exe` in een Job object; `TestRunShellCancelStopsTheWholeTree` duurt
+  zonder 11 seconden en met 1.
+- **Een item dat test, heeft nog geen uitslag om te controleren.** De eerste versie van `List` zag de
+  lege Base en Head van een item dat test als "verschoven" en begon het opnieuw; met elke 20 ms een
+  `List` in de tests kwam het nooit klaar. Nu kijkt `List` alleen naar items met een uitslag.
+- **Testtools in watch-modus stoppen nooit.** `ng test` en vitest wachten zonder `CI=true` op
+  wijzigingen; daarom zet `ShellEnv` die variabele.
 - **Bindings via Bash, niet via PowerShell 5.1.** Daar valt de lege `-f ''` van
   `wails3 generate bindings` weg, waarna `-clean=true` als waarde van `-f` geldt.
 - **Claude Code locked een worktree alleen als hij die zelf maakt.** Een `claude` die je in een

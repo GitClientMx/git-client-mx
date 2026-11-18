@@ -1,0 +1,789 @@
+package services
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+	"unicode"
+
+	"git-client-mx/internal/git"
+)
+
+// EventMergeQueue meldt dat de merge-wachtrij van een repository veranderde. De data is het pad
+// van de hoofdwerkmap van die repository.
+const EventMergeQueue = "mergequeue:changed"
+
+// QueueState is waar een agent-branch in de merge-wachtrij is.
+type QueueState string
+
+const (
+	// QueueWaiting staat in de rij, nog niet aan de beurt.
+	QueueWaiting QueueState = "waiting"
+	// QueueTesting heeft een proef-merge; het testcommando en de review lopen.
+	QueueTesting QueueState = "testing"
+	// QueueReady is klaar: de proef-merge is schoon en de tests slaagden (of er is geen testcommando).
+	QueueReady QueueState = "ready"
+	// QueueConflict botst met de basis.
+	QueueConflict QueueState = "conflict"
+	// QueueFailed faalde: de tests, of de proef-merge zelf (zie Error).
+	QueueFailed QueueState = "failed"
+)
+
+// QueueItem is één agent-branch in de merge-wachtrij.
+type QueueItem struct {
+	// Path is de worktree van de agent; Name de naam van de map.
+	Path   string     `json:"path"`
+	Name   string     `json:"name"`
+	Branch string     `json:"branch"`
+	State  QueueState `json:"state"`
+	// Head en Base zijn de commits van de agent en van de basis waartegen getest is, Merge de
+	// proef-merge: de commit die Land in de basis zet. Leeg zolang het item wacht.
+	Head  string `json:"head"`
+	Base  string `json:"base"`
+	Merge string `json:"merge"`
+	// Conflicts zijn de bestanden die botsen (QueueConflict).
+	Conflicts []string `json:"conflicts"`
+	// Test is de uitslag van het testcommando; nil zonder testcommando, of zolang het loopt.
+	Test *QueueTest `json:"test"`
+	// Review is wat Claude ervan vond; nil zonder API-sleutel, of zolang hij bezig is.
+	Review *QueueReview `json:"review"`
+	// Error is wat er buiten de tests om misging, zoals een git-fout.
+	Error    string    `json:"error"`
+	QueuedAt time.Time `json:"queuedAt"`
+}
+
+// QueueTest is de uitslag van het testcommando op de proef-merge.
+type QueueTest struct {
+	Command  string `json:"command"`
+	Passed   bool   `json:"passed"`
+	ExitCode int    `json:"exitCode"`
+	TimedOut bool   `json:"timedOut"`
+	// Output is het eind van wat het commando schreef (stdout en stderr samen).
+	Output     string `json:"output"`
+	DurationMs int64  `json:"durationMs"`
+}
+
+// QueueReview is de review van Claude van wat de branch binnenbrengt.
+type QueueReview struct {
+	Summary  string         `json:"summary"`
+	Findings []QueueFinding `json:"findings"`
+}
+
+// QueueFinding is één punt uit de review.
+type QueueFinding struct {
+	// Severity is error, warning of info.
+	Severity string `json:"severity"`
+	File     string `json:"file"`
+	Line     int    `json:"line"`
+	Message  string `json:"message"`
+}
+
+// MergeQueueList is de merge-wachtrij van een repository.
+type MergeQueueList struct {
+	// Base is de branch waarin gemerged wordt: die van de tab.
+	Base string `json:"base"`
+	// TestCommand draait op elke proef-merge; leeg betekent geen tests.
+	TestCommand string      `json:"testCommand"`
+	Items       []QueueItem `json:"items"`
+}
+
+// TestCommands bewaart per repository het testcommando; in de desktop-app de instellingen.
+type TestCommands interface {
+	TestCommand(repository string) (string, error)
+	SetTestCommand(repository, command string) error
+}
+
+// CommandRunner draait command via de shell in dir, met out voor stdout en stderr. Een fout is
+// er alleen als het commando niet kon starten of afgebroken werd; anders zegt exitCode het.
+type CommandRunner func(ctx context.Context, dir, command string, out io.Writer) (exitCode int, err error)
+
+// BranchReviewer laat Claude nakijken wat head sinds base veranderde; in de desktop-app het
+// assistant-pakket. Een fout, zoals geen API-sleutel, betekent geen review.
+type BranchReviewer interface {
+	ReviewBranch(ctx context.Context, root, base, head, branch string) (QueueReview, error)
+}
+
+const (
+	// MaxTestCommand is hoe lang een testcommando mag zijn.
+	MaxTestCommand = 500
+	// testTimeout is hoe lang het testcommando hoogstens loopt.
+	testTimeout = 20 * time.Minute
+	// maxTestOutput: zoveel van het eind van de uitvoer bewaart de wachtrij.
+	maxTestOutput = 64 << 10
+)
+
+// MergeQueue zet agent-branches één voor één klaar om te mergen, zonder iets aan de branch of de
+// werkmap van de agent te veranderen: een proef-merge op de basis (TrialMerge), daarop het
+// testcommando in een tijdelijke worktree, en een review door Claude. Land zet daarna precies die
+// geteste commit in de basis, met een fast-forward. Verschuift de basis of de branch intussen,
+// dan begint het item opnieuw.
+//
+// Een agent komt in de rij met Enqueue, of vanzelf als hij via report_status done meldt.
+type MergeQueue struct {
+	workspace *Workspace
+	worktrees *WorktreeService
+	tests     TestCommands
+	run       CommandRunner
+	review    BranchReviewer
+	notifier  Notifier
+
+	mu     sync.Mutex
+	queues map[string]*repoQueue
+}
+
+// repoQueue is de wachtrij van één repository, op de sleutel van zijn hoofdwerkmap.
+type repoQueue struct {
+	// main is de hoofdwerkmap; root een open repository om git in te draaien.
+	main, root string
+	items      []*queueEntry
+	working    bool
+}
+
+type queueEntry struct {
+	item QueueItem
+	// generation gaat omhoog als het item opnieuw begint of weggaat: een uitslag van een oudere
+	// generatie telt dan niet meer.
+	generation int
+	cancel     context.CancelFunc
+}
+
+// NewMergeQueue maakt een MergeQueue. run is nil voor de standaardshell zonder Job object; review
+// nil betekent geen review. Meldt een agent done met report_status, dan komt hij in de rij.
+func NewMergeQueue(workspace *Workspace, worktrees *WorktreeService, statuses *AgentStatuses, tests TestCommands, run CommandRunner, review BranchReviewer, notifier Notifier) *MergeQueue {
+	if run == nil {
+		run = runShell
+	}
+	q := &MergeQueue{
+		workspace: workspace,
+		worktrees: worktrees,
+		tests:     tests,
+		run:       run,
+		review:    review,
+		notifier:  notifier,
+		queues:    map[string]*repoQueue{},
+	}
+	if statuses != nil {
+		statuses.onDone(q.agentDone)
+	}
+
+	return q
+}
+
+// List geeft de wachtrij van de repository in root. Klopt een uitslag niet meer, omdat de basis
+// of de branch van de agent intussen verschoof, dan begint dat item opnieuw.
+func (q *MergeQueue) List(ctx context.Context, root string) (MergeQueueList, error) {
+	rq, head, err := q.queueOf(ctx, root)
+	if err != nil {
+		return MergeQueueList{}, err
+	}
+
+	command, _ := q.testCommand(rq.main) //nolint:errcheck // Zonder instellingen: geen tests.
+	worktrees, err := q.workspace.git.Worktrees(ctx, root)
+	if err != nil {
+		return MergeQueueList{}, toError(err)
+	}
+
+	q.mu.Lock()
+	changed := false
+	kept := rq.items[:0]
+	for _, entry := range rq.items {
+		wt, ok := findWorktreeIn(worktrees, entry.item.Path)
+		if !ok || wt.Prunable {
+			// De worktree is weg: dan ook uit de rij.
+			entry.stop()
+			changed = true
+
+			continue
+		}
+		// Alleen een uitslag kan verouderen. Verschuift er iets terwijl een item test, dan ziet
+		// de volgende List dat aan de uitslag, die Base en Head van tijdens de test heeft.
+		if entry.hasResult() && (entry.item.Base != head.Commit || entry.item.Head != wt.Head) {
+			entry.restart()
+			changed = true
+		}
+		kept = append(kept, entry)
+	}
+	rq.items = kept
+	list := MergeQueueList{Base: head.Branch, TestCommand: command, Items: snapshot(rq.items)}
+	q.mu.Unlock()
+
+	if changed {
+		q.changed(rq)
+	}
+
+	return list, nil
+}
+
+// Enqueue zet de worktree op path achteraan in de wachtrij. Hij moet een branch hebben met eigen
+// commits die nog niet in de basis zitten. Staat hij er al, dan begint hij opnieuw.
+func (q *MergeQueue) Enqueue(ctx context.Context, root, path string) error {
+	rq, head, err := q.queueOf(ctx, root)
+	if err != nil {
+		return err
+	}
+	if head.Branch == "" || head.Detached {
+		return &Error{Code: CodeDetached, Detail: "merge into a branch: the tab has no branch"}
+	}
+
+	wt, err := q.worktrees.find(ctx, root, path)
+	if err != nil {
+		return err
+	}
+	switch {
+	case wt.Prunable:
+		return &Error{Code: CodeNotFound, Detail: wt.Path}
+	case samePath(wt.Path, rq.main) || samePath(wt.Path, root):
+		return invalidArgument("the worktree of the base branch cannot be merged into itself")
+	case wt.Branch == "":
+		return invalidArgument("the worktree has no branch: " + filepath.Base(wt.Path))
+	}
+	ahead, _, err := q.workspace.git.Divergence(ctx, root, head.Commit, wt.Head)
+	if err != nil {
+		return toError(err)
+	}
+	if ahead == 0 {
+		return &Error{Code: CodeNothingToMerge, Detail: wt.Branch}
+	}
+
+	q.mu.Lock()
+	if entry := rq.find(wt.Path); entry != nil {
+		entry.restart()
+	} else {
+		rq.items = append(rq.items, &queueEntry{item: QueueItem{
+			Path:      wt.Path,
+			Name:      filepath.Base(wt.Path),
+			Branch:    wt.Branch,
+			State:     QueueWaiting,
+			Conflicts: []string{},
+			QueuedAt:  time.Now(),
+		}})
+	}
+	q.mu.Unlock()
+
+	q.changed(rq)
+
+	return nil
+}
+
+// Remove haalt de worktree op path uit de wachtrij; loopt zijn test nog, dan stopt die.
+func (q *MergeQueue) Remove(ctx context.Context, root, path string) error {
+	rq, _, err := q.queueOf(ctx, root)
+	if err != nil {
+		return err
+	}
+
+	q.mu.Lock()
+	entry := rq.find(path)
+	if entry != nil {
+		entry.stop()
+		rq.items = slices.DeleteFunc(rq.items, func(e *queueEntry) bool { return e == entry })
+	}
+	q.mu.Unlock()
+
+	if entry == nil {
+		return &Error{Code: CodeNotFound, Detail: path}
+	}
+	q.changed(rq)
+
+	return nil
+}
+
+// Retry laat de worktree op path opnieuw klaarzetten, bijvoorbeeld na een gerepareerde test.
+func (q *MergeQueue) Retry(ctx context.Context, root, path string) error {
+	rq, _, err := q.queueOf(ctx, root)
+	if err != nil {
+		return err
+	}
+
+	q.mu.Lock()
+	entry := rq.find(path)
+	if entry != nil {
+		entry.restart()
+	}
+	q.mu.Unlock()
+
+	if entry == nil {
+		return &Error{Code: CodeNotFound, Detail: path}
+	}
+	q.changed(rq)
+
+	return nil
+}
+
+// Land zet de geteste proef-merge van de worktree op path in de basis: een fast-forward naar
+// precies die commit, zodat in de basis komt wat getest is. Dat kan alleen als het item klaar is
+// en de basis en de branch sindsdien niet verschoven; anders begint het opnieuw. Undo kan het
+// terugdraaien, zoals elke merge.
+func (q *MergeQueue) Land(ctx context.Context, root, path string) error {
+	rq, _, err := q.queueOf(ctx, root)
+	if err != nil {
+		return err
+	}
+
+	q.mu.Lock()
+	entry := rq.find(path)
+	var item QueueItem
+	if entry != nil {
+		item = entry.item
+	}
+	q.mu.Unlock()
+
+	switch {
+	case entry == nil:
+		return &Error{Code: CodeNotFound, Detail: path}
+	case item.State != QueueReady:
+		return &Error{Code: CodeQueueNotReady, Detail: string(item.State)}
+	}
+
+	release, err := q.workspace.acquire(root)
+	if err != nil {
+		return err
+	}
+	defer release()
+
+	if op, err := q.workspace.operation(ctx, root); err != nil {
+		return toError(err)
+	} else if op.Kind != git.OperationNone {
+		return &Error{Code: CodeOperationInProgress, Detail: string(op.Kind)}
+	}
+
+	before, err := q.workspace.git.Head(ctx, root)
+	if err != nil {
+		return toError(err)
+	}
+	wt, err := q.worktrees.find(ctx, root, path)
+	if err != nil {
+		return err
+	}
+	if before.Commit != item.Base || wt.Head != item.Head {
+		// Intussen verschoven: wat klaarstaat, is niet meer wat er zou landen.
+		q.mu.Lock()
+		entry.restart()
+		q.mu.Unlock()
+		q.changed(rq)
+
+		return &Error{Code: CodeQueueStale, Detail: item.Branch}
+	}
+
+	err = q.workspace.conflictOr(ctx, root, q.workspace.git.FastForward(ctx, root, item.Merge))
+	q.workspace.afterOperation(ctx, root, UndoMerge, "Merged \""+item.Branch+"\" into "+headLabel(before), before, err)
+	if err != nil {
+		return toError(err)
+	}
+
+	// Gemerged: uit de rij. De rest is tegen de oude basis getest en begint opnieuw.
+	q.mu.Lock()
+	entry.stop()
+	rq.items = slices.DeleteFunc(rq.items, func(e *queueEntry) bool { return e == entry })
+	for _, other := range rq.items {
+		if other.item.State != QueueWaiting {
+			other.restart()
+		}
+	}
+	q.mu.Unlock()
+
+	q.changed(rq)
+
+	return nil
+}
+
+// TestCommand is het testcommando van de repository in root; leeg als er geen is.
+func (q *MergeQueue) TestCommand(ctx context.Context, root string) (string, error) {
+	rq, _, err := q.queueOf(ctx, root)
+	if err != nil {
+		return "", err
+	}
+
+	return q.testCommand(rq.main)
+}
+
+// SetTestCommand bewaart het testcommando van de repository in root; leeg betekent geen tests.
+// Het geldt voor alles wat daarna klaargezet wordt; wat al klaarstaat, begint opnieuw.
+func (q *MergeQueue) SetTestCommand(ctx context.Context, root, command string) error {
+	command = strings.TrimSpace(command)
+	if err := validTestCommand(command); err != nil {
+		return err
+	}
+	rq, _, err := q.queueOf(ctx, root)
+	if err != nil {
+		return err
+	}
+	if q.tests == nil {
+		return &Error{Code: CodeUnsupported, Detail: "test commands are only possible in the desktop app"}
+	}
+	if err := q.tests.SetTestCommand(rq.main, command); err != nil {
+		return &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+
+	q.mu.Lock()
+	for _, entry := range rq.items {
+		if entry.item.State != QueueWaiting {
+			entry.restart()
+		}
+	}
+	q.mu.Unlock()
+	q.changed(rq)
+
+	return nil
+}
+
+func validTestCommand(command string) error {
+	if len(command) > MaxTestCommand {
+		return invalidArgument(fmt.Sprintf("the test command is longer than %d characters", MaxTestCommand))
+	}
+	if strings.ContainsFunc(command, unicode.IsControl) {
+		return invalidArgument("the test command must be one line")
+	}
+
+	return nil
+}
+
+func (q *MergeQueue) testCommand(main string) (string, error) {
+	if q.tests == nil {
+		return "", nil
+	}
+
+	return q.tests.TestCommand(main)
+}
+
+// agentDone zet een agent die done meldde in de rij van zijn repository. Lukt dat niet, omdat hij
+// niets te mergen heeft of in de hoofdwerkmap werkt, dan gebeurt er niets.
+func (q *MergeQueue) agentDone(path string) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+
+	root, worktree := q.workspace.worktreeOf(ctx, path)
+	if root == "" {
+		return
+	}
+	_ = q.Enqueue(ctx, root, worktree) //nolint:errcheck // Zie hierboven: dan niet in de rij.
+}
+
+// queueOf is de wachtrij van de repository in root, en de HEAD van root.
+func (q *MergeQueue) queueOf(ctx context.Context, root string) (*repoQueue, git.Head, error) {
+	if err := q.workspace.require(root); err != nil {
+		return nil, git.Head{}, err
+	}
+	worktrees, err := q.workspace.git.Worktrees(ctx, root)
+	if err != nil {
+		return nil, git.Head{}, toError(err)
+	}
+	if len(worktrees) == 0 {
+		return nil, git.Head{}, &Error{Code: CodeNotFound, Detail: root}
+	}
+	head, err := q.workspace.git.Head(ctx, root)
+	if err != nil {
+		return nil, git.Head{}, toError(err)
+	}
+
+	main := worktrees[0].Path
+	key := pathKey(main)
+
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	rq := q.queues[key]
+	if rq == nil {
+		rq = &repoQueue{main: main}
+		q.queues[key] = rq
+	}
+	rq.root = root
+
+	return rq, head, nil
+}
+
+// changed meldt de frontend dat de rij veranderde, en zet de worker aan het werk als er iets wacht.
+func (q *MergeQueue) changed(rq *repoQueue) {
+	q.notifier.Emit(EventMergeQueue, rq.main)
+
+	q.mu.Lock()
+	start := !rq.working && slices.ContainsFunc(rq.items, func(e *queueEntry) bool { return e.item.State == QueueWaiting })
+	if start {
+		rq.working = true
+	}
+	q.mu.Unlock()
+
+	if start {
+		go q.work(rq)
+	}
+}
+
+// work zet de wachtende items één voor één klaar, tot er niets meer wacht.
+func (q *MergeQueue) work(rq *repoQueue) {
+	for {
+		q.mu.Lock()
+		index := slices.IndexFunc(rq.items, func(e *queueEntry) bool { return e.item.State == QueueWaiting })
+		if index < 0 {
+			rq.working = false
+			q.mu.Unlock()
+
+			return
+		}
+		entry := rq.items[index]
+		entry.item.State = QueueTesting
+		generation := entry.generation
+		ctx, cancel := context.WithTimeout(context.Background(), testTimeout+time.Minute)
+		entry.cancel = cancel
+		root, item := rq.root, entry.item
+		q.mu.Unlock()
+		q.notifier.Emit(EventMergeQueue, rq.main)
+
+		result := q.prepare(ctx, rq.main, root, item)
+		cancel()
+
+		q.mu.Lock()
+		if entry.generation == generation && slices.Contains(rq.items, entry) {
+			result.QueuedAt = entry.item.QueuedAt
+			entry.item = result
+			entry.cancel = nil
+		}
+		q.mu.Unlock()
+		q.notifier.Emit(EventMergeQueue, rq.main)
+	}
+}
+
+// prepare maakt de proef-merge van item op de basis van root, draait daarop het testcommando en
+// laat Claude het nakijken. Het geeft het item zoals het daarna is.
+func (q *MergeQueue) prepare(ctx context.Context, main, root string, item QueueItem) QueueItem {
+	item.Test, item.Review, item.Error, item.Merge = nil, nil, "", ""
+	item.Conflicts = []string{}
+	fail := func(err error) QueueItem {
+		item.State = QueueFailed
+		item.Error = err.Error()
+
+		return item
+	}
+
+	runner := q.workspace.git
+	head, err := runner.Head(ctx, root)
+	if err != nil {
+		return fail(err)
+	}
+	wt, err := q.worktrees.find(ctx, root, item.Path)
+	if err != nil {
+		return fail(err)
+	}
+	item.Base, item.Head = head.Commit, wt.Head
+
+	merge, conflicts, err := runner.TrialMerge(ctx, root, head.Commit, wt.Head, "Merge branch '"+item.Branch+"'")
+	switch {
+	case err != nil:
+		return fail(err)
+	case len(conflicts) > 0:
+		item.State = QueueConflict
+		item.Conflicts = conflicts
+
+		return item
+	}
+	item.Merge = merge
+
+	// De review loopt naast de tests: die van Claude duurt vaak net zo lang.
+	var (
+		wg     sync.WaitGroup
+		review *QueueReview
+	)
+	if q.review != nil {
+		branch := item.Branch
+		wg.Go(func() {
+			if result, err := q.review.ReviewBranch(ctx, root, head.Commit, wt.Head, branch); err == nil {
+				review = &result
+			}
+		})
+	}
+
+	command, err := q.testCommand(main)
+	if err == nil && command != "" {
+		test := q.runTests(ctx, root, merge, command)
+		item.Test = &test
+	}
+	wg.Wait()
+	item.Review = review
+
+	if err != nil {
+		return fail(err)
+	}
+	if item.Test != nil && !item.Test.Passed {
+		item.State = QueueFailed
+
+		return item
+	}
+	item.State = QueueReady
+
+	return item
+}
+
+// runTests draait command in een tijdelijke worktree met de proef-merge, en ruimt die daarna op.
+func (q *MergeQueue) runTests(ctx context.Context, root, merge, command string) QueueTest {
+	test := QueueTest{Command: command, ExitCode: -1}
+	out := &tailWriter{limit: maxTestOutput}
+
+	dir, err := trialPath()
+	if err == nil {
+		err = q.workspace.git.AddDetachedWorktree(ctx, root, dir, merge)
+	}
+	if err != nil {
+		test.Output = "Could not check out the trial merge: " + err.Error()
+
+		return test
+	}
+	defer q.removeTrial(root, dir)
+
+	testCtx, cancel := context.WithTimeout(ctx, testTimeout)
+	defer cancel()
+
+	start := time.Now()
+	code, err := q.run(testCtx, dir, command, out)
+	test.DurationMs = time.Since(start).Milliseconds()
+	test.ExitCode = code
+	test.TimedOut = errors.Is(testCtx.Err(), context.DeadlineExceeded)
+	test.Passed = err == nil && code == 0
+	if err != nil && !test.TimedOut {
+		fmt.Fprintf(out, "\n%s\n", err)
+	}
+	if test.TimedOut {
+		fmt.Fprintf(out, "\nStopped after %s.\n", testTimeout)
+	}
+	test.Output = out.String()
+
+	return test
+}
+
+// removeTrial haalt de tijdelijke worktree weg, ook als de context van de tests al voorbij is.
+func (q *MergeQueue) removeTrial(root, dir string) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+
+	if err := q.workspace.git.ForceRemoveWorktree(ctx, root, dir); err != nil {
+		_ = os.RemoveAll(dir)                         //nolint:errcheck // Wat blijft staan, ruimt prune op.
+		_ = q.workspace.git.PruneWorktrees(ctx, root) //nolint:errcheck // Zie hierboven.
+	}
+}
+
+// trialRootDir is de map met de tijdelijke worktrees van de wachtrij; leeg betekent onder de
+// tijdelijke map van het systeem. Tests zetten hem in hun eigen map.
+var trialRootDir = ""
+
+// trialRoot is de map met de tijdelijke worktrees van de wachtrij. List laat ze weg.
+func trialRoot() string {
+	if trialRootDir != "" {
+		return trialRootDir
+	}
+
+	return filepath.Join(os.TempDir(), "git-client-mx-trials")
+}
+
+// trialPath is een nieuwe, nog niet bestaande map onder trialRoot.
+func trialPath() (string, error) {
+	var random [6]byte
+	if _, err := rand.Read(random[:]); err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(trialRoot(), 0o700); err != nil {
+		return "", err
+	}
+
+	return filepath.Join(trialRoot(), hex.EncodeToString(random[:])), nil
+}
+
+// isTrial zegt of path een tijdelijke worktree van de wachtrij is.
+func isTrial(path string) bool {
+	return insidePath(path, trialRoot()) && !samePath(path, trialRoot())
+}
+
+func (rq *repoQueue) find(path string) *queueEntry {
+	for _, entry := range rq.items {
+		if samePath(entry.item.Path, path) {
+			return entry
+		}
+	}
+
+	return nil
+}
+
+// hasResult zegt of het item klaargezet is: klaar, met een conflict, of gefaald.
+func (e *queueEntry) hasResult() bool {
+	return e.item.State == QueueReady || e.item.State == QueueConflict || e.item.State == QueueFailed
+}
+
+// restart zet het item terug in de rij; een lopende test stopt, en zijn uitslag telt niet meer.
+func (e *queueEntry) restart() {
+	e.stop()
+	e.item.State = QueueWaiting
+	e.item.Head, e.item.Base, e.item.Merge, e.item.Error = "", "", "", ""
+	e.item.Conflicts = []string{}
+	e.item.Test, e.item.Review = nil, nil
+}
+
+// stop breekt een lopende test af en maakt elke uitslag van nu oud.
+func (e *queueEntry) stop() {
+	e.generation++
+	if e.cancel != nil {
+		e.cancel()
+		e.cancel = nil
+	}
+}
+
+func snapshot(entries []*queueEntry) []QueueItem {
+	items := make([]QueueItem, 0, len(entries))
+	for _, entry := range entries {
+		items = append(items, entry.item)
+	}
+
+	return items
+}
+
+func findWorktreeIn(worktrees []git.Worktree, path string) (git.Worktree, bool) {
+	for _, wt := range worktrees {
+		if samePath(wt.Path, path) {
+			return wt, true
+		}
+	}
+
+	return git.Worktree{}, false
+}
+
+// tailWriter onthoudt alleen het eind van wat erin geschreven wordt.
+type tailWriter struct {
+	mu    sync.Mutex
+	limit int
+	buf   []byte
+	cut   bool
+}
+
+func (w *tailWriter) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	w.buf = append(w.buf, p...)
+	if len(w.buf) > 2*w.limit {
+		w.buf = append([]byte(nil), w.buf[len(w.buf)-w.limit:]...)
+		w.cut = true
+	}
+
+	return len(p), nil
+}
+
+func (w *tailWriter) String() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	text := w.buf
+	cut := w.cut
+	if len(text) > w.limit {
+		text = text[len(text)-w.limit:]
+		cut = true
+	}
+	if cut {
+		return "…\n" + strings.ToValidUTF8(string(text), "")
+	}
+
+	return string(text)
+}
