@@ -32,6 +32,44 @@ type data struct {
 	// TestCommands is per repository (het pad van de hoofdwerkmap, zie repositoryKey) het
 	// testcommando van de merge-wachtrij.
 	TestCommands map[string]string `json:"testCommands,omitempty"`
+	// Forges is per host (met poort als die niet de standaard is) de forge die de app herkende,
+	// zoals "gitlab", of "none" (zie internal/forge).
+	Forges map[string]string `json:"forges,omitempty"`
+}
+
+// ForgeKind geeft de forge die voor host onthouden is; leeg als er niets is.
+func (s *Store) ForgeKind(host string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return "", err
+	}
+
+	return d.Forges[strings.ToLower(host)], nil
+}
+
+// SetForgeKind onthoudt de forge van host; leeg haalt hem weg.
+func (s *Store) SetForgeKind(host, kind string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	key := strings.ToLower(host)
+	if kind == "" {
+		delete(d.Forges, key)
+	} else {
+		if d.Forges == nil {
+			d.Forges = map[string]string{}
+		}
+		d.Forges[key] = kind
+	}
+
+	return s.save(d)
 }
 
 // TestCommand is het testcommando van de merge-wachtrij voor de repository met hoofdwerkmap

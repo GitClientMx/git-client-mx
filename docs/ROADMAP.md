@@ -31,7 +31,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 23 | Best-of-N: één taak, meerdere agents | Idee (18 nov. 2026) |
 | 24 | Merge-dossier per agent-branch | Idee (18 nov. 2026) |
 | 25 | Grenzen voor agents per repository | Idee (18 nov. 2026) |
-| 26 | De forge in de app: CI-status, pull/merge requests en releases, herkend aan de remote | Idee (18 nov. 2026) |
+| 26 | De forge in de app: CI-status, pull/merge requests en releases, herkend aan de remote | Fase 1 klaar (18 nov. 2026): herkennen en CI-status in Historie; PR/MR en **Release…** open |
 
 ## Sluit aan op waar je vastloopt
 
@@ -344,3 +344,22 @@ Aanmelden per host: eerst het token dat de Git Credential Manager al voor die ho
 niets extra hoeft te doen. Bij een SSH-remote is dat er niet; dan een eigen token per host,
 versleuteld met DPAPI zoals de andere sleutels. Uitzoeken: welke rechten die tokens per forge
 hebben, en welke adapter het eerst komt. Het ontwerp gaat van geen enkele forge uit.
+
+Fase 1 is klaar (18 nov. 2026): herkennen en de CI-status in Historie.
+- `internal/forge` parset de remote in elke vorm (ook GitLab-subgroepen), herkent de bekende hosts
+  meteen en vraagt een eigen server één keer; het antwoord staat per host onder `forges` in
+  `settings.json`. Een server die niet antwoordt, vraagt hij pas na tien minuten opnieuw.
+- Een adapter-interface met alleen `CIStatus`, voor GitHub (checks en combined status), GitLab
+  (de nieuwste pipeline per ref, zodat een gefaalde tag-pipeline ook rood is als de branch
+  slaagde) en Forgejo/Gitea (combined status). Bitbucket en Azure DevOps geven `ErrUnsupported`.
+- Het token komt stil uit `git credential fill` (zie `StoredCredential`), alleen bij een
+  HTTPS-remote en alleen over https; weigert de forge het, dan gaat het zonder verder.
+- Historie toont geslaagd, gefaald of bezig bij de commits in beeld, alleen voor commits die al op
+  een remote staan, met een cache in de backend. Fouten, geen toegang en rate limits blijven stil.
+
+Nog open:
+- **Pull of merge request vanuit de cockpit** en **Release…** (fasen 2 en 3).
+- In Instellingen de forge per host zelf kiezen, en eigen tokens per host (voor een SSH-remote,
+  en voor de 60 verzoeken per uur die GitHub zonder token geeft).
+- Een klik op de status die de CI-pagina in de browser opent; Bitbucket Pipelines en Azure
+  Pipelines.

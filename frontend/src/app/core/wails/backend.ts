@@ -24,6 +24,7 @@ import {
   Trouble,
 } from '@bindings/git-client-mx/internal/assistant';
 import { DialogService } from '@bindings/git-client-mx/internal/desktop';
+import { CIState } from '@bindings/git-client-mx/internal/forge';
 import { AuditEntry, ConfirmRequest, EndpointService, EndpointStatus, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
 import {
   AskpassRequest,
@@ -42,6 +43,7 @@ import {
   ConflictService,
   CredentialService,
   DiffArea,
+  ForgeService,
   FileDiff,
   GitInfo,
   Head,
@@ -147,6 +149,10 @@ export type {
   WorktreeRemoval,
 } from '@bindings/git-client-mx/internal/services';
 export type { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
+export { CIState } from '@bindings/git-client-mx/internal/forge';
+
+/** De CI-status per commit-hash; een commit zonder status staat er niet in. */
+export type CiStatuses = Partial<Record<string, CIState>>;
 export type { AuditEntry, ConfirmRequest, EndpointStatus, FileSelection, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
 export type { MCPActions } from '@bindings/git-client-mx/internal/settings';
 export type { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
@@ -330,6 +336,15 @@ export class Backend {
   blame(root: string, path: string, rev: string): Promise<Blame> {
 
     return call(() => HistoryService.Blame(root, path, rev));
+  }
+
+  /**
+   * De CI-status van commits (volledige hashes), van de forge achter de remote. Alleen commits met
+   * een status staan erin; zonder forge, verbinding of toegang is het antwoord leeg.
+   */
+  ciStatuses(root: string, hashes: string[]): Promise<CiStatuses> {
+
+    return call(() => ForgeService.CIStatuses(root, hashes));
   }
 
   /** Branches, tags en remotes. */

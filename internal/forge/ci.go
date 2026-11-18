@@ -1,0 +1,220 @@
+package forge
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"time"
+)
+
+// CIState is de uitslag van CI op een commit.
+type CIState string
+
+// De uitslagen. Een commit zonder CI, of waarvan het niet te zeggen is, heeft CINone.
+const (
+	CINone    CIState = ""
+	CIPassed  CIState = "passed"
+	CIFailed  CIState = "failed"
+	CIRunning CIState = "running"
+)
+
+// combine maakt van de uitslagen van losse checks of pipelines één: gefaald gaat voor bezig,
+// bezig voor geslaagd. Zonder uitslag (overgeslagen, geannuleerd) telt een check niet mee.
+func combine(states ...CIState) CIState {
+	result := CINone
+	for _, state := range states {
+		switch {
+		case state == CIFailed:
+			return CIFailed
+		case state == CIRunning:
+			result = CIRunning
+		case state == CIPassed && result == CINone:
+			result = CIPassed
+		}
+	}
+
+	return result
+}
+
+// Adapter praat met de API van één forge, voor één repository. In deze fase levert hij alleen de
+// CI-status; pull/merge requests en releases komen later.
+type Adapter interface {
+	// CIStatus geeft de CI-status van commit sha; CINone als er geen CI is of de forge de commit
+	// niet kent.
+	CIStatus(ctx context.Context, sha string) (CIState, error)
+}
+
+var (
+	// ErrUnsupported betekent: voor deze forge kan de app het (nog) niet.
+	ErrUnsupported = errors.New("forge: not supported yet")
+	// ErrNoAccess betekent: de forge liet de app niet binnen, met en zonder token.
+	ErrNoAccess = errors.New("forge: no access")
+	// errNotFound is een 404 of 422: de forge kent de commit niet. De adapters maken er CINone van.
+	errNotFound = errors.New("forge: not found")
+)
+
+// RateLimitError betekent: de forge wil tot Until niets meer horen.
+type RateLimitError struct {
+	Until time.Time
+}
+
+func (e *RateLimitError) Error() string {
+	return "forge: rate limited until " + e.Until.Format(time.RFC3339)
+}
+
+// NewAdapter maakt de adapter voor een remote van dit soort forge. ErrUnsupported voor Bitbucket
+// en Azure DevOps (nog niet), en voor een forge die de app niet kent.
+func NewAdapter(kind Kind, remote Remote, client *Client) (Adapter, error) {
+	switch kind {
+	case GitHub:
+		if strings.Count(remote.Path, "/") != 1 {
+			return nil, ErrUnsupported
+		}
+		api := remote.WebURL() + "/api/v3"
+		if KnownKind(remote.Host) == GitHub {
+			api = "https://api.github.com"
+		}
+
+		return &GitHubAdapter{Client: client, API: api, Owner: remote.Owner(), Repo: remote.Name()}, nil
+	case GitLab:
+		return &GitLabAdapter{Client: client, API: remote.WebURL() + "/api/v4", Project: remote.Path}, nil
+	case Forgejo:
+		if strings.Count(remote.Path, "/") != 1 {
+			return nil, ErrUnsupported
+		}
+
+		return &ForgejoAdapter{Client: client, API: remote.WebURL() + "/api/v1", Owner: remote.Owner(), Repo: remote.Name()}, nil
+	default:
+		return nil, ErrUnsupported
+	}
+}
+
+// maxBody is hoeveel van een antwoord van de API de app leest.
+const maxBody = 2 << 20
+
+// defaultRateLimitWait is hoe lang de app wacht na een rate limit zonder tijd erbij.
+const defaultRateLimitWait = time.Minute
+
+// Client roept de API van een forge aan, met het token als dat er is. Een Client is veilig voor
+// gelijktijdig gebruik.
+type Client struct {
+	HTTP *http.Client
+	// Token gaat mee als Bearer, alleen over https; leeg voor een publieke repository.
+	Token string
+	// UserAgent gaat mee met elk verzoek; GitHub weigert een verzoek zonder.
+	UserAgent string
+
+	// rejected: de forge weigerde het token. Daarna gaat het niet meer mee, zodat een publieke
+	// repository zonder token blijft werken.
+	rejected atomic.Bool
+	// now is te vervangen in tests.
+	now func() time.Time
+}
+
+// getJSON haalt target op en leest het antwoord in into. Weigert de forge het token (401), dan
+// probeert hij het één keer zonder.
+func (c *Client) getJSON(ctx context.Context, target string, header http.Header, into any) error {
+	withToken := c.Token != "" && !c.rejected.Load() && strings.HasPrefix(target, "https://")
+
+	resp, err := c.get(ctx, target, header, withToken)
+	if err != nil {
+		return err
+	}
+	if resp.StatusCode == http.StatusUnauthorized && withToken {
+		resp.Body.Close() //nolint:errcheck,gosec // Niet gelezen; het verzoek gaat opnieuw.
+		c.rejected.Store(true)
+		if resp, err = c.get(ctx, target, header, false); err != nil {
+			return err
+		}
+	}
+	defer resp.Body.Close() //nolint:errcheck // Alleen gelezen.
+
+	if limit := c.rateLimit(resp); limit != nil {
+		return limit
+	}
+
+	switch resp.StatusCode {
+	case http.StatusOK:
+		return json.NewDecoder(io.LimitReader(resp.Body, maxBody)).Decode(into)
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return ErrNoAccess
+	case http.StatusNotFound, http.StatusUnprocessableEntity:
+		return errNotFound
+	default:
+		return fmt.Errorf("forge: HTTP %d from %s", resp.StatusCode, target)
+	}
+}
+
+func (c *Client) get(ctx context.Context, target string, header http.Header, withToken bool) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, http.NoBody)
+	if err != nil {
+		return nil, err
+	}
+	for key, values := range header {
+		req.Header[key] = values
+	}
+	if req.Header.Get("Accept") == "" {
+		req.Header.Set("Accept", "application/json")
+	}
+	if c.UserAgent != "" {
+		req.Header.Set("User-Agent", c.UserAgent)
+	}
+	if withToken {
+		req.Header.Set("Authorization", "Bearer "+c.Token)
+	}
+
+	client := c.HTTP
+	if client == nil {
+		client = http.DefaultClient
+	}
+
+	return client.Do(req)
+}
+
+// rateLimit herkent een rate limit: 429, of 403 met nul verzoeken over (GitHub). De tijd komt uit
+// Retry-After, of uit X-RateLimit-Reset (GitHub, Forgejo) of RateLimit-Reset (GitLab), in
+// Unix-seconden.
+func (c *Client) rateLimit(resp *http.Response) *RateLimitError {
+	remaining := firstHeader(resp.Header, "X-RateLimit-Remaining", "RateLimit-Remaining")
+	limited := resp.StatusCode == http.StatusTooManyRequests ||
+		(resp.StatusCode == http.StatusForbidden && (remaining == "0" || resp.Header.Get("Retry-After") != ""))
+	if !limited {
+		return nil
+	}
+
+	now := c.clock()
+	if seconds, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && seconds > 0 {
+		return &RateLimitError{Until: now.Add(time.Duration(seconds) * time.Second)}
+	}
+	if reset, err := strconv.ParseInt(firstHeader(resp.Header, "X-RateLimit-Reset", "RateLimit-Reset"), 10, 64); err == nil {
+		if until := time.Unix(reset, 0); until.After(now) {
+			return &RateLimitError{Until: until}
+		}
+	}
+
+	return &RateLimitError{Until: now.Add(defaultRateLimitWait)}
+}
+
+func (c *Client) clock() time.Time {
+	if c.now != nil {
+		return c.now()
+	}
+
+	return time.Now()
+}
+
+func firstHeader(header http.Header, names ...string) string {
+	for _, name := range names {
+		if value := header.Get(name); value != "" {
+			return value
+		}
+	}
+
+	return ""
+}
