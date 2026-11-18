@@ -32,6 +32,19 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 24 | Merge-dossier per agent-branch | Klaar (18 nov. 2026), met de agent-smells van 21; release-notes later |
 | 25 | Grenzen voor agents per repository | Klaar (18 nov. 2026), met een vinkje in het merge-dossier van 24 |
 | 26 | De forge in de app: CI-status, pull/merge requests en releases, herkend aan de remote | Fase 1 klaar (18 nov. 2026): herkennen en CI-status in Historie; PR/MR en **Release…** open |
+| 27 | Clone en init vanuit de app | Idee (18 nov. 2026) |
+| 28 | Twee refs vergelijken | Idee (18 nov. 2026) |
+| 29 | Reflog als Lost & found | Idee (18 nov. 2026) |
+| 30 | Vangnet: snapshots van ongecommit werk | Idee (18 nov. 2026) |
+| 31 | Windows-dokter | Idee (18 nov. 2026) |
+| 32 | Geschiedenis van regels (`git log -L`) | Idee (18 nov. 2026) |
+| 33 | Zoeken in de inhoud van wijzigingen (`-S`/`-G`) | Idee (18 nov. 2026) |
+| 34 | Slimmere Blame | Idee (18 nov. 2026) |
+| 35 | Interactieve rebase als editor | Idee (18 nov. 2026) |
+| 36 | Bisect met knoppen | Idee (18 nov. 2026) |
+| 37 | Ondertekende commits | Idee (18 nov. 2026) |
+| 38 | macOS en Linux als volwaardige platforms | Idee (18 nov. 2026); een eigen project |
+| 39 | Submodules en LFS | Idee (18 nov. 2026) |
 
 ## Sluit aan op waar je vastloopt
 
@@ -146,9 +159,9 @@ Ideeën voor daarna, van dezelfde lijst (18 nov. 2026):
 - **Commit-splitser**: Claude verdeelt een rommelige werkmap in logische commits, per hunk of per
   regel, met een herstelpunt ervoor.
 - **Vangnet**: stille snapshots van ongecommit werk, ook niet-gevolgde bestanden, als verborgen
-  refs, zodat een `reset --hard` of een verkeerde `clean` terug te draaien is.
+  refs, zodat een `reset --hard` of een verkeerde `clean` terug te draaien is. Nu punt 30.
 - **Windows-dokter**: te lange paden, namen die alleen in hoofdletters verschillen, apparaatnamen,
-  regeleinden zonder `.gitattributes`, grote binaire bestanden zonder LFS.
+  regeleinden zonder `.gitattributes`, grote binaire bestanden zonder LFS. Nu punt 31.
 
 ### 17. MCP uitbreiden
 
@@ -505,3 +518,117 @@ Nog open:
   en voor de 60 verzoeken per uur die GitHub zonder token geeft).
 - Een klik op de status die de CI-pagina in de browser opent; Bitbucket Pipelines en Azure
   Pipelines.
+
+## Zonder AI: wat een git-client verder sterk maakt
+
+Suggesties van 18 nov. 2026, los van Claude en de agents. Bij elk punt is nagekeken dat de app het
+nog niet heeft. Aanrader: eerst 27 (een gat in de basis), 29 (maakt het vangnet compleet) en 35
+(waarvoor mensen een GUI kiezen). 38 heeft de meeste impact, maar is een eigen project.
+
+## Basis
+
+### 27. Clone en init vanuit de app
+
+Het startscherm opent alleen bestaande mappen. **Clone…** met een URL van elke forge (HTTPS of
+SSH) en een doelmap, met de voortgang die Fetch en Pull al tonen (`SyncProgress`) en aanmelden via
+de bestaande askpass (`internal/askpass`). Daarna staat de repository in de recente lijst en
+opent hij als tab. **New repository…** doet `git init` met een eerste branch naar keuze. Later: een
+lijst van je repositories bij een forge (26), als je daar aangemeld bent.
+
+### 28. Twee refs vergelijken
+
+De commits en de diff tussen twee branches, tags of commits: "wat zit er in `v0.9.0` dat niet in
+`v0.8.1` zit?". Vanuit Historie (twee commits kiezen), het branch-menu ("Compare with …") en het
+tag-menu. `RangeCommits` in `internal/git/range.go` (van 24) geeft de commits van een bereik al; de diff en de
+lijst van History zijn te hergebruiken. Ook de andere kant op: wat zit in B en niet in A.
+
+## Veiligheid, in de lijn van Ongedaan maken
+
+### 29. Reflog als Lost & found
+
+Ongedaan maken dekt wat je in de app deed; de reflog ook wat je in de terminal deed. Een weergave
+met waar HEAD en elke branch de laatste tijd stonden, met de commit en wanneer. Per regel:
+**Restore as branch** (een nieuwe branch daar) of **Reset to here** (met de uitleg van 3 en
+Undo van 2).
+Nu leest alleen de assistent de reflog (`internal/assistant/policy.go`).
+
+### 30. Vangnet: snapshots van ongecommit werk
+
+Was een idee onder 16. Voor een gevaarlijke actie (reset, weggooien, checkout over wijzigingen,
+`clean`) en op een vaste tijd: `git stash create` (zie `StashCreate`), ook voor niet-gevolgde
+bestanden, als verborgen ref (bijvoorbeeld `refs/gcmx/snapshots/<tijd>`). Een lijst om terug te
+zetten, en opruimen na een week. Zo is ook een `reset --hard` in de terminal terug te draaien.
+
+### 31. Windows-dokter
+
+Was een idee onder 16. Eén controle per repository met uitleg en, waar het kan, een oplossing: te
+lange paden (`core.longpaths`), namen die alleen in hoofdletters verschillen, apparaatnamen (`con`,
+`aux`), regeleinden zonder `.gitattributes`, grote binaire bestanden zonder LFS (39).
+
+## Geschiedenis die vragen beantwoordt
+
+### 32. Geschiedenis van regels (`git log -L`)
+
+Regels selecteren in Blame of in de diff, en dan **History of these lines**: elke commit die
+precies die regels veranderde, met alleen dat stuk van de diff. Ook voor een functie
+(`-L :<naam>:<bestand>`). Nuttiger dan de historie van het hele bestand, en weinig clients hebben
+het.
+
+### 33. Zoeken in de inhoud van wijzigingen (`-S`/`-G`)
+
+Historie zoekt nu op bericht, auteur en pad (`HistoryQuery`). Een vierde veld zoekt in de
+wijzigingen zelf: wanneer kwam een tekst erbij of verdween hij (`-S`), of met een reguliere
+expressie (`-G`). Dat is traag op een grote repository: afbreekbaar, met voortgang, en eventueel
+beperkt tot een pad.
+
+### 34. Slimmere Blame
+
+- Opmaakcommits overslaan met `.git-blame-ignore-revs` als de repository dat bestand heeft (alleen
+  het bestand ín de repository; de assistent mag `--ignore-revs-file` niet, om een andere reden).
+- Verplaatste en gekopieerde regels volgen (`-M`, `-C`), als keuze in de toolbar.
+- **Blame before this change**: dezelfde regel bekijken in de versie vóór de commit die hem het
+  laatst raakte.
+
+## Krachtige git-functies, maar veilig
+
+### 35. Interactieve rebase als editor
+
+Commits van een branch in een lijst: slepen om de volgorde te veranderen, en per commit pick,
+reword, squash, fixup of drop. De app maakt de todo-lijst zelf en geeft hem aan git via
+`GIT_SEQUENCE_EDITOR` (zoals askpass de app als helper gebruikt); berichten via `GIT_EDITOR`.
+Stopt de rebase voor een conflict, dan neemt de operatiebalk het over (`features/operation`);
+daarna kan alles terug met Undo (`ORIG_HEAD`). Standaard alleen voor commits die nog niet gepusht
+zijn, met een waarschuwing daarbuiten.
+
+### 36. Bisect met knoppen
+
+Een goede en een foute commit kiezen, en dan per stap **Good**, **Bad** of **Skip**, met hoeveel
+stappen er nog zijn. Of automatisch met het testcommando dat de merge-wachtrij al per repository
+kent (`git bisect run`). Een lopende bisect toont de operatiebalk, net als een merge, met
+**Stop bisect**.
+
+### 37. Ondertekende commits
+
+De app beheert al SSH-sleutels (`internal/sshkeys`). Daarmee commits ondertekenen
+(`gpg.format=ssh`, `user.signingkey`, `commit.gpgsign`), aan te zetten in Instellingen bij de
+SSH-sleutels. Historie toont of een commit ondertekend en geverifieerd is (`%G?`, met een
+`allowedSignersFile`). Later met 26: de publieke sleutel als signing key bij de forge zetten.
+
+## Bereik
+
+### 38. macOS en Linux als volwaardige platforms
+
+De app leunt nu op Windows: DPAPI voor de sleutels (`internal/credstore`), Windows
+Referentiebeheer bij Credentials, een Job object voor het testcommando
+(`internal/desktop/shell_windows.go`), ConPTY voor de terminal, en een NSIS-installer met updates
+daarvoor (`internal/update`). Wails draait op beide, en `build/darwin` en `build/linux` staan er
+al; CI test op Linux. Te doen: Keychain en libsecret, procesgroepen, een pty, een `.dmg` (met
+ondertekenen en notariseren) en een AppImage of pakket, en updates per platform. Eerst een plan per
+onderdeel; het is een eigen project.
+
+### 39. Submodules en LFS
+
+De status kent nu alleen een vlag `Submodule` (`internal/git/status.go`). Submodules tonen met hun
+commit en of ze achterlopen, bijwerken en initialiseren, en openen als eigen tab. LFS: een
+pointer-bestand in de diff tonen als "LFS-object" met de grootte, in plaats van de tekst van de
+pointer; controleren of `git lfs` er is. Locks later.
