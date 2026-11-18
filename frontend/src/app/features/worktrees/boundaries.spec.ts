@@ -54,16 +54,29 @@ describe('Grenzen voor agents in de cockpit', () => {
     return [...scope.querySelectorAll(selector)].map((element) => element.textContent?.replace(/\s+/g, ' ').trim() ?? '');
   }
 
-  /** Wacht op de bevestigingsdialoog met deze titel. */
-  async function dialogTitled(title: string): Promise<HTMLElement> {
+  /** Wacht tot het merge-dossier er is, met het bericht: dan staat alles erin. */
+  async function dossier(): Promise<HTMLElement> {
 
     return vi.waitFor(() => {
-      const dialog = document.querySelector<HTMLElement>('.confirm');
+      const panel = document.querySelector<HTMLElement>('.dossier');
 
-      expect(dialog?.querySelector('.dialog__title')?.textContent).toBe(title);
+      expect(panel?.querySelector('.dialog__title')?.textContent).toBe('Merge agent/one into main?');
+      expect(panel?.querySelector('textarea')).not.toBeNull();
 
-      return dialog as HTMLElement;
+      return panel as HTMLElement;
     });
+  }
+
+  /** Per bestand binnen een grens in het dossier: het bestand, de reden (als die er is) en de grens. */
+  function boundaryRows(panel: HTMLElement): string[][] {
+
+    return [...panel.querySelectorAll('.dossier__boundary')].map((row) => [...row.children].map((part) => part.textContent?.trim() ?? ''));
+  }
+
+  /** Het vinkje bij de grenzen in het dossier. */
+  function boundaryCheck(panel: HTMLElement): HTMLInputElement | null {
+
+    return panel.querySelector<HTMLInputElement>('.dossier__check input');
   }
 
   /** De velden van de dialoog met grenzen: per regel het pad en de reden. */
@@ -114,7 +127,7 @@ describe('Grenzen voor agents in de cockpit', () => {
     );
   });
 
-  it('vraagt bij Merge into … een extra bevestiging met de bestanden en de redenen', async () => {
+  it('noemt bij Merge into … de bestanden en de redenen in het dossier, en merget pas na een vinkje', async () => {
     const one = agentWorktree('one', {
       boundaries: [
         boundaryFile(),
@@ -128,30 +141,43 @@ describe('Grenzen voor agents in de cockpit', () => {
 
     const root = await render();
 
-    // Eerst de gewone vraag, dan de extra; annuleren daar merget niet.
     button(root, 'Merge into main…')?.click();
-    button(await dialogTitled('Merge agent/one into main?'), 'Merge')?.click();
 
-    const extra = await dialogTitled('Merge changes inside a boundary?');
+    // Eén vraag: het dossier, met de grenzen bovenaan; geen tweede dialoog erachter.
+    const panel = await dossier();
 
-    expect(extra.querySelector('.dialog__message')?.textContent).toBe(
-      'agent/one changes 2 files inside the boundaries you set for agents:\n\n'
-        + 'database/migrations/001.sql: Migrations run on production (database/migrations/**)\ncomposer.lock (composer.lock)\n\n'
-        + 'Look at these changes before you merge.',
-    );
-    expect(button(extra, 'Merge anyway')?.classList).toContain('button--danger');
-    button(extra, 'Cancel')?.click();
-    await vi.waitFor(() => expect(document.querySelector('.confirm')).toBeNull());
-    expect(backend.merge).not.toHaveBeenCalled();
+    expect(texts(panel, '[aria-labelledby="dossier-boundaries"] .dossier__line')).toEqual(['agent/one changes 2 files inside the boundaries you set for agents.']);
+    expect(boundaryRows(panel)).toEqual([
+      ['database/migrations/001.sql', 'Migrations run on production', 'database/migrations/**'],
+      ['composer.lock', 'composer.lock'],
+    ]);
+    expect(button(panel, 'Merge')?.disabled).toBe(true);
+    expect(button(panel, 'Merge')?.classList).toContain('button--danger');
 
-    // Toch mergen.
-    button(root, 'Merge into main…')?.click();
-    button(await dialogTitled('Merge agent/one into main?'), 'Merge')?.click();
-    button(await dialogTitled('Merge changes inside a boundary?'), 'Merge anyway')?.click();
-    await vi.waitFor(() => expect(backend.merge).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', true));
+    boundaryCheck(panel)?.click();
+    await vi.waitFor(() => expect(button(panel, 'Merge')?.disabled).toBe(false));
+    button(panel, 'Merge')?.click();
+    await vi.waitFor(() => expect(backend.mergeWithMessage).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', expect.any(String)));
+    expect(document.querySelectorAll('.confirm')).toHaveLength(0);
   });
 
-  it('vraagt niets extra als alleen ongecommit werk binnen een grens valt', async () => {
+  it('annuleren in het dossier merget niets, ook niet met het vinkje', async () => {
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), agentWorktree('one', { boundaries: [boundaryFile()] })]));
+
+    const root = await render();
+
+    button(root, 'Merge into main…')?.click();
+
+    const panel = await dossier();
+
+    boundaryCheck(panel)?.click();
+    button(panel, 'Cancel')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.dossier')).toBeNull());
+    expect(backend.mergeWithMessage).not.toHaveBeenCalled();
+    expect(backend.merge).not.toHaveBeenCalled();
+  });
+
+  it('vraagt geen vinkje als alleen ongecommit werk binnen een grens valt', async () => {
     const one = agentWorktree('one', { changed: 1, boundaries: [boundaryFile({ uncommitted: true, committed: false })] });
 
     backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
@@ -159,11 +185,16 @@ describe('Grenzen voor agents in de cockpit', () => {
     const root = await render();
 
     button(root, 'Merge into main…')?.click();
-    button(await dialogTitled('Merge agent/one into main?'), 'Merge')?.click();
-    await vi.waitFor(() => expect(backend.merge).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', true));
+
+    const panel = await dossier();
+
+    expect(panel.querySelector('[aria-labelledby="dossier-boundaries"]')).toBeNull();
+    expect(button(panel, 'Merge')?.classList).not.toContain('button--danger');
+    button(panel, 'Merge')?.click();
+    await vi.waitFor(() => expect(backend.mergeWithMessage).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', expect.any(String)));
   });
 
-  it('vraagt in de merge-wachtrij een extra bevestiging voordat de proef-merge in main komt', async () => {
+  it('vraagt in de merge-wachtrij het vinkje voordat de proef-merge in main komt; opnieuw testen kan zonder', async () => {
     const one = agentWorktree('one', { boundaries: [boundaryFile()] });
 
     backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
@@ -179,19 +210,30 @@ describe('Grenzen voor agents in de cockpit', () => {
     });
 
     button(card, 'Merge into main')?.click();
-    button(await dialogTitled('Merge agent/one into main?'), 'Merge')?.click();
 
-    const extra = await dialogTitled('Merge changes inside a boundary?');
+    const panel = await dossier();
 
-    expect(extra.querySelector('.dialog__message')?.textContent).toContain('database/migrations/001.sql: Migrations run on production (database/migrations/**)');
-    button(extra, 'Cancel')?.click();
-    await vi.waitFor(() => expect(document.querySelector('.confirm')).toBeNull());
-    expect(backend.landMerge).not.toHaveBeenCalled();
+    expect(boundaryRows(panel)).toEqual([['database/migrations/001.sql', 'Migrations run on production', 'database/migrations/**']]);
+    expect(button(panel, 'Merge')?.disabled).toBe(true);
 
-    button(card, 'Merge into main')?.click();
-    button(await dialogTitled('Merge agent/one into main?'), 'Merge')?.click();
-    button(await dialogTitled('Merge changes inside a boundary?'), 'Merge anyway')?.click();
+    // Een ander bericht merget nog niets, maar maakt een nieuwe proef-merge: daar hoort geen vinkje bij.
+    const field = panel.querySelector('textarea') as HTMLTextAreaElement;
+    const original = field.value;
+
+    field.value = "Merge branch 'agent/one': in my own words";
+    field.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(button(panel, 'Retest with this message')?.disabled).toBe(false));
+    expect(boundaryCheck(panel)).toBeNull();
+
+    // Terug naar het voorgestelde bericht: dan is het weer mergen, met het vinkje.
+    field.value = original;
+    field.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(button(panel, 'Merge')?.disabled).toBe(true));
+    boundaryCheck(panel)?.click();
+    await vi.waitFor(() => expect(button(panel, 'Merge')?.disabled).toBe(false));
+    button(panel, 'Merge')?.click();
     await vi.waitFor(() => expect(backend.landMerge).toHaveBeenCalledWith(REPOSITORY.root, one.path));
+    expect(backend.setMergeMessage).not.toHaveBeenCalled();
   });
 
   it('bewerkt de grenzen via de toolbar, en laadt daarna de worktrees opnieuw', async () => {

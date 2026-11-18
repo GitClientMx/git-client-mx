@@ -54,6 +54,8 @@ type Services struct {
 	// Operations en Undo zijn er voor cherry_pick en revert, en voor list_undo en undo_action.
 	Operations *services.OperationService
 	Undo       *services.UndoService
+	// Queue is de merge-wachtrij voor agents (get_queue_feedback); zonder is die tool er niet.
+	Queue *services.AgentQueue
 }
 
 // toolError is een fout voor het model, geen fout van de app.
@@ -96,6 +98,9 @@ func NewTools(app App, svc Services) *Tools {
 	t.tools = append(t.tools, t.undoTools()...)
 	if svc.Agents != nil {
 		t.tools = append(t.tools, t.agentTools()...)
+	}
+	if svc.Queue != nil {
+		t.tools = append(t.tools, t.queueTools()...)
 	}
 
 	return t

@@ -24,6 +24,7 @@ import {
   Trouble,
 } from '@bindings/git-client-mx/internal/assistant';
 import { DialogService } from '@bindings/git-client-mx/internal/desktop';
+import { CIState } from '@bindings/git-client-mx/internal/forge';
 import { AuditEntry, ConfirmRequest, EndpointService, EndpointStatus, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
 import {
   AskpassRequest,
@@ -43,6 +44,9 @@ import {
   ConflictService,
   CredentialService,
   DiffArea,
+  DossierService,
+  FeedbackDelivery,
+  ForgeService,
   FileDiff,
   GitInfo,
   Head,
@@ -55,8 +59,10 @@ import {
   LineSelection,
   Logins,
   LogPage,
+  MergeDossier,
   MergeQueue as MergeQueueService,
   MergeQueueList,
+  NewAgents,
   OperationService,
   PullOutcome,
   PullStrategy,
@@ -107,6 +113,10 @@ export type {
   ConflictFile,
   ConflictVersion,
   DiffLine,
+  DiffStat,
+  DossierCommit,
+  DossierRequest,
+  FeedbackDelivery,
   FileDiff,
   FileStatus,
   GitInfo,
@@ -123,11 +133,14 @@ export type {
   Login,
   Logins,
   LogPage,
+  MergeDossier,
   MergeQueueList,
+  NewAgents,
   OperationState,
   QueueFinding,
   QueueItem,
   QueueReview,
+  QueueSmell,
   QueueTest,
   RecentRepository,
   Ref,
@@ -143,12 +156,17 @@ export type {
   TestSuggestion,
   UndoItem,
   UpdateStatus,
+  WorktreeGroup,
   WorktreeInfo,
   WorktreeList,
   WorktreeOverlap,
   WorktreeRemoval,
 } from '@bindings/git-client-mx/internal/services';
 export type { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
+export { CIState } from '@bindings/git-client-mx/internal/forge';
+
+/** De CI-status per commit-hash; een commit zonder status staat er niet in. */
+export type CiStatuses = Partial<Record<string, CIState>>;
 export type { AuditEntry, ConfirmRequest, EndpointStatus, FileSelection, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
 export type { AgentBoundary, MCPActions } from '@bindings/git-client-mx/internal/settings';
 export type { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
@@ -184,6 +202,7 @@ export {
   QueueState,
   RefKind,
   ResetMode,
+  SmellKind,
   SyncOperation,
   UndoKind,
 } from '@bindings/git-client-mx/internal/services';
@@ -334,6 +353,15 @@ export class Backend {
     return call(() => HistoryService.Blame(root, path, rev));
   }
 
+  /**
+   * De CI-status van commits (volledige hashes), van de forge achter de remote. Alleen commits met
+   * een status staan erin; zonder forge, verbinding of toegang is het antwoord leeg.
+   */
+  ciStatuses(root: string, hashes: string[]): Promise<CiStatuses> {
+
+    return call(() => ForgeService.CIStatuses(root, hashes));
+  }
+
   /** Branches, tags en remotes. */
   branches(root: string): Promise<BranchList> {
 
@@ -416,6 +444,12 @@ export class Backend {
   merge(root: string, ref: string, noFF: boolean): Promise<void> {
 
     return call(() => OperationService.Merge(root, ref, noFF));
+  }
+
+  /** Merget een branch in de huidige branch met een merge-commit met dit bericht (Merge into in de cockpit). */
+  mergeWithMessage(root: string, ref: string, message: string): Promise<void> {
+
+    return call(() => OperationService.MergeWithMessage(root, ref, message));
   }
 
   /** Past een commit toe op de huidige branch. */
@@ -640,10 +674,40 @@ export class Backend {
     return call(() => MergeQueueService.Retry(root, path));
   }
 
+  /**
+   * Geeft de agent in de worktree op `path` de opdracht om te herstellen wat de wachtrij vond: in
+   * zijn terminal in de app als hij daar draait, anders alleen de opdracht, voor het klembord.
+   */
+  sendQueueFeedback(root: string, path: string): Promise<FeedbackDelivery> {
+
+    return call(() => MergeQueueService.SendFeedback(root, path));
+  }
+
   /** Zet de geteste proef-merge in de basis: precies de commit die getest is. */
   landMerge(root: string, path: string): Promise<void> {
 
     return call(() => MergeQueueService.Land(root, path));
+  }
+
+  /**
+   * Kiest het merge-commitbericht van de worktree op `path` in de wachtrij; leeg laat de app het
+   * voorstellen. Een ander bericht is een andere proef-merge: de tests draaien dan opnieuw.
+   */
+  setMergeMessage(root: string, path: string, message: string): Promise<void> {
+
+    return call(() => MergeQueueService.SetMessage(root, path, message));
+  }
+
+  /** Het merge-dossier van de worktree op `path`: vragen, meldingen, commits en de uitslag in de wachtrij. */
+  mergeDossier(root: string, path: string): Promise<MergeDossier> {
+
+    return call(() => DossierService.Dossier(root, path));
+  }
+
+  /** Laat Claude het merge-commitbericht schrijven uit het dossier van de worktree op `path`. */
+  suggestMergeMessage(root: string, path: string): Promise<string> {
+
+    return call(() => DossierService.SuggestMessage(root, path));
   }
 
   /** Bewaart het testcommando van de merge-wachtrij voor deze repository; leeg is geen tests. */
@@ -684,6 +748,36 @@ export class Backend {
   startAgentInApp(root: string, path: string): Promise<Terminal> {
 
     return call(() => WorktreeService.StartAgentInApp(root, path));
+  }
+
+  /**
+   * Maakt de agent-worktrees voor een opdracht: één, of met meer pogingen `<name>-1` tot en met
+   * `-N` als groep (Best-of-N). Alles of niets; geeft de paden op volgorde.
+   */
+  createAgents(root: string, request: NewAgents): Promise<string[]> {
+
+    return call(() => WorktreeService.CreateAgents(root, request));
+  }
+
+  /** Als `startAgent`, met `task` als eerste prompt van Claude Code; als los argument, nooit via een shell. */
+  startTask(root: string, path: string, task: string): Promise<void> {
+
+    return call(() => WorktreeService.StartTask(root, path, task));
+  }
+
+  /** Als `startAgentInApp`, met `task` als eerste prompt van Claude Code. */
+  startTaskInApp(root: string, path: string, task: string): Promise<Terminal> {
+
+    return call(() => WorktreeService.StartTaskInApp(root, path, task));
+  }
+
+  /**
+   * Kiest de poging op `path`: de andere pogingen van zijn groep gaan weg (ongecommit werk naar de
+   * prullenbak, de branches terug te halen met Undo). Geeft de namen van wat wegging.
+   */
+  pickAttempt(root: string, path: string): Promise<string[]> {
+
+    return call(() => WorktreeService.PickAttempt(root, path));
   }
 
   /** De terminals in de app, ook die waarin Claude Code al stopte. */

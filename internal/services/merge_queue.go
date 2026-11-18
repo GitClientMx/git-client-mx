@@ -50,15 +50,27 @@ type QueueItem struct {
 	Head  string `json:"head"`
 	Base  string `json:"base"`
 	Merge string `json:"merge"`
+	// Message is het bericht van de proef-merge: wat Land in de basis zet (zie merge_dossier.go).
+	// Leeg zolang er geen proef-merge is.
+	Message string `json:"message"`
 	// Conflicts zijn de bestanden die botsen (QueueConflict).
 	Conflicts []string `json:"conflicts"`
 	// Test is de uitslag van het testcommando; nil zonder testcommando, of zolang het loopt.
 	Test *QueueTest `json:"test"`
 	// Review is wat Claude ervan vond; nil zonder API-sleutel, of zolang hij bezig is.
 	Review *QueueReview `json:"review"`
+	// Smells zijn de tekenen in de proef-merge dat de agent de lat lager legde (queue_smells.go):
+	// vaste patronen, geen oordeel. Leeg zolang er geen proef-merge is.
+	Smells []QueueSmell `json:"smells"`
 	// Error is wat er buiten de tests om misging, zoals een git-fout.
 	Error    string    `json:"error"`
 	QueuedAt time.Time `json:"queuedAt"`
+	// Rounds telt hoe vaak de wachtrij de branch klaarzette, sinds hij in de rij kwam: elke
+	// testronde, ook na Retry of een nieuwe commit. Voor de vergelijking van Best-of-N.
+	Rounds int `json:"rounds"`
+	// Feedback is de opdracht voor de agent om te herstellen wat de wachtrij vond (zie
+	// queue_feedback.go); leeg als er niets te herstellen is. List vult hem.
+	Feedback string `json:"feedback"`
 }
 
 // QueueTest is de uitslag van het testcommando op de proef-merge.
@@ -135,6 +147,9 @@ type MergeQueue struct {
 	run       CommandRunner
 	review    BranchReviewer
 	notifier  Notifier
+	// messages maakt het bericht van de proef-merges uit het merge-dossier; nil geeft het bericht
+	// van git. NewDossierService zet hem.
+	messages *DossierService
 
 	mu     sync.Mutex
 	queues map[string]*repoQueue
@@ -154,6 +169,8 @@ type queueEntry struct {
 	// generatie telt dan niet meer.
 	generation int
 	cancel     context.CancelFunc
+	// message is het merge-commitbericht dat de gebruiker koos; leeg laat de app het voorstellen.
+	message string
 }
 
 // NewMergeQueue maakt een MergeQueue. run is nil voor de standaardshell zonder Job object; review
@@ -216,6 +233,10 @@ func (q *MergeQueue) List(ctx context.Context, root string) (MergeQueueList, err
 	list := MergeQueueList{Base: head.Branch, TestCommand: command, Items: snapshot(rq.items)}
 	q.mu.Unlock()
 
+	for i := range list.Items {
+		list.Items[i].Feedback = feedbackPrompt(list.Items[i], list.Base, "")
+	}
+
 	if changed {
 		q.changed(rq)
 	}
@@ -264,6 +285,7 @@ func (q *MergeQueue) Enqueue(ctx context.Context, root, path string) error {
 			Branch:    wt.Branch,
 			State:     QueueWaiting,
 			Conflicts: []string{},
+			Smells:    []QueueSmell{},
 			QueuedAt:  time.Now(),
 		}})
 	}
@@ -529,10 +551,12 @@ func (q *MergeQueue) work(rq *repoQueue) {
 		}
 		entry := rq.items[index]
 		entry.item.State = QueueTesting
+		entry.item.Rounds++
 		generation := entry.generation
 		ctx, cancel := context.WithTimeout(context.Background(), testTimeout+time.Minute)
 		entry.cancel = cancel
 		root, item := rq.root, entry.item
+		item.Message = entry.message
 		q.mu.Unlock()
 		q.notifier.Emit(EventMergeQueue, rq.main)
 
@@ -550,11 +574,12 @@ func (q *MergeQueue) work(rq *repoQueue) {
 	}
 }
 
-// prepare maakt de proef-merge van item op de basis van root, draait daarop het testcommando en
-// laat Claude het nakijken. Het geeft het item zoals het daarna is.
+// prepare maakt de proef-merge van item op de basis van root, zoekt daarin naar tekenen dat de
+// agent de lat lager legde, draait het testcommando en laat Claude het nakijken. Het geeft het item
+// zoals het daarna is.
 func (q *MergeQueue) prepare(ctx context.Context, main, root string, item QueueItem) QueueItem {
 	item.Test, item.Review, item.Error, item.Merge = nil, nil, "", ""
-	item.Conflicts = []string{}
+	item.Conflicts, item.Smells = []string{}, []QueueSmell{}
 	fail := func(err error) QueueItem {
 		item.State = QueueFailed
 		item.Error = err.Error()
@@ -573,7 +598,7 @@ func (q *MergeQueue) prepare(ctx context.Context, main, root string, item QueueI
 	}
 	item.Base, item.Head = head.Commit, wt.Head
 
-	merge, conflicts, err := runner.TrialMerge(ctx, root, head.Commit, wt.Head, "Merge branch '"+item.Branch+"'")
+	merge, conflicts, err := q.trialMerge(ctx, root, &item)
 	switch {
 	case err != nil:
 		return fail(err)
@@ -584,6 +609,12 @@ func (q *MergeQueue) prepare(ctx context.Context, main, root string, item QueueI
 		return item
 	}
 	item.Merge = merge
+
+	// Tekenen dat de agent de lat lager legde: alleen git, dus snel. Faalt git hier, dan zijn er
+	// geen; de tests en de review zeggen dan genoeg.
+	if smells, err := findSmells(ctx, runner, root, head.Commit, merge); err == nil {
+		item.Smells = smells
+	}
 
 	// De review loopt naast de tests: die van Claude duurt vaak net zo lang.
 	var (
@@ -717,8 +748,8 @@ func (e *queueEntry) hasResult() bool {
 func (e *queueEntry) restart() {
 	e.stop()
 	e.item.State = QueueWaiting
-	e.item.Head, e.item.Base, e.item.Merge, e.item.Error = "", "", "", ""
-	e.item.Conflicts = []string{}
+	e.item.Head, e.item.Base, e.item.Merge, e.item.Message, e.item.Error = "", "", "", "", ""
+	e.item.Conflicts, e.item.Smells = []string{}, []QueueSmell{}
 	e.item.Test, e.item.Review = nil, nil
 }
 

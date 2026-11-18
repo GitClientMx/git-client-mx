@@ -81,6 +81,13 @@ type WorktreeInfo struct {
 	LastActivity time.Time `json:"lastActivity"`
 	Subject      string    `json:"subject"`
 	CommitTime   time.Time `json:"commitTime"`
+	// Group is de naam van de opdracht als de worktree een poging van Best-of-N is, met Attempt
+	// het nummer van de poging (1 tot en met MaxAttempts); leeg en 0 als hij dat niet is.
+	Group   string `json:"group"`
+	Attempt int    `json:"attempt"`
+	// Stat telt wat de branch van een poging veranderde sinds de basis; nil zonder eigen commits,
+	// en bij een worktree die geen poging is.
+	Stat *DiffStat `json:"stat"`
 	// Conflicts zijn de bestanden die conflicteren als deze branch in de basis gemerged wordt.
 	Conflicts []string `json:"conflicts"`
 	// Overlaps zijn de andere agent-branches waarmee deze zou conflicteren, met de bestanden.
@@ -135,6 +142,8 @@ type WorktreeList struct {
 	Base       string         `json:"base"`
 	BaseCommit string         `json:"baseCommit"`
 	Worktrees  []WorktreeInfo `json:"worktrees"`
+	// Groups zijn de opdrachten met meer pogingen (Best-of-N), de oudste eerst.
+	Groups []WorktreeGroup `json:"groups"`
 }
 
 // WorktreeRemoval zegt hoe ver Remove mag gaan.
@@ -158,8 +167,9 @@ type LaunchedAgent struct {
 // Launcher start Claude Code in een terminal of in Claude Desktop; in de desktop-app is dat
 // package desktop.
 type Launcher interface {
-	// Launch opent een terminal met Claude Code in dir.
-	Launch(dir string) (LaunchedAgent, error)
+	// Launch opent een terminal met Claude Code in dir, met task als eerste prompt (leeg: zonder).
+	// De opdracht gaat als los argument naar Claude Code, nooit via een shell.
+	Launch(dir, task string) (LaunchedAgent, error)
 	// Running zegt of het proces pid nog loopt en op started begon.
 	Running(pid int, started time.Time) bool
 	// OpenDesktop opent in Claude Desktop een nieuwe Claude Code-sessie in dir. Die sessie is
@@ -212,12 +222,20 @@ type WorktreeService struct {
 	conflicts map[[2]string][]string
 	// changed onthoudt per basis en branch welke bestanden de branch zelf veranderde.
 	changed map[[2]string][]string
+	// stats onthoudt per basis en branch de diffstat van een poging.
+	stats map[[2]string]DiffStat
 	// excluded zijn de repositories waarin de map met agent-worktrees al uitgesloten is.
 	excluded map[string]bool
+
+	// groups bewaart de groepen pogingen van Best-of-N (zie KeepGroupsIn); groupsMu houdt lezen
+	// en schrijven ervan bij elkaar.
+	groups   AgentGroups
+	groupsMu sync.Mutex
 }
 
 // NewWorktreeService maakt een WorktreeService. launch is nil waar de app geen terminal kan
 // openen, zoals in de servermodus; terminals start Claude Code in de app zelf (StartAgentInApp).
+// De groepen pogingen van Best-of-N staan in het geheugen, tot KeepGroupsIn een andere plek geeft.
 func NewWorktreeService(workspace *Workspace, trash func(paths []string) error, launch Launcher, terminals *TerminalService, statuses *AgentStatuses) *WorktreeService {
 	return &WorktreeService{
 		workspace: workspace,
@@ -227,7 +245,9 @@ func NewWorktreeService(workspace *Workspace, trash func(paths []string) error, 
 		statuses:  statuses,
 		conflicts: map[[2]string][]string{},
 		changed:   map[[2]string][]string{},
+		stats:     map[[2]string]DiffStat{},
 		excluded:  map[string]bool{},
+		groups:    &memoryGroups{},
 	}
 }
 
@@ -308,6 +328,9 @@ func (s *WorktreeService) List(ctx context.Context, root string) (WorktreeList, 
 
 	if slices.ContainsFunc(list.Worktrees, func(info WorktreeInfo) bool { return info.Agent }) {
 		s.excludeAgentFolder(ctx, root)
+	}
+	if len(worktrees) > 0 {
+		s.addGroups(ctx, root, worktrees[0].Path, head.Commit, &list)
 	}
 
 	return list, nil
@@ -901,12 +924,28 @@ func (s *WorktreeService) Prune(ctx context.Context, root string) error {
 // loopt, heeft de worktree een lock: de cockpit toont hem als Running, en Remove weigert. Heeft
 // de worktree al een lock, dan werkt daar al een agent, en weigert StartAgent.
 func (s *WorktreeService) StartAgent(ctx context.Context, root, path string) error {
+	return s.startAgent(ctx, root, path, "")
+}
+
+// StartTask is StartAgent met task als eerste prompt van Claude Code: zo begint een poging van
+// Best-of-N meteen aan de opdracht. De opdracht gaat als los argument naar Claude Code, nooit via
+// een shell; zie validTask voor wat er mag.
+func (s *WorktreeService) StartTask(ctx context.Context, root, path, task string) error {
+	task, err := validTask(task)
+	if err != nil {
+		return err
+	}
+
+	return s.startAgent(ctx, root, path, task)
+}
+
+func (s *WorktreeService) startAgent(ctx context.Context, root, path, task string) error {
 	wt, err := s.agentWorktree(ctx, root, path)
 	if err != nil {
 		return err
 	}
 
-	agent, err := s.launch.Launch(wt.Path)
+	agent, err := s.launch.Launch(wt.Path, task)
 	if err != nil {
 		return launchError(err, CodeClaudeNotFound)
 	}
@@ -919,6 +958,20 @@ func (s *WorktreeService) StartAgent(ctx context.Context, root, path string) err
 // TerminalService), met dezelfde lock als StartAgent. Anders dan in een eigen terminal stopt
 // Claude Code dan als de app stopt.
 func (s *WorktreeService) StartAgentInApp(ctx context.Context, root, path string) (Terminal, error) {
+	return s.startAgentInApp(ctx, root, path, "")
+}
+
+// StartTaskInApp is StartAgentInApp met task als eerste prompt van Claude Code, zoals StartTask.
+func (s *WorktreeService) StartTaskInApp(ctx context.Context, root, path, task string) (Terminal, error) {
+	task, err := validTask(task)
+	if err != nil {
+		return Terminal{}, err
+	}
+
+	return s.startAgentInApp(ctx, root, path, task)
+}
+
+func (s *WorktreeService) startAgentInApp(ctx context.Context, root, path, task string) (Terminal, error) {
 	wt, err := s.agentWorktree(ctx, root, path)
 	if err != nil {
 		return Terminal{}, err
@@ -927,7 +980,7 @@ func (s *WorktreeService) StartAgentInApp(ctx context.Context, root, path string
 		return Terminal{}, &Error{Code: CodeUnsupported, Detail: "terminals are only possible in the desktop app"}
 	}
 
-	terminal, agent, err := s.terminals.startClaude(wt.Path, filepath.Base(wt.Path))
+	terminal, agent, err := s.terminals.startClaude(wt.Path, filepath.Base(wt.Path), task)
 	if err != nil {
 		return Terminal{}, launchError(err, CodeClaudeNotFound)
 	}

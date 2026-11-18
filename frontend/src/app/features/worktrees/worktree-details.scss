@@ -40,6 +40,20 @@
   &__message {
     font-size: var(--font-size-sm);
   }
+
+  // Naar de vergelijking van de pogingen van dezelfde opdracht.
+  &__link {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--color-accent);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
 }
 
 .warnings {

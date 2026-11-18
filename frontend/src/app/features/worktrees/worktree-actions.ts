@@ -1,3 +1,4 @@
+import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
 import { Injectable, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
@@ -7,11 +8,14 @@ import { OperationStore } from '../../core/state/operation-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
-import { AgentState, QueueItem, WorktreeInfo } from '../../core/wails/backend';
+import { askNewAgent } from './new-agent-dialog';
+import { AgentState, BoundaryFile, QueueItem, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { prompt } from '../../shared/ui/prompt-dialog';
-import { confirmBoundaries, mergedBoundaryFiles } from './boundaries';
+import { mergedBoundaryFiles } from './boundaries';
+import { MergeDossierChoice, confirmMergeDossier } from './merge-dossier-dialog';
 import { confirmRemove } from './remove-worktree-dialog';
+import { smellsText } from './merge-queue-text';
 import { listText, plural } from '../../shared/format';
 
 /**
@@ -23,6 +27,7 @@ import { listText, plural } from '../../shared/format';
 @Injectable({ providedIn: 'root' })
 export class WorktreeActions {
 
+  private readonly clipboard = inject(Clipboard);
   private readonly dialog = inject(Dialog);
   private readonly router = inject(Router);
   private readonly store = inject(WorktreeStore);
@@ -113,6 +118,43 @@ export class WorktreeActions {
   }
 
   /**
+   * Send to agent op een kaart in de merge-wachtrij: de opdracht om te herstellen wat de wachtrij
+   * vond. Draait de agent in een terminal van de app, dan zet Go hem daar in, en toont het paneel
+   * die terminal. Anders, of als Claude Code hem niet aannam, gaat hij naar het klembord.
+   */
+  async sendToAgent(item: QueueItem): Promise<void> {
+
+    const delivery = await this.queue.sendFeedback(item);
+
+    if (delivery === null) {
+      return;
+    }
+
+    if (delivery.terminal !== '') {
+      this.terminals.select(delivery.terminal);
+    }
+
+    if (delivery.sent) {
+      this.store.announce(`Sent what the merge queue found to Claude Code in ${item.name}. When it reports done, the queue tests it again.`);
+
+      return;
+    }
+
+    if (!this.clipboard.copy(delivery.prompt)) {
+      this.store.announce(`Could not copy the request for ${item.name} to the clipboard.`);
+
+      return;
+    }
+
+    this.store.announce(
+      delivery.terminal === ''
+        ? `Copied the request for ${item.name}: paste it into its Claude Code session. An agent can also read it with get_queue_feedback.`
+        : `Claude Code in ${item.name} did not take the request; it may be asking you something. The request is on the clipboard: `
+          + 'if it is not in its input yet, paste it there when it is ready.',
+    );
+  }
+
+  /**
    * In de merge-wachtrij kan een andere worktree dan die van de tab, met een branch met eigen
    * commits, die er nog niet in staat. De basis moet een branch zijn.
    */
@@ -130,23 +172,30 @@ export class WorktreeActions {
     return this.queue.enqueue(worktree);
   }
 
-  /** Vraagt of de geteste proef-merge in de basis mag, en zet hem er dan in. */
+  /**
+   * Toont het merge-dossier en vraagt of de geteste proef-merge in de basis mag, en zet hem er dan
+   * in. Een ander bericht maakt een nieuwe proef-merge, die opnieuw getest wordt.
+   */
   async land(item: QueueItem): Promise<void> {
 
-    const base = this.base();
+    // Of er getest is, staat in het dossier; hier alleen wat er gebeurt.
     const lines = [
-      `The trial merge of ${item.branch} is added to ${base} exactly as it was tested: a merge commit, so History shows what came from this worktree.`,
+      `The trial merge of ${item.branch} is added to ${this.base()} exactly as it was tested: a merge commit, so History shows what came from this worktree.`,
     ];
 
-    if (item.test === null) {
-      lines.push('There is no test command for this repository, so only the merge itself was checked.');
+    // De smells houden de merge niet tegen, maar wie mergt, hoort ze gezien te hebben; ze staan
+    // ook per stuk in het dossier.
+    if (item.smells.length > 0) {
+      lines.push(`The agent may have lowered the bar: ${smellsText(item.smells)}. Check them below before you merge.`);
     }
 
-    const ok = await confirm(this.dialog, { title: `Merge ${item.branch} into ${base}?`, message: lines.join('\n\n'), confirm: 'Merge' });
     // De grenzen voor agents: wat de branch in eigen commits verandert, komt mee met de proef-merge.
     const guarded = mergedBoundaryFiles(this.store.worktrees().find((worktree) => worktree.path === item.path));
+    const choice = await this.confirmDossier(item.path, item.branch, lines, true, guarded);
 
-    if (ok && (await confirmBoundaries(this.dialog, item.branch, guarded)) && (await this.queue.land(item))) {
+    if (choice?.action === 'retest') {
+      await this.queue.setMessage(item, choice.message);
+    } else if (choice !== null && (await this.queue.land(item))) {
       await this.store.load(true);
     }
   }
@@ -177,7 +226,10 @@ export class WorktreeActions {
     }
   }
 
-  /** Vraagt of de branch van de worktree in de basis gemerged moet worden, altijd met een merge-commit. */
+  /**
+   * Toont het merge-dossier en vraagt of de branch van de worktree in de basis gemerged moet
+   * worden, altijd met een merge-commit, met het bericht uit het dossier.
+   */
   async merge(worktree: WorktreeInfo): Promise<void> {
 
     const base = this.base();
@@ -198,17 +250,13 @@ export class WorktreeActions {
       lines.push(`${plural(worktree.changed, 'uncommitted file')} in the worktree ${worktree.changed === 1 ? 'is' : 'are'} not part of the merge.`);
     }
 
-    const ok = await confirm(this.dialog, { title: `Merge ${worktree.branch} into ${base}?`, message: lines.join('\n\n'), confirm: 'Merge' });
+    const choice = await this.confirmDossier(worktree.path, worktree.branch, lines, false, mergedBoundaryFiles(worktree));
 
-    if (!ok) {
+    if (choice === null) {
       return;
     }
 
-    if (!(await confirmBoundaries(this.dialog, worktree.branch, mergedBoundaryFiles(worktree)))) {
-      return;
-    }
-
-    const outcome = await this.operations.merge(worktree.branch, true);
+    const outcome = await this.operations.mergeWithMessage(worktree.branch, choice.message);
 
     if (outcome === 'conflict') {
       await this.router.navigateByUrl('/changes');
@@ -248,29 +296,154 @@ export class WorktreeActions {
     }
   }
 
-  /** Vraagt een naam en maakt een agent-worktree vanaf de basis; desgewenst met Claude Code erin. */
+  /**
+   * Vraagt naam, opdracht en aantal pogingen, en maakt de agent-worktrees vanaf de basis: één, of
+   * een groep pogingen van dezelfde opdracht (Best-of-N). Daarna desgewenst Claude Code erin, met
+   * de opdracht als eerste prompt.
+   */
   async newAgent(): Promise<void> {
 
-    const base = this.base();
-    const result = await prompt(this.dialog, {
-      title: 'New agent worktree',
-      label: 'Name',
-      confirm: 'Create',
-      hint: `Creates the branch agent/<name> from ${base}, in .claude/worktrees/<name>. Letters, digits, "-" and "_".`,
-      checkbox: { label: 'Start Claude Code in it', value: true },
-    });
+    const choice = await askNewAgent(this.dialog, this.base());
 
-    if (result === null) {
+    if (choice === null) {
       return;
     }
 
-    // De backend controleert de naam; een ongeldige geeft invalid_worktree_name in actionError.
-    const path = await this.store.create(result.value);
-    const created = this.store.worktrees().find((worktree) => worktree.path === path);
+    // De backend controleert alles nog eens; een fout komt in actionError.
+    const paths = await this.store.createAgents(choice.name, choice.task, choice.attempts);
 
-    if (result.checked && created !== undefined) {
-      await this.store.startAgent(created);
+    if (paths === null || choice.start === 'none') {
+      return;
     }
+
+    const created = paths
+      .map((path) => this.store.worktrees().find((worktree) => worktree.path === path))
+      .filter((worktree) => worktree !== undefined);
+    const started = await this.store.startAgents(created, choice.task, choice.start === 'app');
+
+    for (const terminal of started) {
+      this.terminals.add(terminal);
+    }
+  }
+
+  /**
+   * Waarom deze poging niet te kiezen is, voor de tooltip; leeg als het wel kan. Kiezen zet hem in
+   * de merge-wachtrij en haalt de andere pogingen weg: daarvoor heeft hij eigen commits nodig, moet
+   * de tab een branch hebben, en mag er in geen andere poging nog een agent draaien of een tab open
+   * zijn.
+   */
+  pickHint(worktree: WorktreeInfo): string {
+
+    const group = this.store.groupOf(worktree);
+    const head = this.repositories.repository()?.head;
+
+    if (group === null) {
+      return 'Not an attempt of a task';
+    }
+
+    if (worktree.ahead === 0) {
+      return 'This attempt has no commits yet';
+    }
+
+    if (head === undefined || head.detached || head.unborn) {
+      return 'The tab has no branch to merge into';
+    }
+
+    const others = this.otherAttempts(group, worktree);
+    const running = others.find((other) => other.locked);
+
+    if (running !== undefined) {
+      return `An agent is still running in ${running.name}`;
+    }
+
+    const open = others.find((other) => this.isOpen(other));
+
+    return open === undefined ? '' : `Close the tab of ${open.name} first`;
+  }
+
+  canPick(worktree: WorktreeInfo): boolean {
+
+    return !this.store.busy() && !this.queue.busy() && this.pickHint(worktree) === '';
+  }
+
+  /**
+   * Kiest een poging, na een bevestiging: hij gaat in de merge-wachtrij (als hij er nog niet in
+   * staat), en de andere pogingen gaan weg zoals bij Remove, met Undo voor hun branches. Lukt de
+   * wachtrij niet, dan blijft alles staan.
+   */
+  async pick(worktree: WorktreeInfo): Promise<void> {
+
+    const group = this.store.groupOf(worktree);
+
+    if (group === null || !this.canPick(worktree)) {
+      return;
+    }
+
+    const others = this.otherAttempts(group, worktree);
+    const queued = this.queue.itemOf(worktree) !== null;
+    const lines = [
+      queued
+        ? `${worktree.branch} stays in the merge queue. You merge it into ${this.base()} from there.`
+        : `${worktree.branch} goes into the merge queue: a trial merge with the test command and a review. You merge it into ${this.base()} from there.`,
+    ];
+
+    if (others.length > 0) {
+      lines.push(`The other attempts are removed: ${listText(others.map((other) => other.name))}. Their branches are deleted; Undo brings them back.`);
+    }
+
+    for (const other of others.filter((item) => item.changed > 0)) {
+      lines.push(`${other.name} has ${plural(other.changed, 'uncommitted file')}: its folder goes to the Recycle Bin.`);
+    }
+
+    const ok = await confirm(this.dialog, { title: `Pick ${worktree.name}?`, message: lines.join('\n\n'), confirm: 'Pick this one', danger: others.length > 0 });
+
+    if (!ok || (!queued && !(await this.queue.enqueue(worktree)))) {
+      return;
+    }
+
+    await this.store.pickAttempt(worktree);
+  }
+
+  /** Of er in de groep een poging is die nog in de wachtrij kan, om de pogingen te vergelijken. */
+  canQueueAll(group: WorktreeGroup): boolean {
+
+    return this.store.attemptsOf(group).some((worktree) => this.canQueue(worktree));
+  }
+
+  /**
+   * Zet elke poging met eigen commits in de merge-wachtrij: die test en reviewt ze één voor één,
+   * zonder te mergen. Zo staan de uitslagen naast elkaar.
+   */
+  async queueAll(group: WorktreeGroup): Promise<void> {
+
+    for (const worktree of this.store.attemptsOf(group).filter((item) => this.canQueue(item))) {
+      if (!(await this.queue.enqueue(worktree))) {
+        return;
+      }
+    }
+  }
+
+  /** De andere pogingen van `group` dan `worktree`. */
+  private otherAttempts(group: WorktreeGroup, worktree: WorktreeInfo): WorktreeInfo[] {
+
+    return this.store.attemptsOf(group).filter((other) => other.path !== worktree.path);
+  }
+
+  /**
+   * Het merge-dossier vóór de bevestiging (zie MergeDossierDialog), met de bestanden binnen een
+   * grens voor agents die de merge binnenbrengt: dan kan mergen pas na een extra vinkje.
+   */
+  private confirmDossier(
+    path: string,
+    branch: string,
+    lines: string[],
+    queued: boolean,
+    boundaries: BoundaryFile[],
+  ): Promise<MergeDossierChoice | null> {
+
+    const root = this.repositories.repository()?.root ?? '';
+
+    return confirmMergeDossier(this.dialog, { root, path, branch, base: this.base(), lines, queued, boundaries });
   }
 
   private isOpen(worktree: WorktreeInfo): boolean {

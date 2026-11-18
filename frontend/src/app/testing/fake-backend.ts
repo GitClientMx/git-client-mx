@@ -2,6 +2,7 @@ import { Provider } from '@angular/core';
 import { Mock } from 'vitest';
 
 import {
+  AgentState,
   AskpassRequest,
   AssistantEventData,
   AssistantStatus,
@@ -13,6 +14,7 @@ import {
   ConfirmRequest,
   ConflictFile,
   ConflictKind,
+  DossierCommit,
   EdgeKind,
   EndpointStatus,
   FileDiff,
@@ -26,6 +28,7 @@ import {
   Login,
   LoginProblem,
   Logins,
+  MergeDossier,
   MergeQueueList,
   Operation,
   OperationKind,
@@ -45,6 +48,7 @@ import {
   TerminalExit,
   UpdateRelease,
   UpdateStatus,
+  WorktreeGroup,
   WorktreeInfo,
   WorktreeList,
 } from '../core/wails/backend';
@@ -91,11 +95,47 @@ export function queueItem(name: string, overrides: Partial<QueueItem> = {}): Que
     head: 'a'.repeat(40),
     base: HEAD.commit,
     merge: 'b'.repeat(40),
+    message: `Merge branch 'agent/${name}'`,
     conflicts: [],
     test: null,
     review: null,
+    smells: [],
     error: '',
     queuedAt: new Date('2026-11-18T09:00:00Z'),
+    rounds: 1,
+    feedback: '',
+    ...overrides,
+  };
+}
+
+/** Het merge-dossier van een agent-branch: twee commits met een vraag, en wat de agent meldde. */
+export function mergeDossier(name: string, overrides: Partial<MergeDossier> = {}): MergeDossier {
+
+  const commit = (hash: string, subject: string, intent: boolean): DossierCommit => ({
+    hash: hash.repeat(40),
+    subject,
+    authorName: 'Claude',
+    authorTime: new Date('2026-11-18T09:00:00Z'),
+    intent,
+  });
+
+  return {
+    path: `${REPOSITORY.root}\\.claude\\worktrees\\${name}`,
+    name,
+    branch: `agent/${name}`,
+    base: 'main',
+    baseCommit: HEAD.commit,
+    head: 'a'.repeat(40),
+    commits: [commit('1', 'Add a token bucket', true), commit('2', 'Test the bucket', false)],
+    more: 0,
+    requests: [{ request: 'Add rate limiting to the login', approaches: ['A token bucket per IP'], commits: ['1'.repeat(40)] }],
+    files: 2,
+    insertions: 40,
+    deletions: 3,
+    status: { state: AgentState.AgentDone, message: 'Rate limiting works, tests pass', at: new Date('2026-11-18T09:30:00Z') },
+    queue: null,
+    message: `Merge branch 'agent/${name}': Add rate limiting to the login\n\nWhy:\n- Add rate limiting to the login`,
+    customMessage: false,
     ...overrides,
   };
 }
@@ -393,6 +433,9 @@ export function worktree(overrides: Partial<WorktreeInfo> = {}): WorktreeInfo {
     lastActivity: new Date('2026-11-18T09:00:00Z'),
     subject: 'Laatste commit',
     commitTime: new Date('2026-11-18T09:00:00Z'),
+    group: '',
+    attempt: 0,
+    stat: null,
     conflicts: [],
     overlaps: [],
     editing: [],
@@ -422,7 +465,34 @@ export function agentWorktree(name: string, overrides: Partial<WorktreeInfo> = {
 /** De worktrees van REPOSITORY, vergeleken met main; standaard alleen de hoofdwerkmap. */
 export function worktreeList(worktrees: WorktreeInfo[] = [worktree()]): WorktreeList {
 
-  return { base: 'main', baseCommit: HEAD.commit, worktrees };
+  return { base: 'main', baseCommit: HEAD.commit, worktrees, groups: [] };
+}
+
+/**
+ * Een opdracht met `attempts` pogingen (Best-of-N): de groep en zijn worktrees `<name>-1` tot en
+ * met `-N`, elk met een eigen commit. `overrides` geldt per poging, op volgorde.
+ */
+export function attemptGroup(
+  name: string,
+  attempts: number,
+  overrides: Partial<WorktreeInfo>[] = [],
+): { group: WorktreeGroup; worktrees: WorktreeInfo[] } {
+
+  const worktrees = Array.from({ length: attempts }, (_, index) => agentWorktree(`${name}-${index + 1}`, {
+    group: name,
+    attempt: index + 1,
+    stat: { files: 1, added: 10, deleted: 2 },
+    ...overrides[index],
+  }));
+  const group: WorktreeGroup = {
+    name,
+    task: `Do ${name}`,
+    created: new Date('2026-11-18T08:00:00Z'),
+    attempts,
+    paths: worktrees.map((worktree) => worktree.path),
+  };
+
+  return { group, worktrees };
 }
 
 /**
@@ -450,6 +520,10 @@ export function createFakeBackend(): FakeBackend {
     dequeueMerge: vi.fn<Backend['dequeueMerge']>().mockResolvedValue(undefined),
     retryMerge: vi.fn<Backend['retryMerge']>().mockResolvedValue(undefined),
     landMerge: vi.fn<Backend['landMerge']>().mockResolvedValue(undefined),
+    setMergeMessage: vi.fn<Backend['setMergeMessage']>().mockResolvedValue(undefined),
+    mergeDossier: vi.fn<Backend['mergeDossier']>((_root, path) => Promise.resolve(mergeDossier(path.split('\\').pop() ?? path))),
+    suggestMergeMessage: vi.fn<Backend['suggestMergeMessage']>().mockResolvedValue("Merge branch 'agent/one': rate limiting for the login\n\nSuggested by Claude."),
+    sendQueueFeedback: vi.fn<Backend['sendQueueFeedback']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
     setTestCommand: vi.fn<Backend['setTestCommand']>().mockResolvedValue(undefined),
     suggestTestCommand: vi.fn<Backend['suggestTestCommand']>().mockResolvedValue({ command: '', from: [] }),
     agentBoundaries: vi.fn<Backend['agentBoundaries']>().mockResolvedValue([]),
@@ -481,6 +555,17 @@ export function createFakeBackend(): FakeBackend {
       worktreeListeners.forEach((listener) => listener(path));
     },
     startAgentInApp: vi.fn<Backend['startAgentInApp']>((_root, path) => Promise.resolve(terminal({ path, title: path.split('\\').pop() ?? path }))),
+    createAgents: vi.fn<Backend['createAgents']>((_root, request) => Promise.resolve(request.attempts === 1
+      ? [`${REPOSITORY.root}\\.claude\\worktrees\\${request.name}`]
+      : Array.from({ length: request.attempts }, (_, index) => `${REPOSITORY.root}\\.claude\\worktrees\\${request.name}-${index + 1}`))),
+    startTask: vi.fn<Backend['startTask']>().mockResolvedValue(undefined),
+    // Een eigen id per worktree: met meer pogingen start de app meer terminals tegelijk.
+    startTaskInApp: vi.fn<Backend['startTaskInApp']>((_root, path) => {
+      const title = path.split('\\').pop() ?? path;
+
+      return Promise.resolve(terminal({ id: `terminal-${title}`, path, title }));
+    }),
+    pickAttempt: vi.fn<Backend['pickAttempt']>().mockResolvedValue([]),
     terminals: vi.fn<Backend['terminals']>().mockResolvedValue([]),
     terminalBacklog: vi.fn<Backend['terminalBacklog']>().mockResolvedValue(new Uint8Array()),
     writeTerminal: vi.fn<Backend['writeTerminal']>().mockResolvedValue(undefined),
@@ -645,6 +730,7 @@ export function createFakeBackend(): FakeBackend {
     unstageLines: vi.fn<Backend['unstageLines']>().mockResolvedValue(undefined),
     discardLines: vi.fn<Backend['discardLines']>().mockResolvedValue(undefined),
     merge: vi.fn<Backend['merge']>().mockResolvedValue(undefined),
+    mergeWithMessage: vi.fn<Backend['mergeWithMessage']>().mockResolvedValue(undefined),
     rebase: vi.fn<Backend['rebase']>().mockResolvedValue(undefined),
     continueOperation: vi.fn<Backend['continueOperation']>().mockResolvedValue(undefined),
     abortOperation: vi.fn<Backend['abortOperation']>().mockResolvedValue(undefined),
@@ -669,6 +755,7 @@ export function createFakeBackend(): FakeBackend {
     log: vi.fn<Backend['log']>().mockResolvedValue({ entries: [], hasMore: false, graph: true }),
     commitDetails: vi.fn<Backend['commitDetails']>((_root, hash) => Promise.resolve(details(hash))),
     commitDiff: vi.fn<Backend['commitDiff']>().mockResolvedValue(EMPTY_DIFF),
+    ciStatuses: vi.fn<Backend['ciStatuses']>().mockResolvedValue({}),
     blame: vi.fn<Backend['blame']>((_root, path, rev) => Promise.resolve({ path, rev, lines: [], commits: [] })),
     autostartStatus: vi.fn<Backend['autostartStatus']>(() => Promise.resolve({ supported: true, enabled: false })),
     setAutostart: vi.fn<Backend['setAutostart']>().mockResolvedValue(undefined),

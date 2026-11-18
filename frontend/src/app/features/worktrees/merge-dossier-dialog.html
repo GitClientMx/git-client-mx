@@ -1,0 +1,181 @@
+<div class="dialog dialog--wide dossier">
+  <h2 id="dossier-title" class="dialog__title">Merge {{ context.branch }} into {{ context.base }}?</h2>
+  <div id="dossier-lines" class="dialog__message dossier__lines">
+    @for (line of context.lines; track $index) {
+      <p>{{ line }}</p>
+    }
+  </div>
+
+  @if (boundaries.length > 0) {
+    <section class="dossier__section" aria-labelledby="dossier-boundaries">
+      <h3 id="dossier-boundaries" class="dossier__heading">Inside a boundary</h3>
+      <p class="dossier__line dossier__line--danger">
+        {{ context.branch }} changes {{ boundaries.length === 1 ? 'a file' : boundaries.length + ' files' }} inside the boundaries you set for
+        agents.
+      </p>
+      @for (file of boundaries.slice(0, shownBoundaries); track file.file) {
+        <p class="dossier__boundary">
+          <span class="mono selectable">{{ file.file }}</span>
+          @if (file.reason) {
+            <span class="selectable">{{ file.reason }}</span>
+          }
+          <code class="dossier__boundary-pattern">{{ file.pattern }}</code>
+        </p>
+      }
+      @if (boundaries.length > shownBoundaries) {
+        <p class="dossier__boundary dossier__muted">… and {{ boundaries.length - shownBoundaries }} more in the Worktrees view</p>
+      }
+      @if (needsBoundaryCheck()) {
+        <label class="dialog__option dossier__check">
+          <input type="checkbox" [checked]="boundariesChecked()" (change)="boundariesChecked.set($any($event.target).checked)" />
+          I looked at these changes and want them in {{ context.base }}
+        </label>
+      }
+    </section>
+  }
+
+  @if (loading()) {
+    <p class="dialog__hint" role="status">Loading the dossier…</p>
+  } @else if (dossier(); as d) {
+    <p class="dossier__summary">{{ summary(d) }}</p>
+
+    <section class="dossier__section" aria-labelledby="dossier-why">
+      <h3 id="dossier-why" class="dossier__heading">Why</h3>
+      @for (request of d.requests; track $index) {
+        <div class="dossier__request">
+          <p class="dossier__question selectable">{{ request.request }}</p>
+          @for (approach of request.approaches; track $index) {
+            <p class="dossier__approach selectable">{{ approach }}</p>
+          }
+        </div>
+      } @empty {
+        <p class="dialog__hint">The agent recorded no requests for these commits. Agents add them with record_intent after each commit.</p>
+      }
+    </section>
+
+    @if (d.status; as status) {
+      <section class="dossier__section" aria-labelledby="dossier-status">
+        <h3 id="dossier-status" class="dossier__heading">Agent reported</h3>
+        <p class="dossier__line">
+          <app-state-dot [state]="agentState(status.state)" />
+          <span class="selectable">{{ status.message || '(no message)' }}</span>
+          <span class="dossier__muted">· {{ timeAgo(status.at) }}</span>
+        </p>
+      </section>
+    }
+
+    @if (d.queue; as item) {
+      <section class="dossier__section" aria-labelledby="dossier-queue">
+        <h3 id="dossier-queue" class="dossier__heading">Merge queue</h3>
+        @if (item.test; as test) {
+          <p class="dossier__line" [class.dossier__line--danger]="!test.passed">
+            {{ testText(test) }}
+            <span class="mono">· {{ test.command }}</span>
+          </p>
+        } @else {
+          <p class="dossier__line dossier__muted">No test command: only the trial merge itself was checked.</p>
+        }
+        @if (item.smells.length > 0) {
+          <p
+            class="dossier__line dossier__line--warning"
+            title="Fixed patterns in the trial merge that often mean tests were made green by skipping or silencing them. They do not block the merge."
+          >
+            Lowered the bar? {{ smellsText(item.smells) }}
+          </p>
+          @for (smell of item.smells.slice(0, shownSmells); track $index) {
+            <p class="dossier__smell">
+              <span class="dossier__smell-kind">{{ smellLabel(smell) }}</span>
+              <span class="mono selectable">{{ smellLocation(smell) }}</span>
+              @if (smell.pattern) {
+                <code class="dossier__smell-pattern">{{ smell.pattern }}</code>
+              }
+            </p>
+          }
+          @if (item.smells.length > shownSmells) {
+            <p class="dossier__smell dossier__muted">… and {{ item.smells.length - shownSmells }} more on the card</p>
+          }
+        }
+        @if (item.review; as review) {
+          <p class="dossier__line">
+            <app-icon name="sparkles" [size]="12" />
+            Claude: {{ review.summary }}
+            @if (findingsText(review); as count) {
+              <span class="dossier__muted">({{ count }})</span>
+            }
+          </p>
+          @for (finding of findings(item); track $index) {
+            <p class="dossier__finding" [class]="'dossier__finding--' + finding.severity">
+              @if (finding.file) {
+                <span class="mono">{{ finding.file }}{{ finding.line > 0 ? ':' + finding.line : '' }}</span>
+              }
+              {{ finding.message }}
+            </p>
+          }
+        }
+      </section>
+    }
+
+    <section class="dossier__section" aria-labelledby="dossier-commits">
+      <h3 id="dossier-commits" class="dossier__heading">Commits</h3>
+      <ul class="dossier__commits">
+        @for (commit of d.commits; track commit.hash) {
+          <li class="dossier__commit">
+            <span class="mono dossier__muted">{{ commit.hash.slice(0, 7) }}</span>
+            <span class="selectable">{{ commit.subject }}</span>
+          </li>
+        }
+        @if (d.more > 0) {
+          <li class="dossier__muted">… and {{ d.more }} more</li>
+        }
+      </ul>
+    </section>
+  } @else if (loadError(); as problem) {
+    <p class="dialog__error" role="alert">The dossier could not be loaded: {{ problem }}</p>
+  }
+
+  @if (showEditor()) {
+    <div class="field">
+      <label class="dossier__heading" for="dossier-input">Merge commit message</label>
+      <textarea
+        id="dossier-input"
+        class="field__input dossier__input"
+        rows="8"
+        spellcheck="false"
+        [value]="message()"
+        (input)="message.set(inputValue($event))"
+      ></textarea>
+      <p class="dialog__hint dossier__source">
+        @if (writing()) {
+          Claude is writing a message…
+        } @else {
+          {{ sourceText() }}
+        }
+        @if (retest()) {
+          The message is part of the tested trial merge: a different message makes a new trial merge, and the tests run again. What lands is always
+          exactly what was tested.
+        }
+        @if (canReset()) {
+          <button type="button" class="dossier__link" (click)="reset()">Use the suggested message</button>
+        }
+      </p>
+      @if (writeError(); as problem) {
+        <p class="dialog__hint dossier__problem">Claude could not write a message: {{ problem }}</p>
+      }
+    </div>
+  } @else if (!loading()) {
+    <p class="dialog__hint">The tested trial merge lands with its own message.</p>
+  }
+
+  <div class="dialog__actions">
+    @if (canSuggest()) {
+      <button type="button" class="button dossier__suggest" [disabled]="writing()" (click)="suggest(true)">
+        <app-icon name="sparkles" [size]="14" />
+        Suggest with Claude
+      </button>
+    }
+    <button type="button" class="button" cdkFocusInitial (click)="ref.close(null)">Cancel</button>
+    <button type="button" class="button button--primary" [class.button--danger]="needsBoundaryCheck()" [disabled]="!canConfirm()" (click)="confirm()">
+      {{ retest() ? 'Retest with this message' : 'Merge' }}
+    </button>
+  </div>
+</div>

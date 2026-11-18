@@ -120,6 +120,33 @@ Weigert een remote je login bij fetch, pull of push, dan staat bij de fout **Sig
 app vergeet de opgeslagen login voor die host en probeert het opnieuw, zodat git weer vraagt
 (bijvoorbeeld met een ander account). Bij SSH brengt **SSH keys** je naar de sleutels.
 
+## CI-status in Historie
+
+Historie zet bij elke commit (en dus bij een tag) in beeld een klein teken voor CI: een vinkje
+(geslaagd), een kruis (gefaald) of een knipperende stip (bezig). Zonder status staat er niets.
+De app heeft geen voorkeur voor een forge (`internal/forge`):
+
+- Hij leidt de forge af uit de remote die `git.RemoteURL` kiest, in elke vorm (`https://…`,
+  `ssh://…`, `git@host:…`, ook GitLab-subgroepen). `github.com`, `gitlab.com`, `codeberg.org`,
+  `bitbucket.org` en `dev.azure.com` herkent hij meteen.
+- Een eigen server vraagt hij één keer: Forgejo en Gitea `/api/v1/version`, GitLab
+  `/api/v4/version`, GitHub Enterprise `/api/v3/meta`. Het antwoord (ook "none") staat per host
+  onder `forges` in `settings.json`; weghalen laat de app het opnieuw vragen. Antwoordt de server
+  niet, dan probeert hij het pas na tien minuten weer en onthoudt hij niets.
+- GitHub (checks en commit statuses), GitLab (de nieuwste pipeline per ref) en Forgejo/Gitea
+  (combined status) zijn er; Bitbucket en Azure DevOps nog niet.
+- Alleen commits die al op een remote branch of tag staan, en alleen wat in beeld is. De backend
+  bewaart een uitslag tien minuten, een lopende CI vijftien seconden en "geen status" twee minuten;
+  zolang er CI loopt in beeld, vraagt Historie elke twintig seconden opnieuw.
+- Aanmelden: een publieke repository werkt zonder token. Bij een HTTPS-remote neemt de app het
+  token dat git al heeft (`git credential fill`, met `GCM_INTERACTIVE=never` en
+  `GIT_TERMINAL_PROMPT=0`, dus nooit een venster), alleen over https, en nooit een `approve` of
+  `reject`. Weigert de forge het token, dan gaat het zonder verder. Bij een SSH-remote is er geen
+  token; eigen tokens in Instellingen komen later.
+- Fouten blijven stil: geen verbinding, geen toegang (dan tien minuten niets), of een rate limit
+  (tot die voorbij is). Let op: GitHub geeft zonder token 60 verzoeken per uur, en een commit kost
+  er twee (checks en statuses).
+
 ## Claude Code koppelen (MCP)
 
 De app heeft een MCP-endpoint waarmee Claude Code de repository leest die in de app open is, en
@@ -135,7 +162,8 @@ de app een bestand of commit laat tonen. Het staat standaard uit.
 
 Claude Code leest ook de worktrees van de cockpit (`list_worktrees`, met wat andere agents
 meldden), wie de bestanden die hij wil aanpassen al verandert en of ze binnen een grens voor
-agents vallen (`who_edits`), de stashes (`list_stashes`, `get_stash`) en wie een regel het laatst veranderde
+agents vallen (`who_edits`), wat de merge-wachtrij over zijn branch vond (`get_queue_feedback`),
+de stashes (`list_stashes`, `get_stash`) en wie een regel het laatst veranderde
 (`get_blame`), en `get_diff` zonder pad geeft een diffstat van alle bestanden. Dat verandert niets en vraagt geen bevestiging.
 
 De app biedt ook prompts aan die je zelf start: `review_staged`, `suggest_commit_message`,
@@ -191,15 +219,48 @@ weergave kan het volgende:
   Desktop registreert die links pas als hij een keer gestart is.
 - **Add to merge queue**: zie de merge-wachtrij hieronder.
 - **Merge into main…**: altijd met een merge-commit, zodat History laat zien wat van welke agent
-  kwam. Bij een conflict ga je naar Changes, zoals bij elke merge. Verandert de branch bestanden
-  binnen een grens, dan vraagt de app het daarna nog een keer, met die bestanden en de redenen.
+  kwam. Eerst toont de app het merge-dossier (zie hieronder), met het bericht om aan te passen. Bij
+  een conflict ga je naar Changes, zoals bij elke merge. Verandert de branch bestanden binnen een
+  grens, dan noemt het dossier die met de redenen, en kun je pas mergen na een extra vinkje.
 - **Remove…**: de worktree weghalen, en desgewenst zijn branch (terug te halen met Undo). Werk dat
   nog niet gecommit is, gaat naar de prullenbak. Een worktree waar een agent in draait, blijft staan.
 - **New agent…**: een worktree `.claude/worktrees/<naam>` op een nieuwe branch `agent/<naam>`,
-  vanaf de branch van de tab, en meteen Claude Code erin.
+  vanaf de branch van de tab. Met een **Task** start Claude Code meteen met die opdracht als eerste
+  prompt; kies waar: in een terminalvenster, in de app (het terminalpaneel), of niet. Met 2 of 3
+  **Attempts** zie Best-of-N hieronder.
 
 De app zet `/.claude/worktrees/` in `.git/info/exclude` zodra er agent-worktrees zijn. Dat bestand
 is lokaal. Zo staan de mappen van de agents niet als niet-gevolgd in Changes.
+
+### Best-of-N: één opdracht, meer pogingen
+
+Kies je bij **New agent…** 2 of 3 pogingen, dan maakt de app de worktrees `<naam>-1` tot en met
+`<naam>-N` op `agent/<naam>-1` enzovoort, allemaal vanaf de branch van de tab, en start in elk
+Claude Code met dezelfde opdracht. Bestaat een van die namen al, dan maakt hij er geen.
+
+De opdracht gaat als los argument naar Claude Code, nooit via een shell: wat erin staat (`&`, `|`,
+`%`, `^`, aanhalingstekens, regeleinden) komt letterlijk aan. Met de installer van Anthropic is
+`claude` een programma (`claude.exe`) en kan dat zo. Is hij met npm geïnstalleerd (`claude.cmd`),
+dan start de app `node` met het script van Claude Code zelf, omdat `cmd.exe` die tekens als
+commando zou lezen; herkent hij de shim niet, dan zegt hij dat en start hij niets. Een opdracht van
+één woord weigert de app: Claude Code leest bijvoorbeeld `update` als eigen commando.
+
+In de lijst staan de pogingen onder hun opdracht. Kies je de opdracht, dan staan ze rechts naast
+elkaar: commits en diffstat, hoe lang elke poging liep (van het begin tot de laatste wijziging, of
+tot nu als er een agent draait), de staat in de merge-wachtrij met de tests, het aantal testrondes,
+de review, en de agent-smells die de wachtrij in de proef-merge vond (de plekken staan in de
+tooltip). **Test all in the merge queue** zet ze allemaal in de rij: die test en reviewt ze één
+voor één, zonder te mergen.
+
+**Pick this one** (ook in de details van een poging en in het rechtsklikmenu) vraagt eerst, zet de
+poging dan in de merge-wachtrij en haalt de andere pogingen weg zoals **Remove…** met hun branch:
+ongecommit werk gaat naar de prullenbak, en Undo haalt elke branch terug. Draait er in een andere
+poging nog een agent, of is die als tab open, dan kan het nog niet. De gekozen poging is daarna een
+gewone agent-worktree.
+
+Welke worktrees bij elkaar horen, staat in de instellingen van de app (`agentGroups` in
+`settings.json`, per repository), met de opdracht en de begintijd. Niet in de repository: een agent
+zou zijn groep anders zelf kunnen aanpassen. Zijn alle pogingen weg, dan vergeet de app de groep.
 
 ### Merge-wachtrij
 
@@ -222,13 +283,88 @@ zonder main, de branch of de werkmap van de agent aan te raken. Daarop:
 - kijkt **Claude** na wat de branch binnenbrengt, als er een API-sleutel is (zie Claude in de app).
   De diff gaat daarvoor naar Anthropic. De bevindingen staan op de kaart; ze houden de merge niet
   tegen.
+- zoekt de app naar **tekenen dat de agent de lat lager legde** (*Lowered the bar?* op de kaart),
+  in wat de proef-merge binnenbrengt: een overgeslagen test (`it.skip`, `xit`, `t.Skip`,
+  `markTestSkipped`, Pest `->skip()`, `pytest.mark.skip`) of een verwijderd testbestand; een
+  onderdrukte melding (`@phpstan-ignore`, `eslint-disable`, `//nolint`, `@ts-ignore`,
+  `@ts-expect-error`, `# type: ignore`, `# noqa`); een nieuwe fout of hogere `count` in een
+  PHPStan-baseline; een lager `level`, nieuwe `ignoreErrors` of `excludePaths` in
+  `phpstan.neon(.dist)`, of `<exclude>` in `phpunit.xml(.dist)`; elke wijziging in
+  `eslint.config.*`, `.eslintrc*` of `.golangci.*`; een bijgewerkte snapshot (`*.snap`,
+  `__snapshots__/`); en een lege `catch`, `except: pass` of losse `recover()`. Het zijn vaste
+  patronen, zonder Claude en dus zonder dat er iets de deur uit gaat, en geen oordeel: een
+  `//nolint` met een goede reden telt ook. Ze houden de merge niet tegen, maar het merge-dossier
+  bij **Merge into main** noemt ze bovenaan. `vendor/`, `node_modules/` en `*.min.js` tellen niet mee.
 
 Een kaart zegt *Waiting*, *Testing…*, *Ready to merge*, *Conflicts* of *Failed*, met de uitvoer van
-de tests op verzoek. **Merge into main** op een kaart die klaar is, vraagt het eerst, en zet dan
-precies de geteste commit in main (een fast-forward naar de proef-merge), met Undo. Mergen doet de
-app nooit zelf. Verschuift main of de branch van de agent, dan begint een kaart opnieuw; na een merge
-geldt dat voor de hele rij. **Retry** na een gerepareerde test, **Remove** haalt een branch uit de rij
-en stopt zijn test.
+de tests op verzoek. **Merge into main** op een kaart die klaar is, toont eerst het merge-dossier, en
+zet dan precies de geteste commit in main (een fast-forward naar de proef-merge), met Undo. Mergen
+doet de app nooit zelf. Verschuift main of de branch van de agent, dan begint een kaart opnieuw; na
+een merge geldt dat voor de hele rij. **Retry** na een gerepareerde test, **Remove** haalt een branch
+uit de rij en stopt zijn test.
+
+### Merge-dossier
+
+Vóór elke merge van een agent-branch, bij *Merge into main…* en bij *Merge into main* op een kaart,
+toont de app het verhaal van de branch in één paneel:
+
+- **Why**: de vragen en de aanpak uit `refs/notes/agents` (`record_intent`) bij de commits sinds
+  main, elke vraag één keer, met de aanpak van alle commits eronder;
+- **Agent reported**: de laatste melding van `report_status`;
+- **Merge queue**: de testuitslag, de agent-smells (de eerste tien met hun plek) en de review van
+  Claude, als de branch in de rij staat;
+- **Commits** sinds main (zonder merges), en hoeveel bestanden en regels de merge binnenbrengt.
+
+Daaronder staat het **merge-commitbericht**, dat zegt waarom, niet alleen welke branch. Zonder
+API-sleutel is het een sjabloon uit het dossier: `Merge branch 'agent/x': <de eerste vraag>`, met de
+vragen, de melding en de commits eronder. Met een API-sleutel schrijft Claude het (Haiku, één
+aanroep); de vragen, de melding, de onderwerpen en de bestandsnamen gaan daarvoor naar Anthropic, de
+diff niet. Je past het bericht aan voor je merget.
+
+In de wachtrij werkt dat anders, omdat de hash moet blijven wat getest is. Het bericht zit al in de
+proef-merge: de wachtrij maakt het vóór de tests, met Claude als de merge schoon is en er een
+API-sleutel is, anders met het sjabloon. Een ander bericht is een andere commit. Pas je het aan, dan
+wordt de knop **Retest with this message**: de wachtrij maakt een nieuwe proef-merge met jouw bericht
+en test opnieuw, en daarna merge je die. **Use the suggested message** gaat terug naar het voorstel.
+
+**Send to agent** staat op een kaart waar de agent iets moet herstellen: een gefaalde test, een
+conflict, tekenen dat hij de lat lager legde, of fouten en waarschuwingen van de review. De app
+stelt een korte opdracht samen: het testcommando met de exitcode en het eind van de uitvoer
+(hoogstens 100 regels en 8 KB), de bestanden met een conflict, de smells met soort, plek en regel,
+en de bevindingen als `bestand:regel`. Erachter de vraag het te herstellen zonder tests over te
+slaan of meldingen te onderdrukken, te committen en `report_status done` te melden; dan test de rij
+de branch opnieuw. Ook een kaart die klaar is maar smells of bevindingen heeft, krijgt de knop: of
+de agent ermee aan de slag moet, kies jij. Een test die niet kon starten of een git-fout geeft geen
+opdracht: dat ligt niet aan de branch.
+
+- Draait de agent in de app (**Start in app**), dan zet de app de opdracht in zijn terminal en
+  verstuurt hem, en toont het paneel die terminal. Werkt Claude Code nog, dan komt de opdracht na
+  zijn beurt aan de beurt.
+- Vraagt Claude Code op dat moment iets, zoals toestemming voor een tool, dan neemt hij de opdracht
+  niet aan. De app ziet dat (zie hieronder), drukt dan geen Enter, en zet de opdracht op het
+  klembord.
+- Draait de agent elders (een eigen terminal, Claude Desktop), dan gaat de opdracht naar het
+  klembord. De agent kan hem ook zelf lezen met `get_queue_feedback`.
+
+Hoe de app tekst indient bij Claude Code, uitgezocht met Claude Code 2.1.327 in de pseudoconsole
+van de app:
+
+- Claude Code zet bracketed paste aan (`ESC[?2004h`), en ConPTY geeft dat door. De app plakt de
+  opdracht als één geheel (`ESC[200~` … `ESC[201~`), met `\r` als regeleinde, zoals xterm.js
+  plakt, en stuurt daarna `\r` (Enter). Zonder bracketed paste stuurt de app niets: elk
+  regeleinde zou dan een losse opdracht versturen.
+- Een plak met Enter erachter, ook 120 regels lang en in één keer geschreven, verstuurt Claude
+  Code als één bericht. Terwijl hij werkt, zet hij het in zijn rij.
+- Vraagt Claude Code toestemming (*Do you want to create …? 1. Yes*), dan negeert hij de plak,
+  maar kiest Enter de gemarkeerde optie, en voert hij de tool dus uit. Daarom wacht de app tot de
+  eerste regel van de plak, met een eigen kenmerk (`request 3f9a2c`), in de uitvoer verschijnt
+  (zonder escapecodes en witruimte vergeleken), hoogstens drie seconden. Pas dan gaat de Enter.
+- Stuurtekens en escapecodes in de opdracht haalt de app eruit: testuitvoer zou anders de plak
+  kunnen beëindigen en de rest als toetsen laten tellen.
+- `TestClaudeCodeShowsAPaste` in `internal/desktop` controleert het eerste deel met een echte
+  Claude Code, zonder iets naar Anthropic te sturen:
+  `GCMX_REAL_CLAUDE=1 GCMX_REAL_CLAUDE_DIR=<map> go test ./internal/desktop -run TestClaudeCodeShowsAPaste -v`.
+  Draai hem na een nieuwe versie van Claude Code, in een map die Claude Code al vertrouwt.
 
 Wil je dat agents hun status melden, zet dan het MCP-endpoint aan (zie hierboven) en zet in de
 `CLAUDE.md` van het project bijvoorbeeld:
@@ -238,7 +374,8 @@ Report your progress with the git-client-mx tool report_status: when you start, 
 when you wait for me, and when you are done or blocked. Use your working directory as worktree.
 Before you change files, call who_edits with them; if another worktree already changes one,
 avoid it or ask me first, and if one is inside a boundary, ask me first. After each commit, call
-record_intent with my request and your approach.
+record_intent with my request and your approach. After you report done, call get_queue_feedback
+later; if the merge queue found something, fix it.
 ```
 
 `report_status` verandert niets aan git en vraagt dus geen bevestiging. Hij werkt alleen voor een
@@ -274,8 +411,9 @@ De app kan een agent niet tegenhouden als hij schrijft. Hij meldt het, en bewaak
 - `who_edits` noemt de grens en de reden voordat de agent begint, en vraagt hem eerst met jou te
   overleggen; de instructies van het MCP-endpoint zeggen hetzelfde;
 - de cockpit markeert een worktree die er toch aan zit;
-- **Merge into main…** en **Merge into main** in de wachtrij vragen het daarna nog een keer, met de
-  bestanden en de redenen. Alleen wat in eigen commits zit telt, want alleen dat komt mee.
+- **Merge into main…** en **Merge into main** in de wachtrij: het merge-dossier noemt bovenaan de
+  bestanden en de redenen (*Inside a boundary*), en **Merge** kan pas na het vinkje dat je ze
+  bekeek. Alleen wat in eigen commits zit telt, want alleen dat komt mee.
 
 De grenzen staan in de instellingen van de app (`settings.json`), niet in de repository: een agent
 werkt in een eigen branch, en zou een bestand met grenzen daar zelf kunnen versoepelen.
@@ -329,6 +467,7 @@ internal/trash       prullenbak van het besturingssysteem
 internal/askpass     git en ssh vragen via een dialoog in de app om wachtwoord of passphrase
 internal/credstore   de logins van git in Windows Referentiebeheer: lijst en verwijderen
 internal/sshkeys     SSH-sleutels in ~/.ssh: lezen, maken, waarvoor ~/.ssh/config ze gebruikt
+internal/forge       de forge achter de remote herkennen, en de CI-status van een commit (GitHub, GitLab, Forgejo/Gitea)
 frontend/            Angular-workspace
   bindings/          gegenereerd door wails3, niet met de hand wijzigen
   src/app/core       Backend (enige toegang tot de bindings), stores, thema

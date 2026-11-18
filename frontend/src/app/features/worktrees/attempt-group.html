@@ -1,0 +1,97 @@
+@let g = group();
+
+<header class="header">
+  <div class="button-row">
+    <button
+      type="button"
+      class="button button--small"
+      [disabled]="!actions.canQueueAll(g)"
+      title="Test every attempt with commits: a trial merge with the test command and a review, one at a time. Nothing is merged."
+      (click)="actions.queueAll(g)"
+    >
+      <app-icon name="list" [size]="14" />
+      Test all in the merge queue
+    </button>
+    @if (g.task) {
+      <button type="button" class="button button--small" (click)="clipboard.copy(g.task)">
+        <app-icon name="copy" [size]="14" />
+        Copy task
+      </button>
+    }
+  </div>
+  <div class="header__text">
+    <h2 class="header__title">
+      <span class="selectable">{{ g.name }}</span>
+      <span class="header__count">{{ plural(g.attempts, 'attempt') }}</span>
+    </h2>
+    <p class="header__meta">Started {{ ago(g.created) }}, from {{ actions.base() }}. Pick the best attempt; the others are removed.</p>
+  </div>
+</header>
+
+@if (g.task) {
+  <section class="task" aria-label="Task">
+    <pre class="task__text selectable">{{ g.task }}</pre>
+  </section>
+} @else {
+  <p class="task task--empty">No task was given: each attempt got its instructions in its own session.</p>
+}
+
+<div class="compare">
+  @for (w of attempts(); track w.path) {
+    @let item = queue.itemOf(w);
+    <section class="attempt" [attr.aria-label]="'Attempt ' + w.attempt + ': ' + w.name">
+      <div class="attempt__head">
+        <button type="button" class="attempt__name" title="Show its files and diff" (click)="store.select(w.path)">{{ w.name }}</button>
+        <app-worktree-state [worktree]="w" />
+      </div>
+      <dl class="attempt__facts">
+        <dt>Commits</dt>
+        <dd>{{ divergence(w) || 'None yet' }}</dd>
+        <dt>Changes</dt>
+        <dd>{{ stat(w.stat) }}</dd>
+        @if (w.changed > 0) {
+          <dt>Uncommitted</dt>
+          <dd>{{ plural(w.changed, 'file') }}</dd>
+        }
+        <dt>Ran</dt>
+        <dd>{{ duration(w) }}</dd>
+        <dt>Merge queue</dt>
+        <dd>
+          @if (item) {
+            <app-state-dot [state]="queueState(item)" />
+          } @else {
+            Not in the queue
+          }
+        </dd>
+        <dt>Tests</dt>
+        <dd>{{ tests(item) }}</dd>
+        <dt>Test rounds</dt>
+        <dd>{{ item ? item.rounds : '–' }}</dd>
+        <dt>Review</dt>
+        <dd>{{ review(item) }}</dd>
+        <dt>Smells</dt>
+        <dd [class.attempt__warning]="(item?.smells?.length ?? 0) > 0" [title]="smellPlaces(item)">{{ smells(item) }}</dd>
+        @if (w.conflicts.length > 0) {
+          <dt>Conflicts</dt>
+          <dd class="attempt__warning">{{ plural(w.conflicts.length, 'file') }} with {{ actions.base() }}</dd>
+        }
+      </dl>
+      @if (item?.review?.summary; as summary) {
+        <p class="attempt__note selectable">{{ summary }}</p>
+      }
+      @if (w.status?.message; as message) {
+        <p class="attempt__note selectable">{{ message }}</p>
+      }
+      <div class="attempt__actions">
+        <button type="button" class="button button--small" [disabled]="!actions.canQueue(w)" (click)="actions.queueMerge(w)">Add to merge queue</button>
+        <button type="button" class="button button--small button--primary" [disabled]="!actions.canPick(w)" [title]="actions.pickHint(w)" (click)="actions.pick(w)">
+          Pick this one
+        </button>
+      </div>
+    </section>
+  }
+</div>
+
+@if (missing() > 0) {
+  <p class="task task--empty">{{ plural(missing(), 'attempt') }} of this task {{ missing() === 1 ? 'was' : 'were' }} removed.</p>
+}

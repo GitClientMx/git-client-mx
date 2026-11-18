@@ -69,4 +69,18 @@ describe('MergeQueueStore', () => {
     expect(await store.suggestTestCommand()).toBeNull();
     expect(store.actionError()).toBeNull();
   });
+
+  it('geeft de agent de opdracht en zegt hoe die aankwam; een fout blijft staan', async () => {
+    await open();
+
+    const item = queueItem('one', { feedback: 'Fix the tests.' });
+
+    backend.sendQueueFeedback.mockResolvedValueOnce({ sent: true, terminal: 'terminal-1', prompt: 'Fix the tests.' });
+    expect(await store.sendFeedback(item)).toEqual({ sent: true, terminal: 'terminal-1', prompt: 'Fix the tests.' });
+    expect(backend.sendQueueFeedback).toHaveBeenCalledWith(REPOSITORY.root, item.path);
+
+    backend.sendQueueFeedback.mockRejectedValueOnce(new AppError('no_queue_feedback', 'agent/one'));
+    expect(await store.sendFeedback(item)).toBeNull();
+    expect(store.actionError()?.code).toBe('no_queue_feedback');
+  });
 });

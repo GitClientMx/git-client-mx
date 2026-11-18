@@ -1,6 +1,7 @@
 package services
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -22,7 +23,7 @@ type fakeConsoles struct {
 	err     error
 }
 
-func (f *fakeConsoles) start(dir string, cols, rows int) (PTY, error) {
+func (f *fakeConsoles) start(dir, task string, cols, rows int) (PTY, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
@@ -32,6 +33,7 @@ func (f *fakeConsoles) start(dir string, cols, rows int) (PTY, error) {
 	console := &fakeConsole{
 		pid:    2001 + len(f.started),
 		dir:    dir,
+		task:   task,
 		size:   [2]int{cols, rows},
 		output: make(chan []byte, 16),
 		exit:   make(chan int, 1),
@@ -65,16 +67,21 @@ func (f *fakeConsoles) last(t *testing.T) *fakeConsole {
 // fakeConsole is een nep-pseudoconsole: de test schrijft in output wat "Claude Code" schrijft,
 // en leest in input wat de service hem gaf.
 type fakeConsole struct {
-	pid     int
-	dir     string
+	pid int
+	dir string
+	// task is de opdracht waarmee Claude Code startte; leeg zonder.
+	task    string
 	output  chan []byte
 	exit    chan int
 	closed  chan struct{}
 	stopped func()
 
-	mu        sync.Mutex
-	input     []byte
-	size      [2]int
+	mu    sync.Mutex
+	input []byte
+	size  [2]int
+	// respond geeft wat "Claude Code" schrijft op invoer, zoals de echo van een plak; nil voor
+	// niets.
+	respond   func(input []byte) []byte
 	closeOnce sync.Once
 	exitOnce  sync.Once
 }
@@ -98,8 +105,20 @@ func (c *fakeConsole) Write(b []byte) (int, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.input = append(c.input, b...)
+	if c.respond != nil {
+		if out := c.respond(bytes.Clone(b)); len(out) > 0 {
+			c.output <- out
+		}
+	}
 
 	return len(b), nil
+}
+
+// answer laat "Claude Code" voortaan op invoer antwoorden met respond.
+func (c *fakeConsole) answer(respond func(input []byte) []byte) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.respond = respond
 }
 
 func (c *fakeConsole) PID() int           { return c.pid }

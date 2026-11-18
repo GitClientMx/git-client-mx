@@ -57,6 +57,12 @@ export class OperationStore {
     return this.act((root) => this.backend.merge(root, ref, noFF), `the merge of ${ref}`);
   }
 
+  /** Merget een branch in de huidige branch, altijd met een merge-commit met dit bericht. */
+  mergeWithMessage(ref: string, message: string): Promise<OperationOutcome> {
+
+    return this.act((root) => this.backend.mergeWithMessage(root, ref, message), `the merge of ${ref}`);
+  }
+
   /** Bouwt de huidige branch opnieuw op bovenop een branch, remote branch of tag. */
   rebase(onto: string): Promise<OperationOutcome> {
 

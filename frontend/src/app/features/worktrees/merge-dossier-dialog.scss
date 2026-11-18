@@ -1,0 +1,138 @@
+// Het merge-dossier: een paar korte secties boven het bericht. De dialoog zelf scrollt als het
+// dossier lang wordt (zie .dialog), zodat de knoppen bereikbaar blijven.
+.dossier {
+  &__lines {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    overflow-wrap: anywhere;
+  }
+
+  &__summary {
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+  }
+
+  &__section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  &__heading {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+  }
+
+  &__request {
+    padding-left: var(--space-2);
+    border-left: 2px solid var(--color-border);
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+
+  &__approach {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  &__line,
+  &__finding {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--font-size-sm);
+    overflow-wrap: anywhere;
+
+    &--danger,
+    &--error {
+      color: var(--color-danger);
+    }
+
+    &--warning {
+      color: var(--color-warning);
+    }
+  }
+
+  &__muted {
+    color: var(--color-text-muted);
+  }
+
+  // Een smell (21): wat het is, waar, en het patroon; zoals op de kaart van de wachtrij. Een
+  // bestand binnen een grens (25) staat er net zo: het bestand, de reden en de grens.
+  &__smell,
+  &__boundary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+    padding-left: var(--space-3);
+    font-size: var(--font-size-sm);
+    overflow-wrap: anywhere;
+  }
+
+  &__smell-kind {
+    color: var(--color-warning);
+  }
+
+  // Het vinkje bij de grenzen: in de kleur van de waarschuwing erboven.
+  &__check {
+    color: var(--color-danger);
+    font-size: var(--font-size-sm);
+  }
+
+  &__smell-pattern,
+  &__boundary-pattern {
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg-sunken);
+  }
+
+  &__commits {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 160px;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    font-size: var(--font-size-sm);
+    list-style: none;
+  }
+
+  &__commit {
+    display: flex;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  &__input {
+    font-family: var(--font-mono);
+    font-size: var(--font-size-sm);
+    resize: vertical;
+  }
+
+  &__problem {
+    color: var(--color-warning);
+  }
+
+  &__link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-accent);
+    font: inherit;
+    cursor: pointer;
+    text-decoration: underline;
+  }
+
+  // Claude links, Annuleren en Mergen rechts.
+  &__suggest {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-right: auto;
+  }
+}

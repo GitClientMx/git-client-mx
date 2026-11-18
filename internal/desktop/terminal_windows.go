@@ -3,7 +3,6 @@ package desktop
 import (
 	"math"
 	"os"
-	"os/exec"
 	"time"
 	"unsafe"
 
@@ -18,15 +17,15 @@ import (
 // hij stopt. Nu is het een kind van de app, en keert Wait terug zodra de gebruiker de terminal
 // sluit. De app wacht er niet op om af te sluiten: Claude Code leeft verder als de app dichtgaat.
 //
-// dir komt van git (een worktree) en Claude Code krijgt geen argumenten mee: er gaat niets van
-// de gebruiker of een agent op de commandoregel.
-func OpenTerminal(dir string) (Claude, error) {
-	claude, err := exec.LookPath("claude")
+// dir komt van git (een worktree). task is de eerste prompt van Claude Code (leeg: zonder); die
+// gaat als los argument mee, nooit via een shell (zie resolveClaude).
+func OpenTerminal(dir, task string) (Claude, error) {
+	claude, args, err := claudeCommand(task)
 	if err != nil {
 		return Claude{}, err
 	}
 
-	process, err := startConsole(dir, false, claude)
+	process, err := startConsole(dir, false, claude, args...)
 	if err != nil {
 		return Claude{}, err
 	}

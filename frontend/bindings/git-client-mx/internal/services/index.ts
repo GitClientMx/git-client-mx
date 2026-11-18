@@ -9,6 +9,8 @@ import * as ChangesService from "./changesservice.js";
 import * as CommitService from "./commitservice.js";
 import * as ConflictService from "./conflictservice.js";
 import * as CredentialService from "./credentialservice.js";
+import * as DossierService from "./dossierservice.js";
+import * as ForgeService from "./forgeservice.js";
 import * as HistoryService from "./historyservice.js";
 import * as IdentityService from "./identityservice.js";
 import * as MergeQueue from "./mergequeue.js";
@@ -31,6 +33,8 @@ export {
     CommitService,
     ConflictService,
     CredentialService,
+    DossierService,
+    ForgeService,
     HistoryService,
     IdentityService,
     MergeQueue,
@@ -66,7 +70,11 @@ export {
     ConflictVersion,
     DiffArea,
     DiffLine,
+    DiffStat,
+    DossierCommit,
+    DossierRequest,
     EdgeKind,
+    FeedbackDelivery,
     FileDiff,
     FileEditor,
     FileEditors,
@@ -88,7 +96,9 @@ export {
     Login,
     LoginProblem,
     Logins,
+    MergeDossier,
     MergeQueueList,
+    NewAgents,
     OperationKind,
     OperationState,
     PullOutcome,
@@ -96,6 +106,7 @@ export {
     QueueFinding,
     QueueItem,
     QueueReview,
+    QueueSmell,
     QueueState,
     QueueTest,
     RecentRepository,
@@ -104,6 +115,7 @@ export {
     Repository,
     ResetMode,
     SSHKeys,
+    SmellKind,
     Stash,
     StashFile,
     Status,
@@ -117,6 +129,7 @@ export {
     UndoItem,
     UndoKind,
     UpdateStatus,
+    WorktreeGroup,
     WorktreeInfo,
     WorktreeList,
     WorktreeOverlap,
