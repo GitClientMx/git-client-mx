@@ -11,7 +11,9 @@ const (
 	// niet, dan verschijnt het venster toch, zodat de app nooit onzichtbaar blijft.
 	SplashTimeout = 15 * time.Second
 
-	SplashWidth  = 320
+	// SplashWidth is de breedte van het venster van het splash screen, in pixels.
+	SplashWidth = 320
+	// SplashHeight is de hoogte ervan.
 	SplashHeight = 180
 )
 
