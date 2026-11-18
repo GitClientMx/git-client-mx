@@ -167,7 +167,9 @@ func TestWhoEditsNamesTheBoundary(t *testing.T) {
 	one := w.create("one")
 	withBoundaries(w, settings.AgentBoundary{Pattern: "database/migrations/", Reason: "Migrations run on production"})
 
-	got, err := w.service.WhoEdits(ctx, one, []string{`database\migrations\x.sql`, "a.txt"})
+	// Met het scheidingsteken van het OS, zoals een agent het geeft: op Windows "\". Op Linux is
+	// "\" een gewoon teken in een bestandsnaam, en blijft het staan (zie worktreeFile).
+	got, err := w.service.WhoEdits(ctx, one, []string{filepath.FromSlash("database/migrations/x.sql"), "a.txt"})
 	if err != nil {
 		t.Fatal(err)
 	}
