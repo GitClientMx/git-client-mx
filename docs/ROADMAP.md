@@ -26,6 +26,12 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 18 | Blame met de vraag: waarom een agent een regel schreef | Klaar (18 nov. 2026); meepushen nog niet |
 | 19 | Botsingen tussen agents voorkomen, op ongecommit werk | Klaar (18 nov. 2026) |
 | 20 | Lokale merge-wachtrij voor agents | Klaar (18 nov. 2026) |
+| 21 | Agent-smells in de merge-wachtrij | Idee (18 nov. 2026) |
+| 22 | De wachtrij laat de agent zijn fout herstellen | Idee (18 nov. 2026) |
+| 23 | Best-of-N: één taak, meerdere agents | Idee (18 nov. 2026) |
+| 24 | Merge-dossier per agent-branch | Idee (18 nov. 2026) |
+| 25 | Grenzen voor agents per repository | Idee (18 nov. 2026) |
+| 26 | De forge in de app: CI-status, pull/merge requests en releases, herkend aan de remote | Idee (18 nov. 2026) |
 
 ## Sluit aan op waar je vastloopt
 
@@ -233,3 +239,108 @@ Klaar (18 nov. 2026), met één afwijking van het idee:
 - Mergen is altijd een klik (met een vraag), één voor één: een fast-forward naar precies de
   geteste merge-commit, met Undo. De rest van de rij begint daarna opnieuw tegen de nieuwe basis.
 - In de rij met een knop, of vanzelf als een agent `done` meldt.
+
+## Agents vertrouwen en bijsturen
+
+Suggesties van 18 nov. 2026, na de merge-wachtrij. Ze bouwen op wat er al is en wat andere
+clients niet hebben: de MCP-server (de agent praat met de app), de proef-merge in een losse
+worktree (de app probeert veilig uit) en git notes (de app legt iets bij een commit vast zonder
+de hash te veranderen). Aanrader: eerst 21 en 22, die maken de wachtrij zelf sterker.
+
+### 21. Agent-smells in de merge-wachtrij
+
+Groene tests zeggen weinig als de agent ze groen kreeg door de lat lager te leggen. De wachtrij
+zoekt in de diff van de proef-merge (`base..trial`) naar wat daarop wijst, en zet het als
+bevindingen op de kaart, naast de testuitslag en de review:
+- een overgeslagen of weggehaalde test: `it.skip`, `xit`, `t.Skip`, `markTestSkipped`,
+  `->skip()` van Pest, een verwijderd testbestand of een kleiner aantal testfuncties;
+- onderdrukte meldingen: `@phpstan-ignore`, nieuwe regels in een PHPStan-baseline,
+  `eslint-disable`, `//nolint`, `@ts-ignore`, `# type: ignore`;
+- een versoepelde configuratie: een lager PHPStan-level, regels uit `eslint.config.js` of
+  `.golangci.yml`, uitsluitingen in `phpunit.xml`;
+- bijgewerkte snapshots, en een lege `catch` of `recover`.
+
+Vaste patronen op de toegevoegde regels, dus zonder Claude en zonder tokens; de review van Claude
+kan er een oordeel bij geven. Het houdt de merge niet tegen, maar de vraag bij **Merge** noemt
+ze. Ook voor agents: een nieuwe leestool voor de wachtrij (MCP heeft er nog geen) geeft ze, en
+de `instructions` vragen agents dit niet te doen. Eerste stap: een tabel met patronen per taal in
+`internal/services`, met een test per patroon.
+
+### 22. De wachtrij laat de agent zijn fout herstellen
+
+Nu leest de gebruiker de uitvoer van een gefaalde test en geeft hij die door. Bij een gefaalde
+test, een conflict of een bevinding (ook van 21) komt op de kaart **Send to agent**:
+- Draait de agent in de app (*Start in app*), dan schrijft de app een korte opdracht in zijn
+  terminal: wat er faalde en het eind van de uitvoer. Daarna zet de agent zich met
+  `report_status done` vanzelf weer in de rij.
+- Draait hij elders (eigen terminal, Claude Desktop), dan kopieert de knop de opdracht, en geeft
+  een leestool als `get_queue_feedback` hem hetzelfde.
+
+Later een instelling per repository om dit vanzelf te doen, met een maximum aantal pogingen,
+zodat een agent niet eindeloos rondjes draait. Uitzoeken: hoe de app tekst indient in de TUI van
+Claude Code (Enter, bracketed paste voor meerdere regels).
+
+### 23. Best-of-N: één taak, meerdere agents
+
+Dezelfde opdracht in twee of drie worktrees tegelijk, en dan de beste kiezen. **New agent…**
+krijgt een veld voor de opdracht (Claude Code start ermee) en een aantal pogingen
+(`agent/<naam>-1` tot `-3`). De cockpit zet de pogingen als groep naast elkaar: diffstat,
+testuitslag en review (via de proef-merge van de wachtrij, zonder te mergen), agent-smells (21),
+en hoe lang elke poging duurde en hoeveel testrondes hij nodig had. Kies je er een, dan gaat die door de wachtrij en gaan de andere naar de
+prullenbak, met Undo.
+
+### 24. Merge-dossier per agent-branch
+
+Bij het mergen het hele verhaal van de branch in één paneel: de vragen en aanpak uit
+`refs/notes/agents` (18) voor de commits sinds de basis, wat de agent via `report_status` meldde,
+de testruns, de review en de agent-smells. Daaruit:
+- een merge-commitbericht dat zegt waarom, niet alleen welke branch (met Claude, of als sjabloon
+  zonder);
+- betere release-notes: `release.yml` neemt nu de onderwerpen van de commits. Dat kan pas met de
+  notes erbij als die meegepusht worden, het open punt van 18 (standaard uit, want een vraag kan
+  gevoelig zijn).
+
+### 25. Grenzen voor agents per repository
+
+Paden waar agents niet zonder akkoord aan komen, met een reden: `database/migrations/**`,
+`.forgejo/**`, `composer.lock`, security-code. Een soort CODEOWNERS voor agents, in de
+instellingen van de app en niet in de repository (een agent zou het bestand anders zelf kunnen
+aanpassen, zoals bij het testcommando). De app kan schrijven niet tegenhouden, wel melden en de
+merge bewaken:
+- `who_edits` noemt de grens vooraf, en de `instructions` vragen de agent dan eerst te overleggen;
+- de cockpit markeert een worktree die er toch aan zit;
+- de wachtrij merget pas na een extra bevestiging die de bestanden noemt.
+
+## De forge in de app
+
+### 26. De forge in de app: CI-status, pull/merge requests en releases
+
+**Geen voorkeur voor een forge.** De app kijkt naar de remote van de repository en kiest daarbij
+een adapter: GitHub, GitLab, Forgejo/Gitea (Codeberg), Bitbucket, Azure DevOps. Herkent hij de
+forge niet, dan werkt alles zoals nu; de forge-functies verschijnen alleen waar ze kunnen.
+
+Herkennen:
+- Uit de URL die `git.RemoteURL` al kiest (de upstream van de branch, anders `origin`, anders de
+  enige remote), in elke vorm: `https://host/…`, `ssh://git@host/…` en `git@host:…`.
+- Bekende hosts meteen: `github.com`, `gitlab.com`, `codeberg.org`, `bitbucket.org`,
+  `dev.azure.com`.
+- Een eigen server (`git.bedrijf.nl`) zie je niet aan de naam. Dan vraagt de app het één keer aan
+  de API (GitLab `/api/v4/version`, Forgejo en Gitea `/api/v1/version`, GitHub Enterprise
+  `/api/v3/meta`) en onthoudt het per host; in Instellingen kan de gebruiker het ook zelf kiezen.
+
+Elke adapter levert dezelfde drie dingen; wat een forge niet kan, laat de app weg:
+- **CI-status** bij elke commit en tag in Historie: GitHub-checks, GitLab-pipelines,
+  Forgejo/Gitea Actions, Bitbucket Pipelines, Azure Pipelines. Een voorbeeld waarom: bij `v0.8.0`
+  van deze app slaagde de release terwijl CI op die tag faalde; dat had rood naast de tag gestaan.
+- **Pull of merge request vanuit de cockpit**: een agent-branch pushen en er een PR (bij GitLab
+  een MR, de knop volgt de naam van de forge) van maken, met het merge-dossier (24) als
+  beschrijving. Voor teams die niet lokaal mergen, maar via review op de forge.
+- **Release…**: kiest de volgende versie (patch of minor), toont de release-notes vooraf,
+  waarschuwt als CI op die commit niet groen is, maakt de geannoteerde tag, pusht hem, en volgt CI
+  tot de release er staat.
+
+Aanmelden per host: eerst het token dat de Git Credential Manager al voor die host heeft (via
+`git credential fill`; de GCM kent GitHub, GitLab, Bitbucket en Azure DevOps), zodat de gebruiker
+niets extra hoeft te doen. Bij een SSH-remote is dat er niet; dan een eigen token per host,
+versleuteld met DPAPI zoals de andere sleutels. Uitzoeken: welke rechten die tokens per forge
+hebben, en welke adapter het eerst komt. Het ontwerp gaat van geen enkele forge uit.
