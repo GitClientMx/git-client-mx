@@ -9,7 +9,7 @@ import (
 )
 
 // OpenTerminal kan alleen op Windows (terminal_windows.go).
-func OpenTerminal(string) (Claude, error) {
+func OpenTerminal(string, string) (Claude, error) {
 	return Claude{}, fmt.Errorf("opening a terminal: %w", errors.ErrUnsupported)
 }
 

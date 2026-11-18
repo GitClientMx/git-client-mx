@@ -61,58 +61,36 @@
       <p class="message">Loading…</p>
     } @else {
       <ul class="pick-list">
-        @for (worktree of store.worktrees(); track worktree.path) {
-          <li>
-            <button
-              type="button"
-              class="pick"
-              [class.pick--selected]="worktree.path === store.selected()?.path"
-              [attr.aria-current]="worktree.path === store.selected()?.path ? 'true' : null"
-              [title]="worktree.path"
-              [cdkContextMenuTriggerFor]="worktreeMenu"
-              [cdkContextMenuTriggerData]="{ $implicit: worktree }"
-              (click)="choose(worktree)"
-              (contextmenu)="choose(worktree)"
-            >
-              <span class="worktree__head">
-                <app-icon [name]="worktree.agent ? 'sparkles' : 'worktree'" [size]="14" />
-                <span class="worktree__name">{{ worktree.name }}</span>
-                @if (worktree.main) {
-                  <span class="label">Main</span>
+        @for (row of rows(); track row.group ? 'group:' + row.group.name : row.worktree?.path) {
+          @if (row.group; as group) {
+            <li class="group">
+              <button
+                type="button"
+                class="pick"
+                [class.pick--selected]="group.name === store.selectedGroup()?.name"
+                [attr.aria-current]="group.name === store.selectedGroup()?.name ? 'true' : null"
+                [title]="group.task || group.name"
+                (click)="store.selectGroup(group.name)"
+              >
+                <span class="worktree__head">
+                  <app-icon name="list" [size]="14" />
+                  <span class="worktree__name">{{ group.name }}</span>
+                  <span class="label">{{ plural(group.attempts, 'attempt') }}</span>
+                </span>
+                @if (group.task) {
+                  <span class="worktree__meta">{{ firstLine(group.task) }}</span>
                 }
-                @if (worktree.current) {
-                  <span class="label">This tab</span>
+                <span class="worktree__meta">Compare the attempts side by side</span>
+              </button>
+              <ul class="pick-list group__attempts" [attr.aria-label]="'Attempts of ' + group.name">
+                @for (attempt of row.attempts; track attempt.path) {
+                  <li><ng-container [ngTemplateOutlet]="worktreeRow" [ngTemplateOutletContext]="{ $implicit: attempt }" /></li>
                 }
-                <app-worktree-state class="worktree__state" [worktree]="worktree" />
-              </span>
-              <span class="worktree__meta">
-                <span class="mono">{{ worktree.branch || 'detached HEAD' }}</span>
-                @if (divergence(worktree); as text) {
-                  · {{ text }}
-                }
-                @if (worktree.changed > 0) {
-                  · {{ plural(worktree.changed, 'uncommitted file') }}
-                }
-              </span>
-              @if (worktree.status?.message; as message) {
-                <span class="worktree__message">{{ message }} · {{ ago(worktree.status!.at) }}</span>
-              } @else if (!worktree.prunable) {
-                <span class="worktree__meta">Active {{ ago(worktree.lastActivity) }}</span>
-              }
-              @if (worktree.conflicts.length > 0) {
-                <span class="worktree__warning">Conflicts with {{ store.base() || 'HEAD' }} in {{ plural(worktree.conflicts.length, 'file') }}</span>
-              }
-              @for (overlap of worktree.overlaps; track overlap.path) {
-                <span class="worktree__warning">Conflicts with {{ overlap.name }} in {{ plural(overlap.files.length, 'file') }}</span>
-              }
-              @for (edit of worktree.editing; track edit.path) {
-                <span class="worktree__editing" [title]="edit.files.join(', ')">{{ editing(edit) }}</span>
-              }
-              @if (queue.itemOf(worktree); as item) {
-                <span class="worktree__queue">Merge queue: {{ queueState(item).label }}</span>
-              }
-            </button>
-          </li>
+              </ul>
+            </li>
+          } @else if (row.worktree; as worktree) {
+            <li><ng-container [ngTemplateOutlet]="worktreeRow" [ngTemplateOutletContext]="{ $implicit: worktree }" /></li>
+          }
         }
       </ul>
     }
@@ -120,7 +98,9 @@
 
   <div appSplitter class="splitter" [(size)]="listWidth" [min]="240" [max]="600" aria-label="Width of the worktree list"></div>
 
-  @if (store.selected(); as worktree) {
+  @if (store.selectedGroup(); as group) {
+    <app-attempt-group class="master-detail__details" [group]="group" />
+  } @else if (store.selected(); as worktree) {
     <app-worktree-details class="master-detail__details" [worktree]="worktree" />
   } @else if (store.loaded()) {
     <div class="message">
@@ -132,6 +112,59 @@
     </div>
   }
 </div>
+
+<!-- Eén worktree in de lijst, los of als poging onder zijn opdracht. -->
+<ng-template #worktreeRow let-worktree>
+  <button
+    type="button"
+    class="pick"
+    [class.pick--selected]="worktree.path === store.selected()?.path"
+    [attr.aria-current]="worktree.path === store.selected()?.path ? 'true' : null"
+    [title]="worktree.path"
+    [cdkContextMenuTriggerFor]="worktreeMenu"
+    [cdkContextMenuTriggerData]="{ $implicit: worktree }"
+    (click)="choose(worktree)"
+    (contextmenu)="choose(worktree)"
+  >
+    <span class="worktree__head">
+      <app-icon [name]="worktree.agent ? 'sparkles' : 'worktree'" [size]="14" />
+      <span class="worktree__name">{{ worktree.name }}</span>
+      @if (worktree.main) {
+        <span class="label">Main</span>
+      }
+      @if (worktree.current) {
+        <span class="label">This tab</span>
+      }
+      <app-worktree-state class="worktree__state" [worktree]="worktree" />
+    </span>
+    <span class="worktree__meta">
+      <span class="mono">{{ worktree.branch || 'detached HEAD' }}</span>
+      @if (divergence(worktree); as text) {
+        · {{ text }}
+      }
+      @if (worktree.changed > 0) {
+        · {{ plural(worktree.changed, 'uncommitted file') }}
+      }
+    </span>
+    @if (worktree.status?.message; as message) {
+      <span class="worktree__message">{{ message }} · {{ ago(worktree.status!.at) }}</span>
+    } @else if (!worktree.prunable) {
+      <span class="worktree__meta">Active {{ ago(worktree.lastActivity) }}</span>
+    }
+    @if (worktree.conflicts.length > 0) {
+      <span class="worktree__warning">Conflicts with {{ store.base() || 'HEAD' }} in {{ plural(worktree.conflicts.length, 'file') }}</span>
+    }
+    @for (overlap of worktree.overlaps; track overlap.path) {
+      <span class="worktree__warning">Conflicts with {{ overlap.name }} in {{ plural(overlap.files.length, 'file') }}</span>
+    }
+    @for (edit of worktree.editing; track edit.path) {
+      <span class="worktree__editing" [title]="edit.files.join(', ')">{{ editing(edit) }}</span>
+    }
+    @if (queue.itemOf(worktree); as item) {
+      <span class="worktree__queue">Merge queue: {{ queueState(item).label }}</span>
+    }
+  </button>
+</ng-template>
 
 <!-- Een rechtsklik kiest de worktree eerst: rechts staat dan wat zijn branch veranderde. -->
 <ng-template #worktreeMenu let-worktree>
@@ -157,6 +190,15 @@
       <app-icon name="list" [size]="14" />
       <span>Add to merge queue</span>
     </button>
+    @if (worktree.group) {
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canPick(worktree)" (cdkMenuItemTriggered)="actions.pick(worktree)">
+        <app-icon name="check" [size]="14" />
+        <span>Pick this attempt…</span>
+        @if (actions.pickHint(worktree); as hint) {
+          <span class="menu__hint">{{ hint }}</span>
+        }
+      </button>
+    }
     <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canMerge(worktree)" (cdkMenuItemTriggered)="actions.merge(worktree)">
       <app-icon name="merge" [size]="14" />
       <span>Merge into {{ actions.base() }}…</span>

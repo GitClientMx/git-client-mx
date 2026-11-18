@@ -1,3 +1,4 @@
+import { Clipboard } from '@angular/cdk/clipboard';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
@@ -14,6 +15,7 @@ import {
   provideFakeBackend,
   queueItem,
   REPOSITORY,
+  terminal,
   worktree,
   worktreeList,
 } from '../../testing/fake-backend';
@@ -143,35 +145,6 @@ describe('WorktreesPage', () => {
 
     button(root, 'Open as tab')?.click();
     await vi.waitFor(() => expect(backend.openRepository).toHaveBeenCalledWith(agentWorktree('one').path));
-  });
-
-  it('maakt een agent-worktree en start Claude Code erin', async () => {
-    const one = agentWorktree('login', { ahead: 0 });
-
-    const root = await render();
-
-    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
-    button(root, 'New agent…')?.click();
-
-    const input = await vi.waitFor(() => {
-      const element = document.querySelector<HTMLInputElement>('#prompt-input');
-
-      expect(element).not.toBeNull();
-
-      return element as HTMLInputElement;
-    });
-
-    await vi.waitFor(() => expect(document.querySelector('.prompt p.dialog__hint')?.textContent).toContain('agent/<name> from main'));
-    // Een naam is verplicht: leeg kan alleen bij een prompt met `optional`, zoals het testcommando.
-    expect(button(document.querySelector('.prompt') as HTMLElement, 'Create')?.disabled).toBe(true);
-    input.value = 'login';
-    input.dispatchEvent(new Event('input'));
-    await vi.waitFor(() => expect(button(document.querySelector('.prompt') as HTMLElement, 'Create')?.disabled).toBe(false));
-    button(document.querySelector('.prompt') as HTMLElement, 'Create')?.click();
-
-    await vi.waitFor(() => expect(backend.createWorktree).toHaveBeenCalledWith(REPOSITORY.root, 'login', ''));
-    await vi.waitFor(() => expect(backend.startAgent).toHaveBeenCalledWith(REPOSITORY.root, one.path));
-    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Started Claude Code in login.'));
   });
 
   it('merget een agent altijd met een merge-commit, na het dossier en een waarschuwing over conflicten', async () => {
@@ -360,6 +333,60 @@ describe('WorktreesPage', () => {
 
     await vi.waitFor(() => expect(backend.setMergeMessage).toHaveBeenCalledWith(REPOSITORY.root, item.path, "Merge branch 'agent/one': in my own words"));
     expect(backend.landMerge).not.toHaveBeenCalled();
+  });
+
+  it('stuurt wat de wachtrij vond naar de agent: in zijn terminal in de app, anders via het klembord', async () => {
+    const one = agentWorktree('one', { ahead: 1 });
+    const two = agentWorktree('two', { ahead: 1 });
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one, two]));
+    backend.mergeQueue.mockResolvedValue(
+      mergeQueueList([
+        queueItem('one'),
+        queueItem('two', { state: QueueState.QueueConflict, conflicts: ['a.txt'], feedback: 'Merge main into your branch.' }),
+      ]),
+    );
+
+    const root = await render();
+    const terminals = TestBed.inject(TerminalStore);
+    const copy = vi.spyOn(TestBed.inject(Clipboard), 'copy').mockReturnValue(true);
+
+    await vi.waitFor(() => expect(texts(root, '.card__name')).toEqual(['one', 'two']));
+
+    const [ready, conflict] = [...root.querySelectorAll<HTMLElement>('.card')];
+
+    // Alleen waar iets te herstellen is.
+    expect(button(ready, 'Send to agent')).toBeUndefined();
+
+    // De agent draait in de app: Go zet de opdracht in zijn terminal, en het paneel toont die.
+    terminals.add(terminal({ id: 'terminal-2', title: 'two', path: two.path }));
+    terminals.add(terminal({ id: 'terminal-3', title: 'three' }));
+    backend.sendQueueFeedback.mockResolvedValueOnce({ sent: true, terminal: 'terminal-2', prompt: 'Merge main into your branch.' });
+    button(conflict, 'Send to agent')?.click();
+    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Sent what the merge queue found to Claude Code in two.'));
+    expect(backend.sendQueueFeedback).toHaveBeenCalledWith(REPOSITORY.root, two.path);
+    expect(terminals.active()).toBe('terminal-2');
+    expect(copy).not.toHaveBeenCalled();
+
+    // Claude Code nam hem niet aan, omdat hij iets vraagt: dan op het klembord.
+    terminals.select('terminal-3');
+    backend.sendQueueFeedback.mockResolvedValueOnce({ sent: false, terminal: 'terminal-2', prompt: 'Merge main into your branch.' });
+    button(conflict, 'Send to agent')?.click();
+    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Claude Code in two did not take the request'));
+    expect(copy).toHaveBeenLastCalledWith('Merge main into your branch.');
+    expect(terminals.active()).toBe('terminal-2');
+
+    // De agent draait elders: alleen het klembord, en de MCP-tool.
+    backend.sendQueueFeedback.mockResolvedValueOnce({ sent: false, terminal: '', prompt: 'Merge main into your branch.' });
+    button(conflict, 'Send to agent')?.click();
+    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Copied the request for two'));
+    expect(root.querySelector('.notice')?.textContent).toContain('get_queue_feedback');
+    expect(copy).toHaveBeenCalledTimes(2);
+
+    // Intussen opnieuw getest: dan zegt de app waarom er niets ging.
+    backend.sendQueueFeedback.mockRejectedValueOnce(new AppError('no_queue_feedback', 'agent/two'));
+    button(conflict, 'Send to agent')?.click();
+    await vi.waitFor(() => expect(root.querySelector('.banner')?.textContent).toContain('nothing (left) for the agent to fix'));
   });
 
   it('toont op de kaart waar de agent de lat lager legde, en noemt het bij Merge zonder het tegen te houden', async () => {

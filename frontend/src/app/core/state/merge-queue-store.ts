@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, MergeQueueList, QueueItem, TestSuggestion, WorktreeInfo } from '../wails/backend';
+import { Backend, FeedbackDelivery, MergeQueueList, QueueItem, TestSuggestion, WorktreeInfo } from '../wails/backend';
 import { ActionState } from './action-state';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
@@ -152,6 +152,24 @@ export class MergeQueueStore {
   retry(item: QueueItem): Promise<boolean> {
 
     return this.act((root) => this.backend.retryMerge(root, item.path));
+  }
+
+  /**
+   * Geeft de agent de opdracht om te herstellen wat de wachtrij vond (`SendFeedback` in Go): in
+   * zijn terminal in de app als hij daar draait. `null` als het niet lukte, met de fout in
+   * `actionError`.
+   */
+  async sendFeedback(item: QueueItem): Promise<FeedbackDelivery | null> {
+
+    const root = this.root();
+
+    if (root === null || this.action.busy()) {
+      return null;
+    }
+
+    const result = await this.action.run(() => this.backend.sendQueueFeedback(root, item.path));
+
+    return result.ok ? result.value : null;
   }
 
   /** Merget de geteste proef-merge in de basis. */

@@ -157,6 +157,64 @@ func (r *Runner) RangeFiles(ctx context.Context, root, base, head string) ([]Com
 	return parseNameStatus(out)
 }
 
+// DiffStat telt wat een branch veranderde: bestanden, en toegevoegde en verwijderde regels.
+type DiffStat struct {
+	Files   int `json:"files"`
+	Added   int `json:"added"`
+	Deleted int `json:"deleted"`
+}
+
+// RangeStat telt wat head veranderde sinds het afsplitspunt met base, dezelfde bestanden als
+// RangeFiles. Een binair bestand telt als bestand, zonder regels; een hernoeming als één bestand.
+func (r *Runner) RangeStat(ctx context.Context, root, base, head string) (DiffStat, error) {
+	from, err := r.MergeBase(ctx, root, base, head)
+	if err != nil {
+		return DiffStat{}, err
+	}
+
+	out, err := r.Read(ctx, root, "diff-tree", "-r", "-z", "--numstat", "--find-renames", "--no-commit-id", "--end-of-options", from, head)
+	if err != nil {
+		return DiffStat{}, err
+	}
+
+	return parseNumstat(out)
+}
+
+// parseNumstat leest de uitvoer van --numstat -z: per bestand "toegevoegd<TAB>verwijderd<TAB>pad",
+// of bij een hernoeming "toegevoegd<TAB>verwijderd<TAB>" met daarna het oude en het nieuwe pad. Een
+// binair bestand heeft "-" in plaats van getallen.
+func parseNumstat(out []byte) (DiffStat, error) {
+	var stat DiffStat
+
+	fields := strings.Split(string(out), "\x00")
+	for i := 0; i < len(fields); i++ {
+		if fields[i] == "" {
+			continue
+		}
+		parts := strings.SplitN(fields[i], "\t", 3)
+		if len(parts) != 3 {
+			return DiffStat{}, fmt.Errorf("git: unexpected numstat entry %q", fields[i])
+		}
+		if parts[2] == "" {
+			i += 2
+		}
+		stat.Files++
+		if parts[0] == "-" {
+			continue
+		}
+
+		added, errAdded := strconv.Atoi(parts[0])
+		deleted, errDeleted := strconv.Atoi(parts[1])
+		if errAdded != nil || errDeleted != nil {
+			return DiffStat{}, fmt.Errorf("git: unexpected numstat entry %q", fields[i])
+		}
+		stat.Added += added
+		stat.Deleted += deleted
+	}
+
+	return stat, nil
+}
+
 // RangeDiff geeft de diff van één bestand tussen het afsplitspunt van head en base, en head.
 func (r *Runner) RangeDiff(ctx context.Context, root, base, head, path, origPath string, opts DiffOptions) (FileDiff, error) {
 	from, err := r.MergeBase(ctx, root, base, head)

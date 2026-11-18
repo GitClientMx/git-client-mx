@@ -94,6 +94,18 @@
               Merge into {{ queue.base() }}
             </button>
           }
+          @if (item.feedback !== '') {
+            <button
+              type="button"
+              class="button button--small"
+              title="Tell the agent what to fix: in its terminal in this app, or copied for its own session"
+              [disabled]="queue.busy()"
+              (click)="actions.sendToAgent(item)"
+            >
+              <app-icon name="send" [size]="14" />
+              Send to agent
+            </button>
+          }
           @if (item.state === states.QueueConflict || item.state === states.QueueFailed) {
             <button type="button" class="button button--small" [disabled]="queue.busy()" (click)="queue.retry(item)">
               <app-icon name="refresh" [size]="14" />

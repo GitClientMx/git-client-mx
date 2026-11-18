@@ -224,10 +224,11 @@ func (s *DossierService) collect(ctx context.Context, root string, dossier *Merg
 		dossier.Requests = addRequests(dossier.Requests, commit.Hash, parseIntents(note))
 	}
 
-	dossier.Files, dossier.Insertions, dossier.Deletions, err = runner.RangeStat(ctx, root, dossier.BaseCommit, dossier.Head)
+	stat, err := runner.RangeStat(ctx, root, dossier.BaseCommit, dossier.Head)
 	if err != nil {
 		return toError(err)
 	}
+	dossier.Files, dossier.Insertions, dossier.Deletions = stat.Files, stat.Added, stat.Deleted
 
 	if s.statuses != nil {
 		if status, ok := s.statuses.get(dossier.Path); ok {
