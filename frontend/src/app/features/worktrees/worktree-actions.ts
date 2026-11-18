@@ -136,15 +136,10 @@ export class WorktreeActions {
    */
   async land(item: QueueItem): Promise<void> {
 
-    const base = this.base();
+    // Of er getest is, staat in het dossier; hier alleen wat er gebeurt.
     const lines = [
-      `The trial merge of ${item.branch} is added to ${base} exactly as it was tested: a merge commit, so History shows what came from this worktree.`,
+      `The trial merge of ${item.branch} is added to ${this.base()} exactly as it was tested: a merge commit, so History shows what came from this worktree.`,
     ];
-
-    if (item.test === null) {
-      lines.push('There is no test command for this repository, so only the merge itself was checked.');
-    }
-
     const choice = await this.confirmDossier(item.path, item.branch, lines, true);
 
     if (choice?.action === 'retest') {

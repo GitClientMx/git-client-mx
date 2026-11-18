@@ -29,7 +29,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 21 | Agent-smells in de merge-wachtrij | Idee (18 nov. 2026) |
 | 22 | De wachtrij laat de agent zijn fout herstellen | Idee (18 nov. 2026) |
 | 23 | Best-of-N: één taak, meerdere agents | Idee (18 nov. 2026) |
-| 24 | Merge-dossier per agent-branch | Idee (18 nov. 2026) |
+| 24 | Merge-dossier per agent-branch | Klaar (18 nov. 2026); agent-smells (21) erbij zodra 21 in main zit, release-notes later |
 | 25 | Grenzen voor agents per repository | Idee (18 nov. 2026) |
 | 26 | De forge in de app: CI-status, pull/merge requests en releases, herkend aan de remote | Idee (18 nov. 2026) |
 
@@ -299,6 +299,51 @@ de testruns, de review en de agent-smells. Daaruit:
 - betere release-notes: `release.yml` neemt nu de onderwerpen van de commits. Dat kan pas met de
   notes erbij als die meegepusht worden, het open punt van 18 (standaard uit, want een vraag kan
   gevoelig zijn).
+
+Klaar (18 nov. 2026):
+- `DossierService.Dossier` (`internal/services/merge_dossier.go`) verzamelt voor de commits
+  `base..head` (zonder merges, de oudste eerst) de notes uit `refs/notes/agents`, gegroepeerd per
+  vraag met de aanpak van alle commits eronder; de laatste melding van `report_status`; de diffstat;
+  en uit de wachtrij het item met de testuitslag en de review. Staat de branch in de rij met een
+  proef-merge, dan loopt het dossier over wat getest is (`item.Base..item.Head`).
+- Een eigen dialoog in de cockpit (`merge-dossier-dialog.ts`) toont het vóór de bevestiging, bij
+  **Merge into …** en bij **Merge into …** op een wachtrijkaart. `worktree-actions.ts` en de kaart
+  veranderden daarvoor maar een paar regels, omdat 22 en 25 er ook aan werken.
+- Het merge-commitbericht: zonder API-sleutel een sjabloon (`Merge branch 'agent/x': <eerste vraag>`,
+  daaronder de vragen met aanpak, de melding en de commits); met een sleutel schrijft Claude het uit
+  het dossier (`internal/assistant/merge_message.go`, Haiku, één aanroep, zonder de diff). Bij
+  *Merge into …* staat het in de dialoog om aan te passen; de merge gebruikt het met
+  `OperationService.MergeWithMessage`.
+- **Waar het bericht van de wachtrij gemaakt wordt: bij de proef-merge.** `Land` doet een
+  fast-forward naar precies de geteste commit, en het bericht hoort bij die commit: een ander
+  bericht is een andere hash. Dus maakt `prepare` het bericht vóór de tests (`trialMerge`), en zit
+  het in wat getest wordt. Claude komt pas aan de beurt als de merge schoon is: bij een conflict
+  valt er niets te landen. Past de gebruiker het bericht aan, dan maakt de wachtrij een nieuwe
+  proef-merge met dat bericht (`MergeQueue.SetMessage`) en test hij opnieuw; de dialoog zegt dat
+  (**Retest with this message**). Bewust niet: dezelfde tree met een nieuw bericht laten landen
+  zonder opnieuw te testen. De inhoud zou gelijk zijn, maar wat landt is dan niet meer de commit die
+  getest is, en de belofte van de wachtrij is juist die hash.
+- Tests: `merge_dossier_test.go` (het dossier verzamelen, het sjabloon, de notes lezen, de gelande
+  hash gelijk aan de geteste ook na een ander bericht, geen Claude bij een conflict, terugval op het
+  sjabloon), `range_test.go` en `merge_message_test.go`; Vitest in `merge-dossier-dialog.spec.ts` en
+  `worktrees-page.spec.ts`.
+
+Nog open:
+- **Agent-smells (21)**: het dossier neemt het hele `QueueItem` over, dus de bevindingen van 21
+  staan erin zodra 21 ze aan het item toevoegt. Dan nog een sectie in de dialoog, en een regel in het
+  sjabloon en de invoer van Claude.
+- **Release-notes** (alleen beschreven, niet gebouwd). Het bericht van een merge zegt nu waarom, en
+  dat bericht wordt gewoon meegepusht. `release.yml` kan dus al zonder notes beter: in plaats van
+  `git log --no-merges --format='- %s'` de merges op de eerste ouder sinds de vorige tag
+  (`git log --merges --first-parent --format=…`), per merge het onderwerp zonder `Merge branch 'x': `
+  en eventueel de eerste alinea eronder; gewone commits zonder merge erboven blijven zoals nu. De
+  vragen per commit uit `refs/notes/agents` kunnen er pas bij als notes meegepusht worden (het open
+  punt van 18, standaard uit): dan haalt de workflow ze op met
+  `git fetch origin refs/notes/agents:refs/notes/agents` en zet hij ze onder de merge waar hun
+  commits in zitten. Het verschil in privacy: het merge-bericht ziet en bewerkt de gebruiker vóór
+  de merge, een note niet. Met de forge (26) kan **Release…** dezelfde notes vooraf tonen.
+- Een leestool voor agents (zoals `get_merge_dossier`) is niet gebouwd; `get_commit` en
+  `list_worktrees` geven de losse delen al.
 
 ### 25. Grenzen voor agents per repository
 

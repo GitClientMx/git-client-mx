@@ -187,7 +187,8 @@ weergave kan het volgende:
   Desktop registreert die links pas als hij een keer gestart is.
 - **Add to merge queue**: zie de merge-wachtrij hieronder.
 - **Merge into main…**: altijd met een merge-commit, zodat History laat zien wat van welke agent
-  kwam. Bij een conflict ga je naar Changes, zoals bij elke merge.
+  kwam. Eerst toont de app het merge-dossier (zie hieronder), met het bericht om aan te passen. Bij
+  een conflict ga je naar Changes, zoals bij elke merge.
 - **Remove…**: de worktree weghalen, en desgewenst zijn branch (terug te halen met Undo). Werk dat
   nog niet gecommit is, gaat naar de prullenbak. Een worktree waar een agent in draait, blijft staan.
 - **New agent…**: een worktree `.claude/worktrees/<naam>` op een nieuwe branch `agent/<naam>`,
@@ -219,11 +220,34 @@ zonder main, de branch of de werkmap van de agent aan te raken. Daarop:
   tegen.
 
 Een kaart zegt *Waiting*, *Testing…*, *Ready to merge*, *Conflicts* of *Failed*, met de uitvoer van
-de tests op verzoek. **Merge into main** op een kaart die klaar is, vraagt het eerst, en zet dan
-precies de geteste commit in main (een fast-forward naar de proef-merge), met Undo. Mergen doet de
-app nooit zelf. Verschuift main of de branch van de agent, dan begint een kaart opnieuw; na een merge
-geldt dat voor de hele rij. **Retry** na een gerepareerde test, **Remove** haalt een branch uit de rij
-en stopt zijn test.
+de tests op verzoek. **Merge into main** op een kaart die klaar is, toont eerst het merge-dossier, en
+zet dan precies de geteste commit in main (een fast-forward naar de proef-merge), met Undo. Mergen
+doet de app nooit zelf. Verschuift main of de branch van de agent, dan begint een kaart opnieuw; na
+een merge geldt dat voor de hele rij. **Retry** na een gerepareerde test, **Remove** haalt een branch
+uit de rij en stopt zijn test.
+
+### Merge-dossier
+
+Vóór elke merge van een agent-branch, bij *Merge into main…* en bij *Merge into main* op een kaart,
+toont de app het verhaal van de branch in één paneel:
+
+- **Why**: de vragen en de aanpak uit `refs/notes/agents` (`record_intent`) bij de commits sinds
+  main, elke vraag één keer, met de aanpak van alle commits eronder;
+- **Agent reported**: de laatste melding van `report_status`;
+- **Merge queue**: de testuitslag en de review van Claude, als de branch in de rij staat;
+- **Commits** sinds main (zonder merges), en hoeveel bestanden en regels de merge binnenbrengt.
+
+Daaronder staat het **merge-commitbericht**, dat zegt waarom, niet alleen welke branch. Zonder
+API-sleutel is het een sjabloon uit het dossier: `Merge branch 'agent/x': <de eerste vraag>`, met de
+vragen, de melding en de commits eronder. Met een API-sleutel schrijft Claude het (Haiku, één
+aanroep); de vragen, de melding, de onderwerpen en de bestandsnamen gaan daarvoor naar Anthropic, de
+diff niet. Je past het bericht aan voor je merget.
+
+In de wachtrij werkt dat anders, omdat de hash moet blijven wat getest is. Het bericht zit al in de
+proef-merge: de wachtrij maakt het vóór de tests, met Claude als de merge schoon is en er een
+API-sleutel is, anders met het sjabloon. Een ander bericht is een andere commit. Pas je het aan, dan
+wordt de knop **Retest with this message**: de wachtrij maakt een nieuwe proef-merge met jouw bericht
+en test opnieuw, en daarna merge je die. **Use the suggested message** gaat terug naar het voorstel.
 
 Wil je dat agents hun status melden, zet dan het MCP-endpoint aan (zie hierboven) en zet in de
 `CLAUDE.md` van het project bijvoorbeeld:
