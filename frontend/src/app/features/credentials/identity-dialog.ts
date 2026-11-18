@@ -1,12 +1,12 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
-import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, IdentityScope } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { validEmail } from './credential-text';
 import { inputValue } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { ActionState } from '../../core/state/action-state';
 
 /** Wat de dialoog voor naam en e-mailadres nodig heeft. */
 export interface IdentityDialogData {
@@ -83,8 +83,9 @@ export class IdentityDialog {
   protected readonly name = signal(this.data.name);
   protected readonly email = signal(this.data.email);
   protected readonly onlyHere = signal(false);
-  protected readonly busy = signal(false);
-  protected readonly error = signal<AppError | null>(null);
+  private readonly action = new ActionState();
+  protected readonly busy = this.action.busy;
+  protected readonly error = this.action.error;
 
   protected readonly valid = computed(() => this.name().trim() !== '' && validEmail(this.email()));
   protected readonly errorMessage = errorText(this.error, true);
@@ -101,16 +102,10 @@ export class IdentityDialog {
 
     const scope = this.onlyHere() ? IdentityScope.IdentityLocal : IdentityScope.IdentityGlobal;
 
-    this.busy.set(true);
-    this.error.set(null);
+    const result = await this.action.run(() => this.backend.setIdentity(this.data.root, scope, this.name().trim(), this.email().trim()));
 
-    try {
-      await this.backend.setIdentity(this.data.root, scope, this.name().trim(), this.email().trim());
+    if (result.ok) {
       this.ref.close(true);
-    } catch (error) {
-      this.error.set(toAppError(error));
-    } finally {
-      this.busy.set(false);
     }
   }
 }
