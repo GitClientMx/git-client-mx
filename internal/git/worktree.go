@@ -220,6 +220,18 @@ func (r *Runner) AddWorktree(ctx context.Context, root, path, branch, base strin
 	return err
 }
 
+// HasIgnored zegt of de werkmap op root bestanden heeft die git negeert (zoals .env of
+// node_modules). `git worktree remove` gooit die zonder waarschuwing weg, en ze staan niet in
+// Status.
+func (r *Runner) HasIgnored(ctx context.Context, root string) (bool, error) {
+	out, err := r.Read(ctx, root, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "--no-empty-directory", "-z")
+	if err != nil {
+		return false, err
+	}
+
+	return len(out) > 0, nil
+}
+
 // RemoveWorktree haalt een schone gekoppelde werkmap weg. Met wijzigingen of een lock weigert git.
 func (r *Runner) RemoveWorktree(ctx context.Context, root, path string) error {
 	_, err := r.Run(ctx, root, "worktree", "remove", "--", path)

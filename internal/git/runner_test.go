@@ -73,6 +73,9 @@ func TestRunHonoursCancellation(t *testing.T) {
 }
 
 func TestBaseArgs(t *testing.T) {
+	if got := baseArgs(false); !slices.Contains(got, "core.fsmonitor=false") {
+		t.Errorf("baseArgs(false) = %v: mist core.fsmonitor=false", got)
+	}
 	if got := baseArgs(false); slices.Contains(got, "--no-optional-locks") {
 		t.Errorf("baseArgs(false) = %v: hoort geen --no-optional-locks te bevatten", got)
 	}

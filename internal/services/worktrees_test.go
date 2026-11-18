@@ -151,7 +151,7 @@ func TestCreateValidatesNameAndBase(t *testing.T) {
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 
-	for _, name := range []string{"", "../x", "a b", "-x", "a/b", "é"} {
+	for _, name := range []string{"", "../x", "a b", "-x", "a/b", "é", "NUL", "con", "Com1", "lpt9"} {
 		_, err := w.service.Create(ctx, w.root, name, "")
 		assertCode(t, err, CodeInvalidWorktreeName)
 	}
@@ -335,6 +335,33 @@ func TestRemoveWorktree(t *testing.T) {
 	}
 }
 
+func TestRemoveWorktreeWithIgnoredFilesGoesToTheTrash(t *testing.T) {
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+	one := w.create("one")
+
+	if err := os.WriteFile(filepath.Join(w.root, ".gitignore"), []byte(".env\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w.git("add", ".gitignore")
+	w.git("commit", "-q", "-m", "ignore")
+	w.git("-C", one, "merge", "-q", "main")
+
+	// Schoon voor git, maar met een genegeerd bestand: zonder prullenbak zou het verloren gaan.
+	if err := os.WriteFile(filepath.Join(one, ".env"), []byte("SECRET=1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.service.Remove(ctx, w.root, one, WorktreeRemoval{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.trashed) != 1 || !samePath(w.trashed[0], one) {
+		t.Errorf("prullenbak = %v", w.trashed)
+	}
+	if list := w.list(); len(list.Worktrees) != 1 {
+		t.Errorf("Worktrees na Remove = %+v", list.Worktrees)
+	}
+}
+
 func TestRemoveCleanWorktreeKeepsAnUnmergedBranch(t *testing.T) {
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
@@ -485,4 +512,28 @@ func TestValidAgentStatus(t *testing.T) {
 			t.Errorf("validAgentStatus(%q, %q) = %v", c.state, cutText(c.message, 20), err)
 		}
 	}
+}
+
+func TestInsideRealPathRejectsEscapingFolder(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+
+	// Bestaat de map nog niet, dan is er niets aan de hand.
+	if err := insideRealPath(root, filepath.Join(root, "nieuw")); err != nil {
+		t.Errorf("ontbrekende map: %v", err)
+	}
+
+	inner := filepath.Join(root, "inner")
+	if err := os.Mkdir(inner, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := insideRealPath(root, inner); err != nil {
+		t.Errorf("gewone map: %v", err)
+	}
+
+	link := filepath.Join(root, "link")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Skipf("symlinks niet beschikbaar: %v", err)
+	}
+	assertCode(t, insideRealPath(root, link), CodeInvalidArgument)
 }
