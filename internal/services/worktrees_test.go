@@ -1,0 +1,488 @@
+package services
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+// worktreeEnv is een open repository met een WorktreeService erop, met een nep-prullenbak en een
+// nep-terminal: een test opent nooit echt Claude Code.
+type worktreeEnv struct {
+	*env
+	service   *WorktreeService
+	statuses  *AgentStatuses
+	notifier  *fakeNotifier
+	trashed   []string
+	launched  []string
+	launchErr error
+}
+
+func newWorktreeEnv(t *testing.T) *worktreeEnv {
+	t.Helper()
+
+	e := openRepo(t)
+	e.commit("a.txt", "a\n")
+
+	w := &worktreeEnv{env: e, notifier: &fakeNotifier{}}
+	w.statuses = NewAgentStatuses(w.notifier)
+	w.service = NewWorktreeService(e.workspace, w.trash, w.launch, w.statuses)
+
+	return w
+}
+
+func (w *worktreeEnv) trash(paths []string) error {
+	for _, path := range paths {
+		if err := os.RemoveAll(path); err != nil {
+			return err
+		}
+	}
+	w.trashed = append(w.trashed, paths...)
+
+	return nil
+}
+
+func (w *worktreeEnv) launch(dir string) error {
+	w.launched = append(w.launched, dir)
+
+	return w.launchErr
+}
+
+// create maakt een agent-worktree via de service en geeft het pad.
+func (w *worktreeEnv) create(name string) string {
+	w.t.Helper()
+
+	path, err := w.service.Create(context.Background(), w.root, name, "")
+	if err != nil {
+		w.t.Fatalf("Create(%s): %v", name, err)
+	}
+
+	return path
+}
+
+// commitIn maakt een commit in de werkmap dir.
+func (w *worktreeEnv) commitIn(dir, file, content string) {
+	w.t.Helper()
+
+	if err := os.WriteFile(filepath.Join(dir, file), []byte(content), 0o600); err != nil {
+		w.t.Fatal(err)
+	}
+	runIn(w.t, dir, "add", "--", file)
+	runIn(w.t, dir, "commit", "--quiet", "-m", "commit "+file)
+}
+
+func (w *worktreeEnv) list() WorktreeList {
+	w.t.Helper()
+
+	list, err := w.service.List(context.Background(), w.root)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+
+	return list
+}
+
+func findWorktree(t *testing.T, list WorktreeList, name string) WorktreeInfo {
+	t.Helper()
+
+	for _, info := range list.Worktrees {
+		if info.Name == name {
+			return info
+		}
+	}
+	t.Fatalf("geen worktree %s in %+v", name, list.Worktrees)
+
+	return WorktreeInfo{}
+}
+
+func TestCreateMakesAnAgentWorktree(t *testing.T) {
+	w := newWorktreeEnv(t)
+	path := w.create("one")
+
+	if !samePath(path, filepath.Join(w.root, ".claude", "worktrees", "one")) {
+		t.Errorf("pad = %s", path)
+	}
+
+	list := w.list()
+	one := findWorktree(t, list, "one")
+	if one.Branch != "agent/one" || !one.Agent || one.Main || one.Current || one.Ahead != 0 || one.Behind != 0 {
+		t.Errorf("one = %+v", one)
+	}
+	if main := list.Worktrees[0]; !main.Main || !main.Current || main.Agent || list.Base != "main" {
+		t.Errorf("hoofdwerkmap = %+v, basis %q", main, list.Base)
+	}
+
+	// De nieuwe map staat niet als niet-gevolgd in de hoofdwerkmap.
+	status, err := w.changes.Status(context.Background(), w.root)
+	if err != nil || len(status.Files) != 0 {
+		t.Errorf("status van de hoofdwerkmap = %+v, %v", status.Files, err)
+	}
+}
+
+func TestListExcludesTheAgentFolderOfClaudeCode(t *testing.T) {
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+
+	// Zoals Claude Code het doet: met git zelf, niet via Create.
+	w.git("worktree", "add", "--quiet", "-b", "worktree-agent-x", filepath.Join(w.root, ".claude", "worktrees", "agent-x"))
+
+	status, err := w.changes.Status(ctx, w.root)
+	if err != nil || len(status.Files) != 1 {
+		t.Fatalf("status voor List = %+v, %v", status.Files, err)
+	}
+
+	if got := findWorktree(t, w.list(), "agent-x"); !got.Agent {
+		t.Errorf("agent-x = %+v, want een agent", got)
+	}
+
+	status, err = w.changes.Status(ctx, w.root)
+	if err != nil || len(status.Files) != 0 {
+		t.Errorf("status na List = %+v, %v", status.Files, err)
+	}
+}
+
+func TestCreateValidatesNameAndBase(t *testing.T) {
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+
+	for _, name := range []string{"", "../x", "a b", "-x", "a/b", "é"} {
+		_, err := w.service.Create(ctx, w.root, name, "")
+		assertCode(t, err, CodeInvalidWorktreeName)
+	}
+
+	w.create("one")
+	_, err := w.service.Create(ctx, w.root, "one", "")
+	assertCode(t, err, CodeWorktreeExists)
+
+	_, err = w.service.Create(ctx, w.root, "two", "bestaat-niet")
+	assertCode(t, err, CodeInvalidArgument)
+
+	// Op een andere lokale branch.
+	w.git("branch", "feature")
+	if _, err := w.service.Create(ctx, w.root, "two", "feature"); err != nil {
+		t.Errorf("Create op feature: %v", err)
+	}
+}
+
+func TestListComparesWorktreesWithTheBase(t *testing.T) {
+	w := newWorktreeEnv(t)
+	one := w.create("one")
+
+	// main en one veranderen a.txt allebei: conflict bij mergen.
+	w.commit("a.txt", "main\n")
+	w.commitIn(one, "a.txt", "one\n")
+	w.commitIn(one, "b.txt", "b\n")
+
+	// two begint na de commit op main en verandert a.txt anders dan one: geen conflict met main,
+	// wel met one.
+	two := w.create("two")
+	w.commitIn(two, "a.txt", "two\n")
+	if err := os.WriteFile(filepath.Join(two, "nieuw.txt"), []byte("x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	list := w.list()
+	if len(list.Worktrees) != 3 {
+		t.Fatalf("Worktrees = %+v", list.Worktrees)
+	}
+
+	gotOne := findWorktree(t, list, "one")
+	if gotOne.Ahead != 2 || gotOne.Behind != 1 || !reflect.DeepEqual(gotOne.Conflicts, []string{"a.txt"}) || gotOne.Subject != "commit b.txt" {
+		t.Errorf("one = %+v", gotOne)
+	}
+	if len(gotOne.Overlaps) != 1 || gotOne.Overlaps[0].Name != "two" || !reflect.DeepEqual(gotOne.Overlaps[0].Files, []string{"a.txt"}) {
+		t.Errorf("overlap van one = %+v", gotOne.Overlaps)
+	}
+
+	gotTwo := findWorktree(t, list, "two")
+	if gotTwo.Ahead != 1 || gotTwo.Behind != 0 || len(gotTwo.Conflicts) != 0 || gotTwo.Changed != 1 {
+		t.Errorf("two = %+v", gotTwo)
+	}
+	if len(gotTwo.Overlaps) != 1 || gotTwo.Overlaps[0].Name != "one" {
+		t.Errorf("overlap van two = %+v", gotTwo.Overlaps)
+	}
+	if gotTwo.LastActivity.Before(gotTwo.CommitTime) {
+		t.Errorf("LastActivity %v ligt voor de commit %v", gotTwo.LastActivity, gotTwo.CommitTime)
+	}
+
+	// De uitkomst van merge-tree wordt onthouden.
+	if len(w.service.conflicts) != 2 {
+		t.Errorf("onthouden conflicten = %d, want 2", len(w.service.conflicts))
+	}
+}
+
+func TestOverlapsOnlyCountFilesBothAgentsChanged(t *testing.T) {
+	w := newWorktreeEnv(t)
+	one := w.create("one")
+
+	w.commit("a.txt", "main\n")
+	w.commitIn(one, "a.txt", "one\n")
+
+	// three begint na de commit op main en verandert alleen een eigen bestand. Samen met one zou
+	// a.txt conflicteren, maar dat komt door main: dat staat al bij de conflicten van one.
+	three := w.create("three")
+	w.commitIn(three, "c.txt", "c\n")
+
+	list := w.list()
+	if got := findWorktree(t, list, "three"); len(got.Overlaps) != 0 || len(got.Conflicts) != 0 {
+		t.Errorf("three = %+v", got)
+	}
+	if got := findWorktree(t, list, "one"); len(got.Overlaps) != 0 || !reflect.DeepEqual(got.Conflicts, []string{"a.txt"}) {
+		t.Errorf("one = %+v", got)
+	}
+}
+
+func TestWorktreeFilesAndDiff(t *testing.T) {
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+	one := w.create("one")
+	w.commit("c.txt", "main\n")
+	w.commitIn(one, "a.txt", "one\n")
+	w.commitIn(one, "b.txt", "b\n")
+
+	files, err := w.service.Files(ctx, w.root, one)
+	want := []CommitFile{{Path: "a.txt", Change: "modified"}, {Path: "b.txt", Change: "added"}}
+	if err != nil || !reflect.DeepEqual(files, want) {
+		t.Errorf("Files = %+v, %v", files, err)
+	}
+
+	diff, err := w.service.Diff(ctx, w.root, one, "a.txt", "", false)
+	if err != nil || len(diff.Hunks) != 1 {
+		t.Fatalf("Diff = %+v, %v", diff, err)
+	}
+
+	_, err = w.service.Diff(ctx, w.root, one, "../buiten.txt", "", false)
+	assertCode(t, err, CodeInvalidArgument)
+}
+
+func TestWorktreeServiceRefusesUnknownPaths(t *testing.T) {
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+
+	for _, path := range []string{"", "relatief", filepath.Join(t.TempDir(), "elders")} {
+		_, err := w.service.Files(ctx, w.root, path)
+		assertCode(t, err, CodeInvalidArgument)
+		assertCode(t, w.service.StartAgent(ctx, w.root, path), CodeInvalidArgument)
+		assertCode(t, w.service.Remove(ctx, w.root, path, WorktreeRemoval{Force: true}), CodeInvalidArgument)
+	}
+	if len(w.launched) != 0 || len(w.trashed) != 0 {
+		t.Errorf("gestart %v, prullenbak %v", w.launched, w.trashed)
+	}
+
+	// De hoofdwerkmap, en een worktree die open is, blijven staan.
+	assertCode(t, w.service.Remove(ctx, w.root, w.root, WorktreeRemoval{Force: true}), CodeInvalidArgument)
+
+	one := w.create("one")
+	if _, err := w.repos.Open(ctx, one); err != nil {
+		t.Fatal(err)
+	}
+	assertCode(t, w.service.Remove(ctx, w.root, one, WorktreeRemoval{Force: true}), CodeInvalidArgument)
+
+	_, err := w.service.List(ctx, filepath.Join(t.TempDir(), "niet-open"))
+	assertCode(t, err, CodeNotOpen)
+}
+
+func TestRemoveWorktree(t *testing.T) {
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+	one := w.create("one")
+	w.commitIn(one, "b.txt", "b\n")
+
+	// Een agent die draait.
+	w.git("worktree", "lock", "--reason", "claude agent", one)
+	assertCode(t, w.service.Remove(ctx, w.root, one, WorktreeRemoval{Force: true}), CodeWorktreeLocked)
+	w.git("worktree", "unlock", one)
+
+	// Wijzigingen die niet gecommit zijn: alleen met Force, en dan naar de prullenbak.
+	if err := os.WriteFile(filepath.Join(one, "nog-niet-gecommit.txt"), []byte("x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	assertCode(t, w.service.Remove(ctx, w.root, one, WorktreeRemoval{}), CodeWorktreeDirty)
+
+	w.statuses.set(one, AgentDone, "klaar")
+	if err := w.service.Remove(ctx, w.root, one, WorktreeRemoval{Force: true, DeleteBranch: true}); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.trashed) != 1 || !samePath(w.trashed[0], one) {
+		t.Errorf("prullenbak = %v", w.trashed)
+	}
+	if list := w.list(); len(list.Worktrees) != 1 {
+		t.Errorf("Worktrees na Remove = %+v", list.Worktrees)
+	}
+	if _, ok := w.statuses.get(one); ok {
+		t.Error("de melding van de agent hoort weg te zijn")
+	}
+
+	// De branch is weg, en terug te halen.
+	branches, err := w.branches.List(ctx, w.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range branches.Branches {
+		if b.Name == "agent/one" {
+			t.Error("de branch agent/one bestaat nog")
+		}
+	}
+	undo, err := w.undo.List(ctx, w.root)
+	if err != nil || len(undo) == 0 || undo[0].Kind != UndoDeleteBranch {
+		t.Errorf("ongedaan maken = %+v, %v", undo, err)
+	}
+}
+
+func TestRemoveCleanWorktreeKeepsAnUnmergedBranch(t *testing.T) {
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+	one := w.create("one")
+	w.commitIn(one, "b.txt", "b\n")
+
+	// Schoon: git haalt hem weg, zonder prullenbak. De branch met een eigen commit blijft zonder Force.
+	err := w.service.Remove(ctx, w.root, one, WorktreeRemoval{DeleteBranch: true})
+	assertCode(t, err, CodeNotMerged)
+	if len(w.trashed) != 0 {
+		t.Errorf("prullenbak = %v", w.trashed)
+	}
+	if _, err := os.Stat(one); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("de map bestaat nog: %v", err)
+	}
+}
+
+func TestPruneWorktree(t *testing.T) {
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+	one := w.create("one")
+
+	if err := os.RemoveAll(one); err != nil {
+		t.Fatal(err)
+	}
+	if got := findWorktree(t, w.list(), "one"); !got.Prunable {
+		t.Errorf("one = %+v, want prunable", got)
+	}
+
+	if err := w.service.Prune(ctx, w.root); err != nil {
+		t.Fatal(err)
+	}
+	if list := w.list(); len(list.Worktrees) != 1 {
+		t.Errorf("Worktrees na Prune = %+v", list.Worktrees)
+	}
+}
+
+func TestStartAgent(t *testing.T) {
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+	one := w.create("one")
+
+	if err := w.service.StartAgent(ctx, w.root, one); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.launched) != 1 || !samePath(w.launched[0], one) {
+		t.Errorf("gestart in %v", w.launched)
+	}
+
+	w.launchErr = fmt.Errorf("claude: %w", exec.ErrNotFound)
+	assertCode(t, w.service.StartAgent(ctx, w.root, one), CodeClaudeNotFound)
+
+	// Zonder terminal, zoals in de servermodus.
+	server := NewWorktreeService(w.workspace, w.trash, nil, w.statuses)
+	assertCode(t, server.StartAgent(ctx, w.root, one), CodeUnsupported)
+}
+
+func TestListShowsTheStatusOfAnAgent(t *testing.T) {
+	w := newWorktreeEnv(t)
+	one := w.create("one")
+
+	w.statuses.set(one, AgentWaiting, "Wacht op goedkeuring van het plan")
+
+	got := findWorktree(t, w.list(), "one")
+	if got.Status == nil || got.Status.State != AgentWaiting || got.Status.Message != "Wacht op goedkeuring van het plan" {
+		t.Errorf("Status = %+v", got.Status)
+	}
+	if len(w.notifier.events) != 1 || w.notifier.events[0] != one {
+		t.Errorf("events = %v", w.notifier.events)
+	}
+}
+
+func TestAgentReporter(t *testing.T) {
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+	one := w.create("one")
+	reporter := NewAgentReporter(w.workspace, w.statuses)
+
+	// Een map binnen de worktree telt als de worktree; die in .claude/worktrees ligt ook in de
+	// hoofdwerkmap, maar de diepste wint.
+	if err := os.MkdirAll(filepath.Join(one, "src"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	got, err := reporter.Report(ctx, filepath.Join(one, "src"), AgentWorking, "  Tests schrijven  ")
+	if err != nil || !samePath(got, one) {
+		t.Fatalf("Report = %q, %v", got, err)
+	}
+	if status, ok := w.statuses.get(one); !ok || status.State != AgentWorking || status.Message != "Tests schrijven" {
+		t.Errorf("status = %+v, %v", status, ok)
+	}
+
+	if got, err := reporter.Report(ctx, w.root, AgentDone, ""); err != nil || !samePath(got, w.root) {
+		t.Errorf("Report voor de hoofdwerkmap = %q, %v", got, err)
+	}
+
+	for _, path := range []string{"", "relatief", t.TempDir()} {
+		_, err := reporter.Report(ctx, path, AgentWorking, "x")
+		assertCode(t, err, CodeInvalidArgument)
+	}
+	_, err = reporter.Report(ctx, one, "slapen", "x")
+	assertCode(t, err, CodeInvalidArgument)
+
+	// Een repository die niet meer open is, telt niet.
+	w.repos.Close(w.root)
+	_, err = reporter.Report(ctx, one, AgentWorking, "x")
+	assertCode(t, err, CodeInvalidArgument)
+}
+
+func TestPathHelpers(t *testing.T) {
+	base := filepath.Join(t.TempDir(), "repo")
+
+	cases := []struct {
+		path, dir string
+		want      bool
+	}{
+		{filepath.Join(base, ".claude", "worktrees", "a"), filepath.Join(base, ".claude", "worktrees"), true},
+		{filepath.Join(base, ".claude", "worktrees"), filepath.Join(base, ".claude", "worktrees"), true},
+		{filepath.Join(base, ".claude", "worktrees-x"), filepath.Join(base, ".claude", "worktrees"), false},
+		{filepath.Join(base, "..", "elders"), base, false},
+	}
+	for _, c := range cases {
+		if got := insidePath(c.path, c.dir); got != c.want {
+			t.Errorf("insidePath(%s, %s) = %v", c.path, c.dir, got)
+		}
+	}
+
+	if !samePath(base, base+string(filepath.Separator)) {
+		t.Error("een afsluitend scheidingsteken maakt geen ander pad")
+	}
+}
+
+func TestValidAgentStatus(t *testing.T) {
+	long := strings.Repeat("é", MaxAgentMessage+1)
+	cases := []struct {
+		state   AgentState
+		message string
+		ok      bool
+	}{
+		{AgentWorking, "Bezig met de tests", true},
+		{AgentDone, "", true},
+		{"sleeping", "x", false},
+		{AgentBlocked, "twee\nregels", false},
+		{AgentBlocked, "escape \x1b[31m", false},
+		{AgentWorking, long, false},
+	}
+	for _, c := range cases {
+		if err := validAgentStatus(c.state, c.message); (err == nil) != c.ok {
+			t.Errorf("validAgentStatus(%q, %q) = %v", c.state, cutText(c.message, 20), err)
+		}
+	}
+}

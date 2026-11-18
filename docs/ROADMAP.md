@@ -21,6 +21,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 13 | End-to-end-tests met Playwright | Klaar (14 nov. 2026) |
 | 14 | Installer, auto-update en code signing | Klaar (14 nov. 2026); een certificaat en de eerste release zijn aan jou |
 | 15 | Credentials en identiteit | Klaar (17 nov. 2026) |
+| 16 | Agent-cockpit: worktrees en parallelle agents | Klaar (18 nov. 2026) |
 
 ## Sluit aan op waar je vastloopt
 
@@ -115,3 +116,26 @@ Opgeslagen HTTPS-logins bekijken, toevoegen (aanmelden of een token) en verwijde
 geweigerde login opnieuw aanmelden vanuit de fout; SSH-sleutels bekijken en maken; naam en
 e-mailadres globaal en per repository. Zie Credentials en identiteit in
 [README.md](../README.md).
+
+## Wat geen andere git-client heeft
+
+### 16. Agent-cockpit
+
+Claude Code laat agents parallel werken, elk in een eigen worktree. De weergave **Worktrees**
+toont ze naast elkaar:
+- wat de agent doet (locked betekent dat hij draait, of wat hij via MCP meldt);
+- hoe ver hij voor of achter loopt;
+- wat hij nog niet committe;
+- waar hij met main of met een andere agent zou botsen (met `git merge-tree`).
+
+Vanuit de weergave merge je met een merge-commit, ruim je op (ongecommit werk gaat naar de
+prullenbak), en maak je een nieuwe agent-worktree met Claude Code erin. Zie Agent-cockpit in
+[README.md](../README.md).
+
+Ideeën voor daarna, van dezelfde lijst (18 nov. 2026):
+- **Commit-splitser**: Claude verdeelt een rommelige werkmap in logische commits, per hunk of per
+  regel, met een herstelpunt ervoor.
+- **Vangnet**: stille snapshots van ongecommit werk, ook niet-gevolgde bestanden, als verborgen
+  refs, zodat een `reset --hard` of een verkeerde `clean` terug te draaien is.
+- **Windows-dokter**: te lange paden, namen die alleen in hoofdletters verschillen, apparaatnamen,
+  regeleinden zonder `.gitattributes`, grote binaire bestanden zonder LFS.

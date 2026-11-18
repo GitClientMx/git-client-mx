@@ -14,6 +14,7 @@ import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { stashChanges } from '../stash/stash-dialog';
 import { pullWithChoice } from '../sync/pull-strategy-dialog';
+import { WorktreeActions } from '../worktrees/worktree-actions';
 
 /** Een commando in de command palette, eventueel met een sneltoets. */
 export interface Command {
@@ -48,6 +49,7 @@ const SHORTCUTS: Record<string, Shortcut> = {
   'view.history': shortcut('2'),
   'view.branches': shortcut('3'),
   'view.stashes': shortcut('4'),
+  'view.worktrees': shortcut('5'),
   'view.settings': shortcut(','),
   'sync.fetch': shortcut('f', true),
   'sync.pull': shortcut('l', true),
@@ -76,6 +78,7 @@ export class Commands {
   private readonly assistant = inject(AssistantStore);
   private readonly theme = inject(ThemeService);
   private readonly diff = inject(DiffPreferences);
+  private readonly worktrees = inject(WorktreeActions);
 
   /** Wordt gezet door de App: opent de command palette. */
   openPalette: () => void = () => undefined;
@@ -94,6 +97,7 @@ export class Commands {
         this.command('view.history', 'Go to History', 'View', () => this.router.navigateByUrl('/history')),
         this.command('view.branches', 'Go to Branches', 'View', () => this.router.navigateByUrl('/branches')),
         this.command('view.stashes', 'Go to Stashes', 'View', () => this.router.navigateByUrl('/stashes')),
+        this.command('view.worktrees', 'Go to Worktrees', 'View', () => this.router.navigateByUrl('/worktrees')),
         { ...this.command('sync.fetch', 'Fetch', 'Sync', () => this.sync.fetch()), disabled: syncBusy },
         {
           ...this.command('sync.pull', 'Pull', 'Sync', () => pullWithChoice(this.dialog, this.sync, status?.ahead ?? 0, status?.behind ?? 0)),
@@ -109,6 +113,11 @@ export class Commands {
           disabled: (status?.files.length ?? 0) === 0 || this.changes.conflicted().length > 0,
         },
         this.command('branch.create', 'New branch…', 'Branches', () => this.createBranch()),
+        // Eerst naar de cockpit: daar staat de nieuwe worktree, met wat er gebeurt.
+        this.command('worktree.new', 'New agent worktree…', 'Worktrees', async () => {
+          await this.router.navigateByUrl('/worktrees');
+          await this.worktrees.newAgent();
+        }),
       );
 
       for (const branch of this.branches.local()) {

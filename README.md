@@ -138,6 +138,48 @@ de app een bestand of commit laat tonen. Het staat standaard uit.
 Het token staat met DPAPI versleuteld in `mcp-secrets.dat`, het auditlog in `mcp-audit.json`,
 beide naast `settings.json`.
 
+## Agent-cockpit (Worktrees)
+
+Laat je Claude Code parallel werken in eigen worktrees, dan zie je ze onder **Worktrees** (Ctrl+5)
+naast elkaar, vergeleken met de branch van de tab (meestal `main`). Per worktree staat er:
+
+- **wat er gebeurt**: *Running* zolang Claude Code de worktree locked (zo doet het dat bij een
+  agent), *Idle* als er niets draait, of wat de agent zelf meldt (*Working*, *Waiting for you*,
+  *Done*, *Blocked*, met een regel uitleg);
+- **hoe ver hij is**: hoeveel commits hij voor en achter loopt, en hoeveel bestanden nog niet
+  gecommit zijn;
+- **waar het botst**: welke bestanden zouden conflicteren als je hem merget, en met welke andere
+  agent hij dezelfde bestanden anders veranderde. De app rekent dat uit met `git merge-tree`, zonder
+  een werkmap aan te raken.
+
+Rechts staan de bestanden en de diff van de gekozen worktree sinds hij afsplitste. Vanuit de
+weergave kan het volgende:
+
+- **Open as tab**: de worktree openen als eigen tab.
+- **Start Claude Code**: een terminal met `claude` in de worktree. Dat is Windows Terminal, en anders
+  een eigen venster.
+- **Merge into main…**: altijd met een merge-commit, zodat History laat zien wat van welke agent
+  kwam. Bij een conflict ga je naar Changes, zoals bij elke merge.
+- **Remove…**: de worktree weghalen, en desgewenst zijn branch (terug te halen met Undo). Werk dat
+  nog niet gecommit is, gaat naar de prullenbak. Een worktree waar een agent in draait, blijft staan.
+- **New agent…**: een worktree `.claude/worktrees/<naam>` op een nieuwe branch `agent/<naam>`,
+  vanaf de branch van de tab, en meteen Claude Code erin.
+
+De app zet `/.claude/worktrees/` in `.git/info/exclude` zodra er agent-worktrees zijn. Dat bestand
+is lokaal. Zo staan de mappen van de agents niet als niet-gevolgd in Changes.
+
+Wil je dat agents hun status melden, zet dan het MCP-endpoint aan (zie hierboven) en zet in de
+`CLAUDE.md` van het project bijvoorbeeld:
+
+```
+Report your progress with the git-client-mx tool report_status: when you start, at milestones,
+when you wait for me, and when you are done or blocked. Use your working directory as worktree.
+```
+
+`report_status` verandert niets aan git en vraagt dus geen bevestiging. Hij werkt alleen voor een
+worktree van een repository die in de app open is. Meldingen staan alleen in het geheugen van de
+app.
+
 ## Claude in de app
 
 Loop je vast, bijvoorbeeld met een merge die niet wil, dan zoekt Claude uit wat er aan de hand is
@@ -163,7 +205,7 @@ Wat Claude van git ziet, gaat naar Anthropic. Wachtwoorden en tokens in remote-U
 | Toets | Doet |
 |---|---|
 | Ctrl+K | Command palette: elk commando, elke branch en elke recente repository |
-| Ctrl+1 … Ctrl+4 | Changes, History, Branches, Stashes |
+| Ctrl+1 … Ctrl+5 | Changes, History, Branches, Stashes, Worktrees |
 | Ctrl+, | Settings |
 | Ctrl+Shift+F / L / P | Fetch, pull, push |
 | Ctrl+Shift+A | Paneel van Claude |
@@ -180,7 +222,7 @@ internal/git         git aanroepen en uitvoer parsen; weet niets van Wails
 internal/services    de API voor de frontend en de MCP-server; weet niets van Wails
 internal/mcp         het MCP-endpoint voor Claude Code: JSON-RPC over HTTP, tools, bevestiging, auditlog
 internal/assistant   Claude in de app: de agentlus, de lijst met toegestane git-commando's, herstelpunten
-internal/desktop     wat wel Wails of Windows nodig heeft: native dialogen, het klembord
+internal/desktop     wat wel Wails of Windows nodig heeft: native dialogen, het klembord, een terminal met Claude Code
 internal/repo        watcher op de git-metadata (meldt repo:changed)
 internal/settings    recente repositories, instellingen van MCP en Claude, de kluis met tokens en sleutel
 internal/trash       prullenbak van het besturingssysteem

@@ -10,6 +10,68 @@ import { Create as $Create } from "@wailsio/runtime";
 import * as sshkeys$0 from "../sshkeys/models.js";
 
 /**
+ * AgentState is wat een agent in een worktree aan het doen is, zoals hij het zelf meldt.
+ */
+export enum AgentState {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De toestanden van een agent.
+     */
+    AgentWorking = "working",
+
+    /**
+     * AgentWaiting: de agent wacht op de gebruiker, bijvoorbeeld op een antwoord of goedkeuring.
+     */
+    AgentWaiting = "waiting",
+    AgentDone = "done",
+
+    /**
+     * AgentBlocked: de agent kan niet verder zonder hulp.
+     */
+    AgentBlocked = "blocked",
+};
+
+/**
+ * AgentStatus is de laatste melding van een agent.
+ */
+export class AgentStatus {
+    "state": AgentState;
+    "message": string;
+    "at": Date;
+
+    /** Creates a new AgentStatus instance. */
+    constructor($$source: Partial<AgentStatus> = {}) {
+        if (!("state" in $$source)) {
+            this["state"] = AgentState.$zero;
+        }
+        if (!("message" in $$source)) {
+            this["message"] = "";
+        }
+        if (!("at" in $$source)) {
+            this["at"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new AgentStatus instance from a string or object.
+     */
+    static createFrom($$source: any = {}): AgentStatus {
+        const $$createField2_0 = $Create.DateFromTime;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("at" in $$parsedSource) {
+            $$parsedSource["at"] = $$createField2_0($$parsedSource["at"]);
+        }
+        return new AgentStatus($$parsedSource as Partial<AgentStatus>);
+    }
+}
+
+/**
  * AskpassRequest is een vraag van git of ssh aan de gebruiker.
  */
 export class AskpassRequest {
@@ -2288,6 +2350,289 @@ export class UpdateStatus {
     }
 }
 
+/**
+ * WorktreeInfo is één werkmap in de cockpit.
+ */
+export class WorktreeInfo {
+    "path": string;
+
+    /**
+     * Name is de naam van de map.
+     */
+    "name": string;
+
+    /**
+     * Branch is leeg als HEAD detached is.
+     */
+    "branch": string;
+    "head": string;
+    "detached": boolean;
+
+    /**
+     * Main is de hoofdwerkmap van de repository; Current de werkmap die in deze tab open is.
+     */
+    "main": boolean;
+    "current": boolean;
+
+    /**
+     * Agent: de werkmap staat onder .claude/worktrees, waar Claude Code zijn agents laat werken.
+     */
+    "agent": boolean;
+
+    /**
+     * Locked: Claude Code zet dat aan zolang een agent erin werkt.
+     */
+    "locked": boolean;
+    "lockReason": string;
+
+    /**
+     * Prunable: de map is weg; Prune ruimt de vermelding op.
+     */
+    "prunable": boolean;
+
+    /**
+     * Ahead en Behind tellen de commits tegenover de basis (WorktreeList.BaseCommit).
+     */
+    "ahead": number;
+    "behind": number;
+
+    /**
+     * Changed is het aantal bestanden met wijzigingen die nog niet gecommit zijn.
+     */
+    "changed": number;
+
+    /**
+     * LastActivity is de laatste wijziging van zo'n bestand, of anders de laatste commit.
+     */
+    "lastActivity": Date;
+    "subject": string;
+    "commitTime": Date;
+
+    /**
+     * Conflicts zijn de bestanden die conflicteren als deze branch in de basis gemerged wordt.
+     */
+    "conflicts": string[];
+
+    /**
+     * Overlaps zijn de andere agent-branches waarmee deze zou conflicteren, met de bestanden.
+     */
+    "overlaps": WorktreeOverlap[];
+
+    /**
+     * Status is wat de agent zelf meldde (de MCP-tool report_status); nil als hij niets meldde.
+     */
+    "status": AgentStatus | null;
+
+    /** Creates a new WorktreeInfo instance. */
+    constructor($$source: Partial<WorktreeInfo> = {}) {
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("branch" in $$source)) {
+            this["branch"] = "";
+        }
+        if (!("head" in $$source)) {
+            this["head"] = "";
+        }
+        if (!("detached" in $$source)) {
+            this["detached"] = false;
+        }
+        if (!("main" in $$source)) {
+            this["main"] = false;
+        }
+        if (!("current" in $$source)) {
+            this["current"] = false;
+        }
+        if (!("agent" in $$source)) {
+            this["agent"] = false;
+        }
+        if (!("locked" in $$source)) {
+            this["locked"] = false;
+        }
+        if (!("lockReason" in $$source)) {
+            this["lockReason"] = "";
+        }
+        if (!("prunable" in $$source)) {
+            this["prunable"] = false;
+        }
+        if (!("ahead" in $$source)) {
+            this["ahead"] = 0;
+        }
+        if (!("behind" in $$source)) {
+            this["behind"] = 0;
+        }
+        if (!("changed" in $$source)) {
+            this["changed"] = 0;
+        }
+        if (!("lastActivity" in $$source)) {
+            this["lastActivity"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("subject" in $$source)) {
+            this["subject"] = "";
+        }
+        if (!("commitTime" in $$source)) {
+            this["commitTime"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("conflicts" in $$source)) {
+            this["conflicts"] = [];
+        }
+        if (!("overlaps" in $$source)) {
+            this["overlaps"] = [];
+        }
+        if (!("status" in $$source)) {
+            this["status"] = null;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new WorktreeInfo instance from a string or object.
+     */
+    static createFrom($$source: any = {}): WorktreeInfo {
+        const $$createField14_0 = $Create.DateFromTime;
+        const $$createField16_0 = $Create.DateFromTime;
+        const $$createField17_0 = $$createType8;
+        const $$createField18_0 = $$createType34;
+        const $$createField19_0 = $$createType36;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("lastActivity" in $$parsedSource) {
+            $$parsedSource["lastActivity"] = $$createField14_0($$parsedSource["lastActivity"]);
+        }
+        if ("commitTime" in $$parsedSource) {
+            $$parsedSource["commitTime"] = $$createField16_0($$parsedSource["commitTime"]);
+        }
+        if ("conflicts" in $$parsedSource) {
+            $$parsedSource["conflicts"] = $$createField17_0($$parsedSource["conflicts"]);
+        }
+        if ("overlaps" in $$parsedSource) {
+            $$parsedSource["overlaps"] = $$createField18_0($$parsedSource["overlaps"]);
+        }
+        if ("status" in $$parsedSource) {
+            $$parsedSource["status"] = $$createField19_0($$parsedSource["status"]);
+        }
+        return new WorktreeInfo($$parsedSource as Partial<WorktreeInfo>);
+    }
+}
+
+/**
+ * WorktreeList is wat de cockpit toont.
+ */
+export class WorktreeList {
+    /**
+     * Base is de branch van de werkmap in deze tab, waar alles tegen vergeleken wordt; leeg als
+     * HEAD daar detached is.
+     */
+    "base": string;
+    "baseCommit": string;
+    "worktrees": WorktreeInfo[];
+
+    /** Creates a new WorktreeList instance. */
+    constructor($$source: Partial<WorktreeList> = {}) {
+        if (!("base" in $$source)) {
+            this["base"] = "";
+        }
+        if (!("baseCommit" in $$source)) {
+            this["baseCommit"] = "";
+        }
+        if (!("worktrees" in $$source)) {
+            this["worktrees"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new WorktreeList instance from a string or object.
+     */
+    static createFrom($$source: any = {}): WorktreeList {
+        const $$createField2_0 = $$createType38;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("worktrees" in $$parsedSource) {
+            $$parsedSource["worktrees"] = $$createField2_0($$parsedSource["worktrees"]);
+        }
+        return new WorktreeList($$parsedSource as Partial<WorktreeList>);
+    }
+}
+
+/**
+ * WorktreeOverlap zijn de bestanden waarin twee agent-branches met elkaar zouden conflicteren.
+ */
+export class WorktreeOverlap {
+    /**
+     * Name en Path zijn die van de andere worktree.
+     */
+    "name": string;
+    "path": string;
+    "files": string[];
+
+    /** Creates a new WorktreeOverlap instance. */
+    constructor($$source: Partial<WorktreeOverlap> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("files" in $$source)) {
+            this["files"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new WorktreeOverlap instance from a string or object.
+     */
+    static createFrom($$source: any = {}): WorktreeOverlap {
+        const $$createField2_0 = $$createType8;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("files" in $$parsedSource) {
+            $$parsedSource["files"] = $$createField2_0($$parsedSource["files"]);
+        }
+        return new WorktreeOverlap($$parsedSource as Partial<WorktreeOverlap>);
+    }
+}
+
+/**
+ * WorktreeRemoval zegt hoe ver Remove mag gaan.
+ */
+export class WorktreeRemoval {
+    /**
+     * DeleteBranch verwijdert daarna ook de branch van de worktree; terug te halen met Undo.
+     */
+    "deleteBranch": boolean;
+
+    /**
+     * Force gaat door ondanks wijzigingen die niet gecommit zijn (die gaan naar de prullenbak),
+     * en verwijdert ook een branch met commits die nergens anders staan.
+     */
+    "force": boolean;
+
+    /** Creates a new WorktreeRemoval instance. */
+    constructor($$source: Partial<WorktreeRemoval> = {}) {
+        if (!("deleteBranch" in $$source)) {
+            this["deleteBranch"] = false;
+        }
+        if (!("force" in $$source)) {
+            this["force"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new WorktreeRemoval instance from a string or object.
+     */
+    static createFrom($$source: any = {}): WorktreeRemoval {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new WorktreeRemoval($$parsedSource as Partial<WorktreeRemoval>);
+    }
+}
+
 // Private type creation functions
 const $$createType0 = BlameLine.createFrom;
 const $$createType1 = $Create.Array($$createType0);
@@ -2322,3 +2667,9 @@ const $$createType29 = $Create.Array($$createType28);
 const $$createType30 = FileStatus.createFrom;
 const $$createType31 = $Create.Array($$createType30);
 const $$createType32 = OperationState.createFrom;
+const $$createType33 = WorktreeOverlap.createFrom;
+const $$createType34 = $Create.Array($$createType33);
+const $$createType35 = AgentStatus.createFrom;
+const $$createType36 = $Create.Nullable($$createType35);
+const $$createType37 = WorktreeInfo.createFrom;
+const $$createType38 = $Create.Array($$createType37);

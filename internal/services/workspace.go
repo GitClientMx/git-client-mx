@@ -127,6 +127,20 @@ func (w *Workspace) hasConflicts(ctx context.Context, root string) (bool, error)
 	return slices.ContainsFunc(status.Files, func(f git.FileStatus) bool { return f.Conflict != git.ConflictNone }), nil
 }
 
+// roots zijn de geopende repositories, op volgorde, zodat het resultaat niet van de map afhangt.
+func (w *Workspace) roots() []string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	roots := make([]string, 0, len(w.open))
+	for root := range w.open {
+		roots = append(roots, root)
+	}
+	slices.Sort(roots)
+
+	return roots
+}
+
 // IsOpen zegt of root geopend is; voor de assistent, die alleen in een open repository werkt.
 func (w *Workspace) IsOpen(root string) bool {
 	return w.require(root) == nil

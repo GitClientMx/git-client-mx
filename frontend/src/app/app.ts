@@ -10,6 +10,7 @@ import { RepositoryStore } from './core/state/repository-store';
 import { StashStore } from './core/state/stash-store';
 import { SystemStore } from './core/state/system-store';
 import { UpdateStore } from './core/state/update-store';
+import { WorktreeStore } from './core/state/worktree-store';
 import { Theme, ThemeService } from './core/theme/theme.service';
 import { AssistantPanel } from './features/assistant/assistant-panel';
 import { McpBridge } from './features/mcp/mcp-bridge';
@@ -64,6 +65,7 @@ export class App {
   private readonly router = inject(Router);
   private readonly changes = inject(ChangesStore);
   private readonly stashes = inject(StashStore);
+  private readonly worktrees = inject(WorktreeStore);
 
   /** De weergaven, met bij Wijzigingen het aantal gewijzigde bestanden. */
   protected readonly views = computed<{ path: string; label: string; icon: IconName; count: number }[]>(() => [
@@ -71,6 +73,7 @@ export class App {
     { path: '/history', label: 'History', icon: 'history', count: 0 },
     { path: '/branches', label: 'Branches', icon: 'branch', count: 0 },
     { path: '/stashes', label: 'Stashes', icon: 'stash', count: this.stashes.stashes().length },
+    { path: '/worktrees', label: 'Worktrees', icon: 'worktree', count: this.worktrees.others().length },
   ]);
   protected readonly themeLabel = computed(() => `Theme: ${THEME_LABELS[this.theme.theme()]}. Click to switch.`);
   protected readonly themeIcon = computed(() => THEME_ICONS[this.theme.theme()]);

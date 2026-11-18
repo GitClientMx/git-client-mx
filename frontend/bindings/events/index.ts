@@ -48,3 +48,8 @@ export const RepoChanged = "repo:changed";
  */
 export const SyncProgress = "sync:progress";
 
+/**
+ * Name of the custom event "worktrees:status".
+ */
+export const WorktreesStatus = "worktrees:status";
+

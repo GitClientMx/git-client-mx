@@ -53,10 +53,12 @@ func (f *fakeApp) Audit(entry AuditEntry) { f.audited = append(f.audited, entry)
 // repo is een repository met twee commits op main en een paar wijzigingen, geopend in een
 // Workspace, met de tools erop.
 type repo struct {
-	t     *testing.T
-	dir   string
-	app   *fakeApp
-	tools *Tools
+	t         *testing.T
+	dir       string
+	app       *fakeApp
+	tools     *Tools
+	workspace *services.Workspace
+	statuses  *services.AgentStatuses
 }
 
 func newRepo(t *testing.T) *repo {
@@ -93,6 +95,8 @@ func newRepo(t *testing.T) *repo {
 	}
 
 	r.app = &fakeApp{state: GuiState{Root: repository.Root, View: "changes"}}
+	r.workspace = workspace
+	r.statuses = services.NewAgentStatuses(nil)
 	r.tools = NewTools(r.app, Services{
 		Changes:   services.NewChangesService(workspace, func([]string) error { return nil }),
 		Commits:   services.NewCommitService(workspace),
@@ -100,6 +104,7 @@ func newRepo(t *testing.T) *repo {
 		Branches:  services.NewBranchService(workspace),
 		Sync:      services.NewSyncService(workspace, nil),
 		Conflicts: services.NewConflictService(workspace, func([]string) error { return nil }),
+		Agents:    services.NewAgentReporter(workspace, r.statuses),
 	})
 
 	return r
@@ -230,6 +235,65 @@ func TestShowTools(t *testing.T) {
 
 	if _, failed := r.call("show_commit", `{"hash":"`+hash+`","path":"nieuw.txt"}`); !failed {
 		t.Error("show_commit with a file outside the commit succeeded")
+	}
+}
+
+func TestReportStatus(t *testing.T) {
+	r := newRepo(t)
+	ctx := context.Background()
+	worktree := filepath.Join(r.dir, ".claude", "worktrees", "x")
+	r.git("worktree", "add", "--quiet", "-b", "agent/x", worktree)
+
+	quoted := func(s string) string {
+		b, err := json.Marshal(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return string(b)
+	}
+
+	text := r.ok("report_status", `{"worktree":`+quoted(worktree)+`,"state":"waiting","message":"Approve the plan, please"}`)
+	if !strings.Contains(text, "Reported waiting for x") {
+		t.Errorf("report_status = %q", text)
+	}
+
+	// De cockpit toont het.
+	list, err := services.NewWorktreeService(r.workspace, nil, nil, r.statuses).List(ctx, r.app.state.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got *services.AgentStatus
+	for _, info := range list.Worktrees {
+		if info.Name == "x" {
+			got = info.Status
+		}
+	}
+	if got == nil || got.State != services.AgentWaiting || got.Message != "Approve the plan, please" {
+		t.Errorf("status in de cockpit = %+v", got)
+	}
+
+	// Ook als er in de app geen repository gekozen is: de worktree hoort bij een die open is.
+	r.app.state.Root = ""
+	r.ok("report_status", `{"worktree":`+quoted(worktree)+`,"state":"done"}`)
+
+	for name, args := range map[string]string{
+		"elders":          `{"worktree":` + quoted(t.TempDir()) + `,"state":"working"}`,
+		"relatief":        `{"worktree":"src","state":"working"}`,
+		"toestand":        `{"worktree":` + quoted(worktree) + `,"state":"sleeping"}`,
+		"twee regels":     `{"worktree":` + quoted(worktree) + `,"state":"working","message":"een\ntwee"}`,
+		"te lang":         `{"worktree":` + quoted(worktree) + `,"state":"working","message":"` + strings.Repeat("x", 201) + `"}`,
+		"onbekend veld":   `{"worktree":` + quoted(worktree) + `,"state":"working","branch":"main"}`,
+		"zonder worktree": `{"state":"working"}`,
+	} {
+		if text, failed := r.call("report_status", args); !failed {
+			t.Errorf("%s: report_status lukte: %s", name, text)
+		}
+	}
+
+	// Zonder AgentReporter is de tool er niet.
+	if NewTools(r.app, Services{}).Has("report_status") {
+		t.Error("report_status zonder AgentReporter")
 	}
 }
 

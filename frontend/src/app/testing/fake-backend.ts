@@ -40,6 +40,8 @@ import {
   SyncProgress,
   UpdateRelease,
   UpdateStatus,
+  WorktreeInfo,
+  WorktreeList,
 } from '../core/wails/backend';
 
 /** Methodes van Backend die een gewone vi.fn() zijn. */
@@ -63,6 +65,8 @@ export type FakeBackend = Mocked & {
   emitMcpActivity(call: LastCall): void;
   /** Doet alsof een gesprek met Claude een event stuurt. */
   emitAssistantEvent(event: Partial<AssistantEventData> & Pick<AssistantEventData, 'conversation' | 'type'>): void;
+  /** Doet alsof een agent via MCP zijn status meldt. */
+  emitWorktreeStatus(path: string): void;
 };
 
 /** Een operatie die direct afloopt met `value`, of afwijst met `error`. */
@@ -324,6 +328,57 @@ export function sshKeys(keys: SSHKey[] = [sshKey()]): SSHKeys {
 /** Een diff zonder hunks. */
 export const EMPTY_DIFF: FileDiff = { oldPath: '', newPath: '', binary: false, tooLarge: false, oldMode: '', newMode: '', hunks: [] };
 
+/** Een worktree; standaard de hoofdwerkmap van REPOSITORY, die in de tab open is. */
+export function worktree(overrides: Partial<WorktreeInfo> = {}): WorktreeInfo {
+
+  return {
+    path: REPOSITORY.root,
+    name: REPOSITORY.name,
+    branch: 'main',
+    head: HEAD.commit,
+    detached: false,
+    main: true,
+    current: true,
+    agent: false,
+    locked: false,
+    lockReason: '',
+    prunable: false,
+    ahead: 0,
+    behind: 0,
+    changed: 0,
+    lastActivity: new Date('2026-11-18T09:00:00Z'),
+    subject: 'Laatste commit',
+    commitTime: new Date('2026-11-18T09:00:00Z'),
+    conflicts: [],
+    overlaps: [],
+    status: null,
+    ...overrides,
+  };
+}
+
+/** Een agent-worktree `.claude/worktrees/<name>` op branch agent/<name>, met een eigen commit. */
+export function agentWorktree(name: string, overrides: Partial<WorktreeInfo> = {}): WorktreeInfo {
+
+  return worktree({
+    path: `${REPOSITORY.root}\\.claude\\worktrees\\${name}`,
+    name,
+    branch: `agent/${name}`,
+    head: 'c'.repeat(40),
+    main: false,
+    current: false,
+    agent: true,
+    ahead: 1,
+    subject: `Werk van ${name}`,
+    ...overrides,
+  });
+}
+
+/** De worktrees van REPOSITORY, vergeleken met main; standaard alleen de hoofdwerkmap. */
+export function worktreeList(worktrees: WorktreeInfo[] = [worktree()]): WorktreeList {
+
+  return { base: 'main', baseCommit: HEAD.commit, worktrees };
+}
+
 /**
  * Maakt een FakeBackend met standaardantwoorden: git gevonden, de gebruiker annuleert de
  * mapkiezer, en alles verder lukt met een lege werkmap.
@@ -338,8 +393,25 @@ export function createFakeBackend(): FakeBackend {
   const showListeners = new Set<(request: ShowRequest) => void>();
   const activityListeners = new Set<(call: LastCall) => void>();
   const assistantListeners = new Set<(event: AssistantEventData) => void>();
+  const worktreeListeners = new Set<(path: string) => void>();
 
   return {
+    worktrees: vi.fn<Backend['worktrees']>(() => Promise.resolve(worktreeList())),
+    worktreeFiles: vi.fn<Backend['worktreeFiles']>().mockResolvedValue([]),
+    worktreeDiff: vi.fn<Backend['worktreeDiff']>().mockResolvedValue(EMPTY_DIFF),
+    createWorktree: vi.fn<Backend['createWorktree']>((_root, name) => Promise.resolve(`${REPOSITORY.root}\\.claude\\worktrees\\${name}`)),
+    removeWorktree: vi.fn<Backend['removeWorktree']>().mockResolvedValue(undefined),
+    pruneWorktrees: vi.fn<Backend['pruneWorktrees']>().mockResolvedValue(undefined),
+    startAgent: vi.fn<Backend['startAgent']>().mockResolvedValue(undefined),
+    onWorktreeStatus: vi.fn<Backend['onWorktreeStatus']>((handler) => {
+      worktreeListeners.add(handler);
+
+      return () => worktreeListeners.delete(handler);
+    }),
+    emitWorktreeStatus(path: string): void {
+
+      worktreeListeners.forEach((listener) => listener(path));
+    },
     branches: vi.fn<Backend['branches']>(() => Promise.resolve(branchList())),
     switchBranch: vi.fn<Backend['switchBranch']>().mockResolvedValue(undefined),
     checkoutRemote: vi.fn<Backend['checkoutRemote']>((_root, remote) => Promise.resolve(remote.split('/').slice(1).join('/'))),

@@ -1,0 +1,143 @@
+@let w = worktree();
+
+<header class="header">
+  <div class="header__text">
+    <h2 class="header__title">
+      <span class="selectable">{{ w.name }}</span>
+      <app-worktree-state [worktree]="w" />
+    </h2>
+    <p class="header__meta mono selectable">{{ w.path }}</p>
+    <p class="header__meta">
+      On <strong class="mono selectable">{{ w.branch || 'a detached HEAD' }}</strong>
+      @if (!w.current && divergence(w); as text) {
+        · {{ text }} against {{ base() }}
+      }
+      @if (w.subject) {
+        · last commit <span class="selectable">{{ w.subject }}</span>
+      }
+      @if (w.changed > 0) {
+        · {{ plural(w.changed, 'uncommitted file') }}
+      }
+    </p>
+    @if (w.status?.message; as message) {
+      <p class="header__message">
+        <span class="selectable">{{ message }}</span>
+        · {{ ago(w.status!.at) }}
+      </p>
+    }
+  </div>
+  <div class="button-row">
+    <button type="button" class="button button--small" [disabled]="!actions.canOpen(w)" (click)="actions.openTab(w)">
+      <app-icon name="repository" [size]="14" />
+      Open as tab
+    </button>
+    <button type="button" class="button button--small" [disabled]="!actions.canStart(w)" title="Open a terminal with Claude Code in this worktree" (click)="actions.start(w)">
+      <app-icon name="terminal" [size]="14" />
+      Start Claude Code
+    </button>
+    @if (!w.current) {
+      <button type="button" class="button button--small" [disabled]="!actions.canMerge(w)" (click)="actions.merge(w)">
+        <app-icon name="merge" [size]="14" />
+        Merge into {{ base() }}…
+      </button>
+      <button type="button" class="button button--small" [disabled]="!actions.canRemove(w)" [title]="actions.removeHint(w)" (click)="actions.remove(w)">
+        <app-icon name="trash" [size]="14" />
+        Remove…
+      </button>
+    }
+  </div>
+</header>
+
+@if (w.conflicts.length > 0 || w.overlaps.length > 0) {
+  <section class="warnings" aria-label="Conflicts">
+    @if (w.conflicts.length > 0) {
+      <p>
+        Merging into <strong>{{ base() }}</strong> would conflict in
+        <span class="mono selectable">{{ w.conflicts.join(', ') }}</span>
+      </p>
+    }
+    @for (overlap of w.overlaps; track overlap.path) {
+      <p>
+        Conflicts with <strong>{{ overlap.name }}</strong> in
+        <span class="mono selectable">{{ overlap.files.join(', ') }}</span>
+      </p>
+    }
+  </section>
+}
+
+@if (w.current) {
+  <p class="message">This is the worktree of this tab. The other worktrees are compared with its branch, {{ base() }}.</p>
+} @else if (w.prunable) {
+  <p class="message">The folder of this worktree no longer exists. Prune removes it from the list; the branch stays.</p>
+} @else {
+  <div class="body" [style.--files-width.px]="filesWidth()">
+    <section class="files" aria-label="Committed changes">
+      @if (store.files(); as files) {
+        <h3 class="files__title">
+          {{ files.length === 0 ? 'No commits of its own yet' : plural(files.length, 'file') + ' changed since ' + base() }}
+        </h3>
+        <ul class="files__list">
+          @for (file of files; track file.path) {
+            <li>
+              <button
+                type="button"
+                class="file"
+                [class.file--selected]="file === store.selectedFile()"
+                [attr.aria-current]="file === store.selectedFile() ? 'true' : null"
+                [title]="file.path"
+                [cdkContextMenuTriggerFor]="fileMenu"
+                [cdkContextMenuTriggerData]="{ $implicit: file }"
+                (click)="store.selectFile(file)"
+                (contextmenu)="store.selectFile(file)"
+              >
+                <span class="file__badge" [class]="'tone--' + badge(file).tone" [title]="badge(file).title">{{ badge(file).letter }}</span>
+                <span class="file__name">{{ name(file) }}</span>
+                @if (dir(file)) {
+                  <span class="file__dir">{{ dir(file) }}</span>
+                }
+              </button>
+            </li>
+          }
+        </ul>
+        @if (w.changed > 0) {
+          <p class="files__note">
+            Plus {{ plural(w.changed, 'uncommitted file') }} in the worktree itself. Open it as a tab to see them.
+          </p>
+        }
+      } @else if (filesErrorMessage(); as message) {
+        <p class="files__note files__note--error">{{ message }}</p>
+      } @else {
+        <p class="files__note">Loading…</p>
+      }
+    </section>
+
+    <div appSplitter class="splitter" [(size)]="filesWidth" [min]="200" [max]="600" aria-label="Width of the file list"></div>
+
+    <app-diff-panel
+      class="diff"
+      storageKey="worktree-diff-mode"
+      emptyMessage="This branch has no commits of its own yet."
+      [path]="store.selectedFile()?.path ?? null"
+      [origPath]="store.selectedFile()?.origPath ?? ''"
+      [label]="diffLabel()"
+      [diff]="store.diff()"
+      [loading]="store.diffLoading()"
+      [error]="store.diffError()"
+    />
+  </div>
+}
+
+<!-- Een rechtsklik kiest het bestand eerst. -->
+<ng-template #fileMenu let-file>
+  <div class="menu" cdkMenu>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="navigation.showHistory(file.path)">
+      <app-icon name="history" [size]="14" />
+      <span>History</span>
+    </button>
+    <div class="menu__separator" role="separator"></div>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(file.path)">
+      <app-icon name="copy" [size]="14" />
+      <span>Copy path</span>
+    </button>
+  </div>
+</ng-template>

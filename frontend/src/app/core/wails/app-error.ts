@@ -34,6 +34,11 @@ export type ErrorCode =
   | 'no_identity'
   | 'key_exists'
   | 'invalid_key_name'
+  | 'worktree_locked'
+  | 'worktree_dirty'
+  | 'worktree_exists'
+  | 'invalid_worktree_name'
+  | 'claude_not_found'
   | 'git_failed'
   | 'unsupported'
   | 'aborted'
@@ -86,6 +91,11 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'no_identity',
   'key_exists',
   'invalid_key_name',
+  'worktree_locked',
+  'worktree_dirty',
+  'worktree_exists',
+  'invalid_worktree_name',
+  'claude_not_found',
   'git_failed',
   'unsupported',
   'aborted',

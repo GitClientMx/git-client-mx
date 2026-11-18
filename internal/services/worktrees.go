@@ -1,0 +1,646 @@
+package services
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"git-client-mx/internal/git"
+)
+
+// agentFolder is waar Claude Code de worktrees van zijn agents maakt, en de app ook: relatief aan
+// de hoofdwerkmap. Een worktree daarin heet een agent-worktree.
+var agentFolder = filepath.Join(".claude", "worktrees")
+
+const (
+	// agentExclude houdt die map uit de status van de hoofdwerkmap (zie git.ExcludeLocally).
+	agentExclude = "/.claude/worktrees/"
+	// agentBranchPrefix gaat voor de naam van de branch van een nieuwe agent-worktree.
+	agentBranchPrefix = "agent/"
+	// maxOverlapAgents begrenst het vergelijken van agents onderling: dat zijn n·(n-1)/2 merges.
+	maxOverlapAgents = 8
+	// maxActivityFiles begrenst hoeveel gewijzigde bestanden List bekijkt voor LastActivity.
+	maxActivityFiles = 200
+	// maxConflictCache begrenst de onthouden uitkomsten van MergeConflicts.
+	maxConflictCache = 512
+)
+
+// worktreeName is een geldige naam voor een nieuwe agent-worktree: ook de naam van de map en
+// (na agentBranchPrefix) van de branch.
+var worktreeName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
+
+// WorktreeOverlap zijn de bestanden waarin twee agent-branches met elkaar zouden conflicteren.
+type WorktreeOverlap struct {
+	// Name en Path zijn die van de andere worktree.
+	Name  string   `json:"name"`
+	Path  string   `json:"path"`
+	Files []string `json:"files"`
+}
+
+// WorktreeInfo is één werkmap in de cockpit.
+type WorktreeInfo struct {
+	Path string `json:"path"`
+	// Name is de naam van de map.
+	Name string `json:"name"`
+	// Branch is leeg als HEAD detached is.
+	Branch   string `json:"branch"`
+	Head     string `json:"head"`
+	Detached bool   `json:"detached"`
+	// Main is de hoofdwerkmap van de repository; Current de werkmap die in deze tab open is.
+	Main    bool `json:"main"`
+	Current bool `json:"current"`
+	// Agent: de werkmap staat onder .claude/worktrees, waar Claude Code zijn agents laat werken.
+	Agent bool `json:"agent"`
+	// Locked: Claude Code zet dat aan zolang een agent erin werkt.
+	Locked     bool   `json:"locked"`
+	LockReason string `json:"lockReason"`
+	// Prunable: de map is weg; Prune ruimt de vermelding op.
+	Prunable bool `json:"prunable"`
+	// Ahead en Behind tellen de commits tegenover de basis (WorktreeList.BaseCommit).
+	Ahead  int `json:"ahead"`
+	Behind int `json:"behind"`
+	// Changed is het aantal bestanden met wijzigingen die nog niet gecommit zijn.
+	Changed int `json:"changed"`
+	// LastActivity is de laatste wijziging van zo'n bestand, of anders de laatste commit.
+	LastActivity time.Time `json:"lastActivity"`
+	Subject      string    `json:"subject"`
+	CommitTime   time.Time `json:"commitTime"`
+	// Conflicts zijn de bestanden die conflicteren als deze branch in de basis gemerged wordt.
+	Conflicts []string `json:"conflicts"`
+	// Overlaps zijn de andere agent-branches waarmee deze zou conflicteren, met de bestanden.
+	Overlaps []WorktreeOverlap `json:"overlaps"`
+	// Status is wat de agent zelf meldde (de MCP-tool report_status); nil als hij niets meldde.
+	Status *AgentStatus `json:"status"`
+}
+
+// WorktreeList is wat de cockpit toont.
+type WorktreeList struct {
+	// Base is de branch van de werkmap in deze tab, waar alles tegen vergeleken wordt; leeg als
+	// HEAD daar detached is.
+	Base       string         `json:"base"`
+	BaseCommit string         `json:"baseCommit"`
+	Worktrees  []WorktreeInfo `json:"worktrees"`
+}
+
+// WorktreeRemoval zegt hoe ver Remove mag gaan.
+type WorktreeRemoval struct {
+	// DeleteBranch verwijdert daarna ook de branch van de worktree; terug te halen met Undo.
+	DeleteBranch bool `json:"deleteBranch"`
+	// Force gaat door ondanks wijzigingen die niet gecommit zijn (die gaan naar de prullenbak),
+	// en verwijdert ook een branch met commits die nergens anders staan.
+	Force bool `json:"force"`
+}
+
+// Launcher opent een terminal met Claude Code in dir; zie desktop.OpenTerminal.
+type Launcher func(dir string) error
+
+// WorktreeService is de cockpit voor worktrees en de agents die erin werken.
+type WorktreeService struct {
+	workspace *Workspace
+	trash     func(paths []string) error
+	launch    Launcher
+	statuses  *AgentStatuses
+
+	mu sync.Mutex
+	// conflicts onthoudt MergeConflicts per paar commits: die uitkomst verandert nooit, en
+	// merge-tree schrijft bij elke aanroep objecten.
+	conflicts map[[2]string][]string
+	// changed onthoudt per basis en branch welke bestanden de branch zelf veranderde.
+	changed map[[2]string][]string
+	// excluded zijn de repositories waarin de map met agent-worktrees al uitgesloten is.
+	excluded map[string]bool
+}
+
+// NewWorktreeService maakt een WorktreeService. launch is nil waar de app geen terminal kan
+// openen, zoals in de servermodus.
+func NewWorktreeService(workspace *Workspace, trash func(paths []string) error, launch Launcher, statuses *AgentStatuses) *WorktreeService {
+	return &WorktreeService{
+		workspace: workspace,
+		trash:     trash,
+		launch:    launch,
+		statuses:  statuses,
+		conflicts: map[[2]string][]string{},
+		changed:   map[[2]string][]string{},
+		excluded:  map[string]bool{},
+	}
+}
+
+// List geeft de werkmappen van de repository in root, vergeleken met de branch van root.
+func (s *WorktreeService) List(ctx context.Context, root string) (WorktreeList, error) {
+	if err := s.workspace.require(root); err != nil {
+		return WorktreeList{}, err
+	}
+
+	runner := s.workspace.git
+
+	worktrees, err := runner.Worktrees(ctx, root)
+	if err != nil {
+		return WorktreeList{}, toError(err)
+	}
+	head, err := runner.Head(ctx, root)
+	if err != nil {
+		return WorktreeList{}, toError(err)
+	}
+	branches, err := runner.Branches(ctx, root)
+	if err != nil {
+		return WorktreeList{}, toError(err)
+	}
+
+	list := WorktreeList{Base: head.Branch, BaseCommit: head.Commit, Worktrees: []WorktreeInfo{}}
+	agentDir := ""
+	if len(worktrees) > 0 {
+		agentDir = filepath.Join(worktrees[0].Path, agentFolder)
+	}
+
+	for i, wt := range worktrees {
+		if wt.Bare {
+			continue
+		}
+
+		info := WorktreeInfo{
+			Path:       wt.Path,
+			Name:       filepath.Base(wt.Path),
+			Branch:     wt.Branch,
+			Head:       wt.Head,
+			Detached:   wt.Detached,
+			Main:       i == 0,
+			Current:    samePath(wt.Path, root),
+			Agent:      i > 0 && insidePath(wt.Path, agentDir),
+			Locked:     wt.Locked,
+			LockReason: wt.LockReason,
+			Prunable:   wt.Prunable,
+			Conflicts:  []string{},
+			Overlaps:   []WorktreeOverlap{},
+		}
+		for _, b := range branches {
+			if !b.Remote && b.Name == wt.Branch && wt.Branch != "" {
+				info.Subject, info.CommitTime = b.Subject, b.CommitTime
+			}
+		}
+		if !wt.Prunable {
+			s.readWorkingTree(ctx, &info)
+		}
+		if !info.Current && head.Commit != "" && wt.Head != "" {
+			s.compare(ctx, root, head.Commit, &info)
+		}
+		if status, ok := s.statuses.get(wt.Path); ok {
+			info.Status = &status
+		}
+
+		list.Worktrees = append(list.Worktrees, info)
+	}
+
+	s.addOverlaps(ctx, root, head.Commit, list.Worktrees)
+
+	if slices.ContainsFunc(list.Worktrees, func(info WorktreeInfo) bool { return info.Agent }) {
+		s.excludeAgentFolder(ctx, root)
+	}
+
+	return list, nil
+}
+
+// excludeAgentFolder houdt .claude/worktrees uit Wijzigingen, ook als Claude Code de worktrees
+// maakte en niet de app: anders staat daar "?? .claude/". Eén keer per repository; de regel in
+// .git/info/exclude is lokaal en verandert niets aan wat er gecommit wordt.
+func (s *WorktreeService) excludeAgentFolder(ctx context.Context, root string) {
+	key := pathKey(root)
+
+	s.mu.Lock()
+	done := s.excluded[key]
+	s.excluded[key] = true
+	s.mu.Unlock()
+
+	if !done {
+		_ = s.workspace.git.ExcludeLocally(ctx, root, agentExclude) //nolint:errcheck // Zonder de regel werkt alles, alleen staat de map in Wijzigingen.
+	}
+}
+
+// readWorkingTree telt de wijzigingen in de werkmap zelf, en wanneer daar het laatst iets veranderde.
+func (s *WorktreeService) readWorkingTree(ctx context.Context, info *WorktreeInfo) {
+	info.LastActivity = info.CommitTime
+
+	status, err := s.workspace.git.Status(ctx, info.Path)
+	if err != nil {
+		return
+	}
+	info.Changed = len(status.Files)
+
+	for i, f := range status.Files {
+		if i == maxActivityFiles {
+			break
+		}
+		if stat, err := os.Stat(filepath.Join(info.Path, filepath.FromSlash(f.Path))); err == nil && stat.ModTime().After(info.LastActivity) {
+			info.LastActivity = stat.ModTime()
+		}
+	}
+}
+
+// compare vult Ahead, Behind en Conflicts tegenover de basis.
+func (s *WorktreeService) compare(ctx context.Context, root, base string, info *WorktreeInfo) {
+	ahead, behind, err := s.workspace.git.Divergence(ctx, root, base, info.Head)
+	if err != nil {
+		return
+	}
+	info.Ahead, info.Behind = ahead, behind
+
+	// Alleen als beide kanten iets eigens hebben, kan er een conflict zijn; anders is het een
+	// fast-forward, of valt er niets te mergen.
+	if ahead > 0 && behind > 0 {
+		if files, ok := s.mergeConflicts(ctx, root, base, info.Head); ok {
+			info.Conflicts = files
+		}
+	}
+}
+
+// addOverlaps vergelijkt de agent-branches met eigen commits onderling. Een overlap is een
+// bestand dat beide agents zelf veranderden en waarin ze zouden conflicteren. Een conflict dat
+// alleen komt doordat de ene agent een nieuwere basis heeft dan de andere, telt niet: dat staat
+// al bij Conflicts van die andere.
+func (s *WorktreeService) addOverlaps(ctx context.Context, root, base string, list []WorktreeInfo) {
+	if base == "" {
+		return
+	}
+
+	var agents []int
+	for i, info := range list {
+		if info.Agent && !info.Current && info.Ahead > 0 {
+			agents = append(agents, i)
+		}
+	}
+	if len(agents) > maxOverlapAgents {
+		agents = agents[:maxOverlapAgents]
+	}
+
+	for x, i := range agents {
+		for _, j := range agents[x+1:] {
+			a, b := &list[i], &list[j]
+			if a.Head == b.Head {
+				continue
+			}
+			files := s.sharedConflicts(ctx, root, base, a.Head, b.Head)
+			if len(files) == 0 {
+				continue
+			}
+			a.Overlaps = append(a.Overlaps, WorktreeOverlap{Name: b.Name, Path: b.Path, Files: files})
+			b.Overlaps = append(b.Overlaps, WorktreeOverlap{Name: a.Name, Path: a.Path, Files: files})
+		}
+	}
+}
+
+// sharedConflicts zijn de bestanden waarin a en b conflicteren én die ze allebei zelf veranderden
+// sinds ze van base afsplitsten.
+func (s *WorktreeService) sharedConflicts(ctx context.Context, root, base, a, b string) []string {
+	conflicts, ok := s.mergeConflicts(ctx, root, a, b)
+	if !ok || len(conflicts) == 0 {
+		return nil
+	}
+	ownA, okA := s.changedFiles(ctx, root, base, a)
+	ownB, okB := s.changedFiles(ctx, root, base, b)
+	if !okA || !okB {
+		return nil
+	}
+
+	var shared []string
+	for _, file := range conflicts {
+		if slices.Contains(ownA, file) && slices.Contains(ownB, file) {
+			shared = append(shared, file)
+		}
+	}
+
+	return shared
+}
+
+// changedFiles is git.RangeFiles als lijst paden (ook het oude pad bij een hernoeming), met een
+// geheugen per basis en branch.
+func (s *WorktreeService) changedFiles(ctx context.Context, root, base, head string) ([]string, bool) {
+	key := [2]string{base, head}
+
+	s.mu.Lock()
+	paths, ok := s.changed[key]
+	s.mu.Unlock()
+	if ok {
+		return paths, true
+	}
+
+	files, err := s.workspace.git.RangeFiles(ctx, root, base, head)
+	if err != nil {
+		return nil, false
+	}
+	paths = []string{}
+	for _, f := range files {
+		paths = append(paths, f.Path)
+		if f.OrigPath != "" {
+			paths = append(paths, f.OrigPath)
+		}
+	}
+
+	s.mu.Lock()
+	if len(s.changed) >= maxConflictCache {
+		clear(s.changed)
+	}
+	s.changed[key] = paths
+	s.mu.Unlock()
+
+	return paths, true
+}
+
+// mergeConflicts is git.MergeConflicts met een geheugen. ok is onwaar als git het niet kon
+// bepalen, zoals bij branches zonder gemeenschappelijke geschiedenis.
+func (s *WorktreeService) mergeConflicts(ctx context.Context, root, a, b string) ([]string, bool) {
+	key := [2]string{a, b}
+	if b < a {
+		key = [2]string{b, a}
+	}
+
+	s.mu.Lock()
+	files, ok := s.conflicts[key]
+	s.mu.Unlock()
+	if ok {
+		return files, true
+	}
+
+	files, err := s.workspace.git.MergeConflicts(ctx, root, key[0], key[1])
+	if err != nil {
+		return nil, false
+	}
+
+	s.mu.Lock()
+	if len(s.conflicts) >= maxConflictCache {
+		clear(s.conflicts)
+	}
+	s.conflicts[key] = files
+	s.mu.Unlock()
+
+	return files, true
+}
+
+// Files geeft de bestanden die de branch van de worktree op path veranderde sinds hij van de
+// basis afsplitste: wat een merge zou binnenbrengen.
+func (s *WorktreeService) Files(ctx context.Context, root, path string) ([]CommitFile, error) {
+	wt, base, err := s.withBase(ctx, root, path)
+	if err != nil {
+		return nil, err
+	}
+
+	files, err := s.workspace.git.RangeFiles(ctx, root, base, wt.Head)
+	if err != nil {
+		return nil, toError(err)
+	}
+
+	result := make([]CommitFile, 0, len(files))
+	for _, f := range files {
+		result = append(result, CommitFile{Path: f.Path, OrigPath: f.OrigPath, Change: ChangeKind(f.Change)})
+	}
+
+	return result, nil
+}
+
+// Diff geeft de diff van één bestand uit Files.
+func (s *WorktreeService) Diff(ctx context.Context, root, path, file, origPath string, ignoreWhitespace bool) (FileDiff, error) {
+	if err := validPath(file); err != nil {
+		return FileDiff{}, err
+	}
+	if origPath != "" {
+		if err := validPath(origPath); err != nil {
+			return FileDiff{}, err
+		}
+	}
+
+	wt, base, err := s.withBase(ctx, root, path)
+	if err != nil {
+		return FileDiff{}, err
+	}
+
+	diff, err := s.workspace.git.RangeDiff(ctx, root, base, wt.Head, file, origPath, git.DiffOptions{IgnoreWhitespace: ignoreWhitespace})
+	if err != nil {
+		return FileDiff{}, toError(err)
+	}
+
+	return toFileDiff(diff), nil
+}
+
+// withBase zoekt de worktree op path en de commit van de basis.
+func (s *WorktreeService) withBase(ctx context.Context, root, path string) (git.Worktree, string, error) {
+	wt, err := s.find(ctx, root, path)
+	if err != nil {
+		return git.Worktree{}, "", err
+	}
+
+	head, err := s.workspace.git.Head(ctx, root)
+	if err != nil {
+		return git.Worktree{}, "", toError(err)
+	}
+	if head.Commit == "" || wt.Head == "" {
+		return git.Worktree{}, "", invalidArgument("no commits to compare")
+	}
+
+	return wt, head.Commit, nil
+}
+
+// Create maakt een agent-worktree: de map .claude/worktrees/<name> met een nieuwe branch
+// agent/<name> op base, een lokale branch (leeg is de branch van root). Het resultaat is het pad.
+func (s *WorktreeService) Create(ctx context.Context, root, name, base string) (string, error) {
+	if err := s.workspace.require(root); err != nil {
+		return "", err
+	}
+	if !worktreeName.MatchString(name) {
+		return "", &Error{Code: CodeInvalidWorktreeName}
+	}
+
+	runner := s.workspace.git
+
+	worktrees, err := runner.Worktrees(ctx, root)
+	if err != nil {
+		return "", toError(err)
+	}
+	if len(worktrees) == 0 {
+		return "", &Error{Code: CodeInternal, Detail: "git listed no worktrees"}
+	}
+
+	commit, err := s.baseCommit(ctx, root, base)
+	if err != nil {
+		return "", err
+	}
+
+	branch := agentBranchPrefix + name
+	branches, err := runner.Branches(ctx, root)
+	if err != nil {
+		return "", toError(err)
+	}
+	if slices.ContainsFunc(branches, func(b git.Branch) bool { return !b.Remote && b.Name == branch }) {
+		return "", &Error{Code: CodeWorktreeExists, Detail: "branch " + branch}
+	}
+
+	path := filepath.Join(worktrees[0].Path, agentFolder, name)
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		return "", &Error{Code: CodeWorktreeExists, Detail: path}
+	}
+
+	// Zonder deze regel staat de nieuwe map als niet-gevolgd in Wijzigingen. Lukt het niet, dan
+	// werkt de worktree toch; alleen staat hij er dan bij.
+	_ = runner.ExcludeLocally(ctx, root, agentExclude) //nolint:errcheck // Zie hierboven.
+
+	if err := runner.AddWorktree(ctx, root, path, branch, commit); err != nil {
+		return "", toError(err)
+	}
+
+	return path, nil
+}
+
+// baseCommit is de commit van lokale branch base, of van HEAD in root als base leeg is.
+func (s *WorktreeService) baseCommit(ctx context.Context, root, base string) (string, error) {
+	runner := s.workspace.git
+
+	if base == "" {
+		head, err := runner.Head(ctx, root)
+		if err != nil {
+			return "", toError(err)
+		}
+		if head.Commit == "" {
+			return "", invalidArgument("the branch has no commits yet")
+		}
+
+		return head.Commit, nil
+	}
+
+	branches, err := runner.Branches(ctx, root)
+	if err != nil {
+		return "", toError(err)
+	}
+	for _, b := range branches {
+		if !b.Remote && b.Name == base {
+			return b.Commit, nil
+		}
+	}
+
+	return "", invalidArgument("unknown branch: " + base)
+}
+
+// Remove haalt de worktree op path weg. Draait er een agent (locked), dan weigert Remove. Met
+// wijzigingen die niet gecommit zijn alleen met Force; de map gaat dan naar de prullenbak.
+func (s *WorktreeService) Remove(ctx context.Context, root, path string, removal WorktreeRemoval) error {
+	wt, err := s.find(ctx, root, path)
+	if err != nil {
+		return err
+	}
+
+	runner := s.workspace.git
+
+	switch {
+	case samePath(wt.Path, root) || s.workspace.IsOpen(wt.Path):
+		return invalidArgument("this worktree is open in the app; close its tab first")
+	case wt.Locked:
+		return &Error{Code: CodeWorktreeLocked, Detail: wt.LockReason}
+	}
+
+	worktrees, err := runner.Worktrees(ctx, root)
+	if err != nil {
+		return toError(err)
+	}
+	if samePath(worktrees[0].Path, wt.Path) {
+		return invalidArgument("the main worktree cannot be removed")
+	}
+
+	if wt.Prunable {
+		if err := runner.PruneWorktrees(ctx, root); err != nil {
+			return toError(err)
+		}
+	} else if err := s.removeWorkingTree(ctx, root, wt, removal.Force); err != nil {
+		return err
+	}
+	s.statuses.forget(wt.Path)
+
+	if removal.DeleteBranch && wt.Branch != "" {
+		return NewBranchService(s.workspace).Delete(ctx, root, wt.Branch, removal.Force)
+	}
+
+	return nil
+}
+
+func (s *WorktreeService) removeWorkingTree(ctx context.Context, root string, wt git.Worktree, force bool) error {
+	runner := s.workspace.git
+
+	status, err := runner.Status(ctx, wt.Path)
+	if err != nil {
+		return toError(err)
+	}
+	if len(status.Files) == 0 {
+		return toError(runner.RemoveWorktree(ctx, root, wt.Path))
+	}
+	if !force {
+		return &Error{Code: CodeWorktreeDirty}
+	}
+
+	// Niet weggooien maar naar de prullenbak: wat de agent nog niet committe, is zo terug te halen.
+	if err := s.trash([]string{wt.Path}); err != nil {
+		return toError(err)
+	}
+
+	return toError(runner.PruneWorktrees(ctx, root))
+}
+
+// Prune ruimt de vermeldingen op van worktrees waarvan de map weg is.
+func (s *WorktreeService) Prune(ctx context.Context, root string) error {
+	if err := s.workspace.require(root); err != nil {
+		return err
+	}
+
+	return toError(s.workspace.git.PruneWorktrees(ctx, root))
+}
+
+// StartAgent opent een terminal met Claude Code in de worktree op path.
+func (s *WorktreeService) StartAgent(ctx context.Context, root, path string) error {
+	wt, err := s.find(ctx, root, path)
+	if err != nil {
+		return err
+	}
+	if s.launch == nil {
+		return &Error{Code: CodeUnsupported, Detail: "starting Claude Code is only possible in the desktop app"}
+	}
+	if wt.Prunable {
+		return &Error{Code: CodeNotFound, Detail: wt.Path}
+	}
+
+	if err := s.launch(wt.Path); err != nil {
+		switch {
+		case errors.Is(err, exec.ErrNotFound):
+			return &Error{Code: CodeClaudeNotFound}
+		case errors.Is(err, errors.ErrUnsupported):
+			return &Error{Code: CodeUnsupported, Detail: err.Error()}
+		default:
+			return &Error{Code: CodeInternal, Detail: err.Error()}
+		}
+	}
+
+	return nil
+}
+
+// find zoekt de worktree op path onder de worktrees van root. Zo komt er alleen een pad bij git
+// of het bestandssysteem dat git zelf als worktree noemde.
+func (s *WorktreeService) find(ctx context.Context, root, path string) (git.Worktree, error) {
+	if err := s.workspace.require(root); err != nil {
+		return git.Worktree{}, err
+	}
+	if path == "" || !filepath.IsAbs(path) {
+		return git.Worktree{}, invalidArgument("path must be absolute")
+	}
+
+	worktrees, err := s.workspace.git.Worktrees(ctx, root)
+	if err != nil {
+		return git.Worktree{}, toError(err)
+	}
+	for _, wt := range worktrees {
+		if !wt.Bare && samePath(wt.Path, path) {
+			return wt, nil
+		}
+	}
+
+	return git.Worktree{}, invalidArgument("unknown worktree: " + cutText(strings.TrimSpace(path), 200))
+}

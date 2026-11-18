@@ -1,0 +1,279 @@
+package git
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+)
+
+// ErrNoMergeBase betekent dat twee commits geen gemeenschappelijke voorouder hebben.
+var ErrNoMergeBase = errors.New("git: no merge base")
+
+// Worktree is een werkmap van een repository: de hoofdwerkmap of een gekoppelde (`git worktree add`).
+type Worktree struct {
+	// Path is het absolute pad, met de scheidingstekens van het systeem.
+	Path string
+	// Head is de commit van HEAD; leeg in een kale repository of op een branch zonder commits.
+	Head string
+	// Branch is de korte naam, zoals "main"; leeg als HEAD detached is.
+	Branch   string
+	Detached bool
+	Bare     bool
+	// Locked staat aan na `git worktree lock`. Claude Code doet dat zolang een agent erin werkt.
+	Locked     bool
+	LockReason string
+	// Prunable betekent dat de map er niet meer is; `git worktree prune` ruimt de vermelding op.
+	Prunable       bool
+	PrunableReason string
+}
+
+// Worktrees geeft de werkmappen van de repository waar root in ligt; de hoofdwerkmap eerst.
+func (r *Runner) Worktrees(ctx context.Context, root string) ([]Worktree, error) {
+	out, err := r.Read(ctx, root, "worktree", "list", "--porcelain", "-z")
+	if err != nil {
+		return nil, err
+	}
+
+	return ParseWorktrees(out)
+}
+
+// ParseWorktrees leest `git worktree list --porcelain -z`: per werkmap regels als "worktree <pad>"
+// en "branch refs/heads/main", elk afgesloten met NUL, en een lege regel na elke werkmap.
+func ParseWorktrees(out []byte) ([]Worktree, error) {
+	var list []Worktree
+	var current *Worktree
+
+	flush := func() {
+		if current != nil {
+			list = append(list, *current)
+			current = nil
+		}
+	}
+
+	for _, line := range strings.Split(string(out), "\x00") {
+		if line == "" {
+			flush()
+
+			continue
+		}
+
+		key, value, _ := strings.Cut(line, " ")
+		if key == "worktree" {
+			flush()
+			current = &Worktree{Path: filepath.FromSlash(value)}
+
+			continue
+		}
+		if current == nil {
+			return nil, fmt.Errorf("git worktree list: unexpected output near %q", line)
+		}
+
+		switch key {
+		case "HEAD":
+			// Een branch zonder commits heeft als HEAD alleen nullen.
+			if strings.Trim(value, "0") != "" {
+				current.Head = value
+			}
+		case "branch":
+			current.Branch = strings.TrimPrefix(value, "refs/heads/")
+		case "detached":
+			current.Detached = true
+		case "bare":
+			current.Bare = true
+		case "locked":
+			current.Locked = true
+			current.LockReason = value
+		case "prunable":
+			current.Prunable = true
+			current.PrunableReason = value
+		}
+	}
+	flush()
+
+	return list, nil
+}
+
+// Divergence telt de commits die head heeft en base niet (ahead), en andersom (behind). Anders dan
+// AheadBehind, dat HEAD met zijn upstream vergelijkt, gaat het hier om twee willekeurige commits.
+func (r *Runner) Divergence(ctx context.Context, root, base, head string) (ahead, behind int, err error) {
+	if !ValidHash(base) || !ValidHash(head) {
+		return 0, 0, ErrInvalidRevision
+	}
+
+	out, err := r.Read(ctx, root, "rev-list", "--left-right", "--count", "--end-of-options", base+"..."+head)
+	if err != nil {
+		return 0, 0, err
+	}
+
+	// "<links>\t<rechts>": links zijn de commits van base, rechts die van head.
+	fields := strings.Fields(string(out))
+	if len(fields) != 2 {
+		return 0, 0, fmt.Errorf("git rev-list: unexpected output %q", strings.TrimSpace(string(out)))
+	}
+	if behind, err = strconv.Atoi(fields[0]); err != nil {
+		return 0, 0, err
+	}
+	if ahead, err = strconv.Atoi(fields[1]); err != nil {
+		return 0, 0, err
+	}
+
+	return ahead, behind, nil
+}
+
+// MergeBase geeft de beste gemeenschappelijke voorouder van a en b, of ErrNoMergeBase.
+func (r *Runner) MergeBase(ctx context.Context, root, a, b string) (string, error) {
+	if !ValidHash(a) || !ValidHash(b) {
+		return "", ErrInvalidRevision
+	}
+
+	out, err := r.Read(ctx, root, "merge-base", "--end-of-options", a, b)
+	if isExit(err, 1) {
+		return "", ErrNoMergeBase
+	}
+	if err != nil {
+		return "", err
+	}
+
+	return strings.TrimSpace(string(out)), nil
+}
+
+// RangeFiles geeft de bestanden die head veranderde sinds hij van base afsplitste: wat een merge
+// van head in base zou binnenbrengen, net als `git diff base...head`.
+func (r *Runner) RangeFiles(ctx context.Context, root, base, head string) ([]CommitFile, error) {
+	from, err := r.MergeBase(ctx, root, base, head)
+	if err != nil {
+		return nil, err
+	}
+
+	out, err := r.Read(ctx, root, "diff-tree", "-r", "-z", "--name-status", "--find-renames", "--no-commit-id", "--end-of-options", from, head)
+	if err != nil {
+		return nil, err
+	}
+
+	return parseNameStatus(out)
+}
+
+// RangeDiff geeft de diff van één bestand tussen het afsplitspunt van head en base, en head.
+func (r *Runner) RangeDiff(ctx context.Context, root, base, head, path, origPath string, opts DiffOptions) (FileDiff, error) {
+	from, err := r.MergeBase(ctx, root, base, head)
+	if err != nil {
+		return FileDiff{}, err
+	}
+
+	args := append([]string{"diff-tree", "-p", "-r", "--no-commit-id"}, opts.args()...)
+	args = append(args, "--end-of-options", from, head, "--", path)
+	if origPath != "" {
+		args = append(args, origPath)
+	}
+
+	return r.diffOne(ctx, root, args, false)
+}
+
+// MergeConflicts zegt welke bestanden conflicteren als a en b samengevoegd worden, zonder iets aan
+// een werkmap of branch te veranderen. Een lege lijst betekent dat de merge schoon zou zijn.
+//
+// git merge-tree schrijft de tree van het resultaat wel als objecten in de repository; die ruimt
+// git gc later op.
+func (r *Runner) MergeConflicts(ctx context.Context, root, a, b string) ([]string, error) {
+	if !ValidHash(a) || !ValidHash(b) {
+		return nil, ErrInvalidRevision
+	}
+
+	out, err := r.Read(ctx, root, "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", "--end-of-options", a, b)
+	if err != nil && !isExit(err, 1) {
+		return nil, err
+	}
+
+	// "<tree>\0" en bij conflicten daarna "<pad>\0" per bestand. Een bestand kan vaker voorkomen.
+	fields := strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00")
+	files := []string{}
+	for _, path := range fields[1:] {
+		if path != "" && (len(files) == 0 || files[len(files)-1] != path) {
+			files = append(files, path)
+		}
+	}
+	if err != nil && len(files) == 0 {
+		return nil, fmt.Errorf("git merge-tree: conflict without files: %w", err)
+	}
+
+	return files, nil
+}
+
+// AddWorktree maakt een gekoppelde werkmap op path met een nieuwe branch op commit base.
+func (r *Runner) AddWorktree(ctx context.Context, root, path, branch, base string) error {
+	if !ValidHash(base) {
+		return ErrInvalidRevision
+	}
+	if _, err := r.CheckBranchName(ctx, root, branch); err != nil {
+		return err
+	}
+	if !filepath.IsAbs(path) {
+		return fmt.Errorf("git worktree add: path must be absolute: %s", path)
+	}
+
+	_, err := r.Run(ctx, root, "worktree", "add", "--quiet", "-b", branch, "--", path, base)
+
+	return err
+}
+
+// RemoveWorktree haalt een schone gekoppelde werkmap weg. Met wijzigingen of een lock weigert git.
+func (r *Runner) RemoveWorktree(ctx context.Context, root, path string) error {
+	_, err := r.Run(ctx, root, "worktree", "remove", "--", path)
+
+	return err
+}
+
+// PruneWorktrees ruimt de vermeldingen op van werkmappen waarvan de map weg is.
+func (r *Runner) PruneWorktrees(ctx context.Context, root string) error {
+	_, err := r.Run(ctx, root, "worktree", "prune")
+
+	return err
+}
+
+// ExcludeLocally zet pattern in .git/info/exclude, als die regel er nog niet staat. Dat bestand is
+// lokaal en gaat niet mee in commits, anders dan .gitignore. Staat het patroon al in .gitignore,
+// dan kan de regel geen kwaad. (git check-ignore kan hier niet: dat weigert met
+// GIT_LITERAL_PATHSPECS, en die zet de runner altijd.)
+func (r *Runner) ExcludeLocally(ctx context.Context, root, pattern string) error {
+	_, commonDir, err := r.GitDirs(ctx, root)
+	if err != nil {
+		return err
+	}
+
+	info := filepath.Join(commonDir, "info")
+	if err := os.MkdirAll(info, 0o755); err != nil {
+		return err
+	}
+
+	path := filepath.Join(info, "exclude")
+	existing, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	for _, line := range strings.Split(string(existing), "\n") {
+		if strings.TrimSpace(line) == pattern {
+			return nil
+		}
+	}
+
+	line := pattern + "\n"
+	if len(existing) > 0 && !strings.HasSuffix(string(existing), "\n") {
+		line = "\n" + line
+	}
+
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	if _, err := file.WriteString(line); err != nil {
+		file.Close() //nolint:errcheck,gosec // De schrijffout is de fout die telt.
+
+		return err
+	}
+
+	return file.Close()
+}

@@ -46,6 +46,8 @@ type Services struct {
 	Branches  *services.BranchService
 	Sync      *services.SyncService
 	Conflicts *services.ConflictService
+	// Agents neemt de status aan die agents melden (report_status); zonder is die tool er niet.
+	Agents *services.AgentReporter
 }
 
 // toolError is een fout voor het model, geen fout van de app.
@@ -82,6 +84,9 @@ type Tools struct {
 func NewTools(app App, svc Services) *Tools {
 	t := &Tools{app: app, services: svc}
 	t.tools = append(t.readTools(), t.actionTools()...)
+	if svc.Agents != nil {
+		t.tools = append(t.tools, t.agentTools()...)
+	}
 
 	return t
 }
@@ -398,6 +403,38 @@ func (t *Tools) actionTools() []tool {
 			},
 			group: groupSync,
 			run:   t.push,
+		},
+	}
+}
+
+// agentTools zijn voor agents die in een worktree werken: hun status in de agent-cockpit van de
+// app (de weergave Worktrees). Ze veranderen niets aan git, dus geen groep en geen bevestiging; de
+// melding is alleen tekst in de app.
+func (t *Tools) agentTools() []tool {
+	return []tool{
+		{
+			Tool: Tool{
+				Name: "report_status",
+				Description: "Tell the agent cockpit of Git Client MX (the Worktrees view) what you are doing in your worktree, so the user can follow " +
+					"parallel agents at a glance. Call it when you start a task, at milestones, when you wait for the user, and when you are done " +
+					"or blocked. Pass the absolute path of your working directory. Changes nothing in the repository.",
+				InputSchema: schema(map[string]any{
+					"worktree": stringProperty("Absolute path of the worktree you work in: your working directory"),
+					"state": map[string]any{
+						"type":        "string",
+						"enum":        []string{string(services.AgentWorking), string(services.AgentWaiting), string(services.AgentDone), string(services.AgentBlocked)},
+						"description": "working, waiting (for the user), done, or blocked (cannot continue without help)",
+					},
+					"message": map[string]any{
+						"type":        "string",
+						"maxLength":   services.MaxAgentMessage,
+						"description": "One line about what you are doing or what you need, at most 200 characters",
+					},
+				}, "worktree", "state"),
+				ReadOnly: true,
+			},
+			noRepository: true,
+			run:          t.reportStatus,
 		},
 	}
 }
@@ -800,6 +837,26 @@ func (t *Tools) getConflict(ctx context.Context, c call) (any, error) {
 	}
 
 	return result, nil
+}
+
+// --- Agents ---
+
+func (t *Tools) reportStatus(ctx context.Context, c call) (any, error) {
+	var in struct {
+		Worktree string `json:"worktree"`
+		State    string `json:"state"`
+		Message  string `json:"message"`
+	}
+	if err := decode(c.args, &in); err != nil {
+		return nil, err
+	}
+
+	path, err := t.services.Agents.Report(ctx, in.Worktree, services.AgentState(in.State), in.Message)
+	if err != nil {
+		return nil, err
+	}
+
+	return fmt.Sprintf("Reported %s for %s; the user sees it in the Worktrees view of the app.", in.State, filepath.Base(path)), nil
 }
 
 func (t *Tools) showFile(ctx context.Context, c call) (any, error) {

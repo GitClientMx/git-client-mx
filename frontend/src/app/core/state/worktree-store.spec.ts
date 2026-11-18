@@ -1,0 +1,148 @@
+import { TestBed } from '@angular/core/testing';
+
+import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, worktree, worktreeList } from '../../testing/fake-backend';
+import { AppError } from '../wails/app-error';
+import { ChangeKind, CommitFile } from '../wails/backend';
+import { RepositoryStore } from './repository-store';
+import { WORKTREE_POLL_MS, WorktreeStore } from './worktree-store';
+
+const FILES: CommitFile[] = [
+  { path: 'a.txt', origPath: '', change: ChangeKind.ChangeModified },
+  { path: 'b.txt', origPath: '', change: ChangeKind.ChangeAdded },
+];
+
+describe('WorktreeStore', () => {
+  let backend: FakeBackend;
+  let store: WorktreeStore;
+
+  async function open(): Promise<void> {
+
+    store = TestBed.inject(WorktreeStore);
+    await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
+    TestBed.tick();
+    await vi.waitFor(() => expect(store.loaded()).toBe(true));
+  }
+
+  beforeEach(() => {
+    backend = createFakeBackend();
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), worktree({ path: 'C:\\elders', name: 'elders', main: false, current: false }), agentWorktree('one')]));
+    backend.worktreeFiles.mockResolvedValue(FILES);
+    TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it('laadt de worktrees en kiest de eerste agent, met zijn eerste bestand', async () => {
+    await open();
+
+    expect(store.worktrees()).toHaveLength(3);
+    expect(store.others()).toHaveLength(2);
+    expect(store.base()).toBe('main');
+    expect(store.selected()?.name).toBe('one');
+
+    const one = agentWorktree('one');
+
+    await vi.waitFor(() => expect(store.selectedFile()).toEqual(FILES[0]));
+    expect(backend.worktreeFiles).toHaveBeenCalledWith(REPOSITORY.root, one.path);
+    expect(backend.worktreeDiff).toHaveBeenCalledWith(REPOSITORY.root, one.path, 'a.txt', '', false);
+  });
+
+  it('vergelijkt de worktree van de tab niet met zichzelf', async () => {
+    await open();
+
+    store.select(REPOSITORY.root);
+
+    expect(store.files()).toEqual([]);
+    expect(backend.worktreeFiles).toHaveBeenCalledTimes(1);
+  });
+
+  it('laadt opnieuw als een agent zijn status meldt of de repository verandert', async () => {
+    await open();
+    backend.worktrees.mockClear();
+
+    backend.emitWorktreeStatus(agentWorktree('one').path);
+    await vi.waitFor(() => expect(backend.worktrees).toHaveBeenCalledTimes(1));
+
+    backend.emitRepositoryChanged(REPOSITORY.root);
+    await vi.waitFor(() => expect(backend.worktrees).toHaveBeenCalledTimes(2));
+
+    // Een andere repository: niet.
+    backend.emitRepositoryChanged('C:\\anders');
+    await Promise.resolve();
+    expect(backend.worktrees).toHaveBeenCalledTimes(2);
+  });
+
+  it('kijkt op een vaste tijd opnieuw zolang iemand meekijkt', async () => {
+    await open();
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    backend.worktrees.mockClear();
+
+    const stop = store.watch();
+    const again = store.watch();
+
+    await vi.waitFor(() => expect(backend.worktrees).toHaveBeenCalled());
+    backend.worktrees.mockClear();
+
+    vi.advanceTimersByTime(WORKTREE_POLL_MS);
+    await vi.waitFor(() => expect(backend.worktrees).toHaveBeenCalledTimes(1));
+
+    // Pas als de laatste stopt, stopt het kijken.
+    stop();
+    stop();
+    vi.advanceTimersByTime(WORKTREE_POLL_MS);
+    await vi.waitFor(() => expect(backend.worktrees).toHaveBeenCalledTimes(2));
+
+    again();
+    vi.advanceTimersByTime(WORKTREE_POLL_MS * 3);
+    await Promise.resolve();
+    expect(backend.worktrees).toHaveBeenCalledTimes(2);
+  });
+
+  it('laadt de bestanden opnieuw als de branch van de gekozen agent verschuift, en houdt het bestand', async () => {
+    await open();
+    await vi.waitFor(() => expect(store.selectedFile()).toEqual(FILES[0]));
+    store.selectFile(FILES[1]);
+    backend.worktreeFiles.mockClear();
+
+    // Dezelfde commit: niets opnieuw.
+    await store.load();
+    expect(backend.worktreeFiles).not.toHaveBeenCalled();
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), agentWorktree('one', { head: 'd'.repeat(40), ahead: 2 })]));
+    await store.load();
+
+    await vi.waitFor(() => expect(backend.worktreeFiles).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(store.selectedFile()).toEqual(FILES[1]));
+  });
+
+  it('meldt not_merged als de worktree weg is maar de branch nog commits heeft', async () => {
+    await open();
+    backend.removeWorktree.mockRejectedValueOnce(new AppError('not_merged', ''));
+
+    expect(await store.remove(agentWorktree('one'), true, false)).toBe('not_merged');
+    expect(store.actionError()).toBeNull();
+
+    expect(await store.deleteBranch('agent/one')).toBe(true);
+    expect(backend.deleteBranch).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', true);
+    expect(store.notice()).toContain('Undo brings it back');
+  });
+
+  it('toont een fout van een actie, en laadt daarna opnieuw', async () => {
+    await open();
+    backend.worktrees.mockClear();
+    backend.createWorktree.mockRejectedValueOnce(new AppError('invalid_worktree_name', ''));
+
+    expect(await store.create('a b')).toBeNull();
+    expect(store.actionError()?.code).toBe('invalid_worktree_name');
+    expect(backend.worktrees).toHaveBeenCalledTimes(1);
+  });
+
+  it('kiest een andere worktree als de gekozen weg is', async () => {
+    await open();
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), worktree({ path: 'C:\\elders', name: 'elders', main: false, current: false })]));
+    await store.load();
+
+    expect(store.selected()?.name).toBe('elders');
+  });
+});

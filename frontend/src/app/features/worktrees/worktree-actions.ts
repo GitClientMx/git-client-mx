@@ -1,0 +1,185 @@
+import { Dialog } from '@angular/cdk/dialog';
+import { Injectable, computed, inject } from '@angular/core';
+import { Router } from '@angular/router';
+
+import { OperationStore } from '../../core/state/operation-store';
+import { RepositoryStore } from '../../core/state/repository-store';
+import { WorktreeStore } from '../../core/state/worktree-store';
+import { AgentState, WorktreeInfo } from '../../core/wails/backend';
+import { confirm } from '../../shared/ui/confirm-dialog';
+import { prompt } from '../../shared/ui/prompt-dialog';
+import { confirmRemove } from './remove-worktree-dialog';
+import { plural } from './worktree-text';
+
+/**
+ * Wat er met een worktree kan in de cockpit, met de vragen eromheen: mergen in de basis (altijd
+ * met een merge-commit), weghalen, als tab openen, Claude Code erin starten, en een nieuwe
+ * agent-worktree maken. De lijst en het detailpaneel gebruiken dezelfde regels.
+ */
+@Injectable({ providedIn: 'root' })
+export class WorktreeActions {
+
+  private readonly dialog = inject(Dialog);
+  private readonly router = inject(Router);
+  private readonly store = inject(WorktreeStore);
+  private readonly operations = inject(OperationStore);
+  private readonly repositories = inject(RepositoryStore);
+
+  /** De basis bij naam; HEAD als die detached is. */
+  readonly base = computed(() => this.store.base() || 'HEAD');
+  /** Mergen kan niet zonder branch in de tab, en niet terwijl er al iets loopt. */
+  readonly canIntegrate = computed(() => {
+    const head = this.repositories.repository()?.head;
+
+    return head !== undefined && !head.unborn && !head.detached && this.operations.operation() === null && !this.operations.busy() && !this.store.busy();
+  });
+
+  /** Of de branch van de worktree in de basis te mergen is: een eigen branch met eigen commits. */
+  canMerge(worktree: WorktreeInfo): boolean {
+
+    return this.canIntegrate() && !worktree.current && !worktree.prunable && worktree.branch !== '' && worktree.ahead > 0;
+  }
+
+  /** Weghalen kan niet bij de hoofdwerkmap, een worktree die als tab open is, of waar een agent in draait. */
+  canRemove(worktree: WorktreeInfo): boolean {
+
+    return !this.store.busy() && !worktree.main && !worktree.current && !worktree.locked && !this.isOpen(worktree);
+  }
+
+  /** Claude Code starten kan in elke worktree die er is, behalve waar al een agent in draait. */
+  canStart(worktree: WorktreeInfo): boolean {
+
+    return !this.store.busy() && !worktree.prunable && !worktree.locked;
+  }
+
+  canOpen(worktree: WorktreeInfo): boolean {
+
+    return !worktree.current && !worktree.prunable;
+  }
+
+  /** Waarom weghalen niet kan, voor de tooltip; leeg als het wel kan. */
+  removeHint(worktree: WorktreeInfo): string {
+
+    if (worktree.main) {
+      return 'The main worktree cannot be removed';
+    }
+
+    if (worktree.current || this.isOpen(worktree)) {
+      return 'Close its tab first';
+    }
+
+    return worktree.locked ? 'An agent is still running in it' : '';
+  }
+
+  openTab(worktree: WorktreeInfo): void {
+
+    void this.repositories.open(worktree.path);
+  }
+
+  start(worktree: WorktreeInfo): Promise<boolean> {
+
+    return this.store.startAgent(worktree);
+  }
+
+  prune(): Promise<boolean> {
+
+    return this.store.prune();
+  }
+
+  /** Vraagt of de branch van de worktree in de basis gemerged moet worden, altijd met een merge-commit. */
+  async merge(worktree: WorktreeInfo): Promise<void> {
+
+    const base = this.base();
+    const verb = worktree.ahead === 1 ? 'is' : 'are';
+    const lines = [
+      `The ${plural(worktree.ahead, 'commit')} of ${worktree.name} ${verb} added to ${base}, with a merge commit: History then shows what came from this worktree.`,
+    ];
+
+    if (worktree.conflicts.length > 0) {
+      lines.push(`Git expects conflicts in ${worktree.conflicts.join(', ')}. The merge then stops, and you resolve them in Changes.`);
+    }
+
+    if (worktree.locked || worktree.status?.state === AgentState.AgentWorking) {
+      lines.push('The agent may still be working and add more commits.');
+    }
+
+    if (worktree.changed > 0) {
+      lines.push(`${plural(worktree.changed, 'uncommitted file')} in the worktree ${worktree.changed === 1 ? 'is' : 'are'} not part of the merge.`);
+    }
+
+    const ok = await confirm(this.dialog, { title: `Merge ${worktree.branch} into ${base}?`, message: lines.join('\n\n'), confirm: 'Merge' });
+
+    if (!ok) {
+      return;
+    }
+
+    const outcome = await this.operations.merge(worktree.branch, true);
+
+    if (outcome === 'conflict') {
+      await this.router.navigateByUrl('/changes');
+    }
+
+    await this.store.load(true);
+  }
+
+  /** Vraagt of de worktree weg mag, en of zijn branch mee moet. */
+  async remove(worktree: WorktreeInfo): Promise<void> {
+
+    const choice = await confirmRemove(this.dialog, worktree, this.base());
+
+    if (choice === null) {
+      return;
+    }
+
+    // De dialoog zei al wat er meegaat: ongecommitte bestanden naar de prullenbak, en een branch
+    // met eigen commits (terug te halen met Undo).
+    const force = worktree.changed > 0 || (choice.deleteBranch && worktree.ahead > 0);
+    const outcome = await this.store.remove(worktree, choice.deleteBranch, force);
+
+    if (outcome !== 'not_merged') {
+      return;
+    }
+
+    // Intussen kwamen er commits bij: de worktree is weg, de branch nog niet.
+    const again = await confirm(this.dialog, {
+      title: `Delete ${worktree.branch} anyway?`,
+      message: `The worktree is removed, but ${worktree.branch} has commits that are not on any other branch. Undo brings the branch back.`,
+      confirm: 'Delete branch',
+      danger: true,
+    });
+
+    if (again) {
+      await this.store.deleteBranch(worktree.branch);
+    }
+  }
+
+  /** Vraagt een naam en maakt een agent-worktree vanaf de basis; desgewenst met Claude Code erin. */
+  async newAgent(): Promise<void> {
+
+    const base = this.base();
+    const result = await prompt(this.dialog, {
+      title: 'New agent worktree',
+      label: 'Name',
+      confirm: 'Create',
+      hint: `Creates the branch agent/<name> from ${base}, in .claude/worktrees/<name>. Letters, digits, "-" and "_".`,
+      checkbox: { label: 'Start Claude Code in it', value: true },
+    });
+
+    if (result === null) {
+      return;
+    }
+
+    // De backend controleert de naam; een ongeldige geeft invalid_worktree_name in actionError.
+    const path = await this.store.create(result.value);
+    const created = this.store.worktrees().find((worktree) => worktree.path === path);
+
+    if (result.checked && created !== undefined) {
+      await this.store.startAgent(created);
+    }
+  }
+
+  private isOpen(worktree: WorktreeInfo): boolean {
+
+    return this.repositories.tabs().some((tab) => tab.root.toLowerCase() === worktree.path.toLowerCase());
+  }
+}
