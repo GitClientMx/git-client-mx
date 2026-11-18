@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import { StashStore, stashTitle } from '../../core/state/stash-store';
-import { describeError } from '../../core/wails/error-messages';
+import { errorText } from '../../core/wails/error-messages';
 import { AskClaude } from '../assistant/ask-claude';
 
 /**
@@ -91,9 +91,5 @@ export class StashNotice {
 
   protected readonly stash = inject(StashStore);
   protected readonly title = stashTitle;
-  protected readonly errorMessage = computed(() => {
-    const error = this.stash.actionError();
-
-    return error === null ? null : describeError(error);
-  });
+  protected readonly errorMessage = errorText(this.stash.actionError);
 }

@@ -1,3 +1,5 @@
+import { Signal, computed } from '@angular/core';
+
 import { AppError, ErrorCode } from './app-error';
 
 const MESSAGES: Record<ErrorCode, string> = {
@@ -57,6 +59,23 @@ const MESSAGES: Record<ErrorCode, string> = {
   update_no_installer: 'This release has no installer for this computer.',
   unknown: 'Something went wrong in the connection with the backend.',
 };
+
+/**
+ * De melding bij een fout die een signal bewaart, voor in een template: `null` zolang er geen fout is.
+ * Met `withDetail` staat wat het backend erbij zegt tussen haakjes achter de melding.
+ */
+export function errorText(error: Signal<AppError | null>, withDetail = false): Signal<string | null> {
+
+  return computed(() => {
+    const current = error();
+
+    if (current === null) {
+      return null;
+    }
+
+    return withDetail && current.detail ? `${describeError(current)} (${current.detail})` : describeError(current);
+  });
+}
 
 /**
  * Een melding voor de gebruiker bij een fout van de backend.

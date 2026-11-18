@@ -1,9 +1,9 @@
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import { UpdateStore } from '../../core/state/update-store';
-import { describeError } from '../../core/wails/error-messages';
+import { errorText } from '../../core/wails/error-messages';
 import { Markdown } from '../../shared/markdown/markdown';
 
 /**
@@ -99,11 +99,7 @@ export class UpdateDialog {
   protected readonly updates = inject(UpdateStore);
   private readonly ref = inject(DialogRef);
 
-  protected readonly errorMessage = computed(() => {
-    const error = this.updates.error();
-
-    return error === null ? null : describeError(error);
-  });
+  protected readonly errorMessage = errorText(this.updates.error);
 
   /** Sluit, en meldt deze versie niet meer in de statusbalk. */
   protected later(): void {

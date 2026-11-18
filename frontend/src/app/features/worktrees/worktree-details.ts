@@ -5,7 +5,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import { FileNavigation } from '../../core/state/file-navigation';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { CommitFile, WorktreeInfo } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { errorText } from '../../core/wails/error-messages';
 import { DiffPanel } from '../../shared/diff/diff-panel';
 import { FileBadge, fileBadge } from '../../shared/file-badge';
 import { splitPath } from '../../shared/paths';
@@ -42,11 +42,7 @@ export class WorktreeDetails {
   protected readonly filesWidth = signal(280);
   /** De basis bij naam, of HEAD als die detached is. */
   protected readonly base = this.actions.base;
-  protected readonly filesErrorMessage = computed(() => {
-    const error = this.store.filesError();
-
-    return error === null ? null : describeError(error);
-  });
+  protected readonly filesErrorMessage = errorText(this.store.filesError);
   protected readonly diffLabel = computed(() => this.worktree().branch || this.worktree().head.slice(0, 7));
 
   protected ago(date: Date): string {

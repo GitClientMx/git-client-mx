@@ -4,7 +4,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, IdentityScope } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { errorText } from '../../core/wails/error-messages';
 import { validEmail } from './credential-text';
 
 /** Wat de dialoog voor naam en e-mailadres nodig heeft. */
@@ -87,11 +87,7 @@ export class IdentityDialog {
   protected readonly error = signal<AppError | null>(null);
 
   protected readonly valid = computed(() => this.name().trim() !== '' && validEmail(this.email()));
-  protected readonly errorMessage = computed(() => {
-    const error = this.error();
-
-    return error === null ? null : `${describeError(error)}${error.detail ? ` (${error.detail})` : ''}`;
-  });
+  protected readonly errorMessage = errorText(this.error, true);
 
   protected value(event: Event): string {
 

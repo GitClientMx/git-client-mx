@@ -8,7 +8,7 @@ import { Router } from '@angular/router';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { StashStore, stashTitle } from '../../core/state/stash-store';
 import { Stash, StashFile } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { errorText } from '../../core/wails/error-messages';
 import { FileBadge, fileBadge } from '../../shared/file-badge';
 import { DiffPanel } from '../../shared/diff/diff-panel';
 import { Icon } from '../../shared/ui/icon';
@@ -39,11 +39,7 @@ export class StashDetails {
 
   protected readonly filesWidth = signal(280);
   protected readonly title = computed(() => stashTitle(this.stash()));
-  protected readonly filesErrorMessage = computed(() => {
-    const error = this.store.filesError();
-
-    return error === null ? null : describeError(error);
-  });
+  protected readonly filesErrorMessage = errorText(this.store.filesError);
   protected readonly diffLabel = computed(() => (this.store.selectedFile()?.untracked ? 'Untracked' : 'Stash'));
 
   protected badge(file: StashFile): FileBadge {

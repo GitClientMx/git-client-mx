@@ -6,7 +6,7 @@ import { filter, map } from 'rxjs';
 
 import { OperationStore } from '../../core/state/operation-store';
 import { OperationKind, OperationState, Trouble } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { errorText } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { AskClaude } from '../assistant/ask-claude';
 
@@ -71,11 +71,7 @@ export class OperationBar {
 
     return { title: `${texts.title}. ${state}`, code: 'operation_in_progress', detail: texts.detail };
   });
-  protected readonly errorMessage = computed(() => {
-    const error = this.store.error();
-
-    return error === null ? null : describeError(error);
-  });
+  protected readonly errorMessage = errorText(this.store.error);
 
   protected async continue(): Promise<void> {
 

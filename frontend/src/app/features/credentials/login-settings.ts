@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, Login, LoginProblem, Logins } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { errorText } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { loginUser } from './credential-text';
 import { openLoginDialog } from './login-dialog';
@@ -70,11 +70,7 @@ export class LoginSettings {
   protected readonly busy = signal(false);
   protected readonly error = signal<AppError | null>(null);
 
-  protected readonly errorMessage = computed(() => {
-    const error = this.error();
-
-    return error === null ? null : `${describeError(error)}${error.detail ? ` (${error.detail})` : ''}`;
-  });
+  protected readonly errorMessage = errorText(this.error, true);
   protected readonly helperText = computed(() => {
     const logins = this.logins();
 

@@ -6,7 +6,7 @@ import { AssistantStore, describeProblem } from '../../core/state/assistant-stor
 import { AUTO_FETCH_CHOICES, AutoFetchStore } from '../../core/state/auto-fetch-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { AuditEntry, Backend, EndpointStatus, MCPActions } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { describeError, errorText } from '../../core/wails/error-messages';
 import { IconName, Icon } from '../../shared/ui/icon';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { IdentitySettings } from '../credentials/identity-settings';
@@ -111,11 +111,7 @@ export class SettingsPage {
   protected readonly keyError = signal<AppError | null>(null);
   protected readonly keySaved = signal(false);
 
-  protected readonly errorMessage = computed(() => {
-    const error = this.error();
-
-    return error === null ? null : `${describeError(error)}${error.detail ? ` (${error.detail})` : ''}`;
-  });
+  protected readonly errorMessage = errorText(this.error, true);
   /** Bij een afgewezen sleutel zegt het detail waarom: "badKey: …", "offline: …". */
   protected readonly keyErrorMessage = computed(() => {
     const error = this.keyError();

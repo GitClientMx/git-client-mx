@@ -9,7 +9,7 @@ import { BranchStore } from '../../core/state/branch-store';
 import { OperationOutcome, OperationStore } from '../../core/state/operation-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { BranchInfo, TagInfo } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { errorText } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { prompt } from '../../shared/ui/prompt-dialog';
@@ -55,21 +55,9 @@ export class BranchesPage {
   );
   protected readonly tags = computed(() => this.store.tags().filter((t) => this.matches(t.name)));
 
-  protected readonly errorMessage = computed(() => {
-    const error = this.store.error();
-
-    return error === null ? null : describeError(error);
-  });
-  protected readonly actionErrorMessage = computed(() => {
-    const error = this.store.actionError();
-
-    return error === null ? null : describeError(error);
-  });
-  protected readonly operationErrorMessage = computed(() => {
-    const error = this.operations.error();
-
-    return error === null ? null : describeError(error);
-  });
+  protected readonly errorMessage = errorText(this.store.error);
+  protected readonly actionErrorMessage = errorText(this.store.actionError);
+  protected readonly operationErrorMessage = errorText(this.operations.error);
 
   /** De naam van wat er nu uitgecheckt is: de branch, of HEAD als die los staat. */
   protected readonly current = computed(() => this.repositories.repository()?.head.branch || 'HEAD');

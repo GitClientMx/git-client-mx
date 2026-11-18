@@ -7,7 +7,7 @@ import { Router } from '@angular/router';
 import { ChangesStore } from '../../core/state/changes-store';
 import { StashStore, stashTitle } from '../../core/state/stash-store';
 import { Stash } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { errorText } from '../../core/wails/error-messages';
 import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
 import { applyStash, dropStash } from './stash-actions';
@@ -36,11 +36,7 @@ export class StashesPage {
   protected readonly title = stashTitle;
   protected readonly listWidth = signal(320);
   protected readonly canStash = computed(() => (this.changes.status()?.files.length ?? 0) > 0 && !this.store.busy());
-  protected readonly errorMessage = computed(() => {
-    const error = this.store.error();
-
-    return error === null ? null : describeError(error);
-  });
+  protected readonly errorMessage = errorText(this.store.error);
 
   protected stashChanges(): void {
 

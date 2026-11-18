@@ -1,10 +1,10 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemCheckbox, CdkMenuItemRadio } from '@angular/cdk/menu';
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, linkedSignal, output, signal } from '@angular/core';
 
 import { AppError } from '../../core/wails/app-error';
 import { FileDiff, ImagePair } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { errorText } from '../../core/wails/error-messages';
 import { Icon, IconName } from '../ui/icon';
 import { selectedTextAt } from '../ui/selection';
 import { DiffPreferences } from './diff-preferences';
@@ -73,11 +73,7 @@ export class DiffPanel {
 
   /** Begint met de onthouden keuze; setMode past hem aan en onthoudt de nieuwe. */
   protected readonly mode = linkedSignal<DiffMode>(() => (read(this.storageKey()) === 'split' ? 'split' : 'unified'));
-  protected readonly errorMessage = computed(() => {
-    const error = this.error();
-
-    return error === null ? null : describeError(error);
-  });
+  protected readonly errorMessage = errorText(this.error);
 
   protected onContextMenu(event: MouseEvent): void {
 

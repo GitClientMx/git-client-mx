@@ -7,7 +7,7 @@ import { BranchStore } from '../../core/state/branch-store';
 import { OperationStore } from '../../core/state/operation-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { BranchInfo } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { errorText } from '../../core/wails/error-messages';
 import { headLabel } from '../../shared/head-label';
 import { Icon } from '../../shared/ui/icon';
 import { prompt } from '../../shared/ui/prompt-dialog';
@@ -99,11 +99,7 @@ export class BranchMenu {
   });
   /** Alle branches in de volgorde van het paneel. */
   protected readonly choices = computed(() => this.groups().flatMap((group) => group.choices));
-  protected readonly errorMessage = computed(() => {
-    const error = this.store.actionError();
-
-    return error === null ? null : describeError(error);
-  });
+  protected readonly errorMessage = errorText(this.store.actionError);
 
   protected toggle(): void {
 

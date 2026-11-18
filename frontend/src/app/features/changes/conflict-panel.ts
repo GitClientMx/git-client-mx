@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, v
 import { AssistantStore, describeProblem } from '../../core/state/assistant-store';
 import { ConflictStore } from '../../core/state/conflict-store';
 import { ConflictFile, ConflictKind, ConflictResolution } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { describeError, errorText } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { MergeEditor } from './merge-editor';
 import { AskClaude } from '../assistant/ask-claude';
@@ -48,16 +48,8 @@ export class ConflictPanel {
     return error.code === 'assistant_problem' ? describeProblem(error.detail.split(':')[0]) : describeError(error);
   });
 
-  protected readonly errorMessage = computed(() => {
-    const error = this.store.error();
-
-    return error === null ? null : describeError(error);
-  });
-  protected readonly actionErrorMessage = computed(() => {
-    const error = this.store.actionError();
-
-    return error === null ? null : describeError(error);
-  });
+  protected readonly errorMessage = errorText(this.store.error);
+  protected readonly actionErrorMessage = errorText(this.store.actionError);
   /** Wat er aan de hand is, in een zin. */
   protected readonly explanation = computed(() => {
     const file = this.store.file();

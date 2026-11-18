@@ -7,7 +7,7 @@ import { Router } from '@angular/router';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { SystemStore } from '../../core/state/system-store';
 import { RecentRepository } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { describeError, errorText } from '../../core/wails/error-messages';
 import { Icon } from '../../shared/ui/icon';
 
 /**
@@ -45,11 +45,7 @@ export class StartPage {
     return null;
   });
 
-  protected readonly openProblem = computed(() => {
-    const error = this.repository.error();
-
-    return error === null ? null : describeError(error);
-  });
+  protected readonly openProblem = errorText(this.repository.error);
 
   constructor() {
 

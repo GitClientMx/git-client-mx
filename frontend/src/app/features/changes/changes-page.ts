@@ -5,7 +5,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } 
 import { Area, ChangesStore, LineAction } from '../../core/state/changes-store';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { StashStore } from '../../core/state/stash-store';
-import { describeError } from '../../core/wails/error-messages';
+import { errorText } from '../../core/wails/error-messages';
 import { DiffMenuAction, DiffPanel } from '../../shared/diff/diff-panel';
 import { HunkAction, LineToggle } from '../../shared/diff/diff-viewer';
 import { confirm } from '../../shared/ui/confirm-dialog';
@@ -43,16 +43,8 @@ export class ChangesPage {
   protected readonly view = signal<FileView>(read(VIEW_KEY) === 'tree' ? 'tree' : 'list');
 
   protected readonly hasChanges = computed(() => (this.store.status()?.files.length ?? 0) > 0);
-  protected readonly errorMessage = computed(() => {
-    const error = this.store.error();
-
-    return error === null ? null : describeError(error);
-  });
-  protected readonly actionErrorMessage = computed(() => {
-    const error = this.store.actionError();
-
-    return error === null ? null : describeError(error);
-  });
+  protected readonly errorMessage = errorText(this.store.error);
+  protected readonly actionErrorMessage = errorText(this.store.actionError);
   /** De kop boven de diff: het pad, bij een hernoeming met het oude pad erbij. */
   protected readonly diffTitle = computed(() => {
     const file = this.store.selectedFile();
