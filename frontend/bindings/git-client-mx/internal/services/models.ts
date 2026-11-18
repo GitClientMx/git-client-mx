@@ -870,6 +870,52 @@ export enum EdgeKind {
 };
 
 /**
+ * FeedbackDelivery zegt wat Send to agent deed.
+ */
+export class FeedbackDelivery {
+    /**
+     * Sent: de opdracht staat in de Claude Code van de agent, in een terminal van de app, en is
+     * verstuurd.
+     */
+    "sent": boolean;
+
+    /**
+     * Terminal is de terminal van de app waarin Claude Code in die worktree draait; leeg als die er
+     * niet is. Met Sent onwaar nam Claude Code de opdracht daar niet aan, bijvoorbeeld omdat hij
+     * de gebruiker iets vraagt.
+     */
+    "terminal": string;
+
+    /**
+     * Prompt is de opdracht, voor het klembord als hij niet verstuurd is.
+     */
+    "prompt": string;
+
+    /** Creates a new FeedbackDelivery instance. */
+    constructor($$source: Partial<FeedbackDelivery> = {}) {
+        if (!("sent" in $$source)) {
+            this["sent"] = false;
+        }
+        if (!("terminal" in $$source)) {
+            this["terminal"] = "";
+        }
+        if (!("prompt" in $$source)) {
+            this["prompt"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new FeedbackDelivery instance from a string or object.
+     */
+    static createFrom($$source: any = {}): FeedbackDelivery {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new FeedbackDelivery($$parsedSource as Partial<FeedbackDelivery>);
+    }
+}
+
+/**
  * FileDiff is de diff van één bestand. Zonder hunks, binair en te groot betekent: er is
  * inhoudelijk niets te tonen, hooguit een andere modus of naam.
  */
@@ -2137,6 +2183,12 @@ export class QueueItem {
      */
     "rounds": number;
 
+    /**
+     * Feedback is de opdracht voor de agent om te herstellen wat de wachtrij vond (zie
+     * queue_feedback.go); leeg als er niets te herstellen is. List vult hem.
+     */
+    "feedback": string;
+
     /** Creates a new QueueItem instance. */
     constructor($$source: Partial<QueueItem> = {}) {
         if (!("path" in $$source)) {
@@ -2180,6 +2232,9 @@ export class QueueItem {
         }
         if (!("rounds" in $$source)) {
             this["rounds"] = 0;
+        }
+        if (!("feedback" in $$source)) {
+            this["feedback"] = "";
         }
 
         Object.assign(this, $$source);

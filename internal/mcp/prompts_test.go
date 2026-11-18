@@ -177,7 +177,7 @@ func TestInitializeAnnouncesPromptsAndGroups(t *testing.T) {
 
 	// De tekst die het model bij het begin leest, noemt elke groep acties en de leestools.
 	text, _ := result["instructions"].(string)
-	for _, want := range []string{"stash", "cherry-pick", "revert", "undo", "list_worktrees", "blame", "diffstat", "report_status", "who_edits", "record_intent", "prompts"} {
+	for _, want := range []string{"stash", "cherry-pick", "revert", "undo", "list_worktrees", "blame", "diffstat", "report_status", "who_edits", "record_intent", "get_queue_feedback", "prompts"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("instructions noemt %q niet", want)
 		}

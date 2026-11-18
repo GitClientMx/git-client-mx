@@ -501,6 +501,12 @@ export class WorktreeStore {
     this.noticeState.set(null);
   }
 
+  /** Toont een melding boven de lijst, zoals wat Send to agent in de merge-wachtrij deed. */
+  announce(text: string): void {
+
+    this.noticeState.set(text);
+  }
+
   /** Voert een actie uit; met `reload` daarna de lijst opnieuw. */
   private async act(action: (root: string) => Promise<void>, reload = true): Promise<boolean> {
 

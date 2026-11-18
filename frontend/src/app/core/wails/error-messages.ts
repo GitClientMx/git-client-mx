@@ -45,6 +45,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   nothing_to_merge: 'This branch has no commits that are not in the base branch yet: there is nothing to merge.',
   queue_not_ready: 'This branch is not ready to merge yet: wait until its trial merge is tested, or try again.',
   queue_stale: 'The base branch or this branch moved since the test. The merge queue tests it again; merge it once it is ready.',
+  no_queue_feedback: 'The merge queue has nothing (left) for the agent to fix in this branch: it may be testing it again.',
   git_failed: 'Git returned an error.',
   unsupported: 'The app cannot do this (yet).',
   aborted: 'The action was aborted; nothing has changed.',

@@ -65,6 +65,9 @@ type QueueItem struct {
 	// Rounds telt hoe vaak de wachtrij de branch klaarzette, sinds hij in de rij kwam: elke
 	// testronde, ook na Retry of een nieuwe commit. Voor de vergelijking van Best-of-N.
 	Rounds int `json:"rounds"`
+	// Feedback is de opdracht voor de agent om te herstellen wat de wachtrij vond (zie
+	// queue_feedback.go); leeg als er niets te herstellen is. List vult hem.
+	Feedback string `json:"feedback"`
 }
 
 // QueueTest is de uitslag van het testcommando op de proef-merge.
@@ -221,6 +224,10 @@ func (q *MergeQueue) List(ctx context.Context, root string) (MergeQueueList, err
 	rq.items = kept
 	list := MergeQueueList{Base: head.Branch, TestCommand: command, Items: snapshot(rq.items)}
 	q.mu.Unlock()
+
+	for i := range list.Items {
+		list.Items[i].Feedback = feedbackPrompt(list.Items[i], list.Base, "")
+	}
 
 	if changed {
 		q.changed(rq)

@@ -1,3 +1,4 @@
+import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
 import { Injectable, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
@@ -24,6 +25,7 @@ import { listText, plural } from '../../shared/format';
 @Injectable({ providedIn: 'root' })
 export class WorktreeActions {
 
+  private readonly clipboard = inject(Clipboard);
   private readonly dialog = inject(Dialog);
   private readonly router = inject(Router);
   private readonly store = inject(WorktreeStore);
@@ -111,6 +113,43 @@ export class WorktreeActions {
   prune(): Promise<boolean> {
 
     return this.store.prune();
+  }
+
+  /**
+   * Send to agent op een kaart in de merge-wachtrij: de opdracht om te herstellen wat de wachtrij
+   * vond. Draait de agent in een terminal van de app, dan zet Go hem daar in, en toont het paneel
+   * die terminal. Anders, of als Claude Code hem niet aannam, gaat hij naar het klembord.
+   */
+  async sendToAgent(item: QueueItem): Promise<void> {
+
+    const delivery = await this.queue.sendFeedback(item);
+
+    if (delivery === null) {
+      return;
+    }
+
+    if (delivery.terminal !== '') {
+      this.terminals.select(delivery.terminal);
+    }
+
+    if (delivery.sent) {
+      this.store.announce(`Sent what the merge queue found to Claude Code in ${item.name}. When it reports done, the queue tests it again.`);
+
+      return;
+    }
+
+    if (!this.clipboard.copy(delivery.prompt)) {
+      this.store.announce(`Could not copy the request for ${item.name} to the clipboard.`);
+
+      return;
+    }
+
+    this.store.announce(
+      delivery.terminal === ''
+        ? `Copied the request for ${item.name}: paste it into its Claude Code session. An agent can also read it with get_queue_feedback.`
+        : `Claude Code in ${item.name} did not take the request; it may be asking you something. The request is on the clipboard: `
+          + 'if it is not in its input yet, paste it there when it is ready.',
+    );
   }
 
   /**

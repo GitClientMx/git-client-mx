@@ -44,6 +44,7 @@ export type ErrorCode =
   | 'nothing_to_merge'
   | 'queue_not_ready'
   | 'queue_stale'
+  | 'no_queue_feedback'
   | 'git_failed'
   | 'unsupported'
   | 'aborted'
@@ -106,6 +107,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'nothing_to_merge',
   'queue_not_ready',
   'queue_stale',
+  'no_queue_feedback',
   'git_failed',
   'unsupported',
   'aborted',

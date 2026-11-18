@@ -43,6 +43,7 @@ import {
   ConflictService,
   CredentialService,
   DiffArea,
+  FeedbackDelivery,
   ForgeService,
   FileDiff,
   GitInfo,
@@ -109,6 +110,7 @@ export type {
   ConflictVersion,
   DiffLine,
   DiffStat,
+  FeedbackDelivery,
   FileDiff,
   FileStatus,
   GitInfo,
@@ -657,6 +659,15 @@ export class Backend {
   retryMerge(root: string, path: string): Promise<void> {
 
     return call(() => MergeQueueService.Retry(root, path));
+  }
+
+  /**
+   * Geeft de agent in de worktree op `path` de opdracht om te herstellen wat de wachtrij vond: in
+   * zijn terminal in de app als hij daar draait, anders alleen de opdracht, voor het klembord.
+   */
+  sendQueueFeedback(root: string, path: string): Promise<FeedbackDelivery> {
+
+    return call(() => MergeQueueService.SendFeedback(root, path));
   }
 
   /** Zet de geteste proef-merge in de basis: precies de commit die getest is. */

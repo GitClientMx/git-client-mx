@@ -63,6 +63,18 @@ export function Retry(root: string, path: string): $CancellablePromise<void> {
 }
 
 /**
+ * SendFeedback geeft de agent in de worktree op path de opdracht om te herstellen wat de wachtrij
+ * vond. Draait die agent in een terminal van de app, dan dient de app de opdracht daar in, zoals
+ * de gebruiker hem zou plakken en met Enter versturen. Anders, of als Claude Code hem niet
+ * aannam, is er alleen de opdracht, voor het klembord.
+ */
+export function SendFeedback(root: string, path: string): $CancellablePromise<$models.FeedbackDelivery> {
+    return $Call.ByID(217338920, root, path).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
  * SetTestCommand bewaart het testcommando van de repository in root; leeg betekent geen tests.
  * Het geldt voor alles wat daarna klaargezet wordt; wat al klaarstaat, begint opnieuw.
  */
@@ -77,7 +89,7 @@ export function SetTestCommand(root: string, command: string): $CancellablePromi
  */
 export function SuggestTestCommand(root: string): $CancellablePromise<$models.TestSuggestion> {
     return $Call.ByID(1268231462, root).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -90,4 +102,5 @@ export function TestCommand(root: string): $CancellablePromise<string> {
 
 // Private type creation functions
 const $$createType0 = $models.MergeQueueList.createFrom;
-const $$createType1 = $models.TestSuggestion.createFrom;
+const $$createType1 = $models.FeedbackDelivery.createFrom;
+const $$createType2 = $models.TestSuggestion.createFrom;

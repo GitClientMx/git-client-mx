@@ -99,6 +99,7 @@ export function queueItem(name: string, overrides: Partial<QueueItem> = {}): Que
     error: '',
     queuedAt: new Date('2026-11-18T09:00:00Z'),
     rounds: 1,
+    feedback: '',
     ...overrides,
   };
 }
@@ -482,6 +483,7 @@ export function createFakeBackend(): FakeBackend {
     dequeueMerge: vi.fn<Backend['dequeueMerge']>().mockResolvedValue(undefined),
     retryMerge: vi.fn<Backend['retryMerge']>().mockResolvedValue(undefined),
     landMerge: vi.fn<Backend['landMerge']>().mockResolvedValue(undefined),
+    sendQueueFeedback: vi.fn<Backend['sendQueueFeedback']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
     setTestCommand: vi.fn<Backend['setTestCommand']>().mockResolvedValue(undefined),
     suggestTestCommand: vi.fn<Backend['suggestTestCommand']>().mockResolvedValue({ command: '', from: [] }),
     onMergeQueue: vi.fn<Backend['onMergeQueue']>((handler) => {

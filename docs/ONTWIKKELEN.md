@@ -161,7 +161,8 @@ de app een bestand of commit laat tonen. Het staat standaard uit.
    in het auditlog.
 
 Claude Code leest ook de worktrees van de cockpit (`list_worktrees`, met wat andere agents
-meldden), wie de bestanden die hij wil aanpassen al verandert (`who_edits`), de stashes (`list_stashes`, `get_stash`) en wie een regel het laatst veranderde
+meldden), wie de bestanden die hij wil aanpassen al verandert (`who_edits`), wat de merge-wachtrij
+over zijn branch vond (`get_queue_feedback`), de stashes (`list_stashes`, `get_stash`) en wie een regel het laatst veranderde
 (`get_blame`), en `get_diff` zonder pad geeft een diffstat van alle bestanden. Dat verandert niets en vraagt geen bevestiging.
 
 De app biedt ook prompts aan die je zelf start: `review_staged`, `suggest_commit_message`,
@@ -296,6 +297,45 @@ app nooit zelf. Verschuift main of de branch van de agent, dan begint een kaart 
 geldt dat voor de hele rij. **Retry** na een gerepareerde test, **Remove** haalt een branch uit de rij
 en stopt zijn test.
 
+**Send to agent** staat op een kaart waar de agent iets moet herstellen: een gefaalde test, een
+conflict, tekenen dat hij de lat lager legde, of fouten en waarschuwingen van de review. De app
+stelt een korte opdracht samen: het testcommando met de exitcode en het eind van de uitvoer
+(hoogstens 100 regels en 8 KB), de bestanden met een conflict, de smells met soort, plek en regel,
+en de bevindingen als `bestand:regel`. Erachter de vraag het te herstellen zonder tests over te
+slaan of meldingen te onderdrukken, te committen en `report_status done` te melden; dan test de rij
+de branch opnieuw. Ook een kaart die klaar is maar smells of bevindingen heeft, krijgt de knop: of
+de agent ermee aan de slag moet, kies jij. Een test die niet kon starten of een git-fout geeft geen
+opdracht: dat ligt niet aan de branch.
+
+- Draait de agent in de app (**Start in app**), dan zet de app de opdracht in zijn terminal en
+  verstuurt hem, en toont het paneel die terminal. Werkt Claude Code nog, dan komt de opdracht na
+  zijn beurt aan de beurt.
+- Vraagt Claude Code op dat moment iets, zoals toestemming voor een tool, dan neemt hij de opdracht
+  niet aan. De app ziet dat (zie hieronder), drukt dan geen Enter, en zet de opdracht op het
+  klembord.
+- Draait de agent elders (een eigen terminal, Claude Desktop), dan gaat de opdracht naar het
+  klembord. De agent kan hem ook zelf lezen met `get_queue_feedback`.
+
+Hoe de app tekst indient bij Claude Code, uitgezocht met Claude Code 2.1.327 in de pseudoconsole
+van de app:
+
+- Claude Code zet bracketed paste aan (`ESC[?2004h`), en ConPTY geeft dat door. De app plakt de
+  opdracht als één geheel (`ESC[200~` … `ESC[201~`), met `\r` als regeleinde, zoals xterm.js
+  plakt, en stuurt daarna `\r` (Enter). Zonder bracketed paste stuurt de app niets: elk
+  regeleinde zou dan een losse opdracht versturen.
+- Een plak met Enter erachter, ook 120 regels lang en in één keer geschreven, verstuurt Claude
+  Code als één bericht. Terwijl hij werkt, zet hij het in zijn rij.
+- Vraagt Claude Code toestemming (*Do you want to create …? 1. Yes*), dan negeert hij de plak,
+  maar kiest Enter de gemarkeerde optie, en voert hij de tool dus uit. Daarom wacht de app tot de
+  eerste regel van de plak, met een eigen kenmerk (`request 3f9a2c`), in de uitvoer verschijnt
+  (zonder escapecodes en witruimte vergeleken), hoogstens drie seconden. Pas dan gaat de Enter.
+- Stuurtekens en escapecodes in de opdracht haalt de app eruit: testuitvoer zou anders de plak
+  kunnen beëindigen en de rest als toetsen laten tellen.
+- `TestClaudeCodeShowsAPaste` in `internal/desktop` controleert het eerste deel met een echte
+  Claude Code, zonder iets naar Anthropic te sturen:
+  `GCMX_REAL_CLAUDE=1 GCMX_REAL_CLAUDE_DIR=<map> go test ./internal/desktop -run TestClaudeCodeShowsAPaste -v`.
+  Draai hem na een nieuwe versie van Claude Code, in een map die Claude Code al vertrouwt.
+
 Wil je dat agents hun status melden, zet dan het MCP-endpoint aan (zie hierboven) en zet in de
 `CLAUDE.md` van het project bijvoorbeeld:
 
@@ -304,6 +344,7 @@ Report your progress with the git-client-mx tool report_status: when you start, 
 when you wait for me, and when you are done or blocked. Use your working directory as worktree.
 Before you change files, call who_edits with them; if another worktree already changes one,
 avoid it or ask me first. After each commit, call record_intent with my request and your approach.
+After you report done, call get_queue_feedback later; if the merge queue found something, fix it.
 ```
 
 `report_status` verandert niets aan git en vraagt dus geen bevestiging. Hij werkt alleen voor een
