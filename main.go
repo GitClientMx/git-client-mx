@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -147,6 +148,10 @@ func main() {
 
 	// De installer van een update kan de bestanden pas vervangen als de app dicht is.
 	var app *application.App
+	autostart := newAutostartService()
+	if err := autostart.Refresh(); err != nil {
+		slog.Warn("autostart", "error", err)
+	}
 	updates := newUpdateService(store, func() { app.Quit() })
 
 	app = application.New(application.Options{
@@ -172,6 +177,7 @@ func main() {
 			application.NewService(mcp.NewEndpointService(endpoint)),
 			application.NewService(helper),
 			application.NewService(updates),
+			application.NewService(autostart),
 			application.NewService(&desktop.DialogService{}),
 		},
 		Assets: application.AssetOptions{
@@ -180,15 +186,29 @@ func main() {
 		Mac: application.MacOptions{
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
+		// Eén venster: een tweede start (ook die van Windows terwijl de app al geminimaliseerd
+		// draait) haalt het bestaande venster naar voren en sluit zichzelf. In de servermodus
+		// draaien de tests meerdere instanties naast elkaar.
+		SingleInstance: singleInstance(func() {
+			if attention != nil {
+				attention()
+			}
+		}),
 	})
 	notifier.app = app
 
+	startState := application.WindowStateNormal
+	if desktop.StartMinimised(os.Args[1:]) && !serverMode {
+		startState = application.WindowStateMinimised
+	}
+
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:     "Git Client MX",
-		Width:     1280,
-		Height:    800,
-		MinWidth:  800,
-		MinHeight: 500,
+		Title:      "Git Client MX",
+		StartState: startState,
+		Width:      1280,
+		Height:     800,
+		MinWidth:   800,
+		MinHeight:  500,
 		// Gelijk aan --color-bg van het donkere thema, zodat er bij het openen geen witte flits is.
 		BackgroundColour: application.NewRGB(24, 25, 28),
 		URL:              "/",
@@ -216,4 +236,38 @@ func main() {
 	if err := app.Run(); err != nil {
 		log.Fatal(err) //nolint:gocritic // De defers hierboven doen bij een crash niets wat telt.
 	}
+}
+
+// singleInstance geeft de opties voor één instantie van de app, of nil in de servermodus.
+func singleInstance(onSecond func()) *application.SingleInstanceOptions {
+	if serverMode {
+		return nil
+	}
+
+	return &application.SingleInstanceOptions{
+		UniqueID: "git-client-mx",
+		OnSecondInstanceLaunch: func(data application.SecondInstanceData) {
+			// Windows' eigen autostart mag een draaiend venster niet naar voren halen.
+			if !desktop.StartMinimised(data.Args) {
+				onSecond()
+			}
+		},
+	}
+}
+
+// newAutostartService maakt de service voor starten met Windows. Alleen de desktop-app op Windows
+// kan dat; elders (en in de servermodus) meldt hij dat het niet beschikbaar is.
+func newAutostartService() *services.AutostartService {
+	if serverMode || runtime.GOOS != "windows" {
+		return services.NewAutostartService(nil, "")
+	}
+
+	executable, err := os.Executable()
+	if err != nil {
+		slog.Warn("autostart executable", "error", err)
+
+		return services.NewAutostartService(nil, "")
+	}
+
+	return services.NewAutostartService(desktop.DefaultRunKey, desktop.AutostartCommand(executable))
 }

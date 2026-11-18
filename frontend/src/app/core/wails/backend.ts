@@ -25,6 +25,8 @@ import { AuditEntry, ConfirmRequest, EndpointService, EndpointStatus, GuiState, 
 import {
   AskpassRequest,
   AskpassService,
+  AutostartService,
+  AutostartStatus,
   Blame,
   BranchList,
   BranchService,
@@ -83,6 +85,7 @@ import { toAppError } from './app-error';
 export type {
   AgentStatus,
   AskpassRequest,
+  AutostartStatus,
   Blame,
   BlameCommit,
   BlameLine,
@@ -815,6 +818,18 @@ export class Backend {
   onAssistantEvent(handler: (event: AssistantEventData) => void): () => void {
 
     return Events.On(AssistantEvent, (event) => handler(event.data));
+  }
+
+  /** Of de app met Windows kan starten, en of dat aan staat. */
+  autostartStatus(): Promise<AutostartStatus> {
+
+    return call(() => AutostartService.Status());
+  }
+
+  /** Zet starten met Windows (geminimaliseerd) aan of uit. */
+  setAutostart(enabled: boolean): Promise<void> {
+
+    return call(() => AutostartService.SetEnabled(enabled));
   }
 
   /** De versie van de app, en of en hoe hij naar updates zoekt. */

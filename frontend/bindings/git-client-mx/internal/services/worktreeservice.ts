@@ -59,7 +59,8 @@ export function Prune(root: string): $CancellablePromise<void> {
 
 /**
  * Remove haalt de worktree op path weg. Draait er een agent (locked), dan weigert Remove. Met
- * wijzigingen die niet gecommit zijn alleen met Force; de map gaat dan naar de prullenbak.
+ * wijzigingen die niet gecommit zijn alleen met Force; de map gaat dan naar de prullenbak. Dat
+ * geldt ook als de map genegeerde bestanden heeft, ook zonder Force.
  */
 export function Remove(root: string, path: string, removal: $models.WorktreeRemoval): $CancellablePromise<void> {
     return $Call.ByID(3931682720, root, path, removal);
