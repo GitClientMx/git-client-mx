@@ -75,6 +75,9 @@ const (
 	CodeInvalidWorktreeName = "invalid_worktree_name"
 	// CodeClaudeNotFound: Claude Code staat niet op het PATH.
 	CodeClaudeNotFound = "claude_not_found"
+	// CodeClaudeDesktopNotFound: Windows kent geen app voor claude://-links. Claude Desktop is er
+	// niet, of registreert die links pas als hij een keer gestart is.
+	CodeClaudeDesktopNotFound = "claude_desktop_not_found"
 )
 
 // Error is een fout zoals de frontend hem krijgt. Wails zet hem als JSON in `cause` van de

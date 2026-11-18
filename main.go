@@ -68,7 +68,8 @@ func (n *eventNotifier) Emit(name string, data any) {
 	}
 }
 
-// terminal start Claude Code voor de cockpit van worktrees (services.Launcher) met package desktop.
+// terminal start Claude Code voor de cockpit van worktrees (services.Launcher) met package desktop:
+// in een terminal, of als sessie in Claude Desktop.
 type terminal struct{}
 
 func (terminal) Launch(dir string) (services.LaunchedAgent, error) {
@@ -79,6 +80,10 @@ func (terminal) Launch(dir string) (services.LaunchedAgent, error) {
 
 func (terminal) Running(pid int, started time.Time) bool {
 	return desktop.Running(pid, started)
+}
+
+func (terminal) OpenDesktop(dir string) error {
+	return desktop.OpenClaudeDesktop(dir)
 }
 
 // startPseudoConsole start Claude Code voor het terminalpaneel van de app (services.PTYStarter).

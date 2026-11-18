@@ -14,8 +14,9 @@ import { plural } from './worktree-text';
 
 /**
  * Wat er met een worktree kan in de cockpit, met de vragen eromheen: mergen in de basis (altijd
- * met een merge-commit), weghalen, als tab openen, Claude Code erin starten, en een nieuwe
- * agent-worktree maken. De lijst en het detailpaneel gebruiken dezelfde regels.
+ * met een merge-commit), weghalen, als tab openen, Claude Code erin starten (in een terminal of
+ * in Claude Desktop), en een nieuwe agent-worktree maken. De lijst en het detailpaneel gebruiken
+ * dezelfde regels.
  */
 @Injectable({ providedIn: 'root' })
 export class WorktreeActions {
@@ -91,6 +92,16 @@ export class WorktreeActions {
     if (terminal !== null) {
       this.terminals.add(terminal);
     }
+  }
+
+  /**
+   * Claude Code in Claude Desktop in plaats van een terminal. Dezelfde regel als `canStart`: geen
+   * tweede agent waar er al een draait. De sessie is geen proces van de app, dus de worktree
+   * krijgt geen lock en Remove houdt haar niet tegen.
+   */
+  openInDesktop(worktree: WorktreeInfo): Promise<boolean> {
+
+    return this.store.openInClaudeDesktop(worktree);
   }
 
   prune(): Promise<boolean> {

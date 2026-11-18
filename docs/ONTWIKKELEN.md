@@ -175,6 +175,12 @@ weergave kan het volgende:
   toont hem met xterm.js. Ctrl+C kopieert als er iets geselecteerd is, Ctrl+V plakt. Anders dan
   in Windows Terminal stopt Claude Code als de app sluit, met alles wat hij startte; een tab
   sluiten terwijl hij loopt, vraagt eerst of dat mag.
+- **Open in Claude Desktop**: een nieuwe Claude Code-sessie in de Code-tab van Claude Desktop,
+  met de worktree als werkmap, via de link `claude://code/new?folder=…`. Claude Desktop vraagt
+  eerst of je de map vertrouwt, ook als je dat eerder deed. Die sessie is geen proces van de app:
+  de worktree krijgt geen lock, de cockpit ziet niet of ze loopt, en Remove houdt haar niet tegen.
+  Kent Windows geen app voor `claude://`, dan zegt de app dat Claude Desktop ontbreekt; Claude
+  Desktop registreert die links pas als hij een keer gestart is.
 - **Merge into main…**: altijd met een merge-commit, zodat History laat zien wat van welke agent
   kwam. Bij een conflict ga je naar Changes, zoals bij elke merge.
 - **Remove…**: de worktree weghalen, en desgewenst zijn branch (terug te halen met Undo). Werk dat

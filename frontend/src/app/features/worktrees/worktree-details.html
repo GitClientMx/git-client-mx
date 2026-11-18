@@ -45,6 +45,16 @@
       <app-icon name="terminal" [size]="14" />
       Start in app
     </button>
+    <button
+      type="button"
+      class="button button--small"
+      [disabled]="!actions.canStart(w)"
+      title="Start a Claude Code session in the Claude desktop app. The app does not track it: the worktree is not locked while it runs."
+      (click)="actions.openInDesktop(w)"
+    >
+      <app-icon name="sparkles" [size]="14" />
+      Open in Claude Desktop
+    </button>
     @if (!w.current) {
       <button type="button" class="button button--small" [disabled]="!actions.canMerge(w)" (click)="actions.merge(w)">
         <app-icon name="merge" [size]="14" />

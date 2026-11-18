@@ -37,6 +37,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   worktree_exists: 'A worktree or branch with this name already exists. Choose another name.',
   invalid_worktree_name: 'A name can only contain letters, digits, "-" and "_", starts with a letter or digit, and is at most 64 characters.',
   claude_not_found: 'Claude Code was not found. Install it and make sure "claude" is on the PATH.',
+  claude_desktop_not_found: 'Claude Desktop was not found. Install it, and open it once so that Windows knows it opens claude:// links.',
   git_failed: 'Git returned an error.',
   unsupported: 'The app cannot do this (yet).',
   aborted: 'The action was aborted; nothing has changed.',

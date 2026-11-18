@@ -114,12 +114,16 @@ type LaunchedAgent struct {
 	Wait func()
 }
 
-// Launcher start Claude Code in een terminal; in de desktop-app is dat package desktop.
+// Launcher start Claude Code in een terminal of in Claude Desktop; in de desktop-app is dat
+// package desktop.
 type Launcher interface {
 	// Launch opent een terminal met Claude Code in dir.
 	Launch(dir string) (LaunchedAgent, error)
 	// Running zegt of het proces pid nog loopt en op started begon.
 	Running(pid int, started time.Time) bool
+	// OpenDesktop opent in Claude Desktop een nieuwe Claude Code-sessie in dir. Die sessie is
+	// geen proces van de app: er is geen pid om te volgen.
+	OpenDesktop(dir string) error
 }
 
 // agentLock is de reden van de lock die de app op een worktree zet zolang de Claude Code loopt
@@ -685,82 +689,112 @@ func (s *WorktreeService) Prune(ctx context.Context, root string) error {
 // loopt, heeft de worktree een lock: de cockpit toont hem als Running, en Remove weigert. Heeft
 // de worktree al een lock, dan werkt daar al een agent, en weigert StartAgent.
 func (s *WorktreeService) StartAgent(ctx context.Context, root, path string) error {
-	var launch func(dir string) (LaunchedAgent, error)
-	if s.launch != nil {
-		launch = s.launch.Launch
+	wt, err := s.agentWorktree(ctx, root, path)
+	if err != nil {
+		return err
 	}
 
-	return s.startAgent(ctx, root, path, launch)
+	agent, err := s.launch.Launch(wt.Path)
+	if err != nil {
+		return launchError(err, CodeClaudeNotFound)
+	}
+	s.lockWhileRunning(ctx, root, wt.Path, agent)
+
+	return nil
 }
 
 // StartAgentInApp start Claude Code in de worktree op path, in een terminal in de app zelf (zie
 // TerminalService), met dezelfde lock als StartAgent. Anders dan in een eigen terminal stopt
 // Claude Code dan als de app stopt.
 func (s *WorktreeService) StartAgentInApp(ctx context.Context, root, path string) (Terminal, error) {
-	var started Terminal
-	var launch func(dir string) (LaunchedAgent, error)
-	if s.terminals != nil && s.terminals.start != nil {
-		launch = func(dir string) (LaunchedAgent, error) {
-			terminal, agent, err := s.terminals.startClaude(dir, filepath.Base(dir))
-			started = terminal
-
-			return agent, err
-		}
+	wt, err := s.agentWorktree(ctx, root, path)
+	if err != nil {
+		return Terminal{}, err
+	}
+	if s.terminals == nil {
+		return Terminal{}, &Error{Code: CodeUnsupported, Detail: "terminals are only possible in the desktop app"}
 	}
 
-	err := s.startAgent(ctx, root, path, launch)
+	terminal, agent, err := s.terminals.startClaude(wt.Path, filepath.Base(wt.Path))
+	if err != nil {
+		return Terminal{}, launchError(err, CodeClaudeNotFound)
+	}
+	s.lockWhileRunning(ctx, root, wt.Path, agent)
 
-	return started, err
+	return terminal, nil
 }
 
-// startAgent start Claude Code met launch in de worktree op path, en locked de worktree zolang
-// hij loopt. launch is nil waar dat niet kan.
-func (s *WorktreeService) startAgent(ctx context.Context, root, path string, launch func(dir string) (LaunchedAgent, error)) error {
-	wt, err := s.find(ctx, root, path)
+// lockWhileRunning locked de worktree op path zolang de Claude Code van agent loopt.
+//
+// Zonder starttijd kan de app na een herstart niet zien of dit proces nog loopt; dan liever geen
+// lock dan een die blijft hangen. Lukt de lock niet, dan loopt Claude Code toch; alleen houdt de
+// cockpit hem dan niet tegen.
+func (s *WorktreeService) lockWhileRunning(ctx context.Context, root, path string, agent LaunchedAgent) {
+	if agent.Started.IsZero() || agent.Wait == nil {
+		return
+	}
+	reason := agentLockReason(agent)
+	if err := s.workspace.git.LockWorktree(ctx, root, path, reason); err != nil {
+		return
+	}
+	s.statuses.changed(path)
+
+	go s.unlockWhenDone(root, path, reason, agent.Wait)
+}
+
+// OpenInClaudeDesktop opent in Claude Desktop een nieuwe Claude Code-sessie in de worktree op
+// path; Claude Desktop vraagt eerst of de gebruiker de map vertrouwt. Anders dan bij StartAgent
+// is die sessie geen proces van de app: de worktree krijgt geen lock, en de cockpit ziet niet of
+// ze nog loopt. Heeft de worktree al een lock, dan werkt daar al een agent, en weigert ook dit.
+func (s *WorktreeService) OpenInClaudeDesktop(ctx context.Context, root, path string) error {
+	wt, err := s.agentWorktree(ctx, root, path)
 	if err != nil {
 		return err
 	}
-	if launch == nil {
-		return &Error{Code: CodeUnsupported, Detail: "starting Claude Code is only possible in the desktop app"}
+	if err := s.launch.OpenDesktop(wt.Path); err != nil {
+		return launchError(err, CodeClaudeDesktopNotFound)
+	}
+
+	return nil
+}
+
+// agentWorktree is de worktree op path, als daar een Claude Code bij kan: de map bestaat nog en
+// er werkt geen agent in. Een lock van een Claude Code die de app startte en die niet meer loopt,
+// haalt het eerst weg.
+func (s *WorktreeService) agentWorktree(ctx context.Context, root, path string) (git.Worktree, error) {
+	wt, err := s.find(ctx, root, path)
+	if err != nil {
+		return git.Worktree{}, err
+	}
+	if s.launch == nil {
+		return git.Worktree{}, &Error{Code: CodeUnsupported, Detail: "starting Claude Code is only possible in the desktop app"}
 	}
 	if wt.Prunable {
-		return &Error{Code: CodeNotFound, Detail: wt.Path}
+		return git.Worktree{}, &Error{Code: CodeNotFound, Detail: wt.Path}
 	}
 	s.releaseStaleLock(ctx, root, &wt)
 	if wt.Locked {
-		return &Error{Code: CodeWorktreeLocked, Detail: wt.LockReason}
+		return git.Worktree{}, &Error{Code: CodeWorktreeLocked, Detail: wt.LockReason}
 	}
 
-	agent, err := launch(wt.Path)
-	if err != nil {
-		var appErr *Error
-		switch {
-		case errors.As(err, &appErr):
-			return appErr
-		case errors.Is(err, exec.ErrNotFound):
-			return &Error{Code: CodeClaudeNotFound}
-		case errors.Is(err, errors.ErrUnsupported):
-			return &Error{Code: CodeUnsupported, Detail: err.Error()}
-		default:
-			return &Error{Code: CodeInternal, Detail: err.Error()}
-		}
-	}
+	return wt, nil
+}
 
-	// Zonder starttijd kan de app na een herstart niet zien of dit proces nog loopt; dan liever
-	// geen lock dan een die blijft hangen. Lukt de lock niet, dan loopt Claude Code toch; alleen
-	// houdt de cockpit hem dan niet tegen.
-	if agent.Started.IsZero() || agent.Wait == nil {
-		return nil
+// launchError is de fout voor de frontend als Claude Code niet startte; notFound is de code als
+// het programma er niet is (exec.ErrNotFound). Een *Error, zoals van TerminalService, blijft
+// zoals hij is.
+func launchError(err error, notFound string) *Error {
+	var appErr *Error
+	switch {
+	case errors.As(err, &appErr):
+		return appErr
+	case errors.Is(err, exec.ErrNotFound):
+		return &Error{Code: notFound}
+	case errors.Is(err, errors.ErrUnsupported):
+		return &Error{Code: CodeUnsupported, Detail: err.Error()}
+	default:
+		return &Error{Code: CodeInternal, Detail: err.Error()}
 	}
-	reason := agentLockReason(agent)
-	if err := s.workspace.git.LockWorktree(ctx, root, wt.Path, reason); err != nil {
-		return nil //nolint:nilerr // Zie hierboven: Claude Code is gestart.
-	}
-	s.statuses.changed(wt.Path)
-
-	go s.unlockWhenDone(root, wt.Path, reason, agent.Wait)
-
-	return nil
 }
 
 // unlockWhenDone wacht tot de Claude Code van StartAgent stopt, en haalt dan zijn lock weg.

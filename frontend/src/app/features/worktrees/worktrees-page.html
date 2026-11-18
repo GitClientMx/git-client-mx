@@ -132,6 +132,10 @@
       <app-icon name="terminal" [size]="14" />
       <span>Start Claude Code in the app</span>
     </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canStart(worktree)" (cdkMenuItemTriggered)="actions.openInDesktop(worktree)">
+      <app-icon name="sparkles" [size]="14" />
+      <span>Open in Claude Desktop</span>
+    </button>
     <div class="menu__separator" role="separator"></div>
     <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canMerge(worktree)" (cdkMenuItemTriggered)="actions.merge(worktree)">
       <app-icon name="merge" [size]="14" />

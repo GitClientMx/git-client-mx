@@ -51,6 +51,16 @@ export function List(root: string): $CancellablePromise<$models.WorktreeList> {
 }
 
 /**
+ * OpenInClaudeDesktop opent in Claude Desktop een nieuwe Claude Code-sessie in de worktree op
+ * path; Claude Desktop vraagt eerst of de gebruiker de map vertrouwt. Anders dan bij StartAgent
+ * is die sessie geen proces van de app: de worktree krijgt geen lock, en de cockpit ziet niet of
+ * ze nog loopt. Heeft de worktree al een lock, dan werkt daar al een agent, en weigert ook dit.
+ */
+export function OpenInClaudeDesktop(root: string, path: string): $CancellablePromise<void> {
+    return $Call.ByID(3100677931, root, path);
+}
+
+/**
  * Prune ruimt de vermeldingen op van worktrees waarvan de map weg is.
  */
 export function Prune(root: string): $CancellablePromise<void> {
