@@ -205,21 +205,21 @@ Playwright-tests (`npm run e2e`) groen.
 
 ## Uitgevoerd
 
-Alles in aparte commits; na elke stap lint, 316 Vitest-tests en de productiebuild groen.
+Alles in aparte commits; na elke stap lint, de Vitest-tests (316) en de productiebuild groen.
 
 | Punt | Wat er gekomen is | Afwijking van het plan |
 |---|---|---|
-| 6 |  (, ),  | De datumformaten zijn **niet** samengebracht: zeven formaten waren vooral zeven plekken met een eigen betekenis, en een constante per formaat voegde niets toe. |
-| 3 |  en  in , 23 blokken vervangen | — |
-| 1 |  (,  420px,  560px, , ); alle dialogen omgezet;  weg | De breedtes zijn teruggebracht tot drie maten (420/480/560); de andere dialogen verschoven 10-20 px. Elke dialoog houdt zijn eigen wortelklasse (, , , …) als haakje voor tests. |
-| 2 |  () in tien dialoogfuncties | Een gedeelde submit-basis voor de dialogen is gebouwd als  (punt 5), niet als basisklasse. |
-| 4 |  () in vijf banners;  met  en  |  is **niet** gebouwd: met de gedeelde -stijl is wat overblijft per pagina een -keten van vier regels, en een component die er inhoud in projecteert verbergt de volgorde van de takken.  is niet gedeeld: de varianten in credentials en stash zijn bewust anders. |
-| 7 |  (, , ) voor Stashes en Worktrees | Branches en History zijn niet omgezet: hun lijsten zijn geen knoppen met titel en meta. |
-| 5.1 |  () in zeven stores, met spec | — |
-| 5.2 |  () in changes-, stash-, worktree-, branch- en conflict-store en in de identiteit- en SSH-sleuteldialoog, met spec |  (een conflict is daar een uitkomst, geen fout) en  (annuleren heeft eigen afhandeling) zijn niet omgezet. |
-| 5.3 |  | **Niet gedaan**, zoals het plan al zei: pas als 5.1 en 5.2 de stores echt korter maken. Dat deden ze, maar de substate van stash, worktree en history verschilt in net genoeg om een eigen ontwerpronde te verdienen. |
+| 6 | `shared/format.ts` (`plural`, `inputValue`) en `shared/ui/plural-pipe.ts` | De datumformaten zijn **niet** samengebracht: het zijn zeven formaten met elk een eigen betekenis, en een constante per formaat voegde niets toe. |
+| 3 | `errorText()` en `describeErrorDetailed()` in `core/wails/error-messages.ts`; 23 blokken vervangen | — |
+| 1 | `styles/_dialog.scss` (`.dialog`, `--narrow` 420px, `--wide` 560px, `.field`, `.choice`); alle dialogen omgezet; `credentials-dialog.scss` weg | De breedtes zijn teruggebracht tot drie maten (420/480/560), dus sommige dialogen verschoven 10 tot 20 px. Elke dialoog houdt een eigen wortelklasse (`.confirm`, `.prompt`, `.reset`, …) als haakje voor tests. |
+| 2 | `shared/ui/open-dialog.ts` (`openDialog`) in tien dialoogfuncties | De gedeelde submit-logica van de dialogen is `ActionState` (punt 5.2) geworden, geen basisklasse. |
+| 4 | `shared/ui/error-banner.ts` (`<app-error-banner>`) in zeven banners; `styles/_messages.scss` met `.message` en `.banner` | `<app-list-state>` is **niet** gebouwd: met de gedeelde `.message`-stijl blijft per pagina een `@if`-keten van enkele regels over, en een component die de inhoud projecteert verbergt de volgorde van de takken. `.notice` is niet gedeeld, want de varianten in credentials en stash zijn bewust anders. |
+| 7 | `styles/_master-detail.scss` (`.master-detail`, `.pick-list`, `.pick`) voor Stashes en Worktrees | Branches en History zijn niet omgezet: hun lijsten zijn geen knoppen met titel en meta. |
+| 5.1 | `core/state/latest.ts` (`Latest`) in zeven stores, met spec | — |
+| 5.2 | `core/state/action-state.ts` (`ActionState`) in de changes-, stash-, worktree-, branch- en conflict-store en in de identiteit- en SSH-sleuteldialoog, met spec | `operation-store` (een conflict is daar een uitkomst, geen fout) en `login-dialog` (annuleren heeft eigen afhandeling) zijn niet omgezet. |
+| 5.3 | `FileDiffSelection` | **Niet gedaan**, zoals het plan al zei: eerst zien of 5.1 en 5.2 genoeg opleveren. De substate van stash, worktree en history verschilt in net genoeg dingen om een eigen ontwerpronde te verdienen. |
 
 ### Wat nog openstaat
 
-- 5.3 hierboven, en de settings-componenten (, , , , ), die dezelfde / hebben en met  korter kunnen.
-- De Playwright-tests en de screenshots zijn niet opnieuw gedraaid; de dialogen moeten één keer met het oog bekeken worden (zie Controle per stap).
+- 5.3 hierboven, en de settings-componenten (`identity-settings`, `login-settings`, `ssh-key-settings`, `settings-page`, `autostart-settings`): die hebben dezelfde `busy`/`try/finally` en kunnen met `ActionState` korter.
+- De Playwright-tests en de screenshots zijn niet opnieuw gedraaid. Elke dialoog moet één keer met het oog bekeken worden (zie "Controle per stap").
