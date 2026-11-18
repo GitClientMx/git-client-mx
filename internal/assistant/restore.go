@@ -130,6 +130,14 @@ func Restore(ctx context.Context, runner *git.Runner, root, id string) error {
 	if point == nil {
 		return ErrNoRestorePoint
 	}
+	// Head en Branch komen uit een bestand en gaan hieronder zonder --end-of-options naar git (zie
+	// daar). Git zelf maakt geen branchnaam die met "-" begint, en HEAD is altijd een hash.
+	if strings.HasPrefix(point.Branch, "-") {
+		return git.ErrInvalidBranchName
+	}
+	if point.Head != "" && !git.ValidHash(point.Head) {
+		return git.ErrInvalidRevision
+	}
 
 	if op, err := runner.Operation(ctx, root); err == nil && op.Kind != git.OperationNone {
 		// Lukt afbreken niet, dan doet de checkout hieronder het alsnog grof.
@@ -142,19 +150,24 @@ func Restore(ctx context.Context, runner *git.Runner, root, id string) error {
 		}
 	}
 
+	// Geen --end-of-options: checkout en reset kennen dat pas sinds git 2.44 en weigeren het
+	// daarvoor (de app ondersteunt 2.40). Een "--" achter de naam of hash zegt dat het een branch of
+	// revisie is en geen pad; dat het geen optie is, staat hierboven vast. Niet switch, dat
+	// --end-of-options wel kent: switch weigert zolang een merge of rebase loopt, en checkout -f is
+	// hier juist de grove terugval als afbreken mislukte.
 	switch {
 	case point.Branch != "":
-		if _, err := runner.Run(ctx, root, "checkout", "-f", "--end-of-options", point.Branch); err != nil {
+		if _, err := runner.Run(ctx, root, "checkout", "-f", point.Branch, "--"); err != nil {
 			return err
 		}
 	case point.Head != "":
-		if _, err := runner.Run(ctx, root, "checkout", "-f", "--detach", point.Head); err != nil {
+		if _, err := runner.Run(ctx, root, "checkout", "-f", "--detach", point.Head, "--"); err != nil {
 			return err
 		}
 	}
 
 	if point.Head != "" {
-		if _, err := runner.Run(ctx, root, "reset", "--hard", point.Head); err != nil {
+		if _, err := runner.Run(ctx, root, "reset", "--hard", point.Head, "--"); err != nil {
 			return err
 		}
 	}

@@ -20,7 +20,7 @@ func (r *Runner) ResetSoft(ctx context.Context, root, commit string) error {
 		return ErrInvalidRevision
 	}
 
-	_, err := r.Run(ctx, root, "reset", "--soft", "--end-of-options", commit)
+	_, err := r.Run(ctx, root, resetArgs("soft", commit)...)
 
 	return err
 }
@@ -33,7 +33,7 @@ func (r *Runner) ResetMerge(ctx context.Context, root, commit string) error {
 		return ErrInvalidRevision
 	}
 
-	_, err := r.Run(ctx, root, "reset", "--merge", "--end-of-options", commit)
+	_, err := r.Run(ctx, root, resetArgs("merge", commit)...)
 
 	return err
 }

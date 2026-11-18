@@ -175,7 +175,11 @@ gebruiker. Een XSS-lek is daarmee meteen ernstig.
   Daarom staat `inlineCritical` uit in de productiebuild: die zet een `onload`-handler op de
   stylesheet-link.
 - Argument-injectie voorkomen: gebruikersinvoer (branch-, remote-, padnamen) altijd na
-  `--end-of-options` of `--`, en refnamen valideren met `git check-ref-format`.
+  `--end-of-options` of `--`, en refnamen valideren met `git check-ref-format`. Let op: `reset`
+  en `checkout` kennen `--end-of-options` pas sinds git 2.44 (daarvoor: "option
+  '--end-of-options' must come before non-option arguments"), en bij `cherry-pick` en `revert`
+  beschermt het pas vanaf 2.44. Daar staat de revisie vóór een `--` en houdt validatie vooraf
+  (`ValidHash`, geen naam die met `-` begint) een optie tegen.
 - Services valideren hun invoer in Go; de frontend is geen vertrouwde partij (zie
   `RepositoryService.Open`: alleen absolute paden).
 
