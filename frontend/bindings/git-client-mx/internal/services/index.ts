@@ -110,6 +110,7 @@ export {
     Terminal,
     TerminalExit,
     TerminalOutput,
+    TestSuggestion,
     UndoItem,
     UndoKind,
     UpdateStatus,

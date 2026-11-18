@@ -211,7 +211,9 @@ zonder main, de branch of de werkmap van de agent aan te raken. Daarop:
   venster, en hoogstens 20 minuten; afbreken stopt ook alles wat het startte. Het commando staat
   per repository in de instellingen van de app, niet in de repository: een repository die je kloont,
   kan zo niet bepalen wat er op je machine draait. Zonder testcommando telt alleen of de merge
-  schoon is.
+  schoon is. Is er nog geen, dan stelt de dialoog er een voor uit `composer.json`, `package.json`
+  en `go.mod` in de hoofdwerkmap (bijvoorbeeld `composer install && composer test` of
+  `npm ci && npm test`); dat voorstel kijk je na en sla je zelf op.
 - kijkt **Claude** na wat de branch binnenbrengt, als er een API-sleutel is (zie Claude in de app).
   De diff gaat daarvoor naar Anthropic. De bevindingen staan op de kaart; ze houden de merge niet
   tegen.

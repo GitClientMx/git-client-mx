@@ -450,6 +450,7 @@ export function createFakeBackend(): FakeBackend {
     retryMerge: vi.fn<Backend['retryMerge']>().mockResolvedValue(undefined),
     landMerge: vi.fn<Backend['landMerge']>().mockResolvedValue(undefined),
     setTestCommand: vi.fn<Backend['setTestCommand']>().mockResolvedValue(undefined),
+    suggestTestCommand: vi.fn<Backend['suggestTestCommand']>().mockResolvedValue({ command: '', from: [] }),
     onMergeQueue: vi.fn<Backend['onMergeQueue']>((handler) => {
       queueListeners.add(handler);
 

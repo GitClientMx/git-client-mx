@@ -13,12 +13,12 @@
     type="button"
     class="button button--small"
     [disabled]="queue.busy()"
-    title="The command the merge queue runs on every trial merge"
+    [title]="testTitle()"
     (click)="actions.editTestCommand()"
   >
     <app-icon name="check" [size]="14" />
-    @if (queue.testCommand(); as command) {
-      Tests: <span class="mono">{{ command }}</span>
+    @if (queue.testCommand()) {
+      Test command set
     } @else {
       No test command
     }

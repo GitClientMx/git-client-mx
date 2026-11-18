@@ -161,6 +161,8 @@ describe('WorktreesPage', () => {
     });
 
     await vi.waitFor(() => expect(document.querySelector('.prompt p.dialog__hint')?.textContent).toContain('agent/<name> from main'));
+    // Een naam is verplicht: leeg kan alleen bij een prompt met `optional`, zoals het testcommando.
+    expect(button(document.querySelector('.prompt') as HTMLElement, 'Create')?.disabled).toBe(true);
     input.value = 'login';
     input.dispatchEvent(new Event('input'));
     await vi.waitFor(() => expect(button(document.querySelector('.prompt') as HTMLElement, 'Create')?.disabled).toBe(false));
@@ -291,7 +293,8 @@ describe('WorktreesPage', () => {
 
     await vi.waitFor(() => expect(texts(root, '.card__name')).toEqual(['one', 'two']));
     expect(texts(root, '.card app-state-dot')).toEqual(['Ready to merge', 'Failed']);
-    expect(root.querySelector('.toolbar')?.textContent).toContain('Tests: task test');
+    // De knop zegt alleen dat er een testcommando is; het commando zelf staat in de tooltip.
+    expect(button(root, 'Test command set')?.title).toContain('\ntask test');
 
     const [ready, failed] = [...root.querySelectorAll<HTMLElement>('.card')];
 
@@ -340,19 +343,73 @@ describe('WorktreesPage', () => {
     button(root, 'No test command')?.click();
 
     const input = await vi.waitFor(() => {
-      const element = document.querySelector<HTMLInputElement>('#prompt-input');
+      const element = document.querySelector<HTMLTextAreaElement>('#prompt-input');
 
       expect(element).not.toBeNull();
 
-      return element as HTMLInputElement;
+      return element as HTMLTextAreaElement;
     });
 
     await vi.waitFor(() => expect(document.querySelector('.prompt p.dialog__hint')?.textContent).toContain('fresh checkout of every trial merge'));
-    input.value = '  npm ci && npm test  ';
+    // Een commando is vaak lang: een breed venster met een veld dat over regels doorloopt.
+    expect(input.tagName).toBe('TEXTAREA');
+    expect(document.querySelector('.prompt')?.classList).toContain('dialog--wide');
+    // Een geplakt regeleinde wordt een spatie: het blijft één commando.
+    input.value = '  npm ci &&\r\nnpm test  ';
     input.dispatchEvent(new Event('input'));
     await vi.waitFor(() => expect(button(document.querySelector('.prompt') as HTMLElement, 'Save')?.disabled).toBe(false));
     button(document.querySelector('.prompt') as HTMLElement, 'Save')?.click();
     await vi.waitFor(() => expect(backend.setTestCommand).toHaveBeenCalledWith(REPOSITORY.root, 'npm ci && npm test'));
+
+    // Leeg opslaan wist het commando weer, zoals de hint belooft.
+    await vi.waitFor(() => expect(document.querySelector('.prompt')).toBeNull());
+    // Op de tooltip: het label hangt af van wat de backend na het opslaan teruggeeft.
+    const testButton = (): HTMLButtonElement | null => root.querySelector<HTMLButtonElement>('.toolbar button[title^="The command the merge queue"]');
+
+    await vi.waitFor(() => expect(testButton()?.disabled).toBe(false));
+    testButton()?.click();
+
+    const again = await vi.waitFor(() => {
+      const element = document.querySelector<HTMLTextAreaElement>('#prompt-input');
+
+      expect(element).not.toBeNull();
+
+      return element as HTMLTextAreaElement;
+    });
+
+    again.value = '   ';
+    again.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(button(document.querySelector('.prompt') as HTMLElement, 'Save')?.disabled).toBe(false));
+    button(document.querySelector('.prompt') as HTMLElement, 'Save')?.click();
+    await vi.waitFor(() => expect(backend.setTestCommand).toHaveBeenLastCalledWith(REPOSITORY.root, ''));
+  });
+
+  it('stelt een testcommando voor uit de projectbestanden, maar alleen als er nog geen is', async () => {
+    backend.suggestTestCommand.mockResolvedValue({ command: 'composer install && composer test', from: ['composer.json', 'package.json'] });
+
+    const root = await render();
+
+    button(root, 'No test command')?.click();
+
+    // Het voorstel staat in het veld, met waar het vandaan komt; opslaan doet de gebruiker zelf.
+    await vi.waitFor(() => expect(document.querySelector<HTMLTextAreaElement>('#prompt-input')?.value).toBe('composer install && composer test'));
+    expect(document.querySelector('.prompt p.dialog__hint')?.textContent).toContain('Suggested from composer.json and package.json');
+    expect(backend.setTestCommand).not.toHaveBeenCalled();
+    button(document.querySelector('.prompt') as HTMLElement, 'Save')?.click();
+    await vi.waitFor(() => expect(backend.setTestCommand).toHaveBeenCalledWith(REPOSITORY.root, 'composer install && composer test'));
+  });
+
+  it('vult een bestaand testcommando in, zonder voorstel', async () => {
+    backend.mergeQueue.mockResolvedValue(mergeQueueList([], 'task test'));
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(button(root, 'Test command set')).toBeDefined());
+    button(root, 'Test command set')?.click();
+
+    await vi.waitFor(() => expect(document.querySelector<HTMLTextAreaElement>('#prompt-input')?.value).toBe('task test'));
+    expect(document.querySelector('.prompt p.dialog__hint')?.textContent).not.toContain('Suggested');
+    expect(backend.suggestTestCommand).not.toHaveBeenCalled();
   });
 
   it('laat een branch zonder eigen commits, of die al in de rij staat, niet in de rij zetten', async () => {

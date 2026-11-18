@@ -11,7 +11,7 @@ import { AgentState, QueueItem, WorktreeInfo } from '../../core/wails/backend';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { confirmRemove } from './remove-worktree-dialog';
-import { plural } from '../../shared/format';
+import { listText, plural } from '../../shared/format';
 
 /**
  * Wat er met een worktree kan in de cockpit, met de vragen eromheen: mergen in de basis (altijd
@@ -148,15 +148,24 @@ export class WorktreeActions {
     }
   }
 
-  /** Vraagt het testcommando van de merge-wachtrij voor deze repository. */
+  /**
+   * Vraagt het testcommando van de merge-wachtrij voor deze repository. Is er nog geen, dan staat
+   * er een voorstel uit de projectbestanden in het veld; opslaan blijft aan de gebruiker.
+   */
   async editTestCommand(): Promise<void> {
 
+    const current = this.queue.testCommand();
+    const suggestion = current === '' ? await this.queue.suggestTestCommand() : null;
+    const suggested = suggestion?.command ? `Suggested from ${listText(suggestion.from)}: check it before you save. ` : '';
     const result = await prompt(this.dialog, {
       title: 'Test command for the merge queue',
       label: 'Command',
-      value: this.queue.testCommand(),
+      value: current || suggestion?.command,
       confirm: 'Save',
-      hint: 'Runs in a fresh checkout of every trial merge, like CI, with CI=true: install dependencies first, for example "npm ci && npm test". '
+      command: true,
+      optional: true,
+      hint: suggested
+        + 'Runs in a fresh checkout of every trial merge, like CI, with CI=true: install dependencies first, for example "npm ci && npm test". '
         + 'It is stored in the app, not in the repository. Leave it empty for no tests.',
     });
 

@@ -52,6 +52,12 @@ export class WorktreesPage {
   protected readonly listWidth = signal(360);
   protected readonly errorMessage = errorText(this.store.error);
   protected readonly summary = computed(() => `${plural(this.store.worktrees().length, 'worktree')}, compared with ${this.actions.base()}`);
+  /** Met het testcommando zelf: de knop zegt alleen of er een is, want een commando is vaak lang. */
+  protected readonly testTitle = computed(() => {
+    const command = this.queue.testCommand();
+
+    return command ? `The command the merge queue runs on every trial merge:\n${command}` : 'The command the merge queue runs on every trial merge';
+  });
 
   protected readonly queueState = queueState;
 

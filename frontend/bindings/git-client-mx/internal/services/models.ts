@@ -2807,6 +2807,48 @@ export class TerminalOutput {
 }
 
 /**
+ * TestSuggestion is een voorstel voor het testcommando van een repository, afgeleid uit de
+ * projectbestanden in de hoofdwerkmap. Het is alleen een voorstel: de dialoog vult het in, en de
+ * gebruiker past het aan en slaat het zelf op. Zo bepaalt een repository nog steeds niet wat er op
+ * de machine draait.
+ */
+export class TestSuggestion {
+    /**
+     * Command is leeg als er niets te herkennen viel.
+     */
+    "command": string;
+
+    /**
+     * From zijn de bestanden waarop het voorstel steunt, zoals "package.json".
+     */
+    "from": string[];
+
+    /** Creates a new TestSuggestion instance. */
+    constructor($$source: Partial<TestSuggestion> = {}) {
+        if (!("command" in $$source)) {
+            this["command"] = "";
+        }
+        if (!("from" in $$source)) {
+            this["from"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TestSuggestion instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TestSuggestion {
+        const $$createField1_0 = $$createType8;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("from" in $$parsedSource) {
+            $$parsedSource["from"] = $$createField1_0($$parsedSource["from"]);
+        }
+        return new TestSuggestion($$parsedSource as Partial<TestSuggestion>);
+    }
+}
+
+/**
  * UndoItem is een actie in de lijst van Ongedaan maken.
  */
 export class UndoItem {

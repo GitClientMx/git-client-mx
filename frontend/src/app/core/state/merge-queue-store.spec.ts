@@ -57,4 +57,16 @@ describe('MergeQueueStore', () => {
     store.dismissError();
     expect(store.actionError()).toBeNull();
   });
+
+  it('stelt een testcommando voor; lukt dat niet, dan is er gewoon geen voorstel', async () => {
+    await open();
+
+    backend.suggestTestCommand.mockResolvedValueOnce({ command: 'go test ./...', from: ['go.mod'] });
+    expect(await store.suggestTestCommand()).toEqual({ command: 'go test ./...', from: ['go.mod'] });
+    expect(backend.suggestTestCommand).toHaveBeenCalledWith(REPOSITORY.root);
+
+    backend.suggestTestCommand.mockRejectedValueOnce(new AppError('internal', 'kapot'));
+    expect(await store.suggestTestCommand()).toBeNull();
+    expect(store.actionError()).toBeNull();
+  });
 });

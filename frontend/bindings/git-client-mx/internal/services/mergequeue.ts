@@ -71,6 +71,17 @@ export function SetTestCommand(root: string, command: string): $CancellablePromi
 }
 
 /**
+ * SuggestTestCommand stelt een testcommando voor de repository in root voor, op basis van
+ * composer.json, package.json en go.mod in de hoofdwerkmap. Alleen wat in de map zelf staat telt;
+ * een project in een submap, zoals frontend/, herkent het niet.
+ */
+export function SuggestTestCommand(root: string): $CancellablePromise<$models.TestSuggestion> {
+    return $Call.ByID(1268231462, root).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
  * TestCommand is het testcommando van de repository in root; leeg als er geen is.
  */
 export function TestCommand(root: string): $CancellablePromise<string> {
@@ -79,3 +90,4 @@ export function TestCommand(root: string): $CancellablePromise<string> {
 
 // Private type creation functions
 const $$createType0 = $models.MergeQueueList.createFrom;
+const $$createType1 = $models.TestSuggestion.createFrom;

@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, MergeQueueList, QueueItem, WorktreeInfo } from '../wails/backend';
+import { Backend, MergeQueueList, QueueItem, TestSuggestion, WorktreeInfo } from '../wails/backend';
 import { ActionState } from './action-state';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
@@ -164,6 +164,23 @@ export class MergeQueueStore {
   setTestCommand(command: string): Promise<boolean> {
 
     return this.act((root) => this.backend.setTestCommand(root, command.trim()));
+  }
+
+  /** Een voorstel uit de projectbestanden, voor als er nog geen testcommando is; null als dat niet lukte. */
+  async suggestTestCommand(): Promise<TestSuggestion | null> {
+
+    const root = this.root();
+
+    if (root === null) {
+      return null;
+    }
+
+    try {
+      return await this.backend.suggestTestCommand(root);
+    } catch {
+      // Zonder voorstel opent de dialoog gewoon leeg; een foutmelding zou alleen in de weg zitten.
+      return null;
+    }
   }
 
   dismissError(): void {

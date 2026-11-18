@@ -75,6 +75,7 @@ import {
   Terminal,
   TerminalExit,
   TerminalService,
+  TestSuggestion,
   UndoItem,
   UndoService,
   UpdateService,
@@ -137,6 +138,7 @@ export type {
   TagInfo,
   Terminal,
   TerminalExit,
+  TestSuggestion,
   UndoItem,
   UpdateStatus,
   WorktreeInfo,
@@ -646,6 +648,12 @@ export class Backend {
   setTestCommand(root: string, command: string): Promise<void> {
 
     return call(() => MergeQueueService.SetTestCommand(root, command));
+  }
+
+  /** Een testcommando afgeleid uit composer.json, package.json en go.mod; alleen een voorstel. */
+  suggestTestCommand(root: string): Promise<TestSuggestion> {
+
+    return call(() => MergeQueueService.SuggestTestCommand(root));
   }
 
   /**
