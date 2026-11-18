@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -26,6 +28,68 @@ func (r *Runner) Remotes(ctx context.Context, root string) ([]string, error) {
 	}
 
 	return strings.Fields(string(out)), nil
+}
+
+// RemoteURL geeft het adres van de remote van de repository, om te tonen: die van de upstream van
+// de huidige branch, anders origin, anders de enige remote. Leeg als er geen remote is, of als er
+// geen te kiezen valt. Een wachtwoord of token in het adres (`https://jan:token@host/…`) blijft
+// er niet in staan.
+func (r *Runner) RemoteURL(ctx context.Context, root string) (string, error) {
+	name, err := r.displayRemote(ctx, root)
+	if err != nil || name == "" {
+		return "", err
+	}
+
+	out, err := r.Read(ctx, root, "remote", "get-url", "--", name)
+	if err != nil {
+		return "", err
+	}
+
+	return StripCredentials(strings.TrimSpace(string(out))), nil
+}
+
+func (r *Runner) displayRemote(ctx context.Context, root string) (string, error) {
+	// Zonder upstream (of zonder branch) valt hij terug op de namen van de remotes.
+	if _, remote, err := r.Upstream(ctx, root); err == nil && remote != "" && remote != "." {
+		return remote, nil
+	}
+
+	remotes, err := r.Remotes(ctx, root)
+	if err != nil {
+		return "", err
+	}
+
+	switch {
+	case slices.Contains(remotes, "origin"):
+		return "origin", nil
+	case len(remotes) == 1:
+		return remotes[0], nil
+	default:
+		return "", nil
+	}
+}
+
+// StripCredentials haalt het wachtwoord of token uit een adres. Bij http en https verdwijnt de hele
+// userinfo (daar staat een token vaak als gebruikersnaam); bij ssh blijft de gebruikersnaam staan,
+// want die hoort bij het adres ("ssh://git@host/…"). Een adres in scp-stijl (`git@host:pad`) heeft
+// geen wachtwoord en blijft zoals het is.
+func StripCredentials(raw string) string {
+	if !strings.Contains(raw, "://") {
+		return raw
+	}
+
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.User == nil {
+		return raw
+	}
+
+	if parsed.Scheme == "http" || parsed.Scheme == "https" {
+		parsed.User = nil
+	} else {
+		parsed.User = url.User(parsed.User.Username())
+	}
+
+	return parsed.String()
 }
 
 // Fetch haalt alle remotes op en ruimt remote branches op die op de server weg zijn.

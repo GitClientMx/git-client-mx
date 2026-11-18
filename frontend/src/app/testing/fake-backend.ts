@@ -581,6 +581,7 @@ export function createFakeBackend(): FakeBackend {
     gitInfo: vi.fn<Backend['gitInfo']>().mockResolvedValue(GIT_INFO),
     openRepository: vi.fn<Backend['openRepository']>().mockResolvedValue(REPOSITORY),
     closeRepository: vi.fn<Backend['closeRepository']>().mockResolvedValue(undefined),
+    remoteUrl: vi.fn<Backend['remoteUrl']>().mockResolvedValue(''),
     recentRepositories: vi.fn<Backend['recentRepositories']>().mockResolvedValue([]),
     forgetRecentRepository: vi.fn<Backend['forgetRecentRepository']>().mockResolvedValue(undefined),
     status: vi.fn<Backend['status']>().mockResolvedValue(status([])),

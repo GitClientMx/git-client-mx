@@ -207,6 +207,12 @@ export class Backend {
     return call(() => RepositoryService.Close(root));
   }
 
+  /** Het adres van de remote van de repository, zonder wachtwoord of token; leeg zonder remote. */
+  remoteUrl(root: string): Promise<string> {
+
+    return call(() => RepositoryService.RemoteURL(root));
+  }
+
   /** De recente repositories, de laatst geopende eerst. */
   recentRepositories(): Promise<RecentRepository[]> {
 

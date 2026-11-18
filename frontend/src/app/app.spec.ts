@@ -67,6 +67,21 @@ describe('App', () => {
     expect(root.querySelector('app-branch-menu')).toBeNull();
   });
 
+  it('toont het adres van de remote in de statusbalk als er een repository open is', async () => {
+    backend.remoteUrl.mockResolvedValue('https://github.com/team/repo.git');
+
+    const root = await renderOpen();
+
+    await vi.waitFor(() => expect(root.querySelector('.statusbar__item--remote')?.textContent).toBe('https://github.com/team/repo.git'));
+    expect(backend.remoteUrl).toHaveBeenCalledWith(REPOSITORY.root);
+  });
+
+  it('toont geen adres in de statusbalk zonder remote', async () => {
+    const root = await renderOpen();
+
+    expect(root.querySelector('.statusbar__item--remote')).toBeNull();
+  });
+
   it('kan niet openen zonder git', async () => {
     backend.gitInfo.mockRejectedValue(new AppError('git_not_found', ''));
 
