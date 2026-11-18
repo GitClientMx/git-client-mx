@@ -23,6 +23,13 @@ const (
 // Acties op één commit uit de historie: cherry-pick, revert, checkout, reset en een tag. hash is
 // altijd een volledige hash; ValidHash controleert dat, zodat er nooit een optie of
 // revisie-uitdrukking bij git terechtkomt.
+//
+// --end-of-options doet niet in elk commando hetzelfde vanaf git 2.40, de oudste die de app
+// ondersteunt. Pas git 2.44 maakte het overal een echte grens ("Fixes since v2.43" in de release
+// notes). Daarvoor laat git het bij reset en checkout in de argumenten staan en leest het dan als
+// revisie of pad: "fatal: option '--end-of-options' must come before non-option arguments". Bij
+// cherry-pick en revert slikt git het wel, maar leest het een argument dat erna met "-" begint toch
+// als optie. ValidHash is daarom de eigenlijke bescherming; zie per functie wat er nog bij komt.
 
 // CherryPick past commit hash toe op de huidige branch. Bij conflicten stopt git halverwege;
 // Operation meldt dan de cherry-pick.
@@ -31,6 +38,7 @@ func (r *Runner) CherryPick(ctx context.Context, root, hash string) error {
 		return ErrInvalidRevision
 	}
 
+	// Werkt vanaf git 2.40; beschermt pas vanaf 2.44. Daarvoor houdt ValidHash een optie tegen.
 	_, err := r.Run(ctx, root, "cherry-pick", "--end-of-options", hash)
 
 	return err
@@ -42,6 +50,7 @@ func (r *Runner) Revert(ctx context.Context, root, hash string) error {
 		return ErrInvalidRevision
 	}
 
+	// Net als bij CherryPick: werkt vanaf 2.40, beschermt pas vanaf 2.44; ValidHash wel altijd.
 	_, err := r.Run(ctx, root, "revert", "--no-edit", "--end-of-options", hash)
 
 	return err
@@ -53,6 +62,7 @@ func (r *Runner) SwitchDetach(ctx context.Context, root, hash string) error {
 		return ErrInvalidRevision
 	}
 
+	// switch kent --end-of-options als grens, ook in git 2.40 (anders dan checkout).
 	_, err := r.Run(ctx, root, "switch", "--detach", "--end-of-options", hash)
 
 	return err
@@ -69,9 +79,17 @@ func (r *Runner) Reset(ctx context.Context, root string, mode ResetMode, hash st
 		return errors.New("git: unknown reset mode " + string(mode))
 	}
 
-	_, err := r.Run(ctx, root, "reset", "--"+string(mode), "--end-of-options", hash)
+	_, err := r.Run(ctx, root, resetArgs(string(mode), hash)...)
 
 	return err
+}
+
+// resetArgs zijn de argumenten voor `git reset --<mode> <hash>`. Zonder --end-of-options: reset
+// kent dat pas sinds git 2.44 en weigert het daarvoor. In de plaats daarvan staat "--" achter de
+// hash, zodat git hem altijd als revisie leest en niet als pad, ook als er een bestand met die naam
+// is. Dat de hash niet met "-" kan beginnen, regelt ValidHash bij de aanroeper.
+func resetArgs(mode, hash string) []string {
+	return []string{"reset", "--" + mode, hash, "--"}
 }
 
 // StashCreate legt index en werkmap vast als stash-commit zonder hem in de lijst te zetten, en

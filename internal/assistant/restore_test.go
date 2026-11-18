@@ -126,6 +126,38 @@ func TestRestorePointUndoesEverythingLocal(t *testing.T) {
 	}
 }
 
+// Het bestand met herstelpunten staat in .git en kan aangepast zijn. Restore geeft Branch en Head
+// zonder --end-of-options aan checkout en reset (dat kennen ze pas sinds git 2.44); iets wat git als
+// optie zou lezen, weigert Restore daarom voordat er iets verandert.
+func TestRestoreRefusesABranchOrHeadThatLooksLikeAnOption(t *testing.T) {
+	dir := newRepo(t)
+	runner := git.NewRunner()
+	ctx := context.Background()
+	head := run(t, dir, "rev-parse", "HEAD")
+
+	for _, tc := range []struct {
+		point RestorePoint
+		want  error
+	}{
+		{RestorePoint{ID: "branch", Branch: "--orphan=x", Head: head}, git.ErrInvalidBranchName},
+		{RestorePoint{ID: "head", Head: "--orphan=x"}, git.ErrInvalidRevision},
+	} {
+		if err := saveRestorePoint(ctx, runner, dir, tc.point); err != nil {
+			t.Fatal(err)
+		}
+		if err := Restore(ctx, runner, dir, tc.point.ID); !errors.Is(err, tc.want) {
+			t.Errorf("Restore(%s) = %v, want %v", tc.point.ID, err, tc.want)
+		}
+	}
+
+	if got := run(t, dir, "branch", "--show-current"); got != "main" {
+		t.Errorf("branch = %q", got)
+	}
+	if got := run(t, dir, "rev-parse", "HEAD"); got != head {
+		t.Errorf("HEAD = %s, want %s", got, head)
+	}
+}
+
 func TestRestorePointDuringAConflict(t *testing.T) {
 	dir := newRepo(t)
 	run(t, dir, "switch", "--quiet", "feature")
