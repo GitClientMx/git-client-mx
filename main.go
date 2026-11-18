@@ -204,6 +204,15 @@ func main() {
 	// mee, van Claude als er een API-sleutel is.
 	dossiers := services.NewDossierService(workspace, worktrees, statuses, queue, helper)
 
+	// De CI-status in Historie, van de forge achter de remote. Het token komt stil uit de
+	// credential helpers van git, alleen voor een HTTPS-remote; zonder token werkt een publieke
+	// repository ook.
+	forges := services.NewForgeService(workspace, services.ForgeOptions{
+		Memory:    store,
+		Token:     runner.StoredCredential,
+		UserAgent: "git-client-mx/" + appVersion,
+	})
+
 	// De installer van een update kan de bestanden pas vervangen als de app dicht is.
 	var app *application.App
 	autostart := newAutostartService()
@@ -235,6 +244,7 @@ func main() {
 			application.NewService(terminals),
 			application.NewService(queue),
 			application.NewService(dossiers),
+			application.NewService(forges),
 			application.NewService(mcp.NewEndpointService(endpoint)),
 			application.NewService(helper),
 			application.NewService(updates),

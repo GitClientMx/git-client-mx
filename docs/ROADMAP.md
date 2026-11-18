@@ -26,12 +26,12 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 18 | Blame met de vraag: waarom een agent een regel schreef | Klaar (18 nov. 2026); meepushen nog niet |
 | 19 | Botsingen tussen agents voorkomen, op ongecommit werk | Klaar (18 nov. 2026) |
 | 20 | Lokale merge-wachtrij voor agents | Klaar (18 nov. 2026) |
-| 21 | Agent-smells in de merge-wachtrij | Idee (18 nov. 2026) |
+| 21 | Agent-smells in de merge-wachtrij | Klaar (18 nov. 2026); MCP-leestool nog open |
 | 22 | De wachtrij laat de agent zijn fout herstellen | Idee (18 nov. 2026) |
 | 23 | Best-of-N: één taak, meerdere agents | Idee (18 nov. 2026) |
-| 24 | Merge-dossier per agent-branch | Klaar (18 nov. 2026); agent-smells (21) erbij zodra 21 in main zit, release-notes later |
+| 24 | Merge-dossier per agent-branch | Klaar (18 nov. 2026), met de agent-smells van 21; release-notes later |
 | 25 | Grenzen voor agents per repository | Idee (18 nov. 2026) |
-| 26 | De forge in de app: CI-status, pull/merge requests en releases, herkend aan de remote | Idee (18 nov. 2026) |
+| 26 | De forge in de app: CI-status, pull/merge requests en releases, herkend aan de remote | Fase 1 klaar (18 nov. 2026): herkennen en CI-status in Historie; PR/MR en **Release…** open |
 
 ## Sluit aan op waar je vastloopt
 
@@ -266,6 +266,30 @@ ze. Ook voor agents: een nieuwe leestool voor de wachtrij (MCP heeft er nog geen
 de `instructions` vragen agents dit niet te doen. Eerste stap: een tabel met patronen per taal in
 `internal/services`, met een test per patroon.
 
+Klaar (18 nov. 2026), zonder de leestool voor agents:
+- De patronen staan in `internal/services/queue_smells.go`, per taal aan de extensie, met een
+  tabeltest per patroon, ook voor wat níét mag tellen (`t.Skipped()`, `pytest.mark.skipif`, een
+  `catch` met inhoud). Ze kijken naar `base..trial`, dus alleen naar wat de agent binnenbrengt:
+  wat main intussen zelf deed, telt niet. `vendor/`, `node_modules/` en `*.min.js` slaat de app
+  over.
+- Erbij gekomen: `xdescribe`, `xtest`, `markTestIncomplete`, `pytest.mark.skip`,
+  `unittest.skip`, `skipTest`, `@ts-nocheck`, `# noqa`, `except: pass` en een catch die de agent
+  leegmaakte (alleen de body weg). Een testbestand dat zo hernoemd is dat het geen test meer is
+  (`a_test.go` naar `a_test.go.bak`), telt als verwijderd. In een baseline telt elke nieuwe fout,
+  en een `count` die omhooggaat.
+- Een lager PHPStan-level is `level: 8` weg en `level: 5` erbij in `phpstan.neon(.dist)`; nieuwe
+  `ignoreErrors`-regels en de sleutel `excludePaths` tellen ook, losse paden onder een bestaande
+  `excludePaths` niet (daarvoor moet je de neon lezen). In `phpunit.xml(.dist)` telt `<exclude>`.
+  Bij `eslint.config.*`, `.eslintrc*` en `.golangci.*` telt elke wijziging, één keer per bestand.
+  Een snapshot telt als er regels af gingen; alleen regels erbij is een nieuwe test.
+- Een eigen veld `Smells []QueueSmell` op `QueueItem`, niet de bevindingen van de review: die zijn
+  een oordeel van Claude met een zwaarte, dit zijn vaste treffers met een soort (`kind`). De
+  frontend maakt van de soort de tekst, de vraag bij **Merge** telt ze per soort, en 22 en de
+  leestool kunnen op de soort werken.
+- Nog niet: een kleiner aantal testfuncties (verschuivende en hernoemde tests maken dat
+  onbetrouwbaar zonder de code te parsen), de MCP-leestool met de regel in de `instructions`, en een
+  oordeel van Claude over de smells in zijn review.
+
 ### 22. De wachtrij laat de agent zijn fout herstellen
 
 Nu leest de gebruiker de uitvoer van een gefaalde test en geeft hij die door. Bij een gefaalde
@@ -327,11 +351,13 @@ Klaar (18 nov. 2026):
   hash gelijk aan de geteste ook na een ander bericht, geen Claude bij een conflict, terugval op het
   sjabloon), `range_test.go` en `merge_message_test.go`; Vitest in `merge-dossier-dialog.spec.ts` en
   `worktrees-page.spec.ts`.
+- **Agent-smells (21)**, na de merge van 21 (18 nov. 2026): het dossier neemt het hele `QueueItem`
+  over, dus de smells zitten er vanzelf in. De dialoog toont onder *Merge queue* de samenvatting en
+  de eerste tien met hun plek; de waarschuwing van 21 bij **Merge** staat bovenaan het dossier. Het
+  merge-bericht noemt ze niet, en dat is geen vergeten stap: `findSmells` draait op de proef-merge,
+  dus ná het bericht, net als de tests en de review.
 
 Nog open:
-- **Agent-smells (21)**: het dossier neemt het hele `QueueItem` over, dus de bevindingen van 21
-  staan erin zodra 21 ze aan het item toevoegt. Dan nog een sectie in de dialoog, en een regel in het
-  sjabloon en de invoer van Claude.
 - **Release-notes** (alleen beschreven, niet gebouwd). Het bericht van een merge zegt nu waarom, en
   dat bericht wordt gewoon meegepusht. `release.yml` kan dus al zonder notes beter: in plaats van
   `git log --no-merges --format='- %s'` de merges op de eerste ouder sinds de vorige tag
@@ -389,3 +415,22 @@ Aanmelden per host: eerst het token dat de Git Credential Manager al voor die ho
 niets extra hoeft te doen. Bij een SSH-remote is dat er niet; dan een eigen token per host,
 versleuteld met DPAPI zoals de andere sleutels. Uitzoeken: welke rechten die tokens per forge
 hebben, en welke adapter het eerst komt. Het ontwerp gaat van geen enkele forge uit.
+
+Fase 1 is klaar (18 nov. 2026): herkennen en de CI-status in Historie.
+- `internal/forge` parset de remote in elke vorm (ook GitLab-subgroepen), herkent de bekende hosts
+  meteen en vraagt een eigen server één keer; het antwoord staat per host onder `forges` in
+  `settings.json`. Een server die niet antwoordt, vraagt hij pas na tien minuten opnieuw.
+- Een adapter-interface met alleen `CIStatus`, voor GitHub (checks en combined status), GitLab
+  (de nieuwste pipeline per ref, zodat een gefaalde tag-pipeline ook rood is als de branch
+  slaagde) en Forgejo/Gitea (combined status). Bitbucket en Azure DevOps geven `ErrUnsupported`.
+- Het token komt stil uit `git credential fill` (zie `StoredCredential`), alleen bij een
+  HTTPS-remote en alleen over https; weigert de forge het, dan gaat het zonder verder.
+- Historie toont geslaagd, gefaald of bezig bij de commits in beeld, alleen voor commits die al op
+  een remote staan, met een cache in de backend. Fouten, geen toegang en rate limits blijven stil.
+
+Nog open:
+- **Pull of merge request vanuit de cockpit** en **Release…** (fasen 2 en 3).
+- In Instellingen de forge per host zelf kiezen, en eigen tokens per host (voor een SSH-remote,
+  en voor de 60 verzoeken per uur die GitHub zonder token geeft).
+- Een klik op de status die de CI-pagina in de browser opent; Bitbucket Pipelines en Azure
+  Pipelines.

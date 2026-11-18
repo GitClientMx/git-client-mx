@@ -12,6 +12,7 @@ import { confirm } from '../../shared/ui/confirm-dialog';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { MergeDossierChoice, confirmMergeDossier } from './merge-dossier-dialog';
 import { confirmRemove } from './remove-worktree-dialog';
+import { smellsText } from './merge-queue-text';
 import { listText, plural } from '../../shared/format';
 
 /**
@@ -140,6 +141,13 @@ export class WorktreeActions {
     const lines = [
       `The trial merge of ${item.branch} is added to ${this.base()} exactly as it was tested: a merge commit, so History shows what came from this worktree.`,
     ];
+
+    // De smells houden de merge niet tegen, maar wie mergt, hoort ze gezien te hebben; ze staan
+    // ook per stuk in het dossier.
+    if (item.smells.length > 0) {
+      lines.push(`The agent may have lowered the bar: ${smellsText(item.smells)}. Check them below before you merge.`);
+    }
+
     const choice = await this.confirmDossier(item.path, item.branch, lines, true);
 
     if (choice?.action === 'retest') {

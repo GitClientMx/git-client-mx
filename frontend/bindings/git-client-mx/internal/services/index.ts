@@ -9,6 +9,7 @@ import * as CommitService from "./commitservice.js";
 import * as ConflictService from "./conflictservice.js";
 import * as CredentialService from "./credentialservice.js";
 import * as DossierService from "./dossierservice.js";
+import * as ForgeService from "./forgeservice.js";
 import * as HistoryService from "./historyservice.js";
 import * as IdentityService from "./identityservice.js";
 import * as MergeQueue from "./mergequeue.js";
@@ -31,6 +32,7 @@ export {
     ConflictService,
     CredentialService,
     DossierService,
+    ForgeService,
     HistoryService,
     IdentityService,
     MergeQueue,
@@ -98,6 +100,7 @@ export {
     QueueFinding,
     QueueItem,
     QueueReview,
+    QueueSmell,
     QueueState,
     QueueTest,
     RecentRepository,
@@ -106,6 +109,7 @@ export {
     Repository,
     ResetMode,
     SSHKeys,
+    SmellKind,
     Stash,
     StashFile,
     Status,

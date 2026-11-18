@@ -1159,6 +1159,17 @@ Opgeleverd:
     (`CREATE_NO_WINDOW`); in de desktop-app in een Job object (`desktop.RunShell`), zodat afbreken
     ook `go test` of `node` stopt.
   - `report_status` met `done` zet de agent in de rij (`AgentStatuses.onDone`), naast de melding.
+- **Agent-smells in de wachtrij** (`queue_smells.go`, ROADMAP 21, 18 nov. 2026):
+  - `prepare` zoekt na de proef-merge in `base..trial`: `CommitFiles` voor verwijderde en hernoemde
+    testbestanden, dan `git.TreeDiff` voor alleen de bestanden waar een regel voor is. `TreeDiff`
+    knipt de paden in porties van 16 kB (commandoregel op Windows) en houdt een hernoeming bij
+    elkaar; verwijderde bestanden laat hij weg (`--diff-filter=d`).
+  - Pathspecs met jokertekens kunnen niet: de runner zet `GIT_LITERAL_PATHSPECS`. Daarom eerst de
+    lijst en het filter in Go.
+  - `smellRules` zoekt per regel (met `next` voor twee regels na elkaar, zoals een lege catch die
+    ook telt als alleen de body wegging); `fileChecks` kijkt naar een heel bestand (level, `count`,
+    lintconfiguratie, snapshots). Hoogstens 200 per item; faalt git, dan geen smells.
+  - `QueueItem.Smells` is altijd een lijst (nooit `null`), zoals `Conflicts`.
 - **De vraag achter een commit** (`record_intent`, `AgentReporter.RecordIntent`; ROADMAP 18, 18 nov.
   2026):
   - `git.AppendNote` schrijft via stdin (`git notes --ref=refs/notes/agents append -F -`): een vraag

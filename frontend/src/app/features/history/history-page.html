@@ -42,9 +42,11 @@
       [graph]="store.graph()"
       [lanes]="store.graphWidth()"
       [selected]="store.selected()"
+      [ci]="ci.statuses()"
       [menu]="commitMenu"
       (selectCommit)="select($event)"
       (nearEnd)="loadMore()"
+      (visible)="ci.show($event)"
     />
   }
 </section>
