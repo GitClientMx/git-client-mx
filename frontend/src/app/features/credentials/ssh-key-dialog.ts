@@ -104,7 +104,19 @@ const DEFAULT_NAME = 'id_ed25519';
       </form>
     }
   `,
-  styleUrl: './credentials-dialog.scss',
+  styles: `
+    .public-key {
+      max-height: 120px;
+      overflow: auto;
+      padding: var(--space-2);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      background: var(--color-bg-subtle);
+      font-size: var(--font-size-sm);
+      overflow-wrap: anywhere;
+      user-select: text;
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SshKeyDialog {

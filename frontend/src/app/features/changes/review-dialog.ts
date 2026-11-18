@@ -17,13 +17,13 @@ const LABELS: Record<string, string> = {
 @Component({
   selector: 'app-review-dialog',
   template: `
-    <div class="review">
-      <h2 id="review-title" class="review__title">Claude review</h2>
+    <div class="dialog dialog--wide review">
+      <h2 id="review-title" class="dialog__title">Claude review</h2>
       @if (review.summary) {
         <p class="review__summary">{{ review.summary }}</p>
       }
       @if (review.findings.length === 0) {
-        <p class="review__empty">Claude found nothing to flag.</p>
+        <p class="dialog__message">Claude found nothing to flag.</p>
       } @else {
         <ul class="review__findings">
           @for (finding of review.findings; track $index) {
@@ -42,42 +42,13 @@ const LABELS: Record<string, string> = {
           }
         </ul>
       }
-      <p class="review__note">Claude only looks at the staged lines and can make mistakes; the decision is yours.</p>
-      <div class="review__actions">
+      <p class="dialog__message dialog__hint">Claude only looks at the staged lines and can make mistakes; the decision is yours.</p>
+      <div class="dialog__actions">
         <button type="button" class="button button--primary" cdkFocusInitial (click)="ref.close(null)">Close</button>
       </div>
     </div>
   `,
   styles: `
-    .review {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-3);
-      width: 560px;
-      max-width: calc(100vw - 32px);
-      max-height: calc(100vh - 64px);
-      padding: var(--space-4);
-      overflow-y: auto;
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-md);
-      background: var(--color-bg);
-      box-shadow: 0 8px 32px rgb(0 0 0 / 30%);
-    }
-
-    .review__title {
-      font-size: var(--font-size-lg);
-      font-weight: 600;
-    }
-
-    .review__empty,
-    .review__note {
-      color: var(--color-text-muted);
-    }
-
-    .review__note {
-      font-size: var(--font-size-sm);
-    }
-
     .review__findings {
       display: flex;
       flex-direction: column;
@@ -121,11 +92,6 @@ const LABELS: Record<string, string> = {
       color: var(--color-text-muted);
       font-size: var(--font-size-sm);
       overflow-wrap: anywhere;
-    }
-
-    .review__actions {
-      display: flex;
-      justify-content: flex-end;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

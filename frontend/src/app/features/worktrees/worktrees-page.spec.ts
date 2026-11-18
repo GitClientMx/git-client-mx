@@ -118,7 +118,7 @@ describe('WorktreesPage', () => {
       return element as HTMLInputElement;
     });
 
-    await vi.waitFor(() => expect(document.querySelector('.prompt__hint')?.textContent).toContain('agent/<name> from main'));
+    await vi.waitFor(() => expect(document.querySelector('.prompt p.dialog__hint')?.textContent).toContain('agent/<name> from main'));
     input.value = 'login';
     input.dispatchEvent(new Event('input'));
     await vi.waitFor(() => expect(button(document.querySelector('.prompt') as HTMLElement, 'Create')?.disabled).toBe(false));
@@ -137,8 +137,8 @@ describe('WorktreesPage', () => {
     const root = await render();
 
     button(root, 'Merge into main…')?.click();
-    await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('Merge agent/one into main?'));
-    expect(document.querySelector('.confirm__message')?.textContent).toContain('Git expects conflicts in a.txt');
+    await vi.waitFor(() => expect(document.querySelector('.confirm .dialog__title')?.textContent).toBe('Merge agent/one into main?'));
+    expect(document.querySelector('.confirm .dialog__message')?.textContent).toContain('Git expects conflicts in a.txt');
     button(document.querySelector('.confirm') as HTMLElement, 'Merge')?.click();
 
     await vi.waitFor(() => expect(backend.merge).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', true));
@@ -153,7 +153,7 @@ describe('WorktreesPage', () => {
 
     button(root, 'Remove…')?.click();
     await vi.waitFor(() => expect(document.querySelector('.remove__warning')?.textContent).toContain('It has 2 uncommitted files'));
-    expect(document.querySelector('.remove__hint')?.textContent).toContain('agent/one has 1 commit that is not in main');
+    expect(document.querySelector('.remove .dialog__hint')?.textContent).toContain('agent/one has 1 commit that is not in main');
     button(document.querySelector('.remove') as HTMLElement, 'Remove')?.click();
 
     await vi.waitFor(() => expect(backend.removeWorktree).toHaveBeenCalledWith(REPOSITORY.root, one.path, { deleteBranch: true, force: true }));

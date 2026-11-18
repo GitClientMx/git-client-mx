@@ -89,7 +89,7 @@ describe('SettingsPage', () => {
     await vi.waitFor(() => expect(root.textContent).toContain('is on the clipboard'));
 
     button(root, 'Renew token')?.click();
-    await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('Renew token?'));
+    await vi.waitFor(() => expect(document.querySelector('.confirm .dialog__title')?.textContent).toBe('Renew token?'));
     expect(backend.renewMcpToken).not.toHaveBeenCalled();
     button(document.querySelector('.confirm') ?? document, 'Renew')?.click();
 

@@ -1,10 +1,13 @@
-// Gedeeld door de dialogen voor een login, een SSH-sleutel en de identiteit.
+// De kaart waarin elke dialoog staat, en wat erin hoort: titel, uitleg, velden, keuzes en knoppen.
+// Een dialoog zet `dialog` op zijn wortel en kiest de breedte met `dialog--narrow` (420px) of
+// `dialog--wide` (560px); zonder is hij 480px. Wat alleen bij één dialoog hoort, staat in diens
+// eigen styles.
 
 .dialog {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  width: 500px;
+  width: 480px;
   max-width: calc(100vw - 32px);
   max-height: calc(100vh - 32px);
   overflow-y: auto;
@@ -14,9 +17,22 @@
   background: var(--color-bg);
   box-shadow: 0 8px 32px rgb(0 0 0 / 30%);
 
+  &--narrow {
+    width: 420px;
+  }
+
+  &--wide {
+    width: 560px;
+  }
+
   &__title {
     font-size: var(--font-size-lg);
     font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  &__message {
+    color: var(--color-text-muted);
   }
 
   &__hint {
@@ -30,6 +46,13 @@
 
   &__waiting {
     font-weight: 600;
+  }
+
+  // Een vinkje of keuze met zijn tekst ernaast.
+  &__option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
   }
 
   &__actions {
@@ -75,16 +98,4 @@
     align-items: center;
     gap: var(--space-2);
   }
-}
-
-.public-key {
-  max-height: 120px;
-  overflow: auto;
-  padding: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-subtle);
-  font-size: var(--font-size-sm);
-  overflow-wrap: anywhere;
-  user-select: text;
 }

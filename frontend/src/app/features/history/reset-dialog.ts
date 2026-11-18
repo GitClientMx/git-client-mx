@@ -35,8 +35,8 @@ const CHOICES: Choice[] = [
 @Component({
   selector: 'app-reset-dialog',
   template: `
-    <form class="reset" (submit)="$event.preventDefault(); ref.close(mode())">
-      <h2 id="reset-title" class="reset__title">Reset {{ options.branch }} to {{ options.commit }}?</h2>
+    <form class="dialog reset" (submit)="$event.preventDefault(); ref.close(mode())">
+      <h2 id="reset-title" class="dialog__title">Reset {{ options.branch }} to {{ options.commit }}?</h2>
       <fieldset class="reset__choices">
         <legend class="reset__legend">What gets reset?</legend>
         @for (choice of choices; track choice.mode) {
@@ -49,32 +49,13 @@ const CHOICES: Choice[] = [
           </label>
         }
       </fieldset>
-      <div class="reset__actions">
+      <div class="dialog__actions">
         <button type="button" class="button" cdkFocusInitial (click)="ref.close(null)">Cancel</button>
         <button type="submit" class="button button--primary" [class.button--danger]="mode() === hard">Reset</button>
       </div>
     </form>
   `,
   styles: `
-    .reset {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-3);
-      width: 460px;
-      max-width: calc(100vw - 32px);
-      padding: var(--space-4);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-md);
-      background: var(--color-bg);
-      box-shadow: 0 8px 32px rgb(0 0 0 / 30%);
-    }
-
-    .reset__title {
-      font-size: var(--font-size-lg);
-      font-weight: 600;
-      overflow-wrap: anywhere;
-    }
-
     .reset__choices {
       display: flex;
       flex-direction: column;
@@ -103,12 +84,6 @@ const CHOICES: Choice[] = [
       display: block;
       color: var(--color-text-muted);
       font-size: var(--font-size-sm);
-    }
-
-    .reset__actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: var(--space-2);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

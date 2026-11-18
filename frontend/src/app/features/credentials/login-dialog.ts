@@ -71,7 +71,6 @@ export interface LoginDialogData {
       </div>
     </form>
   `,
-  styleUrl: './credentials-dialog.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LoginDialog {

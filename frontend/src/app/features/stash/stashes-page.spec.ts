@@ -82,7 +82,7 @@ describe('StashesPage', () => {
 
     await vi.waitFor(() => expect(root.querySelectorAll('.file')).toHaveLength(2));
     button(root, 'Drop')?.click();
-    await vi.waitFor(() => expect(document.querySelector('.confirm__message')?.textContent).toContain('"Werk op main" is deleted, along with the 2 files in it'));
+    await vi.waitFor(() => expect(document.querySelector('.confirm .dialog__message')?.textContent).toContain('"Werk op main" is deleted, along with the 2 files in it'));
     button(document.querySelector('.confirm') as HTMLElement, 'Drop')?.click();
 
     await vi.waitFor(() => expect(backend.stashDrop).toHaveBeenCalledWith(REPOSITORY.root, 0, 'c'.repeat(40)));
@@ -105,7 +105,7 @@ describe('StashesPage', () => {
     rightClick(older);
     await vi.waitFor(() => expect(menuItem('Drop…')?.disabled).toBe(false));
     menuItem('Drop…')?.click();
-    await vi.waitFor(() => expect(document.querySelector('.confirm__message')?.textContent).toContain('"Ouder werk" is deleted'));
+    await vi.waitFor(() => expect(document.querySelector('.confirm .dialog__message')?.textContent).toContain('"Ouder werk" is deleted'));
     button(document.querySelector('.confirm') as HTMLElement, 'Drop')?.click();
 
     await vi.waitFor(() => expect(backend.stashDrop).toHaveBeenCalledWith(REPOSITORY.root, 1, 'd'.repeat(40)));
@@ -119,7 +119,7 @@ describe('StashesPage', () => {
     button(root, 'Stash changes')?.click();
     await vi.waitFor(() => expect(document.querySelector<HTMLInputElement>('#prompt-input')?.value).toBe('Work on main'));
     // Er is een niet-gevolgd bestand: meenemen staat aan.
-    expect(document.querySelector<HTMLInputElement>('.prompt__check input')?.checked).toBe(true);
+    expect(document.querySelector<HTMLInputElement>('.prompt .dialog__option input')?.checked).toBe(true);
     button(document.querySelector('.prompt') as HTMLElement, 'Stash')?.click();
 
     await vi.waitFor(() => expect(backend.stashPush).toHaveBeenCalledWith(REPOSITORY.root, 'Work on main', true));

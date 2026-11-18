@@ -14,12 +14,12 @@ type AskpassAnswer = string | null;
 @Component({
   selector: 'app-askpass-dialog',
   template: `
-    <form class="askpass" (submit)="submit($event)">
-      <h2 id="askpass-title" class="askpass__title">Git needs input</h2>
-      <label class="askpass__prompt" for="askpass-input">{{ request.prompt }}</label>
+    <form class="dialog askpass" (submit)="submit($event)">
+      <h2 id="askpass-title" class="dialog__title">Git needs input</h2>
+      <label class="prompt" for="askpass-input">{{ request.prompt }}</label>
       <input
         id="askpass-input"
-        class="askpass__input"
+        class="field__input"
         autocomplete="off"
         spellcheck="false"
         cdkFocusInitial
@@ -27,57 +27,18 @@ type AskpassAnswer = string | null;
         [value]="value()"
         (input)="value.set($any($event.target).value)"
       />
-      <p class="askpass__note">
+      <p class="dialog__hint">
         The app does not save your answer. If it works, git's credential manager may remember a password; you can remove it under Settings.
       </p>
-      <div class="askpass__actions">
+      <div class="dialog__actions">
         <button type="button" class="button" (click)="ref.close(null)">Cancel</button>
         <button type="submit" class="button button--primary">OK</button>
       </div>
     </form>
   `,
   styles: `
-    .askpass {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-3);
-      width: 460px;
-      max-width: calc(100vw - 32px);
-      padding: var(--space-4);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-md);
-      background: var(--color-bg);
-      box-shadow: 0 8px 32px rgb(0 0 0 / 30%);
-    }
-
-    .askpass__title {
-      font-size: var(--font-size-lg);
-      font-weight: 600;
-    }
-
-    .askpass__prompt {
+    .prompt {
       overflow-wrap: anywhere;
-    }
-
-    .askpass__input {
-      padding: var(--space-1) var(--space-2);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-sm);
-      background: var(--color-bg);
-      color: var(--color-text);
-      font: inherit;
-      user-select: text;
-    }
-
-    .askpass__note {
-      color: var(--color-text-muted);
-      font-size: var(--font-size-sm);
-    }
-
-    .askpass__actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: var(--space-2);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
