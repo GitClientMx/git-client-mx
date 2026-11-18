@@ -1,24 +1,44 @@
 import { Routes } from '@angular/router';
 
 import { repositoryOpen } from './core/state/repository-open.guard';
-import { BlamePage } from './features/blame/blame-page';
-import { BranchesPage } from './features/branches/branches-page';
 import { ChangesPage } from './features/changes/changes-page';
 import { HistoryPage } from './features/history/history-page';
-import { SettingsPage } from './features/settings/settings-page';
 import { StartPage } from './features/start/start-page';
-import { StashesPage } from './features/stash/stashes-page';
-import { WorktreesPage } from './features/worktrees/worktrees-page';
 
-/** De weergaven van de app. */
+/**
+ * De weergaven van de app. Start, Changes en History zitten in de eerste bundel: daar begint de app,
+ * en die zie je het meest. De rest laadt bij het eerste bezoek (`loadComponent`); dat houdt de
+ * eerste bundel onder het budget van 1 MB (angular.json). De bestanden staan lokaal in de app, dus
+ * laden duurt geen merkbare tijd.
+ */
 export const routes: Routes = [
   { path: '', pathMatch: 'full', component: StartPage, title: 'Git Client MX' },
   { path: 'changes', component: ChangesPage, canActivate: [repositoryOpen] },
   { path: 'history', component: HistoryPage, canActivate: [repositoryOpen] },
-  { path: 'branches', component: BranchesPage, canActivate: [repositoryOpen] },
-  { path: 'stashes', component: StashesPage, canActivate: [repositoryOpen] },
-  { path: 'worktrees', component: WorktreesPage, canActivate: [repositoryOpen] },
-  { path: 'blame', component: BlamePage, canActivate: [repositoryOpen] },
-  { path: 'settings', component: SettingsPage, title: 'Settings — Git Client MX' },
+  {
+    path: 'branches',
+    loadComponent: () => import('./features/branches/branches-page').then((m) => m.BranchesPage),
+    canActivate: [repositoryOpen],
+  },
+  {
+    path: 'stashes',
+    loadComponent: () => import('./features/stash/stashes-page').then((m) => m.StashesPage),
+    canActivate: [repositoryOpen],
+  },
+  {
+    path: 'worktrees',
+    loadComponent: () => import('./features/worktrees/worktrees-page').then((m) => m.WorktreesPage),
+    canActivate: [repositoryOpen],
+  },
+  {
+    path: 'blame',
+    loadComponent: () => import('./features/blame/blame-page').then((m) => m.BlamePage),
+    canActivate: [repositoryOpen],
+  },
+  {
+    path: 'settings',
+    loadComponent: () => import('./features/settings/settings-page').then((m) => m.SettingsPage),
+    title: 'Settings — Git Client MX',
+  },
   { path: '**', redirectTo: '' },
 ];

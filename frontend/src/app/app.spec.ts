@@ -57,6 +57,24 @@ describe('App', () => {
     return [...scope.querySelectorAll<HTMLElement>('button, [role="menuitem"]')].find((b) => b.textContent?.trim().startsWith(label));
   }
 
+  it('laadt de weergaven die niet in de eerste bundel zitten bij het eerste bezoek', async () => {
+    const root = await renderOpen();
+    const router = TestBed.inject(Router);
+
+    // Een fout pad vangt TypeScript al; hier gaat het erom dat elke weergave via de echte route,
+    // met guard en parameters, ook laadt en verschijnt.
+    for (const [url, selector] of [
+      ['/branches', 'app-branches-page'],
+      ['/stashes', 'app-stashes-page'],
+      ['/worktrees', 'app-worktrees-page'],
+      ['/blame?path=a.txt', 'app-blame-page'],
+      ['/settings', 'app-settings-page'],
+    ]) {
+      expect(await router.navigateByUrl(url)).toBe(true);
+      await vi.waitFor(() => expect(root.querySelector(selector)).not.toBeNull());
+    }
+  });
+
   it('toont de git-versie en nog geen repository, zonder tabs', async () => {
     const root = await render();
 

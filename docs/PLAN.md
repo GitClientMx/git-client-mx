@@ -1212,6 +1212,11 @@ Bevindingen:
 - **Een item dat test, heeft nog geen uitslag om te controleren.** De eerste versie van `List` zag de
   lege Base en Head van een item dat test als "verschoven" en begon het opnieuw; met elke 20 ms een
   `List` in de tests kwam het nooit klaar. Nu kijkt `List` alleen naar items met een uitslag.
+- **Lazy routes, niet `@defer` rond een klein paneel, om onder het bundelbudget te blijven.** Met
+  de merge-wachtrij en de vraag achter een commit kwam de eerste bundel net boven 1 MB. Een `@defer`
+  rond het wachtrijpaneel (7 kB) maakte hem juist 15 kB groter: de bundler verdeelde gedeelde code
+  anders. Branches, Stashes, Worktrees, Blame en Settings laden nu bij het eerste bezoek
+  (`loadComponent` in `app.routes.ts`); de eerste bundel ging van 1.002 naar 884 kB (18 nov. 2026).
 - **Testtools in watch-modus stoppen nooit.** `ng test` en vitest wachten zonder `CI=true` op
   wijzigingen; daarom zet `ShellEnv` die variabele.
 - **Bindings via Bash, niet via PowerShell 5.1.** Daar valt de lege `-f ''` van
