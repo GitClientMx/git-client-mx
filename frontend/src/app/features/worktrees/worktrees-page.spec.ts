@@ -158,7 +158,9 @@ describe('WorktreesPage', () => {
     button(document.querySelector('.remove') as HTMLElement, 'Remove')?.click();
 
     await vi.waitFor(() => expect(backend.removeWorktree).toHaveBeenCalledWith(REPOSITORY.root, one.path, { deleteBranch: true, force: true }));
-    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Removed one and its branch agent/one.'));
+    // De verwijderde branch meldt de undo-balk bovenaan, met Undo; de pagina zegt het niet nog eens.
+    await vi.waitFor(() => expect(backend.worktrees).toHaveBeenCalledTimes(2));
+    expect(root.querySelector('.notice')).toBeNull();
   });
 
   it('laat een worktree staan waar een agent in draait', async () => {

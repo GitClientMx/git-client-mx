@@ -321,23 +321,19 @@ export class WorktreeStore {
       return 'not_merged';
     }
 
-    if (ok) {
-      this.noticeState.set(deleteBranch && worktree.branch !== '' ? `Removed ${worktree.name} and its branch ${worktree.branch}.` : `Removed ${worktree.name}.`);
+    // Ging de branch mee, dan meldt de undo-balk dat al, met Undo erbij; een eigen melding zou
+    // dubbel zijn. Alleen de worktree weghalen kan niet ongedaan, dus daar meldt de store het zelf.
+    if (ok && !(deleteBranch && worktree.branch !== '')) {
+      this.noticeState.set(`Removed ${worktree.name}.`);
     }
 
     return ok ? 'ok' : 'failed';
   }
 
-  /** Verwijdert alleen een branch, na een worktree die al weg is (zie `remove`). */
-  async deleteBranch(branch: string): Promise<boolean> {
+  /** Verwijdert alleen een branch, na een worktree die al weg is (zie `remove`); de undo-balk meldt het. */
+  deleteBranch(branch: string): Promise<boolean> {
 
-    const ok = await this.act((root) => this.backend.deleteBranch(root, branch, true));
-
-    if (ok) {
-      this.noticeState.set(`Deleted the branch ${branch}. Undo brings it back.`);
-    }
-
-    return ok;
+    return this.act((root) => this.backend.deleteBranch(root, branch, true));
   }
 
   /** Ruimt de worktrees op waarvan de map weg is. */
