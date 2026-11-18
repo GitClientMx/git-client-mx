@@ -11,7 +11,8 @@ import { Splitter } from '../../shared/ui/splitter';
 import { WorktreeActions } from './worktree-actions';
 import { WorktreeDetails } from './worktree-details';
 import { WorktreeStateLabel } from './worktree-state';
-import { divergenceText, plural, timeAgo } from './worktree-text';
+import { divergenceText, timeAgo } from './worktree-text';
+import { plural } from '../../shared/format';
 
 /**
  * De agent-cockpit: alle worktrees van de repository, met wat de agent erin doet, hoe ver hij

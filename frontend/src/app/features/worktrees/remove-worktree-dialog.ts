@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { firstValueFrom } from 'rxjs';
 
 import { WorktreeInfo } from '../../core/wails/backend';
-import { plural } from './worktree-text';
+import { plural } from '../../shared/format';
 
 /** Wat de dialoog nodig heeft: de worktree en de branch waar hij tegen vergeleken wordt. */
 interface RemoveContext {

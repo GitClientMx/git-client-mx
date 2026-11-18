@@ -16,6 +16,7 @@ import { ConflictPanel } from './conflict-panel';
 import { FileList, FileView, historyPath } from './file-list';
 import { AskClaude } from '../assistant/ask-claude';
 import { stashChanges } from '../stash/stash-dialog';
+import { PluralPipe } from '../../shared/ui/plural-pipe';
 
 const LIST_WIDTH_KEY = 'changes-list-width';
 const VIEW_KEY = 'changes-view';
@@ -26,7 +27,7 @@ const VIEW_KEY = 'changes-view';
  */
 @Component({
   selector: 'app-changes-page',
-  imports: [FileList, CommitPanel, ConflictPanel, DiffPanel, Splitter, Icon, AskClaude, CdkContextMenuTrigger, CdkMenu, CdkMenuItem],
+  imports: [PluralPipe, FileList, CommitPanel, ConflictPanel, DiffPanel, Splitter, Icon, AskClaude, CdkContextMenuTrigger, CdkMenu, CdkMenuItem],
   templateUrl: './changes-page.html',
   styleUrl: './changes-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 
 import { StashStore, stashTitle } from '../../core/state/stash-store';
 import { Stash } from '../../core/wails/backend';
+import { plural } from '../../shared/format';
 import { confirm } from '../../shared/ui/confirm-dialog';
 
 /**
@@ -20,7 +21,7 @@ export async function applyStash(store: StashStore, router: Router, stash: Stash
 /** Gooit een stash weg na een vraag; `files` is het aantal bestanden erin, `null` als dat nog laadt. */
 export async function dropStash(dialog: Dialog, store: StashStore, stash: Stash, files: number | null): Promise<void> {
 
-  const contents = files === null ? '' : `, along with ${files === 1 ? 'the file' : `the ${files} files`} in it`;
+  const contents = files === null ? '' : `, along with ${files === 1 ? 'the file' : `the ${plural(files, 'file')}`} in it`;
   const ok = await confirm(dialog, {
     title: 'Drop stash?',
     message: `"${stashTitle(stash)}" is deleted${contents}. This can't be undone.`,

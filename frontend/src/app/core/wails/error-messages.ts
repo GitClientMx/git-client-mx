@@ -73,7 +73,7 @@ export function errorText(error: Signal<AppError | null>, withDetail = false): S
       return null;
     }
 
-    return withDetail && current.detail ? `${describeError(current)} (${current.detail})` : describeError(current);
+    return withDetail ? describeErrorDetailed(current) : describeError(current);
   });
 }
 
@@ -87,6 +87,12 @@ export function describeError(error: AppError): string {
   }
 
   return MESSAGES[error.code];
+}
+
+/** De melding, met wat het backend erbij zegt tussen haakjes. */
+export function describeErrorDetailed(error: AppError): string {
+
+  return error.detail ? `${describeError(error)} (${error.detail})` : describeError(error);
 }
 
 /** De melding bij een remote die de login of SSH-sleutel weigerde, met de host erin als git hem noemde. */

@@ -5,7 +5,7 @@
   </button>
   <span class="toolbar__status" aria-live="polite">
     @if (store.loaded()) {
-      {{ store.stashes().length === 1 ? '1 stash' : store.stashes().length + ' stashes' }}
+      {{ store.stashes().length | plural: 'stash' : 'stashes' }}
     }
   </span>
 </div>

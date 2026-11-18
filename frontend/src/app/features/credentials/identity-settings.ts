@@ -5,6 +5,7 @@ import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, IdentityInfo, IdentityScope } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { scopeText, validEmail } from './credential-text';
+import { inputValue } from '../../shared/format';
 
 /**
  * Bij Instellingen: de naam en het e-mailadres in commits, globaal en eventueel anders in de
@@ -141,10 +142,7 @@ export class IdentitySettings {
     });
   }
 
-  protected value(event: Event): string {
-
-    return (event.target as HTMLInputElement).value;
-  }
+  protected readonly value = inputValue;
 
   protected async saveGlobal(event: Event): Promise<void> {
 

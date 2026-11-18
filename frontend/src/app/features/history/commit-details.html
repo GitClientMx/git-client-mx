@@ -55,7 +55,7 @@
 
 <div class="files">
   <h3 class="files__title">
-    {{ d.files.length === 1 ? '1 file' : d.files.length + ' files' }}
+    {{ d.files.length | plural: 'file' }}
     @if (d.parents.length > 1) {
       <span class="files__note">compared to the first parent</span>
     }

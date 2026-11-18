@@ -9,7 +9,7 @@ import { AgentState, WorktreeInfo } from '../../core/wails/backend';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { confirmRemove } from './remove-worktree-dialog';
-import { plural } from './worktree-text';
+import { plural } from '../../shared/format';
 
 /**
  * Wat er met een worktree kan in de cockpit, met de vragen eromheen: mergen in de basis (altijd

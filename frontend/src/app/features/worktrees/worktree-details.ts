@@ -13,7 +13,8 @@ import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
 import { WorktreeActions } from './worktree-actions';
 import { WorktreeStateLabel } from './worktree-state';
-import { divergenceText, plural, timeAgo } from './worktree-text';
+import { divergenceText, timeAgo } from './worktree-text';
+import { plural } from '../../shared/format';
 
 /**
  * De gekozen worktree: waar hij staat, wat de agent meldde, met welke branches hij zou

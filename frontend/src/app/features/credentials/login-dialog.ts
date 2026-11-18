@@ -4,7 +4,8 @@ import { firstValueFrom } from 'rxjs';
 
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, Operation } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { describeErrorDetailed } from '../../core/wails/error-messages';
+import { inputValue } from '../../shared/format';
 
 /** Wat de dialoog voor een login nodig heeft. */
 export interface LoginDialogData {
@@ -97,7 +98,7 @@ export class LoginDialog {
       return 'Signing in was canceled; nothing was stored.';
     }
 
-    return `${describeError(error)}${error.detail ? ` (${error.detail})` : ''}`;
+    return describeErrorDetailed(error);
   });
 
   private running: Operation<string> | null = null;
@@ -108,10 +109,7 @@ export class LoginDialog {
     inject(DestroyRef).onDestroy(() => this.running?.cancel());
   }
 
-  protected value(event: Event): string {
-
-    return (event.target as HTMLInputElement).value;
-  }
+  protected readonly value = inputValue;
 
   protected async submit(event: Event): Promise<void> {
 

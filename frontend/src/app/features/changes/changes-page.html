@@ -155,7 +155,7 @@
     }
     @if (lineCount() > 0) {
       <div diffToolbar class="lines" role="toolbar" aria-label="Selected lines">
-        <span class="lines__count" aria-live="polite">{{ lineCount() === 1 ? '1 line selected' : lineCount() + ' lines selected' }}</span>
+        <span class="lines__count" aria-live="polite">{{ lineCount() | plural: 'line' }} selected</span>
         @if (stagedArea()) {
           <button type="button" class="button button--small button--primary" [disabled]="store.busy()" (click)="applyLines('unstage')">Unstage</button>
         } @else {

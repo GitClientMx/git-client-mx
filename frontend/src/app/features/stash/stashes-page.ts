@@ -13,6 +13,7 @@ import { Splitter } from '../../shared/ui/splitter';
 import { applyStash, dropStash } from './stash-actions';
 import { stashChanges } from './stash-dialog';
 import { StashDetails } from './stash-details';
+import { PluralPipe } from '../../shared/ui/plural-pipe';
 
 /**
  * De weergave Stashes: links de lijst, rechts de gekozen stash met bestanden en diff, en
@@ -21,7 +22,7 @@ import { StashDetails } from './stash-details';
  */
 @Component({
   selector: 'app-stashes-page',
-  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, DatePipe, Icon, Splitter, StashDetails],
+  imports: [PluralPipe, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, DatePipe, Icon, Splitter, StashDetails],
   templateUrl: './stashes-page.html',
   styleUrl: './stashes-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
