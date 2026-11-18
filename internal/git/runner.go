@@ -200,6 +200,9 @@ func baseArgs(readOnly bool) []string {
 		"-c", "core.quotepath=false",
 		// Geen kleurcodes, ook niet als de gebruiker color.ui=always heeft staan.
 		"-c", "color.ui=false",
+		// core.fsmonitor kan een commando zijn. Een agent die in een worktree werkt, kan dat in de
+		// gedeelde .git/config zetten; de app zou het dan zelf uitvoeren bij een `git status`.
+		"-c", "core.fsmonitor=false",
 	}
 	if readOnly {
 		args = append(args, "--no-optional-locks")

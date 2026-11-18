@@ -151,7 +151,7 @@ func TestCreateValidatesNameAndBase(t *testing.T) {
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 
-	for _, name := range []string{"", "../x", "a b", "-x", "a/b", "é"} {
+	for _, name := range []string{"", "../x", "a b", "-x", "a/b", "é", "NUL", "con", "Com1", "lpt9"} {
 		_, err := w.service.Create(ctx, w.root, name, "")
 		assertCode(t, err, CodeInvalidWorktreeName)
 	}
@@ -485,4 +485,28 @@ func TestValidAgentStatus(t *testing.T) {
 			t.Errorf("validAgentStatus(%q, %q) = %v", c.state, cutText(c.message, 20), err)
 		}
 	}
+}
+
+func TestInsideRealPathRejectsEscapingFolder(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+
+	// Bestaat de map nog niet, dan is er niets aan de hand.
+	if err := insideRealPath(root, filepath.Join(root, "nieuw")); err != nil {
+		t.Errorf("ontbrekende map: %v", err)
+	}
+
+	inner := filepath.Join(root, "inner")
+	if err := os.Mkdir(inner, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := insideRealPath(root, inner); err != nil {
+		t.Errorf("gewone map: %v", err)
+	}
+
+	link := filepath.Join(root, "link")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Skipf("symlinks niet beschikbaar: %v", err)
+	}
+	assertCode(t, insideRealPath(root, link), CodeInvalidArgument)
 }

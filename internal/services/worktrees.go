@@ -36,6 +36,10 @@ const (
 // (na agentBranchPrefix) van de branch.
 var worktreeName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
 
+// reservedName zijn de apparaatnamen van Windows (CON, NUL, COM1, ...): als mapnaam gedragen ze
+// zich daar niet als gewone map.
+var reservedName = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[0-9]|lpt[0-9])$`)
+
 // WorktreeOverlap zijn de bestanden waarin twee agent-branches met elkaar zouden conflicteren.
 type WorktreeOverlap struct {
 	// Name en Path zijn die van de andere worktree.
@@ -450,7 +454,7 @@ func (s *WorktreeService) Create(ctx context.Context, root, name, base string) (
 	if err := s.workspace.require(root); err != nil {
 		return "", err
 	}
-	if !worktreeName.MatchString(name) {
+	if !worktreeName.MatchString(name) || reservedName.MatchString(name) {
 		return "", &Error{Code: CodeInvalidWorktreeName}
 	}
 
@@ -482,6 +486,9 @@ func (s *WorktreeService) Create(ctx context.Context, root, name, base string) (
 	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
 		return "", &Error{Code: CodeWorktreeExists, Detail: path}
 	}
+	if err := insideRealPath(worktrees[0].Path, filepath.Join(worktrees[0].Path, agentFolder)); err != nil {
+		return "", err
+	}
 
 	// Zonder deze regel staat de nieuwe map als niet-gevolgd in Wijzigingen. Lukt het niet, dan
 	// werkt de worktree toch; alleen staat hij er dan bij.
@@ -492,6 +499,29 @@ func (s *WorktreeService) Create(ctx context.Context, root, name, base string) (
 	}
 
 	return path, nil
+}
+
+// insideRealPath controleert dat dir, na het volgen van symlinks en junctions, nog in root ligt.
+// Een repository kan .claude/worktrees als symlink meebrengen; de worktree zou dan buiten de
+// repository terechtkomen. Bestaat dir nog niet, dan is er niets om te volgen.
+func insideRealPath(root, dir string) error {
+	realDir, err := filepath.EvalSymlinks(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+
+	realRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+	if !insidePath(realDir, realRoot) {
+		return invalidArgument("the agent folder points outside the repository")
+	}
+
+	return nil
 }
 
 // baseCommit is de commit van lokale branch base, of van HEAD in root als base leeg is.
