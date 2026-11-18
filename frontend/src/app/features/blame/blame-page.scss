@@ -117,17 +117,3 @@
     color: var(--color-text-muted);
   }
 }
-
-.message {
-  padding: var(--space-6);
-  color: var(--color-text-muted);
-
-  &--error {
-    color: var(--color-danger);
-  }
-
-  &__detail {
-    font-size: var(--font-size-sm);
-    white-space: pre-wrap;
-  }
-}

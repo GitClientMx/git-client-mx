@@ -25,7 +25,7 @@
 <div class="body" [style.--files-width.px]="filesWidth()">
   <section class="files" aria-label="Files in the stash">
     @if (store.files(); as files) {
-      <h3 class="files__title">{{ files.length === 1 ? '1 file' : files.length + ' files' }}</h3>
+      <h3 class="files__title">{{ files.length | plural: 'file' }}</h3>
       <ul class="files__list">
         @for (file of files; track file.path + file.untracked) {
           <li>

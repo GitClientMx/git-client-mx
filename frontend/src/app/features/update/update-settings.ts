@@ -1,8 +1,8 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import { UpdateStore } from '../../core/state/update-store';
-import { describeError } from '../../core/wails/error-messages';
+import { errorText } from '../../core/wails/error-messages';
 import { openUpdateDialog } from './update-dialog';
 
 /** Bij Instellingen: de versie, vanzelf zoeken aan of uit, en met de hand zoeken. */
@@ -89,11 +89,7 @@ export class UpdateSettings {
   protected readonly updates = inject(UpdateStore);
   private readonly dialog = inject(Dialog);
 
-  protected readonly errorMessage = computed(() => {
-    const error = this.updates.error();
-
-    return error === null ? null : `${describeError(error)}${error.detail ? ` (${error.detail})` : ''}`;
-  });
+  protected readonly errorMessage = errorText(this.updates.error, true);
 
   protected onAutomatic(event: Event): void {
 

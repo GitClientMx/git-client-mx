@@ -5,13 +5,13 @@
   </button>
   <span class="toolbar__status" aria-live="polite">
     @if (store.loaded()) {
-      {{ store.stashes().length === 1 ? '1 stash' : store.stashes().length + ' stashes' }}
+      {{ store.stashes().length | plural: 'stash' : 'stashes' }}
     }
   </span>
 </div>
 
-<div class="body" [style.--list-width.px]="listWidth()">
-  <section class="list" aria-label="Stashes">
+<div class="master-detail" [style.--list-width.px]="listWidth()">
+  <section class="master-detail__list" aria-label="Stashes">
     @if (errorMessage(); as message) {
       <p class="message message--error">{{ message }}</p>
     } @else if (!store.loaded()) {
@@ -25,21 +25,21 @@
         </p>
       </div>
     } @else {
-      <ul class="stashes">
+      <ul class="pick-list">
         @for (stash of store.stashes(); track stash.hash) {
           <li>
             <button
               type="button"
-              class="stash"
-              [class.stash--selected]="stash.hash === store.selected()?.hash"
+              class="pick"
+              [class.pick--selected]="stash.hash === store.selected()?.hash"
               [attr.aria-current]="stash.hash === store.selected()?.hash ? 'true' : null"
               [cdkContextMenuTriggerFor]="stashMenu"
               [cdkContextMenuTriggerData]="{ $implicit: stash }"
               (click)="store.select(stash.hash)"
               (contextmenu)="choose(stash)"
             >
-              <span class="stash__title">{{ title(stash) }}</span>
-              <span class="stash__meta">
+              <span class="pick__title">{{ title(stash) }}</span>
+              <span class="pick__meta">
                 {{ stash.branch || 'detached HEAD' }} · {{ stash.time | date: 'd MMM, HH:mm' }}
                 @if (stash.untracked) {
                   · with untracked files
@@ -55,7 +55,7 @@
   <div appSplitter class="splitter" [(size)]="listWidth" [min]="220" [max]="560" aria-label="Width of the stash list"></div>
 
   @if (store.selected(); as stash) {
-    <app-stash-details class="details" [stash]="stash" />
+    <app-stash-details class="master-detail__details" [stash]="stash" />
   } @else if (store.stashes().length > 0) {
     <p class="message">Select a stash.</p>
   }

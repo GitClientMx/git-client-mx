@@ -4,6 +4,7 @@ import { AppError, toAppError } from '../wails/app-error';
 import { Backend, CommitDetails, CommitFile, FileDiff, ImagePair, HistoryQuery, LogEntry, LogPage } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
 import { DiffPreferences, isImagePath } from '../../shared/diff/diff-preferences';
+import { Latest } from './latest';
 
 /** Hoeveel commits er per keer geladen worden. */
 export const PAGE_SIZE = 300;
@@ -43,8 +44,8 @@ export class HistoryStore {
 
   /** Verhoogd bij elke nieuwe start; antwoorden van een eerdere start worden genegeerd. */
   private generation = 0;
-  private detailsRequest = 0;
-  private diffRequest = 0;
+  private readonly detailsRequest = new Latest();
+  private readonly diffRequest = new Latest();
   private activated = false;
 
   readonly query = this.queryState.asReadonly();
@@ -169,7 +170,7 @@ export class HistoryStore {
   async select(hash: string | null): Promise<void> {
 
     const root = this.root();
-    const request = ++this.detailsRequest;
+    const isCurrent = this.detailsRequest.next();
 
     this.selectedState.set(hash);
     this.detailsErrorState.set(null);
@@ -184,12 +185,12 @@ export class HistoryStore {
     try {
       const details = await this.backend.commitDetails(root, hash);
 
-      if (request === this.detailsRequest) {
+      if (isCurrent()) {
         this.detailsState.set(details);
         this.selectFile(details.files[0] ?? null);
       }
     } catch (error) {
-      if (request === this.detailsRequest) {
+      if (isCurrent()) {
         this.detailsState.set(null);
         this.detailsErrorState.set(toAppError(error));
       }
@@ -285,7 +286,7 @@ export class HistoryStore {
 
   private async loadDiff(): Promise<void> {
 
-    const request = ++this.diffRequest;
+    const isCurrent = this.diffRequest.next();
     const root = this.root();
     const hash = this.selectedState();
     const file = this.selectedFileState();
@@ -304,19 +305,19 @@ export class HistoryStore {
       const diff = await this.backend.commitDiff(root, hash, file.path, file.origPath, this.preferences.ignoreWhitespace());
       const images = diff.binary && isImagePath(file.path) ? await this.backend.commitImages(root, hash, file.path, file.origPath).catch(() => null) : null;
 
-      if (request === this.diffRequest) {
+      if (isCurrent()) {
         this.diffState.set(diff);
         this.imagesState.set(images);
         this.diffErrorState.set(null);
       }
     } catch (error) {
-      if (request === this.diffRequest) {
+      if (isCurrent()) {
         this.diffState.set(null);
         this.imagesState.set(null);
         this.diffErrorState.set(toAppError(error));
       }
     } finally {
-      if (request === this.diffRequest) {
+      if (isCurrent()) {
         this.diffLoadingState.set(false);
       }
     }

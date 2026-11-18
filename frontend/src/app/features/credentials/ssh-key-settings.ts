@@ -1,10 +1,10 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, SSHKey, SSHKeys } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { errorText } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { openSshKeyDialog } from './ssh-key-dialog';
 
@@ -82,11 +82,7 @@ export class SshKeySettings {
   protected readonly error = signal<AppError | null>(null);
   protected readonly copied = signal<string | null>(null);
 
-  protected readonly errorMessage = computed(() => {
-    const error = this.error();
-
-    return error === null ? null : `${describeError(error)}${error.detail ? ` (${error.detail})` : ''}`;
-  });
+  protected readonly errorMessage = errorText(this.error, true);
 
   private copiedTimer: ReturnType<typeof setTimeout> | undefined;
 

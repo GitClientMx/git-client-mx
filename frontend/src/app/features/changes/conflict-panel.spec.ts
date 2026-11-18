@@ -135,7 +135,7 @@ describe('ConflictPanel', () => {
     await vi.waitFor(() => expect(root.querySelectorAll('.cm-line').length).toBeGreaterThan(0));
     button(root, 'Save as resolved')?.click();
 
-    await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('1 conflict remains'));
+    await vi.waitFor(() => expect(document.querySelector('.confirm .dialog__title')?.textContent).toBe('1 conflict remains'));
     expect(backend.saveConflict).not.toHaveBeenCalled();
   });
 
@@ -169,7 +169,7 @@ describe('ConflictPanel', () => {
     ]);
 
     button(root, 'Delete file')?.click();
-    await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('Delete file?'));
+    await vi.waitFor(() => expect(document.querySelector('.confirm .dialog__title')?.textContent).toBe('Delete file?'));
     button(document.querySelector('.confirm') ?? document, 'Delete file')?.click();
 
     await vi.waitFor(() => expect(backend.resolveConflict).toHaveBeenCalledWith(REPOSITORY.root, 'a.txt', ConflictResolution.ResolveDelete));
@@ -181,7 +181,7 @@ describe('ConflictPanel', () => {
     const root = await render();
 
     button(root, 'Mark as resolved')?.click();
-    await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('The file still contains conflict markers'));
+    await vi.waitFor(() => expect(document.querySelector('.confirm .dialog__title')?.textContent).toBe('The file still contains conflict markers'));
     expect(root.querySelector('.conflict__error')).toBeNull();
 
     button(document.querySelector('.confirm') ?? document, 'Mark anyway')?.click();

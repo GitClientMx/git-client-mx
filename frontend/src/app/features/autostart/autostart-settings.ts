@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { AutostartStatus, Backend } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { describeErrorDetailed } from '../../core/wails/error-messages';
 
 /** Bij Instellingen: de app met Windows laten starten, geminimaliseerd. Standaard uit. */
 @Component({
@@ -75,7 +75,7 @@ export class AutostartSettings implements OnInit {
 
   protected describe(error: AppError): string {
 
-    return `${describeError(error)}${error.detail ? ` (${error.detail})` : ''}`;
+    return describeErrorDetailed(error);
   }
 
   protected async onChange(event: Event): Promise<void> {

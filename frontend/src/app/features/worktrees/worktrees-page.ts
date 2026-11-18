@@ -5,13 +5,15 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { OperationStore } from '../../core/state/operation-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { WorktreeInfo } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { describeError, errorText } from '../../core/wails/error-messages';
 import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
 import { WorktreeActions } from './worktree-actions';
 import { WorktreeDetails } from './worktree-details';
 import { WorktreeStateLabel } from './worktree-state';
-import { divergenceText, plural, timeAgo } from './worktree-text';
+import { divergenceText, timeAgo } from './worktree-text';
+import { plural } from '../../shared/format';
+import { ErrorBanner } from '../../shared/ui/error-banner';
 
 /**
  * De agent-cockpit: alle worktrees van de repository, met wat de agent erin doet, hoe ver hij
@@ -26,7 +28,7 @@ import { divergenceText, plural, timeAgo } from './worktree-text';
  */
 @Component({
   selector: 'app-worktrees-page',
-  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, Icon, Splitter, WorktreeDetails, WorktreeStateLabel],
+  imports: [ErrorBanner, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, Icon, Splitter, WorktreeDetails, WorktreeStateLabel],
   templateUrl: './worktrees-page.html',
   styleUrl: './worktrees-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,11 +44,7 @@ export class WorktreesPage {
   protected readonly plural = plural;
   protected readonly describe = describeError;
   protected readonly listWidth = signal(360);
-  protected readonly errorMessage = computed(() => {
-    const error = this.store.error();
-
-    return error === null ? null : describeError(error);
-  });
+  protected readonly errorMessage = errorText(this.store.error);
   protected readonly summary = computed(() => `${plural(this.store.worktrees().length, 'worktree')}, compared with ${this.actions.base()}`);
 
   constructor() {

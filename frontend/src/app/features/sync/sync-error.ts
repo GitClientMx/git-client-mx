@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import { SyncStore } from '../../core/state/sync-store';
-import { describeError } from '../../core/wails/error-messages';
+import { errorText } from '../../core/wails/error-messages';
 import { AskClaude } from '../assistant/ask-claude';
 import { AuthRetry } from '../credentials/auth-retry';
 import { StashRetry } from '../stash/stash-retry';
@@ -64,9 +64,5 @@ import { StashRetry } from '../stash/stash-retry';
 export class SyncError {
 
   protected readonly sync = inject(SyncStore);
-  protected readonly message = computed(() => {
-    const error = this.sync.error();
-
-    return error === null ? null : describeError(error);
-  });
+  protected readonly message = errorText(this.sync.error);
 }

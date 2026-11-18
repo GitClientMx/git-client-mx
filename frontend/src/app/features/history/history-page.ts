@@ -10,7 +10,7 @@ import { FileNavigation } from '../../core/state/file-navigation';
 import { HistoryStore } from '../../core/state/history-store';
 import { OperationStore } from '../../core/state/operation-store';
 import { ChangeKind, HistoryQuery } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { errorText } from '../../core/wails/error-messages';
 import { DiffMenuAction, DiffPanel } from '../../shared/diff/diff-panel';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
@@ -21,6 +21,7 @@ import { StashRetry } from '../stash/stash-retry';
 import { CommitDetailsView } from './commit-details';
 import { CommitList } from './commit-list';
 import { askReset } from './reset-dialog';
+import { ErrorBanner } from '../../shared/ui/error-banner';
 
 const LIST_HEIGHT_KEY = 'history-list-height';
 const DETAILS_WIDTH_KEY = 'history-details-width';
@@ -44,7 +45,7 @@ interface MenuCommit {
  */
 @Component({
   selector: 'app-history-page',
-  imports: [CdkMenu, CdkMenuItem, CommitList, CommitDetailsView, DiffPanel, Icon, Splitter, AskClaude, StashRetry],
+  imports: [ErrorBanner, CdkMenu, CdkMenuItem, CommitList, CommitDetailsView, DiffPanel, Icon, Splitter, AskClaude, StashRetry],
   templateUrl: './history-page.html',
   styleUrl: './history-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -67,16 +68,8 @@ export class HistoryPage {
   protected readonly listHeight = signal(Number(read(LIST_HEIGHT_KEY)) || 360);
   protected readonly detailsWidth = signal(Number(read(DETAILS_WIDTH_KEY)) || 380);
 
-  protected readonly errorMessage = computed(() => {
-    const error = this.store.error();
-
-    return error === null ? null : describeError(error);
-  });
-  protected readonly detailsErrorMessage = computed(() => {
-    const error = this.store.detailsError();
-
-    return error === null ? null : describeError(error);
-  });
+  protected readonly errorMessage = errorText(this.store.error);
+  protected readonly detailsErrorMessage = errorText(this.store.detailsError);
   protected readonly diffLabel = computed(() => this.store.selected()?.slice(0, 7) ?? '');
 
   /** Blame op deze commit kan niet voor een bestand dat de commit verwijderde. */
@@ -115,11 +108,7 @@ export class HistoryPage {
   protected readonly actionsBusy = computed(() => this.branches.busy() || this.operations.busy() || this.operations.operation() !== null);
   /** De fout van de laatste actie uit het menu. */
   protected readonly actionError = computed(() => this.branches.actionError() ?? this.operations.error());
-  protected readonly actionErrorMessage = computed(() => {
-    const error = this.actionError();
-
-    return error === null ? null : describeError(error);
-  });
+  protected readonly actionErrorMessage = errorText(this.actionError);
 
   private readonly timers = new Map<SearchField, ReturnType<typeof setTimeout>>();
 

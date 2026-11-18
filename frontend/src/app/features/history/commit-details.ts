@@ -10,6 +10,7 @@ import { fileBadge } from '../../shared/file-badge';
 import { Icon } from '../../shared/ui/icon';
 import { splitPath } from '../../shared/paths';
 import { RefChips } from './ref-chips';
+import { PluralPipe } from '../../shared/ui/plural-pipe';
 
 /**
  * De gekozen commit: bericht, auteur, datum, hash, ouders en de gewijzigde bestanden.
@@ -19,7 +20,7 @@ import { RefChips } from './ref-chips';
  */
 @Component({
   selector: 'app-commit-details',
-  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, Icon, Listbox, Option, RefChips],
+  imports: [PluralPipe, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, Icon, Listbox, Option, RefChips],
   templateUrl: './commit-details.html',
   styleUrl: './commit-details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

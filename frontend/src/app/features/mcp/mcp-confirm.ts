@@ -11,14 +11,14 @@ import { Backend, ConfirmRequest } from '../../core/wails/backend';
 @Component({
   selector: 'app-mcp-confirm-dialog',
   template: `
-    <div class="mcp-confirm">
-      <p class="mcp-confirm__who">{{ request.client || 'An MCP client' }} asks in {{ request.repository }}:</p>
-      <h2 id="mcp-confirm-title" class="mcp-confirm__title">{{ request.title }}</h2>
+    <div class="dialog mcp-confirm">
+      <p class="dialog__hint">{{ request.client || 'An MCP client' }} asks in {{ request.repository }}:</p>
+      <h2 id="mcp-confirm-title" class="dialog__title">{{ request.title }}</h2>
       @if (request.details.length > 0) {
         <pre id="mcp-confirm-details" class="mcp-confirm__details mono selectable">{{ request.details.join('\n') }}</pre>
       }
-      <p class="mcp-confirm__note">Only allow this if you asked for it yourself. Without an answer, it is canceled after two minutes.</p>
-      <div class="mcp-confirm__actions">
+      <p class="dialog__hint">Only allow this if you asked for it yourself. Without an answer, it is canceled after two minutes.</p>
+      <div class="dialog__actions">
         <button type="button" class="button" cdkFocusInitial (click)="ref.close(false)">Deny</button>
         <button type="button" class="button button--primary" [class.button--danger]="request.danger" (click)="ref.close(true)">Allow</button>
       </div>
@@ -26,29 +26,7 @@ import { Backend, ConfirmRequest } from '../../core/wails/backend';
   `,
   styles: `
     .mcp-confirm {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-3);
-      width: 480px;
-      max-width: calc(100vw - 32px);
-      padding: var(--space-4);
-      border: 1px solid var(--color-border);
       border-left: 4px solid var(--color-accent);
-      border-radius: var(--radius-md);
-      background: var(--color-bg);
-      box-shadow: 0 8px 32px rgb(0 0 0 / 30%);
-    }
-
-    .mcp-confirm__who,
-    .mcp-confirm__note {
-      color: var(--color-text-muted);
-      font-size: var(--font-size-sm);
-    }
-
-    .mcp-confirm__title {
-      font-size: var(--font-size-lg);
-      font-weight: 600;
-      overflow-wrap: anywhere;
     }
 
     .mcp-confirm__details {
@@ -59,12 +37,6 @@ import { Backend, ConfirmRequest } from '../../core/wails/backend';
       border-radius: var(--radius-sm);
       background: var(--color-bg-sunken);
       white-space: pre-wrap;
-    }
-
-    .mcp-confirm__actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: var(--space-2);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

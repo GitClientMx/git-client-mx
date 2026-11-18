@@ -38,8 +38,8 @@ describe('McpPrompter', () => {
   it('toont de vraag met de details, en stuurt het antwoord terug', async () => {
     backend.emitMcpConfirm(REQUEST);
 
-    await vi.waitFor(() => expect(document.querySelector('.mcp-confirm__title')?.textContent).toBe('Committen naar main'));
-    expect(document.querySelector('.mcp-confirm__who')?.textContent).toBe('claude-code asks in demo:');
+    await vi.waitFor(() => expect(document.querySelector('.mcp-confirm .dialog__title')?.textContent).toBe('Committen naar main'));
+    expect(document.querySelector('.mcp-confirm .dialog__hint')?.textContent).toBe('claude-code asks in demo:');
     expect(document.querySelector('.mcp-confirm__details')?.textContent).toBe('Voeg iets toe\n\n1 bestand:\na.txt');
 
     button('Allow')?.click();
@@ -57,7 +57,7 @@ describe('McpPrompter', () => {
 
   it('sluit een verlopen vraag zonder antwoord', async () => {
     backend.emitMcpConfirm(REQUEST);
-    await vi.waitFor(() => expect(document.querySelector('.mcp-confirm__title')?.textContent).toBe('Committen naar main'));
+    await vi.waitFor(() => expect(document.querySelector('.mcp-confirm .dialog__title')?.textContent).toBe('Committen naar main'));
 
     backend.emitMcpConfirmClosed('vraag-1');
 

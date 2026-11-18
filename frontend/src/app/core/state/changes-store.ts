@@ -5,6 +5,8 @@ import { AppError, toAppError } from '../wails/app-error';
 import { Backend, ChangeKind, ConflictKind, DiffArea, FileDiff, ImagePair, FileStatus, Head, LineSelection, Status } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
 import { DiffPreferences, isImagePath } from '../../shared/diff/diff-preferences';
+import { Latest } from './latest';
+import { ActionState } from './action-state';
 
 /** Wat er met gekozen regels kan. */
 export type LineAction = 'stage' | 'unstage' | 'discard';
@@ -34,8 +36,7 @@ export class ChangesStore {
 
   private readonly statusState = signal<Status | null>(null);
   private readonly errorState = signal<AppError | null>(null);
-  private readonly actionErrorState = signal<AppError | null>(null);
-  private readonly busyState = signal(false);
+  private readonly action = new ActionState();
   private readonly selectionState = signal<Selection | null>(null);
   private readonly diffState = signal<FileDiff | null>(null);
   private readonly imagesState = signal<ImagePair | null>(null);
@@ -52,16 +53,16 @@ export class ChangesStore {
 
   private pending: Promise<void> | null = null;
   private again = false;
-  private diffRequest = 0;
+  private readonly diffRequest = new Latest();
 
   /** De laatst opgehaalde status, of `null` zolang er geen is. */
   readonly status = this.statusState.asReadonly();
   /** Waarom de status niet opgehaald kon worden. */
   readonly error = this.errorState.asReadonly();
   /** Waarom de laatste actie (stagen, weggooien, ...) mislukte. */
-  readonly actionError = this.actionErrorState.asReadonly();
+  readonly actionError = this.action.error;
   /** Of er een actie loopt. */
-  readonly busy = this.busyState.asReadonly();
+  readonly busy = this.action.busy;
   readonly selection = this.selectionState.asReadonly();
   readonly diff = this.diffState.asReadonly();
   /** Bij een gewijzigde afbeelding: voor en na. */
@@ -256,7 +257,7 @@ export class ChangesStore {
   /** Verbergt de fout van de laatste actie. */
   dismissActionError(): void {
 
-    this.actionErrorState.set(null);
+    this.action.clear();
   }
 
   private list(area: Area): FileStatus[] {
@@ -275,11 +276,11 @@ export class ChangesStore {
 
     this.statusState.set(null);
     this.errorState.set(null);
-    this.actionErrorState.set(null);
+    this.action.clear();
     this.selectionState.set(null);
     this.diffState.set(null);
     this.diffErrorState.set(null);
-    this.diffRequest++;
+    this.diffRequest.invalidate();
 
     if (root !== null) {
       void this.refresh();
@@ -364,7 +365,7 @@ export class ChangesStore {
 
   private async loadDiff(): Promise<void> {
 
-    const request = ++this.diffRequest;
+    const isCurrent = this.diffRequest.next();
     const root = this.root();
     const selection = this.selectionState();
     const file = this.selectedFile();
@@ -386,7 +387,7 @@ export class ChangesStore {
       const diff = await this.backend.diff(root, file.path, origPath, area, this.preferences.ignoreWhitespace());
       const images = diff.binary && isImagePath(file.path) ? await this.backend.images(root, file.path, origPath, area).catch(() => null) : null;
 
-      if (request === this.diffRequest) {
+      if (isCurrent()) {
         // Een verversing (focus, repo:changed) mag de gekozen regels niet weggooien zolang ze nog
         // op dezelfde plek staan.
         if (!sameShape(this.diffState(), diff)) {
@@ -398,14 +399,14 @@ export class ChangesStore {
         this.diffErrorState.set(null);
       }
     } catch (error) {
-      if (request === this.diffRequest) {
+      if (isCurrent()) {
         this.clearLines();
         this.diffState.set(null);
         this.imagesState.set(null);
         this.diffErrorState.set(toAppError(error));
       }
     } finally {
-      if (request === this.diffRequest) {
+      if (isCurrent()) {
         this.diffLoadingState.set(false);
       }
     }
@@ -419,21 +420,9 @@ export class ChangesStore {
       return false;
     }
 
-    this.busyState.set(true);
-    this.actionErrorState.set(null);
+    const result = await this.action.run(() => action(root), { after: () => this.refresh() });
 
-    try {
-      await action(root);
-
-      return true;
-    } catch (error) {
-      this.actionErrorState.set(toAppError(error));
-
-      return false;
-    } finally {
-      this.busyState.set(false);
-      await this.refresh();
-    }
+    return result.ok;
   }
 }
 

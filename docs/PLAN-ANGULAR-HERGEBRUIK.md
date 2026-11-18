@@ -1,0 +1,225 @@
+# Plan: meer hergebruik in de Angular-frontend
+
+Uitkomst van een code review van `frontend/src/app` (±23.000 regels, 60 componenten, 15 stores). De
+architectuur is gezond: `core/state` voor de stores, `features/` per scherm, `shared/` voor wat
+gedeeld is. Er is al een goed begin met `shared/ui` (`confirm`, `prompt`, `Icon`, `Splitter`,
+`TextMenu`) en globale stijlen in `styles/` (`_buttons`, `_menu`, `_tones`, `_overlay`).
+
+De winst zit in een paar patronen die in de loop van de mijlpalen steeds opnieuw zijn
+uitgeschreven. Hieronder staat per patroon hoe vaak het voorkomt, waar, en wat het gedeelde
+alternatief is, daarna de volgorde.
+
+Status: uitgevoerd op de branch `agent/code-review-angular`, zie "Uitgevoerd" onderaan. Alle stappen zijn gedragsbehoudend: geen wijziging in wat
+de gebruiker ziet, behalve waar genoemd.
+
+## Bevindingen
+
+### 1. Dialoogstijl staat 11 keer uitgeschreven — hoogste winst
+
+Elke dialoog heeft een eigen kopie van dezelfde "kaart": `display: flex`, `gap`, `width`,
+`max-width: calc(100vw - 32px)`, `padding: var(--space-4)`, rand, `border-radius`, achtergrond en
+`box-shadow: 0 8px 32px rgb(0 0 0 / 30%)`. Daarna volgt telkens `__title`, `__hint` en `__actions`.
+
+| Waar | Eigen kopie |
+|---|---|
+| `shared/ui/confirm-dialog.ts`, `shared/ui/prompt-dialog.ts` | `.confirm`, `.prompt` |
+| `features/branches/merge-dialog.ts` | `.merge` |
+| `features/history/reset-dialog.ts` | `.reset` |
+| `features/worktrees/remove-worktree-dialog.ts` | `.remove` |
+| `features/sync/pull-strategy-dialog.ts`, `askpass-dialog.ts` | `.choice`, … |
+| `features/update/update-dialog.ts`, `features/changes/review-dialog.ts`, `features/mcp/mcp-confirm.ts` | eigen blok |
+| `features/credentials/credentials-dialog.scss` | `.dialog` (de enige gedeelde, maar alleen voor 3 dialogen) |
+
+De stijl in `credentials-dialog.scss` (`.dialog`, `.field`, `.choice`) is bijna precies wat de rest
+nodig heeft, maar staat in `features/credentials` en wordt dus niet gebruikt door anderen.
+
+**Voorstel**
+
+- Nieuwe partial `styles/_dialog.scss` met `.dialog` (met `--narrow`/`--wide` of een
+  `--dialog-width`-variabele in plaats van vaste 420/440/460/480/500 px), `.dialog__title`,
+  `__hint`, `__error`, `__actions`, plus `.field` en `.choice` uit de credentials-stijl. Opnemen in
+  `styles.scss`, zoals `_buttons`.
+- Alle dialogen schakelen over op die klassen en verliezen hun `styles: \`…\``-blok.
+- Daarna `credentials-dialog.scss` verwijderen.
+- Afwegingen: de verschillende breedtes zijn waarschijnlijk toeval, niet ontwerp. Kies
+  drie maten (smal 420, normaal 480, breed 560) en pas alle dialogen daarop aan.
+
+**Geschatte winst:** ±350 regels CSS-in-TS weg, en één plek voor het uiterlijk van een dialoog.
+
+### 2. Dialoogmechaniek: `open…Dialog` en de vorm van de componenten
+
+Zeven dialoogfuncties (`confirm`, `confirmMerge`, `askReset`, `confirmRemove`, `openIdentityDialog`,
+`openLoginDialog`, `openSshKeyDialog`) hebben dezelfde vorm: `dialog.open(Comp, { data, role?,
+ariaLabelledBy, restoreFocus: true })` gevolgd door `await firstValueFrom(ref.closed)`.
+
+De credentialsdialogen herhalen daarnaast: `busy`-signal, `error`-signal, `submit(event)` met
+`preventDefault()`, `if (!valid || busy) return`, `try/catch/finally` en `ref.close(true)`.
+
+**Voorstel**
+
+- `shared/ui/dialog.ts` met `openDialog<R, D>(dialog, component, { data, labelledBy, role })` dat
+  `restoreFocus`, `firstValueFrom` en de `?? null`-afhandeling op één plek doet.
+- Een kleine `FormDialogBase` of een helper `submitting(signalen, taak)` (zie ook punt 3) voor
+  `busy` + `error` + `try/finally` in de drie credentialsdialogen en `login-dialog`/`ssh-key-dialog`.
+- Optioneel: een `<app-dialog-actions>`-component (Cancel + primaire knop) als het na stap 1 nog
+  loont; de knoppen zelf zijn al globaal gestijld.
+
+### 3. Foutafhandeling in de componenten: 23× dezelfde `computed`
+
+```ts
+protected readonly errorMessage = computed(() => {
+  const error = this.store.error();
+
+  return error === null ? null : describeError(error);
+});
+```
+
+Staat in 23 componenten (assistant-panel, blame-page, branches-page, changes-page, commit-panel,
+conflict-panel, history-page, operation-bar, settings-page, branch-menu, stash-notice, alle
+credentialsdialogen, …). Negen keer daarvan met dezelfde uitbreiding
+`${describeError(error)}${error.detail ? \` (${error.detail})\` : ''}`.
+
+**Voorstel**
+
+- Eén helper in `core/wails/error-messages.ts`:
+  `export function errorText(error: Signal<AppError | null>, withDetail = false): Signal<string | null>`
+  (of een pure `messageOf(error: AppError | null, withDetail?)` die de componenten in hun
+  `computed` aanroepen). Gebruikt `describeError`, dus de teksten blijven hetzelfde.
+- Vervang de 23 blokken door één regel.
+
+### 4. Banner, melding en "Loading…/leeg/fout" per pagina
+
+- `.banner` is gedefinieerd in `branches-page.scss`, `changes-page.scss`, `history-page.scss` en
+  `worktrees-page.scss`: vrijwel identiek (flex-kolom, rode rand, `__detail` met `max-height: 120px`).
+- `.message` (laden / leeg / fout) staat in 6 stylesheets; de drie-wegen-`@if`
+  (`errorMessage` → `Loading…` → leeg → lijst) staat in `stashes-page`, `worktrees-page`,
+  `history-page`, `branches-page`, `blame-page` en in de `…-settings`-componenten.
+  "Loading…" komt 19 keer voor.
+- `.notice` heeft drie definities (`credentials.scss`, `stash-notice.ts`, `worktrees-page.scss`).
+- In `worktrees-page.html` staan twee `banner`-blokken (`store.actionError` en `operations.error`)
+  die elkaar regel voor regel herhalen.
+
+**Voorstel**
+
+- `<app-banner>` in `shared/ui` met inputs `tone` (`error` | `info`), `message`, `detail` en een
+  uitvoer `dismissed`. Vervangt `.banner` en `.notice` (en `stash-notice` wordt daar een dunne
+  laag omheen).
+- `<app-list-state>` (of een `*appLoadState`-directive) die `loaded`, `error`, `empty` en een
+  lege-tekst-slot (`ng-content select="[empty]"`) bundelt; de lijstpagina's houden alleen de
+  `@for`.
+- `styles/_tones.scss` bestaat al voor kleurtonen; de `.state--ok/--muted`-combinaties
+  (settings-page, worktree-state) daar onder brengen.
+
+### 5. Stores: `request`-token, laden en acties
+
+In de stores (`core/state`) staat 114 keer `try`/`catch` en 33 keer `finally`; tien plekken
+gebruiken de "laatste verzoek wint"-teller (`const request = ++this.request; … if (request !==
+this.request) return;`): `branch-store`, `changes-store`, `conflict-store`, `history-store` (2×),
+`stash-store` (2×), `undo-store`, `worktree-store` (2×).
+
+Daarnaast is er in `stash-store`, `worktree-store` en `history-store` bijna dezelfde "lijst + gekozen
+item + bestanden + gekozen bestand + diff"-structuur (`filesState`, `filesErrorState`,
+`selectedFileState`, `diffState`, `diffLoadingState`, `diffErrorState`), en de `act`-methode met
+`busy` + `actionError` + `try/catch/finally` + `load()` staat in `branch-store`, `conflict-store`,
+`stash-store`, `worktree-store`, `operation-store`, `changes-store`.
+
+**Voorstel** (in volgorde van veiligheid)
+
+1. `core/state/latest.ts`: `class Latest { next(): () => boolean }` (of `latestOnly(fn)`), zodat
+   `const isCurrent = this.latest.next(); … if (!isCurrent()) return;` het getal vervangt. Klein,
+   goed te testen, en maakt de races expliciet.
+2. `core/state/action-state.ts`: `ActionState` met `busy`, `error` en
+   `run<T>(fn): Promise<T | undefined>` die busy zet, de fout vangt (via `toAppError`) en in
+   `finally` loslaat. De stores houden hun eigen `after`-stap (`load()` / `refresh()`).
+3. Pas daarna, en alleen als 1 en 2 de stores echt korter maken: `FileDiffSelection` in
+   `core/state/` voor de gedeelde "bestanden + diff"-substate van stash, worktree en history. Dit
+   is de grootste ingreep; doe hem niet vóór 1 en 2.
+
+### 6. Formatteren: datums en meervoud
+
+- Zeven datumformaten in templates (`'d MMM y'` 5×, `'d MMM, HH:mm'` 3×, …), zonder één plek die ze
+  benoemt.
+- Meervoud met de hand in 17 plekken: `n === 1 ? '1 stash' : n + ' stashes'`.
+- `value(event)`-helper (`(event.target as HTMLInputElement).value`) staat 21 keer als eigen
+  `protected value()`.
+
+**Voorstel**
+
+- `shared/format.ts` met `plural(n, 'stash', 'stashes')` en constanten voor de datumformaten
+  (`DATE`, `DATE_TIME`, `DATE_TIME_LONG`), of een `appDate`-pipe met een `kind`-parameter.
+- `shared/ui/input-value.ts` met `export function inputValue(event: Event): string`, of beter
+  `appModel`-directive voor tekstvelden; de credentialsdialogen en `prompt-dialog` hebben het
+  meeste baat.
+
+### 7. Lijstitems (master/detail)
+
+`stashes-page.scss` en `worktrees-page.scss` hebben dezelfde knop-als-lijstitem (`.stash`/`.worktree`:
+`width: 100%`, geen rand, `hover`, `--selected`, titel + meta). `history-page`/`commit-list` en
+`branches-page` hebben varianten. `credentials.scss` heeft een eigen `.list` met `__item`, `__title`,
+`__meta`.
+
+**Voorstel:** een partial `styles/_list.scss` met `.row` (`--selected`, `__title`, `__meta`) en
+`.master-detail` (grid met `--list-width`, splitter). Gebruik eerst in stash en worktrees (identiek),
+daarna branches. De `.list` in credentials heet dan `.card-list` om niet te botsen.
+
+### 8. Wat al goed is (laten staan)
+
+- `TextMenu`, `Splitter`, `ViewportSize`, `Icon`, `Selection` zijn netjes gedeeld.
+- De stores hebben tests en een duidelijke scheiding van `Backend`.
+- De context-menu's (`CdkContextMenuTrigger` in 15 bestanden) zijn herhaling van CDK-API, geen
+  eigen logica; een wrapper levert weinig op. Wel de menu-stijl: die staat al in `_menu.scss`.
+
+## Volgorde
+
+| Stap | Wat | Risico | Winst |
+|---|---|---|---|
+| 1 | Punt 6: `plural`, datumformaten, `inputValue` | Laag | Klein, snel, opwarmer |
+| 2 | Punt 3: `errorText` voor de 23 `errorMessage`-blokken | Laag | ±100 regels |
+| 3 | Punt 1: `styles/_dialog.scss`, dialogen omzetten | Laag (visueel: breedtes) | ±350 regels |
+| 4 | Punt 2: `openDialog` en gedeelde submit-logica | Midden | ±150 regels |
+| 5 | Punt 4: `<app-banner>` en `<app-list-state>` | Midden | ±200 regels |
+| 6 | Punt 7: `_list.scss` en master/detail | Midden | ±120 regels |
+| 7 | Punt 5.1 en 5.2: `Latest` en `ActionState` | Midden (races) | ±200 regels, minder bugs |
+| 8 | Punt 5.3: `FileDiffSelection` | Hoger | Alleen doen als 7 goed uitpakt |
+
+Elke stap is een eigen commit, en elke stap laat `npm run lint`, `npm test` (Vitest) en de
+Playwright-tests (`npm run e2e`) groen.
+
+## Controle per stap
+
+- `wails3 task lint` en `wails3 task test`.
+- Bij de dialogen (stap 3 en 4): de screenshots opnieuw maken (`npm run screenshots`) en
+  vergelijken, en elke dialoog één keer openen: confirm, prompt, merge, reset, remove-worktree,
+  pull-strategy, askpass, update, review, MCP-bevestiging, identity, login, SSH-sleutel.
+- Bij de stores (stap 7): de bestaande specs (`stash-store.spec.ts`, `worktree-store.spec.ts`,
+  `history-store.spec.ts`, …) moeten zonder wijziging slagen; dat is het bewijs dat het gedrag
+  gelijk bleef. Voeg een eigen spec toe voor `Latest` en `ActionState`.
+
+## Buiten bereik
+
+- Eén generieke "table/list"-component: de lijsten verschillen te veel (virtual scroll in history
+  en blame, Angular Aria-listbox in de bestandenlijst) om er een gemeenschappelijke te vormen.
+- Een UI-bibliotheek erbij halen. De eigen SCSS + CDK + Aria-keuze staat in `PLAN.md` en blijft.
+- `core/wails/backend.ts` (904 regels) en `testing/fake-backend.ts` splitsen: ze zijn groot maar
+  één op één met de gegenereerde bindings; dat is een apart onderwerp.
+
+## Uitgevoerd
+
+Alles in aparte commits; na elke stap lint, de Vitest-tests (316) en de productiebuild groen.
+
+| Punt | Wat er gekomen is | Afwijking van het plan |
+|---|---|---|
+| 6 | `shared/format.ts` (`plural`, `inputValue`) en `shared/ui/plural-pipe.ts` | De datumformaten zijn **niet** samengebracht: het zijn zeven formaten met elk een eigen betekenis, en een constante per formaat voegde niets toe. |
+| 3 | `errorText()` en `describeErrorDetailed()` in `core/wails/error-messages.ts`; 23 blokken vervangen | — |
+| 1 | `styles/_dialog.scss` (`.dialog`, `--narrow` 420px, `--wide` 560px, `.field`, `.choice`); alle dialogen omgezet; `credentials-dialog.scss` weg | De breedtes zijn teruggebracht tot drie maten (420/480/560), dus sommige dialogen verschoven 10 tot 20 px. Elke dialoog houdt een eigen wortelklasse (`.confirm`, `.prompt`, `.reset`, …) als haakje voor tests. |
+| 2 | `shared/ui/open-dialog.ts` (`openDialog`) in tien dialoogfuncties | De gedeelde submit-logica van de dialogen is `ActionState` (punt 5.2) geworden, geen basisklasse. |
+| 4 | `shared/ui/error-banner.ts` (`<app-error-banner>`) in zeven banners; `styles/_messages.scss` met `.message` en `.banner` | `<app-list-state>` is **niet** gebouwd: met de gedeelde `.message`-stijl blijft per pagina een `@if`-keten van enkele regels over, en een component die de inhoud projecteert verbergt de volgorde van de takken. `.notice` is niet gedeeld, want de varianten in credentials en stash zijn bewust anders. |
+| 7 | `styles/_master-detail.scss` (`.master-detail`, `.pick-list`, `.pick`) voor Stashes en Worktrees | Branches en History zijn niet omgezet: hun lijsten zijn geen knoppen met titel en meta. |
+| 5.1 | `core/state/latest.ts` (`Latest`) in zeven stores, met spec | — |
+| 5.2 | `core/state/action-state.ts` (`ActionState`) in de changes-, stash-, worktree-, branch- en conflict-store en in de identiteit- en SSH-sleuteldialoog, met spec | `operation-store` (een conflict is daar een uitkomst, geen fout) en `login-dialog` (annuleren heeft eigen afhandeling) zijn niet omgezet. |
+| 5.3 | `FileDiffSelection` | **Niet gedaan**, zoals het plan al zei: eerst zien of 5.1 en 5.2 genoeg opleveren. De substate van stash, worktree en history verschilt in net genoeg dingen om een eigen ontwerpronde te verdienen. |
+
+### Wat nog openstaat
+
+- 5.3 hierboven, en de settings-componenten (`identity-settings`, `login-settings`, `ssh-key-settings`, `settings-page`, `autostart-settings`): die hebben dezelfde `busy`/`try/finally` en kunnen met `ActionState` korter.
+- De Playwright-tests en de screenshots zijn niet opnieuw gedraaid. Elke dialoog moet één keer met het oog bekeken worden (zie "Controle per stap").

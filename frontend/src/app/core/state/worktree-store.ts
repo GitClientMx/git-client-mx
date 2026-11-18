@@ -4,6 +4,8 @@ import { AppError, toAppError } from '../wails/app-error';
 import { Backend, CommitFile, FileDiff, Terminal, WorktreeInfo, WorktreeList } from '../wails/backend';
 import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { RepositoryStore } from './repository-store';
+import { Latest } from './latest';
+import { ActionState } from './action-state';
 
 /**
  * Hoe vaak de cockpit opnieuw kijkt zolang hij open is, in milliseconden. Commits van agents
@@ -35,13 +37,12 @@ export class WorktreeStore {
   private readonly diffState = signal<FileDiff | null>(null);
   private readonly diffLoadingState = signal(false);
   private readonly diffErrorState = signal<AppError | null>(null);
-  private readonly busyState = signal(false);
-  private readonly actionErrorState = signal<AppError | null>(null);
+  private readonly action = new ActionState();
   private readonly noticeState = signal<string | null>(null);
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
-  private request = 0;
-  private detailRequest = 0;
+  private readonly request = new Latest();
+  private readonly detailRequest = new Latest();
   private loading = false;
   /** De commit waarvoor de bestanden van de gekozen worktree geladen zijn. */
   private filesHead: string | null = null;
@@ -68,9 +69,9 @@ export class WorktreeStore {
   readonly diffLoading = this.diffLoadingState.asReadonly();
   readonly diffError = this.diffErrorState.asReadonly();
   /** Of er een actie loopt, zoals een worktree maken of weghalen. */
-  readonly busy = this.busyState.asReadonly();
+  readonly busy = this.action.busy;
   /** Waarom de laatste actie mislukte. */
-  readonly actionError = this.actionErrorState.asReadonly();
+  readonly actionError = this.action.error;
   /** Een korte melding over wat er gebeurde. */
   readonly notice = this.noticeState.asReadonly();
 
@@ -166,14 +167,14 @@ export class WorktreeStore {
       return;
     }
 
-    const request = ++this.request;
+    const isCurrent = this.request.next();
 
     this.loading = true;
 
     try {
       const list = await this.backend.worktrees(root);
 
-      if (request !== this.request) {
+      if (!isCurrent()) {
         return;
       }
 
@@ -182,11 +183,11 @@ export class WorktreeStore {
       this.errorState.set(null);
       this.keepSelection(list.worktrees);
     } catch (error) {
-      if (request === this.request) {
+      if (isCurrent()) {
         this.errorState.set(toAppError(error));
       }
     } finally {
-      if (request === this.request) {
+      if (isCurrent()) {
         this.loading = false;
       }
     }
@@ -199,7 +200,7 @@ export class WorktreeStore {
   select(path: string | null, keepFile: string | null = null): void {
 
     const root = this.root();
-    const request = ++this.detailRequest;
+    const isCurrent = this.detailRequest.next();
     const worktree = this.worktrees().find((item) => item.path === path) ?? null;
 
     this.selectedPath.set(path);
@@ -219,7 +220,7 @@ export class WorktreeStore {
 
     this.backend.worktreeFiles(root, worktree.path).then(
       (files) => {
-        if (request === this.detailRequest) {
+        if (isCurrent()) {
           this.filesState.set(files);
 
           const file = files.find((item) => item.path === keepFile) ?? files.at(0);
@@ -230,7 +231,7 @@ export class WorktreeStore {
         }
       },
       (error: unknown) => {
-        if (request === this.detailRequest) {
+        if (isCurrent()) {
           this.filesErrorState.set(toAppError(error));
         }
       },
@@ -242,7 +243,7 @@ export class WorktreeStore {
 
     const root = this.root();
     const path = this.selectedPath();
-    const request = this.detailRequest;
+    const isCurrent = this.detailRequest.current();
 
     this.selectedFileState.set(file);
     this.diffLoadingState.set(true);
@@ -254,13 +255,13 @@ export class WorktreeStore {
 
     this.backend.worktreeDiff(root, path, file.path, file.origPath, this.preferences.ignoreWhitespace()).then(
       (diff) => {
-        if (request === this.detailRequest && this.selectedFileState() === file) {
+        if (isCurrent() && this.selectedFileState() === file) {
           this.diffState.set(diff);
           this.diffLoadingState.set(false);
         }
       },
       (error: unknown) => {
-        if (request === this.detailRequest && this.selectedFileState() === file) {
+        if (isCurrent() && this.selectedFileState() === file) {
           this.diffState.set(null);
           this.diffErrorState.set(toAppError(error));
           this.diffLoadingState.set(false);
@@ -382,7 +383,7 @@ export class WorktreeStore {
 
   dismissActionError(): void {
 
-    this.actionErrorState.set(null);
+    this.action.clear();
   }
 
   dismissNotice(): void {
@@ -395,29 +396,15 @@ export class WorktreeStore {
 
     const root = this.root();
 
-    if (root === null || this.busyState()) {
+    if (root === null || this.action.busy()) {
       return false;
     }
 
-    this.busyState.set(true);
-    this.actionErrorState.set(null);
     this.noticeState.set(null);
 
-    try {
-      await action(root);
+    const result = await this.action.run(() => action(root), { after: () => (reload ? this.load(true) : undefined) });
 
-      return true;
-    } catch (error) {
-      this.actionErrorState.set(toAppError(error));
-
-      return false;
-    } finally {
-      this.busyState.set(false);
-
-      if (reload) {
-        await this.load(true);
-      }
-    }
+    return result.ok;
   }
 
   /**
@@ -443,11 +430,11 @@ export class WorktreeStore {
 
   private reset(): void {
 
-    this.request++;
+    this.request.invalidate();
     this.loading = false;
     this.listState.set(null);
     this.errorState.set(null);
-    this.actionErrorState.set(null);
+    this.action.clear();
     this.noticeState.set(null);
     this.select(null);
   }

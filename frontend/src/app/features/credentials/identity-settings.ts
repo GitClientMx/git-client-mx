@@ -3,8 +3,9 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, IdentityInfo, IdentityScope } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { errorText } from '../../core/wails/error-messages';
 import { scopeText, validEmail } from './credential-text';
+import { inputValue } from '../../shared/format';
 
 /**
  * Bij Instellingen: de naam en het e-mailadres in commits, globaal en eventueel anders in de
@@ -115,11 +116,7 @@ export class IdentitySettings {
   protected readonly error = signal<AppError | null>(null);
   protected readonly saved = signal(false);
 
-  protected readonly errorMessage = computed(() => {
-    const error = this.error();
-
-    return error === null ? null : `${describeError(error)}${error.detail ? ` (${error.detail})` : ''}`;
-  });
+  protected readonly errorMessage = errorText(this.error, true);
   protected readonly globalValid = computed(() => this.name().trim() !== '' && validEmail(this.email()));
   protected readonly globalDirty = computed(() => {
     const global = this.info()?.global;
@@ -145,10 +142,7 @@ export class IdentitySettings {
     });
   }
 
-  protected value(event: Event): string {
-
-    return (event.target as HTMLInputElement).value;
-  }
+  protected readonly value = inputValue;
 
   protected async saveGlobal(event: Event): Promise<void> {
 

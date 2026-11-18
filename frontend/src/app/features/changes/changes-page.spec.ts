@@ -204,7 +204,7 @@ describe('ChangesPage', () => {
       const root = await renderDiff();
 
       root.querySelectorAll<HTMLButtonElement>('.diff__hunk-action')[1].click();
-      await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('Discard lines?'));
+      await vi.waitFor(() => expect(document.querySelector('.confirm .dialog__title')?.textContent).toBe('Discard lines?'));
       expect(backend.discardLines).not.toHaveBeenCalled();
 
       button(document.querySelector('.confirm') ?? document, 'Discard')?.click();

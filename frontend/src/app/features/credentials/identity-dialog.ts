@@ -1,11 +1,12 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 
-import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, IdentityScope } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { errorText } from '../../core/wails/error-messages';
 import { validEmail } from './credential-text';
+import { inputValue } from '../../shared/format';
+import { openDialog } from '../../shared/ui/open-dialog';
+import { ActionState } from '../../core/state/action-state';
 
 /** Wat de dialoog voor naam en e-mailadres nodig heeft. */
 export interface IdentityDialogData {
@@ -70,7 +71,6 @@ export interface IdentityDialogData {
       </div>
     </form>
   `,
-  styleUrl: './credentials-dialog.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class IdentityDialog {
@@ -83,20 +83,14 @@ export class IdentityDialog {
   protected readonly name = signal(this.data.name);
   protected readonly email = signal(this.data.email);
   protected readonly onlyHere = signal(false);
-  protected readonly busy = signal(false);
-  protected readonly error = signal<AppError | null>(null);
+  private readonly action = new ActionState();
+  protected readonly busy = this.action.busy;
+  protected readonly error = this.action.error;
 
   protected readonly valid = computed(() => this.name().trim() !== '' && validEmail(this.email()));
-  protected readonly errorMessage = computed(() => {
-    const error = this.error();
+  protected readonly errorMessage = errorText(this.error, true);
 
-    return error === null ? null : `${describeError(error)}${error.detail ? ` (${error.detail})` : ''}`;
-  });
-
-  protected value(event: Event): string {
-
-    return (event.target as HTMLInputElement).value;
-  }
+  protected readonly value = inputValue;
 
   protected async submit(event: Event): Promise<void> {
 
@@ -108,16 +102,10 @@ export class IdentityDialog {
 
     const scope = this.onlyHere() ? IdentityScope.IdentityLocal : IdentityScope.IdentityGlobal;
 
-    this.busy.set(true);
-    this.error.set(null);
+    const result = await this.action.run(() => this.backend.setIdentity(this.data.root, scope, this.name().trim(), this.email().trim()));
 
-    try {
-      await this.backend.setIdentity(this.data.root, scope, this.name().trim(), this.email().trim());
+    if (result.ok) {
       this.ref.close(true);
-    } catch (error) {
-      this.error.set(toAppError(error));
-    } finally {
-      this.busy.set(false);
     }
   }
 }
@@ -129,7 +117,5 @@ export class IdentityDialog {
  */
 export async function openIdentityDialog(dialog: Dialog, data: IdentityDialogData): Promise<boolean> {
 
-  const ref = dialog.open<boolean, IdentityDialogData>(IdentityDialog, { data, ariaLabelledBy: 'identity-title', restoreFocus: true });
-
-  return (await firstValueFrom(ref.closed)) ?? false;
+  return (await openDialog<boolean, IdentityDialogData>(dialog, IdentityDialog, { data, ariaLabelledBy: 'identity-title' })) ?? false;
 }

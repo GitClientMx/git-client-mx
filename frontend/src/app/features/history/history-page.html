@@ -19,17 +19,10 @@
 <!-- Altijd aanwezig, zodat de rijen van de grid kloppen; leeg zonder fout. -->
 <div class="alert">
   @if (actionErrorMessage(); as message) {
-    <div class="banner" role="alert">
-      <p>{{ message }}</p>
-      @if (actionError()?.detail; as detail) {
-        <p class="banner__detail mono selectable">{{ detail }}</p>
-      }
-      <div class="button-row">
-        <app-stash-retry [error]="actionError()" />
-        <app-ask-claude [error]="actionError()" />
-        <button type="button" class="button button--small" (click)="dismissActionError()">Close</button>
-      </div>
-    </div>
+    <app-error-banner [message]="message" [detail]="actionError()?.detail ?? ''" (dismissed)="dismissActionError()">
+      <app-stash-retry [error]="actionError()" />
+      <app-ask-claude [error]="actionError()" />
+  </app-error-banner>
   }
 </div>
 

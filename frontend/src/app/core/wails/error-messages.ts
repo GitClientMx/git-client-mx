@@ -1,3 +1,5 @@
+import { Signal, computed } from '@angular/core';
+
 import { AppError, ErrorCode } from './app-error';
 
 const MESSAGES: Record<ErrorCode, string> = {
@@ -60,6 +62,23 @@ const MESSAGES: Record<ErrorCode, string> = {
 };
 
 /**
+ * De melding bij een fout die een signal bewaart, voor in een template: `null` zolang er geen fout is.
+ * Met `withDetail` staat wat het backend erbij zegt tussen haakjes achter de melding.
+ */
+export function errorText(error: Signal<AppError | null>, withDetail = false): Signal<string | null> {
+
+  return computed(() => {
+    const current = error();
+
+    if (current === null) {
+      return null;
+    }
+
+    return withDetail ? describeErrorDetailed(current) : describeError(current);
+  });
+}
+
+/**
  * Een melding voor de gebruiker bij een fout van de backend.
  */
 export function describeError(error: AppError): string {
@@ -69,6 +88,12 @@ export function describeError(error: AppError): string {
   }
 
   return MESSAGES[error.code];
+}
+
+/** De melding, met wat het backend erbij zegt tussen haakjes. */
+export function describeErrorDetailed(error: AppError): string {
+
+  return error.detail ? `${describeError(error)} (${error.detail})` : describeError(error);
 }
 
 /** De melding bij een remote die de login of SSH-sleutel weigerde, met de host erin als git hem noemde. */

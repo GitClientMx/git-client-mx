@@ -1,11 +1,13 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 
-import { AppError, toAppError } from '../../core/wails/app-error';
+import { AppError } from '../../core/wails/app-error';
 import { Backend, SSHKey } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { describeError, describeErrorDetailed } from '../../core/wails/error-messages';
+import { inputValue } from '../../shared/format';
+import { openDialog } from '../../shared/ui/open-dialog';
+import { ActionState } from '../../core/state/action-state';
 
 /** Wat de dialoog voor een nieuwe sleutel nodig heeft. */
 export interface SshKeyDialogData {
@@ -103,7 +105,19 @@ const DEFAULT_NAME = 'id_ed25519';
       </form>
     }
   `,
-  styleUrl: './credentials-dialog.scss',
+  styles: `
+    .public-key {
+      max-height: 120px;
+      overflow: auto;
+      padding: var(--space-2);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      background: var(--color-bg-subtle);
+      font-size: var(--font-size-sm);
+      overflow-wrap: anywhere;
+      user-select: text;
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SshKeyDialog {
@@ -117,8 +131,9 @@ export class SshKeyDialog {
   protected readonly comment = signal(this.data.email);
   protected readonly passphrase = signal('');
   protected readonly repeat = signal('');
-  protected readonly busy = signal(false);
-  protected readonly error = signal<AppError | null>(null);
+  private readonly action = new ActionState();
+  protected readonly busy = this.action.busy;
+  protected readonly error = this.action.error;
   protected readonly created = signal<SSHKey | null>(null);
   protected readonly copied = signal(false);
 
@@ -129,16 +144,13 @@ export class SshKeyDialog {
     const error = this.error();
 
     if (error !== null) {
-      return `${describeError(error)}${error.detail ? ` (${error.detail})` : ''}`;
+      return describeErrorDetailed(error);
     }
 
     return this.name().trim() !== '' && !this.nameValid() ? describeError(new AppError('invalid_key_name', '')) : null;
   });
 
-  protected value(event: Event): string {
-
-    return (event.target as HTMLInputElement).value;
-  }
+  protected readonly value = inputValue;
 
   protected async submit(event: Event): Promise<void> {
 
@@ -148,15 +160,10 @@ export class SshKeyDialog {
       return;
     }
 
-    this.busy.set(true);
-    this.error.set(null);
+    const result = await this.action.run(() => this.backend.generateSshKey(this.name().trim(), this.comment().trim(), this.passphrase()));
 
-    try {
-      this.created.set(await this.backend.generateSshKey(this.name().trim(), this.comment().trim(), this.passphrase()));
-    } catch (error) {
-      this.error.set(toAppError(error));
-    } finally {
-      this.busy.set(false);
+    if (result.ok) {
+      this.created.set(result.value);
     }
   }
 
@@ -199,7 +206,5 @@ export function freeName(existing: readonly string[]): string {
  */
 export async function openSshKeyDialog(dialog: Dialog, data: SshKeyDialogData): Promise<SSHKey | null> {
 
-  const ref = dialog.open<SSHKey | null, SshKeyDialogData>(SshKeyDialog, { data, ariaLabelledBy: 'ssh-key-title', restoreFocus: true });
-
-  return (await firstValueFrom(ref.closed)) ?? null;
+  return (await openDialog<SSHKey | null, SshKeyDialogData>(dialog, SshKeyDialog, { data, ariaLabelledBy: 'ssh-key-title' })) ?? null;
 }

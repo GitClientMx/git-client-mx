@@ -7,12 +7,13 @@ import { Router } from '@angular/router';
 import { ChangesStore } from '../../core/state/changes-store';
 import { StashStore, stashTitle } from '../../core/state/stash-store';
 import { Stash } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { errorText } from '../../core/wails/error-messages';
 import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
 import { applyStash, dropStash } from './stash-actions';
 import { stashChanges } from './stash-dialog';
 import { StashDetails } from './stash-details';
+import { PluralPipe } from '../../shared/ui/plural-pipe';
 
 /**
  * De weergave Stashes: links de lijst, rechts de gekozen stash met bestanden en diff, en
@@ -21,7 +22,7 @@ import { StashDetails } from './stash-details';
  */
 @Component({
   selector: 'app-stashes-page',
-  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, DatePipe, Icon, Splitter, StashDetails],
+  imports: [PluralPipe, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, DatePipe, Icon, Splitter, StashDetails],
   templateUrl: './stashes-page.html',
   styleUrl: './stashes-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,11 +37,7 @@ export class StashesPage {
   protected readonly title = stashTitle;
   protected readonly listWidth = signal(320);
   protected readonly canStash = computed(() => (this.changes.status()?.files.length ?? 0) > 0 && !this.store.busy());
-  protected readonly errorMessage = computed(() => {
-    const error = this.store.error();
-
-    return error === null ? null : describeError(error);
-  });
+  protected readonly errorMessage = errorText(this.store.error);
 
   protected stashChanges(): void {
 

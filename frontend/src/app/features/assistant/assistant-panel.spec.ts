@@ -116,7 +116,7 @@ describe('AssistantPanel', () => {
     await vi.waitFor(() => expect(root.querySelector('.restore__hint')?.textContent).toContain('Without the working tree'));
     button(root, 'Restore')?.click();
 
-    await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('Go back to the restore point?'));
+    await vi.waitFor(() => expect(document.querySelector('.confirm .dialog__title')?.textContent).toBe('Go back to the restore point?'));
     [...document.querySelectorAll<HTMLButtonElement>('.confirm button')].find((b) => b.textContent?.trim() === 'Restore')?.click();
 
     await vi.waitFor(() => expect(backend.restore).toHaveBeenCalledWith(REPOSITORY.root, 'herstel-1'));

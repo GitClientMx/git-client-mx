@@ -1,0 +1,62 @@
+// Een lijst links en wat erbij hoort rechts, met een splitter ertussen (Stashes, Worktrees).
+// De breedte van de lijst staat in `--list-width`, door de pagina gezet.
+
+.master-detail {
+  display: grid;
+  flex: 1;
+  grid-template-columns: var(--list-width) 4px minmax(0, 1fr);
+  min-height: 0;
+
+  &__list,
+  &__details {
+    min-width: 0;
+    min-height: 0;
+  }
+
+  &__list {
+    overflow-y: auto;
+  }
+}
+
+// De lijst zelf, en een rij erin die je kiest.
+.pick-list {
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+}
+
+.pick {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: var(--space-2);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-bg-hover);
+  }
+
+  &--selected,
+  &--selected:hover {
+    background: var(--color-bg-selected);
+  }
+
+  &__title {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__meta {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+}

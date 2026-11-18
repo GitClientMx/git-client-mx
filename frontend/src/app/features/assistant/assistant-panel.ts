@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 
 import { AssistantStore } from '../../core/state/assistant-store';
 import { RepositoryStore } from '../../core/state/repository-store';
-import { describeError } from '../../core/wails/error-messages';
+import { errorText } from '../../core/wails/error-messages';
 import { Icon } from '../../shared/ui/icon';
 import { ConversationItem } from './conversation-item';
 
@@ -36,11 +36,7 @@ export class AssistantPanel {
   private readonly log = viewChild<ElementRef<HTMLElement>>('log');
   private stick = true;
 
-  protected readonly errorMessage = computed(() => {
-    const error = this.store.error();
-
-    return error === null ? null : describeError(error);
-  });
+  protected readonly errorMessage = errorText(this.store.error);
   protected readonly canAsk = computed(() => this.store.hasKey() && this.repository.isOpen());
   /** Bezig, en niet omdat Claude op de gebruiker wacht. */
   protected readonly working = computed(() => this.store.busy() && !this.store.waiting());

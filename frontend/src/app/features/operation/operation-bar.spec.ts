@@ -77,7 +77,7 @@ describe('OperationBar', () => {
     expect(root.querySelector('.operation__detail')?.textContent).toBe('Step 2 of 5: abc1234 Werk op feature');
 
     button(root, 'Skip')?.click();
-    await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('Skip commit?'));
+    await vi.waitFor(() => expect(document.querySelector('.confirm .dialog__title')?.textContent).toBe('Skip commit?'));
     expect(backend.skipOperation).not.toHaveBeenCalled();
 
     button(document.querySelector('.confirm') ?? document, 'Skip')?.click();
@@ -90,7 +90,7 @@ describe('OperationBar', () => {
     const root = await render();
 
     button(root, 'Abort')?.click();
-    await vi.waitFor(() => expect(document.querySelector('.confirm__title')?.textContent).toBe('Abort merge?'));
+    await vi.waitFor(() => expect(document.querySelector('.confirm .dialog__title')?.textContent).toBe('Abort merge?'));
     button(document.querySelector('.confirm') ?? document, 'Abort')?.click();
 
     await vi.waitFor(() => expect(backend.abortOperation).toHaveBeenCalledWith(REPOSITORY.root));

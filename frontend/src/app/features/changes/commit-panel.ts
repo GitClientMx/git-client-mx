@@ -7,7 +7,7 @@ import { CommitStore } from '../../core/state/commit-store';
 import { OperationStore } from '../../core/state/operation-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { OperationKind } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { describeError, errorText } from '../../core/wails/error-messages';
 import { SUMMARY_HARD_LIMIT, SUMMARY_SOFT_LIMIT, composeMessage, splitMessage } from '../../shared/commit-message';
 import { Icon } from '../../shared/ui/icon';
 import { AskClaude } from '../assistant/ask-claude';
@@ -83,11 +83,7 @@ export class CommitPanel {
     return head?.detached === true || head === null ? 'Commit' : `Commit to ${head.branch}`;
   });
 
-  protected readonly errorMessage = computed(() => {
-    const error = this.commits.error();
-
-    return error === null ? null : describeError(error);
-  });
+  protected readonly errorMessage = errorText(this.commits.error);
   /** Een voorstel kan als er iets gestaged is, en niet tijdens een rebase (de knop staat er alleen met een sleutel). */
   protected readonly canSuggest = computed(() => this.changes.staged().length > 0 && !this.blocked() && !this.commits.suggesting() && !this.commits.reviewing());
   protected readonly suggestErrorMessage = computed(() => {
