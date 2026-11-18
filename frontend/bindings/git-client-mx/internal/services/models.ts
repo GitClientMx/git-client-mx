@@ -2120,6 +2120,12 @@ export class QueueItem {
     "review": QueueReview | null;
 
     /**
+     * Smells zijn de tekenen in de proef-merge dat de agent de lat lager legde (queue_smells.go):
+     * vaste patronen, geen oordeel. Leeg zolang er geen proef-merge is.
+     */
+    "smells": QueueSmell[];
+
+    /**
      * Error is wat er buiten de tests om misging, zoals een git-fout.
      */
     "error": string;
@@ -2163,6 +2169,9 @@ export class QueueItem {
         if (!("review" in $$source)) {
             this["review"] = null;
         }
+        if (!("smells" in $$source)) {
+            this["smells"] = [];
+        }
         if (!("error" in $$source)) {
             this["error"] = "";
         }
@@ -2183,7 +2192,8 @@ export class QueueItem {
         const $$createField7_0 = $$createType8;
         const $$createField8_0 = $$createType34;
         const $$createField9_0 = $$createType36;
-        const $$createField11_0 = $Create.DateFromTime;
+        const $$createField10_0 = $$createType38;
+        const $$createField12_0 = $Create.DateFromTime;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("conflicts" in $$parsedSource) {
             $$parsedSource["conflicts"] = $$createField7_0($$parsedSource["conflicts"]);
@@ -2194,8 +2204,11 @@ export class QueueItem {
         if ("review" in $$parsedSource) {
             $$parsedSource["review"] = $$createField9_0($$parsedSource["review"]);
         }
+        if ("smells" in $$parsedSource) {
+            $$parsedSource["smells"] = $$createField10_0($$parsedSource["smells"]);
+        }
         if ("queuedAt" in $$parsedSource) {
-            $$parsedSource["queuedAt"] = $$createField11_0($$parsedSource["queuedAt"]);
+            $$parsedSource["queuedAt"] = $$createField12_0($$parsedSource["queuedAt"]);
         }
         return new QueueItem($$parsedSource as Partial<QueueItem>);
     }
@@ -2224,12 +2237,64 @@ export class QueueReview {
      * Creates a new QueueReview instance from a string or object.
      */
     static createFrom($$source: any = {}): QueueReview {
-        const $$createField1_0 = $$createType38;
+        const $$createField1_0 = $$createType40;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("findings" in $$parsedSource) {
             $$parsedSource["findings"] = $$createField1_0($$parsedSource["findings"]);
         }
         return new QueueReview($$parsedSource as Partial<QueueReview>);
+    }
+}
+
+/**
+ * QueueSmell is een teken in de proef-merge dat een agent de lat lager legde: een overgeslagen
+ * test, een onderdrukte melding, een versoepelde configuratie. Vaste patronen, zonder Claude; ze
+ * houden de merge niet tegen, maar de vraag bij Merge noemt ze.
+ */
+export class QueueSmell {
+    "kind": SmellKind;
+
+    /**
+     * Pattern is wat er gevonden werd: een vast stuk code zoals "it.skip" of "//nolint", of een
+     * verschil zoals "level 8 → 5" en "+3 −1". Leeg als het bestand zelf het teken is.
+     */
+    "pattern": string;
+    "file": string;
+
+    /**
+     * Line is het regelnummer in de proef-merge, Text die regel (ingekort). 0 en leeg als het om
+     * het hele bestand gaat.
+     */
+    "line": number;
+    "text": string;
+
+    /** Creates a new QueueSmell instance. */
+    constructor($$source: Partial<QueueSmell> = {}) {
+        if (!("kind" in $$source)) {
+            this["kind"] = SmellKind.$zero;
+        }
+        if (!("pattern" in $$source)) {
+            this["pattern"] = "";
+        }
+        if (!("file" in $$source)) {
+            this["file"] = "";
+        }
+        if (!("line" in $$source)) {
+            this["line"] = 0;
+        }
+        if (!("text" in $$source)) {
+            this["text"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new QueueSmell instance from a string or object.
+     */
+    static createFrom($$source: any = {}): QueueSmell {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new QueueSmell($$parsedSource as Partial<QueueSmell>);
     }
 }
 
@@ -2448,7 +2513,7 @@ export class Repository {
      * Creates a new Repository instance from a string or object.
      */
     static createFrom($$source: any = {}): Repository {
-        const $$createField2_0 = $$createType39;
+        const $$createField2_0 = $$createType41;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField2_0($$parsedSource["head"]);
@@ -2500,7 +2565,7 @@ export class SSHKeys {
      * Creates a new SSHKeys instance from a string or object.
      */
     static createFrom($$source: any = {}): SSHKeys {
-        const $$createField1_0 = $$createType41;
+        const $$createField1_0 = $$createType43;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("keys" in $$parsedSource) {
             $$parsedSource["keys"] = $$createField1_0($$parsedSource["keys"]);
@@ -2508,6 +2573,59 @@ export class SSHKeys {
         return new SSHKeys($$parsedSource as Partial<SSHKeys>);
     }
 }
+
+/**
+ * SmellKind is het soort teken dat een agent de lat lager legde om zijn tests groen te krijgen.
+ */
+export enum SmellKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * SmellSkippedTest is een test die niet meer draait: it.skip, xit, t.Skip, markTestSkipped, …
+     */
+    SmellSkippedTest = "skipped-test",
+
+    /**
+     * SmellRemovedTest is een verwijderd testbestand, of een dat zo hernoemd is dat het geen test
+     * meer is.
+     */
+    SmellRemovedTest = "removed-test",
+
+    /**
+     * SmellSuppressed onderdrukt een melding van een linter of typechecker: @phpstan-ignore,
+     * eslint-disable, //nolint, @ts-ignore, # type: ignore, …
+     */
+    SmellSuppressed = "suppressed",
+
+    /**
+     * SmellBaseline is een nieuwe of zwaardere fout in een PHPStan-baseline.
+     */
+    SmellBaseline = "baseline",
+
+    /**
+     * SmellLoosenedConfig versoepelt de configuratie van PHPStan of PHPUnit: een lager level, fouten
+     * negeren, paden of tests uitsluiten.
+     */
+    SmellLoosenedConfig = "loosened-config",
+
+    /**
+     * SmellLintConfig verandert de configuratie van ESLint of golangci-lint.
+     */
+    SmellLintConfig = "lint-config",
+
+    /**
+     * SmellSnapshot werkt een bestaande snapshot bij, of haalt hem weg.
+     */
+    SmellSnapshot = "snapshot",
+
+    /**
+     * SmellEmptyCatch slikt een fout in: een lege catch, except: pass of een losse recover().
+     */
+    SmellEmptyCatch = "empty-catch",
+};
 
 /**
  * Stash is een stel opgeborgen wijzigingen.
@@ -2660,9 +2778,9 @@ export class Status {
      * Creates a new Status instance from a string or object.
      */
     static createFrom($$source: any = {}): Status {
-        const $$createField0_0 = $$createType39;
-        const $$createField4_0 = $$createType43;
-        const $$createField5_0 = $$createType44;
+        const $$createField0_0 = $$createType41;
+        const $$createField4_0 = $$createType45;
+        const $$createField5_0 = $$createType46;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField0_0($$parsedSource["head"]);
@@ -3296,10 +3414,10 @@ export class WorktreeInfo {
     static createFrom($$source: any = {}): WorktreeInfo {
         const $$createField14_0 = $Create.DateFromTime;
         const $$createField16_0 = $Create.DateFromTime;
-        const $$createField19_0 = $$createType46;
+        const $$createField19_0 = $$createType48;
         const $$createField20_0 = $$createType8;
-        const $$createField21_0 = $$createType48;
-        const $$createField22_0 = $$createType48;
+        const $$createField21_0 = $$createType50;
+        const $$createField22_0 = $$createType50;
         const $$createField23_0 = $$createType17;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastActivity" in $$parsedSource) {
@@ -3366,8 +3484,8 @@ export class WorktreeList {
      * Creates a new WorktreeList instance from a string or object.
      */
     static createFrom($$source: any = {}): WorktreeList {
-        const $$createField2_0 = $$createType50;
-        const $$createField3_0 = $$createType52;
+        const $$createField2_0 = $$createType52;
+        const $$createField3_0 = $$createType54;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("worktrees" in $$parsedSource) {
             $$parsedSource["worktrees"] = $$createField2_0($$parsedSource["worktrees"]);
@@ -3492,19 +3610,21 @@ const $$createType33 = QueueTest.createFrom;
 const $$createType34 = $Create.Nullable($$createType33);
 const $$createType35 = QueueReview.createFrom;
 const $$createType36 = $Create.Nullable($$createType35);
-const $$createType37 = QueueFinding.createFrom;
+const $$createType37 = QueueSmell.createFrom;
 const $$createType38 = $Create.Array($$createType37);
-const $$createType39 = Head.createFrom;
-const $$createType40 = sshkeys$0.Key.createFrom;
-const $$createType41 = $Create.Array($$createType40);
-const $$createType42 = FileStatus.createFrom;
+const $$createType39 = QueueFinding.createFrom;
+const $$createType40 = $Create.Array($$createType39);
+const $$createType41 = Head.createFrom;
+const $$createType42 = sshkeys$0.Key.createFrom;
 const $$createType43 = $Create.Array($$createType42);
-const $$createType44 = OperationState.createFrom;
-const $$createType45 = DiffStat.createFrom;
-const $$createType46 = $Create.Nullable($$createType45);
-const $$createType47 = WorktreeOverlap.createFrom;
-const $$createType48 = $Create.Array($$createType47);
-const $$createType49 = WorktreeInfo.createFrom;
+const $$createType44 = FileStatus.createFrom;
+const $$createType45 = $Create.Array($$createType44);
+const $$createType46 = OperationState.createFrom;
+const $$createType47 = DiffStat.createFrom;
+const $$createType48 = $Create.Nullable($$createType47);
+const $$createType49 = WorktreeOverlap.createFrom;
 const $$createType50 = $Create.Array($$createType49);
-const $$createType51 = WorktreeGroup.createFrom;
+const $$createType51 = WorktreeInfo.createFrom;
 const $$createType52 = $Create.Array($$createType51);
+const $$createType53 = WorktreeGroup.createFrom;
+const $$createType54 = $Create.Array($$createType53);

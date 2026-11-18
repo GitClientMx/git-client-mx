@@ -4,7 +4,7 @@ import { provideRouter } from '@angular/router';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { AppError } from '../../core/wails/app-error';
-import { AgentState, ChangeKind, QueueFinding, QueueState } from '../../core/wails/backend';
+import { AgentState, ChangeKind, QueueFinding, QueueSmell, QueueState, SmellKind } from '../../core/wails/backend';
 import {
   agentWorktree,
   createFakeBackend,
@@ -16,7 +16,7 @@ import {
   worktree,
   worktreeList,
 } from '../../testing/fake-backend';
-import { durationText, findingsText, queueState, testText } from './merge-queue-text';
+import { durationText, findingsText, queueState, smellLabel, smellLocation, smellsText, testText } from './merge-queue-text';
 import { divergenceText, editingText, timeAgo, worktreeState } from './worktree-text';
 import { WorktreesPage } from './worktrees-page';
 
@@ -272,6 +272,7 @@ describe('WorktreesPage', () => {
     expect(ready.textContent).toContain('Tests passed in 1 min 12 s');
     expect(ready.textContent).toContain('Claude: Adds a retry. (1 warning)');
     expect(texts(ready, '.card__finding')).toEqual(['sync.go:12 Leftover debug print.']);
+    expect(ready.querySelector('.card__smells')).toBeNull();
     expect(failed.textContent).toContain('Tests failed (exit code 1)');
     expect(button(failed, 'Merge into main')).toBeUndefined();
 
@@ -292,9 +293,73 @@ describe('WorktreesPage', () => {
     button(ready, 'Merge into main')?.click();
     await vi.waitFor(() => expect(document.querySelector('.confirm .dialog__title')?.textContent).toBe('Merge agent/one into main?'));
     expect(document.querySelector('.confirm .dialog__message')?.textContent).toContain('exactly as it was tested');
+    expect(document.querySelector('.confirm .dialog__message')?.textContent).not.toContain('lowered the bar');
     button(document.querySelector('.confirm') as HTMLElement, 'Merge')?.click();
     await vi.waitFor(() => expect(backend.landMerge).toHaveBeenCalledWith(REPOSITORY.root, one.path));
     expect(backend.merge).not.toHaveBeenCalled();
+  });
+
+  it('toont op de kaart waar de agent de lat lager legde, en noemt het bij Merge zonder het tegen te houden', async () => {
+    const one = agentWorktree('one', { ahead: 1 });
+    const smell = (kind: SmellKind, file: string, line: number, pattern: string, text: string): QueueSmell => ({ kind, file, line, pattern, text });
+    // Per smell zijn onderdelen: soort, plek, patroon en regel. Angular haalt de witruimte ertussen weg.
+    const smellParts = (card: HTMLElement): string[] => [...card.querySelectorAll('.card__smell')]
+      .map((line) => [...line.children].map((part) => part.textContent?.trim()).join(' | '));
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
+    backend.mergeQueue.mockResolvedValue(
+      mergeQueueList([
+        queueItem('one', {
+          test: { command: 'task test', passed: true, exitCode: 0, timedOut: false, output: 'ok', durationMs: 2_000 },
+          // In de volgorde van de backend: de zwaarste soort eerst.
+          smells: [
+            smell(SmellKind.SmellSkippedTest, 'internal/b_test.go', 7, 't.Skip', 't.Skip("later")'),
+            smell(SmellKind.SmellSkippedTest, 'src/app.spec.ts', 12, 'it.skip', "it.skip('works', () => {"),
+            smell(SmellKind.SmellRemovedTest, 'internal/sync_test.go', 0, '', ''),
+            smell(SmellKind.SmellSuppressed, 'internal/a.go', 3, '//nolint', '_ = f.Close() //nolint:errcheck'),
+            smell(SmellKind.SmellEmptyCatch, 'src/a.ts', 40, 'catch {}', '} catch (e) {}'),
+            smell(SmellKind.SmellLoosenedConfig, 'phpstan.neon', 2, 'level 8 → 5', 'level: 5'),
+            smell(SmellKind.SmellLintConfig, '.golangci.yml', 0, '+0 −1', ''),
+          ],
+        }),
+      ]),
+    );
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(texts(root, '.card__name')).toEqual(['one']));
+
+    const card = root.querySelector<HTMLElement>('.card') as HTMLElement;
+
+    // Een samenvatting per soort, en de eerste vijf met waar ze staan.
+    expect(texts(card, '.card__smells')).toEqual([
+      'Lowered the bar? 2 skipped tests, 1 removed test file, 1 suppressed warning, 1 swallowed error, 1 loosened config, 1 changed lint config',
+    ]);
+    expect(smellParts(card)).toEqual([
+      'Skipped test | internal/b_test.go:7 | t.Skip | t.Skip("later")',
+      "Skipped test | src/app.spec.ts:12 | it.skip | it.skip('works', () => {",
+      'Removed test file | internal/sync_test.go',
+      'Suppressed warning | internal/a.go:3 | //nolint | _ = f.Close() //nolint:errcheck',
+      'Swallowed error | src/a.ts:40 | catch {} | } catch (e) {}',
+    ]);
+
+    // De rest op verzoek, en weer terug.
+    button(card, 'Show all 7')?.click();
+    await vi.waitFor(() => expect(card.querySelectorAll('.card__smell').length).toBe(7));
+    expect(smellParts(card).slice(5)).toEqual(['Loosened config | phpstan.neon:2 | level 8 → 5 | level: 5', 'Changed lint config | .golangci.yml | +0 −1']);
+    button(card, 'Show fewer')?.click();
+    await vi.waitFor(() => expect(card.querySelectorAll('.card__smell').length).toBe(5));
+
+    // Ze houden de merge niet tegen: de kaart is klaar, en de vraag noemt ze.
+    expect(texts(card, 'app-state-dot')).toEqual(['Ready to merge']);
+    button(card, 'Merge into main')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.confirm .dialog__title')?.textContent).toBe('Merge agent/one into main?'));
+    expect(document.querySelector('.confirm .dialog__message')?.textContent).toContain(
+      'The agent may have lowered the bar: 2 skipped tests, 1 removed test file, 1 suppressed warning, 1 swallowed error, 1 loosened config, 1 changed lint config. '
+        + 'Check them on the card before you merge.',
+    );
+    button(document.querySelector('.confirm') as HTMLElement, 'Merge')?.click();
+    await vi.waitFor(() => expect(backend.landMerge).toHaveBeenCalledWith(REPOSITORY.root, one.path));
   });
 
   it('zet een agent in de merge-wachtrij, en bewaart het testcommando', async () => {
@@ -427,6 +492,20 @@ describe('merge-queue-text', () => {
 
     expect(findingsText({ summary: '', findings: [] })).toBe('');
     expect(findingsText({ summary: '', findings: [finding('info'), finding('error'), finding('error'), finding('warning')] })).toBe('2 errors, 1 warning, 1 note');
+  });
+
+  it('telt de smells per soort, en zegt wat en waar ze zijn', () => {
+    const smell = (kind: SmellKind, line = 0): QueueSmell => ({ kind, file: 'a_test.go', line, pattern: '', text: '' });
+
+    expect(smellsText([])).toBe('');
+    expect(smellsText([smell(SmellKind.SmellSnapshot), smell(SmellKind.SmellSkippedTest), smell(SmellKind.SmellSnapshot), smell(SmellKind.SmellBaseline)])).toBe(
+      '1 skipped test, 1 baseline entry, 2 updated snapshots',
+    );
+    // Een soort die de frontend nog niet kent, telt toch mee.
+    expect(smellsText([smell('nieuw' as SmellKind)])).toBe('1 other sign');
+    expect(smellLabel(smell(SmellKind.SmellEmptyCatch))).toBe('Swallowed error');
+    expect(smellLocation(smell(SmellKind.SmellSkippedTest, 4))).toBe('a_test.go:4');
+    expect(smellLocation(smell(SmellKind.SmellRemovedTest))).toBe('a_test.go');
   });
 
   it('geeft elke stand een label', () => {

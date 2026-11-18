@@ -84,3 +84,53 @@ func TestCommitFilesRejectsInvalidRevisions(t *testing.T) {
 		t.Errorf("ouder: %v", err)
 	}
 }
+
+func TestTreeDiffGivesTheChangedFilesInParts(t *testing.T) {
+	dir := newRepo(t)
+	commit(t, dir, "weg.txt", "weg\n")
+	commit(t, dir, "oud.txt", "inhoud die lang genoeg is om als hernoeming herkend te worden\n")
+	from := commit(t, dir, "a.txt", "a\n")
+	write(t, dir, "a.txt", "a\nb\n")
+	write(t, dir, "nieuw.txt", "c\n")
+	git(t, dir, "rm", "--quiet", "weg.txt")
+	git(t, dir, "mv", "oud.txt", "hernoemd.txt")
+	git(t, dir, "add", "--", "a.txt", "nieuw.txt")
+	git(t, dir, "commit", "--quiet", "--no-gpg-sign", "-m", "alles")
+	to := trim(git(t, dir, "rev-parse", "HEAD"))
+	r := NewRunner()
+	ctx := context.Background()
+
+	files, err := r.CommitFiles(ctx, dir, to, []string{from})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Eén pad per aanroep: de hernoeming blijft heel, en het verwijderde bestand valt weg.
+	treeDiffArgBytes = 1
+	t.Cleanup(func() { treeDiffArgBytes = 16 << 10 })
+
+	diffs, err := r.TreeDiff(ctx, dir, from, to, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]FileDiff{}
+	for _, diff := range diffs {
+		got[diff.OldPath+">"+diff.NewPath] = diff
+	}
+	if len(got) != 3 {
+		t.Fatalf("TreeDiff() = %+v", diffs)
+	}
+	if a := got["a.txt>a.txt"]; len(a.Hunks) != 1 || a.Hunks[0].Lines[1].Kind != LineAdded || a.Hunks[0].Lines[1].Content != "b" {
+		t.Errorf("a.txt = %+v", a)
+	}
+	if _, ok := got[">nieuw.txt"]; !ok {
+		t.Errorf("nieuw.txt ontbreekt: %+v", got)
+	}
+	if _, ok := got["oud.txt>hernoemd.txt"]; !ok {
+		t.Errorf("hernoeming ontbreekt: %+v", got)
+	}
+
+	if _, err := r.TreeDiff(ctx, dir, "HEAD", to, files); !errors.Is(err, ErrInvalidRevision) {
+		t.Errorf("ongeldige revisie: %v", err)
+	}
+}

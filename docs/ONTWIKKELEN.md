@@ -120,6 +120,33 @@ Weigert een remote je login bij fetch, pull of push, dan staat bij de fout **Sig
 app vergeet de opgeslagen login voor die host en probeert het opnieuw, zodat git weer vraagt
 (bijvoorbeeld met een ander account). Bij SSH brengt **SSH keys** je naar de sleutels.
 
+## CI-status in Historie
+
+Historie zet bij elke commit (en dus bij een tag) in beeld een klein teken voor CI: een vinkje
+(geslaagd), een kruis (gefaald) of een knipperende stip (bezig). Zonder status staat er niets.
+De app heeft geen voorkeur voor een forge (`internal/forge`):
+
+- Hij leidt de forge af uit de remote die `git.RemoteURL` kiest, in elke vorm (`https://…`,
+  `ssh://…`, `git@host:…`, ook GitLab-subgroepen). `github.com`, `gitlab.com`, `codeberg.org`,
+  `bitbucket.org` en `dev.azure.com` herkent hij meteen.
+- Een eigen server vraagt hij één keer: Forgejo en Gitea `/api/v1/version`, GitLab
+  `/api/v4/version`, GitHub Enterprise `/api/v3/meta`. Het antwoord (ook "none") staat per host
+  onder `forges` in `settings.json`; weghalen laat de app het opnieuw vragen. Antwoordt de server
+  niet, dan probeert hij het pas na tien minuten weer en onthoudt hij niets.
+- GitHub (checks en commit statuses), GitLab (de nieuwste pipeline per ref) en Forgejo/Gitea
+  (combined status) zijn er; Bitbucket en Azure DevOps nog niet.
+- Alleen commits die al op een remote branch of tag staan, en alleen wat in beeld is. De backend
+  bewaart een uitslag tien minuten, een lopende CI vijftien seconden en "geen status" twee minuten;
+  zolang er CI loopt in beeld, vraagt Historie elke twintig seconden opnieuw.
+- Aanmelden: een publieke repository werkt zonder token. Bij een HTTPS-remote neemt de app het
+  token dat git al heeft (`git credential fill`, met `GCM_INTERACTIVE=never` en
+  `GIT_TERMINAL_PROMPT=0`, dus nooit een venster), alleen over https, en nooit een `approve` of
+  `reject`. Weigert de forge het token, dan gaat het zonder verder. Bij een SSH-remote is er geen
+  token; eigen tokens in Instellingen komen later.
+- Fouten blijven stil: geen verbinding, geen toegang (dan tien minuten niets), of een rate limit
+  (tot die voorbij is). Let op: GitHub geeft zonder token 60 verzoeken per uur, en een commit kost
+  er twee (checks en statuses).
+
 ## Claude Code koppelen (MCP)
 
 De app heeft een MCP-endpoint waarmee Claude Code de repository leest die in de app open is, en
@@ -214,7 +241,8 @@ commando zou lezen; herkent hij de shim niet, dan zegt hij dat en start hij niet
 In de lijst staan de pogingen onder hun opdracht. Kies je de opdracht, dan staan ze rechts naast
 elkaar: commits en diffstat, hoe lang elke poging liep (van het begin tot de laatste wijziging, of
 tot nu als er een agent draait), de staat in de merge-wachtrij met de tests, het aantal testrondes,
-en de review. **Test all in the merge queue** zet ze allemaal in de rij: die test en reviewt ze één
+de review, en de agent-smells die de wachtrij in de proef-merge vond (de plekken staan in de
+tooltip). **Test all in the merge queue** zet ze allemaal in de rij: die test en reviewt ze één
 voor één, zonder te mergen.
 
 **Pick this one** (ook in de details van een poging en in het rechtsklikmenu) vraagt eerst, zet de
@@ -248,6 +276,18 @@ zonder main, de branch of de werkmap van de agent aan te raken. Daarop:
 - kijkt **Claude** na wat de branch binnenbrengt, als er een API-sleutel is (zie Claude in de app).
   De diff gaat daarvoor naar Anthropic. De bevindingen staan op de kaart; ze houden de merge niet
   tegen.
+- zoekt de app naar **tekenen dat de agent de lat lager legde** (*Lowered the bar?* op de kaart),
+  in wat de proef-merge binnenbrengt: een overgeslagen test (`it.skip`, `xit`, `t.Skip`,
+  `markTestSkipped`, Pest `->skip()`, `pytest.mark.skip`) of een verwijderd testbestand; een
+  onderdrukte melding (`@phpstan-ignore`, `eslint-disable`, `//nolint`, `@ts-ignore`,
+  `@ts-expect-error`, `# type: ignore`, `# noqa`); een nieuwe fout of hogere `count` in een
+  PHPStan-baseline; een lager `level`, nieuwe `ignoreErrors` of `excludePaths` in
+  `phpstan.neon(.dist)`, of `<exclude>` in `phpunit.xml(.dist)`; elke wijziging in
+  `eslint.config.*`, `.eslintrc*` of `.golangci.*`; een bijgewerkte snapshot (`*.snap`,
+  `__snapshots__/`); en een lege `catch`, `except: pass` of losse `recover()`. Het zijn vaste
+  patronen, zonder Claude en dus zonder dat er iets de deur uit gaat, en geen oordeel: een
+  `//nolint` met een goede reden telt ook. Ze houden de merge niet tegen, maar de vraag bij
+  **Merge into main** noemt ze. `vendor/`, `node_modules/` en `*.min.js` tellen niet mee.
 
 Een kaart zegt *Waiting*, *Testing…*, *Ready to merge*, *Conflicts* of *Failed*, met de uitvoer van
 de tests op verzoek. **Merge into main** op een kaart die klaar is, vraagt het eerst, en zet dan
@@ -331,6 +371,7 @@ internal/trash       prullenbak van het besturingssysteem
 internal/askpass     git en ssh vragen via een dialoog in de app om wachtwoord of passphrase
 internal/credstore   de logins van git in Windows Referentiebeheer: lijst en verwijderen
 internal/sshkeys     SSH-sleutels in ~/.ssh: lezen, maken, waarvoor ~/.ssh/config ze gebruikt
+internal/forge       de forge achter de remote herkennen, en de CI-status van een commit (GitHub, GitLab, Forgejo/Gitea)
 frontend/            Angular-workspace
   bindings/          gegenereerd door wails3, niet met de hand wijzigen
   src/app/core       Backend (enige toegang tot de bindings), stores, thema

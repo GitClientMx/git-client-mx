@@ -69,6 +69,8 @@
         <dd>{{ item ? item.rounds : '–' }}</dd>
         <dt>Review</dt>
         <dd>{{ review(item) }}</dd>
+        <dt>Smells</dt>
+        <dd [class.attempt__warning]="(item?.smells?.length ?? 0) > 0" [title]="smellPlaces(item)">{{ smells(item) }}</dd>
         @if (w.conflicts.length > 0) {
           <dt>Conflicts</dt>
           <dd class="attempt__warning">{{ plural(w.conflicts.length, 'file') }} with {{ actions.base() }}</dd>

@@ -4,7 +4,7 @@ import { provideRouter } from '@angular/router';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { AppError } from '../../core/wails/app-error';
-import { QueueState, WorktreeInfo, WorktreeList } from '../../core/wails/backend';
+import { QueueState, SmellKind, WorktreeInfo, WorktreeList } from '../../core/wails/backend';
 import {
   agentWorktree,
   attemptGroup,
@@ -17,7 +17,7 @@ import {
   worktree,
   worktreeList,
 } from '../../testing/fake-backend';
-import { attemptDuration, attemptReview, attemptTests, firstLine, statText } from './attempt-text';
+import { attemptDuration, attemptReview, attemptSmells, attemptTests, firstLine, statText } from './attempt-text';
 import { agentNameError, taskError } from './new-agent-dialog';
 import { WorktreesPage } from './worktrees-page';
 
@@ -212,7 +212,7 @@ describe('Best-of-N in de cockpit', () => {
       expect(texts(root, '.group > .pick .worktree__meta')).toContain('Do fix');
     });
 
-    it('vergelijkt de pogingen: commits, diffstat, looptijd, wachtrij, tests, rondes en review', async () => {
+    it('vergelijkt de pogingen: commits, diffstat, looptijd, wachtrij, tests, rondes, review en smells', async () => {
       const { group, worktrees } = attemptGroup('fix', 3, [
         { ahead: 2, stat: { files: 3, added: 40, deleted: 12 }, lastActivity: new Date('2026-11-18T08:45:00Z') },
         { ahead: 1, lastActivity: new Date('2026-11-18T09:05:00Z') },
@@ -220,10 +220,11 @@ describe('Best-of-N in de cockpit', () => {
       ]);
       const test = { command: 'npm test', passed: true, exitCode: 0, timedOut: false, output: '', durationMs: 63_000 };
       const review = { summary: 'Small and focused.', findings: [{ severity: 'warning', file: 'a.ts', line: 1, message: 'x' }] };
+      const smells = [{ kind: SmellKind.SmellSkippedTest, pattern: 'it.skip', file: 'src/a.spec.ts', line: 12, text: "it.skip('parses', () => {" }];
 
       backend.worktrees.mockResolvedValue(listWith([worktree(), ...worktrees], group));
       backend.mergeQueue.mockResolvedValue(mergeQueueList([
-        queueItem('fix-1', { rounds: 2, test, review }),
+        queueItem('fix-1', { rounds: 2, test, review, smells }),
         queueItem('fix-2', { state: QueueState.QueueFailed, rounds: 1, test: { ...test, passed: false, exitCode: 1 } }),
       ], 'npm test'));
 
@@ -234,14 +235,19 @@ describe('Best-of-N in de cockpit', () => {
 
       const [first, second, third] = [...root.querySelectorAll('.attempt')].map((attempt) => texts(attempt, 'dd'));
 
-      expect(first).toEqual(['↑2', '3 files, +40 −12', '45 min', 'Ready to merge', 'Tests passed in 1 min 3 s', '2', '1 warning']);
-      expect(second).toEqual(['↑1', '1 file, +10 −2', '1 h 5 min', 'Failed', 'Tests failed (exit code 1)', '1', 'No review']);
+      expect(first).toEqual(['↑2', '3 files, +40 −12', '45 min', 'Ready to merge', 'Tests passed in 1 min 3 s', '2', '1 warning', '1 skipped test']);
+      expect(second).toEqual(['↑1', '1 file, +10 −2', '1 h 5 min', 'Failed', 'Tests failed (exit code 1)', '1', 'No review', 'None found']);
       expect(third?.[0]).toBe('None yet');
       expect(third?.[1]).toBe('No commits yet');
       expect(third?.[2]).toMatch(/so far$/);
-      expect(third?.slice(3)).toEqual(['Not in the queue', 'Not tested: not in the merge queue', '–', 'No review yet']);
+      expect(third?.slice(3)).toEqual(['Not in the queue', 'Not tested: not in the merge queue', '–', 'No review yet', 'Not checked yet']);
       expect(root.querySelector('.task__text')?.textContent).toBe('Do fix');
       expect(texts(root, '.attempt__note')).toContain('Small and focused.');
+
+      const smell = [...root.querySelectorAll<HTMLElement>('.attempt dd')].find((dd) => dd.textContent?.trim() === '1 skipped test');
+
+      expect(smell?.classList).toContain('attempt__warning');
+      expect(smell?.title).toBe('Skipped test: src/a.spec.ts:12');
     });
 
     it('zet alle pogingen met commits in de wachtrij om ze te testen, zonder te mergen', async () => {
@@ -417,6 +423,9 @@ describe('attempt-text', () => {
     expect(attemptReview(null)).toBe('No review yet');
     expect(attemptReview(queueItem('a'))).toBe('No review');
     expect(attemptReview(queueItem('a', { review: { summary: 'ok', findings: [] } }))).toBe('No findings');
+    expect(attemptSmells(null)).toBe('Not checked yet');
+    expect(attemptSmells(queueItem('a', { state: QueueState.QueueConflict, merge: '' }))).toBe('Not checked yet');
+    expect(attemptSmells(queueItem('a'))).toBe('None found');
   });
 
   it('neemt de eerste regel van een opdracht', () => {

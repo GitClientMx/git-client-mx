@@ -1,6 +1,7 @@
 package git
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"strings"
@@ -56,6 +57,64 @@ func (r *Runner) CommitDiffWith(ctx context.Context, root, hash string, parents 
 	}
 
 	return r.diffOne(ctx, root, args, false)
+}
+
+// MaxTreeDiffBytes is hoeveel diff TreeDiff per aanroep van git hoogstens leest.
+const MaxTreeDiffBytes = 16 << 20
+
+// treeDiffArgBytes is hoe lang de paden van één aanroep van git samen hoogstens zijn: Windows
+// kapt een opdrachtregel af bij 32767 tekens. Tests maken hem kleiner.
+var treeDiffArgBytes = 16 << 10
+
+// TreeDiff geeft de diffs van files tussen de commits from en to, zoals CommitFiles ze gaf. Een
+// hernoeming blijft een hernoeming: het oude en het nieuwe pad gaan samen mee. Verwijderde
+// bestanden laat hij weg, want hun inhoud maakt de uitvoer alleen groot. Veel paden gaan in meer
+// aanroepen; wordt één aanroep groter dan MaxTreeDiffBytes, dan geeft die alleen de bestanden die
+// daarbinnen helemaal passen.
+func (r *Runner) TreeDiff(ctx context.Context, root, from, to string, files []CommitFile) ([]FileDiff, error) {
+	if !ValidHash(from) || !ValidHash(to) {
+		return nil, ErrInvalidRevision
+	}
+
+	var diffs []FileDiff
+	for len(files) > 0 {
+		var paths []string
+		size := 0
+		for len(files) > 0 && (len(paths) == 0 || size+len(files[0].Path)+len(files[0].OrigPath) <= treeDiffArgBytes) {
+			if files[0].Change != ChangeDeleted {
+				paths = append(paths, files[0].Path)
+				if files[0].OrigPath != "" {
+					paths = append(paths, files[0].OrigPath)
+				}
+			}
+			size += len(files[0].Path) + len(files[0].OrigPath)
+			files = files[1:]
+		}
+		if len(paths) == 0 {
+			continue
+		}
+
+		args := append([]string{"diff-tree", "-p", "-r", "--no-commit-id", "--diff-filter=d"}, diffArgs...)
+		args = append(args, "--end-of-options", from, to, "--")
+		out, err := r.Read(ctx, root, append(args, paths...)...)
+		if err != nil {
+			return nil, err
+		}
+		if len(out) > MaxTreeDiffBytes {
+			// Alleen hele bestanden: knip vóór het eerste bestand dat niet meer past.
+			out = out[:MaxTreeDiffBytes]
+			cut := bytes.LastIndex(out, []byte("\ndiff --git "))
+			out = out[:cut+1]
+		}
+
+		parsed, err := ParseDiff(out)
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, parsed...)
+	}
+
+	return diffs, nil
 }
 
 // Parents geeft de ouders van commit hash.

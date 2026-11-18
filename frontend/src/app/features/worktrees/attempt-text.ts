@@ -1,6 +1,6 @@
 import { DiffStat, QueueItem, WorktreeInfo } from '../../core/wails/backend';
 import { plural } from '../../shared/format';
-import { durationText, findingsText, testText } from './merge-queue-text';
+import { durationText, findingsText, smellsText, testText } from './merge-queue-text';
 
 /**
  * Hoe lang een poging liep: van het begin van de groep tot de laatste wijziging in de worktree
@@ -67,6 +67,19 @@ export function attemptReview(item: QueueItem | null): string {
   const findings = findingsText(item.review);
 
   return findings === '' ? 'No findings' : findings;
+}
+
+/**
+ * Wat de wachtrij aan agent-smells in de proef-merge vond, per soort: "1 skipped test". Zonder
+ * proef-merge (niet in de rij, wachtend, of met een conflict) is er nog niets nagekeken.
+ */
+export function attemptSmells(item: QueueItem | null): string {
+
+  if (item === null || item.merge === '') {
+    return 'Not checked yet';
+  }
+
+  return item.smells.length === 0 ? 'None found' : smellsText(item.smells);
 }
 
 /** De eerste regel van een opdracht, voor in de lijst. */

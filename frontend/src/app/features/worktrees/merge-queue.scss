@@ -58,7 +58,8 @@
   }
 
   &__line,
-  &__finding {
+  &__finding,
+  &__smell {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -77,12 +78,41 @@
     }
   }
 
-  &__finding {
+  &__finding,
+  &__smell {
     padding-left: var(--space-3);
   }
 
   &__findings {
     color: var(--color-text-muted);
+  }
+
+  // Een smell: wat het is, waar, het patroon en de regel zelf. Een lange regel wordt ingekort; de
+  // tooltip heeft hem helemaal.
+  &__smell-kind {
+    color: var(--color-warning);
+  }
+
+  &__smell-pattern {
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg-sunken);
+  }
+
+  &__smell-text {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    color: var(--color-text-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  // Marge, geen padding: &__toggle hieronder zet de padding op 0.
+  &__smell-toggle {
+    align-self: flex-start;
+    margin-left: var(--space-3);
+    font-size: var(--font-size-sm);
   }
 
   &__toggle {
