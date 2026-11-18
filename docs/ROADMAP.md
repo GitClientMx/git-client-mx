@@ -24,7 +24,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 16 | Agent-cockpit: worktrees en parallelle agents | Klaar (18 nov. 2026) |
 | 17 | MCP uitbreiden: meer lezen, daarna nieuwe actiegroepen | Fase 1, 2 en 3A klaar (18 nov. 2026); resources open |
 | 18 | Blame met de vraag: waarom een agent een regel schreef | Idee (18 nov. 2026) |
-| 19 | Botsingen tussen agents voorkomen, op ongecommit werk | Idee (18 nov. 2026) |
+| 19 | Botsingen tussen agents voorkomen, op ongecommit werk | Klaar (18 nov. 2026) |
 | 20 | Lokale merge-wachtrij voor agents | Idee (18 nov. 2026) |
 
 ## Sluit aan op waar je vastloopt
@@ -197,12 +197,18 @@ vraag hij die regel schreef. Idee van 18 nov. 2026:
 
 De cockpit ziet een botsing pas als beide agents committen: `merge-tree` werkt op commits (zie
 "Bewust nog niet" bij de cockpit in PLAN.md). Twee agents kunnen zo lang aan hetzelfde bestand
-werken voordat iemand het merkt. Idee van 18 nov. 2026:
-- De watcher volgt al elke worktree. Vergelijk ook het ongecommitte werk van de agents, per bestand.
-- Een MCP-leestool `who_edits` met een pad: welke andere worktrees dat bestand nu veranderd hebben.
-  De `instructions` vragen een agent dat te controleren vóór hij een bestand aanpast.
-- De cockpit toont het live: "one en two veranderen nu allebei `sync.go`".
-- Het kleinste van 18–20: het bouwt op de watcher, `list_worktrees` en `report_status`.
+werken voordat iemand het merkt.
+
+Klaar (18 nov. 2026):
+- `List` vergelijkt per bestand wat elke worktree raakt: ongecommit in de werkmap, en in eigen
+  commits sinds de basis. Botst het en is het aan minstens één kant nog niet gecommit, dan staat
+  het in `editing`; met beide kanten gecommit blijft het aan `merge-tree` (Overlaps).
+- De cockpit toont het in oranje, in de lijst ("Same file as two right now") en met de bestanden in
+  het detailpaneel. Hij kijkt elke 5 seconden opnieuw zolang de weergave open is; een aparte
+  watcher op de werkmappen was niet nodig.
+- De MCP-leestool `who_edits`: een agent geeft zijn worktree en de bestanden die hij wil aanpassen,
+  en hoort wie ze al verandert, met wat die agent meldde. De `instructions` vragen hem dat vooraf.
+- Ook de hoofdwerkmap doet mee: werkt de gebruiker zelf in het bestand, dan ziet de agent dat.
 
 ### 20. Lokale merge-wachtrij
 

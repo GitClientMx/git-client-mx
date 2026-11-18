@@ -363,6 +363,7 @@ export function worktree(overrides: Partial<WorktreeInfo> = {}): WorktreeInfo {
     commitTime: new Date('2026-11-18T09:00:00Z'),
     conflicts: [],
     overlaps: [],
+    editing: [],
     status: null,
     ...overrides,
   };

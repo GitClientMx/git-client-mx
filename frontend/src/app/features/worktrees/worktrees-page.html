@@ -83,6 +83,9 @@
               @for (overlap of worktree.overlaps; track overlap.path) {
                 <span class="worktree__warning">Conflicts with {{ overlap.name }} in {{ plural(overlap.files.length, 'file') }}</span>
               }
+              @for (edit of worktree.editing; track edit.path) {
+                <span class="worktree__editing" [title]="edit.files.join(', ')">{{ editing(edit) }}</span>
+              }
             </button>
           </li>
         }

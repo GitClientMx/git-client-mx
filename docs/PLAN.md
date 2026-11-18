@@ -1130,6 +1130,17 @@ Opgeleverd:
   - Het pad moet in een worktree van een open repository liggen.
   - Er is geen actiegroep en geen bevestiging, want er verandert niets aan git.
   - Het event `worktrees:status` ververst de weergave meteen.
+- **Botsingen voorkomen** (`WorktreeInfo.Editing`, `WhoEdits`, de tool `who_edits`; ROADMAP 19,
+  18 nov. 2026):
+  - Per worktree onthoudt `List` de bestanden die hij raakt: ongecommit in de werkmap (uit de
+    `git status` die er al was) en in eigen commits sinds de basis (`changedFiles`, al gecachet).
+  - Twee worktrees botsen in een bestand als ze het allebei raken en het aan minstens één kant nog
+    niet gecommit is. Zijn beide kanten gecommit, dan beslist `Overlaps` met merge-tree, en die
+    meldt alleen echte conflicten; zo komt niets dubbel in beeld.
+  - Alle worktrees doen mee, ook de hoofdwerkmap: de gebruiker kan zelf in hetzelfde bestand zitten.
+  - `who_edits` werkt zoals `report_status` zonder gekozen repository: de agent geeft zijn worktree,
+    en `Workspace.worktreeOf` zoekt die in de open repositories, met de hoofdwerkmap als root.
+  - Op Windows vergelijkt `who_edits` bestandsnamen zonder op hoofdletters te letten.
 - **Frontend**:
   - Het tabblad Worktrees (Ctrl+5), met de `WorktreeStore`, die elke 5 seconden opnieuw kijkt
     zolang de weergave open is.
@@ -1175,7 +1186,9 @@ Bevindingen:
 Bewust nog niet:
 - De taak voor een nieuwe agent gaat niet mee naar `claude`: Windows Terminal leest `;` als
   scheidingsteken, en een prompt op de commandoregel is te breekbaar. Je typt hem in Claude Code.
-- Ongecommit werk telt niet mee in de conflicten: merge-tree werkt op commits.
+- Ongecommit werk telt niet mee in de conflicten: merge-tree werkt op commits. Wel zie je sinds
+  ROADMAP 19 welke werkmappen nu dezelfde bestanden veranderen (`Editing`), alleen niet of dat
+  echt conflicteert.
 - Overlap tussen agents rekent de app voor hoogstens 8 agent-worktrees uit.
 - Meldingen van agents staan alleen in het geheugen. Een MCP-tool waarmee een agent de andere ziet
   (`list_worktrees`) is er sinds ROADMAP 17, fase 1.

@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -83,9 +84,43 @@ type WorktreeInfo struct {
 	Conflicts []string `json:"conflicts"`
 	// Overlaps zijn de andere agent-branches waarmee deze zou conflicteren, met de bestanden.
 	Overlaps []WorktreeOverlap `json:"overlaps"`
+	// Editing zijn de andere worktrees die nu dezelfde bestanden veranderen, met aan minstens één
+	// kant werk dat nog niet gecommit is. Hebben beide het al gecommit, dan beoordeelt Overlaps het
+	// met merge-tree; tot dan ziet alleen Editing dat ze elkaar in de weg kunnen zitten.
+	Editing []WorktreeOverlap `json:"editing"`
 	// Status is wat de agent zelf meldde (de MCP-tool report_status); nil als hij niets meldde.
 	Status *AgentStatus `json:"status"`
+
+	// uncommitted en committed zijn de bestanden die de worktree raakt: veranderd in de werkmap,
+	// en in eigen commits sinds de basis. Voor Editing en WhoEdits; niet naar buiten.
+	uncommitted []string
+	committed   []string
 }
+
+// FileEditors zegt welke andere worktrees een bestand veranderen (WhoEdits).
+type FileEditors struct {
+	// File is het pad vanaf de root van de worktree, met "/".
+	File    string       `json:"file"`
+	Editors []FileEditor `json:"editors"`
+}
+
+// FileEditor is een andere worktree die een bestand verandert.
+type FileEditor struct {
+	Name   string `json:"name"`
+	Path   string `json:"path"`
+	Branch string `json:"branch"`
+	// Uncommitted: het bestand is in die werkmap veranderd en nog niet gecommit.
+	Uncommitted bool `json:"uncommitted"`
+	// Committed: de branch veranderde het in eigen commits die nog niet in de basis zitten.
+	Committed bool `json:"committed"`
+	// Running: er draait een agent in; de worktree is locked.
+	Running bool `json:"running"`
+	// Status is wat die agent meldde met report_status; nil als hij niets meldde.
+	Status *AgentStatus `json:"status,omitempty"`
+}
+
+// MaxWhoEditsFiles is hoeveel bestanden WhoEdits in één keer bekijkt.
+const MaxWhoEditsFiles = 50
 
 // WorktreeList is wat de cockpit toont.
 type WorktreeList struct {
@@ -235,6 +270,7 @@ func (s *WorktreeService) List(ctx context.Context, root string) (WorktreeList, 
 			Prunable:   wt.Prunable,
 			Conflicts:  []string{},
 			Overlaps:   []WorktreeOverlap{},
+			Editing:    []WorktreeOverlap{},
 		}
 		for _, b := range branches {
 			if !b.Remote && b.Name == wt.Branch && wt.Branch != "" {
@@ -255,6 +291,7 @@ func (s *WorktreeService) List(ctx context.Context, root string) (WorktreeList, 
 	}
 
 	s.addOverlaps(ctx, root, head.Commit, list.Worktrees)
+	addEditing(list.Worktrees)
 
 	if slices.ContainsFunc(list.Worktrees, func(info WorktreeInfo) bool { return info.Agent }) {
 		s.excludeAgentFolder(ctx, root)
@@ -288,6 +325,13 @@ func (s *WorktreeService) readWorkingTree(ctx context.Context, info *WorktreeInf
 		return
 	}
 	info.Changed = len(status.Files)
+	info.uncommitted = make([]string, 0, len(status.Files))
+	for _, f := range status.Files {
+		info.uncommitted = append(info.uncommitted, f.Path)
+		if f.OrigPath != "" {
+			info.uncommitted = append(info.uncommitted, f.OrigPath)
+		}
+	}
 
 	for i, f := range status.Files {
 		if i == maxActivityFiles {
@@ -306,6 +350,12 @@ func (s *WorktreeService) compare(ctx context.Context, root, base string, info *
 		return
 	}
 	info.Ahead, info.Behind = ahead, behind
+
+	if ahead > 0 {
+		if files, ok := s.changedFiles(ctx, root, base, info.Head); ok {
+			info.committed = files
+		}
+	}
 
 	// Alleen als beide kanten iets eigens hebben, kan er een conflict zijn; anders is het een
 	// fast-forward, of valt er niets te mergen.
@@ -349,6 +399,150 @@ func (s *WorktreeService) addOverlaps(ctx context.Context, root, base string, li
 			b.Overlaps = append(b.Overlaps, WorktreeOverlap{Name: a.Name, Path: a.Path, Files: files})
 		}
 	}
+}
+
+// addEditing zet bij elke worktree de andere die nu dezelfde bestanden veranderen (Editing). Alle
+// worktrees doen mee, ook de hoofdwerkmap: werkt de gebruiker zelf in een bestand dat een agent
+// ook verandert, dan is dat net zo goed een botsing in wording.
+func addEditing(list []WorktreeInfo) {
+	for i := range list {
+		for j := i + 1; j < len(list); j++ {
+			a, b := &list[i], &list[j]
+			files := editedByBoth(a, b)
+			if len(files) == 0 {
+				continue
+			}
+			a.Editing = append(a.Editing, WorktreeOverlap{Name: b.Name, Path: b.Path, Files: files})
+			b.Editing = append(b.Editing, WorktreeOverlap{Name: a.Name, Path: a.Path, Files: files})
+		}
+	}
+}
+
+// editedByBoth zijn de bestanden die a en b allebei raken, gesorteerd, waarvan minstens één kant
+// ze nog niet gecommit heeft.
+func editedByBoth(a, b *WorktreeInfo) []string {
+	if len(a.uncommitted) == 0 && len(b.uncommitted) == 0 {
+		return nil
+	}
+
+	uncommittedA, touchedA := fileSets(a)
+	uncommittedB, touchedB := fileSets(b)
+
+	var shared []string
+	for file := range touchedA {
+		if touchedB[file] && (uncommittedA[file] || uncommittedB[file]) {
+			shared = append(shared, file)
+		}
+	}
+	slices.Sort(shared)
+
+	return shared
+}
+
+// fileSets zijn de bestanden van info als verzameling: ongecommit, en alles wat hij raakt.
+func fileSets(info *WorktreeInfo) (uncommitted, touched map[string]bool) {
+	uncommitted = make(map[string]bool, len(info.uncommitted))
+	touched = make(map[string]bool, len(info.uncommitted)+len(info.committed))
+	for _, file := range info.uncommitted {
+		uncommitted[file] = true
+		touched[file] = true
+	}
+	for _, file := range info.committed {
+		touched[file] = true
+	}
+
+	return uncommitted, touched
+}
+
+// WhoEdits zegt per bestand welke andere worktrees het veranderen, gezien vanuit de worktree van
+// een agent: ongecommit in hun werkmap, of in eigen commits die nog niet in de basis zitten. Zo kan
+// een agent uitwijken voordat hij een bestand aanpast waar een andere agent al in werkt.
+//
+// worktree is een absoluut pad in een worktree van een repository die in de app open is, zoals de
+// werkmap van de agent. files zijn paden vanaf de root van die worktree, of absolute paden erin.
+func (s *WorktreeService) WhoEdits(ctx context.Context, worktree string, files []string) ([]FileEditors, error) {
+	if worktree == "" || !filepath.IsAbs(worktree) {
+		return nil, invalidArgument("worktree must be an absolute path")
+	}
+	if len(files) == 0 || len(files) > MaxWhoEditsFiles {
+		return nil, invalidArgument(fmt.Sprintf("give 1 to %d files", MaxWhoEditsFiles))
+	}
+
+	root, own := s.workspace.worktreeOf(ctx, worktree)
+	if root == "" {
+		return nil, invalidArgument("not a worktree of a repository that is open in Git Client MX: " + cutText(worktree, 200))
+	}
+
+	paths := make([]string, len(files))
+	for i, file := range files {
+		path, err := worktreeFile(own, file)
+		if err != nil {
+			return nil, err
+		}
+		paths[i] = path
+	}
+
+	list, err := s.List(ctx, root)
+	if err != nil {
+		return nil, err
+	}
+
+	result := make([]FileEditors, 0, len(paths))
+	for _, path := range paths {
+		entry := FileEditors{File: path, Editors: []FileEditor{}}
+		for _, info := range list.Worktrees {
+			if samePath(info.Path, own) {
+				continue
+			}
+			uncommitted, committed := containsFile(info.uncommitted, path), containsFile(info.committed, path)
+			if !uncommitted && !committed {
+				continue
+			}
+			entry.Editors = append(entry.Editors, FileEditor{
+				Name:        info.Name,
+				Path:        info.Path,
+				Branch:      info.Branch,
+				Uncommitted: uncommitted,
+				Committed:   committed,
+				Running:     info.Locked,
+				Status:      info.Status,
+			})
+		}
+		result = append(result, entry)
+	}
+
+	return result, nil
+}
+
+// worktreeFile zet file om naar een pad vanaf de root van worktree, met "/", zoals git status het
+// geeft. Een absoluut pad moet in die worktree liggen; een relatief pad mag er niet uit gaan.
+func worktreeFile(worktree, file string) (string, error) {
+	file = strings.TrimSpace(file)
+	if filepath.IsAbs(file) {
+		// Rel vergelijkt op Windows zonder op hoofdletters te letten, en houdt die van file.
+		rel, err := filepath.Rel(worktree, file)
+		if err != nil || !insidePath(file, worktree) || samePath(file, worktree) {
+			return "", invalidArgument("not a file in your worktree: " + cutText(file, 200))
+		}
+		file = rel
+	}
+
+	file = filepath.ToSlash(filepath.Clean(filepath.FromSlash(file)))
+	if err := validPath(file); err != nil {
+		return "", err
+	}
+
+	return file, nil
+}
+
+// containsFile zegt of file in files staat. Op Windows zonder op hoofdletters te letten: een agent
+// kan Sync.go schrijven waar git sync.go zegt, en het bestandssysteem ziet dat als hetzelfde.
+func containsFile(files []string, file string) bool {
+	if runtime.GOOS != "windows" {
+		return slices.Contains(files, file)
+	}
+
+	return slices.ContainsFunc(files, func(f string) bool { return strings.EqualFold(f, file) })
 }
 
 // sharedConflicts zijn de bestanden waarin a en b conflicteren én die ze allebei zelf veranderden

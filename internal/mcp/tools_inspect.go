@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"git-client-mx/internal/git"
@@ -25,18 +26,44 @@ func (t *Tools) inspectTools() []tool {
 	var list []tool
 
 	if t.services.Worktrees != nil {
-		list = append(list, tool{
-			Tool: Tool{
-				Name: "list_worktrees",
-				Description: "The worktrees of the open repository, as in the agent cockpit of Git Client MX: per worktree its branch, " +
-					"ahead/behind against the branch the app has open, the number of uncommitted files, the last activity, the files that would " +
-					"conflict when it is merged, the other agent branches it would conflict with, and the status other agents reported with " +
-					"report_status. Use it to see what parallel agents are doing before you touch a shared file.",
-				InputSchema: schema(nil),
-				ReadOnly:    true,
+		list = append(list,
+			tool{
+				Tool: Tool{
+					Name: "list_worktrees",
+					Description: "The worktrees of the open repository, as in the agent cockpit of Git Client MX: per worktree its branch, " +
+						"ahead/behind against the branch the app has open, the number of uncommitted files, the last activity, the files that would " +
+						"conflict when it is merged, the other agent branches it would conflict with, the other worktrees that change the same files " +
+						"right now (editing), and the status other agents reported with report_status. Use it to see what parallel agents are doing.",
+					InputSchema: schema(nil),
+					ReadOnly:    true,
+				},
+				run: t.listWorktrees,
 			},
-			run: t.listWorktrees,
-		})
+			tool{
+				Tool: Tool{
+					Name: "who_edits",
+					Description: "Before you change files, ask which other worktrees already change them: with uncommitted work in their working " +
+						"directory, or in commits on their branch that are not merged yet. Another agent (or the user) working in the same file means a " +
+						"merge conflict later. Pass the absolute path of your own worktree and the files you are about to change. " +
+						"Changes nothing in the repository.",
+					InputSchema: schema(map[string]any{
+						"worktree": stringProperty("Absolute path of the worktree you work in: your working directory"),
+						"paths": map[string]any{
+							"type":        "array",
+							"items":       map[string]any{"type": "string"},
+							"minItems":    1,
+							"maxItems":    services.MaxWhoEditsFiles,
+							"description": "The files you are about to change: relative to the root of your worktree, or absolute paths in it",
+						},
+					}, "worktree", "paths"),
+					ReadOnly: true,
+				},
+				// Zoals report_status: de agent zegt zelf in welke worktree hij zit, en die hoeft niet de
+				// repository te zijn die in de app open staat.
+				noRepository: true,
+				run:          t.whoEdits,
+			},
+		)
 	}
 
 	if t.services.Stashes != nil {
@@ -91,6 +118,77 @@ func (t *Tools) listWorktrees(ctx context.Context, c call) (any, error) {
 	}
 
 	return t.services.Worktrees.List(ctx, c.root)
+}
+
+// whoEdits zegt per bestand wie het nog meer verandert, in gewone zinnen: de agent moet er meteen
+// op kunnen handelen.
+func (t *Tools) whoEdits(ctx context.Context, c call) (any, error) {
+	var in struct {
+		Worktree string   `json:"worktree"`
+		Paths    []string `json:"paths"`
+	}
+	if err := decode(c.args, &in); err != nil {
+		return nil, err
+	}
+
+	files, err := t.services.Worktrees.WhoEdits(ctx, in.Worktree, in.Paths)
+	if err != nil {
+		return nil, err
+	}
+
+	var b strings.Builder
+	busy := false
+	for _, file := range files {
+		if len(file.Editors) == 0 {
+			fmt.Fprintf(&b, "%s: no other worktree changes it.\n", file.File)
+
+			continue
+		}
+
+		busy = true
+		fmt.Fprintf(&b, "%s is also changed in:\n", file.File)
+		for _, editor := range file.Editors {
+			fmt.Fprintf(&b, "- %s: %s\n", editorName(editor), editorDetails(editor))
+		}
+	}
+	if busy {
+		b.WriteString("\nSomeone else is working in these files. Avoid them if you can; otherwise tell the user before you change them, " +
+			"so the merge conflict does not come as a surprise.")
+	}
+
+	return strings.TrimRight(b.String(), "\n"), nil
+}
+
+// editorName is de naam van de worktree, met de branch erbij als die er is.
+func editorName(editor services.FileEditor) string {
+	if editor.Branch == "" {
+		return editor.Name
+	}
+
+	return editor.Name + " (" + editor.Branch + ")"
+}
+
+// editorDetails zegt hoe die worktree het bestand verandert, en wat er in draait.
+func editorDetails(editor services.FileEditor) string {
+	var parts []string
+	if editor.Uncommitted {
+		parts = append(parts, "uncommitted changes")
+	}
+	if editor.Committed {
+		parts = append(parts, "in commits that are not merged yet")
+	}
+	if editor.Running {
+		parts = append(parts, "an agent is running there")
+	}
+	if editor.Status != nil {
+		status := "it reported " + string(editor.Status.State)
+		if editor.Status.Message != "" {
+			status += ": " + strconv.Quote(editor.Status.Message)
+		}
+		parts = append(parts, status)
+	}
+
+	return strings.Join(parts, "; ")
 }
 
 func (t *Tools) listStashes(ctx context.Context, c call) (any, error) {

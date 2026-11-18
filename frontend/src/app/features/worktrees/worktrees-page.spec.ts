@@ -6,7 +6,7 @@ import { TerminalStore } from '../../core/state/terminal-store';
 import { AppError } from '../../core/wails/app-error';
 import { AgentState, ChangeKind } from '../../core/wails/backend';
 import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, worktree, worktreeList } from '../../testing/fake-backend';
-import { divergenceText, timeAgo, worktreeState } from './worktree-text';
+import { divergenceText, editingText, timeAgo, worktreeState } from './worktree-text';
 import { WorktreesPage } from './worktrees-page';
 
 describe('WorktreesPage', () => {
@@ -79,6 +79,36 @@ describe('WorktreesPage', () => {
     expect(texts(one, '.worktree__meta')[0]).toBe('agent/one · ↑2 ↓1 · 3 uncommitted files');
     expect(texts(one, '.worktree__message')).toEqual(['Approve the plan · 4 min ago']);
     expect(texts(one, '.worktree__warning')).toEqual(['Conflicts with main in 1 file', 'Conflicts with two in 2 files']);
+  });
+
+  it('waarschuwt als een andere werkmap nu dezelfde bestanden verandert, nog voor er een conflict is', async () => {
+    backend.worktrees.mockResolvedValue(
+      worktreeList([
+        worktree({ editing: [{ name: 'one', path: 'C:\\one', files: ['a.txt'] }] }),
+        agentWorktree('one', {
+          changed: 1,
+          editing: [
+            { name: 'demo', path: REPOSITORY.root, files: ['a.txt'] },
+            { name: 'two', path: 'C:\\two', files: ['a.txt', 'b.txt'] },
+          ],
+        }),
+        agentWorktree('two'),
+      ]),
+    );
+
+    const root = await render();
+    const one = root.querySelectorAll<HTMLElement>('.pick')[1];
+
+    expect(texts(one, '.worktree__editing')).toEqual(['Same file as demo right now', 'Same 2 files as two right now']);
+    expect(texts(one, '.worktree__warning')).toEqual([]);
+
+    // Het detailpaneel van de gekozen agent noemt de bestanden zelf.
+    await vi.waitFor(() =>
+      expect(texts(root, '.warnings__editing')).toEqual([
+        'demo is changing this file too, and not everything is committed yet: a.txt',
+        'two is changing these files too, and not everything is committed yet: a.txt, b.txt',
+      ]),
+    );
   });
 
   it('toont van de gekozen agent de conflicten, de bestanden en de diff', async () => {
@@ -251,6 +281,11 @@ describe('worktree-text', () => {
     const done = { state: AgentState.AgentDone, message: '', at: new Date() };
 
     expect(worktreeState(agentWorktree('a', { locked: true, status: done }))?.label).toBe('Done');
+  });
+
+  it('schrijft kort welke werkmap nu dezelfde bestanden verandert', () => {
+    expect(editingText({ name: 'one', path: 'C:\\one', files: ['a.txt'] })).toBe('Same file as one right now');
+    expect(editingText({ name: 'two', path: 'C:\\two', files: ['a.txt', 'b.txt', 'c.txt'] })).toBe('Same 3 files as two right now');
   });
 
   it('schrijft hoe ver een worktree voor en achter loopt', () => {

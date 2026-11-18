@@ -52,6 +52,11 @@
   color: var(--color-danger);
   font-size: var(--font-size-sm);
   overflow-wrap: anywhere;
+
+  // Nog geen conflict, wel een op komst: zachter dan de conflicten erboven.
+  &__editing {
+    color: var(--color-warning);
+  }
 }
 
 .body {

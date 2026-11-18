@@ -406,6 +406,69 @@ func TestReportStatus(t *testing.T) {
 	}
 }
 
+func TestWhoEdits(t *testing.T) {
+	r := newRepo(t)
+	x := filepath.Join(r.dir, ".claude", "worktrees", "x")
+	y := filepath.Join(r.dir, ".claude", "worktrees", "y")
+	r.git("worktree", "add", "--quiet", "-b", "agent/x", x)
+	r.git("worktree", "add", "--quiet", "-b", "agent/y", y)
+
+	quoted := func(s string) string {
+		b, err := json.Marshal(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return string(b)
+	}
+
+	// y werkt in a.txt en meldt dat.
+	if err := os.WriteFile(filepath.Join(y, "a.txt"), []byte("y\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.ok("report_status", `{"worktree":`+quoted(y)+`,"state":"working","message":"Bezig met a"}`)
+
+	// x vraagt het vóór hij begint, ook als er in de app geen repository gekozen is. newRepo laat
+	// a.txt ook in de hoofdwerkmap veranderd achter: wat de gebruiker zelf doet, telt net zo goed.
+	r.app.state.Root = ""
+	text := r.ok("who_edits", `{"worktree":`+quoted(x)+`,"paths":["a.txt",`+quoted(filepath.Join(x, "b.txt"))+`]}`)
+	for _, want := range []string{
+		"a.txt is also changed in:\n",
+		"\n- y (agent/y): uncommitted changes; it reported working: \"Bezig met a\"\n",
+		"\n- " + filepath.Base(r.dir) + " (",
+		"b.txt: no other worktree changes it.",
+		"Avoid them if you can",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("who_edits mist %q:\n%s", want, text)
+		}
+	}
+
+	// Alleen vrij: geen advies.
+	if text := r.ok("who_edits", `{"worktree":`+quoted(x)+`,"paths":["b.txt"]}`); text != "b.txt: no other worktree changes it." {
+		t.Errorf("who_edits voor een vrij bestand = %q", text)
+	}
+
+	for name, args := range map[string]string{
+		"relatief":        `{"worktree":"src","paths":["a.txt"]}`,
+		"elders":          `{"worktree":` + quoted(t.TempDir()) + `,"paths":["a.txt"]}`,
+		"buiten":          `{"worktree":` + quoted(x) + `,"paths":["../y/a.txt"]}`,
+		"zonder paden":    `{"worktree":` + quoted(x) + `,"paths":[]}`,
+		"onbekend veld":   `{"worktree":` + quoted(x) + `,"paths":["a.txt"],"branch":"main"}`,
+		"zonder worktree": `{"paths":["a.txt"]}`,
+	} {
+		if text, failed := r.call("who_edits", args); !failed {
+			t.Errorf("%s: who_edits lukte: %s", name, text)
+		}
+	}
+
+	// list_worktrees toont het ook: de hoofdwerkmap en y werken allebei in a.txt.
+	r.app.state.Root = r.dir
+	if list := r.ok("list_worktrees", `{}`); !strings.Contains(list, `"editing":[{"name":"y",`) {
+		t.Errorf("list_worktrees mist dat y ook in a.txt werkt:\n%s", list)
+	}
+}
+
 func TestActionsNeedSettingAndApproval(t *testing.T) {
 	r := newRepo(t)
 

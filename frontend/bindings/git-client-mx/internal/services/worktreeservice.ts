@@ -96,9 +96,25 @@ export function StartAgentInApp(root: string, path: string): $CancellablePromise
     });
 }
 
+/**
+ * WhoEdits zegt per bestand welke andere worktrees het veranderen, gezien vanuit de worktree van
+ * een agent: ongecommit in hun werkmap, of in eigen commits die nog niet in de basis zitten. Zo kan
+ * een agent uitwijken voordat hij een bestand aanpast waar een andere agent al in werkt.
+ * 
+ * worktree is een absoluut pad in een worktree van een repository die in de app open is, zoals de
+ * werkmap van de agent. files zijn paden vanaf de root van die worktree, of absolute paden erin.
+ */
+export function WhoEdits(worktree: string, files: string[]): $CancellablePromise<$models.FileEditors[]> {
+    return $Call.ByID(3661325717, worktree, files).then(($result: any) => {
+        return $$createType6($result);
+    });
+}
+
 // Private type creation functions
 const $$createType0 = $models.FileDiff.createFrom;
 const $$createType1 = $models.CommitFile.createFrom;
 const $$createType2 = $Create.Array($$createType1);
 const $$createType3 = $models.WorktreeList.createFrom;
 const $$createType4 = $models.Terminal.createFrom;
+const $$createType5 = $models.FileEditors.createFrom;
+const $$createType6 = $Create.Array($$createType5);
