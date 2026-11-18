@@ -1,0 +1,198 @@
+import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+
+import { AssistantStore } from '../../core/state/assistant-store';
+import { toAppError } from '../../core/wails/app-error';
+import { Backend, MergeDossier, QueueFinding, QueueItem } from '../../core/wails/backend';
+import { describeError } from '../../core/wails/error-messages';
+import { inputValue, plural } from '../../shared/format';
+import { Icon } from '../../shared/ui/icon';
+import { openDialog } from '../../shared/ui/open-dialog';
+import { findingsText, testText } from './merge-queue-text';
+import { StateDot } from './state-dot';
+import { agentState, timeAgo } from './worktree-text';
+
+/** Wat het paneel nodig heeft: welke worktree, waarin, en hoe er gemerged wordt. */
+export interface MergeDossierContext {
+  root: string;
+  /** De worktree van de agent. */
+  path: string;
+  branch: string;
+  base: string;
+  /** Wat er boven het dossier staat: hoe er gemerged wordt, en waarschuwingen zoals conflicten. */
+  lines: string[];
+  /** Via de merge-wachtrij: het bericht is dan dat van de geteste proef-merge. */
+  queued: boolean;
+}
+
+/**
+ * De keuze uit het paneel. `merge`: mergen met `message`. `retest`: alleen in de wachtrij; die
+ * maakt een nieuwe proef-merge met `message` (leeg: weer het voorstel) en test opnieuw.
+ */
+export interface MergeDossierChoice {
+  action: 'merge' | 'retest';
+  message: string;
+}
+
+/** Waar het bericht in het veld vandaan komt. */
+type MessageSource = 'template' | 'claude' | 'trial' | 'custom';
+
+const SOURCES: Record<MessageSource, string> = {
+  template: 'Made from the dossier.',
+  claude: 'Written by Claude from the dossier.',
+  trial: 'The message of the tested trial merge.',
+  custom: 'Your own message, in the tested trial merge.',
+};
+
+/** "3 commits · 4 files · +40 −3": wat de merge binnenbrengt. */
+export function dossierSummary(dossier: MergeDossier): string {
+
+  const commits = plural(dossier.commits.length + dossier.more, 'commit');
+
+  return `${commits} · ${plural(dossier.files, 'file')} · +${dossier.insertions} −${dossier.deletions}`;
+}
+
+/**
+ * Het merge-dossier van een agent-branch vóór de bevestiging (ROADMAP 24): waarom de agent het
+ * deed (de vragen uit record_intent), wat hij meldde, de uitslag van de wachtrij en de commits. Met
+ * het merge-commitbericht om aan te passen: van Claude als er een API-sleutel is, anders een
+ * sjabloon uit het dossier.
+ *
+ * In de wachtrij zit het bericht in de geteste proef-merge. Een ander bericht is een andere commit,
+ * dus dan kiest de gebruiker opnieuw testen in plaats van mergen: zo landt altijd wat getest is.
+ */
+@Component({
+  selector: 'app-merge-dossier-dialog',
+  imports: [Icon, StateDot],
+  templateUrl: './merge-dossier-dialog.html',
+  styleUrl: './merge-dossier-dialog.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class MergeDossierDialog {
+
+  protected readonly context = inject<MergeDossierContext>(DIALOG_DATA);
+  protected readonly ref = inject<DialogRef<MergeDossierChoice | null>>(DialogRef);
+  private readonly backend = inject(Backend);
+  private readonly assistant = inject(AssistantStore);
+
+  protected readonly summary = dossierSummary;
+  protected readonly agentState = agentState;
+  protected readonly timeAgo = timeAgo;
+  protected readonly testText = testText;
+  protected readonly findingsText = findingsText;
+  protected readonly inputValue = inputValue;
+
+  protected readonly dossier = signal<MergeDossier | null>(null);
+  protected readonly loading = signal(true);
+  protected readonly loadError = signal<string | null>(null);
+  /** Het bericht in het veld. */
+  protected readonly message = signal('');
+  /** Of Claude een bericht schrijft, en waarom dat niet lukte. */
+  protected readonly writing = signal(false);
+  protected readonly writeError = signal<string | null>(null);
+  /** Het bericht zoals het voorgesteld is, of in de proef-merge zit. */
+  private readonly proposed = signal('');
+  private readonly source = signal<MessageSource>('template');
+
+  /** Of de gebruiker het bericht veranderde. */
+  protected readonly edited = computed(() => this.message().trim() !== this.proposed().trim());
+  /** In de wachtrij is een ander bericht een nieuwe proef-merge, met opnieuw de tests. */
+  protected readonly retest = computed(() => this.context.queued && this.edited());
+  /** Zonder dossier in de wachtrij is het bericht onbekend: dan landt de proef-merge zoals hij is. */
+  protected readonly showEditor = computed(() => !this.loading() && (!this.context.queued || this.dossier() !== null));
+  protected readonly canConfirm = computed(() => !this.loading() && (!this.showEditor() || this.message().trim() !== ''));
+  /** Claude om een bericht vragen kan bij een gewone merge; in de wachtrij deed die dat al. */
+  protected readonly canSuggest = computed(() => !this.context.queued && this.dossier() !== null && this.assistant.hasKey());
+  protected readonly sourceText = computed(() => (this.edited() ? 'Edited by you.' : SOURCES[this.source()]));
+  /** In de wachtrij een eigen bericht: terug naar het voorstel kan, met opnieuw de tests. */
+  protected readonly canReset = computed(() => this.context.queued && this.source() === 'custom' && !this.edited());
+
+  constructor() {
+
+    void this.load();
+  }
+
+  /** De zwaarste bevindingen van Claude, hoogstens drie; de rest staat in het getal. */
+  protected findings(item: QueueItem): QueueFinding[] {
+
+    return (item.review?.findings ?? []).filter((finding) => finding.severity !== 'info').slice(0, 3);
+  }
+
+  /** Laat Claude het bericht schrijven. `replace`: ook als de gebruiker het al aanpaste. */
+  protected async suggest(replace: boolean): Promise<void> {
+
+    this.writing.set(true);
+    this.writeError.set(null);
+
+    try {
+      const message = await this.backend.suggestMergeMessage(this.context.root, this.context.path);
+
+      // Wat de gebruiker intussen zelf schreef, gaat voor, tenzij hij er zelf om vroeg.
+      if (replace || !this.edited()) {
+        this.propose(message, 'claude');
+      }
+    } catch (error) {
+      this.writeError.set(describeError(toAppError(error)));
+    } finally {
+      this.writing.set(false);
+    }
+  }
+
+  protected confirm(): void {
+
+    if (this.canConfirm()) {
+      this.ref.close({ action: this.retest() ? 'retest' : 'merge', message: this.message().trim() });
+    }
+  }
+
+  /** Terug naar het voorstel van de app: een nieuwe proef-merge, en opnieuw de tests. */
+  protected reset(): void {
+
+    this.ref.close({ action: 'retest', message: '' });
+  }
+
+  private async load(): Promise<void> {
+
+    try {
+      const dossier = await this.backend.mergeDossier(this.context.root, this.context.path);
+      const trial = dossier.queue !== null && dossier.queue.merge !== '';
+
+      this.dossier.set(dossier);
+      this.propose(dossier.message, trial ? (dossier.customMessage ? 'custom' : 'trial') : 'template');
+    } catch (error) {
+      this.loadError.set(describeError(toAppError(error)));
+
+      // Zonder dossier het bericht van git. In de wachtrij landt de proef-merge met zijn eigen bericht.
+      if (!this.context.queued) {
+        this.propose(`Merge branch '${this.context.branch}'`, 'template');
+      }
+    } finally {
+      this.loading.set(false);
+    }
+
+    if (this.canSuggest()) {
+      await this.suggest(false);
+    }
+  }
+
+  private propose(message: string, source: MessageSource): void {
+
+    this.proposed.set(message);
+    this.message.set(message);
+    this.source.set(source);
+  }
+}
+
+/**
+ * Toont het merge-dossier en vraagt of de branch gemerged mag.
+ *
+ * @returns de keuze, of `null` bij annuleren.
+ */
+export async function confirmMergeDossier(dialog: Dialog, context: MergeDossierContext): Promise<MergeDossierChoice | null> {
+
+  return (await openDialog<MergeDossierChoice | null, MergeDossierContext>(dialog, MergeDossierDialog, {
+    data: context,
+    ariaLabelledBy: 'dossier-title',
+    ariaDescribedBy: 'dossier-lines',
+  })) ?? null;
+}

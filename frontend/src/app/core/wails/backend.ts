@@ -42,6 +42,7 @@ import {
   ConflictService,
   CredentialService,
   DiffArea,
+  DossierService,
   FileDiff,
   GitInfo,
   Head,
@@ -54,6 +55,7 @@ import {
   LineSelection,
   Logins,
   LogPage,
+  MergeDossier,
   MergeQueue as MergeQueueService,
   MergeQueueList,
   OperationService,
@@ -105,6 +107,8 @@ export type {
   ConflictFile,
   ConflictVersion,
   DiffLine,
+  DossierCommit,
+  DossierRequest,
   FileDiff,
   FileStatus,
   GitInfo,
@@ -121,6 +125,7 @@ export type {
   Login,
   Logins,
   LogPage,
+  MergeDossier,
   MergeQueueList,
   OperationState,
   QueueFinding,
@@ -416,6 +421,12 @@ export class Backend {
     return call(() => OperationService.Merge(root, ref, noFF));
   }
 
+  /** Merget een branch in de huidige branch met een merge-commit met dit bericht (Merge into in de cockpit). */
+  mergeWithMessage(root: string, ref: string, message: string): Promise<void> {
+
+    return call(() => OperationService.MergeWithMessage(root, ref, message));
+  }
+
   /** Past een commit toe op de huidige branch. */
   cherryPick(root: string, hash: string): Promise<void> {
 
@@ -642,6 +653,27 @@ export class Backend {
   landMerge(root: string, path: string): Promise<void> {
 
     return call(() => MergeQueueService.Land(root, path));
+  }
+
+  /**
+   * Kiest het merge-commitbericht van de worktree op `path` in de wachtrij; leeg laat de app het
+   * voorstellen. Een ander bericht is een andere proef-merge: de tests draaien dan opnieuw.
+   */
+  setMergeMessage(root: string, path: string, message: string): Promise<void> {
+
+    return call(() => MergeQueueService.SetMessage(root, path, message));
+  }
+
+  /** Het merge-dossier van de worktree op `path`: vragen, meldingen, commits en de uitslag in de wachtrij. */
+  mergeDossier(root: string, path: string): Promise<MergeDossier> {
+
+    return call(() => DossierService.Dossier(root, path));
+  }
+
+  /** Laat Claude het merge-commitbericht schrijven uit het dossier van de worktree op `path`. */
+  suggestMergeMessage(root: string, path: string): Promise<string> {
+
+    return call(() => DossierService.SuggestMessage(root, path));
   }
 
   /** Bewaart het testcommando van de merge-wachtrij voor deze repository; leeg is geen tests. */

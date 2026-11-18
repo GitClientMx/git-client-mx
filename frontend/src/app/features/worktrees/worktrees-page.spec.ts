@@ -9,6 +9,7 @@ import {
   agentWorktree,
   createFakeBackend,
   FakeBackend,
+  mergeDossier,
   mergeQueueList,
   provideFakeBackend,
   queueItem,
@@ -173,7 +174,7 @@ describe('WorktreesPage', () => {
     await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Started Claude Code in login.'));
   });
 
-  it('merget een agent altijd met een merge-commit, na een waarschuwing over conflicten', async () => {
+  it('merget een agent altijd met een merge-commit, na het dossier en een waarschuwing over conflicten', async () => {
     const one = agentWorktree('one', { ahead: 2, behind: 1, conflicts: ['a.txt'] });
 
     backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
@@ -181,11 +182,17 @@ describe('WorktreesPage', () => {
     const root = await render();
 
     button(root, 'Merge into main…')?.click();
-    await vi.waitFor(() => expect(document.querySelector('.confirm .dialog__title')?.textContent).toBe('Merge agent/one into main?'));
-    expect(document.querySelector('.confirm .dialog__message')?.textContent).toContain('Git expects conflicts in a.txt');
-    button(document.querySelector('.confirm') as HTMLElement, 'Merge')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.dossier .dialog__title')?.textContent).toBe('Merge agent/one into main?'));
+    expect(document.querySelector('.dossier .dialog__message')?.textContent).toContain('Git expects conflicts in a.txt');
+    await vi.waitFor(() => expect(document.querySelector('.dossier__question')?.textContent).toBe('Add rate limiting to the login'));
+    expect(backend.mergeDossier).toHaveBeenCalledWith(REPOSITORY.root, one.path);
 
-    await vi.waitFor(() => expect(backend.merge).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', true));
+    // Met een API-sleutel schrijft Claude het bericht uit het dossier; dat gaat mee in de merge-commit.
+    await vi.waitFor(() => expect(backend.suggestMergeMessage).toHaveBeenCalledWith(REPOSITORY.root, one.path));
+    await vi.waitFor(() => expect((document.querySelector('.dossier textarea') as HTMLTextAreaElement).value).toContain('Suggested by Claude.'));
+    button(document.querySelector('.dossier') as HTMLElement, 'Merge')?.click();
+    await vi.waitFor(() => expect(backend.mergeWithMessage).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', expect.stringContaining('Suggested by Claude.')));
+    expect(backend.merge).not.toHaveBeenCalled();
   });
 
   it('haalt een worktree weg met zijn branch; ongecommit werk gaat naar de prullenbak', async () => {
@@ -317,13 +324,40 @@ describe('WorktreesPage', () => {
     button(failed, 'Remove')?.click();
     await vi.waitFor(() => expect(backend.dequeueMerge).toHaveBeenCalledWith(REPOSITORY.root, two.path));
 
-    // Mergen vraagt het eerst, en zet dan de geteste proef-merge in main.
+    // Mergen toont eerst het dossier, en zet dan de geteste proef-merge in main.
     button(ready, 'Merge into main')?.click();
-    await vi.waitFor(() => expect(document.querySelector('.confirm .dialog__title')?.textContent).toBe('Merge agent/one into main?'));
-    expect(document.querySelector('.confirm .dialog__message')?.textContent).toContain('exactly as it was tested');
-    button(document.querySelector('.confirm') as HTMLElement, 'Merge')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.dossier .dialog__title')?.textContent).toBe('Merge agent/one into main?'));
+    expect(document.querySelector('.dossier .dialog__message')?.textContent).toContain('exactly as it was tested');
+    await vi.waitFor(() => expect(document.querySelector('.dossier textarea')).not.toBeNull());
+    button(document.querySelector('.dossier') as HTMLElement, 'Merge')?.click();
     await vi.waitFor(() => expect(backend.landMerge).toHaveBeenCalledWith(REPOSITORY.root, one.path));
     expect(backend.merge).not.toHaveBeenCalled();
+    expect(backend.setMergeMessage).not.toHaveBeenCalled();
+  });
+
+  it('maakt in de wachtrij een nieuwe proef-merge als het bericht verandert, in plaats van te mergen', async () => {
+    const one = agentWorktree('one', { ahead: 1 });
+    const item = queueItem('one');
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
+    backend.mergeQueue.mockResolvedValue(mergeQueueList([item], 'task test'));
+    backend.mergeDossier.mockResolvedValue(mergeDossier('one', { queue: item, message: item.message }));
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(texts(root, '.card__name')).toEqual(['one']));
+    button(root.querySelector('.card') as HTMLElement, 'Merge into main')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.dossier textarea')).not.toBeNull());
+
+    const field = document.querySelector('.dossier textarea') as HTMLTextAreaElement;
+
+    field.value = 'Merge branch \'agent/one\': in my own words';
+    field.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(button(document.querySelector('.dossier') as HTMLElement, 'Retest with this message')).toBeDefined());
+    button(document.querySelector('.dossier') as HTMLElement, 'Retest with this message')?.click();
+
+    await vi.waitFor(() => expect(backend.setMergeMessage).toHaveBeenCalledWith(REPOSITORY.root, item.path, "Merge branch 'agent/one': in my own words"));
+    expect(backend.landMerge).not.toHaveBeenCalled();
   });
 
   it('zet een agent in de merge-wachtrij, en bewaart het testcommando', async () => {

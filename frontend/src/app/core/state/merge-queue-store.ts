@@ -160,6 +160,15 @@ export class MergeQueueStore {
     return this.act((root) => this.backend.landMerge(root, item.path));
   }
 
+  /**
+   * Kiest het merge-commitbericht; leeg laat de app het weer voorstellen. Het bericht zit in de
+   * proef-merge, dus de wachtrij maakt een nieuwe en test opnieuw.
+   */
+  setMessage(item: QueueItem, message: string): Promise<boolean> {
+
+    return this.act((root) => this.backend.setMergeMessage(root, item.path, message));
+  }
+
   /** Bewaart het testcommando; wat al klaarstond, begint opnieuw. */
   setTestCommand(command: string): Promise<boolean> {
 

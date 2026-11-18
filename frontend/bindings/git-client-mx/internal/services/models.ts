@@ -811,6 +811,102 @@ export class DiffLine {
 }
 
 /**
+ * DossierCommit is één commit van de branch.
+ */
+export class DossierCommit {
+    "hash": string;
+    "subject": string;
+    "authorName": string;
+    "authorTime": Date;
+
+    /**
+     * Intent zegt of er een vraag bij de commit staat; die staat in Requests.
+     */
+    "intent": boolean;
+
+    /** Creates a new DossierCommit instance. */
+    constructor($$source: Partial<DossierCommit> = {}) {
+        if (!("hash" in $$source)) {
+            this["hash"] = "";
+        }
+        if (!("subject" in $$source)) {
+            this["subject"] = "";
+        }
+        if (!("authorName" in $$source)) {
+            this["authorName"] = "";
+        }
+        if (!("authorTime" in $$source)) {
+            this["authorTime"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("intent" in $$source)) {
+            this["intent"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DossierCommit instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DossierCommit {
+        const $$createField3_0 = $Create.DateFromTime;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("authorTime" in $$parsedSource) {
+            $$parsedSource["authorTime"] = $$createField3_0($$parsedSource["authorTime"]);
+        }
+        return new DossierCommit($$parsedSource as Partial<DossierCommit>);
+    }
+}
+
+/**
+ * DossierRequest is één vraag aan de agent, met hoe hij het aanpakte, over alle commits heen.
+ */
+export class DossierRequest {
+    "request": string;
+
+    /**
+     * Approaches zijn de uitleg van de aanpak bij deze vraag, elk één keer.
+     */
+    "approaches": string[];
+
+    /**
+     * Commits zijn de hashes van de commits met deze vraag.
+     */
+    "commits": string[];
+
+    /** Creates a new DossierRequest instance. */
+    constructor($$source: Partial<DossierRequest> = {}) {
+        if (!("request" in $$source)) {
+            this["request"] = "";
+        }
+        if (!("approaches" in $$source)) {
+            this["approaches"] = [];
+        }
+        if (!("commits" in $$source)) {
+            this["commits"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DossierRequest instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DossierRequest {
+        const $$createField1_0 = $$createType8;
+        const $$createField2_0 = $$createType8;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("approaches" in $$parsedSource) {
+            $$parsedSource["approaches"] = $$createField1_0($$parsedSource["approaches"]);
+        }
+        if ("commits" in $$parsedSource) {
+            $$parsedSource["commits"] = $$createField2_0($$parsedSource["commits"]);
+        }
+        return new DossierRequest($$parsedSource as Partial<DossierRequest>);
+    }
+}
+
+/**
  * EdgeKind zegt welk deel van een rij een lijn in de graph beslaat.
  */
 export enum EdgeKind {
@@ -1783,6 +1879,149 @@ export class Logins {
 }
 
 /**
+ * MergeDossier is het verhaal van een agent-branch, voor het paneel vóór het mergen.
+ */
+export class MergeDossier {
+    /**
+     * Path is de worktree van de agent; Name de naam van de map.
+     */
+    "path": string;
+    "name": string;
+    "branch": string;
+
+    /**
+     * Base is de branch waarin gemerged wordt: die van de tab. Leeg bij een detached HEAD.
+     */
+    "base": string;
+
+    /**
+     * BaseCommit en Head zijn de commits waartussen het dossier loopt: in de wachtrij die van de
+     * proef-merge, anders de basis en de branch zoals ze nu zijn.
+     */
+    "baseCommit": string;
+    "head": string;
+
+    /**
+     * Commits zijn de eigen commits sinds de basis, de oudste eerst, zonder merges; hoogstens
+     * MaxDossierCommits. More zegt hoeveel er nog meer zijn.
+     */
+    "commits": DossierCommit[];
+    "more": number;
+
+    /**
+     * Requests zijn de vragen uit refs/notes/agents, in de volgorde van de commits, elk één keer.
+     */
+    "requests": DossierRequest[];
+
+    /**
+     * Files, Insertions en Deletions zijn wat de merge binnenbrengt.
+     */
+    "files": number;
+    "insertions": number;
+    "deletions": number;
+
+    /**
+     * Status is de laatste melding van de agent via report_status; nil als hij niets meldde.
+     */
+    "status": AgentStatus | null;
+
+    /**
+     * Queue is de branch in de merge-wachtrij: de proef-merge, de tests en de review. nil als hij
+     * er niet in staat.
+     */
+    "queue": QueueItem | null;
+
+    /**
+     * Message is het merge-commitbericht. Heeft de wachtrij een proef-merge, dan is het diens
+     * bericht: precies wat landt. Anders een sjabloon uit dit dossier, om aan te passen.
+     */
+    "message": string;
+
+    /**
+     * CustomMessage zegt dat de gebruiker het bericht van de proef-merge zelf koos (SetMessage).
+     */
+    "customMessage": boolean;
+
+    /** Creates a new MergeDossier instance. */
+    constructor($$source: Partial<MergeDossier> = {}) {
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("branch" in $$source)) {
+            this["branch"] = "";
+        }
+        if (!("base" in $$source)) {
+            this["base"] = "";
+        }
+        if (!("baseCommit" in $$source)) {
+            this["baseCommit"] = "";
+        }
+        if (!("head" in $$source)) {
+            this["head"] = "";
+        }
+        if (!("commits" in $$source)) {
+            this["commits"] = [];
+        }
+        if (!("more" in $$source)) {
+            this["more"] = 0;
+        }
+        if (!("requests" in $$source)) {
+            this["requests"] = [];
+        }
+        if (!("files" in $$source)) {
+            this["files"] = 0;
+        }
+        if (!("insertions" in $$source)) {
+            this["insertions"] = 0;
+        }
+        if (!("deletions" in $$source)) {
+            this["deletions"] = 0;
+        }
+        if (!("status" in $$source)) {
+            this["status"] = null;
+        }
+        if (!("queue" in $$source)) {
+            this["queue"] = null;
+        }
+        if (!("message" in $$source)) {
+            this["message"] = "";
+        }
+        if (!("customMessage" in $$source)) {
+            this["customMessage"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new MergeDossier instance from a string or object.
+     */
+    static createFrom($$source: any = {}): MergeDossier {
+        const $$createField6_0 = $$createType32;
+        const $$createField8_0 = $$createType34;
+        const $$createField12_0 = $$createType17;
+        const $$createField13_0 = $$createType36;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("commits" in $$parsedSource) {
+            $$parsedSource["commits"] = $$createField6_0($$parsedSource["commits"]);
+        }
+        if ("requests" in $$parsedSource) {
+            $$parsedSource["requests"] = $$createField8_0($$parsedSource["requests"]);
+        }
+        if ("status" in $$parsedSource) {
+            $$parsedSource["status"] = $$createField12_0($$parsedSource["status"]);
+        }
+        if ("queue" in $$parsedSource) {
+            $$parsedSource["queue"] = $$createField13_0($$parsedSource["queue"]);
+        }
+        return new MergeDossier($$parsedSource as Partial<MergeDossier>);
+    }
+}
+
+/**
  * MergeQueueList is de merge-wachtrij van een repository.
  */
 export class MergeQueueList {
@@ -1816,7 +2055,7 @@ export class MergeQueueList {
      * Creates a new MergeQueueList instance from a string or object.
      */
     static createFrom($$source: any = {}): MergeQueueList {
-        const $$createField2_0 = $$createType32;
+        const $$createField2_0 = $$createType37;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("items" in $$parsedSource) {
             $$parsedSource["items"] = $$createField2_0($$parsedSource["items"]);
@@ -2021,6 +2260,12 @@ export class QueueItem {
     "merge": string;
 
     /**
+     * Message is het bericht van de proef-merge: wat Land in de basis zet (zie merge_dossier.go).
+     * Leeg zolang er geen proef-merge is.
+     */
+    "message": string;
+
+    /**
      * Conflicts zijn de bestanden die botsen (QueueConflict).
      */
     "conflicts": string[];
@@ -2064,6 +2309,9 @@ export class QueueItem {
         if (!("merge" in $$source)) {
             this["merge"] = "";
         }
+        if (!("message" in $$source)) {
+            this["message"] = "";
+        }
         if (!("conflicts" in $$source)) {
             this["conflicts"] = [];
         }
@@ -2087,22 +2335,22 @@ export class QueueItem {
      * Creates a new QueueItem instance from a string or object.
      */
     static createFrom($$source: any = {}): QueueItem {
-        const $$createField7_0 = $$createType8;
-        const $$createField8_0 = $$createType34;
-        const $$createField9_0 = $$createType36;
-        const $$createField11_0 = $Create.DateFromTime;
+        const $$createField8_0 = $$createType8;
+        const $$createField9_0 = $$createType39;
+        const $$createField10_0 = $$createType41;
+        const $$createField12_0 = $Create.DateFromTime;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("conflicts" in $$parsedSource) {
-            $$parsedSource["conflicts"] = $$createField7_0($$parsedSource["conflicts"]);
+            $$parsedSource["conflicts"] = $$createField8_0($$parsedSource["conflicts"]);
         }
         if ("test" in $$parsedSource) {
-            $$parsedSource["test"] = $$createField8_0($$parsedSource["test"]);
+            $$parsedSource["test"] = $$createField9_0($$parsedSource["test"]);
         }
         if ("review" in $$parsedSource) {
-            $$parsedSource["review"] = $$createField9_0($$parsedSource["review"]);
+            $$parsedSource["review"] = $$createField10_0($$parsedSource["review"]);
         }
         if ("queuedAt" in $$parsedSource) {
-            $$parsedSource["queuedAt"] = $$createField11_0($$parsedSource["queuedAt"]);
+            $$parsedSource["queuedAt"] = $$createField12_0($$parsedSource["queuedAt"]);
         }
         return new QueueItem($$parsedSource as Partial<QueueItem>);
     }
@@ -2131,7 +2379,7 @@ export class QueueReview {
      * Creates a new QueueReview instance from a string or object.
      */
     static createFrom($$source: any = {}): QueueReview {
-        const $$createField1_0 = $$createType38;
+        const $$createField1_0 = $$createType43;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("findings" in $$parsedSource) {
             $$parsedSource["findings"] = $$createField1_0($$parsedSource["findings"]);
@@ -2355,7 +2603,7 @@ export class Repository {
      * Creates a new Repository instance from a string or object.
      */
     static createFrom($$source: any = {}): Repository {
-        const $$createField2_0 = $$createType39;
+        const $$createField2_0 = $$createType44;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField2_0($$parsedSource["head"]);
@@ -2407,7 +2655,7 @@ export class SSHKeys {
      * Creates a new SSHKeys instance from a string or object.
      */
     static createFrom($$source: any = {}): SSHKeys {
-        const $$createField1_0 = $$createType41;
+        const $$createField1_0 = $$createType46;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("keys" in $$parsedSource) {
             $$parsedSource["keys"] = $$createField1_0($$parsedSource["keys"]);
@@ -2567,9 +2815,9 @@ export class Status {
      * Creates a new Status instance from a string or object.
      */
     static createFrom($$source: any = {}): Status {
-        const $$createField0_0 = $$createType39;
-        const $$createField4_0 = $$createType43;
-        const $$createField5_0 = $$createType44;
+        const $$createField0_0 = $$createType44;
+        const $$createField4_0 = $$createType48;
+        const $$createField5_0 = $$createType49;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField0_0($$parsedSource["head"]);
@@ -3123,8 +3371,8 @@ export class WorktreeInfo {
         const $$createField14_0 = $Create.DateFromTime;
         const $$createField16_0 = $Create.DateFromTime;
         const $$createField17_0 = $$createType8;
-        const $$createField18_0 = $$createType46;
-        const $$createField19_0 = $$createType46;
+        const $$createField18_0 = $$createType51;
+        const $$createField19_0 = $$createType51;
         const $$createField20_0 = $$createType17;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastActivity" in $$parsedSource) {
@@ -3180,7 +3428,7 @@ export class WorktreeList {
      * Creates a new WorktreeList instance from a string or object.
      */
     static createFrom($$source: any = {}): WorktreeList {
-        const $$createField2_0 = $$createType48;
+        const $$createField2_0 = $$createType53;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("worktrees" in $$parsedSource) {
             $$parsedSource["worktrees"] = $$createField2_0($$parsedSource["worktrees"]);
@@ -3296,21 +3544,26 @@ const $$createType27 = LogEntry.createFrom;
 const $$createType28 = $Create.Array($$createType27);
 const $$createType29 = Login.createFrom;
 const $$createType30 = $Create.Array($$createType29);
-const $$createType31 = QueueItem.createFrom;
+const $$createType31 = DossierCommit.createFrom;
 const $$createType32 = $Create.Array($$createType31);
-const $$createType33 = QueueTest.createFrom;
-const $$createType34 = $Create.Nullable($$createType33);
-const $$createType35 = QueueReview.createFrom;
+const $$createType33 = DossierRequest.createFrom;
+const $$createType34 = $Create.Array($$createType33);
+const $$createType35 = QueueItem.createFrom;
 const $$createType36 = $Create.Nullable($$createType35);
-const $$createType37 = QueueFinding.createFrom;
-const $$createType38 = $Create.Array($$createType37);
-const $$createType39 = Head.createFrom;
-const $$createType40 = sshkeys$0.Key.createFrom;
-const $$createType41 = $Create.Array($$createType40);
-const $$createType42 = FileStatus.createFrom;
+const $$createType37 = $Create.Array($$createType35);
+const $$createType38 = QueueTest.createFrom;
+const $$createType39 = $Create.Nullable($$createType38);
+const $$createType40 = QueueReview.createFrom;
+const $$createType41 = $Create.Nullable($$createType40);
+const $$createType42 = QueueFinding.createFrom;
 const $$createType43 = $Create.Array($$createType42);
-const $$createType44 = OperationState.createFrom;
-const $$createType45 = WorktreeOverlap.createFrom;
+const $$createType44 = Head.createFrom;
+const $$createType45 = sshkeys$0.Key.createFrom;
 const $$createType46 = $Create.Array($$createType45);
-const $$createType47 = WorktreeInfo.createFrom;
+const $$createType47 = FileStatus.createFrom;
 const $$createType48 = $Create.Array($$createType47);
+const $$createType49 = OperationState.createFrom;
+const $$createType50 = WorktreeOverlap.createFrom;
+const $$createType51 = $Create.Array($$createType50);
+const $$createType52 = WorktreeInfo.createFrom;
+const $$createType53 = $Create.Array($$createType52);

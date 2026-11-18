@@ -63,6 +63,16 @@ export function Retry(root: string, path: string): $CancellablePromise<void> {
 }
 
 /**
+ * SetMessage kiest het merge-commitbericht van de worktree op path in de wachtrij; leeg laat de app
+ * het weer voorstellen. Het bericht zit in de proef-merge, en een ander bericht is een andere
+ * commit: het item begint dan opnieuw, met een nieuwe proef-merge en opnieuw de tests. Zo landt
+ * altijd precies de commit die getest is.
+ */
+export function SetMessage(root: string, path: string, message: string): $CancellablePromise<void> {
+    return $Call.ByID(513340534, root, path, message);
+}
+
+/**
  * SetTestCommand bewaart het testcommando van de repository in root; leeg betekent geen tests.
  * Het geldt voor alles wat daarna klaargezet wordt; wat al klaarstaat, begint opnieuw.
  */

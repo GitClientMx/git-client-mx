@@ -99,3 +99,9 @@ export function timeAgo(date: Date, now: Date = new Date()): string {
 
   return plural(Math.floor(hours / 24), 'day') + ' ago';
 }
+
+/** Wat een agent zelf meldde (report_status), als label met kleur. */
+export function agentState(state: AgentState): WorktreeState {
+
+  return AGENT_STATES[state] ?? AGENT_STATES[AgentState.$zero];
+}

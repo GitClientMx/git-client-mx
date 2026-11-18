@@ -8,6 +8,7 @@ import * as ChangesService from "./changesservice.js";
 import * as CommitService from "./commitservice.js";
 import * as ConflictService from "./conflictservice.js";
 import * as CredentialService from "./credentialservice.js";
+import * as DossierService from "./dossierservice.js";
 import * as HistoryService from "./historyservice.js";
 import * as IdentityService from "./identityservice.js";
 import * as MergeQueue from "./mergequeue.js";
@@ -29,6 +30,7 @@ export {
     CommitService,
     ConflictService,
     CredentialService,
+    DossierService,
     HistoryService,
     IdentityService,
     MergeQueue,
@@ -63,6 +65,8 @@ export {
     ConflictVersion,
     DiffArea,
     DiffLine,
+    DossierCommit,
+    DossierRequest,
     EdgeKind,
     FileDiff,
     FileEditor,
@@ -85,6 +89,7 @@ export {
     Login,
     LoginProblem,
     Logins,
+    MergeDossier,
     MergeQueueList,
     OperationKind,
     OperationState,
