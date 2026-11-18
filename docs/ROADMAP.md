@@ -27,7 +27,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 19 | Botsingen tussen agents voorkomen, op ongecommit werk | Klaar (18 nov. 2026) |
 | 20 | Lokale merge-wachtrij voor agents | Klaar (18 nov. 2026) |
 | 21 | Agent-smells in de merge-wachtrij | Idee (18 nov. 2026) |
-| 22 | De wachtrij laat de agent zijn fout herstellen | Idee (18 nov. 2026) |
+| 22 | De wachtrij laat de agent zijn fout herstellen | Klaar (18 nov. 2026); vanzelf sturen nog open |
 | 23 | Best-of-N: één taak, meerdere agents | Idee (18 nov. 2026) |
 | 24 | Merge-dossier per agent-branch | Idee (18 nov. 2026) |
 | 25 | Grenzen voor agents per repository | Idee (18 nov. 2026) |
@@ -276,9 +276,33 @@ test, een conflict of een bevinding (ook van 21) komt op de kaart **Send to agen
 - Draait hij elders (eigen terminal, Claude Desktop), dan kopieert de knop de opdracht, en geeft
   een leestool als `get_queue_feedback` hem hetzelfde.
 
-Later een instelling per repository om dit vanzelf te doen, met een maximum aantal pogingen,
-zodat een agent niet eindeloos rondjes draait. Uitzoeken: hoe de app tekst indient in de TUI van
-Claude Code (Enter, bracketed paste voor meerdere regels).
+Klaar (18 nov. 2026):
+- De opdracht (`queue_feedback.go`): het testcommando met de exitcode en het eind van de
+  uitvoer (hoogstens 100 regels en 8 KB, zonder kleurcodes en voortgangsbalken), of de bestanden
+  met een conflict, of de fouten en waarschuwingen van de review (`bestand:regel`). Erachter de
+  vraag het te herstellen zonder tests over te slaan of meldingen te onderdrukken, te committen en
+  `report_status done` te melden. Elke soort bevinding is een functie in `feedbackParts`; de
+  agent-smells van 21 komen er zo bij. Elk item in de rij heeft de opdracht als `feedback`; een
+  test die niet eens kon starten of een git-fout geeft er geen, want dat ligt niet aan de branch.
+- In de app (`TerminalService.submit`): bracketed paste met `\r` als regeleinde, zoals xterm.js
+  plakt, en daarna Enter. Uitgezocht met een echte Claude Code 2.1.327 in de pseudoconsole van de
+  app (zie ONTWIKKELEN.md): dat werkt, ook met 120 regels, en terwijl Claude Code nog werkt komt
+  de opdracht in zijn rij. Maar vraagt Claude Code de gebruiker iets, zoals toestemming voor een
+  tool, dan negeert hij de plak en kiest de Enter de gemarkeerde optie: *Yes*. Daarom stuurt de
+  app de Enter pas als de eerste regel van de plak, met een eigen kenmerk, in de uitvoer
+  verschijnt. Zo niet, dan blijft het bij de plak, gaat de opdracht naar het klembord en toont het
+  paneel die terminal.
+- Elders: de knop kopieert de opdracht, en de MCP-leestool `get_queue_feedback` geeft hem aan de
+  agent voor zijn eigen worktree, of zegt dat zijn branch wacht, getest wordt of geslaagd is. De
+  `instructions` vragen agents er na `report_status done` later naar te kijken.
+
+Nog open: een instelling per repository om de opdracht vanzelf te sturen, met een maximum aantal
+pogingen (standaard 2), zodat een agent niet eindeloos rondjes draait. Dat is meer dan een
+schakelaar: een instelling in `settings` (waar nu drie andere punten aan werken), een teller per
+item, en alleen sturen als de agent sinds de vorige keer weer done meldde. Alleen voor tests en
+conflicten; een review is niet stabiel genoeg om vanzelf op te sturen. Preciezer weten of Claude
+Code aan zijn prompt staat, kan met hooks die de app meegeeft bij *Start in app* (`Stop`,
+`Notification`); de echo is nu het vangnet.
 
 ### 23. Best-of-N: één taak, meerdere agents
 

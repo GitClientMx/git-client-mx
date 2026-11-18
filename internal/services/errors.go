@@ -84,6 +84,8 @@ const (
 	CodeQueueNotReady = "queue_not_ready"
 	// CodeQueueStale: de basis of de branch verschoof sinds de test; de wachtrij test opnieuw.
 	CodeQueueStale = "queue_stale"
+	// CodeNoQueueFeedback: de wachtrij vond (niet meer) iets dat de agent moet herstellen.
+	CodeNoQueueFeedback = "no_queue_feedback"
 )
 
 // Error is een fout zoals de frontend hem krijgt. Wails zet hem als JSON in `cause` van de

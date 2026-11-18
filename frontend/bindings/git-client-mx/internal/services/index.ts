@@ -64,6 +64,7 @@ export {
     DiffArea,
     DiffLine,
     EdgeKind,
+    FeedbackDelivery,
     FileDiff,
     FileEditor,
     FileEditors,

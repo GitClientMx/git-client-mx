@@ -179,7 +179,6 @@ func main() {
 		options.Token = os.Getenv(mcpTokenEnv)
 		options.Clipboard = nil
 	}
-	endpoint := mcp.NewEndpoint(options)
 
 	// De assistent werkt met dezelfde runner, alleen in een repository die open is.
 	helper := assistant.NewService(assistant.ServiceOptions{
@@ -200,6 +199,9 @@ func main() {
 		}
 	}
 	queue := services.NewMergeQueue(workspace, worktrees, statuses, store, runShell, helper, notifier)
+	// Agents lezen via get_queue_feedback wat de wachtrij over hun branch vond.
+	options.Services.Queue = services.NewAgentQueue(queue)
+	endpoint := mcp.NewEndpoint(options)
 
 	// De installer van een update kan de bestanden pas vervangen als de app dicht is.
 	var app *application.App

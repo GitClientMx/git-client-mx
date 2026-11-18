@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 // EventTerminalOutput meldt nieuwe uitvoer van een terminal in de app; de data is een
@@ -92,6 +94,14 @@ type terminal struct {
 	info    Terminal
 	pty     PTY
 	backlog []byte
+	// received is hoeveel bytes uitvoer er in totaal kwamen; de backlog is daar het eind van.
+	received int64
+	// paste: het programma zette bracketed paste aan (ESC[?2004h) en niet weer uit. pasteTail is
+	// het eind van het vorige stuk uitvoer, voor een escapecode die over twee stukken loopt.
+	paste     bool
+	pasteTail []byte
+	// submitting houdt twee opdrachten tegelijk (submit) uit elkaar.
+	submitting sync.Mutex
 	// exited gaat dicht als het programma stopte en zijn laatste uitvoer verstuurd is.
 	exited chan struct{}
 }
@@ -282,12 +292,145 @@ func (s *TerminalService) find(id string) *terminal {
 }
 
 // remember bewaart chunk in de backlog. Die mag tot twee keer maxBacklog groeien voor hij
-// inkort: zo kopieert hij niet bij elk stuk.
+// inkort: zo kopieert hij niet bij elk stuk. Het houdt ook bij of het programma bracketed paste
+// aan heeft.
 func (t *terminal) remember(chunk []byte) {
 	t.backlog = append(t.backlog, chunk...)
 	if len(t.backlog) > 2*maxBacklog {
 		t.backlog = append([]byte(nil), t.backlog[len(t.backlog)-maxBacklog:]...)
 	}
+	t.received += int64(len(chunk))
+
+	// De laatste van aan en uit telt. Het eind van het vorige stuk erbij, voor een code die over
+	// de grens loopt; een code in dat eind telde toen al, en geeft dus hetzelfde.
+	scan := make([]byte, 0, len(t.pasteTail)+len(chunk))
+	scan = append(append(scan, t.pasteTail...), chunk...)
+	on, off := bytes.LastIndex(scan, []byte(pasteModeOn)), bytes.LastIndex(scan, []byte(pasteModeOff))
+	if on >= 0 || off >= 0 {
+		t.paste = on > off
+	}
+	t.pasteTail = bytes.Clone(scan[max(0, len(scan)-len(pasteModeOn)+1):])
+}
+
+// since is de uitvoer sinds er mark bytes binnen waren, voor zover de backlog die nog heeft.
+func (t *terminal) since(mark int64) []byte {
+	n := min(t.received-mark, int64(len(t.backlog)))
+
+	return t.backlog[int64(len(t.backlog))-n:]
+}
+
+// Bracketed paste: een programma dat het aanzet, krijgt geplakte tekst tussen pasteStart en
+// pasteEnd, en weet zo dat een regeleinde erin geen Enter is.
+const (
+	pasteModeOn  = "\x1b[?2004h"
+	pasteModeOff = "\x1b[?2004l"
+	pasteStart   = "\x1b[200~"
+	pasteEnd     = "\x1b[201~"
+)
+
+// echoTimeout is hoe lang submit wacht tot Claude Code de geplakte tekst laat zien. Tests zetten
+// hem korter.
+var echoTimeout = 3 * time.Second
+
+// submit dient text in bij de Claude Code die in de map dir in een terminal van de app draait,
+// zoals de gebruiker hem zou plakken en met Enter versturen. Het geeft die terminal (zonder ID
+// als er geen is) en of de tekst verstuurd is.
+//
+// Hoe, uitgezocht met Claude Code 2.1 in de pseudoconsole van de app (zie ONTWIKKELEN.md):
+//   - Claude Code zet bracketed paste aan; zonder kan een regeleinde in text de rest als losse
+//     opdrachten versturen, dus dan niet.
+//   - De tekst gaat als één plak, met \r als regeleinde, zoals xterm.js plakt. Claude Code toont
+//     hem dan in zijn invoer; werkt hij nog, dan komt de opdracht na zijn beurt aan de beurt.
+//   - Vraagt Claude Code de gebruiker iets, zoals toestemming voor een tool, dan negeert hij de
+//     plak, maar kiest een Enter wel de gemarkeerde optie: meestal Yes. Daarom gaat de Enter pas
+//     als echo in de uitvoer verschijnt (zonder escapecodes en witruimte), binnen echoTimeout.
+//     Zo niet, dan blijft het bij de plak, en moet de gebruiker kijken.
+func (s *TerminalService) submit(dir, text, echo string) (Terminal, bool) {
+	s.mu.Lock()
+	var t *terminal
+	for _, candidate := range s.terminals {
+		if candidate.info.Running && samePath(candidate.info.Path, dir) {
+			t = candidate
+		}
+	}
+	if t == nil {
+		s.mu.Unlock()
+
+		return Terminal{}, false
+	}
+	info, paste := t.info, t.paste
+	s.mu.Unlock()
+
+	if !paste || !t.submitting.TryLock() {
+		return info, false
+	}
+	defer t.submitting.Unlock()
+
+	s.mu.Lock()
+	mark := t.received
+	s.mu.Unlock()
+
+	if _, err := t.pty.Write([]byte(pasteStart + pasteText(text) + pasteEnd)); err != nil {
+		return info, false
+	}
+	if !s.waitForEcho(t, mark, squashTerminalText(echo)) {
+		return info, false
+	}
+	if _, err := t.pty.Write([]byte("\r")); err != nil {
+		return info, false
+	}
+
+	return info, true
+}
+
+// waitForEcho wacht tot want in de uitvoer van t sinds mark staat, of tot echoTimeout voorbij is.
+func (s *TerminalService) waitForEcho(t *terminal, mark int64, want string) bool {
+	deadline := time.Now().Add(echoTimeout)
+	for {
+		s.mu.Lock()
+		output := string(t.since(mark))
+		running := t.info.Running
+		s.mu.Unlock()
+
+		if want != "" && strings.Contains(squashTerminalText(output), want) {
+			return true
+		}
+		if !running || time.Now().After(deadline) {
+			return false
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// pasteText maakt text klaar om te plakken: alleen tekst, regeleinden als \r (zoals een terminal
+// plakt) en geen escapecodes of stuurtekens, zodat niets in text de plak kan beëindigen.
+func pasteText(text string) string {
+	text = strings.ReplaceAll(strings.ToValidUTF8(text, ""), "\r\n", "\n")
+
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r == '\n' || r == '\r':
+			return '\r'
+		case r == '\t':
+			return r
+		case unicode.IsControl(r):
+			return -1
+		default:
+			return r
+		}
+	}, text)
+}
+
+// squashTerminalText is text zonder escapecodes en zonder witruimte: zo vergelijkt submit wat
+// Claude Code toont, ongeacht hoe de terminal het over regels en cellen verdeelt.
+func squashTerminalText(text string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) || unicode.IsControl(r) {
+			return -1
+		}
+
+		return r
+	}, terminalCodes.ReplaceAllString(strings.ToValidUTF8(text, ""), ""))
 }
 
 func removeTerminal(list []*terminal, t *terminal) []*terminal {
