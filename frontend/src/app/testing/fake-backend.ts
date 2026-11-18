@@ -94,6 +94,7 @@ export function queueItem(name: string, overrides: Partial<QueueItem> = {}): Que
     conflicts: [],
     test: null,
     review: null,
+    smells: [],
     error: '',
     queuedAt: new Date('2026-11-18T09:00:00Z'),
     ...overrides,

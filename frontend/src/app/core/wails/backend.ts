@@ -126,6 +126,7 @@ export type {
   QueueFinding,
   QueueItem,
   QueueReview,
+  QueueSmell,
   QueueTest,
   RecentRepository,
   Ref,
@@ -182,6 +183,7 @@ export {
   QueueState,
   RefKind,
   ResetMode,
+  SmellKind,
   SyncOperation,
   UndoKind,
 } from '@bindings/git-client-mx/internal/services';

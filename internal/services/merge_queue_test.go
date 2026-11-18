@@ -228,6 +228,50 @@ func TestMergeQueueReportsConflictsAndFailedTests(t *testing.T) {
 	q.waitFor("klaar na de reparatie", itemState("two", QueueReady))
 }
 
+func TestMergeQueueFindsSmellsInTheTrialMerge(t *testing.T) {
+	q := newQueueEnv(t, nil)
+	ctx := context.Background()
+	q.commit("old_test.go", "package x\n")
+	one, two := q.create("one"), q.create("two")
+
+	// De agent zet een test uit en haalt een testbestand weg.
+	q.commitIn(one, "sync_test.go", "package x\n\nfunc TestSync(t *testing.T) {\n\tt.Skip(\"later\")\n}\n")
+	runIn(t, one, "rm", "--quiet", "old_test.go")
+	runIn(t, one, "commit", "--quiet", "-m", "weg")
+	q.commitIn(two, "c.txt", "c\n")
+	// Wat main intussen zelf deed, is niet van de agent: dat telt niet.
+	q.commit("main_test.go", "package x\n\nfunc TestMain(t *testing.T) { t.Skip() }\n")
+
+	for _, path := range []string{one, two} {
+		if err := q.queue.Enqueue(ctx, q.root, path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list := q.waitFor("klaar met beide", func(l MergeQueueList) bool {
+		return itemState("one", QueueReady)(l) && itemState("two", QueueReady)(l)
+	})
+
+	// Tekenen houden de merge niet tegen: one is gewoon klaar.
+	want := []QueueSmell{
+		{Kind: SmellRemovedTest, File: "old_test.go"},
+		{Kind: SmellSkippedTest, Pattern: "t.Skip", File: "sync_test.go", Line: 4, Text: `t.Skip("later")`},
+	}
+	if got := itemOf(t, list, "one").Smells; !reflect.DeepEqual(got, want) {
+		t.Errorf("one.Smells = %+v", got)
+	}
+	// Zonder tekenen een lege lijst, geen nil: de frontend rekent op een array.
+	if got := itemOf(t, list, "two").Smells; got == nil || len(got) != 0 {
+		t.Errorf("two.Smells = %#v", got)
+	}
+
+	// Opnieuw beginnen gooit de oude tekenen weg.
+	entry := &queueEntry{item: QueueItem{State: QueueReady, Smells: want}}
+	entry.restart()
+	if entry.item.Smells == nil || len(entry.item.Smells) != 0 {
+		t.Errorf("Smells na restart = %#v", entry.item.Smells)
+	}
+}
+
 func TestMergeQueueStartsOverWhenTheBaseMoves(t *testing.T) {
 	q := newQueueEnv(t, nil)
 	ctx := context.Background()
