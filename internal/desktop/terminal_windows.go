@@ -1,11 +1,11 @@
 package desktop
 
 import (
-	"context"
 	"math"
+	"os"
 	"os/exec"
-	"syscall"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -26,24 +26,64 @@ func OpenTerminal(dir string) (Claude, error) {
 		return Claude{}, err
 	}
 
-	// Niet de context van de aanroep: als die afloopt, zou exec Claude Code stoppen. Die hoort te
-	// blijven tot de gebruiker hem zelf sluit.
-	cmd := exec.CommandContext(context.Background(), claude)
-	cmd.Dir = dir
-	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NEW_CONSOLE}
-	if err := cmd.Start(); err != nil {
+	process, err := startConsole(dir, false, claude)
+	if err != nil {
 		return Claude{}, err
 	}
 
-	started, _ := processStart(cmd.Process.Pid) //nolint:errcheck // Zonder starttijd (nul) zet de app geen lock.
+	started, _ := processStart(process.Pid) //nolint:errcheck // Zonder starttijd (nul) zet de app geen lock.
 
 	return Claude{
-		PID:     cmd.Process.Pid,
+		PID:     process.Pid,
 		Started: started,
 		Wait: func() {
-			_ = cmd.Wait() //nolint:errcheck // Hoe Claude Code stopt, maakt niet uit: hij is gestopt.
+			_, _ = process.Wait() //nolint:errcheck // Hoe Claude Code stopt, maakt niet uit: hij is gestopt.
 		},
 	}, nil
+}
+
+// startConsole start path met args in dir, in een nieuwe console, met die console als stdin,
+// stdout en stderr.
+//
+// Niet via exec.Cmd: dat geeft een kind altijd eigen stdin, stdout en stderr mee
+// (STARTF_USESTDHANDLES), en zonder Stdin of Stdout is dat het nulapparaat (NUL). Het kind krijgt
+// dan wel een consolevenster, maar leest en schrijft daar niet in. Claude Code ziet zo geen
+// terminal en stopt meteen; het venster flitst alleen even op. Zonder die vlag krijgt het kind de
+// console die Windows voor hem maakt, zoals bij een dubbelklik in de Verkenner.
+//
+// hidden verbergt de console: voor de test, die geen vensters op het scherm hoort te zetten.
+func startConsole(dir string, hidden bool, path string, args ...string) (*os.Process, error) {
+	app, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return nil, err
+	}
+	commandLine, err := windows.UTF16PtrFromString(windows.ComposeCommandLine(append([]string{path}, args...)))
+	if err != nil {
+		return nil, err
+	}
+	workDir, err := windows.UTF16PtrFromString(dir)
+	if err != nil {
+		return nil, err
+	}
+
+	startup := windows.StartupInfo{Cb: uint32(unsafe.Sizeof(windows.StartupInfo{}))}
+	if hidden {
+		startup.Flags = windows.STARTF_USESHOWWINDOW
+		startup.ShowWindow = windows.SW_HIDE
+	}
+
+	// Geen handles erven (false) en geen eigen omgeving (nil): het kind krijgt die van de app.
+	var info windows.ProcessInformation
+	err = windows.CreateProcess(app, commandLine, nil, nil, false, windows.CREATE_NEW_CONSOLE, nil, workDir, &startup, &info)
+	if err != nil {
+		return nil, &os.PathError{Op: "start", Path: path, Err: err}
+	}
+	defer windows.CloseHandle(info.Thread)  //nolint:errcheck // Niet nodig: alleen het proces telt.
+	defer windows.CloseHandle(info.Process) //nolint:errcheck // os.Process opent een eigen handle.
+
+	// os.Process wacht op het proces en ruimt zijn handle zelf op. Zolang info.Process nog open is,
+	// gaat het pid niet naar een ander proces, ook niet als Claude Code al gestopt is.
+	return os.FindProcess(int(info.ProcessId))
 }
 
 // Running zegt of het proces pid nog loopt en op started begon: dan is het nog dezelfde Claude

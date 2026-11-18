@@ -1102,9 +1102,9 @@ Opgeleverd:
   - Prune, en Claude Code starten.
   - Elk pad moet een worktree zijn die git zelf noemde.
 - **Claude Code starten** (`internal/desktop/terminal_windows.go`):
-  - Het gaat met een eigen console (`CREATE_NEW_CONSOLE`). Windows 11 toont die in de
-    standaardterminal, meestal Windows Terminal. Eerst ging het met `wt.exe -d <map> claude`; zie
-    de bevindingen hieronder.
+  - Het gaat met een eigen console (`CREATE_NEW_CONSOLE`), via `CreateProcess` zelf en niet via
+    `exec.Cmd`. Windows 11 toont die console in de standaardterminal, meestal Windows Terminal.
+    Eerst ging het met `wt.exe -d <map> claude`; zie de bevindingen hieronder.
   - Er gaat niets van de gebruiker op de commandoregel.
   - Dit kan niet in de servermodus.
   - Zolang die Claude Code loopt, locked de app de worktree. De reden van de lock is
@@ -1137,7 +1137,13 @@ Bevindingen:
 - **`git check-ignore` weigert met `GIT_LITERAL_PATHSPECS=1`**, en die zet de runner altijd.
   `ExcludeLocally` leest daarom `.git/info/exclude` zelf.
 - **De context van een aanroep mag niet naar de terminal**: `exec.CommandContext` sluit het proces
-  zodra die context afloopt. `OpenTerminal` gebruikt `context.Background()`.
+  zodra die context afloopt. `OpenTerminal` gebruikt daarom geen context.
+- **`exec.Cmd` met `CREATE_NEW_CONSOLE` geeft Claude Code geen terminal.** Go zet altijd
+  `STARTF_USESTDHANDLES`, met het nulapparaat voor een lege `Stdin` of `Stdout`. Het
+  consolevenster verscheen, maar Claude Code las en schreef `NUL`, zag geen terminal en stopte
+  meteen: het venster flitste alleen even op. `startConsole` roept `CreateProcess` aan zonder die
+  vlag, en `TestStartConsole` kijkt of het kind zijn console als stdin, stdout en stderr heeft
+  (18 nov. 2026).
 - **Bindings via Bash, niet via PowerShell 5.1.** Daar valt de lege `-f ''` van
   `wails3 generate bindings` weg, waarna `-clean=true` als waarde van `-f` geldt.
 - **Claude Code locked een worktree alleen als hij die zelf maakt.** Een `claude` die je in een
