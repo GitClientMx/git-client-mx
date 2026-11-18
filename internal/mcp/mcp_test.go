@@ -98,13 +98,17 @@ func newRepo(t *testing.T) *repo {
 	r.workspace = workspace
 	r.statuses = services.NewAgentStatuses(nil)
 	r.tools = NewTools(r.app, Services{
-		Changes:   services.NewChangesService(workspace, func([]string) error { return nil }),
-		Commits:   services.NewCommitService(workspace),
-		History:   services.NewHistoryService(workspace),
-		Branches:  services.NewBranchService(workspace),
-		Sync:      services.NewSyncService(workspace, nil),
-		Conflicts: services.NewConflictService(workspace, func([]string) error { return nil }),
-		Agents:    services.NewAgentReporter(workspace, r.statuses),
+		Changes:    services.NewChangesService(workspace, func([]string) error { return nil }),
+		Commits:    services.NewCommitService(workspace),
+		History:    services.NewHistoryService(workspace),
+		Branches:   services.NewBranchService(workspace),
+		Sync:       services.NewSyncService(workspace, nil),
+		Conflicts:  services.NewConflictService(workspace, func([]string) error { return nil }),
+		Agents:     services.NewAgentReporter(workspace, r.statuses),
+		Worktrees:  services.NewWorktreeService(workspace, nil, nil, r.statuses),
+		Stashes:    services.NewStashService(workspace),
+		Operations: services.NewOperationService(workspace),
+		Undo:       services.NewUndoService(workspace),
 	})
 
 	return r
@@ -235,6 +239,111 @@ func TestShowTools(t *testing.T) {
 
 	if _, failed := r.call("show_commit", `{"hash":"`+hash+`","path":"nieuw.txt"}`); !failed {
 		t.Error("show_commit with a file outside the commit succeeded")
+	}
+}
+
+func TestInspectTools(t *testing.T) {
+	r := newRepo(t)
+
+	// Blame: a.txt heeft een regel uit de eerste commit, een uit de tweede en een niet gecommitte.
+	blame := r.ok("get_blame", `{"path":"a.txt"}`)
+	for _, want := range []string{"Eerste commit", "Tweede commit", "uncommitted", "  drie", "lines 1-3 of 3"} {
+		if !strings.Contains(blame, want) {
+			t.Errorf("get_blame mist %q:\n%s", want, blame)
+		}
+	}
+	if ranged := r.ok("get_blame", `{"path":"a.txt","from":2,"to":2}`); strings.Contains(ranged, "  een") || !strings.Contains(ranged, "TWEE") || !strings.Contains(ranged, "more line") {
+		t.Errorf("get_blame met bereik:\n%s", ranged)
+	}
+	for name, args := range map[string]string{
+		"buiten bereik":   `{"path":"a.txt","from":10}`,
+		"to voor from":    `{"path":"a.txt","from":3,"to":2}`,
+		"onbekend pad":    `{"path":"bestaat-niet.txt"}`,
+		"onbekend veld":   `{"path":"a.txt","x":1}`,
+		"pad naar buiten": `{"path":"../a.txt"}`,
+	} {
+		if text, failed := r.call("get_blame", args); !failed {
+			t.Errorf("%s: get_blame lukte: %s", name, text)
+		}
+	}
+
+	// Diffstat: get_diff zonder pad.
+	var stat statResult
+	if err := json.Unmarshal([]byte(r.ok("get_diff", `{}`)), &stat); err != nil {
+		t.Fatal(err)
+	}
+	if stat.Area != "unstaged" || len(stat.Files) != 2 || stat.Added != 2 || stat.Deleted != 0 || stat.Files[0].Path != "a.txt" || stat.Files[0].Added != 1 {
+		t.Errorf("diffstat = %+v", stat)
+	}
+	if staged := r.ok("get_diff", `{"staged":true}`); !strings.Contains(staged, `"files":[]`) {
+		t.Errorf("diffstat van staged = %s", staged)
+	}
+	headHash := strings.TrimSpace(r.git("rev-parse", "HEAD"))
+	if inCommit := r.ok("get_diff", `{"commit":"`+headHash+`"}`); !strings.Contains(inCommit, `"path":"a.txt","change":"modified","added":1,"deleted":1`) {
+		t.Errorf("diffstat van een commit = %s", inCommit)
+	}
+	if text, failed := r.call("get_diff", `{"commit":"nietbestaand"}`); !failed {
+		t.Errorf("diffstat van een onbekende commit lukte: %s", text)
+	}
+
+	// Stashes.
+	if empty := r.ok("list_stashes", `{}`); strings.TrimSpace(empty) != "[]" {
+		t.Errorf("list_stashes zonder stashes = %s", empty)
+	}
+	r.git("stash", "push", "--include-untracked", "-m", "Mijn stash")
+
+	var stashes []services.Stash
+	if err := json.Unmarshal([]byte(r.ok("list_stashes", `{}`)), &stashes); err != nil || len(stashes) != 1 {
+		t.Fatalf("list_stashes = %v, %v", stashes, err)
+	}
+	hash := stashes[0].Hash
+
+	files := r.ok("get_stash", `{"hash":"`+hash[:8]+`"}`)
+	if !strings.Contains(files, `"message":"Mijn stash"`) || !strings.Contains(files, `"path":"a.txt"`) || !strings.Contains(files, `"path":"nieuw.txt"`) {
+		t.Errorf("get_stash = %s", files)
+	}
+	if diff := r.ok("get_stash", `{"hash":"`+hash+`","path":"a.txt"}`); !strings.Contains(diff, "+drie") {
+		t.Errorf("get_stash diff =\n%s", diff)
+	}
+	if diff := r.ok("get_stash", `{"hash":"`+hash+`","path":"nieuw.txt"}`); !strings.Contains(diff, "+nieuw") {
+		t.Errorf("get_stash diff van een niet-gevolgd bestand =\n%s", diff)
+	}
+	head := strings.TrimSpace(r.git("rev-parse", "HEAD"))
+	for name, args := range map[string]string{
+		"te kort":       `{"hash":"ab"}`,
+		"geen stash":    `{"hash":"` + head + `"}`,
+		"niet in stash": `{"hash":"` + hash + `","path":"zzz.txt"}`,
+	} {
+		if text, failed := r.call("get_stash", args); !failed {
+			t.Errorf("%s: get_stash lukte: %s", name, text)
+		}
+	}
+
+	// Worktrees, met de status die een agent meldde.
+	worktree := filepath.Join(r.dir, ".claude", "worktrees", "y")
+	r.git("worktree", "add", "--quiet", "-b", "agent/y", worktree)
+	reported, err := json.Marshal(map[string]string{"worktree": worktree, "state": "working", "message": "Bezig met y"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.ok("report_status", string(reported))
+
+	list := r.ok("list_worktrees", `{}`)
+	for _, want := range []string{`"name":"y"`, `"branch":"agent/y"`, `"agent":true`, `"message":"Bezig met y"`} {
+		if !strings.Contains(list, want) {
+			t.Errorf("list_worktrees mist %s:\n%s", want, list)
+		}
+	}
+
+	// Zonder de services zijn de tools er niet; get_blame hoort bij History en is er altijd.
+	bare := NewTools(r.app, Services{History: services.NewHistoryService(r.workspace)})
+	for _, name := range []string{"list_worktrees", "list_stashes", "get_stash"} {
+		if bare.Has(name) {
+			t.Errorf("%s zonder service", name)
+		}
+	}
+	if !bare.Has("get_blame") {
+		t.Error("get_blame ontbreekt")
 	}
 }
 
@@ -467,6 +576,15 @@ func TestEndpointOverHTTP(t *testing.T) {
 	_, body = post(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_status","arguments":{}}}`, map[string]string{"Mcp-Session-Id": session})
 	if !strings.Contains(body, `"isError":false`) || !strings.Contains(body, `\"branch\":\"main\"`) {
 		t.Errorf("tools/call = %s", body)
+	}
+
+	_, body = post(`{"jsonrpc":"2.0","id":4,"method":"prompts/list"}`, map[string]string{"Mcp-Session-Id": session})
+	if !strings.Contains(body, `"name":"review_staged"`) || !strings.Contains(body, `"name":"summarize_agents"`) {
+		t.Errorf("prompts/list = %s", body)
+	}
+	_, body = post(`{"jsonrpc":"2.0","id":5,"method":"prompts/get","params":{"name":"explain_commit","arguments":{"hash":"abcd1234"}}}`, map[string]string{"Mcp-Session-Id": session})
+	if !strings.Contains(body, `"role":"user"`) || !strings.Contains(body, "Explain commit abcd1234") {
+		t.Errorf("prompts/get = %s", body)
 	}
 
 	for name, header := range map[string]map[string]string{

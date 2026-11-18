@@ -30,6 +30,21 @@ export class MCPActions {
      */
     "sync": boolean;
 
+    /**
+     * Stash: wijzigingen opbergen, terugzetten en een stash weggooien.
+     */
+    "stash": boolean;
+
+    /**
+     * History: cherry-pick en revert van één commit.
+     */
+    "history": boolean;
+
+    /**
+     * Undo: een actie uit de lijst van Ongedaan maken terugdraaien.
+     */
+    "undo": boolean;
+
     /** Creates a new MCPActions instance. */
     constructor($$source: Partial<MCPActions> = {}) {
         if (!("stage" in $$source)) {
@@ -43,6 +58,15 @@ export class MCPActions {
         }
         if (!("sync" in $$source)) {
             this["sync"] = false;
+        }
+        if (!("stash" in $$source)) {
+            this["stash"] = false;
+        }
+        if (!("history" in $$source)) {
+            this["history"] = false;
+        }
+        if (!("undo" in $$source)) {
+            this["undo"] = false;
         }
 
         Object.assign(this, $$source);
