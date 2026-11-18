@@ -590,6 +590,12 @@ export class Backend {
     return call(() => WorktreeService.StartAgent(root, path));
   }
 
+  /** Opent in Claude Desktop een nieuwe Claude Code-sessie in de worktree op `path`; de app volgt die sessie niet. */
+  openInClaudeDesktop(root: string, path: string): Promise<void> {
+
+    return call(() => WorktreeService.OpenInClaudeDesktop(root, path));
+  }
+
   /**
    * Roept `handler` aan als een agent zijn status meldt, met het pad van zijn worktree.
    *

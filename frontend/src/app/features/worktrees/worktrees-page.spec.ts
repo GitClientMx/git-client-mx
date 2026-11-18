@@ -168,6 +168,7 @@ describe('WorktreesPage', () => {
     expect(button(root, 'Remove…')?.disabled).toBe(true);
     expect(button(root, 'Remove…')?.title).toBe('An agent is still running in it');
     expect(button(root, 'Start Claude Code')?.disabled).toBe(true);
+    expect(button(root, 'Open in Claude Desktop')?.disabled).toBe(true);
   });
 
   it('meldt het als Claude Code niet te vinden is', async () => {
@@ -178,6 +179,30 @@ describe('WorktreesPage', () => {
 
     button(root, 'Start Claude Code')?.click();
     await vi.waitFor(() => expect(root.querySelector('.banner')?.textContent).toContain('Claude Code was not found'));
+  });
+
+  it('opent een worktree in Claude Desktop, zonder terminal', async () => {
+    const one = agentWorktree('one');
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
+
+    const root = await render();
+
+    button(root, 'Open in Claude Desktop')?.click();
+
+    await vi.waitFor(() => expect(backend.openInClaudeDesktop).toHaveBeenCalledWith(REPOSITORY.root, one.path));
+    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Opened one in Claude Desktop.'));
+    expect(backend.startAgent).not.toHaveBeenCalled();
+  });
+
+  it('meldt het als Claude Desktop niet te vinden is', async () => {
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), agentWorktree('one')]));
+    backend.openInClaudeDesktop.mockRejectedValue(new AppError('claude_desktop_not_found', ''));
+
+    const root = await render();
+
+    button(root, 'Open in Claude Desktop')?.click();
+    await vi.waitFor(() => expect(root.querySelector('.banner')?.textContent).toContain('Claude Desktop was not found'));
   });
 
   it('ruimt worktrees op waarvan de map weg is', async () => {

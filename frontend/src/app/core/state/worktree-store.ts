@@ -357,6 +357,18 @@ export class WorktreeStore {
     return ok;
   }
 
+  /** Opent een Claude Code-sessie in Claude Desktop; die vraagt eerst of de map te vertrouwen is. */
+  async openInClaudeDesktop(worktree: WorktreeInfo): Promise<boolean> {
+
+    const ok = await this.act((root) => this.backend.openInClaudeDesktop(root, worktree.path), false);
+
+    if (ok) {
+      this.noticeState.set(`Opened ${worktree.name} in Claude Desktop. Confirm the folder there to start the session.`);
+    }
+
+    return ok;
+  }
+
   dismissActionError(): void {
 
     this.actionErrorState.set(null);

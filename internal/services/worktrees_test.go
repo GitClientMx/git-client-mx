@@ -60,6 +60,8 @@ type fakeLauncher struct {
 	launched []string
 	err      error
 	running  map[int]chan struct{}
+	// desktop zijn de mappen die OpenDesktop in Claude Desktop opende.
+	desktop []string
 }
 
 func (f *fakeLauncher) Launch(dir string) (LaunchedAgent, error) {
@@ -84,6 +86,18 @@ func (f *fakeLauncher) Running(pid int, started time.Time) bool {
 	_, ok := f.running[pid]
 
 	return ok && started.Equal(fakeStart)
+}
+
+func (f *fakeLauncher) OpenDesktop(dir string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.err != nil {
+		return f.err
+	}
+	f.desktop = append(f.desktop, dir)
+
+	return nil
 }
 
 // stop laat de Claude Code met pid stoppen, alsof de gebruiker de terminal sloot.
@@ -329,6 +343,7 @@ func TestWorktreeServiceRefusesUnknownPaths(t *testing.T) {
 		_, err := w.service.Files(ctx, w.root, path)
 		assertCode(t, err, CodeInvalidArgument)
 		assertCode(t, w.service.StartAgent(ctx, w.root, path), CodeInvalidArgument)
+		assertCode(t, w.service.OpenInClaudeDesktop(ctx, w.root, path), CodeInvalidArgument)
 		assertCode(t, w.service.Remove(ctx, w.root, path, WorktreeRemoval{Force: true}), CodeInvalidArgument)
 	}
 	if len(w.launcher.launched) != 0 || len(w.trashed) != 0 {
@@ -525,6 +540,42 @@ func TestStartAgentLocksTheWorktreeWhileClaudeRuns(t *testing.T) {
 	if err := w.service.Remove(ctx, w.root, one, WorktreeRemoval{}); err != nil {
 		t.Errorf("Remove na afloop: %v", err)
 	}
+}
+
+func TestOpenInClaudeDesktop(t *testing.T) {
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+	one, two := w.create("one"), w.create("two")
+
+	if err := w.service.OpenInClaudeDesktop(ctx, w.root, one); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.launcher.desktop) != 1 || !samePath(w.launcher.desktop[0], one) {
+		t.Errorf("geopend in %v", w.launcher.desktop)
+	}
+	// De sessie is geen proces van de app: geen lock, dus ook geen lock die blijft hangen.
+	if locked, _ := w.lockOf(one); locked {
+		t.Error("een sessie in Claude Desktop hoort geen lock te geven")
+	}
+
+	// Waar al een Claude Code van de app loopt, komt er geen tweede agent bij.
+	if err := w.service.StartAgent(ctx, w.root, two); err != nil {
+		t.Fatal(err)
+	}
+	assertCode(t, w.service.OpenInClaudeDesktop(ctx, w.root, two), CodeWorktreeLocked)
+	w.launcher.stop(1001)
+
+	w.launcher.err = fmt.Errorf("claude:// links: %w", exec.ErrNotFound)
+	assertCode(t, w.service.OpenInClaudeDesktop(ctx, w.root, one), CodeClaudeDesktopNotFound)
+	w.launcher.err = fmt.Errorf("Claude Desktop: %w", errors.ErrUnsupported)
+	assertCode(t, w.service.OpenInClaudeDesktop(ctx, w.root, one), CodeUnsupported)
+	if len(w.launcher.desktop) != 1 {
+		t.Errorf("geopend in %v", w.launcher.desktop)
+	}
+
+	// Zonder desktop, zoals in de servermodus.
+	server := NewWorktreeService(w.workspace, w.trash, nil, w.statuses)
+	assertCode(t, server.OpenInClaudeDesktop(ctx, w.root, one), CodeUnsupported)
 }
 
 func TestListReleasesTheLockOfAClaudeThatStopped(t *testing.T) {

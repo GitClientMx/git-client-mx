@@ -39,6 +39,7 @@ export type ErrorCode =
   | 'worktree_exists'
   | 'invalid_worktree_name'
   | 'claude_not_found'
+  | 'claude_desktop_not_found'
   | 'git_failed'
   | 'unsupported'
   | 'aborted'
@@ -96,6 +97,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'worktree_exists',
   'invalid_worktree_name',
   'claude_not_found',
+  'claude_desktop_not_found',
   'git_failed',
   'unsupported',
   'aborted',

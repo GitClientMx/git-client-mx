@@ -170,6 +170,12 @@ weergave kan het volgende:
   terminal, dan gaat de lock eraf. Stopt Claude Code terwijl de app dicht is, dan ruimt de app de
   lock op bij de volgende start: hij herkent zijn eigen lock aan het pid en de starttijd van het
   proces. Een lock van Claude Code zelf, of een die je zelf zette, laat de app staan.
+- **Open in Claude Desktop**: een nieuwe Claude Code-sessie in de Code-tab van Claude Desktop,
+  met de worktree als werkmap, via de link `claude://code/new?folder=…`. Claude Desktop vraagt
+  eerst of je de map vertrouwt, ook als je dat eerder deed. Die sessie is geen proces van de app:
+  de worktree krijgt geen lock, de cockpit ziet niet of ze loopt, en Remove houdt haar niet tegen.
+  Kent Windows geen app voor `claude://`, dan zegt de app dat Claude Desktop ontbreekt; Claude
+  Desktop registreert die links pas als hij een keer gestart is.
 - **Merge into main…**: altijd met een merge-commit, zodat History laat zien wat van welke agent
   kwam. Bij een conflict ga je naar Changes, zoals bij elke merge.
 - **Remove…**: de worktree weghalen, en desgewenst zijn branch (terug te halen met Undo). Werk dat
