@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { AssistantStore } from '../../core/state/assistant-store';
 import { AppError } from '../../core/wails/app-error';
-import { QueueState } from '../../core/wails/backend';
+import { QueueSmell, QueueState, SmellKind } from '../../core/wails/backend';
 import { assistantStatus, createFakeBackend, FakeBackend, mergeDossier, provideFakeBackend, queueItem, REPOSITORY } from '../../testing/fake-backend';
 import { MergeDossierChoice, MergeDossierContext, confirmMergeDossier, dossierSummary } from './merge-dossier-dialog';
 
@@ -161,6 +161,21 @@ describe('MergeDossierDialog', () => {
 
     button('Merge')?.click();
     await expect(choice).resolves.toEqual({ action: 'merge', message: "Merge branch 'agent/one': tested" });
+  });
+
+  it('noemt de agent-smells van de proef-merge, de eerste tien met waar ze staan', async () => {
+    const skipped: QueueSmell = { kind: SmellKind.SmellSkippedTest, file: 'src/app.spec.ts', line: 0, pattern: 'it.skip', text: "it.skip('x')" };
+    const removed: QueueSmell = { kind: SmellKind.SmellRemovedTest, file: 'a_test.go', line: 0, pattern: '', text: '' };
+    const smells = [...Array.from({ length: 11 }, (_, i) => ({ ...skipped, line: i + 1 })), removed];
+
+    backend.mergeDossier.mockResolvedValue(mergeDossier('one', { queue: queueItem('one', { smells }), message: "Merge branch 'agent/one'" }));
+
+    await open({ queued: true });
+
+    expect(texts('.dossier__line--warning')).toEqual(['Lowered the bar? 11 skipped tests, 1 removed test file']);
+    expect(texts('.dossier__smell:not(.dossier__muted)')).toHaveLength(10);
+    expect(texts('.dossier__smell')[0]).toBe('Skipped testsrc/app.spec.ts:1it.skip');
+    expect(texts('.dossier__smell.dossier__muted')).toEqual(['… and 2 more on the card']);
   });
 
   it('test in de wachtrij opnieuw met een ander bericht, want dat is een andere commit', async () => {

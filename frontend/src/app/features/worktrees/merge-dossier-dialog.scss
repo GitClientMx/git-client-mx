@@ -60,6 +60,27 @@
     color: var(--color-text-muted);
   }
 
+  // Een smell (21): wat het is, waar, en het patroon; zoals op de kaart van de wachtrij.
+  &__smell {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+    padding-left: var(--space-3);
+    font-size: var(--font-size-sm);
+    overflow-wrap: anywhere;
+  }
+
+  &__smell-kind {
+    color: var(--color-warning);
+  }
+
+  &__smell-pattern {
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg-sunken);
+  }
+
   &__commits {
     display: flex;
     flex-direction: column;

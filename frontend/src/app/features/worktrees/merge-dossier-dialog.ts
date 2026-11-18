@@ -8,7 +8,7 @@ import { describeError } from '../../core/wails/error-messages';
 import { inputValue, plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
-import { findingsText, testText } from './merge-queue-text';
+import { findingsText, smellLabel, smellLocation, smellsText, testText } from './merge-queue-text';
 import { StateDot } from './state-dot';
 import { agentState, timeAgo } from './worktree-text';
 
@@ -80,7 +80,12 @@ export class MergeDossierDialog {
   protected readonly timeAgo = timeAgo;
   protected readonly testText = testText;
   protected readonly findingsText = findingsText;
+  protected readonly smellsText = smellsText;
+  protected readonly smellLabel = smellLabel;
+  protected readonly smellLocation = smellLocation;
   protected readonly inputValue = inputValue;
+  /** Zoveel smells staan er per stuk in het dossier; de rest staat op de kaart. */
+  protected readonly shownSmells = 10;
 
   protected readonly dossier = signal<MergeDossier | null>(null);
   protected readonly loading = signal(true);

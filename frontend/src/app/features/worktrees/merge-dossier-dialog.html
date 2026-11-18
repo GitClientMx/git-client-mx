@@ -47,6 +47,26 @@
         } @else {
           <p class="dossier__line dossier__muted">No test command: only the trial merge itself was checked.</p>
         }
+        @if (item.smells.length > 0) {
+          <p
+            class="dossier__line dossier__line--warning"
+            title="Fixed patterns in the trial merge that often mean tests were made green by skipping or silencing them. They do not block the merge."
+          >
+            Lowered the bar? {{ smellsText(item.smells) }}
+          </p>
+          @for (smell of item.smells.slice(0, shownSmells); track $index) {
+            <p class="dossier__smell">
+              <span class="dossier__smell-kind">{{ smellLabel(smell) }}</span>
+              <span class="mono selectable">{{ smellLocation(smell) }}</span>
+              @if (smell.pattern) {
+                <code class="dossier__smell-pattern">{{ smell.pattern }}</code>
+              }
+            </p>
+          }
+          @if (item.smells.length > shownSmells) {
+            <p class="dossier__smell dossier__muted">… and {{ item.smells.length - shownSmells }} more on the card</p>
+          }
+        }
         @if (item.review; as review) {
           <p class="dossier__line">
             <app-icon name="sparkles" [size]="12" />
