@@ -327,7 +327,7 @@ Opgeleverd:
 - Frontend: sync-balk in de zijbalk (Ophalen, Pull ↓n, Push ↑n of Publiceren, voortgang met
   Annuleren, korte uitkomst of fout), branchespagina (lokaal, per remote, tags, filter, acties
   per regel), dialogen voor pull-strategie, invoer en askpass.
-- Tests: 108 Go-tests (twee alleen met een omgevingsvariabele, zie README) en 87 Vitest-tests.
+- Tests: 108 Go-tests (twee alleen met een omgevingsvariabele, zie ONTWIKKELEN.md) en 87 Vitest-tests.
   Doorgeklikt in server-modus met een bare remote, een tweede kloon en een HTTP-servertje dat
   om Basic-authenticatie vraagt: askpass van begin tot eind (de server kreeg precies wat in de
   dialoog stond), pull met keuzedialoog, rebase met conflict, geweigerde push, uitchecken,
@@ -1162,7 +1162,7 @@ commit-signing, auto-update.
 - **End-to-end**: Playwright tegen de server-modus, in `frontend/e2e` (nummer 13 van de
   roadmap). De server krijgt via `GIT_CLIENT_MX_SETTINGS` en `GIT_CONFIG_GLOBAL` eigen
   instellingen en een eigen git-config; elke test maakt zijn eigen repository en opent die via
-  de bewaarde tabs. Zie End-to-end-tests in README.md.
+  de bewaarde tabs. Zie End-to-end-tests in ONTWIKKELEN.md.
 
 ## Nog open
 

@@ -12,7 +12,7 @@ const ci = process.env['CI'] !== undefined;
 
 /**
  * End-to-end-tests met Playwright tegen de app in de servermodus. Bouw eerst de server
- * (`npm run e2e:build`); zie End-to-end-tests in README.md.
+ * (`npm run e2e:build`); zie End-to-end-tests in docs/ONTWIKKELEN.md.
  */
 export default defineConfig({
   testDir: './e2e',

@@ -1,0 +1,456 @@
+// Maakt de screenshots in docs/screenshots voor de README. Het script bouwt een demo-repository
+// (een verzonnen project, tidewatch, met een geschiedenis, branches, een stash en agent-worktrees),
+// start de app in de servermodus met eigen instellingen en git-config en fotografeert de
+// weergaven in Edge of Chromium. Niets van de ontwikkelaar doet mee.
+//
+// Eerst `npm run e2e:build`, dan `npm run screenshots`.
+
+/* eslint-disable max-len -- de demo-inhoud bestaat uit regels code in strings */
+import { execFileSync, spawn } from 'node:child_process';
+import { appendFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { chromium } from '@playwright/test';
+
+import { serverBinary } from '../e2e/server-binary.mjs';
+
+// Een korte, neutrale map: het pad staat in de statusbalk en in de cockpit in beeld.
+const root = process.env.GCMX_SCREENSHOT_ROOT ?? (process.platform === 'win32' ? 'C:\\demo' : join(tmpdir(), 'demo'));
+const output = resolve(import.meta.dirname, '..', '..', 'docs', 'screenshots');
+const port = Number(process.env.GCMX_SCREENSHOT_PORT ?? 9878);
+const demo = join(root, 'tidewatch');
+const conflict = join(root, 'conflict', 'tidewatch');
+const origin = join(root, 'origin.git');
+
+if (!existsSync(serverBinary)) {
+  console.error(`${serverBinary} bestaat niet; bouw de server eerst met \`npm run e2e:build\`.`);
+  process.exit(1);
+}
+
+rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+mkdirSync(output, { recursive: true });
+mkdirSync(root, { recursive: true });
+
+writeFileSync(
+  join(root, 'gitconfig'),
+  '[user]\n\tname = Sam Visser\n\temail = sam@tidewatch.example\n[commit]\n\tgpgsign = false\n[core]\n\tautocrlf = false\n[init]\n\tdefaultBranch = main\n[merge]\n\tconflictstyle = diff3\n',
+);
+
+const baseEnv = { ...process.env, GIT_CONFIG_GLOBAL: join(root, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1' };
+const people = {
+  sam: ['Sam Visser', 'sam@tidewatch.example'],
+  priya: ['Priya Nair', 'priya@tidewatch.example'],
+  jo: ['Jo Bakker', 'jo@tidewatch.example'],
+};
+
+/** Draait git in `cwd`; `who` en `daysAgo` bepalen auteur en datum van een commit. */
+function git(cwd, args, { who = 'sam', daysAgo = 0, hour = 10 } = {}) {
+
+  const [name, email] = people[who];
+  const date = new Date(Date.now() - daysAgo * 86_400_000);
+
+  date.setHours(hour, 15, 0, 0);
+
+  const stamp = date.toISOString();
+
+  return execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    env: { ...baseEnv, GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: email, GIT_AUTHOR_DATE: stamp, GIT_COMMITTER_NAME: name, GIT_COMMITTER_EMAIL: email, GIT_COMMITTER_DATE: stamp },
+  }).trim();
+}
+
+/** Schrijft bestanden (met de mappen ervoor) in `cwd`. */
+function write(cwd, files) {
+
+  for (const [file, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(cwd, file)), { recursive: true });
+    writeFileSync(join(cwd, file), content);
+  }
+}
+
+/** Schrijft de bestanden en commit alles. */
+function commit(cwd, message, files, when) {
+
+  write(cwd, files);
+  git(cwd, ['add', '--all'], when);
+  git(cwd, ['commit', '--quiet', '-m', message], when);
+}
+
+const tides = (extra = '') => `import { Station } from './stations';
+
+const HOUR = 3_600_000;
+
+/** One harmonic constituent of the tide: amplitude in metres, phase in degrees. */
+export interface Constituent {
+  name: string;
+  amplitude: number;
+  phase: number;
+  speed: number;
+}
+
+/** The water level in metres at \`time\`, summed over the harmonic constituents. */
+export function waterLevel(station: Station, time: Date): number {
+
+  const hours = time.getTime() / HOUR;
+  let level = station.meanSeaLevel;
+
+  for (const constituent of station.constituents) {
+    const angle = (constituent.speed * hours - constituent.phase) * (Math.PI / 180);
+
+    level += constituent.amplitude * Math.cos(angle);
+  }
+
+  return level;
+}
+
+/** The next high or low tide after \`from\`, to the minute. */
+export function nextExtreme(station: Station, from: Date): { time: Date; level: number; kind: 'high' | 'low' } {
+
+  let previous = waterLevel(station, from);
+  let rising = waterLevel(station, new Date(from.getTime() + 60_000)) > previous;
+
+  for (let minutes = 1; minutes < 24 * 60; minutes++) {
+    const time = new Date(from.getTime() + minutes * 60_000);
+    const level = waterLevel(station, time);
+
+    if ((level > previous) !== rising) {
+      return { time, level: previous, kind: rising ? 'high' : 'low' };
+    }
+
+    previous = level;
+    rising = level > previous;
+  }
+
+  throw new Error('No high or low tide within a day');
+}
+${extra}`;
+
+/** tides.ts met de UTC-opmerking en de oplossing voor een vlakke curve. */
+const tidesFixed = () => tides('\n// All times are UTC.\n').replace('(level > previous) !== rising', '(level > previous) !== rising && level !== previous');
+
+/** En met het afronden op centimeters. */
+const tidesRounded = () => tidesFixed().replace('return level;', 'return Math.round(level * 100) / 100;');
+
+const server = (variant = 'base') => `import { createServer } from 'node:http';
+
+import { nextExtreme, waterLevel } from '../tides';
+import { findStation } from '../stations';
+${variant === 'limit' ? "import { RateLimiter } from './rate-limit';\n" : ''}
+const PORT = Number(process.env.PORT ?? 3000);
+${variant === 'limit' ? 'const limiter = new RateLimiter({ perMinute: 60 });\n' : ''}
+/** The HTTP API: /tides/<station> returns the water level now and the next high or low tide. */
+export const api = createServer((request, response) => {
+
+  const url = new URL(request.url ?? '/', \`http://\${request.headers.host}\`);
+  const [, resource, id] = url.pathname.split('/');
+${variant === 'limit' ? '\n  if (!limiter.allow(request.socket.remoteAddress ?? "unknown")) {\n    response.writeHead(429, { "Retry-After": "60" });\n    response.end();\n\n    return;\n  }\n' : ''}
+  if (resource !== 'tides' || id === undefined) {
+    response.writeHead(404).end();
+
+    return;
+  }
+
+  const station = findStation(id);
+
+  if (station === undefined) {
+    response.writeHead(404).end(${variant === 'first' ? '' : "JSON.stringify({ error: 'Unknown station' })"});
+
+    return;
+  }
+
+  const now = new Date();
+
+  response.setHeader('Content-Type', 'application/json');
+  response.end(JSON.stringify({ station: station.name, level: waterLevel(station, now)${variant === 'first' || variant === 'message' ? '' : ', next: nextExtreme(station, now)'} }));
+});
+
+api.listen(PORT);
+`;
+
+const stations = (extra = '') => `import { Constituent } from './tides';
+
+export interface Station {
+  id: string;
+  name: string;
+  meanSeaLevel: number;
+  constituents: Constituent[];
+}
+
+export const STATIONS: Station[] = [
+  { id: 'scheveningen', name: 'Scheveningen', meanSeaLevel: 0.05, constituents: [{ name: 'M2', amplitude: 0.78, phase: 112, speed: 28.984 }, { name: 'S2', amplitude: 0.21, phase: 148, speed: 30 }] },
+  { id: 'vlissingen', name: 'Vlissingen', meanSeaLevel: 0.02, constituents: [{ name: 'M2', amplitude: 1.74, phase: 85, speed: 28.984 }, { name: 'S2', amplitude: 0.52, phase: 120, speed: 30 }] },
+  { id: 'delfzijl', name: 'Delfzijl', meanSeaLevel: 0.11, constituents: [{ name: 'M2', amplitude: 1.2, phase: 190, speed: 28.984 }, { name: 'S2', amplitude: 0.33, phase: 233, speed: 30 }] },
+];
+
+export function findStation(id: string): Station | undefined {
+
+  return STATIONS.find((station) => station.id === id);
+}
+${extra}`;
+
+const readme = (extra = '') => `# tidewatch
+
+A tiny tide-table service. Ask for a station, get the water level and the next high or low tide.
+
+\`\`\`
+GET /tides/scheveningen
+\`\`\`
+${extra}`;
+
+const cache = (ttl = 60) => `/** A small cache where every entry expires. */
+export class Cache<T> {
+
+  private readonly items = new Map<string, { value: T; expires: number }>();
+
+  constructor(private readonly ttlSeconds = ${ttl}) {}
+
+  get(key: string): T | undefined {
+
+    const item = this.items.get(key);
+
+    if (item === undefined || item.expires < Date.now()) {
+      this.items.delete(key);
+
+      return undefined;
+    }
+
+    return item.value;
+  }
+
+  set(key: string, value: T): void {
+
+    this.items.set(key, { value, expires: Date.now() + this.ttlSeconds * 1000 });
+  }
+}
+`;
+
+const rateLimit = `/** Counts how often each client calls the API, and refuses above the limit. */
+export class RateLimiter {
+
+  private readonly hits = new Map<string, number[]>();
+
+  constructor(private readonly options: { perMinute: number }) {}
+
+  allow(client: string): boolean {
+
+    const now = Date.now();
+    const recent = (this.hits.get(client) ?? []).filter((time) => now - time < 60_000);
+
+    if (recent.length >= this.options.perMinute) {
+      return false;
+    }
+
+    this.hits.set(client, [...recent, now]);
+
+    return true;
+  }
+}
+`;
+
+/** De geschiedenis van tidewatch, vijf weken lang, met feature-branches en merges. */
+function buildHistory() {
+
+  mkdirSync(demo, { recursive: true });
+  git(demo, ['init', '--quiet']);
+
+  commit(demo, 'Set up the project', { 'README.md': readme(), 'package.json': '{\n  "name": "tidewatch",\n  "version": "0.1.0",\n  "type": "module"\n}\n' }, { who: 'sam', daysAgo: 35 });
+  commit(demo, 'Add the tide calculation', { 'src/tides.ts': tides(), 'src/stations.ts': stations() }, { who: 'sam', daysAgo: 33 });
+  commit(demo, 'Add harmonic constituents for three Dutch stations', { 'src/stations.ts': stations('\nexport const COUNT = STATIONS.length;\n') }, { who: 'priya', daysAgo: 31 });
+
+  git(demo, ['switch', '--quiet', '-c', 'feature/cache']);
+  commit(demo, 'Add an in-memory cache', { 'src/cache.ts': cache(30) }, { who: 'priya', daysAgo: 29 });
+  commit(demo, 'Let cache entries expire after a minute', { 'src/cache.ts': cache(60) }, { who: 'priya', daysAgo: 28, hour: 15 });
+
+  git(demo, ['switch', '--quiet', 'main']);
+  commit(demo, 'Add the /tides endpoint', { 'src/api/server.ts': server('first') }, { who: 'sam', daysAgo: 27 });
+  git(demo, ['merge', '--quiet', '--no-ff', 'feature/cache', '-m', 'Merge branch feature/cache'], { who: 'sam', daysAgo: 26 });
+  git(demo, ['tag', '-a', 'v0.1.0', '-m', 'First release'], { who: 'sam', daysAgo: 26 });
+
+  git(demo, ['switch', '--quiet', '-c', 'fix/timezone']);
+  commit(demo, 'Use UTC internally', { 'src/tides.ts': tides('\n// All times are UTC.\n') }, { who: 'jo', daysAgo: 22 });
+  commit(demo, 'Convert to local time only when formatting', { 'src/format.ts': 'export function localTime(time: Date): string {\n\n  return time.toLocaleTimeString(\'nl-NL\', { hour: \'2-digit\', minute: \'2-digit\' });\n}\n' }, { who: 'jo', daysAgo: 21, hour: 16 });
+
+  git(demo, ['switch', '--quiet', 'main']);
+  commit(demo, 'Return 404 with a message for unknown stations', { 'src/api/server.ts': server('message') }, { who: 'sam', daysAgo: 20 });
+  git(demo, ['merge', '--quiet', '--no-ff', 'fix/timezone', '-m', 'Merge branch fix/timezone'], { who: 'sam', daysAgo: 19 });
+  commit(demo, 'Document the API', { 'README.md': readme('\nReturns `station`, `level` (metres) and `next` (the next high or low tide).\n') }, { who: 'priya', daysAgo: 14 });
+  git(demo, ['tag', '-a', 'v0.2.0', '-m', 'Time zones and a cache'], { who: 'sam', daysAgo: 13 });
+  git(demo, ['branch', 'release/0.2']);
+
+  git(demo, ['switch', '--quiet', '-c', 'feature/station-search']);
+  commit(demo, 'Search stations by name', { 'src/stations.ts': stations('\nexport const search = (text: string) => STATIONS.filter((s) => s.name.toLowerCase().includes(text.toLowerCase()));\n') }, { who: 'priya', daysAgo: 9 });
+  git(demo, ['switch', '--quiet', 'main']);
+  commit(demo, 'Show the next tide in the response', { 'src/api/server.ts': server() }, { who: 'sam', daysAgo: 8 });
+  commit(demo, 'Fix the low tide detection on a flat curve', { 'src/tides.ts': tidesFixed() }, { who: 'jo', daysAgo: 6 });
+}
+
+/** Twee agents in .claude/worktrees, zoals Claude Code ze maakt. */
+function buildAgents() {
+
+  const limit = join(demo, '.claude', 'worktrees', 'rate-limit');
+  const docs = join(demo, '.claude', 'worktrees', 'api-docs');
+
+  // Zoals de app doet, anders neemt `git add --all` de mappen van de agents mee.
+  appendFileSync(join(demo, '.git', 'info', 'exclude'), '/.claude/worktrees/\n');
+  git(demo, ['worktree', 'add', '--quiet', '-b', 'agent/rate-limit', limit]);
+  git(demo, ['worktree', 'add', '--quiet', '-b', 'agent/api-docs', docs]);
+
+  commit(limit, 'Add a rate limiter', { 'src/api/rate-limit.ts': rateLimit }, { who: 'sam', daysAgo: 1 });
+  commit(limit, 'Reject clients over the limit with a 429', { 'src/api/server.ts': server('limit') }, { who: 'sam', daysAgo: 1, hour: 14 });
+  commit(docs, 'Describe the response format and the error codes', { 'README.md': readme('\n## Responses\n\n| Status | Meaning |\n|---|---|\n| 200 | The station and its tide |\n| 404 | Unknown station |\n'), 'src/api/server.ts': server().replace("'Unknown station'", "'Unknown station, try /tides/scheveningen'") }, { who: 'sam', daysAgo: 0, hour: 9 });
+  write(limit, { 'src/api/rate-limit.test.ts': '// TODO\n' });
+  // Claude Code locked een worktree zolang de agent erin werkt; daaraan ziet de cockpit "Running".
+  git(demo, ['worktree', 'lock', limit]);
+}
+
+/** Wat er op main nog niet gecommit is, en een stash. */
+function buildWork() {
+
+  write(demo, { 'src/stations.ts': stations('\nexport const favourites = new Set<string>();\n') });
+  git(demo, ['stash', 'push', '--quiet', '-m', 'WIP: station favourites']);
+
+  git(demo, ['remote', 'add', 'origin', origin]);
+  git(demo, ['push', '--quiet', '--all', 'origin']);
+  git(demo, ['push', '--quiet', '--tags', 'origin']);
+
+  for (const branch of git(demo, ['for-each-ref', '--format=%(refname:short)', 'refs/heads']).split('\n')) {
+    git(demo, ['branch', '--quiet', `--set-upstream-to=origin/${branch}`, branch]);
+  }
+
+  commit(demo, 'Round water levels to centimetres', { 'src/tides.ts': tidesRounded() }, { who: 'sam', daysAgo: 1 });
+  commit(demo, 'Cache the response per station', { 'src/api/server.ts': server().replace("import { findStation } from '../stations';", "import { Cache } from '../cache';\nimport { findStation } from '../stations';\n\nconst cache = new Cache<string>(60);") }, { who: 'sam', daysAgo: 0, hour: 8 });
+
+  // Staged: the cache in the API. Not staged: the tide code, the README and a new file.
+  write(demo, {
+    'src/api/server.ts': server()
+      .replace("import { findStation } from '../stations';", "import { Cache } from '../cache';\nimport { findStation } from '../stations';\nimport { localTime } from '../format';\n\nconst cache = new Cache<string>(60);")
+      .replace('const now = new Date();', 'const now = new Date();\n  const cached = cache.get(station.id);\n\n  if (cached !== undefined) {\n    response.end(cached);\n\n    return;\n  }'),
+    'src/cache.ts': cache(120),
+  });
+  git(demo, ['add', 'src/api/server.ts', 'src/cache.ts']);
+
+  write(demo, {
+    'src/tides.ts': tidesRounded()
+      .replace('const HOUR = 3_600_000;', 'const HOUR = 3_600_000;\nconst MINUTE = 60_000;')
+      .replace('new Date(from.getTime() + 60_000)', 'new Date(from.getTime() + MINUTE)')
+      .replace('minutes * 60_000', 'minutes * MINUTE')
+      .replace("throw new Error('No high or low tide within a day');", "throw new Error('No high or low tide within a day of ' + from.toISOString());"),
+    'README.md': readme('\nReturns `station`, `level` (metres) and `next` (the next high or low tide).\n\n## Running\n\n```\nnpm start\n```\n'),
+    'src/api/health.ts': 'export const health = () => ({ status: \'ok\', uptime: process.uptime() });\n',
+  });
+}
+
+/** Een tweede kopie met een merge die op een conflict stukloopt, voor de merge-editor. */
+function buildConflict() {
+
+  mkdirSync(dirname(conflict), { recursive: true });
+  git(dirname(conflict), ['clone', '--quiet', origin, 'tidewatch']);
+  git(conflict, ['switch', '--quiet', 'main']);
+
+  // Op main veranderde dezelfde regels anders dan de agent api-docs.
+  commit(conflict, 'Say which stations exist when one is unknown', {
+    'README.md': readme('\n## Errors\n\nAn unknown station gives a 404 with a JSON body.\n'),
+    'src/api/server.ts': server().replace("'Unknown station'", "'No such station: ' + id"),
+  }, { who: 'priya', daysAgo: 0, hour: 11 });
+
+  try {
+    git(conflict, ['merge', '--no-edit', 'origin/agent/api-docs']);
+  } catch {
+    // Het conflict is precies de bedoeling.
+  }
+}
+
+buildHistory();
+buildAgents();
+mkdirSync(origin, { recursive: true });
+git(origin, ['init', '--quiet', '--bare']);
+buildWork();
+
+buildConflict();
+
+const env = { ...baseEnv, GIT_CLIENT_MX_SETTINGS: join(root, 'settings.json'), WAILS_SERVER_PORT: String(port) };
+
+writeFileSync(join(root, 'settings.json'), JSON.stringify({ recent: [{ path: demo, name: 'tidewatch', openedAt: new Date().toISOString() }] }, null, 2));
+
+const app = spawn(serverBinary, [], { env, stdio: 'ignore' });
+const browser = await chromium.launch({ channel: process.env.GCMX_E2E_CHANNEL ?? (process.platform === 'win32' ? 'msedge' : undefined) });
+
+/** Opent `repository` in een nieuwe pagina, zoals de app de tabs na een herstart terugzet. */
+async function open(repository, { theme = 'light', width = 1400, height = 860 } = {}) {
+
+  const context = await browser.newContext({ viewport: { width, height }, locale: 'en-US', colorScheme: theme });
+  const page = await context.newPage();
+  const url = `http://localhost:${port}/`;
+
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await page.goto(url);
+      break;
+    } catch (error) {
+      if (attempt > 40) {
+        throw error;
+      }
+
+      await sleep(500);
+    }
+  }
+
+  await page.evaluate(([path, value]) => {
+    globalThis.localStorage.setItem('open-repositories', JSON.stringify({ roots: [path], active: path }));
+    globalThis.localStorage.setItem('theme', value);
+  }, [repository, theme]);
+  await page.reload();
+  await page.getByRole('navigation', { name: 'Views' }).waitFor();
+
+  return page;
+}
+
+/** Wacht tot de weergave klaar is met laden en neemt de screenshot. */
+async function shot(page, name) {
+
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: join(output, `${name}.png`) });
+  console.log(`docs/screenshots/${name}.png`);
+}
+
+try {
+  // Changes: de boom met gestagede en niet-gestagede bestanden, en een diff.
+  let page = await open(demo);
+
+  await page.getByRole('link', { name: 'Changes' }).click();
+  await page.locator('[data-path="src/tides.ts"]').first().click();
+  await shot(page, 'changes');
+
+  await page.keyboard.press('Control+k');
+  await shot(page, 'palette');
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('link', { name: 'History' }).click();
+  await page.getByRole('option').nth(3).click().catch(() => undefined);
+  await shot(page, 'history');
+
+  await page.getByRole('link', { name: 'Branches' }).click();
+  await shot(page, 'branches');
+
+  await page.getByRole('link', { name: 'Worktrees' }).click();
+  await page.locator('.worktree__name', { hasText: 'rate-limit' }).click();
+  await shot(page, 'worktrees');
+
+  await page.context().close();
+
+  page = await open(demo, { theme: 'dark' });
+  await page.getByRole('link', { name: 'Changes' }).click();
+  await page.locator('[data-path="src/tides.ts"]').first().click();
+  await shot(page, 'changes-dark');
+  await page.context().close();
+
+  page = await open(conflict);
+  await page.getByRole('link', { name: 'Changes' }).click();
+  await shot(page, 'merge-editor');
+  await page.context().close();
+} finally {
+  await browser.close();
+  app.kill();
+}

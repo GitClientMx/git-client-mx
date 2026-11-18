@@ -20,7 +20,7 @@ Eerlijk over de waarde: resources voegen weinig toe aan wat de leestools al kunn
 winst. Daarom twee stappen, prompts eerst.
 
 *(De bediening in Claude Code, de slash-commando's en `@`-vermeldingen, staat hier uit mijn kennis
-van de client. Controleer dat tegen de huidige versie voordat de teksten in de README komen.)*
+van de client. Controleer dat tegen de huidige versie voordat de teksten in de README of ONTWIKKELEN.md komen.)*
 
 ## Uitgangspunten
 
