@@ -1141,7 +1141,7 @@ Bewust nog niet:
 - Ongecommit werk telt niet mee in de conflicten: merge-tree werkt op commits.
 - Overlap tussen agents rekent de app voor hoogstens 8 agent-worktrees uit.
 - Meldingen van agents staan alleen in het geheugen. Een MCP-tool waarmee een agent de andere ziet
-  (`list_worktrees`), is er nog niet.
+  (`list_worktrees`) is er sinds ROADMAP 17, fase 1.
 
 ### Na de MVP
 Zie [ROADMAP.md](ROADMAP.md) voor de volgorde en de stand.

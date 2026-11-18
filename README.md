@@ -135,6 +135,10 @@ de app een bestand of commit laat tonen. Het staat standaard uit.
    die groepen dan aan onder **Actions**. Elke actie vraagt daarna nog bevestiging in de app en komt
    in het auditlog.
 
+Claude Code leest ook de worktrees van de cockpit (`list_worktrees`, met wat andere agents
+meldden), de stashes (`list_stashes`, `get_stash`) en wie een regel het laatst veranderde
+(`get_blame`), en `get_diff` zonder pad geeft een diffstat van alle bestanden. Dat verandert niets en vraagt geen bevestiging.
+
 Het token staat met DPAPI versleuteld in `mcp-secrets.dat`, het auditlog in `mcp-audit.json`,
 beide naast `settings.json`.
 

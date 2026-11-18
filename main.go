@@ -99,6 +99,15 @@ func main() {
 	store := settings.NewStore(settingsPath)
 	// Wat agents via MCP melden (report_status), voor de cockpit van worktrees.
 	statuses := services.NewAgentStatuses(notifier)
+	// De cockpit voor worktrees, ook voor list_worktrees van het MCP-endpoint. In de servermodus opent de app geen terminals: daar draaien de
+	// end-to-end-tests.
+	var launcher services.Launcher
+	if !serverMode {
+		launcher = desktop.OpenTerminal
+	}
+
+	worktrees := services.NewWorktreeService(workspace, trash.Move, launcher, statuses)
+
 	// Dezelfde services voor de GUI en het MCP-endpoint: dezelfde validatie, en de log-sessies en
 	// het slot per repository gedeeld.
 	toolServices := mcp.Services{
@@ -109,6 +118,8 @@ func main() {
 		Sync:      services.NewSyncService(workspace, notifier),
 		Conflicts: services.NewConflictService(workspace, trash.Move),
 		Agents:    services.NewAgentReporter(workspace, statuses),
+		Worktrees: worktrees,
+		Stashes:   services.NewStashService(workspace),
 	}
 
 	// attention haalt het venster naar voren als het endpoint de gebruiker iets vraagt of toont.
@@ -138,13 +149,6 @@ func main() {
 		Emit:     func(event assistant.Event) { notifier.Emit(assistant.EventAssistant, event) },
 	})
 
-	// De cockpit voor worktrees. In de servermodus opent de app geen terminals: daar draaien de
-	// end-to-end-tests.
-	var launcher services.Launcher
-	if !serverMode {
-		launcher = desktop.OpenTerminal
-	}
-
 	// De installer van een update kan de bestanden pas vervangen als de app dicht is.
 	var app *application.App
 	updates := newUpdateService(store, func() { app.Quit() })
@@ -161,14 +165,14 @@ func main() {
 			application.NewService(toolServices.Branches),
 			application.NewService(toolServices.Sync),
 			application.NewService(services.NewOperationService(workspace)),
-			application.NewService(services.NewStashService(workspace)),
+			application.NewService(toolServices.Stashes),
 			application.NewService(services.NewUndoService(workspace)),
 			application.NewService(toolServices.Conflicts),
 			application.NewService(services.NewAskpassService(broker)),
 			application.NewService(services.NewCredentialService(runner, credstore.Store{})),
 			application.NewService(services.NewSSHKeyService(sshkeys.Dir, trash.Move)),
 			application.NewService(services.NewIdentityService(workspace)),
-			application.NewService(services.NewWorktreeService(workspace, trash.Move, launcher, statuses)),
+			application.NewService(worktrees),
 			application.NewService(mcp.NewEndpointService(endpoint)),
 			application.NewService(helper),
 			application.NewService(updates),

@@ -22,6 +22,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 14 | Installer, auto-update en code signing | Klaar (14 nov. 2026); een certificaat en de eerste release zijn aan jou |
 | 15 | Credentials en identiteit | Klaar (17 nov. 2026) |
 | 16 | Agent-cockpit: worktrees en parallelle agents | Klaar (18 nov. 2026) |
+| 17 | MCP uitbreiden: meer lezen, daarna nieuwe actiegroepen | Fase 1 klaar (18 nov. 2026); fase 2 en 3 open |
 
 ## Sluit aan op waar je vastloopt
 
@@ -139,3 +140,30 @@ Ideeën voor daarna, van dezelfde lijst (18 nov. 2026):
   refs, zodat een `reset --hard` of een verkeerde `clean` terug te draaien is.
 - **Windows-dokter**: te lange paden, namen die alleen in hoofdletters verschillen, apparaatnamen,
   regeleinden zonder `.gitattributes`, grote binaire bestanden zonder LFS.
+
+### 17. MCP uitbreiden
+
+De MCP-server (`internal/mcp`, 18 tools, na fase 1 22) ontsluit nog niet alles wat de services kunnen. Plan van
+18 nov. 2026, in fasen; een tool erbij is een entry, een `run`-methode en een test, een nieuwe
+actiegroep ook een veld in `settings.MCPActions`, `groupLabels`, `allowed()` en de pagina Instellingen.
+
+**Fase 1: lezen** (geen bevestiging, laag risico)
+- `list_worktrees`: de cockpit voor een agent, met de status die andere agents meldden en de overlap.
+- `list_stashes` en `get_stash` (bestanden, of de diff van één bestand).
+- `get_blame`, eventueel voor een regelbereik.
+- `get_diff` zonder `path`: een diffstat van alle bestanden (werkmap, `staged` of een `commit`).
+
+Fase 1 is klaar (18 nov. 2026): `list_worktrees`, `list_stashes`, `get_stash`, `get_blame` en de
+diffstat van `get_diff` (tests in `TestInspectTools`). De eerste drie bestaan alleen als `Services.Worktrees` en `Services.Stashes`
+zijn meegegeven; `main.go` deelt dezelfde instanties met de GUI.
+
+**Fase 2: nieuwe actiegroepen** (standaard uit, met bevestiging en auditlog)
+- Groep `stash`: maken, toepassen, weggooien (weggooien met `Danger`).
+- Groep `history`: `cherry_pick` en `revert`; `reset` blijft weg. Bij een conflict lost de gebruiker
+  het op in de app, zoals bij `pull`.
+- `undo_last`, op `undo.go`; en eventueel `stage_lines`, met de regels in de bevestiging.
+
+**Fase 3: optioneel**
+- MCP-resources en prompts (`protocol.go` kondigt nu alleen `tools` aan).
+- Een andere repository dan de open repository lezen: laten liggen, het botst met de keuze in M6
+  dat tools geen padparameter hebben.

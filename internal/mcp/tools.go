@@ -48,6 +48,9 @@ type Services struct {
 	Conflicts *services.ConflictService
 	// Agents neemt de status aan die agents melden (report_status); zonder is die tool er niet.
 	Agents *services.AgentReporter
+	// Worktrees en Stashes zijn er voor list_worktrees, list_stashes en get_stash; zonder ontbreken die tools.
+	Worktrees *services.WorktreeService
+	Stashes   *services.StashService
 }
 
 // toolError is een fout voor het model, geen fout van de app.
@@ -83,7 +86,8 @@ type Tools struct {
 // NewTools maakt de tools.
 func NewTools(app App, svc Services) *Tools {
 	t := &Tools{app: app, services: svc}
-	t.tools = append(t.readTools(), t.actionTools()...)
+	t.tools = append(t.readTools(), t.inspectTools()...)
+	t.tools = append(t.tools, t.actionTools()...)
 	if svc.Agents != nil {
 		t.tools = append(t.tools, t.agentTools()...)
 	}
@@ -229,7 +233,7 @@ func (t *Tools) readTools() []tool {
 		{
 			Tool: Tool{
 				Name:        "get_diff",
-				Description: "The diff of one file as a unified diff: its unstaged changes (default), its staged changes (staged: true), or its changes in a commit (commit: hash). For a file with a merge conflict, use get_conflict.",
+				Description: "The diff of one file as a unified diff: its unstaged changes (default), its staged changes (staged: true), or its changes in a commit (commit: hash). For a file with a merge conflict, use get_conflict. Without path: a diffstat of all files in that same area (lines added and deleted per file), to see where to look first.",
 				InputSchema: schema(map[string]any{
 					"path":   stringProperty("Path relative to the repository root, with / as separator"),
 					"staged": map[string]any{"type": "boolean", "description": "The staged changes instead of the unstaged ones"},
@@ -594,6 +598,10 @@ func (t *Tools) getDiff(ctx context.Context, c call) (any, error) {
 	}
 	if err := decode(c.args, &in); err != nil {
 		return nil, err
+	}
+
+	if in.Path == "" {
+		return t.diffStat(ctx, c.root, in.Staged, in.Commit)
 	}
 
 	if in.Commit != "" {
