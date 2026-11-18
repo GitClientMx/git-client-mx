@@ -335,6 +335,33 @@ func TestRemoveWorktree(t *testing.T) {
 	}
 }
 
+func TestRemoveWorktreeWithIgnoredFilesGoesToTheTrash(t *testing.T) {
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+	one := w.create("one")
+
+	if err := os.WriteFile(filepath.Join(w.root, ".gitignore"), []byte(".env\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w.git("add", ".gitignore")
+	w.git("commit", "-q", "-m", "ignore")
+	w.git("-C", one, "merge", "-q", "main")
+
+	// Schoon voor git, maar met een genegeerd bestand: zonder prullenbak zou het verloren gaan.
+	if err := os.WriteFile(filepath.Join(one, ".env"), []byte("SECRET=1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.service.Remove(ctx, w.root, one, WorktreeRemoval{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.trashed) != 1 || !samePath(w.trashed[0], one) {
+		t.Errorf("prullenbak = %v", w.trashed)
+	}
+	if list := w.list(); len(list.Worktrees) != 1 {
+		t.Errorf("Worktrees na Remove = %+v", list.Worktrees)
+	}
+}
+
 func TestRemoveCleanWorktreeKeepsAnUnmergedBranch(t *testing.T) {
 	w := newWorktreeEnv(t)
 	ctx := context.Background()

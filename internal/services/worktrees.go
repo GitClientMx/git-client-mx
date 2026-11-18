@@ -554,7 +554,8 @@ func (s *WorktreeService) baseCommit(ctx context.Context, root, base string) (st
 }
 
 // Remove haalt de worktree op path weg. Draait er een agent (locked), dan weigert Remove. Met
-// wijzigingen die niet gecommit zijn alleen met Force; de map gaat dan naar de prullenbak.
+// wijzigingen die niet gecommit zijn alleen met Force; de map gaat dan naar de prullenbak. Dat
+// geldt ook als de map genegeerde bestanden heeft, ook zonder Force.
 func (s *WorktreeService) Remove(ctx context.Context, root, path string, removal WorktreeRemoval) error {
 	wt, err := s.find(ctx, root, path)
 	if err != nil {
@@ -601,11 +602,16 @@ func (s *WorktreeService) removeWorkingTree(ctx context.Context, root string, wt
 	if err != nil {
 		return toError(err)
 	}
-	if len(status.Files) == 0 {
-		return toError(runner.RemoveWorktree(ctx, root, wt.Path))
-	}
-	if !force {
+	if len(status.Files) > 0 && !force {
 		return &Error{Code: CodeWorktreeDirty}
+	}
+
+	// Git verwijdert genegeerde bestanden (.env, node_modules) zonder ze te tellen als wijziging.
+	// Zijn die er, dan gaat de map net als bij Force naar de prullenbak, zodat ze terug te halen
+	// zijn. Kan git dat niet bepalen, dan is dat ook de veilige kant.
+	ignored, err := runner.HasIgnored(ctx, wt.Path)
+	if len(status.Files) == 0 && err == nil && !ignored {
+		return toError(runner.RemoveWorktree(ctx, root, wt.Path))
 	}
 
 	// Niet weggooien maar naar de prullenbak: wat de agent nog niet committe, is zo terug te halen.
