@@ -25,7 +25,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 17 | MCP uitbreiden: meer lezen, daarna nieuwe actiegroepen | Fase 1, 2 en 3A klaar (18 nov. 2026); resources open |
 | 18 | Blame met de vraag: waarom een agent een regel schreef | Idee (18 nov. 2026) |
 | 19 | Botsingen tussen agents voorkomen, op ongecommit werk | Klaar (18 nov. 2026) |
-| 20 | Lokale merge-wachtrij voor agents | Idee (18 nov. 2026) |
+| 20 | Lokale merge-wachtrij voor agents | Klaar (18 nov. 2026) |
 
 ## Sluit aan op waar je vastloopt
 
@@ -212,10 +212,18 @@ Klaar (18 nov. 2026):
 
 ### 20. Lokale merge-wachtrij
 
-Meldt een agent `done` (`report_status`), dan zet de app zijn branch klaar om te mergen. Idee van
-18 nov. 2026:
-- De branch rebasen op de basis, in de worktree zelf; bij een conflict stopt het daar.
-- Het testcommando van het project draaien, in te stellen per repository, en Claude laten reviewen.
-- Een kaart "klaar om te mergen" in de cockpit, met de uitslag van de tests en de review.
-- Mergen één voor één, altijd met een merge-commit: elke agent is dan getest tegen de basis ná de
-  vorige merge. Zoals een merge queue op een forge, maar lokaal.
+Meldt een agent `done` (`report_status`), dan zet de app zijn branch klaar om te mergen. Zoals een
+merge queue op een forge, maar lokaal.
+
+Klaar (18 nov. 2026), met één afwijking van het idee:
+- Geen rebase in de worktree van de agent, maar een proef-merge apart: `merge-tree` en
+  `commit-tree` maken de merge-commit die `git merge --no-ff` zou maken, zonder werkmap. Zo blijven
+  de branch en de werkmap van de agent onaangeroerd, ook als hij daarna verder werkt.
+- Het testcommando draait op die proef-merge, in een tijdelijke worktree, met `CI=true`. Het staat
+  per repository in de instellingen van de app, niet in de repository. De review van Claude loopt
+  ernaast, als er een API-sleutel is.
+- Een kaart per branch in de cockpit: wachten, testen, klaar, conflict of gefaald, met de uitvoer
+  van de tests en de bevindingen van Claude.
+- Mergen is altijd een klik (met een vraag), één voor één: een fast-forward naar precies de
+  geteste merge-commit, met Undo. De rest van de rij begint daarna opnieuw tegen de nieuwe basis.
+- In de rij met een knop, of vanzelf als een agent `done` meldt.

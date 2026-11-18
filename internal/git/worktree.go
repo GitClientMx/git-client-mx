@@ -183,24 +183,87 @@ func (r *Runner) MergeConflicts(ctx context.Context, root, a, b string) ([]strin
 		return nil, ErrInvalidRevision
 	}
 
+	_, files, err := r.mergeTree(ctx, root, a, b)
+
+	return files, err
+}
+
+// mergeTree voegt a en b samen met `git merge-tree`, zonder werkmap. Zonder conflict is tree de
+// tree van het resultaat en files leeg; met conflicten zijn files de bestanden die botsen.
+func (r *Runner) mergeTree(ctx context.Context, root, a, b string) (tree string, files []string, err error) {
 	out, err := r.Read(ctx, root, "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", "--end-of-options", a, b)
 	if err != nil && !isExit(err, 1) {
-		return nil, err
+		return "", nil, err
 	}
 
 	// "<tree>\0" en bij conflicten daarna "<pad>\0" per bestand. Een bestand kan vaker voorkomen.
 	fields := strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00")
-	files := []string{}
+	files = []string{}
 	for _, path := range fields[1:] {
 		if path != "" && (len(files) == 0 || files[len(files)-1] != path) {
 			files = append(files, path)
 		}
 	}
 	if err != nil && len(files) == 0 {
-		return nil, fmt.Errorf("git merge-tree: conflict without files: %w", err)
+		return "", nil, fmt.Errorf("git merge-tree: conflict without files: %w", err)
+	}
+	if len(files) > 0 {
+		return "", files, nil
 	}
 
-	return files, nil
+	return fields[0], files, nil
+}
+
+// TrialMerge maakt de merge-commit die `git merge --no-ff head` op base zou maken, met message als
+// bericht, zonder een werkmap of branch aan te raken: merge-tree maakt de tree, commit-tree de
+// commit. Botst het, dan is commit leeg en zijn conflicts de bestanden.
+//
+// De commit hangt aan geen enkele branch; git gc ruimt hem op als niemand hem gebruikt.
+func (r *Runner) TrialMerge(ctx context.Context, root, base, head, message string) (commit string, conflicts []string, err error) {
+	if !ValidHash(base) || !ValidHash(head) {
+		return "", nil, ErrInvalidRevision
+	}
+
+	tree, conflicts, err := r.mergeTree(ctx, root, base, head)
+	if err != nil || len(conflicts) > 0 {
+		return "", conflicts, err
+	}
+	if !ValidHash(tree) {
+		return "", nil, fmt.Errorf("git merge-tree: unexpected output %q", tree)
+	}
+
+	out, err := r.Run(ctx, root, "commit-tree", "-p", base, "-p", head, "-m", message, tree)
+	if err != nil {
+		return "", nil, err
+	}
+	commit = strings.TrimSpace(string(out))
+	if !ValidHash(commit) {
+		return "", nil, fmt.Errorf("git commit-tree: unexpected output %q", commit)
+	}
+
+	return commit, nil, nil
+}
+
+// AddDetachedWorktree maakt een gekoppelde werkmap op path met commit uitgecheckt, zonder branch.
+func (r *Runner) AddDetachedWorktree(ctx context.Context, root, path, commit string) error {
+	if !ValidHash(commit) {
+		return ErrInvalidRevision
+	}
+	if !filepath.IsAbs(path) {
+		return fmt.Errorf("git worktree add: path must be absolute: %s", path)
+	}
+
+	_, err := r.Run(ctx, root, "worktree", "add", "--quiet", "--detach", "--", path, commit)
+
+	return err
+}
+
+// ForceRemoveWorktree haalt een gekoppelde werkmap weg, ook met wijzigingen of niet-gevolgde
+// bestanden erin: voor een werkmap die de app zelf maakte om te testen.
+func (r *Runner) ForceRemoveWorktree(ctx context.Context, root, path string) error {
+	_, err := r.Run(ctx, root, "worktree", "remove", "--force", "--", path)
+
+	return err
 }
 
 // AddWorktree maakt een gekoppelde werkmap op path met een nieuwe branch op commit base.

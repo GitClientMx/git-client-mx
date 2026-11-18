@@ -1767,6 +1767,49 @@ export class Logins {
 }
 
 /**
+ * MergeQueueList is de merge-wachtrij van een repository.
+ */
+export class MergeQueueList {
+    /**
+     * Base is de branch waarin gemerged wordt: die van de tab.
+     */
+    "base": string;
+
+    /**
+     * TestCommand draait op elke proef-merge; leeg betekent geen tests.
+     */
+    "testCommand": string;
+    "items": QueueItem[];
+
+    /** Creates a new MergeQueueList instance. */
+    constructor($$source: Partial<MergeQueueList> = {}) {
+        if (!("base" in $$source)) {
+            this["base"] = "";
+        }
+        if (!("testCommand" in $$source)) {
+            this["testCommand"] = "";
+        }
+        if (!("items" in $$source)) {
+            this["items"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new MergeQueueList instance from a string or object.
+     */
+    static createFrom($$source: any = {}): MergeQueueList {
+        const $$createField2_0 = $$createType32;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("items" in $$parsedSource) {
+            $$parsedSource["items"] = $$createField2_0($$parsedSource["items"]);
+        }
+        return new MergeQueueList($$parsedSource as Partial<MergeQueueList>);
+    }
+}
+
+/**
  * OperationKind is een bewerking die halverwege kan stoppen voor conflicten.
  */
 export enum OperationKind {
@@ -1903,6 +1946,268 @@ export enum PullStrategy {
 };
 
 /**
+ * QueueFinding is één punt uit de review.
+ */
+export class QueueFinding {
+    /**
+     * Severity is error, warning of info.
+     */
+    "severity": string;
+    "file": string;
+    "line": number;
+    "message": string;
+
+    /** Creates a new QueueFinding instance. */
+    constructor($$source: Partial<QueueFinding> = {}) {
+        if (!("severity" in $$source)) {
+            this["severity"] = "";
+        }
+        if (!("file" in $$source)) {
+            this["file"] = "";
+        }
+        if (!("line" in $$source)) {
+            this["line"] = 0;
+        }
+        if (!("message" in $$source)) {
+            this["message"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new QueueFinding instance from a string or object.
+     */
+    static createFrom($$source: any = {}): QueueFinding {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new QueueFinding($$parsedSource as Partial<QueueFinding>);
+    }
+}
+
+/**
+ * QueueItem is één agent-branch in de merge-wachtrij.
+ */
+export class QueueItem {
+    /**
+     * Path is de worktree van de agent; Name de naam van de map.
+     */
+    "path": string;
+    "name": string;
+    "branch": string;
+    "state": QueueState;
+
+    /**
+     * Head en Base zijn de commits van de agent en van de basis waartegen getest is, Merge de
+     * proef-merge: de commit die Land in de basis zet. Leeg zolang het item wacht.
+     */
+    "head": string;
+    "base": string;
+    "merge": string;
+
+    /**
+     * Conflicts zijn de bestanden die botsen (QueueConflict).
+     */
+    "conflicts": string[];
+
+    /**
+     * Test is de uitslag van het testcommando; nil zonder testcommando, of zolang het loopt.
+     */
+    "test": QueueTest | null;
+
+    /**
+     * Review is wat Claude ervan vond; nil zonder API-sleutel, of zolang hij bezig is.
+     */
+    "review": QueueReview | null;
+
+    /**
+     * Error is wat er buiten de tests om misging, zoals een git-fout.
+     */
+    "error": string;
+    "queuedAt": Date;
+
+    /** Creates a new QueueItem instance. */
+    constructor($$source: Partial<QueueItem> = {}) {
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("branch" in $$source)) {
+            this["branch"] = "";
+        }
+        if (!("state" in $$source)) {
+            this["state"] = QueueState.$zero;
+        }
+        if (!("head" in $$source)) {
+            this["head"] = "";
+        }
+        if (!("base" in $$source)) {
+            this["base"] = "";
+        }
+        if (!("merge" in $$source)) {
+            this["merge"] = "";
+        }
+        if (!("conflicts" in $$source)) {
+            this["conflicts"] = [];
+        }
+        if (!("test" in $$source)) {
+            this["test"] = null;
+        }
+        if (!("review" in $$source)) {
+            this["review"] = null;
+        }
+        if (!("error" in $$source)) {
+            this["error"] = "";
+        }
+        if (!("queuedAt" in $$source)) {
+            this["queuedAt"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new QueueItem instance from a string or object.
+     */
+    static createFrom($$source: any = {}): QueueItem {
+        const $$createField7_0 = $$createType8;
+        const $$createField8_0 = $$createType34;
+        const $$createField9_0 = $$createType36;
+        const $$createField11_0 = $Create.DateFromTime;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("conflicts" in $$parsedSource) {
+            $$parsedSource["conflicts"] = $$createField7_0($$parsedSource["conflicts"]);
+        }
+        if ("test" in $$parsedSource) {
+            $$parsedSource["test"] = $$createField8_0($$parsedSource["test"]);
+        }
+        if ("review" in $$parsedSource) {
+            $$parsedSource["review"] = $$createField9_0($$parsedSource["review"]);
+        }
+        if ("queuedAt" in $$parsedSource) {
+            $$parsedSource["queuedAt"] = $$createField11_0($$parsedSource["queuedAt"]);
+        }
+        return new QueueItem($$parsedSource as Partial<QueueItem>);
+    }
+}
+
+/**
+ * QueueReview is de review van Claude van wat de branch binnenbrengt.
+ */
+export class QueueReview {
+    "summary": string;
+    "findings": QueueFinding[];
+
+    /** Creates a new QueueReview instance. */
+    constructor($$source: Partial<QueueReview> = {}) {
+        if (!("summary" in $$source)) {
+            this["summary"] = "";
+        }
+        if (!("findings" in $$source)) {
+            this["findings"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new QueueReview instance from a string or object.
+     */
+    static createFrom($$source: any = {}): QueueReview {
+        const $$createField1_0 = $$createType38;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("findings" in $$parsedSource) {
+            $$parsedSource["findings"] = $$createField1_0($$parsedSource["findings"]);
+        }
+        return new QueueReview($$parsedSource as Partial<QueueReview>);
+    }
+}
+
+/**
+ * QueueState is waar een agent-branch in de merge-wachtrij is.
+ */
+export enum QueueState {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * QueueWaiting staat in de rij, nog niet aan de beurt.
+     */
+    QueueWaiting = "waiting",
+
+    /**
+     * QueueTesting heeft een proef-merge; het testcommando en de review lopen.
+     */
+    QueueTesting = "testing",
+
+    /**
+     * QueueReady is klaar: de proef-merge is schoon en de tests slaagden (of er is geen testcommando).
+     */
+    QueueReady = "ready",
+
+    /**
+     * QueueConflict botst met de basis.
+     */
+    QueueConflict = "conflict",
+
+    /**
+     * QueueFailed faalde: de tests, of de proef-merge zelf (zie Error).
+     */
+    QueueFailed = "failed",
+};
+
+/**
+ * QueueTest is de uitslag van het testcommando op de proef-merge.
+ */
+export class QueueTest {
+    "command": string;
+    "passed": boolean;
+    "exitCode": number;
+    "timedOut": boolean;
+
+    /**
+     * Output is het eind van wat het commando schreef (stdout en stderr samen).
+     */
+    "output": string;
+    "durationMs": number;
+
+    /** Creates a new QueueTest instance. */
+    constructor($$source: Partial<QueueTest> = {}) {
+        if (!("command" in $$source)) {
+            this["command"] = "";
+        }
+        if (!("passed" in $$source)) {
+            this["passed"] = false;
+        }
+        if (!("exitCode" in $$source)) {
+            this["exitCode"] = 0;
+        }
+        if (!("timedOut" in $$source)) {
+            this["timedOut"] = false;
+        }
+        if (!("output" in $$source)) {
+            this["output"] = "";
+        }
+        if (!("durationMs" in $$source)) {
+            this["durationMs"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new QueueTest instance from a string or object.
+     */
+    static createFrom($$source: any = {}): QueueTest {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new QueueTest($$parsedSource as Partial<QueueTest>);
+    }
+}
+
+/**
  * RecentRepository is een eerder geopende repository.
  */
 export class RecentRepository {
@@ -2034,7 +2339,7 @@ export class Repository {
      * Creates a new Repository instance from a string or object.
      */
     static createFrom($$source: any = {}): Repository {
-        const $$createField2_0 = $$createType31;
+        const $$createField2_0 = $$createType39;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField2_0($$parsedSource["head"]);
@@ -2086,7 +2391,7 @@ export class SSHKeys {
      * Creates a new SSHKeys instance from a string or object.
      */
     static createFrom($$source: any = {}): SSHKeys {
-        const $$createField1_0 = $$createType33;
+        const $$createField1_0 = $$createType41;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("keys" in $$parsedSource) {
             $$parsedSource["keys"] = $$createField1_0($$parsedSource["keys"]);
@@ -2246,9 +2551,9 @@ export class Status {
      * Creates a new Status instance from a string or object.
      */
     static createFrom($$source: any = {}): Status {
-        const $$createField0_0 = $$createType31;
-        const $$createField4_0 = $$createType35;
-        const $$createField5_0 = $$createType36;
+        const $$createField0_0 = $$createType39;
+        const $$createField4_0 = $$createType43;
+        const $$createField5_0 = $$createType44;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField0_0($$parsedSource["head"]);
@@ -2760,8 +3065,8 @@ export class WorktreeInfo {
         const $$createField14_0 = $Create.DateFromTime;
         const $$createField16_0 = $Create.DateFromTime;
         const $$createField17_0 = $$createType8;
-        const $$createField18_0 = $$createType38;
-        const $$createField19_0 = $$createType38;
+        const $$createField18_0 = $$createType46;
+        const $$createField19_0 = $$createType46;
         const $$createField20_0 = $$createType17;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastActivity" in $$parsedSource) {
@@ -2817,7 +3122,7 @@ export class WorktreeList {
      * Creates a new WorktreeList instance from a string or object.
      */
     static createFrom($$source: any = {}): WorktreeList {
-        const $$createField2_0 = $$createType40;
+        const $$createField2_0 = $$createType48;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("worktrees" in $$parsedSource) {
             $$parsedSource["worktrees"] = $$createField2_0($$parsedSource["worktrees"]);
@@ -2933,13 +3238,21 @@ const $$createType27 = LogEntry.createFrom;
 const $$createType28 = $Create.Array($$createType27);
 const $$createType29 = Login.createFrom;
 const $$createType30 = $Create.Array($$createType29);
-const $$createType31 = Head.createFrom;
-const $$createType32 = sshkeys$0.Key.createFrom;
-const $$createType33 = $Create.Array($$createType32);
-const $$createType34 = FileStatus.createFrom;
-const $$createType35 = $Create.Array($$createType34);
-const $$createType36 = OperationState.createFrom;
-const $$createType37 = WorktreeOverlap.createFrom;
+const $$createType31 = QueueItem.createFrom;
+const $$createType32 = $Create.Array($$createType31);
+const $$createType33 = QueueTest.createFrom;
+const $$createType34 = $Create.Nullable($$createType33);
+const $$createType35 = QueueReview.createFrom;
+const $$createType36 = $Create.Nullable($$createType35);
+const $$createType37 = QueueFinding.createFrom;
 const $$createType38 = $Create.Array($$createType37);
-const $$createType39 = WorktreeInfo.createFrom;
-const $$createType40 = $Create.Array($$createType39);
+const $$createType39 = Head.createFrom;
+const $$createType40 = sshkeys$0.Key.createFrom;
+const $$createType41 = $Create.Array($$createType40);
+const $$createType42 = FileStatus.createFrom;
+const $$createType43 = $Create.Array($$createType42);
+const $$createType44 = OperationState.createFrom;
+const $$createType45 = WorktreeOverlap.createFrom;
+const $$createType46 = $Create.Array($$createType45);
+const $$createType47 = WorktreeInfo.createFrom;
+const $$createType48 = $Create.Array($$createType47);

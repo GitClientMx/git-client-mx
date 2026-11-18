@@ -1,0 +1,60 @@
+import { TestBed } from '@angular/core/testing';
+
+import { agentWorktree, createFakeBackend, FakeBackend, mergeQueueList, provideFakeBackend, queueItem, REPOSITORY } from '../../testing/fake-backend';
+import { AppError } from '../wails/app-error';
+import { MergeQueueStore } from './merge-queue-store';
+import { RepositoryStore } from './repository-store';
+
+describe('MergeQueueStore', () => {
+  let backend: FakeBackend;
+  let store: MergeQueueStore;
+
+  async function open(): Promise<void> {
+
+    store = TestBed.inject(MergeQueueStore);
+    await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
+    TestBed.tick();
+    await vi.waitFor(() => expect(backend.mergeQueue).toHaveBeenCalledWith(REPOSITORY.root));
+  }
+
+  beforeEach(() => {
+    backend = createFakeBackend();
+    TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
+  });
+
+  it('laadt de rij, en opnieuw als Go een verandering meldt of de basis verschuift', async () => {
+    backend.mergeQueue.mockResolvedValue(mergeQueueList([queueItem('one')], 'task test'));
+    await open();
+
+    await vi.waitFor(() => expect(store.items().map((item) => item.name)).toEqual(['one']));
+    expect(store.testCommand()).toBe('task test');
+    expect(store.itemOf(agentWorktree('one'))?.name).toBe('one');
+    expect(store.itemOf(agentWorktree('two'))).toBeNull();
+
+    backend.mergeQueue.mockClear();
+    backend.emitMergeQueue(REPOSITORY.root);
+    await vi.waitFor(() => expect(backend.mergeQueue).toHaveBeenCalledTimes(1));
+
+    backend.emitRepositoryChanged(REPOSITORY.root);
+    await vi.waitFor(() => expect(backend.mergeQueue).toHaveBeenCalledTimes(2));
+  });
+
+  it('voert acties uit en laadt daarna opnieuw; een fout blijft staan tot hij weg mag', async () => {
+    await open();
+    backend.mergeQueue.mockClear();
+
+    expect(await store.enqueue(agentWorktree('one'))).toBe(true);
+    expect(backend.enqueueMerge).toHaveBeenCalledWith(REPOSITORY.root, agentWorktree('one').path);
+    expect(backend.mergeQueue).toHaveBeenCalled();
+
+    expect(await store.setTestCommand('  go test ./...  ')).toBe(true);
+    expect(backend.setTestCommand).toHaveBeenCalledWith(REPOSITORY.root, 'go test ./...');
+
+    backend.landMerge.mockRejectedValueOnce(new AppError('queue_stale', 'agent/one'));
+    expect(await store.land(queueItem('one'))).toBe(false);
+    expect(store.actionError()?.code).toBe('queue_stale');
+
+    store.dismissError();
+    expect(store.actionError()).toBeNull();
+  });
+});

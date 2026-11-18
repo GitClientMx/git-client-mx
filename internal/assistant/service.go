@@ -243,6 +243,32 @@ func (s *Service) ReviewStaged(ctx context.Context, root string) (Review, error)
 	}
 }
 
+// ReviewBranch laat Claude nakijken wat head binnenbrengt sinds hij van base afsplitste, voor de
+// merge-wachtrij (services.BranchReviewer). De diff gaat daarvoor naar Anthropic. Zonder
+// API-sleutel geeft het een fout, en slaat de wachtrij de review over.
+func (s *Service) ReviewBranch(ctx context.Context, root, base, head, branch string) (services.QueueReview, error) {
+	if !s.options.IsOpen(root) {
+		return services.QueueReview{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	}
+
+	key := s.currentKey()
+	if key == "" {
+		return services.QueueReview{}, &services.Error{Code: CodeNoKey}
+	}
+
+	review, err := ReviewBranch(ctx, s.options.Runner, root, base, head, branch, s.currentModel(), key, s.options.Client...)
+	if err != nil {
+		return services.QueueReview{}, err
+	}
+
+	result := services.QueueReview{Summary: review.Summary, Findings: make([]services.QueueFinding, 0, len(review.Findings))}
+	for _, f := range review.Findings {
+		result.Findings = append(result.Findings, services.QueueFinding{Severity: string(f.Severity), File: f.File, Line: f.Line, Message: f.Message})
+	}
+
+	return result, nil
+}
+
 // RestorePoints zijn de herstelpunten van root, het nieuwste eerst.
 func (s *Service) RestorePoints(ctx context.Context, root string) ([]RestorePoint, error) {
 	if !s.options.IsOpen(root) {

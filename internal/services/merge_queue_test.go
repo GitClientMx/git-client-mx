@@ -1,0 +1,413 @@
+package services
+
+import (
+	"context"
+	"io"
+	"os"
+	"path/filepath"
+	"reflect"
+	"runtime"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"git-client-mx/internal/git"
+)
+
+// fakeTestCommands bewaart de testcommando's in het geheugen.
+type fakeTestCommands struct {
+	mu       sync.Mutex
+	commands map[string]string
+}
+
+func (f *fakeTestCommands) TestCommand(repository string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.commands[pathKey(repository)], nil
+}
+
+func (f *fakeTestCommands) SetTestCommand(repository, command string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.commands == nil {
+		f.commands = map[string]string{}
+	}
+	f.commands[pathKey(repository)] = command
+
+	return nil
+}
+
+// fakeReviewer geeft altijd dezelfde review, en onthoudt wat hij moest nakijken.
+type fakeReviewer struct {
+	mu      sync.Mutex
+	reviews []string
+}
+
+func (f *fakeReviewer) ReviewBranch(_ context.Context, _, base, head, branch string) (QueueReview, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.reviews = append(f.reviews, branch+" "+base+".."+head)
+
+	return QueueReview{Summary: "Looks fine", Findings: []QueueFinding{{Severity: "info", File: "b.txt", Message: "ok"}}}, nil
+}
+
+type queueEnv struct {
+	*worktreeEnv
+	queue    *MergeQueue
+	tests    *fakeTestCommands
+	reviewer *fakeReviewer
+}
+
+func newQueueEnv(t *testing.T, run CommandRunner) *queueEnv {
+	t.Helper()
+
+	trialRootDir = filepath.Join(t.TempDir(), "trials")
+	t.Cleanup(func() { trialRootDir = "" })
+
+	w := newWorktreeEnv(t)
+	q := &queueEnv{worktreeEnv: w, tests: &fakeTestCommands{}, reviewer: &fakeReviewer{}}
+	q.queue = NewMergeQueue(w.workspace, w.service, w.statuses, q.tests, run, q.reviewer, w.notifier)
+
+	return q
+}
+
+// waitFor wacht tot de wachtrij aan want voldoet, en geeft hem dan.
+func (q *queueEnv) waitFor(what string, want func(MergeQueueList) bool) MergeQueueList {
+	q.t.Helper()
+
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		list, err := q.queue.List(context.Background(), q.root)
+		if err != nil {
+			q.t.Fatal(err)
+		}
+		if want(list) {
+			return list
+		}
+		if time.Now().After(deadline) {
+			q.t.Fatalf("de wachtrij werd niet %s: %+v", what, list.Items)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func itemState(name string, state QueueState) func(MergeQueueList) bool {
+	return func(list MergeQueueList) bool {
+		for _, item := range list.Items {
+			if item.Name == name {
+				return item.State == state
+			}
+		}
+
+		return false
+	}
+}
+
+func itemOf(t *testing.T, list MergeQueueList, name string) QueueItem {
+	t.Helper()
+
+	for _, item := range list.Items {
+		if item.Name == name {
+			return item
+		}
+	}
+	t.Fatalf("geen %s in de wachtrij: %+v", name, list.Items)
+
+	return QueueItem{}
+}
+
+// printFile is een testcommando dat file laat zien, of faalt als het er niet is.
+func printFile(file string) string {
+	if runtime.GOOS == "windows" {
+		return "type " + file
+	}
+
+	return "cat " + file
+}
+
+func TestMergeQueueTestsTheTrialMergeAndLandsExactlyThat(t *testing.T) {
+	q := newQueueEnv(t, nil)
+	ctx := context.Background()
+	one := q.create("one")
+	q.commitIn(one, "b.txt", "uit one\n")
+	agentHead := strings.TrimSpace(q.out("-C", one, "rev-parse", "HEAD"))
+	mainHead := strings.TrimSpace(q.out("rev-parse", "HEAD"))
+
+	// Het testcommando draait in de proef-merge: daar staat b.txt van de agent.
+	if err := q.queue.SetTestCommand(ctx, q.root, printFile("b.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.queue.Enqueue(ctx, q.root, one); err != nil {
+		t.Fatal(err)
+	}
+
+	list := q.waitFor("klaar", itemState("one", QueueReady))
+	item := itemOf(t, list, "one")
+	if list.Base != "main" && list.Base != "master" {
+		t.Errorf("Base = %q", list.Base)
+	}
+	if item.Base != mainHead || item.Head != agentHead || item.Merge == "" || item.Branch != "agent/one" {
+		t.Errorf("item = %+v", item)
+	}
+	if item.Test == nil || !item.Test.Passed || item.Test.ExitCode != 0 || !strings.Contains(item.Test.Output, "uit one") {
+		t.Errorf("Test = %+v", item.Test)
+	}
+	if item.Review == nil || item.Review.Summary != "Looks fine" {
+		t.Errorf("Review = %+v", item.Review)
+	}
+
+	// Klaarzetten veranderde niets: main en de agent staan nog waar ze stonden, en de proefwerkmap
+	// is weer weg, ook uit de lijst van git.
+	if head := strings.TrimSpace(q.out("rev-parse", "HEAD")); head != mainHead {
+		t.Errorf("HEAD van main na klaarzetten = %s", head)
+	}
+	if head := strings.TrimSpace(q.out("-C", one, "rev-parse", "HEAD")); head != agentHead {
+		t.Errorf("HEAD van de agent na klaarzetten = %s", head)
+	}
+	if worktrees := q.out("worktree", "list"); strings.Contains(worktrees, "trials") {
+		t.Errorf("proefwerkmap staat nog in git worktree list:\n%s", worktrees)
+	}
+
+	// Land zet precies de geteste commit in main, met Undo erbij.
+	if err := q.queue.Land(ctx, q.root, one); err != nil {
+		t.Fatal(err)
+	}
+	if head := strings.TrimSpace(q.out("rev-parse", "HEAD")); head != item.Merge {
+		t.Errorf("HEAD na Land = %s, hoort de geteste %s te zijn", head, item.Merge)
+	}
+	if subject := strings.TrimSpace(q.out("log", "-1", "--format=%s")); subject != "Merge branch 'agent/one'" {
+		t.Errorf("bericht = %q", subject)
+	}
+	undo, err := NewUndoService(q.workspace).List(ctx, q.root)
+	if err != nil || len(undo) == 0 || !strings.HasPrefix(undo[0].Title, `Merged "agent/one" into`) {
+		t.Errorf("Undo = %+v, %v", undo, err)
+	}
+	if list := q.waitFor("leeg", func(l MergeQueueList) bool { return len(l.Items) == 0 }); len(list.Items) != 0 {
+		t.Errorf("na Land nog in de rij: %+v", list.Items)
+	}
+}
+
+func TestMergeQueueReportsConflictsAndFailedTests(t *testing.T) {
+	q := newQueueEnv(t, nil)
+	ctx := context.Background()
+	one, two := q.create("one"), q.create("two")
+	q.commitIn(one, "a.txt", "one\n")
+	q.commit("a.txt", "main\n")
+	q.commitIn(two, "c.txt", "c\n")
+
+	if err := q.queue.SetTestCommand(ctx, q.root, "exit 3"); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{one, two} {
+		if err := q.queue.Enqueue(ctx, q.root, path); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	list := q.waitFor("klaar met beide", func(l MergeQueueList) bool {
+		return itemState("one", QueueConflict)(l) && itemState("two", QueueFailed)(l)
+	})
+	if got := itemOf(t, list, "one"); !reflect.DeepEqual(got.Conflicts, []string{"a.txt"}) || got.Test != nil || got.Merge != "" {
+		t.Errorf("one = %+v", got)
+	}
+	if got := itemOf(t, list, "two"); got.Test == nil || got.Test.Passed || got.Test.ExitCode != 3 {
+		t.Errorf("two.Test = %+v", got.Test)
+	}
+
+	// Mergen kan alleen als het klaar is.
+	assertCode(t, q.queue.Land(ctx, q.root, two), CodeQueueNotReady)
+
+	// Na een gerepareerde test: opnieuw, en nu klaar.
+	if err := q.queue.SetTestCommand(ctx, q.root, "exit 0"); err != nil {
+		t.Fatal(err)
+	}
+	q.waitFor("klaar na de reparatie", itemState("two", QueueReady))
+}
+
+func TestMergeQueueStartsOverWhenTheBaseMoves(t *testing.T) {
+	q := newQueueEnv(t, nil)
+	ctx := context.Background()
+	one := q.create("one")
+	q.commitIn(one, "b.txt", "b\n")
+
+	if err := q.queue.Enqueue(ctx, q.root, one); err != nil {
+		t.Fatal(err)
+	}
+	first := itemOf(t, q.waitFor("klaar", itemState("one", QueueReady)), "one")
+	if first.Test != nil {
+		t.Errorf("zonder testcommando hoort er geen test te zijn: %+v", first.Test)
+	}
+
+	// main verschuift: wat klaarstaat, is niet meer wat er zou landen.
+	q.commit("d.txt", "d\n")
+	assertCode(t, q.queue.Land(ctx, q.root, one), CodeQueueStale)
+
+	again := itemOf(t, q.waitFor("opnieuw klaar", itemState("one", QueueReady)), "one")
+	if again.Base == first.Base || again.Merge == first.Merge {
+		t.Errorf("opnieuw getest tegen dezelfde basis: %+v", again)
+	}
+	if err := q.queue.Land(ctx, q.root, one); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestMergeQueueRemoveStopsARunningTest(t *testing.T) {
+	started := make(chan struct{}, 1)
+	stopped := make(chan struct{}, 1)
+	blocking := func(ctx context.Context, _, _ string, _ io.Writer) (int, error) {
+		started <- struct{}{}
+		<-ctx.Done()
+		stopped <- struct{}{}
+
+		return -1, ctx.Err()
+	}
+	q := newQueueEnv(t, blocking)
+	ctx := context.Background()
+	one, two := q.create("one"), q.create("two")
+	q.commitIn(one, "b.txt", "b\n")
+	q.commitIn(two, "c.txt", "c\n")
+
+	if err := q.queue.SetTestCommand(ctx, q.root, "wacht"); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{one, two} {
+		if err := q.queue.Enqueue(ctx, q.root, path); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Eén voor één: alleen one test, two wacht.
+	<-started
+	list := q.waitFor("one aan de beurt", itemState("one", QueueTesting))
+	if got := itemOf(t, list, "two"); got.State != QueueWaiting {
+		t.Errorf("two = %s, hoort te wachten", got.State)
+	}
+
+	if err := q.queue.Remove(ctx, q.root, one); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-stopped:
+	case <-time.After(10 * time.Second):
+		t.Fatal("de test van one stopte niet")
+	}
+	// Daarna is two aan de beurt; one komt niet terug.
+	<-started
+	list = q.waitFor("two aan de beurt", itemState("two", QueueTesting))
+	if len(list.Items) != 1 {
+		t.Errorf("rij = %+v", list.Items)
+	}
+	assertCode(t, q.queue.Remove(ctx, q.root, one), CodeNotFound)
+	if err := q.queue.Remove(ctx, q.root, two); err != nil {
+		t.Fatal(err)
+	}
+	<-stopped
+
+	// De proefwerkmappen gaan weg, net nadat de test stopte.
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		entries, err := os.ReadDir(trialRootDir)
+		if err != nil || len(entries) == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("proefwerkmappen over: %v", entries)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func TestMergeQueueEnqueueRules(t *testing.T) {
+	q := newQueueEnv(t, nil)
+	ctx := context.Background()
+	empty := q.create("empty")
+
+	assertCode(t, q.queue.Enqueue(ctx, q.root, q.root), CodeInvalidArgument)
+	assertCode(t, q.queue.Enqueue(ctx, q.root, empty), CodeNothingToMerge)
+	assertCode(t, q.queue.Enqueue(ctx, q.root, filepath.Join(q.root, "elders")), CodeInvalidArgument)
+	assertCode(t, q.queue.Retry(ctx, q.root, empty), CodeNotFound)
+	assertCode(t, q.queue.Land(ctx, q.root, empty), CodeNotFound)
+
+	for name, command := range map[string]string{
+		"twee regels": "go test\nrm -rf /",
+		"te lang":     strings.Repeat("x", MaxTestCommand+1),
+	} {
+		if err := q.queue.SetTestCommand(ctx, q.root, command); err == nil {
+			t.Errorf("%s: SetTestCommand lukte", name)
+		}
+	}
+	if err := q.queue.SetTestCommand(ctx, q.root, "  task test  "); err != nil {
+		t.Fatal(err)
+	}
+	if command, err := q.queue.TestCommand(ctx, q.root); err != nil || command != "task test" {
+		t.Errorf("TestCommand = %q, %v", command, err)
+	}
+}
+
+func TestAgentThatReportsDoneJoinsTheQueue(t *testing.T) {
+	q := newQueueEnv(t, nil)
+	ctx := context.Background()
+	one := q.create("one")
+	q.commitIn(one, "b.txt", "b\n")
+
+	if _, err := NewAgentReporter(q.workspace, q.statuses).Report(ctx, one, AgentDone, "Klaar"); err != nil {
+		t.Fatal(err)
+	}
+	q.waitFor("met one erin", func(l MergeQueueList) bool { return len(l.Items) == 1 && l.Items[0].Name == "one" })
+
+	// Working zet niets in de rij.
+	two := q.create("two")
+	q.commitIn(two, "c.txt", "c\n")
+	if _, err := NewAgentReporter(q.workspace, q.statuses).Report(ctx, two, AgentWorking, "Bezig"); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(200 * time.Millisecond)
+	if list, err := q.queue.List(ctx, q.root); err != nil || len(list.Items) != 1 {
+		t.Errorf("rij na working = %+v, %v", list.Items, err)
+	}
+}
+
+func TestTrialWorktreesStayOutOfTheCockpit(t *testing.T) {
+	q := newQueueEnv(t, nil)
+	trial := filepath.Join(trialRootDir, "abc")
+	q.out("worktree", "add", "--quiet", "--detach", trial, "HEAD")
+
+	for _, info := range q.list().Worktrees {
+		if samePath(info.Path, trial) {
+			t.Errorf("proefwerkmap in de cockpit: %+v", info)
+		}
+	}
+}
+
+// out draait git in de hoofdwerkmap en geeft de uitvoer.
+func (q *queueEnv) out(args ...string) string {
+	q.t.Helper()
+
+	out, err := git.NewRunner().Run(context.Background(), q.root, args...)
+	if err != nil {
+		q.t.Fatalf("git %v: %v", args, err)
+	}
+
+	return string(out)
+}
+
+func TestTailWriterKeepsTheEnd(t *testing.T) {
+	w := &tailWriter{limit: 10}
+	for range 5 {
+		_, _ = w.Write([]byte("0123456789"))
+	}
+	_, _ = w.Write([]byte("einde"))
+	if got := w.String(); got != "…\n56789einde" {
+		t.Errorf("tailWriter = %q", got)
+	}
+
+	short := &tailWriter{limit: 10}
+	_, _ = short.Write([]byte("kort"))
+	if got := short.String(); got != "kort" {
+		t.Errorf("tailWriter kort = %q", got)
+	}
+}

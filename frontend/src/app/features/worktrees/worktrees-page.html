@@ -9,6 +9,20 @@
       Prune
     </button>
   }
+  <button
+    type="button"
+    class="button button--small"
+    [disabled]="queue.busy()"
+    title="The command the merge queue runs on every trial merge"
+    (click)="actions.editTestCommand()"
+  >
+    <app-icon name="check" [size]="14" />
+    @if (queue.testCommand(); as command) {
+      Tests: <span class="mono">{{ command }}</span>
+    } @else {
+      No test command
+    }
+  </button>
   <span class="toolbar__status" aria-live="polite">
     @if (store.loaded()) {
       {{ summary() }}
@@ -18,6 +32,14 @@
 
 @if (store.actionError(); as error) {
   <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="store.dismissActionError()" />
+}
+
+@if (queue.actionError(); as error) {
+  <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="queue.dismissError()" />
+}
+
+@if (queue.items().length > 0) {
+  <app-merge-queue />
 }
 
 @if (operations.error(); as error) {
@@ -86,6 +108,9 @@
               @for (edit of worktree.editing; track edit.path) {
                 <span class="worktree__editing" [title]="edit.files.join(', ')">{{ editing(edit) }}</span>
               }
+              @if (queue.itemOf(worktree); as item) {
+                <span class="worktree__queue">Merge queue: {{ queueState(item).label }}</span>
+              }
             </button>
           </li>
         }
@@ -128,6 +153,10 @@
       <span>Open in Claude Desktop</span>
     </button>
     <div class="menu__separator" role="separator"></div>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canQueue(worktree)" (cdkMenuItemTriggered)="actions.queueMerge(worktree)">
+      <app-icon name="list" [size]="14" />
+      <span>Add to merge queue</span>
+    </button>
     <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canMerge(worktree)" (cdkMenuItemTriggered)="actions.merge(worktree)">
       <app-icon name="merge" [size]="14" />
       <span>Merge into {{ actions.base() }}…</span>

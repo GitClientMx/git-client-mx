@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -45,6 +46,17 @@ type AgentStatuses struct {
 
 	mu     sync.Mutex
 	byPath map[string]AgentStatus
+	// done krijgt de worktree van een agent die done meldt (zie MergeQueue).
+	done []func(path string)
+}
+
+// onDone laat fn aanroepen als een agent done meldt, met het pad van zijn worktree. Dat gebeurt
+// naast de melding: report_status wacht er niet op.
+func (s *AgentStatuses) onDone(fn func(path string)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.done = append(s.done, fn)
 }
 
 // NewAgentStatuses maakt een leeg register. notifier mag nil zijn.
@@ -57,10 +69,16 @@ func NewAgentStatuses(notifier Notifier) *AgentStatuses {
 func (s *AgentStatuses) set(path string, state AgentState, message string) {
 	s.mu.Lock()
 	s.byPath[pathKey(path)] = AgentStatus{State: state, Message: message, At: s.now()}
+	done := slices.Clone(s.done)
 	s.mu.Unlock()
 
 	if s.notifier != nil {
 		s.notifier.Emit(EventWorktreeStatus, path)
+	}
+	if state == AgentDone {
+		for _, fn := range done {
+			go fn(path)
+		}
 	}
 }
 

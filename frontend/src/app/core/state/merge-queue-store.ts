@@ -1,0 +1,186 @@
+import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+
+import { AppError, toAppError } from '../wails/app-error';
+import { Backend, MergeQueueList, QueueItem, WorktreeInfo } from '../wails/backend';
+import { ActionState } from './action-state';
+import { Latest } from './latest';
+import { RepositoryStore } from './repository-store';
+import { WORKTREE_POLL_MS } from './worktree-store';
+
+/**
+ * De merge-wachtrij van de cockpit (`MergeQueue` in Go): agent-branches die één voor één een
+ * proef-merge krijgen, getest met het testcommando van de repository en nagekeken door Claude.
+ * Mergen is altijd een klik van de gebruiker, en zet precies de geteste commit in de basis.
+ *
+ * Go meldt elke verandering (`mergequeue:changed`). Opnieuw kijken op een vaste tijd (`watch`) is
+ * er voor wat Go niet ziet zonder te kijken: een basis of branch die intussen verschoof.
+ */
+@Injectable({ providedIn: 'root' })
+export class MergeQueueStore {
+
+  private readonly backend = inject(Backend);
+  private readonly repositories = inject(RepositoryStore);
+
+  private readonly listState = signal<MergeQueueList | null>(null);
+  private readonly errorState = signal<AppError | null>(null);
+  private readonly action = new ActionState();
+  private readonly request = new Latest();
+  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private watchers = 0;
+  private timer: ReturnType<typeof setInterval> | undefined;
+
+  /** De branches in de rij, in volgorde. */
+  readonly items = computed(() => this.listState()?.items ?? []);
+  /** Het testcommando van deze repository; leeg betekent geen tests. */
+  readonly testCommand = computed(() => this.listState()?.testCommand ?? '');
+  /** De branch waarin gemerged wordt. */
+  readonly base = computed(() => this.listState()?.base ?? '');
+  /** Waarom de rij niet te laden was. */
+  readonly error = this.errorState.asReadonly();
+  /** Of er een actie loopt, zoals mergen. */
+  readonly busy = this.action.busy;
+  /** Waarom de laatste actie mislukte. */
+  readonly actionError = this.action.error;
+
+  constructor() {
+
+    let lastRoot = untracked(this.root);
+
+    effect(() => {
+      const root = this.root();
+
+      if (root !== lastRoot) {
+        lastRoot = root;
+        untracked(() => {
+          this.request.invalidate();
+          this.listState.set(null);
+          this.errorState.set(null);
+          this.action.clear();
+          void this.load();
+        });
+      }
+    });
+
+    // Elke verandering in Go; ook een commit op de basis, want dan begint de rij opnieuw.
+    const stopQueue = this.backend.onMergeQueue(() => void this.load());
+    const stopChanged = this.backend.onRepositoryChanged((root) => {
+      if (root === this.root()) {
+        void this.load();
+      }
+    });
+
+    inject(DestroyRef).onDestroy(() => {
+      stopQueue();
+      stopChanged();
+      clearInterval(this.timer);
+    });
+
+    if (lastRoot !== null) {
+      void this.load();
+    }
+  }
+
+  /** Het item van de worktree, als die in de rij staat. */
+  itemOf(worktree: WorktreeInfo): QueueItem | null {
+
+    return this.items().find((item) => item.path === worktree.path) ?? null;
+  }
+
+  /** Kijkt elke WORKTREE_POLL_MS opnieuw, tot de teruggegeven functie wordt aangeroepen. */
+  watch(): () => void {
+
+    this.watchers++;
+
+    if (this.timer === undefined) {
+      this.timer = setInterval(() => void this.load(), WORKTREE_POLL_MS);
+    }
+
+    void this.load();
+
+    let stopped = false;
+
+    return () => {
+      if (stopped) {
+        return;
+      }
+
+      stopped = true;
+      this.watchers--;
+
+      if (this.watchers === 0) {
+        clearInterval(this.timer);
+        this.timer = undefined;
+      }
+    };
+  }
+
+  async load(): Promise<void> {
+
+    const root = this.root();
+
+    if (root === null) {
+      return;
+    }
+
+    const isCurrent = this.request.next();
+
+    try {
+      const list = await this.backend.mergeQueue(root);
+
+      if (isCurrent()) {
+        this.listState.set(list);
+        this.errorState.set(null);
+      }
+    } catch (error) {
+      if (isCurrent()) {
+        this.errorState.set(toAppError(error));
+      }
+    }
+  }
+
+  /** Zet de worktree achteraan in de rij. */
+  enqueue(worktree: WorktreeInfo): Promise<boolean> {
+
+    return this.act((root) => this.backend.enqueueMerge(root, worktree.path));
+  }
+
+  remove(item: QueueItem): Promise<boolean> {
+
+    return this.act((root) => this.backend.dequeueMerge(root, item.path));
+  }
+
+  retry(item: QueueItem): Promise<boolean> {
+
+    return this.act((root) => this.backend.retryMerge(root, item.path));
+  }
+
+  /** Merget de geteste proef-merge in de basis. */
+  land(item: QueueItem): Promise<boolean> {
+
+    return this.act((root) => this.backend.landMerge(root, item.path));
+  }
+
+  /** Bewaart het testcommando; wat al klaarstond, begint opnieuw. */
+  setTestCommand(command: string): Promise<boolean> {
+
+    return this.act((root) => this.backend.setTestCommand(root, command.trim()));
+  }
+
+  dismissError(): void {
+
+    this.action.clear();
+  }
+
+  private async act(task: (root: string) => Promise<void>): Promise<boolean> {
+
+    const root = this.root();
+
+    if (root === null || this.action.busy()) {
+      return false;
+    }
+
+    const result = await this.action.run(() => task(root), { after: () => this.load() });
+
+    return result.ok;
+  }
+}

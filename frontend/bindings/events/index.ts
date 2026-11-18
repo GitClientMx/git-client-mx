@@ -39,6 +39,11 @@ export const McpConfirmClosed = "mcp:confirm-closed";
 export const McpShow = "mcp:show";
 
 /**
+ * Name of the custom event "mergequeue:changed".
+ */
+export const MergequeueChanged = "mergequeue:changed";
+
+/**
  * Name of the custom event "repo:changed".
  */
 export const RepoChanged = "repo:changed";

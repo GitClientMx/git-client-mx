@@ -24,6 +24,7 @@ declare module "@wailsio/runtime" {
             "mcp:confirm": mcp$0.ConfirmRequest;
             "mcp:confirm-closed": string;
             "mcp:show": mcp$0.ShowRequest;
+            "mergequeue:changed": string;
             "repo:changed": string;
             "sync:progress": services$0.SyncProgress;
             "terminal:exited": services$0.TerminalExit;

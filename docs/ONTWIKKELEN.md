@@ -185,6 +185,7 @@ weergave kan het volgende:
   de worktree krijgt geen lock, de cockpit ziet niet of ze loopt, en Remove houdt haar niet tegen.
   Kent Windows geen app voor `claude://`, dan zegt de app dat Claude Desktop ontbreekt; Claude
   Desktop registreert die links pas als hij een keer gestart is.
+- **Add to merge queue**: zie de merge-wachtrij hieronder.
 - **Merge into main…**: altijd met een merge-commit, zodat History laat zien wat van welke agent
   kwam. Bij een conflict ga je naar Changes, zoals bij elke merge.
 - **Remove…**: de worktree weghalen, en desgewenst zijn branch (terug te halen met Undo). Werk dat
@@ -194,6 +195,33 @@ weergave kan het volgende:
 
 De app zet `/.claude/worktrees/` in `.git/info/exclude` zodra er agent-worktrees zijn. Dat bestand
 is lokaal. Zo staan de mappen van de agents niet als niet-gevolgd in Changes.
+
+### Merge-wachtrij
+
+Werken er meer agents tegelijk, dan zet de merge-wachtrij hun branches één voor één klaar, zodat
+elke branch getest is tegen main zoals het is ná de vorige merge. Een branch komt in de rij met
+**Add to merge queue**, of vanzelf als de agent `done` meldt met `report_status`.
+
+Per branch maakt de app een **proef-merge**: de merge-commit die *Merge into main…* zou maken, maar
+zonder main, de branch of de werkmap van de agent aan te raken. Daarop:
+
+- draait het **testcommando** (knop in de toolbar, bijvoorbeeld `task test`), in een tijdelijke,
+  verse checkout van de proef-merge, zoals CI. Installeer dus eerst wat nodig is, bijvoorbeeld
+  `npm ci && npm test`. Het draait met `CI=true` (dan stoppen tools als vitest na één keer), zonder
+  venster, en hoogstens 20 minuten; afbreken stopt ook alles wat het startte. Het commando staat
+  per repository in de instellingen van de app, niet in de repository: een repository die je kloont,
+  kan zo niet bepalen wat er op je machine draait. Zonder testcommando telt alleen of de merge
+  schoon is.
+- kijkt **Claude** na wat de branch binnenbrengt, als er een API-sleutel is (zie Claude in de app).
+  De diff gaat daarvoor naar Anthropic. De bevindingen staan op de kaart; ze houden de merge niet
+  tegen.
+
+Een kaart zegt *Waiting*, *Testing…*, *Ready to merge*, *Conflicts* of *Failed*, met de uitvoer van
+de tests op verzoek. **Merge into main** op een kaart die klaar is, vraagt het eerst, en zet dan
+precies de geteste commit in main (een fast-forward naar de proef-merge), met Undo. Mergen doet de
+app nooit zelf. Verschuift main of de branch van de agent, dan begint een kaart opnieuw; na een merge
+geldt dat voor de hele rij. **Retry** na een gerepareerde test, **Remove** haalt een branch uit de rij
+en stopt zijn test.
 
 Wil je dat agents hun status melden, zet dan het MCP-endpoint aan (zie hierboven) en zet in de
 `CLAUDE.md` van het project bijvoorbeeld:

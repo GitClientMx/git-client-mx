@@ -1,0 +1,123 @@
+// Een rij kaarten, de eerste bovenaan: wat het eerst getest wordt, merget ook het eerst.
+.queue {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+
+  &__title {
+    margin: 0 0 var(--space-2);
+    font-size: var(--font-size-md);
+  }
+
+  &__hint {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    font-weight: normal;
+  }
+
+  &__items {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+
+  &__head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  &__position {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  &__name {
+    font-weight: 600;
+  }
+
+  &__branch {
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__line,
+  &__finding {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+    margin: 0;
+    font-size: var(--font-size-sm);
+    overflow-wrap: anywhere;
+
+    &--danger,
+    &--error {
+      color: var(--color-danger);
+    }
+
+    &--warning {
+      color: var(--color-warning);
+    }
+  }
+
+  &__finding {
+    padding-left: var(--space-3);
+  }
+
+  &__findings {
+    color: var(--color-text-muted);
+  }
+
+  &__toggle {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-accent);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  // De uitvoer van de tests: het eind telt, dus scrollt hij mee naar beneden.
+  &__output {
+    max-height: 240px;
+    margin: 0;
+    padding: var(--space-2);
+    overflow: auto;
+    border-radius: var(--radius-sm);
+    background: var(--color-bg-sunken);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-sm);
+    white-space: pre-wrap;
+  }
+
+  &__state {
+    margin-left: auto;
+  }
+
+  &__actions {
+    display: flex;
+    gap: var(--space-2);
+    margin-top: var(--space-1);
+  }
+}

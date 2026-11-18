@@ -6,7 +6,9 @@
 package main
 
 import (
+	"context"
 	"embed"
+	"io"
 	"log"
 	"log/slog"
 	"os"
@@ -55,6 +57,7 @@ func init() {
 	application.RegisterEvent[string](services.EventWorktreeStatus)
 	application.RegisterEvent[services.TerminalOutput](services.EventTerminalOutput)
 	application.RegisterEvent[services.TerminalExit](services.EventTerminalExited)
+	application.RegisterEvent[string](services.EventMergeQueue)
 }
 
 // eventNotifier stuurt events van de services via Wails naar de frontend.
@@ -187,6 +190,17 @@ func main() {
 		Emit:     func(event assistant.Event) { notifier.Emit(assistant.EventAssistant, event) },
 	})
 
+	// De merge-wachtrij van de cockpit: proef-merges met het testcommando per repository uit de
+	// instellingen, en de review van de assistent. In de desktop-app draait het testcommando in een
+	// Job object, zodat afbreken ook stopt wat het startte; in de servermodus met de gewone shell.
+	var runShell services.CommandRunner
+	if !serverMode {
+		runShell = func(ctx context.Context, dir, command string, out io.Writer) (int, error) {
+			return desktop.RunShell(ctx, dir, command, services.ShellEnv(), out)
+		}
+	}
+	queue := services.NewMergeQueue(workspace, worktrees, statuses, store, runShell, helper, notifier)
+
 	// De installer van een update kan de bestanden pas vervangen als de app dicht is.
 	var app *application.App
 	autostart := newAutostartService()
@@ -216,6 +230,7 @@ func main() {
 			application.NewService(services.NewIdentityService(workspace)),
 			application.NewService(worktrees),
 			application.NewService(terminals),
+			application.NewService(queue),
 			application.NewService(mcp.NewEndpointService(endpoint)),
 			application.NewService(helper),
 			application.NewService(updates),

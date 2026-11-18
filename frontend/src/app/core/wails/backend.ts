@@ -6,6 +6,7 @@ import {
   McpConfirm,
   McpConfirmClosed,
   McpShow,
+  MergequeueChanged,
   RepoChanged,
   SyncProgress as SyncProgressEvent,
   TerminalExited,
@@ -53,6 +54,8 @@ import {
   LineSelection,
   Logins,
   LogPage,
+  MergeQueue as MergeQueueService,
+  MergeQueueList,
   OperationService,
   PullOutcome,
   PullStrategy,
@@ -117,7 +120,12 @@ export type {
   Login,
   Logins,
   LogPage,
+  MergeQueueList,
   OperationState,
+  QueueFinding,
+  QueueItem,
+  QueueReview,
+  QueueTest,
   RecentRepository,
   Ref,
   Repository,
@@ -169,6 +177,7 @@ export {
   OperationKind,
   PullOutcome,
   PullStrategy,
+  QueueState,
   RefKind,
   ResetMode,
   SyncOperation,
@@ -601,6 +610,52 @@ export class Backend {
   startAgent(root: string, path: string): Promise<void> {
 
     return call(() => WorktreeService.StartAgent(root, path));
+  }
+
+  /** De merge-wachtrij van de repository; een uitslag die niet meer klopt, begint opnieuw. */
+  mergeQueue(root: string): Promise<MergeQueueList> {
+
+    return call(() => MergeQueueService.List(root));
+  }
+
+  /** Zet de worktree op `path` achteraan in de merge-wachtrij. */
+  enqueueMerge(root: string, path: string): Promise<void> {
+
+    return call(() => MergeQueueService.Enqueue(root, path));
+  }
+
+  /** Haalt de worktree uit de merge-wachtrij; een lopende test stopt. */
+  dequeueMerge(root: string, path: string): Promise<void> {
+
+    return call(() => MergeQueueService.Remove(root, path));
+  }
+
+  /** Zet de worktree in de merge-wachtrij opnieuw klaar. */
+  retryMerge(root: string, path: string): Promise<void> {
+
+    return call(() => MergeQueueService.Retry(root, path));
+  }
+
+  /** Zet de geteste proef-merge in de basis: precies de commit die getest is. */
+  landMerge(root: string, path: string): Promise<void> {
+
+    return call(() => MergeQueueService.Land(root, path));
+  }
+
+  /** Bewaart het testcommando van de merge-wachtrij voor deze repository; leeg is geen tests. */
+  setTestCommand(root: string, command: string): Promise<void> {
+
+    return call(() => MergeQueueService.SetTestCommand(root, command));
+  }
+
+  /**
+   * Roept `handler` aan als de merge-wachtrij van een repository verandert, met zijn hoofdwerkmap.
+   *
+   * @returns een functie die het luisteren stopt.
+   */
+  onMergeQueue(handler: (main: string) => void): () => void {
+
+    return Events.On(MergequeueChanged, (event) => handler(event.data));
   }
 
   /** Start Claude Code in de worktree op `path`, in een terminal in de app zelf; geeft die terminal. */

@@ -10,6 +10,7 @@ import * as ConflictService from "./conflictservice.js";
 import * as CredentialService from "./credentialservice.js";
 import * as HistoryService from "./historyservice.js";
 import * as IdentityService from "./identityservice.js";
+import * as MergeQueue from "./mergequeue.js";
 import * as OperationService from "./operationservice.js";
 import * as RepositoryService from "./repositoryservice.js";
 import * as SSHKeyService from "./sshkeyservice.js";
@@ -30,6 +31,7 @@ export {
     CredentialService,
     HistoryService,
     IdentityService,
+    MergeQueue,
     OperationService,
     RepositoryService,
     SSHKeyService,
@@ -83,10 +85,16 @@ export {
     Login,
     LoginProblem,
     Logins,
+    MergeQueueList,
     OperationKind,
     OperationState,
     PullOutcome,
     PullStrategy,
+    QueueFinding,
+    QueueItem,
+    QueueReview,
+    QueueState,
+    QueueTest,
     RecentRepository,
     Ref,
     RefKind,

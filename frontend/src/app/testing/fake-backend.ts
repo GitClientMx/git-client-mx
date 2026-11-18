@@ -26,10 +26,13 @@ import {
   Login,
   LoginProblem,
   Logins,
+  MergeQueueList,
   Operation,
   OperationKind,
   OperationState,
   PullOutcome,
+  QueueItem,
+  QueueState,
   Repository,
   ShowRequest,
   SSHKey,
@@ -73,7 +76,35 @@ export type FakeBackend = Mocked & {
   emitTerminalOutput(id: string, text: string): void;
   /** Doet alsof Claude Code in een terminal in de app stopt. */
   emitTerminalExited(exit: TerminalExit): void;
+  /** Doet alsof de merge-wachtrij van de repository met deze hoofdwerkmap veranderde. */
+  emitMergeQueue(main: string): void;
 };
+
+/** Een agent-branch in de merge-wachtrij, standaard klaar om te mergen. */
+export function queueItem(name: string, overrides: Partial<QueueItem> = {}): QueueItem {
+
+  return {
+    path: `${REPOSITORY.root}\\.claude\\worktrees\\${name}`,
+    name,
+    branch: `agent/${name}`,
+    state: QueueState.QueueReady,
+    head: 'a'.repeat(40),
+    base: HEAD.commit,
+    merge: 'b'.repeat(40),
+    conflicts: [],
+    test: null,
+    review: null,
+    error: '',
+    queuedAt: new Date('2026-11-18T09:00:00Z'),
+    ...overrides,
+  };
+}
+
+/** De merge-wachtrij met deze items, op main. */
+export function mergeQueueList(items: QueueItem[] = [], testCommand = ''): MergeQueueList {
+
+  return { base: 'main', testCommand, items };
+}
 
 /** Een terminal in de app met een lopende Claude Code. */
 export function terminal(overrides: Partial<Terminal> = {}): Terminal {
@@ -409,8 +440,24 @@ export function createFakeBackend(): FakeBackend {
   const worktreeListeners = new Set<(path: string) => void>();
   const outputListeners = new Set<(id: string, data: Uint8Array) => void>();
   const exitListeners = new Set<(exit: TerminalExit) => void>();
+  const queueListeners = new Set<(main: string) => void>();
 
   return {
+    mergeQueue: vi.fn<Backend['mergeQueue']>(() => Promise.resolve(mergeQueueList())),
+    enqueueMerge: vi.fn<Backend['enqueueMerge']>().mockResolvedValue(undefined),
+    dequeueMerge: vi.fn<Backend['dequeueMerge']>().mockResolvedValue(undefined),
+    retryMerge: vi.fn<Backend['retryMerge']>().mockResolvedValue(undefined),
+    landMerge: vi.fn<Backend['landMerge']>().mockResolvedValue(undefined),
+    setTestCommand: vi.fn<Backend['setTestCommand']>().mockResolvedValue(undefined),
+    onMergeQueue: vi.fn<Backend['onMergeQueue']>((handler) => {
+      queueListeners.add(handler);
+
+      return () => queueListeners.delete(handler);
+    }),
+    emitMergeQueue(main: string): void {
+
+      queueListeners.forEach((listener) => listener(main));
+    },
     worktrees: vi.fn<Backend['worktrees']>(() => Promise.resolve(worktreeList())),
     worktreeFiles: vi.fn<Backend['worktreeFiles']>().mockResolvedValue([]),
     worktreeDiff: vi.fn<Backend['worktreeDiff']>().mockResolvedValue(EMPTY_DIFF),
