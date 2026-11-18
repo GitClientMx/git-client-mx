@@ -9,7 +9,7 @@ De winst zit in een paar patronen die in de loop van de mijlpalen steeds opnieuw
 uitgeschreven. Hieronder staat per patroon hoe vaak het voorkomt, waar, en wat het gedeelde
 alternatief is, daarna de volgorde.
 
-Dit is een plan; er is nog niets aangepast. Alle stappen zijn gedragsbehoudend: geen wijziging in wat
+Status: uitgevoerd op de branch `agent/code-review-angular`, zie "Uitgevoerd" onderaan. Alle stappen zijn gedragsbehoudend: geen wijziging in wat
 de gebruiker ziet, behalve waar genoemd.
 
 ## Bevindingen
@@ -202,3 +202,24 @@ Playwright-tests (`npm run e2e`) groen.
 - Een UI-bibliotheek erbij halen. De eigen SCSS + CDK + Aria-keuze staat in `PLAN.md` en blijft.
 - `core/wails/backend.ts` (904 regels) en `testing/fake-backend.ts` splitsen: ze zijn groot maar
   één op één met de gegenereerde bindings; dat is een apart onderwerp.
+
+## Uitgevoerd
+
+Alles in aparte commits; na elke stap lint, 316 Vitest-tests en de productiebuild groen.
+
+| Punt | Wat er gekomen is | Afwijking van het plan |
+|---|---|---|
+| 6 |  (, ),  | De datumformaten zijn **niet** samengebracht: zeven formaten waren vooral zeven plekken met een eigen betekenis, en een constante per formaat voegde niets toe. |
+| 3 |  en  in , 23 blokken vervangen | — |
+| 1 |  (,  420px,  560px, , ); alle dialogen omgezet;  weg | De breedtes zijn teruggebracht tot drie maten (420/480/560); de andere dialogen verschoven 10-20 px. Elke dialoog houdt zijn eigen wortelklasse (, , , …) als haakje voor tests. |
+| 2 |  () in tien dialoogfuncties | Een gedeelde submit-basis voor de dialogen is gebouwd als  (punt 5), niet als basisklasse. |
+| 4 |  () in vijf banners;  met  en  |  is **niet** gebouwd: met de gedeelde -stijl is wat overblijft per pagina een -keten van vier regels, en een component die er inhoud in projecteert verbergt de volgorde van de takken.  is niet gedeeld: de varianten in credentials en stash zijn bewust anders. |
+| 7 |  (, , ) voor Stashes en Worktrees | Branches en History zijn niet omgezet: hun lijsten zijn geen knoppen met titel en meta. |
+| 5.1 |  () in zeven stores, met spec | — |
+| 5.2 |  () in changes-, stash-, worktree-, branch- en conflict-store en in de identiteit- en SSH-sleuteldialoog, met spec |  (een conflict is daar een uitkomst, geen fout) en  (annuleren heeft eigen afhandeling) zijn niet omgezet. |
+| 5.3 |  | **Niet gedaan**, zoals het plan al zei: pas als 5.1 en 5.2 de stores echt korter maken. Dat deden ze, maar de substate van stash, worktree en history verschilt in net genoeg om een eigen ontwerpronde te verdienen. |
+
+### Wat nog openstaat
+
+- 5.3 hierboven, en de settings-componenten (, , , , ), die dezelfde / hebben en met  korter kunnen.
+- De Playwright-tests en de screenshots zijn niet opnieuw gedraaid; de dialogen moeten één keer met het oog bekeken worden (zie Controle per stap).
