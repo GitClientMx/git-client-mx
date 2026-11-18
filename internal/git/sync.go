@@ -178,6 +178,16 @@ func (r *Runner) Merge(ctx context.Context, root, rev string, noFF bool) error {
 	return err
 }
 
+// MergeWithMessage voegt rev samen in de huidige branch, altijd met een merge-commit, met message
+// als bericht. Bij conflicten stopt git halverwege, met message in MERGE_MSG: afronden gebruikt
+// het dan.
+func (r *Runner) MergeWithMessage(ctx context.Context, root, rev, message string) error {
+	// -m met de waarde als eigen argument: ook een bericht dat met "-" begint, is dan een bericht.
+	_, err := r.Run(ctx, root, "merge", "--no-ff", "--no-edit", "-m", message, "--end-of-options", rev)
+
+	return err
+}
+
 // Rebase zet de eigen commits van de huidige branch bovenop upstream, zonder interactie.
 func (r *Runner) Rebase(ctx context.Context, root, upstream string) error {
 	_, err := r.Run(ctx, root, "rebase", "--end-of-options", upstream)

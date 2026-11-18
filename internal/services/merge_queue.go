@@ -50,6 +50,9 @@ type QueueItem struct {
 	Head  string `json:"head"`
 	Base  string `json:"base"`
 	Merge string `json:"merge"`
+	// Message is het bericht van de proef-merge: wat Land in de basis zet (zie merge_dossier.go).
+	// Leeg zolang er geen proef-merge is.
+	Message string `json:"message"`
 	// Conflicts zijn de bestanden die botsen (QueueConflict).
 	Conflicts []string `json:"conflicts"`
 	// Test is de uitslag van het testcommando; nil zonder testcommando, of zolang het loopt.
@@ -135,6 +138,9 @@ type MergeQueue struct {
 	run       CommandRunner
 	review    BranchReviewer
 	notifier  Notifier
+	// messages maakt het bericht van de proef-merges uit het merge-dossier; nil geeft het bericht
+	// van git. NewDossierService zet hem.
+	messages *DossierService
 
 	mu     sync.Mutex
 	queues map[string]*repoQueue
@@ -154,6 +160,8 @@ type queueEntry struct {
 	// generatie telt dan niet meer.
 	generation int
 	cancel     context.CancelFunc
+	// message is het merge-commitbericht dat de gebruiker koos; leeg laat de app het voorstellen.
+	message string
 }
 
 // NewMergeQueue maakt een MergeQueue. run is nil voor de standaardshell zonder Job object; review
@@ -533,6 +541,7 @@ func (q *MergeQueue) work(rq *repoQueue) {
 		ctx, cancel := context.WithTimeout(context.Background(), testTimeout+time.Minute)
 		entry.cancel = cancel
 		root, item := rq.root, entry.item
+		item.Message = entry.message
 		q.mu.Unlock()
 		q.notifier.Emit(EventMergeQueue, rq.main)
 
@@ -573,7 +582,7 @@ func (q *MergeQueue) prepare(ctx context.Context, main, root string, item QueueI
 	}
 	item.Base, item.Head = head.Commit, wt.Head
 
-	merge, conflicts, err := runner.TrialMerge(ctx, root, head.Commit, wt.Head, "Merge branch '"+item.Branch+"'")
+	merge, conflicts, err := q.trialMerge(ctx, root, &item)
 	switch {
 	case err != nil:
 		return fail(err)
@@ -717,7 +726,7 @@ func (e *queueEntry) hasResult() bool {
 func (e *queueEntry) restart() {
 	e.stop()
 	e.item.State = QueueWaiting
-	e.item.Head, e.item.Base, e.item.Merge, e.item.Error = "", "", "", ""
+	e.item.Head, e.item.Base, e.item.Merge, e.item.Message, e.item.Error = "", "", "", "", ""
 	e.item.Conflicts = []string{}
 	e.item.Test, e.item.Review = nil, nil
 }

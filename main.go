@@ -200,6 +200,9 @@ func main() {
 		}
 	}
 	queue := services.NewMergeQueue(workspace, worktrees, statuses, store, runShell, helper, notifier)
+	// Het merge-dossier per agent-branch; de wachtrij maakt er ook het bericht van zijn proef-merges
+	// mee, van Claude als er een API-sleutel is.
+	dossiers := services.NewDossierService(workspace, worktrees, statuses, queue, helper)
 
 	// De installer van een update kan de bestanden pas vervangen als de app dicht is.
 	var app *application.App
@@ -231,6 +234,7 @@ func main() {
 			application.NewService(worktrees),
 			application.NewService(terminals),
 			application.NewService(queue),
+			application.NewService(dossiers),
 			application.NewService(mcp.NewEndpointService(endpoint)),
 			application.NewService(helper),
 			application.NewService(updates),
