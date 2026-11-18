@@ -51,6 +51,9 @@ type Services struct {
 	// Worktrees en Stashes zijn er voor list_worktrees, list_stashes en get_stash; zonder ontbreken die tools.
 	Worktrees *services.WorktreeService
 	Stashes   *services.StashService
+	// Operations en Undo zijn er voor cherry_pick en revert, en voor list_undo en undo_action.
+	Operations *services.OperationService
+	Undo       *services.UndoService
 }
 
 // toolError is een fout voor het model, geen fout van de app.
@@ -88,6 +91,9 @@ func NewTools(app App, svc Services) *Tools {
 	t := &Tools{app: app, services: svc}
 	t.tools = append(t.readTools(), t.inspectTools()...)
 	t.tools = append(t.tools, t.actionTools()...)
+	t.tools = append(t.tools, t.stashActionTools()...)
+	t.tools = append(t.tools, t.historyActionTools()...)
+	t.tools = append(t.tools, t.undoTools()...)
 	if svc.Agents != nil {
 		t.tools = append(t.tools, t.agentTools()...)
 	}
@@ -206,6 +212,10 @@ var explanations = map[string]string{
 	services.CodeAuthFailed:          "the remote did not accept the login or SSH key; the user can sign in again from the error in the app",
 	services.CodeNoIdentity:          "git has no user.name and user.email; the user sets them in the app (Settings, Identity)",
 	services.CodeGitFailed:           "git failed",
+	services.CodeNothingToStash:      "there is nothing to stash",
+	services.CodeStaleStash:          "the stash list changed; call list_stashes again",
+	services.CodeLocalChanges:        "local changes are in the way; the user decides what to do with them in the app",
+	services.CodeUndoBlocked:         "this can no longer be undone safely",
 }
 
 // readTools zijn de tools die alleen lezen, en die de app iets laten tonen.
@@ -966,6 +976,9 @@ func (t *Tools) audit(entry AuditEntry, outcome, detail string) {
 }
 
 var groupLabels = map[string]string{
+	groupStash:    "Stash",
+	groupHistory:  "Cherry-pick and revert",
+	groupUndo:     "Undo",
 	groupStage:    "Stage and unstage",
 	groupCommit:   "Commit",
 	groupBranches: "Switch and create branches",
@@ -982,6 +995,12 @@ func allowed(actions settings.MCPActions, group string) bool {
 		return actions.Branches
 	case groupSync:
 		return actions.Sync
+	case groupStash:
+		return actions.Stash
+	case groupHistory:
+		return actions.History
+	case groupUndo:
+		return actions.Undo
 	default:
 		return false
 	}

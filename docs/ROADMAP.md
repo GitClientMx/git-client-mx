@@ -22,7 +22,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 14 | Installer, auto-update en code signing | Klaar (14 nov. 2026); een certificaat en de eerste release zijn aan jou |
 | 15 | Credentials en identiteit | Klaar (17 nov. 2026) |
 | 16 | Agent-cockpit: worktrees en parallelle agents | Klaar (18 nov. 2026) |
-| 17 | MCP uitbreiden: meer lezen, daarna nieuwe actiegroepen | Fase 1 klaar (18 nov. 2026); fase 2 en 3 open |
+| 17 | MCP uitbreiden: meer lezen, daarna nieuwe actiegroepen | Fase 1 en 2 klaar (18 nov. 2026); fase 3 open |
 
 ## Sluit aan op waar je vastloopt
 
@@ -158,10 +158,15 @@ diffstat van `get_diff` (tests in `TestInspectTools`). De eerste drie bestaan al
 zijn meegegeven; `main.go` deelt dezelfde instanties met de GUI.
 
 **Fase 2: nieuwe actiegroepen** (standaard uit, met bevestiging en auditlog)
-- Groep `stash`: maken, toepassen, weggooien (weggooien met `Danger`).
-- Groep `history`: `cherry_pick` en `revert`; `reset` blijft weg. Bij een conflict lost de gebruiker
-  het op in de app, zoals bij `pull`.
-- `undo_last`, op `undo.go`; en eventueel `stage_lines`, met de regels in de bevestiging.
+- Groep `stash`: `stash_push`, `stash_apply` (met `pop`) en `stash_drop`. Weggooien kan terug met Undo.
+- Groep `history`: `cherry_pick` en `revert`; `reset` blijft weg. Een merge-commit weigeren ze, en bij een
+  conflict lost de gebruiker het op in de app, zoals bij `pull`.
+- Groep `undo`: `list_undo` (lezen) en `undo_action` met het id uit die lijst; de service weigert als
+  het niet meer veilig kan.
+- `stage_lines` is niet gedaan: de bevestiging moet dan de regels laten zien. Eerst een ontwerp.
+
+Fase 2 is klaar (18 nov. 2026), met tests in `stash_history_test.go` en de drie groepen op de pagina
+Instellingen. 29 tools in totaal.
 
 **Fase 3: optioneel**
 - MCP-resources en prompts (`protocol.go` kondigt nu alleen `tools` aan).

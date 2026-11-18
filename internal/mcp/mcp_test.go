@@ -98,15 +98,17 @@ func newRepo(t *testing.T) *repo {
 	r.workspace = workspace
 	r.statuses = services.NewAgentStatuses(nil)
 	r.tools = NewTools(r.app, Services{
-		Changes:   services.NewChangesService(workspace, func([]string) error { return nil }),
-		Commits:   services.NewCommitService(workspace),
-		History:   services.NewHistoryService(workspace),
-		Branches:  services.NewBranchService(workspace),
-		Sync:      services.NewSyncService(workspace, nil),
-		Conflicts: services.NewConflictService(workspace, func([]string) error { return nil }),
-		Agents:    services.NewAgentReporter(workspace, r.statuses),
-		Worktrees: services.NewWorktreeService(workspace, nil, nil, r.statuses),
-		Stashes:   services.NewStashService(workspace),
+		Changes:    services.NewChangesService(workspace, func([]string) error { return nil }),
+		Commits:    services.NewCommitService(workspace),
+		History:    services.NewHistoryService(workspace),
+		Branches:   services.NewBranchService(workspace),
+		Sync:       services.NewSyncService(workspace, nil),
+		Conflicts:  services.NewConflictService(workspace, func([]string) error { return nil }),
+		Agents:     services.NewAgentReporter(workspace, r.statuses),
+		Worktrees:  services.NewWorktreeService(workspace, nil, nil, r.statuses),
+		Stashes:    services.NewStashService(workspace),
+		Operations: services.NewOperationService(workspace),
+		Undo:       services.NewUndoService(workspace),
 	})
 
 	return r

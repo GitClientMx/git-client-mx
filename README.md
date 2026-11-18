@@ -131,8 +131,8 @@ de app een bestand of commit laat tonen. Het staat standaard uit.
    alleen op 127.0.0.1).
 2. Kies **Copy command for Claude Code** en plak het in een terminal. Het commando bevat het
    token; de app haalt het na een minuut weer van het klembord.
-3. Wil je dat Claude Code ook mag stagen, committen, van branch wisselen of synchroniseren, zet
-   die groepen dan aan onder **Actions**. Elke actie vraagt daarna nog bevestiging in de app en komt
+3. Wil je dat Claude Code ook mag stagen, committen, van branch wisselen, synchroniseren, stashen,
+   cherry-picken of reverten, of een actie ongedaan maken, zet die groepen dan aan onder **Actions**. Elke actie vraagt daarna nog bevestiging in de app en komt
    in het auditlog.
 
 Claude Code leest ook de worktrees van de cockpit (`list_worktrees`, met wat andere agents

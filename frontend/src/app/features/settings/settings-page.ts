@@ -25,6 +25,9 @@ const ACTIONS: ActionOption[] = [
   { key: 'commit', label: 'Commit', hint: 'A commit of what is staged, with the message the client suggests.' },
   { key: 'branches', label: 'Switch and create branches', hint: 'Switch to an existing branch, or create a new one.' },
   { key: 'sync', label: 'Fetch, pull and push', hint: 'Sync with the remote. Push publishes your commits.' },
+  { key: 'stash', label: 'Stash', hint: 'Put changes in a stash, apply a stash, or drop one (Undo brings it back).' },
+  { key: 'history', label: 'Cherry-pick and revert', hint: 'Apply or undo one commit on the current branch. Conflicts are left for you.' },
+  { key: 'undo', label: 'Undo', hint: 'Undo an action from the Undo list, such as a commit, a merge or a dropped stash.' },
 ];
 
 const OUTCOMES: Record<string, string> = {

@@ -122,6 +122,12 @@ type MCPActions struct {
 	Branches bool `json:"branches"`
 	// Sync: fetch, pull en push.
 	Sync bool `json:"sync"`
+	// Stash: wijzigingen opbergen, terugzetten en een stash weggooien.
+	Stash bool `json:"stash"`
+	// History: cherry-pick en revert van één commit.
+	History bool `json:"history"`
+	// Undo: een actie uit de lijst van Ongedaan maken terugdraaien.
+	Undo bool `json:"undo"`
 }
 
 // MCP geeft de instellingen van het MCP-endpoint, met de standaardpoort als er nog geen is.

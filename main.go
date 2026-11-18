@@ -111,15 +111,17 @@ func main() {
 	// Dezelfde services voor de GUI en het MCP-endpoint: dezelfde validatie, en de log-sessies en
 	// het slot per repository gedeeld.
 	toolServices := mcp.Services{
-		Changes:   services.NewChangesService(workspace, trash.Move),
-		Commits:   services.NewCommitService(workspace),
-		History:   services.NewHistoryService(workspace),
-		Branches:  services.NewBranchService(workspace),
-		Sync:      services.NewSyncService(workspace, notifier),
-		Conflicts: services.NewConflictService(workspace, trash.Move),
-		Agents:    services.NewAgentReporter(workspace, statuses),
-		Worktrees: worktrees,
-		Stashes:   services.NewStashService(workspace),
+		Changes:    services.NewChangesService(workspace, trash.Move),
+		Commits:    services.NewCommitService(workspace),
+		History:    services.NewHistoryService(workspace),
+		Branches:   services.NewBranchService(workspace),
+		Sync:       services.NewSyncService(workspace, notifier),
+		Conflicts:  services.NewConflictService(workspace, trash.Move),
+		Agents:     services.NewAgentReporter(workspace, statuses),
+		Worktrees:  worktrees,
+		Stashes:    services.NewStashService(workspace),
+		Operations: services.NewOperationService(workspace),
+		Undo:       services.NewUndoService(workspace),
 	}
 
 	// attention haalt het venster naar voren als het endpoint de gebruiker iets vraagt of toont.
@@ -164,9 +166,9 @@ func main() {
 			application.NewService(toolServices.History),
 			application.NewService(toolServices.Branches),
 			application.NewService(toolServices.Sync),
-			application.NewService(services.NewOperationService(workspace)),
+			application.NewService(toolServices.Operations),
 			application.NewService(toolServices.Stashes),
-			application.NewService(services.NewUndoService(workspace)),
+			application.NewService(toolServices.Undo),
 			application.NewService(toolServices.Conflicts),
 			application.NewService(services.NewAskpassService(broker)),
 			application.NewService(services.NewCredentialService(runner, credstore.Store{})),
