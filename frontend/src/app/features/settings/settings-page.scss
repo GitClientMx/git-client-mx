@@ -55,9 +55,11 @@
 }
 
 // Elk tabblad: twee kolommen naast elkaar, en onder elkaar zodra het venster te smal wordt.
+// auto-fill en niet auto-fit: een tabblad met één blok houdt zo ook twee kolommen, in plaats van
+// dat dat blok over de hele breedte uitrekt.
 .panel {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
   align-items: start;
   gap: var(--space-4);
 
@@ -77,38 +79,6 @@
 
   &--full {
     grid-column: 1 / -1;
-  }
-
-  // Uitleg links, de bediening rechts.
-  &--aside {
-    display: grid;
-    grid-column: 1 / -1;
-    grid-template-columns: 1fr 1fr;
-    align-items: start;
-    gap: var(--space-2) var(--space-4);
-
-    > * {
-      grid-column: 2;
-    }
-
-    > .section__title {
-      grid-column: 1 / -1;
-    }
-
-    > .section__intro {
-      grid-column: 1;
-      grid-row: 2 / span 12;
-    }
-
-    @media (max-width: 960px) {
-      grid-template-columns: 1fr;
-
-      > *,
-      > .section__intro {
-        grid-column: 1;
-        grid-row: auto;
-      }
-    }
   }
 
   &__title {

@@ -1,0 +1,245 @@
+# Ontwikkelen en beheren
+
+Voor wie aan git-client-mx werkt of hem zelf bouwt en uitrolt. Wat de app doet, staat in de
+[README](../README.md); het plan en de mijlpalen in [PLAN.md](PLAN.md) en [ROADMAP.md](ROADMAP.md).
+De interface is Engels, ook wat Claude in de app zegt; het commentaar in de code en deze
+documentatie zijn Nederlands.
+
+## Nodig
+
+- Go 1.26 of nieuwer, Node.js 24 met npm, git 2.40 of nieuwer
+- `wails3` v3.1.0: `go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`
+- `golangci-lint` v2, voor `wails3 task lint`
+
+## Commando's
+
+| Commando | Wat het doet |
+|---|---|
+| `wails3 dev` | App met live reload: Go wordt herbouwd bij wijzigingen, de frontend draait op `ng serve` (poort 9245) |
+| `wails3 build` | Productiebuild naar `bin/git-client-mx.exe` |
+| `wails3 task test` | Go-tests (`internal/...`) en Vitest |
+| `wails3 task lint` | `golangci-lint` en ESLint |
+| `npm run screenshots` (in `frontend`) | Maakt de screenshots in `docs/screenshots` opnieuw, van een verzonnen demo-repository (na `npm run e2e:build`) |
+| `wails3 task run:server` | De app als gewone webserver op http://localhost:8080, met werkende bindings; bedoeld voor E2E-tests |
+
+`wails3 task build:frontend` genereert eerst de bindings in `frontend/bindings` en bouwt dan de
+frontend naar `frontend/dist`, die Go embedt.
+
+Het icon staat als vector in `build/appicon.svg`. `npm run icon` (in `frontend`) rendert daaruit
+`build/appicon.png` en `frontend/public/favicon.ico`. De volgende `wails3 build` maakt van de PNG
+het Windows- en het macOS-icon, of meteen met `wails3 task common:generate:icons`. Het ontwerp en de
+concepten staan in [docs/icon](icon/ONTWERP.md).
+
+## CI
+
+Forgejo Actions op Codeberg: [.forgejo/workflows/ci.yml](../.forgejo/workflows/ci.yml). Bij elke push
+en pull request, behalve als alleen documentatie verandert, en met de hand via Run workflow:
+
+- **Go**: de tests op Linux zonder cgo (`-tags purego`: de Linux-backend van Wails laadt GTK pas
+  bij het starten), `golangci-lint` voor Linux en voor Windows, en een Windows-build.
+- **Frontend**: `npm ci`, ESLint, Vitest en de productiebuild met de budgetten.
+- **End-to-end**: de Playwright-tests hieronder, in de headless shell van Chromium.
+
+Actions staan op Codeberg standaard uit; aanzetten kan onder Instellingen → Eenheden → Overzicht.
+De gedeelde runners (`codeberg-medium`: 4 CPU, 8 GB, hoogstens 10 minuten per job) zijn er alleen
+voor publieke repositories met een vrije licentie. Anders kan een eigen
+[Forgejo-runner](https://forgejo.org/docs/latest/admin/actions/) die het label `codeberg-medium`
+krijgt, of `runs-on` in de workflow wordt aangepast.
+
+## End-to-end-tests
+
+Playwright tegen de app in de servermodus, in `frontend/e2e`. Elke test maakt een eigen
+repository in een tijdelijke map en opent die zoals de app na een herstart de tabs terugzet. De
+server krijgt een eigen git-config en eigen instellingen, met één voorbeeldrepository in de
+recente lijst voor de test van het startscherm.
+
+```bash
+cd frontend && npm run e2e:build && npm run e2e
+```
+
+`e2e:build` bouwt de frontend en `bin/git-client-mx-server(.exe)` (`go build -tags server`); daarna
+is `npm run e2e` genoeg zolang er alleen aan de tests iets verandert. Op Windows draaien ze in de
+geïnstalleerde Edge, elders in Chromium (`npx playwright install chromium`). De repositories en
+instellingen van de laatste run blijven in `git-client-mx-e2e` in de tijdelijke map staan om na
+te kijken. Instelbaar met `GCMX_E2E_PORT` (standaard 9877), `GCMX_E2E_CHANNEL` (een andere
+browser, bijvoorbeeld `chrome`) en `GCMX_E2E_ROOT` (een andere werkmap).
+
+## Releases en updates
+
+Een tag `v*` (bijvoorbeeld `v0.2.0`) maakt via [.forgejo/workflows/release.yml](../.forgejo/workflows/release.yml)
+een release op Codeberg met de Windows-installer en `SHA256SUMS`:
+
+```bash
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+- **Installer**: NSIS (`build/windows/nsis/project.nsi`), per gebruiker in
+  `%LOCALAPPDATA%\Programs\Git Client MX`, zonder UAC. Met snelkoppelingen, een uninstaller en
+  op de laatste pagina de app starten. De versie komt uit de tag.
+- **Updates**: alleen een build uit zo'n release zoekt naar updates (de workflow geeft de bron mee
+  met `-X main.updateSource`); een eigen build niet. De app vraagt de nieuwste release op bij
+  Codeberg, een halve minuut na het starten en daarna elke dag. Is er een nieuwere, dan staat dat
+  in de statusbalk. **Update** haalt de installer op, controleert hem met `SHA256SUMS`, start hem
+  en sluit de app. Vanzelf zoeken kan uit bij **Settings**; met de hand zoeken (**Check now**) kan daar ook.
+- **Ondertekenen**: alleen als de repository de secrets `SIGN_PFX_BASE64` (een
+  code-signing-certificaat als .pfx, in base64) en `SIGN_PFX_PASSWORD` heeft. Dan ondertekent
+  `build/windows/sign.sh` (osslsigncode) de exe, de installer en de uninstaller. Zonder
+  certificaat is de release niet ondertekend en waarschuwt Windows SmartScreen bij het installeren.
+- Kan de automatische token van de workflow geen release maken, zet dan een token met
+  `write:repository` in het secret `RELEASE_TOKEN`.
+
+## Omgevingsvariabelen
+
+| Variabele | Waarvoor |
+|---|---|
+| `GIT_CLIENT_MX_SETTINGS` | Ander instellingenbestand dan `%APPDATA%\git-client-mx\settings.json`, bijvoorbeeld voor E2E met een eigen recente lijst |
+| `GIT_CLIENT_MX_TRASH_TEST=1` | Draait ook de test die echt een bestand in de prullenbak zet |
+| `GIT_CLIENT_MX_CREDENTIAL_TEST=1` | Draait ook de test die echt een referentie in Windows Referentiebeheer zet (met een eigen voorvoegsel) en weer verwijdert |
+| `GIT_CLIENT_MX_ASKPASS_EXE` | Pad naar `bin/git-client-mx.exe`: test askpass met de echte app-binary in plaats van de test-binary |
+| `GIT_CLIENT_MX_MCP_TOKEN` | Alleen in de servermodus: een vast token voor het MCP-endpoint, want daar is geen klembord om de configuratie op te zetten |
+
+`GIT_CLIENT_MX_ASKPASS_ADDR` en `GIT_CLIENT_MX_ASKPASS_TOKEN` zet de app zelf, alleen voor de
+git-processen die hij start. Staan ze in de omgeving, dan gedraagt de binary zich als
+askpass-helper in plaats van de app te openen.
+
+## Credentials en identiteit
+
+Onder **Settings**:
+
+- **Identity**: je naam en e-mailadres voor commits, voor alle repositories en eventueel anders in
+  de repository die open is. Strandt een commit omdat git ze niet kent, dan kan het ook vanuit de
+  melding (**Set name and email**).
+- **HTTPS logins**: wat de Git Credential Manager in Windows Referentiebeheer bewaart, per host en
+  gebruiker. **Add login…** bewaart een token, of laat je zonder wachtwoord aanmelden via het
+  venster van de GCM (vaak in de browser). De app bewaart zelf niets en leest de geheimen nooit.
+- **SSH keys**: de sleutels in `~/.ssh` met vingerafdruk en voor welke hosts `~/.ssh/config` ze
+  gebruikt; de publieke sleutel kopiëren, een nieuwe Ed25519-sleutel maken (met passphrase als je
+  wilt) of een sleutel naar de prullenbak.
+
+Weigert een remote je login bij fetch, pull of push, dan staat bij de fout **Sign in again**: de
+app vergeet de opgeslagen login voor die host en probeert het opnieuw, zodat git weer vraagt
+(bijvoorbeeld met een ander account). Bij SSH brengt **SSH keys** je naar de sleutels.
+
+## Claude Code koppelen (MCP)
+
+De app heeft een MCP-endpoint waarmee Claude Code de repository leest die in de app open is, en
+de app een bestand of commit laat tonen. Het staat standaard uit.
+
+1. Open **Settings** in de app, zet **Enable endpoint** aan en kies **Save** (poort 39218,
+   alleen op 127.0.0.1).
+2. Kies **Copy command for Claude Code** en plak het in een terminal. Het commando bevat het
+   token; de app haalt het na een minuut weer van het klembord.
+3. Wil je dat Claude Code ook mag stagen, committen, van branch wisselen, synchroniseren, stashen,
+   cherry-picken of reverten, of een actie ongedaan maken, zet die groepen dan aan onder **Actions**. Elke actie vraagt daarna nog bevestiging in de app en komt
+   in het auditlog.
+
+Claude Code leest ook de worktrees van de cockpit (`list_worktrees`, met wat andere agents
+meldden), de stashes (`list_stashes`, `get_stash`) en wie een regel het laatst veranderde
+(`get_blame`), en `get_diff` zonder pad geeft een diffstat van alle bestanden. Dat verandert niets en vraagt geen bevestiging.
+
+De app biedt ook prompts aan die je zelf start: `review_staged`, `suggest_commit_message`,
+`explain_commit`, `summarize_agents` en `resolve_conflict`. In Claude Code zijn dat slash-commando's
+van de vorm `/mcp__git-client-mx__review_staged` (controleer de schrijfwijze in je versie). Een prompt
+bevat alleen instructies: Claude haalt de gegevens zelf op met de tools hierboven, en voor een
+actie, zoals committen, vraagt de app daarna nog steeds toestemming.
+
+Het token staat met DPAPI versleuteld in `mcp-secrets.dat`, het auditlog in `mcp-audit.json`,
+beide naast `settings.json`.
+
+## Agent-cockpit (Worktrees)
+
+Laat je Claude Code parallel werken in eigen worktrees, dan zie je ze onder **Worktrees** (Ctrl+5)
+naast elkaar, vergeleken met de branch van de tab (meestal `main`). Per worktree staat er:
+
+- **wat er gebeurt**: *Running* zolang Claude Code de worktree locked (zo doet het dat bij een
+  agent), *Idle* als er niets draait, of wat de agent zelf meldt (*Working*, *Waiting for you*,
+  *Done*, *Blocked*, met een regel uitleg);
+- **hoe ver hij is**: hoeveel commits hij voor en achter loopt, en hoeveel bestanden nog niet
+  gecommit zijn;
+- **waar het botst**: welke bestanden zouden conflicteren als je hem merget, en met welke andere
+  agent hij dezelfde bestanden anders veranderde. De app rekent dat uit met `git merge-tree`, zonder
+  een werkmap aan te raken.
+
+Rechts staan de bestanden en de diff van de gekozen worktree sinds hij afsplitste. Vanuit de
+weergave kan het volgende:
+
+- **Open as tab**: de worktree openen als eigen tab.
+- **Start Claude Code**: een terminal met `claude` in de worktree. Dat is Windows Terminal, en anders
+  een eigen venster.
+- **Merge into main…**: altijd met een merge-commit, zodat History laat zien wat van welke agent
+  kwam. Bij een conflict ga je naar Changes, zoals bij elke merge.
+- **Remove…**: de worktree weghalen, en desgewenst zijn branch (terug te halen met Undo). Werk dat
+  nog niet gecommit is, gaat naar de prullenbak. Een worktree waar een agent in draait, blijft staan.
+- **New agent…**: een worktree `.claude/worktrees/<naam>` op een nieuwe branch `agent/<naam>`,
+  vanaf de branch van de tab, en meteen Claude Code erin.
+
+De app zet `/.claude/worktrees/` in `.git/info/exclude` zodra er agent-worktrees zijn. Dat bestand
+is lokaal. Zo staan de mappen van de agents niet als niet-gevolgd in Changes.
+
+Wil je dat agents hun status melden, zet dan het MCP-endpoint aan (zie hierboven) en zet in de
+`CLAUDE.md` van het project bijvoorbeeld:
+
+```
+Report your progress with the git-client-mx tool report_status: when you start, at milestones,
+when you wait for me, and when you are done or blocked. Use your working directory as worktree.
+```
+
+`report_status` verandert niets aan git en vraagt dus geen bevestiging. Hij werkt alleen voor een
+worktree van een repository die in de app open is. Meldingen staan alleen in het geheugen van de
+app.
+
+## Claude in de app
+
+Loop je vast, bijvoorbeeld met een merge die niet wil, dan zoekt Claude uit wat er aan de hand is
+in de repository die open is. Hij kijkt rond met git-commando's die alleen lezen, stelt een plan
+voor en voert dat uit zodra jij het goedkeurt. Vlak daarvoor legt de app een herstelpunt vast;
+**Restore** in het gesprek zet alles terug. Pushen, niet-gevolgde bestanden weggooien, een
+branch met eigen commits verwijderen en een stash weggooien vragen daarna nog een keer.
+
+1. Maak een API-sleutel op console.anthropic.com.
+2. Open **Settings**, plak de sleutel bij **Claude** en kies **Save**. De app controleert hem
+   bij Anthropic en bewaart hem met DPAPI versleuteld in `assistant-secrets.dat`, naast
+   `settings.json`. Kies daar ook het model (standaard Claude Opus 5.5).
+3. Open het paneel met de knop met de sterretjes in de top bar, of kies **Let Claude fix
+   this** bij een foutmelding.
+
+Gesprekken kosten tokens op je eigen Anthropic-account; onder het invoerveld staat hoeveel.
+
+Wat Claude van git ziet, gaat naar Anthropic. Wachtwoorden en tokens in remote-URL's en in
+`http.extraHeader` haalt de app er eerst uit; een geheim dat in een bestand of commit staat niet.
+
+## Sneltoetsen
+
+| Toets | Doet |
+|---|---|
+| Ctrl+K | Command palette: elk commando, elke branch en elke recente repository |
+| Ctrl+1 … Ctrl+5 | Changes, History, Branches, Stashes, Worktrees |
+| Ctrl+, | Settings |
+| Ctrl+Shift+F / L / P | Fetch, pull, push |
+| Ctrl+Shift+A | Paneel van Claude |
+| Ctrl+Shift+Z | De laatste actie ongedaan maken |
+| Ctrl+Enter | Committen (in het commitbericht) |
+
+In een tekstveld of de merge-editor werkt alleen Ctrl+K; de rest is daar van het veld zelf.
+
+## Opbouw
+
+```
+main.go              bootstrap: services registreren, venster openen
+internal/git         git aanroepen en uitvoer parsen; weet niets van Wails
+internal/services    de API voor de frontend en de MCP-server; weet niets van Wails
+internal/mcp         het MCP-endpoint voor Claude Code: JSON-RPC over HTTP, tools, bevestiging, auditlog
+internal/assistant   Claude in de app: de agentlus, de lijst met toegestane git-commando's, herstelpunten
+internal/desktop     wat wel Wails of Windows nodig heeft: native dialogen, het klembord, een terminal met Claude Code
+internal/repo        watcher op de git-metadata (meldt repo:changed)
+internal/settings    recente repositories, instellingen van MCP en Claude, de kluis met tokens en sleutel
+internal/trash       prullenbak van het besturingssysteem
+internal/askpass     git en ssh vragen via een dialoog in de app om wachtwoord of passphrase
+internal/credstore   de logins van git in Windows Referentiebeheer: lijst en verwijderen
+internal/sshkeys     SSH-sleutels in ~/.ssh: lezen, maken, waarvoor ~/.ssh/config ze gebruikt
+frontend/            Angular-workspace
+  bindings/          gegenereerd door wails3, niet met de hand wijzigen
+  src/app/core       Backend (enige toegang tot de bindings), stores, thema
+  src/app/features   de weergaven
+  src/app/shared     gedeelde UI en hulpfuncties
+```

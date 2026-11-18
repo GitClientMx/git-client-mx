@@ -13,7 +13,8 @@
     "lint:fix": "eslint . --fix",
     "e2e": "playwright test",
     "e2e:build": "ng build && node e2e/build-server.mjs",
-    "icon": "node scripts/icon.mjs"
+    "icon": "node scripts/icon.mjs",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "private": true,
   "packageManager": "npm@11.13.0",

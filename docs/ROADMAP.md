@@ -96,7 +96,7 @@ Meer dan één repository tegelijk open, elk in een eigen tab.
 Forgejo Actions of Woodpecker: bij elke push de Go-tests, golangci-lint, Vitest en de build.
 
 Gekozen: Forgejo Actions ([.forgejo/workflows/ci.yml](../.forgejo/workflows/ci.yml)); Woodpecker
-op Codeberg vraagt eerst toegang aan. Zie CI in [README.md](../README.md).
+op Codeberg vraagt eerst toegang aan. Zie CI in [ONTWIKKELEN.md](ONTWIKKELEN.md).
 
 ### 13. End-to-end-tests met Playwright
 
@@ -109,14 +109,14 @@ zodat Windows niet waarschuwt.
 
 Gedaan: een release-workflow bij een tag (NSIS-installer per gebruiker, SHA256SUMS, ondertekenen
 als er een certificaat in de secrets staat) en een update-check in de app tegen de releases op
-Codeberg. Zie Releases en updates in [README.md](../README.md).
+Codeberg. Zie Releases en updates in [ONTWIKKELEN.md](ONTWIKKELEN.md).
 
 ### 15. Credentials en identiteit
 
 Opgeslagen HTTPS-logins bekijken, toevoegen (aanmelden of een token) en verwijderen; bij een
 geweigerde login opnieuw aanmelden vanuit de fout; SSH-sleutels bekijken en maken; naam en
 e-mailadres globaal en per repository. Zie Credentials en identiteit in
-[README.md](../README.md).
+[ONTWIKKELEN.md](ONTWIKKELEN.md).
 
 ## Wat geen andere git-client heeft
 
@@ -131,7 +131,7 @@ toont ze naast elkaar:
 
 Vanuit de weergave merge je met een merge-commit, ruim je op (ongecommit werk gaat naar de
 prullenbak), en maak je een nieuwe agent-worktree met Claude Code erin. Zie Agent-cockpit in
-[README.md](../README.md).
+[ONTWIKKELEN.md](ONTWIKKELEN.md).
 
 Ideeën voor daarna, van dezelfde lijst (18 nov. 2026):
 - **Commit-splitser**: Claude verdeelt een rommelige werkmap in logische commits, per hunk of per
