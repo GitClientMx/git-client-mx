@@ -1,0 +1,290 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+
+import { RepositoryStore } from '../../core/state/repository-store';
+import { AppError } from '../../core/wails/app-error';
+import { BoundaryFile } from '../../core/wails/backend';
+import { agentWorktree, createFakeBackend, FakeBackend, mergeQueueList, provideFakeBackend, queueItem, REPOSITORY, worktree, worktreeList } from '../../testing/fake-backend';
+import { boundaryChange, boundaryLine, boundaryText, mergedBoundaryFiles } from './boundaries';
+import { WorktreesPage } from './worktrees-page';
+
+/** Een bestand binnen een grens; standaard een migratie die de agent committe. */
+function boundaryFile(overrides: Partial<BoundaryFile> = {}): BoundaryFile {
+
+  return {
+    file: 'database/migrations/001.sql',
+    pattern: 'database/migrations/**',
+    reason: 'Migrations run on production',
+    uncommitted: false,
+    committed: true,
+    ...overrides,
+  };
+}
+
+describe('Grenzen voor agents in de cockpit', () => {
+  let backend: FakeBackend;
+
+  beforeEach(() => {
+    backend = createFakeBackend();
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideFakeBackend(backend)] });
+  });
+
+  afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = '')));
+
+  async function render(): Promise<HTMLElement> {
+
+    await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
+
+    const fixture = TestBed.createComponent(WorktreesPage);
+    const root = fixture.nativeElement as HTMLElement;
+
+    await vi.waitFor(() => expect(root.textContent).not.toContain('Loading…'));
+    await fixture.whenStable();
+
+    return root;
+  }
+
+  function button(scope: ParentNode, label: string): HTMLButtonElement | undefined {
+
+    return [...scope.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === label);
+  }
+
+  function texts(scope: ParentNode, selector: string): string[] {
+
+    return [...scope.querySelectorAll(selector)].map((element) => element.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+  }
+
+  /** Wacht op de bevestigingsdialoog met deze titel. */
+  async function dialogTitled(title: string): Promise<HTMLElement> {
+
+    return vi.waitFor(() => {
+      const dialog = document.querySelector<HTMLElement>('.confirm');
+
+      expect(dialog?.querySelector('.dialog__title')?.textContent).toBe(title);
+
+      return dialog as HTMLElement;
+    });
+  }
+
+  /** De velden van de dialoog met grenzen: per regel het pad en de reden. */
+  function fields(): HTMLInputElement[] {
+
+    return [...document.querySelectorAll<HTMLInputElement>('.boundaries input')];
+  }
+
+  function type(input: HTMLInputElement, value: string): void {
+
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+  }
+
+  it('markeert een worktree die bestanden binnen een grens raakt, in de lijst en in het detailpaneel', async () => {
+    backend.worktrees.mockResolvedValue(
+      worktreeList([
+        worktree(),
+        agentWorktree('one', {
+          changed: 1,
+          boundaries: [
+            boundaryFile({ uncommitted: true, committed: false }),
+            boundaryFile({ file: 'composer.lock', pattern: 'composer.lock', reason: '', uncommitted: true, committed: true }),
+          ],
+        }),
+        agentWorktree('two', { boundaries: [boundaryFile({ file: '.github/workflows/ci.yml', pattern: '.github/**', reason: 'CI is mine' })] }),
+        agentWorktree('three'),
+      ]),
+    );
+
+    const root = await render();
+    const [, one, two, three] = [...root.querySelectorAll<HTMLElement>('.pick')];
+
+    expect(texts(one, '.worktree__warning')).toEqual(['Inside a boundary: 2 files']);
+    // De tooltip noemt de bestanden met de reden en de grens.
+    expect(one.querySelector<HTMLElement>('.worktree__warning')?.title).toBe(
+      'database/migrations/001.sql: Migrations run on production (database/migrations/**)\ncomposer.lock (composer.lock)',
+    );
+    expect(texts(two, '.worktree__warning')).toEqual(['Inside a boundary: .github/workflows/ci.yml']);
+    expect(texts(three, '.worktree__warning')).toEqual([]);
+
+    // Het detailpaneel van de gekozen agent noemt per bestand de grens, de reden en hoe hij het veranderde.
+    await vi.waitFor(() =>
+      expect(texts(root, '[aria-label="Boundaries for agents"] p')).toEqual([
+        'database/migrations/001.sql is inside the boundary database/migrations/**: Migrations run on production · not committed yet',
+        'composer.lock is inside the boundary composer.lock · committed, and changed again since',
+      ]),
+    );
+  });
+
+  it('vraagt bij Merge into … een extra bevestiging met de bestanden en de redenen', async () => {
+    const one = agentWorktree('one', {
+      boundaries: [
+        boundaryFile(),
+        boundaryFile({ file: 'composer.lock', pattern: 'composer.lock', reason: '' }),
+        // Nog niet gecommit: dat komt niet mee met de merge.
+        boundaryFile({ file: 'database/migrations/002.sql', uncommitted: true, committed: false }),
+      ],
+    });
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
+
+    const root = await render();
+
+    // Eerst de gewone vraag, dan de extra; annuleren daar merget niet.
+    button(root, 'Merge into main…')?.click();
+    button(await dialogTitled('Merge agent/one into main?'), 'Merge')?.click();
+
+    const extra = await dialogTitled('Merge changes inside a boundary?');
+
+    expect(extra.querySelector('.dialog__message')?.textContent).toBe(
+      'agent/one changes 2 files inside the boundaries you set for agents:\n\n'
+        + 'database/migrations/001.sql: Migrations run on production (database/migrations/**)\ncomposer.lock (composer.lock)\n\n'
+        + 'Look at these changes before you merge.',
+    );
+    expect(button(extra, 'Merge anyway')?.classList).toContain('button--danger');
+    button(extra, 'Cancel')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.confirm')).toBeNull());
+    expect(backend.merge).not.toHaveBeenCalled();
+
+    // Toch mergen.
+    button(root, 'Merge into main…')?.click();
+    button(await dialogTitled('Merge agent/one into main?'), 'Merge')?.click();
+    button(await dialogTitled('Merge changes inside a boundary?'), 'Merge anyway')?.click();
+    await vi.waitFor(() => expect(backend.merge).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', true));
+  });
+
+  it('vraagt niets extra als alleen ongecommit werk binnen een grens valt', async () => {
+    const one = agentWorktree('one', { changed: 1, boundaries: [boundaryFile({ uncommitted: true, committed: false })] });
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
+
+    const root = await render();
+
+    button(root, 'Merge into main…')?.click();
+    button(await dialogTitled('Merge agent/one into main?'), 'Merge')?.click();
+    await vi.waitFor(() => expect(backend.merge).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', true));
+  });
+
+  it('vraagt in de merge-wachtrij een extra bevestiging voordat de proef-merge in main komt', async () => {
+    const one = agentWorktree('one', { boundaries: [boundaryFile()] });
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
+    backend.mergeQueue.mockResolvedValue(mergeQueueList([queueItem('one')]));
+
+    const root = await render();
+    const card = await vi.waitFor(() => {
+      const element = root.querySelector<HTMLElement>('.card');
+
+      expect(element).not.toBeNull();
+
+      return element as HTMLElement;
+    });
+
+    button(card, 'Merge into main')?.click();
+    button(await dialogTitled('Merge agent/one into main?'), 'Merge')?.click();
+
+    const extra = await dialogTitled('Merge changes inside a boundary?');
+
+    expect(extra.querySelector('.dialog__message')?.textContent).toContain('database/migrations/001.sql: Migrations run on production (database/migrations/**)');
+    button(extra, 'Cancel')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.confirm')).toBeNull());
+    expect(backend.landMerge).not.toHaveBeenCalled();
+
+    button(card, 'Merge into main')?.click();
+    button(await dialogTitled('Merge agent/one into main?'), 'Merge')?.click();
+    button(await dialogTitled('Merge changes inside a boundary?'), 'Merge anyway')?.click();
+    await vi.waitFor(() => expect(backend.landMerge).toHaveBeenCalledWith(REPOSITORY.root, one.path));
+  });
+
+  it('bewerkt de grenzen via de toolbar, en laadt daarna de worktrees opnieuw', async () => {
+    const root = await render();
+    const loads = backend.worktrees.mock.calls.length;
+
+    // Zonder grenzen begint de dialoog met een lege regel.
+    button(root, 'No boundaries')?.click();
+    await vi.waitFor(() => expect(fields()).toHaveLength(2));
+    type(fields()[0], 'database/migrations/**');
+    type(fields()[1], 'Migrations run on production');
+
+    button(document.querySelector('.boundaries') as HTMLElement, 'Add boundary')?.click();
+    await vi.waitFor(() => expect(fields()).toHaveLength(4));
+    type(fields()[2], 'composer.lock');
+
+    button(document.querySelector('.boundaries') as HTMLElement, 'Save')?.click();
+    await vi.waitFor(() =>
+      expect(backend.saveAgentBoundaries).toHaveBeenCalledWith(REPOSITORY.root, [
+        { pattern: 'database/migrations/**', reason: 'Migrations run on production' },
+        { pattern: 'composer.lock', reason: '' },
+      ]),
+    );
+    await vi.waitFor(() => expect(document.querySelector('.boundaries')).toBeNull());
+    expect(backend.worktrees.mock.calls.length).toBeGreaterThan(loads);
+
+    // De knop telt ze, en de tooltip noemt ze.
+    const toolbarButton = await vi.waitFor(() => {
+      const element = button(root, '2 boundaries');
+
+      expect(element).toBeDefined();
+
+      return element as HTMLButtonElement;
+    });
+
+    expect(toolbarButton.title).toBe('Files agents should not change without your OK:\ndatabase/migrations/**\ncomposer.lock');
+
+    // Opnieuw openen toont ze; een regel weghalen en bewaren.
+    toolbarButton.click();
+    await vi.waitFor(() => expect(fields().map((field) => field.value)).toEqual(['database/migrations/**', 'Migrations run on production', 'composer.lock', '']));
+    document.querySelector<HTMLButtonElement>('.boundaries button[aria-label="Remove boundary 1"]')?.click();
+    await vi.waitFor(() => expect(fields()).toHaveLength(2));
+    button(document.querySelector('.boundaries') as HTMLElement, 'Save')?.click();
+    await vi.waitFor(() => expect(backend.saveAgentBoundaries).toHaveBeenLastCalledWith(REPOSITORY.root, [{ pattern: 'composer.lock', reason: '' }]));
+    await vi.waitFor(() => expect(button(root, '1 boundary')).toBeDefined());
+  });
+
+  it('houdt de dialoog open met de melding als de backend een grens weigert', async () => {
+    backend.saveAgentBoundaries.mockRejectedValue(new AppError('invalid_argument', 'boundary "[abc": the pattern is malformed'));
+
+    const root = await render();
+
+    button(root, 'No boundaries')?.click();
+    await vi.waitFor(() => expect(fields()).toHaveLength(2));
+    type(fields()[0], '[abc');
+    button(document.querySelector('.boundaries') as HTMLElement, 'Save')?.click();
+
+    await vi.waitFor(() => expect(document.querySelector('.boundaries [role="alert"]')?.textContent).toBe('Not saved: boundary "[abc": the pattern is malformed.'));
+    expect(fields()[0].value).toBe('[abc');
+    expect(button(root, 'No boundaries')).toBeDefined();
+  });
+
+  it('laat de grenzen van de repository zien zoals ze bewaard zijn', async () => {
+    backend.agentBoundaries.mockResolvedValue([{ pattern: '.github/**', reason: 'CI is mine' }]);
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(button(root, '1 boundary')).toBeDefined());
+    expect(backend.agentBoundaries).toHaveBeenCalledWith(REPOSITORY.root);
+  });
+});
+
+describe('boundaries', () => {
+  it('schrijft kort welke bestanden binnen een grens vallen', () => {
+    expect(boundaryText([boundaryFile()])).toBe('Inside a boundary: database/migrations/001.sql');
+    expect(boundaryText([boundaryFile(), boundaryFile({ file: 'composer.lock' })])).toBe('Inside a boundary: 2 files');
+  });
+
+  it('noemt een bestand met de reden en de grens', () => {
+    expect(boundaryLine(boundaryFile())).toBe('database/migrations/001.sql: Migrations run on production (database/migrations/**)');
+    expect(boundaryLine(boundaryFile({ reason: '' }))).toBe('database/migrations/001.sql (database/migrations/**)');
+  });
+
+  it('zegt hoe de worktree het bestand verandert', () => {
+    expect(boundaryChange(boundaryFile({ uncommitted: true, committed: false }))).toBe('not committed yet');
+    expect(boundaryChange(boundaryFile())).toBe('committed');
+    expect(boundaryChange(boundaryFile({ uncommitted: true }))).toBe('committed, and changed again since');
+  });
+
+  it('neemt voor een merge alleen wat in eigen commits zit', () => {
+    const files = [boundaryFile(), boundaryFile({ file: 'b.sql', uncommitted: true, committed: false })];
+
+    expect(mergedBoundaryFiles(agentWorktree('one', { boundaries: files })).map((file) => file.file)).toEqual(['database/migrations/001.sql']);
+    expect(mergedBoundaryFiles(undefined)).toEqual([]);
+  });
+});

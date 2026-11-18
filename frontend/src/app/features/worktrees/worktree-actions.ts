@@ -10,6 +10,7 @@ import { WorktreeStore } from '../../core/state/worktree-store';
 import { AgentState, QueueItem, WorktreeInfo } from '../../core/wails/backend';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { prompt } from '../../shared/ui/prompt-dialog';
+import { confirmBoundaries, mergedBoundaryFiles } from './boundaries';
 import { confirmRemove } from './remove-worktree-dialog';
 import { listText, plural } from '../../shared/format';
 
@@ -142,8 +143,10 @@ export class WorktreeActions {
     }
 
     const ok = await confirm(this.dialog, { title: `Merge ${item.branch} into ${base}?`, message: lines.join('\n\n'), confirm: 'Merge' });
+    // De grenzen voor agents: wat de branch in eigen commits verandert, komt mee met de proef-merge.
+    const guarded = mergedBoundaryFiles(this.store.worktrees().find((worktree) => worktree.path === item.path));
 
-    if (ok && (await this.queue.land(item))) {
+    if (ok && (await confirmBoundaries(this.dialog, item.branch, guarded)) && (await this.queue.land(item))) {
       await this.store.load(true);
     }
   }
@@ -198,6 +201,10 @@ export class WorktreeActions {
     const ok = await confirm(this.dialog, { title: `Merge ${worktree.branch} into ${base}?`, message: lines.join('\n\n'), confirm: 'Merge' });
 
     if (!ok) {
+      return;
+    }
+
+    if (!(await confirmBoundaries(this.dialog, worktree.branch, mergedBoundaryFiles(worktree)))) {
       return;
     }
 

@@ -101,6 +101,18 @@
   </section>
 }
 
+@if (w.boundaries.length > 0) {
+  <section class="warnings" aria-label="Boundaries for agents">
+    @for (file of w.boundaries; track file.file) {
+      <p>
+        <span class="mono selectable">{{ file.file }}</span> is inside the boundary
+        <span class="mono selectable">{{ file.pattern }}</span>@if (file.reason) {: <span class="selectable">{{ file.reason }}</span>}
+        · {{ boundaryChange(file) }}
+      </p>
+    }
+  </section>
+}
+
 @if (w.current) {
   <p class="message">This is the worktree of this tab. The other worktrees are compared with its branch, {{ base() }}.</p>
 } @else if (w.prunable) {

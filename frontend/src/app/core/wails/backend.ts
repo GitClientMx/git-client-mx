@@ -31,6 +31,7 @@ import {
   AutostartService,
   AutostartStatus,
   Blame,
+  BoundaryService,
   BranchList,
   BranchService,
   ChangesService,
@@ -84,7 +85,7 @@ import {
   WorktreeRemoval,
   WorktreeService,
 } from '@bindings/git-client-mx/internal/services';
-import { MCPActions } from '@bindings/git-client-mx/internal/settings';
+import { AgentBoundary, MCPActions } from '@bindings/git-client-mx/internal/settings';
 import { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
 import { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
 import { Browser, CancellablePromise, Events, Window } from '@wailsio/runtime';
@@ -98,6 +99,7 @@ export type {
   Blame,
   BlameCommit,
   BlameLine,
+  BoundaryFile,
   BranchInfo,
   BranchList,
   CommitDetails,
@@ -148,7 +150,7 @@ export type {
 } from '@bindings/git-client-mx/internal/services';
 export type { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
 export type { AuditEntry, ConfirmRequest, EndpointStatus, FileSelection, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
-export type { MCPActions } from '@bindings/git-client-mx/internal/settings';
+export type { AgentBoundary, MCPActions } from '@bindings/git-client-mx/internal/settings';
 export type { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
 export type {
   BlockResolution,
@@ -654,6 +656,18 @@ export class Backend {
   suggestTestCommand(root: string): Promise<TestSuggestion> {
 
     return call(() => MergeQueueService.SuggestTestCommand(root));
+  }
+
+  /** De grenzen voor agents van de repository: paden waar een agent niet zonder akkoord aan komt, met de reden. */
+  agentBoundaries(root: string): Promise<AgentBoundary[]> {
+
+    return call(() => BoundaryService.List(root));
+  }
+
+  /** Bewaart de grenzen voor agents in deze volgorde; geeft ze terug zoals ze bewaard zijn. Leeg haalt ze weg. */
+  saveAgentBoundaries(root: string, boundaries: AgentBoundary[]): Promise<AgentBoundary[]> {
+
+    return call(() => BoundaryService.Save(root, boundaries));
   }
 
   /**

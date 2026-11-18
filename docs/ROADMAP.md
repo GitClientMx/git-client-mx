@@ -30,7 +30,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 22 | De wachtrij laat de agent zijn fout herstellen | Idee (18 nov. 2026) |
 | 23 | Best-of-N: één taak, meerdere agents | Idee (18 nov. 2026) |
 | 24 | Merge-dossier per agent-branch | Idee (18 nov. 2026) |
-| 25 | Grenzen voor agents per repository | Idee (18 nov. 2026) |
+| 25 | Grenzen voor agents per repository | Klaar (18 nov. 2026) |
 | 26 | De forge in de app: CI-status, pull/merge requests en releases, herkend aan de remote | Idee (18 nov. 2026) |
 
 ## Sluit aan op waar je vastloopt
@@ -310,6 +310,24 @@ merge bewaken:
 - `who_edits` noemt de grens vooraf, en de `instructions` vragen de agent dan eerst te overleggen;
 - de cockpit markeert een worktree die er toch aan zit;
 - de wachtrij merget pas na een extra bevestiging die de bestanden noemt.
+
+Klaar (18 nov. 2026):
+- Per repository een lijst padregels met een reden, in `settings.json` onder de hoofdwerkmap, net
+  als het testcommando. Bewerken met de knop **Boundaries** in de toolbar van de cockpit, naast het
+  testcommando: per repository, en daar waar je de markering ook ziet. De pagina Instellingen is
+  voor de app als geheel.
+- Patronen zoals in `.gitignore` (package `internal/pathglob`): `*`, `?`, klassen, `**` als heel
+  deel van het pad, een naam zonder `/` op elk niveau, een map dekt alles erin. Anders dan in
+  `.gitignore`: geen `!` (een grens moet niet stil op te heffen zijn), `\` is een scheidingsteken
+  voor Windows-paden, en hoofdletters tellen nooit mee: liever een keer te veel gemeld.
+- `who_edits` noemt per bestand de grens en de reden, en vraagt de agent eerst de gebruiker te
+  vragen; de `instructions` zeggen hetzelfde. `list_worktrees` geeft de markering per worktree mee.
+- `List` zet bij elke worktree behalve de hoofdwerkmap de bestanden binnen een grens
+  (`boundaries`), uit wat hij al per worktree bijhield voor `editing`: ongecommit en in eigen
+  commits. De cockpit toont het in rood in de lijst (*Inside a boundary: …*) en per bestand met de
+  reden in het detailpaneel.
+- **Merge into …** en mergen vanuit de wachtrij vragen na de gewone vraag nog een keer, rood, met
+  de bestanden en de redenen: alleen wat in eigen commits zit, want alleen dat komt mee.
 
 ## De forge in de app
 

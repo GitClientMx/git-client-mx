@@ -146,6 +146,8 @@ func main() {
 	// De terminals onderin het venster, met een Claude Code die de app zelf draait.
 	terminals := services.NewTerminalService(pseudoConsoles, notifier)
 	worktrees := services.NewWorktreeService(workspace, trash.Move, launcher, terminals, statuses)
+	// De grenzen voor agents per repository, uit de instellingen: voor de cockpit en who_edits.
+	boundaries := services.NewBoundaryService(workspace, store, worktrees)
 
 	// Dezelfde services voor de GUI en het MCP-endpoint: dezelfde validatie, en de log-sessies en
 	// het slot per repository gedeeld.
@@ -229,6 +231,7 @@ func main() {
 			application.NewService(services.NewSSHKeyService(sshkeys.Dir, trash.Move)),
 			application.NewService(services.NewIdentityService(workspace)),
 			application.NewService(worktrees),
+			application.NewService(boundaries),
 			application.NewService(terminals),
 			application.NewService(queue),
 			application.NewService(mcp.NewEndpointService(endpoint)),

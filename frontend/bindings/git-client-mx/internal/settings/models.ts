@@ -6,6 +6,36 @@
 import { Create as $Create } from "@wailsio/runtime";
 
 /**
+ * AgentBoundary is een grens voor agents: een patroon zoals in .gitignore (database/migrations/**,
+ * composer.lock; zie package pathglob) voor bestanden waar een agent niet zonder akkoord van de
+ * gebruiker aan komt, en waarom.
+ */
+export class AgentBoundary {
+    "pattern": string;
+    "reason": string;
+
+    /** Creates a new AgentBoundary instance. */
+    constructor($$source: Partial<AgentBoundary> = {}) {
+        if (!("pattern" in $$source)) {
+            this["pattern"] = "";
+        }
+        if (!("reason" in $$source)) {
+            this["reason"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new AgentBoundary instance from a string or object.
+     */
+    static createFrom($$source: any = {}): AgentBoundary {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new AgentBoundary($$parsedSource as Partial<AgentBoundary>);
+    }
+}
+
+/**
  * MCPActions zijn de groepen acties die een MCP-client mag vragen; standaard geen. Elke actie
  * vraagt daarna nog bevestiging in de app.
  */
