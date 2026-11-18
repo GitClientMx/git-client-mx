@@ -1078,6 +1078,70 @@ Bewust nog niet:
 - Askpass vergelijkt het token niet in vaste tijd: 32 willekeurige bytes, alleen op 127.0.0.1 en
   alleen in de omgeving van git.
 
+### Na M6: agent-cockpit ✅
+
+Nummer 16 van [ROADMAP.md](ROADMAP.md) (18 nov. 2026): een weergave **Worktrees** voor parallelle
+agents van Claude Code, die elk in een eigen worktree werken.
+
+Opgeleverd:
+- **Git-laag** (`internal/git/worktree.go`):
+  - `Worktrees` leest `worktree list --porcelain -z`, met lock en prunable.
+  - `Divergence` telt ahead en behind tussen twee commits.
+  - `RangeFiles` en `RangeDiff` geven wat een branch veranderde sinds hij afsplitste.
+  - `MergeConflicts` gebruikt `merge-tree --write-tree --name-only`, zonder een werkmap aan te raken.
+  - Verder `AddWorktree`, `RemoveWorktree`, `PruneWorktrees` en `ExcludeLocally` (een regel in
+    `.git/info/exclude`).
+- **`WorktreeService`**:
+  - Per worktree geeft hij: hoofdwerkmap, de tab, agent (onder `.claude/worktrees`), locked
+    (*Running*), ahead/behind tegenover de branch van de tab, ongecommitte bestanden, laatste
+    activiteit, conflicten met de basis, en overlap met andere agents.
+  - De uitkomsten van merge-tree onthoudt hij per paar commits.
+  - Een agent-worktree maken (`agent/<naam>` in `.claude/worktrees/<naam>`).
+  - Weghalen: met ongecommit werk naar de prullenbak; nooit de hoofdwerkmap, een open tab of een
+    lock. Desgewenst gaat de branch mee, met Undo.
+  - Prune, en Claude Code starten.
+  - Elk pad moet een worktree zijn die git zelf noemde.
+- **Claude Code starten** (`internal/desktop/terminal_windows.go`):
+  - Het gaat met `wt.exe -d <map> claude`, of anders met een eigen console.
+  - Er gaat niets van de gebruiker op de commandoregel.
+  - Dit kan niet in de servermodus.
+- **Status via MCP** (`AgentStatuses`, `AgentReporter`, de tool `report_status`):
+  - Een agent meldt *working*, *waiting*, *done* of *blocked* met één regel tekst.
+  - Het pad moet in een worktree van een open repository liggen.
+  - Er is geen actiegroep en geen bevestiging, want er verandert niets aan git.
+  - Het event `worktrees:status` ververst de weergave meteen.
+- **Frontend**:
+  - Het tabblad Worktrees (Ctrl+5), met de `WorktreeStore`, die elke 5 seconden opnieuw kijkt
+    zolang de weergave open is.
+  - Een detailpaneel met conflicten, bestanden en diff.
+  - `WorktreeActions`: Open as tab, Start Claude Code, Merge, altijd met `--no-ff`, en Remove,
+    met een eigen dialoog.
+  - New agent, Prune, en een commando in de palette.
+- **Tests**:
+  - 21 Go-tests (git-laag, service, reporter, MCP) en 21 Vitest-tests.
+  - In de servermodus doorgelopen, met twee agents die met main en met elkaar conflicteren:
+    aanmaken, mergen met een merge-commit, weghalen met de branch (Undo staat klaar), en
+    `report_status` via het MCP-endpoint, live in de weergave.
+
+Bevindingen:
+- **Overlap tussen agents mag alleen tellen wat beide agents zelf veranderden.** Een agent die na
+  een commit op main begon, conflicteerde met merge-tree ook met de oudere agents, alleen door die
+  commit. Dat conflict staat al bij de oudere agents als conflict met main.
+- **`git check-ignore` weigert met `GIT_LITERAL_PATHSPECS=1`**, en die zet de runner altijd.
+  `ExcludeLocally` leest daarom `.git/info/exclude` zelf.
+- **De context van een aanroep mag niet naar de terminal**: `exec.CommandContext` sluit het proces
+  zodra die context afloopt. `OpenTerminal` gebruikt `context.Background()`.
+- **Bindings via Bash, niet via PowerShell 5.1.** Daar valt de lege `-f ''` van
+  `wails3 generate bindings` weg, waarna `-clean=true` als waarde van `-f` geldt.
+
+Bewust nog niet:
+- De taak voor een nieuwe agent gaat niet mee naar `claude`: Windows Terminal leest `;` als
+  scheidingsteken, en een prompt op de commandoregel is te breekbaar. Je typt hem in Claude Code.
+- Ongecommit werk telt niet mee in de conflicten: merge-tree werkt op commits.
+- Overlap tussen agents rekent de app voor hoogstens 8 agent-worktrees uit.
+- Meldingen van agents staan alleen in het geheugen. Een MCP-tool waarmee een agent de andere ziet
+  (`list_worktrees`), is er nog niet.
+
 ### Na de MVP
 Zie [ROADMAP.md](ROADMAP.md) voor de volgorde en de stand.
 
