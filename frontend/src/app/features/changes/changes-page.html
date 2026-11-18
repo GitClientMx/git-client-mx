@@ -24,26 +24,15 @@
   </div>
 
   @if (errorMessage(); as message) {
-    <div class="banner banner--error" role="alert">
-      <p>{{ message }}</p>
-      @if (store.error()?.detail; as detail) {
-        <p class="banner__detail mono selectable">{{ detail }}</p>
-      }
+    <app-error-banner [message]="message" [detail]="store.error()?.detail ?? ''" [closable]="false">
       <app-ask-claude [error]="store.error()" />
-    </div>
+    </app-error-banner>
   }
 
   @if (actionErrorMessage(); as message) {
-    <div class="banner banner--error" role="alert">
-      <p>{{ message }}</p>
-      @if (store.actionError()?.detail; as detail) {
-        <p class="banner__detail mono selectable">{{ detail }}</p>
-      }
-      <div class="button-row">
-        <app-ask-claude [error]="store.actionError()" />
-        <button type="button" class="button button--small" (click)="store.dismissActionError()">Close</button>
-      </div>
-    </div>
+    <app-error-banner [message]="message" [detail]="store.actionError()?.detail ?? ''" (dismissed)="store.dismissActionError()">
+      <app-ask-claude [error]="store.actionError()" />
+  </app-error-banner>
   }
 
   <div class="files__lists">

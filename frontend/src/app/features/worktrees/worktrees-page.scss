@@ -21,7 +21,6 @@
 }
 
 // Een fout van de laatste actie, en een korte melding van wat er gebeurde.
-.banner,
 .notice {
   display: flex;
   flex-direction: column;
@@ -141,16 +140,4 @@
   border-radius: var(--radius-sm);
   color: var(--color-text-muted);
   font-size: 11px;
-}
-
-.message {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-6);
-  color: var(--color-text-muted);
-
-  &--error {
-    color: var(--color-danger);
-  }
 }

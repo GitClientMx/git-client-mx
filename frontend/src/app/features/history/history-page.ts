@@ -21,6 +21,7 @@ import { StashRetry } from '../stash/stash-retry';
 import { CommitDetailsView } from './commit-details';
 import { CommitList } from './commit-list';
 import { askReset } from './reset-dialog';
+import { ErrorBanner } from '../../shared/ui/error-banner';
 
 const LIST_HEIGHT_KEY = 'history-list-height';
 const DETAILS_WIDTH_KEY = 'history-details-width';
@@ -44,7 +45,7 @@ interface MenuCommit {
  */
 @Component({
   selector: 'app-history-page',
-  imports: [CdkMenu, CdkMenuItem, CommitList, CommitDetailsView, DiffPanel, Icon, Splitter, AskClaude, StashRetry],
+  imports: [ErrorBanner, CdkMenu, CdkMenuItem, CommitList, CommitDetailsView, DiffPanel, Icon, Splitter, AskClaude, StashRetry],
   templateUrl: './history-page.html',
   styleUrl: './history-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

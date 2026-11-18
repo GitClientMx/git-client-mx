@@ -17,23 +17,11 @@
 </div>
 
 @if (store.actionError(); as error) {
-  <div class="banner" role="alert">
-    <p>{{ describe(error) }}</p>
-    @if (error.detail) {
-      <p class="banner__detail mono selectable">{{ error.detail }}</p>
-    }
-    <button type="button" class="button button--small" (click)="store.dismissActionError()">Close</button>
-  </div>
+  <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="store.dismissActionError()" />
 }
 
 @if (operations.error(); as error) {
-  <div class="banner" role="alert">
-    <p>{{ describe(error) }}</p>
-    @if (error.detail) {
-      <p class="banner__detail mono selectable">{{ error.detail }}</p>
-    }
-    <button type="button" class="button button--small" (click)="operations.dismissError()">Close</button>
-  </div>
+  <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="operations.dismissError()" />
 }
 
 @if (store.notice(); as notice) {

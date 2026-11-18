@@ -13,6 +13,7 @@ import { WorktreeDetails } from './worktree-details';
 import { WorktreeStateLabel } from './worktree-state';
 import { divergenceText, timeAgo } from './worktree-text';
 import { plural } from '../../shared/format';
+import { ErrorBanner } from '../../shared/ui/error-banner';
 
 /**
  * De agent-cockpit: alle worktrees van de repository, met wat de agent erin doet, hoe ver hij
@@ -27,7 +28,7 @@ import { plural } from '../../shared/format';
  */
 @Component({
   selector: 'app-worktrees-page',
-  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, Icon, Splitter, WorktreeDetails, WorktreeStateLabel],
+  imports: [ErrorBanner, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, Icon, Splitter, WorktreeDetails, WorktreeStateLabel],
   templateUrl: './worktrees-page.html',
   styleUrl: './worktrees-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

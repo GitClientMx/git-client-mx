@@ -7,31 +7,17 @@
 </div>
 
 @if (actionErrorMessage(); as message) {
-  <div class="banner" role="alert">
-    <p>{{ message }}</p>
-    @if (store.actionError()?.detail; as detail) {
-      <p class="banner__detail mono selectable">{{ detail }}</p>
-    }
-    <div class="button-row">
-      <app-stash-retry [error]="store.actionError()" />
-      <app-ask-claude [error]="store.actionError()" />
-      <button type="button" class="button button--small" (click)="store.dismissActionError()">Close</button>
-    </div>
-  </div>
+  <app-error-banner [message]="message" [detail]="store.actionError()?.detail ?? ''" (dismissed)="store.dismissActionError()">
+    <app-stash-retry [error]="store.actionError()" />
+    <app-ask-claude [error]="store.actionError()" />
+  </app-error-banner>
 }
 
 @if (operationErrorMessage(); as message) {
-  <div class="banner" role="alert">
-    <p>{{ message }}</p>
-    @if (operations.error()?.detail; as detail) {
-      <p class="banner__detail mono selectable">{{ detail }}</p>
-    }
-    <div class="button-row">
-      <app-stash-retry [error]="operations.error()" />
-      <app-ask-claude [error]="operations.error()" />
-      <button type="button" class="button button--small" (click)="operations.dismissError()">Close</button>
-    </div>
-  </div>
+  <app-error-banner [message]="message" [detail]="operations.error()?.detail ?? ''" (dismissed)="operations.dismissError()">
+    <app-stash-retry [error]="operations.error()" />
+    <app-ask-claude [error]="operations.error()" />
+  </app-error-banner>
 }
 
 <div class="content">
