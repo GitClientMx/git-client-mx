@@ -267,8 +267,8 @@ func main() {
 		Title:      "Git Client MX",
 		StartState: startState,
 		Hidden:     withSplash,
-		Width:      1280,
-		Height:     800,
+		Width:      1430,
+		Height:     950,
 		MinWidth:   800,
 		MinHeight:  500,
 		// Gelijk aan --color-bg van het donkere thema, zodat er bij het openen geen witte flits is.
