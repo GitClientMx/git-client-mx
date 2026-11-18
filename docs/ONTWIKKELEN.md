@@ -218,10 +218,42 @@ weergave kan het volgende:
 - **Remove…**: de worktree weghalen, en desgewenst zijn branch (terug te halen met Undo). Werk dat
   nog niet gecommit is, gaat naar de prullenbak. Een worktree waar een agent in draait, blijft staan.
 - **New agent…**: een worktree `.claude/worktrees/<naam>` op een nieuwe branch `agent/<naam>`,
-  vanaf de branch van de tab, en meteen Claude Code erin.
+  vanaf de branch van de tab. Met een **Task** start Claude Code meteen met die opdracht als eerste
+  prompt; kies waar: in een terminalvenster, in de app (het terminalpaneel), of niet. Met 2 of 3
+  **Attempts** zie Best-of-N hieronder.
 
 De app zet `/.claude/worktrees/` in `.git/info/exclude` zodra er agent-worktrees zijn. Dat bestand
 is lokaal. Zo staan de mappen van de agents niet als niet-gevolgd in Changes.
+
+### Best-of-N: één opdracht, meer pogingen
+
+Kies je bij **New agent…** 2 of 3 pogingen, dan maakt de app de worktrees `<naam>-1` tot en met
+`<naam>-N` op `agent/<naam>-1` enzovoort, allemaal vanaf de branch van de tab, en start in elk
+Claude Code met dezelfde opdracht. Bestaat een van die namen al, dan maakt hij er geen.
+
+De opdracht gaat als los argument naar Claude Code, nooit via een shell: wat erin staat (`&`, `|`,
+`%`, `^`, aanhalingstekens, regeleinden) komt letterlijk aan. Met de installer van Anthropic is
+`claude` een programma (`claude.exe`) en kan dat zo. Is hij met npm geïnstalleerd (`claude.cmd`),
+dan start de app `node` met het script van Claude Code zelf, omdat `cmd.exe` die tekens als
+commando zou lezen; herkent hij de shim niet, dan zegt hij dat en start hij niets. Een opdracht van
+één woord weigert de app: Claude Code leest bijvoorbeeld `update` als eigen commando.
+
+In de lijst staan de pogingen onder hun opdracht. Kies je de opdracht, dan staan ze rechts naast
+elkaar: commits en diffstat, hoe lang elke poging liep (van het begin tot de laatste wijziging, of
+tot nu als er een agent draait), de staat in de merge-wachtrij met de tests, het aantal testrondes,
+de review, en de agent-smells die de wachtrij in de proef-merge vond (de plekken staan in de
+tooltip). **Test all in the merge queue** zet ze allemaal in de rij: die test en reviewt ze één
+voor één, zonder te mergen.
+
+**Pick this one** (ook in de details van een poging en in het rechtsklikmenu) vraagt eerst, zet de
+poging dan in de merge-wachtrij en haalt de andere pogingen weg zoals **Remove…** met hun branch:
+ongecommit werk gaat naar de prullenbak, en Undo haalt elke branch terug. Draait er in een andere
+poging nog een agent, of is die als tab open, dan kan het nog niet. De gekozen poging is daarna een
+gewone agent-worktree.
+
+Welke worktrees bij elkaar horen, staat in de instellingen van de app (`agentGroups` in
+`settings.json`, per repository), met de opdracht en de begintijd. Niet in de repository: een agent
+zou zijn groep anders zelf kunnen aanpassen. Zijn alle pogingen weg, dan vergeet de app de groep.
 
 ### Merge-wachtrij
 

@@ -58,6 +58,7 @@ import {
   LogPage,
   MergeQueue as MergeQueueService,
   MergeQueueList,
+  NewAgents,
   OperationService,
   PullOutcome,
   PullStrategy,
@@ -107,6 +108,7 @@ export type {
   ConflictFile,
   ConflictVersion,
   DiffLine,
+  DiffStat,
   FileDiff,
   FileStatus,
   GitInfo,
@@ -124,6 +126,7 @@ export type {
   Logins,
   LogPage,
   MergeQueueList,
+  NewAgents,
   OperationState,
   QueueFinding,
   QueueItem,
@@ -144,6 +147,7 @@ export type {
   TestSuggestion,
   UndoItem,
   UpdateStatus,
+  WorktreeGroup,
   WorktreeInfo,
   WorktreeList,
   WorktreeOverlap,
@@ -687,6 +691,36 @@ export class Backend {
   startAgentInApp(root: string, path: string): Promise<Terminal> {
 
     return call(() => WorktreeService.StartAgentInApp(root, path));
+  }
+
+  /**
+   * Maakt de agent-worktrees voor een opdracht: één, of met meer pogingen `<name>-1` tot en met
+   * `-N` als groep (Best-of-N). Alles of niets; geeft de paden op volgorde.
+   */
+  createAgents(root: string, request: NewAgents): Promise<string[]> {
+
+    return call(() => WorktreeService.CreateAgents(root, request));
+  }
+
+  /** Als `startAgent`, met `task` als eerste prompt van Claude Code; als los argument, nooit via een shell. */
+  startTask(root: string, path: string, task: string): Promise<void> {
+
+    return call(() => WorktreeService.StartTask(root, path, task));
+  }
+
+  /** Als `startAgentInApp`, met `task` als eerste prompt van Claude Code. */
+  startTaskInApp(root: string, path: string, task: string): Promise<Terminal> {
+
+    return call(() => WorktreeService.StartTaskInApp(root, path, task));
+  }
+
+  /**
+   * Kiest de poging op `path`: de andere pogingen van zijn groep gaan weg (ongecommit werk naar de
+   * prullenbak, de branches terug te halen met Undo). Geeft de namen van wat wegging.
+   */
+  pickAttempt(root: string, path: string): Promise<string[]> {
+
+    return call(() => WorktreeService.PickAttempt(root, path));
   }
 
   /** De terminals in de app, ook die waarin Claude Code al stopte. */

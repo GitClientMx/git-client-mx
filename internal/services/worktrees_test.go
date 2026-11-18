@@ -61,17 +61,20 @@ var fakeStart = time.Date(2026, 11, 18, 10, 33, 5, 123456700, time.UTC)
 type fakeLauncher struct {
 	mu       sync.Mutex
 	launched []string
-	err      error
-	running  map[int]chan struct{}
+	// tasks zijn de opdrachten waarmee Launch Claude Code startte, in dezelfde volgorde.
+	tasks   []string
+	err     error
+	running map[int]chan struct{}
 	// desktop zijn de mappen die OpenDesktop in Claude Desktop opende.
 	desktop []string
 }
 
-func (f *fakeLauncher) Launch(dir string) (LaunchedAgent, error) {
+func (f *fakeLauncher) Launch(dir, task string) (LaunchedAgent, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
 	f.launched = append(f.launched, dir)
+	f.tasks = append(f.tasks, task)
 	if f.err != nil {
 		return LaunchedAgent{}, f.err
 	}

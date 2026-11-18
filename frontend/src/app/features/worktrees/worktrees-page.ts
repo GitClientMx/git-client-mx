@@ -1,14 +1,17 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { OperationStore } from '../../core/state/operation-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
-import { WorktreeInfo } from '../../core/wails/backend';
+import { WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
 import { describeError, errorText } from '../../core/wails/error-messages';
 import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
+import { AttemptGroup } from './attempt-group';
+import { firstLine } from './attempt-text';
 import { MergeQueue } from './merge-queue';
 import { queueState } from './merge-queue-text';
 import { WorktreeActions } from './worktree-actions';
@@ -19,6 +22,16 @@ import { plural } from '../../shared/format';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 
 /**
+ * Een rij in de lijst: een worktree, of een opdracht met meer pogingen (Best-of-N) met die
+ * pogingen eronder.
+ */
+interface ListRow {
+  worktree: WorktreeInfo | null;
+  group: WorktreeGroup | null;
+  attempts: WorktreeInfo[];
+}
+
+/**
  * De agent-cockpit: alle worktrees van de repository, met wat de agent erin doet, hoe ver hij
  * voor of achter loopt op de branch van deze tab, en of hij met die branch of met een andere
  * agent zou conflicteren. Rechts de gekozen worktree met wat zijn branch veranderde.
@@ -27,12 +40,15 @@ import { ErrorBanner } from '../../shared/ui/error-banner';
  * wachtrij zelf als er iets in staat; per worktree (menu of rechtsklik) openen als tab, Claude
  * Code erin starten, in de wachtrij zetten, mergen in de basis en weghalen.
  *
+ * De pogingen van één opdracht (Best-of-N) staan samen onder die opdracht; kies je de opdracht,
+ * dan staan ze rechts naast elkaar (AttemptGroup).
+ *
  * Zolang de weergave open is, kijkt de store elke paar seconden opnieuw: wijzigingen die een
  * agent nog niet committe, meldt de watcher niet.
  */
 @Component({
   selector: 'app-worktrees-page',
-  imports: [ErrorBanner, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, Icon, MergeQueue, Splitter, WorktreeDetails, WorktreeStateLabel],
+  imports: [AttemptGroup, ErrorBanner, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, Icon, MergeQueue, NgTemplateOutlet, Splitter, WorktreeDetails, WorktreeStateLabel],
   templateUrl: './worktrees-page.html',
   styleUrl: './worktrees-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -60,6 +76,26 @@ export class WorktreesPage {
   });
 
   protected readonly queueState = queueState;
+  protected readonly firstLine = firstLine;
+
+  /** De rijen van de lijst: een groep op de plek van zijn eerste poging, met alle pogingen eronder. */
+  protected readonly rows = computed<ListRow[]>(() => {
+    const rows: ListRow[] = [];
+    const shown = new Set<string>();
+
+    for (const worktree of this.store.worktrees()) {
+      const group = this.store.groupOf(worktree);
+
+      if (group === null) {
+        rows.push({ worktree, group: null, attempts: [] });
+      } else if (!shown.has(group.name)) {
+        shown.add(group.name);
+        rows.push({ worktree: null, group, attempts: this.store.attemptsOf(group) });
+      }
+    }
+
+    return rows;
+  });
 
   constructor() {
 

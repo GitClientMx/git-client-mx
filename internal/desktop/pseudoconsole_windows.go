@@ -3,7 +3,6 @@ package desktop
 import (
 	"errors"
 	"os"
-	"os/exec"
 	"sync"
 	"time"
 	"unsafe"
@@ -32,16 +31,17 @@ type PseudoConsole struct {
 	outputOnce sync.Once
 }
 
-// StartClaudeInPseudoConsole start Claude Code in dir, in een pseudoconsole van cols bij rows.
-// Is Claude Code niet te vinden, dan wikkelt de fout exec.ErrNotFound in. Net als bij
-// OpenTerminal gaat er niets van de gebruiker op de commandoregel.
-func StartClaudeInPseudoConsole(dir string, cols, rows int) (*PseudoConsole, error) {
-	claude, err := exec.LookPath("claude")
+// StartClaudeInPseudoConsole start Claude Code in dir, in een pseudoconsole van cols bij rows,
+// met task als eerste prompt (leeg: zonder). Is Claude Code niet te vinden, dan wikkelt de fout
+// exec.ErrNotFound in. Net als bij OpenTerminal gaat de opdracht als los argument mee, nooit via
+// een shell.
+func StartClaudeInPseudoConsole(dir, task string, cols, rows int) (*PseudoConsole, error) {
+	claude, args, err := claudeCommand(task)
 	if err != nil {
 		return nil, err
 	}
 
-	return startPseudoConsole(dir, cols, rows, claude)
+	return startPseudoConsole(dir, cols, rows, claude, args...)
 }
 
 // startPseudoConsole start path met args in dir, in een nieuwe pseudoconsole.

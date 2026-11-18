@@ -40,6 +40,7 @@ export type ErrorCode =
   | 'invalid_worktree_name'
   | 'claude_not_found'
   | 'claude_desktop_not_found'
+  | 'claude_script'
   | 'nothing_to_merge'
   | 'queue_not_ready'
   | 'queue_stale'
@@ -101,6 +102,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'invalid_worktree_name',
   'claude_not_found',
   'claude_desktop_not_found',
+  'claude_script',
   'nothing_to_merge',
   'queue_not_ready',
   'queue_stale',

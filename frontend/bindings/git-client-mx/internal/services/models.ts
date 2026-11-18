@@ -811,6 +811,38 @@ export class DiffLine {
 }
 
 /**
+ * DiffStat telt wat een branch veranderde sinds hij van de basis afsplitste.
+ */
+export class DiffStat {
+    "files": number;
+    "added": number;
+    "deleted": number;
+
+    /** Creates a new DiffStat instance. */
+    constructor($$source: Partial<DiffStat> = {}) {
+        if (!("files" in $$source)) {
+            this["files"] = 0;
+        }
+        if (!("added" in $$source)) {
+            this["added"] = 0;
+        }
+        if (!("deleted" in $$source)) {
+            this["deleted"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DiffStat instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DiffStat {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new DiffStat($$parsedSource as Partial<DiffStat>);
+    }
+}
+
+/**
  * EdgeKind zegt welk deel van een rij een lijn in de graph beslaat.
  */
 export enum EdgeKind {
@@ -1826,6 +1858,58 @@ export class MergeQueueList {
 }
 
 /**
+ * NewAgents is een opdracht voor nieuwe agent-worktrees (CreateAgents).
+ */
+export class NewAgents {
+    /**
+     * Name is de naam van de worktree; met meer pogingen de naam van de groep, en heten de
+     * worktrees <name>-1 tot en met <name>-N.
+     */
+    "name": string;
+
+    /**
+     * Base is de lokale branch om vanaf te beginnen; leeg is de branch van de tab.
+     */
+    "base": string;
+
+    /**
+     * Attempts is het aantal pogingen, 1 tot en met MaxAttempts.
+     */
+    "attempts": number;
+
+    /**
+     * Task is de opdracht. De groep onthoudt hem; Claude Code ermee starten doet StartTask.
+     */
+    "task": string;
+
+    /** Creates a new NewAgents instance. */
+    constructor($$source: Partial<NewAgents> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("base" in $$source)) {
+            this["base"] = "";
+        }
+        if (!("attempts" in $$source)) {
+            this["attempts"] = 0;
+        }
+        if (!("task" in $$source)) {
+            this["task"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new NewAgents instance from a string or object.
+     */
+    static createFrom($$source: any = {}): NewAgents {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new NewAgents($$parsedSource as Partial<NewAgents>);
+    }
+}
+
+/**
  * OperationKind is een bewerking die halverwege kan stoppen voor conflicten.
  */
 export enum OperationKind {
@@ -2047,6 +2131,12 @@ export class QueueItem {
     "error": string;
     "queuedAt": Date;
 
+    /**
+     * Rounds telt hoe vaak de wachtrij de branch klaarzette, sinds hij in de rij kwam: elke
+     * testronde, ook na Retry of een nieuwe commit. Voor de vergelijking van Best-of-N.
+     */
+    "rounds": number;
+
     /** Creates a new QueueItem instance. */
     constructor($$source: Partial<QueueItem> = {}) {
         if (!("path" in $$source)) {
@@ -2087,6 +2177,9 @@ export class QueueItem {
         }
         if (!("queuedAt" in $$source)) {
             this["queuedAt"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("rounds" in $$source)) {
+            this["rounds"] = 0;
         }
 
         Object.assign(this, $$source);
@@ -3085,6 +3178,65 @@ export class UpdateStatus {
 }
 
 /**
+ * WorktreeGroup zijn de pogingen van één opdracht in de cockpit (WorktreeList.Groups).
+ */
+export class WorktreeGroup {
+    /**
+     * Name is de naam van de groep; de worktrees heten <name>-1 tot en met <name>-N.
+     */
+    "name": string;
+
+    /**
+     * Task is de opdracht waarmee Claude Code in elke poging begon; leeg als er geen was.
+     */
+    "task": string;
+    "created": Date;
+
+    /**
+     * Attempts is hoeveel pogingen er gemaakt zijn; Paths de worktrees die er nog zijn, op volgorde.
+     */
+    "attempts": number;
+    "paths": string[];
+
+    /** Creates a new WorktreeGroup instance. */
+    constructor($$source: Partial<WorktreeGroup> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("task" in $$source)) {
+            this["task"] = "";
+        }
+        if (!("created" in $$source)) {
+            this["created"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("attempts" in $$source)) {
+            this["attempts"] = 0;
+        }
+        if (!("paths" in $$source)) {
+            this["paths"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new WorktreeGroup instance from a string or object.
+     */
+    static createFrom($$source: any = {}): WorktreeGroup {
+        const $$createField2_0 = $Create.DateFromTime;
+        const $$createField4_0 = $$createType8;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("created" in $$parsedSource) {
+            $$parsedSource["created"] = $$createField2_0($$parsedSource["created"]);
+        }
+        if ("paths" in $$parsedSource) {
+            $$parsedSource["paths"] = $$createField4_0($$parsedSource["paths"]);
+        }
+        return new WorktreeGroup($$parsedSource as Partial<WorktreeGroup>);
+    }
+}
+
+/**
  * WorktreeInfo is één werkmap in de cockpit.
  */
 export class WorktreeInfo {
@@ -3142,6 +3294,19 @@ export class WorktreeInfo {
     "lastActivity": Date;
     "subject": string;
     "commitTime": Date;
+
+    /**
+     * Group is de naam van de opdracht als de worktree een poging van Best-of-N is, met Attempt
+     * het nummer van de poging (1 tot en met MaxAttempts); leeg en 0 als hij dat niet is.
+     */
+    "group": string;
+    "attempt": number;
+
+    /**
+     * Stat telt wat de branch van een poging veranderde sinds de basis; nil zonder eigen commits,
+     * en bij een worktree die geen poging is.
+     */
+    "stat": DiffStat | null;
 
     /**
      * Conflicts zijn de bestanden die conflicteren als deze branch in de basis gemerged wordt.
@@ -3218,6 +3383,15 @@ export class WorktreeInfo {
         if (!("commitTime" in $$source)) {
             this["commitTime"] = new Date("0001-01-01T00:00:00.000Z");
         }
+        if (!("group" in $$source)) {
+            this["group"] = "";
+        }
+        if (!("attempt" in $$source)) {
+            this["attempt"] = 0;
+        }
+        if (!("stat" in $$source)) {
+            this["stat"] = null;
+        }
         if (!("conflicts" in $$source)) {
             this["conflicts"] = [];
         }
@@ -3240,10 +3414,11 @@ export class WorktreeInfo {
     static createFrom($$source: any = {}): WorktreeInfo {
         const $$createField14_0 = $Create.DateFromTime;
         const $$createField16_0 = $Create.DateFromTime;
-        const $$createField17_0 = $$createType8;
-        const $$createField18_0 = $$createType48;
         const $$createField19_0 = $$createType48;
-        const $$createField20_0 = $$createType17;
+        const $$createField20_0 = $$createType8;
+        const $$createField21_0 = $$createType50;
+        const $$createField22_0 = $$createType50;
+        const $$createField23_0 = $$createType17;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastActivity" in $$parsedSource) {
             $$parsedSource["lastActivity"] = $$createField14_0($$parsedSource["lastActivity"]);
@@ -3251,17 +3426,20 @@ export class WorktreeInfo {
         if ("commitTime" in $$parsedSource) {
             $$parsedSource["commitTime"] = $$createField16_0($$parsedSource["commitTime"]);
         }
+        if ("stat" in $$parsedSource) {
+            $$parsedSource["stat"] = $$createField19_0($$parsedSource["stat"]);
+        }
         if ("conflicts" in $$parsedSource) {
-            $$parsedSource["conflicts"] = $$createField17_0($$parsedSource["conflicts"]);
+            $$parsedSource["conflicts"] = $$createField20_0($$parsedSource["conflicts"]);
         }
         if ("overlaps" in $$parsedSource) {
-            $$parsedSource["overlaps"] = $$createField18_0($$parsedSource["overlaps"]);
+            $$parsedSource["overlaps"] = $$createField21_0($$parsedSource["overlaps"]);
         }
         if ("editing" in $$parsedSource) {
-            $$parsedSource["editing"] = $$createField19_0($$parsedSource["editing"]);
+            $$parsedSource["editing"] = $$createField22_0($$parsedSource["editing"]);
         }
         if ("status" in $$parsedSource) {
-            $$parsedSource["status"] = $$createField20_0($$parsedSource["status"]);
+            $$parsedSource["status"] = $$createField23_0($$parsedSource["status"]);
         }
         return new WorktreeInfo($$parsedSource as Partial<WorktreeInfo>);
     }
@@ -3279,6 +3457,11 @@ export class WorktreeList {
     "baseCommit": string;
     "worktrees": WorktreeInfo[];
 
+    /**
+     * Groups zijn de opdrachten met meer pogingen (Best-of-N), de oudste eerst.
+     */
+    "groups": WorktreeGroup[];
+
     /** Creates a new WorktreeList instance. */
     constructor($$source: Partial<WorktreeList> = {}) {
         if (!("base" in $$source)) {
@@ -3290,6 +3473,9 @@ export class WorktreeList {
         if (!("worktrees" in $$source)) {
             this["worktrees"] = [];
         }
+        if (!("groups" in $$source)) {
+            this["groups"] = [];
+        }
 
         Object.assign(this, $$source);
     }
@@ -3298,10 +3484,14 @@ export class WorktreeList {
      * Creates a new WorktreeList instance from a string or object.
      */
     static createFrom($$source: any = {}): WorktreeList {
-        const $$createField2_0 = $$createType50;
+        const $$createField2_0 = $$createType52;
+        const $$createField3_0 = $$createType54;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("worktrees" in $$parsedSource) {
             $$parsedSource["worktrees"] = $$createField2_0($$parsedSource["worktrees"]);
+        }
+        if ("groups" in $$parsedSource) {
+            $$parsedSource["groups"] = $$createField3_0($$parsedSource["groups"]);
         }
         return new WorktreeList($$parsedSource as Partial<WorktreeList>);
     }
@@ -3430,7 +3620,11 @@ const $$createType43 = $Create.Array($$createType42);
 const $$createType44 = FileStatus.createFrom;
 const $$createType45 = $Create.Array($$createType44);
 const $$createType46 = OperationState.createFrom;
-const $$createType47 = WorktreeOverlap.createFrom;
-const $$createType48 = $Create.Array($$createType47);
-const $$createType49 = WorktreeInfo.createFrom;
+const $$createType47 = DiffStat.createFrom;
+const $$createType48 = $Create.Nullable($$createType47);
+const $$createType49 = WorktreeOverlap.createFrom;
 const $$createType50 = $Create.Array($$createType49);
+const $$createType51 = WorktreeInfo.createFrom;
+const $$createType52 = $Create.Array($$createType51);
+const $$createType53 = WorktreeGroup.createFrom;
+const $$createType54 = $Create.Array($$createType53);

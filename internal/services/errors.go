@@ -78,6 +78,9 @@ const (
 	// CodeClaudeDesktopNotFound: Windows kent geen app voor claude://-links. Claude Desktop is er
 	// niet, of registreert die links pas als hij een keer gestart is.
 	CodeClaudeDesktopNotFound = "claude_desktop_not_found"
+	// CodeClaudeScript: Claude Code is een batchbestand (claude.cmd) dat de app niet naar een
+	// programma kon herleiden. Een opdracht gaat dan niet mee: daarvoor zou cmd.exe hem lezen.
+	CodeClaudeScript = "claude_script"
 	// CodeNothingToMerge: de branch heeft geen eigen commits die nog niet in de basis zitten.
 	CodeNothingToMerge = "nothing_to_merge"
 	// CodeQueueNotReady: de branch staat in de merge-wachtrij, maar is nog niet klaar om te mergen.
