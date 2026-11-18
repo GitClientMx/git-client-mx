@@ -6,20 +6,19 @@
   border-left: 1px solid var(--color-border);
 }
 
+// De knoppen boven de tekst: zo blijven ze op hun plek staan, hoe lang het pad of de
+// laatste commit ook is.
 .header {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-2) var(--space-4);
+  flex-direction: column;
+  gap: var(--space-3);
   padding: var(--space-3);
   border-bottom: 1px solid var(--color-border);
 
   &__text {
     display: flex;
-    flex: 1;
     flex-direction: column;
     gap: 2px;
-    min-width: 240px;
   }
 
   &__title {
