@@ -44,6 +44,15 @@ export function Merge(root: string, ref: string, noFF: boolean): $CancellablePro
 }
 
 /**
+ * MergeWithMessage merget ref in de huidige branch met een merge-commit met message als bericht,
+ * zoals Merge into in de cockpit met het bericht uit het dossier. Stopt git voor conflicten, dan
+ * is de fout conflict en loopt de merge nog, met message klaar voor het afronden.
+ */
+export function MergeWithMessage(root: string, ref: string, message: string): $CancellablePromise<void> {
+    return $Call.ByID(2578282151, root, ref, message);
+}
+
+/**
  * Rebase bouwt de huidige branch opnieuw op bovenop onto (een branch, remote branch of tag).
  * Stopt git voor conflicten, dan is de fout conflict en loopt de rebase nog.
  */

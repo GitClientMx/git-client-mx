@@ -12,6 +12,7 @@ import { askNewAgent } from './new-agent-dialog';
 import { AgentState, QueueItem, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { prompt } from '../../shared/ui/prompt-dialog';
+import { MergeDossierChoice, confirmMergeDossier } from './merge-dossier-dialog';
 import { confirmRemove } from './remove-worktree-dialog';
 import { smellsText } from './merge-queue-text';
 import { listText, plural } from '../../shared/format';
@@ -170,26 +171,28 @@ export class WorktreeActions {
     return this.queue.enqueue(worktree);
   }
 
-  /** Vraagt of de geteste proef-merge in de basis mag, en zet hem er dan in. */
+  /**
+   * Toont het merge-dossier en vraagt of de geteste proef-merge in de basis mag, en zet hem er dan
+   * in. Een ander bericht maakt een nieuwe proef-merge, die opnieuw getest wordt.
+   */
   async land(item: QueueItem): Promise<void> {
 
-    const base = this.base();
+    // Of er getest is, staat in het dossier; hier alleen wat er gebeurt.
     const lines = [
-      `The trial merge of ${item.branch} is added to ${base} exactly as it was tested: a merge commit, so History shows what came from this worktree.`,
+      `The trial merge of ${item.branch} is added to ${this.base()} exactly as it was tested: a merge commit, so History shows what came from this worktree.`,
     ];
 
-    if (item.test === null) {
-      lines.push('There is no test command for this repository, so only the merge itself was checked.');
-    }
-
-    // De smells houden de merge niet tegen, maar wie mergt, hoort ze gezien te hebben.
+    // De smells houden de merge niet tegen, maar wie mergt, hoort ze gezien te hebben; ze staan
+    // ook per stuk in het dossier.
     if (item.smells.length > 0) {
-      lines.push(`The agent may have lowered the bar: ${smellsText(item.smells)}. Check them on the card before you merge.`);
+      lines.push(`The agent may have lowered the bar: ${smellsText(item.smells)}. Check them below before you merge.`);
     }
 
-    const ok = await confirm(this.dialog, { title: `Merge ${item.branch} into ${base}?`, message: lines.join('\n\n'), confirm: 'Merge' });
+    const choice = await this.confirmDossier(item.path, item.branch, lines, true);
 
-    if (ok && (await this.queue.land(item))) {
+    if (choice?.action === 'retest') {
+      await this.queue.setMessage(item, choice.message);
+    } else if (choice !== null && (await this.queue.land(item))) {
       await this.store.load(true);
     }
   }
@@ -220,7 +223,10 @@ export class WorktreeActions {
     }
   }
 
-  /** Vraagt of de branch van de worktree in de basis gemerged moet worden, altijd met een merge-commit. */
+  /**
+   * Toont het merge-dossier en vraagt of de branch van de worktree in de basis gemerged moet
+   * worden, altijd met een merge-commit, met het bericht uit het dossier.
+   */
   async merge(worktree: WorktreeInfo): Promise<void> {
 
     const base = this.base();
@@ -241,13 +247,13 @@ export class WorktreeActions {
       lines.push(`${plural(worktree.changed, 'uncommitted file')} in the worktree ${worktree.changed === 1 ? 'is' : 'are'} not part of the merge.`);
     }
 
-    const ok = await confirm(this.dialog, { title: `Merge ${worktree.branch} into ${base}?`, message: lines.join('\n\n'), confirm: 'Merge' });
+    const choice = await this.confirmDossier(worktree.path, worktree.branch, lines, false);
 
-    if (!ok) {
+    if (choice === null) {
       return;
     }
 
-    const outcome = await this.operations.merge(worktree.branch, true);
+    const outcome = await this.operations.mergeWithMessage(worktree.branch, choice.message);
 
     if (outcome === 'conflict') {
       await this.router.navigateByUrl('/changes');
@@ -418,6 +424,14 @@ export class WorktreeActions {
   private otherAttempts(group: WorktreeGroup, worktree: WorktreeInfo): WorktreeInfo[] {
 
     return this.store.attemptsOf(group).filter((other) => other.path !== worktree.path);
+  }
+
+  /** Het merge-dossier vóór de bevestiging (zie MergeDossierDialog). */
+  private confirmDossier(path: string, branch: string, lines: string[], queued: boolean): Promise<MergeDossierChoice | null> {
+
+    const root = this.repositories.repository()?.root ?? '';
+
+    return confirmMergeDossier(this.dialog, { root, path, branch, base: this.base(), lines, queued });
   }
 
   private isOpen(worktree: WorktreeInfo): boolean {

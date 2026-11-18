@@ -148,6 +148,17 @@ export function SuggestResolution(root: string, path: string, text: string, ours
     });
 }
 
+/**
+ * WriteMergeMessage laat Claude het merge-commitbericht schrijven uit het dossier van een
+ * agent-branch (services.MergeMessageWriter): voor de proef-merges van de wachtrij, en voor Merge
+ * into in de cockpit. De vragen aan de agent, zijn melding, de onderwerpen en de bestandsnamen gaan
+ * daarvoor naar Anthropic, niet de diff. Zonder API-sleutel geeft het een fout; dan geldt het
+ * sjabloon.
+ */
+export function WriteMergeMessage(root: string, dossier: services$0.MergeDossier): $CancellablePromise<string> {
+    return $Call.ByID(3449064719, root, dossier);
+}
+
 // Private type creation functions
 const $$createType0 = $models.Status.createFrom;
 const $$createType1 = $models.RestorePoint.createFrom;

@@ -269,6 +269,34 @@ func (s *Service) ReviewBranch(ctx context.Context, root, base, head, branch str
 	return result, nil
 }
 
+// WriteMergeMessage laat Claude het merge-commitbericht schrijven uit het dossier van een
+// agent-branch (services.MergeMessageWriter): voor de proef-merges van de wachtrij, en voor Merge
+// into in de cockpit. De vragen aan de agent, zijn melding, de onderwerpen en de bestandsnamen gaan
+// daarvoor naar Anthropic, niet de diff. Zonder API-sleutel geeft het een fout; dan geldt het
+// sjabloon.
+func (s *Service) WriteMergeMessage(ctx context.Context, root string, dossier services.MergeDossier) (string, error) {
+	if !s.options.IsOpen(root) {
+		return "", &services.Error{Code: services.CodeNotOpen, Detail: root}
+	}
+
+	key := s.currentKey()
+	if key == "" {
+		return "", &services.Error{Code: CodeNoKey}
+	}
+
+	message, err := WriteMergeMessage(ctx, s.options.Runner, root, dossier, key, s.options.Client...)
+	switch {
+	case err == nil:
+		return message, nil
+	case errors.Is(err, context.Canceled):
+		return "", &services.Error{Code: services.CodeCancelled}
+	default:
+		problem := classify(err)
+
+		return "", &services.Error{Code: CodeProblem, Detail: problem.Kind + ": " + problem.Detail}
+	}
+}
+
 // RestorePoints zijn de herstelpunten van root, het nieuwste eerst.
 func (s *Service) RestorePoints(ctx context.Context, root string) ([]RestorePoint, error) {
 	if !s.options.IsOpen(root) {

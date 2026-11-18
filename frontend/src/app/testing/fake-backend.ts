@@ -2,6 +2,7 @@ import { Provider } from '@angular/core';
 import { Mock } from 'vitest';
 
 import {
+  AgentState,
   AskpassRequest,
   AssistantEventData,
   AssistantStatus,
@@ -13,6 +14,7 @@ import {
   ConfirmRequest,
   ConflictFile,
   ConflictKind,
+  DossierCommit,
   EdgeKind,
   EndpointStatus,
   FileDiff,
@@ -26,6 +28,7 @@ import {
   Login,
   LoginProblem,
   Logins,
+  MergeDossier,
   MergeQueueList,
   Operation,
   OperationKind,
@@ -92,6 +95,7 @@ export function queueItem(name: string, overrides: Partial<QueueItem> = {}): Que
     head: 'a'.repeat(40),
     base: HEAD.commit,
     merge: 'b'.repeat(40),
+    message: `Merge branch 'agent/${name}'`,
     conflicts: [],
     test: null,
     review: null,
@@ -100,6 +104,38 @@ export function queueItem(name: string, overrides: Partial<QueueItem> = {}): Que
     queuedAt: new Date('2026-11-18T09:00:00Z'),
     rounds: 1,
     feedback: '',
+    ...overrides,
+  };
+}
+
+/** Het merge-dossier van een agent-branch: twee commits met een vraag, en wat de agent meldde. */
+export function mergeDossier(name: string, overrides: Partial<MergeDossier> = {}): MergeDossier {
+
+  const commit = (hash: string, subject: string, intent: boolean): DossierCommit => ({
+    hash: hash.repeat(40),
+    subject,
+    authorName: 'Claude',
+    authorTime: new Date('2026-11-18T09:00:00Z'),
+    intent,
+  });
+
+  return {
+    path: `${REPOSITORY.root}\\.claude\\worktrees\\${name}`,
+    name,
+    branch: `agent/${name}`,
+    base: 'main',
+    baseCommit: HEAD.commit,
+    head: 'a'.repeat(40),
+    commits: [commit('1', 'Add a token bucket', true), commit('2', 'Test the bucket', false)],
+    more: 0,
+    requests: [{ request: 'Add rate limiting to the login', approaches: ['A token bucket per IP'], commits: ['1'.repeat(40)] }],
+    files: 2,
+    insertions: 40,
+    deletions: 3,
+    status: { state: AgentState.AgentDone, message: 'Rate limiting works, tests pass', at: new Date('2026-11-18T09:30:00Z') },
+    queue: null,
+    message: `Merge branch 'agent/${name}': Add rate limiting to the login\n\nWhy:\n- Add rate limiting to the login`,
+    customMessage: false,
     ...overrides,
   };
 }
@@ -483,6 +519,9 @@ export function createFakeBackend(): FakeBackend {
     dequeueMerge: vi.fn<Backend['dequeueMerge']>().mockResolvedValue(undefined),
     retryMerge: vi.fn<Backend['retryMerge']>().mockResolvedValue(undefined),
     landMerge: vi.fn<Backend['landMerge']>().mockResolvedValue(undefined),
+    setMergeMessage: vi.fn<Backend['setMergeMessage']>().mockResolvedValue(undefined),
+    mergeDossier: vi.fn<Backend['mergeDossier']>((_root, path) => Promise.resolve(mergeDossier(path.split('\\').pop() ?? path))),
+    suggestMergeMessage: vi.fn<Backend['suggestMergeMessage']>().mockResolvedValue("Merge branch 'agent/one': rate limiting for the login\n\nSuggested by Claude."),
     sendQueueFeedback: vi.fn<Backend['sendQueueFeedback']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
     setTestCommand: vi.fn<Backend['setTestCommand']>().mockResolvedValue(undefined),
     suggestTestCommand: vi.fn<Backend['suggestTestCommand']>().mockResolvedValue({ command: '', from: [] }),
@@ -688,6 +727,7 @@ export function createFakeBackend(): FakeBackend {
     unstageLines: vi.fn<Backend['unstageLines']>().mockResolvedValue(undefined),
     discardLines: vi.fn<Backend['discardLines']>().mockResolvedValue(undefined),
     merge: vi.fn<Backend['merge']>().mockResolvedValue(undefined),
+    mergeWithMessage: vi.fn<Backend['mergeWithMessage']>().mockResolvedValue(undefined),
     rebase: vi.fn<Backend['rebase']>().mockResolvedValue(undefined),
     continueOperation: vi.fn<Backend['continueOperation']>().mockResolvedValue(undefined),
     abortOperation: vi.fn<Backend['abortOperation']>().mockResolvedValue(undefined),

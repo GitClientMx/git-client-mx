@@ -130,6 +130,27 @@ func (s *OperationService) Merge(ctx context.Context, root, ref string, noFF boo
 	return err
 }
 
+// MergeWithMessage merget ref in de huidige branch met een merge-commit met message als bericht,
+// zoals Merge into in de cockpit met het bericht uit het dossier. Stopt git voor conflicten, dan
+// is de fout conflict en loopt de merge nog, met message klaar voor het afronden.
+func (s *OperationService) MergeWithMessage(ctx context.Context, root, ref, message string) error {
+	message = cleanMergeMessage(message)
+	if err := validMergeMessage(message); err != nil {
+		return err
+	}
+	release, err := s.start(ctx, root, ref)
+	if err != nil {
+		return err
+	}
+	defer release()
+
+	before, _ := s.workspace.git.Head(ctx, root)
+	err = s.workspace.conflictOr(ctx, root, s.workspace.git.MergeWithMessage(ctx, root, ref, message))
+	s.workspace.afterOperation(ctx, root, UndoMerge, "Merged \""+ref+"\" into "+headLabel(before), before, err)
+
+	return err
+}
+
 // Rebase bouwt de huidige branch opnieuw op bovenop onto (een branch, remote branch of tag).
 // Stopt git voor conflicten, dan is de fout conflict en loopt de rebase nog.
 func (s *OperationService) Rebase(ctx context.Context, root, onto string) error {

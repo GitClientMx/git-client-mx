@@ -215,6 +215,9 @@ func main() {
 		}
 	}
 	queue := services.NewMergeQueue(workspace, worktrees, statuses, store, runShell, helper, notifier)
+	// Het merge-dossier per agent-branch; de wachtrij maakt er ook het bericht van zijn proef-merges
+	// mee, van Claude als er een API-sleutel is.
+	dossiers := services.NewDossierService(workspace, worktrees, statuses, queue, helper)
 	// Agents lezen via get_queue_feedback wat de wachtrij over hun branch vond.
 	options.Services.Queue = services.NewAgentQueue(queue)
 	endpoint := mcp.NewEndpoint(options)
@@ -258,6 +261,7 @@ func main() {
 			application.NewService(worktrees),
 			application.NewService(terminals),
 			application.NewService(queue),
+			application.NewService(dossiers),
 			application.NewService(forges),
 			application.NewService(mcp.NewEndpointService(endpoint)),
 			application.NewService(helper),
