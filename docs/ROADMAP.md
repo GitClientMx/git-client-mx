@@ -28,7 +28,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 20 | Lokale merge-wachtrij voor agents | Klaar (18 nov. 2026) |
 | 21 | Agent-smells in de merge-wachtrij | Idee (18 nov. 2026) |
 | 22 | De wachtrij laat de agent zijn fout herstellen | Idee (18 nov. 2026) |
-| 23 | Best-of-N: één taak, meerdere agents | Idee (18 nov. 2026) |
+| 23 | Best-of-N: één taak, meerdere agents | Klaar (18 nov. 2026); agent-smells in de vergelijking volgen met 21 |
 | 24 | Merge-dossier per agent-branch | Idee (18 nov. 2026) |
 | 25 | Grenzen voor agents per repository | Idee (18 nov. 2026) |
 | 26 | De forge in de app: CI-status, pull/merge requests en releases, herkend aan de remote | Idee (18 nov. 2026) |
@@ -288,6 +288,30 @@ krijgt een veld voor de opdracht (Claude Code start ermee) en een aantal poginge
 testuitslag en review (via de proef-merge van de wachtrij, zonder te mergen), agent-smells (21),
 en hoe lang elke poging duurde en hoeveel testrondes hij nodig had. Kies je er een, dan gaat die door de wachtrij en gaan de andere naar de
 prullenbak, met Undo.
+
+Klaar (18 nov. 2026):
+- **New agent…** is een eigen dialoog: naam, opdracht (meerdere regels, optioneel), 1 tot 3
+  pogingen, en waar Claude Code start (terminalvenster, in de app, of niet). `CreateAgents` maakt
+  `agent/<naam>-1` tot en met `-N` alles-of-niets: bestaat er een naam al, dan komt er geen.
+- De opdracht gaat als los argument naar Claude Code (`claude -- <opdracht>`), via
+  `CreateProcess` en zonder shell; `--` houdt een opdracht die met `-` begint uit de opties. Een
+  npm-shim (`claude.cmd`) herleidt de app naar `node` met het script van Claude Code, want
+  `cmd.exe` leest `&`, `|`, `%`, `^` en regeleinden in een argument als commando. Lukt dat niet,
+  dan weigert hij (`claude_script`). Eén woord weigert de app ook: Claude Code leest `update` of
+  `doctor` als eigen commando, ook na `--`. Getest met echte processen (`TestTaskReachesClaudeUnchanged`).
+- De groep staat in de instellingen van de app (`agentGroups`, per repository): naam, opdracht,
+  begintijd en de mappen en branches van de pogingen. Niet alleen aan de naam, want dan lijkt elke
+  `iets-1` een poging en zijn de opdracht en de begintijd weg; niet in de repository, want dan kan
+  een agent zijn groep aanpassen. Een groep zonder worktrees vergeet de app vanzelf.
+- De cockpit zet de pogingen onder hun opdracht; de opdracht kiezen toont ze naast elkaar:
+  commits, diffstat, looptijd (begin van de groep tot de laatste wijziging, of tot nu als er een
+  agent draait), staat in de wachtrij, tests, testrondes (`QueueItem.Rounds`) en review. **Test all
+  in the merge queue** zet ze allemaal in de rij, zonder te mergen.
+- **Pick this one**: na een bevestiging in de wachtrij, en de andere pogingen weg zoals Remove met
+  hun branch (Undo per branch; ongecommit werk naar de prullenbak). Draait er in een andere poging
+  nog een agent, of is die als tab open, dan verandert er niets.
+- Nog niet: de agent-smells van 21 in de vergelijking; die komen erbij als 21 in main zit. De
+  testrondes staan, net als de wachtrij, alleen in het geheugen.
 
 ### 24. Merge-dossier per agent-branch
 

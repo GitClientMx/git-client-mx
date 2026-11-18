@@ -45,6 +45,7 @@ import {
   TerminalExit,
   UpdateRelease,
   UpdateStatus,
+  WorktreeGroup,
   WorktreeInfo,
   WorktreeList,
 } from '../core/wails/backend';
@@ -96,6 +97,7 @@ export function queueItem(name: string, overrides: Partial<QueueItem> = {}): Que
     review: null,
     error: '',
     queuedAt: new Date('2026-11-18T09:00:00Z'),
+    rounds: 1,
     ...overrides,
   };
 }
@@ -393,6 +395,9 @@ export function worktree(overrides: Partial<WorktreeInfo> = {}): WorktreeInfo {
     lastActivity: new Date('2026-11-18T09:00:00Z'),
     subject: 'Laatste commit',
     commitTime: new Date('2026-11-18T09:00:00Z'),
+    group: '',
+    attempt: 0,
+    stat: null,
     conflicts: [],
     overlaps: [],
     editing: [],
@@ -421,7 +426,34 @@ export function agentWorktree(name: string, overrides: Partial<WorktreeInfo> = {
 /** De worktrees van REPOSITORY, vergeleken met main; standaard alleen de hoofdwerkmap. */
 export function worktreeList(worktrees: WorktreeInfo[] = [worktree()]): WorktreeList {
 
-  return { base: 'main', baseCommit: HEAD.commit, worktrees };
+  return { base: 'main', baseCommit: HEAD.commit, worktrees, groups: [] };
+}
+
+/**
+ * Een opdracht met `attempts` pogingen (Best-of-N): de groep en zijn worktrees `<name>-1` tot en
+ * met `-N`, elk met een eigen commit. `overrides` geldt per poging, op volgorde.
+ */
+export function attemptGroup(
+  name: string,
+  attempts: number,
+  overrides: Partial<WorktreeInfo>[] = [],
+): { group: WorktreeGroup; worktrees: WorktreeInfo[] } {
+
+  const worktrees = Array.from({ length: attempts }, (_, index) => agentWorktree(`${name}-${index + 1}`, {
+    group: name,
+    attempt: index + 1,
+    stat: { files: 1, added: 10, deleted: 2 },
+    ...overrides[index],
+  }));
+  const group: WorktreeGroup = {
+    name,
+    task: `Do ${name}`,
+    created: new Date('2026-11-18T08:00:00Z'),
+    attempts,
+    paths: worktrees.map((worktree) => worktree.path),
+  };
+
+  return { group, worktrees };
 }
 
 /**
@@ -478,6 +510,17 @@ export function createFakeBackend(): FakeBackend {
       worktreeListeners.forEach((listener) => listener(path));
     },
     startAgentInApp: vi.fn<Backend['startAgentInApp']>((_root, path) => Promise.resolve(terminal({ path, title: path.split('\\').pop() ?? path }))),
+    createAgents: vi.fn<Backend['createAgents']>((_root, request) => Promise.resolve(request.attempts === 1
+      ? [`${REPOSITORY.root}\\.claude\\worktrees\\${request.name}`]
+      : Array.from({ length: request.attempts }, (_, index) => `${REPOSITORY.root}\\.claude\\worktrees\\${request.name}-${index + 1}`))),
+    startTask: vi.fn<Backend['startTask']>().mockResolvedValue(undefined),
+    // Een eigen id per worktree: met meer pogingen start de app meer terminals tegelijk.
+    startTaskInApp: vi.fn<Backend['startTaskInApp']>((_root, path) => {
+      const title = path.split('\\').pop() ?? path;
+
+      return Promise.resolve(terminal({ id: `terminal-${title}`, path, title }));
+    }),
+    pickAttempt: vi.fn<Backend['pickAttempt']>().mockResolvedValue([]),
     terminals: vi.fn<Backend['terminals']>().mockResolvedValue([]),
     terminalBacklog: vi.fn<Backend['terminalBacklog']>().mockResolvedValue(new Uint8Array()),
     writeTerminal: vi.fn<Backend['writeTerminal']>().mockResolvedValue(undefined),

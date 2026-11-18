@@ -40,6 +40,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   invalid_worktree_name: 'A name can only contain letters, digits, "-" and "_", starts with a letter or digit, and is at most 64 characters.',
   claude_not_found: 'Claude Code was not found. Install it and make sure "claude" is on the PATH.',
   claude_desktop_not_found: 'Claude Desktop was not found. Install it, and open it once so that Windows knows it opens claude:// links.',
+  claude_script:
+    'Claude Code is installed as a script (claude.cmd) that the app cannot pass a task to safely. Install Claude Code with the native installer, or start it without a task.',
   nothing_to_merge: 'This branch has no commits that are not in the base branch yet: there is nothing to merge.',
   queue_not_ready: 'This branch is not ready to merge yet: wait until its trial merge is tested, or try again.',
   queue_stale: 'The base branch or this branch moved since the test. The merge queue tests it again; merge it once it is ready.',

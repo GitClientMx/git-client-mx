@@ -29,6 +29,8 @@ type data struct {
 	MCP       MCP       `json:"mcp"`
 	Assistant Assistant `json:"assistant"`
 	Updates   Updates   `json:"updates"`
+	// AgentGroups is per repository (zie repositoryKey) de groepen pogingen van Best-of-N.
+	AgentGroups map[string][]AgentGroup `json:"agentGroups,omitempty"`
 	// TestCommands is per repository (het pad van de hoofdwerkmap, zie repositoryKey) het
 	// testcommando van de merge-wachtrij.
 	TestCommands map[string]string `json:"testCommands,omitempty"`
@@ -365,4 +367,52 @@ func samePath(a, b string) bool {
 	}
 
 	return strings.EqualFold(a, b)
+}
+
+// AgentGroup zijn de pogingen van één opdracht (Best-of-N): dezelfde opdracht tegelijk in meer
+// agent-worktrees, om daarna de beste te kiezen.
+type AgentGroup struct {
+	// Name is de naam van de opdracht; de worktrees heten <name>-1 tot en met <name>-N.
+	Name string `json:"name"`
+	// Task is de opdracht waarmee Claude Code in elke poging begon; leeg als er geen was.
+	Task    string    `json:"task"`
+	Created time.Time `json:"created"`
+	// Paths en Branches zijn de mappen en branches van de pogingen, op volgorde.
+	Paths    []string `json:"paths"`
+	Branches []string `json:"branches"`
+}
+
+// AgentGroups geeft de groepen pogingen van de repository met hoofdwerkmap repository.
+func (s *Store) AgentGroups(repository string) ([]AgentGroup, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+
+	return d.AgentGroups[repositoryKey(repository)], nil
+}
+
+// SetAgentGroups bewaart de groepen pogingen van de repository; een lege lijst haalt ze weg.
+func (s *Store) SetAgentGroups(repository string, groups []AgentGroup) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	key := repositoryKey(repository)
+	if len(groups) == 0 {
+		delete(d.AgentGroups, key)
+	} else {
+		if d.AgentGroups == nil {
+			d.AgentGroups = map[string][]AgentGroup{}
+		}
+		d.AgentGroups[key] = groups
+	}
+
+	return s.save(d)
 }

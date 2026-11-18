@@ -59,6 +59,9 @@ type QueueItem struct {
 	// Error is wat er buiten de tests om misging, zoals een git-fout.
 	Error    string    `json:"error"`
 	QueuedAt time.Time `json:"queuedAt"`
+	// Rounds telt hoe vaak de wachtrij de branch klaarzette, sinds hij in de rij kwam: elke
+	// testronde, ook na Retry of een nieuwe commit. Voor de vergelijking van Best-of-N.
+	Rounds int `json:"rounds"`
 }
 
 // QueueTest is de uitslag van het testcommando op de proef-merge.
@@ -529,6 +532,7 @@ func (q *MergeQueue) work(rq *repoQueue) {
 		}
 		entry := rq.items[index]
 		entry.item.State = QueueTesting
+		entry.item.Rounds++
 		generation := entry.generation
 		ctx, cancel := context.WithTimeout(context.Background(), testTimeout+time.Minute)
 		entry.cancel = cancel

@@ -144,35 +144,6 @@ describe('WorktreesPage', () => {
     await vi.waitFor(() => expect(backend.openRepository).toHaveBeenCalledWith(agentWorktree('one').path));
   });
 
-  it('maakt een agent-worktree en start Claude Code erin', async () => {
-    const one = agentWorktree('login', { ahead: 0 });
-
-    const root = await render();
-
-    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
-    button(root, 'New agent…')?.click();
-
-    const input = await vi.waitFor(() => {
-      const element = document.querySelector<HTMLInputElement>('#prompt-input');
-
-      expect(element).not.toBeNull();
-
-      return element as HTMLInputElement;
-    });
-
-    await vi.waitFor(() => expect(document.querySelector('.prompt p.dialog__hint')?.textContent).toContain('agent/<name> from main'));
-    // Een naam is verplicht: leeg kan alleen bij een prompt met `optional`, zoals het testcommando.
-    expect(button(document.querySelector('.prompt') as HTMLElement, 'Create')?.disabled).toBe(true);
-    input.value = 'login';
-    input.dispatchEvent(new Event('input'));
-    await vi.waitFor(() => expect(button(document.querySelector('.prompt') as HTMLElement, 'Create')?.disabled).toBe(false));
-    button(document.querySelector('.prompt') as HTMLElement, 'Create')?.click();
-
-    await vi.waitFor(() => expect(backend.createWorktree).toHaveBeenCalledWith(REPOSITORY.root, 'login', ''));
-    await vi.waitFor(() => expect(backend.startAgent).toHaveBeenCalledWith(REPOSITORY.root, one.path));
-    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Started Claude Code in login.'));
-  });
-
   it('merget een agent altijd met een merge-commit, na een waarschuwing over conflicten', async () => {
     const one = agentWorktree('one', { ahead: 2, behind: 1, conflicts: ['a.txt'] });
 

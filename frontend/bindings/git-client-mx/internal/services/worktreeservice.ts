@@ -23,11 +23,25 @@ export function Create(root: string, name: string, base: string): $CancellablePr
 }
 
 /**
+ * CreateAgents maakt de agent-worktrees voor een opdracht, vanaf dezelfde basis. Met één poging
+ * is dat Create; met meer de worktrees <naam>-1 tot en met <naam>-N op de branches agent/<naam>-1
+ * enzovoort, en een groep die ze bij elkaar houdt. Het geeft de paden, op volgorde.
+ * 
+ * Alles of niets: bestaat een van de namen al, dan maakt het er geen; mislukt er halverwege een,
+ * dan haalt het de eerdere weer weg (die zijn nieuw en leeg).
+ */
+export function CreateAgents(root: string, request: $models.NewAgents): $CancellablePromise<string[]> {
+    return $Call.ByID(2814436754, root, request).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * Diff geeft de diff van één bestand uit Files.
  */
 export function Diff(root: string, path: string, file: string, origPath: string, ignoreWhitespace: boolean): $CancellablePromise<$models.FileDiff> {
     return $Call.ByID(153780175, root, path, file, origPath, ignoreWhitespace).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
 }
 
@@ -37,7 +51,7 @@ export function Diff(root: string, path: string, file: string, origPath: string,
  */
 export function Files(root: string, path: string): $CancellablePromise<$models.CommitFile[]> {
     return $Call.ByID(1903750535, root, path).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
 }
 
@@ -46,7 +60,7 @@ export function Files(root: string, path: string): $CancellablePromise<$models.C
  */
 export function List(root: string): $CancellablePromise<$models.WorktreeList> {
     return $Call.ByID(2382043776, root).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
     });
 }
 
@@ -58,6 +72,22 @@ export function List(root: string): $CancellablePromise<$models.WorktreeList> {
  */
 export function OpenInClaudeDesktop(root: string, path: string): $CancellablePromise<void> {
     return $Call.ByID(3100677931, root, path);
+}
+
+/**
+ * PickAttempt kiest de poging op path: de andere pogingen van zijn groep gaan weg zoals bij Remove
+ * met DeleteBranch en Force. Hun worktree verdwijnt (ongecommit werk gaat naar de prullenbak) en
+ * hun branch ook, terug te halen met Undo. Daarna is de groep voorbij en is de gekozen poging een
+ * gewone agent-worktree. Het geeft de namen van de worktrees die weggingen.
+ * 
+ * In de merge-wachtrij zetten doet de frontend eerst (MergeQueue.Enqueue): lukt dat niet, dan
+ * blijft alles staan. Draait er nog een agent in een andere poging, of is die als tab open, dan
+ * verandert er ook niets.
+ */
+export function PickAttempt(root: string, path: string): $CancellablePromise<string[]> {
+    return $Call.ByID(1115789546, root, path).then(($result: any) => {
+        return $$createType0($result);
+    });
 }
 
 /**
@@ -92,7 +122,25 @@ export function StartAgent(root: string, path: string): $CancellablePromise<void
  */
 export function StartAgentInApp(root: string, path: string): $CancellablePromise<$models.Terminal> {
     return $Call.ByID(1045135261, root, path).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType5($result);
+    });
+}
+
+/**
+ * StartTask is StartAgent met task als eerste prompt van Claude Code: zo begint een poging van
+ * Best-of-N meteen aan de opdracht. De opdracht gaat als los argument naar Claude Code, nooit via
+ * een shell; zie validTask voor wat er mag.
+ */
+export function StartTask(root: string, path: string, task: string): $CancellablePromise<void> {
+    return $Call.ByID(1739874529, root, path, task);
+}
+
+/**
+ * StartTaskInApp is StartAgentInApp met task als eerste prompt van Claude Code, zoals StartTask.
+ */
+export function StartTaskInApp(root: string, path: string, task: string): $CancellablePromise<$models.Terminal> {
+    return $Call.ByID(2583254561, root, path, task).then(($result: any) => {
+        return $$createType5($result);
     });
 }
 
@@ -106,15 +154,16 @@ export function StartAgentInApp(root: string, path: string): $CancellablePromise
  */
 export function WhoEdits(worktree: string, files: string[]): $CancellablePromise<$models.FileEditors[]> {
     return $Call.ByID(3661325717, worktree, files).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType7($result);
     });
 }
 
 // Private type creation functions
-const $$createType0 = $models.FileDiff.createFrom;
-const $$createType1 = $models.CommitFile.createFrom;
-const $$createType2 = $Create.Array($$createType1);
-const $$createType3 = $models.WorktreeList.createFrom;
-const $$createType4 = $models.Terminal.createFrom;
-const $$createType5 = $models.FileEditors.createFrom;
-const $$createType6 = $Create.Array($$createType5);
+const $$createType0 = $Create.Array($Create.Any);
+const $$createType1 = $models.FileDiff.createFrom;
+const $$createType2 = $models.CommitFile.createFrom;
+const $$createType3 = $Create.Array($$createType2);
+const $$createType4 = $models.WorktreeList.createFrom;
+const $$createType5 = $models.Terminal.createFrom;
+const $$createType6 = $models.FileEditors.createFrom;
+const $$createType7 = $Create.Array($$createType6);
