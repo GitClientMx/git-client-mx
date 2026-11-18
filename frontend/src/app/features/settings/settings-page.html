@@ -14,6 +14,7 @@
         (click)="tab.set(item.id)"
         (keydown)="onTabKey($event)"
       >
+        <app-icon [name]="item.icon" />
         {{ item.label }}
       </button>
     }
@@ -54,16 +55,18 @@
 
   <div id="panel-credentials" class="panel" role="tabpanel" aria-labelledby="tab-credentials" [hidden]="tab() !== 'credentials'">
     <section id="credentials" class="section" aria-labelledby="credentials-title">
-      <h2 id="credentials-title" class="section__title">Credentials</h2>
-      <h3 class="section__subtitle">HTTPS logins</h3>
+      <h2 id="credentials-title" class="section__title">HTTPS logins</h2>
       <app-login-settings />
-      <h3 id="ssh-keys" class="section__subtitle">SSH keys</h3>
+    </section>
+
+    <section id="ssh-keys" class="section" aria-labelledby="ssh-keys-title">
+      <h2 id="ssh-keys-title" class="section__title">SSH keys</h2>
       <app-ssh-key-settings />
     </section>
   </div>
 
   <div id="panel-claude" class="panel" role="tabpanel" aria-labelledby="tab-claude" [hidden]="tab() !== 'claude'">
-    <section class="section" aria-labelledby="assistant-title">
+    <section class="section section--aside" aria-labelledby="assistant-title">
       <h2 id="assistant-title" class="section__title">Claude</h2>
       <p class="section__intro">
         If you get stuck, Claude finds out what is going on in the repository that is open. It looks around with read-only git commands,
@@ -185,7 +188,13 @@
         <p class="section__hint">In server mode, the configuration cannot be copied to the clipboard.</p>
       }
 
-      <h3 class="section__subtitle">Actions</h3>
+      @if (errorMessage(); as message) {
+        <p class="settings__error" role="alert">{{ message }}</p>
+      }
+    </section>
+
+    <section class="section" aria-labelledby="actions-title">
+      <h2 id="actions-title" class="section__title">Actions</h2>
       <p class="section__hint">
         By default, a client can only read. Turn on here what it may ask for. Each action then still waits for your confirmation in the app, and
         is recorded in the audit log.
@@ -203,12 +212,10 @@
           </li>
         }
       </ul>
+    </section>
 
-      @if (errorMessage(); as message) {
-        <p class="settings__error" role="alert">{{ message }}</p>
-      }
-
-      <h3 class="section__subtitle">Audit log</h3>
+    <section class="section section--full" aria-labelledby="audit-title">
+      <h2 id="audit-title" class="section__title">Audit log</h2>
       @if (audit().length === 0) {
         <p class="section__hint">No actions requested yet.</p>
       } @else {

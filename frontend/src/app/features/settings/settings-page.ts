@@ -7,6 +7,7 @@ import { AUTO_FETCH_CHOICES, AutoFetchStore } from '../../core/state/auto-fetch-
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { AuditEntry, Backend, EndpointStatus, MCPActions } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
+import { IconName, Icon } from '../../shared/ui/icon';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { IdentitySettings } from '../credentials/identity-settings';
 import { LoginSettings } from '../credentials/login-settings';
@@ -33,11 +34,11 @@ const ACTIONS: ActionOption[] = [
 
 type TabId = 'general' | 'credentials' | 'claude' | 'mcp';
 
-const TABS: { id: TabId; label: string }[] = [
-  { id: 'general', label: 'General' },
-  { id: 'credentials', label: 'Credentials' },
-  { id: 'claude', label: 'Claude' },
-  { id: 'mcp', label: 'MCP endpoint' },
+const TABS: { id: TabId; label: string; icon: IconName }[] = [
+  { id: 'general', label: 'General', icon: 'settings' },
+  { id: 'credentials', label: 'Credentials', icon: 'key' },
+  { id: 'claude', label: 'Claude', icon: 'sparkles' },
+  { id: 'mcp', label: 'MCP endpoint', icon: 'terminal' },
 ];
 
 /** In welk tabblad een `?section=` uit de route staat. */
@@ -77,7 +78,7 @@ const PROBLEMS: Record<string, string> = {
  */
 @Component({
   selector: 'app-settings-page',
-  imports: [DatePipe, IdentitySettings, LoginSettings, SshKeySettings, UpdateSettings, AutostartSettings],
+  imports: [DatePipe, Icon, IdentitySettings, LoginSettings, SshKeySettings, UpdateSettings, AutostartSettings],
   templateUrl: './settings-page.html',
   styleUrl: './settings-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
