@@ -6,6 +6,7 @@ import { Backend, ChangeKind, ConflictKind, DiffArea, FileDiff, ImagePair, FileS
 import { RepositoryStore } from './repository-store';
 import { DiffPreferences, isImagePath } from '../../shared/diff/diff-preferences';
 import { Latest } from './latest';
+import { ActionState } from './action-state';
 
 /** Wat er met gekozen regels kan. */
 export type LineAction = 'stage' | 'unstage' | 'discard';
@@ -35,8 +36,7 @@ export class ChangesStore {
 
   private readonly statusState = signal<Status | null>(null);
   private readonly errorState = signal<AppError | null>(null);
-  private readonly actionErrorState = signal<AppError | null>(null);
-  private readonly busyState = signal(false);
+  private readonly action = new ActionState();
   private readonly selectionState = signal<Selection | null>(null);
   private readonly diffState = signal<FileDiff | null>(null);
   private readonly imagesState = signal<ImagePair | null>(null);
@@ -60,9 +60,9 @@ export class ChangesStore {
   /** Waarom de status niet opgehaald kon worden. */
   readonly error = this.errorState.asReadonly();
   /** Waarom de laatste actie (stagen, weggooien, ...) mislukte. */
-  readonly actionError = this.actionErrorState.asReadonly();
+  readonly actionError = this.action.error;
   /** Of er een actie loopt. */
-  readonly busy = this.busyState.asReadonly();
+  readonly busy = this.action.busy;
   readonly selection = this.selectionState.asReadonly();
   readonly diff = this.diffState.asReadonly();
   /** Bij een gewijzigde afbeelding: voor en na. */
@@ -257,7 +257,7 @@ export class ChangesStore {
   /** Verbergt de fout van de laatste actie. */
   dismissActionError(): void {
 
-    this.actionErrorState.set(null);
+    this.action.clear();
   }
 
   private list(area: Area): FileStatus[] {
@@ -276,7 +276,7 @@ export class ChangesStore {
 
     this.statusState.set(null);
     this.errorState.set(null);
-    this.actionErrorState.set(null);
+    this.action.clear();
     this.selectionState.set(null);
     this.diffState.set(null);
     this.diffErrorState.set(null);
@@ -420,21 +420,9 @@ export class ChangesStore {
       return false;
     }
 
-    this.busyState.set(true);
-    this.actionErrorState.set(null);
+    const result = await this.action.run(() => action(root), { after: () => this.refresh() });
 
-    try {
-      await action(root);
-
-      return true;
-    } catch (error) {
-      this.actionErrorState.set(toAppError(error));
-
-      return false;
-    } finally {
-      this.busyState.set(false);
-      await this.refresh();
-    }
+    return result.ok;
   }
 }
 

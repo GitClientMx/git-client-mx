@@ -1,0 +1,67 @@
+import { signal } from '@angular/core';
+
+import { AppError, toAppError } from '../wails/app-error';
+
+/** Hoe een actie afliep: met wat ze opleverde, of met de fout. */
+export type ActionResult<T> = { ok: true; value: T } | { ok: false; error: AppError };
+
+/** Wat een actie nog meer doet naast uitvoeren en de fout bewaren. */
+export interface ActionOptions {
+  /**
+   * Bepaalt of de fout getoond wordt. Geef `false` terug voor een fout die de aanroeper zelf
+   * afhandelt, zoals een conflict of een geannuleerde actie.
+   */
+  report?: (error: AppError) => boolean;
+  /** Loopt als de actie klaar is, goed of fout, nadat `busy` weer uit staat; voor het opnieuw laden. */
+  after?: () => Promise<unknown> | void;
+}
+
+/**
+ * Het "bezig" en "laatste fout" van een actie die de gebruiker start: opslaan, wisselen, weggooien.
+ * Het zet `busy` aan, wist de vorige fout, vangt een nieuwe op en zet `busy` weer uit.
+ *
+ * ```ts
+ * readonly busy = this.action.busy;
+ * readonly actionError = this.action.error;
+ *
+ * const result = await this.action.run(() => this.backend.save(root), { after: () => this.load() });
+ * ```
+ *
+ * Wie een tweede actie wil weigeren zolang de eerste loopt, kijkt zelf naar `busy()`.
+ */
+export class ActionState {
+
+  private readonly busyState = signal(false);
+  private readonly errorState = signal<AppError | null>(null);
+
+  readonly busy = this.busyState.asReadonly();
+  /** Waarom de laatste actie mislukte; `null` zolang het goed ging of na `clear()`. */
+  readonly error = this.errorState.asReadonly();
+
+  async run<T>(task: () => Promise<T>, options: ActionOptions = {}): Promise<ActionResult<T>> {
+
+    this.busyState.set(true);
+    this.errorState.set(null);
+
+    try {
+      return { ok: true, value: await task() };
+    } catch (error) {
+      const appError = toAppError(error);
+
+      if (options.report === undefined || options.report(appError)) {
+        this.errorState.set(appError);
+      }
+
+      return { ok: false, error: appError };
+    } finally {
+      this.busyState.set(false);
+      await options.after?.();
+    }
+  }
+
+  /** Verbergt de fout van de laatste actie. */
+  clear(): void {
+
+    this.errorState.set(null);
+  }
+}

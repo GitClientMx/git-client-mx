@@ -5,6 +5,7 @@ import { Backend, BranchInfo, BranchList, ResetMode, TagInfo } from '../wails/ba
 import { RepositoryStore } from './repository-store';
 import { StashStore } from './stash-store';
 import { Latest } from './latest';
+import { ActionState } from './action-state';
 
 /**
  * Branches, tags en remotes van de geopende repository, en de acties erop.
@@ -21,8 +22,7 @@ export class BranchStore {
 
   private readonly listState = signal<BranchList | null>(null);
   private readonly errorState = signal<AppError | null>(null);
-  private readonly actionErrorState = signal<AppError | null>(null);
-  private readonly busyState = signal(false);
+  private readonly action = new ActionState();
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
   private activated = false;
@@ -30,9 +30,9 @@ export class BranchStore {
 
   readonly error = this.errorState.asReadonly();
   /** Waarom de laatste actie mislukte. */
-  readonly actionError = this.actionErrorState.asReadonly();
+  readonly actionError = this.action.error;
   /** Of er een actie loopt. */
-  readonly busy = this.busyState.asReadonly();
+  readonly busy = this.action.busy;
   readonly loaded = computed(() => this.listState() !== null);
 
   readonly local = computed<BranchInfo[]>(() => this.listState()?.branches.filter((b) => !b.remote) ?? []);
@@ -174,7 +174,7 @@ export class BranchStore {
   /** Verbergt de fout van de laatste actie. */
   dismissActionError(): void {
 
-    this.actionErrorState.set(null);
+    this.action.clear();
   }
 
   /**
@@ -189,27 +189,13 @@ export class BranchStore {
       return false;
     }
 
-    this.busyState.set(true);
-    this.actionErrorState.set(null);
+    const result = await this.action.run(() => action(root), { after: () => this.load() });
 
-    try {
-      await action(root);
-
-      return true;
-    } catch (error) {
-      const appError = toAppError(error);
-
-      this.actionErrorState.set(appError);
-
-      if (appError.code === 'local_changes' && label !== undefined) {
-        this.stash.offer(label, async () => ((await this.act(action, label)) ? 'done' : 'failed'));
-      }
-
-      return false;
-    } finally {
-      this.busyState.set(false);
-      await this.load();
+    if (!result.ok && result.error.code === 'local_changes' && label !== undefined) {
+      this.stash.offer(label, async () => ((await this.act(action, label)) ? 'done' : 'failed'));
     }
+
+    return result.ok;
   }
 
   private reset(): void {
@@ -218,6 +204,6 @@ export class BranchStore {
     this.activated = false;
     this.listState.set(null);
     this.errorState.set(null);
-    this.actionErrorState.set(null);
+    this.action.clear();
   }
 }

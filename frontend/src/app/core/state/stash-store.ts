@@ -6,6 +6,7 @@ import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
 import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { Latest } from './latest';
+import { ActionState } from './action-state';
 
 /** Hoe een actie afliep die na het opbergen opnieuw geprobeerd wordt. */
 export type RetryOutcome = 'done' | 'conflict' | 'failed';
@@ -55,8 +56,7 @@ export class StashStore {
   private readonly diffState = signal<FileDiff | null>(null);
   private readonly diffLoadingState = signal(false);
   private readonly diffErrorState = signal<AppError | null>(null);
-  private readonly busyState = signal(false);
-  private readonly actionErrorState = signal<AppError | null>(null);
+  private readonly action = new ActionState();
   private readonly noticeState = signal<string | null>(null);
   private readonly retryState = signal<Retry | null>(null);
   private readonly pendingState = signal<PendingStash | null>(null);
@@ -76,9 +76,9 @@ export class StashStore {
   readonly diff = this.diffState.asReadonly();
   readonly diffLoading = this.diffLoadingState.asReadonly();
   readonly diffError = this.diffErrorState.asReadonly();
-  readonly busy = this.busyState.asReadonly();
+  readonly busy = this.action.busy;
   /** Waarom de laatste actie mislukte. */
-  readonly actionError = this.actionErrorState.asReadonly();
+  readonly actionError = this.action.error;
   /** Een korte melding over wat er gebeurde, zoals na opnieuw proberen. */
   readonly notice = this.noticeState.asReadonly();
   /** De actie die opnieuw kan na opbergen, of `null`. */
@@ -283,7 +283,7 @@ export class StashStore {
     const retry = this.retryState();
     const root = this.root();
 
-    if (retry === null || root === null || this.busyState()) {
+    if (retry === null || root === null || this.action.busy()) {
       return 'failed';
     }
 
@@ -351,7 +351,7 @@ export class StashStore {
 
   dismissActionError(): void {
 
-    this.actionErrorState.set(null);
+    this.action.clear();
   }
 
   dismissNotice(): void {
@@ -393,25 +393,13 @@ export class StashStore {
 
     const root = this.root();
 
-    if (root === null || this.busyState()) {
+    if (root === null || this.action.busy()) {
       return false;
     }
 
-    this.busyState.set(true);
-    this.actionErrorState.set(null);
+    const result = await this.action.run(() => action(root), { after: () => Promise.all([this.load(), this.changes.refresh()]) });
 
-    try {
-      await action(root);
-
-      return true;
-    } catch (error) {
-      this.actionErrorState.set(toAppError(error));
-
-      return false;
-    } finally {
-      this.busyState.set(false);
-      await Promise.all([this.load(), this.changes.refresh()]);
-    }
+    return result.ok;
   }
 
   private reset(): void {
@@ -419,7 +407,7 @@ export class StashStore {
     this.request.invalidate();
     this.listState.set(null);
     this.errorState.set(null);
-    this.actionErrorState.set(null);
+    this.action.clear();
     this.noticeState.set(null);
     this.retryState.set(null);
     this.pendingState.set(null);

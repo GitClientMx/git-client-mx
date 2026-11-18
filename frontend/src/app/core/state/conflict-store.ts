@@ -5,6 +5,7 @@ import { Backend, BlockResolution, ConflictFile, ConflictResolution } from '../w
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
 import { Latest } from './latest';
+import { ActionState } from './action-state';
 
 /** Hoe markeren als opgelost afliep; bij `markers` staan er nog conflictmarkeringen in. */
 export type MarkOutcome = 'done' | 'markers' | 'failed';
@@ -32,8 +33,7 @@ export class ConflictStore {
   private readonly fileState = signal<ConflictFile | null>(null);
   private readonly loadingState = signal(false);
   private readonly errorState = signal<AppError | null>(null);
-  private readonly actionErrorState = signal<AppError | null>(null);
-  private readonly busyState = signal(false);
+  private readonly action = new ActionState();
   private readonly suggestingState = signal(false);
   private readonly suggestErrorState = signal<AppError | null>(null);
   private readonly drafts = new Map<string, Draft>();
@@ -52,8 +52,8 @@ export class ConflictStore {
   /** Waarom het bestand niet geladen kon worden. */
   readonly error = this.errorState.asReadonly();
   /** Waarom het oplossen mislukte. */
-  readonly actionError = this.actionErrorState.asReadonly();
-  readonly busy = this.busyState.asReadonly();
+  readonly actionError = this.action.error;
+  readonly busy = this.action.busy;
   /** Of Claude een voorstel aan het maken is. */
   readonly suggesting = this.suggestingState.asReadonly();
   readonly suggestError = this.suggestErrorState.asReadonly();
@@ -175,14 +175,14 @@ export class ConflictStore {
   /** Verbergt de fout van de laatste actie. */
   dismissActionError(): void {
 
-    this.actionErrorState.set(null);
+    this.action.clear();
   }
 
   private async load(root: string | null, path: string | null): Promise<void> {
 
     const isCurrent = this.request.next();
 
-    this.actionErrorState.set(null);
+    this.action.clear();
 
     if (root === null || path === null) {
       this.fileState.set(null);
@@ -227,29 +227,18 @@ export class ConflictStore {
     const root = this.root();
     const file = this.fileState();
 
-    if (root === null || file === null || this.busyState()) {
+    if (root === null || file === null || this.action.busy()) {
       return false;
     }
 
-    this.busyState.set(true);
-    this.actionErrorState.set(null);
+    const result = await this.action.run(
+      async () => {
+        await action(root, file.path);
+        this.drafts.delete(file.path);
+      },
+      { report, after: () => this.changes.refresh() },
+    );
 
-    try {
-      await action(root, file.path);
-      this.drafts.delete(file.path);
-
-      return true;
-    } catch (error) {
-      const appError = toAppError(error);
-
-      if (report(appError)) {
-        this.actionErrorState.set(appError);
-      }
-
-      return false;
-    } finally {
-      this.busyState.set(false);
-      await this.changes.refresh();
-    }
+    return result.ok;
   }
 }

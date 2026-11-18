@@ -5,6 +5,7 @@ import { Backend, CommitFile, FileDiff, WorktreeInfo, WorktreeList } from '../wa
 import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { RepositoryStore } from './repository-store';
 import { Latest } from './latest';
+import { ActionState } from './action-state';
 
 /**
  * Hoe vaak de cockpit opnieuw kijkt zolang hij open is, in milliseconden. Commits van agents
@@ -36,8 +37,7 @@ export class WorktreeStore {
   private readonly diffState = signal<FileDiff | null>(null);
   private readonly diffLoadingState = signal(false);
   private readonly diffErrorState = signal<AppError | null>(null);
-  private readonly busyState = signal(false);
-  private readonly actionErrorState = signal<AppError | null>(null);
+  private readonly action = new ActionState();
   private readonly noticeState = signal<string | null>(null);
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
@@ -69,9 +69,9 @@ export class WorktreeStore {
   readonly diffLoading = this.diffLoadingState.asReadonly();
   readonly diffError = this.diffErrorState.asReadonly();
   /** Of er een actie loopt, zoals een worktree maken of weghalen. */
-  readonly busy = this.busyState.asReadonly();
+  readonly busy = this.action.busy;
   /** Waarom de laatste actie mislukte. */
-  readonly actionError = this.actionErrorState.asReadonly();
+  readonly actionError = this.action.error;
   /** Een korte melding over wat er gebeurde. */
   readonly notice = this.noticeState.asReadonly();
 
@@ -360,7 +360,7 @@ export class WorktreeStore {
 
   dismissActionError(): void {
 
-    this.actionErrorState.set(null);
+    this.action.clear();
   }
 
   dismissNotice(): void {
@@ -373,29 +373,15 @@ export class WorktreeStore {
 
     const root = this.root();
 
-    if (root === null || this.busyState()) {
+    if (root === null || this.action.busy()) {
       return false;
     }
 
-    this.busyState.set(true);
-    this.actionErrorState.set(null);
     this.noticeState.set(null);
 
-    try {
-      await action(root);
+    const result = await this.action.run(() => action(root), { after: () => (reload ? this.load(true) : undefined) });
 
-      return true;
-    } catch (error) {
-      this.actionErrorState.set(toAppError(error));
-
-      return false;
-    } finally {
-      this.busyState.set(false);
-
-      if (reload) {
-        await this.load(true);
-      }
-    }
+    return result.ok;
   }
 
   /**
@@ -425,7 +411,7 @@ export class WorktreeStore {
     this.loading = false;
     this.listState.set(null);
     this.errorState.set(null);
-    this.actionErrorState.set(null);
+    this.action.clear();
     this.noticeState.set(null);
     this.select(null);
   }

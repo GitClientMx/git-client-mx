@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+
+import { AppError } from '../wails/app-error';
+import { ActionState } from './action-state';
+
+describe('ActionState', () => {
+
+  it('is bezig tijdens de actie en geeft de uitkomst terug', async () => {
+
+    const action = new ActionState();
+    let during = false;
+
+    const result = await action.run(() => {
+      during = action.busy();
+
+      return Promise.resolve(42);
+    });
+
+    expect(during).toBe(true);
+    expect(action.busy()).toBe(false);
+    expect(result).toEqual({ ok: true, value: 42 });
+    expect(action.error()).toBeNull();
+  });
+
+  it('bewaart de fout en wist hem bij de volgende actie', async () => {
+
+    const action = new ActionState();
+    const failed = await action.run(() => Promise.reject(new AppError('conflict', 'a.txt')));
+
+    expect(failed.ok).toBe(false);
+    expect(action.error()?.code).toBe('conflict');
+    expect(action.busy()).toBe(false);
+
+    await action.run(() => Promise.resolve());
+
+    expect(action.error()).toBeNull();
+  });
+
+  it('laat een fout die de aanroeper zelf afhandelt buiten beeld', async () => {
+
+    const action = new ActionState();
+    const failed = await action.run(() => Promise.reject(new AppError('cancelled', '')), { report: (error) => error.code !== 'cancelled' });
+
+    expect(failed).toMatchObject({ ok: false });
+    expect(action.error()).toBeNull();
+  });
+
+  it('doet `after` pas als busy weer uit staat, ook na een fout', async () => {
+
+    const action = new ActionState();
+    const seen: boolean[] = [];
+
+    await action.run(() => Promise.reject(new AppError('internal', '')), { after: () => void seen.push(action.busy()) });
+
+    expect(seen).toEqual([false]);
+  });
+
+  it('wist de fout met clear', async () => {
+
+    const action = new ActionState();
+
+    await action.run(() => Promise.reject(new AppError('internal', '')));
+    action.clear();
+
+    expect(action.error()).toBeNull();
+  });
+});
