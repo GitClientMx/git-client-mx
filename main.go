@@ -204,13 +204,18 @@ func main() {
 	notifier.app = app
 
 	startState := application.WindowStateNormal
-	if desktop.StartMinimised(os.Args[1:]) && !serverMode {
+	minimised := desktop.StartMinimised(os.Args[1:]) && !serverMode
+	if minimised {
 		startState = application.WindowStateMinimised
 	}
+	// Alleen een koude start met venster krijgt het splash screen; geminimaliseerd en in de
+	// servermodus is er niets om te tonen.
+	withSplash := !minimised && !serverMode
 
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:      "Git Client MX",
 		StartState: startState,
+		Hidden:     withSplash,
 		Width:      1280,
 		Height:     800,
 		MinWidth:   800,
@@ -234,6 +239,10 @@ func main() {
 		}
 		window.Show()
 		window.Focus()
+	}
+
+	if withSplash {
+		desktop.ShowSplash(app, window)
 	}
 
 	endpoint.Start()
