@@ -217,6 +217,18 @@ zonder main, de branch of de werkmap van de agent aan te raken. Daarop:
 - kijkt **Claude** na wat de branch binnenbrengt, als er een API-sleutel is (zie Claude in de app).
   De diff gaat daarvoor naar Anthropic. De bevindingen staan op de kaart; ze houden de merge niet
   tegen.
+- zoekt de app naar **tekenen dat de agent de lat lager legde** (*Lowered the bar?* op de kaart),
+  in wat de proef-merge binnenbrengt: een overgeslagen test (`it.skip`, `xit`, `t.Skip`,
+  `markTestSkipped`, Pest `->skip()`, `pytest.mark.skip`) of een verwijderd testbestand; een
+  onderdrukte melding (`@phpstan-ignore`, `eslint-disable`, `//nolint`, `@ts-ignore`,
+  `@ts-expect-error`, `# type: ignore`, `# noqa`); een nieuwe fout of hogere `count` in een
+  PHPStan-baseline; een lager `level`, nieuwe `ignoreErrors` of `excludePaths` in
+  `phpstan.neon(.dist)`, of `<exclude>` in `phpunit.xml(.dist)`; elke wijziging in
+  `eslint.config.*`, `.eslintrc*` of `.golangci.*`; een bijgewerkte snapshot (`*.snap`,
+  `__snapshots__/`); en een lege `catch`, `except: pass` of losse `recover()`. Het zijn vaste
+  patronen, zonder Claude en dus zonder dat er iets de deur uit gaat, en geen oordeel: een
+  `//nolint` met een goede reden telt ook. Ze houden de merge niet tegen, maar de vraag bij
+  **Merge into main** noemt ze. `vendor/`, `node_modules/` en `*.min.js` tellen niet mee.
 
 Een kaart zegt *Waiting*, *Testing…*, *Ready to merge*, *Conflicts* of *Failed*, met de uitvoer van
 de tests op verzoek. **Merge into main** op een kaart die klaar is, vraagt het eerst, en zet dan

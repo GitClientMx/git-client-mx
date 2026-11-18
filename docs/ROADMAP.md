@@ -26,7 +26,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 18 | Blame met de vraag: waarom een agent een regel schreef | Klaar (18 nov. 2026); meepushen nog niet |
 | 19 | Botsingen tussen agents voorkomen, op ongecommit werk | Klaar (18 nov. 2026) |
 | 20 | Lokale merge-wachtrij voor agents | Klaar (18 nov. 2026) |
-| 21 | Agent-smells in de merge-wachtrij | Idee (18 nov. 2026) |
+| 21 | Agent-smells in de merge-wachtrij | Klaar (18 nov. 2026); MCP-leestool nog open |
 | 22 | De wachtrij laat de agent zijn fout herstellen | Idee (18 nov. 2026) |
 | 23 | Best-of-N: één taak, meerdere agents | Idee (18 nov. 2026) |
 | 24 | Merge-dossier per agent-branch | Idee (18 nov. 2026) |
@@ -265,6 +265,30 @@ kan er een oordeel bij geven. Het houdt de merge niet tegen, maar de vraag bij *
 ze. Ook voor agents: een nieuwe leestool voor de wachtrij (MCP heeft er nog geen) geeft ze, en
 de `instructions` vragen agents dit niet te doen. Eerste stap: een tabel met patronen per taal in
 `internal/services`, met een test per patroon.
+
+Klaar (18 nov. 2026), zonder de leestool voor agents:
+- De patronen staan in `internal/services/queue_smells.go`, per taal aan de extensie, met een
+  tabeltest per patroon, ook voor wat níét mag tellen (`t.Skipped()`, `pytest.mark.skipif`, een
+  `catch` met inhoud). Ze kijken naar `base..trial`, dus alleen naar wat de agent binnenbrengt:
+  wat main intussen zelf deed, telt niet. `vendor/`, `node_modules/` en `*.min.js` slaat de app
+  over.
+- Erbij gekomen: `xdescribe`, `xtest`, `markTestIncomplete`, `pytest.mark.skip`,
+  `unittest.skip`, `skipTest`, `@ts-nocheck`, `# noqa`, `except: pass` en een catch die de agent
+  leegmaakte (alleen de body weg). Een testbestand dat zo hernoemd is dat het geen test meer is
+  (`a_test.go` naar `a_test.go.bak`), telt als verwijderd. In een baseline telt elke nieuwe fout,
+  en een `count` die omhooggaat.
+- Een lager PHPStan-level is `level: 8` weg en `level: 5` erbij in `phpstan.neon(.dist)`; nieuwe
+  `ignoreErrors`-regels en de sleutel `excludePaths` tellen ook, losse paden onder een bestaande
+  `excludePaths` niet (daarvoor moet je de neon lezen). In `phpunit.xml(.dist)` telt `<exclude>`.
+  Bij `eslint.config.*`, `.eslintrc*` en `.golangci.*` telt elke wijziging, één keer per bestand.
+  Een snapshot telt als er regels af gingen; alleen regels erbij is een nieuwe test.
+- Een eigen veld `Smells []QueueSmell` op `QueueItem`, niet de bevindingen van de review: die zijn
+  een oordeel van Claude met een zwaarte, dit zijn vaste treffers met een soort (`kind`). De
+  frontend maakt van de soort de tekst, de vraag bij **Merge** telt ze per soort, en 22 en de
+  leestool kunnen op de soort werken.
+- Nog niet: een kleiner aantal testfuncties (verschuivende en hernoemde tests maken dat
+  onbetrouwbaar zonder de code te parsen), de MCP-leestool met de regel in de `instructions`, en een
+  oordeel van Claude over de smells in zijn review.
 
 ### 22. De wachtrij laat de agent zijn fout herstellen
 

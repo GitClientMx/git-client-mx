@@ -11,6 +11,7 @@ import { AgentState, QueueItem, WorktreeInfo } from '../../core/wails/backend';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { confirmRemove } from './remove-worktree-dialog';
+import { smellsText } from './merge-queue-text';
 import { listText, plural } from '../../shared/format';
 
 /**
@@ -139,6 +140,11 @@ export class WorktreeActions {
 
     if (item.test === null) {
       lines.push('There is no test command for this repository, so only the merge itself was checked.');
+    }
+
+    // De smells houden de merge niet tegen, maar wie mergt, hoort ze gezien te hebben.
+    if (item.smells.length > 0) {
+      lines.push(`The agent may have lowered the bar: ${smellsText(item.smells)}. Check them on the card before you merge.`);
     }
 
     const ok = await confirm(this.dialog, { title: `Merge ${item.branch} into ${base}?`, message: lines.join('\n\n'), confirm: 'Merge' });

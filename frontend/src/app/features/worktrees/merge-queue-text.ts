@@ -1,4 +1,5 @@
-import { QueueItem, QueueReview, QueueState, QueueTest } from '../../core/wails/backend';
+import { QueueItem, QueueReview, QueueSmell, QueueState, QueueTest, SmellKind } from '../../core/wails/backend';
+import { plural } from '../../shared/format';
 import { WorktreeState } from './worktree-text';
 
 const QUEUE_STATES: Record<QueueState, WorktreeState> = {
@@ -64,5 +65,52 @@ export function findingsText(review: QueueReview): string {
 
       return `${count} ${severity === 'info' ? 'note' : severity}${count === 1 ? '' : 's'}`;
     })
+    .join(', ');
+}
+
+/**
+ * Per soort smell: hoe hij heet, enkel en meervoud. De volgorde is die van de samenvatting, en
+ * dezelfde als die van de backend (smellOrder in queue_smells.go): wat het meest zegt, eerst.
+ */
+const SMELL_KINDS: Record<SmellKind, { one: string; many: string }> = {
+  [SmellKind.SmellSkippedTest]: { one: 'skipped test', many: 'skipped tests' },
+  [SmellKind.SmellRemovedTest]: { one: 'removed test file', many: 'removed test files' },
+  [SmellKind.SmellSuppressed]: { one: 'suppressed warning', many: 'suppressed warnings' },
+  [SmellKind.SmellEmptyCatch]: { one: 'swallowed error', many: 'swallowed errors' },
+  [SmellKind.SmellBaseline]: { one: 'baseline entry', many: 'baseline entries' },
+  [SmellKind.SmellLoosenedConfig]: { one: 'loosened config', many: 'loosened configs' },
+  [SmellKind.SmellLintConfig]: { one: 'changed lint config', many: 'changed lint configs' },
+  [SmellKind.SmellSnapshot]: { one: 'updated snapshot', many: 'updated snapshots' },
+  [SmellKind.$zero]: { one: 'other sign', many: 'other signs' },
+};
+
+/** Wat een smell is, als label: "Skipped test". */
+export function smellLabel(smell: QueueSmell): string {
+
+  const name = (SMELL_KINDS[smell.kind] ?? SMELL_KINDS[SmellKind.$zero]).one;
+
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+/** Waar een smell staat: "src/a.spec.ts:12", of alleen het bestand als het om het hele bestand gaat. */
+export function smellLocation(smell: QueueSmell): string {
+
+  return smell.line > 0 ? `${smell.file}:${smell.line}` : smell.file;
+}
+
+/** Hoeveel smells er zijn, per soort: "2 skipped tests, 1 suppressed warning"; leeg zonder. */
+export function smellsText(smells: readonly QueueSmell[]): string {
+
+  const counts = new Map<SmellKind, number>();
+
+  for (const smell of smells) {
+    const kind = smell.kind in SMELL_KINDS ? smell.kind : SmellKind.$zero;
+
+    counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  }
+
+  return (Object.keys(SMELL_KINDS) as SmellKind[])
+    .filter((kind) => counts.has(kind))
+    .map((kind) => plural(counts.get(kind) ?? 0, SMELL_KINDS[kind].one, SMELL_KINDS[kind].many))
     .join(', ');
 }
