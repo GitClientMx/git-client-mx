@@ -23,6 +23,9 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 15 | Credentials en identiteit | Klaar (17 nov. 2026) |
 | 16 | Agent-cockpit: worktrees en parallelle agents | Klaar (18 nov. 2026) |
 | 17 | MCP uitbreiden: meer lezen, daarna nieuwe actiegroepen | Fase 1, 2 en 3A klaar (18 nov. 2026); resources open |
+| 18 | Blame met de vraag: waarom een agent een regel schreef | Idee (18 nov. 2026) |
+| 19 | Botsingen tussen agents voorkomen, op ongecommit werk | Idee (18 nov. 2026) |
+| 20 | Lokale merge-wachtrij voor agents | Idee (18 nov. 2026) |
 
 ## Sluit aan op waar je vastloopt
 
@@ -176,3 +179,37 @@ Instellingen. 29 tools in totaal.
   tenzij er vraag naar komt, omdat ze weinig toevoegen aan de leestools.
 - Een andere repository dan de open repository lezen: laten liggen, het botst met de keuze in M6
   dat tools geen padparameter hebben.
+
+### 18. Blame met de vraag
+
+Bij een regel van een agent zegt blame nu alleen "Claude, 14:32". Wat je wilt weten, is op welke
+vraag hij die regel schreef. Idee van 18 nov. 2026:
+- Een MCP-tool `record_intent`: de agent geeft vóór een commit in een paar zinnen de vraag en zijn
+  aanpak. De app zet dat als git note (`refs/notes/agents`) bij de commit.
+- Blame en Historie tonen de note bij een regel of commit: "op de vraag: …".
+- Via MCP en niet door de transcripts van Claude Code te lezen: dat formaat is intern en kan per
+  versie veranderen.
+- Notes blijven lokaal. Meepushen is een instelling, standaard uit: een vraag kan gevoelig zijn.
+- Notes in plaats van een trailer in het commitbericht: een note kan er later bij of anders, zonder
+  dat de hash verandert.
+
+### 19. Botsingen tussen agents voorkomen
+
+De cockpit ziet een botsing pas als beide agents committen: `merge-tree` werkt op commits (zie
+"Bewust nog niet" bij de cockpit in PLAN.md). Twee agents kunnen zo lang aan hetzelfde bestand
+werken voordat iemand het merkt. Idee van 18 nov. 2026:
+- De watcher volgt al elke worktree. Vergelijk ook het ongecommitte werk van de agents, per bestand.
+- Een MCP-leestool `who_edits` met een pad: welke andere worktrees dat bestand nu veranderd hebben.
+  De `instructions` vragen een agent dat te controleren vóór hij een bestand aanpast.
+- De cockpit toont het live: "one en two veranderen nu allebei `sync.go`".
+- Het kleinste van 18–20: het bouwt op de watcher, `list_worktrees` en `report_status`.
+
+### 20. Lokale merge-wachtrij
+
+Meldt een agent `done` (`report_status`), dan zet de app zijn branch klaar om te mergen. Idee van
+18 nov. 2026:
+- De branch rebasen op de basis, in de worktree zelf; bij een conflict stopt het daar.
+- Het testcommando van het project draaien, in te stellen per repository, en Claude laten reviewen.
+- Een kaart "klaar om te mergen" in de cockpit, met de uitslag van de tests en de review.
+- Mergen één voor één, altijd met een merge-commit: elke agent is dan getest tegen de basis ná de
+  vorige merge. Zoals een merge queue op een forge, maar lokaal.
