@@ -8,20 +8,22 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 )
 
 // worktreeEnv is een open repository met een WorktreeService erop, met een nep-prullenbak en een
 // nep-terminal: een test opent nooit echt Claude Code.
 type worktreeEnv struct {
 	*env
-	service   *WorktreeService
-	statuses  *AgentStatuses
-	notifier  *fakeNotifier
-	trashed   []string
-	launched  []string
-	launchErr error
+	service  *WorktreeService
+	statuses *AgentStatuses
+	notifier *fakeNotifier
+	trashed  []string
+	launcher *fakeLauncher
 }
 
 func newWorktreeEnv(t *testing.T) *worktreeEnv {
@@ -30,9 +32,9 @@ func newWorktreeEnv(t *testing.T) *worktreeEnv {
 	e := openRepo(t)
 	e.commit("a.txt", "a\n")
 
-	w := &worktreeEnv{env: e, notifier: &fakeNotifier{}}
+	w := &worktreeEnv{env: e, notifier: &fakeNotifier{}, launcher: &fakeLauncher{running: map[int]chan struct{}{}}}
 	w.statuses = NewAgentStatuses(w.notifier)
-	w.service = NewWorktreeService(e.workspace, w.trash, w.launch, w.statuses)
+	w.service = NewWorktreeService(e.workspace, w.trash, w.launcher, w.statuses)
 
 	return w
 }
@@ -48,10 +50,68 @@ func (w *worktreeEnv) trash(paths []string) error {
 	return nil
 }
 
-func (w *worktreeEnv) launch(dir string) error {
-	w.launched = append(w.launched, dir)
+// fakeStart is de starttijd van elke Claude Code van fakeLauncher.
+var fakeStart = time.Date(2026, 11, 18, 10, 33, 5, 123456700, time.UTC)
 
-	return w.launchErr
+// fakeLauncher is een nep-terminal. Elke "Claude Code" heeft pid 1001, 1002, ... en loopt tot de
+// test hem stopt.
+type fakeLauncher struct {
+	mu       sync.Mutex
+	launched []string
+	err      error
+	running  map[int]chan struct{}
+}
+
+func (f *fakeLauncher) Launch(dir string) (LaunchedAgent, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.launched = append(f.launched, dir)
+	if f.err != nil {
+		return LaunchedAgent{}, f.err
+	}
+	pid := 1000 + len(f.launched)
+	done := make(chan struct{})
+	f.running[pid] = done
+
+	return LaunchedAgent{PID: pid, Started: fakeStart, Wait: func() { <-done }}, nil
+}
+
+func (f *fakeLauncher) Running(pid int, started time.Time) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	_, ok := f.running[pid]
+
+	return ok && started.Equal(fakeStart)
+}
+
+// stop laat de Claude Code met pid stoppen, alsof de gebruiker de terminal sloot.
+func (f *fakeLauncher) stop(pid int) {
+	f.mu.Lock()
+	done := f.running[pid]
+	delete(f.running, pid)
+	f.mu.Unlock()
+
+	close(done)
+}
+
+// lockOf geeft de lock van de worktree op path zoals git hem nu kent, buiten de service om.
+func (w *worktreeEnv) lockOf(path string) (bool, string) {
+	w.t.Helper()
+
+	worktrees, err := w.workspace.git.Worktrees(context.Background(), w.root)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	for _, wt := range worktrees {
+		if samePath(wt.Path, path) {
+			return wt.Locked, wt.LockReason
+		}
+	}
+	w.t.Fatalf("geen worktree %s", path)
+
+	return false, ""
 }
 
 // create maakt een agent-worktree via de service en geeft het pad.
@@ -271,8 +331,8 @@ func TestWorktreeServiceRefusesUnknownPaths(t *testing.T) {
 		assertCode(t, w.service.StartAgent(ctx, w.root, path), CodeInvalidArgument)
 		assertCode(t, w.service.Remove(ctx, w.root, path, WorktreeRemoval{Force: true}), CodeInvalidArgument)
 	}
-	if len(w.launched) != 0 || len(w.trashed) != 0 {
-		t.Errorf("gestart %v, prullenbak %v", w.launched, w.trashed)
+	if len(w.launcher.launched) != 0 || len(w.trashed) != 0 {
+		t.Errorf("gestart %v, prullenbak %v", w.launcher.launched, w.trashed)
 	}
 
 	// De hoofdwerkmap, en een worktree die open is, blijven staan.
@@ -407,16 +467,101 @@ func TestStartAgent(t *testing.T) {
 	if err := w.service.StartAgent(ctx, w.root, one); err != nil {
 		t.Fatal(err)
 	}
-	if len(w.launched) != 1 || !samePath(w.launched[0], one) {
-		t.Errorf("gestart in %v", w.launched)
+	if len(w.launcher.launched) != 1 || !samePath(w.launcher.launched[0], one) {
+		t.Errorf("gestart in %v", w.launcher.launched)
 	}
+	w.launcher.stop(1001)
 
-	w.launchErr = fmt.Errorf("claude: %w", exec.ErrNotFound)
-	assertCode(t, w.service.StartAgent(ctx, w.root, one), CodeClaudeNotFound)
+	two := w.create("two")
+	w.launcher.err = fmt.Errorf("claude: %w", exec.ErrNotFound)
+	assertCode(t, w.service.StartAgent(ctx, w.root, two), CodeClaudeNotFound)
+	if locked, _ := w.lockOf(two); locked {
+		t.Error("een Claude Code die niet startte, hoort geen lock te geven")
+	}
 
 	// Zonder terminal, zoals in de servermodus.
 	server := NewWorktreeService(w.workspace, w.trash, nil, w.statuses)
-	assertCode(t, server.StartAgent(ctx, w.root, one), CodeUnsupported)
+	assertCode(t, server.StartAgent(ctx, w.root, two), CodeUnsupported)
+}
+
+func TestStartAgentLocksTheWorktreeWhileClaudeRuns(t *testing.T) {
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+	one := w.create("one")
+
+	if err := w.service.StartAgent(ctx, w.root, one); err != nil {
+		t.Fatal(err)
+	}
+	got := findWorktree(t, w.list(), "one")
+	if !got.Locked || got.LockReason != "Claude Code, started by Git Client MX (pid 1001, 2026-11-18T10:33:05.1234567Z)" {
+		t.Errorf("na StartAgent: Locked %v, LockReason %q", got.Locked, got.LockReason)
+	}
+
+	// Zolang hij loopt: niet weghalen, en geen tweede Claude Code ernaast.
+	assertCode(t, w.service.Remove(ctx, w.root, one, WorktreeRemoval{Force: true}), CodeWorktreeLocked)
+	assertCode(t, w.service.StartAgent(ctx, w.root, one), CodeWorktreeLocked)
+	if len(w.launcher.launched) != 1 {
+		t.Errorf("gestart in %v", w.launcher.launched)
+	}
+
+	// De gebruiker sluit de terminal: de lock gaat weg zonder dat iemand List aanroept.
+	w.launcher.stop(1001)
+	deadline := time.Now().Add(10 * time.Second)
+	for locked, _ := w.lockOf(one); locked; locked, _ = w.lockOf(one) {
+		if time.Now().After(deadline) {
+			t.Fatal("de lock is er nog nadat Claude Code stopte")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	// Een event bij de lock en een bij het weghalen, zodat de cockpit ververst.
+	w.notifier.mu.Lock()
+	events := slices.Clone(w.notifier.events)
+	w.notifier.mu.Unlock()
+	if len(events) != 2 || events[0] != one || events[1] != one {
+		t.Errorf("events = %v", events)
+	}
+
+	if err := w.service.Remove(ctx, w.root, one, WorktreeRemoval{}); err != nil {
+		t.Errorf("Remove na afloop: %v", err)
+	}
+}
+
+func TestListReleasesTheLockOfAClaudeThatStopped(t *testing.T) {
+	w := newWorktreeEnv(t)
+	gone, alive, own := w.create("gone"), w.create("alive"), w.create("own")
+
+	// Zoals na een herstart van de app: een lock van een Claude Code die intussen stopte, een van
+	// een die nog loopt, en een van Claude Code zelf, die de app niet aanraakt.
+	w.launcher.running[77] = make(chan struct{})
+	runIn(t, w.root, "worktree", "lock", "--reason", agentLockReason(LaunchedAgent{PID: 4242, Started: fakeStart}), gone)
+	runIn(t, w.root, "worktree", "lock", "--reason", agentLockReason(LaunchedAgent{PID: 77, Started: fakeStart}), alive)
+	runIn(t, w.root, "worktree", "lock", "--reason", "claude agent own (pid 4242)", own)
+
+	// Zonder terminal, zoals in de servermodus, kan de app niet kijken: alles blijft staan.
+	server := NewWorktreeService(w.workspace, w.trash, nil, w.statuses)
+	if _, err := server.List(context.Background(), w.root); err != nil {
+		t.Fatal(err)
+	}
+	if locked, _ := w.lockOf(gone); !locked {
+		t.Error("zonder terminal hoort de lock te blijven")
+	}
+
+	list := w.list()
+	for name, want := range map[string]bool{"gone": false, "alive": true, "own": true} {
+		if got := findWorktree(t, list, name); got.Locked != want {
+			t.Errorf("%s: Locked = %v, want %v", name, got.Locked, want)
+		}
+	}
+	if locked, _ := w.lockOf(gone); locked {
+		t.Error("git heeft de lock van gone nog")
+	}
+	if _, reason := w.lockOf(alive); !strings.Contains(reason, "pid 77,") {
+		t.Errorf("alive: %q", reason)
+	}
+	if _, reason := w.lockOf(own); reason != "claude agent own (pid 4242)" {
+		t.Errorf("own: %q", reason)
+	}
 }
 
 func TestListShowsTheStatusOfAnAgent(t *testing.T) {

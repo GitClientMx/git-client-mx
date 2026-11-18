@@ -64,6 +64,13 @@ func (s *AgentStatuses) set(path string, state AgentState, message string) {
 	}
 }
 
+// changed meldt de frontend dat er iets aan de worktree op path veranderde, zoals een lock.
+func (s *AgentStatuses) changed(path string) {
+	if s.notifier != nil {
+		s.notifier.Emit(EventWorktreeStatus, path)
+	}
+}
+
 // get geeft de laatste melding voor de worktree op path.
 func (s *AgentStatuses) get(path string) (AgentStatus, bool) {
 	s.mu.Lock()

@@ -239,6 +239,21 @@ func (r *Runner) RemoveWorktree(ctx context.Context, root, path string) error {
 	return err
 }
 
+// LockWorktree zet een lock op de gekoppelde werkmap op path, met reason als uitleg. Zolang die
+// lock er is, weigert git remove, move en prune. Heeft de werkmap al een lock, dan weigert git.
+func (r *Runner) LockWorktree(ctx context.Context, root, path, reason string) error {
+	_, err := r.Run(ctx, root, "worktree", "lock", "--reason", reason, "--", path)
+
+	return err
+}
+
+// UnlockWorktree haalt de lock van de gekoppelde werkmap op path weg.
+func (r *Runner) UnlockWorktree(ctx context.Context, root, path string) error {
+	_, err := r.Run(ctx, root, "worktree", "unlock", "--", path)
+
+	return err
+}
+
 // PruneWorktrees ruimt de vermeldingen op van werkmappen waarvan de map weg is.
 func (r *Runner) PruneWorktrees(ctx context.Context, root string) error {
 	_, err := r.Run(ctx, root, "worktree", "prune")

@@ -1102,9 +1102,15 @@ Opgeleverd:
   - Prune, en Claude Code starten.
   - Elk pad moet een worktree zijn die git zelf noemde.
 - **Claude Code starten** (`internal/desktop/terminal_windows.go`):
-  - Het gaat met `wt.exe -d <map> claude`, of anders met een eigen console.
+  - Het gaat met een eigen console (`CREATE_NEW_CONSOLE`). Windows 11 toont die in de
+    standaardterminal, meestal Windows Terminal. Eerst ging het met `wt.exe -d <map> claude`; zie
+    de bevindingen hieronder.
   - Er gaat niets van de gebruiker op de commandoregel.
   - Dit kan niet in de servermodus.
+  - Zolang die Claude Code loopt, locked de app de worktree. De reden van de lock is
+    `Claude Code, started by Git Client MX (pid <pid>, <starttijd>)`. Stopt het proces, dan haalt de
+    app de lock weg. Na een herstart doet `List` dat, als dat pid met die starttijd niet meer
+    loopt. Locks met een andere reden blijven staan.
 - **Status via MCP** (`AgentStatuses`, `AgentReporter`, de tool `report_status`):
   - Een agent meldt *working*, *waiting*, *done* of *blocked* met één regel tekst.
   - Het pad moet in een worktree van een open repository liggen.
@@ -1134,6 +1140,13 @@ Bevindingen:
   zodra die context afloopt. `OpenTerminal` gebruikt `context.Background()`.
 - **Bindings via Bash, niet via PowerShell 5.1.** Daar valt de lege `-f ''` van
   `wails3 generate bindings` weg, waarna `-clean=true` als waarde van `-f` geldt.
+- **Claude Code locked een worktree alleen als hij die zelf maakt.** Een `claude` die je in een
+  bestaande worktree start, zoals met Start Claude Code, locked niets. De cockpit toonde zo'n agent
+  als *Idle*, en Remove hield hem niet tegen; bij het opruimen bleven lege mappen achter die de
+  draaiende sessies als werkmap hadden. Nu zet de app zelf een lock (18 nov. 2026).
+- **Via `wt.exe` weet de app niet wanneer Claude Code stopt**: dan is `claude` een kind van
+  Windows Terminal. Met een eigen console is het een kind van de app, en keert `Wait` terug
+  zodra de gebruiker de terminal sluit.
 
 Bewust nog niet:
 - De taak voor een nieuwe agent gaat niet mee naar `claude`: Windows Terminal leest `;` als

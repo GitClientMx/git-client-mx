@@ -2416,7 +2416,8 @@ export class WorktreeInfo {
     "agent": boolean;
 
     /**
-     * Locked: Claude Code zet dat aan zolang een agent erin werkt.
+     * Locked: Claude Code zet dat aan zolang een agent erin werkt, en de app zolang de Claude Code
+     * loopt die hij er startte (StartAgent).
      */
     "locked": boolean;
     "lockReason": string;

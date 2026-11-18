@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -65,6 +66,19 @@ func (n *eventNotifier) Emit(name string, data any) {
 	}
 }
 
+// terminal start Claude Code voor de cockpit van worktrees (services.Launcher) met package desktop.
+type terminal struct{}
+
+func (terminal) Launch(dir string) (services.LaunchedAgent, error) {
+	claude, err := desktop.OpenTerminal(dir)
+
+	return services.LaunchedAgent{PID: claude.PID, Started: claude.Started, Wait: claude.Wait}, err
+}
+
+func (terminal) Running(pid int, started time.Time) bool {
+	return desktop.Running(pid, started)
+}
+
 func main() {
 	// Als askpass-helper gestart door git: geen venster, alleen de vraag doorgeven.
 	if askpass.ClientMode() {
@@ -104,7 +118,7 @@ func main() {
 	// end-to-end-tests.
 	var launcher services.Launcher
 	if !serverMode {
-		launcher = desktop.OpenTerminal
+		launcher = terminal{}
 	}
 
 	worktrees := services.NewWorktreeService(workspace, trash.Move, launcher, statuses)

@@ -234,3 +234,32 @@ func TestRemoveAndPruneWorktrees(t *testing.T) {
 		t.Errorf("Worktrees na prune = %+v, %v", list, err)
 	}
 }
+
+func TestLockAndUnlockWorktree(t *testing.T) {
+	dir, worktree, _, _ := agentRepo(t)
+	r := NewRunner()
+	ctx := context.Background()
+	reason := "Claude Code (pid 42, 2026-11-18T10:33:05.1234567Z)"
+
+	if err := r.LockWorktree(ctx, dir, worktree, reason); err != nil {
+		t.Fatal(err)
+	}
+	if list, err := r.Worktrees(ctx, dir); err != nil || !list[1].Locked || list[1].LockReason != reason {
+		t.Fatalf("Worktrees na lock = %+v, %v", list, err)
+	}
+
+	// Een tweede lock weigert git, en zolang hij er is ook remove.
+	if err := r.LockWorktree(ctx, dir, worktree, "nog een"); err == nil {
+		t.Error("een tweede lock hoort te weigeren")
+	}
+	if err := r.RemoveWorktree(ctx, dir, worktree); err == nil {
+		t.Error("RemoveWorktree met een lock hoort te weigeren")
+	}
+
+	if err := r.UnlockWorktree(ctx, dir, worktree); err != nil {
+		t.Fatal(err)
+	}
+	if list, err := r.Worktrees(ctx, dir); err != nil || list[1].Locked {
+		t.Errorf("Worktrees na unlock = %+v, %v", list, err)
+	}
+}

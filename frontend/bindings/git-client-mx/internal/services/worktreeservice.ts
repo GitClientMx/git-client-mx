@@ -67,7 +67,9 @@ export function Remove(root: string, path: string, removal: $models.WorktreeRemo
 }
 
 /**
- * StartAgent opent een terminal met Claude Code in de worktree op path.
+ * StartAgent opent een terminal met Claude Code in de worktree op path. Zolang die Claude Code
+ * loopt, heeft de worktree een lock: de cockpit toont hem als Running, en Remove weigert. Heeft
+ * de worktree al een lock, dan werkt daar al een agent, en weigert StartAgent.
  */
 export function StartAgent(root: string, path: string): $CancellablePromise<void> {
     return $Call.ByID(1509495741, root, path);

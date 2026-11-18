@@ -21,8 +21,8 @@ const AGENT_STATES: Record<AgentState, WorktreeState> = {
 
 /**
  * De status van een worktree: wat de agent zelf meldde, en anders wat git weet. Claude Code zet
- * een lock op de worktree zolang een agent erin werkt. `null` voor een gewone worktree zonder
- * bijzonderheden.
+ * een lock op de worktree zolang een agent erin werkt, en de app zolang de Claude Code loopt die
+ * hij met Start Claude Code opende. `null` voor een gewone worktree zonder bijzonderheden.
  */
 export function worktreeState(worktree: WorktreeInfo): WorktreeState | null {
 

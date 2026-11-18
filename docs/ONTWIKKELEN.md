@@ -151,9 +151,9 @@ beide naast `settings.json`.
 Laat je Claude Code parallel werken in eigen worktrees, dan zie je ze onder **Worktrees** (Ctrl+5)
 naast elkaar, vergeleken met de branch van de tab (meestal `main`). Per worktree staat er:
 
-- **wat er gebeurt**: *Running* zolang Claude Code de worktree locked (zo doet het dat bij een
-  agent), *Idle* als er niets draait, of wat de agent zelf meldt (*Working*, *Waiting for you*,
-  *Done*, *Blocked*, met een regel uitleg);
+- **wat er gebeurt**: *Running* zolang de worktree locked is (dat doet Claude Code bij een agent,
+  en de app bij een Claude Code die hij zelf startte), *Idle* als er niets draait, of wat de agent
+  zelf meldt (*Working*, *Waiting for you*, *Done*, *Blocked*, met een regel uitleg);
 - **hoe ver hij is**: hoeveel commits hij voor en achter loopt, en hoeveel bestanden nog niet
   gecommit zijn;
 - **waar het botst**: welke bestanden zouden conflicteren als je hem merget, en met welke andere
@@ -164,8 +164,12 @@ Rechts staan de bestanden en de diff van de gekozen worktree sinds hij afsplitst
 weergave kan het volgende:
 
 - **Open as tab**: de worktree openen als eigen tab.
-- **Start Claude Code**: een terminal met `claude` in de worktree. Dat is Windows Terminal, en anders
-  een eigen venster.
+- **Start Claude Code**: een terminal met `claude` in de worktree, in de standaardterminal van
+  Windows (op Windows 11 is dat Windows Terminal). Zolang die Claude Code loopt, locked de app de
+  worktree. Je kunt hem dan niet weghalen, en er geen tweede Claude Code in starten. Sluit je de
+  terminal, dan gaat de lock eraf. Stopt Claude Code terwijl de app dicht is, dan ruimt de app de
+  lock op bij de volgende start: hij herkent zijn eigen lock aan het pid en de starttijd van het
+  proces. Een lock van Claude Code zelf, of een die je zelf zette, laat de app staan.
 - **Merge into main…**: altijd met een merge-commit, zodat History laat zien wat van welke agent
   kwam. Bij een conflict ga je naar Changes, zoals bij elke merge.
 - **Remove…**: de worktree weghalen, en desgewenst zijn branch (terug te halen met Undo). Werk dat

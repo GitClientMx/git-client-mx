@@ -3,11 +3,13 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -62,7 +64,8 @@ type WorktreeInfo struct {
 	Current bool `json:"current"`
 	// Agent: de werkmap staat onder .claude/worktrees, waar Claude Code zijn agents laat werken.
 	Agent bool `json:"agent"`
-	// Locked: Claude Code zet dat aan zolang een agent erin werkt.
+	// Locked: Claude Code zet dat aan zolang een agent erin werkt, en de app zolang de Claude Code
+	// loopt die hij er startte (StartAgent).
 	Locked     bool   `json:"locked"`
 	LockReason string `json:"lockReason"`
 	// Prunable: de map is weg; Prune ruimt de vermelding op.
@@ -102,8 +105,51 @@ type WorktreeRemoval struct {
 	Force bool `json:"force"`
 }
 
-// Launcher opent een terminal met Claude Code in dir; zie desktop.OpenTerminal.
-type Launcher func(dir string) error
+// LaunchedAgent is een Claude Code die de app in een terminal startte.
+type LaunchedAgent struct {
+	PID int
+	// Started is wanneer het proces begon; nul als dat niet te bepalen was.
+	Started time.Time
+	// Wait keert terug als Claude Code stopt.
+	Wait func()
+}
+
+// Launcher start Claude Code in een terminal; in de desktop-app is dat package desktop.
+type Launcher interface {
+	// Launch opent een terminal met Claude Code in dir.
+	Launch(dir string) (LaunchedAgent, error)
+	// Running zegt of het proces pid nog loopt en op started begon.
+	Running(pid int, started time.Time) bool
+}
+
+// agentLock is de reden van de lock die de app op een worktree zet zolang de Claude Code loopt
+// die hij er startte, met het pid en de starttijd van het proces. Zo herkent de app na een
+// herstart zijn eigen lock, en ziet hij of die Claude Code nog loopt.
+var agentLock = regexp.MustCompile(`^Claude Code, started by Git Client MX \(pid ([0-9]{1,10}), ([0-9TZ:.+-]{1,40})\)$`)
+
+func agentLockReason(agent LaunchedAgent) string {
+	return fmt.Sprintf("Claude Code, started by Git Client MX (pid %d, %s)", agent.PID, agent.Started.UTC().Format(time.RFC3339Nano))
+}
+
+// parseAgentLock leest een reden van agentLockReason; ok is onwaar bij elke andere lock, zoals
+// die van Claude Code zelf of van de gebruiker.
+func parseAgentLock(reason string) (pid int, started time.Time, ok bool) {
+	match := agentLock.FindStringSubmatch(reason)
+	if match == nil {
+		return 0, time.Time{}, false
+	}
+
+	pid, err := strconv.Atoi(match[1])
+	if err != nil {
+		return 0, time.Time{}, false
+	}
+	started, err = time.Parse(time.RFC3339Nano, match[2])
+	if err != nil {
+		return 0, time.Time{}, false
+	}
+
+	return pid, started, true
+}
 
 // WorktreeService is de cockpit voor worktrees en de agents die erin werken.
 type WorktreeService struct {
@@ -167,6 +213,7 @@ func (s *WorktreeService) List(ctx context.Context, root string) (WorktreeList, 
 		if wt.Bare {
 			continue
 		}
+		s.releaseStaleLock(ctx, root, &wt)
 
 		info := WorktreeInfo{
 			Path:       wt.Path,
@@ -563,6 +610,7 @@ func (s *WorktreeService) Remove(ctx context.Context, root, path string, removal
 	}
 
 	runner := s.workspace.git
+	s.releaseStaleLock(ctx, root, &wt)
 
 	switch {
 	case samePath(wt.Path, root) || s.workspace.IsOpen(wt.Path):
@@ -631,7 +679,9 @@ func (s *WorktreeService) Prune(ctx context.Context, root string) error {
 	return toError(s.workspace.git.PruneWorktrees(ctx, root))
 }
 
-// StartAgent opent een terminal met Claude Code in de worktree op path.
+// StartAgent opent een terminal met Claude Code in de worktree op path. Zolang die Claude Code
+// loopt, heeft de worktree een lock: de cockpit toont hem als Running, en Remove weigert. Heeft
+// de worktree al een lock, dan werkt daar al een agent, en weigert StartAgent.
 func (s *WorktreeService) StartAgent(ctx context.Context, root, path string) error {
 	wt, err := s.find(ctx, root, path)
 	if err != nil {
@@ -643,8 +693,13 @@ func (s *WorktreeService) StartAgent(ctx context.Context, root, path string) err
 	if wt.Prunable {
 		return &Error{Code: CodeNotFound, Detail: wt.Path}
 	}
+	s.releaseStaleLock(ctx, root, &wt)
+	if wt.Locked {
+		return &Error{Code: CodeWorktreeLocked, Detail: wt.LockReason}
+	}
 
-	if err := s.launch(wt.Path); err != nil {
+	agent, err := s.launch.Launch(wt.Path)
+	if err != nil {
 		switch {
 		case errors.Is(err, exec.ErrNotFound):
 			return &Error{Code: CodeClaudeNotFound}
@@ -655,7 +710,59 @@ func (s *WorktreeService) StartAgent(ctx context.Context, root, path string) err
 		}
 	}
 
+	// Zonder starttijd kan de app na een herstart niet zien of dit proces nog loopt; dan liever
+	// geen lock dan een die blijft hangen. Lukt de lock niet, dan loopt Claude Code toch; alleen
+	// houdt de cockpit hem dan niet tegen.
+	if agent.Started.IsZero() || agent.Wait == nil {
+		return nil
+	}
+	reason := agentLockReason(agent)
+	if err := s.workspace.git.LockWorktree(ctx, root, wt.Path, reason); err != nil {
+		return nil //nolint:nilerr // Zie hierboven: Claude Code is gestart.
+	}
+	s.statuses.changed(wt.Path)
+
+	go s.unlockWhenDone(root, wt.Path, reason, agent.Wait)
+
 	return nil
+}
+
+// unlockWhenDone wacht tot de Claude Code van StartAgent stopt, en haalt dan zijn lock weg.
+// Sluit de app eerder, dan doet releaseStaleLock dat na de volgende start.
+func (s *WorktreeService) unlockWhenDone(root, path, reason string, wait func()) {
+	wait()
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+
+	worktrees, err := s.workspace.git.Worktrees(ctx, root)
+	if err != nil {
+		return
+	}
+	for _, wt := range worktrees {
+		// Alleen de eigen lock: is de worktree intussen weg of anders gelocked, dan blijft dat zo.
+		if samePath(wt.Path, path) && wt.Locked && wt.LockReason == reason {
+			if s.workspace.git.UnlockWorktree(ctx, root, wt.Path) == nil {
+				s.statuses.changed(wt.Path)
+			}
+		}
+	}
+}
+
+// releaseStaleLock haalt de lock van de app weg als de Claude Code die hij startte niet meer
+// loopt, zoals na een herstart van de app. Andere locks blijven staan. wt is daarna bijgewerkt.
+func (s *WorktreeService) releaseStaleLock(ctx context.Context, root string, wt *git.Worktree) {
+	if !wt.Locked || wt.Prunable || s.launch == nil {
+		return
+	}
+	pid, started, ok := parseAgentLock(wt.LockReason)
+	if !ok || s.launch.Running(pid, started) {
+		return
+	}
+
+	if s.workspace.git.UnlockWorktree(ctx, root, wt.Path) == nil {
+		wt.Locked, wt.LockReason = false, ""
+	}
 }
 
 // find zoekt de worktree op path onder de worktrees van root. Zo komt er alleen een pad bij git
