@@ -230,7 +230,7 @@ Wil je dat agents hun status melden, zet dan het MCP-endpoint aan (zie hierboven
 Report your progress with the git-client-mx tool report_status: when you start, at milestones,
 when you wait for me, and when you are done or blocked. Use your working directory as worktree.
 Before you change files, call who_edits with them; if another worktree already changes one,
-avoid it or ask me first.
+avoid it or ask me first. After each commit, call record_intent with my request and your approach.
 ```
 
 `report_status` verandert niets aan git en vraagt dus geen bevestiging. Hij werkt alleen voor een
@@ -241,6 +241,13 @@ app.
 of in commits die nog niet in de basis zitten, met wat die agent meldde. Ook dat verandert niets.
 De instructies van het MCP-endpoint vragen agents al om het te gebruiken; de regel in `CLAUDE.md`
 maakt het steviger.
+
+`record_intent` bewaart na een commit op welke vraag de agent hem schreef, met zijn aanpak, als git
+note onder `refs/notes/agents`. Historie toont dat onder het commitbericht (*Why this commit*), en
+Blame zet een icoon bij de commit, met de vraag in de tooltip en *Why: …* in het rechtsklikmenu. Een
+note verandert de commit niet (de hash blijft), en git pusht notes alleen als je erom vraagt: de
+vragen blijven op je eigen machine. Wil je ze toch delen, dan kan dat met de hand:
+`git push origin refs/notes/agents`.
 
 ## Claude in de app
 

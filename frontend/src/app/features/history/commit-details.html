@@ -21,6 +21,16 @@
   @if (d.body) {
     <p class="meta__body selectable">{{ d.body }}</p>
   }
+  @if (d.intent) {
+    <section class="intent" aria-label="Why this commit">
+      <h3 class="intent__title">
+        <app-icon name="sparkles" [size]="14" />
+        Why this commit
+      </h3>
+      <p class="intent__text selectable">{{ d.intent }}</p>
+      <p class="intent__note">Recorded by the agent that wrote it (record_intent); kept as a git note on this machine.</p>
+    </section>
+  }
 
   <dl class="meta__facts">
     <dt>Author</dt>

@@ -1159,6 +1159,19 @@ Opgeleverd:
     (`CREATE_NO_WINDOW`); in de desktop-app in een Job object (`desktop.RunShell`), zodat afbreken
     ook `go test` of `node` stopt.
   - `report_status` met `done` zet de agent in de rij (`AgentStatuses.onDone`), naast de melding.
+- **De vraag achter een commit** (`record_intent`, `AgentReporter.RecordIntent`; ROADMAP 18, 18 nov.
+  2026):
+  - `git.AppendNote` schrijft via stdin (`git notes --ref=refs/notes/agents append -F -`): een vraag
+    kan met "-" beginnen of meer regels hebben. Een tweede note komt eronder.
+  - `git.Notes` leest notes voor veel commits in één aanroep (`git log --no-walk=unsorted
+    --no-notes --notes=<ref> --format=%H%x00%N%x1e`), in porties van 200 vanwege de lengte van de
+    commandoregel op Windows. `--no-notes` ervoor: anders tellen de standaardnotes mee.
+  - `CommitDetails.Intent` en `BlameCommit.Intent`; een fout bij het lezen betekent geen vraag, nooit
+    een kapotte weergave.
+  - `record_intent` heeft geen actiegroep en vraagt geen bevestiging: een note verandert geen
+    branch, commit of bestand, en blijft lokaal. Bij elke commit van een agent om toestemming
+    vragen, zou het onbruikbaar maken.
+  - `get_commit` zet de details eerst om naar een eigen `commitResult`; daar moest `intent` apart in.
 - **Frontend**:
   - Het tabblad Worktrees (Ctrl+5), met de `WorktreeStore`, die elke 5 seconden opnieuw kijkt
     zolang de weergave open is.

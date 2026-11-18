@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { RefKind } from '../../core/wails/backend';
-import { createFakeBackend, entry, FakeBackend, page, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { createFakeBackend, details, entry, FakeBackend, page, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { HistoryPage } from './history-page';
 
 describe('HistoryPage', () => {
@@ -57,6 +57,24 @@ describe('HistoryPage', () => {
     root.querySelector<HTMLElement>('[data-hash="bbbbbbb2"] .commit__subject')?.click();
 
     await vi.waitFor(() => expect(backend.commitDetails).toHaveBeenCalledWith(REPOSITORY.root, 'bbbbbbb2'));
+  });
+
+  it('toont bij een commit van een agent op welke vraag hij die schreef', async () => {
+    backend.commitDetails.mockImplementation((_root, hash) =>
+      Promise.resolve({ ...details(hash), intent: hash === 'bbbbbbb2' ? 'Request: Maak het laden sneller\nApproach: Een cache per bestand.' : '' }),
+    );
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('[data-hash="bbbbbbb2"]')).not.toBeNull());
+    root.querySelector<HTMLElement>('[data-hash="bbbbbbb2"] .commit__subject')?.click();
+    await vi.waitFor(() => expect(root.querySelector('.intent__text')?.textContent).toBe('Request: Maak het laden sneller\nApproach: Een cache per bestand.'));
+    expect(root.querySelector('.intent__title')?.textContent?.trim()).toBe('Why this commit');
+
+    // Een commit zonder vraag heeft het blok niet.
+    root.querySelector<HTMLElement>('[data-hash="aaaaaaa1"] .commit__subject')?.click();
+    await vi.waitFor(() => expect(root.querySelector('.meta__subject')?.textContent).toContain('aaaaaaa1'));
+    expect(root.querySelector('.intent')).toBeNull();
   });
 
   it('zet Copy hash en Actions boven de titel van de commit', async () => {

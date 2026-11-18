@@ -23,6 +23,8 @@ type BlameCommit struct {
 	AuthorEmail string    `json:"authorEmail"`
 	AuthorTime  time.Time `json:"authorTime"`
 	Summary     string    `json:"summary"`
+	// Intent is de vraag waarop een agent deze commit schreef (record_intent); leeg als er geen is.
+	Intent string `json:"intent"`
 }
 
 // Blame is een bestand per regel, met de commits die erin voorkomen.
@@ -62,8 +64,20 @@ func (s *HistoryService) Blame(ctx context.Context, root, path, rev string) (Bla
 	for _, line := range lines {
 		result.Lines = append(result.Lines, BlameLine{Commit: line.Commit, Line: line.Line, Text: line.Text})
 	}
+	hashes := make([]string, 0, len(commits))
 	for _, c := range commits {
-		result.Commits = append(result.Commits, BlameCommit{Hash: c.Hash, AuthorName: c.AuthorName, AuthorEmail: c.AuthorEmail, AuthorTime: c.AuthorTime, Summary: c.Summary})
+		hashes = append(hashes, c.Hash)
+	}
+	intents := s.workspace.intents(ctx, root, hashes)
+	for _, c := range commits {
+		result.Commits = append(result.Commits, BlameCommit{
+			Hash:        c.Hash,
+			AuthorName:  c.AuthorName,
+			AuthorEmail: c.AuthorEmail,
+			AuthorTime:  c.AuthorTime,
+			Summary:     c.Summary,
+			Intent:      intents[c.Hash],
+		})
 	}
 
 	return result, nil

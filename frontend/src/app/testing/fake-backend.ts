@@ -239,6 +239,7 @@ export function details(hash: string, files: CommitFile[] = [{ path: 'a.txt', or
     body: '',
     refs: [],
     files,
+    intent: '',
   };
 }
 

@@ -114,6 +114,8 @@ type CommitDetails struct {
 	Body           string       `json:"body"`
 	Refs           []Ref        `json:"refs"`
 	Files          []CommitFile `json:"files"`
+	// Intent is de vraag waarop een agent deze commit schreef (record_intent); leeg als er geen is.
+	Intent string `json:"intent"`
 }
 
 // HistoryService toont de geschiedenis van een repository.
@@ -280,6 +282,7 @@ func (s *HistoryService) Commit(ctx context.Context, root, hash string) (CommitD
 	for _, f := range files {
 		result.Files = append(result.Files, CommitFile{Path: f.Path, OrigPath: f.OrigPath, Change: ChangeKind(f.Change)})
 	}
+	result.Intent = s.workspace.intents(ctx, root, []string{c.Hash})[c.Hash]
 
 	return result, nil
 }

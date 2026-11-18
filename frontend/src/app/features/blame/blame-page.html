@@ -33,7 +33,10 @@
       <span class="row__who">
         @if (row.first) {
           @if (row.commit; as commit) {
-            <button type="button" class="who" [title]="commit.summary + ' — ' + commit.authorEmail" (click)="navigation.showCommit(commit.hash)">
+            <button type="button" class="who" [title]="whoTitle(commit)" (click)="navigation.showCommit(commit.hash)">
+              @if (commit.intent) {
+                <app-icon class="who__intent" name="sparkles" [size]="12" aria-label="Has the request of the agent" />
+              }
               <span class="who__hash mono">{{ commit.hash.slice(0, 7) }}</span>
               <span class="who__author">{{ commit.authorName }}</span>
               <span class="who__date">{{ commit.authorTime | date: 'd MMM y' }}</span>
@@ -62,6 +65,12 @@
         <span>Show commit</span>
         <span class="menu__hint">{{ commit.hash.slice(0, 7) }} · {{ commit.summary }}</span>
       </button>
+      @if (commit.intent) {
+        <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="navigation.showCommit(commit.hash)">
+          <app-icon name="sparkles" [size]="14" />
+          <span>Why: {{ firstLine(commit.intent) }}</span>
+        </button>
+      }
       <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(commit.hash)">
         <app-icon name="copy" [size]="14" />
         <span>Copy hash</span>
