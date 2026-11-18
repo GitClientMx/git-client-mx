@@ -163,6 +163,14 @@
     text-overflow: ellipsis;
   }
 
+  // Het pad links mag inkrimpen voor een lang adres, en het adres ook, maar niet tot niets.
+  &__item--remote {
+    min-width: 0;
+    max-width: 40%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   &__warning {
     color: var(--color-warning);
   }

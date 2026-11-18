@@ -6,6 +6,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { AssistantStore } from './core/state/assistant-store';
 import { AutoFetchStore } from './core/state/auto-fetch-store';
 import { ChangesStore } from './core/state/changes-store';
+import { RemoteUrlStore } from './core/state/remote-url-store';
 import { RepositoryStore } from './core/state/repository-store';
 import { StashStore } from './core/state/stash-store';
 import { SystemStore } from './core/state/system-store';
@@ -61,6 +62,7 @@ export class App {
   protected readonly theme = inject(ThemeService);
   protected readonly assistant = inject(AssistantStore);
   protected readonly autoFetch = inject(AutoFetchStore);
+  protected readonly remoteUrl = inject(RemoteUrlStore);
   protected readonly updates = inject(UpdateStore);
   // Vanaf het begin: de uitvoer van een nieuwe terminal komt al voor de terminal zelf.
   protected readonly terminals = inject(TerminalStore);

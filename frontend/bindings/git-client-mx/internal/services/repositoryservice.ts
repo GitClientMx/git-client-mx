@@ -46,6 +46,14 @@ export function Recent(): $CancellablePromise<$models.RecentRepository[]> {
     });
 }
 
+/**
+ * RemoteURL geeft het adres van de remote van de repository in root, zonder wachtwoord of token,
+ * voor in de statusbalk; leeg zonder remote.
+ */
+export function RemoteURL(root: string): $CancellablePromise<string> {
+    return $Call.ByID(3206132764, root);
+}
+
 // Private type creation functions
 const $$createType0 = $models.Repository.createFrom;
 const $$createType1 = $models.RecentRepository.createFrom;

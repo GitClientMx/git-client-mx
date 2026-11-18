@@ -119,6 +119,18 @@ func (s *RepositoryService) Close(root string) {
 	}
 }
 
+// RemoteURL geeft het adres van de remote van de repository in root, zonder wachtwoord of token,
+// voor in de statusbalk; leeg zonder remote.
+func (s *RepositoryService) RemoteURL(ctx context.Context, root string) (string, error) {
+	if err := s.workspace.require(root); err != nil {
+		return "", err
+	}
+
+	url, err := s.workspace.git.RemoteURL(ctx, root)
+
+	return url, toError(err)
+}
+
 // Recent geeft de recente repositories, de laatst geopende eerst.
 func (s *RepositoryService) Recent() ([]RecentRepository, error) {
 	list, err := s.recent.Recent()

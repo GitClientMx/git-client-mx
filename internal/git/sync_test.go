@@ -37,6 +37,50 @@ func TestScanLinesOrCarriageReturns(t *testing.T) {
 	}
 }
 
+func TestStripCredentials(t *testing.T) {
+	tests := []struct{ in, want string }{
+		{"https://github.com/team/repo.git", "https://github.com/team/repo.git"},
+		{"https://jan:geheim@github.com/team/repo.git", "https://github.com/team/repo.git"},
+		{"https://ghp_token@github.com/team/repo.git", "https://github.com/team/repo.git"},
+		{"ssh://git@github.com/team/repo.git", "ssh://git@github.com/team/repo.git"},
+		{"ssh://git:geheim@github.com/team/repo.git", "ssh://git@github.com/team/repo.git"},
+		{"git@github.com:team/repo.git", "git@github.com:team/repo.git"},
+		{"../remote.git", "../remote.git"},
+		{"", ""},
+	}
+	for _, tt := range tests {
+		if got := StripCredentials(tt.in); got != tt.want {
+			t.Errorf("StripCredentials(%q) = %q, want %q", tt.in, got, tt.want)
+		}
+	}
+}
+
+func TestRemoteURL(t *testing.T) {
+	work, _ := remoteSetup(t)
+	r := NewRunner()
+	ctx := context.Background()
+
+	// De upstream van main is origin.
+	got, err := r.RemoteURL(ctx, work)
+	if err != nil || got == "" {
+		t.Fatalf("RemoteURL() = %q, %v", got, err)
+	}
+
+	// Een token in het adres komt er niet uit.
+	git(t, work, "remote", "set-url", "origin", "https://jan:geheim@example.invalid/team/repo.git")
+	got, err = r.RemoteURL(ctx, work)
+	if err != nil || got != "https://example.invalid/team/repo.git" {
+		t.Errorf("RemoteURL() met token = %q, %v", got, err)
+	}
+
+	// Zonder remotes is er niets te tonen, en dat is geen fout.
+	git(t, work, "remote", "remove", "origin")
+	got, err = r.RemoteURL(ctx, work)
+	if err != nil || got != "" {
+		t.Errorf("RemoteURL() zonder remote = %q, %v", got, err)
+	}
+}
+
 func TestFetchAndAheadBehind(t *testing.T) {
 	work, other := remoteSetup(t)
 	r := NewRunner()
