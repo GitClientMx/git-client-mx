@@ -63,9 +63,11 @@ func (r *Runner) Branches(ctx context.Context, root string) ([]Branch, error) {
 	return parseBranches(out)
 }
 
-// Tags geeft de tags, op naam gesorteerd.
+// Tags geeft de tags, de nieuwste eerst: op de datum van het tag-object, of bij een lichte tag
+// die van de commit. Bij dezelfde datum gaat de hoogste versie voor, zodat v1.10 boven v1.9 staat.
 func (r *Runner) Tags(ctx context.Context, root string) ([]Tag, error) {
-	out, err := r.Read(ctx, root, "for-each-ref", "--format="+tagFormat, "refs/tags")
+	// Bij meer dan één --sort is de laatste de hoofdsleutel.
+	out, err := r.Read(ctx, root, "for-each-ref", "--sort=-version:refname", "--sort=-creatordate", "--format="+tagFormat, "refs/tags")
 	if err != nil {
 		return nil, err
 	}

@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"testing"
+	"time"
 )
 
 // remoteSetup maakt een bare repository als remote, met een kloon (work) waarin main gepusht is,
@@ -120,13 +122,53 @@ func TestTags(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(tags) != 2 || tags[0].Name != "licht" || tags[1].Name != "v1.0" {
+	// v1.0 is niet ouder dan de commit van licht; bij dezelfde seconde wint de hogere versie.
+	if len(tags) != 2 || tags[0].Name != "v1.0" || tags[1].Name != "licht" {
 		t.Fatalf("Tags() = %+v", tags)
 	}
 	for _, tag := range tags {
 		if tag.Commit != first {
 			t.Errorf("tag %s wijst naar %s, want de commit %s", tag.Name, tag.Commit, first)
 		}
+	}
+}
+
+// De datum van een geannoteerde tag is die van het tag-object, van een lichte die van de commit.
+// GIT_COMMITTER_DATE zet beide, dus deze test kan niet parallel.
+func TestTagsNewestFirst(t *testing.T) {
+	dir := newRepo(t)
+
+	t.Setenv("GIT_COMMITTER_DATE", "2020-01-01T12:00:00Z")
+	commit(t, dir, "a.txt", "januari\n")
+	git(t, dir, "tag", "v0.2.0")
+	t.Setenv("GIT_COMMITTER_DATE", "2020-02-15T12:00:00Z")
+	git(t, dir, "tag", "--annotate", "--message", "Later getagd", "v0.9.0")
+
+	t.Setenv("GIT_COMMITTER_DATE", "2020-02-01T12:00:00Z")
+	commit(t, dir, "a.txt", "februari\n")
+	t.Setenv("GIT_COMMITTER_DATE", "2020-03-01T12:00:00Z")
+	git(t, dir, "tag", "--annotate", "--message", "Release", "v0.10.0")
+
+	t.Setenv("GIT_COMMITTER_DATE", "2020-04-01T12:00:00Z")
+	commit(t, dir, "a.txt", "april\n")
+	git(t, dir, "tag", "v0.11.0")
+	git(t, dir, "tag", "v0.11.1")
+
+	tags, err := NewRunner().Tags(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var names []string
+	for _, tag := range tags {
+		names = append(names, tag.Name)
+	}
+	want := []string{"v0.11.1", "v0.11.0", "v0.10.0", "v0.9.0", "v0.2.0"}
+	if !slices.Equal(names, want) {
+		t.Errorf("Tags() = %v, want %v", names, want)
+	}
+	if got := tags[3].CommitTime.Format(time.DateOnly); got != "2020-02-15" {
+		t.Errorf("datum van v0.9.0 = %s, want die van de tag (2020-02-15)", got)
 	}
 }
 

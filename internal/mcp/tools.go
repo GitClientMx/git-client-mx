@@ -293,7 +293,7 @@ func (t *Tools) readTools() []tool {
 		{
 			Tool: Tool{
 				Name:        "list_branches",
-				Description: "Local branches (with current branch, upstream, ahead/behind), remote branches, tags and remotes.",
+				Description: "Local branches (with current branch, upstream, ahead/behind), remote branches, tags (newest first) and remotes.",
 				InputSchema: schema(nil),
 				ReadOnly:    true,
 			},
