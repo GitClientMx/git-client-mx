@@ -99,12 +99,17 @@ func (t *Tools) inspectTools() []tool {
 			Name: "get_blame",
 			Description: "Who last changed each line of a file: the commits that occur in it, and per line the short hash, line number and text. " +
 				"Of the working tree (default) or at a commit (rev). Lines that are not committed yet show as uncommitted. " +
-				"Binary and very large files are refused; for a long file, give a line range.",
+				"Binary and very large files are refused; for a long file, give a line range. " +
+				"Options: ignoreRevs: true skips the commits listed in the repository's own .git-blame-ignore-revs (for instance formatting-only commits), so their lines show the commit before; " +
+				"the file cannot be chosen. moves follows lines that were moved or copied: \"file\" within the file (git blame -M), \"files\" also from other files changed in the same commit (-C). " +
+				"Without these options git's own default applies; with only moves, ignoreRevs is false.",
 			InputSchema: schema(map[string]any{
-				"path": stringProperty("Path of the file, relative to the repository root"),
-				"rev":  stringProperty("A commit hash to look at instead of the working tree"),
-				"from": map[string]any{"type": "integer", "minimum": 1, "description": "First line to show (default 1)"},
-				"to":   map[string]any{"type": "integer", "minimum": 1, "description": fmt.Sprintf("Last line to show (default: up to %d lines from from)", maxBlameLines)},
+				"path":       stringProperty("Path of the file, relative to the repository root"),
+				"rev":        stringProperty("A commit hash to look at instead of the working tree"),
+				"from":       map[string]any{"type": "integer", "minimum": 1, "description": "First line to show (default 1)"},
+				"to":         map[string]any{"type": "integer", "minimum": 1, "description": fmt.Sprintf("Last line to show (default: up to %d lines from from)", maxBlameLines)},
+				"ignoreRevs": map[string]any{"type": "boolean", "description": "Skip the commits listed in .git-blame-ignore-revs, if the repository has that file"},
+				"moves":      map[string]any{"type": "string", "enum": []string{"off", "file", "files"}, "description": "Follow moved or copied lines: off (default), file (within the file) or files (also from other files)"},
 			}, "path"),
 			ReadOnly: true,
 		},
@@ -308,15 +313,35 @@ func (t *Tools) getBlame(ctx context.Context, c call) (any, error) {
 		Rev  string `json:"rev"`
 		From int    `json:"from"`
 		To   int    `json:"to"`
+		// IgnoreRevs en Moves zijn de keuzes van Slimmere Blame. Het bestand met over te slaan
+		// commits kiest de service zelf (alleen .git-blame-ignore-revs in de repository): de agent
+		// geeft nooit een pad, zodat --ignore-revs-file geen bestand van buiten kan lezen.
+		IgnoreRevs *bool  `json:"ignoreRevs"`
+		Moves      string `json:"moves"`
 	}
 	if err := decode(c.args, &in); err != nil {
 		return nil, err
+	}
+	switch in.Moves {
+	case "", "off", "file", "files":
+	default:
+		return nil, toolError(`moves must be "off", "file" or "files".`)
 	}
 	if in.From < 0 || in.To < 0 || (in.To != 0 && in.To < max(in.From, 1)) {
 		return nil, toolError("from and to are line numbers from 1, with to not before from.")
 	}
 
-	blame, err := t.services.History.Blame(ctx, c.root, in.Path, in.Rev)
+	// Zonder keuzes blijft het gedrag van git zelf (ook blame.ignoreRevsFile uit de config).
+	var blame services.Blame
+	var err error
+	if in.IgnoreRevs == nil && in.Moves == "" {
+		blame, err = t.services.History.Blame(ctx, c.root, in.Path, in.Rev)
+	} else {
+		blame, err = t.services.History.BlameWith(ctx, c.root, in.Path, in.Rev, services.BlameOptions{
+			IgnoreRevs: in.IgnoreRevs != nil && *in.IgnoreRevs,
+			Moves:      services.BlameMoves(in.Moves),
+		})
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -344,7 +369,16 @@ func (t *Tools) getBlame(ctx context.Context, c call) (any, error) {
 	}
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "Blame of %s, lines %d-%d of %d.\n\nCommits:\n", blame.Path, lines[0].Line, lines[len(lines)-1].Line, len(blame.Lines))
+	fmt.Fprintf(&b, "Blame of %s, lines %d-%d of %d.\n", blame.Path, lines[0].Line, lines[len(lines)-1].Line, len(blame.Lines))
+	switch {
+	case blame.IgnoredRevs:
+		b.WriteString("Skipped the commits listed in " + services.IgnoreRevsFile + "; their lines show the commit before.\n")
+	case in.IgnoreRevs != nil && *in.IgnoreRevs && !blame.IgnoreRevsFile:
+		b.WriteString("Not skipped: the repository has no " + services.IgnoreRevsFile + ".\n")
+	case in.IgnoreRevs != nil && *in.IgnoreRevs && blame.IgnoreRevsProblem != "":
+		b.WriteString("Not skipped: " + blame.IgnoreRevsProblem + ".\n")
+	}
+	b.WriteString("\nCommits:\n")
 	for _, commit := range blame.Commits {
 		if used[commit.Hash] {
 			fmt.Fprintf(&b, "%s %s <%s>, %s: %s\n", shortHash(commit.Hash), commit.AuthorName, commit.AuthorEmail, commit.AuthorTime.Format("2006-01-02"), commit.Summary)

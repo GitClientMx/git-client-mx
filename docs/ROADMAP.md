@@ -38,8 +38,8 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 30 | Vangnet: snapshots van ongecommit werk | Klaar (19 nov. 2026); alleen voor repositories die open zijn |
 | 31 | Windows-dokter | Klaar (19 nov. 2026); NFC/NFD op macOS en renormaliseren later |
 | 32 | Geschiedenis van regels (`git log -L`) | Klaar (19 nov. 2026); voortgang tijdens het zoeken later |
-| 33 | Zoeken in de inhoud van wijzigingen (`-S`/`-G`) | Klaar (19 nov. 2026); via de MCP-server (`get_log`) later |
-| 34 | Slimmere Blame | Klaar (19 nov. 2026); de keuzes in MCP (`get_blame`) later |
+| 33 | Zoeken in de inhoud van wijzigingen (`-S`/`-G`) | Klaar (19 nov. 2026), ook via de MCP-server (`get_log`) |
+| 34 | Slimmere Blame | Klaar (19 nov. 2026), de keuzes ook in MCP (`get_blame`) |
 | 35 | Interactieve rebase als editor | Klaar (19 nov. 2026) |
 | 36 | Bisect met knoppen | Klaar (19 nov. 2026) |
 | 37 | Ondertekende commits | Klaar (19 nov. 2026); de signing key bij de forge zetten komt met 26 |
@@ -736,8 +736,10 @@ andere velden.
   optie lijkt, een ongeldige regex, afbreken en de treffers per bestand; Vitest-specs voor het veld,
   de keuze, Cancel, de fout en de details.
 
-Nog open: zoeken in de wijzigingen via de MCP-server (`get_log` kent het veld nog niet), en een
-volgende pagina die verder zoekt waar de vorige ophield in plaats van opnieuw vanaf het begin.
+MCP: `get_log` kent `content` (`-S`) en `contentRegex` (`-G`), met dezelfde controle en limiet
+(500 tekens) als `search`, `author` en `path`; `contentRegex` zonder `content` is een fout.
+
+Nog open: een volgende pagina die verder zoekt waar de vorige ophield in plaats van opnieuw vanaf het begin.
 
 ### 34. Slimmere Blame
 
@@ -763,8 +765,13 @@ Klaar (19 nov. 2026):
   link), -M/-C en de blame van de ouder over een hernoeming; Vitest-specs voor selectie, menu,
   toolbar en paneel. Zie *Blame en de geschiedenis van regels* in `ONTWIKKELEN.md`.
 
-Nog open: het regelnummer in de ouder is bij benadering (de regel veranderde juist daar); MCP
-(`get_blame`) kent de keuzes niet.
+MCP: `get_blame` kent `ignoreRevs` en `moves` (`off`, `file`, `files`). De agent geeft nooit een
+pad: de service kiest alleen het gewone `.git-blame-ignore-revs` in de repository, zodat
+`--ignore-revs-file` (voor de assistent verboden) geen bestand van buiten kan lezen. Zonder
+keuzes blijft git zijn eigen standaard (ook `blame.ignoreRevsFile`); met alleen `moves` is
+`ignoreRevs` uit.
+
+Nog open: het regelnummer in de ouder is bij benadering (de regel veranderde juist daar).
 
 ## Krachtige git-functies, maar veilig
 
