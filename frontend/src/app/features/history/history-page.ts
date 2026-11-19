@@ -38,7 +38,7 @@ const UNMEASURED_MAX = 900;
 /** Zo lang na de laatste toetsaanslag wordt er pas gezocht. */
 const SEARCH_DELAY = 300;
 
-type SearchField = keyof Pick<HistoryQuery, 'text' | 'author' | 'path'>;
+type SearchField = keyof Pick<HistoryQuery, 'text' | 'author' | 'path' | 'content'>;
 
 /** Een commit waar het menu over gaat: uit de lijst of de details. */
 interface MenuCommit {
@@ -141,6 +141,22 @@ export class HistoryPage {
   protected readonly actionError = computed(() => this.branches.actionError() ?? this.operations.error());
   protected readonly actionErrorMessage = errorText(this.actionError);
 
+  /** Wat het zoekveld voor de wijzigingen doet, als tooltip: tekst (-S) of regex (-G). */
+  protected readonly contentTitle = computed(() =>
+    this.store.query().contentRegex
+      ? 'Commits that added or removed lines matching this regular expression (git log -G). Not case-sensitive.'
+      : 'Commits where this text was added or removed (git log -S). Not case-sensitive.',
+  );
+
+  /** Nu, elke seconde bijgewerkt zolang er in de wijzigingen gezocht wordt. */
+  private readonly now = signal(Date.now());
+  /** Hoe lang het zoeken al duurt, zoals "8 s" of "2 min 5 s". */
+  protected readonly elapsed = computed(() => {
+    const since = this.store.loadingSince();
+
+    return since === null ? '' : formatSeconds(Math.max(0, Math.floor((this.now() - since) / 1000)));
+  });
+
   private readonly timers = new Map<SearchField, ReturnType<typeof setTimeout>>();
 
   constructor() {
@@ -149,6 +165,17 @@ export class HistoryPage {
 
     effect(() => write(LIST_HEIGHT_KEY, String(this.listHeight())));
     effect(() => write(DETAILS_WIDTH_KEY, String(this.detailsWidth())));
+
+    // De klok loopt alleen tijdens het zoeken.
+    effect((onCleanup) => {
+      if (this.store.searching()) {
+        this.now.set(Date.now());
+
+        const timer = setInterval(() => this.now.set(Date.now()), 1000);
+
+        onCleanup(() => clearInterval(timer));
+      }
+    });
 
     this.destroyRef.onDestroy(() => this.timers.forEach((timer) => clearTimeout(timer)));
     afterNextRender(() => this.observeHeight());
@@ -189,6 +216,12 @@ export class HistoryPage {
       field,
       setTimeout(() => this.store.setQuery({ [field]: value }), SEARCH_DELAY),
     );
+  }
+
+  /** Tekst (-S) of regex (-G); met een zoekterm meteen opnieuw zoeken. */
+  protected onContentMode(event: Event): void {
+
+    this.store.setQuery({ contentRegex: (event.target as HTMLSelectElement).value === 'regex' });
   }
 
   protected select(hash: string): void {
@@ -298,6 +331,11 @@ export class HistoryPage {
 
     this.clipboard.copy(commit.hash);
   }
+}
+
+function formatSeconds(seconds: number): string {
+
+  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
 }
 
 function read(key: string): string | null {

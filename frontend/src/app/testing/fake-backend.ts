@@ -774,6 +774,7 @@ export function createFakeBackend(): FakeBackend {
     lastCommitMessage: vi.fn<Backend['lastCommitMessage']>().mockResolvedValue(''),
     log: vi.fn<Backend['log']>().mockResolvedValue({ entries: [], hasMore: false, graph: true }),
     commitDetails: vi.fn<Backend['commitDetails']>((_root, hash) => Promise.resolve(details(hash))),
+    contentMatches: vi.fn<Backend['contentMatches']>().mockResolvedValue([]),
     commitDiff: vi.fn<Backend['commitDiff']>().mockResolvedValue(EMPTY_DIFF),
     ciStatuses: vi.fn<Backend['ciStatuses']>().mockResolvedValue({}),
     blame: vi.fn<Backend['blame']>((_root, path, rev) => Promise.resolve({ path, rev, lines: [], commits: [] })),

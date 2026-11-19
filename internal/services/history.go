@@ -21,6 +21,16 @@ type HistoryQuery struct {
 	Author string `json:"author"`
 	// Path beperkt de historie tot commits die dit bestand of deze map raken.
 	Path string `json:"path"`
+	// Content zoekt in de wijzigingen zelf, zonder onderscheid in hoofdletters: commits waarin
+	// de tekst erbij kwam of verdween (git log -S). Met ContentRegex is het een reguliere expressie
+	// en telt elke commit die een regel toevoegde of weghaalde die erop past (git log -G).
+	Content      string `json:"content"`
+	ContentRegex bool   `json:"contentRegex"`
+}
+
+// options zijn de opties voor git log bij deze zoekopdracht.
+func (q HistoryQuery) options() git.LogOptions {
+	return git.LogOptions{All: q.All, Grep: q.Text, Author: q.Author, Path: q.Path, Content: q.Content, ContentRegex: q.ContentRegex}
 }
 
 // RefKind is het soort ref dat naar een commit wijst.
@@ -140,20 +150,21 @@ func NewHistoryService(workspace *Workspace) *HistoryService {
 }
 
 // Log geeft limit commits vanaf offset. Pagina's na elkaar opvragen (offset 0, dan waar de vorige
-// ophield) is snel; een andere offset rekent de graph vanaf het begin opnieuw uit.
+// ophield) is snel; een andere offset rekent de graph vanaf het begin opnieuw uit. Afbreken kan
+// via ctx (in de frontend: de promise annuleren); dat stopt ook git.
 func (s *HistoryService) Log(ctx context.Context, root string, query HistoryQuery, offset, limit int) (LogPage, error) {
-	if err := s.workspace.require(root); err != nil {
+	if err := checkLog(s.workspace, root, query, offset, limit); err != nil {
 		return LogPage{}, err
-	}
-	if err := validQuery(query); err != nil {
-		return LogPage{}, err
-	}
-	if offset < 0 || limit < 1 || limit > MaxLogLimit {
-		return LogPage{}, invalidArgument("offset or limit out of range")
 	}
 
-	opt := git.LogOptions{All: query.All, Grep: query.Text, Author: query.Author, Path: query.Path}
-	withGraph := !opt.Filtered()
+	opt := query.options()
+
+	// Een gefilterde historie heeft geen graph, dus niets om op voort te bouwen: geen sessie, en
+	// niet wachten op een andere aanroep. Zoeken in de wijzigingen kan minuten duren, en Historie
+	// van een andere repository moet intussen gewoon laden.
+	if opt.Filtered() {
+		return s.commits(ctx, root, opt, offset, limit)
+	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -164,7 +175,7 @@ func (s *HistoryService) Log(ctx context.Context, root string, query HistoryQuer
 		s.sessions[root] = session
 
 		// Midden in de historie beginnen: de graph moet eerst door alles ervoor.
-		if offset > 0 && withGraph {
+		if offset > 0 {
 			opt.Limit = offset
 			earlier, err := s.workspace.git.Log(ctx, root, opt)
 			if err != nil {
@@ -184,21 +195,10 @@ func (s *HistoryService) Log(ctx context.Context, root string, query HistoryQuer
 		return LogPage{}, s.fail(root, err)
 	}
 
-	page := LogPage{HasMore: len(commits) > limit, Graph: withGraph, Entries: make([]LogEntry, 0, min(len(commits), limit))}
+	page := LogPage{HasMore: len(commits) > limit, Graph: true, Entries: make([]LogEntry, 0, min(len(commits), limit))}
 	for _, c := range commits[:min(len(commits), limit)] {
-		entry := LogEntry{
-			Hash:        c.Hash,
-			Parents:     nonNil(c.Parents),
-			AuthorName:  c.AuthorName,
-			AuthorEmail: c.AuthorEmail,
-			AuthorTime:  c.AuthorTime,
-			Subject:     c.Subject,
-			Refs:        toRefs(c.Refs),
-			Graph:       GraphRow{Edges: []GraphEdge{}},
-		}
-		if withGraph {
-			entry.Graph = toGraphRow(session.graph.Next(c.Hash, c.Parents))
-		}
+		entry := toLogEntry(c)
+		entry.Graph = toGraphRow(session.graph.Next(c.Hash, c.Parents))
 		page.Entries = append(page.Entries, entry)
 	}
 	session.next = offset + len(page.Entries)
@@ -209,17 +209,44 @@ func (s *HistoryService) Log(ctx context.Context, root string, query HistoryQuer
 // Commits geeft limit commits vanaf offset, zonder graph. Voor de MCP-server: anders dan Log raakt
 // het de sessie van de GUI niet, zodat de volgende pagina daar niet opnieuw hoeft te rekenen.
 func (s *HistoryService) Commits(ctx context.Context, root string, query HistoryQuery, offset, limit int) (LogPage, error) {
-	if err := s.workspace.require(root); err != nil {
+	if err := checkLog(s.workspace, root, query, offset, limit); err != nil {
 		return LogPage{}, err
-	}
-	if err := validQuery(query); err != nil {
-		return LogPage{}, err
-	}
-	if offset < 0 || limit < 1 || limit > MaxLogLimit {
-		return LogPage{}, invalidArgument("offset or limit out of range")
 	}
 
-	opt := git.LogOptions{All: query.All, Grep: query.Text, Author: query.Author, Path: query.Path, Skip: offset, Limit: limit + 1}
+	return s.commits(ctx, root, query.options(), offset, limit)
+}
+
+// ContentMatches geeft de paden van de bestanden in commit hash waarvan de wijziging past bij
+// content, zoals Log zoekt met HistoryQuery.Content en ContentRegex. Voor de details van een
+// gevonden commit: welke bestanden de treffer hebben.
+func (s *HistoryService) ContentMatches(ctx context.Context, root, hash, content string, regex bool) ([]string, error) {
+	if err := s.workspace.require(root); err != nil {
+		return nil, err
+	}
+	if content == "" {
+		return []string{}, nil
+	}
+	if err := validSearchText(content); err != nil {
+		return nil, err
+	}
+
+	parents, err := s.workspace.git.Parents(ctx, root, hash)
+	if err != nil {
+		return nil, toError(err)
+	}
+
+	paths, err := s.workspace.git.ContentFiles(ctx, root, hash, parents, content, regex)
+	if err != nil {
+		return nil, toError(err)
+	}
+
+	return nonNil(paths), nil
+}
+
+// commits is een pagina zonder graph, zonder sessie.
+func (s *HistoryService) commits(ctx context.Context, root string, opt git.LogOptions, offset, limit int) (LogPage, error) {
+	// Eén extra, om te weten of er meer is.
+	opt.Skip, opt.Limit = offset, limit+1
 	commits, err := s.workspace.git.Log(ctx, root, opt)
 	if err != nil {
 		return LogPage{}, toError(err)
@@ -227,19 +254,39 @@ func (s *HistoryService) Commits(ctx context.Context, root string, query History
 
 	page := LogPage{HasMore: len(commits) > limit, Entries: make([]LogEntry, 0, min(len(commits), limit))}
 	for _, c := range commits[:min(len(commits), limit)] {
-		page.Entries = append(page.Entries, LogEntry{
-			Hash:        c.Hash,
-			Parents:     nonNil(c.Parents),
-			AuthorName:  c.AuthorName,
-			AuthorEmail: c.AuthorEmail,
-			AuthorTime:  c.AuthorTime,
-			Subject:     c.Subject,
-			Refs:        toRefs(c.Refs),
-			Graph:       GraphRow{Edges: []GraphEdge{}},
-		})
+		page.Entries = append(page.Entries, toLogEntry(c))
 	}
 
 	return page, nil
+}
+
+// checkLog controleert de argumenten van Log en Commits.
+func checkLog(workspace *Workspace, root string, query HistoryQuery, offset, limit int) error {
+	if err := workspace.require(root); err != nil {
+		return err
+	}
+	if err := validQuery(query); err != nil {
+		return err
+	}
+	if offset < 0 || limit < 1 || limit > MaxLogLimit {
+		return invalidArgument("offset or limit out of range")
+	}
+
+	return nil
+}
+
+// toLogEntry is een commit uit de log, nog zonder graph.
+func toLogEntry(c git.Commit) LogEntry {
+	return LogEntry{
+		Hash:        c.Hash,
+		Parents:     nonNil(c.Parents),
+		AuthorName:  c.AuthorName,
+		AuthorEmail: c.AuthorEmail,
+		AuthorTime:  c.AuthorTime,
+		Subject:     c.Subject,
+		Refs:        toRefs(c.Refs),
+		Graph:       GraphRow{Edges: []GraphEdge{}},
+	}
 }
 
 // fail vergeet de sessie, zodat een volgende aanroep niet voortbouwt op een halve graph.
@@ -315,16 +362,24 @@ func (s *HistoryService) CommitDiff(ctx context.Context, root, hash, path, origP
 	return toFileDiff(diff), nil
 }
 
-// validQuery controleert de zoektermen. Ze gaan als één argument naar git ("--grep=..."), dus een
-// optie kunnen ze niet worden; een NUL zou het argument wel afkappen.
+// validQuery controleert de zoektermen. Ze gaan als één argument naar git ("--grep=...",
+// "-S..."), dus een optie kunnen ze niet worden; een NUL zou het argument wel afkappen.
 func validQuery(q HistoryQuery) error {
-	for _, text := range []string{q.Text, q.Author} {
-		if strings.ContainsRune(text, 0) || len(text) > 500 {
-			return invalidArgument("invalid search text")
+	for _, text := range []string{q.Text, q.Author, q.Content} {
+		if err := validSearchText(text); err != nil {
+			return err
 		}
 	}
 	if q.Path != "" {
 		return validPath(q.Path)
+	}
+
+	return nil
+}
+
+func validSearchText(text string) error {
+	if strings.ContainsRune(text, 0) || len(text) > 500 {
+		return invalidArgument("invalid search text")
 	}
 
 	return nil

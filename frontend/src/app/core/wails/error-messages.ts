@@ -34,6 +34,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   local_changes: 'Your local changes are in the way: git would overwrite them.',
   nothing_to_stash: 'There are no local changes to stash.',
   stale_stash: 'The list of stashes has changed in the meantime. Choose the stash again.',
+  invalid_regex: 'That is not a valid regular expression. Fix it, or search for the text as it is.',
   undo_blocked: 'This can no longer be undone.',
   invalid_tag_name: 'That is not a valid tag name: no spaces, "..", "~", "^", ":", "?", "*", "[" or "\\".',
   auth_failed: 'The remote did not accept your login.',

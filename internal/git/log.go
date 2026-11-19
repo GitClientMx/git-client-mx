@@ -70,12 +70,18 @@ type LogOptions struct {
 	Author string
 	// Path beperkt de log tot commits die dit bestand of deze map raken.
 	Path string
+	// Content zoekt in de wijzigingen zelf, ook zonder onderscheid tussen hoofd- en kleine
+	// letters: commits waarin het aantal keer dat de tekst voorkomt verandert, dus waar hij erbij
+	// kwam of verdween (-S). Met ContentRegex is het een reguliere expressie (POSIX, uitgebreid)
+	// en telt elke commit met een toegevoegde of verwijderde regel die erop past (-G).
+	Content      string
+	ContentRegex bool
 }
 
 // Filtered zegt of er gefilterd wordt. Een gefilterde log heeft gaten, en dan is een graph
 // misleidend.
 func (o LogOptions) Filtered() bool {
-	return o.Grep != "" || o.Author != "" || o.Path != ""
+	return o.Grep != "" || o.Author != "" || o.Path != "" || o.Content != ""
 }
 
 // Velden gescheiden door NUL, commits door RS (0x1e): een bericht kan elk ander teken bevatten.
@@ -101,8 +107,17 @@ func (r *Runner) Log(ctx context.Context, root string, opt LogOptions) ([]Commit
 	if opt.Author != "" {
 		args = append(args, "--author="+opt.Author)
 	}
+	if opt.Content != "" {
+		args = append(args, pickaxeArg(opt.Content, opt.ContentRegex))
+	}
+	// --regexp-ignore-case geldt in git ook voor -S en -G, en --fixed-strings alleen voor --grep en
+	// --author. Content is daarom altijd zonder onderscheid in hoofdletters: anders zou dat
+	// afhangen van of er ook op bericht of auteur gezocht wordt.
+	if opt.Grep != "" || opt.Author != "" || opt.Content != "" {
+		args = append(args, "--regexp-ignore-case")
+	}
 	if opt.Grep != "" || opt.Author != "" {
-		args = append(args, "--regexp-ignore-case", "--fixed-strings")
+		args = append(args, "--fixed-strings")
 	}
 
 	born, err := r.hasHead(ctx, root)
@@ -133,6 +148,10 @@ func (r *Runner) Log(ctx context.Context, root string, opt LogOptions) ([]Commit
 
 	out, err := r.Read(ctx, root, args...)
 	if err != nil {
+		if opt.Content != "" {
+			return nil, asRegexError(err)
+		}
+
 		return nil, err
 	}
 

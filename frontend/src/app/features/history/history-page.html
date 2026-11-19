@@ -5,15 +5,44 @@
   <input class="toolbar__input" type="search" placeholder="Search messages" aria-label="Search commit messages" [value]="store.query().text" (input)="onSearch('text', $event)" />
   <input class="toolbar__input" type="search" placeholder="Author" aria-label="Filter by author" [value]="store.query().author" (input)="onSearch('author', $event)" />
   <input class="toolbar__input" type="search" placeholder="Path, e.g. src/app" aria-label="Filter by path" [value]="store.query().path" (input)="onSearch('path', $event)" />
+  <span class="toolbar__content" role="group" aria-label="Search the changes">
+    <input
+      class="toolbar__input"
+      type="search"
+      placeholder="Search changes"
+      aria-label="Search the changes of commits"
+      [title]="contentTitle()"
+      [value]="store.query().content"
+      (input)="onSearch('content', $event)"
+    />
+    <select
+      class="toolbar__select"
+      aria-label="Search changes as"
+      title="Text: commits that added or removed it. Regex: commits that changed lines matching it."
+      (change)="onContentMode($event)"
+    >
+      <option value="text" [selected]="!store.query().contentRegex">Text</option>
+      <option value="regex" [selected]="store.query().contentRegex">Regex</option>
+    </select>
+  </span>
   <span class="toolbar__status" aria-live="polite">
-    @if (store.loading()) {
+    @if (store.searching()) {
+      Searching changes…
+    } @else if (store.loading()) {
       Loading…
+    } @else if (store.cancelled()) {
+      Search canceled: {{ store.entries().length }} commits found so far
     } @else if (store.filtered()) {
       Filtered: {{ store.entries().length }}{{ store.hasMore() ? '+' : '' }} commits, no graph
     } @else {
       {{ store.entries().length }}{{ store.hasMore() ? '+' : '' }} commits
     }
   </span>
+  @if (store.searching()) {
+    <!-- Buiten de live region: anders leest een schermlezer elke seconde voor. -->
+    <span class="toolbar__elapsed" aria-hidden="true">{{ elapsed() }}</span>
+    <button type="button" class="button button--small" title="Stop searching; the commits found so far stay" (click)="store.cancel()">Cancel</button>
+  }
 </div>
 
 <!-- Altijd aanwezig, zodat de rijen van de grid kloppen; leeg zonder fout. -->
@@ -35,7 +64,7 @@
       }
     </div>
   } @else if (store.entries().length === 0 && !store.loading()) {
-    <p class="message">{{ store.filtered() ? 'No commits found.' : 'This branch has no commits yet.' }}</p>
+    <p class="message">{{ store.cancelled() ? 'Search canceled.' : store.filtered() ? 'No commits found.' : 'This branch has no commits yet.' }}</p>
   } @else {
     <app-commit-list
       [entries]="store.entries()"
@@ -68,6 +97,7 @@
       class="details__info"
       [details]="details"
       [selectedFile]="store.selectedFile()"
+      [matches]="store.matches()"
       [menu]="commitMenu"
       (selectFile)="store.selectFile($event)"
       (selectCommit)="select($event)"

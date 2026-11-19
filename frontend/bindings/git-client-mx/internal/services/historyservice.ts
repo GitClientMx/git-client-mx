@@ -64,8 +64,20 @@ export function Commits(root: string, query: $models.HistoryQuery, offset: numbe
 }
 
 /**
+ * ContentMatches geeft de paden van de bestanden in commit hash waarvan de wijziging past bij
+ * content, zoals Log zoekt met HistoryQuery.Content en ContentRegex. Voor de details van een
+ * gevonden commit: welke bestanden de treffer hebben.
+ */
+export function ContentMatches(root: string, hash: string, content: string, regex: boolean): $CancellablePromise<string[]> {
+    return $Call.ByID(997266475, root, hash, content, regex).then(($result: any) => {
+        return $$createType5($result);
+    });
+}
+
+/**
  * Log geeft limit commits vanaf offset. Pagina's na elkaar opvragen (offset 0, dan waar de vorige
- * ophield) is snel; een andere offset rekent de graph vanaf het begin opnieuw uit.
+ * ophield) is snel; een andere offset rekent de graph vanaf het begin opnieuw uit. Afbreken kan
+ * via ctx (in de frontend: de promise annuleren); dat stopt ook git.
  */
 export function Log(root: string, query: $models.HistoryQuery, offset: number, limit: number): $CancellablePromise<$models.LogPage> {
     return $Call.ByID(181597865, root, query, offset, limit).then(($result: any) => {
@@ -80,7 +92,7 @@ export function Log(root: string, query: $models.HistoryQuery, offset: number, l
  */
 export function Reflog(root: string): $CancellablePromise<$models.Reflog> {
     return $Call.ByID(2414097840, root).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType6($result);
     });
 }
 
@@ -90,4 +102,5 @@ const $$createType1 = $models.CommitDetails.createFrom;
 const $$createType2 = $models.FileDiff.createFrom;
 const $$createType3 = $models.ImagePair.createFrom;
 const $$createType4 = $models.LogPage.createFrom;
-const $$createType5 = $models.Reflog.createFrom;
+const $$createType5 = $Create.Array($Create.Any);
+const $$createType6 = $models.Reflog.createFrom;

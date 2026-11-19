@@ -135,6 +135,18 @@
     font-size: var(--font-size-sm);
     text-overflow: ellipsis;
   }
+
+  // Dit bestand heeft een treffer voor de zoekopdracht in de wijzigingen (Historie, Search changes).
+  &__match {
+    flex: none;
+    margin-left: auto;
+    padding: 0 var(--space-1);
+    border: 1px solid var(--color-accent);
+    border-radius: var(--radius-sm);
+    color: var(--color-accent);
+    font-size: var(--font-size-sm);
+    line-height: 16px;
+  }
 }
 
 // De vraag waarop een agent de commit schreef (record_intent), onder het bericht.

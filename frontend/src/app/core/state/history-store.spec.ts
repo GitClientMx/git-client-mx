@@ -48,7 +48,7 @@ describe('HistoryStore', () => {
     backend.log.mockResolvedValue(page([entry('a'), entry('b')]));
     await activate();
 
-    expect(backend.log).toHaveBeenCalledWith(ROOT, { all: true, text: '', author: '', path: '' }, 0, PAGE_SIZE);
+    expect(backend.log).toHaveBeenCalledWith(ROOT, { all: true, text: '', author: '', path: '', content: '', contentRegex: false }, 0, PAGE_SIZE, expect.any(AbortSignal));
     expect(store.entries().map((e) => e.hash)).toEqual(['a', 'b']);
   });
 
@@ -58,7 +58,7 @@ describe('HistoryStore', () => {
 
     await store.loadMore();
 
-    expect(backend.log).toHaveBeenLastCalledWith(ROOT, expect.anything(), 2, PAGE_SIZE);
+    expect(backend.log).toHaveBeenLastCalledWith(ROOT, expect.anything(), 2, PAGE_SIZE, expect.any(AbortSignal));
     expect(store.entries().map((e) => e.hash)).toEqual(['a', 'b', 'c']);
     expect(store.hasMore()).toBe(false);
 
@@ -70,7 +70,9 @@ describe('HistoryStore', () => {
     await activate();
 
     store.setQuery({ text: 'fix' });
-    await vi.waitFor(() => expect(backend.log).toHaveBeenLastCalledWith(ROOT, { all: true, text: 'fix', author: '', path: '' }, 0, PAGE_SIZE));
+    await vi.waitFor(() =>
+      expect(backend.log).toHaveBeenLastCalledWith(ROOT, { all: true, text: 'fix', author: '', path: '', content: '', contentRegex: false }, 0, PAGE_SIZE, expect.any(AbortSignal)),
+    );
     expect(store.filtered()).toBe(true);
 
     store.setQuery({ all: false });

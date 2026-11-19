@@ -33,6 +33,7 @@ export type ErrorCode =
   | 'local_changes'
   | 'nothing_to_stash'
   | 'stale_stash'
+  | 'invalid_regex'
   | 'undo_blocked'
   | 'invalid_tag_name'
   | 'auth_failed'
@@ -106,6 +107,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'local_changes',
   'nothing_to_stash',
   'stale_stash',
+  'invalid_regex',
   'undo_blocked',
   'invalid_tag_name',
   'auth_failed',
