@@ -7,6 +7,7 @@ import {
   AssistantEventData,
   AssistantStatus,
   Backend,
+  BisectRun,
   BranchList,
   ChangeKind,
   CommitDetails,
@@ -52,6 +53,7 @@ import {
   WorktreeInfo,
   WorktreeList,
 } from '../core/wails/backend';
+import { noBisect } from './bisect-fixture';
 import { rebaseCommit, rebasePlan } from './rebase-fixture';
 
 /** Methodes van Backend die een gewone vi.fn() zijn. */
@@ -83,6 +85,8 @@ export type FakeBackend = Mocked & {
   emitTerminalExited(exit: TerminalExit): void;
   /** Doet alsof de merge-wachtrij van de repository met deze hoofdwerkmap veranderde. */
   emitMergeQueue(main: string): void;
+  /** Doet alsof de automatische bisect van een repository voortgang meldt. */
+  emitBisectRun(root: string, run: BisectRun): void;
 };
 
 /** Een agent-branch in de merge-wachtrij, standaard klaar om te mergen. */
@@ -528,6 +532,7 @@ export function createFakeBackend(): FakeBackend {
   const outputListeners = new Set<(id: string, data: Uint8Array) => void>();
   const exitListeners = new Set<(exit: TerminalExit) => void>();
   const queueListeners = new Set<(main: string) => void>();
+  const bisectListeners = new Set<(root: string, run: BisectRun) => void>();
 
   return {
     mergeQueue: vi.fn<Backend['mergeQueue']>(() => Promise.resolve(mergeQueueList())),
@@ -755,6 +760,21 @@ export function createFakeBackend(): FakeBackend {
     skipOperation: vi.fn<Backend['skipOperation']>().mockResolvedValue(undefined),
     rebasePlan: vi.fn<Backend['rebasePlan']>((_root, from) => Promise.resolve(rebasePlan({ commits: [rebaseCommit({ hash: from })] }))),
     interactiveRebase: vi.fn<Backend['interactiveRebase']>().mockResolvedValue(undefined),
+    bisectState: vi.fn<Backend['bisectState']>(() => Promise.resolve(noBisect())),
+    startBisect: vi.fn<Backend['startBisect']>().mockResolvedValue(undefined),
+    markBisect: vi.fn<Backend['markBisect']>().mockResolvedValue(undefined),
+    runBisect: vi.fn<Backend['runBisect']>().mockResolvedValue(undefined),
+    cancelBisectRun: vi.fn<Backend['cancelBisectRun']>().mockResolvedValue(undefined),
+    stopBisect: vi.fn<Backend['stopBisect']>().mockResolvedValue(undefined),
+    onBisectRun: vi.fn<Backend['onBisectRun']>((handler) => {
+      bisectListeners.add(handler);
+
+      return () => bisectListeners.delete(handler);
+    }),
+    emitBisectRun(root: string, run: BisectRun): void {
+
+      bisectListeners.forEach((listener) => listener(root, run));
+    },
     undoList: vi.fn<Backend['undoList']>().mockResolvedValue([]),
     undo: vi.fn<Backend['undo']>().mockResolvedValue(undefined),
     stashes: vi.fn<Backend['stashes']>().mockResolvedValue([]),
@@ -774,6 +794,7 @@ export function createFakeBackend(): FakeBackend {
     lastCommitMessage: vi.fn<Backend['lastCommitMessage']>().mockResolvedValue(''),
     log: vi.fn<Backend['log']>().mockResolvedValue({ entries: [], hasMore: false, graph: true }),
     commitDetails: vi.fn<Backend['commitDetails']>((_root, hash) => Promise.resolve(details(hash))),
+    contentMatches: vi.fn<Backend['contentMatches']>().mockResolvedValue([]),
     commitDiff: vi.fn<Backend['commitDiff']>().mockResolvedValue(EMPTY_DIFF),
     ciStatuses: vi.fn<Backend['ciStatuses']>().mockResolvedValue({}),
     blame: vi.fn<Backend['blame']>((_root, path, rev) =>
@@ -781,6 +802,9 @@ export function createFakeBackend(): FakeBackend {
     ),
     lineHistory: vi.fn<Backend['lineHistory']>(() => operation({ start: 0, end: 0, commits: [], more: false, uncommitted: false })),
     reflog: vi.fn<Backend['reflog']>().mockResolvedValue({ entries: [], limited: false }),
+    snapshots: vi.fn<Backend['snapshots']>().mockResolvedValue([]),
+    takeSnapshot: vi.fn<Backend['takeSnapshot']>().mockResolvedValue(true),
+    restoreSnapshot: vi.fn<Backend['restoreSnapshot']>().mockResolvedValue([]),
     autostartStatus: vi.fn<Backend['autostartStatus']>(() => Promise.resolve({ supported: true, enabled: false })),
     setAutostart: vi.fn<Backend['setAutostart']>().mockResolvedValue(undefined),
     updateStatus: vi.fn<Backend['updateStatus']>(() => Promise.resolve(updateStatus())),

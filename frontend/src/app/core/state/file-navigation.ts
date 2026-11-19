@@ -32,7 +32,7 @@ export class FileNavigation {
   /** Historie met alleen de commits van dit bestand (over hernoemingen heen). */
   async showHistory(path: string): Promise<void> {
 
-    this.history.setQuery({ path, text: '', author: '' });
+    this.history.setQuery({ path, text: '', author: '', content: '' });
     await this.router.navigateByUrl('/history');
   }
 

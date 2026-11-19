@@ -189,6 +189,8 @@ func (s *OperationService) InteractiveRebase(ctx context.Context, root string, r
 
 		return &Error{Code: CodeLocalChanges, Detail: "commit or stash your changes first"}
 	}
+	// Gevolgde bestanden zijn hier al schoon; het vangnet bewaart de niet-gevolgde.
+	s.workspace.safetySnapshot(ctx, root, SnapshotRebase)
 
 	gitDir, err := s.workspace.gitDir(ctx, root)
 	if err != nil {

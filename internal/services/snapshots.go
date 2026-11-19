@@ -1,0 +1,627 @@
+package services
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+
+	"git-client-mx/internal/git"
+)
+
+// Het vangnet: snapshots van ongecommit werk. Ongedaan maken dekt wat je in de app deed, Lost &
+// found de commits die je in de terminal kwijtraakte; een snapshot dekt wat nog niet gecommit was,
+// ook de niet-gevolgde bestanden, zodat ook een `reset --hard` of `clean` in de terminal terug te
+// draaien is.
+//
+// De app maakt een snapshot vóór een actie die werk kan weggooien (een harde reset, wijzigingen
+// weggooien, wisselen, een interactieve rebase, een worktree weghalen) en op een vaste tijd voor
+// elke open repository, maar alleen als er iets veranderde. Een snapshot is een commit in de reflog
+// van een verborgen ref per worktree (zie git.SnapshotRefPrefix); hij staat nergens als branch.
+// Na SnapshotDays dagen ruimt de app hem op.
+
+// SnapshotReason is waarom de app een snapshot maakte.
+type SnapshotReason string
+
+// De momenten van een snapshot.
+const (
+	// SnapshotInterval: op de vaste tijd, zolang de repository open is.
+	SnapshotInterval SnapshotReason = "interval"
+	// SnapshotOpen: kort nadat de repository in de app geopend werd.
+	SnapshotOpen SnapshotReason = "open"
+	// SnapshotManual: met de knop in de lijst.
+	SnapshotManual         SnapshotReason = "manual"
+	SnapshotReset          SnapshotReason = "reset"
+	SnapshotDiscard        SnapshotReason = "discard"
+	SnapshotSwitch         SnapshotReason = "switch"
+	SnapshotRebase         SnapshotReason = "rebase"
+	SnapshotRestore        SnapshotReason = "restore"
+	SnapshotRemoveWorktree SnapshotReason = "removeWorktree"
+)
+
+// Hoe lang snapshots blijven, hoeveel de lijst er hoogstens toont, en hoe groot een niet-gevolgd
+// bestand mag zijn om mee te gaan: een grote download of build-uitvoer zou anders elke tien
+// minuten opnieuw gelezen worden en de .git-map vullen.
+const (
+	SnapshotDays         = 7
+	MaxSnapshots         = 500
+	MaxSnapshotFileBytes = 50 << 20
+	// SnapshotMinutes is de vaste tijd tussen twee snapshots van een open repository.
+	SnapshotMinutes = 10
+)
+
+// maxSnapshotFiles is hoeveel paden de lijst per snapshot meegeeft; FileCount telt ze allemaal.
+const maxSnapshotFiles = 20
+
+// maxConflictPaths is hoeveel paden een snapshot_conflict noemt.
+const maxConflictPaths = 20
+
+// CodeSnapshotConflict betekent: Restore zou bestanden overschrijven die sinds de snapshot zelf
+// veranderd zijn; Detail zijn die paden, één per regel. Er is niets veranderd.
+const CodeSnapshotConflict = "snapshot_conflict"
+
+// Snapshot is een regel in de lijst van snapshots.
+type Snapshot struct {
+	Hash string    `json:"hash"`
+	Time time.Time `json:"time"`
+	// Reason is waarom de app hem maakte; leeg bij een onbekende reden.
+	Reason SnapshotReason `json:"reason"`
+	// Worktree is het pad van de worktree waarvan hij is; Current zegt of dat de geopende is.
+	Worktree string `json:"worktree"`
+	Current  bool   `json:"current"`
+	// Branch is de branch van HEAD toen; leeg als HEAD los stond. Base is de commit van HEAD toen,
+	// leeg zonder commits.
+	Branch string `json:"branch"`
+	Base   string `json:"base"`
+	// Files zijn de eerste paden die hij verandert tegenover Base; FileCount telt ze allemaal.
+	Files     []string `json:"files"`
+	FileCount int      `json:"fileCount"`
+	// Skipped zijn niet-gevolgde bestanden die te groot waren om mee te nemen.
+	Skipped []string `json:"skipped"`
+}
+
+// SnapshotService toont de snapshots van ongecommit werk en zet ze terug.
+type SnapshotService struct {
+	workspace *Workspace
+}
+
+// NewSnapshotService maakt een SnapshotService.
+func NewSnapshotService(workspace *Workspace) *SnapshotService {
+	return &SnapshotService{workspace: workspace}
+}
+
+// List geeft de snapshots van alle worktrees van de repository, de nieuwste eerst en hoogstens
+// MaxSnapshots.
+func (s *SnapshotService) List(ctx context.Context, root string) ([]Snapshot, error) {
+	if err := s.workspace.require(root); err != nil {
+		return nil, err
+	}
+
+	entries, err := s.workspace.git.Snapshots(ctx, root, true)
+	if err != nil {
+		return nil, toError(err)
+	}
+
+	slices.SortStableFunc(entries, func(a, b git.SnapshotEntry) int { return b.Time.Compare(a.Time) })
+	entries = entries[:min(len(entries), MaxSnapshots)]
+
+	list := make([]Snapshot, 0, len(entries))
+	for _, entry := range entries {
+		snapshot := parseSnapshotMessage(entry.Message)
+		snapshot.Hash = entry.Hash
+		snapshot.Time = entry.Time
+		snapshot.Base = entry.Parent
+		snapshot.Current = snapshot.Worktree != "" && samePath(snapshot.Worktree, root)
+		snapshot.FileCount = len(entry.Files)
+		snapshot.Files = nonNil(entry.Files[:min(len(entry.Files), maxSnapshotFiles)])
+		list = append(list, snapshot)
+	}
+
+	return list, nil
+}
+
+// Take maakt nu een snapshot van de werkmap in root. Onwaar als er niets te bewaren was: geen
+// ongecommit werk, of hetzelfde als in de vorige snapshot.
+func (s *SnapshotService) Take(ctx context.Context, root string) (bool, error) {
+	if err := s.workspace.require(root); err != nil {
+		return false, err
+	}
+
+	hash, err := s.workspace.takeSnapshot(ctx, root, SnapshotManual)
+
+	return hash != "", toError(err)
+}
+
+// Restore zet de bestanden van snapshot hash terug in de werkmap van root, zoals ze toen waren:
+// wat hij veranderde tegenover zijn HEAD van toen, ook niet-gevolgde en verwijderde bestanden. De
+// index blijft zoals hij is; wat gestaged was, komt ongestaged terug.
+//
+// Er gaat geen werk verloren: een bestand dat sinds de snapshot zelf veranderd is (anders dan in
+// de snapshot, zijn HEAD van toen en de huidige HEAD), overschrijft Restore niet; dan is de fout
+// snapshot_conflict met die paden. Anders bewaart hij eerst de huidige stand als snapshot, en kan
+// het terug met Ongedaan maken. Geeft de paden die hij terugzette; leeg als alles al zo was.
+func (s *SnapshotService) Restore(ctx context.Context, root, hash string) ([]string, error) {
+	release, err := s.workspace.acquire(root)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+
+	if !git.ValidHash(hash) {
+		return nil, invalidArgument("not a snapshot: " + hash)
+	}
+	if op, err := s.workspace.operation(ctx, root); err != nil || op.Kind != git.OperationNone {
+		if err != nil {
+			return nil, toError(err)
+		}
+
+		return nil, &Error{Code: CodeOperationInProgress, Detail: string(op.Kind)}
+	}
+
+	entries, err := s.workspace.git.Snapshots(ctx, root, false)
+	if err != nil {
+		return nil, toError(err)
+	}
+	i := slices.IndexFunc(entries, func(e git.SnapshotEntry) bool { return e.Hash == hash })
+	if i < 0 {
+		return nil, &Error{Code: CodeNotFound, Detail: hash}
+	}
+
+	plan, err := s.planRestore(ctx, root, entries[i])
+	if err != nil {
+		return nil, err
+	}
+	if len(plan.write)+len(plan.remove) == 0 {
+		return []string{}, nil
+	}
+
+	return s.applyRestore(ctx, root, entries[i], plan)
+}
+
+// restorePlan is wat Restore gaat doen: bestanden schrijven uit de tree van de snapshot en
+// bestanden weghalen die er in de snapshot niet waren, plus de huidige stand om eerst te bewaren.
+type restorePlan struct {
+	tree    string
+	write   []string
+	remove  []string
+	current snapshotState
+}
+
+// snapshotState is de werkmap van een worktree als tree, met wat er nodig is om hem als snapshot
+// te bewaren.
+type snapshotState struct {
+	place   snapshotPlace
+	tree    string
+	skipped []string
+	head    git.Head
+}
+
+// planRestore bepaalt per pad dat de snapshot veranderde wat Restore doet, en weigert met
+// snapshot_conflict als dat eigen werk zou overschrijven.
+func (s *SnapshotService) planRestore(ctx context.Context, root string, entry git.SnapshotEntry) (restorePlan, error) {
+	runner := s.workspace.git
+
+	current, err := s.workspace.snapshotState(ctx, root)
+	if err != nil {
+		return restorePlan{}, toError(err)
+	}
+	snapshotTree, err := runner.TreeOf(ctx, root, entry.Hash)
+	if err != nil {
+		return restorePlan{}, toError(err)
+	}
+	baseTree, err := s.workspace.commitTree(ctx, root, entry.Parent)
+	if err != nil {
+		return restorePlan{}, toError(err)
+	}
+	headTree, err := s.workspace.commitTree(ctx, root, current.head.Commit)
+	if err != nil {
+		return restorePlan{}, toError(err)
+	}
+
+	changes, err := runner.TreeChanges(ctx, root, baseTree, snapshotTree)
+	if err != nil {
+		return restorePlan{}, toError(err)
+	}
+	// Per pad hoe de werkmap nu verschilt van de snapshot, van zijn HEAD van toen en van HEAD nu.
+	fromSnapshot, err1 := s.changedPaths(ctx, root, snapshotTree, current.tree)
+	fromBase, err2 := s.changedPaths(ctx, root, baseTree, current.tree)
+	fromHead, err3 := s.changedPaths(ctx, root, headTree, current.tree)
+	if err := errors.Join(err1, err2, err3); err != nil {
+		return restorePlan{}, toError(err)
+	}
+
+	plan := restorePlan{tree: snapshotTree, current: current}
+	var conflicts []string
+	for _, change := range changes {
+		now, differs := fromSnapshot[change.Path]
+		_, ownBase := fromBase[change.Path]
+		_, ownHead := fromHead[change.Path]
+		switch {
+		case !differs:
+			// Staat er al zo.
+		case isSubmodule(change):
+			// Een submodule is een eigen repository; die zet Restore niet terug.
+		case now.New.Hash == "" && existsIn(root, change.Path):
+			// Er staat iets dat de werkmap niet als bestand bewaart (genegeerd of te groot).
+			conflicts = append(conflicts, change.Path)
+		case ownBase && ownHead:
+			// Eigen werk: anders dan de snapshot, zijn HEAD van toen en HEAD nu.
+			conflicts = append(conflicts, change.Path)
+		case change.New.Hash == "":
+			plan.remove = append(plan.remove, change.Path)
+		default:
+			plan.write = append(plan.write, change.Path)
+		}
+	}
+	if len(conflicts) > 0 {
+		return restorePlan{}, &Error{Code: CodeSnapshotConflict, Detail: conflictList(conflicts)}
+	}
+
+	return plan, nil
+}
+
+// applyRestore bewaart de huidige stand, schrijft en verwijdert de bestanden van plan, en legt
+// vast hoe het terug kan.
+func (s *SnapshotService) applyRestore(ctx context.Context, root string, entry git.SnapshotEntry, plan restorePlan) ([]string, error) {
+	paths := append(slices.Clone(plan.write), plan.remove...)
+	for _, path := range paths {
+		if err := validPath(path); err != nil {
+			return nil, err
+		}
+	}
+
+	// Eerst de huidige stand bewaren. Lukt dat niet, dan niet terugzetten: Restore hoort niets
+	// te verliezen.
+	if _, err := s.workspace.saveSnapshot(ctx, root, plan.current, SnapshotRestore); err != nil {
+		return nil, toError(err)
+	}
+	// Om ongedaan te kunnen maken: de inhoud van de bestanden ervoor.
+	files, undoErr := s.workspace.snapshot(ctx, root, paths)
+
+	if err := s.workspace.git.CheckoutFromTree(ctx, root, plan.tree, plan.write); err != nil {
+		return nil, toError(err)
+	}
+	for _, path := range plan.remove {
+		if err := os.Remove(filepath.Join(root, filepath.FromSlash(path))); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return nil, toError(err)
+		}
+	}
+
+	if undoErr == nil {
+		s.workspace.afterSnapshot(ctx, root, files)
+		s.workspace.record(ctx, root, undoRecord{
+			Kind:  UndoRestoreSnapshot,
+			Title: "Restored the snapshot of " + entry.Time.Local().Format("2 Jan 15:04"),
+			Files: files,
+		})
+	}
+
+	slices.Sort(paths)
+
+	return paths, nil
+}
+
+// changedPaths geeft per pad dat verschilt tussen from en to de verandering.
+func (s *SnapshotService) changedPaths(ctx context.Context, root, from, to string) (map[string]git.TreeChange, error) {
+	changes, err := s.workspace.git.TreeChanges(ctx, root, from, to)
+	if err != nil {
+		return nil, err
+	}
+
+	byPath := make(map[string]git.TreeChange, len(changes))
+	for _, change := range changes {
+		byPath[change.Path] = change
+	}
+
+	return byPath, nil
+}
+
+func isSubmodule(change git.TreeChange) bool {
+	return change.Old.Mode == "160000" || change.New.Mode == "160000"
+}
+
+// existsIn zegt of er op path in root iets staat (een bestand, map of link).
+func existsIn(root, path string) bool {
+	_, err := os.Lstat(filepath.Join(root, filepath.FromSlash(path)))
+
+	return err == nil
+}
+
+// conflictList zet de paden van een snapshot_conflict onder elkaar, hoogstens maxConflictPaths.
+func conflictList(paths []string) string {
+	if len(paths) <= maxConflictPaths {
+		return strings.Join(paths, "\n")
+	}
+
+	return strings.Join(paths[:maxConflictPaths], "\n") + "\n… and " + strconv.Itoa(len(paths)-maxConflictPaths) + " more"
+}
+
+// snapshotPlace is waar de snapshots van een worktree staan: zijn .git-map (voor de index) en zijn
+// snapshot-ref.
+type snapshotPlace struct {
+	gitDir string
+	ref    string
+}
+
+// snapshotPlace zoekt de .git-map en de snapshot-ref van worktree. De hoofdwerkmap heet "main",
+// een gekoppelde worktree "worktrees/<naam>", met de naam van zijn map onder .git/worktrees: refs
+// zijn gedeeld tussen worktrees, en zo heeft elke worktree zijn eigen reflog.
+func (w *Workspace) snapshotPlace(ctx context.Context, worktree string) (snapshotPlace, error) {
+	gitDir, commonDir, err := w.git.GitDirs(ctx, worktree)
+	if err != nil {
+		return snapshotPlace{}, err
+	}
+
+	name := "main"
+	if !samePath(gitDir, commonDir) {
+		name = "worktrees/" + refComponent(filepath.Base(gitDir))
+	}
+
+	return snapshotPlace{gitDir: gitDir, ref: git.SnapshotRefPrefix + name}, nil
+}
+
+// refComponent maakt van name een deel van een refnaam: alleen letters, cijfers, - en _.
+func refComponent(name string) string {
+	mapped := strings.Map(func(r rune) rune {
+		if r < unicode.MaxASCII && (unicode.IsLetter(r) || unicode.IsDigit(r) || r == '-' || r == '_') {
+			return r
+		}
+
+		return '-'
+	}, name)
+	if mapped == "" {
+		return "worktree"
+	}
+
+	return mapped
+}
+
+// snapshotState legt de werkmap van worktree vast als tree, zonder hem op te slaan als snapshot.
+func (w *Workspace) snapshotState(ctx context.Context, worktree string) (snapshotState, error) {
+	place, err := w.snapshotPlace(ctx, worktree)
+	if err != nil {
+		return snapshotState{}, err
+	}
+	head, err := w.git.Head(ctx, worktree)
+	if err != nil {
+		return snapshotState{}, err
+	}
+	tree, skipped, err := w.git.WorktreeTree(ctx, worktree, place.gitDir, MaxSnapshotFileBytes)
+	if err != nil {
+		return snapshotState{}, err
+	}
+
+	return snapshotState{place: place, tree: tree, skipped: skipped, head: head}, nil
+}
+
+// takeSnapshot maakt een snapshot van de werkmap van worktree (die hoeft niet open te zijn) en
+// geeft de hash; leeg als er niets te bewaren was.
+func (w *Workspace) takeSnapshot(ctx context.Context, worktree string, reason SnapshotReason) (string, error) {
+	state, err := w.snapshotState(ctx, worktree)
+	if err != nil {
+		return "", err
+	}
+
+	return w.saveSnapshot(ctx, worktree, state, reason)
+}
+
+// saveSnapshot bewaart state als snapshot, maar niet als de tree die van HEAD is (geen ongecommit
+// werk) of die van de vorige snapshot van deze worktree. Geeft de hash, of leeg.
+func (w *Workspace) saveSnapshot(ctx context.Context, worktree string, state snapshotState, reason SnapshotReason) (string, error) {
+	runner := w.git
+
+	headTree, err := w.commitTree(ctx, worktree, state.head.Commit)
+	if err != nil {
+		return "", err
+	}
+	if state.tree == headTree {
+		return "", nil
+	}
+	previous, err := runner.TreeOf(ctx, worktree, state.place.ref)
+	if err != nil {
+		return "", err
+	}
+	if state.tree == previous {
+		return "", nil
+	}
+
+	message := snapshotMessage(reason, worktree, state.head.Branch, state.skipped)
+	commit, err := runner.CommitSnapshot(ctx, worktree, state.tree, state.head.Commit, message)
+	if err != nil {
+		return "", err
+	}
+	if err := runner.StoreSnapshot(ctx, worktree, state.place.ref, commit, "snapshot: "+string(reason)); err != nil {
+		return "", err
+	}
+
+	return commit, nil
+}
+
+// commitTree is de tree van commit, of de lege tree zonder commit (een branch zonder commits).
+func (w *Workspace) commitTree(ctx context.Context, root, commit string) (string, error) {
+	if commit == "" {
+		return w.git.EmptyTree(ctx, root)
+	}
+
+	return w.git.TreeOf(ctx, root, commit)
+}
+
+// safetySnapshot maakt een snapshot vóór een actie die werk kan weggooien. Lukt dat niet, dan
+// gaat de actie toch door, net als bij Ongedaan maken: het vangnet is een hulp, en de actie heeft
+// zijn eigen bescherming (de prullenbak, Ongedaan maken, of git dat weigert te overschrijven).
+func (w *Workspace) safetySnapshot(ctx context.Context, worktree string, reason SnapshotReason) {
+	if _, err := w.takeSnapshot(ctx, worktree, reason); err != nil {
+		slog.Warn("snapshot", "worktree", worktree, "reason", reason, "error", err)
+	}
+}
+
+// pruneSnapshots haalt de snapshots van alle worktrees weg die ouder zijn dan SnapshotDays dagen:
+// een ref waarvan ook de nieuwste te oud is helemaal, anders de oude regels uit zijn reflog.
+func (w *Workspace) pruneSnapshots(ctx context.Context, root string, now time.Time) error {
+	runner := w.git
+
+	refs, err := runner.SnapshotRefs(ctx, root)
+	if err != nil || len(refs) == 0 {
+		return err
+	}
+	entries, err := runner.Snapshots(ctx, root, false)
+	if err != nil {
+		return err
+	}
+
+	newest := map[string]time.Time{}
+	oldest := map[string]time.Time{}
+	for _, entry := range entries {
+		if t, ok := newest[entry.Ref]; !ok || entry.Time.After(t) {
+			newest[entry.Ref] = entry.Time
+		}
+		if t, ok := oldest[entry.Ref]; !ok || entry.Time.Before(t) {
+			oldest[entry.Ref] = entry.Time
+		}
+	}
+
+	cutoff := now.AddDate(0, 0, -SnapshotDays)
+	var errs []error
+	for ref, tip := range refs {
+		latest, ok := newest[ref]
+		switch {
+		case !ok || latest.Before(cutoff):
+			// Alles is te oud, of de reflog is al leeg: de ref zelf kan weg.
+			errs = append(errs, runner.DeleteSnapshotRef(ctx, root, ref, tip))
+		case oldest[ref].Before(cutoff):
+			errs = append(errs, runner.ExpireSnapshots(ctx, root, ref, cutoff))
+		}
+	}
+
+	return errors.Join(errs...)
+}
+
+// Het bericht van een snapshot: een onderwerp voor wie hem als commit ziet, en daaronder regels
+// "Sleutel: waarde" die List weer leest.
+const (
+	keyWorktree = "Worktree: "
+	keyBranch   = "Branch: "
+	keyReason   = "Reason: "
+	keySkipped  = "Skipped: "
+)
+
+// snapshotSubjects zijn de onderwerpen per reden; Engels, want de app toont ze als commit.
+var snapshotSubjects = map[SnapshotReason]string{
+	SnapshotInterval:       "Snapshot of uncommitted work",
+	SnapshotOpen:           "Snapshot of uncommitted work when the repository was opened",
+	SnapshotManual:         "Snapshot of uncommitted work",
+	SnapshotReset:          "Snapshot before a hard reset",
+	SnapshotDiscard:        "Snapshot before discarding changes",
+	SnapshotSwitch:         "Snapshot before switching",
+	SnapshotRebase:         "Snapshot before an interactive rebase",
+	SnapshotRestore:        "Snapshot before restoring another snapshot",
+	SnapshotRemoveWorktree: "Snapshot before removing the worktree",
+}
+
+// maxSkippedInMessage is hoeveel te grote bestanden het bericht noemt.
+const maxSkippedInMessage = 20
+
+func snapshotMessage(reason SnapshotReason, worktree, branch string, skipped []string) string {
+	subject, ok := snapshotSubjects[reason]
+	if !ok {
+		subject = "Snapshot of uncommitted work"
+	}
+
+	var b strings.Builder
+	b.WriteString(subject + "\n\n")
+	b.WriteString(keyWorktree + literalLine(worktree, -1) + "\n")
+	if branch != "" {
+		b.WriteString(keyBranch + literalLine(branch, -1) + "\n")
+	}
+	b.WriteString(keyReason + string(reason) + "\n")
+	for _, path := range skipped[:min(len(skipped), maxSkippedInMessage)] {
+		b.WriteString(keySkipped + literalLine(path, -1) + "\n")
+	}
+
+	return b.String()
+}
+
+// parseSnapshotMessage leest worktree, branch, reden en overgeslagen bestanden uit het bericht.
+func parseSnapshotMessage(message string) Snapshot {
+	snapshot := Snapshot{Files: []string{}, Skipped: []string{}}
+
+	for _, line := range strings.Split(message, "\n") {
+		switch {
+		case strings.HasPrefix(line, keyWorktree):
+			snapshot.Worktree = strings.TrimPrefix(line, keyWorktree)
+		case strings.HasPrefix(line, keyBranch):
+			snapshot.Branch = strings.TrimPrefix(line, keyBranch)
+		case strings.HasPrefix(line, keyReason):
+			snapshot.Reason = SnapshotReason(strings.TrimPrefix(line, keyReason))
+		case strings.HasPrefix(line, keySkipped):
+			snapshot.Skipped = append(snapshot.Skipped, strings.TrimPrefix(line, keySkipped))
+		}
+	}
+
+	return snapshot
+}
+
+// KeepSnapshots maakt tot ctx afloopt snapshots van de open repositories: kort na het openen, en
+// daarna elke SnapshotMinutes minuten, alleen als er iets veranderde. Tegelijk ruimt hij de
+// snapshots op die ouder zijn dan SnapshotDays dagen. Een functie en geen methode van een service:
+// zo wordt hij geen binding voor de frontend.
+func KeepSnapshots(ctx context.Context, workspace *Workspace) {
+	keeper := newSnapshotKeeper(workspace)
+
+	ticker := time.NewTicker(time.Minute)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-ticker.C:
+			keeper.tick(ctx, now)
+		}
+	}
+}
+
+// snapshotKeeper onthoudt per open repository wanneer hij voor het laatst een snapshot probeerde.
+type snapshotKeeper struct {
+	workspace *Workspace
+	last      map[string]time.Time
+}
+
+func newSnapshotKeeper(workspace *Workspace) *snapshotKeeper {
+	return &snapshotKeeper{workspace: workspace, last: map[string]time.Time{}}
+}
+
+// tick doet wat er op tijdstip now te doen is: een nieuw geopende repository opruimen en vastleggen,
+// en een andere als zijn vaste tijd om is.
+func (k *snapshotKeeper) tick(ctx context.Context, now time.Time) {
+	roots := k.workspace.roots()
+	for root := range k.last {
+		if !slices.Contains(roots, root) {
+			delete(k.last, root)
+		}
+	}
+
+	for _, root := range roots {
+		last, seen := k.last[root]
+		reason := SnapshotInterval
+		switch {
+		case !seen:
+			reason = SnapshotOpen
+		case now.Sub(last) < SnapshotMinutes*time.Minute:
+			continue
+		}
+		k.last[root] = now
+
+		if err := k.workspace.pruneSnapshots(ctx, root, now); err != nil {
+			slog.Warn("prune snapshots", "root", root, "error", err)
+		}
+		k.workspace.safetySnapshot(ctx, root, reason)
+	}
+}

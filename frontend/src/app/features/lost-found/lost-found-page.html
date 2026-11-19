@@ -1,170 +1,195 @@
-<div class="toolbar">
-  <label class="toolbar__field">
-    Ref
-    <select class="toolbar__select" aria-label="Filter by ref" (change)="onRef($event)">
-      <option value="" [selected]="store.ref() === ''">All refs</option>
-      @for (ref of store.refs(); track ref) {
-        <option [value]="ref" [selected]="ref === store.ref()">{{ ref }}</option>
-      }
-    </select>
-  </label>
-  <button
-    type="button"
-    class="button button--small"
-    [attr.aria-pressed]="store.onlyLost()"
-    title="Only commits that are on no branch or tag anymore"
-    (click)="toggleOnlyLost()"
-  >
-    Only lost commits
-  </button>
-  <span class="toolbar__status" aria-live="polite">
-    @if (store.loaded()) {
-      {{ store.shown().length }} {{ store.shown().length === 1 ? 'step' : 'steps' }} · {{ store.lostCount() }} lost
-      {{ store.lostCount() === 1 ? 'commit' : 'commits' }} · last {{ days }} days{{ store.limited() ? ', newest ' + maxEntries : '' }}
-    } @else if (store.loading()) {
-      Loading…
-    }
-  </span>
-</div>
-
-@if (actionErrorMessage(); as message) {
-  <app-error-banner class="alert" [message]="message" [detail]="actionError()?.detail ?? ''" (dismissed)="dismissActionError()">
-    <app-stash-retry [error]="actionError()" />
-    <app-ask-claude [error]="actionError()" />
-  </app-error-banner>
-}
-
-<div class="master-detail" [style.--list-width.px]="listWidth()">
-  <section class="master-detail__list" aria-label="Reflog">
-    @if (errorMessage(); as message) {
-      <div class="message message--error" role="alert">
-        <p>{{ message }}</p>
-        @if (store.error()?.detail; as detail) {
-          <p class="message__detail mono selectable">{{ detail }}</p>
-        }
-      </div>
-    } @else if (!store.loaded()) {
-      <p class="message">Loading…</p>
-    } @else if (store.shown().length === 0) {
-      <div class="message">
-        @if (store.onlyLost() && store.entries().length > 0) {
-          <p>No lost commits in the last {{ days }} days.</p>
-        } @else {
-          <p>Nothing in the reflog of the last {{ days }} days.</p>
-        }
-        <p>
-          The reflog remembers where HEAD and your branches pointed, also after commands in the terminal. A commit that is on no branch or tag
-          anymore can be found here again.
-        </p>
-      </div>
-    } @else {
-      <ul class="pick-list">
-        @for (entry of store.shown(); track key(entry)) {
-          <li>
-            <button
-              type="button"
-              class="pick entry"
-              [class.pick--selected]="key(entry) === selectedKey()"
-              [attr.aria-current]="key(entry) === selectedKey() ? 'true' : null"
-              [attr.data-hash]="entry.hash"
-              [cdkContextMenuTriggerFor]="entryMenu"
-              [cdkContextMenuTriggerData]="{ $implicit: entry }"
-              (click)="store.select(entry)"
-              (contextmenu)="choose(entry)"
-            >
-              <!-- &ngsp; houdt een spatie tussen de stukken: anders leest een schermlezer "LostWegmain". -->
-              <span class="pick__title entry__title">
-                @if (entry.lost) {
-                  <span class="entry__lost" title="On no branch or tag: only the reflog still knows this commit">Lost</span>&ngsp;
-                }
-                <span class="entry__subject">{{ entry.subject }}</span>
-              </span>
-              &ngsp;
-              <span class="pick__meta entry__meta">
-                <span class="entry__ref" [class.entry__ref--head]="entry.ref === 'HEAD'" [title]="refLabel(entry)">{{ entry.ref }}</span>&ngsp;
-                <span class="entry__reason">{{ reason(entry) }}</span>
-              </span>
-              &ngsp;
-              <span class="pick__meta entry__meta">
-                <span class="mono">{{ entry.hash.slice(0, 7) }}</span>
-                · {{ entry.time | date: 'd MMM, HH:mm' }}
-                @if (isHead(entry)) {
-                  · HEAD is here
-                }
-              </span>
-            </button>
-          </li>
-        }
-      </ul>
-    }
-  </section>
-
-  <div appSplitter class="splitter" [(size)]="listWidth" [min]="260" [max]="640" aria-label="Width of the reflog"></div>
-
-  @if (store.selected(); as entry) {
-    <div class="master-detail__details details">
-      <header class="step">
-        <div class="step__text">
-          <p class="step__title">
-            <strong>{{ entry.ref }}</strong> moved here: <span class="selectable">{{ reason(entry) }}</span>
-          </p>
-          <p class="step__meta">
-            {{ entry.time | date: 'EEEE d MMMM y, HH:mm' }}
-            @if (entry.lost) {
-              · <span class="step__lost">This commit is on no branch or tag. Git cleans up such commits after a while; restore it to keep it.</span>
-            }
-          </p>
-        </div>
-        <div class="button-row">
-          <button type="button" class="button button--small" [class.button--primary]="entry.lost" [disabled]="busy()" (click)="restore(entry)">
-            <app-icon name="branch" [size]="14" />
-            Restore as branch…
-          </button>
-          <button
-            type="button"
-            class="button button--small"
-            [disabled]="busy() || isHead(entry)"
-            [title]="isHead(entry) ? 'HEAD is already here' : 'Move ' + branchLabel() + ' to this commit'"
-            (click)="resetTo(entry)"
-          >
-            <app-icon name="reset" [size]="14" />
-            Reset {{ branchLabel() }} to here…
-          </button>
-        </div>
-      </header>
-
-      <div class="details__body" [style.--details-width.px]="detailsWidth()">
-        @if (store.details(); as details) {
-          <app-commit-details
-            class="details__info"
-            [details]="details"
-            [selectedFile]="store.selectedFile()"
-            (selectFile)="store.selectFile($event)"
-          />
-          <div appSplitter class="splitter" [(size)]="detailsWidth" [min]="240" [max]="640" aria-label="Width of the commit details"></div>
-          <app-diff-panel
-            class="details__diff"
-            storageKey="lost-found-diff-mode"
-            emptyMessage="This commit doesn't change any files."
-            [path]="store.selectedFile()?.path ?? null"
-            [origPath]="store.selectedFile()?.origPath ?? ''"
-            [label]="diffLabel()"
-            [diff]="store.diff()"
-            [images]="store.images()"
-            [loading]="store.diffLoading()"
-            [error]="store.diffError()"
-          />
-        } @else if (detailsErrorMessage(); as message) {
-          <p class="message message--error">{{ message }}</p>
-        } @else {
-          <p class="message">Loading…</p>
-        }
-      </div>
-    </div>
-  } @else if (store.shown().length > 0) {
-    <p class="message">Select a step to see its commit.</p>
+<div class="views" role="tablist" aria-label="Lost & found">
+  @for (item of tabs; track item.id) {
+    <button
+      type="button"
+      role="tab"
+      class="views__tab"
+      [id]="'lost-found-tab-' + item.id"
+      [attr.aria-selected]="store.tab() === item.id"
+      [attr.aria-controls]="'lost-found-panel-' + item.id"
+      [attr.tabindex]="store.tab() === item.id ? 0 : -1"
+      [title]="item.title"
+      (click)="store.tab.set(item.id)"
+      (keydown)="onTabKey($event)"
+    >
+      {{ item.label }}
+    </button>
   }
 </div>
+
+@if (store.tab() === 'snapshots') {
+  <app-snapshots-panel id="lost-found-panel-snapshots" role="tabpanel" aria-labelledby="lost-found-tab-snapshots" />
+} @else {
+  <div id="lost-found-panel-reflog" class="view" role="tabpanel" aria-labelledby="lost-found-tab-reflog">
+    <div class="toolbar">
+      <label class="toolbar__field">
+        Ref
+        <select class="toolbar__select" aria-label="Filter by ref" (change)="onRef($event)">
+          <option value="" [selected]="store.ref() === ''">All refs</option>
+          @for (ref of store.refs(); track ref) {
+            <option [value]="ref" [selected]="ref === store.ref()">{{ ref }}</option>
+          }
+        </select>
+      </label>
+      <button
+        type="button"
+        class="button button--small"
+        [attr.aria-pressed]="store.onlyLost()"
+        title="Only commits that are on no branch or tag anymore"
+        (click)="toggleOnlyLost()"
+      >
+        Only lost commits
+      </button>
+      <span class="toolbar__status" aria-live="polite">
+        @if (store.loaded()) {
+          {{ store.shown().length }} {{ store.shown().length === 1 ? 'step' : 'steps' }} · {{ store.lostCount() }} lost
+          {{ store.lostCount() === 1 ? 'commit' : 'commits' }} · last {{ days }} days{{ store.limited() ? ', newest ' + maxEntries : '' }}
+        } @else if (store.loading()) {
+          Loading…
+        }
+      </span>
+    </div>
+
+    @if (actionErrorMessage(); as message) {
+      <app-error-banner class="alert" [message]="message" [detail]="actionError()?.detail ?? ''" (dismissed)="dismissActionError()">
+        <app-stash-retry [error]="actionError()" />
+        <app-ask-claude [error]="actionError()" />
+      </app-error-banner>
+    }
+
+    <div class="master-detail" [style.--list-width.px]="listWidth()">
+      <section class="master-detail__list" aria-label="Reflog">
+        @if (errorMessage(); as message) {
+          <div class="message message--error" role="alert">
+            <p>{{ message }}</p>
+            @if (store.error()?.detail; as detail) {
+              <p class="message__detail mono selectable">{{ detail }}</p>
+            }
+          </div>
+        } @else if (!store.loaded()) {
+          <p class="message">Loading…</p>
+        } @else if (store.shown().length === 0) {
+          <div class="message">
+            @if (store.onlyLost() && store.entries().length > 0) {
+              <p>No lost commits in the last {{ days }} days.</p>
+            } @else {
+              <p>Nothing in the reflog of the last {{ days }} days.</p>
+            }
+            <p>
+              The reflog remembers where HEAD and your branches pointed, also after commands in the terminal. A commit that is on no branch or tag
+              anymore can be found here again.
+            </p>
+          </div>
+        } @else {
+          <ul class="pick-list">
+            @for (entry of store.shown(); track key(entry)) {
+              <li>
+                <button
+                  type="button"
+                  class="pick entry"
+                  [class.pick--selected]="key(entry) === selectedKey()"
+                  [attr.aria-current]="key(entry) === selectedKey() ? 'true' : null"
+                  [attr.data-hash]="entry.hash"
+                  [cdkContextMenuTriggerFor]="entryMenu"
+                  [cdkContextMenuTriggerData]="{ $implicit: entry }"
+                  (click)="store.select(entry)"
+                  (contextmenu)="choose(entry)"
+                >
+                  <!-- &ngsp; houdt een spatie tussen de stukken: anders leest een schermlezer "LostWegmain". -->
+                  <span class="pick__title entry__title">
+                    @if (entry.lost) {
+                      <span class="entry__lost" title="On no branch or tag: only the reflog still knows this commit">Lost</span>&ngsp;
+                    }
+                    <span class="entry__subject">{{ entry.subject }}</span>
+                  </span>
+                  &ngsp;
+                  <span class="pick__meta entry__meta">
+                    <span class="entry__ref" [class.entry__ref--head]="entry.ref === 'HEAD'" [title]="refLabel(entry)">{{ entry.ref }}</span>&ngsp;
+                    <span class="entry__reason">{{ reason(entry) }}</span>
+                  </span>
+                  &ngsp;
+                  <span class="pick__meta entry__meta">
+                    <span class="mono">{{ entry.hash.slice(0, 7) }}</span>
+                    · {{ entry.time | date: 'd MMM, HH:mm' }}
+                    @if (isHead(entry)) {
+                      · HEAD is here
+                    }
+                  </span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <div appSplitter class="splitter" [(size)]="listWidth" [min]="260" [max]="640" aria-label="Width of the reflog"></div>
+
+      @if (store.selected(); as entry) {
+        <div class="master-detail__details details">
+          <header class="step">
+            <div class="step__text">
+              <p class="step__title">
+                <strong>{{ entry.ref }}</strong> moved here: <span class="selectable">{{ reason(entry) }}</span>
+              </p>
+              <p class="step__meta">
+                {{ entry.time | date: 'EEEE d MMMM y, HH:mm' }}
+                @if (entry.lost) {
+                  · <span class="step__lost">This commit is on no branch or tag. Git cleans up such commits after a while; restore it to keep it.</span>
+                }
+              </p>
+            </div>
+            <div class="button-row">
+              <button type="button" class="button button--small" [class.button--primary]="entry.lost" [disabled]="busy()" (click)="restore(entry)">
+                <app-icon name="branch" [size]="14" />
+                Restore as branch…
+              </button>
+              <button
+                type="button"
+                class="button button--small"
+                [disabled]="busy() || isHead(entry)"
+                [title]="isHead(entry) ? 'HEAD is already here' : 'Move ' + branchLabel() + ' to this commit'"
+                (click)="resetTo(entry)"
+              >
+                <app-icon name="reset" [size]="14" />
+                Reset {{ branchLabel() }} to here…
+              </button>
+            </div>
+          </header>
+
+          <div class="details__body" [style.--details-width.px]="detailsWidth()">
+            @if (store.details(); as details) {
+              <app-commit-details
+                class="details__info"
+                [details]="details"
+                [selectedFile]="store.selectedFile()"
+                (selectFile)="store.selectFile($event)"
+              />
+              <div appSplitter class="splitter" [(size)]="detailsWidth" [min]="240" [max]="640" aria-label="Width of the commit details"></div>
+              <app-diff-panel
+                class="details__diff"
+                storageKey="lost-found-diff-mode"
+                emptyMessage="This commit doesn't change any files."
+                [path]="store.selectedFile()?.path ?? null"
+                [origPath]="store.selectedFile()?.origPath ?? ''"
+                [label]="diffLabel()"
+                [diff]="store.diff()"
+                [images]="store.images()"
+                [loading]="store.diffLoading()"
+                [error]="store.diffError()"
+              />
+            } @else if (detailsErrorMessage(); as message) {
+              <p class="message message--error">{{ message }}</p>
+            } @else {
+              <p class="message">Loading…</p>
+            }
+          </div>
+        </div>
+      } @else if (store.shown().length > 0) {
+        <p class="message">Select a step to see its commit.</p>
+      }
+    </div>
+  </div>
+}
 
 <!-- Een rechtsklik kiest de regel eerst: rechts staat dan zijn commit. -->
 <ng-template #entryMenu let-entry>

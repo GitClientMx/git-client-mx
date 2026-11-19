@@ -238,6 +238,45 @@ onder de muis).
   die in dezelfde commit veranderden (`-C`). Beide keuzes onthoudt de app (`BlamePreferences`).
 - MCP (`get_blame`) gebruikt `HistoryService.Blame` zonder die keuzes: zoals git standaard doet.
 
+## Zoeken in de wijzigingen
+
+Historie heeft naast bericht, auteur en pad een vierde zoekveld, **Search changes**, dat in de
+wijzigingen zelf zoekt (`HistoryQuery.Content` en `ContentRegex`; in git `internal/git/pickaxe.go`).
+
+- **Text** is `git log -S<tekst>`: commits waarin het aantal keer dat de tekst voorkomt verandert,
+  dus waar hij erbij kwam of verdween. Een regel die alleen anders werd, telt niet.
+- **Regex** is `git log -G<regex>`: elke commit die een regel toevoegde of weghaalde die op de
+  reguliere expressie past (POSIX, uitgebreid, zoals `grep -E`). Een ongeldige expressie geeft de
+  foutcode `invalid_regex` met de uitleg van git ("Unmatched ( or \("), niet de ruwe fout.
+- De waarde zit vast aan de optie, in één argument: `-S--output=x` is een zoekterm, geen optie. Geen
+  shell. Zoals de andere velden hoogstens 500 tekens en geen NUL, en zonder onderscheid in
+  hoofdletters. Dat laatste kan niet anders: `--regexp-ignore-case` voor bericht en auteur geldt in
+  git ook voor `-S` en `-G`, en anders zou het afhangen van of die velden gevuld zijn.
+- Combineerbaar met bericht, auteur, pad en All branches; zoals elk filter zonder graph.
+  Merge-commits vindt het niet: `git log` maakt zonder `-m` geen diff van een merge, en de wijziging
+  staat al in de commit op de branch zelf.
+- Bewust niet: `--pickaxe-regex` (maakt van `-S` een telling van een regex; `-G` is de duidelijkere
+  vraag), `--text` (dan zoekt `-G` ook in binaire bestanden: traag, met treffers in willekeurige
+  bytes; `-S` doet dat al wel) en een maximum aantal commits. Het zoeken is af te breken, en een
+  pad maakt het veel sneller: git vergelijkt dan alleen dat deel van de boom.
+- Traag op een grote repository, dus toont de toolbar **Searching changes…** met hoe lang al, en
+  **Cancel**. Afbreken gaat via de context: de frontend annuleert de promise
+  (`CancellablePromise.cancelOn` met een `AbortSignal`), Wails annuleert de `ctx` van
+  `HistoryService.Log`, en `exec.CommandContext` stopt git. Zo breekt een nieuwe zoekopdracht ook
+  de vorige af. Na Cancel blijft staan wat er al gevonden was, zonder volgende pagina.
+- Een zoekopdracht in de wijzigingen ververst niet vanzelf bij `repo:changed`: die komt ook bij
+  stagen en bij het automatisch ophalen, en dan zou git telkens opnieuw door de hele historie
+  zoeken, of een afgebroken zoekopdracht weer starten. Een nieuwe commit verschijnt pas als je de
+  zoekopdracht verandert.
+- Een gefilterde historie heeft geen graph en dus geen sessie: `Log` neemt dan de mutex van de graph
+  niet, zodat een trage zoekopdracht Historie van een andere repository niet ophoudt.
+- Pagina's zoals altijd (`loadMore`, 300 per keer). Elke pagina laat git opnieuw vanaf het begin
+  zoeken (`--skip`), dus een tweede pagina kost ongeveer twee keer de eerste. Treffers zijn meestal
+  zeldzaam; dan is de eerste pagina vaak al de hele historie.
+- In de details van een gevonden commit staan de bestanden met een treffer bovenaan, met het label
+  **match**, en is de eerste ervan gekozen. Dat geeft `HistoryService.ContentMatches`:
+  `git diff-tree -S`/`-G` op die ene commit, waarna git alleen de bestanden met een treffer toont.
+
 ## Lost & found
 
 De weergave **Lost & found** toont de reflog van HEAD en van elke lokale branch: waar ze stonden,
@@ -263,6 +302,67 @@ dekt wat je in de app deed; dit ook wat je in de terminal deed.
 - Een eigen tab en geen paneel bij Historie: de lijst gaat over stappen, niet over commits (een
   commit staat er vaak meer dan eens in), en verloren commits staan juist niet in de log van
   Historie. De details en diff van een commit zijn wel die van Historie (`CommitDetailsView`).
+
+## Vangnet: snapshots van ongecommit werk
+
+Lost & found heeft een tweede tab, **Snapshots**: het werk dat nog niet gecommit was, ook de
+niet-gevolgde bestanden. Zo is ook een `reset --hard`, `checkout -- .` of `clean` in de terminal
+terug te draaien. De reflog ernaast vindt verloren commits; de snapshots wat nog niet gecommit was.
+Daarom bij Lost & found en niet bij Stashes: een snapshot maak je niet om later verder te werken.
+
+- Een snapshot is een gewone commit: de werkmap als tree, HEAD als ouder (zonder commits geen
+  ouder), de vaste auteur "Git Client MX" (lukt ook zonder `user.name`) en geen handtekening (een
+  snapshot op de achtergrond mag niet om een passphrase vragen). Het bericht noemt de worktree,
+  de branch, de reden en te grote bestanden (`Worktree:`, `Branch:`, `Reason:`, `Skipped:`).
+- Maken raakt de index en de werkmap van de gebruiker niet (`internal/git/snapshot.go`): een
+  kopie van de index (met dezelfde wijzigingstijd, voor git's vergelijking op tijden) als
+  `GIT_INDEX_FILE`, daarin `add --update`, de niet-gevolgde bestanden uit `ls-files --others
+  --exclude-standard` (dus zonder de genegeerde) en `write-tree`. Met `--ignore-errors` gaat een
+  bestand dat niet te lezen is (op Windows open in een ander programma) niet mee en de rest wel;
+  git eindigt dan met exitcode 1, maar schrijft de index (nagemeten in 2.40.1 en 2.43). Niet mee:
+  niet-gevolgde bestanden groter dan 50 MB (`MaxSnapshotFileBytes`; een download of build-uitvoer
+  zou elke tien minuten opnieuw gelezen worden en de `.git`-map vullen) en geneste repositories.
+  `core.safecrlf=false` en `core.splitIndex=false` gelden alleen voor de tijdelijke index.
+- Waar: in de reflog van `refs/git-client-mx/snapshots/<worktree>`, zoals `git stash` zijn stashes
+  in de reflog van `refs/stash` houdt (`update-ref --create-reflog`: buiten `refs/heads` houdt git
+  anders geen reflog bij). `<worktree>` is `main`, of `worktrees/<naam>` met de naam van de map
+  onder `.git/worktrees`: refs zijn gedeeld tussen worktrees. Dezelfde naamruimte als de
+  herstelpunten van de assistent (`refs/git-client-mx/restore`). Niet één ref per snapshot: dan
+  toont `git log --all` in de terminal ze allemaal, nu hoogstens één per worktree, net als de stash.
+- Geen dubbele: niet als de tree die van HEAD is (geen ongecommit werk) of die van de vorige
+  snapshot van dezelfde worktree.
+- Wanneer (`SnapshotReason`): vóór een harde reset, wijzigingen weggooien, wisselen naar een
+  branch of commit, een interactieve rebase (dan zijn de gevolgde bestanden al schoon; hij bewaart
+  de niet-gevolgde) en het weghalen van een worktree met ongecommit werk: die snapshot is van de
+  worktree die verdwijnt, en blijft vanuit de andere terug te zetten. Lukt een snapshot niet, dan
+  gaat de actie toch door, net als bij Ongedaan maken (`safetySnapshot` logt het). Daarnaast kijkt
+  `KeepSnapshots` (gestart in `main.go`, een functie zodat het geen binding wordt) elke minuut naar
+  de open repositories: kort na het openen (reden `open`), daarna elke tien minuten
+  (`SnapshotMinutes`), alleen als er iets veranderde. `reset --keep` en `clean` heeft de app niet;
+  in de terminal vangt de vaste tijd ze op.
+- Opruimen, bij het openen en op de vaste tijd: alles ouder dan 7 dagen (`SnapshotDays`). Dat is
+  `reflog expire --expire=@<tijd> --expire-unreachable=@<tijd>` (dezelfde grens, dus git hoeft de
+  historie niet door te lopen), en een ref waarvan ook de nieuwste te oud is gaat helemaal weg
+  (`update-ref -d <ref> <oud>`, niet als er intussen een snapshot bij kwam).
+- De lijst (`SnapshotService.List`) is één `git log --walk-reflogs --name-status --no-renames -z
+  --stdin` over alle snapshot-refs, de nieuwste 500: wanneer, waarom, van welke worktree (en of
+  het de geopende is), de branch, de eerste 20 bestanden en hun aantal. Rechts de bestanden en
+  diff zoals in Historie, tegenover HEAD van toen. **Take snapshot** maakt er met de hand een.
+- **Restore** (`SnapshotService.Restore`) zet de bestanden die de snapshot veranderde terug zoals
+  ze toen waren, ook niet-gevolgde en verwijderde, via een tijdelijke index met `read-tree` en
+  `checkout-index` (met de filters van git: regeleinden, LFS). De index blijft zoals hij is; wat
+  gestaged was, komt ongestaged terug. Per bestand: staat het er al zo, dan niets; is het nu
+  gelijk aan HEAD van toen of aan HEAD nu, dan terugzetten; anders is het eigen werk, en weigert
+  Restore met `snapshot_conflict` en die paden, zonder iets te veranderen (ook bij een genegeerd
+  of te groot bestand op die plek). Gaat het door, dan eerst een snapshot van de huidige stand
+  (reden `restore`), en daarna kan het terug met Ongedaan maken (`UndoRestoreSnapshot`, zoals
+  weggooien). Een snapshot van een andere worktree of commit kan ook: de bestanden komen terug
+  zoals ze toen waren. Submodules zet Restore niet terug; tijdens een merge of rebase weigert hij.
+- Nergens als branch: Historie gebruikt `--branches --remotes --tags` (niet `--all`), de
+  branchlijst `refs/heads` en `refs/remotes`, Lost & found de reflog van HEAD en `refs/heads`
+  (`TestSnapshotsStayOutOfHistoryBranchesAndReflog`, `TestSnapshotsPerWorktreeAndHiddenAsBranches`).
+  In de terminal toont `git log --all` de nieuwste snapshot per worktree, zoals ook `refs/stash`;
+  een `push --mirror` neemt ze mee.
 
 ## Interactieve rebase
 
@@ -300,6 +400,42 @@ alles klopt (bijvoorbeeld geen squash bovenaan, geen leeg bericht).
   als bij een gewone rebase). Een afgebroken rebase komt er niet in.
 - Lokale wijzigingen in gevolgde bestanden staan in de weg; de app biedt dan **Opbergen en
   opnieuw proberen**. Hoogstens 500 commits.
+
+## Bisect
+
+Zoekt de eerste commit met een probleem (`BisectService`, `internal/git/bisect.go`). In Historie
+op een commit: rechtsklik, **Mark as bad (start bisect)…** of **Mark as good (start bisect)…**. De
+dialoog vraagt de andere kant als hash, branch of tag (bij goed vooraf de huidige branch); leeg
+laten mag, dan markeer je die later in de lijst. Tijdens een bisect heeft het menu op elke commit
+**Mark as bad**, **Mark as good** en **Skip in bisect**, en markeert de lijst de commit die getest
+wordt (**testing**), de goede, de foute en de overgeslagen; aan het eind **first bad**.
+
+- **Operatiebalk:** een bisect is een bewerking zoals een merge: `ReadOperation` herkent hem aan
+  `BISECT_START` in de git-map van de worktree, dus ook als hij in de terminal begon. De balk
+  (`features/bisect/bisect-bar`, lazy geladen) toont de commit die getest wordt, ongeveer hoeveel
+  stappen er nog zijn (`git rev-list --bisect-vars`, met de paden en `--first-parent` van de
+  bisect) en de knoppen **Good**, **Bad**, **Skip**, **Run test command** en **Stop bisect**. Aan
+  het eind de eerste foute commit met **Show commit**; blijven alleen overgeslagen commits over,
+  dan de kandidaten. Eigen termen uit de terminal (`--term-new`/`--term-old`) gebruikt de app
+  ook op de knoppen en labels. Tijdens een bisect start de app geen merge, rebase, cherry-pick of
+  commit; de log toont `refs/bisect/*` mee, zodat de foute commit boven HEAD zichtbaar blijft.
+- **Automatisch:** **Run test command** draait het testcommando van de merge-wachtrij (per
+  repository, ingesteld in Worktrees) in de werkmap, per stap. De lus zit in de app, niet in
+  `git bisect run`: geen shell-quoting via git, uitvoer per stap (event `bisect:run`, elke seconde
+  bijgewerkt) en **Cancel run** stopt ook wat het commando startte (Job object). De regels zijn die
+  van `git bisect run`: exitcode 0 is good, 125 skip, 1 tot en met 127 bad. Vanaf 128 (zoals 9009
+  van cmd.exe voor een onbekend commando), na 20 minuten, of als het commando gevolgde bestanden
+  veranderde, stopt de lus zonder te markeren, met de reden. Zonder testcommando vraagt de knop
+  er eerst om (en bewaart het voor de wachtrij).
+- **Veilig:** starten en markeren weigeren met ongecommitte wijzigingen in gevolgde bestanden
+  (`local_changes`): die zouden naar elke geteste commit meeverhuizen. Niet-gevolgde bestanden
+  beschermt git zelf. Commits en refs gaan alleen als hash (`ValidHash`) of als gewone naam van
+  een branch of tag naar git (`ResolveCommit`, met `--end-of-options`); een onbekende naam geeft
+  `unknown_revision`.
+- **Stop bisect:** breekt eerst een lopende lus af en doet dan `git bisect reset`, terug naar de
+  branch of commit waar de bisect begon. Bestaat die branch niet meer, dan blijft HEAD staan
+  (`git bisect reset HEAD`); alleen wijzigingen die de terugweg zou overschrijven houden Stop
+  tegen.
 
 ## Claude Code koppelen (MCP)
 

@@ -35,7 +35,10 @@
     overflow: hidden;
   }
 
+  // Altijd in de tweede kolom: zonder graph (een gefilterde historie) ontbreekt de eerste cel, en
+  // zou het onderwerp anders in de kolom van 0px van de graph vallen.
   &__subject {
+    grid-column: 2;
     display: flex;
     align-items: center;
     gap: var(--space-1);

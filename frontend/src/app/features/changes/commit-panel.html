@@ -1,5 +1,7 @@
 <form class="commit" (submit)="commit($event)">
-  @if (blocked()) {
+  @if (bisecting()) {
+    <p class="commit__note">A bisect is checking out older commits. Stop it from the bar at the top before you commit.</p>
+  } @else if (blocked()) {
     <p class="commit__note">While this is in progress, continue from the bar at the top. Git keeps the message of the original commit.</p>
   }
 

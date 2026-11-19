@@ -9,6 +9,7 @@ import { OperationKind, OperationState, Trouble } from '../../core/wails/backend
 import { errorText } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { AskClaude } from '../assistant/ask-claude';
+import { BisectBar } from '../bisect/bisect-bar';
 import { plural } from '../../shared/format';
 
 /** Wat er bij een soort bewerking in de balk staat. */
@@ -21,11 +22,12 @@ interface Texts {
 
 /**
  * De balk boven elke weergave zolang er een merge, rebase, cherry-pick of revert loopt: wat er
- * bezig is, hoeveel conflicten er nog zijn, en doorgaan, overslaan of afbreken.
+ * bezig is, hoeveel conflicten er nog zijn, en doorgaan, overslaan of afbreken. Een bisect heeft
+ * een eigen balk (BisectBar): die stopt niet voor conflicten, maar wacht op een oordeel.
  */
 @Component({
   selector: 'app-operation-bar',
-  imports: [RouterLink, AskClaude],
+  imports: [RouterLink, AskClaude, BisectBar],
   templateUrl: './operation-bar.html',
   styleUrl: './operation-bar.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -45,6 +47,7 @@ export class OperationBar {
     { initialValue: this.router.url },
   );
 
+  protected readonly bisecting = computed(() => this.store.operation()?.kind === OperationKind.OperationBisect);
   protected readonly texts = computed(() => {
     const operation = this.store.operation();
 

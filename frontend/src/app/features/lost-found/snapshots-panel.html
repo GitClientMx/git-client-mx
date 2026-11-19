@@ -1,0 +1,165 @@
+<div class="toolbar">
+  @if (store.severalWorktrees()) {
+    <button
+      type="button"
+      class="button button--small"
+      [attr.aria-pressed]="store.onlyCurrent()"
+      title="Only snapshots of the worktree that is open in this tab"
+      (click)="toggleOnlyCurrent()"
+    >
+      Only this worktree
+    </button>
+  }
+  <button
+    type="button"
+    class="button button--small"
+    title="Save the uncommitted work now, also untracked files"
+    [disabled]="store.busy()"
+    (click)="store.take()"
+  >
+    <app-icon name="lifebuoy" [size]="14" />
+    Take snapshot
+  </button>
+  <span class="toolbar__status" aria-live="polite">
+    @if (store.loaded()) {
+      {{ store.shown().length }} {{ store.shown().length === 1 ? 'snapshot' : 'snapshots' }} · every {{ minutes }} minutes while open · kept {{ days }} days
+    } @else if (store.loading()) {
+      Loading…
+    }
+  </span>
+</div>
+
+@if (actionErrorMessage(); as message) {
+  <app-error-banner class="alert" [message]="message" [detail]="actionError()?.detail ?? ''" (dismissed)="store.dismissActionError()" />
+}
+
+@if (store.notice(); as notice) {
+  <div class="notice" role="status">
+    <p>{{ notice }}</p>
+    <button type="button" class="button button--small" (click)="store.dismissNotice()">Close</button>
+  </div>
+}
+
+<div class="master-detail" [style.--list-width.px]="listWidth()">
+  <section class="master-detail__list" aria-label="Snapshots">
+    @if (errorMessage(); as message) {
+      <div class="message message--error" role="alert">
+        <p>{{ message }}</p>
+        @if (store.error()?.detail; as detail) {
+          <p class="message__detail mono selectable">{{ detail }}</p>
+        }
+      </div>
+    } @else if (!store.loaded()) {
+      <p class="message">Loading…</p>
+    } @else if (store.shown().length === 0) {
+      <div class="message">
+        <p>No snapshots of uncommitted work in the last {{ days }} days.</p>
+        <p>
+          The app saves your uncommitted work, untracked files included, before a hard reset, discarding changes or switching, and every
+          {{ minutes }} minutes while the repository is open. So even a <span class="mono snapshot__command">reset --hard</span> or
+          <span class="mono snapshot__command">clean</span> in the terminal can be undone here.
+        </p>
+      </div>
+    } @else {
+      <ul class="pick-list">
+        @for (snapshot of store.shown(); track snapshot.hash) {
+          <li>
+            <button
+              type="button"
+              class="pick snapshot"
+              [class.pick--selected]="snapshot.hash === store.selected()?.hash"
+              [attr.aria-current]="snapshot.hash === store.selected()?.hash ? 'true' : null"
+              [attr.data-hash]="snapshot.hash"
+              (click)="store.select(snapshot)"
+            >
+              <span class="pick__title">{{ reason(snapshot) }}</span>
+              &ngsp;
+              <span class="pick__meta snapshot__meta">
+                {{ snapshot.time | date: 'd MMM, HH:mm' }} ·
+                <span class="snapshot__worktree" [class.snapshot__worktree--other]="!snapshot.current" [title]="snapshot.worktree">{{ worktree(snapshot) }}</span>
+                @if (snapshot.branch) {
+                  · {{ snapshot.branch }}
+                }
+              </span>
+              &ngsp;
+              <span class="pick__meta snapshot__files" [title]="filesTitle(snapshot)">
+                {{ snapshot.fileCount }} {{ snapshot.fileCount === 1 ? 'file' : 'files' }}: {{ files(snapshot) }}
+              </span>
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <div appSplitter class="splitter" [(size)]="listWidth" [min]="260" [max]="640" aria-label="Width of the snapshots"></div>
+
+  @if (store.selected(); as snapshot) {
+    <div class="master-detail__details details">
+      <header class="step">
+        <div class="step__text">
+          <p class="step__title">
+            <strong>{{ reason(snapshot) }}</strong>
+          </p>
+          <p class="step__meta">
+            {{ snapshot.time | date: 'EEEE d MMMM y, HH:mm' }} · <span class="selectable">{{ snapshot.worktree }}</span>
+            @if (snapshot.branch) {
+              · branch {{ snapshot.branch }}
+            }
+          </p>
+          @if (otherBase(snapshot)) {
+            <p class="step__meta">
+              Taken on another commit ({{ snapshot.base ? snapshot.base.slice(0, 7) : 'no commits yet' }}) than HEAD now: Restore puts back the
+              files as they were then.
+            </p>
+          }
+          @if (snapshot.skipped.length > 0) {
+            <p class="step__meta step__skipped">Not saved, larger than 50 MB: {{ snapshot.skipped.join(', ') }}</p>
+          }
+        </div>
+        <div class="button-row">
+          <button
+            type="button"
+            class="button button--small button--primary"
+            title="Put these files back in the working tree. Your current work is saved as a snapshot first."
+            [disabled]="busy()"
+            (click)="store.restore(snapshot)"
+          >
+            <app-icon name="reset" [size]="14" />
+            Restore
+          </button>
+        </div>
+      </header>
+
+      <div class="details__body" [style.--details-width.px]="detailsWidth()">
+        @if (store.details(); as details) {
+          <app-commit-details
+            class="details__info"
+            [details]="details"
+            [selectedFile]="store.selectedFile()"
+            (selectFile)="store.selectFile($event)"
+          />
+          <div appSplitter class="splitter" [(size)]="detailsWidth" [min]="240" [max]="640" aria-label="Width of the snapshot details"></div>
+          <app-diff-panel
+            class="details__diff"
+            storageKey="lost-found-diff-mode"
+            emptyMessage="This snapshot doesn't change any files."
+            [path]="store.selectedFile()?.path ?? null"
+            [origPath]="store.selectedFile()?.origPath ?? ''"
+            [label]="diffLabel()"
+            [diff]="store.diff()"
+            [images]="store.images()"
+            [loading]="store.diffLoading()"
+            [error]="store.diffError()"
+          />
+        } @else if (detailsErrorMessage(); as message) {
+          <p class="message message--error">{{ message }}</p>
+        } @else {
+          <p class="message">Loading…</p>
+        }
+      </div>
+    </div>
+  } @else if (store.shown().length > 0) {
+    <p class="message">Select a snapshot to see its files.</p>
+  }
+</div>

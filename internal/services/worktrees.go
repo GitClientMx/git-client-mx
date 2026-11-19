@@ -906,6 +906,11 @@ func (s *WorktreeService) removeWorkingTree(ctx context.Context, root string, wt
 	if len(status.Files) == 0 && err == nil && !ignored {
 		return toError(runner.RemoveWorktree(ctx, root, wt.Path))
 	}
+	// Snapshot-refs zijn gedeeld: ook na het weghalen is het ongecommitte werk vanuit de andere
+	// worktrees terug te zetten. De prullenbak heeft daarnaast de genegeerde bestanden.
+	if len(status.Files) > 0 {
+		s.workspace.safetySnapshot(ctx, wt.Path, SnapshotRemoveWorktree)
+	}
 
 	// Niet weggooien maar naar de prullenbak: wat de agent nog niet committe, is zo terug te halen.
 	if err := s.trash([]string{wt.Path}); err != nil {

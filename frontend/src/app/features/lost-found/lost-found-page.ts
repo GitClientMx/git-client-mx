@@ -6,7 +6,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 
 import { BranchStore } from '../../core/state/branch-store';
 import { ChangesStore } from '../../core/state/changes-store';
-import { LostFoundStore, MAX_REFLOG_ENTRIES, REFLOG_DAYS, reflogKey, reflogReason } from '../../core/state/lost-found-store';
+import { LostFoundStore, LostFoundTab, MAX_REFLOG_ENTRIES, REFLOG_DAYS, reflogKey, reflogReason } from '../../core/state/lost-found-store';
 import { OperationStore } from '../../core/state/operation-store';
 import { ReflogEntry } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
@@ -19,6 +19,13 @@ import { AskClaude } from '../assistant/ask-claude';
 import { CommitDetailsView } from '../history/commit-details';
 import { askReset } from '../history/reset-dialog';
 import { StashRetry } from '../stash/stash-retry';
+import { SnapshotsPanel } from './snapshots-panel';
+
+/** De tabs bovenaan, met hun uitleg. */
+const TABS: readonly { id: LostFoundTab; label: string; title: string }[] = [
+  { id: 'reflog', label: 'Reflog', title: 'Where HEAD and your branches pointed: commits that are on no branch anymore' },
+  { id: 'snapshots', label: 'Snapshots', title: 'Uncommitted work, untracked files included, saved before risky actions and every few minutes' },
+];
 
 /**
  * De weergave Lost & found: links de reflog van HEAD en de lokale branches (waar ze stonden,
@@ -30,10 +37,13 @@ import { StashRetry } from '../stash/stash-retry';
  * Een eigen weergave en geen paneel bij Historie: de lijst gaat over stappen (een commit kan er vaak
  * in staan, en verloren commits staan juist niet in de log van Historie), en zo blijft Historie
  * zelf rustig.
+ *
+ * Een tweede tab toont het vangnet: snapshots van ongecommit werk (SnapshotsPanel). De reflog vindt
+ * verloren commits terug, de snapshots wat nog niet gecommit was.
  */
 @Component({
   selector: 'app-lost-found-page',
-  imports: [AskClaude, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CommitDetailsView, DatePipe, DiffPanel, ErrorBanner, Icon, Splitter, StashRetry],
+  imports: [AskClaude, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CommitDetailsView, DatePipe, DiffPanel, ErrorBanner, Icon, SnapshotsPanel, Splitter, StashRetry],
   templateUrl: './lost-found-page.html',
   styleUrl: './lost-found-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,6 +57,7 @@ export class LostFoundPage {
   private readonly dialog = inject(Dialog);
   private readonly clipboard = inject(Clipboard);
 
+  protected readonly tabs = TABS;
   protected readonly days = REFLOG_DAYS;
   protected readonly maxEntries = MAX_REFLOG_ENTRIES;
   protected readonly key = reflogKey;
@@ -72,6 +83,24 @@ export class LostFoundPage {
   constructor() {
 
     this.store.activate();
+  }
+
+  /** Pijltjes, Home en End wisselen van tab, zoals in Instellingen. */
+  protected onTabKey(event: KeyboardEvent): void {
+
+    const index = TABS.findIndex((item) => item.id === this.store.tab());
+    const target = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: TABS.length - 1 }[event.key];
+
+    if (target === undefined) {
+      return;
+    }
+
+    event.preventDefault();
+
+    const next = TABS[(target + TABS.length) % TABS.length];
+
+    this.store.tab.set(next.id);
+    (event.currentTarget as HTMLElement).parentElement?.querySelector<HTMLElement>(`#lost-found-tab-${next.id}`)?.focus();
   }
 
   protected onRef(event: Event): void {

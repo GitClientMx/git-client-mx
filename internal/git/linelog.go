@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"strconv"
 	"strings"
 )
@@ -37,20 +36,11 @@ type LineCommit struct {
 	Diff   FileDiff
 }
 
-// refNamePattern zijn de tekens van een veilige refnaam: geen optie (begint niet met "-"), en
-// niets van de revisie-syntax van git (^, ~, :, @{, ..).
-var refNamePattern = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_./-]*$`)
-
 // ValidRevision zegt of s een (verkorte) hash is, of een veilige refnaam zoals "HEAD", "main" of
-// "feature/x": alleen letters, cijfers en _ . / -, en niets wat git-check-ref-format verbiedt.
+// "feature/x": een naam die safeRefName (van bisect) goedkeurt, dus geen optie en niets van de
+// revisie-syntax van git (^, ~, :, @{, ..), en ook geen deel dat met een punt begint.
 func ValidRevision(s string) bool {
-	if ValidHash(s) {
-		return true
-	}
-
-	return len(s) <= 255 && refNamePattern.MatchString(s) &&
-		!strings.Contains(s, "..") && !strings.Contains(s, "//") && !strings.Contains(s, "/.") &&
-		!strings.HasSuffix(s, "/") && !strings.HasSuffix(s, ".") && !strings.HasSuffix(s, ".lock")
+	return ValidHash(s) || (len(s) <= 255 && safeRefName(s) && !strings.Contains(s, "/."))
 }
 
 // lineLogFormat begint elke commit met RS (0x1e) en eindigt de velden met NUL; daarna volgt de

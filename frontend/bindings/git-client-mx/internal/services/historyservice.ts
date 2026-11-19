@@ -76,6 +76,17 @@ export function Commits(root: string, query: $models.HistoryQuery, offset: numbe
 }
 
 /**
+ * ContentMatches geeft de paden van de bestanden in commit hash waarvan de wijziging past bij
+ * content, zoals Log zoekt met HistoryQuery.Content en ContentRegex. Voor de details van een
+ * gevonden commit: welke bestanden de treffer hebben.
+ */
+export function ContentMatches(root: string, hash: string, content: string, regex: boolean): $CancellablePromise<string[]> {
+    return $Call.ByID(997266475, root, hash, content, regex).then(($result: any) => {
+        return $$createType5($result);
+    });
+}
+
+/**
  * LineHistory geeft de commits die precies deze regels veranderden (`git log -L`), met per commit
  * alleen dat stuk van de diff; hoogstens MaxLineCommits. Git volgt de regels over hernoemingen
  * heen. Dat kan traag zijn: breek het af door de aanroep te annuleren.
@@ -85,13 +96,14 @@ export function Commits(root: string, query: $models.HistoryQuery, offset: numbe
  */
 export function LineHistory(root: string, query: $models.LineHistoryQuery): $CancellablePromise<$models.LineHistory> {
     return $Call.ByID(345994209, root, query).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType6($result);
     });
 }
 
 /**
  * Log geeft limit commits vanaf offset. Pagina's na elkaar opvragen (offset 0, dan waar de vorige
- * ophield) is snel; een andere offset rekent de graph vanaf het begin opnieuw uit.
+ * ophield) is snel; een andere offset rekent de graph vanaf het begin opnieuw uit. Afbreken kan
+ * via ctx (in de frontend: de promise annuleren); dat stopt ook git.
  */
 export function Log(root: string, query: $models.HistoryQuery, offset: number, limit: number): $CancellablePromise<$models.LogPage> {
     return $Call.ByID(181597865, root, query, offset, limit).then(($result: any) => {
@@ -106,7 +118,7 @@ export function Log(root: string, query: $models.HistoryQuery, offset: number, l
  */
 export function Reflog(root: string): $CancellablePromise<$models.Reflog> {
     return $Call.ByID(2414097840, root).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType7($result);
     });
 }
 
@@ -116,5 +128,6 @@ const $$createType1 = $models.CommitDetails.createFrom;
 const $$createType2 = $models.FileDiff.createFrom;
 const $$createType3 = $models.ImagePair.createFrom;
 const $$createType4 = $models.LogPage.createFrom;
-const $$createType5 = $models.LineHistory.createFrom;
-const $$createType6 = $models.Reflog.createFrom;
+const $$createType5 = $Create.Array($Create.Any);
+const $$createType6 = $models.LineHistory.createFrom;
+const $$createType7 = $models.Reflog.createFrom;

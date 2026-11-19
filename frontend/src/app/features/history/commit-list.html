@@ -15,6 +15,9 @@
       @if (ci()[entry.hash]; as state) {
         <app-ci-status [state]="state" />
       }
+      @if (bisect()[entry.hash]; as mark) {
+        <app-bisect-mark [mark]="mark" />
+      }
       <app-ref-chips [refs]="entry.refs" />
       {{ entry.subject }}
     </span>

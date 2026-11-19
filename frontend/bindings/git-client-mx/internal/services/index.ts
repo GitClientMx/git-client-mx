@@ -3,6 +3,7 @@
 
 import * as AskpassService from "./askpassservice.js";
 import * as AutostartService from "./autostartservice.js";
+import * as BisectService from "./bisectservice.js";
 import * as BoundaryService from "./boundaryservice.js";
 import * as BranchService from "./branchservice.js";
 import * as ChangesService from "./changesservice.js";
@@ -18,6 +19,7 @@ import * as MergeQueue from "./mergequeue.js";
 import * as OperationService from "./operationservice.js";
 import * as RepositoryService from "./repositoryservice.js";
 import * as SSHKeyService from "./sshkeyservice.js";
+import * as SnapshotService from "./snapshotservice.js";
 import * as StashService from "./stashservice.js";
 import * as SyncService from "./syncservice.js";
 import * as SystemService from "./systemservice.js";
@@ -28,6 +30,7 @@ import * as WorktreeService from "./worktreeservice.js";
 export {
     AskpassService,
     AutostartService,
+    BisectService,
     BoundaryService,
     BranchService,
     ChangesService,
@@ -43,6 +46,7 @@ export {
     OperationService,
     RepositoryService,
     SSHKeyService,
+    SnapshotService,
     StashService,
     SyncService,
     SystemService,
@@ -57,6 +61,13 @@ export {
     AgentStatus,
     AskpassRequest,
     AutostartStatus,
+    BisectCommit,
+    BisectPhase,
+    BisectRun,
+    BisectRunEvent,
+    BisectRunStep,
+    BisectState,
+    BisectVerdict,
     Blame,
     BlameCommit,
     BlameLine,
@@ -130,6 +141,8 @@ export {
     ResetMode,
     SSHKeys,
     SmellKind,
+    Snapshot,
+    SnapshotReason,
     Stash,
     StashFile,
     Status,

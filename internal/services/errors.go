@@ -17,6 +17,8 @@ import (
 // Foutcodes. Ze zijn stabiel: de frontend vertaalt ze naar een melding voor de gebruiker.
 const (
 	CodeInvalidArgument = "invalid_argument"
+	// CodeUnknownRevision: geen commit, branch of tag met de naam die de gebruiker typte.
+	CodeUnknownRevision = "unknown_revision"
 	CodeGitNotFound     = "git_not_found"
 	CodeNotFound        = "not_found"
 	CodeNotRepository   = "not_repository"
@@ -52,6 +54,10 @@ const (
 	CodeCancelled   = "cancelled"
 	CodeInternal    = "internal"
 )
+
+// CodeInvalidRegex betekent dat git de reguliere expressie van een zoekopdracht in de historie
+// niet kon lezen (HistoryQuery.ContentRegex); Detail zegt waarom, zoals "Unmatched ( or \(".
+const CodeInvalidRegex = "invalid_regex"
 
 // Foutcodes rond logins, SSH-sleutels en identiteit.
 const (
@@ -140,6 +146,7 @@ func toError(err error) error {
 	}
 
 	var gitErr *git.Error
+	var regexErr *git.RegexError
 	switch {
 	case errors.Is(err, git.ErrGitNotFound):
 		return &Error{Code: CodeGitNotFound}
@@ -173,6 +180,8 @@ func toError(err error) error {
 		return &Error{Code: CodeNothingToStash}
 	case errors.Is(err, git.ErrStaleStash):
 		return &Error{Code: CodeStaleStash}
+	case errors.As(err, &regexErr):
+		return &Error{Code: CodeInvalidRegex, Detail: regexErr.Reason}
 	case errors.Is(err, git.ErrNoMergeBase):
 		return &Error{Code: CodeGitFailed, Detail: "the branches have no common history"}
 	case errors.Is(err, trash.ErrUnsupported):
