@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, effect, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, Terminal, TerminalExit } from '../wails/backend';
+import { Backend, PromptState, Terminal, TerminalExit, TerminalPrompt } from '../wails/backend';
 
 const HEIGHT_KEY = 'git-client-mx.terminals.height';
 const DEFAULT_HEIGHT = 320;
@@ -50,10 +50,12 @@ export class TerminalStore {
 
     const stopOutput = this.backend.onTerminalOutput((id, data) => this.receive(id, data));
     const stopExit = this.backend.onTerminalExited((exit) => this.exited(exit));
+    const stopPrompt = this.backend.onTerminalPrompt((change) => this.prompted(change));
 
     inject(DestroyRef).onDestroy(() => {
       stopOutput();
       stopExit();
+      stopPrompt();
     });
 
     effect(() => {
@@ -209,7 +211,13 @@ export class TerminalStore {
 
   private exited(exit: TerminalExit): void {
 
-    this.terminalsState.update((list) => list.map((t) => (t.id === exit.id ? { ...t, running: false, exitCode: exit.exitCode } : t)));
+    this.terminalsState.update((list) => list.map((t) => (t.id === exit.id ? { ...t, running: false, exitCode: exit.exitCode, prompt: PromptState.PromptUnknown } : t)));
+  }
+
+  /** Een hook van Claude Code meldde wat hij doet. */
+  private prompted(change: TerminalPrompt): void {
+
+    this.terminalsState.update((list) => list.map((t) => (t.id === change.id && t.running ? { ...t, prompt: change.prompt } : t)));
   }
 
   private forget(id: string): void {

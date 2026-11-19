@@ -122,6 +122,15 @@ func TestClaudeArgs(t *testing.T) {
 	if args := claudeArgs("-p hi"); !slices.Equal(args, []string{"--", "-p hi"}) {
 		t.Errorf("met opdracht = %q", args)
 	}
+
+	// Opties gaan vóór "--", anders leest Claude Code ze als deel van de opdracht.
+	settings := []string{"--settings", `C:\Users\x y\hooks\abc.json`}
+	if args := claudeArgs("", settings...); !slices.Equal(args, settings) {
+		t.Errorf("alleen opties = %q", args)
+	}
+	if args := claudeArgs("fix it", settings...); !slices.Equal(args, append(slices.Clone(settings), "--", "fix it")) {
+		t.Errorf("opties en opdracht = %q", args)
+	}
 }
 
 // npmShimText is een shim zoals npm hem maakt (cmd-shim) voor een globaal geïnstalleerde Claude Code.

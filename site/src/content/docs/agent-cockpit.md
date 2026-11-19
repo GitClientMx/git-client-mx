@@ -64,6 +64,19 @@ side by side*. When you've seen enough, **Pick this attempt…** asks you to con
 you chose in the [merge queue](../merge-queue/) and removes the other attempts. **Undo** brings their
 branches back.
 
+## Knowing when Claude Code needs you
+
+When you start Claude Code with **Start in app**, the app asks it to report what it is doing. The tab of its
+terminal then says **waiting for you** (in amber) when Claude Code asks for permission or an answer, and
+**idle** when it is done and waiting for a new task. While it is waiting for you, the app does not type
+anything into it: a stray Enter would pick the highlighted option, often *Yes*. A request from the merge
+queue then goes to the clipboard instead.
+
+This adds to your own Claude Code settings and hooks; it does not replace them. In a folder Claude Code does
+not trust yet, it first asks whether to trust it, and until then there is nothing to report. The app then
+falls back to watching the screen, as before. A Claude Code that you started yourself, in your own terminal
+or in Claude Desktop, is not followed.
+
 ## Review on the forge instead of merging here
 
 Not every team merges on one laptop. If the remote is on GitHub, GitLab, Forgejo or Gitea (Codeberg), a

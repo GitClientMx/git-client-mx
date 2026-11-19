@@ -973,6 +973,27 @@ van de app:
   `GCMX_REAL_CLAUDE=1 GCMX_REAL_CLAUDE_DIR=<map> go test ./internal/desktop -run TestClaudeCodeShowsAPaste -v`.
   Draai hem na een nieuwe versie van Claude Code, in een map die Claude Code al vertrouwt.
 
+Hooks (19 nov. 2026), uitgezocht met Claude Code 2.1.328: de app start Claude Code met
+`--settings <bestand>` (opties staan vóór `--`, de opdracht erna). Het bestand
+(`<instellingenmap>/hooks/<geheim>.json`, een geheim per terminal, weg na het stoppen) heeft vier
+hooks van `type: "http"` die naar een listener van de app gaan (`AgentHooks`, 127.0.0.1 op een poort
+die het systeem kiest, want een vaste kan gereserveerd zijn):
+`UserPromptSubmit` en `PostToolUse` betekenen *werkt*, `Stop` *klaar voor een opdracht*, en een
+`Notification` van soort `permission_prompt`, `elicitation_dialog`, `elicitation_url_dialog` of
+`agent_needs_input` betekent *wacht op de gebruiker*; `idle_prompt` is weer *klaar*.
+
+- `--settings` voegt toe aan wat de gebruiker zelf heeft; zijn eigen hooks blijven werken. Dat
+  `hooks` via `--settings` werkt, staat niet in de documentatie, maar is met 2.1.328 gecontroleerd.
+- `Stop` komt niet bij een onderbreking met Esc: de stand blijft dan op *werkt* staan tot de
+  volgende hook. `PostToolUse` zet een *wacht op toestemming* terug zodra de tool klaar is.
+- In een map die Claude Code nog niet vertrouwt, vraagt hij eerst om vertrouwen en komen er
+  geen hooks; dan is de stand onbekend en blijft de echo het vangnet. Is de stand *wacht op de
+  gebruiker*, dan dient de app niets in (geen plak, geen Enter) en gaat de opdracht naar het
+  klembord.
+- `TestClaudeCodeReportsItsHooks` in `internal/desktop` start een echte Claude Code met een
+  instellingenbestand in een map met een spatie en wacht op `UserPromptSubmit` en `Stop`. Het kost
+  één kort antwoord van het model: `GCMX_REAL_CLAUDE=1 GCMX_REAL_CLAUDE_DIR=<vertrouwde map> go test ./internal/desktop -run TestClaudeCodeReportsItsHooks -v`.
+
 Wil je dat agents hun status melden, zet dan het MCP-endpoint aan (zie hierboven) en zet in de
 `CLAUDE.md` van het project bijvoorbeeld:
 

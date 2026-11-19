@@ -99,11 +99,21 @@
     &--running {
       background: var(--color-success);
     }
+
+    &--asking {
+      background: var(--color-warning);
+    }
   }
 
   &__stopped {
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
+  }
+
+  &__asking {
+    color: var(--color-warning);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
   }
 
   &__close {

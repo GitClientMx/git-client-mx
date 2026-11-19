@@ -69,6 +69,11 @@ export const TerminalExited = "terminal:exited";
 export const TerminalOutput = "terminal:output";
 
 /**
+ * Name of the custom event "terminal:prompt".
+ */
+export const TerminalPrompt = "terminal:prompt";
+
+/**
  * Name of the custom event "worktrees:status".
  */
 export const WorktreesStatus = "worktrees:status";

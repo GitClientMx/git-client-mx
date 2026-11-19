@@ -3931,6 +3931,39 @@ export class OperationState {
 }
 
 /**
+ * PromptState is wat Claude Code in een terminal doet, voor zover de hooks het melden.
+ */
+export enum PromptState {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De standen.
+     *
+     * PromptUnknown: er kwam (nog) geen hook binnen, of Claude Code meldt ze niet.
+     */
+    PromptUnknown = "",
+
+    /**
+     * PromptWorking: Claude Code is aan het werk.
+     */
+    PromptWorking = "working",
+
+    /**
+     * PromptIdle: Claude Code is klaar met zijn beurt en wacht op een opdracht.
+     */
+    PromptIdle = "idle",
+
+    /**
+     * PromptAsking: Claude Code wacht op de gebruiker, om toestemming of een antwoord. Een opdracht
+     * die dan binnenkomt, wordt niet gelezen, en een Enter kiest de gemarkeerde optie.
+     */
+    PromptAsking = "asking",
+};
+
+/**
  * PullOutcome is wat een pull deed.
  */
 export enum PullOutcome {
@@ -6479,6 +6512,12 @@ export class Terminal {
      */
     "exitCode": number;
 
+    /**
+     * Prompt is wat Claude Code doet volgens zijn hooks (zie AgentHooks): werkt, wacht op een
+     * opdracht, of wacht op de gebruiker. Leeg als de hooks het niet melden.
+     */
+    "prompt": PromptState;
+
     /** Creates a new Terminal instance. */
     constructor($$source: Partial<Terminal> = {}) {
         if (!("id" in $$source)) {
@@ -6495,6 +6534,9 @@ export class Terminal {
         }
         if (!("exitCode" in $$source)) {
             this["exitCode"] = 0;
+        }
+        if (!("prompt" in $$source)) {
+            this["prompt"] = PromptState.$zero;
         }
 
         Object.assign(this, $$source);
@@ -6571,6 +6613,34 @@ export class TerminalOutput {
             $$parsedSource["data"] = $$createField1_0($$parsedSource["data"]);
         }
         return new TerminalOutput($$parsedSource as Partial<TerminalOutput>);
+    }
+}
+
+/**
+ * TerminalPrompt meldt de nieuwe stand van een terminal.
+ */
+export class TerminalPrompt {
+    "id": string;
+    "prompt": PromptState;
+
+    /** Creates a new TerminalPrompt instance. */
+    constructor($$source: Partial<TerminalPrompt> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("prompt" in $$source)) {
+            this["prompt"] = PromptState.$zero;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TerminalPrompt instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TerminalPrompt {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new TerminalPrompt($$parsedSource as Partial<TerminalPrompt>);
     }
 }
 

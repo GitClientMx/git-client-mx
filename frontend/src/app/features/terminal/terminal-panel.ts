@@ -2,7 +2,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { Component, computed, inject } from '@angular/core';
 
 import { TerminalStore } from '../../core/state/terminal-store';
-import { Terminal } from '../../core/wails/backend';
+import { PromptState, Terminal } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
@@ -23,6 +23,7 @@ import { TerminalView } from './terminal-view';
 export class TerminalPanel {
 
   protected readonly store = inject(TerminalStore);
+  protected readonly prompts = PromptState;
   private readonly dialog = inject(Dialog);
 
   protected readonly errorMessage = computed(() => {

@@ -1,0 +1,248 @@
+package services
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Hooks van Claude Code (roadmap 22): de app start Claude Code in een terminal met een eigen
+// instellingenbestand (`claude --settings <bestand>`), met hooks die de app zelf aanroepen. Zo weet
+// de app wanneer Claude Code aan zijn prompt staat (Stop), werkt (UserPromptSubmit, PostToolUse) of
+// op de gebruiker wacht (Notification: een toestemming of een vraag), in plaats van dat te raden
+// uit de echo van geplakte tekst.
+//
+// Hoe: `type: "http"`-hooks, die Claude Code POST naar een listener van de app op 127.0.0.1. Elke
+// terminal heeft een eigen geheim in het pad; wie het geheim niet kent, kan niets melden. Het
+// bestand staat in de map van de app en gaat weg als de terminal stopt. De gebruiker zijn eigen
+// instellingen en hooks blijven gelden: `--settings` voegt toe.
+
+// PromptState is wat Claude Code in een terminal doet, voor zover de hooks het melden.
+type PromptState string
+
+// De standen.
+const (
+	// PromptUnknown: er kwam (nog) geen hook binnen, of Claude Code meldt ze niet.
+	PromptUnknown PromptState = ""
+	// PromptWorking: Claude Code is aan het werk.
+	PromptWorking PromptState = "working"
+	// PromptIdle: Claude Code is klaar met zijn beurt en wacht op een opdracht.
+	PromptIdle PromptState = "idle"
+	// PromptAsking: Claude Code wacht op de gebruiker, om toestemming of een antwoord. Een opdracht
+	// die dan binnenkomt, wordt niet gelezen, en een Enter kiest de gemarkeerde optie.
+	PromptAsking PromptState = "asking"
+)
+
+// hookEvents zijn de hooks die de app vraagt, met de stand die ze betekenen. Een Notification
+// beslist zelf, aan de hand van zijn soort (zie stateOf).
+var hookEvents = []string{"UserPromptSubmit", "PostToolUse", "Stop", "Notification"}
+
+// maxHookBody is hoe groot een melding van een hook mag zijn: ruim de velden die de app leest.
+const maxHookBody = 1 << 20
+
+// hookTarget is de terminal waar een geheim bij hoort.
+type hookTarget struct {
+	terminal string
+	file     string
+}
+
+// AgentHooks ontvangt de hooks van Claude Code in de terminals van de app. De listener start bij
+// de eerste terminal.
+type AgentHooks struct {
+	dir      string
+	onPrompt func(terminal string, state PromptState)
+
+	mu       sync.Mutex
+	listener net.Listener
+	server   *http.Server
+	targets  map[string]hookTarget
+}
+
+// NewAgentHooks maakt een AgentHooks. dir is waar de instellingenbestanden komen; onPrompt hoort
+// bij elke melding de stand van de terminal te zetten.
+func NewAgentHooks(dir string, onPrompt func(terminal string, state PromptState)) *AgentHooks {
+	return &AgentHooks{dir: dir, onPrompt: onPrompt, targets: map[string]hookTarget{}}
+}
+
+// Prepare schrijft het instellingenbestand voor de terminal met dit id en geeft het pad. Een fout
+// betekent: start Claude Code zonder; de app valt dan terug op de echo.
+func (h *AgentHooks) Prepare(terminal string) (string, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	if err := h.listenLocked(); err != nil {
+		return "", err
+	}
+
+	var raw [16]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return "", err
+	}
+	secret := hex.EncodeToString(raw[:])
+
+	if err := os.MkdirAll(h.dir, 0o700); err != nil {
+		return "", err
+	}
+	file := filepath.Join(h.dir, secret+".json")
+	if err := os.WriteFile(file, h.settings(secret), 0o600); err != nil {
+		return "", err
+	}
+	h.targets[secret] = hookTarget{terminal: terminal, file: file}
+
+	return file, nil
+}
+
+// Release vergeet de terminal: zijn geheim werkt niet meer en het bestand gaat weg.
+func (h *AgentHooks) Release(terminal string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	for secret, target := range h.targets {
+		if target.terminal == terminal {
+			_ = os.Remove(target.file) //nolint:errcheck // Een bestand dat er niet meer is, is ook goed.
+			delete(h.targets, secret)
+		}
+	}
+}
+
+// Close stopt de listener en ruimt alle bestanden op.
+func (h *AgentHooks) Close() {
+	h.mu.Lock()
+	server := h.server
+	for secret, target := range h.targets {
+		_ = os.Remove(target.file) //nolint:errcheck // Zie Release.
+		delete(h.targets, secret)
+	}
+	h.server, h.listener = nil, nil
+	h.mu.Unlock()
+
+	if server != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		_ = server.Shutdown(ctx) //nolint:errcheck // De app sluit af.
+	}
+}
+
+// listenLocked start de listener als hij er nog niet is. Onder h.mu.
+func (h *AgentHooks) listenLocked() error {
+	if h.listener != nil {
+		return nil
+	}
+
+	// Bestanden van een vorig proces dat niet netjes stopte: hun geheimen werken toch niet meer.
+	if old, err := filepath.Glob(filepath.Join(h.dir, "*.json")); err == nil {
+		for _, file := range old {
+			_ = os.Remove(file) //nolint:errcheck // Opruimen is een gunst.
+		}
+	}
+
+	// Poort 0: het systeem kiest. Een vaste poort kan bezet of gereserveerd zijn (Windows houdt
+	// bereiken vrij voor Hyper-V).
+	var config net.ListenConfig
+	listener, err := config.Listen(context.Background(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		return err
+	}
+
+	server := &http.Server{
+		Handler:           http.HandlerFunc(h.serve),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+	}
+	h.listener, h.server = listener, server
+	go func() { _ = server.Serve(listener) }() //nolint:errcheck // Serve geeft een fout bij Shutdown.
+
+	return nil
+}
+
+// settings is het instellingenbestand voor Claude Code: per hook een http-aanroep naar de app.
+func (h *AgentHooks) settings(secret string) []byte {
+	hooks := map[string]any{}
+	for _, event := range hookEvents {
+		hooks[event] = []any{map[string]any{"hooks": []any{map[string]any{
+			"type":    "http",
+			"url":     fmt.Sprintf("http://%s/hook/%s/%s", h.listener.Addr(), secret, event),
+			"timeout": 5,
+		}}}}
+	}
+	data, _ := json.Marshal(map[string]any{"hooks": hooks}) //nolint:errcheck // Alleen strings en getallen.
+
+	return data
+}
+
+// serve neemt een hook aan: /hook/<geheim>/<gebeurtenis>, met de JSON van Claude Code als body.
+func (h *AgentHooks) serve(w http.ResponseWriter, r *http.Request) {
+	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
+	if r.Method != http.MethodPost || len(parts) != 3 || parts[0] != "hook" {
+		http.NotFound(w, r)
+
+		return
+	}
+
+	h.mu.Lock()
+	target, ok := h.targets[parts[1]]
+	h.mu.Unlock()
+	if !ok {
+		http.NotFound(w, r)
+
+		return
+	}
+
+	var body struct {
+		NotificationType string `json:"notification_type"`
+	}
+	data, err := io.ReadAll(io.LimitReader(r.Body, maxHookBody))
+	if err == nil {
+		_ = json.Unmarshal(data, &body) //nolint:errcheck // Zonder velden telt alleen de gebeurtenis.
+	}
+
+	if state, known := stateOf(parts[2], body.NotificationType); known && h.onPrompt != nil {
+		h.onPrompt(target.terminal, state)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write([]byte("{}")) //nolint:errcheck // Claude Code leest het antwoord niet.
+}
+
+// stateOf is de stand die een hook betekent; known is onwaar voor wat de app niet volgt.
+func stateOf(event, notification string) (state PromptState, known bool) {
+	switch event {
+	case "UserPromptSubmit", "PostToolUse":
+		return PromptWorking, true
+	case "Stop":
+		return PromptIdle, true
+	case "Notification":
+		switch notification {
+		case "permission_prompt", "elicitation_dialog", "elicitation_url_dialog", "agent_needs_input":
+			return PromptAsking, true
+		case "idle_prompt":
+			return PromptIdle, true
+		}
+	}
+
+	return PromptUnknown, false
+}
+
+// PrepareOrNone is Prepare voor een AgentHooks die nil mag zijn: zonder hooks, of als het niet lukt,
+// is het pad leeg en start Claude Code zonder; de app valt dan terug op de echo.
+func (h *AgentHooks) PrepareOrNone(terminal string) string {
+	if h == nil {
+		return ""
+	}
+	file, err := h.Prepare(terminal)
+	if err != nil {
+		return ""
+	}
+
+	return file
+}

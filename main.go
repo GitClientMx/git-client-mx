@@ -60,6 +60,7 @@ func init() {
 	application.RegisterEvent[string](services.EventWorktreeStatus)
 	application.RegisterEvent[services.TerminalOutput](services.EventTerminalOutput)
 	application.RegisterEvent[services.TerminalExit](services.EventTerminalExited)
+	application.RegisterEvent[services.TerminalPrompt](services.EventTerminalPrompt)
 	application.RegisterEvent[string](services.EventMergeQueue)
 	application.RegisterEvent[services.BisectRunEvent](services.EventBisectRun)
 }
@@ -97,8 +98,8 @@ func (terminal) OpenDesktop(dir string) error {
 }
 
 // startPseudoConsole start Claude Code voor het terminalpaneel van de app (services.PTYStarter).
-func startPseudoConsole(dir, task string, cols, rows int) (services.PTY, error) {
-	console, err := desktop.StartClaudeInPseudoConsole(dir, task, cols, rows)
+func startPseudoConsole(dir, task, settings string, cols, rows int) (services.PTY, error) {
+	console, err := desktop.StartClaudeInPseudoConsole(dir, task, settings, cols, rows)
 	if err != nil {
 		return nil, claudeError(err)
 	}
@@ -171,6 +172,11 @@ func main() {
 
 	// De terminals onderin het venster, met een Claude Code die de app zelf draait.
 	terminals := services.NewTerminalService(pseudoConsoles, notifier)
+	if !serverMode {
+		// Claude Code meldt met hooks wat hij doet (aan zijn prompt, aan het werk, wachtend op de
+		// gebruiker): beter dan raden uit wat er op het scherm verschijnt.
+		defer services.EnableAgentHooks(terminals, filepath.Join(filepath.Dir(settingsPath), "hooks"))()
+	}
 	worktrees := services.NewWorktreeService(workspace, trash.Move, launcher, terminals, statuses)
 	// De groepen pogingen van Best-of-N staan in de instellingen, per repository.
 	services.KeepGroupsIn(worktrees, store)

@@ -1,0 +1,88 @@
+import { Component, input } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { TerminalStore } from '../../core/state/terminal-store';
+import { PromptState, Terminal } from '../../core/wails/backend';
+import { createFakeBackend, FakeBackend, provideFakeBackend, terminal } from '../../testing/fake-backend';
+import { TerminalPanel } from './terminal-panel';
+import { TerminalView } from './terminal-view';
+
+/** xterm.js tekent niet in jsdom; de tabs hebben de view niet nodig. */
+@Component({ selector: 'app-terminal-view', template: '' })
+class StubView {
+
+  readonly terminal = input<Terminal | null>(null);
+  readonly visible = input(false);
+}
+
+describe('TerminalPanel', () => {
+  let backend: FakeBackend;
+
+  beforeEach(() => {
+    localStorage.clear();
+    backend = createFakeBackend();
+    TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
+    TestBed.overrideComponent(TerminalPanel, { remove: { imports: [TerminalView] }, add: { imports: [StubView] } });
+  });
+
+  function render(): HTMLElement {
+
+    const fixture = TestBed.createComponent(TerminalPanel);
+
+    fixture.autoDetectChanges();
+
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  /** De tekst van het tabblad: de naam en wat erachter staat, gescheiden door een spatie. */
+  const tab = (root: HTMLElement): string =>
+    [...root.querySelectorAll('.tab__select > span:not(.tab__state)')].map((element) => element.textContent?.trim() ?? '').join(' ');
+
+  it('toont wat Claude Code doet volgens zijn hooks: wachtend op de gebruiker, of klaar voor een opdracht', async () => {
+    const store = TestBed.inject(TerminalStore);
+
+    store.add(terminal());
+
+    const root = render();
+
+    // Zonder hooks, of aan het werk: alleen de naam.
+    expect(tab(root)).toBe('one');
+
+    backend.emitTerminalPrompt({ id: 'terminal-1', prompt: PromptState.PromptAsking });
+    await vi.waitFor(() => expect(tab(root)).toBe('one waiting for you'));
+    expect(root.querySelector('.tab__state--asking')).not.toBeNull();
+
+    backend.emitTerminalPrompt({ id: 'terminal-1', prompt: PromptState.PromptIdle });
+    await vi.waitFor(() => expect(tab(root)).toBe('one idle'));
+    expect(root.querySelector('.tab__state--asking')).toBeNull();
+
+    backend.emitTerminalPrompt({ id: 'terminal-1', prompt: PromptState.PromptWorking });
+    await vi.waitFor(() => expect(tab(root)).toBe('one'));
+  });
+
+  it('toont na het stoppen alleen dat Claude Code stopte, en negeert latere meldingen', async () => {
+    const store = TestBed.inject(TerminalStore);
+
+    store.add(terminal({ prompt: PromptState.PromptAsking }));
+
+    const root = render();
+
+    expect(tab(root)).toBe('one waiting for you');
+
+    backend.emitTerminalExited({ id: 'terminal-1', exitCode: 0 });
+    await vi.waitFor(() => expect(tab(root)).toBe('one stopped'));
+
+    backend.emitTerminalPrompt({ id: 'terminal-1', prompt: PromptState.PromptAsking });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(tab(root)).toBe('one stopped');
+  });
+
+  it('negeert een melding voor een terminal die er niet is', () => {
+    const store = TestBed.inject(TerminalStore);
+
+    store.add(terminal());
+    backend.emitTerminalPrompt({ id: 'terminal-9', prompt: PromptState.PromptAsking });
+
+    expect(store.terminals().map((t) => t.prompt)).toEqual([PromptState.PromptUnknown]);
+  });
+});

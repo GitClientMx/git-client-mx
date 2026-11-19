@@ -14,6 +14,10 @@ import (
 // TerminalOutput.
 const EventTerminalOutput = "terminal:output"
 
+// EventTerminalPrompt meldt dat een hook van Claude Code de stand van een terminal veranderde
+// (PromptState); de data is een TerminalPrompt.
+const EventTerminalPrompt = "terminal:prompt"
+
 // EventTerminalExited meldt dat het programma in een terminal in de app stopte; de data is een
 // TerminalExit. Het komt na de laatste uitvoer.
 const EventTerminalExited = "terminal:exited"
@@ -38,6 +42,15 @@ type Terminal struct {
 	Running bool   `json:"running"`
 	// ExitCode is de exitcode van Claude Code, als Running onwaar is; -1 als die onbekend is.
 	ExitCode int `json:"exitCode"`
+	// Prompt is wat Claude Code doet volgens zijn hooks (zie AgentHooks): werkt, wacht op een
+	// opdracht, of wacht op de gebruiker. Leeg als de hooks het niet melden.
+	Prompt PromptState `json:"prompt"`
+}
+
+// TerminalPrompt meldt de nieuwe stand van een terminal.
+type TerminalPrompt struct {
+	ID     string      `json:"id"`
+	Prompt PromptState `json:"prompt"`
 }
 
 // TerminalOutput is wat het programma in een terminal schreef.
@@ -73,7 +86,8 @@ type PTY interface {
 
 // PTYStarter start Claude Code in dir, in een pseudoconsole van cols bij rows, met task als eerste
 // prompt (leeg: zonder). De opdracht gaat als los argument naar Claude Code, nooit via een shell.
-type PTYStarter func(dir, task string, cols, rows int) (PTY, error)
+// settings is een instellingenbestand voor `claude --settings` (zie AgentHooks); leeg zonder.
+type PTYStarter func(dir, task, settings string, cols, rows int) (PTY, error)
 
 // TerminalService houdt de terminals in de app bij: elk een Claude Code in een pseudoconsole.
 // De uitvoer gaat als EventTerminalOutput naar de frontend, die hem met xterm.js toont; wat de
@@ -87,6 +101,8 @@ type TerminalService struct {
 	notifier Notifier
 	// echoTimeout: zie defaultEchoTimeout.
 	echoTimeout time.Duration
+	// hooks laat Claude Code melden wat hij doet; nil zonder (dan blijft het bij de echo).
+	hooks *AgentHooks
 
 	mu        sync.Mutex
 	terminals []*terminal
@@ -107,6 +123,36 @@ type terminal struct {
 	submitting sync.Mutex
 	// exited gaat dicht als het programma stopte en zijn laatste uitvoer verstuurd is.
 	exited chan struct{}
+}
+
+// EnableAgentHooks zet de hooks van Claude Code aan voor de terminals van terminals: elke die daarna
+// start, meldt zijn stand. dir is de map voor de instellingenbestanden. Het is een functie en geen
+// methode: een methode van de service zou ook een binding voor de frontend zijn, en de frontend
+// hoort de stand niet te kunnen zetten. Zonder hooks is er alleen de echo van geplakte tekst om op
+// te vertrouwen.
+func EnableAgentHooks(terminals *TerminalService, dir string) (stop func()) {
+	hooks := NewAgentHooks(dir, terminals.setPrompt)
+
+	terminals.mu.Lock()
+	terminals.hooks = hooks
+	terminals.mu.Unlock()
+
+	return hooks.Close
+}
+
+// setPrompt zet de stand van de terminal id, en meldt het als hij veranderde.
+func (s *TerminalService) setPrompt(id string, state PromptState) {
+	s.mu.Lock()
+	t := s.find(id)
+	changed := t != nil && t.info.Running && t.info.Prompt != state
+	if changed {
+		t.info.Prompt = state
+	}
+	s.mu.Unlock()
+
+	if changed {
+		s.notifier.Emit(EventTerminalPrompt, TerminalPrompt{ID: id, Prompt: state})
+	}
 }
 
 // NewTerminalService maakt een TerminalService. start is nil waar de app geen pseudoconsole kan
@@ -199,15 +245,26 @@ func (s *TerminalService) startClaude(dir, title, task string) (Terminal, Launch
 		return Terminal{}, LaunchedAgent{}, &Error{Code: CodeUnsupported, Detail: "terminals are only possible in the desktop app"}
 	}
 
-	pty, err := s.start(dir, task, defaultTerminalCols, defaultTerminalRows)
+	s.mu.Lock()
+	s.next++
+	id := fmt.Sprintf("terminal-%d", s.next)
+	hooks := s.hooks
+	s.mu.Unlock()
+
+	// Het instellingenbestand met de hooks hoort bij dit id; lukt het niet, dan start Claude Code
+	// zonder en blijft de echo het vangnet.
+	pty, err := s.start(dir, task, hooks.PrepareOrNone(id), defaultTerminalCols, defaultTerminalRows)
 	if err != nil {
+		if hooks != nil {
+			hooks.Release(id)
+		}
+
 		return Terminal{}, LaunchedAgent{}, err
 	}
 
 	s.mu.Lock()
-	s.next++
 	t := &terminal{
-		info:   Terminal{ID: fmt.Sprintf("terminal-%d", s.next), Title: title, Path: dir, Running: true},
+		info:   Terminal{ID: id, Title: title, Path: dir, Running: true},
 		pty:    pty,
 		exited: make(chan struct{}),
 	}
@@ -254,7 +311,13 @@ func (s *TerminalService) wait(t *terminal, pumped <-chan struct{}) {
 	s.mu.Lock()
 	t.info.Running = false
 	t.info.ExitCode = code
+	t.info.Prompt = PromptUnknown
+	hooks := s.hooks
 	s.mu.Unlock()
+
+	if hooks != nil {
+		hooks.Release(t.info.ID)
+	}
 
 	s.notifier.Emit(EventTerminalExited, TerminalExit{ID: t.info.ID, ExitCode: code})
 	close(t.exited)
@@ -365,7 +428,9 @@ func (s *TerminalService) submit(dir, text, echo string) (Terminal, bool) {
 	info, paste := t.info, t.paste
 	s.mu.Unlock()
 
-	if !paste || !t.submitting.TryLock() {
+	// Wacht Claude Code op de gebruiker (volgens zijn hooks), dan leest hij de plak niet en kiest
+	// een Enter de gemarkeerde optie: dan doet de app niets en blijft het bij het klembord.
+	if info.Prompt == PromptAsking || !paste || !t.submitting.TryLock() {
 		return info, false
 	}
 	defer t.submitting.Unlock()
@@ -382,6 +447,11 @@ func (s *TerminalService) submit(dir, text, echo string) (Terminal, bool) {
 	}
 	if _, err := t.pty.Write([]byte("\r")); err != nil {
 		return info, false
+	}
+	// Claude Code gaat aan het werk; de volgende hook (Stop) zegt wanneer hij klaar is. Zonder hooks
+	// weet de app het niet, en zegt hij ook nu niets.
+	if info.Prompt != PromptUnknown {
+		s.setPrompt(info.ID, PromptWorking)
 	}
 
 	return info, true

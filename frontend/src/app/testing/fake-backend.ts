@@ -36,6 +36,7 @@ import {
   Operation,
   OperationKind,
   OperationState,
+  PromptState,
   PullOutcome,
   QueueItem,
   QueueState,
@@ -50,6 +51,7 @@ import {
   SyncProgress,
   Terminal,
   TerminalExit,
+  TerminalPrompt,
   UpdateRelease,
   UpdateStatus,
   WorktreeGroup,
@@ -88,6 +90,8 @@ export type FakeBackend = Mocked & {
   emitTerminalOutput(id: string, text: string): void;
   /** Doet alsof Claude Code in een terminal in de app stopt. */
   emitTerminalExited(exit: TerminalExit): void;
+  /** Doet alsof een hook van Claude Code de stand van een terminal veranderde. */
+  emitTerminalPrompt(change: TerminalPrompt): void;
   /** Doet alsof de merge-wachtrij van de repository met deze hoofdwerkmap veranderde. */
   emitMergeQueue(main: string): void;
   /** Doet alsof de automatische bisect van een repository voortgang meldt. */
@@ -160,7 +164,7 @@ export function mergeQueueList(items: QueueItem[] = [], testCommand = '', autoFe
 /** Een terminal in de app met een lopende Claude Code. */
 export function terminal(overrides: Partial<Terminal> = {}): Terminal {
 
-  return { id: 'terminal-1', title: 'one', path: `${REPOSITORY.root}\\.claude\\worktrees\\one`, running: true, exitCode: 0, ...overrides };
+  return { id: 'terminal-1', title: 'one', path: `${REPOSITORY.root}\\.claude\\worktrees\\one`, running: true, exitCode: 0, prompt: PromptState.PromptUnknown, ...overrides };
 }
 
 /** Een operatie die direct afloopt met `value`, of afwijst met `error`. */
@@ -574,6 +578,7 @@ export function createFakeBackend(): FakeBackend {
   const worktreeListeners = new Set<(path: string) => void>();
   const outputListeners = new Set<(id: string, data: Uint8Array) => void>();
   const exitListeners = new Set<(exit: TerminalExit) => void>();
+  const promptListeners = new Set<(change: TerminalPrompt) => void>();
   const queueListeners = new Set<(main: string) => void>();
   const bisectListeners = new Set<(root: string, run: BisectRun) => void>();
 
@@ -645,6 +650,15 @@ export function createFakeBackend(): FakeBackend {
 
       return () => exitListeners.delete(handler);
     }),
+    onTerminalPrompt: vi.fn<Backend['onTerminalPrompt']>((handler) => {
+      promptListeners.add(handler);
+
+      return () => promptListeners.delete(handler);
+    }),
+    emitTerminalPrompt(change: TerminalPrompt): void {
+
+      promptListeners.forEach((listener) => listener(change));
+    },
     emitTerminalOutput(id: string, text: string): void {
 
       const data = new TextEncoder().encode(text);

@@ -2,8 +2,12 @@ package desktop
 
 import (
 	"bytes"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -96,4 +100,60 @@ func TestClaudeCodeShowsAPaste(t *testing.T) {
 
 	// Geen Enter: Ctrl+C maakt de invoer leeg, en stopt Claude Code niet.
 	_, _ = console.Write([]byte("\x03")) //nolint:errcheck // De Kill hierboven ruimt toch op.
+}
+
+// TestClaudeCodeReportsItsHooks controleert met een echte Claude Code in een pseudoconsole dat
+// `claude --settings <bestand>` (zoals de app het start) de hooks aanroept: Stop na een beurt van
+// het model. Dat kost één kort antwoord van het model, dus alleen met GCMX_REAL_CLAUDE=1. Het
+// instellingenbestand staat in een map met een spatie, voor de aanhalingstekens in de opdrachtregel.
+func TestClaudeCodeReportsItsHooks(t *testing.T) {
+	if os.Getenv(realClaude) == "" {
+		t.Skip("zet " + realClaude + "=1 om het met een echte Claude Code te controleren")
+	}
+	if _, err := exec.LookPath("claude"); err != nil {
+		t.Skip("Claude Code staat niet op het PATH")
+	}
+	dir := os.Getenv("GCMX_REAL_CLAUDE_DIR")
+	if dir == "" {
+		dir, _ = os.Getwd() //nolint:errcheck // Zonder werkmap start Claude Code in die van de app.
+	}
+
+	events := make(chan string, 16)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		events <- r.URL.Path
+		_, _ = w.Write([]byte("{}")) //nolint:errcheck // Een test.
+	}))
+	t.Cleanup(server.Close)
+
+	settings := filepath.Join(t.TempDir(), "with space", "hooks.json")
+	if err := os.MkdirAll(filepath.Dir(settings), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	hook := func(event string) string {
+		return `"` + event + `":[{"hooks":[{"type":"http","url":"` + server.URL + `/hook/` + event + `","timeout":5}]}]`
+	}
+	if err := os.WriteFile(settings, []byte(`{"hooks":{`+hook("UserPromptSubmit")+","+hook("Stop")+`}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	console, err := StartClaudeInPseudoConsole(dir, "Reply with the single word OK", settings, 120, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = console.Kill() //nolint:errcheck // Opruimen.
+		console.Close()
+	})
+	go func() { _, _ = io.Copy(io.Discard, console) }() //nolint:errcheck // De uitvoer leegmaken, anders loopt de pipe vol.
+
+	for _, want := range []string{"/hook/UserPromptSubmit", "/hook/Stop"} {
+		select {
+		case got := <-events:
+			if got != want {
+				t.Fatalf("hook %q, verwacht %q", got, want)
+			}
+		case <-time.After(90 * time.Second):
+			t.Fatalf("Claude Code meldde %s niet", want)
+		}
+	}
 }

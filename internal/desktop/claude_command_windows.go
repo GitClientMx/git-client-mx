@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -16,24 +17,30 @@ import (
 // "--" gaat ervoor: dan leest Claude Code een opdracht die met "-" begint niet als optie, zoals
 // "--dangerously-skip-permissions". De opdracht is één los argument; windows.ComposeCommandLine
 // zet er aanhalingstekens omheen die alleen het programma zelf leest, geen shell.
-func claudeArgs(task string) []string {
-	if task == "" {
+//
+// options zijn opties voor Claude Code (zoals "--settings", bestand); ze staan vóór "--".
+func claudeArgs(task string, options ...string) []string {
+	args := slices.Clone(options)
+	if task != "" {
+		args = append(args, "--", task)
+	}
+	if len(args) == 0 {
 		return nil
 	}
 
-	return []string{"--", task}
+	return args
 }
 
 // claudeCommand is het programma en de argumenten waarmee de app Claude Code start, met task als
 // eerste prompt (leeg: zonder). Is Claude Code niet te vinden, dan wikkelt de fout
 // exec.ErrNotFound in.
-func claudeCommand(task string) (string, []string, error) {
+func claudeCommand(task string, options ...string) (string, []string, error) {
 	claude, err := exec.LookPath("claude")
 	if err != nil {
 		return "", nil, err
 	}
 
-	return resolveClaude(claude, task)
+	return resolveClaude(claude, task, options...)
 }
 
 // resolveClaude maakt van het gevonden claude het programma en de argumenten, zonder shell.
@@ -46,8 +53,8 @@ func claudeCommand(task string) (string, []string, error) {
 //
 // Zonder opdracht start ook een batchbestand zoals voorheen: dan staat er niets van de gebruiker
 // op de commandoregel.
-func resolveClaude(claude, task string) (string, []string, error) {
-	args := claudeArgs(task)
+func resolveClaude(claude, task string, options ...string) (string, []string, error) {
+	args := claudeArgs(task, options...)
 	if len(args) == 0 || isProgram(claude) {
 		return claude, args, nil
 	}

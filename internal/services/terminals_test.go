@@ -23,7 +23,7 @@ type fakeConsoles struct {
 	err     error
 }
 
-func (f *fakeConsoles) start(dir, task string, cols, rows int) (PTY, error) {
+func (f *fakeConsoles) start(dir, task, settings string, cols, rows int) (PTY, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
@@ -31,13 +31,14 @@ func (f *fakeConsoles) start(dir, task string, cols, rows int) (PTY, error) {
 		return nil, f.err
 	}
 	console := &fakeConsole{
-		pid:    2001 + len(f.started),
-		dir:    dir,
-		task:   task,
-		size:   [2]int{cols, rows},
-		output: make(chan []byte, 16),
-		exit:   make(chan int, 1),
-		closed: make(chan struct{}),
+		pid:      2001 + len(f.started),
+		dir:      dir,
+		task:     task,
+		settings: settings,
+		size:     [2]int{cols, rows},
+		output:   make(chan []byte, 16),
+		exit:     make(chan int, 1),
+		closed:   make(chan struct{}),
 	}
 	f.started = append(f.started, console)
 	f.launcher.mu.Lock()
@@ -70,11 +71,13 @@ type fakeConsole struct {
 	pid int
 	dir string
 	// task is de opdracht waarmee Claude Code startte; leeg zonder.
-	task    string
-	output  chan []byte
-	exit    chan int
-	closed  chan struct{}
-	stopped func()
+	task string
+	// settings is het instellingenbestand met hooks waarmee Claude Code startte; leeg zonder.
+	settings string
+	output   chan []byte
+	exit     chan int
+	closed   chan struct{}
+	stopped  func()
 
 	mu    sync.Mutex
 	input []byte

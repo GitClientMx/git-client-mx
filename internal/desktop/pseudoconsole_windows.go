@@ -35,8 +35,16 @@ type PseudoConsole struct {
 // met task als eerste prompt (leeg: zonder). Is Claude Code niet te vinden, dan wikkelt de fout
 // exec.ErrNotFound in. Net als bij OpenTerminal gaat de opdracht als los argument mee, nooit via
 // een shell.
-func StartClaudeInPseudoConsole(dir, task string, cols, rows int) (*PseudoConsole, error) {
-	claude, args, err := claudeCommand(task)
+//
+// settings is een instellingenbestand voor `claude --settings` (leeg: zonder), voor de hooks
+// waarmee de app weet wat Claude Code doet.
+func StartClaudeInPseudoConsole(dir, task, settings string, cols, rows int) (*PseudoConsole, error) {
+	var options []string
+	if settings != "" {
+		options = []string{"--settings", settings}
+	}
+
+	claude, args, err := claudeCommand(task, options...)
 	if err != nil {
 		return nil, err
 	}

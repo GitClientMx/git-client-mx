@@ -11,10 +11,19 @@
           [title]="terminal.path"
           (click)="store.select(terminal.id)"
         >
-          <span class="tab__state" [class.tab__state--running]="terminal.running" aria-hidden="true"></span>
+          <span
+            class="tab__state"
+            [class.tab__state--running]="terminal.running"
+            [class.tab__state--asking]="terminal.running && terminal.prompt === prompts.PromptAsking"
+            aria-hidden="true"
+          ></span>
           <span class="tab__title">{{ terminal.title }}</span>
           @if (!terminal.running) {
             <span class="tab__stopped">stopped</span>
+          } @else if (terminal.prompt === prompts.PromptAsking) {
+            <span class="tab__asking" title="Claude Code is waiting for your answer or permission">waiting for you</span>
+          } @else if (terminal.prompt === prompts.PromptIdle) {
+            <span class="tab__stopped" title="Claude Code finished and is waiting for a new task">idle</span>
           }
         </button>
         <button

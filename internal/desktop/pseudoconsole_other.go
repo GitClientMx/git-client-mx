@@ -13,7 +13,7 @@ import (
 type PseudoConsole struct{}
 
 // StartClaudeInPseudoConsole kan alleen op Windows.
-func StartClaudeInPseudoConsole(string, string, int, int) (*PseudoConsole, error) {
+func StartClaudeInPseudoConsole(string, string, string, int, int) (*PseudoConsole, error) {
 	return nil, fmt.Errorf("starting Claude Code in the app: %w", errors.ErrUnsupported)
 }
 

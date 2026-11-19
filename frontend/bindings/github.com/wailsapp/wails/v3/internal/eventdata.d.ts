@@ -30,6 +30,7 @@ declare module "@wailsio/runtime" {
             "sync:progress": services$0.SyncProgress;
             "terminal:exited": services$0.TerminalExit;
             "terminal:output": services$0.TerminalOutput;
+            "terminal:prompt": services$0.TerminalPrompt;
             "worktrees:status": string;
         }
     }

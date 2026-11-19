@@ -345,9 +345,16 @@ agent sinds de vorige keer weer done meldde of de gebruiker hem opnieuw in de ri
 (geen terminal, of Claude Code vroeg iets) telt niet. **Retry** zet de teller op 0. De opdracht
 bevat alleen de test en het conflict, nooit de smells of de review (`autoFeedbackPrompt`).
 
-Nog open: preciezer weten of Claude Code aan zijn prompt staat, kan met hooks die de app meegeeft
-bij *Start in app* (`Stop`, `Notification`); de echo is nu het vangnet. Een agent die buiten de app
-draait, krijgt niets vanzelf (alleen `get_queue_feedback`).
+Hooks (19 nov. 2026): *Start in app* geeft Claude Code `--settings <bestand>` mee met hooks van
+`type: "http"` (`UserPromptSubmit`, `PostToolUse`, `Stop`, `Notification`) naar een listener van de app
+(`internal/services/agent_hooks.go`). `Terminal.prompt` is dan `working`, `idle` of `asking`, het
+tabblad toont *waiting for you* of *idle*, en `submit` dient niets in als Claude Code op de gebruiker
+wacht. De echo blijft het vangnet: zonder hooks (een map die Claude Code niet vertrouwt, een bestand
+dat niet te schrijven was) werkt alles als voorheen. Zie ONTWIKKELEN.md voor wat is uitgezocht.
+
+Nog open: een agent die buiten de app draait (een eigen terminal, Claude Desktop), krijgt niets
+vanzelf (alleen `get_queue_feedback`): de app start hem niet en kan hem dus geen hooks meegeven.
+Na een onderbreking met Esc blijft de stand op *werkt* staan tot de volgende hook.
 
 ### 23. Best-of-N: één taak, meerdere agents
 

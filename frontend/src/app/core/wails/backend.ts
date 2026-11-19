@@ -12,6 +12,7 @@ import {
   SyncProgress as SyncProgressEvent,
   TerminalExited,
   TerminalOutput as TerminalOutputEvent,
+  TerminalPrompt as TerminalPromptEvent,
   WorktreesStatus,
 } from '@bindings/events';
 import {
@@ -116,6 +117,7 @@ import {
   PullRequestSupport,
   TagRequest,
   Terminal,
+  TerminalPrompt,
   TerminalExit,
   TerminalService,
   TestSuggestion,
@@ -225,6 +227,7 @@ export type {
   PullRequestSupport,
   TagRequest,
   Terminal,
+  TerminalPrompt,
   TerminalExit,
   TestSuggestion,
   UndoItem,
@@ -277,6 +280,7 @@ export {
   LoginProblem,
   OperationKind,
   PullOutcome,
+  PromptState,
   PullStrategy,
   QueueState,
   ReleaseBump,
@@ -1227,6 +1231,17 @@ export class Backend {
   onTerminalExited(handler: (exit: TerminalExit) => void): () => void {
 
     return Events.On(TerminalExited, (event) => handler(event.data));
+  }
+
+  /**
+   * Roept `handler` aan als een hook van Claude Code de stand van een terminal verandert: aan het
+   * werk, klaar voor een opdracht, of wachtend op de gebruiker.
+   *
+   * @returns een functie die het luisteren stopt.
+   */
+  onTerminalPrompt(handler: (change: TerminalPrompt) => void): () => void {
+
+    return Events.On(TerminalPromptEvent, (event) => handler(event.data));
   }
 
   /** Opent in Claude Desktop een nieuwe Claude Code-sessie in de worktree op `path`; de app volgt die sessie niet. */

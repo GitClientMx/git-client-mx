@@ -27,6 +27,7 @@ function configure() {
         "sync:progress": $$createType6,
         "terminal:exited": $$createType7,
         "terminal:output": $$createType8,
+        "terminal:prompt": $$createType9,
     }));
 }
 
@@ -40,5 +41,6 @@ const $$createType5 = mcp$0.ShowRequest.createFrom;
 const $$createType6 = services$0.SyncProgress.createFrom;
 const $$createType7 = services$0.TerminalExit.createFrom;
 const $$createType8 = services$0.TerminalOutput.createFrom;
+const $$createType9 = services$0.TerminalPrompt.createFrom;
 
 configure();
