@@ -5,6 +5,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 
 import { BoundaryStore } from '../../core/state/boundary-store';
+import { ForgeStore } from '../../core/state/forge-store';
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { OperationStore } from '../../core/state/operation-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
@@ -61,6 +62,7 @@ export class WorktreesPage {
 
   protected readonly store = inject(WorktreeStore);
   protected readonly queue = inject(MergeQueueStore);
+  protected readonly forge = inject(ForgeStore);
   protected readonly actions = inject(WorktreeActions);
   protected readonly operations = inject(OperationStore);
   protected readonly clipboard = inject(Clipboard);

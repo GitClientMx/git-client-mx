@@ -1,0 +1,181 @@
+package services
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+
+	"git-client-mx/internal/git"
+)
+
+// requestForge is een Forgejo over https die pull requests aanneemt. De remote van de repository
+// wijst naar hem; wat de app pusht, komt via pushInsteadOf in een lokale kale repository.
+type requestForge struct {
+	server *httptest.Server
+	mu     sync.Mutex
+	posted []map[string]string
+	status int
+	reply  string
+}
+
+func newRequestForge(t *testing.T) *requestForge {
+	t.Helper()
+
+	f := &requestForge{status: http.StatusCreated, reply: `{"html_url":"https://forge.example/team/app/pulls/5","number":5}`}
+	f.server = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.URL.Path == "/api/v1/version":
+			_, _ = w.Write([]byte(`{"version":"11.0.1+gitea-1.22.0"}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/repos/team/app/pulls":
+			data, _ := io.ReadAll(r.Body) //nolint:errcheck // Een test.
+			var body map[string]string
+			_ = json.Unmarshal(data, &body)
+			body["auth"] = r.Header.Get("Authorization")
+
+			f.mu.Lock()
+			f.posted = append(f.posted, body)
+			status, reply := f.status, f.reply
+			f.mu.Unlock()
+
+			w.WriteHeader(status)
+			_, _ = w.Write([]byte(reply))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(f.server.Close)
+
+	return f
+}
+
+// requestRepo is een repository met origin naar de forge, een kale repository waar de pushes
+// terechtkomen, en een branch agent/one.
+func requestRepo(t *testing.T, f *requestForge) (e *env, bare string) {
+	t.Helper()
+
+	remote := f.server.URL + "/team/app.git"
+	e, _ = forgeRepo(t, remote)
+	bare = t.TempDir()
+	if _, err := git.NewRunner().Read(context.Background(), bare, "init", "--bare", "-q", "."); err != nil {
+		t.Fatal(err)
+	}
+	e.git("config", "url."+bare+".pushInsteadOf", remote)
+	e.git("branch", "agent/one")
+
+	return e, bare
+}
+
+func requestService(e *env, f *requestForge, token string) *ForgeService {
+	return NewForgeService(e.workspace, ForgeOptions{
+		Memory: &forgeMemory{},
+		HTTP:   f.server.Client(),
+		Token:  func(context.Context, string) (string, error) { return token, nil },
+	})
+}
+
+func pushed(t *testing.T, bare, branch string) string {
+	t.Helper()
+
+	out, err := git.NewRunner().Read(context.Background(), bare, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch)
+	if err != nil {
+		return ""
+	}
+
+	return strings.TrimSpace(string(out))
+}
+
+func TestCreatePullRequestPushesAndAsksTheForge(t *testing.T) {
+	t.Parallel()
+
+	f := newRequestForge(t)
+	e, bare := requestRepo(t, f)
+	service := requestService(e, f, "geheim")
+	ctx := context.Background()
+
+	support, err := service.PullRequestSupport(ctx, e.root)
+	if err != nil || !support.Supported || !support.HasToken || support.Name != "pull request" || support.Host == "" {
+		t.Fatalf("PullRequestSupport = %+v, %v", support, err)
+	}
+
+	result, err := service.CreatePullRequest(ctx, e.root, PullRequestInput{Branch: "agent/one", Base: "main", Title: "  Add retries  ", Body: "Why:\n- flaky"})
+	if err != nil || result.URL != "https://forge.example/team/app/pulls/5" || result.Number != 5 || result.Name != "pull request" {
+		t.Fatalf("CreatePullRequest = %+v, %v", result, err)
+	}
+	if pushed(t, bare, "agent/one") != e.rev("refs/heads/agent/one") {
+		t.Error("de branch staat niet op de remote")
+	}
+	if len(f.posted) != 1 {
+		t.Fatalf("de forge kreeg %d requests", len(f.posted))
+	}
+	got := f.posted[0]
+	if got["head"] != "agent/one" || got["base"] != "main" || got["title"] != "Add retries" || got["body"] != "Why:\n- flaky" || got["auth"] != "Bearer geheim" {
+		t.Errorf("request = %v", got)
+	}
+}
+
+func TestCreatePullRequestRefusals(t *testing.T) {
+	t.Parallel()
+
+	f := newRequestForge(t)
+	e, bare := requestRepo(t, f)
+	ctx := context.Background()
+	input := PullRequestInput{Branch: "agent/one", Base: "main", Title: "Add retries"}
+
+	// Zonder token gebeurt er niets: ook geen push.
+	if _, err := requestService(e, f, "").CreatePullRequest(ctx, e.root, input); errorCode(err) != CodeForgeNoToken {
+		t.Errorf("zonder token = %v; want %s", err, CodeForgeNoToken)
+	}
+	if pushed(t, bare, "agent/one") != "" {
+		t.Error("zonder token is er toch gepusht")
+	}
+
+	service := requestService(e, f, "geheim")
+	for name, tc := range map[string]struct {
+		input PullRequestInput
+		code  string
+	}{
+		"zonder titel":        {PullRequestInput{Branch: "agent/one", Base: "main", Title: " "}, CodeInvalidArgument},
+		"zelfde branch":       {PullRequestInput{Branch: "main", Base: "main", Title: "x"}, CodeInvalidArgument},
+		"ongeldige basis":     {PullRequestInput{Branch: "agent/one", Base: "--force", Title: "x"}, CodeInvalidBranch},
+		"branch bestaat niet": {PullRequestInput{Branch: "agent/weg", Base: "main", Title: "x"}, CodeNotFound},
+	} {
+		if _, err := service.CreatePullRequest(ctx, e.root, tc.input); errorCode(err) != tc.code {
+			t.Errorf("%s: %v; want %s", name, err, tc.code)
+		}
+	}
+
+	// De forge zegt dat er al een request is, of weigert met een eigen melding.
+	f.mu.Lock()
+	f.status, f.reply = http.StatusConflict, `{"message":"pull request already exists for these targets"}`
+	f.mu.Unlock()
+	if _, err := service.CreatePullRequest(ctx, e.root, input); errorCode(err) != CodeForgeRequestExists {
+		t.Errorf("bestaande request = %v; want %s", err, CodeForgeRequestExists)
+	}
+	f.mu.Lock()
+	f.status, f.reply = http.StatusUnprocessableEntity, `{"message":"base branch does not exist"}`
+	f.mu.Unlock()
+	if _, err := service.CreatePullRequest(ctx, e.root, input); errorCode(err) != CodeForgeRejected || !strings.Contains(err.Error(), "base branch does not exist") {
+		t.Errorf("weigering = %v; want %s met de melding", err, CodeForgeRejected)
+	}
+}
+
+func TestPullRequestSupportWithoutAKnownForge(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	service := NewForgeService(e.workspace, ForgeOptions{Memory: &forgeMemory{}})
+
+	support, err := service.PullRequestSupport(context.Background(), e.root)
+	if err != nil || support.Supported {
+		t.Errorf("zonder remote = %+v, %v", support, err)
+	}
+	if _, err := service.CreatePullRequest(context.Background(), e.root, PullRequestInput{Branch: "main", Base: "x", Title: "t"}); errorCode(err) != CodeForgeUnsupported {
+		t.Errorf("CreatePullRequest zonder forge = %v; want %s", err, CodeForgeUnsupported)
+	}
+}

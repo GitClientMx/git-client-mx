@@ -525,8 +525,28 @@ Fase 1 is klaar (18 nov. 2026): herkennen en de CI-status in Historie.
 - Historie toont geslaagd, gefaald of bezig bij de commits in beeld, alleen voor commits die al op
   een remote staan, met een cache in de backend. Fouten, geen toegang en rate limits blijven stil.
 
+Fase 2 is klaar (19 nov. 2026): een pull of merge request vanuit de cockpit.
+- `forge.PullRequester` (`internal/forge/request.go`): `CreatePullRequest` voor GitHub (`/pulls`),
+  GitLab (`/merge_requests`) en Forgejo/Gitea (`/pulls`), met `Client.postJSON` (alleen met token en
+  over https: anders `ErrNoAccess`). "Bestaat al" (422 of 409 met die melding) is `ErrRequestExists`,
+  een andere weigering een `RejectedError` met de melding van de forge. `RequestName` is "merge
+  request" bij GitLab en anders "pull request". Bitbucket en Azure DevOps leveren geen PullRequester.
+- `ForgeService.PullRequestSupport` en `CreatePullRequest` (`internal/services/forge_request.go`):
+  controleert vooraf forge en token (geen push zonder), pusht de branch met `Runner.PushBranch`
+  (`--set-upstream`, nooit geforceerd, ook voor een branch van een andere worktree) naar de remote
+  van de tab en maakt dan de request. Foutcodes `forge_unsupported`, `forge_no_token`,
+  `forge_no_access`, `forge_request_exists` en `forge_rejected` (met de melding als detail).
+- Frontend: `ForgeStore`, de dialoog `pull-request-dialog.ts` (titel, basis en beschrijving uit het
+  merge-dossier via `requestText`) en **Create pull request…** in het menu en het detailpaneel van
+  een worktree met eigen commits, alleen als de forge het kan. Daarna opent de pagina op de forge.
+- Tests: `forge/request_test.go` (drie adapters, fouten, geen token), `forge_request_test.go` (een
+  https-nepforge, een kale repository via `pushInsteadOf`, weigeringen) en Vitest voor store,
+  tekst en pagina.
+
 Nog open:
-- **Pull of merge request vanuit de cockpit** en **Release…** (fasen 2 en 3).
+- **Release…** (fase 3).
+- Een SSH-remote heeft geen token: eigen tokens per host (zie hieronder). De request bevat geen
+  labels, reviewers of concept-status, en een bestaande request wordt niet opgezocht en geopend.
 - In Instellingen de forge per host zelf kiezen, en eigen tokens per host (voor een SSH-remote,
   en voor de 60 verzoeken per uur die GitHub zonder token geeft).
 - Een klik op de status die de CI-pagina in de browser opent; Bitbucket Pipelines en Azure

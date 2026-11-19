@@ -838,6 +838,8 @@ export function createFakeBackend(): FakeBackend {
     saveConflict: vi.fn<Backend['saveConflict']>().mockResolvedValue(undefined),
     markResolved: vi.fn<Backend['markResolved']>().mockResolvedValue(undefined),
     diff: vi.fn<Backend['diff']>().mockResolvedValue(EMPTY_DIFF),
+    pullRequestSupport: vi.fn<Backend['pullRequestSupport']>().mockResolvedValue({ supported: false, name: 'pull request', host: '', hasToken: false }),
+    createPullRequest: vi.fn<Backend['createPullRequest']>().mockResolvedValue({ url: 'https://forge.example/pulls/1', number: 1, name: 'pull request' }),
     lfsPull: vi.fn<Backend['lfsPull']>().mockResolvedValue(undefined),
     images: vi.fn<Backend['images']>().mockResolvedValue({ before: '', after: '', tooLarge: false, lfsMissing: false }),
     commitImages: vi.fn<Backend['commitImages']>().mockResolvedValue({ before: '', after: '', tooLarge: false, lfsMissing: false }),

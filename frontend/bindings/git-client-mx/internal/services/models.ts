@@ -3949,6 +3949,134 @@ export enum PullOutcome {
 };
 
 /**
+ * PullRequestInput is de request die de gebruiker wil.
+ */
+export class PullRequestInput {
+    /**
+     * Branch is de lokale branch met de wijzigingen, Base de branch waarin ze moeten komen.
+     */
+    "branch": string;
+    "base": string;
+    "title": string;
+    "body": string;
+
+    /** Creates a new PullRequestInput instance. */
+    constructor($$source: Partial<PullRequestInput> = {}) {
+        if (!("branch" in $$source)) {
+            this["branch"] = "";
+        }
+        if (!("base" in $$source)) {
+            this["base"] = "";
+        }
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("body" in $$source)) {
+            this["body"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PullRequestInput instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PullRequestInput {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new PullRequestInput($$parsedSource as Partial<PullRequestInput>);
+    }
+}
+
+/**
+ * PullRequestResult is wat de forge maakte.
+ */
+export class PullRequestResult {
+    "url": string;
+    "number": number;
+
+    /**
+     * Name is "pull request" of "merge request".
+     */
+    "name": string;
+
+    /** Creates a new PullRequestResult instance. */
+    constructor($$source: Partial<PullRequestResult> = {}) {
+        if (!("url" in $$source)) {
+            this["url"] = "";
+        }
+        if (!("number" in $$source)) {
+            this["number"] = 0;
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PullRequestResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PullRequestResult {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new PullRequestResult($$parsedSource as Partial<PullRequestResult>);
+    }
+}
+
+/**
+ * PullRequestSupport zegt of de app voor de remote van een repository een pull of merge request
+ * kan maken, en hoe de forge het noemt.
+ */
+export class PullRequestSupport {
+    /**
+     * Supported: de forge is er een die de app kent en die requests kan maken (GitHub, GitLab,
+     * Forgejo en Gitea).
+     */
+    "supported": boolean;
+
+    /**
+     * Name is "pull request" of "merge request".
+     */
+    "name": string;
+
+    /**
+     * Host is de naam van de forge zoals de gebruiker hem kent (github.com, codeberg.org).
+     */
+    "host": string;
+
+    /**
+     * HasToken: de app heeft een token voor de forge. Zonder kan de request niet gemaakt worden.
+     */
+    "hasToken": boolean;
+
+    /** Creates a new PullRequestSupport instance. */
+    constructor($$source: Partial<PullRequestSupport> = {}) {
+        if (!("supported" in $$source)) {
+            this["supported"] = false;
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("host" in $$source)) {
+            this["host"] = "";
+        }
+        if (!("hasToken" in $$source)) {
+            this["hasToken"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PullRequestSupport instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PullRequestSupport {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new PullRequestSupport($$parsedSource as Partial<PullRequestSupport>);
+    }
+}
+
+/**
  * PullStrategy zegt hoe pull eigen en binnenkomende commits samenvoegt.
  */
 export enum PullStrategy {

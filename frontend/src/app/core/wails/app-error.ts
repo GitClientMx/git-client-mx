@@ -68,6 +68,11 @@ export type ErrorCode =
   | 'queue_not_ready'
   | 'queue_stale'
   | 'no_queue_feedback'
+  | 'forge_unsupported'
+  | 'forge_no_token'
+  | 'forge_no_access'
+  | 'forge_request_exists'
+  | 'forge_rejected'
   | 'git_failed'
   | 'unsupported'
   | 'aborted'
@@ -154,6 +159,11 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'queue_not_ready',
   'queue_stale',
   'no_queue_feedback',
+  'forge_unsupported',
+  'forge_no_token',
+  'forge_no_access',
+  'forge_request_exists',
+  'forge_rejected',
   'git_failed',
   'unsupported',
   'aborted',

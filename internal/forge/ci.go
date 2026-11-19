@@ -42,8 +42,8 @@ func combine(states ...CIState) CIState {
 	return result
 }
 
-// Adapter praat met de API van één forge, voor één repository. In deze fase levert hij alleen de
-// CI-status; pull/merge requests en releases komen later.
+// Adapter praat met de API van één forge, voor één repository. Hij levert de CI-status; een forge
+// die ook een pull of merge request kan maken, is een PullRequester. Releases komen later.
 type Adapter interface {
 	// CIStatus geeft de CI-status van commit sha; CINone als er geen CI is of de forge de commit
 	// niet kent.

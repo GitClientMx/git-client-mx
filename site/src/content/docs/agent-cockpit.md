@@ -64,6 +64,22 @@ side by side*. When you've seen enough, **Pick this attempt…** asks you to con
 you chose in the [merge queue](../merge-queue/) and removes the other attempts. **Undo** brings their
 branches back.
 
+## Review on the forge instead of merging here
+
+Not every team merges on one laptop. If the remote is on GitHub, GitLab, Forgejo or Gitea (Codeberg), a
+worktree with its own commits gets **Create pull request…** in its menu and next to **Merge** (GitLab calls
+it a **merge request**, and the app follows). The dialog suggests the title and the description from the
+[merge dossier](../merge-queue/#the-merge-dossier): what was asked and what the agent did. Change them if you
+like, pick the branch it should go into, and press **Push and create**.
+
+The app pushes the branch to the remote, asks the forge to create the request, and opens its page in your
+browser. It never forces a push: if the branch on the remote is further along, you get the usual *push
+rejected*. If there is already an open request for that branch, the forge says so.
+
+This needs a login the app can use, the same one git uses over https (the Git Credential Manager has it for
+GitHub, GitLab and others). With an SSH remote the app has no token yet, and says so; push and create the
+request yourself for now. Nothing appears for a forge the app does not know.
+
 ## Boundaries: places agents should not touch alone
 
 Some files should not change without your say-so: database migrations, CI configuration, a lockfile.

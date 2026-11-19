@@ -109,6 +109,19 @@ const (
 	CodeQueueStale = "queue_stale"
 	// CodeNoQueueFeedback: de wachtrij vond (niet meer) iets dat de agent moet herstellen.
 	CodeNoQueueFeedback = "no_queue_feedback"
+	// CodeForgeUnsupported: de forge achter de remote kan de app geen pull of merge request laten
+	// maken (geen forge die de app kent, of Bitbucket en Azure DevOps).
+	CodeForgeUnsupported = "forge_unsupported"
+	// CodeForgeNoToken: er is geen token voor de forge, zoals bij een SSH-remote of zonder login
+	// in de credential helper.
+	CodeForgeNoToken = "forge_no_token"
+	// CodeForgeNoAccess: de forge weigerde het token, of het token mag dit niet.
+	CodeForgeNoAccess = "forge_no_access"
+	// CodeForgeRequestExists: voor deze branch en basis is er al een open request.
+	CodeForgeRequestExists = "forge_request_exists"
+	// CodeForgeRejected: de forge weigerde de request met een eigen melding (Detail), zoals een
+	// basis die niet bestaat.
+	CodeForgeRejected = "forge_rejected"
 )
 
 // Error is een fout zoals de frontend hem krijgt. Wails zet hem als JSON in `cause` van de

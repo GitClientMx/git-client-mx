@@ -52,6 +52,10 @@
   <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="store.dismissActionError()" />
 }
 
+@if (forge.actionError(); as error) {
+  <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="forge.dismissError()" />
+}
+
 @if (queue.actionError(); as error) {
   <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="queue.dismissError()" />
 }
@@ -211,6 +215,13 @@
       <app-icon name="list" [size]="14" />
       <span>Add to merge queue</span>
     </button>
+    @if (actions.canPullRequest(worktree)) {
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="actions.createPullRequest(worktree)">
+        <app-icon name="merge" [size]="14" />
+        <span>Create {{ actions.requestName() }}…</span>
+        <span class="menu__hint">Pushes the branch and asks the forge for review</span>
+      </button>
+    }
     @if (worktree.group) {
       <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canPick(worktree)" (cdkMenuItemTriggered)="actions.pick(worktree)">
         <app-icon name="check" [size]="14" />

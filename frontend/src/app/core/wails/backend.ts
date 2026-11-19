@@ -107,6 +107,9 @@ import {
   SyncProgress,
   SyncService,
   SystemService,
+  PullRequestInput,
+  PullRequestResult,
+  PullRequestSupport,
   TagRequest,
   Terminal,
   TerminalExit,
@@ -210,6 +213,9 @@ export type {
   SubmoduleDiff,
   SyncProgress,
   TagInfo,
+  PullRequestInput,
+  PullRequestResult,
+  PullRequestSupport,
   TagRequest,
   Terminal,
   TerminalExit,
@@ -615,6 +621,18 @@ export class Backend {
   ciStatuses(root: string, hashes: string[]): Promise<CiStatuses> {
 
     return call(() => ForgeService.CIStatuses(root, hashes));
+  }
+
+  /** Of de forge achter de remote een pull of merge request kan maken, en hoe hij het noemt. */
+  pullRequestSupport(root: string): Promise<PullRequestSupport> {
+
+    return call(() => ForgeService.PullRequestSupport(root));
+  }
+
+  /** Pusht de branch en maakt er bij de forge een pull of merge request van. */
+  createPullRequest(root: string, input: PullRequestInput): Promise<PullRequestResult> {
+
+    return call(() => ForgeService.CreatePullRequest(root, input));
   }
 
   /**

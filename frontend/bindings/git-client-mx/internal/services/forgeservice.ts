@@ -16,6 +16,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 // @ts-ignore: Unused imports
 import * as forge$0 from "../forge/models.js";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
 /**
  * CIStatuses geeft de CI-status van commits, als volledige hashes. Alleen commits met een status
  * staan in het antwoord; een commit die nog op geen remote staat, heeft er geen. Fouten van de
@@ -27,5 +31,28 @@ export function CIStatuses(root: string, hashes: string[]): $CancellablePromise<
     });
 }
 
+/**
+ * CreatePullRequest pusht de branch naar de remote en maakt daar een pull of merge request van, naar
+ * de basis. Een branch die op de remote al verder staat, geeft push_rejected: de app forceert niet.
+ * Zonder token is de fout CodeForgeNoToken, nog voor er iets gepusht wordt.
+ */
+export function CreatePullRequest(root: string, input: $models.PullRequestInput): $CancellablePromise<$models.PullRequestResult> {
+    return $Call.ByID(1396419822, root, input).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
+ * PullRequestSupport zegt wat de forge achter de remote van root kan. Een remote zonder forge die de
+ * app kent, geeft Supported onwaar, geen fout.
+ */
+export function PullRequestSupport(root: string): $CancellablePromise<$models.PullRequestSupport> {
+    return $Call.ByID(306517841, root).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
 // Private type creation functions
 const $$createType0 = $Create.Map($Create.Any, $Create.Any);
+const $$createType1 = $models.PullRequestResult.createFrom;
+const $$createType2 = $models.PullRequestSupport.createFrom;

@@ -565,6 +565,70 @@ describe('WorktreesPage', () => {
     expect(button(root, 'Auto-send: 2×')).toBeDefined();
   });
 
+  it('biedt geen pull request aan bij een forge die de app niet kent', async () => {
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), agentWorktree('one')]));
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(backend.pullRequestSupport).toHaveBeenCalled());
+    expect(root.textContent).not.toContain('request…');
+  });
+
+  it('vraagt titel en basis, pusht en opent de pagina op de forge', async () => {
+    const one = agentWorktree('one');
+
+    backend.pullRequestSupport.mockResolvedValue({ supported: true, name: 'merge request', host: 'gitlab.com', hasToken: true });
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
+    backend.mergeDossier.mockResolvedValue(mergeDossier('one', { message: "Merge branch 'agent/one': Add rate limiting\n\nWhy:\n- flaky" }));
+    backend.createPullRequest.mockResolvedValue({ url: 'https://gitlab.com/g/r/-/merge_requests/9', number: 9, name: 'merge request' });
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(button(root, 'Create merge request…')).toBeDefined());
+    button(root, 'Create merge request…')?.click();
+
+    const title = await vi.waitFor(() => {
+      const element = document.querySelector<HTMLInputElement>('#pr-title');
+
+      expect(element).not.toBeNull();
+
+      return element as HTMLInputElement;
+    });
+
+    expect(title.value).toBe('Add rate limiting');
+    expect(document.querySelector<HTMLInputElement>('#pr-base')?.value).toBe('main');
+    expect(document.querySelector<HTMLTextAreaElement>('#pr-body')?.value).toBe('Why:\n- flaky');
+
+    button(document.querySelector('.dialog') as HTMLElement, 'Push and create')?.click();
+    await vi.waitFor(() =>
+      expect(backend.createPullRequest).toHaveBeenCalledWith(REPOSITORY.root, {
+        branch: 'agent/one',
+        base: 'main',
+        title: 'Add rate limiting',
+        body: 'Why:\n- flaky',
+      }),
+    );
+    await vi.waitFor(() => expect(backend.openUrl).toHaveBeenCalledWith('https://gitlab.com/g/r/-/merge_requests/9'));
+  });
+
+  it('toont waarom de request niet gemaakt werd', async () => {
+    const one = agentWorktree('one');
+
+    backend.pullRequestSupport.mockResolvedValue({ supported: true, name: 'pull request', host: 'github.com', hasToken: false });
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
+    backend.createPullRequest.mockRejectedValue(new AppError('forge_no_token', ''));
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(button(root, 'Create pull request…')).toBeDefined());
+    button(root, 'Create pull request…')?.click();
+    await vi.waitFor(() => expect(document.querySelector('#pr-title')).not.toBeNull());
+    button(document.querySelector('.dialog') as HTMLElement, 'Push and create')?.click();
+
+    await vi.waitFor(() => expect(root.querySelector('app-error-banner')?.textContent).toContain('no login for this forge'));
+    expect(backend.openUrl).not.toHaveBeenCalled();
+  });
+
   it('stelt een testcommando voor uit de projectbestanden, maar alleen als er nog geen is', async () => {
     backend.suggestTestCommand.mockResolvedValue({ command: 'composer install && composer test', from: ['composer.json', 'package.json'] });
 

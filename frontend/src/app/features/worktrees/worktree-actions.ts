@@ -3,19 +3,22 @@ import { Dialog } from '@angular/cdk/dialog';
 import { Injectable, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { ForgeStore } from '../../core/state/forge-store';
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { OperationStore } from '../../core/state/operation-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { askNewAgent } from './new-agent-dialog';
-import { AgentState, BoundaryFile, QueueItem, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
+import { AgentState, Backend, BoundaryFile, QueueItem, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { mergedBoundaryFiles } from './boundaries';
 import { MergeDossierChoice, confirmMergeDossier } from './merge-dossier-dialog';
 import { confirmRemove } from './remove-worktree-dialog';
 import { smellsText } from './merge-queue-text';
+import { askPullRequest } from './pull-request-dialog';
+import { requestText } from './pull-request-text';
 import { listText, plural } from '../../shared/format';
 
 /** Het aantal pogingen dat het veld voorstelt, en het hoogste dat Go toelaat (`MaxAutoFeedback`). */
@@ -39,6 +42,8 @@ export class WorktreeActions {
   private readonly repositories = inject(RepositoryStore);
   private readonly terminals = inject(TerminalStore);
   private readonly queue = inject(MergeQueueStore);
+  private readonly forge = inject(ForgeStore);
+  private readonly backend = inject(Backend);
 
   /** De basis bij naam; HEAD als die detached is. */
   readonly base = computed(() => this.store.base() || 'HEAD');
@@ -168,6 +173,63 @@ export class WorktreeActions {
 
     return !this.queue.busy() && head !== undefined && !head.detached && !head.unborn && !worktree.main && !worktree.current
       && !worktree.prunable && worktree.branch !== '' && worktree.ahead > 0 && this.queue.itemOf(worktree) === null;
+  }
+
+  /**
+   * Een pull of merge request kan als de forge achter de remote er een kent, voor een eigen branch
+   * met eigen commits. Wat de forge beslist, doet de gebruiker daar; de app pusht alleen.
+   */
+  canPullRequest(worktree: WorktreeInfo): boolean {
+
+    return this.forge.canRequest() && !this.forge.busy() && !worktree.main && !worktree.current && !worktree.prunable
+      && worktree.branch !== '' && worktree.ahead > 0;
+  }
+
+  /** "pull request" of "merge request", zoals de forge het noemt. */
+  readonly requestName = this.forge.name;
+
+  /**
+   * Pusht de branch van de worktree en maakt er een pull of merge request van, met het merge-dossier
+   * als beschrijving om aan te passen. Daarna opent de pagina op de forge.
+   */
+  async createPullRequest(worktree: WorktreeInfo): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+    const support = this.forge.support();
+
+    if (root === undefined || support === null) {
+      return;
+    }
+
+    let text = requestText('', worktree.branch);
+
+    try {
+      text = requestText((await this.backend.mergeDossier(root, worktree.path)).message, worktree.branch);
+    } catch {
+      // Zonder dossier is de titel de branch en de beschrijving leeg: de gebruiker vult ze in.
+    }
+
+    const choice = await askPullRequest(this.dialog, {
+      name: support.name,
+      host: support.host,
+      branch: worktree.branch,
+      base: this.store.base(),
+      title: text.title,
+      body: text.body,
+    });
+
+    if (choice === null) {
+      return;
+    }
+
+    const result = await this.forge.createRequest({ branch: worktree.branch, base: choice.base, title: choice.title, body: choice.body });
+
+    if (result === null) {
+      return;
+    }
+
+    this.store.announce(`Created ${result.name} #${result.number} for ${worktree.branch}.`);
+    await this.backend.openUrl(result.url).catch(() => undefined);
   }
 
   /** Zet de worktree achteraan in de merge-wachtrij. */

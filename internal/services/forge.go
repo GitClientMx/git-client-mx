@@ -86,8 +86,11 @@ type cachedRemote struct {
 // ciTarget is de forge van één remote.
 type ciTarget struct {
 	url     string
+	kind    forge.Kind
 	adapter forge.Adapter
-	expires time.Time
+	// hasToken: de app heeft een token voor deze forge (alleen bij een https-remote).
+	hasToken bool
+	expires  time.Time
 	// blocked: tot dan vraagt de app niets (rate limit, geen toegang). Onder ForgeService.mu.
 	blocked time.Time
 }
@@ -226,15 +229,18 @@ func (s *ForgeService) resolve(ctx context.Context, url string) *ciTarget {
 	}
 
 	client := &forge.Client{HTTP: s.http, UserAgent: s.userAgent}
-	adapter, err := forge.NewAdapter(s.detector.Detect(ctx, remote), remote, client)
+	kind := s.detector.Detect(ctx, remote)
+	adapter, err := forge.NewAdapter(kind, remote, client)
 	if err != nil {
 		return target
 	}
 	if remote.Scheme == "https" && s.token != nil {
 		if token, err := s.token(ctx, url); err == nil {
 			client.Token = token
+			target.hasToken = token != ""
 		}
 	}
+	target.kind = kind
 	target.adapter = adapter
 
 	return target

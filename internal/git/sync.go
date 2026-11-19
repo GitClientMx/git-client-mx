@@ -266,3 +266,27 @@ func (r *Runner) currentBranch(ctx context.Context, root string) (string, error)
 
 	return head.Branch, nil
 }
+
+// RemoteName is de remote waar de app mee praat voor root: die van de upstream van de huidige
+// branch, anders origin, anders de enige remote. Leeg als er geen te kiezen valt (zie RemoteURL).
+func (r *Runner) RemoteName(ctx context.Context, root string) (string, error) {
+	return r.displayRemote(ctx, root)
+}
+
+// PushBranch pusht de lokale branch naar remote, ook als hij niet de huidige is (een branch van
+// een andere worktree), en zet daar zijn upstream. Een branch met die naam die op de remote
+// verder staat, geeft ErrPushRejected: de app forceert nooit.
+func (r *Runner) PushBranch(ctx context.Context, root, remote, branch string, onProgress func(Progress)) error {
+	if remote == "" || strings.HasPrefix(remote, "-") || branch == "" || strings.HasPrefix(branch, "-") {
+		return ErrInvalidRevision
+	}
+
+	out, err := r.RunProgress(ctx, root, onProgress, "push", "--progress", "--porcelain", "--set-upstream", "--end-of-options", remote, "refs/heads/"+branch+":refs/heads/"+branch)
+	for _, line := range strings.Split(string(out), "\n") {
+		if strings.HasPrefix(line, "!\t") {
+			return ErrPushRejected
+		}
+	}
+
+	return err
+}
