@@ -49,6 +49,8 @@ func promptText(t *testing.T, p *Protocol, name, arguments string) (text string,
 }
 
 func TestPromptsList(t *testing.T) {
+	t.Parallel()
+
 	r := newRepo(t)
 	protocol := NewProtocol(r.tools, "test", nil)
 
@@ -83,6 +85,8 @@ func TestPromptsList(t *testing.T) {
 }
 
 func TestPromptsGet(t *testing.T) {
+	t.Parallel()
+
 	r := newRepo(t)
 	var recorded []CallInfo
 	protocol := NewProtocol(r.tools, "test", func(info CallInfo) { recorded = append(recorded, info) })
@@ -134,6 +138,8 @@ func TestPromptsGet(t *testing.T) {
 }
 
 func TestPromptsGetRefusesBadArguments(t *testing.T) {
+	t.Parallel()
+
 	r := newRepo(t)
 	var recorded []CallInfo
 	protocol := NewProtocol(r.tools, "test", func(info CallInfo) { recorded = append(recorded, info) })
@@ -166,6 +172,8 @@ func TestPromptsGetRefusesBadArguments(t *testing.T) {
 }
 
 func TestInitializeAnnouncesPromptsAndGroups(t *testing.T) {
+	t.Parallel()
+
 	r := newRepo(t)
 	protocol := NewProtocol(r.tools, "test", nil)
 

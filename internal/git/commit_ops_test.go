@@ -10,6 +10,8 @@ import (
 // ervoor (dat kent reset pas sinds git 2.44). Een bestand met de hash als naam maakt de hash dan
 // niet dubbelzinnig, en een optie komt niet langs ValidHash.
 func TestResetTakesTheHashAsARevisionEvenIfAFileHasThatName(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	first := commit(t, dir, "a.txt", "een\n")
 	commit(t, dir, first, "bestand met de hash als naam\n")

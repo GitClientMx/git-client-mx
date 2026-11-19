@@ -10,6 +10,8 @@ import (
 )
 
 func TestParseRefs(t *testing.T) {
+	t.Parallel()
+
 	got := ParseRefs("HEAD -> refs/heads/main, refs/remotes/origin/main, refs/remotes/origin/HEAD, tag: refs/tags/v1.0, refs/stash")
 	want := []Ref{
 		{Name: "main", Kind: RefBranch, Current: true},
@@ -29,6 +31,8 @@ func TestParseRefs(t *testing.T) {
 }
 
 func TestParseCommits(t *testing.T) {
+	t.Parallel()
+
 	record := strings.Join([]string{"abc", "p1 p2", "Ann", "ann@x", "1700000000", "Bob", "bob@x", "1700000060", "HEAD -> refs/heads/main", "Onderwerp"}, "\x00")
 
 	commits, err := parseCommits([]byte(record + "\x1e\n"))
@@ -52,6 +56,8 @@ func TestParseCommits(t *testing.T) {
 }
 
 func TestValidHash(t *testing.T) {
+	t.Parallel()
+
 	for _, ok := range []string{"abcd", "0123456789abcdef0123456789abcdef01234567"} {
 		if !ValidHash(ok) {
 			t.Errorf("ValidHash(%q) = false", ok)
@@ -84,6 +90,8 @@ func historyRepo(t *testing.T) (dir string, hashes map[string]string) {
 }
 
 func TestLogOrderAndRefs(t *testing.T) {
+	t.Parallel()
+
 	dir, h := historyRepo(t)
 
 	commits, err := NewRunner().Log(context.Background(), dir, LogOptions{All: true})
@@ -115,6 +123,8 @@ func TestLogOrderAndRefs(t *testing.T) {
 }
 
 func TestLogPagingAndFilters(t *testing.T) {
+	t.Parallel()
+
 	dir, h := historyRepo(t)
 	r := NewRunner()
 	ctx := context.Background()
@@ -165,6 +175,8 @@ func TestLogPagingAndFilters(t *testing.T) {
 }
 
 func TestLogOfUnbornBranch(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 
 	for _, all := range []bool{false, true} {
@@ -176,6 +188,8 @@ func TestLogOfUnbornBranch(t *testing.T) {
 }
 
 func TestCommitDetails(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	write(t, dir, "a.txt", "a\n")
 	git(t, dir, "add", "a.txt")

@@ -10,6 +10,8 @@ import (
 )
 
 func TestToplevelFromSubdirectory(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	sub := filepath.Join(dir, "a", "b")
 	if err := os.MkdirAll(sub, 0o700); err != nil {
@@ -28,9 +30,10 @@ func TestToplevelFromSubdirectory(t *testing.T) {
 }
 
 func TestToplevelOutsideRepository(t *testing.T) {
+	t.Parallel()
+
 	requireGit(t)
 	dir := t.TempDir()
-	isolate(t, dir)
 
 	if _, err := NewRunner().Toplevel(context.Background(), dir); !errors.Is(err, ErrNotRepository) {
 		t.Fatalf("error = %v, want ErrNotRepository", err)
@@ -38,9 +41,10 @@ func TestToplevelOutsideRepository(t *testing.T) {
 }
 
 func TestToplevelOfBareRepository(t *testing.T) {
+	t.Parallel()
+
 	requireGit(t)
 	dir := t.TempDir()
-	isolate(t, dir)
 	git(t, dir, "init", "--quiet", "--bare")
 
 	if _, err := NewRunner().Toplevel(context.Background(), dir); !errors.Is(err, ErrNotRepository) {
@@ -49,6 +53,8 @@ func TestToplevelOfBareRepository(t *testing.T) {
 }
 
 func TestToplevelOfMissingDirectory(t *testing.T) {
+	t.Parallel()
+
 	missing := filepath.Join(t.TempDir(), "bestaat-niet")
 
 	if _, err := NewRunner().Toplevel(context.Background(), missing); !errors.Is(err, fs.ErrNotExist) {
@@ -57,6 +63,8 @@ func TestToplevelOfMissingDirectory(t *testing.T) {
 }
 
 func TestToplevelOfFile(t *testing.T) {
+	t.Parallel()
+
 	file := filepath.Join(t.TempDir(), "bestand.txt")
 	if err := os.WriteFile(file, nil, 0o600); err != nil {
 		t.Fatal(err)
@@ -68,6 +76,8 @@ func TestToplevelOfFile(t *testing.T) {
 }
 
 func TestHeadOfUnbornBranch(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 
 	head, err := NewRunner().Head(context.Background(), dir)
@@ -82,6 +92,8 @@ func TestHeadOfUnbornBranch(t *testing.T) {
 }
 
 func TestHeadOnBranch(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	hash := commit(t, dir, "a.txt", "a")
 	git(t, dir, "switch", "--quiet", "--create", "feature/één")
@@ -98,6 +110,8 @@ func TestHeadOnBranch(t *testing.T) {
 }
 
 func TestHeadDetached(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	first := commit(t, dir, "a.txt", "a")
 	commit(t, dir, "b.txt", "b")

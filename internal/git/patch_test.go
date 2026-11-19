@@ -11,6 +11,8 @@ import (
 )
 
 func TestBuildPatchForwardAndReverse(t *testing.T) {
+	t.Parallel()
+
 	diff := FileDiff{Hunks: []Hunk{{
 		Header: "@@ -1,4 +1,4 @@", OldStart: 1, OldLines: 4, NewStart: 1, NewLines: 4,
 		Lines: []DiffLine{
@@ -47,6 +49,8 @@ func TestBuildPatchForwardAndReverse(t *testing.T) {
 }
 
 func TestBuildPatchRejectsStaleSelection(t *testing.T) {
+	t.Parallel()
+
 	diff := FileDiff{Hunks: []Hunk{{Header: "@@ -1 +1 @@", Lines: []DiffLine{{Kind: LineDeleted}, {Kind: LineAdded}}}}}
 
 	for _, choose := range [][]LineSelection{
@@ -66,6 +70,8 @@ func TestBuildPatchRejectsStaleSelection(t *testing.T) {
 // Twee hunks, alleen de tweede stagen: de index krijgt alleen die wijziging, en de kop van de
 // tweede hunk klopt ondanks dat de eerste ontbreekt.
 func TestStageLinesSecondHunk(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	original := numbered(1, 30)
 	commit(t, dir, "a.txt", original)
@@ -87,6 +93,8 @@ func TestStageLinesSecondHunk(t *testing.T) {
 
 // Binnen één hunk alleen een deel van een vervanging.
 func TestStageLinesInsideHunk(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	commit(t, dir, "a.txt", "een\ntwee\ndrie\nvier\n")
 	write(t, dir, "a.txt", "een\nTWEE\nDRIE\nvier\nvijf\n")
@@ -102,6 +110,8 @@ func TestStageLinesInsideHunk(t *testing.T) {
 
 // Het einde van het bestand wisselt van "geen regeleinde" naar wel: alleen als geheel.
 func TestStageLinesNoNewlineAtEnd(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	commit(t, dir, "a.txt", "een\ntwee")
 	write(t, dir, "a.txt", "een\ntwee\ndrie")
@@ -117,6 +127,8 @@ func TestStageLinesNoNewlineAtEnd(t *testing.T) {
 
 // Een bestand zonder regeleinde aan het eind dat dat zo houdt; een regel ervoor stagen.
 func TestStageLinesBeforeLineWithoutNewline(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	commit(t, dir, "a.txt", "een\ntwee\nslot")
 	write(t, dir, "a.txt", "een\nEXTRA\ntwee\nANDERS\nslot")
@@ -131,6 +143,8 @@ func TestStageLinesBeforeLineWithoutNewline(t *testing.T) {
 }
 
 func TestStageLinesWithCRLF(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	git(t, dir, "config", "core.autocrlf", "true")
 	commit(t, dir, "a.txt", "een\r\ntwee\r\ndrie\r\n")
@@ -147,6 +161,8 @@ func TestStageLinesWithCRLF(t *testing.T) {
 }
 
 func TestStageLinesWithCRLFInIndex(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	git(t, dir, "config", "core.autocrlf", "false")
 	commit(t, dir, "a.txt", "een\r\ntwee\r\ndrie\r\n")
@@ -163,6 +179,8 @@ func TestStageLinesWithCRLFInIndex(t *testing.T) {
 }
 
 func TestStageLinesOfNewFile(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	commit(t, dir, "basis.txt", "basis\n")
 	write(t, dir, "nieuw.txt", "1\n2\n3\n")
@@ -181,6 +199,8 @@ func TestStageLinesOfNewFile(t *testing.T) {
 }
 
 func TestStageLinesOfDeletedFile(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	commit(t, dir, "a.txt", "1\n2\n3\n")
 	if err := os.Remove(filepath.Join(dir, "a.txt")); err != nil {
@@ -198,6 +218,8 @@ func TestStageLinesOfDeletedFile(t *testing.T) {
 
 // Alles gekozen bij een nieuw bestand: gewoon het hele bestand stagen.
 func TestStageAllLinesOfNewFile(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	write(t, dir, "nieuw.txt", "1\n2\n")
 	r := NewRunner()
@@ -214,6 +236,8 @@ func TestStageAllLinesOfNewFile(t *testing.T) {
 }
 
 func TestUnstageLines(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	commit(t, dir, "a.txt", "een\ntwee\ndrie\n")
 	write(t, dir, "a.txt", "EEN\ntwee\nDRIE\n")
@@ -233,6 +257,8 @@ func TestUnstageLines(t *testing.T) {
 }
 
 func TestUnstageLinesOfAddedFile(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	commit(t, dir, "basis.txt", "basis\n")
 	write(t, dir, "nieuw.txt", "1\n2\n3\n")
@@ -251,6 +277,8 @@ func TestUnstageLinesOfAddedFile(t *testing.T) {
 }
 
 func TestDiscardLines(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	original := numbered(1, 30)
 	commit(t, dir, "a.txt", original)
@@ -268,6 +296,8 @@ func TestDiscardLines(t *testing.T) {
 }
 
 func TestDiscardLinesWithCRLF(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	git(t, dir, "config", "core.autocrlf", "true")
 	commit(t, dir, "a.txt", "een\r\ntwee\r\n")
@@ -284,6 +314,8 @@ func TestDiscardLinesWithCRLF(t *testing.T) {
 }
 
 func TestDiscardLinesOfUntrackedFile(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	commit(t, dir, "basis.txt", "basis\n")
 	write(t, dir, "nieuw.txt", "1\n2\n3\n")
@@ -301,6 +333,8 @@ func TestDiscardLinesOfUntrackedFile(t *testing.T) {
 }
 
 func TestDiscardLinesOfDeletedFileIsNotSupported(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	commit(t, dir, "a.txt", "1\n2\n")
 	if err := os.Remove(filepath.Join(dir, "a.txt")); err != nil {
@@ -315,6 +349,8 @@ func TestDiscardLinesOfDeletedFileIsNotSupported(t *testing.T) {
 }
 
 func TestStageLinesWithStaleSelection(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	commit(t, dir, "a.txt", "een\n")
 	write(t, dir, "a.txt", "twee\n")

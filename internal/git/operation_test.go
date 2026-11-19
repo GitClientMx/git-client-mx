@@ -24,6 +24,8 @@ func conflictRepo(t *testing.T) (dir, feature string) {
 }
 
 func TestMergeStopsAtConflict(t *testing.T) {
+	t.Parallel()
+
 	dir, feature := conflictRepo(t)
 	r := NewRunner()
 	ctx := context.Background()
@@ -54,6 +56,8 @@ func TestMergeStopsAtConflict(t *testing.T) {
 }
 
 func TestMergeFileShowsBaseAndLabels(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	r := NewRunner()
 
@@ -71,6 +75,8 @@ func TestMergeFileShowsBaseAndLabels(t *testing.T) {
 }
 
 func TestMergeFileWithoutConflicts(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 
 	merged, conflicts, err := NewRunner().MergeFile(context.Background(), dir,
@@ -81,6 +87,8 @@ func TestMergeFileWithoutConflicts(t *testing.T) {
 }
 
 func TestResolveToAndContinueMerge(t *testing.T) {
+	t.Parallel()
+
 	dir, _ := conflictRepo(t)
 	r := NewRunner()
 	ctx := context.Background()
@@ -112,6 +120,8 @@ func TestResolveToAndContinueMerge(t *testing.T) {
 }
 
 func TestResolveToWritesCheckoutLineEndings(t *testing.T) {
+	t.Parallel()
+
 	dir, _ := conflictRepo(t)
 	git(t, dir, "config", "core.autocrlf", "true")
 	r := NewRunner()
@@ -128,6 +138,8 @@ func TestResolveToWritesCheckoutLineEndings(t *testing.T) {
 }
 
 func TestCommitFinishesMergeWithoutChanges(t *testing.T) {
+	t.Parallel()
+
 	dir, _ := conflictRepo(t)
 	r := NewRunner()
 	ctx := context.Background()
@@ -148,6 +160,8 @@ func TestCommitFinishesMergeWithoutChanges(t *testing.T) {
 }
 
 func TestAbortMerge(t *testing.T) {
+	t.Parallel()
+
 	dir, _ := conflictRepo(t)
 	r := NewRunner()
 	ctx := context.Background()
@@ -170,6 +184,8 @@ func TestAbortMerge(t *testing.T) {
 }
 
 func TestMergeNoFastForward(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	commit(t, dir, "a.txt", "1\n")
 	git(t, dir, "switch", "--quiet", "-c", "feature")
@@ -187,6 +203,8 @@ func TestMergeNoFastForward(t *testing.T) {
 }
 
 func TestRebaseStopsAndContinues(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	base := commit(t, dir, "a.txt", "een\ntwee\ndrie\n")
 	git(t, dir, "switch", "--quiet", "-c", "feature")
@@ -239,6 +257,8 @@ func TestRebaseStopsAndContinues(t *testing.T) {
 }
 
 func TestRebaseSkip(t *testing.T) {
+	t.Parallel()
+
 	dir, _ := conflictRepo(t)
 	git(t, dir, "switch", "--quiet", "feature")
 	r := NewRunner()
@@ -256,6 +276,8 @@ func TestRebaseSkip(t *testing.T) {
 }
 
 func TestCherryPickIsRecognised(t *testing.T) {
+	t.Parallel()
+
 	dir, feature := conflictRepo(t)
 	r := NewRunner()
 	ctx := context.Background()
@@ -273,6 +295,8 @@ func TestCherryPickIsRecognised(t *testing.T) {
 }
 
 func TestConflictStagesWithDeletedSide(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	commit(t, dir, "a.txt", "een\n")
 	git(t, dir, "switch", "--quiet", "-c", "feature")
@@ -298,6 +322,8 @@ func TestConflictStagesWithDeletedSide(t *testing.T) {
 }
 
 func TestReadOperationWithoutRepository(t *testing.T) {
+	t.Parallel()
+
 	if op := ReadOperation(filepath.Join(t.TempDir(), "nergens")); op.Kind != OperationNone {
 		t.Errorf("ReadOperation = %+v", op)
 	}
@@ -315,6 +341,8 @@ func TestReadOperationWithoutRepository(t *testing.T) {
 }
 
 func TestHasConflictMarkers(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		content string
 		want    bool

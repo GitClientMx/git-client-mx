@@ -35,12 +35,9 @@ func (q *queueCommands) SetTestCommand(_, command string) error {
 	return nil
 }
 
-// silentNotifier slikt de events van de wachtrij.
-type silentNotifier struct{}
-
-func (silentNotifier) Emit(string, any) {}
-
 func TestGetQueueFeedback(t *testing.T) {
+	t.Parallel()
+
 	r := newRepo(t)
 	ctx := context.Background()
 	x := filepath.Join(r.dir, ".claude", "worktrees", "x")
@@ -62,7 +59,8 @@ func TestGetQueueFeedback(t *testing.T) {
 	// report_status, zodat done de branch in de rij zet.
 	commands := &queueCommands{command: "echo broken-test && exit 3"}
 	worktrees := services.NewWorktreeService(r.workspace, nil, nil, nil, r.statuses)
-	queue := services.NewMergeQueue(r.workspace, worktrees, r.statuses, commands, nil, nil, silentNotifier{})
+	events := &recordingNotifier{}
+	queue := services.NewMergeQueue(r.workspace, worktrees, r.statuses, commands, nil, nil, events)
 	r.tools = NewTools(r.app, Services{
 		Agents:    services.NewAgentReporter(r.workspace, r.statuses),
 		Worktrees: worktrees,
@@ -81,12 +79,17 @@ func TestGetQueueFeedback(t *testing.T) {
 
 		return r.ok("get_queue_feedback", `{"worktree":`+quoted(worktree)+`}`)
 	}
-	// waitFor vraagt het tot de tekst want bevat.
+	// waitFor vraagt het tot de tekst want bevat. Elke vraag start een handvol git-processen;
+	// daarom vraagt waitFor pas opnieuw na een nieuw event (de wachtrij meldt elke verandering) of
+	// na een seconde, en niet zo vaak als hij kan. Dat laatste maakte de tests die tegelijk lopen
+	// op Windows merkbaar trager.
 	waitFor := func(worktree, want string) string {
 		t.Helper()
 
 		deadline := time.Now().Add(30 * time.Second)
 		for {
+			// Eerst tellen: een event tijdens de vraag geeft dan meteen een nieuwe vraag.
+			seen := events.count()
 			text := feedback(worktree)
 			if strings.Contains(text, want) {
 				return text
@@ -94,7 +97,7 @@ func TestGetQueueFeedback(t *testing.T) {
 			if time.Now().After(deadline) {
 				t.Fatalf("get_queue_feedback zegt nog geen %q: %s", want, text)
 			}
-			time.Sleep(20 * time.Millisecond)
+			events.waitForMore(seen, time.Second)
 		}
 	}
 

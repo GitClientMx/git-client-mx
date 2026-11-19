@@ -21,6 +21,8 @@ func reflogLines(entries []ReflogEntry, ref string) []string {
 }
 
 func TestReflogReadsHeadAndLocalBranches(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	first := commit(t, dir, "a.txt", "een\n")
 	git(t, dir, "commit", "--quiet", "--allow-empty", "-m", "fix: met een dubbele punt")
@@ -96,6 +98,8 @@ func TestReflogSkipsStepsBeforeSince(t *testing.T) {
 }
 
 func TestReflogOfAnEmptyRepositoryIsEmpty(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 
 	entries, err := NewRunner().Reflog(context.Background(), dir, time.Now().Add(-time.Hour))
@@ -105,6 +109,8 @@ func TestReflogOfAnEmptyRepositoryIsEmpty(t *testing.T) {
 }
 
 func TestUnreachableFindsCommitsOnNoBranchOrTag(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	base := commit(t, dir, "a.txt", "een\n")
 	tagged := commit(t, dir, "a.txt", "getagd\n")
@@ -128,6 +134,8 @@ func TestUnreachableFindsCommitsOnNoBranchOrTag(t *testing.T) {
 }
 
 func TestParseReflog(t *testing.T) {
+	t.Parallel()
+
 	hash := "0123456789abcdef0123456789abcdef01234567"
 	out := []byte(hash + "\x00refs/heads/a@b@{1700000000}\x00\x00onderwerp\x1e\n" +
 		hash + "\x00HEAD@{1700000001}\x00rebase (finish): returning to refs/heads/a@b\x00x\x1e\n")

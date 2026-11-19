@@ -8,6 +8,8 @@ import (
 )
 
 func TestParseNameStatus(t *testing.T) {
+	t.Parallel()
+
 	out := []byte("M\x00a.txt\x00R087\x00oud.txt\x00nieuw.txt\x00A\x00map/b.txt\x00D\x00weg.txt\x00")
 
 	files, err := parseNameStatus(out)
@@ -31,6 +33,8 @@ func TestParseNameStatus(t *testing.T) {
 }
 
 func TestCommitFilesAndDiff(t *testing.T) {
+	t.Parallel()
+
 	dir, h := historyRepo(t)
 	r := NewRunner()
 	ctx := context.Background()
@@ -56,6 +60,8 @@ func TestCommitFilesAndDiff(t *testing.T) {
 }
 
 func TestCommitFilesWithRename(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	first := commit(t, dir, "oud.txt", "inhoud die lang genoeg is om als hernoeming herkend te worden\n")
 	git(t, dir, "mv", "oud.txt", "nieuw.txt")
@@ -75,6 +81,8 @@ func TestCommitFilesWithRename(t *testing.T) {
 }
 
 func TestCommitFilesRejectsInvalidRevisions(t *testing.T) {
+	t.Parallel()
+
 	r := NewRunner()
 
 	if _, err := r.CommitFiles(context.Background(), ".", "--root", nil); !errors.Is(err, ErrInvalidRevision) {
@@ -86,6 +94,8 @@ func TestCommitFilesRejectsInvalidRevisions(t *testing.T) {
 }
 
 func TestTreeDiffGivesTheChangedFilesInParts(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	commit(t, dir, "weg.txt", "weg\n")
 	commit(t, dir, "oud.txt", "inhoud die lang genoeg is om als hernoeming herkend te worden\n")
@@ -106,8 +116,7 @@ func TestTreeDiffGivesTheChangedFilesInParts(t *testing.T) {
 	}
 
 	// Eén pad per aanroep: de hernoeming blijft heel, en het verwijderde bestand valt weg.
-	treeDiffArgBytes = 1
-	t.Cleanup(func() { treeDiffArgBytes = 16 << 10 })
+	r.treeDiffArgBytes = 1
 
 	diffs, err := r.TreeDiff(ctx, dir, from, to, files)
 	if err != nil {

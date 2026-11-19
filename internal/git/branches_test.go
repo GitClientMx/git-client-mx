@@ -14,7 +14,6 @@ func remoteSetup(t *testing.T) (work, other string) {
 	requireGit(t)
 
 	base := t.TempDir()
-	isolate(t, base)
 	bare := filepath.Join(base, "remote.git")
 	work = filepath.Join(base, "work")
 	other = filepath.Join(base, "other")
@@ -29,6 +28,8 @@ func remoteSetup(t *testing.T) (work, other string) {
 }
 
 func TestParseTrack(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		in            string
 		ahead, behind int
@@ -49,6 +50,8 @@ func TestParseTrack(t *testing.T) {
 }
 
 func TestBranchesWithUpstream(t *testing.T) {
+	t.Parallel()
+
 	work, other := remoteSetup(t)
 	r := NewRunner()
 	ctx := context.Background()
@@ -85,6 +88,8 @@ func TestBranchesWithUpstream(t *testing.T) {
 }
 
 func TestUpstreamGone(t *testing.T) {
+	t.Parallel()
+
 	work, _ := remoteSetup(t)
 	r := NewRunner()
 	git(t, work, "switch", "--quiet", "--create", "tijdelijk")
@@ -104,6 +109,8 @@ func TestUpstreamGone(t *testing.T) {
 }
 
 func TestTags(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	first := commit(t, dir, "a.txt", "a\n")
 	git(t, dir, "tag", "licht")
@@ -124,6 +131,8 @@ func TestTags(t *testing.T) {
 }
 
 func TestCheckBranchName(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	r := NewRunner()
 
@@ -138,6 +147,8 @@ func TestCheckBranchName(t *testing.T) {
 }
 
 func TestBranchOperations(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	commit(t, dir, "a.txt", "a\n")
 	r := NewRunner()
@@ -183,6 +194,8 @@ func TestBranchOperations(t *testing.T) {
 }
 
 func TestSwitchToRemote(t *testing.T) {
+	t.Parallel()
+
 	work, other := remoteSetup(t)
 	r := NewRunner()
 	ctx := context.Background()

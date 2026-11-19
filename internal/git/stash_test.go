@@ -10,6 +10,8 @@ import (
 )
 
 func TestStashRefGone(t *testing.T) {
+	t.Parallel()
+
 	gone := &Error{ExitCode: 128, Stderr: "fatal: bad revision 'refs/stash'\n"}
 	if !stashRefGone(gone) || !stashRefGone(fmt.Errorf("lijst: %w", gone)) {
 		t.Error("een verdwenen refs/stash hoort geen fout te zijn")
@@ -23,6 +25,8 @@ func TestStashRefGone(t *testing.T) {
 }
 
 func TestParseStashSubject(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		subject, branch, message string
 		auto                     bool
@@ -42,6 +46,8 @@ func TestParseStashSubject(t *testing.T) {
 }
 
 func TestBlockedByLocalChanges(t *testing.T) {
+	t.Parallel()
+
 	blocked := []string{
 		"error: Your local changes to the following files would be overwritten by checkout:\n\ta.txt\nPlease commit your changes or stash them before you switch branches.\nAborting",
 		"error: The following untracked working tree files would be overwritten by merge:\n\tb.txt",
@@ -59,6 +65,8 @@ func TestBlockedByLocalChanges(t *testing.T) {
 }
 
 func TestStashPushListApplyDrop(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	commit(t, dir, "a.txt", "een\n")
 	runner := NewRunner()
@@ -131,6 +139,8 @@ func TestStashPushListApplyDrop(t *testing.T) {
 }
 
 func TestApplyStashWithConflictKeepsTheStash(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	commit(t, dir, "a.txt", "een\n")
 	runner := NewRunner()

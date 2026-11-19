@@ -6,6 +6,8 @@ import (
 )
 
 func TestGraphLinear(t *testing.T) {
+	t.Parallel()
+
 	var g Graph
 
 	rows := []GraphRow{g.Next("c", []string{"b"}), g.Next("b", []string{"a"}), g.Next("a", nil)}
@@ -21,6 +23,8 @@ func TestGraphLinear(t *testing.T) {
 }
 
 func TestGraphBranchAndMerge(t *testing.T) {
+	t.Parallel()
+
 	// m is een merge van b (main) en f (feature); beide komen uit a.
 	var g Graph
 
@@ -54,6 +58,8 @@ func TestGraphBranchAndMerge(t *testing.T) {
 }
 
 func TestGraphReusesFreeLanes(t *testing.T) {
+	t.Parallel()
+
 	// Twee losse tips na elkaar: de tweede krijgt de vrijgekomen baan 0, met een eigen kleur.
 	var g Graph
 
@@ -66,6 +72,8 @@ func TestGraphReusesFreeLanes(t *testing.T) {
 }
 
 func TestGraphMergeIntoExistingLane(t *testing.T) {
+	t.Parallel()
+
 	// t1 en t2 zijn tips van twee branches; t2 is een merge met als tweede ouder p, die al in
 	// de baan van t1 verwacht wordt.
 	var g Graph

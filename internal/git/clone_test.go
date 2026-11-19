@@ -8,6 +8,8 @@ import (
 )
 
 func TestCloneAndInit(t *testing.T) {
+	t.Parallel()
+
 	work := newRepo(t)
 	commit(t, work, "a.txt", "a\n")
 	r := NewRunner()
@@ -37,9 +39,10 @@ func TestCloneAndInit(t *testing.T) {
 
 // Een adres dat op een optie lijkt, blijft een adres: git voert niets uit.
 func TestCloneReadsTheURLNeverAsOption(t *testing.T) {
+	t.Parallel()
+
 	requireGit(t)
 	parent := t.TempDir()
-	isolate(t, parent)
 	marker := filepath.Join(parent, "uitgevoerd")
 
 	err := NewRunner().Clone(context.Background(), "--upload-pack=touch "+filepath.ToSlash(marker), filepath.Join(parent, "kloon"), nil)
@@ -52,6 +55,8 @@ func TestCloneReadsTheURLNeverAsOption(t *testing.T) {
 }
 
 func TestHostUnknownAndRemoteNotFound(t *testing.T) {
+	t.Parallel()
+
 	hosts := []string{
 		"fatal: unable to access 'https://nohost.invalid/x/y.git/': Could not resolve host: nohost.invalid",
 		"ssh: Could not resolve hostname nohost.invalid: Name or service not known\nfatal: Could not read from remote repository.",

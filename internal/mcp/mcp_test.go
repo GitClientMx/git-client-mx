@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -20,6 +21,63 @@ import (
 	"git-client-mx/internal/services"
 	"git-client-mx/internal/settings"
 )
+
+// testGitConfig is de globale git-config van de tests: een identiteit om mee te committen, en
+// niet ondertekenen. Zonder maintenance.auto start git na elke commit, merge en rebase nog een
+// proces (maintenance run --auto) dat in een repository van een paar commits niets doet; op
+// Windows kost dat merkbaar tijd.
+const testGitConfig = "[user]\n\tname = Test\n\temail = test@example.invalid\n[commit]\n\tgpgsign = false\n[maintenance]\n\tauto = false\n"
+
+// TestMain geeft alle tests één git-omgeving, voor het hele proces: testGitConfig als globale
+// config, geen systeemconfig, en geen repository zoeken boven de tijdelijke map. Per test kan dat
+// niet: t.Setenv sluit t.Parallel uit, en na elkaar duren deze tests op Windows lang, omdat elk
+// git-proces daar veel duurder is dan op Linux.
+func TestMain(m *testing.M) {
+	os.Exit(runTests(m))
+}
+
+// runTests zet de git-omgeving van TestMain klaar en draait de tests. Daarna moet de gedeelde
+// globale config nog hetzelfde zijn: schreef een test erin, dan hangen andere tests af van wat er
+// tegelijk liep. Zo'n test hoort een eigen globale config te krijgen, met t.Setenv, en loopt dan
+// niet parallel.
+func runTests(m *testing.M) int {
+	dir, err := os.MkdirTemp("", "mcp-gitconfig")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+
+		return 1
+	}
+	defer os.RemoveAll(dir)
+
+	global := filepath.Join(dir, "gitconfig")
+	if err := os.WriteFile(global, []byte(testGitConfig), 0o600); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+
+		return 1
+	}
+	// GIT_CEILING_DIRECTORIES: elke test werkt in zijn eigen map onder os.TempDir (t.TempDir), en
+	// een repository daarboven hoort er niet bij.
+	for name, value := range map[string]string{
+		"GIT_CONFIG_GLOBAL":       global,
+		"GIT_CONFIG_NOSYSTEM":     "1",
+		"GIT_CEILING_DIRECTORIES": os.TempDir(),
+	} {
+		if err := os.Setenv(name, value); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+
+			return 1
+		}
+	}
+
+	code := m.Run()
+
+	if got, err := os.ReadFile(global); err != nil || string(got) != testGitConfig {
+		fmt.Fprintf(os.Stderr, "een test veranderde de gedeelde globale git-config (%v):\n%s\n", err, got)
+		code = 1
+	}
+
+	return code
+}
 
 // fakeApp is de app voor de tools: een vaste stand, en een antwoord op elke vraag.
 type fakeApp struct {
@@ -61,6 +119,7 @@ type repo struct {
 	statuses  *services.AgentStatuses
 }
 
+// newRepo maakt de repo. De git-omgeving (identiteit, geen systeemconfig) zette TestMain al klaar.
 func newRepo(t *testing.T) *repo {
 	t.Helper()
 
@@ -69,14 +128,6 @@ func newRepo(t *testing.T) *repo {
 	}
 
 	dir := t.TempDir()
-	global := filepath.Join(t.TempDir(), "gitconfig")
-	if err := os.WriteFile(global, []byte("[user]\n\tname = Test\n\temail = test@example.invalid\n[commit]\n\tgpgsign = false\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("GIT_CONFIG_GLOBAL", global)
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(dir))
-
 	r := &repo{t: t, dir: dir}
 	r.git("init", "--quiet", "--initial-branch=main")
 	r.write("a.txt", "een\ntwee\n")
@@ -154,6 +205,8 @@ func (r *repo) ok(name, args string) string {
 }
 
 func TestReadTools(t *testing.T) {
+	t.Parallel()
+
 	r := newRepo(t)
 
 	var status statusResult
@@ -199,6 +252,8 @@ func TestReadTools(t *testing.T) {
 }
 
 func TestReadToolErrors(t *testing.T) {
+	t.Parallel()
+
 	r := newRepo(t)
 
 	tests := []struct{ name, args, want string }{
@@ -225,6 +280,8 @@ func TestReadToolErrors(t *testing.T) {
 }
 
 func TestShowTools(t *testing.T) {
+	t.Parallel()
+
 	r := newRepo(t)
 
 	r.ok("show_file", `{"path":"a.txt"}`)
@@ -243,6 +300,8 @@ func TestShowTools(t *testing.T) {
 }
 
 func TestInspectTools(t *testing.T) {
+	t.Parallel()
+
 	r := newRepo(t)
 
 	// Blame: a.txt heeft een regel uit de eerste commit, een uit de tweede en een niet gecommitte.
@@ -348,6 +407,8 @@ func TestInspectTools(t *testing.T) {
 }
 
 func TestReportStatus(t *testing.T) {
+	t.Parallel()
+
 	r := newRepo(t)
 	ctx := context.Background()
 	worktree := filepath.Join(r.dir, ".claude", "worktrees", "x")
@@ -407,6 +468,8 @@ func TestReportStatus(t *testing.T) {
 }
 
 func TestRecordIntent(t *testing.T) {
+	t.Parallel()
+
 	r := newRepo(t)
 	x := filepath.Join(r.dir, ".claude", "worktrees", "x")
 	r.git("worktree", "add", "--quiet", "-b", "agent/x", x)
@@ -470,6 +533,8 @@ func TestRecordIntent(t *testing.T) {
 }
 
 func TestWhoEdits(t *testing.T) {
+	t.Parallel()
+
 	r := newRepo(t)
 	x := filepath.Join(r.dir, ".claude", "worktrees", "x")
 	y := filepath.Join(r.dir, ".claude", "worktrees", "y")
@@ -533,6 +598,8 @@ func TestWhoEdits(t *testing.T) {
 }
 
 func TestActionsNeedSettingAndApproval(t *testing.T) {
+	t.Parallel()
+
 	r := newRepo(t)
 
 	// Uit in de instellingen: niets gevraagd, niets gedaan.
@@ -585,6 +652,8 @@ func TestActionsNeedSettingAndApproval(t *testing.T) {
 }
 
 func TestCommitAndBranchActions(t *testing.T) {
+	t.Parallel()
+
 	r := newRepo(t)
 	r.app.actions = settings.MCPActions{Stage: true, Commit: true, Branches: true}
 	r.app.approve = true
@@ -618,6 +687,8 @@ func TestCommitAndBranchActions(t *testing.T) {
 }
 
 func TestConfirmWaitsForAnswer(t *testing.T) {
+	t.Parallel()
+
 	notifier := &recordingNotifier{}
 	endpoint := NewEndpoint(Options{Settings: settings.NewStore(filepath.Join(t.TempDir(), "s.json")), Dir: t.TempDir(), Notifier: notifier, Token: NewToken()})
 	service := NewEndpointService(endpoint)
@@ -646,6 +717,8 @@ func TestConfirmWaitsForAnswer(t *testing.T) {
 }
 
 func TestAuditLogIsKept(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	endpoint := NewEndpoint(Options{Settings: settings.NewStore(filepath.Join(dir, "s.json")), Dir: dir, Token: NewToken()})
 	endpoint.Audit(AuditEntry{Tool: "push", Outcome: OutcomeRefused})
@@ -657,6 +730,8 @@ func TestAuditLogIsKept(t *testing.T) {
 }
 
 func TestEndpointOverHTTP(t *testing.T) {
+	t.Parallel()
+
 	r := newRepo(t)
 	token := NewToken()
 	server := NewServer(r.tools, "test", func() (string, error) { return token, nil }, nil)
@@ -742,6 +817,8 @@ func TestEndpointOverHTTP(t *testing.T) {
 }
 
 func TestConfigText(t *testing.T) {
+	t.Parallel()
+
 	text, err := ConfigText(ClientClaudeCode, URL(39218), "abc")
 	if err != nil || text != `claude mcp add --scope user --transport http git-client-mx http://127.0.0.1:39218/mcp --header "Authorization: Bearer abc"` {
 		t.Errorf("ConfigText = %q, %v", text, err)
@@ -769,6 +846,22 @@ func (n *recordingNotifier) Emit(name string, data any) {
 		name string
 		data any
 	}{name, data})
+}
+
+// count is het aantal events tot nu toe.
+func (n *recordingNotifier) count() int {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+
+	return len(n.events)
+}
+
+// waitForMore wacht tot er meer dan seen events zijn, of tot max voorbij is.
+func (n *recordingNotifier) waitForMore(seen int, max time.Duration) {
+	deadline := time.Now().Add(max)
+	for n.count() <= seen && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
 }
 
 // wait wacht op het laatste event met deze naam.

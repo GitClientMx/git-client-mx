@@ -9,6 +9,8 @@ import (
 )
 
 func TestParseProgress(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		in   string
 		want Progress
@@ -25,6 +27,8 @@ func TestParseProgress(t *testing.T) {
 }
 
 func TestScanLinesOrCarriageReturns(t *testing.T) {
+	t.Parallel()
+
 	data := []byte("a: 1%\ra: 50%\ra: 100%, done.\nklaar")
 	var lines []string
 	for len(data) > 0 {
@@ -38,6 +42,8 @@ func TestScanLinesOrCarriageReturns(t *testing.T) {
 }
 
 func TestStripCredentials(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct{ in, want string }{
 		{"https://github.com/team/repo.git", "https://github.com/team/repo.git"},
 		{"https://jan:geheim@github.com/team/repo.git", "https://github.com/team/repo.git"},
@@ -56,6 +62,8 @@ func TestStripCredentials(t *testing.T) {
 }
 
 func TestRemoteURL(t *testing.T) {
+	t.Parallel()
+
 	work, _ := remoteSetup(t)
 	r := NewRunner()
 	ctx := context.Background()
@@ -82,6 +90,8 @@ func TestRemoteURL(t *testing.T) {
 }
 
 func TestFetchAndAheadBehind(t *testing.T) {
+	t.Parallel()
+
 	work, other := remoteSetup(t)
 	r := NewRunner()
 	ctx := context.Background()
@@ -111,6 +121,8 @@ func TestFetchAndAheadBehind(t *testing.T) {
 }
 
 func TestMergeAndRebaseDivergedBranch(t *testing.T) {
+	t.Parallel()
+
 	for _, rebase := range []bool{false, true} {
 		work, other := remoteSetup(t)
 		r := NewRunner()
@@ -144,6 +156,8 @@ func TestMergeAndRebaseDivergedBranch(t *testing.T) {
 }
 
 func TestPushRejectedAndSetUpstream(t *testing.T) {
+	t.Parallel()
+
 	work, other := remoteSetup(t)
 	r := NewRunner()
 	ctx := context.Background()
@@ -196,6 +210,8 @@ func TestPullRebaseConfig(t *testing.T) {
 }
 
 func TestRemotes(t *testing.T) {
+	t.Parallel()
+
 	work, _ := remoteSetup(t)
 
 	remotes, err := NewRunner().Remotes(context.Background(), work)
@@ -205,6 +221,8 @@ func TestRemotes(t *testing.T) {
 }
 
 func TestExtraEnvReachesGit(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	r := NewRunner()
 	r.SetExtraEnv([]string{"GIT_AUTHOR_NAME=Uit De Omgeving"})

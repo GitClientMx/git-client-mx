@@ -9,6 +9,8 @@ import (
 )
 
 func TestBinaryReportsMissingGit(t *testing.T) {
+	t.Parallel()
+
 	r := &Runner{lookPath: func(string) (string, error) { return "", errors.New("not found") }}
 
 	if _, err := r.Binary(); !errors.Is(err, ErrGitNotFound) {
@@ -20,6 +22,8 @@ func TestBinaryReportsMissingGit(t *testing.T) {
 }
 
 func TestBinaryRemembersOnlyAFoundPath(t *testing.T) {
+	t.Parallel()
+
 	calls := 0
 	r := &Runner{lookPath: func(string) (string, error) {
 		calls++
@@ -44,6 +48,8 @@ func TestBinaryRemembersOnlyAFoundPath(t *testing.T) {
 }
 
 func TestRunReturnsGitError(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 
 	_, err := NewRunner().Read(context.Background(), dir, "rev-parse", "--verify", "--quiet", "bestaat-niet")
@@ -61,6 +67,8 @@ func TestRunReturnsGitError(t *testing.T) {
 }
 
 func TestRunHonoursCancellation(t *testing.T) {
+	t.Parallel()
+
 	requireGit(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Nanosecond)
@@ -73,6 +81,8 @@ func TestRunHonoursCancellation(t *testing.T) {
 }
 
 func TestBaseArgs(t *testing.T) {
+	t.Parallel()
+
 	if got := baseArgs(false); !slices.Contains(got, "core.fsmonitor=false") {
 		t.Errorf("baseArgs(false) = %v: mist core.fsmonitor=false", got)
 	}
@@ -88,6 +98,8 @@ func TestBaseArgs(t *testing.T) {
 // --force, terwijl de controle van de assistent alleen de volledige namen kent; daarom weigert git
 // hier elke afkorting en blijft de branch staan.
 func TestExecRefusesAbbreviatedOptions(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	commit(t, dir, "a.txt", "een\n")
 	git(t, dir, "branch", "feature")
