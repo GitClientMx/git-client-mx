@@ -261,3 +261,62 @@ func (e *signingEnv) temporaryTags() string {
 
 	return strings.TrimSpace(string(out))
 }
+
+func TestTagDetails(t *testing.T) {
+	t.Parallel()
+
+	e := newSigningEnv(t)
+	ctx := context.Background()
+	head, err := e.commitFile("a.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.git("config", "gpg.format", "ssh")
+	e.git("config", "user.signingkey", filepath.Join(e.sshDir, "id_test.pub"))
+
+	for _, req := range []TagRequest{
+		{Name: "licht", Hash: head},
+		{Name: "v0", Hash: head, Message: "onderwerp\n\nvolledig bericht\nmet twee regels"},
+		{Name: "v1", Hash: head, Message: "release 1", Sign: true},
+	} {
+		if err := e.branches.CreateTag(ctx, e.root, req); err != nil {
+			t.Fatalf("CreateTag(%+v): %v", req, err)
+		}
+	}
+
+	// Een lichte tag: de commit, geen bericht en geen tagger.
+	light, err := e.branches.TagDetails(ctx, e.root, "licht")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if light.Commit != head || light.Annotated || light.Message != "" || light.TaggerName != "" || !light.TaggerTime.IsZero() || light.Subject == "" {
+		t.Errorf("lichte tag = %+v", light)
+	}
+
+	// Geannoteerd: het volledige bericht (ook de body) en de tagger, niet ondertekend.
+	annotated, err := e.branches.TagDetails(ctx, e.root, "v0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !annotated.Annotated || annotated.Signed != "" || annotated.Commit != head ||
+		annotated.Message != "onderwerp\n\nvolledig bericht\nmet twee regels" || annotated.TaggerName == "" || annotated.TaggerTime.IsZero() {
+		t.Errorf("geannoteerde tag = %+v", annotated)
+	}
+
+	// Ondertekend: het bericht bevat de handtekening niet, het formaat staat erbij.
+	signed, err := e.branches.TagDetails(ctx, e.root, "v1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if signed.Signed != "ssh" || signed.Message != "release 1" || strings.Contains(signed.Message, "BEGIN") {
+		t.Errorf("ondertekende tag = %+v", signed)
+	}
+
+	if _, err := e.branches.TagDetails(ctx, e.root, "bestaat-niet"); errorCode(err) != CodeNotFound {
+		t.Errorf("onbekende tag = %v; want %s", err, CodeNotFound)
+	}
+	// Een prefix van een andere tag is geen tag.
+	if _, err := e.branches.TagDetails(ctx, e.root, "v"); errorCode(err) != CodeNotFound {
+		t.Errorf("prefix van een tag = %v; want %s", err, CodeNotFound)
+	}
+}

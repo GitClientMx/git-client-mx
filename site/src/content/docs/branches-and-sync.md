@@ -34,7 +34,8 @@ For the full picture open **Branches** with `Ctrl+3`. It lists:
   upstream "is gone".
 - One group per remote, with its **remote branches**.
 - **Tags**, with the commit each one points at. A signed tag has a shield next to its name; see
-  [Sign your commits and tags](../signed-commits/).
+  [Sign your commits and tags](../signed-commits/). **Details…** in a tag's menu shows its message, who made
+  it and, for a signed tag, the signature.
 
 **Filter branches and tags** narrows all three groups.
 
@@ -47,6 +48,9 @@ Every row has an actions menu: the button on the right, or a right-click.
 - **New branch**, in the toolbar, creates a branch from where you are now. **New branch from here…** in a
   row's menu starts from that branch or tag. Give it a name; the checkbox **Switch to the new branch** is on
   by default.
+- **New tag**, in the toolbar, creates a tag on the commit you are on; **Create tag here…** in a local
+  branch's menu tags the tip of that branch. Both open the same dialog as in History: name, an optional
+  message and, with a signing key, a tick to sign it.
 - **Switch** in a local branch's menu, or a click in the top bar list, moves you to it. On a remote branch,
   **Check out** creates a local branch that tracks it and switches to it.
 - **Rename…** renames a local branch.

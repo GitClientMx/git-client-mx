@@ -115,6 +115,7 @@ import {
   PullRequestInput,
   PullRequestResult,
   PullRequestSupport,
+  TagDetails,
   TagRequest,
   Terminal,
   TerminalPrompt,
@@ -218,6 +219,7 @@ export type {
   Submodule,
   SubmoduleDiff,
   SyncProgress,
+  TagDetails,
   TagInfo,
   ReleasePlan,
   ReleaseRequest,
@@ -717,6 +719,12 @@ export class Backend {
   createTag(root: string, request: TagRequest): Promise<void> {
 
     return call(() => BranchService.CreateTag(root, request));
+  }
+
+  /** De details van een tag: commit, bericht en tagger. De handtekening staat bij tagSignatures. */
+  tagDetails(root: string, name: string): Promise<TagDetails> {
+
+    return call(() => BranchService.TagDetails(root, name));
   }
 
   /** Ondertekent een bestaande tag achteraf: de naam gaat naar een ondertekend tag-object op dezelfde commit. */

@@ -201,6 +201,7 @@ export {
     SubmoduleState,
     SyncOperation,
     SyncProgress,
+    TagDetails,
     TagInfo,
     TagRequest,
     Terminal,

@@ -4,6 +4,10 @@
     <app-icon name="branch" [size]="14" />
     New branch
   </button>
+  <button type="button" class="button button--small" title="Create a tag on the current commit" [disabled]="store.busy() || !canTag()" (click)="createTag()">
+    <app-icon name="tag" [size]="14" />
+    New tag
+  </button>
   <button
     type="button"
     class="button button--small"
@@ -139,6 +143,11 @@
       <app-icon name="branch" [size]="14" />
       <span>New branch from here…</span>
     </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="createTag(branch)">
+      <app-icon name="tag" [size]="14" />
+      <span>Create tag here…</span>
+      <span class="menu__hint">On the tip of this branch</span>
+    </button>
     <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="rename(branch)">
       <app-icon name="rename" [size]="14" />
       <span>Rename…</span>
@@ -204,6 +213,12 @@
 
 <ng-template #tagMenu let-tag>
   <div class="menu" cdkMenu>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="details(tag)">
+      <app-icon name="tag" [size]="14" />
+      <span>Details…</span>
+      <span class="menu__hint">Message, tagger and signature</span>
+    </button>
+    <div class="menu__separator" role="separator"></div>
     <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="create(tag)">
       <app-icon name="branch" [size]="14" />
       <span>New branch from here…</span>
