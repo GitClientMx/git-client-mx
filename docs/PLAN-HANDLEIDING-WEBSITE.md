@@ -148,10 +148,11 @@ Alle opties draaien op Node 24, die het project al heeft.
 Aanbeveling: **Starlight**, in een eigen map `site/` (naast `frontend/`), zodat de app-build er niet
 door verandert. Inhoud als Markdown, dus makkelijk te schrijven en te laten reviewen.
 
-**Hosting:** Codeberg Pages past bij waar de repository al staat en kost niets. De build kan in
-Forgejo Actions naast de bestaande CI draaien. Het precieze Pages-mechanisme (aparte `pages`-branch
-of aparte repository) moet ik nog tegen de huidige Codeberg-documentatie nalopen voordat we
-beginnen.
+**Hosting:** Codeberg Pages, gecontroleerd tegen de documentatie van 19 nov. 2026. Het draait nu
+op git-pages: een Forgejo Actions-workflow bouwt de site en de action
+`codeberg.org/git-pages/action@v2` publiceert `site/dist/` op
+`https://<gebruiker>.codeberg.page/git-client-mx/`, met de token van de workflow zelf. Geen
+`pages`-branch en geen webhook. Gedaan in `.forgejo/workflows/site.yml`; zie `ONTWIKKELEN.md`.
 
 **Taal:** zie vraag 1 hieronder.
 

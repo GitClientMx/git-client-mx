@@ -54,6 +54,34 @@ voor publieke repositories met een vrije licentie. Anders kan een eigen
 [Forgejo-runner](https://forgejo.org/docs/latest/admin/actions/) die het label `codeberg-medium`
 krijgt, of `runs-on` in de workflow wordt aangepast.
 
+## De handleiding
+
+De gebruikershandleiding (Engels) staat in `site/`, gebouwd met Astro Starlight; het plan erachter
+is [PLAN-HANDLEIDING-WEBSITE.md](PLAN-HANDLEIDING-WEBSITE.md). Lokaal: `npm install` en `npm run dev`
+in `site`, en daarna http://localhost:4321/git-client-mx/. `npm run build` controleert ook elke
+interne link.
+
+Publiceren doet [.forgejo/workflows/site.yml](../.forgejo/workflows/site.yml) op
+https://martijnschimmel.codeberg.page/git-client-mx/. Een push naar `main` die `site/` raakt bouwt en
+publiceert met de git-pages-action van Codeberg; een pull request bouwt alleen. Er is geen
+`pages`-branch en geen webhook nodig: de action gebruikt de token van de workflow. Dat is de
+huidige methode (git-pages); de oude Pages Server v2 krijgen nieuwe gebruikers niet meer.
+De site draait onder het subpad `/git-client-mx/`, dus de pagina's linken relatief.
+
+Eenmalig, voor de eerste publicatie:
+
+- Actions staan aan op Codeberg (zie CI hierboven) en de repository is publiek.
+- De gedeelde runners zijn er alleen voor repositories met een vrije licentie, en de repository
+  heeft nog geen `LICENSE`. Kies er een en voeg hem toe, of gebruik een eigen runner.
+- Start de workflow met **Run workflow** op `main`, of push een wijziging in `site/`.
+- Weigert de action de token, dan maak je een token met `write:repository`, zet hem in het secret
+  `PAGES_TOKEN` en vervang `forge.token` in de workflow.
+
+Een eigen domein kan later: dan krijgt de workflow een `site:` met dat domein en moet de eerste keer
+`server: codeberg.page` meegegeven worden (zie de
+[Codeberg-documentatie](https://docs.codeberg.org/codeberg-pages/forgejo-actions/)). Dan vervalt ook
+het subpad, en daarmee de `base` in `site/astro.config.mjs`.
+
 ## End-to-end-tests
 
 Playwright tegen de app in de servermodus, in `frontend/e2e`. Elke test maakt een eigen
