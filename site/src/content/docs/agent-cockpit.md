@@ -53,6 +53,7 @@ details:
 | **Start Claude Code** / **Start in app** | Starts a session in its folder, in a terminal or inside the app |
 | **Open in Claude Desktop** | Opens the folder in the Claude desktop app |
 | **Add to merge queue** | Tests and reviews its work before it lands; see [the merge queue](../merge-queue/) |
+| **Create pull request…** | Pushes the branch and asks the forge for a review instead; see [below](#review-on-the-forge-instead-of-merging-here) |
 | **Merge into main…** | Merges the agent's commits into your branch, with a merge commit |
 | **Remove…** | Removes the worktree, after asking |
 
@@ -80,8 +81,8 @@ or in Claude Desktop, is not followed.
 ## Review on the forge instead of merging here
 
 Not every team merges on one laptop. If the remote is on GitHub, GitLab, Forgejo or Gitea (Codeberg), a
-worktree with its own commits gets **Create pull request…** in its menu and next to **Merge** (GitLab calls
-it a **merge request**, and the app follows). The dialog suggests the title and the description from the
+worktree with its own commits gets **Create pull request…** in its menu and next to **Merge into main…**
+(GitLab calls it a **merge request**, and the app follows). The dialog suggests the title and the description from the
 [merge dossier](../merge-queue/#the-merge-dossier): what was asked and what the agent did. Change them if you
 like, pick the branch it should go into, and press **Push and create**.
 
@@ -91,7 +92,11 @@ rejected*. If there is already an open request for that branch, the forge says s
 
 This needs a login the app can use, the same one git uses over https (the Git Credential Manager has it for
 GitHub, GitLab and others). With an SSH remote the app has no token yet, and says so; push and create the
-request yourself for now. Nothing appears for a forge the app does not know.
+request yourself for now. Nothing appears for a forge the app does not know. What the app sends, and to
+whom, is listed in [Logins and privacy](../logins-and-privacy/#creating-a-pull-request-or-merge-request).
+
+The forge decides what happens next: reviews, checks and the merge itself take place there. The app does
+not follow the request afterwards.
 
 ## Boundaries: places agents should not touch alone
 
@@ -122,6 +127,16 @@ as locked while it works in it, and the cockpit reads that as *Running*. The cla
   a worktree you have open as a tab.
 - **Add to merge queue and Merge into main… are grayed out.** The agent has no commits yet, so there is
   nothing to merge. They also need you to be on a branch, not on a detached HEAD.
+- **Create pull request… is missing.** The worktree needs commits that main doesn't have, and it can't be
+  your main folder or the worktree you are looking at in the current tab. The remote must also be on a
+  forge the app can talk to: GitHub, GitLab, Forgejo or Gitea. Bitbucket and Azure DevOps are recognised
+  but can't create requests from the app.
+- **"The app has no login for this forge".** The app uses the login git has stored for an https remote.
+  Add one under **Settings**, **Credentials** (see [Logins and privacy](../logins-and-privacy/)). Nothing
+  was pushed. With an SSH remote there is no login to use.
+- **"The forge refused the login or does not allow this".** The token is expired, or it may not create
+  requests. Sign in again with a token that has that right.
+- **"There is already an open request for this branch and base".** Open it on the forge instead.
 - **You removed an agent too soon.** Its branch and commits are in the reflog; see
   [Lost & found](../lost-and-found/).
 

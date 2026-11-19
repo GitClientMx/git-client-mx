@@ -114,6 +114,15 @@ the usual name of the one you cloned from.
 A Claude Code session that works in its own worktree and branch, so several agents can work
 at once without stepping on each other. See [the agent cockpit](../agent-cockpit/).
 
+### Pull request (merge request)
+A request on a forge such as GitHub, GitLab or Codeberg to bring one branch into another, where others
+can read the changes and comment before it is merged. GitLab calls it a merge request. The app can make
+one for an agent's branch. See [Review on the forge](../agent-cockpit/#review-on-the-forge-instead-of-merging-here).
+
+### Forge
+The website that hosts your remote and adds review and checks to it: GitHub, GitLab, Forgejo, Gitea
+(Codeberg). See [Logins and privacy](../logins-and-privacy/#ci-status-in-the-history).
+
 ### Merge queue
 A local check that test-merges an agent's branch, runs your tests on the result and flags
 suspicious changes before it lands. See [the merge queue](../merge-queue/).

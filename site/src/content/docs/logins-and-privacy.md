@@ -110,6 +110,20 @@ Some practical points:
 
 Every request carries a User-Agent that says `git-client-mx/` and the app version.
 
+### Creating a pull request or merge request
+
+This is the only place where the app **writes** to a forge, and only when you press **Push and create** in
+the dialog of [the cockpit](../agent-cockpit/#review-on-the-forge-instead-of-merging-here). Two things happen:
+
+1. Git pushes the branch to your remote, the same way as a push from **Branches**. It is never forced.
+2. The app asks the forge's API (the same hosts as in the table above) to create the request. This sends
+   the **title**, the **description** and the names of the two branches, which you saw and could change in
+   the dialog. It sends the token in the same way as the CI lookup. Your commits themselves travel only
+   through the push.
+
+Without a stored login, nothing happens at all: not even the push. Afterwards the app opens the new page in
+your browser.
+
 ## The automatic update
 
 Official builds for Windows check for a new version. A build you made yourself does not: under **Settings**, **General**, **Updates** it says *This build does not check for updates.*
@@ -132,7 +146,7 @@ To switch it off, untick **Check automatically, at startup and then every day** 
 - It never stores your git passwords, tokens or SSH passphrases itself.
 - It never sends anything to Anthropic unless you use Claude, and never without your API key.
 - It never reports usage, statistics or crashes. There is no telemetry in the code: the only internet requests are the ones above.
-- It never sends your code or commit history to a forge or to the update server.
+- It never sends your code or commit history to a forge or to the update server, apart from a push you start yourself (also when you create a pull request) and the title and description you confirm in that dialog.
 - It never accepts connections from other computers: the askpass connection and the MCP endpoint listen on `127.0.0.1` only.
 - It never overwrites an SSH key, and a key you remove goes to the recycle bin.
 

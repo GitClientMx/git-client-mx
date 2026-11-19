@@ -89,6 +89,10 @@ no longer what would land. The app then refuses to merge, and the card starts ov
 same goes for the other branches in the queue after you merge one: they were tested against the old
 `main`. A merge can be undone with `Ctrl+Shift+Z`.
 
+If your team reviews on a forge instead, skip the merge and
+[create a pull request](../agent-cockpit/#review-on-the-forge-instead-of-merging-here) from the cockpit.
+The dossier is then the request's description.
+
 ## Under the hood
 
 The trial merge is made with `git merge-tree` and checked out in a temporary worktree in your system's
