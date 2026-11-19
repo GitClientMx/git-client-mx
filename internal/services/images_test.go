@@ -8,6 +8,8 @@ import (
 )
 
 func TestImages(t *testing.T) {
+	t.Parallel()
+
 	e := openRepo(t)
 	ctx := context.Background()
 	e.commit("logo.png", "oud plaatje")

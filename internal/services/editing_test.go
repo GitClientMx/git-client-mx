@@ -29,6 +29,8 @@ func editing(info WorktreeInfo) map[string][]string {
 }
 
 func TestEditingSeesWorkThatIsNotCommittedYet(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	one, two, three, four := w.create("one"), w.create("two"), w.create("three"), w.create("four")
 
@@ -66,6 +68,8 @@ func TestEditingSeesWorkThatIsNotCommittedYet(t *testing.T) {
 }
 
 func TestWhoEdits(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 	one, two, three := w.create("one"), w.create("two"), w.create("three")
@@ -121,6 +125,8 @@ func TestWhoEdits(t *testing.T) {
 }
 
 func TestWhoEditsRefusesBadInput(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 	one, three := w.create("one"), w.create("three")
@@ -152,6 +158,8 @@ func TestWhoEditsRefusesBadInput(t *testing.T) {
 }
 
 func TestWorktreeOfPrefersTheMainWorktree(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 

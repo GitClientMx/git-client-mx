@@ -65,6 +65,8 @@ func (s *syncEnv) otherCommit(file string) {
 }
 
 func TestPullFastForwardAndUpToDate(t *testing.T) {
+	t.Parallel()
+
 	s := newSyncEnv(t)
 	ctx := context.Background()
 	s.otherCommit("b.txt")
@@ -82,6 +84,8 @@ func TestPullFastForwardAndUpToDate(t *testing.T) {
 }
 
 func TestPullDivergedNeedsStrategyThenRemembers(t *testing.T) {
+	t.Parallel()
+
 	s := newSyncEnv(t)
 	ctx := context.Background()
 	s.otherCommit("b.txt")
@@ -107,6 +111,8 @@ func TestPullDivergedNeedsStrategyThenRemembers(t *testing.T) {
 }
 
 func TestPullConflict(t *testing.T) {
+	t.Parallel()
+
 	s := newSyncEnv(t)
 	ctx := context.Background()
 	s.otherCommit("x.txt")
@@ -117,6 +123,8 @@ func TestPullConflict(t *testing.T) {
 }
 
 func TestPushAndProgress(t *testing.T) {
+	t.Parallel()
+
 	s := newSyncEnv(t)
 	ctx := context.Background()
 	s.commit("c.txt", "c\n")
@@ -142,6 +150,8 @@ func TestPushAndProgress(t *testing.T) {
 }
 
 func TestPushRejected(t *testing.T) {
+	t.Parallel()
+
 	s := newSyncEnv(t)
 	s.otherCommit("b.txt")
 	s.commit("c.txt", "c\n")
@@ -150,6 +160,8 @@ func TestPushRejected(t *testing.T) {
 }
 
 func TestSyncIsOneAtATime(t *testing.T) {
+	t.Parallel()
+
 	s := newSyncEnv(t)
 
 	release, err := s.sync.acquire(s.root)
@@ -165,6 +177,8 @@ func TestSyncIsOneAtATime(t *testing.T) {
 }
 
 func TestBranchServiceFlow(t *testing.T) {
+	t.Parallel()
+
 	s := newSyncEnv(t)
 	ctx := context.Background()
 	runIn(t, s.other, "switch", "--quiet", "--create", "feature/remote")
@@ -221,6 +235,8 @@ func TestBranchServiceFlow(t *testing.T) {
 }
 
 func TestAskpassBroker(t *testing.T) {
+	t.Parallel()
+
 	notifier := &fakeNotifier{}
 	broker := NewAskpassBroker(notifier)
 	service := NewAskpassService(broker)
@@ -294,6 +310,22 @@ func (f *fakeNotifier) Emit(_ string, data any) {
 	f.events = append(f.events, data)
 }
 
+// count is het aantal events tot nu toe.
+func (f *fakeNotifier) count() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return len(f.events)
+}
+
+// waitForMore wacht tot er meer dan seen events zijn, of tot max voorbij is.
+func (f *fakeNotifier) waitForMore(seen int, max time.Duration) {
+	deadline := time.Now().Add(max)
+	for f.count() <= seen && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
 func (f *fakeNotifier) progressEvents() []SyncProgress {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -323,6 +355,8 @@ func (f *fakeNotifier) askpass() []AskpassRequest {
 }
 
 func TestFetchInBackground(t *testing.T) {
+	t.Parallel()
+
 	s := newSyncEnv(t)
 	ctx := context.Background()
 	s.otherCommit("b.txt")
@@ -342,6 +376,8 @@ func TestFetchInBackground(t *testing.T) {
 }
 
 func TestFetchInBackgroundWithoutRemotes(t *testing.T) {
+	t.Parallel()
+
 	e := openRepo(t)
 	e.commit("a.txt", "een\n")
 

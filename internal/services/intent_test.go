@@ -10,6 +10,8 @@ import (
 )
 
 func TestRecordIntentShowsInHistoryAndBlame(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 	one := w.create("one")
@@ -70,6 +72,8 @@ func TestRecordIntentShowsInHistoryAndBlame(t *testing.T) {
 }
 
 func TestRecordIntentRefusesBadInput(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 	one := w.create("one")

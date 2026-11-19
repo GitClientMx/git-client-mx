@@ -25,6 +25,8 @@ func conflicting(t *testing.T) *env {
 }
 
 func TestMergeReportsConflictAndOperation(t *testing.T) {
+	t.Parallel()
+
 	e := conflicting(t)
 	ctx := context.Background()
 
@@ -55,6 +57,8 @@ func TestMergeReportsConflictAndOperation(t *testing.T) {
 }
 
 func TestMergeRejectsUnknownRef(t *testing.T) {
+	t.Parallel()
+
 	e := conflicting(t)
 
 	assertCode(t, e.operations.Merge(context.Background(), e.root, "--help", false), CodeInvalidArgument)
@@ -62,6 +66,8 @@ func TestMergeRejectsUnknownRef(t *testing.T) {
 }
 
 func TestConflictFileAndSave(t *testing.T) {
+	t.Parallel()
+
 	e := conflicting(t)
 	ctx := context.Background()
 	_ = e.operations.Merge(ctx, e.root, "feature", false)
@@ -97,6 +103,8 @@ func TestConflictFileAndSave(t *testing.T) {
 }
 
 func TestSaveKeepsCRLF(t *testing.T) {
+	t.Parallel()
+
 	e := openRepo(t)
 	e.git("config", "core.autocrlf", "false")
 	e.commit("a.txt", "een\r\ntwee\r\n")
@@ -122,6 +130,8 @@ func TestSaveKeepsCRLF(t *testing.T) {
 }
 
 func TestResolveWithWholeSide(t *testing.T) {
+	t.Parallel()
+
 	e := conflicting(t)
 	ctx := context.Background()
 	_ = e.operations.Merge(ctx, e.root, "feature", false)
@@ -138,6 +148,8 @@ func TestResolveWithWholeSide(t *testing.T) {
 }
 
 func TestResolveDeletedSide(t *testing.T) {
+	t.Parallel()
+
 	e := openRepo(t)
 	e.commit("a.txt", "een\n")
 	e.git("switch", "--quiet", "-c", "feature")
@@ -169,6 +181,8 @@ func TestResolveDeletedSide(t *testing.T) {
 }
 
 func TestMarkResolvedChecksMarkers(t *testing.T) {
+	t.Parallel()
+
 	e := conflicting(t)
 	ctx := context.Background()
 	_ = e.operations.Merge(ctx, e.root, "feature", false)
@@ -183,6 +197,8 @@ func TestMarkResolvedChecksMarkers(t *testing.T) {
 }
 
 func TestRebaseThroughServices(t *testing.T) {
+	t.Parallel()
+
 	e := conflicting(t)
 	e.git("switch", "--quiet", "feature")
 	ctx := context.Background()
@@ -214,6 +230,8 @@ func TestRebaseThroughServices(t *testing.T) {
 }
 
 func TestContinueEmptyCherryPick(t *testing.T) {
+	t.Parallel()
+
 	e := conflicting(t)
 	ctx := context.Background()
 	// Een cherry-pick start de app niet zelf, maar hij moet hem wel kunnen afmaken.

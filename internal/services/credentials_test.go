@@ -77,6 +77,8 @@ func machineLogins() *fakeLogins {
 // Referentiebeheer, ook met een eigen GIT_CONFIG_GLOBAL.
 const fakeManager = "!true manager"
 
+// credentialEnv is een env met een CredentialService op nep-logins. Met een helper staat die in
+// een eigen globale config (ownGlobalConfig), dus dan loopt de test niet parallel.
 func credentialEnv(t *testing.T, helper string) (*env, *CredentialService, *fakeLogins) {
 	t.Helper()
 
@@ -86,6 +88,7 @@ func credentialEnv(t *testing.T, helper string) (*env, *CredentialService, *fake
 
 	e := newEnv(t)
 	if helper != "" {
+		e.ownGlobalConfig()
 		e.git("config", "--global", "credential.helper", helper)
 	}
 	store := machineLogins()
@@ -94,6 +97,8 @@ func credentialEnv(t *testing.T, helper string) (*env, *CredentialService, *fake
 }
 
 func TestParseLogins(t *testing.T) {
+	t.Parallel()
+
 	logins := parseLogins("git", machineLogins().entries)
 
 	var got []string
@@ -274,6 +279,8 @@ func TestForget(t *testing.T) {
 }
 
 func TestParseLoginsNormalizesHosts(t *testing.T) {
+	t.Parallel()
+
 	logins := parseLogins("git", []credstore.Entry{
 		{Target: "git:https://GitHub.com:443", UserName: "jan"},
 		{Target: "git:https://refresh_token.GitHub.com", UserName: "OAUTH_USER"},
@@ -294,6 +301,7 @@ func TestParseLoginsNormalizesHosts(t *testing.T) {
 
 func TestForgetAlsoAsksTheHelper(t *testing.T) {
 	e := newEnv(t)
+	e.ownGlobalConfig()
 	file := filepath.Join(t.TempDir(), "credentials")
 	e.git("config", "--global", "credential.helper", "store --file "+filepath.ToSlash(file))
 	service := NewCredentialService(git.NewRunner(), &fakeLogins{unsupported: true})
@@ -348,6 +356,8 @@ func TestLoginValidation(t *testing.T) {
 }
 
 func TestSignInWithoutAnswerIsAborted(t *testing.T) {
+	t.Parallel()
+
 	_, service, _ := credentialEnv(t, "")
 
 	var appErr *Error
@@ -358,6 +368,7 @@ func TestSignInWithoutAnswerIsAborted(t *testing.T) {
 
 func TestIdentityService(t *testing.T) {
 	e := openRepo(t)
+	e.ownGlobalConfig()
 	service := NewIdentityService(e.workspace)
 	ctx := context.Background()
 
@@ -434,6 +445,8 @@ func TestCommitWithoutIdentity(t *testing.T) {
 }
 
 func TestSSHKeyService(t *testing.T) {
+	t.Parallel()
+
 	dir := filepath.Join(t.TempDir(), ".ssh")
 	trash := &fakeTrash{}
 	service := NewSSHKeyService(func() (string, error) { return dir, nil }, trash.move)

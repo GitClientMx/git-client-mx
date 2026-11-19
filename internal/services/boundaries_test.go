@@ -39,6 +39,8 @@ func (w *worktreeEnv) writeNested(dir, file, content string) {
 }
 
 func TestBoundaryServiceSavesPerRepository(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 	service, store := withBoundaries(w)
@@ -80,6 +82,8 @@ func TestBoundaryServiceSavesPerRepository(t *testing.T) {
 }
 
 func TestBoundaryServiceRefuses(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 	service, store := withBoundaries(w, settings.AgentBoundary{Pattern: "composer.lock", Reason: "Only I update dependencies"})
@@ -117,6 +121,8 @@ func TestBoundaryServiceRefuses(t *testing.T) {
 }
 
 func TestListMarksWorktreesInsideBoundaries(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	one, two, three := w.create("one"), w.create("two"), w.create("three")
 
@@ -162,6 +168,8 @@ func TestListMarksWorktreesInsideBoundaries(t *testing.T) {
 }
 
 func TestWhoEditsNamesTheBoundary(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 	one := w.create("one")

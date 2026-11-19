@@ -19,6 +19,8 @@ func findEntry(t *testing.T, reflog Reflog, ref, hash, action string) ReflogEntr
 }
 
 func TestReflogMarksLostCommitsAndRestoresThemAsABranch(t *testing.T) {
+	t.Parallel()
+
 	e := openRepo(t)
 	ctx := context.Background()
 	history := NewHistoryService(e.workspace)
@@ -78,6 +80,8 @@ func TestReflogMarksLostCommitsAndRestoresThemAsABranch(t *testing.T) {
 
 // Reset to here: de reset uit Historie, ook naar een verloren commit, en die kan terug.
 func TestResetToALostCommitCanBeUndone(t *testing.T) {
+	t.Parallel()
+
 	e := openRepo(t)
 	ctx := context.Background()
 	e.commit("a.txt", "een\n")
@@ -102,6 +106,8 @@ func TestResetToALostCommitCanBeUndone(t *testing.T) {
 }
 
 func TestReflogOfAnEmptyRepository(t *testing.T) {
+	t.Parallel()
+
 	e := openRepo(t)
 
 	reflog, err := NewHistoryService(e.workspace).Reflog(context.Background(), e.root)

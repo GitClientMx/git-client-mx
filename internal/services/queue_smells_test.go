@@ -37,6 +37,8 @@ func diffOf(file string, fresh bool, lines ...string) git.FileDiff {
 }
 
 func TestSmellPatterns(t *testing.T) {
+	t.Parallel()
+
 	cases := []struct {
 		name  string
 		file  string
@@ -164,6 +166,8 @@ func TestSmellPatterns(t *testing.T) {
 }
 
 func TestSmellTextIsTheLineTrimmed(t *testing.T) {
+	t.Parallel()
+
 	smells := diffSmells(diffOf("a_test.go", false, "+\t\tt.Skip(\"later\")  "))
 	if len(smells) != 1 || smells[0].Text != `t.Skip("later")` {
 		t.Errorf("tekens = %+v", smells)
@@ -182,6 +186,8 @@ func TestSmellTextIsTheLineTrimmed(t *testing.T) {
 }
 
 func TestRemovedTestFilesAndSnapshots(t *testing.T) {
+	t.Parallel()
+
 	files := []git.CommitFile{
 		{Path: "internal/sync_test.go", Change: git.ChangeDeleted},
 		{Path: "src/app.spec.ts", Change: git.ChangeDeleted},
@@ -213,6 +219,8 @@ func TestRemovedTestFilesAndSnapshots(t *testing.T) {
 }
 
 func TestOnlyFilesWithRulesAreScanned(t *testing.T) {
+	t.Parallel()
+
 	for file, want := range map[string]bool{
 		"src/a.ts":                    true,
 		"internal/a.go":               true,
