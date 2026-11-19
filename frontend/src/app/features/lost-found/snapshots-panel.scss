@@ -1,0 +1,45 @@
+// De snapshots: links de lijst, rechts de bestanden en diff van de gekozen snapshot met Restore.
+@use 'layout';
+
+:host {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+// Een korte melding van wat Take of Restore deed.
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  margin: var(--space-2) var(--space-3) 0;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+// Een snapshot: waarom, dan wanneer en van welke worktree, dan de bestanden.
+.snapshot {
+  &__meta,
+  &__files {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__worktree--other {
+    color: var(--color-accent);
+  }
+
+  // Een git-commando in de uitleg breekt niet midden in af.
+  &__command {
+    white-space: nowrap;
+  }
+}
+
+.step__skipped {
+  color: var(--color-danger);
+}

@@ -38,6 +38,9 @@ const (
 	UndoRevert       UndoKind = "revert"
 	UndoReset        UndoKind = "reset"
 	UndoCreateTag    UndoKind = "createTag"
+	// UndoRestoreSnapshot zet de bestanden terug zoals ze vóór het terugzetten van een snapshot
+	// waren (zie SnapshotService.Restore).
+	UndoRestoreSnapshot UndoKind = "restoreSnapshot"
 )
 
 // Waarom ongedaan maken niet (meer) kan.
@@ -84,7 +87,7 @@ type undoRecord struct {
 	Branch string `json:"branch,omitempty"`
 	Before string `json:"before,omitempty"`
 	After  string `json:"after,omitempty"`
-	// Files: de weggegooide bestanden.
+	// Files: de weggegooide of door een snapshot overschreven bestanden.
 	Files []undoFile `json:"files,omitempty"`
 	// Name, Hash en Upstream: een verwijderde branch. Hash en Message: een weggegooide stash.
 	Name     string `json:"name,omitempty"`
@@ -390,7 +393,7 @@ func (s *UndoService) blocked(ctx context.Context, root string, rec undoRecord) 
 		if !runner.TagPointsTo(ctx, root, rec.Name, rec.Hash) {
 			return BlockedTagMoved
 		}
-	case UndoDiscard:
+	case UndoDiscard, UndoRestoreSnapshot:
 		for _, f := range rec.Files {
 			if current, err := s.workspace.currentHash(ctx, root, f.Path); err != nil || current != f.After {
 				return BlockedFileChanged
@@ -425,7 +428,7 @@ func (s *UndoService) apply(ctx context.Context, root string, rec undoRecord) er
 		return s.undoReset(ctx, root, rec)
 	case UndoCreateTag:
 		return runner.DeleteTag(ctx, root, rec.Name)
-	case UndoDiscard:
+	case UndoDiscard, UndoRestoreSnapshot:
 		return s.restoreFiles(ctx, root, rec.Files)
 	case UndoDeleteBranch:
 		if err := runner.CreateBranch(ctx, root, rec.Name, rec.Hash, false); err != nil {

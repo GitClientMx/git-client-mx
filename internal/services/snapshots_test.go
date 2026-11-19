@@ -1,0 +1,518 @@
+package services
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"git-client-mx/internal/git"
+)
+
+// snapshots geeft de lijst van snapshots.
+func (e *env) snapshots() []Snapshot {
+	e.t.Helper()
+
+	list, err := NewSnapshotService(e.workspace).List(context.Background(), e.root)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+
+	return list
+}
+
+// take maakt met de hand een snapshot en zegt of er een bij kwam.
+func (e *env) take() bool {
+	e.t.Helper()
+
+	made, err := NewSnapshotService(e.workspace).Take(context.Background(), e.root)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+
+	return made
+}
+
+// state is de index en de status van de werkmap, om te zien dat een snapshot niets veranderde.
+func (e *env) state() []byte {
+	e.t.Helper()
+
+	index, err := os.ReadFile(filepath.Join(e.dir, ".git", "index"))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	out, err := e.workspace.git.Read(context.Background(), e.dir, "status", "--porcelain=v2", "-z", "--untracked-files=all")
+	if err != nil {
+		e.t.Fatal(err)
+	}
+
+	return append(index, out...)
+}
+
+func (e *env) assertMissing(file string) {
+	e.t.Helper()
+
+	if _, err := os.Lstat(filepath.Join(e.dir, filepath.FromSlash(file))); !errors.Is(err, os.ErrNotExist) {
+		e.t.Errorf("%s exists: %v", file, err)
+	}
+}
+
+func TestSnapshotKeepsChangedStagedAndUntrackedFilesWithoutTouchingThem(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	e.commit(".gitignore", "*.log\n")
+	e.commit("a.txt", "a\n")
+	e.write("a.txt", "gewijzigd\n")
+	e.write("gestaged.txt", "gestaged\n")
+	e.git("add", "gestaged.txt")
+	e.write("nieuw.txt", "niet gevolgd\n")
+	e.write("debug.log", "genegeerd\n")
+
+	before := e.state()
+	if !e.take() {
+		t.Fatal("Take made no snapshot")
+	}
+	if after := e.state(); !bytes.Equal(before, after) {
+		t.Error("the snapshot changed the index or the working tree")
+	}
+
+	list := e.snapshots()
+	if len(list) != 1 {
+		t.Fatalf("snapshots = %+v", list)
+	}
+	got := list[0]
+	if got.Reason != SnapshotManual || !got.Current || got.Branch != "main" || got.Base != e.rev("HEAD") || !samePath(got.Worktree, e.root) {
+		t.Errorf("snapshot = %+v", got)
+	}
+	if want := []string{"a.txt", "gestaged.txt", "nieuw.txt"}; !slices.Equal(got.Files, want) || got.FileCount != 3 {
+		t.Errorf("files = %v (%d), want %v", got.Files, got.FileCount, want)
+	}
+	if time.Since(got.Time) > time.Minute {
+		t.Errorf("time = %v", got.Time)
+	}
+
+	// De commit is gewoon te bekijken, zoals in Lost & found.
+	details, err := NewHistoryService(e.workspace).Commit(context.Background(), e.root, got.Hash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if details.Subject != "Snapshot of uncommitted work" || len(details.Files) != 3 {
+		t.Errorf("details = %+v", details)
+	}
+}
+
+func TestSnapshotOnlyWhenSomethingChanged(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	e.commit("a.txt", "a\n")
+
+	if e.take() {
+		t.Error("a snapshot of a clean working tree")
+	}
+	e.write("a.txt", "een\n")
+	if !e.take() {
+		t.Fatal("no snapshot after a change")
+	}
+	if e.take() {
+		t.Error("the same snapshot twice")
+	}
+	e.write("a.txt", "twee\n")
+	if !e.take() {
+		t.Error("no snapshot after another change")
+	}
+	// Terug naar wat er al in een snapshot staat, maar niet de vorige: wel een nieuwe.
+	e.write("a.txt", "een\n")
+	if !e.take() {
+		t.Error("no snapshot when going back to an older state")
+	}
+	if n := len(e.snapshots()); n != 3 {
+		t.Errorf("%d snapshots, want 3", n)
+	}
+}
+
+func TestHardResetTakesASnapshotThatRestoreBringsBack(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	ctx := context.Background()
+	e.commit("a.txt", "a\n")
+	e.commit("weg.txt", "weg\n")
+	head := e.rev("HEAD")
+	e.write("a.txt", "eigen werk\n")
+	if err := os.Mkdir(filepath.Join(e.dir, "map"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	e.write("map/nieuw.txt", "nieuw bestand\n")
+	if err := os.Remove(filepath.Join(e.dir, "weg.txt")); err != nil {
+		t.Fatal(err)
+	}
+
+	// Een harde reset in de app gooit het werk weg, maar maakt eerst een snapshot. Daarna ook
+	// nog een clean in de terminal: niets meer over.
+	if err := e.branches.Reset(ctx, e.root, head, ResetHard); err != nil {
+		t.Fatal(err)
+	}
+	e.git("clean", "--quiet", "-fd")
+	e.assertContent("a.txt", "a\n")
+	e.assertMissing("map/nieuw.txt")
+
+	list := e.snapshots()
+	if len(list) != 1 || list[0].Reason != SnapshotReset {
+		t.Fatalf("snapshots = %+v", list)
+	}
+
+	restored, err := NewSnapshotService(e.workspace).Restore(ctx, e.root, list[0].Hash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"a.txt", "map/nieuw.txt", "weg.txt"}; !slices.Equal(restored, want) {
+		t.Errorf("restored = %v, want %v", restored, want)
+	}
+	e.assertContent("a.txt", "eigen werk\n")
+	e.assertContent("map/nieuw.txt", "nieuw bestand\n")
+	e.assertMissing("weg.txt")
+	if staged, err := e.workspace.git.HasStagedChanges(ctx, e.root); err != nil || staged {
+		t.Errorf("staged changes after restore: %v, %v", staged, err)
+	}
+
+	// Nog een keer: alles staat er al.
+	if again, err := NewSnapshotService(e.workspace).Restore(ctx, e.root, list[0].Hash); err != nil || len(again) != 0 {
+		t.Errorf("restore again = %v, %v", again, err)
+	}
+
+	// Ongedaan maken zet de werkmap terug zoals vlak voor de Restore.
+	e.undoFirst(UndoRestoreSnapshot)
+	e.assertContent("a.txt", "a\n")
+	e.assertContent("weg.txt", "weg\n")
+	e.assertMissing("map/nieuw.txt")
+}
+
+func TestRestoreRefusesToOverwriteOwnWork(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	ctx := context.Background()
+	e.commit("a.txt", "a\n")
+	e.commit("b.txt", "b\n")
+	e.write("a.txt", "snapshot\n")
+	e.write("b.txt", "snapshot\n")
+	if !e.take() {
+		t.Fatal("no snapshot")
+	}
+	hash := e.snapshots()[0].Hash
+
+	// a.txt is daarna zelf weer veranderd; b.txt is terug zoals in HEAD.
+	e.write("a.txt", "later werk\n")
+	e.git("checkout", "--", "b.txt")
+	before := e.state()
+
+	_, err := NewSnapshotService(e.workspace).Restore(ctx, e.root, hash)
+	assertCode(t, err, CodeSnapshotConflict)
+	var serviceErr *Error
+	if errors.As(err, &serviceErr) && serviceErr.Detail != "a.txt" {
+		t.Errorf("Detail = %q, want only a.txt", serviceErr.Detail)
+	}
+	if after := e.state(); !bytes.Equal(before, after) {
+		t.Error("a refused restore changed the working tree")
+	}
+	e.assertContent("a.txt", "later werk\n")
+
+	// Zonder dat eigen werk (in de stash) lukt het wel.
+	e.git("stash", "push", "--quiet")
+	if _, err := NewSnapshotService(e.workspace).Restore(ctx, e.root, hash); err != nil {
+		t.Fatal(err)
+	}
+	e.assertContent("a.txt", "snapshot\n")
+	e.assertContent("b.txt", "snapshot\n")
+
+	// Onbekende snapshots en opties komen niet bij git.
+	_, err = NewSnapshotService(e.workspace).Restore(ctx, e.root, e.rev("HEAD"))
+	assertCode(t, err, CodeNotFound)
+	_, err = NewSnapshotService(e.workspace).Restore(ctx, e.root, "--force")
+	assertCode(t, err, CodeInvalidArgument)
+}
+
+func TestRestoreSavesTheCurrentWorkFirst(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	ctx := context.Background()
+	e.commit("a.txt", "a\n")
+	e.write("a.txt", "oud\n")
+	if !e.take() {
+		t.Fatal("no snapshot")
+	}
+	old := e.snapshots()[0].Hash
+
+	// Na een reset in de terminal een nieuw, ander bestand: dat mag Restore niet kwijtraken.
+	e.git("reset", "--quiet", "--hard")
+	e.write("ander.txt", "huidig werk\n")
+	if _, err := NewSnapshotService(e.workspace).Restore(ctx, e.root, old); err != nil {
+		t.Fatal(err)
+	}
+	e.assertContent("a.txt", "oud\n")
+	e.assertContent("ander.txt", "huidig werk\n")
+
+	list := e.snapshots()
+	if len(list) != 2 || list[0].Reason != SnapshotRestore || !slices.Equal(list[0].Files, []string{"ander.txt"}) {
+		t.Errorf("snapshots = %+v", list)
+	}
+}
+
+func TestDiscardAndSwitchTakeSnapshots(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	ctx := context.Background()
+	e.commit("a.txt", "a\n")
+	e.git("branch", "ander")
+
+	e.write("a.txt", "weg te gooien\n")
+	if err := e.changes.Discard(ctx, e.root, []string{"a.txt"}); err != nil {
+		t.Fatal(err)
+	}
+	e.write("los.txt", "gaat mee\n")
+	if err := e.branches.Switch(ctx, e.root, "ander"); err != nil {
+		t.Fatal(err)
+	}
+	// Terug wisselen met dezelfde werkmap: dat staat al in de vorige snapshot.
+	if err := e.branches.Switch(ctx, e.root, "main"); err != nil {
+		t.Fatal(err)
+	}
+
+	var reasons []SnapshotReason
+	for _, snapshot := range e.snapshots() {
+		reasons = append(reasons, snapshot.Reason)
+	}
+	if want := []SnapshotReason{SnapshotSwitch, SnapshotDiscard}; !slices.Equal(reasons, want) {
+		t.Errorf("reasons = %v, want %v", reasons, want)
+	}
+}
+
+func TestPruneSnapshotsOlderThanAWeek(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	ctx := context.Background()
+	e.commit("a.txt", "a\n")
+	e.write("a.txt", "een\n")
+	e.take()
+	// De reflog telt in seconden.
+	time.Sleep(1100 * time.Millisecond)
+	e.write("a.txt", "twee\n")
+	e.take()
+	list := e.snapshots()
+	if len(list) != 2 {
+		t.Fatalf("snapshots = %+v", list)
+	}
+
+	// Nu: niets te oud.
+	if err := e.workspace.pruneSnapshots(ctx, e.root, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(e.snapshots()); n != 2 {
+		t.Fatalf("%d snapshots after pruning nothing", n)
+	}
+
+	// Een week na de nieuwste: de oudste is weg.
+	if err := e.workspace.pruneSnapshots(ctx, e.root, list[0].Time.AddDate(0, 0, SnapshotDays)); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.snapshots(); len(got) != 1 || got[0].Hash != list[0].Hash {
+		t.Fatalf("after pruning the oldest: %+v", got)
+	}
+
+	// Later: alles, met de ref.
+	if err := e.workspace.pruneSnapshots(ctx, e.root, time.Now().AddDate(0, 0, SnapshotDays+1)); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.snapshots(); len(got) != 0 {
+		t.Errorf("after pruning everything: %+v", got)
+	}
+	if refs, err := e.workspace.git.SnapshotRefs(ctx, e.root); err != nil || len(refs) != 0 {
+		t.Errorf("refs = %v, %v", refs, err)
+	}
+}
+
+func TestSnapshotsPerWorktreeAndHiddenAsBranches(t *testing.T) {
+	t.Parallel()
+
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+	one := w.create("one")
+	w.writeIn(one, "agent.txt", "werk van de agent\n")
+	w.write("a.txt", "werk in main\n")
+
+	if !w.take() {
+		t.Fatal("no snapshot of the main worktree")
+	}
+	if _, err := w.workspace.takeSnapshot(ctx, one, SnapshotManual); err != nil {
+		t.Fatal(err)
+	}
+
+	refs, err := w.workspace.git.SnapshotRefs(ctx, w.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := make([]string, 0, len(refs))
+	for ref := range refs {
+		names = append(names, strings.TrimPrefix(ref, git.SnapshotRefPrefix))
+	}
+	slices.Sort(names)
+	if want := []string{"main", "worktrees/one"}; !slices.Equal(names, want) {
+		t.Errorf("refs = %v, want %v", names, want)
+	}
+
+	list := w.snapshots()
+	if len(list) != 2 {
+		t.Fatalf("snapshots = %+v", list)
+	}
+	for _, snapshot := range list {
+		mine := samePath(snapshot.Worktree, w.root)
+		if snapshot.Current != mine || (!mine && !samePath(snapshot.Worktree, one)) {
+			t.Errorf("snapshot of %s: Current = %v", snapshot.Worktree, snapshot.Current)
+		}
+		if !mine && snapshot.Branch != "agent/one" {
+			t.Errorf("branch of the agent snapshot = %q", snapshot.Branch)
+		}
+	}
+
+	// Nergens een branch: niet in de branchlijst, niet in de historie van alle branches en niet in
+	// Lost & found.
+	branches, err := w.branches.List(ctx, w.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, branch := range branches.Branches {
+		if strings.Contains(branch.Name, "snapshots") {
+			t.Errorf("branch %q", branch.Name)
+		}
+	}
+	page, err := NewHistoryService(w.workspace).Log(ctx, w.root, HistoryQuery{All: true}, 0, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reflog, err := NewHistoryService(w.workspace).Reflog(ctx, w.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, snapshot := range list {
+		if slices.ContainsFunc(page.Entries, func(entry LogEntry) bool { return entry.Hash == snapshot.Hash }) {
+			t.Errorf("snapshot %s is in the history of all branches", snapshot.Hash)
+		}
+		if slices.ContainsFunc(reflog.Entries, func(entry ReflogEntry) bool { return entry.Hash == snapshot.Hash }) {
+			t.Errorf("snapshot %s is in Lost & found", snapshot.Hash)
+		}
+	}
+}
+
+func TestRemovingAWorktreeKeepsItsWorkAsASnapshot(t *testing.T) {
+	t.Parallel()
+
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+	one := w.create("one")
+	w.writeIn(one, "agent.txt", "nog niet gecommit\n")
+
+	if err := w.service.Remove(ctx, w.root, one, WorktreeRemoval{Force: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	list := w.snapshots()
+	if len(list) != 1 || list[0].Reason != SnapshotRemoveWorktree || list[0].Current || !slices.Equal(list[0].Files, []string{"agent.txt"}) {
+		t.Fatalf("snapshots = %+v", list)
+	}
+
+	// Terug te zetten in de hoofdwerkmap.
+	if _, err := NewSnapshotService(w.workspace).Restore(ctx, w.root, list[0].Hash); err != nil {
+		t.Fatal(err)
+	}
+	w.assertContent("agent.txt", "nog niet gecommit\n")
+}
+
+func TestKeeperSnapshotsOpenRepositoriesOnTime(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	ctx := context.Background()
+	e.commit("a.txt", "a\n")
+	e.write("a.txt", "een\n")
+	keeper := newSnapshotKeeper(e.workspace)
+	start := time.Now()
+
+	// Kort na het openen.
+	keeper.tick(ctx, start)
+	if list := e.snapshots(); len(list) != 1 || list[0].Reason != SnapshotOpen {
+		t.Fatalf("after opening: %+v", list)
+	}
+
+	// Binnen de tien minuten niet, ook niet na een wijziging.
+	e.write("a.txt", "twee\n")
+	keeper.tick(ctx, start.Add(5*time.Minute))
+	if n := len(e.snapshots()); n != 1 {
+		t.Errorf("%d snapshots before the interval", n)
+	}
+
+	// Daarna wel, en alleen als er iets veranderde.
+	keeper.tick(ctx, start.Add(SnapshotMinutes*time.Minute))
+	list := e.snapshots()
+	if len(list) != 2 || list[0].Reason != SnapshotInterval {
+		t.Fatalf("after the interval: %+v", list)
+	}
+	keeper.tick(ctx, start.Add(2*SnapshotMinutes*time.Minute))
+	if n := len(e.snapshots()); n != 2 {
+		t.Errorf("%d snapshots without a change", n)
+	}
+
+	// Een gesloten repository valt eruit.
+	e.repos.Close(e.root)
+	keeper.tick(ctx, start.Add(3*SnapshotMinutes*time.Minute))
+	if len(keeper.last) != 0 {
+		t.Errorf("keeper still tracks %v", keeper.last)
+	}
+}
+
+func TestSnapshotOfARepositoryWithoutCommits(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	ctx := context.Background()
+	e.write("eerste.txt", "nog niets gecommit\n")
+	if !e.take() {
+		t.Fatal("no snapshot")
+	}
+	list := e.snapshots()
+	if len(list) != 1 || list[0].Base != "" || list[0].Branch != "main" {
+		t.Fatalf("snapshots = %+v", list)
+	}
+
+	if err := os.Remove(filepath.Join(e.dir, "eerste.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewSnapshotService(e.workspace).Restore(ctx, e.root, list[0].Hash); err != nil {
+		t.Fatal(err)
+	}
+	e.assertContent("eerste.txt", "nog niets gecommit\n")
+}
+
+func TestRefComponent(t *testing.T) {
+	t.Parallel()
+
+	for name, want := range map[string]string{
+		"snapshots-66c37e": "snapshots-66c37e",
+		"één twee":         "--n-twee",
+		"a..b":             "a--b",
+		"":                 "worktree",
+	} {
+		if got := refComponent(name); got != want {
+			t.Errorf("refComponent(%q) = %q, want %q", name, got, want)
+		}
+	}
+}

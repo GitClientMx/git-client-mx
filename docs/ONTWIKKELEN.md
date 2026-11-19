@@ -253,6 +253,67 @@ dekt wat je in de app deed; dit ook wat je in de terminal deed.
   commit staat er vaak meer dan eens in), en verloren commits staan juist niet in de log van
   Historie. De details en diff van een commit zijn wel die van Historie (`CommitDetailsView`).
 
+## Vangnet: snapshots van ongecommit werk
+
+Lost & found heeft een tweede tab, **Snapshots**: het werk dat nog niet gecommit was, ook de
+niet-gevolgde bestanden. Zo is ook een `reset --hard`, `checkout -- .` of `clean` in de terminal
+terug te draaien. De reflog ernaast vindt verloren commits; de snapshots wat nog niet gecommit was.
+Daarom bij Lost & found en niet bij Stashes: een snapshot maak je niet om later verder te werken.
+
+- Een snapshot is een gewone commit: de werkmap als tree, HEAD als ouder (zonder commits geen
+  ouder), de vaste auteur "Git Client MX" (lukt ook zonder `user.name`) en geen handtekening (een
+  snapshot op de achtergrond mag niet om een passphrase vragen). Het bericht noemt de worktree,
+  de branch, de reden en te grote bestanden (`Worktree:`, `Branch:`, `Reason:`, `Skipped:`).
+- Maken raakt de index en de werkmap van de gebruiker niet (`internal/git/snapshot.go`): een
+  kopie van de index (met dezelfde wijzigingstijd, voor git's vergelijking op tijden) als
+  `GIT_INDEX_FILE`, daarin `add --update`, de niet-gevolgde bestanden uit `ls-files --others
+  --exclude-standard` (dus zonder de genegeerde) en `write-tree`. Met `--ignore-errors` gaat een
+  bestand dat niet te lezen is (op Windows open in een ander programma) niet mee en de rest wel;
+  git eindigt dan met exitcode 1, maar schrijft de index (nagemeten in 2.40.1 en 2.43). Niet mee:
+  niet-gevolgde bestanden groter dan 50 MB (`MaxSnapshotFileBytes`; een download of build-uitvoer
+  zou elke tien minuten opnieuw gelezen worden en de `.git`-map vullen) en geneste repositories.
+  `core.safecrlf=false` en `core.splitIndex=false` gelden alleen voor de tijdelijke index.
+- Waar: in de reflog van `refs/git-client-mx/snapshots/<worktree>`, zoals `git stash` zijn stashes
+  in de reflog van `refs/stash` houdt (`update-ref --create-reflog`: buiten `refs/heads` houdt git
+  anders geen reflog bij). `<worktree>` is `main`, of `worktrees/<naam>` met de naam van de map
+  onder `.git/worktrees`: refs zijn gedeeld tussen worktrees. Dezelfde naamruimte als de
+  herstelpunten van de assistent (`refs/git-client-mx/restore`). Niet één ref per snapshot: dan
+  toont `git log --all` in de terminal ze allemaal, nu hoogstens één per worktree, net als de stash.
+- Geen dubbele: niet als de tree die van HEAD is (geen ongecommit werk) of die van de vorige
+  snapshot van dezelfde worktree.
+- Wanneer (`SnapshotReason`): vóór een harde reset, wijzigingen weggooien, wisselen naar een
+  branch of commit, een interactieve rebase (dan zijn de gevolgde bestanden al schoon; hij bewaart
+  de niet-gevolgde) en het weghalen van een worktree met ongecommit werk: die snapshot is van de
+  worktree die verdwijnt, en blijft vanuit de andere terug te zetten. Lukt een snapshot niet, dan
+  gaat de actie toch door, net als bij Ongedaan maken (`safetySnapshot` logt het). Daarnaast kijkt
+  `KeepSnapshots` (gestart in `main.go`, een functie zodat het geen binding wordt) elke minuut naar
+  de open repositories: kort na het openen (reden `open`), daarna elke tien minuten
+  (`SnapshotMinutes`), alleen als er iets veranderde. `reset --keep` en `clean` heeft de app niet;
+  in de terminal vangt de vaste tijd ze op.
+- Opruimen, bij het openen en op de vaste tijd: alles ouder dan 7 dagen (`SnapshotDays`). Dat is
+  `reflog expire --expire=@<tijd> --expire-unreachable=@<tijd>` (dezelfde grens, dus git hoeft de
+  historie niet door te lopen), en een ref waarvan ook de nieuwste te oud is gaat helemaal weg
+  (`update-ref -d <ref> <oud>`, niet als er intussen een snapshot bij kwam).
+- De lijst (`SnapshotService.List`) is één `git log --walk-reflogs --name-status --no-renames -z
+  --stdin` over alle snapshot-refs, de nieuwste 500: wanneer, waarom, van welke worktree (en of
+  het de geopende is), de branch, de eerste 20 bestanden en hun aantal. Rechts de bestanden en
+  diff zoals in Historie, tegenover HEAD van toen. **Take snapshot** maakt er met de hand een.
+- **Restore** (`SnapshotService.Restore`) zet de bestanden die de snapshot veranderde terug zoals
+  ze toen waren, ook niet-gevolgde en verwijderde, via een tijdelijke index met `read-tree` en
+  `checkout-index` (met de filters van git: regeleinden, LFS). De index blijft zoals hij is; wat
+  gestaged was, komt ongestaged terug. Per bestand: staat het er al zo, dan niets; is het nu
+  gelijk aan HEAD van toen of aan HEAD nu, dan terugzetten; anders is het eigen werk, en weigert
+  Restore met `snapshot_conflict` en die paden, zonder iets te veranderen (ook bij een genegeerd
+  of te groot bestand op die plek). Gaat het door, dan eerst een snapshot van de huidige stand
+  (reden `restore`), en daarna kan het terug met Ongedaan maken (`UndoRestoreSnapshot`, zoals
+  weggooien). Een snapshot van een andere worktree of commit kan ook: de bestanden komen terug
+  zoals ze toen waren. Submodules zet Restore niet terug; tijdens een merge of rebase weigert hij.
+- Nergens als branch: Historie gebruikt `--branches --remotes --tags` (niet `--all`), de
+  branchlijst `refs/heads` en `refs/remotes`, Lost & found de reflog van HEAD en `refs/heads`
+  (`TestSnapshotsStayOutOfHistoryBranchesAndReflog`, `TestSnapshotsPerWorktreeAndHiddenAsBranches`).
+  In de terminal toont `git log --all` de nieuwste snapshot per worktree, zoals ook `refs/stash`;
+  een `push --mirror` neemt ze mee.
+
 ## Interactieve rebase
 
 In Historie op een commit van de huidige branch: rechtsklik, **Interactive rebase from here…**.

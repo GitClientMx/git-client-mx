@@ -76,6 +76,8 @@ import {
   ResetMode,
   SSHKeyService,
   SSHKeys,
+  Snapshot,
+  SnapshotService,
   Stash,
   StashFile,
   StashService,
@@ -156,6 +158,7 @@ export type {
   ReflogEntry,
   Repository,
   SSHKeys,
+  Snapshot,
   Stash,
   StashFile,
   Status,
@@ -214,6 +217,7 @@ export {
   RefKind,
   ResetMode,
   SmellKind,
+  SnapshotReason,
   SyncOperation,
   UndoKind,
 } from '@bindings/git-client-mx/internal/services';
@@ -403,6 +407,28 @@ export class Backend {
   reflog(root: string): Promise<Reflog> {
 
     return call(() => HistoryService.Reflog(root));
+  }
+
+  /** Het vangnet: de snapshots van ongecommit werk van alle worktrees, de nieuwste eerst. */
+  snapshots(root: string): Promise<Snapshot[]> {
+
+    return call(() => SnapshotService.List(root));
+  }
+
+  /** Maakt nu een snapshot van de werkmap; onwaar als er niets nieuws te bewaren was. */
+  takeSnapshot(root: string): Promise<boolean> {
+
+    return call(() => SnapshotService.Take(root));
+  }
+
+  /**
+   * Zet de bestanden van een snapshot terug in de werkmap, na eerst de huidige stand te bewaren.
+   * Zou dat eigen werk overschrijven, dan is de fout snapshot_conflict met de paden. Geeft de
+   * paden die terugkwamen.
+   */
+  restoreSnapshot(root: string, hash: string): Promise<string[]> {
+
+    return call(() => SnapshotService.Restore(root, hash));
   }
 
   /**

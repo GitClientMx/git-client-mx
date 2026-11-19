@@ -89,6 +89,7 @@ func (s *BranchService) Switch(ctx context.Context, root, name string) error {
 	if err := s.requireLocal(ctx, root, name); err != nil {
 		return err
 	}
+	s.workspace.safetySnapshot(ctx, root, SnapshotSwitch)
 
 	return toError(s.workspace.git.Switch(ctx, root, name))
 }
@@ -114,6 +115,7 @@ func (s *BranchService) CheckoutRemote(ctx context.Context, root, remoteBranch s
 	if local == "" {
 		return "", invalidArgument("no remote for branch: " + remoteBranch)
 	}
+	s.workspace.safetySnapshot(ctx, root, SnapshotSwitch)
 
 	if slices.ContainsFunc(list.Branches, func(b BranchInfo) bool { return !b.Remote && b.Name == local }) {
 		return local, toError(s.workspace.git.Switch(ctx, root, local))

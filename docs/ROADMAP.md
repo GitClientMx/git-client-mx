@@ -35,7 +35,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 27 | Clone en init vanuit de app | Klaar (19 nov. 2026); een lijst van je repositories bij een forge later |
 | 28 | Twee refs vergelijken | Idee (18 nov. 2026) |
 | 29 | Reflog als Lost & found | Klaar (19 nov. 2026) |
-| 30 | Vangnet: snapshots van ongecommit werk | Idee (18 nov. 2026) |
+| 30 | Vangnet: snapshots van ongecommit werk | Klaar (19 nov. 2026); alleen voor repositories die open zijn |
 | 31 | Windows-dokter | Idee (18 nov. 2026) |
 | 32 | Geschiedenis van regels (`git log -L`) | Idee (18 nov. 2026) |
 | 33 | Zoeken in de inhoud van wijzigingen (`-S`/`-G`) | Idee (18 nov. 2026) |
@@ -586,6 +586,34 @@ Was een idee onder 16. Voor een gevaarlijke actie (reset, weggooien, checkout ov
 `clean`) en op een vaste tijd: `git stash create` (zie `StashCreate`), ook voor niet-gevolgde
 bestanden, als verborgen ref (bijvoorbeeld `refs/gcmx/snapshots/<tijd>`). Een lijst om terug te
 zetten, en opruimen na een week. Zo is ook een `reset --hard` in de terminal terug te draaien.
+
+**Klaar (19 nov. 2026).** Lost & found heeft een tweede tab, **Snapshots**: per snapshot wanneer,
+waarom (vóór een harde reset, automatisch, …), van welke worktree en branch, en welke bestanden;
+rechts de bestanden en diff zoals in Historie, met **Restore**, en **Take snapshot** om er met de
+hand een te maken.
+- Niet `git stash create` (die neemt geen niet-gevolgde bestanden mee), maar een kopie van de index
+  als `GIT_INDEX_FILE` met `add`, `write-tree` en `commit-tree`, met HEAD als ouder: de index en
+  de werkmap van de gebruiker blijven onaangeroerd. Mét niet-gevolgde bestanden, zonder genegeerde
+  en zonder niet-gevolgde boven 50 MB. Geen snapshot als er niets ongecommit is of de tree gelijk
+  is aan de vorige.
+- Gekozen: één ref per worktree met de snapshots in zijn reflog, `refs/git-client-mx/snapshots/main`
+  of `…/worktrees/<naam>`, zoals `refs/stash`; zo toont `git log --all` in de terminal er hoogstens
+  één per worktree. De naamruimte is die van de herstelpunten van de assistent.
+- Wanneer: vóór een harde reset, weggooien, wisselen naar een branch of commit, een interactieve
+  rebase en het weghalen van een worktree met ongecommit werk; en voor elke open repository kort na
+  het openen en daarna elke tien minuten, als er iets veranderde. Opruimen na 7 dagen, op dezelfde
+  momenten.
+- **Restore** zet de bestanden van de snapshot terug zoals ze toen waren (de index blijft staan) en
+  verliest niets: eigen werk in een bestand sinds de snapshot geeft een weigering met de paden;
+  anders eerst een snapshot van de huidige stand, en daarna Ongedaan maken.
+- Nergens als branch: Historie gebruikte al geen `--all`; getest voor Historie, de branchlijst en
+  Lost & found. Getest op git 2.40.1 (Docker), 2.43 (WSL) en 2.54 (Windows). Zie *Vangnet* in
+  [ONTWIKKELEN.md](ONTWIKKELEN.md).
+
+Nog open: een agent-worktree die niet open is in de app krijgt alleen een snapshot vlak voor hij
+weggehaald wordt, niet elke tien minuten. Restore zet niet terug wat gestaged was. Het interval en
+de bewaartijd staan vast (geen instelling), één snapshot weggooien kan niet, en MCP heeft er geen
+tools voor. Wat de assistent in de app doet, dekt zijn eigen herstelpunt, geen snapshot.
 
 ### 31. Windows-dokter
 

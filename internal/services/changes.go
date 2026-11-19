@@ -231,8 +231,10 @@ func (s *ChangesService) Discard(ctx context.Context, root string, paths []strin
 		}
 	}
 
-	// Om ongedaan te kunnen maken: de inhoud ervoor. Lukt dat niet, dan toch weggooien.
+	// Om ongedaan te kunnen maken: de inhoud ervoor. Lukt dat niet, dan toch weggooien. Het
+	// vangnet bewaart daarnaast de hele werkmap, een week lang.
 	files, snapErr := s.workspace.snapshot(ctx, root, paths)
+	s.workspace.safetySnapshot(ctx, root, SnapshotDiscard)
 
 	if err := s.trash(toTrash); err != nil {
 		return toError(err)

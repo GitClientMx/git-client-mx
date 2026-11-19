@@ -18,6 +18,7 @@ import * as MergeQueue from "./mergequeue.js";
 import * as OperationService from "./operationservice.js";
 import * as RepositoryService from "./repositoryservice.js";
 import * as SSHKeyService from "./sshkeyservice.js";
+import * as SnapshotService from "./snapshotservice.js";
 import * as StashService from "./stashservice.js";
 import * as SyncService from "./syncservice.js";
 import * as SystemService from "./systemservice.js";
@@ -43,6 +44,7 @@ export {
     OperationService,
     RepositoryService,
     SSHKeyService,
+    SnapshotService,
     StashService,
     SyncService,
     SystemService,
@@ -125,6 +127,8 @@ export {
     ResetMode,
     SSHKeys,
     SmellKind,
+    Snapshot,
+    SnapshotReason,
     Stash,
     StashFile,
     Status,
