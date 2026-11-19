@@ -210,6 +210,11 @@ Alleen de padlengte hangt af van waar de werkmap staat.
   **Turn on long paths** zet `core.longpaths=true` in de config van de repository (`--local`),
   nooit globaal, en alleen op Windows; staat hij al aan, dan is het een opmerking (Verkenner en
   andere programma's kunnen nog struikelen).
+  Ongedaan maken: zowel dit als **Write .gitattributes** legt een `undoRecord` vast
+  (`UndoLongPaths`, `UndoGitattributes`). Dat bewaart de waarde of inhoud van ervoor (`Before`,
+  `Text`, `Existed`) en wat de app schreef (`After`; bij `.gitattributes` de sha256 van de inhoud).
+  `UndoService.blocked` weigert als dat intussen anders is (`config_changed`, `file_changed`);
+  `core.longpaths` krijgt geen record als hij al aan stond.
 - **Hoofdletters:** namen van bestanden en mappen die in hoofdletters gelijk zijn, zoals NTFS
   vergelijkt. Een map eindigt op `/`; botsende mappen binnen een botsende map volgen uit de
   bovenste en staan er niet apart in, botsende bestanden wel. Alleen melden: welke naam de goede is,
@@ -304,6 +309,13 @@ die zie je als je een submodule als eigen tab opent.
   eigen wijzigingen); `FileDiff.submodule` heeft dan de commit ervoor en erna en `dirty`, en de
   hunks zijn leeg. Een submodule met alleen nieuwe bestanden heeft geen diff (git vergelijkt
   commits); Changes zegt dat dan. Boven de diff: **Update** en **Open as tab**.
+- **De commits tussen oud en nieuw:** `SubmoduleService.Range(root, path, oldCommit, newCommit)`
+  draait `RangeLog` in de werkmap van de submodule, in beide richtingen (`Added`: in nieuw en niet
+  in oud, `Removed` andersom), hoogstens `SubmoduleRangeLimit` (50) per kant met `AddedMore` en
+  `RemovedMore`. Alleen lezen, niets ophalen. Het pad moet een submodule van `root` zijn
+  (`not_found`), de hashes geldig; is de submodule niet uitgecheckt (`git.Populated`) of kent hij
+  een commit niet, dan is `Missing` gezet. `DiffSummary` laadt dit met een `resource`, en haalt
+  `root` uit `RepositoryStore` (het diff-paneel staat op zeven plekken).
 - **LFS in de diff:** `git.ParseLFSPointer` leest een pointer volgens de specificatie (`version`
   vooraan, de andere sleutels op alfabet, `oid sha256:<64 hex>`, `size`, hoogstens 1024 bytes; ook
   de oude `hawser`-versie, CRLF en zonder laatste regeleinde). Is elke kant van een diff met één
