@@ -14,6 +14,7 @@ import (
 	"unicode"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/settings"
 )
 
 // Het vangnet: snapshots van ongecommit werk. Ongedaan maken dekt wat je in de app deed, Lost &
@@ -46,15 +47,19 @@ const (
 	SnapshotRemoveWorktree SnapshotReason = "removeWorktree"
 )
 
-// Hoe lang snapshots blijven, hoeveel de lijst er hoogstens toont, en hoe groot een niet-gevolgd
-// bestand mag zijn om mee te gaan: een grote download of build-uitvoer zou anders elke tien
-// minuten opnieuw gelezen worden en de .git-map vullen.
+// Hoeveel de lijst er hoogstens toont, en hoe groot een niet-gevolgd bestand mag zijn om mee te
+// gaan: een grote download of build-uitvoer zou anders steeds opnieuw gelezen worden en de
+// .git-map vullen.
 const (
-	SnapshotDays         = 7
 	MaxSnapshots         = 500
 	MaxSnapshotFileBytes = 50 << 20
-	// SnapshotMinutes is de vaste tijd tussen twee snapshots van een open repository.
-	SnapshotMinutes = 10
+)
+
+// De standaardwaarden van de instellingen (zie settings.Snapshots): de tijd tussen twee snapshots
+// en hoe lang ze blijven.
+const (
+	SnapshotMinutes = settings.DefaultSnapshotMinutes
+	SnapshotDays    = settings.DefaultSnapshotDays
 )
 
 // maxSnapshotFiles is hoeveel paden de lijst per snapshot meegeeft; FileCount telt ze allemaal.
@@ -87,14 +92,58 @@ type Snapshot struct {
 	Skipped []string `json:"skipped"`
 }
 
+// SnapshotSettings is hoe vaak de app een snapshot maakt en hoe lang hij hem bewaart.
+type SnapshotSettings struct {
+	// IntervalMinutes is de tijd tussen twee snapshots van een worktree, 1 tot 120.
+	IntervalMinutes int `json:"intervalMinutes"`
+	// KeepDays is hoeveel dagen een snapshot blijft, 1 tot 90.
+	KeepDays int `json:"keepDays"`
+}
+
 // SnapshotService toont de snapshots van ongecommit werk en zet ze terug.
 type SnapshotService struct {
 	workspace *Workspace
+	settings  *settings.Store
 }
 
-// NewSnapshotService maakt een SnapshotService.
-func NewSnapshotService(workspace *Workspace) *SnapshotService {
-	return &SnapshotService{workspace: workspace}
+// NewSnapshotService maakt een SnapshotService. Zonder instellingen (nil) gelden de
+// standaardwaarden en kunnen ze niet veranderd worden.
+func NewSnapshotService(workspace *Workspace, store *settings.Store) *SnapshotService {
+	return &SnapshotService{workspace: workspace, settings: store}
+}
+
+// Settings geeft het interval en de bewaartijd van de snapshots.
+func (s *SnapshotService) Settings(_ context.Context) (SnapshotSettings, error) {
+	prefs, err := snapshotPrefs(s.settings)
+	if err != nil {
+		return SnapshotSettings{}, toError(err)
+	}
+
+	return SnapshotSettings{IntervalMinutes: prefs.IntervalMinutes, KeepDays: prefs.KeepDays}, nil
+}
+
+// SetSettings bewaart het interval (1 tot 120 minuten) en de bewaartijd (1 tot 90 dagen). De
+// lopende lus leest ze elke ronde opnieuw, dus ze gelden meteen.
+func (s *SnapshotService) SetSettings(_ context.Context, intervalMinutes, keepDays int) error {
+	if s.settings == nil {
+		return &Error{Code: CodeUnsupported, Detail: "no settings store"}
+	}
+
+	err := s.settings.SetSnapshots(settings.Snapshots{IntervalMinutes: intervalMinutes, KeepDays: keepDays})
+	if errors.Is(err, settings.ErrSnapshotRange) {
+		return invalidArgument(err.Error())
+	}
+
+	return toError(err)
+}
+
+// snapshotPrefs leest de instellingen, met de standaardwaarden zonder store.
+func snapshotPrefs(store *settings.Store) (settings.Snapshots, error) {
+	if store == nil {
+		return settings.Snapshots{IntervalMinutes: SnapshotMinutes, KeepDays: SnapshotDays}, nil
+	}
+
+	return store.Snapshots()
 }
 
 // List geeft de snapshots van alle worktrees van de repository, de nieuwste eerst en hoogstens
@@ -462,9 +511,9 @@ func (w *Workspace) safetySnapshot(ctx context.Context, worktree string, reason 
 	}
 }
 
-// pruneSnapshots haalt de snapshots van alle worktrees weg die ouder zijn dan SnapshotDays dagen:
+// pruneSnapshots haalt de snapshots van alle worktrees weg die ouder zijn dan keepDays dagen:
 // een ref waarvan ook de nieuwste te oud is helemaal, anders de oude regels uit zijn reflog.
-func (w *Workspace) pruneSnapshots(ctx context.Context, root string, now time.Time) error {
+func (w *Workspace) pruneSnapshots(ctx context.Context, root string, now time.Time, keepDays int) error {
 	runner := w.git
 
 	refs, err := runner.SnapshotRefs(ctx, root)
@@ -487,7 +536,7 @@ func (w *Workspace) pruneSnapshots(ctx context.Context, root string, now time.Ti
 		}
 	}
 
-	cutoff := now.AddDate(0, 0, -SnapshotDays)
+	cutoff := now.AddDate(0, 0, -keepDays)
 	var errs []error
 	for ref, tip := range refs {
 		latest, ok := newest[ref]
@@ -568,12 +617,21 @@ func parseSnapshotMessage(message string) Snapshot {
 	return snapshot
 }
 
-// KeepSnapshots maakt tot ctx afloopt snapshots van de open repositories: kort na het openen, en
-// daarna elke SnapshotMinutes minuten, alleen als er iets veranderde. Tegelijk ruimt hij de
-// snapshots op die ouder zijn dan SnapshotDays dagen. Een functie en geen methode van een service:
-// zo wordt hij geen binding voor de frontend.
-func KeepSnapshots(ctx context.Context, workspace *Workspace) {
+// KeepSnapshots maakt tot ctx afloopt snapshots van de open repositories en van hun andere
+// worktrees, ook agent-worktrees die niet als tab open zijn: kort na het zien, en daarna elke
+// IntervalMinutes minuten, alleen als er iets veranderde. Tegelijk ruimt hij de snapshots op die
+// ouder zijn dan KeepDays dagen. Beide staan in de instellingen en worden elke ronde opnieuw
+// gelezen. Een functie en geen methode van een service: zo wordt hij geen binding voor de frontend.
+func KeepSnapshots(ctx context.Context, workspace *Workspace, store *settings.Store) {
 	keeper := newSnapshotKeeper(workspace)
+	keeper.prefs = func() settings.Snapshots {
+		prefs, err := snapshotPrefs(store)
+		if err != nil {
+			slog.Warn("snapshot settings", "error", err)
+		}
+
+		return prefs
+	}
 
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
@@ -588,40 +646,96 @@ func KeepSnapshots(ctx context.Context, workspace *Workspace) {
 	}
 }
 
-// snapshotKeeper onthoudt per open repository wanneer hij voor het laatst een snapshot probeerde.
+// snapshotKeeper onthoudt per worktree wanneer hij voor het laatst een snapshot probeerde.
 type snapshotKeeper struct {
 	workspace *Workspace
 	last      map[string]time.Time
+	// prefs geeft het interval en de bewaartijd; elke ronde opnieuw gelezen.
+	prefs func() settings.Snapshots
 }
 
 func newSnapshotKeeper(workspace *Workspace) *snapshotKeeper {
-	return &snapshotKeeper{workspace: workspace, last: map[string]time.Time{}}
+	return &snapshotKeeper{
+		workspace: workspace,
+		last:      map[string]time.Time{},
+		prefs: func() settings.Snapshots {
+			return settings.Snapshots{IntervalMinutes: SnapshotMinutes, KeepDays: SnapshotDays}
+		},
+	}
 }
 
-// tick doet wat er op tijdstip now te doen is: een nieuw geopende repository opruimen en vastleggen,
-// en een andere als zijn vaste tijd om is.
+// tick doet wat er op tijdstip now te doen is: een nieuw geopende repository opruimen en
+// vastleggen, en elke worktree waarvan de tijd om is.
 func (k *snapshotKeeper) tick(ctx context.Context, now time.Time) {
-	roots := k.workspace.roots()
-	for root := range k.last {
-		if !slices.Contains(roots, root) {
-			delete(k.last, root)
+	prefs := k.prefs()
+	interval := time.Duration(prefs.IntervalMinutes) * time.Minute
+
+	seen := map[string]bool{}
+	for _, root := range k.workspace.roots() {
+		// Eén keer opruimen per repository per ronde: de refs zijn gedeeld tussen worktrees.
+		pruned := false
+
+		for _, worktree := range k.worktreesOf(ctx, root) {
+			if seen[worktree.path] {
+				continue
+			}
+			seen[worktree.path] = true
+
+			last, known := k.last[worktree.path]
+			reason := SnapshotInterval
+			switch {
+			case !known && worktree.open:
+				reason = SnapshotOpen
+			case known && now.Sub(last) < interval:
+				continue
+			}
+			k.last[worktree.path] = now
+
+			if !pruned {
+				pruned = true
+				if err := k.workspace.pruneSnapshots(ctx, root, now, prefs.KeepDays); err != nil {
+					slog.Warn("prune snapshots", "root", root, "error", err)
+				}
+			}
+			k.workspace.safetySnapshot(ctx, worktree.path, reason)
 		}
 	}
 
-	for _, root := range roots {
-		last, seen := k.last[root]
-		reason := SnapshotInterval
-		switch {
-		case !seen:
-			reason = SnapshotOpen
-		case now.Sub(last) < SnapshotMinutes*time.Minute:
+	for path := range k.last {
+		if !seen[path] {
+			delete(k.last, path)
+		}
+	}
+}
+
+// keptWorktree is een worktree waarvan de keeper snapshots maakt; open zegt of het de open
+// repository zelf is en niet een andere worktree ervan.
+type keptWorktree struct {
+	path string
+	open bool
+}
+
+// worktreesOf geeft root zelf, gevolgd door de andere worktrees van zijn repository, behalve die
+// prunable zijn, bare, of waarvan de map er niet (meer) is. Lukt het opvragen niet, dan alleen root.
+func (k *snapshotKeeper) worktreesOf(ctx context.Context, root string) []keptWorktree {
+	list := []keptWorktree{{path: root, open: true}}
+
+	worktrees, err := k.workspace.git.Worktrees(ctx, root)
+	if err != nil {
+		slog.Warn("list worktrees for snapshots", "root", root, "error", err)
+
+		return list
+	}
+
+	for _, worktree := range worktrees {
+		if worktree.Bare || worktree.Prunable || samePath(worktree.Path, root) {
 			continue
 		}
-		k.last[root] = now
-
-		if err := k.workspace.pruneSnapshots(ctx, root, now); err != nil {
-			slog.Warn("prune snapshots", "root", root, "error", err)
+		if info, err := os.Stat(worktree.Path); err != nil || !info.IsDir() {
+			continue
 		}
-		k.workspace.safetySnapshot(ctx, root, reason)
+		list = append(list, keptWorktree{path: worktree.Path})
 	}
+
+	return list
 }

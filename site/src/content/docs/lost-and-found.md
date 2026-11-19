@@ -35,13 +35,17 @@ a discard would normally lose them for good. To close that gap the app takes a *
 uncommitted work:
 
 - before a hard reset, a discard, a branch switch, an interactive rebase or removing a worktree,
-- every ten minutes while a repository is open,
+- every ten minutes while a repository is open, for the repository and for its other worktrees too (also an agent's worktree that is not open as a tab),
 - whenever you press **Take snapshot**.
 
 Snapshots are kept for seven days, under the **Snapshots** tab. Each one lists the files it holds
 and when it was taken, and you can restore it. Even a `reset --hard` or `clean` that you typed in
 a terminal, outside the app, can be undone from here, as long as the repository was open when the
 snapshot was taken.
+
+You can change both numbers under **Settings > General > Snapshots**: the interval (1 to 120 minutes,
+default 10) and how long snapshots are kept (1 to 90 days, default 7). A change applies at once.
+Worktrees whose folder is gone are skipped.
 
 ![The Snapshots tab with one snapshot selected, listing the two files it holds and the changes in them, and a Restore button](../../assets/screenshots/snapshots.png)
 

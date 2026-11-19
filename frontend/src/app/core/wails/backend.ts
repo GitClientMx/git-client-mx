@@ -99,6 +99,7 @@ import {
   SigningService,
   Snapshot,
   SnapshotService,
+  SnapshotSettings,
   Stash,
   StashFile,
   StashService,
@@ -213,6 +214,7 @@ export type {
   SigningPlan,
   SigningRequest,
   Snapshot,
+  SnapshotSettings,
   Stash,
   StashFile,
   Status,
@@ -626,6 +628,18 @@ export class Backend {
   restoreSnapshot(root: string, hash: string): Promise<string[]> {
 
     return call(() => SnapshotService.Restore(root, hash));
+  }
+
+  /** Hoe vaak de app een snapshot maakt (minuten) en hoe lang hij hem bewaart (dagen). */
+  snapshotSettings(): Promise<SnapshotSettings> {
+
+    return call(() => SnapshotService.Settings());
+  }
+
+  /** Bewaart het interval (1 tot 120 minuten) en de bewaartijd (1 tot 90 dagen). */
+  setSnapshotSettings(intervalMinutes: number, keepDays: number): Promise<void> {
+
+    return call(() => SnapshotService.SetSettings(intervalMinutes, keepDays));
   }
 
   /**
