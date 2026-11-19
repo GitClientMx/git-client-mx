@@ -73,9 +73,21 @@ export function Log(root: string, query: $models.HistoryQuery, offset: number, l
     });
 }
 
+/**
+ * Reflog geeft de regels uit de reflog van HEAD en van elke lokale branch van de laatste
+ * ReflogDays dagen, de nieuwste eerst en hoogstens MaxReflogEntries, met bij elke regel of de
+ * commit verloren is.
+ */
+export function Reflog(root: string): $CancellablePromise<$models.Reflog> {
+    return $Call.ByID(2414097840, root).then(($result: any) => {
+        return $$createType5($result);
+    });
+}
+
 // Private type creation functions
 const $$createType0 = $models.Blame.createFrom;
 const $$createType1 = $models.CommitDetails.createFrom;
 const $$createType2 = $models.FileDiff.createFrom;
 const $$createType3 = $models.ImagePair.createFrom;
 const $$createType4 = $models.LogPage.createFrom;
+const $$createType5 = $models.Reflog.createFrom;

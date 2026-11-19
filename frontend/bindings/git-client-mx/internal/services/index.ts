@@ -114,6 +114,8 @@ export {
     RecentRepository,
     Ref,
     RefKind,
+    Reflog,
+    ReflogEntry,
     Repository,
     ResetMode,
     SSHKeys,

@@ -31,6 +31,11 @@ export const routes: Routes = [
     canActivate: [repositoryOpen],
   },
   {
+    path: 'lost-found',
+    loadComponent: () => import('./features/lost-found/lost-found-page').then((m) => m.LostFoundPage),
+    canActivate: [repositoryOpen],
+  },
+  {
     path: 'blame',
     loadComponent: () => import('./features/blame/blame-page').then((m) => m.BlamePage),
     canActivate: [repositoryOpen],

@@ -68,6 +68,7 @@ import {
   PullOutcome,
   PullStrategy,
   RecentRepository,
+  Reflog,
   Repository,
   RepositoryService,
   ResetMode,
@@ -145,6 +146,8 @@ export type {
   QueueTest,
   RecentRepository,
   Ref,
+  Reflog,
+  ReflogEntry,
   Repository,
   SSHKeys,
   Stash,
@@ -376,6 +379,12 @@ export class Backend {
   blame(root: string, path: string, rev: string): Promise<Blame> {
 
     return call(() => HistoryService.Blame(root, path, rev));
+  }
+
+  /** Lost & found: waar HEAD en de lokale branches de laatste tijd stonden, met de verloren commits. */
+  reflog(root: string): Promise<Reflog> {
+
+    return call(() => HistoryService.Reflog(root));
   }
 
   /**

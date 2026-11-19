@@ -34,7 +34,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 26 | De forge in de app: CI-status, pull/merge requests en releases, herkend aan de remote | Fase 1 klaar (18 nov. 2026): herkennen en CI-status in Historie; PR/MR en **Release…** open |
 | 27 | Clone en init vanuit de app | Klaar (19 nov. 2026); een lijst van je repositories bij een forge later |
 | 28 | Twee refs vergelijken | Idee (18 nov. 2026) |
-| 29 | Reflog als Lost & found | Idee (18 nov. 2026) |
+| 29 | Reflog als Lost & found | Klaar (19 nov. 2026) |
 | 30 | Vangnet: snapshots van ongecommit werk | Idee (18 nov. 2026) |
 | 31 | Windows-dokter | Idee (18 nov. 2026) |
 | 32 | Geschiedenis van regels (`git log -L`) | Idee (18 nov. 2026) |
@@ -569,7 +569,16 @@ Ongedaan maken dekt wat je in de app deed; de reflog ook wat je in de terminal d
 met waar HEAD en elke branch de laatste tijd stonden, met de commit en wanneer. Per regel:
 **Restore as branch** (een nieuwe branch daar) of **Reset to here** (met de uitleg van 3 en
 Undo van 2).
-Nu leest alleen de assistent de reflog (`internal/assistant/policy.go`).
+
+Klaar (19 nov. 2026). Een eigen tab **Lost & found** (Ctrl+6) met de reflog van HEAD en elke
+lokale branch van de laatste 30 dagen (hoogstens 500 regels): per stap de commit, de ref, wanneer
+en waarom (`reset: moving to …`). Commits die op geen branch of tag meer staan, heten **Lost**;
+filteren kan op ref en op alleen de verloren commits. Rechts de commit met bestanden en diff zoals
+in Historie, met **Restore as branch…** (naam naar keuze, standaard zonder te wisselen) en
+**Reset … to here…** (de reset-dialoog van 3, met Undo van 2); ook via een rechtsklik. Backend:
+`HistoryService.Reflog` (`internal/services/reflog.go`, `internal/git/reflog.go`); zie *Lost &
+found* in `ONTWIKKELEN.md`. Nog niet: de HEAD van andere worktrees (`worktrees/<naam>/HEAD`), waar
+de commits van een verwijderde agent-branch staan.
 
 ### 30. Vangnet: snapshots van ongecommit werk
 

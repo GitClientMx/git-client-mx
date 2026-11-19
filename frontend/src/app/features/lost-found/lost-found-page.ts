@@ -1,0 +1,143 @@
+import { Clipboard } from '@angular/cdk/clipboard';
+import { Dialog } from '@angular/cdk/dialog';
+import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+
+import { BranchStore } from '../../core/state/branch-store';
+import { ChangesStore } from '../../core/state/changes-store';
+import { LostFoundStore, MAX_REFLOG_ENTRIES, REFLOG_DAYS, reflogKey, reflogReason } from '../../core/state/lost-found-store';
+import { OperationStore } from '../../core/state/operation-store';
+import { ReflogEntry } from '../../core/wails/backend';
+import { errorText } from '../../core/wails/error-messages';
+import { DiffPanel } from '../../shared/diff/diff-panel';
+import { ErrorBanner } from '../../shared/ui/error-banner';
+import { Icon } from '../../shared/ui/icon';
+import { prompt } from '../../shared/ui/prompt-dialog';
+import { Splitter } from '../../shared/ui/splitter';
+import { AskClaude } from '../assistant/ask-claude';
+import { CommitDetailsView } from '../history/commit-details';
+import { askReset } from '../history/reset-dialog';
+import { StashRetry } from '../stash/stash-retry';
+
+/**
+ * De weergave Lost & found: links de reflog van HEAD en de lokale branches (waar ze stonden,
+ * wanneer en waarom), rechts de commit van de gekozen regel zoals in Historie. Commits die op geen
+ * branch of tag meer staan, zijn gemarkeerd: die vindt alleen de reflog nog. Per regel een branch
+ * daar maken (Restore as branch) of de huidige branch erheen zetten (Reset to here, met de uitleg
+ * uit Historie en Ongedaan maken).
+ *
+ * Een eigen weergave en geen paneel bij Historie: de lijst gaat over stappen (een commit kan er vaak
+ * in staan, en verloren commits staan juist niet in de log van Historie), en zo blijft Historie
+ * zelf rustig.
+ */
+@Component({
+  selector: 'app-lost-found-page',
+  imports: [AskClaude, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CommitDetailsView, DatePipe, DiffPanel, ErrorBanner, Icon, Splitter, StashRetry],
+  templateUrl: './lost-found-page.html',
+  styleUrl: './lost-found-page.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class LostFoundPage {
+
+  protected readonly store = inject(LostFoundStore);
+  private readonly branches = inject(BranchStore);
+  private readonly operations = inject(OperationStore);
+  private readonly changes = inject(ChangesStore);
+  private readonly dialog = inject(Dialog);
+  private readonly clipboard = inject(Clipboard);
+
+  protected readonly days = REFLOG_DAYS;
+  protected readonly maxEntries = MAX_REFLOG_ENTRIES;
+  protected readonly key = reflogKey;
+  protected readonly reason = reflogReason;
+  protected readonly listWidth = signal(420);
+  protected readonly detailsWidth = signal(340);
+
+  protected readonly errorMessage = errorText(this.store.error);
+  protected readonly detailsErrorMessage = errorText(this.store.detailsError);
+  protected readonly head = computed(() => this.changes.status()?.head ?? null);
+  /** De branch die een reset verzet: de huidige, of HEAD als die los staat. */
+  protected readonly branchLabel = computed(() => this.head()?.branch || 'HEAD');
+  protected readonly busy = computed(() => this.branches.busy() || this.operations.busy() || this.operations.operation() !== null);
+  protected readonly actionError = this.branches.actionError;
+  protected readonly actionErrorMessage = errorText(this.actionError);
+  protected readonly selectedKey = computed(() => {
+    const entry = this.store.selected();
+
+    return entry === null ? null : reflogKey(entry);
+  });
+  protected readonly diffLabel = computed(() => this.store.details()?.hash.slice(0, 7) ?? '');
+
+  constructor() {
+
+    this.store.activate();
+  }
+
+  protected onRef(event: Event): void {
+
+    this.store.setRef((event.target as HTMLSelectElement).value);
+  }
+
+  protected toggleOnlyLost(): void {
+
+    this.store.setOnlyLost(!this.store.onlyLost());
+  }
+
+  /** Kiest een regel, maar niet opnieuw: dat zou de commit opnieuw laden. */
+  protected choose(entry: ReflogEntry): void {
+
+    if (reflogKey(entry) !== this.selectedKey()) {
+      this.store.select(entry);
+    }
+  }
+
+  /** De regel waar HEAD nu staat: daarheen resetten verandert niets. */
+  protected isHead(entry: ReflogEntry): boolean {
+
+    return entry.hash === this.head()?.commit;
+  }
+
+  protected refLabel(entry: ReflogEntry): string {
+
+    return entry.ref === 'HEAD' ? 'HEAD' : `branch ${entry.ref}`;
+  }
+
+  /** Een nieuwe branch op de commit van deze regel, met een naam die de gebruiker kiest. */
+  protected async restore(entry: ReflogEntry): Promise<void> {
+
+    const short = entry.hash.slice(0, 7);
+    const answer = await prompt(this.dialog, {
+      title: `Restore ${short} as a branch`,
+      label: 'Branch name',
+      value: `restored-${short}`,
+      confirm: 'Create branch',
+      checkbox: { label: 'Switch to the new branch', value: false },
+      hint: entry.lost ? 'The commit is then on a branch again, and git no longer cleans it up.' : undefined,
+    });
+
+    if (answer !== null) {
+      await this.branches.create(answer.value.trim(), entry.hash, answer.checked);
+    }
+  }
+
+  /** Zet de huidige branch op de commit van deze regel, met de uitleg en Ongedaan maken uit Historie. */
+  protected async resetTo(entry: ReflogEntry): Promise<void> {
+
+    const mode = await askReset(this.dialog, { branch: this.branchLabel(), commit: `${entry.hash.slice(0, 7)} "${entry.subject}"` });
+
+    if (mode !== null) {
+      await this.branches.resetTo(entry.hash, mode);
+    }
+  }
+
+  protected copyHash(entry: ReflogEntry): void {
+
+    this.clipboard.copy(entry.hash);
+  }
+
+  protected dismissActionError(): void {
+
+    this.branches.dismissActionError();
+  }
+}
