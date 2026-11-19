@@ -63,6 +63,11 @@
       <h2 id="ssh-keys-title" class="section__title">SSH keys</h2>
       <app-ssh-key-settings />
     </section>
+
+    <section id="signing" class="section" aria-labelledby="signing-title">
+      <h2 id="signing-title" class="section__title">Commit signing</h2>
+      <app-signing-settings />
+    </section>
   </div>
 
   <div id="panel-claude" class="panel" role="tabpanel" aria-labelledby="tab-claude" [hidden]="tab() !== 'claude'">

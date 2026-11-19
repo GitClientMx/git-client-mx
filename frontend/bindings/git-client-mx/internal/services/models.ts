@@ -1334,6 +1334,38 @@ export class Comparison {
 }
 
 /**
+ * ConfigChange is één waarde in de git-config die verandert. New leeg: hij gaat weg.
+ */
+export class ConfigChange {
+    "key": string;
+    "old": string;
+    "new": string;
+
+    /** Creates a new ConfigChange instance. */
+    constructor($$source: Partial<ConfigChange> = {}) {
+        if (!("key" in $$source)) {
+            this["key"] = "";
+        }
+        if (!("old" in $$source)) {
+            this["old"] = "";
+        }
+        if (!("new" in $$source)) {
+            this["new"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ConfigChange instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ConfigChange {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ConfigChange($$parsedSource as Partial<ConfigChange>);
+    }
+}
+
+/**
  * ConflictFile is alles wat de merge-editor nodig heeft voor één bestand met een conflict.
  */
 export class ConflictFile {
@@ -4690,6 +4722,457 @@ export class SSHKeys {
 }
 
 /**
+ * Signature is de handtekening van een commit.
+ */
+export class Signature {
+    "state": SignatureState;
+
+    /**
+     * Format is "ssh", "openpgp" of "x509".
+     */
+    "format": string;
+    "reason": SignatureReason;
+
+    /**
+     * Signer is wie ondertekende: bij SSH het e-mailadres uit allowed signers, bij GPG de naam.
+     */
+    "signer": string;
+
+    /**
+     * Key is de sleutel: bij SSH de vingerafdruk, bij GPG de sleutel-ID.
+     */
+    "key": string;
+
+    /**
+     * OwnKey is de naam van de sleutel in ~/.ssh als het een eigen sleutel is.
+     */
+    "ownKey": string;
+
+    /** Creates a new Signature instance. */
+    constructor($$source: Partial<Signature> = {}) {
+        if (!("state" in $$source)) {
+            this["state"] = SignatureState.$zero;
+        }
+        if (!("format" in $$source)) {
+            this["format"] = "";
+        }
+        if (!("reason" in $$source)) {
+            this["reason"] = SignatureReason.$zero;
+        }
+        if (!("signer" in $$source)) {
+            this["signer"] = "";
+        }
+        if (!("key" in $$source)) {
+            this["key"] = "";
+        }
+        if (!("ownKey" in $$source)) {
+            this["ownKey"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Signature instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Signature {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new Signature($$parsedSource as Partial<Signature>);
+    }
+}
+
+/**
+ * SignatureReason is waarom een handtekening niet geverifieerd is.
+ */
+export enum SignatureReason {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De redenen.
+     *
+     * ReasonNoAllowedSigners: een SSH-handtekening, maar git heeft geen allowed-signers-bestand.
+     */
+    ReasonNoAllowedSigners = "no_allowed_signers",
+
+    /**
+     * ReasonUnknownKey: de sleutel staat niet in allowed signers, of GPG vertrouwt hem niet.
+     */
+    ReasonUnknownKey = "unknown_key",
+
+    /**
+     * ReasonCannotCheck: git kon het niet controleren (geen gpg of ssh-keygen, geen publieke sleutel).
+     */
+    ReasonCannotCheck = "cannot_check",
+};
+
+/**
+ * SignatureState is wat Historie van de handtekening van een commit zegt.
+ */
+export enum SignatureState {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De toestanden. Een commit zonder handtekening staat niet in het antwoord van Signatures.
+     */
+    SignatureVerified = "verified",
+    SignatureUnverified = "unverified",
+    SignatureBad = "bad",
+    SignatureExpired = "expired",
+    SignatureRevoked = "revoked",
+};
+
+/**
+ * SigningAction is wat een SigningRequest doet.
+ */
+export enum SigningAction {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De acties.
+     *
+     * SigningEnable zet gpg.format=ssh, user.signingkey en commit.gpgsign=true.
+     */
+    SigningEnable = "enable",
+
+    /**
+     * SigningDisable zet commit.gpgsign uit; gpg.format en user.signingkey blijven, voor tags en
+     * om te controleren.
+     */
+    SigningDisable = "disable",
+
+    /**
+     * SigningVerify maakt alleen het allowed-signers-bestand van de app, met de eigen sleutel.
+     */
+    SigningVerify = "verify",
+};
+
+/**
+ * SigningConfig zijn de instellingen voor ondertekenen in één scope, of zoals git ze gebruikt.
+ */
+export class SigningConfig {
+    /**
+     * Format is gpg.format: "" (dan openpgp), "openpgp", "ssh" of "x509".
+     */
+    "format": string;
+
+    /**
+     * Key is user.signingkey: bij SSH een pad of een letterlijke sleutel, bij GPG een sleutel-ID.
+     */
+    "key": string;
+
+    /**
+     * Sign is commit.gpgsign; SignSet zegt of hij er staat.
+     */
+    "sign": boolean;
+    "signSet": boolean;
+
+    /**
+     * AllowedSigners is gpg.ssh.allowedSignersFile.
+     */
+    "allowedSigners": string;
+
+    /** Creates a new SigningConfig instance. */
+    constructor($$source: Partial<SigningConfig> = {}) {
+        if (!("format" in $$source)) {
+            this["format"] = "";
+        }
+        if (!("key" in $$source)) {
+            this["key"] = "";
+        }
+        if (!("sign" in $$source)) {
+            this["sign"] = false;
+        }
+        if (!("signSet" in $$source)) {
+            this["signSet"] = false;
+        }
+        if (!("allowedSigners" in $$source)) {
+            this["allowedSigners"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SigningConfig instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SigningConfig {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new SigningConfig($$parsedSource as Partial<SigningConfig>);
+    }
+}
+
+/**
+ * SigningInfo is hoe commits ondertekend worden, globaal en in een repository.
+ */
+export class SigningInfo {
+    "global": SigningConfig;
+
+    /**
+     * Local is leeg zonder repository.
+     */
+    "local": SigningConfig;
+
+    /**
+     * Effective is wat git in de repository (of daarbuiten) gebruikt, ook uit includeIf of de
+     * systeemconfig. SignScope zegt waar commit.gpgsign vandaan komt.
+     */
+    "effective": SigningConfig;
+    "signScope": string;
+    "method": SigningMethod;
+
+    /**
+     * KeyName is de sleutel in ~/.ssh die user.signingkey bedoelt; leeg als het er geen van is.
+     */
+    "keyName": string;
+
+    /**
+     * KeyFingerprint is de vingerafdruk van die sleutel, ook als hij niet in ~/.ssh staat.
+     */
+    "keyFingerprint": string;
+
+    /**
+     * KeyProblem: bij SSH is de sleutel niet te lezen. "missing" (bestand weg of niet ingesteld),
+     * "no_public" (geen .pub naast de privésleutel) of "invalid"; leeg als hij goed is.
+     */
+    "keyProblem": string;
+
+    /**
+     * AllowedSignersExists: het bestand uit gpg.ssh.allowedSignersFile bestaat.
+     */
+    "allowedSignersExists": boolean;
+
+    /**
+     * AllowedSignersHasKey: de sleutel om mee te ondertekenen staat in dat bestand, met het
+     * e-mailadres van de committer.
+     */
+    "allowedSignersHasKey": boolean;
+
+    /**
+     * AppAllowedSigners is het allowed-signers-bestand dat de app maakt als de gebruiker dat kiest.
+     */
+    "appAllowedSigners": string;
+
+    /**
+     * Email is user.email, voor de regel in allowed signers.
+     */
+    "email": string;
+
+    /** Creates a new SigningInfo instance. */
+    constructor($$source: Partial<SigningInfo> = {}) {
+        if (!("global" in $$source)) {
+            this["global"] = (new SigningConfig());
+        }
+        if (!("local" in $$source)) {
+            this["local"] = (new SigningConfig());
+        }
+        if (!("effective" in $$source)) {
+            this["effective"] = (new SigningConfig());
+        }
+        if (!("signScope" in $$source)) {
+            this["signScope"] = "";
+        }
+        if (!("method" in $$source)) {
+            this["method"] = SigningMethod.$zero;
+        }
+        if (!("keyName" in $$source)) {
+            this["keyName"] = "";
+        }
+        if (!("keyFingerprint" in $$source)) {
+            this["keyFingerprint"] = "";
+        }
+        if (!("keyProblem" in $$source)) {
+            this["keyProblem"] = "";
+        }
+        if (!("allowedSignersExists" in $$source)) {
+            this["allowedSignersExists"] = false;
+        }
+        if (!("allowedSignersHasKey" in $$source)) {
+            this["allowedSignersHasKey"] = false;
+        }
+        if (!("appAllowedSigners" in $$source)) {
+            this["appAllowedSigners"] = "";
+        }
+        if (!("email" in $$source)) {
+            this["email"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SigningInfo instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SigningInfo {
+        const $$createField0_0 = $$createType83;
+        const $$createField1_0 = $$createType83;
+        const $$createField2_0 = $$createType83;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("global" in $$parsedSource) {
+            $$parsedSource["global"] = $$createField0_0($$parsedSource["global"]);
+        }
+        if ("local" in $$parsedSource) {
+            $$parsedSource["local"] = $$createField1_0($$parsedSource["local"]);
+        }
+        if ("effective" in $$parsedSource) {
+            $$parsedSource["effective"] = $$createField2_0($$parsedSource["effective"]);
+        }
+        return new SigningInfo($$parsedSource as Partial<SigningInfo>);
+    }
+}
+
+/**
+ * SigningMethod is hoe commits ondertekend worden.
+ */
+export enum SigningMethod {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De manieren.
+     */
+    SigningOff = "off",
+    SigningSSH = "ssh",
+
+    /**
+     * SigningGPG is GPG of X.509 (gpgsm): niet via de app ingesteld.
+     */
+    SigningGPG = "gpg",
+};
+
+/**
+ * SigningPlan is wat een SigningRequest verandert, om vooraf te tonen.
+ */
+export class SigningPlan {
+    "scope": SigningScope;
+    "changes": ConfigChange[];
+
+    /**
+     * AllowedSignersFile en AllowedSignersLine: de app zet deze regel in dit bestand; leeg als
+     * het niet hoeft.
+     */
+    "allowedSignersFile": string;
+    "allowedSignersLine": string;
+
+    /**
+     * ReplacesGPG: in deze scope wordt nu met GPG ondertekend; Apply vraagt dan ReplaceGPG.
+     */
+    "replacesGPG": boolean;
+
+    /** Creates a new SigningPlan instance. */
+    constructor($$source: Partial<SigningPlan> = {}) {
+        if (!("scope" in $$source)) {
+            this["scope"] = SigningScope.$zero;
+        }
+        if (!("changes" in $$source)) {
+            this["changes"] = [];
+        }
+        if (!("allowedSignersFile" in $$source)) {
+            this["allowedSignersFile"] = "";
+        }
+        if (!("allowedSignersLine" in $$source)) {
+            this["allowedSignersLine"] = "";
+        }
+        if (!("replacesGPG" in $$source)) {
+            this["replacesGPG"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SigningPlan instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SigningPlan {
+        const $$createField1_0 = $$createType85;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("changes" in $$parsedSource) {
+            $$parsedSource["changes"] = $$createField1_0($$parsedSource["changes"]);
+        }
+        return new SigningPlan($$parsedSource as Partial<SigningPlan>);
+    }
+}
+
+/**
+ * SigningRequest is een wijziging aan het ondertekenen.
+ */
+export class SigningRequest {
+    "action": SigningAction;
+    "scope": SigningScope;
+
+    /**
+     * Key is bij SigningEnable de naam van de sleutel in ~/.ssh, zoals "id_ed25519".
+     */
+    "key": string;
+
+    /**
+     * ReplaceGPG: de gebruiker koos ervoor om GPG-ondertekenen in deze scope te vervangen door SSH.
+     */
+    "replaceGPG": boolean;
+
+    /**
+     * AllowedSigners: bij SigningEnable ook het allowed-signers-bestand van de app maken, zodat de
+     * eigen commits als geverifieerd in Historie staan.
+     */
+    "allowedSigners": boolean;
+
+    /** Creates a new SigningRequest instance. */
+    constructor($$source: Partial<SigningRequest> = {}) {
+        if (!("action" in $$source)) {
+            this["action"] = SigningAction.$zero;
+        }
+        if (!("scope" in $$source)) {
+            this["scope"] = SigningScope.$zero;
+        }
+        if (!("key" in $$source)) {
+            this["key"] = "";
+        }
+        if (!("replaceGPG" in $$source)) {
+            this["replaceGPG"] = false;
+        }
+        if (!("allowedSigners" in $$source)) {
+            this["allowedSigners"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SigningRequest instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SigningRequest {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new SigningRequest($$parsedSource as Partial<SigningRequest>);
+    }
+}
+
+/**
+ * SigningScope is waar de instellingen voor ondertekenen komen te staan.
+ */
+export enum SigningScope {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De scopes.
+     */
+    SigningGlobal = "global",
+    SigningLocal = "local",
+};
+
+/**
  * SmellKind is het soort teken dat een agent de lat lager legde om zijn tests groen te krijgen.
  */
 export enum SmellKind {
@@ -5020,8 +5503,8 @@ export class Status {
      */
     static createFrom($$source: any = {}): Status {
         const $$createField0_0 = $$createType78;
-        const $$createField4_0 = $$createType84;
-        const $$createField5_0 = $$createType85;
+        const $$createField4_0 = $$createType87;
+        const $$createField5_0 = $$createType88;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField0_0($$parsedSource["head"]);
@@ -5675,12 +6158,12 @@ export class WorktreeInfo {
     static createFrom($$source: any = {}): WorktreeInfo {
         const $$createField14_0 = $Create.DateFromTime;
         const $$createField16_0 = $Create.DateFromTime;
-        const $$createField19_0 = $$createType87;
+        const $$createField19_0 = $$createType90;
         const $$createField20_0 = $$createType4;
-        const $$createField21_0 = $$createType89;
-        const $$createField22_0 = $$createType89;
+        const $$createField21_0 = $$createType92;
+        const $$createField22_0 = $$createType92;
         const $$createField23_0 = $$createType27;
-        const $$createField24_0 = $$createType91;
+        const $$createField24_0 = $$createType94;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastActivity" in $$parsedSource) {
             $$parsedSource["lastActivity"] = $$createField14_0($$parsedSource["lastActivity"]);
@@ -5749,8 +6232,8 @@ export class WorktreeList {
      * Creates a new WorktreeList instance from a string or object.
      */
     static createFrom($$source: any = {}): WorktreeList {
-        const $$createField2_0 = $$createType93;
-        const $$createField3_0 = $$createType95;
+        const $$createField2_0 = $$createType96;
+        const $$createField3_0 = $$createType98;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("worktrees" in $$parsedSource) {
             $$parsedSource["worktrees"] = $$createField2_0($$parsedSource["worktrees"]);
@@ -5921,16 +6404,19 @@ const $$createType79 = ReservedName.createFrom;
 const $$createType80 = $Create.Array($$createType79);
 const $$createType81 = sshkeys$0.Key.createFrom;
 const $$createType82 = $Create.Array($$createType81);
-const $$createType83 = FileStatus.createFrom;
-const $$createType84 = $Create.Array($$createType83);
-const $$createType85 = OperationState.createFrom;
-const $$createType86 = DiffStat.createFrom;
-const $$createType87 = $Create.Nullable($$createType86);
-const $$createType88 = WorktreeOverlap.createFrom;
-const $$createType89 = $Create.Array($$createType88);
-const $$createType90 = BoundaryFile.createFrom;
-const $$createType91 = $Create.Array($$createType90);
-const $$createType92 = WorktreeInfo.createFrom;
-const $$createType93 = $Create.Array($$createType92);
-const $$createType94 = WorktreeGroup.createFrom;
-const $$createType95 = $Create.Array($$createType94);
+const $$createType83 = SigningConfig.createFrom;
+const $$createType84 = ConfigChange.createFrom;
+const $$createType85 = $Create.Array($$createType84);
+const $$createType86 = FileStatus.createFrom;
+const $$createType87 = $Create.Array($$createType86);
+const $$createType88 = OperationState.createFrom;
+const $$createType89 = DiffStat.createFrom;
+const $$createType90 = $Create.Nullable($$createType89);
+const $$createType91 = WorktreeOverlap.createFrom;
+const $$createType92 = $Create.Array($$createType91);
+const $$createType93 = BoundaryFile.createFrom;
+const $$createType94 = $Create.Array($$createType93);
+const $$createType95 = WorktreeInfo.createFrom;
+const $$createType96 = $Create.Array($$createType95);
+const $$createType97 = WorktreeGroup.createFrom;
+const $$createType98 = $Create.Array($$createType97);

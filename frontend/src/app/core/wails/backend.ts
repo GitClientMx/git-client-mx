@@ -88,6 +88,11 @@ import {
   ResetMode,
   SSHKeyService,
   SSHKeys,
+  Signature,
+  SigningInfo,
+  SigningPlan,
+  SigningRequest,
+  SigningService,
   Snapshot,
   SnapshotService,
   Stash,
@@ -181,6 +186,11 @@ export type {
   ReflogEntry,
   Repository,
   SSHKeys,
+  Signature,
+  SigningConfig,
+  SigningInfo,
+  SigningPlan,
+  SigningRequest,
   Snapshot,
   Stash,
   StashFile,
@@ -203,6 +213,8 @@ export { CIState } from '@bindings/git-client-mx/internal/forge';
 
 /** De CI-status per commit-hash; een commit zonder status staat er niet in. */
 export type CiStatuses = Partial<Record<string, CIState>>;
+/** De handtekening per commit-hash; een commit zonder handtekening staat er niet in. */
+export type Signatures = Partial<Record<string, Signature>>;
 export type { AuditEntry, ConfirmRequest, EndpointStatus, FileSelection, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
 export type { AgentBoundary, MCPActions } from '@bindings/git-client-mx/internal/settings';
 export type { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
@@ -244,6 +256,11 @@ export {
   RefKind,
   ReservedProblem,
   ResetMode,
+  SignatureReason,
+  SignatureState,
+  SigningAction,
+  SigningMethod,
+  SigningScope,
   SmellKind,
   SnapshotReason,
   SyncOperation,
@@ -528,6 +545,15 @@ export class Backend {
   ciStatuses(root: string, hashes: string[]): Promise<CiStatuses> {
 
     return call(() => ForgeService.CIStatuses(root, hashes));
+  }
+
+  /**
+   * De handtekening van commits (volledige hashes); een commit zonder handtekening staat er niet in.
+   * Alleen voor de commits in beeld: per ondertekende commit start git ssh-keygen of gpg.
+   */
+  signatures(root: string, hashes: string[]): Promise<Signatures> {
+
+    return call(() => SigningService.Signatures(root, hashes));
   }
 
   /** Branches, tags en remotes. */
@@ -832,6 +858,24 @@ export class Backend {
   setIdentity(root: string, scope: IdentityScope, name: string, email: string): Promise<IdentityInfo> {
 
     return call(() => IdentityService.SetIdentity(root, scope, { name, email }));
+  }
+
+  /** Hoe commits ondertekend worden: globaal, en met een root ook in die repository. */
+  signing(root: string): Promise<SigningInfo> {
+
+    return call(() => SigningService.Signing(root));
+  }
+
+  /** Wat applySigning met dit verzoek in de git-config zou veranderen, zonder iets te veranderen. */
+  planSigning(root: string, request: SigningRequest): Promise<SigningPlan> {
+
+    return call(() => SigningService.PlanSigning(root, request));
+  }
+
+  /** Zet ondertekenen met een SSH-sleutel aan of uit, of maakt het allowed-signers-bestand van de app. */
+  applySigning(root: string, request: SigningRequest): Promise<SigningInfo> {
+
+    return call(() => SigningService.ApplySigning(root, request));
   }
 
   /** De worktrees van de repository, vergeleken met de branch van root: voor de agent-cockpit. */

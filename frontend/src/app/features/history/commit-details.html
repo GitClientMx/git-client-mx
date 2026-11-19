@@ -61,6 +61,10 @@
       </dd>
     }
   </dl>
+  <!-- Lazy: de handtekening is er niet bij elke commit, en de eerste bundel blijft zo klein. -->
+  @defer (on idle) {
+    <app-signature-details [hash]="d.hash" />
+  }
 </div>
 
 <div class="files">

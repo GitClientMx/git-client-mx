@@ -16,18 +16,7 @@ type IdentityValue struct {
 // IdentityKey geeft user.name of user.email zoals git hem in dir gebruikt; dir mag ook buiten een
 // repository liggen.
 func (r *Runner) IdentityKey(ctx context.Context, dir, key string) (IdentityValue, error) {
-	out, err := r.Read(ctx, dir, "config", "--show-scope", "-z", "--get", key)
-	if isExit(err, 1) {
-		return IdentityValue{}, nil
-	}
-	if err != nil {
-		return IdentityValue{}, err
-	}
-
-	// "<scope>\0<waarde>\0"
-	scope, value, _ := strings.Cut(strings.TrimSuffix(string(out), "\x00"), "\x00")
-
-	return IdentityValue{Value: value, Scope: scope}, nil
+	return r.EffectiveConfig(ctx, dir, key, "")
 }
 
 // ScopedConfig geeft een waarde uit één scope ("global" of "local"); leeg als hij daar niet staat.

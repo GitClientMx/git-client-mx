@@ -4,13 +4,14 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, untracked, viewChild } from '@angular/core';
 
 import { BisectMark } from '../../core/state/bisect-store';
-import { CiStatuses, LogEntry } from '../../core/wails/backend';
+import { CiStatuses, LogEntry, Signature } from '../../core/wails/backend';
 import { ViewportSize } from '../../shared/ui/viewport-size';
 import { BisectMarkLabel } from '../bisect/bisect-mark';
 import { CiStatus } from './ci-status';
 import { GraphCell } from './graph-cell';
 import { LANE_WIDTH, ROW_HEIGHT } from './graph-paths';
 import { RefChips } from './ref-chips';
+import { SignatureMark } from './signature-mark';
 
 /** Zo dicht bij het einde van de geladen commits begint het laden van de volgende pagina. */
 const LOAD_AHEAD = 60;
@@ -19,9 +20,9 @@ const LOAD_AHEAD = 60;
 const MAX_LANES = 24;
 
 /**
- * De commits onder elkaar, met graph, CI-status, refs, auteur, datum en korte hash. Virtual
- * scroll houdt ook tienduizenden commits vlot; bij het naderen van het einde vraagt de lijst om
- * meer, en `visible` meldt welke commits in beeld zijn, voor hun CI-status.
+ * De commits onder elkaar, met graph, CI-status, handtekening, refs, auteur, datum en korte hash.
+ * Virtual scroll houdt ook tienduizenden commits vlot; bij het naderen van het einde vraagt de
+ * lijst om meer, en `visible` meldt welke commits in beeld zijn, voor hun CI-status en handtekening.
  *
  * Toetsenbord: pijltjes, Page Up/Down, Home en End kiezen een commit. Met `menu` opent een
  * rechtsklik (of de contextmenutoets) een menu voor de gekozen commit; de rechtsklik kiest hem eerst.
@@ -29,7 +30,7 @@ const MAX_LANES = 24;
  */
 @Component({
   selector: 'app-commit-list',
-  imports: [ScrollingModule, DatePipe, BisectMarkLabel, CiStatus, GraphCell, RefChips, ViewportSize],
+  imports: [ScrollingModule, DatePipe, BisectMarkLabel, CiStatus, GraphCell, RefChips, SignatureMark, ViewportSize],
   templateUrl: './commit-list.html',
   styleUrl: './commit-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -57,6 +58,8 @@ export class CommitList {
   readonly second = input<string | null>(null);
   /** De CI-status per commit; een commit zonder status krijgt geen teken. */
   readonly ci = input<CiStatuses>({});
+  /** De handtekening per commit; `null` of ontbrekend: geen teken. */
+  readonly signatures = input<Partial<Record<string, Signature | null>>>({});
   /** Tijdens een bisect: wat elke commit erin is; een commit zonder markering staat er niet in. */
   readonly bisect = input<Partial<Record<string, BisectMark>>>({});
 

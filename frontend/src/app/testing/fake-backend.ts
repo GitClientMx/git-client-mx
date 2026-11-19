@@ -57,6 +57,7 @@ import {
 } from '../core/wails/backend';
 import { noBisect } from './bisect-fixture';
 import { healthReport } from './fake-health';
+import { signingInfo, signingPlan } from './fake-signing';
 import { rebaseCommit, rebasePlan } from './rebase-fixture';
 
 /** Methodes van Backend die een gewone vi.fn() zijn. */
@@ -834,6 +835,10 @@ export function createFakeBackend(): FakeBackend {
     compareDiff: vi.fn<Backend['compareDiff']>().mockResolvedValue(EMPTY_DIFF),
     compareImages: vi.fn<Backend['compareImages']>().mockResolvedValue({ before: '', after: '', tooLarge: false }),
     ciStatuses: vi.fn<Backend['ciStatuses']>().mockResolvedValue({}),
+    signatures: vi.fn<Backend['signatures']>().mockResolvedValue({}),
+    signing: vi.fn<Backend['signing']>(() => Promise.resolve(signingInfo())),
+    planSigning: vi.fn<Backend['planSigning']>(() => Promise.resolve(signingPlan())),
+    applySigning: vi.fn<Backend['applySigning']>(() => Promise.resolve(signingInfo())),
     blame: vi.fn<Backend['blame']>((_root, path, rev) =>
       Promise.resolve({ path, rev, lines: [], commits: [], ignoreRevsFile: false, ignoredRevs: false, ignoreRevsProblem: '' }),
     ),
