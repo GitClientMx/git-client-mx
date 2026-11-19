@@ -279,3 +279,18 @@ func (r *Runner) LFSPull(ctx context.Context, root string) error {
 
 	return err
 }
+
+// LFSPush stuurt de LFS-objecten van de lokale branch naar de LFS-server van remote
+// (`git lfs push <remote> refs/heads/<branch>`): wat de commits van de branch verwijzen en de
+// server nog niet heeft. Dat is een aanroep over het netwerk. Een gewone `git push` doet dit zelf
+// via de pre-push-hook van git-lfs; deze aanroep is voor wie de hook mist of de objecten los wil
+// sturen. Zie LFSPull voor GIT_LITERAL_PATHSPECS.
+func (r *Runner) LFSPush(ctx context.Context, root, remote, branch string) error {
+	if remote == "" || strings.HasPrefix(remote, "-") || branch == "" || strings.HasPrefix(branch, "-") {
+		return ErrInvalidRevision
+	}
+
+	_, err := r.runEnv(ctx, root, false, nil, []string{"lfs", "push", remote, "refs/heads/" + branch}, []string{"GIT_LITERAL_PATHSPECS=0"})
+
+	return err
+}

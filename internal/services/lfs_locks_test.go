@@ -154,11 +154,21 @@ func TestLFSLocksWithoutVerifyService(t *testing.T) {
 	if err != nil || len(locks.Locks) != 1 || locks.OwnershipKnown || locks.Locks[0].Mine {
 		t.Fatalf("Locks zonder verify = %+v, %v", locks, err)
 	}
-	if err := lfs.Unlock(ctx, e.root, other.ID, false); err == nil {
-		t.Error("Unlock van een slot van een ander lukte zonder force")
+	// De server weigert; de service meldt dat als iets waarvoor de gebruiker kan kiezen te forceren.
+	err = lfs.Unlock(ctx, e.root, other.ID, false)
+	if errorCode(err) != CodeLFSUnlockRefused || !strings.Contains(err.Error(), "not your lock") {
+		t.Errorf("Unlock van een slot van een ander zonder force = %v; wil %s met de reden van de server", err, CodeLFSUnlockRefused)
 	}
 	if held := server.Held(); len(held) != 1 {
 		t.Errorf("het slot van een ander is toch weg: %v", held)
+	}
+
+	// Met force gaat het op id: de server vertelde niet van wie het slot is.
+	if err := lfs.Unlock(ctx, e.root, other.ID, true); err != nil {
+		t.Errorf("Unlock met force: %v", err)
+	}
+	if held := server.Held(); len(held) != 0 {
+		t.Errorf("sloten na force unlock: %v", held)
 	}
 }
 
@@ -215,5 +225,130 @@ func TestLFSLockPathValidation(t *testing.T) {
 
 	if _, err := lfsLockPath(root, "bestaat-niet.psd"); errorCode(err) != CodeNotFound {
 		t.Errorf("een bestand dat er niet is = %v; wil %s", err, CodeNotFound)
+	}
+}
+
+// lfsRealEnv is een repository waarin git-lfs echt filtert (een bestand dat je commit, wordt een
+// pointer), met een nepserver en een remote origin.
+func lfsRealEnv(t *testing.T, attributes string) (*env, *LFSService, *lfsfake.Server) {
+	t.Helper()
+
+	e := openRepo(t)
+	if version, err := e.workspace.git.LFSVersion(context.Background(), e.dir); err != nil || version == "" {
+		t.Skip("git-lfs is niet geïnstalleerd")
+	}
+
+	server := lfsfake.New(t)
+	e.git("lfs", "install", "--local")
+	e.git("config", "lfs.url", server.URL)
+	e.git("remote", "add", "origin", "https://example.invalid/repo.git")
+	e.commit(".gitattributes", attributes)
+
+	return e, NewLFSService(e.workspace), server
+}
+
+func TestLFSLockableFilesThatAreReadOnly(t *testing.T) {
+	t.Parallel()
+
+	e, lfs, _ := lfsRealEnv(t, "*.psd filter=lfs diff=lfs merge=lfs -text lockable\n*.png filter=lfs diff=lfs merge=lfs -text\n")
+	ctx := context.Background()
+	e.commit("a.psd", "een")
+	e.commit("b.psd", "twee")
+	e.commit("c.png", "drie")
+	e.commit("d.txt", "vier")
+
+	// De post-commit-hook van git-lfs zet lockable bestanden alleen-lezen; niet-lockable bestanden
+	// blijven schrijfbaar.
+	got, err := lfs.Lockable(ctx, e.root)
+	if err != nil || got.Truncated || len(got.Files) != 2 || got.Files[0] != "a.psd" || got.Files[1] != "b.psd" {
+		t.Fatalf("Lockable = %+v, %v; wil a.psd en b.psd", got, err)
+	}
+
+	// Schrijfbaar: dan zijn ze niet meer van belang.
+	for _, file := range []string{"a.psd", "b.psd"} {
+		if err := os.Chmod(filepath.Join(e.dir, file), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := lfs.Lockable(ctx, e.root); err != nil || len(got.Files) != 0 {
+		t.Errorf("Lockable met schrijfbare bestanden = %+v, %v", got, err)
+	}
+
+	// Een niet-lockable LFS-bestand en een gewoon bestand tellen niet mee, ook niet alleen-lezen.
+	for _, file := range []string{"b.psd", "c.png", "d.txt"} {
+		if err := os.Chmod(filepath.Join(e.dir, file), 0o444); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := lfs.Lockable(ctx, e.root); err != nil || len(got.Files) != 1 || got.Files[0] != "b.psd" {
+		t.Errorf("Lockable = %+v, %v; wil alleen b.psd", got, err)
+	}
+}
+
+func TestLFSLockMakesALockableFileWritable(t *testing.T) {
+	t.Parallel()
+
+	e, lfs, _ := lfsRealEnv(t, "*.psd filter=lfs diff=lfs merge=lfs -text lockable\n")
+	ctx := context.Background()
+	e.commit("a.psd", "een")
+	if err := os.Chmod(filepath.Join(e.dir, "a.psd"), 0o444); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := lfs.Lockable(ctx, e.root); err != nil || len(got.Files) != 1 {
+		t.Fatalf("Lockable voor Lock = %+v, %v", got, err)
+	}
+	if err := lfs.Lock(ctx, e.root, "a.psd"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := lfs.Lockable(ctx, e.root); err != nil || len(got.Files) != 0 {
+		t.Errorf("Lockable na Lock = %+v, %v; het bestand is schrijfbaar", got, err)
+	}
+}
+
+func TestLFSPushSendsTheObjects(t *testing.T) {
+	t.Parallel()
+
+	e, lfs, server := lfsRealEnv(t, "*.bin filter=lfs diff=lfs merge=lfs -text\n")
+	ctx := context.Background()
+	e.commit("data.bin", "inhoud van het bestand")
+
+	if err := lfs.Push(ctx, e.root); err != nil {
+		t.Fatal(err)
+	}
+	if objects := server.Objects(); len(objects) != 1 {
+		t.Fatalf("objecten op de server = %v; wil er één", objects)
+	}
+
+	// Een tweede keer stuurt niets opnieuw: de server heeft het object.
+	if err := lfs.Push(ctx, e.root); err != nil {
+		t.Errorf("tweede Push: %v", err)
+	}
+}
+
+func TestLFSPushErrors(t *testing.T) {
+	t.Parallel()
+
+	e, lfs, _ := lfsRealEnv(t, "*.bin filter=lfs diff=lfs merge=lfs -text\n")
+	ctx := context.Background()
+	e.commit("data.bin", "inhoud")
+
+	// Een server die niet antwoordt, is een fout met de melding van git-lfs.
+	e.git("config", "lfs.url", "http://127.0.0.1:1/x/info/lfs")
+	if err := lfs.Push(ctx, e.root); errorCode(err) != CodeLFSPushFailed {
+		t.Errorf("Push met een server die weg is = %v; wil %s", err, CodeLFSPushFailed)
+	}
+
+	// Zonder branch.
+	e.git("checkout", "--quiet", "--detach")
+	if err := lfs.Push(ctx, e.root); errorCode(err) != CodeDetached {
+		t.Errorf("Push met een losgekoppelde HEAD = %v; wil %s", err, CodeDetached)
+	}
+
+	// Zonder remote.
+	e.git("checkout", "--quiet", "-")
+	e.git("remote", "remove", "origin")
+	if err := lfs.Push(ctx, e.root); errorCode(err) != CodeNoRemote {
+		t.Errorf("Push zonder remote = %v; wil %s", err, CodeNoRemote)
 	}
 }

@@ -83,6 +83,46 @@ describe('LfsLockStore', () => {
     expect(store.actionError()?.detail).toBe('already created lock');
   });
 
+  it('toont lockable bestanden die alleen-lezen staan en nergens vastliggen', async () => {
+    backend.lfsLockable.mockResolvedValue({ files: ['art/logo.psd', 'art/free.psd'], truncated: true });
+
+    store.activate(ROOT);
+    await vi.waitFor(() => expect(store.lockable()).toEqual(['art/free.psd']));
+
+    // art/logo.psd heeft een slot (van de server), dus staat het niet in de lijst.
+    expect(backend.lfsLockable).toHaveBeenCalledWith(ROOT);
+    expect(store.lockableTruncated()).toBe(true);
+
+    // Een fout bij het lezen van de bestanden is geen melding: de lijst is er dan niet.
+    backend.lfsLockable.mockRejectedValueOnce(new AppError('lfs_missing', ''));
+    await store.refresh();
+    await vi.waitFor(() => expect(store.lockable()).toEqual([]));
+    expect(store.error()).toBeNull();
+  });
+
+  it('pusht de LFS-objecten, en meldt een fout van de server', async () => {
+    store.activate(ROOT);
+    await vi.waitFor(() => expect(store.loaded()).toBe(true));
+
+    expect(await store.push()).toBe(true);
+    expect(backend.lfsPush).toHaveBeenCalledWith(ROOT);
+
+    backend.lfsPush.mockRejectedValueOnce(new AppError('lfs_push_failed', 'connection refused'));
+
+    expect(await store.push()).toBe(false);
+    expect(store.actionError()?.detail).toBe('connection refused');
+  });
+
+  it('meldt een weigering van de server als vraag, zonder foutmelding', async () => {
+    store.activate(ROOT);
+    await vi.waitFor(() => expect(store.loaded()).toBe(true));
+
+    backend.lfsUnlock.mockRejectedValueOnce(new AppError('lfs_unlock_refused', 'not your lock'));
+
+    expect(await store.unlock(lfsLock(), false)).toBe('refused');
+    expect(store.actionError()).toBeNull();
+  });
+
   it('meldt het ontgrendelen als klaar, als vraag of als mislukt', async () => {
     store.activate(ROOT);
     await vi.waitFor(() => expect(store.loaded()).toBe(true));

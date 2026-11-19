@@ -2,6 +2,16 @@
   display: block;
 }
 
+.note {
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-sm);
+
+  &--danger {
+    color: var(--color-danger);
+  }
+}
+
 .modules {
   margin: 0;
   padding: 0;
@@ -52,5 +62,9 @@
 
   &__note--danger {
     color: var(--color-danger);
+  }
+
+  &__note--warning {
+    color: var(--color-warning);
   }
 }

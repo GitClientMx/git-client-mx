@@ -1,5 +1,6 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
+import { ActionState } from './action-state';
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, LFSStatus, Submodule } from '../wails/backend';
 import { ChangesStore } from './changes-store';
@@ -28,6 +29,7 @@ export class SubmoduleStore {
   private readonly lfsState = signal<LFSStatus | null>(null);
   private readonly listRequest = new Latest();
   private readonly lfsRequest = new Latest();
+  private readonly syncAction = new ActionState();
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
 
@@ -43,8 +45,20 @@ export class SubmoduleStore {
 
     return lfs !== null && lfs.used && !lfs.installed;
   });
+  /** De repository gebruikt Git LFS en git-lfs is er: dan zijn er locks, push en pull voor LFS. */
+  readonly lfsAvailable = computed(() => {
+    const lfs = this.lfsState();
+
+    return lfs !== null && lfs.used && lfs.installed;
+  });
+  /** Een submodule heeft in .gitmodules een ander adres dan in de config; `submodule sync` zet het over. */
+  readonly urlsChanged = computed(() => this.listState().some((module) => module.gitmodulesUrl !== ''));
   /** Of er een synchronisatie loopt; dan kan bijwerken niet. */
   readonly busy = this.sync.busy;
+  /** Of `submodule sync` loopt. */
+  readonly syncingUrls = this.syncAction.busy;
+  /** Waarom `submodule sync` mislukte. */
+  readonly syncError = this.syncAction.error;
 
   constructor() {
 
@@ -55,6 +69,7 @@ export class SubmoduleStore {
         this.listState.set([]);
         this.errorState.set(null);
         this.lfsState.set(null);
+        this.syncAction.clear();
         void this.checkLfs(root);
       });
     });
@@ -102,6 +117,23 @@ export class SubmoduleStore {
 
     // Na afloop ververst de status, en daarmee deze lijst.
     return this.sync.updateSubmodules(paths);
+  }
+
+  /**
+   * Zet het adres van de submodules op `paths` (allemaal bij een lege lijst) uit `.gitmodules` in de
+   * config (`git submodule sync`), voor als dat adres gewijzigd is. Zonder netwerk; daarna ververst de lijst.
+   */
+  async syncUrls(paths: string[]): Promise<boolean> {
+
+    const root = this.root();
+
+    if (root === null) {
+      return false;
+    }
+
+    const result = await this.syncAction.run(() => this.backend.syncSubmodules(root, paths), { after: () => this.load(root) });
+
+    return result.ok;
   }
 
   /** Opent de submodule als eigen repository, in een nieuwe tab. */

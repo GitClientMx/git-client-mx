@@ -60,6 +60,13 @@ files inside) need nothing from this list; **Conflict** is resolved in the chang
 other conflict ([Merge conflicts](../merge-conflicts/)); **Not in the index** means `.gitmodules`
 lists it but your repository never added it.
 
+If someone changed the address of a submodule in `.gitmodules`, git keeps using the old one from your
+repository config until you sync it. The list then shows a note: *.gitmodules has a different address
+(…) than this repository uses (…)*, with the button **Sync address**. It copies the new address into your
+config and into the submodule's own remote (`git submodule sync`); nothing is downloaded, and **Update**
+then uses the new address. The new address goes through the same check as above first. A relative address
+such as `../lib.git` is not reported, because git turns it into a full address when it initializes.
+
 A submodule that has submodules of its own shows the note "Has submodules of its own; open it as a
 tab to see them." Update does not go into those; open the submodule and update there.
 
@@ -114,6 +121,14 @@ downloads what is missing from the LFS server (with your usual git login) and pu
 working tree. What you already have is not downloaded again. The button reads *Working…* while it runs, and
 big files can take a while.
 
+### Send the files: Push LFS files
+
+Next to it, **Push LFS files** runs `git lfs push` for your current branch: it sends the large files that
+its commits need and the LFS server does not have yet, to the remote of the branch (otherwise `origin`).
+A normal push does this too, through a hook of git-lfs; this button is for when that hook is missing or you
+want to send the files on their own. It has a time limit of 30 minutes. If it fails you see what git-lfs said,
+for example when the server cannot be reached or you are not signed in.
+
 ### When git-lfs is not installed
 
 The app finds out that a repository uses LFS from a `.gitattributes` rule with `filter=lfs`. If
@@ -146,6 +161,9 @@ The group's heading counts them, and an empty list says *No files are locked*.
   Once it is unlocked, others can change it while your changes aren't saved in a commit; committing
   or discarding first is safer.
 - **Refresh** asks the server again.
+- Below the list, the files marked `lockable` in `.gitattributes` that nobody has locked: git-lfs makes
+  those read-only in your folder until you lock them. Each has a **Lock** button. The list looks only at
+  the first 2000 LFS files and says so when there are more. It is local and cheap, so it needs no server.
 
 The app doesn't ask the server on every change, because that goes over the network: git-lfs talks to
 the server each time, which can take a few seconds on Windows, and a server that wants a login shows
@@ -153,8 +171,16 @@ the usual login dialog. It asks when you open Changes in a repository that uses 
 every lock or unlock and when you press **Refresh**. While it waits you see *Asking the LFS server…*.
 
 Not every server can say which locks are yours. Then the list shows each owner's name and every
-button says **Unlock**, without the extra warning for other people's locks. Look at the name before
-you press it.
+button says **Unlock**, without the extra warning for other people's locks. If the server refuses to
+unlock one, the app asks *Force unlock …?* with the owner's name and the warning that the lock may belong
+to someone else, who may be working on the file right now. Only if you confirm does it unlock it anyway.
+Look at the name before you press it.
+
+## In the command palette
+
+With a repository that has submodules or uses LFS, the command palette (`Ctrl+K`) has **Update submodules**,
+**Sync submodule addresses from .gitmodules** (only when an address differs), **Pull LFS files**,
+**Push LFS files** and **Lock LFS file…**. They take you to Changes first, where an error would show.
 
 ## Under the hood
 
@@ -164,6 +190,9 @@ you press it.
   The app lets `git lfs` do the work, with the logins git already has.
 - The list: `.gitmodules` is read with `git config --file .gitmodules`, the recorded commits with
   `git ls-files --stage`, and the state with `git status --porcelain=v2 --ignore-submodules=none`.
+- **Sync address**: `git -c protocol.ext.allow=never submodule sync -- <paths>`.
+- **Push LFS files**: `git lfs push <remote> refs/heads/<branch>`. Lockable files: `git lfs ls-files
+  --name-only` and `git check-attr -z --stdin lockable`.
 - **Initialize**, **Update** and **Update all**: `git -c protocol.ext.allow=never submodule update
   --init --progress -- <paths>`. Not recursive.
 - Clone with submodules: `git -c protocol.ext.allow=never clone --progress --recurse-submodules`.

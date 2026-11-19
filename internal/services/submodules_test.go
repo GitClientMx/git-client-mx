@@ -266,3 +266,76 @@ func TestLFSStatusAndDiff(t *testing.T) {
 		t.Errorf("LFS in het gezondheidsrapport = %+v, %v", health.LFS, err)
 	}
 }
+
+// Een adres dat iemand in .gitmodules wijzigde, komt pas in de config met sync; tot dan meldt de
+// lijst het verschil, en haalt Update nog van het oude adres op.
+func TestSubmoduleServiceSyncAfterChangedURL(t *testing.T) {
+	t.Parallel()
+
+	s := newSubmoduleEnv(t)
+	ctx := context.Background()
+	if err := s.submodules.Update(ctx, s.root, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.only(); got.GitmodulesURL != "" {
+		t.Fatalf("zonder wijziging: GitmodulesURL = %q", got.GitmodulesURL)
+	}
+
+	moved := filepath.Join(s.base, "moved.git")
+	runIn(t, s.base, "clone", "--quiet", "--bare", "--", s.lib, moved)
+	s.git("config", "--file", ".gitmodules", "submodule.sub/lib.url", moved)
+
+	got := s.only()
+	if got.URL != s.lib || got.GitmodulesURL != moved {
+		t.Fatalf("na het wijzigen van .gitmodules: URL = %q, GitmodulesURL = %q", got.URL, got.GitmodulesURL)
+	}
+
+	if err := s.submodules.Sync(ctx, s.root, []string{"sub/lib"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.only(); got.URL != moved || got.GitmodulesURL != "" {
+		t.Errorf("na Sync: URL = %q, GitmodulesURL = %q", got.URL, got.GitmodulesURL)
+	}
+	remote, err := s.workspace.git.Read(ctx, filepath.Join(s.root, "sub", "lib"), "config", "remote.origin.url")
+	if err != nil || strings.TrimSpace(string(remote)) != moved {
+		t.Errorf("de remote van de submodule = %q, %v; wil %q", remote, err, moved)
+	}
+
+	if err := s.submodules.Sync(ctx, s.root, []string{"nergens"}); errorCode(err) != CodeNotFound {
+		t.Errorf("Sync van een pad dat geen submodule is = %v; wil %s", err, CodeNotFound)
+	}
+}
+
+// Sync zet het adres uit .gitmodules over; een gevaarlijk adres daar komt dus niet in de config.
+func TestSubmoduleServiceSyncRefusesUnsafeURL(t *testing.T) {
+	t.Parallel()
+
+	s := newSubmoduleEnv(t)
+	ctx := context.Background()
+	if err := s.submodules.Update(ctx, s.root, nil); err != nil {
+		t.Fatal(err)
+	}
+	s.git("config", "--file", ".gitmodules", "submodule.sub/lib.url", "ext::sh -c true")
+
+	if err := s.submodules.Sync(ctx, s.root, nil); errorCode(err) != CodeUnsafeURL {
+		t.Fatalf("Sync met ext:: = %v; wil %s", err, CodeUnsafeURL)
+	}
+	if got := s.only(); got.URL != s.lib {
+		t.Errorf("URL = %q; de config hoort ongewijzigd te zijn", got.URL)
+	}
+}
+
+// Een relatief adres in .gitmodules zet git bij het initialiseren om; dat is geen wijziging.
+func TestSubmoduleRelativeURLIsNotAChange(t *testing.T) {
+	t.Parallel()
+
+	s := newSubmoduleEnv(t)
+	if err := s.submodules.Update(context.Background(), s.root, nil); err != nil {
+		t.Fatal(err)
+	}
+	s.git("config", "--file", ".gitmodules", "submodule.sub/lib.url", "../lib.git")
+
+	if got := s.only(); got.GitmodulesURL != "" {
+		t.Errorf("GitmodulesURL = %q bij een relatief adres", got.GitmodulesURL)
+	}
+}

@@ -20,6 +20,7 @@ export function submodule(overrides: Partial<Submodule> = {}): Submodule {
     path,
     root: `${REPOSITORY.root}\\${path.replaceAll('/', '\\')}`,
     url: 'https://example.com/lib.git',
+    gitmodulesUrl: '',
     branch: '',
     recorded: hash('a1b2c3d'),
     current: hash('a1b2c3d'),

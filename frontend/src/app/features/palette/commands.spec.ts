@@ -7,6 +7,8 @@ import { ChangesStore } from '../../core/state/changes-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { ChangeKind } from '../../core/wails/backend';
 import { branchList, createFakeBackend, FakeBackend, file, provideFakeBackend, REPOSITORY, status } from '../../testing/fake-backend';
+import { SubmoduleStore } from '../../core/state/submodule-store';
+import { submodule } from '../../testing/fake-submodules';
 import { openPalette } from './command-palette';
 import { Command, Commands, filterCommands } from './commands';
 
@@ -73,6 +75,33 @@ describe('Commands', () => {
     expect(commands.list().some((c) => c.label === 'Switch to main')).toBe(false);
     expect(commands.list().find((c) => c.id === 'sync.pull')?.shortcut).toBe('Ctrl+Shift+L');
     expect(commands.list().find((c) => c.id === 'changes.stageAll')?.disabled).toBe(false);
+  });
+
+  it('heeft geen commando’s voor submodules of LFS zolang de repository ze niet gebruikt', () => {
+    const ids = commands.list().map((c) => c.id);
+
+    expect(ids.some((id) => id.startsWith('submodules.') || id.startsWith('lfs.'))).toBe(false);
+  });
+
+  it('heeft commando’s voor submodules en LFS als de repository ze gebruikt', async () => {
+    backend.submodules.mockResolvedValue([submodule(), submodule({ path: 'lib/b', gitmodulesUrl: 'https://example.com/b.git' })]);
+    backend.lfsStatus.mockResolvedValue({ used: true, installed: true, version: 'git-lfs/3.7.1' });
+    await TestBed.inject(SubmoduleStore).refresh();
+    await TestBed.inject(SubmoduleStore).checkLfs();
+    vi.spyOn(router, 'navigateByUrl');
+
+    const ids = commands.list().map((c) => c.id);
+
+    expect(ids).toEqual(expect.arrayContaining(['submodules.update', 'submodules.sync', 'lfs.pull', 'lfs.push', 'lfs.lock']));
+
+    await commands.list().find((c) => c.id === 'submodules.sync')?.run();
+    expect(backend.syncSubmodules).toHaveBeenCalledWith(REPOSITORY.root, []);
+
+    await commands.list().find((c) => c.id === 'lfs.push')?.run();
+    expect(backend.lfsPush).toHaveBeenCalledWith(REPOSITORY.root);
+
+    await commands.list().find((c) => c.id === 'lfs.pull')?.run();
+    expect(backend.lfsPull).toHaveBeenCalledWith(REPOSITORY.root);
   });
 
   it('kloont vanuit de palette en gaat naar de nieuwe repository', async () => {

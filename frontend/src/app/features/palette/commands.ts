@@ -5,14 +5,17 @@ import { Router } from '@angular/router';
 import { AssistantStore } from '../../core/state/assistant-store';
 import { BranchStore } from '../../core/state/branch-store';
 import { ChangesStore } from '../../core/state/changes-store';
+import { LfsLockStore } from '../../core/state/lfs-lock-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { StashStore } from '../../core/state/stash-store';
+import { SubmoduleStore } from '../../core/state/submodule-store';
 import { SyncStore } from '../../core/state/sync-store';
 import { UndoStore } from '../../core/state/undo-store';
 import { ThemeService } from '../../core/theme/theme.service';
 import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { openCompare } from '../compare/compare-link';
+import { lockFileWithPrompt } from '../submodules/lfs-lock-dialog';
 import { checkHealth } from '../health/health-dialog';
 import { cloneAndOpen } from '../start/clone-dialog';
 import { createAndOpen } from '../start/new-repository-dialog';
@@ -84,6 +87,8 @@ export class Commands {
   private readonly theme = inject(ThemeService);
   private readonly diff = inject(DiffPreferences);
   private readonly worktrees = inject(WorktreeActions);
+  private readonly submodules = inject(SubmoduleStore);
+  private readonly lfsLocks = inject(LfsLockStore);
 
   /** Wordt gezet door de App: opent de command palette. */
   openPalette: () => void = () => undefined;
@@ -137,6 +142,23 @@ export class Commands {
 
       if (last !== undefined && last.blocked === '') {
         commands.push(this.command('undo.last', `Undo: ${last.title}`, 'Undo', () => this.undo.undo(last)));
+      }
+
+      // Alleen als de repository submodules of Git LFS gebruikt.
+      if (this.submodules.list().length > 0) {
+        commands.push({ ...this.command('submodules.update', 'Update submodules', 'Submodules', () => this.submodules.update([])), disabled: syncBusy });
+
+        if (this.submodules.urlsChanged()) {
+          commands.push(this.command('submodules.sync', 'Sync submodule addresses from .gitmodules', 'Submodules', () => this.syncSubmoduleUrls()));
+        }
+      }
+
+      if (this.submodules.lfsAvailable()) {
+        commands.push(
+          this.command('lfs.pull', 'Pull LFS files', 'LFS', () => this.lfsAction((store) => store.pull())),
+          this.command('lfs.push', 'Push LFS files', 'LFS', () => this.lfsAction((store) => store.push())),
+          this.command('lfs.lock', 'Lock LFS file…', 'LFS', () => this.lfsAction((store) => lockFileWithPrompt(this.dialog, store))),
+        );
       }
 
       commands.push(
@@ -245,6 +267,26 @@ export class Commands {
   private command(id: string, label: string, group: string, run: () => unknown): Command {
 
     return { id, label, group, shortcut: SHORTCUTS[id]?.label, run };
+  }
+
+  /**
+   * Een LFS-actie op de open repository. Eerst naar Changes: daar staat de groep LFS locks met de
+   * foutmelding van de actie, en daar laadt de store de sloten voor de root.
+   */
+  private async lfsAction(action: (store: LfsLockStore) => Promise<unknown>): Promise<unknown> {
+
+    await this.router.navigateByUrl('/changes');
+    this.lfsLocks.activate(this.repositories.repository()?.root ?? null);
+
+    return action(this.lfsLocks);
+  }
+
+  /** Zet de adressen van de submodules over; de fout staat in de lijst in Changes, dus eerst daarheen. */
+  private async syncSubmoduleUrls(): Promise<unknown> {
+
+    await this.router.navigateByUrl('/changes');
+
+    return this.submodules.syncUrls([]);
   }
 
   private async createBranch(): Promise<void> {

@@ -29,3 +29,27 @@
     }
   }
 </ul>
+
+@if (store.lockable().length > 0) {
+  <p class="note">
+    Read-only because they are lockable and nobody has locked them{{ store.lockableTruncated() ? ' (the list is not complete)' : '' }}:
+  </p>
+  <ul class="locks" aria-label="Lockable files that are read-only">
+    @for (file of store.lockable(); track file) {
+      <li class="lock lock--free" [attr.data-path]="file">
+        <span class="lock__path" [title]="file">{{ file }}</span>
+        <span class="lock__actions">
+          <button
+            type="button"
+            class="button button--small"
+            title="Lock this file so that you can change it and others cannot"
+            [disabled]="store.busy()"
+            (click)="lockFile(file)"
+          >
+            Lock
+          </button>
+        </span>
+      </li>
+    }
+  </ul>
+}

@@ -26,9 +26,15 @@ const (
 	// CodeLFSLocksFailed: git-lfs kon de sloten niet lezen of veranderen: geen server, geen rechten,
 	// niet bereikbaar, of de server kent geen locks. Detail is de melding van git-lfs.
 	CodeLFSLocksFailed = "lfs_locks_failed"
+	// CodeLFSPushFailed: git-lfs kon de objecten niet naar de server sturen. Detail is de melding.
+	CodeLFSPushFailed = "lfs_push_failed"
 	// CodeLFSUnlockUncommitted: git-lfs ontgrendelt een bestand met ongecommitte wijzigingen niet
 	// zonder force; het slot staat nog.
 	CodeLFSUnlockUncommitted = "lfs_unlock_uncommitted"
+	// CodeLFSUnlockRefused: de server weigerde het slot op te heffen, terwijl hij niet zegt van wie
+	// sloten zijn (geen verify-API); het slot is waarschijnlijk van een ander. Met force kan het
+	// toch. Detail is de reden van de server.
+	CodeLFSUnlockRefused = "lfs_unlock_refused"
 )
 
 // lfsLockTimeout is hoe lang één aanroep naar de LFS-server mag duren: een server die niet
@@ -80,6 +86,33 @@ func (s *LFSService) list(ctx context.Context, root string) (LFSLocks, error) {
 	return result, nil
 }
 
+// LFSLockable zijn de lockable LFS-bestanden die alleen-lezen staan.
+type LFSLockable struct {
+	// Files zijn paden in de repository, met /, op pad.
+	Files []string `json:"files"`
+	// Truncated: er zijn meer LFS-bestanden dan de app bekijkt; de lijst is dan niet volledig.
+	Truncated bool `json:"truncated"`
+}
+
+// Lockable geeft de bestanden met het attribuut `lockable` in .gitattributes die git-lfs
+// alleen-lezen zette: zolang niemand er een slot op heeft, staat zo'n bestand in de werkmap
+// alleen-lezen, en weet de gebruiker nog niet dat hij het eerst moet vastleggen. Dit is goedkoop en
+// gaat niet over het netwerk (`git lfs ls-files`, `git check-attr` en een stat per bestand, met een
+// grens); wie er al een slot op heeft, haalt de weergave uit Locks, want dat weet alleen de server.
+func (s *LFSService) Lockable(ctx context.Context, root string) (LFSLockable, error) {
+	if err := s.workspace.require(root); err != nil {
+		return LFSLockable{}, err
+	}
+
+	files, truncated, err := s.workspace.git.LFSLockableReadOnly(ctx, root)
+	if err != nil {
+		return LFSLockable{}, lfsLocksError(err)
+	}
+	slices.Sort(files)
+
+	return LFSLockable{Files: files, Truncated: truncated}, nil
+}
+
 // lfsPullTimeout is hoe lang Pull hoogstens duurt: grote bestanden over een trage lijn.
 const lfsPullTimeout = 30 * time.Minute
 
@@ -104,6 +137,61 @@ func (s *LFSService) Pull(ctx context.Context, root string) error {
 		}
 
 		return toError(err)
+	}
+
+	return nil
+}
+
+// lfsPushTimeout is hoe lang Push hoogstens duurt: grote bestanden over een trage lijn.
+const lfsPushTimeout = 30 * time.Minute
+
+// Push stuurt de LFS-objecten van de huidige branch naar de LFS-server van zijn remote (`git lfs
+// push <remote> <branch>`): wat de commits van de branch nodig hebben en de server nog niet heeft.
+// De remote is die van de upstream, anders origin. De logins zijn die van git. Zonder branch is de
+// fout CodeDetached, zonder remote CodeNoRemote, zonder git-lfs CodeLFSMissing; een server die
+// weigert of niet antwoordt is CodeLFSPushFailed met de melding van git-lfs.
+func (s *LFSService) Push(ctx context.Context, root string) error {
+	release, err := s.workspace.acquire(root)
+	if err != nil {
+		return err
+	}
+	defer release()
+
+	ctx, cancel := context.WithTimeout(ctx, lfsPushTimeout)
+	defer cancel()
+
+	runner := s.workspace.git
+	head, err := runner.Head(ctx, root)
+	if err != nil {
+		return toError(err)
+	}
+	if head.Detached || head.Unborn {
+		return &Error{Code: CodeDetached, Detail: "push LFS files needs a branch with commits"}
+	}
+	remote, err := runner.RemoteName(ctx, root)
+	if err != nil {
+		return toError(err)
+	}
+	if remote == "" {
+		return &Error{Code: CodeNoRemote}
+	}
+
+	if err := runner.LFSPush(ctx, root, remote, head.Branch); err != nil {
+		var gitErr *git.Error
+		if errors.As(err, &gitErr) && strings.Contains(gitErr.Stderr, "is not a git command") {
+			return &Error{Code: CodeLFSMissing}
+		}
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return &Error{Code: CodeLFSPushFailed, Detail: "timed out after " + lfsPushTimeout.String()}
+		}
+
+		converted := toError(err)
+		var serviceErr *Error
+		if errors.As(converted, &serviceErr) && serviceErr.Code == CodeGitFailed {
+			return &Error{Code: CodeLFSPushFailed, Detail: serviceErr.Detail}
+		}
+
+		return converted
 	}
 
 	return nil
@@ -134,6 +222,11 @@ func (s *LFSService) Lock(ctx context.Context, root, file string) error {
 // git-lfs een bestand met ongecommitte wijzigingen (CodeLFSUnlockUncommitted) tenzij force. Een
 // slot van een ander gaat alleen met force. Force overschrijft dus iets van een ander of van jezelf
 // dat niet netjes af is; de weergave vraagt daarom eerst.
+//
+// Zegt de server niet van wie sloten zijn (OwnershipKnown onwaar), dan is een slot van een ander pas
+// bij het ontgrendelen te zien: de server weigert, en de fout is CodeLFSUnlockRefused met zijn reden.
+// Met force gaat het dan op id, ook voor een slot van een ander, en zonder naar het bestand in de
+// werkmap te kijken. De weergave vraagt dan eerst, met de naam van de eigenaar.
 func (s *LFSService) Unlock(ctx context.Context, root, id string, force bool) error {
 	if err := s.workspace.require(root); err != nil {
 		return err
@@ -156,7 +249,7 @@ func (s *LFSService) Unlock(ctx context.Context, root, id string, force bool) er
 	}
 
 	runner := s.workspace.git
-	if current.OwnershipKnown && !lock.Mine {
+	if force && (!current.OwnershipKnown || !lock.Mine) {
 		err = runner.LFSUnlockID(ctx, root, lock.ID, true)
 	} else {
 		err = runner.LFSUnlockPath(ctx, root, lock.Path, force)
@@ -167,11 +260,20 @@ func (s *LFSService) Unlock(ctx context.Context, root, id string, force bool) er
 
 	// git-lfs meldt soms een fout nadat het slot al weg is (het leest het bestand in de werkmap,
 	// ook als dat er niet staat). Wat telt is of het slot er nog is.
-	if after, listErr := s.list(ctx, root); listErr == nil && !slices.ContainsFunc(after.Locks, func(l LFSLockInfo) bool { return l.ID == id }) {
+	after, listErr := s.list(ctx, root)
+	if listErr == nil && !slices.ContainsFunc(after.Locks, func(l LFSLockInfo) bool { return l.ID == id }) {
 		return nil
 	}
 
-	return lfsLocksError(err)
+	converted := lfsLocksError(err)
+	var serviceErr *Error
+	if listErr == nil && !current.OwnershipKnown && !force && errors.As(converted, &serviceErr) && serviceErr.Code == CodeLFSLocksFailed {
+		// De server antwoordt (de lijst lukte net) en het slot staat er nog: een weigering, waarschijnlijk
+		// van een slot van een ander.
+		return &Error{Code: CodeLFSUnlockRefused, Detail: serviceErr.Detail}
+	}
+
+	return converted
 }
 
 // lfsLocksError zet een fout van git-lfs om: de weigering bij ongecommitte wijzigingen krijgt een

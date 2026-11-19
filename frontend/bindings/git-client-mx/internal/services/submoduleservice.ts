@@ -25,6 +25,17 @@ export function List(root: string): $CancellablePromise<$models.Submodule[]> {
 }
 
 /**
+ * Sync zet het adres van de submodules op paths (allemaal als paths leeg is) uit .gitmodules in de
+ * config en in de remote van de submodule (`git submodule sync`), voor als iemand het adres in
+ * .gitmodules wijzigde. Het gaat niet over het netwerk en haalt niets op: daarna werkt Update met
+ * het nieuwe adres. Dat adres gaat door dezelfde controle als bij Update: met ext:: of een ander
+ * gevaarlijk protocol is de fout unsafe_url en draait git niet.
+ */
+export function Sync(root: string, paths: string[]): $CancellablePromise<void> {
+    return $Call.ByID(3884327744, root, paths);
+}
+
+/**
  * Update haalt de submodules op paths op (allemaal als paths leeg is), initialiseert ze zo nodig
  * en zet ze op de vastgelegde commit (`git submodule update --init`). Een submodule met eigen
  * wijzigingen die in de weg zitten, laat git staan (local_changes). De voortgang komt als

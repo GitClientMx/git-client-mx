@@ -43,6 +43,11 @@ type Submodule struct {
 	// URL is het adres waar git hem vandaan haalt: na initialiseren uit .git/config, anders uit
 	// .gitmodules. Ongefilterd; zie StripCredentials om te tonen.
 	URL string
+	// GitmodulesURL is het adres in .gitmodules als dat afwijkt van het adres in .git/config (URL):
+	// iemand wijzigde het in .gitmodules en `git submodule sync` is nog niet gedraaid. Leeg als ze
+	// gelijk zijn, als er nog geen adres in de config staat, en bij een relatief adres ("../lib.git"):
+	// dat zet git bij het initialiseren om naar een volledig adres, en is niet goedkoop te vergelijken.
+	GitmodulesURL string
 	// Branch is submodule.<naam>.branch uit .gitmodules; leeg als die er niet staat.
 	Branch string
 	// Recorded is de commit die de bovenliggende repository in de index vastlegt; leeg bij missing
@@ -89,10 +94,14 @@ func (r *Runner) Submodules(ctx context.Context, root string) ([]Submodule, erro
 			continue
 		}
 		url := values["url"]
+		changed := ""
 		if configured := local[name]["url"]; configured != "" {
+			if configured != url && url != "" && !relativeURL(url) {
+				changed = url
+			}
 			url = configured
 		}
-		list = append(list, Submodule{Name: name, Path: p, URL: url, Branch: values["branch"]})
+		list = append(list, Submodule{Name: name, Path: p, URL: url, GitmodulesURL: changed, Branch: values["branch"]})
 	}
 	slices.SortFunc(list, func(a, b Submodule) int { return strings.Compare(a.Path, b.Path) })
 
@@ -277,6 +286,22 @@ var noExtProtocol = []string{"-c", "protocol.ext.allow=never"}
 func (r *Runner) UpdateSubmodules(ctx context.Context, root string, paths []string, onProgress func(Progress)) error {
 	args := append(slices.Clone(noExtProtocol), "submodule", "update", "--init", "--progress", "--")
 	_, err := r.RunProgress(ctx, root, onProgress, append(args, paths...)...)
+
+	return err
+}
+
+// relativeURL is een adres ten opzichte van de remote van de bovenliggende repository.
+func relativeURL(url string) bool {
+	return strings.HasPrefix(url, "./") || strings.HasPrefix(url, "../")
+}
+
+// SyncSubmodules zet het adres van de submodules op paths (allemaal als paths leeg is) uit
+// .gitmodules in .git/config en in de remote van de submodule zelf: `git submodule sync`. Dat is
+// nodig als iemand het adres in .gitmodules wijzigde. Er gaat niets over het netwerk. Controleer de
+// adressen vooraf met CheckSubmoduleURL.
+func (r *Runner) SyncSubmodules(ctx context.Context, root string, paths []string) error {
+	args := append(slices.Clone(noExtProtocol), "submodule", "sync", "--")
+	_, err := r.Run(ctx, root, append(args, paths...)...)
 
 	return err
 }

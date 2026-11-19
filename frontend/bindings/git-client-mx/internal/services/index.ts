@@ -123,6 +123,7 @@ export {
     ImagePair,
     LFSDiff,
     LFSLockInfo,
+    LFSLockable,
     LFSLocks,
     LFSObject,
     LFSStatus,
