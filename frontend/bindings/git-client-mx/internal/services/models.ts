@@ -2850,6 +2850,118 @@ export enum RefKind {
 };
 
 /**
+ * Reflog is wat Lost & found toont.
+ */
+export class Reflog {
+    /**
+     * Entries zijn de regels, de nieuwste eerst.
+     */
+    "entries": ReflogEntry[];
+
+    /**
+     * Limited betekent dat er meer dan MaxReflogEntries regels waren; de oudste ontbreken.
+     */
+    "limited": boolean;
+
+    /** Creates a new Reflog instance. */
+    constructor($$source: Partial<Reflog> = {}) {
+        if (!("entries" in $$source)) {
+            this["entries"] = [];
+        }
+        if (!("limited" in $$source)) {
+            this["limited"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Reflog instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Reflog {
+        const $$createField0_0 = $$createType49;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("entries" in $$parsedSource) {
+            $$parsedSource["entries"] = $$createField0_0($$parsedSource["entries"]);
+        }
+        return new Reflog($$parsedSource as Partial<Reflog>);
+    }
+}
+
+/**
+ * ReflogEntry is een regel in Lost & found: waar HEAD of een branch stond, wanneer en waarom.
+ */
+export class ReflogEntry {
+    /**
+     * Ref is "HEAD" of de naam van een lokale branch ("main").
+     */
+    "ref": string;
+    "hash": string;
+
+    /**
+     * Time is wanneer de ref hierheen verschoof.
+     */
+    "time": Date;
+
+    /**
+     * Action is wat git deed ("commit", "commit (amend)", "reset", "checkout", "merge feature",
+     * …), Message de rest van het reflog-bericht ("moving to HEAD~1"); beide kunnen leeg zijn.
+     */
+    "action": string;
+    "message": string;
+
+    /**
+     * Subject is het onderwerp van de commit.
+     */
+    "subject": string;
+
+    /**
+     * Lost betekent: de commit staat op geen enkele branch (lokaal of remote) of tag meer; alleen
+     * de reflog weet nog waar hij is, tot git hem opruimt.
+     */
+    "lost": boolean;
+
+    /** Creates a new ReflogEntry instance. */
+    constructor($$source: Partial<ReflogEntry> = {}) {
+        if (!("ref" in $$source)) {
+            this["ref"] = "";
+        }
+        if (!("hash" in $$source)) {
+            this["hash"] = "";
+        }
+        if (!("time" in $$source)) {
+            this["time"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("action" in $$source)) {
+            this["action"] = "";
+        }
+        if (!("message" in $$source)) {
+            this["message"] = "";
+        }
+        if (!("subject" in $$source)) {
+            this["subject"] = "";
+        }
+        if (!("lost" in $$source)) {
+            this["lost"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ReflogEntry instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ReflogEntry {
+        const $$createField2_0 = $Create.DateFromTime;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("time" in $$parsedSource) {
+            $$parsedSource["time"] = $$createField2_0($$parsedSource["time"]);
+        }
+        return new ReflogEntry($$parsedSource as Partial<ReflogEntry>);
+    }
+}
+
+/**
  * Repository is een geopende werkmap.
  */
 export class Repository {
@@ -2883,7 +2995,7 @@ export class Repository {
      * Creates a new Repository instance from a string or object.
      */
     static createFrom($$source: any = {}): Repository {
-        const $$createField2_0 = $$createType48;
+        const $$createField2_0 = $$createType50;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField2_0($$parsedSource["head"]);
@@ -2935,7 +3047,7 @@ export class SSHKeys {
      * Creates a new SSHKeys instance from a string or object.
      */
     static createFrom($$source: any = {}): SSHKeys {
-        const $$createField1_0 = $$createType50;
+        const $$createField1_0 = $$createType52;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("keys" in $$parsedSource) {
             $$parsedSource["keys"] = $$createField1_0($$parsedSource["keys"]);
@@ -3148,9 +3260,9 @@ export class Status {
      * Creates a new Status instance from a string or object.
      */
     static createFrom($$source: any = {}): Status {
-        const $$createField0_0 = $$createType48;
-        const $$createField4_0 = $$createType52;
-        const $$createField5_0 = $$createType53;
+        const $$createField0_0 = $$createType50;
+        const $$createField4_0 = $$createType54;
+        const $$createField5_0 = $$createType55;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField0_0($$parsedSource["head"]);
@@ -3793,12 +3905,12 @@ export class WorktreeInfo {
     static createFrom($$source: any = {}): WorktreeInfo {
         const $$createField14_0 = $Create.DateFromTime;
         const $$createField16_0 = $Create.DateFromTime;
-        const $$createField19_0 = $$createType55;
+        const $$createField19_0 = $$createType57;
         const $$createField20_0 = $$createType8;
-        const $$createField21_0 = $$createType57;
-        const $$createField22_0 = $$createType57;
+        const $$createField21_0 = $$createType59;
+        const $$createField22_0 = $$createType59;
         const $$createField23_0 = $$createType17;
-        const $$createField24_0 = $$createType59;
+        const $$createField24_0 = $$createType61;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastActivity" in $$parsedSource) {
             $$parsedSource["lastActivity"] = $$createField14_0($$parsedSource["lastActivity"]);
@@ -3867,8 +3979,8 @@ export class WorktreeList {
      * Creates a new WorktreeList instance from a string or object.
      */
     static createFrom($$source: any = {}): WorktreeList {
-        const $$createField2_0 = $$createType61;
-        const $$createField3_0 = $$createType63;
+        const $$createField2_0 = $$createType63;
+        const $$createField3_0 = $$createType65;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("worktrees" in $$parsedSource) {
             $$parsedSource["worktrees"] = $$createField2_0($$parsedSource["worktrees"]);
@@ -4004,19 +4116,21 @@ const $$createType44 = QueueSmell.createFrom;
 const $$createType45 = $Create.Array($$createType44);
 const $$createType46 = QueueFinding.createFrom;
 const $$createType47 = $Create.Array($$createType46);
-const $$createType48 = Head.createFrom;
-const $$createType49 = sshkeys$0.Key.createFrom;
-const $$createType50 = $Create.Array($$createType49);
-const $$createType51 = FileStatus.createFrom;
+const $$createType48 = ReflogEntry.createFrom;
+const $$createType49 = $Create.Array($$createType48);
+const $$createType50 = Head.createFrom;
+const $$createType51 = sshkeys$0.Key.createFrom;
 const $$createType52 = $Create.Array($$createType51);
-const $$createType53 = OperationState.createFrom;
-const $$createType54 = DiffStat.createFrom;
-const $$createType55 = $Create.Nullable($$createType54);
-const $$createType56 = WorktreeOverlap.createFrom;
-const $$createType57 = $Create.Array($$createType56);
-const $$createType58 = BoundaryFile.createFrom;
+const $$createType53 = FileStatus.createFrom;
+const $$createType54 = $Create.Array($$createType53);
+const $$createType55 = OperationState.createFrom;
+const $$createType56 = DiffStat.createFrom;
+const $$createType57 = $Create.Nullable($$createType56);
+const $$createType58 = WorktreeOverlap.createFrom;
 const $$createType59 = $Create.Array($$createType58);
-const $$createType60 = WorktreeInfo.createFrom;
+const $$createType60 = BoundaryFile.createFrom;
 const $$createType61 = $Create.Array($$createType60);
-const $$createType62 = WorktreeGroup.createFrom;
+const $$createType62 = WorktreeInfo.createFrom;
 const $$createType63 = $Create.Array($$createType62);
+const $$createType64 = WorktreeGroup.createFrom;
+const $$createType65 = $Create.Array($$createType64);
