@@ -211,6 +211,55 @@ Weigert een remote je login bij fetch, pull of push, dan staat bij de fout **Sig
 app vergeet de opgeslagen login voor die host en probeert het opnieuw, zodat git weer vraagt
 (bijvoorbeeld met een ander account). Bij SSH brengt **SSH keys** je naar de sleutels.
 
+## Ondertekende commits
+
+**Settings › Credentials › Commit signing** zet ondertekenen met een SSH-sleutel uit `~/.ssh` aan
+(`SigningService`, `internal/services/signing.go`). De gebruiker kiest de sleutel en **Only in
+<repository>** of **All repositories**; met een repository open staat de keuze eerst op die
+repository, zonder repository kan alleen globaal. Eerst toont de app wat er verandert (per sleutel
+oud en nieuw, `PlanSigning`); pas **Apply** schrijft het (`ApplySigning`, precies dat plan).
+
+- Aanzetten: `gpg.format=ssh`, `user.signingkey` (het pad naar de `.pub`: dan ondertekent
+  `ssh-keygen` via ssh-agent als die de sleutel heeft, en anders met de privésleutel ernaast) en
+  `commit.gpgsign=true`. Wie al met GPG of X.509 ondertekent (een ander formaat dan ssh, met een
+  sleutel of `commit.gpgsign` aan), houdt dat: de backend weigert met `signing_gpg` tot de
+  gebruiker **Replace GPG signing with this SSH key** aanvinkt.
+- Uitzetten: globaal gaat `commit.gpgsign` weg; in een repository ook, of hij wordt daar `false`
+  als hij anders uit een andere scope (globaal, systeem, een include) nog zou gelden.
+  `gpg.format` en `user.signingkey` blijven.
+- De app leest de hele config in één `git config --list --show-scope -z` (`git.ConfigList`) en
+  leidt zelf af wat per scope staat en wat geldt; tien losse aanroepen kostten op Windows seconden.
+- Git ondertekent zelf, dus ook bij revert, cherry-pick, merge, rebase en de proef-merge van de
+  wachtrij (`commit-tree` volgt `commit.gpgsign`); de snapshots van het vangnet niet
+  (`--no-gpg-sign`). `toError` herkent een mislukte ondertekening aan de melding van git en
+  `ssh-keygen` (`git.FindSigningProblem`): `signing_passphrase`, `signing_program` (geen
+  `ssh-keygen`, of ouder dan OpenSSH 8.2), `signing_key_missing` en `signing_failed`. Mislukt het
+  bij een revert of cherry-pick, dan blijven de wijzigingen gestaged staan, zonder bewerking.
+- Een sleutel met passphrase: de app zet `SSH_ASKPASS_REQUIRE=force`, dus `ssh-keygen` vraagt de
+  passphrase via de dialoog van de app, en annuleren geeft meteen `signing_passphrase`. Git blijft
+  nooit hangen op een vraag die niemand ziet (getest met een askpass die niet bestaat). Met de
+  sleutel in ssh-agent vraagt niemand iets.
+
+**Verifiëren in Historie.** Een klein schild bij elke ondertekende commit in beeld: groen
+(geverifieerd), grijs (ondertekend, niet geverifieerd) of rood (klopt niet, verlopen of
+ingetrokken); de details zeggen door wie, met welke sleutel ("your key id_ed25519") en waarom niet
+geverifieerd. `%G?` laat git per commit `ssh-keygen` of `gpg` starten, dus niet in het log-formaat:
+`SigningService.Signatures` leest eerst de handtekening uit de commit-objecten (één
+`git cat-file --batch`, zonder iets te starten) en laat git alleen de ondertekende commits
+controleren (`git log --no-walk=unsorted` met `%G?`, `%GS`, `%GK`, `%GF`, `%GT`). Een
+SSH-handtekening zonder `gpg.ssh.allowedSignersFile` controleert git niet; dan is hij "signed, not
+verified" met de vingerafdruk die de app zelf uit de handtekening leest (`sshkeys.SignatureKey`).
+De backend bewaart een uitslag tien minuten, per allowed-signers-bestand (pad, grootte en tijd);
+**Apply** wist de cache. De frontend vraagt (`SignatureStore`) alleen voor de commits in beeld en
+voor de commit in de details.
+
+**Allowed signers.** Bij aanzetten, of later met **Set up verification…**, kan de app een
+allowed-signers-bestand maken met de eigen publieke sleutel en `user.email`
+(`<e-mail> namespaces="git" ssh-ed25519 …`). Dat staat in de map van de app
+(`%APPDATA%\git-client-mx\allowed_signers`, naast `settings.json`), nooit ongevraagd in de home,
+en `gpg.ssh.allowedSignersFile` wijst ernaar in de gekozen scope. Gebruikt git al een ander
+bestand dat bestaat, dan verandert de app dat niet.
+
 ## CI-status in Historie
 
 Historie zet bij elke commit (en dus bij een tag) in beeld een klein teken voor CI: een vinkje

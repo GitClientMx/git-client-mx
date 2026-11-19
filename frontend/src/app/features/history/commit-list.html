@@ -15,6 +15,9 @@
       @if (ci()[entry.hash]; as state) {
         <app-ci-status [state]="state" />
       }
+      @if (signatures()[entry.hash]; as signature) {
+        <app-signature-mark [signature]="signature" />
+      }
       @if (bisect()[entry.hash]; as mark) {
         <app-bisect-mark [mark]="mark" />
       }

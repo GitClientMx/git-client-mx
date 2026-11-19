@@ -8,6 +8,7 @@ import { BisectStore } from '../../core/state/bisect-store';
 import { BranchStore } from '../../core/state/branch-store';
 import { ChangesStore } from '../../core/state/changes-store';
 import { CiStore } from '../../core/state/ci-store';
+import { SignatureStore } from '../../core/state/signature-store';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { HistoryStore } from '../../core/state/history-store';
 import { OperationStore } from '../../core/state/operation-store';
@@ -72,6 +73,7 @@ export class HistoryPage {
 
   protected readonly store = inject(HistoryStore);
   protected readonly ci = inject(CiStore);
+  protected readonly signatures = inject(SignatureStore);
   protected readonly branches = inject(BranchStore);
   protected readonly operations = inject(OperationStore);
   protected readonly bisect = inject(BisectStore);

@@ -72,11 +72,12 @@
       [lanes]="store.graphWidth()"
       [selected]="store.selected()"
       [ci]="ci.statuses()"
+      [signatures]="signatures.signatures()"
       [bisect]="bisect.marks()"
       [menu]="commitMenu"
       (selectCommit)="select($event)"
       (nearEnd)="loadMore()"
-      (visible)="ci.show($event)"
+      (visible)="ci.show($event); signatures.show($event)"
     />
   }
 </section>

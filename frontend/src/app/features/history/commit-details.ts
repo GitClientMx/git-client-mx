@@ -11,16 +11,17 @@ import { Icon } from '../../shared/ui/icon';
 import { splitPath } from '../../shared/paths';
 import { RefChips } from './ref-chips';
 import { PluralPipe } from '../../shared/ui/plural-pipe';
+import { SignatureDetails } from './signature-details';
 
 /**
- * De gekozen commit: bericht, auteur, datum, hash, ouders en de gewijzigde bestanden.
+ * De gekozen commit: bericht, auteur, datum, hash, ouders, de handtekening en de gewijzigde bestanden.
  *
  * De bestandenlijst werkt als die op de wijzigingenpagina: Aria navigeert (readonly), de selectie
  * volgt de focus.
  */
 @Component({
   selector: 'app-commit-details',
-  imports: [PluralPipe, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, Icon, Listbox, Option, RefChips],
+  imports: [PluralPipe, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, Icon, Listbox, Option, RefChips, SignatureDetails],
   templateUrl: './commit-details.html',
   styleUrl: './commit-details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

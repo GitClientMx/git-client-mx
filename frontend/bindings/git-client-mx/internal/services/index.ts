@@ -20,6 +20,7 @@ import * as MergeQueue from "./mergequeue.js";
 import * as OperationService from "./operationservice.js";
 import * as RepositoryService from "./repositoryservice.js";
 import * as SSHKeyService from "./sshkeyservice.js";
+import * as SigningService from "./signingservice.js";
 import * as SnapshotService from "./snapshotservice.js";
 import * as StashService from "./stashservice.js";
 import * as SyncService from "./syncservice.js";
@@ -48,6 +49,7 @@ export {
     OperationService,
     RepositoryService,
     SSHKeyService,
+    SigningService,
     SnapshotService,
     StashService,
     SyncService,
@@ -83,6 +85,7 @@ export {
     ChangeKind,
     CommitDetails,
     CommitFile,
+    ConfigChange,
     ConflictFile,
     ConflictKind,
     ConflictResolution,
@@ -154,6 +157,16 @@ export {
     ReservedProblem,
     ResetMode,
     SSHKeys,
+    Signature,
+    SignatureReason,
+    SignatureState,
+    SigningAction,
+    SigningConfig,
+    SigningInfo,
+    SigningMethod,
+    SigningPlan,
+    SigningRequest,
+    SigningScope,
     SmellKind,
     Snapshot,
     SnapshotReason,

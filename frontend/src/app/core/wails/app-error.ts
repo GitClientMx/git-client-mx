@@ -42,6 +42,11 @@ export type ErrorCode =
   | 'no_identity'
   | 'key_exists'
   | 'invalid_key_name'
+  | 'signing_passphrase'
+  | 'signing_program'
+  | 'signing_key_missing'
+  | 'signing_failed'
+  | 'signing_gpg'
   | 'host_unknown'
   | 'remote_not_found'
   | 'destination_exists'
@@ -119,6 +124,11 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'no_identity',
   'key_exists',
   'invalid_key_name',
+  'signing_passphrase',
+  'signing_program',
+  'signing_key_missing',
+  'signing_failed',
+  'signing_gpg',
   'host_unknown',
   'remote_not_found',
   'destination_exists',

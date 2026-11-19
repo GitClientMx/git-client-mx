@@ -197,6 +197,10 @@ func toError(err error) error {
 	case errors.As(err, &gitErr) && git.MissingIdentity(gitErr.Stderr):
 		return &Error{Code: CodeNoIdentity, Detail: gitErr.Stderr}
 	case errors.As(err, &gitErr):
+		// Vóór de logins: ook een SSH-sleutel die niet laadt, kan "Permission denied" geven.
+		if problem, ok := git.FindSigningProblem(gitErr.Stderr); ok {
+			return signingError(problem, gitErr.Stderr)
+		}
 		if problem, ok := git.FindAuthProblem(gitErr.Stderr); ok {
 			return &Error{Code: CodeAuthFailed, Detail: gitErr.Stderr, Remote: problem.Remote}
 		}

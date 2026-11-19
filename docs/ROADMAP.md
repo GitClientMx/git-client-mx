@@ -42,7 +42,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 34 | Slimmere Blame | Idee (18 nov. 2026) |
 | 35 | Interactieve rebase als editor | Klaar (19 nov. 2026) |
 | 36 | Bisect met knoppen | Klaar (19 nov. 2026) |
-| 37 | Ondertekende commits | Idee (18 nov. 2026) |
+| 37 | Ondertekende commits | Klaar (19 nov. 2026); de signing key bij de forge zetten komt met 26 |
 | 38 | macOS en Linux als volwaardige platforms | Idee (18 nov. 2026); een eigen project |
 | 39 | Submodules en LFS | Idee (18 nov. 2026) |
 
@@ -804,6 +804,42 @@ De app beheert al SSH-sleutels (`internal/sshkeys`). Daarmee commits ondertekene
 (`gpg.format=ssh`, `user.signingkey`, `commit.gpgsign`), aan te zetten in Instellingen bij de
 SSH-sleutels. Historie toont of een commit ondertekend en geverifieerd is (`%G?`, met een
 `allowedSignersFile`). Later met 26: de publieke sleutel als signing key bij de forge zetten.
+
+**Klaar (19 nov. 2026).** **Settings › Credentials › Commit signing**: een sleutel uit `~/.ssh`
+kiezen, **Only in <repository>** of **All repositories**, eerst zien wat er in de git-config
+verandert, dan **Apply**; uitzetten op dezelfde manier. Zie *Ondertekende commits* in
+[ONTWIKKELEN.md](ONTWIKKELEN.md).
+- `SigningService` (`internal/services/signing.go`) met `Signing`, `PlanSigning`, `ApplySigning`
+  en `Signatures`. Globaal alleen als de gebruiker het kiest; wie met GPG of X.509 ondertekent,
+  houdt dat tot hij **Replace GPG signing with this SSH key** aanvinkt (anders `signing_gpg`).
+- Ondertekenen doet git zelf, ook bij revert, cherry-pick, merge, de interactieve rebase en de
+  proef-merge van de wachtrij. Een mislukte ondertekening krijgt overal een eigen foutcode met
+  uitleg: `signing_passphrase`, `signing_program`, `signing_key_missing`, `signing_failed`. Een
+  sleutel met passphrase vraagt via de askpass-dialoog van de app; annuleren of geen askpass geeft
+  meteen een fout, git blijft nooit hangen.
+- Historie: een schild bij de ondertekende commits in beeld (geverifieerd, niet geverifieerd, fout,
+  verlopen, ingetrokken) en in de details door wie, welke sleutel (ook "your key …") en waarom
+  niet geverifieerd. Eerst één `git cat-file --batch` voor wie ondertekend is; alleen die laat de
+  app door git controleren (`%G?`, `%GS`, `%GK`), met een cache per allowed-signers-bestand.
+  Zonder allowed-signers-bestand: "signed, not verified", met de vingerafdruk uit de handtekening.
+- **Set up verification…** (of een vinkje bij aanzetten) maakt een allowed-signers-bestand met de
+  eigen sleutel en e-mail in de map van de app (naast `settings.json`), niet in de home; een ander
+  bestand dat git al gebruikt, laat de app staan.
+- Getest op git 2.43 (WSL) en 2.54 (Windows): Go-tests met een tijdelijke ed25519-sleutel voor
+  instellen per repository en globaal (`ownGlobalConfig`), GPG laten staan, een ondertekende en
+  een niet-ondertekende commit, verificatie met en zonder allowed signers, uitzetten, een sleutel
+  die weg is (ook bij revert) en een passphrase zonder antwoord; Vitest voor de instellingen, de
+  store en de weergave in Historie.
+
+Nog open:
+- **Met 26**: de publieke sleutel als signing key bij de forge zetten (die toont commits dan als
+  verified).
+- Ondertekende tags (`tag.gpgsign`, `git tag -s`) en een handtekening op de tag zelf tonen.
+- GPG of X.509 instellen via de app; de app toont en controleert ze wel, maar stelt alleen SSH in.
+- Na een mislukte ondertekening bij revert of cherry-pick blijven de wijzigingen gestaged staan;
+  een knop om ze weg te gooien of opnieuw te committen ontbreekt.
+- Een commit die door de proef-merge van de wachtrij ondertekend wordt, vraagt bij een sleutel met
+  passphrase zonder ssh-agent midden in de wachtrij om de passphrase.
 
 ## Bereik
 
