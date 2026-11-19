@@ -56,6 +56,8 @@ type Services struct {
 	Undo       *services.UndoService
 	// Queue is de merge-wachtrij voor agents (get_queue_feedback); zonder is die tool er niet.
 	Queue *services.AgentQueue
+	// Snapshots is er voor list_snapshots en get_snapshot (het vangnet, alleen lezen); zonder ontbreken die tools.
+	Snapshots *services.SnapshotService
 }
 
 // toolError is een fout voor het model, geen fout van de app.
@@ -96,6 +98,7 @@ func NewTools(app App, svc Services) *Tools {
 	t.tools = append(t.tools, t.stashActionTools()...)
 	t.tools = append(t.tools, t.historyActionTools()...)
 	t.tools = append(t.tools, t.undoTools()...)
+	t.tools = append(t.tools, t.compareSnapshotTools()...)
 	if svc.Agents != nil {
 		t.tools = append(t.tools, t.agentTools()...)
 	}

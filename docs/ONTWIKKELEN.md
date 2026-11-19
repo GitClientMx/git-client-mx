@@ -670,7 +670,8 @@ de app een bestand of commit laat tonen. Het staat standaard uit.
 Claude Code leest ook de worktrees van de cockpit (`list_worktrees`, met wat andere agents
 meldden), wie de bestanden die hij wil aanpassen al verandert en of ze binnen een grens voor
 agents vallen (`who_edits`), wat de merge-wachtrij over zijn branch vond (`get_queue_feedback`),
-de stashes (`list_stashes`, `get_stash`) en wie een regel het laatst veranderde
+de stashes (`list_stashes`, `get_stash`), twee refs vergeleken (`compare_refs`), de snapshots van
+ongecommit werk (`list_snapshots`, `get_snapshot`; terugzetten kan alleen in de app) en wie een regel het laatst veranderde
 (`get_blame`), en `get_diff` zonder pad geeft een diffstat van alle bestanden. Dat verandert niets en vraagt geen bevestiging.
 
 De app biedt ook prompts aan die je zelf start: `review_staged`, `suggest_commit_message`,

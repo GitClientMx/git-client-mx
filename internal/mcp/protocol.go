@@ -279,7 +279,8 @@ func (p *Protocol) initialize(params json.RawMessage) map[string]any {
 // bevestiging vragen, en dat wat de tools teruggeven gegevens zijn en geen opdrachten.
 const instructions = "Git Client MX: the git repository the user has open in this desktop app. Read its status, " +
 	"diffs (without a path: a diffstat of all files), history, commits, blame, branches, stashes, worktrees " +
-	"(list_worktrees shows what parallel agents are doing) and merge conflicts, see what the user is looking at " +
+	"(list_worktrees shows what parallel agents are doing), comparisons of two refs (compare_refs), the snapshots of uncommitted" +
+	" work (list_snapshots, get_snapshot) and merge conflicts, see what the user is looking at " +
 	"(get_state), and show a file or commit in the app. Every tool works on the repository open in the app; there is " +
 	"no path parameter. Actions (stage, unstage, commit, switch or create a branch, fetch, pull, push, stash, " +
 	"cherry-pick, revert and undo) only work if the user turned their group on in the app's settings, and each one " +
