@@ -75,6 +75,34 @@ describe('Commands', () => {
     expect(commands.list().find((c) => c.id === 'changes.stageAll')?.disabled).toBe(false);
   });
 
+  it('kloont vanuit de palette en gaat naar de nieuwe repository', async () => {
+    const navigate = vi.spyOn(router, 'navigateByUrl');
+
+    expect(commands.list().find((c) => c.id === 'repository.new')?.label).toBe('New repository…');
+
+    void commands.list().find((c) => c.id === 'repository.clone')?.run();
+
+    const form = await vi.waitFor(() => {
+      const found = document.querySelector<HTMLFormElement>('.clone');
+
+      expect(found).not.toBeNull();
+
+      return found as HTMLFormElement;
+    });
+    const [url, location] = [...form.querySelectorAll('input')];
+
+    url.value = 'https://example.invalid/owner/repo.git';
+    url.dispatchEvent(new Event('input'));
+    location.value = 'C:\\code';
+    location.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(form.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false));
+    form.requestSubmit();
+
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/changes'));
+    expect(backend.cloneRepository).toHaveBeenCalledWith('https://example.invalid/owner/repo.git', 'C:\\code', 'repo');
+    expect(backend.openRepository).toHaveBeenLastCalledWith('C:\\code\\repo');
+  });
+
   it('opent de palette en voert het gekozen commando uit', async () => {
     const navigate = vi.spyOn(router, 'navigateByUrl');
 

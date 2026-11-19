@@ -24,6 +24,13 @@
     color: var(--color-text-muted);
   }
 
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2);
+  }
+
   &__message {
     width: 100%;
     padding: var(--space-3);

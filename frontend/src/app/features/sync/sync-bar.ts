@@ -13,6 +13,8 @@ const RUNNING_TEXT: Record<SyncOperation, string> = {
   [SyncOperation.SyncFetch]: 'Fetching…',
   [SyncOperation.SyncPull]: 'Pulling…',
   [SyncOperation.SyncPush]: 'Pushing…',
+  // Een clone loopt in zijn eigen dialoog, nooit in deze balk.
+  [SyncOperation.SyncClone]: 'Cloning…',
 };
 
 /** Zo lang blijft de melding na een geslaagde synchronisatie staan. */

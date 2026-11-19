@@ -36,6 +36,7 @@ import {
   BranchList,
   BranchService,
   ChangesService,
+  CloneService,
   CommitDetails,
   CommitFile,
   CommitService,
@@ -255,6 +256,30 @@ export class Backend {
   forgetRecentRepository(path: string): Promise<void> {
 
     return call(() => RepositoryService.ForgetRecent(path));
+  }
+
+  /**
+   * Kloont `url` naar de nieuwe map `name` in `parent`; geeft het pad van die map. De voortgang komt
+   * via `onSyncProgress`, met operatie clone. Afbreken ruimt op wat de app maakte.
+   */
+  cloneRepository(url: string, parent: string, name: string): Operation<string> {
+
+    return operation(() => CloneService.Clone(url, parent, name));
+  }
+
+  /**
+   * Maakt een repository in de map `name` in `parent`, met `branch` als eerste branch; geeft het pad.
+   * Een bestaande map mag, met zijn bestanden, als het nog geen repository is.
+   */
+  initRepository(parent: string, name: string, branch: string): Promise<string> {
+
+    return call(() => CloneService.Init(parent, name, branch));
+  }
+
+  /** De eerste branch voor een nieuwe repository: init.defaultBranch uit de config, of main. */
+  defaultBranch(): Promise<string> {
+
+    return call(() => CloneService.DefaultBranch());
   }
 
   /** De status van de werkmap. */

@@ -102,6 +102,36 @@ git tag v0.2.0 && git push origin v0.2.0
 git-processen die hij start. Staan ze in de omgeving, dan gedraagt de binary zich als
 askpass-helper in plaats van de app te openen.
 
+## Clone en nieuwe repository
+
+Op het startscherm, in het repositorymenu in de top bar en in de command palette staan naast
+**Open repository…** ook **Clone repository…** en **New repository…** (`CloneService`). Allebei
+vragen een **Location** (een bestaande map, met de mapkiezer of getypt) en de naam van de nieuwe
+map daarin. De locatie onthoudt de app voor de volgende keer; de eerste keer staat de map van de
+laatst geopende repository er.
+
+- **Clone**: een adres van elke forge (`https://…`, `ssh://…`, `git@host:pad`) of een lokaal pad.
+  De mapnaam volgt het adres zoals git hem afleidt (`…/repo.git` wordt `repo`) tot je hem zelf
+  verandert. De app start `git clone --progress -- <url> <map>`: het adres is een los argument na
+  `--`, nooit een optie en nooit via een shell. De voortgang komt als `sync:progress` met operatie
+  `clone`, zoals bij Fetch, en **Cancel clone** stopt git. Aanmelden gaat zoals bij fetch: de
+  credential helper (de GCM met zijn eigen venster), anders de askpass-dialoog. Weigert een
+  HTTPS-host de login, dan vergeet **Sign in again** die login en kloont opnieuw.
+- **New repository**: `git init` met een eerste branch naar keuze; vooraf ingevuld is
+  `init.defaultBranch` uit de config, of `main`. Een bestaande map mag, met de bestanden die erin
+  staan (er wordt niets gecommit); een map die al een repository is niet (`already_repository`).
+
+Een clone komt alleen in een map die nog niet bestaat of leeg is; anders weigert de app met
+`destination_exists`, zonder iets aan te raken. Mislukt of breekt een clone af, dan haalt de app
+alleen weg wat hij zelf maakte: de nieuwe map, of (stond er al een lege) wat erin kwam. Een
+afgebroken git kan op Windows nog even een bestand openhouden; de app probeert het daarom tot tien
+seconden opnieuw. Lukt het dan nog niet, dan zegt de fout welke map er nog staat. Daarna opent de
+app de nieuwe repository als tab, en staat hij in de recente lijst.
+
+Meldingen die git bij elke remote kan geven, krijgen een eigen code, ook bij fetch, pull en push:
+`host_unknown` (de host is niet te vinden) en `remote_not_found` (geen repository op het adres, of
+geen toegang; zo melden forges ook een privérepository).
+
 ## Credentials en identiteit
 
 Onder **Settings**:
