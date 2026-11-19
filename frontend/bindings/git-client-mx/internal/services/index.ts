@@ -6,6 +6,7 @@ import * as AutostartService from "./autostartservice.js";
 import * as BoundaryService from "./boundaryservice.js";
 import * as BranchService from "./branchservice.js";
 import * as ChangesService from "./changesservice.js";
+import * as CloneService from "./cloneservice.js";
 import * as CommitService from "./commitservice.js";
 import * as ConflictService from "./conflictservice.js";
 import * as CredentialService from "./credentialservice.js";
@@ -30,6 +31,7 @@ export {
     BoundaryService,
     BranchService,
     ChangesService,
+    CloneService,
     CommitService,
     ConflictService,
     CredentialService,

@@ -215,6 +215,8 @@ var explanations = map[string]string{
 	services.CodeOperationInProgress: "a merge, rebase, cherry-pick or revert is in progress",
 	services.CodeNotConflicted:       "this file has no conflict",
 	services.CodeAuthFailed:          "the remote did not accept the login or SSH key; the user can sign in again from the error in the app",
+	services.CodeHostUnknown:         "the host of the remote could not be found: a typo in its URL, or no network",
+	services.CodeRemoteNotFound:      "there is no repository at the URL of the remote, or the user has no access to it",
 	services.CodeNoIdentity:          "git has no user.name and user.email; the user sets them in the app (Settings, Identity)",
 	services.CodeGitFailed:           "git failed",
 	services.CodeNothingToStash:      "there is nothing to stash",
