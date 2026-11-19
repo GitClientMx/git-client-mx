@@ -10,6 +10,7 @@ your code but in what the files are called and how they are stored:
 
 - a file path so long that Windows cannot create it,
 - two files whose names differ only in capital letters, which Windows and macOS treat as one,
+- two names that look identical but differ in how an accent is stored (`é` as one character or as `e` plus a loose accent), which macOS treats as one,
 - a file called `aux.txt`, which Windows reserves for an old device,
 - text files with different line endings from commit to commit, so that every line shows as changed,
 - a huge file that every clone has to download for ever.
@@ -23,8 +24,14 @@ need Windows: on Linux or macOS it warns you about what *will* break for your Wi
 Only the path-length check depends on where the folder is. On other systems it measures as if the
 repository sat directly under `C:\`.
 
-It reports six checks, each with a badge: **OK**, **Note** (good to know) or **Fix** (worth
+It reports seven checks, each with a badge: **OK**, **Note** (good to know) or **Fix** (worth
 acting on). Nothing is changed until you press a button.
+
+The check also runs by itself, once per repository per session, a few seconds after you open it. It
+runs in the background, stops if you switch or close the repository, and skips repositories with more
+than 50,000 files. It only speaks up when something needs a fix: a bar under the top bar says which
+checks found something, with **Review…** (opens this dialog) and **Dismiss**. If everything is fine,
+or the check fails, it stays silent.
 
 ## How to use it
 
@@ -55,6 +62,12 @@ Windows and macOS see one, so on checkout one overwrites the other and the file 
 changed. Folders end up merged. The app lists each group together. There is no button: rename or
 remove all but one, because only you know which name is right.
 
+**Names that differ only in Unicode form.** A letter like `é` can be one character (NFC) or an `e`
+with a loose accent (NFD). They look the same, but git sees two names. macOS treats them as one, so
+one file overwrites the other or keeps showing as changed. Each group is listed with its paths and
+how each is written. The app knows the characters used in Latin, Greek, Cyrillic and Korean names; it
+has no button, because only you know which name is right.
+
 **Names Windows does not allow.** Device names (`con`, `prn`, `aux`, `nul`, `com1` to `com9`,
 `lpt1` to `lpt9`, also with an extension such as `aux.txt`), names that end in a dot or a space,
 and the characters `< > : " \ | ? *`. Each is listed as **device name**, **ends in a dot or space**
@@ -70,8 +83,14 @@ If rules are missing and `.gitattributes` is a normal file (or absent), **Review
 shows a proposal: `* text=auto` at the top, plus `*.sh text eol=lf` and `*.bat`/`*.cmd text
 eol=crlf` for those extensions if the repository has them. Your existing rules stay at the end,
 where they win. **Write .gitattributes** saves it in the repository folder. The app does not commit
-it; do that in Changes. Files already stored with CRLF stay that way until you run `git add
---renormalize .` and commit, which touches every line of them, so do it in a commit of its own.
+it; do that in Changes. Files already stored with CRLF stay that way until you renormalize them and commit, which touches
+every line of them, so do it in a commit of its own.
+
+When every text file has a rule and files with CRLF remain in the index, **Renormalize files…**
+appears. It first explains what it does and asks for confirmation. It runs `git add --renormalize .`:
+every tracked file goes through the rules in `.gitattributes` again, and the result is staged in the
+index. Nothing is committed: review it in Changes. Untracked files are not added, but changes you made
+to tracked files in your working folder are staged too. It refuses while there are conflicts.
 
 **Large files.** Files over 10 MB, largest first, with size and "binary" or "text". Every version
 of a large file stays in history, and every clone downloads them all. The advice is to use Git LFS
@@ -97,6 +116,8 @@ A **Note** is by definition fine to leave. The app never changes anything on its
 - The file list: `git ls-files --stage --eol -z`, and one `git cat-file --batch-check` for all
   sizes. Never a process per file.
 - **Turn on long paths**: `git config --local --replace-all -- core.longpaths true`.
+- **Renormalize files**: `git add --renormalize .` with `GIT_LITERAL_PATHSPECS=0`, because the app
+  normally treats every path as literal and `.` would otherwise be a file called `.`.
 - **Write .gitattributes**: writes the file directly. If `.gitattributes` changed since the check,
   it refuses with a message and re-runs the check, so you never overwrite newer edits.
 

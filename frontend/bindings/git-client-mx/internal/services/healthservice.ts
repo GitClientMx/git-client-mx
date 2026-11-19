@@ -16,13 +16,24 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * AutoCheck is Check voor het openen van een repository, op de achtergrond: een grote repository
+ * (meer dan AutoCheckMaxFiles paden in de index) slaat hij over, hij duurt hoogstens een minuut, en
+ * hij stopt zodra ctx stopt. Hij neemt de repository niet in beslag.
+ */
+export function AutoCheck(root: string): $CancellablePromise<$models.AutoHealth> {
+    return $Call.ByID(2465750716, root).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * Check controleert de paden in de index van root: te lange paden, namen die alleen in
  * hoofdletters verschillen, namen die Windows niet toestaat, regeleinden en grote bestanden. Hij
  * verandert niets.
  */
 export function Check(root: string): $CancellablePromise<$models.HealthReport> {
     return $Call.ByID(358323577, root).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
 }
 
@@ -35,6 +46,17 @@ export function EnableLongPaths(root: string): $CancellablePromise<void> {
 }
 
 /**
+ * Renormalize voert `git add --renormalize .` uit: elk gevolgd bestand gaat opnieuw door de regels
+ * van .gitattributes (regeleinden), en de index krijgt de uitkomst. Er wordt niets gecommit en
+ * niet-gevolgde bestanden blijven buiten. Het geeft het aantal bestanden dat in de index veranderde.
+ * Wijzigingen in de werkmap van gevolgde bestanden gaan mee naar de index. Met een conflict is de
+ * fout conflict en blijft alles zoals het was.
+ */
+export function Renormalize(root: string): $CancellablePromise<number> {
+    return $Call.ByID(1956511285, root);
+}
+
+/**
  * WriteGitattributes schrijft content als .gitattributes in de werkmap van root; committen doet
  * de gebruiker zelf. previous is .gitattributes zoals de controle hem zag (Gitattributes in het
  * rapport): veranderde hij intussen, dan is de fout health_stale en blijft hij zoals hij is.
@@ -44,4 +66,5 @@ export function WriteGitattributes(root: string, content: string, previous: stri
 }
 
 // Private type creation functions
-const $$createType0 = $models.HealthReport.createFrom;
+const $$createType0 = $models.AutoHealth.createFrom;
+const $$createType1 = $models.HealthReport.createFrom;

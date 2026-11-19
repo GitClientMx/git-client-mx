@@ -3,6 +3,7 @@ package git
 import (
 	"bytes"
 	"context"
+	"errors"
 	"strconv"
 	"strings"
 )
@@ -191,4 +192,72 @@ func autoCRLFValue(value string) string {
 	}
 
 	return value
+}
+
+// ErrUnmergedIndex is de fout als de index paden met een conflict heeft; renormaliseren zou ze met hun
+// conflictmarkeringen als opgelost aanmerken.
+var ErrUnmergedIndex = errors.New("the index has unmerged paths")
+
+// Renormalize past `git add --renormalize .` toe: elk gevolgd bestand gaat opnieuw door het
+// clean-filter en de regeleinden van .gitattributes, en de index krijgt de uitkomst. Er wordt niets
+// gecommit en niet-gevolgde bestanden blijven buiten (--renormalize impliceert -u). Wel gaan
+// wijzigingen in de werkmap van gevolgde bestanden mee naar de index, want git leest de werkmap.
+// Het geeft het aantal paden waarvan de blob in de index veranderde. Met een conflict in de index
+// is de fout ErrUnmergedIndex en doet het niets.
+//
+// De runner zet GIT_LITERAL_PATHSPECS=1; het pathspec "." is dan geen map maar een bestand met die
+// naam. Daarom hier uit (zie ook LFSPull).
+func (r *Runner) Renormalize(ctx context.Context, root string) (int, error) {
+	before, unmerged, err := r.indexHashes(ctx, root)
+	if err != nil {
+		return 0, err
+	}
+	if unmerged {
+		return 0, ErrUnmergedIndex
+	}
+
+	if _, err := r.runEnv(ctx, root, false, nil, []string{"add", "--renormalize", "."}, []string{"GIT_LITERAL_PATHSPECS=0"}); err != nil {
+		return 0, err
+	}
+
+	after, _, err := r.indexHashes(ctx, root)
+	if err != nil {
+		return 0, err
+	}
+
+	changed := 0
+	for path, hash := range after {
+		if before[path] != hash {
+			changed++
+		}
+	}
+
+	return changed, nil
+}
+
+// indexHashes geeft per pad in de index de hash van de blob, en of een pad een conflict heeft.
+func (r *Runner) indexHashes(ctx context.Context, root string) (map[string]string, bool, error) {
+	out, err := r.runEnv(ctx, root, true, nil, []string{"ls-files", "-z", "--stage"}, noLazyFetch)
+	if err != nil {
+		return nil, false, err
+	}
+
+	hashes := map[string]string{}
+	unmerged := false
+	for record := range bytes.SplitSeq(out, []byte{0}) {
+		stage, path, ok := bytes.Cut(record, []byte{'\t'})
+		if !ok {
+			continue
+		}
+		fields := strings.Fields(string(stage))
+		if len(fields) != 3 {
+			continue
+		}
+		if fields[2] != "0" {
+			unmerged = true
+		}
+		hashes[string(path)] = fields[1]
+	}
+
+	return hashes, unmerged, nil
 }

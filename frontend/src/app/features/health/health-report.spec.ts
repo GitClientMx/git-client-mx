@@ -14,10 +14,10 @@ function section(sections: HealthSection[], id: HealthCheckId): HealthSection {
 }
 
 describe('healthSections', () => {
-  it('meldt een gezonde repository als in orde, met alle vijf controles', () => {
+  it('meldt een gezonde repository als in orde, met alle zeven controles', () => {
     const sections = healthSections(healthReport());
 
-    expect(sections.map((s) => s.id)).toEqual(['longPaths', 'caseCollisions', 'reservedNames', 'lineEndings', 'largeFiles', 'lfs']);
+    expect(sections.map((s) => s.id)).toEqual(['longPaths', 'caseCollisions', 'normalization', 'reservedNames', 'lineEndings', 'largeFiles', 'lfs']);
     expect(sections.every((s) => s.tone === 'ok' && s.explanation === '')).toBe(true);
     expect(isHealthy(sections)).toBe(true);
   });
@@ -48,6 +48,26 @@ describe('healthSections', () => {
     expect(long.summary).toBe('1 path would be too long for Windows');
     expect(long.explanation).toContain('Colleagues on Windows');
     expect(section(healthSections(healthReport({ windows: false })), 'longPaths').summary).toBe('No path would be too long for Windows.');
+  });
+
+  it('toont namen die alleen in Unicode-normalisatie verschillen, met hun vorm', () => {
+    const groups = [{ paths: ['caf\u00e9.txt', 'cafe\u0301.txt'], forms: ['composed', 'decomposed'] }];
+    const found = section(healthSections(healthReport({ normalization: { groups, count: 3 } })), 'normalization');
+
+    expect(found.tone).toBe('warning');
+    expect(found.summary).toBe('3 groups of names differ only in Unicode normalization');
+    expect(found.explanation).toContain('macOS');
+    expect(found.items).toEqual([{ paths: groups[0].paths, detail: 'one character per letter (NFC) / letter plus loose accent (NFD)' }]);
+    expect(found.more).toBe(2);
+    expect(isHealthy(healthSections(healthReport({ normalization: { groups, count: 3 } })))).toBe(false);
+    expect(section(healthSections(healthReport()), 'normalization').tone).toBe('ok');
+  });
+
+  it('verwijst bij CRLF onder een regel naar Renormalize files', () => {
+    const found = section(healthSections(healthReport({ lineEndings: { crlf: [{ path: 'a.txt', mixed: false }], crlfCount: 1 } })), 'lineEndings');
+
+    expect(found.tone).toBe('info');
+    expect(found.explanation).toContain('Renormalize files');
   });
 
   it('toont botsende namen per groep', () => {

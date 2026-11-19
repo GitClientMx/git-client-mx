@@ -71,8 +71,8 @@ describe('HealthDialog', () => {
 
     expect(backend.checkHealth).toHaveBeenCalledWith(ROOT);
     expect(text()).toContain('Everything looks fine. Checked 12 files.');
-    expect(dialog()?.querySelectorAll('.check')).toHaveLength(6);
-    expect(dialog()?.querySelectorAll('.check__badge--ok')).toHaveLength(6);
+    expect(dialog()?.querySelectorAll('.check')).toHaveLength(7);
+    expect(dialog()?.querySelectorAll('.check__badge--ok')).toHaveLength(7);
     // Wat in orde is, heeft geen lijst en geen knoppen.
     expect(dialog()?.querySelector('.check__items')).toBeNull();
     expect(button('Turn on long paths')).toBeUndefined();
@@ -195,5 +195,86 @@ describe('HealthDialog', () => {
 
     await vi.waitFor(() => expect(text()).toContain('Everything looks fine'));
     expect(dialog()?.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  /** Een knop in de bevestigingsdialoog, die los naast de gezondheidsdialoog staat. */
+  async function clickConfirm(label: string): Promise<void> {
+
+    await vi.waitFor(() => expect(document.querySelector('app-confirm-dialog')).not.toBeNull());
+
+    const target = [...document.querySelectorAll<HTMLButtonElement>('app-confirm-dialog button')].find((b) => b.textContent?.trim() === label);
+
+    expect(target, `knop ${label}`).toBeDefined();
+    target?.click();
+    await settle();
+  }
+
+  const CRLF = { crlf: [{ path: 'a.txt', mixed: false }], crlfCount: 1 };
+
+  it('vraagt bevestiging voor Renormalize files en normaliseert daarna', async () => {
+    backend.checkHealth.mockResolvedValueOnce(healthReport({ lineEndings: CRLF }));
+    backend.checkHealth.mockResolvedValueOnce(healthReport());
+    backend.renormalize.mockResolvedValue(3);
+
+    await open();
+    await click('Renormalize files…');
+
+    // Eerst uitleg; er gebeurt nog niets.
+    expect(document.querySelector('app-confirm-dialog')?.textContent).toContain('git add --renormalize .');
+    expect(document.querySelector('app-confirm-dialog')?.textContent).toContain('Nothing is committed');
+    expect(backend.renormalize).not.toHaveBeenCalled();
+
+    await clickConfirm('Renormalize');
+
+    expect(backend.renormalize).toHaveBeenCalledWith(ROOT);
+    await vi.waitFor(() => expect(text()).toContain('Renormalized 3 files in the index. Review and commit them in Changes.'));
+    expect(button('Renormalize files…')).toBeUndefined();
+  });
+
+  it('normaliseert niets als de bevestiging geannuleerd wordt', async () => {
+    backend.checkHealth.mockResolvedValue(healthReport({ lineEndings: CRLF }));
+
+    await open();
+    await click('Renormalize files…');
+    await clickConfirm('Cancel');
+
+    expect(backend.renormalize).not.toHaveBeenCalled();
+    expect(button('Renormalize files…')).toBeDefined();
+  });
+
+  it('biedt Renormalize files niet aan zolang bestanden zonder regel zijn of er geen CRLF is', async () => {
+    backend.checkHealth.mockResolvedValueOnce(healthReport({ lineEndings: { ...CRLF, unruled: 2, proposal: '* text=auto\n' } }));
+
+    await open();
+
+    expect(button('Renormalize files…')).toBeUndefined();
+
+    await click('Check again');
+    await vi.waitFor(() => expect(backend.checkHealth).toHaveBeenCalledTimes(2));
+    await settle();
+
+    expect(button('Renormalize files…')).toBeUndefined();
+  });
+
+  it('toont een fout van het normaliseren, zoals een conflict', async () => {
+    backend.checkHealth.mockResolvedValue(healthReport({ lineEndings: CRLF }));
+    backend.renormalize.mockRejectedValue(new AppError('conflict', ''));
+
+    await open();
+    await click('Renormalize files…');
+    await clickConfirm('Renormalize');
+
+    await vi.waitFor(() => expect(dialog()?.querySelector('[role="alert"]')?.textContent).toContain('conflicts'));
+  });
+
+  it('toont namen die alleen in Unicode-normalisatie verschillen', async () => {
+    backend.checkHealth.mockResolvedValue(
+      healthReport({ normalization: { groups: [{ paths: ['caf\u00e9', 'cafe\u0301'], forms: ['composed', 'decomposed'] }], count: 1 } }),
+    );
+
+    await open();
+
+    expect(check('normalization')?.querySelector('.check__badge--warning')).not.toBeNull();
+    expect(check('normalization')?.textContent).toContain('cafe\u0301');
   });
 });
