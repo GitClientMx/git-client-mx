@@ -81,6 +81,7 @@ export class App {
     { path: '/branches', label: 'Branches', icon: 'branch', count: 0 },
     { path: '/stashes', label: 'Stashes', icon: 'stash', count: this.stashes.stashes().length },
     { path: '/worktrees', label: 'Worktrees', icon: 'worktree', count: this.worktrees.others().length },
+    { path: '/lost-found', label: 'Lost & found', icon: 'lifebuoy', count: 0 },
   ]);
   protected readonly themeLabel = computed(() => `Theme: ${THEME_LABELS[this.theme.theme()]}. Click to switch.`);
   protected readonly themeIcon = computed(() => THEME_ICONS[this.theme.theme()]);
