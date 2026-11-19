@@ -2755,7 +2755,7 @@ export class LFSLockable {
      * Creates a new LFSLockable instance from a string or object.
      */
     static createFrom($$source: any = {}): LFSLockable {
-        const $$createField0_0 = $$createType4;
+        const $$createField0_0 = $$createType5;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("files" in $$parsedSource) {
             $$parsedSource["files"] = $$createField0_0($$parsedSource["files"]);
