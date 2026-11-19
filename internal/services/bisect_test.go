@@ -212,7 +212,7 @@ func TestBisectRefuses(t *testing.T) {
 	ctx := context.Background()
 
 	for _, rev := range []string{"--output=x", "HEAD~1", "main..v1", "v9"} {
-		assertCode(t, e.bisect.Start(ctx, e.root, rev, ""), CodeInvalidArgument)
+		assertCode(t, e.bisect.Start(ctx, e.root, rev, ""), CodeUnknownRevision)
 	}
 	assertCode(t, e.bisect.Start(ctx, e.root, "", ""), CodeInvalidArgument)
 	assertCode(t, e.bisect.Mark(ctx, e.root, BisectGood, e.hashes[1]), CodeNoOperation)
@@ -410,13 +410,25 @@ func TestBisectStopStaysWhenTheBranchIsGone(t *testing.T) {
 	e := newBisectEnv(t, 6, 4, nil, nil)
 	ctx := context.Background()
 
-	e.git("switch", "--quiet", "-c", "work")
-	if err := e.bisect.Start(ctx, e.root, "work", e.hashes[1]); err != nil {
+	// Eerst gewoon: terug naar de branch, ook met een naam buiten ASCII.
+	e.git("switch", "--quiet", "-c", "werk-café")
+	if err := e.bisect.Start(ctx, e.root, "werk-café", e.hashes[1]); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.bisect.Stop(ctx, e.root); err != nil {
+		t.Fatal(err)
+	}
+	if branch := e.branch(); branch != "werk-café" {
+		t.Fatalf("after Stop on %s, want werk-café", branch)
+	}
+
+	// Dan zonder die branch: HEAD blijft staan.
+	if err := e.bisect.Start(ctx, e.root, "werk-café", e.hashes[1]); err != nil {
 		t.Fatal(err)
 	}
 	head := strings.TrimSpace(e.out("rev-parse", "HEAD"))
 	// git branch -D weigert een branch waarop een bisect begon; update-ref niet.
-	e.git("update-ref", "-d", "refs/heads/work")
+	e.git("update-ref", "-d", "refs/heads/werk-café")
 
 	if err := e.bisect.Stop(ctx, e.root); err != nil {
 		t.Fatal(err)

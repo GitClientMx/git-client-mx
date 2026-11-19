@@ -272,3 +272,26 @@ func TestLogShowsTheBisectRange(t *testing.T) {
 		t.Errorf("log has %d commits, first %s; want 8 with %s first", len(commits), commits[0].Hash, hashes[7])
 	}
 }
+
+func TestResolveCommitAcceptsOnlyHashesAndNames(t *testing.T) {
+	t.Parallel()
+
+	dir, hashes := bisectRepo(t, 2, 2)
+	git(t, dir, "tag", "versie-één", hashes[0])
+	r := NewRunner()
+	ctx := context.Background()
+
+	for rev, want := range map[string]string{"main": hashes[1], "versie-één": hashes[0], hashes[0][:8]: hashes[0]} {
+		if got, err := r.ResolveCommit(ctx, dir, rev); err != nil || got != want {
+			t.Errorf("ResolveCommit(%q) = %q, %v; want %q", rev, got, err, want)
+		}
+	}
+	for _, rev := range []string{"--output=x", "main~1", "main^", "main@{0}", ":/commit", "a..b", "v9", "", "main.lock"} {
+		if _, err := r.ResolveCommit(ctx, dir, rev); !errors.Is(err, ErrInvalidRevision) {
+			t.Errorf("ResolveCommit(%q) = %v, want ErrInvalidRevision", rev, err)
+		}
+	}
+	if !r.BranchExists(ctx, dir, "main") || r.BranchExists(ctx, dir, "weg") {
+		t.Error("BranchExists klopt niet")
+	}
+}

@@ -1,4 +1,9 @@
-@if (texts(); as t) {
+@if (bisecting()) {
+  <!-- Pas geladen bij de eerste bisect: de balk hoeft niet in de eerste bundel. -->
+  @defer {
+    <app-bisect-bar />
+  }
+} @else if (texts(); as t) {
   <section class="operation" [class.operation--resolved]="store.conflicts() === 0" aria-label="Operation in progress">
     <div class="operation__text">
       <strong class="operation__title">{{ t.title }}</strong>

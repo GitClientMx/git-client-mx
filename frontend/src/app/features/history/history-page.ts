@@ -4,13 +4,14 @@ import { CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { BisectStore } from '../../core/state/bisect-store';
 import { BranchStore } from '../../core/state/branch-store';
 import { ChangesStore } from '../../core/state/changes-store';
 import { CiStore } from '../../core/state/ci-store';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { HistoryStore } from '../../core/state/history-store';
 import { OperationStore } from '../../core/state/operation-store';
-import { ChangeKind, HistoryQuery } from '../../core/wails/backend';
+import { BisectVerdict, ChangeKind, HistoryQuery } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { DiffMenuAction, DiffPanel } from '../../shared/diff/diff-panel';
 import { confirm } from '../../shared/ui/confirm-dialog';
@@ -18,6 +19,7 @@ import { Icon } from '../../shared/ui/icon';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { Splitter } from '../../shared/ui/splitter';
 import { AskClaude } from '../assistant/ask-claude';
+import { askBisectStart } from '../bisect/bisect-start';
 import { StashRetry } from '../stash/stash-retry';
 import { CommitDetailsView } from './commit-details';
 import { CommitList } from './commit-list';
@@ -50,7 +52,7 @@ interface MenuCommit {
 /**
  * De weergave Historie: boven de commits met graph, onder de gekozen commit met zijn bestanden en
  * de diff van het gekozen bestand. Op een commit (rechtsklik, of Acties bij de details): een
- * branch of tag maken, cherry-pick, revert, checkout, reset en een interactieve rebase.
+ * branch of tag maken, cherry-pick, revert, checkout, reset, een interactieve rebase en een bisect.
  */
 @Component({
   selector: 'app-history-page',
@@ -70,6 +72,8 @@ export class HistoryPage {
   protected readonly ci = inject(CiStore);
   protected readonly branches = inject(BranchStore);
   protected readonly operations = inject(OperationStore);
+  protected readonly bisect = inject(BisectStore);
+  protected readonly verdicts = BisectVerdict;
   private readonly changes = inject(ChangesStore);
   private readonly dialog = inject(Dialog);
   private readonly router = inject(Router);
@@ -137,8 +141,10 @@ export class HistoryPage {
   /** De branch die een actie verandert: de huidige, of HEAD als die los staat. */
   protected readonly branchLabel = computed(() => this.head()?.branch || 'HEAD');
   protected readonly actionsBusy = computed(() => this.branches.busy() || this.operations.busy() || this.operations.operation() !== null);
+  /** Tijdens een bisect kan elke commit een oordeel krijgen, behalve terwijl het testcommando loopt. */
+  protected readonly bisectBusy = computed(() => this.bisect.busy() || this.bisect.running());
   /** De fout van de laatste actie uit het menu. */
-  protected readonly actionError = computed(() => this.branches.actionError() ?? this.operations.error());
+  protected readonly actionError = computed(() => this.branches.actionError() ?? this.operations.error() ?? this.bisect.error());
   protected readonly actionErrorMessage = errorText(this.actionError);
 
   private readonly timers = new Map<SearchField, ReturnType<typeof setTimeout>>();
@@ -215,6 +221,7 @@ export class HistoryPage {
 
     this.branches.dismissActionError();
     this.operations.dismissError();
+    this.bisect.dismissError();
   }
 
   protected async createBranch(commit: MenuCommit): Promise<void> {
@@ -291,6 +298,18 @@ export class HistoryPage {
 
     if (request !== null && (await this.operations.interactiveRebase(request)) === 'conflict') {
       await this.router.navigateByUrl('/changes');
+    }
+  }
+
+  /** Begint een bisect met deze commit als fout of goed; de dialoog vraagt naar de andere kant. */
+  protected async startBisect(commit: MenuCommit, verdict: BisectVerdict.BisectBad | BisectVerdict.BisectGood): Promise<void> {
+
+    // Een goede commit begint meestal een zoektocht naar wat er sindsdien op de branch misging.
+    const suggestion = verdict === BisectVerdict.BisectGood ? (this.head()?.branch ?? '') : '';
+    const choice = await askBisectStart(this.dialog, verdict, commit, suggestion);
+
+    if (choice !== null) {
+      await this.bisect.start(verdict, commit.hash, choice.other);
     }
   }
 

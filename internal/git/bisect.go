@@ -21,9 +21,9 @@ var bisectCommands = []string{"help", "start", "skip", "next", "reset", "visuali
 // bisectTermPattern is wat de app als term accepteert: een gewoon woord, zoals bad, new of broken.
 var bisectTermPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
-// refNamePattern is een naam van een branch, remote branch of tag zoals iemand hem typt: geen
-// optie, geen revisie-uitdrukking (~, ^, @{, :) en geen spaties.
-var refNamePattern = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._/+-]*$`)
+// refNamePattern is een naam van een branch, remote branch of tag zoals iemand hem typt, ook met
+// letters buiten ASCII: geen optie, geen revisie-uitdrukking (~, ^, @{, :) en geen spaties.
+var refNamePattern = regexp.MustCompile(`^[\p{L}\p{N}_][\p{L}\p{N}._/+-]*$`)
 
 // Bisect is de stand van een lopende bisect, gelezen uit de bestanden in de git-map van de
 // worktree (BISECT_START en verder) en de refs onder refs/bisect/.
@@ -213,6 +213,18 @@ func safeRefName(name string) bool {
 		!strings.HasSuffix(name, "/") &&
 		!strings.HasSuffix(name, ".") &&
 		!strings.HasSuffix(name, ".lock")
+}
+
+// BranchExists zegt of er een lokale branch name is. name komt van git zelf (zoals uit
+// BISECT_START); onder refs/heads/ kan hij nooit een optie zijn.
+func (r *Runner) BranchExists(ctx context.Context, root, name string) bool {
+	if name == "" {
+		return false
+	}
+
+	_, err := r.Read(ctx, root, "rev-parse", "--verify", "--quiet", "--end-of-options", "refs/heads/"+name+"^{commit}")
+
+	return err == nil
 }
 
 // BisectStart begint een bisect. bad is de foute commit en good de goede; zonder bad (en dus

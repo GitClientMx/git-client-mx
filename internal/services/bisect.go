@@ -320,7 +320,7 @@ func (s *BisectService) Run(ctx context.Context, root string) error {
 	}
 	command, err := s.testCommand(ctx, root)
 	if err != nil {
-		return err
+		return toError(err)
 	}
 	if command == "" {
 		return invalidArgument("no test command: set one for this repository first")
@@ -404,11 +404,8 @@ func (s *BisectService) Stop(ctx context.Context, root string) error {
 		return &Error{Code: CodeNoOperation}
 	}
 
-	stay := false
-	if branch := git.BisectBranch(b.Start); branch != "" {
-		_, err := runner.ResolveCommit(ctx, root, "refs/heads/"+branch)
-		stay = errors.Is(err, git.ErrInvalidRevision)
-	}
+	branch := git.BisectBranch(b.Start)
+	stay := branch != "" && !runner.BranchExists(ctx, root, branch)
 	if err := runner.BisectReset(ctx, root, stay); err != nil {
 		return toError(err)
 	}
@@ -658,7 +655,7 @@ func (s *BisectService) resolve(ctx context.Context, root, rev string) (string, 
 
 	hash, err := s.workspace.git.ResolveCommit(ctx, root, rev)
 	if errors.Is(err, git.ErrInvalidRevision) {
-		return "", invalidArgument(fmt.Sprintf("no commit, branch or tag is called %q", rev))
+		return "", &Error{Code: CodeUnknownRevision, Detail: rev}
 	}
 
 	return hash, toError(err)

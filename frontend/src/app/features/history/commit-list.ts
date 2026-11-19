@@ -3,8 +3,10 @@ import { CdkVirtualScrollViewport, ScrollingModule } from '@angular/cdk/scrollin
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, untracked, viewChild } from '@angular/core';
 
+import { BisectMark } from '../../core/state/bisect-store';
 import { CiStatuses, LogEntry } from '../../core/wails/backend';
 import { ViewportSize } from '../../shared/ui/viewport-size';
+import { BisectMarkLabel } from '../bisect/bisect-mark';
 import { CiStatus } from './ci-status';
 import { GraphCell } from './graph-cell';
 import { LANE_WIDTH, ROW_HEIGHT } from './graph-paths';
@@ -26,7 +28,7 @@ const MAX_LANES = 24;
  */
 @Component({
   selector: 'app-commit-list',
-  imports: [ScrollingModule, DatePipe, CiStatus, GraphCell, RefChips, ViewportSize],
+  imports: [ScrollingModule, DatePipe, BisectMarkLabel, CiStatus, GraphCell, RefChips, ViewportSize],
   templateUrl: './commit-list.html',
   styleUrl: './commit-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,6 +53,8 @@ export class CommitList {
   readonly selected = input<string | null>(null);
   /** De CI-status per commit; een commit zonder status krijgt geen teken. */
   readonly ci = input<CiStatuses>({});
+  /** Tijdens een bisect: wat elke commit erin is; een commit zonder markering staat er niet in. */
+  readonly bisect = input<Partial<Record<string, BisectMark>>>({});
 
   readonly selectCommit = output<string>();
   /** De lijst nadert het einde van wat geladen is. */

@@ -41,7 +41,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 33 | Zoeken in de inhoud van wijzigingen (`-S`/`-G`) | Idee (18 nov. 2026) |
 | 34 | Slimmere Blame | Idee (18 nov. 2026) |
 | 35 | Interactieve rebase als editor | Klaar (19 nov. 2026) |
-| 36 | Bisect met knoppen | Idee (18 nov. 2026) |
+| 36 | Bisect met knoppen | Klaar (19 nov. 2026) |
 | 37 | Ondertekende commits | Idee (18 nov. 2026) |
 | 38 | macOS en Linux als volwaardige platforms | Idee (18 nov. 2026); een eigen project |
 | 39 | Submodules en LFS | Idee (18 nov. 2026) |
@@ -654,6 +654,28 @@ Een goede en een foute commit kiezen, en dan per stap **Good**, **Bad** of **Ski
 stappen er nog zijn. Of automatisch met het testcommando dat de merge-wachtrij al per repository
 kent (`git bisect run`). Een lopende bisect toont de operatiebalk, net als een merge, met
 **Stop bisect**.
+
+**Klaar (19 nov. 2026).** In Historie: rechtsklik, **Mark as bad (start bisect)…** of **Mark as
+good (start bisect)…**, met de andere kant (hash, branch of tag) in de dialoog of later in de
+lijst. Daarna de operatiebalk met de commit die getest wordt, ongeveer hoeveel stappen er nog zijn,
+**Good**, **Bad**, **Skip**, **Run test command** en **Stop bisect**; in de lijst de labels
+testing, good, bad, skipped en aan het eind first bad, met **Show commit**. Zie *Bisect* in
+`ONTWIKKELEN.md`.
+- Gekozen: de automatische lus draait in de app, niet via `git bisect run`: het testcommando van
+  de wachtrij per stap zoals de wachtrij het draait (Job object), met de uitvoer per stap en
+  **Cancel run**. De exitcodes volgen `git bisect run` (0 good, 125 skip, 1–127 bad; vanaf 128
+  stopt hij). Zonder testcommando vraagt de knop erom.
+- Een bisect uit de terminal herkent de app als bewerking (`BISECT_START`), met zijn eigen termen,
+  paden en `--first-parent`. Tijdens een bisect toont Historie `refs/bisect/*` mee.
+- Veilig: weigert met ongecommitte wijzigingen in gevolgde bestanden; **Stop bisect** breekt eerst
+  de lus af en kan altijd terug, of blijft staan als de begin-branch weg is.
+- Getest op git 2.43 (WSL) en 2.54 (Windows): Go-tests voor handmatige stappen met skip, de lus
+  met een echt testcommando (exit 0, 1 en 125), exitcode 9009, afbreken en stoppen tijdens de lus,
+  alleen overgeslagen commits, eigen termen en paden, een bisect uit de terminal en de weigeringen;
+  Vitest voor de menu-items, de labels en de balk.
+
+Nog open: een bisect met `--no-checkout` uit de terminal kan de app tonen en markeren, maar niet
+automatisch testen; `git bisect visualize`/`replay` en de log bewaren na Stop zitten er niet in.
 
 ### 37. Ondertekende commits
 

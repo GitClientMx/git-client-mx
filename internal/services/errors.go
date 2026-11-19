@@ -17,6 +17,8 @@ import (
 // Foutcodes. Ze zijn stabiel: de frontend vertaalt ze naar een melding voor de gebruiker.
 const (
 	CodeInvalidArgument = "invalid_argument"
+	// CodeUnknownRevision: geen commit, branch of tag met de naam die de gebruiker typte.
+	CodeUnknownRevision = "unknown_revision"
 	CodeGitNotFound     = "git_not_found"
 	CodeNotFound        = "not_found"
 	CodeNotRepository   = "not_repository"
