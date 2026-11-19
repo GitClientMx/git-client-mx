@@ -903,6 +903,8 @@ export function createFakeBackend(): FakeBackend {
     checkHealth: vi.fn<Backend['checkHealth']>(() => Promise.resolve(healthReport())),
     enableLongPaths: vi.fn<Backend['enableLongPaths']>().mockResolvedValue(undefined),
     writeGitattributes: vi.fn<Backend['writeGitattributes']>().mockResolvedValue(undefined),
+    autoCheckHealth: vi.fn<Backend['autoCheckHealth']>(() => operation({ skipped: false, report: healthReport() })),
+    renormalize: vi.fn<Backend['renormalize']>().mockResolvedValue(0),
     snapshots: vi.fn<Backend['snapshots']>().mockResolvedValue([]),
     takeSnapshot: vi.fn<Backend['takeSnapshot']>().mockResolvedValue(true),
     restoreSnapshot: vi.fn<Backend['restoreSnapshot']>().mockResolvedValue([]),

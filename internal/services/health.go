@@ -3,7 +3,9 @@ package services
 import (
 	"cmp"
 	"context"
+	"encoding/binary"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -11,6 +13,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf16"
 	"unicode/utf8"
 
@@ -52,9 +55,11 @@ type HealthReport struct {
 	Windows        bool               `json:"windows"`
 	LongPaths      LongPathCheck      `json:"longPaths"`
 	CaseCollisions CaseCollisionCheck `json:"caseCollisions"`
-	ReservedNames  ReservedNameCheck  `json:"reservedNames"`
-	LineEndings    LineEndingCheck    `json:"lineEndings"`
-	LargeFiles     LargeFileCheck     `json:"largeFiles"`
+	// Normalization zijn de namen die alleen in Unicode-normalisatie verschillen (NFC en NFD).
+	Normalization NormalizationCheck `json:"normalization"`
+	ReservedNames ReservedNameCheck  `json:"reservedNames"`
+	LineEndings   LineEndingCheck    `json:"lineEndings"`
+	LargeFiles    LargeFileCheck     `json:"largeFiles"`
 	// LFS zegt of de repository Git LFS gebruikt en of git-lfs er is: voor het advies bij grote
 	// bestanden, en de melding als LFS gebruikt wordt zonder git-lfs.
 	LFS LFSStatus `json:"lfs"`
@@ -185,6 +190,11 @@ func (s *HealthService) Check(ctx context.Context, root string) (HealthReport, e
 		return HealthReport{}, err
 	}
 
+	return s.check(ctx, root)
+}
+
+// check is Check zonder de controle dat root open is.
+func (s *HealthService) check(ctx context.Context, root string) (HealthReport, error) {
 	runner := s.workspace.git
 	entries, err := runner.TrackedFiles(ctx, root)
 	if err != nil {
@@ -221,6 +231,7 @@ func (s *HealthService) Check(ctx context.Context, root string) (HealthReport, e
 		Windows:        windows,
 		LongPaths:      longPaths(paths, base),
 		CaseCollisions: caseCollisions(paths),
+		Normalization:  normalizationCollisions(paths),
 		ReservedNames:  reservedNames(paths),
 		LineEndings:    lineEndings(entries, current, usable),
 		LargeFiles:     largeFiles(entries),
@@ -376,19 +387,7 @@ func caseCollisions(paths []string) CaseCollisionCheck {
 	}
 
 	check := CaseCollisionCheck{Groups: []CaseCollision{}}
-	var groups [][]string
-	for key, spellings := range names {
-		if len(spellings) < 2 {
-			continue
-		}
-		onlyFolders := !slices.ContainsFunc(spellings, func(name string) bool { return !strings.HasSuffix(name, "/") })
-		if parent := path.Dir(key); onlyFolders && parent != "." && len(names[parent]) > 1 {
-			continue
-		}
-		slices.Sort(spellings)
-		groups = append(groups, spellings)
-	}
-	slices.SortFunc(groups, func(a, b []string) int { return cmp.Compare(a[0], b[0]) })
+	groups := collidingGroups(names)
 
 	check.Count = len(groups)
 	for _, group := range groups[:min(len(groups), MaxHealthPaths)] {
@@ -580,4 +579,89 @@ func largeFiles(entries []git.TrackedFile) LargeFileCheck {
 	check.Files = append(check.Files, found[:min(len(found), MaxHealthPaths)]...)
 
 	return check
+}
+
+// Grenzen van de automatische controle.
+const (
+	// AutoCheckMaxFiles is het grootste aantal paden in de index waarvoor de controle vanzelf bij het
+	// openen loopt: daarboven kost hij te veel (een git-proces over de hele index en een over alle
+	// blobs) om het ongevraagd te doen. Wie wil, start hem zelf in Repository health.
+	AutoCheckMaxFiles = 50_000
+	// autoCheckTimeout is hoe lang de automatische controle hoogstens duurt.
+	autoCheckTimeout = 60 * time.Second
+	// renormalizeTimeout is hoe lang `git add --renormalize .` hoogstens duurt.
+	renormalizeTimeout = 5 * time.Minute
+)
+
+// AutoHealth is de uitkomst van de controle die vanzelf bij het openen van een repository loopt.
+type AutoHealth struct {
+	// Skipped betekent: de repository heeft meer dan AutoCheckMaxFiles paden; er is niets gecontroleerd.
+	Skipped bool `json:"skipped"`
+	// Report is de controle, zoals Check hem geeft; leeg als Skipped.
+	Report HealthReport `json:"report"`
+}
+
+// AutoCheck is Check voor het openen van een repository, op de achtergrond: een grote repository
+// (meer dan AutoCheckMaxFiles paden in de index) slaat hij over, hij duurt hoogstens een minuut, en
+// hij stopt zodra ctx stopt. Hij neemt de repository niet in beslag.
+func (s *HealthService) AutoCheck(ctx context.Context, root string) (AutoHealth, error) {
+	if err := s.workspace.require(root); err != nil {
+		return AutoHealth{}, err
+	}
+
+	if gitDir, err := s.workspace.gitDir(ctx, root); err == nil {
+		if count, ok := indexEntryCount(filepath.Join(gitDir, "index")); ok && count > AutoCheckMaxFiles {
+			return AutoHealth{Skipped: true}, nil
+		}
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, autoCheckTimeout)
+	defer cancel()
+
+	report, err := s.check(ctx, root)
+	if err != nil {
+		return AutoHealth{}, err
+	}
+
+	return AutoHealth{Report: report}, nil
+}
+
+// indexEntryCount leest het aantal paden uit de kop van de index ("DIRC", versie, aantal), zonder
+// git te starten. ok is onwaar als het bestand er niet is of niet te lezen is.
+func indexEntryCount(file string) (int, bool) {
+	f, err := os.Open(file)
+	if err != nil {
+		return 0, false
+	}
+	defer f.Close()
+
+	var header [12]byte
+	if _, err := io.ReadFull(f, header[:]); err != nil || string(header[:4]) != "DIRC" {
+		return 0, false
+	}
+
+	return int(binary.BigEndian.Uint32(header[8:])), true
+}
+
+// Renormalize voert `git add --renormalize .` uit: elk gevolgd bestand gaat opnieuw door de regels
+// van .gitattributes (regeleinden), en de index krijgt de uitkomst. Er wordt niets gecommit en
+// niet-gevolgde bestanden blijven buiten. Het geeft het aantal bestanden dat in de index veranderde.
+// Wijzigingen in de werkmap van gevolgde bestanden gaan mee naar de index. Met een conflict is de
+// fout conflict en blijft alles zoals het was.
+func (s *HealthService) Renormalize(ctx context.Context, root string) (int, error) {
+	release, err := s.workspace.acquire(root)
+	if err != nil {
+		return 0, err
+	}
+	defer release()
+
+	ctx, cancel := context.WithTimeout(ctx, renormalizeTimeout)
+	defer cancel()
+
+	changed, err := s.workspace.git.Renormalize(ctx, root)
+	if errors.Is(err, git.ErrUnmergedIndex) {
+		return 0, &Error{Code: CodeConflict}
+	}
+
+	return changed, toError(err)
 }

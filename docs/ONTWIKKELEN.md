@@ -227,8 +227,28 @@ Alleen de padlengte hangt af van waar de werkmap staat.
   extensies voorkomen, in het regeleinde dat het bestand al had. **Write .gitattributes** kan pas
   na **Review .gitattributes…**, en weigert als het bestand intussen veranderde (`health_stale`;
   de dialoog controleert dan opnieuw) of geen gewoon bestand is (een link volgt de app niet).
-  Committen, en `git add --renormalize .` voor wat al met CRLF in de repository staat, doet de
-  gebruiker.
+  Committen doet de gebruiker. Voor wat al met CRLF in de repository staat is er **Renormalize
+  files…** (als elk tekstbestand een regel heeft en er CRLF in de index staat): na een
+  bevestiging met uitleg `HealthService.Renormalize` → `Runner.Renormalize`, dat `git add
+  --renormalize .` draait met `GIT_LITERAL_PATHSPECS=0` (anders is `.` een bestand met die naam;
+  zie `LFSPull`) onder `acquire`, en het aantal paden telt waarvan de blob in de index veranderde
+  (`ls-files --stage` ervoor en erna). `--renormalize` impliceert `-u`: alleen gevolgde bestanden,
+  maar wijzigingen in de werkmap gaan mee naar de index. Met een conflict in de index weigert het
+  (`conflict`, `ErrUnmergedIndex`), want `add` zou de markeringen als opgelost aanmerken. Geen
+  Ongedaan maken-record: er verandert alleen de index, er wordt niets gecommit.
+- **Unicode-normalisatie:** namen die alleen in NFC/NFD verschillen (`NormalizationCheck`, per
+  groep met de vorm van elk pad: `composed`, `decomposed`, `mixed`). `golang.org/x/text` staat niet
+  in go.mod; `health_unicode.go` ontleedt zelf met de tabel in `health_unicode_data.go` (gegenereerd
+  met x/text/unicode/norm voor Latijn, Grieks en Cyrillisch en U+1E00 tot U+1FFF; zonder de twee
+  tekens waarvan de ontleding een backtick is) plus een formule voor Hangul. Alleen paden met een
+  teken buiten ASCII doen mee. Het kijkt naar de index (gelijk aan de boom van HEAD zolang er niets
+  gestaged is). De groepsregels delen `collidingGroups` met de hoofdletters.
+- **Automatisch bij openen:** `HealthService.AutoCheck` (afbreekbaar, 60 s, geen `acquire`) slaat
+  een repository over met meer dan `AutoCheckMaxFiles` (50 000) paden; het aantal komt uit de kop
+  van `.git/index`, zonder git te starten. De frontend (`HealthStore`, in `App` geïnjecteerd) start
+  de controle 4 s na het openen, hooguit één keer per repository per sessie, breekt af bij
+  wisselen of sluiten, en meldt alleen waarschuwingen (`HealthNotice` onder de top bar, met
+  Review… en Dismiss). Een mislukte controle blijft stil.
 - **Grote bestanden:** blobs boven 10 MB in de index, de grootste eerst, met of git ze binair
   vindt. Een bestand in Git LFS staat als klein pointer-bestand in de index en valt erbuiten.
   Alleen melden; de uitleg verwijst naar Git LFS: met git-lfs naar `git lfs track` en

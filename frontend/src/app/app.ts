@@ -5,6 +5,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 
 import { AssistantStore } from './core/state/assistant-store';
 import { AutoFetchStore } from './core/state/auto-fetch-store';
+import { HealthStore } from './core/state/health-store';
 import { ChangesStore } from './core/state/changes-store';
 import { RemoteUrlStore } from './core/state/remote-url-store';
 import { RepositoryStore } from './core/state/repository-store';
@@ -24,6 +25,7 @@ import { OperationBar } from './features/operation/operation-bar';
 import { BranchMenu } from './features/shell/branch-menu';
 import { RepositoryTabs } from './features/shell/repository-tabs';
 import { RepositoryMenu } from './features/shell/repository-menu';
+import { HealthNotice } from './features/health/health-notice';
 import { StashNotice } from './features/stash/stash-notice';
 import { UndoBar } from './features/undo/undo-bar';
 import { UndoMenu } from './features/undo/undo-menu';
@@ -51,7 +53,7 @@ const THEME_ICONS: Record<Theme, IconName> = { system: 'theme-system', light: 't
 @Component({
   selector: 'app-root',
   imports: [
-    RouterOutlet, RouterLink, RouterLinkActive, RepositoryTabs, RepositoryMenu, BranchMenu, SyncBar, SyncError, StashNotice, UndoBar, UndoMenu, OperationBar,
+    RouterOutlet, RouterLink, RouterLinkActive, RepositoryTabs, RepositoryMenu, BranchMenu, SyncBar, SyncError, StashNotice, HealthNotice, UndoBar, UndoMenu, OperationBar,
     AssistantPanel, TerminalPanel, Icon, Splitter, TextMenu,
   ],
   templateUrl: './app.html',
@@ -66,6 +68,8 @@ export class App {
   protected readonly theme = inject(ThemeService);
   protected readonly assistant = inject(AssistantStore);
   protected readonly autoFetch = inject(AutoFetchStore);
+  // Vanaf het begin: de controle bij het openen van een repository.
+  protected readonly health = inject(HealthStore);
   protected readonly remoteUrl = inject(RemoteUrlStore);
   protected readonly updates = inject(UpdateStore);
   // Vanaf het begin: de uitvoer van een nieuwe terminal komt al voor de terminal zelf.

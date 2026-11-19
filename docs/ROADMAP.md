@@ -36,7 +36,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 28 | Twee refs vergelijken | Klaar (19 nov. 2026); MCP-tool `compare_refs` en vanzelf verversen ook |
 | 29 | Reflog als Lost & found | Klaar (19 nov. 2026) |
 | 30 | Vangnet: snapshots van ongecommit werk | Klaar (19 nov. 2026); alleen voor repositories die open zijn |
-| 31 | Windows-dokter | Klaar (19 nov. 2026); NFC/NFD op macOS en renormaliseren later |
+| 31 | Windows-dokter | Klaar (19 nov. 2026); NFC/NFD, renormaliseren en automatisch bij openen (20 nov.) |
 | 32 | Geschiedenis van regels (`git log -L`) | Klaar (19 nov. 2026); voortgang tijdens het zoeken later |
 | 33 | Zoeken in de inhoud van wijzigingen (`-S`/`-G`) | Klaar (19 nov. 2026), ook via de MCP-server (`get_log`) |
 | 34 | Slimmere Blame | Klaar (19 nov. 2026), de keuzes ook in MCP (`get_blame`) |
@@ -752,9 +752,20 @@ padlengte meet de app op Windows in de echte werkmap, en elders vanaf `C:\<naam>
   Linux) en Vitest-specs voor het rapport en de oplossingen. Zie *Repository health* in
   `ONTWIKKELEN.md`.
 
-Nog open: namen die alleen in Unicode-normalisatie verschillen (NFC en NFD, botsen op macOS); een
-knop voor `git add --renormalize .` na het schrijven van `.gitattributes`; Ongedaan maken voor
-`core.longpaths` en `.gitattributes`; de controle vanzelf bij openen, met een melding. Sinds 39
+Daarna klaar (19 nov. 2026):
+- **Renormalize files…** in de controle Line endings (als elk tekstbestand een regel heeft en er
+  CRLF in de index staat): bevestiging met uitleg, dan `git add --renormalize .` (`HealthService.
+  Renormalize`, met `GIT_LITERAL_PATHSPECS=0`), onder `acquire`, geweigerd bij een conflict. Niets
+  wordt gecommit; wijzigingen in de werkmap van gevolgde bestanden gaan mee naar de index. Geen
+  Ongedaan maken-record (alleen de index verandert). Go-tests en Vitest.
+- **Unicode-controle**: namen die alleen in NFC/NFD verschillen, met de paden en de vorm van elk,
+  als waarschuwing. Eigen ontleding (`health_unicode.go`) omdat `golang.org/x/text` niet in go.mod
+  staat; Latijn, Grieks, Cyrillisch en Hangul.
+- **Automatisch bij openen** (`HealthService.AutoCheck`, `HealthStore`, `HealthNotice`): na 4 s op de
+  achtergrond, hooguit één keer per repository per sessie, afbreekbaar, overgeslagen boven 50 000
+  paden; alleen een melding bij een waarschuwing, met Review… en Dismiss.
+
+Nog open: Ongedaan maken voor `core.longpaths` en `.gitattributes`. Sinds 39
 verwijzen grote bestanden naar `git lfs track` (of eerst installeren), en is er een controle Git
 LFS.
 

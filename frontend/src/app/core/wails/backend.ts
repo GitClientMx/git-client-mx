@@ -60,6 +60,7 @@ import {
   FileDiff,
   GitInfo,
   Head,
+  AutoHealth,
   HealthReport,
   HealthService,
   HistoryQuery,
@@ -168,6 +169,7 @@ export type {
   GraphEdge,
   GraphRow,
   Head,
+  AutoHealth,
   HealthReport,
   HistoryQuery,
   Hunk,
@@ -397,6 +399,24 @@ export class Backend {
   writeGitattributes(root: string, content: string, previous: string): Promise<void> {
 
     return call(() => HealthService.WriteGitattributes(root, content, previous));
+  }
+
+  /**
+   * De gezondheidscontrole voor het openen van een repository, op de achtergrond: een grote
+   * repository slaat hij over (`skipped`). Afbreekbaar.
+   */
+  autoCheckHealth(root: string): Operation<AutoHealth> {
+
+    return operation(() => HealthService.AutoCheck(root));
+  }
+
+  /**
+   * `git add --renormalize .`: gevolgde bestanden opnieuw door de regels van .gitattributes, in de
+   * index en zonder te committen. Geeft het aantal bestanden dat in de index veranderde.
+   */
+  renormalize(root: string): Promise<number> {
+
+    return call(() => HealthService.Renormalize(root));
   }
 
   /** De status van de werkmap. */

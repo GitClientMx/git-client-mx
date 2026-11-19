@@ -5,7 +5,7 @@ import { formatSize, plural } from '../../shared/format';
 export type HealthTone = 'ok' | 'info' | 'warning';
 
 /** Welke controle een sectie is; de dialoog hangt de oplossingen eraan. */
-export type HealthCheckId = 'longPaths' | 'caseCollisions' | 'reservedNames' | 'lineEndings' | 'largeFiles' | 'lfs';
+export type HealthCheckId = 'longPaths' | 'caseCollisions' | 'normalization' | 'reservedNames' | 'lineEndings' | 'largeFiles' | 'lfs';
 
 /** Eén regel in een sectie: een pad (of bij botsende namen meerdere) met wat erbij hoort. */
 export interface HealthItem {
@@ -36,7 +36,7 @@ const RESERVED_DETAILS: Record<string, string> = {
 /** De controles van een rapport, in de volgorde van de dialoog. */
 export function healthSections(report: HealthReport): HealthSection[] {
 
-  return [longPaths(report), caseCollisions(report), reservedNames(report), lineEndings(report), largeFiles(report), lfs(report)];
+  return [longPaths(report), caseCollisions(report), normalization(report), reservedNames(report), lineEndings(report), largeFiles(report), lfs(report)];
 }
 
 /** Of de controle niets vond om op te lossen; iets om te weten (`info`) telt als in orde. */
@@ -125,6 +125,34 @@ function caseCollisions(report: HealthReport): HealthSection {
   };
 }
 
+const NORMALIZATION_FORMS: Record<string, string> = {
+  composed: 'one character per letter (NFC)',
+  decomposed: 'letter plus loose accent (NFD)',
+  mixed: 'both forms (NFC and NFD)',
+};
+
+function normalization(report: HealthReport): HealthSection {
+
+  const check = report.normalization;
+  const found = check.count > 0;
+
+  return {
+    id: 'normalization',
+    title: 'Names that differ only in Unicode form',
+    tone: found ? 'warning' : 'ok',
+    summary: found
+      ? `${plural(check.count, 'group')} of names differ only in Unicode normalization`
+      : 'No names differ only in Unicode normalization.',
+    explanation: found
+      ? 'A letter like "é" is one character (NFC) or an "e" with a loose accent (NFD): the same on screen, but two names to git. ' +
+        'macOS and some Windows tools treat them as one name, so one file overwrites the other or shows up as changed. ' +
+        'Rename or remove all but one of each group; which name is right is up to you.'
+      : '',
+    items: check.groups.map((group) => ({ paths: group.paths, detail: group.forms.map((form) => NORMALIZATION_FORMS[form] ?? form).join(' / ') })),
+    more: check.count - check.groups.length,
+  };
+}
+
 function reservedNames(report: HealthReport): HealthSection {
 
   const check = report.reservedNames;
@@ -182,7 +210,7 @@ function lineEndings(report: HealthReport): HealthSection {
       summary: stored,
       explanation:
         `Every text file has a rule, but ${check.crlfCount === 1 ? 'this one was' : 'these were'} committed before the rule. ` +
-        `Run "git add --renormalize ." and commit to store ${them} with LF; that commit touches every line of ${them}.`,
+        `Use "Renormalize files" below (or run "git add --renormalize ." yourself) and commit to store ${them} with LF; that commit touches every line of ${them}.`,
       items,
       more,
     };

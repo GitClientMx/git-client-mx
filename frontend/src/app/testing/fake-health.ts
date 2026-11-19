@@ -6,6 +6,7 @@ export interface HealthOverrides {
   windows?: boolean;
   longPaths?: Partial<HealthReport['longPaths']>;
   caseCollisions?: Partial<HealthReport['caseCollisions']>;
+  normalization?: Partial<HealthReport['normalization']>;
   reservedNames?: Partial<HealthReport['reservedNames']>;
   lineEndings?: Partial<HealthReport['lineEndings']>;
   largeFiles?: Partial<HealthReport['largeFiles']>;
@@ -24,6 +25,7 @@ export function healthReport(overrides: HealthOverrides = {}): HealthReport {
     windows: overrides.windows ?? true,
     longPaths: { enabled: false, base: 'C:\\repo', fileLimit: 259, folderLimit: 247, paths: [], count: 0, ...overrides.longPaths },
     caseCollisions: { groups: [], count: 0, ...overrides.caseCollisions },
+    normalization: { groups: [], count: 0, ...overrides.normalization },
     reservedNames: { paths: [], count: 0, ...overrides.reservedNames },
     lineEndings: {
       autoCrlf: 'true',

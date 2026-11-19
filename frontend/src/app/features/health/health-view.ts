@@ -1,10 +1,12 @@
-import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { ChangesStore } from '../../core/state/changes-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, HealthReport } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
+import { confirm } from '../../shared/ui/confirm-dialog';
+import { plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import type { HealthContext } from './health-dialog';
 import { HealthSection, autoCrlfText, healthSections, isHealthy } from './health-report';
@@ -88,6 +90,20 @@ const BADGES: Record<HealthSection['tone'], string> = {
                 </div>
               }
 
+              @if (section.id === 'lineEndings' && canRenormalize()) {
+                <div class="button-row">
+                  <button
+                    type="button"
+                    class="button button--small"
+                    title="Runs git add --renormalize . : stages the line endings the rules in .gitattributes ask for; nothing is committed"
+                    [disabled]="busy()"
+                    (click)="renormalize()"
+                  >
+                    Renormalize files…
+                  </button>
+                </div>
+              }
+
               @if (section.id === 'lineEndings' && report.lineEndings.proposal !== '') {
                 @if (reviewing()) {
                   <p class="dialog__hint">
@@ -100,7 +116,7 @@ const BADGES: Record<HealthSection['tone'], string> = {
                   <pre class="check__proposal mono selectable" aria-label="Proposed .gitattributes">{{ report.lineEndings.proposal }}</pre>
                   <p class="dialog__hint">
                     The app writes the file but does not commit it: commit it in Changes. Files already committed with CRLF stay that way until you run
-                    "git add --renormalize ." and commit.
+                    "Renormalize files" (after you wrote .gitattributes) and commit.
                   </p>
                   <div class="button-row">
                     <button type="button" class="button button--small button--primary" [disabled]="busy()" (click)="writeGitattributes()">Write .gitattributes</button>
@@ -271,6 +287,7 @@ export class HealthDialog {
 
   private readonly backend = inject(Backend);
   private readonly changes = inject(ChangesStore);
+  private readonly dialog = inject(Dialog);
   protected readonly ref = inject<DialogRef<void>>(DialogRef);
   protected readonly context = inject<HealthContext>(DIALOG_DATA);
 
@@ -298,6 +315,12 @@ export class HealthDialog {
     const report = this.report();
 
     return report !== null && report.windows && !report.longPaths.enabled && report.longPaths.count > 0;
+  });
+  /** Opnieuw normaliseren kan als elk tekstbestand een regel heeft en er bestanden met CRLF in de index staan. */
+  protected readonly canRenormalize = computed(() => {
+    const report = this.report();
+
+    return report !== null && report.lineEndings.unruled === 0 && report.lineEndings.crlfCount > 0;
   });
   protected readonly problem = computed(() => {
     const error = this.error();
@@ -344,8 +367,34 @@ export class HealthDialog {
     }, 'Wrote .gitattributes. Commit it in Changes.');
   }
 
+  /** Vraagt eerst om bevestiging: het kan de regeleinden van veel gevolgde bestanden in de index herschrijven. */
+  protected async renormalize(): Promise<void> {
+
+    const ok = await confirm(this.dialog, {
+      title: 'Renormalize files',
+      message:
+        'This runs "git add --renormalize ." and can rewrite the line endings of tracked files in the index, ' +
+        'following the rules in .gitattributes.\n\n' +
+        'Nothing is committed: you review the result in Changes. Changes you made to tracked files in your working folder are staged too. ' +
+        'Untracked files are left alone.',
+      confirm: 'Renormalize',
+    });
+
+    if (!ok) {
+      return;
+    }
+
+    const root = this.context.root;
+    let changed = 0;
+
+    await this.fix(async () => {
+      changed = await this.backend.renormalize(root);
+      void this.changes.refresh();
+    }, () => (changed === 0 ? 'Nothing needed renormalizing.' : `Renormalized ${plural(changed, 'file')} in the index. Review and commit them in Changes.`));
+  }
+
   /** Voert een oplossing uit en controleert daarna opnieuw, ook als hij mislukte. */
-  private async fix(action: () => Promise<void>, done: string): Promise<void> {
+  private async fix(action: () => Promise<void>, done: string | (() => string)): Promise<void> {
 
     this.busy.set(true);
     this.notice.set(null);
@@ -353,7 +402,7 @@ export class HealthDialog {
 
     try {
       await action();
-      this.notice.set(done);
+      this.notice.set(typeof done === 'string' ? done : done());
     } catch (error) {
       // Bij health_stale veranderde .gitattributes intussen: de controle hieronder maakt een nieuw
       // voorstel, dat de gebruiker opnieuw bekijkt.
