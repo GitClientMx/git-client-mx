@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
+import { FileNavigation } from '../../core/state/file-navigation';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { ChangeKind } from '../../core/wails/backend';
 import { TWO_HUNKS } from '../../testing/diff-fixture';
@@ -175,7 +176,19 @@ describe('ChangesPage', () => {
       rightClick(root.querySelector('[data-line-key="1:1"]'));
       await vi.waitFor(() => expect(menuItem('Stage hunk')).toBeDefined());
 
-      expect(menuLabels()).toEqual(['Copy', 'Stage hunk', 'Discard hunk', 'History', 'Blame', 'Copy path', 'Ignore whitespace', 'Unified', 'Split']);
+      expect(menuLabels()).toEqual([
+        'Copy',
+        'Stage hunk',
+        'Discard hunk',
+        'History of this line',
+        'History of a function…',
+        'History',
+        'Blame',
+        'Copy path',
+        'Ignore whitespace',
+        'Unified',
+        'Split',
+      ]);
       // Niets geselecteerd, dus niets te kopiëren; de weergave staat onder elkaar.
       expect(menuItem('Copy')?.disabled).toBe(true);
       expect(menuItem('Unified')?.getAttribute('aria-checked')).toBe('true');
@@ -184,6 +197,18 @@ describe('ChangesPage', () => {
       menuItem('Stage hunk')?.click();
       await vi.waitFor(() => expect(backend.stageLines).toHaveBeenCalled());
       expect(backend.stageLines.mock.calls[0][2].map((selection) => selection.hunk)).toEqual([1]);
+    });
+
+    it('toont de geschiedenis van een regel uit de werkmap in Blame', async () => {
+      const showBlame = vi.spyOn(TestBed.inject(FileNavigation), 'showBlame').mockResolvedValue(undefined);
+      const root = await renderDiff();
+
+      // Regel 1:1 is "nieuw", regel 21 in de werkmap; de backend rekent hem om naar HEAD.
+      rightClick(root.querySelector('[data-line="1:1"] .diff__content'));
+      await vi.waitFor(() => expect(menuItem('History of this line')).toBeDefined());
+      menuItem('History of this line')?.click();
+
+      expect(showBlame).toHaveBeenCalledWith('src/a.ts', '', { lines: { start: 21, end: 21 } });
     });
 
     it('zet gekozen regels in het menu van de diff', async () => {

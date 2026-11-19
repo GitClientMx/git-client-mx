@@ -1,5 +1,5 @@
 @if (path(); as path) {
-  <header class="panel__header" [cdkContextMenuTriggerFor]="menu" (contextmenu)="onContextMenu($event)">
+  <header class="panel__header" [cdkContextMenuTriggerFor]="menu">
     <span class="panel__path mono selectable" [title]="path">
       @if (origPath()) {
         <span class="panel__muted">{{ origPath() }} →</span>
@@ -34,7 +34,7 @@
 
   <ng-content select="[diffToolbar]" />
 
-  <div class="panel__body" [cdkContextMenuTriggerFor]="menu" (contextmenu)="onContextMenu($event)">
+  <div class="panel__body" [cdkContextMenuTriggerFor]="menu">
     @if (notice(); as notice) {
       <p class="panel__message">{{ notice }}</p>
     } @else if (errorMessage(); as message) {
@@ -94,6 +94,18 @@
           <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="hunkAction.emit({ hunk: target.hunk, action: action.id })">
             <app-icon [name]="action.icon" [size]="14" />
             <span>{{ action.label }}</span>
+          </button>
+        }
+      }
+      @if (lineActions().length > 0) {
+        <div class="menu__separator" role="separator"></div>
+        @for (action of lineActions(); track action.label) {
+          <button type="button" class="menu__item" cdkMenuItem [disabled]="action.disabled ?? false" (cdkMenuItemTriggered)="action.run()">
+            <app-icon [name]="action.icon" [size]="14" />
+            <span>{{ action.label }}</span>
+            @if (action.hint) {
+              <span class="menu__hint">{{ action.hint }}</span>
+            }
           </button>
         }
       }

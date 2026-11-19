@@ -1,0 +1,193 @@
+// Breedte van een regelnummer in het stuk diff bij een commit.
+$number-width: 5ch;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+  overflow: auto;
+  background: var(--color-bg);
+}
+
+.head {
+  display: flex;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg);
+
+  &__title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: var(--font-size-md);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__close {
+    display: flex;
+    padding: var(--space-1);
+    border: none;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--color-text-muted);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-bg-hover);
+      color: var(--color-text);
+    }
+  }
+}
+
+.function {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+
+  &__input {
+    flex: 1;
+    min-width: 0;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-size: var(--font-size-sm);
+    user-select: text;
+  }
+}
+
+.note {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.commits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.commit {
+  border-bottom: 1px solid var(--color-border);
+
+  &__head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
+    border: none;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-bg-hover);
+    }
+  }
+
+  &__subject {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  // Een agent gaf de vraag achter deze commit (record_intent).
+  &__intent {
+    color: var(--color-accent);
+  }
+
+  &__meta {
+    display: flex;
+    gap: var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  &__hash {
+    color: var(--color-accent);
+  }
+
+  &__author {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__date {
+    flex: none;
+    margin-left: auto;
+  }
+
+  &__renamed {
+    margin: 0;
+    padding: 0 var(--space-3) var(--space-1);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+}
+
+// Het stuk diff: zoals in de diff-weergave, maar zonder virtual scroll, want het is kort.
+.diff {
+  margin: 0 var(--space-3) var(--space-3);
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  line-height: 20px;
+  tab-size: 4;
+
+  &__hunk {
+    padding: 0 var(--space-2);
+    background: var(--color-diff-hunk-bg);
+    color: var(--color-text-muted);
+    white-space: pre;
+  }
+
+  &__line {
+    display: flex;
+    min-width: max-content;
+    white-space: pre;
+
+    &.is-added {
+      background: var(--color-diff-added-bg);
+    }
+
+    &.is-deleted {
+      background: var(--color-diff-deleted-bg);
+    }
+  }
+
+  &__number {
+    flex: none;
+    width: $number-width;
+    padding-right: 1ch;
+    color: var(--color-text-muted);
+    text-align: right;
+    user-select: none;
+  }
+
+  &__marker {
+    flex: none;
+    width: 2ch;
+    color: var(--color-text-muted);
+    text-align: center;
+    user-select: none;
+  }
+}

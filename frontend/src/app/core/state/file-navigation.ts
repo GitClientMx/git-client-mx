@@ -4,6 +4,22 @@ import { Router } from '@angular/router';
 import { HistoryStore } from './history-store';
 
 /**
+ * Waar Blame naartoe gaat, naast het bestand en de commit: een regel om te tonen, of de
+ * geschiedenis van regels of van een functie in het paneel ernaast. Alles staat in de URL, zodat
+ * Terug weer precies hier uitkomt.
+ */
+export interface BlameTarget {
+  /** Naar deze regel scrollen en hem kiezen. */
+  line?: number;
+  /** Deze regels kiezen en hun geschiedenis tonen (`git log -L`). */
+  lines?: { start: number; end: number };
+  /** De geschiedenis van de functie met deze tekst in haar kopregel; leeg toont alleen het invoerveld. */
+  fn?: string;
+  /** De commit waarvan dit de versie ervoor is ("Blame before this change"), voor de kop. */
+  before?: string;
+}
+
+/**
  * Naar de historie of de blame van een bestand, of naar een commit in Historie. Vanuit
  * Wijzigingen, Historie en de blame zelf.
  */
@@ -20,10 +36,10 @@ export class FileNavigation {
     await this.router.navigateByUrl('/history');
   }
 
-  /** De blame van een bestand: op een commit, of zonder rev in de werkmap. */
-  async showBlame(path: string, rev = ''): Promise<void> {
+  /** De blame van een bestand: op een commit, of zonder rev in de werkmap; eventueel met een regel of regelgeschiedenis. */
+  async showBlame(path: string, rev = '', target: BlameTarget = {}): Promise<void> {
 
-    await this.router.navigate(['/blame'], { queryParams: rev === '' ? { path } : { path, rev } });
+    await this.router.navigate(['/blame'], { queryParams: { path, ...(rev === '' ? {} : { rev }), ...blameParams(target) } });
   }
 
   /** Historie met deze commit gekozen. */
@@ -32,4 +48,15 @@ export class FileNavigation {
     await this.router.navigateByUrl('/history');
     await this.history.select(hash);
   }
+}
+
+/** De query-parameters van Blame voor een doel; wat er niet is, laat de URL weg. */
+export function blameParams(target: BlameTarget): Record<string, string | null> {
+
+  return {
+    line: target.line === undefined ? null : String(target.line),
+    lines: target.lines === undefined ? null : `${target.lines.start}-${target.lines.end}`,
+    fn: target.fn ?? null,
+    before: target.before ?? null,
+  };
 }

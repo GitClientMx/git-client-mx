@@ -798,7 +798,10 @@ export function createFakeBackend(): FakeBackend {
     contentMatches: vi.fn<Backend['contentMatches']>().mockResolvedValue([]),
     commitDiff: vi.fn<Backend['commitDiff']>().mockResolvedValue(EMPTY_DIFF),
     ciStatuses: vi.fn<Backend['ciStatuses']>().mockResolvedValue({}),
-    blame: vi.fn<Backend['blame']>((_root, path, rev) => Promise.resolve({ path, rev, lines: [], commits: [] })),
+    blame: vi.fn<Backend['blame']>((_root, path, rev) =>
+      Promise.resolve({ path, rev, lines: [], commits: [], ignoreRevsFile: false, ignoredRevs: false, ignoreRevsProblem: '' }),
+    ),
+    lineHistory: vi.fn<Backend['lineHistory']>(() => operation({ start: 0, end: 0, commits: [], more: false, uncommitted: false })),
     reflog: vi.fn<Backend['reflog']>().mockResolvedValue({ entries: [], limited: false }),
     checkHealth: vi.fn<Backend['checkHealth']>(() => Promise.resolve(healthReport())),
     enableLongPaths: vi.fn<Backend['enableLongPaths']>().mockResolvedValue(undefined),

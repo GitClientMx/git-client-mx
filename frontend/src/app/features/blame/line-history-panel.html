@@ -1,0 +1,104 @@
+<header class="head">
+  <h2 class="head__title">{{ title() }}</h2>
+  <button type="button" class="head__close" title="Close" aria-label="Close the line history" (click)="closed.emit()">
+    <app-icon name="close" [size]="14" />
+  </button>
+</header>
+
+@if (fn() !== null) {
+  <form class="function" (submit)="submitFunction($event, name.value)">
+    <input
+      #name
+      class="function__input mono"
+      type="text"
+      placeholder="Function name"
+      aria-label="Function name"
+      spellcheck="false"
+      autocomplete="off"
+      [value]="fn()"
+    />
+    <button type="submit" class="button button--small">Show history</button>
+  </form>
+  @if (fn() === '') {
+    <p class="message">Type the name of a function, or text from its first line. Git follows the first function whose first line contains it.</p>
+  }
+}
+
+@if (loading()) {
+  <div class="message" role="status">
+    <p>Following the lines through the history…</p>
+    <div class="button-row">
+      <button type="button" class="button button--small" (click)="cancel()">Cancel</button>
+    </div>
+  </div>
+} @else if (stopped()) {
+  <div class="message">
+    <p>Stopped.</p>
+    <div class="button-row">
+      <button type="button" class="button button--small" (click)="retry()">Try again</button>
+    </div>
+  </div>
+} @else if (errorMessage(); as message) {
+  <div class="message message--error" role="alert">
+    <p>{{ message }}</p>
+    @if (error()?.detail; as detail) {
+      <p class="message__detail mono selectable">{{ detail }}</p>
+    }
+  </div>
+} @else if (result(); as result) {
+  @if (result.uncommitted) {
+    <p class="message">These lines aren't committed yet, so they have no history.</p>
+  } @else if (result.commits.length === 0) {
+    <p class="message">No commit changed these lines.</p>
+  } @else {
+    @if (moved(); as moved) {
+      <p class="note">In HEAD these are {{ moved.toLowerCase() }}.</p>
+    }
+    <ol class="commits" aria-label="Commits that changed these lines">
+      @for (item of commits(); track item.commit.hash) {
+        <li class="commit">
+          <button type="button" class="commit__head" title="Show this commit in History" (click)="navigation.showCommit(item.commit.hash)">
+            <span class="commit__subject">
+              @if (item.commit.intent) {
+                <app-icon class="commit__intent" name="sparkles" [size]="12" aria-label="Has the request of the agent" />
+              }
+              {{ item.commit.subject }}
+            </span>
+            <span class="commit__meta">
+              <span class="commit__hash mono">{{ item.commit.hash.slice(0, 7) }}</span>
+              <span class="commit__author">{{ item.commit.authorName }}</span>
+              <span class="commit__date">{{ item.commit.authorTime | date: 'd MMM y' }}</span>
+            </span>
+          </button>
+          @if (item.renamed) {
+            <p class="commit__renamed mono">Renamed: {{ item.renamed }}</p>
+          }
+          @if (item.commit.diff.tooLarge) {
+            <p class="commit__renamed">This diff is too large to show.</p>
+          } @else {
+            <div class="diff mono selectable">
+              @for (row of item.rows; track $index) {
+                @if (row.type === 'hunk') {
+                  <div class="diff__hunk">{{ row.header }}</div>
+                } @else {
+                  <div class="diff__line" [class]="kindClass(row.kind)">
+                    <span class="diff__number">{{ row.old || '' }}</span>
+                    <span class="diff__number">{{ row.new || '' }}</span>
+                    <span class="diff__marker">{{ marker(row.kind) }}</span>
+                    <span class="diff__content">{{ row.content }}</span>
+                  </div>
+                }
+              }
+              @if (item.hidden > 0) {
+                <div class="diff__hunk">… {{ item.hidden }} more lines</div>
+              }
+            </div>
+          }
+        </li>
+      }
+    </ol>
+    @if (result.more) {
+      <p class="note">Only the latest {{ result.commits.length }} commits are shown.</p>
+    }
+  }
+}

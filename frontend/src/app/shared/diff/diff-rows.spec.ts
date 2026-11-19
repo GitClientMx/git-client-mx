@@ -1,6 +1,6 @@
-import { DiffLine, FileDiff, LineKind } from '../../core/wails/backend';
+import { DiffLine, FileDiff, Hunk, LineKind } from '../../core/wails/backend';
 import { TWO_HUNKS } from '../../testing/diff-fixture';
-import { changedLinesBetween, changedLinesOfHunk, longestLine, longestSides, splitRows, unifiedRows } from './diff-rows';
+import { changedLinesBetween, changedLinesOfHunk, diffLinesBetween, functionContext, longestLine, longestSides, splitRows, unifiedRows } from './diff-rows';
 
 describe('regelsleutels', () => {
   it('geven elke regel zijn hunk en index mee', () => {
@@ -20,6 +20,60 @@ describe('regelsleutels', () => {
     expect(changedLinesOfHunk(TWO_HUNKS, 0)).toEqual(['0:1', '0:2']);
     expect(changedLinesOfHunk(TWO_HUNKS, 1)).toEqual(['1:1']);
     expect(changedLinesOfHunk(TWO_HUNKS, 9)).toEqual([]);
+  });
+});
+
+describe('diffLinesBetween', () => {
+  // Ingesprongen regels, zoals in een functie: zonder kopregel in de hunk telt die achter de hunk-kop.
+  const indented = (hunk: Hunk): Hunk => ({ ...hunk, lines: hunk.lines.map((l) => ({ ...l, content: `\t${l.content}` })) });
+  const withFunction: FileDiff = { ...TWO_HUNKS, hunks: [{ ...indented(TWO_HUNKS.hunks[0]), header: '@@ -1,3 +1,3 @@ func Een() {' }, indented(TWO_HUNKS.hunks[1])] };
+
+  it('neemt de functie boven de regel in de hunk, aan de gevolgde kant, voor die van de hunk-kop', () => {
+    const diff: FileDiff = {
+      ...TWO_HUNKS,
+      hunks: [
+        {
+          ...TWO_HUNKS.hunks[0],
+          header: '@@ -6,6 +6,7 @@ func Optellen() {',
+          lines: [
+            line(LineKind.LineContext, '\treturn som', 6, 6),
+            line(LineKind.LineContext, '}', 7, 7),
+            line(LineKind.LineDeleted, 'func Oud() {', 8, 0),
+            line(LineKind.LineAdded, 'func Aftrekken() {', 0, 8),
+            line(LineKind.LineAdded, '\tverschil := a - b', 0, 9),
+            line(LineKind.LineDeleted, '\treturn a - b', 9, 0),
+          ],
+        },
+      ],
+    };
+
+    expect(diffLinesBetween(diff, '0:4', '0:4')?.functionLine).toBe('func Aftrekken() {');
+    expect(diffLinesBetween(diff, '0:5', '0:5')?.functionLine).toBe('func Oud() {');
+    expect(diffLinesBetween(diff, '0:0', '0:0')?.functionLine).toBe('func Optellen() {');
+    // "}" begint niet met een letter; de regel erna wel, maar is geen functie.
+    expect(diffLinesBetween({ ...diff, hunks: [{ ...diff.hunks[0], lines: [line(LineKind.LineContext, 'var x = 1', 1, 1)] }] }, '0:0', '0:0')?.functionLine).toBe('');
+  });
+
+  it('geeft de regels aan beide kanten, in welke volgorde de selectie ook liep', () => {
+    expect(diffLinesBetween(withFunction, '0:0', '0:3')).toEqual({ old: { start: 1, end: 3 }, new: { start: 1, end: 3 }, functionLine: 'func Een() {' });
+    // Over twee hunks heen: drie, twintig en de nieuwe regel 21; de functie is die van de eerste hunk.
+    expect(diffLinesBetween(withFunction, '1:1', '0:3')).toEqual({ old: { start: 3, end: 20 }, new: { start: 3, end: 21 }, functionLine: 'func Een() {' });
+  });
+
+  it('heeft geen oude kant bij alleen toegevoegde regels, en geen nieuwe bij alleen verwijderde', () => {
+    expect(diffLinesBetween(withFunction, '0:2', '0:2')).toEqual({ old: null, new: { start: 2, end: 2 }, functionLine: 'func Een() {' });
+    expect(diffLinesBetween(withFunction, '0:1', null)).toEqual({ old: { start: 2, end: 2 }, new: null, functionLine: 'func Een() {' });
+  });
+
+  it('geeft op de kop van een hunk alleen de functie, en buiten de diff niets', () => {
+    expect(diffLinesBetween(withFunction, null, null, 0)).toEqual({ old: null, new: null, functionLine: 'func Een() {' });
+    expect(diffLinesBetween(withFunction, null, null)).toBeNull();
+    expect(diffLinesBetween(withFunction, '9:9', '9:9')).toBeNull();
+  });
+
+  it('haalt de functie achter de hunk-kop vandaan', () => {
+    expect(functionContext('@@ -10,7 +10,8 @@ func (r *Runner) Blame(ctx context.Context) {')).toBe('func (r *Runner) Blame(ctx context.Context) {');
+    expect(functionContext('@@ -1 +1 @@')).toBe('');
   });
 });
 

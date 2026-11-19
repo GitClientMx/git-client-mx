@@ -127,6 +127,7 @@
     [selected]="store.lines()"
     [hunkActions]="hunkActions()"
     [menuActions]="diffMenu()"
+    [lineMenu]="diffLineMenu()"
     (toggleLine)="toggleLine($event)"
     (hunkAction)="onHunkAction($event)"
   >

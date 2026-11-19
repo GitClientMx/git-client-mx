@@ -1,8 +1,35 @@
 <header class="toolbar">
   <div class="toolbar__title">
     <h1 class="toolbar__path mono selectable" [title]="path()">{{ path() }}</h1>
-    <span class="toolbar__where">{{ rev() ? 'at ' + rev().slice(0, 7) : 'working tree' }}</span>
+    <span class="toolbar__where">
+      {{ rev() ? 'at ' + rev().slice(0, 7) : 'working tree' }}
+      @if (before()) {
+        · before {{ before().slice(0, 7) }}
+      }
+    </span>
   </div>
+  @if (blame()?.ignoreRevsFile) {
+    <button
+      type="button"
+      class="button button--small"
+      title="Skip the commits listed in .git-blame-ignore-revs, such as formatting changes: their lines go to the commit before"
+      [attr.aria-pressed]="preferences.ignoreRevs()"
+      (click)="preferences.toggleIgnoreRevs()"
+    >
+      <app-icon name="whitespace" [size]="14" />
+      Ignore listed commits
+    </button>
+  }
+  <button
+    type="button"
+    class="button button--small"
+    title="Whether a line that was moved or copied keeps the commit that first wrote it"
+    [attr.aria-pressed]="preferences.moves() !== moves[0].value"
+    [cdkMenuTriggerFor]="movesMenu"
+  >
+    <app-icon name="cut" [size]="14" />
+    Moved lines: {{ movesLabel() }}
+  </button>
   <button type="button" class="button button--small" (click)="navigation.showHistory(path())">
     <app-icon name="history" [size]="14" />
     File history
@@ -10,47 +37,79 @@
   <button type="button" class="button button--small" (click)="back()">Back</button>
 </header>
 
-@if (errorMessage(); as message) {
-  <div class="message message--error" role="alert">
-    <p>{{ message }}</p>
-    @if (error()?.code !== 'unsupported' && error()?.detail; as detail) {
-      <p class="message__detail mono selectable">{{ detail }}</p>
+@if (blame()?.ignoreRevsProblem; as problem) {
+  <p class="notice" role="status">.git-blame-ignore-revs isn't used: {{ problem }}</p>
+}
+
+<div class="body">
+  <div class="body__blame">
+    @if (errorMessage(); as message) {
+      <div class="message message--error" role="alert">
+        <p>{{ message }}</p>
+        @if (error()?.code !== 'unsupported' && error()?.detail; as detail) {
+          <p class="message__detail mono selectable">{{ detail }}</p>
+        }
+      </div>
+    } @else if (loading() && !blame()) {
+      <p class="message">Loading…</p>
+    } @else if (blame()) {
+      <cdk-virtual-scroll-viewport class="lines" appViewportSize [itemSize]="rowHeight">
+        <div
+          *cdkVirtualFor="let row of rows(); trackBy: trackLine"
+          class="row"
+          [class.row--odd]="row.odd"
+          [class.row--first]="row.first"
+          [class.row--selected]="isSelected(row.line)"
+          [attr.data-line]="row.line"
+          [cdkContextMenuTriggerFor]="lineMenu"
+          [cdkContextMenuTriggerData]="{ $implicit: row }"
+        >
+          <span class="row__who">
+            @if (row.first) {
+              @if (row.commit; as commit) {
+                <button type="button" class="who" [title]="whoTitle(commit)" (click)="navigation.showCommit(commit.hash)">
+                  @if (commit.intent) {
+                    <app-icon class="who__intent" name="sparkles" [size]="12" aria-label="Has the request of the agent" />
+                  }
+                  <span class="who__hash mono">{{ commit.hash.slice(0, 7) }}</span>
+                  <span class="who__author">{{ commit.authorName }}</span>
+                  <span class="who__date">{{ commit.authorTime | date: 'd MMM y' }}</span>
+                </button>
+              } @else {
+                <span class="who who--uncommitted">Not committed yet</span>
+              }
+            }
+          </span>
+          <!-- Een klik kiest de regel, Shift-klik een reeks (onClick op de host); alleen met de muis, zoals in de diff. -->
+          <span class="row__number mono" [attr.data-number]="row.line" title="Click to select this line; Shift-click to select a range">{{ row.line }}</span>
+          <span class="row__text mono selectable">{{ row.text }}</span>
+        </div>
+      </cdk-virtual-scroll-viewport>
     }
   </div>
-} @else if (loading()) {
-  <p class="message">Loading…</p>
-} @else if (blame()) {
-  <cdk-virtual-scroll-viewport class="lines" appViewportSize [itemSize]="rowHeight">
+
+  @if (historyOpen()) {
     <div
-      *cdkVirtualFor="let row of rows(); trackBy: trackLine"
-      class="row"
-      [class.row--odd]="row.odd"
-      [class.row--first]="row.first"
-      [cdkContextMenuTriggerFor]="lineMenu"
-      [cdkContextMenuTriggerData]="{ $implicit: row }"
-      (contextmenu)="onContextMenu($event)"
-    >
-      <span class="row__who">
-        @if (row.first) {
-          @if (row.commit; as commit) {
-            <button type="button" class="who" [title]="whoTitle(commit)" (click)="navigation.showCommit(commit.hash)">
-              @if (commit.intent) {
-                <app-icon class="who__intent" name="sparkles" [size]="12" aria-label="Has the request of the agent" />
-              }
-              <span class="who__hash mono">{{ commit.hash.slice(0, 7) }}</span>
-              <span class="who__author">{{ commit.authorName }}</span>
-              <span class="who__date">{{ commit.authorTime | date: 'd MMM y' }}</span>
-            </button>
-          } @else {
-            <span class="who who--uncommitted">Not committed yet</span>
-          }
-        }
-      </span>
-      <span class="row__number mono">{{ row.line }}</span>
-      <span class="row__text mono selectable">{{ row.text }}</span>
-    </div>
-  </cdk-virtual-scroll-viewport>
-}
+      appSplitter
+      class="splitter"
+      [after]="true"
+      [(size)]="preferences.historyWidth"
+      [min]="280"
+      [max]="1000"
+      aria-label="Width of the line history"
+    ></div>
+    <app-line-history-panel
+      class="body__history"
+      [style.width.px]="preferences.historyWidth()"
+      [path]="path()"
+      [rev]="rev()"
+      [lines]="historyLines()"
+      [fn]="historyFunction()"
+      (closed)="closeHistory()"
+      (functionChange)="showFunctionHistory($event)"
+    />
+  }
+</div>
 
 <ng-template #lineMenu let-row>
   <div class="menu" cdkMenu>
@@ -75,11 +134,60 @@
         <app-icon name="copy" [size]="14" />
         <span>Copy hash</span>
       </button>
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="!commit.previous" (cdkMenuItemTriggered)="blameBefore(row)">
+        <app-icon name="blame" [size]="14" />
+        <span>Blame before this change</span>
+        <span class="menu__hint">
+          @if (commit.previous) {
+            Line {{ row.origLine }} at {{ commit.previous.slice(0, 7) }}{{ row.previousPath === path() ? '' : ' in ' + row.previousPath }}
+          } @else {
+            This commit added the file
+          }
+        </span>
+      </button>
     }
     <div class="menu__separator" role="separator"></div>
+    @if (selection(); as selection) {
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="showLineHistory()">
+        <app-icon name="history" [size]="14" />
+        <span>{{ selection.start === selection.end ? 'History of this line' : 'History of these lines' }}</span>
+        <span class="menu__hint">{{ rangeLabel(selection) }}</span>
+      </button>
+    }
+    @if (functionLine(); as fn) {
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="showFunctionHistory(fn)">
+        <app-icon name="history" [size]="14" />
+        <span>History of this function</span>
+        <span class="menu__hint">{{ functionLabel(fn) }}</span>
+      </button>
+    } @else {
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="showFunctionHistory('')">
+        <app-icon name="history" [size]="14" />
+        <span>History of a function…</span>
+      </button>
+    }
     <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="navigation.showHistory(path())">
       <app-icon name="history" [size]="14" />
       <span>File history</span>
     </button>
+  </div>
+</ng-template>
+
+<ng-template #movesMenu>
+  <div class="menu" cdkMenu>
+    @for (move of moves; track move.value) {
+      <!-- Het vinkje staat op de plek van het icoon; aria-checked verbergt het (src/styles/_menu.scss). -->
+      <button
+        type="button"
+        class="menu__item"
+        cdkMenuItemRadio
+        [cdkMenuItemChecked]="preferences.moves() === move.value"
+        (cdkMenuItemTriggered)="setMoves(move.value)"
+      >
+        <app-icon name="check" [size]="14" />
+        <span>{{ move.label }}</span>
+        <span class="menu__hint">{{ move.hint }}</span>
+      </button>
+    }
   </div>
 </ng-template>
