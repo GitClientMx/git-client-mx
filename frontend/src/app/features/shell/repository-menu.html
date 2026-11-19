@@ -42,6 +42,10 @@
     }
     @if (repo !== null) {
       <div class="menu__separator" role="separator"></div>
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="checkHealth()">
+        <app-icon name="check" [size]="14" />
+        <span>Repository health…</span>
+      </button>
       <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="close()">
         <app-icon name="close" [size]="14" />
         <span>Close {{ repo.name }}</span>

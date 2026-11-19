@@ -12,6 +12,7 @@ import { UndoStore } from '../../core/state/undo-store';
 import { ThemeService } from '../../core/theme/theme.service';
 import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { prompt } from '../../shared/ui/prompt-dialog';
+import { checkHealth } from '../health/health-dialog';
 import { cloneAndOpen } from '../start/clone-dialog';
 import { createAndOpen } from '../start/new-repository-dialog';
 import { stashChanges } from '../stash/stash-dialog';
@@ -138,6 +139,7 @@ export class Commands {
 
       commands.push(
         this.command('claude.toggle', this.assistant.open() ? 'Close Claude panel' : 'Open Claude panel', 'Claude', () => this.assistant.toggle()),
+        this.command('repository.health', 'Repository health…', 'Repository', () => this.checkHealth()),
         this.command('repository.close', 'Close repository', 'Repository', () => this.closeRepository()),
       );
 
@@ -269,6 +271,16 @@ export class Commands {
 
     if (await create(this.dialog, this.repositories)) {
       await this.router.navigateByUrl('/changes');
+    }
+  }
+
+  /** De gezondheidscontrole van de open repository: paden, namen, regeleinden en grote bestanden. */
+  private async checkHealth(): Promise<void> {
+
+    const repo = this.repositories.repository();
+
+    if (repo !== null) {
+      await checkHealth(this.dialog, { root: repo.root, name: repo.name });
     }
   }
 

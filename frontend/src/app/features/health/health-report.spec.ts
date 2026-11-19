@@ -1,0 +1,143 @@
+import { ReservedProblem } from '../../core/wails/backend';
+import { healthReport } from '../../testing/fake-health';
+import { HealthCheckId, HealthSection, autoCrlfText, formatSize, healthSections, isHealthy } from './health-report';
+
+function section(sections: HealthSection[], id: HealthCheckId): HealthSection {
+
+  const found = sections.find((candidate) => candidate.id === id);
+
+  if (found === undefined) {
+    throw new Error(`geen sectie ${id}`);
+  }
+
+  return found;
+}
+
+describe('healthSections', () => {
+  it('meldt een gezonde repository als in orde, met alle vijf controles', () => {
+    const sections = healthSections(healthReport());
+
+    expect(sections.map((s) => s.id)).toEqual(['longPaths', 'caseCollisions', 'reservedNames', 'lineEndings', 'largeFiles']);
+    expect(sections.every((s) => s.tone === 'ok' && s.explanation === '')).toBe(true);
+    expect(isHealthy(sections)).toBe(true);
+  });
+
+  it('noemt te lange paden op Windows een probleem zolang core.longpaths uit staat', () => {
+    const paths = [{ path: 'heel/lang/pad.txt', length: 263 }];
+    const off = section(healthSections(healthReport({ longPaths: { paths, count: 3 } })), 'longPaths');
+
+    expect(off.tone).toBe('warning');
+    expect(off.summary).toBe('3 paths are too long for Windows');
+    expect(off.explanation).toContain('259 characters');
+    expect(off.explanation).toContain('C:\\repo');
+    expect(off.items).toEqual([{ paths: ['heel/lang/pad.txt'], detail: '263 characters' }]);
+    expect(off.more).toBe(2);
+
+    const on = section(healthSections(healthReport({ longPaths: { enabled: true, paths, count: 1 } })), 'longPaths');
+
+    expect(on.tone).toBe('info');
+    expect(on.summary).toBe('1 path is longer than Windows normally allows');
+    expect(isHealthy(healthSections(healthReport({ longPaths: { enabled: true, paths, count: 1 } })))).toBe(true);
+  });
+
+  it('waarschuwt elders voor Windows-collega’s', () => {
+    const report = healthReport({ windows: false, longPaths: { base: 'C:\\repo', paths: [{ path: 'x', length: 300 }], count: 1 } });
+    const long = section(healthSections(report), 'longPaths');
+
+    expect(long.tone).toBe('warning');
+    expect(long.summary).toBe('1 path would be too long for Windows');
+    expect(long.explanation).toContain('Colleagues on Windows');
+    expect(section(healthSections(healthReport({ windows: false })), 'longPaths').summary).toBe('No path would be too long for Windows.');
+  });
+
+  it('toont botsende namen per groep', () => {
+    const groups = [{ paths: ['Docs/', 'docs/'] }, { paths: ['README', 'readme'] }];
+    const collisions = section(healthSections(healthReport({ caseCollisions: { groups, count: 2 } })), 'caseCollisions');
+
+    expect(collisions.tone).toBe('warning');
+    expect(collisions.summary).toBe('2 groups of names differ only in upper and lower case');
+    expect(collisions.items).toEqual([
+      { paths: ['Docs/', 'docs/'], detail: '' },
+      { paths: ['README', 'readme'], detail: '' },
+    ]);
+  });
+
+  it('zegt per gereserveerde naam wat er mis is', () => {
+    const paths = [
+      { path: 'aux.txt', name: 'aux.txt', problem: ReservedProblem.ReservedDevice },
+      { path: 'trail.', name: 'trail.', problem: ReservedProblem.ReservedEnding },
+      { path: 'nul/', name: 'nul', problem: ReservedProblem.ReservedDevice },
+      { path: 'q?.txt', name: 'q?.txt', problem: ReservedProblem.ReservedCharacter },
+    ];
+    const reserved = section(healthSections(healthReport({ reservedNames: { paths, count: 4 } })), 'reservedNames');
+
+    expect(reserved.summary).toBe('4 names are not allowed on Windows');
+    expect(reserved.items.map((item) => item.detail)).toEqual(['device name', 'ends in a dot or space', 'device name', 'character not allowed']);
+    expect(reserved.explanation).toContain('invalid path');
+  });
+
+  it('stelt een .gitattributes voor als tekstbestanden geen regel hebben', () => {
+    const crlf = [{ path: 'a.txt', mixed: false }, { path: 'b.txt', mixed: true }];
+    const report = healthReport({ lineEndings: { unruled: 7, crlf, crlfCount: 2, gitattributes: '', proposal: '* text=auto\n' } });
+    const lines = section(healthSections(report), 'lineEndings');
+
+    expect(lines.tone).toBe('warning');
+    expect(lines.summary).toBe('7 text files have no line-ending rule');
+    expect(lines.explanation).toContain('you see it first');
+    expect(lines.explanation).toContain('2 files are stored with CRLF.');
+    expect(lines.items).toEqual([
+      { paths: ['a.txt'], detail: 'CRLF' },
+      { paths: ['b.txt'], detail: 'mixed CRLF and LF' },
+    ]);
+
+    // Zonder voorstel (.gitattributes is geen gewoon bestand): zelf de regel toevoegen.
+    const manual = section(healthSections(healthReport({ lineEndings: { unruled: 1, proposal: '' } })), 'lineEndings');
+
+    expect(manual.summary).toBe('1 text file has no line-ending rule');
+    expect(manual.explanation).toContain('Add a line "* text=auto"');
+  });
+
+  it('noemt bestanden met CRLF onder een regel iets om te weten', () => {
+    const lines = section(healthSections(healthReport({ lineEndings: { crlf: [{ path: 'a.txt', mixed: false }], crlfCount: 1 } })), 'lineEndings');
+
+    expect(lines.tone).toBe('info');
+    expect(lines.summary).toBe('1 file is stored with CRLF.');
+    expect(lines.explanation).toContain('git add --renormalize .');
+  });
+
+  it('toont grote bestanden met grootte en soort', () => {
+    const files = [
+      { path: 'video.bin', size: 52 * 1024 * 1024, binary: true },
+      { path: 'dump.sql', size: 12.5 * 1024 * 1024, binary: false },
+    ];
+    const large = section(healthSections(healthReport({ largeFiles: { files, count: 3 } })), 'largeFiles');
+
+    expect(large.tone).toBe('warning');
+    expect(large.summary).toBe('3 files are larger than 10 MB');
+    expect(large.items).toEqual([
+      { paths: ['video.bin'], detail: '52 MB, binary' },
+      { paths: ['dump.sql'], detail: '12.5 MB, text' },
+    ]);
+    expect(large.more).toBe(1);
+    expect(large.explanation).toContain('Git LFS');
+  });
+});
+
+describe('formatSize', () => {
+  it('kiest een eenheid die mensen lezen', () => {
+    expect(formatSize(1)).toBe('1 byte');
+    expect(formatSize(512)).toBe('512 bytes');
+    expect(formatSize(1536)).toBe('1.5 KB');
+    expect(formatSize(10 * 1024 * 1024)).toBe('10 MB');
+    expect(formatSize(150.4 * 1024 * 1024)).toBe('150 MB');
+    expect(formatSize(1.26 * 1024 * 1024 * 1024)).toBe('1.3 GB');
+  });
+});
+
+describe('autoCrlfText', () => {
+  it('zegt waar core.autocrlf staat', () => {
+    expect(autoCrlfText(healthReport())).toBe('core.autocrlf is true (system config).');
+    expect(autoCrlfText(healthReport({ lineEndings: { autoCrlf: 'input', autoCrlfScope: '' } }))).toBe('core.autocrlf is input.');
+    expect(autoCrlfText(healthReport({ lineEndings: { autoCrlf: '', autoCrlfScope: '' } }))).toContain('not set');
+  });
+});

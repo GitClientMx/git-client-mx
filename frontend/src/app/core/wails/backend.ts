@@ -56,6 +56,8 @@ import {
   FileDiff,
   GitInfo,
   Head,
+  HealthReport,
+  HealthService,
   HistoryQuery,
   HistoryService,
   IdentityInfo,
@@ -138,6 +140,7 @@ export type {
   GraphEdge,
   GraphRow,
   Head,
+  HealthReport,
   HistoryQuery,
   Hunk,
   Identity,
@@ -226,6 +229,7 @@ export {
   QueueState,
   RebaseAction,
   RefKind,
+  ReservedProblem,
   ResetMode,
   SmellKind,
   SnapshotReason,
@@ -305,6 +309,30 @@ export class Backend {
   defaultBranch(): Promise<string> {
 
     return call(() => CloneService.DefaultBranch());
+  }
+
+  /**
+   * De gezondheidscontrole van de repository (de Windows-dokter): te lange paden, namen die alleen in
+   * hoofdletters verschillen, namen die Windows niet toestaat, regeleinden en grote bestanden.
+   */
+  checkHealth(root: string): Promise<HealthReport> {
+
+    return call(() => HealthService.Check(root));
+  }
+
+  /** Zet core.longpaths aan in de config van de repository, niet globaal. */
+  enableLongPaths(root: string): Promise<void> {
+
+    return call(() => HealthService.EnableLongPaths(root));
+  }
+
+  /**
+   * Schrijft `content` als .gitattributes in de werkmap, zonder te committen. `previous` is hoe de
+   * controle hem zag; veranderde hij intussen, dan is de fout `health_stale`.
+   */
+  writeGitattributes(root: string, content: string, previous: string): Promise<void> {
+
+    return call(() => HealthService.WriteGitattributes(root, content, previous));
   }
 
   /** De status van de werkmap. */

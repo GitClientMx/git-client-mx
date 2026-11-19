@@ -48,6 +48,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   destination_exists: 'A folder with this name already exists there and is not empty. Choose another name or location.',
   already_repository: 'This folder already is a git repository. Open it instead.',
   invalid_folder_name: 'That is not a valid folder name: no "/", "\\", ":", "*", "?", quotes, "<", ">" or "|", and it cannot start or end with a space or end with a ".".',
+  health_stale: '.gitattributes changed in the meantime. The check ran again; look at the proposal again.',
   worktree_locked: 'An agent is still running in this worktree. Let it finish (or stop it) before removing the worktree.',
   worktree_dirty: 'The worktree has changes that are not committed yet.',
   worktree_exists: 'A worktree or branch with this name already exists. Choose another name.',

@@ -36,7 +36,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 28 | Twee refs vergelijken | Idee (18 nov. 2026) |
 | 29 | Reflog als Lost & found | Klaar (19 nov. 2026) |
 | 30 | Vangnet: snapshots van ongecommit werk | Klaar (19 nov. 2026); alleen voor repositories die open zijn |
-| 31 | Windows-dokter | Idee (18 nov. 2026) |
+| 31 | Windows-dokter | Klaar (19 nov. 2026); NFC/NFD op macOS en renormaliseren later |
 | 32 | Geschiedenis van regels (`git log -L`) | Idee (18 nov. 2026) |
 | 33 | Zoeken in de inhoud van wijzigingen (`-S`/`-G`) | Idee (18 nov. 2026) |
 | 34 | Slimmere Blame | Idee (18 nov. 2026) |
@@ -620,6 +620,36 @@ tools voor. Wat de assistent in de app doet, dekt zijn eigen herstelpunt, geen s
 Was een idee onder 16. Eén controle per repository met uitleg en, waar het kan, een oplossing: te
 lange paden (`core.longpaths`), namen die alleen in hoofdletters verschillen, apparaatnamen (`con`,
 `aux`), regeleinden zonder `.gitattributes`, grote binaire bestanden zonder LFS (39).
+
+Klaar (19 nov. 2026). **Repository health…** in het repositorymenu en de command palette, met per
+controle een uitkomst (OK, Note of Fix), uitleg in gewone taal en de paden (hoogstens 200 per
+lijst, met het totaal). De controles gaan over de inhoud en lopen op elk platform; alleen de
+padlengte meet de app op Windows in de echte werkmap, en elders vanaf `C:\<naam>`.
+- `HealthService` (`internal/services/health.go`) met `Check`, `EnableLongPaths` en
+  `WriteGitattributes`; in `internal/git/health.go` één `git ls-files -z --stage --eol` en één
+  `git cat-file --batch-check` voor de groottes (`ls-files --format` met `%(objectsize)` kan pas
+  sinds git 2.42).
+- **Te lange paden**: bestanden boven 259 en mappen boven 247 tekens (UTF-16, zoals Windows
+  telt). **Turn on long paths** zet `core.longpaths` in de config van de repository, nooit
+  globaal, en alleen op Windows.
+- **Hoofdletters**: bestanden en mappen, ook `Docs/a` naast `docs/a`, en een bestand naast een
+  map; alleen melden.
+- **Gereserveerde namen**: apparaatnamen (ook `aux.txt`, `COM¹`, `conin$`), namen op een punt of
+  spatie, en `<>:"\|?*` en stuurtekens, zoals Git for Windows ze weigert; alleen melden.
+- **Regeleinden**: tekstbestanden zonder regel, bestanden met CRLF of gemengd in de index, en
+  `core.autocrlf` met de scope. Een voorstel voor `.gitattributes` (`* text=auto` vooraan, de
+  bestaande regels erna, `*.sh`/`*.bat`/`*.cmd` alleen als ze voorkomen) dat de gebruiker eerst
+  ziet; de app schrijft het, commit niet, en weigert als het bestand intussen veranderde
+  (`health_stale`).
+- **Grote bestanden** boven 10 MB in de index, met grootte en of ze binair zijn; alleen melden.
+- Go-tests per controle (lastige namen via `update-index --add --cacheinfo`, ook op git 2.43 in
+  Linux) en Vitest-specs voor het rapport en de oplossingen. Zie *Repository health* in
+  `ONTWIKKELEN.md`.
+
+Nog open: namen die alleen in Unicode-normalisatie verschillen (NFC en NFD, botsen op macOS); een
+knop voor `git add --renormalize .` na het schrijven van `.gitattributes`; Ongedaan maken voor
+`core.longpaths` en `.gitattributes`; de controle vanzelf bij openen, met een melding; LFS zelf
+(39).
 
 ## Geschiedenis die vragen beantwoordt
 

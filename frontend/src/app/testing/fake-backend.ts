@@ -54,6 +54,7 @@ import {
   WorktreeList,
 } from '../core/wails/backend';
 import { noBisect } from './bisect-fixture';
+import { healthReport } from './fake-health';
 import { rebaseCommit, rebasePlan } from './rebase-fixture';
 
 /** Methodes van Backend die een gewone vi.fn() zijn. */
@@ -799,6 +800,9 @@ export function createFakeBackend(): FakeBackend {
     ciStatuses: vi.fn<Backend['ciStatuses']>().mockResolvedValue({}),
     blame: vi.fn<Backend['blame']>((_root, path, rev) => Promise.resolve({ path, rev, lines: [], commits: [] })),
     reflog: vi.fn<Backend['reflog']>().mockResolvedValue({ entries: [], limited: false }),
+    checkHealth: vi.fn<Backend['checkHealth']>(() => Promise.resolve(healthReport())),
+    enableLongPaths: vi.fn<Backend['enableLongPaths']>().mockResolvedValue(undefined),
+    writeGitattributes: vi.fn<Backend['writeGitattributes']>().mockResolvedValue(undefined),
     snapshots: vi.fn<Backend['snapshots']>().mockResolvedValue([]),
     takeSnapshot: vi.fn<Backend['takeSnapshot']>().mockResolvedValue(true),
     restoreSnapshot: vi.fn<Backend['restoreSnapshot']>().mockResolvedValue([]),
