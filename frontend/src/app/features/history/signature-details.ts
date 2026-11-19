@@ -5,14 +5,14 @@ import { SignatureStore } from '../../core/state/signature-store';
 import { Signature, SignatureReason, SignatureState } from '../../core/wails/backend';
 import { SignatureMark, signatureLabel } from './signature-mark';
 
-/** Waarom een handtekening niet geverifieerd is, of wat er mis mee is. */
-function explanation(signature: Signature): string {
+/** Waarom een handtekening niet geverifieerd is, of wat er mis mee is. `noun` is wat ondertekend is: een commit of een tag. */
+export function explanation(signature: Signature, noun = 'commit'): string {
 
   const ssh = signature.format === 'ssh';
 
   switch (signature.state) {
     case SignatureState.SignatureBad:
-      return 'The signature does not match this commit: the commit changed after it was signed, or the signature is not from this key.';
+      return `The signature does not match this ${noun}: the ${noun} changed after it was signed, or the signature is not from this key.`;
     case SignatureState.SignatureExpired:
       return 'The signature or the key it was made with has expired.';
     case SignatureState.SignatureRevoked:

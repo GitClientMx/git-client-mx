@@ -4,9 +4,12 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
+	"time"
 )
 
 // Ondertekende tags: de handtekening staat in het tag-object, achter het bericht. for-each-ref
@@ -215,3 +218,61 @@ func (r *Runner) SignTag(ctx context.Context, root, name, message string) (befor
 
 	return before, after, nil
 }
+
+// TagDetail is wat de tag zelf zegt: bericht en tagger. Een lichte tag heeft geen van beide.
+type TagDetail struct {
+	Name string
+	// Commit is de commit waar de tag naar wijst, ook bij een geannoteerde tag.
+	Commit    string
+	Annotated bool
+	// Signed is het soort handtekening, of leeg zonder (niet gecontroleerd, zie VerifyTag).
+	Signed SignatureFormat
+	// Message is het volledige bericht, zonder de handtekening.
+	Message     string
+	TaggerName  string
+	TaggerEmail string
+	TaggerTime  time.Time
+}
+
+// tagDetailFormat: velden gescheiden door NUL; het bericht staat voorlaatst en de handtekening laatst.
+const tagDetailFormat = "%(refname)%00%(objectname)%00%(*objectname)%00%(objecttype)%00%(taggername)%00%(taggeremail)%00%(taggerdate:unix)%00%(contents:subject)%00%(contents:body)%00%(contents:signature)%1e"
+
+// TagDetails geeft de details van tag name, of ErrTagNotFound als hij er niet is.
+func (r *Runner) TagDetails(ctx context.Context, root, name string) (TagDetail, error) {
+	out, err := r.Read(ctx, root, "for-each-ref", "--format="+tagDetailFormat, "refs/tags/"+name)
+	if err != nil {
+		return TagDetail{}, err
+	}
+
+	for _, record := range records(out) {
+		fields := strings.Split(record, "\x00")
+		if len(fields) != 10 {
+			return TagDetail{}, fmt.Errorf("git for-each-ref: unexpected record %q", record)
+		}
+		if fields[0] != "refs/tags/"+name {
+			continue
+		}
+
+		detail := TagDetail{Name: name, Commit: fields[1], Annotated: fields[3] == "tag", TaggerName: fields[4]}
+		if fields[2] != "" {
+			detail.Commit = fields[2]
+		}
+		detail.TaggerEmail = strings.Trim(fields[5], "<>")
+		if seconds, err := strconv.ParseInt(fields[6], 10, 64); err == nil && fields[6] != "" {
+			detail.TaggerTime = time.Unix(seconds, 0).UTC()
+		}
+		if detail.Annotated {
+			detail.Message = strings.TrimSpace(strings.TrimSpace(fields[7]) + "\n\n" + strings.TrimSpace(fields[8]))
+		}
+		if armored := strings.TrimSpace(fields[9]); armored != "" {
+			detail.Signed = armoredFormat(armored)
+		}
+
+		return detail, nil
+	}
+
+	return TagDetail{}, ErrTagNotFound
+}
+
+// ErrTagNotFound betekent dat de tag er niet is.
+var ErrTagNotFound = errors.New("git: tag not found")

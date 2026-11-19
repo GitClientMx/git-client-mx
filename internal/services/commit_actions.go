@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"git-client-mx/internal/git"
 )
@@ -270,4 +271,48 @@ func (s *BranchService) CreateTag(ctx context.Context, root string, req TagReque
 	s.workspace.record(ctx, root, undoRecord{Kind: UndoCreateTag, Title: "Created tag \"" + name + "\"", Name: name, Hash: hash})
 
 	return nil
+}
+
+// TagDetails is de detailweergave van een tag. De handtekening en de uitslag van de controle
+// komen van SigningService.TagSignatures (op dezelfde naam).
+type TagDetails struct {
+	Name string `json:"name"`
+	// Commit is de volledige hash van de commit waar de tag naar wijst; Subject het onderwerp daarvan.
+	Commit  string `json:"commit"`
+	Subject string `json:"subject"`
+	// Annotated: een tag met bericht; een lichte tag heeft geen bericht en geen tagger.
+	Annotated bool `json:"annotated"`
+	// Signed is het soort handtekening ("ssh", "openpgp" of "x509"), of leeg zonder.
+	Signed      string `json:"signed"`
+	Message     string `json:"message"`
+	TaggerName  string `json:"taggerName"`
+	TaggerEmail string `json:"taggerEmail"`
+	// TaggerTime is het nulmoment (0001-01-01) bij een lichte tag.
+	TaggerTime time.Time `json:"taggerTime"`
+}
+
+// TagDetails geeft wat er over tag name te zien is: de commit, het bericht en wie de tag maakte.
+func (s *BranchService) TagDetails(ctx context.Context, root, name string) (TagDetails, error) {
+	if err := s.workspace.require(root); err != nil {
+		return TagDetails{}, err
+	}
+
+	runner := s.workspace.git
+	detail, err := runner.TagDetails(ctx, root, name)
+	if errors.Is(err, git.ErrTagNotFound) {
+		return TagDetails{}, &Error{Code: CodeNotFound, Detail: name}
+	}
+	if err != nil {
+		return TagDetails{}, toError(err)
+	}
+
+	details := TagDetails{
+		Name: detail.Name, Commit: detail.Commit, Annotated: detail.Annotated, Signed: string(detail.Signed),
+		Message: detail.Message, TaggerName: detail.TaggerName, TaggerEmail: detail.TaggerEmail, TaggerTime: detail.TaggerTime,
+	}
+	if subject, err := runner.Read(ctx, root, "log", "-1", "--format=%s", detail.Commit, "--"); err == nil {
+		details.Subject = strings.TrimSpace(string(subject))
+	}
+
+	return details, nil
 }

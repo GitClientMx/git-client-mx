@@ -6385,6 +6385,83 @@ export class SyncProgress {
 }
 
 /**
+ * TagDetails is de detailweergave van een tag. De handtekening en de uitslag van de controle
+ * komen van SigningService.TagSignatures (op dezelfde naam).
+ */
+export class TagDetails {
+    "name": string;
+
+    /**
+     * Commit is de volledige hash van de commit waar de tag naar wijst; Subject het onderwerp daarvan.
+     */
+    "commit": string;
+    "subject": string;
+
+    /**
+     * Annotated: een tag met bericht; een lichte tag heeft geen bericht en geen tagger.
+     */
+    "annotated": boolean;
+
+    /**
+     * Signed is het soort handtekening ("ssh", "openpgp" of "x509"), of leeg zonder.
+     */
+    "signed": string;
+    "message": string;
+    "taggerName": string;
+    "taggerEmail": string;
+
+    /**
+     * TaggerTime is het nulmoment (0001-01-01) bij een lichte tag.
+     */
+    "taggerTime": Date;
+
+    /** Creates a new TagDetails instance. */
+    constructor($$source: Partial<TagDetails> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("commit" in $$source)) {
+            this["commit"] = "";
+        }
+        if (!("subject" in $$source)) {
+            this["subject"] = "";
+        }
+        if (!("annotated" in $$source)) {
+            this["annotated"] = false;
+        }
+        if (!("signed" in $$source)) {
+            this["signed"] = "";
+        }
+        if (!("message" in $$source)) {
+            this["message"] = "";
+        }
+        if (!("taggerName" in $$source)) {
+            this["taggerName"] = "";
+        }
+        if (!("taggerEmail" in $$source)) {
+            this["taggerEmail"] = "";
+        }
+        if (!("taggerTime" in $$source)) {
+            this["taggerTime"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TagDetails instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TagDetails {
+        const $$createField8_0 = $Create.DateFromTime;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("taggerTime" in $$parsedSource) {
+            $$parsedSource["taggerTime"] = $$createField8_0($$parsedSource["taggerTime"]);
+        }
+        return new TagDetails($$parsedSource as Partial<TagDetails>);
+    }
+}
+
+/**
  * TagInfo is een tag.
  */
 export class TagInfo {

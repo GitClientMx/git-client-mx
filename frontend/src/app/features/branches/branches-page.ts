@@ -16,6 +16,8 @@ import { Icon } from '../../shared/ui/icon';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { confirmMerge } from './merge-dialog';
 import { askRelease } from './release-dialog';
+import { showTagDetails } from './tag-details-dialog';
+import { askCreateTag } from '../history/create-tag-dialog';
 import { AskClaude } from '../assistant/ask-claude';
 import { openCompare } from '../compare/compare-link';
 import { StashRetry } from '../stash/stash-retry';
@@ -73,6 +75,9 @@ export class BranchesPage {
   protected readonly canIntegrate = computed(
     () => this.repositories.repository()?.head.unborn === false && this.operations.operation() === null && !this.operations.busy() && !this.store.busy(),
   );
+
+  /** Een tag kan alleen op een commit: niet in een lege repository. */
+  protected readonly canTag = computed(() => this.repositories.repository()?.head.unborn === false);
 
   constructor() {
 
@@ -146,6 +151,31 @@ export class BranchesPage {
     if (result !== null) {
       await this.store.create(result.value, from === undefined ? '' : startPoint(from), result.checked);
     }
+  }
+
+  /**
+   * Een tag op de punt van een lokale branch, of op HEAD zonder branch. Dezelfde dialoog en dezelfde
+   * store-methode als in Historie.
+   */
+  protected async createTag(from?: BranchInfo): Promise<void> {
+
+    const hash = from?.commit ?? this.repositories.repository()?.head.commit ?? '';
+
+    if (hash === '') {
+      return;
+    }
+
+    const answer = await askCreateTag(this.dialog, { commit: hash.slice(0, 7) });
+
+    if (answer !== null) {
+      await this.store.createTag({ name: answer.name, hash, message: answer.message, sign: answer.sign });
+    }
+  }
+
+  /** De details van een tag: bericht, tagger en handtekening. */
+  protected async details(tag: TagInfo): Promise<void> {
+
+    await showTagDetails(this.dialog, tag.name);
   }
 
   /**

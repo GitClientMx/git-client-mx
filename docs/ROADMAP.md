@@ -954,10 +954,14 @@ verandert, dan **Apply**; uitzetten op dezelfde manier. Zie *Ondertekende commit
 Nog open:
 - **Met 26**: de publieke sleutel als signing key bij de forge zetten (die toont commits dan als
   verified).
-- Een tag heeft geen detailweergave: wie ondertekende en met welke sleutel staat alleen in de
-  tooltip van het schild in Branches. *Create tag…* staat alleen in Historie. `tag.gpgsign` zet de
-  app bewust niet aan (zie ONTWIKKELEN.md).
+- `tag.gpgsign` zet de app bewust niet aan (zie ONTWIKKELEN.md).
 - GPG of X.509 instellen via de app; de app toont en controleert ze wel, maar stelt alleen SSH in.
+- Een tag heeft een detailweergave (19 nov. 2026): **Details…** in het menu van een tag in Branches toont
+  commit, volledig bericht, tagger met tijd en bij een ondertekende tag formaat, uitslag met reden,
+  ondertekenaar, sleutelvingerafdruk en of het een eigen sleutel is. `BranchService.TagDetails`
+  (`Runner.TagDetails`, één `for-each-ref`); de handtekening komt van `TagSignatures`. *Create tag…*
+  staat ook in Branches: **New tag** in de werkbalk (op HEAD) en **Create tag here…** in het menu van
+  een lokale branch (op de tip), met dezelfde dialoog en `BranchStore.createTag`.
 - Een bestaande tag achteraf ondertekenen kan sinds 19 nov. 2026 (**Sign tag…** in het menu van een
   ongetekende tag in Branches; `BranchService.SignTag`, `Runner.SignTag`). De ondertekende tag komt
   eerst onder een tijdelijke naam (`git-client-mx-signing-…`) en gaat pas na controle met

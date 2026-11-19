@@ -98,7 +98,9 @@ without it **Apply** stays disabled.
 A release is usually marked with a **tag**, and a signed tag tells people that the release really
 comes from you. The same key and the same settings are used.
 
-1. In **History**, right-click the commit you want to tag and choose **Create tag here…**.
+1. In **History**, right-click the commit you want to tag and choose **Create tag here…**. In **Branches** you can
+   do the same from the toolbar (**New tag**, on the commit you are on) or from a local branch's menu
+   (**Create tag here…**, on the tip of that branch).
 2. Give it a **Name**, for example `v1.2.0`.
 3. Add a **Message** if you want. That makes the tag *annotated*: it keeps who made it and when.
 4. If a signing key is set up, tick **Sign the tag**. With an SSH key the box says **Sign with your
@@ -135,6 +137,14 @@ tag back. If signing fails, the tag is left exactly as it was.
 Open **Branches** (`Ctrl+3`). A signed tag has a shield next to its name, with the same colours and
 words as a signed commit (see the table above). While the app is still asking git to check it, the
 shield is grey and says *Signed, not checked yet*.
+
+### Open the details of a tag
+
+Right-click a tag in **Branches** and choose **Details…**. The dialog shows the commit (short hash and
+subject), who made the tag and when, and the full message of an annotated tag. A light tag has no message and
+no tagger, and says so. For a signed tag it also shows the signature: the format (SSH, OpenPGP or X.509), the
+result of the check and why, who signed, the key fingerprint, and whether it is one of your own keys from
+`~/.ssh`.
 
 ### When signing a tag fails
 

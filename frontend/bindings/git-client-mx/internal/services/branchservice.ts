@@ -103,5 +103,15 @@ export function Switch(root: string, name: string): $CancellablePromise<void> {
     return $Call.ByID(289861553, root, name);
 }
 
+/**
+ * TagDetails geeft wat er over tag name te zien is: de commit, het bericht en wie de tag maakte.
+ */
+export function TagDetails(root: string, name: string): $CancellablePromise<$models.TagDetails> {
+    return $Call.ByID(898644899, root, name).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
 // Private type creation functions
 const $$createType0 = $models.BranchList.createFrom;
+const $$createType1 = $models.TagDetails.createFrom;
