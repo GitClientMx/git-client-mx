@@ -80,7 +80,7 @@ func TestCloneFromABareRepository(t *testing.T) {
 	c := newCloneEnv(t)
 	ctx := context.Background()
 
-	dest, err := c.clones.Clone(ctx, fileURL(c.bare), c.parent, "kloon")
+	dest, err := c.clones.Clone(ctx, fileURL(c.bare), c.parent, "kloon", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestCloneFromABareRepository(t *testing.T) {
 	if err := os.Mkdir(empty, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.clones.Clone(ctx, c.bare, c.parent, "leeg"); err != nil {
+	if _, err := c.clones.Clone(ctx, c.bare, c.parent, "leeg", false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(empty, "a.txt")); err != nil {
@@ -142,7 +142,7 @@ func TestCloneRefusesAnExistingFolderThatIsNotEmpty(t *testing.T) {
 	}
 
 	for _, name := range []string{"bezet", "bestand"} {
-		_, err := c.clones.Clone(ctx, c.bare, c.parent, name)
+		_, err := c.clones.Clone(ctx, c.bare, c.parent, name, false)
 		assertCode(t, err, CodeDestinationExists)
 	}
 
@@ -160,7 +160,7 @@ func TestFailedCloneLeavesNothingBehind(t *testing.T) {
 	ctx := context.Background()
 	missing := filepath.Join(filepath.Dir(c.bare), "weg.git")
 
-	_, err := c.clones.Clone(ctx, missing, c.parent, "kloon")
+	_, err := c.clones.Clone(ctx, missing, c.parent, "kloon", false)
 	assertCode(t, err, CodeRemoteNotFound)
 	assertEntries(t, filepath.Join(c.parent, "kloon"), nil)
 
@@ -169,7 +169,7 @@ func TestFailedCloneLeavesNothingBehind(t *testing.T) {
 	if err := os.Mkdir(empty, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	_, err = c.clones.Clone(ctx, fileURL(missing), c.parent, "leeg")
+	_, err = c.clones.Clone(ctx, fileURL(missing), c.parent, "leeg", false)
 	assertCode(t, err, CodeRemoteNotFound)
 	assertEntries(t, empty, []string{})
 }
@@ -202,7 +202,7 @@ func TestCancelledCloneLeavesNothingBehind(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		clones := NewCloneService(git.NewRunner(), &cancelNotifier{cancel: cancel})
 
-		_, err := clones.Clone(ctx, fileURL(c.bare), c.parent, name)
+		_, err := clones.Clone(ctx, fileURL(c.bare), c.parent, name, false)
 		cancel()
 		assertCode(t, err, CodeCancelled)
 
@@ -221,14 +221,14 @@ func TestCloneRejectsInvalidInput(t *testing.T) {
 	ctx := context.Background()
 
 	for _, url := range []string{"", "  ", "--upload-pack=touch x", "https://example.invalid/a\nb"} {
-		_, err := c.clones.Clone(ctx, url, c.parent, "kloon")
+		_, err := c.clones.Clone(ctx, url, c.parent, "kloon", false)
 		assertCode(t, err, CodeInvalidArgument)
 	}
 	for _, parent := range []string{"", "relatief", filepath.Join("a", "b")} {
-		_, err := c.clones.Clone(ctx, c.bare, parent, "kloon")
+		_, err := c.clones.Clone(ctx, c.bare, parent, "kloon", false)
 		assertCode(t, err, CodeInvalidArgument)
 	}
-	_, err := c.clones.Clone(ctx, c.bare, filepath.Join(c.parent, "bestaat-niet"), "kloon")
+	_, err := c.clones.Clone(ctx, c.bare, filepath.Join(c.parent, "bestaat-niet"), "kloon", false)
 	assertCode(t, err, CodeNotFound)
 
 	names := []string{"", ".", "..", "a/b", `a\b`, "a:b", "naam.", "naam ", " naam", "a\tb", "a*b"}
@@ -236,7 +236,7 @@ func TestCloneRejectsInvalidInput(t *testing.T) {
 		names = append(names, "NUL", "con")
 	}
 	for _, name := range names {
-		_, err := c.clones.Clone(ctx, c.bare, c.parent, name)
+		_, err := c.clones.Clone(ctx, c.bare, c.parent, name, false)
 		assertCode(t, err, CodeInvalidFolderName)
 		_, err = c.clones.Init(ctx, c.parent, name, "main")
 		assertCode(t, err, CodeInvalidFolderName)

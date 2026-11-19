@@ -26,6 +26,8 @@ const (
 	SyncPush  SyncOperation = "push"
 	// SyncClone is een clone van CloneService; Root is dan de nieuwe map.
 	SyncClone SyncOperation = "clone"
+	// SyncSubmodules is het ophalen en bijwerken van submodules (SubmoduleService.Update).
+	SyncSubmodules SyncOperation = "submodules"
 )
 
 // SyncProgress is één voortgangsmelding.

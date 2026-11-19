@@ -51,12 +51,13 @@ func NewCloneService(runner *git.Runner, notifier Notifier) *CloneService {
 // Clone kloont url naar de nieuwe map name in parent en geeft het pad van die map. url mag elk
 // adres zijn dat git kent: HTTPS, ssh://, git@host:pad of een lokaal pad. De voortgang komt als
 // SyncProgress met operatie clone en de nieuwe map als Root; annuleren (via de context) stopt git.
-// Aanmelden gaat zoals bij fetch, via de credential helpers en askpass.
+// Aanmelden gaat zoals bij fetch, via de credential helpers en askpass. Met submodules haalt git
+// ook de submodules op (--recurse-submodules), nooit met ext:: (zie git.Runner.Clone).
 //
 // Bestaat de map al en is hij niet leeg, dan is de fout destination_exists. Mislukt de clone of
 // wordt hij afgebroken, dan haalt de app weg wat hij maakte: de map, of (als die er leeg al was)
 // wat erin kwam.
-func (s *CloneService) Clone(ctx context.Context, url, parent, name string) (string, error) {
+func (s *CloneService) Clone(ctx context.Context, url, parent, name string, submodules bool) (string, error) {
 	url = strings.TrimSpace(url)
 	if err := validCloneURL(url); err != nil {
 		return "", err
@@ -77,7 +78,7 @@ func (s *CloneService) Clone(ctx context.Context, url, parent, name string) (str
 		return "", err
 	}
 
-	if err := s.git.Clone(ctx, url, dest, s.progress(dest)); err != nil {
+	if err := s.git.Clone(ctx, url, dest, submodules, s.progress(dest)); err != nil {
 		return "", withCleanup(toError(err), dest, func() error { return removeAttempt(dest, created) })
 	}
 

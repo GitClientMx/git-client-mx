@@ -1,6 +1,6 @@
 import { ReservedProblem } from '../../core/wails/backend';
 import { healthReport } from '../../testing/fake-health';
-import { HealthCheckId, HealthSection, autoCrlfText, formatSize, healthSections, isHealthy } from './health-report';
+import { HealthCheckId, HealthSection, autoCrlfText, healthSections, isHealthy } from './health-report';
 
 function section(sections: HealthSection[], id: HealthCheckId): HealthSection {
 
@@ -17,7 +17,7 @@ describe('healthSections', () => {
   it('meldt een gezonde repository als in orde, met alle vijf controles', () => {
     const sections = healthSections(healthReport());
 
-    expect(sections.map((s) => s.id)).toEqual(['longPaths', 'caseCollisions', 'reservedNames', 'lineEndings', 'largeFiles']);
+    expect(sections.map((s) => s.id)).toEqual(['longPaths', 'caseCollisions', 'reservedNames', 'lineEndings', 'largeFiles', 'lfs']);
     expect(sections.every((s) => s.tone === 'ok' && s.explanation === '')).toBe(true);
     expect(isHealthy(sections)).toBe(true);
   });
@@ -120,17 +120,25 @@ describe('healthSections', () => {
     ]);
     expect(large.more).toBe(1);
     expect(large.explanation).toContain('Git LFS');
+    expect(large.explanation).toContain('git lfs track');
   });
-});
 
-describe('formatSize', () => {
-  it('kiest een eenheid die mensen lezen', () => {
-    expect(formatSize(1)).toBe('1 byte');
-    expect(formatSize(512)).toBe('512 bytes');
-    expect(formatSize(1536)).toBe('1.5 KB');
-    expect(formatSize(10 * 1024 * 1024)).toBe('10 MB');
-    expect(formatSize(150.4 * 1024 * 1024)).toBe('150 MB');
-    expect(formatSize(1.26 * 1024 * 1024 * 1024)).toBe('1.3 GB');
+  it('zegt bij grote bestanden eerst git-lfs te installeren als het ontbreekt', () => {
+    const files = [{ path: 'video.bin', size: 52 * 1024 * 1024, binary: true }];
+    const large = section(healthSections(healthReport({ largeFiles: { files, count: 1 }, lfs: { installed: false, version: '' } })), 'largeFiles');
+
+    expect(large.explanation).toContain('Git LFS is not installed');
+    expect(large.explanation).not.toContain('git lfs track');
+  });
+
+  it('meldt LFS zonder git-lfs als iets om op te lossen', () => {
+    expect(section(healthSections(healthReport()), 'lfs')).toMatchObject({ tone: 'ok', summary: 'This repository does not use Git LFS.' });
+    expect(section(healthSections(healthReport({ lfs: { used: true } })), 'lfs').summary).toContain('git-lfs/3.7.1 is installed');
+
+    const missing = section(healthSections(healthReport({ lfs: { used: true, installed: false, version: '' } })), 'lfs');
+
+    expect(missing.tone).toBe('warning');
+    expect(missing.explanation).toContain('git lfs pull');
   });
 });
 

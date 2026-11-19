@@ -17,14 +17,15 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
  * Clone kloont url naar de nieuwe map name in parent en geeft het pad van die map. url mag elk
  * adres zijn dat git kent: HTTPS, ssh://, git@host:pad of een lokaal pad. De voortgang komt als
  * SyncProgress met operatie clone en de nieuwe map als Root; annuleren (via de context) stopt git.
- * Aanmelden gaat zoals bij fetch, via de credential helpers en askpass.
+ * Aanmelden gaat zoals bij fetch, via de credential helpers en askpass. Met submodules haalt git
+ * ook de submodules op (--recurse-submodules), nooit met ext:: (zie git.Runner.Clone).
  * 
  * Bestaat de map al en is hij niet leeg, dan is de fout destination_exists. Mislukt de clone of
  * wordt hij afgebroken, dan haalt de app weg wat hij maakte: de map, of (als die er leeg al was)
  * wat erin kwam.
  */
-export function Clone(url: string, parent: string, name: string): $CancellablePromise<string> {
-    return $Call.ByID(1516185561, url, parent, name);
+export function Clone(url: string, parent: string, name: string, submodules: boolean): $CancellablePromise<string> {
+    return $Call.ByID(1516185561, url, parent, name, submodules);
 }
 
 /**

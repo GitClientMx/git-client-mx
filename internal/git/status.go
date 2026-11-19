@@ -50,6 +50,12 @@ type FileStatus struct {
 	Unstaged  ChangeKind
 	Conflict  ConflictKind
 	Submodule bool
+	// Bij een submodule (<sub> is S<c><m><u>): SubmoduleCommit als hij op een andere commit staat
+	// dan de index vastlegt, SubmoduleModified bij eigen wijzigingen in gevolgde bestanden, en
+	// SubmoduleUntracked bij nieuwe bestanden erin.
+	SubmoduleCommit    bool
+	SubmoduleModified  bool
+	SubmoduleUntracked bool
 }
 
 // Status is de uitvoer van `git status`.
@@ -163,13 +169,20 @@ func parseBranchHeader(status *Status, record string) error {
 }
 
 func changed(xy, sub, path, origPath string) FileStatus {
-	return FileStatus{
+	file := FileStatus{
 		Path:      path,
 		OrigPath:  origPath,
 		Staged:    changeKind(xy[0]),
 		Unstaged:  changeKind(xy[1]),
 		Submodule: strings.HasPrefix(sub, "S"),
 	}
+	if file.Submodule && len(sub) == 4 {
+		file.SubmoduleCommit = sub[1] == 'C'
+		file.SubmoduleModified = sub[2] == 'M'
+		file.SubmoduleUntracked = sub[3] == 'U'
+	}
+
+	return file
 }
 
 func changeKind(c byte) ChangeKind {

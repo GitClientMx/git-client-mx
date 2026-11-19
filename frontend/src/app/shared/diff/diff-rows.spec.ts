@@ -89,6 +89,8 @@ const DIFF: FileDiff = {
   tooLarge: false,
   oldMode: '',
   newMode: '',
+  submodule: null,
+  lfs: null,
   hunks: [
     {
       header: '@@ -1,4 +1,4 @@',

@@ -25,7 +25,8 @@ describe('HealthDialog', () => {
 
     const closed = checkHealth(TestBed.inject(Dialog), { root: ROOT, name: 'repo' });
 
-    await vi.waitFor(() => expect(dialog()?.querySelector('.health__checks, [role="alert"]')).not.toBeNull());
+    // De dialoog laadt pas bij het openen (een dynamische import): wacht tot hij er echt staat.
+    await vi.waitFor(() => expect(dialog()?.querySelector('.health__checks, [role="alert"]') ?? null).not.toBeNull());
     await settle();
 
     return { closed };
@@ -70,8 +71,8 @@ describe('HealthDialog', () => {
 
     expect(backend.checkHealth).toHaveBeenCalledWith(ROOT);
     expect(text()).toContain('Everything looks fine. Checked 12 files.');
-    expect(dialog()?.querySelectorAll('.check')).toHaveLength(5);
-    expect(dialog()?.querySelectorAll('.check__badge--ok')).toHaveLength(5);
+    expect(dialog()?.querySelectorAll('.check')).toHaveLength(6);
+    expect(dialog()?.querySelectorAll('.check__badge--ok')).toHaveLength(6);
     // Wat in orde is, heeft geen lijst en geen knoppen.
     expect(dialog()?.querySelector('.check__items')).toBeNull();
     expect(button('Turn on long paths')).toBeUndefined();

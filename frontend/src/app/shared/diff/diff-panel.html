@@ -45,7 +45,12 @@
         }
       </div>
     } @else if (diff(); as diff) {
-      @if (diff.binary && images(); as pair) {
+      @if (diff.submodule !== null || (diff.lfs !== null && !pointerText())) {
+        <!-- Zeldzaam: de weergave van een submodule of LFS-object laadt pas als hij nodig is. -->
+        @defer {
+          <app-diff-summary [diff]="diff" (showPointer)="pointerText.set(true)" />
+        }
+      } @else if (diff.binary && images(); as pair) {
         <app-image-diff [pair]="pair" />
       } @else if (diff.binary) {
         <p class="panel__message">Binary file; there is no text diff to show.</p>

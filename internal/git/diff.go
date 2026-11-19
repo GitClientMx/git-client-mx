@@ -56,6 +56,20 @@ type FileDiff struct {
 	OldMode  string
 	NewMode  string
 	Hunks    []Hunk
+	// Submodule is gezet bij een submodule (modus 160000): de commit ervoor en erna, uit de
+	// regels "Subproject commit <hash>".
+	Submodule *SubmoduleChange
+	// LFS is gezet als elke kant die er is een Git LFS-pointer is (zie ParseLFSPointer).
+	LFS *LFSChange
+}
+
+// diffHeader is wat ParseDiff uit de kop van een diff onthoudt om een submodule te herkennen.
+type diffHeader struct {
+	// gitlink: git noemde modus 160000 (een submodule) in de kop.
+	gitlink bool
+	// hasIndex: er stond een regel "index …" in de kop; bij een gewoon bestand met een
+	// inhoudelijke wijziging staat die er altijd.
+	hasIndex bool
 }
 
 // diffArgs maakt de uitvoer onafhankelijk van de configuratie van de gebruiker: geen kleur, geen
@@ -142,8 +156,10 @@ func (r *Runner) diffOne(ctx context.Context, root string, args []string, exitOn
 func ParseDiff(out []byte) ([]FileDiff, error) {
 	var (
 		diffs []FileDiff
-		file  *FileDiff
-		hunk  *Hunk
+		// headers hoort bij diffs, op dezelfde plek.
+		headers []diffHeader
+		file    *FileDiff
+		hunk    *Hunk
 		// Hoeveel regels de huidige hunk nog heeft aan oude en nieuwe kant. Zolang dat er meer
 		// dan 0 zijn, hoort een regel bij de hunk, ook als hij met "+++" of "diff" begint.
 		oldLeft, newLeft int
@@ -186,6 +202,7 @@ func ParseDiff(out []byte) ([]FileDiff, error) {
 		switch {
 		case strings.HasPrefix(line, "diff --git "):
 			diffs = append(diffs, FileDiff{})
+			headers = append(headers, diffHeader{})
 			file = &diffs[len(diffs)-1]
 			hunk = nil
 		case file == nil:
@@ -224,11 +241,25 @@ func ParseDiff(out []byte) ([]FileDiff, error) {
 			file.OldMode = strings.TrimPrefix(line, "deleted file mode ")
 		case strings.HasPrefix(line, "Binary files ") || line == "GIT binary patch":
 			file.Binary = true
+		case strings.HasPrefix(line, "index "):
+			headers[len(headers)-1] = diffHeader{hasIndex: true, gitlink: strings.HasSuffix(line, " "+gitlinkMode)}
 		}
+	}
+
+	for i := range diffs {
+		// Een nieuwe of verwijderde submodule heeft geen regel "index … 160000", maar een modus.
+		if diffs[i].OldMode == gitlinkMode || diffs[i].NewMode == gitlinkMode {
+			headers[i].gitlink = true
+		}
+		diffs[i].Submodule = submoduleChangeOf(diffs[i], headers[i])
+		diffs[i].LFS = lfsChangeOf(diffs[i])
 	}
 
 	return diffs, nil
 }
+
+// gitlinkMode is de modus van een submodule in de index en in een tree.
+const gitlinkMode = "160000"
 
 func hunkLine(line string) (LineKind, string, error) {
 	if line == "" {

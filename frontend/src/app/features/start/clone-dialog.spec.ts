@@ -98,7 +98,7 @@ describe('CloneDialog', () => {
 
     await submit();
 
-    expect(backend.cloneRepository).toHaveBeenCalledWith('git@codeberg.org:owner/repo.git', 'C:\\code', 'repo');
+    expect(backend.cloneRepository).toHaveBeenCalledWith('git@codeberg.org:owner/repo.git', 'C:\\code', 'repo', true);
     await expect(opened).resolves.toBe(true);
     expect(backend.openRepository).toHaveBeenCalledWith('C:\\code\\repo');
     expect(TestBed.inject(RepositoryStore).repository()?.root).toBe('C:\\code\\repo');
@@ -120,7 +120,25 @@ describe('CloneDialog', () => {
 
     await submit();
 
-    expect(backend.cloneRepository).toHaveBeenCalledWith('https://example.invalid/owner/ander.git', 'D:\\klonen', 'eigen-naam');
+    expect(backend.cloneRepository).toHaveBeenCalledWith('https://example.invalid/owner/ander.git', 'D:\\klonen', 'eigen-naam', true);
+  });
+
+  it('haalt de submodules mee, tenzij de gebruiker dat uitzet', async () => {
+    rememberLocation('C:\\code');
+
+    await open();
+    await type(0, 'https://example.invalid/owner/repo.git');
+
+    const submodules = inputs()[3];
+
+    expect(submodules.type).toBe('checkbox');
+    expect(submodules.checked).toBe(true);
+    expect(text()).toContain('Include submodules');
+
+    submodules.click();
+    await submit();
+
+    expect(backend.cloneRepository).toHaveBeenCalledWith('https://example.invalid/owner/repo.git', 'C:\\code', 'repo', false);
   });
 
   it('kloont niet zonder map, of met een ongeldige naam of adres', async () => {

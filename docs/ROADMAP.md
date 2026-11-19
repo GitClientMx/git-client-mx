@@ -44,7 +44,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 36 | Bisect met knoppen | Klaar (19 nov. 2026) |
 | 37 | Ondertekende commits | Klaar (19 nov. 2026); de signing key bij de forge zetten komt met 26 |
 | 38 | macOS en Linux als volwaardige platforms | Idee (18 nov. 2026); een eigen project |
-| 39 | Submodules en LFS | Idee (18 nov. 2026) |
+| 39 | Submodules en LFS | Klaar (19 nov. 2026); LFS-locks en LFS-objecten ophalen later |
 
 ## Sluit aan op waar je vastloopt
 
@@ -552,7 +552,8 @@ Klaar (19 nov. 2026):
   repository als bron (voortgang, afbreken ruimt op, init met branch, weigeren van een niet-lege
   map) en Vitest-specs voor beide dialogen.
 
-Nog open: de lijst van je repositories bij een forge (26), en submodules meeklonen (39).
+Nog open: de lijst van je repositories bij een forge (26). Submodules meeklonen kan sinds 39
+(**Include submodules**).
 
 ### 28. Twee refs vergelijken
 
@@ -674,8 +675,9 @@ padlengte meet de app op Windows in de echte werkmap, en elders vanaf `C:\<naam>
 
 Nog open: namen die alleen in Unicode-normalisatie verschillen (NFC en NFD, botsen op macOS); een
 knop voor `git add --renormalize .` na het schrijven van `.gitattributes`; Ongedaan maken voor
-`core.longpaths` en `.gitattributes`; de controle vanzelf bij openen, met een melding; LFS zelf
-(39).
+`core.longpaths` en `.gitattributes`; de controle vanzelf bij openen, met een melding. Sinds 39
+verwijzen grote bestanden naar `git lfs track` (of eerst installeren), en is er een controle Git
+LFS.
 
 ## Geschiedenis die vragen beantwoordt
 
@@ -885,3 +887,41 @@ De status kent nu alleen een vlag `Submodule` (`internal/git/status.go`). Submod
 commit en of ze achterlopen, bijwerken en initialiseren, en openen als eigen tab. LFS: een
 pointer-bestand in de diff tonen als "LFS-object" met de grootte, in plaats van de tekst van de
 pointer; controleren of `git lfs` er is. Locks later.
+
+Klaar (19 nov. 2026):
+- **Submodules in Changes:** een groep **Submodules** onder de gewijzigde bestanden, alleen als de
+  repository submodules heeft: per submodule de toestand (niet geïnitialiseerd, up to date, andere
+  commit, met eigen wijzigingen, conflict, niet in de index), de commit die er staat tegenover de
+  vastgelegde, en **Initialize**, **Update** en **Open** (als eigen tab); **Update all** voor alles.
+  Gekozen voor Changes in plaats van een eigen tab: daar verschijnt een gewijzigde submodule al, en
+  daar beslis je bijwerken of committen. Alleen het eerste niveau, met een aanwijzing bij geneste
+  submodules. Backend: `SubmoduleService` (`internal/services/submodules.go`) en
+  `internal/git/submodule.go`, met hoogstens vier git-processen plus één per submodule op een
+  andere commit, en geen enkel zonder `.gitmodules`.
+- **Initialize en Update** = `git submodule update --init -- <paden>`, als synchronisatie met
+  voortgang, afbreken en aanmelden via askpass (operatie `submodules`). Elk adres gaat eerst door
+  `CheckSubmoduleURL`: `ext::` en andere transport-helpers, onbekende schema's en een host of adres
+  met `-` ervoor weigert de app (`unsafe_url`), en `-c protocol.ext.allow=never` blokkeert `ext`
+  ook in de git-processen die de submodule klonen, zelfs met `protocol.allow=always`.
+- **Een gewijzigde submodule** staat in de lijst met het label **submodule**; de diff toont de
+  commit ervoor en erna (en of hij eigen wijzigingen heeft) in plaats van `Subproject commit …`,
+  met **Update** en **Open as tab** erboven.
+- **Clone:** **Include submodules** (standaard aan) kloont met `--recurse-submodules`.
+- **LFS:** een pointer in een diff heet **LFS object**, met de grootte (en oud en nieuw), ook
+  zonder git-lfs en overal waar de app een diff toont; **Show pointer text** toont de tekst. Gebruikt
+  de repository LFS (`filter=lfs` in een `.gitattributes`) maar ontbreekt git-lfs (`git lfs
+  version`), dan staat in Changes een melding met uitleg en **Check again**. Repository health heeft
+  een controle Git LFS, en verwijst bij grote bestanden naar `git lfs track` of eerst installeren.
+- De dialoog van Repository health laadt nu pas bij het openen: de eerste bundel ging van ~994 naar
+  989 kB, met submodules en LFS erbij.
+- Go-tests met een lokale bare repository als bron van de submodule (alle toestanden, Initialize,
+  Update, een gewijzigde submodule in status en diff, clone met submodules, een gevaarlijke URL,
+  `ext::` met `protocol.allow=always`, en het herkennen van een LFS-pointer), ook op git 2.43 in
+  Linux, en Vitest-specs voor de lijst, de store, de acties, de LFS-weergave en de clone-keuze. Zie
+  *Submodules en LFS* in [ONTWIKKELEN.md](ONTWIKKELEN.md).
+
+Nog open: LFS-locks (`git lfs lock`), LFS-objecten ophalen of pushen vanuit de app (`git lfs
+pull`), en een afbeelding in LFS als afbeelding tonen. Geneste submodules beheren vanuit de
+bovenliggende repository (nu via **Open** als tab), `submodule sync` na een gewijzigde URL in
+`.gitmodules`, de commits tussen oud en nieuw bij een submodule op een andere commit, en een
+commando in de palette.

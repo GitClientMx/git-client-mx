@@ -23,11 +23,12 @@ export const MAX_RENDERED = 2000;
 
 /**
  * Het pad waarop historie en blame van een gewijzigd bestand te vinden zijn: bij een hernoeming het
- * oude pad. `null` voor een bestand dat er in HEAD nog niet was.
+ * oude pad. `null` voor een bestand dat er in HEAD nog niet was, en voor een submodule (die heeft
+ * geen regels om te blamen; Changes toont er Update en Open as tab).
  */
 export function historyPath(file: FileStatus): string | null {
 
-  if (file.unstaged === ChangeKind.ChangeUntracked || file.staged === ChangeKind.ChangeAdded) {
+  if (file.unstaged === ChangeKind.ChangeUntracked || file.staged === ChangeKind.ChangeAdded || file.submodule) {
     return null;
   }
 
@@ -156,6 +157,18 @@ export class FileList {
   protected dir(file: FileStatus): string {
 
     return splitPath(file.path).dir;
+  }
+
+  /** Wat er met een submodule aan de hand is, voor de tooltip bij "submodule". */
+  protected submoduleTitle(file: FileStatus): string {
+
+    const what = [
+      file.submoduleCommit ? 'on a different commit' : '',
+      file.submoduleModified ? 'changed files' : '',
+      file.submoduleUntracked ? 'new files' : '',
+    ].filter((part) => part !== '');
+
+    return what.length === 0 ? 'Submodule' : `Submodule: ${what.join(', ')}`;
   }
 
   protected badge(file: FileStatus): FileBadge {

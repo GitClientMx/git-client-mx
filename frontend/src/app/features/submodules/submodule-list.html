@@ -1,0 +1,64 @@
+<ul class="modules" aria-label="Submodules">
+  @for (module of modules(); track module.path) {
+    <li class="module" [attr.data-path]="module.path" [cdkContextMenuTriggerFor]="menu" [cdkContextMenuTriggerData]="{ $implicit: module }">
+      <span class="module__path" [title]="module.path + (module.url ? '\n' + module.url : '')">{{ module.path }}</span>
+      <span class="module__state" [class]="tone(module)">{{ stateText(module) }}</span>
+      <span class="module__actions">
+        @if (action(module); as action) {
+          <button
+            type="button"
+            class="button button--small"
+            [title]="module.unsafeUrl === '' ? action.title : 'The app does not fetch from this address'"
+            [disabled]="store.busy() || module.unsafeUrl !== ''"
+            (click)="update(module)"
+          >
+            {{ action.label }}
+          </button>
+        }
+        @if (canOpen(module)) {
+          <button type="button" class="button button--small" title="Open the submodule as a repository in its own tab" (click)="open(module)">
+            <app-icon name="repository" [size]="14" />
+            Open
+          </button>
+        }
+      </span>
+      <span class="module__detail">{{ detail(module) }}</span>
+      @if (module.unsafeUrl !== '') {
+        <span class="module__note module__note--danger" role="note">Not fetched: {{ module.unsafeUrl }}.</span>
+      }
+      @if (module.nested) {
+        <span class="module__note">Has submodules of its own; open it as a tab to see them.</span>
+      }
+    </li>
+  }
+</ul>
+
+<ng-template #menu let-module>
+  <div class="menu" cdkMenu>
+    @if (action(module); as action) {
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy() || module.unsafeUrl !== ''" (cdkMenuItemTriggered)="update(module)">
+        <app-icon name="pull" [size]="14" />
+        <span>{{ action.label }}</span>
+      </button>
+    }
+    @if (canOpen(module)) {
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="open(module)">
+        <app-icon name="repository" [size]="14" />
+        <span>Open as tab</span>
+      </button>
+    }
+    @if (action(module) || canOpen(module)) {
+      <div class="menu__separator" role="separator"></div>
+    }
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(module.path)">
+      <app-icon name="copy" [size]="14" />
+      <span>Copy path</span>
+    </button>
+    @if (module.url) {
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(module.url)">
+        <app-icon name="copy" [size]="14" />
+        <span>Copy address</span>
+      </button>
+    }
+  </div>
+</ng-template>

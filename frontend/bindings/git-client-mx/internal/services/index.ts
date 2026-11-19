@@ -16,6 +16,7 @@ import * as ForgeService from "./forgeservice.js";
 import * as HealthService from "./healthservice.js";
 import * as HistoryService from "./historyservice.js";
 import * as IdentityService from "./identityservice.js";
+import * as LFSService from "./lfsservice.js";
 import * as MergeQueue from "./mergequeue.js";
 import * as OperationService from "./operationservice.js";
 import * as RepositoryService from "./repositoryservice.js";
@@ -23,6 +24,7 @@ import * as SSHKeyService from "./sshkeyservice.js";
 import * as SigningService from "./signingservice.js";
 import * as SnapshotService from "./snapshotservice.js";
 import * as StashService from "./stashservice.js";
+import * as SubmoduleService from "./submoduleservice.js";
 import * as SyncService from "./syncservice.js";
 import * as SystemService from "./systemservice.js";
 import * as TerminalService from "./terminalservice.js";
@@ -45,6 +47,7 @@ export {
     HealthService,
     HistoryService,
     IdentityService,
+    LFSService,
     MergeQueue,
     OperationService,
     RepositoryService,
@@ -52,6 +55,7 @@ export {
     SigningService,
     SnapshotService,
     StashService,
+    SubmoduleService,
     SyncService,
     SystemService,
     TerminalService,
@@ -115,6 +119,9 @@ export {
     IdentityInfo,
     IdentityScope,
     ImagePair,
+    LFSDiff,
+    LFSObject,
+    LFSStatus,
     LargeFile,
     LargeFileCheck,
     LineCommit,
@@ -176,6 +183,9 @@ export {
     Stash,
     StashFile,
     Status,
+    Submodule,
+    SubmoduleDiff,
+    SubmoduleState,
     SyncOperation,
     SyncProgress,
     TagInfo,

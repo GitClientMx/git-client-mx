@@ -127,7 +127,9 @@ laatst geopende repository er.
   `--`, nooit een optie en nooit via een shell. De voortgang komt als `sync:progress` met operatie
   `clone`, zoals bij Fetch, en **Cancel clone** stopt git. Aanmelden gaat zoals bij fetch: de
   credential helper (de GCM met zijn eigen venster), anders de askpass-dialoog. Weigert een
-  HTTPS-host de login, dan vergeet **Sign in again** die login en kloont opnieuw.
+  HTTPS-host de login, dan vergeet **Sign in again** die login en kloont opnieuw. **Include
+  submodules** (standaard aan) voegt `--recurse-submodules` toe, met `-c protocol.ext.allow=never`
+  ervoor; zie *Submodules en LFS*.
 - **New repository**: `git init` met een eerste branch naar keuze; vooraf ingevuld is
   `init.defaultBranch` uit de config, of `main`. Een bestaande map mag, met de bestanden die erin
   staan (er wordt niets gecommit); een map die al een repository is niet (`already_repository`).
@@ -146,7 +148,9 @@ geen toegang; zo melden forges ook een privérepository).
 ## Repository health
 
 In het repositorymenu en in de command palette: **Repository health…** (`HealthService`, de
-Windows-dokter van roadmap 31). Eén controle van de paden in de index, met per bevinding uitleg in
+Windows-dokter van roadmap 31). De dialoog (`features/health/health-view.ts`) laadt pas bij het
+openen: `checkHealth` in `health-dialog.ts` doet een dynamische `import()`, want het menu en de
+palette zitten in de eerste bundel. Eén controle van de paden in de index, met per bevinding uitleg in
 gewone taal en, waar het kan, een oplossing. De controles gaan over de inhoud van de repository en
 lopen op elk platform: een Linux-gebruiker met `aux.txt` breekt het voor zijn Windows-collega's.
 Alleen de padlengte hangt af van waar de werkmap staat.
@@ -185,13 +189,79 @@ Alleen de padlengte hangt af van waar de werkmap staat.
   gebruiker.
 - **Grote bestanden:** blobs boven 10 MB in de index, de grootste eerst, met of git ze binair
   vindt. Een bestand in Git LFS staat als klein pointer-bestand in de index en valt erbuiten.
-  Alleen melden; LFS zelf is roadmap 39.
+  Alleen melden; de uitleg verwijst naar Git LFS: met git-lfs naar `git lfs track` en
+  `git lfs migrate import`, zonder eerst naar installeren.
+- **Git LFS:** of een `.gitattributes` `filter=lfs` zet en of `git lfs version` werkt (zie
+  *Submodules en LFS*). LFS zonder git-lfs is iets om op te lossen.
 - Elke lijst noemt hoogstens 200 paden (`MaxHealthPaths`), met het totaal erbij.
 
 In de tests komen lastige namen met `git update-index --add --cacheinfo` (na
 `git hash-object -w --stdin`) en `-c core.protectNTFS=false` in de index, zonder bestand op
 schijf; zo werkt het op Windows én Linux. Een pad dat met een letter en `:` begint, weigert Git for
 Windows altijd (een stationsletter); gebruik `x/a:b`.
+
+## Submodules en LFS
+
+Roadmap 39. Alles zonder dat git-lfs geïnstalleerd hoeft te zijn, en zonder geneste submodules:
+die zie je als je een submodule als eigen tab opent.
+
+- **De lijst** (`SubmoduleService.List`, `git.Runner.Submodules`): de submodules uit `.gitmodules`
+  in de werkmap. Zonder `.gitmodules` draait er geen git. Anders `git config -f .gitmodules
+  --get-regexp` en `git config --get-regexp` (de URL na `submodule init` gaat voor), één
+  `git ls-files --stage` op de paden (de vastgelegde commit, modus 160000, en stages 1-3 voor een
+  conflict) en één `git status --porcelain=v2 --ignore-submodules=none` op de paden: de vlaggen
+  `S<c><m><u>` zeggen of hij op een andere commit staat, gewijzigde of nieuwe bestanden heeft. Alleen
+  bij `c` vraagt de app de HEAD van de submodule op (`rev-parse`). Uitgecheckt is: er staat een
+  `.git` in de map. Toestanden: `uninitialized`, `clean`, `different` (andere commit), `modified`
+  (eigen wijzigingen), `conflict`, `missing` (in `.gitmodules`, niet in de index). `nested` als de
+  submodule zelf een `.gitmodules` heeft. Een pad met `..`, `\` of `.git` erin telt niet mee (git
+  weigert het ook).
+- **Waar:** in Changes, als groep **Submodules** onder de gewijzigde bestanden, alleen als er
+  submodules zijn (de lijst laadt lazy, met `@defer`). Daar zie je ze naast de wijziging die een
+  submodule in de lijst geeft, en daar komt de vraag "bijwerken of committen?" op. Per submodule de
+  toestand, de commits, **Initialize** of **Update**, en **Open** (als tab, via
+  `RepositoryStore.open`); een rechtsklik ook pad en adres kopiëren. **Update all** werkt alle
+  submodules bij. `SubmoduleStore` ververst de lijst na elke status (bij `repo:changed` en focus).
+- **Initialize en Update** (`SubmoduleService.Update`): `git -c protocol.ext.allow=never submodule
+  update --init --progress -- <paden>`, als synchronisatie: de voortgang en **Cancel** in de
+  sync-balk (operatie `submodules`), een fout in de foutbalk, met **Sign in again** na een
+  geweigerde login (askpass zoals bij fetch). Niet recursief. Vooraf controleert de app elk adres
+  (`git.CheckSubmoduleURL`): toegestaan zijn HTTPS, HTTP, SSH, `git://`, `file://`, scp-stijl en
+  paden (ook relatief); `ext::` en elke andere transport-helper (`<naam>::`), een onbekend schema
+  (git zou `git-remote-<schema>` starten) en een host of adres dat met `-` begint, weigert hij met
+  `unsafe_url` zonder git te starten. De lijst toont zo'n adres met de reden, en de knoppen staan
+  uit. `-c protocol.ext.allow=never` geldt via `GIT_CONFIG_PARAMETERS` ook voor de git-processen
+  die de submodule klonen, en ook bij **Include submodules** in de clone-dialoog: zelfs met
+  `protocol.allow=always` in de config van de gebruiker voert git nooit een `ext::`-commando uit.
+  Lokale paden weigert git zelf sinds 2.38.1 (`transport 'file' not allowed`); de app zet
+  `protocol.file.allow` nergens aan.
+- **In de status en de diff:** `FileStatus` heeft naast `submodule` de vlaggen `submoduleCommit`,
+  `submoduleModified` en `submoduleUntracked`; de lijst toont het label **submodule**, zonder
+  History en Blame. `ParseDiff` herkent een submodule aan modus 160000 in de kop, of aan een kop
+  zonder `index`-regel met alleen `Subproject commit <hash>[-dirty]` (een submodule met alleen
+  eigen wijzigingen); `FileDiff.submodule` heeft dan de commit ervoor en erna en `dirty`, en de
+  hunks zijn leeg. Een submodule met alleen nieuwe bestanden heeft geen diff (git vergelijkt
+  commits); Changes zegt dat dan. Boven de diff: **Update** en **Open as tab**.
+- **LFS in de diff:** `git.ParseLFSPointer` leest een pointer volgens de specificatie (`version`
+  vooraan, de andere sleutels op alfabet, `oid sha256:<64 hex>`, `size`, hoogstens 1024 bytes; ook
+  de oude `hawser`-versie, CRLF en zonder laatste regeleinde). Is elke kant van een diff met één
+  hunk vanaf regel 1 een pointer, dan heeft `FileDiff.lfs` de oid en grootte ervoor en erna. Het
+  diff-paneel toont dan **LFS object** met de groottes (lazy, `DiffSummary`), met **Show pointer
+  text** voor de tekst; regels kiezen kan dan niet. Dat werkt overal waar een `FileDiff` komt:
+  Changes, Historie, stashes en worktrees.
+- **Of git-lfs er is** (`LFSService.Status`): `UsesLFS` leest de `.gitattributes` in de werkmap
+  (`filter=lfs` buiten commentaar) en zoekt met `git grep --cached` in de geneste
+  (`:(glob)**/.gitattributes`, het enige patroon als pathspec: `GIT_LITERAL_PATHSPECS=0` alleen
+  voor die aanroep). `git lfs version` zegt of git-lfs er is. Wordt LFS gebruikt zonder git-lfs, dan
+  staat in Changes een melding met uitleg en **Check again**; het gezondheidsrapport heeft een
+  controle **Git LFS**.
+
+In de tests klonen submodules uit een lokale bare repository; dat mag alleen met
+`protocol.file.allow=always`, en dat staat alleen in de testaanroepen (`-c` bij git zelf, of
+`GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_0`/`GIT_CONFIG_VALUE_0` in de Runner onder test, wat git
+doorgeeft aan de processen die de submodule klonen). Let op: de Runner zet
+`GIT_LITERAL_PATHSPECS=1`, dus een pad is al letterlijk; `:(literal)` ervoor zou deel van de naam
+worden.
 
 ## Credentials en identiteit
 

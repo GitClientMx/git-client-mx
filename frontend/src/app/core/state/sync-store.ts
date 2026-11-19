@@ -97,6 +97,18 @@ export class SyncStore {
     return this.run(SyncOperation.SyncPush, (root) => this.backend.push(root), () => 'done');
   }
 
+  /**
+   * Haalt de submodules op `paths` op (allemaal bij een lege lijst), initialiseert ze zo nodig en
+   * zet ze op de commit die de repository vastlegt. Loopt als synchronisatie: met voortgang in de
+   * balk, afbreken, en opnieuw aanmelden bij een geweigerde login.
+   */
+  updateSubmodules(paths: string[]): Promise<boolean> {
+
+    this.last = () => this.updateSubmodules(paths);
+
+    return this.run(SyncOperation.SyncSubmodules, (root) => this.backend.updateSubmodules(root, paths), () => 'done');
+  }
+
   /** Doet de laatste fetch, pull of push nog een keer, met dezelfde keuze voor merge of rebase. */
   async retry(): Promise<void> {
 

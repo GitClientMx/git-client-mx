@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -12,10 +13,18 @@ import (
 // nooit als optie, en er komt geen shell aan te pas. Aanmelden gaat zoals bij fetch: via de
 // credential helpers en anders askpass.
 //
+// Met submodules haalt git ook de submodules op, en die van hen (--recurse-submodules). Hun
+// adressen komen uit de .gitmodules van wie de repository maakte: ext:: weigert git dan altijd
+// (zie noExtProtocol), en lokale paden standaard ook (sinds git 2.38.1).
+//
 // Mislukt git, dan ruimt het zelf meestal op; wordt het afgebroken (ctx), dan niet. Wat er dan
 // blijft staan, is aan de aanroeper.
-func (r *Runner) Clone(ctx context.Context, url, dest string, onProgress func(Progress)) error {
-	_, err := r.RunProgress(ctx, filepath.Dir(dest), onProgress, "clone", "--progress", "--", url, dest)
+func (r *Runner) Clone(ctx context.Context, url, dest string, submodules bool, onProgress func(Progress)) error {
+	args := []string{"clone", "--progress"}
+	if submodules {
+		args = append(slices.Clone(noExtProtocol), "clone", "--progress", "--recurse-submodules")
+	}
+	_, err := r.RunProgress(ctx, filepath.Dir(dest), onProgress, append(args, "--", url, dest)...)
 
 	return err
 }

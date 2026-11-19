@@ -18,3 +18,22 @@ export function inputValue(event: Event): string {
 
   return (event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value;
 }
+
+/** Een grootte in bytes zoals mensen hem lezen: "512 KB", "12.5 MB", "1.2 GB". */
+export function formatSize(bytes: number): string {
+
+  const units = ['bytes', 'KB', 'MB', 'GB', 'TB'];
+  let size = bytes;
+  let unit = 0;
+
+  while (size >= 1024 && unit < units.length - 1) {
+    size /= 1024;
+    unit++;
+  }
+
+  if (unit === 0) {
+    return plural(bytes, 'byte');
+  }
+
+  return `${size >= 100 || Number.isInteger(size) ? Math.round(size) : size.toFixed(1)} ${units[unit]}`;
+}

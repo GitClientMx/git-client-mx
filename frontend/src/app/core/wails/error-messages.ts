@@ -54,6 +54,9 @@ const MESSAGES: Record<ErrorCode, string> = {
   already_repository: 'This folder already is a git repository. Open it instead.',
   invalid_folder_name: 'That is not a valid folder name: no "/", "\\", ":", "*", "?", quotes, "<", ">" or "|", and it cannot start or end with a space or end with a ".".',
   health_stale: '.gitattributes changed in the meantime. The check ran again; look at the proposal again.',
+  unsafe_url:
+    'A submodule has an address the app does not fetch from, such as ext::, which can run any command. ' +
+    'Check .gitmodules and .git/config; if you trust the address, fetch it in a terminal.',
   worktree_locked: 'An agent is still running in this worktree. Let it finish (or stop it) before removing the worktree.',
   worktree_dirty: 'The worktree has changes that are not committed yet.',
   worktree_exists: 'A worktree or branch with this name already exists. Choose another name.',

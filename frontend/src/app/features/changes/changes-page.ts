@@ -5,7 +5,8 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } 
 import { Area, ChangesStore, LineAction } from '../../core/state/changes-store';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { StashStore } from '../../core/state/stash-store';
-import { ChangeKind } from '../../core/wails/backend';
+import { SubmoduleStore } from '../../core/state/submodule-store';
+import { ChangeKind, SubmoduleState } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { DiffMenuAction, DiffPanel } from '../../shared/diff/diff-panel';
 import { DiffLines } from '../../shared/diff/diff-rows';
@@ -21,6 +22,8 @@ import { AskClaude } from '../assistant/ask-claude';
 import { stashChanges } from '../stash/stash-dialog';
 import { PluralPipe } from '../../shared/ui/plural-pipe';
 import { ErrorBanner } from '../../shared/ui/error-banner';
+import { LfsNotice } from '../submodules/lfs-notice';
+import { SubmoduleList } from '../submodules/submodule-list';
 
 const LIST_WIDTH_KEY = 'changes-list-width';
 const VIEW_KEY = 'changes-view';
@@ -28,10 +31,29 @@ const VIEW_KEY = 'changes-view';
 /**
  * De weergave Wijzigingen: links de gewijzigde bestanden en het commitpaneel, rechts de diff van
  * het gekozen bestand.
+ *
+ * Heeft de repository submodules, dan staan die als eigen groep onder de bestanden, met Initialize,
+ * Update en Open as tab: daar zie je ze naast de wijziging die een submodule in de lijst geeft. Een
+ * gewijzigde submodule in de lijst toont rechts de commit ervoor en erna, met dezelfde knoppen.
  */
 @Component({
   selector: 'app-changes-page',
-  imports: [ErrorBanner, PluralPipe, FileList, CommitPanel, ConflictPanel, DiffPanel, Splitter, Icon, AskClaude, CdkContextMenuTrigger, CdkMenu, CdkMenuItem],
+  imports: [
+    ErrorBanner,
+    PluralPipe,
+    FileList,
+    CommitPanel,
+    ConflictPanel,
+    DiffPanel,
+    Splitter,
+    Icon,
+    AskClaude,
+    LfsNotice,
+    SubmoduleList,
+    CdkContextMenuTrigger,
+    CdkMenu,
+    CdkMenuItem,
+  ],
   templateUrl: './changes-page.html',
   styleUrl: './changes-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,6 +65,7 @@ export class ChangesPage {
   private readonly dialog = inject(Dialog);
   protected readonly stash = inject(StashStore);
   protected readonly navigation = inject(FileNavigation);
+  protected readonly submodules = inject(SubmoduleStore);
 
   protected readonly listWidth = signal(Number(read(LIST_WIDTH_KEY)) || 340);
   protected readonly view = signal<FileView>(read(VIEW_KEY) === 'tree' ? 'tree' : 'list');
@@ -137,6 +160,44 @@ export class ChangesPage {
     return (lines: DiffLines): DiffMenuAction[] => lineHistoryActions(lines, sources, this.navigation);
   });
 
+  /** De submodule van het gekozen bestand, als dat er een is. */
+  protected readonly selectedSubmodule = computed(() => {
+    const file = this.store.selectedFile();
+
+    return file?.submodule ? (this.submodules.list().find((module) => module.path === file.path) ?? null) : null;
+  });
+
+  /** Update boven de diff: alleen voor een submodule in de werkmap die op een andere commit staat. */
+  protected readonly canUpdateSelected = computed(
+    () => this.store.selection()?.area === 'unstaged' && this.selectedSubmodule()?.state === SubmoduleState.SubmoduleDifferent,
+  );
+
+  /**
+   * Update all: als er iets op te halen of bij te werken is, en geen adres dat de app weigert (dan
+   * weigert de backend ze allemaal).
+   */
+  protected readonly canUpdateSubmodules = computed(() => {
+    const list = this.submodules.list();
+    const pending = list.some((module) => module.state === SubmoduleState.SubmoduleUninitialized || module.state === SubmoduleState.SubmoduleDifferent);
+
+    return pending && !this.submodules.busy() && list.every((module) => module.unsafeUrl === '');
+  });
+
+  /**
+   * Een submodule met alleen nieuwe bestanden erin heeft geen diff: git vergelijkt alleen commits.
+   * Dan een uitleg in plaats van "No content changes".
+   */
+  protected readonly submoduleNotice = computed(() => {
+    const file = this.store.selectedFile();
+    const diff = this.store.diff();
+
+    if (file === null || !file.submodule || !file.submoduleUntracked || diff === null || diff.submodule !== null || this.store.diffLoading()) {
+      return null;
+    }
+
+    return 'The submodule has new files that are not committed in it yet. Open it as a tab to see and commit them.';
+  });
+
   /** Opbergen kan met wijzigingen en zonder conflicten: git kan een conflict niet opbergen. */
   protected readonly canStash = computed(() => this.hasChanges() && this.store.conflicted().length === 0 && !this.stash.busy());
 
@@ -150,6 +211,12 @@ export class ChangesPage {
   protected stashChanges(): void {
 
     void stashChanges(this.dialog, this.stash, this.store);
+  }
+
+  /** Haalt submodules op en zet ze op de vastgelegde commit; een lege lijst is allemaal. */
+  protected updateSubmodules(paths: string[]): void {
+
+    void this.submodules.update(paths);
   }
 
   protected selected(area: Area): string | null {

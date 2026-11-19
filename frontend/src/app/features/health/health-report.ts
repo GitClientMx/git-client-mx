@@ -1,11 +1,11 @@
 import { HealthReport, ReservedProblem } from '../../core/wails/backend';
-import { plural } from '../../shared/format';
+import { formatSize, plural } from '../../shared/format';
 
 /** Hoe een controle uitvalt: in orde, iets om te weten, of iets om op te lossen. */
 export type HealthTone = 'ok' | 'info' | 'warning';
 
 /** Welke controle een sectie is; de dialoog hangt de oplossingen eraan. */
-export type HealthCheckId = 'longPaths' | 'caseCollisions' | 'reservedNames' | 'lineEndings' | 'largeFiles';
+export type HealthCheckId = 'longPaths' | 'caseCollisions' | 'reservedNames' | 'lineEndings' | 'largeFiles' | 'lfs';
 
 /** Eén regel in een sectie: een pad (of bij botsende namen meerdere) met wat erbij hoort. */
 export interface HealthItem {
@@ -36,32 +36,13 @@ const RESERVED_DETAILS: Record<string, string> = {
 /** De controles van een rapport, in de volgorde van de dialoog. */
 export function healthSections(report: HealthReport): HealthSection[] {
 
-  return [longPaths(report), caseCollisions(report), reservedNames(report), lineEndings(report), largeFiles(report)];
+  return [longPaths(report), caseCollisions(report), reservedNames(report), lineEndings(report), largeFiles(report), lfs(report)];
 }
 
 /** Of de controle niets vond om op te lossen; iets om te weten (`info`) telt als in orde. */
 export function isHealthy(sections: readonly HealthSection[]): boolean {
 
   return sections.every((section) => section.tone !== 'warning');
-}
-
-/** Een grootte in bytes zoals mensen hem lezen: "512 KB", "12.5 MB", "1.2 GB". */
-export function formatSize(bytes: number): string {
-
-  const units = ['bytes', 'KB', 'MB', 'GB', 'TB'];
-  let size = bytes;
-  let unit = 0;
-
-  while (size >= 1024 && unit < units.length - 1) {
-    size /= 1024;
-    unit++;
-  }
-
-  if (unit === 0) {
-    return plural(bytes, 'byte');
-  }
-
-  return `${size >= 100 || Number.isInteger(size) ? Math.round(size) : size.toFixed(1)} ${units[unit]}`;
 }
 
 /** Waar core.autocrlf staat, in een zin: "core.autocrlf is true (system config)". */
@@ -224,9 +205,49 @@ function largeFiles(report: HealthReport): HealthSection {
     explanation: found
       ? 'Every version of a large file stays in the history for good, and every clone downloads all of them. ' +
         'Binary files like these belong in Git LFS, which stores only a small pointer in the repository. ' +
-        'Moving files that are already committed needs "git lfs migrate", which rewrites history.'
+        lfsAdvice(report)
       : '',
     items: check.files.map((file) => ({ paths: [file.path], detail: `${formatSize(file.size)}${file.binary ? ', binary' : ', text'}` })),
     more: check.count - check.files.length,
   };
 }
+
+/** Hoe de gebruiker grote bestanden naar Git LFS krijgt, met of zonder git-lfs. */
+function lfsAdvice(report: HealthReport): string {
+
+  const migrate = 'Moving files that are already committed needs "git lfs migrate import", which rewrites history.';
+
+  if (!report.lfs.installed) {
+    return `Git LFS is not installed: install it first (it comes with Git for Windows), then run "git lfs install". ${migrate}`;
+  }
+
+  return `Run "git lfs track '*.ext'" to put new versions of a file type in LFS. ${migrate}`;
+}
+
+/** Of de repository Git LFS gebruikt, en of git-lfs er is om de echte bestanden op te halen. */
+function lfs(report: HealthReport): HealthSection {
+
+  const { used, installed, version } = report.lfs;
+  const base = { id: 'lfs' as const, title: 'Git LFS', items: [], more: 0 };
+
+  if (!used) {
+    return { ...base, tone: 'ok', summary: 'This repository does not use Git LFS.', explanation: '' };
+  }
+
+  if (installed) {
+    return { ...base, tone: 'ok', summary: `This repository uses Git LFS, and ${version || 'git-lfs'} is installed.`, explanation: '' };
+  }
+
+  return {
+    ...base,
+    tone: 'warning',
+    summary: 'This repository uses Git LFS, but git-lfs is not installed.',
+    explanation: LFS_MISSING,
+  };
+}
+
+/** Wat er misgaat zonder git-lfs, en wat je eraan doet; ook voor de melding in Changes. */
+export const LFS_MISSING =
+  '.gitattributes stores some files in Git LFS. Without git-lfs, those files are small pointer files in your working tree instead of their content, ' +
+  'and a file you change or add goes into git itself instead of into LFS. ' +
+  'Install Git LFS (it comes with Git for Windows; on Linux and macOS use your package manager), then run "git lfs install" and "git lfs pull".';

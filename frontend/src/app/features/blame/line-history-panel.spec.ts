@@ -32,6 +32,8 @@ const HISTORY: LineHistory = {
         tooLarge: false,
         oldMode: '',
         newMode: '',
+        submodule: null,
+        lfs: null,
         hunks: [
           {
             header: '@@ -3,2 +3,2 @@',
@@ -55,7 +57,7 @@ const HISTORY: LineHistory = {
       authorTime: new Date('2026-11-01T10:00:00Z'),
       subject: 'Eerste',
       intent: '',
-      diff: { oldPath: '', newPath: 'oud.go', binary: false, tooLarge: false, oldMode: '', newMode: '', hunks: [] },
+      diff: { oldPath: '', newPath: 'oud.go', binary: false, tooLarge: false, oldMode: '', newMode: '', hunks: [], submodule: null, lfs: null },
     },
   ],
 };
