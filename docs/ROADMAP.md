@@ -784,9 +784,14 @@ Klaar (19 nov. 2026):
   `index`-regel in de uitvoer). Go-tests voor het parsen met meerdere commits en een hernoeming, de
   functie-modus (ook `Foo::bar`), de weigeringen en het omrekenen.
 
+Voortgang (19 nov. 2026): het paneel toont hoe lang het zoeken duurt, naast Cancel, en zegt dat git geen
+voortgang kan geven. Echte voortgang kan niet: `git log -L` loopt in één proces door de historie, zonder
+uitvoer of voortgangsregel tot het klaar is (of de 100 commits vol zijn), en het aantal te doorlopen
+commits is vooraf niet bekend, want het hangt af van waar de regels verdwijnen. Een percentage of balk
+zou verzonnen zijn, dus er is er geen.
+
 Nog open: in de ongestagede diff van Wijzigingen zijn alleen verwijderde regels niet te volgen als
-hetzelfde bestand ook gestagede wijzigingen heeft (de oude kant is dan de index en niet HEAD); geen
-voortgang tijdens het zoeken (alleen Cancel).
+hetzelfde bestand ook gestagede wijzigingen heeft (de oude kant is dan de index en niet HEAD).
 
 ### 33. Zoeken in de inhoud van wijzigingen (`-S`/`-G`)
 
@@ -818,7 +823,19 @@ andere velden.
 MCP: `get_log` kent `content` (`-S`) en `contentRegex` (`-G`), met dezelfde controle en limiet
 (500 tekens) als `search`, `author` en `path`; `contentRegex` zonder `content` is een fout.
 
-Nog open: een volgende pagina die verder zoekt waar de vorige ophield in plaats van opnieuw vanaf het begin.
+Voortgang en volgende pagina (19 nov. 2026): `git log` geeft geen voortgang en `--skip` telt treffers, dus een
+volgende pagina begon steeds opnieuw. Nu zoekt de backend in stappen: `git rev-list --date-order` geeft goedkoop
+alle commits in logvolgorde, en `git log --no-walk=unsorted --stdin -S/-G` doorzoekt er steeds 500
+(`internal/services/searchscan.go`, `internal/git/pickaxescan.go`). Een sessie per repository onthoudt hoe ver
+het is, dus een volgende pagina gaat verder bij de eerstvolgende commit (niet via `<hash>^`: dat mist commits
+van zijbranches bij merges en bij All branches). De treffers zijn gelijk aan die van `--skip` (Go-test). Echte
+voortgang: `HistoryService.SearchProgress` geeft `checked` en `total`; de toolbar toont "1,500 of 20,000 commits
+checked" naast de klok. Go-tests voor de pagina's, een offset zonder sessie, afbreken en de filters; Vitest voor
+het opvragen van de voortgang (en stoppen bij Cancel) en de toolbar.
+
+Nog open: de historie van één bestand over hernoemingen heen (`--follow`, een pad dat een bestand is) en de
+MCP-tool `get_log` zoeken nog met `--skip`, vanaf het begin, en hebben geen voortgang (alleen de klok); `--follow`
+werkt niet met `--no-walk`.
 
 ### 34. Slimmere Blame
 

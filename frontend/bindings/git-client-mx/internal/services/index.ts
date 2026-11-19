@@ -180,6 +180,7 @@ export {
     ReservedProblem,
     ResetMode,
     SSHKeys,
+    SearchProgress,
     Signature,
     SignatureReason,
     SignatureState,

@@ -82,8 +82,10 @@ Next to the field is a select with two modes:
 Both ignore upper and lower case. If git can't read your regular expression, the app shows git's explanation.
 
 Searching inside changes has to read the diff of many commits, so it can take a while on a big repository.
-While it runs you see "Searching changes…", a running clock, and a **Cancel** button. If you cancel, the
-commits found so far stay in the list. Files that match show a **match** label in the file list of the commit.
+While it runs you see "Searching changes…", a running clock, how many commits have been checked (for example
+"1,500 of 20,000 commits checked"), and a **Cancel** button. If you cancel, the commits found so far stay in the list.
+When you scroll down for more results, the search carries on where it stopped instead of starting over. Searching
+the history of a single file (a **Path** that is a file) is the exception: git can't count there, so you only see the clock. Files that match show a **match** label in the file list of the commit.
 
 #### The history of one file
 

@@ -41,6 +41,9 @@
   @if (store.searching()) {
     <!-- Buiten de live region: anders leest een schermlezer elke seconde voor. -->
     <span class="toolbar__elapsed" aria-hidden="true">{{ elapsed() }}</span>
+    @if (progress(); as text) {
+      <span class="toolbar__elapsed toolbar__progress" aria-hidden="true" title="Git reports no progress itself; this is how many commits were searched so far">{{ text }}</span>
+    }
     <button type="button" class="button button--small" title="Stop searching; the commits found so far stay" (click)="store.cancel()">Cancel</button>
   }
 </div>

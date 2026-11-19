@@ -5362,6 +5362,38 @@ export class SSHKeys {
 }
 
 /**
+ * SearchProgress is hoe ver een zoekopdracht in de wijzigingen is.
+ */
+export class SearchProgress {
+    /**
+     * Checked is het aantal commits dat al doorzocht is, Total het aantal dat er in totaal is.
+     * Total is 0 zolang de lijst van commits er nog niet is, of als er niet in stappen gezocht wordt.
+     */
+    "checked": number;
+    "total": number;
+
+    /** Creates a new SearchProgress instance. */
+    constructor($$source: Partial<SearchProgress> = {}) {
+        if (!("checked" in $$source)) {
+            this["checked"] = 0;
+        }
+        if (!("total" in $$source)) {
+            this["total"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SearchProgress instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SearchProgress {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new SearchProgress($$parsedSource as Partial<SearchProgress>);
+    }
+}
+
+/**
  * Signature is de handtekening van een commit.
  */
 export class Signature {

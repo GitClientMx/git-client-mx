@@ -163,6 +163,16 @@ export function Reflog(root: string): $CancellablePromise<$models.Reflog> {
     });
 }
 
+/**
+ * SearchProgress geeft hoe ver de laatste zoekopdracht in de wijzigingen van root is. De
+ * frontend vraagt dit tijdens het zoeken, want git zelf geeft geen voortgang.
+ */
+export function SearchProgress(root: string): $CancellablePromise<$models.SearchProgress> {
+    return $Call.ByID(1693537866, root).then(($result: any) => {
+        return $$createType9($result);
+    });
+}
+
 // Private type creation functions
 const $$createType0 = $models.Blame.createFrom;
 const $$createType1 = $models.CommitDetails.createFrom;
@@ -173,3 +183,4 @@ const $$createType5 = $models.Comparison.createFrom;
 const $$createType6 = $Create.Array($Create.Any);
 const $$createType7 = $models.LineHistory.createFrom;
 const $$createType8 = $models.Reflog.createFrom;
+const $$createType9 = $models.SearchProgress.createFrom;

@@ -135,6 +135,13 @@ type HistoryService struct {
 	// mu houdt de aanroepen van Log op volgorde: een pagina bouwt voort op de graph van de vorige.
 	mu       sync.Mutex
 	sessions map[string]*logSession
+
+	// searchMu beschermt searches; een zoekopdracht in de wijzigingen houdt hem niet vast terwijl
+	// git zoekt (dat doet de eigen mutex van de zoeksessie).
+	searchMu sync.Mutex
+	searches map[string]*searchSession
+	// scanChunk is het aantal commits per stap; alleen de tests kiezen een ander getal.
+	scanChunk int
 }
 
 // logSession onthoudt waar de vorige pagina ophield, met de graph-toestand van dat moment.
@@ -146,7 +153,7 @@ type logSession struct {
 
 // NewHistoryService maakt een HistoryService.
 func NewHistoryService(workspace *Workspace) *HistoryService {
-	return &HistoryService{workspace: workspace, sessions: map[string]*logSession{}}
+	return &HistoryService{workspace: workspace, sessions: map[string]*logSession{}, searches: map[string]*searchSession{}, scanChunk: defaultScanChunk}
 }
 
 // Log geeft limit commits vanaf offset. Pagina's na elkaar opvragen (offset 0, dan waar de vorige
@@ -163,6 +170,20 @@ func (s *HistoryService) Log(ctx context.Context, root string, query HistoryQuer
 	// niet wachten op een andere aanroep. Zoeken in de wijzigingen kan minuten duren, en Historie
 	// van een andere repository moet intussen gewoon laden.
 	if opt.Filtered() {
+		// Zoeken in de wijzigingen gaat in stappen, zodat een volgende pagina verder zoekt waar de
+		// vorige ophield. Alleen de historie van één bestand over hernoemingen heen (--follow) kan
+		// dat niet: die gaat met --skip, vanaf het begin.
+		if opt.Content != "" && !s.workspace.git.FollowsRenames(ctx, root, opt) {
+			return s.scanPage(ctx, root, query, offset, limit)
+		}
+
+		// Zonder stappen is er geen voortgang; wat er van een eerdere zoekopdracht was, klopt niet meer.
+		if opt.Content != "" {
+			s.searchMu.Lock()
+			delete(s.searches, root)
+			s.searchMu.Unlock()
+		}
+
 		return s.commits(ctx, root, opt, offset, limit)
 	}
 

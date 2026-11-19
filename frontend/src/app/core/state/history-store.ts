@@ -1,13 +1,16 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, CommitDetails, CommitFile, FileDiff, ImagePair, HistoryQuery, LogEntry, LogPage } from '../wails/backend';
+import { Backend, CommitDetails, CommitFile, FileDiff, ImagePair, HistoryQuery, LogEntry, LogPage, SearchProgress } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
 import { DiffPreferences, isImagePath } from '../../shared/diff/diff-preferences';
 import { Latest } from './latest';
 
 /** Hoeveel commits er per keer geladen worden. */
 export const PAGE_SIZE = 300;
+
+/** Hoe vaak (ms) tijdens het zoeken in de wijzigingen gevraagd wordt hoe ver de backend is. */
+export const PROGRESS_INTERVAL = 500;
 
 const ALL_KEY = 'history-all';
 
@@ -34,6 +37,7 @@ export class HistoryStore {
   private readonly loadingState = signal(false);
   private readonly loadingSinceState = signal<number | null>(null);
   private readonly cancelledState = signal(false);
+  private readonly progressState = signal<SearchProgress | null>(null);
   private readonly errorState = signal<AppError | null>(null);
   private readonly selectedState = signal<string | null>(null);
   private readonly detailsState = signal<CommitDetails | null>(null);
@@ -56,6 +60,8 @@ export class HistoryStore {
   /** De pagina die nu laadt, om hem af te breken; `null` als er niets laadt. */
   private inflight: AbortController | null = null;
   private activated = false;
+  /** De klok die de voortgang van het zoeken ophaalt; `null` als er niet gezocht wordt. */
+  private progressTimer: ReturnType<typeof setInterval> | null = null;
 
   readonly query = this.queryState.asReadonly();
   readonly entries = this.entriesState.asReadonly();
@@ -67,6 +73,8 @@ export class HistoryStore {
   readonly loadingSince = this.loadingSinceState.asReadonly();
   /** Of het laden met `cancel()` is afgebroken; wat er al was, staat er nog. */
   readonly cancelled = this.cancelledState.asReadonly();
+  /** Hoeveel commits de zoekopdracht in de wijzigingen al doorzocht heeft; `null` zolang dat niet bekend is. */
+  readonly progress = this.progressState.asReadonly();
   readonly error = this.errorState.asReadonly();
   readonly selected = this.selectedState.asReadonly();
   readonly details = this.detailsState.asReadonly();
@@ -170,6 +178,7 @@ export class HistoryStore {
     this.loadingState.set(false);
     this.loadingSinceState.set(null);
     // Anders laadt het scrollen naar het einde de volgende pagina, en zoekt git meteen weer verder.
+    this.stopProgress();
     this.hasMoreState.set(false);
     this.cancelledState.set(true);
   }
@@ -306,6 +315,7 @@ export class HistoryStore {
     this.loadingState.set(true);
     this.loadingSinceState.set(Date.now());
     this.cancelledState.set(false);
+    this.startProgress(root);
 
     try {
       const page = await this.backend.log(root, this.queryState(), offset, PAGE_SIZE, controller.signal);
@@ -325,8 +335,44 @@ export class HistoryStore {
       if (generation === this.generation) {
         this.loadingState.set(false);
         this.loadingSinceState.set(null);
+        this.stopProgress();
       }
     }
+  }
+
+  /**
+   * Vraagt tijdens een zoekopdracht in de wijzigingen elke halve seconde hoe ver de backend is. Git
+   * zelf geeft geen voortgang; de backend zoekt in stappen en telt de commits die klaar zijn.
+   */
+  private startProgress(root: string): void {
+
+    this.stopProgress();
+
+    if (this.queryState().content === '') {
+      return;
+    }
+
+    this.progressTimer = setInterval(() => {
+      void this.backend
+        .searchProgress(root)
+        .then((progress) => {
+          // Pas tonen als de lijst van commits er is; en niet meer na afloop.
+          if (this.progressTimer !== null && progress.total > 0) {
+            this.progressState.set(progress);
+          }
+        })
+        .catch(() => undefined);
+    }, PROGRESS_INTERVAL);
+  }
+
+  private stopProgress(): void {
+
+    if (this.progressTimer !== null) {
+      clearInterval(this.progressTimer);
+      this.progressTimer = null;
+    }
+
+    this.progressState.set(null);
   }
 
   /** De bestanden in een commit met een treffer voor de zoekopdracht in de inhoud; leeg zonder zoekopdracht of bij een fout. */
@@ -378,6 +424,7 @@ export class HistoryStore {
     this.errorState.set(null);
     this.loadingState.set(false);
     this.loadingSinceState.set(null);
+    this.stopProgress();
     this.cancelledState.set(false);
     void this.select(null);
 

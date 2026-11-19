@@ -76,6 +76,7 @@ import {
   LineSelection,
   Logins,
   LogPage,
+  SearchProgress,
   MergeDossier,
   MergeQueue as MergeQueueService,
   MergeQueueList,
@@ -187,6 +188,7 @@ export type {
   Login,
   Logins,
   LogPage,
+  SearchProgress,
   MergeDossier,
   MergeQueueList,
   NewAgents,
@@ -534,6 +536,12 @@ export class Backend {
   contentMatches(root: string, hash: string, content: string, regex: boolean): Promise<string[]> {
 
     return call(() => HistoryService.ContentMatches(root, hash, content, regex));
+  }
+
+  /** Hoe ver de laatste zoekopdracht in de wijzigingen (HistoryQuery.content) van deze repository is; git zelf geeft geen voortgang. */
+  searchProgress(root: string): Promise<SearchProgress> {
+
+    return call(() => HistoryService.SearchProgress(root));
   }
 
   /** Een commit met volledig bericht en gewijzigde bestanden. */

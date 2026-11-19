@@ -65,6 +65,14 @@ export class LineHistoryPanel {
   protected readonly loading = signal(false);
   /** De gebruiker brak het zoeken af. */
   protected readonly stopped = signal(false);
+  /** Hoe lang het zoeken al duurt, zoals "8 s" of "2 min 5 s"; git geeft geen voortgang, dus dit is alles wat er te zeggen is. */
+  protected readonly elapsed = computed(() => {
+    const since = this.since();
+
+    return since === null ? '' : formatSeconds(Math.max(0, Math.floor((this.now() - since) / 1000)));
+  });
+  private readonly since = signal<number | null>(null);
+  private readonly now = signal(Date.now());
   /** Telt op bij Opnieuw, zodat dezelfde vraag nog eens loopt. */
   private readonly attempt = signal(0);
   private running: Operation<LineHistory> | null = null;
@@ -127,6 +135,17 @@ export class LineHistoryPanel {
 
       this.attempt();
       untracked(() => void this.load(root, query));
+    });
+
+    // De klok loopt alleen tijdens het zoeken.
+    effect((onCleanup) => {
+      if (this.loading()) {
+        this.now.set(Date.now());
+
+        const timer = setInterval(() => this.now.set(Date.now()), 1000);
+
+        onCleanup(() => clearInterval(timer));
+      }
     });
 
     inject(DestroyRef).onDestroy(() => this.running?.cancel());
@@ -198,6 +217,7 @@ export class LineHistoryPanel {
 
     this.running = running;
     this.loading.set(true);
+    this.since.set(Date.now());
 
     try {
       const result = await running.result;
@@ -216,6 +236,11 @@ export class LineHistoryPanel {
       }
     }
   }
+}
+
+function formatSeconds(seconds: number): string {
+
+  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
 }
 
 function sameQuery(a: LineHistoryQuery | null, b: LineHistoryQuery | null): boolean {
