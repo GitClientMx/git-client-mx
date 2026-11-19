@@ -32,6 +32,7 @@ const EFFECTS: Record<string, string> = {
   [UndoKind.UndoRevert]: 'The branch goes back to where it was before the revert.',
   [UndoKind.UndoReset]: 'The branch goes back to where it was before the reset; after a hard reset, your changes come back too.',
   [UndoKind.UndoCreateTag]: 'The tag is removed again.',
+  [UndoKind.UndoRestoreSnapshot]: 'The files go back to how they were before the snapshot was restored.',
 };
 
 /** Waarom een actie niet meer ongedaan gemaakt kan worden, voor de gebruiker. */

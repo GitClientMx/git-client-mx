@@ -4,6 +4,7 @@
  */
 export type ErrorCode =
   | 'invalid_argument'
+  | 'unknown_revision'
   | 'git_not_found'
   | 'not_found'
   | 'not_repository'
@@ -33,7 +34,9 @@ export type ErrorCode =
   | 'local_changes'
   | 'nothing_to_stash'
   | 'stale_stash'
+  | 'invalid_regex'
   | 'undo_blocked'
+  | 'snapshot_conflict'
   | 'invalid_tag_name'
   | 'auth_failed'
   | 'no_identity'
@@ -78,6 +81,7 @@ export type ErrorCode =
 
 const KNOWN_CODES: readonly ErrorCode[] = [
   'invalid_argument',
+  'unknown_revision',
   'git_not_found',
   'not_found',
   'not_repository',
@@ -107,7 +111,9 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'local_changes',
   'nothing_to_stash',
   'stale_stash',
+  'invalid_regex',
   'undo_blocked',
+  'snapshot_conflict',
   'invalid_tag_name',
   'auth_failed',
   'no_identity',

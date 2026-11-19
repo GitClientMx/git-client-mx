@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import {
   AskpassRequest as AskpassRequestEvent,
   AssistantEvent,
+  BisectRun as BisectRunEvent,
   McpActivity,
   McpConfirm,
   McpConfirmClosed,
@@ -31,6 +32,10 @@ import {
   AskpassService,
   AutostartService,
   AutostartStatus,
+  BisectRun,
+  BisectService,
+  BisectState,
+  BisectVerdict,
   Blame,
   BoundaryService,
   BranchList,
@@ -78,6 +83,8 @@ import {
   ResetMode,
   SSHKeyService,
   SSHKeys,
+  Snapshot,
+  SnapshotService,
   Stash,
   StashFile,
   StashService,
@@ -108,6 +115,10 @@ export type {
   AgentStatus,
   AskpassRequest,
   AutostartStatus,
+  BisectCommit,
+  BisectRun,
+  BisectRunStep,
+  BisectState,
   Blame,
   BlameCommit,
   BlameLine,
@@ -159,6 +170,7 @@ export type {
   ReflogEntry,
   Repository,
   SSHKeys,
+  Snapshot,
   Stash,
   StashFile,
   Status,
@@ -201,6 +213,8 @@ export type {
 export { Class as CommandClass, Severity } from '@bindings/git-client-mx/internal/assistant';
 export {
   AgentState,
+  BisectPhase,
+  BisectVerdict,
   ChangeKind,
   ConflictKind,
   ConflictResolution,
@@ -218,6 +232,7 @@ export {
   ReservedProblem,
   ResetMode,
   SmellKind,
+  SnapshotReason,
   SyncOperation,
   UndoKind,
 } from '@bindings/git-client-mx/internal/services';
@@ -386,10 +401,21 @@ export class Backend {
     return call(() => CommitService.LastMessage(root));
   }
 
-  /** Een pagina van de historie, met graph als er niet gefilterd wordt. */
-  log(root: string, query: HistoryQuery, offset: number, limit: number): Promise<LogPage> {
+  /**
+   * Een pagina van de historie, met graph als er niet gefilterd wordt. Met signal is hij af te
+   * breken, zoals een trage zoekopdracht in de wijzigingen; dat stopt ook git.
+   */
+  log(root: string, query: HistoryQuery, offset: number, limit: number, signal?: AbortSignal): Promise<LogPage> {
 
-    return call(() => HistoryService.Log(root, query, offset, limit));
+    const promise = HistoryService.Log(root, query, offset, limit);
+
+    return call(() => (signal === undefined ? promise : promise.cancelOn(signal)));
+  }
+
+  /** De bestanden in een commit waarvan de wijziging past bij een zoekopdracht in de inhoud (HistoryQuery.content). */
+  contentMatches(root: string, hash: string, content: string, regex: boolean): Promise<string[]> {
+
+    return call(() => HistoryService.ContentMatches(root, hash, content, regex));
   }
 
   /** Een commit met volledig bericht en gewijzigde bestanden. */
@@ -420,6 +446,28 @@ export class Backend {
   reflog(root: string): Promise<Reflog> {
 
     return call(() => HistoryService.Reflog(root));
+  }
+
+  /** Het vangnet: de snapshots van ongecommit werk van alle worktrees, de nieuwste eerst. */
+  snapshots(root: string): Promise<Snapshot[]> {
+
+    return call(() => SnapshotService.List(root));
+  }
+
+  /** Maakt nu een snapshot van de werkmap; onwaar als er niets nieuws te bewaren was. */
+  takeSnapshot(root: string): Promise<boolean> {
+
+    return call(() => SnapshotService.Take(root));
+  }
+
+  /**
+   * Zet de bestanden van een snapshot terug in de werkmap, na eerst de huidige stand te bewaren.
+   * Zou dat eigen werk overschrijven, dan is de fout snapshot_conflict met de paden. Geeft de
+   * paden die terugkwamen.
+   */
+  restoreSnapshot(root: string, hash: string): Promise<string[]> {
+
+    return call(() => SnapshotService.Restore(root, hash));
   }
 
   /**
@@ -567,6 +615,52 @@ export class Backend {
   interactiveRebase(root: string, request: RebaseRequest): Promise<void> {
 
     return call(() => OperationService.InteractiveRebase(root, request));
+  }
+
+  /** De stand van de bisect; zonder bisect is `phase` leeg. */
+  bisectState(root: string): Promise<BisectState> {
+
+    return call(() => BisectService.State(root));
+  }
+
+  /** Begint een bisect met een foute en een goede commit (hash, branch of tag); één van beide mag leeg zijn. */
+  startBisect(root: string, bad: string, good: string): Promise<void> {
+
+    return call(() => BisectService.Start(root, bad, good));
+  }
+
+  /** Geeft een commit in de bisect een oordeel: good, bad of skip. */
+  markBisect(root: string, verdict: BisectVerdict, commit: string): Promise<void> {
+
+    return call(() => BisectService.Mark(root, verdict, commit));
+  }
+
+  /** Start de automatische bisect met het testcommando; de voortgang komt via `onBisectRun`. */
+  runBisect(root: string): Promise<void> {
+
+    return call(() => BisectService.Run(root));
+  }
+
+  /** Breekt de automatische bisect af; de bisect zelf loopt door. */
+  cancelBisectRun(root: string): Promise<void> {
+
+    return call(() => BisectService.CancelRun(root));
+  }
+
+  /** Stopt de bisect en gaat terug naar waar hij begon. */
+  stopBisect(root: string): Promise<void> {
+
+    return call(() => BisectService.Stop(root));
+  }
+
+  /**
+   * Roept `handler` aan bij voortgang van de automatische bisect van een repository.
+   *
+   * @returns een functie die het luisteren stopt.
+   */
+  onBisectRun(handler: (root: string, run: BisectRun) => void): () => void {
+
+    return Events.On(BisectRunEvent, (event) => handler(event.data.root, event.data.run));
   }
 
   /** De stashes, de nieuwste eerst. */

@@ -4,13 +4,14 @@ import { CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { BisectStore } from '../../core/state/bisect-store';
 import { BranchStore } from '../../core/state/branch-store';
 import { ChangesStore } from '../../core/state/changes-store';
 import { CiStore } from '../../core/state/ci-store';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { HistoryStore } from '../../core/state/history-store';
 import { OperationStore } from '../../core/state/operation-store';
-import { ChangeKind, HistoryQuery } from '../../core/wails/backend';
+import { BisectVerdict, ChangeKind, HistoryQuery } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { DiffMenuAction, DiffPanel } from '../../shared/diff/diff-panel';
 import { confirm } from '../../shared/ui/confirm-dialog';
@@ -18,6 +19,7 @@ import { Icon } from '../../shared/ui/icon';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { Splitter } from '../../shared/ui/splitter';
 import { AskClaude } from '../assistant/ask-claude';
+import { askBisectStart } from '../bisect/bisect-start';
 import { StashRetry } from '../stash/stash-retry';
 import { CommitDetailsView } from './commit-details';
 import { CommitList } from './commit-list';
@@ -38,7 +40,7 @@ const UNMEASURED_MAX = 900;
 /** Zo lang na de laatste toetsaanslag wordt er pas gezocht. */
 const SEARCH_DELAY = 300;
 
-type SearchField = keyof Pick<HistoryQuery, 'text' | 'author' | 'path'>;
+type SearchField = keyof Pick<HistoryQuery, 'text' | 'author' | 'path' | 'content'>;
 
 /** Een commit waar het menu over gaat: uit de lijst of de details. */
 interface MenuCommit {
@@ -50,7 +52,7 @@ interface MenuCommit {
 /**
  * De weergave Historie: boven de commits met graph, onder de gekozen commit met zijn bestanden en
  * de diff van het gekozen bestand. Op een commit (rechtsklik, of Acties bij de details): een
- * branch of tag maken, cherry-pick, revert, checkout, reset en een interactieve rebase.
+ * branch of tag maken, cherry-pick, revert, checkout, reset, een interactieve rebase en een bisect.
  */
 @Component({
   selector: 'app-history-page',
@@ -70,6 +72,8 @@ export class HistoryPage {
   protected readonly ci = inject(CiStore);
   protected readonly branches = inject(BranchStore);
   protected readonly operations = inject(OperationStore);
+  protected readonly bisect = inject(BisectStore);
+  protected readonly verdicts = BisectVerdict;
   private readonly changes = inject(ChangesStore);
   private readonly dialog = inject(Dialog);
   private readonly router = inject(Router);
@@ -137,9 +141,27 @@ export class HistoryPage {
   /** De branch die een actie verandert: de huidige, of HEAD als die los staat. */
   protected readonly branchLabel = computed(() => this.head()?.branch || 'HEAD');
   protected readonly actionsBusy = computed(() => this.branches.busy() || this.operations.busy() || this.operations.operation() !== null);
+  /** Tijdens een bisect kan elke commit een oordeel krijgen, behalve terwijl het testcommando loopt. */
+  protected readonly bisectBusy = computed(() => this.bisect.busy() || this.bisect.running());
   /** De fout van de laatste actie uit het menu. */
-  protected readonly actionError = computed(() => this.branches.actionError() ?? this.operations.error());
+  protected readonly actionError = computed(() => this.branches.actionError() ?? this.operations.error() ?? this.bisect.error());
   protected readonly actionErrorMessage = errorText(this.actionError);
+
+  /** Wat het zoekveld voor de wijzigingen doet, als tooltip: tekst (-S) of regex (-G). */
+  protected readonly contentTitle = computed(() =>
+    this.store.query().contentRegex
+      ? 'Commits that added or removed lines matching this regular expression (git log -G). Not case-sensitive.'
+      : 'Commits where this text was added or removed (git log -S). Not case-sensitive.',
+  );
+
+  /** Nu, elke seconde bijgewerkt zolang er in de wijzigingen gezocht wordt. */
+  private readonly now = signal(Date.now());
+  /** Hoe lang het zoeken al duurt, zoals "8 s" of "2 min 5 s". */
+  protected readonly elapsed = computed(() => {
+    const since = this.store.loadingSince();
+
+    return since === null ? '' : formatSeconds(Math.max(0, Math.floor((this.now() - since) / 1000)));
+  });
 
   private readonly timers = new Map<SearchField, ReturnType<typeof setTimeout>>();
 
@@ -149,6 +171,17 @@ export class HistoryPage {
 
     effect(() => write(LIST_HEIGHT_KEY, String(this.listHeight())));
     effect(() => write(DETAILS_WIDTH_KEY, String(this.detailsWidth())));
+
+    // De klok loopt alleen tijdens het zoeken.
+    effect((onCleanup) => {
+      if (this.store.searching()) {
+        this.now.set(Date.now());
+
+        const timer = setInterval(() => this.now.set(Date.now()), 1000);
+
+        onCleanup(() => clearInterval(timer));
+      }
+    });
 
     this.destroyRef.onDestroy(() => this.timers.forEach((timer) => clearTimeout(timer)));
     afterNextRender(() => this.observeHeight());
@@ -191,6 +224,12 @@ export class HistoryPage {
     );
   }
 
+  /** Tekst (-S) of regex (-G); met een zoekterm meteen opnieuw zoeken. */
+  protected onContentMode(event: Event): void {
+
+    this.store.setQuery({ contentRegex: (event.target as HTMLSelectElement).value === 'regex' });
+  }
+
   protected select(hash: string): void {
 
     void this.store.select(hash);
@@ -215,6 +254,7 @@ export class HistoryPage {
 
     this.branches.dismissActionError();
     this.operations.dismissError();
+    this.bisect.dismissError();
   }
 
   protected async createBranch(commit: MenuCommit): Promise<void> {
@@ -294,10 +334,27 @@ export class HistoryPage {
     }
   }
 
+  /** Begint een bisect met deze commit als fout of goed; de dialoog vraagt naar de andere kant. */
+  protected async startBisect(commit: MenuCommit, verdict: BisectVerdict.BisectBad | BisectVerdict.BisectGood): Promise<void> {
+
+    // Een goede commit begint meestal een zoektocht naar wat er sindsdien op de branch misging.
+    const suggestion = verdict === BisectVerdict.BisectGood ? (this.head()?.branch ?? '') : '';
+    const choice = await askBisectStart(this.dialog, verdict, commit, suggestion);
+
+    if (choice !== null) {
+      await this.bisect.start(verdict, commit.hash, choice.other);
+    }
+  }
+
   protected copyHash(commit: MenuCommit): void {
 
     this.clipboard.copy(commit.hash);
   }
+}
+
+function formatSeconds(seconds: number): string {
+
+  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
 }
 
 function read(key: string): string | null {

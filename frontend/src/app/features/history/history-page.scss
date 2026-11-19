@@ -6,28 +6,53 @@
   height: 100%;
 }
 
+// Een invoerveld of keuzelijst in de toolbar.
+%field {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+
+// Met vier zoekvelden past de toolbar niet altijd op één regel: dan loopt hij door op de volgende.
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--color-border);
 
   &__input {
+    @extend %field;
+
     width: 180px;
-    padding: var(--space-1) var(--space-2);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background: var(--color-bg);
-    color: var(--color-text);
-    font: inherit;
     user-select: text;
+  }
+
+  // Het zoekveld voor de wijzigingen en de keuze tekst of regex horen bij elkaar.
+  &__content {
+    display: flex;
+    gap: var(--space-1);
+  }
+
+  &__select {
+    @extend %field;
   }
 
   &__status {
     margin-left: auto;
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
+    white-space: nowrap;
+  }
+
+  &__elapsed {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
 }

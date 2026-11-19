@@ -35,13 +35,13 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 27 | Clone en init vanuit de app | Klaar (19 nov. 2026); een lijst van je repositories bij een forge later |
 | 28 | Twee refs vergelijken | Idee (18 nov. 2026) |
 | 29 | Reflog als Lost & found | Klaar (19 nov. 2026) |
-| 30 | Vangnet: snapshots van ongecommit werk | Idee (18 nov. 2026) |
+| 30 | Vangnet: snapshots van ongecommit werk | Klaar (19 nov. 2026); alleen voor repositories die open zijn |
 | 31 | Windows-dokter | Klaar (19 nov. 2026); NFC/NFD op macOS en renormaliseren later |
 | 32 | Geschiedenis van regels (`git log -L`) | Idee (18 nov. 2026) |
 | 33 | Zoeken in de inhoud van wijzigingen (`-S`/`-G`) | Idee (18 nov. 2026) |
 | 34 | Slimmere Blame | Idee (18 nov. 2026) |
 | 35 | Interactieve rebase als editor | Klaar (19 nov. 2026) |
-| 36 | Bisect met knoppen | Idee (18 nov. 2026) |
+| 36 | Bisect met knoppen | Klaar (19 nov. 2026) |
 | 37 | Ondertekende commits | Idee (18 nov. 2026) |
 | 38 | macOS en Linux als volwaardige platforms | Idee (18 nov. 2026); een eigen project |
 | 39 | Submodules en LFS | Idee (18 nov. 2026) |
@@ -587,6 +587,34 @@ Was een idee onder 16. Voor een gevaarlijke actie (reset, weggooien, checkout ov
 bestanden, als verborgen ref (bijvoorbeeld `refs/gcmx/snapshots/<tijd>`). Een lijst om terug te
 zetten, en opruimen na een week. Zo is ook een `reset --hard` in de terminal terug te draaien.
 
+**Klaar (19 nov. 2026).** Lost & found heeft een tweede tab, **Snapshots**: per snapshot wanneer,
+waarom (vóór een harde reset, automatisch, …), van welke worktree en branch, en welke bestanden;
+rechts de bestanden en diff zoals in Historie, met **Restore**, en **Take snapshot** om er met de
+hand een te maken.
+- Niet `git stash create` (die neemt geen niet-gevolgde bestanden mee), maar een kopie van de index
+  als `GIT_INDEX_FILE` met `add`, `write-tree` en `commit-tree`, met HEAD als ouder: de index en
+  de werkmap van de gebruiker blijven onaangeroerd. Mét niet-gevolgde bestanden, zonder genegeerde
+  en zonder niet-gevolgde boven 50 MB. Geen snapshot als er niets ongecommit is of de tree gelijk
+  is aan de vorige.
+- Gekozen: één ref per worktree met de snapshots in zijn reflog, `refs/git-client-mx/snapshots/main`
+  of `…/worktrees/<naam>`, zoals `refs/stash`; zo toont `git log --all` in de terminal er hoogstens
+  één per worktree. De naamruimte is die van de herstelpunten van de assistent.
+- Wanneer: vóór een harde reset, weggooien, wisselen naar een branch of commit, een interactieve
+  rebase en het weghalen van een worktree met ongecommit werk; en voor elke open repository kort na
+  het openen en daarna elke tien minuten, als er iets veranderde. Opruimen na 7 dagen, op dezelfde
+  momenten.
+- **Restore** zet de bestanden van de snapshot terug zoals ze toen waren (de index blijft staan) en
+  verliest niets: eigen werk in een bestand sinds de snapshot geeft een weigering met de paden;
+  anders eerst een snapshot van de huidige stand, en daarna Ongedaan maken.
+- Nergens als branch: Historie gebruikte al geen `--all`; getest voor Historie, de branchlijst en
+  Lost & found. Getest op git 2.40.1 (Docker), 2.43 (WSL) en 2.54 (Windows). Zie *Vangnet* in
+  [ONTWIKKELEN.md](ONTWIKKELEN.md).
+
+Nog open: een agent-worktree die niet open is in de app krijgt alleen een snapshot vlak voor hij
+weggehaald wordt, niet elke tien minuten. Restore zet niet terug wat gestaged was. Het interval en
+de bewaartijd staan vast (geen instelling), één snapshot weggooien kan niet, en MCP heeft er geen
+tools voor. Wat de assistent in de app doet, dekt zijn eigen herstelpunt, geen snapshot.
+
 ### 31. Windows-dokter
 
 Was een idee onder 16. Eén controle per repository met uitleg en, waar het kan, een oplossing: te
@@ -639,6 +667,29 @@ wijzigingen zelf: wanneer kwam een tekst erbij of verdween hij (`-S`), of met ee
 expressie (`-G`). Dat is traag op een grote repository: afbreekbaar, met voortgang, en eventueel
 beperkt tot een pad.
 
+Klaar (19 nov. 2026). In de toolbar van Historie een vierde veld, **Search changes**, met een keuze
+**Text** (`git log -S`: waar de tekst erbij kwam of verdween) of **Regex** (`git log -G`: commits
+die regels toevoegden of weghaalden die erop passen), met dezelfde vertraging bij typen als de
+andere velden.
+- Backend: `HistoryQuery.Content` en `ContentRegex`, naar `LogOptions` in `internal/git/log.go`;
+  de rest in `internal/git/pickaxe.go`. De waarde gaat als één argument vast aan de optie, nooit via
+  een shell. Een ongeldige regex geeft `invalid_regex` met de uitleg van git. Combineerbaar met
+  bericht, auteur, pad en All branches, zonder graph; zonder onderscheid in hoofdletters, net als
+  de andere velden (in git geldt `-i` voor alles tegelijk).
+- Afbreekbaar: een nieuwe zoekopdracht of **Cancel** annuleert de vorige via de context, en dat
+  stopt git. Intussen staat in de toolbar hoe lang het zoeken al duurt. Een gefilterde historie
+  wacht niet meer op de mutex van de graph. Resultaten in pagina's zoals altijd (`loadMore`).
+- Gekozen: geen `--pickaxe-regex`, geen `--text` en geen maximum; zie *Zoeken in de wijzigingen*
+  in `ONTWIKKELEN.md` voor waarom.
+- In de details van een gevonden commit staan de bestanden met een treffer bovenaan, met het label
+  **match**, en het eerste is gekozen (`HistoryService.ContentMatches`).
+- Go-tests voor `-S` (erbij en weg), `-G`, de combinatie met pad en bericht, een zoekterm die op een
+  optie lijkt, een ongeldige regex, afbreken en de treffers per bestand; Vitest-specs voor het veld,
+  de keuze, Cancel, de fout en de details.
+
+Nog open: zoeken in de wijzigingen via de MCP-server (`get_log` kent het veld nog niet), en een
+volgende pagina die verder zoekt waar de vorige ophield in plaats van opnieuw vanaf het begin.
+
 ### 34. Slimmere Blame
 
 - Opmaakcommits overslaan met `.git-blame-ignore-revs` als de repository dat bestand heeft (alleen
@@ -684,6 +735,28 @@ Een goede en een foute commit kiezen, en dan per stap **Good**, **Bad** of **Ski
 stappen er nog zijn. Of automatisch met het testcommando dat de merge-wachtrij al per repository
 kent (`git bisect run`). Een lopende bisect toont de operatiebalk, net als een merge, met
 **Stop bisect**.
+
+**Klaar (19 nov. 2026).** In Historie: rechtsklik, **Mark as bad (start bisect)…** of **Mark as
+good (start bisect)…**, met de andere kant (hash, branch of tag) in de dialoog of later in de
+lijst. Daarna de operatiebalk met de commit die getest wordt, ongeveer hoeveel stappen er nog zijn,
+**Good**, **Bad**, **Skip**, **Run test command** en **Stop bisect**; in de lijst de labels
+testing, good, bad, skipped en aan het eind first bad, met **Show commit**. Zie *Bisect* in
+`ONTWIKKELEN.md`.
+- Gekozen: de automatische lus draait in de app, niet via `git bisect run`: het testcommando van
+  de wachtrij per stap zoals de wachtrij het draait (Job object), met de uitvoer per stap en
+  **Cancel run**. De exitcodes volgen `git bisect run` (0 good, 125 skip, 1–127 bad; vanaf 128
+  stopt hij). Zonder testcommando vraagt de knop erom.
+- Een bisect uit de terminal herkent de app als bewerking (`BISECT_START`), met zijn eigen termen,
+  paden en `--first-parent`. Tijdens een bisect toont Historie `refs/bisect/*` mee.
+- Veilig: weigert met ongecommitte wijzigingen in gevolgde bestanden; **Stop bisect** breekt eerst
+  de lus af en kan altijd terug, of blijft staan als de begin-branch weg is.
+- Getest op git 2.43 (WSL) en 2.54 (Windows): Go-tests voor handmatige stappen met skip, de lus
+  met een echt testcommando (exit 0, 1 en 125), exitcode 9009, afbreken en stoppen tijdens de lus,
+  alleen overgeslagen commits, eigen termen en paden, een bisect uit de terminal en de weigeringen;
+  Vitest voor de menu-items, de labels en de balk.
+
+Nog open: een bisect met `--no-checkout` uit de terminal kan de app tonen en markeren, maar niet
+automatisch testen; `git bisect visualize`/`replay` en de log bewaren na Stop zitten er niet in.
 
 ### 37. Ondertekende commits
 

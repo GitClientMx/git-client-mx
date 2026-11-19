@@ -19,6 +19,11 @@ export const AskpassRequest = "askpass:request";
 export const AssistantEvent = "assistant:event";
 
 /**
+ * Name of the custom event "bisect:run".
+ */
+export const BisectRun = "bisect:run";
+
+/**
  * Name of the custom event "mcp:activity".
  */
 export const McpActivity = "mcp:activity";

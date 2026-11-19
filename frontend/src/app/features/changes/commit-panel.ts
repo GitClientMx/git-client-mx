@@ -51,6 +51,8 @@ export class CommitPanel {
 
   /** Tijdens een rebase, cherry-pick of revert commit je niet zelf. */
   protected readonly blocked = computed(() => this.operations.operation() !== null && !this.merging());
+  /** Tijdens een bisect staat HEAD los op een oude commit: een commit daar raak je kwijt bij Stop. */
+  protected readonly bisecting = computed(() => this.operations.operation()?.kind === OperationKind.OperationBisect);
   /** Amend kan alleen als er al een commit is, en niet midden in een merge. */
   protected readonly canAmend = computed(() => this.head()?.unborn === false && this.operations.operation() === null);
   protected readonly canCommit = computed(() => {

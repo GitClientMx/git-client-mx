@@ -9,7 +9,8 @@ import (
 // OperationKind is een bewerking die halverwege kan stoppen voor conflicten.
 type OperationKind string
 
-// De bewerkingen. OperationApply (`git am`) kan de app alleen tonen, niet voortzetten.
+// De bewerkingen. OperationApply (`git am`) kan de app alleen tonen, niet voortzetten. Een bisect
+// zet BisectService voort en stopt hem, niet OperationService.
 const (
 	OperationNone       OperationKind = ""
 	OperationMerge      OperationKind = "merge"
@@ -17,13 +18,14 @@ const (
 	OperationCherryPick OperationKind = "cherry-pick"
 	OperationRevert     OperationKind = "revert"
 	OperationApply      OperationKind = "am"
+	OperationBisect     OperationKind = "bisect"
 )
 
 // OperationState is de bewerking die bezig is, met namen die de frontend kan tonen.
 type OperationState struct {
 	Kind OperationKind `json:"kind"`
 	// Branch is de branch waar het om gaat: bij een rebase de branch die opnieuw wordt opgebouwd,
-	// anders de huidige. Leeg als HEAD los staat.
+	// bij een bisect die waar hij begon, anders de huidige. Leeg als HEAD los staat.
 	Branch string `json:"branch"`
 	// Ours en Theirs zijn de namen van de twee kanten van een conflict ("ons" is stage 2, "hun"
 	// stage 3). Bij een rebase is "ons" de branch waarop opgebouwd wordt, en "hun" de eigen commit.
@@ -77,6 +79,9 @@ func (w *Workspace) operationState(ctx context.Context, root string, head git.He
 		state.Theirs = shortHash(op.Incoming)
 	case git.OperationRevert:
 		state.Theirs = "revert of " + shortHash(op.Incoming)
+	case git.OperationBisect:
+		// De branch waar Stop naar teruggaat; Commit is de commit die getest wordt.
+		state.Branch = op.HeadName
 	}
 
 	return state, nil

@@ -5,15 +5,44 @@
   <input class="toolbar__input" type="search" placeholder="Search messages" aria-label="Search commit messages" [value]="store.query().text" (input)="onSearch('text', $event)" />
   <input class="toolbar__input" type="search" placeholder="Author" aria-label="Filter by author" [value]="store.query().author" (input)="onSearch('author', $event)" />
   <input class="toolbar__input" type="search" placeholder="Path, e.g. src/app" aria-label="Filter by path" [value]="store.query().path" (input)="onSearch('path', $event)" />
+  <span class="toolbar__content" role="group" aria-label="Search the changes">
+    <input
+      class="toolbar__input"
+      type="search"
+      placeholder="Search changes"
+      aria-label="Search the changes of commits"
+      [title]="contentTitle()"
+      [value]="store.query().content"
+      (input)="onSearch('content', $event)"
+    />
+    <select
+      class="toolbar__select"
+      aria-label="Search changes as"
+      title="Text: commits that added or removed it. Regex: commits that changed lines matching it."
+      (change)="onContentMode($event)"
+    >
+      <option value="text" [selected]="!store.query().contentRegex">Text</option>
+      <option value="regex" [selected]="store.query().contentRegex">Regex</option>
+    </select>
+  </span>
   <span class="toolbar__status" aria-live="polite">
-    @if (store.loading()) {
+    @if (store.searching()) {
+      Searching changes…
+    } @else if (store.loading()) {
       Loading…
+    } @else if (store.cancelled()) {
+      Search canceled: {{ store.entries().length }} commits found so far
     } @else if (store.filtered()) {
       Filtered: {{ store.entries().length }}{{ store.hasMore() ? '+' : '' }} commits, no graph
     } @else {
       {{ store.entries().length }}{{ store.hasMore() ? '+' : '' }} commits
     }
   </span>
+  @if (store.searching()) {
+    <!-- Buiten de live region: anders leest een schermlezer elke seconde voor. -->
+    <span class="toolbar__elapsed" aria-hidden="true">{{ elapsed() }}</span>
+    <button type="button" class="button button--small" title="Stop searching; the commits found so far stay" (click)="store.cancel()">Cancel</button>
+  }
 </div>
 
 <!-- Altijd aanwezig, zodat de rijen van de grid kloppen; leeg zonder fout. -->
@@ -35,7 +64,7 @@
       }
     </div>
   } @else if (store.entries().length === 0 && !store.loading()) {
-    <p class="message">{{ store.filtered() ? 'No commits found.' : 'This branch has no commits yet.' }}</p>
+    <p class="message">{{ store.cancelled() ? 'Search canceled.' : store.filtered() ? 'No commits found.' : 'This branch has no commits yet.' }}</p>
   } @else {
     <app-commit-list
       [entries]="store.entries()"
@@ -43,6 +72,7 @@
       [lanes]="store.graphWidth()"
       [selected]="store.selected()"
       [ci]="ci.statuses()"
+      [bisect]="bisect.marks()"
       [menu]="commitMenu"
       (selectCommit)="select($event)"
       (nearEnd)="loadMore()"
@@ -68,6 +98,7 @@
       class="details__info"
       [details]="details"
       [selectedFile]="store.selectedFile()"
+      [matches]="store.matches()"
       [menu]="commitMenu"
       (selectFile)="store.selectFile($event)"
       (selectCommit)="select($event)"
@@ -149,6 +180,34 @@
         <span>Interactive rebase from here…</span>
         <span class="menu__hint">Reorder, reword, squash or drop commits</span>
       </button>
+      <div class="menu__separator" role="separator"></div>
+      @if (bisect.active()) {
+        <button type="button" class="menu__item" cdkMenuItem [disabled]="bisectBusy()" (cdkMenuItemTriggered)="bisect.mark(verdicts.BisectBad, c.hash)">
+          <app-icon name="close" [size]="14" />
+          <span>Mark as {{ bisect.badLabel().toLowerCase() }}</span>
+          <span class="menu__hint">This commit has the problem</span>
+        </button>
+        <button type="button" class="menu__item" cdkMenuItem [disabled]="bisectBusy()" (cdkMenuItemTriggered)="bisect.mark(verdicts.BisectGood, c.hash)">
+          <app-icon name="check" [size]="14" />
+          <span>Mark as {{ bisect.goodLabel().toLowerCase() }}</span>
+          <span class="menu__hint">This commit doesn't have the problem</span>
+        </button>
+        <button type="button" class="menu__item" cdkMenuItem [disabled]="bisectBusy()" (cdkMenuItemTriggered)="bisect.mark(verdicts.BisectSkip, c.hash)">
+          <app-icon name="minus" [size]="14" />
+          <span>Skip in bisect</span>
+          <span class="menu__hint">This commit can't be tested</span>
+        </button>
+      } @else {
+        <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy()" (cdkMenuItemTriggered)="startBisect(c, verdicts.BisectBad)">
+          <app-icon name="close" [size]="14" />
+          <span>Mark as bad (start bisect)…</span>
+          <span class="menu__hint">Find the first commit with a problem</span>
+        </button>
+        <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy()" (cdkMenuItemTriggered)="startBisect(c, verdicts.BisectGood)">
+          <app-icon name="check" [size]="14" />
+          <span>Mark as good (start bisect)…</span>
+        </button>
+      }
       <div class="menu__separator" role="separator"></div>
       <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyHash(c)">
         <app-icon name="copy" [size]="14" />

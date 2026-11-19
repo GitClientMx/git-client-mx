@@ -61,6 +61,7 @@ func init() {
 	application.RegisterEvent[services.TerminalOutput](services.EventTerminalOutput)
 	application.RegisterEvent[services.TerminalExit](services.EventTerminalExited)
 	application.RegisterEvent[string](services.EventMergeQueue)
+	application.RegisterEvent[services.BisectRunEvent](services.EventBisectRun)
 }
 
 // eventNotifier stuurt events van de services via Wails naar de frontend.
@@ -231,9 +232,14 @@ func main() {
 	// Proef-worktrees van een eerder proces dat tijdens een test stopte; op de achtergrond, want
 	// git kan er even over doen en de app hoeft er niet op te wachten.
 	go services.RemoveStaleTrials(runner)
+	// Het vangnet: elke tien minuten een snapshot van het ongecommitte werk in elke open
+	// repository, als er iets veranderde, en opruimen na een week.
+	go services.KeepSnapshots(context.Background(), workspace)
 	// Het merge-dossier per agent-branch; de wachtrij maakt er ook het bericht van zijn proef-merges
 	// mee, van Claude als er een API-sleutel is.
 	dossiers := services.NewDossierService(workspace, worktrees, statuses, queue, helper)
+	// Bisect met knoppen; automatisch met het testcommando van de wachtrij.
+	bisect := services.NewBisectService(workspace, queue, notifier)
 	// Agents lezen via get_queue_feedback wat de wachtrij over hun branch vond.
 	options.Services.Queue = services.NewAgentQueue(queue)
 	endpoint := mcp.NewEndpoint(options)
@@ -270,6 +276,7 @@ func main() {
 			application.NewService(toolServices.Operations),
 			application.NewService(toolServices.Stashes),
 			application.NewService(toolServices.Undo),
+			application.NewService(services.NewSnapshotService(workspace)),
 			application.NewService(toolServices.Conflicts),
 			application.NewService(services.NewAskpassService(broker)),
 			application.NewService(services.NewCredentialService(runner, credstore.Store{})),
@@ -280,6 +287,7 @@ func main() {
 			application.NewService(boundaries),
 			application.NewService(terminals),
 			application.NewService(queue),
+			application.NewService(bisect),
 			application.NewService(dossiers),
 			application.NewService(forges),
 			application.NewService(mcp.NewEndpointService(endpoint)),

@@ -30,6 +30,8 @@ export class CommitDetailsView {
 
   readonly details = input.required<CommitDetails>();
   readonly selectedFile = input<CommitFile | null>(null);
+  /** De paden van de bestanden met een treffer voor de zoekopdracht in de wijzigingen; die staan bovenaan. */
+  readonly matches = input<readonly string[]>([]);
   /** Het menu met acties op deze commit, of `null`. */
   readonly menu = input<TemplateRef<unknown> | null>(null);
 
@@ -43,6 +45,18 @@ export class CommitDetailsView {
   protected readonly deleted = ChangeKind.ChangeDeleted;
 
   protected readonly copied = signal(false);
+  /** De bestanden, die met een treffer eerst; verder in de volgorde van git. */
+  protected readonly files = computed(() => {
+    const matches = new Set(this.matches());
+    const files = this.details().files;
+
+    return matches.size === 0 ? files : [...files.filter((f) => matches.has(f.path)), ...files.filter((f) => !matches.has(f.path))];
+  });
+  protected readonly matchCount = computed(() => {
+    const matches = new Set(this.matches());
+
+    return this.details().files.filter((f) => matches.has(f.path)).length;
+  });
   protected readonly value = computed(() => {
     const file = this.selectedFile();
 
@@ -54,6 +68,11 @@ export class CommitDetailsView {
 
     return d.committerEmail !== d.authorEmail || d.committerName !== d.authorName;
   });
+
+  protected isMatch(file: CommitFile): boolean {
+
+    return this.matches().includes(file.path);
+  }
 
   protected badge(file: CommitFile): ReturnType<typeof fileBadge> {
 
