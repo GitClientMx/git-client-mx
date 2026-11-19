@@ -776,7 +776,10 @@ export function createFakeBackend(): FakeBackend {
     commitDetails: vi.fn<Backend['commitDetails']>((_root, hash) => Promise.resolve(details(hash))),
     commitDiff: vi.fn<Backend['commitDiff']>().mockResolvedValue(EMPTY_DIFF),
     ciStatuses: vi.fn<Backend['ciStatuses']>().mockResolvedValue({}),
-    blame: vi.fn<Backend['blame']>((_root, path, rev) => Promise.resolve({ path, rev, lines: [], commits: [] })),
+    blame: vi.fn<Backend['blame']>((_root, path, rev) =>
+      Promise.resolve({ path, rev, lines: [], commits: [], ignoreRevsFile: false, ignoredRevs: false, ignoreRevsProblem: '' }),
+    ),
+    lineHistory: vi.fn<Backend['lineHistory']>(() => operation({ start: 0, end: 0, commits: [], more: false, uncommitted: false })),
     reflog: vi.fn<Backend['reflog']>().mockResolvedValue({ entries: [], limited: false }),
     autostartStatus: vi.fn<Backend['autostartStatus']>(() => Promise.resolve({ supported: true, enabled: false })),
     setAutostart: vi.fn<Backend['setAutostart']>().mockResolvedValue(undefined),

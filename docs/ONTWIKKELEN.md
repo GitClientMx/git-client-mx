@@ -188,6 +188,56 @@ De app heeft geen voorkeur voor een forge (`internal/forge`):
   (tot die voorbij is). Let op: GitHub geeft zonder token 60 verzoeken per uur, en een commit kost
   er twee (checks en statuses).
 
+## Blame en de geschiedenis van regels
+
+Blame toont per regel de commit die hem het laatst veranderde. Regels kiezen gaat met een klik op
+hun nummer (Shift voor een reeks), of door hun tekst te selecteren en daarop te rechtsklikken; in
+de diff van Historie en Wijzigingen ook door tekst te selecteren (zonder selectie telt de regel
+onder de muis).
+
+- **History of these lines** opent naast Blame een paneel met elke commit die precies die regels
+  veranderde, de nieuwste eerst, met alleen dat stuk van de diff; een klik opent de commit in
+  Historie. Dat is `git log -L<start>,<eind>:<pad> --end-of-options <rev>`
+  (`HistoryService.LineHistory`, `internal/git/linelog.go`): het pad zit in het argument van `-L`,
+  de revisie is een hash of een veilige refnaam (`git.ValidRevision`), hoogstens 100 commits
+  (`MaxLineCommits`). Git volgt de regels zelf over hernoemingen heen. Het kan duren (git leest de
+  diff van elke commit van het bestand); het paneel heeft **Cancel**, en sluiten of een nieuwe
+  vraag breekt de vorige af (de Wails-aanroep annuleren stopt git).
+- **History of this function** is `-L :<functie>:<pad>`. De tekst is letterlijk: de backend zet
+  een backslash voor `. [ \ * ^ $ :` (git leest de functie als BRE, en `\:` als een gewone `:`),
+  niet voor `+ ? ( |`, want daar maakt een backslash bij GNU juist een operator van. Blame zoekt
+  de kopregel boven de gekozen regel zoals git dat standaard doet (een regel die met een letter,
+  `_` of `$` begint) en geeft die hele regel mee; de diff neemt de functie achter de hunk-kop.
+  Is er geen, dan is er **History of a function…** met een invoerveld. Een diff-driver uit
+  `.gitattributes` kan andere kopregels kiezen; vindt git de functie niet, dan staat zijn melding
+  in het paneel.
+- **Welke versie:** in Historie de nieuwe kant van de commit, of bij alleen verwijderde regels de
+  oude kant in de eerste ouder. In Wijzigingen, gestaged: de oude kant in HEAD; ongestaged: de
+  werkmap, en alleen verwijderde regels in HEAD als er van dat bestand niets gestaged is (anders
+  is de oude kant de index). `git log -L` begint bij een commit, dus regels uit de werkmap (ook in Blame zonder
+  commit) rekent de backend om naar HEAD met `git diff --unified=0 HEAD -- <pad>`; regels die
+  alleen in de werkmap staan, hebben nog geen geschiedenis. Het paneel zegt het erbij als de
+  regels in HEAD op een andere plek staan.
+- **Blame before this change** gaat naar dezelfde regel in de versie vóór de commit die hem het
+  laatst raakte. Dat komt uit `git blame --porcelain`: per regel het regelnummer in die commit,
+  per commit `previous <ouder> <pad>` (het pad in de ouder, ook na een hernoeming) en
+  `filename`. Het regelnummer in de ouder is bij benadering hetzelfde (de regel veranderde juist
+  in die commit). Terug gaat weer naar waar je was; alles staat in de URL (`line`, `lines`, `fn`,
+  `before`).
+- **Ignore listed commits** (in de toolbar, standaard aan, alleen als de repository
+  `.git-blame-ignore-revs` heeft): Blame met `--ignore-revs-file`, zodat de regels van zo'n
+  commit (zoals alleen opmaak) naar de commit ervoor gaan. Alleen het gewone bestand in de werkmap
+  telt (geen link: die kan naar buiten de repository wijzen). Uit geeft `--ignore-revs-file=`,
+  dat ook `blame.ignoreRevsFile` uit de config leegt. Gemeten op git 2.40, 2.43 en 2.54: een
+  volledige hash die de repository niet kent, slaat git stil over; een verkorte hash of andere
+  tekst laat hem stoppen (`invalid object name`). De app controleert het bestand vooraf en toont
+  dan zonder overslaan, met de regel die niet klopt; weigert git het toch, dan ook. De assistent
+  mag `--ignore-revs-file` niet (`internal/assistant/policy.go`): daar zou het een bestand van
+  buiten lezen.
+- **Moved lines** (toolbar): niet volgen, binnen het bestand (`-M`) of ook uit andere bestanden
+  die in dezelfde commit veranderden (`-C`). Beide keuzes onthoudt de app (`BlamePreferences`).
+- MCP (`get_blame`) gebruikt `HistoryService.Blame` zonder die keuzes: zoals git standaard doet.
+
 ## Lost & found
 
 De weergave **Lost & found** toont de reflog van HEAD en van elke lokale branch: waar ze stonden,

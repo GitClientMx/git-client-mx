@@ -13,6 +13,8 @@ import { OperationStore } from '../../core/state/operation-store';
 import { ChangeKind, HistoryQuery } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { DiffMenuAction, DiffPanel } from '../../shared/diff/diff-panel';
+import { DiffLines } from '../../shared/diff/diff-rows';
+import { DiffSources, lineHistoryActions } from '../../shared/diff/line-history';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { prompt } from '../../shared/ui/prompt-dialog';
@@ -125,6 +127,30 @@ export class HistoryPage {
         { label: 'Blame', icon: 'blame', disabled: !this.canBlameFile(), run: () => void this.navigation.showBlame(file.path, hash) },
       ],
     ];
+  });
+
+  /**
+   * "History of these lines" in de diff: de nieuwe kant staat in deze commit, de oude kant in de
+   * eerste ouder (de diff is ten opzichte daarvan), onder het oude pad bij een hernoeming.
+   */
+  protected readonly diffLineMenu = computed(() => {
+    const file = this.store.selectedFile();
+    const hash = this.store.selected() ?? '';
+    const parent = this.store.details()?.parents[0] ?? '';
+
+    if (file === null || hash === '') {
+      return null;
+    }
+
+    const sources: DiffSources = {
+      old: parent === '' ? null : { path: file.origPath || file.path, rev: parent },
+      new: this.canBlameFile() ? { path: file.path, rev: hash } : null,
+      fn: null,
+    };
+
+    sources.fn = sources.new ?? sources.old;
+
+    return (lines: DiffLines): DiffMenuAction[] => lineHistoryActions(lines, sources, this.navigation);
   });
 
   /** De gekozen commit, voor het menu. */

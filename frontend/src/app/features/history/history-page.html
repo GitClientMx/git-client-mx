@@ -85,6 +85,7 @@
       [loading]="store.diffLoading()"
       [error]="store.diffError()"
       [menuActions]="diffMenu()"
+      [lineMenu]="diffLineMenu()"
     >
       @if (store.selectedFile(); as file) {
         <span diffActions class="button-row">

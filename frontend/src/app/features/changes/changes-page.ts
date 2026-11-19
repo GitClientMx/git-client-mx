@@ -5,9 +5,12 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } 
 import { Area, ChangesStore, LineAction } from '../../core/state/changes-store';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { StashStore } from '../../core/state/stash-store';
+import { ChangeKind } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { DiffMenuAction, DiffPanel } from '../../shared/diff/diff-panel';
+import { DiffLines } from '../../shared/diff/diff-rows';
 import { HunkAction, LineToggle } from '../../shared/diff/diff-viewer';
+import { DiffSources, lineHistoryActions } from '../../shared/diff/line-history';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
@@ -109,6 +112,29 @@ export class ChangesPage {
     ];
 
     return [lines, file];
+  });
+
+  /**
+   * "History of these lines" in de diff. Gestaged is de oude kant HEAD (de nieuwe is de index,
+   * zonder geschiedenis); ongestaged is de nieuwe kant de werkmap, die de backend naar HEAD
+   * omrekent. De oude kant is daar de index: die is alleen HEAD als er van dit bestand niets
+   * gestaged is. Een nieuw bestand heeft nog geen geschiedenis.
+   */
+  protected readonly diffLineMenu = computed(() => {
+    const file = this.store.selectedFile();
+    const path = this.fileWithHistory();
+    const head = this.store.status()?.head.commit ?? '';
+
+    if (file === null || path === null || head === '') {
+      return null;
+    }
+
+    const atHead = { path, rev: head };
+    const sources: DiffSources = this.stagedArea()
+      ? { old: atHead, new: null, fn: atHead }
+      : { old: file.staged === ChangeKind.ChangeNone ? atHead : null, new: { path: file.path, rev: '' }, fn: { path: file.path, rev: '' } };
+
+    return (lines: DiffLines): DiffMenuAction[] => lineHistoryActions(lines, sources, this.navigation);
   });
 
   /** Opbergen kan met wijzigingen en zonder conflicten: git kan een conflict niet opbergen. */

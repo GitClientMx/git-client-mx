@@ -1,3 +1,5 @@
+import { DestroyRef } from '@angular/core';
+
 /**
  * De geselecteerde tekst als de muis erop staat, anders een lege string. Een contextmenu kopieert
  * zo alleen wat de gebruiker aanwijst, zoals een browser dat ook doet; een selectie ergens anders
@@ -20,6 +22,49 @@ export function selectedTextAt(event: MouseEvent): string {
   }
 
   return '';
+}
+
+/**
+ * Roept handler aan bij elke rechtsklik in element, vóór de contextmenu's van de CDK erin. Zo'n
+ * menu zet bij openen de focus op zijn eerste item, en dat kan de tekstselectie opheffen (jsdom
+ * doet dat); in de capture-fase is de selectie er nog. Stopt als ref verdwijnt.
+ */
+export function beforeContextMenus(element: HTMLElement, handler: (event: MouseEvent) => void, ref: DestroyRef): void {
+
+  element.addEventListener('contextmenu', handler, { capture: true });
+  ref.onDestroy(() => element.removeEventListener('contextmenu', handler, { capture: true }));
+}
+
+/**
+ * De regels waarop een rechtsklik slaat: elke regel is een element met `data-<name>` (zoals
+ * `data-line`). Valt de klik op een regel die (deels) geselecteerd is, dan de regels waar de
+ * selectie begint en eindigt; anders alleen de aangeklikte regel. `null` buiten een regel.
+ */
+export function linesAt(event: MouseEvent, name: string): { from: string; to: string } | null {
+
+  const attribute = `data-${name}`;
+  const row = event.target instanceof Element ? event.target.closest(`[${attribute}]`) : null;
+  const clicked = row?.getAttribute(attribute) ?? null;
+  const selection = window.getSelection();
+
+  if (row !== null && selection !== null && !selection.isCollapsed && selection.containsNode(row, true)) {
+    const from = valueAt(selection.anchorNode, attribute) ?? clicked;
+    const to = valueAt(selection.focusNode, attribute) ?? clicked;
+
+    if (from !== null && to !== null) {
+      return { from, to };
+    }
+  }
+
+  return clicked === null ? null : { from: clicked, to: clicked };
+}
+
+/** De waarde van een attribuut op het dichtstbijzijnde element eromheen dat het heeft. */
+function valueAt(node: Node | null, attribute: string): string | null {
+
+  const element = node instanceof Element ? node : (node?.parentElement ?? null);
+
+  return element?.closest(`[${attribute}]`)?.getAttribute(attribute) ?? null;
 }
 
 /**

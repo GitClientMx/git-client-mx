@@ -602,6 +602,27 @@ precies die regels veranderde, met alleen dat stuk van de diff. Ook voor een fun
 (`-L :<naam>:<bestand>`). Nuttiger dan de historie van het hele bestand, en weinig clients hebben
 het.
 
+Klaar (19 nov. 2026):
+- Regels kiezen in Blame met een klik op hun nummer (Shift voor een reeks) of door hun tekst te
+  selecteren; in de diff van Historie en Wijzigingen door tekst te selecteren, of de regel onder de
+  muis. Dan in het rechtsklikmenu **History of these lines**, **History of this function** (als er
+  een kopregel boven staat: in Blame in het bestand, in de diff eerst in de hunk en anders achter de
+  hunk-kop) of **History of a function…** met een invoerveld.
+- Een paneel naast Blame, geen dialoog of eigen tab: de regels blijven zichtbaar naast hun
+  geschiedenis, alles staat in de URL (`lines`, `fn`), dus Terug na een klik op een commit (die
+  opent in Historie) komt er weer uit. Per commit alleen het stuk diff; hernoemingen erbij.
+- Backend: `HistoryService.LineHistory` met `git log -L` (`internal/git/linelog.go`): het pad in het
+  argument van `-L`, de revisie na `--end-of-options` en vooraf langs `ValidRevision` (hash of
+  veilige refnaam), de functienaam letterlijk (BRE-escape), hoogstens 100 commits, afbreekbaar.
+  Regels uit de werkmap rekent de backend om naar HEAD (`git diff --unified=0 HEAD`); nieuwe regels
+  hebben nog geen geschiedenis. Gemeten op git 2.40, 2.43 en 2.54 (2.40 en 2.43 zetten geen
+  `index`-regel in de uitvoer). Go-tests voor het parsen met meerdere commits en een hernoeming, de
+  functie-modus (ook `Foo::bar`), de weigeringen en het omrekenen.
+
+Nog open: in de ongestagede diff van Wijzigingen zijn alleen verwijderde regels niet te volgen als
+hetzelfde bestand ook gestagede wijzigingen heeft (de oude kant is dan de index en niet HEAD); geen
+voortgang tijdens het zoeken (alleen Cancel).
+
 ### 33. Zoeken in de inhoud van wijzigingen (`-S`/`-G`)
 
 Historie zoekt nu op bericht, auteur en pad (`HistoryQuery`). Een vierde veld zoekt in de
@@ -616,6 +637,25 @@ beperkt tot een pad.
 - Verplaatste en gekopieerde regels volgen (`-M`, `-C`), als keuze in de toolbar.
 - **Blame before this change**: dezelfde regel bekijken in de versie vóór de commit die hem het
   laatst raakte.
+
+Klaar (19 nov. 2026):
+- **Ignore listed commits** in de toolbar, standaard aan en onthouden, alleen als de repository
+  `.git-blame-ignore-revs` heeft: Blame met `--ignore-revs-file` (`HistoryService.BlameWith`). Alleen
+  het gewone bestand in de werkmap (geen link). Git slaat een onbekende volledige hash stil over en
+  stopt bij een verkorte (2.40, 2.43, 2.54); de app controleert het bestand vooraf en toont dan de
+  blame zonder, met de regel die niet klopt. Uit leegt ook `blame.ignoreRevsFile` uit de config. De
+  regels van de assistent bleven zoals ze waren.
+- **Moved lines** in de toolbar: niet volgen, binnen het bestand (`-M`) of ook uit andere bestanden
+  (`-C`), onthouden per gebruiker. Een andere keuze laat de regels staan tot de nieuwe er zijn.
+- **Blame before this change** in het rechtsklikmenu: de ouder en het pad daar uit `previous` in
+  `git blame --porcelain`, en de regel uit het regelnummer in de commit; Terug gaat terug. De kop
+  zegt "before <commit>".
+- Go-tests voor de ignore-revs-file (aan, uit via de config, ongeldig, door git geweigerd, een
+  link), -M/-C en de blame van de ouder over een hernoeming; Vitest-specs voor selectie, menu,
+  toolbar en paneel. Zie *Blame en de geschiedenis van regels* in `ONTWIKKELEN.md`.
+
+Nog open: het regelnummer in de ouder is bij benadering (de regel veranderde juist daar); MCP
+(`get_blame`) kent de keuzes niet.
 
 ## Krachtige git-functies, maar veilig
 

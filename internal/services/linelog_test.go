@@ -10,11 +10,11 @@ import (
 	"git-client-mx/internal/git"
 )
 
-// revParse geeft de hash van rev in de repository van e.
-func revParse(t *testing.T, e *env, rev string) string {
+// blameTestHead geeft de hash van HEAD in de repository van e.
+func blameTestHead(t *testing.T, e *env) string {
 	t.Helper()
 
-	out, err := git.NewRunner().Read(context.Background(), e.root, "rev-parse", "--verify", "--end-of-options", rev)
+	out, err := git.NewRunner().Read(context.Background(), e.root, "rev-parse", "--verify", "HEAD")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,9 +29,9 @@ func TestBlameWithIgnoreRevsFile(t *testing.T) {
 	ctx := context.Background()
 	history := NewHistoryService(e.repos.workspace)
 	e.commit("a.go", "func a() {\n\treturn 1\n}\n")
-	first := revParse(t, e, "HEAD")
+	first := blameTestHead(t, e)
 	e.commit("a.go", "func a() {\n    return 1\n}\n")
-	format := revParse(t, e, "HEAD")
+	format := blameTestHead(t, e)
 	on := BlameOptions{IgnoreRevs: true, Moves: BlameMovesOff}
 
 	// Zonder het bestand is er niets te kiezen.
@@ -86,7 +86,7 @@ func TestBlameIgnoreRevsOnlyReadsARegularFile(t *testing.T) {
 	e := openRepo(t)
 	e.commit("a.txt", "een\n")
 	outside := filepath.Join(t.TempDir(), "elders")
-	if err := os.WriteFile(outside, []byte(revParse(t, e, "HEAD")+"\n"), 0o600); err != nil {
+	if err := os.WriteFile(outside, []byte(blameTestHead(t, e)+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(outside, filepath.Join(e.root, IgnoreRevsFile)); err != nil {
@@ -110,11 +110,11 @@ func TestBlameWithMovesAndTheVersionBefore(t *testing.T) {
 	e.commit("y.txt", "y begint hier\n")
 	e.git("add", "x.txt")
 	e.git("commit", "--quiet", "-m", "x erbij")
-	first := revParse(t, e, "HEAD")
+	first := blameTestHead(t, e)
 	e.write("x.txt", "x begint hier\n")
 	e.write("y.txt", "y begint hier\n"+block)
 	e.git("commit", "--quiet", "-am", "blok naar y")
-	moved := revParse(t, e, "HEAD")
+	moved := blameTestHead(t, e)
 
 	blame, err := history.BlameWith(ctx, e.root, "y.txt", "", BlameOptions{Moves: BlameMovesFiles})
 	if err != nil {
@@ -165,9 +165,9 @@ func TestLineHistoryService(t *testing.T) {
 	}
 
 	e.commit("a.txt", "een\ntwee\ndrie\n")
-	first := revParse(t, e, "HEAD")
+	first := blameTestHead(t, e)
 	e.commit("a.txt", "een\nTWEE\ndrie\n")
-	second := revParse(t, e, "HEAD")
+	second := blameTestHead(t, e)
 	e.git("notes", "--ref=agents", "add", "-m", "Request: Hoofdletters", second)
 
 	result, err = history.LineHistory(ctx, e.root, LineHistoryQuery{Path: "a.txt", Rev: second, Start: 2, End: 2})

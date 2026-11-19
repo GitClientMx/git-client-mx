@@ -1,4 +1,5 @@
 import { FileDiff, Hunk, LineKind } from '../../core/wails/backend';
+import { functionLineAt } from './function-line';
 
 /** Een kant van een regel in de weergave naast elkaar. */
 export interface Cell {
@@ -127,6 +128,71 @@ export function changedLinesBetween(diff: FileDiff, from: string, to: string): s
 export function changedLinesOfHunk(diff: FileDiff, hunk: number): string[] {
 
   return (diff.hunks[hunk]?.lines ?? []).flatMap((line, i) => (line.kind === LineKind.LineContext ? [] : [lineKey(hunk, i)]));
+}
+
+/** Een reeks regels in een bestand, vanaf 1 en inclusief. */
+export interface LineRange {
+  start: number;
+  end: number;
+}
+
+/** Welke regels van het bestand een stuk van de diff beslaat, aan beide kanten, voor "History of these lines". */
+export interface DiffLines {
+  /** De regels aan de oude kant (verwijderd en ongewijzigd); `null` als het alleen toegevoegde regels zijn. */
+  old: LineRange | null;
+  /** De regels aan de nieuwe kant (toegevoegd en ongewijzigd); `null` als het alleen verwijderde regels zijn. */
+  new: LineRange | null;
+  /**
+   * De kopregel van de functie waar het stuk in staat: de eerste erboven in de hunk, of anders die
+   * git achter de hunk-kop zette (de functie van het begin van de hunk). Leeg als die er niet is.
+   */
+  functionLine: string;
+}
+
+/**
+ * De regels tussen twee regels van de diff ("hunk:regel", inclusief, in welke volgorde ook), aan
+ * beide kanten. Zonder regels, alleen een hunk (de muis op de kop): alleen de functie van die hunk.
+ */
+export function diffLinesBetween(diff: FileDiff, from: string | null, to: string | null, hunk: number | null = null): DiffLines | null {
+
+  const all = diff.hunks.flatMap((h, index) => h.lines.map((line, i) => ({ key: lineKey(index, i), hunk: index, line })));
+  const keys = [from ?? to, to ?? from];
+  const a = all.findIndex((entry) => entry.key === keys[0]);
+  const b = all.findIndex((entry) => entry.key === keys[1]);
+
+  if (a === -1 || b === -1) {
+    const header = hunk === null ? undefined : diff.hunks[hunk]?.header;
+
+    return header === undefined ? null : { old: null, new: null, functionLine: functionContext(header) };
+  }
+
+  const first = Math.min(a, b);
+  const picked = all.slice(first, Math.max(a, b) + 1);
+  const range = { old: rangeOf(picked.map((entry) => entry.line.oldNumber)), new: rangeOf(picked.map((entry) => entry.line.newNumber)) };
+  // De functie aan de kant die gevolgd wordt (de nieuwe als die er is): de regels van de hunk tot
+  // en met de eerste gekozen regel, zonder die van de andere kant.
+  const hunkLines = all.slice(0, first + 1).filter((entry) => entry.hunk === all[first].hunk);
+  const skipped = range.new === null ? LineKind.LineAdded : LineKind.LineDeleted;
+  const side = hunkLines.filter((entry) => entry.line.kind !== skipped).map((entry) => entry.line.content);
+  const found = functionLineAt(side, side.length - 1);
+
+  // Geen kopregel in de hunk boven de regel: dan de functie die git achter de hunk-kop zette.
+  return { ...range, functionLine: found === undefined ? functionContext(diff.hunks[all[first].hunk].header) : (found ?? '') };
+}
+
+/** De functie achter een hunk-kop: "@@ -1,3 +1,4 @@ func Een() {" geeft "func Een() {". */
+export function functionContext(header: string): string {
+
+  return /^@@ [^@]* @@(.*)$/.exec(header)?.[1].trim() ?? '';
+}
+
+/** De kleinste en grootste van de regelnummers; 0 betekent dat de regel aan die kant niet bestaat. */
+function rangeOf(numbers: number[]): LineRange | null {
+
+  // Niet Math.min(...numbers): een selectie over een hele grote diff zijn te veel argumenten.
+  const present = numbers.filter((n) => n > 0);
+
+  return present.length === 0 ? null : { start: present.reduce((a, b) => Math.min(a, b)), end: present.reduce((a, b) => Math.max(a, b)) };
 }
 
 /**

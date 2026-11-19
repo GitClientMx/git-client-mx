@@ -32,6 +32,7 @@ import {
   AutostartService,
   AutostartStatus,
   Blame,
+  BlameOptions,
   BoundaryService,
   BranchList,
   BranchService,
@@ -57,6 +58,8 @@ import {
   IdentityScope,
   IdentityService,
   ImagePair,
+  LineHistory,
+  LineHistoryQuery,
   LineSelection,
   Logins,
   LogPage,
@@ -109,6 +112,7 @@ export type {
   Blame,
   BlameCommit,
   BlameLine,
+  BlameOptions,
   BoundaryFile,
   BranchInfo,
   BranchList,
@@ -132,6 +136,9 @@ export type {
   Identity,
   IdentityInfo,
   ImagePair,
+  LineCommit,
+  LineHistory,
+  LineHistoryQuery,
   LineSelection,
   LogEntry,
   Login,
@@ -198,6 +205,7 @@ export type {
 export { Class as CommandClass, Severity } from '@bindings/git-client-mx/internal/assistant';
 export {
   AgentState,
+  BlameMoves,
   ChangeKind,
   ConflictKind,
   ConflictResolution,
@@ -382,10 +390,19 @@ export class Backend {
     return call(() => HistoryService.CommitImages(root, hash, path, origPath));
   }
 
-  /** Per regel wie hem het laatst veranderde: op commit rev, of met een lege rev in de werkmap. */
-  blame(root: string, path: string, rev: string): Promise<Blame> {
+  /**
+   * Per regel wie hem het laatst veranderde: op commit rev, of met een lege rev in de werkmap. Met
+   * de keuzes uit de toolbar: commits uit `.git-blame-ignore-revs` overslaan, verplaatste regels volgen.
+   */
+  blame(root: string, path: string, rev: string, options: BlameOptions): Promise<Blame> {
 
-    return call(() => HistoryService.Blame(root, path, rev));
+    return call(() => HistoryService.BlameWith(root, path, rev, options));
+  }
+
+  /** De commits die precies deze regels of deze functie veranderden (`git log -L`); afbreekbaar, want dat kan duren. */
+  lineHistory(root: string, query: LineHistoryQuery): Operation<LineHistory> {
+
+    return operation(() => HistoryService.LineHistory(root, query));
   }
 
   /** Lost & found: waar HEAD en de lokale branches de laatste tijd stonden, met de verloren commits. */

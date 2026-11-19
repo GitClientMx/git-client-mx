@@ -1,13 +1,14 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemCheckbox, CdkMenuItemRadio } from '@angular/cdk/menu';
-import { ChangeDetectionStrategy, Component, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 
 import { AppError } from '../../core/wails/app-error';
 import { FileDiff, ImagePair } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { Icon, IconName } from '../ui/icon';
-import { selectedTextAt } from '../ui/selection';
+import { beforeContextMenus, linesAt, selectedTextAt } from '../ui/selection';
 import { DiffPreferences } from './diff-preferences';
+import { DiffLines, diffLinesBetween } from './diff-rows';
 import { DiffMode, DiffViewer, HunkAction, LineToggle } from './diff-viewer';
 import { ImageDiff } from './image-diff';
 
@@ -15,6 +16,8 @@ import { ImageDiff } from './image-diff';
 export interface DiffMenuAction {
   label: string;
   icon: IconName;
+  /** Een uitleg onder het label, zoals de regels of de functie waar het om gaat. */
+  hint?: string;
   disabled?: boolean;
   run: () => void;
 }
@@ -29,8 +32,11 @@ export interface DiffMenuAction {
  * knoppen voor het hele bestand via `[diffActions]` in de kop.
  *
  * Een rechtsklik opent een menu: de geselecteerde tekst kopiëren, de acties van de hunk onder de
- * muis, de acties van de pagina (`menuActions`, in groepen met een streep ertussen), het pad
- * kopiëren en de weergave.
+ * muis, de acties voor de regels daar (`lineMenu`), de acties van de pagina (`menuActions`, in
+ * groepen met een streep ertussen), het pad kopiëren en de weergave.
+ *
+ * De regels van `lineMenu` zijn de geselecteerde regels als de klik op de selectie valt, en anders
+ * de regel onder de muis; zo kiest de gebruiker regels door hun tekst te selecteren.
  */
 @Component({
   selector: 'app-diff-panel',
@@ -61,6 +67,8 @@ export class DiffPanel {
   readonly hunkActions = input<HunkAction[]>([]);
   /** De acties van de pagina in het contextmenu, per groep. */
   readonly menuActions = input<DiffMenuAction[][]>([]);
+  /** De acties voor de regels onder de muis of in de selectie, zoals "History of these lines". */
+  readonly lineMenu = input<((lines: DiffLines) => DiffMenuAction[]) | null>(null);
 
   readonly toggleLine = output<LineToggle>();
   readonly hunkAction = output<{ hunk: number; action: string }>();
@@ -68,19 +76,36 @@ export class DiffPanel {
   protected readonly preferences = inject(DiffPreferences);
   protected readonly clipboard = inject(Clipboard);
 
-  /** Waar de rechtsklik op viel: de geselecteerde tekst daar, en de hunk. */
-  protected readonly menuTarget = signal<{ text: string; hunk: number | null }>({ text: '', hunk: null });
+  /** Waar de rechtsklik op viel: de geselecteerde tekst daar, de hunk en de regels. */
+  protected readonly menuTarget = signal<{ text: string; hunk: number | null; lines: DiffLines | null }>({ text: '', hunk: null, lines: null });
+
+  /** De acties van `lineMenu` voor de regels waar de rechtsklik op viel. */
+  protected readonly lineActions = computed(() => {
+    const lines = this.menuTarget().lines;
+    const menu = this.lineMenu();
+
+    return lines === null || menu === null ? [] : menu(lines);
+  });
 
   /** Begint met de onthouden keuze; setMode past hem aan en onthoudt de nieuwe. */
   protected readonly mode = linkedSignal<DiffMode>(() => (read(this.storageKey()) === 'split' ? 'split' : 'unified'));
   protected readonly errorMessage = errorText(this.error);
 
-  protected onContextMenu(event: MouseEvent): void {
+  constructor() {
+
+    beforeContextMenus(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement, (event) => this.onContextMenu(event), inject(DestroyRef));
+  }
+
+  /** Een rechtsklik: de selectie, de hunk en de regels daar, voor het menu (zie beforeContextMenus). */
+  private onContextMenu(event: MouseEvent): void {
 
     const row = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-hunk]') : null;
-    const hunk = row?.dataset['hunk'];
+    const hunk = row?.dataset['hunk'] === undefined ? null : Number(row.dataset['hunk']);
+    const diff = this.diff();
+    const at = linesAt(event, 'line');
+    const lines = diff === null || this.lineMenu() === null ? null : diffLinesBetween(diff, at?.from ?? null, at?.to ?? null, hunk);
 
-    this.menuTarget.set({ text: selectedTextAt(event), hunk: hunk === undefined ? null : Number(hunk) });
+    this.menuTarget.set({ text: selectedTextAt(event), hunk, lines });
   }
 
   protected setMode(mode: DiffMode): void {
