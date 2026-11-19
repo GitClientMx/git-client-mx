@@ -188,6 +188,45 @@ De app heeft geen voorkeur voor een forge (`internal/forge`):
   (tot die voorbij is). Let op: GitHub geeft zonder token 60 verzoeken per uur, en een commit kost
   er twee (checks en statuses).
 
+## Zoeken in de wijzigingen
+
+Historie heeft naast bericht, auteur en pad een vierde zoekveld, **Search changes**, dat in de
+wijzigingen zelf zoekt (`HistoryQuery.Content` en `ContentRegex`; in git `internal/git/pickaxe.go`).
+
+- **Text** is `git log -S<tekst>`: commits waarin het aantal keer dat de tekst voorkomt verandert,
+  dus waar hij erbij kwam of verdween. Een regel die alleen anders werd, telt niet.
+- **Regex** is `git log -G<regex>`: elke commit die een regel toevoegde of weghaalde die op de
+  reguliere expressie past (POSIX, uitgebreid, zoals `grep -E`). Een ongeldige expressie geeft de
+  foutcode `invalid_regex` met de uitleg van git ("Unmatched ( or \("), niet de ruwe fout.
+- De waarde zit vast aan de optie, in één argument: `-S--output=x` is een zoekterm, geen optie. Geen
+  shell. Zoals de andere velden hoogstens 500 tekens en geen NUL, en zonder onderscheid in
+  hoofdletters. Dat laatste kan niet anders: `--regexp-ignore-case` voor bericht en auteur geldt in
+  git ook voor `-S` en `-G`, en anders zou het afhangen van of die velden gevuld zijn.
+- Combineerbaar met bericht, auteur, pad en All branches; zoals elk filter zonder graph.
+  Merge-commits vindt het niet: `git log` maakt zonder `-m` geen diff van een merge, en de wijziging
+  staat al in de commit op de branch zelf.
+- Bewust niet: `--pickaxe-regex` (maakt van `-S` een telling van een regex; `-G` is de duidelijkere
+  vraag), `--text` (dan zoekt `-G` ook in binaire bestanden: traag, met treffers in willekeurige
+  bytes; `-S` doet dat al wel) en een maximum aantal commits. Het zoeken is af te breken, en een
+  pad maakt het veel sneller: git vergelijkt dan alleen dat deel van de boom.
+- Traag op een grote repository, dus toont de toolbar **Searching changes…** met hoe lang al, en
+  **Cancel**. Afbreken gaat via de context: de frontend annuleert de promise
+  (`CancellablePromise.cancelOn` met een `AbortSignal`), Wails annuleert de `ctx` van
+  `HistoryService.Log`, en `exec.CommandContext` stopt git. Zo breekt een nieuwe zoekopdracht ook
+  de vorige af. Na Cancel blijft staan wat er al gevonden was, zonder volgende pagina.
+- Een zoekopdracht in de wijzigingen ververst niet vanzelf bij `repo:changed`: die komt ook bij
+  stagen en bij het automatisch ophalen, en dan zou git telkens opnieuw door de hele historie
+  zoeken, of een afgebroken zoekopdracht weer starten. Een nieuwe commit verschijnt pas als je de
+  zoekopdracht verandert.
+- Een gefilterde historie heeft geen graph en dus geen sessie: `Log` neemt dan de mutex van de graph
+  niet, zodat een trage zoekopdracht Historie van een andere repository niet ophoudt.
+- Pagina's zoals altijd (`loadMore`, 300 per keer). Elke pagina laat git opnieuw vanaf het begin
+  zoeken (`--skip`), dus een tweede pagina kost ongeveer twee keer de eerste. Treffers zijn meestal
+  zeldzaam; dan is de eerste pagina vaak al de hele historie.
+- In de details van een gevonden commit staan de bestanden met een treffer bovenaan, met het label
+  **match**, en is de eerste ervan gekozen. Dat geeft `HistoryService.ContentMatches`:
+  `git diff-tree -S`/`-G` op die ene commit, waarna git alleen de bestanden met een treffer toont.
+
 ## Lost & found
 
 De weergave **Lost & found** toont de reflog van HEAD en van elke lokale branch: waar ze stonden,

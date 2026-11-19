@@ -358,10 +358,21 @@ export class Backend {
     return call(() => CommitService.LastMessage(root));
   }
 
-  /** Een pagina van de historie, met graph als er niet gefilterd wordt. */
-  log(root: string, query: HistoryQuery, offset: number, limit: number): Promise<LogPage> {
+  /**
+   * Een pagina van de historie, met graph als er niet gefilterd wordt. Met signal is hij af te
+   * breken, zoals een trage zoekopdracht in de wijzigingen; dat stopt ook git.
+   */
+  log(root: string, query: HistoryQuery, offset: number, limit: number, signal?: AbortSignal): Promise<LogPage> {
 
-    return call(() => HistoryService.Log(root, query, offset, limit));
+    const promise = HistoryService.Log(root, query, offset, limit);
+
+    return call(() => (signal === undefined ? promise : promise.cancelOn(signal)));
+  }
+
+  /** De bestanden in een commit waarvan de wijziging past bij een zoekopdracht in de inhoud (HistoryQuery.content). */
+  contentMatches(root: string, hash: string, content: string, regex: boolean): Promise<string[]> {
+
+    return call(() => HistoryService.ContentMatches(root, hash, content, regex));
   }
 
   /** Een commit met volledig bericht en gewijzigde bestanden. */

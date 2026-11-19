@@ -609,6 +609,29 @@ wijzigingen zelf: wanneer kwam een tekst erbij of verdween hij (`-S`), of met ee
 expressie (`-G`). Dat is traag op een grote repository: afbreekbaar, met voortgang, en eventueel
 beperkt tot een pad.
 
+Klaar (19 nov. 2026). In de toolbar van Historie een vierde veld, **Search changes**, met een keuze
+**Text** (`git log -S`: waar de tekst erbij kwam of verdween) of **Regex** (`git log -G`: commits
+die regels toevoegden of weghaalden die erop passen), met dezelfde vertraging bij typen als de
+andere velden.
+- Backend: `HistoryQuery.Content` en `ContentRegex`, naar `LogOptions` in `internal/git/log.go`;
+  de rest in `internal/git/pickaxe.go`. De waarde gaat als één argument vast aan de optie, nooit via
+  een shell. Een ongeldige regex geeft `invalid_regex` met de uitleg van git. Combineerbaar met
+  bericht, auteur, pad en All branches, zonder graph; zonder onderscheid in hoofdletters, net als
+  de andere velden (in git geldt `-i` voor alles tegelijk).
+- Afbreekbaar: een nieuwe zoekopdracht of **Cancel** annuleert de vorige via de context, en dat
+  stopt git. Intussen staat in de toolbar hoe lang het zoeken al duurt. Een gefilterde historie
+  wacht niet meer op de mutex van de graph. Resultaten in pagina's zoals altijd (`loadMore`).
+- Gekozen: geen `--pickaxe-regex`, geen `--text` en geen maximum; zie *Zoeken in de wijzigingen*
+  in `ONTWIKKELEN.md` voor waarom.
+- In de details van een gevonden commit staan de bestanden met een treffer bovenaan, met het label
+  **match**, en het eerste is gekozen (`HistoryService.ContentMatches`).
+- Go-tests voor `-S` (erbij en weg), `-G`, de combinatie met pad en bericht, een zoekterm die op een
+  optie lijkt, een ongeldige regex, afbreken en de treffers per bestand; Vitest-specs voor het veld,
+  de keuze, Cancel, de fout en de details.
+
+Nog open: zoeken in de wijzigingen via de MCP-server (`get_log` kent het veld nog niet), en een
+volgende pagina die verder zoekt waar de vorige ophield in plaats van opnieuw vanaf het begin.
+
 ### 34. Slimmere Blame
 
 - Opmaakcommits overslaan met `.git-blame-ignore-revs` als de repository dat bestand heeft (alleen

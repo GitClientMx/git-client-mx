@@ -53,6 +53,10 @@ const (
 	CodeInternal    = "internal"
 )
 
+// CodeInvalidRegex betekent dat git de reguliere expressie van een zoekopdracht in de historie
+// niet kon lezen (HistoryQuery.ContentRegex); Detail zegt waarom, zoals "Unmatched ( or \(".
+const CodeInvalidRegex = "invalid_regex"
+
 // Foutcodes rond logins, SSH-sleutels en identiteit.
 const (
 	// CodeAuthFailed: de remote liet de gebruiker niet binnen (een login of SSH-sleutel). Remote
@@ -140,6 +144,7 @@ func toError(err error) error {
 	}
 
 	var gitErr *git.Error
+	var regexErr *git.RegexError
 	switch {
 	case errors.Is(err, git.ErrGitNotFound):
 		return &Error{Code: CodeGitNotFound}
@@ -173,6 +178,8 @@ func toError(err error) error {
 		return &Error{Code: CodeNothingToStash}
 	case errors.Is(err, git.ErrStaleStash):
 		return &Error{Code: CodeStaleStash}
+	case errors.As(err, &regexErr):
+		return &Error{Code: CodeInvalidRegex, Detail: regexErr.Reason}
 	case errors.Is(err, git.ErrNoMergeBase):
 		return &Error{Code: CodeGitFailed, Detail: "the branches have no common history"}
 	case errors.Is(err, trash.ErrUnsupported):

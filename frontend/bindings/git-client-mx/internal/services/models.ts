@@ -1462,6 +1462,14 @@ export class HistoryQuery {
      */
     "path": string;
 
+    /**
+     * Content zoekt in de wijzigingen zelf, zonder onderscheid in hoofdletters: commits waarin
+     * de tekst erbij kwam of verdween (git log -S). Met ContentRegex is het een reguliere expressie
+     * en telt elke commit die een regel toevoegde of weghaalde die erop past (git log -G).
+     */
+    "content": string;
+    "contentRegex": boolean;
+
     /** Creates a new HistoryQuery instance. */
     constructor($$source: Partial<HistoryQuery> = {}) {
         if (!("all" in $$source)) {
@@ -1475,6 +1483,12 @@ export class HistoryQuery {
         }
         if (!("path" in $$source)) {
             this["path"] = "";
+        }
+        if (!("content" in $$source)) {
+            this["content"] = "";
+        }
+        if (!("contentRegex" in $$source)) {
+            this["contentRegex"] = false;
         }
 
         Object.assign(this, $$source);
