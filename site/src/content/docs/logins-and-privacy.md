@@ -1,0 +1,152 @@
+---
+title: Logins, keys and privacy
+description: How the app signs in to your remotes without storing passwords, which few secrets it does keep, and exactly what it sends over the internet.
+---
+
+## The problem
+
+A git client sees your passwords, your SSH keys and your code. Before you trust one, you want to know three things: where do my logins live, what does the app keep, and what leaves my computer?
+
+This page answers all three from what the app actually does.
+
+## Logins for HTTPS remotes
+
+**The app stores no passwords.** When you fetch, pull or push over HTTPS, git itself asks a *credential helper* for the login. On Windows that is normally the Git Credential Manager that comes with Git for Windows. It keeps your logins in Windows Credential Manager, under your Windows account.
+
+The app has one job here: it is the *askpass helper*. When git (or SSH) needs a username, password or key passphrase and has no way to ask, the app shows a dialog titled **Git needs input**, with git's own question. A password is typed hidden. What you type goes straight back to git, and the app does not save it. The dialog says so: *The app does not save your answer. If it works, git's credential manager may remember a password; you can remove it under Settings.*
+
+Two details worth knowing:
+
+- The dialog waits five minutes. After that the question counts as cancelled and git stops.
+- The connection between git and the app runs on your own machine only (`127.0.0.1`) and needs a random token that only git processes started by the app can see.
+
+### Signing in with a token or in the browser
+
+Open **Settings**, tab **Credentials**, section **HTTPS logins**, and press **Add login…**. You fill in the address (for example `https://github.com`), a username, and optionally a password or token.
+
+- With a password or token, press **Save**. The app hands it to git's credential helper and keeps nothing itself. With two-factor authentication, use a personal access token, not your password.
+- Without one, press **Sign in**. With the Git Credential Manager this opens its own window, which for most hosts signs you in through your browser.
+
+### When a login is refused
+
+If the remote does not accept your login (a changed password, an expired token, the wrong account), a red bar appears above the views with a message such as *github.com did not accept your login. Sign in again, perhaps with another account or a new token.*
+
+For an HTTPS remote the bar has a **Sign in again** button. It asks for confirmation, then makes git forget the saved login for that host, and repeats the fetch, pull or push. This time git has nothing saved and asks you to sign in, so you can use another account or a new token. The login at the host itself is not touched, only the copy on your computer.
+
+For an SSH remote the bar has an **SSH keys** button that takes you to the keys in Settings instead. If git did not name the remote, the button is **Credentials**.
+
+## See and remove stored logins
+
+In **Settings**, **Credentials**, **HTTPS logins**, the app lists the logins that git's credential helper keeps: the address, the user, and the date saved. Press **Remove** next to one and confirm. Git asks you again the next time it needs that login.
+
+This list works **only on Windows, with Git Credential Manager or `git-credential-wincred`**, because it reads Windows Credential Manager. It reads the address, the user name and the date, never the password itself. On another setup the page tells you why it cannot show the list:
+
+- *Git has no credential helper*: git then asks every time and remembers nothing. It suggests `git config --global credential.helper manager`.
+- *Your credential helper keeps logins somewhere other than Windows Credential Manager*: the list stays empty, but **Add login…** still works.
+
+If your git is too old to be safe, a warning appears there as well. It names two known vulnerabilities (CVE-2024-52006 and CVE-2025-48386), where a crafted address could make the credential helper hand a password to another server, and tells you to update git.
+
+## SSH keys
+
+SSH remotes (such as `git@github.com:team/repo.git`) do not use these logins. They use keys in your `.ssh` folder. Under **Credentials**, **SSH keys**, the app lists them, lets you copy a public key, make a **New key…** (with or without a passphrase) and remove one. A key's passphrase is asked through the same **Git needs input** dialog and is not saved by the app. The app never overwrites an existing key.
+
+## The secrets the app does store
+
+Two, and both are optional:
+
+| Secret | Where | How |
+| --- | --- | --- |
+| Your Anthropic API key, if you connect Claude | `assistant-secrets.dat` | Encrypted with Windows DPAPI |
+| The token of the MCP endpoint, if you turn that on | `mcp-secrets.dat` | Encrypted with Windows DPAPI |
+
+Both files sit next to the app's `settings.json`, in the `git-client-mx` folder inside your Windows user configuration folder (`%APPDATA%`).
+
+DPAPI is the encryption Windows gives to every program. The data is locked to your Windows user account: another account on the same PC, or the file copied to another computer, cannot read it. The app also mixes in a value of its own, so a different program running as you cannot decrypt the file just by finding it. Nothing is ever written to disk in plain text: on a system without DPAPI the app refuses to store a secret at all.
+
+If a file cannot be decrypted (another profile, or damage), the app does not overwrite it, so nothing is lost by accident.
+
+Remove your API key any time under **Settings**, **Claude**, **Delete key**. See [Claude in the app](../claude-in-the-app/) and [The MCP endpoint](../mcp/).
+
+Everything else the app remembers, such as the recent repositories, is in `settings.json` and contains no secrets. Your theme choice lives in the app's own web storage on this computer.
+
+## What leaves your computer, and when
+
+The app makes only these kinds of requests. Git's own traffic (fetch, pull, push, clone) is not on the list: that is git talking to your remote, as it does in a terminal.
+
+### Claude, only when you use it
+
+Requests to `api.anthropic.com` happen only when you ask Claude something: a conversation in the panel, a suggested commit message, a review of staged changes, or help with a merge conflict. They carry your API key and what Claude needs to see, such as the diff. Without a key, nothing is sent. Details, including what Claude may read, are on [Claude in the app](../claude-in-the-app/).
+
+The Claude buttons in the commit panel say this in their tooltip: *The diff is sent to Anthropic for this.*
+
+### Looking for a new version
+
+The app asks the release server (Codeberg, for the official builds) for the latest release. See the section below.
+
+### CI status in the history
+
+In **History**, a commit can show whether its checks on the remote passed, failed or are running. To find out, the app asks the forge's API. It does this for the commits that are on screen, only for commits that exist on a remote, and only when git reports a remote for the repository.
+
+Which requests, to which host:
+
+| Forge | Host the app asks | What it asks |
+| --- | --- | --- |
+| GitHub | `api.github.com` (for GitHub Enterprise Server: `https://your-host/api/v3`) | The check runs and the combined status of a commit |
+| GitLab | `https://your-host/api/v4` | The pipelines of a commit |
+| Forgejo and Gitea (Codeberg) | `https://your-host/api/v1` | The combined status of a commit |
+
+Bitbucket and Azure DevOps are recognised but not supported: no requests are made.
+
+The host is always the one in your repository's remote URL. For a host the app does not already know (anything other than github.com, gitlab.com and codeberg.org), it first asks that server three short questions to find out which forge it is: `/api/v1/version`, `/api/v4/version` and `/api/v3/meta`. These carry no login. The answer is remembered per host. If the server does not answer, the app tries again after ten minutes.
+
+**Is a token involved?** Yes, if you have one. For an HTTPS remote the app asks git's credential helper for the login it already has for that remote, without prompting you, and sends that password or token as a `Bearer` token to the forge's API, over HTTPS only. It is the same login git uses for fetch and push. The app never asks for a new login for this, and never tells the helper that a login was wrong. If the forge rejects the token, the app tries once more without it, so a public repository still works. For an SSH remote there is no token, and only public information is available.
+
+Some practical points:
+
+- Results are remembered for a while (ten minutes for a finished result, fifteen seconds for a running one), and the app asks again every twenty seconds while a visible commit has a running check.
+- If a forge says "too many requests" or refuses access, the app leaves it alone for a while and shows no status. It never shows an error for this.
+- Nothing about your code or commit messages is sent: only the repository's name on the forge and the commit's hash.
+- There is no setting to turn the CI lookup off. If you do not want it, use a remote the app does not look up, or none.
+
+Every request carries a User-Agent that says `git-client-mx/` and the app version.
+
+## The automatic update
+
+Official builds for Windows check for a new version. A build you made yourself does not: under **Settings**, **General**, **Updates** it says *This build does not check for updates.*
+
+When it checks: if **Check automatically, at startup and then every day** is ticked (it is on by default), the app looks 30 seconds after it starts, and then every 24 hours. **Check now** looks right away. An automatic check that fails, for example when you are offline, says nothing; a check with **Check now** shows the error.
+
+What it asks: one request to the release server (`/api/v1/repos/<owner>/<repo>/releases/latest` on Codeberg) for the latest release that is not a draft or pre-release. No login is sent. It compares the version number with its own.
+
+If a newer version exists, the status bar says **Version *x.y.z* is available**. Nothing is downloaded yet. Click it to read the release notes. **Later** hides that version in the status bar, **View release** opens the release page, and **Update** does the following:
+
+1. Downloads the checksum list `SHA256SUMS` and the installer of your architecture, from the same server as the check. Any file from another server is refused.
+2. Computes the SHA-256 of the installer and compares it with the list. On a mismatch, the installer is deleted and the update stops with an error. The app then closes, runs the installer, and the installer starts the app again at the end.
+
+Be clear about what this check proves: that the download is complete and matches the checksum published with the release. It does not use a code signature, so it protects against a corrupted or swapped download, not against a release that was itself published by someone else.
+
+To switch it off, untick **Check automatically, at startup and then every day** in **Settings**, **General**, **Updates**. You can still use **Check now**.
+
+## What the app never does
+
+- It never stores your git passwords, tokens or SSH passphrases itself.
+- It never sends anything to Anthropic unless you use Claude, and never without your API key.
+- It never reports usage, statistics or crashes. There is no telemetry in the code: the only internet requests are the ones above.
+- It never sends your code or commit history to a forge or to the update server.
+- It never accepts connections from other computers: the askpass connection and the MCP endpoint listen on `127.0.0.1` only.
+- It never overwrites an SSH key, and a key you remove goes to the recycle bin.
+
+## When it goes wrong
+
+- **Git keeps asking for a password.** Git has no credential helper. Run `git config --global credential.helper manager` once, and add the login again.
+- **You are signed in with the wrong account.** Use **Sign in again** in the red bar, or **Remove** the login under **Settings**, **Credentials**.
+- **The Credentials list is empty or says it cannot show logins.** See the reasons above. **Add login…** still works.
+- **The update says the checksum does not match.** The installer is deleted. Try again later, or download it from the release page.
+- **You moved to another Windows account and the Claude key or MCP token is gone.** The encrypted files belong to the old account and are left alone. Enter the key again, or generate a new MCP token.
+
+## Related
+
+- [Claude in the app](../claude-in-the-app/)
+- [The MCP endpoint](../mcp/)
+- [Branches and sync](../branches-and-sync/)
+- [Keyboard shortcuts and the command palette](../shortcuts/)

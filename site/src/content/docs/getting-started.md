@@ -1,0 +1,96 @@
+---
+title: Get started
+description: What you need to run Git Client MX, how to open, clone or create a repository, and how to make your first commit.
+---
+
+## What you need
+
+- **Windows.** The installer builds from the releases on Codeberg are for Windows, and only those builds check for updates.
+- **Git, version 2.40 or newer.** The app runs the `git` it finds on your `PATH`. It does not bundle its own copy.
+
+The start screen has a **Git** line at the bottom. It shows the version and the full path of the
+`git` the app found. If git is missing or older than 2.40, the line says so and **Open repository…**,
+**Clone repository…** and **New repository…** stay disabled. Install or update git, then press **Search
+again**; you don't need to restart the app.
+
+### Updates
+
+A release build asks Codeberg for the latest release 30 seconds after it starts, and then once a
+day. If there is a newer one, the status bar shows **Version x.y.z is available**. Click it to see
+what changed, then choose **Update** (or **Later**). The app downloads the installer, checks it
+against the SHA-256 listed in the release, runs it and closes so the installer can replace the files.
+
+You can switch the automatic check off, or check by hand with **Check now**, under **Settings**,
+**General**, **Updates**. A build you made yourself never looks for updates.
+
+## The start screen
+
+![The start screen with the three buttons, the recent list and the git version](../../assets/screenshots/start-screen.png)
+
+With no repository open you see three buttons and a list.
+
+- **Open repository…** opens a folder picker. Pick the folder of a git working tree, or a folder inside one.
+- **Clone repository…** copies a repository from a server to your disk.
+- **New repository…** starts an empty repository.
+- **Recent** lists the repositories you opened before, newest first, up to 12. A repository whose
+  folder is gone is greyed out and says "no longer exists". The **×** next to an entry, or a right-click and
+  **Remove from list**, takes it off the list. A right-click also offers **Open** and **Copy path**.
+
+### Clone
+
+**Clone repository…** asks for:
+
+- **Address**: an HTTPS address, an `ssh://` address, `git@host:owner/repo.git`, or a local path. Any forge works.
+- **Location**: the folder the repository goes in. **Choose…** opens a folder picker.
+- **Folder name**: filled in from the address, the way git does it. You can change it.
+- **Include submodules**: also fetch the [submodules](../submodules-and-lfs/).
+
+The dialog shows where it will clone to. While it runs, you see git's progress and a **Cancel
+clone** button; if you cancel, the app removes what it had cloned so far. If the host asks for a
+login, git asks you in the same dialog. If a saved login is wrong, **Sign in again** forgets it and
+tries again. More in [Logins and privacy](../logins-and-privacy/).
+
+The app runs `git clone --progress` (with `--recurse-submodules` when you tick the box). When it is
+done, the repository opens on **Changes**.
+
+### New repository
+
+**New repository…** asks for a **Location**, a **Name** (the folder) and a **First branch**. The
+first branch starts as the `init.defaultBranch` from your git config, or `main` if you have none.
+**Create** runs `git init --initial-branch=<name>` in that folder, and creates the folder if it
+doesn't exist. Files already in the folder stay where they are, and nothing is committed. The
+repository then opens on **Changes**.
+
+## Several repositories, and getting them back
+
+Every repository you open gets its own tab. Tabs appear above the top bar as soon as two are open.
+
+- Click a tab to switch. The **×**, or a middle click, closes it.
+- The **+** at the end opens another repository (the folder picker).
+- Right-click a tab for **Close**, **Close other tabs** and **Copy path**.
+- `Ctrl+PageDown` and `Ctrl+PageUp` go to the next and the previous tab.
+- You can't switch tabs while a sync, merge or rebase is running; the tab buttons are disabled and
+  say "Wait until the sync or operation has finished".
+
+When you start the app again, it opens the same tabs, with the same one active. A repository that
+no longer exists is dropped from the set.
+
+## Your first commit
+
+1. Open **Changes** (`Ctrl+1`). Changed files are listed under **Unstaged**. Click one to see what
+   changed on the right.
+2. Click the **+** at the end of a file's row to move it to **Staged**. **Stage all** moves everything.
+   The staged files are what the commit will contain.
+3. Type a one-line **Summary** in the box under the lists. Add a **Description** if you want to say more.
+4. Press the **Commit to `<branch>`** button, or press `Ctrl+Enter` in the summary or description box.
+
+The staged list is now empty and your commit is on the branch. If you didn't mean it, `Ctrl+Shift+Z`
+undoes it. [Stage and commit exactly what you mean](../changes-and-commits/) covers staging single
+hunks and lines, discarding, the diff view and amending.
+
+## Where to go next
+
+- [Stage and commit exactly what you mean](../changes-and-commits/): the Changes view in full.
+- [Keyboard shortcuts](../shortcuts/): everything you can do without the mouse, and the command palette (`Ctrl+K`).
+- [Logins and privacy](../logins-and-privacy/): how the app signs in to remotes, and what leaves your computer.
+- [Branches and sync](../branches-and-sync/): switching branches, fetch, pull and push.

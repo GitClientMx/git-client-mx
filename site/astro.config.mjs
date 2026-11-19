@@ -26,6 +26,17 @@ export default defineConfig({
       // Een screenshot is verkleind tot de breedte van de pagina; met een klik wordt hij groot.
       plugins: [starlightImageZoom(), starlightLinksValidator({ errorOnRelativeLinks: false })],
       sidebar: [
+        { label: 'Start here', items: [{ slug: 'getting-started' }] },
+        {
+          label: 'Everyday work',
+          items: [
+            { slug: 'changes-and-commits' },
+            { slug: 'history' },
+            { slug: 'branches-and-sync' },
+            { slug: 'submodules-and-lfs' },
+            { slug: 'signed-commits' },
+          ],
+        },
         {
           label: 'Find out what happened',
           items: [
@@ -41,6 +52,7 @@ export default defineConfig({
             { slug: 'lost-and-found' },
             { slug: 'history-actions' },
             { slug: 'interactive-rebase' },
+            { slug: 'repository-health' },
           ],
         },
         {
@@ -48,11 +60,17 @@ export default defineConfig({
           items: [
             { slug: 'agent-cockpit' },
             { slug: 'merge-queue' },
+            { slug: 'mcp' },
+            { slug: 'claude-in-the-app' },
           ],
         },
         {
           label: 'Reference',
-          items: [{ slug: 'glossary' }],
+          items: [
+            { slug: 'shortcuts' },
+            { slug: 'logins-and-privacy' },
+            { slug: 'glossary' },
+          ],
         },
       ],
     }),

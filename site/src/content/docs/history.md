@@ -1,0 +1,166 @@
+---
+title: Read your history
+description: The History view shows every commit as a graph, lets you filter and search it, and shows who changed what and why.
+---
+
+## The problem
+
+You want to know what happened in a project: who changed this file, when did that setting appear, did the
+build pass on this commit? `git log` answers some of that, but it scrolls past in one long text column and
+shows you nothing about how branches relate.
+
+## The idea
+
+Open **History** with `Ctrl+2`. The top half is the list of commits, newest first. The bottom half shows the
+commit you picked: its message, the files it changed, and the diff of the selected file.
+
+![The History view with the commit graph on top and the details and diff of the selected commit below](../../assets/screenshots/history.png)
+
+### The graph
+
+Each row is one commit: a dot on a line. The lines are the **lanes**. A lane is one line of history that is
+running at that moment. When a branch splits off, a new lane appears; when branches come together in a merge,
+two lanes join. Lanes are reused once they end, so the graph is only as wide as the number of branches that
+run at the same time. Each lane has its own colour.
+
+- A filled dot is a normal commit.
+- An open dot is a merge commit (a commit with more than one parent).
+
+Next to the message you see labels for the branches, tags and `HEAD` that point at that commit:
+
+- A branch in the accent colour is a local branch. The one you are on is filled in.
+- A branch with a remote in its name, like `origin/main`, is a remote branch. Hover a label to see what kind it is.
+- A label with a `◆` is a tag.
+- `HEAD` on its own means a [detached HEAD](../glossary/#detached-head).
+
+A row can also carry a small CI mark, a shield, or a bisect mark. They are explained below.
+
+To keep the list fast, the app loads commits in pages and fetches more as you scroll to the end.
+
+### The details of a commit
+
+Pick a commit and the bottom half fills in:
+
+- The subject and, if there is one, the rest of the message.
+- **Author**, **Date**, the full **Commit** hash, and its **Parent** or **Parents**. Click a parent to jump to it.
+  The **Committer** is only shown when it differs from the author.
+- The list of files, each with a letter for what happened to it. For a merge, the list is "compared to the first
+  parent".
+- The diff of the file you select. The buttons **History** and **Blame** above the diff show all commits that
+  touched this file, and who last changed each line (see [Blame and line history](../blame-and-line-history/)).
+
+**Copy hash** copies the full hash. **Actions** opens the same menu as a right-click on a commit.
+
+### Filters and search
+
+The bar above the list narrows the commits. The filters combine: a commit has to match all of them.
+
+- **All branches**: on, you see every branch, remote branch and tag. Off, you only see the commits that lead
+  to where you are now.
+- The **Search messages** field: commits whose message contains the text.
+- The **Author** field: matches the author's name or email address.
+- The **Path, e.g. src/app** field: only commits that touched this file or folder.
+
+All three are plain text, not case-sensitive. The app waits a moment after you stop typing before it searches.
+
+When any filter is active, the bar says "Filtered" and **the graph is hidden**. A filtered list has gaps, so
+lines between the commits would be misleading.
+
+#### Search changes
+
+The first three filters look at the commit's label: message, author and path. **Search changes** looks
+*inside* the changes: it finds commits where a piece of code was added or removed. That is the way to answer
+"when did `retryLimit` appear, and when did it go?"
+
+Next to the field is a select with two modes:
+
+- **Text** finds commits where the number of times your text occurs changes: it was added or removed. A commit
+  that only moves the text around does not count. This is `git log -S`.
+- **Regex** takes a regular expression (POSIX extended) and finds every commit that added or removed a *line*
+  matching it. This is `git log -G`.
+
+Both ignore upper and lower case. If git can't read your regular expression, the app shows git's explanation.
+
+Searching inside changes has to read the diff of many commits, so it can take a while on a big repository.
+While it runs you see "Searching changes…", a running clock, and a **Cancel** button. If you cancel, the
+commits found so far stay in the list. Files that match show a **match** label in the file list of the commit.
+
+#### The history of one file
+
+Right-click a file in the details and choose **History**, or use the **History** button above its diff. The app
+opens this view with that path as the **Path** filter and clears the other text filters. When the file exists
+at `HEAD`, the list follows it across renames (`git log --follow`).
+
+### CI status next to commits
+
+If your remote lives on a forge, commits can show a small mark: a check (passed), a cross (failed) or a pulsing
+dot (running). Hover it to read "CI passed", "CI failed" or "CI running". A commit without a mark has no CI
+result, or the app could not find out.
+
+The app asks the forge's API. It supports GitHub (including GitHub Enterprise Server), GitLab, and Forgejo or
+Gitea, such as Codeberg. It works out which one you use from the remote URL:
+
+- `github.com`, `gitlab.com` and `codeberg.org` are recognised by name.
+- For any other host, the app asks the server once which API it speaks (GitLab, Forgejo/Gitea or GitHub
+  Enterprise) and remembers the answer.
+- Bitbucket and Azure DevOps are recognised, but the app can't read CI from them yet.
+
+Which remote counts: the remote of your branch's upstream, or `origin`, or the only remote there is. If a
+repository has several remotes and none of those apply, there is no CI mark.
+
+Some things to know:
+
+- Commits that are not on the remote yet get no mark.
+- For an `https` remote the app uses the token git already has for that address. It never asks you for one for
+  this. If the forge needs a login you don't have, you see no marks and no error.
+- Results are cached: a final result for ten minutes, a running one for fifteen seconds. A failure to reach the
+  forge never shows up as an error.
+
+### Signed commits
+
+A small shield means the commit is signed. It is green when git could verify the signature, grey when it is
+signed but git can't verify it, and red when the signature is bad or the key is revoked. The details of a
+commit explain which one it is, and why. See [Signed commits](../signed-commits/).
+
+### Why this commit
+
+When a commit was written by an AI agent that reported its intent, the details show a **Why this commit**
+block: the question the agent was asked to solve and how it went about it. It is recorded by the agent through
+the app's [MCP server](../mcp/) (the `record_intent` tool) and stored as a git note on your machine. Notes are
+not pushed unless you push them yourself, so this stays local. Commits made by hand have no such block.
+
+### Compare two commits
+
+`Ctrl+click` a second commit to select two, then right-click and choose **Compare** (it names both hashes). With
+one commit selected, **Compare with** and your branch name in the same menu compares it with your current branch. See
+[Compare](../compare/).
+
+### What else you can do with a commit
+
+Right-click a commit for branch, tag, cherry-pick, revert, reset, interactive rebase and bisect actions. See
+[Actions on a commit](../history-actions/).
+
+## Under the hood
+
+The list is `git log --date-order --decorate=full`, with `--branches --remotes --tags` when **All branches**
+is on. The filters are `--grep`, `--author` and `-- <path>`, all with `--fixed-strings` and
+`--regexp-ignore-case`. **Search changes** adds `-S<text>` or `-G<regex>`. The details are `git show
+--no-patch`. CI status is read from the forge's HTTP API, not from git.
+
+## When it goes wrong
+
+- **No commits found, but you know it exists.** Check that **All branches** is on, and clear the filters one
+  by one. A path filter also hides everything outside that path.
+- **Search changes is slow.** Narrow it with a **Path** or **Author** first, or press **Cancel**.
+- **The regex gives an error.** Git uses POSIX extended expressions. Escape characters such as `(` or `.` with a
+  backslash if you mean them literally, or switch to **Text**.
+- **No CI marks.** The commit may not be pushed, the remote may not be a supported forge, or the forge may
+  need a login that git does not have yet. See [Logins and privacy](../logins-and-privacy/).
+
+## Related
+
+- [Actions on a commit](../history-actions/)
+- [Compare](../compare/)
+- [Blame and line history](../blame-and-line-history/)
+- [Signed commits](../signed-commits/)
+- [Branches, stashes and syncing](../branches-and-sync/)

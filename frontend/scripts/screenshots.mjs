@@ -31,6 +31,8 @@ const conflict = join(root, 'conflict', 'tidewatch');
 const origin = join(root, 'origin.git');
 const bisecting = join(root, 'bisect', 'tidewatch');
 const lost = join(root, 'lost', 'tidewatch');
+const unhealthy = join(root, 'health', 'tidewatch');
+const home = join(root, 'home');
 
 if (!existsSync(serverBinary)) {
   console.error(`${serverBinary} bestaat niet; bouw de server eerst met \`npm run e2e:build\`.`);
@@ -391,6 +393,39 @@ function buildLost() {
   write(lost, { 'README.md': readme('\nWork in progress: the station favourites.\n'), 'src/notes.ts': '// TODO: persist the favourites\n' });
 }
 
+/**
+ * Een kopie met bestanden waar git op Windows over struikelt. Ze staan alleen in de index (`update-index
+ * --cacheinfo`): een pad van meer dan 260 tekens of twee namen die alleen in hoofdletters verschillen
+ * kunnen niet eens op schijf staan.
+ */
+function buildUnhealthy() {
+
+  mkdirSync(dirname(unhealthy), { recursive: true });
+  git(dirname(unhealthy), ['clone', '--quiet', origin, 'tidewatch']);
+
+  const blob = (
+    text,
+  ) => execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: unhealthy, encoding: 'utf8', input: text, env: baseEnv }).trim();
+  const track = (
+    path,
+    text,
+  ) => git(unhealthy, ['-c', 'core.protectNTFS=false', 'update-index', '--add', '--cacheinfo', `100644,${blob(text)},${path}`]);
+  const folder = Array.from({ length: 4 }, (_, i) => `generated-tide-tables-for-every-station-and-every-year-part-${i + 1}`).join('/');
+
+  track(`${folder}/scheveningen-2026.json`, '{}');
+  track('docs/Readme.md', '# Readme');
+  track('docs/readme.md', '# readme');
+  track('docs/aux.txt', 'reserved');
+  git(unhealthy, ['commit', '--quiet', '-m', 'Add generated tables and docs'], { who: 'jo', daysAgo: 0, hour: 12 });
+}
+
+/** Een thuismap met een SSH-sleutel, zodat Settings niets uit de echte ~/.ssh toont. */
+function buildHome() {
+
+  mkdirSync(join(home, '.ssh'), { recursive: true });
+  execFileSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', 'sam@tidewatch.example', '-f', join(home, '.ssh', 'id_ed25519')], { env: baseEnv });
+}
+
 buildHistory();
 buildAgents();
 mkdirSync(origin, { recursive: true });
@@ -402,9 +437,11 @@ buildConflict();
 if (guide) {
   buildBisect();
   buildLost();
+  buildUnhealthy();
+  buildHome();
 }
 
-const env = { ...baseEnv, GIT_CLIENT_MX_SETTINGS: join(root, 'settings.json'), WAILS_SERVER_PORT: String(port) };
+const env = { ...baseEnv, GIT_CLIENT_MX_SETTINGS: join(root, 'settings.json'), WAILS_SERVER_PORT: String(port), ...(guide ? { HOME: home, USERPROFILE: home } : {}) };
 
 writeFileSync(join(root, 'settings.json'), JSON.stringify({ recent: [{ path: demo, name: 'tidewatch', openedAt: new Date().toISOString() }] }, null, 2));
 
@@ -441,6 +478,31 @@ async function open(repository, { theme = 'light', width = 1400, height = 860 } 
   return page;
 }
 
+/** Het startscherm: een pagina zonder open repository, met de lijst van recente repositories. */
+async function openStart({ width = 1400, height = 860 } = {}) {
+
+  const context = await browser.newContext({ viewport: { width, height }, locale: 'en-US', colorScheme: 'light' });
+  const page = await context.newPage();
+  const url = `http://localhost:${port}/`;
+
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await page.goto(url);
+      break;
+    } catch (error) {
+      if (attempt > 40) {
+        throw error;
+      }
+
+      await sleep(500);
+    }
+  }
+
+  await page.getByRole('button', { name: 'Open repository…' }).waitFor();
+
+  return page;
+}
+
 /** Wacht tot de weergave klaar is met laden en neemt de screenshot. */
 async function shot(page, name) {
 
@@ -458,9 +520,33 @@ function commitRow(page, subject) {
 /** De screenshots voor de handleiding: dezelfde demo, maar gericht op één functie per plaatje. */
 async function guideShots() {
 
-  let page = await open(demo);
+  // Het startscherm, met de lijst van recente repositories.
+  let page = await openStart();
 
+  await shot(page, 'start-screen');
+  await page.context().close();
+
+  // De gewone weergaven.
+  page = await open(demo);
+  await page.getByRole('link', { name: 'Changes' }).click();
+  await page.locator('[data-path="src/tides.ts"]').first().click();
+  await shot(page, 'changes');
+
+  await page.keyboard.press('Control+k');
+  await shot(page, 'command-palette');
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('link', { name: 'Branches' }).click();
+  await shot(page, 'branches');
+
+  await page.getByRole('link', { name: 'Stashes' }).click();
+  await shot(page, 'stashes');
+
+  // History met een merge-commit geselecteerd: de open stip en de opmerking over de eerste ouder.
   await page.getByRole('link', { name: 'History' }).click();
+  await commitRow(page, 'Merge branch fix/timezone').click();
+  await page.getByText(/^Loading/).first().waitFor({ state: 'detached' });
+  await shot(page, 'history');
 
   // Bisect starten: het menu van een commit.
   await commitRow(page, 'Fix the low tide detection').click({ button: 'right' });
@@ -550,6 +636,40 @@ async function guideShots() {
   await page.locator('.snapshot').first().click();
   await page.getByText('README.md').first().waitFor();
   await shot(page, 'snapshots');
+  await page.context().close();
+
+  // Repository health, op een kopie met bestanden waar Windows over struikelt.
+  page = await open(unhealthy);
+  await page.locator('.trigger', { has: page.locator('.trigger__label', { hasText: 'Repository' }) }).click();
+  await page.getByRole('menuitem', { name: /Repository health/ }).click();
+  await page.getByText('Long paths').first().waitFor();
+  await shot(page, 'health');
+  await page.context().close();
+
+  // Commits ondertekenen: het plan, voor er iets geschreven is.
+  page = await open(demo);
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByText('Credentials', { exact: true }).first().click();
+  await page.getByRole('button', { name: 'Turn on signing…' }).click();
+  await page.getByRole('button', { name: 'Apply' }).scrollIntoViewIfNeeded();
+  await shot(page, 'signing-settings');
+
+  // De MCP-instelling: het eindpunt aanzetten en de knoppen om een client te koppelen.
+  await page.getByText('MCP endpoint', { exact: true }).first().click();
+  await page.getByLabel('Enable endpoint').check();
+  // Een eigen poort: de standaardpoort is bezet als de echte app op deze computer draait.
+  await page.getByLabel('Port').fill('39777');
+  await page.getByRole('button', { name: 'Save' }).first().click();
+  await page.getByText(/Listening on/).first().waitFor();
+  // In servermodus staat hier "cannot be copied to the clipboard"; in de echte app staan er knoppen.
+  await page.evaluate(() => {
+    for (const element of globalThis.document.querySelectorAll('h2, h3, h4, p, strong')) {
+      if (/^(Set up a client|In server mode)/.test(element.textContent?.trim() ?? '')) {
+        element.remove();
+      }
+    }
+  });
+  await shot(page, 'settings-mcp');
   await page.context().close();
 }
 

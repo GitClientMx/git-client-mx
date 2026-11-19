@@ -1,0 +1,146 @@
+---
+title: Stage and commit exactly what you mean
+description: Choose which files, hunks or single lines go into a commit, read the diff, discard safely, and commit or amend.
+---
+
+## The problem
+
+You spent an hour on a feature and fixed an unrelated typo on the way. Your working tree now holds two
+changes, sometimes in the same file. If you commit everything, the history says "add feature" and
+quietly includes the typo fix, a debug line, and half of something else.
+
+Git has a middle step for this, the **index** (also called the staging area). You first choose what goes
+into the next commit, and only then commit. The **Changes** view (`Ctrl+1`) is built around that step.
+
+## The idea
+
+Every changed file can be in two places at once:
+
+- **Unstaged**: the change is on disk but not yet chosen for the next commit.
+- **Staged**: the change is chosen. A commit contains exactly the staged changes.
+
+A file can be in both lists when you staged only part of it. The part you staged shows under **Staged**,
+the rest under **Unstaged**.
+
+![The Changes view: staged and unstaged lists on the left, a diff on the right and the commit panel under the lists](../../assets/screenshots/changes.png)
+
+## How to use it
+
+### The file lists
+
+The toolbar above the lists switches between **List** (one flat list, with the folder in grey after the
+file name) and **Tree** (folders you can fold). The app remembers your choice. Each file has a letter
+badge for what happened to it (hover for the word), and two small buttons at the end of the row:
+**+** or **−** to stage or unstage it, and **↺** (**Discard changes**) on unstaged files.
+
+Above the lists you also find **Stage all**, **Unstage all** and **Discard all**. In the tree, a right-click
+on a folder stages, unstages or discards everything in it.
+
+### Stage a whole file, a hunk, or single lines
+
+A **hunk** is one block of changes in the diff, with a few lines of context around it. You have three sizes:
+
+1. **A file.** Click **+** on its row, or right-click it and choose **Stage**.
+2. **A hunk.** Select the file, then use **Stage hunk** at the top of the block in the diff. On a staged file
+   the button says **Unstage hunk**. Right-clicking inside a hunk offers the same.
+3. **Single lines.** Click a line number in the diff to select that line, click more numbers to add lines,
+   or Shift-click to select the whole range from the last line you clicked. A bar above the diff counts
+   them ("3 lines selected") and offers **Stage**, **Discard** and **Clear selection**. On a staged file it
+   offers **Unstage** instead.
+
+Line staging is not available in a few cases, and the diff then shows no clickable line numbers: while
+**Ignore whitespace** is on (that diff doesn't fit as a patch), for binary files, for diffs too large to
+show, for Git LFS pointers, for submodules, for conflicts, and for a staged file that was renamed.
+
+### Discard changes
+
+Discarding puts a file back to what is in the index. For a new file that git doesn't track yet, it deletes
+the file. The app asks first (**Discard changes?**).
+
+Before it changes anything, the app moves the current version of the file to the **Recycle Bin**. For
+**Discard hunk** and **Discard** on selected lines, it puts a copy of the current file in the bin and keeps
+the file itself. It also saves a [snapshot](../lost-and-found/) of your working tree, and the action shows up
+in the Undo list, so `Ctrl+Shift+Z` brings the files back. A submodule can't be discarded.
+
+### Read the diff
+
+The buttons above the diff change how it looks, and the app remembers them:
+
+- **Unified** shows removed and added lines one under the other. **Split** shows the old version on the
+  left and the new one on the right. In split view you can drag the divider; double-click it to split evenly.
+- Inside a changed line, the words that actually changed are highlighted, so you see the one word that
+  moved and not only that the whole line is different. Lines that are too long (over 500 characters) or that
+  have too little in common are not marked per word.
+- **Ignore whitespace** hides differences that are only spaces or indentation. It applies to every diff in
+  the app (Changes, History and Stashes), and it turns line staging off while it is on.
+- For images (png, jpg, jpeg, gif, webp, avif, bmp, ico, svg) the diff shows the **Before** and the **After**
+  side by side, with their sizes, instead of "Binary file".
+
+For a file that was in the last commit, **History** and **Blame** above the diff jump to the
+[history of that file](../blame-and-line-history/).
+
+### Commit
+
+The panel under the lists has a **Summary** and a **Description**. The summary is required. The number
+beside it is its length; it turns to a warning when the line gets long. The **Commit to `<branch>`** button
+is enabled when there is a summary and at least one staged file. `Ctrl+Enter` in either box commits too.
+
+Tick **Amend last commit** to fold your staged changes (and a new message) into the previous commit instead
+of making a new one. The message of the last commit is filled in for you if the boxes are empty, and the button
+changes to **Amend last commit**. Amend is not available on a branch without commits, or in the middle of
+a merge, rebase, cherry-pick, revert or bisect.
+
+Hooks run as they do on the command line. If git needs your name and email, the error has a fix for it next to it.
+
+### Stash from the Changes view
+
+**Stash** in the toolbar sets all your local changes aside so you can switch branches with a clean tree. It
+asks for a **Message** (it suggests "Work on `<branch>`") and has **Include untracked files**, which is
+ticked when you have such files. It is disabled when there are no changes or when a file is in conflict. The
+stash itself is managed in the **Stashes** view (`Ctrl+4`).
+
+### Let Claude help
+
+If you saved an Anthropic API key under **Settings**, **Claude**, two buttons appear next to **Amend last
+commit**. Both read the staged diff and send it to Anthropic, so they only work once something is staged.
+
+- **Suggest with Claude** proposes a summary and description in the style of your repository's earlier
+  commits. It replaces what is in the boxes. It uses the Haiku model.
+- **Claude review** checks the staged changes for bugs, leftover debug code, secrets and files that
+  don't belong in the commit. Each finding has a **View** button that selects that file.
+
+Without a key the buttons are not shown. The [Claude in the app](../claude-in-the-app/) page has the rest.
+
+## Under the hood
+
+| What you do | Command |
+| --- | --- |
+| Stage files | `git add --all --pathspec-from-file=- --pathspec-file-nul` |
+| Unstage files | `git reset --quiet --pathspec-from-file=- --pathspec-file-nul` |
+| Discard a file | `git restore --worktree` (same pathspec options), after moving it to the Recycle Bin |
+| Stage lines or a hunk | builds a patch from the diff, then `git apply --whitespace=nowarn --cached -` |
+| Unstage lines or a hunk | the same patch with `git apply --cached --reverse -` |
+| Discard lines or a hunk | `git apply --reverse -` |
+| Commit | `git commit --quiet --file=-`, with the message on stdin |
+| Amend | `git commit --quiet --file=- --amend` |
+
+For a new file you stage by line, the app first runs `git add --intent-to-add` so the index has an empty
+file to apply the patch to. When your selection covers every change in the file, it stages the whole
+file instead.
+
+## When it goes wrong
+
+- **The commit button is grey.** There is no summary, nothing is staged, or an operation such as a rebase is
+  running. During a rebase, cherry-pick or revert you continue from the bar at the top. During a merge the
+  button reads **Commit merge** and is enabled when every conflict is resolved.
+- **You committed the wrong thing.** `Ctrl+Shift+Z` removes the last commit and stages its changes again.
+- **You discarded too much.** Undo brings it back, and the Recycle Bin and [Lost &amp; found](../lost-and-found/) hold copies.
+- **A stash is refused.** Git can't stash a conflict. Resolve it first, see [Merge conflicts](../merge-conflicts/).
+
+## Related
+
+- [Get started](../getting-started/)
+- [Keyboard shortcuts](../shortcuts/)
+- [Claude in the app](../claude-in-the-app/)
+- [Lost &amp; found](../lost-and-found/)
+- [Blame and line history](../blame-and-line-history/)

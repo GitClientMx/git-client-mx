@@ -27,10 +27,10 @@ result. See [Resolve a merge conflict](../merge-conflicts/).
 
 ### Staging
 Choosing which changes go into the next commit. The *staged* list is what will be committed;
-*unstaged* changes wait. You can stage a whole file, a *hunk* or single lines.
+*unstaged* changes wait. You can stage a whole file, a *hunk* or single lines. See [Stage and commit exactly what you mean](../changes-and-commits/).
 
 ### Hunk
-One block of changes within a file's diff, with a few lines of context around it.
+One block of changes within a file's diff, with a few lines of context around it. See [Stage and commit exactly what you mean](../changes-and-commits/).
 
 ### Upstream
 The branch on the remote that your local branch follows. **Ahead** and **behind** count the commits
@@ -38,7 +38,7 @@ you have that it doesn't, and the other way around.
 
 ### Stash
 A shelf for unfinished work. Stashing puts your uncommitted changes aside so you can switch branches
-with a clean state, and you take them back later.
+with a clean state, and you take them back later. See [Branches, stashes and syncing](../branches-and-sync/).
 
 ## Words you may not have met
 
@@ -98,11 +98,11 @@ checked out at once. Claude Code agents each get one, so they don't step on each
 [the agent cockpit](../agent-cockpit/).
 
 ### Submodule
-A repository inside a repository, pinned to a specific commit.
+A repository inside a repository, pinned to a specific commit. See [Submodules and large files](../submodules-and-lfs/).
 
 ### LFS (Large File Storage)
 A way to keep big files outside the repository proper. In the repository there is only a small
-pointer, and the app shows the real file and its size instead.
+pointer, and the app shows the real file and its size instead. See [Submodules and large files](../submodules-and-lfs/).
 
 ### Remote
 Another copy of the repository, usually on a server such as Codeberg, GitHub or GitLab. `origin` is
@@ -122,3 +122,4 @@ suspicious changes before it lands. See [the merge queue](../merge-queue/).
 Model Context Protocol, a standard way for Claude Code to ask other programs for information. The
 app offers an MCP endpoint so Claude Code can read the repository you have open. Anything that
 changes something is off by default and asks you first.
+ See [Let Claude Code read your repository](../mcp/).
