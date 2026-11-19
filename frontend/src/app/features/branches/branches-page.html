@@ -124,6 +124,11 @@
       <app-icon name="rebase" [size]="14" />
       <span>Rebase {{ current() }} onto this…</span>
     </button>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="compare(branch)">
+      <app-icon name="compare" [size]="14" />
+      <span>Compare with…</span>
+      <span class="menu__hint">Commits and changes between this branch and another one</span>
+    </button>
     <div class="menu__separator" role="separator"></div>
     <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyName(branch)">
       <app-icon name="copy" [size]="14" />
@@ -156,6 +161,11 @@
       <app-icon name="rebase" [size]="14" />
       <span>Rebase {{ current() }} onto this…</span>
     </button>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="compare(branch)">
+      <app-icon name="compare" [size]="14" />
+      <span>Compare with…</span>
+      <span class="menu__hint">Commits and changes between this branch and another one</span>
+    </button>
     <div class="menu__separator" role="separator"></div>
     <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyName(branch)">
       <app-icon name="copy" [size]="14" />
@@ -178,6 +188,11 @@
     <button type="button" class="menu__item" cdkMenuItem [disabled]="!canIntegrate()" (cdkMenuItemTriggered)="rebase(tag)">
       <app-icon name="rebase" [size]="14" />
       <span>Rebase {{ current() }} onto this…</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="compare(tag)">
+      <app-icon name="compare" [size]="14" />
+      <span>Compare with…</span>
+      <span class="menu__hint">What this tag has that the previous one doesn't</span>
     </button>
     <div class="menu__separator" role="separator"></div>
     <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyName(tag)">

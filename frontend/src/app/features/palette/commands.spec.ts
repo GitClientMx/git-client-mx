@@ -103,6 +103,16 @@ describe('Commands', () => {
     expect(backend.openRepository).toHaveBeenLastCalledWith('C:\\code\\repo');
   });
 
+  it('opent Compare met de huidige branch als basis', async () => {
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const command = commands.list().find((c) => c.id === 'view.compare');
+
+    expect(command?.label).toBe('Compare branches, tags or commits…');
+    await command?.run();
+
+    expect(navigate).toHaveBeenCalledWith(['/compare'], { queryParams: { a: 'main', b: null, diff: null } });
+  });
+
   it('opent de gezondheidscontrole van de open repository', async () => {
     void commands.list().find((c) => c.id === 'repository.health')?.run();
 

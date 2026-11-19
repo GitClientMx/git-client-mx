@@ -76,13 +76,54 @@ export function Commits(root: string, query: $models.HistoryQuery, offset: numbe
 }
 
 /**
+ * Compare vergelijkt de revisies a en b: branches, remote branches, tags of (verkorte) hashes.
+ * Een naam die niet bestaat, of die geen gewone naam van een ref is (zoals "main~3" of een optie),
+ * geeft unknown_revision met die naam in Detail. Afbreken kan via ctx; dat stopt ook git.
+ */
+export function Compare(root: string, a: string, b: string, mode: $models.CompareMode): $CancellablePromise<$models.Comparison> {
+    return $Call.ByID(4169798988, root, a, b, mode).then(($result: any) => {
+        return $$createType5($result);
+    });
+}
+
+/**
+ * CompareCommits geeft limit commits vanaf offset van het bereik from..to: wat in to zit en niet in
+ * from, de nieuwste eerst, zonder graph. from en to zijn hashes uit Compare (A.Hash en B.Hash, of
+ * andersom voor de andere richting).
+ */
+export function CompareCommits(root: string, $from: string, to: string, offset: number, limit: number): $CancellablePromise<$models.LogPage> {
+    return $Call.ByID(1826476062, root, $from, to, offset, limit).then(($result: any) => {
+        return $$createType4($result);
+    });
+}
+
+/**
+ * CompareDiff geeft de diff van één bestand tussen de commits from en to (From en B.Hash uit
+ * Compare); met ignoreWhitespace zonder verschillen in witruimte.
+ */
+export function CompareDiff(root: string, $from: string, to: string, path: string, origPath: string, ignoreWhitespace: boolean): $CancellablePromise<$models.FileDiff> {
+    return $Call.ByID(1560511547, root, $from, to, path, origPath, ignoreWhitespace).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
+ * CompareImages geeft een afbeelding in from en in to, zoals CompareDiff dat voor tekst doet.
+ */
+export function CompareImages(root: string, $from: string, to: string, path: string, origPath: string): $CancellablePromise<$models.ImagePair> {
+    return $Call.ByID(889036494, root, $from, to, path, origPath).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
  * ContentMatches geeft de paden van de bestanden in commit hash waarvan de wijziging past bij
  * content, zoals Log zoekt met HistoryQuery.Content en ContentRegex. Voor de details van een
  * gevonden commit: welke bestanden de treffer hebben.
  */
 export function ContentMatches(root: string, hash: string, content: string, regex: boolean): $CancellablePromise<string[]> {
     return $Call.ByID(997266475, root, hash, content, regex).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType6($result);
     });
 }
 
@@ -96,7 +137,7 @@ export function ContentMatches(root: string, hash: string, content: string, rege
  */
 export function LineHistory(root: string, query: $models.LineHistoryQuery): $CancellablePromise<$models.LineHistory> {
     return $Call.ByID(345994209, root, query).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType7($result);
     });
 }
 
@@ -118,7 +159,7 @@ export function Log(root: string, query: $models.HistoryQuery, offset: number, l
  */
 export function Reflog(root: string): $CancellablePromise<$models.Reflog> {
     return $Call.ByID(2414097840, root).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType8($result);
     });
 }
 
@@ -128,6 +169,7 @@ const $$createType1 = $models.CommitDetails.createFrom;
 const $$createType2 = $models.FileDiff.createFrom;
 const $$createType3 = $models.ImagePair.createFrom;
 const $$createType4 = $models.LogPage.createFrom;
-const $$createType5 = $Create.Array($Create.Any);
-const $$createType6 = $models.LineHistory.createFrom;
-const $$createType7 = $models.Reflog.createFrom;
+const $$createType5 = $models.Comparison.createFrom;
+const $$createType6 = $Create.Array($Create.Any);
+const $$createType7 = $models.LineHistory.createFrom;
+const $$createType8 = $models.Reflog.createFrom;

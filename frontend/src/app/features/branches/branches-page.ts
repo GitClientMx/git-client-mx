@@ -15,6 +15,7 @@ import { Icon } from '../../shared/ui/icon';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { confirmMerge } from './merge-dialog';
 import { AskClaude } from '../assistant/ask-claude';
+import { openCompare } from '../compare/compare-link';
 import { StashRetry } from '../stash/stash-retry';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 
@@ -27,7 +28,8 @@ interface RemoteGroup {
 /**
  * De weergave Branches: lokale branches (wisselen, aanmaken, hernoemen, verwijderen), remote
  * branches (uitchecken) en tags. Elk ervan is in de huidige branch te mergen, of de huidige
- * branch erop te rebasen. Die acties staan per rij in een menu: de knop rechts, of een rechtsklik.
+ * branch erop te rebasen, of met Compare te vergelijken. Die acties staan per rij in een menu: de
+ * knop rechts, of een rechtsklik.
  */
 @Component({
   selector: 'app-branches-page',
@@ -171,6 +173,31 @@ export class BranchesPage {
   protected copyName(ref: BranchInfo | TagInfo): void {
 
     this.clipboard.copy(ref.name);
+  }
+
+  /**
+   * Compare met deze branch of tag als B. A is wat het meest voor de hand ligt, en is daar te
+   * veranderen: bij een tag de tag ervoor (op datum, voor "wat zit er in deze release?"), bij de
+   * huidige branch zijn upstream, en anders de huidige branch.
+   */
+  protected compare(ref: BranchInfo | TagInfo): void {
+
+    void openCompare(this.router, this.compareBase(ref), ref.name);
+  }
+
+  private compareBase(ref: BranchInfo | TagInfo): string {
+
+    if (!('remote' in ref)) {
+      const time = ref.commitTime.getTime();
+      const earlier = this.store
+        .tags()
+        .filter((tag) => tag.commitTime.getTime() < time)
+        .reduce<TagInfo | null>((best, tag) => (best === null || tag.commitTime.getTime() > best.commitTime.getTime() ? tag : best), null);
+
+      return earlier?.name ?? this.current();
+    }
+
+    return ref.current ? ref.upstream : this.current();
   }
 
   /** Bij conflicten naar Wijzigingen: daar staan ze, met de balk om verder te gaan. */

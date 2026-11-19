@@ -33,6 +33,7 @@ export type IconName =
   | 'check'
   | 'tag'
   | 'switch'
+  | 'compare'
   | 'merge'
   | 'rebase'
   | 'cherry-pick'
@@ -202,6 +203,12 @@ export type IconName =
         @case ('switch') {
           <svg:path d="M4 8h15M16 5l3 3-3 3" />
           <svg:path d="M20 16H5M8 13l-3 3 3 3" />
+        }
+        @case ('compare') {
+          <svg:circle cx="6" cy="18" r="2" />
+          <svg:circle cx="18" cy="6" r="2" />
+          <svg:path d="M6 16V9a3 3 0 0 1 3-3h5M12 4l2 2-2 2" />
+          <svg:path d="M18 8v7a3 3 0 0 1-3 3h-5M12 16l-2 2 2 2" />
         }
         @case ('merge') {
           <svg:path d="M8 7l4-4 4 4" />

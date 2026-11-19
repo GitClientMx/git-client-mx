@@ -22,6 +22,7 @@ import { prompt } from '../../shared/ui/prompt-dialog';
 import { Splitter } from '../../shared/ui/splitter';
 import { AskClaude } from '../assistant/ask-claude';
 import { askBisectStart } from '../bisect/bisect-start';
+import { olderFirst, openCompare } from '../compare/compare-link';
 import { StashRetry } from '../stash/stash-retry';
 import { CommitDetailsView } from './commit-details';
 import { CommitList } from './commit-list';
@@ -55,6 +56,7 @@ interface MenuCommit {
  * De weergave Historie: boven de commits met graph, onder de gekozen commit met zijn bestanden en
  * de diff van het gekozen bestand. Op een commit (rechtsklik, of Acties bij de details): een
  * branch of tag maken, cherry-pick, revert, checkout, reset, een interactieve rebase en een bisect.
+ * Met Ctrl+klik op een tweede commit vergelijkt het menu de twee (Compare).
  */
 @Component({
   selector: 'app-history-page',
@@ -163,6 +165,15 @@ export class HistoryPage {
 
     return this.store.entries().find((entry) => entry.hash === hash) ?? this.store.details() ?? null;
   });
+  /** Een tweede commit, met Ctrl+klik gekozen naast de gekozen commit; om ze te vergelijken. */
+  protected readonly second = signal<string | null>(null);
+  /** De twee gekozen commits als A en B voor Compare: de oudste is A. */
+  protected readonly comparePair = computed(() => {
+    const selected = this.store.selected();
+    const second = this.second();
+
+    return selected === null || second === null || selected === second ? null : olderFirst(this.store.entries().map((e) => e.hash), selected, second);
+  });
   protected readonly head = computed(() => this.changes.status()?.head ?? null);
   /** De branch die een actie verandert: de huidige, of HEAD als die los staat. */
   protected readonly branchLabel = computed(() => this.head()?.branch || 'HEAD');
@@ -256,9 +267,31 @@ export class HistoryPage {
     this.store.setQuery({ contentRegex: (event.target as HTMLSelectElement).value === 'regex' });
   }
 
+  /** Een gewone keuze (klik, pijltjes) laat een tweede commit los; een rechtsklik op een van beide kiest niets (zie CommitList). */
   protected select(hash: string): void {
 
+    this.second.set(null);
     void this.store.select(hash);
+  }
+
+  /** Ctrl+klik: een tweede commit kiezen naast de gekozen, of hem weer loslaten. */
+  protected selectSecond(hash: string): void {
+
+    const selected = this.store.selected();
+
+    if (selected === null) {
+      this.select(hash);
+    } else if (hash !== selected) {
+      this.second.set(hash === this.second() ? null : hash);
+    }
+  }
+
+  /** Compare met de twee gekozen commits, of met deze commit en de huidige branch. */
+  protected async compare(commit: MenuCommit): Promise<void> {
+
+    const pair = this.comparePair();
+
+    await (pair === null ? openCompare(this.router, commit.hash, this.branchLabel()) : openCompare(this.router, pair.a, pair.b));
   }
 
   protected loadMore(): void {

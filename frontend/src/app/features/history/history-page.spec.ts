@@ -1,5 +1,6 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
@@ -297,5 +298,73 @@ describe('HistoryPage', () => {
     expect(menuItem('Cherry-pick')?.disabled).toBe(true);
     expect(menuItem('Revert')?.disabled).toBe(true);
     expect(menuItem('Create branch here')?.disabled).toBe(false);
+  });
+
+  /** De gekozen rijen in de lijst met commits. */
+  function selectedRows(root: HTMLElement): (string | null)[] {
+
+    return [...root.querySelectorAll('app-commit-list [aria-selected="true"]')].map((row) => row.getAttribute('data-hash'));
+  }
+
+  function ctrlClick(root: HTMLElement, hash: string): void {
+
+    root.querySelector(`[data-hash="${hash}"] .commit__subject`)?.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+  }
+
+  it('vergelijkt twee commits: Ctrl+klik kiest de tweede, en Compare neemt de oudste als A', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('[data-hash="aaaaaaa1"]')).not.toBeNull());
+    root.querySelector<HTMLElement>('[data-hash="aaaaaaa1"] .commit__subject')?.click();
+    await vi.waitFor(() => expect(backend.commitDetails).toHaveBeenCalledWith(REPOSITORY.root, 'aaaaaaa1'));
+    ctrlClick(root, 'bbbbbbb2');
+
+    // Beide gekozen; de details blijven bij de eerste.
+    await vi.waitFor(() => expect(selectedRows(root)).toEqual(['aaaaaaa1', 'bbbbbbb2']));
+    expect(root.querySelector('app-commit-list')?.getAttribute('aria-multiselectable')).toBe('true');
+    expect(backend.commitDetails).not.toHaveBeenCalledWith(REPOSITORY.root, 'bbbbbbb2');
+
+    // Een rechtsklik op de tweede houdt het paar; het menu hoort bij de eerste, waarvan de details er staan.
+    await openMenu(root, 'bbbbbbb2');
+    expect(selectedRows(root)).toEqual(['aaaaaaa1', 'bbbbbbb2']);
+    expect(document.querySelector('.cdk-overlay-container .menu__heading')?.textContent).toContain('aaaaaaa');
+    menuItem('Compare bbbbbbb with aaaaaaa')?.click();
+
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/compare'], { queryParams: { a: 'bbbbbbb2', b: 'aaaaaaa1', diff: null } }));
+  });
+
+  it('laat de tweede commit los met nog een Ctrl+klik, en vergeet hem bij een gewone klik', async () => {
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('[data-hash="aaaaaaa1"]')).not.toBeNull());
+    root.querySelector<HTMLElement>('[data-hash="aaaaaaa1"] .commit__subject')?.click();
+    await vi.waitFor(() => expect(selectedRows(root)).toEqual(['aaaaaaa1']));
+
+    ctrlClick(root, 'bbbbbbb2');
+    await vi.waitFor(() => expect(selectedRows(root)).toEqual(['aaaaaaa1', 'bbbbbbb2']));
+    ctrlClick(root, 'bbbbbbb2');
+    await vi.waitFor(() => expect(selectedRows(root)).toEqual(['aaaaaaa1']));
+    expect(root.querySelector('app-commit-list')?.hasAttribute('aria-multiselectable')).toBe(false);
+
+    ctrlClick(root, 'bbbbbbb2');
+    await vi.waitFor(() => expect(selectedRows(root)).toEqual(['aaaaaaa1', 'bbbbbbb2']));
+    root.querySelector<HTMLElement>('[data-hash="bbbbbbb2"] .commit__subject')?.click();
+    await vi.waitFor(() => expect(selectedRows(root)).toEqual(['bbbbbbb2']));
+  });
+
+  it('vergelijkt één commit met de huidige branch', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const root = await render();
+
+    await openMenu(root, 'bbbbbbb2');
+
+    const item = menuItem('Compare with');
+    const branch = item?.querySelector(':scope > span')?.textContent?.trim().replace('Compare with ', '');
+
+    expect(item?.querySelector('.menu__hint')?.textContent).toContain('Ctrl+click a second commit');
+    item?.click();
+
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/compare'], { queryParams: { a: 'bbbbbbb2', b: branch, diff: null } }));
   });
 });

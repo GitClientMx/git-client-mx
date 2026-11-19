@@ -46,6 +46,8 @@ import {
   CommitDetails,
   CommitFile,
   CommitService,
+  CompareMode,
+  Comparison,
   ConflictFile,
   ConflictResolution,
   ConflictService,
@@ -131,6 +133,8 @@ export type {
   BranchList,
   CommitDetails,
   CommitFile,
+  CompareSide,
+  Comparison,
   ConflictFile,
   ConflictVersion,
   DiffLine,
@@ -224,6 +228,7 @@ export {
   BisectVerdict,
   BlameMoves,
   ChangeKind,
+  CompareMode,
   ConflictKind,
   ConflictResolution,
   DiffArea,
@@ -442,6 +447,35 @@ export class Backend {
   commitImages(root: string, hash: string, path: string, origPath: string): Promise<ImagePair> {
 
     return call(() => HistoryService.CommitImages(root, hash, path, origPath));
+  }
+
+  /**
+   * Vergelijkt twee revisies (branch, tag of hash): de commits aan beide kanten met hun eerste
+   * pagina, de merge-base en de gewijzigde bestanden. Met signal af te breken; dat stopt ook git.
+   */
+  compare(root: string, a: string, b: string, mode: CompareMode, signal?: AbortSignal): Promise<Comparison> {
+
+    const promise = HistoryService.Compare(root, a, b, mode);
+
+    return call(() => (signal === undefined ? promise : promise.cancelOn(signal)));
+  }
+
+  /** Een volgende pagina van een vergelijking: wat in `to` zit en niet in `from`, met de hashes uit compare. */
+  compareCommits(root: string, from: string, to: string, offset: number, limit: number): Promise<LogPage> {
+
+    return call(() => HistoryService.CompareCommits(root, from, to, offset, limit));
+  }
+
+  /** De diff van één bestand tussen twee commits van een vergelijking (`from` en B). */
+  compareDiff(root: string, from: string, to: string, path: string, origPath: string, ignoreWhitespace = false): Promise<FileDiff> {
+
+    return call(() => HistoryService.CompareDiff(root, from, to, path, origPath, ignoreWhitespace));
+  }
+
+  /** Een afbeelding in de twee commits van een vergelijking, als data-URL. */
+  compareImages(root: string, from: string, to: string, path: string, origPath: string): Promise<ImagePair> {
+
+    return call(() => HistoryService.CompareImages(root, from, to, path, origPath));
   }
 
   /**

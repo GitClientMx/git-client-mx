@@ -174,12 +174,7 @@ func (r *Runner) RangeFiles(ctx context.Context, root, base, head string) ([]Com
 		return nil, err
 	}
 
-	out, err := r.Read(ctx, root, "diff-tree", "-r", "-z", "--name-status", "--find-renames", "--no-commit-id", "--end-of-options", from, head)
-	if err != nil {
-		return nil, err
-	}
-
-	return parseNameStatus(out)
+	return r.TreeFiles(ctx, root, from, head)
 }
 
 // DiffStat telt wat een branch veranderde: bestanden, en toegevoegde en verwijderde regels.
@@ -197,12 +192,7 @@ func (r *Runner) RangeStat(ctx context.Context, root, base, head string) (DiffSt
 		return DiffStat{}, err
 	}
 
-	out, err := r.Read(ctx, root, "diff-tree", "-r", "-z", "--numstat", "--find-renames", "--no-commit-id", "--end-of-options", from, head)
-	if err != nil {
-		return DiffStat{}, err
-	}
-
-	return parseNumstat(out)
+	return r.TreeStat(ctx, root, from, head)
 }
 
 // parseNumstat leest de uitvoer van --numstat -z: per bestand "toegevoegd<TAB>verwijderd<TAB>pad",

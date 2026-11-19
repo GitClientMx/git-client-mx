@@ -1,0 +1,219 @@
+// Van boven naar onder: de keuze van A en B, een regel met de merge-base of een melding, de
+// commits, een splitter, en de bestanden met de diff. De bestanden houden altijd ruimte: is er te
+// weinig, dan krimpt de lijst met commits.
+:host {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, var(--commits-height)) 4px minmax(200px, 1fr);
+  height: 100%;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+
+  &__side {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  &__label {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  &__ref {
+    width: 200px;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+    user-select: text;
+  }
+
+  // Sinds de merge-base of direct: twee knoppen die samen één keuze zijn.
+  &__modes {
+    display: flex;
+    gap: var(--space-1);
+    margin-left: var(--space-2);
+  }
+
+  &__status {
+    margin-left: auto;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    white-space: nowrap;
+  }
+}
+
+.notice {
+  &__text {
+    margin: 0;
+    padding: var(--space-1) var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+
+    &--error {
+      color: var(--color-danger);
+    }
+
+    &--warning {
+      color: var(--color-warning);
+    }
+  }
+
+  &__hash {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--color-accent);
+    cursor: pointer;
+    text-decoration: underline;
+  }
+}
+
+.commits {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+
+  // Welke richting: wat alleen in B zit, of alleen in A.
+  &__sides {
+    display: flex;
+    flex: none;
+    min-width: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  // Lange branchnamen worden afgekapt; de volle naam staat in de toolbar.
+  &__side {
+    min-width: 0;
+    overflow: hidden;
+    padding: var(--space-1) var(--space-3);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    cursor: pointer;
+
+    &:hover {
+      color: var(--color-text);
+    }
+
+    &[aria-pressed='true'] {
+      border-bottom-color: var(--color-accent);
+      color: var(--color-text);
+    }
+  }
+
+  &__list {
+    flex: 1;
+    min-height: 0;
+  }
+}
+
+.details {
+  display: grid;
+  grid-template-columns: var(--files-width) 4px minmax(0, 1fr);
+  min-height: 0;
+
+  &__diff {
+    min-height: 0;
+  }
+}
+
+.files {
+  min-height: 0;
+  overflow: auto;
+
+  &__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+    margin: 0;
+    padding: var(--space-2) var(--space-3) var(--space-1);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+  }
+
+  // Witruimte tussen elementen haalt Angular weg: de afstand komt van gap.
+  &__stat {
+    display: inline-flex;
+    gap: var(--space-1);
+    font-family: var(--font-mono);
+  }
+
+  &__note {
+    font-weight: 400;
+  }
+
+  &__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__empty {
+    margin: 0;
+    padding: var(--space-1) var(--space-3) var(--space-3);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+}
+
+// Een bestand in de lijst, zoals in de details van Historie.
+.file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 24px;
+  padding: 0 var(--space-3);
+  cursor: default;
+  white-space: nowrap;
+
+  &:hover {
+    background: var(--color-bg-hover);
+  }
+
+  &[aria-selected='true'] {
+    background: var(--color-bg-selected);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+
+  &__badge {
+    flex: none;
+    width: 1.4em;
+    font-family: var(--font-mono);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    text-align: center;
+  }
+
+  &__name {
+    flex: none;
+  }
+
+  &__dir {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    text-overflow: ellipsis;
+  }
+}

@@ -25,6 +25,7 @@ const MAX_LANES = 24;
  *
  * Toetsenbord: pijltjes, Page Up/Down, Home en End kiezen een commit. Met `menu` opent een
  * rechtsklik (of de contextmenutoets) een menu voor de gekozen commit; de rechtsklik kiest hem eerst.
+ * Ctrl+klik (Cmd op een Mac) kiest een tweede commit (`second`), om twee commits te vergelijken.
  */
 @Component({
   selector: 'app-commit-list',
@@ -38,6 +39,7 @@ const MAX_LANES = 24;
     tabindex: '0',
     'aria-label': 'Commits',
     '[attr.aria-activedescendant]': 'activeId()',
+    '[attr.aria-multiselectable]': 'second() === null ? null : true',
     '[style.--graph-width.px]': 'graphPixels()',
     '(keydown)': 'onKeydown($event)',
     // Eén handler voor alle rijen: de focus blijft op de lijst (aria-activedescendant).
@@ -51,12 +53,16 @@ export class CommitList {
   /** De breedste rij van de graph in banen. */
   readonly lanes = input(1);
   readonly selected = input<string | null>(null);
+  /** Een tweede gekozen commit (Ctrl+klik), naast `selected`; om de twee te vergelijken. */
+  readonly second = input<string | null>(null);
   /** De CI-status per commit; een commit zonder status krijgt geen teken. */
   readonly ci = input<CiStatuses>({});
   /** Tijdens een bisect: wat elke commit erin is; een commit zonder markering staat er niet in. */
   readonly bisect = input<Partial<Record<string, BisectMark>>>({});
 
   readonly selectCommit = output<string>();
+  /** Ctrl+klik op een commit: kies hem als tweede, of laat hem weer los. */
+  readonly selectSecond = output<string>();
   /** De lijst nadert het einde van wat geladen is. */
   readonly nearEnd = output();
   /** De hashes van de commits in beeld, als die veranderen. */
@@ -124,7 +130,21 @@ export class CommitList {
     const row = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-hash]') : null;
     const hash = row?.dataset['hash'];
 
-    if (hash !== undefined) {
+    if (hash === undefined) {
+      return;
+    }
+
+    if (event.ctrlKey || event.metaKey) {
+      this.selectSecond.emit(hash);
+    } else {
+      this.selectCommit.emit(hash);
+    }
+  }
+
+  /** Een rechtsklik kiest de commit eerst, tenzij hij al gekozen is: dan blijft een paar (Ctrl+klik) staan. */
+  protected onContextMenu(hash: string): void {
+
+    if (hash !== this.selected() && hash !== this.second()) {
       this.selectCommit.emit(hash);
     }
   }

@@ -71,10 +71,12 @@
       [graph]="store.graph()"
       [lanes]="store.graphWidth()"
       [selected]="store.selected()"
+      [second]="second()"
       [ci]="ci.statuses()"
       [bisect]="bisect.marks()"
       [menu]="commitMenu"
       (selectCommit)="select($event)"
+      (selectSecond)="selectSecond($event)"
       (nearEnd)="loadMore()"
       (visible)="ci.show($event)"
     />
@@ -148,6 +150,17 @@
   @if (menuCommit(); as c) {
     <div class="menu" cdkMenu>
       <div class="menu__heading" aria-hidden="true">Commit {{ c.hash.slice(0, 7) }}</div>
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="comparePair() === null && isHead(c)" (cdkMenuItemTriggered)="compare(c)">
+        <app-icon name="compare" [size]="14" />
+        @if (comparePair(); as pair) {
+          <span>Compare {{ pair.a.slice(0, 7) }} with {{ pair.b.slice(0, 7) }}</span>
+          <span class="menu__hint">Commits and changes between the two selected commits</span>
+        } @else {
+          <span>Compare with {{ branchLabel() }}</span>
+          <span class="menu__hint">Or Ctrl+click a second commit to compare the two</span>
+        }
+      </button>
+      <div class="menu__separator" role="separator"></div>
       <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy()" (cdkMenuItemTriggered)="createBranch(c)">
         <app-icon name="branch" [size]="14" />
         <span>Create branch here…</span>

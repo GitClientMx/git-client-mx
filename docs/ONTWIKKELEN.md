@@ -327,6 +327,54 @@ wijzigingen zelf zoekt (`HistoryQuery.Content` en `ContentRegex`; in git `intern
   **match**, en is de eerste ervan gekozen. Dat geeft `HistoryService.ContentMatches`:
   `git diff-tree -S`/`-G` op die ene commit, waarna git alleen de bestanden met een treffer toont.
 
+## Twee refs vergelijken
+
+De weergave **Compare** (`features/compare/compare-page`, een eigen route die lazy laadt) toont
+wat er verschilt tussen twee revisies: **Base** (A) en **Compare** (B), elk een branch, remote
+branch, tag of (verkorte) hash. Alles staat in de URL: `/compare?a=main&b=feature`, met
+`&diff=direct` voor de directe diff.
+
+- **Ingangen.** In Historie Ctrl+klik (Cmd op een Mac) op een tweede commit: beide zijn dan gekozen,
+  en het menu heeft bovenaan **Compare … with …**, met de oudste (lager in de lijst) als A. Zonder
+  tweede commit is het **Compare with &lt;branch&gt;**: deze commit tegenover de huidige branch. Een
+  gewone klik of de pijltjes laten de tweede los; een rechtsklik op een van de twee houdt het paar.
+  In Branches heeft het menu van een branch, remote branch en tag **Compare with…**, met die ref
+  als B. A is daar wat het meest voor de hand ligt: de huidige branch; bij de huidige branch zijn
+  upstream; bij een tag de tag ervoor (op datum, dus "wat zit er in v0.9.0 dat niet in v0.8.1
+  zit?"). In de command palette **Compare branches, tags or commits…** met de huidige branch als A.
+  Allemaal via `openCompare` (`features/compare/compare-link.ts`), zodat de weergave zelf niet in
+  de eerste bundel komt.
+- **Backend:** `HistoryService.Compare` (`internal/services/compare.go`). Hij valideert beide
+  namen met `git.ValidRevision` en lost ze één keer op tot een commit (`ResolveCommit`, met
+  `^{commit}`, dus een annotated tag wordt zijn commit). Een naam die niet bestaat, of iets anders
+  dan een hash of gewone refnaam (`main~3`, `HEAD@{1}`, een optie), geeft `unknown_revision` met die
+  naam in `Detail`; de weergave zegt welke. Daarna werkt alles op hashes: de merge-base, het aantal
+  aan beide kanten (`git rev-list --left-right --count A...B`, via `Divergence`), de eerste pagina
+  van `A..B` en van `B..A` (200 per richting, `RangeLog`: met merges en refs, in date-order zoals
+  Historie) en de bestanden met hun totaal aan regels. De volgende pagina's (`CompareCommits`) en de
+  diffs (`CompareDiff`, `CompareImages`) krijgen die hashes, zodat ze over dezelfde commits gaan,
+  ook als een branch intussen verschuift. **Refresh** lost de namen opnieuw op.
+- **Welke diff.** Standaard die sinds de merge-base (`git diff A...B`): wat B binnenbrengt als je
+  hem in A merget, zoals een pull request op een forge. Wat er intussen in A gebeurde, staat er dan
+  niet tussen, en dat is meestal de vraag. **Direct** (`git diff A B`, in de kop `A..B`) vergelijkt
+  de bestanden van B met die van A, met de wijzigingen van A sinds de splitsing andersom erin. De
+  lijsten met commits zijn bij beide gelijk. `Comparison.From` is de oude kant van de diff (de
+  merge-base, of A); de nieuwe kant is altijd B.
+- **Bijzondere gevallen.** A en B dezelfde commit (ook via verschillende namen): geen commits en
+  geen bestanden, met een melding. Geen gemeenschappelijke geschiedenis: er is geen merge-base, de
+  diff is altijd de directe (`Mode` wordt `direct`, ook als om de andere gevraagd werd) en de
+  melding zegt waarom. Is de merge-base A of B zelf, dan zegt de regel onder de toolbar dat een
+  merge zou fast-forwarden, of dat B al in A zit.
+- **Begrensd en afbreekbaar.** Hoogstens 1000 bestanden (`MaxCompareFiles`; `MoreFiles` telt de
+  rest, de totalen aan regels tellen alles), commits in pagina's, en elke diff met de grens van
+  `diffOne`. Een nieuwe vergelijking breekt de vorige af en **Cancel** doet dat met de hand, via
+  `cancelOn` met een `AbortSignal`, zoals bij het zoeken in de wijzigingen.
+- Een klik op een commit opent hem in Historie (`FileNavigation.showCommit`); de pijltjes kiezen
+  alleen, Enter opent. Het menu op een commit heeft **Open in History** en **Copy hash**. Bij de diff
+  zijn **History** en **Blame** (zoals het bestand in B is) en **History of these lines** er ook.
+- Compare ververst niet vanzelf bij `repo:changed`: dat zou bij elke opgeslagen wijziging vijf
+  git-aanroepen kosten, terwijl alleen verschoven refs ertoe doen.
+
 ## Lost & found
 
 De weergave **Lost & found** toont de reflog van HEAD en van elke lokale branch: waar ze stonden,
