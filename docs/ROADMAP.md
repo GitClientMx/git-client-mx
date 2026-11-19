@@ -33,7 +33,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 25 | Grenzen voor agents per repository | Klaar (18 nov. 2026), met een vinkje in het merge-dossier van 24 |
 | 26 | De forge in de app: CI-status, pull/merge requests en releases, herkend aan de remote | Fase 1 klaar (18 nov. 2026): herkennen en CI-status in Historie; PR/MR en **Release…** open |
 | 27 | Clone en init vanuit de app | Klaar (19 nov. 2026); een lijst van je repositories bij een forge later |
-| 28 | Twee refs vergelijken | Klaar (19 nov. 2026); MCP-tool en vanzelf verversen later |
+| 28 | Twee refs vergelijken | Klaar (19 nov. 2026); MCP-tool `compare_refs` ook; vanzelf verversen later |
 | 29 | Reflog als Lost & found | Klaar (19 nov. 2026) |
 | 30 | Vangnet: snapshots van ongecommit werk | Klaar (19 nov. 2026); alleen voor repositories die open zijn |
 | 31 | Windows-dokter | Klaar (19 nov. 2026); NFC/NFD op macOS en renormaliseren later |
@@ -585,7 +585,13 @@ Klaar (19 nov. 2026):
   hernoemingen en afbeeldingen, ongeldige revisies, pagina's, afbreken), ook op git 2.43; Vitest in
   `compare-page.spec.ts` en voor de ingangen in Historie, Branches en de palette.
 
-Nog open: een MCP-tool voor agents (zoals `compare_refs`); Compare ververst niet vanzelf als een
+- MCP (19 nov. 2026): de leestool `compare_refs` (`a`, `b`, `mode` `merge_base` of `direct`, `limit`) geeft de
+  aantallen en de nieuwste commits aan beide kanten, de merge-base en de bestanden met de totalen aan
+  regels. Commits (hoogstens 100 per kant) en bestanden (200) worden afgekapt, met `hasMoreA`,
+  `hasMoreB` en `moreFiles`. De service valideert de namen (geen opties of `main~3`). Test:
+  `compare_snapshots_test.go`.
+
+Nog open: Compare ververst niet vanzelf als een
 branch verschuift (**Refresh**); de bestanden als boom in plaats van een lijst.
 
 ## Veiligheid, in de lijn van Ongedaan maken
@@ -637,10 +643,15 @@ hand een te maken.
   Lost & found. Getest op git 2.40.1 (Docker), 2.43 (WSL) en 2.54 (Windows). Zie *Vangnet* in
   [ONTWIKKELEN.md](ONTWIKKELEN.md).
 
+- MCP (19 nov. 2026): de leestools `list_snapshots` (hoogstens 100, met de eerste bestanden) en
+  `get_snapshot` (alle bestanden van één snapshot, alleen een hash uit de lijst). Restore is bewust
+  geen tool: het schrijft in de werkmap en past niet in de bestaande actiegroepen (er is geen groep
+  voor, en een nieuwe groep is een besluit voor de gebruiker). Tests: `compare_snapshots_test.go`.
+
 Nog open: een agent-worktree die niet open is in de app krijgt alleen een snapshot vlak voor hij
 weggehaald wordt, niet elke tien minuten. Restore zet niet terug wat gestaged was. Het interval en
-de bewaartijd staan vast (geen instelling), één snapshot weggooien kan niet, en MCP heeft er geen
-tools voor. Wat de assistent in de app doet, dekt zijn eigen herstelpunt, geen snapshot.
+de bewaartijd staan vast (geen instelling), één snapshot weggooien kan niet, en MCP kan snapshots
+lezen maar niet terugzetten (een actiegroep `snapshots` met bevestiging zou dat kunnen). Wat de assistent in de app doet, dekt zijn eigen herstelpunt, geen snapshot.
 
 ### 31. Windows-dokter
 

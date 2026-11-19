@@ -191,6 +191,7 @@ func main() {
 		Stashes:    services.NewStashService(workspace),
 		Operations: services.NewOperationService(workspace),
 		Undo:       services.NewUndoService(workspace),
+		Snapshots:  services.NewSnapshotService(workspace),
 	}
 
 	// attention haalt het venster naar voren als het endpoint de gebruiker iets vraagt of toont.
