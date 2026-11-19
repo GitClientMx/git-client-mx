@@ -6,6 +6,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -166,6 +167,11 @@ func lfsLocksError(err error) error {
 	return converted
 }
 
+// driveLetter is het begin van een Windows-pad met een schijf ("C:/x", "d:x"). filepath.VolumeName
+// kent dat alleen op Windows, en een gebruiker kan zo'n pad overal typen of plakken; een gewone map of
+// bestandsnaam van één letter met een dubbele punt komt in een repository niet voor.
+var driveLetter = regexp.MustCompile(`^[A-Za-z]:`)
+
 // lfsLockPath maakt van wat de gebruiker typte een pad voor git-lfs: relatief aan root, met /, en
 // een gewoon bestand dat er is.
 func lfsLockPath(root, file string) (string, error) {
@@ -173,7 +179,7 @@ func lfsLockPath(root, file string) (string, error) {
 	clean = strings.TrimPrefix(clean, "./")
 
 	switch {
-	case clean == "", strings.ContainsRune(clean, 0), strings.HasPrefix(clean, "/"), filepath.VolumeName(clean) != "":
+	case clean == "", strings.ContainsRune(clean, 0), strings.HasPrefix(clean, "/"), driveLetter.MatchString(clean), filepath.VolumeName(clean) != "":
 		return "", invalidArgument("not a path inside the repository")
 	case slices.Contains(strings.Split(clean, "/"), ".."):
 		return "", invalidArgument("not a path inside the repository")

@@ -174,3 +174,46 @@ func TestLFSLocksServerDown(t *testing.T) {
 		t.Errorf("Locks met een server die weg is = %v; wil %s met de melding van git-lfs", err, CodeLFSLocksFailed)
 	}
 }
+
+// De controle van het pad hangt niet van git-lfs of van het besturingssysteem af: een schijfletter is
+// ook op Linux geen pad in de repository, want een Windows-gebruiker kan hem typen.
+func TestLFSLockPathValidation(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "a.psd"), []byte("een"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for name, file := range map[string]string{
+		"schijfletter met /":    "C:/Windows/x.psd",
+		"schijfletter met \\":   `C:\Windows\x.psd`,
+		"schijfletter klein":    "d:x.psd",
+		"UNC-pad":               `\server\share\x.psd`,
+		"absoluut":              "/etc/passwd",
+		"buiten de repository":  "../buiten.psd",
+		"buiten, met backslash": `..\buiten.psd`,
+		"in een map terug":      "art/../../buiten.psd",
+		"leeg":                  "  ",
+		"met een NUL":           "a\x00.psd",
+	} {
+		if _, err := lfsLockPath(root, file); errorCode(err) != CodeInvalidArgument {
+			t.Errorf("%s: lfsLockPath(%q) = %v; wil %s", name, file, err, CodeInvalidArgument)
+		}
+	}
+
+	for _, test := range []struct{ file, want string }{
+		{"a.psd", "a.psd"},
+		{"./a.psd", "a.psd"},
+		{"." + "\\" + "a.psd", "a.psd"},
+		{" a.psd ", "a.psd"},
+	} {
+		if got, err := lfsLockPath(root, test.file); err != nil || got != test.want {
+			t.Errorf("lfsLockPath(%q) = %q, %v; wil %q", test.file, got, err, test.want)
+		}
+	}
+
+	if _, err := lfsLockPath(root, "bestaat-niet.psd"); errorCode(err) != CodeNotFound {
+		t.Errorf("een bestand dat er niet is = %v; wil %s", err, CodeNotFound)
+	}
+}
