@@ -1,0 +1,60 @@
+---
+title: Get back what you lost (Lost & found)
+description: Lost & found brings back commits that are on no branch anymore, and snapshots of uncommitted work, even after a hard reset.
+---
+
+## The problem
+
+You ran a reset, deleted a branch, or finished a rebase and now a commit you needed has
+disappeared. Or you discarded changes you hadn't committed yet. Git rarely deletes anything
+straight away, but it also doesn't tell you where things went.
+
+## Two safety nets
+
+Open **Lost & found** with `Ctrl+6`. It has two tabs.
+
+### 1. Commits that are on no branch
+
+Git keeps a private diary of where `HEAD` and your branches pointed, called the **reflog**. Every
+checkout, commit, reset and rebase adds a line. Lost & found shows the last 30 days of that diary
+as a readable list.
+
+A commit that no branch or tag leads to anymore is marked: *"This commit is on no branch or tag.
+Git cleans up such commits after a while; restore it to keep it."* Pick it and choose **Restore as
+branch…**, then give the branch a name. The commit is now safe, and you can look at it, merge it or
+cherry-pick it.
+
+### 2. Snapshots of uncommitted work
+
+The reflog only knows about commits. Changes you hadn't committed never reach it, so a hard reset or
+a discard would normally lose them for good. To close that gap the app takes a **snapshot** of your
+uncommitted work:
+
+- before a hard reset, a discard, a branch switch, an interactive rebase or removing a worktree,
+- every ten minutes while a repository is open,
+- whenever you press **Take snapshot**.
+
+Snapshots are kept for seven days, under the **Snapshots** tab. Each one lists the files it holds
+and when it was taken, and you can restore it. Even a `reset --hard` or `clean` that you typed in
+a terminal, outside the app, can be undone from here, as long as the repository was open when the
+snapshot was taken.
+
+## How it differs from Undo
+
+`Ctrl+Shift+Z` undoes the **last action you took in the app**: a commit, a merge, a dropped stash.
+Lost & found is for everything else: things you did in a terminal, things you did last week, and
+things you only noticed were missing today.
+
+## Under the hood
+
+The commit list is `git reflog`, with a check per commit whether any branch or tag still reaches
+it. **Restore as branch…** is `git branch <name> <hash>`. A snapshot is a commit that git creates
+for the working tree without moving any branch, kept under its own reference, so your history stays
+clean.
+
+## When it goes wrong
+
+- **The commit isn't in the list.** The reflog only covers this machine, and only the last 30 days.
+  A clone made yesterday has no memory of what happened in another clone.
+- **A snapshot is missing.** Snapshots are only taken for repositories that are open in the app, and
+  only for the worktree open in that tab.
