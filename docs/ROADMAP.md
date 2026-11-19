@@ -769,9 +769,19 @@ Daarna klaar (19 nov. 2026):
   achtergrond, hooguit één keer per repository per sessie, afbreekbaar, overgeslagen boven 50 000
   paden; alleen een melding bij een waarschuwing, met Review… en Dismiss.
 
-Nog open: Ongedaan maken voor `core.longpaths` en `.gitattributes`. Sinds 39
-verwijzen grote bestanden naar `git lfs track` (of eerst installeren), en is er een controle Git
-LFS.
+Ongedaan maken (19 nov. 2026): **Turn on long paths** en **Write .gitattributes** staan nu in de lijst
+van Ongedaan maken (`UndoLongPaths`, `UndoGitattributes`). Bij `core.longpaths` bewaart het record de
+waarde van ervoor in de config van de repository (leeg is: de sleutel stond er niet, en gaat weer weg);
+stond hij al aan, dan komt er geen record. Bij `.gitattributes` bewaart het de oude inhoud en of het
+bestand er was (`undoRecord.Text`, `Existed`; de inhoud die de app schreef is `After`, als sha256).
+Ongedaan maken weigert als de instelling (`config_changed`) of het bestand (`file_changed`) intussen
+anders is, zodat een latere keuze van de gebruiker blijft staan; `restoreGitattributes` controleert dat
+vlak voor het schrijven nog eens (`health_stale`). Go-tests (`TestUndoEnableLongPaths`,
+`TestUndoWriteGitattributes`); de dialoog ververst de lijst na elke oplossing. **Renormalize files…**
+heeft geen record: alleen de index verandert.
+
+Sinds 39 verwijzen grote bestanden naar `git lfs track` (of eerst installeren), en is er een controle
+Git LFS. Van 31 is niets meer open.
 
 ## Geschiedenis die vragen beantwoordt
 

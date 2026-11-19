@@ -17,6 +17,7 @@ const BLOCKED: Record<string, string> = {
   stash_back: 'The stash is already back.',
   worktree_changed: 'The working tree has new changes since then.',
   tag_moved: 'The tag is gone or now points to a different commit.',
+  config_changed: 'The setting has been changed again since then.',
 };
 
 const EFFECTS: Record<string, string> = {
@@ -34,6 +35,8 @@ const EFFECTS: Record<string, string> = {
   [UndoKind.UndoCreateTag]: 'The tag is removed again.',
   [UndoKind.UndoSignTag]: 'The tag goes back to how it was before it was signed.',
   [UndoKind.UndoRestoreSnapshot]: 'The files go back to how they were before the snapshot was restored.',
+  [UndoKind.UndoLongPaths]: 'core.longpaths goes back to how it was before; it only changes this repository.',
+  [UndoKind.UndoGitattributes]: 'The .gitattributes file goes back to how it was, or is removed if it did not exist.',
 };
 
 /** Waarom een actie niet meer ongedaan gemaakt kan worden, voor de gebruiker. */

@@ -431,3 +431,92 @@ func TestCaseCollisionsLimit(t *testing.T) {
 		t.Errorf("Count = %d, groepen = %d", check.Count, len(check.Groups))
 	}
 }
+
+func TestUndoEnableLongPaths(t *testing.T) {
+	t.Parallel()
+
+	env := openRepo(t)
+	ctx := context.Background()
+	service := NewHealthService(env.workspace)
+	undo := NewUndoService(env.workspace)
+
+	if err := service.EnableLongPaths(ctx, env.root); err != nil {
+		t.Fatal(err)
+	}
+	items, err := undo.List(ctx, env.root)
+	if err != nil || len(items) != 1 || items[0].Kind != UndoLongPaths || items[0].Blocked != "" {
+		t.Fatalf("Undo-lijst = %+v, %v; wil één core.longpaths-actie die kan", items, err)
+	}
+
+	if err := undo.Undo(ctx, env.root, items[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if value, err := env.workspace.git.ScopedConfig(ctx, env.root, "local", "core.longpaths"); err != nil || value != "" {
+		t.Errorf("core.longpaths na Ongedaan maken = %q, %v; wil de sleutel weg", value, err)
+	}
+
+	// Stond hij al aan, dan valt er niets terug te draaien: geen record.
+	if err := service.EnableLongPaths(ctx, env.root); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.EnableLongPaths(ctx, env.root); err != nil {
+		t.Fatal(err)
+	}
+	items, _ = undo.List(ctx, env.root)
+	if len(items) != 1 {
+		t.Fatalf("na twee keer aanzetten staan er %d acties in de lijst, wil 1", len(items))
+	}
+
+	// Heeft iemand hem intussen anders gezet, dan blijft die keuze staan.
+	if err := env.workspace.git.SetScopedConfig(ctx, env.root, "local", "core.longpaths", "false"); err != nil {
+		t.Fatal(err)
+	}
+	assertCode(t, undo.Undo(ctx, env.root, items[0].ID), CodeUndoBlocked)
+	if value, _ := env.workspace.git.ScopedConfig(ctx, env.root, "local", "core.longpaths"); value != "false" {
+		t.Errorf("core.longpaths = %q, wil false (de keuze van de gebruiker)", value)
+	}
+}
+
+func TestUndoWriteGitattributes(t *testing.T) {
+	t.Parallel()
+
+	env := openRepo(t)
+	ctx := context.Background()
+	service := NewHealthService(env.workspace)
+	undo := NewUndoService(env.workspace)
+
+	// Er was geen bestand: Ongedaan maken haalt het weg.
+	if err := service.WriteGitattributes(ctx, env.root, "* text=auto\n", ""); err != nil {
+		t.Fatal(err)
+	}
+	items, err := undo.List(ctx, env.root)
+	if err != nil || len(items) != 1 || items[0].Kind != UndoGitattributes || items[0].Blocked != "" {
+		t.Fatalf("Undo-lijst = %+v, %v", items, err)
+	}
+	if err := undo.Undo(ctx, env.root, items[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(env.root, ".gitattributes")); !os.IsNotExist(err) {
+		t.Errorf(".gitattributes hoort weg te zijn, Lstat gaf %v", err)
+	}
+
+	// Er was een bestand: Ongedaan maken zet de oude inhoud terug.
+	env.write(".gitattributes", "*.png binary\n")
+	if err := service.WriteGitattributes(ctx, env.root, "* text=auto\n*.png binary\n", "*.png binary\n"); err != nil {
+		t.Fatal(err)
+	}
+	items, _ = undo.List(ctx, env.root)
+	if err := undo.Undo(ctx, env.root, items[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	env.assertContent(".gitattributes", "*.png binary\n")
+
+	// Is hij intussen veranderd, dan weigert Ongedaan maken en blijft het bestand zoals het is.
+	if err := service.WriteGitattributes(ctx, env.root, "* text=auto\n", "*.png binary\n"); err != nil {
+		t.Fatal(err)
+	}
+	items, _ = undo.List(ctx, env.root)
+	env.write(".gitattributes", "* text=auto\n# van mij\n")
+	assertCode(t, undo.Undo(ctx, env.root, items[0].ID), CodeUndoBlocked)
+	env.assertContent(".gitattributes", "* text=auto\n# van mij\n")
+}

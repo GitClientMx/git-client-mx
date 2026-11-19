@@ -111,6 +111,14 @@ and git-lfs is missing.
 
 A **Note** is by definition fine to leave. The app never changes anything on its own.
 
+## Undoing a fix
+
+**Turn on long paths** and **Write .gitattributes** appear in the Undo list, like other actions in the app.
+Undoing the first puts `core.longpaths` back to what it was (or removes it if it wasn't set); undoing the
+second puts the old `.gitattributes` back, or deletes the file if there was none. If the setting or the
+file has been changed again since, Undo refuses and leaves your newer choice alone. **Renormalize files**
+is not in the list: it only changes the staging area, so unstage the files if you want them back.
+
 ## Under the hood
 
 - The file list: `git ls-files --stage --eol -z`, and one `git cat-file --batch-check` for all

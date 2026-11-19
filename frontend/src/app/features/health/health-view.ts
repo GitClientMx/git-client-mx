@@ -2,6 +2,7 @@ import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { ChangesStore } from '../../core/state/changes-store';
+import { UndoStore } from '../../core/state/undo-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, HealthReport } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
@@ -287,6 +288,7 @@ export class HealthDialog {
 
   private readonly backend = inject(Backend);
   private readonly changes = inject(ChangesStore);
+  private readonly undo = inject(UndoStore);
   private readonly dialog = inject(Dialog);
   protected readonly ref = inject<DialogRef<void>>(DialogRef);
   protected readonly context = inject<HealthContext>(DIALOG_DATA);
@@ -403,6 +405,8 @@ export class HealthDialog {
     try {
       await action();
       this.notice.set(typeof done === 'string' ? done : done());
+      // Een instelling in .git/config geeft niet altijd een melding van de watcher; de lijst van Ongedaan maken moet de nieuwe actie wel tonen.
+      void this.undo.load();
     } catch (error) {
       // Bij health_stale veranderde .gitattributes intussen: de controle hieronder maakt een nieuw
       // voorstel, dat de gebruiker opnieuw bekijkt.

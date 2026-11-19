@@ -3,7 +3,9 @@ package services
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"io"
 	"io/fs"
@@ -251,7 +253,20 @@ func (s *HealthService) EnableLongPaths(ctx context.Context, root string) error 
 		return err
 	}
 
-	return toError(s.workspace.git.SetScopedConfig(ctx, root, "local", "core.longpaths", "true"))
+	previous, err := s.workspace.git.ScopedConfig(ctx, root, "local", "core.longpaths")
+	if err != nil {
+		return toError(err)
+	}
+	if err := s.workspace.git.SetScopedConfig(ctx, root, "local", "core.longpaths", "true"); err != nil {
+		return toError(err)
+	}
+	if previous != "true" {
+		s.workspace.record(ctx, root, undoRecord{
+			Kind: UndoLongPaths, Title: "Turn on long paths", Name: "core.longpaths", Before: previous, After: "true",
+		})
+	}
+
+	return nil
 }
 
 // WriteGitattributes schrijft content als .gitattributes in de werkmap van root; committen doet
@@ -284,7 +299,43 @@ func (s *HealthService) WriteGitattributes(ctx context.Context, root, content, p
 		return toError(err)
 	}
 
-	return toError(os.WriteFile(filepath.Join(root, ".gitattributes"), []byte(content), 0o644))
+	_, statErr := os.Lstat(filepath.Join(root, ".gitattributes"))
+	if err := os.WriteFile(filepath.Join(root, ".gitattributes"), []byte(content), 0o644); err != nil {
+		return toError(err)
+	}
+	s.workspace.record(ctx, root, undoRecord{
+		Kind: UndoGitattributes, Title: "Write .gitattributes", Text: previous, Existed: statErr == nil, After: gitattributesHash(content),
+	})
+
+	return nil
+}
+
+// gitattributesHash is de vingerafdruk van de inhoud van .gitattributes, om te zien of hij sinds de
+// app hem schreef veranderde.
+func gitattributesHash(content string) string {
+	sum := sha256.Sum256([]byte(content))
+
+	return hex.EncodeToString(sum[:])
+}
+
+// restoreGitattributes zet .gitattributes terug zoals rec hem bewaarde: de oude inhoud, of weg als
+// hij er niet was. Is hij sinds de app hem schreef veranderd, dan blijft hij staan (health_stale):
+// UndoService.blocked ziet dat al, maar er kan tijd tussen de controle en het schrijven zitten.
+func restoreGitattributes(root string, rec undoRecord) error {
+	current, err := readGitattributes(root)
+	if err != nil {
+		return err
+	}
+	if gitattributesHash(current) != rec.After {
+		return &Error{Code: CodeHealthStale, Detail: ".gitattributes"}
+	}
+
+	file := filepath.Join(root, ".gitattributes")
+	if !rec.Existed {
+		return os.Remove(file)
+	}
+
+	return os.WriteFile(file, []byte(rec.Text), 0o644)
 }
 
 // errNotRegular: .gitattributes is een map, een link of iets anders dan een gewoon bestand.

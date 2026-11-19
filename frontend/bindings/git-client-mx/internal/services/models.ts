@@ -7134,6 +7134,18 @@ export enum UndoKind {
      * waren (zie SnapshotService.Restore).
      */
     UndoRestoreSnapshot = "restoreSnapshot",
+
+    /**
+     * UndoLongPaths zet core.longpaths in de config van de repository terug op de waarde van
+     * ervoor (zie HealthService.EnableLongPaths).
+     */
+    UndoLongPaths = "longPaths",
+
+    /**
+     * UndoGitattributes zet .gitattributes terug zoals hij was, of haalt hem weg als hij er niet
+     * was (zie HealthService.WriteGitattributes).
+     */
+    UndoGitattributes = "gitattributes",
 };
 
 /**

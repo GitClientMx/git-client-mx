@@ -44,6 +44,12 @@ const (
 	// UndoRestoreSnapshot zet de bestanden terug zoals ze vóór het terugzetten van een snapshot
 	// waren (zie SnapshotService.Restore).
 	UndoRestoreSnapshot UndoKind = "restoreSnapshot"
+	// UndoLongPaths zet core.longpaths in de config van de repository terug op de waarde van
+	// ervoor (zie HealthService.EnableLongPaths).
+	UndoLongPaths UndoKind = "longPaths"
+	// UndoGitattributes zet .gitattributes terug zoals hij was, of haalt hem weg als hij er niet
+	// was (zie HealthService.WriteGitattributes).
+	UndoGitattributes UndoKind = "gitattributes"
 )
 
 // Waarom ongedaan maken niet (meer) kan.
@@ -62,6 +68,8 @@ const (
 	BlockedWorktreeChanged = "worktree_changed"
 	// BlockedTagMoved: de tag is weg of wijst intussen naar een andere commit.
 	BlockedTagMoved = "tag_moved"
+	// BlockedConfigChanged: de instelling in de config is sindsdien weer veranderd.
+	BlockedConfigChanged = "config_changed"
 )
 
 // CodeUndoBlocked betekent: ongedaan maken kan niet meer; Detail is een van de Blocked-redenen.
@@ -99,6 +107,10 @@ type undoRecord struct {
 	Message  string `json:"message,omitempty"`
 	// Mode is de soort reset; Hash is dan de stash-commit met de wijzigingen van voor een harde reset.
 	Mode string `json:"mode,omitempty"`
+	// Text en Existed: .gitattributes zoals hij was, en of hij er was. After is dan de hash van wat
+	// de app schreef (zie gitattributesHash).
+	Text    string `json:"text,omitempty"`
+	Existed bool   `json:"existed,omitempty"`
 }
 
 // undoFile is een bestand in de werkmap voor en na het weggooien: de hash van de inhoud, of leeg
@@ -400,6 +412,16 @@ func (s *UndoService) blocked(ctx context.Context, root string, rec undoRecord) 
 		if object, err := runner.TagObject(ctx, root, rec.Name); err != nil || object != rec.After {
 			return BlockedTagMoved
 		}
+	case UndoLongPaths:
+		current, err := runner.ScopedConfig(ctx, root, "local", rec.Name)
+		if err != nil || current != rec.After {
+			return BlockedConfigChanged
+		}
+	case UndoGitattributes:
+		current, err := readGitattributes(root)
+		if err != nil || gitattributesHash(current) != rec.After {
+			return BlockedFileChanged
+		}
 	case UndoDiscard, UndoRestoreSnapshot:
 		for _, f := range rec.Files {
 			if current, err := s.workspace.currentHash(ctx, root, f.Path); err != nil || current != f.After {
@@ -437,6 +459,11 @@ func (s *UndoService) apply(ctx context.Context, root string, rec undoRecord) er
 		return runner.DeleteTag(ctx, root, rec.Name)
 	case UndoSignTag:
 		return runner.SetTagObject(ctx, root, rec.Name, rec.Before, rec.After)
+	case UndoLongPaths:
+		// Een lege waarde haalt de sleutel weg: dan was hij er niet.
+		return runner.SetScopedConfig(ctx, root, "local", rec.Name, rec.Before)
+	case UndoGitattributes:
+		return restoreGitattributes(root, rec)
 	case UndoDiscard, UndoRestoreSnapshot:
 		return s.restoreFiles(ctx, root, rec.Files)
 	case UndoDeleteBranch:
