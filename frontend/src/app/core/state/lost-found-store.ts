@@ -11,6 +11,9 @@ export const REFLOG_DAYS = 30;
 /** Hoeveel regels de backend hoogstens geeft (MaxReflogEntries). */
 export const MAX_REFLOG_ENTRIES = 500;
 
+/** De tabs van Lost & found: de reflog, of de snapshots van ongecommit werk (zie SnapshotStore). */
+export type LostFoundTab = 'reflog' | 'snapshots';
+
 /**
  * Een regel uit de reflog, uniek genoeg om hem na een verversing terug te vinden: dezelfde commit
  * staat vaak meer dan eens in de reflog (een commit, en later een checkout of reset ernaartoe).
@@ -86,6 +89,9 @@ export class LostFoundStore {
   readonly images = this.imagesState.asReadonly();
   readonly diffLoading = this.diffLoadingState.asReadonly();
   readonly diffError = this.diffErrorState.asReadonly();
+
+  /** De tab die Lost & found toont; blijft staan als je even naar een andere weergave gaat. */
+  readonly tab = signal<LostFoundTab>('reflog');
 
   readonly loaded = computed(() => this.reflogState() !== null);
   /** Alle regels, de nieuwste eerst. */

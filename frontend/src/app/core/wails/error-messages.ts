@@ -35,6 +35,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   nothing_to_stash: 'There are no local changes to stash.',
   stale_stash: 'The list of stashes has changed in the meantime. Choose the stash again.',
   undo_blocked: 'This can no longer be undone.',
+  snapshot_conflict: 'These files have changed since the snapshot. Restoring would overwrite that work, so nothing was restored. Commit, stash or discard those changes first.',
   invalid_tag_name: 'That is not a valid tag name: no spaces, "..", "~", "^", ":", "?", "*", "[" or "\\".',
   auth_failed: 'The remote did not accept your login.',
   no_identity: 'Git does not know your name and email address yet; every commit needs them.',

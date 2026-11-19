@@ -5,6 +5,7 @@ import { ChangesStore } from '../../core/state/changes-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { createFakeBackend, FakeBackend, HEAD, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { reflogEntry } from '../../testing/fake-reflog';
+import { snapshot } from '../../testing/fake-snapshot';
 import { LostFoundPage } from './lost-found-page';
 
 describe('LostFoundPage', () => {
@@ -191,5 +192,28 @@ describe('LostFoundPage', () => {
     button(document.body, 'Create branch')?.click();
 
     await vi.waitFor(() => expect(backend.createBranch).toHaveBeenCalledWith(REPOSITORY.root, 'restored-aaaaaaa', onMain.hash, false));
+  });
+
+  it('toont in een tweede tab de snapshots van ongecommit werk, ook met de pijltjes', async () => {
+    backend.snapshots.mockResolvedValue([snapshot('fffffff')]);
+    const root = await render();
+    const tabs = (): HTMLButtonElement[] => [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const tab = (label: string): HTMLButtonElement | undefined => tabs().find((b) => b.textContent?.trim() === label);
+
+    expect(tab('Reflog')?.getAttribute('aria-selected')).toBe('true');
+    expect(backend.snapshots).not.toHaveBeenCalled();
+
+    tab('Snapshots')?.click();
+
+    await vi.waitFor(() => expect(root.querySelector('app-snapshots-panel .snapshot')).not.toBeNull());
+    expect(backend.snapshots).toHaveBeenCalledWith(REPOSITORY.root);
+    expect(tab('Snapshots')?.getAttribute('aria-selected')).toBe('true');
+    expect(root.querySelector('.entry')).toBeNull();
+
+    tab('Snapshots')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+
+    await vi.waitFor(() => expect(root.querySelector('.entry')).not.toBeNull());
+    expect(tab('Reflog')?.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(tab('Reflog'));
   });
 });
