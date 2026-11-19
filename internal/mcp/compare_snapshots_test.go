@@ -80,7 +80,7 @@ func TestSnapshotTools(t *testing.T) {
 		t.Fatal("de snapshot-tools horen er zonder SnapshotService niet te zijn")
 	}
 
-	snapshots := services.NewSnapshotService(r.workspace)
+	snapshots := services.NewSnapshotService(r.workspace, nil)
 	svc := r.tools.services
 	svc.Snapshots = snapshots
 	r.tools = NewTools(r.app, svc)

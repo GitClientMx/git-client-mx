@@ -650,10 +650,14 @@ Daarom bij Lost & found en niet bij Stashes: een snapshot maak je niet om later 
   worktree die verdwijnt, en blijft vanuit de andere terug te zetten. Lukt een snapshot niet, dan
   gaat de actie toch door, net als bij Ongedaan maken (`safetySnapshot` logt het). Daarnaast kijkt
   `KeepSnapshots` (gestart in `main.go`, een functie zodat het geen binding wordt) elke minuut naar
-  de open repositories: kort na het openen (reden `open`), daarna elke tien minuten
-  (`SnapshotMinutes`), alleen als er iets veranderde. `reset --keep` en `clean` heeft de app niet;
+  de open repositories en hun andere worktrees (`git worktree list`; niet `prunable`, niet bare,
+  map moet bestaan, de hoofdwerkmap niet dubbel): kort na het zien (reden `open` voor de open
+  repository, `interval` voor de rest), daarna elk interval (standaard tien minuten), alleen als er
+  iets veranderde. Interval (1 tot 120 min) en bewaartijd (1 tot 90 dagen) staan in
+  `settings.Snapshots` (`SnapshotService.Settings`/`SetSettings`, Instellingen > Algemeen >
+  Snapshots) en worden elke ronde opnieuw gelezen. `reset --keep` en `clean` heeft de app niet;
   in de terminal vangt de vaste tijd ze op.
-- Opruimen, bij het openen en op de vaste tijd: alles ouder dan 7 dagen (`SnapshotDays`). Dat is
+- Opruimen, bij het openen en op de vaste tijd: alles ouder dan de bewaartijd (standaard 7 dagen, `SnapshotDays`). Dat is
   `reflog expire --expire=@<tijd> --expire-unreachable=@<tijd>` (dezelfde grens, dus git hoeft de
   historie niet door te lopen), en een ref waarvan ook de nieuwste te oud is gaat helemaal weg
   (`update-ref -d <ref> <oud>`, niet als er intussen een snapshot bij kwam).

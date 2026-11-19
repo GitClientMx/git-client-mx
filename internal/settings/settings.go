@@ -30,6 +30,7 @@ type data struct {
 	MCP       MCP       `json:"mcp"`
 	Assistant Assistant `json:"assistant"`
 	Updates   Updates   `json:"updates"`
+	Snapshots Snapshots `json:"snapshots"`
 	// AgentGroups is per repository (zie repositoryKey) de groepen pogingen van Best-of-N.
 	AgentGroups map[string][]AgentGroup `json:"agentGroups,omitempty"`
 	// TestCommands is per repository (het pad van de hoofdwerkmap, zie repositoryKey) het
@@ -243,6 +244,68 @@ func (s *Store) SetUpdatesManual(manual bool) error {
 		return err
 	}
 	d.Updates.Manual = manual
+
+	return s.save(d)
+}
+
+// De standaardwaarden en grenzen van de snapshots van ongecommit werk.
+const (
+	DefaultSnapshotMinutes = 10
+	DefaultSnapshotDays    = 7
+	MaxSnapshotMinutes     = 120
+	MaxSnapshotDays        = 90
+)
+
+// ErrSnapshotRange betekent dat het interval of de bewaartijd van de snapshots buiten de grenzen valt.
+var ErrSnapshotRange = errors.New("the snapshot interval must be 1 to 120 minutes and the retention 1 to 90 days")
+
+// Snapshots is hoe vaak de app een snapshot van ongecommit werk maakt en hoe lang hij hem bewaart.
+// Een waarde 0 (nog niet ingesteld) is de standaard.
+type Snapshots struct {
+	IntervalMinutes int `json:"intervalMinutes"`
+	KeepDays        int `json:"keepDays"`
+}
+
+func (s Snapshots) withDefaults() Snapshots {
+	if s.IntervalMinutes < 1 || s.IntervalMinutes > MaxSnapshotMinutes {
+		s.IntervalMinutes = DefaultSnapshotMinutes
+	}
+	if s.KeepDays < 1 || s.KeepDays > MaxSnapshotDays {
+		s.KeepDays = DefaultSnapshotDays
+	}
+
+	return s
+}
+
+// Snapshots geeft de instellingen van de snapshots, met de standaard voor wat ontbreekt.
+func (s *Store) Snapshots() (Snapshots, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return Snapshots{}, err
+	}
+
+	return d.Snapshots.withDefaults(), nil
+}
+
+// SetSnapshots bewaart het interval (1 tot 120 minuten) en de bewaartijd (1 tot 90 dagen); buiten
+// die grenzen is de fout ErrSnapshotRange en verandert er niets.
+func (s *Store) SetSnapshots(snapshots Snapshots) error {
+	if snapshots.IntervalMinutes < 1 || snapshots.IntervalMinutes > MaxSnapshotMinutes ||
+		snapshots.KeepDays < 1 || snapshots.KeepDays > MaxSnapshotDays {
+		return ErrSnapshotRange
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	d.Snapshots = snapshots
 
 	return s.save(d)
 }

@@ -716,9 +716,13 @@ hand een te maken.
   veranderde wordt niet overschreven, en de huidige stand wordt eerst als snapshot bewaard). Tests:
   `compare_snapshots_test.go`.
 
-Nog open: een agent-worktree die niet open is in de app krijgt alleen een snapshot vlak voor hij
-weggehaald wordt, niet elke tien minuten. Restore zet niet terug wat gestaged was. Het interval en
-de bewaartijd staan vast (geen instelling), één snapshot weggooien kan niet, en MCP heeft
+- Agent-worktrees (19 nov. 2026): `KeepSnapshots` neemt ook de andere worktrees van elke open
+  repository mee, ook als ze niet als tab open zijn (niet `prunable`, niet bare, map moet bestaan,
+  de hoofdwerkmap niet dubbel). Het interval (1 tot 120 minuten, standaard 10) en de bewaartijd
+  (1 tot 90 dagen, standaard 7) zijn instelbaar bij Instellingen > Algemeen > Snapshots
+  (`settings.Snapshots`) en gelden meteen voor de lopende lus.
+
+Nog open: Restore zet niet terug wat gestaged was. Eén snapshot weggooien kan niet, en MCP heeft
 geen tool om één snapshot weg te gooien. Wat de assistent in de app doet, dekt zijn eigen herstelpunt, geen snapshot.
 
 ### 31. Windows-dokter

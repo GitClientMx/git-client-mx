@@ -12,13 +12,14 @@ import (
 	"time"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/settings"
 )
 
 // snapshots geeft de lijst van snapshots.
 func (e *env) snapshots() []Snapshot {
 	e.t.Helper()
 
-	list, err := NewSnapshotService(e.workspace).List(context.Background(), e.root)
+	list, err := NewSnapshotService(e.workspace, nil).List(context.Background(), e.root)
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -30,7 +31,7 @@ func (e *env) snapshots() []Snapshot {
 func (e *env) take() bool {
 	e.t.Helper()
 
-	made, err := NewSnapshotService(e.workspace).Take(context.Background(), e.root)
+	made, err := NewSnapshotService(e.workspace, nil).Take(context.Background(), e.root)
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -168,7 +169,7 @@ func TestHardResetTakesASnapshotThatRestoreBringsBack(t *testing.T) {
 		t.Fatalf("snapshots = %+v", list)
 	}
 
-	restored, err := NewSnapshotService(e.workspace).Restore(ctx, e.root, list[0].Hash)
+	restored, err := NewSnapshotService(e.workspace, nil).Restore(ctx, e.root, list[0].Hash)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +184,7 @@ func TestHardResetTakesASnapshotThatRestoreBringsBack(t *testing.T) {
 	}
 
 	// Nog een keer: alles staat er al.
-	if again, err := NewSnapshotService(e.workspace).Restore(ctx, e.root, list[0].Hash); err != nil || len(again) != 0 {
+	if again, err := NewSnapshotService(e.workspace, nil).Restore(ctx, e.root, list[0].Hash); err != nil || len(again) != 0 {
 		t.Errorf("restore again = %v, %v", again, err)
 	}
 
@@ -213,7 +214,7 @@ func TestRestoreRefusesToOverwriteOwnWork(t *testing.T) {
 	e.git("checkout", "--", "b.txt")
 	before := e.state()
 
-	_, err := NewSnapshotService(e.workspace).Restore(ctx, e.root, hash)
+	_, err := NewSnapshotService(e.workspace, nil).Restore(ctx, e.root, hash)
 	assertCode(t, err, CodeSnapshotConflict)
 	var serviceErr *Error
 	if errors.As(err, &serviceErr) && serviceErr.Detail != "a.txt" {
@@ -226,16 +227,16 @@ func TestRestoreRefusesToOverwriteOwnWork(t *testing.T) {
 
 	// Zonder dat eigen werk (in de stash) lukt het wel.
 	e.git("stash", "push", "--quiet")
-	if _, err := NewSnapshotService(e.workspace).Restore(ctx, e.root, hash); err != nil {
+	if _, err := NewSnapshotService(e.workspace, nil).Restore(ctx, e.root, hash); err != nil {
 		t.Fatal(err)
 	}
 	e.assertContent("a.txt", "snapshot\n")
 	e.assertContent("b.txt", "snapshot\n")
 
 	// Onbekende snapshots en opties komen niet bij git.
-	_, err = NewSnapshotService(e.workspace).Restore(ctx, e.root, e.rev("HEAD"))
+	_, err = NewSnapshotService(e.workspace, nil).Restore(ctx, e.root, e.rev("HEAD"))
 	assertCode(t, err, CodeNotFound)
-	_, err = NewSnapshotService(e.workspace).Restore(ctx, e.root, "--force")
+	_, err = NewSnapshotService(e.workspace, nil).Restore(ctx, e.root, "--force")
 	assertCode(t, err, CodeInvalidArgument)
 }
 
@@ -254,7 +255,7 @@ func TestRestoreSavesTheCurrentWorkFirst(t *testing.T) {
 	// Na een reset in de terminal een nieuw, ander bestand: dat mag Restore niet kwijtraken.
 	e.git("reset", "--quiet", "--hard")
 	e.write("ander.txt", "huidig werk\n")
-	if _, err := NewSnapshotService(e.workspace).Restore(ctx, e.root, old); err != nil {
+	if _, err := NewSnapshotService(e.workspace, nil).Restore(ctx, e.root, old); err != nil {
 		t.Fatal(err)
 	}
 	e.assertContent("a.txt", "oud\n")
@@ -314,7 +315,7 @@ func TestPruneSnapshotsOlderThanAWeek(t *testing.T) {
 	}
 
 	// Nu: niets te oud.
-	if err := e.workspace.pruneSnapshots(ctx, e.root, time.Now()); err != nil {
+	if err := e.workspace.pruneSnapshots(ctx, e.root, time.Now(), SnapshotDays); err != nil {
 		t.Fatal(err)
 	}
 	if n := len(e.snapshots()); n != 2 {
@@ -322,7 +323,7 @@ func TestPruneSnapshotsOlderThanAWeek(t *testing.T) {
 	}
 
 	// Een week na de nieuwste: de oudste is weg.
-	if err := e.workspace.pruneSnapshots(ctx, e.root, list[0].Time.AddDate(0, 0, SnapshotDays)); err != nil {
+	if err := e.workspace.pruneSnapshots(ctx, e.root, list[0].Time.AddDate(0, 0, SnapshotDays), SnapshotDays); err != nil {
 		t.Fatal(err)
 	}
 	if got := e.snapshots(); len(got) != 1 || got[0].Hash != list[0].Hash {
@@ -330,7 +331,7 @@ func TestPruneSnapshotsOlderThanAWeek(t *testing.T) {
 	}
 
 	// Later: alles, met de ref.
-	if err := e.workspace.pruneSnapshots(ctx, e.root, time.Now().AddDate(0, 0, SnapshotDays+1)); err != nil {
+	if err := e.workspace.pruneSnapshots(ctx, e.root, time.Now().AddDate(0, 0, SnapshotDays+1), SnapshotDays); err != nil {
 		t.Fatal(err)
 	}
 	if got := e.snapshots(); len(got) != 0 {
@@ -431,7 +432,7 @@ func TestRemovingAWorktreeKeepsItsWorkAsASnapshot(t *testing.T) {
 	}
 
 	// Terug te zetten in de hoofdwerkmap.
-	if _, err := NewSnapshotService(w.workspace).Restore(ctx, w.root, list[0].Hash); err != nil {
+	if _, err := NewSnapshotService(w.workspace, nil).Restore(ctx, w.root, list[0].Hash); err != nil {
 		t.Fatal(err)
 	}
 	w.assertContent("agent.txt", "nog niet gecommit\n")
@@ -496,7 +497,7 @@ func TestSnapshotOfARepositoryWithoutCommits(t *testing.T) {
 	if err := os.Remove(filepath.Join(e.dir, "eerste.txt")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewSnapshotService(e.workspace).Restore(ctx, e.root, list[0].Hash); err != nil {
+	if _, err := NewSnapshotService(e.workspace, nil).Restore(ctx, e.root, list[0].Hash); err != nil {
 		t.Fatal(err)
 	}
 	e.assertContent("eerste.txt", "nog niets gecommit\n")
@@ -514,5 +515,110 @@ func TestRefComponent(t *testing.T) {
 		if got := refComponent(name); got != want {
 			t.Errorf("refComponent(%q) = %q, want %q", name, got, want)
 		}
+	}
+}
+
+func TestKeeperAlsoSnapshotsOtherWorktrees(t *testing.T) {
+	t.Parallel()
+
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+	one := w.create("one")
+	gone := w.create("gone")
+	w.write("a.txt", "werk in main\n")
+	w.writeIn(one, "agent.txt", "werk van de agent\n")
+	w.writeIn(gone, "weg.txt", "dit gaat verloren\n")
+
+	// De map van "gone" is weg, de vermelding in git nog niet: prunable.
+	if err := os.RemoveAll(gone); err != nil {
+		t.Fatal(err)
+	}
+
+	keeper := newSnapshotKeeper(w.workspace)
+	start := time.Now()
+	keeper.tick(ctx, start)
+
+	perWorktree := map[string]int{}
+	for _, snapshot := range w.snapshots() {
+		perWorktree[filepath.Base(snapshot.Worktree)]++
+	}
+	if perWorktree[filepath.Base(w.root)] != 1 || perWorktree[filepath.Base(one)] != 1 || len(perWorktree) != 2 {
+		t.Errorf("snapshots per worktree = %v, want één van main en één van one", perWorktree)
+	}
+
+	// Binnen het interval niet nog eens, ook niet na een wijziging in de agent-worktree.
+	w.writeIn(one, "agent.txt", "meer werk\n")
+	keeper.tick(ctx, start.Add(5*time.Minute))
+	if n := len(w.snapshots()); n != 2 {
+		t.Errorf("%d snapshots before the interval", n)
+	}
+	keeper.tick(ctx, start.Add(SnapshotMinutes*time.Minute))
+	if n := len(w.snapshots()); n != 3 {
+		t.Errorf("%d snapshots after the interval, want 3", n)
+	}
+
+	// Een worktree die weggehaald wordt valt uit de lijst van de keeper.
+	w.git("worktree", "prune")
+	if _, tracked := keeper.last[gone]; tracked {
+		t.Errorf("keeper tracks the vanished worktree %s", gone)
+	}
+}
+
+func TestKeeperReadsIntervalAndRetentionEveryRound(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	ctx := context.Background()
+	e.commit("a.txt", "a\n")
+	e.write("a.txt", "een\n")
+	prefs := settings.Snapshots{IntervalMinutes: 30, KeepDays: 7}
+	keeper := newSnapshotKeeper(e.workspace)
+	keeper.prefs = func() settings.Snapshots { return prefs }
+	start := time.Now()
+
+	keeper.tick(ctx, start)
+	e.write("a.txt", "twee\n")
+	keeper.tick(ctx, start.Add(20*time.Minute))
+	if n := len(e.snapshots()); n != 1 {
+		t.Fatalf("%d snapshots before the 30 minutes", n)
+	}
+
+	// Een korter interval geldt meteen, in dezelfde lus.
+	prefs.IntervalMinutes = 15
+	keeper.tick(ctx, start.Add(20*time.Minute))
+	if n := len(e.snapshots()); n != 2 {
+		t.Fatalf("%d snapshots after shortening the interval", n)
+	}
+
+	// Een kortere bewaartijd ruimt op bij de volgende ronde (zonder ongecommit werk komt er geen
+	// nieuwe snapshot voor in de plaats).
+	e.commit("a.txt", "twee\n")
+	prefs.KeepDays = 1
+	keeper.tick(ctx, start.Add(48*time.Hour))
+	if n := len(e.snapshots()); n != 0 {
+		t.Errorf("%d snapshots left after a retention of one day", n)
+	}
+}
+
+func TestSnapshotSettingsAreValidatedAndStored(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	ctx := context.Background()
+	service := NewSnapshotService(e.workspace, settings.NewStore(filepath.Join(t.TempDir(), "settings.json")))
+
+	if got, err := service.Settings(ctx); err != nil || got.IntervalMinutes != 10 || got.KeepDays != 7 {
+		t.Fatalf("defaults = %+v, %v", got, err)
+	}
+	if err := service.SetSettings(ctx, 45, 30); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := service.Settings(ctx); got.IntervalMinutes != 45 || got.KeepDays != 30 {
+		t.Errorf("stored = %+v", got)
+	}
+	err := service.SetSettings(ctx, 0, 30)
+	var serviceErr *Error
+	if !errors.As(err, &serviceErr) || serviceErr.Code != CodeInvalidArgument {
+		t.Errorf("SetSettings(0, 30) = %v, want an invalid argument", err)
 	}
 }

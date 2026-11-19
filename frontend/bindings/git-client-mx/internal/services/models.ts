@@ -5992,6 +5992,41 @@ export enum SnapshotReason {
 };
 
 /**
+ * SnapshotSettings is hoe vaak de app een snapshot maakt en hoe lang hij hem bewaart.
+ */
+export class SnapshotSettings {
+    /**
+     * IntervalMinutes is de tijd tussen twee snapshots van een worktree, 1 tot 120.
+     */
+    "intervalMinutes": number;
+
+    /**
+     * KeepDays is hoeveel dagen een snapshot blijft, 1 tot 90.
+     */
+    "keepDays": number;
+
+    /** Creates a new SnapshotSettings instance. */
+    constructor($$source: Partial<SnapshotSettings> = {}) {
+        if (!("intervalMinutes" in $$source)) {
+            this["intervalMinutes"] = 0;
+        }
+        if (!("keepDays" in $$source)) {
+            this["keepDays"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SnapshotSettings instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SnapshotSettings {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new SnapshotSettings($$parsedSource as Partial<SnapshotSettings>);
+    }
+}
+
+/**
  * Stash is een stel opgeborgen wijzigingen.
  */
 export class Stash {

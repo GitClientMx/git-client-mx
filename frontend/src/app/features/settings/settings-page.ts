@@ -14,6 +14,7 @@ import { LoginSettings } from '../credentials/login-settings';
 import { SigningSettings } from '../credentials/signing-settings';
 import { SshKeySettings } from '../credentials/ssh-key-settings';
 import { AutostartSettings } from '../autostart/autostart-settings';
+import { SnapshotSettings } from './snapshot-settings';
 import { UpdateSettings } from '../update/update-settings';
 
 /** Een groep acties die een MCP-client mag vragen. */
@@ -81,7 +82,7 @@ const PROBLEMS: Record<string, string> = {
  */
 @Component({
   selector: 'app-settings-page',
-  imports: [DatePipe, Icon, IdentitySettings, LoginSettings, SigningSettings, SshKeySettings, UpdateSettings, AutostartSettings],
+  imports: [DatePipe, Icon, IdentitySettings, LoginSettings, SigningSettings, SshKeySettings, SnapshotSettings, UpdateSettings, AutostartSettings],
   templateUrl: './settings-page.html',
   styleUrl: './settings-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

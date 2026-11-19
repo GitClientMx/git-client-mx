@@ -41,6 +41,23 @@ export function Restore(root: string, hash: string): $CancellablePromise<string[
 }
 
 /**
+ * SetSettings bewaart het interval (1 tot 120 minuten) en de bewaartijd (1 tot 90 dagen). De
+ * lopende lus leest ze elke ronde opnieuw, dus ze gelden meteen.
+ */
+export function SetSettings(intervalMinutes: number, keepDays: number): $CancellablePromise<void> {
+    return $Call.ByID(815369730, intervalMinutes, keepDays);
+}
+
+/**
+ * Settings geeft het interval en de bewaartijd van de snapshots.
+ */
+export function Settings(): $CancellablePromise<$models.SnapshotSettings> {
+    return $Call.ByID(2760032740).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
  * Take maakt nu een snapshot van de werkmap in root. Onwaar als er niets te bewaren was: geen
  * ongecommit werk, of hetzelfde als in de vorige snapshot.
  */
@@ -52,3 +69,4 @@ export function Take(root: string): $CancellablePromise<boolean> {
 const $$createType0 = $models.Snapshot.createFrom;
 const $$createType1 = $Create.Array($$createType0);
 const $$createType2 = $Create.Array($Create.Any);
+const $$createType3 = $models.SnapshotSettings.createFrom;

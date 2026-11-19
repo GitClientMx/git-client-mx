@@ -193,6 +193,7 @@ export {
     SmellKind,
     Snapshot,
     SnapshotReason,
+    SnapshotSettings,
     Stash,
     StashFile,
     Status,

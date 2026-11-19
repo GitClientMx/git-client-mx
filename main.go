@@ -197,7 +197,7 @@ func main() {
 		Stashes:    services.NewStashService(workspace),
 		Operations: services.NewOperationService(workspace),
 		Undo:       services.NewUndoService(workspace),
-		Snapshots:  services.NewSnapshotService(workspace),
+		Snapshots:  services.NewSnapshotService(workspace, store),
 	}
 
 	// attention haalt het venster naar voren als het endpoint de gebruiker iets vraagt of toont.
@@ -239,9 +239,10 @@ func main() {
 	// Proef-worktrees van een eerder proces dat tijdens een test stopte; op de achtergrond, want
 	// git kan er even over doen en de app hoeft er niet op te wachten.
 	go services.RemoveStaleTrials(runner)
-	// Het vangnet: elke tien minuten een snapshot van het ongecommitte werk in elke open
-	// repository, als er iets veranderde, en opruimen na een week.
-	go services.KeepSnapshots(context.Background(), workspace)
+	// Het vangnet: op het ingestelde interval (standaard tien minuten) een snapshot van het
+	// ongecommitte werk in elke open repository en zijn andere worktrees, als er iets veranderde,
+	// en opruimen na de ingestelde bewaartijd (standaard een week).
+	go services.KeepSnapshots(context.Background(), workspace, store)
 	// Het merge-dossier per agent-branch; de wachtrij maakt er ook het bericht van zijn proef-merges
 	// mee, van Claude als er een API-sleutel is.
 	dossiers := services.NewDossierService(workspace, worktrees, statuses, queue, helper)
@@ -284,7 +285,7 @@ func main() {
 			application.NewService(toolServices.Operations),
 			application.NewService(toolServices.Stashes),
 			application.NewService(toolServices.Undo),
-			application.NewService(services.NewSnapshotService(workspace)),
+			application.NewService(services.NewSnapshotService(workspace, store)),
 			application.NewService(toolServices.Conflicts),
 			application.NewService(services.NewAskpassService(broker)),
 			application.NewService(services.NewCredentialService(runner, credstore.Store{})),
