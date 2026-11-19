@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
-import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { branchList, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { BranchesPage } from './branches-page';
 
 const ROOT = REPOSITORY.root;
@@ -196,5 +196,33 @@ describe('BranchesPage', () => {
     item(await openMenu(root, 'origin/main'), 'Copy name').click();
 
     expect(copy).toHaveBeenCalledWith('origin/main');
+  });
+
+  it('vergelijkt met de huidige branch, de huidige met zijn upstream, en een tag met de tag ervoor', async () => {
+    const release = { commit: 'b'.repeat(40), subject: 'Release' };
+
+    backend.branches.mockResolvedValue({
+      ...branchList(),
+      tags: [
+        { ...release, name: 'v0.9', commitTime: new Date('2026-10-01T12:00:00Z') },
+        { ...release, name: 'v1.0', commitTime: new Date('2026-11-13T12:00:00Z') },
+      ],
+    });
+
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const root = await render();
+    const compared = async (ref: string): Promise<unknown> => {
+      item(await openMenu(root, ref), 'Compare with…').click();
+
+      return navigate.mock.lastCall?.[1]?.queryParams;
+    };
+
+    expect(await compared('feature')).toEqual({ a: 'main', b: 'feature', diff: null });
+    expect(await compared('main')).toEqual({ a: 'origin/main', b: 'main', diff: null });
+    expect(await compared('origin/main')).toEqual({ a: 'main', b: 'origin/main', diff: null });
+    expect(await compared('v1.0')).toEqual({ a: 'v0.9', b: 'v1.0', diff: null });
+    // De oudste tag heeft geen tag ervoor: dan de huidige branch.
+    expect(await compared('v0.9')).toEqual({ a: 'main', b: 'v0.9', diff: null });
+    expect(navigate.mock.lastCall?.[0]).toEqual(['/compare']);
   });
 });

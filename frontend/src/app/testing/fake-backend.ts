@@ -12,6 +12,8 @@ import {
   ChangeKind,
   CommitDetails,
   CommitFile,
+  CompareMode,
+  Comparison,
   ConfirmRequest,
   ConflictFile,
   ConflictKind,
@@ -281,6 +283,32 @@ export function entry(hash: string, overrides: Partial<LogEntry> = {}): LogEntry
 export function page(entries: LogEntry[], hasMore = false): LogPage {
 
   return { entries, hasMore, graph: true };
+}
+
+/**
+ * Een vergelijking van main (A) met feature (B): twee commits alleen in feature, één alleen in
+ * main, en één bestand dat feature toevoegde sinds de merge-base.
+ */
+export function comparison(overrides: Partial<Comparison> = {}): Comparison {
+
+  const base = 'c'.repeat(40);
+
+  return {
+    a: { rev: 'main', hash: 'a'.repeat(40) },
+    b: { rev: 'feature', hash: 'f'.repeat(40) },
+    mergeBase: base,
+    onlyB: 2,
+    onlyA: 1,
+    onlyBCommits: { entries: [entry('f2'), entry('f1')], hasMore: false, graph: false },
+    onlyACommits: { entries: [entry('m1')], hasMore: false, graph: false },
+    mode: CompareMode.CompareMergeBase,
+    from: base,
+    files: [{ path: 'f.txt', origPath: '', change: ChangeKind.ChangeAdded }],
+    moreFiles: 0,
+    insertions: 2,
+    deletions: 0,
+    ...overrides,
+  };
 }
 
 /** De details van een commit met één gewijzigd bestand. */
@@ -797,6 +825,14 @@ export function createFakeBackend(): FakeBackend {
     commitDetails: vi.fn<Backend['commitDetails']>((_root, hash) => Promise.resolve(details(hash))),
     contentMatches: vi.fn<Backend['contentMatches']>().mockResolvedValue([]),
     commitDiff: vi.fn<Backend['commitDiff']>().mockResolvedValue(EMPTY_DIFF),
+    compare: vi.fn<Backend['compare']>((_root, a, b, mode) => {
+      const fixture = comparison();
+
+      return Promise.resolve(comparison({ a: { ...fixture.a, rev: a }, b: { ...fixture.b, rev: b }, mode }));
+    }),
+    compareCommits: vi.fn<Backend['compareCommits']>().mockResolvedValue({ entries: [], hasMore: false, graph: false }),
+    compareDiff: vi.fn<Backend['compareDiff']>().mockResolvedValue(EMPTY_DIFF),
+    compareImages: vi.fn<Backend['compareImages']>().mockResolvedValue({ before: '', after: '', tooLarge: false }),
     ciStatuses: vi.fn<Backend['ciStatuses']>().mockResolvedValue({}),
     blame: vi.fn<Backend['blame']>((_root, path, rev) =>
       Promise.resolve({ path, rev, lines: [], commits: [], ignoreRevsFile: false, ignoredRevs: false, ignoreRevsProblem: '' }),

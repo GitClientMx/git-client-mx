@@ -36,6 +36,11 @@ export const routes: Routes = [
     canActivate: [repositoryOpen],
   },
   {
+    path: 'compare',
+    loadComponent: () => import('./features/compare/compare-page').then((m) => m.ComparePage),
+    canActivate: [repositoryOpen],
+  },
+  {
     path: 'blame',
     loadComponent: () => import('./features/blame/blame-page').then((m) => m.BlamePage),
     canActivate: [repositoryOpen],

@@ -561,6 +561,32 @@ De commits en de diff tussen twee branches, tags of commits: "wat zit er in `v0.
 tag-menu. `RangeCommits` in `internal/git/range.go` (van 24) geeft de commits van een bereik al; de diff en de
 lijst van History zijn te hergebruiken. Ook de andere kant op: wat zit in B en niet in A.
 
+Klaar (19 nov. 2026):
+- `HistoryService.Compare`, `CompareCommits`, `CompareDiff` en `CompareImages`
+  (`internal/services/compare.go`; in git `internal/git/compare.go` met `RangeLog`, `TreeFiles`,
+  `TreeStat` en `TreeFileDiff`). Voor A en B (branch, remote branch, tag of hash, gevalideerd met
+  `ValidRevision` en één keer opgelost tot een commit): de commits van `A..B` en `B..A` in pagina's,
+  het aantal aan beide kanten, de merge-base, de bestanden (hoogstens 1000) met het totaal aan
+  regels, en per bestand de diff. Afbreekbaar via de context.
+- **De diff is standaard die sinds de merge-base** (`A...B`), zoals een pull request op een forge:
+  wat B binnenbrengt, zonder wat er intussen in A gebeurde. **Direct** (`A..B`) is de keuze ernaast.
+  Zonder gemeenschappelijke geschiedenis is er alleen de directe diff.
+- De weergave **Compare** (eigen lazy route, A en B in de URL): Base en Compare te kiezen uit de
+  branches en tags of te typen, een knop om ze om te wisselen, de commits per richting (de lijst
+  van Historie, zonder graph; een klik opent de commit in Historie) en de bestanden met het
+  diff-paneel van Historie. Meldingen voor A en B gelijk, geen gemeenschappelijke voorouder en een
+  naam die niet (meer) bestaat.
+- Ingangen: Ctrl+klik op een tweede commit in Historie en dan **Compare** in het menu (de oudste
+  is A), **Compare with…** bij een branch, remote branch en tag (bij een tag met de tag ervoor als
+  A), en de command palette.
+- Tests: `compare_test.go` in `internal/services` en `internal/git` (beide richtingen, merge-base,
+  beide diffs, geen gemeenschappelijke voorouder, gelijke revisies, tags en remote branches,
+  hernoemingen en afbeeldingen, ongeldige revisies, pagina's, afbreken), ook op git 2.43; Vitest in
+  `compare-page.spec.ts` en voor de ingangen in Historie, Branches en de palette.
+
+Nog open: een MCP-tool voor agents (zoals `compare_refs`); Compare ververst niet vanzelf als een
+branch verschuift (**Refresh**); de bestanden als boom in plaats van een lijst.
+
 ## Veiligheid, in de lijn van Ongedaan maken
 
 ### 29. Reflog als Lost & found
