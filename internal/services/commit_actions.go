@@ -176,6 +176,62 @@ type TagRequest struct {
 	Sign bool `json:"sign"`
 }
 
+// SignTag ondertekent een bestaande tag achteraf, met de sleutel uit de git-config. Een tag
+// is niet te veranderen: de naam gaat naar een nieuw, ondertekend tag-object op dezelfde commit,
+// met bericht message (verplicht; de weergave stelt het oude bericht voor). Heeft de tag al een
+// handtekening, dan is er niets te doen. Een mislukte ondertekening laat de tag zoals hij was.
+//
+// Ongedaan maken zet de naam terug op het oude object. Is de tag al naar een remote gepusht, dan
+// heeft die nog de oude: een andere versie onder dezelfde naam pushen moet de gebruiker bewust
+// doen, de app pusht geen tags.
+func (s *BranchService) SignTag(ctx context.Context, root, name, message string) error {
+	if err := s.workspace.require(root); err != nil {
+		return err
+	}
+
+	message = strings.TrimSpace(message)
+	switch {
+	case message == "":
+		return invalidArgument("a signed tag needs a message")
+	case len(message) > maxTagMessage:
+		return invalidArgument("the tag message is too long")
+	case strings.ContainsRune(message, 0):
+		return invalidArgument("the tag message contains a NUL character")
+	}
+
+	runner := s.workspace.git
+	if err := runner.CheckTagName(ctx, root, name); err != nil {
+		if errors.Is(err, git.ErrInvalidTagName) {
+			return &Error{Code: CodeInvalidTagName}
+		}
+
+		return toError(err)
+	}
+	object, err := runner.TagObject(ctx, root, name)
+	switch {
+	case err != nil:
+		return toError(err)
+	case object == "":
+		return &Error{Code: CodeNotFound, Detail: name}
+	}
+	signed, err := runner.SignedTags(ctx, root)
+	if err != nil {
+		return toError(err)
+	}
+	if _, ok := signed[name]; ok {
+		return invalidArgument("the tag is already signed")
+	}
+
+	before, after, err := runner.SignTag(ctx, root, name, message)
+	if err != nil {
+		return toError(err)
+	}
+
+	s.workspace.record(ctx, root, undoRecord{Kind: UndoSignTag, Title: "Signed tag \"" + name + "\"", Name: name, Before: before, After: after})
+
+	return nil
+}
+
 // CreateTag maakt een tag op een commit: licht, geannoteerd of ondertekend. Bij een ondertekende
 // tag kan git om de passphrase van de sleutel vragen (askpass), en een mislukte ondertekening krijgt
 // dezelfde foutcodes als bij een commit (signing_passphrase en de andere).

@@ -6339,6 +6339,12 @@ export enum UndoKind {
     UndoCreateTag = "createTag",
 
     /**
+     * UndoSignTag zet een tag terug zoals hij was voor hij achteraf ondertekend werd (zie
+     * BranchService.SignTag).
+     */
+    UndoSignTag = "signTag",
+
+    /**
      * UndoRestoreSnapshot zet de bestanden terug zoals ze vóór het terugzetten van een snapshot
      * waren (zie SnapshotService.Restore).
      */

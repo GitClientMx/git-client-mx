@@ -167,6 +167,12 @@ export class BranchStore {
     return this.act((root) => this.backend.createTag(root, request));
   }
 
+  /** Ondertekent een bestaande tag achteraf, met een bericht; de tag blijft op dezelfde commit. */
+  signTag(name: string, message: string): Promise<boolean> {
+
+    return this.act((root) => this.backend.signTag(root, name, message));
+  }
+
   /** Hernoemt een lokale branch. */
   rename(from: string, to: string): Promise<boolean> {
 

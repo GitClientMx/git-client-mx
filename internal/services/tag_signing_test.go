@@ -148,3 +148,116 @@ func TestCreateTagRefusals(t *testing.T) {
 		t.Errorf("geannoteerde tag zonder ondertekenen: %v", err)
 	}
 }
+
+func TestSignTagAfterwards(t *testing.T) {
+	t.Parallel()
+
+	e := newSigningEnv(t)
+	ctx := context.Background()
+	head, err := e.commitFile("a.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.git("config", "gpg.format", "ssh")
+	e.git("config", "user.signingkey", filepath.Join(e.sshDir, "id_test.pub"))
+
+	for _, req := range []TagRequest{{Name: "licht", Hash: head}, {Name: "v0", Hash: head, Message: "zonder handtekening"}} {
+		if err := e.branches.CreateTag(ctx, e.root, req); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lightObject, annotatedObject := e.rev("refs/tags/licht"), e.rev("refs/tags/v0")
+
+	// Een lichte tag en een geannoteerde zonder handtekening: na SignTag staan ze er ondertekend,
+	// nog steeds op dezelfde commit en onder dezelfde naam.
+	for name, message := range map[string]string{"licht": "release licht", "v0": "  release 0  "} {
+		if err := e.branches.SignTag(ctx, e.root, name, message); err != nil {
+			t.Fatalf("SignTag(%s): %v", name, err)
+		}
+		if got := e.tagInfo(name); !got.Annotated || got.Signed != "ssh" || got.Commit != head || got.Subject != strings.TrimSpace(message) {
+			t.Errorf("%s na ondertekenen = %+v", name, got)
+		}
+	}
+	if left := e.temporaryTags(); left != "" {
+		t.Errorf("een tijdelijke tag bleef staan: %q", left)
+	}
+
+	// Een tag die al ondertekend is, hoeft niet nog eens.
+	if err := e.branches.SignTag(ctx, e.root, "v0", "nogmaals"); errorCode(err) != CodeInvalidArgument {
+		t.Errorf("SignTag van een ondertekende tag = %v; want %s", err, CodeInvalidArgument)
+	}
+	if err := e.branches.SignTag(ctx, e.root, "bestaat-niet", "bericht"); errorCode(err) != CodeNotFound {
+		t.Errorf("SignTag van een tag die er niet is = %v; want %s", err, CodeNotFound)
+	}
+	if err := e.branches.SignTag(ctx, e.root, "v0", " "); errorCode(err) != CodeInvalidArgument {
+		t.Errorf("SignTag zonder bericht = %v; want %s", err, CodeInvalidArgument)
+	}
+
+	// Ongedaan maken zet de naam terug op het oude object: de lichte tag is weer licht.
+	items, err := e.undo.List(ctx, e.root)
+	if err != nil || len(items) == 0 || items[0].Kind != UndoSignTag {
+		t.Fatalf("undo-lijst = %+v, %v", items, err)
+	}
+	var lightID string
+	for _, item := range items {
+		if item.Title == `Signed tag "licht"` {
+			lightID = item.ID
+		}
+	}
+	if err := e.undo.Undo(ctx, e.root, lightID); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.rev("refs/tags/licht"); got != lightObject {
+		t.Errorf("licht na ongedaan maken = %s; want %s", got, lightObject)
+	}
+	if got := e.tagInfo("licht"); got.Annotated || got.Signed != "" {
+		t.Errorf("licht na ongedaan maken = %+v", got)
+	}
+	// De andere blijft ondertekend, en kan nog terug.
+	if got := e.tagInfo("v0"); got.Signed != "ssh" || e.rev("refs/tags/v0") == annotatedObject {
+		t.Errorf("v0 = %+v", got)
+	}
+}
+
+func TestSignTagThatFailsLeavesTheTagAlone(t *testing.T) {
+	t.Parallel()
+
+	e := newSigningEnv(t)
+	ctx := context.Background()
+	head, err := e.commitFile("a.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.branches.CreateTag(ctx, e.root, TagRequest{Name: "v1", Hash: head, Message: "eerste"}); err != nil {
+		t.Fatal(err)
+	}
+	before := e.rev("refs/tags/v1")
+
+	// Een sleutel die er niet is: git 2.43 maakt dan toch een tag zonder handtekening.
+	e.git("config", "gpg.format", "ssh")
+	e.git("config", "user.signingkey", filepath.Join(e.sshDir, "bestaat-niet.pub"))
+	if err := e.branches.SignTag(ctx, e.root, "v1", "tweede"); errorCode(err) != CodeSigningKeyMissing {
+		t.Errorf("SignTag met een sleutel die weg is = %v; want %s", err, CodeSigningKeyMissing)
+	}
+	if got := e.rev("refs/tags/v1"); got != before {
+		t.Errorf("een mislukte ondertekening veranderde de tag: %s; want %s", got, before)
+	}
+	if left := e.temporaryTags(); left != "" {
+		t.Errorf("een tijdelijke tag bleef staan: %q", left)
+	}
+	if items, _ := e.undo.List(ctx, e.root); len(items) > 0 && items[0].Kind == UndoSignTag {
+		t.Errorf("een mislukte ondertekening hoort niet in de undo-lijst: %+v", items[0])
+	}
+}
+
+// temporaryTags zijn de tijdelijke tags van SignTag die in de repository staan; leeg als er geen zijn.
+func (e *signingEnv) temporaryTags() string {
+	e.t.Helper()
+
+	out, err := e.workspace.git.Read(context.Background(), e.root, "tag", "--list", "git-client-mx-signing-*")
+	if err != nil {
+		e.t.Fatal(err)
+	}
+
+	return strings.TrimSpace(string(out))
+}

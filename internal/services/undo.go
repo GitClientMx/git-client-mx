@@ -38,6 +38,9 @@ const (
 	UndoRevert       UndoKind = "revert"
 	UndoReset        UndoKind = "reset"
 	UndoCreateTag    UndoKind = "createTag"
+	// UndoSignTag zet een tag terug zoals hij was voor hij achteraf ondertekend werd (zie
+	// BranchService.SignTag).
+	UndoSignTag UndoKind = "signTag"
 	// UndoRestoreSnapshot zet de bestanden terug zoals ze vóór het terugzetten van een snapshot
 	// waren (zie SnapshotService.Restore).
 	UndoRestoreSnapshot UndoKind = "restoreSnapshot"
@@ -393,6 +396,10 @@ func (s *UndoService) blocked(ctx context.Context, root string, rec undoRecord) 
 		if !runner.TagPointsTo(ctx, root, rec.Name, rec.Hash) {
 			return BlockedTagMoved
 		}
+	case UndoSignTag:
+		if object, err := runner.TagObject(ctx, root, rec.Name); err != nil || object != rec.After {
+			return BlockedTagMoved
+		}
 	case UndoDiscard, UndoRestoreSnapshot:
 		for _, f := range rec.Files {
 			if current, err := s.workspace.currentHash(ctx, root, f.Path); err != nil || current != f.After {
@@ -428,6 +435,8 @@ func (s *UndoService) apply(ctx context.Context, root string, rec undoRecord) er
 		return s.undoReset(ctx, root, rec)
 	case UndoCreateTag:
 		return runner.DeleteTag(ctx, root, rec.Name)
+	case UndoSignTag:
+		return runner.SetTagObject(ctx, root, rec.Name, rec.Before, rec.After)
 	case UndoDiscard, UndoRestoreSnapshot:
 		return s.restoreFiles(ctx, root, rec.Files)
 	case UndoDeleteBranch:

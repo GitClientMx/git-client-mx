@@ -201,6 +201,13 @@
       <span>Compare with…</span>
       <span class="menu__hint">What this tag has that the previous one doesn't</span>
     </button>
+    @if (tag.signed === '') {
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="signTag(tag)">
+        <app-icon name="shield" [size]="14" />
+        <span>Sign tag…</span>
+        <span class="menu__hint">With your signing key; the tag stays on the same commit</span>
+      </button>
+    }
     <div class="menu__separator" role="separator"></div>
     <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyName(tag)">
       <app-icon name="copy" [size]="14" />

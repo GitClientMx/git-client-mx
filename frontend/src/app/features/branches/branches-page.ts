@@ -106,6 +106,27 @@ export class BranchesPage {
     }
   }
 
+  /**
+   * Ondertekent een tag die dat nog niet is. Een tag is niet te veranderen: de naam gaat naar een nieuw
+   * tag-object op dezelfde commit, met een bericht. Een geannoteerde tag houdt zijn bericht als
+   * voorstel; een lichte tag krijgt zijn naam als bericht.
+   */
+  protected async signTag(tag: TagInfo): Promise<void> {
+
+    const result = await prompt(this.dialog, {
+      title: `Sign tag ${tag.name}`,
+      label: 'Message',
+      value: tag.annotated ? tag.subject : tag.name,
+      confirm: 'Sign',
+      hint: 'The tag is replaced by a signed one on the same commit, with your signing key from Settings. '
+        + 'The app does not push tags: if this one is already on a remote, that one stays as it was until you push yourself. Undo puts the old tag back.',
+    });
+
+    if (result !== null) {
+      await this.store.signTag(tag.name, result.value);
+    }
+  }
+
   protected async rename(branch: BranchInfo): Promise<void> {
 
     const result = await prompt(this.dialog, { title: `Rename ${branch.name}`, label: 'New name', value: branch.name, confirm: 'Rename' });

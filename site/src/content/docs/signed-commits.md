@@ -120,6 +120,16 @@ Signing tags doesn't depend on **Turn on signing** for commits. Git signs a tag 
 key, and for SSH the key has to be readable. The app deliberately doesn't switch on `tag.gpgsign` in
 your config.
 
+### Sign a tag you already made
+
+Forgot to sign a release? Open **Branches**, right-click the tag and choose **Sign tag…**. The tag stays on
+the same commit, but the name now points to a signed version of it. The dialog suggests the tag's own
+message (a light tag gets its name), which you can change.
+
+Two things to know. A tag can't be edited, so this *replaces* the tag. If you had already pushed the old one,
+the remote keeps it until you push the new one yourself; the app never pushes tags. And **Undo** puts the old
+tag back. If signing fails, the tag is left exactly as it was.
+
 ### Where you see a signed tag
 
 Open **Branches** (`Ctrl+3`). A signed tag has a shield next to its name, with the same colours and

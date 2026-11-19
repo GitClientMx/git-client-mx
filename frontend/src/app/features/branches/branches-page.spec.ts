@@ -227,6 +227,57 @@ describe('BranchesPage', () => {
     expect(navigate.mock.lastCall?.[0]).toEqual(['/compare']);
   });
 
+  it('ondertekent een tag achteraf, met het bericht van de tag als voorstel, en alleen als hij nog niet ondertekend is', async () => {
+    const release = { commit: 'b'.repeat(40), commitTime: new Date('2026-11-13T12:00:00Z') };
+
+    backend.branches.mockResolvedValue({
+      ...branchList(),
+      tags: [
+        { ...release, name: 'v0.9', subject: 'Release', annotated: false, signed: '' },
+        { ...release, name: 'v1.0', subject: 'Release 1.0', annotated: true, signed: '' },
+        { ...release, name: 'v1.1', subject: 'Release 1.1', annotated: true, signed: 'ssh' },
+      ],
+    });
+
+    const root = await render();
+
+    // Een ondertekende tag heeft het niet nodig.
+    const signed = await openMenu(root, 'v1.1');
+
+    expect(Array.from(signed.querySelectorAll('.menu__item')).some((b) => b.textContent?.includes('Sign tag…'))).toBe(false);
+    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
+
+    // Een lichte tag krijgt zijn naam als bericht, een geannoteerde zijn eigen bericht.
+    item(await openMenu(root, 'v0.9'), 'Sign tag…').click();
+
+    const input = await vi.waitFor(() => {
+      const element = document.querySelector<HTMLInputElement>('#prompt-input');
+
+      expect(element).not.toBeNull();
+
+      return element as HTMLInputElement;
+    });
+
+    expect(input.value).toBe('v0.9');
+    button(document.querySelector('.prompt') as HTMLElement, 'Cancel').click();
+    await vi.waitFor(() => expect(document.querySelector('.prompt')).toBeNull());
+    expect(backend.signTag).not.toHaveBeenCalled();
+
+    item(await openMenu(root, 'v1.0'), 'Sign tag…').click();
+
+    const again = await vi.waitFor(() => {
+      const element = document.querySelector<HTMLInputElement>('#prompt-input');
+
+      expect(element).not.toBeNull();
+
+      return element as HTMLInputElement;
+    });
+
+    expect(again.value).toBe('Release 1.0');
+    button(document.querySelector('.prompt') as HTMLElement, 'Sign').click();
+    await vi.waitFor(() => expect(backend.signTag).toHaveBeenCalledWith(expect.any(String), 'v1.0', 'Release 1.0'));
+  });
+
   it('toont een schildje bij een ondertekende tag, met wat de controle zei', async () => {
     const release = { commit: 'b'.repeat(40), subject: 'Release', commitTime: new Date('2026-11-13T12:00:00Z'), annotated: true };
 

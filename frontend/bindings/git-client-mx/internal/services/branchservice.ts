@@ -82,6 +82,20 @@ export function Reset(root: string, hash: string, mode: $models.ResetMode): $Can
 }
 
 /**
+ * SignTag ondertekent een bestaande tag achteraf, met de sleutel uit de git-config. Een tag
+ * is niet te veranderen: de naam gaat naar een nieuw, ondertekend tag-object op dezelfde commit,
+ * met bericht message (verplicht; de weergave stelt het oude bericht voor). Heeft de tag al een
+ * handtekening, dan is er niets te doen. Een mislukte ondertekening laat de tag zoals hij was.
+ * 
+ * Ongedaan maken zet de naam terug op het oude object. Is de tag al naar een remote gepusht, dan
+ * heeft die nog de oude: een andere versie onder dezelfde naam pushen moet de gebruiker bewust
+ * doen, de app pusht geen tags.
+ */
+export function SignTag(root: string, name: string, message: string): $CancellablePromise<void> {
+    return $Call.ByID(3282020300, root, name, message);
+}
+
+/**
  * Switch wisselt naar lokale branch name. Ongecommitte wijzigingen gaan mee als dat kan; anders
  * weigert git, en dan verandert er niets.
  */

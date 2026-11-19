@@ -2,6 +2,8 @@ package git
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"regexp"
 	"strings"
@@ -139,4 +141,77 @@ type TagOptions struct {
 	Message string
 	// Sign ondertekent de tag met de sleutel uit de git-config; het bericht is dan verplicht.
 	Sign bool
+}
+
+// TagObject is wat refs/tags/name bevat: de hash van het tag-object bij een geannoteerde of
+// ondertekende tag, of van de commit zelf bij een lichte tag. Leeg als de tag er niet is.
+func (r *Runner) TagObject(ctx context.Context, root, name string) (string, error) {
+	out, err := r.Read(ctx, root, "for-each-ref", "--format=%(refname)%00%(objectname)%1e", "refs/tags/"+name)
+	if err != nil {
+		return "", err
+	}
+
+	for _, record := range records(out) {
+		ref, object, _ := strings.Cut(record, "\x00")
+		if ref == "refs/tags/"+name {
+			return strings.TrimSpace(object), nil
+		}
+	}
+
+	return "", nil
+}
+
+// SetTagObject zet refs/tags/name op object, maar alleen als de tag nog op old staat: zo
+// overschrijft hij niets wat intussen veranderde.
+func (r *Runner) SetTagObject(ctx context.Context, root, name, object, old string) error {
+	if !ValidHash(object) || !ValidHash(old) {
+		return ErrInvalidRevision
+	}
+
+	_, err := r.Run(ctx, root, "update-ref", "--no-deref", "refs/tags/"+name, object, old)
+
+	return err
+}
+
+// SignTag vervangt de bestaande tag name door een ondertekende op dezelfde commit, met bericht
+// message. Het geeft de objecten van vóór en na.
+//
+// De ondertekende tag komt eerst onder een tijdelijke naam. Onderteken je met `git tag -s -f`, dan
+// laat git 2.43 bij een mislukte ondertekening een niet-ondertekende tag achter onder de oude
+// naam (zie createSignedTag): de oorspronkelijke tag zou weg zijn. Zo blijft hij staan tot de
+// handtekening er echt is, en gaat de naam met één update-ref over.
+func (r *Runner) SignTag(ctx context.Context, root, name, message string) (before, after string, err error) {
+	before, err = r.TagObject(ctx, root, name)
+	if err != nil {
+		return "", "", err
+	}
+	if before == "" {
+		return "", "", fmt.Errorf("tag %q does not exist", name)
+	}
+	commit, err := r.Read(ctx, root, "rev-parse", "--verify", "--end-of-options", "refs/tags/"+name+"^{commit}")
+	if err != nil {
+		return "", "", err
+	}
+
+	var random [4]byte
+	if _, err := rand.Read(random[:]); err != nil {
+		return "", "", err
+	}
+	temp := "git-client-mx-signing-" + hex.EncodeToString(random[:])
+	args := []string{"tag", "--sign", "--message", message, "--end-of-options", temp, strings.TrimSpace(string(commit))}
+	if err := r.createSignedTag(ctx, root, temp, args); err != nil {
+		return "", "", err
+	}
+	// Ook als de aanroeper annuleert: de tijdelijke tag ruimen we altijd op.
+	defer func() { _ = r.DeleteTag(context.WithoutCancel(ctx), root, temp) }()
+
+	after, err = r.TagObject(ctx, root, temp)
+	if err != nil {
+		return "", "", err
+	}
+	if err := r.SetTagObject(ctx, root, name, after, before); err != nil {
+		return "", "", err
+	}
+
+	return before, after, nil
 }

@@ -913,7 +913,13 @@ Nog open:
   tooltip van het schild in Branches. *Create tag…* staat alleen in Historie. `tag.gpgsign` zet de
   app bewust niet aan (zie ONTWIKKELEN.md).
 - GPG of X.509 instellen via de app; de app toont en controleert ze wel, maar stelt alleen SSH in.
-- Een bestaande tag achteraf ondertekenen (`git tag -f -s`) kan niet, en de app pusht geen tags.
+- Een bestaande tag achteraf ondertekenen kan sinds 19 nov. 2026 (**Sign tag…** in het menu van een
+  ongetekende tag in Branches; `BranchService.SignTag`, `Runner.SignTag`). De ondertekende tag komt
+  eerst onder een tijdelijke naam (`git-client-mx-signing-…`) en gaat pas na controle met
+  `update-ref` naar de echte naam: `git tag -f -s` zou bij een mislukte ondertekening (git 2.43)
+  een niet-ondertekende tag onder de oude naam achterlaten. Het bericht is verplicht (de weergave
+  stelt het oude voor), ongedaan maken zet het oude object terug (`UndoSignTag`). De app pusht
+  geen tags: een al gepushte tag blijft op de remote zoals hij was.
 - Na een mislukte ondertekening bij revert of cherry-pick blijven de wijzigingen gestaged staan;
   een knop om ze weg te gooien of opnieuw te committen ontbreekt.
 - Een commit die door de proef-merge van de wachtrij ondertekend wordt, vraagt bij een sleutel met

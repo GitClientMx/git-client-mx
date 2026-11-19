@@ -668,6 +668,12 @@ export class Backend {
     return call(() => BranchService.CreateTag(root, request));
   }
 
+  /** Ondertekent een bestaande tag achteraf: de naam gaat naar een ondertekend tag-object op dezelfde commit. */
+  signTag(root: string, name: string, message: string): Promise<void> {
+
+    return call(() => BranchService.SignTag(root, name, message));
+  }
+
   /** Hernoemt een lokale branch. */
   renameBranch(root: string, from: string, to: string): Promise<void> {
 

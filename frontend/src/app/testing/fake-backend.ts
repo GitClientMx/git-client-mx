@@ -662,6 +662,7 @@ export function createFakeBackend(): FakeBackend {
     checkoutCommit: vi.fn<Backend['checkoutCommit']>().mockResolvedValue(undefined),
     reset: vi.fn<Backend['reset']>().mockResolvedValue(undefined),
     createTag: vi.fn<Backend['createTag']>().mockResolvedValue(undefined),
+    signTag: vi.fn<Backend['signTag']>().mockResolvedValue(undefined),
     cherryPick: vi.fn<Backend['cherryPick']>().mockResolvedValue(undefined),
     revert: vi.fn<Backend['revert']>().mockResolvedValue(undefined),
     deleteBranch: vi.fn<Backend['deleteBranch']>().mockResolvedValue(undefined),
