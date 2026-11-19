@@ -193,4 +193,14 @@ describe('LineHistoryPanel', () => {
     expect(root.querySelector<HTMLInputElement>('.function__input')?.value).toBe('func Drie() {');
     expect(backend.lineHistory).toHaveBeenCalledWith(REPOSITORY.root, { path: 'nieuw.go', rev: '', start: 0, end: 0, function: 'func Drie() {' });
   });
+
+  it('toont tijdens het zoeken hoe lang het al duurt, en zegt dat git geen voortgang geeft', async () => {
+    backend.lineHistory.mockReturnValueOnce({ result: new Promise<LineHistory>(() => undefined), cancel: vi.fn() });
+    const fixture = render({ lines: { start: 3, end: 4 } });
+    const root = fixture.nativeElement as HTMLElement;
+
+    await vi.waitFor(() => expect(root.querySelector('.message__elapsed')?.textContent?.trim()).toBe('0 s'));
+    expect(text(fixture)).toContain("Git can't tell how far it is");
+    await vi.waitFor(() => expect(root.querySelector('.message__elapsed')?.textContent?.trim()).toBe('1 s'), { timeout: 3000 });
+  });
 });

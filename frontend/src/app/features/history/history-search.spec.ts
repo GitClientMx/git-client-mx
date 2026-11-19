@@ -156,4 +156,26 @@ describe('HistoryPage, Search changes', () => {
     expect(root.querySelector('.files__title')?.textContent).toContain('1 matches the search');
     expect(backend.commitDiff).toHaveBeenLastCalledWith(REPOSITORY.root, 'bbbbbbb2', 'src/b.ts', '', false);
   });
+
+  it('toont tijdens het zoeken hoeveel commits er al doorzocht zijn', async () => {
+    const root = await render();
+
+    backend.log.mockImplementation(
+      (_root, _query, _offset, _limit, signal) =>
+        new Promise<LogPage>((_resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(new AppError('cancelled', '')));
+        }),
+    );
+    backend.searchProgress.mockResolvedValue({ checked: 1500, total: 20000 });
+
+    type(contentInput(root), 'alpha');
+
+    await vi.waitFor(() => expect(root.querySelector('.toolbar__progress')?.textContent?.trim()).toBe('1,500 of 20,000 commits checked'), { timeout: 3000 });
+
+    const cancel = [...root.querySelectorAll<HTMLButtonElement>('.toolbar button')].find((button) => button.textContent?.trim() === 'Cancel');
+
+    cancel?.click();
+
+    await vi.waitFor(() => expect(root.querySelector('.toolbar__progress')).toBeNull());
+  });
 });

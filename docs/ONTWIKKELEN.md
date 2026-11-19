@@ -526,9 +526,24 @@ wijzigingen zelf zoekt (`HistoryQuery.Content` en `ContentRegex`; in git `intern
   zoekopdracht verandert.
 - Een gefilterde historie heeft geen graph en dus geen sessie: `Log` neemt dan de mutex van de graph
   niet, zodat een trage zoekopdracht Historie van een andere repository niet ophoudt.
-- Pagina's zoals altijd (`loadMore`, 300 per keer). Elke pagina laat git opnieuw vanaf het begin
-  zoeken (`--skip`), dus een tweede pagina kost ongeveer twee keer de eerste. Treffers zijn meestal
-  zeldzaam; dan is de eerste pagina vaak al de hele historie.
+- Pagina's zoals altijd (`loadMore`, 300 per keer), maar in stappen (`internal/services/searchscan.go`,
+  `internal/git/pickaxescan.go`). `git log -S` is niet te hervatten: `--skip` telt treffers, dus elke
+  pagina liet git opnieuw alle diffs van de vorige pagina's maken. Nu geeft `git rev-list --date-order`
+  goedkoop (zonder diffs) alle commits in logvolgorde, en zoekt `git log --no-walk=unsorted --stdin -S…`
+  steeds in een stuk van 500 daarvan (via stdin: duizenden hashes passen niet op de opdrachtregel van
+  Windows). De sessie per repository (`searchSession`) onthoudt de lijst, hoe ver die doorzocht is en de
+  treffers die niet meer in de pagina pasten, dus een volgende pagina gaat verder bij de eerstvolgende
+  commit. Dat geeft dezelfde treffers als `--skip` (Go-tests vergelijken ze). Past de offset niet bij de
+  sessie (een andere zoekopdracht, of na een herstart), dan begint er een nieuwe die de eerste treffers
+  overslaat. Bij afbreken blijft de sessie zoals ze was.
+- Uitzondering: de historie van één bestand over hernoemingen heen (`--follow`, een pad dat in HEAD een
+  bestand is) werkt niet met `--no-walk`; die zoekt nog met `--skip`, vanaf het begin, en heeft geen voortgang.
+  De MCP-tool `get_log` gebruikt ook nog `--skip` (`HistoryService.Commits`, zonder sessie).
+- Voortgang: git geeft er zelf geen bij `log`. Doordat de backend in stappen zoekt, weet hij wel echt hoeveel
+  commits klaar zijn: `HistoryService.SearchProgress(root)` geeft `checked` en `total`, en de store vraagt dat
+  elke halve seconde zolang er gezocht wordt (`HistoryStore.progress`). De toolbar toont dan "1,500 of 20,000
+  commits checked" naast de klok. Zonder totaal (nog bezig met de lijst, of de `--follow`-uitzondering) staat er
+  alleen de klok. Treffers zeldzaam: dan is de eerste pagina vaak al de hele historie.
 - In de details van een gevonden commit staan de bestanden met een treffer bovenaan, met het label
   **match**, en is de eerste ervan gekozen. Dat geeft `HistoryService.ContentMatches`:
   `git diff-tree -S`/`-G` op die ene commit, waarna git alleen de bestanden met een treffer toont.

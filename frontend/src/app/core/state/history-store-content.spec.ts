@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { createFakeBackend, details, entry, FakeBackend, page, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { AppError } from '../wails/app-error';
 import { ChangeKind, LogPage } from '../wails/backend';
-import { HistoryStore, PAGE_SIZE } from './history-store';
+import { HistoryStore, PAGE_SIZE, PROGRESS_INTERVAL } from './history-store';
 import { RepositoryStore } from './repository-store';
 
 const ROOT = REPOSITORY.root;
@@ -199,5 +199,51 @@ describe('HistoryStore, zoeken in de wijzigingen', () => {
     expect(store.matches()).toEqual([]);
     expect(store.selectedFile()?.path).toBe('a.txt');
     expect(store.detailsError()).toBeNull();
+  });
+
+  it('vraagt tijdens het zoeken hoe ver de backend is, en stopt daarmee bij Cancel', async () => {
+    slowLog();
+    backend.searchProgress.mockResolvedValue({ checked: 1500, total: 20000 });
+
+    store.setQuery({ content: 'alpha' });
+
+    expect(store.progress()).toBeNull();
+    await vi.waitFor(() => expect(store.progress()).toEqual({ checked: 1500, total: 20000 }), { timeout: 3000 });
+    expect(backend.searchProgress).toHaveBeenCalledWith(ROOT);
+
+    store.cancel();
+
+    expect(store.progress()).toBeNull();
+
+    const calls = backend.searchProgress.mock.calls.length;
+
+    await new Promise((resolve) => setTimeout(resolve, PROGRESS_INTERVAL * 2));
+    expect(backend.searchProgress.mock.calls.length).toBe(calls);
+  });
+
+  it('toont geen voortgang zolang de backend het totaal nog niet weet, en ook niet zonder zoekterm', async () => {
+    backend.searchProgress.mockResolvedValue({ checked: 0, total: 0 });
+    slowLog();
+
+    store.setQuery({ content: 'alpha' });
+    await new Promise((resolve) => setTimeout(resolve, PROGRESS_INTERVAL + 200));
+    expect(store.progress()).toBeNull();
+
+    backend.searchProgress.mockClear();
+    backend.log.mockResolvedValue(page([entry('a')]));
+    store.setQuery({ content: '', text: 'x' });
+    await vi.waitFor(() => expect(store.loading()).toBe(false));
+    await new Promise((resolve) => setTimeout(resolve, PROGRESS_INTERVAL + 200));
+    expect(backend.searchProgress).not.toHaveBeenCalled();
+  });
+
+  it('vraagt de volgende pagina vanaf het aantal commits dat er al is', async () => {
+    backend.log.mockResolvedValueOnce({ ...page([entry('a'), entry('b')], true), graph: false });
+    store.setQuery({ content: 'alpha' });
+    await vi.waitFor(() => expect(store.entries().length).toBe(2));
+
+    await store.loadMore();
+
+    expect(backend.log).toHaveBeenLastCalledWith(ROOT, expect.objectContaining({ content: 'alpha' }), 2, PAGE_SIZE, expect.any(AbortSignal));
   });
 });

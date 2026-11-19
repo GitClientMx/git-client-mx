@@ -203,6 +203,13 @@ export class HistoryPage {
     return since === null ? '' : formatSeconds(Math.max(0, Math.floor((this.now() - since) / 1000)));
   });
 
+  /** Hoe ver het zoeken is, zoals "1,500 of 20,000 commits checked"; leeg zolang dat niet bekend is. */
+  protected readonly progress = computed(() => {
+    const progress = this.store.progress();
+
+    return progress === null ? '' : `${progress.checked.toLocaleString('en-US')} of ${progress.total.toLocaleString('en-US')} commits checked`;
+  });
+
   private readonly timers = new Map<SearchField, ReturnType<typeof setTimeout>>();
 
   constructor() {

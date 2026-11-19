@@ -893,6 +893,7 @@ export function createFakeBackend(): FakeBackend {
     log: vi.fn<Backend['log']>().mockResolvedValue({ entries: [], hasMore: false, graph: true }),
     commitDetails: vi.fn<Backend['commitDetails']>((_root, hash) => Promise.resolve(details(hash))),
     contentMatches: vi.fn<Backend['contentMatches']>().mockResolvedValue([]),
+    searchProgress: vi.fn<Backend['searchProgress']>().mockResolvedValue({ checked: 0, total: 0 }),
     commitDiff: vi.fn<Backend['commitDiff']>().mockResolvedValue(EMPTY_DIFF),
     compare: vi.fn<Backend['compare']>((_root, a, b, mode) => {
       const fixture = comparison();
