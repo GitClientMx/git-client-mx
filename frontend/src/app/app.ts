@@ -14,6 +14,7 @@ import { TerminalStore } from './core/state/terminal-store';
 import { UpdateStore } from './core/state/update-store';
 import { WorktreeStore } from './core/state/worktree-store';
 import { Theme, ThemeService } from './core/theme/theme.service';
+import { Backend } from './core/wails/backend';
 import { AssistantPanel } from './features/assistant/assistant-panel';
 import { McpBridge } from './features/mcp/mcp-bridge';
 import { openPalette } from './features/palette/command-palette';
@@ -36,6 +37,9 @@ import { Splitter } from './shared/ui/splitter';
 import { TextMenu } from './shared/ui/text-menu';
 
 const THEME_LABELS: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' };
+/** De handleiding, op Codeberg Pages (zie .forgejo/workflows/site.yml). */
+export const GUIDE_URL = 'https://martijnschimmel.codeberg.page/git-client-mx/';
+
 const THEME_ICONS: Record<Theme, IconName> = { system: 'theme-system', light: 'theme-light', dark: 'theme-dark' };
 
 /**
@@ -66,6 +70,7 @@ export class App {
   protected readonly updates = inject(UpdateStore);
   // Vanaf het begin: de uitvoer van een nieuwe terminal komt al voor de terminal zelf.
   protected readonly terminals = inject(TerminalStore);
+  private readonly backend = inject(Backend);
   private readonly commands = inject(Commands);
   private readonly dialog = inject(Dialog);
   private readonly overlay = inject(Overlay);
@@ -120,6 +125,12 @@ export class App {
   protected openPalette(): void {
 
     openPalette(this.dialog, this.overlay);
+  }
+
+  /** Opent de handleiding in de browser van de gebruiker. */
+  protected openGuide(): void {
+
+    void this.backend.openUrl(GUIDE_URL);
   }
 
   protected openUpdate(): void {

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
-import { App } from './app';
+import { App, GUIDE_URL } from './app';
 import { routes } from './app.routes';
 import { RepositoryStore } from './core/state/repository-store';
 import { SyncStore } from './core/state/sync-store';
@@ -171,6 +171,17 @@ describe('App', () => {
     await vi.waitFor(() => expect(theme?.getAttribute('aria-label')).not.toBe(before));
     expect(theme?.getAttribute('aria-label')).toMatch(/^Theme: /);
   });
+  it('opent de handleiding in de browser met de knop links in de top bar', async () => {
+    const root = await render();
+    const topbar = root.querySelector('.topbar');
+    const guide = topbar?.querySelector<HTMLButtonElement>('button[aria-label="User guide"]');
+
+    expect(topbar?.firstElementChild).toBe(guide);
+
+    guide?.click();
+    await vi.waitFor(() => expect(backend.openUrl).toHaveBeenCalledWith(GUIDE_URL));
+  });
+
   it('opent en sluit het paneel van Claude met de knop in de top bar', async () => {
     const root = await render();
     const claude = root.querySelector<HTMLButtonElement>('.topbar button[aria-label="Claude"]');
