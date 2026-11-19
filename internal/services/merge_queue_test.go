@@ -65,22 +65,25 @@ type queueEnv struct {
 func newQueueEnv(t *testing.T, run CommandRunner) *queueEnv {
 	t.Helper()
 
-	trialRootDir = filepath.Join(t.TempDir(), "trials")
-	t.Cleanup(func() { trialRootDir = "" })
-
 	w := newWorktreeEnv(t)
+	w.service.trials = filepath.Join(t.TempDir(), "trials")
 	q := &queueEnv{worktreeEnv: w, tests: &fakeTestCommands{}, reviewer: &fakeReviewer{}}
 	q.queue = NewMergeQueue(w.workspace, w.service, w.statuses, q.tests, run, q.reviewer, w.notifier)
 
 	return q
 }
 
-// waitFor wacht tot de wachtrij aan want voldoet, en geeft hem dan.
+// waitFor wacht tot de wachtrij aan want voldoet, en geeft hem dan. Elke List start vier
+// git-processen; daarom kijkt waitFor pas opnieuw na een nieuw event (de wachtrij meldt elke
+// verandering) of na een seconde, en niet zo vaak als hij kan. Dat laatste maakte de tests die
+// tegelijk lopen op Windows merkbaar trager.
 func (q *queueEnv) waitFor(what string, want func(MergeQueueList) bool) MergeQueueList {
 	q.t.Helper()
 
 	deadline := time.Now().Add(30 * time.Second)
 	for {
+		// Eerst tellen: een event tijdens List geeft dan meteen een nieuwe kijk.
+		seen := q.notifier.count()
 		list, err := q.queue.List(context.Background(), q.root)
 		if err != nil {
 			q.t.Fatal(err)
@@ -91,7 +94,7 @@ func (q *queueEnv) waitFor(what string, want func(MergeQueueList) bool) MergeQue
 		if time.Now().After(deadline) {
 			q.t.Fatalf("de wachtrij werd niet %s: %+v", what, list.Items)
 		}
-		time.Sleep(20 * time.Millisecond)
+		q.notifier.waitForMore(seen, time.Second)
 	}
 }
 
@@ -130,6 +133,8 @@ func printFile(file string) string {
 }
 
 func TestMergeQueueTestsTheTrialMergeAndLandsExactlyThat(t *testing.T) {
+	t.Parallel()
+
 	q := newQueueEnv(t, nil)
 	ctx := context.Background()
 	one := q.create("one")
@@ -192,6 +197,8 @@ func TestMergeQueueTestsTheTrialMergeAndLandsExactlyThat(t *testing.T) {
 }
 
 func TestMergeQueueReportsConflictsAndFailedTests(t *testing.T) {
+	t.Parallel()
+
 	q := newQueueEnv(t, nil)
 	ctx := context.Background()
 	one, two := q.create("one"), q.create("two")
@@ -229,6 +236,8 @@ func TestMergeQueueReportsConflictsAndFailedTests(t *testing.T) {
 }
 
 func TestMergeQueueFindsSmellsInTheTrialMerge(t *testing.T) {
+	t.Parallel()
+
 	q := newQueueEnv(t, nil)
 	ctx := context.Background()
 	q.commit("old_test.go", "package x\n")
@@ -274,6 +283,8 @@ func TestMergeQueueFindsSmellsInTheTrialMerge(t *testing.T) {
 }
 
 func TestMergeQueueStartsOverWhenTheBaseMoves(t *testing.T) {
+	t.Parallel()
+
 	q := newQueueEnv(t, nil)
 	ctx := context.Background()
 	one := q.create("one")
@@ -301,6 +312,8 @@ func TestMergeQueueStartsOverWhenTheBaseMoves(t *testing.T) {
 }
 
 func TestMergeQueueRemoveStopsARunningTest(t *testing.T) {
+	t.Parallel()
+
 	started := make(chan struct{}, 1)
 	stopped := make(chan struct{}, 1)
 	blocking := func(ctx context.Context, _, _ string, _ io.Writer) (int, error) {
@@ -355,7 +368,7 @@ func TestMergeQueueRemoveStopsARunningTest(t *testing.T) {
 	// De proefwerkmappen gaan weg, net nadat de test stopte.
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		entries, err := os.ReadDir(trialRootDir)
+		entries, err := os.ReadDir(q.service.trials)
 		if err != nil || len(entries) == 0 {
 			break
 		}
@@ -367,6 +380,8 @@ func TestMergeQueueRemoveStopsARunningTest(t *testing.T) {
 }
 
 func TestMergeQueueEnqueueRules(t *testing.T) {
+	t.Parallel()
+
 	q := newQueueEnv(t, nil)
 	ctx := context.Background()
 	empty := q.create("empty")
@@ -394,6 +409,8 @@ func TestMergeQueueEnqueueRules(t *testing.T) {
 }
 
 func TestAgentThatReportsDoneJoinsTheQueue(t *testing.T) {
+	t.Parallel()
+
 	q := newQueueEnv(t, nil)
 	ctx := context.Background()
 	one := q.create("one")
@@ -417,8 +434,10 @@ func TestAgentThatReportsDoneJoinsTheQueue(t *testing.T) {
 }
 
 func TestTrialWorktreesStayOutOfTheCockpit(t *testing.T) {
+	t.Parallel()
+
 	q := newQueueEnv(t, nil)
-	trial := filepath.Join(trialRootDir, "abc")
+	trial := filepath.Join(q.service.trials, "abc")
 	q.out("worktree", "add", "--quiet", "--detach", trial, "HEAD")
 
 	for _, info := range q.list().Worktrees {
@@ -441,6 +460,8 @@ func (q *queueEnv) out(args ...string) string {
 }
 
 func TestTailWriterKeepsTheEnd(t *testing.T) {
+	t.Parallel()
+
 	w := &tailWriter{limit: 10}
 	for range 5 {
 		_, _ = w.Write([]byte("0123456789"))

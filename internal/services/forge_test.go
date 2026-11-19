@@ -122,6 +122,8 @@ func forgeRepo(t *testing.T, remote string) (e *env, hashes []string) {
 }
 
 func TestCIStatusesAsksTheForgeForPublishedCommits(t *testing.T) {
+	t.Parallel()
+
 	f := newFakeForge(t, false)
 	e, hashes := forgeRepo(t, f.server.URL+"/team/app.git")
 	f.set(hashes[0], "success")
@@ -158,6 +160,8 @@ func TestCIStatusesAsksTheForgeForPublishedCommits(t *testing.T) {
 }
 
 func TestCIStatusesIsSilentAboutRateLimits(t *testing.T) {
+	t.Parallel()
+
 	f := newFakeForge(t, false)
 	e, hashes := forgeRepo(t, f.server.URL+"/team/app.git")
 	f.limited = true
@@ -177,6 +181,8 @@ func TestCIStatusesIsSilentAboutRateLimits(t *testing.T) {
 }
 
 func TestCIStatusesUsesTheStoredTokenOnlyOverHTTPS(t *testing.T) {
+	t.Parallel()
+
 	f := newFakeForge(t, true)
 	remote := f.server.URL + "/team/app.git"
 	e, hashes := forgeRepo(t, remote)
@@ -205,6 +211,8 @@ func TestCIStatusesUsesTheStoredTokenOnlyOverHTTPS(t *testing.T) {
 }
 
 func TestCIStatusesWithoutAForge(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	for _, remote := range []string{"", "../elders.git", "https://bitbucket.org/team/app.git"} {
 		e := openRepo(t)
@@ -232,6 +240,8 @@ func (n noNetwork) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 func TestCIStatusesChecksItsInput(t *testing.T) {
+	t.Parallel()
+
 	e := openRepo(t)
 	service := NewForgeService(e.workspace, ForgeOptions{HTTP: &http.Client{Transport: noNetwork{t}}})
 	ctx := context.Background()

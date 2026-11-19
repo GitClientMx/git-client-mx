@@ -85,6 +85,8 @@ type PTYStarter func(dir, task string, cols, rows int) (PTY, error)
 type TerminalService struct {
 	start    PTYStarter
 	notifier Notifier
+	// echoTimeout: zie defaultEchoTimeout.
+	echoTimeout time.Duration
 
 	mu        sync.Mutex
 	terminals []*terminal
@@ -110,7 +112,7 @@ type terminal struct {
 // NewTerminalService maakt een TerminalService. start is nil waar de app geen pseudoconsole kan
 // maken, zoals in de servermodus.
 func NewTerminalService(start PTYStarter, notifier Notifier) *TerminalService {
-	return &TerminalService{start: start, notifier: notifier}
+	return &TerminalService{start: start, notifier: notifier, echoTimeout: defaultEchoTimeout}
 }
 
 // List geeft de terminals, in de volgorde waarin ze begonnen; ook die waarin Claude Code stopte,
@@ -330,9 +332,9 @@ const (
 	pasteEnd     = "\x1b[201~"
 )
 
-// echoTimeout is hoe lang submit wacht tot Claude Code de geplakte tekst laat zien. Tests zetten
-// hem korter.
-var echoTimeout = 3 * time.Second
+// defaultEchoTimeout is hoe lang submit wacht tot Claude Code de geplakte tekst laat zien
+// (TerminalService.echoTimeout). Tests zetten hem korter.
+const defaultEchoTimeout = 3 * time.Second
 
 // submit dient text in bij de Claude Code die in de map dir in een terminal van de app draait,
 // zoals de gebruiker hem zou plakken en met Enter versturen. Het geeft die terminal (zonder ID
@@ -387,7 +389,7 @@ func (s *TerminalService) submit(dir, text, echo string) (Terminal, bool) {
 
 // waitForEcho wacht tot want in de uitvoer van t sinds mark staat, of tot echoTimeout voorbij is.
 func (s *TerminalService) waitForEcho(t *terminal, mark int64, want string) bool {
-	deadline := time.Now().Add(echoTimeout)
+	deadline := time.Now().Add(s.echoTimeout)
 	for {
 		s.mu.Lock()
 		output := string(t.since(mark))

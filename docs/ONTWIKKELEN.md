@@ -25,6 +25,13 @@ documentatie zijn Nederlands.
 `wails3 task build:frontend` genereert eerst de bindings in `frontend/bindings` en bouwt dan de
 frontend naar `frontend/dist`, die Go embedt.
 
+De tests van `internal/services` starten samen een paar duizend git-processen. Op Windows kost elk
+proces tientallen milliseconden; na elkaar duurde het pakket daar ruim zeven minuten, op Linux
+veertien seconden. Daarom lopen ze parallel (`t.Parallel()`), en zet `TestMain` één git-omgeving voor
+het hele testproces: een eigen globale config, geen systeemconfig. `t.Setenv` kan niet samen met
+`t.Parallel()`. Een test die de globale config verandert, roept `ownGlobalConfig` aan en loopt
+daardoor niet parallel; schrijft een parallelle test er toch in, dan faalt het pakket na afloop.
+
 Het icon staat als vector in `build/appicon.svg`. `npm run icon` (in `frontend`) rendert daaruit
 `build/appicon.png` en `frontend/public/favicon.ico`. De volgende `wails3 build` maakt van de PNG
 het Windows- en het macOS-icon, of meteen met `wails3 task common:generate:icons`. Het ontwerp en de

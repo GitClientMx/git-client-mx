@@ -36,6 +36,8 @@ func (e *env) rev(ref string) string {
 }
 
 func TestUndoCommitAndAmend(t *testing.T) {
+	t.Parallel()
+
 	e := openRepo(t)
 	ctx := context.Background()
 	e.commit("a.txt", "een\n")
@@ -76,6 +78,8 @@ func TestUndoCommitAndAmend(t *testing.T) {
 }
 
 func TestUndoIsBlockedWhenHeadMoved(t *testing.T) {
+	t.Parallel()
+
 	e := openRepo(t)
 	ctx := context.Background()
 	e.commit("a.txt", "een\n")
@@ -96,6 +100,8 @@ func TestUndoIsBlockedWhenHeadMoved(t *testing.T) {
 }
 
 func TestUndoDiscard(t *testing.T) {
+	t.Parallel()
+
 	e := openRepo(t)
 	ctx := context.Background()
 	e.commit("a.txt", "een\n")
@@ -128,6 +134,8 @@ func TestUndoDiscard(t *testing.T) {
 }
 
 func TestUndoDeleteBranchAndDropStash(t *testing.T) {
+	t.Parallel()
+
 	e := openRepo(t)
 	ctx := context.Background()
 	e.commit("a.txt", "een\n")
@@ -159,6 +167,8 @@ func TestUndoDeleteBranchAndDropStash(t *testing.T) {
 }
 
 func TestUndoMergeAfterConflicts(t *testing.T) {
+	t.Parallel()
+
 	e := openRepo(t)
 	ctx := context.Background()
 	e.commit("a.txt", "een\n")

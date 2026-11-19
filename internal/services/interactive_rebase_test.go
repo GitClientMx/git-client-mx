@@ -13,16 +13,6 @@ import (
 	"git-client-mx/internal/rebaseedit"
 )
 
-// TestMain laat deze testbinary ook de editor van een interactieve rebase zijn: zo start git hem
-// in de tests, net als de app in het echt (zie useHelper).
-func TestMain(m *testing.M) {
-	if rebaseedit.HelperMode(os.Args[1:]) {
-		os.Exit(rebaseedit.Run(os.Args[1:], os.Stderr))
-	}
-
-	os.Exit(m.Run())
-}
-
 // rebaseRepo maakt een repository met vier commits op main ("one" tot "four", elk een eigen
 // bestand) en de testbinary als editor. hashes staan van oud naar nieuw.
 func rebaseRepo(t *testing.T) (e *env, hashes []string) {
@@ -101,6 +91,8 @@ func (e *env) assertNoOperation() {
 }
 
 func TestInteractiveRebasePlan(t *testing.T) {
+	t.Parallel()
+
 	e, h := rebaseRepo(t)
 
 	plan := e.plan(h[1])
@@ -126,6 +118,8 @@ func TestInteractiveRebasePlan(t *testing.T) {
 }
 
 func TestInteractiveRebaseTodo(t *testing.T) {
+	t.Parallel()
+
 	e, h := rebaseRepo(t)
 	plan := e.plan(h[1])
 
@@ -196,6 +190,8 @@ func TestInteractiveRebaseTodo(t *testing.T) {
 }
 
 func TestInteractiveRebaseRewordKeepsCommentLines(t *testing.T) {
+	t.Parallel()
+
 	e, h := rebaseRepo(t)
 	plan := e.plan(h[1])
 
@@ -218,6 +214,8 @@ func TestInteractiveRebaseRewordKeepsCommentLines(t *testing.T) {
 }
 
 func TestInteractiveRebaseSquashFixupDropAndOrder(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		steps func(h []string) []RebaseStep
@@ -287,6 +285,8 @@ func TestInteractiveRebaseSquashFixupDropAndOrder(t *testing.T) {
 }
 
 func TestInteractiveRebaseFromTheRoot(t *testing.T) {
+	t.Parallel()
+
 	e, h := rebaseRepo(t)
 	plan := e.plan(h[0])
 
@@ -320,6 +320,8 @@ func conflictingRebase(t *testing.T) (e *env, hashes []string) {
 }
 
 func TestInteractiveRebaseStopsForConflictsAndContinues(t *testing.T) {
+	t.Parallel()
+
 	e, h := conflictingRebase(t)
 	ctx := context.Background()
 	before := e.rev("HEAD")
@@ -365,6 +367,8 @@ func TestInteractiveRebaseStopsForConflictsAndContinues(t *testing.T) {
 }
 
 func TestInteractiveRebaseSkipAndAbort(t *testing.T) {
+	t.Parallel()
+
 	e, h := conflictingRebase(t)
 	ctx := context.Background()
 	before := e.rev("HEAD")
@@ -404,6 +408,8 @@ func TestInteractiveRebaseSkipAndAbort(t *testing.T) {
 }
 
 func TestInteractiveRebaseStopsForEdit(t *testing.T) {
+	t.Parallel()
+
 	e, h := rebaseRepo(t)
 	ctx := context.Background()
 	plan := e.plan(h[1])
@@ -443,6 +449,8 @@ func TestInteractiveRebaseStopsForEdit(t *testing.T) {
 }
 
 func TestInteractiveRebasePushedCommits(t *testing.T) {
+	t.Parallel()
+
 	e, h := rebaseRepo(t)
 	ctx := context.Background()
 	// "two" staat al op origin/main, de upstream van main; "three" en "four" nog niet.
@@ -495,6 +503,8 @@ func TestInteractiveRebasePushedCommits(t *testing.T) {
 }
 
 func TestInteractiveRebaseRefusals(t *testing.T) {
+	t.Parallel()
+
 	e, h := rebaseRepo(t)
 	ctx := context.Background()
 
@@ -538,6 +548,8 @@ func TestInteractiveRebaseRefusals(t *testing.T) {
 // TestRebaseEditorRefusesOtherCommits laat de sequence editor een plan krijgen dat niet past bij
 // wat git voorstelt: dan breekt git af en verandert er niets.
 func TestRebaseEditorRefusesOtherCommits(t *testing.T) {
+	t.Parallel()
+
 	e, h := rebaseRepo(t)
 	ctx := context.Background()
 

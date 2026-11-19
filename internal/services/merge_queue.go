@@ -656,7 +656,7 @@ func (q *MergeQueue) runTests(ctx context.Context, root, merge, command string) 
 	test := QueueTest{Command: command, ExitCode: -1}
 	out := &tailWriter{limit: maxTestOutput}
 
-	dir, err := trialPath()
+	dir, err := trialPath(q.worktrees.trials)
 	if err == nil {
 		err = q.workspace.git.AddDetachedWorktree(ctx, root, dir, merge)
 	}
@@ -702,35 +702,29 @@ func removeTrialWorktree(runner *git.Runner, root, dir string) {
 	}
 }
 
-// trialRootDir is de map met de tijdelijke worktrees van de wachtrij; leeg betekent onder de
-// tijdelijke map van het systeem. Tests zetten hem in hun eigen map.
-var trialRootDir = ""
-
-// trialRoot is de map met de tijdelijke worktrees van de wachtrij. List laat ze weg.
-func trialRoot() string {
-	if trialRootDir != "" {
-		return trialRootDir
-	}
-
+// defaultTrialRoot is de map met de tijdelijke worktrees van de wachtrij, onder de tijdelijke map
+// van het systeem. Een WorktreeService onthoudt hem in trials; tests geven elk hun eigen map, zodat
+// ze naast elkaar kunnen lopen.
+func defaultTrialRoot() string {
 	return filepath.Join(os.TempDir(), "git-client-mx-trials")
 }
 
-// trialPath is een nieuwe, nog niet bestaande map onder trialRoot.
-func trialPath() (string, error) {
+// trialPath is een nieuwe, nog niet bestaande map onder trials.
+func trialPath(trials string) (string, error) {
 	var random [6]byte
 	if _, err := rand.Read(random[:]); err != nil {
 		return "", err
 	}
-	if err := os.MkdirAll(trialRoot(), 0o700); err != nil {
+	if err := os.MkdirAll(trials, 0o700); err != nil {
 		return "", err
 	}
 
-	return filepath.Join(trialRoot(), hex.EncodeToString(random[:])), nil
+	return filepath.Join(trials, hex.EncodeToString(random[:])), nil
 }
 
-// isTrial zegt of path een tijdelijke worktree van de wachtrij is.
-func isTrial(path string) bool {
-	return insidePath(path, trialRoot()) && !samePath(path, trialRoot())
+// isTrial zegt of path een tijdelijke worktree van de wachtrij is, met trials als hun map.
+func isTrial(path, trials string) bool {
+	return insidePath(path, trials) && !samePath(path, trials)
 }
 
 // staleTrialAge: zo oud is een tijdelijke worktree zeker een rest. Een proef leeft hoogstens het
@@ -747,7 +741,12 @@ const staleTrialAge = testTimeout + 10*time.Minute
 // niet meer lopen. De wijzigingstijd van de map is nooit ouder dan het aanmaken, dus een lopende
 // proef gaat nooit weg; een rest die nog te jong is, gaat bij de volgende start.
 func RemoveStaleTrials(runner *git.Runner) int {
-	entries, err := os.ReadDir(trialRoot())
+	return removeStaleTrials(runner, defaultTrialRoot())
+}
+
+// removeStaleTrials is RemoveStaleTrials voor de proeven in de map trials.
+func removeStaleTrials(runner *git.Runner, trials string) int {
+	entries, err := os.ReadDir(trials)
 	if err != nil {
 		return 0
 	}
@@ -759,7 +758,7 @@ func RemoveStaleTrials(runner *git.Runner) int {
 			continue
 		}
 
-		dir := filepath.Join(trialRoot(), entry.Name())
+		dir := filepath.Join(trials, entry.Name())
 		if root := trialRepository(dir); root != "" {
 			removeTrialWorktree(runner, root, dir)
 		} else {

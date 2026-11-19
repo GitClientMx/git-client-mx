@@ -46,6 +46,8 @@ func (e *env) index(path string) string {
 }
 
 func TestStageAndUnstageLines(t *testing.T) {
+	t.Parallel()
+
 	e := openRepo(t)
 	ctx := context.Background()
 	e.commit("a.txt", "een\ntwee\ndrie\n")
@@ -75,6 +77,8 @@ func TestStageAndUnstageLines(t *testing.T) {
 }
 
 func TestStageLinesWithStaleSelection(t *testing.T) {
+	t.Parallel()
+
 	e := openRepo(t)
 	ctx := context.Background()
 	e.commit("a.txt", "een\n")
@@ -91,6 +95,8 @@ func TestStageLinesWithStaleSelection(t *testing.T) {
 }
 
 func TestDiscardLinesTrashesACopyFirst(t *testing.T) {
+	t.Parallel()
+
 	e := openRepo(t)
 	ctx := context.Background()
 	original := "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n"
@@ -123,6 +129,8 @@ func TestDiscardLinesTrashesACopyFirst(t *testing.T) {
 }
 
 func TestDiscardAllLinesIsWholeFileDiscard(t *testing.T) {
+	t.Parallel()
+
 	e := openRepo(t)
 	ctx := context.Background()
 	e.commit("a.txt", "een\n")
@@ -143,6 +151,8 @@ func TestDiscardAllLinesIsWholeFileDiscard(t *testing.T) {
 }
 
 func TestUnstageLinesOfRenameIsWholeFileOnly(t *testing.T) {
+	t.Parallel()
+
 	e := openRepo(t)
 	ctx := context.Background()
 	e.commit("oud.txt", "inhoud die lang genoeg is om als hernoeming herkend te worden\n")

@@ -14,6 +14,8 @@ import (
 // Een proef-worktree die een eerder proces liet staan, gaat bij het opstarten weg; een die nog
 // loopt (jonger dan staleTrialAge) blijft, ook als een ander proces hem maakte.
 func TestRemoveStaleTrialsKeepsWhatCouldStillRun(t *testing.T) {
+	t.Parallel()
+
 	q := newQueueEnv(t, nil)
 	ctx := context.Background()
 	runner := git.NewRunner()
@@ -23,8 +25,8 @@ func TestRemoveStaleTrialsKeepsWhatCouldStillRun(t *testing.T) {
 	trial := func(name string) string {
 		t.Helper()
 
-		dir := filepath.Join(trialRoot(), name)
-		if err := os.MkdirAll(trialRoot(), 0o700); err != nil {
+		dir := filepath.Join(q.service.trials, name)
+		if err := os.MkdirAll(q.service.trials, 0o700); err != nil {
 			t.Fatal(err)
 		}
 		if err := runner.AddDetachedWorktree(ctx, q.root, dir, head); err != nil {
@@ -36,12 +38,12 @@ func TestRemoveStaleTrialsKeepsWhatCouldStillRun(t *testing.T) {
 	stale := trial("oud")
 	running := trial("loopt")
 	// Een map zonder .git, zoals wanneer het uitchecken halverwege stopte.
-	broken := filepath.Join(trialRoot(), "half")
+	broken := filepath.Join(q.service.trials, "half")
 	if err := os.MkdirAll(filepath.Join(broken, "src"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	// Een los bestand hoort niet bij de wachtrij en blijft staan.
-	stray := filepath.Join(trialRoot(), "notitie.txt")
+	stray := filepath.Join(q.service.trials, "notitie.txt")
 	if err := os.WriteFile(stray, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +53,7 @@ func TestRemoveStaleTrialsKeepsWhatCouldStillRun(t *testing.T) {
 		}
 	}
 
-	if removed := RemoveStaleTrials(runner); removed != 2 {
+	if removed := removeStaleTrials(runner, q.service.trials); removed != 2 {
 		t.Errorf("RemoveStaleTrials = %d, wil 2", removed)
 	}
 	for path, want := range map[string]bool{stale: false, broken: false, running: true, stray: true} {
@@ -67,13 +69,14 @@ func TestRemoveStaleTrialsKeepsWhatCouldStillRun(t *testing.T) {
 	}
 
 	// Zonder map met proeven is er niets te doen.
-	trialRootDir = filepath.Join(t.TempDir(), "bestaat-niet")
-	if removed := RemoveStaleTrials(runner); removed != 0 {
+	if removed := removeStaleTrials(runner, filepath.Join(t.TempDir(), "bestaat-niet")); removed != 0 {
 		t.Errorf("zonder map: RemoveStaleTrials = %d", removed)
 	}
 }
 
 func TestTrialRepository(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	repo := filepath.Join(dir, "repo")
 	trial := filepath.Join(dir, "trials", "abc")

@@ -9,6 +9,8 @@ import (
 )
 
 func TestSuggestTestCommand(t *testing.T) {
+	t.Parallel()
+
 	const (
 		npmInit  = `{"scripts": {"test": "echo \"Error: no test specified\" && exit 1"}}`
 		vitest   = `{"scripts": {"test": "vitest run"}}`
@@ -116,6 +118,8 @@ func TestSuggestTestCommand(t *testing.T) {
 }
 
 func TestMergeQueueSuggestsFromTheMainWorktree(t *testing.T) {
+	t.Parallel()
+
 	q := newQueueEnv(t, nil)
 	if err := os.WriteFile(filepath.Join(q.root, "go.mod"), []byte("module x\n"), 0o600); err != nil {
 		t.Fatal(err)

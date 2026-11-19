@@ -40,10 +40,12 @@ tasks:
 
   # Niet `./...`: in frontend/node_modules staan npm-pakketten met losse Go-bestanden.
   # Package main heeft geen tests, en compileert pas als frontend/dist bestaat.
+  # -timeout geldt per pakket. internal/services duurt op Windows anderhalf tot twee minuten;
+  # 15 in plaats van de standaard 10 minuten is een vangnet als de machine druk is.
   test:
     summary: Runs the Go and Angular tests
     cmds:
-      - go test ./internal/...
+      - go test -timeout 15m ./internal/...
       - task: test:frontend
 
   test:frontend:

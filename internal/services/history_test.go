@@ -27,6 +27,8 @@ func historyEnv(t *testing.T) (*env, *HistoryService) {
 }
 
 func TestLogPagesContinueTheGraph(t *testing.T) {
+	t.Parallel()
+
 	e, history := historyEnv(t)
 	ctx := context.Background()
 
@@ -65,6 +67,8 @@ func TestLogPagesContinueTheGraph(t *testing.T) {
 }
 
 func TestLogMergeHasTwoLanes(t *testing.T) {
+	t.Parallel()
+
 	e, history := historyEnv(t)
 
 	page, err := history.Log(context.Background(), e.root, HistoryQuery{All: true}, 0, 100)
@@ -82,6 +86,8 @@ func TestLogMergeHasTwoLanes(t *testing.T) {
 }
 
 func TestLogWithFilterHasNoGraph(t *testing.T) {
+	t.Parallel()
+
 	e, history := historyEnv(t)
 
 	page, err := history.Log(context.Background(), e.root, HistoryQuery{All: true, Path: "f.txt"}, 0, 100)
@@ -94,6 +100,8 @@ func TestLogWithFilterHasNoGraph(t *testing.T) {
 }
 
 func TestLogValidation(t *testing.T) {
+	t.Parallel()
+
 	e, history := historyEnv(t)
 	ctx := context.Background()
 
@@ -116,6 +124,8 @@ func TestLogValidation(t *testing.T) {
 }
 
 func TestCommitDetailsAndDiff(t *testing.T) {
+	t.Parallel()
+
 	e, history := historyEnv(t)
 	ctx := context.Background()
 	page, err := history.Log(ctx, e.root, HistoryQuery{}, 0, 100)
@@ -147,6 +157,8 @@ func TestCommitDetailsAndDiff(t *testing.T) {
 }
 
 func TestBlameService(t *testing.T) {
+	t.Parallel()
+
 	e := openRepo(t)
 	ctx := context.Background()
 	e.commit("a.txt", "een\ntwee\n")

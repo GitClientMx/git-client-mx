@@ -8,6 +8,8 @@ import (
 )
 
 func TestStashServiceRoundTrip(t *testing.T) {
+	t.Parallel()
+
 	e := openRepo(t)
 	ctx := context.Background()
 	e.commit("a.txt", "een\n")
@@ -68,6 +70,8 @@ func TestStashServiceRoundTrip(t *testing.T) {
 }
 
 func TestStashApplyConflictKeepsTheStash(t *testing.T) {
+	t.Parallel()
+
 	e := openRepo(t)
 	ctx := context.Background()
 	e.commit("a.txt", "een\n")
@@ -86,6 +90,8 @@ func TestStashApplyConflictKeepsTheStash(t *testing.T) {
 }
 
 func TestLocalChangesInTheWay(t *testing.T) {
+	t.Parallel()
+
 	e := openRepo(t)
 	ctx := context.Background()
 	e.commit("a.txt", "een\n")
