@@ -126,6 +126,43 @@
         }
       </div>
     }
+
+    <!-- Alleen met Git LFS en git-lfs; de sloten vraagt de store pas dan aan de server (zie features/submodules). -->
+    @if (lfsLocksAvailable()) {
+      <div class="group">
+        <div class="group__header">
+          <h2 class="group__title">
+            LFS locks
+            @if (lfsLocks.loaded()) {
+              <span class="group__count">{{ lfsLocks.locks().length }}</span>
+            }
+          </h2>
+          <div class="group__actions">
+            <button
+              type="button"
+              class="button button--small"
+              title="Lock a file, so that others cannot change it until you unlock it"
+              [disabled]="lfsLocks.busy()"
+              (click)="lockFile()"
+            >
+              Lock file…
+            </button>
+            <button
+              type="button"
+              class="button button--small"
+              title="Ask the LFS server for the locks again"
+              [disabled]="lfsLocks.busy() || lfsLocks.loading()"
+              (click)="lfsLocks.refresh()"
+            >
+              Refresh
+            </button>
+          </div>
+        </div>
+        @defer {
+          <app-lfs-lock-list />
+        }
+      </div>
+    }
   </div>
 
   <app-commit-panel />

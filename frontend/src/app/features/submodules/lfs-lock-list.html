@@ -1,0 +1,31 @@
+@if (errorMessage(); as message) {
+  <p class="note note--danger" role="alert">
+    {{ message }}
+    <button type="button" class="button button--small" [disabled]="store.loading()" (click)="store.refresh()">Try again</button>
+  </p>
+} @else if (store.loading() && !store.loaded()) {
+  <p class="note" role="status">Asking the LFS server…</p>
+}
+
+@if (actionMessage(); as message) {
+  <p class="note note--danger" role="alert">{{ message }}</p>
+}
+
+<ul class="locks" aria-label="LFS locks">
+  @for (lock of store.locks(); track lock.id) {
+    <li class="lock" [attr.data-path]="lock.path">
+      <span class="lock__path" [title]="lock.path">{{ lock.path }}</span>
+      <span class="lock__owner" [class.lock__owner--mine]="lock.mine">{{ owner(lock) }}</span>
+      <span class="lock__actions">
+        <button type="button" class="button button--small" [title]="title(lock)" [disabled]="store.busy()" (click)="unlock(lock)">
+          {{ label(lock) }}
+        </button>
+      </span>
+      <span class="lock__detail">Locked {{ lock.lockedAt | date: 'd MMM y, HH:mm' }}</span>
+    </li>
+  } @empty {
+    @if (store.loaded()) {
+      <li class="lock lock--empty">No files are locked.</li>
+    }
+  }
+</ul>

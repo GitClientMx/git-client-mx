@@ -54,6 +54,9 @@ export type ErrorCode =
   | 'invalid_folder_name'
   | 'health_stale'
   | 'unsafe_url'
+  | 'lfs_missing'
+  | 'lfs_locks_failed'
+  | 'lfs_unlock_uncommitted'
   | 'worktree_locked'
   | 'worktree_dirty'
   | 'worktree_exists'
@@ -137,6 +140,9 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'invalid_folder_name',
   'health_stale',
   'unsafe_url',
+  'lfs_missing',
+  'lfs_locks_failed',
+  'lfs_unlock_uncommitted',
   'worktree_locked',
   'worktree_dirty',
   'worktree_exists',

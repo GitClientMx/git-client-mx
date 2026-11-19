@@ -1,0 +1,194 @@
+package services
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"git-client-mx/internal/git"
+)
+
+// Locks van Git LFS: een bestand dat niet samen te voegen is (een afbeelding, een model) claim je
+// op de LFS-server van de remote, zodat een ander het niet tegelijk verandert. Het werk doet
+// git-lfs, met de logins van git; zie internal/git/lfs_locks.go voor wat het daarbij anders doet
+// dan je zou denken.
+
+// Foutcodes van de locks.
+const (
+	// CodeLFSMissing: de repository gebruikt Git LFS, maar git-lfs is niet geïnstalleerd.
+	CodeLFSMissing = "lfs_missing"
+	// CodeLFSLocksFailed: git-lfs kon de sloten niet lezen of veranderen: geen server, geen rechten,
+	// niet bereikbaar, of de server kent geen locks. Detail is de melding van git-lfs.
+	CodeLFSLocksFailed = "lfs_locks_failed"
+	// CodeLFSUnlockUncommitted: git-lfs ontgrendelt een bestand met ongecommitte wijzigingen niet
+	// zonder force; het slot staat nog.
+	CodeLFSUnlockUncommitted = "lfs_unlock_uncommitted"
+)
+
+// lfsLockTimeout is hoe lang één aanroep naar de LFS-server mag duren: een server die niet
+// antwoordt, mag de weergave niet blokkeren.
+const lfsLockTimeout = 60 * time.Second
+
+// LFSLockInfo is een slot op een bestand.
+type LFSLockInfo struct {
+	ID       string    `json:"id"`
+	Path     string    `json:"path"`
+	Owner    string    `json:"owner"`
+	LockedAt time.Time `json:"lockedAt"`
+	// Mine: het slot is van de gebruiker zelf. Alleen te lezen als OwnershipKnown.
+	Mine bool `json:"mine"`
+}
+
+// LFSLocks zijn de sloten op de LFS-server van de remote.
+type LFSLocks struct {
+	Locks []LFSLockInfo `json:"locks"`
+	// OwnershipKnown: de server vertelde welke sloten van de gebruiker zijn. Zonder dat toont de
+	// weergave geen "van jou" en kan een slot van een ander pas bij het ontgrendelen blijken.
+	OwnershipKnown bool `json:"ownershipKnown"`
+}
+
+// Locks geeft de sloten op de server van de remote van root. Dat is een aanroep over het netwerk,
+// dus de weergave vraagt het bij het tonen en na een actie, niet bij elke verandering.
+func (s *LFSService) Locks(ctx context.Context, root string) (LFSLocks, error) {
+	if err := s.workspace.require(root); err != nil {
+		return LFSLocks{}, err
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, lfsLockTimeout)
+	defer cancel()
+
+	return s.list(ctx, root)
+}
+
+func (s *LFSService) list(ctx context.Context, root string) (LFSLocks, error) {
+	list, err := s.workspace.git.LFSLocks(ctx, root)
+	if err != nil {
+		return LFSLocks{}, lfsLocksError(err)
+	}
+
+	result := LFSLocks{Locks: make([]LFSLockInfo, 0, len(list.Locks)), OwnershipKnown: list.OwnershipKnown}
+	for _, lock := range list.Locks {
+		result.Locks = append(result.Locks, LFSLockInfo{ID: lock.ID, Path: lock.Path, Owner: lock.Owner, LockedAt: lock.LockedAt, Mine: lock.Mine})
+	}
+
+	return result, nil
+}
+
+// Lock legt een slot op een bestand (een pad in de repository). Het bestand moet er zijn: een slot
+// op een typfout is een slot dat niemand ooit nodig heeft.
+func (s *LFSService) Lock(ctx context.Context, root, file string) error {
+	if err := s.workspace.require(root); err != nil {
+		return err
+	}
+	clean, err := lfsLockPath(root, file)
+	if err != nil {
+		return err
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, lfsLockTimeout)
+	defer cancel()
+
+	if err := s.workspace.git.LFSLock(ctx, root, clean); err != nil {
+		return lfsLocksError(err)
+	}
+
+	return nil
+}
+
+// Unlock heft het slot met id op. Een slot van de gebruiker zelf gaat op pad, en dan weigert
+// git-lfs een bestand met ongecommitte wijzigingen (CodeLFSUnlockUncommitted) tenzij force. Een
+// slot van een ander gaat alleen met force. Force overschrijft dus iets van een ander of van jezelf
+// dat niet netjes af is; de weergave vraagt daarom eerst.
+func (s *LFSService) Unlock(ctx context.Context, root, id string, force bool) error {
+	if err := s.workspace.require(root); err != nil {
+		return err
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, lfsLockTimeout)
+	defer cancel()
+
+	current, err := s.list(ctx, root)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(current.Locks, func(l LFSLockInfo) bool { return l.ID == id })
+	if i < 0 {
+		return &Error{Code: CodeNotFound, Detail: id}
+	}
+	lock := current.Locks[i]
+	if current.OwnershipKnown && !lock.Mine && !force {
+		return invalidArgument("the lock belongs to " + lock.Owner + "; unlocking it needs force")
+	}
+
+	runner := s.workspace.git
+	if current.OwnershipKnown && !lock.Mine {
+		err = runner.LFSUnlockID(ctx, root, lock.ID, true)
+	} else {
+		err = runner.LFSUnlockPath(ctx, root, lock.Path, force)
+	}
+	if err == nil {
+		return nil
+	}
+
+	// git-lfs meldt soms een fout nadat het slot al weg is (het leest het bestand in de werkmap,
+	// ook als dat er niet staat). Wat telt is of het slot er nog is.
+	if after, listErr := s.list(ctx, root); listErr == nil && !slices.ContainsFunc(after.Locks, func(l LFSLockInfo) bool { return l.ID == id }) {
+		return nil
+	}
+
+	return lfsLocksError(err)
+}
+
+// lfsLocksError zet een fout van git-lfs om: de weigering bij ongecommitte wijzigingen krijgt een
+// eigen code; de rest is een fout van git-lfs met zijn melding, tenzij het een bekende fout is
+// (zoals een login die niet klopt).
+func lfsLocksError(err error) error {
+	var gitErr *git.Error
+	switch {
+	case errors.As(err, &gitErr) && git.UncommittedUnlock(gitErr.Stderr):
+		return &Error{Code: CodeLFSUnlockUncommitted}
+	case errors.As(err, &gitErr) && strings.Contains(gitErr.Stderr, "is not a git command"):
+		// "git: 'lfs' is not a git command." Zonder git-lfs.
+		return &Error{Code: CodeLFSMissing}
+	}
+
+	converted := toError(err)
+	var serviceErr *Error
+	if errors.As(converted, &serviceErr) && serviceErr.Code == CodeGitFailed {
+		return &Error{Code: CodeLFSLocksFailed, Detail: serviceErr.Detail}
+	}
+
+	return converted
+}
+
+// lfsLockPath maakt van wat de gebruiker typte een pad voor git-lfs: relatief aan root, met /, en
+// een gewoon bestand dat er is.
+func lfsLockPath(root, file string) (string, error) {
+	clean := strings.ReplaceAll(strings.TrimSpace(file), "\\", "/")
+	clean = strings.TrimPrefix(clean, "./")
+
+	switch {
+	case clean == "", strings.ContainsRune(clean, 0), strings.HasPrefix(clean, "/"), filepath.VolumeName(clean) != "":
+		return "", invalidArgument("not a path inside the repository")
+	case slices.Contains(strings.Split(clean, "/"), ".."):
+		return "", invalidArgument("not a path inside the repository")
+	}
+	clean = path.Clean(clean)
+
+	info, err := os.Lstat(filepath.Join(root, filepath.FromSlash(clean)))
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return "", &Error{Code: CodeNotFound, Detail: clean}
+	case err != nil:
+		return "", toError(err)
+	case !info.Mode().IsRegular():
+		return "", invalidArgument("not a file")
+	}
+
+	return clean, nil
+}

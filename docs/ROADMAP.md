@@ -44,7 +44,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 36 | Bisect met knoppen | Klaar (19 nov. 2026) |
 | 37 | Ondertekende commits | Klaar (19 nov. 2026), ook ondertekende tags; de signing key bij de forge zetten komt met 26 |
 | 38 | macOS en Linux als volwaardige platforms | Idee (18 nov. 2026); een eigen project |
-| 39 | Submodules en LFS | Klaar (19 nov. 2026); LFS-locks en LFS-objecten ophalen later |
+| 39 | Submodules en LFS | Klaar (19 nov. 2026), ook LFS-locks; LFS-objecten ophalen later |
 
 ## Sluit aan op waar je vastloopt
 
@@ -950,8 +950,19 @@ Klaar (19 nov. 2026):
   Linux, en Vitest-specs voor de lijst, de store, de acties, de LFS-weergave en de clone-keuze. Zie
   *Submodules en LFS* in [ONTWIKKELEN.md](ONTWIKKELEN.md).
 
-Nog open: LFS-locks (`git lfs lock`), LFS-objecten ophalen of pushen vanuit de app (`git lfs
-pull`), en een afbeelding in LFS als afbeelding tonen. Geneste submodules beheren vanuit de
+LFS-locks (19 nov. 2026): in Changes een groep **LFS locks** onder Submodules, alleen als de
+repository LFS gebruikt en git-lfs er is: wie welk bestand heeft vastgelegd en sinds wanneer, met
+**Unlock** (**Force unlock** met een bevestiging bij een slot van een ander, **Unlock anyway** bij
+een bestand met ongecommitte wijzigingen), **Lock file…** en **Refresh**. De app laat `git lfs` het
+werk doen, met de logins van git. Let op: `git lfs locks --json` meldt een server die weg is, een
+404 of een ontbrekende login niet (exitcode 0 en `[]`); de app controleert een lege lijst daarom
+zonder `--json`, zodat een fout een melding is en geen lege lijst. Zie *Submodules en LFS* in
+[ONTWIKKELEN.md](ONTWIKKELEN.md).
+
+Nog open: LFS-objecten ophalen of pushen vanuit de app (`git lfs pull`), en een afbeelding in LFS
+als afbeelding tonen. Bij de locks: een slot van een ander laat zich niet geforceerd opheffen als de
+server niet zegt van wie sloten zijn, en een bestand dat `lockable` is en niet vastligt (git-lfs zet
+het dan op alleen-lezen) toont de app niet. Geneste submodules beheren vanuit de
 bovenliggende repository (nu via **Open** als tab), `submodule sync` na een gewijzigde URL in
 `.gitmodules`, de commits tussen oud en nieuw bij een submodule op een andere commit, en een
 commando in de palette.

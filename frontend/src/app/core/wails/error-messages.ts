@@ -57,6 +57,9 @@ const MESSAGES: Record<ErrorCode, string> = {
   unsafe_url:
     'A submodule has an address the app does not fetch from, such as ext::, which can run any command. ' +
     'Check .gitmodules and .git/config; if you trust the address, fetch it in a terminal.',
+  lfs_missing: 'Git LFS is not installed, so locks are not available. Install git-lfs and check again.',
+  lfs_locks_failed: 'Git LFS could not read or change the locks. The remote may have no LFS server, or no lock support, or you are not signed in.',
+  lfs_unlock_uncommitted: 'This file has changes that are not committed yet. Commit or discard them first, or unlock it anyway.',
   worktree_locked: 'An agent is still running in this worktree. Let it finish (or stop it) before removing the worktree.',
   worktree_dirty: 'The worktree has changes that are not committed yet.',
   worktree_exists: 'A worktree or branch with this name already exists. Choose another name.',

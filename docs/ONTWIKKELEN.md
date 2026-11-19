@@ -284,6 +284,33 @@ die zie je als je een submodule als eigen tab opent.
   voor die aanroep). `git lfs version` zegt of git-lfs er is. Wordt LFS gebruikt zonder git-lfs, dan
   staat in Changes een melding met uitleg en **Check again**; het gezondheidsrapport heeft een
   controle **Git LFS**.
+- **LFS-locks** (`LFSService.Locks`, `Lock` en `Unlock`, `internal/git/lfs_locks.go`): in Changes een
+  groep **LFS locks** onder Submodules, alleen als de repository LFS gebruikt en git-lfs er is. Per
+  slot het pad, wie het heeft ("You" of de naam van de eigenaar) en sinds wanneer, met **Unlock**
+  (**Force unlock** bij een slot van een ander, na een bevestiging); **Lock file…** vraagt een pad en
+  **Refresh** vraagt de server opnieuw. De app praat niet zelf met de LFS-server maar laat `git lfs`
+  het doen, met de logins van git (askpass). `LfsLockStore` laadt pas als de pagina hem activeert
+  met de repository, en daarna na een actie of een Refresh: elke aanroep kost op Windows een paar
+  seconden, en een server die een login wil, toont een dialoog. Wat `git lfs` anders doet dan je
+  zou verwachten, en waar de code op let:
+  - `locks --json` geeft exitcode 0 en `[]` ook bij een server die weg is, een 404 of een login die
+    ontbreekt; zonder `--json` komt de fout wel naar buiten. Een lege lijst controleert
+    `LFSLocks` daarom met een tweede aanroep, en een fout is een melding bij de lijst
+    (`lfs_locks_failed`, met de melding van git-lfs) en geen lege lijst.
+  - Welke sloten van de gebruiker zijn, weet alleen de server (`locks --verify`; de naam in het slot
+    is die van het account daar, niet `user.name`). Een server zonder verify-API geeft stil een
+    lege uitkomst: dan is `ownershipKnown` onwaar en beslist de server bij het ontgrendelen.
+  - `unlock` op een pad weigert een bestand met ongecommitte wijzigingen (`lfs_unlock_uncommitted`;
+    de lijst vraagt dan **Unlock anyway**). Een slot van een ander gaat op `--id --force`, want
+    `unlock --force` op een pad leest het bestand in de werkmap en faalt als het daar niet staat,
+    ook al is het slot dan al weg op de server: na een mislukte unlock kijkt de service daarom of
+    het slot er nog is.
+  - Een pad voor `lock` moet een gewoon bestand binnen de repository zijn (`\` wordt `/`); `--json`
+    staat vóór `--`, want daarna is alles een pad. Een id van een slot gaat alleen door als hij
+    uit letters, cijfers en `_:.-` bestaat, en niet met `-` begint.
+  - De tests (`lfs_locks_test.go` in `internal/git` en `internal/services`) draaien het echte
+    `git lfs` tegen een nepserver met alleen de lock-API (`internal/lfsfake`), en slaan over als
+    git-lfs niet is geïnstalleerd (zoals in de WSL-distro).
 
 In de tests klonen submodules uit een lokale bare repository; dat mag alleen met
 `protocol.file.allow=always`, en dat staat alleen in de testaanroepen (`-c` bij git zelf, of

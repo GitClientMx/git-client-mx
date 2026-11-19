@@ -15,14 +15,43 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * Lock legt een slot op een bestand (een pad in de repository). Het bestand moet er zijn: een slot
+ * op een typfout is een slot dat niemand ooit nodig heeft.
+ */
+export function Lock(root: string, file: string): $CancellablePromise<void> {
+    return $Call.ByID(1956086161, root, file);
+}
+
+/**
+ * Locks geeft de sloten op de server van de remote van root. Dat is een aanroep over het netwerk,
+ * dus de weergave vraagt het bij het tonen en na een actie, niet bij elke verandering.
+ */
+export function Locks(root: string): $CancellablePromise<$models.LFSLocks> {
+    return $Call.ByID(1820423878, root).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * Status zegt of root Git LFS gebruikt en of git-lfs er is. Zonder git-lfs ziet de gebruiker in
  * de werkmap de pointers in plaats van de bestanden; de diff toont ze wel als LFS-object.
  */
 export function Status(root: string): $CancellablePromise<$models.LFSStatus> {
     return $Call.ByID(3810088552, root).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
 }
 
+/**
+ * Unlock heft het slot met id op. Een slot van de gebruiker zelf gaat op pad, en dan weigert
+ * git-lfs een bestand met ongecommitte wijzigingen (CodeLFSUnlockUncommitted) tenzij force. Een
+ * slot van een ander gaat alleen met force. Force overschrijft dus iets van een ander of van jezelf
+ * dat niet netjes af is; de weergave vraagt daarom eerst.
+ */
+export function Unlock(root: string, id: string, force: boolean): $CancellablePromise<void> {
+    return $Call.ByID(977138818, root, id, force);
+}
+
 // Private type creation functions
-const $$createType0 = $models.LFSStatus.createFrom;
+const $$createType0 = $models.LFSLocks.createFrom;
+const $$createType1 = $models.LFSStatus.createFrom;

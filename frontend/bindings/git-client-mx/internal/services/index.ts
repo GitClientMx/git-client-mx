@@ -120,6 +120,8 @@ export {
     IdentityScope,
     ImagePair,
     LFSDiff,
+    LFSLockInfo,
+    LFSLocks,
     LFSObject,
     LFSStatus,
     LargeFile,

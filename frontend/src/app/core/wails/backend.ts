@@ -67,6 +67,7 @@ import {
   IdentityScope,
   IdentityService,
   ImagePair,
+  LFSLocks,
   LFSService,
   LFSStatus,
   LineHistory,
@@ -165,6 +166,8 @@ export type {
   IdentityInfo,
   ImagePair,
   LFSDiff,
+  LFSLockInfo,
+  LFSLocks,
   LFSObject,
   LFSStatus,
   LineCommit,
@@ -398,6 +401,30 @@ export class Backend {
   lfsStatus(root: string): Promise<LFSStatus> {
 
     return call(() => LFSService.Status(root));
+  }
+
+  /**
+   * De sloten (Git LFS locks) op de server van de remote. Dat is een aanroep over het netwerk, met
+   * een eigen foutcode als de server er niet is of geen locks kent.
+   */
+  lfsLocks(root: string): Promise<LFSLocks> {
+
+    return call(() => LFSService.Locks(root));
+  }
+
+  /** Legt een slot op een bestand: een pad in de repository. */
+  lfsLock(root: string, path: string): Promise<void> {
+
+    return call(() => LFSService.Lock(root, path));
+  }
+
+  /**
+   * Heft een slot op. Zonder `force` weigert het een bestand met ongecommitte wijzigingen
+   * (`lfs_unlock_uncommitted`) en een slot van een ander; met `force` gaat het toch.
+   */
+  lfsUnlock(root: string, id: string, force: boolean): Promise<void> {
+
+    return call(() => LFSService.Unlock(root, id, force));
   }
 
   status(root: string): Promise<Status> {

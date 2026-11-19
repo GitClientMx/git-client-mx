@@ -1,0 +1,176 @@
+package services
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"git-client-mx/internal/lfsfake"
+)
+
+// lfsLockEnv is een repository met een LFS-bestand a.psd en een nepserver voor de sloten. Zonder
+// git-lfs slaat de test over: de sloten doet git-lfs, niet de app.
+func lfsLockEnv(t *testing.T) (*env, *LFSService, *lfsfake.Server) {
+	t.Helper()
+
+	e := openRepo(t)
+	if version, err := e.workspace.git.LFSVersion(context.Background(), e.dir); err != nil || version == "" {
+		t.Skip("git-lfs is niet geïnstalleerd")
+	}
+
+	server := lfsfake.New(t)
+	e.commit(".gitattributes", "*.psd filter=lfs diff=lfs merge=lfs -text lockable\n")
+	e.commit("a.psd", "een")
+	e.git("config", "lfs.url", server.URL)
+
+	return e, NewLFSService(e.workspace), server
+}
+
+func lockOf(t *testing.T, locks LFSLocks, file string) LFSLockInfo {
+	t.Helper()
+
+	for _, lock := range locks.Locks {
+		if lock.Path == file {
+			return lock
+		}
+	}
+	t.Fatalf("geen slot op %s in %+v", file, locks)
+
+	return LFSLockInfo{}
+}
+
+func TestLFSLocksService(t *testing.T) {
+	t.Parallel()
+
+	e, lfs, server := lfsLockEnv(t)
+	ctx := context.Background()
+	other := server.Seed("b.psd", "Ander")
+
+	locks, err := lfs.Locks(ctx, e.root)
+	if err != nil || len(locks.Locks) != 1 || !locks.OwnershipKnown || locks.Locks[0].Mine || locks.Locks[0].Owner != "Ander" {
+		t.Fatalf("Locks = %+v, %v", locks, err)
+	}
+
+	if err := lfs.Lock(ctx, e.root, "a.psd"); err != nil {
+		t.Fatal(err)
+	}
+	locks, err = lfs.Locks(ctx, e.root)
+	if err != nil || len(locks.Locks) != 2 {
+		t.Fatalf("Locks na Lock = %+v, %v", locks, err)
+	}
+	mine := lockOf(t, locks, "a.psd")
+	if !mine.Mine || mine.Owner != "Jan" || mine.LockedAt.IsZero() {
+		t.Errorf("eigen slot = %+v", mine)
+	}
+
+	// Twee keer hetzelfde bestand: de reden van de server komt mee.
+	if err := lfs.Lock(ctx, e.root, "a.psd"); errorCode(err) != CodeLFSLocksFailed || !strings.Contains(err.Error(), "already created lock") {
+		t.Errorf("tweede Lock = %v; wil %s met de reden", err, CodeLFSLocksFailed)
+	}
+
+	// Een bestand met ongecommitte wijzigingen ontgrendelt git-lfs niet zonder force.
+	e.write("a.psd", "veranderd")
+	if err := lfs.Unlock(ctx, e.root, mine.ID, false); errorCode(err) != CodeLFSUnlockUncommitted {
+		t.Errorf("Unlock met wijzigingen = %v; wil %s", err, CodeLFSUnlockUncommitted)
+	}
+	if held := server.Held(); len(held) != 2 {
+		t.Errorf("het slot is toch weg: %v", held)
+	}
+	if err := lfs.Unlock(ctx, e.root, mine.ID, true); err != nil {
+		t.Errorf("Unlock met force: %v", err)
+	}
+
+	// Een slot van een ander kan alleen met force. Het bestand staat hier niet in de werkmap: git-lfs
+	// meldt dan zelf een fout nadat het slot weg is, en de service kijkt of het slot echt weg is.
+	if err := lfs.Unlock(ctx, e.root, other.ID, false); errorCode(err) != CodeInvalidArgument {
+		t.Errorf("Unlock van een ander zonder force = %v; wil %s", err, CodeInvalidArgument)
+	}
+	if held := server.Held(); len(held) != 1 {
+		t.Errorf("het slot van een ander is weg zonder force: %v", held)
+	}
+	if err := lfs.Unlock(ctx, e.root, other.ID, true); err != nil {
+		t.Errorf("Unlock van een ander met force: %v", err)
+	}
+	if held := server.Held(); len(held) != 0 {
+		t.Errorf("sloten na force unlock: %v", held)
+	}
+
+	if err := lfs.Unlock(ctx, e.root, "999", false); errorCode(err) != CodeNotFound {
+		t.Errorf("Unlock van een slot dat er niet is = %v; wil %s", err, CodeNotFound)
+	}
+}
+
+func TestLFSLockPaths(t *testing.T) {
+	t.Parallel()
+
+	e, lfs, server := lfsLockEnv(t)
+	ctx := context.Background()
+
+	if err := os.Mkdir(filepath.Join(e.dir, "art"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	e.commit("art/b.psd", "twee")
+
+	for name, file := range map[string]string{
+		"buiten de repository": "../buiten.psd",
+		"absoluut":             "/etc/passwd",
+		"schijfletter":         "C:/Windows/x.psd",
+		"leeg":                 "  ",
+		"een map":              "art",
+	} {
+		if err := lfs.Lock(ctx, e.root, file); errorCode(err) != CodeInvalidArgument {
+			t.Errorf("%s: Lock(%q) = %v; wil %s", name, file, err, CodeInvalidArgument)
+		}
+	}
+	if err := lfs.Lock(ctx, e.root, "bestaat-niet.psd"); errorCode(err) != CodeNotFound {
+		t.Errorf("Lock van een bestand dat er niet is = %v; wil %s", err, CodeNotFound)
+	}
+	if held := server.Held(); len(held) != 0 {
+		t.Errorf("een geweigerd pad gaf toch een slot: %v", held)
+	}
+
+	// Backslashes en ./ van een Windows-gebruiker worden het pad dat git-lfs wil.
+	if err := lfs.Lock(ctx, e.root, `.\art\b.psd`); err != nil {
+		t.Fatalf("Lock van .\\art\\b.psd: %v", err)
+	}
+	if held := server.Held(); len(held) != 1 || held[0] != "art/b.psd" {
+		t.Errorf("sloten = %v; wil art/b.psd", held)
+	}
+}
+
+// Zonder verify-API zijn de sloten te lezen maar weet niemand van wie ze zijn: dan beslist de
+// server bij het ontgrendelen.
+func TestLFSLocksWithoutVerifyService(t *testing.T) {
+	t.Parallel()
+
+	e, lfs, server := lfsLockEnv(t)
+	ctx := context.Background()
+	server.NoVerify()
+	other := server.Seed("b.psd", "Ander")
+
+	locks, err := lfs.Locks(ctx, e.root)
+	if err != nil || len(locks.Locks) != 1 || locks.OwnershipKnown || locks.Locks[0].Mine {
+		t.Fatalf("Locks zonder verify = %+v, %v", locks, err)
+	}
+	if err := lfs.Unlock(ctx, e.root, other.ID, false); err == nil {
+		t.Error("Unlock van een slot van een ander lukte zonder force")
+	}
+	if held := server.Held(); len(held) != 1 {
+		t.Errorf("het slot van een ander is toch weg: %v", held)
+	}
+}
+
+// Een server die niet antwoordt, is een fout en geen lege lijst.
+func TestLFSLocksServerDown(t *testing.T) {
+	t.Parallel()
+
+	e, lfs, _ := lfsLockEnv(t)
+	e.git("config", "lfs.url", "http://127.0.0.1:1/x/info/lfs")
+
+	_, err := lfs.Locks(context.Background(), e.root)
+	if errorCode(err) != CodeLFSLocksFailed || !strings.Contains(err.Error(), "retrieving locks") {
+		t.Errorf("Locks met een server die weg is = %v; wil %s met de melding van git-lfs", err, CodeLFSLocksFailed)
+	}
+}

@@ -1,9 +1,11 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { Area, ChangesStore, LineAction } from '../../core/state/changes-store';
 import { FileNavigation } from '../../core/state/file-navigation';
+import { LfsLockStore } from '../../core/state/lfs-lock-store';
+import { RepositoryStore } from '../../core/state/repository-store';
 import { StashStore } from '../../core/state/stash-store';
 import { SubmoduleStore } from '../../core/state/submodule-store';
 import { ChangeKind, SubmoduleState } from '../../core/wails/backend';
@@ -14,6 +16,7 @@ import { HunkAction, LineToggle } from '../../shared/diff/diff-viewer';
 import { DiffSources, lineHistoryActions } from '../../shared/diff/line-history';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
+import { prompt } from '../../shared/ui/prompt-dialog';
 import { Splitter } from '../../shared/ui/splitter';
 import { CommitPanel } from './commit-panel';
 import { ConflictPanel } from './conflict-panel';
@@ -22,6 +25,7 @@ import { AskClaude } from '../assistant/ask-claude';
 import { stashChanges } from '../stash/stash-dialog';
 import { PluralPipe } from '../../shared/ui/plural-pipe';
 import { ErrorBanner } from '../../shared/ui/error-banner';
+import { LfsLockList } from '../submodules/lfs-lock-list';
 import { LfsNotice } from '../submodules/lfs-notice';
 import { SubmoduleList } from '../submodules/submodule-list';
 
@@ -48,6 +52,7 @@ const VIEW_KEY = 'changes-view';
     Splitter,
     Icon,
     AskClaude,
+    LfsLockList,
     LfsNotice,
     SubmoduleList,
     CdkContextMenuTrigger,
@@ -66,9 +71,18 @@ export class ChangesPage {
   protected readonly stash = inject(StashStore);
   protected readonly navigation = inject(FileNavigation);
   protected readonly submodules = inject(SubmoduleStore);
+  protected readonly lfsLocks = inject(LfsLockStore);
+  private readonly repositories = inject(RepositoryStore);
 
   protected readonly listWidth = signal(Number(read(LIST_WIDTH_KEY)) || 340);
   protected readonly view = signal<FileView>(read(VIEW_KEY) === 'tree' ? 'tree' : 'list');
+
+  /** De repository gebruikt Git LFS en git-lfs is er: dan zijn er locks, en toont de pagina ze. */
+  protected readonly lfsLocksAvailable = computed(() => {
+    const lfs = this.submodules.lfs();
+
+    return lfs !== null && lfs.used && lfs.installed;
+  });
 
   protected readonly hasChanges = computed(() => (this.store.status()?.files.length ?? 0) > 0);
   protected readonly errorMessage = errorText(this.store.error);
@@ -205,6 +219,31 @@ export class ChangesPage {
 
     effect(() => write(LIST_WIDTH_KEY, String(this.listWidth())));
     effect(() => write(VIEW_KEY, this.view()));
+
+    // De sloten vragen git-lfs en een server: pas als de repository LFS gebruikt, en met de root erbij,
+    // zodat de sloten van een andere repository nooit blijven staan.
+    effect(() => {
+      const root = this.repositories.repository()?.root ?? null;
+
+      if (this.lfsLocksAvailable()) {
+        untracked(() => this.lfsLocks.activate(root));
+      }
+    });
+  }
+
+  /** Vraagt om een bestand en legt er een slot op. */
+  protected async lockFile(): Promise<void> {
+
+    const answer = await prompt(this.dialog, {
+      title: 'Lock a file',
+      label: 'Path',
+      confirm: 'Lock',
+      hint: 'A file in this repository, relative to its folder, such as art/logo.psd. Others cannot change it until you unlock it.',
+    });
+
+    if (answer !== null) {
+      await this.lfsLocks.lock(answer.value);
+    }
   }
 
   /** Bergt de lokale wijzigingen op, na een vraag om een omschrijving. */
