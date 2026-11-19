@@ -49,6 +49,11 @@ type FileStatus struct {
 	Unstaged  ChangeKind   `json:"unstaged"`
 	Conflict  ConflictKind `json:"conflict"`
 	Submodule bool         `json:"submodule"`
+	// Bij een submodule: SubmoduleCommit als hij op een andere commit staat dan de index
+	// vastlegt, SubmoduleModified bij eigen wijzigingen, SubmoduleUntracked bij nieuwe bestanden.
+	SubmoduleCommit    bool `json:"submoduleCommit"`
+	SubmoduleModified  bool `json:"submoduleModified"`
+	SubmoduleUntracked bool `json:"submoduleUntracked"`
 }
 
 // Status is de toestand van de werkmap.
@@ -107,14 +112,41 @@ type Hunk struct {
 
 // FileDiff is de diff van één bestand. Zonder hunks, binair en te groot betekent: er is
 // inhoudelijk niets te tonen, hooguit een andere modus of naam.
+//
+// Bij een submodule is Submodule gezet (en Hunks leeg): de commit ervoor en erna. Bij een bestand
+// in Git LFS is LFS gezet: de pointers ervoor en erna; Hunks bevat dan nog de tekst ervan.
 type FileDiff struct {
-	OldPath  string `json:"oldPath"`
-	NewPath  string `json:"newPath"`
-	Binary   bool   `json:"binary"`
-	TooLarge bool   `json:"tooLarge"`
-	OldMode  string `json:"oldMode"`
-	NewMode  string `json:"newMode"`
-	Hunks    []Hunk `json:"hunks"`
+	OldPath   string         `json:"oldPath"`
+	NewPath   string         `json:"newPath"`
+	Binary    bool           `json:"binary"`
+	TooLarge  bool           `json:"tooLarge"`
+	OldMode   string         `json:"oldMode"`
+	NewMode   string         `json:"newMode"`
+	Hunks     []Hunk         `json:"hunks"`
+	Submodule *SubmoduleDiff `json:"submodule"`
+	LFS       *LFSDiff       `json:"lfs"`
+}
+
+// SubmoduleDiff is de wijziging van een submodule: de vastgelegde commit ervoor en erna. Old is
+// leeg bij een nieuwe submodule, New bij een verwijderde. Dirty: de werkmap van de submodule heeft
+// eigen wijzigingen.
+type SubmoduleDiff struct {
+	Old   string `json:"old"`
+	New   string `json:"new"`
+	Dirty bool   `json:"dirty"`
+}
+
+// LFSDiff is de wijziging van een bestand in Git LFS. Old is nil bij een nieuw bestand, New bij
+// een verwijderd bestand.
+type LFSDiff struct {
+	Old *LFSObject `json:"old"`
+	New *LFSObject `json:"new"`
+}
+
+// LFSObject is een bestand in Git LFS: de SHA-256 en de grootte van het echte bestand.
+type LFSObject struct {
+	Oid  string `json:"oid"`
+	Size int64  `json:"size"`
 }
 
 // ChangesService toont en bewerkt de wijzigingen in een werkmap.
@@ -149,6 +181,10 @@ func (s *ChangesService) Status(ctx context.Context, root string) (Status, error
 			Unstaged:  ChangeKind(f.Unstaged),
 			Conflict:  ConflictKind(f.Conflict),
 			Submodule: f.Submodule,
+
+			SubmoduleCommit:    f.SubmoduleCommit,
+			SubmoduleModified:  f.SubmoduleModified,
+			SubmoduleUntracked: f.SubmoduleUntracked,
 		})
 	}
 
@@ -310,7 +346,7 @@ func toFileDiff(d git.FileDiff) FileDiff {
 		hunks = append(hunks, Hunk{Header: h.Header, OldStart: h.OldStart, OldLines: h.OldLines, NewStart: h.NewStart, NewLines: h.NewLines, Lines: lines})
 	}
 
-	return FileDiff{
+	diff := FileDiff{
 		OldPath:  d.OldPath,
 		NewPath:  d.NewPath,
 		Binary:   d.Binary,
@@ -319,4 +355,22 @@ func toFileDiff(d git.FileDiff) FileDiff {
 		NewMode:  d.NewMode,
 		Hunks:    hunks,
 	}
+	if d.Submodule != nil {
+		// De regels "Subproject commit …" zijn geen tekst om te stagen of te lezen.
+		diff.Hunks = []Hunk{}
+		diff.Submodule = &SubmoduleDiff{Old: d.Submodule.Old, New: d.Submodule.New, Dirty: d.Submodule.Dirty}
+	}
+	if d.LFS != nil {
+		diff.LFS = &LFSDiff{Old: lfsObject(d.LFS.Old), New: lfsObject(d.LFS.New)}
+	}
+
+	return diff
+}
+
+func lfsObject(p *git.LFSPointer) *LFSObject {
+	if p == nil {
+		return nil
+	}
+
+	return &LFSObject{Oid: p.Oid, Size: p.Size}
 }

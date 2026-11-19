@@ -17,7 +17,7 @@ func TestCloneAndInit(t *testing.T) {
 
 	dest := filepath.Join(t.TempDir(), "kloon")
 	var progress []Progress
-	if err := r.Clone(ctx, work, dest, func(p Progress) { progress = append(progress, p) }); err != nil {
+	if err := r.Clone(ctx, work, dest, false, func(p Progress) { progress = append(progress, p) }); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := os.ReadFile(filepath.Join(dest, "a.txt")); err != nil || string(got) != "a\n" {
@@ -45,7 +45,7 @@ func TestCloneReadsTheURLNeverAsOption(t *testing.T) {
 	parent := t.TempDir()
 	marker := filepath.Join(parent, "uitgevoerd")
 
-	err := NewRunner().Clone(context.Background(), "--upload-pack=touch "+filepath.ToSlash(marker), filepath.Join(parent, "kloon"), nil)
+	err := NewRunner().Clone(context.Background(), "--upload-pack=touch "+filepath.ToSlash(marker), filepath.Join(parent, "kloon"), false, nil)
 	if err == nil {
 		t.Fatal("Clone met een adres als optie: verwachtte een fout")
 	}

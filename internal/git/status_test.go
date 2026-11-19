@@ -47,7 +47,7 @@ func TestParseStatus(t *testing.T) {
 			{Path: "docs/nieuw.md", OrigPath: "docs/oud.md", Staged: ChangeRenamed},
 			{Path: "conflict.txt", Conflict: ConflictBothModified},
 			{Path: "van-ons.txt", Conflict: ConflictAddedByUs},
-			{Path: "vendor/lib", Unstaged: ChangeModified, Submodule: true},
+			{Path: "vendor/lib", Unstaged: ChangeModified, Submodule: true, SubmoduleModified: true},
 			{Path: "notities/één.txt", Unstaged: ChangeUntracked},
 		},
 	}

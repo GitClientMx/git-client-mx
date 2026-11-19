@@ -75,7 +75,8 @@ export class ChangesStore {
   /**
    * Of regels kiezen kan in de getoonde diff. Niet bij een conflict, een binair of te groot
    * bestand, niet bij een gestagede hernoeming (die diff gaat over twee paden), en niet als
-   * witruimte genegeerd wordt (die diff past niet als patch).
+   * witruimte genegeerd wordt (die diff past niet als patch). Een submodule heeft geen regels, en
+   * van een LFS-pointer is maar een deel stagen zinloos.
    */
   readonly linesSelectable = computed(() => {
     const selection = this.selectionState();
@@ -86,7 +87,7 @@ export class ChangesStore {
       return false;
     }
 
-    if (diff.binary || diff.tooLarge || diff.hunks.length === 0 || this.preferences.ignoreWhitespace()) {
+    if (diff.binary || diff.tooLarge || diff.hunks.length === 0 || diff.lfs !== null || this.preferences.ignoreWhitespace()) {
       return false;
     }
 

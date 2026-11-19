@@ -65,6 +65,8 @@ import {
   IdentityScope,
   IdentityService,
   ImagePair,
+  LFSService,
+  LFSStatus,
   LineHistory,
   LineHistoryQuery,
   LineSelection,
@@ -91,6 +93,8 @@ import {
   Stash,
   StashFile,
   StashService,
+  Submodule,
+  SubmoduleService,
   Status,
   SyncProgress,
   SyncService,
@@ -150,6 +154,9 @@ export type {
   Identity,
   IdentityInfo,
   ImagePair,
+  LFSDiff,
+  LFSObject,
+  LFSStatus,
   LineCommit,
   LineHistory,
   LineHistoryQuery,
@@ -181,6 +188,8 @@ export type {
   Stash,
   StashFile,
   Status,
+  Submodule,
+  SubmoduleDiff,
   SyncProgress,
   TagInfo,
   Terminal,
@@ -241,6 +250,7 @@ export {
   ResetMode,
   SmellKind,
   SnapshotReason,
+  SubmoduleState,
   SyncOperation,
   UndoKind,
 } from '@bindings/git-client-mx/internal/services';
@@ -296,12 +306,13 @@ export class Backend {
   }
 
   /**
-   * Kloont `url` naar de nieuwe map `name` in `parent`; geeft het pad van die map. De voortgang komt
-   * via `onSyncProgress`, met operatie clone. Afbreken ruimt op wat de app maakte.
+   * Kloont `url` naar de nieuwe map `name` in `parent`; geeft het pad van die map. Met `submodules`
+   * ook de submodules (--recurse-submodules). De voortgang komt via `onSyncProgress`, met operatie
+   * clone. Afbreken ruimt op wat de app maakte.
    */
-  cloneRepository(url: string, parent: string, name: string): Operation<string> {
+  cloneRepository(url: string, parent: string, name: string, submodules: boolean): Operation<string> {
 
-    return operation(() => CloneService.Clone(url, parent, name));
+    return operation(() => CloneService.Clone(url, parent, name, submodules));
   }
 
   /**
@@ -344,6 +355,27 @@ export class Backend {
   }
 
   /** De status van de werkmap. */
+  /** De submodules van `root` op het eerste niveau, met hun commits en toestand. */
+  submodules(root: string): Promise<Submodule[]> {
+
+    return call(() => SubmoduleService.List(root));
+  }
+
+  /**
+   * Haalt de submodules op `paths` op (allemaal bij een lege lijst), initialiseert ze zo nodig en
+   * zet ze op de vastgelegde commit. De voortgang komt via `onSyncProgress`, met operatie submodules.
+   */
+  updateSubmodules(root: string, paths: string[]): Operation<void> {
+
+    return operation(() => SubmoduleService.Update(root, paths));
+  }
+
+  /** Of `root` Git LFS gebruikt, en of git-lfs geïnstalleerd is. */
+  lfsStatus(root: string): Promise<LFSStatus> {
+
+    return call(() => LFSService.Status(root));
+  }
+
   status(root: string): Promise<Status> {
 
     return call(() => ChangesService.Status(root));

@@ -15,6 +15,7 @@ const RUNNING_TEXT: Record<SyncOperation, string> = {
   [SyncOperation.SyncPush]: 'Pushing…',
   // Een clone loopt in zijn eigen dialoog, nooit in deze balk.
   [SyncOperation.SyncClone]: 'Cloning…',
+  [SyncOperation.SyncSubmodules]: 'Updating submodules…',
 };
 
 /** Zo lang blijft de melding na een geslaagde synchronisatie staan. */
@@ -122,6 +123,6 @@ export function resultText(result: SyncResult): string {
     case PullOutcome.PullFastForward:
       return 'Updated';
     default:
-      return { [SyncOperation.SyncFetch]: 'Fetched', [SyncOperation.SyncPush]: 'Pushed' }[result.operation as string] ?? 'Done';
+      return { [SyncOperation.SyncFetch]: 'Fetched', [SyncOperation.SyncPush]: 'Pushed', [SyncOperation.SyncSubmodules]: 'Submodules updated' }[result.operation as string] ?? 'Done';
   }
 }

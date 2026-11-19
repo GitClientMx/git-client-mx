@@ -9,6 +9,7 @@ import { Icon, IconName } from '../ui/icon';
 import { beforeContextMenus, linesAt, selectedTextAt } from '../ui/selection';
 import { DiffPreferences } from './diff-preferences';
 import { DiffLines, diffLinesBetween } from './diff-rows';
+import { DiffSummary } from './diff-summary';
 import { DiffMode, DiffViewer, HunkAction, LineToggle } from './diff-viewer';
 import { ImageDiff } from './image-diff';
 
@@ -25,7 +26,8 @@ export interface DiffMenuAction {
 /**
  * De diff van één bestand met een kop erboven: het pad (met het oude pad bij een hernoeming),
  * waar de diff over gaat, en de keuze onder elkaar of naast elkaar. Toont ook de gevallen zonder
- * tekst-diff: binair, te groot, alleen hernoemd of alleen een andere modus.
+ * tekst-diff: binair, te groot, alleen hernoemd of alleen een andere modus, een submodule (de
+ * commits ervoor en erna) en een bestand in Git LFS (de grootte in plaats van de pointer).
  *
  * Met `selectable` en `hunkActions` zijn regels en hunks te kiezen (zie DiffViewer); een balk met
  * acties voor de gekozen regels komt via `<ng-content select="[diffToolbar]">` onder de kop, en
@@ -40,7 +42,7 @@ export interface DiffMenuAction {
  */
 @Component({
   selector: 'app-diff-panel',
-  imports: [DiffViewer, ImageDiff, Icon, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemCheckbox, CdkMenuItemRadio],
+  imports: [DiffViewer, DiffSummary, ImageDiff, Icon, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemCheckbox, CdkMenuItemRadio],
   templateUrl: './diff-panel.html',
   styleUrl: './diff-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -86,6 +88,9 @@ export class DiffPanel {
 
     return lines === null || menu === null ? [] : menu(lines);
   });
+
+  /** De tekst van een LFS-pointer tonen in plaats van "LFS object"; weer uit bij een andere diff. */
+  protected readonly pointerText = linkedSignal({ source: this.diff, computation: () => false });
 
   /** Begint met de onthouden keuze; setMode past hem aan en onthoudt de nieuwe. */
   protected readonly mode = linkedSignal<DiffMode>(() => (read(this.storageKey()) === 'split' ? 'split' : 'unified'));

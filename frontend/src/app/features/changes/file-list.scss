@@ -54,6 +54,16 @@
     text-overflow: ellipsis;
   }
 
+  // Een submodule is een map met een eigen repository, geen bestand.
+  &__tag {
+    flex: none;
+    padding: 0 var(--space-1);
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
   &__dir {
     flex: 1;
     min-width: 0;

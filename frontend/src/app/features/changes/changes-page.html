@@ -35,6 +35,12 @@
   </app-error-banner>
   }
 
+  @if (submodules.lfsMissing()) {
+    @defer {
+      <app-lfs-notice />
+    }
+  }
+
   <div class="files__lists">
     @if (store.conflicted().length > 0) {
       <div class="group">
@@ -97,6 +103,29 @@
     @if (store.status() !== null && !hasChanges()) {
       <p class="files__empty">No changes. The working tree matches the last commit.</p>
     }
+
+    <!-- Alleen met submodules; de lijst zelf laadt pas dan (zie features/submodules). -->
+    @if (submodules.list().length > 0) {
+      <div class="group">
+        <div class="group__header">
+          <h2 class="group__title">Submodules <span class="group__count">{{ submodules.list().length }}</span></h2>
+          <div class="group__actions">
+            <button
+              type="button"
+              class="button button--small"
+              title="Initialize every submodule and check out the commits this repository records"
+              [disabled]="!canUpdateSubmodules()"
+              (click)="updateSubmodules([])"
+            >
+              Update all
+            </button>
+          </div>
+        </div>
+        @defer {
+          <app-submodule-list [modules]="submodules.list()" />
+        }
+      </div>
+    }
   </div>
 
   <app-commit-panel />
@@ -119,6 +148,7 @@
     [path]="diffTitle()?.path ?? null"
     [origPath]="diffTitle()?.origPath ?? ''"
     [label]="diffTitle()?.where ?? ''"
+    [notice]="submoduleNotice()"
     [diff]="store.diff()"
     [images]="store.images()"
     [loading]="store.diffLoading()"
@@ -141,6 +171,28 @@
           <app-icon name="blame" [size]="14" />
           Blame
         </button>
+      </span>
+    }
+    @if (selectedSubmodule(); as module) {
+      <span diffActions class="button-row">
+        @if (canUpdateSelected()) {
+          <button
+            type="button"
+            class="button button--small"
+            title="Check out the commit this repository records in the submodule"
+            [disabled]="submodules.busy() || module.unsafeUrl !== ''"
+            (click)="updateSubmodules([module.path])"
+          >
+            <app-icon name="pull" [size]="14" />
+            Update
+          </button>
+        }
+        @if (module.current !== '') {
+          <button type="button" class="button button--small" title="Open the submodule as a repository in its own tab" (click)="submodules.open(module)">
+            <app-icon name="repository" [size]="14" />
+            Open as tab
+          </button>
+        }
       </span>
     }
     @if (lineCount() > 0) {

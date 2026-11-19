@@ -9,6 +9,7 @@ export interface HealthOverrides {
   reservedNames?: Partial<HealthReport['reservedNames']>;
   lineEndings?: Partial<HealthReport['lineEndings']>;
   largeFiles?: Partial<HealthReport['largeFiles']>;
+  lfs?: Partial<HealthReport['lfs']>;
 }
 
 /**
@@ -36,5 +37,6 @@ export function healthReport(overrides: HealthOverrides = {}): HealthReport {
       ...overrides.lineEndings,
     },
     largeFiles: { threshold: 10 * 1024 * 1024, files: [], count: 0, ...overrides.largeFiles },
+    lfs: { used: false, installed: true, version: 'git-lfs/3.7.1', ...overrides.lfs },
   };
 }

@@ -48,6 +48,7 @@ export type ErrorCode =
   | 'already_repository'
   | 'invalid_folder_name'
   | 'health_stale'
+  | 'unsafe_url'
   | 'worktree_locked'
   | 'worktree_dirty'
   | 'worktree_exists'
@@ -125,6 +126,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'already_repository',
   'invalid_folder_name',
   'health_stale',
+  'unsafe_url',
   'worktree_locked',
   'worktree_dirty',
   'worktree_exists',

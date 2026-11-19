@@ -55,6 +55,9 @@ type HealthReport struct {
 	ReservedNames  ReservedNameCheck  `json:"reservedNames"`
 	LineEndings    LineEndingCheck    `json:"lineEndings"`
 	LargeFiles     LargeFileCheck     `json:"largeFiles"`
+	// LFS zegt of de repository Git LFS gebruikt en of git-lfs er is: voor het advies bij grote
+	// bestanden, en de melding als LFS gebruikt wordt zonder git-lfs.
+	LFS LFSStatus `json:"lfs"`
 }
 
 // LongPathCheck zijn de paden die op Windows te lang zijn zonder core.longpaths.
@@ -197,6 +200,10 @@ func (s *HealthService) Check(ctx context.Context, root string) (HealthReport, e
 	}
 	// Alleen voor een gewone .gitattributes (of geen) doet de app een voorstel.
 	usable := err == nil
+	lfs, err := lfsStatus(ctx, runner, root)
+	if err != nil {
+		return HealthReport{}, err
+	}
 
 	paths := make([]string, len(entries))
 	for i, entry := range entries {
@@ -217,6 +224,7 @@ func (s *HealthService) Check(ctx context.Context, root string) (HealthReport, e
 		ReservedNames:  reservedNames(paths),
 		LineEndings:    lineEndings(entries, current, usable),
 		LargeFiles:     largeFiles(entries),
+		LFS:            lfs,
 	}
 	report.LongPaths.Enabled = config.LongPaths
 	report.LineEndings.AutoCRLF = config.AutoCRLF

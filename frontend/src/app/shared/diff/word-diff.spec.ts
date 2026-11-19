@@ -33,6 +33,8 @@ describe('wordDiff', () => {
       tooLarge: false,
       oldMode: '',
       newMode: '',
+      submodule: null,
+      lfs: null,
       hunks: [
         {
           header: '@@ -1,3 +1,3 @@',

@@ -197,7 +197,18 @@ export const REPOSITORY: Repository = { root: 'C:\\projects\\demo', name: 'demo'
 /** Een gewijzigd bestand; `overrides` vult de rest in. */
 export function file(path: string, overrides: Partial<FileStatus> = {}): FileStatus {
 
-  return { path, origPath: '', staged: ChangeKind.ChangeNone, unstaged: ChangeKind.ChangeNone, conflict: ConflictKind.ConflictNone, submodule: false, ...overrides };
+  return {
+    path,
+    origPath: '',
+    staged: ChangeKind.ChangeNone,
+    unstaged: ChangeKind.ChangeNone,
+    conflict: ConflictKind.ConflictNone,
+    submodule: false,
+    submoduleCommit: false,
+    submoduleModified: false,
+    submoduleUntracked: false,
+    ...overrides,
+  };
 }
 
 /** Geen merge, rebase of andere bewerking bezig. */
@@ -430,7 +441,7 @@ export function sshKeys(keys: SSHKey[] = [sshKey()]): SSHKeys {
 }
 
 /** Een diff zonder hunks. */
-export const EMPTY_DIFF: FileDiff = { oldPath: '', newPath: '', binary: false, tooLarge: false, oldMode: '', newMode: '', hunks: [] };
+export const EMPTY_DIFF: FileDiff = { oldPath: '', newPath: '', binary: false, tooLarge: false, oldMode: '', newMode: '', hunks: [], submodule: null, lfs: null };
 
 /** Een worktree; standaard de hoofdwerkmap van REPOSITORY, die in de tab open is. */
 export function worktree(overrides: Partial<WorktreeInfo> = {}): WorktreeInfo {
@@ -746,6 +757,9 @@ export function createFakeBackend(): FakeBackend {
     cloneRepository: vi.fn<Backend['cloneRepository']>((_url, parent, name) => operation(`${parent}\\${name}`)),
     initRepository: vi.fn<Backend['initRepository']>((parent, name) => Promise.resolve(`${parent}\\${name}`)),
     defaultBranch: vi.fn<Backend['defaultBranch']>().mockResolvedValue('main'),
+    submodules: vi.fn<Backend['submodules']>().mockResolvedValue([]),
+    updateSubmodules: vi.fn<Backend['updateSubmodules']>(() => operation(undefined)),
+    lfsStatus: vi.fn<Backend['lfsStatus']>().mockResolvedValue({ used: false, installed: true, version: 'git-lfs/3.7.1' }),
     status: vi.fn<Backend['status']>().mockResolvedValue(status([])),
     stage: vi.fn<Backend['stage']>().mockResolvedValue(undefined),
     unstage: vi.fn<Backend['unstage']>().mockResolvedValue(undefined),

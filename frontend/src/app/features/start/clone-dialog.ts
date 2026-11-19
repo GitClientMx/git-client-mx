@@ -16,10 +16,11 @@ export interface CloneContext {
 
 /**
  * Een repository klonen: een adres van elke forge (HTTPS, `ssh://`, `git@host:pad` of een lokaal pad),
- * de map waarin hij komt en de naam van de nieuwe map, standaard afgeleid uit het adres zoals git dat
- * doet. Tijdens de clone toont de dialoog de voortgang van git en kan hij afgebroken worden; de app
- * ruimt dan op wat hij maakte. Aanmelden gaat via de credential helper of de askpass-dialoog, zoals
- * bij fetch. Klaar: de dialoog sluit met het pad van de nieuwe werkmap.
+ * de map waarin hij komt, de naam van de nieuwe map (standaard afgeleid uit het adres zoals git dat
+ * doet) en of de submodules meekomen. Tijdens de clone toont de dialoog de voortgang van git en kan
+ * hij afgebroken worden; de app ruimt dan op wat hij maakte. Aanmelden gaat via de credential
+ * helper of de askpass-dialoog, zoals bij fetch. Klaar: de dialoog sluit met het pad van de nieuwe
+ * werkmap.
  */
 @Component({
   selector: 'app-clone-dialog',
@@ -77,6 +78,11 @@ export interface CloneContext {
       @if (nameError(); as error) {
         <p class="dialog__hint dialog__error">{{ error }}</p>
       }
+
+      <label class="dialog__option">
+        <input type="checkbox" [checked]="submodules()" [disabled]="running()" (change)="submodules.set($any($event.target).checked)" />
+        Include submodules
+      </label>
 
       @if (target(); as path) {
         <p class="dialog__hint">Clones into <span class="mono selectable">{{ path }}</span>. If the host asks you to sign in, git asks you here.</p>
@@ -181,6 +187,8 @@ export class CloneDialog {
   /** De naam die de gebruiker zelf typte; zolang die er niet is, volgt de naam het adres. */
   protected readonly customName = signal<string | null>(null);
   protected readonly name = computed(() => this.customName() ?? repositoryNameFromUrl(this.url()));
+  /** Ook de submodules ophalen (--recurse-submodules); zonder blijven hun mappen leeg tot Initialize. */
+  protected readonly submodules = signal(true);
 
   protected readonly running = signal(false);
   protected readonly progress = signal<SyncProgress | null>(null);
@@ -274,7 +282,7 @@ export class CloneDialog {
   private async clone(): Promise<void> {
 
     const parent = this.parent().trim();
-    const running = this.backend.cloneRepository(this.url().trim(), parent, this.name());
+    const running = this.backend.cloneRepository(this.url().trim(), parent, this.name(), this.submodules());
 
     this.current = running;
     this.running.set(true);
