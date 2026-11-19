@@ -35,6 +35,9 @@ type data struct {
 	// TestCommands is per repository (het pad van de hoofdwerkmap, zie repositoryKey) het
 	// testcommando van de merge-wachtrij.
 	TestCommands map[string]string `json:"testCommands,omitempty"`
+	// AutoFeedback is per repository (zie repositoryKey) hoe vaak de merge-wachtrij een agent zijn
+	// fout vanzelf doorgeeft; ontbreekt de repository, dan is het uit.
+	AutoFeedback map[string]int `json:"autoFeedback,omitempty"`
 	// AgentBoundaries zijn per repository (zie repositoryKey) de grenzen voor agents.
 	AgentBoundaries map[string][]AgentBoundary `json:"agentBoundaries,omitempty"`
 	// Forges is per host (met poort als die niet de standaard is) de forge die de app herkende,
@@ -158,6 +161,42 @@ func (s *Store) SetTestCommand(repository, command string) error {
 			d.TestCommands = map[string]string{}
 		}
 		d.TestCommands[key] = command
+	}
+
+	return s.save(d)
+}
+
+// AutoFeedbackAttempts is hoe vaak de merge-wachtrij de agent van de repository met hoofdwerkmap
+// repository zijn fout vanzelf doorgeeft (roadmap 22); 0 is uit.
+func (s *Store) AutoFeedbackAttempts(repository string) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return 0, err
+	}
+
+	return d.AutoFeedback[repositoryKey(repository)], nil
+}
+
+// SetAutoFeedbackAttempts bewaart hoe vaak de wachtrij een fout vanzelf doorgeeft; 0 zet het uit.
+func (s *Store) SetAutoFeedbackAttempts(repository string, attempts int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	key := repositoryKey(repository)
+	if attempts <= 0 {
+		delete(d.AutoFeedback, key)
+	} else {
+		if d.AutoFeedback == nil {
+			d.AutoFeedback = map[string]int{}
+		}
+		d.AutoFeedback[key] = attempts
 	}
 
 	return s.save(d)

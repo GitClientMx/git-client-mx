@@ -33,6 +33,8 @@ export class MergeQueueStore {
   readonly items = computed(() => this.listState()?.items ?? []);
   /** Het testcommando van deze repository; leeg betekent geen tests. */
   readonly testCommand = computed(() => this.listState()?.testCommand ?? '');
+  /** Hoe vaak de wachtrij een fout hoogstens vanzelf aan de agent doorgeeft; 0 is uit. */
+  readonly autoFeedback = computed(() => this.listState()?.autoFeedback ?? 0);
   /** De branch waarin gemerged wordt. */
   readonly base = computed(() => this.listState()?.base ?? '');
   /** Waarom de rij niet te laden was. */
@@ -191,6 +193,12 @@ export class MergeQueueStore {
   setTestCommand(command: string): Promise<boolean> {
 
     return this.act((root) => this.backend.setTestCommand(root, command.trim()));
+  }
+
+  /** Bewaart hoe vaak de wachtrij een fout vanzelf doorgeeft (0 is uit); de teller van wat al loopt blijft staan. */
+  setAutoFeedback(attempts: number): Promise<boolean> {
+
+    return this.act((root) => this.backend.setAutoFeedback(root, attempts));
   }
 
   /** Een voorstel uit de projectbestanden, voor als er nog geen testcommando is; null als dat niet lukte. */

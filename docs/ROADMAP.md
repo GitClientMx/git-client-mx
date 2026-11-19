@@ -335,13 +335,19 @@ Klaar (18 nov. 2026):
   agent voor zijn eigen worktree, of zegt dat zijn branch wacht, getest wordt of geslaagd is. De
   `instructions` vragen agents er na `report_status done` later naar te kijken.
 
-Nog open: een instelling per repository om de opdracht vanzelf te sturen, met een maximum aantal
-pogingen (standaard 2), zodat een agent niet eindeloos rondjes draait. Dat is meer dan een
-schakelaar: een instelling in `settings` (waar nu drie andere punten aan werken), een teller per
-item, en alleen sturen als de agent sinds de vorige keer weer done meldde. Alleen voor tests en
-conflicten; een review is niet stabiel genoeg om vanzelf op te sturen. Preciezer weten of Claude
-Code aan zijn prompt staat, kan met hooks die de app meegeeft bij *Start in app* (`Stop`,
-`Notification`); de echo is nu het vangnet.
+Vanzelf sturen (19 nov. 2026): een instelling per repository, **Auto-send** in de werkbalk van
+Worktrees (`settings.AutoFeedbackAttempts`, 0 is uit, het veld stelt 2 voor, hoogstens 10). Faalt de
+proef-merge op een test of een conflict, dan doet `MergeQueue.work` wat Send to agent doet
+(`queue_autofeedback.go`, in een eigen goroutine, want de terminal kan seconden duren). Per item
+staat er een teller (`QueueItem.autoSent`) en een vlag `fresh`: er gaat alleen een opdracht als de
+agent sinds de vorige keer weer done meldde of de gebruiker hem opnieuw in de rij zette
+(`Enqueue`); een herstart door een verschoven basis telt niet. Een poging die niet aankwam
+(geen terminal, of Claude Code vroeg iets) telt niet. **Retry** zet de teller op 0. De opdracht
+bevat alleen de test en het conflict, nooit de smells of de review (`autoFeedbackPrompt`).
+
+Nog open: preciezer weten of Claude Code aan zijn prompt staat, kan met hooks die de app meegeeft
+bij *Start in app* (`Stop`, `Notification`); de echo is nu het vangnet. Een agent die buiten de app
+draait, krijgt niets vanzelf (alleen `get_queue_feedback`).
 
 ### 23. Best-of-N: één taak, meerdere agents
 

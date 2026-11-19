@@ -1056,6 +1056,12 @@ export class Backend {
     return call(() => MergeQueueService.SetTestCommand(root, command));
   }
 
+  /** Hoe vaak de wachtrij een fout hoogstens vanzelf aan de agent doorgeeft; 0 is uit. */
+  setAutoFeedback(root: string, attempts: number): Promise<void> {
+
+    return call(() => MergeQueueService.SetAutoFeedback(root, attempts));
+  }
+
   /** Een testcommando afgeleid uit composer.json, package.json en go.mod; alleen een voorstel. */
   suggestTestCommand(root: string): Promise<TestSuggestion> {
 

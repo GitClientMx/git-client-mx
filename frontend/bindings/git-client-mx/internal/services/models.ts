@@ -3714,6 +3714,12 @@ export class MergeQueueList {
      * TestCommand draait op elke proef-merge; leeg betekent geen tests.
      */
     "testCommand": string;
+
+    /**
+     * AutoFeedback is hoe vaak de wachtrij een fout hoogstens vanzelf aan de agent doorgeeft; 0 is
+     * uit.
+     */
+    "autoFeedback": number;
     "items": QueueItem[];
 
     /** Creates a new MergeQueueList instance. */
@@ -3723,6 +3729,9 @@ export class MergeQueueList {
         }
         if (!("testCommand" in $$source)) {
             this["testCommand"] = "";
+        }
+        if (!("autoFeedback" in $$source)) {
+            this["autoFeedback"] = 0;
         }
         if (!("items" in $$source)) {
             this["items"] = [];
@@ -3735,10 +3744,10 @@ export class MergeQueueList {
      * Creates a new MergeQueueList instance from a string or object.
      */
     static createFrom($$source: any = {}): MergeQueueList {
-        const $$createField2_0 = $$createType72;
+        const $$createField3_0 = $$createType72;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("items" in $$parsedSource) {
-            $$parsedSource["items"] = $$createField2_0($$parsedSource["items"]);
+            $$parsedSource["items"] = $$createField3_0($$parsedSource["items"]);
         }
         return new MergeQueueList($$parsedSource as Partial<MergeQueueList>);
     }
@@ -4054,6 +4063,12 @@ export class QueueItem {
      */
     "feedback": string;
 
+    /**
+     * AutoSent telt hoe vaak de wachtrij de opdracht vanzelf aan de agent gaf (zie
+     * queue_autofeedback.go), sinds hij in de rij kwam of de gebruiker Retry koos.
+     */
+    "autoSent": number;
+
     /** Creates a new QueueItem instance. */
     constructor($$source: Partial<QueueItem> = {}) {
         if (!("path" in $$source)) {
@@ -4103,6 +4118,9 @@ export class QueueItem {
         }
         if (!("feedback" in $$source)) {
             this["feedback"] = "";
+        }
+        if (!("autoSent" in $$source)) {
+            this["autoSent"] = 0;
         }
 
         Object.assign(this, $$source);

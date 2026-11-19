@@ -19,6 +19,7 @@ import (
 type fakeTestCommands struct {
 	mu       sync.Mutex
 	commands map[string]string
+	attempts map[string]int
 }
 
 func (f *fakeTestCommands) TestCommand(repository string) (string, error) {
@@ -36,6 +37,25 @@ func (f *fakeTestCommands) SetTestCommand(repository, command string) error {
 		f.commands = map[string]string{}
 	}
 	f.commands[pathKey(repository)] = command
+
+	return nil
+}
+
+func (f *fakeTestCommands) AutoFeedbackAttempts(repository string) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.attempts[pathKey(repository)], nil
+}
+
+func (f *fakeTestCommands) SetAutoFeedbackAttempts(repository string, attempts int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.attempts == nil {
+		f.attempts = map[string]int{}
+	}
+	f.attempts[pathKey(repository)] = attempts
 
 	return nil
 }

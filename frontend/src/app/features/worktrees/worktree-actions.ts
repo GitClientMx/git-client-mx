@@ -18,6 +18,10 @@ import { confirmRemove } from './remove-worktree-dialog';
 import { smellsText } from './merge-queue-text';
 import { listText, plural } from '../../shared/format';
 
+/** Het aantal pogingen dat het veld voorstelt, en het hoogste dat Go toelaat (`MaxAutoFeedback`). */
+const DEFAULT_AUTO_FEEDBACK = 2;
+const MAX_AUTO_FEEDBACK = 10;
+
 /**
  * Wat er met een worktree kan in de cockpit, met de vragen eromheen: mergen in de basis (altijd
  * met een merge-commit), weghalen, als tab openen, Claude Code erin starten (in een terminal of
@@ -224,6 +228,38 @@ export class WorktreeActions {
     if (result !== null) {
       await this.queue.setTestCommand(result.value);
     }
+  }
+
+  /**
+   * Vraagt hoe vaak de wachtrij een fout (een falende test of een conflict) vanzelf aan de agent
+   * doorgeeft, voordat de gebruiker het zelf overneemt. 0 zet het uit.
+   */
+  async editAutoFeedback(): Promise<void> {
+
+    const current = this.queue.autoFeedback();
+    const result = await prompt(this.dialog, {
+      title: 'Send errors to the agent automatically',
+      label: 'Attempts per branch (0 is off)',
+      value: String(current === 0 ? DEFAULT_AUTO_FEEDBACK : current),
+      confirm: 'Save',
+      hint: 'When the tests fail or the branch conflicts, the queue sends the agent what it found, in its terminal in this app, '
+        + 'and tests again when the agent reports done. After this many attempts it stops and leaves it to you. '
+        + 'Only for tests and conflicts, not for review findings or lowered checks. 0 turns it off.',
+    });
+
+    if (result === null) {
+      return;
+    }
+
+    const attempts = Number(result.value.trim());
+
+    if (!Number.isInteger(attempts) || attempts < 0 || attempts > MAX_AUTO_FEEDBACK) {
+      this.store.announce(`Enter a whole number from 0 to ${MAX_AUTO_FEEDBACK}.`);
+
+      return;
+    }
+
+    await this.queue.setAutoFeedback(attempts);
   }
 
   /**

@@ -113,6 +113,7 @@ export function queueItem(name: string, overrides: Partial<QueueItem> = {}): Que
     queuedAt: new Date('2026-11-18T09:00:00Z'),
     rounds: 1,
     feedback: '',
+    autoSent: 0,
     ...overrides,
   };
 }
@@ -150,9 +151,9 @@ export function mergeDossier(name: string, overrides: Partial<MergeDossier> = {}
 }
 
 /** De merge-wachtrij met deze items, op main. */
-export function mergeQueueList(items: QueueItem[] = [], testCommand = ''): MergeQueueList {
+export function mergeQueueList(items: QueueItem[] = [], testCommand = '', autoFeedback = 0): MergeQueueList {
 
-  return { base: 'main', testCommand, items };
+  return { base: 'main', testCommand, autoFeedback, items };
 }
 
 /** Een terminal in de app met een lopende Claude Code. */
@@ -586,6 +587,7 @@ export function createFakeBackend(): FakeBackend {
     suggestMergeMessage: vi.fn<Backend['suggestMergeMessage']>().mockResolvedValue("Merge branch 'agent/one': rate limiting for the login\n\nSuggested by Claude."),
     sendQueueFeedback: vi.fn<Backend['sendQueueFeedback']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
     setTestCommand: vi.fn<Backend['setTestCommand']>().mockResolvedValue(undefined),
+    setAutoFeedback: vi.fn<Backend['setAutoFeedback']>().mockResolvedValue(undefined),
     suggestTestCommand: vi.fn<Backend['suggestTestCommand']>().mockResolvedValue({ command: '', from: [] }),
     agentBoundaries: vi.fn<Backend['agentBoundaries']>().mockResolvedValue([]),
     saveAgentBoundaries: vi.fn<Backend['saveAgentBoundaries']>((_root, boundaries) => Promise.resolve(boundaries)),

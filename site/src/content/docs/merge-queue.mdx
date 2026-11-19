@@ -50,6 +50,17 @@ their turn.
 If it failed, press **Send to agent**. The failure goes to the agent in its terminal in the app, or is
 copied to the clipboard for its own session, so it can fix its mistake.
 
+#### Sending automatically
+
+Tired of pressing that button? Choose **Auto-send** in the toolbar of the Worktrees page and set a number of
+attempts (the field suggests 2; **0** turns it off). When the tests fail or the branch conflicts, the queue
+then does what **Send to agent** does, by itself, as long as the agent runs in a terminal in the app. It sends
+only once per time the agent reports *done*, and stops after the number of attempts you chose, so an agent
+cannot go round in circles. The card shows how many times it sent. **Retry** starts the count again.
+
+It is only for tests and conflicts. A review finding or an agent smell is a judgement call, so those stay
+with you. The setting is per repository and is stored in the app, not in the repository.
+
 ### Agent smells
 
 Some changes often mean a test was made green by *lowering the bar* rather than by fixing the code. The

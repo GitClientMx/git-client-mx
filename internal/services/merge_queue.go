@@ -71,6 +71,9 @@ type QueueItem struct {
 	// Feedback is de opdracht voor de agent om te herstellen wat de wachtrij vond (zie
 	// queue_feedback.go); leeg als er niets te herstellen is. List vult hem.
 	Feedback string `json:"feedback"`
+	// AutoSent telt hoe vaak de wachtrij de opdracht vanzelf aan de agent gaf (zie
+	// queue_autofeedback.go), sinds hij in de rij kwam of de gebruiker Retry koos.
+	AutoSent int `json:"autoSent"`
 }
 
 // QueueTest is de uitslag van het testcommando op de proef-merge.
@@ -104,8 +107,11 @@ type MergeQueueList struct {
 	// Base is de branch waarin gemerged wordt: die van de tab.
 	Base string `json:"base"`
 	// TestCommand draait op elke proef-merge; leeg betekent geen tests.
-	TestCommand string      `json:"testCommand"`
-	Items       []QueueItem `json:"items"`
+	TestCommand string `json:"testCommand"`
+	// AutoFeedback is hoe vaak de wachtrij een fout hoogstens vanzelf aan de agent doorgeeft; 0 is
+	// uit.
+	AutoFeedback int         `json:"autoFeedback"`
+	Items        []QueueItem `json:"items"`
 }
 
 // TestCommands bewaart per repository het testcommando; in de desktop-app de instellingen.
@@ -171,6 +177,10 @@ type queueEntry struct {
 	cancel     context.CancelFunc
 	// message is het merge-commitbericht dat de gebruiker koos; leeg laat de app het voorstellen.
 	message string
+	// sent telt de opdrachten die de wachtrij vanzelf gaf; fresh is waar zolang de agent sinds de
+	// laatste daarvan weer done meldde (of de gebruiker hem opnieuw in de rij zette).
+	sent  int
+	fresh bool
 }
 
 // NewMergeQueue maakt een MergeQueue. run is nil voor de standaardshell zonder Job object; review
@@ -230,7 +240,7 @@ func (q *MergeQueue) List(ctx context.Context, root string) (MergeQueueList, err
 		kept = append(kept, entry)
 	}
 	rq.items = kept
-	list := MergeQueueList{Base: head.Branch, TestCommand: command, Items: snapshot(rq.items)}
+	list := MergeQueueList{Base: head.Branch, TestCommand: command, AutoFeedback: q.autoAttempts(rq.main), Items: snapshot(rq.items)}
 	q.mu.Unlock()
 
 	for i := range list.Items {
@@ -278,8 +288,9 @@ func (q *MergeQueue) Enqueue(ctx context.Context, root, path string) error {
 	q.mu.Lock()
 	if entry := rq.find(wt.Path); entry != nil {
 		entry.restart()
+		entry.fresh = true
 	} else {
-		rq.items = append(rq.items, &queueEntry{item: QueueItem{
+		rq.items = append(rq.items, &queueEntry{fresh: true, item: QueueItem{
 			Path:      wt.Path,
 			Name:      filepath.Base(wt.Path),
 			Branch:    wt.Branch,
@@ -330,6 +341,8 @@ func (q *MergeQueue) Retry(ctx context.Context, root, path string) error {
 	entry := rq.find(path)
 	if entry != nil {
 		entry.restart()
+		// De gebruiker greep in: de teller van de automatische opdrachten begint opnieuw.
+		entry.sent = 0
 	}
 	q.mu.Unlock()
 
@@ -563,14 +576,23 @@ func (q *MergeQueue) work(rq *repoQueue) {
 		result := q.prepare(ctx, rq.main, root, item)
 		cancel()
 
+		attempts := q.autoAttempts(rq.main)
+
 		q.mu.Lock()
+		auto := false
 		if entry.generation == generation && slices.Contains(rq.items, entry) {
 			result.QueuedAt = entry.item.QueuedAt
 			entry.item = result
 			entry.cancel = nil
+			auto = q.autoFeedbackDue(entry, attempts)
 		}
 		q.mu.Unlock()
 		q.notifier.Emit(EventMergeQueue, rq.main)
+
+		if auto {
+			// De terminal kan seconden duren; de wachtrij gaat intussen door met het volgende item.
+			go q.sendAuto(rq, entry, generation)
+		}
 	}
 }
 
@@ -834,7 +856,9 @@ func (e *queueEntry) stop() {
 func snapshot(entries []*queueEntry) []QueueItem {
 	items := make([]QueueItem, 0, len(entries))
 	for _, entry := range entries {
-		items = append(items, entry.item)
+		item := entry.item
+		item.AutoSent = entry.sent
+		items = append(items, item)
 	}
 
 	return items

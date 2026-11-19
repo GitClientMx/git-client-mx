@@ -87,6 +87,15 @@
           <p class="card__line card__line--danger selectable">{{ item.error }}</p>
         }
 
+        @if (item.autoSent > 0) {
+          <p class="card__line">
+            Sent to the agent automatically: {{ item.autoSent }} of {{ queue.autoFeedback() }}
+            @if (item.autoSent >= queue.autoFeedback()) {
+              Â· that was the last time, the rest is up to you
+            }
+          </p>
+        }
+
         <div class="card__actions">
           @if (item.state === states.QueueReady) {
             <button type="button" class="button button--small button--primary" [disabled]="queue.busy()" (click)="actions.land(item)">

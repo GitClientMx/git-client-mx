@@ -23,6 +23,20 @@
       No test command
     }
   </button>
+  <button
+    type="button"
+    class="button button--small"
+    [disabled]="queue.busy()"
+    title="Let the merge queue send a failing test or a conflict to the agent by itself, a limited number of times"
+    (click)="actions.editAutoFeedback()"
+  >
+    <app-icon name="send" [size]="14" />
+    @if (queue.autoFeedback() > 0) {
+      Auto-send: {{ queue.autoFeedback() }}Ã—
+    } @else {
+      Auto-send: off
+    }
+  </button>
   <button type="button" class="button button--small" [disabled]="boundaries.busy() || !store.loaded()" [title]="boundariesTitle()" (click)="editBoundaries()">
     <app-icon name="shield" [size]="14" />
     {{ boundariesLabel() }}

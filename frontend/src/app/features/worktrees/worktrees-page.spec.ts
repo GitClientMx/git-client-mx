@@ -511,6 +511,60 @@ describe('WorktreesPage', () => {
     await vi.waitFor(() => expect(backend.setTestCommand).toHaveBeenLastCalledWith(REPOSITORY.root, ''));
   });
 
+  it('laat de wachtrij een fout vanzelf aan de agent doorgeven, een beperkt aantal keren', async () => {
+    const root = await render();
+
+    button(root, 'Auto-send: off')?.click();
+
+    // Het veld stelt twee pogingen voor.
+    const input = await vi.waitFor(() => {
+      const element = document.querySelector<HTMLInputElement>('#prompt-input');
+
+      expect(element).not.toBeNull();
+
+      return element as HTMLInputElement;
+    });
+
+    expect(input.value).toBe('2');
+
+    // Geen getal: niets bewaard.
+    input.value = 'often';
+    input.dispatchEvent(new Event('input'));
+    button(document.querySelector('.prompt') as HTMLElement, 'Save')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.prompt')).toBeNull());
+    expect(backend.setAutoFeedback).not.toHaveBeenCalled();
+
+    button(root, 'Auto-send: off')?.click();
+
+    const again = await vi.waitFor(() => {
+      const element = document.querySelector<HTMLInputElement>('#prompt-input');
+
+      expect(element).not.toBeNull();
+
+      return element as HTMLInputElement;
+    });
+
+    again.value = ' 3 ';
+    again.dispatchEvent(new Event('input'));
+    button(document.querySelector('.prompt') as HTMLElement, 'Save')?.click();
+    await vi.waitFor(() => expect(backend.setAutoFeedback).toHaveBeenCalledWith(REPOSITORY.root, 3));
+  });
+
+  it('toont op de kaart hoe vaak de wachtrij de opdracht vanzelf gaf', async () => {
+    const one = agentWorktree('one');
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
+    backend.mergeQueue.mockResolvedValue(
+      mergeQueueList([queueItem('one', { state: QueueState.QueueFailed, autoSent: 2 })], 'task test', 2),
+    );
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('.card')?.textContent).toContain('Sent to the agent automatically: 2 of 2'));
+    expect(root.querySelector('.card')?.textContent).toContain('the rest is up to you');
+    expect(button(root, 'Auto-send: 2Ã—')).toBeDefined();
+  });
+
   it('stelt een testcommando voor uit de projectbestanden, maar alleen als er nog geen is', async () => {
     backend.suggestTestCommand.mockResolvedValue({ command: 'composer install && composer test', from: ['composer.json', 'package.json'] });
 

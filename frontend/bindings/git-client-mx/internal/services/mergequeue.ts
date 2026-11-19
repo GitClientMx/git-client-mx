@@ -21,6 +21,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * AutoFeedback is het maximum aantal keren dat de wachtrij de agent van de repository in root een
+ * fout vanzelf doorgeeft; 0 is uit.
+ */
+export function AutoFeedback(root: string): $CancellablePromise<number> {
+    return $Call.ByID(1717565121, root);
+}
+
+/**
  * Enqueue zet de worktree op path achteraan in de wachtrij. Hij moet een branch hebben met eigen
  * commits die nog niet in de basis zitten. Staat hij er al, dan begint hij opnieuw.
  */
@@ -72,6 +80,14 @@ export function SendFeedback(root: string, path: string): $CancellablePromise<$m
     return $Call.ByID(217338920, root, path).then(($result: any) => {
         return $$createType1($result);
     });
+}
+
+/**
+ * SetAutoFeedback bewaart het maximum aantal keren (0 tot MaxAutoFeedback; 0 zet het uit). Een
+ * teller die al loopt, blijft staan: de grens geldt direct.
+ */
+export function SetAutoFeedback(root: string, attempts: number): $CancellablePromise<void> {
+    return $Call.ByID(3513214107, root, attempts);
 }
 
 /**
