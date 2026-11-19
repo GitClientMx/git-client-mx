@@ -1,6 +1,7 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import starlightImageZoom from 'starlight-image-zoom';
 import starlightLinksValidator from 'starlight-links-validator';
 
 // Codeberg Pages serveert een repository onder https://<gebruiker>.codeberg.page/<repository>/.
@@ -14,6 +15,7 @@ export default defineConfig({
       description: 'The user guide of Git Client MX: what every feature does, and why you would want it.',
       logo: { src: './src/assets/logo.svg' },
       favicon: '/favicon.svg',
+      customCss: ['./src/styles/custom.css'],
       social: [
         { icon: 'codeberg', label: 'Codeberg', href: 'https://codeberg.org/MartijnSchimmel/git-client-mx' },
       ],
@@ -21,7 +23,8 @@ export default defineConfig({
         baseUrl: 'https://codeberg.org/MartijnSchimmel/git-client-mx/_edit/main/site/',
       },
       // Een dode link laat de build falen. Relatieve links zijn hier de bedoeling: zie de opmerking bovenaan.
-      plugins: [starlightLinksValidator({ errorOnRelativeLinks: false })],
+      // Een screenshot is verkleind tot de breedte van de pagina; met een klik wordt hij groot.
+      plugins: [starlightImageZoom(), starlightLinksValidator({ errorOnRelativeLinks: false })],
       sidebar: [
         {
           label: 'Find out what happened',

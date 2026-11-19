@@ -10,9 +10,11 @@ problem you don't know about? The answer is almost always in the commit that wro
 
 ## Blame: the last change to each line
 
-Open a file's blame from its context menu. Every line gets a label: the commit that last changed
-it, the author and the date. Click a label to read that commit in full, including its message,
+Open it with the **Blame** button above a file's diff, or right-click a file. Every line gets a
+label: the commit that last changed it, the author and the date. Click a label to read that commit in full, including its message,
 which is often where the *why* is.
+
+![The blame view of a file: next to each line the commit, the author and the date of its last change](../../assets/screenshots/blame.png)
 
 The name is unfortunate: it isn't about blaming anyone. It answers *"where did this line come
 from?"*.
@@ -34,6 +36,8 @@ Blame shows only the latest change. To see how a piece of code evolved, select s
 each with its diff. It follows the lines when they move, so it keeps working after a refactor.
 
 This is the best way to answer "has this function always been like this?".
+
+![Lines 38 to 40 selected in the blame view, with their history in a panel on the right: the commit that changed the line and the one that first wrote it](../../assets/screenshots/line-history.png)
 
 ## Why this commit
 

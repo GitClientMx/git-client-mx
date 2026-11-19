@@ -23,7 +23,9 @@ For each commit after the starting point you choose:
 |---|---|
 | **Pick** | Keep the commit as it is |
 | **Reword** | Keep the changes, write a new message |
-| **Squash** | Merge the commit into the one above it, and combine the messages |
+| **Squash into above** | Merge the commit into the one above it, and combine the messages |
+| **Fixup into above** | The same, but throw this commit's message away |
+| **Edit (stop here)** | Pause the rebase at this commit, so you can change it before it continues |
 | **Drop** | Remove the commit and its changes |
 
 You can also change the order by dragging the commits up or down.
@@ -36,12 +38,18 @@ You can also change the order by dragging the commits up or down.
 
 ## How to use it
 
-1. Open **History**, right-click the commit **below** the ones you want to change, and choose
-   **Interactive rebase from here…**. That commit stays as it is; everything after it is up for
-   editing.
+1. Open **History**, right-click the **oldest** commit you want to change, and choose
+   **Interactive rebase from here…**. That commit and every commit after it are listed, oldest
+   first.
 2. Drag commits into the order you want and set an action on each. The list is oldest first. Commits
    that will be squashed are shown joined to the one they merge into, and dropped commits are struck
    through.
+
+   ![The interactive rebase dialog: three commits, the second set to Squash into above with a field for the combined message, and a summary of what will happen](../../assets/screenshots/rebase-editor.png)
+
+   Under the list, the app tells you what will happen, for example that *main will have 2 commits
+   here instead of 3*. A commit that is already on the remote is marked **pushed**, and you get a
+   warning about the force-push that rewriting it needs.
 3. Confirm. The app does the rebase.
 4. If git stops because of a conflict, the bar at the top takes over and you resolve it in the
    merge editor. Afterwards, **Undo** puts the branch back exactly as it was.

@@ -4,6 +4,11 @@
 // weergaven in Edge of Chromium. Niets van de ontwikkelaar doet mee.
 //
 // Eerst `npm run e2e:build`, dan `npm run screenshots`.
+//
+// `npm run screenshots:guide` maakt in plaats daarvan de screenshots voor de handleiding
+// (site/src/assets/screenshots): dezelfde demo-repository, plus een repository midden in een bisect
+// en een repository met commits die op geen branch meer staan. De README-screenshots blijven dan
+// zoals ze zijn, want een nieuwe run geeft andere datums en dus een ander bestand.
 
 /* eslint-disable max-len -- de demo-inhoud bestaat uit regels code in strings */
 import { execFileSync, spawn } from 'node:child_process';
@@ -17,11 +22,15 @@ import { serverBinary } from '../e2e/server-binary.mjs';
 
 // Een korte, neutrale map: het pad staat in de statusbalk en in de cockpit in beeld.
 const root = process.env.GCMX_SCREENSHOT_ROOT ?? (process.platform === 'win32' ? 'C:\\demo' : join(tmpdir(), 'demo'));
-const output = resolve(import.meta.dirname, '..', '..', 'docs', 'screenshots');
+const guide = process.argv[2] === 'guide';
+const repositoryRoot = resolve(import.meta.dirname, '..', '..');
+const output = guide ? join(repositoryRoot, 'site', 'src', 'assets', 'screenshots') : join(repositoryRoot, 'docs', 'screenshots');
 const port = Number(process.env.GCMX_SCREENSHOT_PORT ?? 9878);
 const demo = join(root, 'tidewatch');
 const conflict = join(root, 'conflict', 'tidewatch');
 const origin = join(root, 'origin.git');
+const bisecting = join(root, 'bisect', 'tidewatch');
+const lost = join(root, 'lost', 'tidewatch');
 
 if (!existsSync(serverBinary)) {
   console.error(`${serverBinary} bestaat niet; bouw de server eerst met \`npm run e2e:build\`.`);
@@ -362,13 +371,38 @@ function buildConflict() {
   }
 }
 
+/** Een kopie die midden in een bisect staat: een goede en een foute kant, en één antwoord gegeven. */
+function buildBisect() {
+
+  mkdirSync(dirname(bisecting), { recursive: true });
+  git(dirname(bisecting), ['clone', '--quiet', origin, 'tidewatch']);
+  git(bisecting, ['bisect', 'start', 'main', 'v0.1.0']);
+  git(bisecting, ['bisect', 'good']);
+}
+
+/** Een kopie met twee commits die op geen branch meer staan, en ongecommit werk voor een snapshot. */
+function buildLost() {
+
+  mkdirSync(dirname(lost), { recursive: true });
+  git(dirname(lost), ['clone', '--quiet', origin, 'tidewatch']);
+  commit(lost, 'Add favourite stations to the API', { 'src/favourites.ts': 'export const favourites = new Set<string>();\n' }, { who: 'sam', daysAgo: 0, hour: 9 });
+  commit(lost, 'Remember the favourites between restarts', { 'src/favourites.ts': 'import { readFileSync } from \'node:fs\';\n\nexport const favourites = new Set<string>(JSON.parse(readFileSync(\'favourites.json\', \'utf8\')));\n' }, { who: 'sam', daysAgo: 0, hour: 10 });
+  git(lost, ['reset', '--quiet', '--hard', 'origin/main']);
+  write(lost, { 'README.md': readme('\nWork in progress: the station favourites.\n'), 'src/notes.ts': '// TODO: persist the favourites\n' });
+}
+
 buildHistory();
 buildAgents();
 mkdirSync(origin, { recursive: true });
 git(origin, ['init', '--quiet', '--bare']);
 buildWork();
 
-buildConflict();
+if (guide) {
+  buildBisect();
+  buildLost();
+} else {
+  buildConflict();
+}
 
 const env = { ...baseEnv, GIT_CLIENT_MX_SETTINGS: join(root, 'settings.json'), WAILS_SERVER_PORT: String(port) };
 
@@ -412,10 +446,89 @@ async function shot(page, name) {
 
   await page.waitForTimeout(700);
   await page.screenshot({ path: join(output, `${name}.png`) });
-  console.log(`docs/screenshots/${name}.png`);
+  console.log(`${guide ? 'site/src/assets/screenshots' : 'docs/screenshots'}/${name}.png`);
 }
 
-try {
+/** De rij van een commit in History, aan de hand van zijn onderwerp. */
+function commitRow(page, subject) {
+
+  return page.locator('.commit', { hasText: subject }).first();
+}
+
+/** De screenshots voor de handleiding: dezelfde demo, maar gericht op één functie per plaatje. */
+async function guideShots() {
+
+  let page = await open(demo);
+
+  await page.getByRole('link', { name: 'History' }).click();
+
+  // Bisect starten: het menu van een commit.
+  await commitRow(page, 'Fix the low tide detection').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: /Mark as bad \(start bisect\)/ }).waitFor();
+  await page.getByText(/^Loading/).waitFor({ state: 'detached' });
+  await shot(page, 'history-menu');
+  await page.keyboard.press('Escape');
+
+  // Interactive rebase: de tweede commit samenvoegen met de eerste.
+  await commitRow(page, 'Fix the low tide detection').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: /Interactive rebase from here/ }).click();
+  await page.locator('.rebase').waitFor();
+  await page.locator('.rebase__action').nth(1).selectOption({ label: 'Squash into above' });
+  await shot(page, 'rebase-editor');
+  await page.keyboard.press('Escape');
+  await page.locator('.rebase').waitFor({ state: 'detached' });
+
+  // Blame, en de geschiedenis van een paar regels: de knop in het diff-paneel van History.
+  await commitRow(page, 'Fix the low tide detection').click();
+  await page.getByRole('button', { name: 'Blame' }).first().click();
+  await page.locator('.row').first().waitFor();
+  // Bovenaan komt alles van één commit; verderop zie je meer auteurs en data.
+  await page.locator('.row[data-line="44"]').evaluate((row) => row.scrollIntoView({ block: 'center' }));
+  await shot(page, 'blame');
+
+  await page.locator('.row__number[data-number="38"]').click();
+  await page.locator('.row__number[data-number="40"]').click({ modifiers: ['Shift'] });
+  await page.locator('.row[data-line="39"]').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: /History of these lines/ }).click();
+  await page.locator('app-line-history-panel').waitFor();
+  await shot(page, 'line-history');
+
+  // Compare: wat een feature-branch heeft sinds hij van main afsplitste.
+  await page.getByRole('link', { name: 'History' }).click();
+  await commitRow(page, 'Search stations by name').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: /Compare with/ }).first().click();
+  await page.waitForURL(/\/compare/);
+  await page.waitForTimeout(1500);
+  await shot(page, 'compare');
+  await page.context().close();
+
+  // Midden in een bisect.
+  page = await open(bisecting);
+  await page.getByRole('link', { name: 'History' }).click();
+  await page.locator('.bisect').waitFor();
+  await shot(page, 'bisect-bar');
+  await page.context().close();
+
+  // Lost & found: de commits die op geen branch meer staan, en de snapshots.
+  page = await open(lost);
+  await page.getByRole('link', { name: 'Lost & found' }).click();
+  await page.getByRole('button', { name: /Remember the favourites/ }).first().click();
+  await page.getByText('Restore as branch…').first().waitFor();
+  await shot(page, 'lost-found');
+
+  await page.getByRole('tab', { name: /Snapshots/ }).click();
+  await page.getByRole('button', { name: 'Take snapshot' }).click();
+  await page.locator('.snapshot').first().waitFor();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.locator('.snapshot').first().click();
+  await page.getByText('README.md').first().waitFor();
+  await shot(page, 'snapshots');
+  await page.context().close();
+}
+
+/** De screenshots voor de README. */
+async function readmeShots() {
+
   // Changes: de boom met gestagede en niet-gestagede bestanden, en een diff.
   let page = await open(demo);
 
@@ -450,6 +563,10 @@ try {
   await page.getByRole('link', { name: 'Changes' }).click();
   await shot(page, 'merge-editor');
   await page.context().close();
+}
+
+try {
+  await (guide ? guideShots() : readmeShots());
 } finally {
   await browser.close();
   app.kill();

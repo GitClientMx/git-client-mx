@@ -24,6 +24,10 @@ Git cleans up such commits after a while; restore it to keep it."* Pick it and c
 branch…**, then give the branch a name. The commit is now safe, and you can look at it, merge it or
 cherry-pick it.
 
+![Lost & found with the reflog on the left, a commit marked Lost selected, and the buttons Restore as branch and Reset main to here](../../assets/screenshots/lost-found.png)
+
+Too many lines? **Only lost commits** hides everything that is still on a branch.
+
 ### 2. Snapshots of uncommitted work
 
 The reflog only knows about commits. Changes you hadn't committed never reach it, so a hard reset or
@@ -38,6 +42,8 @@ Snapshots are kept for seven days, under the **Snapshots** tab. Each one lists t
 and when it was taken, and you can restore it. Even a `reset --hard` or `clean` that you typed in
 a terminal, outside the app, can be undone from here, as long as the repository was open when the
 snapshot was taken.
+
+![The Snapshots tab with one snapshot selected, listing the two files it holds and the changes in them, and a Restore button](../../assets/screenshots/snapshots.png)
 
 ## How it differs from Undo
 

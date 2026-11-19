@@ -47,6 +47,9 @@ At the end, the app shows **the first bad commit**: the one where it started goi
 2. Right-click a commit where you see the problem and choose **Mark as bad (start bisect)…**
    Or right-click a commit where everything still worked and choose **Mark as good (start
    bisect)…**
+
+   ![The menu of a commit in History, with Mark as bad and Mark as good (start bisect) near the bottom](../../assets/screenshots/history-menu.png)
+
 3. In the dialog, give the other side as a branch, tag or hash. You can leave it empty and mark the
    other commit in History later.
 4. A bar appears at the top. The app has checked out a commit in the middle. Try your problem, then
@@ -55,6 +58,12 @@ At the end, the app shows **the first bad commit**: the one where it started goi
    - **Bad**: this commit has the problem.
    - **Skip**: this commit can't be tested, for example because it doesn't build. Bisect picks a
      neighbour instead.
+
+   ![The History view with the bisect bar on top: the commit being tested, the buttons Good, Bad, Skip and Run test command, and how many steps are left](../../assets/screenshots/bisect-bar.png)
+
+   The bar says how far you are, for example *About 2 steps left*. History marks the commits you
+   have answered as **good** and **bad**, and the one you are testing as **testing**.
+
 5. Repeat until the bar names the first bad commit, then press **Show commit** to open it in
    History.
 6. Press **Stop bisect** when you're done. This takes you back to where you were before.
