@@ -3,6 +3,9 @@ title: Compare two branches, tags or commits
 description: See what one branch has that another doesn't, and which files differ, the way a pull request shows it.
 ---
 
+import Diagram from '../../components/Diagram.astro';
+import mergeBaseSvg from '../../assets/diagrams/merge-base.svg?raw';
+
 ## The problem
 
 Before you merge, you want to know what you're about to get. Which commits are new? Which files
@@ -24,6 +27,12 @@ Two branches that split from each other have a last commit in common: their **me
 made on main after the split are not part of what your branch did, so a good comparison starts at
 the merge base and leaves them out. Comparing the two tips directly would show main's later changes
 as if you had undone them.
+
+<Diagram
+  svg={mergeBaseSvg}
+  label="Main and your branch split at the merge base. Main has two later commits, your branch has two of its own. Compare shows only the two commits of your branch."
+  caption="Starting from the merge base leaves out what main did after you branched off."
+/>
 
 ## How to use it
 

@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 806 326" role="presentation" aria-hidden="true" focusable="false">
+<style>
+.t{fill:var(--sl-color-text);font-family:var(--sl-font,system-ui,sans-serif);font-size:17px}
+.s{fill:var(--sl-color-gray-2);font-family:var(--sl-font,system-ui,sans-serif);font-size:14px}
+.b{font-weight:600}
+.dot{fill:var(--sl-color-bg);stroke:var(--sl-color-gray-3);stroke-width:2}
+.off{opacity:.28}
+.good{fill:var(--sl-color-green);stroke:var(--sl-color-green)}
+.bad{fill:var(--sl-color-red);stroke:var(--sl-color-red)}
+.test{stroke:var(--sl-color-accent);stroke-width:3.5;fill:var(--sl-color-accent-low)}
+.gt{fill:var(--sl-color-green-high,var(--sl-color-green))}
+.bt{fill:var(--sl-color-red-high,var(--sl-color-red))}
+.at{fill:var(--sl-color-accent-high,var(--sl-color-text))}
+.ln{stroke:var(--sl-color-gray-3);stroke-width:2;fill:none}
+.ar{stroke:var(--sl-color-gray-2);stroke-width:1.5;fill:none}
+.box{fill:var(--sl-color-bg-nav,var(--sl-color-bg));stroke:var(--sl-color-gray-3);stroke-width:1.5}
+.boxa{fill:var(--sl-color-accent-low);stroke:var(--sl-color-accent);stroke-width:1.5}
+.gone{opacity:.45}
+</style>
+<text class="s b" x="8" y="56">Step 1</text>
+<line class="ln" x1="96" y1="52" x2="591" y2="52"/>
+<circle class="dot good" cx="96" cy="52" r="9"/>
+<circle class="dot" cx="129" cy="52" r="9"/>
+<circle class="dot" cx="162" cy="52" r="9"/>
+<circle class="dot" cx="195" cy="52" r="9"/>
+<circle class="dot" cx="228" cy="52" r="9"/>
+<circle class="dot" cx="261" cy="52" r="9"/>
+<circle class="dot" cx="294" cy="52" r="9"/>
+<circle class="dot test" cx="327" cy="52" r="12"/>
+<circle class="dot" cx="360" cy="52" r="9"/>
+<circle class="dot" cx="393" cy="52" r="9"/>
+<circle class="dot" cx="426" cy="52" r="9"/>
+<circle class="dot" cx="459" cy="52" r="9"/>
+<circle class="dot" cx="492" cy="52" r="9"/>
+<circle class="dot" cx="525" cy="52" r="9"/>
+<circle class="dot" cx="558" cy="52" r="9"/>
+<circle class="dot bad" cx="591" cy="52" r="9"/>
+<text class="t b bt" x="619" y="57">commit 8: bad</text>
+<text class="s b" x="8" y="108">Step 2</text>
+<line class="ln" x1="96" y1="104" x2="591" y2="104"/>
+<circle class="dot good" cx="96" cy="104" r="9"/>
+<circle class="dot" cx="129" cy="104" r="9"/>
+<circle class="dot" cx="162" cy="104" r="9"/>
+<circle class="dot test" cx="195" cy="104" r="12"/>
+<circle class="dot" cx="228" cy="104" r="9"/>
+<circle class="dot" cx="261" cy="104" r="9"/>
+<circle class="dot" cx="294" cy="104" r="9"/>
+<circle class="dot bad" cx="327" cy="104" r="9"/>
+<circle class="dot off" cx="360" cy="104" r="9"/>
+<circle class="dot off" cx="393" cy="104" r="9"/>
+<circle class="dot off" cx="426" cy="104" r="9"/>
+<circle class="dot off" cx="459" cy="104" r="9"/>
+<circle class="dot off" cx="492" cy="104" r="9"/>
+<circle class="dot off" cx="525" cy="104" r="9"/>
+<circle class="dot off" cx="558" cy="104" r="9"/>
+<circle class="dot off" cx="591" cy="104" r="9"/>
+<text class="t b gt" x="619" y="109">commit 4: good</text>
+<text class="s b" x="8" y="160">Step 3</text>
+<line class="ln" x1="96" y1="156" x2="591" y2="156"/>
+<circle class="dot off" cx="96" cy="156" r="9"/>
+<circle class="dot off" cx="129" cy="156" r="9"/>
+<circle class="dot off" cx="162" cy="156" r="9"/>
+<circle class="dot good" cx="195" cy="156" r="9"/>
+<circle class="dot" cx="228" cy="156" r="9"/>
+<circle class="dot test" cx="261" cy="156" r="12"/>
+<circle class="dot" cx="294" cy="156" r="9"/>
+<circle class="dot bad" cx="327" cy="156" r="9"/>
+<circle class="dot off" cx="360" cy="156" r="9"/>
+<circle class="dot off" cx="393" cy="156" r="9"/>
+<circle class="dot off" cx="426" cy="156" r="9"/>
+<circle class="dot off" cx="459" cy="156" r="9"/>
+<circle class="dot off" cx="492" cy="156" r="9"/>
+<circle class="dot off" cx="525" cy="156" r="9"/>
+<circle class="dot off" cx="558" cy="156" r="9"/>
+<circle class="dot off" cx="591" cy="156" r="9"/>
+<text class="t b bt" x="619" y="161">commit 6: bad</text>
+<text class="s b" x="8" y="212">Step 4</text>
+<line class="ln" x1="96" y1="208" x2="591" y2="208"/>
+<circle class="dot off" cx="96" cy="208" r="9"/>
+<circle class="dot off" cx="129" cy="208" r="9"/>
+<circle class="dot off" cx="162" cy="208" r="9"/>
+<circle class="dot good" cx="195" cy="208" r="9"/>
+<circle class="dot test" cx="228" cy="208" r="12"/>
+<circle class="dot bad" cx="261" cy="208" r="9"/>
+<circle class="dot off" cx="294" cy="208" r="9"/>
+<circle class="dot off" cx="327" cy="208" r="9"/>
+<circle class="dot off" cx="360" cy="208" r="9"/>
+<circle class="dot off" cx="393" cy="208" r="9"/>
+<circle class="dot off" cx="426" cy="208" r="9"/>
+<circle class="dot off" cx="459" cy="208" r="9"/>
+<circle class="dot off" cx="492" cy="208" r="9"/>
+<circle class="dot off" cx="525" cy="208" r="9"/>
+<circle class="dot off" cx="558" cy="208" r="9"/>
+<circle class="dot off" cx="591" cy="208" r="9"/>
+<text class="t b gt" x="619" y="213">commit 5: good</text>
+<text class="s b" x="8" y="264">Result</text>
+<line class="ln" x1="96" y1="260" x2="591" y2="260"/>
+<circle class="dot off" cx="96" cy="260" r="9"/>
+<circle class="dot off" cx="129" cy="260" r="9"/>
+<circle class="dot off" cx="162" cy="260" r="9"/>
+<circle class="dot off" cx="195" cy="260" r="9"/>
+<circle class="dot good" cx="228" cy="260" r="9"/>
+<circle class="dot bad" cx="261" cy="260" r="12"/>
+<circle class="dot off" cx="294" cy="260" r="9"/>
+<circle class="dot off" cx="327" cy="260" r="9"/>
+<circle class="dot off" cx="360" cy="260" r="9"/>
+<circle class="dot off" cx="393" cy="260" r="9"/>
+<circle class="dot off" cx="426" cy="260" r="9"/>
+<circle class="dot off" cx="459" cy="260" r="9"/>
+<circle class="dot off" cx="492" cy="260" r="9"/>
+<circle class="dot off" cx="525" cy="260" r="9"/>
+<circle class="dot off" cx="558" cy="260" r="9"/>
+<circle class="dot off" cx="591" cy="260" r="9"/>
+<text class="t b at" x="619" y="265">first bad: commit 6</text>
+<circle class="dot good" cx="96" cy="306" r="7"/><text class="s" x="110" y="310">known good</text>
+<circle class="dot bad" cx="216" cy="306" r="7"/><text class="s" x="230" y="310">known bad</text>
+<circle class="dot test" cx="332" cy="306" r="9"/><text class="s" x="348" y="310">commit you test</text>
+<circle class="dot off" cx="476" cy="306" r="7"/><text class="s" x="490" y="310">ruled out</text>
+</svg>

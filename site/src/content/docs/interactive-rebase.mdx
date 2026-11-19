@@ -3,6 +3,9 @@ title: Clean up your commits (interactive rebase)
 description: Interactive rebase lets you reorder, reword, combine and drop recent commits before you share them.
 ---
 
+import Diagram from '../../components/Diagram.astro';
+import rebaseSvg from '../../assets/diagrams/rebase.svg?raw';
+
 ## The problem
 
 Your branch has the commits you actually made: *"wip"*, *"fix typo"*, *"fix typo again"*, *"actually
@@ -24,6 +27,12 @@ For each commit after the starting point you choose:
 | **Drop** | Remove the commit and its changes |
 
 You can also change the order by dragging the commits up or down.
+
+<Diagram
+  svg={rebaseSvg}
+  label="Five commits with the actions pick, squash, squash, drop and reword become two commits: Add login form, which contains the first three, and Add search."
+  caption="Five messy commits become two clear ones."
+/>
 
 ## How to use it
 

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 240" role="presentation" aria-hidden="true" focusable="false">
+<style>
+.t{fill:var(--sl-color-text);font-family:var(--sl-font,system-ui,sans-serif);font-size:15px}
+.s{fill:var(--sl-color-gray-2);font-family:var(--sl-font,system-ui,sans-serif);font-size:13px}
+.b{font-weight:600}
+.dot{fill:var(--sl-color-bg);stroke:var(--sl-color-gray-3);stroke-width:2}
+.off{opacity:.28}
+.good{fill:var(--sl-color-green);stroke:var(--sl-color-green)}
+.bad{fill:var(--sl-color-red);stroke:var(--sl-color-red)}
+.test{stroke:var(--sl-color-accent);stroke-width:3.5;fill:var(--sl-color-accent-low)}
+.gt{fill:var(--sl-color-green-high,var(--sl-color-green))}
+.bt{fill:var(--sl-color-red-high,var(--sl-color-red))}
+.at{fill:var(--sl-color-accent-high,var(--sl-color-text))}
+.ln{stroke:var(--sl-color-gray-3);stroke-width:2;fill:none}
+.ar{stroke:var(--sl-color-gray-2);stroke-width:1.5;fill:none}
+.box{fill:var(--sl-color-bg-nav,var(--sl-color-bg));stroke:var(--sl-color-gray-3);stroke-width:1.5}
+.boxa{fill:var(--sl-color-accent-low);stroke:var(--sl-color-accent);stroke-width:1.5}
+.gone{opacity:.45}
+</style>
+<path class="ln" d="M40 70 L350 70"/>
+<path class="ln" d="M110 70 Q140 150 230 150 L350 150"/>
+<circle class="dot" cx="230" cy="70" r="10"/>
+<circle class="dot" cx="350" cy="70" r="10"/>
+<circle class="dot boxa" cx="230" cy="150" r="10"/>
+<circle class="dot boxa" cx="350" cy="150" r="10"/>
+<circle class="dot test" cx="110" cy="70" r="12"/>
+<text class="t b" x="110" y="46" text-anchor="middle">merge base</text>
+<text class="t b" x="372" y="75">main</text>
+<text class="t b" x="372" y="155">your branch</text>
+<text class="s" x="290" y="52" text-anchor="middle">only on main</text>
+<path class="ar" d="M216 178 L216 188 L364 188 L364 178"/>
+<text class="t at b" x="290.0" y="208" text-anchor="middle">What Compare shows</text>
+<text class="s" x="290.0" y="226" text-anchor="middle">only what your branch did</text>
+</svg>

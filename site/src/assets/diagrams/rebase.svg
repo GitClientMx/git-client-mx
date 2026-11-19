@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 866 224" role="presentation" aria-hidden="true" focusable="false">
+<style>
+.t{fill:var(--sl-color-text);font-family:var(--sl-font,system-ui,sans-serif);font-size:16px}
+.s{fill:var(--sl-color-gray-2);font-family:var(--sl-font,system-ui,sans-serif);font-size:13px}
+.b{font-weight:600}
+.dot{fill:var(--sl-color-bg);stroke:var(--sl-color-gray-3);stroke-width:2}
+.off{opacity:.28}
+.good{fill:var(--sl-color-green);stroke:var(--sl-color-green)}
+.bad{fill:var(--sl-color-red);stroke:var(--sl-color-red)}
+.test{stroke:var(--sl-color-accent);stroke-width:3.5;fill:var(--sl-color-accent-low)}
+.gt{fill:var(--sl-color-green-high,var(--sl-color-green))}
+.bt{fill:var(--sl-color-red-high,var(--sl-color-red))}
+.at{fill:var(--sl-color-accent-high,var(--sl-color-text))}
+.ln{stroke:var(--sl-color-gray-3);stroke-width:2;fill:none}
+.ar{stroke:var(--sl-color-gray-2);stroke-width:1.5;fill:none}
+.box{fill:var(--sl-color-bg-nav,var(--sl-color-bg));stroke:var(--sl-color-gray-3);stroke-width:1.5}
+.boxa{fill:var(--sl-color-accent-low);stroke:var(--sl-color-accent);stroke-width:1.5}
+.gone{opacity:.45}
+</style>
+<text class="s b" x="8" y="64">Before</text>
+<text class="s b" x="8" y="188">After</text>
+<text class="s b" x="141.0" y="26" text-anchor="middle">pick</text>
+<rect class="box" x="70" y="40" width="142" height="40" rx="6"/>
+<text class="t" x="141.0" y="64" text-anchor="middle">Add login form</text>
+<text class="s b" x="297.0" y="26" text-anchor="middle">squash</text>
+<rect class="box" x="226" y="40" width="142" height="40" rx="6"/>
+<text class="t" x="297.0" y="64" text-anchor="middle">wip</text>
+<text class="s b" x="453.0" y="26" text-anchor="middle">squash</text>
+<rect class="box" x="382" y="40" width="142" height="40" rx="6"/>
+<text class="t" x="453.0" y="64" text-anchor="middle">fix typo</text>
+<text class="s b" x="609.0" y="26" text-anchor="middle">drop</text>
+<rect class="box gone" x="538" y="40" width="142" height="40" rx="6"/>
+<text class="t gone" x="609.0" y="64" text-anchor="middle">debug print</text>
+<line class="ar" x1="546" y1="59" x2="672" y2="59"/>
+<text class="s b" x="765.0" y="26" text-anchor="middle">reword</text>
+<rect class="box" x="694" y="40" width="142" height="40" rx="6"/>
+<text class="t" x="765.0" y="64" text-anchor="middle">added serch</text>
+<rect class="boxa" x="70" y="170" width="454" height="40" rx="6"/>
+<text class="t" x="297.0" y="194" text-anchor="middle">Add login form</text>
+<rect class="boxa" x="694" y="170" width="142" height="40" rx="6"/>
+<text class="t" x="765.0" y="194" text-anchor="middle">Add search</text>
+<path class="ar" d="M141.0 78 L141.0 104 L141.0 138 L141.0 170"/>
+<path class="ar" d="M297.0 78 L297.0 104 L297.0 138 L297.0 170"/>
+<path class="ar" d="M453.0 78 L453.0 104 L453.0 138 L453.0 170"/>
+<path class="ar" d="M765.0 78 L765.0 170"/>
+<text class="s" x="609.0" y="104" text-anchor="middle">removed</text>
+<text class="s" x="375.0" y="124" text-anchor="middle">squashed into one</text>
+<text class="s" x="775.0" y="124">new message</text>
+</svg>

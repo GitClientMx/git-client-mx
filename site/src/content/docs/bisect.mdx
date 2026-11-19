@@ -3,6 +3,9 @@ title: Find the commit that broke something (bisect)
 description: Bisect finds the exact commit that introduced a problem, by asking you a handful of yes/no questions instead of reading hundreds of commits.
 ---
 
+import Diagram from '../../components/Diagram.astro';
+import bisectSvg from '../../assets/diagrams/bisect.svg?raw';
+
 ## The problem
 
 It worked last week. Since then, 400 commits have landed and now something is broken. You could
@@ -17,6 +20,15 @@ jumps to the commit in the middle and asks: *does it happen here?*
 
 - If yes, the culprit is in the older half. The newer half drops out.
 - If no, the culprit is in the newer half. The older half drops out.
+
+Here is a search over 16 commits where commit 6 is the culprit. Commit 1 is known to be good and
+commit 16 is known to be bad. Four questions are enough:
+
+<Diagram
+  svg={bisectSvg}
+  label="Four rows of sixteen commits. Each row tests the middle commit between the known good and the known bad one and rules out half of the commits, until commit 6 is found as the first bad commit."
+  caption="Each answer rules out half of the commits that are left."
+/>
 
 Every answer cuts the remaining commits in half, so you need far fewer steps than you would think:
 
