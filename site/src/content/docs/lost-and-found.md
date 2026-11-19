@@ -49,6 +49,10 @@ Worktrees whose folder is gone are skipped.
 
 ![The Snapshots tab with one snapshot selected, listing the two files it holds and the changes in them, and a Restore button](../../assets/screenshots/snapshots.png)
 
+To get rid of one snapshot, select it and press **Delete**. The app asks first: a deleted snapshot
+can't be restored, and Undo doesn't bring it back. Your working folder and your other snapshots are
+not touched. Git removes the files themselves a little later, when it next cleans up.
+
 ## How it differs from Undo
 
 `Ctrl+Shift+Z` undoes the **last action you took in the app**: a commit, a merge, a dropped stash.

@@ -698,6 +698,12 @@ export class Backend {
     return call(() => SnapshotService.Restore(root, hash));
   }
 
+  /** Gooit één snapshot weg; dat kan niet ongedaan gemaakt worden. */
+  deleteSnapshot(root: string, hash: string): Promise<void> {
+
+    return call(() => SnapshotService.Delete(root, hash));
+  }
+
   /** Hoe vaak de app een snapshot maakt (minuten) en hoe lang hij hem bewaart (dagen). */
   snapshotSettings(): Promise<SnapshotSettings> {
 

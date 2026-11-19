@@ -10,6 +10,8 @@ import { snapshot } from '../../testing/fake-snapshot';
 import { SnapshotsPanel } from './snapshots-panel';
 
 describe('SnapshotsPanel', () => {
+  afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = '')));
+
   let backend: FakeBackend;
 
   // Vóór een harde reset in de app, en eerder op de vaste tijd; daarnaast een van een agent-worktree.
@@ -103,6 +105,47 @@ describe('SnapshotsPanel', () => {
 
     await vi.waitFor(() => expect(root.textContent).toContain('No snapshots of uncommitted work in the last 7 days.'));
     expect(root.textContent?.replace(/\s+/g, ' ')).toContain('even a reset --hard or clean in the terminal can be undone here');
+  });
+
+  /** Een knop in de bevestigingsdialoog, die los naast het paneel staat. */
+  async function clickConfirm(label: string): Promise<void> {
+
+    const find = (): HTMLButtonElement | undefined =>
+      [...document.querySelectorAll<HTMLButtonElement>('app-confirm-dialog button')].find((b) => b.textContent?.trim() === label);
+
+    await vi.waitFor(() => expect(find(), `knop ${label}`).toBeDefined());
+
+    const target = find();
+
+    target?.click();
+  }
+
+  it('gooit één snapshot weg na een bevestiging, en ververst de lijst', async () => {
+    const root = await render();
+
+    row(root, 0).click();
+    await vi.waitFor(() => expect(row(root, 0).getAttribute('aria-current')).toBe('true'));
+    backend.snapshots.mockResolvedValue([automatic, agent]);
+
+    button(root, 'Delete')?.click();
+    await clickConfirm('Delete');
+
+    await vi.waitFor(() => expect(backend.deleteSnapshot).toHaveBeenCalledWith(REPOSITORY.root, beforeReset.hash));
+    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('The snapshot was deleted.'));
+    await vi.waitFor(() => expect(root.querySelectorAll('.snapshot')).toHaveLength(2));
+  });
+
+  it('gooit niets weg als de bevestiging geannuleerd wordt', async () => {
+    const root = await render();
+
+    row(root, 0).click();
+    await vi.waitFor(() => expect(row(root, 0).getAttribute('aria-current')).toBe('true'));
+
+    button(root, 'Delete')?.click();
+    await clickConfirm('Cancel');
+    await vi.waitFor(() => expect(document.querySelector('app-confirm-dialog')).toBeNull());
+
+    expect(backend.deleteSnapshot).not.toHaveBeenCalled();
   });
 
   it('toont bij een snapshot zijn bestanden en diff, en zet hem terug met Restore', async () => {

@@ -263,6 +263,30 @@ export class SnapshotStore {
     }
   }
 
+  /** Gooit een snapshot weg (de bevestiging vraagt het paneel) en ververst de lijst. */
+  async delete(snapshot: Snapshot): Promise<void> {
+
+    const root = this.root();
+
+    if (root === null || this.busyState()) {
+      return;
+    }
+
+    this.busyState.set(true);
+    this.actionErrorState.set(null);
+    this.noticeState.set(null);
+
+    try {
+      await this.backend.deleteSnapshot(root, snapshot.hash);
+      await this.reload();
+      this.noticeState.set('The snapshot was deleted.');
+    } catch (error) {
+      this.actionErrorState.set(toAppError(error));
+    } finally {
+      this.busyState.set(false);
+    }
+  }
+
   dismissActionError(): void {
 
     this.actionErrorState.set(null);

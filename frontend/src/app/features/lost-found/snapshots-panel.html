@@ -128,6 +128,16 @@
             <app-icon name="reset" [size]="14" />
             Restore
           </button>
+          <button
+            type="button"
+            class="button button--small"
+            title="Delete this snapshot for good. The other snapshots stay."
+            [disabled]="busy()"
+            (click)="deleteSnapshot(snapshot)"
+          >
+            <app-icon name="trash" [size]="14" />
+            Delete
+          </button>
         </div>
       </header>
 

@@ -234,6 +234,38 @@ func (s *SnapshotService) Restore(ctx context.Context, root, hash string) ([]str
 	return s.applyRestore(ctx, root, entries[i], plan)
 }
 
+// Delete gooit één snapshot weg: hij staat daarna niet meer in de lijst en is niet meer terug te
+// zetten. De andere blijven. Dat kan niet ongedaan gemaakt worden; de commit en zijn bestanden
+// blijven in de objectdatabase tot git ze opruimt (gc). hash is een snapshot uit de lijst, van elke
+// worktree van de repository.
+func (s *SnapshotService) Delete(ctx context.Context, root, hash string) error {
+	release, err := s.workspace.acquire(root)
+	if err != nil {
+		return err
+	}
+	defer release()
+
+	if !git.ValidHash(hash) {
+		return invalidArgument("not a snapshot: " + hash)
+	}
+
+	entries, err := s.workspace.git.Snapshots(ctx, root, false)
+	if err != nil {
+		return toError(err)
+	}
+	i := slices.IndexFunc(entries, func(e git.SnapshotEntry) bool { return e.Hash == hash })
+	if i < 0 {
+		return &Error{Code: CodeNotFound, Detail: hash}
+	}
+
+	err = s.workspace.git.DeleteSnapshot(ctx, root, entries[i].Ref, hash)
+	if errors.Is(err, git.ErrSnapshotNotInRef) {
+		return &Error{Code: CodeNotFound, Detail: hash}
+	}
+
+	return toError(err)
+}
+
 // restorePlan is wat Restore gaat doen: bestanden schrijven uit de tree van de snapshot en
 // bestanden weghalen die er in de snapshot niet waren, plus de huidige stand om eerst te bewaren.
 type restorePlan struct {

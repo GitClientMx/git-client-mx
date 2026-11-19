@@ -622,3 +622,54 @@ func TestSnapshotSettingsAreValidatedAndStored(t *testing.T) {
 		t.Errorf("SetSettings(0, 30) = %v, want an invalid argument", err)
 	}
 }
+
+func TestDeleteOneSnapshot(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	ctx := context.Background()
+	service := NewSnapshotService(e.workspace, nil)
+	e.commit("a.txt", "a\n")
+
+	e.write("a.txt", "een\n")
+	if !e.take() {
+		t.Fatal("no snapshot")
+	}
+	e.write("a.txt", "twee\n")
+	if !e.take() {
+		t.Fatal("no second snapshot")
+	}
+	list := e.snapshots()
+	if len(list) != 2 {
+		t.Fatalf("snapshots = %+v", list)
+	}
+	newest, oldest := list[0].Hash, list[1].Hash
+
+	if err := service.Delete(ctx, e.root, oldest); err != nil {
+		t.Fatal(err)
+	}
+	if list := e.snapshots(); len(list) != 1 || list[0].Hash != newest {
+		t.Fatalf("na het weggooien van de oudste = %+v, wil alleen %s", list, newest)
+	}
+
+	// De weggegooide kan niet meer terug, en nog eens weggooien ook niet.
+	var serviceErr *Error
+	if _, err := service.Restore(ctx, e.root, oldest); !errors.As(err, &serviceErr) || serviceErr.Code != CodeNotFound {
+		t.Errorf("Restore van een weggegooide snapshot = %v, wil not_found", err)
+	}
+	if err := service.Delete(ctx, e.root, oldest); !errors.As(err, &serviceErr) || serviceErr.Code != CodeNotFound {
+		t.Errorf("Delete van een weggegooide snapshot = %v, wil not_found", err)
+	}
+	if err := service.Delete(ctx, e.root, "--help"); !errors.As(err, &serviceErr) || serviceErr.Code != CodeInvalidArgument {
+		t.Errorf("Delete met een ongeldige hash = %v, wil invalid_argument", err)
+	}
+
+	// De werkmap is niet aangeraakt, en de laatste snapshot weggooien laat de lijst leeg.
+	e.assertContent("a.txt", "twee\n")
+	if err := service.Delete(ctx, e.root, newest); err != nil {
+		t.Fatal(err)
+	}
+	if list := e.snapshots(); len(list) != 0 {
+		t.Errorf("snapshots na de laatste = %+v, wil niets", list)
+	}
+}

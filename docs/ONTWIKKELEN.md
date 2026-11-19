@@ -712,6 +712,10 @@ Daarom bij Lost & found en niet bij Stashes: een snapshot maak je niet om later 
   --stdin` over alle snapshot-refs, de nieuwste 500: wanneer, waarom, van welke worktree (en of
   het de geopende is), de branch, de eerste 20 bestanden en hun aantal. Rechts de bestanden en
   diff zoals in Historie, tegenover HEAD van toen. **Take snapshot** maakt er met de hand een.
+- **Delete** (`SnapshotService.Delete`) haalt één snapshot uit de reflog van zijn ref
+  (`Runner.DeleteSnapshot`: `git reflog delete --rewrite --updateref <ref>@{n}`, na een controle dat
+  `ref@{n}` nog de goede commit is; is het de enige, dan gaat de ref weg). Niet ongedaan te maken en
+  niet via MCP.
 - **Restore** (`SnapshotService.Restore`) zet de bestanden die de snapshot veranderde terug zoals
   ze toen waren, ook niet-gevolgde en verwijderde, via een tijdelijke index met `read-tree` en
   `checkout-index` (met de filters van git: regeleinden, LFS). De index blijft zoals hij is; wat

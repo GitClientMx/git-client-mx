@@ -331,3 +331,81 @@ func TestCheckoutFromTreeAndTreeChanges(t *testing.T) {
 		t.Errorf("index changed: %s", indexAfter)
 	}
 }
+
+func TestDeleteSnapshotTakesOutOneEntry(t *testing.T) {
+	t.Parallel()
+
+	dir := newRepo(t)
+	ctx := context.Background()
+	runner := NewRunner()
+	head := commit(t, dir, "a.txt", "a\n")
+	gitDir := filepath.Join(dir, ".git")
+	ref := SnapshotRefPrefix + "main"
+
+	snapshot := func(content string) string {
+		t.Helper()
+
+		write(t, dir, "a.txt", content)
+		tree, _, err := runner.WorktreeTree(ctx, dir, gitDir, maxTestFileBytes)
+		if err != nil {
+			t.Fatal(err)
+		}
+		hash, err := runner.CommitSnapshot(ctx, dir, tree, head, "Snapshot\n\nReason: test\n")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := runner.StoreSnapshot(ctx, dir, ref, hash, "snapshot: test"); err != nil {
+			t.Fatal(err)
+		}
+
+		return hash
+	}
+	hashes := func() []string {
+		t.Helper()
+
+		entries, err := runner.Snapshots(ctx, dir, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		list := make([]string, 0, len(entries))
+		for _, e := range entries {
+			list = append(list, e.Hash)
+		}
+
+		return list
+	}
+
+	first, second, third := snapshot("een\n"), snapshot("twee\n"), snapshot("drie\n")
+
+	// Een middelste: de andere twee blijven, in dezelfde volgorde, en de ref blijft op de nieuwste.
+	if err := runner.DeleteSnapshot(ctx, dir, ref, second); err != nil {
+		t.Fatal(err)
+	}
+	if got := hashes(); !slices.Equal(got, []string{third, first}) {
+		t.Fatalf("na het weggooien van de middelste = %v, wil [%s %s]", got, third, first)
+	}
+
+	// Niet in de reflog (meer): een fout, en er verandert niets.
+	if err := runner.DeleteSnapshot(ctx, dir, ref, second); !errors.Is(err, ErrSnapshotNotInRef) {
+		t.Errorf("DeleteSnapshot van een snapshot die al weg is = %v, wil ErrSnapshotNotInRef", err)
+	}
+	if err := runner.DeleteSnapshot(ctx, dir, "refs/heads/main", first); !errors.Is(err, ErrInvalidRevision) {
+		t.Errorf("DeleteSnapshot op een andere ref = %v, wil ErrInvalidRevision", err)
+	}
+
+	// De nieuwste: de ref schuift naar de vorige.
+	if err := runner.DeleteSnapshot(ctx, dir, ref, third); err != nil {
+		t.Fatal(err)
+	}
+	if refs, err := runner.SnapshotRefs(ctx, dir); err != nil || refs[ref] != first {
+		t.Fatalf("ref na het weggooien van de nieuwste = %v, %v; wil %s", refs, err, first)
+	}
+
+	// De laatste: de ref zelf gaat weg.
+	if err := runner.DeleteSnapshot(ctx, dir, ref, first); err != nil {
+		t.Fatal(err)
+	}
+	if refs, err := runner.SnapshotRefs(ctx, dir); err != nil || len(refs) != 0 {
+		t.Errorf("refs na de laatste = %v, %v", refs, err)
+	}
+}

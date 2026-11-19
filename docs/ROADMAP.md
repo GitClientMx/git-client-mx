@@ -722,8 +722,17 @@ hand een te maken.
   (1 tot 90 dagen, standaard 7) zijn instelbaar bij Instellingen > Algemeen > Snapshots
   (`settings.Snapshots`) en gelden meteen voor de lopende lus.
 
-Nog open: Restore zet niet terug wat gestaged was. Eén snapshot weggooien kan niet, en MCP heeft
-geen tool om één snapshot weg te gooien. Wat de assistent in de app doet, dekt zijn eigen herstelpunt, geen snapshot.
+Eén snapshot weggooien (19 nov. 2026): **Delete** naast **Restore** in Snapshots, na een bevestiging
+(`SnapshotService.Delete`, `Runner.DeleteSnapshot`: `git reflog delete --rewrite --updateref
+<ref>@{n}`, en de ref zelf als het de enige was). De andere snapshots blijven en de werkmap wordt niet
+aangeraakt. Het kan niet ongedaan gemaakt worden; de commit blijft in de objectdatabase tot git
+opruimt (gc). Voor het zeker te weten eerst controleren dat `ref@{n}` nog de goede commit is, want
+er kan tussendoor een snapshot bij gekomen zijn. Bewust geen MCP-tool: weggooien is niet terug te
+draaien. Tests: `TestDeleteSnapshotTakesOutOneEntry` en `TestDeleteOneSnapshot`, en twee
+Vitest-specs.
+
+Nog open: Restore zet niet terug wat gestaged was (een snapshot legt de index niet apart vast). Wat
+de assistent in de app doet, dekt zijn eigen herstelpunt, geen snapshot.
 
 ### 31. Windows-dokter
 

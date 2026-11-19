@@ -15,6 +15,16 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * Delete gooit één snapshot weg: hij staat daarna niet meer in de lijst en is niet meer terug te
+ * zetten. De andere blijven. Dat kan niet ongedaan gemaakt worden; de commit en zijn bestanden
+ * blijven in de objectdatabase tot git ze opruimt (gc). hash is een snapshot uit de lijst, van elke
+ * worktree van de repository.
+ */
+export function Delete(root: string, hash: string): $CancellablePromise<void> {
+    return $Call.ByID(1837839326, root, hash);
+}
+
+/**
  * List geeft de snapshots van alle worktrees van de repository, de nieuwste eerst en hoogstens
  * MaxSnapshots.
  */

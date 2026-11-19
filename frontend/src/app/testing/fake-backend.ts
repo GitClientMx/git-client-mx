@@ -926,6 +926,7 @@ export function createFakeBackend(): FakeBackend {
     snapshots: vi.fn<Backend['snapshots']>().mockResolvedValue([]),
     takeSnapshot: vi.fn<Backend['takeSnapshot']>().mockResolvedValue(true),
     restoreSnapshot: vi.fn<Backend['restoreSnapshot']>().mockResolvedValue([]),
+    deleteSnapshot: vi.fn<Backend['deleteSnapshot']>().mockResolvedValue(undefined),
     autostartStatus: vi.fn<Backend['autostartStatus']>(() => Promise.resolve({ supported: true, enabled: false })),
     snapshotSettings: vi.fn<Backend['snapshotSettings']>(() => Promise.resolve({ intervalMinutes: 10, keepDays: 7 })),
     setSnapshotSettings: vi.fn<Backend['setSnapshotSettings']>().mockResolvedValue(undefined),

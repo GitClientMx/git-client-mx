@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -261,6 +262,43 @@ func (r *Runner) DeleteSnapshotRef(ctx context.Context, root, ref, old string) e
 	}
 
 	_, err := r.Run(ctx, root, "update-ref", "-d", ref, old)
+
+	return err
+}
+
+// ErrSnapshotNotInRef: de snapshot staat niet (meer) in de reflog van de ref.
+var ErrSnapshotNotInRef = errors.New("snapshot is not in the reflog of this ref")
+
+// DeleteSnapshot haalt één snapshot uit de reflog van ref (`git reflog delete --rewrite
+// --updateref`); de andere blijven staan. Is het de enige, dan gaat de ref zelf weg. De commit en
+// zijn bestanden blijven in de objectdatabase tot git opruimt (gc); de snapshot is daarna niet
+// meer te vinden of terug te zetten. Staat hij niet in de reflog, dan is de fout ErrSnapshotNotInRef.
+func (r *Runner) DeleteSnapshot(ctx context.Context, root, ref, hash string) error {
+	if !validSnapshotRef(ref) || !ValidHash(hash) {
+		return ErrInvalidRevision
+	}
+
+	out, err := r.Read(ctx, root, "reflog", "show", "--format=%H", ref, "--")
+	if err != nil {
+		return err
+	}
+	hashes := strings.Fields(string(out))
+	index := slices.Index(hashes, hash)
+	if index < 0 {
+		return ErrSnapshotNotInRef
+	}
+	if len(hashes) == 1 {
+		return r.DeleteSnapshotRef(ctx, root, ref, hash)
+	}
+
+	// Tussen het lezen en het verwijderen kan er een snapshot bij gekomen zijn, en dan schuift de
+	// teller op: controleer dat ref@{index} nog de goede is.
+	selector := fmt.Sprintf("%s@{%d}", ref, index)
+	if now, err := r.Read(ctx, root, "rev-parse", "--verify", "--end-of-options", selector); err != nil || strings.TrimSpace(string(now)) != hash {
+		return ErrSnapshotNotInRef
+	}
+
+	_, err = r.Run(ctx, root, "reflog", "delete", "--rewrite", "--updateref", selector)
 
 	return err
 }

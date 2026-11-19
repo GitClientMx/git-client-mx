@@ -1,3 +1,4 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
@@ -7,6 +8,7 @@ import { SNAPSHOT_DAYS, SNAPSHOT_MINUTES, SnapshotStore, snapshotReason, snapsho
 import { Snapshot } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { DiffPanel } from '../../shared/diff/diff-panel';
+import { confirm } from '../../shared/ui/confirm-dialog';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
@@ -33,6 +35,7 @@ export class SnapshotsPanel {
   protected readonly store = inject(SnapshotStore);
   private readonly operations = inject(OperationStore);
   private readonly changes = inject(ChangesStore);
+  private readonly dialog = inject(Dialog);
 
   protected readonly days = SNAPSHOT_DAYS;
   protected readonly minutes = SNAPSHOT_MINUTES;
@@ -53,6 +56,23 @@ export class SnapshotsPanel {
   constructor() {
 
     this.store.activate();
+  }
+
+  /** Na een bevestiging: een snapshot weggooien kan niet ongedaan gemaakt worden. */
+  protected async deleteSnapshot(snapshot: Snapshot): Promise<void> {
+
+    const ok = await confirm(this.dialog, {
+      title: 'Delete snapshot',
+      message:
+        `This deletes the snapshot of ${this.reason(snapshot).toLowerCase()}, taken ${snapshot.time.toLocaleString()}. ` +
+        'You can no longer restore these files from it. Your working tree and the other snapshots are not touched.',
+      confirm: 'Delete',
+      danger: true,
+    });
+
+    if (ok) {
+      await this.store.delete(snapshot);
+    }
   }
 
   protected toggleOnlyCurrent(): void {
