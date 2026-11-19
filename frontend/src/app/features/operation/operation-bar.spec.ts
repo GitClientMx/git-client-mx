@@ -84,6 +84,40 @@ describe('OperationBar', () => {
     await vi.waitFor(() => expect(backend.skipOperation).toHaveBeenCalledWith(REPOSITORY.root));
   });
 
+  it('neemt een interactieve rebase over die voor een conflict stopte', async () => {
+    backend.status.mockResolvedValue(
+      status(
+        [file('a.txt', { conflict: ConflictKind.ConflictBothModified })],
+        undefined,
+        runningOperation({ kind: OperationKind.OperationRebase, interactive: true, commit: 'abc1234'.padEnd(40, '0'), step: 1, total: 3 }),
+      ),
+    );
+
+    const root = await render();
+
+    expect(root.querySelector('.operation__title')?.textContent).toBe('Interactive rebase of main');
+    expect(root.querySelector('.operation__detail')?.textContent).toBe('Step 1 of 3: abc1234 Werk op feature');
+    expect(button(root, 'Continue')?.disabled).toBe(true);
+    expect(button(root, 'Skip')).toBeDefined();
+    expect(button(root, 'Abort')).toBeDefined();
+  });
+
+  it('laat bij een edit-stap de commit aanpassen en dan doorgaan, zonder overslaan', async () => {
+    backend.status.mockResolvedValue(
+      status([], undefined, runningOperation({ kind: OperationKind.OperationRebase, interactive: true, edit: true, commit: 'abc1234'.padEnd(40, '0'), step: 2, total: 3 })),
+    );
+
+    const root = await render();
+
+    expect(root.querySelector('.operation__title')?.textContent).toBe('Interactive rebase of main');
+    expect(root.querySelector('.operation__detail')?.textContent).toBe('Step 2 of 3: stopped at abc1234 Werk op feature. Stage changes to add them to this commit, then continue.');
+    expect(root.querySelector('.operation__state')?.textContent?.trim()).toBe('Stopped to edit');
+    expect(button(root, 'Skip')).toBeUndefined();
+
+    button(root, 'Continue')?.click();
+    await vi.waitFor(() => expect(backend.continueOperation).toHaveBeenCalledWith(REPOSITORY.root));
+  });
+
   it('breekt pas af na bevestiging', async () => {
     backend.status.mockResolvedValue(status([], undefined, runningOperation()));
 

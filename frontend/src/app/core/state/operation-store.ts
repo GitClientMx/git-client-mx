@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, OperationKind, OperationState } from '../wails/backend';
+import { Backend, OperationKind, OperationState, RebasePlan, RebaseRequest } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
 import { StashStore } from './stash-store';
@@ -67,6 +67,35 @@ export class OperationStore {
   rebase(onto: string): Promise<OperationOutcome> {
 
     return this.act((root) => this.backend.rebase(root, onto), `the rebase onto ${onto}`);
+  }
+
+  /**
+   * De commits van een commit tot HEAD voor de editor van een interactieve rebase, of `null` als
+   * dat niet kan, zoals bij een merge-commit ertussen; de reden staat dan in `error`.
+   */
+  async rebasePlan(from: string): Promise<RebasePlan | null> {
+
+    const root = this.root();
+
+    if (root === null || this.busyState()) {
+      return null;
+    }
+
+    this.errorState.set(null);
+
+    try {
+      return await this.backend.rebasePlan(root, from);
+    } catch (error) {
+      this.errorState.set(toAppError(error));
+
+      return null;
+    }
+  }
+
+  /** Start een interactieve rebase met de keuzes uit de editor. */
+  interactiveRebase(request: RebaseRequest): Promise<OperationOutcome> {
+
+    return this.act((root) => this.backend.interactiveRebase(root, request), 'the interactive rebase');
   }
 
   /** Past een commit toe op de huidige branch. */

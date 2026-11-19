@@ -2317,6 +2317,16 @@ export class OperationState {
      */
     "message": string;
 
+    /**
+     * Interactive betekent een interactieve rebase (`rebase -i`), zoals de editor in Historie start.
+     */
+    "interactive": boolean;
+
+    /**
+     * Edit betekent dat een interactieve rebase stopte om Commit aan te passen (een `edit`-stap).
+     */
+    "edit": boolean;
+
     /** Creates a new OperationState instance. */
     constructor($$source: Partial<OperationState> = {}) {
         if (!("kind" in $$source)) {
@@ -2345,6 +2355,12 @@ export class OperationState {
         }
         if (!("message" in $$source)) {
             this["message"] = "";
+        }
+        if (!("interactive" in $$source)) {
+            this["interactive"] = false;
+        }
+        if (!("edit" in $$source)) {
+            this["edit"] = false;
         }
 
         Object.assign(this, $$source);
@@ -2752,6 +2768,257 @@ export class QueueTest {
 }
 
 /**
+ * RebaseAction is wat een interactieve rebase met een commit doet.
+ */
+export enum RebaseAction {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De stappen, zoals in de todo-lijst van git.
+     *
+     * RebasePick houdt de commit zoals hij is.
+     */
+    RebasePick = "pick",
+
+    /**
+     * RebaseReword houdt de commit met een nieuw bericht.
+     */
+    RebaseReword = "reword",
+
+    /**
+     * RebaseEdit stopt na de commit, om hem aan te passen.
+     */
+    RebaseEdit = "edit",
+
+    /**
+     * RebaseSquash voegt de commit samen met de vorige, met een nieuw bericht voor het geheel.
+     */
+    RebaseSquash = "squash",
+
+    /**
+     * RebaseFixup voegt de commit samen met de vorige en houdt het bericht van de vorige.
+     */
+    RebaseFixup = "fixup",
+
+    /**
+     * RebaseDrop laat de commit weg.
+     */
+    RebaseDrop = "drop",
+};
+
+/**
+ * RebaseCommit is een commit in het plan van een interactieve rebase.
+ */
+export class RebaseCommit {
+    "hash": string;
+    "subject": string;
+    "message": string;
+    "author": string;
+    "date": Date;
+
+    /**
+     * Pushed betekent dat de commit al op een remote branch staat.
+     */
+    "pushed": boolean;
+
+    /** Creates a new RebaseCommit instance. */
+    constructor($$source: Partial<RebaseCommit> = {}) {
+        if (!("hash" in $$source)) {
+            this["hash"] = "";
+        }
+        if (!("subject" in $$source)) {
+            this["subject"] = "";
+        }
+        if (!("message" in $$source)) {
+            this["message"] = "";
+        }
+        if (!("author" in $$source)) {
+            this["author"] = "";
+        }
+        if (!("date" in $$source)) {
+            this["date"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("pushed" in $$source)) {
+            this["pushed"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new RebaseCommit instance from a string or object.
+     */
+    static createFrom($$source: any = {}): RebaseCommit {
+        const $$createField4_0 = $Create.DateFromTime;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("date" in $$parsedSource) {
+            $$parsedSource["date"] = $$createField4_0($$parsedSource["date"]);
+        }
+        return new RebaseCommit($$parsedSource as Partial<RebaseCommit>);
+    }
+}
+
+/**
+ * RebasePlan is wat een interactieve rebase vanaf een commit zou herschrijven.
+ */
+export class RebasePlan {
+    /**
+     * Branch is de huidige branch.
+     */
+    "branch": string;
+
+    /**
+     * Head is HEAD; die hoort terug te komen in RebaseRequest.
+     */
+    "head": string;
+
+    /**
+     * Base is de commit waarop opnieuw wordt opgebouwd; leeg als de oudste commit de eerste van
+     * de repository is.
+     */
+    "base": string;
+
+    /**
+     * Upstream is de upstream van de branch, zoals "origin/main"; leeg als die er niet is.
+     */
+    "upstream": string;
+
+    /**
+     * Commits van de oudste (de gekozen commit) tot HEAD.
+     */
+    "commits": RebaseCommit[];
+
+    /** Creates a new RebasePlan instance. */
+    constructor($$source: Partial<RebasePlan> = {}) {
+        if (!("branch" in $$source)) {
+            this["branch"] = "";
+        }
+        if (!("head" in $$source)) {
+            this["head"] = "";
+        }
+        if (!("base" in $$source)) {
+            this["base"] = "";
+        }
+        if (!("upstream" in $$source)) {
+            this["upstream"] = "";
+        }
+        if (!("commits" in $$source)) {
+            this["commits"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new RebasePlan instance from a string or object.
+     */
+    static createFrom($$source: any = {}): RebasePlan {
+        const $$createField4_0 = $$createType49;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("commits" in $$parsedSource) {
+            $$parsedSource["commits"] = $$createField4_0($$parsedSource["commits"]);
+        }
+        return new RebasePlan($$parsedSource as Partial<RebasePlan>);
+    }
+}
+
+/**
+ * RebaseRequest is wat de gebruiker in de editor koos.
+ */
+export class RebaseRequest {
+    /**
+     * From is de oudste commit, zoals bij InteractiveRebasePlan.
+     */
+    "from": string;
+
+    /**
+     * Head is Head uit het plan: is de branch sindsdien verschoven, dan weigert de app.
+     */
+    "head": string;
+
+    /**
+     * Steps zijn alle commits uit het plan, elk één keer, in de nieuwe volgorde (de oudste boven).
+     */
+    "steps": RebaseStep[];
+
+    /**
+     * AllowPushed betekent dat de gebruiker weet dat gepushte commits herschreven worden en dat
+     * de branch daarna geforceerd gepusht moet worden.
+     */
+    "allowPushed": boolean;
+
+    /** Creates a new RebaseRequest instance. */
+    constructor($$source: Partial<RebaseRequest> = {}) {
+        if (!("from" in $$source)) {
+            this["from"] = "";
+        }
+        if (!("head" in $$source)) {
+            this["head"] = "";
+        }
+        if (!("steps" in $$source)) {
+            this["steps"] = [];
+        }
+        if (!("allowPushed" in $$source)) {
+            this["allowPushed"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new RebaseRequest instance from a string or object.
+     */
+    static createFrom($$source: any = {}): RebaseRequest {
+        const $$createField2_0 = $$createType51;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("steps" in $$parsedSource) {
+            $$parsedSource["steps"] = $$createField2_0($$parsedSource["steps"]);
+        }
+        return new RebaseRequest($$parsedSource as Partial<RebaseRequest>);
+    }
+}
+
+/**
+ * RebaseStep is één regel van de todo-lijst.
+ */
+export class RebaseStep {
+    "hash": string;
+    "action": RebaseAction;
+
+    /**
+     * Message is bij reword het nieuwe bericht, en bij de laatste stap van een groep met een
+     * squash het bericht van de samengevoegde commit. Bij andere stappen telt het niet.
+     */
+    "message": string;
+
+    /** Creates a new RebaseStep instance. */
+    constructor($$source: Partial<RebaseStep> = {}) {
+        if (!("hash" in $$source)) {
+            this["hash"] = "";
+        }
+        if (!("action" in $$source)) {
+            this["action"] = RebaseAction.$zero;
+        }
+        if (!("message" in $$source)) {
+            this["message"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new RebaseStep instance from a string or object.
+     */
+    static createFrom($$source: any = {}): RebaseStep {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new RebaseStep($$parsedSource as Partial<RebaseStep>);
+    }
+}
+
+/**
  * RecentRepository is een eerder geopende repository.
  */
 export class RecentRepository {
@@ -2879,7 +3146,7 @@ export class Reflog {
      * Creates a new Reflog instance from a string or object.
      */
     static createFrom($$source: any = {}): Reflog {
-        const $$createField0_0 = $$createType49;
+        const $$createField0_0 = $$createType53;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("entries" in $$parsedSource) {
             $$parsedSource["entries"] = $$createField0_0($$parsedSource["entries"]);
@@ -2995,7 +3262,7 @@ export class Repository {
      * Creates a new Repository instance from a string or object.
      */
     static createFrom($$source: any = {}): Repository {
-        const $$createField2_0 = $$createType50;
+        const $$createField2_0 = $$createType54;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField2_0($$parsedSource["head"]);
@@ -3047,7 +3314,7 @@ export class SSHKeys {
      * Creates a new SSHKeys instance from a string or object.
      */
     static createFrom($$source: any = {}): SSHKeys {
-        const $$createField1_0 = $$createType52;
+        const $$createField1_0 = $$createType56;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("keys" in $$parsedSource) {
             $$parsedSource["keys"] = $$createField1_0($$parsedSource["keys"]);
@@ -3260,9 +3527,9 @@ export class Status {
      * Creates a new Status instance from a string or object.
      */
     static createFrom($$source: any = {}): Status {
-        const $$createField0_0 = $$createType50;
-        const $$createField4_0 = $$createType54;
-        const $$createField5_0 = $$createType55;
+        const $$createField0_0 = $$createType54;
+        const $$createField4_0 = $$createType58;
+        const $$createField5_0 = $$createType59;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField0_0($$parsedSource["head"]);
@@ -3910,12 +4177,12 @@ export class WorktreeInfo {
     static createFrom($$source: any = {}): WorktreeInfo {
         const $$createField14_0 = $Create.DateFromTime;
         const $$createField16_0 = $Create.DateFromTime;
-        const $$createField19_0 = $$createType57;
+        const $$createField19_0 = $$createType61;
         const $$createField20_0 = $$createType8;
-        const $$createField21_0 = $$createType59;
-        const $$createField22_0 = $$createType59;
+        const $$createField21_0 = $$createType63;
+        const $$createField22_0 = $$createType63;
         const $$createField23_0 = $$createType17;
-        const $$createField24_0 = $$createType61;
+        const $$createField24_0 = $$createType65;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastActivity" in $$parsedSource) {
             $$parsedSource["lastActivity"] = $$createField14_0($$parsedSource["lastActivity"]);
@@ -3984,8 +4251,8 @@ export class WorktreeList {
      * Creates a new WorktreeList instance from a string or object.
      */
     static createFrom($$source: any = {}): WorktreeList {
-        const $$createField2_0 = $$createType63;
-        const $$createField3_0 = $$createType65;
+        const $$createField2_0 = $$createType67;
+        const $$createField3_0 = $$createType69;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("worktrees" in $$parsedSource) {
             $$parsedSource["worktrees"] = $$createField2_0($$parsedSource["worktrees"]);
@@ -4121,21 +4388,25 @@ const $$createType44 = QueueSmell.createFrom;
 const $$createType45 = $Create.Array($$createType44);
 const $$createType46 = QueueFinding.createFrom;
 const $$createType47 = $Create.Array($$createType46);
-const $$createType48 = ReflogEntry.createFrom;
+const $$createType48 = RebaseCommit.createFrom;
 const $$createType49 = $Create.Array($$createType48);
-const $$createType50 = Head.createFrom;
-const $$createType51 = sshkeys$0.Key.createFrom;
-const $$createType52 = $Create.Array($$createType51);
-const $$createType53 = FileStatus.createFrom;
-const $$createType54 = $Create.Array($$createType53);
-const $$createType55 = OperationState.createFrom;
-const $$createType56 = DiffStat.createFrom;
-const $$createType57 = $Create.Nullable($$createType56);
-const $$createType58 = WorktreeOverlap.createFrom;
-const $$createType59 = $Create.Array($$createType58);
-const $$createType60 = BoundaryFile.createFrom;
-const $$createType61 = $Create.Array($$createType60);
-const $$createType62 = WorktreeInfo.createFrom;
+const $$createType50 = RebaseStep.createFrom;
+const $$createType51 = $Create.Array($$createType50);
+const $$createType52 = ReflogEntry.createFrom;
+const $$createType53 = $Create.Array($$createType52);
+const $$createType54 = Head.createFrom;
+const $$createType55 = sshkeys$0.Key.createFrom;
+const $$createType56 = $Create.Array($$createType55);
+const $$createType57 = FileStatus.createFrom;
+const $$createType58 = $Create.Array($$createType57);
+const $$createType59 = OperationState.createFrom;
+const $$createType60 = DiffStat.createFrom;
+const $$createType61 = $Create.Nullable($$createType60);
+const $$createType62 = WorktreeOverlap.createFrom;
 const $$createType63 = $Create.Array($$createType62);
-const $$createType64 = WorktreeGroup.createFrom;
+const $$createType64 = BoundaryFile.createFrom;
 const $$createType65 = $Create.Array($$createType64);
+const $$createType66 = WorktreeInfo.createFrom;
+const $$createType67 = $Create.Array($$createType66);
+const $$createType68 = WorktreeGroup.createFrom;
+const $$createType69 = $Create.Array($$createType68);

@@ -50,7 +50,7 @@ interface MenuCommit {
 /**
  * De weergave Historie: boven de commits met graph, onder de gekozen commit met zijn bestanden en
  * de diff van het gekozen bestand. Op een commit (rechtsklik, of Acties bij de details): een
- * branch of tag maken, cherry-pick, revert, checkout en reset.
+ * branch of tag maken, cherry-pick, revert, checkout, reset en een interactieve rebase.
  */
 @Component({
   selector: 'app-history-page',
@@ -273,6 +273,24 @@ export class HistoryPage {
 
     if (mode !== null) {
       await this.branches.resetTo(commit.hash, mode);
+    }
+  }
+
+  /** Opent de editor met de commits van deze commit tot HEAD, en start daarna de rebase. */
+  protected async interactiveRebase(commit: MenuCommit): Promise<void> {
+
+    const plan = await this.operations.rebasePlan(commit.hash);
+
+    if (plan === null) {
+      return;
+    }
+
+    // Pas hier geladen: de editor (met slepen van de CDK) hoeft niet in de eerste bundel.
+    const { askRebase } = await import('../rebase/rebase-editor');
+    const request = await askRebase(this.dialog, plan);
+
+    if (request !== null && (await this.operations.interactiveRebase(request)) === 'conflict') {
+      await this.router.navigateByUrl('/changes');
     }
   }
 

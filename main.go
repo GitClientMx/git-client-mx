@@ -2,7 +2,8 @@
 // met een Go-backend die de geïnstalleerde git aanstuurt.
 //
 // Dezelfde binary is ook de askpass-helper: start git hem met de variabelen uit askpass.Env, dan
-// vraagt hij het antwoord aan de draaiende app en stopt meteen weer.
+// vraagt hij het antwoord aan de draaiende app en stopt meteen weer. En hij is de editor van een
+// interactieve rebase (rebaseedit.Env): dan schrijft hij de todo-lijst of een bericht.
 package main
 
 import (
@@ -25,6 +26,7 @@ import (
 	"git-client-mx/internal/desktop"
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/mcp"
+	"git-client-mx/internal/rebaseedit"
 	"git-client-mx/internal/repo"
 	"git-client-mx/internal/services"
 	"git-client-mx/internal/settings"
@@ -114,6 +116,11 @@ func claudeError(err error) error {
 }
 
 func main() {
+	// Als editor van een interactieve rebase gestart door git: de todo-lijst of het bericht
+	// schrijven. Vóór askpass, want de variabelen van askpass staan ook in deze omgeving.
+	if rebaseedit.HelperMode(os.Args[1:]) {
+		os.Exit(rebaseedit.Run(os.Args[1:], os.Stderr))
+	}
 	// Als askpass-helper gestart door git: geen venster, alleen de vraag doorgeven.
 	if askpass.ClientMode() {
 		os.Exit(askpass.RunClient(os.Args[1:], os.Stdout, os.Stderr))
@@ -137,6 +144,10 @@ func main() {
 	} else {
 		runner.SetExtraEnv(server.Env(executable))
 		defer server.Close() //nolint:errcheck // Bij afsluiten valt er niets meer te doen.
+	}
+	// Zonder pad naar de binary kan alles nog, behalve een interactieve rebase.
+	if executable, err := os.Executable(); err == nil {
+		workspace.SetHelper(executable)
 	}
 
 	// De watcher meldt pas iets na Open, en dan draait de app al.

@@ -44,6 +44,11 @@ type Operation struct {
 	Step, Total int
 	// Message is het voorgestelde commitbericht (MERGE_MSG), zonder commentaarregels.
 	Message string
+	// Interactive betekent een rebase met een todo-lijst (`rebase -i`).
+	Interactive bool
+	// Edit betekent dat een interactieve rebase stopte bij een `edit`: de commit is toegepast en
+	// kan aangepast worden voordat de rebase verder gaat.
+	Edit bool
 }
 
 // Operation leest welke bewerking er bezig is. Zonder bewerking is Kind OperationNone.
@@ -76,12 +81,15 @@ func ReadOperation(gitDir string) Operation {
 	switch {
 	case exists("rebase-merge"):
 		return Operation{
-			Kind:     OperationRebase,
-			HeadName: headName(read("rebase-merge/head-name")),
-			Onto:     read("rebase-merge/onto"),
-			Incoming: firstLineOf(read("REBASE_HEAD")),
-			Step:     number(read("rebase-merge/msgnum")),
-			Total:    number(read("rebase-merge/end")),
+			Kind:        OperationRebase,
+			HeadName:    headName(read("rebase-merge/head-name")),
+			Onto:        read("rebase-merge/onto"),
+			Incoming:    firstLineOf(read("REBASE_HEAD")),
+			Step:        number(read("rebase-merge/msgnum")),
+			Total:       number(read("rebase-merge/end")),
+			Interactive: exists("rebase-merge/interactive"),
+			// git schrijft "amend" alleen als een edit-stap zonder conflict stopte.
+			Edit: exists("rebase-merge/amend"),
 		}
 	case exists("rebase-apply/applying"):
 		return Operation{Kind: OperationApply, Step: number(read("rebase-apply/next")), Total: number(read("rebase-apply/last"))}

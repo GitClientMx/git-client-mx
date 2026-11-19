@@ -37,6 +37,10 @@ type OperationState struct {
 	Total int `json:"total"`
 	// Message is bij een merge het voorgestelde commitbericht.
 	Message string `json:"message"`
+	// Interactive betekent een interactieve rebase (`rebase -i`), zoals de editor in Historie start.
+	Interactive bool `json:"interactive"`
+	// Edit betekent dat een interactieve rebase stopte om Commit aan te passen (een `edit`-stap).
+	Edit bool `json:"edit"`
 }
 
 // operationState leest de lopende bewerking en zoekt er leesbare namen bij. head is de huidige
@@ -55,6 +59,9 @@ func (w *Workspace) operationState(ctx context.Context, root string, head git.He
 		Step:    op.Step,
 		Total:   op.Total,
 		Message: op.Message,
+
+		Interactive: op.Interactive,
+		Edit:        op.Edit,
 	}
 	// Namen zijn een hulp bij het lezen; zonder kunnen we verder met de korte hash.
 	state.Subject, _ = w.git.CommitSubject(ctx, root, op.Incoming)
@@ -186,7 +193,7 @@ func (s *OperationService) Continue(ctx context.Context, root string) error {
 		return &Error{Code: CodeConflict}
 	}
 
-	err = runner.ContinueOperation(ctx, root, op.Kind)
+	err = s.continueOperation(ctx, root, op)
 	if err == nil {
 		s.workspace.finishPending(ctx, root)
 
@@ -240,7 +247,7 @@ func (s *OperationService) Skip(ctx context.Context, root string) error {
 		return toError(git.ErrOperationUnsupported)
 	}
 
-	err = s.workspace.conflictOr(ctx, root, s.workspace.git.SkipOperation(ctx, root, op.Kind))
+	err = s.workspace.conflictOr(ctx, root, s.skipOperation(ctx, root, op))
 	if err == nil {
 		s.workspace.finishPending(ctx, root)
 	}

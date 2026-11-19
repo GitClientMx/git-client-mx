@@ -24,11 +24,23 @@ type Workspace struct {
 	gitDirs map[string]string
 	// undo legt vast hoe acties terug kunnen (zie UndoService).
 	undo *undoLog
+	// helper is de app-binary, die git als editor van een interactieve rebase start (zie
+	// package rebaseedit); leeg als die er niet is.
+	helper string
 }
 
 // NewWorkspace maakt een Workspace zonder open repositories.
 func NewWorkspace(runner *git.Runner) *Workspace {
 	return &Workspace{git: runner, open: map[string]struct{}{}, busy: map[string]bool{}, gitDirs: map[string]string{}, undo: newUndoLog()}
+}
+
+// SetHelper zet de binary die git als editor van een interactieve rebase start: de app zelf, die
+// dan rebaseedit.Run uitvoert. Zonder helper kan de app geen interactieve rebase doen.
+func (w *Workspace) SetHelper(executable string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	w.helper = executable
 }
 
 func (w *Workspace) add(root string) {

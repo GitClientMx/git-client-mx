@@ -50,12 +50,22 @@ export class OperationBar {
 
     return operation === null ? null : texts(operation);
   });
-  /** Een merge en `git am` kennen geen overslaan; `git am` kan de app helemaal niet voortzetten. */
+  /**
+   * Een merge en `git am` kennen geen overslaan; `git am` kan de app helemaal niet voortzetten. Bij
+   * een edit-stap is de commit al toegepast: overslaan zou alleen wijzigingen weggooien.
+   */
   protected readonly canSkip = computed(() => {
-    const kind = this.store.operation()?.kind;
+    const operation = this.store.operation();
+    const kind = operation?.kind;
+
+    if (operation?.edit === true) {
+      return false;
+    }
 
     return kind === OperationKind.OperationRebase || kind === OperationKind.OperationCherryPick || kind === OperationKind.OperationRevert;
   });
+  /** Een interactieve rebase die stopte om een commit aan te passen (een edit-stap). */
+  protected readonly editing = computed(() => this.store.operation()?.edit === true);
   protected readonly supported = computed(() => this.store.operation()?.kind !== OperationKind.OperationApply);
   protected readonly continueLabel = computed(() => (this.store.operation()?.kind === OperationKind.OperationMerge ? 'Complete merge' : 'Continue'));
   protected readonly showConflictsLink = computed(() => this.store.conflicts() > 0 && !this.url().startsWith('/changes'));
@@ -131,6 +141,18 @@ function texts(operation: OperationState): Texts {
     case OperationKind.OperationMerge:
       return { title: `Merging ${operation.theirs} into ${operation.ours}`, detail: operation.subject, noun: 'merge' };
     case OperationKind.OperationRebase:
+      if (operation.edit) {
+        return {
+          title: `Interactive rebase of ${operation.branch || 'HEAD'}`,
+          detail: `${step === '' ? 'Stopped' : `${step}stopped`} at ${describeCommit(operation)}. Stage changes to add them to this commit, then continue.`,
+          noun: 'rebase',
+        };
+      }
+
+      if (operation.interactive) {
+        return { title: `Interactive rebase of ${operation.branch || 'HEAD'}`, detail: step + describeCommit(operation), noun: 'rebase' };
+      }
+
       return { title: `Rebasing ${operation.branch || 'HEAD'} onto ${operation.ours}`, detail: step + describeCommit(operation), noun: 'rebase' };
     case OperationKind.OperationCherryPick:
       return { title: `Cherry-picking onto ${operation.branch || 'HEAD'}`, detail: describeCommit(operation), noun: 'cherry-pick' };

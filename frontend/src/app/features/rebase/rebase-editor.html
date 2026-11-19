@@ -1,0 +1,88 @@
+<form class="dialog rebase" (submit)="$event.preventDefault(); start()">
+  <h2 id="rebase-title" class="dialog__title">Interactive rebase of {{ plan.branch }}</h2>
+  <p class="dialog__message">
+    {{ range }}, oldest at the top. Choose what happens to each commit, and drag a commit (or use the arrow keys on its handle) to change the order.
+  </p>
+
+  <ol class="rebase__list" cdkDropList cdkDropListLockAxis="y" (cdkDropListDropped)="dropped($event)" aria-label="Commits, oldest first">
+    @for (item of items(); track item.commit.hash; let i = $index) {
+      <li
+        class="rebase__item"
+        cdkDrag
+        [class.rebase__item--joined]="item.action === squash || item.action === fixup"
+        [class.rebase__item--dropped]="item.action === drop"
+      >
+        <div class="rebase__row">
+          <button
+            #handle
+            type="button"
+            class="rebase__handle"
+            cdkDragHandle
+            [attr.aria-label]="'Move ' + quoted(item.commit)"
+            aria-describedby="rebase-move-hint"
+            (keydown)="moveByKey($event, i)"
+          >
+            <app-icon name="menu" [size]="14" />
+          </button>
+          <span class="rebase__hash mono">{{ short(item.commit.hash) }}</span>
+          <span class="rebase__subject" [title]="item.commit.message">{{ item.commit.subject }}</span>
+          @if (item.commit.pushed) {
+            <span class="rebase__badge" [title]="'Already on ' + remote()">pushed</span>
+          }
+          <select class="rebase__action field__input" [value]="item.action" [attr.aria-label]="'Action for ' + quoted(item.commit)" (change)="setAction(i, $event)">
+            @for (choice of actions; track choice.action) {
+              <option [value]="choice.action" [selected]="choice.action === item.action">{{ choice.label }}</option>
+            }
+          </select>
+        </div>
+
+        @if (showsReword(item, i)) {
+          <label class="rebase__message">
+            <span class="dialog__hint">New message</span>
+            <textarea class="field__input mono" rows="3" [value]="item.message" (input)="setMessage(i, $event)"></textarea>
+          </label>
+        }
+        @if (squashEnds().get(i); as group) {
+          <label class="rebase__message">
+            <span class="dialog__hint">Message for the combined commit</span>
+            <textarea class="field__input mono" rows="4" [value]="groupMessage(group)" (input)="setGroupMessage(group, $event)"></textarea>
+          </label>
+        }
+      </li>
+    }
+  </ol>
+  <p id="rebase-move-hint" class="rebase__hidden">Use the up and down arrow keys to move the commit, Home and End for the top and the bottom.</p>
+  <p class="rebase__hidden" aria-live="polite">{{ announcement() }}</p>
+
+  @if (pushed().length > 0) {
+    <div class="rebase__warning" role="note">
+      <p>
+        <strong>{{ pushedText() }}.</strong>
+        Rewriting them gives them new hashes. Afterwards you have to force-push {{ plan.branch }}, and anyone who already has these commits has to repair
+        their copy.
+      </p>
+      <label class="dialog__option">
+        <input type="checkbox" [checked]="allowPushed()" (change)="setAllowPushed($event)" />
+        I understand: I will force-push {{ plan.branch }} afterwards
+      </label>
+    </div>
+  }
+
+  <section class="rebase__summary" aria-labelledby="rebase-summary-title">
+    <h3 id="rebase-summary-title" class="rebase__heading">What will happen</h3>
+    <ul class="rebase__lines">
+      @for (line of summary(); track $index) {
+        <li>{{ line }}</li>
+      }
+    </ul>
+    @for (problem of problems(); track $index) {
+      <p class="dialog__error">{{ problem }}</p>
+    }
+    <p class="dialog__hint">If git stops for a conflict or an edit, the bar at the top takes over. Afterwards, Undo puts {{ plan.branch }} back as it was.</p>
+  </section>
+
+  <div class="dialog__actions">
+    <button type="button" class="button" (click)="ref.close(null)">Cancel</button>
+    <button type="submit" class="button button--primary" [disabled]="!canStart()">Start rebase</button>
+  </div>
+</form>
