@@ -1,0 +1,336 @@
+package services
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"testing"
+
+	"git-client-mx/internal/git"
+)
+
+// cloneEnv is een bare repository met één commit (a.txt) als bron voor een clone, en een lege map
+// waarin de nieuwe repositories komen.
+type cloneEnv struct {
+	*env
+	bare     string
+	parent   string
+	notifier *fakeNotifier
+	clones   *CloneService
+}
+
+func newCloneEnv(t *testing.T) *cloneEnv {
+	t.Helper()
+
+	e := newEnv(t)
+	base := filepath.Dir(e.dir)
+	bare := filepath.Join(base, "remote.git")
+	runIn(t, base, "init", "--quiet", "--bare", "--initial-branch=main", bare)
+	e.git("init", "--quiet", "--initial-branch=main")
+	e.commit("a.txt", "a\n")
+	e.git("push", "--quiet", bare, "main")
+
+	notifier := &fakeNotifier{}
+
+	return &cloneEnv{env: e, bare: bare, parent: t.TempDir(), notifier: notifier, clones: NewCloneService(git.NewRunner(), notifier)}
+}
+
+// fileURL is het adres van een lokale map als file://-URL. Daarmee kloont git zoals over het
+// netwerk, met voortgang; een gewoon pad kopieert git direct.
+func fileURL(path string) string {
+	path = filepath.ToSlash(path)
+	if !strings.HasPrefix(path, "/") {
+		path = "/" + path
+	}
+
+	return "file://" + path
+}
+
+// assertEntries controleert wat er in dir staat; nil betekent dat dir er niet is.
+func assertEntries(t *testing.T, dir string, want []string) {
+	t.Helper()
+
+	entries, err := os.ReadDir(dir)
+	if want == nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("%s hoort er niet te zijn: %d bestanden, %v", dir, len(entries), err)
+		}
+		return
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var got []string
+	for _, entry := range entries {
+		got = append(got, entry.Name())
+	}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("%s bevat %v, want %v", dir, got, want)
+	}
+}
+
+func TestCloneFromABareRepository(t *testing.T) {
+	c := newCloneEnv(t)
+	ctx := context.Background()
+
+	dest, err := c.clones.Clone(ctx, fileURL(c.bare), c.parent, "kloon")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(c.parent, "kloon"); dest != want {
+		t.Errorf("Clone() = %q, want %q", dest, want)
+	}
+	if got, err := os.ReadFile(filepath.Join(dest, "a.txt")); err != nil || string(got) != "a\n" {
+		t.Errorf("a.txt = %q, %v", got, err)
+	}
+
+	// Daarna te openen zoals elke repository, op de branch van de remote.
+	repo, err := c.repos.Open(ctx, dest)
+	if err != nil || repo.Head.Branch != "main" {
+		t.Errorf("Open na Clone = %+v, %v", repo, err)
+	}
+
+	progress := c.notifier.progressEvents()
+	measured := false
+	for _, p := range progress {
+		if p.Root != dest || p.Operation != SyncClone {
+			t.Errorf("voortgang = %+v", p)
+		}
+		if p.Percent >= 0 {
+			measured = true
+		}
+	}
+	if !measured {
+		t.Errorf("geen voortgang met percentage in %+v", progress)
+	}
+
+	// Ook in een lege map die er al was, en met een gewoon pad als adres.
+	empty := filepath.Join(c.parent, "leeg")
+	if err := os.Mkdir(empty, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.clones.Clone(ctx, c.bare, c.parent, "leeg"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(empty, "a.txt")); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestCloneRefusesAnExistingFolderThatIsNotEmpty(t *testing.T) {
+	c := newCloneEnv(t)
+	ctx := context.Background()
+
+	busy := filepath.Join(c.parent, "bezet")
+	if err := os.Mkdir(busy, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(busy, "eigen.txt"), []byte("van mij\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(c.parent, "bestand"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, name := range []string{"bezet", "bestand"} {
+		_, err := c.clones.Clone(ctx, c.bare, c.parent, name)
+		assertCode(t, err, CodeDestinationExists)
+	}
+
+	// Niets aangeraakt.
+	assertEntries(t, busy, []string{"eigen.txt"})
+	if got, err := os.ReadFile(filepath.Join(c.parent, "bestand")); err != nil || string(got) != "x" {
+		t.Errorf("bestand = %q, %v", got, err)
+	}
+}
+
+func TestFailedCloneLeavesNothingBehind(t *testing.T) {
+	c := newCloneEnv(t)
+	ctx := context.Background()
+	missing := filepath.Join(filepath.Dir(c.bare), "weg.git")
+
+	_, err := c.clones.Clone(ctx, missing, c.parent, "kloon")
+	assertCode(t, err, CodeRemoteNotFound)
+	assertEntries(t, filepath.Join(c.parent, "kloon"), nil)
+
+	// Een lege map die er al was, blijft staan, en blijft leeg.
+	empty := filepath.Join(c.parent, "leeg")
+	if err := os.Mkdir(empty, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	_, err = c.clones.Clone(ctx, fileURL(missing), c.parent, "leeg")
+	assertCode(t, err, CodeRemoteNotFound)
+	assertEntries(t, empty, []string{})
+}
+
+// cancelNotifier breekt de clone af bij de eerste voortgangsmelding: git loopt dan al en heeft de
+// map gevuld.
+type cancelNotifier struct {
+	once   sync.Once
+	cancel context.CancelFunc
+}
+
+func (n *cancelNotifier) Emit(string, any) {
+	n.once.Do(n.cancel)
+}
+
+func TestCancelledCloneLeavesNothingBehind(t *testing.T) {
+	c := newCloneEnv(t)
+
+	for _, existing := range []bool{false, true} {
+		name := "nieuw"
+		if existing {
+			name = "bestaand"
+			if err := os.Mkdir(filepath.Join(c.parent, name), 0o700); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		ctx, cancel := context.WithCancel(context.Background())
+		clones := NewCloneService(git.NewRunner(), &cancelNotifier{cancel: cancel})
+
+		_, err := clones.Clone(ctx, fileURL(c.bare), c.parent, name)
+		cancel()
+		assertCode(t, err, CodeCancelled)
+
+		if existing {
+			assertEntries(t, filepath.Join(c.parent, name), []string{})
+		} else {
+			assertEntries(t, filepath.Join(c.parent, name), nil)
+		}
+	}
+}
+
+func TestCloneRejectsInvalidInput(t *testing.T) {
+	c := newCloneEnv(t)
+	ctx := context.Background()
+
+	for _, url := range []string{"", "  ", "--upload-pack=touch x", "https://example.invalid/a\nb"} {
+		_, err := c.clones.Clone(ctx, url, c.parent, "kloon")
+		assertCode(t, err, CodeInvalidArgument)
+	}
+	for _, parent := range []string{"", "relatief", filepath.Join("a", "b")} {
+		_, err := c.clones.Clone(ctx, c.bare, parent, "kloon")
+		assertCode(t, err, CodeInvalidArgument)
+	}
+	_, err := c.clones.Clone(ctx, c.bare, filepath.Join(c.parent, "bestaat-niet"), "kloon")
+	assertCode(t, err, CodeNotFound)
+
+	names := []string{"", ".", "..", "a/b", `a\b`, "a:b", "naam.", "naam ", " naam", "a\tb", "a*b"}
+	if runtime.GOOS == "windows" {
+		names = append(names, "NUL", "con")
+	}
+	for _, name := range names {
+		_, err := c.clones.Clone(ctx, c.bare, c.parent, name)
+		assertCode(t, err, CodeInvalidFolderName)
+		_, err = c.clones.Init(ctx, c.parent, name, "main")
+		assertCode(t, err, CodeInvalidFolderName)
+	}
+
+	assertEntries(t, c.parent, []string{})
+}
+
+func TestInitWithBranch(t *testing.T) {
+	c := newCloneEnv(t)
+	ctx := context.Background()
+	runner := git.NewRunner()
+
+	dest, err := c.clones.Init(ctx, c.parent, "nieuw", "trunk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if head, err := runner.Head(ctx, dest); err != nil || head.Branch != "trunk" || !head.Unborn {
+		t.Errorf("Head = %+v, %v", head, err)
+	}
+
+	// Zonder branch: init.defaultBranch, of anders main.
+	if branch, err := c.clones.DefaultBranch(ctx); err != nil || branch != DefaultInitialBranch {
+		t.Errorf("DefaultBranch() = %q, %v", branch, err)
+	}
+	dest, err = c.clones.Init(ctx, c.parent, "standaard", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if head, _ := runner.Head(ctx, dest); head.Branch != DefaultInitialBranch {
+		t.Errorf("Head zonder branch = %+v", head)
+	}
+
+	c.git("config", "--global", "init.defaultBranch", "ontwikkel")
+	if branch, err := c.clones.DefaultBranch(ctx); err != nil || branch != "ontwikkel" {
+		t.Errorf("DefaultBranch() met config = %q, %v", branch, err)
+	}
+
+	// Een ongeldige branch: geen map erbij.
+	_, err = c.clones.Init(ctx, c.parent, "fout", "a..b")
+	assertCode(t, err, CodeInvalidBranch)
+	assertEntries(t, filepath.Join(c.parent, "fout"), nil)
+}
+
+func TestInitInAnExistingFolder(t *testing.T) {
+	c := newCloneEnv(t)
+	ctx := context.Background()
+
+	project := filepath.Join(c.parent, "project")
+	if err := os.Mkdir(project, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(project, "main.go"), []byte("package main\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// Een map met bestanden mag: die blijven staan.
+	dest, err := c.clones.Init(ctx, c.parent, "project", "main")
+	if err != nil || dest != project {
+		t.Fatalf("Init() = %q, %v", dest, err)
+	}
+	assertEntries(t, project, []string{".git", "main.go"})
+
+	// Een tweede keer niet: daar staat al een repository.
+	_, err = c.clones.Init(ctx, c.parent, "project", "main")
+	assertCode(t, err, CodeAlreadyRepository)
+
+	// Een bestand met die naam ook niet.
+	if err := os.WriteFile(filepath.Join(c.parent, "bestand"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err = c.clones.Init(ctx, c.parent, "bestand", "main")
+	assertCode(t, err, CodeDestinationExists)
+}
+
+func TestCloneOneAtATimePerFolder(t *testing.T) {
+	clones := NewCloneService(nil, nil)
+	dest := filepath.Join(t.TempDir(), "kloon")
+
+	release, err := clones.claim(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = clones.claim(dest)
+	assertCode(t, err, CodeBusy)
+
+	release()
+	if _, err := clones.claim(dest); err != nil {
+		t.Errorf("claim na release: %v", err)
+	}
+}
+
+func TestToErrorRecognisesRemoteProblems(t *testing.T) {
+	tests := []struct {
+		stderr string
+		code   string
+	}{
+		{"fatal: unable to access 'https://nohost.invalid/x.git/': Could not resolve host: nohost.invalid", CodeHostUnknown},
+		{"remote: Repository not found.\nfatal: repository 'https://example.invalid/x.git/' not found", CodeRemoteNotFound},
+		// Een geweigerde login gaat voor: dat is wat de gebruiker kan oplossen.
+		{"remote: Repository not found.\nfatal: Authentication failed for 'https://example.invalid/x.git/'", CodeAuthFailed},
+	}
+
+	for _, tt := range tests {
+		assertCode(t, toError(&git.Error{ExitCode: 128, Stderr: tt.stderr}), tt.code)
+	}
+}

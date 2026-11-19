@@ -64,6 +64,20 @@ const (
 	CodeInvalidKeyName = "invalid_key_name"
 )
 
+// Foutcodes rond het adres van een remote, en van clone en init (CloneService).
+const (
+	// CodeHostUnknown: de host uit het adres is niet te vinden (een typfout, of geen netwerk).
+	CodeHostUnknown = "host_unknown"
+	// CodeRemoteNotFound: op het adres staat geen repository, of je hebt er geen toegang toe.
+	CodeRemoteNotFound = "remote_not_found"
+	// CodeDestinationExists: de map voor de nieuwe repository bestaat al en is niet leeg, of is
+	// geen map.
+	CodeDestinationExists = "destination_exists"
+	// CodeAlreadyRepository: in de map staat al een repository; open hem in plaats van init.
+	CodeAlreadyRepository = "already_repository"
+	CodeInvalidFolderName = "invalid_folder_name"
+)
+
 // Foutcodes van de cockpit voor worktrees en agents (WorktreeService).
 const (
 	// CodeWorktreeLocked: er draait nog een agent in de worktree (git worktree lock).
@@ -176,6 +190,12 @@ func toError(err error) error {
 	case errors.As(err, &gitErr):
 		if problem, ok := git.FindAuthProblem(gitErr.Stderr); ok {
 			return &Error{Code: CodeAuthFailed, Detail: gitErr.Stderr, Remote: problem.Remote}
+		}
+		switch {
+		case git.HostUnknown(gitErr.Stderr):
+			return &Error{Code: CodeHostUnknown, Detail: gitErr.Stderr}
+		case git.RemoteNotFound(gitErr.Stderr):
+			return &Error{Code: CodeRemoteNotFound, Detail: gitErr.Stderr}
 		}
 		return &Error{Code: CodeGitFailed, Detail: gitErr.Stderr}
 	default:

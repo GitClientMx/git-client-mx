@@ -32,7 +32,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 24 | Merge-dossier per agent-branch | Klaar (18 nov. 2026), met de agent-smells van 21; release-notes later |
 | 25 | Grenzen voor agents per repository | Klaar (18 nov. 2026), met een vinkje in het merge-dossier van 24 |
 | 26 | De forge in de app: CI-status, pull/merge requests en releases, herkend aan de remote | Fase 1 klaar (18 nov. 2026): herkennen en CI-status in Historie; PR/MR en **Release…** open |
-| 27 | Clone en init vanuit de app | Idee (18 nov. 2026) |
+| 27 | Clone en init vanuit de app | Klaar (19 nov. 2026); een lijst van je repositories bij een forge later |
 | 28 | Twee refs vergelijken | Idee (18 nov. 2026) |
 | 29 | Reflog als Lost & found | Idee (18 nov. 2026) |
 | 30 | Vangnet: snapshots van ongecommit werk | Idee (18 nov. 2026) |
@@ -534,6 +534,25 @@ SSH) en een doelmap, met de voortgang die Fetch en Pull al tonen (`SyncProgress`
 de bestaande askpass (`internal/askpass`). Daarna staat de repository in de recente lijst en
 opent hij als tab. **New repository…** doet `git init` met een eerste branch naar keuze. Later: een
 lijst van je repositories bij een forge (26), als je daar aangemeld bent.
+
+Klaar (19 nov. 2026):
+- `CloneService` (`internal/services/clone.go`) met `Clone`, `Init` en `DefaultBranch`; in
+  `internal/git/clone.go` de aanroepen van git. De URL gaat als los argument na `--` naar
+  `git clone --progress`, nooit via een shell. De nieuwe map komt altijd direct in een bestaande
+  map (één geldige mapnaam), dus opruimen kan nooit verder reiken.
+- Een clone weigert een map die bestaat en niet leeg is (`destination_exists`). Mislukt of breekt
+  hij af, dan haalt de app alleen weg wat hij zelf maakte: de map, of wat er in een lege map kwam.
+- Voortgang als `SyncProgress` met operatie `clone`, afbreekbaar, in de dialoog zelf; aanmelden via
+  de credential helper en askpass, met **Sign in again** na een geweigerde HTTPS-login.
+- **New repository…**: een bestaande of nieuwe map, eerste branch vooraf `init.defaultBranch` of
+  `main`; een map die al een repository is, weigert de app (`already_repository`).
+- Nieuwe foutcodes, ook voor fetch, pull en push: `host_unknown` en `remote_not_found`; verder
+  `invalid_folder_name`.
+- Op het startscherm, in het repositorymenu en in de command palette. Go-tests met een lokale bare
+  repository als bron (voortgang, afbreken ruimt op, init met branch, weigeren van een niet-lege
+  map) en Vitest-specs voor beide dialogen.
+
+Nog open: de lijst van je repositories bij een forge (26), en submodules meeklonen (39).
 
 ### 28. Twee refs vergelijken
 

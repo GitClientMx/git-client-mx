@@ -3180,6 +3180,11 @@ export enum SyncOperation {
     SyncFetch = "fetch",
     SyncPull = "pull",
     SyncPush = "push",
+
+    /**
+     * SyncClone is een clone van CloneService; Root is dan de nieuwe map.
+     */
+    SyncClone = "clone",
 };
 
 /**

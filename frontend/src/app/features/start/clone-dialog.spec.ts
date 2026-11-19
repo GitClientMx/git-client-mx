@@ -1,0 +1,236 @@
+import { Dialog } from '@angular/cdk/dialog';
+import { ApplicationRef } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Mock } from 'vitest';
+
+import { RepositoryStore } from '../../core/state/repository-store';
+import { AppError } from '../../core/wails/app-error';
+import { Operation, SyncOperation } from '../../core/wails/backend';
+import { createFakeBackend, FakeBackend, operation, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { cloneAndOpen } from './clone-dialog';
+import { rememberLocation } from './new-repository';
+
+/** Een clone die blijft lopen tot hij afgebroken wordt; dan wijst hij af met `cancelled`, zoals Wails. */
+function pendingClone(): { clone: Operation<string>; cancel: Mock<() => void> } {
+
+  let fail: (error: AppError) => void = () => undefined;
+  const result = new Promise<string>((_resolve, reject) => {
+    fail = reject;
+  });
+  const cancel = vi.fn(() => fail(new AppError('cancelled', '')));
+
+  return { clone: { result, cancel }, cancel };
+}
+
+describe('CloneDialog', () => {
+  let backend: FakeBackend;
+
+  beforeEach(() => {
+    backend = createFakeBackend();
+    TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
+  });
+
+  afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = '')));
+
+  /** Opent de dialoog; het resultaat zit in een object, anders wacht `await` tot hij sluit. */
+  async function open(): Promise<{ opened: Promise<boolean> }> {
+
+    const opened = cloneAndOpen(TestBed.inject(Dialog), TestBed.inject(RepositoryStore));
+
+    await vi.waitFor(() => expect(dialog()).not.toBeNull());
+    await settle();
+
+    return { opened };
+  }
+
+  function settle(): Promise<void> {
+
+    return TestBed.inject(ApplicationRef).whenStable();
+  }
+
+  function dialog<T extends HTMLElement = HTMLElement>(): T | null {
+
+    return document.querySelector<T>('.clone');
+  }
+
+  function inputs(): HTMLInputElement[] {
+
+    return [...(dialog()?.querySelectorAll<HTMLInputElement>('input') ?? [])];
+  }
+
+  function button(label: string): HTMLButtonElement | undefined {
+
+    return [...(dialog()?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find((b) => b.textContent?.trim() === label);
+  }
+
+  async function type(index: number, text: string): Promise<void> {
+
+    const field = inputs()[index];
+
+    field.value = text;
+    field.dispatchEvent(new Event('input'));
+    await settle();
+  }
+
+  async function submit(): Promise<void> {
+
+    dialog<HTMLFormElement>()?.requestSubmit();
+    await settle();
+  }
+
+  function text(): string {
+
+    return dialog()?.textContent?.replace(/\s+/g, ' ') ?? '';
+  }
+
+  it('leidt de mapnaam af uit het adres, kloont, en opent de nieuwe repository als tab', async () => {
+    rememberLocation('C:\\code');
+    backend.openRepository.mockResolvedValue({ ...REPOSITORY, root: 'C:\\code\\repo', name: 'repo' });
+
+    const { opened } = await open();
+
+    expect(inputs()[1].value).toBe('C:\\code');
+
+    await type(0, 'git@codeberg.org:owner/repo.git');
+
+    expect(inputs()[2].value).toBe('repo');
+    expect(text()).toContain('Clones into C:\\code\\repo');
+
+    await submit();
+
+    expect(backend.cloneRepository).toHaveBeenCalledWith('git@codeberg.org:owner/repo.git', 'C:\\code', 'repo');
+    await expect(opened).resolves.toBe(true);
+    expect(backend.openRepository).toHaveBeenCalledWith('C:\\code\\repo');
+    expect(TestBed.inject(RepositoryStore).repository()?.root).toBe('C:\\code\\repo');
+    expect(dialog()).toBeNull();
+  });
+
+  it('houdt een zelf getypte naam vast, en kiest de map met de mapkiezer', async () => {
+    backend.chooseDirectory.mockResolvedValue('D:\\klonen');
+
+    await open();
+    await type(0, 'https://example.invalid/owner/repo.git');
+    await type(2, 'eigen-naam');
+    await type(0, 'https://example.invalid/owner/ander.git');
+
+    expect(inputs()[2].value).toBe('eigen-naam');
+
+    button('Choose…')?.click();
+    await vi.waitFor(() => expect(inputs()[1].value).toBe('D:\\klonen'));
+
+    await submit();
+
+    expect(backend.cloneRepository).toHaveBeenCalledWith('https://example.invalid/owner/ander.git', 'D:\\klonen', 'eigen-naam');
+  });
+
+  it('kloont niet zonder map, of met een ongeldige naam of adres', async () => {
+    await open();
+    await type(0, 'https://example.invalid/owner/repo.git');
+
+    // Geen map: niets te raden zonder recente repositories.
+    expect(button('Clone')?.disabled).toBe(true);
+
+    await type(1, 'C:\\code');
+
+    expect(button('Clone')?.disabled).toBe(false);
+
+    await type(2, 'a:b');
+
+    expect(text()).toContain('Use a folder name without');
+    expect(button('Clone')?.disabled).toBe(true);
+
+    await type(2, 'repo');
+    await type(0, '--upload-pack=x');
+
+    expect(text()).toContain('An address cannot start with "-".');
+    expect(button('Clone')?.disabled).toBe(true);
+    expect(backend.cloneRepository).not.toHaveBeenCalled();
+  });
+
+  it('toont de voortgang van git en breekt de clone af', async () => {
+    const { clone, cancel } = pendingClone();
+
+    backend.cloneRepository.mockReturnValue(clone);
+    rememberLocation('C:\\code');
+
+    await open();
+    await type(0, 'https://example.invalid/owner/repo.git');
+    await submit();
+
+    expect(text()).toContain('Connecting…');
+    expect(button('Cloning…')?.disabled).toBe(true);
+    expect(inputs().every((input) => input.disabled)).toBe(true);
+
+    backend.emitSyncProgress({ root: 'C:\\code\\repo', operation: SyncOperation.SyncClone, phase: 'Receiving objects', percent: 40, text: 'Receiving objects: 40% (4/10)' });
+    // Voortgang van een fetch in een open repository hoort hier niet.
+    backend.emitSyncProgress({ root: REPOSITORY.root, operation: SyncOperation.SyncFetch, phase: 'Anders', percent: 90, text: '' });
+    await settle();
+
+    expect(text()).toContain('Receiving objects');
+    expect(text()).not.toContain('Anders');
+    expect(dialog()?.querySelector('progress')?.getAttribute('value')).toBe('40');
+
+    button('Cancel clone')?.click();
+    await settle();
+
+    expect(cancel).toHaveBeenCalled();
+    await vi.waitFor(() => expect(text()).toContain('Clone canceled.'));
+    // Afbreken is geen fout, en de dialoog blijft open om het opnieuw te proberen.
+    expect(dialog()?.querySelector('[role="alert"]')).toBeNull();
+    expect(button('Clone')?.disabled).toBe(false);
+  });
+
+  it('meldt een map die al bestaat, en laat de dialoog open', async () => {
+    backend.cloneRepository.mockReturnValue(operation('', new AppError('destination_exists', 'C:\\code\\repo')));
+    rememberLocation('C:\\code');
+
+    await open();
+    await type(0, 'https://example.invalid/owner/repo.git');
+    await submit();
+
+    await vi.waitFor(() => expect(text()).toContain('A folder with this name already exists there and is not empty.'));
+    expect(backend.openRepository).not.toHaveBeenCalled();
+    expect(button('Clone')?.disabled).toBe(false);
+  });
+
+  it('vergeet bij een geweigerde HTTPS-login de login en kloont opnieuw', async () => {
+    const remote = 'https://example.invalid/owner/repo.git/';
+
+    backend.cloneRepository.mockReturnValueOnce(operation('', new AppError('auth_failed', 'Authentication failed', { remote })));
+    rememberLocation('C:\\code');
+
+    await open();
+    await type(0, 'https://example.invalid/owner/repo.git');
+    await submit();
+
+    await vi.waitFor(() => expect(text()).toContain('example.invalid did not accept your login.'));
+
+    button('Sign in again')?.click();
+
+    await vi.waitFor(() => expect(backend.cloneRepository).toHaveBeenCalledTimes(2));
+    expect(backend.forgetLogin).toHaveBeenCalledWith(remote);
+  });
+
+  it('meldt een onbekende host zonder knop om opnieuw aan te melden', async () => {
+    backend.cloneRepository.mockReturnValue(operation('', new AppError('host_unknown', 'Could not resolve host: nohost.invalid')));
+    rememberLocation('C:\\code');
+
+    await open();
+    await type(0, 'https://nohost.invalid/owner/repo.git');
+    await submit();
+
+    await vi.waitFor(() => expect(text()).toContain('The host in this address could not be found.'));
+    expect(text()).toContain('Could not resolve host: nohost.invalid');
+    expect(button('Sign in again')).toBeUndefined();
+  });
+
+  it('sluit met Cancel zonder iets te doen', async () => {
+    const { opened } = await open();
+
+    button('Cancel')?.click();
+
+    await expect(opened).resolves.toBe(false);
+    expect(backend.cloneRepository).not.toHaveBeenCalled();
+    expect(backend.openRepository).not.toHaveBeenCalled();
+  });
+});

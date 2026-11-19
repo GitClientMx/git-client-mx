@@ -21,6 +21,14 @@
       <app-icon name="plus" [size]="14" />
       <span>Open repository…</span>
     </button>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="openNew(cloneAndOpen)">
+      <app-icon name="pull" [size]="14" />
+      <span>Clone repository…</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="openNew(createAndOpen)">
+      <app-icon name="plus" [size]="14" />
+      <span>New repository…</span>
+    </button>
     @if (recent().length > 0) {
       <div class="menu__separator" role="separator"></div>
       <div class="menu__heading" aria-hidden="true">Recent</div>
