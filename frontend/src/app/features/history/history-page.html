@@ -72,6 +72,7 @@
       [lanes]="store.graphWidth()"
       [selected]="store.selected()"
       [ci]="ci.statuses()"
+      [bisect]="bisect.marks()"
       [menu]="commitMenu"
       (selectCommit)="select($event)"
       (nearEnd)="loadMore()"
@@ -179,6 +180,34 @@
         <span>Interactive rebase from here…</span>
         <span class="menu__hint">Reorder, reword, squash or drop commits</span>
       </button>
+      <div class="menu__separator" role="separator"></div>
+      @if (bisect.active()) {
+        <button type="button" class="menu__item" cdkMenuItem [disabled]="bisectBusy()" (cdkMenuItemTriggered)="bisect.mark(verdicts.BisectBad, c.hash)">
+          <app-icon name="close" [size]="14" />
+          <span>Mark as {{ bisect.badLabel().toLowerCase() }}</span>
+          <span class="menu__hint">This commit has the problem</span>
+        </button>
+        <button type="button" class="menu__item" cdkMenuItem [disabled]="bisectBusy()" (cdkMenuItemTriggered)="bisect.mark(verdicts.BisectGood, c.hash)">
+          <app-icon name="check" [size]="14" />
+          <span>Mark as {{ bisect.goodLabel().toLowerCase() }}</span>
+          <span class="menu__hint">This commit doesn't have the problem</span>
+        </button>
+        <button type="button" class="menu__item" cdkMenuItem [disabled]="bisectBusy()" (cdkMenuItemTriggered)="bisect.mark(verdicts.BisectSkip, c.hash)">
+          <app-icon name="minus" [size]="14" />
+          <span>Skip in bisect</span>
+          <span class="menu__hint">This commit can't be tested</span>
+        </button>
+      } @else {
+        <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy()" (cdkMenuItemTriggered)="startBisect(c, verdicts.BisectBad)">
+          <app-icon name="close" [size]="14" />
+          <span>Mark as bad (start bisect)…</span>
+          <span class="menu__hint">Find the first commit with a problem</span>
+        </button>
+        <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy()" (cdkMenuItemTriggered)="startBisect(c, verdicts.BisectGood)">
+          <app-icon name="check" [size]="14" />
+          <span>Mark as good (start bisect)…</span>
+        </button>
+      }
       <div class="menu__separator" role="separator"></div>
       <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyHash(c)">
         <app-icon name="copy" [size]="14" />

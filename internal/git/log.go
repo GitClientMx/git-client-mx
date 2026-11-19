@@ -132,7 +132,9 @@ func (r *Runner) Log(ctx context.Context, root string, opt LogOptions) ([]Commit
 		return nil, nil
 	}
 	if born {
-		args = append(args, "HEAD")
+		// Tijdens een bisect staat HEAD ergens midden in de geschiedenis: de commits van de bisect
+		// (de foute erboven) horen er dan bij. Zonder bisect zijn er geen refs/bisect/.
+		args = append(args, "HEAD", "--glob=refs/bisect/*")
 	}
 
 	// De historie van één bestand loopt door over hernoemingen heen; --follow kan alleen bij

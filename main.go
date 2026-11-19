@@ -61,6 +61,7 @@ func init() {
 	application.RegisterEvent[services.TerminalOutput](services.EventTerminalOutput)
 	application.RegisterEvent[services.TerminalExit](services.EventTerminalExited)
 	application.RegisterEvent[string](services.EventMergeQueue)
+	application.RegisterEvent[services.BisectRunEvent](services.EventBisectRun)
 }
 
 // eventNotifier stuurt events van de services via Wails naar de frontend.
@@ -237,6 +238,8 @@ func main() {
 	// Het merge-dossier per agent-branch; de wachtrij maakt er ook het bericht van zijn proef-merges
 	// mee, van Claude als er een API-sleutel is.
 	dossiers := services.NewDossierService(workspace, worktrees, statuses, queue, helper)
+	// Bisect met knoppen; automatisch met het testcommando van de wachtrij.
+	bisect := services.NewBisectService(workspace, queue, notifier)
 	// Agents lezen via get_queue_feedback wat de wachtrij over hun branch vond.
 	options.Services.Queue = services.NewAgentQueue(queue)
 	endpoint := mcp.NewEndpoint(options)
@@ -283,6 +286,7 @@ func main() {
 			application.NewService(boundaries),
 			application.NewService(terminals),
 			application.NewService(queue),
+			application.NewService(bisect),
 			application.NewService(dossiers),
 			application.NewService(forges),
 			application.NewService(mcp.NewEndpointService(endpoint)),

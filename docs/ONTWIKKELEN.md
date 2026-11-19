@@ -351,6 +351,42 @@ alles klopt (bijvoorbeeld geen squash bovenaan, geen leeg bericht).
 - Lokale wijzigingen in gevolgde bestanden staan in de weg; de app biedt dan **Opbergen en
   opnieuw proberen**. Hoogstens 500 commits.
 
+## Bisect
+
+Zoekt de eerste commit met een probleem (`BisectService`, `internal/git/bisect.go`). In Historie
+op een commit: rechtsklik, **Mark as bad (start bisect)…** of **Mark as good (start bisect)…**. De
+dialoog vraagt de andere kant als hash, branch of tag (bij goed vooraf de huidige branch); leeg
+laten mag, dan markeer je die later in de lijst. Tijdens een bisect heeft het menu op elke commit
+**Mark as bad**, **Mark as good** en **Skip in bisect**, en markeert de lijst de commit die getest
+wordt (**testing**), de goede, de foute en de overgeslagen; aan het eind **first bad**.
+
+- **Operatiebalk:** een bisect is een bewerking zoals een merge: `ReadOperation` herkent hem aan
+  `BISECT_START` in de git-map van de worktree, dus ook als hij in de terminal begon. De balk
+  (`features/bisect/bisect-bar`, lazy geladen) toont de commit die getest wordt, ongeveer hoeveel
+  stappen er nog zijn (`git rev-list --bisect-vars`, met de paden en `--first-parent` van de
+  bisect) en de knoppen **Good**, **Bad**, **Skip**, **Run test command** en **Stop bisect**. Aan
+  het eind de eerste foute commit met **Show commit**; blijven alleen overgeslagen commits over,
+  dan de kandidaten. Eigen termen uit de terminal (`--term-new`/`--term-old`) gebruikt de app
+  ook op de knoppen en labels. Tijdens een bisect start de app geen merge, rebase, cherry-pick of
+  commit; de log toont `refs/bisect/*` mee, zodat de foute commit boven HEAD zichtbaar blijft.
+- **Automatisch:** **Run test command** draait het testcommando van de merge-wachtrij (per
+  repository, ingesteld in Worktrees) in de werkmap, per stap. De lus zit in de app, niet in
+  `git bisect run`: geen shell-quoting via git, uitvoer per stap (event `bisect:run`, elke seconde
+  bijgewerkt) en **Cancel run** stopt ook wat het commando startte (Job object). De regels zijn die
+  van `git bisect run`: exitcode 0 is good, 125 skip, 1 tot en met 127 bad. Vanaf 128 (zoals 9009
+  van cmd.exe voor een onbekend commando), na 20 minuten, of als het commando gevolgde bestanden
+  veranderde, stopt de lus zonder te markeren, met de reden. Zonder testcommando vraagt de knop
+  er eerst om (en bewaart het voor de wachtrij).
+- **Veilig:** starten en markeren weigeren met ongecommitte wijzigingen in gevolgde bestanden
+  (`local_changes`): die zouden naar elke geteste commit meeverhuizen. Niet-gevolgde bestanden
+  beschermt git zelf. Commits en refs gaan alleen als hash (`ValidHash`) of als gewone naam van
+  een branch of tag naar git (`ResolveCommit`, met `--end-of-options`); een onbekende naam geeft
+  `unknown_revision`.
+- **Stop bisect:** breekt eerst een lopende lus af en doet dan `git bisect reset`, terug naar de
+  branch of commit waar de bisect begon. Bestaat die branch niet meer, dan blijft HEAD staan
+  (`git bisect reset HEAD`); alleen wijzigingen die de terugweg zou overschrijven houden Stop
+  tegen.
+
 ## Claude Code koppelen (MCP)
 
 De app heeft een MCP-endpoint waarmee Claude Code de repository leest die in de app open is, en

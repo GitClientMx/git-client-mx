@@ -4,6 +4,7 @@ import { AppError, ErrorCode } from './app-error';
 
 const MESSAGES: Record<ErrorCode, string> = {
   invalid_argument: 'The app passed an invalid value to the backend.',
+  unknown_revision: 'There is no commit, branch or tag with this name. Use a hash, or the name of a branch or tag.',
   git_not_found: 'Git was not found. Install git and make sure it is on the PATH.',
   not_found: 'This folder does not exist (anymore).',
   not_repository: 'This folder is not part of a git working tree.',
@@ -20,8 +21,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   busy: 'A sync, merge or rebase is already running for this repository.',
   stale_diff: 'The file has changed in the meantime. The diff has been refreshed; select the lines again.',
   partial_not_supported: 'This file can only be handled as a whole (binary, renamed or conflicted).',
-  operation_in_progress: 'A merge, rebase, cherry-pick or revert is already in progress. Finish or abort it first.',
-  no_operation: 'No merge or rebase is in progress (anymore).',
+  operation_in_progress: 'A merge, rebase, cherry-pick, revert or bisect is already in progress. Finish or abort it first.',
+  no_operation: 'No merge, rebase or bisect is in progress (anymore).',
   empty_step: 'After resolving, this commit no longer adds anything. Skip it.',
   not_in_history: 'This commit is not part of the current branch, so an interactive rebase from here is not possible.',
   rebase_merge:

@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import {
   AskpassRequest as AskpassRequestEvent,
   AssistantEvent,
+  BisectRun as BisectRunEvent,
   McpActivity,
   McpConfirm,
   McpConfirmClosed,
@@ -31,6 +32,10 @@ import {
   AskpassService,
   AutostartService,
   AutostartStatus,
+  BisectRun,
+  BisectService,
+  BisectState,
+  BisectVerdict,
   Blame,
   BoundaryService,
   BranchList,
@@ -108,6 +113,10 @@ export type {
   AgentStatus,
   AskpassRequest,
   AutostartStatus,
+  BisectCommit,
+  BisectRun,
+  BisectRunStep,
+  BisectState,
   Blame,
   BlameCommit,
   BlameLine,
@@ -201,6 +210,8 @@ export type {
 export { Class as CommandClass, Severity } from '@bindings/git-client-mx/internal/assistant';
 export {
   AgentState,
+  BisectPhase,
+  BisectVerdict,
   ChangeKind,
   ConflictKind,
   ConflictResolution,
@@ -576,6 +587,52 @@ export class Backend {
   interactiveRebase(root: string, request: RebaseRequest): Promise<void> {
 
     return call(() => OperationService.InteractiveRebase(root, request));
+  }
+
+  /** De stand van de bisect; zonder bisect is `phase` leeg. */
+  bisectState(root: string): Promise<BisectState> {
+
+    return call(() => BisectService.State(root));
+  }
+
+  /** Begint een bisect met een foute en een goede commit (hash, branch of tag); één van beide mag leeg zijn. */
+  startBisect(root: string, bad: string, good: string): Promise<void> {
+
+    return call(() => BisectService.Start(root, bad, good));
+  }
+
+  /** Geeft een commit in de bisect een oordeel: good, bad of skip. */
+  markBisect(root: string, verdict: BisectVerdict, commit: string): Promise<void> {
+
+    return call(() => BisectService.Mark(root, verdict, commit));
+  }
+
+  /** Start de automatische bisect met het testcommando; de voortgang komt via `onBisectRun`. */
+  runBisect(root: string): Promise<void> {
+
+    return call(() => BisectService.Run(root));
+  }
+
+  /** Breekt de automatische bisect af; de bisect zelf loopt door. */
+  cancelBisectRun(root: string): Promise<void> {
+
+    return call(() => BisectService.CancelRun(root));
+  }
+
+  /** Stopt de bisect en gaat terug naar waar hij begon. */
+  stopBisect(root: string): Promise<void> {
+
+    return call(() => BisectService.Stop(root));
+  }
+
+  /**
+   * Roept `handler` aan bij voortgang van de automatische bisect van een repository.
+   *
+   * @returns een functie die het luisteren stopt.
+   */
+  onBisectRun(handler: (root: string, run: BisectRun) => void): () => void {
+
+    return Events.On(BisectRunEvent, (event) => handler(event.data.root, event.data.run));
   }
 
   /** De stashes, de nieuwste eerst. */

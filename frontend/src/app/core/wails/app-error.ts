@@ -4,6 +4,7 @@
  */
 export type ErrorCode =
   | 'invalid_argument'
+  | 'unknown_revision'
   | 'git_not_found'
   | 'not_found'
   | 'not_repository'
@@ -79,6 +80,7 @@ export type ErrorCode =
 
 const KNOWN_CODES: readonly ErrorCode[] = [
   'invalid_argument',
+  'unknown_revision',
   'git_not_found',
   'not_found',
   'not_repository',

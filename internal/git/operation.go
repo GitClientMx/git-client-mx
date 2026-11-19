@@ -12,7 +12,8 @@ import (
 // OperationKind is een bewerking die halverwege kan stoppen voor conflicten.
 type OperationKind string
 
-// De bewerkingen. OperationApply is `git am`; die kan de app alleen herkennen.
+// De bewerkingen. OperationApply is `git am`; die kan de app alleen herkennen. OperationBisect
+// stopt niet voor conflicten, maar loopt net zo goed tot je hem afrondt (zie bisect.go).
 const (
 	OperationNone       OperationKind = ""
 	OperationMerge      OperationKind = "merge"
@@ -20,6 +21,7 @@ const (
 	OperationCherryPick OperationKind = "cherry-pick"
 	OperationRevert     OperationKind = "revert"
 	OperationApply      OperationKind = "am"
+	OperationBisect     OperationKind = "bisect"
 )
 
 // ErrNoOperation betekent dat er geen merge, rebase, cherry-pick of revert bezig is.
@@ -33,12 +35,13 @@ var ErrOperationUnsupported = errors.New("git: operation not supported")
 type Operation struct {
 	Kind OperationKind
 	// HeadName is bij een rebase de branch die opnieuw wordt opgebouwd, zonder "refs/heads/"; leeg
-	// als HEAD los stond.
+	// als HEAD los stond. Bij een bisect de branch waar Stop naar teruggaat.
 	HeadName string
 	// Onto is bij een rebase de commit waarop wordt opgebouwd.
 	Onto string
 	// Incoming is de commit die binnenkomt: MERGE_HEAD, CHERRY_PICK_HEAD, REVERT_HEAD, of bij een
-	// rebase de commit die nu wordt toegepast. Leeg als git dat niet bijhoudt.
+	// rebase de commit die nu wordt toegepast. Bij een bisect de commit die getest wordt, zodra
+	// HEAD daarvoor los staat. Leeg als git dat niet bijhoudt.
 	Incoming string
 	// Step en Total zijn bij een rebase de stap waarbij hij stopte, en het aantal stappen.
 	Step, Total int
@@ -62,7 +65,8 @@ func (r *Runner) Operation(ctx context.Context, root string) (Operation, error) 
 }
 
 // ReadOperation leest de bewerking uit gitDir. Een rebase gaat voor: tijdens een rebase kan git
-// ook MERGE_MSG of CHERRY_PICK_HEAD achterlaten.
+// ook MERGE_MSG of CHERRY_PICK_HEAD achterlaten. Een bisect komt als laatste: tijdens een bisect
+// kan iemand een commit cherry-picken, en dat conflict moet eerst af.
 func ReadOperation(gitDir string) Operation {
 	read := func(name string) string {
 		data, err := os.ReadFile(filepath.Join(gitDir, name))
@@ -109,6 +113,17 @@ func ReadOperation(gitDir string) Operation {
 	case exists("MERGE_HEAD"):
 		// Een octopus-merge heeft meerdere regels; de eerste is genoeg om te tonen.
 		return Operation{Kind: OperationMerge, Incoming: firstLineOf(read("MERGE_HEAD")), Message: cleanMessage(read("MERGE_MSG"))}
+	case exists("BISECT_START"):
+		op := Operation{Kind: OperationBisect, HeadName: BisectBranch(read("BISECT_START"))}
+		// Een losse HEAD staat als hash in het bestand; een branch als "ref: refs/heads/…".
+		if head := read("HEAD"); ValidHash(head) {
+			op.Incoming = head
+		}
+		if exists("BISECT_HEAD") {
+			op.Incoming = read("BISECT_HEAD")
+		}
+
+		return op
 	default:
 		return Operation{}
 	}
