@@ -547,6 +547,15 @@ branch, tag of (verkorte) hash. Alles staat in de URL: `/compare?a=main&b=featur
   Historie) en de bestanden met hun totaal aan regels. De volgende pagina's (`CompareCommits`) en de
   diffs (`CompareDiff`, `CompareImages`) krijgen die hashes, zodat ze over dezelfde commits gaan,
   ook als een branch intussen verschuift. **Refresh** lost de namen opnieuw op.
+- **Vanzelf verversen.** Verschuift een branch of tag die A of B is (een fetch, een commit), dan
+  vergelijkt de weergave opnieuw, met hetzelfde verzoek en het gekozen bestand behouden
+  (`CompareStore.refreshIfMoved`). Dat gaat niet op `repo:changed`: dat komt ook bij een `git add`
+  en zou elke keer een zware vergelijking starten. De pagina kijkt naar de lijst van `BranchStore`
+  (die zelf ververst bij `repo:changed`) en vergelijkt de tip van A en B daarin met de hash waarmee
+  de vergelijking gemaakt is; alleen een verschil geeft een verversing. Een hash, een naam die niet
+  in de lijst staat en een naam die als branch en als tag met een andere commit voorkomt, volgt
+  de weergave niet. Een lopende of afgebroken vergelijking blijft met rust, en dezelfde tips geven
+  maar één verversing: de lijst kan even achterlopen op de vergelijking (na **Refresh**).
 - **Welke diff.** Standaard die sinds de merge-base (`git diff A...B`): wat B binnenbrengt als je
   hem in A merget, zoals een pull request op een forge. Wat er intussen in A gebeurde, staat er dan
   niet tussen, en dat is meestal de vraag. **Direct** (`git diff A B`, in de kop `A..B`) vergelijkt

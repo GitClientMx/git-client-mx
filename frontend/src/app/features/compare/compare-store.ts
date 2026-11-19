@@ -56,6 +56,8 @@ export class CompareStore {
 
   /** De vergelijking die nu laadt, om hem af te breken; `null` als er niets laadt. */
   private inflight: AbortController | null = null;
+  /** De tips waarvoor `refreshIfMoved` al ververst heeft; dezelfde tips nog eens geeft geen tweede verversing. */
+  private movedKey: string | null = null;
   private readonly compareRequest = new Latest();
   private readonly diffRequest = new Latest();
 
@@ -110,6 +112,7 @@ export class CompareStore {
 
     if (!force) {
       this.clear();
+      this.movedKey = null;
     }
 
     try {
@@ -138,6 +141,39 @@ export class CompareStore {
       if (isCurrent()) {
         this.loadingState.set(false);
       }
+    }
+  }
+
+  /**
+   * Ververst de vergelijking als een kant een branch of tag is die intussen verschoof: `tipOf` geeft
+   * van een naam de commit waar hij nu op staat, of `null` als dat niet te zeggen is (een hash, een
+   * onbekende of dubbelzinnige naam). Zo hoeft er niet bij elke verandering in de repository, zoals
+   * een `git add`, een vergelijking opnieuw te lopen: alleen als de tip van A of B niet meer die is
+   * waarmee de vergelijking gemaakt is. Een lopende of afgebroken vergelijking blijft met rust, en
+   * dezelfde tips geven maar één keer een verversing (de lijst met branches kan achterlopen op de
+   * vergelijking, bijvoorbeeld na Refresh).
+   */
+  refreshIfMoved(tipOf: (rev: string) => string | null): void {
+
+    const request = this.requestState();
+    const comparison = this.comparisonState();
+
+    if (request === null || comparison === null || this.inflight !== null || this.cancelledState()) {
+      return;
+    }
+
+    const tipA = tipOf(request.a);
+    const tipB = tipOf(request.b);
+
+    if ((tipA === null || tipA === comparison.a.hash) && (tipB === null || tipB === comparison.b.hash)) {
+      return;
+    }
+
+    const key = JSON.stringify([request.root, request.a, tipA, request.b, tipB]);
+
+    if (key !== this.movedKey) {
+      this.movedKey = key;
+      void this.load(request, true);
     }
   }
 

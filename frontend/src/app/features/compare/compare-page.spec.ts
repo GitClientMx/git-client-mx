@@ -5,7 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { CompareMode, Comparison } from '../../core/wails/backend';
-import { comparison, createFakeBackend, entry, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { branchList, comparison, createFakeBackend, entry, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { olderFirst } from './compare-link';
 import { ComparePage } from './compare-page';
 
@@ -13,6 +13,18 @@ const ROOT = REPOSITORY.root;
 const A = 'a'.repeat(40);
 const B = 'f'.repeat(40);
 const BASE = 'c'.repeat(40);
+const MOVED = 'e'.repeat(40);
+
+/** De lijst van Branches met main op `main` en feature op `feature`: de tips van de vergelijking in de tests. */
+function tipsAt(main: string, feature: string): ReturnType<typeof branchList> {
+
+  const list = branchList();
+
+  return {
+    ...list,
+    branches: list.branches.map((branch) => ({ ...branch, commit: branch.name === 'feature' ? feature : main })),
+  };
+}
 
 describe('ComparePage', () => {
   let backend: FakeBackend;
@@ -23,6 +35,7 @@ describe('ComparePage', () => {
     // jsdom rekent geen layout uit; zonder hoogte tekent virtual scroll geen enkele rij.
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
     backend = createFakeBackend();
+    backend.branches.mockResolvedValue(tipsAt(A, B));
     TestBed.configureTestingModule({
       providers: [provideRouter([{ path: 'compare', component: ComparePage }, { path: 'history', children: [] }]), provideFakeBackend(backend)],
     });
@@ -272,6 +285,51 @@ describe('ComparePage', () => {
     await vi.waitFor(() => expect(hashes(root)).toEqual(['f2', 'f1']));
     expect(backend.compare).toHaveBeenCalledTimes(2);
   });
+  it('vergelijkt vanzelf opnieuw als een branch verschuift, en daarna niet nog eens', async () => {
+    const root = await render();
+
+    await vi.waitFor(() => expect(hashes(root)).toEqual(['f2', 'f1']));
+    expect(backend.compare).toHaveBeenCalledTimes(1);
+
+    // Een fetch of een commit: feature staat op een andere commit, en de vergelijking volgt.
+    backend.compare.mockResolvedValueOnce(comparison({ b: { rev: 'feature', hash: MOVED }, onlyBCommits: { entries: [entry('f3')], hasMore: false, graph: false } }));
+    backend.branches.mockResolvedValue(tipsAt(A, MOVED));
+    backend.emitRepositoryChanged(ROOT);
+
+    await vi.waitFor(() => expect(hashes(root)).toEqual(['f3']));
+    expect(backend.compare).toHaveBeenCalledTimes(2);
+    expect(backend.compare).toHaveBeenLastCalledWith(ROOT, 'main', 'feature', CompareMode.CompareMergeBase, expect.any(AbortSignal));
+
+    // De lijst en de vergelijking zijn nu gelijk: nog een verandering geeft geen derde vergelijking.
+    backend.emitRepositoryChanged(ROOT);
+    await vi.waitFor(() => expect(backend.branches).toHaveBeenCalledTimes(3));
+
+    expect(backend.compare).toHaveBeenCalledTimes(2);
+  });
+
+  it('vergelijkt niet opnieuw bij een verandering die de tips niet raakt', async () => {
+    const root = await render();
+
+    await vi.waitFor(() => expect(hashes(root)).toEqual(['f2', 'f1']));
+
+    // Bijvoorbeeld een git add: de refs blijven staan waar ze stonden.
+    backend.emitRepositoryChanged(ROOT);
+    await vi.waitFor(() => expect(backend.branches).toHaveBeenCalledTimes(2));
+
+    expect(backend.compare).toHaveBeenCalledTimes(1);
+  });
+
+  it('volgt een commit die als hash is gekozen niet', async () => {
+    await render(`/compare?a=${A}&b=${B}`);
+
+    await vi.waitFor(() => expect(backend.compare).toHaveBeenCalledTimes(1));
+
+    backend.branches.mockResolvedValue(tipsAt(MOVED, MOVED));
+    backend.emitRepositoryChanged(ROOT);
+    await vi.waitFor(() => expect(backend.branches).toHaveBeenCalledTimes(2));
+
+    expect(backend.compare).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('olderFirst', () => {
@@ -283,4 +341,5 @@ describe('olderFirst', () => {
     // Een commit buiten de lijst telt als de oudste.
     expect(olderFirst(list, 'n2', 'elders')).toEqual({ a: 'elders', b: 'n2' });
   });
+
 });

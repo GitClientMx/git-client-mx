@@ -186,6 +186,21 @@ export class ComparePage {
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
 
+  /**
+   * De commit waar elke branch, remote branch en tag nu op staat, volgens de lijst van Branches. Een naam
+   * die twee keer voorkomt met een andere commit (een branch en een tag met dezelfde naam) staat er met
+   * `null` in: dan is niet te zeggen welke git bedoelt, en volgt de vergelijking hem niet.
+   */
+  private readonly tips = computed(() => {
+    const tips = new Map<string, string | null>();
+
+    for (const ref of [...this.branches.local(), ...this.branches.remote(), ...this.branches.tags()]) {
+      tips.set(ref.name, tips.has(ref.name) && tips.get(ref.name) !== ref.commit ? null : ref.commit);
+    }
+
+    return tips;
+  });
+
   constructor() {
 
     this.branches.activate();
@@ -201,6 +216,15 @@ export class ComparePage {
       if (root !== null && request.a !== '' && request.b !== '') {
         untracked(() => void this.store.load({ root, ...request }));
       }
+    });
+
+    // Een branch of tag die intussen verschoof (een fetch, een commit): de vergelijking vanzelf opnieuw.
+    effect(() => {
+      const tips = this.tips();
+
+      this.store.comparison();
+
+      untracked(() => this.store.refreshIfMoved((rev) => tips.get(rev) ?? null));
     });
 
     // Een kant die nog leeg is, krijgt de focus.

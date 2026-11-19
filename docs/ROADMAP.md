@@ -33,7 +33,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 25 | Grenzen voor agents per repository | Klaar (18 nov. 2026), met een vinkje in het merge-dossier van 24 |
 | 26 | De forge in de app: CI-status, pull/merge requests en releases, herkend aan de remote | Fase 1 klaar (18 nov. 2026): herkennen en CI-status in Historie; PR/MR en **Release…** open |
 | 27 | Clone en init vanuit de app | Klaar (19 nov. 2026); een lijst van je repositories bij een forge later |
-| 28 | Twee refs vergelijken | Klaar (19 nov. 2026); MCP-tool `compare_refs` ook; vanzelf verversen later |
+| 28 | Twee refs vergelijken | Klaar (19 nov. 2026); MCP-tool `compare_refs` en vanzelf verversen ook |
 | 29 | Reflog als Lost & found | Klaar (19 nov. 2026) |
 | 30 | Vangnet: snapshots van ongecommit werk | Klaar (19 nov. 2026); alleen voor repositories die open zijn |
 | 31 | Windows-dokter | Klaar (19 nov. 2026); NFC/NFD op macOS en renormaliseren later |
@@ -591,8 +591,13 @@ Klaar (19 nov. 2026):
   `hasMoreB` en `moreFiles`. De service valideert de namen (geen opties of `main~3`). Test:
   `compare_snapshots_test.go`.
 
-Nog open: Compare ververst niet vanzelf als een
-branch verschuift (**Refresh**); de bestanden als boom in plaats van een lijst.
+Vanzelf verversen (19 nov. 2026): verschuift een branch of tag die A of B is (een fetch, een commit),
+dan vergelijkt Compare opnieuw, met het gekozen bestand behouden. Dat volgt de lijst van Branches en
+niet elke verandering in de repository, want een `git add` zou anders telkens een zware vergelijking
+starten; zie *Vanzelf verversen* in [ONTWIKKELEN.md](ONTWIKKELEN.md). Vitest in `compare-store.spec.ts`
+en `compare-page.spec.ts`.
+
+Nog open: de bestanden als boom in plaats van een lijst.
 
 ## Veiligheid, in de lijn van Ongedaan maken
 
