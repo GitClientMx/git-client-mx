@@ -7,6 +7,7 @@ import { Router } from '@angular/router';
 
 import { BranchStore } from '../../core/state/branch-store';
 import { OperationOutcome, OperationStore } from '../../core/state/operation-store';
+import { ReleaseStore } from '../../core/state/release-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { BranchInfo, TagInfo } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
@@ -14,6 +15,7 @@ import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { confirmMerge } from './merge-dialog';
+import { askRelease } from './release-dialog';
 import { AskClaude } from '../assistant/ask-claude';
 import { openCompare } from '../compare/compare-link';
 import { StashRetry } from '../stash/stash-retry';
@@ -43,6 +45,7 @@ export class BranchesPage {
 
   protected readonly store = inject(BranchStore);
   protected readonly operations = inject(OperationStore);
+  protected readonly releases = inject(ReleaseStore);
   private readonly repositories = inject(RepositoryStore);
   private readonly dialog = inject(Dialog);
   private readonly clipboard = inject(Clipboard);
@@ -62,6 +65,7 @@ export class BranchesPage {
   protected readonly errorMessage = errorText(this.store.error);
   protected readonly actionErrorMessage = errorText(this.store.actionError);
   protected readonly operationErrorMessage = errorText(this.operations.error);
+  protected readonly releaseErrorMessage = errorText(this.releases.actionError);
 
   /** De naam van wat er nu uitgecheckt is: de branch, of HEAD als die los staat. */
   protected readonly current = computed(() => this.repositories.repository()?.head.branch || 'HEAD');
@@ -73,6 +77,44 @@ export class BranchesPage {
   constructor() {
 
     this.store.activate();
+  }
+
+  /**
+   * Release…: toont het plan (volgende versie, notes, CI), en maakt dan de tag en pusht hem. Daarna
+   * volgt de balk bovenaan hoe CI op die commit erbij staat.
+   */
+  protected async release(): Promise<void> {
+
+    const plan = await this.releases.plan();
+
+    if (plan === null) {
+      return;
+    }
+
+    const choice = await askRelease(this.dialog, plan);
+
+    if (choice !== null) {
+      await this.releases.create(choice);
+    }
+  }
+
+  /** Wat de balk van een release zegt over CI. */
+  protected releaseText(): string {
+
+    const watch = this.releases.watch();
+
+    switch (watch?.ci) {
+      case 'passed':
+        return `Release ${watch.tag} is pushed, and CI passed.`;
+      case 'failed':
+        return `Release ${watch.tag} is pushed, but CI failed on it. Look at the forge.`;
+      case 'running':
+        return `Release ${watch.tag} is pushed. CI is running…`;
+      case 'unknown':
+        return `Release ${watch.tag} is pushed. The app stopped waiting for CI; History shows its status.`;
+      default:
+        return watch ? `Release ${watch.tag} is pushed. Waiting for CI to start…` : '';
+    }
   }
 
   protected onFilter(event: Event): void {

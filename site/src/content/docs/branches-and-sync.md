@@ -69,6 +69,28 @@ otherwise. With it you always get a merge commit, which keeps a visible trace th
 commits, and while another operation is running. The rebase dialog warns that your commits get new hashes, and
 that if they are already on the remote you will need a force push, which the app can't do yet.
 
+### Release a version
+
+When you are on a branch and want to ship a version, press **Release…** at the top of **Branches**. The
+dialog shows:
+
+- the **next version**: patch, minor or major, counted from the highest version tag (`v1.2.3` or `1.2.3`) that
+  is in your branch. The minor version is suggested, and you can type any tag name instead,
+- the **release notes**: what changed since the previous version, one line per change, the way the release
+  workflow of a project can build them,
+- **warnings**: CI failed or is still running on this commit (when the forge is one the app knows), the commit
+  is not on the remote yet, nothing changed since the last version, or you have uncommitted changes that are
+  not part of the release,
+- a tick to **sign** the tag, when you have a signing key.
+
+**Create tag and push** makes an annotated (or signed) tag on the commit you are on and pushes it. A push is
+never forced: if the remote already has that tag, you get *push rejected* and no tag is left behind. A pushed
+tag cannot be undone from the app.
+
+What a tag does next is up to the repository, for example a workflow that builds the release. The app
+watches the CI status of that commit for up to half an hour, in a bar at the top of Branches, and tells you
+when it passed or failed. It does not wait for a forge it cannot ask.
+
 ## Syncing
 
 The top bar has three buttons. They work on all remotes (fetch) or on your branch's upstream (pull, push).

@@ -4,7 +4,28 @@
     <app-icon name="branch" [size]="14" />
     New branch
   </button>
+  <button
+    type="button"
+    class="button button--small"
+    title="Choose the next version, read the release notes, and create and push the tag"
+    [disabled]="store.busy() || releases.busy() || !canIntegrate()"
+    (click)="release()"
+  >
+    <app-icon name="tag" [size]="14" />
+    Release…
+  </button>
 </div>
+
+@if (releaseErrorMessage(); as message) {
+  <app-error-banner [message]="message" [detail]="releases.actionError()?.detail ?? ''" (dismissed)="releases.dismissError()" />
+}
+
+@if (releases.watch(); as watch) {
+  <p class="release-status" role="status" [class.release-status--failed]="watch.ci === 'failed'">
+    {{ releaseText() }}
+    <button type="button" class="button button--small" (click)="releases.stop()">Dismiss</button>
+  </p>
+}
 
 @if (actionErrorMessage(); as message) {
   <app-error-banner [message]="message" [detail]="store.actionError()?.detail ?? ''" (dismissed)="store.dismissActionError()">

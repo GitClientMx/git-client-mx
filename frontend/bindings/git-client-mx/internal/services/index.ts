@@ -19,6 +19,7 @@ import * as IdentityService from "./identityservice.js";
 import * as LFSService from "./lfsservice.js";
 import * as MergeQueue from "./mergequeue.js";
 import * as OperationService from "./operationservice.js";
+import * as ReleaseService from "./releaseservice.js";
 import * as RepositoryService from "./repositoryservice.js";
 import * as SSHKeyService from "./sshkeyservice.js";
 import * as SigningService from "./signingservice.js";
@@ -50,6 +51,7 @@ export {
     LFSService,
     MergeQueue,
     OperationService,
+    ReleaseService,
     RepositoryService,
     SSHKeyService,
     SigningService,
@@ -166,6 +168,11 @@ export {
     RefKind,
     Reflog,
     ReflogEntry,
+    ReleaseBump,
+    ReleaseOption,
+    ReleasePlan,
+    ReleaseRequest,
+    ReleaseResult,
     Repository,
     ReservedName,
     ReservedNameCheck,

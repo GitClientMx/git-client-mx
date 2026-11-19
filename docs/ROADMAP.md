@@ -543,8 +543,26 @@ Fase 2 is klaar (19 nov. 2026): een pull of merge request vanuit de cockpit.
   https-nepforge, een kale repository via `pushInsteadOf`, weigeringen) en Vitest voor store,
   tekst en pagina.
 
+Fase 3 is klaar (19 nov. 2026): **Release…** in de werkbalk van Branches.
+- `ReleaseService` (`internal/services/release.go`): `Plan` zoekt de hoogste versietag (`vX.Y.Z` of
+  `X.Y.Z`) die vanaf HEAD te bereiken is (`Runner.TagsMerged`), telt de commits sindsdien
+  (`CountSince`) en biedt patch, minor en major aan, met dezelfde "v" als de vorige. De notes komen
+  uit `internal/releasenotes` (dezelfde als de release-workflow), en de waarschuwingen uit
+  `Unpublished` (de commit staat nog niet op een remote), `hasTrackedChanges` en `CIStatuses`
+  (de CI-status van de commit bij de forge).
+- `Create` controleert naam en bericht, weigert een bestaande tag en een detached HEAD, maakt de
+  geannoteerde of ondertekende tag op HEAD (`Runner.CreateTag`) en pusht hem zonder te forceren
+  (`Runner.PushTag`; een bestaande tag op de remote geeft `push_rejected`). Mislukt het pushen, dan
+  haalt de app de tag weer weg. Er is geen ongedaanmaken: een gepushte tag is van anderen.
+- Frontend: `ReleaseStore` (plan, maken, en daarna de CI-status van de commit volgen, elke 20 s tot
+  hij klaar is of na een half uur), de dialoog `release-dialog.ts` (versiekeuze, notes, waarschuwingen,
+  ondertekenen) en een balk bovenaan Branches met wat CI zegt.
+- Tests: `release_test.go` (versies, plan, tag maken en pushen naar een kale repository, weigeringen,
+  geen tag na een mislukte push) en Vitest voor store, dialoog en pagina.
+
 Nog open:
-- **Release…** (fase 3).
+- De release zelf op de forge (de pagina met de assets) volgt de app niet, alleen CI van de commit:
+  dat is per forge anders. Een release maken op de forge zonder tag-workflow kan de app niet.
 - Een SSH-remote heeft geen token: eigen tokens per host (zie hieronder). De request bevat geen
   labels, reviewers of concept-status, en een bestaande request wordt niet opgezocht en geopend.
 - In Instellingen de forge per host zelf kiezen, en eigen tokens per host (voor een SSH-remote,

@@ -290,3 +290,45 @@ func (r *Runner) PushBranch(ctx context.Context, root, remote, branch string, on
 
 	return err
 }
+
+// PushTag pusht de lokale tag naar remote, zonder te forceren: staat er onder die naam al een andere
+// tag, dan geeft het ErrPushRejected.
+func (r *Runner) PushTag(ctx context.Context, root, remote, tag string, onProgress func(Progress)) error {
+	if remote == "" || strings.HasPrefix(remote, "-") || tag == "" || strings.HasPrefix(tag, "-") {
+		return ErrInvalidRevision
+	}
+
+	out, err := r.RunProgress(ctx, root, onProgress, "push", "--progress", "--porcelain", "--end-of-options", remote, "refs/tags/"+tag+":refs/tags/"+tag)
+	for _, line := range strings.Split(string(out), "\n") {
+		if strings.HasPrefix(line, "!\t") {
+			return ErrPushRejected
+		}
+	}
+
+	return err
+}
+
+// TagsMerged geeft de namen van de tags die vanaf HEAD te bereiken zijn: de releases die in deze
+// branch zitten.
+func (r *Runner) TagsMerged(ctx context.Context, root string) ([]string, error) {
+	out, err := r.Read(ctx, root, "for-each-ref", "--merged", "HEAD", "--format=%(refname:short)", "refs/tags")
+	if err != nil {
+		return nil, err
+	}
+
+	return strings.Fields(string(out)), nil
+}
+
+// CountSince telt de commits die vanaf HEAD te bereiken zijn en niet vanaf rev (rev..HEAD).
+func (r *Runner) CountSince(ctx context.Context, root, rev string) (int, error) {
+	if !ValidRevision(rev) {
+		return 0, ErrInvalidRevision
+	}
+
+	out, err := r.Read(ctx, root, "rev-list", "--count", rev+"..HEAD", "--")
+	if err != nil {
+		return 0, err
+	}
+
+	return strconv.Atoi(strings.TrimSpace(string(out)))
+}

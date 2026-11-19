@@ -253,6 +253,7 @@ func main() {
 		Token:     runner.StoredCredential,
 		UserAgent: "git-client-mx/" + appVersion,
 	})
+	releases := services.NewReleaseService(workspace, forges)
 
 	// De installer van een update kan de bestanden pas vervangen als de app dicht is.
 	var app *application.App
@@ -294,6 +295,7 @@ func main() {
 			application.NewService(bisect),
 			application.NewService(dossiers),
 			application.NewService(forges),
+			application.NewService(releases),
 			application.NewService(mcp.NewEndpointService(endpoint)),
 			application.NewService(helper),
 			application.NewService(updates),

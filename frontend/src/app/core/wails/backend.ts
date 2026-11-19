@@ -107,6 +107,10 @@ import {
   SyncProgress,
   SyncService,
   SystemService,
+  ReleasePlan,
+  ReleaseRequest,
+  ReleaseResult,
+  ReleaseService,
   PullRequestInput,
   PullRequestResult,
   PullRequestSupport,
@@ -213,6 +217,9 @@ export type {
   SubmoduleDiff,
   SyncProgress,
   TagInfo,
+  ReleasePlan,
+  ReleaseRequest,
+  ReleaseResult,
   PullRequestInput,
   PullRequestResult,
   PullRequestSupport,
@@ -272,6 +279,7 @@ export {
   PullOutcome,
   PullStrategy,
   QueueState,
+  ReleaseBump,
   RebaseAction,
   RefKind,
   ReservedProblem,
@@ -633,6 +641,18 @@ export class Backend {
   createPullRequest(root: string, input: PullRequestInput): Promise<PullRequestResult> {
 
     return call(() => ForgeService.CreatePullRequest(root, input));
+  }
+
+  /** Wat er bij Release… te kiezen valt: de volgende versies, de release-notes en of CI groen is. */
+  releasePlan(root: string): Promise<ReleasePlan> {
+
+    return call(() => ReleaseService.Plan(root));
+  }
+
+  /** Maakt de tag op HEAD en pusht hem naar de remote. */
+  createRelease(root: string, request: ReleaseRequest): Promise<ReleaseResult> {
+
+    return call(() => ReleaseService.Create(root, request));
   }
 
   /**

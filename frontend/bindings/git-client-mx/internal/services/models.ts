@@ -4921,6 +4921,220 @@ export class ReflogEntry {
 }
 
 /**
+ * ReleaseBump is hoe de versie omhoog gaat.
+ */
+export enum ReleaseBump {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De opties van Plan.
+     */
+    BumpPatch = "patch",
+    BumpMinor = "minor",
+    BumpMajor = "major",
+};
+
+/**
+ * ReleaseOption is een volgende versie die de gebruiker kan kiezen.
+ */
+export class ReleaseOption {
+    "bump": ReleaseBump;
+
+    /**
+     * Tag is de naam van de tag, met dezelfde "v" (of niet) als de vorige.
+     */
+    "tag": string;
+
+    /** Creates a new ReleaseOption instance. */
+    constructor($$source: Partial<ReleaseOption> = {}) {
+        if (!("bump" in $$source)) {
+            this["bump"] = ReleaseBump.$zero;
+        }
+        if (!("tag" in $$source)) {
+            this["tag"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ReleaseOption instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ReleaseOption {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ReleaseOption($$parsedSource as Partial<ReleaseOption>);
+    }
+}
+
+/**
+ * ReleasePlan is wat Release… toont.
+ */
+export class ReleasePlan {
+    /**
+     * Branch is de branch van de tab, Commit de commit waar de tag op komt (HEAD).
+     */
+    "branch": string;
+    "commit": string;
+
+    /**
+     * Previous is de hoogste versietag (vX.Y.Z of X.Y.Z) die vanaf HEAD te bereiken is; leeg bij de
+     * eerste release. Since telt de commits sindsdien.
+     */
+    "previous": string;
+    "since": number;
+
+    /**
+     * Options zijn de volgende versies: patch, minor en major.
+     */
+    "options": ReleaseOption[];
+
+    /**
+     * Notes zijn de release-notes van Previous tot HEAD (zie internal/releasenotes).
+     */
+    "notes": string;
+
+    /**
+     * Published: de commit staat al op een remote. Zo niet, dan komt hij met de tag mee.
+     */
+    "published": boolean;
+
+    /**
+     * CI is de CI-status van de commit volgens de forge: "passed", "failed", "running", of leeg
+     * zonder forge, zonder CI of voor een commit die nog niet gepubliceerd is.
+     */
+    "ci": string;
+
+    /**
+     * Dirty: er zijn ongecommitte wijzigingen; die komen niet in de release.
+     */
+    "dirty": boolean;
+
+    /**
+     * Remote is de remote waarnaar de tag gaat; leeg als er geen is.
+     */
+    "remote": string;
+
+    /** Creates a new ReleasePlan instance. */
+    constructor($$source: Partial<ReleasePlan> = {}) {
+        if (!("branch" in $$source)) {
+            this["branch"] = "";
+        }
+        if (!("commit" in $$source)) {
+            this["commit"] = "";
+        }
+        if (!("previous" in $$source)) {
+            this["previous"] = "";
+        }
+        if (!("since" in $$source)) {
+            this["since"] = 0;
+        }
+        if (!("options" in $$source)) {
+            this["options"] = [];
+        }
+        if (!("notes" in $$source)) {
+            this["notes"] = "";
+        }
+        if (!("published" in $$source)) {
+            this["published"] = false;
+        }
+        if (!("ci" in $$source)) {
+            this["ci"] = "";
+        }
+        if (!("dirty" in $$source)) {
+            this["dirty"] = false;
+        }
+        if (!("remote" in $$source)) {
+            this["remote"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ReleasePlan instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ReleasePlan {
+        const $$createField4_0 = $$createType88;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("options" in $$parsedSource) {
+            $$parsedSource["options"] = $$createField4_0($$parsedSource["options"]);
+        }
+        return new ReleasePlan($$parsedSource as Partial<ReleasePlan>);
+    }
+}
+
+/**
+ * ReleaseRequest is de tag die de gebruiker wil maken.
+ */
+export class ReleaseRequest {
+    "tag": string;
+    "message": string;
+
+    /**
+     * Sign ondertekent de tag (zie SigningService); zoals bij CreateTag is een bericht dan verplicht.
+     */
+    "sign": boolean;
+
+    /** Creates a new ReleaseRequest instance. */
+    constructor($$source: Partial<ReleaseRequest> = {}) {
+        if (!("tag" in $$source)) {
+            this["tag"] = "";
+        }
+        if (!("message" in $$source)) {
+            this["message"] = "";
+        }
+        if (!("sign" in $$source)) {
+            this["sign"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ReleaseRequest instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ReleaseRequest {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ReleaseRequest($$parsedSource as Partial<ReleaseRequest>);
+    }
+}
+
+/**
+ * ReleaseResult zegt wat er gemaakt is.
+ */
+export class ReleaseResult {
+    "tag": string;
+    "commit": string;
+    "remote": string;
+
+    /** Creates a new ReleaseResult instance. */
+    constructor($$source: Partial<ReleaseResult> = {}) {
+        if (!("tag" in $$source)) {
+            this["tag"] = "";
+        }
+        if (!("commit" in $$source)) {
+            this["commit"] = "";
+        }
+        if (!("remote" in $$source)) {
+            this["remote"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ReleaseResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ReleaseResult {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ReleaseResult($$parsedSource as Partial<ReleaseResult>);
+    }
+}
+
+/**
  * Repository is een geopende werkmap.
  */
 export class Repository {
@@ -4954,7 +5168,7 @@ export class Repository {
      * Creates a new Repository instance from a string or object.
      */
     static createFrom($$source: any = {}): Repository {
-        const $$createField2_0 = $$createType87;
+        const $$createField2_0 = $$createType89;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField2_0($$parsedSource["head"]);
@@ -5025,7 +5239,7 @@ export class ReservedNameCheck {
      * Creates a new ReservedNameCheck instance from a string or object.
      */
     static createFrom($$source: any = {}): ReservedNameCheck {
-        const $$createField0_0 = $$createType89;
+        const $$createField0_0 = $$createType91;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("paths" in $$parsedSource) {
             $$parsedSource["paths"] = $$createField0_0($$parsedSource["paths"]);
@@ -5105,7 +5319,7 @@ export class SSHKeys {
      * Creates a new SSHKeys instance from a string or object.
      */
     static createFrom($$source: any = {}): SSHKeys {
-        const $$createField1_0 = $$createType91;
+        const $$createField1_0 = $$createType93;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("keys" in $$parsedSource) {
             $$parsedSource["keys"] = $$createField1_0($$parsedSource["keys"]);
@@ -5405,9 +5619,9 @@ export class SigningInfo {
      * Creates a new SigningInfo instance from a string or object.
      */
     static createFrom($$source: any = {}): SigningInfo {
-        const $$createField0_0 = $$createType92;
-        const $$createField1_0 = $$createType92;
-        const $$createField2_0 = $$createType92;
+        const $$createField0_0 = $$createType94;
+        const $$createField1_0 = $$createType94;
+        const $$createField2_0 = $$createType94;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("global" in $$parsedSource) {
             $$parsedSource["global"] = $$createField0_0($$parsedSource["global"]);
@@ -5487,7 +5701,7 @@ export class SigningPlan {
      * Creates a new SigningPlan instance from a string or object.
      */
     static createFrom($$source: any = {}): SigningPlan {
-        const $$createField1_0 = $$createType94;
+        const $$createField1_0 = $$createType96;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("changes" in $$parsedSource) {
             $$parsedSource["changes"] = $$createField1_0($$parsedSource["changes"]);
@@ -5895,9 +6109,9 @@ export class Status {
      * Creates a new Status instance from a string or object.
      */
     static createFrom($$source: any = {}): Status {
-        const $$createField0_0 = $$createType87;
-        const $$createField4_0 = $$createType96;
-        const $$createField5_0 = $$createType97;
+        const $$createField0_0 = $$createType89;
+        const $$createField4_0 = $$createType98;
+        const $$createField5_0 = $$createType99;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField0_0($$parsedSource["head"]);
@@ -6778,12 +6992,12 @@ export class WorktreeInfo {
     static createFrom($$source: any = {}): WorktreeInfo {
         const $$createField14_0 = $Create.DateFromTime;
         const $$createField16_0 = $Create.DateFromTime;
-        const $$createField19_0 = $$createType99;
+        const $$createField19_0 = $$createType101;
         const $$createField20_0 = $$createType4;
-        const $$createField21_0 = $$createType101;
-        const $$createField22_0 = $$createType101;
+        const $$createField21_0 = $$createType103;
+        const $$createField22_0 = $$createType103;
         const $$createField23_0 = $$createType31;
-        const $$createField24_0 = $$createType103;
+        const $$createField24_0 = $$createType105;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastActivity" in $$parsedSource) {
             $$parsedSource["lastActivity"] = $$createField14_0($$parsedSource["lastActivity"]);
@@ -6852,8 +7066,8 @@ export class WorktreeList {
      * Creates a new WorktreeList instance from a string or object.
      */
     static createFrom($$source: any = {}): WorktreeList {
-        const $$createField2_0 = $$createType105;
-        const $$createField3_0 = $$createType107;
+        const $$createField2_0 = $$createType107;
+        const $$createField3_0 = $$createType109;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("worktrees" in $$parsedSource) {
             $$parsedSource["worktrees"] = $$createField2_0($$parsedSource["worktrees"]);
@@ -7028,24 +7242,26 @@ const $$createType83 = RebaseStep.createFrom;
 const $$createType84 = $Create.Array($$createType83);
 const $$createType85 = ReflogEntry.createFrom;
 const $$createType86 = $Create.Array($$createType85);
-const $$createType87 = Head.createFrom;
-const $$createType88 = ReservedName.createFrom;
-const $$createType89 = $Create.Array($$createType88);
-const $$createType90 = sshkeys$0.Key.createFrom;
+const $$createType87 = ReleaseOption.createFrom;
+const $$createType88 = $Create.Array($$createType87);
+const $$createType89 = Head.createFrom;
+const $$createType90 = ReservedName.createFrom;
 const $$createType91 = $Create.Array($$createType90);
-const $$createType92 = SigningConfig.createFrom;
-const $$createType93 = ConfigChange.createFrom;
-const $$createType94 = $Create.Array($$createType93);
-const $$createType95 = FileStatus.createFrom;
+const $$createType92 = sshkeys$0.Key.createFrom;
+const $$createType93 = $Create.Array($$createType92);
+const $$createType94 = SigningConfig.createFrom;
+const $$createType95 = ConfigChange.createFrom;
 const $$createType96 = $Create.Array($$createType95);
-const $$createType97 = OperationState.createFrom;
-const $$createType98 = DiffStat.createFrom;
-const $$createType99 = $Create.Nullable($$createType98);
-const $$createType100 = WorktreeOverlap.createFrom;
-const $$createType101 = $Create.Array($$createType100);
-const $$createType102 = BoundaryFile.createFrom;
+const $$createType97 = FileStatus.createFrom;
+const $$createType98 = $Create.Array($$createType97);
+const $$createType99 = OperationState.createFrom;
+const $$createType100 = DiffStat.createFrom;
+const $$createType101 = $Create.Nullable($$createType100);
+const $$createType102 = WorktreeOverlap.createFrom;
 const $$createType103 = $Create.Array($$createType102);
-const $$createType104 = WorktreeInfo.createFrom;
+const $$createType104 = BoundaryFile.createFrom;
 const $$createType105 = $Create.Array($$createType104);
-const $$createType106 = WorktreeGroup.createFrom;
+const $$createType106 = WorktreeInfo.createFrom;
 const $$createType107 = $Create.Array($$createType106);
+const $$createType108 = WorktreeGroup.createFrom;
+const $$createType109 = $Create.Array($$createType108);
