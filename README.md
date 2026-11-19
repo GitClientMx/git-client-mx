@@ -52,8 +52,10 @@ repository.
 
 Submodules get their own group, with **Initialize**, **Update** and **Open**, and a changed
 submodule shows the commit before and after. A file stored in Git LFS shows up as an LFS object
-with its size before and after, not as a pointer. To sign your commits, pick an SSH key from
-`~/.ssh` in **Settings**, for one repository or for all of them.
+with its size before and after, not as a pointer, and an image in LFS is shown as an image.
+**Pull LFS files** fetches the real content, and you can see, take and release LFS locks on
+lockable files. To sign your commits, pick an SSH key from `~/.ssh` in **Settings**, for one
+repository or for all of them.
 
 ### History you can read
 
@@ -62,7 +64,8 @@ by message, author or path, or use **Search changes** to find the commits that a
 piece of text or a regular expression (`git log -S`/`-G`). Next to each commit you see its CI
 status from GitHub, GitLab or Forgejo/Gitea (such as Codeberg), recognised from the remote, and a
 shield when it is signed. Right-click a commit to branch or tag from it, cherry-pick, revert,
-check it out or reset (soft, mixed or hard, with an explanation of what you lose).
+check it out or reset (soft, mixed or hard, with an explanation of what you lose). Open a tag
+for its details, create one with **Create tag…**, and sign an existing tag afterwards.
 
 Every file has its own history and a blame view. Blame can skip the commits listed in
 `.git-blame-ignore-revs`, follow **Moved lines**, and **Blame before this change** shows the
@@ -71,7 +74,8 @@ lines** to see every commit that changed just those lines (`git log -L`).
 
 **Compare** puts two branches, tags or commits side by side: the commits that only one of them
 has, and the files changed since the merge base, like a pull request, or directly. Ctrl+click two
-commits in History, or choose **Compare with…** on a branch or tag.
+commits in History, or choose **Compare with…** on a branch or tag. The files can be shown as a
+tree of folders, and the view refreshes itself when a branch or tag moves.
 
 ![The History view with a commit graph, branch and tag labels and the diff of the selected commit](docs/screenshots/history.png)
 
@@ -88,12 +92,14 @@ step, or let the app **Run test command** on every step until it finds the culpr
 on no branch anymore; **Restore as branch…** brings one back. Before a hard reset, a discard, a
 branch switch, an interactive rebase or removing a worktree, and every ten minutes while a
 repository is open, the app snapshots your uncommitted work. Snapshots are kept for seven days,
-under **Snapshots** in Lost & found.
+under **Snapshots** in Lost & found; the interval and retention are configurable, and the
+worktrees of your other open repositories are covered too.
 
 **Repository health…** looks for what trips git up on Windows: paths that are too long, names
 that differ only in case, reserved names such as `aux`, line endings and large files. It explains
 each finding in plain words and offers a fix where there is one, such as turning on long paths
-for this repository only.
+for this repository only or renormalising line endings. It also runs by itself when you open a
+repository, and it checks Unicode file names.
 
 ### Merge conflicts without the dread
 
@@ -127,7 +133,9 @@ Let Claude Code work in parallel in its own worktrees, and follow every agent in
 
 From there you open an agent as a tab, start Claude Code in its worktree, merge it into your branch
 with a merge commit, or remove it. **New agent…** creates a worktree and branch and starts Claude
-Code in one step, optionally with a task. Give the same task to up to three agents, compare their
+Code in one step, optionally with a task. **Pull request** (or **Merge request** on GitLab)
+pushes an agent branch and opens the request on your forge, and **Release…** in Branches picks
+the next version and shows the release notes up front. Give the same task to up to three agents, compare their
 attempts side by side and keep the best with **Pick this one**.
 
 Set **Boundaries** for paths that agents should not touch without your OK, such as migrations or
@@ -140,23 +148,24 @@ worktree that crosses one, and merging it asks you to look first.
 
 When an agent reports that it is done, the app test-merges its branch on the side, without
 touching any working directory, and runs your test command on that merge. Claude can review it
-at the same time. Each card shows the tests, the review and *agent smells*: skipped or deleted
+at the same time. When a check fails, the queue hands the error to the agent by itself, a
+limited number of times. Each card shows the tests, the review and *agent smells*: skipped or deleted
 tests, silenced linters and type checkers, loosened config and emptied `catch` blocks. **Send to
 agent** hands a failure back to the agent, in its terminal in the app or on the clipboard.
 
 Before you merge, the merge dossier tells the whole story of the branch: what the agent was asked,
 what it reported, the tests, the review and the smells, with a merge commit message that says
-why. Merging fast-forwards to exactly the commit that was tested, and can be undone.
+why. Release notes are made per merge, with the reason from that message. Merging fast-forwards to exactly the commit that was tested, and can be undone.
 
 ### Claude Code, connected
 
 Turn on the MCP endpoint in **Settings** and Claude Code can read the open repository: status,
 diffs, history, blame, stashes, branches, conflicts and the worktrees of your agents. Agents can
-report their progress to the cockpit, ask who else is editing a file before they change it, and
+report their progress to the cockpit (through hooks, Claude Code does this on its own), ask who else is editing a file before they change it, and
 read what the merge queue found on their branch. After a commit an agent records the question it
 was working on, so History and Blame can show you **Why this commit** was made. If you want
 Claude Code to act as well, enable the groups
-you trust: stage, commit, switch branches, sync, stash, cherry-pick and revert, or undo. Each
+you trust: stage, commit, switch branches, sync, stash, cherry-pick and revert, undo, or restore snapshots. Each
 action asks for confirmation in the app and is written to the audit log. The endpoint only
 listens on `127.0.0.1` and requires a token. The app also offers ready-made prompts such as
 `review_staged`, `suggest_commit_message` and `resolve_conflict`.
@@ -218,6 +227,8 @@ Playwright end-to-end tests, all running in CI.
 
 ## Documentation
 
+- [User guide](https://martijnschimmel.codeberg.page/git-client-mx/): every feature explained
+  page by page, with screenshots
 - [Development and release guide](docs/ONTWIKKELEN.md): building, tests, CI, releases, credentials,
   MCP setup, the agent cockpit, shortcuts and the code layout (in Dutch)
 - [Plan and design decisions](docs/PLAN.md) and [roadmap](docs/ROADMAP.md) (in Dutch)
