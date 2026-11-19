@@ -96,6 +96,7 @@ func (s *BranchService) CheckoutCommit(ctx context.Context, root, hash string) e
 	if !s.workspace.git.CommitExists(ctx, root, hash) {
 		return &Error{Code: CodeNotFound, Detail: hash}
 	}
+	s.workspace.safetySnapshot(ctx, root, SnapshotSwitch)
 
 	return toError(s.workspace.git.SwitchDetach(ctx, root, hash))
 }
@@ -129,6 +130,8 @@ func (s *BranchService) Reset(ctx context.Context, root, hash string, mode Reset
 
 	var snapshot string
 	if mode == ResetHard {
+		// Het vangnet neemt ook de niet-gevolgde bestanden mee, en blijft een week staan.
+		s.workspace.safetySnapshot(ctx, root, SnapshotReset)
 		if snapshot, err = runner.StashCreate(ctx, root); err != nil {
 			return toError(err)
 		}

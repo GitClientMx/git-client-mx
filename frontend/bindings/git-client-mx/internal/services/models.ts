@@ -3377,6 +3377,132 @@ export enum SmellKind {
 };
 
 /**
+ * Snapshot is een regel in de lijst van snapshots.
+ */
+export class Snapshot {
+    "hash": string;
+    "time": Date;
+
+    /**
+     * Reason is waarom de app hem maakte; leeg bij een onbekende reden.
+     */
+    "reason": SnapshotReason;
+
+    /**
+     * Worktree is het pad van de worktree waarvan hij is; Current zegt of dat de geopende is.
+     */
+    "worktree": string;
+    "current": boolean;
+
+    /**
+     * Branch is de branch van HEAD toen; leeg als HEAD los stond. Base is de commit van HEAD toen,
+     * leeg zonder commits.
+     */
+    "branch": string;
+    "base": string;
+
+    /**
+     * Files zijn de eerste paden die hij verandert tegenover Base; FileCount telt ze allemaal.
+     */
+    "files": string[];
+    "fileCount": number;
+
+    /**
+     * Skipped zijn niet-gevolgde bestanden die te groot waren om mee te nemen.
+     */
+    "skipped": string[];
+
+    /** Creates a new Snapshot instance. */
+    constructor($$source: Partial<Snapshot> = {}) {
+        if (!("hash" in $$source)) {
+            this["hash"] = "";
+        }
+        if (!("time" in $$source)) {
+            this["time"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("reason" in $$source)) {
+            this["reason"] = SnapshotReason.$zero;
+        }
+        if (!("worktree" in $$source)) {
+            this["worktree"] = "";
+        }
+        if (!("current" in $$source)) {
+            this["current"] = false;
+        }
+        if (!("branch" in $$source)) {
+            this["branch"] = "";
+        }
+        if (!("base" in $$source)) {
+            this["base"] = "";
+        }
+        if (!("files" in $$source)) {
+            this["files"] = [];
+        }
+        if (!("fileCount" in $$source)) {
+            this["fileCount"] = 0;
+        }
+        if (!("skipped" in $$source)) {
+            this["skipped"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Snapshot instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Snapshot {
+        const $$createField1_0 = $Create.DateFromTime;
+        const $$createField7_0 = $$createType8;
+        const $$createField9_0 = $$createType8;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("time" in $$parsedSource) {
+            $$parsedSource["time"] = $$createField1_0($$parsedSource["time"]);
+        }
+        if ("files" in $$parsedSource) {
+            $$parsedSource["files"] = $$createField7_0($$parsedSource["files"]);
+        }
+        if ("skipped" in $$parsedSource) {
+            $$parsedSource["skipped"] = $$createField9_0($$parsedSource["skipped"]);
+        }
+        return new Snapshot($$parsedSource as Partial<Snapshot>);
+    }
+}
+
+/**
+ * SnapshotReason is waarom de app een snapshot maakte.
+ */
+export enum SnapshotReason {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De momenten van een snapshot.
+     *
+     * SnapshotInterval: op de vaste tijd, zolang de repository open is.
+     */
+    SnapshotInterval = "interval",
+
+    /**
+     * SnapshotOpen: kort nadat de repository in de app geopend werd.
+     */
+    SnapshotOpen = "open",
+
+    /**
+     * SnapshotManual: met de knop in de lijst.
+     */
+    SnapshotManual = "manual",
+    SnapshotReset = "reset",
+    SnapshotDiscard = "discard",
+    SnapshotSwitch = "switch",
+    SnapshotRebase = "rebase",
+    SnapshotRestore = "restore",
+    SnapshotRemoveWorktree = "removeWorktree",
+};
+
+/**
  * Stash is een stel opgeborgen wijzigingen.
  */
 export class Stash {
@@ -3885,6 +4011,12 @@ export enum UndoKind {
     UndoRevert = "revert",
     UndoReset = "reset",
     UndoCreateTag = "createTag",
+
+    /**
+     * UndoRestoreSnapshot zet de bestanden terug zoals ze vóór het terugzetten van een snapshot
+     * waren (zie SnapshotService.Restore).
+     */
+    UndoRestoreSnapshot = "restoreSnapshot",
 };
 
 /**
