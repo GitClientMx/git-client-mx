@@ -70,7 +70,14 @@
         @for (tag of tags(); track tag.name) {
           <li class="row" [cdkContextMenuTriggerFor]="tagMenu" [cdkContextMenuTriggerData]="{ $implicit: tag }">
             <span class="row__marker" aria-hidden="true">◆</span>
-            <span class="row__name selectable">{{ tag.name }}</span>
+            <span class="row__name selectable">
+              {{ tag.name }}
+              @if (store.tagSignatures()[tag.name]; as signature) {
+                <app-signature-mark class="row__signature" [signature]="signature" [size]="14" />
+              } @else if (tag.signed !== '') {
+                <app-icon name="shield" class="row__signature" [size]="14" title="Signed, not checked yet" />
+              }
+            </span>
             <span class="row__tracking mono">{{ tag.commit.slice(0, 7) }}</span>
             <span class="row__subject" [title]="tag.subject">{{ tag.subject }}</span>
             <span class="row__date">{{ tag.commitTime | date: 'd MMM y' }}</span>

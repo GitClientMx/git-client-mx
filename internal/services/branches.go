@@ -32,6 +32,11 @@ type TagInfo struct {
 	Commit     string    `json:"commit"`
 	Subject    string    `json:"subject"`
 	CommitTime time.Time `json:"commitTime"`
+	// Annotated: een tag met bericht, geen lichte tag.
+	Annotated bool `json:"annotated"`
+	// Signed is het soort handtekening ("ssh", "openpgp" of "x509"), of leeg zonder. Niet
+	// gecontroleerd: dat doet TagSignatures.
+	Signed string `json:"signed"`
 }
 
 // BranchList is alles wat de branchesweergave toont.
@@ -77,7 +82,10 @@ func (s *BranchService) List(ctx context.Context, root string) (BranchList, erro
 		list.Branches = append(list.Branches, BranchInfo(b))
 	}
 	for _, t := range tags {
-		list.Tags = append(list.Tags, TagInfo(t))
+		list.Tags = append(list.Tags, TagInfo{
+			Name: t.Name, Commit: t.Commit, Subject: t.Subject, CommitTime: t.CommitTime,
+			Annotated: t.Annotated, Signed: string(t.Signed),
+		})
 	}
 
 	return list, nil

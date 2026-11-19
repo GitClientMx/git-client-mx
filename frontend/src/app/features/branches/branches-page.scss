@@ -89,6 +89,13 @@
     white-space: nowrap;
   }
 
+  // Het schildje van een ondertekende tag staat in de kolom van de naam: het raster heeft er geen eigen.
+  &__signature {
+    margin-left: var(--space-1);
+    color: var(--color-text-muted);
+    vertical-align: middle;
+  }
+
   &__tracking,
   &__subject,
   &__date {

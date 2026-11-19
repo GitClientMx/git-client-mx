@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { branchList, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { signature } from '../../testing/fake-signing';
 import { BranchesPage } from './branches-page';
 
 const ROOT = REPOSITORY.root;
@@ -199,7 +200,7 @@ describe('BranchesPage', () => {
   });
 
   it('vergelijkt met de huidige branch, de huidige met zijn upstream, en een tag met de tag ervoor', async () => {
-    const release = { commit: 'b'.repeat(40), subject: 'Release' };
+    const release = { commit: 'b'.repeat(40), subject: 'Release', annotated: false, signed: '' };
 
     backend.branches.mockResolvedValue({
       ...branchList(),
@@ -224,5 +225,29 @@ describe('BranchesPage', () => {
     // De oudste tag heeft geen tag ervoor: dan de huidige branch.
     expect(await compared('v0.9')).toEqual({ a: 'main', b: 'v0.9', diff: null });
     expect(navigate.mock.lastCall?.[0]).toEqual(['/compare']);
+  });
+
+  it('toont een schildje bij een ondertekende tag, met wat de controle zei', async () => {
+    const release = { commit: 'b'.repeat(40), subject: 'Release', commitTime: new Date('2026-11-13T12:00:00Z'), annotated: true };
+
+    backend.branches.mockResolvedValue({
+      ...branchList(),
+      tags: [
+        { ...release, name: 'v0.9', annotated: false, signed: '' },
+        { ...release, name: 'v1.0', signed: 'ssh' },
+        { ...release, name: 'v1.1', signed: 'ssh' },
+      ],
+    });
+    backend.tagSignatures.mockResolvedValue({ 'v1.0': signature() });
+
+    const root = await render();
+
+    expect(row(root, 'v0.9').querySelector('.row__signature')).toBeNull();
+
+    // Geverifieerd: met wie. De controle van v1.1 gaf niets: dan staat er een neutraal schildje.
+    await vi.waitFor(() => expect(row(root, 'v1.0').querySelector('app-signature-mark')?.getAttribute('title')).toBe('Signed and verified by jan@example.invalid'));
+
+    expect(row(root, 'v1.1').querySelector('app-signature-mark')).toBeNull();
+    expect(row(root, 'v1.1').querySelector('app-icon.row__signature')?.getAttribute('title')).toBe('Signed, not checked yet');
   });
 });

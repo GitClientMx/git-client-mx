@@ -37,6 +37,11 @@ type Tag struct {
 	Commit     string
 	Subject    string
 	CommitTime time.Time
+	// Annotated: een tag-object met bericht, geen lichte tag.
+	Annotated bool
+	// Signed is het soort handtekening op de tag, of leeg als hij er geen heeft. De handtekening is
+	// hier niet gecontroleerd (zie VerifyTag).
+	Signed SignatureFormat
 }
 
 // ErrInvalidBranchName betekent dat git de naam niet als branchnaam accepteert.
@@ -45,7 +50,7 @@ var ErrInvalidBranchName = errors.New("git: invalid branch name")
 // Velden gescheiden door NUL, records door RS; for-each-ref vertaalt %00 en %1e zelf.
 const (
 	branchFormat = "%(refname)%00%(objectname)%00%(HEAD)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(committerdate:unix)%00%(contents:subject)%1e"
-	tagFormat    = "%(refname:short)%00%(objectname)%00%(*objectname)%00%(creatordate:unix)%00%(contents:subject)%1e"
+	tagFormat    = "%(refname:short)%00%(objectname)%00%(*objectname)%00%(creatordate:unix)%00%(contents:subject)%00%(objecttype)%00%(contents:signature)%1e"
 )
 
 // Branches geeft de lokale en remote branches, op naam gesorteerd.
@@ -68,11 +73,14 @@ func (r *Runner) Tags(ctx context.Context, root string) ([]Tag, error) {
 	var tags []Tag
 	for _, record := range records(out) {
 		fields := strings.Split(record, "\x00")
-		if len(fields) != 5 {
+		if len(fields) != 7 {
 			return nil, fmt.Errorf("git for-each-ref: unexpected record %q", record)
 		}
 
-		tag := Tag{Name: fields[0], Commit: fields[1], Subject: fields[4]}
+		tag := Tag{Name: fields[0], Commit: fields[1], Subject: fields[4], Annotated: fields[5] == "tag"}
+		if armored := strings.TrimSpace(fields[6]); armored != "" {
+			tag.Signed = armoredFormat(armored)
+		}
 		// Bij een geannoteerde tag is objectname het tag-object en *objectname de commit.
 		if fields[2] != "" {
 			tag.Commit = fields[2]

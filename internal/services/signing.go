@@ -846,3 +846,80 @@ func (s *SigningService) forget() {
 
 	s.cache = map[string]cachedSignature{}
 }
+
+// TagSignatures geeft de handtekening van tags (op naam), zoals Signatures dat voor commits doet.
+// Alleen ondertekende tags staan in het antwoord; lichte tags en geannoteerde tags zonder
+// handtekening niet. Een SSH-handtekening zonder allowed-signers-bestand controleert de app niet
+// ("unverified" met de vingerafdruk). Fouten geven geen fout, maar geen uitslag.
+func (s *SigningService) TagSignatures(ctx context.Context, root string, names []string) (map[string]Signature, error) {
+	if err := s.workspace.require(root); err != nil {
+		return nil, err
+	}
+	if len(names) > MaxSignatureHashes {
+		return nil, invalidArgument("too many tags")
+	}
+
+	result := map[string]Signature{}
+	runner := s.workspace.git
+	allowed, err := runner.EffectiveConfig(ctx, root, "gpg.ssh.allowedSignersFile", "path")
+	if err != nil {
+		return result, nil
+	}
+	stamp := allowedSignersStamp(allowed.Value)
+	scope := root + "\x00" + stamp
+
+	signed, err := runner.SignedTags(ctx, root)
+	if err != nil {
+		return result, nil
+	}
+
+	own := s.ownKeys()
+	seen := map[string]bool{}
+	for _, name := range names {
+		tag, ok := signed[name]
+		if !ok || seen[name] {
+			continue
+		}
+		seen[name] = true
+
+		// Het tag-object in de sleutel: een tag die opnieuw gemaakt is, is een andere uitslag waard.
+		key := "tag\x00" + tag.Object
+		if entry, ok := s.cached(scope, key); ok {
+			if entry.signed {
+				result[name] = entry.signature
+			}
+			continue
+		}
+
+		signature, ok := s.checkTag(ctx, root, name, tag, stamp, own)
+		if !ok {
+			// Niet onthouden: de volgende keer opnieuw.
+			continue
+		}
+		result[name] = signature
+
+		s.mu.Lock()
+		s.prune()
+		s.cache[scope+"\x00"+key] = cachedSignature{signature: signature, signed: true, expires: s.now().Add(signatureTTL)}
+		s.mu.Unlock()
+	}
+
+	return result, nil
+}
+
+// checkTag controleert één ondertekende tag. ok is onwaar als git hem niet kon laten controleren
+// (time-out of een fout): dan is er geen uitslag.
+func (s *SigningService) checkTag(ctx context.Context, root, name string, tag git.SignedTag, stamp string, own map[string]string) (Signature, bool) {
+	if tag.Format == git.SignatureSSH && stamp == "" {
+		return unverifiedSSH(tag.Armored, own), true
+	}
+
+	verifyCtx, cancel := context.WithTimeout(ctx, verifyTimeout)
+	defer cancel()
+	check, err := s.workspace.git.VerifyTag(verifyCtx, root, name)
+	if err != nil {
+		return Signature{}, false
+	}
+
+	return fromCheck(git.CommitSignature{Format: tag.Format, Armored: tag.Armored}, check, own), true
+}

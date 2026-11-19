@@ -40,10 +40,12 @@ export function Create(root: string, name: string, startPoint: string, checkout:
 }
 
 /**
- * CreateTag maakt een lichte tag name op commit hash.
+ * CreateTag maakt een tag op een commit: licht, geannoteerd of ondertekend. Bij een ondertekende
+ * tag kan git om de passphrase van de sleutel vragen (askpass), en een mislukte ondertekening krijgt
+ * dezelfde foutcodes als bij een commit (signing_passphrase en de andere).
  */
-export function CreateTag(root: string, name: string, hash: string): $CancellablePromise<void> {
-    return $Call.ByID(1170269851, root, name, hash);
+export function CreateTag(root: string, req: $models.TagRequest): $CancellablePromise<void> {
+    return $Call.ByID(1170269851, root, req);
 }
 
 /**

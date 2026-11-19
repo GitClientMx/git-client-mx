@@ -117,15 +117,29 @@ func (r *Runner) CheckTagName(ctx context.Context, root, name string) error {
 	return err
 }
 
-// CreateTag maakt een lichte tag name op commit hash.
-func (r *Runner) CreateTag(ctx context.Context, root, name, hash string) error {
+// CreateTag maakt tag name op commit hash: licht, of geannoteerd met opts.Message, of ondertekend
+// met opts.Sign. Ondertekenen doet git zelf met user.signingkey (en gpg.format), zoals bij een
+// commit; een tag.gpgsign in de config laten we met rust.
+func (r *Runner) CreateTag(ctx context.Context, root, name, hash string, opts TagOptions) error {
 	if !ValidHash(hash) {
 		return ErrInvalidRevision
 	}
 
-	_, err := r.Run(ctx, root, "tag", "--end-of-options", name, hash)
+	args := []string{"tag"}
+	switch {
+	case opts.Sign:
+		args = append(args, "--sign", "--message", opts.Message)
+	case opts.Message != "":
+		args = append(args, "--annotate", "--message", opts.Message)
+	}
+	args = append(args, "--end-of-options", name, hash)
+	if !opts.Sign {
+		_, err := r.Run(ctx, root, args...)
 
-	return err
+		return err
+	}
+
+	return r.createSignedTag(ctx, root, name, args)
 }
 
 // DeleteTag verwijdert tag name.

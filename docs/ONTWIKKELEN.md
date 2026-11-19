@@ -358,6 +358,23 @@ allowed-signers-bestand maken met de eigen publieke sleutel en `user.email`
 en `gpg.ssh.allowedSignersFile` wijst ernaar in de gekozen scope. Gebruikt git al een ander
 bestand dat bestaat, dan verandert de app dat niet.
 
+**Ondertekende tags.** In Historie vraagt *Create tag…* naar een naam, een bericht en (als er een
+sleutel is) een vinkje om te ondertekenen (`BranchService.CreateTag` met een `TagRequest`; zonder
+bericht blijft het een lichte tag, met een bericht een geannoteerde, met `sign` een ondertekende:
+`git tag --sign`). De app zet `tag.gpgsign` bewust niet aan: dat laat elke `git tag` in de terminal
+om een bericht vragen. Het vinkje staat aan als de gebruiker commits al ondertekent, en kan ook
+zonder `commit.gpgsign` (een sleutel en, bij SSH, een leesbare `.pub` zijn genoeg).
+`git.createSignedTag` controleert na afloop of de tag echt een handtekening heeft: **git 2.43 meldt een
+mislukte ondertekening alleen op stderr, maakt toch een tag zonder handtekening en eindigt met
+exitcode 0** (nieuwere git stopt wel). Die tag halen we weer weg en de fout is dezelfde
+`signing_*`-code als bij een commit. Branches toont een schild bij elke ondertekende tag: de lijst
+(`TagInfo.signed`) komt uit één `for-each-ref` met `%(contents:signature)`, zonder `ssh-keygen` te
+starten; `SigningService.TagSignatures` laat daarna `git verify-tag` alleen de ondertekende tags
+controleren (`%G?` bestaat niet voor tags), met dezelfde uitslagen, redenen en cache als
+`Signatures` (de sleutel van de cache is het tag-object, dus een opnieuw gemaakte tag krijgt een
+nieuwe uitslag). `git.parseTagVerification` leest de uitvoer van verify-tag; de meldingen van
+`ssh-keygen` zijn nooit vertaald, een andere taal van git valt terug op "niet te controleren".
+
 ## CI-status in Historie
 
 Historie zet bij elke commit (en dus bij een tag) in beeld een klein teken voor CI: een vinkje

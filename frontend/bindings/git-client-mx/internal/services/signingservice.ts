@@ -57,6 +57,18 @@ export function Signing(root: string): $CancellablePromise<$models.SigningInfo> 
     });
 }
 
+/**
+ * TagSignatures geeft de handtekening van tags (op naam), zoals Signatures dat voor commits doet.
+ * Alleen ondertekende tags staan in het antwoord; lichte tags en geannoteerde tags zonder
+ * handtekening niet. Een SSH-handtekening zonder allowed-signers-bestand controleert de app niet
+ * ("unverified" met de vingerafdruk). Fouten geven geen fout, maar geen uitslag.
+ */
+export function TagSignatures(root: string, names: string[]): $CancellablePromise<{ [_ in string]?: $models.Signature }> {
+    return $Call.ByID(1384886833, root, names).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
 // Private type creation functions
 const $$createType0 = $models.SigningInfo.createFrom;
 const $$createType1 = $models.SigningPlan.createFrom;

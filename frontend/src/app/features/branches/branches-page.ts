@@ -17,6 +17,7 @@ import { confirmMerge } from './merge-dialog';
 import { AskClaude } from '../assistant/ask-claude';
 import { openCompare } from '../compare/compare-link';
 import { StashRetry } from '../stash/stash-retry';
+import { SignatureMark } from '../history/signature-mark';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 
 /** De remote branches van één remote. */
@@ -33,7 +34,7 @@ interface RemoteGroup {
  */
 @Component({
   selector: 'app-branches-page',
-  imports: [ErrorBanner, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, NgTemplateOutlet, AskClaude, Icon, StashRetry],
+  imports: [ErrorBanner, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, NgTemplateOutlet, AskClaude, Icon, SignatureMark, StashRetry],
   templateUrl: './branches-page.html',
   styleUrl: './branches-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

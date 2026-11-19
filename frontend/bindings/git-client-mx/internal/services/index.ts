@@ -189,6 +189,7 @@ export {
     SyncOperation,
     SyncProgress,
     TagInfo,
+    TagRequest,
     Terminal,
     TerminalExit,
     TerminalOutput,

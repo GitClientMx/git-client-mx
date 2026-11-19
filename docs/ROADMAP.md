@@ -42,7 +42,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 34 | Slimmere Blame | Klaar (19 nov. 2026), de keuzes ook in MCP (`get_blame`) |
 | 35 | Interactieve rebase als editor | Klaar (19 nov. 2026) |
 | 36 | Bisect met knoppen | Klaar (19 nov. 2026) |
-| 37 | Ondertekende commits | Klaar (19 nov. 2026); de signing key bij de forge zetten komt met 26 |
+| 37 | Ondertekende commits | Klaar (19 nov. 2026), ook ondertekende tags; de signing key bij de forge zetten komt met 26 |
 | 38 | macOS en Linux als volwaardige platforms | Idee (18 nov. 2026); een eigen project |
 | 39 | Submodules en LFS | Klaar (19 nov. 2026); LFS-locks en LFS-objecten ophalen later |
 
@@ -858,8 +858,8 @@ SSH-sleutels. Historie toont of een commit ondertekend en geverifieerd is (`%G?`
 kiezen, **Only in <repository>** of **All repositories**, eerst zien wat er in de git-config
 verandert, dan **Apply**; uitzetten op dezelfde manier. Zie *Ondertekende commits* in
 [ONTWIKKELEN.md](ONTWIKKELEN.md).
-- `SigningService` (`internal/services/signing.go`) met `Signing`, `PlanSigning`, `ApplySigning`
-  en `Signatures`. Globaal alleen als de gebruiker het kiest; wie met GPG of X.509 ondertekent,
+- `SigningService` (`internal/services/signing.go`) met `Signing`, `PlanSigning`, `ApplySigning`,
+  `Signatures` en `TagSignatures`. Globaal alleen als de gebruiker het kiest; wie met GPG of X.509 ondertekent,
   houdt dat tot hij **Replace GPG signing with this SSH key** aanvinkt (anders `signing_gpg`).
 - Ondertekenen doet git zelf, ook bij revert, cherry-pick, merge, de interactieve rebase en de
   proef-merge van de wachtrij. Een mislukte ondertekening krijgt overal een eigen foutcode met
@@ -871,6 +871,12 @@ verandert, dan **Apply**; uitzetten op dezelfde manier. Zie *Ondertekende commit
   niet geverifieerd. Eerst één `git cat-file --batch` voor wie ondertekend is; alleen die laat de
   app door git controleren (`%G?`, `%GS`, `%GK`), met een cache per allowed-signers-bestand.
   Zonder allowed-signers-bestand: "signed, not verified", met de vingerafdruk uit de handtekening.
+- Ondertekende tags: **Create tag…** in Historie vraagt naam, bericht en (met een sleutel) een vinkje
+  om te ondertekenen; de tag is dan `git tag --sign`. Na afloop controleert de app of de tag echt een
+  handtekening heeft, want git 2.43 maakt bij een mislukte ondertekening toch een niet-ondertekende
+  tag en eindigt met exitcode 0; die tag gaat dan weer weg, met dezelfde foutcodes als bij een
+  commit. Branches toont een schild per ondertekende tag, gecontroleerd met `git verify-tag`
+  (`TagSignatures`, zelfde cache en redenen als bij commits).
 - **Set up verification…** (of een vinkje bij aanzetten) maakt een allowed-signers-bestand met de
   eigen sleutel en e-mail in de map van de app (naast `settings.json`), niet in de home; een ander
   bestand dat git al gebruikt, laat de app staan.
@@ -883,8 +889,11 @@ verandert, dan **Apply**; uitzetten op dezelfde manier. Zie *Ondertekende commit
 Nog open:
 - **Met 26**: de publieke sleutel als signing key bij de forge zetten (die toont commits dan als
   verified).
-- Ondertekende tags (`tag.gpgsign`, `git tag -s`) en een handtekening op de tag zelf tonen.
+- Een tag heeft geen detailweergave: wie ondertekende en met welke sleutel staat alleen in de
+  tooltip van het schild in Branches. *Create tag…* staat alleen in Historie. `tag.gpgsign` zet de
+  app bewust niet aan (zie ONTWIKKELEN.md).
 - GPG of X.509 instellen via de app; de app toont en controleert ze wel, maar stelt alleen SSH in.
+- Een bestaande tag achteraf ondertekenen (`git tag -f -s`) kan niet, en de app pusht geen tags.
 - Na een mislukte ondertekening bij revert of cherry-pick blijven de wijzigingen gestaged staan;
   een knop om ze weg te gooien of opnieuw te committen ontbreekt.
 - Een commit die door de proef-merge van de wachtrij ondertekend wordt, vraagt bij een sleutel met

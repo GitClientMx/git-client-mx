@@ -183,7 +183,7 @@ export function branchList(): BranchList {
       { ...base, name: 'feature', remote: false, current: false },
       { ...base, name: 'origin/main', remote: true, current: false },
     ],
-    tags: [{ name: 'v1.0', commit: 'b'.repeat(40), subject: 'Release', commitTime: new Date('2026-11-13T12:00:00Z') }],
+    tags: [{ name: 'v1.0', commit: 'b'.repeat(40), subject: 'Release', commitTime: new Date('2026-11-13T12:00:00Z'), annotated: false, signed: '' }],
     remotes: ['origin'],
   };
 }
@@ -850,6 +850,7 @@ export function createFakeBackend(): FakeBackend {
     compareImages: vi.fn<Backend['compareImages']>().mockResolvedValue({ before: '', after: '', tooLarge: false }),
     ciStatuses: vi.fn<Backend['ciStatuses']>().mockResolvedValue({}),
     signatures: vi.fn<Backend['signatures']>().mockResolvedValue({}),
+    tagSignatures: vi.fn<Backend['tagSignatures']>().mockResolvedValue({}),
     signing: vi.fn<Backend['signing']>(() => Promise.resolve(signingInfo())),
     planSigning: vi.fn<Backend['planSigning']>(() => Promise.resolve(signingPlan())),
     applySigning: vi.fn<Backend['applySigning']>(() => Promise.resolve(signingInfo())),

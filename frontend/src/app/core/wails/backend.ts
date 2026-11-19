@@ -106,6 +106,7 @@ import {
   SyncProgress,
   SyncService,
   SystemService,
+  TagRequest,
   Terminal,
   TerminalExit,
   TerminalService,
@@ -206,6 +207,7 @@ export type {
   SubmoduleDiff,
   SyncProgress,
   TagInfo,
+  TagRequest,
   Terminal,
   TerminalExit,
   TestSuggestion,
@@ -588,6 +590,15 @@ export class Backend {
     return call(() => SigningService.Signatures(root, hashes));
   }
 
+  /**
+   * De handtekening van tags (op naam); een tag zonder handtekening staat er niet in. Per
+   * ondertekende tag start git ssh-keygen of gpg.
+   */
+  tagSignatures(root: string, names: string[]): Promise<Signatures> {
+
+    return call(() => SigningService.TagSignatures(root, names));
+  }
+
   /** Branches, tags en remotes. */
   branches(root: string): Promise<BranchList> {
 
@@ -624,10 +635,10 @@ export class Backend {
     return call(() => BranchService.Reset(root, hash, mode));
   }
 
-  /** Maakt een lichte tag op een commit. */
-  createTag(root: string, name: string, hash: string): Promise<void> {
+  /** Maakt een tag op een commit: licht, geannoteerd (met bericht) of ondertekend. */
+  createTag(root: string, request: TagRequest): Promise<void> {
 
-    return call(() => BranchService.CreateTag(root, name, hash));
+    return call(() => BranchService.CreateTag(root, request));
   }
 
   /** Hernoemt een lokale branch. */

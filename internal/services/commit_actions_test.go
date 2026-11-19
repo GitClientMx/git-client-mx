@@ -126,8 +126,8 @@ func TestCreateTagAndCheckoutCommit(t *testing.T) {
 	first := e.rev("HEAD")
 	e.commit("a.txt", "twee\n")
 
-	assertCode(t, e.branches.CreateTag(ctx, e.root, "geen spaties", first), CodeInvalidTagName)
-	if err := e.branches.CreateTag(ctx, e.root, "v1.0", first); err != nil {
+	assertCode(t, e.branches.CreateTag(ctx, e.root, TagRequest{Name: "geen spaties", Hash: first}), CodeInvalidTagName)
+	if err := e.branches.CreateTag(ctx, e.root, TagRequest{Name: "v1.0", Hash: first}); err != nil {
 		t.Fatal(err)
 	}
 	if got := e.rev("v1.0"); got != first {

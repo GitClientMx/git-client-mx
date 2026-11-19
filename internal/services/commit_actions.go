@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"git-client-mx/internal/git"
 )
@@ -160,10 +161,38 @@ func (s *BranchService) Reset(ctx context.Context, root, hash string, mode Reset
 	return nil
 }
 
-// CreateTag maakt een lichte tag name op commit hash.
-func (s *BranchService) CreateTag(ctx context.Context, root, name, hash string) error {
+// maxTagMessage is de langste tekst die de app als bericht van een tag aanneemt.
+const maxTagMessage = 10000
+
+// TagRequest is een tag die de app maakt.
+type TagRequest struct {
+	Name string `json:"name"`
+	// Hash is de commit waar de tag op komt.
+	Hash string `json:"hash"`
+	// Message maakt er een geannoteerde tag van; leeg is een lichte tag.
+	Message string `json:"message"`
+	// Sign ondertekent de tag met de sleutel uit de git-config (zie SigningService); een bericht is
+	// dan verplicht.
+	Sign bool `json:"sign"`
+}
+
+// CreateTag maakt een tag op een commit: licht, geannoteerd of ondertekend. Bij een ondertekende
+// tag kan git om de passphrase van de sleutel vragen (askpass), en een mislukte ondertekening krijgt
+// dezelfde foutcodes als bij een commit (signing_passphrase en de andere).
+func (s *BranchService) CreateTag(ctx context.Context, root string, req TagRequest) error {
 	if err := s.workspace.require(root); err != nil {
 		return err
+	}
+
+	name, hash := req.Name, req.Hash
+	message := strings.TrimSpace(req.Message)
+	switch {
+	case len(message) > maxTagMessage:
+		return invalidArgument("the tag message is too long")
+	case strings.ContainsRune(message, 0):
+		return invalidArgument("the tag message contains a NUL character")
+	case req.Sign && message == "":
+		return invalidArgument("a signed tag needs a message")
 	}
 
 	runner := s.workspace.git
@@ -178,7 +207,7 @@ func (s *BranchService) CreateTag(ctx context.Context, root, name, hash string) 
 		return &Error{Code: CodeNotFound, Detail: hash}
 	}
 
-	if err := runner.CreateTag(ctx, root, name, hash); err != nil {
+	if err := runner.CreateTag(ctx, root, name, hash, git.TagOptions{Message: message, Sign: req.Sign}); err != nil {
 		return toError(err)
 	}
 

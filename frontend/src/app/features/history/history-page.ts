@@ -27,6 +27,7 @@ import { olderFirst, openCompare } from '../compare/compare-link';
 import { StashRetry } from '../stash/stash-retry';
 import { CommitDetailsView } from './commit-details';
 import { CommitList } from './commit-list';
+import { askCreateTag } from './create-tag-dialog';
 import { askReset } from './reset-dialog';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 
@@ -334,10 +335,10 @@ export class HistoryPage {
 
   protected async createTag(commit: MenuCommit): Promise<void> {
 
-    const answer = await prompt(this.dialog, { title: `Create tag at ${commit.hash.slice(0, 7)}`, label: 'Name', confirm: 'Create', hint: 'For example v1.2.0.' });
+    const answer = await askCreateTag(this.dialog, { commit: commit.hash.slice(0, 7) });
 
     if (answer !== null) {
-      await this.branches.createTag(answer.value.trim(), commit.hash);
+      await this.branches.createTag({ name: answer.name, hash: commit.hash, message: answer.message, sign: answer.sign });
     }
   }
 

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
-import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { branchList, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { signature } from '../../testing/fake-signing';
 import { AppError } from '../wails/app-error';
 import { BranchStore } from './branch-store';
 import { RepositoryStore } from './repository-store';
@@ -58,5 +59,51 @@ describe('BranchStore', () => {
 
     expect(await store.create('a..b', '', true)).toBe(false);
     expect(store.actionError()?.code).toBe('invalid_branch_name');
+  });
+
+  it('vraagt de handtekening alleen van ondertekende tags, pas als de lijst er is', async () => {
+    const release = { commit: 'b'.repeat(40), subject: 'Release', commitTime: new Date('2026-11-13T12:00:00Z'), annotated: true };
+
+    backend.branches.mockResolvedValue({
+      ...branchList(),
+      tags: [
+        { ...release, name: 'licht', annotated: false, signed: '' },
+        { ...release, name: 'v1.0', signed: '' },
+        { ...release, name: 'v1.1', signed: 'ssh' },
+      ],
+    });
+    backend.tagSignatures.mockResolvedValue({ 'v1.1': signature() });
+
+    store.activate();
+    await vi.waitFor(() => expect(store.tagSignatures()).toEqual({ 'v1.1': signature() }));
+
+    expect(backend.tagSignatures).toHaveBeenCalledTimes(1);
+    expect(backend.tagSignatures).toHaveBeenCalledWith(ROOT, ['v1.1']);
+  });
+
+  it('vraagt niets als geen tag ondertekend is, en een fout geeft gewoon geen uitslag', async () => {
+    store.activate();
+    await vi.waitFor(() => expect(store.loaded()).toBe(true));
+
+    expect(backend.tagSignatures).not.toHaveBeenCalled();
+    expect(store.tagSignatures()).toEqual({});
+
+    backend.branches.mockResolvedValue({
+      ...branchList(),
+      tags: [{ name: 'v1.1', commit: 'b'.repeat(40), subject: 'Release', commitTime: new Date(), annotated: true, signed: 'ssh' }],
+    });
+    backend.tagSignatures.mockRejectedValue(new AppError('internal', 'kapot'));
+    await store.load();
+    await vi.waitFor(() => expect(backend.tagSignatures).toHaveBeenCalledTimes(1));
+
+    expect(store.tagSignatures()).toEqual({});
+    expect(store.error()).toBeNull();
+  });
+
+  it('maakt een tag met bericht en handtekening', async () => {
+    const request = { name: 'v2.0', hash: 'c'.repeat(40), message: 'Release 2', sign: true };
+
+    expect(await store.createTag(request)).toBe(true);
+    expect(backend.createTag).toHaveBeenCalledWith(ROOT, request);
   });
 });

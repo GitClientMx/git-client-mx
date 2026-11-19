@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, BranchInfo, BranchList, ResetMode, TagInfo } from '../wails/backend';
+import { Backend, BranchInfo, BranchList, ResetMode, Signatures, TagInfo, TagRequest } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
 import { StashStore } from './stash-store';
 import { Latest } from './latest';
@@ -21,6 +21,7 @@ export class BranchStore {
   private readonly stash = inject(StashStore);
 
   private readonly listState = signal<BranchList | null>(null);
+  private readonly tagSignatureState = signal<Signatures>({});
   private readonly errorState = signal<AppError | null>(null);
   private readonly action = new ActionState();
 
@@ -39,6 +40,12 @@ export class BranchStore {
   readonly remote = computed<BranchInfo[]>(() => this.listState()?.branches.filter((b) => b.remote) ?? []);
   readonly tags = computed<TagInfo[]>(() => this.listState()?.tags ?? []);
   readonly remotes = computed<string[]>(() => this.listState()?.remotes ?? []);
+  /**
+   * De handtekening van de ondertekende tags, per naam. Een tag zonder handtekening staat er niet
+   * in, en een tag die nog niet gecontroleerd is (of waarvan de controle mislukte) ook niet: de
+   * lijst toont dan alleen `signed` van de tag zelf.
+   */
+  readonly tagSignatures = this.tagSignatureState.asReadonly();
 
   constructor() {
 
@@ -87,11 +94,38 @@ export class BranchStore {
       if (isCurrent()) {
         this.listState.set(list);
         this.errorState.set(null);
+        void this.loadTagSignatures(root, list.tags, isCurrent);
       }
     } catch (error) {
       if (isCurrent()) {
         this.errorState.set(toAppError(error));
       }
+    }
+  }
+
+  /**
+   * Vraagt de handtekening van de ondertekende tags. Dat start per tag ssh-keygen of gpg, dus pas
+   * nadat de lijst er staat en alleen voor de ondertekende tags; een fout geeft geen melding, dan
+   * staat er gewoon geen uitslag.
+   */
+  private async loadTagSignatures(root: string, tags: TagInfo[], isCurrent: () => boolean): Promise<void> {
+
+    const names = tags.filter((t) => t.signed !== '').map((t) => t.name);
+
+    if (names.length === 0) {
+      this.tagSignatureState.set({});
+
+      return;
+    }
+
+    try {
+      const signatures = await this.backend.tagSignatures(root, names);
+
+      if (isCurrent()) {
+        this.tagSignatureState.set(signatures);
+      }
+    } catch {
+      // Zonder uitslag toont de lijst de tag als ondertekend, niet als geverifieerd.
     }
   }
 
@@ -127,10 +161,10 @@ export class BranchStore {
     return this.act((root) => this.backend.reset(root, hash, mode));
   }
 
-  /** Maakt een lichte tag op een commit. */
-  createTag(name: string, hash: string): Promise<boolean> {
+  /** Maakt een tag op een commit: licht, geannoteerd (met bericht) of ondertekend. */
+  createTag(request: TagRequest): Promise<boolean> {
 
-    return this.act((root) => this.backend.createTag(root, name, hash));
+    return this.act((root) => this.backend.createTag(root, request));
   }
 
   /** Hernoemt een lokale branch. */
@@ -203,6 +237,7 @@ export class BranchStore {
     this.request.invalidate();
     this.activated = false;
     this.listState.set(null);
+    this.tagSignatureState.set({});
     this.errorState.set(null);
     this.action.clear();
   }

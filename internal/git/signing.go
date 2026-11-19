@@ -103,7 +103,8 @@ var cannotRun = regexp.MustCompile(`cannot (?:run|spawn) ([^\s:]+(?: [^\s:]+)*):
 // niets.
 func FindSigningProblem(stderr string) (SigningProblem, bool) {
 	sshKeygen := strings.Contains(stderr, "ssh-keygen")
-	wrote := strings.Contains(stderr, "failed to write commit object") || strings.Contains(stderr, "failed to sign")
+	wrote := strings.Contains(stderr, "failed to write commit object") || strings.Contains(stderr, "failed to sign") ||
+		strings.Contains(stderr, "unable to sign the tag")
 	switch {
 	case strings.Contains(stderr, "incorrect passphrase supplied to decrypt private key"),
 		strings.Contains(stderr, "ssh_askpass:") && wrote:
@@ -119,7 +120,8 @@ func FindSigningProblem(stderr string) (SigningProblem, bool) {
 	if match := cannotRun.FindStringSubmatch(stderr); match != nil && (wrote || sshKeygen) {
 		return SigningProblem{Kind: SigningProgramMissing, Program: match[1]}, true
 	}
-	if strings.Contains(stderr, "gpg failed to sign the data") || (wrote && (sshKeygen || strings.Contains(stderr, "signing"))) {
+	if strings.Contains(stderr, "gpg failed to sign the data") || strings.Contains(stderr, "unable to sign the tag") ||
+		(wrote && (sshKeygen || strings.Contains(stderr, "signing"))) {
 		return SigningProblem{Kind: SigningOther}, true
 	}
 
@@ -231,15 +233,20 @@ func parseCommitSignature(object []byte) (CommitSignature, bool) {
 	}
 
 	armored := strings.Join(lines, "\n")
-	format := SignatureOpenPGP
+
+	return CommitSignature{Format: armoredFormat(armored), Armored: armored}, true
+}
+
+// armoredFormat is het soort handtekening, aan de BEGIN-regel te zien.
+func armoredFormat(armored string) SignatureFormat {
 	switch {
 	case strings.HasPrefix(armored, "-----BEGIN SSH SIGNATURE-----"):
-		format = SignatureSSH
+		return SignatureSSH
 	case strings.HasPrefix(armored, "-----BEGIN SIGNED MESSAGE-----"):
-		format = SignatureX509
+		return SignatureX509
+	default:
+		return SignatureOpenPGP
 	}
-
-	return CommitSignature{Format: format, Armored: armored}, true
 }
 
 // SignatureCheck is wat git van een handtekening vindt (de velden %G? en verder van git log).

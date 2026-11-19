@@ -5906,6 +5906,17 @@ export class TagInfo {
     "subject": string;
     "commitTime": Date;
 
+    /**
+     * Annotated: een tag met bericht, geen lichte tag.
+     */
+    "annotated": boolean;
+
+    /**
+     * Signed is het soort handtekening ("ssh", "openpgp" of "x509"), of leeg zonder. Niet
+     * gecontroleerd: dat doet TagSignatures.
+     */
+    "signed": string;
+
     /** Creates a new TagInfo instance. */
     constructor($$source: Partial<TagInfo> = {}) {
         if (!("name" in $$source)) {
@@ -5919,6 +5930,12 @@ export class TagInfo {
         }
         if (!("commitTime" in $$source)) {
             this["commitTime"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("annotated" in $$source)) {
+            this["annotated"] = false;
+        }
+        if (!("signed" in $$source)) {
+            this["signed"] = "";
         }
 
         Object.assign(this, $$source);
@@ -5934,6 +5951,55 @@ export class TagInfo {
             $$parsedSource["commitTime"] = $$createField3_0($$parsedSource["commitTime"]);
         }
         return new TagInfo($$parsedSource as Partial<TagInfo>);
+    }
+}
+
+/**
+ * TagRequest is een tag die de app maakt.
+ */
+export class TagRequest {
+    "name": string;
+
+    /**
+     * Hash is de commit waar de tag op komt.
+     */
+    "hash": string;
+
+    /**
+     * Message maakt er een geannoteerde tag van; leeg is een lichte tag.
+     */
+    "message": string;
+
+    /**
+     * Sign ondertekent de tag met de sleutel uit de git-config (zie SigningService); een bericht is
+     * dan verplicht.
+     */
+    "sign": boolean;
+
+    /** Creates a new TagRequest instance. */
+    constructor($$source: Partial<TagRequest> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("hash" in $$source)) {
+            this["hash"] = "";
+        }
+        if (!("message" in $$source)) {
+            this["message"] = "";
+        }
+        if (!("sign" in $$source)) {
+            this["sign"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TagRequest instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TagRequest {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new TagRequest($$parsedSource as Partial<TagRequest>);
     }
 }
 
