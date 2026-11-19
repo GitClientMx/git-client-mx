@@ -10,6 +10,8 @@ import (
 )
 
 func TestParseStatus(t *testing.T) {
+	t.Parallel()
+
 	records := []string{
 		"# branch.oid 0123456789abcdef0123456789abcdef01234567",
 		"# branch.head feature/x",
@@ -55,6 +57,8 @@ func TestParseStatus(t *testing.T) {
 }
 
 func TestParseStatusUnbornAndDetached(t *testing.T) {
+	t.Parallel()
+
 	got, err := ParseStatus([]byte("# branch.oid (initial)\x00# branch.head main\x00"))
 	if err != nil {
 		t.Fatal(err)
@@ -73,6 +77,8 @@ func TestParseStatusUnbornAndDetached(t *testing.T) {
 }
 
 func TestParseStatusRejectsGarbage(t *testing.T) {
+	t.Parallel()
+
 	for _, in := range []string{"1 .M kort\x00", "2 R. N... 1 2 3 a b R100 pad\x00", "x vreemd\x00", "# branch.ab nee\x00"} {
 		if _, err := ParseStatus([]byte(in)); err == nil {
 			t.Errorf("ParseStatus(%q): verwachtte een fout", in)
@@ -81,6 +87,8 @@ func TestParseStatusRejectsGarbage(t *testing.T) {
 }
 
 func TestStatusOfRepository(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	commit(t, dir, "a.txt", "a\n")
 	commit(t, dir, "b.txt", "b\n")

@@ -7,6 +7,8 @@ import (
 )
 
 func TestNotes(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	r := NewRunner()
 	ctx := context.Background()

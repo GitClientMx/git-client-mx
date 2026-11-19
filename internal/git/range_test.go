@@ -7,6 +7,8 @@ import (
 )
 
 func TestRangeCommits(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	ctx := context.Background()
 	commit(t, dir, "a.txt", "a\n")

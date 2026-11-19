@@ -6,6 +6,8 @@ import (
 )
 
 func TestBlame(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	first := commit(t, dir, "a.txt", "een\ntwee\n")
 	second := commit(t, dir, "a.txt", "een\nTWEE\ndrie\n")
@@ -36,6 +38,8 @@ func TestBlame(t *testing.T) {
 }
 
 func TestLogFollowsARenamedFile(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	commit(t, dir, "oud.txt", "inhoud die blijft\nnog een regel\nen nog een\n")
 	git(t, dir, "mv", "oud.txt", "nieuw.txt")

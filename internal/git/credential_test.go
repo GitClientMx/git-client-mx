@@ -8,13 +8,14 @@ import (
 	"testing"
 )
 
-// credentialStore zet de store-helper van git aan met een eigen bestand, en geeft dat pad.
+// credentialStore zet de store-helper van git aan met een eigen bestand, en geeft dat pad. De
+// helper staat in een eigen globale config (ownGlobalConfig), dus de test loopt niet parallel.
 func credentialStore(t *testing.T) string {
 	t.Helper()
 	requireGit(t)
 
 	dir := t.TempDir()
-	isolate(t, dir)
+	ownGlobalConfig(t)
 	file := filepath.Join(dir, "credentials")
 	// De helper draait via een shell: forward slashes, want een backslash is daar een escape.
 	git(t, dir, "config", "--global", "credential.helper", "store --file "+filepath.ToSlash(file))
@@ -77,6 +78,8 @@ func TestCredentialHelpers(t *testing.T) {
 }
 
 func TestCredentialInputRefusesLineBreaks(t *testing.T) {
+	t.Parallel()
+
 	for _, bad := range []string{"jan\nhost=elders", "jan\r", "jan\x00"} {
 		if _, err := credentialInput(map[string]string{"url": "https://example.invalid", "username": bad}); err == nil {
 			t.Errorf("credentialInput(%q) gaf geen fout", bad)
@@ -94,6 +97,8 @@ func TestCredentialInputRefusesLineBreaks(t *testing.T) {
 }
 
 func TestFindAuthProblem(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		stderr string
 		remote string
@@ -145,6 +150,8 @@ func TestFindAuthProblem(t *testing.T) {
 }
 
 func TestMissingIdentity(t *testing.T) {
+	t.Parallel()
+
 	if !MissingIdentity("Author identity unknown\n\n*** Please tell me who you are.\n\nRun\n\n  git config --global user.email \"you@example.com\"") {
 		t.Error("de melding van git zonder identiteit wordt niet herkend")
 	}
@@ -154,11 +161,13 @@ func TestMissingIdentity(t *testing.T) {
 }
 
 func TestIdentityConfig(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	runner := NewRunner()
 	ctx := context.Background()
 
-	// isolate zet een globale naam en adres.
+	// TestMain zet een globale naam en adres.
 	name, err := runner.IdentityKey(ctx, dir, "user.name")
 	if err != nil || name.Value != "Test" || name.Scope != "global" {
 		t.Fatalf("IdentityKey = %+v, %v", name, err)
@@ -195,7 +204,7 @@ func TestIdentityConfig(t *testing.T) {
 func TestProtectsCredentialProtocolNeverCallsTheRealHelper(t *testing.T) {
 	requireGit(t)
 	dir := t.TempDir()
-	isolate(t, dir)
+	ownGlobalConfig(t)
 	// Een helper die zichtbaar maakt dat hij aangeroepen is; de test mag hem niet bereiken.
 	called := filepath.Join(dir, "called")
 	git(t, dir, "config", "--global", "credential.helper", "!f() { cat > '"+filepath.ToSlash(called)+"'; }; f")
@@ -220,6 +229,8 @@ func TestProtectsCredentialProtocolNeverCallsTheRealHelper(t *testing.T) {
 }
 
 func TestWincredPatched(t *testing.T) {
+	t.Parallel()
+
 	for raw, want := range map[string]bool{
 		"2.40.1": false, "2.43.6": false, "2.43.7": true, "2.47.2": false, "2.47.3.windows.1": true,
 		"2.49.0": false, "2.49.1": true, "2.50.0": false, "2.50.1": true, "2.54.0.windows.1": true, "3.0.0": true,

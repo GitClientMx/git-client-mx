@@ -32,6 +32,8 @@ func (r *repo) undoItems() []services.UndoItem {
 }
 
 func TestStashActions(t *testing.T) {
+	t.Parallel()
+
 	r := newRepo(t)
 
 	// Uit is uit, en geweigerd is geweigerd: er gebeurt niets.
@@ -113,6 +115,8 @@ func TestStashActions(t *testing.T) {
 }
 
 func TestHistoryActions(t *testing.T) {
+	t.Parallel()
+
 	r := newRepo(t)
 	r.git("stash", "push", "--include-untracked", "-m", "opzij")
 	second := strings.TrimSpace(r.git("rev-parse", "HEAD"))

@@ -6,6 +6,8 @@ import (
 )
 
 func TestParseVersion(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		in   string
 		want Version
@@ -31,6 +33,8 @@ func TestParseVersion(t *testing.T) {
 }
 
 func TestParseVersionRejectsGarbage(t *testing.T) {
+	t.Parallel()
+
 	for _, in := range []string{"", "hg version 6.0", "git version", "git version x.y", "git version 2"} {
 		if _, err := ParseVersion(in); err == nil {
 			t.Errorf("ParseVersion(%q): verwachtte een fout", in)
@@ -39,6 +43,8 @@ func TestParseVersionRejectsGarbage(t *testing.T) {
 }
 
 func TestAtLeast(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		v, other Version
 		want     bool
@@ -59,6 +65,8 @@ func TestAtLeast(t *testing.T) {
 }
 
 func TestVersionOfInstalledGit(t *testing.T) {
+	t.Parallel()
+
 	requireGit(t)
 
 	v, err := NewRunner().Version(context.Background())

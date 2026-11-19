@@ -13,6 +13,8 @@ import (
 )
 
 func TestParseWorktrees(t *testing.T) {
+	t.Parallel()
+
 	out := "worktree C:/repo\x00HEAD 1111111111111111111111111111111111111111\x00branch refs/heads/main\x00\x00" +
 		"worktree C:/repo/.claude/worktrees/a\x00HEAD 2222222222222222222222222222222222222222\x00branch refs/heads/agent/a\x00locked claude agent a\x00\x00" +
 		"worktree C:/elders\x00HEAD 3333333333333333333333333333333333333333\x00detached\x00prunable gitdir file points to non-existent location\x00\x00" +
@@ -67,6 +69,8 @@ func agentRepo(t *testing.T) (dir, worktree, main, agent string) {
 }
 
 func TestWorktreesOfARepository(t *testing.T) {
+	t.Parallel()
+
 	dir, worktree, main, agent := agentRepo(t)
 	r := NewRunner()
 	ctx := context.Background()
@@ -95,6 +99,8 @@ func TestWorktreesOfARepository(t *testing.T) {
 }
 
 func TestDivergenceAndRangeFiles(t *testing.T) {
+	t.Parallel()
+
 	dir, _, main, agent := agentRepo(t)
 	r := NewRunner()
 	ctx := context.Background()
@@ -130,6 +136,8 @@ func TestDivergenceAndRangeFiles(t *testing.T) {
 }
 
 func TestParseNumstat(t *testing.T) {
+	t.Parallel()
+
 	// Een gewijzigd bestand, een binair bestand en een hernoeming met een regel erbij.
 	out := "3\t1\ta.txt\x00-\t-\tlogo.png\x001\t0\t\x00old name.txt\x00new\tname.txt\x00"
 
@@ -148,6 +156,8 @@ func TestParseNumstat(t *testing.T) {
 }
 
 func TestMergeBaseOfUnrelatedHistories(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	first := commit(t, dir, "a.txt", "a\n")
 	git(t, dir, "switch", "--quiet", "--orphan", "ander")
@@ -159,6 +169,8 @@ func TestMergeBaseOfUnrelatedHistories(t *testing.T) {
 }
 
 func TestMergeConflicts(t *testing.T) {
+	t.Parallel()
+
 	dir, worktree, main, agent := agentRepo(t)
 	r := NewRunner()
 	ctx := context.Background()
@@ -185,6 +197,8 @@ func TestMergeConflicts(t *testing.T) {
 }
 
 func TestTrialMergeAndFastForward(t *testing.T) {
+	t.Parallel()
+
 	dir, worktree, main, agent := agentRepo(t)
 	r := NewRunner()
 	ctx := context.Background()
@@ -256,6 +270,8 @@ func TestTrialMergeAndFastForward(t *testing.T) {
 }
 
 func TestAddWorktreeExcludesTheAgentFolder(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	base := commit(t, dir, "a.txt", "a\n")
 	r := NewRunner()
@@ -292,6 +308,8 @@ func TestAddWorktreeExcludesTheAgentFolder(t *testing.T) {
 }
 
 func TestRemoveAndPruneWorktrees(t *testing.T) {
+	t.Parallel()
+
 	dir, worktree, _, _ := agentRepo(t)
 	r := NewRunner()
 	ctx := context.Background()
@@ -332,6 +350,8 @@ func TestRemoveAndPruneWorktrees(t *testing.T) {
 }
 
 func TestLockAndUnlockWorktree(t *testing.T) {
+	t.Parallel()
+
 	dir, worktree, _, _ := agentRepo(t)
 	r := NewRunner()
 	ctx := context.Background()
@@ -390,6 +410,8 @@ func unreadableLock(t *testing.T) (dir, lock string) {
 }
 
 func TestWorktreesRetriesWhenALockVanishesWhileGitReadsIt(t *testing.T) {
+	t.Parallel()
+
 	dir, lock := unreadableLock(t)
 
 	// Tijdens het eerste wachten verdwijnt de lock, zoals bij `git worktree add` die klaar is.
@@ -417,6 +439,8 @@ func TestWorktreesRetriesWhenALockVanishesWhileGitReadsIt(t *testing.T) {
 }
 
 func TestWorktreesGivesUpOnALockItCannotRead(t *testing.T) {
+	t.Parallel()
+
 	dir, _ := unreadableLock(t)
 
 	waits := 0
@@ -438,6 +462,8 @@ func TestWorktreesGivesUpOnALockItCannotRead(t *testing.T) {
 }
 
 func TestWorktreesStopsWaitingWhenCanceled(t *testing.T) {
+	t.Parallel()
+
 	dir, _ := unreadableLock(t)
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -457,9 +483,10 @@ func TestWorktreesStopsWaitingWhenCanceled(t *testing.T) {
 }
 
 func TestWorktreesDoesNotRetryOtherErrors(t *testing.T) {
+	t.Parallel()
+
 	requireGit(t)
 	dir := t.TempDir()
-	isolate(t, dir)
 
 	r := NewRunner()
 	r.pause = func(context.Context, time.Duration) error {
@@ -474,6 +501,8 @@ func TestWorktreesDoesNotRetryOtherErrors(t *testing.T) {
 }
 
 func TestLockVanished(t *testing.T) {
+	t.Parallel()
+
 	gitErr := func(code int, stderr string) error {
 		return &Error{Args: []string{"worktree", "list"}, ExitCode: code, Stderr: stderr}
 	}

@@ -9,6 +9,8 @@ import (
 )
 
 func TestStageAndUnstage(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	commit(t, dir, "a.txt", "a\n")
 	commit(t, dir, "weg.txt", "weg\n")
@@ -43,6 +45,8 @@ func TestStageAndUnstage(t *testing.T) {
 // Regressie: "Stage all" met een lijst van even daarvoor, waarin een nieuw bestand stond dat
 // inmiddels weer weg is. git weigerde de hele add met "pathspec did not match any files".
 func TestStageSkipsFilesThatVanished(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	commit(t, dir, "weg.txt", "weg\n")
 	write(t, dir, "nieuw.txt", "n\n")
@@ -69,6 +73,8 @@ func TestStageSkipsFilesThatVanished(t *testing.T) {
 }
 
 func TestPathsAreLiteral(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	// Als pathspec is "[ab].txt" een patroon dat ook a.txt en b.txt treft.
 	write(t, dir, "[ab].txt", "letterlijk\n")
@@ -88,6 +94,8 @@ func TestPathsAreLiteral(t *testing.T) {
 }
 
 func TestUnstageOnUnbornBranch(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	write(t, dir, "a.txt", "a\n")
 	r := NewRunner()
@@ -104,6 +112,8 @@ func TestUnstageOnUnbornBranch(t *testing.T) {
 }
 
 func TestRestoreWorktree(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	commit(t, dir, "a.txt", "a\n")
 	write(t, dir, "a.txt", "gewijzigd\n")
@@ -123,6 +133,8 @@ func TestRestoreWorktree(t *testing.T) {
 }
 
 func TestCommitAndAmend(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	write(t, dir, "a.txt", "a\n")
 	r := NewRunner()
@@ -155,6 +167,8 @@ func TestCommitAndAmend(t *testing.T) {
 }
 
 func TestCommitWithNothingStaged(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	commit(t, dir, "a.txt", "a\n")
 	write(t, dir, "a.txt", "ongestaged\n")
@@ -166,6 +180,8 @@ func TestCommitWithNothingStaged(t *testing.T) {
 }
 
 func TestLastCommitMessageOnUnbornBranch(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 
 	message, err := NewRunner().LastCommitMessage(context.Background(), dir)
@@ -175,6 +191,8 @@ func TestLastCommitMessageOnUnbornBranch(t *testing.T) {
 }
 
 func TestGitDirs(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 
 	gitDir, commonDir, err := NewRunner().GitDirs(context.Background(), dir)

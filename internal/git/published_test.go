@@ -12,6 +12,8 @@ import (
 )
 
 func TestUnpublished(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	first := commit(t, dir, "a.txt", "1")
 	second := commit(t, dir, "a.txt", "2")
@@ -57,7 +59,7 @@ func TestUnpublished(t *testing.T) {
 func TestStoredCredentialAsksNothing(t *testing.T) {
 	requireGit(t)
 	dir := t.TempDir()
-	isolate(t, dir)
+	ownGlobalConfig(t)
 	runner := NewRunner()
 	ctx := context.Background()
 

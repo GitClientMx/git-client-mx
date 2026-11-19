@@ -8,6 +8,8 @@ import (
 )
 
 func TestParseDiff(t *testing.T) {
+	t.Parallel()
+
 	out := strings.Join([]string{
 		"diff --git a/src/main.go b/src/main.go",
 		"index 1111111..2222222 100644",
@@ -56,6 +58,8 @@ func TestParseDiff(t *testing.T) {
 }
 
 func TestParseDiffHeaders(t *testing.T) {
+	t.Parallel()
+
 	out := strings.Join([]string{
 		"diff --git a/oud.txt b/nieuw.txt",
 		"similarity index 100%",
@@ -100,6 +104,8 @@ func TestParseDiffHeaders(t *testing.T) {
 }
 
 func TestParseDiffRejectsGarbage(t *testing.T) {
+	t.Parallel()
+
 	for _, in := range []string{
 		"diff --git a/x b/x\n@@ kapot @@\n",
 		"diff --git a/x b/x\n@@ -1 +1 @@\n?vreemd\n",
@@ -111,6 +117,8 @@ func TestParseDiffRejectsGarbage(t *testing.T) {
 }
 
 func TestDiffsOfRepository(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	commit(t, dir, "a.txt", "een\ntwee\n")
 	write(t, dir, "a.txt", "een\ndrie\n")
@@ -153,6 +161,8 @@ func TestDiffsOfRepository(t *testing.T) {
 }
 
 func TestDiffOfRenamedFile(t *testing.T) {
+	t.Parallel()
+
 	dir := newRepo(t)
 	commit(t, dir, "oud.txt", "inhoud\n")
 	git(t, dir, "mv", "oud.txt", "nieuw.txt")

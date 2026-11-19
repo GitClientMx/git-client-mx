@@ -13,6 +13,8 @@ import (
 )
 
 func TestWhoEditsNamesBoundaries(t *testing.T) {
+	t.Parallel()
+
 	r := newRepo(t)
 	x := filepath.Join(r.dir, ".claude", "worktrees", "x")
 	r.git("worktree", "add", "--quiet", "-b", "agent/x", x)
@@ -64,6 +66,8 @@ func TestWhoEditsNamesBoundaries(t *testing.T) {
 }
 
 func TestInstructionsAskBeforeCrossingABoundary(t *testing.T) {
+	t.Parallel()
+
 	for _, want := range []string{"who_edits", "inside a boundary", "ask the user before you change it"} {
 		if !strings.Contains(instructions, want) {
 			t.Errorf("instructions noemt %q niet", want)

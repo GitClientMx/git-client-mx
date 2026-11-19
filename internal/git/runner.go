@@ -41,6 +41,8 @@ type Runner struct {
 	lookPath func(string) (string, error)
 	// pause wacht tussen twee pogingen, zie wait. Nil betekent echt wachten; te vervangen in tests.
 	pause func(ctx context.Context, d time.Duration) error
+	// treeDiffArgBytes vervangt de constante met die naam als hij groter is dan 0; voor tests.
+	treeDiffArgBytes int
 }
 
 // wait wacht d, of korter als ctx eerder afloopt; dan is de fout die van ctx.

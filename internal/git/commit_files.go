@@ -63,8 +63,8 @@ func (r *Runner) CommitDiffWith(ctx context.Context, root, hash string, parents 
 const MaxTreeDiffBytes = 16 << 20
 
 // treeDiffArgBytes is hoe lang de paden van één aanroep van git samen hoogstens zijn: Windows
-// kapt een opdrachtregel af bij 32767 tekens. Tests maken hem kleiner.
-var treeDiffArgBytes = 16 << 10
+// kapt een opdrachtregel af bij 32767 tekens. Tests maken hem kleiner, met Runner.treeDiffArgBytes.
+const treeDiffArgBytes = 16 << 10
 
 // TreeDiff geeft de diffs van files tussen de commits from en to, zoals CommitFiles ze gaf. Een
 // hernoeming blijft een hernoeming: het oude en het nieuwe pad gaan samen mee. Verwijderde
@@ -76,11 +76,16 @@ func (r *Runner) TreeDiff(ctx context.Context, root, from, to string, files []Co
 		return nil, ErrInvalidRevision
 	}
 
+	maxArgBytes := treeDiffArgBytes
+	if r.treeDiffArgBytes > 0 {
+		maxArgBytes = r.treeDiffArgBytes
+	}
+
 	var diffs []FileDiff
 	for len(files) > 0 {
 		var paths []string
 		size := 0
-		for len(files) > 0 && (len(paths) == 0 || size+len(files[0].Path)+len(files[0].OrigPath) <= treeDiffArgBytes) {
+		for len(files) > 0 && (len(paths) == 0 || size+len(files[0].Path)+len(files[0].OrigPath) <= maxArgBytes) {
 			if files[0].Change != ChangeDeleted {
 				paths = append(paths, files[0].Path)
 				if files[0].OrigPath != "" {
