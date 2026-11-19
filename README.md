@@ -13,20 +13,25 @@
 Git Client MX is a native desktop app for everyday git: stage, commit, branch, merge, and read
 history. It drives the `git` you already have installed, so your config, hooks, credentials and
 SSH keys behave exactly as they do in the terminal. On top of that it adds what most git clients
-lack: a cockpit for **parallel Claude Code agents**, an **MCP server** that lets Claude Code work
-with the repository you have open, and an optional **Claude assistant** that gets you out of a
-bad merge.
+lack: a cockpit for **parallel Claude Code agents** with a **local merge queue** that tests their
+work before it lands, an **MCP server** that lets Claude Code work with the repository you have
+open, and an optional **Claude assistant** that gets you out of a bad merge.
 
 ## Why choose Git Client MX
 
 - **Built for the agent era.** Run several Claude Code agents in their own worktrees and see
   all of them side by side: who is working, who is waiting for you, and which agents are about to
   conflict, before you merge.
+- **Agent work you can trust.** A local merge queue test-merges every agent branch, runs your
+  tests on it and flags skipped tests, silenced linters and loosened config. What lands is exactly
+  the commit that was tested.
 - **Claude Code and the app see the same repository.** The built-in MCP endpoint gives Claude
   Code read access to the repository that is open in the app. Anything that changes something
   is off by default, needs your confirmation in the app and ends up in an audit log.
 - **A safety net under everything.** Every destructive action can be undone: `Ctrl+Shift+Z`
-  brings back a commit, a merge or a dropped stash. Discarded files go to the recycle bin first.
+  brings back a commit, a merge or a dropped stash. Discarded files go to the recycle bin first,
+  uncommitted work is snapshotted before risky actions, and **Lost & found** brings back commits
+  that are on no branch anymore.
 - **Precise commits.** Stage whole files, hunks or single lines, with a diff that highlights
   changes within a line and can ignore whitespace.
 - **It is just git.** No private repository format and no re-implementation of git. The app calls
@@ -45,14 +50,50 @@ unified or side by side, and show image changes too. Right-click a file for hist
 more. Amend the last commit, or let Claude propose a commit message in the style of the
 repository.
 
+Submodules get their own group, with **Initialize**, **Update** and **Open**, and a changed
+submodule shows the commit before and after. A file stored in Git LFS shows up as an LFS object
+with its size before and after, not as a pointer. To sign your commits, pick an SSH key from
+`~/.ssh` in **Settings**, for one repository or for all of them.
+
 ### History you can read
 
-A commit graph with branches, tags and remote branches, search by message, author or path, and
-the full diff of every commit. Right-click a commit to branch or tag from it, cherry-pick,
-revert, check it out or reset (soft, mixed or hard, with an explanation of what you lose).
-Every file has its own history and a blame view.
+A commit graph with branches, tags and remote branches, and the full diff of every commit. Search
+by message, author or path, or use **Search changes** to find the commits that added or removed a
+piece of text or a regular expression (`git log -S`/`-G`). Next to each commit you see its CI
+status from GitHub, GitLab or Forgejo/Gitea (such as Codeberg), recognised from the remote, and a
+shield when it is signed. Right-click a commit to branch or tag from it, cherry-pick, revert,
+check it out or reset (soft, mixed or hard, with an explanation of what you lose).
+
+Every file has its own history and a blame view. Blame can skip the commits listed in
+`.git-blame-ignore-revs`, follow **Moved lines**, and **Blame before this change** shows the
+file as it was before a commit touched a line. Select some lines and choose **History of these
+lines** to see every commit that changed just those lines (`git log -L`).
+
+**Compare** puts two branches, tags or commits side by side: the commits that only one of them
+has, and the files changed since the merge base, like a pull request, or directly. Ctrl+click two
+commits in History, or choose **Compare with…** on a branch or tag.
 
 ![The History view with a commit graph, branch and tag labels and the diff of the selected commit](docs/screenshots/history.png)
+
+### Powerful git, made safe
+
+**Interactive rebase** without editing a todo file: choose **Interactive rebase from here…** on a
+commit, then reorder, reword, squash or drop the commits after it. Hunting for the commit that
+broke something? Mark a good and a bad commit to start **bisect**, answer *good* or *bad* at each
+step, or let the app **Run test command** on every step until it finds the culprit.
+
+### Safety nets
+
+**Lost & found** (`Ctrl+6`) shows the reflog of the last 30 days and marks the commits that are
+on no branch anymore; **Restore as branch…** brings one back. Before a hard reset, a discard, a
+branch switch, an interactive rebase or removing a worktree, and every ten minutes while a
+repository is open, the app snapshots your uncommitted work. Snapshots are kept for seven days,
+under **Snapshots** in Lost & found.
+
+**Repository health…** looks for what trips git up on Windows: paths that are too long, names
+that differ only in case, reserved names such as `aux`, line endings and large files. It explains
+each finding in plain words and offers a fix where there is one, such as turning on long paths
+for this repository only.
 
 ### Merge conflicts without the dread
 
@@ -65,7 +106,8 @@ conflict, with an explanation, and review it before you save.
 
 ### Branches, stashes and sync
 
-Switch, create, merge and delete branches, see how far each is ahead of or behind its upstream,
+Clone a repository, with its submodules, or start a new one from the start screen. Switch,
+create, merge and delete branches, see how far each is ahead of or behind its upstream,
 and fetch, pull and push from the top bar. Fetching happens automatically in the background.
 Stash changes with one click, and when git refuses to switch branches because your local changes
 are in the way, the app offers **Stash and retry**: it stashes, retries and restores your work.
@@ -81,19 +123,39 @@ Let Claude Code work in parallel in its own worktrees, and follow every agent in
 - **How far it is**: commits ahead and behind, and files not committed yet.
 - **Where it will clash**: which files would conflict when you merge it, and which other agent
   changed the same files. It is calculated with `git merge-tree`, without touching a working
-  directory.
+  directory. Two agents editing the same file right now show up before either of them commits.
 
 From there you open an agent as a tab, start Claude Code in its worktree, merge it into your branch
 with a merge commit, or remove it. **New agent…** creates a worktree and branch and starts Claude
-Code in one step.
+Code in one step, optionally with a task. Give the same task to up to three agents, compare their
+attempts side by side and keep the best with **Pick this one**.
+
+Set **Boundaries** for paths that agents should not touch without your OK, such as migrations or
+CI config, each with a reason. Agents hear about a boundary before they edit, the cockpit marks a
+worktree that crosses one, and merging it asks you to look first.
 
 ![The Worktrees view: two agents, one running, with the files and the diff it changed since it branched off main](docs/screenshots/worktrees.png)
+
+### A merge queue for your agents
+
+When an agent reports that it is done, the app test-merges its branch on the side, without
+touching any working directory, and runs your test command on that merge. Claude can review it
+at the same time. Each card shows the tests, the review and *agent smells*: skipped or deleted
+tests, silenced linters and type checkers, loosened config and emptied `catch` blocks. **Send to
+agent** hands a failure back to the agent, in its terminal in the app or on the clipboard.
+
+Before you merge, the merge dossier tells the whole story of the branch: what the agent was asked,
+what it reported, the tests, the review and the smells, with a merge commit message that says
+why. Merging fast-forwards to exactly the commit that was tested, and can be undone.
 
 ### Claude Code, connected
 
 Turn on the MCP endpoint in **Settings** and Claude Code can read the open repository: status,
 diffs, history, blame, stashes, branches, conflicts and the worktrees of your agents. Agents can
-report their progress to the cockpit. If you want Claude Code to act as well, enable the groups
+report their progress to the cockpit, ask who else is editing a file before they change it, and
+read what the merge queue found on their branch. After a commit an agent records the question it
+was working on, so History and Blame can show you **Why this commit** was made. If you want
+Claude Code to act as well, enable the groups
 you trust: stage, commit, switch branches, sync, stash, cherry-pick and revert, or undo. Each
 action asks for confirmation in the app and is written to the audit log. The endpoint only
 listens on `127.0.0.1` and requires a token. The app also offers ready-made prompts such as
@@ -112,7 +174,7 @@ removed before anything is sent.
 ### Keyboard first
 
 Press `Ctrl+K` for the command palette: every command, branch and recent repository, one
-keystroke away. Switch views with `Ctrl+1` to `Ctrl+5`, fetch, pull and push with
+keystroke away. Switch views with `Ctrl+1` to `Ctrl+6`, fetch, pull and push with
 `Ctrl+Shift+F`, `L` and `P`, and commit with `Ctrl+Enter`. Open several repositories in tabs, and
 pick up where you left off after a restart. There is a light and a dark theme.
 

@@ -33,13 +33,13 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 25 | Grenzen voor agents per repository | Klaar (18 nov. 2026), met een vinkje in het merge-dossier van 24 |
 | 26 | De forge in de app: CI-status, pull/merge requests en releases, herkend aan de remote | Fase 1 klaar (18 nov. 2026): herkennen en CI-status in Historie; PR/MR en **Release…** open |
 | 27 | Clone en init vanuit de app | Klaar (19 nov. 2026); een lijst van je repositories bij een forge later |
-| 28 | Twee refs vergelijken | Idee (18 nov. 2026) |
+| 28 | Twee refs vergelijken | Klaar (19 nov. 2026); MCP-tool en vanzelf verversen later |
 | 29 | Reflog als Lost & found | Klaar (19 nov. 2026) |
 | 30 | Vangnet: snapshots van ongecommit werk | Klaar (19 nov. 2026); alleen voor repositories die open zijn |
 | 31 | Windows-dokter | Klaar (19 nov. 2026); NFC/NFD op macOS en renormaliseren later |
-| 32 | Geschiedenis van regels (`git log -L`) | Idee (18 nov. 2026) |
-| 33 | Zoeken in de inhoud van wijzigingen (`-S`/`-G`) | Idee (18 nov. 2026) |
-| 34 | Slimmere Blame | Idee (18 nov. 2026) |
+| 32 | Geschiedenis van regels (`git log -L`) | Klaar (19 nov. 2026); voortgang tijdens het zoeken later |
+| 33 | Zoeken in de inhoud van wijzigingen (`-S`/`-G`) | Klaar (19 nov. 2026); via de MCP-server (`get_log`) later |
+| 34 | Slimmere Blame | Klaar (19 nov. 2026); de keuzes in MCP (`get_blame`) later |
 | 35 | Interactieve rebase als editor | Klaar (19 nov. 2026) |
 | 36 | Bisect met knoppen | Klaar (19 nov. 2026) |
 | 37 | Ondertekende commits | Klaar (19 nov. 2026); de signing key bij de forge zetten komt met 26 |
