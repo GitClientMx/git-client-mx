@@ -52,6 +52,7 @@ import {
   WorktreeInfo,
   WorktreeList,
 } from '../core/wails/backend';
+import { rebaseCommit, rebasePlan } from './rebase-fixture';
 
 /** Methodes van Backend die een gewone vi.fn() zijn. */
 type Mocked = { [K in keyof Backend]: Mock<Backend[K]> };
@@ -195,7 +196,19 @@ export function file(path: string, overrides: Partial<FileStatus> = {}): FileSta
 }
 
 /** Geen merge, rebase of andere bewerking bezig. */
-export const NO_OPERATION: OperationState = { kind: OperationKind.OperationNone, branch: '', ours: '', theirs: '', commit: '', subject: '', step: 0, total: 0, message: '' };
+export const NO_OPERATION: OperationState = {
+  kind: OperationKind.OperationNone,
+  branch: '',
+  ours: '',
+  theirs: '',
+  commit: '',
+  subject: '',
+  step: 0,
+  total: 0,
+  message: '',
+  interactive: false,
+  edit: false,
+};
 
 /** Een lopende bewerking; standaard een merge van feature in main. */
 export function runningOperation(overrides: Partial<OperationState> = {}): OperationState {
@@ -210,6 +223,8 @@ export function runningOperation(overrides: Partial<OperationState> = {}): Opera
     step: 0,
     total: 0,
     message: "Merge branch 'feature'",
+    interactive: false,
+    edit: false,
     ...overrides,
   };
 }
@@ -735,6 +750,8 @@ export function createFakeBackend(): FakeBackend {
     continueOperation: vi.fn<Backend['continueOperation']>().mockResolvedValue(undefined),
     abortOperation: vi.fn<Backend['abortOperation']>().mockResolvedValue(undefined),
     skipOperation: vi.fn<Backend['skipOperation']>().mockResolvedValue(undefined),
+    rebasePlan: vi.fn<Backend['rebasePlan']>((_root, from) => Promise.resolve(rebasePlan({ commits: [rebaseCommit({ hash: from })] }))),
+    interactiveRebase: vi.fn<Backend['interactiveRebase']>().mockResolvedValue(undefined),
     undoList: vi.fn<Backend['undoList']>().mockResolvedValue([]),
     undo: vi.fn<Backend['undo']>().mockResolvedValue(undefined),
     stashes: vi.fn<Backend['stashes']>().mockResolvedValue([]),

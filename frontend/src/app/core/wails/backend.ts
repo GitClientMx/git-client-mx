@@ -66,6 +66,8 @@ import {
   OperationService,
   PullOutcome,
   PullStrategy,
+  RebasePlan,
+  RebaseRequest,
   RecentRepository,
   Repository,
   RepositoryService,
@@ -142,6 +144,10 @@ export type {
   QueueReview,
   QueueSmell,
   QueueTest,
+  RebaseCommit,
+  RebasePlan,
+  RebaseRequest,
+  RebaseStep,
   RecentRepository,
   Ref,
   Repository,
@@ -200,6 +206,7 @@ export {
   PullOutcome,
   PullStrategy,
   QueueState,
+  RebaseAction,
   RefKind,
   ResetMode,
   SmellKind,
@@ -486,6 +493,18 @@ export class Backend {
   skipOperation(root: string): Promise<void> {
 
     return call(() => OperationService.Skip(root));
+  }
+
+  /** De commits van een commit tot HEAD, de oudste eerst, voor de editor van een interactieve rebase. */
+  rebasePlan(root: string, from: string): Promise<RebasePlan> {
+
+    return call(() => OperationService.InteractiveRebasePlan(root, from));
+  }
+
+  /** Start een interactieve rebase met de stappen uit de editor; stopt hij voor conflicten, dan is de fout `conflict`. */
+  interactiveRebase(root: string, request: RebaseRequest): Promise<void> {
+
+    return call(() => OperationService.InteractiveRebase(root, request));
   }
 
   /** De stashes, de nieuwste eerst. */

@@ -144,6 +144,11 @@
         <app-icon name="reset" [size]="14" />
         <span>Reset {{ branchLabel() }} to this commit…</span>
       </button>
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy() || !head()?.branch" (cdkMenuItemTriggered)="interactiveRebase(c)">
+        <app-icon name="rebase" [size]="14" />
+        <span>Interactive rebase from here…</span>
+        <span class="menu__hint">Reorder, reword, squash or drop commits</span>
+      </button>
       <div class="menu__separator" role="separator"></div>
       <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyHash(c)">
         <app-icon name="copy" [size]="14" />

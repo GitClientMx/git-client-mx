@@ -100,7 +100,10 @@ git tag v0.2.0 && git push origin v0.2.0
 
 `GIT_CLIENT_MX_ASKPASS_ADDR` en `GIT_CLIENT_MX_ASKPASS_TOKEN` zet de app zelf, alleen voor de
 git-processen die hij start. Staan ze in de omgeving, dan gedraagt de binary zich als
-askpass-helper in plaats van de app te openen.
+askpass-helper in plaats van de app te openen. Net zo zet de app bij een interactieve rebase
+`GIT_CLIENT_MX_REBASE_PLAN` en `GIT_CLIENT_MX_REBASE_DIR`; start git de binary dan met
+`--git-client-mx-sequence-editor` of `--git-client-mx-editor`, dan schrijft hij de todo-lijst of
+een bericht en stopt (zie Interactieve rebase).
 
 ## Credentials en identiteit
 
@@ -146,6 +149,43 @@ De app heeft geen voorkeur voor een forge (`internal/forge`):
 - Fouten blijven stil: geen verbinding, geen toegang (dan tien minuten niets), of een rate limit
   (tot die voorbij is). Let op: GitHub geeft zonder token 60 verzoeken per uur, en een commit kost
   er twee (checks en statuses).
+
+## Interactieve rebase
+
+In Historie op een commit van de huidige branch: rechtsklik, **Interactive rebase from here…**.
+De editor toont de commits van die commit tot HEAD, de oudste boven (zoals de todo-lijst van git).
+Per commit **Pick**, **Reword** (met een nieuw bericht), **Edit (stop here)**, **Squash into
+above** (met een bericht voor het geheel, voorgesteld uit de berichten), **Fixup into above** of
+**Drop**; slepen verandert de volgorde, of met het toetsenbord de pijltjes, Home en End op de
+greep. Onderaan staat wat er gaat gebeuren; **Start rebase** kan pas als er iets verandert en
+alles klopt (bijvoorbeeld geen squash bovenaan, geen leeg bericht).
+
+- **Hoe:** `git rebase -i --no-rebase-merges --no-update-refs --no-autosquash --no-autostash
+  <basis>` (`--root` vanaf de eerste commit). De app is zelf `GIT_SEQUENCE_EDITOR` en
+  `GIT_EDITOR` (`internal/rebaseedit`), zoals bij askpass: git start de binary met een vast eerste
+  argument. De todo-lijst en de berichten gaan via bestanden, nooit via een shell of de
+  opdrachtregel. De sequence editor controleert eerst dat git dezelfde commits voorstelt als in
+  de editor stonden; zo niet, dan breekt git af en verandert er niets.
+- **Berichten:** de editor kijkt in `rebase-merge/done` welke stap git uitvoert en schrijft het
+  bericht van die commit: bij een reword, en bij de laatste regel van een groep met een squash.
+  De berichten staan in `rebase-merge/git-client-mx-messages.json`, dat git zelf opruimt na
+  afronden of afbreken. De app kiest een `core.commentChar` waarmee geen regel van de berichten
+  begint, zodat een regel als `#12 opgelost` blijft staan.
+- **Merges:** de app bouwt geen merges opnieuw op (geen `--rebase-merges`). Zit er een
+  merge-commit tussen de gekozen commit en HEAD, dan weigert hij met uitleg.
+- **Gepushte commits:** staan gemarkeerd. Zolang de regels bovenaan ongewijzigd blijven, laat git
+  ze staan. Herschrijft de lijst er een, dan waarschuwt de editor dat de branch daarna geforceerd
+  gepusht moet worden, en start hij pas na een vinkje; de backend weigert het anders ook
+  (`pushed_commits`).
+- **Stoppen:** bij een conflict of een edit neemt de operatiebalk het over (**Continue**,
+  **Skip**, **Abort**; bij een edit geen Skip). Bij een edit: wijzigingen stagen en **Continue**
+  voegt ze toe aan die commit, met hetzelfde bericht (het commitpaneel is tijdens een rebase
+  dicht). Ook bij voortzetten krijgt git de app als editor, zodat een reword of squash daarna zijn
+  bericht krijgt. Wie de rebase in de terminal voortzet, krijgt zijn eigen editor.
+- **Terug:** na afloop staat de rebase in Ongedaan maken (het herstelpunt van voor de rebase, net
+  als bij een gewone rebase). Een afgebroken rebase komt er niet in.
+- Lokale wijzigingen in gevolgde bestanden staan in de weg; de app biedt dan **Opbergen en
+  opnieuw proberen**. Hoogstens 500 commits.
 
 ## Claude Code koppelen (MCP)
 
@@ -468,6 +508,7 @@ internal/repo        watcher op de git-metadata (meldt repo:changed)
 internal/settings    recente repositories, instellingen van MCP en Claude, de kluis met tokens en sleutel
 internal/trash       prullenbak van het besturingssysteem
 internal/askpass     git en ssh vragen via een dialoog in de app om wachtwoord of passphrase
+internal/rebaseedit  de app als editor van git bij een interactieve rebase: todo-lijst en berichten
 internal/credstore   de logins van git in Windows Referentiebeheer: lijst en verwijderen
 internal/sshkeys     SSH-sleutels in ~/.ssh: lezen, maken, waarvoor ~/.ssh/config ze gebruikt
 internal/forge       de forge achter de remote herkennen, en de CI-status van een commit (GitHub, GitLab, Forgejo/Gitea)

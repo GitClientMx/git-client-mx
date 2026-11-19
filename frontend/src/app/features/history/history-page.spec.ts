@@ -2,8 +2,10 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { TestBed } from '@angular/core/testing';
 
 import { RepositoryStore } from '../../core/state/repository-store';
-import { CIState, RefKind } from '../../core/wails/backend';
+import { AppError } from '../../core/wails/app-error';
+import { CIState, RebaseAction, RefKind } from '../../core/wails/backend';
 import { createFakeBackend, details, entry, FakeBackend, page, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { rebaseCommit, rebasePlan } from '../../testing/rebase-fixture';
 import { HistoryPage } from './history-page';
 
 describe('HistoryPage', () => {
@@ -238,6 +240,51 @@ describe('HistoryPage', () => {
     [...document.querySelectorAll<HTMLButtonElement>('.reset button')].find((b) => b.textContent?.trim() === 'Reset')?.click();
 
     await vi.waitFor(() => expect(backend.reset).toHaveBeenCalledWith(REPOSITORY.root, 'bbbbbbb2', 'hard'));
+  });
+
+  it('opent vanaf een commit de editor voor een interactieve rebase, en start hem', async () => {
+    const plan = rebasePlan({ commits: [rebaseCommit({ hash: 'bbbbbbb2', subject: 'Daarvoor' }), rebaseCommit({ hash: 'aaaaaaa1', subject: 'Nieuwste' })] });
+
+    backend.rebasePlan.mockResolvedValue(plan);
+
+    const root = await render();
+
+    await openMenu(root, 'bbbbbbb2');
+    menuItem('Interactive rebase from here')?.click();
+
+    await vi.waitFor(() => expect(document.querySelector('#rebase-title')?.textContent).toBe('Interactive rebase of main'));
+    expect(backend.rebasePlan).toHaveBeenCalledWith(REPOSITORY.root, 'bbbbbbb2');
+
+    const select = document.querySelectorAll<HTMLSelectElement>('.rebase__action')[1];
+
+    select.value = RebaseAction.RebaseDrop;
+    select.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(document.querySelector<HTMLButtonElement>('.rebase button[type="submit"]')?.disabled).toBe(false));
+    document.querySelector<HTMLButtonElement>('.rebase button[type="submit"]')?.click();
+
+    await vi.waitFor(() =>
+      expect(backend.interactiveRebase).toHaveBeenCalledWith(REPOSITORY.root, {
+        from: 'bbbbbbb2',
+        head: 'aaaaaaa1',
+        allowPushed: false,
+        steps: [
+          { hash: 'bbbbbbb2', action: RebaseAction.RebasePick, message: '' },
+          { hash: 'aaaaaaa1', action: RebaseAction.RebaseDrop, message: '' },
+        ],
+      }),
+    );
+  });
+
+  it('legt uit waarom een interactieve rebase niet kan', async () => {
+    backend.rebasePlan.mockRejectedValue(new AppError('rebase_merge', ''));
+
+    const root = await render();
+
+    await openMenu(root, 'bbbbbbb2');
+    menuItem('Interactive rebase from here')?.click();
+
+    await vi.waitFor(() => expect(root.textContent).toContain('There is a merge commit between this commit and HEAD.'));
+    expect(document.querySelector('#rebase-title')).toBeNull();
   });
 
   it('kan een merge-commit niet cherry-picken of reverten', async () => {

@@ -10,6 +10,10 @@
 // @ts-ignore: Unused imports
 import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Create } from "@wailsio/runtime";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
 /**
  * Abort breekt de lopende bewerking af: alles gaat terug naar hoe het ervoor was.
  */
@@ -32,6 +36,26 @@ export function CherryPick(root: string, hash: string): $CancellablePromise<void
  */
 export function Continue(root: string): $CancellablePromise<void> {
     return $Call.ByID(1585087765, root);
+}
+
+/**
+ * InteractiveRebase herschrijft de commits van request.From tot HEAD volgens request.Steps, met
+ * `git rebase -i`. Stopt git voor conflicten, dan is de fout conflict en loopt de rebase nog;
+ * stopt hij bij een edit, dan is er geen fout en loopt hij ook nog. Is hij af, dan kan het
+ * geheel terug met Undo.
+ */
+export function InteractiveRebase(root: string, request: $models.RebaseRequest): $CancellablePromise<void> {
+    return $Call.ByID(1730395404, root, request);
+}
+
+/**
+ * InteractiveRebasePlan geeft de commits van from tot HEAD, de oudste eerst, om in de editor te
+ * ordenen. from moet op de huidige branch staan, en er mag geen merge-commit tussen zitten.
+ */
+export function InteractiveRebasePlan(root: string, $from: string): $CancellablePromise<$models.RebasePlan> {
+    return $Call.ByID(2413740511, root, $from).then(($result: any) => {
+        return $$createType0($result);
+    });
 }
 
 /**
@@ -74,3 +98,6 @@ export function Revert(root: string, hash: string): $CancellablePromise<void> {
 export function Skip(root: string): $CancellablePromise<void> {
     return $Call.ByID(2574045291, root);
 }
+
+// Private type creation functions
+const $$createType0 = $models.RebasePlan.createFrom;

@@ -40,7 +40,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 32 | Geschiedenis van regels (`git log -L`) | Idee (18 nov. 2026) |
 | 33 | Zoeken in de inhoud van wijzigingen (`-S`/`-G`) | Idee (18 nov. 2026) |
 | 34 | Slimmere Blame | Idee (18 nov. 2026) |
-| 35 | Interactieve rebase als editor | Idee (18 nov. 2026) |
+| 35 | Interactieve rebase als editor | Klaar (19 nov. 2026) |
 | 36 | Bisect met knoppen | Idee (18 nov. 2026) |
 | 37 | Ondertekende commits | Idee (18 nov. 2026) |
 | 38 | macOS en Linux als volwaardige platforms | Idee (18 nov. 2026); een eigen project |
@@ -599,6 +599,26 @@ reword, squash, fixup of drop. De app maakt de todo-lijst zelf en geeft hem aan 
 Stopt de rebase voor een conflict, dan neemt de operatiebalk het over (`features/operation`);
 daarna kan alles terug met Undo (`ORIG_HEAD`). Standaard alleen voor commits die nog niet gepusht
 zijn, met een waarschuwing daarbuiten.
+
+**Klaar (19 nov. 2026).** In Historie: rechtsklik op een commit van de huidige branch,
+**Interactive rebase from here…**. De editor toont de commits tot HEAD, de oudste boven; per commit
+pick, reword, edit, squash (met een voorgesteld bericht voor het geheel), fixup of drop, en slepen
+of de pijltjes op de greep voor de volgorde. Eronder wat er gaat gebeuren.
+- De app is zelf `GIT_SEQUENCE_EDITOR` en `GIT_EDITOR` (`internal/rebaseedit`, herkend in `main.go`
+  vóór askpass), met een vast argument en de todo-lijst en berichten in bestanden; geen shell met
+  invoer van de gebruiker. De sequence editor weigert als git andere commits voorstelt dan in de
+  editor stonden. Een eigen `core.commentChar` houdt regels als `#12` in een bericht.
+- Gekozen: **geen `--rebase-merges`**. Een merge-commit in het bereik geeft een weigering met uitleg
+  (`rebase_merge`); de app herschrijft alleen een rechte lijn.
+- Gepushte commits zijn gemarkeerd. Wat bovenaan ongewijzigd blijft, laat git staan; herschrijft de
+  lijst een gepushte commit, dan waarschuwt de editor dat er geforceerd gepusht moet worden en start
+  hij pas na een vinkje (de backend controleert dat ook).
+- Een conflict of edit neemt de operatiebalk over (bij een edit zonder Skip); voortzetten krijgt de
+  app weer als editor, zodat een latere reword of squash zijn bericht krijgt. Na afloop terug met
+  Undo, via het herstelpunt dat Undo al gebruikt.
+- Getest op git 2.40.1 (Docker), 2.43 (WSL) en 2.54 (Windows): Go-tests voor de todo-lijst, reword,
+  squash, fixup, drop, volgorde, conflict en verder, overslaan, afbreken, edit, Undo, gepushte
+  commits en de weigeringen; Vitest voor de editor, de waarschuwing en de operatiebalk.
 
 ### 36. Bisect met knoppen
 

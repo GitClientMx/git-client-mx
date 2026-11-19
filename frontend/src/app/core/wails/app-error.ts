@@ -23,6 +23,11 @@ export type ErrorCode =
   | 'operation_in_progress'
   | 'no_operation'
   | 'empty_step'
+  | 'not_in_history'
+  | 'rebase_merge'
+  | 'rebase_too_long'
+  | 'rebase_stale'
+  | 'pushed_commits'
   | 'not_conflicted'
   | 'markers_remaining'
   | 'local_changes'
@@ -86,6 +91,11 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'operation_in_progress',
   'no_operation',
   'empty_step',
+  'not_in_history',
+  'rebase_merge',
+  'rebase_too_long',
+  'rebase_stale',
+  'pushed_commits',
   'not_conflicted',
   'markers_remaining',
   'local_changes',

@@ -23,6 +23,12 @@ const MESSAGES: Record<ErrorCode, string> = {
   operation_in_progress: 'A merge, rebase, cherry-pick or revert is already in progress. Finish or abort it first.',
   no_operation: 'No merge or rebase is in progress (anymore).',
   empty_step: 'After resolving, this commit no longer adds anything. Skip it.',
+  not_in_history: 'This commit is not part of the current branch, so an interactive rebase from here is not possible.',
+  rebase_merge:
+    'There is a merge commit between this commit and HEAD. An interactive rebase only works on a straight line of commits; the app does not rebuild merges. Start from a commit after the merge.',
+  rebase_too_long: 'That is more than 500 commits to rewrite. Start from a more recent commit.',
+  rebase_stale: 'The branch has changed since you opened the editor. Open it again.',
+  pushed_commits: 'This rewrites commits that are already pushed. Confirm that you will force-push the branch afterwards.',
   not_conflicted: 'This file no longer has a conflict.',
   markers_remaining: 'The file still contains conflict markers.',
   local_changes: 'Your local changes are in the way: git would overwrite them.',

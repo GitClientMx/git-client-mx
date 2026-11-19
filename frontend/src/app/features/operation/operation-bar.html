@@ -8,7 +8,9 @@
     </div>
 
     <span class="operation__state" aria-live="polite">
-      @if (store.conflicts() === 0) {
+      @if (editing() && store.conflicts() === 0) {
+        Stopped to edit
+      } @else if (store.conflicts() === 0) {
         No conflicts left
       } @else if (store.conflicts() === 1) {
         1 file with a conflict
