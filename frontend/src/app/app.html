@@ -1,6 +1,10 @@
 <app-repository-tabs />
 
 <header class="topbar">
+  <button type="button" class="topbar__icon" title="User guide: what every feature does" aria-label="User guide" (click)="openGuide()">
+    <app-icon name="book" />
+  </button>
+  <span class="topbar__divider" aria-hidden="true"></span>
   <app-repository-menu />
 
   @if (repository.isOpen()) {
