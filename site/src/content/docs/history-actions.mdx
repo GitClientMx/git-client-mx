@@ -1,0 +1,100 @@
+---
+title: Act on a commit (cherry-pick, revert, reset)
+description: Right-click a commit in History to copy it to another branch, undo it safely, check it out, or move your branch to it.
+---
+
+import Diagram from '../../components/Diagram.astro';
+import resetSvg from '../../assets/diagrams/reset.svg?raw';
+
+## The problem
+
+You want to do something with a commit that is already in your history: bring one fix to another
+branch, take back a change that turned out wrong, or throw away recent work. Each of these is a
+different git command with a different risk, and the names don't say which is which.
+
+## One menu
+
+Right-click any commit in **History**. The menu has what you can do with it:
+
+![The menu of a commit in History](../../assets/screenshots/history-menu.png)
+
+| Action | What it does | Rewrites history? |
+|---|---|---|
+| **Create branch here…** | Starts a new branch at this commit | No |
+| **Create tag here…** | Puts a tag on this commit, for example `v1.2.0` | No |
+| **Cherry-pick onto main** | Copies this commit's changes onto your branch as a new commit | No |
+| **Revert** | Adds a new commit that undoes this one | No |
+| **Check out (detached HEAD)…** | Looks at the project as it was at this commit | No |
+| **Reset main to this commit…** | Moves your branch back to this commit | **Yes** |
+
+The name of your current branch is in the menu, so you can see where the action will land.
+
+## Cherry-pick: take one commit along
+
+A fix was made on a feature branch, and you need it on `main` now, without the rest of that branch.
+Switch to `main`, right-click the commit, and choose **Cherry-pick onto main**. The app applies the
+same changes as a *new* commit with the same message. The original stays where it was.
+
+If the code around it has changed, git may not be able to apply it cleanly. The bar at the top then
+says *Cherry-picking onto main*, and you resolve the conflict in the
+[merge editor](../merge-conflicts/).
+
+## Revert: undo a commit, safely
+
+A commit from last week turned out to be wrong, and it is already shared. **Revert** adds a new
+commit that does the exact opposite of it. History keeps both, so nobody who already has the old
+commit is surprised. This is the right way to undo something on a branch other people use.
+
+## Check out: have a look
+
+**Check out (detached HEAD)…** shows you the project as it was at that commit. The dialog explains
+the catch: *HEAD will be detached, not on a branch.* Commits you make now belong to no branch and are
+easy to lose. To keep working there, create a branch first. If you lose track, see
+[Lost & found](../lost-and-found/).
+
+## Reset: move the branch back
+
+Reset moves your current branch to another commit. How much comes along depends on the mode, which
+is why the dialog asks and explains.
+
+<Diagram
+  svg={resetSvg}
+  label="A table with the three reset modes. For soft, the branch moves back and the staged changes and your files are kept. For mixed, the branch moves back, the staged changes are emptied and your files are kept. For hard, the branch moves back, the staged changes are emptied and your files are overwritten."
+  caption="What each reset mode touches. Only hard reset touches your files."
+/>
+
+![The reset dialog with the choices Soft, Mixed and Hard, each with a line explaining what you lose](../../assets/screenshots/reset-dialog.png)
+
+- **Soft**: only the branch moves. The changes of the commits you stepped over end up **staged**, so
+  you can commit them again differently. Good for "I want to redo these commits as one".
+- **Mixed** (the default): the branch and the staged changes move. The changes stay in your files,
+  **unstaged**.
+- **Hard**: everything. The later commits *and your uncommitted changes* disappear from your files.
+  The dialog shows this one in red.
+
+### Reset is the one to be careful with
+
+Reset is the only action in the menu that rewrites history. If the commits you step over are already
+pushed, you will have to force-push, and anyone who has them has to repair their copy. Prefer
+**Revert** on shared branches.
+
+It is also forgiving here:
+
+- **Undo** (`Ctrl+Shift+Z`) puts the branch back, also after a hard reset.
+- Before a hard reset, the app saves a [snapshot](../lost-and-found/) of your uncommitted work.
+- The commits you stepped over are in the reflog, listed in [Lost & found](../lost-and-found/).
+
+## Under the hood
+
+| In the app | In git |
+|---|---|
+| Create branch / tag here | `git branch <name> <hash>` / `git tag` |
+| Cherry-pick | `git cherry-pick <hash>` |
+| Revert | `git revert <hash>` |
+| Check out | `git switch --detach <hash>` |
+| Reset (soft, mixed, hard) | `git reset --soft`, `--mixed`, `--hard <hash>` |
+
+## Related
+
+[Interactive rebase](../interactive-rebase/) changes several commits at once. [Compare](../compare/)
+shows what two commits or branches differ in before you pick, revert or reset.

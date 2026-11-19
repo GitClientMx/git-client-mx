@@ -397,11 +397,11 @@ mkdirSync(origin, { recursive: true });
 git(origin, ['init', '--quiet', '--bare']);
 buildWork();
 
+buildConflict();
+
 if (guide) {
   buildBisect();
   buildLost();
-} else {
-  buildConflict();
 }
 
 const env = { ...baseEnv, GIT_CLIENT_MX_SETTINGS: join(root, 'settings.json'), WAILS_SERVER_PORT: String(port) };
@@ -478,6 +478,14 @@ async function guideShots() {
   await page.keyboard.press('Escape');
   await page.locator('.rebase').waitFor({ state: 'detached' });
 
+  // Reset: soft, mixed of hard, met uitleg wat je verliest.
+  await commitRow(page, 'Show the next tide in the response').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: /Reset main to this commit/ }).click();
+  await page.locator('.reset').waitFor();
+  await shot(page, 'reset-dialog');
+  await page.keyboard.press('Escape');
+  await page.locator('.reset').waitFor({ state: 'detached' });
+
   // Blame, en de geschiedenis van een paar regels: de knop in het diff-paneel van History.
   await commitRow(page, 'Fix the low tide detection').click();
   await page.getByRole('button', { name: 'Blame' }).first().click();
@@ -500,6 +508,25 @@ async function guideShots() {
   await page.waitForURL(/\/compare/);
   await page.waitForTimeout(1500);
   await shot(page, 'compare');
+
+  // De agent-cockpit en de dialoog voor een nieuwe agent.
+  await page.getByRole('link', { name: 'Worktrees' }).click();
+  await page.locator('.worktree__name', { hasText: 'rate-limit' }).click();
+  await page.getByText(/^Loading/).first().waitFor({ state: 'detached' });
+  await shot(page, 'cockpit');
+
+  await page.getByRole('button', { name: 'New agent…' }).click();
+  await page.getByLabel('Name').fill('request-logging');
+  await page.getByPlaceholder(/What should Claude Code do/).fill('Log every request with its station and how long it took.');
+  await shot(page, 'new-agent');
+  await page.keyboard.press('Escape');
+  await page.context().close();
+
+  // Een merge die op een conflict stukloopt: de merge-editor.
+  page = await open(conflict);
+  await page.getByRole('link', { name: 'Changes' }).click();
+  await page.locator('.merge-editor__toolbar').waitFor();
+  await shot(page, 'merge-editor');
   await page.context().close();
 
   // Midden in een bisect.

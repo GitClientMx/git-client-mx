@@ -1,0 +1,99 @@
+---
+title: Check an agent's work before it lands (the merge queue)
+description: The merge queue test-merges an agent's branch on the side, runs your tests on the result, flags suspicious changes, and merges exactly what was tested.
+---
+
+import Diagram from '../../components/Diagram.astro';
+import queueSvg from '../../assets/diagrams/merge-queue.svg?raw';
+
+## The problem
+
+An agent says it is done. But "done" is the agent's word. Do the tests pass once its work is combined with
+what has changed on `main` meanwhile? Did it get the tests to pass by skipping them? Merging first and
+finding out later puts the problem in your branch.
+
+## The idea
+
+Check the work **before** it lands, on a copy, and merge **only what you checked**.
+
+<Diagram
+  svg={queueSvg}
+  label="Five steps from left to right: the agent is done, a trial merge is made on the side, your tests run on it and Claude reviews it, a merge dossier collects the story, and the exact tested commit is merged. A failure goes back from the checks to the agent."
+  caption="The queue tests a combination you haven't made yet."
+/>
+
+When you add a branch to the queue, the app **test-merges** it into your branch on the side: a merge
+made in memory with `git merge-tree`, without touching any working folder. Your test command runs on that
+result, and Claude can review it at the same time. One branch is tested at a time, so the others wait
+their turn.
+
+## How to use it
+
+1. **Set a test command**: the button at the top of the **Worktrees** view says *No test command*
+   until you do. It is the command you would run yourself, such as `npm test` or `go test ./...`.
+   It is optional, but without it the queue only makes the trial merge and checks for conflicts; no
+   tests run.
+2. Select an agent and press **Add to merge queue**. The branch needs at least one commit.
+3. Watch its card. It goes through:
+
+   | State | Meaning |
+   |---|---|
+   | **Waiting** | Waits for its turn: one branch is tested at a time |
+   | **Testing…** | The trial merge is being tested and reviewed |
+   | **Ready to merge** | The trial merge is clean and its tests passed |
+   | **Conflicts** | The branch conflicts with your branch |
+   | **Failed** | The tests failed, or the trial merge could not be made |
+
+4. Read the card. It shows the tests, the review, and the **agent smells**.
+5. When it says **Ready to merge** and you are happy, press **Merge into main**.
+
+If it failed, press **Send to agent**. The failure goes to the agent in its terminal in the app, or is
+copied to the clipboard for its own session, so it can fix its mistake.
+
+### Agent smells
+
+Some changes often mean a test was made green by *lowering the bar* rather than by fixing the code. The
+card flags these in the trial merge, with the file and line:
+
+- skipped or deleted tests,
+- silenced linters and type checkers,
+- loosened configuration,
+- emptied `catch` blocks.
+
+They are a signal to look, not a verdict: they never block the merge. Sometimes a deleted test is
+exactly right.
+
+## The merge dossier
+
+Before you merge, the **merge dossier** tells the whole story of the branch in one place: what the agent
+was asked, what it reported, which commits it made, the tests, the review and the smells. It marks files
+that sit inside one of your [boundaries](../agent-cockpit/), and suggests a merge commit message that says
+*why*, which you can use or change.
+
+## What lands
+
+Merging puts in your branch **exactly the commit that was tested**, with a merge commit, so History shows
+what came from the agent. If your branch or the agent's branch has moved since the test, what is ready is
+no longer what would land. The app then refuses to merge, and the card starts over and tests again. The
+same goes for the other branches in the queue after you merge one: they were tested against the old
+`main`. A merge can be undone with `Ctrl+Shift+Z`.
+
+## Under the hood
+
+The trial merge is made with `git merge-tree` and checked out in a temporary worktree in your system's
+temp folder (`git-client-mx-trials`), where your test command runs. Merging fast-forwards your branch to
+the tested merge commit, which is why what lands is the same commit that was tested.
+
+## When it goes wrong
+
+- **Failed, and it works for you.** Press **Show output** on the card to read what the command printed.
+  The command runs in a temporary checkout of the merge, not in your working folder, so a command that
+  depends on files that are not in git (a `.env` file, or installed packages) can fail there.
+- **Conflicts.** The agent's work and your branch changed the same lines. Resolve it in the
+  [merge editor](../merge-conflicts/) after merging, or send the agent back to rebase.
+- **A smell you can't explain.** The card lists the file and line of each one (five at first, **Show all**
+  for the rest). Read that part of the diff before you merge.
+
+## Related
+
+[The agent cockpit](../agent-cockpit/) is where you start agents and add them to the queue.

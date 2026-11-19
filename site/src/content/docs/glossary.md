@@ -23,7 +23,7 @@ Combining the work of one branch into another. If both changed the same lines yo
 ### Conflict
 Git can't decide how to combine two changes to the same lines and asks you to choose. The app
 opens a three-way merge editor: your version, the common ancestor and theirs, above an editable
-result.
+result. See [Resolve a merge conflict](../merge-conflicts/).
 
 ### Staging
 Choosing which changes go into the next commit. The *staged* list is what will be committed;
@@ -61,15 +61,17 @@ Rewriting commits so they start from a different place, or in a different shape.
 Combine several commits into one.
 
 ### Cherry-pick
-Copy a single commit from one branch onto another, without merging the rest of that branch.
+Copy a single commit from one branch onto another, without merging the rest of that branch. See
+[Act on a commit](../history-actions/).
 
 ### Revert
 Undo a commit by adding a **new** commit that does the opposite. History stays intact, so this is
-safe on shared branches.
+safe on shared branches. See [Act on a commit](../history-actions/).
 
 ### Reset
 Move the current branch to another commit. **Soft** keeps your changes staged, **mixed** keeps
 them unstaged, and **hard** discards them. The app explains what you would lose before you confirm.
+See [Act on a commit](../history-actions/).
 
 ### Detached HEAD
 Normally `HEAD` (where you are now) points at a branch. When you check out a commit directly it
@@ -92,7 +94,8 @@ answer. See [Bisect](../bisect/).
 
 ### Worktree
 A second working folder for the same repository, on its own branch. You can have several branches
-checked out at once. Claude Code agents each get one, so they don't step on each other.
+checked out at once. Claude Code agents each get one, so they don't step on each other. See
+[the agent cockpit](../agent-cockpit/).
 
 ### Submodule
 A repository inside a repository, pinned to a specific commit.
@@ -109,11 +112,11 @@ the usual name of the one you cloned from.
 
 ### Agent
 A Claude Code session that works in its own worktree and branch, so several agents can work
-at once without stepping on each other.
+at once without stepping on each other. See [the agent cockpit](../agent-cockpit/).
 
 ### Merge queue
 A local check that test-merges an agent's branch, runs your tests on the result and flags
-suspicious changes before it lands.
+suspicious changes before it lands. See [the merge queue](../merge-queue/).
 
 ### MCP
 Model Context Protocol, a standard way for Claude Code to ask other programs for information. The

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 834 138" role="presentation" aria-hidden="true" focusable="false">
+<style>
+.t{fill:var(--sl-color-text);font-family:var(--sl-font,system-ui,sans-serif);font-size:17px}
+.s{fill:var(--sl-color-gray-2);font-family:var(--sl-font,system-ui,sans-serif);font-size:15px}
+.b{font-weight:600}
+.dot{fill:var(--sl-color-bg);stroke:var(--sl-color-gray-3);stroke-width:2}
+.off{opacity:.28}
+.good{fill:var(--sl-color-green);stroke:var(--sl-color-green)}
+.bad{fill:var(--sl-color-red);stroke:var(--sl-color-red)}
+.test{stroke:var(--sl-color-accent);stroke-width:3.5;fill:var(--sl-color-accent-low)}
+.gt{fill:var(--sl-color-green-high,var(--sl-color-green))}
+.bt{fill:var(--sl-color-red-high,var(--sl-color-red))}
+.at{fill:var(--sl-color-accent-high,var(--sl-color-text))}
+.ln{stroke:var(--sl-color-gray-3);stroke-width:2;fill:none}
+.ar{stroke:var(--sl-color-gray-2);stroke-width:1.5;fill:none}
+.box{fill:var(--sl-color-bg-nav,var(--sl-color-bg));stroke:var(--sl-color-gray-3);stroke-width:1.5}
+.boxa{fill:var(--sl-color-accent-low);stroke:var(--sl-color-accent);stroke-width:1.5}
+.gone{opacity:.45}
+.boxr{fill:var(--sl-color-red-low);stroke:var(--sl-color-red);stroke-width:1.5}
+</style>
+<rect class="box" x="6" y="8" width="142" height="84" rx="8"/>
+<text class="t b" x="77.0" y="36" text-anchor="middle">Agent is done</text>
+<text class="s" x="77.0" y="58" text-anchor="middle">it reports its</text>
+<text class="s" x="77.0" y="75" text-anchor="middle">task as finished</text>
+<path class="ar" d="M152 50.0 H168"/>
+<path class="ar" d="M162 45.0 L170 50.0 L162 55.0"/>
+<rect class="box" x="176" y="8" width="142" height="84" rx="8"/>
+<text class="t b" x="247.0" y="36" text-anchor="middle">Trial merge</text>
+<text class="s" x="247.0" y="58" text-anchor="middle">made on the side,</text>
+<text class="s" x="247.0" y="75" text-anchor="middle">nothing is touched</text>
+<path class="ar" d="M322 50.0 H338"/>
+<path class="ar" d="M332 45.0 L340 50.0 L332 55.0"/>
+<rect class="boxa" x="346" y="8" width="142" height="84" rx="8"/>
+<text class="t b" x="417.0" y="36" text-anchor="middle">Checks</text>
+<text class="s" x="417.0" y="58" text-anchor="middle">your tests run,</text>
+<text class="s" x="417.0" y="75" text-anchor="middle">Claude reviews</text>
+<path class="ar" d="M492 50.0 H508"/>
+<path class="ar" d="M502 45.0 L510 50.0 L502 55.0"/>
+<rect class="boxa" x="516" y="8" width="142" height="84" rx="8"/>
+<text class="t b" x="587.0" y="36" text-anchor="middle">Merge dossier</text>
+<text class="s" x="587.0" y="58" text-anchor="middle">task, tests,</text>
+<text class="s" x="587.0" y="75" text-anchor="middle">review, smells</text>
+<path class="ar" d="M662 50.0 H678"/>
+<path class="ar" d="M672 45.0 L680 50.0 L672 55.0"/>
+<rect class="box" x="686" y="8" width="142" height="84" rx="8"/>
+<text class="t b" x="757.0" y="36" text-anchor="middle">Merge</text>
+<text class="s" x="757.0" y="58" text-anchor="middle">exactly the tested</text>
+<text class="s" x="757.0" y="75" text-anchor="middle">commit lands</text>
+<path class="ar" d="M417.0 92 V108 H77.0 V92"/>
+<text class="s" x="188" y="126">a failure goes back to the agent: Send to agent</text>
+</svg>

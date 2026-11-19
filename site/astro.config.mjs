@@ -37,8 +37,17 @@ export default defineConfig({
         {
           label: 'Fix mistakes',
           items: [
+            { slug: 'merge-conflicts' },
             { slug: 'lost-and-found' },
+            { slug: 'history-actions' },
             { slug: 'interactive-rebase' },
+          ],
+        },
+        {
+          label: 'Work with Claude Code',
+          items: [
+            { slug: 'agent-cockpit' },
+            { slug: 'merge-queue' },
           ],
         },
         {

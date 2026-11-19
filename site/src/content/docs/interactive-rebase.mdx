@@ -52,7 +52,7 @@ You can also change the order by dragging the commits up or down.
    warning about the force-push that rewriting it needs.
 3. Confirm. The app does the rebase.
 4. If git stops because of a conflict, the bar at the top takes over and you resolve it in the
-   merge editor. Afterwards, **Undo** puts the branch back exactly as it was.
+   [merge editor](../merge-conflicts/). Afterwards, **Undo** puts the branch back exactly as it was.
 
 ## Rules of thumb
 
@@ -71,7 +71,15 @@ before the rebase.
 The app runs `git rebase -i`, but supplies the todo file itself through `GIT_SEQUENCE_EDITOR`
 instead of opening an editor, and the new messages through `GIT_EDITOR`.
 
+## When it goes wrong
+
+- **The app refuses to start.** *There is a merge commit between this commit and HEAD.* An interactive
+  rebase only works on a straight line of commits, and the app doesn't rebuild merges. Start from a
+  commit after the merge.
+- **Git stops on a conflict or an edit.** The bar at the top takes over. Resolve the conflict in the
+  [merge editor](../merge-conflicts/), then press **Continue**.
+
 ## Related
 
-Cherry-pick, revert and reset change history in other ways, one commit at a time. Each is
-explained in the [glossary](../glossary/).
+[Cherry-pick, revert and reset](../history-actions/) change history in other ways, one commit at a
+time.

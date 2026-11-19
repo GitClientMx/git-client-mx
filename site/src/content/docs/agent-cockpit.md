@@ -1,0 +1,101 @@
+---
+title: Run Claude Code agents in parallel (the cockpit)
+description: Give each Claude Code agent its own worktree and branch, follow all of them in one view, and see which agents will clash before you merge.
+---
+
+## The problem
+
+One Claude Code session is easy to follow. Three at once are not: which one is still working, which is
+waiting for you, and will two of them end up changing the same file? If they share one folder, they
+overwrite each other's work. If you give each its own copy by hand, you lose track of the copies.
+
+## The idea
+
+Each agent works in its own **worktree**: a second folder for the same repository, on its own branch.
+Nothing one agent does touches another agent's files, and everything is still one repository, so merging
+is an ordinary git merge.
+
+The **cockpit** is the **Worktrees** view (`Ctrl+5`). It lists your main folder and every agent, and
+tells you the things you would otherwise have to find out one terminal at a time.
+
+![The Worktrees view with the main folder and two agents on the left, and for the selected agent rate-limit the branch, how far ahead and behind it is, a warning about a file that tidewatch is changing too, and the files it changed](../../assets/screenshots/cockpit.png)
+
+For each agent, the list shows:
+
+- **What it is doing.** *Running* when Claude Code is working in it, *Idle* when it is not. An agent
+  that reports its own progress shows what it says: *Working*, *Waiting for you*, *Done* or *Blocked*.
+- **How far it is.** *↑2 ↓2 against main* means two commits that main doesn't have, and two commits
+  of main that it doesn't have. Next to that: the files that are not committed yet.
+- **Where it will clash.** *Same 2 files as api-docs right now* means that if both were merged, those
+  files would conflict. *tidewatch is changing this file too, and not everything is committed yet*
+  catches it earlier still: two agents editing the same file **right now**, before either has
+  committed.
+
+The clash check uses `git merge-tree`, which tries the merge in memory. No working folder is touched.
+
+## Start an agent
+
+Press **New agent…**.
+
+![The New agent dialog with a name, a task, the number of attempts and where to start Claude Code](../../assets/screenshots/new-agent.png)
+
+- **Name** becomes the branch `agent/<name>` and the folder `.claude/worktrees/<name>`, made from
+  your current branch. The dialog shows the exact names before you confirm.
+- **Task** (optional) is the first thing Claude Code is asked to do.
+- **Start Claude Code** says where it runs: in a terminal window, or inside the app.
+
+The agent then appears in the list. For an existing agent, select it and use the buttons above its
+details:
+
+| Button | What it does |
+|---|---|
+| **Open as tab** | Opens the agent's worktree as its own tab, with Changes, History and the rest |
+| **Start Claude Code** / **Start in app** | Starts a session in its folder, in a terminal or inside the app |
+| **Open in Claude Desktop** | Opens the folder in the Claude desktop app |
+| **Add to merge queue** | Tests and reviews its work before it lands; see [the merge queue](../merge-queue/) |
+| **Merge into main…** | Merges the agent's commits into your branch, with a merge commit |
+| **Remove…** | Removes the worktree, after asking |
+
+## One task, several attempts (best of N)
+
+Agents differ from run to run. Under **Attempts** in the dialog, choose 2 or 3, and the same task goes
+to that many agents, each in its own worktree. The cockpit groups them and offers *Compare the attempts
+side by side*. When you've seen enough, **Pick this attempt…** asks you to confirm, then puts the one
+you chose in the [merge queue](../merge-queue/) and removes the other attempts. **Undo** brings their
+branches back.
+
+## Boundaries: places agents should not touch alone
+
+Some files should not change without your say-so: database migrations, CI configuration, a lockfile.
+The **Boundaries** button (it says *No boundaries* until you add some) opens a list of paths, each with
+a **reason**. Then:
+
+- agents hear about a boundary before they edit a file inside it,
+- the cockpit marks a worktree that crosses one,
+- merging such a worktree asks you to look first.
+
+A boundary is a request and a warning, not a lock: it makes sure you *see* the change, it doesn't forbid
+it.
+
+## Under the hood
+
+A worktree is `git worktree add`, with a new branch from your current one. Claude Code marks a worktree
+as locked while it works in it, and the cockpit reads that as *Running*. The clash check is
+`git merge-tree`. Merging an agent is `git merge --no-ff`, so History shows what came from which agent.
+
+## When it goes wrong
+
+- **An agent shows a clash with itself or an old agent.** Remove worktrees you no longer need; **Prune**
+  clears worktrees whose folder is gone.
+- **Start Claude Code and Remove… are grayed out.** An agent is already running in that worktree. It is
+  locked while it works, so you can't start a second one in it or remove it from under it. **Open in
+  Claude Desktop** follows the same rule. **Remove…** is also unavailable for your main folder and for
+  a worktree you have open as a tab.
+- **Add to merge queue and Merge into main… are grayed out.** The agent has no commits yet, so there is
+  nothing to merge. They also need you to be on a branch, not on a detached HEAD.
+- **You removed an agent too soon.** Its branch and commits are in the reflog; see
+  [Lost & found](../lost-and-found/).
+
+## Related
+
+[The merge queue](../merge-queue/) is where an agent's work is checked before it lands.

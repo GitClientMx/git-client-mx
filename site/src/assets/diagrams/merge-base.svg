@@ -16,6 +16,7 @@
 .box{fill:var(--sl-color-bg-nav,var(--sl-color-bg));stroke:var(--sl-color-gray-3);stroke-width:1.5}
 .boxa{fill:var(--sl-color-accent-low);stroke:var(--sl-color-accent);stroke-width:1.5}
 .gone{opacity:.45}
+.boxr{fill:var(--sl-color-red-low);stroke:var(--sl-color-red);stroke-width:1.5}
 </style>
 <path class="ln" d="M40 70 L350 70"/>
 <path class="ln" d="M110 70 Q140 150 230 150 L350 150"/>

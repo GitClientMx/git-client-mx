@@ -16,6 +16,7 @@
 .box{fill:var(--sl-color-bg-nav,var(--sl-color-bg));stroke:var(--sl-color-gray-3);stroke-width:1.5}
 .boxa{fill:var(--sl-color-accent-low);stroke:var(--sl-color-accent);stroke-width:1.5}
 .gone{opacity:.45}
+.boxr{fill:var(--sl-color-red-low);stroke:var(--sl-color-red);stroke-width:1.5}
 </style>
 <text class="s b" x="8" y="56">Step 1</text>
 <line class="ln" x1="96" y1="52" x2="591" y2="52"/>
