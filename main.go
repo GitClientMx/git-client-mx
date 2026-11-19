@@ -261,6 +261,7 @@ func main() {
 		Services: []application.Service{
 			application.NewService(services.NewSystemService(runner)),
 			application.NewService(services.NewRepositoryService(workspace, store, watcher)),
+			application.NewService(services.NewCloneService(runner, notifier)),
 			application.NewService(toolServices.Changes),
 			application.NewService(toolServices.Commits),
 			application.NewService(toolServices.History),

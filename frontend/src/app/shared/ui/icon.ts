@@ -15,6 +15,7 @@ export type IconName =
   | 'publish'
   | 'changes'
   | 'history'
+  | 'lifebuoy'
   | 'unified'
   | 'split'
   | 'list'
@@ -127,6 +128,11 @@ export type IconName =
           <svg:path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
           <svg:path d="M3 3v5h5" />
           <svg:path d="M12 7v5l3 2" />
+        }
+        @case ('lifebuoy') {
+          <svg:circle cx="12" cy="12" r="9" />
+          <svg:circle cx="12" cy="12" r="4" />
+          <svg:path d="M5.6 5.6l3.6 3.6M14.8 14.8l3.6 3.6M14.8 9.2l3.6-3.6M5.6 18.4l3.6-3.6" />
         }
         @case ('unified') {
           <svg:rect x="4" y="4" width="16" height="16" rx="2" />

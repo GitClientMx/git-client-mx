@@ -39,6 +39,11 @@ export type ErrorCode =
   | 'no_identity'
   | 'key_exists'
   | 'invalid_key_name'
+  | 'host_unknown'
+  | 'remote_not_found'
+  | 'destination_exists'
+  | 'already_repository'
+  | 'invalid_folder_name'
   | 'worktree_locked'
   | 'worktree_dirty'
   | 'worktree_exists'
@@ -107,6 +112,11 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'no_identity',
   'key_exists',
   'invalid_key_name',
+  'host_unknown',
+  'remote_not_found',
+  'destination_exists',
+  'already_repository',
+  'invalid_folder_name',
   'worktree_locked',
   'worktree_dirty',
   'worktree_exists',

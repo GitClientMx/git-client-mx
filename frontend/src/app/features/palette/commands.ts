@@ -12,6 +12,8 @@ import { UndoStore } from '../../core/state/undo-store';
 import { ThemeService } from '../../core/theme/theme.service';
 import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { prompt } from '../../shared/ui/prompt-dialog';
+import { cloneAndOpen } from '../start/clone-dialog';
+import { createAndOpen } from '../start/new-repository-dialog';
 import { stashChanges } from '../stash/stash-dialog';
 import { pullWithChoice } from '../sync/pull-strategy-dialog';
 import { WorktreeActions } from '../worktrees/worktree-actions';
@@ -50,6 +52,7 @@ const SHORTCUTS: Record<string, Shortcut> = {
   'view.branches': shortcut('3'),
   'view.stashes': shortcut('4'),
   'view.worktrees': shortcut('5'),
+  'view.lostFound': shortcut('6'),
   'view.settings': shortcut(','),
   'sync.fetch': shortcut('f', true),
   'sync.pull': shortcut('l', true),
@@ -98,6 +101,7 @@ export class Commands {
         this.command('view.branches', 'Go to Branches', 'View', () => this.router.navigateByUrl('/branches')),
         this.command('view.stashes', 'Go to Stashes', 'View', () => this.router.navigateByUrl('/stashes')),
         this.command('view.worktrees', 'Go to Worktrees', 'View', () => this.router.navigateByUrl('/worktrees')),
+        this.command('view.lostFound', 'Go to Lost & found', 'View', () => this.router.navigateByUrl('/lost-found')),
         { ...this.command('sync.fetch', 'Fetch', 'Sync', () => this.sync.fetch()), disabled: syncBusy },
         {
           ...this.command('sync.pull', 'Pull', 'Sync', () => pullWithChoice(this.dialog, this.sync, status?.ahead ?? 0, status?.behind ?? 0)),
@@ -153,7 +157,11 @@ export class Commands {
       }
     }
 
-    commands.push(this.command('repository.open', 'Open repository…', 'Repository', () => this.openRepository()));
+    commands.push(
+      this.command('repository.open', 'Open repository…', 'Repository', () => this.openRepository()),
+      this.command('repository.clone', 'Clone repository…', 'Repository', () => this.openNew(cloneAndOpen)),
+      this.command('repository.new', 'New repository…', 'Repository', () => this.openNew(createAndOpen)),
+    );
 
     for (const recent of this.repositories.recent()) {
       if (recent.exists && recent.path !== this.repositories.repository()?.root) {
@@ -252,6 +260,14 @@ export class Commands {
   private async openRepository(): Promise<void> {
 
     if (await this.repositories.chooseAndOpen()) {
+      await this.router.navigateByUrl('/changes');
+    }
+  }
+
+  /** Kloont of maakt een repository met `create`, en gaat daarna naar Changes in zijn tab. */
+  private async openNew(create: (dialog: Dialog, repositories: RepositoryStore) => Promise<boolean>): Promise<void> {
+
+    if (await create(this.dialog, this.repositories)) {
       await this.router.navigateByUrl('/changes');
     }
   }

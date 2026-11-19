@@ -105,6 +105,36 @@ askpass-helper in plaats van de app te openen. Net zo zet de app bij een interac
 `--git-client-mx-sequence-editor` of `--git-client-mx-editor`, dan schrijft hij de todo-lijst of
 een bericht en stopt (zie Interactieve rebase).
 
+## Clone en nieuwe repository
+
+Op het startscherm, in het repositorymenu in de top bar en in de command palette staan naast
+**Open repository…** ook **Clone repository…** en **New repository…** (`CloneService`). Allebei
+vragen een **Location** (een bestaande map, met de mapkiezer of getypt) en de naam van de nieuwe
+map daarin. De locatie onthoudt de app voor de volgende keer; de eerste keer staat de map van de
+laatst geopende repository er.
+
+- **Clone**: een adres van elke forge (`https://…`, `ssh://…`, `git@host:pad`) of een lokaal pad.
+  De mapnaam volgt het adres zoals git hem afleidt (`…/repo.git` wordt `repo`) tot je hem zelf
+  verandert. De app start `git clone --progress -- <url> <map>`: het adres is een los argument na
+  `--`, nooit een optie en nooit via een shell. De voortgang komt als `sync:progress` met operatie
+  `clone`, zoals bij Fetch, en **Cancel clone** stopt git. Aanmelden gaat zoals bij fetch: de
+  credential helper (de GCM met zijn eigen venster), anders de askpass-dialoog. Weigert een
+  HTTPS-host de login, dan vergeet **Sign in again** die login en kloont opnieuw.
+- **New repository**: `git init` met een eerste branch naar keuze; vooraf ingevuld is
+  `init.defaultBranch` uit de config, of `main`. Een bestaande map mag, met de bestanden die erin
+  staan (er wordt niets gecommit); een map die al een repository is niet (`already_repository`).
+
+Een clone komt alleen in een map die nog niet bestaat of leeg is; anders weigert de app met
+`destination_exists`, zonder iets aan te raken. Mislukt of breekt een clone af, dan haalt de app
+alleen weg wat hij zelf maakte: de nieuwe map, of (stond er al een lege) wat erin kwam. Een
+afgebroken git kan op Windows nog even een bestand openhouden; de app probeert het daarom tot tien
+seconden opnieuw. Lukt het dan nog niet, dan zegt de fout welke map er nog staat. Daarna opent de
+app de nieuwe repository als tab, en staat hij in de recente lijst.
+
+Meldingen die git bij elke remote kan geven, krijgen een eigen code, ook bij fetch, pull en push:
+`host_unknown` (de host is niet te vinden) en `remote_not_found` (geen repository op het adres, of
+geen toegang; zo melden forges ook een privérepository).
+
 ## Credentials en identiteit
 
 Onder **Settings**:
@@ -149,6 +179,32 @@ De app heeft geen voorkeur voor een forge (`internal/forge`):
 - Fouten blijven stil: geen verbinding, geen toegang (dan tien minuten niets), of een rate limit
   (tot die voorbij is). Let op: GitHub geeft zonder token 60 verzoeken per uur, en een commit kost
   er twee (checks en statuses).
+
+## Lost & found
+
+De weergave **Lost & found** toont de reflog van HEAD en van elke lokale branch: waar ze stonden,
+wanneer en waarom (`commit`, `reset: moving to …`, `checkout: moving from … to …`). Ongedaan maken
+dekt wat je in de app deed; dit ook wat je in de terminal deed.
+
+- Lezen is één `git log --walk-reflogs --date=unix --since=<30 dagen> --stdin`, met HEAD en elke
+  `refs/heads/*` op stdin: geen grens aan het aantal branches op de commandoregel. Met
+  `--date=unix` zet `%gD` de tijd van de stap in de selector (`HEAD@{1700000000}`); een eigen
+  placeholder daarvoor heeft git niet. `--since` kijkt bij `-g` naar die tijd en slaat oudere
+  regels over (nagemeten in git 2.43 en 2.54). Van wat overblijft de nieuwste 500, over alle refs
+  samen (`ReflogDays` en `MaxReflogEntries` in `internal/services/reflog.go`).
+- **Lost** betekent: de commit staat op geen enkele branch (lokaal of remote) en geen tag meer.
+  Dat is één `git rev-list --stdin --not --branches --remotes --tags` met de hashes op stdin
+  (`--stdin` staat vóór `--not`, dus de hashes tellen als positief). Een commit die alleen nog op
+  een losse HEAD of in een stash staat, is dus ook verloren. Git ruimt zulke reflog-regels
+  standaard na 30 dagen op (`gc.reflogExpireUnreachable`), en daarna de commit.
+- **Restore as branch** is `BranchService.Create` op de hash, standaard zonder te wisselen;
+  **Reset to here** is de reset uit Historie (`BranchService.Reset`), met dezelfde uitleg en
+  Ongedaan maken. Beide laten de hash eerst door `ValidHash`, en de reset gebruikt `resetArgs`.
+- Niet in de lijst: de reflog van een verwijderde branch (die gooit git mee weg; commits die je
+  op die branch maakte, staan wel in die van HEAD), de HEAD van andere worktrees, en `refs/stash`.
+- Een eigen tab en geen paneel bij Historie: de lijst gaat over stappen, niet over commits (een
+  commit staat er vaak meer dan eens in), en verloren commits staan juist niet in de log van
+  Historie. De details en diff van een commit zijn wel die van Historie (`CommitDetailsView`).
 
 ## Interactieve rebase
 
@@ -486,7 +542,7 @@ Wat Claude van git ziet, gaat naar Anthropic. Wachtwoorden en tokens in remote-U
 | Toets | Doet |
 |---|---|
 | Ctrl+K | Command palette: elk commando, elke branch en elke recente repository |
-| Ctrl+1 … Ctrl+5 | Changes, History, Branches, Stashes, Worktrees |
+| Ctrl+1 … Ctrl+6 | Changes, History, Branches, Stashes, Worktrees, Lost & found |
 | Ctrl+, | Settings |
 | Ctrl+Shift+F / L / P | Fetch, pull, push |
 | Ctrl+Shift+A | Paneel van Claude |

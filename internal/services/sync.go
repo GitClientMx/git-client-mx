@@ -24,6 +24,8 @@ const (
 	SyncFetch SyncOperation = "fetch"
 	SyncPull  SyncOperation = "pull"
 	SyncPush  SyncOperation = "push"
+	// SyncClone is een clone van CloneService; Root is dan de nieuwe map.
+	SyncClone SyncOperation = "clone"
 )
 
 // SyncProgress is één voortgangsmelding.

@@ -1,3 +1,4 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
@@ -5,13 +6,15 @@ import { Router } from '@angular/router';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { SystemStore } from '../../core/state/system-store';
 import { Icon } from '../../shared/ui/icon';
+import { cloneAndOpen } from '../start/clone-dialog';
+import { createAndOpen } from '../start/new-repository-dialog';
 
 /** Zoveel recente repositories staan er in het menu; de rest staat op het startscherm. */
 const MAX_RECENT = 8;
 
 /**
  * De repository-knop links in de top bar: welke repository open is, en een menu om een andere te
- * openen (ook uit de recente lijst) of hem te sluiten.
+ * openen (ook uit de recente lijst), te klonen of nieuw te maken, of hem te sluiten.
  */
 @Component({
   selector: 'app-repository-menu',
@@ -25,6 +28,9 @@ export class RepositoryMenu {
   protected readonly repositories = inject(RepositoryStore);
   protected readonly system = inject(SystemStore);
   private readonly router = inject(Router);
+  private readonly dialog = inject(Dialog);
+  protected readonly cloneAndOpen = cloneAndOpen;
+  protected readonly createAndOpen = createAndOpen;
 
   /** De recente repositories zonder de open repository. */
   protected readonly recent = computed(() => {
@@ -43,6 +49,14 @@ export class RepositoryMenu {
     } else if (this.repositories.error() !== null) {
       // Het startscherm toont de fout.
       await this.router.navigateByUrl('/');
+    }
+  }
+
+  /** Kloont of maakt een repository met `create`, en gaat daarna naar Changes in zijn tab. */
+  protected async openNew(create: (dialog: Dialog, repositories: RepositoryStore) => Promise<boolean>): Promise<void> {
+
+    if (await create(this.dialog, this.repositories)) {
+      await this.router.navigateByUrl('/changes');
     }
   }
 

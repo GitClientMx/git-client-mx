@@ -1,15 +1,19 @@
 <section class="start">
   <h1 class="start__title">Git Client MX</h1>
-  <p class="start__lead">Open a folder in a git working tree to get started.</p>
+  <p class="start__lead">Open a git working tree, clone one, or start a new repository.</p>
 
-  <button
-    type="button"
-    class="button button--primary button--large"
-    [disabled]="!system.gitUsable() || repository.opening()"
-    (click)="open()"
-  >
-    {{ repository.opening() ? 'Opening…' : 'Open repository…' }}
-  </button>
+  <div class="start__actions">
+    <button
+      type="button"
+      class="button button--primary button--large"
+      [disabled]="!system.gitUsable() || repository.opening()"
+      (click)="open()"
+    >
+      {{ repository.opening() ? 'Opening…' : 'Open repository…' }}
+    </button>
+    <button type="button" class="button button--large" [disabled]="!system.gitUsable() || repository.opening()" (click)="clone()">Clone repository…</button>
+    <button type="button" class="button button--large" [disabled]="!system.gitUsable() || repository.opening()" (click)="create()">New repository…</button>
+  </div>
 
   @if (openProblem(); as problem) {
     <div class="start__message start__message--error" role="alert">
