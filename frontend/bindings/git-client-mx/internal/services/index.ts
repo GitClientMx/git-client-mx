@@ -204,6 +204,7 @@ export {
     Status,
     Submodule,
     SubmoduleDiff,
+    SubmoduleRange,
     SubmoduleState,
     SyncOperation,
     SyncProgress,

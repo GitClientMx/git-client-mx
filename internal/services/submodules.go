@@ -187,6 +187,80 @@ func (s *SubmoduleService) Sync(ctx context.Context, root string, paths []string
 	return toError(s.workspace.git.SyncSubmodules(ctx, root, paths))
 }
 
+// SubmoduleRangeLimit is het aantal commits dat Range per kant teruggeeft.
+const SubmoduleRangeLimit = 50
+
+// SubmoduleRange zijn de commits tussen twee commits van een submodule: wat de ene commit meer
+// heeft dan de andere. Added zit in newCommit en niet in oldCommit, Removed andersom. Bij een
+// gewone stap vooruit is Removed leeg, bij een stap terug Added, en bij uiteengelopen commits
+// zijn ze allebei gevuld. AddedMore en RemovedMore: er zijn er meer dan SubmoduleRangeLimit.
+// Missing: de submodule is niet uitgecheckt, of een van de commits is er niet (nog niet opgehaald).
+type SubmoduleRange struct {
+	Missing     bool       `json:"missing"`
+	Added       []LogEntry `json:"added"`
+	AddedMore   bool       `json:"addedMore"`
+	Removed     []LogEntry `json:"removed"`
+	RemovedMore bool       `json:"removedMore"`
+}
+
+// Range geeft de commits tussen oldCommit en newCommit in de submodule op path (`oldCommit..newCommit` en omgekeerd), de
+// nieuwste eerst, voor de diff van een gewijzigde submodule. Het leest alleen: git draait in de
+// werkmap van de submodule en haalt niets op. Is de submodule niet uitgecheckt, of kent hij een van
+// de commits niet, dan is Missing gezet en zijn de lijsten leeg. Een pad dat geen submodule van root
+// is, is not_found.
+func (s *SubmoduleService) Range(ctx context.Context, root, path, oldCommit, newCommit string) (SubmoduleRange, error) {
+	if err := s.workspace.require(root); err != nil {
+		return SubmoduleRange{}, err
+	}
+	if err := validPath(path); err != nil {
+		return SubmoduleRange{}, err
+	}
+	if !git.ValidHash(oldCommit) || !git.ValidHash(newCommit) {
+		return SubmoduleRange{}, invalidArgument("old and new must be commit hashes")
+	}
+
+	modules, err := s.workspace.git.Submodules(ctx, root)
+	if err != nil {
+		return SubmoduleRange{}, toError(err)
+	}
+	if !slices.ContainsFunc(modules, func(m git.Submodule) bool { return m.Path == path }) {
+		return SubmoduleRange{}, &Error{Code: CodeNotFound, Detail: path + " is not a submodule"}
+	}
+
+	result := SubmoduleRange{Added: []LogEntry{}, Removed: []LogEntry{}}
+	dir := filepath.Join(root, filepath.FromSlash(path))
+	if !git.Populated(dir) || !s.workspace.git.CommitExists(ctx, dir, oldCommit) || !s.workspace.git.CommitExists(ctx, dir, newCommit) {
+		result.Missing = true
+
+		return result, nil
+	}
+
+	if result.Added, result.AddedMore, err = s.rangeEntries(ctx, dir, oldCommit, newCommit); err != nil {
+		return SubmoduleRange{}, err
+	}
+	if result.Removed, result.RemovedMore, err = s.rangeEntries(ctx, dir, newCommit, oldCommit); err != nil {
+		return SubmoduleRange{}, err
+	}
+
+	return result, nil
+}
+
+// rangeEntries geeft de commits van from..to in dir, hoogstens SubmoduleRangeLimit, en of er meer waren.
+func (s *SubmoduleService) rangeEntries(ctx context.Context, dir, from, to string) ([]LogEntry, bool, error) {
+	// Eén extra, om te weten of er meer zijn.
+	commits, err := s.workspace.git.RangeLog(ctx, dir, from, to, 0, SubmoduleRangeLimit+1)
+	if err != nil {
+		return nil, false, toError(err)
+	}
+
+	entries := make([]LogEntry, 0, min(len(commits), SubmoduleRangeLimit))
+	for _, c := range commits[:min(len(commits), SubmoduleRangeLimit)] {
+		entries = append(entries, toLogEntry(c))
+	}
+
+	return entries, len(commits) > SubmoduleRangeLimit, nil
+}
+
 func (s *SubmoduleService) progress(root string) func(git.Progress) {
 	if s.notifier == nil {
 		return nil

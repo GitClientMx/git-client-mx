@@ -6525,6 +6525,58 @@ export class SubmoduleDiff {
 }
 
 /**
+ * SubmoduleRange zijn de commits tussen twee commits van een submodule: wat de ene commit meer
+ * heeft dan de andere. Added zit in newCommit en niet in oldCommit, Removed andersom. Bij een
+ * gewone stap vooruit is Removed leeg, bij een stap terug Added, en bij uiteengelopen commits
+ * zijn ze allebei gevuld. AddedMore en RemovedMore: er zijn er meer dan SubmoduleRangeLimit.
+ * Missing: de submodule is niet uitgecheckt, of een van de commits is er niet (nog niet opgehaald).
+ */
+export class SubmoduleRange {
+    "missing": boolean;
+    "added": LogEntry[];
+    "addedMore": boolean;
+    "removed": LogEntry[];
+    "removedMore": boolean;
+
+    /** Creates a new SubmoduleRange instance. */
+    constructor($$source: Partial<SubmoduleRange> = {}) {
+        if (!("missing" in $$source)) {
+            this["missing"] = false;
+        }
+        if (!("added" in $$source)) {
+            this["added"] = [];
+        }
+        if (!("addedMore" in $$source)) {
+            this["addedMore"] = false;
+        }
+        if (!("removed" in $$source)) {
+            this["removed"] = [];
+        }
+        if (!("removedMore" in $$source)) {
+            this["removedMore"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SubmoduleRange instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SubmoduleRange {
+        const $$createField1_0 = $$createType63;
+        const $$createField3_0 = $$createType63;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("added" in $$parsedSource) {
+            $$parsedSource["added"] = $$createField1_0($$parsedSource["added"]);
+        }
+        if ("removed" in $$parsedSource) {
+            $$parsedSource["removed"] = $$createField3_0($$parsedSource["removed"]);
+        }
+        return new SubmoduleRange($$parsedSource as Partial<SubmoduleRange>);
+    }
+}
+
+/**
  * SubmoduleState is hoe een submodule erbij staat; zie git.SubmoduleState.
  */
 export enum SubmoduleState {

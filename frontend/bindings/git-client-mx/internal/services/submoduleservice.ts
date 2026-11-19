@@ -25,6 +25,19 @@ export function List(root: string): $CancellablePromise<$models.Submodule[]> {
 }
 
 /**
+ * Range geeft de commits tussen oldCommit en newCommit in de submodule op path (`oldCommit..newCommit` en omgekeerd), de
+ * nieuwste eerst, voor de diff van een gewijzigde submodule. Het leest alleen: git draait in de
+ * werkmap van de submodule en haalt niets op. Is de submodule niet uitgecheckt, of kent hij een van
+ * de commits niet, dan is Missing gezet en zijn de lijsten leeg. Een pad dat geen submodule van root
+ * is, is not_found.
+ */
+export function Range(root: string, path: string, oldCommit: string, newCommit: string): $CancellablePromise<$models.SubmoduleRange> {
+    return $Call.ByID(609412988, root, path, oldCommit, newCommit).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * Sync zet het adres van de submodules op paths (allemaal als paths leeg is) uit .gitmodules in de
  * config en in de remote van de submodule (`git submodule sync`), voor als iemand het adres in
  * .gitmodules wijzigde. Het gaat niet over het netwerk en haalt niets op: daarna werkt Update met
@@ -52,3 +65,4 @@ export function Update(root: string, paths: string[]): $CancellablePromise<void>
 // Private type creation functions
 const $$createType0 = $models.Submodule.createFrom;
 const $$createType1 = $Create.Array($$createType0);
+const $$createType2 = $models.SubmoduleRange.createFrom;

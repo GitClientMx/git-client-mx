@@ -264,6 +264,9 @@ func populated(dir string) bool {
 	return err == nil
 }
 
+// Populated zegt of de submodule in dir uitgecheckt is.
+func Populated(dir string) bool { return populated(dir) }
+
 func regularFile(p string) bool {
 	info, err := os.Lstat(p)
 

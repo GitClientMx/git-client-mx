@@ -818,6 +818,7 @@ export function createFakeBackend(): FakeBackend {
     initRepository: vi.fn<Backend['initRepository']>((parent, name) => Promise.resolve(`${parent}\\${name}`)),
     defaultBranch: vi.fn<Backend['defaultBranch']>().mockResolvedValue('main'),
     submodules: vi.fn<Backend['submodules']>().mockResolvedValue([]),
+    submoduleRange: vi.fn<Backend['submoduleRange']>().mockResolvedValue({ missing: false, added: [], addedMore: false, removed: [], removedMore: false }),
     updateSubmodules: vi.fn<Backend['updateSubmodules']>(() => operation(undefined)),
     lfsStatus: vi.fn<Backend['lfsStatus']>().mockResolvedValue({ used: false, installed: true, version: 'git-lfs/3.7.1' }),
     lfsLocks: vi.fn<Backend['lfsLocks']>().mockResolvedValue({ locks: [], ownershipKnown: true }),

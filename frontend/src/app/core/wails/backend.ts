@@ -107,6 +107,7 @@ import {
   StashFile,
   StashService,
   Submodule,
+  SubmoduleRange,
   SubmoduleService,
   Status,
   SyncProgress,
@@ -226,6 +227,7 @@ export type {
   Status,
   Submodule,
   SubmoduleDiff,
+  SubmoduleRange,
   SyncProgress,
   TagDetails,
   TagInfo,
@@ -428,6 +430,15 @@ export class Backend {
   }
 
   /** De status van de werkmap. */
+  /**
+   * De commits tussen `oldCommit` en `newCommit` in de submodule op `path`: wat de ene meer heeft dan de
+   * andere. Alleen lezen; zonder uitgecheckte submodule of met een onbekende commit is `missing` gezet.
+   */
+  submoduleRange(root: string, path: string, oldCommit: string, newCommit: string): Promise<SubmoduleRange> {
+
+    return call(() => SubmoduleService.Range(root, path, oldCommit, newCommit));
+  }
+
   /** De submodules van `root` op het eerste niveau, met hun commits en toestand. */
   submodules(root: string): Promise<Submodule[]> {
 

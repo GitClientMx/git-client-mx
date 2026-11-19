@@ -1099,5 +1099,12 @@ Restpunten (19 nov. 2026):
   30 minuten, fouten `lfs_push_failed`, `detached`, `no_remote`, `lfs_missing`). `internal/lfsfake` kent
   daarvoor nu ook de batch-API en uploads.
 
-Nog open: geneste submodules beheren vanuit de bovenliggende repository (nu via **Open** als tab) en de
-commits tussen oud en nieuw bij een submodule op een andere commit.
+Commits tussen oud en nieuw (19 nov. 2026): de samenvatting van een gewijzigde submodule in de diff toont
+eronder wat erbij kwam (**New in the submodule**) en wat eraf ging (**No longer included**), per commit
+met hash, onderwerp en auteur, hoogstens 50 per kant (daarboven staat "50+"). `SubmoduleService.Range`
+(`old..new` en `new..old` in de werkmap van de submodule, alleen lezen, niets ophalen) en
+`DiffSummary` (een `resource` die laadt zodra beide commits er zijn en verschillen). Is de submodule
+niet uitgecheckt, of kent hij een van de commits niet (nog niet opgehaald), dan staat er een uitleg in
+plaats van een lijst (`SubmoduleRange.Missing`).
+
+Nog open: geneste submodules beheren vanuit de bovenliggende repository (nu via **Open** als tab).

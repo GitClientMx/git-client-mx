@@ -43,6 +43,13 @@ and the diff pane shows a summary instead of a diff. For a changed submodule it 
 before and after, with the old one in red and the new one in green (`3f9a1c2 → 8b2e4d7`). It also
 says so when the submodule has changes of its own: "Open it as a tab to see and commit them."
 
+Below the two commits the app lists what lies between them, read from the submodule's own history:
+**New in the submodule** for the commits that came in, and **No longer included** for the ones that
+went away (when the checkout moved back, or the two commits went different ways). Each line has the
+short hash, the subject and the author, and a list stops at 50 commits (it then says "50+ commits").
+If the submodule isn't checked out, or hasn't fetched one of the two commits yet, the app says that
+instead. Nothing is downloaded to build the list.
+
 ### The actions
 
 - **Initialize** (state **Not initialized**): clones the submodule from the address in

@@ -339,3 +339,54 @@ func TestSubmoduleRelativeURLIsNotAChange(t *testing.T) {
 		t.Errorf("GitmodulesURL = %q bij een relatief adres", got.GitmodulesURL)
 	}
 }
+
+func TestSubmoduleServiceRange(t *testing.T) {
+	t.Parallel()
+
+	s := newSubmoduleEnv(t)
+	ctx := context.Background()
+	sub := filepath.Join(s.root, "sub", "lib")
+
+	// Niet uitgecheckt: de commits zijn er niet, dus Missing.
+	got, err := s.submodules.Range(ctx, s.root, "sub/lib", s.first, s.first)
+	if err != nil || !got.Missing || len(got.Added) != 0 {
+		t.Fatalf("Range zonder uitgecheckte submodule = %+v, %v; wil Missing", got, err)
+	}
+
+	if err := s.submodules.Update(ctx, s.root, nil); err != nil {
+		t.Fatal(err)
+	}
+	commitIn(t, sub, "b.txt", "b\n")
+	commitIn(t, sub, "c.txt", "c\n")
+	second, err := git.NewRunner().Read(ctx, sub, "rev-parse", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tip := strings.TrimSpace(string(second))
+
+	// Vooruit: twee commits erbij, nieuwste eerst, niets eraf.
+	got, err = s.submodules.Range(ctx, s.root, "sub/lib", s.first, tip)
+	if err != nil || got.Missing || len(got.Added) != 2 || len(got.Removed) != 0 || got.Added[0].Hash != tip || got.Added[0].Subject != "commit c.txt" {
+		t.Fatalf("Range vooruit = %+v, %v", got, err)
+	}
+
+	// Terug: dezelfde commits staan nu in Removed.
+	got, err = s.submodules.Range(ctx, s.root, "sub/lib", tip, s.first)
+	if err != nil || len(got.Added) != 0 || len(got.Removed) != 2 {
+		t.Fatalf("Range terug = %+v, %v", got, err)
+	}
+
+	// Een commit die de submodule niet kent.
+	got, err = s.submodules.Range(ctx, s.root, "sub/lib", s.first, strings.Repeat("a", 40))
+	if err != nil || !got.Missing {
+		t.Errorf("Range met een onbekende commit = %+v, %v; wil Missing", got, err)
+	}
+
+	var serviceErr *Error
+	if _, err := s.submodules.Range(ctx, s.root, "readme.txt", s.first, tip); !errors.As(err, &serviceErr) || serviceErr.Code != CodeNotFound {
+		t.Errorf("Range van een gewoon bestand = %v, wil not_found", err)
+	}
+	if _, err := s.submodules.Range(ctx, s.root, "sub/lib", "--help", tip); !errors.As(err, &serviceErr) || serviceErr.Code != CodeInvalidArgument {
+		t.Errorf("Range met een ongeldige hash = %v, wil invalid_argument", err)
+	}
+}
