@@ -266,7 +266,7 @@ func (r *Runner) DeleteSnapshotRef(ctx context.Context, root, ref, old string) e
 	return err
 }
 
-// ErrSnapshotNotInRef: de snapshot staat niet (meer) in de reflog van de ref.
+// ErrSnapshotNotInRef geeft aan dat de snapshot niet (meer) in de reflog van de ref staat.
 var ErrSnapshotNotInRef = errors.New("snapshot is not in the reflog of this ref")
 
 // DeleteSnapshot haalt één snapshot uit de reflog van ref (`git reflog delete --rewrite
