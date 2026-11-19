@@ -6,6 +6,7 @@ import { Router } from '@angular/router';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { SystemStore } from '../../core/state/system-store';
 import { Icon } from '../../shared/ui/icon';
+import { checkHealth } from '../health/health-dialog';
 import { cloneAndOpen } from '../start/clone-dialog';
 import { createAndOpen } from '../start/new-repository-dialog';
 
@@ -14,7 +15,7 @@ const MAX_RECENT = 8;
 
 /**
  * De repository-knop links in de top bar: welke repository open is, en een menu om een andere te
- * openen (ook uit de recente lijst), te klonen of nieuw te maken, of hem te sluiten.
+ * openen (ook uit de recente lijst), te klonen of nieuw te maken, hem te controleren of te sluiten.
  */
 @Component({
   selector: 'app-repository-menu',
@@ -57,6 +58,16 @@ export class RepositoryMenu {
 
     if (await create(this.dialog, this.repositories)) {
       await this.router.navigateByUrl('/changes');
+    }
+  }
+
+  /** De gezondheidscontrole van de open repository. */
+  protected async checkHealth(): Promise<void> {
+
+    const repo = this.repositories.repository();
+
+    if (repo !== null) {
+      await checkHealth(this.dialog, { root: repo.root, name: repo.name });
     }
   }
 

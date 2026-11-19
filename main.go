@@ -275,6 +275,7 @@ func main() {
 			application.NewService(services.NewCredentialService(runner, credstore.Store{})),
 			application.NewService(services.NewSSHKeyService(sshkeys.Dir, trash.Move)),
 			application.NewService(services.NewIdentityService(workspace)),
+			application.NewService(services.NewHealthService(workspace)),
 			application.NewService(worktrees),
 			application.NewService(boundaries),
 			application.NewService(terminals),

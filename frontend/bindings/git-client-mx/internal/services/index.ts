@@ -12,6 +12,7 @@ import * as ConflictService from "./conflictservice.js";
 import * as CredentialService from "./credentialservice.js";
 import * as DossierService from "./dossierservice.js";
 import * as ForgeService from "./forgeservice.js";
+import * as HealthService from "./healthservice.js";
 import * as HistoryService from "./historyservice.js";
 import * as IdentityService from "./identityservice.js";
 import * as MergeQueue from "./mergequeue.js";
@@ -37,6 +38,7 @@ export {
     CredentialService,
     DossierService,
     ForgeService,
+    HealthService,
     HistoryService,
     IdentityService,
     MergeQueue,
@@ -63,6 +65,8 @@ export {
     BoundaryFile,
     BranchInfo,
     BranchList,
+    CaseCollision,
+    CaseCollisionCheck,
     ChangeKind,
     CommitDetails,
     CommitFile,
@@ -85,12 +89,17 @@ export {
     GraphEdge,
     GraphRow,
     Head,
+    HealthReport,
     HistoryQuery,
     Hunk,
     Identity,
     IdentityInfo,
     IdentityScope,
     ImagePair,
+    LargeFile,
+    LargeFileCheck,
+    LineEndingCheck,
+    LineEndingFile,
     LineKind,
     LineSelection,
     LogEntry,
@@ -98,6 +107,8 @@ export {
     Login,
     LoginProblem,
     Logins,
+    LongPath,
+    LongPathCheck,
     MergeDossier,
     MergeQueueList,
     NewAgents,
@@ -122,6 +133,9 @@ export {
     Reflog,
     ReflogEntry,
     Repository,
+    ReservedName,
+    ReservedNameCheck,
+    ReservedProblem,
     ResetMode,
     SSHKeys,
     SmellKind,

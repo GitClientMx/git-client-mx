@@ -103,6 +103,13 @@ describe('Commands', () => {
     expect(backend.openRepository).toHaveBeenLastCalledWith('C:\\code\\repo');
   });
 
+  it('opent de gezondheidscontrole van de open repository', async () => {
+    void commands.list().find((c) => c.id === 'repository.health')?.run();
+
+    await vi.waitFor(() => expect(document.querySelector('.health')).not.toBeNull());
+    expect(backend.checkHealth).toHaveBeenCalledWith(REPOSITORY.root);
+  });
+
   it('opent de palette en voert het gekozen commando uit', async () => {
     const navigate = vi.spyOn(router, 'navigateByUrl');
 

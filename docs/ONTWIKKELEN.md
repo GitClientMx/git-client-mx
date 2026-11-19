@@ -143,6 +143,56 @@ Meldingen die git bij elke remote kan geven, krijgen een eigen code, ook bij fet
 `host_unknown` (de host is niet te vinden) en `remote_not_found` (geen repository op het adres, of
 geen toegang; zo melden forges ook een privérepository).
 
+## Repository health
+
+In het repositorymenu en in de command palette: **Repository health…** (`HealthService`, de
+Windows-dokter van roadmap 31). Eén controle van de paden in de index, met per bevinding uitleg in
+gewone taal en, waar het kan, een oplossing. De controles gaan over de inhoud van de repository en
+lopen op elk platform: een Linux-gebruiker met `aux.txt` breekt het voor zijn Windows-collega's.
+Alleen de padlengte hangt af van waar de werkmap staat.
+
+- **Hoe:** één `git ls-files -z --stage --eol`, en één `git cat-file --batch-check` met alle
+  blob-hashes op stdin voor de groottes; nooit een git-proces per bestand. `ls-files --format` met
+  `%(objectsize)` kan pas sinds git 2.42, en `--format` had tot 2.41 een fout in `%(path)`; de app
+  ondersteunt 2.40. Met `GIT_NO_LAZY_FETCH=1` haalt git in een partial clone geen ontbrekende
+  blobs op (git 2.44 en later; ouder negeert het). `--eol` leest wel elke blob en elk bestand in de
+  werkmap helemaal: met veel grote bestanden duurt de controle langer.
+- **Te lange paden:** een bestand boven 259 tekens (MAX_PATH min de NUL) of een map boven 247
+  (Windows houdt bij het maken van een map ruimte voor een 8.3-naam), in UTF-16 geteld zoals
+  Windows, met de werkmap ervoor. Op een ander platform meet de app vanaf `C:\<naam>`, de kortste
+  plek waar een Windows-collega hem kan klonen. Van een te lange map noemt hij alleen de bovenste.
+  **Turn on long paths** zet `core.longpaths=true` in de config van de repository (`--local`),
+  nooit globaal, en alleen op Windows; staat hij al aan, dan is het een opmerking (Verkenner en
+  andere programma's kunnen nog struikelen).
+- **Hoofdletters:** namen van bestanden en mappen die in hoofdletters gelijk zijn, zoals NTFS
+  vergelijkt. Een map eindigt op `/`; botsende mappen binnen een botsende map volgen uit de
+  bovenste en staan er niet apart in, botsende bestanden wel. Alleen melden: welke naam de goede is,
+  weet de app niet.
+- **Namen die Windows niet toestaat:** zoals `is_valid_win32_path` van Git for Windows: `con`,
+  `prn`, `aux`, `nul`, `com1`–`com9` en `lpt1`–`lpt9` (ook met ¹, ² of ³, en `conin$` en
+  `conout$`), in elke combinatie van hoofdletters en ook met een extensie (`aux.txt`); namen die op
+  een punt of spatie eindigen; en `<>:"\|?*` of stuurtekens. Per pad de eerste foute naam, en een
+  foute map één keer. Alleen melden.
+- **Regeleinden:** een tekstbestand zonder regel in `.gitattributes` (leeg `attr/` bij `--eol`)
+  hangt af van `core.autocrlf` van wie commit; de dialoog toont die waarde met de scope. Bestanden
+  die met CRLF of gemengd in de index staan (`i/crlf`, `i/mixed`, behalve met `-text`) staan in
+  een lijst. Het voorstel zet `* text=auto` vooraan en de bestaande regels erna (bij twee regels
+  wint de laatste), met `*.sh text eol=lf` en `*.bat`/`*.cmd text eol=crlf` alleen als die
+  extensies voorkomen, in het regeleinde dat het bestand al had. **Write .gitattributes** kan pas
+  na **Review .gitattributes…**, en weigert als het bestand intussen veranderde (`health_stale`;
+  de dialoog controleert dan opnieuw) of geen gewoon bestand is (een link volgt de app niet).
+  Committen, en `git add --renormalize .` voor wat al met CRLF in de repository staat, doet de
+  gebruiker.
+- **Grote bestanden:** blobs boven 10 MB in de index, de grootste eerst, met of git ze binair
+  vindt. Een bestand in Git LFS staat als klein pointer-bestand in de index en valt erbuiten.
+  Alleen melden; LFS zelf is roadmap 39.
+- Elke lijst noemt hoogstens 200 paden (`MaxHealthPaths`), met het totaal erbij.
+
+In de tests komen lastige namen met `git update-index --add --cacheinfo` (na
+`git hash-object -w --stdin`) en `-c core.protectNTFS=false` in de index, zonder bestand op
+schijf; zo werkt het op Windows én Linux. Een pad dat met een letter en `:` begint, weigert Git for
+Windows altijd (een stationsletter); gebruik `x/a:b`.
+
 ## Credentials en identiteit
 
 Onder **Settings**:
