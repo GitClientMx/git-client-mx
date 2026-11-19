@@ -14,7 +14,8 @@
     "e2e": "playwright test",
     "e2e:build": "ng build && node e2e/build-server.mjs",
     "icon": "node scripts/icon.mjs",
-    "screenshots": "node scripts/screenshots.mjs"
+    "screenshots": "node scripts/screenshots.mjs",
+    "screenshots:guide": "node scripts/screenshots.mjs guide"
   },
   "private": true,
   "packageManager": "npm@11.13.0",

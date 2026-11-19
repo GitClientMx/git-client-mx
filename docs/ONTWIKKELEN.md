@@ -20,6 +20,7 @@ documentatie zijn Nederlands.
 | `wails3 task test` | Go-tests (`internal/...`) en Vitest |
 | `wails3 task lint` | `golangci-lint` en ESLint |
 | `npm run screenshots` (in `frontend`) | Maakt de screenshots in `docs/screenshots` opnieuw, van een verzonnen demo-repository (na `npm run e2e:build`) |
+| `npm run screenshots:guide` (in `frontend`) | Maakt de screenshots voor de handleiding in `site/src/assets/screenshots`: dezelfde demo, plus een repository midden in een bisect en een met verloren commits. Raakt de README-screenshots niet aan |
 | `wails3 task run:server` | De app als gewone webserver op http://localhost:8080, met werkende bindings; bedoeld voor E2E-tests |
 
 `wails3 task build:frontend` genereert eerst de bindings in `frontend/bindings` en bouwt dan de

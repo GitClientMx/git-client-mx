@@ -1,0 +1,5 @@
+/* Screenshots van de app: een rand, zodat een wit scherm niet in de pagina overloopt. */
+.sl-markdown-content img {
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.5rem;
+}
