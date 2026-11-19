@@ -356,7 +356,7 @@ export function endpointStatus(overrides: Partial<EndpointStatus> = {}): Endpoin
     detail: '',
     lastCall: null,
     tools: ['get_state', 'get_status', 'stage_files', 'push'],
-    actions: { stage: false, commit: false, branches: false, sync: false, stash: false, history: false, undo: false },
+    actions: { stage: false, commit: false, branches: false, sync: false, stash: false, history: false, undo: false, snapshots: false },
     ...overrides,
   };
 }

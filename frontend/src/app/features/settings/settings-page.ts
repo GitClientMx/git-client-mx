@@ -31,6 +31,7 @@ const ACTIONS: ActionOption[] = [
   { key: 'stash', label: 'Stash', hint: 'Put changes in a stash, apply a stash, or drop one (Undo brings it back).' },
   { key: 'history', label: 'Cherry-pick and revert', hint: 'Apply or undo one commit on the current branch. Conflicts are left for you.' },
   { key: 'undo', label: 'Undo', hint: 'Undo an action from the Undo list, such as a commit, a merge or a dropped stash.' },
+  { key: 'snapshots', label: 'Restore snapshots', hint: 'Put a snapshot of uncommitted work back in the working tree. It never overwrites newer changes.' },
 ];
 
 type TabId = 'general' | 'credentials' | 'claude' | 'mcp';

@@ -1044,13 +1044,14 @@ func (t *Tools) audit(entry AuditEntry, outcome, detail string) {
 }
 
 var groupLabels = map[string]string{
-	groupStash:    "Stash",
-	groupHistory:  "Cherry-pick and revert",
-	groupUndo:     "Undo",
-	groupStage:    "Stage and unstage",
-	groupCommit:   "Commit",
-	groupBranches: "Switch and create branches",
-	groupSync:     "Fetch, pull and push",
+	groupStash:     "Stash",
+	groupHistory:   "Cherry-pick and revert",
+	groupUndo:      "Undo",
+	groupSnapshots: "Restore snapshots",
+	groupStage:     "Stage and unstage",
+	groupCommit:    "Commit",
+	groupBranches:  "Switch and create branches",
+	groupSync:      "Fetch, pull and push",
 }
 
 func allowed(actions settings.MCPActions, group string) bool {
@@ -1069,6 +1070,8 @@ func allowed(actions settings.MCPActions, group string) bool {
 		return actions.History
 	case groupUndo:
 		return actions.Undo
+	case groupSnapshots:
+		return actions.Snapshots
 	default:
 		return false
 	}

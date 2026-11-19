@@ -75,6 +75,11 @@ export class MCPActions {
      */
     "undo": boolean;
 
+    /**
+     * Snapshots: een snapshot van ongecommit werk terugzetten in de werkmap.
+     */
+    "snapshots": boolean;
+
     /** Creates a new MCPActions instance. */
     constructor($$source: Partial<MCPActions> = {}) {
         if (!("stage" in $$source)) {
@@ -97,6 +102,9 @@ export class MCPActions {
         }
         if (!("undo" in $$source)) {
             this["undo"] = false;
+        }
+        if (!("snapshots" in $$source)) {
+            this["snapshots"] = false;
         }
 
         Object.assign(this, $$source);

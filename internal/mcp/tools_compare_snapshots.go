@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -9,11 +10,13 @@ import (
 )
 
 // Twee refs vergelijken (roadmap 28) en de snapshots van ongecommit werk lezen (roadmap 30). Alles
-// hier leest alleen: geen groep en geen bevestiging. Een snapshot terugzetten (SnapshotService.Restore)
-// is bewust geen tool: het schrijft bestanden in de werkmap en past dus bij een actiegroep met
-// bevestiging, en die groep bestaat niet in settings.MCPActions. Dat is een besluit voor de gebruiker.
+// hier leest alleen: geen groep en geen bevestiging. Een snapshot terugzetten (restore_snapshot)
+// schrijft bestanden in de werkmap en is dus een actie: alleen als de gebruiker de groep Snapshots
+// aanzette, en na bevestiging in de app.
 
 const (
+	groupSnapshots = "snapshots"
+
 	// defaultCompareCommits en maxCompareCommits: commits per kant bij compare_refs.
 	defaultCompareCommits = 30
 	maxCompareCommits     = 100
@@ -76,6 +79,18 @@ func (t *Tools) compareSnapshotTools() []tool {
 				ReadOnly:    true,
 			},
 			run: t.getSnapshot,
+		},
+		tool{
+			Tool: Tool{
+				Name: "restore_snapshot",
+				Description: "Put the files of one snapshot from list_snapshots back in the working tree of the open repository, as they were then. " +
+					"It never overwrites work that changed since: if a file differs from the snapshot, from its HEAD then and from the current HEAD, " +
+					"it refuses and names those files. Otherwise it first saves the current state as a new snapshot, so the user can bring it back " +
+					"with Undo. What was staged comes back unstaged. Only snapshots of the open worktree." + confirmNote2,
+				InputSchema: schema(map[string]any{"hash": stringProperty("The hash of the snapshot, from list_snapshots (at least 4 characters)")}, "hash"),
+			},
+			group: groupSnapshots,
+			run:   t.restoreSnapshot,
 		},
 	)
 }
@@ -241,32 +256,13 @@ func (t *Tools) getSnapshot(ctx context.Context, c call) (any, error) {
 		return nil, err
 	}
 
-	hash := strings.ToLower(strings.TrimSpace(in.Hash))
-	if len(hash) < 4 {
-		return nil, toolError("Give at least 4 characters of the hash; see list_snapshots.")
-	}
-
-	list, err := t.services.Snapshots.List(ctx, c.root)
+	snapshot, err := t.findSnapshot(ctx, c.root, in.Hash)
 	if err != nil {
 		return nil, err
 	}
 
-	// Alleen een hash uit de lijst: History.Commit leest elke commit, ook die geen snapshot is.
-	var found []services.Snapshot
-	for _, s := range list {
-		if strings.HasPrefix(s.Hash, hash) {
-			found = append(found, s)
-		}
-	}
-	switch {
-	case len(found) == 0:
-		return nil, toolError("There is no such snapshot; see list_snapshots.")
-	case len(found) > 1:
-		return nil, toolError("That matches more than one snapshot; give more characters of the hash.")
-	}
-
 	// De snapshot is een commit met de HEAD van toen als ouder: zijn bestanden zijn wat hij daarop wijzigt.
-	details, err := t.services.History.Commit(ctx, c.root, found[0].Hash)
+	details, err := t.services.History.Commit(ctx, c.root, snapshot.Hash)
 	if err != nil {
 		return nil, err
 	}
@@ -278,10 +274,79 @@ func (t *Tools) getSnapshot(ctx context.Context, c call) (any, error) {
 		Files     []compareFile `json:"files"`
 		FileCount int           `json:"fileCount"`
 		MoreFiles int           `json:"moreFiles"`
-	}{Snapshot: found[0], Files: make([]compareFile, 0, len(shown)), FileCount: len(details.Files), MoreFiles: len(details.Files) - len(shown)}
+	}{Snapshot: snapshot, Files: make([]compareFile, 0, len(shown)), FileCount: len(details.Files), MoreFiles: len(details.Files) - len(shown)}
 	for _, f := range shown {
 		result.Files = append(result.Files, compareFile{Path: f.Path, OrigPath: f.OrigPath, Change: string(f.Change)})
 	}
 
 	return result, nil
+}
+
+// findSnapshot zoekt een snapshot op een (begin van een) hash. Alleen een hash uit de lijst: een
+// andere commit is geen snapshot, en History.Commit leest elke commit.
+func (t *Tools) findSnapshot(ctx context.Context, root, prefix string) (services.Snapshot, error) {
+	hash := strings.ToLower(strings.TrimSpace(prefix))
+	if len(hash) < 4 {
+		return services.Snapshot{}, toolError("Give at least 4 characters of the hash; see list_snapshots.")
+	}
+
+	list, err := t.services.Snapshots.List(ctx, root)
+	if err != nil {
+		return services.Snapshot{}, err
+	}
+
+	var found []services.Snapshot
+	for _, s := range list {
+		if strings.HasPrefix(s.Hash, hash) {
+			found = append(found, s)
+		}
+	}
+	switch {
+	case len(found) == 0:
+		return services.Snapshot{}, toolError("There is no such snapshot; see list_snapshots.")
+	case len(found) > 1:
+		return services.Snapshot{}, toolError("That matches more than one snapshot; give more characters of the hash.")
+	}
+
+	return found[0], nil
+}
+
+func (t *Tools) restoreSnapshot(ctx context.Context, c call) (any, error) {
+	var in struct {
+		Hash string `json:"hash"`
+	}
+	if err := decode(c.args, &in); err != nil {
+		return nil, err
+	}
+
+	snapshot, err := t.findSnapshot(ctx, c.root, in.Hash)
+	if err != nil {
+		return nil, err
+	}
+	// Een snapshot van een andere worktree zou bestanden van dáár in deze werkmap zetten.
+	if !snapshot.Current {
+		return nil, toolError("That snapshot belongs to another worktree; only snapshots of the open worktree can be restored.")
+	}
+
+	details := []string{
+		fmt.Sprintf("Taken %s", snapshot.Time.Local().Format("2 Jan 2006 15:04")),
+		fmt.Sprintf("%s changed in it", countFiles(snapshot.FileCount)),
+	}
+	details = append(details, listPaths(snapshot.Files)...)
+	details = append(details, "Files that changed since are not overwritten. The current state is saved as a snapshot first, so Undo brings it back.")
+
+	// Terug te halen met Undo, dus geen Danger.
+	request := ConfirmRequest{Title: "Restore snapshot " + shortHash(snapshot.Hash), Details: details}
+
+	return t.act(ctx, c, groupSnapshots, "restore_snapshot", request, func() (any, error) {
+		paths, err := t.services.Snapshots.Restore(ctx, c.root, snapshot.Hash)
+		if err != nil {
+			return nil, err
+		}
+		if len(paths) == 0 {
+			return "Nothing to restore: the working tree already matches the snapshot.", nil
+		}
+
+		return fmt.Sprintf("Restored %s from the snapshot. list_undo shows how to bring the previous state back.", countFiles(len(paths))), nil
+	})
 }

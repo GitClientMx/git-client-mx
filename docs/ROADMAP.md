@@ -644,14 +644,17 @@ hand een te maken.
   [ONTWIKKELEN.md](ONTWIKKELEN.md).
 
 - MCP (19 nov. 2026): de leestools `list_snapshots` (hoogstens 100, met de eerste bestanden) en
-  `get_snapshot` (alle bestanden van één snapshot, alleen een hash uit de lijst). Restore is bewust
-  geen tool: het schrijft in de werkmap en past niet in de bestaande actiegroepen (er is geen groep
-  voor, en een nieuwe groep is een besluit voor de gebruiker). Tests: `compare_snapshots_test.go`.
+  `get_snapshot` (alle bestanden van één snapshot, alleen een hash uit de lijst). Terugzetten kan met
+  `restore_snapshot`, een actie in de eigen groep **Restore snapshots** (`settings.MCPActions.Snapshots`,
+  standaard uit; Instellingen > MCP): na bevestiging in de app, alleen een snapshot van de geopende
+  worktree, en met dezelfde bescherming als Restore in de app (een bestand dat sinds de snapshot
+  veranderde wordt niet overschreven, en de huidige stand wordt eerst als snapshot bewaard). Tests:
+  `compare_snapshots_test.go`.
 
 Nog open: een agent-worktree die niet open is in de app krijgt alleen een snapshot vlak voor hij
 weggehaald wordt, niet elke tien minuten. Restore zet niet terug wat gestaged was. Het interval en
-de bewaartijd staan vast (geen instelling), één snapshot weggooien kan niet, en MCP kan snapshots
-lezen maar niet terugzetten (een actiegroep `snapshots` met bevestiging zou dat kunnen). Wat de assistent in de app doet, dekt zijn eigen herstelpunt, geen snapshot.
+de bewaartijd staan vast (geen instelling), één snapshot weggooien kan niet, en MCP heeft
+geen tool om één snapshot weg te gooien. Wat de assistent in de app doet, dekt zijn eigen herstelpunt, geen snapshot.
 
 ### 31. Windows-dokter
 

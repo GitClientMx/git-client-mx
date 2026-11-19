@@ -78,7 +78,16 @@ describe('SettingsPage', () => {
 
     commit?.querySelector('input')?.click();
 
-    await vi.waitFor(() => expect(backend.saveMcpActions).toHaveBeenCalledWith({ stage: false, commit: true, branches: false, sync: false, stash: false, history: false, undo: false }));
+    await vi.waitFor(() => expect(backend.saveMcpActions).toHaveBeenCalledWith({
+      stage: false,
+      commit: true,
+      branches: false,
+      sync: false,
+      stash: false,
+      history: false,
+      undo: false,
+      snapshots: false,
+    }));
   });
 
   it('kopieert de configuratie en vernieuwt het token pas na bevestiging', async () => {

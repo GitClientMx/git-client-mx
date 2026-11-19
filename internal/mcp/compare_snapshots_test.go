@@ -2,10 +2,13 @@ package mcp
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"git-client-mx/internal/services"
+	"git-client-mx/internal/settings"
 )
 
 func TestCompareRefs(t *testing.T) {
@@ -142,8 +145,49 @@ func TestSnapshotTools(t *testing.T) {
 		t.Errorf("list_snapshots limit 101 = %v, %q", failed, text)
 	}
 
-	// Er is geen tool om terug te zetten.
-	if r.tools.Has("restore_snapshot") {
-		t.Error("restore_snapshot hoort er niet te zijn")
+	// Terugzetten is een actie: uit is uit, en geweigerd is geweigerd.
+	if !r.tools.Has("restore_snapshot") {
+		t.Fatal("restore_snapshot ontbreekt terwijl er een SnapshotService is")
+	}
+	r.git("checkout", "--", "a.txt")
+	if err := os.Remove(filepath.Join(r.dir, "nieuw.txt")); err != nil {
+		t.Fatal(err)
+	}
+	restore := `{"hash":"` + hash[:8] + `"}`
+	if text, failed := r.call("restore_snapshot", restore); !failed || !strings.Contains(text, "turned off") {
+		t.Errorf("restore_snapshot while the group is off: %v, %q", failed, text)
+	}
+	r.app.actions = settings.MCPActions{Snapshots: true}
+	if text, failed := r.call("restore_snapshot", restore); !failed || !strings.Contains(text, "refused") {
+		t.Errorf("restore_snapshot refused: %v, %q", failed, text)
+	}
+	if status := r.git("status", "--porcelain"); status != "" {
+		t.Fatalf("status after a refusal = %q", status)
+	}
+
+	// Alleen een snapshot uit de lijst, en met een hash die er één van is.
+	for args, want := range map[string]string{
+		`{"hash":"` + head + `"}`:       "no such snapshot",
+		`{"hash":"abc"}`:                "at least 4",
+		`{"hash":"` + hash + `","x":1}`: "Invalid arguments",
+	} {
+		if text, failed := r.call("restore_snapshot", args); !failed || !strings.Contains(text, want) {
+			t.Errorf("restore_snapshot(%s) = %v, %q; wil %q", args, failed, text, want)
+		}
+	}
+
+	r.app.approve = true
+	if text := r.ok("restore_snapshot", restore); !strings.Contains(text, "Restored 2 files") {
+		t.Errorf("restore_snapshot = %s", text)
+	}
+	asked := r.app.asked[len(r.app.asked)-1]
+	if asked.Title != "Restore snapshot "+shortHash(hash) || asked.Danger || !strings.Contains(strings.Join(asked.Details, "|"), "a.txt") {
+		t.Errorf("confirmation = %+v", asked)
+	}
+	if status := r.git("status", "--porcelain"); !strings.Contains(status, "a.txt") || !strings.Contains(status, "nieuw.txt") {
+		t.Errorf("status after restore_snapshot = %q", status)
+	}
+	if text := r.ok("restore_snapshot", restore); !strings.Contains(text, "Nothing to restore") {
+		t.Errorf("second restore_snapshot = %s", text)
 	}
 }

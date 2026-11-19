@@ -271,6 +271,8 @@ type MCPActions struct {
 	History bool `json:"history"`
 	// Undo: een actie uit de lijst van Ongedaan maken terugdraaien.
 	Undo bool `json:"undo"`
+	// Snapshots: een snapshot van ongecommit werk terugzetten in de werkmap.
+	Snapshots bool `json:"snapshots"`
 }
 
 // MCP geeft de instellingen van het MCP-endpoint, met de standaardpoort als er nog geen is.
