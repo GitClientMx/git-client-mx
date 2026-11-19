@@ -1,3 +1,10 @@
+# Line endings: git stores text files with LF and converts them on checkout to what
+# the platform expects. Binary files are detected and left alone.
+* text=auto
+
+# Scripts that need one kind of line ending on every platform.
+*.sh text eol=lf
+
 # Altijd LF in de werkkopie, ook met core.autocrlf=true op Windows:
 # - Go: gofmt schrijft LF en ziet CRLF als niet geformatteerd.
 # - Shellscripts: draaien in Linux-containers en in de Linux-build, en struikelen over CRLF.
