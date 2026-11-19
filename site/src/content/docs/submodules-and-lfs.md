@@ -1,6 +1,6 @@
 ---
 title: Submodules and large files (LFS)
-description: How the app shows a repository inside a repository, and files that live in Git LFS, and what to do when something is missing.
+description: How the app shows a repository inside a repository, files that live in Git LFS and their locks, and what to do when something is missing.
 ---
 
 ## The problem
@@ -113,8 +113,43 @@ To fix it, install Git LFS (it comes with Git for Windows; on Linux and macOS us
 manager), then run `git lfs install` and `git lfs pull` in a terminal. Press **Check again** in the
 bar and it goes away. [Repository health](../repository-health/) reports the same thing.
 
+### LFS locks
+
+Big binary files, such as images, models and scenes, can't be merged: when two people change the same
+one, one of them loses their work. A **lock** is a way to say "I'm working on this file, leave it
+alone". The LFS server keeps the locks, and others cannot change a locked file until you unlock
+it. The app shows and manages them for you.
+
+In **Changes**, under **Submodules**, a group **LFS locks** appears. It is there only when the
+repository uses LFS and `git-lfs` is installed. Each lock has the file's path, its owner (**You**
+for your own, otherwise the name of the person) and when it was set (*Locked 12 Nov 2026, 09:15*).
+The group's heading counts them, and an empty list says *No files are locked*.
+
+- **Lock file…** asks for a **Path**, relative to the repository folder (for example
+  `art/logo.psd`), and locks it.
+- **Unlock** on a lock releases it.
+- **Force unlock** is what the button says on a lock that belongs to someone else. It asks first,
+  because that person may be working on the file right now.
+- **Unlock anyway** is the confirmation when your own file has changes that are not committed yet.
+  Once it is unlocked, others can change it while your changes aren't saved in a commit; committing
+  or discarding first is safer.
+- **Refresh** asks the server again.
+
+The app doesn't ask the server on every change, because that goes over the network: git-lfs talks to
+the server each time, which can take a few seconds on Windows, and a server that wants a login shows
+the usual login dialog. It asks when you open Changes in a repository that uses LFS, and again after
+every lock or unlock and when you press **Refresh**. While it waits you see *Asking the LFS server…*.
+
+Not every server can say which locks are yours. Then the list shows each owner's name and every
+button says **Unlock**, without the extra warning for other people's locks. Look at the name before
+you press it.
+
 ## Under the hood
 
+- LFS locks: `git lfs locks --json` lists them, and `git lfs locks --verify --json` tells which are
+  yours. **Lock file…** is `git lfs lock --json -- <path>`. Unlock is `git lfs unlock --json`, with
+  `--force` for **Force unlock** and **Unlock anyway**, and `--id=<id>` for another person's lock.
+  The app lets `git lfs` do the work, with the logins git already has.
 - The list: `.gitmodules` is read with `git config --file .gitmodules`, the recorded commits with
   `git ls-files --stage`, and the state with `git status --porcelain=v2 --ignore-submodules=none`.
 - **Initialize**, **Update** and **Update all**: `git -c protocol.ext.allow=never submodule update
@@ -129,6 +164,16 @@ bar and it goes away. [Repository health](../repository-health/) reports the sam
 - **The buttons are greyed out.** A sync is running, or the address is refused (see above).
 - **I changed a file in the submodule and the parent shows it as changed.** That is how it works:
   commit inside the submodule first, then commit the new commit in the parent to record it.
+
+- **LFS locks shows an error with Try again.** *Git LFS could not read or change the locks. The remote
+  may have no LFS server, or no lock support, or you are not signed in.* Check the remote, sign in
+  (see [Logins and privacy](../logins-and-privacy/)), and press **Try again**. An error is shown
+  as an error, never as an empty list, so *No files are locked* really means that.
+- **An unlock reported an error, but the lock is gone.** git-lfs sometimes reports a failure after
+  the lock was already removed on the server. The app looks again after a failed unlock, so the
+  list shows what is true. **Refresh** if you want to be sure.
+- **The LFS locks group is missing.** The repository doesn't use LFS (no `filter=lfs` rule in
+  `.gitattributes`), or `git-lfs` isn't installed; see above.
 
 ## Related
 

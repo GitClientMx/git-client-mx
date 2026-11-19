@@ -1,6 +1,6 @@
 ---
-title: Sign your commits
-description: Sign commits with an SSH key you already have, see which commits are signed in History, and set up verification.
+title: Sign your commits and tags
+description: Sign commits and release tags with an SSH key you already have, see what is signed in History and Branches, and set up verification.
 ---
 
 ## The problem
@@ -93,6 +93,47 @@ The app leaves GPG alone. It shows "You sign commits with GPG. The app leaves th
 you choose to replace it with SSH below." To switch, tick **Replace GPG signing with this SSH key**;
 without it **Apply** stays disabled.
 
+## Sign a tag
+
+A release is usually marked with a **tag**, and a signed tag tells people that the release really
+comes from you. The same key and the same settings are used.
+
+1. In **History**, right-click the commit you want to tag and choose **Create tag here…**.
+2. Give it a **Name**, for example `v1.2.0`.
+3. Add a **Message** if you want. That makes the tag *annotated*: it keeps who made it and when.
+4. If a signing key is set up, tick **Sign the tag**. With an SSH key the box says **Sign with your
+   SSH key "id_ed25519"**. It is ticked already when you sign your commits.
+5. Press **Create**.
+
+So there are three kinds of tag, depending on what you fill in:
+
+| You give | You get |
+|---|---|
+| A name | A *light* tag: only a label on the commit |
+| A name and a message | An *annotated* tag |
+| A name, a message and the tick | A *signed* tag. The message is required for this one. |
+
+Without a signing key the box doesn't appear. The dialog says *To sign tags, choose a signing key
+under Settings › Credentials › Commit signing.*
+
+Signing tags doesn't depend on **Turn on signing** for commits. Git signs a tag as soon as there is a
+key, and for SSH the key has to be readable. The app deliberately doesn't switch on `tag.gpgsign` in
+your config.
+
+### Where you see a signed tag
+
+Open **Branches** (`Ctrl+3`). A signed tag has a shield next to its name, with the same colours and
+words as a signed commit (see the table above). While the app is still asking git to check it, the
+shield is grey and says *Signed, not checked yet*.
+
+### When signing a tag fails
+
+Some versions of git (2.43, for example) still create an *unsigned* tag when signing fails, and report
+success. The app doesn't trust that. After creating the tag it checks that the signature is there. If
+it isn't, it removes the tag again and shows the same message as a failed commit signing, such as
+*Signing needs the passphrase of your SSH key* (see above). You never end up with an unsigned tag
+you thought was signed.
+
 ## Under the hood
 
 **Apply** writes these keys, with `git config --global` or `--local` depending on **Where**
@@ -116,6 +157,12 @@ History reads the signature from the commit object and asks git to check it with
 `git log --no-walk --format=%G?…`. It only does so for the commits in view, and remembers the
 answer for ten minutes; changing settings in the app clears that.
 
+Tags: **Create tag here…** runs `git tag <name> <commit>`, with `--annotate --message <message>` for an
+annotated tag and `--sign --message <message>` for a signed one. Branches lists the tags with one
+`git for-each-ref refs/tags`, reading the signature part of each, and runs `git verify-tag` only for
+the tags that have a signature. The states, the reasons and the ten-minute memory are the same as
+for commits.
+
 ## When it goes wrong
 
 The messages come from git, translated into the app's words:
@@ -127,6 +174,9 @@ The messages come from git, translated into the app's words:
   missing.
 - **"There is no public key (.pub) next to the signing key."** Git can still sign; the app just
   cannot show which key it is.
+- **You can't tick Sign the tag.** There is no signing key in your settings, or, for an SSH key,
+  the app can't read it. Set one under **Settings**, **Credentials**, **Commit signing**.
+- **Create stays disabled for a signed tag.** A signed tag needs a message as well as a name.
 
 ## Related
 

@@ -33,7 +33,8 @@ For the full picture open **Branches** with `Ctrl+3`. It lists:
   A branch without a remote counterpart says "no upstream". If the remote branch was deleted it says that the
   upstream "is gone".
 - One group per remote, with its **remote branches**.
-- **Tags**, with the commit each one points at.
+- **Tags**, with the commit each one points at. A signed tag has a shield next to its name; see
+  [Sign your commits and tags](../signed-commits/).
 
 **Filter branches and tags** narrows all three groups.
 
