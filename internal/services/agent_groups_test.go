@@ -43,6 +43,8 @@ func (w *worktreeEnv) branchNames() []string {
 }
 
 func TestCreateAgentsMakesOneWorktreePerAttempt(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	paths := w.createAttempts("fix", 3, "  Fix the parser\r\nand add a test  ")
 
@@ -81,6 +83,8 @@ func TestCreateAgentsMakesOneWorktreePerAttempt(t *testing.T) {
 }
 
 func TestCreateAgentsWithOneAttemptIsAnOrdinaryAgent(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	paths := w.createAttempts("solo", 1, "Do one thing well")
 
@@ -94,6 +98,8 @@ func TestCreateAgentsWithOneAttemptIsAnOrdinaryAgent(t *testing.T) {
 }
 
 func TestCreateAgentsIsAllOrNothing(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 	w.create("fix-2")
@@ -128,6 +134,8 @@ func TestCreateAgentsIsAllOrNothing(t *testing.T) {
 }
 
 func TestCreateAgentsValidates(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 
@@ -150,6 +158,8 @@ func TestCreateAgentsValidates(t *testing.T) {
 }
 
 func TestValidTask(t *testing.T) {
+	t.Parallel()
+
 	cases := map[string]string{
 		"":                                      "",
 		"   ":                                   "",
@@ -175,6 +185,8 @@ func TestValidTask(t *testing.T) {
 }
 
 func TestStartTaskPassesTheTaskToClaudeCode(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 	paths := w.createAttempts("fix", 2, "Fix it")
@@ -222,6 +234,8 @@ func TestStartTaskPassesTheTaskToClaudeCode(t *testing.T) {
 }
 
 func TestGroupShowsDiffStatAndIsForgottenWhenItsWorktreesAreGone(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 	paths := w.createAttempts("fix", 2, "Fix it")
@@ -257,6 +271,8 @@ func TestGroupShowsDiffStatAndIsForgottenWhenItsWorktreesAreGone(t *testing.T) {
 }
 
 func TestGroupsAreKeptInTheSettings(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	store := settings.NewStore(filepath.Join(t.TempDir(), "settings.json"))
 	service := NewWorktreeService(w.workspace, w.trash, w.launcher, nil, w.statuses)
@@ -279,6 +295,8 @@ func TestGroupsAreKeptInTheSettings(t *testing.T) {
 }
 
 func TestPickAttemptRemovesTheOtherAttempts(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 	paths := w.createAttempts("fix", 3, "Fix it")
@@ -330,6 +348,8 @@ func TestPickAttemptRemovesTheOtherAttempts(t *testing.T) {
 }
 
 func TestPickAttemptChangesNothingWhileAnotherAgentRuns(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 	paths := w.createAttempts("fix", 2, "Fix it")

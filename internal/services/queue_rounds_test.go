@@ -9,6 +9,8 @@ import (
 // ook als hij opnieuw begint omdat de basis verschoof of na Retry. Best-of-N vergelijkt daarmee
 // hoeveel rondes een poging nodig had.
 func TestMergeQueueCountsTestRounds(t *testing.T) {
+	t.Parallel()
+
 	q := newQueueEnv(t, nil)
 	ctx := context.Background()
 	one := q.create("one")

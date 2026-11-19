@@ -60,6 +60,8 @@ func newUpdateEnv(t *testing.T, version string) *updateEnv {
 }
 
 func TestUpdateStatusAndAutomatic(t *testing.T) {
+	t.Parallel()
+
 	env := newUpdateEnv(t, "0.1.0")
 	ctx := context.Background()
 
@@ -77,6 +79,8 @@ func TestUpdateStatusAndAutomatic(t *testing.T) {
 }
 
 func TestUpdateCheckAndInstall(t *testing.T) {
+	t.Parallel()
+
 	env := newUpdateEnv(t, "0.1.0")
 	ctx := context.Background()
 
@@ -100,6 +104,8 @@ func TestUpdateCheckAndInstall(t *testing.T) {
 }
 
 func TestUpdateInstallRefusesWrongChecksum(t *testing.T) {
+	t.Parallel()
+
 	env := newUpdateEnv(t, "0.1.0")
 	ctx := context.Background()
 
@@ -115,6 +121,8 @@ func TestUpdateInstallRefusesWrongChecksum(t *testing.T) {
 }
 
 func TestUpdateCheckWhenUpToDateOrUnsupported(t *testing.T) {
+	t.Parallel()
+
 	for _, version := range []string{"0.2.0", "0.3.0", "dev"} {
 		env := newUpdateEnv(t, version)
 

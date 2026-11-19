@@ -54,6 +54,8 @@ func countingRunner(count *atomic.Int32) CommandRunner {
 }
 
 func TestDossierCollectsRequestsStatusAndQueueResults(t *testing.T) {
+	t.Parallel()
+
 	var runs atomic.Int32
 	q, dossiers := newDossierEnv(t, countingRunner(&runs), nil)
 	ctx := context.Background()
@@ -135,6 +137,8 @@ func TestDossierCollectsRequestsStatusAndQueueResults(t *testing.T) {
 }
 
 func TestQueueLandsTheTestedMergeWithItsMessage(t *testing.T) {
+	t.Parallel()
+
 	var runs atomic.Int32
 	writer := &fakeWriter{message: "Merge branch 'agent/one': rate limiting for the login\n\nThe user asked for it."}
 	q, dossiers := newDossierEnv(t, countingRunner(&runs), writer)
@@ -196,6 +200,8 @@ func TestQueueLandsTheTestedMergeWithItsMessage(t *testing.T) {
 }
 
 func TestQueueAsksClaudeOnlyForACleanMerge(t *testing.T) {
+	t.Parallel()
+
 	writer := &fakeWriter{message: "Merge it"}
 	q, _ := newDossierEnv(t, nil, writer)
 	ctx := context.Background()
@@ -213,6 +219,8 @@ func TestQueueAsksClaudeOnlyForACleanMerge(t *testing.T) {
 }
 
 func TestQueueFallsBackToTheTemplate(t *testing.T) {
+	t.Parallel()
+
 	writer := &fakeWriter{err: &Error{Code: "assistant_no_key"}}
 	q, _ := newDossierEnv(t, nil, writer)
 	ctx := context.Background()
@@ -235,6 +243,8 @@ func TestQueueFallsBackToTheTemplate(t *testing.T) {
 }
 
 func TestMergeWithMessage(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 	one := w.create("one")
@@ -257,6 +267,8 @@ func TestMergeWithMessage(t *testing.T) {
 }
 
 func TestMergeMessageTemplate(t *testing.T) {
+	t.Parallel()
+
 	at := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
 	dossier := MergeDossier{
 		Branch: "agent/login",
@@ -292,6 +304,8 @@ func TestMergeMessageTemplate(t *testing.T) {
 }
 
 func TestParseIntents(t *testing.T) {
+	t.Parallel()
+
 	note := "Request: Fix the login\nApproach: Check the token\nfirst, then the session\n\nRequest: Second\nquestion\n\nApproach: Later"
 	want := []intent{
 		{request: "Fix the login", approach: "Check the token\nfirst, then the session"},

@@ -14,11 +14,78 @@ import (
 	"time"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/rebaseedit"
 	"git-client-mx/internal/settings"
 	"git-client-mx/internal/trash"
 )
 
+// testGitConfig is de globale git-config van de tests: een identiteit om mee te committen, en
+// niet ondertekenen. Zonder maintenance.auto start git na elke commit, merge en rebase nog een
+// proces (maintenance run --auto) dat in een repository van een paar commits niets doet; op
+// Windows kost dat merkbaar tijd.
+const testGitConfig = "[user]\n\tname = Test\n\temail = test@example.invalid\n[commit]\n\tgpgsign = false\n[maintenance]\n\tauto = false\n"
+
+// TestMain laat deze testbinary ook de editor van een interactieve rebase zijn: zo start git hem
+// in de tests, net als de app in het echt (zie useHelper).
+//
+// Verder geeft TestMain alle tests één git-omgeving, voor het hele proces: testGitConfig als
+// globale config, geen systeemconfig, en geen repository zoeken boven de tijdelijke map. Per test
+// kan dat niet: t.Setenv sluit t.Parallel uit, en zonder parallel duurt dit pakket op Windows
+// bijna tien minuten, omdat elk git-proces daar veel duurder is dan op Linux. Een test die de
+// globale config verandert, krijgt een eigen kopie (ownGlobalConfig) en loopt niet parallel.
+func TestMain(m *testing.M) {
+	if rebaseedit.HelperMode(os.Args[1:]) {
+		os.Exit(rebaseedit.Run(os.Args[1:], os.Stderr))
+	}
+
+	os.Exit(runTests(m))
+}
+
+// runTests zet de git-omgeving van TestMain klaar en draait de tests. Daarna moet de gedeelde
+// globale config nog hetzelfde zijn: schreef een test erin, dan hangen andere tests af van wat er
+// tegelijk liep.
+func runTests(m *testing.M) int {
+	dir, err := os.MkdirTemp("", "services-gitconfig")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+
+		return 1
+	}
+	defer os.RemoveAll(dir)
+
+	global := filepath.Join(dir, "gitconfig")
+	if err := os.WriteFile(global, []byte(testGitConfig), 0o600); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+
+		return 1
+	}
+	// GIT_CEILING_DIRECTORIES: elke test werkt in zijn eigen map onder os.TempDir (t.TempDir), en
+	// een repository daarboven hoort er niet bij.
+	for name, value := range map[string]string{
+		"GIT_CONFIG_GLOBAL":       global,
+		"GIT_CONFIG_NOSYSTEM":     "1",
+		"GIT_CEILING_DIRECTORIES": os.TempDir(),
+	} {
+		if err := os.Setenv(name, value); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+
+			return 1
+		}
+	}
+
+	code := m.Run()
+
+	if got, err := os.ReadFile(global); err != nil || string(got) != testGitConfig {
+		fmt.Fprintf(os.Stderr, "een test veranderde de gedeelde globale git-config; gebruik ownGlobalConfig (%v):\n%s\n", err, got)
+		code = 1
+	}
+
+	return code
+}
+
 func TestToError(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		in   error
 		code string
@@ -54,6 +121,8 @@ func TestToError(t *testing.T) {
 }
 
 func TestValidPath(t *testing.T) {
+	t.Parallel()
+
 	for _, ok := range []string{"a.txt", "map/b.txt", "één/twee.txt", "[ab].txt"} {
 		if err := validPath(ok); err != nil {
 			t.Errorf("validPath(%q) = %v", ok, err)
@@ -74,6 +143,8 @@ func TestValidPath(t *testing.T) {
 }
 
 func TestOpenRejectsRelativePath(t *testing.T) {
+	t.Parallel()
+
 	env := newEnv(t)
 
 	for _, path := range []string{"", ".", filepath.Join("a", "b")} {
@@ -83,6 +154,8 @@ func TestOpenRejectsRelativePath(t *testing.T) {
 }
 
 func TestOpenOutsideRepository(t *testing.T) {
+	t.Parallel()
+
 	env := newEnv(t)
 
 	_, err := env.repos.Open(context.Background(), env.dir)
@@ -93,6 +166,8 @@ func TestOpenOutsideRepository(t *testing.T) {
 }
 
 func TestOpenRegistersRemembersAndWatches(t *testing.T) {
+	t.Parallel()
+
 	env := newEnv(t)
 	env.git("init", "--quiet", "--initial-branch=main")
 	sub := filepath.Join(env.dir, "src")
@@ -131,6 +206,8 @@ func TestOpenRegistersRemembersAndWatches(t *testing.T) {
 }
 
 func TestServicesRequireAnOpenRepository(t *testing.T) {
+	t.Parallel()
+
 	env := newEnv(t)
 	ctx := context.Background()
 
@@ -142,6 +219,8 @@ func TestServicesRequireAnOpenRepository(t *testing.T) {
 }
 
 func TestRecentReportsMissingDirectories(t *testing.T) {
+	t.Parallel()
+
 	env := newEnv(t)
 	gone := filepath.Join(env.dir, "weg")
 	env.recent.list = []settings.Recent{{Path: env.dir, Name: "hier"}, {Path: gone, Name: "weg"}}
@@ -163,6 +242,8 @@ func TestRecentReportsMissingDirectories(t *testing.T) {
 }
 
 func TestStageUnstageAndStatus(t *testing.T) {
+	t.Parallel()
+
 	env := openRepo(t)
 	ctx := context.Background()
 	env.commit("oud.txt", "inhoud\n")
@@ -192,6 +273,8 @@ func TestStageUnstageAndStatus(t *testing.T) {
 }
 
 func TestStageRejectsPathsOutsideRoot(t *testing.T) {
+	t.Parallel()
+
 	env := openRepo(t)
 
 	assertCode(t, env.changes.Stage(context.Background(), env.root, []string{"../buiten.txt"}), CodeInvalidArgument)
@@ -199,6 +282,8 @@ func TestStageRejectsPathsOutsideRoot(t *testing.T) {
 }
 
 func TestDiscardMovesToTrashAndRestores(t *testing.T) {
+	t.Parallel()
+
 	env := openRepo(t)
 	ctx := context.Background()
 	env.commit("gewijzigd.txt", "origineel\n")
@@ -225,6 +310,8 @@ func TestDiscardMovesToTrashAndRestores(t *testing.T) {
 }
 
 func TestDiscardChangesNothingWhenTrashFails(t *testing.T) {
+	t.Parallel()
+
 	env := openRepo(t)
 	env.commit("a.txt", "origineel\n")
 	env.write("a.txt", "bewaren\n")
@@ -237,6 +324,8 @@ func TestDiscardChangesNothingWhenTrashFails(t *testing.T) {
 }
 
 func TestDiscardOnlyUnstagedChanges(t *testing.T) {
+	t.Parallel()
+
 	env := openRepo(t)
 	env.commit("a.txt", "a\n")
 	env.write("a.txt", "gestaged\n")
@@ -251,6 +340,8 @@ func TestDiscardOnlyUnstagedChanges(t *testing.T) {
 }
 
 func TestDiff(t *testing.T) {
+	t.Parallel()
+
 	env := openRepo(t)
 	ctx := context.Background()
 	env.commit("a.txt", "een\n")
@@ -288,6 +379,8 @@ func TestDiff(t *testing.T) {
 }
 
 func TestCommit(t *testing.T) {
+	t.Parallel()
+
 	env := openRepo(t)
 	ctx := context.Background()
 	env.write("a.txt", "a\n")
@@ -321,6 +414,8 @@ func TestCommit(t *testing.T) {
 }
 
 func TestDiffIgnoringWhitespace(t *testing.T) {
+	t.Parallel()
+
 	env := openRepo(t)
 	ctx := context.Background()
 	env.commit("a.txt", "if x {\n\treturn\n}\n")
@@ -353,6 +448,8 @@ type env struct {
 	undo       *UndoService
 }
 
+// newEnv maakt een env in een lege map. De git-omgeving (identiteit, geen systeemconfig) zette
+// TestMain al klaar.
 func newEnv(t *testing.T) *env {
 	t.Helper()
 
@@ -361,14 +458,6 @@ func newEnv(t *testing.T) *env {
 	}
 
 	dir := t.TempDir()
-	global := filepath.Join(t.TempDir(), "gitconfig")
-	if err := os.WriteFile(global, []byte("[user]\n\tname = Test\n\temail = test@example.invalid\n[commit]\n\tgpgsign = false\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("GIT_CONFIG_GLOBAL", global)
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(dir))
-
 	e := &env{t: t, dir: dir, recent: &fakeRecent{}, watcher: &fakeWatcher{}, trash: &fakeTrash{}}
 	workspace := NewWorkspace(git.NewRunner())
 	e.workspace = workspace
@@ -397,6 +486,18 @@ func openRepo(t *testing.T) *env {
 	e.root = repo.Root
 
 	return e
+}
+
+// ownGlobalConfig geeft de test een eigen globale git-config om in te schrijven, met eerst
+// testGitConfig erin. Dat gaat met t.Setenv, dus zo'n test loopt niet parallel (zie TestMain).
+func (e *env) ownGlobalConfig() {
+	e.t.Helper()
+
+	global := filepath.Join(e.t.TempDir(), "gitconfig")
+	if err := os.WriteFile(global, []byte(testGitConfig), 0o600); err != nil {
+		e.t.Fatal(err)
+	}
+	e.t.Setenv("GIT_CONFIG_GLOBAL", global)
 }
 
 func (e *env) git(args ...string) {

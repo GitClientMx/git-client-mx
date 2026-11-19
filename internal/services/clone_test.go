@@ -75,6 +75,8 @@ func assertEntries(t *testing.T, dir string, want []string) {
 }
 
 func TestCloneFromABareRepository(t *testing.T) {
+	t.Parallel()
+
 	c := newCloneEnv(t)
 	ctx := context.Background()
 
@@ -123,6 +125,8 @@ func TestCloneFromABareRepository(t *testing.T) {
 }
 
 func TestCloneRefusesAnExistingFolderThatIsNotEmpty(t *testing.T) {
+	t.Parallel()
+
 	c := newCloneEnv(t)
 	ctx := context.Background()
 
@@ -150,6 +154,8 @@ func TestCloneRefusesAnExistingFolderThatIsNotEmpty(t *testing.T) {
 }
 
 func TestFailedCloneLeavesNothingBehind(t *testing.T) {
+	t.Parallel()
+
 	c := newCloneEnv(t)
 	ctx := context.Background()
 	missing := filepath.Join(filepath.Dir(c.bare), "weg.git")
@@ -180,6 +186,8 @@ func (n *cancelNotifier) Emit(string, any) {
 }
 
 func TestCancelledCloneLeavesNothingBehind(t *testing.T) {
+	t.Parallel()
+
 	c := newCloneEnv(t)
 
 	for _, existing := range []bool{false, true} {
@@ -207,6 +215,8 @@ func TestCancelledCloneLeavesNothingBehind(t *testing.T) {
 }
 
 func TestCloneRejectsInvalidInput(t *testing.T) {
+	t.Parallel()
+
 	c := newCloneEnv(t)
 	ctx := context.Background()
 
@@ -237,6 +247,7 @@ func TestCloneRejectsInvalidInput(t *testing.T) {
 
 func TestInitWithBranch(t *testing.T) {
 	c := newCloneEnv(t)
+	c.ownGlobalConfig()
 	ctx := context.Background()
 	runner := git.NewRunner()
 
@@ -272,6 +283,8 @@ func TestInitWithBranch(t *testing.T) {
 }
 
 func TestInitInAnExistingFolder(t *testing.T) {
+	t.Parallel()
+
 	c := newCloneEnv(t)
 	ctx := context.Background()
 
@@ -303,6 +316,8 @@ func TestInitInAnExistingFolder(t *testing.T) {
 }
 
 func TestCloneOneAtATimePerFolder(t *testing.T) {
+	t.Parallel()
+
 	clones := NewCloneService(nil, nil)
 	dest := filepath.Join(t.TempDir(), "kloon")
 
@@ -320,6 +335,8 @@ func TestCloneOneAtATimePerFolder(t *testing.T) {
 }
 
 func TestToErrorRecognisesRemoteProblems(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		stderr string
 		code   string

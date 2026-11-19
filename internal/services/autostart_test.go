@@ -17,6 +17,8 @@ func (f *fakeRun) Set(c string) error             { f.command, f.set = c, true; 
 func (f *fakeRun) Remove() error                  { f.command, f.set = "", false; return f.err }
 
 func TestAutostartStandaardUit(t *testing.T) {
+	t.Parallel()
+
 	service := NewAutostartService(&fakeRun{}, `"a.exe" --minimized`)
 
 	status, err := service.Status(context.Background())
@@ -26,6 +28,8 @@ func TestAutostartStandaardUit(t *testing.T) {
 }
 
 func TestAutostartAanEnUit(t *testing.T) {
+	t.Parallel()
+
 	run := &fakeRun{}
 	service := NewAutostartService(run, `"a.exe" --minimized`)
 	ctx := context.Background()
@@ -49,6 +53,8 @@ func TestAutostartAanEnUit(t *testing.T) {
 }
 
 func TestAutostartNietBeschikbaar(t *testing.T) {
+	t.Parallel()
+
 	for name, service := range map[string]*AutostartService{
 		"geen opdracht": NewAutostartService(&fakeRun{}, ""),
 		"geen register": NewAutostartService(nil, "x"),
@@ -66,6 +72,8 @@ func TestAutostartNietBeschikbaar(t *testing.T) {
 }
 
 func TestAutostartRefresh(t *testing.T) {
+	t.Parallel()
+
 	want := `"new\a.exe" --minimized`
 
 	uit := &fakeRun{}

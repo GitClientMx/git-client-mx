@@ -6,6 +6,8 @@ import (
 )
 
 func TestCherryPickAndRevert(t *testing.T) {
+	t.Parallel()
+
 	e := openRepo(t)
 	ctx := context.Background()
 	e.commit("a.txt", "een\n")
@@ -45,6 +47,8 @@ func TestCherryPickAndRevert(t *testing.T) {
 }
 
 func TestResetHardCanBeUndoneWithTheLocalChanges(t *testing.T) {
+	t.Parallel()
+
 	e := openRepo(t)
 	ctx := context.Background()
 	e.commit("a.txt", "een\n")
@@ -73,6 +77,8 @@ func TestResetHardCanBeUndoneWithTheLocalChanges(t *testing.T) {
 }
 
 func TestResetSoftAndMixed(t *testing.T) {
+	t.Parallel()
+
 	e := openRepo(t)
 	ctx := context.Background()
 	e.commit("a.txt", "een\n")
@@ -112,6 +118,8 @@ func TestResetSoftAndMixed(t *testing.T) {
 }
 
 func TestCreateTagAndCheckoutCommit(t *testing.T) {
+	t.Parallel()
+
 	e := openRepo(t)
 	ctx := context.Background()
 	e.commit("a.txt", "een\n")

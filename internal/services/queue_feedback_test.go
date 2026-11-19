@@ -11,6 +11,8 @@ import (
 )
 
 func TestFeedbackPromptForAFailedTest(t *testing.T) {
+	t.Parallel()
+
 	var output strings.Builder
 	for i := 1; i <= 150; i++ {
 		fmt.Fprintf(&output, "\x1b[32mline %d\x1b[0m\r\n", i)
@@ -54,6 +56,8 @@ func TestFeedbackPromptForAFailedTest(t *testing.T) {
 }
 
 func TestFeedbackPromptKeepsTheOutputSmall(t *testing.T) {
+	t.Parallel()
+
 	// Lange regels: de grens van 8 KB gaat voor die van 100 regels, en knipt bij een regel.
 	line := strings.Repeat("é", 200) // 400 bytes
 	var output strings.Builder
@@ -84,6 +88,8 @@ func TestFeedbackPromptKeepsTheOutputSmall(t *testing.T) {
 }
 
 func TestFeedbackPromptForConflictsAndFindings(t *testing.T) {
+	t.Parallel()
+
 	conflict := QueueItem{Branch: "agent/two", State: QueueConflict, Conflicts: []string{"a.txt", "docs/b.md"}}
 	prompt := feedbackPrompt(conflict, "main", "")
 	if !strings.Contains(prompt, "Your branch conflicts with main in these files:\n- a.txt\n- docs/b.md\n") ||
@@ -115,6 +121,8 @@ func TestFeedbackPromptForConflictsAndFindings(t *testing.T) {
 }
 
 func TestFeedbackPromptForSmells(t *testing.T) {
+	t.Parallel()
+
 	smells := []QueueSmell{
 		{Kind: SmellSkippedTest, Pattern: "it.skip", File: "src/app.spec.ts", Line: 12, Text: "it.skip('works', () => {"},
 		{Kind: SmellRemovedTest, File: "internal/sync_test.go"},
@@ -154,6 +162,8 @@ func TestFeedbackPromptForSmells(t *testing.T) {
 }
 
 func TestNoFeedbackWithoutSomethingToFix(t *testing.T) {
+	t.Parallel()
+
 	info := &QueueReview{Summary: "Fine", Findings: []QueueFinding{{Severity: "info", Message: "ok"}}}
 	for name, item := range map[string]QueueItem{
 		"wacht":           {State: QueueWaiting},
@@ -176,6 +186,8 @@ func TestNoFeedbackWithoutSomethingToFix(t *testing.T) {
 }
 
 func TestCleanTerminalText(t *testing.T) {
+	t.Parallel()
+
 	for in, want := range map[string]string{
 		"\x1b[1;31mred\x1b[0m":                      "red",
 		"\x1b]0;title\x07text":                      "text",
@@ -196,6 +208,8 @@ func TestCleanTerminalText(t *testing.T) {
 }
 
 func TestMergeQueueFeedbackForTheAgent(t *testing.T) {
+	t.Parallel()
+
 	q := newQueueEnv(t, nil)
 	ctx := context.Background()
 	one, two, three := q.create("one"), q.create("two"), q.create("three")
@@ -291,12 +305,13 @@ func claudeAtItsPrompt(input []byte) []byte {
 }
 
 func TestSendFeedbackToClaudeInTheApp(t *testing.T) {
+	t.Parallel()
+
 	q := newQueueEnv(t, nil)
+	q.terminals.echoTimeout = 300 * time.Millisecond
 	ctx := context.Background()
 	one := q.create("one")
 	q.commitIn(one, "c.txt", "c\n")
-	echoTimeout = 300 * time.Millisecond
-	t.Cleanup(func() { echoTimeout = 3 * time.Second })
 
 	if err := q.queue.SetTestCommand(ctx, q.root, "exit 3"); err != nil {
 		t.Fatal(err)
@@ -379,6 +394,8 @@ func TestSendFeedbackToClaudeInTheApp(t *testing.T) {
 }
 
 func TestTerminalFollowsBracketedPaste(t *testing.T) {
+	t.Parallel()
+
 	var term terminal
 	for _, step := range []struct {
 		chunk string
@@ -411,6 +428,8 @@ func TestTerminalFollowsBracketedPaste(t *testing.T) {
 }
 
 func TestPasteTextCannotEndThePaste(t *testing.T) {
+	t.Parallel()
+
 	got := pasteText("one\ntwo\r\nthree\rfour\x1b[201~five\x07\tsix\u009b")
 	if want := "one\rtwo\rthree\rfour[201~five\tsix"; got != want {
 		t.Errorf("pasteText = %q, wil %q", got, want)

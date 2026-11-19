@@ -215,6 +215,9 @@ type WorktreeService struct {
 	statuses  *AgentStatuses
 	// boundaries zijn de grenzen voor agents; nil zonder (zie NewBoundaryService).
 	boundaries *BoundaryService
+	// trials is de map met de tijdelijke worktrees van de merge-wachtrij (defaultTrialRoot); List
+	// laat ze weg.
+	trials string
 
 	mu sync.Mutex
 	// conflicts onthoudt MergeConflicts per paar commits: die uitkomst verandert nooit, en
@@ -243,6 +246,7 @@ func NewWorktreeService(workspace *Workspace, trash func(paths []string) error, 
 		launch:    launch,
 		terminals: terminals,
 		statuses:  statuses,
+		trials:    defaultTrialRoot(),
 		conflicts: map[[2]string][]string{},
 		changed:   map[[2]string][]string{},
 		stats:     map[[2]string]DiffStat{},
@@ -280,7 +284,7 @@ func (s *WorktreeService) List(ctx context.Context, root string) (WorktreeList, 
 
 	for i, wt := range worktrees {
 		// Een proef-merge van de merge-wachtrij is geen werkmap van de gebruiker of een agent.
-		if wt.Bare || isTrial(wt.Path) {
+		if wt.Bare || isTrial(wt.Path, s.trials) {
 			continue
 		}
 		s.releaseStaleLock(ctx, root, &wt)

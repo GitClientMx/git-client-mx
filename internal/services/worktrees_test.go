@@ -25,6 +25,8 @@ type worktreeEnv struct {
 	trashed  []string
 	launcher *fakeLauncher
 	consoles *fakeConsoles
+	// terminals is de TerminalService van service.
+	terminals *TerminalService
 }
 
 func newWorktreeEnv(t *testing.T) *worktreeEnv {
@@ -36,8 +38,8 @@ func newWorktreeEnv(t *testing.T) *worktreeEnv {
 	launcher := &fakeLauncher{running: map[int]chan struct{}{}}
 	w := &worktreeEnv{env: e, notifier: &fakeNotifier{}, launcher: launcher, consoles: &fakeConsoles{launcher: launcher}}
 	w.statuses = NewAgentStatuses(w.notifier)
-	terminals := NewTerminalService(w.consoles.start, w.notifier)
-	w.service = NewWorktreeService(e.workspace, w.trash, w.launcher, terminals, w.statuses)
+	w.terminals = NewTerminalService(w.consoles.start, w.notifier)
+	w.service = NewWorktreeService(e.workspace, w.trash, w.launcher, w.terminals, w.statuses)
 
 	return w
 }
@@ -182,6 +184,8 @@ func findWorktree(t *testing.T, list WorktreeList, name string) WorktreeInfo {
 }
 
 func TestCreateMakesAnAgentWorktree(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	path := w.create("one")
 
@@ -206,6 +210,8 @@ func TestCreateMakesAnAgentWorktree(t *testing.T) {
 }
 
 func TestListExcludesTheAgentFolderOfClaudeCode(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 
@@ -228,6 +234,8 @@ func TestListExcludesTheAgentFolderOfClaudeCode(t *testing.T) {
 }
 
 func TestCreateValidatesNameAndBase(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 
@@ -251,6 +259,8 @@ func TestCreateValidatesNameAndBase(t *testing.T) {
 }
 
 func TestListComparesWorktreesWithTheBase(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	one := w.create("one")
 
@@ -298,6 +308,8 @@ func TestListComparesWorktreesWithTheBase(t *testing.T) {
 }
 
 func TestOverlapsOnlyCountFilesBothAgentsChanged(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	one := w.create("one")
 
@@ -319,6 +331,8 @@ func TestOverlapsOnlyCountFilesBothAgentsChanged(t *testing.T) {
 }
 
 func TestWorktreeFilesAndDiff(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 	one := w.create("one")
@@ -342,6 +356,8 @@ func TestWorktreeFilesAndDiff(t *testing.T) {
 }
 
 func TestWorktreeServiceRefusesUnknownPaths(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 
@@ -370,6 +386,8 @@ func TestWorktreeServiceRefusesUnknownPaths(t *testing.T) {
 }
 
 func TestRemoveWorktree(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 	one := w.create("one")
@@ -417,6 +435,8 @@ func TestRemoveWorktree(t *testing.T) {
 }
 
 func TestRemoveWorktreeWithIgnoredFilesGoesToTheTrash(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 	one := w.create("one")
@@ -444,6 +464,8 @@ func TestRemoveWorktreeWithIgnoredFilesGoesToTheTrash(t *testing.T) {
 }
 
 func TestRemoveCleanWorktreeKeepsAnUnmergedBranch(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 	one := w.create("one")
@@ -461,6 +483,8 @@ func TestRemoveCleanWorktreeKeepsAnUnmergedBranch(t *testing.T) {
 }
 
 func TestPruneWorktree(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 	one := w.create("one")
@@ -481,6 +505,8 @@ func TestPruneWorktree(t *testing.T) {
 }
 
 func TestStartAgent(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 	one := w.create("one")
@@ -506,6 +532,8 @@ func TestStartAgent(t *testing.T) {
 }
 
 func TestStartAgentLocksTheWorktreeWhileClaudeRuns(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 	one := w.create("one")
@@ -535,7 +563,9 @@ func TestStartAgentLocksTheWorktreeWhileClaudeRuns(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 
-	// Een event bij de lock en een bij het weghalen, zodat de cockpit ververst.
+	// Een event bij de lock en een bij het weghalen, zodat de cockpit ververst. Het tweede komt
+	// net na de unlock (unlockWhenDone): wacht erop, anders hangt het af van hoe druk de machine is.
+	w.notifier.waitForMore(1, 10*time.Second)
 	w.notifier.mu.Lock()
 	events := slices.Clone(w.notifier.events)
 	w.notifier.mu.Unlock()
@@ -549,6 +579,8 @@ func TestStartAgentLocksTheWorktreeWhileClaudeRuns(t *testing.T) {
 }
 
 func TestOpenInClaudeDesktop(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 	one, two := w.create("one"), w.create("two")
@@ -585,6 +617,8 @@ func TestOpenInClaudeDesktop(t *testing.T) {
 }
 
 func TestListReleasesTheLockOfAClaudeThatStopped(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	gone, alive, own := w.create("gone"), w.create("alive"), w.create("own")
 
@@ -622,6 +656,8 @@ func TestListReleasesTheLockOfAClaudeThatStopped(t *testing.T) {
 }
 
 func TestListShowsTheStatusOfAnAgent(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	one := w.create("one")
 
@@ -637,6 +673,8 @@ func TestListShowsTheStatusOfAnAgent(t *testing.T) {
 }
 
 func TestAgentReporter(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 	one := w.create("one")
@@ -673,6 +711,8 @@ func TestAgentReporter(t *testing.T) {
 }
 
 func TestPathHelpers(t *testing.T) {
+	t.Parallel()
+
 	base := filepath.Join(t.TempDir(), "repo")
 
 	cases := []struct {
@@ -696,6 +736,8 @@ func TestPathHelpers(t *testing.T) {
 }
 
 func TestValidAgentStatus(t *testing.T) {
+	t.Parallel()
+
 	long := strings.Repeat("é", MaxAgentMessage+1)
 	cases := []struct {
 		state   AgentState
@@ -717,6 +759,8 @@ func TestValidAgentStatus(t *testing.T) {
 }
 
 func TestInsideRealPathRejectsEscapingFolder(t *testing.T) {
+	t.Parallel()
+
 	root := t.TempDir()
 	outside := t.TempDir()
 

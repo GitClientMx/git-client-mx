@@ -196,6 +196,8 @@ func (w *worktreeEnv) waitUnlocked(path string) {
 }
 
 func TestStartAgentInApp(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 	one := w.create("one")
@@ -285,6 +287,8 @@ func TestStartAgentInApp(t *testing.T) {
 }
 
 func TestCloseStopsClaudeInTheApp(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 	one := w.create("one")
@@ -310,6 +314,8 @@ func TestCloseStopsClaudeInTheApp(t *testing.T) {
 }
 
 func TestStartAgentInAppWithoutClaude(t *testing.T) {
+	t.Parallel()
+
 	w := newWorktreeEnv(t)
 	ctx := context.Background()
 	one := w.create("one")
@@ -333,6 +339,8 @@ func TestStartAgentInAppWithoutClaude(t *testing.T) {
 }
 
 func TestTerminalsUnknownID(t *testing.T) {
+	t.Parallel()
+
 	terminals := NewTerminalService(nil, &fakeNotifier{})
 
 	assertCode(t, terminals.Write("terminal-9", "x"), CodeNotFound)
@@ -346,6 +354,8 @@ func TestTerminalsUnknownID(t *testing.T) {
 }
 
 func TestTerminalBacklogKeepsTheEnd(t *testing.T) {
+	t.Parallel()
+
 	var term terminal
 	chunk := make([]byte, maxBacklog/2)
 	for i := range 5 {
