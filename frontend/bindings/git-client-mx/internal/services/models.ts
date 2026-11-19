@@ -162,6 +162,21 @@ export class Blame {
     "lines": BlameLine[];
     "commits": BlameCommit[];
 
+    /**
+     * IgnoreRevsFile betekent dat de repository .git-blame-ignore-revs heeft (alleen BlameWith).
+     */
+    "ignoreRevsFile": boolean;
+
+    /**
+     * IgnoredRevs betekent dat Blame de commits uit dat bestand oversloeg.
+     */
+    "ignoredRevs": boolean;
+
+    /**
+     * IgnoreRevsProblem zegt waarom het bestand niet te gebruiken was; leeg als dat wel kon.
+     */
+    "ignoreRevsProblem": string;
+
     /** Creates a new Blame instance. */
     constructor($$source: Partial<Blame> = {}) {
         if (!("path" in $$source)) {
@@ -175,6 +190,15 @@ export class Blame {
         }
         if (!("commits" in $$source)) {
             this["commits"] = [];
+        }
+        if (!("ignoreRevsFile" in $$source)) {
+            this["ignoreRevsFile"] = false;
+        }
+        if (!("ignoredRevs" in $$source)) {
+            this["ignoredRevs"] = false;
+        }
+        if (!("ignoreRevsProblem" in $$source)) {
+            this["ignoreRevsProblem"] = "";
         }
 
         Object.assign(this, $$source);
@@ -212,6 +236,12 @@ export class BlameCommit {
      */
     "intent": string;
 
+    /**
+     * Previous is de ouder met de versie van vóór deze commit, voor "Blame before this change";
+     * leeg als de commit het bestand toevoegde of de eerste commit is.
+     */
+    "previous": string;
+
     /** Creates a new BlameCommit instance. */
     constructor($$source: Partial<BlameCommit> = {}) {
         if (!("hash" in $$source)) {
@@ -231,6 +261,9 @@ export class BlameCommit {
         }
         if (!("intent" in $$source)) {
             this["intent"] = "";
+        }
+        if (!("previous" in $$source)) {
+            this["previous"] = "";
         }
 
         Object.assign(this, $$source);
@@ -258,6 +291,23 @@ export class BlameLine {
     "line": number;
     "text": string;
 
+    /**
+     * OrigLine is het regelnummer in Commit: waar de regel stond toen die commit hem schreef.
+     */
+    "origLine": number;
+
+    /**
+     * OrigPath is het pad in Commit, als dat een ander is dan Path van de blame: na een
+     * hernoeming, of met -C bij een regel uit een ander bestand. Leeg betekent Path.
+     */
+    "origPath"?: string;
+
+    /**
+     * PreviousPath is het pad in de ouder van Commit (BlameCommit.Previous), als dat een ander is
+     * dan Path. Leeg betekent Path.
+     */
+    "previousPath"?: string;
+
     /** Creates a new BlameLine instance. */
     constructor($$source: Partial<BlameLine> = {}) {
         if (!("commit" in $$source)) {
@@ -269,6 +319,9 @@ export class BlameLine {
         if (!("text" in $$source)) {
             this["text"] = "";
         }
+        if (!("origLine" in $$source)) {
+            this["origLine"] = 0;
+        }
 
         Object.assign(this, $$source);
     }
@@ -279,6 +332,63 @@ export class BlameLine {
     static createFrom($$source: any = {}): BlameLine {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new BlameLine($$parsedSource as Partial<BlameLine>);
+    }
+}
+
+/**
+ * BlameMoves zegt of Blame regels volgt die verplaatst of gekopieerd zijn.
+ */
+export enum BlameMoves {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De keuzes voor BlameMoves.
+     */
+    BlameMovesOff = "off",
+
+    /**
+     * BlameMovesFile volgt regels die binnen het bestand verplaatst of gekopieerd zijn (-M).
+     */
+    BlameMovesFile = "file",
+
+    /**
+     * BlameMovesFiles volgt ook regels uit andere bestanden die in dezelfde commit veranderden (-C).
+     */
+    BlameMovesFiles = "files",
+};
+
+/**
+ * BlameOptions zijn de keuzes in de toolbar van Blame.
+ */
+export class BlameOptions {
+    /**
+     * IgnoreRevs slaat de commits uit .git-blame-ignore-revs over, als de repository dat bestand
+     * heeft. Uit slaat Blame niets over, ook niet wat blame.ignoreRevsFile in de config noemt.
+     */
+    "ignoreRevs": boolean;
+    "moves": BlameMoves;
+
+    /** Creates a new BlameOptions instance. */
+    constructor($$source: Partial<BlameOptions> = {}) {
+        if (!("ignoreRevs" in $$source)) {
+            this["ignoreRevs"] = false;
+        }
+        if (!("moves" in $$source)) {
+            this["moves"] = BlameMoves.$zero;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new BlameOptions instance from a string or object.
+     */
+    static createFrom($$source: any = {}): BlameOptions {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new BlameOptions($$parsedSource as Partial<BlameOptions>);
     }
 }
 
@@ -1684,6 +1794,183 @@ export class ImagePair {
 }
 
 /**
+ * LineCommit is een commit die de regels veranderde.
+ */
+export class LineCommit {
+    "hash": string;
+    "authorName": string;
+    "authorEmail": string;
+    "authorTime": Date;
+    "subject": string;
+
+    /**
+     * Intent is de vraag waarop een agent deze commit schreef (record_intent); leeg als er geen is.
+     */
+    "intent": string;
+
+    /**
+     * Diff is alleen het stuk van de diff van deze commit over de regels. Na een hernoeming
+     * verschillen OldPath en NewPath.
+     */
+    "diff": FileDiff;
+
+    /** Creates a new LineCommit instance. */
+    constructor($$source: Partial<LineCommit> = {}) {
+        if (!("hash" in $$source)) {
+            this["hash"] = "";
+        }
+        if (!("authorName" in $$source)) {
+            this["authorName"] = "";
+        }
+        if (!("authorEmail" in $$source)) {
+            this["authorEmail"] = "";
+        }
+        if (!("authorTime" in $$source)) {
+            this["authorTime"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("subject" in $$source)) {
+            this["subject"] = "";
+        }
+        if (!("intent" in $$source)) {
+            this["intent"] = "";
+        }
+        if (!("diff" in $$source)) {
+            this["diff"] = (new FileDiff());
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new LineCommit instance from a string or object.
+     */
+    static createFrom($$source: any = {}): LineCommit {
+        const $$createField3_0 = $Create.DateFromTime;
+        const $$createField6_0 = $$createType27;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("authorTime" in $$parsedSource) {
+            $$parsedSource["authorTime"] = $$createField3_0($$parsedSource["authorTime"]);
+        }
+        if ("diff" in $$parsedSource) {
+            $$parsedSource["diff"] = $$createField6_0($$parsedSource["diff"]);
+        }
+        return new LineCommit($$parsedSource as Partial<LineCommit>);
+    }
+}
+
+/**
+ * LineHistory zijn de commits die een stel regels veranderden, de nieuwste eerst.
+ */
+export class LineHistory {
+    /**
+     * Start en End zijn de gevolgde regels in de commit waar de geschiedenis begint: bij de
+     * werkmap omgerekend naar HEAD. 0 bij een functie.
+     */
+    "start": number;
+    "end": number;
+    "commits": LineCommit[];
+
+    /**
+     * More betekent dat er oudere commits zijn dan de MaxLineCommits die er staan.
+     */
+    "more": boolean;
+
+    /**
+     * Uncommitted betekent dat de regels alleen in de werkmap staan: ze hebben nog geen
+     * geschiedenis.
+     */
+    "uncommitted": boolean;
+
+    /** Creates a new LineHistory instance. */
+    constructor($$source: Partial<LineHistory> = {}) {
+        if (!("start" in $$source)) {
+            this["start"] = 0;
+        }
+        if (!("end" in $$source)) {
+            this["end"] = 0;
+        }
+        if (!("commits" in $$source)) {
+            this["commits"] = [];
+        }
+        if (!("more" in $$source)) {
+            this["more"] = false;
+        }
+        if (!("uncommitted" in $$source)) {
+            this["uncommitted"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new LineHistory instance from a string or object.
+     */
+    static createFrom($$source: any = {}): LineHistory {
+        const $$createField2_0 = $$createType29;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("commits" in $$parsedSource) {
+            $$parsedSource["commits"] = $$createField2_0($$parsedSource["commits"]);
+        }
+        return new LineHistory($$parsedSource as Partial<LineHistory>);
+    }
+}
+
+/**
+ * LineHistoryQuery zegt van welke regels de geschiedenis gevraagd wordt: een bereik, of een
+ * functie.
+ */
+export class LineHistoryQuery {
+    "path": string;
+
+    /**
+     * Rev is de commit (hash) of een refnaam waar de regelnummers op slaan en de geschiedenis
+     * begint. Leeg is de werkmap: de regels worden omgerekend naar HEAD, en daar begint het.
+     */
+    "rev": string;
+
+    /**
+     * Start en End zijn de regels, vanaf 1 en inclusief; niet gebruikt met Function.
+     */
+    "start": number;
+    "end": number;
+
+    /**
+     * Function is letterlijke tekst uit de kopregel van een functie: haar naam, of de hele regel.
+     * Git volgt dan de functie die bij de eerste kopregel met die tekst begint (`-L :<functie>:`).
+     */
+    "function": string;
+
+    /** Creates a new LineHistoryQuery instance. */
+    constructor($$source: Partial<LineHistoryQuery> = {}) {
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("rev" in $$source)) {
+            this["rev"] = "";
+        }
+        if (!("start" in $$source)) {
+            this["start"] = 0;
+        }
+        if (!("end" in $$source)) {
+            this["end"] = 0;
+        }
+        if (!("function" in $$source)) {
+            this["function"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new LineHistoryQuery instance from a string or object.
+     */
+    static createFrom($$source: any = {}): LineHistoryQuery {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new LineHistoryQuery($$parsedSource as Partial<LineHistoryQuery>);
+    }
+}
+
+/**
  * LineKind is het soort regel in een hunk.
  */
 export enum LineKind {
@@ -1739,7 +2026,7 @@ export class LineSelection {
      * Creates a new LineSelection instance from a string or object.
      */
     static createFrom($$source: any = {}): LineSelection {
-        const $$createField2_0 = $$createType27;
+        const $$createField2_0 = $$createType30;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lines" in $$parsedSource) {
             $$parsedSource["lines"] = $$createField2_0($$parsedSource["lines"]);
@@ -1802,7 +2089,7 @@ export class LogEntry {
         const $$createField1_0 = $$createType8;
         const $$createField4_0 = $Create.DateFromTime;
         const $$createField6_0 = $$createType10;
-        const $$createField7_0 = $$createType28;
+        const $$createField7_0 = $$createType31;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("parents" in $$parsedSource) {
             $$parsedSource["parents"] = $$createField1_0($$parsedSource["parents"]);
@@ -1852,7 +2139,7 @@ export class LogPage {
      * Creates a new LogPage instance from a string or object.
      */
     static createFrom($$source: any = {}): LogPage {
-        const $$createField0_0 = $$createType30;
+        const $$createField0_0 = $$createType33;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("entries" in $$parsedSource) {
             $$parsedSource["entries"] = $$createField0_0($$parsedSource["entries"]);
@@ -2011,7 +2298,7 @@ export class Logins {
      */
     static createFrom($$source: any = {}): Logins {
         const $$createField0_0 = $$createType8;
-        const $$createField3_0 = $$createType32;
+        const $$createField3_0 = $$createType35;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("helpers" in $$parsedSource) {
             $$parsedSource["helpers"] = $$createField0_0($$parsedSource["helpers"]);
@@ -2145,10 +2432,10 @@ export class MergeDossier {
      * Creates a new MergeDossier instance from a string or object.
      */
     static createFrom($$source: any = {}): MergeDossier {
-        const $$createField6_0 = $$createType34;
-        const $$createField8_0 = $$createType36;
+        const $$createField6_0 = $$createType37;
+        const $$createField8_0 = $$createType39;
         const $$createField12_0 = $$createType17;
-        const $$createField13_0 = $$createType38;
+        const $$createField13_0 = $$createType41;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("commits" in $$parsedSource) {
             $$parsedSource["commits"] = $$createField6_0($$parsedSource["commits"]);
@@ -2200,7 +2487,7 @@ export class MergeQueueList {
      * Creates a new MergeQueueList instance from a string or object.
      */
     static createFrom($$source: any = {}): MergeQueueList {
-        const $$createField2_0 = $$createType39;
+        const $$createField2_0 = $$createType42;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("items" in $$parsedSource) {
             $$parsedSource["items"] = $$createField2_0($$parsedSource["items"]);
@@ -2576,9 +2863,9 @@ export class QueueItem {
      */
     static createFrom($$source: any = {}): QueueItem {
         const $$createField8_0 = $$createType8;
-        const $$createField9_0 = $$createType41;
-        const $$createField10_0 = $$createType43;
-        const $$createField11_0 = $$createType45;
+        const $$createField9_0 = $$createType44;
+        const $$createField10_0 = $$createType46;
+        const $$createField11_0 = $$createType48;
         const $$createField13_0 = $Create.DateFromTime;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("conflicts" in $$parsedSource) {
@@ -2623,7 +2910,7 @@ export class QueueReview {
      * Creates a new QueueReview instance from a string or object.
      */
     static createFrom($$source: any = {}): QueueReview {
-        const $$createField1_0 = $$createType47;
+        const $$createField1_0 = $$createType50;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("findings" in $$parsedSource) {
             $$parsedSource["findings"] = $$createField1_0($$parsedSource["findings"]);
@@ -2916,7 +3203,7 @@ export class RebasePlan {
      * Creates a new RebasePlan instance from a string or object.
      */
     static createFrom($$source: any = {}): RebasePlan {
-        const $$createField4_0 = $$createType49;
+        const $$createField4_0 = $$createType52;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("commits" in $$parsedSource) {
             $$parsedSource["commits"] = $$createField4_0($$parsedSource["commits"]);
@@ -2972,7 +3259,7 @@ export class RebaseRequest {
      * Creates a new RebaseRequest instance from a string or object.
      */
     static createFrom($$source: any = {}): RebaseRequest {
-        const $$createField2_0 = $$createType51;
+        const $$createField2_0 = $$createType54;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("steps" in $$parsedSource) {
             $$parsedSource["steps"] = $$createField2_0($$parsedSource["steps"]);
@@ -3146,7 +3433,7 @@ export class Reflog {
      * Creates a new Reflog instance from a string or object.
      */
     static createFrom($$source: any = {}): Reflog {
-        const $$createField0_0 = $$createType53;
+        const $$createField0_0 = $$createType56;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("entries" in $$parsedSource) {
             $$parsedSource["entries"] = $$createField0_0($$parsedSource["entries"]);
@@ -3262,7 +3549,7 @@ export class Repository {
      * Creates a new Repository instance from a string or object.
      */
     static createFrom($$source: any = {}): Repository {
-        const $$createField2_0 = $$createType54;
+        const $$createField2_0 = $$createType57;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField2_0($$parsedSource["head"]);
@@ -3314,7 +3601,7 @@ export class SSHKeys {
      * Creates a new SSHKeys instance from a string or object.
      */
     static createFrom($$source: any = {}): SSHKeys {
-        const $$createField1_0 = $$createType56;
+        const $$createField1_0 = $$createType59;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("keys" in $$parsedSource) {
             $$parsedSource["keys"] = $$createField1_0($$parsedSource["keys"]);
@@ -3527,9 +3814,9 @@ export class Status {
      * Creates a new Status instance from a string or object.
      */
     static createFrom($$source: any = {}): Status {
-        const $$createField0_0 = $$createType54;
-        const $$createField4_0 = $$createType58;
-        const $$createField5_0 = $$createType59;
+        const $$createField0_0 = $$createType57;
+        const $$createField4_0 = $$createType61;
+        const $$createField5_0 = $$createType62;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField0_0($$parsedSource["head"]);
@@ -4177,12 +4464,12 @@ export class WorktreeInfo {
     static createFrom($$source: any = {}): WorktreeInfo {
         const $$createField14_0 = $Create.DateFromTime;
         const $$createField16_0 = $Create.DateFromTime;
-        const $$createField19_0 = $$createType61;
+        const $$createField19_0 = $$createType64;
         const $$createField20_0 = $$createType8;
-        const $$createField21_0 = $$createType63;
-        const $$createField22_0 = $$createType63;
+        const $$createField21_0 = $$createType66;
+        const $$createField22_0 = $$createType66;
         const $$createField23_0 = $$createType17;
-        const $$createField24_0 = $$createType65;
+        const $$createField24_0 = $$createType68;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastActivity" in $$parsedSource) {
             $$parsedSource["lastActivity"] = $$createField14_0($$parsedSource["lastActivity"]);
@@ -4251,8 +4538,8 @@ export class WorktreeList {
      * Creates a new WorktreeList instance from a string or object.
      */
     static createFrom($$source: any = {}): WorktreeList {
-        const $$createField2_0 = $$createType67;
-        const $$createField3_0 = $$createType69;
+        const $$createField2_0 = $$createType70;
+        const $$createField3_0 = $$createType72;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("worktrees" in $$parsedSource) {
             $$parsedSource["worktrees"] = $$createField2_0($$parsedSource["worktrees"]);
@@ -4367,46 +4654,49 @@ const $$createType23 = $Create.Array($$createType22);
 const $$createType24 = DiffLine.createFrom;
 const $$createType25 = $Create.Array($$createType24);
 const $$createType26 = Identity.createFrom;
-const $$createType27 = $Create.Array($Create.Any);
-const $$createType28 = GraphRow.createFrom;
-const $$createType29 = LogEntry.createFrom;
-const $$createType30 = $Create.Array($$createType29);
-const $$createType31 = Login.createFrom;
-const $$createType32 = $Create.Array($$createType31);
-const $$createType33 = DossierCommit.createFrom;
-const $$createType34 = $Create.Array($$createType33);
-const $$createType35 = DossierRequest.createFrom;
-const $$createType36 = $Create.Array($$createType35);
-const $$createType37 = QueueItem.createFrom;
-const $$createType38 = $Create.Nullable($$createType37);
-const $$createType39 = $Create.Array($$createType37);
-const $$createType40 = QueueTest.createFrom;
+const $$createType27 = FileDiff.createFrom;
+const $$createType28 = LineCommit.createFrom;
+const $$createType29 = $Create.Array($$createType28);
+const $$createType30 = $Create.Array($Create.Any);
+const $$createType31 = GraphRow.createFrom;
+const $$createType32 = LogEntry.createFrom;
+const $$createType33 = $Create.Array($$createType32);
+const $$createType34 = Login.createFrom;
+const $$createType35 = $Create.Array($$createType34);
+const $$createType36 = DossierCommit.createFrom;
+const $$createType37 = $Create.Array($$createType36);
+const $$createType38 = DossierRequest.createFrom;
+const $$createType39 = $Create.Array($$createType38);
+const $$createType40 = QueueItem.createFrom;
 const $$createType41 = $Create.Nullable($$createType40);
-const $$createType42 = QueueReview.createFrom;
-const $$createType43 = $Create.Nullable($$createType42);
-const $$createType44 = QueueSmell.createFrom;
-const $$createType45 = $Create.Array($$createType44);
-const $$createType46 = QueueFinding.createFrom;
-const $$createType47 = $Create.Array($$createType46);
-const $$createType48 = RebaseCommit.createFrom;
-const $$createType49 = $Create.Array($$createType48);
-const $$createType50 = RebaseStep.createFrom;
-const $$createType51 = $Create.Array($$createType50);
-const $$createType52 = ReflogEntry.createFrom;
-const $$createType53 = $Create.Array($$createType52);
-const $$createType54 = Head.createFrom;
-const $$createType55 = sshkeys$0.Key.createFrom;
+const $$createType42 = $Create.Array($$createType40);
+const $$createType43 = QueueTest.createFrom;
+const $$createType44 = $Create.Nullable($$createType43);
+const $$createType45 = QueueReview.createFrom;
+const $$createType46 = $Create.Nullable($$createType45);
+const $$createType47 = QueueSmell.createFrom;
+const $$createType48 = $Create.Array($$createType47);
+const $$createType49 = QueueFinding.createFrom;
+const $$createType50 = $Create.Array($$createType49);
+const $$createType51 = RebaseCommit.createFrom;
+const $$createType52 = $Create.Array($$createType51);
+const $$createType53 = RebaseStep.createFrom;
+const $$createType54 = $Create.Array($$createType53);
+const $$createType55 = ReflogEntry.createFrom;
 const $$createType56 = $Create.Array($$createType55);
-const $$createType57 = FileStatus.createFrom;
-const $$createType58 = $Create.Array($$createType57);
-const $$createType59 = OperationState.createFrom;
-const $$createType60 = DiffStat.createFrom;
-const $$createType61 = $Create.Nullable($$createType60);
-const $$createType62 = WorktreeOverlap.createFrom;
-const $$createType63 = $Create.Array($$createType62);
-const $$createType64 = BoundaryFile.createFrom;
-const $$createType65 = $Create.Array($$createType64);
-const $$createType66 = WorktreeInfo.createFrom;
-const $$createType67 = $Create.Array($$createType66);
-const $$createType68 = WorktreeGroup.createFrom;
-const $$createType69 = $Create.Array($$createType68);
+const $$createType57 = Head.createFrom;
+const $$createType58 = sshkeys$0.Key.createFrom;
+const $$createType59 = $Create.Array($$createType58);
+const $$createType60 = FileStatus.createFrom;
+const $$createType61 = $Create.Array($$createType60);
+const $$createType62 = OperationState.createFrom;
+const $$createType63 = DiffStat.createFrom;
+const $$createType64 = $Create.Nullable($$createType63);
+const $$createType65 = WorktreeOverlap.createFrom;
+const $$createType66 = $Create.Array($$createType65);
+const $$createType67 = BoundaryFile.createFrom;
+const $$createType68 = $Create.Array($$createType67);
+const $$createType69 = WorktreeInfo.createFrom;
+const $$createType70 = $Create.Array($$createType69);
+const $$createType71 = WorktreeGroup.createFrom;
+const $$createType72 = $Create.Array($$createType71);

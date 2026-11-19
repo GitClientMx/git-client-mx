@@ -26,6 +26,18 @@ export function Blame(root: string, path: string, rev: string): $CancellableProm
 }
 
 /**
+ * BlameWith is Blame met de keuzes uit de toolbar: commits uit .git-blame-ignore-revs overslaan,
+ * en verplaatste of gekopieerde regels volgen. Is dat bestand niet te gebruiken (geen gewoon
+ * bestand, geen volledige hashes, of git weigert het), dan komt de blame zonder, met de reden in
+ * IgnoreRevsProblem.
+ */
+export function BlameWith(root: string, path: string, rev: string, options: $models.BlameOptions): $CancellablePromise<$models.Blame> {
+    return $Call.ByID(1156503220, root, path, rev, options).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * Commit geeft een commit met volledig bericht en de bestanden die hij wijzigt.
  */
 export function Commit(root: string, hash: string): $CancellablePromise<$models.CommitDetails> {
@@ -64,6 +76,20 @@ export function Commits(root: string, query: $models.HistoryQuery, offset: numbe
 }
 
 /**
+ * LineHistory geeft de commits die precies deze regels veranderden (`git log -L`), met per commit
+ * alleen dat stuk van de diff; hoogstens MaxLineCommits. Git volgt de regels over hernoemingen
+ * heen. Dat kan traag zijn: breek het af door de aanroep te annuleren.
+ * 
+ * Fouten: invalid_argument bij een verkeerd bereik, pad of revisie; git_failed met de melding van
+ * git als de functie niet te vinden is, het bestand korter is, of het pad niet in de commit staat.
+ */
+export function LineHistory(root: string, query: $models.LineHistoryQuery): $CancellablePromise<$models.LineHistory> {
+    return $Call.ByID(345994209, root, query).then(($result: any) => {
+        return $$createType5($result);
+    });
+}
+
+/**
  * Log geeft limit commits vanaf offset. Pagina's na elkaar opvragen (offset 0, dan waar de vorige
  * ophield) is snel; een andere offset rekent de graph vanaf het begin opnieuw uit.
  */
@@ -80,7 +106,7 @@ export function Log(root: string, query: $models.HistoryQuery, offset: number, l
  */
 export function Reflog(root: string): $CancellablePromise<$models.Reflog> {
     return $Call.ByID(2414097840, root).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType6($result);
     });
 }
 
@@ -90,4 +116,5 @@ const $$createType1 = $models.CommitDetails.createFrom;
 const $$createType2 = $models.FileDiff.createFrom;
 const $$createType3 = $models.ImagePair.createFrom;
 const $$createType4 = $models.LogPage.createFrom;
-const $$createType5 = $models.Reflog.createFrom;
+const $$createType5 = $models.LineHistory.createFrom;
+const $$createType6 = $models.Reflog.createFrom;
