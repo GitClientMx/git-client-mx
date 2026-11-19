@@ -49,6 +49,10 @@
     font-size: var(--font-size-sm);
   }
 
+  &--free {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
   &--empty {
     display: block;
     color: var(--color-text-muted);

@@ -154,6 +154,15 @@
             <button
               type="button"
               class="button button--small"
+              title="Send the large files of the current branch to the LFS server of its remote (git lfs push)"
+              [disabled]="lfsLocks.busy()"
+              (click)="lfsLocks.push()"
+            >
+              Push LFS files
+            </button>
+            <button
+              type="button"
+              class="button button--small"
               title="Lock a file, so that others cannot change it until you unlock it"
               [disabled]="lfsLocks.busy()"
               (click)="lockFile()"

@@ -57,6 +57,8 @@ export type ErrorCode =
   | 'lfs_missing'
   | 'lfs_locks_failed'
   | 'lfs_unlock_uncommitted'
+  | 'lfs_unlock_refused'
+  | 'lfs_push_failed'
   | 'worktree_locked'
   | 'worktree_dirty'
   | 'worktree_exists'
@@ -148,6 +150,8 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'lfs_missing',
   'lfs_locks_failed',
   'lfs_unlock_uncommitted',
+  'lfs_unlock_refused',
+  'lfs_push_failed',
   'worktree_locked',
   'worktree_dirty',
   'worktree_exists',

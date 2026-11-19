@@ -16,7 +16,6 @@ import { HunkAction, LineToggle } from '../../shared/diff/diff-viewer';
 import { DiffSources, lineHistoryActions } from '../../shared/diff/line-history';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
-import { prompt } from '../../shared/ui/prompt-dialog';
 import { Splitter } from '../../shared/ui/splitter';
 import { CommitPanel } from './commit-panel';
 import { ConflictPanel } from './conflict-panel';
@@ -26,6 +25,7 @@ import { stashChanges } from '../stash/stash-dialog';
 import { PluralPipe } from '../../shared/ui/plural-pipe';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { LfsLockList } from '../submodules/lfs-lock-list';
+import { lockFileWithPrompt } from '../submodules/lfs-lock-dialog';
 import { LfsNotice } from '../submodules/lfs-notice';
 import { SubmoduleList } from '../submodules/submodule-list';
 
@@ -78,11 +78,7 @@ export class ChangesPage {
   protected readonly view = signal<FileView>(read(VIEW_KEY) === 'tree' ? 'tree' : 'list');
 
   /** De repository gebruikt Git LFS en git-lfs is er: dan zijn er locks, en toont de pagina ze. */
-  protected readonly lfsLocksAvailable = computed(() => {
-    const lfs = this.submodules.lfs();
-
-    return lfs !== null && lfs.used && lfs.installed;
-  });
+  protected readonly lfsLocksAvailable = this.submodules.lfsAvailable;
 
   protected readonly hasChanges = computed(() => (this.store.status()?.files.length ?? 0) > 0);
   protected readonly errorMessage = errorText(this.store.error);
@@ -234,16 +230,7 @@ export class ChangesPage {
   /** Vraagt om een bestand en legt er een slot op. */
   protected async lockFile(): Promise<void> {
 
-    const answer = await prompt(this.dialog, {
-      title: 'Lock a file',
-      label: 'Path',
-      confirm: 'Lock',
-      hint: 'A file in this repository, relative to its folder, such as art/logo.psd. Others cannot change it until you unlock it.',
-    });
-
-    if (answer !== null) {
-      await this.lfsLocks.lock(answer.value);
-    }
+    await lockFileWithPrompt(this.dialog, this.lfsLocks);
   }
 
   /** Bergt de lokale wijzigingen op, na een vraag om een omschrijving. */

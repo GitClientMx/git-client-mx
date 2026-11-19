@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { SyncStore } from '../../core/state/sync-store';
+import { AppError } from '../../core/wails/app-error';
 import { Submodule, SubmoduleState, SyncOperation } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { hash, submodule } from '../../testing/fake-submodules';
@@ -119,6 +120,30 @@ describe('SubmoduleList', () => {
 
     expect(button(row(root, 'sub/lib'), 'Initialize')?.disabled).toBe(true);
     expect(row(root, 'sub/lib').textContent).toContain('Not fetched: the address has a transport helper (ext::).');
+  });
+
+  it('meldt een adres in .gitmodules dat afwijkt van de config, en zet het over met Sync address', async () => {
+    const root = await render([
+      submodule({ path: 'lib/a', gitmodulesUrl: 'https://example.com/moved.git' }),
+      submodule({ path: 'lib/b' }),
+    ]);
+
+    expect(row(root, 'lib/a').textContent).toContain('.gitmodules has a different address (https://example.com/moved.git)');
+    expect(button(row(root, 'lib/b'), 'Sync address')).toBeUndefined();
+
+    button(row(root, 'lib/a'), 'Sync address')?.click();
+
+    await vi.waitFor(() => expect(backend.syncSubmodules).toHaveBeenCalledWith(REPOSITORY.root, ['lib/a']));
+  });
+
+  it('toont waarom sync mislukte', async () => {
+    backend.syncSubmodules.mockRejectedValueOnce(new AppError('unsafe_url', 'sub/lib: the address has a transport helper (ext::)'));
+
+    const root = await render([submodule({ gitmodulesUrl: 'ext::sh -c x' })]);
+
+    button(row(root, 'sub/lib'), 'Sync address')?.click();
+
+    await vi.waitFor(() => expect(root.querySelector('.note--danger')?.textContent).toContain('ext::'));
   });
 
   it('wijst op geneste submodules', async () => {

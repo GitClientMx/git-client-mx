@@ -193,3 +193,14 @@ func TestLFSLockArguments(t *testing.T) {
 		t.Errorf("sloten = %v", held)
 	}
 }
+
+func TestLFSPushRefusesOptionLikeArguments(t *testing.T) {
+	t.Parallel()
+
+	r := NewRunner()
+	for _, args := range [][2]string{{"-x", "main"}, {"origin", "-x"}, {"", "main"}, {"origin", ""}} {
+		if err := r.LFSPush(context.Background(), t.TempDir(), args[0], args[1]); !errors.Is(err, ErrInvalidRevision) {
+			t.Errorf("LFSPush(%q, %q) = %v; wil ErrInvalidRevision", args[0], args[1], err)
+		}
+	}
+}

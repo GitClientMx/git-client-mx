@@ -1,6 +1,7 @@
 package services
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"path/filepath"
@@ -35,8 +36,11 @@ type Submodule struct {
 	// Root is het volledige pad van de submodule, om hem als eigen repository te openen.
 	Root string `json:"root"`
 	// URL is het adres zonder wachtwoord of token.
-	URL    string `json:"url"`
-	Branch string `json:"branch"`
+	URL string `json:"url"`
+	// GitmodulesURL is het adres in .gitmodules als dat afwijkt van URL (dat uit de config): sync
+	// zet het over. Zonder wachtwoord of token; leeg als er geen verschil is.
+	GitmodulesURL string `json:"gitmodulesUrl"`
+	Branch        string `json:"branch"`
 	// Recorded is de commit die de repository vastlegt (in de index); Current die er staat.
 	Recorded string         `json:"recorded"`
 	Current  string         `json:"current"`
@@ -76,17 +80,18 @@ func (s *SubmoduleService) List(ctx context.Context, root string) ([]Submodule, 
 	list := make([]Submodule, 0, len(modules))
 	for _, m := range modules {
 		module := Submodule{
-			Name:      m.Name,
-			Path:      m.Path,
-			Root:      filepath.Join(root, filepath.FromSlash(m.Path)),
-			URL:       git.StripCredentials(m.URL),
-			Branch:    m.Branch,
-			Recorded:  m.Recorded,
-			Current:   m.Current,
-			State:     SubmoduleState(m.State),
-			Modified:  m.Modified,
-			Untracked: m.Untracked,
-			Nested:    m.Nested,
+			Name:          m.Name,
+			Path:          m.Path,
+			Root:          filepath.Join(root, filepath.FromSlash(m.Path)),
+			URL:           git.StripCredentials(m.URL),
+			GitmodulesURL: git.StripCredentials(m.GitmodulesURL),
+			Branch:        m.Branch,
+			Recorded:      m.Recorded,
+			Current:       m.Current,
+			State:         SubmoduleState(m.State),
+			Modified:      m.Modified,
+			Untracked:     m.Untracked,
+			Nested:        m.Nested,
 		}
 		if err := git.CheckSubmoduleURL(m.URL); err != nil {
 			module.UnsafeURL = unsafeReason(err)
@@ -140,6 +145,46 @@ func (s *SubmoduleService) Update(ctx context.Context, root string, paths []stri
 	}
 
 	return toError(s.workspace.git.UpdateSubmodules(ctx, root, paths, s.progress(root)))
+}
+
+// Sync zet het adres van de submodules op paths (allemaal als paths leeg is) uit .gitmodules in de
+// config en in de remote van de submodule (`git submodule sync`), voor als iemand het adres in
+// .gitmodules wijzigde. Het gaat niet over het netwerk en haalt niets op: daarna werkt Update met
+// het nieuwe adres. Dat adres gaat door dezelfde controle als bij Update: met ext:: of een ander
+// gevaarlijk protocol is de fout unsafe_url en draait git niet.
+func (s *SubmoduleService) Sync(ctx context.Context, root string, paths []string) error {
+	for _, p := range paths {
+		if err := validPath(p); err != nil {
+			return err
+		}
+	}
+	release, err := s.workspace.acquire(root)
+	if err != nil {
+		return err
+	}
+	defer release()
+
+	modules, err := s.workspace.git.Submodules(ctx, root)
+	if err != nil {
+		return toError(err)
+	}
+
+	for _, p := range paths {
+		if !slices.ContainsFunc(modules, func(m git.Submodule) bool { return m.Path == p }) {
+			return &Error{Code: CodeNotFound, Detail: p + " is not a submodule"}
+		}
+	}
+	for _, m := range modules {
+		if len(paths) > 0 && !slices.Contains(paths, m.Path) {
+			continue
+		}
+		// Sync neemt het adres uit .gitmodules over, ook als dat gevaarlijk is.
+		if err := git.CheckSubmoduleURL(cmp.Or(m.GitmodulesURL, m.URL)); err != nil {
+			return &Error{Code: CodeUnsafeURL, Detail: m.Path + ": " + unsafeReason(err)}
+		}
+	}
+
+	return toError(s.workspace.git.SyncSubmodules(ctx, root, paths))
 }
 
 func (s *SubmoduleService) progress(root string) func(git.Progress) {

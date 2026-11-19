@@ -2675,6 +2675,45 @@ export class LFSLockInfo {
 }
 
 /**
+ * LFSLockable zijn de lockable LFS-bestanden die alleen-lezen staan.
+ */
+export class LFSLockable {
+    /**
+     * Files zijn paden in de repository, met /, op pad.
+     */
+    "files": string[];
+
+    /**
+     * Truncated: er zijn meer LFS-bestanden dan de app bekijkt; de lijst is dan niet volledig.
+     */
+    "truncated": boolean;
+
+    /** Creates a new LFSLockable instance. */
+    constructor($$source: Partial<LFSLockable> = {}) {
+        if (!("files" in $$source)) {
+            this["files"] = [];
+        }
+        if (!("truncated" in $$source)) {
+            this["truncated"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new LFSLockable instance from a string or object.
+     */
+    static createFrom($$source: any = {}): LFSLockable {
+        const $$createField0_0 = $$createType4;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("files" in $$parsedSource) {
+            $$parsedSource["files"] = $$createField0_0($$parsedSource["files"]);
+        }
+        return new LFSLockable($$parsedSource as Partial<LFSLockable>);
+    }
+}
+
+/**
  * LFSLocks zijn de sloten op de LFS-server van de remote.
  */
 export class LFSLocks {
@@ -6246,6 +6285,12 @@ export class Submodule {
      * URL is het adres zonder wachtwoord of token.
      */
     "url": string;
+
+    /**
+     * GitmodulesURL is het adres in .gitmodules als dat afwijkt van URL (dat uit de config): sync
+     * zet het over. Zonder wachtwoord of token; leeg als er geen verschil is.
+     */
+    "gitmodulesUrl": string;
     "branch": string;
 
     /**
@@ -6284,6 +6329,9 @@ export class Submodule {
         }
         if (!("url" in $$source)) {
             this["url"] = "";
+        }
+        if (!("gitmodulesUrl" in $$source)) {
+            this["gitmodulesUrl"] = "";
         }
         if (!("branch" in $$source)) {
             this["branch"] = "";

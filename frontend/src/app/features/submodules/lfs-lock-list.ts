@@ -14,7 +14,11 @@ import { confirm } from '../../shared/ui/confirm-dialog';
  * kan alleen met een bevestiging (**Force unlock**): die ander kan er op dat moment aan werken.
  *
  * Of een slot van de gebruiker is, weet alleen de server; zegt die het niet, dan staat er alleen de naam
- * van de eigenaar en beslist de server bij het ontgrendelen.
+ * van de eigenaar en beslist de server bij het ontgrendelen. Weigert de server, dan vraagt de lijst met
+ * de naam van het slot of het toch moet (force): het kan van een ander zijn.
+ *
+ * Daaronder staan de lockable bestanden die alleen-lezen staan en nergens vastliggen, met **Lock**: dat
+ * zijn de bestanden die git-lfs alleen-lezen zette tot je ze vastlegt.
  */
 @Component({
   selector: 'app-lfs-lock-list',
@@ -55,6 +59,12 @@ export class LfsLockList {
       : 'Release the lock, so that others can change this file again';
   }
 
+  /** Legt een slot op een lockable bestand dat alleen-lezen staat. */
+  protected lockFile(file: string): void {
+
+    void this.store.lock(file);
+  }
+
   protected async unlock(lock: LFSLockInfo): Promise<void> {
 
     if (this.isOthers(lock)) {
@@ -72,7 +82,26 @@ export class LfsLockList {
       return;
     }
 
-    if ((await this.store.unlock(lock, false)) !== 'uncommitted') {
+    const outcome = await this.store.unlock(lock, false);
+
+    if (outcome === 'refused') {
+      const confirmed = await confirm(this.dialog, {
+        title: `Force unlock ${lock.path}?`,
+        message:
+          `The LFS server did not unlock this file. It does not say whose locks they are, so the lock by ${lock.owner} may belong to someone else, ` +
+          `who may be working on the file right now. Unlocking it anyway lets anyone change it.`,
+        confirm: 'Force unlock',
+        danger: true,
+      });
+
+      if (confirmed) {
+        await this.store.unlock(lock, true);
+      }
+
+      return;
+    }
+
+    if (outcome !== 'uncommitted') {
       return;
     }
 

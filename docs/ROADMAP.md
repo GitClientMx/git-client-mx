@@ -44,7 +44,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 36 | Bisect met knoppen | Klaar (19 nov. 2026) |
 | 37 | Ondertekende commits | Klaar (19 nov. 2026), ook ondertekende tags; de signing key bij de forge zetten komt met 26 |
 | 38 | macOS en Linux als volwaardige platforms | Idee (18 nov. 2026); een eigen project |
-| 39 | Submodules en LFS | Klaar (19 nov. 2026), ook LFS-locks; LFS-objecten ophalen later |
+| 39 | Submodules en LFS | Klaar (19 nov. 2026), ook LFS-locks, pull en push; geneste submodules en commits tussen oud en nieuw later |
 
 ## Sluit aan op waar je vastloopt
 
@@ -1063,9 +1063,30 @@ afbeeldingen (`imageLoader`) vervangen een pointer door het object uit `lfs/obje
 verwijzing naar Pull. Alle vijf de plekken met afbeeldingen (Changes, Historie, Compare, Lost & found,
 snapshots) doen het.
 
-Nog open: LFS-objecten pushen vanuit de app. Bij de locks: een slot van een ander laat zich niet geforceerd opheffen als de
-server niet zegt van wie sloten zijn, en een bestand dat `lockable` is en niet vastligt (git-lfs zet
-het dan op alleen-lezen) toont de app niet. Geneste submodules beheren vanuit de
-bovenliggende repository (nu via **Open** als tab), `submodule sync` na een gewijzigde URL in
-`.gitmodules`, de commits tussen oud en nieuw bij een submodule op een andere commit, en een
-commando in de palette.
+Restpunten (19 nov. 2026):
+- **`submodule sync`:** de lijst meldt een submodule waarvan het adres in `.gitmodules` afwijkt van
+  dat in `.git/config` (`Submodule.GitmodulesURL`; een relatief adres als `../lib.git` telt niet, want
+  git zet dat bij het initialiseren om), met de knop **Sync address** (`SubmoduleService.Sync`,
+  `git -c protocol.ext.allow=never submodule sync -- <paden>`). Het nieuwe adres gaat eerst door
+  `CheckSubmoduleURL`, want sync neemt het ongezien over. Zonder netwerk.
+- **Palette:** commando's **Update submodules**, **Sync submodule addresses from .gitmodules** (alleen bij
+  een afwijkend adres), **Pull LFS files**, **Push LFS files** en **Lock LFS file…**; ze staan er alleen
+  als de repository submodules heeft, of LFS gebruikt en git-lfs er is. Ze gaan eerst naar Changes,
+  waar de foutmelding van de actie staat.
+- **Lockable bestanden:** de groep LFS locks toont de bestanden met `lockable` in `.gitattributes`
+  die alleen-lezen staan en geen slot hebben, met **Lock** (`LFSService.Lockable`:
+  `git lfs ls-files --name-only`, één `git check-attr -z --stdin lockable` en een stat per bestand;
+  hoogstens 2000 LFS-bestanden, daarboven staat er "the list is not complete"; geen netwerk). De
+  post-commit-hook van git-lfs zet ze alleen-lezen, en `lfs lock` weer schrijfbaar. Welke al een slot
+  hebben, filtert de weergave uit de sloten.
+- **Force unlock zonder verify-API:** weigert de server een Unlock en zegt hij niet van wie sloten zijn
+  (en lijst de server wel, en staat het slot er nog), dan is de fout `lfs_unlock_refused`; de lijst
+  vraagt dan met de naam van het slot en de waarschuwing dat het van een ander kan zijn, en doet daarna
+  `git lfs unlock --id=<id> --force`. Zonder force blijft het veilige pad (`unlock <pad>`) gelden.
+- **Push LFS files:** knop in de groep LFS locks (`LFSService.Push`, `git lfs push <remote>
+  refs/heads/<branch>` met `GIT_LITERAL_PATHSPECS=0`, remote van de upstream anders origin, tijdslimiet
+  30 minuten, fouten `lfs_push_failed`, `detached`, `no_remote`, `lfs_missing`). `internal/lfsfake` kent
+  daarvoor nu ook de batch-API en uploads.
+
+Nog open: geneste submodules beheren vanuit de bovenliggende repository (nu via **Open** als tab) en de
+commits tussen oud en nieuw bij een submodule op een andere commit.

@@ -259,6 +259,46 @@ describe('ChangesPage met LFS-locks', () => {
     await vi.waitFor(() => expect(backend.lfsLocks).toHaveBeenCalledTimes(2));
   });
 
+  it('toont lockable bestanden die alleen-lezen staan met een knop Lock', async () => {
+    backend.lfsLockable.mockResolvedValue({ files: ['art/free.psd'], truncated: false });
+
+    const root = await render();
+
+    await eventually(() => expect(root.querySelector('.lock--free[data-path="art/free.psd"]')).not.toBeNull());
+
+    button(root.querySelector<HTMLElement>('.lock--free') as HTMLElement, 'Lock')?.click();
+
+    await vi.waitFor(() => expect(backend.lfsLock).toHaveBeenCalledWith(ROOT, 'art/free.psd'));
+  });
+
+  it('pusht de LFS-bestanden met Push LFS files', async () => {
+    const root = await render();
+
+    await locksShown(root);
+    button(root, 'Push LFS files')?.click();
+
+    await vi.waitFor(() => expect(backend.lfsPush).toHaveBeenCalledWith(ROOT));
+  });
+
+  it('vraagt met de naam van het slot of het toch moet als de server een slot weigert, en forceert dan', async () => {
+    backend.lfsLocks.mockResolvedValue(lfsLocks([lfsLock({ id: '2', path: 'art/hero.psd', owner: 'Ander', mine: false })], false));
+    backend.lfsUnlock.mockRejectedValueOnce(new AppError('lfs_unlock_refused', 'not your lock'));
+
+    const root = await render();
+
+    await locksShown(root);
+    button(row(root, 'art/hero.psd'), 'Unlock')?.click();
+
+    await eventually(() => expect(dialog().textContent).toContain('Ander'));
+
+    expect(dialog().textContent).toContain('may belong to someone else');
+    expect(backend.lfsUnlock).toHaveBeenCalledTimes(1);
+
+    dialogButton('Force unlock').click();
+
+    await vi.waitFor(() => expect(backend.lfsUnlock).toHaveBeenLastCalledWith(ROOT, '2', true));
+  });
+
   it('meldt dat de server niet te lezen is in plaats van een lege lijst, en probeert opnieuw', async () => {
     backend.lfsLocks.mockRejectedValueOnce(new AppError('lfs_locks_failed', 'Error while retrieving locks: connection refused'));
 

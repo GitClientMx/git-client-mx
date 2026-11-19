@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core
 
 import { SubmoduleStore } from '../../core/state/submodule-store';
 import { Submodule, SubmoduleState } from '../../core/wails/backend';
+import { errorText } from '../../core/wails/error-messages';
 import { Icon } from '../../shared/ui/icon';
 
 /** Hoeveel tekens van een commit de lijst toont. */
@@ -90,6 +91,12 @@ export function canOpenSubmodule(module: Submodule): boolean {
   return module.current !== '';
 }
 
+/** Of het adres in .gitmodules afwijkt van dat in de config, zodat `submodule sync` nodig is. */
+export function urlChanged(module: Submodule): boolean {
+
+  return module.gitmodulesUrl !== '';
+}
+
 /**
  * De submodules van de repository, onder de gewijzigde bestanden in Changes: per submodule de
  * toestand, de commit die er staat tegenover de vastgelegde, en Initialize of Update en Open as
@@ -110,10 +117,12 @@ export class SubmoduleList {
   protected readonly store = inject(SubmoduleStore);
   protected readonly clipboard = inject(Clipboard);
 
+  protected readonly syncMessage = errorText(this.store.syncError, true);
   protected readonly stateText = submoduleStateText;
   protected readonly detail = submoduleDetail;
   protected readonly action = submoduleAction;
   protected readonly canOpen = canOpenSubmodule;
+  protected readonly urlChanged = urlChanged;
 
   protected tone(module: Submodule): string {
 
@@ -123,6 +132,12 @@ export class SubmoduleList {
   protected update(module: Submodule): void {
 
     void this.store.update([module.path]);
+  }
+
+  /** Zet het adres uit .gitmodules over naar de config (`git submodule sync`). */
+  protected syncUrl(module: Submodule): void {
+
+    void this.store.syncUrls([module.path]);
   }
 
   protected open(module: Submodule): void {

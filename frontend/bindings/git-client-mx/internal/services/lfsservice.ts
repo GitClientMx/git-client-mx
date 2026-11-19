@@ -23,12 +23,25 @@ export function Lock(root: string, file: string): $CancellablePromise<void> {
 }
 
 /**
+ * Lockable geeft de bestanden met het attribuut `lockable` in .gitattributes die git-lfs
+ * alleen-lezen zette: zolang niemand er een slot op heeft, staat zo'n bestand in de werkmap
+ * alleen-lezen, en weet de gebruiker nog niet dat hij het eerst moet vastleggen. Dit is goedkoop en
+ * gaat niet over het netwerk (`git lfs ls-files`, `git check-attr` en een stat per bestand, met een
+ * grens); wie er al een slot op heeft, haalt de weergave uit Locks, want dat weet alleen de server.
+ */
+export function Lockable(root: string): $CancellablePromise<$models.LFSLockable> {
+    return $Call.ByID(1922699921, root).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * Locks geeft de sloten op de server van de remote van root. Dat is een aanroep over het netwerk,
  * dus de weergave vraagt het bij het tonen en na een actie, niet bij elke verandering.
  */
 export function Locks(root: string): $CancellablePromise<$models.LFSLocks> {
     return $Call.ByID(1820423878, root).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
 }
 
@@ -43,12 +56,23 @@ export function Pull(root: string): $CancellablePromise<void> {
 }
 
 /**
+ * Push stuurt de LFS-objecten van de huidige branch naar de LFS-server van zijn remote (`git lfs
+ * push <remote> <branch>`): wat de commits van de branch nodig hebben en de server nog niet heeft.
+ * De remote is die van de upstream, anders origin. De logins zijn die van git. Zonder branch is de
+ * fout CodeDetached, zonder remote CodeNoRemote, zonder git-lfs CodeLFSMissing; een server die
+ * weigert of niet antwoordt is CodeLFSPushFailed met de melding van git-lfs.
+ */
+export function Push(root: string): $CancellablePromise<void> {
+    return $Call.ByID(3293834350, root);
+}
+
+/**
  * Status zegt of root Git LFS gebruikt en of git-lfs er is. Zonder git-lfs ziet de gebruiker in
  * de werkmap de pointers in plaats van de bestanden; de diff toont ze wel als LFS-object.
  */
 export function Status(root: string): $CancellablePromise<$models.LFSStatus> {
     return $Call.ByID(3810088552, root).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -57,11 +81,17 @@ export function Status(root: string): $CancellablePromise<$models.LFSStatus> {
  * git-lfs een bestand met ongecommitte wijzigingen (CodeLFSUnlockUncommitted) tenzij force. Een
  * slot van een ander gaat alleen met force. Force overschrijft dus iets van een ander of van jezelf
  * dat niet netjes af is; de weergave vraagt daarom eerst.
+ * 
+ * Zegt de server niet van wie sloten zijn (OwnershipKnown onwaar), dan is een slot van een ander pas
+ * bij het ontgrendelen te zien: de server weigert, en de fout is CodeLFSUnlockRefused met zijn reden.
+ * Met force gaat het dan op id, ook voor een slot van een ander, en zonder naar het bestand in de
+ * werkmap te kijken. De weergave vraagt dan eerst, met de naam van de eigenaar.
  */
 export function Unlock(root: string, id: string, force: boolean): $CancellablePromise<void> {
     return $Call.ByID(977138818, root, id, force);
 }
 
 // Private type creation functions
-const $$createType0 = $models.LFSLocks.createFrom;
-const $$createType1 = $models.LFSStatus.createFrom;
+const $$createType0 = $models.LFSLockable.createFrom;
+const $$createType1 = $models.LFSLocks.createFrom;
+const $$createType2 = $models.LFSStatus.createFrom;

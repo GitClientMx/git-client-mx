@@ -3,11 +3,15 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { ActionState } from './action-state';
 import { Latest } from './latest';
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, LFSLockInfo, LFSLocks } from '../wails/backend';
+import { Backend, LFSLockable, LFSLockInfo, LFSLocks } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 
-/** Hoe het ontgrendelen afliep. `uncommitted`: het bestand heeft wijzigingen; de weergave vraagt of het toch moet. */
-export type UnlockOutcome = 'done' | 'uncommitted' | 'failed';
+/**
+ * Hoe het ontgrendelen afliep. `uncommitted`: het bestand heeft wijzigingen; de weergave vraagt of het
+ * toch moet. `refused`: de server weigerde en zegt niet van wie sloten zijn; het slot is waarschijnlijk
+ * van een ander, en de weergave vraagt of het toch moet.
+ */
+export type UnlockOutcome = 'done' | 'uncommitted' | 'refused' | 'failed';
 
 /**
  * De sloten (Git LFS locks) op de server van de remote van een repository.
@@ -30,11 +34,24 @@ export class LfsLockStore {
   private readonly loadingState = signal(false);
   private readonly action = new ActionState();
   private readonly request = new Latest();
+  private readonly lockableState = signal<LFSLockable | null>(null);
+  private readonly lockableRequest = new Latest();
   /** De repository waarvan de sloten hier staan. */
   private root: string | null = null;
 
   /** De sloten, op pad. */
   readonly locks = computed<LFSLockInfo[]>(() => this.state()?.locks ?? []);
+  /**
+   * Lockable bestanden die alleen-lezen staan en waar niemand een slot op heeft: die kun je niet
+   * bewerken voor je ze vastlegt. Het slot van een ander staat in `locks`, niet hier.
+   */
+  readonly lockable = computed<string[]>(() => {
+    const locked = new Set(this.locks().map((lock) => lock.path));
+
+    return (this.lockableState()?.files ?? []).filter((file) => !locked.has(file));
+  });
+  /** De lijst met lockable bestanden is niet volledig: er zijn meer LFS-bestanden dan de app bekijkt. */
+  readonly lockableTruncated = computed(() => this.lockableState()?.truncated ?? false);
   /** De server zegt welke sloten van de gebruiker zelf zijn; anders is "van jou" niet te tonen. */
   readonly ownershipKnown = computed(() => this.state()?.ownershipKnown ?? false);
   /** De lijst is minstens één keer opgehaald. */
@@ -59,6 +76,8 @@ export class LfsLockStore {
 
     this.root = root;
     this.request.invalidate();
+    this.lockableRequest.invalidate();
+    this.lockableState.set(null);
     this.state.set(null);
     this.errorState.set(null);
     this.loadingState.set(false);
@@ -80,6 +99,7 @@ export class LfsLockStore {
     }
 
     this.loadingState.set(true);
+    void this.loadLockable(root);
 
     try {
       const locks = await this.backend.lfsLocks(root);
@@ -116,6 +136,23 @@ export class LfsLockStore {
     return result.ok;
   }
 
+  /**
+   * Stuurt de LFS-objecten van de huidige branch naar de LFS-server (`git lfs push`). Er verandert
+   * niets in de werkmap. Een fout staat in `actionError`.
+   */
+  async push(): Promise<boolean> {
+
+    const root = this.root;
+
+    if (root === null) {
+      return false;
+    }
+
+    const result = await this.action.run(() => this.backend.lfsPush(root));
+
+    return result.ok;
+  }
+
   /** Legt een slot op een bestand (een pad in de repository). */
   async lock(path: string): Promise<boolean> {
 
@@ -143,7 +180,7 @@ export class LfsLockStore {
     }
 
     const result = await this.action.run(() => this.backend.lfsUnlock(root, lock.id, force), {
-      report: (error) => error.code !== 'lfs_unlock_uncommitted',
+      report: (error) => error.code !== 'lfs_unlock_uncommitted' && error.code !== 'lfs_unlock_refused',
       after: () => this.refresh(),
     });
 
@@ -151,6 +188,31 @@ export class LfsLockStore {
       return 'done';
     }
 
-    return result.error.code === 'lfs_unlock_uncommitted' ? 'uncommitted' : 'failed';
+    switch (result.error.code) {
+      case 'lfs_unlock_uncommitted':
+        return 'uncommitted';
+      case 'lfs_unlock_refused':
+        return 'refused';
+      default:
+        return 'failed';
+    }
+  }
+
+  /** De lockable bestanden die alleen-lezen staan: goedkoop en lokaal. Een fout is hier geen melding. */
+  private async loadLockable(root: string): Promise<void> {
+
+    const isCurrent = this.lockableRequest.next();
+
+    try {
+      const lockable = await this.backend.lfsLockable(root);
+
+      if (isCurrent()) {
+        this.lockableState.set(lockable);
+      }
+    } catch {
+      if (isCurrent()) {
+        this.lockableState.set(null);
+      }
+    }
   }
 }

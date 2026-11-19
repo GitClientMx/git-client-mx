@@ -68,6 +68,7 @@ import {
   IdentityScope,
   IdentityService,
   ImagePair,
+  LFSLockable,
   LFSLocks,
   LFSService,
   LFSStatus,
@@ -179,6 +180,7 @@ export type {
   ImagePair,
   LFSDiff,
   LFSLockInfo,
+  LFSLockable,
   LFSLocks,
   LFSObject,
   LFSStatus,
@@ -421,6 +423,15 @@ export class Backend {
     return operation(() => SubmoduleService.Update(root, paths));
   }
 
+  /**
+   * Zet het adres van de submodules op `paths` (allemaal bij een lege lijst) uit `.gitmodules` in de
+   * config en in hun remote (`git submodule sync`). Zonder netwerk.
+   */
+  syncSubmodules(root: string, paths: string[]): Promise<void> {
+
+    return call(() => SubmoduleService.Sync(root, paths));
+  }
+
   /** Of `root` Git LFS gebruikt, en of git-lfs geïnstalleerd is. */
   lfsStatus(root: string): Promise<LFSStatus> {
 
@@ -434,6 +445,24 @@ export class Backend {
   lfsPull(root: string): Promise<void> {
 
     return call(() => LFSService.Pull(root));
+  }
+
+  /**
+   * Stuurt de LFS-objecten van de huidige branch naar de LFS-server van zijn remote
+   * (`git lfs push`). Dat is een aanroep over het netwerk en kan lang duren.
+   */
+  lfsPush(root: string): Promise<void> {
+
+    return call(() => LFSService.Push(root));
+  }
+
+  /**
+   * De lockable LFS-bestanden die alleen-lezen staan (git-lfs zet ze zo zolang ze niet vastliggen).
+   * Goedkoop en zonder netwerk; wie een slot heeft, zit in `lfsLocks`.
+   */
+  lfsLockable(root: string): Promise<LFSLockable> {
+
+    return call(() => LFSService.Lockable(root));
   }
 
   /**

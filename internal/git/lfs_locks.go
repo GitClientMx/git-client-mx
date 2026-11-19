@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -164,4 +166,57 @@ func (r *Runner) LFSUnlockID(ctx context.Context, root, id string, force bool) e
 // te ontgrendelen.
 func UncommittedUnlock(stderr string) bool {
 	return strings.Contains(stderr, "uncommitted changes")
+}
+
+// maxLockableScan is hoeveel LFS-bestanden LFSLockableReadOnly hoogstens bekijkt: het is een
+// goedkope aanvulling op de lijst met sloten, geen scan van een repository met honderdduizend
+// bestanden. Meer dan dit meldt Truncated.
+const maxLockableScan = 2000
+
+// LFSLockableReadOnly geeft de LFS-bestanden met het attribuut `lockable` in .gitattributes die
+// alleen-lezen in de werkmap staan. git-lfs zet een lockable bestand alleen-lezen zolang niemand
+// (jij) er een slot op heeft; wie het wil bewerken, moet het eerst vastleggen. Welke daarvan al een
+// slot hebben, weet alleen de server: filter die er zelf uit (zie LFSLockList).
+//
+// Het kost twee git-processen (`git lfs ls-files` en `git check-attr`) en een stat per bestand, en
+// gaat niet over het netwerk. truncated is waar als er meer LFS-bestanden zijn dan de app bekijkt.
+func (r *Runner) LFSLockableReadOnly(ctx context.Context, root string) (files []string, truncated bool, err error) {
+	// git-lfs geeft pathspecs door aan git; de runner zet ze letterlijk, en dan gaat het stil mis.
+	out, err := r.runEnv(ctx, root, true, nil, []string{"lfs", "ls-files", "--name-only"}, []string{"GIT_LITERAL_PATHSPECS=0"})
+	if err != nil {
+		return nil, false, err
+	}
+
+	var names []string
+	for _, line := range strings.Split(string(out), "\n") {
+		if name := strings.TrimRight(line, "\r"); name != "" {
+			names = append(names, name)
+		}
+	}
+	if len(names) > maxLockableScan {
+		names, truncated = names[:maxLockableScan], true
+	}
+	if len(names) == 0 {
+		return []string{}, false, nil
+	}
+
+	attrs, err := r.RunInput(ctx, root, []byte(strings.Join(names, "\x00")+"\x00"), "check-attr", "-z", "--stdin", "lockable")
+	if err != nil {
+		return nil, false, err
+	}
+
+	// Uitvoer per bestand: pad, attribuut, waarde, elk met een NUL erachter.
+	fields := strings.Split(string(attrs), "\x00")
+	files = []string{}
+	for i := 0; i+2 < len(fields); i += 3 {
+		if fields[i+2] != "set" {
+			continue
+		}
+		info, statErr := os.Lstat(filepath.Join(root, filepath.FromSlash(fields[i])))
+		if statErr == nil && info.Mode().IsRegular() && info.Mode().Perm()&0o200 == 0 {
+			files = append(files, fields[i])
+		}
+	}
+
+	return files, truncated, nil
 }

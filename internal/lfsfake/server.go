@@ -5,6 +5,7 @@ package lfsfake
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -27,6 +28,7 @@ type Server struct {
 	locks    []Lock
 	requests []string
 	noVerify bool
+	objects  map[string]int
 }
 
 // Lock is een slot, zoals de API het geeft.
@@ -79,6 +81,19 @@ func (s *Server) Held() []string {
 	}
 
 	return paths
+}
+
+// Objects zijn de oid's van de LFS-objecten die een client heeft geüpload, met hun grootte.
+func (s *Server) Objects() map[string]int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	objects := map[string]int{}
+	for oid, size := range s.objects {
+		objects[oid] = size
+	}
+
+	return objects
 }
 
 // Requests zijn de aanroepen die binnenkwamen, als "METHOD /pad".
@@ -151,9 +166,51 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		reply(http.StatusOK, map[string]any{"ours": ours, "theirs": theirs, "next_cursor": ""})
 	case r.Method == http.MethodPost && strings.HasPrefix(path, "/locks/") && strings.HasSuffix(path, "/unlock"):
 		s.unlock(r, reply, strings.TrimSuffix(strings.TrimPrefix(path, "/locks/"), "/unlock"))
+	case r.Method == http.MethodPost && path == "/objects/batch":
+		s.batch(r, reply)
+	case r.Method == http.MethodPut && strings.HasPrefix(path, "/objects/"):
+		body, _ := io.ReadAll(r.Body)
+		if s.objects == nil {
+			s.objects = map[string]int{}
+		}
+		s.objects[strings.TrimPrefix(path, "/objects/")] = len(body)
+		w.WriteHeader(http.StatusOK)
 	default:
 		reply(http.StatusNotFound, map[string]any{"message": "unknown " + r.Method + " " + path})
 	}
+}
+
+// batch beantwoordt de batch-API voor uploaden: een object dat de server nog niet heeft, krijgt een
+// upload-actie naar dezelfde server. Downloaden kent deze server niet.
+func (s *Server) batch(r *http.Request, reply func(int, any)) {
+	var in struct {
+		Operation string `json:"operation"`
+		Objects   []struct {
+			Oid  string `json:"oid"`
+			Size int    `json:"size"`
+		} `json:"objects"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&in)
+	if in.Operation != "upload" {
+		reply(http.StatusNotFound, map[string]any{"message": "alleen upload"})
+
+		return
+	}
+
+	type object struct {
+		Oid     string         `json:"oid"`
+		Size    int            `json:"size"`
+		Actions map[string]any `json:"actions,omitempty"`
+	}
+	objects := make([]object, 0, len(in.Objects))
+	for _, o := range in.Objects {
+		out := object{Oid: o.Oid, Size: o.Size}
+		if _, stored := s.objects[o.Oid]; !stored {
+			out.Actions = map[string]any{"upload": map[string]any{"href": s.URL + "/objects/" + o.Oid}}
+		}
+		objects = append(objects, out)
+	}
+	reply(http.StatusOK, map[string]any{"transfer": "basic", "objects": objects})
 }
 
 func (s *Server) unlock(r *http.Request, reply func(int, any), id string) {
