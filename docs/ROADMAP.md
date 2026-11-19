@@ -29,7 +29,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 21 | Agent-smells in de merge-wachtrij | Klaar (18 nov. 2026); agents lezen ze via 22 |
 | 22 | De wachtrij laat de agent zijn fout herstellen | Klaar (18 nov. 2026); vanzelf sturen nog open |
 | 23 | Best-of-N: één taak, meerdere agents | Klaar (18 nov. 2026) |
-| 24 | Merge-dossier per agent-branch | Klaar (18 nov. 2026), met de agent-smells van 21; release-notes later |
+| 24 | Merge-dossier per agent-branch | Klaar (18 nov. 2026), met de agent-smells van 21; release-notes ook (19 nov. 2026) |
 | 25 | Grenzen voor agents per repository | Klaar (18 nov. 2026), met een vinkje in het merge-dossier van 24 |
 | 26 | De forge in de app: CI-status, pull/merge requests en releases, herkend aan de remote | Fase 1 klaar (18 nov. 2026): herkennen en CI-status in Historie; PR/MR en **Release…** open |
 | 27 | Clone en init vanuit de app | Klaar (19 nov. 2026); een lijst van je repositories bij een forge later |
@@ -421,17 +421,24 @@ Klaar (18 nov. 2026):
   merge-bericht noemt ze niet, en dat is geen vergeten stap: `findSmells` draait op de proef-merge,
   dus ná het bericht, net als de tests en de review.
 
+Release-notes (19 nov. 2026): `release.yml` maakt ze met `go run ./cmd/release-notes`
+(`internal/releasenotes`), per item op de eerste-ouder-lijn sinds de vorige tag: een gewone commit
+geeft zijn onderwerp, een merge met een reden (`Merge branch 'x': <reden>`, zoals de app die maakt) geeft
+die reden met eventueel de eerste vrije alinea, en een merge zonder reden geeft de commits die hij
+binnenbracht. **Het voorstel hierboven (alleen de merge-onderwerpen) is dus niet gebouwd zoals het
+daar stond**: in deze repository heten de meeste merges `Merge branch 'claude/x-940b3e'`, zonder reden,
+dus alleen de merge-onderwerpen nemen zou slechtere notes geven dan `git log --no-merges`; en `Merge
+main in …` is geen ruis maar brengt de commits mee die intussen rechtstreeks op main kwamen. Zonder
+merges met een reden is de lijst dezelfde als voorheen. Zie *Releases en updates* in
+[ONTWIKKELEN.md](ONTWIKKELEN.md).
+
 Nog open:
-- **Release-notes** (alleen beschreven, niet gebouwd). Het bericht van een merge zegt nu waarom, en
-  dat bericht wordt gewoon meegepusht. `release.yml` kan dus al zonder notes beter: in plaats van
-  `git log --no-merges --format='- %s'` de merges op de eerste ouder sinds de vorige tag
-  (`git log --merges --first-parent --format=…`), per merge het onderwerp zonder `Merge branch 'x': `
-  en eventueel de eerste alinea eronder; gewone commits zonder merge erboven blijven zoals nu. De
-  vragen per commit uit `refs/notes/agents` kunnen er pas bij als notes meegepusht worden (het open
-  punt van 18, standaard uit): dan haalt de workflow ze op met
-  `git fetch origin refs/notes/agents:refs/notes/agents` en zet hij ze onder de merge waar hun
-  commits in zitten. Het verschil in privacy: het merge-bericht ziet en bewerkt de gebruiker vóór
-  de merge, een note niet. Met de forge (26) kan **Release…** dezelfde notes vooraf tonen.
+- **De vragen per commit uit `refs/notes/agents` in de release-notes.** Dat kan pas als notes
+  meegepusht worden (het open punt van 18, standaard uit, want een vraag kan gevoelig zijn): de
+  workflow haalt ze dan op met `git fetch origin refs/notes/agents:refs/notes/agents` en zet ze onder
+  de merge waar hun commits in zitten. Het verschil in privacy: het merge-bericht ziet en bewerkt de
+  gebruiker vóór de merge, een note niet. Met de forge (26) kan **Release…** dezelfde notes vooraf
+  tonen.
 - Een leestool voor agents (zoals `get_merge_dossier`) is niet gebouwd; `get_commit` en
   `list_worktrees` geven de losse delen al.
 

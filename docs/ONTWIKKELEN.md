@@ -124,6 +124,19 @@ git tag v0.2.0 && git push origin v0.2.0
   certificaat is de release niet ondertekend en waarschuwt Windows SmartScreen bij het installeren.
 - Kan de automatische token van de workflow geen release maken, zet dan een token met
   `write:repository` in het secret `RELEASE_TOKEN`.
+- **Release-notes** (`internal/releasenotes`, aangeroepen als `go run ./cmd/release-notes -previous
+  v0.10.0 -ref main`, dus ook lokaal te proberen): wat er veranderd is sinds de vorige tag, langs de
+  eerste-ouder-lijn. Een gewone commit geeft zijn onderwerp. Een merge met een reden in het
+  onderwerp (`Merge branch 'agent/x': <reden>`, zoals het dossier van de cockpit die maakt) geeft die
+  reden, met de eerste vrije alinea van het bericht als die een verhaal is en niet het sjabloon
+  (`Why:`, `Agent reported`, `Commits (`) en niet langer dan 300 tekens. Een merge zonder reden
+  (`Merge branch 'claude/x-940b3e'`) zegt niets, dus geeft hij de commits die hij binnenbracht
+  (`M^1..M`, zonder merges). Ook `Merge main in …` is zo'n merge en valt niet weg: heeft iemand
+  intussen rechtstreeks op main gecommit, dan brengt die merge precies die commits mee, en na een
+  fast-forward zijn ze alleen via die tweede ouder te bereiken. Wat al via de eerste ouder bereikbaar
+  is, telt niet mee, dus geen commit staat er twee keer in. Zonder merges met een reden is het
+  dezelfde lijst als `git log --no-merges`, alleen per merge gegroepeerd. Faalt het commando, dan
+  gaat de release door met een verwijzing in plaats van de notes.
 
 ## Omgevingsvariabelen
 

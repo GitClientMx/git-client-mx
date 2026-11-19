@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: https://data.forgejo.org/actions/checkout@v4
         with:
-          # De hele historie: de release-notes zijn de commits sinds de vorige tag.
+          # De hele historie en de tags: de release-notes zijn wat er sinds de vorige tag veranderde.
           fetch-depth: 0
 
       - uses: https://data.forgejo.org/actions/setup-go@v5
@@ -92,14 +92,18 @@ jobs:
           (cd dist/release && sha256sum git-client-mx-amd64-installer.exe > SHA256SUMS)
           cat dist/release/SHA256SUMS
 
+      # Wat er veranderd is sinds de vorige tag, per merge: zie internal/releasenotes. Te proberen zoals
+      # CI het doet: go run ./cmd/release-notes -previous v0.10.0 -ref main
       - name: Release-notes
+        env:
+          CGO_ENABLED: '0'
         run: |
           previous="$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)"
-          {
-            echo "Wat er veranderd is${previous:+ sinds $previous}:"
-            echo
-            git log --no-merges --format='- %s' "${previous:+$previous..}${GITHUB_REF_NAME}"
-          } > "$RUNNER_TEMP/notes.md"
+          # Een fout in de notes mag de installer niet tegenhouden: dan staat er een verwijzing.
+          if ! go run ./cmd/release-notes -previous "$previous" -ref "${GITHUB_REF_NAME}" > "$RUNNER_TEMP/notes.md"; then
+            echo "De release-notes konden niet gemaakt worden; de release gaat toch door." >&2
+            echo "Zie de commits sinds ${previous:-het begin}." > "$RUNNER_TEMP/notes.md"
+          fi
           cat "$RUNNER_TEMP/notes.md"
 
       - uses: https://data.forgejo.org/actions/forgejo-release@v2
