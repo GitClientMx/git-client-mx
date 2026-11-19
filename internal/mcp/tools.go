@@ -263,14 +263,16 @@ func (t *Tools) readTools() []tool {
 		{
 			Tool: Tool{
 				Name:        "get_log",
-				Description: "Commits of the open repository, newest first: from HEAD, or from all branches and tags (all: true). Filter on message text, author or path.",
+				Description: "Commits of the open repository, newest first: from HEAD, or from all branches and tags (all: true). Filter on message text, author or path, or search the changes themselves with content: commits where that text was added or removed (git log -S), or with contentRegex: true commits that added or removed lines matching the regular expression (git log -G). Searching changes is slow on a large repository; combine it with path.",
 				InputSchema: schema(map[string]any{
-					"limit":  map[string]any{"type": "integer", "minimum": 1, "maximum": maxLog, "description": fmt.Sprintf("Number of commits (default %d)", defaultLog)},
-					"offset": map[string]any{"type": "integer", "minimum": 0, "description": "Skip this many commits first"},
-					"all":    map[string]any{"type": "boolean", "description": "All branches, remote branches and tags instead of HEAD"},
-					"search": stringProperty("Only commits whose message contains this text"),
-					"author": stringProperty("Only commits whose author name or e-mail contains this text"),
-					"path":   stringProperty("Only commits that change this file or directory"),
+					"limit":        map[string]any{"type": "integer", "minimum": 1, "maximum": maxLog, "description": fmt.Sprintf("Number of commits (default %d)", defaultLog)},
+					"offset":       map[string]any{"type": "integer", "minimum": 0, "description": "Skip this many commits first"},
+					"all":          map[string]any{"type": "boolean", "description": "All branches, remote branches and tags instead of HEAD"},
+					"search":       stringProperty("Only commits whose message contains this text"),
+					"author":       stringProperty("Only commits whose author name or e-mail contains this text"),
+					"path":         stringProperty("Only commits that change this file or directory"),
+					"content":      stringProperty("Only commits where this text was added or removed in the changes (git log -S); with contentRegex a regular expression (git log -G). Case-insensitive, at most 500 characters"),
+					"contentRegex": map[string]any{"type": "boolean", "description": "Treat content as a regular expression: commits that added or removed lines matching it"},
 				}),
 				ReadOnly: true,
 			},
@@ -718,9 +720,15 @@ func (t *Tools) getLog(ctx context.Context, c call) (any, error) {
 		Search string `json:"search"`
 		Author string `json:"author"`
 		Path   string `json:"path"`
+		// Content en ContentRegex zoeken in de wijzigingen zelf (git log -S of -G).
+		Content      string `json:"content"`
+		ContentRegex bool   `json:"contentRegex"`
 	}
 	if err := decode(c.args, &in); err != nil {
 		return nil, err
+	}
+	if in.ContentRegex && in.Content == "" {
+		return nil, toolError("contentRegex needs content: the pattern to search for.")
 	}
 
 	limit := defaultLog
@@ -731,7 +739,7 @@ func (t *Tools) getLog(ctx context.Context, c call) (any, error) {
 		return nil, toolError(fmt.Sprintf("limit must be 1 to %d and offset at least 0.", maxLog))
 	}
 
-	page, err := t.services.History.Commits(ctx, c.root, services.HistoryQuery{All: in.All, Text: in.Search, Author: in.Author, Path: in.Path}, in.Offset, limit)
+	page, err := t.services.History.Commits(ctx, c.root, services.HistoryQuery{All: in.All, Text: in.Search, Author: in.Author, Path: in.Path, Content: in.Content, ContentRegex: in.ContentRegex}, in.Offset, limit)
 	if err != nil {
 		return nil, err
 	}

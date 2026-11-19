@@ -405,7 +405,7 @@ onder de muis).
   buiten lezen.
 - **Moved lines** (toolbar): niet volgen, binnen het bestand (`-M`) of ook uit andere bestanden
   die in dezelfde commit veranderden (`-C`). Beide keuzes onthoudt de app (`BlamePreferences`).
-- MCP (`get_blame`) gebruikt `HistoryService.Blame` zonder die keuzes: zoals git standaard doet.
+- MCP (`get_blame`) kent `ignoreRevs` en `moves` en gebruikt dan `HistoryService.BlameWith`; zonder keuzes `HistoryService.Blame`, zoals git standaard doet. Het bestand met over te slaan commits is nooit een invoer van de agent.
 
 ## Zoeken in de wijzigingen
 
@@ -422,6 +422,7 @@ wijzigingen zelf zoekt (`HistoryQuery.Content` en `ContentRegex`; in git `intern
   hoofdletters. Dat laatste kan niet anders: `--regexp-ignore-case` voor bericht en auteur geldt in
   git ook voor `-S` en `-G`, en anders zou het afhangen van of die velden gevuld zijn.
 - Combineerbaar met bericht, auteur, pad en All branches; zoals elk filter zonder graph.
+- MCP: `get_log` heeft `content` en `contentRegex`, naar dezelfde `HistoryQuery`-velden (zelfde controle en limiet).
   Merge-commits vindt het niet: `git log` maakt zonder `-m` geen diff van een merge, en de wijziging
   staat al in de commit op de branch zelf.
 - Bewust niet: `--pickaxe-regex` (maakt van `-S` een telling van een regex; `-G` is de duidelijkere
