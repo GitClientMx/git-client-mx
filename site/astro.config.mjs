@@ -1,0 +1,48 @@
+// @ts-check
+import { defineConfig } from 'astro/config';
+import starlight from '@astrojs/starlight';
+import starlightLinksValidator from 'starlight-links-validator';
+
+// Codeberg Pages serveert een repository onder https://<gebruiker>.codeberg.page/<repository>/.
+// Daarom staat de site onder een subpad, en gebruiken de pagina's relatieve links.
+export default defineConfig({
+  site: 'https://martijnschimmel.codeberg.page',
+  base: '/git-client-mx',
+  integrations: [
+    starlight({
+      title: 'Git Client MX',
+      description: 'The user guide of Git Client MX: what every feature does, and why you would want it.',
+      logo: { src: './src/assets/logo.svg' },
+      favicon: '/favicon.svg',
+      social: [
+        { icon: 'codeberg', label: 'Codeberg', href: 'https://codeberg.org/MartijnSchimmel/git-client-mx' },
+      ],
+      editLink: {
+        baseUrl: 'https://codeberg.org/MartijnSchimmel/git-client-mx/_edit/main/site/',
+      },
+      // Een dode link laat de build falen. Relatieve links zijn hier de bedoeling: zie de opmerking bovenaan.
+      plugins: [starlightLinksValidator({ errorOnRelativeLinks: false })],
+      sidebar: [
+        {
+          label: 'Find out what happened',
+          items: [
+            { slug: 'bisect' },
+            { slug: 'blame-and-line-history' },
+            { slug: 'compare' },
+          ],
+        },
+        {
+          label: 'Fix mistakes',
+          items: [
+            { slug: 'lost-and-found' },
+            { slug: 'interactive-rebase' },
+          ],
+        },
+        {
+          label: 'Reference',
+          items: [{ slug: 'glossary' }],
+        },
+      ],
+    }),
+  ],
+});

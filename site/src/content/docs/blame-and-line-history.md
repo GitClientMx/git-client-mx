@@ -54,4 +54,4 @@ lines** is `git log -L <start>,<end>:<file>`.
 
 ## Related
 
-[Bisect](/bisect/) finds the commit that introduced a *behaviour*, when you can't point to a line.
+[Bisect](../bisect/) finds the commit that introduced a *behaviour*, when you can't point to a line.

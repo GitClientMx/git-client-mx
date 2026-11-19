@@ -51,11 +51,11 @@ A merge that needs no merge commit, because one branch is simply a few commits a
 Git just moves the label forward.
 
 ### Merge base
-The last commit two branches have in common. See [Compare](/compare/).
+The last commit two branches have in common. See [Compare](../compare/).
 
 ### Rebase
 Rewriting commits so they start from a different place, or in a different shape. See
-[Interactive rebase](/interactive-rebase/).
+[Interactive rebase](../interactive-rebase/).
 
 ### Squash
 Combine several commits into one.
@@ -74,19 +74,19 @@ them unstaged, and **hard** discards them. The app explains what you would lose 
 ### Detached HEAD
 Normally `HEAD` (where you are now) points at a branch. When you check out a commit directly it
 points at the commit itself, so new commits belong to no branch and are easy to lose. See
-[Lost & found](/lost-and-found/).
+[Lost & found](../lost-and-found/).
 
 ### Reflog
 Git's private diary of where `HEAD` and your branches have pointed, including moves you can't see
-in the history. It makes mistakes recoverable. See [Lost & found](/lost-and-found/).
+in the history. It makes mistakes recoverable. See [Lost & found](../lost-and-found/).
 
 ### Blame
 A view that shows, per line, the commit that last changed it. Not about fault. See
-[Blame and line history](/blame-and-line-history/).
+[Blame and line history](../blame-and-line-history/).
 
 ### Bisect
 A search for the commit that introduced a problem, by halving the range of suspects with each
-answer. See [Bisect](/bisect/).
+answer. See [Bisect](../bisect/).
 
 ## Bigger structures
 
@@ -108,8 +108,8 @@ the usual name of the one you cloned from.
 ## About the agents
 
 ### Agent
-A Claude Code session that works in its own worktree and branch. See
-[The agent cockpit](/agent-cockpit/).
+A Claude Code session that works in its own worktree and branch, so several agents can work
+at once without stepping on each other.
 
 ### Merge queue
 A local check that test-merges an agent's branch, runs your tests on the result and flags

@@ -70,10 +70,10 @@ a bisect you start here shows up in the terminal too, and the other way around.
 - **You answered wrongly at some step.** Stop the bisect and start again. A single wrong answer
   sends the search the wrong way, and you won't notice until the result looks odd.
 - **You have uncommitted changes.** Bisect checks out other commits, so commit or stash first. The
-  app takes a [snapshot](/lost-and-found/) of your uncommitted work before risky actions, but it is
+  app takes a [snapshot](../lost-and-found/) of your uncommitted work before risky actions, but it is
   better not to depend on that.
 
 ## Related
 
-[Blame](/blame-and-line-history/) tells you who last touched a line. Bisect tells you which change
+[Blame](../blame-and-line-history/) tells you who last touched a line. Bisect tells you which change
 *introduced a behaviour*, which isn't always a line you can point at.

@@ -19,3 +19,8 @@ build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
 
 # Het voorbeeld van de app in de servermodus voor de browser van Claude Code (preview_start).
 /.claude/launch.json
+
+# De handleiding (Astro Starlight) in site/.
+site/node_modules
+site/dist
+site/.astro

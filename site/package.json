@@ -1,0 +1,21 @@
+{
+  "name": "git-client-mx-site",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "description": "The user guide of Git Client MX, built with Astro Starlight.",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.43.1",
+    "astro": "7.4.13",
+    "starlight-links-validator": "0.27.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

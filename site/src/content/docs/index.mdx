@@ -1,0 +1,46 @@
+---
+title: Git Client MX
+description: A fast desktop git client built for working with Claude Code. This guide explains what each feature does and why you would want it.
+template: splash
+hero:
+  tagline: A fast desktop git client built for working with Claude Code. This guide explains what each feature does, in plain words, and the git command underneath.
+  image:
+    file: ../../assets/logo.svg
+  actions:
+    - text: Find the commit that broke it
+      link: ./bisect/
+      icon: right-arrow
+    - text: Glossary
+      link: ./glossary/
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+## Pick what you need
+
+<CardGrid>
+  <Card title="Something broke, and I don't know when" icon="magnifier">
+    [Bisect](./bisect/) finds the commit that introduced it in about ten questions, even across a
+    thousand commits.
+  </Card>
+  <Card title="I lost a commit or some changes" icon="warning">
+    [Lost & found](./lost-and-found/) brings back commits that are on no branch, and uncommitted
+    work, even after a hard reset.
+  </Card>
+  <Card title="Why is this line written like this?" icon="information">
+    [Blame and line history](./blame-and-line-history/) show who changed a line, and every change
+    that ever touched it.
+  </Card>
+  <Card title="My commits are a mess" icon="pencil">
+    [Interactive rebase](./interactive-rebase/) reorders, rewords, squashes and drops commits by
+    dragging them.
+  </Card>
+</CardGrid>
+
+## About this guide
+
+It assumes you know the basics of git: commits, branches and merges. Every page follows the same
+pattern: the problem in everyday words, how to do it in the app, the `git` command that runs
+underneath, and what to do when it goes wrong. A word you don't know is explained in the
+[glossary](./glossary/).

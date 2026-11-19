@@ -1,6 +1,6 @@
 # CI op Codeberg (Forgejo Actions): bij elke push de Go-tests, golangci-lint, ESLint, Vitest en
 # de build. Codeberg vraagt zuinig te zijn met de gedeelde runners, dus een push die alleen de
-# documentatie raakt, draait niets; met "Run workflow" kan het altijd met de hand.
+# documentatie of de handleiding (site/) raakt, draait niets; met "Run workflow" kan het altijd met de hand.
 name: CI
 
 on:
@@ -8,10 +8,12 @@ on:
     paths-ignore:
       - '**.md'
       - 'docs/**'
+      - 'site/**'
   pull_request:
     paths-ignore:
       - '**.md'
       - 'docs/**'
+      - 'site/**'
   workflow_dispatch:
 
 jobs:

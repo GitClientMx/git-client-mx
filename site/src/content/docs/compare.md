@@ -37,5 +37,5 @@ The two commit lists are `git log A..B` and `git log B..A`. The pull-request sty
 
 ## Related
 
-[The agent cockpit](/agent-cockpit/) uses the same idea to warn you which files two agents would
-both change, before either has merged.
+The same idea warns you when two Claude Code agents would change the same files, before either
+has merged.
