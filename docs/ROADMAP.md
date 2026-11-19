@@ -35,8 +35,8 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 27 | Clone en init vanuit de app | Klaar (19 nov. 2026); een lijst van je repositories bij een forge later |
 | 28 | Twee refs vergelijken | Klaar (19 nov. 2026); MCP-tool `compare_refs` en vanzelf verversen ook |
 | 29 | Reflog als Lost & found | Klaar (19 nov. 2026) |
-| 30 | Vangnet: snapshots van ongecommit werk | Klaar (19 nov. 2026); alleen voor repositories die open zijn |
-| 31 | Windows-dokter | Klaar (19 nov. 2026); NFC/NFD, renormaliseren en automatisch bij openen (20 nov.) |
+| 30 | Vangnet: snapshots van ongecommit werk | Klaar (19 nov. 2026), ook de andere worktrees van open repositories en één snapshot weggooien; Restore zet de index niet terug (bewust) |
+| 31 | Windows-dokter | Klaar (19 nov. 2026); NFC/NFD, renormaliseren en automatisch bij openen (20 nov.), en Ongedaan maken voor long paths en `.gitattributes` |
 | 32 | Geschiedenis van regels (`git log -L`) | Klaar (19 nov. 2026); voortgang tijdens het zoeken later |
 | 33 | Zoeken in de inhoud van wijzigingen (`-S`/`-G`) | Klaar (19 nov. 2026), ook via de MCP-server (`get_log`) |
 | 34 | Slimmere Blame | Klaar (19 nov. 2026), de keuzes ook in MCP (`get_blame`) |
@@ -44,7 +44,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 36 | Bisect met knoppen | Klaar (19 nov. 2026) |
 | 37 | Ondertekende commits | Klaar (19 nov. 2026), ook ondertekende tags; de signing key bij de forge zetten komt met 26 |
 | 38 | macOS en Linux als volwaardige platforms | Idee (18 nov. 2026); een eigen project |
-| 39 | Submodules en LFS | Klaar (19 nov. 2026), ook LFS-locks, pull en push; geneste submodules en commits tussen oud en nieuw later |
+| 39 | Submodules en LFS | Klaar (19 nov. 2026), ook LFS-locks, pull en push; de commits tussen oud en nieuw in de diff; geneste submodules beheren later |
 
 ## Sluit aan op waar je vastloopt
 
