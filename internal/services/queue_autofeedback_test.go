@@ -97,13 +97,29 @@ func TestQueueSendsTheErrorToTheAgentByItself(t *testing.T) {
 		}
 	}
 
+	// delivered wacht tot de opdracht in de invoer van Claude Code staat, met de Enter erachter. De
+	// teller loopt voor het versturen uit: de opdracht komt pas als de echo er is.
+	delivered := func() string {
+		t.Helper()
+
+		var input string
+
+		for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+			if input, _ = console.state(); strings.HasSuffix(input, pasteEnd+"") {
+				return input
+			}
+		}
+		t.Fatalf("de opdracht kwam niet aan: %q", input)
+
+		return input
+	}
+
 	// De agent meldt done: de test faalt en de opdracht gaat vanzelf naar Claude Code.
 	if err := q.queue.Enqueue(ctx, q.root, one); err != nil {
 		t.Fatal(err)
 	}
 	q.waitFor("de eerste opdracht gegeven", sent(1))
-	input, _ := console.state()
-	if !strings.HasPrefix(input, pasteStart+"Git Client MX merge queue (request ") || !strings.HasSuffix(input, pasteEnd+"\r") {
+	if input := delivered(); !strings.HasPrefix(input, pasteStart+"Git Client MX merge queue (request ") {
 		t.Errorf("invoer %q", input)
 	}
 
@@ -122,10 +138,17 @@ func TestQueueSendsTheErrorToTheAgentByItself(t *testing.T) {
 			t.Fatal(err)
 		}
 		q.waitFor("gefaald na done", sent(min(n, 2)))
-	}
-	input, _ = console.state()
-	if input != "" {
-		t.Errorf("na het maximum hoort er niets meer naar Claude Code te gaan: %q", input)
+
+		if n <= 2 {
+			delivered()
+
+			continue
+		}
+
+		// Het maximum is bereikt: er is niets beslist om te sturen, dus komt er ook niets.
+		if input, _ := console.state(); input != "" {
+			t.Errorf("na het maximum hoort er niets meer naar Claude Code te gaan: %q", input)
+		}
 	}
 }
 

@@ -228,3 +228,54 @@ func attributesUseLFS(content string) bool {
 
 	return false
 }
+
+var lfsLocalOid = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+// LFSObject leest het object met sha256 oid uit de lokale opslag van Git LFS (lfs/objects in de
+// git-map, gedeeld door alle worktrees), hoogstens max bytes. found is onwaar als het object niet
+// gedownload is: dan staat er alleen de pointer. Een te groot object geeft ErrBlobTooLarge.
+func (r *Runner) LFSObject(ctx context.Context, root, oid string, max int64) (content []byte, found bool, err error) {
+	if !lfsLocalOid.MatchString(oid) {
+		return nil, false, ErrInvalidRevision
+	}
+
+	out, err := r.Read(ctx, root, "rev-parse", "--git-path", "lfs/objects/"+oid[:2]+"/"+oid[2:4]+"/"+oid)
+	if err != nil {
+		return nil, false, err
+	}
+	path := strings.TrimSpace(string(out))
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(root, path)
+	}
+
+	info, err := os.Stat(path)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return nil, false, nil
+	case err != nil:
+		return nil, false, err
+	case !info.Mode().IsRegular():
+		return nil, false, nil
+	case info.Size() > max:
+		return nil, true, ErrBlobTooLarge
+	}
+
+	content, err = os.ReadFile(path)
+	if err != nil {
+		return nil, false, err
+	}
+
+	return content, true, nil
+}
+
+// LFSPull haalt de LFS-objecten van de huidige commit op en zet ze in de werkmap, in plaats van de
+// pointers (`git lfs pull`). Dat is een aanroep over het netwerk.
+//
+// De runner zet GIT_LITERAL_PATHSPECS=1, voor alle paden die de app zelf meegeeft. git-lfs geeft
+// zelf pathspecs door aan git (voor "." en voor wat het uit de index haalt) en dat gaat dan stil
+// mis: `git lfs pull` meldt geen fout en laat de pointers staan. Daarom hier uit.
+func (r *Runner) LFSPull(ctx context.Context, root string) error {
+	_, err := r.runEnv(ctx, root, false, nil, []string{"lfs", "pull"}, []string{"GIT_LITERAL_PATHSPECS=0"})
+
+	return err
+}

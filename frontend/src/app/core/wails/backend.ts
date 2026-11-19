@@ -404,6 +404,15 @@ export class Backend {
   }
 
   /**
+   * Haalt de LFS-bestanden van de huidige commit op en zet ze in de werkmap, in plaats van de
+   * pointers (`git lfs pull`). Dat is een aanroep over het netwerk en kan lang duren.
+   */
+  lfsPull(root: string): Promise<void> {
+
+    return call(() => LFSService.Pull(root));
+  }
+
+  /**
    * De sloten (Git LFS locks) op de server van de remote. Dat is een aanroep over het netwerk, met
    * een eigen foutcode als de server er niet is of geen locks kent.
    */

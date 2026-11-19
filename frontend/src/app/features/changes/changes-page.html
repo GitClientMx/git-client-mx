@@ -141,6 +141,19 @@
             <button
               type="button"
               class="button button--small"
+              title="Download the large files of this commit from the LFS server and put them in the working tree, instead of their pointers (git lfs pull)"
+              [disabled]="lfsLocks.busy()"
+              (click)="lfsLocks.pull()"
+            >
+              @if (lfsLocks.busy()) {
+                Working…
+              } @else {
+                Pull LFS files
+              }
+            </button>
+            <button
+              type="button"
+              class="button button--small"
               title="Lock a file, so that others cannot change it until you unlock it"
               [disabled]="lfsLocks.busy()"
               (click)="lockFile()"

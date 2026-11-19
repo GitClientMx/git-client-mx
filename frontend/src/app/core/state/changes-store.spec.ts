@@ -162,7 +162,7 @@ describe('ChangesStore', () => {
   it('haalt bij een gewijzigde afbeelding voor en na op', async () => {
     backend.status.mockResolvedValue(status([file('logo.png', { unstaged: ChangeKind.ChangeModified })]));
     backend.diff.mockResolvedValue({ ...EMPTY_DIFF, binary: true });
-    backend.images.mockResolvedValue({ before: 'data:image/png;base64,AA==', after: 'data:image/png;base64,AQ==', tooLarge: false });
+    backend.images.mockResolvedValue({ before: 'data:image/png;base64,AA==', after: 'data:image/png;base64,AQ==', tooLarge: false, lfsMissing: false });
 
     await open();
 

@@ -80,6 +80,35 @@ func (s *LFSService) list(ctx context.Context, root string) (LFSLocks, error) {
 	return result, nil
 }
 
+// lfsPullTimeout is hoe lang Pull hoogstens duurt: grote bestanden over een trage lijn.
+const lfsPullTimeout = 30 * time.Minute
+
+// Pull haalt de LFS-bestanden van de huidige commit op en zet ze in de werkmap, in plaats van de
+// pointers (`git lfs pull`): voor wie zonder ze klonen of een branch wisselde, of een repository
+// zonder git-lfs opende. Wat al lokaal is, wordt niet nog eens opgehaald. De logins zijn die van
+// git. Zonder git-lfs is de fout CodeLFSMissing.
+func (s *LFSService) Pull(ctx context.Context, root string) error {
+	release, err := s.workspace.acquire(root)
+	if err != nil {
+		return err
+	}
+	defer release()
+
+	ctx, cancel := context.WithTimeout(ctx, lfsPullTimeout)
+	defer cancel()
+
+	if err := s.workspace.git.LFSPull(ctx, root); err != nil {
+		var gitErr *git.Error
+		if errors.As(err, &gitErr) && strings.Contains(gitErr.Stderr, "is not a git command") {
+			return &Error{Code: CodeLFSMissing}
+		}
+
+		return toError(err)
+	}
+
+	return nil
+}
+
 // Lock legt een slot op een bestand (een pad in de repository). Het bestand moet er zijn: een slot
 // op een typfout is een slot dat niemand ooit nodig heeft.
 func (s *LFSService) Lock(ctx context.Context, root, file string) error {

@@ -4,6 +4,7 @@ import { ActionState } from './action-state';
 import { Latest } from './latest';
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, LFSLockInfo, LFSLocks } from '../wails/backend';
+import { ChangesStore } from './changes-store';
 
 /** Hoe het ontgrendelen afliep. `uncommitted`: het bestand heeft wijzigingen; de weergave vraagt of het toch moet. */
 export type UnlockOutcome = 'done' | 'uncommitted' | 'failed';
@@ -22,6 +23,7 @@ export type UnlockOutcome = 'done' | 'uncommitted' | 'failed';
 export class LfsLockStore {
 
   private readonly backend = inject(Backend);
+  private readonly changes = inject(ChangesStore);
 
   private readonly state = signal<LFSLocks | null>(null);
   private readonly errorState = signal<AppError | null>(null);
@@ -95,6 +97,23 @@ export class LfsLockStore {
         this.loadingState.set(false);
       }
     }
+  }
+
+  /**
+   * Haalt de LFS-bestanden van de huidige commit op en zet ze in de werkmap (`git lfs pull`). Daarna
+   * staan er andere bestanden in de werkmap, dus de status ververst. Een fout staat in `actionError`.
+   */
+  async pull(): Promise<boolean> {
+
+    const root = this.root;
+
+    if (root === null) {
+      return false;
+    }
+
+    const result = await this.action.run(() => this.backend.lfsPull(root), { after: () => this.changes.refresh() });
+
+    return result.ok;
   }
 
   /** Legt een slot op een bestand (een pad in de repository). */

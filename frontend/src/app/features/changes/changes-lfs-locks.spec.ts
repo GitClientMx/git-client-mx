@@ -137,6 +137,36 @@ describe('ChangesPage met LFS-locks', () => {
     expect(backend.lfsLocks).not.toHaveBeenCalled();
   });
 
+  it('haalt de LFS-bestanden op met Pull LFS files, en laat de knop zolang het duurt niet nog eens drukken', async () => {
+    let finish: () => void = () => undefined;
+
+    backend.lfsPull.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+
+    const root = await render();
+
+    await locksShown(root);
+    button(root, 'Pull LFS files')?.click();
+
+    await eventually(() => expect(backend.lfsPull).toHaveBeenCalledWith(ROOT));
+    await eventually(() => expect(button(root, 'Working…')?.disabled).toBe(true));
+    expect(button(root, 'Lock file…')?.disabled).toBe(true);
+
+    finish();
+    await eventually(() => expect(button(root, 'Pull LFS files')?.disabled).toBe(false));
+    expect(backend.lfsPull).toHaveBeenCalledTimes(1);
+  });
+
+  it('toont waarom het ophalen mislukte', async () => {
+    backend.lfsPull.mockRejectedValue(new AppError('lfs_missing', ''));
+
+    const root = await render();
+
+    await locksShown(root);
+    button(root, 'Pull LFS files')?.click();
+
+    await eventually(() => expect(root.querySelector('.note--danger')?.textContent).toContain('git-lfs'));
+  });
+
   it('toont de sloten met wie ze heeft, en vraagt de server één keer', async () => {
     const root = await render();
 

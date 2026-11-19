@@ -386,7 +386,7 @@ export class ChangesStore {
       const origPath = selection.area === 'staged' ? file.origPath : '';
       const area = diffArea(file, selection.area);
       const diff = await this.backend.diff(root, file.path, origPath, area, this.preferences.ignoreWhitespace());
-      const images = diff.binary && isImagePath(file.path) ? await this.backend.images(root, file.path, origPath, area).catch(() => null) : null;
+      const images = (diff.binary || diff.lfs !== null) && isImagePath(file.path) ? await this.backend.images(root, file.path, origPath, area).catch(() => null) : null;
 
       if (isCurrent()) {
         // Een verversing (focus, repo:changed) mag de gekozen regels niet weggooien zolang ze nog

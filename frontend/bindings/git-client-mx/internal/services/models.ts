@@ -2556,6 +2556,12 @@ export class ImagePair {
     "after": string;
     "tooLarge": boolean;
 
+    /**
+     * LFSMissing: een kant staat in Git LFS en is niet gedownload; er is dan alleen de pointer, en
+     * die kant ontbreekt hier. De weergave wijst naar Pull LFS files.
+     */
+    "lfsMissing": boolean;
+
     /** Creates a new ImagePair instance. */
     constructor($$source: Partial<ImagePair> = {}) {
         if (!("before" in $$source)) {
@@ -2566,6 +2572,9 @@ export class ImagePair {
         }
         if (!("tooLarge" in $$source)) {
             this["tooLarge"] = false;
+        }
+        if (!("lfsMissing" in $$source)) {
+            this["lfsMissing"] = false;
         }
 
         Object.assign(this, $$source);

@@ -45,7 +45,10 @@
         }
       </div>
     } @else if (diff(); as diff) {
-      @if (diff.submodule !== null || (diff.lfs !== null && !pointerText())) {
+      @if (diff.lfs !== null && images(); as pair) {
+        <!-- Een afbeelding in Git LFS: de afbeelding zelf in plaats van de pointer, tenzij het object niet gedownload is. -->
+        <app-image-diff [pair]="pair" />
+      } @else if (diff.submodule !== null || (diff.lfs !== null && !pointerText())) {
         <!-- Zeldzaam: de weergave van een submodule of LFS-object laadt pas als hij nodig is. -->
         @defer {
           <app-diff-summary [diff]="diff" (showPointer)="pointerText.set(true)" />

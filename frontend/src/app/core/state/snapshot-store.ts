@@ -320,7 +320,7 @@ export class SnapshotStore {
 
     try {
       const diff = await this.backend.commitDiff(root, hash, file.path, file.origPath, this.preferences.ignoreWhitespace());
-      const images = diff.binary && isImagePath(file.path) ? await this.backend.commitImages(root, hash, file.path, file.origPath).catch(() => null) : null;
+      const images = (diff.binary || diff.lfs !== null) && isImagePath(file.path) ? await this.backend.commitImages(root, hash, file.path, file.origPath).catch(() => null) : null;
 
       if (isCurrent()) {
         this.diffState.set(diff);

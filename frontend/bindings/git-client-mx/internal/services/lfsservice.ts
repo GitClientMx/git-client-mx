@@ -33,6 +33,16 @@ export function Locks(root: string): $CancellablePromise<$models.LFSLocks> {
 }
 
 /**
+ * Pull haalt de LFS-bestanden van de huidige commit op en zet ze in de werkmap, in plaats van de
+ * pointers (`git lfs pull`): voor wie zonder ze klonen of een branch wisselde, of een repository
+ * zonder git-lfs opende. Wat al lokaal is, wordt niet nog eens opgehaald. De logins zijn die van
+ * git. Zonder git-lfs is de fout CodeLFSMissing.
+ */
+export function Pull(root: string): $CancellablePromise<void> {
+    return $Call.ByID(3397604373, root);
+}
+
+/**
  * Status zegt of root Git LFS gebruikt en of git-lfs er is. Zonder git-lfs ziet de gebruiker in
  * de werkmap de pointers in plaats van de bestanden; de diff toont ze wel als LFS-object.
  */

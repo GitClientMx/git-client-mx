@@ -985,8 +985,15 @@ werk doen, met de logins van git. Let op: `git lfs locks --json` meldt een serve
 zonder `--json`, zodat een fout een melding is en geen lege lijst. Zie *Submodules en LFS* in
 [ONTWIKKELEN.md](ONTWIKKELEN.md).
 
-Nog open: LFS-objecten ophalen of pushen vanuit de app (`git lfs pull`), en een afbeelding in LFS
-als afbeelding tonen. Bij de locks: een slot van een ander laat zich niet geforceerd opheffen als de
+Pull en afbeeldingen (19 nov. 2026): **Pull LFS files** in de groep LFS locks van Changes
+(`LFSService.Pull`, `git lfs pull`, met `GIT_LITERAL_PATHSPECS=0`: de runner zet 1, en git-lfs laat de
+pointers dan stil staan, zonder fout). Een afbeelding in LFS toont de diff als afbeelding: de
+afbeeldingen (`imageLoader`) vervangen een pointer door het object uit `lfs/objects`
+(`Runner.LFSObject`, de gedeelde git-map), en zonder object staat er `ImagePair.lfsMissing` en een
+verwijzing naar Pull. Alle vijf de plekken met afbeeldingen (Changes, Historie, Compare, Lost & found,
+snapshots) doen het.
+
+Nog open: LFS-objecten pushen vanuit de app. Bij de locks: een slot van een ander laat zich niet geforceerd opheffen als de
 server niet zegt van wie sloten zijn, en een bestand dat `lockable` is en niet vastligt (git-lfs zet
 het dan op alleen-lezen) toont de app niet. Geneste submodules beheren vanuit de
 bovenliggende repository (nu via **Open** als tab), `submodule sync` na een gewijzigde URL in

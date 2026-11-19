@@ -102,6 +102,18 @@ file stored in Git LFS was removed", with a **Before** and an **After** line. Ea
 that version and the first characters of its fingerprint. Want the raw text anyway? **Show pointer
 text** switches to a normal diff of the pointer.
 
+An LFS file that is an image (PNG, JPEG, SVG and so on) shows as the image itself, **Before** and **After**
+side by side, the same as an image that is not in LFS. That works as soon as the file has been downloaded. If
+it has not, the pane says so and points to **Pull LFS files**.
+
+### Download the files: Pull LFS files
+
+After a clone without Git LFS, or on a branch you have not used yet, the files in your working tree can still be
+pointers. In **Changes**, the **LFS locks** group has a button **Pull LFS files**. It runs `git lfs pull`: it
+downloads what is missing from the LFS server (with your usual git login) and puts the real files in your
+working tree. What you already have is not downloaded again. The button reads *Working…* while it runs, and
+big files can take a while.
+
 ### When git-lfs is not installed
 
 The app finds out that a repository uses LFS from a `.gitattributes` rule with `filter=lfs`. If
@@ -110,8 +122,8 @@ installed**. It explains what goes wrong: those files are small pointer files in
 instead of their content, and a file you change or add goes into git itself instead of into LFS.
 
 To fix it, install Git LFS (it comes with Git for Windows; on Linux and macOS use your package
-manager), then run `git lfs install` and `git lfs pull` in a terminal. Press **Check again** in the
-bar and it goes away. [Repository health](../repository-health/) reports the same thing.
+manager), then run `git lfs install` in a terminal. Press **Check again** in the
+bar and it goes away; **Pull LFS files** then downloads the files. [Repository health](../repository-health/) reports the same thing.
 
 ### LFS locks
 

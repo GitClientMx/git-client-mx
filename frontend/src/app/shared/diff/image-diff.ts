@@ -11,6 +11,10 @@ import { ImagePair } from '../../core/wails/backend';
   template: `
     @if (pair().tooLarge) {
       <p class="images__message">This image is too large to show here.</p>
+    } @else if (pair().lfsMissing) {
+      <p class="images__message">
+        This image is in Git LFS and has not been downloaded. Use Pull LFS files in Changes to get it.
+      </p>
     } @else {
       <div class="images">
         <figure class="image">
