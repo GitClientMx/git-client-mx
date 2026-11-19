@@ -224,3 +224,7 @@ Playwright end-to-end tests, all running in CI.
 
 The screenshots above come from a made-up demo repository and are generated with
 `npm run screenshots` in `frontend`.
+
+## License
+
+Git Client MX is released under the [MIT License](LICENSE).
