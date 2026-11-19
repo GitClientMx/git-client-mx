@@ -159,8 +159,45 @@
         {{ c.files.length + c.moreFiles | plural: 'file' }} changed
         <span class="files__stat"><span class="tone--added">+{{ c.insertions }}</span> <span class="tone--deleted">−{{ c.deletions }}</span></span>
         <span class="files__note">{{ c.mode === modes.CompareDirect ? 'directly from ' + names().a : 'since the merge base' }}</span>
+        <span class="files__views" role="group" aria-label="File view">
+          <button type="button" class="button button--small" title="Show the files as a list" [attr.aria-pressed]="filesView() === 'list'" (click)="filesView.set('list')">
+            <app-icon name="list" [size]="14" />
+            List
+          </button>
+          <button type="button" class="button button--small" title="Show the files as a tree of folders" [attr.aria-pressed]="filesView() === 'tree'" (click)="filesView.set('tree')">
+            <app-icon name="tree" [size]="14" />
+            Tree
+          </button>
+        </span>
       </h2>
-      @if (c.files.length > 0) {
+      @if (c.files.length > 0 && filesView() === 'tree') {
+        <ul ngTree #fileTreeRoot="ngTree" class="files__list" selectionMode="follow" [value]="selectedFiles()" (valueChange)="onTreeValue($event)" aria-label="Changed files">
+          <ng-container [ngTemplateOutlet]="nodes" [ngTemplateOutletContext]="{ $implicit: fileTree(), parent: fileTreeRoot }" />
+        </ul>
+
+        <ng-template #nodes let-list let-parent="parent">
+          @for (node of list; track node.key) {
+            @if (node.item; as file) {
+              <li ngTreeItem class="file" [parent]="parent" [value]="node.key" [label]="node.label" [title]="node.key" [attr.data-path]="node.key">
+                <span class="file__badge" [class]="'tone--' + badge(file).tone" [title]="badge(file).title">{{ badge(file).letter }}</span>
+                <span class="file__name">{{ name(file) }}</span>
+              </li>
+            } @else {
+              <li ngTreeItem #folder="ngTreeItem" class="folder" [parent]="parent" [value]="dirPrefix + node.key" [label]="node.label" [selectable]="false" [expanded]="true">
+                <span class="folder__label" [title]="node.key"><span class="folder__chevron" aria-hidden="true">{{ folder.expanded() ? '▾' : '▸' }}</span>{{ node.label }}</span>
+                <ul role="group" class="folder__children">
+                  <ng-template ngTreeItemGroup #group="ngTreeItemGroup" [ownedBy]="folder">
+                    <ng-container [ngTemplateOutlet]="nodes" [ngTemplateOutletContext]="{ $implicit: node.children, parent: group }" />
+                  </ng-template>
+                </ul>
+              </li>
+            }
+          }
+        </ng-template>
+        @if (c.moreFiles > 0) {
+          <p class="files__empty">{{ c.moreFiles | plural: 'more file' : 'more files' }} not shown.</p>
+        }
+      } @else if (c.files.length > 0) {
         <ul ngListbox class="files__list" selectionMode="explicit" [readonly]="true" [value]="selectedFiles()" aria-label="Changed files">
           @for (file of c.files; track file.path) {
             <li

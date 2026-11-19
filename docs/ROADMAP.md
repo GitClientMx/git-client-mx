@@ -610,7 +610,9 @@ niet elke verandering in de repository, want een `git add` zou anders telkens ee
 starten; zie *Vanzelf verversen* in [ONTWIKKELEN.md](ONTWIKKELEN.md). Vitest in `compare-store.spec.ts`
 en `compare-page.spec.ts`.
 
-Nog open: de bestanden als boom in plaats van een lijst.
+De bestanden staan ook als boom van mappen (19 nov. 2026): **List** en **Tree** boven de bestanden,
+het gekozen beeld onthouden (`compare-files-view`), met `buildTree` en de boom van Aria zoals in
+Changes. Een map met één submap staat samengevoegd.
 
 ## Veiligheid, in de lijn van Ongedaan maken
 

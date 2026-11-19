@@ -4,7 +4,7 @@ import { Router, provideRouter } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
-import { CompareMode, Comparison } from '../../core/wails/backend';
+import { ChangeKind, CompareMode, Comparison } from '../../core/wails/backend';
 import { branchList, comparison, createFakeBackend, entry, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { olderFirst } from './compare-link';
 import { ComparePage } from './compare-page';
@@ -236,6 +236,41 @@ describe('ComparePage', () => {
     expect(root.querySelector('.notice [role="alert"]')).not.toBeNull();
     expect(root.querySelector('app-commit-list')).toBeNull();
     expect(root.querySelector('app-diff-panel')).toBeNull();
+  });
+
+  it('toont de bestanden als boom van mappen, en onthoudt die keuze', async () => {
+    backend.compare.mockResolvedValue(
+      comparison({
+        files: [
+          { path: 'src/app/a.ts', origPath: '', change: ChangeKind.ChangeModified },
+          { path: 'src/app/b.ts', origPath: '', change: ChangeKind.ChangeAdded },
+          { path: 'README.md', origPath: '', change: ChangeKind.ChangeModified },
+        ],
+      }),
+    );
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.files__list .file')).toHaveLength(3));
+    expect(root.querySelector('.files__list .folder')).toBeNull();
+
+    const tree = [...root.querySelectorAll<HTMLButtonElement>('.files__views button')].find((b) => b.textContent?.trim() === 'Tree');
+
+    tree?.click();
+
+    // Een map met één submap staat samengevoegd (src/app), met zijn bestanden eronder.
+    await vi.waitFor(() => expect(root.querySelector('.files__list .folder')).not.toBeNull());
+    expect([...root.querySelectorAll('.folder__label')].map((label) => label.textContent?.replace(/[▾▸\s]/g, ''))).toEqual(['src/app']);
+    expect([...root.querySelectorAll('.files__list .file')].map((file) => file.getAttribute('data-path')).sort()).toEqual([
+      'README.md',
+      'src/app/a.ts',
+      'src/app/b.ts',
+    ]);
+    expect(localStorage.getItem('compare-files-view')).toBe('tree');
+
+    // Een bestand in de boom kiezen toont zijn diff.
+    root.querySelector<HTMLElement>('.files__list .file[data-path="src/app/b.ts"]')?.focus();
+    await vi.waitFor(() => expect(backend.compareDiff).toHaveBeenCalledWith(ROOT, BASE, B, 'src/app/b.ts', '', false));
   });
 
   it('zegt het als A en B dezelfde commit zijn', async () => {

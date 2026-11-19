@@ -562,7 +562,7 @@ describe('WorktreesPage', () => {
 
     await vi.waitFor(() => expect(root.querySelector('.card')?.textContent).toContain('Sent to the agent automatically: 2 of 2'));
     expect(root.querySelector('.card')?.textContent).toContain('the rest is up to you');
-    expect(button(root, 'Auto-send: 2Ã—')).toBeDefined();
+    expect(button(root, 'Auto-send: 2×')).toBeDefined();
   });
 
   it('stelt een testcommando voor uit de projectbestanden, maar alleen als er nog geen is', async () => {
