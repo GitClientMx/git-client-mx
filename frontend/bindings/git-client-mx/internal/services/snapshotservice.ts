@@ -51,6 +51,22 @@ export function Restore(root: string, hash: string): $CancellablePromise<string[
 }
 
 /**
+ * Rewind zet de bestanden van de worktree op worktree terug zoals ze waren bij snapshot hash: wat de
+ * agent sindsdien veranderde, gaat terug, en wat hij toevoegde, gaat weg. Anders dan Restore doet het
+ * dus ook wat de snapshot zelf niet veranderde. Commits blijven staan, en de index blijft zoals hij is.
+ * 
+ * Er gaat niets onherstelbaar verloren: eerst bewaart Rewind de huidige stand als snapshot, en het
+ * terugzetten staat in Ongedaan maken. Heeft de worktree intussen een andere HEAD dan toen (een commit,
+ * reset of checkout), dan weigert Rewind met rewind_head_moved. Geeft de paden die hij terugzette; leeg
+ * als alles al zo was.
+ */
+export function Rewind(root: string, worktree: string, hash: string): $CancellablePromise<string[]> {
+    return $Call.ByID(2166420066, root, worktree, hash).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * SetSettings bewaart het interval (1 tot 120 minuten) en de bewaartijd (1 tot 90 dagen). De
  * lopende lus leest ze elke ronde opnieuw, dus ze gelden meteen.
  */

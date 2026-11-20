@@ -111,6 +111,9 @@ const (
 	CodeNoQueueFeedback = "no_queue_feedback"
 	// CodeNoCIFailure: de forge meldt voor de commit van de agent geen falende CI-job.
 	CodeNoCIFailure = "no_ci_failure"
+	// CodeRewindHeadMoved: de worktree heeft sinds de snapshot een andere HEAD (een commit, reset of
+	// checkout); terugspoelen zou de bestanden van twee stappen mengen. Zet de branch eerst terug met Reset.
+	CodeRewindHeadMoved = "rewind_head_moved"
 	// CodeSplitMismatch: de nieuwe commits leveren niet precies de oude boom op; de branch is niet verschoven.
 	CodeSplitMismatch = "split_mismatch"
 	// CodeForgeUnsupported: de forge achter de remote kan de app geen pull of merge request laten

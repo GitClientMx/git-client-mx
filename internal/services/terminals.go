@@ -112,6 +112,8 @@ type TerminalService struct {
 	next      int
 	// promptObservers: zie onPrompt.
 	promptObservers []func(terminal Terminal, state PromptState)
+	// submitObservers: zie onSubmit.
+	submitObservers []func(terminal Terminal, prompt string)
 }
 
 type terminal struct {
@@ -140,12 +142,41 @@ type terminal struct {
 // te vertrouwen.
 func EnableAgentHooks(terminals *TerminalService, dir string) (stop func()) {
 	hooks := NewAgentHooks(dir, terminals.setPrompt)
+	hooks.onSubmit = terminals.promptSubmitted
 
 	terminals.mu.Lock()
 	terminals.hooks = hooks
 	terminals.mu.Unlock()
 
 	return hooks.Close
+}
+
+// onSubmit laat fn aanroepen als Claude Code in een terminal een opdracht kreeg, met die terminal en de
+// opdracht, voordat de agent eraan begint. fn mag niet lang duren: Claude Code wacht erop.
+func (s *TerminalService) onSubmit(fn func(terminal Terminal, prompt string)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.submitObservers = append(s.submitObservers, fn)
+}
+
+// promptSubmitted geeft een opdracht aan wie meekijkt (zie onSubmit).
+func (s *TerminalService) promptSubmitted(id, prompt string) {
+	s.mu.Lock()
+	t := s.find(id)
+	var info Terminal
+	if t != nil {
+		info = t.info
+	}
+	observers := slices.Clone(s.submitObservers)
+	s.mu.Unlock()
+
+	if t == nil || !info.Running {
+		return
+	}
+	for _, fn := range observers {
+		fn(info, prompt)
+	}
 }
 
 // onPrompt laat fn aanroepen als de stand van een terminal veranderde, met die terminal.

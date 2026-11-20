@@ -61,6 +61,9 @@ type hookTarget struct {
 type AgentHooks struct {
 	dir      string
 	onPrompt func(terminal string, state PromptState)
+	// onSubmit krijgt de opdracht die Claude Code zojuist kreeg (UserPromptSubmit), voordat de hook
+	// antwoordt: Claude Code wacht erop, dus wat hier gebeurt, gebeurt vóór de agent aan het werk gaat.
+	onSubmit func(terminal, prompt string)
 
 	mu       sync.Mutex
 	listener net.Listener
@@ -200,12 +203,16 @@ func (h *AgentHooks) serve(w http.ResponseWriter, r *http.Request) {
 
 	var body struct {
 		NotificationType string `json:"notification_type"`
+		Prompt           string `json:"prompt"`
 	}
 	data, err := io.ReadAll(io.LimitReader(r.Body, maxHookBody))
 	if err == nil {
 		_ = json.Unmarshal(data, &body) //nolint:errcheck // Zonder velden telt alleen de gebeurtenis.
 	}
 
+	if parts[2] == "UserPromptSubmit" && h.onSubmit != nil {
+		h.onSubmit(target.terminal, body.Prompt)
+	}
 	if state, known := stateOf(parts[2], body.NotificationType); known && h.onPrompt != nil {
 		h.onPrompt(target.terminal, state)
 	}

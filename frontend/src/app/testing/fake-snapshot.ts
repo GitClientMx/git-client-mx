@@ -19,6 +19,7 @@ export function snapshot(hash: string, overrides: Partial<Snapshot> = {}): Snaps
     files: ['a.txt'],
     fileCount: 1,
     skipped: [],
+    prompt: '',
     ...overrides,
   };
 }

@@ -781,6 +781,16 @@ export class Backend {
   }
 
   /**
+   * Spoelt de bestanden van de worktree terug naar een snapshot van vóór een opdracht aan de agent:
+   * wat sindsdien veranderde gaat terug, wat erbij kwam gaat weg. Commits blijven staan; is HEAD
+   * sindsdien verschoven, dan is de fout rewind_head_moved. Geeft de paden die terugkwamen.
+   */
+  rewindSnapshot(root: string, worktree: string, hash: string): Promise<string[]> {
+
+    return call(() => SnapshotService.Rewind(root, worktree, hash));
+  }
+
+  /**
    * Zet de bestanden van een snapshot terug in de werkmap, na eerst de huidige stand te bewaren.
    * Zou dat eigen werk overschrijven, dan is de fout snapshot_conflict met de paden. Geeft de
    * paden die terugkwamen.

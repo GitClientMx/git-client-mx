@@ -12,6 +12,7 @@ import { splitPath } from '../../shared/paths';
 import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
 import { boundaryChange } from './boundaries';
+import { PromptTimeline } from './prompt-timeline';
 import { WorktreeActions } from './worktree-actions';
 import { WorktreeStateLabel } from './worktree-state';
 import { divergenceText, timeAgo } from './worktree-text';
@@ -25,7 +26,7 @@ import { plural } from '../../shared/format';
  */
 @Component({
   selector: 'app-worktree-details',
-  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, DiffPanel, Icon, Splitter, WorktreeStateLabel],
+  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, DiffPanel, Icon, PromptTimeline, Splitter, WorktreeStateLabel],
   templateUrl: './worktree-details.html',
   styleUrl: './worktree-details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

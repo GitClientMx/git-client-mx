@@ -6922,6 +6922,11 @@ export class Snapshot {
      */
     "skipped": string[];
 
+    /**
+     * Prompt is bij SnapshotPrompt het begin van de opdracht die de agent daarna kreeg.
+     */
+    "prompt": string;
+
     /** Creates a new Snapshot instance. */
     constructor($$source: Partial<Snapshot> = {}) {
         if (!("hash" in $$source)) {
@@ -6953,6 +6958,9 @@ export class Snapshot {
         }
         if (!("skipped" in $$source)) {
             this["skipped"] = [];
+        }
+        if (!("prompt" in $$source)) {
+            this["prompt"] = "";
         }
 
         Object.assign(this, $$source);
@@ -7010,6 +7018,12 @@ export enum SnapshotReason {
     SnapshotRebase = "rebase",
     SnapshotRestore = "restore",
     SnapshotRemoveWorktree = "removeWorktree",
+
+    /**
+     * SnapshotPrompt: vlak voordat een agent een opdracht kreeg (zie RecordPrompts). Anders dan de
+     * rest ook als er niets te bewaren is: elke opdracht heeft zo een punt om naar terug te spoelen.
+     */
+    SnapshotPrompt = "prompt",
 };
 
 /**

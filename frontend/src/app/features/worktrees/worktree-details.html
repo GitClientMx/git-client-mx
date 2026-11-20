@@ -118,6 +118,10 @@
   </div>
 </header>
 
+@if (w.agent) {
+  <app-prompt-timeline [worktree]="w" />
+}
+
 @if (w.conflicts.length > 0 || w.overlaps.length > 0 || w.editing.length > 0) {
   <section class="warnings" aria-label="Conflicts">
     @if (w.conflicts.length > 0) {

@@ -45,6 +45,9 @@ const (
 	SnapshotRebase         SnapshotReason = "rebase"
 	SnapshotRestore        SnapshotReason = "restore"
 	SnapshotRemoveWorktree SnapshotReason = "removeWorktree"
+	// SnapshotPrompt: vlak voordat een agent een opdracht kreeg (zie RecordPrompts). Anders dan de
+	// rest ook als er niets te bewaren is: elke opdracht heeft zo een punt om naar terug te spoelen.
+	SnapshotPrompt SnapshotReason = "prompt"
 )
 
 // Hoeveel de lijst er hoogstens toont, en hoe groot een niet-gevolgd bestand mag zijn om mee te
@@ -90,6 +93,8 @@ type Snapshot struct {
 	FileCount int      `json:"fileCount"`
 	// Skipped zijn niet-gevolgde bestanden die te groot waren om mee te nemen.
 	Skipped []string `json:"skipped"`
+	// Prompt is bij SnapshotPrompt het begin van de opdracht die de agent daarna kreeg.
+	Prompt string `json:"prompt"`
 }
 
 // SnapshotSettings is hoe vaak de app een snapshot maakt en hoe lang hij hem bewaart.
@@ -496,24 +501,37 @@ func (w *Workspace) takeSnapshot(ctx context.Context, worktree string, reason Sn
 // saveSnapshot bewaart state als snapshot, maar niet als de tree die van HEAD is (geen ongecommit
 // werk) of die van de vorige snapshot van deze worktree. Geeft de hash, of leeg.
 func (w *Workspace) saveSnapshot(ctx context.Context, worktree string, state snapshotState, reason SnapshotReason) (string, error) {
+	return w.saveSnapshotNote(ctx, worktree, state, reason, "")
+}
+
+// saveSnapshotNote is saveSnapshot met een notitie in het bericht: bij SnapshotPrompt de opdracht. Een
+// snapshot voor een opdracht wordt altijd gemaakt, ook zonder ongecommit werk of met dezelfde tree als
+// de vorige: de tijdlijn van de agent heeft dan toch een punt per opdracht.
+func (w *Workspace) saveSnapshotNote(ctx context.Context, worktree string, state snapshotState, reason SnapshotReason, note string) (string, error) {
 	runner := w.git
 
-	headTree, err := w.commitTree(ctx, worktree, state.head.Commit)
-	if err != nil {
-		return "", err
-	}
-	if state.tree == headTree {
-		return "", nil
-	}
-	previous, err := runner.TreeOf(ctx, worktree, state.place.ref)
-	if err != nil {
-		return "", err
-	}
-	if state.tree == previous {
-		return "", nil
+	if reason != SnapshotPrompt {
+		headTree, err := w.commitTree(ctx, worktree, state.head.Commit)
+		if err != nil {
+			return "", err
+		}
+		if state.tree == headTree {
+			return "", nil
+		}
+		previous, err := runner.TreeOf(ctx, worktree, state.place.ref)
+		if err != nil {
+			return "", err
+		}
+		if state.tree == previous {
+			return "", nil
+		}
 	}
 
 	message := snapshotMessage(reason, worktree, state.head.Branch, state.skipped)
+	if note != "" {
+		message += keyPrompt + literalLine(note, maxPromptNote) + "\n"
+	}
+
 	commit, err := runner.CommitSnapshot(ctx, worktree, state.tree, state.head.Commit, message)
 	if err != nil {
 		return "", err
@@ -591,7 +609,11 @@ const (
 	keyBranch   = "Branch: "
 	keyReason   = "Reason: "
 	keySkipped  = "Skipped: "
+	keyPrompt   = "Prompt: "
 )
+
+// maxPromptNote is hoeveel tekens van een opdracht in het bericht van een snapshot komen.
+const maxPromptNote = 200
 
 // snapshotSubjects zijn de onderwerpen per reden; Engels, want de app toont ze als commit.
 var snapshotSubjects = map[SnapshotReason]string{
@@ -604,6 +626,7 @@ var snapshotSubjects = map[SnapshotReason]string{
 	SnapshotRebase:         "Snapshot before an interactive rebase",
 	SnapshotRestore:        "Snapshot before restoring another snapshot",
 	SnapshotRemoveWorktree: "Snapshot before removing the worktree",
+	SnapshotPrompt:         "Snapshot before a prompt to the agent",
 }
 
 // maxSkippedInMessage is hoeveel te grote bestanden het bericht noemt.
@@ -643,6 +666,8 @@ func parseSnapshotMessage(message string) Snapshot {
 			snapshot.Reason = SnapshotReason(strings.TrimPrefix(line, keyReason))
 		case strings.HasPrefix(line, keySkipped):
 			snapshot.Skipped = append(snapshot.Skipped, strings.TrimPrefix(line, keySkipped))
+		case strings.HasPrefix(line, keyPrompt):
+			snapshot.Prompt = strings.TrimPrefix(line, keyPrompt)
 		}
 	}
 

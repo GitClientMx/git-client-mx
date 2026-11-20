@@ -37,6 +37,14 @@ func TestSecrets(t *testing.T) {
 			"credential.https://example.invalid.password geheim",
 			"credential.https://example.invalid.password <redacted>",
 		},
+		{
+			"use token ghp_abcdefghijklmnopqrstuvwxyz0123456789 to push, or glpat-abcdefghij0123456789",
+			"use token <redacted> to push, or <redacted>",
+		},
+		{
+			"export ANTHROPIC_API_KEY=sk-ant-api03-abcdefghijklmnop-qrstuvwx and AWS AKIAABCDEFGHIJKLMNOP",
+			"export ANTHROPIC_API_KEY=<redacted> and AWS <redacted>",
+		},
 	}
 	for _, tt := range tests {
 		if got := Secrets(tt.in); got != tt.want {

@@ -72,6 +72,7 @@ export type ErrorCode =
   | 'no_queue_feedback'
   | 'no_ci_failure'
   | 'split_mismatch'
+  | 'rewind_head_moved'
   | 'forge_unsupported'
   | 'forge_no_token'
   | 'forge_no_access'
@@ -167,6 +168,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'no_queue_feedback',
   'no_ci_failure',
   'split_mismatch',
+  'rewind_head_moved',
   'forge_unsupported',
   'forge_no_token',
   'forge_no_access',

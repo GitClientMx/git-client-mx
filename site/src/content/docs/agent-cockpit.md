@@ -119,6 +119,25 @@ whom, is listed in [Logins and privacy](../logins-and-privacy/#creating-a-pull-r
 The forge decides what happens next: reviews, checks and the merge itself take place there. The app does
 not follow the request afterwards.
 
+## Go back to before a prompt
+
+An agent can go the wrong way after your third instruction. Claude Code has its own checkpoints, but you do not
+see them next to git. For an agent you started with **Start in app**, the app saves a [snapshot](../lost-and-found/) of
+its worktree **just before each prompt**, with the first line of the prompt as its label. Select the agent and the
+panel shows **Before each prompt**: the last eight prompts, with the time and how many files were changed at that point.
+
+Press **Rewind to here…** on a prompt to put the files of the worktree back as they were just before it. What the agent
+changed since then is undone, and what it added is removed. The app first saves the current state as a snapshot, and
+**Undo** brings it back.
+
+- **Commits stay.** Rewind only brings back files. If the agent committed since then, the app refuses and says so:
+  reset the branch first (see [History](../history-actions/)), or pick a newer prompt.
+- **Interrupt the agent first** (Esc in its terminal). Otherwise it may write files while the app puts them back.
+- **Files that git ignores** (like `node_modules` or build output) are not part of a snapshot and are left alone.
+- The prompt text is stored in the snapshot, with passwords and tokens replaced. The snapshots follow the same
+  retention as the others (a week by default, see Settings).
+- Prompts typed in a Claude Code that you started yourself, outside the app, are not followed.
+
 ## When the CI on the forge fails
 
 The merge queue tests a branch on your machine. On a team repository the real CI runs on the forge, and it can fail

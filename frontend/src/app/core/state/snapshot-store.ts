@@ -23,6 +23,7 @@ const REASONS: Record<SnapshotReason, string> = {
   [SnapshotReason.SnapshotRebase]: 'Before an interactive rebase',
   [SnapshotReason.SnapshotRestore]: 'Before restoring a snapshot',
   [SnapshotReason.SnapshotRemoveWorktree]: 'Before removing the worktree',
+  [SnapshotReason.SnapshotPrompt]: 'Before a prompt to the agent',
 };
 
 /** Waarom de app de snapshot maakte, voor de gebruiker. */
@@ -256,6 +257,37 @@ export class SnapshotStore {
       // De werkmap is veranderd; daarna biedt Undo het terugdraaien aan.
       await Promise.all([this.changes.refresh(), this.reload()]);
       this.noticeState.set(restoredText(restored));
+    } catch (error) {
+      this.actionErrorState.set(toAppError(error));
+    } finally {
+      this.busyState.set(false);
+    }
+  }
+
+  /**
+   * Spoelt de worktree van snapshot terug naar het punt van die snapshot (zie Backend.rewindSnapshot):
+   * ook wat de agent sindsdien veranderde of toevoegde. De backend bewaart eerst de huidige stand, en
+   * daarna kan het terug met Undo. De bevestiging vraagt de aanroeper.
+   */
+  async rewind(snapshot: Snapshot): Promise<void> {
+
+    const root = this.root();
+
+    if (root === null || this.busyState()) {
+      return;
+    }
+
+    this.busyState.set(true);
+    this.actionErrorState.set(null);
+    this.noticeState.set(null);
+
+    try {
+      const restored = await this.backend.rewindSnapshot(root, snapshot.worktree, snapshot.hash);
+
+      await Promise.all([this.changes.refresh(), this.reload()]);
+      this.noticeState.set(
+        restored.length === 0 ? 'Nothing to rewind: the files are already as they were then.' : `Rewound ${restored.length} ${restored.length === 1 ? 'file' : 'files'}.`,
+      );
     } catch (error) {
       this.actionErrorState.set(toAppError(error));
     } finally {

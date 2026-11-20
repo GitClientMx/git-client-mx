@@ -19,6 +19,9 @@ var (
 	authorization = regexp.MustCompile(`(?i)(authorization\s*:\s*(?:basic|bearer|token|negotiate|digest)?\s*)\S+`)
 	// Een regel uit `git config --list` of `--get-regexp` met een sleutel die naar een geheim
 	// klinkt: "http.https://x.extraheader=…", "remote.origin.password …".
+	// Een los token met een bekend voorvoegsel, ook buiten een URL: in een opdracht, een log of een
+	// foutmelding. Alleen vormen die niet met een gewoon woord te verwarren zijn.
+	bareToken = regexp.MustCompile(`\b(?:(?:gh[pousr]_|glpat-|gldt-|xox[abprs]-|sk-ant-)[A-Za-z0-9_-]{16,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16})\b`)
 	secretKey = regexp.MustCompile(`(?im)^(\S*(?:extraheader|password|passwd|token|secret|apikey|api-key)\S*?)([=\s])\S.*$`)
 )
 
@@ -40,6 +43,8 @@ func Secrets(text string) string {
 		return parts[1] + redacted + "@"
 	})
 	text = authorization.ReplaceAllString(text, "${1}"+redacted)
+
+	text = bareToken.ReplaceAllString(text, redacted)
 
 	return secretKey.ReplaceAllString(text, "${1}${2}"+redacted)
 }

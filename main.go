@@ -179,6 +179,8 @@ func main() {
 		// Claude Code meldt met hooks wat hij doet (aan zijn prompt, aan het werk, wachtend op de
 		// gebruiker): beter dan raden uit wat er op het scherm verschijnt.
 		defer services.EnableAgentHooks(terminals, filepath.Join(filepath.Dir(settingsPath), "hooks"))()
+		// Elke opdracht aan een agent begint met een snapshot van zijn worktree: de tijdlijn om naar terug te spoelen.
+		services.RecordPrompts(terminals, workspace)
 	}
 	worktrees := services.NewWorktreeService(workspace, trash.Move, launcher, terminals, statuses)
 	// De groepen pogingen van Best-of-N staan in de instellingen, per repository.
