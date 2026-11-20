@@ -571,6 +571,14 @@ Fase 3 is klaar (19 nov. 2026): **Release…** in de werkbalk van Branches.
 - Tests: `release_test.go` (versies, plan, tag maken en pushen naar een kale repository, weigeringen,
   geen tag na een mislukte push) en Vitest voor store, dialoog en pagina.
 
+De release-pagina volgen (20 nov. 2026): naast CI volgt de balk na **Release…** wat de workflow bij de forge maakt
+(`ForgeService.ReleasePage`, `forge.ReleaseFinder`: GitHub en Forgejo `/releases/tags/{tag}`, GitLab `/releases/{tag}`).
+De balk meldt "The release is on the forge with N files" en **Open release page** opent hem. Het aantal bestanden
+verandert nog even (de workflow uploadt ze), dus de store vraagt door tot twee antwoorden gelijk zijn. Zonder release na
+afloop van CI vraagt hij zeldzamer (elke minuut), tot het half uur om is. Een rate limit of weigering geeft geen fout
+maar "nog niet gevonden", en blokkeert de forge even, zoals bij CI. Go-tests voor de drie adapters en de service; Vitest
+voor de store en de balk.
+
 Labels, reviewers en concept (20 nov. 2026): het dialoogje heeft **Create as a draft**, **Labels** en **Reviewers**
 (`PullRequestRequest.Draft/Labels/Reviewers`; maximaal 20 elk, een label zonder komma, een gebruikersnaam zonder pad).
 GitHub: `draft: true`, daarna `POST /issues/{n}/labels` en `/pulls/{n}/requested_reviewers`. GitLab: de titel krijgt
@@ -600,8 +608,7 @@ onthouden-lijst als wat de app zelf herkent (`settings.Forges`). Buiten Windows 
 Go-tests voor kluis en SSH-host, de invoer en de keuze; Vitest voor het blok.
 
 Nog open:
-- De release zelf op de forge (de pagina met de assets) volgt de app niet, alleen CI van de commit:
-  dat is per forge anders. Een release maken op de forge zonder tag-workflow kan de app niet.
+- Een release maken op de forge zonder tag-workflow kan de app niet.
 - Een SSH-remote kan een request maken, als er een token voor de host is (Forge tokens).
 - Bitbucket Pipelines en Azure Pipelines.
 

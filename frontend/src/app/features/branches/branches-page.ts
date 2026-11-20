@@ -23,6 +23,7 @@ import { openCompare } from '../compare/compare-link';
 import { StashRetry } from '../stash/stash-retry';
 import { SignatureMark } from '../history/signature-mark';
 import { ErrorBanner } from '../../shared/ui/error-banner';
+import { plural } from '../../shared/format';
 
 /** De remote branches van één remote. */
 interface RemoteGroup {
@@ -103,8 +104,17 @@ export class BranchesPage {
     }
   }
 
-  /** Wat de balk van een release zegt over CI. */
+  /** Wat de balk van een release zegt over CI, en over de release op de forge zodra die er is. */
   protected releaseText(): string {
+
+    const watch = this.releases.watch();
+    const page = watch?.page;
+    const onForge = page ? ` The release is on the forge${page.draft ? ' as a draft' : ''} with ${plural(page.assets, 'file')}.` : '';
+
+    return this.ciText() + onForge;
+  }
+
+  private ciText(): string {
 
     const watch = this.releases.watch();
 

@@ -178,6 +178,7 @@ export {
     ReflogEntry,
     ReleaseBump,
     ReleaseOption,
+    ReleasePageInfo,
     ReleasePlan,
     ReleaseRequest,
     ReleaseResult,

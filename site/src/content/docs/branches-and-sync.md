@@ -95,6 +95,12 @@ What a tag does next is up to the repository, for example a workflow that builds
 watches the CI status of that commit for up to half an hour, in a bar at the top of Branches, and tells you
 when it passed or failed. It does not wait for a forge it cannot ask.
 
+The bar also follows the **release page** on the forge: once the workflow has created the release for your tag, the bar
+says so, with the number of files attached, and **Open release page** opens it in your browser. The app asks again
+until the number of files stops changing (the workflow uploads them one by one) and then stops asking. The app never
+creates a release on the forge itself; for a repository without such a workflow there is simply nothing to find, and
+the app asks less often after CI has finished.
+
 ## Syncing
 
 The top bar has three buttons. They work on all remotes (fetch) or on your branch's upstream (pull, push).

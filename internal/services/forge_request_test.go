@@ -32,6 +32,8 @@ type requestForge struct {
 	open string
 	// repos is wat de forge antwoordt op de lijst met repositories van de gebruiker.
 	repos string
+	// release is het antwoord op de release bij een tag; leeg is een 404.
+	release string
 }
 
 func newRequestForge(t *testing.T) *requestForge {
@@ -48,6 +50,17 @@ func newRequestForge(t *testing.T) *requestForge {
 		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/repos/team/app/pulls/5/requested_reviewers":
 			w.WriteHeader(http.StatusCreated)
 			_, _ = w.Write([]byte(`[]`))
+		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/repos/team/app/releases/tags/"):
+			f.mu.Lock()
+			release := f.release
+			f.mu.Unlock()
+
+			if release == "" {
+				http.NotFound(w, r)
+
+				return
+			}
+			_, _ = w.Write([]byte(release))
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/user/repos":
 			f.mu.Lock()
 			repos := f.repos
@@ -407,4 +420,37 @@ func manyNames(n int) []string {
 	}
 
 	return names
+}
+
+func TestReleasePageFollowsTheReleaseOnTheForge(t *testing.T) {
+	t.Parallel()
+
+	f := newRequestForge(t)
+	e, _ := requestRepo(t, f)
+	service := requestService(e, f, "geheim")
+	ctx := context.Background()
+
+	// De workflow heeft de release nog niet gemaakt: nog niet gevonden, en geen fout.
+	if page, err := service.ReleasePage(ctx, e.root, "v1.0.0"); err != nil || page.Found {
+		t.Fatalf("zonder release = %+v, %v", page, err)
+	}
+
+	f.mu.Lock()
+	f.release = `{"html_url":"https://forge.example/team/app/releases/tag/v1.0.0","name":"Versie 1.0.0","draft":false,"prerelease":false,"assets":[{},{},{}]}`
+	f.mu.Unlock()
+
+	page, err := service.ReleasePage(ctx, e.root, "v1.0.0")
+	want := ReleasePageInfo{Found: true, URL: "https://forge.example/team/app/releases/tag/v1.0.0", Name: "Versie 1.0.0", Assets: 3}
+	if err != nil || page != want {
+		t.Errorf("met release = %+v, %v; want %+v", page, err, want)
+	}
+
+	for _, tag := range []string{"", "-x", "a\nb", strings.Repeat("a", maxTagName+1)} {
+		if _, err := service.ReleasePage(ctx, e.root, tag); errorCode(err) != CodeInvalidArgument {
+			t.Errorf("tag %q = %v; want %s", tag, err, CodeInvalidArgument)
+		}
+	}
+	if _, err := service.ReleasePage(ctx, t.TempDir(), "v1"); errorCode(err) != CodeNotOpen {
+		t.Errorf("zonder repository = %v; want %s", err, CodeNotOpen)
+	}
 }

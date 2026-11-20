@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { RELEASE_POLL_MS } from '../../core/state/release-store';
 import { BranchesPage } from './branches-page';
 
 /** Release… op de pagina Branches: het plan, de waarschuwingen, en tag maken en pushen. */
@@ -91,6 +92,28 @@ describe('Release… in BranchesPage', () => {
       expect(backend.createRelease).toHaveBeenCalledWith(REPOSITORY.root, { tag: 'v1.1.0', message: 'Release v1.1.0', sign: false }),
     );
     await vi.waitFor(() => expect(root.querySelector('.release-status')?.textContent).toContain('Release v1.1.0 is pushed. Waiting for CI to start'));
+  });
+
+  it('toont de release op de forge zodra de workflow hem maakte, met een knop naar de pagina', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    backend.releasePage.mockResolvedValue({ found: true, url: 'https://forge.example/r/v1.1.0', name: 'v1.1.0', assets: 4, draft: false, prerelease: false });
+
+    try {
+      const root = await render();
+      const dialog = await openDialog(root);
+
+      button(dialog, 'Create tag and push')?.click();
+      await vi.waitFor(() => expect(root.querySelector('.release-status')).not.toBeNull());
+      expect(root.querySelector('.release-status')?.textContent).not.toContain('Open release page');
+
+      await vi.advanceTimersByTimeAsync(RELEASE_POLL_MS);
+      await vi.waitFor(() => expect(root.querySelector('.release-status')?.textContent).toContain('The release is on the forge with 4 files.'));
+
+      button(root, 'Open release page')?.click();
+      await vi.waitFor(() => expect(backend.openUrl).toHaveBeenCalledWith('https://forge.example/r/v1.1.0'));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('zegt dat de commit nog niet op de remote staat', async () => {

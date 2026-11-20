@@ -118,6 +118,7 @@ import {
   SyncProgress,
   SyncService,
   SystemService,
+  ReleasePageInfo,
   ReleasePlan,
   ReleaseRequest,
   ReleaseResult,
@@ -241,6 +242,7 @@ export type {
   SyncProgress,
   TagDetails,
   TagInfo,
+  ReleasePageInfo,
   ReleasePlan,
   ReleaseRequest,
   ReleaseResult,
@@ -1139,6 +1141,12 @@ export class Backend {
   addSigningKey(root: string, keyName: string): Promise<SigningKeyResult> {
 
     return call(() => ForgeService.AddSigningKey(root, keyName));
+  }
+
+  /** De release bij een tag zoals de forge hem toont; `found` is onwaar zolang er geen is. */
+  releasePage(root: string, tag: string): Promise<ReleasePageInfo> {
+
+    return call(() => ForgeService.ReleasePage(root, tag));
   }
 
   /** De repositories van de gebruiker bij de forge op een host, de laatst gebruikte eerst; om te klonen. */

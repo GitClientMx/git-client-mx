@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { Backend, CIState, ReleasePlan, ReleaseRequest, ReleaseResult } from '../wails/backend';
+import { Backend, CIState, ReleasePageInfo, ReleasePlan, ReleaseRequest, ReleaseResult } from '../wails/backend';
 import { ActionState } from './action-state';
 import { RepositoryStore } from './repository-store';
 
@@ -18,13 +18,16 @@ export interface ReleaseWatch {
   tag: string;
   commit: string;
   ci: ReleaseCi;
+  /** De release bij de tag op de forge zodra die er is; `null` zolang de forge er geen heeft. */
+  page: ReleasePageInfo | null;
 }
 
 /**
  * Release… (`ReleaseService` in Go): de volgende versie, de notes, en de tag maken en pushen. Na
- * een release volgt de store de CI-status van de commit, zoals de forge die geeft, tot hij klaar is
- * of er een half uur voorbij is. Een forge zonder CI, of die de app niet kent, geeft nooit een
- * status: dan blijft het bij "waiting" en stopt het volgen na dat half uur.
+ * een release volgt de store de CI-status van de commit, zoals de forge die geeft, en de release die
+ * de workflow bij de forge maakt (de pagina en hoeveel bestanden erbij staan). Hij stopt als beide
+ * klaar zijn of er een half uur voorbij is. Een forge zonder CI of release, of die de app niet kent,
+ * geeft nooit een antwoord: dan blijft het bij "waiting" en stopt het volgen na dat half uur.
  */
 @Injectable({ providedIn: 'root' })
 export class ReleaseStore {
@@ -96,6 +99,16 @@ export class ReleaseStore {
     return result.value;
   }
 
+  /** Opent de release op de forge in de browser, als die er is. */
+  async openPage(): Promise<void> {
+
+    const url = this.watchState()?.page?.url ?? '';
+
+    if (url !== '') {
+      await this.backend.openUrl(url).catch(() => undefined);
+    }
+  }
+
   dismissError(): void {
 
     this.action.clear();
@@ -116,18 +129,31 @@ export class ReleaseStore {
     const deadline = Date.now() + RELEASE_WATCH_MS;
 
     clearTimeout(this.timer);
-    this.watchState.set({ tag: release.tag, commit: release.commit, ci: 'waiting' });
+    this.watchState.set({ tag: release.tag, commit: release.commit, ci: 'waiting', page: null });
+
+    // Het aantal bestanden bij de release verandert nog even nadat de release er is (de workflow
+    // uploadt ze); de pagina is klaar als twee vragen na elkaar hetzelfde zeggen.
+    let steady = false;
 
     const poll = async (): Promise<void> => {
 
       let ci: ReleaseCi = this.watchState()?.ci ?? 'waiting';
+      let page = this.watchState()?.page ?? null;
+      const ciFinished = ci === 'passed' || ci === 'failed';
 
-      try {
-        const state = (await this.backend.ciStatuses(root, [release.commit]))[release.commit];
+      const [state, found] = await Promise.all([
+        ciFinished ? Promise.resolve(undefined) : this.backend.ciStatuses(root, [release.commit]).then((all) => all[release.commit]).catch(() => undefined),
+        steady ? Promise.resolve(null) : this.backend.releasePage(root, release.tag).catch(() => null),
+      ]);
 
+      // Geen antwoord is geen fout in de release; de volgende ronde probeert het opnieuw.
+      if (!ciFinished && state !== undefined) {
         ci = ciOf(state);
-      } catch {
-        // Geen antwoord is geen fout in de release; de volgende ronde probeert het opnieuw.
+      }
+
+      if (found?.found === true) {
+        steady = page?.assets === found.assets;
+        page = found;
       }
 
       if (generation !== this.generation) {
@@ -135,12 +161,13 @@ export class ReleaseStore {
       }
 
       const finished = ci === 'passed' || ci === 'failed';
-      const gaveUp = !finished && Date.now() >= deadline;
+      const gaveUp = Date.now() >= deadline;
 
-      this.watchState.set({ tag: release.tag, commit: release.commit, ci: gaveUp && ci !== 'running' ? 'unknown' : ci });
+      this.watchState.set({ tag: release.tag, commit: release.commit, ci: gaveUp && !finished && ci !== 'running' ? 'unknown' : ci, page });
 
-      if (!finished && !gaveUp) {
-        this.timer = setTimeout(() => void poll(), RELEASE_POLL_MS);
+      if (!(finished && steady) && !gaveUp) {
+        // Zonder release na afloop van CI maakt de repository er misschien nooit een: dan wat zeldzamer vragen.
+        this.timer = setTimeout(() => void poll(), finished && page === null ? RELEASE_POLL_MS * 3 : RELEASE_POLL_MS);
       }
     };
 

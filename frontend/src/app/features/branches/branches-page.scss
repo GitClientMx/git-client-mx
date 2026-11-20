@@ -142,4 +142,10 @@
   &--failed {
     border-left-color: var(--color-danger);
   }
+
+  &__actions {
+    display: flex;
+    flex: none;
+    gap: var(--space-2);
+  }
 }

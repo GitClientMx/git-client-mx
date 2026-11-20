@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { AppError } from '../wails/app-error';
-import { CIState } from '../wails/backend';
+import { CIState, ReleasePageInfo } from '../wails/backend';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { RELEASE_POLL_MS, ReleaseStore } from './release-store';
 import { RepositoryStore } from './repository-store';
@@ -50,7 +50,7 @@ describe('ReleaseStore', () => {
 
     expect(await store.create(request)).toEqual({ tag: 'v1.1.0', commit: COMMIT, remote: 'origin' });
     expect(backend.createRelease).toHaveBeenCalledWith(REPOSITORY.root, request);
-    expect(store.watch()).toEqual({ tag: 'v1.1.0', commit: COMMIT, ci: 'waiting' });
+    expect(store.watch()).toEqual({ tag: 'v1.1.0', commit: COMMIT, ci: 'waiting', page: null });
 
     // CI is nog niet begonnen, dan bezig, dan geslaagd; daarna vraagt de store niets meer.
     await vi.advanceTimersByTimeAsync(RELEASE_POLL_MS);
@@ -65,6 +65,38 @@ describe('ReleaseStore', () => {
     await vi.advanceTimersByTimeAsync(RELEASE_POLL_MS * 3);
     expect(backend.ciStatuses).toHaveBeenCalledTimes(asked);
     expect(backend.ciStatuses).toHaveBeenCalledWith(REPOSITORY.root, [COMMIT]);
+  });
+
+  it('volgt de release op de forge tot het aantal bestanden niet meer verandert', async () => {
+    const store = await open();
+    const page = (
+      assets: number,
+    ): ReleasePageInfo => ({ found: true, url: 'https://forge.example/r/v1.1.0', name: 'v1.1.0', assets, draft: false, prerelease: false });
+
+    backend.ciStatuses.mockResolvedValue({ [COMMIT]: CIState.CIPassed });
+    backend.releasePage
+      .mockResolvedValueOnce({ found: false, url: '', name: '', assets: 0, draft: false, prerelease: false })
+      .mockResolvedValueOnce(page(1))
+      .mockResolvedValueOnce(page(3))
+      .mockResolvedValue(page(3));
+
+    await store.create({ tag: 'v1.1.0', message: 'Release v1.1.0', sign: false });
+
+    await vi.advanceTimersByTimeAsync(RELEASE_POLL_MS);
+    expect(store.watch()?.page).toBeNull();
+    await vi.advanceTimersByTimeAsync(RELEASE_POLL_MS * 3);
+    expect(store.watch()?.page?.assets).toBe(1);
+    await vi.advanceTimersByTimeAsync(RELEASE_POLL_MS);
+    expect(store.watch()?.page?.assets).toBe(3);
+    await vi.advanceTimersByTimeAsync(RELEASE_POLL_MS);
+
+    // Zonder release na afloop van CI vraagt de store zeldzamer; twee keer hetzelfde antwoord: klaar, en daarna vraagt de store niets meer.
+    const asked = backend.releasePage.mock.calls.length;
+
+    await vi.advanceTimersByTimeAsync(RELEASE_POLL_MS * 5);
+    expect(backend.releasePage).toHaveBeenCalledTimes(asked);
+    expect(backend.releasePage).toHaveBeenCalledWith(REPOSITORY.root, 'v1.1.0');
+    expect(store.watch()?.page).toEqual(page(3));
   });
 
   it('volgt niets als de release mislukte, en houdt op met Dismiss', async () => {

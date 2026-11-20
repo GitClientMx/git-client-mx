@@ -91,6 +91,19 @@ export function PullRequestSupport(root: string): $CancellablePromise<$models.Pu
 }
 
 /**
+ * ReleasePage zoekt bij de forge achter de remote van root de release bij tag: bestaat hij al, en hoeveel
+ * bestanden zitten erbij. Dat volgt wat de workflow van de repository na een tag doet; de app
+ * maakt zelf geen release bij de forge. Zonder forge die de app kent, of als de forge geen antwoord
+ * geeft (verbinding, rate limit, geen toegang), is Found onwaar en is er geen fout: de volgende
+ * vraag probeert het opnieuw.
+ */
+export function ReleasePage(root: string, tag: string): $CancellablePromise<$models.ReleasePageInfo> {
+    return $Call.ByID(2052835748, root, tag).then(($result: any) => {
+        return $$createType9($result);
+    });
+}
+
+/**
  * Repositories geeft de repositories van de gebruiker bij de forge op host (zoals "github.com"), de
  * laatst gebruikte eerst, hoogstens maxForgeRepositories. Het is niet gebonden aan de geopende
  * repository: Clone werkt zonder. Een token is nodig, uit Forge tokens of van de credential helper van
@@ -130,3 +143,4 @@ const $$createType5 = $models.SigningKeyResult.createFrom;
 const $$createType6 = $models.SigningKeySupport.createFrom;
 const $$createType7 = $models.ForgeRepository.createFrom;
 const $$createType8 = $Create.Array($$createType7);
+const $$createType9 = $models.ReleasePageInfo.createFrom;

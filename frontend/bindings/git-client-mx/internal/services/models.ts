@@ -5503,6 +5503,62 @@ export class ReleasePlan {
 }
 
 /**
+ * ReleasePageInfo is de release bij een tag zoals de forge hem toont, voor wie een release volgt.
+ */
+export class ReleasePageInfo {
+    /**
+     * Found: de forge heeft een release bij deze tag. Zonder is de rest leeg: hij komt misschien nog
+     * (een workflow maakt hem na de tag), of er is nooit een.
+     */
+    "found": boolean;
+
+    /**
+     * URL is de pagina op de forge.
+     */
+    "url": string;
+    "name": string;
+
+    /**
+     * Assets is hoeveel bestanden er bij staan (zonder de broncode die de forge zelf maakt).
+     */
+    "assets": number;
+    "draft": boolean;
+    "prerelease": boolean;
+
+    /** Creates a new ReleasePageInfo instance. */
+    constructor($$source: Partial<ReleasePageInfo> = {}) {
+        if (!("found" in $$source)) {
+            this["found"] = false;
+        }
+        if (!("url" in $$source)) {
+            this["url"] = "";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("assets" in $$source)) {
+            this["assets"] = 0;
+        }
+        if (!("draft" in $$source)) {
+            this["draft"] = false;
+        }
+        if (!("prerelease" in $$source)) {
+            this["prerelease"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ReleasePageInfo instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ReleasePageInfo {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ReleasePageInfo($$parsedSource as Partial<ReleasePageInfo>);
+    }
+}
+
+/**
  * ReleaseRequest is de tag die de gebruiker wil maken.
  */
 export class ReleaseRequest {
