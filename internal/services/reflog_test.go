@@ -18,6 +18,22 @@ func findEntry(t *testing.T, reflog Reflog, ref, hash, action string) ReflogEntr
 	return reflog.Entries[i]
 }
 
+func TestReflogRefName(t *testing.T) {
+	t.Parallel()
+
+	for ref, want := range map[string]string{
+		"HEAD":                      "HEAD",
+		"refs/heads/main":           "main",
+		"refs/heads/agent/x":        "agent/x",
+		"worktrees/agent-1/HEAD":    "worktree agent-1",
+		"refs/heads/worktrees/HEAD": "worktrees/HEAD",
+	} {
+		if got := reflogRefName(ref); got != want {
+			t.Errorf("reflogRefName(%q) = %q, want %q", ref, got, want)
+		}
+	}
+}
+
 func TestReflogMarksLostCommitsAndRestoresThemAsABranch(t *testing.T) {
 	t.Parallel()
 

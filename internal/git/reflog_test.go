@@ -3,6 +3,7 @@ package git
 import (
 	"context"
 	"maps"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -94,6 +95,55 @@ func TestReflogSkipsStepsBeforeSince(t *testing.T) {
 	}
 	if want := []string{"2020-06-01", "2020-03-01"}; !slices.Equal(times, want) {
 		t.Errorf("HEAD times = %v, want %v", times, want)
+	}
+}
+
+// De commits van een agent die op een losse HEAD in zijn worktree werkte, staan alleen in de
+// reflog van die HEAD. Vanuit de hoofdwerkmap is dat "worktrees/<naam>/HEAD"; vanuit de worktree
+// zelf is het gewoon "HEAD", en de hoofdwerkmap staat daar niet als worktree tussen.
+func TestReflogIncludesTheHeadOfOtherWorktrees(t *testing.T) {
+	dir := newRepo(t)
+	commit(t, dir, "a.txt", "een\n")
+
+	agent := filepath.Join(t.TempDir(), "agent-1")
+	git(t, dir, "worktree", "add", "--quiet", "--detach", agent)
+	lost := commit(t, agent, "b.txt", "alleen hier\n")
+
+	since := time.Now().Add(-time.Hour)
+
+	entries, err := NewRunner().Reflog(context.Background(), dir, since)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ref := "worktrees/agent-1/HEAD"
+	var hashes []string
+	for _, e := range entries {
+		if e.Ref == ref {
+			hashes = append(hashes, e.Hash)
+		}
+	}
+	if !slices.Contains(hashes, lost) {
+		t.Errorf("%s has %v, want the commit %s of the agent", ref, hashes, lost)
+	}
+
+	// De commit staat op geen branch: Lost & found markeert hem dus als verloren.
+	if got, err := NewRunner().Unreachable(context.Background(), dir, []string{lost}); err != nil || !got[lost] {
+		t.Errorf("Unreachable = %v, %v; want the agent's commit lost", got, err)
+	}
+
+	// Vanuit de worktree zelf: de eigen HEAD is "HEAD", en er is geen "worktrees/agent-1/HEAD".
+	own, err := NewRunner().Reflog(context.Background(), agent, since)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range own {
+		if e.Ref == ref {
+			t.Errorf("own worktree lists itself as %s: %+v", ref, e)
+		}
+	}
+	if got := reflogLines(own, "HEAD"); len(got) == 0 {
+		t.Error("the worktree has no HEAD entries of its own")
 	}
 }
 

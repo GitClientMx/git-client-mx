@@ -3,6 +3,8 @@ package git
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,7 +17,8 @@ import (
 
 // ReflogEntry is één regel uit de reflog van HEAD of van een lokale branch.
 type ReflogEntry struct {
-	// Ref is "HEAD" of de volledige naam van een lokale branch ("refs/heads/main").
+	// Ref is "HEAD" of de volledige naam van een lokale branch ("refs/heads/main"), of de HEAD van
+	// een andere worktree ("worktrees/agent-1/HEAD").
 	Ref string
 	// Hash is de commit waar de ref na deze stap stond.
 	Hash string
@@ -80,7 +83,66 @@ func (r *Runner) reflogRefs(ctx context.Context, root string) ([]string, error) 
 		}
 	}
 
+	// De HEAD van elke andere gekoppelde worktree: een agent commit daar, en ruimt de app zijn
+	// branch op, dan staan zijn commits alleen nog in die reflog.
+	others, err := r.otherWorktreeHeads(ctx, root)
+	if err != nil {
+		return nil, err
+	}
+
+	return append(refs, others...), nil
+}
+
+// WorktreeHeadPrefix en WorktreeHeadSuffix omringen de naam van de beheermap van een worktree in
+// de ref van zijn HEAD, gezien vanuit een andere worktree ("worktrees/agent-1/HEAD").
+const (
+	WorktreeHeadPrefix = "worktrees/"
+	WorktreeHeadSuffix = "/HEAD"
+)
+
+// otherWorktreeHeads zijn de refs van de HEAD van elke andere gekoppelde worktree, ook van een die
+// op schijf weg is maar die git nog niet opruimde. Een worktree zonder reflog levert niets op, en
+// de HEAD van de eigen worktree is gewoon "HEAD".
+func (r *Runner) otherWorktreeHeads(ctx context.Context, root string) ([]string, error) {
+	gitDir, commonDir, err := r.GitDirs(ctx, root)
+	if err != nil {
+		return nil, err
+	}
+
+	entries, err := os.ReadDir(filepath.Join(commonDir, "worktrees"))
+	if err != nil {
+		// Een repository zonder gekoppelde worktrees heeft de map niet.
+		return nil, nil //nolint:nilerr
+	}
+
+	var refs []string
+	for _, entry := range entries {
+		dir := filepath.Join(commonDir, "worktrees", entry.Name())
+		if !entry.IsDir() || sameDir(dir, gitDir) {
+			continue
+		}
+
+		// Een naam met een spatie of een streepje vooraan kan git niet als revisie lezen; de
+		// beheermap heet naar de worktree, dus dat kan voorkomen.
+		if strings.HasPrefix(entry.Name(), "-") || strings.ContainsAny(entry.Name(), " \t\r\n@{}~^:?*[\\") {
+			continue
+		}
+
+		if _, err := os.Stat(filepath.Join(dir, "logs", "HEAD")); err == nil {
+			refs = append(refs, WorktreeHeadPrefix+entry.Name()+WorktreeHeadSuffix)
+		}
+	}
+
 	return refs, nil
+}
+
+// sameDir is waar als twee paden dezelfde map zijn, ook als ze anders gespeld zijn (hoofdletters,
+// korte namen op Windows).
+func sameDir(a, b string) bool {
+	infoA, errA := os.Stat(a)
+	infoB, errB := os.Stat(b)
+
+	return errA == nil && errB == nil && os.SameFile(infoA, infoB)
 }
 
 // parseReflog leest records van reflogFormat.
