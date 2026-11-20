@@ -31,7 +31,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 23 | Best-of-N: één taak, meerdere agents | Klaar (18 nov. 2026) |
 | 24 | Merge-dossier per agent-branch | Klaar (18 nov. 2026), met de agent-smells van 21; release-notes ook (19 nov. 2026) |
 | 25 | Grenzen voor agents per repository | Klaar (18 nov. 2026), met een vinkje in het merge-dossier van 24 |
-| 26 | De forge in de app: CI-status, pull/merge requests en releases, herkend aan de remote | Fase 1 klaar (18 nov. 2026): herkennen en CI-status in Historie; PR/MR en **Release…** open |
+| 26 | De forge in de app: CI-status, pull/merge requests en releases, herkend aan de remote | Klaar (fase 1 tot 3, 18 en 19 nov. 2026); tokens per host, klik op CI, bestaande request, concept/labels/reviewers, de release-pagina en de lijst van je repositories (20 nov.); Bitbucket en Azure open |
 | 27 | Clone en init vanuit de app | Klaar (19 nov. 2026), ook de lijst van je repositories bij een forge (20 nov.) |
 | 28 | Twee refs vergelijken | Klaar (19 nov. 2026); MCP-tool `compare_refs` en vanzelf verversen ook |
 | 29 | Reflog als Lost & found | Klaar (19 nov. 2026) |
@@ -609,7 +609,6 @@ Go-tests voor kluis en SSH-host, de invoer en de keuze; Vitest voor het blok.
 
 Nog open:
 - Een release maken op de forge zonder tag-workflow kan de app niet.
-- Een SSH-remote kan een request maken, als er een token voor de host is (Forge tokens).
 - Bitbucket Pipelines en Azure Pipelines.
 
 ## Zonder AI: wat een git-client verder sterk maakt
