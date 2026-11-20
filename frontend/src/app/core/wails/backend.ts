@@ -49,6 +49,7 @@ import {
   CleanupResult,
   CloneOptions,
   BranchService,
+  BrowseService,
   ChangesService,
   CloneService,
   CommitDetails,
@@ -67,6 +68,7 @@ import {
   ForgeService,
   FileDiff,
   FileSearch,
+  FileContent,
   FileSearchOptions,
   FailedPick,
   ForgeAccount,
@@ -116,6 +118,7 @@ import {
   StartedTask,
   TaskInput,
   TaskQueueService,
+  TreeListing,
   RebaseRequest,
   RecentRepository,
   Reflog,
@@ -209,6 +212,7 @@ export type {
   FileDiff,
   FileMatch,
   FileSearch,
+  FileContent,
   FileSearchOptions,
   FileStatus,
   ForgeAccount,
@@ -264,6 +268,8 @@ export type {
   StartedTask,
   TaskInput,
   TaskQueueService,
+  TreeItem,
+  TreeListing,
   SplitUnit,
   RebaseRequest,
   RebaseStep,
@@ -840,6 +846,18 @@ export class Backend {
   blame(root: string, path: string, rev: string, options: BlameOptions): Promise<Blame> {
 
     return call(() => HistoryService.BlameWith(root, path, rev, options));
+  }
+
+  /** De mappen en bestanden direct in map `dir` van commit `hash` (volledige hash; `''` is de root). */
+  browseTree(root: string, hash: string, dir: string): Promise<TreeListing> {
+
+    return call(() => BrowseService.List(root, hash, dir));
+  }
+
+  /** Een bestand zoals het in commit `hash` stond; een binair of te groot bestand komt zonder tekst. */
+  browseFile(root: string, hash: string, path: string): Promise<FileContent> {
+
+    return call(() => BrowseService.File(root, hash, path));
   }
 
   /**

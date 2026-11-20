@@ -1,0 +1,110 @@
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+
+import { RepositoryStore } from '../../core/state/repository-store';
+import { AppError } from '../../core/wails/app-error';
+import { FileContent, TreeListing } from '../../core/wails/backend';
+import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { BrowsePage } from './browse-page';
+
+const HASH = 'a'.repeat(40);
+
+const ROOT: TreeListing = {
+  hash: HASH,
+  dir: '',
+  entries: [
+    { name: 'src', path: 'src', kind: 'directory', size: 0 },
+    { name: 'README.md', path: 'README.md', kind: 'file', size: 2048 },
+  ],
+};
+
+const FILE: FileContent = { hash: HASH, path: 'src/main.go', size: 30, text: 'package main\n\nfunc main() {}\n', binary: false, tooLarge: false };
+
+describe('BrowsePage', () => {
+  let backend: FakeBackend;
+  let harness: RouterTestingHarness;
+
+  beforeEach(async () => {
+    backend = createFakeBackend();
+    backend.browseTree.mockResolvedValue(ROOT);
+    backend.browseFile.mockResolvedValue(FILE);
+    TestBed.configureTestingModule({ providers: [provideRouter([{ path: 'browse', component: BrowsePage }]), provideFakeBackend(backend)] });
+    await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
+    harness = await RouterTestingHarness.create();
+  });
+
+  async function show(query: string): Promise<HTMLElement> {
+
+    await harness.navigateByUrl('/browse' + query);
+
+    return harness.routeNativeElement as HTMLElement;
+  }
+
+  it('toont de map van de commit, met de mappen eerst zoals de backend ze geeft', async () => {
+    const root = await show(`?rev=${HASH}`);
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.entry').length).toBe(2));
+
+    expect(backend.browseTree).toHaveBeenCalledWith(REPOSITORY.root, HASH, '');
+    expect(Array.from(root.querySelectorAll('.entry__name')).map((e) => e.textContent)).toEqual(['src', 'README.md']);
+    expect(root.querySelector('.crumbs__rev')?.textContent).toContain('aaaaaaa');
+    expect(root.querySelectorAll('.entry__size')[0].textContent).toContain('2');
+  });
+
+  it('opent een map en een bestand met een klik, en zet ze in de URL', async () => {
+    const root = await show(`?rev=${HASH}`);
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.entry').length).toBe(2));
+    root.querySelectorAll<HTMLButtonElement>('.entry')[0].click();
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toContain('dir=src'));
+    await vi.waitFor(() => expect(backend.browseTree).toHaveBeenCalledWith(REPOSITORY.root, HASH, 'src'));
+
+    root.querySelectorAll<HTMLButtonElement>('.entry')[1].click();
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toContain('path=README.md'));
+    await vi.waitFor(() => expect(backend.browseFile).toHaveBeenCalledWith(REPOSITORY.root, HASH, 'README.md'));
+  });
+
+  it('toont de tekst van een bestand met regelnummers, en gaat vandaar naar Blame op deze commit', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    navigate.mockResolvedValue(true);
+    const root = await show(`?rev=${HASH}&path=src/main.go`);
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.code__line').length).toBe(3));
+    expect(Array.from(root.querySelectorAll('.code__number')).map((e) => e.textContent)).toEqual(['1', '2', '3']);
+    expect(root.querySelector('.code')?.textContent).toContain('func main() {}');
+    expect(root.querySelector('.crumbs__current')?.textContent).toBe('main.go');
+
+    Array.from(root.querySelectorAll<HTMLButtonElement>('.crumbs__actions button')).find((b) => b.textContent?.includes('Blame'))?.click();
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
+    const [commands, extras] = navigate.mock.calls[0];
+
+    expect(commands).toEqual(['/blame']);
+    expect(extras?.queryParams).toMatchObject({ path: 'src/main.go', rev: HASH });
+  });
+
+  it('zegt waarom een bestand geen tekst heeft', async () => {
+    backend.browseFile.mockResolvedValue({ ...FILE, text: '', binary: true, size: 4096 });
+    const binary = await show(`?rev=${HASH}&path=a.bin`);
+
+    await vi.waitFor(() => expect(binary.textContent).toContain('binary file'));
+
+    backend.browseFile.mockResolvedValue({ ...FILE, text: '', tooLarge: true });
+    const large = await show(`?rev=${HASH}&path=groot.txt`);
+
+    await vi.waitFor(() => expect(large.textContent).toContain('too large'));
+  });
+
+  it('toont een fout in gewone woorden, en vraagt niets zonder commit', async () => {
+    backend.browseTree.mockRejectedValue(new AppError('not_found', 'bestaat-niet'));
+    const root = await show(`?rev=${HASH}&dir=bestaat-niet`);
+
+    await vi.waitFor(() => expect(root.querySelector('app-error-banner')).not.toBeNull());
+
+    backend.browseTree.mockClear();
+    const empty = await show('');
+
+    expect(empty.textContent).toContain('Browse files');
+    expect(backend.browseTree).not.toHaveBeenCalled();
+  });
+});

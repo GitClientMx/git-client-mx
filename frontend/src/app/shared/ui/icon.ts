@@ -54,6 +54,8 @@ export type IconName =
   | 'key'
   | 'shield'
   | 'search'
+  | 'folder'
+  | 'file'
   | 'book';
 
 /**
@@ -295,6 +297,13 @@ export type IconName =
         }
         @case ('shield') {
           <svg:path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" />
+        }
+        @case ('folder') {
+          <svg:path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+        }
+        @case ('file') {
+          <svg:path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+          <svg:path d="M14 3v5h5" />
         }
         @case ('search') {
           <svg:circle cx="11" cy="11" r="7" />

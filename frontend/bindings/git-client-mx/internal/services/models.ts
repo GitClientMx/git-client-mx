@@ -2301,6 +2301,58 @@ export class FeedbackDelivery {
 }
 
 /**
+ * FileContent is een bestand zoals het in een commit stond.
+ */
+export class FileContent {
+    "hash": string;
+    "path": string;
+    "size": number;
+
+    /**
+     * Text is de inhoud; leeg bij een binair of te groot bestand.
+     */
+    "text": string;
+
+    /**
+     * Binary en TooLarge leggen uit waarom er geen tekst is.
+     */
+    "binary": boolean;
+    "tooLarge": boolean;
+
+    /** Creates a new FileContent instance. */
+    constructor($$source: Partial<FileContent> = {}) {
+        if (!("hash" in $$source)) {
+            this["hash"] = "";
+        }
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("size" in $$source)) {
+            this["size"] = 0;
+        }
+        if (!("text" in $$source)) {
+            this["text"] = "";
+        }
+        if (!("binary" in $$source)) {
+            this["binary"] = false;
+        }
+        if (!("tooLarge" in $$source)) {
+            this["tooLarge"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new FileContent instance from a string or object.
+     */
+    static createFrom($$source: any = {}): FileContent {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new FileContent($$parsedSource as Partial<FileContent>);
+    }
+}
+
+/**
  * FileDiff is de diff van één bestand. Zonder hunks, binair en te groot betekent: er is
  * inhoudelijk niets te tonen, hooguit een andere modus of naam.
  * 
@@ -8917,6 +8969,90 @@ export class TestSuggestion {
 }
 
 /**
+ * TreeItem is een bestand of map in een commit.
+ */
+export class TreeItem {
+    "name": string;
+
+    /**
+     * Path is het pad vanaf de root van de repository, met "/".
+     */
+    "path": string;
+
+    /**
+     * Kind is "file", "directory", "submodule" of "symlink".
+     */
+    "kind": string;
+    "size": number;
+
+    /** Creates a new TreeItem instance. */
+    constructor($$source: Partial<TreeItem> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("kind" in $$source)) {
+            this["kind"] = "";
+        }
+        if (!("size" in $$source)) {
+            this["size"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TreeItem instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TreeItem {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new TreeItem($$parsedSource as Partial<TreeItem>);
+    }
+}
+
+/**
+ * TreeListing is de inhoud van één map in een commit.
+ */
+export class TreeListing {
+    "hash": string;
+
+    /**
+     * Dir is de map ("" voor de root).
+     */
+    "dir": string;
+    "entries": TreeItem[];
+
+    /** Creates a new TreeListing instance. */
+    constructor($$source: Partial<TreeListing> = {}) {
+        if (!("hash" in $$source)) {
+            this["hash"] = "";
+        }
+        if (!("dir" in $$source)) {
+            this["dir"] = "";
+        }
+        if (!("entries" in $$source)) {
+            this["entries"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TreeListing instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TreeListing {
+        const $$createField2_0 = $$createType121;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("entries" in $$parsedSource) {
+            $$parsedSource["entries"] = $$createField2_0($$parsedSource["entries"]);
+        }
+        return new TreeListing($$parsedSource as Partial<TreeListing>);
+    }
+}
+
+/**
  * UndoItem is een actie in de lijst van Ongedaan maken.
  */
 export class UndoItem {
@@ -9334,12 +9470,12 @@ export class WorktreeInfo {
     static createFrom($$source: any = {}): WorktreeInfo {
         const $$createField14_0 = $Create.DateFromTime;
         const $$createField16_0 = $Create.DateFromTime;
-        const $$createField19_0 = $$createType121;
+        const $$createField19_0 = $$createType123;
         const $$createField20_0 = $$createType5;
-        const $$createField21_0 = $$createType123;
-        const $$createField22_0 = $$createType123;
+        const $$createField21_0 = $$createType125;
+        const $$createField22_0 = $$createType125;
         const $$createField23_0 = $$createType36;
-        const $$createField24_0 = $$createType125;
+        const $$createField24_0 = $$createType127;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastActivity" in $$parsedSource) {
             $$parsedSource["lastActivity"] = $$createField14_0($$parsedSource["lastActivity"]);
@@ -9408,8 +9544,8 @@ export class WorktreeList {
      * Creates a new WorktreeList instance from a string or object.
      */
     static createFrom($$source: any = {}): WorktreeList {
-        const $$createField2_0 = $$createType127;
-        const $$createField3_0 = $$createType129;
+        const $$createField2_0 = $$createType129;
+        const $$createField3_0 = $$createType131;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("worktrees" in $$parsedSource) {
             $$parsedSource["worktrees"] = $$createField2_0($$parsedSource["worktrees"]);
@@ -9617,13 +9753,15 @@ const $$createType116 = $Create.Array($$createType115);
 const $$createType117 = FileStatus.createFrom;
 const $$createType118 = $Create.Array($$createType117);
 const $$createType119 = OperationState.createFrom;
-const $$createType120 = DiffStat.createFrom;
-const $$createType121 = $Create.Nullable($$createType120);
-const $$createType122 = WorktreeOverlap.createFrom;
-const $$createType123 = $Create.Array($$createType122);
-const $$createType124 = BoundaryFile.createFrom;
+const $$createType120 = TreeItem.createFrom;
+const $$createType121 = $Create.Array($$createType120);
+const $$createType122 = DiffStat.createFrom;
+const $$createType123 = $Create.Nullable($$createType122);
+const $$createType124 = WorktreeOverlap.createFrom;
 const $$createType125 = $Create.Array($$createType124);
-const $$createType126 = WorktreeInfo.createFrom;
+const $$createType126 = BoundaryFile.createFrom;
 const $$createType127 = $Create.Array($$createType126);
-const $$createType128 = WorktreeGroup.createFrom;
+const $$createType128 = WorktreeInfo.createFrom;
 const $$createType129 = $Create.Array($$createType128);
+const $$createType130 = WorktreeGroup.createFrom;
+const $$createType131 = $Create.Array($$createType130);

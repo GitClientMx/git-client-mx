@@ -850,6 +850,8 @@ export function createFakeBackend(): FakeBackend {
     rememberResolutions: vi.fn<Backend['rememberResolutions']>().mockResolvedValue(false),
     setRememberResolutions: vi.fn<Backend['setRememberResolutions']>().mockResolvedValue(undefined),
     forgetResolution: vi.fn<Backend['forgetResolution']>().mockResolvedValue(undefined),
+    browseTree: vi.fn<Backend['browseTree']>().mockResolvedValue({ hash: '', dir: '', entries: [] }),
+    browseFile: vi.fn<Backend['browseFile']>().mockResolvedValue({ hash: '', path: '', size: 0, text: '', binary: false, tooLarge: false }),
     searchFiles: vi.fn<Backend['searchFiles']>(() => operation({ matches: [], searched: 1, skipped: [], truncated: false })),
     commandLog: vi.fn<Backend['commandLog']>().mockResolvedValue([]),
     clearCommandLog: vi.fn<Backend['clearCommandLog']>().mockResolvedValue(undefined),

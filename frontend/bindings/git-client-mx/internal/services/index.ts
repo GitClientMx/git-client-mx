@@ -6,6 +6,7 @@ import * as AutostartService from "./autostartservice.js";
 import * as BisectService from "./bisectservice.js";
 import * as BoundaryService from "./boundaryservice.js";
 import * as BranchService from "./branchservice.js";
+import * as BrowseService from "./browseservice.js";
 import * as CIFeedbackService from "./cifeedbackservice.js";
 import * as ChangesService from "./changesservice.js";
 import * as CloneService from "./cloneservice.js";
@@ -43,6 +44,7 @@ export {
     BisectService,
     BoundaryService,
     BranchService,
+    BrowseService,
     CIFeedbackService,
     ChangesService,
     CloneService,
@@ -127,6 +129,7 @@ export {
     FailedPick,
     FailedPickKind,
     FeedbackDelivery,
+    FileContent,
     FileDiff,
     FileEditor,
     FileEditors,
@@ -264,6 +267,8 @@ export {
     TerminalOutput,
     TerminalPrompt,
     TestSuggestion,
+    TreeItem,
+    TreeListing,
     UndoItem,
     UndoKind,
     UpdateStatus,

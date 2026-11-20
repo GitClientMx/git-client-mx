@@ -1,0 +1,105 @@
+// Het pad bovenin, daaronder de mappen en bestanden of de tekst van één bestand.
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+
+  &__rev {
+    padding: 0 var(--space-1);
+    border-radius: 4px;
+    background: var(--color-bg-subtle);
+    font-family: var(--font-mono);
+  }
+
+  &__part {
+    padding: 0 var(--space-1);
+    border: 0;
+    background: none;
+    color: var(--color-accent);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    gap: var(--space-1);
+    margin-left: auto;
+  }
+}
+
+.message {
+  padding: var(--space-3);
+  color: var(--color-text-muted);
+}
+
+.entries {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--color-bg-hover);
+  }
+
+  &__name {
+    flex: 1;
+  }
+
+  &__size {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+}
+
+.code {
+  flex: 1;
+  margin: 0;
+  padding: var(--space-2) 0;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+
+  &__line {
+    display: block;
+    padding-right: var(--space-3);
+    white-space: pre;
+  }
+
+  &__number {
+    display: inline-block;
+    min-width: 4rem;
+    padding-right: var(--space-3);
+    color: var(--color-text-muted);
+    text-align: right;
+    user-select: none;
+  }
+}

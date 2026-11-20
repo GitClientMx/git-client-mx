@@ -139,6 +139,16 @@ not pushed unless you choose to: **Release…** can push them and put the questi
 one commit selected, **Compare with** and your branch name in the same menu compares it with your current branch. See
 [Compare](../compare/).
 
+### Browse the files of a commit
+
+**Browse files** in the commit details shows the folders and files as they were in that commit, without
+checking anything out. Click a folder to go in, use the path at the top to go back, and click a file to read it with
+line numbers. From a file you can go to its **History** or to **Blame** as of this commit. A binary file or a file
+over 2 MB is not shown; the page says so.
+
+**Search in files** (`Ctrl+Shift+S`) looks through the files of the current working folder, or of all open and recent
+repositories, and opens a result in Blame on that line.
+
 ### What else you can do with a commit
 
 Right-click a commit for branch, tag, cherry-pick, revert, reset, interactive rebase and bisect actions. See

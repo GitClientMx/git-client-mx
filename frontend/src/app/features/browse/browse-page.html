@@ -1,0 +1,62 @@
+<nav class="crumbs" aria-label="Path in commit {{ shortRev() }}">
+  <span class="crumbs__rev selectable" title="Files as they were in this commit">{{ shortRev() }}</span>
+  <button type="button" class="crumbs__part" (click)="goTo('')">/</button>
+  @for (crumb of crumbs(); track crumb.dir; let last = $last) {
+    @if (last && path() !== '') {
+      <span class="crumbs__current selectable">{{ crumb.name }}</span>
+    } @else {
+      <button type="button" class="crumbs__part" (click)="goTo(crumb.dir)">{{ crumb.name }}</button>
+      <span aria-hidden="true">/</span>
+    }
+  }
+
+  @if (file(); as shown) {
+    <span class="crumbs__actions">
+      <button type="button" class="button button--small" title="All commits that changed this file" (click)="navigation.showHistory(shown.path)">
+        <app-icon name="history" [size]="14" />
+        History
+      </button>
+      <button type="button" class="button button--small" title="Who last changed each line, as of this commit" (click)="navigation.showBlame(shown.path, shown.hash)">
+        <app-icon name="blame" [size]="14" />
+        Blame
+      </button>
+    </span>
+  }
+</nav>
+
+@if (error(); as failure) {
+  <app-error-banner [message]="describe(failure)" [detail]="failure.detail" [closable]="false" />
+} @else if (rev() === '') {
+  <p class="message">Choose a commit in History and press Browse files.</p>
+} @else if (loading() && listing() === null && file() === null) {
+  <p class="message" role="status">Loading…</p>
+} @else if (listing(); as shown) {
+  @if (shown.entries.length === 0) {
+    <p class="message">This folder is empty.</p>
+  } @else {
+    <ul class="entries" aria-label="Files">
+      @for (item of shown.entries; track item.path) {
+        <li>
+          <button type="button" class="entry" [disabled]="item.kind === 'submodule'" (click)="open(item)">
+            <app-icon [name]="item.kind === 'directory' || item.kind === 'submodule' ? 'folder' : 'file'" [size]="14" />
+            <span class="entry__name">{{ item.name }}</span>
+            @if (item.kind === 'file' || item.kind === 'symlink') {
+              <span class="entry__size">{{ formatSize(item.size) }}</span>
+            } @else if (item.kind === 'submodule') {
+              <span class="entry__size">submodule</span>
+            }
+          </button>
+        </li>
+      }
+    </ul>
+  }
+} @else if (file(); as shown) {
+  @if (shown.binary) {
+    <p class="message">This is a binary file ({{ formatSize(shown.size) }}); it is not shown.</p>
+  } @else if (shown.tooLarge) {
+    <p class="message">This file is too large to show here.</p>
+  } @else {
+    <pre class="code selectable" aria-label="Contents of {{ shown.path }}"><code>@for (line of lines(); track $index) {<span class="code__line"><span class="code__number" aria-hidden="true">{{ $index + 1 }}</span>{{ line }}
+</span>}</code></pre>
+  }
+}

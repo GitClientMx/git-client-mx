@@ -183,8 +183,8 @@ describe('HistoryPage', () => {
     const buttons = [...toolbar.querySelectorAll('button')];
 
     expect(title !== null && toolbar.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(buttons.map((button) => button.textContent?.trim())).toEqual(['Copy hash', 'Actions']);
-    expect(buttons.map((button) => button.querySelector('app-icon')?.getAttribute('data-icon'))).toEqual(['copy', 'menu']);
+    expect(buttons.map((button) => button.textContent?.trim())).toEqual(['Copy hash', 'Browse files', 'Actions']);
+    expect(buttons.map((button) => button.querySelector('app-icon')?.getAttribute('data-icon'))).toEqual(['copy', 'folder', 'menu']);
 
     buttons[0].click();
 

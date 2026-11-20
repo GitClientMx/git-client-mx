@@ -42,6 +42,12 @@ export class FileNavigation {
     await this.router.navigate(['/blame'], { queryParams: { path, ...(rev === '' ? {} : { rev }), ...blameParams(target) } });
   }
 
+  /** De mappen en bestanden zoals ze op deze commit stonden (volledige hash), eventueel in een map of een bestand. */
+  async showTree(hash: string, location: { dir?: string; path?: string } = {}): Promise<void> {
+
+    await this.router.navigate(['/browse'], { queryParams: { rev: hash, dir: location.dir ?? null, path: location.path ?? null } });
+  }
+
   /** Historie met deze commit gekozen. */
   async showCommit(hash: string): Promise<void> {
 
