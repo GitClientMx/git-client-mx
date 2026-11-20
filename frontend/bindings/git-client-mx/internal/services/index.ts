@@ -21,6 +21,7 @@ import * as LFSService from "./lfsservice.js";
 import * as MergeQueue from "./mergequeue.js";
 import * as NoticeService from "./noticeservice.js";
 import * as OperationService from "./operationservice.js";
+import * as PatchService from "./patchservice.js";
 import * as ReleaseService from "./releaseservice.js";
 import * as RepositoryService from "./repositoryservice.js";
 import * as SSHKeyService from "./sshkeyservice.js";
@@ -56,6 +57,7 @@ export {
     MergeQueue,
     NoticeService,
     OperationService,
+    PatchService,
     ReleaseService,
     RepositoryService,
     SSHKeyService,
@@ -177,6 +179,9 @@ export {
     NormalizationCollision,
     OperationKind,
     OperationState,
+    Patch,
+    PatchKind,
+    PatchSource,
     PromptState,
     PullOutcome,
     PullRequestInput,

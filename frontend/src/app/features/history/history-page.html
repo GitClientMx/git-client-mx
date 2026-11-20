@@ -245,6 +245,14 @@
         <app-icon name="copy" [size]="14" />
         <span>Copy hash</span>
       </button>
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="patches.copy(commitPatch(c.hash))">
+        <app-icon name="copy" [size]="14" />
+        <span>Copy as patch</span>
+      </button>
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="patches.save(commitPatch(c.hash))">
+        <app-icon name="apply" [size]="14" />
+        <span>Save as patch…</span>
+      </button>
     </div>
   }
 </ng-template>

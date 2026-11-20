@@ -63,6 +63,20 @@
       {{ c.onlyB | plural: 'commit' }} ahead, {{ c.onlyA }} behind
     }
   </span>
+  @if (!store.loading() && comparison(); as c) {
+    <button
+      type="button"
+      class="button button--small"
+      title="Copy the diff as a patch that git apply reads"
+      [disabled]="c.files.length === 0"
+      (click)="patches.copy(patchOf(c))"
+    >
+      Copy patch
+    </button>
+    <button type="button" class="button button--small" title="Save the diff as a .patch file" [disabled]="c.files.length === 0" (click)="patches.save(patchOf(c))">
+      Save patch…
+    </button>
+  }
   @if (store.loading()) {
     <button type="button" class="button button--small" title="Stop comparing" (click)="store.cancel()">Cancel</button>
   } @else if (ready()) {

@@ -99,6 +99,9 @@ import {
   FixupPlan,
   MergeOutlook,
   MergeQueueList,
+  Patch,
+  PatchService,
+  PatchSource,
   NoticeService,
   NewAgents,
   OperationService,
@@ -235,6 +238,8 @@ export type {
   MergeDossier,
   FixupPlan,
   MergeOutlook,
+  Patch,
+  PatchSource,
   MergeQueueList,
   NewAgents,
   OperationState,
@@ -301,7 +306,7 @@ export type {
 export type { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
 export type { CommandEntry } from '@bindings/git-client-mx/internal/git';
 export { CIState } from '@bindings/git-client-mx/internal/forge';
-export { AttentionKind, IgnoreScope, MergeOutlookKind } from '@bindings/git-client-mx/internal/services';
+export { AttentionKind, IgnoreScope, MergeOutlookKind, PatchKind } from '@bindings/git-client-mx/internal/services';
 
 /** De CI-status per commit-hash; een commit zonder status staat er niet in. */
 export type CiStatuses = Partial<Record<string, CIState>>;
@@ -1923,6 +1928,26 @@ export class Backend {
   openUrl(url: string): Promise<void> {
 
     return call(() => Browser.OpenURL(url));
+  }
+
+  /** Toont de opslaan-dialoog met `name` als voorstel; `null` als de gebruiker annuleert. */
+  async chooseSaveFile(title: string, name: string): Promise<string | null> {
+
+    const path = await call(() => DialogService.ChooseSaveFile(title, name));
+
+    return path === '' ? null : path;
+  }
+
+  /** De patch van een commit, een bereik of de gestagede wijzigingen als tekst, om te kopiëren. */
+  getPatch(root: string, source: PatchSource): Promise<Patch> {
+
+    return call(() => PatchService.Get(root, source));
+  }
+
+  /** Schrijft de patch byte voor byte naar `file` (uit de opslaan-dialoog). */
+  savePatch(root: string, source: PatchSource, file: string): Promise<void> {
+
+    return call(() => PatchService.Save(root, source, file));
   }
 
   /** Toont de mapkiezer; `null` als de gebruiker annuleert. */

@@ -26,6 +26,7 @@ import { PluralPipe } from '../../shared/ui/plural-pipe';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { plural } from '../../shared/format';
 import { askIgnore } from './ignore-dialog';
+import { PatchActions, stagedPatch } from '../patches/patch-actions';
 import { LfsLockList } from '../submodules/lfs-lock-list';
 import { lockFileWithPrompt } from '../submodules/lfs-lock-dialog';
 import { LfsNotice } from '../submodules/lfs-notice';
@@ -319,6 +320,9 @@ export class ChangesPage {
    * regel komt onderaan .gitignore. Een bestand dat al gevolgd wordt, blijft gevolgd: dan biedt de app aan het uit
    * de index te halen (git rm --cached). Ongedaan maken zet .gitignore terug.
    */
+  protected readonly patches = inject(PatchActions);
+  protected readonly stagedPatch = stagedPatch;
+
   protected async ignore(path: string): Promise<void> {
 
     const options = await this.store.ignoreOptions(path);

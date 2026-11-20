@@ -84,6 +84,24 @@ It is also forgiving here:
 - Before a hard reset, the app saves a [snapshot](../lost-and-found/) of your uncommitted work.
 - The commits you stepped over are in the reflog, listed in [Lost & found](../lost-and-found/).
 
+## Share a change as a patch
+
+Sometimes you want to hand someone a change without a remote: in an email, a chat, or a USB stick. A **patch** is the
+change as text.
+
+- **A commit:** right-click it and choose **Copy as patch** or **Save as patch…**. The patch has the author, the date and
+  the message, so a colleague can apply it with `git am` and the commit arrives as you made it. A merge commit has no
+  patch of its own, so you get a plain diff against its first parent.
+- **A comparison:** in [Compare](../compare/), **Copy patch** and **Save patch…** give the diff you are looking at as
+  one patch, for `git apply`. That is the diff since the merge base, or the direct one, depending on what you chose.
+- **Staged changes:** right-click the **Staged** list in Changes and choose **Copy staged changes as patch** or **Save
+  staged changes as patch…**.
+
+**Save as patch…** opens the save dialog of your system with a name such as `a1b2c3d-fix-the-login.patch`, and writes the
+patch byte for byte. **Copy** puts it on the clipboard as text. If a file in the patch is not UTF-8 (a file in an older
+encoding), copying would change those bytes, so the app asks you to save it instead. Binary files are included. A patch
+larger than 32 MB is refused; share a branch instead.
+
 ## Under the hood
 
 | In the app | In git |

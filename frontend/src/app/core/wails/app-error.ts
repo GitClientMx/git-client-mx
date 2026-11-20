@@ -76,6 +76,7 @@ export type ErrorCode =
   | 'task_queue_full'
   | 'parent_not_merged'
   | 'commit_hook_failed'
+  | 'patch_too_large'
   | 'forge_unsupported'
   | 'forge_no_token'
   | 'forge_no_access'
@@ -175,6 +176,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'task_queue_full',
   'parent_not_merged',
   'commit_hook_failed',
+  'patch_too_large',
   'forge_unsupported',
   'forge_no_token',
   'forge_no_access',

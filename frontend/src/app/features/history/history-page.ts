@@ -23,6 +23,7 @@ import { prompt } from '../../shared/ui/prompt-dialog';
 import { Splitter } from '../../shared/ui/splitter';
 import { AskClaude } from '../assistant/ask-claude';
 import { askBisectStart } from '../bisect/bisect-start';
+import { PatchActions, commitPatch } from '../patches/patch-actions';
 import { olderFirst, openCompare } from '../compare/compare-link';
 import { FailedPickActions } from '../operation/failed-pick-actions';
 import { StashRetry } from '../stash/stash-retry';
@@ -435,6 +436,9 @@ export class HistoryPage {
       await this.bisect.start(verdict, commit.hash, choice.other);
     }
   }
+
+  protected readonly patches = inject(PatchActions);
+  protected readonly commitPatch = commitPatch;
 
   protected copyHash(commit: MenuCommit): void {
 

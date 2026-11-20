@@ -16,3 +16,11 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 export function ChooseDirectory(title: string): $CancellablePromise<string> {
     return $Call.ByID(2965088675, title);
 }
+
+/**
+ * ChooseSaveFile toont de opslaan-dialoog, met name als voorgestelde bestandsnaam. Het geeft het gekozen pad, of een
+ * lege string als de gebruiker annuleerde. De dialoog vraagt zelf of een bestaand bestand overschreven mag worden.
+ */
+export function ChooseSaveFile(title: string, name: string): $CancellablePromise<string> {
+    return $Call.ByID(3454263323, title, name);
+}

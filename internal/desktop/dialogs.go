@@ -34,6 +34,29 @@ func (s *DialogService) ChooseDirectory(title string) (string, error) {
 	return path, err
 }
 
+// ChooseSaveFile toont de opslaan-dialoog, met name als voorgestelde bestandsnaam. Het geeft het gekozen pad, of een
+// lege string als de gebruiker annuleerde. De dialoog vraagt zelf of een bestaand bestand overschreven mag worden.
+func (s *DialogService) ChooseSaveFile(title, name string) (string, error) {
+	app := application.Get()
+	dialog := app.Dialog.SaveFile().
+		SetMessage(title).
+		SetFilename(name).
+		CanCreateDirectories(true).
+		AddFilter("Patch files", "*.patch;*.diff;*.mbox")
+
+	// Aan het venster vastgemaakt blijft de dialoog erboven en blokkeert hij dat venster.
+	if window := app.Window.Current(); window != nil {
+		dialog.AttachToWindow(window)
+	}
+
+	path, err := dialog.PromptForSingleSelection()
+	if isCancelled(err) {
+		return "", nil
+	}
+
+	return path, err
+}
+
 // isCancelled zegt of err betekent dat de gebruiker de dialoog annuleerde. Dat is geen fout.
 func isCancelled(err error) bool {
 	return err != nil && err.Error() == cancelledMessage

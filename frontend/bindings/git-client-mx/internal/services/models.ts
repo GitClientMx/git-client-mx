@@ -4982,6 +4982,117 @@ export class OperationState {
 }
 
 /**
+ * Patch is een patch als tekst.
+ */
+export class Patch {
+    /**
+     * Text is de patch. Staat er een byte in die geen UTF-8 is (een bestand in een andere codering), dan is die hier
+     * vervangen en is Lossy waar: kopieer hem dan niet, maar sla hem op.
+     */
+    "text": string;
+    "lossy": boolean;
+
+    /**
+     * Name is een voorstel voor de bestandsnaam, op .patch na zonder vreemde tekens.
+     */
+    "name": string;
+
+    /**
+     * Empty betekent dat er niets in staat: geen gestagede wijzigingen, of twee gelijke kanten.
+     */
+    "empty": boolean;
+
+    /** Creates a new Patch instance. */
+    constructor($$source: Partial<Patch> = {}) {
+        if (!("text" in $$source)) {
+            this["text"] = "";
+        }
+        if (!("lossy" in $$source)) {
+            this["lossy"] = false;
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("empty" in $$source)) {
+            this["empty"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Patch instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Patch {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new Patch($$parsedSource as Partial<Patch>);
+    }
+}
+
+/**
+ * PatchKind zegt waar een patch van is.
+ */
+export enum PatchKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De bronnen van een patch.
+     *
+     * PatchCommit is één commit (From), met auteur en bericht.
+     */
+    PatchCommit = "commit",
+
+    /**
+     * PatchDiff zijn de verschillen tussen From en To (twee commits, branches of tags), als één diff.
+     */
+    PatchDiff = "diff",
+
+    /**
+     * PatchStaged zijn de gestagede wijzigingen.
+     */
+    PatchStaged = "staged",
+};
+
+/**
+ * PatchSource zegt waar de patch van gemaakt wordt.
+ */
+export class PatchSource {
+    "kind": PatchKind;
+
+    /**
+     * From is de commit (PatchCommit) of het begin van het bereik (PatchDiff); To het eind. Een branchnaam of tag mag.
+     */
+    "from": string;
+    "to": string;
+
+    /** Creates a new PatchSource instance. */
+    constructor($$source: Partial<PatchSource> = {}) {
+        if (!("kind" in $$source)) {
+            this["kind"] = PatchKind.$zero;
+        }
+        if (!("from" in $$source)) {
+            this["from"] = "";
+        }
+        if (!("to" in $$source)) {
+            this["to"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PatchSource instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PatchSource {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new PatchSource($$parsedSource as Partial<PatchSource>);
+    }
+}
+
+/**
  * PromptState is wat Claude Code in een terminal doet, voor zover de hooks het melden.
  */
 export enum PromptState {

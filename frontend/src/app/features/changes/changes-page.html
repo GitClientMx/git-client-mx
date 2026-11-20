@@ -278,6 +278,14 @@
       <app-icon name="minus" [size]="14" />
       <span>Unstage all</span>
     </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.staged().length === 0" (cdkMenuItemTriggered)="patches.copy(stagedPatch())">
+      <app-icon name="copy" [size]="14" />
+      <span>Copy staged changes as patch</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.staged().length === 0" (cdkMenuItemTriggered)="patches.save(stagedPatch())">
+      <app-icon name="apply" [size]="14" />
+      <span>Save staged changes as patch…</span>
+    </button>
   </div>
 </ng-template>
 
