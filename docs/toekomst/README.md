@@ -22,33 +22,36 @@ Wat ik heb aangehouden, uit wat de app al is en uit afspraken die al gelden:
 
 ## Het overzicht
 
+De kolom **Status** is bijgewerkt op 21 nov. 2026: wat er in `main` staat, en wat van het voorstel bewust nog niet. "Eerste stap"
+betekent dat alleen de eerste stap uit het voorstel is gebouwd.
+
 Inspanning: **S** is een dag of minder, **M** een paar dagen, **L** een week of meer.
 Waarde is mijn inschatting voor iemand die dagelijks met Claude Code-agents werkt.
 
-| # | Onderdeel | Thema | Inspanning | Waarde |
-|---|---|---|---|---|
-| 40 | Commit-splitser | [Agents](agents.md) | M | Hoog |
-| 41 | Terugspoelen per prompt | [Agents](agents.md) | M | Hoog |
-| 42 | Meldingen als een agent op je wacht | [Agents](agents.md) | S | Hoog |
-| 43 | Taakrij: opdrachten klaarzetten voor agents | [Agents](agents.md) | M | Hoog |
-| 44 | Agent-ketens (gestapelde branches) | [Agents](agents.md) | L | Midden |
-| 45 | Fixup en absorb | [Dagelijks](dagelijks.md) | M | Hoog |
-| 46 | Voorspellen of een merge botst, voor je mergt | [Dagelijks](dagelijks.md) | S | Hoog |
-| 47 | Branches opruimen | [Dagelijks](dagelijks.md) | S | Midden |
-| 48 | `.gitignore`, remotes, config en hooks | [Dagelijks](dagelijks.md) | M | Hoog |
-| 49 | Patches uitwisselen | [Dagelijks](dagelijks.md) | S | Laag |
-| 50 | Conflictoplossingen onthouden (`rerere`) | [Dagelijks](dagelijks.md) | S | Midden |
-| 51 | Grote repositories: sparse, partial, onderhoud | [Dagelijks](dagelijks.md) | L | Midden |
-| 52 | Zoeken over alle repositories | [Dagelijks](dagelijks.md) | M | Midden |
-| 53 | Bladeren door de boom van een commit | [Dagelijks](dagelijks.md) | S | Midden |
-| 54 | CI-fout van de forge naar de agent | [Forge en teams](forge-en-teams.md) | M | Hoog |
-| 55 | Een bestaande pull request volgen en reviewen | [Forge en teams](forge-en-teams.md) | L | Midden |
-| 56 | Issues koppelen | [Forge en teams](forge-en-teams.md) | M | Midden |
-| 57 | Commandolog: wat deed de app echt? | [Fundament](fundament.md) | S | Hoog |
-| 58 | Een Nederlandse interface | [Fundament](fundament.md) | M | Midden |
-| 59 | `gcmx` op de commandoregel en links | [Fundament](fundament.md) | S | Midden |
-| 60 | Diagnosepakket en prestatiemeting | [Fundament](fundament.md) | S | Midden |
-| 61 | Vragen aan de geschiedenis | [Fundament](fundament.md) | M | Midden |
+| # | Onderdeel | Thema | Inspanning | Waarde | Status |
+|---|---|---|---|---|---|
+| 40 | Commit-splitser | [Agents](agents.md) | M | Hoog | Klaar: een keuzelijst per hunk; geen voorstel van Claude, geen ongecommitte wijzigingen |
+| 41 | Terugspoelen per prompt | [Agents](agents.md) | M | Hoog | Klaar |
+| 42 | Meldingen als een agent op je wacht | [Agents](agents.md) | S | Hoog | Klaar |
+| 43 | Taakrij: opdrachten klaarzetten voor agents | [Agents](agents.md) | M | Hoog | Klaar (eerste stap): de rij; geen vanzelf starten en geen afhankelijkheden |
+| 44 | Agent-ketens (gestapelde branches) | [Agents](agents.md) | L | Midden | Klaar (eerste stap): de keten en de bewaking; geen rebase van een keten |
+| 45 | Fixup en absorb | [Dagelijks](dagelijks.md) | M | Hoog | Klaar (eerste stap): fixup; absorb nog niet |
+| 46 | Voorspellen of een merge botst, voor je mergt | [Dagelijks](dagelijks.md) | S | Hoog | Klaar |
+| 47 | Branches opruimen | [Dagelijks](dagelijks.md) | S | Midden | Klaar |
+| 48 | `.gitignore`, remotes, config en hooks | [Dagelijks](dagelijks.md) | M | Hoog | Klaar (eerste stap): `.gitignore` en hooks; remotes en config nog niet |
+| 49 | Patches uitwisselen | [Dagelijks](dagelijks.md) | S | Laag | Klaar: kopiëren en opslaan; toepassen (`apply`) nog niet |
+| 50 | Conflictoplossingen onthouden (`rerere`) | [Dagelijks](dagelijks.md) | S | Midden | Klaar (eerste stap) |
+| 51 | Grote repositories: sparse, partial, onderhoud | [Dagelijks](dagelijks.md) | L | Midden | Eerste stap: partial en shallow clone; sparse, onderhoud en de graph op schaal nog niet |
+| 52 | Zoeken over alle repositories | [Dagelijks](dagelijks.md) | M | Midden | Eerste stap: zoeken in bestanden (`git grep`); `log -S` over alle repositories nog niet |
+| 53 | Bladeren door de boom van een commit | [Dagelijks](dagelijks.md) | S | Midden | Eerste stap: de boom en de inhoud, met History en Blame; geen syntax-kleuring, geen Open in my editor |
+| 54 | CI-fout van de forge naar de agent | [Forge en teams](forge-en-teams.md) | M | Hoog | Klaar; nog niet getest tegen een echte forge |
+| 55 | Een bestaande pull request volgen en reviewen | [Forge en teams](forge-en-teams.md) | L | Midden | Eerste stap: de status lezen, voor GitHub, GitLab en Forgejo; opmerkingen in de diff en naar de agent nog niet |
+| 56 | Issues koppelen | [Forge en teams](forge-en-teams.md) | M | Midden | Eerste stap: `#123` en `PROJ-45` klikbaar; geen titels, geen New agent from issue |
+| 57 | Commandolog: wat deed de app echt? | [Fundament](fundament.md) | S | Hoog | Klaar |
+| 58 | Een Nederlandse interface | [Fundament](fundament.md) | M | Midden | **Niet gedaan**: bewust besloten (21 nov. 2026) |
+| 59 | `gcmx` op de commandoregel en links | [Fundament](fundament.md) | S | Midden | Eerste stap: `gcmx <map>` opent een tab; `gcmx://`-links nog niet |
+| 60 | Diagnosepakket en prestatiemeting | [Fundament](fundament.md) | S | Midden | Eerste stap: Copy diagnostics; prestatiemeting in CI en fuzz-tests nog niet |
+| 61 | Vragen aan de geschiedenis | [Fundament](fundament.md) | M | Midden | Eerste stap: één vraag, één antwoord, met geverifieerde bronnen |
 
 ## Waar ik mee zou beginnen
 
