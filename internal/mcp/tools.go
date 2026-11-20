@@ -56,6 +56,8 @@ type Services struct {
 	Undo       *services.UndoService
 	// Queue is de merge-wachtrij voor agents (get_queue_feedback); zonder is die tool er niet.
 	Queue *services.AgentQueue
+	// Dossier is het merge-dossier van de eigen branch van een agent (get_merge_dossier); zonder is die tool er niet.
+	Dossier *services.AgentDossier
 	// Snapshots is er voor list_snapshots en get_snapshot (het vangnet, alleen lezen); zonder ontbreken die tools.
 	Snapshots *services.SnapshotService
 }
@@ -104,6 +106,9 @@ func NewTools(app App, svc Services) *Tools {
 	}
 	if svc.Queue != nil {
 		t.tools = append(t.tools, t.queueTools()...)
+	}
+	if svc.Dossier != nil {
+		t.tools = append(t.tools, t.dossierTools()...)
 	}
 
 	return t

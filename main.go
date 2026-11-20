@@ -250,6 +250,8 @@ func main() {
 	bisect := services.NewBisectService(workspace, queue, notifier)
 	// Agents lezen via get_queue_feedback wat de wachtrij over hun branch vond.
 	options.Services.Queue = services.NewAgentQueue(queue)
+	// En via get_merge_dossier het dossier van hun eigen branch, zoals de gebruiker het ziet.
+	options.Services.Dossier = services.NewAgentDossier(dossiers)
 	endpoint := mcp.NewEndpoint(options)
 
 	// De CI-status in Historie, van de forge achter de remote. Het token komt stil uit de
