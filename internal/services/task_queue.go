@@ -32,7 +32,7 @@ const (
 	maxTaskName = 40
 )
 
-// CodeTaskQueueFull: de rij heeft al MaxQueuedTasks taken.
+// CodeTaskQueueFull betekent dat de rij al MaxQueuedTasks taken heeft.
 const CodeTaskQueueFull = "task_queue_full"
 
 // TaskQueueStore is waar de rij staat: de instellingen van de app.

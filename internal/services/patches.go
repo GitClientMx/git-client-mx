@@ -17,7 +17,7 @@ import (
 // gewone diff (voor `git apply`). Opslaan schrijft de bytes zoals git ze gaf: een patch van een bestand dat geen UTF-8
 // is, blijft zo toepasbaar.
 
-// CodePatchTooLarge: de patch is groter dan MaxPatchBytes.
+// CodePatchTooLarge betekent dat de patch groter is dan MaxPatchBytes.
 const CodePatchTooLarge = "patch_too_large"
 
 // MaxPatchBytes is de grootste patch die de app geeft of opslaat.
