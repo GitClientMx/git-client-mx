@@ -518,3 +518,64 @@ func TestBisectKeepsItsLogAfterStopAndReplaysIt(t *testing.T) {
 		t.Errorf("na Replay: %+v; want %+v", after, before)
 	}
 }
+
+func TestBisectRunsTheTestCommandWithoutCheckingOut(t *testing.T) {
+	t.Parallel()
+
+	e := newBisectEnv(t, 16, 11, []int{7, 9, 13}, nil)
+	ctx := context.Background()
+
+	if err := e.queue.SetTestCommand(ctx, e.root, bisectTestCommand()); err != nil {
+		t.Fatal(err)
+	}
+	// Een bisect uit de terminal die de werkmap met rust laat. De werkmap staat op de nieuwste commit
+	// (daar staat bug.txt) en heeft een eigen wijziging: voor de test mag geen van beide uitmaken.
+	e.git("bisect", "start", "--no-checkout")
+	e.git("bisect", "bad")
+	e.git("bisect", "good", e.hashes[1])
+	if err := os.WriteFile(filepath.Join(e.root, "n.txt"), []byte("eigen wijziging\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	headBefore := strings.TrimSpace(e.out("rev-parse", "HEAD"))
+	statusBefore := e.out("status", "--porcelain")
+
+	state := e.state()
+	if !state.NoCheckout || state.Phase != BisectTesting {
+		t.Fatalf("state = %+v", state)
+	}
+	if err := e.bisect.Run(ctx, e.root); err != nil {
+		t.Fatalf("Run bij --no-checkout: %v", err)
+	}
+
+	state = e.waitForRun("klaar", finished)
+	if state.Phase != BisectFound || state.FirstBad.Hash != e.hashes[11] {
+		t.Fatalf("phase %s, first bad %s (want %s); run %+v", state.Phase, state.FirstBad.Hash, e.hashes[11], state.Run)
+	}
+	for _, step := range state.Run.Steps {
+		i := e.index(step.Commit)
+		want := BisectGood
+		switch {
+		case slices.Contains([]int{7, 9, 13}, i):
+			want = BisectSkip
+		case i >= 11:
+			want = BisectBad
+		}
+		if step.Verdict != want {
+			t.Errorf("step %d (exit %d): %s, want %s; de commit is in de kopie getest, niet in de werkmap", i, step.ExitCode, step.Verdict, want)
+		}
+		if !strings.Contains(step.Output, "temporary copy") {
+			t.Errorf("output of step %d = %q", i, step.Output)
+		}
+	}
+
+	// De werkmap is niet aangeraakt: dezelfde HEAD, dezelfde wijzigingen, en de eigen wijziging staat er nog.
+	if head := strings.TrimSpace(e.out("rev-parse", "HEAD")); head != headBefore {
+		t.Errorf("HEAD = %s, was %s", head, headBefore)
+	}
+	if status := e.out("status", "--porcelain"); status != statusBefore {
+		t.Errorf("status = %q, was %q", status, statusBefore)
+	}
+	if data, _ := os.ReadFile(filepath.Join(e.root, "n.txt")); string(data) != "eigen wijziging\n" { //nolint:errcheck // Een test.
+		t.Errorf("n.txt = %q", data)
+	}
+}

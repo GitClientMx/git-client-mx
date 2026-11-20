@@ -109,6 +109,20 @@ describe('BisectBar', () => {
     expect(backend.setTestCommand).toHaveBeenCalledWith(REPOSITORY.root, 'go test ./...');
   });
 
+  it('laat de automatische bisect ook toe bij --no-checkout, en zegt dat hij in een kopie test', async () => {
+    backend.bisectState.mockResolvedValue(bisectState({ noCheckout: true, testCommand: 'task test' }));
+    const root = await render();
+
+    await vi.waitFor(() => expect(button(root, 'Run test command')).toBeDefined());
+
+    const run = button(root, 'Run test command');
+
+    expect(run?.disabled).toBe(false);
+    expect(run?.title).toContain('runs in a temporary copy of each commit');
+    run?.click();
+    await vi.waitFor(() => expect(backend.runBisect).toHaveBeenCalledWith(REPOSITORY.root));
+  });
+
   it('draait een bekend testcommando meteen', async () => {
     backend.bisectState.mockResolvedValue(bisectState({ testCommand: 'npm test' }));
 

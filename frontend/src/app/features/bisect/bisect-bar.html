@@ -40,7 +40,7 @@
         <button
           type="button"
           class="button button--small"
-          [disabled]="store.busy() || store.state()?.noCheckout"
+          [disabled]="store.busy()"
           [title]="runTitle()"
           (click)="runTests()"
         >

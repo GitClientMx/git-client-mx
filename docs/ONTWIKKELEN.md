@@ -776,6 +776,12 @@ alles klopt (bijvoorbeeld geen squash bovenaan, geen leeg bericht).
 
 ## Bisect
 
+Bij een bisect met `--no-checkout` (uit de terminal) test de lus elke commit in een tijdelijke kopie:
+`Runner.ExportCommit` zet de bestanden van `BISECT_HEAD` met een eigen tijdelijke index (`GIT_INDEX_FILE`, `read-tree`
+en `checkout-index --prefix`) in `os.MkdirTemp`, zonder `.git`, en zonder de index, HEAD of werkmap te raken (dus ook
+geen worktree-registratie in `.git`). Filters (LFS, regeleinden) en uitvoerbare bestanden gaan mee, submodules zijn lege
+mappen. De kopie gaat na elke stap weg. In dat geval vraagt `Run` geen schone werkmap en controleert de lus die ook niet.
+
 Zoekt de eerste commit met een probleem (`BisectService`, `internal/git/bisect.go`). In Historie
 op een commit: rechtsklik, **Mark as bad (start bisect)…** of **Mark as good (start bisect)…**. De
 dialoog vraagt de andere kant als hash, branch of tag (bij goed vooraf de huidige branch); leeg

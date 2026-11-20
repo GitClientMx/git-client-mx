@@ -81,8 +81,8 @@ export class BisectBar {
   protected readonly runTitle = computed(() => {
     const state = this.store.state();
 
-    if (state?.noCheckout) {
-      return 'This bisect was started with --no-checkout: commits are not checked out, so there is nothing to test';
+    if (state?.noCheckout && state.testCommand) {
+      return `This bisect does not check commits out, so "${state.testCommand}" runs in a temporary copy of each commit, without .git. Your files are not touched.`;
     }
 
     return state?.testCommand

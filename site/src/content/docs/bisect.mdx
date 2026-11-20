@@ -80,6 +80,16 @@ If you have a command that fails when the problem is present (a test, a build, a
 until it finds the commit. Each step is listed with its exit code, duration and output, and
 **Cancel run** stops it whenever you like.
 
+#### A bisect started with `--no-checkout`
+
+If you started the bisect in a terminal with `git bisect start --no-checkout`, git does not touch your files, so the
+app has nothing checked out to test. **Run test command** then tests every commit in a **temporary copy** of it: the
+app writes that commit's files to a folder in your temp folder (without `.git`), runs the command there, and removes
+the folder again. Your own files, your branch and your uncommitted changes stay as they are. The output of each step
+says so. Two things differ from a normal run: the copy is fresh, so a build that needs installed dependencies or
+generated files has to make them itself, and a command that needs the repository (`git describe`, a version from a tag)
+will not work in it. Submodules are empty folders in the copy.
+
 A test command is the faster route when you have one. If you don't, bisect by hand still works, and
 you only have to be able to tell *broken* from *fine* on each step.
 

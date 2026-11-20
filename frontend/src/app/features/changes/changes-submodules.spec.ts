@@ -108,7 +108,7 @@ describe('ChangesPage met submodules en LFS', () => {
     const root = await render();
 
     await vi.waitFor(() => expect(root.textContent).toContain('Git LFS is not installed'), DEFERRED);
-    expect(root.textContent).toContain('git lfs pull');
+    await vi.waitFor(() => expect(root.textContent).toContain('git lfs pull'), DEFERRED);
 
     backend.lfsStatus.mockResolvedValue({ used: true, installed: true, version: 'git-lfs/3.7.1' });
     button(root, 'Check again')?.click();

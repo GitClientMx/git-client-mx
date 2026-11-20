@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -81,7 +83,7 @@ type BisectState struct {
 	// als er geen is.
 	TestCommand string `json:"testCommand"`
 	// NoCheckout betekent een bisect uit de terminal met `--no-checkout`: de werkmap verandert niet
-	// mee, dus het testcommando draaien kan niet.
+	// mee. De automatische bisect test dan elke commit in een tijdelijke kopie (zonder .git).
 	NoCheckout bool `json:"noCheckout"`
 	// Run is de automatische bisect die loopt of het laatst liep; nil als er geen was.
 	Run *BisectRun `json:"run"`
@@ -342,7 +344,8 @@ func (s *BisectService) Run(ctx context.Context, root string) error {
 	case b.Bad == "" || len(b.Good) == 0:
 		err = invalidArgument("mark a bad and a good commit first")
 	case b.NoCheckout:
-		err = &Error{Code: CodeUnsupported, Detail: "this bisect does not check out commits (--no-checkout)"}
+		// De werkmap blijft zoals ze is: de commits worden in een tijdelijke kopie getest, dus
+		// ongecommitte wijzigingen zijn geen probleem.
 	default:
 		err = s.requireClean(ctx, root)
 	}
@@ -470,13 +473,23 @@ func (s *BisectService) steps(ctx context.Context, root string, r *bisectRun) st
 			return fmt.Sprintf("Git did not check out a next commit to test; HEAD is still at %s.", shortHash(b.Current))
 		}
 
-		verdict, problem := s.step(ctx, root, r, s.commit(ctx, root, b.Current))
+		dir, cleanup, err := s.testDir(ctx, root, b)
+		if err != nil {
+			if ctx.Err() != nil {
+				return ""
+			}
+
+			return "Could not make a copy of " + shortHash(b.Current) + " to test: " + err.Error()
+		}
+		verdict, problem := s.step(ctx, root, dir, r, s.commit(ctx, root, b.Current))
+		cleanup()
 		if ctx.Err() != nil || problem != "" {
 			return problem
 		}
 		// Een testcommando dat gevolgde bestanden verandert, zou die wijzigingen meenemen naar de
-		// volgende commit; dan stoppen, met het oordeel nog niet gemarkeerd.
-		if err := s.requireClean(ctx, root); err != nil {
+		// volgende commit; dan stoppen, met het oordeel nog niet gemarkeerd. In een kopie (--no-checkout)
+		// raakt het de werkmap niet.
+		if err := s.requireCleanUnlessCopy(ctx, root, b); err != nil {
 			return fmt.Sprintf("The test command changed tracked files at %s, so the next commit can't be checked out cleanly. Discard or stash the changes, then mark %s as %s or run again.", shortHash(b.Current), shortHash(b.Current), verdict)
 		}
 
@@ -496,9 +509,47 @@ func (s *BisectService) steps(ctx context.Context, root string, r *bisectRun) st
 	}
 }
 
-// step draait het testcommando op commit en geeft het oordeel, of waarom er geen is.
-func (s *BisectService) step(ctx context.Context, root string, r *bisectRun, commit BisectCommit) (BisectVerdict, string) {
+// testDir geeft de map waarin het testcommando voor b.Current draait: de werkmap zelf, want daar heeft
+// git de commit uitgecheckt. Bij een bisect met --no-checkout staat de werkmap er niet op: dan is het een
+// tijdelijke kopie van de commit, zonder .git, die cleanup weer weghaalt. Een testcommando dat de
+// repository zelf nodig heeft (git describe, versie uit een tag) werkt in zo'n kopie niet.
+func (s *BisectService) testDir(ctx context.Context, root string, b git.Bisect) (dir string, cleanup func(), err error) {
+	if !b.NoCheckout {
+		return root, func() {}, nil
+	}
+
+	temp, err := os.MkdirTemp("", "git-client-mx-bisect-")
+	if err != nil {
+		return "", nil, err
+	}
+	cleanup = func() { _ = os.RemoveAll(temp) } //nolint:errcheck // Een tijdelijke map; wat blijft, ruimt het systeem op.
+
+	copyDir := filepath.Join(temp, shortHash(b.Current))
+	if err := s.workspace.git.ExportCommit(ctx, root, b.Current, copyDir); err != nil {
+		cleanup()
+
+		return "", nil, err
+	}
+
+	return copyDir, cleanup, nil
+}
+
+// requireCleanUnlessCopy is requireClean, behalve bij een bisect met --no-checkout: daar draait het
+// testcommando in een kopie en blijft de werkmap zoals ze was.
+func (s *BisectService) requireCleanUnlessCopy(ctx context.Context, root string, b git.Bisect) error {
+	if b.NoCheckout {
+		return nil
+	}
+
+	return s.requireClean(ctx, root)
+}
+
+// step draait het testcommando op commit in dir en geeft het oordeel, of waarom er geen is.
+func (s *BisectService) step(ctx context.Context, root, dir string, r *bisectRun, commit BisectCommit) (BisectVerdict, string) {
 	out := &tailWriter{limit: maxBisectOutput}
+	if dir != root {
+		fmt.Fprintf(out, "Testing %s in a temporary copy: this bisect does not check commits out.\n\n", shortHash(commit.Hash))
+	}
 	s.mu.Lock()
 	r.run.Steps = append(r.run.Steps, BisectRunStep{Commit: commit.Hash, Subject: commit.Subject, ExitCode: -1})
 	r.out = out
@@ -509,7 +560,7 @@ func (s *BisectService) step(ctx context.Context, root string, r *bisectRun, com
 	stopReporting := s.reportOutput(root, out)
 	testCtx, cancel := context.WithTimeout(ctx, testTimeout)
 	start := time.Now()
-	code, err := s.queue.run(testCtx, root, command, out)
+	code, err := s.queue.run(testCtx, dir, command, out)
 	duration := time.Since(start)
 	timedOut := errors.Is(testCtx.Err(), context.DeadlineExceeded)
 	cancel()

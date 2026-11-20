@@ -41,7 +41,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 33 | Zoeken in de inhoud van wijzigingen (`-S`/`-G`) | Klaar (19 nov. 2026), ook via de MCP-server (`get_log`) |
 | 34 | Slimmere Blame | Klaar (19 nov. 2026), de keuzes ook in MCP (`get_blame`) |
 | 35 | Interactieve rebase als editor | Klaar (19 nov. 2026) |
-| 36 | Bisect met knoppen | Klaar (19 nov. 2026) |
+| 36 | Bisect met knoppen | Klaar (19 nov. 2026), ook het logboek bewaren (20 nov.) en testen bij --no-checkout |
 | 37 | Ondertekende commits | Klaar (19 nov. 2026), ook ondertekende tags en GPG/X.509 instellen (20 nov.); de signing key bij de forge zetten komt met 26 |
 | 38 | macOS en Linux als volwaardige platforms | Idee (18 nov. 2026); een eigen project |
 | 39 | Submodules en LFS | Klaar (19 nov. 2026), ook LFS-locks, pull en push; de commits tussen oud en nieuw in de diff; geneste submodules (20 nov.) |
@@ -1014,8 +1014,14 @@ lopende bisect op het klembord (`BisectService.Log`). `BisectState.SavedLog` zeg
 Go-test `TestBisectKeepsItsLogAfterStopAndReplaysIt`; Vitest voor de knop en het menu. `git bisect visualize`
 opent gitk en blijft weg: Historie toont de bisect al met `refs/bisect/*` en labels.
 
-Nog open: een bisect met `--no-checkout` uit de terminal kan de app tonen en markeren, maar niet
-automatisch testen.
+Bisect met `--no-checkout` (20 nov. 2026): een bisect uit de terminal die de werkmap met rust laat, test de app nu ook
+automatisch. `Run test command` zet elke commit in een tijdelijke kopie (`Runner.ExportCommit`: een eigen tijdelijke index met
+`read-tree` en `checkout-index --prefix`, zonder `.git`, zonder worktree-registratie en zonder iets aan de repository te
+veranderen), draait het testcommando daar en haalt de kopie weg; de uitvoer van de stap zegt het. De werkmap en
+ongecommitte wijzigingen doen niet mee, dus `Run` vraagt er geen schone werkmap voor. Verschil met een gewone run: een
+verse kopie heeft geen geïnstalleerde afhankelijkheden of gegenereerde bestanden, en een commando dat de repository nodig
+heeft (`git describe`) werkt er niet. Go-tests voor de export (de werkmap blijft ongemoeid, weigeringen) en voor een
+bisect met eigen wijziging in de werkmap; Vitest voor de knop.
 
 ### 37. Ondertekende commits
 
