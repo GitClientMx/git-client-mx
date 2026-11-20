@@ -3,6 +3,9 @@ package git
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strconv"
+	"strings"
 )
 
 // ErrNotMerged betekent dat een branch commits heeft die nergens anders staan: niet in HEAD en
@@ -92,6 +95,22 @@ func (r *Runner) isMergedSomewhere(ctx context.Context, root, name string) (bool
 	}
 
 	return false, nil
+}
+
+// UniqueCommits telt de commits van lokale branch name die nergens anders staan: niet in HEAD en niet
+// op een remote branch. Is dat nul, dan verliest het verwijderen van de branch geen commits.
+func (r *Runner) UniqueCommits(ctx context.Context, root, name string) (int, error) {
+	out, err := r.Read(ctx, root, "rev-list", "--count", "refs/heads/"+name, "--not", "HEAD", "--remotes")
+	if err != nil {
+		return 0, err
+	}
+
+	count, err := strconv.Atoi(strings.TrimSpace(string(out)))
+	if err != nil {
+		return 0, fmt.Errorf("git rev-list: unexpected output %q", strings.TrimSpace(string(out)))
+	}
+
+	return count, nil
 }
 
 // IsAncestor zegt of commit ancestor in de geschiedenis van descendant zit.

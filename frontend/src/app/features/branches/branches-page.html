@@ -18,7 +18,26 @@
     <app-icon name="tag" [size]="14" />
     Release…
   </button>
+  <button
+    type="button"
+    class="button button--small"
+    title="Delete branches that are merged, or whose remote branch is gone, in one go"
+    [disabled]="store.busy() || !store.loaded()"
+    (click)="cleanUp()"
+  >
+    <app-icon name="trash" [size]="14" />
+    Clean up…
+  </button>
 </div>
+
+@if (store.notice(); as notice) {
+  <p class="release-status" role="status">
+    <span>{{ notice }}</span>
+    <span class="release-status__actions">
+      <button type="button" class="button button--small" (click)="store.dismissNotice()">Dismiss</button>
+    </span>
+  </p>
+}
 
 @if (releaseErrorMessage(); as message) {
   <app-error-banner [message]="message" [detail]="releases.actionError()?.detail ?? ''" (dismissed)="releases.dismissError()" />

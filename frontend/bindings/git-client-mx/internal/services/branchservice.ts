@@ -32,6 +32,16 @@ export function CheckoutRemote(root: string, remoteBranch: string): $Cancellable
 }
 
 /**
+ * CleanupPlan geeft de lokale branches die weg kunnen: de gemergede in de huidige branch en die waarvan de
+ * remote weg is, de oudste eerst. Niet de huidige branch, en niet wat in een worktree uitgecheckt staat.
+ */
+export function CleanupPlan(root: string): $CancellablePromise<$models.CleanupPlan> {
+    return $Call.ByID(2241187500, root).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * Create maakt een nieuwe branch op startPoint (een branch of hash; leeg is HEAD), en wisselt er
  * met checkout direct naartoe.
  */
@@ -57,11 +67,22 @@ export function Delete(root: string, name: string, force: boolean): $Cancellable
 }
 
 /**
+ * DeleteBranches haalt de lokale branches names weg, elk met zijn eigen Ongedaan maken. Het controleert niets
+ * meer over wat erop staat: de gebruiker koos ze uit CleanupPlan en weet welke commits alleen daar stonden.
+ * Een branch die niet kon (uitgecheckt, of intussen weg), komt in Failed; de rest gaat door.
+ */
+export function DeleteBranches(root: string, names: string[]): $CancellablePromise<$models.CleanupResult> {
+    return $Call.ByID(2230810866, root, names).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
  * List geeft de branches, tags en remotes.
  */
 export function List(root: string): $CancellablePromise<$models.BranchList> {
     return $Call.ByID(2684823745, root).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType2($result);
     });
 }
 
@@ -108,10 +129,12 @@ export function Switch(root: string, name: string): $CancellablePromise<void> {
  */
 export function TagDetails(root: string, name: string): $CancellablePromise<$models.TagDetails> {
     return $Call.ByID(898644899, root, name).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType3($result);
     });
 }
 
 // Private type creation functions
-const $$createType0 = $models.BranchList.createFrom;
-const $$createType1 = $models.TagDetails.createFrom;
+const $$createType0 = $models.CleanupPlan.createFrom;
+const $$createType1 = $models.CleanupResult.createFrom;
+const $$createType2 = $models.BranchList.createFrom;
+const $$createType3 = $models.TagDetails.createFrom;

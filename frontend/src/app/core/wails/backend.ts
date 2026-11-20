@@ -45,6 +45,8 @@ import {
   BlameOptions,
   BoundaryService,
   BranchList,
+  CleanupPlan,
+  CleanupResult,
   BranchService,
   ChangesService,
   CloneService,
@@ -179,6 +181,9 @@ export type {
   BoundaryFile,
   BranchInfo,
   BranchList,
+  CleanupBranch,
+  CleanupPlan,
+  CleanupResult,
   CommitDetails,
   CommitFile,
   CompareSide,
@@ -975,6 +980,18 @@ export class Backend {
   renameBranch(root: string, from: string, to: string): Promise<void> {
 
     return call(() => BranchService.Rename(root, from, to));
+  }
+
+  /** De lokale branches die weg kunnen: gemergede en die waarvan de remote weg is, met wat er verloren zou gaan. */
+  cleanupPlan(root: string): Promise<CleanupPlan> {
+
+    return call(() => BranchService.CleanupPlan(root));
+  }
+
+  /** Haalt de lokale branches weg, elk met zijn eigen Ongedaan maken; wat niet lukt, staat in `failed`. */
+  deleteBranches(root: string, names: string[]): Promise<CleanupResult> {
+
+    return call(() => BranchService.DeleteBranches(root, names));
   }
 
   /** Verwijdert een lokale branch; zonder force alleen als hij nergens commits mee verliest. */

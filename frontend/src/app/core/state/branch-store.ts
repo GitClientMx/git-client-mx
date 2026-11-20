@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, BranchInfo, BranchList, ResetMode, Signatures, TagInfo, TagRequest } from '../wails/backend';
+import { Backend, BranchInfo, BranchList, CleanupPlan, ResetMode, Signatures, TagInfo, TagRequest } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
 import { StashStore } from './stash-store';
 import { Latest } from './latest';
@@ -24,6 +24,7 @@ export class BranchStore {
   private readonly tagSignatureState = signal<Signatures>({});
   private readonly errorState = signal<AppError | null>(null);
   private readonly action = new ActionState();
+  private readonly noticeState = signal<string | null>(null);
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
   private activated = false;
@@ -35,6 +36,8 @@ export class BranchStore {
   /** Of er een actie loopt. */
   readonly busy = this.action.busy;
   readonly loaded = computed(() => this.listState() !== null);
+  /** Wat het opruimen van branches deed, voor een regel onder de werkbalk. */
+  readonly notice = this.noticeState.asReadonly();
 
   readonly local = computed<BranchInfo[]>(() => this.listState()?.branches.filter((b) => !b.remote) ?? []);
   readonly remote = computed<BranchInfo[]>(() => this.listState()?.branches.filter((b) => b.remote) ?? []);
@@ -211,6 +214,49 @@ export class BranchStore {
     return ok ? 'ok' : 'failed';
   }
 
+  /** Haalt op welke lokale branches weg kunnen. `null` als dat niet lukte; de reden staat in `actionError`. */
+  async cleanupPlan(): Promise<CleanupPlan | null> {
+
+    const root = this.root();
+
+    if (root === null) {
+      return null;
+    }
+
+    this.noticeState.set(null);
+
+    const result = await this.action.run(() => this.backend.cleanupPlan(root));
+
+    return result.ok ? result.value : null;
+  }
+
+  /** Haalt de lokale branches `names` weg, elk met zijn eigen Ongedaan maken, en zegt wat er gebeurde. */
+  async deleteMany(names: string[]): Promise<void> {
+
+    const root = this.root();
+
+    if (root === null || names.length === 0) {
+      return;
+    }
+
+    const result = await this.action.run(() => this.backend.deleteBranches(root, names), { after: () => this.load() });
+
+    if (!result.ok) {
+      return;
+    }
+
+    const { deleted, failed } = result.value;
+    const text = `Deleted ${deleted.length} ${deleted.length === 1 ? 'branch' : 'branches'}. Undo brings them back, one at a time.`;
+
+    this.noticeState.set(failed.length === 0 ? text : `${text} Could not delete ${failed.map((item) => item.name).join(', ')}.`);
+  }
+
+  /** Verbergt de melding over het opruimen. */
+  dismissNotice(): void {
+
+    this.noticeState.set(null);
+  }
+
   /** Verbergt de fout van de laatste actie. */
   dismissActionError(): void {
 
@@ -246,5 +292,6 @@ export class BranchStore {
     this.tagSignatureState.set({});
     this.errorState.set(null);
     this.action.clear();
+    this.noticeState.set(null);
   }
 }

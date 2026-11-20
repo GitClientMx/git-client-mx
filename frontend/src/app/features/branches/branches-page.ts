@@ -14,6 +14,7 @@ import { errorText } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { prompt } from '../../shared/ui/prompt-dialog';
+import { askCleanup } from './cleanup-dialog';
 import { confirmMerge } from './merge-dialog';
 import { askRelease } from './release-dialog';
 import { showTagDetails } from './tag-details-dialog';
@@ -241,6 +242,22 @@ export class BranchesPage {
 
     if (force) {
       await this.store.delete(branch.name, true);
+    }
+  }
+
+  /** Haalt gemergede branches en branches waarvan de remote weg is in één keer weg, na een dialoog met de keuze. */
+  protected async cleanUp(): Promise<void> {
+
+    const plan = await this.store.cleanupPlan();
+
+    if (plan === null) {
+      return;
+    }
+
+    const names = await askCleanup(this.dialog, plan);
+
+    if (names !== null) {
+      await this.store.deleteMany(names);
     }
   }
 

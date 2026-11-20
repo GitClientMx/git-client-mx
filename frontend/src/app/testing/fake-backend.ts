@@ -717,6 +717,8 @@ export function createFakeBackend(): FakeBackend {
     discardFailedPick: vi.fn<Backend['discardFailedPick']>().mockResolvedValue(undefined),
     retryFailedPick: vi.fn<Backend['retryFailedPick']>().mockResolvedValue(undefined),
     deleteBranch: vi.fn<Backend['deleteBranch']>().mockResolvedValue(undefined),
+    cleanupPlan: vi.fn<Backend['cleanupPlan']>().mockResolvedValue({ base: 'main', branches: [], inWorktrees: 0 }),
+    deleteBranches: vi.fn<Backend['deleteBranches']>().mockResolvedValue({ deleted: [], failed: [] }),
     fetch: vi.fn<Backend['fetch']>(() => operation(undefined)),
     fetchInBackground: vi.fn<Backend['fetchInBackground']>().mockResolvedValue(true),
     pull: vi.fn<Backend['pull']>(() => operation(PullOutcome.PullFastForward)),

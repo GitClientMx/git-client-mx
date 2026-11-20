@@ -59,6 +59,23 @@ Every row has an actions menu: the button on the right, or a right-click.
   second dialog warns that they can only be recovered through the reflog, and offers **Delete anyway**. See
   [Lost & found](../lost-and-found/).
 
+### Clean up old branches
+
+After a few months a repository has fifty local branches, most of them finished. Press **Clean up…** in the toolbar of
+Branches. The dialog lists the local branches that can go, the oldest first:
+
+- **merged**: every commit of the branch is already in your current branch;
+- **its remote branch is gone**: you fetched with pruning, and the branch on the server was deleted, often after a
+  pull request.
+
+Each line shows the last commit. What is safe to delete is ticked: nothing is lost when the branch goes. A branch
+whose remote is gone but that has commits **only on this branch** is not ticked, and says how many commits those are.
+You can still tick it. The commits then stay in the reflog, and **Undo** brings the branch back.
+
+Every deleted branch gets its own entry in Undo. The branch you are on is never offered, and neither is a branch that
+is checked out in a worktree (git cannot delete those): the dialog says how many it left out. Only local branches are
+deleted; nothing happens to the remote.
+
 ### Merge
 
 Choose **Merge into main…** (with your current branch's name) in a branch's or tag's menu. The dialog says
