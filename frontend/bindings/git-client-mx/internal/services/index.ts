@@ -13,6 +13,7 @@ import * as CloneService from "./cloneservice.js";
 import * as CommitService from "./commitservice.js";
 import * as ConflictService from "./conflictservice.js";
 import * as CredentialService from "./credentialservice.js";
+import * as DiagnosticsService from "./diagnosticsservice.js";
 import * as DossierService from "./dossierservice.js";
 import * as ForgeService from "./forgeservice.js";
 import * as HealthService from "./healthservice.js";
@@ -53,6 +54,7 @@ export {
     CommitService,
     ConflictService,
     CredentialService,
+    DiagnosticsService,
     DossierService,
     ForgeService,
     HealthService,

@@ -234,3 +234,38 @@ func TestShareAgentNotesPerRepository(t *testing.T) {
 		t.Error("uitzetten haalt de keuze niet weg")
 	}
 }
+
+func TestDiagnosticsHasCountsAndSwitchesButNoPathsOrHosts(t *testing.T) {
+	t.Parallel()
+
+	store := NewStore(filepath.Join(t.TempDir(), "settings.json"))
+	if err := store.AddRecent(`C:\geheim\project`, "geheim-project", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetForgeKind("git.mijnbedrijf.example", "gitlab"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetUpdatesManual(true); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetIssueTrackers(`C:\geheim\project`, []IssueTracker{{Prefix: "PROJ", URL: "https://jira.mijnbedrijf.example/{id}"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	lines, err := store.Diagnostics()
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Join(lines, "\n")
+
+	for _, want := range []string{"Recent repositories: 1", "Update check: manual", "Forge kinds seen: gitlab", "Repositories with issue trackers: 1", "Snapshots: every"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in\n%s", want, text)
+		}
+	}
+	for _, private := range []string{"geheim", "mijnbedrijf", "jira", "PROJ"} {
+		if strings.Contains(text, private) {
+			t.Errorf("the diagnostics must not contain %q:\n%s", private, text)
+		}
+	}
+}

@@ -3,8 +3,10 @@
 package settings
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"maps"
 	"os"
@@ -826,4 +828,46 @@ func (s *Store) SetNoticeMuted(kind string, muted bool) error {
 	}
 
 	return s.save(d)
+}
+
+// Diagnostics beschrijft de instellingen voor het diagnosepakket: één regel per onderdeel, alleen schakelaars en
+// aantallen. Er staan geen paden, namen van repositories, hosts, tokens of teksten in: wat de gebruiker erover vertelt,
+// bepaalt hij zelf.
+func (s *Store) Diagnostics() ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+
+	queued := 0
+	for _, tasks := range d.TaskQueue {
+		queued += len(tasks)
+	}
+	kinds := map[string]bool{}
+	for _, kind := range d.Forges {
+		kinds[kind] = true
+	}
+	forges := make([]string, 0, len(kinds))
+	for kind := range kinds {
+		forges = append(forges, kind)
+	}
+	slices.Sort(forges)
+
+	snapshots := d.Snapshots.withDefaults()
+
+	return []string{
+		fmt.Sprintf("Recent repositories: %d", len(d.Recent)),
+		fmt.Sprintf("Update check: %s", map[bool]string{true: "manual", false: "automatic"}[d.Updates.Manual]),
+		fmt.Sprintf("Snapshots: every %d minutes, kept %d days", snapshots.IntervalMinutes, snapshots.KeepDays),
+		fmt.Sprintf("MCP endpoint: %s, port %d", map[bool]string{true: "on", false: "off"}[d.MCP.Enabled], d.MCP.Port),
+		fmt.Sprintf("Assistant model: %s", cmp.Or(d.Assistant.Model, "default")),
+		fmt.Sprintf("Forge kinds seen: %s", cmp.Or(strings.Join(forges, ", "), "none")),
+		fmt.Sprintf("Queued agent tasks: %d", queued),
+		fmt.Sprintf("Repositories with agent boundaries: %d", len(d.AgentBoundaries)),
+		fmt.Sprintf("Repositories with issue trackers: %d", len(d.IssueTrackers)),
+		fmt.Sprintf("Muted notice kinds: %d", len(d.MutedNotices)),
+	}, nil
 }

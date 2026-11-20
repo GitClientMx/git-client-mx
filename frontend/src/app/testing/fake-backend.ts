@@ -945,6 +945,7 @@ export function createFakeBackend(): FakeBackend {
       remote: 'origin',
     }),
     createRelease: vi.fn<Backend['createRelease']>().mockResolvedValue({ tag: 'v1.1.0', commit: 'a'.repeat(40), remote: 'origin', warnings: [] }),
+    diagnostics: vi.fn<Backend['diagnostics']>().mockResolvedValue('Git Client MX diagnostics'),
     issueLinks: vi.fn<Backend['issueLinks']>().mockResolvedValue({ forgeUrl: '', trackers: [] }),
     saveIssueTrackers: vi.fn<Backend['saveIssueTrackers']>().mockImplementation((_root, trackers) => Promise.resolve(trackers)),
     pullRequestStatus: vi.fn<Backend['pullRequestStatus']>().mockResolvedValue({

@@ -28,6 +28,20 @@ the command reads like one you would type yourself.
 - **Hide reads** hides commands that only read, like `status` and `log`. They are the most lines.
 - **This repository** shows only commands that ran in the active tab.
 
+## Report a problem: Copy diagnostics
+
+When something goes wrong and you want to tell someone, run **Copy diagnostics…** from the command palette (`Ctrl+K`). The
+app collects one text and shows it to you:
+
+- the version of the app, of Go and of git, your operating system and the number of CPUs;
+- your settings as switches and counts only (for example "Recent repositories: 4", not which ones);
+- the last 15 git commands that failed, with the first lines of what git said, from this Command log;
+- if a repository is open: the number of commits, branches, tags, worktrees and tracked files, whether it is a shallow or
+  partial clone, and the size of its objects.
+
+It has no paths, no names of repositories or servers and no tokens, but read it before you send it: a branch name in a
+failed command is still in there. **Copy** puts it on the clipboard. The app sends nothing by itself.
+
 ## What it does not keep
 
 - The log lives in memory only. It holds the last 1000 commands and is gone when you close the app.

@@ -66,6 +66,7 @@ import {
   DiffArea,
   DossierService,
   FeedbackDelivery,
+  DiagnosticsService,
   ForgeService,
   FileDiff,
   FileSearch,
@@ -983,6 +984,15 @@ export class Backend {
   ciCommitUrl(root: string, hash: string): Promise<string> {
 
     return call(() => ForgeService.CommitURL(root, hash));
+  }
+
+  /**
+   * Het diagnosepakket als tekst, voor de repository van `root` als dat een open repository is (anders `''`). Geen paden,
+   * namen of tokens; de gebruiker leest het en verstuurt het zelf.
+   */
+  diagnostics(root: string): Promise<string> {
+
+    return call(() => DiagnosticsService.Report(root));
   }
 
   /** De sjablonen om verwijzingen als `#123` en `PROJ-45` klikbaar te maken: die van de forge en de ingestelde trackers. */
