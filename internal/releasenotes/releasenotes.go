@@ -14,8 +14,9 @@
 // en na een fast-forward zijn ze alleen nog via die tweede ouder te bereiken. Wat al via de eerste ouder
 // bereikbaar is, telt niet mee, dus niets staat er twee keer in.
 //
-// Bewust niet: de vragen en aanpak uit `refs/notes/agents`. Die worden standaard niet meegepusht (een
-// vraag kan gevoelig zijn), dus een CI-run heeft ze niet.
+// De vragen uit `refs/notes/agents` komen er alleen in met Options.AgentNotes, en dan alleen de vraag,
+// niet de aanpak: onder het item staat "Why: <vraag>". Dat staat standaard uit, want een vraag kan
+// gevoelig zijn en de notes worden standaard niet meegepusht (een CI-run heeft ze dan ook niet).
 package releasenotes
 
 import (
@@ -23,6 +24,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"git-client-mx/internal/git"
@@ -43,10 +45,27 @@ var (
 	structured = regexp.MustCompile(`^(?:Why:|Agent reported|Commits \()`)
 )
 
+// Options zijn de keuzes bij het maken van de notes.
+type Options struct {
+	// AgentNotes zet bij elk item de vragen uit de notes van agents (git.IntentNotes) van de commits
+	// erin. Alleen de vraag, niet de aanpak. Zonder de ref, of zonder notes bij die commits, verandert er niets.
+	AgentNotes bool
+}
+
+const (
+	// maxWhyPerEntry is hoeveel vragen een item krijgt; maxWhy hoe lang er één mag zijn.
+	maxWhyPerEntry = 3
+	maxWhy         = 200
+)
+
 // Entry is één regel in de notes, met eventueel een toelichting eronder.
 type Entry struct {
 	Subject string
 	Detail  string
+	// Why zijn de vragen van agents bij de commits van dit item (zie Options.AgentNotes).
+	Why []string
+	// commits zijn de commits die dit item uitmaakt, om hun notes te zoeken.
+	commits []string
 }
 
 // logEntry is een commit op de eerste-ouder-lijn.
@@ -59,6 +78,11 @@ type logEntry struct {
 
 // Build geeft de notes van ref sinds previous (leeg bij de eerste release). dir is de repository.
 func Build(ctx context.Context, runner *git.Runner, dir, previous, ref string) (string, error) {
+	return BuildWith(ctx, runner, dir, previous, ref, Options{})
+}
+
+// BuildWith is Build met keuzes.
+func BuildWith(ctx context.Context, runner *git.Runner, dir, previous, ref string, options Options) (string, error) {
 	if !git.ValidRevision(ref) || (previous != "" && !git.ValidRevision(previous)) {
 		return "", ErrInvalidRevision
 	}
@@ -77,24 +101,85 @@ func Build(ctx context.Context, runner *git.Runner, dir, previous, ref string) (
 	for _, item := range parseLog(string(out)) {
 		switch {
 		case item.parents < 2:
-			entries = append(entries, Entry{Subject: item.subject})
-		case whyMerge.MatchString(item.subject):
-			entries = append(entries, whyEntry(item))
+			entries = append(entries, Entry{Subject: item.subject, commits: []string{item.hash}})
 		default:
-			brought, err := runner.Read(ctx, dir, "log", "--no-merges", "--format=%s", item.hash+"^1.."+item.hash, "--")
+			brought, err := runner.Read(ctx, dir, "log", "--no-merges", "--format=%H%x00%s", item.hash+"^1.."+item.hash, "--")
 			if err != nil {
 				return "", err
 			}
 
+			if whyMerge.MatchString(item.subject) {
+				entry := whyEntry(item)
+				for line := range strings.SplitSeq(strings.TrimSpace(string(brought)), "\n") {
+					if hash, _, ok := strings.Cut(line, "\x00"); ok {
+						entry.commits = append(entry.commits, hash)
+					}
+				}
+				entries = append(entries, entry)
+
+				continue
+			}
+
 			for line := range strings.SplitSeq(strings.TrimSpace(string(brought)), "\n") {
-				if line = strings.TrimSpace(line); line != "" {
-					entries = append(entries, Entry{Subject: line})
+				if hash, subject, ok := strings.Cut(line, "\x00"); ok && strings.TrimSpace(subject) != "" {
+					entries = append(entries, Entry{Subject: strings.TrimSpace(subject), commits: []string{hash}})
 				}
 			}
 		}
 	}
 
+	if options.AgentNotes {
+		if err := addWhy(ctx, runner, dir, entries); err != nil {
+			return "", err
+		}
+	}
+
 	return Render(previous, entries), nil
+}
+
+// addWhy zet bij elk item de vragen uit de notes van zijn commits. Een repository zonder notes-ref,
+// of commits zonder note, laten de items zoals ze zijn.
+func addWhy(ctx context.Context, runner *git.Runner, dir string, entries []Entry) error {
+	if !runner.NotesRefExists(ctx, dir, git.IntentNotes) {
+		return nil
+	}
+
+	var hashes []string
+	for _, entry := range entries {
+		hashes = append(hashes, entry.commits...)
+	}
+	notes, err := runner.Notes(ctx, dir, git.IntentNotes, hashes)
+	if err != nil {
+		return err
+	}
+
+	for i := range entries {
+		for _, hash := range entries[i].commits {
+			for _, request := range git.IntentRequests(notes[hash]) {
+				request = cut(request, maxWhy)
+				if len(entries[i].Why) < maxWhyPerEntry && !slices.Contains(entries[i].Why, request) {
+					entries[i].Why = append(entries[i].Why, request)
+				}
+			}
+		}
+	}
+
+	return nil
+}
+
+// cut kort text in tot hoogstens n tekens, op een woordgrens, met een beletselteken.
+func cut(text string, n int) string {
+	runes := []rune(text)
+	if len(runes) <= n {
+		return text
+	}
+
+	short := string(runes[:n])
+	if space := strings.LastIndex(short, " "); space > n/2 {
+		short = short[:space]
+	}
+
+	return strings.TrimRight(short, " ,;:.") + "…"
 }
 
 // Render maakt de tekst van de notes: een kopregel en een opsomming, de nieuwste bovenaan.
@@ -121,6 +206,10 @@ func Render(previous string, entries []Entry) string {
 
 		if entry.Detail != "" {
 			b.WriteString("  " + entry.Detail + "\n")
+		}
+
+		for _, why := range entry.Why {
+			b.WriteString("  Why: " + why + "\n")
 		}
 	}
 

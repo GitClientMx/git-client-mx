@@ -18,6 +18,8 @@ export interface ReleaseWatch {
   tag: string;
   commit: string;
   ci: ReleaseCi;
+  /** Wat bij het maken niet gelukt is zonder dat de release mislukte, zoals notes die de remote weigerde. */
+  warnings: string[];
   /** De release bij de tag op de forge zodra die er is; `null` zolang de forge er geen heeft. */
   page: ReleasePageInfo | null;
 }
@@ -129,7 +131,9 @@ export class ReleaseStore {
     const deadline = Date.now() + RELEASE_WATCH_MS;
 
     clearTimeout(this.timer);
-    this.watchState.set({ tag: release.tag, commit: release.commit, ci: 'waiting', page: null });
+    const warnings = release.warnings;
+
+    this.watchState.set({ tag: release.tag, commit: release.commit, ci: 'waiting', warnings, page: null });
 
     // Het aantal bestanden bij de release verandert nog even nadat de release er is (de workflow
     // uploadt ze); de pagina is klaar als twee vragen na elkaar hetzelfde zeggen.
@@ -163,7 +167,7 @@ export class ReleaseStore {
       const finished = ci === 'passed' || ci === 'failed';
       const gaveUp = Date.now() >= deadline;
 
-      this.watchState.set({ tag: release.tag, commit: release.commit, ci: gaveUp && !finished && ci !== 'running' ? 'unknown' : ci, page });
+      this.watchState.set({ tag: release.tag, commit: release.commit, ci: gaveUp && !finished && ci !== 'running' ? 'unknown' : ci, warnings, page });
 
       if (!(finished && steady) && !gaveUp) {
         // Zonder release na afloop van CI maakt de repository er misschien nooit een: dan wat zeldzamer vragen.

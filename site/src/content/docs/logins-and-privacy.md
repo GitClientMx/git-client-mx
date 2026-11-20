@@ -84,6 +84,12 @@ The Claude buttons in the commit panel say this in their tooltip: *The diff is s
 
 The app asks the release server (Codeberg, for the official builds) for the latest release. See the section below.
 
+### The questions agents worked on, only if you choose
+
+The agents' questions are git notes (`refs/notes/agents`) that stay on your computer. Only when you tick **Add the questions agents
+worked on to the release notes** in **Release…** does the app push them, together with the tag. They then sit on the remote for
+everyone who can read the repository, and appear on the release page. The app never pushes them otherwise.
+
 ### Your repositories, in the Clone dialog
 
 **Pick from a forge…** in the Clone dialog asks the forge for the repositories you can reach (your own, those you collaborate on and those of your

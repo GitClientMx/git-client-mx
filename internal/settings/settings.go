@@ -45,6 +45,8 @@ type data struct {
 	// Forges is per host (met poort als die niet de standaard is) de forge die de app herkende,
 	// zoals "gitlab", of "none" (zie internal/forge).
 	Forges map[string]string `json:"forges,omitempty"`
+	// ShareNotes is per repository (zie repositoryKey) of de notes van agents bij een release meegaan.
+	ShareNotes map[string]bool `json:"shareNotes,omitempty"`
 }
 
 // AgentBoundary is een grens voor agents: een patroon zoals in .gitignore (database/migrations/**,
@@ -623,4 +625,41 @@ func (s *Store) ForgeHosts() ([]string, error) {
 	}
 
 	return slices.Sorted(maps.Keys(d.Forges)), nil
+}
+
+// ShareAgentNotes zegt of de app de notes van agents (de vragen, `refs/notes/agents`) meepusht bij een
+// release en in de release-notes zet, voor de repository met hoofdwerkmap repository. Standaard uit:
+// een vraag kan gevoelig zijn. Het staat in de instellingen van de app en niet in de repository.
+func (s *Store) ShareAgentNotes(repository string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return false, err
+	}
+
+	return d.ShareNotes[repositoryKey(repository)], nil
+}
+
+// SetShareAgentNotes bewaart de keuze voor de repository; uit haalt hem weg.
+func (s *Store) SetShareAgentNotes(repository string, share bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	key := repositoryKey(repository)
+	if !share {
+		delete(d.ShareNotes, key)
+	} else {
+		if d.ShareNotes == nil {
+			d.ShareNotes = map[string]bool{}
+		}
+		d.ShareNotes[key] = true
+	}
+
+	return s.save(d)
 }

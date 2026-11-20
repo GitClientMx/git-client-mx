@@ -304,3 +304,114 @@ func TestWhyMergeSubjects(t *testing.T) {
 		}
 	}
 }
+
+// note zet een note van record_intent bij de commit met dit onderwerp.
+func (r *repo) note(subject, text string) {
+	r.t.Helper()
+
+	hash := r.git("log", "--all", "--format=%H", "--grep=^"+subject+"$", "-1")
+	if hash == "" {
+		r.t.Fatalf("geen commit %q", subject)
+	}
+	if err := git.NewRunner().AppendNote(context.Background(), r.dir, git.IntentNotes, hash, text); err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+func buildWithQuestions(t *testing.T, r *repo) string {
+	t.Helper()
+
+	notes, err := BuildWith(context.Background(), git.NewRunner(), r.dir, "v1", "v2", Options{AgentNotes: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return notes
+}
+
+func TestBuildWithAgentQuestions(t *testing.T) {
+	r := newRepo(t)
+
+	r.commit("Start")
+	r.git("tag", "v1")
+
+	r.commit("Gewone wijziging")
+	r.note("Gewone wijziging", "Request: Waarom faalt de login?\nApproach: De sessie vernieuwen.")
+
+	// Een merge zonder reden: elke commit krijgt zijn eigen vraag.
+	r.branch("feat", "Feat A", "Feat B")
+	r.note("Feat A", "Request: Voeg retries toe")
+	r.merge("feat", "Merge branch 'feat'")
+
+	// Een merge met een reden: de vragen van de commits erin staan onder het item, zonder dubbele.
+	r.branch("agent/x", "Werk van x", "Meer werk van x")
+	r.note("Werk van x", "Request: Teken tags\nApproach: git tag -s")
+	r.note("Meer werk van x", "Request: Teken tags\n\nRequest: Laat zien wie tekende")
+	r.merge("agent/x", "Merge branch 'agent/x': Ondertekende tags")
+
+	r.commit("Laatste")
+	r.git("tag", "v2")
+
+	want := strings.Join([]string{
+		"Wat er veranderd is sinds v1:",
+		"",
+		"- Laatste",
+		"- Ondertekende tags",
+		"  Why: Teken tags",
+		"  Why: Laat zien wie tekende",
+		"- Feat B",
+		"- Feat A",
+		"  Why: Voeg retries toe",
+		"- Gewone wijziging",
+		"  Why: Waarom faalt de login?",
+		"",
+	}, "\n")
+
+	got := buildWithQuestions(t, r)
+	if got != want {
+		t.Errorf("notes:\n%s\nwil:\n%s", got, want)
+	}
+	if strings.Contains(got, "De sessie vernieuwen") || strings.Contains(got, "git tag -s") {
+		t.Error("de aanpak hoort er niet in te staan, alleen de vraag")
+	}
+
+	// Zonder de keuze staan de vragen er niet in, ook al zijn er notes.
+	if plain := build(t, r, "v1", "v2"); strings.Contains(plain, "Why:") {
+		t.Errorf("zonder AgentNotes staan er vragen in:\n%s", plain)
+	}
+}
+
+func TestBuildWithAgentQuestionsWithoutNotes(t *testing.T) {
+	r := newRepo(t)
+
+	r.commit("Start")
+	r.git("tag", "v1")
+	r.commit("Zonder note")
+	r.git("tag", "v2")
+
+	// Zonder notes-ref, en met een note die niets zegt over deze commits: gewoon de notes.
+	if got, plain := buildWithQuestions(t, r), build(t, r, "v1", "v2"); got != plain {
+		t.Errorf("zonder notes:\n%s\nwil:\n%s", got, plain)
+	}
+	r.note("Start", "Request: Iets anders")
+	if got, plain := buildWithQuestions(t, r), build(t, r, "v1", "v2"); got != plain {
+		t.Errorf("met een note bij een andere commit:\n%s\nwil:\n%s", got, plain)
+	}
+}
+
+func TestLongQuestionsAreCut(t *testing.T) {
+	r := newRepo(t)
+
+	r.commit("Start")
+	r.git("tag", "v1")
+	r.commit("Lang")
+	r.note("Lang", "Request: "+strings.Repeat("woord ", 80))
+	r.git("tag", "v2")
+
+	got := buildWithQuestions(t, r)
+	for line := range strings.SplitSeq(got, "\n") {
+		if strings.HasPrefix(line, "  Why: ") && (len([]rune(line)) > len("  Why: ")+maxWhy+1 || !strings.HasSuffix(line, "…")) {
+			t.Errorf("de vraag is niet ingekort: %q", line)
+		}
+	}
+}

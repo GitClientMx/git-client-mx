@@ -53,6 +53,13 @@ type ReleasePlan struct {
 	Options []ReleaseOption `json:"options"`
 	// Notes zijn de release-notes van Previous tot HEAD (zie internal/releasenotes).
 	Notes string `json:"notes"`
+	// NotesWithQuestions zijn dezelfde notes met onder elk item de vragen van agents uit
+	// refs/notes/agents (Why: …); gelijk aan Notes als er geen zijn. Questions telt de vragen.
+	NotesWithQuestions string `json:"notesWithQuestions"`
+	Questions          int    `json:"questions"`
+	// ShareNotes is wat de gebruiker voor deze repository koos: de notes meepushen en de vragen in de
+	// release-notes zetten. Standaard uit, want een vraag kan gevoelig zijn.
+	ShareNotes bool `json:"shareNotes"`
 	// Published: de commit staat al op een remote. Zo niet, dan komt hij met de tag mee.
 	Published bool `json:"published"`
 	// CI is de CI-status van de commit volgens de forge: "passed", "failed", "running", of leeg
@@ -70,6 +77,10 @@ type ReleaseRequest struct {
 	Message string `json:"message"`
 	// Sign ondertekent de tag (zie SigningService); zoals bij CreateTag is een bericht dan verplicht.
 	Sign bool `json:"sign"`
+	// ShareNotes pusht de notes van agents (refs/notes/agents) vóór de tag naar de remote, zodat de
+	// release-workflow de vragen in de release-notes kan zetten. De keuze blijft voor deze repository
+	// bewaard; uit haalt hem weg, maar haalt wat al gepusht is niet van de remote.
+	ShareNotes bool `json:"shareNotes"`
 }
 
 // ReleaseResult zegt wat er gemaakt is.
@@ -77,17 +88,48 @@ type ReleaseResult struct {
 	Tag    string `json:"tag"`
 	Commit string `json:"commit"`
 	Remote string `json:"remote"`
+	// Warnings zijn wat niet gelukt is zonder dat de release zelf mislukte, zoals de notes die de
+	// remote niet aannam.
+	Warnings []string `json:"warnings"`
+}
+
+// ShareNotesStore bewaart per repository of de notes van agents bij een release meegaan.
+type ShareNotesStore interface {
+	ShareAgentNotes(repository string) (bool, error)
+	SetShareAgentNotes(repository string, share bool) error
 }
 
 // ReleaseService plant en maakt releases.
 type ReleaseService struct {
 	workspace *Workspace
 	forge     *ForgeService
+	sharing   ShareNotesStore
 }
 
-// NewReleaseService maakt een ReleaseService; forge mag nil zijn (dan is er geen CI-status).
-func NewReleaseService(workspace *Workspace, forge *ForgeService) *ReleaseService {
-	return &ReleaseService{workspace: workspace, forge: forge}
+// NewReleaseService maakt een ReleaseService; forge mag nil zijn (dan is er geen CI-status) en sharing
+// ook (dan kunnen de notes van agents niet mee).
+func NewReleaseService(workspace *Workspace, forge *ForgeService, sharing ShareNotesStore) *ReleaseService {
+	return &ReleaseService{workspace: workspace, forge: forge, sharing: sharing}
+}
+
+// mainRoot is de hoofdwerkmap van de repository van root: daar hoort de keuze bij, zoals het
+// testcommando.
+func (s *ReleaseService) mainRoot(ctx context.Context, root string) string {
+	if worktrees, err := s.workspace.git.Worktrees(ctx, root); err == nil && len(worktrees) > 0 {
+		return worktrees[0].Path
+	}
+
+	return root
+}
+
+// shareNotes is de keuze van de gebruiker voor deze repository; uit als hij niet te lezen is.
+func (s *ReleaseService) shareNotes(ctx context.Context, root string) bool {
+	if s.sharing == nil {
+		return false
+	}
+	share, err := s.sharing.ShareAgentNotes(s.mainRoot(ctx, root))
+
+	return err == nil && share
 }
 
 // Plan zegt wat er bij Release… te kiezen valt voor de branch van de tab: de volgende versies, de
@@ -127,6 +169,17 @@ func (s *ReleaseService) Plan(ctx context.Context, root string) (ReleasePlan, er
 	defer cancel()
 	if plan.Notes, err = releasenotes.Build(notesCtx, runner, root, plan.Previous, "HEAD"); err != nil {
 		return ReleasePlan{}, toError(err)
+	}
+	plan.NotesWithQuestions = plan.Notes
+	if s.sharing != nil {
+		plan.ShareNotes = s.shareNotes(ctx, root)
+
+		withQuestions, err := releasenotes.BuildWith(notesCtx, runner, root, plan.Previous, "HEAD", releasenotes.Options{AgentNotes: true})
+		if err != nil {
+			return ReleasePlan{}, toError(err)
+		}
+		plan.NotesWithQuestions = withQuestions
+		plan.Questions = strings.Count(withQuestions, "\n  Why: ")
 	}
 
 	if remote, err := runner.RemoteName(ctx, root); err == nil {
@@ -200,6 +253,20 @@ func (s *ReleaseService) Create(ctx context.Context, root string, req ReleaseReq
 	ctx, cancel := context.WithTimeout(ctx, releaseTimeout)
 	defer cancel()
 
+	// De notes gaan voor de tag: de release-workflow die de tag opmerkt, haalt ze dan al op. Dat gebeurt
+	// alleen als de gebruiker het vroeg, en een remote die ze niet aanneemt houdt de release niet tegen.
+	result := ReleaseResult{Tag: req.Tag, Commit: head.Commit, Remote: remote, Warnings: []string{}}
+	if req.ShareNotes && s.sharing != nil {
+		if err := s.sharing.SetShareAgentNotes(s.mainRoot(ctx, root), true); err != nil {
+			result.Warnings = append(result.Warnings, "The choice to share agent notes could not be saved.")
+		}
+		if err := runner.PushNotes(ctx, root, remote, git.IntentNotes); err != nil {
+			result.Warnings = append(result.Warnings, notesWarning(err))
+		}
+	} else if s.sharing != nil && !req.ShareNotes {
+		_ = s.sharing.SetShareAgentNotes(s.mainRoot(ctx, root), false) //nolint:errcheck // Een keuze die niet bleef staan, is uit.
+	}
+
 	if err := runner.CreateTag(ctx, root, req.Tag, head.Commit, git.TagOptions{Message: message, Sign: req.Sign}); err != nil {
 		return ReleaseResult{}, toError(err)
 	}
@@ -210,7 +277,16 @@ func (s *ReleaseService) Create(ctx context.Context, root string, req ReleaseReq
 		return ReleaseResult{}, toError(err)
 	}
 
-	return ReleaseResult{Tag: req.Tag, Commit: head.Commit, Remote: remote}, nil
+	return result, nil
+}
+
+// notesWarning is de zin voor de gebruiker als de notes van agents niet naar de remote gingen.
+func notesWarning(err error) string {
+	if errors.Is(err, git.ErrPushRejected) {
+		return "The remote has agent notes this repository does not: fetch refs/notes/agents first. The release goes on without them."
+	}
+
+	return "The agent notes could not be pushed, so the release notes on the forge may lack the questions."
 }
 
 // semver is een versie X.Y.Z.

@@ -95,6 +95,16 @@ What a tag does next is up to the repository, for example a workflow that builds
 watches the CI status of that commit for up to half an hour, in a bar at the top of Branches, and tells you
 when it passed or failed. It does not wait for a forge it cannot ask.
 
+If some commits in the release carry a **Why this commit** note from an agent (see [History](../history/)), the
+dialog offers **Add the questions agents worked on to the release notes**. It is off by default, because a question can be
+sensitive. Switch it on and the preview shows each item with its question underneath (`Why: …`, the request only, not the
+agent's approach, at most three per item and 200 characters each). Creating the tag then first pushes the notes
+(`refs/notes/agents`) to the remote, without forcing; the release workflow fetches them and puts the same lines in the
+release notes on the forge. The choice is remembered for this repository, and the dialog says so again next time. If the
+remote already has notes this repository lacks, the release still goes ahead, without the notes, and the bar tells you.
+To keep the questions out later, untick it: the notes already pushed stay on the remote, and the workflow keeps using them
+until you delete `refs/notes/agents` there.
+
 The bar also follows the **release page** on the forge: once the workflow has created the release for your tag, the bar
 says so, with the number of files attached, and **Open release page** opens it in your browser. The app asks again
 until the number of files stops changing (the workflow uploads them one by one) and then stops asking. The app never

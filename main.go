@@ -262,7 +262,7 @@ func main() {
 		SSHDir:    sshkeys.Dir,
 		UserAgent: "git-client-mx/" + appVersion,
 	})
-	releases := services.NewReleaseService(workspace, forges)
+	releases := services.NewReleaseService(workspace, forges, store)
 
 	// De installer van een update kan de bestanden pas vervangen als de app dicht is.
 	var app *application.App

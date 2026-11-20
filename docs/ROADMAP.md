@@ -23,13 +23,13 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 15 | Credentials en identiteit | Klaar (17 nov. 2026) |
 | 16 | Agent-cockpit: worktrees en parallelle agents | Klaar (18 nov. 2026) |
 | 17 | MCP uitbreiden: meer lezen, daarna nieuwe actiegroepen | Fase 1, 2 en 3A klaar (18 nov. 2026); resources open |
-| 18 | Blame met de vraag: waarom een agent een regel schreef | Klaar (18 nov. 2026); meepushen nog niet |
+| 18 | Blame met de vraag: waarom een agent een regel schreef | Klaar (18 nov. 2026); meepushen alleen bij Release… als de gebruiker het kiest (20 nov.) |
 | 19 | Botsingen tussen agents voorkomen, op ongecommit werk | Klaar (18 nov. 2026) |
 | 20 | Lokale merge-wachtrij voor agents | Klaar (18 nov. 2026) |
 | 21 | Agent-smells in de merge-wachtrij | Klaar (18 nov. 2026); agents lezen ze via 22 |
 | 22 | De wachtrij laat de agent zijn fout herstellen | Klaar (18 nov. 2026); een agent buiten de app krijgt niets vanzelf |
 | 23 | Best-of-N: één taak, meerdere agents | Klaar (18 nov. 2026) |
-| 24 | Merge-dossier per agent-branch | Klaar (18 nov. 2026), met de agent-smells van 21; release-notes ook (19 nov. 2026) |
+| 24 | Merge-dossier per agent-branch | Klaar (18 nov. 2026), met de agent-smells van 21; release-notes ook (19 nov. 2026), en de vragen van agents erin als de gebruiker het kiest (20 nov.) |
 | 25 | Grenzen voor agents per repository | Klaar (18 nov. 2026), met een vinkje in het merge-dossier van 24 |
 | 26 | De forge in de app: CI-status, pull/merge requests en releases, herkend aan de remote | Klaar (fase 1 tot 3, 18 en 19 nov. 2026); tokens per host, klik op CI, bestaande request, concept/labels/reviewers, de release-pagina en de lijst van je repositories (20 nov.); Bitbucket en Azure open |
 | 27 | Clone en init vanuit de app | Klaar (19 nov. 2026), ook de lijst van je repositories bij een forge (20 nov.) |
@@ -215,8 +215,8 @@ Klaar (18 nov. 2026):
   versie veranderen.
 - Notes in plaats van een trailer in het commitbericht: een note kan er later bij, zonder dat de
   hash verandert. Een tweede vraag bij dezelfde commit komt eronder.
-- Notes blijven lokaal: git pusht ze alleen op verzoek. Meepushen als instelling (standaard uit,
-  want een vraag kan gevoelig zijn) is nog niet gebouwd.
+- Notes blijven lokaal: git pusht ze alleen op verzoek. De app pusht ze alleen bij **Release…**, als de gebruiker
+  het kiest (24); standaard uit, want een vraag kan gevoelig zijn.
 
 ### 19. Botsingen tussen agents voorkomen
 
@@ -449,13 +449,18 @@ main in …` is geen ruis maar brengt de commits mee die intussen rechtstreeks o
 merges met een reden is de lijst dezelfde als voorheen. Zie *Releases en updates* in
 [ONTWIKKELEN.md](ONTWIKKELEN.md).
 
+Vragen in de release-notes (20 nov. 2026): **Release…** biedt **Add the questions agents worked on to the release notes**
+aan als er vragen zijn (of de keuze al staat). Uit is de standaard, per repository bewaard in de instellingen van de app
+(`settings.ShareNotes`, `ReleaseService.sharing`), niet in de repository. Aan: het voorbeeld toont onder elk item
+`Why: <vraag>` (`releasenotes.BuildWith` met `Options.AgentNotes`; alleen de vraag via `git.IntentRequests`, niet de
+aanpak; hoogstens 3 per item en 200 tekens), met een waarschuwing dat de vragen op de remote en de release-pagina komen.
+`Create` pusht eerst `refs/notes/agents` zonder te forceren (`Runner.PushNotes`) en dan pas de tag, zodat de workflow ze
+al vindt; weigert de remote ze (er zijn notes die hier niet zijn), dan gaat de release door met een waarschuwing
+(`ReleaseResult.Warnings`, in de balk). `release.yml` haalt `refs/notes/agents` op en geeft `-agent-notes` mee als dat
+lukt; zonder gepushte notes verandert er niets. Go-tests voor het lezen van vragen, het pushen (ook een weigering),
+de notes met en zonder vragen, de keuze die blijft staan en weggaat, en een remote die ze weigert; Vitest voor de dialoog.
+
 Nog open:
-- **De vragen per commit uit `refs/notes/agents` in de release-notes.** Dat kan pas als notes
-  meegepusht worden (het open punt van 18, standaard uit, want een vraag kan gevoelig zijn): de
-  workflow haalt ze dan op met `git fetch origin refs/notes/agents:refs/notes/agents` en zet ze onder
-  de merge waar hun commits in zitten. Het verschil in privacy: het merge-bericht ziet en bewerkt de
-  gebruiker vóór de merge, een note niet. Met de forge (26) kan **Release…** dezelfde notes vooraf
-  tonen.
 - Een leestool voor agents (zoals `get_merge_dossier`) is niet gebouwd; `get_commit` en
   `list_worktrees` geven de losse delen al.
 

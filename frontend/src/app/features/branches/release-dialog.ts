@@ -12,6 +12,8 @@ export interface ReleaseChoice {
   tag: string;
   message: string;
   sign: boolean;
+  /** De notes van agents meepushen en hun vragen in de release-notes zetten. */
+  shareNotes: boolean;
 }
 
 /**
@@ -63,8 +65,20 @@ export interface ReleaseChoice {
       <label class="dialog__hint" for="release-message">Message</label>
       <textarea id="release-message" class="field__input release__message" rows="2" spellcheck="true" [value]="message()" (input)="editMessage(text($event))"></textarea>
 
+      @if (plan.questions > 0 || plan.shareNotes) {
+        <label class="dialog__option">
+          <input type="checkbox" [checked]="shareNotes()" (change)="shareNotes.set($any($event.target).checked)" />
+          Add the questions agents worked on to the release notes ({{ plan.questions }}), and push the notes they are kept in
+        </label>
+        @if (shareNotes()) {
+          <p class="release__warning" role="note">
+            The questions are pushed to <span class="mono">{{ plan.remote || 'the remote' }}</span> as <span class="mono">refs/notes/agents</span> and
+            appear on the release page. Anyone who can read the repository can read them. Read them below first.
+          </p>
+        }
+      }
       <p class="dialog__hint">Release notes, as the release workflow builds them:</p>
-      <pre class="release__notes selectable" tabindex="0">{{ plan.notes }}</pre>
+      <pre class="release__notes selectable" tabindex="0">{{ shareNotes() ? plan.notesWithQuestions : plan.notes }}</pre>
 
       @if (canSign()) {
         <label class="dialog__option">
@@ -139,6 +153,8 @@ export class ReleaseDialog {
   protected readonly tag = signal(this.plan.options.find((option) => option.bump === ReleaseBump.BumpMinor)?.tag ?? this.plan.options[0]?.tag ?? '');
   protected readonly message = signal('');
   protected readonly sign = signal(false);
+  /** Standaard uit, tenzij de gebruiker het voor deze repository eerder koos. */
+  protected readonly shareNotes = signal(this.plan.shareNotes);
   private readonly signing = signal<SigningInfo | null>(null);
   /** Het bericht volgt de tag zolang de gebruiker het niet zelf veranderde. */
   private messageEdited = false;
@@ -191,7 +207,7 @@ export class ReleaseDialog {
     event.preventDefault();
 
     if (this.valid()) {
-      this.ref.close({ tag: this.tag().trim(), message: this.message().trim(), sign: this.sign() });
+      this.ref.close({ tag: this.tag().trim(), message: this.message().trim(), sign: this.sign(), shareNotes: this.shareNotes() });
     }
   }
 

@@ -44,13 +44,13 @@ describe('ReleaseStore', () => {
 
   it('maakt de release en volgt CI tot die klaar is', async () => {
     const store = await open();
-    const request = { tag: 'v1.1.0', message: 'Release v1.1.0', sign: false };
+    const request = { tag: 'v1.1.0', message: 'Release v1.1.0', sign: false, shareNotes: false };
 
     backend.ciStatuses.mockResolvedValueOnce({}).mockResolvedValueOnce({ [COMMIT]: CIState.CIRunning }).mockResolvedValue({ [COMMIT]: CIState.CIPassed });
 
-    expect(await store.create(request)).toEqual({ tag: 'v1.1.0', commit: COMMIT, remote: 'origin' });
+    expect(await store.create(request)).toEqual({ tag: 'v1.1.0', commit: COMMIT, remote: 'origin', warnings: [] });
     expect(backend.createRelease).toHaveBeenCalledWith(REPOSITORY.root, request);
-    expect(store.watch()).toEqual({ tag: 'v1.1.0', commit: COMMIT, ci: 'waiting', page: null });
+    expect(store.watch()).toEqual({ tag: 'v1.1.0', commit: COMMIT, ci: 'waiting', warnings: [], page: null });
 
     // CI is nog niet begonnen, dan bezig, dan geslaagd; daarna vraagt de store niets meer.
     await vi.advanceTimersByTimeAsync(RELEASE_POLL_MS);
@@ -80,7 +80,7 @@ describe('ReleaseStore', () => {
       .mockResolvedValueOnce(page(3))
       .mockResolvedValue(page(3));
 
-    await store.create({ tag: 'v1.1.0', message: 'Release v1.1.0', sign: false });
+    await store.create({ tag: 'v1.1.0', message: 'Release v1.1.0', sign: false, shareNotes: false });
 
     await vi.advanceTimersByTimeAsync(RELEASE_POLL_MS);
     expect(store.watch()?.page).toBeNull();
@@ -104,12 +104,12 @@ describe('ReleaseStore', () => {
 
     backend.createRelease.mockRejectedValue(new AppError('push_rejected', ''));
 
-    expect(await store.create({ tag: 'v1.1.0', message: 'x', sign: false })).toBeNull();
+    expect(await store.create({ tag: 'v1.1.0', message: 'x', sign: false, shareNotes: false })).toBeNull();
     expect(store.watch()).toBeNull();
     expect(store.actionError()?.code).toBe('push_rejected');
 
-    backend.createRelease.mockResolvedValue({ tag: 'v1.1.0', commit: COMMIT, remote: 'origin' });
-    await store.create({ tag: 'v1.1.0', message: 'x', sign: false });
+    backend.createRelease.mockResolvedValue({ tag: 'v1.1.0', commit: COMMIT, remote: 'origin', warnings: [] });
+    await store.create({ tag: 'v1.1.0', message: 'x', sign: false, shareNotes: false });
     expect(store.watch()).not.toBeNull();
 
     store.stop();

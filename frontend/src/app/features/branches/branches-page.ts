@@ -111,7 +111,7 @@ export class BranchesPage {
     const page = watch?.page;
     const onForge = page ? ` The release is on the forge${page.draft ? ' as a draft' : ''} with ${plural(page.assets, 'file')}.` : '';
 
-    return this.ciText() + onForge;
+    return [this.ciText() + onForge, ...(watch?.warnings ?? [])].join(' ');
   }
 
   private ciText(): string {

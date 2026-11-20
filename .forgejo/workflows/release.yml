@@ -99,8 +99,14 @@ jobs:
           CGO_ENABLED: '0'
         run: |
           previous="$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)"
+          # De vragen van agents staan er alleen in als de notes (refs/notes/agents) op de remote staan:
+          # dat gebeurt alleen als de maker bij Release… koos om ze te delen. Zonder die ref geen vragen.
+          flags=""
+          if git fetch --quiet origin refs/notes/agents:refs/notes/agents 2>/dev/null; then
+            flags="-agent-notes"
+          fi
           # Een fout in de notes mag de installer niet tegenhouden: dan staat er een verwijzing.
-          if ! go run ./cmd/release-notes -previous "$previous" -ref "${GITHUB_REF_NAME}" > "$RUNNER_TEMP/notes.md"; then
+          if ! go run ./cmd/release-notes $flags -previous "$previous" -ref "${GITHUB_REF_NAME}" > "$RUNNER_TEMP/notes.md"; then
             echo "De release-notes konden niet gemaakt worden; de release gaat toch door." >&2
             echo "Zie de commits sinds ${previous:-het begin}." > "$RUNNER_TEMP/notes.md"
           fi

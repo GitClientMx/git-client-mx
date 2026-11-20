@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 
 	"git-client-mx/internal/git"
@@ -59,7 +60,7 @@ func TestReleasePlan(t *testing.T) {
 	t.Parallel()
 
 	e, _ := releaseRepo(t)
-	service := NewReleaseService(e.workspace, nil)
+	service := NewReleaseService(e.workspace, nil, nil)
 
 	plan, err := service.Plan(context.Background(), e.root)
 	if err != nil {
@@ -90,7 +91,7 @@ func TestReleasePlanNeedsABranch(t *testing.T) {
 	e, _ := releaseRepo(t)
 	e.git("checkout", "--detach")
 
-	if _, err := NewReleaseService(e.workspace, nil).Plan(context.Background(), e.root); errorCode(err) != CodeDetached {
+	if _, err := NewReleaseService(e.workspace, nil, nil).Plan(context.Background(), e.root); errorCode(err) != CodeDetached {
 		t.Errorf("Plan op een detached HEAD = %v; want %s", err, CodeDetached)
 	}
 }
@@ -99,7 +100,7 @@ func TestReleaseCreatePushesTheTag(t *testing.T) {
 	t.Parallel()
 
 	e, bare := releaseRepo(t)
-	service := NewReleaseService(e.workspace, nil)
+	service := NewReleaseService(e.workspace, nil, nil)
 	ctx := context.Background()
 
 	result, err := service.Create(ctx, e.root, ReleaseRequest{Tag: "v0.2.0", Message: "  Release v0.2.0  "})
@@ -131,7 +132,7 @@ func TestReleaseCreateRefusals(t *testing.T) {
 	t.Parallel()
 
 	e, bare := releaseRepo(t)
-	service := NewReleaseService(e.workspace, nil)
+	service := NewReleaseService(e.workspace, nil, nil)
 	ctx := context.Background()
 
 	for name, req := range map[string]ReleaseRequest{
@@ -151,5 +152,128 @@ func TestReleaseCreateRefusals(t *testing.T) {
 	}
 	if object, err := e.workspace.git.TagObject(ctx, e.root, "v0.2.0"); err != nil || object != "" {
 		t.Errorf("na een mislukte push staat de tag er nog: %q, %v", object, err)
+	}
+}
+
+// memoryShare is een ShareNotesStore in het geheugen.
+type memoryShare struct {
+	mu    sync.Mutex
+	share map[string]bool
+}
+
+func (m *memoryShare) ShareAgentNotes(repository string) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	return m.share[repository], nil
+}
+
+func (m *memoryShare) SetShareAgentNotes(repository string, share bool) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if m.share == nil {
+		m.share = map[string]bool{}
+	}
+	m.share[repository] = share
+
+	return nil
+}
+
+func TestReleaseSharesAgentNotesOnlyWhenAsked(t *testing.T) {
+	t.Parallel()
+
+	e, bare := releaseRepo(t)
+	ctx := context.Background()
+	runner := git.NewRunner()
+	head, err := runner.Head(ctx, e.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := runner.AppendNote(ctx, e.root, git.IntentNotes, head.Commit, "Request: Maak het sneller\nApproach: cache"); err != nil {
+		t.Fatal(err)
+	}
+	sharing := &memoryShare{}
+	service := NewReleaseService(e.workspace, nil, sharing)
+
+	// Het plan toont beide teksten, en de keuze staat uit.
+	plan, err := service.Plan(ctx, e.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.ShareNotes || plan.Questions != 1 || strings.Contains(plan.Notes, "Why:") || !strings.Contains(plan.NotesWithQuestions, "  Why: Maak het sneller") {
+		t.Fatalf("plan = %+v", plan)
+	}
+	if strings.Contains(plan.NotesWithQuestions, "cache") {
+		t.Error("de aanpak staat in de notes")
+	}
+
+	// Zonder de keuze gaat alleen de tag mee: de vragen blijven op deze machine.
+	if _, err := service.Create(ctx, e.root, ReleaseRequest{Tag: "v0.2.0", Message: "Release v0.2.0"}); err != nil {
+		t.Fatal(err)
+	}
+	if runner.NotesRefExists(ctx, bare, git.IntentNotes) {
+		t.Fatal("de notes gingen mee zonder dat de gebruiker het vroeg")
+	}
+
+	// Met de keuze gaan ze mee, en de keuze blijft staan voor de volgende keer.
+	result, err := service.Create(ctx, e.root, ReleaseRequest{Tag: "v0.3.0", Message: "Release v0.3.0", ShareNotes: true})
+	if err != nil || len(result.Warnings) != 0 {
+		t.Fatalf("Create met notes = %+v, %v", result, err)
+	}
+	if !runner.NotesRefExists(ctx, bare, git.IntentNotes) {
+		t.Error("de notes kwamen niet op de remote")
+	}
+	if plan, err := service.Plan(ctx, e.root); err != nil || !plan.ShareNotes {
+		t.Errorf("de keuze bleef niet staan: %+v, %v", plan, err)
+	}
+
+	// Een volgende release zonder vinkje haalt de keuze weer weg.
+	if _, err := service.Create(ctx, e.root, ReleaseRequest{Tag: "v0.4.0", Message: "Release v0.4.0"}); err != nil {
+		t.Fatal(err)
+	}
+	if plan, err := service.Plan(ctx, e.root); err != nil || plan.ShareNotes {
+		t.Errorf("de keuze hoort uit te staan: %+v, %v", plan, err)
+	}
+}
+
+func TestReleaseGoesOnWhenTheRemoteRefusesTheNotes(t *testing.T) {
+	t.Parallel()
+
+	e, bare := releaseRepo(t)
+	ctx := context.Background()
+	runner := git.NewRunner()
+	head, err := runner.Head(ctx, e.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// De remote heeft al notes die hier niet zijn: een push zou moeten forceren.
+	other := t.TempDir()
+	if _, err := runner.Run(ctx, other, "init", "--quiet"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runner.Run(ctx, other, "fetch", "--quiet", e.dir, "HEAD"); err != nil {
+		t.Fatal(err)
+	}
+	if err := runner.AppendNote(ctx, other, git.IntentNotes, head.Commit, "Request: Van een ander"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runner.Run(ctx, other, "push", "--quiet", bare, git.IntentNotes+":"+git.IntentNotes); err != nil {
+		t.Fatal(err)
+	}
+	if err := runner.AppendNote(ctx, e.root, git.IntentNotes, head.Commit, "Request: Lokaal"); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := NewReleaseService(e.workspace, nil, &memoryShare{}).Create(ctx, e.root, ReleaseRequest{Tag: "v0.2.0", Message: "Release v0.2.0", ShareNotes: true})
+	if err != nil {
+		t.Fatalf("de release hoort door te gaan: %v", err)
+	}
+	if len(result.Warnings) != 1 || !strings.Contains(result.Warnings[0], "fetch refs/notes/agents first") {
+		t.Errorf("waarschuwingen = %q", result.Warnings)
+	}
+	if tag, _ := runner.TagObject(ctx, e.root, "v0.2.0"); tag == "" { //nolint:errcheck // Een test.
+		t.Error("de tag is niet gemaakt")
 	}
 }

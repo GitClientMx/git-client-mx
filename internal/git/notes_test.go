@@ -58,3 +58,98 @@ func TestNotes(t *testing.T) {
 		t.Errorf("Notes met een optie = %v", err)
 	}
 }
+
+func TestIntentRequests(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		note string
+		want []string
+	}{
+		"een vraag met aanpak":    {"Request: Maak het sneller\nApproach: cache", []string{"Maak het sneller"}},
+		"meer vragen":             {"Request: Eerste\nApproach: a\n\nRequest: Tweede", []string{"Eerste", "Tweede"}},
+		"een vraag over regels":   {"Request: Eerste regel\nvervolg\nApproach: x\nmeer aanpak", []string{"Eerste regel vervolg"}},
+		"tekst zonder Request":    {"Gewoon wat tekst", []string{"Gewoon wat tekst"}},
+		"CRLF en lege regels":     {"Request: A\r\n\r\nApproach: b\r\n", []string{"A"}},
+		"een aanpak zonder vraag": {"Approach: x", []string{"Approach: x"}},
+		"lege note":               {"", nil},
+		"een vraag zonder tekst":  {"Request:\nApproach: x", nil},
+	} {
+		got := IntentRequests(tc.note)
+		if len(got) != len(tc.want) {
+			t.Errorf("%s: %q; wil %q", name, got, tc.want)
+
+			continue
+		}
+		for i := range got {
+			if got[i] != tc.want[i] {
+				t.Errorf("%s: %q; wil %q", name, got, tc.want)
+			}
+		}
+	}
+}
+
+func TestPushNotes(t *testing.T) {
+	t.Parallel()
+
+	dir := newRepo(t)
+	remote := t.TempDir()
+	r := NewRunner()
+	ctx := context.Background()
+	head := commit(t, dir, "a.txt", "a\n")
+
+	if _, err := r.Run(ctx, remote, "init", "--quiet", "--bare"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Run(ctx, dir, "remote", "add", "origin", remote); err != nil {
+		t.Fatal(err)
+	}
+
+	// Er zijn geen notes: niets te pushen, geen fout, en de remote krijgt de ref niet.
+	if err := r.PushNotes(ctx, dir, "origin", IntentNotes); err != nil {
+		t.Fatalf("zonder notes: %v", err)
+	}
+	if r.NotesRefExists(ctx, remote, IntentNotes) {
+		t.Fatal("de remote kreeg een ref zonder notes")
+	}
+
+	if err := r.AppendNote(ctx, dir, IntentNotes, head, "Request: Iets"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.PushNotes(ctx, dir, "origin", IntentNotes); err != nil {
+		t.Fatal(err)
+	}
+	if !r.NotesRefExists(ctx, remote, IntentNotes) {
+		t.Fatal("de notes kwamen niet op de remote")
+	}
+
+	// De remote heeft er een andere bij: niet forceren.
+	other := t.TempDir()
+	if _, err := r.Run(ctx, other, "clone", "--quiet", remote, "."); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Run(ctx, other, "fetch", "--quiet", "origin", IntentNotes+":"+IntentNotes); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.AppendNote(ctx, other, IntentNotes, head, "Request: Van een ander"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.PushNotes(ctx, other, "origin", IntentNotes); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.AppendNote(ctx, dir, IntentNotes, head, "Request: Lokaal erbij"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.PushNotes(ctx, dir, "origin", IntentNotes); !errors.Is(err, ErrPushRejected) {
+		t.Errorf("een push die zou forceren = %v; want ErrPushRejected", err)
+	}
+
+	for _, bad := range []string{"", "--all", "-x"} {
+		if err := r.PushNotes(ctx, dir, bad, IntentNotes); !errors.Is(err, ErrInvalidRevision) {
+			t.Errorf("remote %q = %v", bad, err)
+		}
+	}
+	if err := r.PushNotes(ctx, dir, "origin", "refs/heads/main"); !errors.Is(err, ErrInvalidRevision) {
+		t.Errorf("geen notes-ref = %v", err)
+	}
+}

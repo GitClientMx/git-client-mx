@@ -71,3 +71,69 @@ func (r *Runner) Notes(ctx context.Context, root, ref string, commits []string) 
 func validNotesRef(ref string) bool {
 	return strings.HasPrefix(ref, "refs/notes/") && len(ref) > len("refs/notes/") && !strings.ContainsAny(ref, " \t\r\n:~^?*[\\")
 }
+
+// IntentRequests geeft de vragen uit een note van record_intent, in volgorde, zonder de aanpak: per
+// vraag "Request: …" en eventueel "Approach: …". Een regel die met geen van beide begint, hoort bij het
+// veld erboven; tekst zonder "Request:" telt als vraag. Voor de release-notes, waar alleen de vraag in
+// komt: de aanpak is voor wie de merge leest.
+func IntentRequests(note string) []string {
+	var requests []string
+	inApproach := false
+
+	for line := range strings.SplitSeq(strings.ReplaceAll(note, "\r\n", "\n"), "\n") {
+		last := len(requests) - 1
+
+		switch {
+		case strings.HasPrefix(line, "Request:"):
+			requests = append(requests, strings.TrimPrefix(line, "Request:"))
+			inApproach = false
+		case strings.HasPrefix(line, "Approach:") && last >= 0 && !inApproach:
+			inApproach = true
+		case last >= 0 && inApproach:
+			// Hoort bij de aanpak.
+		case last >= 0:
+			requests[last] += "\n" + line
+		case strings.TrimSpace(line) != "":
+			requests = append(requests, line)
+		}
+	}
+
+	clean := requests[:0]
+	for _, request := range requests {
+		if request = strings.Join(strings.Fields(request), " "); request != "" {
+			clean = append(clean, request)
+		}
+	}
+
+	return clean
+}
+
+// NotesRefExists zegt of ref (zoals IntentNotes) in deze repository bestaat.
+func (r *Runner) NotesRefExists(ctx context.Context, root, ref string) bool {
+	if !validNotesRef(ref) {
+		return false
+	}
+	_, err := r.Read(ctx, root, "rev-parse", "--verify", "--quiet", "--end-of-options", ref)
+
+	return err == nil
+}
+
+// PushNotes pusht de notes-ref ref naar remote, zonder te forceren: heeft de remote notes die hier
+// niet zijn, dan geeft het ErrPushRejected. Een ref die er niet is, is niets te pushen (nil).
+func (r *Runner) PushNotes(ctx context.Context, root, remote, ref string) error {
+	if remote == "" || strings.HasPrefix(remote, "-") || !validNotesRef(ref) {
+		return ErrInvalidRevision
+	}
+	if !r.NotesRefExists(ctx, root, ref) {
+		return nil
+	}
+
+	out, err := r.Run(ctx, root, "push", "--porcelain", "--end-of-options", remote, ref+":"+ref)
+	for _, line := range strings.Split(string(out), "\n") {
+		if strings.HasPrefix(line, "!\t") {
+			return ErrPushRejected
+		}
+	}
+
+	return err
+}

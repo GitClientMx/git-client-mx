@@ -5433,6 +5433,19 @@ export class ReleasePlan {
     "notes": string;
 
     /**
+     * NotesWithQuestions zijn dezelfde notes met onder elk item de vragen van agents uit
+     * refs/notes/agents (Why: …); gelijk aan Notes als er geen zijn. Questions telt de vragen.
+     */
+    "notesWithQuestions": string;
+    "questions": number;
+
+    /**
+     * ShareNotes is wat de gebruiker voor deze repository koos: de notes meepushen en de vragen in de
+     * release-notes zetten. Standaard uit, want een vraag kan gevoelig zijn.
+     */
+    "shareNotes": boolean;
+
+    /**
      * Published: de commit staat al op een remote. Zo niet, dan komt hij met de tag mee.
      */
     "published": boolean;
@@ -5472,6 +5485,15 @@ export class ReleasePlan {
         }
         if (!("notes" in $$source)) {
             this["notes"] = "";
+        }
+        if (!("notesWithQuestions" in $$source)) {
+            this["notesWithQuestions"] = "";
+        }
+        if (!("questions" in $$source)) {
+            this["questions"] = 0;
+        }
+        if (!("shareNotes" in $$source)) {
+            this["shareNotes"] = false;
         }
         if (!("published" in $$source)) {
             this["published"] = false;
@@ -5570,6 +5592,13 @@ export class ReleaseRequest {
      */
     "sign": boolean;
 
+    /**
+     * ShareNotes pusht de notes van agents (refs/notes/agents) vóór de tag naar de remote, zodat de
+     * release-workflow de vragen in de release-notes kan zetten. De keuze blijft voor deze repository
+     * bewaard; uit haalt hem weg, maar haalt wat al gepusht is niet van de remote.
+     */
+    "shareNotes": boolean;
+
     /** Creates a new ReleaseRequest instance. */
     constructor($$source: Partial<ReleaseRequest> = {}) {
         if (!("tag" in $$source)) {
@@ -5580,6 +5609,9 @@ export class ReleaseRequest {
         }
         if (!("sign" in $$source)) {
             this["sign"] = false;
+        }
+        if (!("shareNotes" in $$source)) {
+            this["shareNotes"] = false;
         }
 
         Object.assign(this, $$source);
@@ -5602,6 +5634,12 @@ export class ReleaseResult {
     "commit": string;
     "remote": string;
 
+    /**
+     * Warnings zijn wat niet gelukt is zonder dat de release zelf mislukte, zoals de notes die de
+     * remote niet aannam.
+     */
+    "warnings": string[];
+
     /** Creates a new ReleaseResult instance. */
     constructor($$source: Partial<ReleaseResult> = {}) {
         if (!("tag" in $$source)) {
@@ -5613,6 +5651,9 @@ export class ReleaseResult {
         if (!("remote" in $$source)) {
             this["remote"] = "";
         }
+        if (!("warnings" in $$source)) {
+            this["warnings"] = [];
+        }
 
         Object.assign(this, $$source);
     }
@@ -5621,7 +5662,11 @@ export class ReleaseResult {
      * Creates a new ReleaseResult instance from a string or object.
      */
     static createFrom($$source: any = {}): ReleaseResult {
+        const $$createField3_0 = $Create.Array($Create.Any);
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("warnings" in $$parsedSource) {
+            $$parsedSource["warnings"] = $$createField3_0($$parsedSource["warnings"]);
+        }
         return new ReleaseResult($$parsedSource as Partial<ReleaseResult>);
     }
 }

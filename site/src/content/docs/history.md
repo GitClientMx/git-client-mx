@@ -130,7 +130,8 @@ commit explain which one it is, and why. See [Signed commits](../signed-commits/
 When a commit was written by an AI agent that reported its intent, the details show a **Why this commit**
 block: the question the agent was asked to solve and how it went about it. It is recorded by the agent through
 the app's [MCP server](../mcp/) (the `record_intent` tool) and stored as a git note on your machine. Notes are
-not pushed unless you push them yourself, so this stays local. Commits made by hand have no such block.
+not pushed unless you choose to: **Release…** can push them and put the questions in the
+[release notes](../branches-and-sync/#releases), and only then. Commits made by hand have no such block.
 
 ### Compare two commits
 

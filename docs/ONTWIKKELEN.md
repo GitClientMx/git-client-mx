@@ -125,7 +125,9 @@ git tag v0.2.0 && git push origin v0.2.0
 - Kan de automatische token van de workflow geen release maken, zet dan een token met
   `write:repository` in het secret `RELEASE_TOKEN`.
 - **Release-notes** (`internal/releasenotes`, aangeroepen als `go run ./cmd/release-notes -previous
-  v0.10.0 -ref main`, dus ook lokaal te proberen): wat er veranderd is sinds de vorige tag, langs de
+  v0.10.0 -ref main`, dus ook lokaal te proberen; met `-agent-notes` staat onder elk item `Why: <vraag>` uit
+  `refs/notes/agents`, alleen de vraag, hoogstens 3 per item en 200 tekens; `release.yml` geeft de vlag mee als
+  `git fetch origin refs/notes/agents` slaagt, dus alleen als de maker bij Release… koos om ze te delen): wat er veranderd is sinds de vorige tag, langs de
   eerste-ouder-lijn. Een gewone commit geeft zijn onderwerp. Een merge met een reden in het
   onderwerp (`Merge branch 'agent/x': <reden>`, zoals het dossier van de cockpit die maakt) geeft die
   reden, met de eerste vrije alinea van het bericht als die een verhaal is en niet het sjabloon

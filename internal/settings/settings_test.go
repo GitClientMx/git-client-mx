@@ -206,3 +206,31 @@ func TestCorruptFileIsIgnored(t *testing.T) {
 		t.Errorf("Recent() na herstel = %+v", recent)
 	}
 }
+
+func TestShareAgentNotesPerRepository(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	store := NewStore(path)
+	repo := filepath.Join(t.TempDir(), "Repo")
+
+	if share, err := store.ShareAgentNotes(repo); err != nil || share {
+		t.Fatalf("zonder keuze = %v, %v; het hoort uit te staan", share, err)
+	}
+	if err := store.SetShareAgentNotes(repo, true); err != nil {
+		t.Fatal(err)
+	}
+
+	reopened := NewStore(path)
+	if share, _ := reopened.ShareAgentNotes(repo + string(filepath.Separator)); !share { //nolint:errcheck // Een test.
+		t.Error("de keuze bleef niet staan")
+	}
+	if share, _ := reopened.ShareAgentNotes(filepath.Join(t.TempDir(), "Ander")); share { //nolint:errcheck // Een test.
+		t.Error("de keuze hoort bij een andere repository")
+	}
+
+	if err := reopened.SetShareAgentNotes(repo, false); err != nil {
+		t.Fatal(err)
+	}
+	if share, _ := NewStore(path).ShareAgentNotes(repo); share { //nolint:errcheck // Een test.
+		t.Error("uitzetten haalt de keuze niet weg")
+	}
+}

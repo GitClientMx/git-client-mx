@@ -89,7 +89,7 @@ describe('Release… in BranchesPage', () => {
 
     button(dialog, 'Create tag and push')?.click();
     await vi.waitFor(() =>
-      expect(backend.createRelease).toHaveBeenCalledWith(REPOSITORY.root, { tag: 'v1.1.0', message: 'Release v1.1.0', sign: false }),
+      expect(backend.createRelease).toHaveBeenCalledWith(REPOSITORY.root, { tag: 'v1.1.0', message: 'Release v1.1.0', sign: false, shareNotes: false }),
     );
     await vi.waitFor(() => expect(root.querySelector('.release-status')?.textContent).toContain('Release v1.1.0 is pushed. Waiting for CI to start'));
   });
@@ -114,6 +114,54 @@ describe('Release… in BranchesPage', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('biedt de vragen van agents aan als er zijn, en laat eerst zien wat er dan in de notes komt', async () => {
+    backend.releasePlan.mockResolvedValue({
+      ...(await backend.releasePlan('')),
+      notesWithQuestions: 'Wat er veranderd is sinds v1.0.0:\n\n- Add retries\n  Why: Maak het robuuster\n',
+      questions: 1,
+    });
+    backend.createRelease.mockResolvedValue({
+      tag: 'v1.1.0',
+      commit: 'a'.repeat(40),
+      remote: 'origin',
+      warnings: ['The agent notes could not be pushed, so the release notes on the forge may lack the questions.'],
+    });
+
+    const root = await render();
+    const dialog = await openDialog(root);
+    const share = [...dialog.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find((box) => box.closest('label')?.textContent?.includes('questions agents'));
+
+    // Standaard uit: de notes zonder vragen, en geen waarschuwing.
+    expect(share).toBeDefined();
+    expect(share?.checked).toBe(false);
+    expect(dialog.querySelector('.release__notes')?.textContent).not.toContain('Why:');
+    expect(dialog.textContent).not.toContain('Anyone who can read the repository');
+
+    share?.click();
+    await vi.waitFor(() => expect(dialog.querySelector('.release__notes')?.textContent).toContain('Why: Maak het robuuster'));
+    expect(dialog.textContent).toContain('Anyone who can read the repository can read them');
+
+    button(dialog, 'Create tag and push')?.click();
+    await vi.waitFor(() =>
+      expect(backend.createRelease).toHaveBeenCalledWith(REPOSITORY.root, { tag: 'v1.1.0', message: 'Release v1.1.0', sign: false, shareNotes: true }),
+    );
+    await vi.waitFor(() => expect(root.querySelector('.release-status')?.textContent).toContain('may lack the questions'));
+  });
+
+  it('toont het vinkje niet als er geen vragen zijn, tenzij de keuze al staat', async () => {
+    const first = await openDialog(await render());
+
+    expect(first.textContent).not.toContain('questions agents');
+    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
+
+    backend.releasePlan.mockResolvedValue({ ...(await backend.releasePlan('')), shareNotes: true });
+
+    const second = await openDialog(await render());
+
+    expect(second.textContent).toContain('questions agents');
+    expect(second.querySelector<HTMLInputElement>('.dialog__option input')?.checked).toBe(true);
   });
 
   it('zegt dat de commit nog niet op de remote staat', async () => {
