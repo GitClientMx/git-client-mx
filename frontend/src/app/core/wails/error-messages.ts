@@ -79,6 +79,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   forge_request_exists: 'There is already an open request for this branch and base.',
   forge_rejected: 'The forge refused the request.',
   no_ci_failure: 'The forge reports no failed CI job for the commit this agent is on. Has the branch been pushed, and has the CI finished?',
+  commit_hook_failed: 'A hook stopped the commit. Fix what it reports and commit again, or commit anyway, which skips the hooks.',
   parent_not_merged: 'This agent builds on another agent that is not merged yet. Merge that one first: this branch contains its commits.',
   task_queue_full: 'The task queue is full (50 tasks). Start or remove one first.',
   rewind_head_moved: 'The branch has moved since then (a commit, reset or checkout). Rewinding only brings back files, not commits: reset the branch first, or pick a newer point.',

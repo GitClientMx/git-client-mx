@@ -93,7 +93,20 @@ func (r *Runner) withPaths(ctx context.Context, root string, paths []string, arg
 // Commit maakt een commit van de index met message, of past met amend de laatste commit aan.
 // Hooks draaien gewoon, net als op de opdrachtregel.
 func (r *Runner) Commit(ctx context.Context, root, message string, amend bool) error {
+	return r.commit(ctx, root, message, amend, false)
+}
+
+// CommitSkippingHooks is Commit met --no-verify: de hooks pre-commit en commit-msg draaien niet. Voor
+// een commit die een hook tegenhield en die de gebruiker toch wil maken.
+func (r *Runner) CommitSkippingHooks(ctx context.Context, root, message string, amend bool) error {
+	return r.commit(ctx, root, message, amend, true)
+}
+
+func (r *Runner) commit(ctx context.Context, root, message string, amend, skipHooks bool) error {
 	args := []string{"commit", "--quiet", "--file=-"}
+	if skipHooks {
+		args = append(args, "--no-verify")
+	}
 	if amend {
 		args = append(args, "--amend")
 	} else {

@@ -102,18 +102,45 @@ describe('ChangesPage', () => {
     await vi.waitFor(() => expect(menuItem('Stage')).toBeDefined());
 
     // Een nieuw bestand heeft nog geen historie.
-    expect(menuLabels()).toEqual(['Stage', 'Discard changes…', 'Copy path']);
+    expect(menuLabels()).toEqual(['Stage', 'Discard changes…', 'Ignore…', 'Copy path']);
     await vi.waitFor(() => expect(backend.diff).toHaveBeenLastCalledWith(REPOSITORY.root, 'nieuw.txt', '', 'untracked', false));
 
     menuItem('Stage')?.click();
     await vi.waitFor(() => expect(backend.stage).toHaveBeenCalledWith(REPOSITORY.root, ['nieuw.txt']));
   });
 
+  it('negeert een bestand met een regel in .gitignore, en biedt aan gevolgde bestanden uit de index te halen', async () => {
+    backend.ignoreFile.mockResolvedValue({ pattern: '*.txt', added: true, tracked: ['oud.txt', 'map/oud2.txt'] });
+    const root = await render();
+
+    rightClick(root.querySelector('[data-path="nieuw.txt"]'));
+    await vi.waitFor(() => expect(menuItem('Ignore…')).toBeDefined());
+    menuItem('Ignore…')?.click();
+
+    // Vier bereiken, elk met zijn regel; het kleinste (alleen dit bestand) staat gekozen.
+    await vi.waitFor(() => expect(document.querySelectorAll('.ignore__option').length).toBe(4));
+    expect(backend.ignorePattern).toHaveBeenCalledWith('nieuw.txt', 'extension');
+    expect(document.querySelector<HTMLInputElement>('.ignore__option input:checked')?.closest('label')?.textContent).toContain('Only this file');
+
+    document.querySelectorAll<HTMLInputElement>('.ignore__option input')[1].click();
+    await vi.waitFor(() => expect(document.querySelector<HTMLButtonElement>('.ignore button.button--primary')?.disabled).toBe(false));
+    document.querySelector<HTMLButtonElement>('.ignore button.button--primary')?.click();
+
+    await vi.waitFor(() => expect(backend.ignoreFile).toHaveBeenCalledWith(REPOSITORY.root, 'nieuw.txt', 'extension'));
+
+    // Twee bestanden zitten al in de index: de app vraagt of ze eruit moeten.
+    await vi.waitFor(() => expect(document.querySelector('.cdk-dialog-container')?.textContent).toContain('2 files already tracked'));
+    expect(document.querySelector('.cdk-dialog-container')?.textContent).toContain('map/oud2.txt');
+    [...document.querySelectorAll<HTMLButtonElement>('.cdk-dialog-container button')].find((b) => b.textContent?.trim() === 'Stop tracking')?.click();
+
+    await vi.waitFor(() => expect(backend.stopTracking).toHaveBeenCalledWith(REPOSITORY.root, ['oud.txt', 'map/oud2.txt']));
+  });
+
   it('biedt historie en blame bij een bestand dat er al was, en unstaget in de gestagede lijst', async () => {
     const root = await render();
 
     rightClick(root.querySelector('[data-path="src/a.ts"]'));
-    await vi.waitFor(() => expect(menuLabels()).toEqual(['Stage', 'Discard changes…', 'History', 'Blame', 'Copy path']));
+    await vi.waitFor(() => expect(menuLabels()).toEqual(['Stage', 'Discard changes…', 'Ignore…', 'History', 'Blame', 'Copy path']));
 
     rightClick(root.querySelector('[data-path="README.md"]'));
     await vi.waitFor(() => expect(menuLabels()).toEqual(['Unstage', 'History', 'Blame', 'Copy path']));

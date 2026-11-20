@@ -25,6 +25,16 @@ export function Commit(root: string, message: string, amend: boolean): $Cancella
 }
 
 /**
+ * CommitSkippingHooks is Commit zonder de hooks pre-commit en commit-msg (git commit --no-verify): voor
+ * een commit die een hook tegenhield en die de gebruiker toch wil maken, na een bevestiging van de gebruiker.
+ */
+export function CommitSkippingHooks(root: string, message: string, amend: boolean): $CancellablePromise<$models.Head> {
+    return $Call.ByID(4066393070, root, message, amend).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * LastMessage geeft het bericht van de laatste commit, om bij amend mee te beginnen. Leeg op
  * een branch zonder commits.
  */

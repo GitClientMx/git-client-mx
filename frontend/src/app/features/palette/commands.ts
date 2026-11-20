@@ -13,6 +13,7 @@ import { SyncStore } from '../../core/state/sync-store';
 import { UndoStore } from '../../core/state/undo-store';
 import { ThemeService } from '../../core/theme/theme.service';
 import { DiffPreferences } from '../../shared/diff/diff-preferences';
+import { confirm } from '../../shared/ui/confirm-dialog';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { openCompare } from '../compare/compare-link';
 import { lockFileWithPrompt } from '../submodules/lfs-lock-dialog';
@@ -121,6 +122,7 @@ export class Commands {
           ...this.command('changes.stageAll', 'Stage all', 'Changes', () => this.changes.stage(this.changes.unstaged().map((file) => file.path))),
           disabled: this.changes.unstaged().length === 0,
         },
+        this.command('changes.whyIgnored', 'Why is a file ignored…', 'Changes', () => this.whyIgnored()),
         {
           ...this.command('changes.stash', 'Stash changes…', 'Changes', () => stashChanges(this.dialog, this.stashes, this.changes)),
           disabled: (status?.files.length ?? 0) === 0 || this.changes.conflicted().length > 0,
@@ -303,6 +305,43 @@ export class Commands {
     if (answer !== null) {
       await this.branches.create(answer.value.trim(), '', answer.checked);
     }
+  }
+
+  /**
+   * Vraagt een pad en zegt welke regel uit welk bestand het negeert (git check-ignore -v), en of het bestand toch
+   * gevolgd wordt. Voor "waarom staat dit bestand niet in Changes?".
+   */
+  private async whyIgnored(): Promise<void> {
+
+    const answer = await prompt(this.dialog, {
+      title: 'Why is a file ignored?',
+      label: 'Path in the repository',
+      confirm: 'Check',
+      hint: 'For example build/app.log, with / between folders. The file does not have to exist.',
+    });
+
+    if (answer === null) {
+      return;
+    }
+
+    const path = answer.value.trim();
+    const reason = await this.changes.whyIgnored(path);
+
+    if (reason === null) {
+      return;
+    }
+
+    let message = `${path} is not ignored by any rule.`;
+
+    if (reason.ignored) {
+      message = `${path} is ignored by the rule "${reason.pattern}" on line ${reason.line} of ${reason.source}.`;
+
+      if (reason.tracked) {
+        message += '\n\nGit already tracks this file, so it is not ignored: tracked files stay tracked until they are removed from the index.';
+      }
+    }
+
+    await confirm(this.dialog, { title: 'Ignore rules', message, confirm: 'OK' });
   }
 
   private async openRepository(): Promise<void> {

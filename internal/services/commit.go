@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"git-client-mx/internal/git"
@@ -20,6 +21,16 @@ func NewCommitService(workspace *Workspace) *CommitService {
 // Commit maakt een commit van wat gestaged is, of past met amend de laatste commit aan. Het
 // resultaat is de nieuwe HEAD.
 func (s *CommitService) Commit(ctx context.Context, root, message string, amend bool) (Head, error) {
+	return s.commit(ctx, root, message, amend, false)
+}
+
+// CommitSkippingHooks is Commit zonder de hooks pre-commit en commit-msg (git commit --no-verify): voor
+// een commit die een hook tegenhield en die de gebruiker toch wil maken, na een bevestiging van de gebruiker.
+func (s *CommitService) CommitSkippingHooks(ctx context.Context, root, message string, amend bool) (Head, error) {
+	return s.commit(ctx, root, message, amend, true)
+}
+
+func (s *CommitService) commit(ctx context.Context, root, message string, amend, skipHooks bool) (Head, error) {
 	if err := s.workspace.require(root); err != nil {
 		return Head{}, err
 	}
@@ -31,8 +42,13 @@ func (s *CommitService) Commit(ctx context.Context, root, message string, amend 
 	before, _ := s.workspace.git.Head(ctx, root)
 	op, _ := s.workspace.operation(ctx, root)
 
-	if err := s.workspace.git.Commit(ctx, root, message, amend); err != nil {
-		return Head{}, toError(err)
+	runner := s.workspace.git
+	commit := runner.Commit
+	if skipHooks {
+		commit = runner.CommitSkippingHooks
+	}
+	if err := commit(ctx, root, message, amend); err != nil {
+		return Head{}, s.hookFailure(ctx, root, toError(err))
 	}
 
 	head, err := s.workspace.git.Head(ctx, root)
@@ -51,6 +67,23 @@ func (s *CommitService) Commit(ctx context.Context, root, message string, amend 
 	}
 
 	return toHead(head), nil
+}
+
+// hookFailure maakt van een mislukte commit een CodeCommitHookFailed als een hook de oorzaak kan zijn: de
+// fout is dan een gewone mislukking van git (geen identiteit, handtekening of lege commit) en er is een
+// hook die een commit kan tegenhouden. Detail blijft wat de hook schreef.
+func (s *CommitService) hookFailure(ctx context.Context, root string, err error) error {
+	var serviceErr *Error
+	if !errors.As(err, &serviceErr) || serviceErr.Code != CodeGitFailed {
+		return err
+	}
+
+	hooks, hooksErr := s.workspace.git.ActiveCommitHooks(ctx, root)
+	if hooksErr != nil || len(hooks) == 0 {
+		return err
+	}
+
+	return &Error{Code: CodeCommitHookFailed, Detail: serviceErr.Detail, Remote: strings.Join(hooks, ", ")}
 }
 
 // LastMessage geeft het bericht van de laatste commit, om bij amend mee te beginnen. Leeg op

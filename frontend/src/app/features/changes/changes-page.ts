@@ -24,6 +24,8 @@ import { AskClaude } from '../assistant/ask-claude';
 import { stashChanges } from '../stash/stash-dialog';
 import { PluralPipe } from '../../shared/ui/plural-pipe';
 import { ErrorBanner } from '../../shared/ui/error-banner';
+import { plural } from '../../shared/format';
+import { askIgnore } from './ignore-dialog';
 import { LfsLockList } from '../submodules/lfs-lock-list';
 import { lockFileWithPrompt } from '../submodules/lfs-lock-dialog';
 import { LfsNotice } from '../submodules/lfs-notice';
@@ -310,6 +312,40 @@ export class ChangesPage {
   protected unstageAll(): void {
 
     void this.store.unstage(this.store.staged().map((f) => f.path));
+  }
+
+  /**
+   * Negeert een bestand: de dialoog laat het bereik kiezen (dit bestand, de extensie, de naam, de map), en de
+   * regel komt onderaan .gitignore. Een bestand dat al gevolgd wordt, blijft gevolgd: dan biedt de app aan het uit
+   * de index te halen (git rm --cached). Ongedaan maken zet .gitignore terug.
+   */
+  protected async ignore(path: string): Promise<void> {
+
+    const options = await this.store.ignoreOptions(path);
+    const scope = await askIgnore(this.dialog, path, options);
+
+    if (scope === null) {
+      return;
+    }
+
+    const result = await this.store.ignore(path, scope);
+
+    if (result === null || result.tracked.length === 0) {
+      return;
+    }
+
+    const list = result.tracked.slice(0, 8).join('\n') + (result.tracked.length > 8 ? `\n… and ${result.tracked.length - 8} more` : '');
+    const stop = await confirm(this.dialog, {
+      title: `${plural(result.tracked.length, 'file')} already tracked`,
+      message:
+        `"${result.pattern}" is in .gitignore, but git keeps tracking files it already tracks:\n${list}\n\n` +
+        'Stop tracking them? They stay in your working tree; the removal is staged, so commit it to finish. Unstage brings the tracking back.',
+      confirm: 'Stop tracking',
+    });
+
+    if (stop) {
+      await this.store.stopTracking(result.tracked);
+    }
   }
 
   protected async discard(paths: string[]): Promise<void> {

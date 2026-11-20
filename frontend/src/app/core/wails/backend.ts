@@ -74,6 +74,9 @@ import {
   AutoHealth,
   HealthReport,
   HealthService,
+  IgnoreReason,
+  IgnoreResult,
+  IgnoreScope,
   HistoryQuery,
   HistoryService,
   IdentityInfo,
@@ -206,6 +209,8 @@ export type {
   Head,
   AutoHealth,
   HealthReport,
+  IgnoreReason,
+  IgnoreResult,
   HistoryQuery,
   Hunk,
   Identity,
@@ -296,7 +301,7 @@ export type {
 export type { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
 export type { CommandEntry } from '@bindings/git-client-mx/internal/git';
 export { CIState } from '@bindings/git-client-mx/internal/forge';
-export { AttentionKind, MergeOutlookKind } from '@bindings/git-client-mx/internal/services';
+export { AttentionKind, IgnoreScope, MergeOutlookKind } from '@bindings/git-client-mx/internal/services';
 
 /** De CI-status per commit-hash; een commit zonder status staat er niet in. */
 export type CiStatuses = Partial<Record<string, CIState>>;
@@ -700,6 +705,36 @@ export class Backend {
   images(root: string, path: string, origPath: string, area: DiffArea): Promise<ImagePair> {
 
     return call(() => ChangesService.Images(root, path, origPath, area));
+  }
+
+  /** De regel voor .gitignore die `path` negeert, voor het gekozen bereik; zonder iets te veranderen. */
+  ignorePattern(path: string, scope: IgnoreScope): Promise<string> {
+
+    return call(() => ChangesService.IgnorePattern(path, scope));
+  }
+
+  /** Zet een regel voor `path` onderaan .gitignore. Gevolgde bestanden die de regel zou negeren, staan in `tracked`. */
+  ignoreFile(root: string, path: string, scope: IgnoreScope): Promise<IgnoreResult> {
+
+    return call(() => ChangesService.Ignore(root, path, scope));
+  }
+
+  /** Haalt bestanden uit de index zonder ze te verwijderen (git rm --cached). */
+  stopTracking(root: string, paths: string[]): Promise<void> {
+
+    return call(() => ChangesService.StopTracking(root, paths));
+  }
+
+  /** Welke regel uit welk bestand `path` negeert (git check-ignore -v), en of het bestand toch gevolgd wordt. */
+  whyIgnored(root: string, path: string): Promise<IgnoreReason> {
+
+    return call(() => ChangesService.WhyIgnored(root, path));
+  }
+
+  /** Als commit, maar zonder de hooks pre-commit en commit-msg (git commit --no-verify). */
+  commitSkippingHooks(root: string, message: string, amend: boolean): Promise<Head> {
+
+    return call(() => CommitService.CommitSkippingHooks(root, message, amend));
   }
 
   /** Maakt een commit (of past de laatste aan) en geeft de nieuwe HEAD. */

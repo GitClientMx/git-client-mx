@@ -37,7 +37,7 @@ export class CommitStore {
    *
    * @returns of het gelukt is.
    */
-  async commit(message: string, amend: boolean): Promise<boolean> {
+  async commit(message: string, amend: boolean, skipHooks = false): Promise<boolean> {
 
     const root = this.repositories.repository()?.root;
 
@@ -49,7 +49,7 @@ export class CommitStore {
     this.errorState.set(null);
 
     try {
-      this.repositories.updateHead(await this.backend.commit(root, message, amend));
+      this.repositories.updateHead(await (skipHooks ? this.backend.commitSkippingHooks(root, message, amend) : this.backend.commit(root, message, amend)));
 
       return true;
     } catch (error) {

@@ -67,6 +67,8 @@ export class FileList {
   readonly toggleStaged = output<string[]>();
   /** Wijzigingen weggooien; alleen in de ongestagede lijst. */
   readonly discard = output<string[]>();
+  /** De gebruiker wil dit bestand negeren (.gitignore). */
+  readonly ignore = output<string>();
 
   protected readonly navigation = inject(FileNavigation);
   protected readonly clipboard = inject(Clipboard);

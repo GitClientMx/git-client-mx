@@ -2,7 +2,7 @@ import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } f
 
 import { changedLinesBetween, changedLinesOfHunk, LineRange } from '../../shared/diff/diff-rows';
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, ChangeKind, ConflictKind, DiffArea, FileDiff, ImagePair, FileStatus, Head, LineSelection, Status } from '../wails/backend';
+import { Backend, ChangeKind, ConflictKind, DiffArea, FileDiff, IgnoreReason, IgnoreResult, IgnoreScope, ImagePair, FileStatus, Head, LineSelection, Status } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
 import { DiffPreferences, isImagePath } from '../../shared/diff/diff-preferences';
 import { Latest } from './latest';
@@ -255,6 +255,57 @@ export class ChangesStore {
     return this.act((root) => this.backend.discard(root, paths));
   }
 
+  /** De regels voor .gitignore voor dit bestand, per bereik. Een bereik dat niet kan (geen extensie, geen map), ontbreekt. */
+  async ignoreOptions(path: string): Promise<IgnoreOption[]> {
+
+    const scopes = [IgnoreScope.IgnoreFile, IgnoreScope.IgnoreExtension, IgnoreScope.IgnoreName, IgnoreScope.IgnoreFolder];
+    const options = await Promise.all(
+      scopes.map(async (scope) => {
+        try {
+          return { scope, pattern: await this.backend.ignorePattern(path, scope) };
+        } catch {
+          return null;
+        }
+      }),
+    );
+
+    return options.filter((option) => option !== null);
+  }
+
+  /** Zet een regel voor `path` in .gitignore; `null` als het niet lukte (de reden staat in `actionError`). */
+  async ignore(path: string, scope: IgnoreScope): Promise<IgnoreResult | null> {
+
+    const root = this.root();
+
+    if (root === null) {
+      return null;
+    }
+
+    const result = await this.action.run(() => this.backend.ignoreFile(root, path, scope), { after: () => this.refresh() });
+
+    return result.ok ? result.value : null;
+  }
+
+  /** Haalt bestanden uit de index, zodat git ze niet meer volgt; ze blijven in de werkmap. */
+  stopTracking(paths: string[]): Promise<boolean> {
+
+    return this.act((root) => this.backend.stopTracking(root, paths));
+  }
+
+  /** Welke regel `path` negeert, of `null` als het opvragen niet lukte. */
+  async whyIgnored(path: string): Promise<IgnoreReason | null> {
+
+    const root = this.root();
+
+    if (root === null) {
+      return null;
+    }
+
+    const result = await this.action.run(() => this.backend.whyIgnored(root, path));
+
+    return result.ok ? result.value : null;
+  }
+
   /** Verbergt de fout van de laatste actie. */
   dismissActionError(): void {
 
@@ -443,6 +494,12 @@ export class ChangesStore {
 
     return result.ok;
   }
+}
+
+/** Een mogelijke regel voor .gitignore: het bereik en de regel zelf. */
+export interface IgnoreOption {
+  scope: IgnoreScope;
+  pattern: string;
 }
 
 /** Gelijk genoeg om gekozen regels te houden: dezelfde hunks met even veel regels. */

@@ -46,11 +46,29 @@ export function DiscardLines(root: string, path: string, selection: $models.Line
 }
 
 /**
+ * Ignore zet een regel voor het bestand path in .gitignore in de root van de repository, onderaan. Staat de
+ * regel er al, dan verandert er niets. Het kan met Ongedaan maken terug.
+ */
+export function Ignore(root: string, file: string, scope: $models.IgnoreScope): $CancellablePromise<$models.IgnoreResult> {
+    return $Call.ByID(2875874110, root, file, scope).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
+ * IgnorePattern geeft de regel voor path en scope, zonder iets te veranderen: voor een voorbeeld in de
+ * dialoog en voor Ignore zelf.
+ */
+export function IgnorePattern(path: string, scope: $models.IgnoreScope): $CancellablePromise<string> {
+    return $Call.ByID(83897676, path, scope);
+}
+
+/**
  * Images geeft een gewijzigde afbeelding voor en na, zoals Diff dat voor tekst doet.
  */
 export function Images(root: string, path: string, origPath: string, area: $models.DiffArea): $CancellablePromise<$models.ImagePair> {
     return $Call.ByID(2692832174, root, path, origPath, area).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -73,8 +91,17 @@ export function StageLines(root: string, path: string, selection: $models.LineSe
  */
 export function Status(root: string): $CancellablePromise<$models.Status> {
     return $Call.ByID(2329835158, root).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
+}
+
+/**
+ * StopTracking haalt de bestanden paths uit de index, zodat git ze niet meer volgt; ze blijven in de werkmap. Het
+ * is wat `git rm --cached` doet, voor bestanden die in .gitignore staan maar al gevolgd werden. In Changes staan
+ * ze daarna als verwijderd (gestaged); Unstage zet ze terug.
+ */
+export function StopTracking(root: string, paths: string[]): $CancellablePromise<void> {
+    return $Call.ByID(2081556125, root, paths);
 }
 
 /**
@@ -92,7 +119,19 @@ export function UnstageLines(root: string, path: string, selection: $models.Line
     return $Call.ByID(339588390, root, path, selection);
 }
 
+/**
+ * WhyIgnored zegt welke regel uit welk bestand het bestand path negeert (git check-ignore -v), en of het
+ * toch gevolgd wordt. Het bestand hoeft niet te bestaan.
+ */
+export function WhyIgnored(root: string, file: string): $CancellablePromise<$models.IgnoreReason> {
+    return $Call.ByID(3661046164, root, file).then(($result: any) => {
+        return $$createType4($result);
+    });
+}
+
 // Private type creation functions
 const $$createType0 = $models.FileDiff.createFrom;
-const $$createType1 = $models.ImagePair.createFrom;
-const $$createType2 = $models.Status.createFrom;
+const $$createType1 = $models.IgnoreResult.createFrom;
+const $$createType2 = $models.ImagePair.createFrom;
+const $$createType3 = $models.Status.createFrom;
+const $$createType4 = $models.IgnoreReason.createFrom;

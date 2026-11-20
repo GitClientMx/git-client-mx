@@ -75,6 +75,7 @@ export type ErrorCode =
   | 'rewind_head_moved'
   | 'task_queue_full'
   | 'parent_not_merged'
+  | 'commit_hook_failed'
   | 'forge_unsupported'
   | 'forge_no_token'
   | 'forge_no_access'
@@ -173,6 +174,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'rewind_head_moved',
   'task_queue_full',
   'parent_not_merged',
+  'commit_hook_failed',
   'forge_unsupported',
   'forge_no_token',
   'forge_no_access',

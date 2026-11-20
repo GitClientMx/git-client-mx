@@ -79,7 +79,20 @@
       @if (commits.error()?.detail; as detail) {
         <p class="commit__detail mono selectable">{{ detail }}</p>
       }
+      @if (hookFailed()) {
+        <p class="commit__detail">Hooks that can stop a commit here: {{ commits.error()?.remote }}</p>
+      }
       <div class="button-row">
+        @if (hookFailed()) {
+          <button
+            type="button"
+            class="button button--small"
+            title="Make the commit without running the pre-commit and commit-msg hooks (git commit --no-verify)"
+            (click)="commitAnyway()"
+          >
+            Commit anyway (skip hooks)…
+          </button>
+        }
         <app-identity-fix [error]="commits.error()" (saved)="commits.dismissError()" />
         <app-ask-claude [error]="commits.error()" />
         <button type="button" class="button button--small" (click)="commits.dismissError()">Close</button>

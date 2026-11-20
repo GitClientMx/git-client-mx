@@ -13,6 +13,7 @@ import { Icon } from '../../shared/ui/icon';
 import { AskClaude } from '../assistant/ask-claude';
 import { IdentityFix } from '../credentials/identity-fix';
 import { chooseFixupTarget } from './fixup-dialog';
+import { confirm } from '../../shared/ui/confirm-dialog';
 import { showReview } from './review-dialog';
 
 /**
@@ -92,6 +93,8 @@ export class CommitPanel {
   );
 
   protected readonly errorMessage = errorText(this.commits.error);
+  /** Een hook stopte de commit: dan is er de uitvoer van de hook, en de keuze hem toch te maken. */
+  protected readonly hookFailed = computed(() => this.commits.error()?.code === 'commit_hook_failed');
   /** Een voorstel kan als er iets gestaged is, en niet tijdens een rebase (de knop staat er alleen met een sleutel). */
   protected readonly canSuggest = computed(() => this.changes.staged().length > 0 && !this.blocked() && !this.commits.suggesting() && !this.commits.reviewing());
   protected readonly suggestErrorMessage = computed(() => {
@@ -198,6 +201,28 @@ export class CommitPanel {
 
     if (choice !== null) {
       await this.operations.fixup(choice.target, plan.head, choice.allowPushed);
+    }
+  }
+
+  /**
+   * Maakt de commit die een hook tegenhield toch, zonder de hooks (git commit --no-verify), na een bevestiging:
+   * wat de hook controleert (lint, tests, een berichtregel) is dan niet gedaan voor deze commit.
+   */
+  protected async commitAnyway(): Promise<void> {
+
+    const ok = await confirm(this.dialog, {
+      title: 'Commit without running the hooks?',
+      message:
+        'The pre-commit and commit-msg hooks stopped this commit. Committing anyway skips them, so the checks they do (linting, tests, ' +
+        'message rules) are not done for this commit. Your team may run them again on the server.',
+      confirm: 'Commit anyway',
+      danger: true,
+    });
+
+    if (ok && (await this.commits.commit(composeMessage(this.summary(), this.description()), this.amend(), true))) {
+      this.summary.set('');
+      this.description.set('');
+      this.amend.set(false);
     }
   }
 

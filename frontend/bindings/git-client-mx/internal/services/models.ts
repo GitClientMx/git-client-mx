@@ -3263,6 +3263,138 @@ export enum IdentityScope {
 };
 
 /**
+ * IgnoreReason is waarom een bestand genegeerd wordt, of dat het niet zo is.
+ */
+export class IgnoreReason {
+    /**
+     * Ignored is waar als een regel het bestand negeert.
+     */
+    "ignored": boolean;
+
+    /**
+     * Source is het bestand met de regel: ".gitignore", ".git/info/exclude" of het globale bestand; Line is de
+     * regel daarin. Leeg en 0 als het bestand niet genegeerd wordt.
+     */
+    "source": string;
+    "line": number;
+    "pattern": string;
+
+    /**
+     * Tracked: het bestand zit in de index. Git negeert een gevolgd bestand dan niet, ook al staat er een regel.
+     */
+    "tracked": boolean;
+
+    /** Creates a new IgnoreReason instance. */
+    constructor($$source: Partial<IgnoreReason> = {}) {
+        if (!("ignored" in $$source)) {
+            this["ignored"] = false;
+        }
+        if (!("source" in $$source)) {
+            this["source"] = "";
+        }
+        if (!("line" in $$source)) {
+            this["line"] = 0;
+        }
+        if (!("pattern" in $$source)) {
+            this["pattern"] = "";
+        }
+        if (!("tracked" in $$source)) {
+            this["tracked"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new IgnoreReason instance from a string or object.
+     */
+    static createFrom($$source: any = {}): IgnoreReason {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new IgnoreReason($$parsedSource as Partial<IgnoreReason>);
+    }
+}
+
+/**
+ * IgnoreResult is wat Ignore deed.
+ */
+export class IgnoreResult {
+    /**
+     * Pattern is de regel die in .gitignore staat of kwam.
+     */
+    "pattern": string;
+
+    /**
+     * Added is onwaar als de regel er al stond: dan is er niets veranderd.
+     */
+    "added": boolean;
+
+    /**
+     * Tracked zijn bestanden die door de nieuwe regel genegeerd zouden worden maar al gevolgd worden. Git blijft
+     * ze volgen; StopTracking haalt ze uit de index (ze blijven in de werkmap).
+     */
+    "tracked": string[];
+
+    /** Creates a new IgnoreResult instance. */
+    constructor($$source: Partial<IgnoreResult> = {}) {
+        if (!("pattern" in $$source)) {
+            this["pattern"] = "";
+        }
+        if (!("added" in $$source)) {
+            this["added"] = false;
+        }
+        if (!("tracked" in $$source)) {
+            this["tracked"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new IgnoreResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): IgnoreResult {
+        const $$createField2_0 = $$createType5;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("tracked" in $$parsedSource) {
+            $$parsedSource["tracked"] = $$createField2_0($$parsedSource["tracked"]);
+        }
+        return new IgnoreResult($$parsedSource as Partial<IgnoreResult>);
+    }
+}
+
+/**
+ * IgnoreScope zegt wat een regel in .gitignore negeert.
+ */
+export enum IgnoreScope {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De mogelijkheden.
+     *
+     * IgnoreFile negeert dit ene bestand, op deze plek: "/map/bestand.txt".
+     */
+    IgnoreFile = "file",
+
+    /**
+     * IgnoreExtension negeert elk bestand met deze extensie, overal: "*.log".
+     */
+    IgnoreExtension = "extension",
+
+    /**
+     * IgnoreName negeert elk bestand met deze naam, overal: "bestand.txt".
+     */
+    IgnoreName = "name",
+
+    /**
+     * IgnoreFolder negeert de map waar het bestand in staat, met alles erin: "/map/".
+     */
+    IgnoreFolder = "folder",
+};
+
+/**
  * ImagePair is een afbeelding voor en na een wijziging, als data-URL; leeg als die kant er niet
  * is. TooLarge: een van de twee is te groot om te tonen.
  */

@@ -113,6 +113,38 @@ in your working tree. **Undo** brings the branch back and stages the fix again.
 - A commit that is already on a remote is rewritten too, and you must force push afterwards. The dialog
   asks for a tick before it does that.
 
+### Ignore a file
+
+A build folder, a log file, a local settings file: things you never want in Changes. Right-click an unstaged
+file and choose **Ignore…**. The dialog offers four scopes, each with the line it will add:
+
+- **Only this file** (`/build/app.log`),
+- **Every file with this extension, anywhere** (`*.log`),
+- **Every file with this name, anywhere** (`app.log`),
+- **The whole folder this file is in** (`/build/`).
+
+The line goes to the bottom of `.gitignore` in the root of the repository, and the file disappears from Changes.
+**Undo** puts `.gitignore` back as it was. If the same line is already there, nothing changes.
+
+Git keeps tracking a file it already tracks, even when a rule now matches it. The app tells you which tracked files
+that concerns and offers **Stop tracking**: that runs `git rm --cached`, so the files stay in your working tree and the
+removal is staged. Commit it to finish. **Unstage** brings the tracking back.
+
+Wondering why a file does not show up in Changes? Open the command palette (`Ctrl+K`) and choose **Why is a file
+ignored…**. Enter the path and the app names the rule, the file it is in and its line number: `*.log` on line 2 of
+`.gitignore`, or a rule from `.git/info/exclude` or your global ignore file. If git tracks the file, it says that too.
+
+### When a hook stops the commit
+
+A repository can have hooks: scripts that run before a commit, such as a linter or a check on the message (`pre-commit`,
+`commit-msg`). When one fails, the commit does not happen, and the app now says so: **A hook stopped the commit**, with
+the output of the hook and the names of the hooks that can stop a commit in this repository. They are found in
+`core.hooksPath` if you set one (as husky and lefthook do), and otherwise in `.git/hooks`.
+
+Fix what the hook reports and commit again. If you really want the commit anyway, press **Commit anyway (skip hooks)…**.
+After a confirmation the app commits with `git commit --no-verify`: the `pre-commit` and `commit-msg` hooks do not run
+for that commit, so the checks they do are not done. Your team may run them again on the server.
+
 ### Stash from the Changes view
 
 **Stash** in the toolbar sets all your local changes aside so you can switch branches with a clean tree. It

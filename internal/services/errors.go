@@ -111,6 +111,9 @@ const (
 	CodeNoQueueFeedback = "no_queue_feedback"
 	// CodeNoCIFailure: de forge meldt voor de commit van de agent geen falende CI-job.
 	CodeNoCIFailure = "no_ci_failure"
+	// CodeCommitHookFailed: de commit mislukte en er is een hook die hem kan tegenhouden; Detail is de uitvoer
+	// van de hook, Remote de hooks die bestaan (pre-commit, commit-msg, …).
+	CodeCommitHookFailed = "commit_hook_failed"
 	// CodeParentNotMerged: de branch bouwt voort op een agent-branch die nog niet in de basis zit (Detail); merge die eerst.
 	CodeParentNotMerged = "parent_not_merged"
 	// CodeRewindHeadMoved: de worktree heeft sinds de snapshot een andere HEAD (een commit, reset of
