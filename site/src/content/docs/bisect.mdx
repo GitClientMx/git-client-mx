@@ -66,7 +66,12 @@ At the end, the app shows **the first bad commit**: the one where it started goi
 
 5. Repeat until the bar names the first bad commit, then press **Show commit** to open it in
    History.
-6. Press **Stop bisect** when you're done. This takes you back to where you were before.
+6. Press **Stop bisect** when you're done. This takes you back to where you were before. The app keeps the log
+   of the bisect you stopped (the commands `git bisect log` shows), so you can pick it up again later.
+
+**Copy log** in the bar puts that log on the clipboard, to keep it or share it. After you stop, right-click a commit in
+History and choose **Replay last bisect** to get the same marks back and carry on with the next commit to test. It is
+refused while another operation is running or when tracked files have uncommitted changes, like starting a bisect.
 
 ### Let the app do the testing
 
@@ -89,7 +94,8 @@ a bisect you start here shows up in the terminal too, and the other way around.
 - **Bisect never ends in a single commit.** If you skipped commits next to the culprit, git can only
   tell you which few are possible. The bar lists them as buttons so you can look at each.
 - **You answered wrongly at some step.** Stop the bisect and start again. A single wrong answer
-  sends the search the wrong way, and you won't notice until the result looks odd.
+  sends the search the wrong way, and you won't notice until the result looks odd. Replaying the last bisect
+  brings the wrong answer back too; copy the log, edit out the bad line and start over if you need to.
 - **You have uncommitted changes.** Bisect checks out other commits, so commit or stash first. The
   app takes a [snapshot](../lost-and-found/) of your uncommitted work before risky actions, but it is
   better not to depend on that.

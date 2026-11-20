@@ -1,3 +1,4 @@
+import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
@@ -36,6 +37,7 @@ export class BisectBar {
   private readonly operations = inject(OperationStore);
   private readonly navigation = inject(FileNavigation);
   private readonly dialog = inject(Dialog);
+  private readonly clipboard = inject(Clipboard);
 
   protected readonly phases = BisectPhase;
   protected readonly verdicts = BisectVerdict;
@@ -132,12 +134,22 @@ export class BisectBar {
       title: 'Stop bisect?',
       message: state?.phase === BisectPhase.BisectFound
         ? `Git goes back to ${back}. The first bad commit is ${state.firstBad.hash.slice(0, 7)}.`
-        : `Git goes back to ${back}. The marks of this bisect are not kept.`,
+        : `Git goes back to ${back}. The log of this bisect is kept, so you can replay it later.`,
       confirm: 'Stop bisect',
     });
 
     if (ok) {
       await this.store.stop();
+    }
+  }
+
+  /** Zet het logboek (`git bisect log`) op het klembord, om te bewaren of te delen. */
+  protected async copyLog(): Promise<void> {
+
+    const log = await this.store.log();
+
+    if (log !== null) {
+      this.clipboard.copy(log);
     }
   }
 

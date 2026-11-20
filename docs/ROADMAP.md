@@ -973,8 +973,16 @@ testing, good, bad, skipped en aan het eind first bad, met **Show commit**. Zie 
   alleen overgeslagen commits, eigen termen en paden, een bisect uit de terminal en de weigeringen;
   Vitest voor de menu-items, de labels en de balk.
 
+Logboek (20 nov. 2026): **Stop bisect** bewaart het logboek (`git bisect log`) in de git-map van de worktree
+(`git-client-mx-bisect.log`, `Runner.SaveBisectLog`); **Replay last bisect** in het menu van een commit in
+Historie speelt het opnieuw af (`BisectService.Replay`, `git bisect replay` op dat eigen bestand, nooit een
+pad van de aanroeper), met dezelfde weigeringen als Start. **Copy log** in de balk zet het logboek van de
+lopende bisect op het klembord (`BisectService.Log`). `BisectState.SavedLog` zegt of er iets te hervatten is.
+Go-test `TestBisectKeepsItsLogAfterStopAndReplaysIt`; Vitest voor de knop en het menu. `git bisect visualize`
+opent gitk en blijft weg: Historie toont de bisect al met `refs/bisect/*` en labels.
+
 Nog open: een bisect met `--no-checkout` uit de terminal kan de app tonen en markeren, maar niet
-automatisch testen; `git bisect visualize`/`replay` en de log bewaren na Stop zitten er niet in.
+automatisch testen.
 
 ### 37. Ondertekende commits
 

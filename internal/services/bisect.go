@@ -85,6 +85,8 @@ type BisectState struct {
 	NoCheckout bool `json:"noCheckout"`
 	// Run is de automatische bisect die loopt of het laatst liep; nil als er geen was.
 	Run *BisectRun `json:"run"`
+	// SavedLog: de app bewaarde het logboek van de laatste bisect die je stopte; Replay speelt het af.
+	SavedLog bool `json:"savedLog"`
 }
 
 // BisectRun is de automatische bisect: per stap het testcommando, en daarna good, bad of skip.
@@ -171,6 +173,7 @@ func (s *BisectService) State(ctx context.Context, root string) (BisectState, er
 	state := BisectState{Good: []string{}, Skipped: []string{}, Candidates: []BisectCommit{}, Run: s.snapshot(root)}
 	// Zonder testcommando kan de automatische bisect niet; de rest werkt.
 	state.TestCommand, _ = s.testCommand(ctx, root) //nolint:errcheck // Zie hierboven.
+	_, state.SavedLog = runner.SavedBisectLog(ctx, root)
 
 	b, ok, err := runner.Bisect(ctx, root)
 	if err != nil || !ok {
@@ -403,6 +406,10 @@ func (s *BisectService) Stop(ctx context.Context, root string) error {
 	if !ok {
 		return &Error{Code: CodeNoOperation}
 	}
+
+	// Het logboek blijft bewaard: na Stop is er anders niets meer van de oordelen, en Replay speelt ze
+	// opnieuw af. Lukt het bewaren niet, dan stopt de bisect toch.
+	_ = runner.SaveBisectLog(ctx, root) //nolint:errcheck // Een gunst, geen voorwaarde.
 
 	branch := git.BisectBranch(b.Start)
 	stay := branch != "" && !runner.BranchExists(ctx, root, branch)
@@ -683,6 +690,65 @@ func (s *BisectService) requireClean(ctx context.Context, root string) error {
 	}
 	if dirty {
 		return &Error{Code: CodeLocalChanges, Detail: "bisect checks out other commits: commit or stash your changes first"}
+	}
+
+	return nil
+}
+
+// Log geeft het logboek van de bisect (`git bisect log`), om te bewaren of te delen: de lopende
+// bisect, of anders het logboek dat Stop bewaarde. not_found als er geen van beide is.
+func (s *BisectService) Log(ctx context.Context, root string) (string, error) {
+	if err := s.workspace.require(root); err != nil {
+		return "", err
+	}
+
+	runner := s.workspace.git
+	if _, ok, err := runner.Bisect(ctx, root); err != nil {
+		return "", toError(err)
+	} else if ok {
+		log, err := runner.BisectLog(ctx, root)
+
+		return log, toError(err)
+	}
+	if log, ok := runner.SavedBisectLog(ctx, root); ok {
+		return log, nil
+	}
+
+	return "", &Error{Code: CodeNotFound, Detail: "no bisect log"}
+}
+
+// Replay speelt het logboek van de laatste gestopte bisect opnieuw af: dezelfde start en dezelfde
+// oordelen, zodat je verder gaat waar je stopte. Zoals Start weigert het met een bewerking onderweg
+// en met ongecommitte wijzigingen in gevolgde bestanden; not_found als er niets bewaard is.
+func (s *BisectService) Replay(ctx context.Context, root string) error {
+	if err := s.workspace.require(root); err != nil {
+		return err
+	}
+
+	release, err := s.workspace.acquire(root)
+	if err != nil {
+		return err
+	}
+	defer release()
+
+	if err := s.requireIdle(ctx, root); err != nil {
+		return err
+	}
+	runner := s.workspace.git
+	if _, ok := runner.SavedBisectLog(ctx, root); !ok {
+		return &Error{Code: CodeNotFound, Detail: "no saved bisect log"}
+	}
+	if err := s.requireClean(ctx, root); err != nil {
+		return err
+	}
+
+	if err := runner.BisectReplay(ctx, root); err != nil {
+		// Niets halverwege laten staan, zoals bij Start.
+		if op, opErr := s.workspace.operation(ctx, root); opErr == nil && op.Kind == git.OperationBisect {
+			_ = runner.BisectReset(ctx, root, false) //nolint:errcheck // De fout van het afspelen telt.
+		}
+
+		return toError(err)
 	}
 
 	return nil

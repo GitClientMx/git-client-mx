@@ -108,6 +108,28 @@ describe('Bisect in History', () => {
     await vi.waitFor(() => expect(backend.startBisect).toHaveBeenCalledWith(REPOSITORY.root, '', OLDEST));
   });
 
+  it('biedt Replay last bisect alleen aan als er een bewaard logboek is, en speelt het af', async () => {
+    let root = await render();
+
+    await openMenu(root, NEWEST);
+    expect(menuItem('Replay last bisect')).toBeUndefined();
+
+    TestBed.resetTestingModule();
+    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
+    backend = createFakeBackend();
+    backend.log.mockResolvedValue(page([entry(NEWEST, { subject: 'commit 9' })]));
+    backend.bisectState.mockResolvedValue(bisectState({ phase: BisectPhase.BisectNone, savedLog: true }));
+    TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
+
+    root = await render();
+    await vi.waitFor(() => expect(backend.bisectState).toHaveBeenCalled());
+    await openMenu(root, NEWEST);
+    await vi.waitFor(() => expect(menuItem('Replay last bisect')).toBeDefined());
+    menuItem('Replay last bisect')?.click();
+
+    await vi.waitFor(() => expect(backend.replayBisect).toHaveBeenCalledWith(REPOSITORY.root));
+  });
+
   it('start niets als de dialoog geannuleerd wordt', async () => {
     const root = await render();
 

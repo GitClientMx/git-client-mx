@@ -30,12 +30,29 @@ export function CancelRun(root: string): $CancellablePromise<void> {
 }
 
 /**
+ * Log geeft het logboek van de bisect (`git bisect log`), om te bewaren of te delen: de lopende
+ * bisect, of anders het logboek dat Stop bewaarde. not_found als er geen van beide is.
+ */
+export function Log(root: string): $CancellablePromise<string> {
+    return $Call.ByID(1059948295, root);
+}
+
+/**
  * Mark geeft commit een oordeel: good, bad of skip. Meestal is dat de commit die getest wordt
  * (BisectState.Current), maar elke commit kan. Daarna zet git de volgende klaar, of is de eerste
  * foute gevonden. Net als Start weigert Mark met ongecommitte wijzigingen in gevolgde bestanden.
  */
 export function Mark(root: string, verdict: $models.BisectVerdict, commit: string): $CancellablePromise<void> {
     return $Call.ByID(1590543538, root, verdict, commit);
+}
+
+/**
+ * Replay speelt het logboek van de laatste gestopte bisect opnieuw af: dezelfde start en dezelfde
+ * oordelen, zodat je verder gaat waar je stopte. Zoals Start weigert het met een bewerking onderweg
+ * en met ongecommitte wijzigingen in gevolgde bestanden; not_found als er niets bewaard is.
+ */
+export function Replay(root: string): $CancellablePromise<void> {
+    return $Call.ByID(4217614832, root);
 }
 
 /**

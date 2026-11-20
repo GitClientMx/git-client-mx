@@ -848,6 +848,8 @@ export function createFakeBackend(): FakeBackend {
     runBisect: vi.fn<Backend['runBisect']>().mockResolvedValue(undefined),
     cancelBisectRun: vi.fn<Backend['cancelBisectRun']>().mockResolvedValue(undefined),
     stopBisect: vi.fn<Backend['stopBisect']>().mockResolvedValue(undefined),
+    bisectLog: vi.fn<Backend['bisectLog']>().mockResolvedValue('git bisect start'),
+    replayBisect: vi.fn<Backend['replayBisect']>().mockResolvedValue(undefined),
     onBisectRun: vi.fn<Backend['onBisectRun']>((handler) => {
       bisectListeners.add(handler);
 

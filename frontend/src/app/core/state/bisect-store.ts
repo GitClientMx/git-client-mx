@@ -35,6 +35,7 @@ export class BisectStore {
   private readonly changes = inject(ChangesStore);
 
   private readonly loaded = signal<BisectState | null>(null);
+  private readonly savedLog = signal(false);
   private readonly action = new ActionState();
   private readonly request = new Latest();
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
@@ -55,6 +56,9 @@ export class BisectStore {
   readonly goodLabel = computed(() => capitalize(this.state()?.termGood || 'good'));
   /** Het woord voor fout, met een hoofdletter: Bad, of een eigen term. */
   readonly badLabel = computed(() => capitalize(this.state()?.termBad || 'bad'));
+
+  /** Of er een gestopte bisect is waarvan het logboek bewaard bleef, en `replay` hem dus kan hervatten. */
+  readonly canReplay = computed(() => !this.active() && this.savedLog());
 
   /** Per commit-hash wat hij in de bisect is, voor de markeringen in Historie. */
   readonly marks = computed<Partial<Record<string, BisectMark>>>(() => {
@@ -101,6 +105,7 @@ export class BisectStore {
         } else {
           this.request.invalidate();
           this.loaded.set(null);
+          void this.refreshSaved();
         }
       });
     });
@@ -194,10 +199,56 @@ export class BisectStore {
     return this.act((root) => this.backend.stopBisect(root));
   }
 
+  /** Speelt het bewaarde logboek van de laatste gestopte bisect opnieuw af. */
+  replay(): Promise<boolean> {
+
+    return this.act((root) => this.backend.replayBisect(root));
+  }
+
+  /** Het logboek van de bisect (`git bisect log`); `null` als het niet te lezen was. */
+  async log(): Promise<string | null> {
+
+    const root = this.root();
+
+    if (root === null) {
+      return null;
+    }
+
+    try {
+      return await this.backend.bisectLog(root);
+    } catch {
+      return null;
+    }
+  }
+
   /** Verbergt de fout van de laatste actie. */
   dismissError(): void {
 
     this.action.clear();
+  }
+
+  /** Of de app een logboek van een gestopte bisect bewaarde; staat er niets, dan is er niets te hervatten. */
+  private async refreshSaved(): Promise<void> {
+
+    const root = this.root();
+
+    if (root === null) {
+      this.savedLog.set(false);
+
+      return;
+    }
+
+    const isCurrent = this.request.next();
+
+    try {
+      const state = await this.backend.bisectState(root);
+
+      if (isCurrent()) {
+        this.savedLog.set(state.savedLog);
+      }
+    } catch {
+      // Zonder antwoord blijft staan wat er was.
+    }
   }
 
   private async act(task: (root: string) => Promise<void>): Promise<boolean> {

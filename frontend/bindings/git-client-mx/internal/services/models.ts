@@ -461,6 +461,11 @@ export class BisectState {
      */
     "run": BisectRun | null;
 
+    /**
+     * SavedLog: de app bewaarde het logboek van de laatste bisect die je stopte; Replay speelt het af.
+     */
+    "savedLog": boolean;
+
     /** Creates a new BisectState instance. */
     constructor($$source: Partial<BisectState> = {}) {
         if (!("phase" in $$source)) {
@@ -507,6 +512,9 @@ export class BisectState {
         }
         if (!("run" in $$source)) {
             this["run"] = null;
+        }
+        if (!("savedLog" in $$source)) {
+            this["savedLog"] = false;
         }
 
         Object.assign(this, $$source);

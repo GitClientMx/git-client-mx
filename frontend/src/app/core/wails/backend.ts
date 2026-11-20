@@ -953,6 +953,18 @@ export class Backend {
     return call(() => BisectService.CancelRun(root));
   }
 
+  /** Het logboek van de bisect (`git bisect log`): de lopende, of anders het bewaarde van de laatste die je stopte. */
+  bisectLog(root: string): Promise<string> {
+
+    return call(() => BisectService.Log(root));
+  }
+
+  /** Speelt het bewaarde logboek van de laatste gestopte bisect opnieuw af. */
+  replayBisect(root: string): Promise<void> {
+
+    return call(() => BisectService.Replay(root));
+  }
+
   /** Stopt de bisect en gaat terug naar waar hij begon. */
   stopBisect(root: string): Promise<void> {
 

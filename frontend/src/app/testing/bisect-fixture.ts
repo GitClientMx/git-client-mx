@@ -19,6 +19,7 @@ export function noBisect(): BisectState {
     testCommand: '',
     noCheckout: false,
     run: null,
+    savedLog: false,
   };
 }
 

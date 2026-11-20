@@ -52,6 +52,10 @@
     @if (firstBad(); as hash) {
       <button type="button" class="button button--small button--primary" title="Open this commit in History" (click)="show(hash)">Show commit</button>
     }
+    <button type="button" class="button button--small" title="Copy the commands that replay this bisect (git bisect log)" (click)="copyLog()">
+      <app-icon name="copy" [size]="14" />
+      Copy log
+    </button>
     <button type="button" class="button button--small" [disabled]="store.busy()" (click)="stop()">Stop bisect</button>
   </div>
 

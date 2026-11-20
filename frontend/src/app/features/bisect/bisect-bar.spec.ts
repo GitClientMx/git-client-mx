@@ -1,3 +1,4 @@
+import { Clipboard } from '@angular/cdk/clipboard';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
@@ -200,6 +201,18 @@ describe('BisectBar', () => {
     await vi.waitFor(() => expect(text(root, '.bisect__title')).toBe('Bisect: mark a good commit'));
     expect(text(root, '.bisect__detail')).toContain('right-click a commit without the problem and choose Mark as good');
     expect(button(root, 'Run test command')).toBeUndefined();
+  });
+
+  it('zet het logboek van de bisect op het klembord', async () => {
+    const copy = vi.spyOn(TestBed.inject(Clipboard), 'copy').mockReturnValue(true);
+    const root = await render();
+
+    backend.bisectLog.mockResolvedValue('git bisect start\n# good: [abc] commit 1\n');
+    await vi.waitFor(() => expect(button(root, 'Copy log')).toBeDefined());
+    button(root, 'Copy log')?.click();
+
+    await vi.waitFor(() => expect(copy).toHaveBeenCalledWith('git bisect start\n# good: [abc] commit 1\n'));
+    expect(backend.bisectLog).toHaveBeenCalledWith(REPOSITORY.root);
   });
 
   it('vraagt voor het stoppen, en gaat dan terug naar waar de bisect begon', async () => {

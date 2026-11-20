@@ -226,6 +226,13 @@
           <app-icon name="check" [size]="14" />
           <span>Mark as good (start bisect)…</span>
         </button>
+        @if (bisect.canReplay()) {
+          <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy()" (cdkMenuItemTriggered)="bisect.replay()">
+            <app-icon name="refresh" [size]="14" />
+            <span>Replay last bisect</span>
+            <span class="menu__hint">Continue the bisect you stopped</span>
+          </button>
+        }
       }
       <div class="menu__separator" role="separator"></div>
       <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyHash(c)">

@@ -461,3 +461,60 @@ func TestBisectStopKeepsBlockingChanges(t *testing.T) {
 	}
 	e.assertContent("n.txt", "mine\n")
 }
+
+func TestBisectKeepsItsLogAfterStopAndReplaysIt(t *testing.T) {
+	t.Parallel()
+
+	e := newBisectEnv(t, 12, 9, nil, nil)
+	ctx := context.Background()
+	e.git("tag", "v1", e.hashes[2])
+
+	// Zonder bisect en zonder bewaard logboek is er niets.
+	if _, err := e.bisect.Log(ctx, e.root); errorCode(err) != CodeNotFound {
+		t.Errorf("Log zonder bisect = %v; want %s", err, CodeNotFound)
+	}
+	if err := e.bisect.Replay(ctx, e.root); errorCode(err) != CodeNotFound {
+		t.Errorf("Replay zonder logboek = %v; want %s", err, CodeNotFound)
+	}
+	if e.state().SavedLog {
+		t.Error("SavedLog zonder gestopte bisect")
+	}
+
+	if err := e.bisect.Start(ctx, e.root, "main", "v1"); err != nil {
+		t.Fatal(err)
+	}
+	first := e.state()
+	if err := e.bisect.Mark(ctx, e.root, BisectGood, first.Current.Hash); err != nil {
+		t.Fatal(err)
+	}
+	before := e.state()
+
+	log, err := e.bisect.Log(ctx, e.root)
+	if err != nil || !strings.Contains(log, "git bisect start") || !strings.Contains(log, "git bisect good") {
+		t.Fatalf("Log = %q, %v", log, err)
+	}
+
+	// Replay midden in een bisect mag niet.
+	if err := e.bisect.Replay(ctx, e.root); errorCode(err) != CodeOperationInProgress {
+		t.Errorf("Replay tijdens een bisect = %v; want %s", err, CodeOperationInProgress)
+	}
+
+	if err := e.bisect.Stop(ctx, e.root); err != nil {
+		t.Fatal(err)
+	}
+	if state := e.state(); state.Phase != BisectNone || !state.SavedLog {
+		t.Fatalf("na Stop: %+v", state)
+	}
+	if saved, err := e.bisect.Log(ctx, e.root); err != nil || saved != log {
+		t.Errorf("bewaard logboek = %q, %v; want %q", saved, err, log)
+	}
+
+	// Replay zet de bisect terug zoals hij was: dezelfde oordelen en dezelfde commit om te testen.
+	if err := e.bisect.Replay(ctx, e.root); err != nil {
+		t.Fatal(err)
+	}
+	after := e.state()
+	if after.Phase != before.Phase || after.Current.Hash != before.Current.Hash || after.Bad != before.Bad || !slices.Equal(after.Good, before.Good) {
+		t.Errorf("na Replay: %+v; want %+v", after, before)
+	}
+}
