@@ -33,7 +33,7 @@ export function ApplySigning(root: string, req: $models.SigningRequest): $Cancel
  */
 export function GPGKeys(format: string): $CancellablePromise<$models.GPGKey[]> {
     return $Call.ByID(1451155754, format).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType2($result);
     });
 }
 
@@ -42,7 +42,7 @@ export function GPGKeys(format: string): $CancellablePromise<$models.GPGKey[]> {
  */
 export function PlanSigning(root: string, req: $models.SigningRequest): $CancellablePromise<$models.SigningPlan> {
     return $Call.ByID(2179307880, root, req).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType3($result);
     });
 }
 
@@ -55,7 +55,7 @@ export function PlanSigning(root: string, req: $models.SigningRequest): $Cancell
  */
 export function Signatures(root: string, hashes: string[]): $CancellablePromise<{ [_ in string]?: $models.Signature }> {
     return $Call.ByID(90171049, root, hashes).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType5($result);
     });
 }
 
@@ -77,14 +77,14 @@ export function Signing(root: string): $CancellablePromise<$models.SigningInfo> 
  */
 export function TagSignatures(root: string, names: string[]): $CancellablePromise<{ [_ in string]?: $models.Signature }> {
     return $Call.ByID(1384886833, root, names).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType5($result);
     });
 }
 
 // Private type creation functions
 const $$createType0 = $models.SigningInfo.createFrom;
-const $$createType1 = $models.SigningPlan.createFrom;
-const $$createType2 = $models.Signature.createFrom;
-const $$createType3 = $Create.Map($Create.Any, $$createType2);
-const $$createType4 = $models.GPGKey.createFrom;
-const $$createType5 = $Create.Array($$createType4);
+const $$createType1 = $models.GPGKey.createFrom;
+const $$createType2 = $Create.Array($$createType1);
+const $$createType3 = $models.SigningPlan.createFrom;
+const $$createType4 = $models.Signature.createFrom;
+const $$createType5 = $Create.Map($Create.Any, $$createType4);

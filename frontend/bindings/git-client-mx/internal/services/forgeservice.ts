@@ -21,33 +21,24 @@ import * as forge$0 from "../forge/models.js";
 import * as $models from "./models.js";
 
 /**
- * CIStatuses geeft de CI-status van commits, als volledige hashes. Alleen commits met een status
- * staan in het antwoord; een commit die nog op geen remote staat, heeft er geen. Fouten van de
- * forge geven geen fout, maar geen status.
- */
-export function CIStatuses(root: string, hashes: string[]): $CancellablePromise<{ [_ in string]?: forge$0.CIState }> {
-    return $Call.ByID(1828571448, root, hashes).then(($result: any) => {
-        return $$createType0($result);
-    });
-}
-
-/**
- * CommitURL geeft de pagina op de forge waar de CI van commit hash te zien is, voor een klik op de
- * status. Leeg als de remote geen forge heeft die de app kent. De commit moet gepubliceerd zijn:
- * anders kent de forge hem niet.
- */
-export function CommitURL(root: string, hash: string): $CancellablePromise<string> {
-    return $Call.ByID(1048191700, root, hash);
-}
-
-/**
  * AddSigningKey zet de publieke sleutel keyName (de naam van een sleutel in ~/.ssh, zoals
  * "id_ed25519") als signing key bij de forge achter de remote van root. Zonder token is de fout
  * CodeForgeNoToken. Kent de forge de sleutel al, dan is dat geen fout: Existing is waar.
  */
 export function AddSigningKey(root: string, keyName: string): $CancellablePromise<$models.SigningKeyResult> {
     return $Call.ByID(1145755987, root, keyName).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType0($result);
+    });
+}
+
+/**
+ * CIStatuses geeft de CI-status van commits, als volledige hashes. Alleen commits met een status
+ * staan in het antwoord; een commit die nog op geen remote staat, heeft er geen. Fouten van de
+ * forge geven geen fout, maar geen status.
+ */
+export function CIStatuses(root: string, hashes: string[]): $CancellablePromise<{ [_ in string]?: forge$0.CIState }> {
+    return $Call.ByID(1828571448, root, hashes).then(($result: any) => {
+        return $$createType1($result);
     });
 }
 
@@ -60,13 +51,22 @@ export function ChooseForge(host: string, kind: string): $CancellablePromise<voi
 }
 
 /**
+ * CommitURL geeft de pagina op de forge waar de CI van commit hash te zien is, voor een klik op de
+ * status. Leeg als de remote geen forge heeft die de app kent. De commit moet gepubliceerd zijn:
+ * anders kent de forge hem niet.
+ */
+export function CommitURL(root: string, hash: string): $CancellablePromise<string> {
+    return $Call.ByID(1048191700, root, hash);
+}
+
+/**
  * CreatePullRequest pusht de branch naar de remote en maakt daar een pull of merge request van, naar
  * de basis. Een branch die op de remote al verder staat, geeft push_rejected: de app forceert niet.
  * Zonder token is de fout CodeForgeNoToken, nog voor er iets gepusht wordt.
  */
 export function CreatePullRequest(root: string, input: $models.PullRequestInput): $CancellablePromise<$models.PullRequestResult> {
     return $Call.ByID(1396419822, root, input).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -86,7 +86,7 @@ export function ForgeAccounts(root: string): $CancellablePromise<$models.ForgeAc
  */
 export function PullRequestSupport(root: string): $CancellablePromise<$models.PullRequestSupport> {
     return $Call.ByID(306517841, root).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType5($result);
     });
 }
 
@@ -99,7 +99,7 @@ export function PullRequestSupport(root: string): $CancellablePromise<$models.Pu
  */
 export function ReleasePage(root: string, tag: string): $CancellablePromise<$models.ReleasePageInfo> {
     return $Call.ByID(2052835748, root, tag).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType6($result);
     });
 }
 
@@ -129,18 +129,18 @@ export function SetForgeToken(host: string, token: string): $CancellablePromise<
  */
 export function SigningKeySupport(root: string): $CancellablePromise<$models.SigningKeySupport> {
     return $Call.ByID(3816798467, root).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType9($result);
     });
 }
 
 // Private type creation functions
-const $$createType0 = $Create.Map($Create.Any, $Create.Any);
-const $$createType1 = $models.PullRequestResult.createFrom;
-const $$createType2 = $models.PullRequestSupport.createFrom;
+const $$createType0 = $models.SigningKeyResult.createFrom;
+const $$createType1 = $Create.Map($Create.Any, $Create.Any);
+const $$createType2 = $models.PullRequestResult.createFrom;
 const $$createType3 = $models.ForgeAccount.createFrom;
 const $$createType4 = $Create.Array($$createType3);
-const $$createType5 = $models.SigningKeyResult.createFrom;
-const $$createType6 = $models.SigningKeySupport.createFrom;
+const $$createType5 = $models.PullRequestSupport.createFrom;
+const $$createType6 = $models.ReleasePageInfo.createFrom;
 const $$createType7 = $models.ForgeRepository.createFrom;
 const $$createType8 = $Create.Array($$createType7);
-const $$createType9 = $models.ReleasePageInfo.createFrom;
+const $$createType9 = $models.SigningKeySupport.createFrom;

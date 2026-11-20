@@ -15,8 +15,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
- * List geeft de submodules van root op het eerste niveau, op pad: met de vastgelegde en de echte
- * commit en de toestand. Zonder .gitmodules is de lijst leeg (en draait git niet).
+ * List geeft de submodules van root, en wat daaronder staat, op pad: met de vastgelegde en de echte
+ * commit en de toestand. Een geneste submodule staat na zijn bovenliggende, met zijn pad vanaf root
+ * en Parent en Depth. Zonder .gitmodules is de lijst leeg (en draait git niet).
  */
 export function List(root: string): $CancellablePromise<$models.Submodule[]> {
     return $Call.ByID(1822286447, root).then(($result: any) => {
@@ -38,11 +39,11 @@ export function Range(root: string, path: string, oldCommit: string, newCommit: 
 }
 
 /**
- * Sync zet het adres van de submodules op paths (allemaal als paths leeg is) uit .gitmodules in de
- * config en in de remote van de submodule (`git submodule sync`), voor als iemand het adres in
- * .gitmodules wijzigde. Het gaat niet over het netwerk en haalt niets op: daarna werkt Update met
- * het nieuwe adres. Dat adres gaat door dezelfde controle als bij Update: met ext:: of een ander
- * gevaarlijk protocol is de fout unsafe_url en draait git niet.
+ * Sync zet het adres van de submodules op paths (allemaal als paths leeg is, ook de geneste) uit
+ * .gitmodules in de config en in de remote van de submodule (`git submodule sync`), voor als iemand
+ * het adres in .gitmodules wijzigde. Het gaat niet over het netwerk en haalt niets op: daarna werkt
+ * Update met het nieuwe adres. Dat adres gaat door dezelfde controle als bij Update: met ext:: of
+ * een ander gevaarlijk protocol is de fout unsafe_url en draait git niet.
  */
 export function Sync(root: string, paths: string[]): $CancellablePromise<void> {
     return $Call.ByID(3884327744, root, paths);
@@ -50,7 +51,10 @@ export function Sync(root: string, paths: string[]): $CancellablePromise<void> {
 
 /**
  * Update haalt de submodules op paths op (allemaal als paths leeg is), initialiseert ze zo nodig
- * en zet ze op de vastgelegde commit (`git submodule update --init`). Een submodule met eigen
+ * en zet ze op de vastgelegde commit (`git submodule update --init`). Een pad mag ook een geneste
+ * submodule zijn ("libs/a/inner"): die komt in de lijst als zijn bovenliggende uitgecheckt is, en
+ * wordt bijgewerkt vanuit de bovenliggende. Zonder paden gaat de app niveau voor niveau: eerst het
+ * eerste niveau, en wat er dan in staat, tot MaxSubmoduleDepth. Een submodule met eigen
  * wijzigingen die in de weg zitten, laat git staan (local_changes). De voortgang komt als
  * SyncProgress met operatie submodules; annuleren (via de context) stopt git, en aanmelden gaat
  * zoals bij fetch.
