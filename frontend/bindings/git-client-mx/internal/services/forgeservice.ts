@@ -41,6 +41,14 @@ export function CommitURL(root: string, hash: string): $CancellablePromise<strin
 }
 
 /**
+ * ChooseForge zet de forge van host: "github", "gitlab" of "forgejo" (ook Gitea), of leeg om de app
+ * hem weer zelf te laten herkennen. Voor een host die de app zelf kent (github.com) kan het niet.
+ */
+export function ChooseForge(host: string, kind: string): $CancellablePromise<void> {
+    return $Call.ByID(1314734214, host, kind);
+}
+
+/**
  * CreatePullRequest pusht de branch naar de remote en maakt daar een pull of merge request van, naar
  * de basis. Een branch die op de remote al verder staat, geeft push_rejected: de app forceert niet.
  * Zonder token is de fout CodeForgeNoToken, nog voor er iets gepusht wordt.
@@ -48,6 +56,16 @@ export function CommitURL(root: string, hash: string): $CancellablePromise<strin
 export function CreatePullRequest(root: string, input: $models.PullRequestInput): $CancellablePromise<$models.PullRequestResult> {
     return $Call.ByID(1396419822, root, input).then(($result: any) => {
         return $$createType1($result);
+    });
+}
+
+/**
+ * ForgeAccounts geeft de hosts die Instellingen toont: die van de remote van root (als er een
+ * repository open is), die waarvoor de app een forge onthield en die met een token.
+ */
+export function ForgeAccounts(root: string): $CancellablePromise<$models.ForgeAccount[]> {
+    return $Call.ByID(4119526089, root).then(($result: any) => {
+        return $$createType4($result);
     });
 }
 
@@ -61,7 +79,17 @@ export function PullRequestSupport(root: string): $CancellablePromise<$models.Pu
     });
 }
 
+/**
+ * SetForgeToken bewaart het token voor host, of haalt het weg als token leeg is. Het token wordt
+ * nooit teruggegeven. Zonder versleutelde kluis (buiten Windows) weigert het.
+ */
+export function SetForgeToken(host: string, token: string): $CancellablePromise<void> {
+    return $Call.ByID(3488428910, host, token);
+}
+
 // Private type creation functions
 const $$createType0 = $Create.Map($Create.Any, $Create.Any);
 const $$createType1 = $models.PullRequestResult.createFrom;
 const $$createType2 = $models.PullRequestSupport.createFrom;
+const $$createType3 = $models.ForgeAccount.createFrom;
+const $$createType4 = $Create.Array($$createType3);

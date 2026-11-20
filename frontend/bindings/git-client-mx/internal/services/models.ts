@@ -2126,6 +2126,66 @@ export class FileStatus {
 }
 
 /**
+ * ForgeAccount is een forge-host zoals Instellingen hem toont.
+ */
+export class ForgeAccount {
+    /**
+     * Host is de naam van de webserver, met poort als die niet de standaard is.
+     */
+    "host": string;
+
+    /**
+     * Kind is welke forge de app er voor gebruikt: "github", "gitlab", "forgejo", "none" (de server
+     * is er geen die de app kent) of leeg (nog niet herkend).
+     */
+    "kind": string;
+
+    /**
+     * Fixed: de app kent de host zelf (github.com), dus kiezen heeft geen zin.
+     */
+    "fixed": boolean;
+
+    /**
+     * HasToken: er staat een token voor deze host in de kluis.
+     */
+    "hasToken": boolean;
+
+    /**
+     * InRepository: dit is de host van de remote van de geopende repository.
+     */
+    "inRepository": boolean;
+
+    /** Creates a new ForgeAccount instance. */
+    constructor($$source: Partial<ForgeAccount> = {}) {
+        if (!("host" in $$source)) {
+            this["host"] = "";
+        }
+        if (!("kind" in $$source)) {
+            this["kind"] = "";
+        }
+        if (!("fixed" in $$source)) {
+            this["fixed"] = false;
+        }
+        if (!("hasToken" in $$source)) {
+            this["hasToken"] = false;
+        }
+        if (!("inRepository" in $$source)) {
+            this["inRepository"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ForgeAccount instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ForgeAccount {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ForgeAccount($$parsedSource as Partial<ForgeAccount>);
+    }
+}
+
+/**
  * GPGKey is een geheime sleutel waarmee git kan ondertekenen: OpenPGP (gpg) of X.509 (gpgsm).
  */
 export class GPGKey {

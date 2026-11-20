@@ -2,9 +2,11 @@ package services
 
 import (
 	"context"
+	"encoding/json"
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -280,5 +282,145 @@ func TestCommitURLPointsAtTheForge(t *testing.T) {
 	nothing := NewForgeService(plain.workspace, ForgeOptions{HTTP: &http.Client{Transport: noNetwork{t}}})
 	if got, err := nothing.CommitURL(ctx, plain.root, hashes[0]); err != nil || got != "" {
 		t.Errorf("zonder forge = %q, %v", got, err)
+	}
+}
+
+// memoryVault is een TokenVault in het geheugen.
+type memoryVault struct {
+	mu     sync.Mutex
+	values map[string]string
+}
+
+func (v *memoryVault) Get(name string) string {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+
+	return v.values[name]
+}
+
+func (v *memoryVault) Set(name, value string) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+
+	if v.values == nil {
+		v.values = map[string]string{}
+	}
+	if value == "" {
+		delete(v.values, name)
+	} else {
+		v.values[name] = value
+	}
+
+	return nil
+}
+
+func (v *memoryVault) Names() []string {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+
+	return slices.Sorted(maps.Keys(v.values))
+}
+
+func TestForgeTokenFromTheVault(t *testing.T) {
+	t.Parallel()
+
+	f := newRequestForge(t)
+	e, _ := requestRepo(t, f)
+	// Git heeft geen token voor deze server; de kluis wel, zodra de gebruiker er een zet.
+	host := strings.TrimPrefix(f.server.URL, "https://")
+	vault := &memoryVault{}
+	service := NewForgeService(e.workspace, ForgeOptions{
+		Memory: &forgeMemory{},
+		HTTP:   f.server.Client(),
+		Vault:  vault,
+	})
+	ctx := context.Background()
+
+	if support, err := service.PullRequestSupport(ctx, e.root); err != nil || support.HasToken {
+		t.Fatalf("zonder token: %+v, %v", support, err)
+	}
+
+	if err := service.SetForgeToken(host, "  geheim  "); err != nil {
+		t.Fatal(err)
+	}
+	if got := vault.Get(host); got != "geheim" {
+		t.Errorf("bewaard token = %q", got)
+	}
+	// Het kluis-token is meteen van kracht, ook na wat de app al onthield.
+	if support, err := service.PullRequestSupport(ctx, e.root); err != nil || !support.HasToken || !support.Supported {
+		t.Fatalf("met token: %+v, %v", support, err)
+	}
+
+	accounts, err := service.ForgeAccounts(ctx, e.root)
+	if err != nil || len(accounts) != 1 || accounts[0].Host != host || !accounts[0].HasToken || !accounts[0].InRepository || accounts[0].Kind != "forgejo" {
+		t.Fatalf("ForgeAccounts = %+v, %v", accounts, err)
+	}
+	if data, _ := json.Marshal(accounts); strings.Contains(string(data), "geheim") { //nolint:errcheck // Een test.
+		t.Errorf("het token zit in wat de frontend krijgt: %s", data)
+	}
+
+	if err := service.SetForgeToken(host, ""); err != nil {
+		t.Fatal(err)
+	}
+	if support, _ := service.PullRequestSupport(ctx, e.root); support.HasToken { //nolint:errcheck // Een test.
+		t.Error("het token is weg, maar de app heeft het nog")
+	}
+}
+
+func TestForgeTokenIsLookedUpByTheHostOfASSHRemote(t *testing.T) {
+	t.Parallel()
+
+	vault := &memoryVault{}
+	service := NewForgeService(nil, ForgeOptions{Vault: vault})
+	if err := service.SetForgeToken("git.example.org", "geheim"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Een SSH-remote heeft geen token bij git, maar zijn webserver heeft er een in de kluis.
+	for _, url := range []string{"git@git.example.org:team/app.git", "ssh://git@git.example.org:2222/team/app.git", "https://git.example.org/team/app"} {
+		remote, ok := forge.ParseRemote(url)
+		if !ok || service.storedToken(remote) != "geheim" {
+			t.Errorf("%s: token %q, ok %v", url, service.storedToken(remote), ok)
+		}
+	}
+	if remote, _ := forge.ParseRemote("git@other.example.org:team/app.git"); service.storedToken(remote) != "" { //nolint:errcheck // Een test.
+		t.Error("het token van een andere host")
+	}
+}
+
+func TestChooseForgeAndTokenInput(t *testing.T) {
+	t.Parallel()
+
+	memory := &forgeMemory{}
+	vault := &memoryVault{}
+	service := NewForgeService(nil, ForgeOptions{Memory: memory, Vault: vault})
+
+	if err := service.ChooseForge("Git.Example.org", "gitlab"); err != nil || memory.kinds["git.example.org"] != "gitlab" {
+		t.Fatalf("ChooseForge: %v, %v", err, memory.kinds)
+	}
+	if err := service.ChooseForge("git.example.org", ""); err != nil || memory.kinds["git.example.org"] != "" {
+		t.Errorf("weer automatisch: %v, %v", err, memory.kinds)
+	}
+
+	for name, err := range map[string]error{
+		"onbekende forge":   service.ChooseForge("git.example.org", "bitbucket"),
+		"bekende host":      service.ChooseForge("github.com", "gitlab"),
+		"met schema":        service.ChooseForge("https://git.example.org", "gitlab"),
+		"met pad":           service.ChooseForge("git.example.org/team", "gitlab"),
+		"token met spatie":  service.SetForgeToken("git.example.org", "a b"),
+		"token met regel":   service.SetForgeToken("git.example.org", "a\nb"),
+		"token te lang":     service.SetForgeToken("git.example.org", strings.Repeat("a", maxForgeToken+1)),
+		"token zonder host": service.SetForgeToken("", "abc"),
+	} {
+		assertCode(t, err, CodeInvalidArgument)
+		_ = name
+	}
+	if len(vault.Names()) != 0 {
+		t.Errorf("er staat toch iets in de kluis: %v", vault.Names())
+	}
+
+	// Een poort hoort bij de host.
+	if err := service.SetForgeToken("git.example.org:8443", "abc"); err != nil || vault.Get("git.example.org:8443") != "abc" {
+		t.Errorf("host met poort: %v, %v", err, vault.Names())
 	}
 }

@@ -58,8 +58,9 @@ Two, and both are optional:
 | --- | --- | --- |
 | Your Anthropic API key, if you connect Claude | `assistant-secrets.dat` | Encrypted with Windows DPAPI |
 | The token of the MCP endpoint, if you turn that on | `mcp-secrets.dat` | Encrypted with Windows DPAPI |
+| Forge tokens you add under **Forge tokens**, one per host | `forge-tokens.dat` | Encrypted with Windows DPAPI |
 
-Both files sit next to the app's `settings.json`, in the `git-client-mx` folder inside your Windows user configuration folder (`%APPDATA%`).
+These files sit next to the app's `settings.json`, in the `git-client-mx` folder inside your Windows user configuration folder (`%APPDATA%`).
 
 DPAPI is the encryption Windows gives to every program. The data is locked to your Windows user account: another account on the same PC, or the file copied to another computer, cannot read it. The app also mixes in a value of its own, so a different program running as you cannot decrypt the file just by finding it. Nothing is ever written to disk in plain text: on a system without DPAPI the app refuses to store a secret at all.
 
@@ -99,7 +100,7 @@ Bitbucket and Azure DevOps are recognised but not supported: no requests are mad
 
 The host is always the one in your repository's remote URL. For a host the app does not already know (anything other than github.com, gitlab.com and codeberg.org), it first asks that server three short questions to find out which forge it is: `/api/v1/version`, `/api/v4/version` and `/api/v3/meta`. These carry no login. The answer is remembered per host. If the server does not answer, the app tries again after ten minutes.
 
-**Is a token involved?** Yes, if you have one. For an HTTPS remote the app asks git's credential helper for the login it already has for that remote, without prompting you, and sends that password or token as a `Bearer` token to the forge's API, over HTTPS only. It is the same login git uses for fetch and push. The app never asks for a new login for this, and never tells the helper that a login was wrong. If the forge rejects the token, the app tries once more without it, so a public repository still works. For an SSH remote there is no token, and only public information is available.
+**Is a token involved?** Yes, if you have one. For an HTTPS remote the app asks git's credential helper for the login it already has for that remote, without prompting you, and sends that password or token as a `Bearer` token to the forge's API, over HTTPS only. It is the same login git uses for fetch and push. The app never asks for a new login for this, and never tells the helper that a login was wrong. If the forge rejects the token, the app tries once more without it, so a public repository still works. For an SSH remote git has no token, so only public information is available, unless you add a token for that host under **Settings → Credentials → Forge tokens**. A token you add there goes before the login git has, is sent only over HTTPS and only to that host's forge, and is stored encrypted for your Windows account. The same section lets you tell the app which forge a self-hosted server is (GitHub, GitLab, or Forgejo/Gitea) if it does not recognise it, or set it back to automatic.
 
 Some practical points:
 
@@ -143,7 +144,7 @@ To switch it off, untick **Check automatically, at startup and then every day** 
 
 ## What the app never does
 
-- It never stores your git passwords, tokens or SSH passphrases itself.
+- It never stores your git passwords or SSH passphrases itself. The only tokens it keeps are the forge tokens you add yourself under **Forge tokens**, encrypted, and never shown again.
 - It never sends anything to Anthropic unless you use Claude, and never without your API key.
 - It never reports usage, statistics or crashes. There is no telemetry in the code: the only internet requests are the ones above.
 - It never sends your code or commit history to a forge or to the update server, apart from a push you start yourself (also when you create a pull request) and the title and description you confirm in that dialog.

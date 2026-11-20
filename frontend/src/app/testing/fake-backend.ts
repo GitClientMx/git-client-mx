@@ -917,6 +917,9 @@ export function createFakeBackend(): FakeBackend {
     planSigning: vi.fn<Backend['planSigning']>(() => Promise.resolve(signingPlan())),
     applySigning: vi.fn<Backend['applySigning']>(() => Promise.resolve(signingInfo())),
     gpgKeys: vi.fn<Backend['gpgKeys']>().mockResolvedValue([]),
+    forgeAccounts: vi.fn<Backend['forgeAccounts']>().mockResolvedValue([]),
+    chooseForge: vi.fn<Backend['chooseForge']>().mockResolvedValue(undefined),
+    setForgeToken: vi.fn<Backend['setForgeToken']>().mockResolvedValue(undefined),
     blame: vi.fn<Backend['blame']>((_root, path, rev) =>
       Promise.resolve({ path, rev, lines: [], commits: [], ignoreRevsFile: false, ignoredRevs: false, ignoreRevsProblem: '' }),
     ),

@@ -258,6 +258,7 @@ func main() {
 	forges := services.NewForgeService(workspace, services.ForgeOptions{
 		Memory:    store,
 		Token:     runner.StoredCredential,
+		Vault:     settings.OpenVault(filepath.Join(filepath.Dir(settingsPath), "forge-tokens.dat")),
 		UserAgent: "git-client-mx/" + appVersion,
 	})
 	releases := services.NewReleaseService(workspace, forges)

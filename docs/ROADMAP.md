@@ -581,13 +581,20 @@ Een klik op de CI-status (20 nov. 2026): het teken in Historie opent de pagina m
 de browser (`ForgeService.CommitURL`, `forge.CommitURL`): de checks bij GitHub, de pipelines bij GitLab, de
 commit bij Forgejo. Voor Bitbucket en Azure DevOps is er (nog) geen pagina, dus dan gebeurt er niets.
 
+Tokens en forge per host (20 nov. 2026): onder *Credentials* in Instellingen staat **Forge tokens**. Per host (met
+poort als die niet de standaard is) zet je een eigen token en, als de app de server niet herkent, welke forge het
+is (GitHub, GitLab of Forgejo/Gitea; leeg is weer automatisch). Het token staat versleuteld met DPAPI in
+`forge-tokens.dat` naast `settings.json` (`settings.Vault`), gaat voor op wat git al heeft (`ForgeService.resolve`),
+werkt ook bij een SSH-remote (de API zit op de webserver van dezelfde host) en komt nooit terug naar de
+frontend: `ForgeAccount.hasToken` is alles wat die ziet. `SetForgeToken` weigert spaties, stuurtekens en meer dan
+1024 tekens; `ChooseForge` weigert een host die de app zelf kent (github.com). De keuze gaat in dezelfde
+onthouden-lijst als wat de app zelf herkent (`settings.Forges`). Buiten Windows geen kluis, dus geen tokens.
+Go-tests voor kluis en SSH-host, de invoer en de keuze; Vitest voor het blok.
+
 Nog open:
 - De release zelf op de forge (de pagina met de assets) volgt de app niet, alleen CI van de commit:
   dat is per forge anders. Een release maken op de forge zonder tag-workflow kan de app niet.
-- Een SSH-remote heeft geen token: eigen tokens per host (zie hieronder). De request bevat geen
-  labels, reviewers of concept-status.
-- In Instellingen de forge per host zelf kiezen, en eigen tokens per host (voor een SSH-remote,
-  en voor de 60 verzoeken per uur die GitHub zonder token geeft).
+- De request bevat geen labels, reviewers of concept-status.
 - Bitbucket Pipelines en Azure Pipelines.
 
 ## Zonder AI: wat een git-client verder sterk maakt

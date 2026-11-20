@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -50,6 +51,9 @@ type ForgeOptions struct {
 	HTTP *http.Client
 	// UserAgent gaat mee met elke vraag aan een forge.
 	UserAgent string
+	// Vault bewaart de tokens die de gebruiker per host zet; nil voor zonder. Zo'n token gaat voor op
+	// wat git al heeft, en werkt ook voor een SSH-remote.
+	Vault TokenVault
 }
 
 // ForgeService vraagt de forge achter de remote van een repository (internal/forge) om de
@@ -58,6 +62,8 @@ type ForgeOptions struct {
 type ForgeService struct {
 	workspace *Workspace
 	detector  *forge.Detector
+	memory    forge.Memory
+	vault     TokenVault
 	token     TokenFunc
 	http      *http.Client
 	userAgent string
@@ -110,6 +116,8 @@ func NewForgeService(workspace *Workspace, options ForgeOptions) *ForgeService {
 	return &ForgeService{
 		workspace: workspace,
 		detector:  &forge.Detector{HTTP: client, Memory: options.Memory, UserAgent: options.UserAgent},
+		memory:    options.Memory,
+		vault:     options.Vault,
 		token:     options.Token,
 		http:      client,
 		userAgent: options.UserAgent,
@@ -234,7 +242,12 @@ func (s *ForgeService) resolve(ctx context.Context, url string) *ciTarget {
 	if err != nil {
 		return target
 	}
-	if remote.Scheme == "https" && s.token != nil {
+	// Een token dat de gebruiker in Instellingen zette, gaat voor; het werkt ook bij een SSH-remote,
+	// want de API zit op de webserver. Anders het token dat git al heeft, alleen bij https.
+	if token := s.storedToken(remote); token != "" {
+		client.Token = token
+		target.hasToken = strings.HasPrefix(remote.WebURL(), "https://")
+	} else if remote.Scheme == "https" && s.token != nil {
 		if token, err := s.token(ctx, url); err == nil {
 			client.Token = token
 			target.hasToken = token != ""
@@ -244,6 +257,15 @@ func (s *ForgeService) resolve(ctx context.Context, url string) *ciTarget {
 	target.adapter = adapter
 
 	return target
+}
+
+// storedToken is het token dat de gebruiker voor de host van remote in de kluis zette; leeg als er geen is.
+func (s *ForgeService) storedToken(remote forge.Remote) string {
+	if s.vault == nil {
+		return ""
+	}
+
+	return s.vault.Get(remote.WebHost())
 }
 
 func (s *ForgeService) remoteURL(ctx context.Context, root string) string {

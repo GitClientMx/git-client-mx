@@ -11,6 +11,7 @@ import { IconName, Icon } from '../../shared/ui/icon';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { IdentitySettings } from '../credentials/identity-settings';
 import { LoginSettings } from '../credentials/login-settings';
+import { ForgeSettings } from '../credentials/forge-settings';
 import { SigningSettings } from '../credentials/signing-settings';
 import { SshKeySettings } from '../credentials/ssh-key-settings';
 import { AutostartSettings } from '../autostart/autostart-settings';
@@ -50,6 +51,7 @@ function tabFor(section: string | undefined): TabId {
   switch (section) {
     case 'credentials':
     case 'ssh-keys':
+    case 'forges':
     case 'signing':
       return 'credentials';
     case 'claude':
@@ -82,7 +84,7 @@ const PROBLEMS: Record<string, string> = {
  */
 @Component({
   selector: 'app-settings-page',
-  imports: [DatePipe, Icon, IdentitySettings, LoginSettings, SigningSettings, SshKeySettings, SnapshotSettings, UpdateSettings, AutostartSettings],
+  imports: [DatePipe, ForgeSettings, Icon, IdentitySettings, LoginSettings, SigningSettings, SshKeySettings, SnapshotSettings, UpdateSettings, AutostartSettings],
   templateUrl: './settings-page.html',
   styleUrl: './settings-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

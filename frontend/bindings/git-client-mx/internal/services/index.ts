@@ -111,6 +111,7 @@ export {
     FileEditor,
     FileEditors,
     FileStatus,
+    ForgeAccount,
     GitInfo,
     GPGKey,
     GraphEdge,

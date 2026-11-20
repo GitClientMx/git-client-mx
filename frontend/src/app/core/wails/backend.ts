@@ -58,6 +58,7 @@ import {
   FeedbackDelivery,
   ForgeService,
   FileDiff,
+  ForgeAccount,
   GitInfo,
   GPGKey,
   Head,
@@ -171,6 +172,7 @@ export type {
   FeedbackDelivery,
   FileDiff,
   FileStatus,
+  ForgeAccount,
   GitInfo,
   GPGKey,
   GraphEdge,
@@ -1119,6 +1121,24 @@ export class Backend {
   gpgKeys(format: string): Promise<GPGKey[]> {
 
     return call(() => SigningService.GPGKeys(format));
+  }
+
+  /** De forge-hosts voor Instellingen: die van de geopende repository, onthouden en met een token. */
+  forgeAccounts(root: string): Promise<ForgeAccount[]> {
+
+    return call(() => ForgeService.ForgeAccounts(root));
+  }
+
+  /** Zet de forge van een host (github, gitlab of forgejo), of leeg voor automatisch herkennen. */
+  chooseForge(host: string, kind: string): Promise<void> {
+
+    return call(() => ForgeService.ChooseForge(host, kind));
+  }
+
+  /** Bewaart het token voor een host; leeg haalt het weg. Het token komt nooit terug. */
+  setForgeToken(host: string, token: string): Promise<void> {
+
+    return call(() => ForgeService.SetForgeToken(host, token));
   }
 
   /** Zet ondertekenen met een SSH-sleutel aan of uit, of maakt het allowed-signers-bestand van de app. */

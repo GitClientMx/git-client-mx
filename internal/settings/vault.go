@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 )
 
@@ -100,4 +101,12 @@ func (v *Vault) Set(name, value string) error {
 	v.values = next
 
 	return nil
+}
+
+// Names geeft de namen van de geheimen in de kluis, gesorteerd; nooit de waarden.
+func (v *Vault) Names() []string {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+
+	return slices.Sorted(maps.Keys(v.values))
 }

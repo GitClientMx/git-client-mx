@@ -94,6 +94,10 @@ func TestForgeKindPerHost(t *testing.T) {
 		t.Errorf("ForgeKind zonder poort = %q", kind)
 	}
 
+	if hosts, err := reopened.ForgeHosts(); err != nil || len(hosts) != 1 || hosts[0] != "git.example.com:3000" {
+		t.Errorf("ForgeHosts = %v, %v", hosts, err)
+	}
+
 	if err := reopened.SetForgeKind("git.example.com:3000", ""); err != nil {
 		t.Fatal(err)
 	}

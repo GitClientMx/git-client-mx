@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -609,4 +610,17 @@ func (s *Store) SetAgentGroups(repository string, groups []AgentGroup) error {
 	}
 
 	return s.save(d)
+}
+
+// ForgeHosts geeft de hosts waarvoor een forge onthouden is, gesorteerd.
+func (s *Store) ForgeHosts() ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+
+	return slices.Sorted(maps.Keys(d.Forges)), nil
 }
