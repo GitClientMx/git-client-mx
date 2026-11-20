@@ -1,0 +1,103 @@
+// Een zoekveld bovenaan, de opties eronder, en de treffers per repository.
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.search {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) var(--space-1);
+
+  &__query {
+    flex: 1;
+    min-width: 0;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+  }
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: 0 var(--space-3) var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+}
+
+.message {
+  padding: var(--space-1) var(--space-3);
+  color: var(--color-text-muted);
+}
+
+.results {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.group {
+  &__title {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    margin: 0;
+    padding: var(--space-1) var(--space-3);
+    background: var(--color-bg-subtle);
+    font-size: var(--font-size-md);
+  }
+
+  &__path {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    font-weight: normal;
+  }
+
+  &__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+.match {
+  display: flex;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-bg-hover);
+  }
+
+  &__where {
+    flex: none;
+    min-width: 14rem;
+    color: var(--color-accent);
+    font-family: var(--font-mono);
+  }
+
+  &__text {
+    overflow: hidden;
+    color: var(--color-text);
+    text-overflow: ellipsis;
+    white-space: pre;
+  }
+}

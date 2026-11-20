@@ -1,0 +1,72 @@
+<form class="search" (submit)="submit($event)" role="search">
+  <input
+    class="search__query"
+    type="search"
+    placeholder="Search in files"
+    aria-label="Search in files"
+    spellcheck="false"
+    autocomplete="off"
+    [value]="store.query()"
+    (input)="store.query.set(value($event))"
+  />
+  <button type="submit" class="button button--primary" [disabled]="store.query().trim() === '' || store.running()">Search</button>
+  @if (store.running()) {
+    <button type="button" class="button" (click)="store.cancel()">Cancel</button>
+  }
+</form>
+
+<div class="options">
+  <label class="options__item" title="Read what you type as a regular expression (extended syntax)">
+    <input type="checkbox" [checked]="store.regex()" (change)="store.regex.set($any($event.target).checked)" />
+    Regular expression
+  </label>
+  <label class="options__item">
+    <input type="checkbox" [checked]="store.caseSensitive()" (change)="store.caseSensitive.set($any($event.target).checked)" />
+    Match case
+  </label>
+  <label class="options__item" title="Also search the other open repositories and the recent ones">
+    <input type="checkbox" [checked]="store.allRepositories()" (change)="store.allRepositories.set($any($event.target).checked)" />
+    In all repositories (open and recent)
+  </label>
+</div>
+
+@if (store.error(); as error) {
+  <app-error-banner [message]="describe(error)" [detail]="error.detail" [closable]="false" />
+}
+
+@if (store.running()) {
+  <p class="message" role="status">Searching…</p>
+} @else if (store.result(); as result) {
+  <p class="message" role="status">
+    {{ plural(result.matches.length, 'match', 'matches') }} for <strong class="selectable">{{ store.searched() }}</strong> in
+    {{ plural(result.searched, 'repository', 'repositories') }}.
+    @if (result.truncated) {
+      There are more than shown: narrow the search.
+    }
+    @if (result.skipped.length > 0) {
+      Could not search {{ result.skipped.join(', ') }}.
+    }
+  </p>
+
+  <div class="results">
+    @for (group of store.groups(); track group.repository) {
+      <section class="group" [attr.aria-label]="group.name">
+        <h2 class="group__title">
+          {{ group.name }} <span class="group__path selectable">{{ group.repository }}</span>
+        </h2>
+        <ul class="group__list">
+          @for (match of group.matches; track match.path + ':' + match.line) {
+            <li>
+              <button type="button" class="match" [title]="'Open ' + match.path + ' at line ' + match.line" (click)="open(match)">
+                <span class="match__where">{{ match.path }}:{{ match.line }}</span>
+                <code class="match__text">{{ match.text }}</code>
+              </button>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  </div>
+} @else {
+  <p class="message">Search the files of this repository, or of all your repositories. Binary files and files git ignores are left out.</p>
+}

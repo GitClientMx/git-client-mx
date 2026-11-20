@@ -66,6 +66,8 @@ import {
   FeedbackDelivery,
   ForgeService,
   FileDiff,
+  FileSearch,
+  FileSearchOptions,
   FailedPick,
   ForgeAccount,
   ForgeRepository,
@@ -128,6 +130,7 @@ import {
   SigningKeySupport,
   SigningPlan,
   SigningRequest,
+  SearchService,
   SigningService,
   Snapshot,
   SnapshotService,
@@ -204,6 +207,9 @@ export type {
   DossierRequest,
   FeedbackDelivery,
   FileDiff,
+  FileMatch,
+  FileSearch,
+  FileSearchOptions,
   FileStatus,
   ForgeAccount,
   ForgeRepository,
@@ -834,6 +840,15 @@ export class Backend {
   blame(root: string, path: string, rev: string, options: BlameOptions): Promise<Blame> {
 
     return call(() => HistoryService.BlameWith(root, path, rev, options));
+  }
+
+  /**
+   * Zoekt in de bestanden van de repository van `root`, of met `options.all` ook in de andere open en recente
+   * repositories (git grep); afbreekbaar.
+   */
+  searchFiles(root: string, options: FileSearchOptions): Operation<FileSearch> {
+
+    return operation(() => SearchService.Files(root, options));
   }
 
   /** De commits die precies deze regels of deze functie veranderden (`git log -L`); afbreekbaar, want dat kan duren. */

@@ -46,6 +46,12 @@ export const routes: Routes = [
     canActivate: [repositoryOpen],
   },
   {
+    path: 'search',
+    loadComponent: () => import('./features/search/search-page').then((m) => m.SearchPage),
+    canActivate: [repositoryOpen],
+    title: 'Search — Git Client MX',
+  },
+  {
     path: 'command-log',
     loadComponent: () => import('./features/command-log/command-log-page').then((m) => m.CommandLogPage),
     title: 'Command log — Git Client MX',

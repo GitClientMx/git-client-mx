@@ -61,6 +61,7 @@ const SHORTCUTS: Record<string, Shortcut> = {
   'view.lostFound': shortcut('6'),
   'view.settings': shortcut(','),
   'view.commandLog': shortcut('j'),
+  'view.search': shortcut('s', true),
   'sync.fetch': shortcut('f', true),
   'sync.pull': shortcut('l', true),
   'sync.push': shortcut('p', true),
@@ -111,6 +112,7 @@ export class Commands {
         this.command('view.stashes', 'Go to Stashes', 'View', () => this.router.navigateByUrl('/stashes')),
         this.command('view.worktrees', 'Go to Worktrees', 'View', () => this.router.navigateByUrl('/worktrees')),
         this.command('view.lostFound', 'Go to Lost & found', 'View', () => this.router.navigateByUrl('/lost-found')),
+        this.command('view.search', 'Search in files…', 'View', () => this.router.navigateByUrl('/search')),
         this.command('view.compare', 'Compare branches, tags or commits…', 'View', () => openCompare(this.router, onBranch ? head.branch : 'HEAD')),
         { ...this.command('sync.fetch', 'Fetch', 'Sync', () => this.sync.fetch()), disabled: syncBusy },
         {

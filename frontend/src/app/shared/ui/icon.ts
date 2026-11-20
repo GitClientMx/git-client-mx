@@ -53,6 +53,7 @@ export type IconName =
   | 'terminal'
   | 'key'
   | 'shield'
+  | 'search'
   | 'book';
 
 /**
@@ -294,6 +295,10 @@ export type IconName =
         }
         @case ('shield') {
           <svg:path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" />
+        }
+        @case ('search') {
+          <svg:circle cx="11" cy="11" r="7" />
+          <svg:path d="M21 21l-4.3-4.3" />
         }
         @case ('book') {
           <svg:path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />

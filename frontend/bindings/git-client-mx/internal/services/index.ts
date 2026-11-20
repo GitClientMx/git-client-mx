@@ -25,6 +25,7 @@ import * as PatchService from "./patchservice.js";
 import * as ReleaseService from "./releaseservice.js";
 import * as RepositoryService from "./repositoryservice.js";
 import * as SSHKeyService from "./sshkeyservice.js";
+import * as SearchService from "./searchservice.js";
 import * as SigningService from "./signingservice.js";
 import * as SnapshotService from "./snapshotservice.js";
 import * as StashService from "./stashservice.js";
@@ -61,6 +62,7 @@ export {
     ReleaseService,
     RepositoryService,
     SSHKeyService,
+    SearchService,
     SigningService,
     SnapshotService,
     StashService,
@@ -128,6 +130,9 @@ export {
     FileDiff,
     FileEditor,
     FileEditors,
+    FileMatch,
+    FileSearch,
+    FileSearchOptions,
     FileStatus,
     FixupCandidate,
     FixupPlan,

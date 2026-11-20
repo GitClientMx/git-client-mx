@@ -850,6 +850,7 @@ export function createFakeBackend(): FakeBackend {
     rememberResolutions: vi.fn<Backend['rememberResolutions']>().mockResolvedValue(false),
     setRememberResolutions: vi.fn<Backend['setRememberResolutions']>().mockResolvedValue(undefined),
     forgetResolution: vi.fn<Backend['forgetResolution']>().mockResolvedValue(undefined),
+    searchFiles: vi.fn<Backend['searchFiles']>(() => operation({ matches: [], searched: 1, skipped: [], truncated: false })),
     commandLog: vi.fn<Backend['commandLog']>().mockResolvedValue([]),
     clearCommandLog: vi.fn<Backend['clearCommandLog']>().mockResolvedValue(undefined),
     openRepository: vi.fn<Backend['openRepository']>().mockResolvedValue(REPOSITORY),

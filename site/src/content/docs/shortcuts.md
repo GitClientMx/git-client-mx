@@ -50,6 +50,7 @@ Apart from `Ctrl+K`, the shortcuts are ignored while the cursor is in a text fie
 | `Ctrl+6` | Go to **Lost & found** | Yes |
 | `Ctrl+,` | Go to **Settings** | No |
 | `Ctrl+J` | Show the **Command log** | No |
+| `Ctrl+Shift+S` | **Search in files** | Yes |
 | `Ctrl+PageDown` | Next repository tab | Yes, and at least two repositories open |
 | `Ctrl+PageUp` | Previous repository tab | Yes, and at least two repositories open |
 
