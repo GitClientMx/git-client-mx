@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -109,6 +110,8 @@ type TerminalService struct {
 	mu        sync.Mutex
 	terminals []*terminal
 	next      int
+	// promptObservers: zie onPrompt.
+	promptObservers []func(terminal Terminal, state PromptState)
 }
 
 type terminal struct {
@@ -145,6 +148,14 @@ func EnableAgentHooks(terminals *TerminalService, dir string) (stop func()) {
 	return hooks.Close
 }
 
+// onPrompt laat fn aanroepen als de stand van een terminal veranderde, met die terminal.
+func (s *TerminalService) onPrompt(fn func(terminal Terminal, state PromptState)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.promptObservers = append(s.promptObservers, fn)
+}
+
 // setPrompt zet de stand van de terminal id, en meldt het als hij veranderde.
 func (s *TerminalService) setPrompt(id string, state PromptState) {
 	s.mu.Lock()
@@ -153,13 +164,19 @@ func (s *TerminalService) setPrompt(id string, state PromptState) {
 		t.hooks++
 	}
 	changed := t != nil && t.info.Running && t.info.Prompt != state
+	var info Terminal
 	if changed {
 		t.info.Prompt = state
+		info = t.info
 	}
+	observers := slices.Clone(s.promptObservers)
 	s.mu.Unlock()
 
 	if changed {
 		s.notifier.Emit(EventTerminalPrompt, TerminalPrompt{ID: id, Prompt: state})
+		for _, fn := range observers {
+			fn(info, state)
+		}
 	}
 }
 

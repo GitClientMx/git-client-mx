@@ -16,9 +16,11 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 
 	"git-client-mx/internal/askpass"
 	"git-client-mx/internal/assistant"
@@ -62,6 +64,7 @@ func init() {
 	application.RegisterEvent[services.TerminalExit](services.EventTerminalExited)
 	application.RegisterEvent[services.TerminalPrompt](services.EventTerminalPrompt)
 	application.RegisterEvent[string](services.EventMergeQueue)
+	application.RegisterEvent[string](services.EventAttentionOpen)
 	application.RegisterEvent[services.BisectRunEvent](services.EventBisectRun)
 }
 
@@ -266,6 +269,33 @@ func main() {
 	})
 	releases := services.NewReleaseService(workspace, forges, store)
 
+	// Meldingen van het besturingssysteem als een agent op je wacht of een wachtrij-item klaar is.
+	// Niet in de servermodus: daar is geen venster en geen gebruiker bij de machine.
+	var window *application.WebviewWindow
+	var toasts *notifications.NotificationService
+	noticeOptions := services.AttentionOptions{Settings: store}
+	if !serverMode {
+		toasts = notifications.New()
+		noticeOptions.Focused = func() bool { return window != nil && window.IsFocused() }
+		noticeOptions.Send = func(notice services.Notice) {
+			err := toasts.SendNotification(notifications.NotificationOptions{
+				ID:    strconv.FormatInt(time.Now().UnixNano(), 36),
+				Title: notice.Title,
+				Body:  notice.Body,
+				Data:  map[string]any{"path": notice.Path},
+			})
+			if err != nil {
+				slog.Warn("melding", "error", err)
+			}
+		}
+	}
+	var toastServices []application.Service
+	if toasts != nil {
+		toastServices = append(toastServices, application.NewService(toasts))
+	}
+	notices := services.NewAgentAttention(noticeOptions)
+	notices.Watch(terminals, statuses, queue)
+
 	// De installer van een update kan de bestanden pas vervangen als de app dicht is.
 	var app *application.App
 	autostart := newAutostartService()
@@ -277,7 +307,7 @@ func main() {
 	app = application.New(application.Options{
 		Name:        "Git Client MX",
 		Description: "Desktop GUI for Git",
-		Services: []application.Service{
+		Services: append([]application.Service{
 			application.NewService(services.NewSystemService(runner)),
 			application.NewService(services.NewRepositoryService(workspace, store, watcher)),
 			application.NewService(services.NewCloneService(runner, notifier)),
@@ -311,8 +341,9 @@ func main() {
 			application.NewService(helper),
 			application.NewService(updates),
 			application.NewService(autostart),
+			application.NewService(services.NewNoticeService(notices)),
 			application.NewService(&desktop.DialogService{}),
-		},
+		}, toastServices...),
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
 		},
@@ -339,7 +370,7 @@ func main() {
 	// servermodus is er niets om te tonen.
 	withSplash := !minimised && !serverMode
 
-	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
+	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:      "Git Client MX",
 		StartState: startState,
 		Hidden:     withSplash,
@@ -370,6 +401,18 @@ func main() {
 
 	if withSplash {
 		desktop.ShowSplash(app, window)
+	}
+
+	// Een klik op een melding haalt het venster naar voren en opent de cockpit bij die agent.
+	if toasts != nil {
+		toasts.OnNotificationResponse(func(result notifications.NotificationResult) {
+			if result.Error != nil {
+				return
+			}
+			path, _ := result.Response.UserInfo["path"].(string)
+			attention()
+			notifier.Emit(services.EventAttentionOpen, path)
+		})
 	}
 
 	endpoint.Start()

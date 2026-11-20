@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import {
   AskpassRequest as AskpassRequestEvent,
+  AttentionOpen,
   AssistantEvent,
   BisectRun as BisectRunEvent,
   McpActivity,
@@ -33,6 +34,8 @@ import {
   AskpassRequest,
   AskpassService,
   AutostartService,
+  AttentionKind,
+  AttentionSetting,
   AutostartStatus,
   BisectRun,
   BisectService,
@@ -88,6 +91,7 @@ import {
   MergeDossier,
   MergeQueue as MergeQueueService,
   MergeQueueList,
+  NoticeService,
   NewAgents,
   OperationService,
   PullOutcome,
@@ -154,6 +158,7 @@ import { toAppError } from './app-error';
 export type {
   AgentStatus,
   AskpassRequest,
+  AttentionSetting,
   AutostartStatus,
   BisectCommit,
   BisectRun,
@@ -270,6 +275,7 @@ export type {
 export type { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
 export type { CommandEntry } from '@bindings/git-client-mx/internal/git';
 export { CIState } from '@bindings/git-client-mx/internal/forge';
+export { AttentionKind } from '@bindings/git-client-mx/internal/services';
 
 /** De CI-status per commit-hash; een commit zonder status staat er niet in. */
 export type CiStatuses = Partial<Record<string, CIState>>;
@@ -361,6 +367,29 @@ export class Backend {
   clearCommandLog(): Promise<void> {
 
     return call(() => SystemService.ClearCommandLog());
+  }
+
+  /** Per soort melding van het besturingssysteem of ze aan staat. */
+  notices(): Promise<AttentionSetting[]> {
+
+    return call(() => NoticeService.Notices());
+  }
+
+  /** Zet een soort melding aan of uit. */
+  setNotice(kind: AttentionKind, enabled: boolean): Promise<void> {
+
+    return call(() => NoticeService.SetNotice(kind, enabled));
+  }
+
+  /**
+   * Roept `handler` aan als de gebruiker op een melding klikte, met het pad van de worktree (leeg
+   * bij een melding over de wachtrij).
+   *
+   * @returns een functie die het luisteren stopt.
+   */
+  onAttentionOpen(handler: (path: string) => void): () => void {
+
+    return Events.On(AttentionOpen, (event) => handler(event.data));
   }
 
   /** Opent de werkmap waar `path` in ligt; `path` moet absoluut zijn. */

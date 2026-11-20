@@ -20,6 +20,7 @@ declare module "@wailsio/runtime" {
         interface CustomEvents {
             "askpass:request": services$0.AskpassRequest;
             "assistant:event": assistant$0.Event;
+            "attention:open": string;
             "bisect:run": services$0.BisectRunEvent;
             "mcp:activity": mcp$0.LastCall;
             "mcp:confirm": mcp$0.ConfirmRequest;

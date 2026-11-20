@@ -820,6 +820,9 @@ export function createFakeBackend(): FakeBackend {
       assistantListeners.forEach((listener) => listener(full));
     },
     gitInfo: vi.fn<Backend['gitInfo']>().mockResolvedValue(GIT_INFO),
+    notices: vi.fn<Backend['notices']>().mockResolvedValue([]),
+    setNotice: vi.fn<Backend['setNotice']>().mockResolvedValue(undefined),
+    onAttentionOpen: vi.fn<Backend['onAttentionOpen']>(() => () => undefined),
     commandLog: vi.fn<Backend['commandLog']>().mockResolvedValue([]),
     clearCommandLog: vi.fn<Backend['clearCommandLog']>().mockResolvedValue(undefined),
     openRepository: vi.fn<Backend['openRepository']>().mockResolvedValue(REPOSITORY),

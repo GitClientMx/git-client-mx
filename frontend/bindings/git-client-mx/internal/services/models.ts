@@ -114,6 +114,66 @@ export class AskpassRequest {
 }
 
 /**
+ * AttentionKind is een soort melding; per soort is ze aan of uit te zetten.
+ */
+export enum AttentionKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De soorten melding.
+     *
+     * AttentionAsking: een agent wacht op toestemming of een antwoord.
+     */
+    AttentionAsking = "asking",
+
+    /**
+     * AttentionDone: een agent meldde dat hij klaar is.
+     */
+    AttentionDone = "done",
+
+    /**
+     * AttentionBlocked: een agent kan niet verder zonder hulp.
+     */
+    AttentionBlocked = "blocked",
+
+    /**
+     * AttentionQueue: een item in de merge-wachtrij is klaar om te mergen, of mislukt.
+     */
+    AttentionQueue = "queue",
+};
+
+/**
+ * AttentionSetting is een soort melding met of ze aan staat, voor Instellingen.
+ */
+export class AttentionSetting {
+    "kind": AttentionKind;
+    "enabled": boolean;
+
+    /** Creates a new AttentionSetting instance. */
+    constructor($$source: Partial<AttentionSetting> = {}) {
+        if (!("kind" in $$source)) {
+            this["kind"] = AttentionKind.$zero;
+        }
+        if (!("enabled" in $$source)) {
+            this["enabled"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new AttentionSetting instance from a string or object.
+     */
+    static createFrom($$source: any = {}): AttentionSetting {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new AttentionSetting($$parsedSource as Partial<AttentionSetting>);
+    }
+}
+
+/**
  * AutoHealth is de uitkomst van de controle die vanzelf bij het openen van een repository loopt.
  */
 export class AutoHealth {

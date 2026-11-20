@@ -1,0 +1,151 @@
+package services
+
+import (
+	"slices"
+	"testing"
+	"time"
+)
+
+type fakeNoticeSettings struct{ muted []string }
+
+func (f *fakeNoticeSettings) MutedNotices() ([]string, error) { return slices.Clone(f.muted), nil }
+
+func (f *fakeNoticeSettings) SetNoticeMuted(kind string, muted bool) error {
+	f.muted = slices.DeleteFunc(f.muted, func(k string) bool { return k == kind })
+	if muted {
+		f.muted = append(f.muted, kind)
+	}
+
+	return nil
+}
+
+type attentionHarness struct {
+	attention *AgentAttention
+	settings  *fakeNoticeSettings
+	sent      []Notice
+	focused   bool
+	now       time.Time
+}
+
+func newAttentionHarness() *attentionHarness {
+	h := &attentionHarness{settings: &fakeNoticeSettings{}, now: time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)}
+	h.attention = NewAgentAttention(AttentionOptions{
+		Settings: h.settings,
+		Send:     func(notice Notice) { h.sent = append(h.sent, notice) },
+		Focused:  func() bool { return h.focused },
+	})
+	h.attention.now = func() time.Time { return h.now }
+
+	return h
+}
+
+func TestAttentionNoticesWhenAnAgentAsks(t *testing.T) {
+	t.Parallel()
+
+	h := newAttentionHarness()
+
+	h.attention.Prompt("agent-one", `C:\work\agent-one`, PromptWorking)
+	h.attention.Prompt("agent-one", `C:\work\agent-one`, PromptIdle)
+	h.attention.Prompt("agent-one", `C:\work\agent-one`, PromptAsking)
+
+	if len(h.sent) != 1 || h.sent[0].Kind != AttentionAsking || h.sent[0].Path != `C:\work\agent-one` {
+		t.Fatalf("sent = %+v, want one asking notice for the worktree", h.sent)
+	}
+}
+
+func TestAttentionNoticesDoneAndBlockedFromReportStatus(t *testing.T) {
+	t.Parallel()
+
+	h := newAttentionHarness()
+
+	h.attention.Status(`C:\work\a`, AgentStatus{State: AgentWorking})
+	h.attention.Status(`C:\work\a`, AgentStatus{State: AgentDone, Message: "tests pass"})
+	h.attention.Status(`C:\work\b`, AgentStatus{State: AgentBlocked, Message: "need a key"})
+
+	if len(h.sent) != 2 || h.sent[0].Kind != AttentionDone || h.sent[0].Body != "tests pass" || h.sent[1].Kind != AttentionBlocked {
+		t.Fatalf("sent = %+v", h.sent)
+	}
+}
+
+func TestAttentionCountsTheHookAndReportStatusAsOneQuestion(t *testing.T) {
+	t.Parallel()
+
+	h := newAttentionHarness()
+
+	h.attention.Prompt("a", `C:\work\a`, PromptAsking)
+	h.attention.Status(`C:\work\a`, AgentStatus{State: AgentWaiting, Message: "which database?"})
+	if len(h.sent) != 1 {
+		t.Fatalf("%d notices within the repeat window, want 1", len(h.sent))
+	}
+
+	h.now = h.now.Add(attentionRepeat + time.Second)
+	h.attention.Status(`C:\work\a`, AgentStatus{State: AgentWaiting, Message: "which database?"})
+	if len(h.sent) != 2 {
+		t.Fatalf("%d notices after the window, want 2", len(h.sent))
+	}
+}
+
+func TestAttentionStaysQuietWhenTheWindowIsInFrontOrTheKindIsOff(t *testing.T) {
+	t.Parallel()
+
+	h := newAttentionHarness()
+
+	h.focused = true
+	h.attention.Status(`C:\work\a`, AgentStatus{State: AgentDone})
+	h.focused = false
+	if err := h.attention.SetNotice(AttentionDone, false); err != nil {
+		t.Fatal(err)
+	}
+	h.attention.Status(`C:\work\b`, AgentStatus{State: AgentDone})
+	if len(h.sent) != 0 {
+		t.Fatalf("sent = %+v, want nothing", h.sent)
+	}
+
+	h.attention.Status(`C:\work\b`, AgentStatus{State: AgentBlocked})
+	if len(h.sent) != 1 {
+		t.Fatalf("a kind that is still on must notify: %+v", h.sent)
+	}
+}
+
+func TestAttentionNoticesTheQueue(t *testing.T) {
+	t.Parallel()
+
+	h := newAttentionHarness()
+
+	h.attention.Queue(QueueItem{Branch: "agent/one", State: QueueTesting})
+	h.attention.Queue(QueueItem{Branch: "agent/one", State: QueueReady})
+	h.attention.Queue(QueueItem{Branch: "agent/two", State: QueueFailed, Error: "tests failed"})
+
+	if len(h.sent) != 2 || h.sent[0].Path != "" || h.sent[1].Body != "tests failed" {
+		t.Fatalf("sent = %+v", h.sent)
+	}
+}
+
+func TestAttentionSettingsListEveryKind(t *testing.T) {
+	t.Parallel()
+
+	h := newAttentionHarness()
+	if err := h.attention.SetNotice(AttentionQueue, false); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := h.attention.Notices()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []AttentionSetting{{AttentionAsking, true}, {AttentionDone, true}, {AttentionBlocked, true}, {AttentionQueue, false}}
+	if !slices.Equal(got, want) {
+		t.Errorf("Notices() = %+v, want %+v", got, want)
+	}
+
+	if err := h.attention.SetNotice("bogus", true); err == nil {
+		t.Error("an unknown kind must be refused")
+	}
+}
+
+func TestAttentionDoesNothingWithoutASender(t *testing.T) {
+	t.Parallel()
+
+	attention := NewAgentAttention(AttentionOptions{Settings: &fakeNoticeSettings{}})
+	attention.Status(`C:\work\a`, AgentStatus{State: AgentDone})
+}

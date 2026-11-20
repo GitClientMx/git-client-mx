@@ -48,6 +48,16 @@ type AgentStatuses struct {
 	byPath map[string]AgentStatus
 	// done krijgt de worktree van een agent die done meldt (zie MergeQueue).
 	done []func(path string)
+	// observers krijgen elke melding, ook die van een agent die nog bezig is (zie AgentAttention).
+	observers []func(path string, status AgentStatus)
+}
+
+// observe laat fn aanroepen bij elke melding van een agent, met het pad van zijn worktree.
+func (s *AgentStatuses) observe(fn func(path string, status AgentStatus)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.observers = append(s.observers, fn)
 }
 
 // onDone laat fn aanroepen als een agent done meldt, met het pad van zijn worktree. Dat gebeurt
@@ -68,9 +78,15 @@ func NewAgentStatuses(notifier Notifier) *AgentStatuses {
 // pad dat git zelf gaf (zie AgentReporter); state en message zijn al gecontroleerd.
 func (s *AgentStatuses) set(path string, state AgentState, message string) {
 	s.mu.Lock()
-	s.byPath[pathKey(path)] = AgentStatus{State: state, Message: message, At: s.now()}
+	status := AgentStatus{State: state, Message: message, At: s.now()}
+	s.byPath[pathKey(path)] = status
 	done := slices.Clone(s.done)
+	observers := slices.Clone(s.observers)
 	s.mu.Unlock()
+
+	for _, fn := range observers {
+		fn(path, status)
+	}
 
 	if s.notifier != nil {
 		s.notifier.Emit(EventWorktreeStatus, path)

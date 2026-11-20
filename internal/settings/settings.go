@@ -32,6 +32,8 @@ type data struct {
 	Assistant Assistant `json:"assistant"`
 	Updates   Updates   `json:"updates"`
 	Snapshots Snapshots `json:"snapshots"`
+	// MutedNotices zijn de soorten melding die uit staan (zie services.AttentionKind); standaard staan ze aan.
+	MutedNotices []string `json:"mutedNotices,omitempty"`
 	// AgentGroups is per repository (zie repositoryKey) de groepen pogingen van Best-of-N.
 	AgentGroups map[string][]AgentGroup `json:"agentGroups,omitempty"`
 	// TestCommands is per repository (het pad van de hoofdwerkmap, zie repositoryKey) het
@@ -659,6 +661,37 @@ func (s *Store) SetShareAgentNotes(repository string, share bool) error {
 			d.ShareNotes = map[string]bool{}
 		}
 		d.ShareNotes[key] = true
+	}
+
+	return s.save(d)
+}
+
+// MutedNotices geeft de soorten melding (asking, done, blocked, queue) die de gebruiker uitzette.
+func (s *Store) MutedNotices() ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+
+	return slices.Clone(d.MutedNotices), nil
+}
+
+// SetNoticeMuted zet een soort melding uit (muted) of aan.
+func (s *Store) SetNoticeMuted(kind string, muted bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+
+	d.MutedNotices = slices.DeleteFunc(d.MutedNotices, func(k string) bool { return k == kind })
+	if muted {
+		d.MutedNotices = append(d.MutedNotices, kind)
 	}
 
 	return s.save(d)

@@ -18,6 +18,7 @@ import * as HistoryService from "./historyservice.js";
 import * as IdentityService from "./identityservice.js";
 import * as LFSService from "./lfsservice.js";
 import * as MergeQueue from "./mergequeue.js";
+import * as NoticeService from "./noticeservice.js";
 import * as OperationService from "./operationservice.js";
 import * as ReleaseService from "./releaseservice.js";
 import * as RepositoryService from "./repositoryservice.js";
@@ -50,6 +51,7 @@ export {
     IdentityService,
     LFSService,
     MergeQueue,
+    NoticeService,
     OperationService,
     ReleaseService,
     RepositoryService,
@@ -70,6 +72,8 @@ export {
     AgentState,
     AgentStatus,
     AskpassRequest,
+    AttentionKind,
+    AttentionSetting,
     AutoHealth,
     AutostartStatus,
     BisectCommit,

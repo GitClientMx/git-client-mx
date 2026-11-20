@@ -1,6 +1,6 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { Overlay } from '@angular/cdk/overlay';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { AssistantStore } from './core/state/assistant-store';
@@ -103,6 +103,15 @@ export class App {
     inject(McpPrompter);
     inject(McpBridge);
     this.commands.openPalette = () => openPalette(this.dialog, this.overlay);
+    // Een klik op een melding van het besturingssysteem: naar de cockpit, bij de agent die het was.
+    const stopAttention = this.backend.onAttentionOpen((path) => {
+      void this.router.navigateByUrl('/worktrees');
+
+      if (path !== '') {
+        this.worktrees.select(path);
+      }
+    });
+    inject(DestroyRef).onDestroy(stopAttention);
     void this.system.load();
     void this.restoreTabs();
     void this.updates.start();

@@ -79,6 +79,18 @@ not trust yet, it first asks whether to trust it, and until then there is nothin
 falls back to watching the screen, as before. A Claude Code that you started yourself, in your own terminal
 or in Claude Desktop, is not followed.
 
+### Notifications
+
+You do not have to watch the tab. While the app is not the window in front, it shows a desktop notification when:
+
+- an agent **asks** for permission or an answer, in the terminal or through `report_status`;
+- an agent reports that it is **done**, or that it is **blocked**;
+- a branch in the [merge queue](../merge-queue/) is **ready** to merge, **fails** or **conflicts** with main.
+
+Clicking a notification brings the app forward and opens the Worktrees view with that agent selected. Each kind can be
+turned off under **Settings → Notifications**. The same question reported twice, by the hook and by the agent, gives one
+notification. The app registers itself with Windows to show them, which is a few entries under your own user in the registry.
+
 ## Review on the forge instead of merging here
 
 Not every team merges on one laptop. If the remote is on GitHub, GitLab, Forgejo or Gitea (Codeberg), a

@@ -159,6 +159,16 @@ type MergeQueue struct {
 
 	mu     sync.Mutex
 	queues map[string]*repoQueue
+	// finished krijgt elk item waarvan de proef klaar is (zie onFinished).
+	finished []func(QueueItem)
+}
+
+// onFinished laat fn aanroepen als de proef van een item klaar is: ready, conflict of failed.
+func (q *MergeQueue) onFinished(fn func(QueueItem)) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+
+	q.finished = append(q.finished, fn)
 }
 
 // repoQueue is de wachtrij van één repository, op de sleutel van zijn hoofdwerkmap.
@@ -579,15 +589,24 @@ func (q *MergeQueue) work(rq *repoQueue) {
 		attempts := q.autoAttempts(rq.main)
 
 		q.mu.Lock()
-		auto := false
+		auto, current := false, false
 		if entry.generation == generation && slices.Contains(rq.items, entry) {
 			result.QueuedAt = entry.item.QueuedAt
 			entry.item = result
 			entry.cancel = nil
 			auto = q.autoFeedbackDue(entry, attempts)
+			current = true
 		}
+		finished := slices.Clone(q.finished)
 		q.mu.Unlock()
 		q.notifier.Emit(EventMergeQueue, rq.main)
+
+		// Een proef die de gebruiker intussen afbrak of die al achterhaald is, is geen nieuws.
+		if current {
+			for _, fn := range finished {
+				fn(result)
+			}
+		}
 
 		if auto {
 			// De terminal kan seconden duren; de wachtrij gaat intussen door met het volgende item.
