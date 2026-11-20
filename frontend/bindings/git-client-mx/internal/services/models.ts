@@ -1762,6 +1762,14 @@ export class ConflictFile {
      */
     "crlf": boolean;
 
+    /**
+     * Remembered betekent dat git (rerere) dit conflict eerder zag en de oplossing van toen in de werkmap zette;
+     * RememberedText is die oplossing, met "\n" als regeleinde. Het bestand is nog een conflict in de index: de
+     * gebruiker kiest of de oplossing van toen blijft (Save) of dat hij hem vergeet (Forget).
+     */
+    "remembered": boolean;
+    "rememberedText": string;
+
     /** Creates a new ConflictFile instance. */
     constructor($$source: Partial<ConflictFile> = {}) {
         if (!("path" in $$source)) {
@@ -1802,6 +1810,12 @@ export class ConflictFile {
         }
         if (!("crlf" in $$source)) {
             this["crlf"] = false;
+        }
+        if (!("remembered" in $$source)) {
+            this["remembered"] = false;
+        }
+        if (!("rememberedText" in $$source)) {
+            this["rememberedText"] = "";
         }
 
         Object.assign(this, $$source);

@@ -286,6 +286,8 @@ export function conflictFile(path = 'a.txt', overrides: Partial<ConflictFile> = 
     merged: 'een\n<<<<<<< main\ntwee van main\n||||||| basis\ntwee\n=======\nTWEE van feature\n>>>>>>> feature\ndrie\n',
     conflicts: 1,
     crlf: false,
+    remembered: false,
+    rememberedText: '',
     ...overrides,
   };
 }
@@ -845,6 +847,9 @@ export function createFakeBackend(): FakeBackend {
     getPatch: vi.fn<Backend['getPatch']>().mockResolvedValue({ text: 'diff --git a/a b/a\n', lossy: false, name: 'x.patch', empty: false }),
     savePatch: vi.fn<Backend['savePatch']>().mockResolvedValue(undefined),
     chooseSaveFile: vi.fn<Backend['chooseSaveFile']>().mockResolvedValue(null),
+    rememberResolutions: vi.fn<Backend['rememberResolutions']>().mockResolvedValue(false),
+    setRememberResolutions: vi.fn<Backend['setRememberResolutions']>().mockResolvedValue(undefined),
+    forgetResolution: vi.fn<Backend['forgetResolution']>().mockResolvedValue(undefined),
     commandLog: vi.fn<Backend['commandLog']>().mockResolvedValue([]),
     clearCommandLog: vi.fn<Backend['clearCommandLog']>().mockResolvedValue(undefined),
     openRepository: vi.fn<Backend['openRepository']>().mockResolvedValue(REPOSITORY),

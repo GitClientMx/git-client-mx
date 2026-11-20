@@ -1266,6 +1266,24 @@ export class Backend {
     return call(() => UndoService.Undo(root, id));
   }
 
+  /** Zegt of git onthoudt hoe je conflicten oplost (rerere.enabled). */
+  rememberResolutions(root: string): Promise<boolean> {
+
+    return call(() => ConflictService.RememberResolutions(root));
+  }
+
+  /** Zet rerere.enabled in de config van deze repository aan of uit. */
+  setRememberResolutions(root: string, enabled: boolean): Promise<void> {
+
+    return call(() => ConflictService.SetRememberResolutions(root, enabled));
+  }
+
+  /** Vergeet de oplossing die git voor het conflict in `path` onthield, en zet de markeringen terug in het bestand. */
+  forgetResolution(root: string, path: string): Promise<void> {
+
+    return call(() => ConflictService.Forget(root, path));
+  }
+
   /** De versies van een bestand met een conflict, en de samenvoeging van git. */
   conflictFile(root: string, path: string): Promise<ConflictFile> {
 

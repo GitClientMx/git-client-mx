@@ -21,6 +21,36 @@
   }
 </header>
 
+@if (store.file(); as file) {
+  @if (file.remembered) {
+    <div class="conflict__remembered" role="status">
+      <p>
+        <strong>Resolved before.</strong> Git remembered how you resolved this conflict earlier (rerere), and put that resolution in the file.
+        The editor below still shows the conflict itself.
+      </p>
+      <div class="button-row">
+        <button type="button" class="button button--small button--primary" [disabled]="store.busy()" (click)="store.useRemembered()">
+          Use the remembered resolution
+        </button>
+        <button
+          type="button"
+          class="button button--small"
+          [disabled]="store.busy()"
+          title="Git forgets this resolution and the file gets its conflict markers back; the current file goes to the trash first"
+          (click)="store.forgetRemembered()"
+        >
+          Forget it
+        </button>
+      </div>
+    </div>
+  }
+}
+
+<label class="conflict__remember" title="Git then remembers how you resolve a conflict and applies it when the same conflict comes back, for example in a long rebase (git config rerere.enabled)">
+  <input type="checkbox" [checked]="store.remembering()" [disabled]="store.busy()" (change)="store.setRemember($any($event.target).checked)" />
+  Remember how I resolve conflicts in this repository
+</label>
+
 @if (actionErrorMessage(); as message) {
   <div class="conflict__error" role="alert">
     <p>{{ message }}</p>

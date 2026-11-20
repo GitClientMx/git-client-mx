@@ -72,6 +72,48 @@ describe('ConflictPanel', () => {
     return [...root.querySelectorAll('.cm-line')].map((line) => line.textContent).join('\n');
   }
 
+  it('toont de instelling om oplossingen te onthouden en zet hem aan', async () => {
+    const root = await render();
+    const box = root.querySelector<HTMLInputElement>('.conflict__remember input');
+
+    expect(box?.checked).toBe(false);
+    box?.click();
+
+    await vi.waitFor(() => expect(backend.setRememberResolutions).toHaveBeenCalledWith(REPOSITORY.root, true));
+    await vi.waitFor(() => expect(root.querySelector<HTMLInputElement>('.conflict__remember input')?.checked).toBe(true));
+  });
+
+  it('meldt een conflict dat eerder is opgelost, en gebruikt de oplossing van toen', async () => {
+    const remembered = 'een\nopgelost door een mens\ndrie\n';
+
+    backend.conflictFile.mockResolvedValue(conflictFile('a.txt', { remembered: true, rememberedText: remembered }));
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('.conflict__remembered')?.textContent).toContain('Resolved before'));
+
+    button(root, 'Use the remembered resolution')?.click();
+
+    await vi.waitFor(() => expect(backend.saveConflict).toHaveBeenCalledWith(REPOSITORY.root, 'a.txt', remembered));
+  });
+
+  it('laat git de oplossing van toen vergeten en haalt het bestand opnieuw op', async () => {
+    backend.conflictFile.mockResolvedValueOnce(conflictFile('a.txt', { remembered: true, rememberedText: 'x\n' }));
+    const root = await render();
+
+    await vi.waitFor(() => expect(button(root, 'Forget it')).toBeDefined());
+    backend.conflictFile.mockResolvedValue(conflictFile('a.txt'));
+    button(root, 'Forget it')?.click();
+
+    await vi.waitFor(() => expect(backend.forgetResolution).toHaveBeenCalledWith(REPOSITORY.root, 'a.txt'));
+    await vi.waitFor(() => expect(root.querySelector('.conflict__remembered')).toBeNull());
+  });
+
+  it('zegt niets over onthouden bij een nieuw conflict', async () => {
+    const root = await render();
+
+    expect(root.querySelector('.conflict__remembered')).toBeNull();
+  });
+
   it('toont de drie versies van het conflict en het resultaat met markeringen', async () => {
     const root = await render();
 

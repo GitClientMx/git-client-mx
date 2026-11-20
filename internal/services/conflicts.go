@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -44,6 +45,11 @@ type ConflictFile struct {
 	Conflicts int `json:"conflicts"`
 	// CRLF zegt of de versies CRLF gebruiken; bij opslaan krijgt het resultaat dat ook weer.
 	CRLF bool `json:"crlf"`
+	// Remembered betekent dat git (rerere) dit conflict eerder zag en de oplossing van toen in de werkmap zette;
+	// RememberedText is die oplossing, met "\n" als regeleinde. Het bestand is nog een conflict in de index: de
+	// gebruiker kiest of de oplossing van toen blijft (Save) of dat hij hem vergeet (Forget).
+	Remembered     bool   `json:"remembered"`
+	RememberedText string `json:"rememberedText"`
 }
 
 // ConflictResolution is een oplossing voor een heel bestand.
@@ -129,8 +135,69 @@ func (s *ConflictService) File(ctx context.Context, root, path string) (Conflict
 		return ConflictFile{}, toError(err)
 	}
 	file.Merged, file.Conflicts = toLF(merged), conflicts
+	s.addRemembered(ctx, root, &file)
 
 	return file, nil
+}
+
+// addRemembered zegt of rerere een eerdere oplossing in de werkmap zette, en zo ja welke: rerere aan, het conflict
+// niet in `git rerere remaining`, en in het bestand staan geen conflictmarkeringen meer. Lukt het opvragen niet,
+// dan is er niets onthouden: de editor werkt dan zoals zonder rerere.
+func (s *ConflictService) addRemembered(ctx context.Context, root string, file *ConflictFile) {
+	runner := s.workspace.git
+
+	if on, err := runner.RerereEnabled(ctx, root); err != nil || !on {
+		return
+	}
+	remaining, err := runner.RerereRemaining(ctx, root)
+	if err != nil || slices.Contains(remaining, file.Path) {
+		return
+	}
+	content, err := os.ReadFile(s.abs(root, file.Path))
+	if err != nil || git.HasConflictMarkers(content) || !utf8.Valid(content) {
+		return
+	}
+
+	file.Remembered, file.RememberedText = true, toLF(content)
+}
+
+// RememberResolutions zegt of git onthoudt hoe je conflicten oplost (rerere.enabled).
+func (s *ConflictService) RememberResolutions(ctx context.Context, root string) (bool, error) {
+	if err := s.workspace.require(root); err != nil {
+		return false, err
+	}
+
+	on, err := s.workspace.git.RerereEnabled(ctx, root)
+
+	return on, toError(err)
+}
+
+// SetRememberResolutions zet rerere.enabled in de config van deze repository aan of uit. Het geldt voor wat daarna
+// een conflict geeft; een conflict dat al loopt, is niet met terugwerkende kracht gevolgd.
+func (s *ConflictService) SetRememberResolutions(ctx context.Context, root string, enabled bool) error {
+	if err := s.workspace.require(root); err != nil {
+		return err
+	}
+
+	return toError(s.workspace.git.SetRerere(ctx, root, enabled))
+}
+
+// Forget vergeet de oplossing die git voor het conflict in path onthield, en maakt het conflict weer zoals het was,
+// met markeringen. Wat er nu in het bestand staat, gaat eerst als kopie naar de prullenbak.
+func (s *ConflictService) Forget(ctx context.Context, root, path string) error {
+	if _, err := s.stages(ctx, root, path); err != nil {
+		return err
+	}
+	if err := s.saveWorktreeCopy(root, path); err != nil {
+		return err
+	}
+
+	runner := s.workspace.git
+	if err := runner.RerereForget(ctx, root, path); err != nil {
+		return toError(err)
+	}
+
+	return toError(runner.CheckoutMerge(ctx, root, path))
 }
 
 // Resolve lost het conflict in path op met een hele kant, of door het bestand te verwijderen.

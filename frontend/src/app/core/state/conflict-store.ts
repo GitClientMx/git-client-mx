@@ -37,6 +37,7 @@ export class ConflictStore {
   private readonly suggestingState = signal(false);
   private readonly suggestErrorState = signal<AppError | null>(null);
   private readonly drafts = new Map<string, Draft>();
+  private readonly rememberState = signal(false);
   private readonly request = new Latest();
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
@@ -48,6 +49,8 @@ export class ConflictStore {
   });
 
   readonly file = this.fileState.asReadonly();
+  /** Of git onthoudt hoe je conflicten oplost (rerere), voor deze repository. */
+  readonly remembering = this.rememberState.asReadonly();
   readonly loading = this.loadingState.asReadonly();
   /** Waarom het bestand niet geladen kon worden. */
   readonly error = this.errorState.asReadonly();
@@ -84,6 +87,66 @@ export class ConflictStore {
 
       untracked(() => void this.load(root, path));
     });
+
+    effect(() => {
+      const root = this.root();
+
+      untracked(() => void this.loadRemember(root));
+    });
+  }
+
+  private async loadRemember(root: string | null): Promise<void> {
+
+    if (root === null) {
+      this.rememberState.set(false);
+
+      return;
+    }
+
+    try {
+      this.rememberState.set(await this.backend.rememberResolutions(root));
+    } catch {
+      this.rememberState.set(false);
+    }
+  }
+
+  /** Zet rerere aan of uit voor deze repository. Het geldt voor conflicten die daarna ontstaan. */
+  async setRemember(enabled: boolean): Promise<void> {
+
+    const root = this.root();
+
+    if (root === null) {
+      return;
+    }
+
+    const result = await this.action.run(() => this.backend.setRememberResolutions(root, enabled));
+
+    if (result.ok) {
+      this.rememberState.set(enabled);
+    }
+  }
+
+  /**
+   * Gebruikt de oplossing die git onthield: de tekst in de werkmap wordt het resultaat en het bestand is opgelost.
+   * Zonder onthouden oplossing doet het niets.
+   */
+  useRemembered(): Promise<boolean> {
+
+    const file = this.fileState();
+
+    return file?.remembered === true ? this.save(file.rememberedText) : Promise.resolve(false);
+  }
+
+  /** Laat git de onthouden oplossing van dit conflict vergeten; het bestand krijgt weer zijn markeringen. */
+  async forgetRemembered(): Promise<void> {
+
+    const file = this.fileState();
+
+    if (file === null || !(await this.act((root, path) => this.backend.forgetResolution(root, path)))) {
+      return;
+    }
+
+    await this.reload();
   }
 
   /** Onthoudt wat er in de editor staat. */

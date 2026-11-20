@@ -25,12 +25,27 @@ export function File(root: string, path: string): $CancellablePromise<$models.Co
 }
 
 /**
+ * Forget vergeet de oplossing die git voor het conflict in path onthield, en maakt het conflict weer zoals het was,
+ * met markeringen. Wat er nu in het bestand staat, gaat eerst als kopie naar de prullenbak.
+ */
+export function Forget(root: string, path: string): $CancellablePromise<void> {
+    return $Call.ByID(1932147030, root, path);
+}
+
+/**
  * MarkResolved markeert path als opgelost zoals het nu in de werkmap staat (of verwijderd, als het
  * er niet meer is). Staan er nog conflictmarkeringen in, dan is de fout markers_remaining, tenzij
  * force.
  */
 export function MarkResolved(root: string, path: string, force: boolean): $CancellablePromise<void> {
     return $Call.ByID(3564060042, root, path, force);
+}
+
+/**
+ * RememberResolutions zegt of git onthoudt hoe je conflicten oplost (rerere.enabled).
+ */
+export function RememberResolutions(root: string): $CancellablePromise<boolean> {
+    return $Call.ByID(3690687155, root);
 }
 
 /**
@@ -47,6 +62,14 @@ export function Resolve(root: string, path: string, resolution: $models.Conflict
  */
 export function Save(root: string, path: string, text: string): $CancellablePromise<void> {
     return $Call.ByID(1425039866, root, path, text);
+}
+
+/**
+ * SetRememberResolutions zet rerere.enabled in de config van deze repository aan of uit. Het geldt voor wat daarna
+ * een conflict geeft; een conflict dat al loopt, is niet met terugwerkende kracht gevolgd.
+ */
+export function SetRememberResolutions(root: string, enabled: boolean): $CancellablePromise<void> {
+    return $Call.ByID(113599713, root, enabled);
 }
 
 // Private type creation functions

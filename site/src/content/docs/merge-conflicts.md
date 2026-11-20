@@ -55,6 +55,24 @@ result for every conflict and explains each choice. Nothing is saved: you read t
 it if you like (`Ctrl+Z` undoes it) and save it yourself. The file is sent to Anthropic for this, so
 leave it out for files you can't share.
 
+### Remember how you resolved a conflict
+
+In a long rebase, or in a merge you have to repeat, the same conflict can come back several times. Git can remember how you
+resolved it and apply that resolution the next time. This feature is called **rerere** ("reuse recorded resolution").
+
+Above the editor there is a checkbox, **Remember how I resolve conflicts in this repository**. It sets `rerere.enabled`
+in the configuration of this repository. It is off by default, and it only affects conflicts that come after you turn it on.
+
+When a conflict returns that you resolved before, the panel says **Resolved before**: git put your earlier resolution in
+the file. The editor still shows the conflict itself, so you decide what happens:
+
+- **Use the remembered resolution** takes the text that git put in the file as the result and marks the file as resolved.
+- **Forget it** makes git forget that resolution. The file gets its conflict markers back, and the file as it was goes to
+  the trash first.
+
+The memory is kept in `.git/rr-cache`, which all worktrees of the repository share. If rerere is off, or the conflict is new,
+the panel looks as it always did. The merge queue is not affected: it builds its trial merge without touching your working tree.
+
 ## The same bar, other operations
 
 A cherry-pick, a revert and a rebase that stop on a conflict use the same bar and the same editor. The
