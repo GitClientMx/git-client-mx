@@ -44,7 +44,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 36 | Bisect met knoppen | Klaar (19 nov. 2026) |
 | 37 | Ondertekende commits | Klaar (19 nov. 2026), ook ondertekende tags en GPG/X.509 instellen (20 nov.); de signing key bij de forge zetten komt met 26 |
 | 38 | macOS en Linux als volwaardige platforms | Idee (18 nov. 2026); een eigen project |
-| 39 | Submodules en LFS | Klaar (19 nov. 2026), ook LFS-locks, pull en push; de commits tussen oud en nieuw in de diff; geneste submodules beheren later |
+| 39 | Submodules en LFS | Klaar (19 nov. 2026), ook LFS-locks, pull en push; de commits tussen oud en nieuw in de diff; geneste submodules (20 nov.) |
 
 ## Sluit aan op waar je vastloopt
 
@@ -1186,4 +1186,10 @@ met hash, onderwerp en auteur, hoogstens 50 per kant (daarboven staat "50+"). `S
 niet uitgecheckt, of kent hij een van de commits niet (nog niet opgehaald), dan staat er een uitleg in
 plaats van een lijst (`SubmoduleRange.Missing`).
 
-Nog open: geneste submodules beheren vanuit de bovenliggende repository (nu via **Open** als tab).
+Geneste submodules (20 nov. 2026): de lijst in Changes toont submodules in submodules, ingesprongen onder hun bovenliggende,
+zodra die uitgecheckt is (`SubmoduleService.tree`, `Submodule.Parent` en `Depth`; hoogstens 4 niveaus en 200
+submodules). Het pad is dat vanaf de geopende root ("libs/mid/deps/inner"). Initialize, Update, Sync address, Open en het
+menu werken er ook op: de app draait git vanuit de repository waar de submodule in staat (`byOwner`). **Update all**
+gaat niveau voor niveau, want wat in een submodule staat weet git pas na zijn Initialize. Elk adres in de boom
+loopt langs `CheckSubmoduleURL`. Go-tests met een bare repository met een submodule met een submodule (lijst, Initialize
+van boven naar beneden, Update all, Range en Sync); Vitest voor de ingesprongen lijst.

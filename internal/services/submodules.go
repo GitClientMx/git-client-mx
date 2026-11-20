@@ -28,11 +28,16 @@ const (
 	SubmoduleMissing       SubmoduleState = "missing"
 )
 
-// Submodule is één submodule op het eerste niveau.
+// Submodule is één submodule, op het eerste niveau of dieper.
 type Submodule struct {
 	Name string `json:"name"`
-	// Path is relatief aan de root, met / als scheidingsteken.
+	// Path is relatief aan de root van de geopende repository, met / als scheidingsteken; bij een
+	// geneste submodule met het pad van zijn bovenliggende submodule ervoor ("libs/a/inner").
 	Path string `json:"path"`
+	// Parent is het pad van de submodule waar deze in zit; leeg op het eerste niveau. Depth is hoe
+	// diep: 0 op het eerste niveau.
+	Parent string `json:"parent"`
+	Depth  int    `json:"depth"`
 	// Root is het volledige pad van de submodule, om hem als eigen repository te openen.
 	Root string `json:"root"`
 	// URL is het adres zonder wachtwoord of token.
@@ -48,7 +53,8 @@ type Submodule struct {
 	// Modified: eigen wijzigingen in gevolgde bestanden; Untracked: nieuwe bestanden.
 	Modified  bool `json:"modified"`
 	Untracked bool `json:"untracked"`
-	// Nested: de submodule heeft zelf submodules; die toont de app als je hem als tab opent.
+	// Nested: de submodule heeft zelf submodules (een eigen .gitmodules). Is hij uitgecheckt, dan
+	// staan ze erna in de lijst, tot MaxSubmoduleDepth niveaus diep.
 	Nested bool `json:"nested"`
 	// UnsafeURL zegt waarom de app dit adres niet ophaalt (zoals ext::); leeg als het goed is.
 	UnsafeURL string `json:"unsafeUrl"`
@@ -65,24 +71,90 @@ func NewSubmoduleService(workspace *Workspace, notifier Notifier) *SubmoduleServ
 	return &SubmoduleService{workspace: workspace, notifier: notifier}
 }
 
-// List geeft de submodules van root op het eerste niveau, op pad: met de vastgelegde en de echte
-// commit en de toestand. Zonder .gitmodules is de lijst leeg (en draait git niet).
+const (
+	// MaxSubmoduleDepth is hoeveel niveaus diep de app submodules in submodules toont.
+	MaxSubmoduleDepth = 4
+	// MaxSubmodules is het grootste aantal submodules dat List geeft; daarboven houdt de app op met
+	// zoeken, zodat een repository vol submodules de lijst niet eindeloos maakt.
+	MaxSubmodules = 200
+)
+
+// submoduleEntry is een submodule in de boom, met waar hij in zit.
+type submoduleEntry struct {
+	git.Submodule
+	// full is het pad vanaf de root van de geopende repository; Path (van git.Submodule) is dat
+	// binnen de repository waar hij in staat.
+	full string
+	// parent is het pad van de submodule waar deze in zit; leeg op het eerste niveau.
+	parent string
+	depth  int
+	// ownerDir is de map van de repository waar hij in staat (root, of een submodule).
+	ownerDir string
+}
+
+// tree geeft de submodules van root en wat daaronder staat, platgeslagen met elke submodule vóór
+// zijn eigen submodules. Alleen wat uitgecheckt is wordt doorzocht: wat daarin staat, weet git pas
+// na Initialize. Hoogstens MaxSubmoduleDepth niveaus en MaxSubmodules submodules.
+func (s *SubmoduleService) tree(ctx context.Context, root string) ([]submoduleEntry, error) {
+	var entries []submoduleEntry
+
+	var walk func(ownerDir, parent string, depth int) error
+	walk = func(ownerDir, parent string, depth int) error {
+		modules, err := s.workspace.git.Submodules(ctx, ownerDir)
+		if err != nil {
+			return err
+		}
+
+		for _, m := range modules {
+			if len(entries) >= MaxSubmodules {
+				return nil
+			}
+
+			full := m.Path
+			if parent != "" {
+				full = parent + "/" + m.Path
+			}
+			entries = append(entries, submoduleEntry{Submodule: m, full: full, parent: parent, depth: depth, ownerDir: ownerDir})
+
+			if m.Nested && depth+1 < MaxSubmoduleDepth {
+				if err := walk(filepath.Join(ownerDir, filepath.FromSlash(m.Path)), full, depth+1); err != nil {
+					return err
+				}
+			}
+		}
+
+		return nil
+	}
+
+	if err := walk(root, "", 0); err != nil {
+		return nil, err
+	}
+
+	return entries, nil
+}
+
+// List geeft de submodules van root, en wat daaronder staat, op pad: met de vastgelegde en de echte
+// commit en de toestand. Een geneste submodule staat na zijn bovenliggende, met zijn pad vanaf root
+// en Parent en Depth. Zonder .gitmodules is de lijst leeg (en draait git niet).
 func (s *SubmoduleService) List(ctx context.Context, root string) ([]Submodule, error) {
 	if err := s.workspace.require(root); err != nil {
 		return nil, err
 	}
 
-	modules, err := s.workspace.git.Submodules(ctx, root)
+	entries, err := s.tree(ctx, root)
 	if err != nil {
 		return nil, toError(err)
 	}
 
-	list := make([]Submodule, 0, len(modules))
-	for _, m := range modules {
+	list := make([]Submodule, 0, len(entries))
+	for _, e := range entries {
+		m := e.Submodule
 		module := Submodule{
 			Name:          m.Name,
-			Path:          m.Path,
-			Root:          filepath.Join(root, filepath.FromSlash(m.Path)),
+			Path:          e.full,
+			Parent:        e.parent,
+			Depth:         e.depth,
+			Root:          filepath.Join(root, filepath.FromSlash(e.full)),
 			URL:           git.StripCredentials(m.URL),
 			GitmodulesURL: git.StripCredentials(m.GitmodulesURL),
 			Branch:        m.Branch,
@@ -103,7 +175,10 @@ func (s *SubmoduleService) List(ctx context.Context, root string) ([]Submodule, 
 }
 
 // Update haalt de submodules op paths op (allemaal als paths leeg is), initialiseert ze zo nodig
-// en zet ze op de vastgelegde commit (`git submodule update --init`). Een submodule met eigen
+// en zet ze op de vastgelegde commit (`git submodule update --init`). Een pad mag ook een geneste
+// submodule zijn ("libs/a/inner"): die komt in de lijst als zijn bovenliggende uitgecheckt is, en
+// wordt bijgewerkt vanuit de bovenliggende. Zonder paden gaat de app niveau voor niveau: eerst het
+// eerste niveau, en wat er dan in staat, tot MaxSubmoduleDepth. Een submodule met eigen
 // wijzigingen die in de weg zitten, laat git staan (local_changes). De voortgang komt als
 // SyncProgress met operatie submodules; annuleren (via de context) stopt git, en aanmelden gaat
 // zoals bij fetch.
@@ -122,36 +197,88 @@ func (s *SubmoduleService) Update(ctx context.Context, root string, paths []stri
 	}
 	defer release()
 
-	modules, err := s.workspace.git.Submodules(ctx, root)
-	if err != nil {
-		return toError(err)
-	}
-
-	targets := modules
 	if len(paths) > 0 {
-		targets = nil
-		for _, p := range paths {
-			i := slices.IndexFunc(modules, func(m git.Submodule) bool { return m.Path == p })
-			if i < 0 {
-				return &Error{Code: CodeNotFound, Detail: p + " is not a submodule"}
-			}
-			targets = append(targets, modules[i])
+		entries, err := s.tree(ctx, root)
+		if err != nil {
+			return toError(err)
 		}
+		targets, err := entriesAt(entries, paths)
+		if err != nil {
+			return err
+		}
+
+		return s.updateEntries(ctx, root, targets)
 	}
-	for _, m := range targets {
-		if err := git.CheckSubmoduleURL(m.URL); err != nil {
-			return &Error{Code: CodeUnsafeURL, Detail: m.Path + ": " + unsafeReason(err)}
+
+	// Alles: niveau voor niveau, want wat in een submodule staat, weet git pas na zijn Initialize.
+	for depth := 0; depth < MaxSubmoduleDepth; depth++ {
+		entries, err := s.tree(ctx, root)
+		if err != nil {
+			return toError(err)
+		}
+		level := slices.DeleteFunc(slices.Clone(entries), func(e submoduleEntry) bool { return e.depth != depth })
+		if len(level) == 0 {
+			break
+		}
+		if err := s.updateEntries(ctx, root, level); err != nil {
+			return err
 		}
 	}
 
-	return toError(s.workspace.git.UpdateSubmodules(ctx, root, paths, s.progress(root)))
+	return nil
 }
 
-// Sync zet het adres van de submodules op paths (allemaal als paths leeg is) uit .gitmodules in de
-// config en in de remote van de submodule (`git submodule sync`), voor als iemand het adres in
-// .gitmodules wijzigde. Het gaat niet over het netwerk en haalt niets op: daarna werkt Update met
-// het nieuwe adres. Dat adres gaat door dezelfde controle als bij Update: met ext:: of een ander
-// gevaarlijk protocol is de fout unsafe_url en draait git niet.
+// entriesAt zoekt de submodules op paths in entries; een pad dat er niet in staat, is not_found.
+func entriesAt(entries []submoduleEntry, paths []string) ([]submoduleEntry, error) {
+	var targets []submoduleEntry
+	for _, p := range paths {
+		i := slices.IndexFunc(entries, func(e submoduleEntry) bool { return e.full == p })
+		if i < 0 {
+			return nil, &Error{Code: CodeNotFound, Detail: p + " is not a submodule"}
+		}
+		targets = append(targets, entries[i])
+	}
+
+	return targets, nil
+}
+
+// byOwner verdeelt de submodules over de repository waar ze in staan: git werkt ze vanuit die
+// repository bij, met hun pad daarin. De volgorde is die van targets.
+func byOwner(targets []submoduleEntry) (owners []string, paths map[string][]string) {
+	paths = map[string][]string{}
+	for _, e := range targets {
+		if _, ok := paths[e.ownerDir]; !ok {
+			owners = append(owners, e.ownerDir)
+		}
+		paths[e.ownerDir] = append(paths[e.ownerDir], e.Path)
+	}
+
+	return owners, paths
+}
+
+// updateEntries controleert de adressen van targets en werkt ze bij, per bovenliggende repository.
+func (s *SubmoduleService) updateEntries(ctx context.Context, root string, targets []submoduleEntry) error {
+	for _, e := range targets {
+		if err := git.CheckSubmoduleURL(e.URL); err != nil {
+			return &Error{Code: CodeUnsafeURL, Detail: e.full + ": " + unsafeReason(err)}
+		}
+	}
+
+	owners, paths := byOwner(targets)
+	for _, owner := range owners {
+		if err := s.workspace.git.UpdateSubmodules(ctx, owner, paths[owner], s.progress(root)); err != nil {
+			return toError(err)
+		}
+	}
+
+	return nil
+}
+
+// Sync zet het adres van de submodules op paths (allemaal als paths leeg is, ook de geneste) uit
+// .gitmodules in de config en in de remote van de submodule (`git submodule sync`), voor als iemand
+// het adres in .gitmodules wijzigde. Het gaat niet over het netwerk en haalt niets op: daarna werkt
+// Update met het nieuwe adres. Dat adres gaat door dezelfde controle als bij Update: met ext:: of
+// een ander gevaarlijk protocol is de fout unsafe_url en draait git niet.
 func (s *SubmoduleService) Sync(ctx context.Context, root string, paths []string) error {
 	for _, p := range paths {
 		if err := validPath(p); err != nil {
@@ -164,27 +291,32 @@ func (s *SubmoduleService) Sync(ctx context.Context, root string, paths []string
 	}
 	defer release()
 
-	modules, err := s.workspace.git.Submodules(ctx, root)
+	entries, err := s.tree(ctx, root)
 	if err != nil {
 		return toError(err)
 	}
-
-	for _, p := range paths {
-		if !slices.ContainsFunc(modules, func(m git.Submodule) bool { return m.Path == p }) {
-			return &Error{Code: CodeNotFound, Detail: p + " is not a submodule"}
+	targets := entries
+	if len(paths) > 0 {
+		if targets, err = entriesAt(entries, paths); err != nil {
+			return err
 		}
 	}
-	for _, m := range modules {
-		if len(paths) > 0 && !slices.Contains(paths, m.Path) {
-			continue
-		}
+
+	for _, e := range targets {
 		// Sync neemt het adres uit .gitmodules over, ook als dat gevaarlijk is.
-		if err := git.CheckSubmoduleURL(cmp.Or(m.GitmodulesURL, m.URL)); err != nil {
-			return &Error{Code: CodeUnsafeURL, Detail: m.Path + ": " + unsafeReason(err)}
+		if err := git.CheckSubmoduleURL(cmp.Or(e.GitmodulesURL, e.URL)); err != nil {
+			return &Error{Code: CodeUnsafeURL, Detail: e.full + ": " + unsafeReason(err)}
 		}
 	}
 
-	return toError(s.workspace.git.SyncSubmodules(ctx, root, paths))
+	owners, ownerPaths := byOwner(targets)
+	for _, owner := range owners {
+		if err := s.workspace.git.SyncSubmodules(ctx, owner, ownerPaths[owner]); err != nil {
+			return toError(err)
+		}
+	}
+
+	return nil
 }
 
 // SubmoduleRangeLimit is het aantal commits dat Range per kant teruggeeft.
@@ -219,11 +351,11 @@ func (s *SubmoduleService) Range(ctx context.Context, root, path, oldCommit, new
 		return SubmoduleRange{}, invalidArgument("old and new must be commit hashes")
 	}
 
-	modules, err := s.workspace.git.Submodules(ctx, root)
+	entries, err := s.tree(ctx, root)
 	if err != nil {
 		return SubmoduleRange{}, toError(err)
 	}
-	if !slices.ContainsFunc(modules, func(m git.Submodule) bool { return m.Path == path }) {
+	if !slices.ContainsFunc(entries, func(e submoduleEntry) bool { return e.full == path }) {
 		return SubmoduleRange{}, &Error{Code: CodeNotFound, Detail: path + " is not a submodule"}
 	}
 

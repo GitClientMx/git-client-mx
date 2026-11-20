@@ -281,7 +281,10 @@ die zie je als je een submodule als eigen tab opent.
   bij `c` vraagt de app de HEAD van de submodule op (`rev-parse`). Uitgecheckt is: er staat een
   `.git` in de map. Toestanden: `uninitialized`, `clean`, `different` (andere commit), `modified`
   (eigen wijzigingen), `conflict`, `missing` (in `.gitmodules`, niet in de index). `nested` als de
-  submodule zelf een `.gitmodules` heeft. Een pad met `..`, `\` of `.git` erin telt niet mee (git
+  submodule zelf een `.gitmodules` heeft; `SubmoduleService.List` loopt daar dan in door (`tree`, tot
+  `MaxSubmoduleDepth` = 4 niveaus en `MaxSubmodules` = 200), met `Parent` en `Depth`, en het pad vanaf de geopende
+  root. Update, Sync en Range zoeken het pad in die boom en werken de submodule bij vanuit de repository waar hij in
+  staat; Update zonder paden gaat niveau voor niveau. Een pad met `..`, `\` of `.git` erin telt niet mee (git
   weigert het ook).
 - **Waar:** in Changes, als groep **Submodules** onder de gewijzigde bestanden, alleen als er
   submodules zijn (de lijst laadt lazy, met `@defer`). Daar zie je ze naast de wijziging die een

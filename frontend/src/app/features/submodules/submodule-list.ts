@@ -100,8 +100,9 @@ export function urlChanged(module: Submodule): boolean {
 /**
  * De submodules van de repository, onder de gewijzigde bestanden in Changes: per submodule de
  * toestand, de commit die er staat tegenover de vastgelegde, en Initialize of Update en Open as
- * tab. Een rechtsklik geeft dezelfde acties, plus pad en adres kopiëren. Geneste submodules toont
- * de lijst niet; die zie je als je de submodule als tab opent.
+ * tab. Een rechtsklik geeft dezelfde acties, plus pad en adres kopiëren. Geneste submodules staan
+ * onder hun bovenliggende, ingesprongen: ze verschijnen als die uitgecheckt is, en hebben dezelfde
+ * acties (bijwerken gaat vanuit de bovenliggende submodule).
  */
 @Component({
   selector: 'app-submodule-list',
@@ -123,6 +124,18 @@ export class SubmoduleList {
   protected readonly action = submoduleAction;
   protected readonly canOpen = canOpenSubmodule;
   protected readonly urlChanged = urlChanged;
+
+  /** De naam om te tonen: het pad binnen de bovenliggende submodule, want de inspringing zegt de rest. */
+  protected label(module: Submodule): string {
+
+    return module.parent === '' ? module.path : module.path.slice(module.parent.length + 1);
+  }
+
+  /** Een submodule met submodules van zichzelf, die niet in de lijst staan (te diep, of er zijn er te veel). */
+  protected hiddenNested(module: Submodule): boolean {
+
+    return module.nested && !this.modules().some((other) => other.parent === module.path);
+  }
 
   protected tone(module: Submodule): string {
 

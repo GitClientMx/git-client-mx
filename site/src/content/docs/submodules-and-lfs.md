@@ -74,8 +74,18 @@ config and into the submodule's own remote (`git submodule sync`); nothing is do
 then uses the new address. The new address goes through the same check as above first. A relative address
 such as `../lib.git` is not reported, because git turns it into a full address when it initializes.
 
-A submodule that has submodules of its own shows the note "Has submodules of its own; open it as a
-tab to see them." Update does not go into those; open the submodule and update there.
+### Submodules inside submodules
+
+A submodule that has submodules of its own lists them right below it, indented one step per level, as soon as
+the submodule is checked out. Until then the app cannot know what is inside: **Initialize** the outer one first, and
+the inner ones appear as *Not initialized*. They have the same buttons: **Initialize**, **Update**, **Sync address**
+and **Open**, and the same right-click menu. The app runs git from the submodule that contains them, so the paths it
+shows (for example `libs/mid/deps/inner`) are always counted from the repository you opened.
+
+**Update all** goes down the tree level by level: first the submodules of your repository, then what turned up inside
+them, and so on. The list goes four levels deep and holds at most 200 submodules; a submodule with more below that
+shows "Has submodules of its own that are not listed here; open it as a tab to see them." Every address in the tree
+goes through the same safety check as the first level.
 
 ### Cloning with submodules
 

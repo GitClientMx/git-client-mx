@@ -28,6 +28,8 @@ export function submodule(overrides: Partial<Submodule> = {}): Submodule {
     modified: false,
     untracked: false,
     nested: false,
+    parent: '',
+    depth: 0,
     unsafeUrl: '',
     ...overrides,
   };

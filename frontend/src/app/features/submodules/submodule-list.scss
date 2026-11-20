@@ -24,7 +24,8 @@
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 0 var(--space-2);
-  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  // Een geneste submodule springt een stap in per niveau.
+  padding: var(--space-1) var(--space-2) var(--space-1) calc(var(--space-3) + var(--depth, 0) * var(--space-4));
   cursor: default;
 
   &:hover {

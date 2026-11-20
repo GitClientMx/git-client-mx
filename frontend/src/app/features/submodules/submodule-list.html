@@ -4,8 +4,14 @@
 
 <ul class="modules" aria-label="Submodules">
   @for (module of modules(); track module.path) {
-    <li class="module" [attr.data-path]="module.path" [cdkContextMenuTriggerFor]="menu" [cdkContextMenuTriggerData]="{ $implicit: module }">
-      <span class="module__path" [title]="module.path + (module.url ? '\n' + module.url : '')">{{ module.path }}</span>
+    <li
+      class="module"
+      [attr.data-path]="module.path"
+      [style.--depth]="module.depth"
+      [cdkContextMenuTriggerFor]="menu"
+      [cdkContextMenuTriggerData]="{ $implicit: module }"
+    >
+      <span class="module__path" [title]="module.path + (module.url ? '\n' + module.url : '')">{{ label(module) }}</span>
       <span class="module__state" [class]="tone(module)">{{ stateText(module) }}</span>
       <span class="module__actions">
         @if (action(module); as action) {
@@ -44,8 +50,8 @@
           </button>
         </span>
       }
-      @if (module.nested) {
-        <span class="module__note">Has submodules of its own; open it as a tab to see them.</span>
+      @if (hiddenNested(module)) {
+        <span class="module__note">Has submodules of its own that are not listed here; open it as a tab to see them.</span>
       }
     </li>
   }

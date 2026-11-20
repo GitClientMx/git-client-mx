@@ -6800,9 +6800,17 @@ export class Submodule {
     "name": string;
 
     /**
-     * Path is relatief aan de root, met / als scheidingsteken.
+     * Path is relatief aan de root van de geopende repository, met / als scheidingsteken; bij een
+     * geneste submodule met het pad van zijn bovenliggende submodule ervoor ("libs/a/inner").
      */
     "path": string;
+
+    /**
+     * Parent is het pad van de submodule waar deze in zit; leeg op het eerste niveau. Depth is hoe
+     * diep: 0 op het eerste niveau.
+     */
+    "parent": string;
+    "depth": number;
 
     /**
      * Root is het volledige pad van de submodule, om hem als eigen repository te openen.
@@ -6851,6 +6859,12 @@ export class Submodule {
         }
         if (!("path" in $$source)) {
             this["path"] = "";
+        }
+        if (!("parent" in $$source)) {
+            this["parent"] = "";
+        }
+        if (!("depth" in $$source)) {
+            this["depth"] = 0;
         }
         if (!("root" in $$source)) {
             this["root"] = "";

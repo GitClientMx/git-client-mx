@@ -146,10 +146,28 @@ describe('SubmoduleList', () => {
     await vi.waitFor(() => expect(root.querySelector('.note--danger')?.textContent).toContain('ext::'));
   });
 
-  it('wijst op geneste submodules', async () => {
+  it('wijst op geneste submodules die niet in de lijst staan', async () => {
     const root = await render([submodule({ nested: true })]);
 
-    expect(row(root, 'sub/lib').textContent).toContain('Has submodules of its own');
+    expect(row(root, 'sub/lib').textContent).toContain('Has submodules of its own that are not listed here');
+  });
+
+  it('toont geneste submodules onder hun bovenliggende, ingesprongen, met dezelfde acties', async () => {
+    const root = await render([
+      submodule({ nested: true }),
+      submodule({ name: 'deps/inner', path: 'sub/lib/deps/inner', parent: 'sub/lib', depth: 1, root: 'C:/projects/demo/sub/lib/deps/inner' }),
+    ]);
+
+    const nested = row(root, 'sub/lib/deps/inner');
+
+    expect(row(root, 'sub/lib').textContent).not.toContain('not listed here');
+    expect(nested.querySelector('.module__path')?.textContent?.trim()).toBe('deps/inner');
+    expect(nested.style.getPropertyValue('--depth')).toBe('1');
+    expect(nested.querySelector('.module__path')?.getAttribute('title')).toContain('sub/lib/deps/inner');
+
+    // Bijwerken gaat met het pad vanaf de root; de backend zoekt de bovenliggende zelf.
+    button(nested, 'Open')?.click();
+    await vi.waitFor(() => expect(backend.openRepository).toHaveBeenCalledWith('C:/projects/demo/sub/lib/deps/inner'));
   });
 
   it('heeft de acties ook in het contextmenu', async () => {

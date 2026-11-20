@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -388,5 +389,140 @@ func TestSubmoduleServiceRange(t *testing.T) {
 	}
 	if _, err := s.submodules.Range(ctx, s.root, "sub/lib", "--help", tip); !errors.As(err, &serviceErr) || serviceErr.Code != CodeInvalidArgument {
 		t.Errorf("Range met een ongeldige hash = %v, wil invalid_argument", err)
+	}
+}
+
+// newNestedEnv is een repository super met de submodule libs/mid, die zelf de submodule deps/inner
+// heeft. Het is een clone zonder submodules, geopend als env.
+func newNestedEnv(t *testing.T) *submoduleEnv {
+	t.Helper()
+
+	e := newEnv(t)
+	base := t.TempDir()
+	innerWork, inner := filepath.Join(base, "innerwork"), filepath.Join(base, "inner.git")
+	midWork, mid := filepath.Join(base, "midwork"), filepath.Join(base, "mid.git")
+	super := filepath.Join(base, "super")
+	allow := []string{"-c", "protocol.file.allow=always"}
+
+	runIn(t, base, "init", "--quiet", "--initial-branch=main", innerWork)
+	commitIn(t, innerWork, "i.txt", "inner\n")
+	runIn(t, base, "clone", "--quiet", "--bare", "--", innerWork, inner)
+
+	runIn(t, base, "init", "--quiet", "--initial-branch=main", midWork)
+	commitIn(t, midWork, "m.txt", "mid\n")
+	runIn(t, midWork, append(slices.Clone(allow), "submodule", "add", "--quiet", "--", inner, "deps/inner")...)
+	runIn(t, midWork, "commit", "--quiet", "-m", "inner as a submodule")
+	runIn(t, base, "clone", "--quiet", "--bare", "--", midWork, mid)
+
+	runIn(t, base, "init", "--quiet", "--initial-branch=main", super)
+	commitIn(t, super, "readme.txt", "super\n")
+	runIn(t, super, append(slices.Clone(allow), "submodule", "add", "--quiet", "--", mid, "libs/mid")...)
+	runIn(t, super, "commit", "--quiet", "-m", "mid as a submodule")
+	runIn(t, base, "clone", "--quiet", "--", super, e.dir)
+
+	repo, err := e.repos.Open(context.Background(), e.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.root = repo.Root
+	e.workspace.git.SetExtraEnv(fileProtocolEnv)
+
+	notifier := &fakeNotifier{}
+
+	return &submoduleEnv{env: e, base: base, super: super, notifier: notifier, submodules: NewSubmoduleService(e.workspace, notifier)}
+}
+
+func paths(list []Submodule) []string {
+	out := make([]string, 0, len(list))
+	for _, m := range list {
+		out = append(out, m.Path)
+	}
+
+	return out
+}
+
+func TestNestedSubmodulesAreListedAndUpdatedFromTheParent(t *testing.T) {
+	t.Parallel()
+
+	s := newNestedEnv(t)
+	ctx := context.Background()
+
+	// Zolang de submodule leeg is, weet niemand wat erin staat.
+	if list := s.list(); len(list) != 1 || list[0].Path != "libs/mid" || list[0].Depth != 0 || list[0].Parent != "" {
+		t.Fatalf("voor Initialize: %+v", list)
+	}
+	// Een geneste submodule heet pas een pad als zijn bovenliggende er is.
+	if err := s.submodules.Update(ctx, s.root, []string{"libs/mid/deps/inner"}); errorCode(err) != CodeNotFound {
+		t.Errorf("geneste submodule in een lege submodule = %v; want %s", err, CodeNotFound)
+	}
+
+	if err := s.submodules.Update(ctx, s.root, []string{"libs/mid"}); err != nil {
+		t.Fatal(err)
+	}
+	list := s.list()
+	if got := strings.Join(paths(list), " "); got != "libs/mid libs/mid/deps/inner" {
+		t.Fatalf("na Initialize van de bovenliggende: %s", got)
+	}
+	mid, inner := list[0], list[1]
+	if !mid.Nested || mid.State != SubmoduleClean {
+		t.Errorf("libs/mid = %+v", mid)
+	}
+	if inner.Parent != "libs/mid" || inner.Depth != 1 || inner.Name != "deps/inner" || inner.State != SubmoduleUninitialized ||
+		inner.Root != filepath.Join(s.root, "libs", "mid", "deps", "inner") {
+		t.Errorf("libs/mid/deps/inner = %+v", inner)
+	}
+
+	// Het pad zonder voorvoegsel is geen submodule van deze repository.
+	if err := s.submodules.Update(ctx, s.root, []string{"deps/inner"}); errorCode(err) != CodeNotFound {
+		t.Errorf("pad binnen de submodule = %v; want %s", err, CodeNotFound)
+	}
+
+	if err := s.submodules.Update(ctx, s.root, []string{"libs/mid/deps/inner"}); err != nil {
+		t.Fatal(err)
+	}
+	if list := s.list(); list[1].State != SubmoduleClean || list[1].Current == "" {
+		t.Errorf("na Initialize van de geneste: %+v", list[1])
+	}
+}
+
+func TestUpdateAllGoesDownTheTree(t *testing.T) {
+	t.Parallel()
+
+	s := newNestedEnv(t)
+
+	// Zonder paden: eerst het eerste niveau, en dan wat daarin staat.
+	if err := s.submodules.Update(context.Background(), s.root, nil); err != nil {
+		t.Fatal(err)
+	}
+	list := s.list()
+	if len(list) != 2 || list[0].State != SubmoduleClean || list[1].State != SubmoduleClean {
+		t.Errorf("na Update all: %+v", list)
+	}
+}
+
+func TestNestedSubmoduleRangeAndSync(t *testing.T) {
+	t.Parallel()
+
+	s := newNestedEnv(t)
+	ctx := context.Background()
+
+	if err := s.submodules.Update(ctx, s.root, nil); err != nil {
+		t.Fatal(err)
+	}
+	inner := s.list()[1]
+
+	// Een geneste submodule heeft ook zijn commits tussen oud en nieuw, en een adres om te synchroniseren.
+	rng, err := s.submodules.Range(ctx, s.root, inner.Path, inner.Current, inner.Current)
+	if err != nil || rng.Missing {
+		t.Errorf("Range = %+v, %v", rng, err)
+	}
+	if err := s.submodules.Sync(ctx, s.root, []string{inner.Path}); err != nil {
+		t.Errorf("Sync = %v", err)
+	}
+	if err := s.submodules.Sync(ctx, s.root, nil); err != nil {
+		t.Errorf("Sync alles = %v", err)
+	}
+	if err := s.submodules.Sync(ctx, s.root, []string{"libs/mid/nope"}); errorCode(err) != CodeNotFound {
+		t.Errorf("Sync van een pad dat er niet is = %v; want %s", err, CodeNotFound)
 	}
 }
