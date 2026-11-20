@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"errors"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -43,6 +45,12 @@ type PullRequestInput struct {
 	Base   string `json:"base"`
 	Title  string `json:"title"`
 	Body   string `json:"body"`
+	// Draft: maak er een concept van, nog niet klaar voor review.
+	Draft bool `json:"draft"`
+	// Labels (namen van labels die al bestaan) en Reviewers (gebruikersnamen) zijn optioneel. Wat de
+	// forge niet kent of niet aanneemt, komt terug als Warnings; de request wordt dan toch gemaakt.
+	Labels    []string `json:"labels"`
+	Reviewers []string `json:"reviewers"`
 }
 
 // PullRequestResult is wat de forge maakte.
@@ -54,6 +62,8 @@ type PullRequestResult struct {
 	// Existing: de forge had al een open request voor deze branch en basis; de app maakte er geen
 	// nieuwe en geeft de bestaande.
 	Existing bool `json:"existing"`
+	// Warnings zijn de labels of reviewers die niet gelukt zijn.
+	Warnings []string `json:"warnings"`
 }
 
 // PullRequestSupport zegt wat de forge achter de remote van root kan. Een remote zonder forge die de
@@ -98,6 +108,14 @@ func (s *ForgeService) CreatePullRequest(ctx context.Context, root string, input
 	case input.Branch == input.Base:
 		return PullRequestResult{}, invalidArgument("the branch and the base are the same")
 	}
+	labels, err := cleanNames(input.Labels, "label", labelName)
+	if err != nil {
+		return PullRequestResult{}, err
+	}
+	reviewers, err := cleanNames(input.Reviewers, "reviewer", userName)
+	if err != nil {
+		return PullRequestResult{}, err
+	}
 
 	runner := s.workspace.git
 	for _, name := range []string{input.Branch, input.Base} {
@@ -135,7 +153,9 @@ func (s *ForgeService) CreatePullRequest(ctx context.Context, root string, input
 		return PullRequestResult{}, toError(err)
 	}
 
-	request := forge.PullRequestRequest{Title: title, Body: body, Head: input.Branch, Base: input.Base}
+	request := forge.PullRequestRequest{
+		Title: title, Body: body, Head: input.Branch, Base: input.Base, Draft: input.Draft, Labels: labels, Reviewers: reviewers,
+	}
 	created, err := requester.CreatePullRequest(ctx, request)
 	existing := false
 	if errors.Is(err, forge.ErrRequestExists) {
@@ -148,7 +168,9 @@ func (s *ForgeService) CreatePullRequest(ctx context.Context, root string, input
 		return PullRequestResult{}, forgeRequestError(err)
 	}
 
-	return PullRequestResult{URL: created.URL, Number: created.Number, Name: forge.RequestName(target.kind), Existing: existing}, nil
+	return PullRequestResult{
+		URL: created.URL, Number: created.Number, Name: forge.RequestName(target.kind), Existing: existing, Warnings: created.Warnings,
+	}, nil
 }
 
 // forgeRequestError zet een fout van de forge om in een foutcode met, waar het kan, zijn melding.
@@ -167,4 +189,36 @@ func forgeRequestError(err error) error {
 	default:
 		return &Error{Code: CodeForgeRejected, Detail: cutText(err.Error(), 500)}
 	}
+}
+
+// maxRequestNames is hoeveel labels of reviewers één request mag krijgen.
+const maxRequestNames = 20
+
+var (
+	// labelName: een label heeft geen komma (GitLab zet ze er zo aan elkaar) en geen stuurtekens.
+	labelName = regexp.MustCompile(`^[^,\x00-\x1f\x7f]{1,100}$`)
+	// userName is een gebruikersnaam bij een forge.
+	userName = regexp.MustCompile(`^[A-Za-z0-9_.@-]{1,100}$`)
+)
+
+// cleanNames maakt van wat de gebruiker typte een lijst: zonder lege namen en dubbele, en elke naam
+// moet bij pattern passen. what is "label" of "reviewer", voor de melding.
+func cleanNames(names []string, what string, pattern *regexp.Regexp) ([]string, error) {
+	var clean []string
+
+	for _, name := range names {
+		name = strings.TrimSpace(name)
+		switch {
+		case name == "" || slices.Contains(clean, name):
+			continue
+		case !pattern.MatchString(name):
+			return nil, invalidArgument("not a valid " + what + ": " + cutText(name, 40))
+		}
+		clean = append(clean, name)
+	}
+	if len(clean) > maxRequestNames {
+		return nil, invalidArgument("too many " + what + "s")
+	}
+
+	return clean, nil
 }

@@ -571,6 +571,14 @@ Fase 3 is klaar (19 nov. 2026): **Release…** in de werkbalk van Branches.
 - Tests: `release_test.go` (versies, plan, tag maken en pushen naar een kale repository, weigeringen,
   geen tag na een mislukte push) en Vitest voor store, dialoog en pagina.
 
+Labels, reviewers en concept (20 nov. 2026): het dialoogje heeft **Create as a draft**, **Labels** en **Reviewers**
+(`PullRequestRequest.Draft/Labels/Reviewers`; maximaal 20 elk, een label zonder komma, een gebruikersnaam zonder pad).
+GitHub: `draft: true`, daarna `POST /issues/{n}/labels` en `/pulls/{n}/requested_reviewers`. GitLab: de titel krijgt
+"Draft: ", `labels` gaat mee in de aanvraag en de reviewers worden eerst als gebruiker opgezocht (`reviewer_ids`).
+Forgejo en Gitea: titel met "WIP: ", labelnamen worden via `/labels` naar ID's omgezet en de reviewers volgen na de
+aanvraag. Wat niet lukt (onbekend label, geen recht, onbekende gebruiker) komt als `PullRequestResult.Warnings` terug en
+staat in de melding; de request zelf blijft bestaan. Go-tests voor de drie adapters en de service; Vitest voor de dialoog.
+
 Een bestaande request (20 nov. 2026): bestaat er voor de branch en basis al een open request, dan
 zoekt de app die op (`PullRequester.FindPullRequest`: GitHub filtert op `head` en `base`, GitLab op
 `source_branch` en `target_branch`, Forgejo leest de open requests en kiest) en opent hij die in plaats van
@@ -594,7 +602,7 @@ Go-tests voor kluis en SSH-host, de invoer en de keuze; Vitest voor het blok.
 Nog open:
 - De release zelf op de forge (de pagina met de assets) volgt de app niet, alleen CI van de commit:
   dat is per forge anders. Een release maken op de forge zonder tag-workflow kan de app niet.
-- De request bevat geen labels, reviewers of concept-status.
+- Een SSH-remote kan een request maken, als er een token voor de host is (Forge tokens).
 - Bitbucket Pipelines en Azure Pipelines.
 
 ## Zonder AI: wat een git-client verder sterk maakt

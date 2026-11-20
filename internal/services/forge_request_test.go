@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -42,6 +43,11 @@ func newRequestForge(t *testing.T) *requestForge {
 		switch {
 		case r.URL.Path == "/api/v1/version":
 			_, _ = w.Write([]byte(`{"version":"11.0.1+gitea-1.22.0"}`))
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/repos/team/app/labels":
+			_, _ = w.Write([]byte(`[{"id":5,"name":"bug"}]`))
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/repos/team/app/pulls/5/requested_reviewers":
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(`[]`))
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/user/repos":
 			f.mu.Lock()
 			repos := f.repos
@@ -356,4 +362,49 @@ func TestRepositoriesListsWhatTheUserCanClone(t *testing.T) {
 	if repositories, err := service.Repositories(ctx, host); err != nil || len(repositories) != 3 {
 		t.Errorf("met een token uit de kluis = %d, %v", len(repositories), err)
 	}
+}
+
+func TestCreatePullRequestWithDraftLabelsAndReviewers(t *testing.T) {
+	t.Parallel()
+
+	f := newRequestForge(t)
+	e, _ := requestRepo(t, f)
+	service := requestService(e, f, "geheim")
+	ctx := context.Background()
+
+	result, err := service.CreatePullRequest(ctx, e.root, PullRequestInput{
+		Branch: "agent/one", Base: "main", Title: "Add retries", Draft: true,
+		Labels: []string{" bug ", "bug", "", "unknown"}, Reviewers: []string{"jan", " "},
+	})
+	if err != nil || result.Number != 5 {
+		t.Fatalf("CreatePullRequest = %+v, %v", result, err)
+	}
+	if len(f.posted) != 1 || f.posted[0]["title"] != "WIP: Add retries" {
+		t.Errorf("request = %v", f.posted)
+	}
+	if len(result.Warnings) != 1 || result.Warnings[0] != "Could not find the label unknown." {
+		t.Errorf("waarschuwingen = %q", result.Warnings)
+	}
+
+	for name, input := range map[string]PullRequestInput{
+		"label met komma":  {Branch: "agent/one", Base: "main", Title: "T", Labels: []string{"a,b"}},
+		"reviewer met pad": {Branch: "agent/one", Base: "main", Title: "T", Reviewers: []string{"../x"}},
+		"te veel labels":   {Branch: "agent/one", Base: "main", Title: "T", Labels: manyNames(maxRequestNames + 1)},
+	} {
+		if _, err := service.CreatePullRequest(ctx, e.root, input); errorCode(err) != CodeInvalidArgument {
+			t.Errorf("%s: %v; want %s", name, err, CodeInvalidArgument)
+		}
+	}
+	if len(f.posted) != 1 {
+		t.Errorf("een ongeldige invoer bereikte de forge: %d requests", len(f.posted))
+	}
+}
+
+func manyNames(n int) []string {
+	names := make([]string, n)
+	for i := range names {
+		names[i] = fmt.Sprintf("label%d", i)
+	}
+
+	return names
 }

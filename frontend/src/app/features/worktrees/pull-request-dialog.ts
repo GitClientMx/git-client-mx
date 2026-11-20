@@ -22,6 +22,18 @@ export interface PullRequestChoice {
   base: string;
   title: string;
   body: string;
+  /** Een concept: nog niet klaar voor review. */
+  draft: boolean;
+  /** Namen van labels die al bestaan bij de repository. */
+  labels: string[];
+  /** Gebruikersnamen. */
+  reviewers: string[];
+}
+
+/** Maakt van "a, b,, c" de lijst ["a", "b", "c"]. */
+export function splitNames(text: string): string[] {
+
+  return text.split(',').map((name) => name.trim()).filter((name) => name !== '');
 }
 
 /**
@@ -42,6 +54,14 @@ export interface PullRequestChoice {
       <input id="pr-base" class="field__input" autocomplete="off" spellcheck="false" [value]="base()" (input)="base.set(text($event))" />
       <label class="dialog__hint" for="pr-body">Description</label>
       <textarea id="pr-body" class="field__input pr__body" rows="8" spellcheck="true" [value]="body()" (input)="body.set(text($event))"></textarea>
+      <label class="dialog__option">
+        <input type="checkbox" [checked]="draft()" (change)="draft.set($any($event.target).checked)" />
+        Create as a draft
+      </label>
+      <label class="dialog__hint" for="pr-labels">Labels (optional, separated by commas; they must exist already)</label>
+      <input id="pr-labels" class="field__input" autocomplete="off" spellcheck="false" [value]="labels()" (input)="labels.set(text($event))" />
+      <label class="dialog__hint" for="pr-reviewers">Reviewers (optional, user names separated by commas)</label>
+      <input id="pr-reviewers" class="field__input" autocomplete="off" spellcheck="false" [value]="reviewers()" (input)="reviewers.set(text($event))" />
       <div class="dialog__actions">
         <button type="button" class="button" (click)="ref.close(null)">Cancel</button>
         <button type="submit" class="button button--primary" [disabled]="!valid()">Push and create</button>
@@ -63,6 +83,9 @@ export class PullRequestDialog {
   protected readonly title = signal(this.options.title);
   protected readonly base = signal(this.options.base);
   protected readonly body = signal(this.options.body);
+  protected readonly draft = signal(false);
+  protected readonly labels = signal('');
+  protected readonly reviewers = signal('');
 
   protected readonly valid = computed(() => this.title().trim() !== '' && this.base().trim() !== '' && this.base().trim() !== this.options.branch);
 
@@ -76,7 +99,14 @@ export class PullRequestDialog {
     event.preventDefault();
 
     if (this.valid()) {
-      this.ref.close({ base: this.base().trim(), title: this.title().trim(), body: this.body().trim() });
+      this.ref.close({
+        base: this.base().trim(),
+        title: this.title().trim(),
+        body: this.body().trim(),
+        draft: this.draft(),
+        labels: splitNames(this.labels()),
+        reviewers: splitNames(this.reviewers()),
+      });
     }
   }
 }

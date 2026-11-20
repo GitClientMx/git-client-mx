@@ -4346,6 +4346,18 @@ export class PullRequestInput {
     "title": string;
     "body": string;
 
+    /**
+     * Draft: maak er een concept van, nog niet klaar voor review.
+     */
+    "draft": boolean;
+
+    /**
+     * Labels (namen van labels die al bestaan) en Reviewers (gebruikersnamen) zijn optioneel. Wat de
+     * forge niet kent of niet aanneemt, komt terug als Warnings; de request wordt dan toch gemaakt.
+     */
+    "labels": string[];
+    "reviewers": string[];
+
     /** Creates a new PullRequestInput instance. */
     constructor($$source: Partial<PullRequestInput> = {}) {
         if (!("branch" in $$source)) {
@@ -4360,6 +4372,15 @@ export class PullRequestInput {
         if (!("body" in $$source)) {
             this["body"] = "";
         }
+        if (!("draft" in $$source)) {
+            this["draft"] = false;
+        }
+        if (!("labels" in $$source)) {
+            this["labels"] = [];
+        }
+        if (!("reviewers" in $$source)) {
+            this["reviewers"] = [];
+        }
 
         Object.assign(this, $$source);
     }
@@ -4368,7 +4389,15 @@ export class PullRequestInput {
      * Creates a new PullRequestInput instance from a string or object.
      */
     static createFrom($$source: any = {}): PullRequestInput {
+        const $$createField4_0 = $Create.Array($Create.Any);
+        const $$createField5_0 = $Create.Array($Create.Any);
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("labels" in $$parsedSource) {
+            $$parsedSource["labels"] = $$createField4_0($$parsedSource["labels"]);
+        }
+        if ("reviewers" in $$parsedSource) {
+            $$parsedSource["reviewers"] = $$createField5_0($$parsedSource["reviewers"]);
+        }
         return new PullRequestInput($$parsedSource as Partial<PullRequestInput>);
     }
 }
@@ -4391,6 +4420,11 @@ export class PullRequestResult {
      */
     "existing": boolean;
 
+    /**
+     * Warnings zijn de labels of reviewers die niet gelukt zijn.
+     */
+    "warnings": string[];
+
     /** Creates a new PullRequestResult instance. */
     constructor($$source: Partial<PullRequestResult> = {}) {
         if (!("url" in $$source)) {
@@ -4405,6 +4439,9 @@ export class PullRequestResult {
         if (!("existing" in $$source)) {
             this["existing"] = false;
         }
+        if (!("warnings" in $$source)) {
+            this["warnings"] = [];
+        }
 
         Object.assign(this, $$source);
     }
@@ -4413,7 +4450,11 @@ export class PullRequestResult {
      * Creates a new PullRequestResult instance from a string or object.
      */
     static createFrom($$source: any = {}): PullRequestResult {
+        const $$createField4_0 = $Create.Array($Create.Any);
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("warnings" in $$parsedSource) {
+            $$parsedSource["warnings"] = $$createField4_0($$parsedSource["warnings"]);
+        }
         return new PullRequestResult($$parsedSource as Partial<PullRequestResult>);
     }
 }

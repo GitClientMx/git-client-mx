@@ -222,7 +222,15 @@ export class WorktreeActions {
       return;
     }
 
-    const result = await this.forge.createRequest({ branch: worktree.branch, base: choice.base, title: choice.title, body: choice.body });
+    const result = await this.forge.createRequest({
+      branch: worktree.branch,
+      base: choice.base,
+      title: choice.title,
+      body: choice.body,
+      draft: choice.draft,
+      labels: choice.labels,
+      reviewers: choice.reviewers,
+    });
 
     if (result === null) {
       return;
@@ -230,7 +238,7 @@ export class WorktreeActions {
 
     const verb = result.existing ? 'Opened the existing' : 'Created';
 
-    this.store.announce(`${verb} ${result.name} #${result.number} for ${worktree.branch}.`);
+    this.store.announce([`${verb} ${result.name} #${result.number} for ${worktree.branch}.`, ...result.warnings].join(' '));
     await this.backend.openUrl(result.url).catch(() => undefined);
   }
 

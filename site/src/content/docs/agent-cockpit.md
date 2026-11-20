@@ -87,6 +87,12 @@ worktree with its own commits gets **Create pull request…** in its menu and ne
 [merge dossier](../merge-queue/#the-merge-dossier): what was asked and what the agent did. Change them if you
 like, pick the branch it should go into, and press **Push and create**.
 
+Optionally you can also tick **Create as a draft**, name **Labels** and ask **Reviewers**. Labels must already exist in the
+repository (the app does not create them) and reviewers are user names on that forge, both separated by commas. The request is
+made first; if the forge refuses a label or a reviewer (an unknown name, a token that may not do it), the app tells you which one
+in the notice and leaves the request as it is. On GitHub a draft is a real draft; GitLab and Forgejo or Gitea mark it with a
+`Draft:` or `WIP:` prefix in the title.
+
 The app pushes the branch to the remote, asks the forge to create the request, and opens its page in your
 browser. It never forces a push: if the branch on the remote is further along, you get the usual *push
 rejected*. If there is already an open request for that branch, the app finds it and opens that one instead

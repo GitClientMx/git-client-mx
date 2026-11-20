@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 )
 
@@ -23,6 +24,13 @@ type PullRequestRequest struct {
 	// Head is de branch met de wijzigingen, Base de branch waarin ze moeten komen.
 	Head string
 	Base string
+	// Draft maakt er een concept van: nog niet klaar voor review.
+	Draft bool
+	// Labels zijn namen van labels die al bij de repository bestaan; Reviewers zijn
+	// gebruikersnamen. Wat de forge niet kent of niet aanneemt, komt als waarschuwing terug en
+	// laat de request zelf staan.
+	Labels    []string
+	Reviewers []string
 }
 
 // PullRequest is een pull of merge request die de forge maakte.
@@ -30,6 +38,8 @@ type PullRequest struct {
 	// URL is de pagina op de forge.
 	URL    string
 	Number int
+	// Warnings zijn de extra's (labels, reviewers) die niet gelukt zijn. De request bestaat dan wel.
+	Warnings []string
 }
 
 // PullRequester is een Adapter die ook een pull of merge request kan maken. Een forge die dat niet
@@ -176,7 +186,10 @@ func existsMessage(message string) bool {
 // CreatePullRequest maakt een pull request op GitHub of GitHub Enterprise Server.
 func (g *GitHubAdapter) CreatePullRequest(ctx context.Context, req PullRequestRequest) (PullRequest, error) {
 	target := fmt.Sprintf("%s/repos/%s/%s/pulls", g.API, url.PathEscape(g.Owner), url.PathEscape(g.Repo))
-	body := map[string]string{"title": req.Title, "body": req.Body, "head": req.Head, "base": req.Base}
+	body := map[string]any{"title": req.Title, "body": req.Body, "head": req.Head, "base": req.Base}
+	if req.Draft {
+		body["draft"] = true
+	}
 
 	var reply struct {
 		URL    string `json:"html_url"`
@@ -186,13 +199,54 @@ func (g *GitHubAdapter) CreatePullRequest(ctx context.Context, req PullRequestRe
 		return PullRequest{}, err
 	}
 
-	return PullRequest{URL: reply.URL, Number: reply.Number}, nil
+	created := PullRequest{URL: reply.URL, Number: reply.Number}
+	var ignore json.RawMessage
+	if len(req.Labels) > 0 {
+		labels := fmt.Sprintf("%s/repos/%s/%s/issues/%d/labels", g.API, url.PathEscape(g.Owner), url.PathEscape(g.Repo), reply.Number)
+		if err := g.Client.postJSON(ctx, labels, githubHeader, map[string][]string{"labels": req.Labels}, &ignore); err != nil {
+			created.Warnings = append(created.Warnings, extraWarning("add the labels", err))
+		}
+	}
+	if len(req.Reviewers) > 0 {
+		reviewers := fmt.Sprintf("%s/repos/%s/%s/pulls/%d/requested_reviewers", g.API, url.PathEscape(g.Owner), url.PathEscape(g.Repo), reply.Number)
+		if err := g.Client.postJSON(ctx, reviewers, githubHeader, map[string][]string{"reviewers": req.Reviewers}, &ignore); err != nil {
+			created.Warnings = append(created.Warnings, extraWarning("ask the reviewers", err))
+		}
+	}
+
+	return created, nil
 }
 
 // CreatePullRequest maakt een merge request op GitLab.
 func (g *GitLabAdapter) CreatePullRequest(ctx context.Context, req PullRequestRequest) (PullRequest, error) {
 	target := fmt.Sprintf("%s/projects/%s/merge_requests", g.API, url.PathEscape(g.Project))
-	body := map[string]string{"title": req.Title, "description": req.Body, "source_branch": req.Head, "target_branch": req.Base}
+	title := req.Title
+	if req.Draft {
+		// GitLab maakt er een concept van aan het voorvoegsel "Draft:".
+		title = "Draft: " + title
+	}
+	body := map[string]any{"title": title, "description": req.Body, "source_branch": req.Head, "target_branch": req.Base}
+	if len(req.Labels) > 0 {
+		body["labels"] = strings.Join(req.Labels, ",")
+	}
+
+	// Reviewers zijn bij GitLab gebruikers-ID's, geen namen: eerst opzoeken.
+	var warnings []string
+	var ids []int
+	for _, name := range req.Reviewers {
+		var users []struct {
+			ID int `json:"id"`
+		}
+		if err := g.Client.getJSON(ctx, g.API+"/users?username="+url.QueryEscape(name), nil, &users); err != nil || len(users) == 0 {
+			warnings = append(warnings, "Could not find the reviewer "+name+".")
+
+			continue
+		}
+		ids = append(ids, users[0].ID)
+	}
+	if len(ids) > 0 {
+		body["reviewer_ids"] = ids
+	}
 
 	var reply struct {
 		URL    string `json:"web_url"`
@@ -202,13 +256,40 @@ func (g *GitLabAdapter) CreatePullRequest(ctx context.Context, req PullRequestRe
 		return PullRequest{}, err
 	}
 
-	return PullRequest{URL: reply.URL, Number: reply.Number}, nil
+	return PullRequest{URL: reply.URL, Number: reply.Number, Warnings: warnings}, nil
 }
 
 // CreatePullRequest maakt een pull request op Forgejo of Gitea.
 func (f *ForgejoAdapter) CreatePullRequest(ctx context.Context, req PullRequestRequest) (PullRequest, error) {
 	target := fmt.Sprintf("%s/repos/%s/%s/pulls", f.API, url.PathEscape(f.Owner), url.PathEscape(f.Repo))
-	body := map[string]string{"title": req.Title, "body": req.Body, "head": req.Head, "base": req.Base}
+	title := req.Title
+	if req.Draft {
+		// Forgejo en Gitea maken er een concept van aan het voorvoegsel "WIP:".
+		title = "WIP: " + title
+	}
+	body := map[string]any{"title": title, "body": req.Body, "head": req.Head, "base": req.Base}
+
+	// Labels zijn bij Forgejo ID's, geen namen: eerst de labels van de repository ophalen.
+	var warnings []string
+	if len(req.Labels) > 0 {
+		var existing []forgejoLabel
+		list := fmt.Sprintf("%s/repos/%s/%s/labels?limit=50", f.API, url.PathEscape(f.Owner), url.PathEscape(f.Repo))
+		err := f.Client.getJSON(ctx, list, nil, &existing)
+
+		var ids []int64
+		for _, name := range req.Labels {
+			index := slices.IndexFunc(existing, func(label forgejoLabel) bool { return strings.EqualFold(label.Name, name) })
+			if err != nil || index < 0 {
+				warnings = append(warnings, "Could not find the label "+name+".")
+
+				continue
+			}
+			ids = append(ids, existing[index].ID)
+		}
+		if len(ids) > 0 {
+			body["labels"] = ids
+		}
+	}
 
 	var reply struct {
 		URL    string `json:"html_url"`
@@ -218,7 +299,17 @@ func (f *ForgejoAdapter) CreatePullRequest(ctx context.Context, req PullRequestR
 		return PullRequest{}, err
 	}
 
-	return PullRequest{URL: reply.URL, Number: reply.Number}, nil
+	created := PullRequest{URL: reply.URL, Number: reply.Number, Warnings: warnings}
+	if len(req.Reviewers) > 0 {
+		reviewers := fmt.Sprintf("%s/repos/%s/%s/pulls/%d/requested_reviewers", f.API, url.PathEscape(f.Owner), url.PathEscape(f.Repo), reply.Number)
+
+		var ignore json.RawMessage
+		if err := f.Client.postJSON(ctx, reviewers, nil, map[string][]string{"reviewers": req.Reviewers}, &ignore); err != nil {
+			created.Warnings = append(created.Warnings, extraWarning("ask the reviewers", err))
+		}
+	}
+
+	return created, nil
 }
 
 // FindPullRequest zoekt de open pull request van head naar base op GitHub.
@@ -284,4 +375,25 @@ func (f *ForgejoAdapter) FindPullRequest(ctx context.Context, req PullRequestReq
 	}
 
 	return PullRequest{}, false, nil
+}
+
+// forgejoLabel is een label van een repository bij Forgejo of Gitea.
+type forgejoLabel struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+// extraWarning maakt van een mislukt extra (labels, reviewers) een zin voor de gebruiker, met de
+// melding van de forge als die er is. Het token komt er nooit in.
+func extraWarning(what string, err error) string {
+	var rejected *RejectedError
+
+	switch {
+	case errors.Is(err, ErrNoAccess):
+		return "Could not " + what + ": the token is not allowed to do that."
+	case errors.As(err, &rejected) && rejected.Message != "":
+		return "Could not " + what + ": " + strings.TrimRight(rejected.Message, ". ") + "."
+	default:
+		return "Could not " + what + "."
+	}
 }

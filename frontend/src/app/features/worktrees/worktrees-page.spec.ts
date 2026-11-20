@@ -580,7 +580,7 @@ describe('WorktreesPage', () => {
     backend.pullRequestSupport.mockResolvedValue({ supported: true, name: 'merge request', host: 'gitlab.com', hasToken: true });
     backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
     backend.mergeDossier.mockResolvedValue(mergeDossier('one', { message: "Merge branch 'agent/one': Add rate limiting\n\nWhy:\n- flaky" }));
-    backend.createPullRequest.mockResolvedValue({ url: 'https://gitlab.com/g/r/-/merge_requests/9', number: 9, name: 'merge request', existing: false });
+    backend.createPullRequest.mockResolvedValue({ url: 'https://gitlab.com/g/r/-/merge_requests/9', number: 9, name: 'merge request', existing: false, warnings: [] });
 
     const root = await render();
 
@@ -606,9 +606,57 @@ describe('WorktreesPage', () => {
         base: 'main',
         title: 'Add rate limiting',
         body: 'Why:\n- flaky',
+        draft: false,
+        labels: [],
+        reviewers: [],
       }),
     );
     await vi.waitFor(() => expect(backend.openUrl).toHaveBeenCalledWith('https://gitlab.com/g/r/-/merge_requests/9'));
+  });
+
+  it('stuurt concept, labels en reviewers mee, en meldt wat de forge niet aannam', async () => {
+    const one = agentWorktree('one');
+
+    backend.pullRequestSupport.mockResolvedValue({ supported: true, name: 'pull request', host: 'github.com', hasToken: true });
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
+    backend.mergeDossier.mockResolvedValue(mergeDossier('one', { message: "Merge branch 'agent/one': Add rate limiting" }));
+    backend.createPullRequest.mockResolvedValue({
+      url: 'https://github.com/o/r/pull/4',
+      number: 4,
+      name: 'pull request',
+      existing: false,
+      warnings: ['Could not find the label urgent.'],
+    });
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(button(root, 'Create pull request…')).toBeDefined());
+    button(root, 'Create pull request…')?.click();
+    await vi.waitFor(() => expect(document.querySelector<HTMLInputElement>('#pr-title')?.value).toBe('Add rate limiting'));
+
+    document.querySelector<HTMLInputElement>('.dialog input[type="checkbox"]')?.click();
+    const labels = document.querySelector<HTMLInputElement>('#pr-labels');
+    const reviewers = document.querySelector<HTMLInputElement>('#pr-reviewers');
+
+    expect(labels).not.toBeNull();
+    expect(reviewers).not.toBeNull();
+
+    if (labels && reviewers) {
+      labels.value = 'bug, urgent,,';
+      labels.dispatchEvent(new Event('input'));
+      reviewers.value = ' jan ,piet';
+      reviewers.dispatchEvent(new Event('input'));
+    }
+
+    button(document.querySelector('.dialog') as HTMLElement, 'Push and create')?.click();
+
+    await vi.waitFor(() =>
+      expect(backend.createPullRequest).toHaveBeenCalledWith(
+        REPOSITORY.root,
+        expect.objectContaining({ draft: true, labels: ['bug', 'urgent'], reviewers: ['jan', 'piet'] }),
+      ),
+    );
+    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Could not find the label urgent.'));
   });
 
   it('opent de bestaande request als de forge er al een heeft', async () => {
@@ -617,7 +665,7 @@ describe('WorktreesPage', () => {
     backend.pullRequestSupport.mockResolvedValue({ supported: true, name: 'pull request', host: 'github.com', hasToken: true });
     backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
     backend.mergeDossier.mockResolvedValue(mergeDossier('one', { message: "Merge branch 'agent/one': Add rate limiting" }));
-    backend.createPullRequest.mockResolvedValue({ url: 'https://github.com/o/r/pull/4', number: 4, name: 'pull request', existing: true });
+    backend.createPullRequest.mockResolvedValue({ url: 'https://github.com/o/r/pull/4', number: 4, name: 'pull request', existing: true, warnings: [] });
 
     const root = await render();
 
