@@ -356,3 +356,26 @@ func (s *ForgeService) remember(key string, state forge.CIState) {
 	}
 	s.statuses[key] = cachedStatus{state: state, expires: now.Add(ttl)}
 }
+
+// CommitURL geeft de pagina op de forge waar de CI van commit hash te zien is, voor een klik op de
+// status. Leeg als de remote geen forge heeft die de app kent. De commit moet gepubliceerd zijn:
+// anders kent de forge hem niet.
+func (s *ForgeService) CommitURL(ctx context.Context, root, hash string) (string, error) {
+	if err := s.workspace.require(root); err != nil {
+		return "", err
+	}
+	if !git.FullHash(hash) {
+		return "", invalidArgument("not a full commit hash")
+	}
+
+	target := s.target(ctx, root)
+	if target == nil {
+		return "", nil
+	}
+	remote, ok := forge.ParseRemote(target.url)
+	if !ok {
+		return "", nil
+	}
+
+	return forge.CommitURL(target.kind, remote, hash), nil
+}

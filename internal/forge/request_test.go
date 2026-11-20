@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -139,5 +141,66 @@ func TestRequestName(t *testing.T) {
 
 	if RequestName(GitLab) != "merge request" || RequestName(GitHub) != "pull request" || RequestName(Forgejo) != "pull request" {
 		t.Error("de naam volgt de forge: GitLab zegt merge request")
+	}
+}
+
+func TestFindPullRequest(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		adapter func(*httptest.Server) PullRequester
+		reply   string
+		path    string
+		query   string
+	}{
+		"GitHub": {
+			adapter: func(s *httptest.Server) PullRequester {
+				return &GitHubAdapter{Client: &Client{HTTP: s.Client(), Token: "tok"}, API: s.URL, Owner: "o", Repo: "r"}
+			},
+			reply: `[{"html_url":"https://x/pull/7","number":7}]`,
+			path:  "/repos/o/r/pulls",
+			query: "base=main&head=o%3Aagent%2Fretry&per_page=1&state=open",
+		},
+		"GitLab": {
+			adapter: func(s *httptest.Server) PullRequester {
+				return &GitLabAdapter{Client: &Client{HTTP: s.Client(), Token: "tok"}, API: s.URL, Project: "g/r"}
+			},
+			reply: `[{"web_url":"https://x/-/merge_requests/7","iid":7}]`,
+			path:  "/projects/g/r/merge_requests",
+			query: "per_page=1&source_branch=agent%2Fretry&state=opened&target_branch=main",
+		},
+		"Forgejo": {
+			adapter: func(s *httptest.Server) PullRequester {
+				return &ForgejoAdapter{Client: &Client{HTTP: s.Client(), Token: "tok"}, API: s.URL, Owner: "o", Repo: "r"}
+			},
+			reply: `[{"html_url":"https://x/pulls/3","number":3,"head":{"ref":"x"},"base":{"ref":"main"}},{"html_url":"https://x/pulls/7","number":7,"head":{"ref":"agent/retry"},"base":{"ref":"main"}}]`,
+			path:  "/repos/o/r/pulls",
+			query: "limit=50&state=open",
+		},
+	} {
+		var gotPath, gotQuery string
+		var reply atomic.Value
+		reply.Store(tc.reply)
+		server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			gotPath, gotQuery = r.URL.EscapedPath(), r.URL.Query().Encode()
+			_, _ = w.Write([]byte(reply.Load().(string)))
+		}))
+		t.Cleanup(server.Close)
+
+		found, ok, err := tc.adapter(server).FindPullRequest(context.Background(), pullRequest)
+		if err != nil || !ok || found.Number != 7 {
+			t.Errorf("%s: FindPullRequest = %+v, %v, %v", name, found, ok, err)
+		}
+		if gotPath != tc.path && gotPath != strings.ReplaceAll(tc.path, "g/r", "g%2Fr") {
+			t.Errorf("%s: pad = %s", name, gotPath)
+		}
+		if gotQuery != tc.query {
+			t.Errorf("%s: query = %s; want %s", name, gotQuery, tc.query)
+		}
+
+		reply.Store(`[]`)
+		if _, ok, err := tc.adapter(server).FindPullRequest(context.Background(), pullRequest); ok || err != nil {
+			t.Errorf("%s: lege lijst = %v, %v", name, ok, err)
+		}
 	}
 }

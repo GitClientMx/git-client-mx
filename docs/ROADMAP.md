@@ -27,7 +27,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 19 | Botsingen tussen agents voorkomen, op ongecommit werk | Klaar (18 nov. 2026) |
 | 20 | Lokale merge-wachtrij voor agents | Klaar (18 nov. 2026) |
 | 21 | Agent-smells in de merge-wachtrij | Klaar (18 nov. 2026); agents lezen ze via 22 |
-| 22 | De wachtrij laat de agent zijn fout herstellen | Klaar (18 nov. 2026); vanzelf sturen nog open |
+| 22 | De wachtrij laat de agent zijn fout herstellen | Klaar (18 nov. 2026); een agent buiten de app krijgt niets vanzelf |
 | 23 | Best-of-N: één taak, meerdere agents | Klaar (18 nov. 2026) |
 | 24 | Merge-dossier per agent-branch | Klaar (18 nov. 2026), met de agent-smells van 21; release-notes ook (19 nov. 2026) |
 | 25 | Grenzen voor agents per repository | Klaar (18 nov. 2026), met een vinkje in het merge-dossier van 24 |
@@ -352,9 +352,13 @@ tabblad toont *waiting for you* of *idle*, en `submit` dient niets in als Claude
 wacht. De echo blijft het vangnet: zonder hooks (een map die Claude Code niet vertrouwt, een bestand
 dat niet te schrijven was) werkt alles als voorheen. Zie ONTWIKKELEN.md voor wat is uitgezocht.
 
+Esc (20 nov. 2026): een onderbreking met Esc geeft Claude Code geen hook, dus de stand bleef op *werkt*
+staan. `TerminalService.Write` ziet nu één Esc in een terminal die *werkt* (`watchInterrupt`): komt er
+binnen 1,5 s geen hook (elke melding telt, ook `PostToolUse`), dan zet de app de stand op *idle*. Een
+Esc die niets onderbrak, vergist zich hooguit tot de volgende hook. Go-test `TestEscapeInterruptsTheWorkingState`.
+
 Nog open: een agent die buiten de app draait (een eigen terminal, Claude Desktop), krijgt niets
 vanzelf (alleen `get_queue_feedback`): de app start hem niet en kan hem dus geen hooks meegeven.
-Na een onderbreking met Esc blijft de stand op *werkt* staan tot de volgende hook.
 
 ### 23. Best-of-N: één taak, meerdere agents
 
@@ -567,15 +571,24 @@ Fase 3 is klaar (19 nov. 2026): **Release…** in de werkbalk van Branches.
 - Tests: `release_test.go` (versies, plan, tag maken en pushen naar een kale repository, weigeringen,
   geen tag na een mislukte push) en Vitest voor store, dialoog en pagina.
 
+Een bestaande request (20 nov. 2026): bestaat er voor de branch en basis al een open request, dan
+zoekt de app die op (`PullRequester.FindPullRequest`: GitHub filtert op `head` en `base`, GitLab op
+`source_branch` en `target_branch`, Forgejo leest de open requests en kiest) en opent hij die in plaats van
+een fout te geven; de melding zegt "Opened the existing pull request #4". `PullRequestResult.Existing`.
+Zonder gevonden request blijft het `forge_request_exists`.
+
+Een klik op de CI-status (20 nov. 2026): het teken in Historie opent de pagina met de CI van die commit in
+de browser (`ForgeService.CommitURL`, `forge.CommitURL`): de checks bij GitHub, de pipelines bij GitLab, de
+commit bij Forgejo. Voor Bitbucket en Azure DevOps is er (nog) geen pagina, dus dan gebeurt er niets.
+
 Nog open:
 - De release zelf op de forge (de pagina met de assets) volgt de app niet, alleen CI van de commit:
   dat is per forge anders. Een release maken op de forge zonder tag-workflow kan de app niet.
 - Een SSH-remote heeft geen token: eigen tokens per host (zie hieronder). De request bevat geen
-  labels, reviewers of concept-status, en een bestaande request wordt niet opgezocht en geopend.
+  labels, reviewers of concept-status.
 - In Instellingen de forge per host zelf kiezen, en eigen tokens per host (voor een SSH-remote,
   en voor de 60 verzoeken per uur die GitHub zonder token geeft).
-- Een klik op de status die de CI-pagina in de browser opent; Bitbucket Pipelines en Azure
-  Pipelines.
+- Bitbucket Pipelines en Azure Pipelines.
 
 ## Zonder AI: wat een git-client verder sterk maakt
 

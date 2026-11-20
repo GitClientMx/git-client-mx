@@ -73,7 +73,7 @@ describe('HistoryPage', () => {
     // Bij de tag, in dezelfde rij.
     expect(root.querySelector('[data-hash="aaaaaaa1"] .ref--tag')).not.toBeNull();
     expect(status('aaaaaaa1')?.classList).toContain('ci--failed');
-    expect(status('bbbbbbb2')?.getAttribute('title')).toBe('CI running');
+    expect(status('bbbbbbb2')?.getAttribute('title')).toBe('CI running (click to open)');
     expect(status('ccccccc3')).toBeNull();
     // Neutrale woorden: geen naam van een forge.
     expect(root.textContent).not.toMatch(/GitHub|GitLab|Forgejo|Gitea|Bitbucket|Azure/);

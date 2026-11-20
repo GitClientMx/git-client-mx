@@ -101,6 +101,8 @@ type TerminalService struct {
 	notifier Notifier
 	// echoTimeout: zie defaultEchoTimeout.
 	echoTimeout time.Duration
+	// interruptGrace: zie defaultInterruptGrace.
+	interruptGrace time.Duration
 	// hooks laat Claude Code melden wat hij doet; nil zonder (dan blijft het bij de echo).
 	hooks *AgentHooks
 
@@ -121,6 +123,9 @@ type terminal struct {
 	pasteTail []byte
 	// submitting houdt twee opdrachten tegelijk (submit) uit elkaar.
 	submitting sync.Mutex
+	// hooks telt de meldingen van hooks (en van submit) die de stand van de terminal zetten; een Esc
+	// kijkt of er er nog een bij kwam (zie watchInterrupt).
+	hooks int
 	// exited gaat dicht als het programma stopte en zijn laatste uitvoer verstuurd is.
 	exited chan struct{}
 }
@@ -144,6 +149,9 @@ func EnableAgentHooks(terminals *TerminalService, dir string) (stop func()) {
 func (s *TerminalService) setPrompt(id string, state PromptState) {
 	s.mu.Lock()
 	t := s.find(id)
+	if t != nil {
+		t.hooks++
+	}
 	changed := t != nil && t.info.Running && t.info.Prompt != state
 	if changed {
 		t.info.Prompt = state
@@ -158,7 +166,7 @@ func (s *TerminalService) setPrompt(id string, state PromptState) {
 // NewTerminalService maakt een TerminalService. start is nil waar de app geen pseudoconsole kan
 // maken, zoals in de servermodus.
 func NewTerminalService(start PTYStarter, notifier Notifier) *TerminalService {
-	return &TerminalService{start: start, notifier: notifier, echoTimeout: defaultEchoTimeout}
+	return &TerminalService{start: start, notifier: notifier, echoTimeout: defaultEchoTimeout, interruptGrace: defaultInterruptGrace}
 }
 
 // List geeft de terminals, in de volgorde waarin ze begonnen; ook die waarin Claude Code stopte,
@@ -197,6 +205,9 @@ func (s *TerminalService) Write(id, data string) error {
 	}
 	if _, err := t.pty.Write([]byte(data)); err != nil && s.isRunning(t) {
 		return &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+	if data == escapeKey {
+		s.watchInterrupt(t)
 	}
 
 	return nil
@@ -516,4 +527,38 @@ func removeTerminal(list []*terminal, t *terminal) []*terminal {
 	}
 
 	return result
+}
+
+const (
+	// escapeKey is wat de terminal stuurt voor één druk op Esc.
+	escapeKey = "\x1b"
+	// defaultInterruptGrace is hoe lang de app na een Esc op een hook wacht voor hij aanneemt dat
+	// Claude Code onderbroken is.
+	defaultInterruptGrace = 1500 * time.Millisecond
+)
+
+// watchInterrupt let op een Esc in een terminal waar Claude Code werkt. Een onderbreking met Esc
+// geeft geen hook (Stop komt niet): de stand bleef op werkt staan tot de volgende hook. Komt er
+// binnen interruptGrace geen hook, dan staat Claude Code aan zijn prompt en zet de app de stand op
+// idle. Een Esc die niets onderbrak, vergist zich hooguit tot de volgende hook (PostToolUse), die de
+// stand weer op werkt zet.
+func (s *TerminalService) watchInterrupt(t *terminal) {
+	s.mu.Lock()
+	if t.info.Prompt != PromptWorking || !t.info.Running {
+		s.mu.Unlock()
+
+		return
+	}
+	seen, id := t.hooks, t.info.ID
+	s.mu.Unlock()
+
+	time.AfterFunc(s.interruptGrace, func() {
+		s.mu.Lock()
+		quiet := t.hooks == seen && t.info.Prompt == PromptWorking && t.info.Running
+		s.mu.Unlock()
+
+		if quiet {
+			s.setPrompt(id, PromptIdle)
+		}
+	})
 }

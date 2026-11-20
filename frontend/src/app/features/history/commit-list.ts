@@ -70,6 +70,8 @@ export class CommitList {
   readonly nearEnd = output();
   /** De hashes van de commits in beeld, als die veranderen. */
   readonly visible = output<string[]>();
+  /** Klik op het CI-teken van een commit: de pagina met zijn CI op de forge. */
+  readonly openCi = output<string>();
 
   protected readonly rowHeight = ROW_HEIGHT;
   protected readonly visibleLanes = computed(() => Math.min(this.lanes(), MAX_LANES));
@@ -134,6 +136,12 @@ export class CommitList {
     const hash = row?.dataset['hash'];
 
     if (hash === undefined) {
+      return;
+    }
+
+    if (event.target instanceof Element && event.target.closest('app-ci-status') !== null) {
+      this.openCi.emit(hash);
+
       return;
     }
 

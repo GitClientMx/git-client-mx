@@ -725,6 +725,12 @@ export class Backend {
     return call(() => ForgeService.CIStatuses(root, hashes));
   }
 
+  /** De pagina op de forge met de CI van een gepubliceerde commit; leeg zonder forge die de app kent. */
+  ciCommitUrl(root: string, hash: string): Promise<string> {
+
+    return call(() => ForgeService.CommitURL(root, hash));
+  }
+
   /** Of de forge achter de remote een pull of merge request kan maken, en hoe hij het noemt. */
   pullRequestSupport(root: string): Promise<PullRequestSupport> {
 

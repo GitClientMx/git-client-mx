@@ -32,6 +32,15 @@ export function CIStatuses(root: string, hashes: string[]): $CancellablePromise<
 }
 
 /**
+ * CommitURL geeft de pagina op de forge waar de CI van commit hash te zien is, voor een klik op de
+ * status. Leeg als de remote geen forge heeft die de app kent. De commit moet gepubliceerd zijn:
+ * anders kent de forge hem niet.
+ */
+export function CommitURL(root: string, hash: string): $CancellablePromise<string> {
+    return $Call.ByID(1048191700, root, hash);
+}
+
+/**
  * CreatePullRequest pusht de branch naar de remote en maakt daar een pull of merge request van, naar
  * de basis. Een branch die op de remote al verder staat, geeft push_rejected: de app forceert niet.
  * Zonder token is de fout CodeForgeNoToken, nog voor er iets gepusht wordt.

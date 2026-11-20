@@ -51,6 +51,9 @@ type PullRequestResult struct {
 	Number int    `json:"number"`
 	// Name is "pull request" of "merge request".
 	Name string `json:"name"`
+	// Existing: de forge had al een open request voor deze branch en basis; de app maakte er geen
+	// nieuwe en geeft de bestaande.
+	Existing bool `json:"existing"`
 }
 
 // PullRequestSupport zegt wat de forge achter de remote van root kan. Een remote zonder forge die de
@@ -132,12 +135,20 @@ func (s *ForgeService) CreatePullRequest(ctx context.Context, root string, input
 		return PullRequestResult{}, toError(err)
 	}
 
-	created, err := requester.CreatePullRequest(ctx, forge.PullRequestRequest{Title: title, Body: body, Head: input.Branch, Base: input.Base})
+	request := forge.PullRequestRequest{Title: title, Body: body, Head: input.Branch, Base: input.Base}
+	created, err := requester.CreatePullRequest(ctx, request)
+	existing := false
+	if errors.Is(err, forge.ErrRequestExists) {
+		// De push zette de branch al bij de bestaande request: die is wat de gebruiker zoekt.
+		if found, ok, findErr := requester.FindPullRequest(ctx, request); findErr == nil && ok {
+			created, err, existing = found, nil, true
+		}
+	}
 	if err != nil {
 		return PullRequestResult{}, forgeRequestError(err)
 	}
 
-	return PullRequestResult{URL: created.URL, Number: created.Number, Name: forge.RequestName(target.kind)}, nil
+	return PullRequestResult{URL: created.URL, Number: created.Number, Name: forge.RequestName(target.kind), Existing: existing}, nil
 }
 
 // forgeRequestError zet een fout van de forge om in een foutcode met, waar het kan, zijn melding.

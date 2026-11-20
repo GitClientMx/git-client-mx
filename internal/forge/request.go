@@ -39,6 +39,8 @@ type PullRequester interface {
 	// CreatePullRequest maakt de request. ErrNoAccess zonder token of bij een weigering, en
 	// ErrRequestExists als er voor Head en Base al een open request is.
 	CreatePullRequest(ctx context.Context, req PullRequestRequest) (PullRequest, error)
+	// FindPullRequest zoekt de open request voor Head en Base; false als er geen is.
+	FindPullRequest(ctx context.Context, req PullRequestRequest) (PullRequest, bool, error)
 }
 
 // ErrRequestExists betekent: er is voor deze branch en basis al een open pull of merge request.
@@ -217,4 +219,69 @@ func (f *ForgejoAdapter) CreatePullRequest(ctx context.Context, req PullRequestR
 	}
 
 	return PullRequest{URL: reply.URL, Number: reply.Number}, nil
+}
+
+// FindPullRequest zoekt de open pull request van head naar base op GitHub.
+func (g *GitHubAdapter) FindPullRequest(ctx context.Context, req PullRequestRequest) (PullRequest, bool, error) {
+	query := url.Values{"state": {"open"}, "head": {g.Owner + ":" + req.Head}, "base": {req.Base}, "per_page": {"1"}}
+	target := fmt.Sprintf("%s/repos/%s/%s/pulls?%s", g.API, url.PathEscape(g.Owner), url.PathEscape(g.Repo), query.Encode())
+
+	var reply []struct {
+		URL    string `json:"html_url"`
+		Number int    `json:"number"`
+	}
+	if err := g.Client.getJSON(ctx, target, githubHeader, &reply); err != nil {
+		return PullRequest{}, false, err
+	}
+	if len(reply) == 0 {
+		return PullRequest{}, false, nil
+	}
+
+	return PullRequest{URL: reply[0].URL, Number: reply[0].Number}, true, nil
+}
+
+// FindPullRequest zoekt de open merge request van head naar base op GitLab.
+func (g *GitLabAdapter) FindPullRequest(ctx context.Context, req PullRequestRequest) (PullRequest, bool, error) {
+	query := url.Values{"state": {"opened"}, "source_branch": {req.Head}, "target_branch": {req.Base}, "per_page": {"1"}}
+	target := fmt.Sprintf("%s/projects/%s/merge_requests?%s", g.API, url.PathEscape(g.Project), query.Encode())
+
+	var reply []struct {
+		URL    string `json:"web_url"`
+		Number int    `json:"iid"`
+	}
+	if err := g.Client.getJSON(ctx, target, nil, &reply); err != nil {
+		return PullRequest{}, false, err
+	}
+	if len(reply) == 0 {
+		return PullRequest{}, false, nil
+	}
+
+	return PullRequest{URL: reply[0].URL, Number: reply[0].Number}, true, nil
+}
+
+// FindPullRequest zoekt de open pull request van head naar base op Forgejo of Gitea. Die API kent
+// geen filter op branch: de app leest de open requests en kiest er één.
+func (f *ForgejoAdapter) FindPullRequest(ctx context.Context, req PullRequestRequest) (PullRequest, bool, error) {
+	target := fmt.Sprintf("%s/repos/%s/%s/pulls?state=open&limit=50", f.API, url.PathEscape(f.Owner), url.PathEscape(f.Repo))
+
+	var reply []struct {
+		URL    string `json:"html_url"`
+		Number int    `json:"number"`
+		Head   struct {
+			Ref string `json:"ref"`
+		} `json:"head"`
+		Base struct {
+			Ref string `json:"ref"`
+		} `json:"base"`
+	}
+	if err := f.Client.getJSON(ctx, target, nil, &reply); err != nil {
+		return PullRequest{}, false, err
+	}
+	for _, pull := range reply {
+		if pull.Head.Ref == req.Head && pull.Base.Ref == req.Base {
+			return PullRequest{URL: pull.URL, Number: pull.Number}, true, nil
+		}
+	}
+
+	return PullRequest{}, false, nil
 }

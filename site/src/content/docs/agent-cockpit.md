@@ -69,7 +69,8 @@ branches back.
 
 When you start Claude Code with **Start in app**, the app asks it to report what it is doing. The tab of its
 terminal then says **waiting for you** (in amber) when Claude Code asks for permission or an answer, and
-**idle** when it is done and waiting for a new task. While it is waiting for you, the app does not type
+**idle** when it is done and waiting for a new task. If you interrupt it with Esc, Claude Code sends no signal, so the
+app switches to **idle** by itself when nothing more comes in for a moment. While it is waiting for you, the app does not type
 anything into it: a stray Enter would pick the highlighted option, often *Yes*. A request from the merge
 queue then goes to the clipboard instead.
 
@@ -88,7 +89,8 @@ like, pick the branch it should go into, and press **Push and create**.
 
 The app pushes the branch to the remote, asks the forge to create the request, and opens its page in your
 browser. It never forces a push: if the branch on the remote is further along, you get the usual *push
-rejected*. If there is already an open request for that branch, the forge says so.
+rejected*. If there is already an open request for that branch, the app finds it and opens that one instead
+("Opened the existing pull request"), so pressing the button twice does no harm.
 
 This needs a login the app can use, the same one git uses over https (the Git Credential Manager has it for
 GitHub, GitLab and others). With an SSH remote the app has no token yet, and says so; push and create the

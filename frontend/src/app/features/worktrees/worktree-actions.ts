@@ -228,7 +228,9 @@ export class WorktreeActions {
       return;
     }
 
-    this.store.announce(`Created ${result.name} #${result.number} for ${worktree.branch}.`);
+    const verb = result.existing ? 'Opened the existing' : 'Created';
+
+    this.store.announce(`${verb} ${result.name} #${result.number} for ${worktree.branch}.`);
     await this.backend.openUrl(result.url).catch(() => undefined);
   }
 

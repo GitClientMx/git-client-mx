@@ -96,8 +96,9 @@ at `HEAD`, the list follows it across renames (`git log --follow`).
 ### CI status next to commits
 
 If your remote lives on a forge, commits can show a small mark: a check (passed), a cross (failed) or a pulsing
-dot (running). Hover it to read "CI passed", "CI failed" or "CI running". A commit without a mark has no CI
-result, or the app could not find out.
+dot (running). Hover it to read "CI passed", "CI failed" or "CI running". Click it to open that commit's CI page
+on the forge in your browser: the checks on GitHub, the pipelines on GitLab, the commit on Forgejo or Gitea. A
+commit without a mark has no CI result, or the app could not find out.
 
 The app asks the forge's API. It supports GitHub (including GitHub Enterprise Server), GitLab, and Forgejo or
 Gitea, such as Codeberg. It works out which one you use from the remote URL:

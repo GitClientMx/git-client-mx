@@ -61,6 +61,26 @@ export class CiStore {
     this.schedule(CI_ASK_DELAY);
   }
 
+  /** Opent de pagina op de forge met de CI van deze commit, in de browser. Zonder pagina gebeurt er niets. */
+  async open(hash: string): Promise<void> {
+
+    const root = this.root();
+
+    if (root === null) {
+      return;
+    }
+
+    try {
+      const url = await this.backend.ciCommitUrl(root, hash);
+
+      if (url !== '') {
+        await this.backend.openUrl(url);
+      }
+    } catch {
+      // Stil, zoals de status zelf: een klik die niets opent is geen reden voor een foutbalk.
+    }
+  }
+
   private schedule(delay: number): void {
 
     clearTimeout(this.timer);

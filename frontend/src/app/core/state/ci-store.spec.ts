@@ -118,4 +118,19 @@ describe('CiStore', () => {
     await vi.advanceTimersByTimeAsync(CI_ASK_DELAY);
     expect(backend.ciStatuses).toHaveBeenCalledTimes(2);
   });
+
+  it('opent de pagina met de CI van een commit in de browser, en doet niets zonder pagina', async () => {
+    const store = await open();
+
+    backend.ciCommitUrl.mockResolvedValueOnce('https://forge.example/o/r/commit/c1/checks');
+    await store.open('c1');
+    expect(backend.ciCommitUrl).toHaveBeenCalledWith(REPOSITORY.root, 'c1');
+    expect(backend.openUrl).toHaveBeenCalledExactlyOnceWith('https://forge.example/o/r/commit/c1/checks');
+
+    backend.ciCommitUrl.mockResolvedValueOnce('');
+    await store.open('c2');
+    backend.ciCommitUrl.mockRejectedValueOnce(new AppError('internal', 'stuk'));
+    await store.open('c3');
+    expect(backend.openUrl).toHaveBeenCalledTimes(1);
+  });
 });

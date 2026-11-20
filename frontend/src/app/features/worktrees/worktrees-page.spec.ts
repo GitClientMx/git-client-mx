@@ -580,7 +580,7 @@ describe('WorktreesPage', () => {
     backend.pullRequestSupport.mockResolvedValue({ supported: true, name: 'merge request', host: 'gitlab.com', hasToken: true });
     backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
     backend.mergeDossier.mockResolvedValue(mergeDossier('one', { message: "Merge branch 'agent/one': Add rate limiting\n\nWhy:\n- flaky" }));
-    backend.createPullRequest.mockResolvedValue({ url: 'https://gitlab.com/g/r/-/merge_requests/9', number: 9, name: 'merge request' });
+    backend.createPullRequest.mockResolvedValue({ url: 'https://gitlab.com/g/r/-/merge_requests/9', number: 9, name: 'merge request', existing: false });
 
     const root = await render();
 
@@ -609,6 +609,25 @@ describe('WorktreesPage', () => {
       }),
     );
     await vi.waitFor(() => expect(backend.openUrl).toHaveBeenCalledWith('https://gitlab.com/g/r/-/merge_requests/9'));
+  });
+
+  it('opent de bestaande request als de forge er al een heeft', async () => {
+    const one = agentWorktree('one');
+
+    backend.pullRequestSupport.mockResolvedValue({ supported: true, name: 'pull request', host: 'github.com', hasToken: true });
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
+    backend.mergeDossier.mockResolvedValue(mergeDossier('one', { message: "Merge branch 'agent/one': Add rate limiting" }));
+    backend.createPullRequest.mockResolvedValue({ url: 'https://github.com/o/r/pull/4', number: 4, name: 'pull request', existing: true });
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(button(root, 'Create pull request…')).toBeDefined());
+    button(root, 'Create pull request…')?.click();
+    await vi.waitFor(() => expect(document.querySelector<HTMLInputElement>('#pr-title')?.value).toBe('Add rate limiting'));
+    button(document.querySelector('.dialog') as HTMLElement, 'Push and create')?.click();
+
+    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Opened the existing pull request #4 for agent/one'));
+    expect(backend.openUrl).toHaveBeenCalledWith('https://github.com/o/r/pull/4');
   });
 
   it('toont waarom de request niet gemaakt werd', async () => {

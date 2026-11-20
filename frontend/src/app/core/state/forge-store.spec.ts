@@ -47,7 +47,7 @@ describe('ForgeStore', () => {
     const store = await open();
     const input = { branch: 'agent/one', base: 'main', title: 'Add retries', body: '' };
 
-    expect(await store.createRequest(input)).toEqual({ url: 'https://forge.example/pulls/1', number: 1, name: 'pull request' });
+    expect(await store.createRequest(input)).toEqual({ url: 'https://forge.example/pulls/1', number: 1, name: 'pull request', existing: false });
     expect(backend.createPullRequest).toHaveBeenCalledWith(REPOSITORY.root, input);
 
     backend.createPullRequest.mockRejectedValue(new AppError('forge_request_exists', ''));

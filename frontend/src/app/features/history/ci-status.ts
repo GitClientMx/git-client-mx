@@ -41,6 +41,10 @@ const LABELS: Record<CIState, string> = {
       height: 12px;
     }
 
+    :host {
+      cursor: pointer;
+    }
+
     :host(.ci--passed) {
       color: var(--color-success);
     }
@@ -78,7 +82,7 @@ const LABELS: Record<CIState, string> = {
     role: 'img',
     '[class]': "'ci ci--' + state()",
     '[attr.aria-label]': 'label()',
-    '[attr.title]': 'label()',
+    '[attr.title]': 'label() + " (click to open)"',
   },
 })
 export class CiStatus {

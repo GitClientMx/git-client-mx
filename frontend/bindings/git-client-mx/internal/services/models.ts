@@ -4191,6 +4191,12 @@ export class PullRequestResult {
      */
     "name": string;
 
+    /**
+     * Existing: de forge had al een open request voor deze branch en basis; de app maakte er geen
+     * nieuwe en geeft de bestaande.
+     */
+    "existing": boolean;
+
     /** Creates a new PullRequestResult instance. */
     constructor($$source: Partial<PullRequestResult> = {}) {
         if (!("url" in $$source)) {
@@ -4201,6 +4207,9 @@ export class PullRequestResult {
         }
         if (!("name" in $$source)) {
             this["name"] = "";
+        }
+        if (!("existing" in $$source)) {
+            this["existing"] = false;
         }
 
         Object.assign(this, $$source);

@@ -96,3 +96,27 @@ func TestKnownKind(t *testing.T) {
 		}
 	}
 }
+
+func TestCommitURL(t *testing.T) {
+	t.Parallel()
+
+	sha := "0123456789abcdef0123456789abcdef01234567"
+	for name, tc := range map[string]struct {
+		kind Kind
+		url  string
+		want string
+	}{
+		"GitHub":             {GitHub, "git@github.com:o/r.git", "https://github.com/o/r/commit/" + sha + "/checks"},
+		"GitLab met groepen": {GitLab, "https://gitlab.com/g/s/r.git", "https://gitlab.com/g/s/r/-/commit/" + sha + "/pipelines"},
+		"Forgejo":            {Forgejo, "https://codeberg.org/o/r", "https://codeberg.org/o/r/commit/" + sha},
+		"onbekend":           {Bitbucket, "https://bitbucket.org/o/r", ""},
+	} {
+		remote, ok := ParseRemote(tc.url)
+		if !ok {
+			t.Fatalf("%s: ParseRemote(%q) mislukt", name, tc.url)
+		}
+		if got := CommitURL(tc.kind, remote, sha); got != tc.want {
+			t.Errorf("%s: CommitURL = %q; want %q", name, got, tc.want)
+		}
+	}
+}

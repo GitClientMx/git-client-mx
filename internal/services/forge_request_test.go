@@ -21,17 +21,25 @@ type requestForge struct {
 	posted []map[string]string
 	status int
 	reply  string
+	// open is wat de forge antwoordt op de lijst met open requests.
+	open string
 }
 
 func newRequestForge(t *testing.T) *requestForge {
 	t.Helper()
 
-	f := &requestForge{status: http.StatusCreated, reply: `{"html_url":"https://forge.example/team/app/pulls/5","number":5}`}
+	f := &requestForge{status: http.StatusCreated, open: `[]`, reply: `{"html_url":"https://forge.example/team/app/pulls/5","number":5}`}
 	f.server = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case r.URL.Path == "/api/v1/version":
 			_, _ = w.Write([]byte(`{"version":"11.0.1+gitea-1.22.0"}`))
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/repos/team/app/pulls":
+			f.mu.Lock()
+			open := f.open
+			f.mu.Unlock()
+
+			_, _ = w.Write([]byte(open))
 		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/repos/team/app/pulls":
 			data, _ := io.ReadAll(r.Body) //nolint:errcheck // Een test.
 			var body map[string]string
@@ -177,5 +185,29 @@ func TestPullRequestSupportWithoutAKnownForge(t *testing.T) {
 	}
 	if _, err := service.CreatePullRequest(context.Background(), e.root, PullRequestInput{Branch: "main", Base: "x", Title: "t"}); errorCode(err) != CodeForgeUnsupported {
 		t.Errorf("CreatePullRequest zonder forge = %v; want %s", err, CodeForgeUnsupported)
+	}
+}
+
+func TestCreatePullRequestFindsTheExistingOne(t *testing.T) {
+	t.Parallel()
+
+	f := newRequestForge(t)
+	f.status = http.StatusConflict
+	f.reply = `{"message":"pull request already exists for these targets"}`
+	f.open = `[{"html_url":"https://forge.example/team/app/pulls/2","number":2,"head":{"ref":"agent/other"},"base":{"ref":"main"}},` +
+		`{"html_url":"https://forge.example/team/app/pulls/4","number":4,"head":{"ref":"agent/one"},"base":{"ref":"main"}}]`
+	e, _ := requestRepo(t, f)
+
+	result, err := requestService(e, f, "geheim").CreatePullRequest(context.Background(), e.root, PullRequestInput{Branch: "agent/one", Base: "main", Title: "Add retries"})
+	if err != nil || !result.Existing || result.Number != 4 || result.URL != "https://forge.example/team/app/pulls/4" {
+		t.Fatalf("CreatePullRequest = %+v, %v", result, err)
+	}
+
+	// Staat de request er toch niet tussen, dan blijft het de fout.
+	f.mu.Lock()
+	f.open = `[]`
+	f.mu.Unlock()
+	if _, err := requestService(e, f, "geheim").CreatePullRequest(context.Background(), e.root, PullRequestInput{Branch: "agent/one", Base: "main", Title: "Add retries"}); errorCode(err) != CodeForgeRequestExists {
+		t.Errorf("zonder te vinden request = %v; want %s", err, CodeForgeRequestExists)
 	}
 }

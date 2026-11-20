@@ -255,3 +255,30 @@ func TestCIStatusesChecksItsInput(t *testing.T) {
 	_, err = service.CIStatuses(ctx, t.TempDir(), nil)
 	assertCode(t, err, CodeNotOpen)
 }
+
+func TestCommitURLPointsAtTheForge(t *testing.T) {
+	t.Parallel()
+
+	f := newFakeForge(t, false)
+	e, hashes := forgeRepo(t, f.server.URL+"/team/app.git")
+	service := NewForgeService(e.workspace, ForgeOptions{Memory: &forgeMemory{}})
+	ctx := context.Background()
+
+	got, err := service.CommitURL(ctx, e.root, hashes[0])
+	if want := f.server.URL + "/team/app/commit/" + hashes[0]; err != nil || got != want {
+		t.Errorf("CommitURL = %q, %v; want %q", got, err, want)
+	}
+
+	_, err = service.CommitURL(ctx, e.root, "--all")
+	assertCode(t, err, CodeInvalidArgument)
+	_, err = service.CommitURL(ctx, t.TempDir(), hashes[0])
+	assertCode(t, err, CodeNotOpen)
+
+	// Zonder forge die de app kent is er geen pagina, en geen fout.
+	plain := openRepo(t)
+	plain.commit("a.txt", "1")
+	nothing := NewForgeService(plain.workspace, ForgeOptions{HTTP: &http.Client{Transport: noNetwork{t}}})
+	if got, err := nothing.CommitURL(ctx, plain.root, hashes[0]); err != nil || got != "" {
+		t.Errorf("zonder forge = %q, %v", got, err)
+	}
+}

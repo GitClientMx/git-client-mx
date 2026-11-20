@@ -290,3 +290,64 @@ func TestTerminalFollowsTheHooksOfClaudeCode(t *testing.T) {
 		t.Errorf("na het stoppen: HTTP %d", code)
 	}
 }
+
+func TestEscapeInterruptsTheWorkingState(t *testing.T) {
+	t.Parallel()
+
+	q := newQueueEnv(t, nil)
+	q.terminals.interruptGrace = 300 * time.Millisecond
+	t.Cleanup(EnableAgentHooks(q.terminals, filepath.Join(t.TempDir(), "hooks")))
+	one := q.create("one")
+	q.commitIn(one, "c.txt", "c\n")
+
+	terminal, err := q.service.StartAgentInApp(context.Background(), q.root, one)
+	if err != nil {
+		t.Fatal(err)
+	}
+	console := q.consoles.last(t)
+	t.Cleanup(func() { console.stop(0) })
+	urls := hookFile(t, console.settings)
+
+	prompt := func() PromptState {
+		for _, listed := range q.terminals.List() {
+			if listed.ID == terminal.ID {
+				return listed.Prompt
+			}
+		}
+
+		return PromptUnknown
+	}
+	waitFor := func(want PromptState) {
+		t.Helper()
+		waitForEvent(t, q.notifier, "stand "+string(want), func(event any) bool {
+			p, ok := event.(TerminalPrompt)
+
+			return ok && p.ID == terminal.ID && p.Prompt == want
+		})
+	}
+
+	// Esc zonder dat Claude Code werkt: er gebeurt niets.
+	if err := q.terminals.Write(terminal.ID, escapeKey); err != nil {
+		t.Fatal(err)
+	}
+
+	// Esc terwijl hij werkt en er daarna geen hook komt: hij is onderbroken en wacht op de prompt.
+	postHook(t, urls["UserPromptSubmit"], `{}`)
+	waitFor(PromptWorking)
+	if err := q.terminals.Write(terminal.ID, escapeKey); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(PromptIdle)
+
+	// Esc, maar er komt nog een hook (hij werkt door): de stand blijft op werkt.
+	postHook(t, urls["UserPromptSubmit"], `{}`)
+	waitFor(PromptWorking)
+	if err := q.terminals.Write(terminal.ID, escapeKey); err != nil {
+		t.Fatal(err)
+	}
+	postHook(t, urls["PostToolUse"], `{}`)
+	time.Sleep(3 * q.terminals.interruptGrace)
+	if got := prompt(); got != PromptWorking {
+		t.Errorf("na Esc en een hook: stand %q; want %q", got, PromptWorking)
+	}
+}
