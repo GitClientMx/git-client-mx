@@ -678,6 +678,37 @@ describe('WorktreesPage', () => {
     expect(backend.openUrl).toHaveBeenCalledWith('https://github.com/o/r/pull/4');
   });
 
+  it('geeft de log van de falende CI aan de agent, en zet hem anders op het klembord', async () => {
+    const one = agentWorktree('one');
+
+    backend.pullRequestSupport.mockResolvedValue({ supported: true, name: 'pull request', host: 'github.com', hasToken: true });
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
+    backend.sendCiFailure.mockResolvedValue({ sent: true, terminal: 't1', prompt: 'Git Client MX CI: ...' });
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(button(root, 'Fix CI failure')).toBeDefined());
+    button(root, 'Fix CI failure')?.click();
+
+    await vi.waitFor(() => expect(backend.sendCiFailure).toHaveBeenCalledWith(REPOSITORY.root, one.path));
+    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Sent the failed CI job of agent/one to Claude Code in one'));
+  });
+
+  it('zegt in gewone woorden dat er geen falende CI is', async () => {
+    const one = agentWorktree('one');
+
+    backend.pullRequestSupport.mockResolvedValue({ supported: true, name: 'pull request', host: 'github.com', hasToken: true });
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
+    backend.sendCiFailure.mockRejectedValue(new AppError('no_ci_failure', ''));
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(button(root, 'Fix CI failure')).toBeDefined());
+    button(root, 'Fix CI failure')?.click();
+
+    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('reports no failed CI job'));
+  });
+
   it('toont waarom de request niet gemaakt werd', async () => {
     const one = agentWorktree('one');
 

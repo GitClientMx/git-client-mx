@@ -1049,6 +1049,66 @@ export class BranchList {
 }
 
 /**
+ * CIFailureReport is wat de forge over de falende CI van een agent-branch zegt.
+ */
+export class CIFailureReport {
+    /**
+     * Branch is de branch van de agent; Commit de commit waarvan de CI faalde.
+     */
+    "branch": string;
+    "commit": string;
+
+    /**
+     * Job is de naam van de falende job, URL zijn pagina op de forge (kan leeg zijn).
+     */
+    "job": string;
+    "url": string;
+
+    /**
+     * HasLog is onwaar als de forge de log niet gaf (bijvoorbeeld zonder token); de opdracht noemt
+     * dan alleen de job en de link.
+     */
+    "hasLog": boolean;
+
+    /**
+     * Prompt is de opdracht voor de agent, voor het klembord.
+     */
+    "prompt": string;
+
+    /** Creates a new CIFailureReport instance. */
+    constructor($$source: Partial<CIFailureReport> = {}) {
+        if (!("branch" in $$source)) {
+            this["branch"] = "";
+        }
+        if (!("commit" in $$source)) {
+            this["commit"] = "";
+        }
+        if (!("job" in $$source)) {
+            this["job"] = "";
+        }
+        if (!("url" in $$source)) {
+            this["url"] = "";
+        }
+        if (!("hasLog" in $$source)) {
+            this["hasLog"] = false;
+        }
+        if (!("prompt" in $$source)) {
+            this["prompt"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new CIFailureReport instance from a string or object.
+     */
+    static createFrom($$source: any = {}): CIFailureReport {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new CIFailureReport($$parsedSource as Partial<CIFailureReport>);
+    }
+}
+
+/**
  * CaseCollision is een groep namen die voor git verschillen en voor Windows en macOS dezelfde
  * zijn. Een map eindigt op "/"; de bestanden van twee mappen komen samen in één map.
  */

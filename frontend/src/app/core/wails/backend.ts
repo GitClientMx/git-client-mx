@@ -56,6 +56,7 @@ import {
   ConflictFile,
   ConflictResolution,
   ConflictService,
+  CIFeedbackService,
   CredentialService,
   DiffArea,
   DossierService,
@@ -1350,6 +1351,15 @@ export class Backend {
   sendQueueFeedback(root: string, path: string): Promise<FeedbackDelivery> {
 
     return call(() => MergeQueueService.SendFeedback(root, path));
+  }
+
+  /**
+   * Geeft de agent in de worktree op `path` de log van de falende CI van zijn branch, als opdracht om
+   * te herstellen: in zijn terminal in de app als hij daar draait, anders alleen de opdracht.
+   */
+  sendCiFailure(root: string, path: string): Promise<FeedbackDelivery> {
+
+    return call(() => CIFeedbackService.Send(root, path));
   }
 
   /** Zet de geteste proef-merge in de basis: precies de commit die getest is. */

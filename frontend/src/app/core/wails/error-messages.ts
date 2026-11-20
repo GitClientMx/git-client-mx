@@ -78,6 +78,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   forge_no_access: 'The forge refused the login or does not allow this. Sign in again, or check that the login may create requests.',
   forge_request_exists: 'There is already an open request for this branch and base.',
   forge_rejected: 'The forge refused the request.',
+  no_ci_failure: 'The forge reports no failed CI job for the commit this agent is on. Has the branch been pushed, and has the CI finished?',
   no_queue_feedback: 'The merge queue has nothing (left) for the agent to fix in this branch: it may be testing it again.',
   git_failed: 'Git returned an error.',
   unsupported: 'The app cannot do this (yet).',

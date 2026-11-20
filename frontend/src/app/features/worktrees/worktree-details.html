@@ -64,6 +64,17 @@
           Create {{ actions.requestName() }}…
         </button>
       }
+      @if (actions.canFixCi(w)) {
+        <button
+          type="button"
+          class="button button--small"
+          title="Give the agent the log of the failed CI job on the forge, as a task to fix"
+          (click)="actions.fixCi(w)"
+        >
+          <app-icon name="sparkles" [size]="14" />
+          Fix CI failure
+        </button>
+      }
       <button type="button" class="button button--small" [disabled]="!actions.canMerge(w)" (click)="actions.merge(w)">
         <app-icon name="merge" [size]="14" />
         Merge into {{ base() }}…

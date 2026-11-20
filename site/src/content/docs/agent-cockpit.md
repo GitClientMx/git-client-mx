@@ -119,6 +119,22 @@ whom, is listed in [Logins and privacy](../logins-and-privacy/#creating-a-pull-r
 The forge decides what happens next: reviews, checks and the merge itself take place there. The app does
 not follow the request afterwards.
 
+## When the CI on the forge fails
+
+The merge queue tests a branch on your machine. On a team repository the real CI runs on the forge, and it can fail
+on something that passed here. Select the agent's worktree and press **Fix CI failure**. The app asks the forge which
+job failed for the commit the agent is on, fetches the end of its log, and gives it to the agent as a task: at most 100
+lines, without colour codes or timestamps, and with passwords and tokens in URLs and headers replaced. If the agent runs
+in a terminal of the app, the task is typed into it; otherwise it is copied to the clipboard.
+
+- **GitHub:** the log of the failed Actions job. GitHub only gives logs to a signed-in user, so without a token the
+  agent gets the check's own summary and the link.
+- **GitLab:** the trace of the first failed job of the newest failed pipeline.
+- **Forgejo and Gitea:** the name, the description and the link of the failed run. Their API does not give logs.
+
+If the forge reports no failed job, the app says so and sends nothing. Push the branch first: the forge only knows
+commits it has.
+
 ## Boundaries: places agents should not touch alone
 
 Some files should not change without your say-so: database migrations, CI configuration, a lockfile.

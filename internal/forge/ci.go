@@ -120,34 +120,60 @@ type Client struct {
 // getJSON haalt target op en leest het antwoord in into. Weigert de forge het token (401), dan
 // probeert hij het één keer zonder.
 func (c *Client) getJSON(ctx context.Context, target string, header http.Header, into any) error {
+	resp, err := c.fetch(ctx, target, header)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close() //nolint:errcheck // Alleen gelezen.
+
+	return json.NewDecoder(io.LimitReader(resp.Body, maxBody)).Decode(into)
+}
+
+// getText haalt target op als tekst, zoals de log van een job. Is die langer dan maxLogBytes, dan
+// blijft het eind over: daar staat meestal wat er faalde.
+func (c *Client) getText(ctx context.Context, target string, header http.Header) (string, error) {
+	resp, err := c.fetch(ctx, target, header)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close() //nolint:errcheck // Alleen gelezen.
+
+	return readTail(resp.Body, maxLogBytes)
+}
+
+// fetch vraagt target op en geeft het antwoord als het een 200 is; de aanroeper sluit de body. Weigert
+// de forge het token (401), dan probeert hij het één keer zonder.
+func (c *Client) fetch(ctx context.Context, target string, header http.Header) (*http.Response, error) {
 	withToken := c.Token != "" && !c.rejected.Load() && strings.HasPrefix(target, "https://")
 
 	resp, err := c.get(ctx, target, header, withToken)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if resp.StatusCode == http.StatusUnauthorized && withToken {
 		resp.Body.Close() //nolint:errcheck,gosec // Niet gelezen; het verzoek gaat opnieuw.
 		c.rejected.Store(true)
 		if resp, err = c.get(ctx, target, header, false); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	defer resp.Body.Close() //nolint:errcheck // Alleen gelezen.
+
+	if resp.StatusCode == http.StatusOK && c.rateLimit(resp) == nil {
+		return resp, nil
+	}
+	defer resp.Body.Close() //nolint:errcheck // Niet gelezen; de fout is al bekend.
 
 	if limit := c.rateLimit(resp); limit != nil {
-		return limit
+		return nil, limit
 	}
 
 	switch resp.StatusCode {
-	case http.StatusOK:
-		return json.NewDecoder(io.LimitReader(resp.Body, maxBody)).Decode(into)
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return ErrNoAccess
+		return nil, ErrNoAccess
 	case http.StatusNotFound, http.StatusUnprocessableEntity:
-		return errNotFound
+		return nil, errNotFound
 	default:
-		return fmt.Errorf("forge: HTTP %d from %s", resp.StatusCode, target)
+		return nil, fmt.Errorf("forge: HTTP %d from %s", resp.StatusCode, target)
 	}
 }
 

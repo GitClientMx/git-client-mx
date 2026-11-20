@@ -600,6 +600,7 @@ export function createFakeBackend(): FakeBackend {
     setMergeMessage: vi.fn<Backend['setMergeMessage']>().mockResolvedValue(undefined),
     mergeDossier: vi.fn<Backend['mergeDossier']>((_root, path) => Promise.resolve(mergeDossier(path.split('\\').pop() ?? path))),
     suggestMergeMessage: vi.fn<Backend['suggestMergeMessage']>().mockResolvedValue("Merge branch 'agent/one': rate limiting for the login\n\nSuggested by Claude."),
+    sendCiFailure: vi.fn<Backend['sendCiFailure']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
     sendQueueFeedback: vi.fn<Backend['sendQueueFeedback']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
     setTestCommand: vi.fn<Backend['setTestCommand']>().mockResolvedValue(undefined),
     setAutoFeedback: vi.fn<Backend['setAutoFeedback']>().mockResolvedValue(undefined),

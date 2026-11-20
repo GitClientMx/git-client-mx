@@ -6,6 +6,7 @@ import * as AutostartService from "./autostartservice.js";
 import * as BisectService from "./bisectservice.js";
 import * as BoundaryService from "./boundaryservice.js";
 import * as BranchService from "./branchservice.js";
+import * as CIFeedbackService from "./cifeedbackservice.js";
 import * as ChangesService from "./changesservice.js";
 import * as CloneService from "./cloneservice.js";
 import * as CommitService from "./commitservice.js";
@@ -39,6 +40,7 @@ export {
     BisectService,
     BoundaryService,
     BranchService,
+    CIFeedbackService,
     ChangesService,
     CloneService,
     CommitService,
@@ -91,6 +93,7 @@ export {
     BoundaryFile,
     BranchInfo,
     BranchList,
+    CIFailureReport,
     CaseCollision,
     CaseCollisionCheck,
     ChangeKind,

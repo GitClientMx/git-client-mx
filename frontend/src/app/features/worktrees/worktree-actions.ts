@@ -11,6 +11,8 @@ import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { askNewAgent } from './new-agent-dialog';
 import { AgentState, Backend, BoundaryFile, QueueItem, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
+import { toAppError } from '../../core/wails/app-error';
+import { describeError } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { mergedBoundaryFiles } from './boundaries';
@@ -183,6 +185,51 @@ export class WorktreeActions {
 
     return this.forge.canRequest() && !this.forge.busy() && !worktree.main && !worktree.current && !worktree.prunable
       && worktree.branch !== '' && worktree.ahead > 0;
+  }
+
+  /** Of de CI van de branch van de agent in de worktree op de forge te herstellen is: een eigen branch, geen hoofdwerkmap. */
+  canFixCi(worktree: WorktreeInfo): boolean {
+
+    return this.forge.canRequest() && !worktree.main && !worktree.current && !worktree.prunable && !worktree.detached && worktree.branch !== '';
+  }
+
+  /**
+   * Fix CI failure: geeft de agent de log van de falende CI-job van zijn branch, als opdracht. Draait
+   * hij in een terminal van de app, dan zet Go de opdracht daar in; anders gaat hij naar het klembord.
+   */
+  async fixCi(worktree: WorktreeInfo): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined) {
+      return;
+    }
+
+    let delivery;
+
+    try {
+      delivery = await this.backend.sendCiFailure(root, worktree.path);
+    } catch (error) {
+      this.store.announce(describeError(toAppError(error)));
+
+      return;
+    }
+
+    if (delivery.terminal !== '') {
+      this.terminals.select(delivery.terminal);
+    }
+
+    if (delivery.sent) {
+      this.store.announce(`Sent the failed CI job of ${worktree.branch} to Claude Code in ${worktree.name}.`);
+
+      return;
+    }
+
+    this.store.announce(
+      this.clipboard.copy(delivery.prompt)
+        ? `Copied the failed CI job of ${worktree.branch}: paste it into the Claude Code session of ${worktree.name}.`
+        : `Could not copy the failed CI job of ${worktree.branch} to the clipboard.`,
+    );
   }
 
   /** "pull request" of "merge request", zoals de forge het noemt. */
