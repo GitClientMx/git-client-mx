@@ -38,7 +38,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 30 | Vangnet: snapshots van ongecommit werk | Klaar (19 nov. 2026), ook de andere worktrees van open repositories en één snapshot weggooien; Restore zet de index niet terug (bewust) |
 | 31 | Windows-dokter | Klaar (19 nov. 2026); NFC/NFD, renormaliseren en automatisch bij openen (20 nov.), en Ongedaan maken voor long paths en `.gitattributes` |
 | 32 | Geschiedenis van regels (`git log -L`) | Klaar (19 nov. 2026); voortgang tijdens het zoeken later |
-| 33 | Zoeken in de inhoud van wijzigingen (`-S`/`-G`) | Klaar (19 nov. 2026), ook via de MCP-server (`get_log`) |
+| 33 | Zoeken in de inhoud van wijzigingen (`-S`/`-G`) | Klaar (19 nov. 2026), ook via de MCP-server (`get_log`); één bestand wordt over hernoemingen heen gevolgd (nagekeken en getest, 20 nov.) |
 | 34 | Slimmere Blame | Klaar (19 nov. 2026), de keuzes ook in MCP (`get_blame`) |
 | 35 | Interactieve rebase als editor | Klaar (19 nov. 2026) |
 | 36 | Bisect met knoppen | Klaar (19 nov. 2026), ook het logboek bewaren (20 nov.) en testen bij --no-checkout |
@@ -936,9 +936,17 @@ voortgang: `HistoryService.SearchProgress` geeft `checked` en `total`; de toolba
 checked" naast de klok. Go-tests voor de pagina's, een offset zonder sessie, afbreken en de filters; Vitest voor
 het opvragen van de voortgang (en stoppen bij Cancel) en de toolbar.
 
-Nog open: de historie van één bestand over hernoemingen heen (`--follow`, een pad dat een bestand is) en de
-MCP-tool `get_log` zoeken nog met `--skip`, vanaf het begin, en hebben geen voortgang (alleen de klok); `--follow`
-werkt niet met `--no-walk`.
+Hernoemingen (20 nov. 2026, nagekeken): zoeken in de wijzigingen van één bestand volgt het over hernoemingen heen.
+Dat deed de code al (`FollowsRenames` houdt zo'n zoekopdracht buiten de stappen, en `Log` geeft dan `--follow`), maar
+er was geen test en de roadmap noemde het nog open. Met echte git nagemeten: `git log --follow -S<tekst> -- nieuw.txt`
+vindt de commit waarin de tekst onder de oude naam erbij kwam, en zonder `--follow` verschijnt de hernoem-commit in
+plaats daarvan. Go-test `TestContentSearchFollowsARenamedFile`, die faalt als `--follow` weggaat.
+
+Bewust zo gelaten: dat zoeken gaat niet in stappen, dus zonder voortgang (alleen de klok) en met `--skip` vanaf het
+begin voor een volgende pagina; zo werkt ook de MCP-tool `get_log`. `--follow` werkt niet met `--no-walk`. Een eigen
+route (eerst de commits van het bestand met hun namen opvragen, dan stap voor stap doorzoeken met alle namen als
+pad) zou voortgang geven, maar kan commits meenemen die een ander bestand met een van die namen raakten. Voor één
+bestand is zoeken snel genoeg: git doorloopt alleen de commits die het raken. Dat is geen open punt meer.
 
 ### 34. Slimmere Blame
 
