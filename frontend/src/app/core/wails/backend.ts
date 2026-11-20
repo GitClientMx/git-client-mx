@@ -102,6 +102,9 @@ import {
   RebasePlan,
   SplitPlan,
   SplitRequest,
+  StartedTask,
+  TaskInput,
+  TaskQueueService,
   RebaseRequest,
   RecentRepository,
   Reflog,
@@ -153,7 +156,7 @@ import {
   WorktreeRemoval,
   WorktreeService,
 } from '@bindings/git-client-mx/internal/services';
-import { AgentBoundary, MCPActions } from '@bindings/git-client-mx/internal/settings';
+import { AgentBoundary, MCPActions, QueuedTask } from '@bindings/git-client-mx/internal/settings';
 import { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
 import { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
 import { Browser, CancellablePromise, Events, Window } from '@wailsio/runtime';
@@ -235,6 +238,9 @@ export type {
   RebasePlan,
   SplitPlan,
   SplitRequest,
+  StartedTask,
+  TaskInput,
+  TaskQueueService,
   SplitUnit,
   RebaseRequest,
   RebaseStep,
@@ -292,7 +298,7 @@ export type CiStatuses = Partial<Record<string, CIState>>;
 /** De handtekening per commit-hash; een commit zonder handtekening staat er niet in. */
 export type Signatures = Partial<Record<string, Signature>>;
 export type { AuditEntry, ConfirmRequest, EndpointStatus, FileSelection, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
-export type { AgentBoundary, MCPActions } from '@bindings/git-client-mx/internal/settings';
+export type { AgentBoundary, MCPActions, QueuedTask } from '@bindings/git-client-mx/internal/settings';
 export type { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
 export type {
   BlockResolution,
@@ -412,6 +418,42 @@ export class Backend {
   splitCommits(root: string, request: SplitRequest): Promise<void> {
 
     return call(() => OperationService.SplitCommits(root, request));
+  }
+
+  /** De rij opdrachten die klaarstaan voor agents, de eerstvolgende eerst. */
+  taskQueue(root: string): Promise<QueuedTask[]> {
+
+    return call(() => TaskQueueService.List(root));
+  }
+
+  /** Zet een opdracht onderaan de rij. */
+  addTask(root: string, input: TaskInput): Promise<QueuedTask> {
+
+    return call(() => TaskQueueService.Add(root, input));
+  }
+
+  /** Past een opdracht in de rij aan; hij blijft op zijn plaats. */
+  editTask(root: string, id: string, input: TaskInput): Promise<void> {
+
+    return call(() => TaskQueueService.Edit(root, id, input));
+  }
+
+  /** Schrapt een opdracht uit de rij. */
+  removeTask(root: string, id: string): Promise<void> {
+
+    return call(() => TaskQueueService.Remove(root, id));
+  }
+
+  /** Verschuift een opdracht `offset` plaatsen: negatief naar voren, positief naar achteren. */
+  moveTask(root: string, id: string, offset: number): Promise<void> {
+
+    return call(() => TaskQueueService.Move(root, id, offset));
+  }
+
+  /** Maakt de agent-worktrees voor een opdracht en haalt hem uit de rij; Claude Code starten doet de aanroeper. */
+  startQueuedTask(root: string, id: string): Promise<StartedTask> {
+
+    return call(() => TaskQueueService.Start(root, id));
   }
 
   /** Opent de werkmap waar `path` in ligt; `path` moet absoluut zijn. */

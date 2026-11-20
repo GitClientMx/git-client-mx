@@ -3,5 +3,6 @@
 
 export {
     AgentBoundary,
-    MCPActions
+    MCPActions,
+    QueuedTask
 } from "./models.js";

@@ -73,6 +73,7 @@ export type ErrorCode =
   | 'no_ci_failure'
   | 'split_mismatch'
   | 'rewind_head_moved'
+  | 'task_queue_full'
   | 'forge_unsupported'
   | 'forge_no_token'
   | 'forge_no_access'
@@ -169,6 +170,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'no_ci_failure',
   'split_mismatch',
   'rewind_head_moved',
+  'task_queue_full',
   'forge_unsupported',
   'forge_no_token',
   'forge_no_access',

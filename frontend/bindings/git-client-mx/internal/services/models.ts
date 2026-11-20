@@ -7344,6 +7344,51 @@ export class SplitUnit {
 }
 
 /**
+ * StartedTask is wat Start deed: de worktrees die voor de taak kwamen, en de taak zelf, zodat de
+ * frontend er Claude Code mee kan starten.
+ */
+export class StartedTask {
+    "paths": string[];
+
+    /**
+     * Name is de naam die de worktree (of de groep pogingen) kreeg.
+     */
+    "name": string;
+
+    /**
+     * Task is de opdracht voor Claude Code.
+     */
+    "task": string;
+
+    /** Creates a new StartedTask instance. */
+    constructor($$source: Partial<StartedTask> = {}) {
+        if (!("paths" in $$source)) {
+            this["paths"] = [];
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("task" in $$source)) {
+            this["task"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new StartedTask instance from a string or object.
+     */
+    static createFrom($$source: any = {}): StartedTask {
+        const $$createField0_0 = $$createType5;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("paths" in $$parsedSource) {
+            $$parsedSource["paths"] = $$createField0_0($$parsedSource["paths"]);
+        }
+        return new StartedTask($$parsedSource as Partial<StartedTask>);
+    }
+}
+
+/**
  * Stash is een stel opgeborgen wijzigingen.
  */
 export class Stash {
@@ -7992,6 +8037,38 @@ export class TagRequest {
     static createFrom($$source: any = {}): TagRequest {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new TagRequest($$parsedSource as Partial<TagRequest>);
+    }
+}
+
+/**
+ * TaskInput is een taak zoals de gebruiker hem invult.
+ */
+export class TaskInput {
+    "title": string;
+    "task": string;
+    "attempts": number;
+
+    /** Creates a new TaskInput instance. */
+    constructor($$source: Partial<TaskInput> = {}) {
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("task" in $$source)) {
+            this["task"] = "";
+        }
+        if (!("attempts" in $$source)) {
+            this["attempts"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TaskInput instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TaskInput {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new TaskInput($$parsedSource as Partial<TaskInput>);
     }
 }
 

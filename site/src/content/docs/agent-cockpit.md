@@ -57,6 +57,22 @@ details:
 | **Merge into main…** | Merges the agent's commits into your branch, with a merge commit |
 | **Remove…** | Removes the worktree, after asking |
 
+## Queue tasks for later
+
+If you have ten tasks, you do not start ten agents: the machine and your subscription cannot keep that up. Press
+**Queue task…** in the toolbar to put a task in the **task queue** instead. A task has a **title**, the **task** for
+Claude Code, and the number of **attempts** (1 to 3, as in best of N). Nothing starts.
+
+The queue sits above the worktree list, the next task on top. Per task you can **Start** it, **Edit…** it, move it
+**up or down**, or **Remove** it. **Start next** starts the top one. Starting makes the agent worktree (or the group
+of attempts) and begins Claude Code in it, in the terminal panel, and takes the task out of the queue. The worktree
+and branch are named after the title: `Add the DB schema!` becomes `add-the-db-schema` on `agent/add-the-db-schema`.
+
+- If that name is already taken, the task stays in the queue and the app says so. Edit the title and start it again.
+- The queue belongs to the repository and is kept in the app's settings, not in the repository. An agent cannot change
+  it. It holds at most 50 tasks.
+- The app does not start the next task by itself, and tasks cannot wait for each other yet.
+
 ## One task, several attempts (best of N)
 
 Agents differ from run to run. Under **Attempts** in the dialog, choose 2 or 3, and the same task goes

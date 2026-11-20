@@ -32,6 +32,8 @@ type data struct {
 	Assistant Assistant `json:"assistant"`
 	Updates   Updates   `json:"updates"`
 	Snapshots Snapshots `json:"snapshots"`
+	// TaskQueue is per repository (zie repositoryKey) de rij opdrachten die klaarstaan voor agents.
+	TaskQueue map[string][]QueuedTask `json:"taskQueue,omitempty"`
 	// MutedNotices zijn de soorten melding die uit staan (zie services.AttentionKind); standaard staan ze aan.
 	MutedNotices []string `json:"mutedNotices,omitempty"`
 	// AgentGroups is per repository (zie repositoryKey) de groepen pogingen van Best-of-N.
@@ -611,6 +613,53 @@ func (s *Store) SetAgentGroups(repository string, groups []AgentGroup) error {
 			d.AgentGroups = map[string][]AgentGroup{}
 		}
 		d.AgentGroups[key] = groups
+	}
+
+	return s.save(d)
+}
+
+// QueuedTask is een opdracht die klaarstaat voor een agent: een plan, nog geen proces.
+type QueuedTask struct {
+	ID string `json:"id"`
+	// Title is de korte naam; de worktree van de agent wordt ervan afgeleid.
+	Title string `json:"title"`
+	// Task is de opdracht waarmee Claude Code begint.
+	Task string `json:"task"`
+	// Attempts is het aantal pogingen (Best-of-N), 1 tot en met 3.
+	Attempts int       `json:"attempts"`
+	Created  time.Time `json:"created"`
+}
+
+// TaskQueue geeft de rij opdrachten van de repository met hoofdwerkmap repository, de eerstvolgende boven.
+func (s *Store) TaskQueue(repository string) ([]QueuedTask, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+
+	return slices.Clone(d.TaskQueue[repositoryKey(repository)]), nil
+}
+
+// SetTaskQueue bewaart de rij opdrachten van de repository; een lege lijst haalt ze weg.
+func (s *Store) SetTaskQueue(repository string, tasks []QueuedTask) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	key := repositoryKey(repository)
+	if len(tasks) == 0 {
+		delete(d.TaskQueue, key)
+	} else {
+		if d.TaskQueue == nil {
+			d.TaskQueue = map[string][]QueuedTask{}
+		}
+		d.TaskQueue[key] = tasks
 	}
 
 	return s.save(d)

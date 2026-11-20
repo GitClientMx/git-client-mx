@@ -118,3 +118,59 @@ export class MCPActions {
         return new MCPActions($$parsedSource as Partial<MCPActions>);
     }
 }
+
+/**
+ * QueuedTask is een opdracht die klaarstaat voor een agent: een plan, nog geen proces.
+ */
+export class QueuedTask {
+    "id": string;
+
+    /**
+     * Title is de korte naam; de worktree van de agent wordt ervan afgeleid.
+     */
+    "title": string;
+
+    /**
+     * Task is de opdracht waarmee Claude Code begint.
+     */
+    "task": string;
+
+    /**
+     * Attempts is het aantal pogingen (Best-of-N), 1 tot en met 3.
+     */
+    "attempts": number;
+    "created": Date;
+
+    /** Creates a new QueuedTask instance. */
+    constructor($$source: Partial<QueuedTask> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("task" in $$source)) {
+            this["task"] = "";
+        }
+        if (!("attempts" in $$source)) {
+            this["attempts"] = 0;
+        }
+        if (!("created" in $$source)) {
+            this["created"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new QueuedTask instance from a string or object.
+     */
+    static createFrom($$source: any = {}): QueuedTask {
+        const $$createField4_0 = $Create.DateFromTime;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("created" in $$parsedSource) {
+            $$parsedSource["created"] = $$createField4_0($$parsedSource["created"]);
+        }
+        return new QueuedTask($$parsedSource as Partial<QueuedTask>);
+    }
+}

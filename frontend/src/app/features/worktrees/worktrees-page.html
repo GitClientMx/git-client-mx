@@ -3,6 +3,16 @@
     <app-icon name="plus" [size]="14" />
     New agent…
   </button>
+  <button
+    type="button"
+    class="button button--small"
+    [disabled]="!store.loaded()"
+    title="Put a task in the queue to start later, for when you have more than the machine can run at once"
+    (click)="actions.queueTask()"
+  >
+    <app-icon name="list" [size]="14" />
+    Queue task…
+  </button>
   @if (store.prunable()) {
     <button type="button" class="button button--small" [disabled]="store.busy()" title="Remove worktrees whose folder no longer exists from the list" (click)="actions.prune()">
       <app-icon name="trash" [size]="14" />
@@ -63,6 +73,8 @@
 @if (queue.items().length > 0) {
   <app-merge-queue />
 }
+
+<app-task-queue />
 
 @if (operations.error(); as error) {
   <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="operations.dismissError()" />

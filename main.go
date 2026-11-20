@@ -332,6 +332,7 @@ func main() {
 			application.NewService(services.NewSubmoduleService(workspace, notifier)),
 			application.NewService(services.NewLFSService(workspace)),
 			application.NewService(worktrees),
+			application.NewService(services.NewTaskQueueService(workspace, store, worktrees)),
 			application.NewService(boundaries),
 			application.NewService(terminals),
 			application.NewService(queue),

@@ -30,6 +30,7 @@ import * as StashService from "./stashservice.js";
 import * as SubmoduleService from "./submoduleservice.js";
 import * as SyncService from "./syncservice.js";
 import * as SystemService from "./systemservice.js";
+import * as TaskQueueService from "./taskqueueservice.js";
 import * as TerminalService from "./terminalservice.js";
 import * as UndoService from "./undoservice.js";
 import * as UpdateService from "./updateservice.js";
@@ -64,6 +65,7 @@ export {
     SubmoduleService,
     SyncService,
     SystemService,
+    TaskQueueService,
     TerminalService,
     UndoService,
     UpdateService,
@@ -225,6 +227,7 @@ export {
     SplitPlan,
     SplitRequest,
     SplitUnit,
+    StartedTask,
     Stash,
     StashFile,
     Status,
@@ -237,6 +240,7 @@ export {
     TagDetails,
     TagInfo,
     TagRequest,
+    TaskInput,
     Terminal,
     TerminalExit,
     TerminalOutput,

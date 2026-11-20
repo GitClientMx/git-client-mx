@@ -6,11 +6,13 @@ import { Router } from '@angular/router';
 import { ForgeStore } from '../../core/state/forge-store';
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { OperationStore } from '../../core/state/operation-store';
+import { TaskQueueStore } from '../../core/state/task-queue-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { askNewAgent } from './new-agent-dialog';
-import { AgentState, Backend, BoundaryFile, QueueItem, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
+import { askTask } from './task-dialog';
+import { AgentState, Backend, BoundaryFile, QueuedTask, QueueItem, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
 import { toAppError } from '../../core/wails/app-error';
 import { describeError } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
@@ -45,6 +47,7 @@ export class WorktreeActions {
   private readonly terminals = inject(TerminalStore);
   private readonly queue = inject(MergeQueueStore);
   private readonly forge = inject(ForgeStore);
+  private readonly taskQueue = inject(TaskQueueStore);
   private readonly backend = inject(Backend);
 
   /** De basis bij naam; HEAD als die detached is. */
@@ -230,6 +233,54 @@ export class WorktreeActions {
         ? `Copied the failed CI job of ${worktree.branch}: paste it into the Claude Code session of ${worktree.name}.`
         : `Could not copy the failed CI job of ${worktree.branch} to the clipboard.`,
     );
+  }
+
+  /** Zet een opdracht onderaan de taakrij; er start niets. */
+  async queueTask(): Promise<void> {
+
+    const choice = await askTask(this.dialog);
+
+    if (choice !== null && (await this.taskQueue.add(choice))) {
+      this.store.announce(`Queued "${choice.title}". Start it from the task queue when you are ready.`);
+    }
+  }
+
+  /** Past een taak in de rij aan. */
+  async editTask(task: QueuedTask): Promise<void> {
+
+    const choice = await askTask(this.dialog, { title: task.title, task: task.task, attempts: task.attempts });
+
+    if (choice !== null) {
+      await this.taskQueue.edit(task, choice);
+    }
+  }
+
+  /**
+   * Start een taak uit de rij: maakt de agent-worktrees, haalt de taak uit de rij en begint Claude Code
+   * erin, in het terminalpaneel, zoals New agent met "in the app". Mislukt het maken (bijvoorbeeld door
+   * een naam die al bestaat), dan blijft de taak staan.
+   */
+  async startQueued(task: QueuedTask): Promise<void> {
+
+    const started = await this.taskQueue.start(task);
+
+    if (started === null) {
+      return;
+    }
+
+    await this.store.load(true);
+
+    const created = started.paths.map((path) => this.store.worktrees().find((worktree) => worktree.path === path)).filter((worktree) => worktree !== undefined);
+
+    if (started.paths.length === 1) {
+      this.store.select(started.paths[0]);
+    } else {
+      this.store.selectGroup(started.name);
+    }
+
+    for (const terminal of await this.store.startAgents(created, started.task, true)) {
+      this.terminals.add(terminal);
+    }
   }
 
   /** "pull request" of "merge request", zoals de forge het noemt. */
