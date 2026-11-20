@@ -103,6 +103,26 @@ describe('LostFoundPage', () => {
     expect(rows(root)[0]).toMatch(/^Lost Weg main/);
   });
 
+  it('toont de HEAD van een andere worktree met een eigen naam en filter', async () => {
+    const agent = reflogEntry('a9', { ref: 'worktree agent-1', subject: 'Werk van de agent', lost: true });
+
+    backend.reflog.mockResolvedValue({ entries: [agent, reset, onMain], limited: false });
+
+    const root = await render();
+    const select = root.querySelector<HTMLSelectElement>('select');
+
+    expect([...(select?.options ?? [])].map((option) => option.textContent?.trim())).toEqual(['All refs', 'HEAD', 'main', 'worktree agent-1']);
+    expect(root.querySelector('.entry__ref[title="HEAD of the worktree agent-1"]')?.textContent).toBe('worktree agent-1');
+
+    if (select !== null) {
+      select.value = 'worktree agent-1';
+      select.dispatchEvent(new Event('change'));
+    }
+
+    await vi.waitFor(() => expect(rows(root)).toHaveLength(1));
+    expect(rows(root)[0]).toContain('Werk van de agent');
+  });
+
   it('legt uit wat de reflog is als er niets in staat', async () => {
     backend.reflog.mockResolvedValue({ entries: [], limited: false });
     await TestBed.inject(RepositoryStore).open(REPOSITORY.root);

@@ -410,7 +410,13 @@ oud en nieuw, `PlanSigning`); pas **Apply** schrijft het (`ApplySigning`, precie
   (`--no-gpg-sign`). `toError` herkent een mislukte ondertekening aan de melding van git en
   `ssh-keygen` (`git.FindSigningProblem`): `signing_passphrase`, `signing_program` (geen
   `ssh-keygen`, of ouder dan OpenSSH 8.2), `signing_key_missing` en `signing_failed`. Mislukt het
-  bij een revert of cherry-pick, dan blijven de wijzigingen gestaged staan, zonder bewerking.
+  bij een revert of cherry-pick, dan blijven de wijzigingen gestaged staan. Bij een revert zonder
+  bewerking (git laat geen REVERT_HEAD achter); een cherry-pick blijft een lopende bewerking
+  (`CHERRY_PICK_HEAD`), met Continue en Abort in de balk. Alleen voor de revert onthoudt
+  `OperationService` de mislukte actie (`failed_pick.go`) en bieden **Try again** en **Discard
+  changes** aan (`FailedPick`, `RetryFailedPick`, `DiscardFailedPick`), maar alleen als de werkmap
+  er vooraf schoon was en HEAD, de bewerking en de werkmap nog zo staan: anders weet de app niet
+  wat van wie is, en een harde reset zou eigen werk meenemen. Weggooien neemt eerst een snapshot.
 - Een sleutel met passphrase: de app zet `SSH_ASKPASS_REQUIRE=force`, dus `ssh-keygen` vraagt de
   passphrase via de dialoog van de app, en annuleren geeft meteen `signing_passphrase`. Git blijft
   nooit hangen op een vraag die niemand ziet (getest met een askpass die niet bestaat). Met de
@@ -662,8 +668,13 @@ dekt wat je in de app deed; dit ook wat je in de terminal deed.
 - **Restore as branch** is `BranchService.Create` op de hash, standaard zonder te wisselen;
   **Reset to here** is de reset uit Historie (`BranchService.Reset`), met dezelfde uitleg en
   Ongedaan maken. Beide laten de hash eerst door `ValidHash`, en de reset gebruikt `resetArgs`.
+- Ook de HEAD van de andere gekoppelde worktrees staat erin (`worktrees/<naam>/HEAD`, gelezen uit
+  de mappen onder `<gedeelde git-map>/worktrees`, ook van een worktree waarvan de map op schijf weg
+  is en die git nog niet opruimde). In de lijst heten ze `worktree <naam>`, met een spatie die geen
+  branchnaam kan hebben. De eigen HEAD blijft `HEAD`. Zo staan de commits van een agent die op een
+  losse HEAD werkte er ook in.
 - Niet in de lijst: de reflog van een verwijderde branch (die gooit git mee weg; commits die je
-  op die branch maakte, staan wel in die van HEAD), de HEAD van andere worktrees, en `refs/stash`.
+  op die branch maakte, staan wel in die van HEAD), en `refs/stash`.
 - Een eigen tab en geen paneel bij Historie: de lijst gaat over stappen, niet over commits (een
   commit staat er vaak meer dan eens in), en verloren commits staan juist niet in de log van
   Historie. De details en diff van een commit zijn wel die van Historie (`CommitDetailsView`).
@@ -831,7 +842,7 @@ de app een bestand of commit laat tonen. Het staat standaard uit.
 
 Claude Code leest ook de worktrees van de cockpit (`list_worktrees`, met wat andere agents
 meldden), wie de bestanden die hij wil aanpassen al verandert en of ze binnen een grens voor
-agents vallen (`who_edits`), wat de merge-wachtrij over zijn branch vond (`get_queue_feedback`),
+agents vallen (`who_edits`), wat de merge-wachtrij over zijn branch vond (`get_queue_feedback`), het merge-dossier van zijn eigen branch (`get_merge_dossier`),
 de stashes (`list_stashes`, `get_stash`), twee refs vergeleken (`compare_refs`), de snapshots van
 ongecommit werk (`list_snapshots`, `get_snapshot`; terugzetten is de actie `restore_snapshot`, in de groep **Restore snapshots**) en wie een regel het laatst veranderde
 (`get_blame`), en `get_diff` zonder pad geeft een diffstat van alle bestanden. Dat verandert niets en vraagt geen bevestiging.

@@ -129,7 +129,14 @@ export class LostFoundPage {
 
   protected refLabel(entry: ReflogEntry): string {
 
-    return entry.ref === 'HEAD' ? 'HEAD' : `branch ${entry.ref}`;
+    if (entry.ref === 'HEAD') {
+
+      return 'HEAD';
+    }
+
+    // De HEAD van een andere worktree heet "worktree agent-1": daar staan de commits van een agent
+    // waarvan de branch weg is.
+    return entry.ref.startsWith('worktree ') ? `HEAD of the ${entry.ref}` : `branch ${entry.ref}`;
   }
 
   /** Een nieuwe branch op de commit van deze regel, met een naam die de gebruiker kiest. */

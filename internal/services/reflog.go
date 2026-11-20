@@ -23,7 +23,8 @@ const (
 
 // ReflogEntry is een regel in Lost & found: waar HEAD of een branch stond, wanneer en waarom.
 type ReflogEntry struct {
-	// Ref is "HEAD" of de naam van een lokale branch ("main").
+	// Ref is "HEAD", de naam van een lokale branch ("main") of de HEAD van een andere
+	// worktree ("worktree agent-1").
 	Ref  string `json:"ref"`
 	Hash string `json:"hash"`
 	// Time is wanneer de ref hierheen verschoof.
@@ -45,6 +46,23 @@ type Reflog struct {
 	Entries []ReflogEntry `json:"entries"`
 	// Limited betekent dat er meer dan MaxReflogEntries regels waren; de oudste ontbreken.
 	Limited bool `json:"limited"`
+}
+
+// WorktreeRefPrefix begint de Ref van een regel uit de reflog van de HEAD van een andere worktree
+// ("worktree agent-1"). Met een spatie, die geen enkele branchnaam kan hebben: zo botst hij nooit
+// met een branch.
+const WorktreeRefPrefix = "worktree "
+
+// reflogRefName maakt van de ref van git de naam in Lost & found: "main" voor een lokale branch,
+// "worktree agent-1" voor de HEAD van een andere worktree, en HEAD blijft HEAD.
+func reflogRefName(ref string) string {
+	if name, ok := strings.CutPrefix(ref, git.WorktreeHeadPrefix); ok {
+		if name, ok := strings.CutSuffix(name, git.WorktreeHeadSuffix); ok {
+			return WorktreeRefPrefix + name
+		}
+	}
+
+	return strings.TrimPrefix(ref, "refs/heads/")
 }
 
 // Reflog geeft de regels uit de reflog van HEAD en van elke lokale branch van de laatste
@@ -84,7 +102,7 @@ func (s *HistoryService) Reflog(ctx context.Context, root string) (Reflog, error
 	reflog.Entries = make([]ReflogEntry, 0, len(found))
 	for _, entry := range found {
 		reflog.Entries = append(reflog.Entries, ReflogEntry{
-			Ref:     strings.TrimPrefix(entry.Ref, "refs/heads/"),
+			Ref:     reflogRefName(entry.Ref),
 			Hash:    entry.Hash,
 			Time:    entry.Time,
 			Action:  entry.Action,

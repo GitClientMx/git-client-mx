@@ -58,6 +58,7 @@ import {
   FeedbackDelivery,
   ForgeService,
   FileDiff,
+  FailedPick,
   ForgeAccount,
   ForgeRepository,
   GitInfo,
@@ -209,6 +210,7 @@ export type {
   MergeQueueList,
   NewAgents,
   OperationState,
+  FailedPick,
   QueueFinding,
   QueueItem,
   QueueReview,
@@ -299,6 +301,7 @@ export {
   ConflictResolution,
   DiffArea,
   EdgeKind,
+  FailedPickKind,
   IdentityScope,
   LineKind,
   LoginProblem,
@@ -897,6 +900,24 @@ export class Backend {
   revert(root: string, hash: string): Promise<void> {
 
     return call(() => OperationService.Revert(root, hash));
+  }
+
+  /** De revert waarvan de ondertekening net mislukte en die gestaged staat; `hash` is leeg als er geen is. */
+  failedPick(root: string): Promise<FailedPick> {
+
+    return call(() => OperationService.FailedPick(root));
+  }
+
+  /** Gooit de gestagede wijzigingen van de mislukte revert weg. */
+  discardFailedPick(root: string): Promise<void> {
+
+    return call(() => OperationService.DiscardFailedPick(root));
+  }
+
+  /** Gooit ze weg en doet de revert opnieuw, voor als de ondertekening intussen werkt. */
+  retryFailedPick(root: string): Promise<void> {
+
+    return call(() => OperationService.RetryFailedPick(root));
   }
 
   /** Bouwt de huidige branch opnieuw op bovenop een branch, remote branch of tag. */

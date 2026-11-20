@@ -118,6 +118,8 @@ func shortHash(hash string) string {
 // OperationService start merges en rebases, en zet een gestopte bewerking voort of breekt hem af.
 type OperationService struct {
 	workspace *Workspace
+	// failed onthoudt een cherry-pick of revert waarvan de ondertekening mislukte (failed_pick.go).
+	failed failedPicks
 }
 
 // NewOperationService maakt een OperationService.

@@ -28,18 +28,19 @@ const CodeInvalidTagName = "invalid_tag_name"
 // CherryPick past commit hash toe op de huidige branch. Stopt git voor conflicten, dan is de fout
 // conflict en loopt de cherry-pick nog. Een merge-commit kan niet: welke kant zou het zijn?
 func (s *OperationService) CherryPick(ctx context.Context, root, hash string) error {
-	return s.commitAction(ctx, root, hash, UndoCherryPick, "Cherry-pick of ", s.workspace.git.CherryPick)
+	return s.commitAction(ctx, root, hash, UndoCherryPick, FailedPickCherryPick, "Cherry-pick of ", s.workspace.git.CherryPick)
 }
 
 // Revert maakt een commit die commit hash terugdraait. Bij conflicten loopt de revert nog.
 func (s *OperationService) Revert(ctx context.Context, root, hash string) error {
-	return s.commitAction(ctx, root, hash, UndoRevert, "Revert of ", s.workspace.git.Revert)
+	return s.commitAction(ctx, root, hash, UndoRevert, FailedPickRevert, "Revert of ", s.workspace.git.Revert)
 }
 
 func (s *OperationService) commitAction(
 	ctx context.Context,
 	root, hash string,
 	kind UndoKind,
+	pick FailedPickKind,
 	titlePrefix string,
 	run func(ctx context.Context, root, hash string) error,
 ) error {
@@ -57,9 +58,11 @@ func (s *OperationService) commitAction(
 	}
 
 	before, _ := s.workspace.git.Head(ctx, root)
+	clean := s.workspace.worktreeIsClean(ctx, root)
 	title := titlePrefix + "\"" + subject(s.commitSubject(ctx, root, hash)) + "\""
 	err = s.workspace.conflictOr(ctx, root, run(ctx, root, hash))
 	s.workspace.afterOperation(ctx, root, kind, title, before, err)
+	s.rememberFailedPick(ctx, root, pick, hash, before, clean, err)
 
 	return err
 }
