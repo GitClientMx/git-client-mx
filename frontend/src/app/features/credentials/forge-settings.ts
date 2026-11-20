@@ -42,40 +42,48 @@ const KIND_NAMES: Record<string, string> = {
         <ul class="list" aria-label="Forge hosts">
           @for (account of list; track account.host) {
             <li class="list__item forge">
-              <div class="list__main">
+              <div class="list__main forge__name">
                 <span class="list__title mono">{{ account.host }}</span>
                 <span class="list__meta">
                   {{ kindName(account) }} · {{ account.hasToken ? 'token stored' : 'no token' }}{{ account.inRepository ? ' · this repository' : '' }}
                 </span>
               </div>
-              <select
-                class="field__input forge__kind"
-                [attr.aria-label]="'Forge of ' + account.host"
-                [disabled]="busy() || account.fixed"
-                (change)="choose(account.host, value($event))"
-              >
-                @for (kind of kinds; track kind.value) {
-                  <option [value]="kind.value" [selected]="kind.value === selectedKind(account)">{{ kind.label }}</option>
-                }
-              </select>
-              <input
-                type="password"
-                class="field__input"
-                autocomplete="off"
-                spellcheck="false"
-                placeholder="Paste a token"
-                [attr.aria-label]="'Token for ' + account.host"
-                [value]="draft(account.host)"
-                (input)="type(account.host, value($event))"
-              />
-              <button type="button" class="button button--small" [disabled]="busy() || draft(account.host) === ''" (click)="save(account.host)">
-                Save token
-              </button>
-              @if (account.hasToken) {
-                <button type="button" class="button button--small" [disabled]="busy()" [attr.aria-label]="'Remove token for ' + account.host" (click)="remove(account.host)">
-                  Remove token
+              <div class="forge__controls">
+                <select
+                  class="field__input forge__kind"
+                  [attr.aria-label]="'Forge of ' + account.host"
+                  [disabled]="busy() || account.fixed"
+                  (change)="choose(account.host, value($event))"
+                >
+                  @for (kind of kinds; track kind.value) {
+                    <option [value]="kind.value" [selected]="kind.value === selectedKind(account)">{{ kind.label }}</option>
+                  }
+                </select>
+                <input
+                  type="password"
+                  class="field__input"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="Paste a token"
+                  [attr.aria-label]="'Token for ' + account.host"
+                  [value]="draft(account.host)"
+                  (input)="type(account.host, value($event))"
+                />
+                <button type="button" class="button button--small" [disabled]="busy() || draft(account.host) === ''" (click)="save(account.host)">
+                  Save token
                 </button>
-              }
+                @if (account.hasToken) {
+                  <button
+                    type="button"
+                    class="button button--small"
+                    [disabled]="busy()"
+                    [attr.aria-label]="'Remove token for ' + account.host"
+                    (click)="remove(account.host)"
+                  >
+                    Remove token
+                  </button>
+                }
+              </div>
             </li>
           }
         </ul>
