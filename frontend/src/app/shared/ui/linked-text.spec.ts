@@ -1,0 +1,67 @@
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { RepositoryStore } from '../../core/state/repository-store';
+import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { LinkedText } from './linked-text';
+
+@Component({ selector: 'app-host', imports: [LinkedText], template: '<app-linked-text [text]="text" />' })
+class Host {
+  text = 'Fix retry (#12), see PROJ-45 and done';
+}
+
+describe('LinkedText', () => {
+  let backend: FakeBackend;
+
+  beforeEach(async () => {
+    backend = createFakeBackend();
+    backend.issueLinks.mockResolvedValue({ forgeUrl: 'https://forge.example/o/r/issues/{id}', trackers: [{ prefix: 'PROJ', url: 'https://jira.example/browse/{id}' }] });
+    TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
+    await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
+  });
+
+  async function render(): Promise<HTMLElement> {
+
+    const fixture = TestBed.createComponent(Host);
+
+    await fixture.whenStable();
+
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('maakt #12 en PROJ-45 links, en laat de rest van de tekst precies zoals hij was', async () => {
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelectorAll('a.issue-link').length).toBe(2));
+
+    expect(Array.from(root.querySelectorAll('a.issue-link')).map((a) => a.getAttribute('href'))).toEqual([
+      'https://forge.example/o/r/issues/12',
+      'https://jira.example/browse/PROJ-45',
+    ]);
+    expect(root.textContent?.replace(/\s+/g, ' ').trim()).toBe('Fix retry (#12), see PROJ-45 and done');
+    expect(root.textContent).not.toContain('( #12');
+  });
+
+  it('opent de link in de browser en laat de app niet wegnavigeren', async () => {
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('a.issue-link')).not.toBeNull());
+
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+
+    root.querySelector('a.issue-link')?.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(backend.openUrl).toHaveBeenCalledWith('https://forge.example/o/r/issues/12');
+  });
+
+  it('is gewone tekst zolang er geen forge en geen trackers zijn', async () => {
+    backend.issueLinks.mockResolvedValue({ forgeUrl: '', trackers: [] });
+    const root = await render();
+
+    await vi.waitFor(() => expect(backend.issueLinks).toHaveBeenCalled());
+
+    expect(root.querySelector('a')).toBeNull();
+    expect(root.textContent?.trim()).toBe('Fix retry (#12), see PROJ-45 and done');
+  });
+});

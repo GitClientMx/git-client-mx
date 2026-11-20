@@ -18,6 +18,7 @@ import * as ForgeService from "./forgeservice.js";
 import * as HealthService from "./healthservice.js";
 import * as HistoryService from "./historyservice.js";
 import * as IdentityService from "./identityservice.js";
+import * as IssueService from "./issueservice.js";
 import * as LFSService from "./lfsservice.js";
 import * as MergeQueue from "./mergequeue.js";
 import * as NoticeService from "./noticeservice.js";
@@ -56,6 +57,7 @@ export {
     HealthService,
     HistoryService,
     IdentityService,
+    IssueService,
     LFSService,
     MergeQueue,
     NoticeService,
@@ -156,6 +158,8 @@ export {
     IgnoreResult,
     IgnoreScope,
     ImagePair,
+    IssueLinks,
+    IssueTracker,
     LFSDiff,
     LFSLockInfo,
     LFSLockable,

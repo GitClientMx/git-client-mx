@@ -139,6 +139,16 @@ not pushed unless you choose to: **Release…** can push them and put the questi
 one commit selected, **Compare with** and your branch name in the same menu compares it with your current branch. See
 [Compare](../compare/).
 
+### Links to issues
+
+A reference like `#123` in the subject or the description of a commit is a link to that issue on the forge of the
+repository (GitHub, GitLab, Forgejo or Gitea, Codeberg). Click it and the issue opens in your browser. Keys of another
+tracker, like `PROJ-45` for Jira or Linear, need a one-time setting: run **Issue trackers…** from the command palette
+(`Ctrl+K`) and add the prefix and the address of an issue, with `{id}` where the key goes, for example
+`https://jira.example.com/browse/{id}`. The setting is per repository and stays in the app.
+
+The app only makes the link. It does not read the issue, so there is no title or status in the tooltip yet.
+
 ### Browse the files of a commit
 
 **Browse files** in the commit details shows the folders and files as they were in that commit, without

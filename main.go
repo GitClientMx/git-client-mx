@@ -338,6 +338,7 @@ func main() {
 			application.NewService(services.NewPatchService(workspace)),
 			application.NewService(services.NewSearchService(workspace, store)),
 			application.NewService(services.NewBrowseService(workspace)),
+			application.NewService(services.NewIssueService(workspace, forges, store)),
 			application.NewService(boundaries),
 			application.NewService(terminals),
 			application.NewService(queue),

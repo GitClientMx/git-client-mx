@@ -17,3 +17,18 @@ func CommitURL(kind Kind, remote Remote, sha string) string {
 		return ""
 	}
 }
+
+// IssueURL is de pagina van een issue op de forge: id is het nummer, of een sjabloon als "{id}". Leeg voor een forge
+// waarvan de app de pagina niet kent.
+func IssueURL(kind Kind, remote Remote, id string) string {
+	base := remote.WebURL() + "/" + remote.Path
+
+	switch kind {
+	case GitHub, Forgejo:
+		return base + "/issues/" + id
+	case GitLab:
+		return base + "/-/issues/" + id
+	default:
+		return ""
+	}
+}

@@ -8,6 +8,7 @@ import { FileNavigation } from '../../core/state/file-navigation';
 import { ChangeKind, CommitDetails, CommitFile } from '../../core/wails/backend';
 import { fileBadge } from '../../shared/file-badge';
 import { Icon } from '../../shared/ui/icon';
+import { LinkedText } from '../../shared/ui/linked-text';
 import { splitPath } from '../../shared/paths';
 import { RefChips } from './ref-chips';
 import { PluralPipe } from '../../shared/ui/plural-pipe';
@@ -21,7 +22,7 @@ import { SignatureDetails } from './signature-details';
  */
 @Component({
   selector: 'app-commit-details',
-  imports: [PluralPipe, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, Icon, Listbox, Option, RefChips, SignatureDetails],
+  imports: [PluralPipe, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, Icon, LinkedText, Listbox, Option, RefChips, SignatureDetails],
   templateUrl: './commit-details.html',
   styleUrl: './commit-details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

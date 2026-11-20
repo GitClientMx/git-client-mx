@@ -84,6 +84,9 @@ import {
   IgnoreScope,
   HistoryQuery,
   HistoryService,
+  IssueLinks,
+  IssueService,
+  IssueTracker,
   IdentityInfo,
   IdentityScope,
   IdentityService,
@@ -230,6 +233,8 @@ export type {
   HistoryQuery,
   Hunk,
   Identity,
+  IssueLinks,
+  IssueTracker,
   IdentityInfo,
   ImagePair,
   LFSDiff,
@@ -956,6 +961,18 @@ export class Backend {
   ciCommitUrl(root: string, hash: string): Promise<string> {
 
     return call(() => ForgeService.CommitURL(root, hash));
+  }
+
+  /** De sjablonen om verwijzingen als `#123` en `PROJ-45` klikbaar te maken: die van de forge en de ingestelde trackers. */
+  issueLinks(root: string): Promise<IssueLinks> {
+
+    return call(() => IssueService.Links(root));
+  }
+
+  /** Bewaart de trackers van de repository in deze volgorde en geeft de lijst terug. */
+  saveIssueTrackers(root: string, trackers: IssueTracker[]): Promise<IssueTracker[]> {
+
+    return call(() => IssueService.SaveTrackers(root, trackers));
   }
 
   /** Of de forge achter de remote een pull of merge request kan maken, en hoe hij het noemt. */

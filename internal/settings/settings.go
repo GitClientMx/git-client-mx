@@ -52,8 +52,53 @@ type data struct {
 	// Forges is per host (met poort als die niet de standaard is) de forge die de app herkende,
 	// zoals "gitlab", of "none" (zie internal/forge).
 	Forges map[string]string `json:"forges,omitempty"`
+	// IssueTrackers is per repository (zie repositoryKey) de trackers buiten de forge waarvan de issues in de app
+	// klikbaar zijn, zoals Jira of Linear.
+	IssueTrackers map[string][]IssueTracker `json:"issueTrackers,omitempty"`
 	// ShareNotes is per repository (zie repositoryKey) of de notes van agents bij een release meegaan.
 	ShareNotes map[string]bool `json:"shareNotes,omitempty"`
+}
+
+// IssueTracker is een tracker buiten de forge: een issue met sleutel Prefix-nummer (PROJ-45) is een link naar URL, waarin
+// {id} de hele sleutel wordt.
+type IssueTracker struct {
+	Prefix string `json:"prefix"`
+	URL    string `json:"url"`
+}
+
+// IssueTrackers zijn de trackers van de repository met hoofdwerkmap repository, in de volgorde van de gebruiker.
+func (s *Store) IssueTrackers(repository string) ([]IssueTracker, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+
+	return slices.Clone(d.IssueTrackers[repositoryKey(repository)]), nil
+}
+
+// SetIssueTrackers bewaart de trackers van de repository; een lege lijst haalt ze weg.
+func (s *Store) SetIssueTrackers(repository string, trackers []IssueTracker) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	key := repositoryKey(repository)
+	if len(trackers) == 0 {
+		delete(d.IssueTrackers, key)
+	} else {
+		if d.IssueTrackers == nil {
+			d.IssueTrackers = map[string][]IssueTracker{}
+		}
+		d.IssueTrackers[key] = slices.Clone(trackers)
+	}
+
+	return s.save(d)
 }
 
 // AgentBoundary is een grens voor agents: een patroon zoals in .gitignore (database/migrations/**,

@@ -20,10 +20,10 @@
 
   <h2 class="meta__subject selectable">
     <app-ref-chips [refs]="d.refs" />
-    {{ d.subject }}
+    <app-linked-text [text]="d.subject" />
   </h2>
   @if (d.body) {
-    <p class="meta__body selectable">{{ d.body }}</p>
+    <p class="meta__body selectable"><app-linked-text [text]="d.body" /></p>
   }
   @if (d.intent) {
     <section class="intent" aria-label="Why this commit">
