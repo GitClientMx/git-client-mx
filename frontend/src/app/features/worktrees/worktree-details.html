@@ -140,6 +140,10 @@
   </div>
 </header>
 
+@if (w.branch) {
+  <app-request-status [branch]="w.branch" />
+}
+
 @if (w.agent) {
   <app-prompt-timeline [worktree]="w" />
 }

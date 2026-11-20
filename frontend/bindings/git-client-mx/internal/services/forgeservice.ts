@@ -81,12 +81,23 @@ export function ForgeAccounts(root: string): $CancellablePromise<$models.ForgeAc
 }
 
 /**
+ * PullRequestStatus zoekt de pull of merge request met branch als bron en geeft zijn stand: titel, status, reviewers,
+ * checks en of hij te mergen is. Er is geen token nodig voor een publieke repository; zonder toegang is de fout
+ * CodeForgeNoAccess. Staat er geen request, dan is Found onwaar.
+ */
+export function PullRequestStatus(root: string, branch: string): $CancellablePromise<$models.RequestInfo> {
+    return $Call.ByID(2743956924, root, branch).then(($result: any) => {
+        return $$createType5($result);
+    });
+}
+
+/**
  * PullRequestSupport zegt wat de forge achter de remote van root kan. Een remote zonder forge die de
  * app kent, geeft Supported onwaar, geen fout.
  */
 export function PullRequestSupport(root: string): $CancellablePromise<$models.PullRequestSupport> {
     return $Call.ByID(306517841, root).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType6($result);
     });
 }
 
@@ -99,7 +110,7 @@ export function PullRequestSupport(root: string): $CancellablePromise<$models.Pu
  */
 export function ReleasePage(root: string, tag: string): $CancellablePromise<$models.ReleasePageInfo> {
     return $Call.ByID(2052835748, root, tag).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType7($result);
     });
 }
 
@@ -111,7 +122,7 @@ export function ReleasePage(root: string, tag: string): $CancellablePromise<$mod
  */
 export function Repositories(host: string): $CancellablePromise<$models.ForgeRepository[]> {
     return $Call.ByID(465936430, host).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType9($result);
     });
 }
 
@@ -129,7 +140,7 @@ export function SetForgeToken(host: string, token: string): $CancellablePromise<
  */
 export function SigningKeySupport(root: string): $CancellablePromise<$models.SigningKeySupport> {
     return $Call.ByID(3816798467, root).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType10($result);
     });
 }
 
@@ -139,8 +150,9 @@ const $$createType1 = $Create.Map($Create.Any, $Create.Any);
 const $$createType2 = $models.PullRequestResult.createFrom;
 const $$createType3 = $models.ForgeAccount.createFrom;
 const $$createType4 = $Create.Array($$createType3);
-const $$createType5 = $models.PullRequestSupport.createFrom;
-const $$createType6 = $models.ReleasePageInfo.createFrom;
-const $$createType7 = $models.ForgeRepository.createFrom;
-const $$createType8 = $Create.Array($$createType7);
-const $$createType9 = $models.SigningKeySupport.createFrom;
+const $$createType5 = $models.RequestInfo.createFrom;
+const $$createType6 = $models.PullRequestSupport.createFrom;
+const $$createType7 = $models.ReleasePageInfo.createFrom;
+const $$createType8 = $models.ForgeRepository.createFrom;
+const $$createType9 = $Create.Array($$createType8);
+const $$createType10 = $models.SigningKeySupport.createFrom;

@@ -156,6 +156,7 @@ import {
   PullRequestInput,
   PullRequestResult,
   PullRequestSupport,
+  RequestInfo,
   TagDetails,
   TagRequest,
   Terminal,
@@ -304,6 +305,7 @@ export type {
   PullRequestInput,
   PullRequestResult,
   PullRequestSupport,
+  RequestInfo,
   TagRequest,
   Terminal,
   TerminalPrompt,
@@ -960,6 +962,15 @@ export class Backend {
   pullRequestSupport(root: string): Promise<PullRequestSupport> {
 
     return call(() => ForgeService.PullRequestSupport(root));
+  }
+
+  /**
+   * De stand van de pull of merge request met `branch` als bron: titel, status, reviewers, checks en of hij te mergen is.
+   * Alleen lezen; `supported` is onwaar bij een forge die de app niet kan lezen.
+   */
+  pullRequestStatus(root: string, branch: string): Promise<RequestInfo> {
+
+    return call(() => ForgeService.PullRequestStatus(root, branch));
   }
 
   /** Pusht de branch en maakt er bij de forge een pull of merge request van. */

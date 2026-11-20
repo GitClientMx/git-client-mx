@@ -1,0 +1,81 @@
+// Het kader met de pull request van een branch: kop, een regel feiten en de reviewers.
+:host {
+  display: block;
+}
+
+.request {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  &__title {
+    min-width: 0;
+  }
+
+  &__number {
+    color: var(--color-text-muted);
+  }
+
+  &__actions {
+    display: flex;
+    gap: var(--space-1);
+    margin-left: auto;
+  }
+
+  &__line {
+    margin: var(--space-1) 0 0;
+    color: var(--color-text-muted);
+
+    &--error {
+      color: var(--color-danger);
+    }
+  }
+
+  &__state {
+    padding: 0 var(--space-2);
+    border-radius: 999px;
+    background: var(--color-bg-subtle);
+    font-size: var(--font-size-sm);
+    text-transform: capitalize;
+
+    &--open {
+      color: var(--color-success);
+    }
+
+    &--merged {
+      color: var(--color-accent);
+    }
+
+    &--closed {
+      color: var(--color-danger);
+    }
+  }
+
+  &__reviewers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: var(--space-1) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__reviewer {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+
+    &--approved {
+      color: var(--color-success);
+    }
+
+    &--changes {
+      color: var(--color-danger);
+    }
+  }
+}

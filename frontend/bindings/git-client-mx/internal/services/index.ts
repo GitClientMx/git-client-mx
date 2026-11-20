@@ -220,6 +220,8 @@ export {
     ReleaseRequest,
     ReleaseResult,
     Repository,
+    RequestInfo,
+    RequestReviewer,
     ReservedName,
     ReservedNameCheck,
     ReservedProblem,

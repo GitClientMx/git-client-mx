@@ -147,8 +147,18 @@ has it for GitHub, GitLab and others), or, for an SSH remote or your own server,
 says how to make one and which rights it needs. Nothing appears for a forge the app does not know. What the app sends, and to
 whom, is listed in [Logins and privacy](../logins-and-privacy/#creating-a-pull-request-or-merge-request).
 
-The forge decides what happens next: reviews, checks and the merge itself take place there. The app does
-not follow the request afterwards.
+The forge decides what happens next: reviews, checks and the merge itself take place there.
+
+### Following the request
+
+Once a branch has a pull or merge request, select its worktree and a box at the top shows the request: the title, whether
+it is open, merged or closed (or a draft), who wrote it, how many comments it has, whether the checks passed, whether it can
+be merged, and each reviewer with what they said (asked, approved, asked for changes, commented). **Open on forge** takes
+you there; **Refresh** reads it again. The app only reads: replying to a review or merging happens on the forge.
+
+This works for GitHub, GitLab and Forgejo or Gitea (Codeberg). It finds the request by the name of the source branch, so a
+request from a fork is not found on GitHub. A public repository needs no token; a private one needs the same token as above.
+Nothing appears for a remote whose forge the app does not know.
 
 ## Go back to before a prompt
 

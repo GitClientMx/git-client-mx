@@ -454,3 +454,42 @@ func TestReleasePageFollowsTheReleaseOnTheForge(t *testing.T) {
 		t.Errorf("zonder repository = %v; want %s", err, CodeNotOpen)
 	}
 }
+
+func TestPullRequestStatusReadsTheRequestOfABranch(t *testing.T) {
+	t.Parallel()
+
+	f := newRequestForge(t)
+	f.open = `[{"number":4,"html_url":"https://forge.example/team/app/pulls/4","title":"Add retries","state":"open","mergeable":true,"comments":2,` +
+		`"user":{"login":"ann"},"head":{"ref":"agent/one","sha":"abc"},"base":{"ref":"main"},"requested_reviewers":[{"login":"bob"}]}]`
+	e, _ := requestRepo(t, f)
+	service := requestService(e, f, "geheim")
+	ctx := context.Background()
+
+	info, err := service.PullRequestStatus(ctx, e.root, "agent/one")
+	if err != nil || !info.Supported || !info.Found || info.Number != 4 || info.State != "open" || info.Mergeable != "ready" || info.Name != "pull request" {
+		t.Fatalf("PullRequestStatus = %+v, %v", info, err)
+	}
+	if info.Author != "ann" || info.Comments != 2 || len(info.Reviewers) != 1 || info.Reviewers[0].Name != "bob" || info.Reviewers[0].Verdict != "pending" {
+		t.Errorf("details = %+v", info)
+	}
+
+	other, err := service.PullRequestStatus(ctx, e.root, "agent/geen")
+	if err != nil || !other.Supported || other.Found || other.Reviewers == nil {
+		t.Errorf("a branch without a request = %+v, %v", other, err)
+	}
+
+	_, err = service.PullRequestStatus(ctx, e.root, "--help")
+	if err == nil {
+		t.Error("an option as a branch name must be refused")
+	}
+}
+
+func TestPullRequestStatusWithoutAKnownForgeIsNotSupported(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	info, err := NewForgeService(e.workspace, ForgeOptions{Memory: &forgeMemory{}}).PullRequestStatus(context.Background(), e.root, "main")
+	if err != nil || info.Supported || info.Found {
+		t.Errorf("without a forge = %+v, %v", info, err)
+	}
+}

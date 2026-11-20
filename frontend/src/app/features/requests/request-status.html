@@ -1,0 +1,37 @@
+@if (visible()) {
+  <section class="request" aria-label="Pull request of this branch">
+    @if (error(); as failure) {
+      <p class="request__line request__line--error">Could not read the request: {{ describe(failure) }}</p>
+    } @else if (info(); as shown) {
+      @if (shown.found) {
+        <div class="request__head">
+          <span class="request__state request__state--{{ shown.draft ? 'draft' : shown.state }}">{{ shown.draft ? 'Draft' : shown.state }}</span>
+          <strong class="request__title selectable">{{ shown.title }}</strong>
+          <span class="request__number">#{{ shown.number }}</span>
+          <span class="request__actions">
+            <button type="button" class="button button--small" [title]="'Open this ' + shown.name + ' on the forge'" (click)="open(shown.url)">
+              <app-icon name="merge" [size]="14" />
+              Open on forge
+            </button>
+            <button type="button" class="button button--small" [disabled]="loading()" title="Read the status again" (click)="refresh()">Refresh</button>
+          </span>
+        </div>
+        <p class="request__line">{{ facts().join(' · ') }}</p>
+        @if (shown.reviewers.length > 0) {
+          <ul class="request__reviewers" aria-label="Reviewers">
+            @for (reviewer of shown.reviewers; track reviewer.name) {
+              <li class="request__reviewer request__reviewer--{{ reviewer.verdict }}">{{ verdict(reviewer.name, reviewer.verdict) }}</li>
+            }
+          </ul>
+        }
+      } @else {
+        <p class="request__line">
+          No {{ shown.name }} for this branch yet.
+          <button type="button" class="button button--small" [disabled]="loading()" (click)="refresh()">Refresh</button>
+        </p>
+      }
+    } @else {
+      <p class="request__line" role="status">Looking for the pull request…</p>
+    }
+  </section>
+}
