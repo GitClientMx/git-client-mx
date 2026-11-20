@@ -569,8 +569,9 @@ func (m *Manager) gitTool(ctx context.Context, c *conversation, input json.RawMe
 
 		if verdict.Class == ClassDanger {
 			confirmation := &Confirmation{ID: newID(), Args: in.Args, Reason: verdict.Reason}
-			m.emit(Event{Conversation: c.id, Type: EventConfirm, Confirm: confirmation})
-			answer, err := m.wait(ctx, c, confirmation.ID)
+			answer, err := m.wait(ctx, c, confirmation.ID, func() {
+				m.emit(Event{Conversation: c.id, Type: EventConfirm, Confirm: confirmation})
+			})
 			if err != nil {
 				return refuse("Stopped", "Stopped.")
 			}
@@ -686,9 +687,9 @@ func (m *Manager) planTool(ctx context.Context, c *conversation, input json.RawM
 		return "The plan was not shown to the user, because some steps are not allowed:\n" + strings.Join(problems, "\n"), true
 	}
 
-	m.emit(Event{Conversation: c.id, Type: EventPlan, Plan: plan})
-
-	answer, err := m.wait(ctx, c, plan.ID)
+	answer, err := m.wait(ctx, c, plan.ID, func() {
+		m.emit(Event{Conversation: c.id, Type: EventPlan, Plan: plan})
+	})
 	if err != nil {
 		return "Stopped.", true
 	}
@@ -709,8 +710,10 @@ func (m *Manager) planTool(ctx context.Context, c *conversation, input json.RawM
 		"Steps marked as dangerous ask the user again when you run them." + noteFor(answer.note), false
 }
 
-// wait wacht op het antwoord van de gebruiker op een plan of vraag.
-func (m *Manager) wait(ctx context.Context, c *conversation, request string) (decision, error) {
+// wait wacht op het antwoord van de gebruiker op een plan of vraag. ask stuurt het event dat erom vraagt; dat gebeurt pas
+// nadat het antwoord klaarstaat. Anders kan een snelle Decide (de gebruiker, of een test) tussen het event en het wachten
+// vallen, ErrNoRequest krijgen en het gesprek voor altijd laten wachten.
+func (m *Manager) wait(ctx context.Context, c *conversation, request string, ask func()) (decision, error) {
 	answer := make(chan decision, 1)
 
 	m.mu.Lock()
@@ -722,6 +725,8 @@ func (m *Manager) wait(ctx context.Context, c *conversation, request string) (de
 		delete(c.waiting, request)
 		m.mu.Unlock()
 	}()
+
+	ask()
 
 	select {
 	case d := <-answer:

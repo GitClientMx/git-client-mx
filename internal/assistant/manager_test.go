@@ -354,6 +354,53 @@ func TestRejectedPlanAndForbiddenSteps(t *testing.T) {
 	}
 }
 
+// Een antwoord dat al tijdens het event komt, mag het plan niet missen. Het event gaat vanuit de lus van het gesprek zelf
+// naar Emit; roept die Decide meteen aan, dan moet het antwoord al klaarstaan. Vroeger registreerde wait het pas daarna:
+// een snelle Decide kreeg ErrNoRequest en het gesprek wachtte voor altijd (een flake op trage runners).
+func TestAnAnswerGivenDuringTheEventStillReachesThePlan(t *testing.T) {
+	h := &harness{
+		api: &fakeAPI{replies: []func(http.ResponseWriter, *http.Request){
+			toolReply("t1", "propose_plan", map[string]any{
+				"summary": "Stashen.",
+				"steps":   []map[string]any{{"args": []string{"stash"}, "explanation": "Opbergen"}},
+			}),
+			textReply("Goed, niets gedaan."),
+		}},
+		events: make(chan Event, 1000),
+		dir:    newRepo(t),
+		model:  DefaultModel,
+	}
+	server := httptest.NewServer(h.api)
+	t.Cleanup(server.Close)
+
+	decided := make(chan error, 1)
+	h.manager = NewManager(Options{
+		Runner: git.NewRunner(),
+		Key:    func() string { return testKey },
+		Model:  func() string { return h.model },
+		Emit: func(event Event) {
+			if event.Type == EventPlan {
+				decided <- h.manager.Decide(event.Conversation, event.Plan.ID, false, "")
+			}
+			h.events <- event
+		},
+		Client: []option.RequestOption{option.WithBaseURL(server.URL), option.WithMaxRetries(0)},
+	})
+
+	id := h.manager.Start(h.dir, Trouble{})
+	_ = h.manager.Ask(id, "Ruim op")
+
+	select {
+	case err := <-decided:
+		if err != nil {
+			t.Fatalf("Decide during the event = %v, want nil: the answer must be ready before the event goes out", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("no plan event")
+	}
+	h.next(t, EventDone)
+}
+
 func TestStopWhileWaitingForAPlan(t *testing.T) {
 	h := newHarness(t,
 		toolReply("t1", "propose_plan", map[string]any{
