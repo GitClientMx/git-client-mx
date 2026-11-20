@@ -3,11 +3,14 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
-import { Backend, Operation, SyncOperation, SyncProgress } from '../../core/wails/backend';
+import { Backend, ForgeRepository, Operation, SyncOperation, SyncProgress } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { inputValue } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { cloneUrlError, defaultLocation, folderNameError, joinPath, rememberLocation, repositoryNameFromUrl } from './new-repository';
+
+/** Zoveel repositories toont de lijst; de rest vind je met het filter. */
+const MAX_SHOWN = 50;
 
 /** Wat de dialoog nodig heeft: de map die vooraf ingevuld staat. */
 export interface CloneContext {
@@ -44,6 +47,57 @@ export interface CloneContext {
       </label>
       @if (urlError(); as error) {
         <p class="dialog__hint dialog__error">{{ error }}</p>
+      }
+
+      <div class="clone__pick">
+        <button type="button" class="button button--small" [disabled]="running()" [attr.aria-expanded]="picking()" (click)="togglePicker()">
+          Pick from a forge…
+        </button>
+      </div>
+      @if (picking()) {
+        <div class="clone__picker" role="group" aria-label="Repositories on a forge">
+          <div class="clone__host">
+            <label class="field">
+              Host
+              <input
+                class="field__input"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="github.com"
+                [value]="host()"
+                (input)="host.set(value($event))"
+              />
+            </label>
+            <button type="button" class="button" [disabled]="host().trim() === '' || loadingList()" (click)="loadList()">Load my repositories</button>
+          </div>
+          @if (listProblem(); as text) {
+            <p class="dialog__error" role="alert">{{ text }}</p>
+          }
+          @if (repositories(); as all) {
+            <input class="field__input" aria-label="Filter repositories" placeholder="Filter" [value]="filter()" (input)="filter.set(value($event))" />
+            <ul class="clone__list" aria-label="Your repositories">
+              @for (item of shown(); track item.name) {
+                <li class="clone__item">
+                  <button type="button" class="clone__choice" (click)="pick(item, false)">
+                    <span class="mono">{{ item.name }}</span>
+                    @if (item.private) { <span class="clone__tag">private</span> }
+                    @if (item.fork) { <span class="clone__tag">fork</span> }
+                    @if (item.archived) { <span class="clone__tag">archived</span> }
+                    @if (item.description) { <span class="clone__meta">{{ item.description }}</span> }
+                  </button>
+                  @if (item.sshUrl) {
+                    <button type="button" class="button button--small" [attr.aria-label]="'Use the SSH address of ' + item.name" (click)="pick(item, true)">SSH</button>
+                  }
+                </li>
+              } @empty {
+                <li class="dialog__hint">{{ all.length === 0 ? 'This account has no repositories.' : 'No repository matches the filter.' }}</li>
+              }
+            </ul>
+            @if (hiddenCount() > 0) {
+              <p class="dialog__hint">{{ hiddenCount() }} more match; type in the filter to narrow the list.</p>
+            }
+          }
+        </div>
       }
 
       <div class="field">
@@ -129,6 +183,73 @@ export interface CloneContext {
   `,
   styles: `
     .clone {
+      &__picker {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-2);
+        padding: var(--space-2);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-sm);
+      }
+
+      &__host {
+        display: flex;
+        align-items: flex-end;
+        gap: var(--space-2);
+      }
+
+      &__list {
+        max-height: 220px;
+        margin: 0;
+        padding: 0;
+        overflow: auto;
+        list-style: none;
+      }
+
+      &__item {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+      }
+
+      &__choice {
+        display: flex;
+        flex: 1;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: var(--space-1) var(--space-2);
+        min-width: 0;
+        padding: var(--space-1) var(--space-2);
+        border: 0;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+
+        &:hover,
+        &:focus-visible {
+          background: var(--color-bg-subtle);
+        }
+      }
+
+      &__tag {
+        padding: 0 var(--space-1);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-sm);
+        color: var(--color-text-muted);
+        font-size: var(--font-size-sm);
+      }
+
+      &__meta {
+        flex-basis: 100%;
+        overflow: hidden;
+        color: var(--color-text-muted);
+        font-size: var(--font-size-sm);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
       &__location {
         display: flex;
         gap: var(--space-2);
@@ -195,6 +316,27 @@ export class CloneDialog {
   protected readonly error = signal<AppError | null>(null);
   protected readonly cancelled = signal(false);
 
+  /** Het kiezen uit de repositories bij een forge. */
+  protected readonly picking = signal(false);
+  protected readonly host = signal('github.com');
+  protected readonly repositories = signal<ForgeRepository[] | null>(null);
+  protected readonly filter = signal('');
+  protected readonly loadingList = signal(false);
+  private readonly listError = signal<AppError | null>(null);
+  protected readonly listProblem = computed(() => {
+    const error = this.listError();
+
+    return error === null ? null : describeError(error);
+  });
+  /** Wat het filter laat zien; de lijst toont er hoogstens MAX_SHOWN van. */
+  private readonly matching = computed(() => {
+    const words = this.filter().toLowerCase().split(/\s+/).filter((word) => word !== '');
+
+    return (this.repositories() ?? []).filter((item) => words.every((word) => `${item.name} ${item.description}`.toLowerCase().includes(word)));
+  });
+  protected readonly shown = computed(() => this.matching().slice(0, MAX_SHOWN));
+  protected readonly hiddenCount = computed(() => Math.max(0, this.matching().length - MAX_SHOWN));
+
   protected readonly urlError = computed(() => cloneUrlError(this.url().trim()));
   protected readonly nameError = computed(() => folderNameError(this.name()));
   protected readonly target = computed(() => {
@@ -235,6 +377,49 @@ export class CloneDialog {
       // Weg terwijl git nog kloont (de app sluit het venster): dan ook git stoppen.
       this.current?.cancel();
     });
+  }
+
+  /** Opent of sluit het kiezen uit een forge; de eerste keer met de host waar de gebruiker al een token voor heeft. */
+  protected async togglePicker(): Promise<void> {
+
+    this.picking.update((open) => !open);
+
+    if (!this.picking() || this.repositories() !== null) {
+      return;
+    }
+
+    try {
+      const withToken = (await this.backend.forgeAccounts('')).find((account) => account.hasToken);
+
+      if (withToken !== undefined) {
+        this.host.set(withToken.host);
+      }
+    } catch {
+      // Zonder lijst blijft de standaardhost staan; de gebruiker kan hem zelf typen.
+    }
+  }
+
+  protected async loadList(): Promise<void> {
+
+    this.loadingList.set(true);
+    this.listError.set(null);
+    this.repositories.set(null);
+
+    try {
+      this.repositories.set(await this.backend.forgeRepositories(this.host().trim()));
+    } catch (error) {
+      this.listError.set(toAppError(error));
+    } finally {
+      this.loadingList.set(false);
+    }
+  }
+
+  /** Kiest een repository: het adres komt in het veld, de naam van de map volgt. */
+  protected pick(item: ForgeRepository, ssh: boolean): void {
+
+    this.url.set(ssh ? item.sshUrl : item.cloneUrl);
+    this.customName.set(null);
+    this.picking.set(false);
   }
 
   protected async choose(): Promise<void> {

@@ -91,6 +91,18 @@ export function PullRequestSupport(root: string): $CancellablePromise<$models.Pu
 }
 
 /**
+ * Repositories geeft de repositories van de gebruiker bij de forge op host (zoals "github.com"), de
+ * laatst gebruikte eerst, hoogstens maxForgeRepositories. Het is niet gebonden aan de geopende
+ * repository: Clone werkt zonder. Een token is nodig, uit Forge tokens of van de credential helper van
+ * git (CodeForgeNoToken zonder), en de forge moet er een zijn die de app kent (CodeForgeUnsupported).
+ */
+export function Repositories(host: string): $CancellablePromise<$models.ForgeRepository[]> {
+    return $Call.ByID(465936430, host).then(($result: any) => {
+        return $$createType8($result);
+    });
+}
+
+/**
  * SetForgeToken bewaart het token voor host, of haalt het weg als token leeg is. Het token wordt
  * nooit teruggegeven. Zonder versleutelde kluis (buiten Windows) weigert het.
  */
@@ -116,3 +128,5 @@ const $$createType3 = $models.ForgeAccount.createFrom;
 const $$createType4 = $Create.Array($$createType3);
 const $$createType5 = $models.SigningKeyResult.createFrom;
 const $$createType6 = $models.SigningKeySupport.createFrom;
+const $$createType7 = $models.ForgeRepository.createFrom;
+const $$createType8 = $Create.Array($$createType7);

@@ -29,17 +29,25 @@ type requestForge struct {
 	keyReply  string
 	// open is wat de forge antwoordt op de lijst met open requests.
 	open string
+	// repos is wat de forge antwoordt op de lijst met repositories van de gebruiker.
+	repos string
 }
 
 func newRequestForge(t *testing.T) *requestForge {
 	t.Helper()
 
-	f := &requestForge{status: http.StatusCreated, keyStatus: http.StatusCreated, keyReply: `{"id":1}`, open: `[]`, reply: `{"html_url":"https://forge.example/team/app/pulls/5","number":5}`}
+	f := &requestForge{status: http.StatusCreated, keyStatus: http.StatusCreated, keyReply: `{"id":1}`, open: `[]`, repos: `[]`, reply: `{"html_url":"https://forge.example/team/app/pulls/5","number":5}`}
 	f.server = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case r.URL.Path == "/api/v1/version":
 			_, _ = w.Write([]byte(`{"version":"11.0.1+gitea-1.22.0"}`))
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/user/repos":
+			f.mu.Lock()
+			repos := f.repos
+			f.mu.Unlock()
+
+			_, _ = w.Write([]byte(repos))
 		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/user/keys":
 			data, _ := io.ReadAll(r.Body) //nolint:errcheck // Een test.
 			var body map[string]any
@@ -299,5 +307,53 @@ func TestAddSigningKeyPutsThePublicKeyAtTheForge(t *testing.T) {
 	posted := len(f.keys)
 	if _, err := noToken.AddSigningKey(ctx, e.root, "id_test"); errorCode(err) != CodeForgeNoToken || len(f.keys) != posted {
 		t.Errorf("zonder token = %v, %d sleutels erbij", err, len(f.keys)-posted)
+	}
+}
+
+func TestRepositoriesListsWhatTheUserCanClone(t *testing.T) {
+	t.Parallel()
+
+	f := newRequestForge(t)
+	f.repos = `[
+		{"full_name":"team/old","description":"Oud","archived":true,"clone_url":"https://forge.example/team/old.git","updated_at":"2026-11-05T10:00:00Z"},
+		{"full_name":"team/app","description":"De app","private":true,"clone_url":"https://forge.example/team/app.git","ssh_url":"git@forge.example:team/app.git","updated_at":"2026-10-01T10:00:00Z"},
+		{"full_name":"team/new","clone_url":"https://forge.example/team/new.git","updated_at":"2026-11-10T10:00:00Z"}
+	]`
+	e, _ := requestRepo(t, f)
+	host := strings.TrimPrefix(f.server.URL, "https://")
+	ctx := context.Background()
+
+	// Met een token van git: nieuwste eerst, gearchiveerd achteraan.
+	repositories, err := requestService(e, f, "geheim").Repositories(ctx, host)
+	if err != nil || len(repositories) != 3 {
+		t.Fatalf("Repositories = %+v, %v", repositories, err)
+	}
+	var names []string
+	for _, repository := range repositories {
+		names = append(names, repository.Name)
+	}
+	if strings.Join(names, " ") != "team/new team/app team/old" {
+		t.Errorf("volgorde = %v", names)
+	}
+	if app := repositories[1]; !app.Private || app.CloneURL != "https://forge.example/team/app.git" || app.SSHURL != "git@forge.example:team/app.git" {
+		t.Errorf("team/app = %+v", app)
+	}
+
+	// Zonder token weigert de app, en een host die geen host is, ook.
+	if _, err := requestService(e, f, "").Repositories(ctx, host); errorCode(err) != CodeForgeNoToken {
+		t.Errorf("zonder token = %v; want %s", err, CodeForgeNoToken)
+	}
+	if _, err := requestService(e, f, "geheim").Repositories(ctx, "https://x/y"); errorCode(err) != CodeInvalidArgument {
+		t.Errorf("met een adres = %v; want %s", err, CodeInvalidArgument)
+	}
+
+	// Een token uit de kluis telt ook, zonder dat git er een heeft.
+	vault := &memoryVault{}
+	service := NewForgeService(e.workspace, ForgeOptions{Memory: &forgeMemory{}, HTTP: f.server.Client(), Vault: vault})
+	if err := service.SetForgeToken(host, "uit-de-kluis"); err != nil {
+		t.Fatal(err)
+	}
+	if repositories, err := service.Repositories(ctx, host); err != nil || len(repositories) != 3 {
+		t.Errorf("met een token uit de kluis = %d, %v", len(repositories), err)
 	}
 }

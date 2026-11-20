@@ -59,6 +59,7 @@ import {
   ForgeService,
   FileDiff,
   ForgeAccount,
+  ForgeRepository,
   GitInfo,
   GPGKey,
   Head,
@@ -175,6 +176,7 @@ export type {
   FileDiff,
   FileStatus,
   ForgeAccount,
+  ForgeRepository,
   GitInfo,
   GPGKey,
   GraphEdge,
@@ -1137,6 +1139,12 @@ export class Backend {
   addSigningKey(root: string, keyName: string): Promise<SigningKeyResult> {
 
     return call(() => ForgeService.AddSigningKey(root, keyName));
+  }
+
+  /** De repositories van de gebruiker bij de forge op een host, de laatst gebruikte eerst; om te klonen. */
+  forgeRepositories(host: string): Promise<ForgeRepository[]> {
+
+    return call(() => ForgeService.Repositories(host));
   }
 
   /** De forge-hosts voor Instellingen: die van de geopende repository, onthouden en met een token. */

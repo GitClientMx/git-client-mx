@@ -84,6 +84,13 @@ The Claude buttons in the commit panel say this in their tooltip: *The diff is s
 
 The app asks the release server (Codeberg, for the official builds) for the latest release. See the section below.
 
+### Your repositories, in the Clone dialog
+
+**Pick from a forge…** in the Clone dialog asks the forge for the repositories you can reach (your own, those you collaborate on and those of your
+organisations or groups), at most 300, with their name, description, whether they are private, a fork or archived, and the clone addresses. It
+runs only when you press **Load my repositories**, needs a token (from **Forge tokens**, or the login git already has for an HTTPS host), and
+the list is not stored.
+
 ### CI status in the history
 
 In **History**, a commit can show whether its checks on the remote passed, failed or are running. To find out, the app asks the forge's API. It does this for the commits that are on screen, only for commits that exist on a remote, and only when git reports a remote for the repository.

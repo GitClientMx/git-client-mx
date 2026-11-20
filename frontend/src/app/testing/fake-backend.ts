@@ -919,6 +919,7 @@ export function createFakeBackend(): FakeBackend {
     gpgKeys: vi.fn<Backend['gpgKeys']>().mockResolvedValue([]),
     signingKeySupport: vi.fn<Backend['signingKeySupport']>().mockResolvedValue({ supported: false, host: '', hasToken: false, page: '' }),
     addSigningKey: vi.fn<Backend['addSigningKey']>().mockResolvedValue({ host: 'git.example.org', existing: false, page: '' }),
+    forgeRepositories: vi.fn<Backend['forgeRepositories']>().mockResolvedValue([]),
     forgeAccounts: vi.fn<Backend['forgeAccounts']>().mockResolvedValue([]),
     chooseForge: vi.fn<Backend['chooseForge']>().mockResolvedValue(undefined),
     setForgeToken: vi.fn<Backend['setForgeToken']>().mockResolvedValue(undefined),

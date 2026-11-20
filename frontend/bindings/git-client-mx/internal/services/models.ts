@@ -2186,6 +2186,73 @@ export class ForgeAccount {
 }
 
 /**
+ * ForgeRepository is een repository bij een forge, om te kiezen bij Clone.
+ */
+export class ForgeRepository {
+    /**
+     * Name is eigenaar/naam, bij GitLab met de groepen erin.
+     */
+    "name": string;
+    "description": string;
+    "private": boolean;
+    "fork": boolean;
+    "archived": boolean;
+
+    /**
+     * CloneURL is het https-adres, SSHURL het ssh-adres.
+     */
+    "cloneUrl": string;
+    "sshUrl": string;
+
+    /**
+     * Updated is de laatste activiteit; nul als de forge het niet zegt.
+     */
+    "updated": Date;
+
+    /** Creates a new ForgeRepository instance. */
+    constructor($$source: Partial<ForgeRepository> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("description" in $$source)) {
+            this["description"] = "";
+        }
+        if (!("private" in $$source)) {
+            this["private"] = false;
+        }
+        if (!("fork" in $$source)) {
+            this["fork"] = false;
+        }
+        if (!("archived" in $$source)) {
+            this["archived"] = false;
+        }
+        if (!("cloneUrl" in $$source)) {
+            this["cloneUrl"] = "";
+        }
+        if (!("sshUrl" in $$source)) {
+            this["sshUrl"] = "";
+        }
+        if (!("updated" in $$source)) {
+            this["updated"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ForgeRepository instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ForgeRepository {
+        const $$createField7_0 = $Create.DateFromTime;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("updated" in $$parsedSource) {
+            $$parsedSource["updated"] = $$createField7_0($$parsedSource["updated"]);
+        }
+        return new ForgeRepository($$parsedSource as Partial<ForgeRepository>);
+    }
+}
+
+/**
  * GPGKey is een geheime sleutel waarmee git kan ondertekenen: OpenPGP (gpg) of X.509 (gpgsm).
  */
 export class GPGKey {

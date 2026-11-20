@@ -41,6 +41,9 @@ With no repository open you see three buttons and a list.
 **Clone repository…** asks for:
 
 - **Address**: an HTTPS address, an `ssh://` address, `git@host:owner/repo.git`, or a local path. Any forge works.
+  **Pick from a forge…** lists your repositories on GitHub, GitLab, Forgejo or Gitea instead: type the host (it starts with
+  one you added a token for under [Forge tokens](../logins-and-privacy/)), press **Load my repositories**, filter the list
+  and click one to fill in the address. **SSH** next to a repository uses its SSH address instead of HTTPS.
 - **Location**: the folder the repository goes in. **Choose…** opens a folder picker.
 - **Folder name**: filled in from the address, the way git does it. You can change it.
 - **Include submodules**: also fetch the [submodules](../submodules-and-lfs/).

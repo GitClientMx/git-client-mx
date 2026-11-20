@@ -32,7 +32,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 24 | Merge-dossier per agent-branch | Klaar (18 nov. 2026), met de agent-smells van 21; release-notes ook (19 nov. 2026) |
 | 25 | Grenzen voor agents per repository | Klaar (18 nov. 2026), met een vinkje in het merge-dossier van 24 |
 | 26 | De forge in de app: CI-status, pull/merge requests en releases, herkend aan de remote | Fase 1 klaar (18 nov. 2026): herkennen en CI-status in Historie; PR/MR en **Release…** open |
-| 27 | Clone en init vanuit de app | Klaar (19 nov. 2026); een lijst van je repositories bij een forge later |
+| 27 | Clone en init vanuit de app | Klaar (19 nov. 2026), ook de lijst van je repositories bij een forge (20 nov.) |
 | 28 | Twee refs vergelijken | Klaar (19 nov. 2026); MCP-tool `compare_refs` en vanzelf verversen ook |
 | 29 | Reflog als Lost & found | Klaar (19 nov. 2026) |
 | 30 | Vangnet: snapshots van ongecommit werk | Klaar (19 nov. 2026), ook de andere worktrees van open repositories en één snapshot weggooien; Restore zet de index niet terug (bewust) |
@@ -630,8 +630,15 @@ Klaar (19 nov. 2026):
   repository als bron (voortgang, afbreken ruimt op, init met branch, weigeren van een niet-lege
   map) en Vitest-specs voor beide dialogen.
 
-Nog open: de lijst van je repositories bij een forge (26). Submodules meeklonen kan sinds 39
-(**Include submodules**).
+Submodules meeklonen kan sinds 39 (**Include submodules**).
+
+De lijst van je repositories bij een forge (20 nov. 2026): **Pick from a forge…** in de Clone-dialoog vraagt de forge
+van een host om je repositories (`ForgeService.Repositories`, `forge.RepositoryLister`: GitHub `/user/repos`,
+GitLab `/projects?membership=true`, Forgejo en Gitea `/user/repos`), de laatst gebruikte eerst en gearchiveerde
+achteraan, hoogstens 300 in pagina's van 50. De host start met de eerste waarvoor een token is; de lijst heeft een
+filter op naam en omschrijving en toont er 50. Een klik vult het https-adres in, **SSH** het ssh-adres. Zonder
+token (Forge tokens of git) is de fout `forge_no_token`. Go-tests voor de drie adapters, pagina's en maximum en de
+service; Vitest voor de dialoog.
 
 ### 28. Twee refs vergelijken
 

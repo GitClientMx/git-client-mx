@@ -105,6 +105,74 @@ describe('CloneDialog', () => {
     expect(dialog()).toBeNull();
   });
 
+  it('kiest een repository uit de lijst van de forge, met de host waar een token voor is', async () => {
+    backend.forgeAccounts.mockResolvedValue([{ host: 'git.example.org', kind: 'forgejo', fixed: false, hasToken: true, inRepository: false }]);
+    backend.forgeRepositories.mockResolvedValue([
+      {
+        name: 'team/app',
+        description: 'De app',
+        private: true,
+        fork: false,
+        archived: false,
+        cloneUrl: 'https://git.example.org/team/app.git',
+        sshUrl: 'git@git.example.org:team/app.git',
+        updated: new Date(),
+      },
+      { name: 'team/tools', description: 'Hulpmiddelen', private: false, fork: true, archived: false, cloneUrl: 'https://git.example.org/team/tools.git', sshUrl: '', updated: new Date() },
+    ]);
+    await open();
+
+    button('Pick from a forge…')?.click();
+    await vi.waitFor(() => expect(dialog()?.querySelector<HTMLInputElement>('input[placeholder="github.com"]')?.value).toBe('git.example.org'));
+
+    button('Load my repositories')?.click();
+    await vi.waitFor(() => expect(backend.forgeRepositories).toHaveBeenCalledWith('git.example.org'));
+    await vi.waitFor(() => expect(text()).toContain('team/tools'));
+    expect(text()).toContain('private');
+    expect(text()).toContain('fork');
+
+    // Het filter zoekt in naam en omschrijving.
+    const filter = dialog()?.querySelector<HTMLInputElement>('input[aria-label="Filter repositories"]');
+
+    expect(filter).not.toBeNull();
+
+    if (filter) {
+      filter.value = 'hulp';
+      filter.dispatchEvent(new Event('input'));
+    }
+
+    await settle();
+    expect(text()).toContain('team/tools');
+    expect(text()).not.toContain('team/app');
+
+    // Kiezen vult het adres, de naam van de map volgt, en de lijst klapt dicht.
+    dialog()?.querySelector<HTMLButtonElement>('.clone__choice')?.click();
+    await settle();
+    expect(dialog()?.querySelector<HTMLInputElement>('input.mono')?.value).toBe('https://git.example.org/team/tools.git');
+    expect(inputs()[2].value).toBe('tools');
+    expect(dialog()?.querySelector('.clone__picker')).toBeNull();
+  });
+
+  it('kiest het SSH-adres als de gebruiker dat vraagt, en toont waarom de lijst niet te laden was', async () => {
+    backend.forgeRepositories.mockRejectedValueOnce(new AppError('forge_no_token', ''));
+    await open();
+
+    button('Pick from a forge…')?.click();
+    await settle();
+    button('Load my repositories')?.click();
+    await vi.waitFor(() => expect(dialog()?.querySelector('[role="alert"]')?.textContent).toContain('no login for this forge'));
+
+    backend.forgeRepositories.mockResolvedValueOnce([
+      { name: 'team/app', description: '', private: false, fork: false, archived: false, cloneUrl: 'https://github.com/team/app.git', sshUrl: 'git@github.com:team/app.git', updated: new Date() },
+    ]);
+    button('Load my repositories')?.click();
+    await vi.waitFor(() => expect(text()).toContain('team/app'));
+    dialog()?.querySelector<HTMLButtonElement>('button[aria-label="Use the SSH address of team/app"]')?.click();
+    await settle();
+
+    expect(dialog()?.querySelector<HTMLInputElement>('input.mono')?.value).toBe('git@github.com:team/app.git');
+  });
+
   it('houdt een zelf getypte naam vast, en kiest de map met de mapkiezer', async () => {
     backend.chooseDirectory.mockResolvedValue('D:\\klonen');
 
