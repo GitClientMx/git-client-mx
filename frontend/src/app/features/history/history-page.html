@@ -200,6 +200,11 @@
         <span>Interactive rebase from here…</span>
         <span class="menu__hint">Reorder, reword, squash or drop commits</span>
       </button>
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy() || !head()?.branch" (cdkMenuItemTriggered)="split(c)">
+        <app-icon name="rebase" [size]="14" />
+        <span>Split into commits from here…</span>
+        <span class="menu__hint">Turn one big commit into logical ones</span>
+      </button>
       <div class="menu__separator" role="separator"></div>
       @if (bisect.active()) {
         <button type="button" class="menu__item" cdkMenuItem [disabled]="bisectBusy()" (cdkMenuItemTriggered)="bisect.mark(verdicts.BisectBad, c.hash)">

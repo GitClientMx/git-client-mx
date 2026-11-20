@@ -7048,6 +7048,288 @@ export class SnapshotSettings {
 }
 
 /**
+ * SplitCommit is één nieuwe commit: zijn bericht en wat erin gaat.
+ */
+export class SplitCommit {
+    "message": string;
+    "units": SplitUnit[];
+
+    /** Creates a new SplitCommit instance. */
+    constructor($$source: Partial<SplitCommit> = {}) {
+        if (!("message" in $$source)) {
+            this["message"] = "";
+        }
+        if (!("units" in $$source)) {
+            this["units"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SplitCommit instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SplitCommit {
+        const $$createField1_0 = $$createType104;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("units" in $$parsedSource) {
+            $$parsedSource["units"] = $$createField1_0($$parsedSource["units"]);
+        }
+        return new SplitCommit($$parsedSource as Partial<SplitCommit>);
+    }
+}
+
+/**
+ * SplitFile is een bestand dat het bereik wijzigt.
+ */
+export class SplitFile {
+    "path": string;
+
+    /**
+     * OldPath is het pad voor een hernoeming; anders leeg.
+     */
+    "oldPath": string;
+
+    /**
+     * Change is hoe het bestand veranderde (added, modified, deleted, renamed, …).
+     */
+    "change": string;
+
+    /**
+     * Whole betekent dat het bestand als geheel in één commit gaat: nieuw, verwijderd, hernoemd,
+     * binair, met een andere modus, of te groot om op te delen. Dan is Hunks leeg.
+     */
+    "whole": boolean;
+    "hunks": SplitHunk[];
+
+    /** Creates a new SplitFile instance. */
+    constructor($$source: Partial<SplitFile> = {}) {
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("oldPath" in $$source)) {
+            this["oldPath"] = "";
+        }
+        if (!("change" in $$source)) {
+            this["change"] = "";
+        }
+        if (!("whole" in $$source)) {
+            this["whole"] = false;
+        }
+        if (!("hunks" in $$source)) {
+            this["hunks"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SplitFile instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SplitFile {
+        const $$createField4_0 = $$createType106;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("hunks" in $$parsedSource) {
+            $$parsedSource["hunks"] = $$createField4_0($$parsedSource["hunks"]);
+        }
+        return new SplitFile($$parsedSource as Partial<SplitFile>);
+    }
+}
+
+/**
+ * SplitHunk is een blok wijzigingen dat in één commit gaat.
+ */
+export class SplitHunk {
+    /**
+     * Header is de kop van de hunk ("@@ -1,3 +1,4 @@"); hij hoort terug te komen in SplitUnit.
+     */
+    "header": string;
+    "added": number;
+    "removed": number;
+
+    /**
+     * Preview zijn de eerste veranderde regels, elk met + of - ervoor.
+     */
+    "preview": string;
+
+    /** Creates a new SplitHunk instance. */
+    constructor($$source: Partial<SplitHunk> = {}) {
+        if (!("header" in $$source)) {
+            this["header"] = "";
+        }
+        if (!("added" in $$source)) {
+            this["added"] = 0;
+        }
+        if (!("removed" in $$source)) {
+            this["removed"] = 0;
+        }
+        if (!("preview" in $$source)) {
+            this["preview"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SplitHunk instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SplitHunk {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new SplitHunk($$parsedSource as Partial<SplitHunk>);
+    }
+}
+
+/**
+ * SplitPlan is wat een gebruiker te verdelen heeft.
+ */
+export class SplitPlan {
+    "branch": string;
+
+    /**
+     * Head is de kop van de branch; hij hoort terug te komen in SplitRequest.
+     */
+    "head": string;
+
+    /**
+     * Base is de commit waarop de nieuwe commits komen: de ouder van de oudste commit.
+     */
+    "base": string;
+
+    /**
+     * Commits zijn de commits die vervangen worden, de oudste eerst.
+     */
+    "commits": RebaseCommit[];
+    "files": SplitFile[];
+
+    /** Creates a new SplitPlan instance. */
+    constructor($$source: Partial<SplitPlan> = {}) {
+        if (!("branch" in $$source)) {
+            this["branch"] = "";
+        }
+        if (!("head" in $$source)) {
+            this["head"] = "";
+        }
+        if (!("base" in $$source)) {
+            this["base"] = "";
+        }
+        if (!("commits" in $$source)) {
+            this["commits"] = [];
+        }
+        if (!("files" in $$source)) {
+            this["files"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SplitPlan instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SplitPlan {
+        const $$createField3_0 = $$createType88;
+        const $$createField4_0 = $$createType108;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("commits" in $$parsedSource) {
+            $$parsedSource["commits"] = $$createField3_0($$parsedSource["commits"]);
+        }
+        if ("files" in $$parsedSource) {
+            $$parsedSource["files"] = $$createField4_0($$parsedSource["files"]);
+        }
+        return new SplitPlan($$parsedSource as Partial<SplitPlan>);
+    }
+}
+
+/**
+ * SplitRequest is de verdeling die de gebruiker koos.
+ */
+export class SplitRequest {
+    /**
+     * From is de oudste commit, zoals bij SplitPlan; Head de kop uit het plan.
+     */
+    "from": string;
+    "head": string;
+
+    /**
+     * Commits zijn de nieuwe commits, de oudste eerst. Elke hunk en elk heel bestand van het plan
+     * staat in er precies één.
+     */
+    "commits": SplitCommit[];
+
+    /**
+     * AllowPushed betekent dat de gebruiker weet dat gepushte commits vervangen worden, en dat de
+     * branch daarna geforceerd gepusht moet worden.
+     */
+    "allowPushed": boolean;
+
+    /** Creates a new SplitRequest instance. */
+    constructor($$source: Partial<SplitRequest> = {}) {
+        if (!("from" in $$source)) {
+            this["from"] = "";
+        }
+        if (!("head" in $$source)) {
+            this["head"] = "";
+        }
+        if (!("commits" in $$source)) {
+            this["commits"] = [];
+        }
+        if (!("allowPushed" in $$source)) {
+            this["allowPushed"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SplitRequest instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SplitRequest {
+        const $$createField2_0 = $$createType110;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("commits" in $$parsedSource) {
+            $$parsedSource["commits"] = $$createField2_0($$parsedSource["commits"]);
+        }
+        return new SplitRequest($$parsedSource as Partial<SplitRequest>);
+    }
+}
+
+/**
+ * SplitUnit wijst één hunk (of een heel bestand) aan een commit toe. Hunk is -1 voor een bestand als
+ * geheel (SplitFile.Whole).
+ */
+export class SplitUnit {
+    "path": string;
+    "hunk": number;
+
+    /**
+     * Header is de kop van de hunk zoals de gebruiker hem zag; leeg bij een heel bestand.
+     */
+    "header": string;
+
+    /** Creates a new SplitUnit instance. */
+    constructor($$source: Partial<SplitUnit> = {}) {
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("hunk" in $$source)) {
+            this["hunk"] = 0;
+        }
+        if (!("header" in $$source)) {
+            this["header"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SplitUnit instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SplitUnit {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new SplitUnit($$parsedSource as Partial<SplitUnit>);
+    }
+}
+
+/**
  * Stash is een stel opgeborgen wijzigingen.
  */
 export class Stash {
@@ -7199,8 +7481,8 @@ export class Status {
      */
     static createFrom($$source: any = {}): Status {
         const $$createField0_0 = $$createType95;
-        const $$createField4_0 = $$createType104;
-        const $$createField5_0 = $$createType105;
+        const $$createField4_0 = $$createType112;
+        const $$createField5_0 = $$createType113;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField0_0($$parsedSource["head"]);
@@ -7963,6 +8245,12 @@ export enum UndoKind {
      * weer gestaged, want de boom van HEAD veranderde alleen door de fixup.
      */
     UndoFixup = "fixup",
+
+    /**
+     * UndoSplit zet de branch terug op de oude commits na een splitsing (zie OperationService.SplitCommits).
+     * De boom was gelijk, dus een soft reset laat werkmap en index zoals ze zijn.
+     */
+    UndoSplit = "split",
     UndoDiscard = "discard",
     UndoDeleteBranch = "deleteBranch",
     UndoMerge = "merge",
@@ -8289,12 +8577,12 @@ export class WorktreeInfo {
     static createFrom($$source: any = {}): WorktreeInfo {
         const $$createField14_0 = $Create.DateFromTime;
         const $$createField16_0 = $Create.DateFromTime;
-        const $$createField19_0 = $$createType107;
+        const $$createField19_0 = $$createType115;
         const $$createField20_0 = $$createType5;
-        const $$createField21_0 = $$createType109;
-        const $$createField22_0 = $$createType109;
+        const $$createField21_0 = $$createType117;
+        const $$createField22_0 = $$createType117;
         const $$createField23_0 = $$createType32;
-        const $$createField24_0 = $$createType111;
+        const $$createField24_0 = $$createType119;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastActivity" in $$parsedSource) {
             $$parsedSource["lastActivity"] = $$createField14_0($$parsedSource["lastActivity"]);
@@ -8363,8 +8651,8 @@ export class WorktreeList {
      * Creates a new WorktreeList instance from a string or object.
      */
     static createFrom($$source: any = {}): WorktreeList {
-        const $$createField2_0 = $$createType113;
-        const $$createField3_0 = $$createType115;
+        const $$createField2_0 = $$createType121;
+        const $$createField3_0 = $$createType123;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("worktrees" in $$parsedSource) {
             $$parsedSource["worktrees"] = $$createField2_0($$parsedSource["worktrees"]);
@@ -8555,16 +8843,24 @@ const $$createType99 = $Create.Array($$createType98);
 const $$createType100 = SigningConfig.createFrom;
 const $$createType101 = ConfigChange.createFrom;
 const $$createType102 = $Create.Array($$createType101);
-const $$createType103 = FileStatus.createFrom;
+const $$createType103 = SplitUnit.createFrom;
 const $$createType104 = $Create.Array($$createType103);
-const $$createType105 = OperationState.createFrom;
-const $$createType106 = DiffStat.createFrom;
-const $$createType107 = $Create.Nullable($$createType106);
-const $$createType108 = WorktreeOverlap.createFrom;
-const $$createType109 = $Create.Array($$createType108);
-const $$createType110 = BoundaryFile.createFrom;
-const $$createType111 = $Create.Array($$createType110);
-const $$createType112 = WorktreeInfo.createFrom;
-const $$createType113 = $Create.Array($$createType112);
-const $$createType114 = WorktreeGroup.createFrom;
-const $$createType115 = $Create.Array($$createType114);
+const $$createType105 = SplitHunk.createFrom;
+const $$createType106 = $Create.Array($$createType105);
+const $$createType107 = SplitFile.createFrom;
+const $$createType108 = $Create.Array($$createType107);
+const $$createType109 = SplitCommit.createFrom;
+const $$createType110 = $Create.Array($$createType109);
+const $$createType111 = FileStatus.createFrom;
+const $$createType112 = $Create.Array($$createType111);
+const $$createType113 = OperationState.createFrom;
+const $$createType114 = DiffStat.createFrom;
+const $$createType115 = $Create.Nullable($$createType114);
+const $$createType116 = WorktreeOverlap.createFrom;
+const $$createType117 = $Create.Array($$createType116);
+const $$createType118 = BoundaryFile.createFrom;
+const $$createType119 = $Create.Array($$createType118);
+const $$createType120 = WorktreeInfo.createFrom;
+const $$createType121 = $Create.Array($$createType120);
+const $$createType122 = WorktreeGroup.createFrom;
+const $$createType123 = $Create.Array($$createType122);

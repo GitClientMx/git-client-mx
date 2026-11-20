@@ -163,8 +163,32 @@ export function Skip(root: string): $CancellablePromise<void> {
     return $Call.ByID(2574045291, root);
 }
 
+/**
+ * SplitCommits vervangt de commits van request.From tot HEAD door de commits van request.Commits. De
+ * werkmap en de index veranderen niet. Klopt het resultaat niet met de oude boom, dan verschuift de
+ * branch niet en is de fout CodeSplitMismatch. Is het gelukt, dan kan het geheel terug met Undo.
+ * 
+ * De nieuwe commits krijgen de naam en het e-mailadres uit de config van de gebruiker en de tijd van
+ * nu, en geen hooks: ze zijn gemaakt met commit-tree. Is commit.gpgsign aan, dan zijn ze ondertekend.
+ */
+export function SplitCommits(root: string, request: $models.SplitRequest): $CancellablePromise<void> {
+    return $Call.ByID(3013228830, root, request);
+}
+
+/**
+ * SplitPlan geeft de bestanden en hunks van de commits vanaf from tot HEAD, om over nieuwe commits
+ * te verdelen. from moet op de huidige branch staan, met een commit eronder, en er mag geen
+ * merge-commit tussen zitten.
+ */
+export function SplitPlan(root: string, $from: string): $CancellablePromise<$models.SplitPlan> {
+    return $Call.ByID(1814735647, root, $from).then(($result: any) => {
+        return $$createType4($result);
+    });
+}
+
 // Private type creation functions
 const $$createType0 = $models.FailedPick.createFrom;
 const $$createType1 = $models.FixupPlan.createFrom;
 const $$createType2 = $models.RebasePlan.createFrom;
 const $$createType3 = $models.MergeOutlook.createFrom;
+const $$createType4 = $models.SplitPlan.createFrom;

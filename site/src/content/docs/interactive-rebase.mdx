@@ -54,6 +54,27 @@ You can also change the order by dragging the commits up or down.
 4. If git stops because of a conflict, the bar at the top takes over and you resolve it in the
    [merge editor](../merge-conflicts/). Afterwards, **Undo** puts the branch back exactly as it was.
 
+## Split one big commit into several
+
+An agent often hands in one large commit, or a string of `wip` commits. Right-click the oldest commit you want to
+replace and choose **Split into commits from here…**. The dialog starts with two commits, and everything goes into
+the first one. You then:
+
+- give each commit a **message**;
+- pick, for each **hunk** (a block of changed lines) in each file, the commit it belongs to;
+- or press **One commit per file** to start from a split by file.
+
+A file that is new, deleted, renamed, binary or has a changed mode cannot be cut into hunks, so it goes into one commit
+as a whole. Each commit shows how many changes it holds, and the dialog tells you what is missing before it lets you split.
+
+The app builds the new commits without touching your working tree or your staged changes, and only then moves the
+branch. It first checks that the last new commit has **exactly the same content** as the old tip. If not, nothing is
+changed. A commit does not have to compile on its own, so run your tests per commit if you care
+(a rebase with `--exec` does that).
+
+The new commits get your name and the current time, and no hooks run, because they are made with `git commit-tree`. If
+`commit.gpgsign` is on, they are signed. **Undo** puts the old commits back.
+
 ## Rules of thumb
 
 - **Only rewrite commits you haven't shared.** Rebase gives commits new identities. If others have

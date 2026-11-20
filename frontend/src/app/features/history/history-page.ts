@@ -404,6 +404,26 @@ export class HistoryPage {
     }
   }
 
+  /**
+   * Verdeelt de commits van deze commit tot HEAD opnieuw over nieuwe commits. De dialoog laadt pas
+   * hier, net als de editor van de rebase.
+   */
+  protected async split(commit: MenuCommit): Promise<void> {
+
+    const plan = await this.operations.splitPlan(commit.hash);
+
+    if (plan === null) {
+      return;
+    }
+
+    const { askSplit } = await import('./split-dialog');
+    const request = await askSplit(this.dialog, plan);
+
+    if (request !== null) {
+      await this.operations.splitCommits(request);
+    }
+  }
+
   /** Begint een bisect met deze commit als fout of goed; de dialoog vraagt naar de andere kant. */
   protected async startBisect(commit: MenuCommit, verdict: BisectVerdict.BisectBad | BisectVerdict.BisectGood): Promise<void> {
 

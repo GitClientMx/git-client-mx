@@ -30,7 +30,10 @@ const (
 	UndoAmend  UndoKind = "amend"
 	// UndoFixup zet HEAD terug voor een fixup (zie OperationService.Fixup); de wijzigingen staan dan
 	// weer gestaged, want de boom van HEAD veranderde alleen door de fixup.
-	UndoFixup        UndoKind = "fixup"
+	UndoFixup UndoKind = "fixup"
+	// UndoSplit zet de branch terug op de oude commits na een splitsing (zie OperationService.SplitCommits).
+	// De boom was gelijk, dus een soft reset laat werkmap en index zoals ze zijn.
+	UndoSplit        UndoKind = "split"
 	UndoDiscard      UndoKind = "discard"
 	UndoDeleteBranch UndoKind = "deleteBranch"
 	UndoMerge        UndoKind = "merge"
@@ -393,7 +396,7 @@ func (s *UndoService) blocked(ctx context.Context, root string, rec undoRecord) 
 	runner := s.workspace.git
 
 	switch rec.Kind {
-	case UndoCommit, UndoAmend, UndoFixup, UndoMerge, UndoRebase, UndoPull, UndoCherryPick, UndoRevert, UndoReset:
+	case UndoCommit, UndoAmend, UndoFixup, UndoSplit, UndoMerge, UndoRebase, UndoPull, UndoCherryPick, UndoRevert, UndoReset:
 		if op, err := s.workspace.operation(ctx, root); err != nil || op.Kind != git.OperationNone {
 			return BlockedOperation
 		}
@@ -451,7 +454,7 @@ func (s *UndoService) apply(ctx context.Context, root string, rec undoRecord) er
 	runner := s.workspace.git
 
 	switch rec.Kind {
-	case UndoCommit, UndoAmend, UndoFixup:
+	case UndoCommit, UndoAmend, UndoFixup, UndoSplit:
 		// De wijzigingen van de commit blijven gestaged; de commit zelf staat nog in de reflog.
 		return runner.ResetSoft(ctx, root, rec.Before)
 	case UndoMerge, UndoRebase, UndoPull, UndoCherryPick, UndoRevert:

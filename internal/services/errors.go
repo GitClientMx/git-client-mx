@@ -111,6 +111,8 @@ const (
 	CodeNoQueueFeedback = "no_queue_feedback"
 	// CodeNoCIFailure: de forge meldt voor de commit van de agent geen falende CI-job.
 	CodeNoCIFailure = "no_ci_failure"
+	// CodeSplitMismatch: de nieuwe commits leveren niet precies de oude boom op; de branch is niet verschoven.
+	CodeSplitMismatch = "split_mismatch"
 	// CodeForgeUnsupported: de forge achter de remote kan de app geen pull of merge request laten
 	// maken (geen forge die de app kent, of Bitbucket en Azure DevOps).
 	CodeForgeUnsupported = "forge_unsupported"

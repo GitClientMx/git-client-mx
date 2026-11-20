@@ -863,6 +863,8 @@ export function createFakeBackend(): FakeBackend {
     skipOperation: vi.fn<Backend['skipOperation']>().mockResolvedValue(undefined),
     rebasePlan: vi.fn<Backend['rebasePlan']>((_root, from) => Promise.resolve(rebasePlan({ commits: [rebaseCommit({ hash: from })] }))),
     interactiveRebase: vi.fn<Backend['interactiveRebase']>().mockResolvedValue(undefined),
+    splitPlan: vi.fn<Backend['splitPlan']>().mockRejectedValue(new Error('splitPlan is not mocked')),
+    splitCommits: vi.fn<Backend['splitCommits']>().mockResolvedValue(undefined),
     bisectState: vi.fn<Backend['bisectState']>(() => Promise.resolve(noBisect())),
     startBisect: vi.fn<Backend['startBisect']>().mockResolvedValue(undefined),
     markBisect: vi.fn<Backend['markBisect']>().mockResolvedValue(undefined),

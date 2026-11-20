@@ -100,6 +100,8 @@ import {
   PullOutcome,
   PullStrategy,
   RebasePlan,
+  SplitPlan,
+  SplitRequest,
   RebaseRequest,
   RecentRepository,
   Reflog,
@@ -231,6 +233,9 @@ export type {
   QueueTest,
   RebaseCommit,
   RebasePlan,
+  SplitPlan,
+  SplitRequest,
+  SplitUnit,
   RebaseRequest,
   RebaseStep,
   RecentRepository,
@@ -395,6 +400,18 @@ export class Backend {
   onAttentionOpen(handler: (path: string) => void): () => void {
 
     return Events.On(AttentionOpen, (event) => handler(event.data));
+  }
+
+  /** De bestanden en hunks van de commits van `from` tot HEAD, om over nieuwe commits te verdelen. */
+  splitPlan(root: string, from: string): Promise<SplitPlan> {
+
+    return call(() => OperationService.SplitPlan(root, from));
+  }
+
+  /** Vervangt de commits van `request.from` tot HEAD door de verdeling; werkmap en index veranderen niet. */
+  splitCommits(root: string, request: SplitRequest): Promise<void> {
+
+    return call(() => OperationService.SplitCommits(root, request));
   }
 
   /** Opent de werkmap waar `path` in ligt; `path` moet absoluut zijn. */

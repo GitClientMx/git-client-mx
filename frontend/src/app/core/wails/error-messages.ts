@@ -79,6 +79,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   forge_request_exists: 'There is already an open request for this branch and base.',
   forge_rejected: 'The forge refused the request.',
   no_ci_failure: 'The forge reports no failed CI job for the commit this agent is on. Has the branch been pushed, and has the CI finished?',
+  split_mismatch: 'The new commits did not add up to the old ones, so nothing was changed.',
   no_queue_feedback: 'The merge queue has nothing (left) for the agent to fix in this branch: it may be testing it again.',
   git_failed: 'Git returned an error.',
   unsupported: 'The app cannot do this (yet).',

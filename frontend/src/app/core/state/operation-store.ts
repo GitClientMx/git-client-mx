@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, FailedPick, FixupPlan, MergeOutlook, OperationKind, OperationState, RebasePlan, RebaseRequest } from '../wails/backend';
+import { Backend, FailedPick, FixupPlan, MergeOutlook, OperationKind, OperationState, RebasePlan, RebaseRequest, SplitPlan, SplitRequest } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
 import { StashStore } from './stash-store';
@@ -149,6 +149,35 @@ export class OperationStore {
 
       return null;
     }
+  }
+
+  /**
+   * De bestanden en hunks van een commit tot HEAD, om over nieuwe commits te verdelen, of `null` als
+   * dat niet kan; de reden staat dan in `error`.
+   */
+  async splitPlan(from: string): Promise<SplitPlan | null> {
+
+    const root = this.root();
+
+    if (root === null || this.busyState()) {
+      return null;
+    }
+
+    this.errorState.set(null);
+
+    try {
+      return await this.backend.splitPlan(root, from);
+    } catch (error) {
+      this.errorState.set(toAppError(error));
+
+      return null;
+    }
+  }
+
+  /** Vervangt de commits door de verdeling uit de dialoog. */
+  splitCommits(request: SplitRequest): Promise<OperationOutcome> {
+
+    return this.act((root) => this.backend.splitCommits(root, request), 'the split');
   }
 
   /** Start een interactieve rebase met de keuzes uit de editor. */
