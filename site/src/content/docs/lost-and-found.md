@@ -28,6 +28,8 @@ cherry-pick it.
 
 Too many lines? **Only lost commits** hides everything that is still on a branch.
 
+The list also has the `HEAD` of your other worktrees, named like *worktree agent-1*. That is where you find commits made in another worktree on a detached `HEAD`, such as an agent that was left on a loose commit, and what that worktree did before. Choose it in the filter next to the list to see only that worktree.
+
 ### 2. Snapshots of uncommitted work
 
 The reflog only knows about commits. Changes you hadn't committed never reach it, so a hard reset or

@@ -29,12 +29,12 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 21 | Agent-smells in de merge-wachtrij | Klaar (18 nov. 2026); agents lezen ze via 22 |
 | 22 | De wachtrij laat de agent zijn fout herstellen | Klaar (18 nov. 2026); een agent buiten de app krijgt niets vanzelf |
 | 23 | Best-of-N: één taak, meerdere agents | Klaar (18 nov. 2026) |
-| 24 | Merge-dossier per agent-branch | Klaar (18 nov. 2026), met de agent-smells van 21; release-notes ook (19 nov. 2026), en de vragen van agents erin als de gebruiker het kiest (20 nov.) |
+| 24 | Merge-dossier per agent-branch | Klaar (18 nov. 2026), met de agent-smells van 21; release-notes ook (19 nov. 2026), en de vragen van agents erin als de gebruiker het kiest (20 nov.); agents lezen het dossier van hun eigen branch via `get_merge_dossier` (20 nov.) |
 | 25 | Grenzen voor agents per repository | Klaar (18 nov. 2026), met een vinkje in het merge-dossier van 24 |
 | 26 | De forge in de app: CI-status, pull/merge requests en releases, herkend aan de remote | Klaar (fase 1 tot 3, 18 en 19 nov. 2026); tokens per host, klik op CI, bestaande request, concept/labels/reviewers, de release-pagina en de lijst van je repositories (20 nov.); Bitbucket en Azure open |
 | 27 | Clone en init vanuit de app | Klaar (19 nov. 2026), ook de lijst van je repositories bij een forge (20 nov.) |
 | 28 | Twee refs vergelijken | Klaar (19 nov. 2026); MCP-tool `compare_refs` en vanzelf verversen ook |
-| 29 | Reflog als Lost & found | Klaar (19 nov. 2026) |
+| 29 | Reflog als Lost & found | Klaar (19 nov. 2026), ook de HEAD van andere worktrees (20 nov.) |
 | 30 | Vangnet: snapshots van ongecommit werk | Klaar (19 nov. 2026), ook de andere worktrees van open repositories en één snapshot weggooien; Restore zet de index niet terug (bewust) |
 | 31 | Windows-dokter | Klaar (19 nov. 2026); NFC/NFD, renormaliseren en automatisch bij openen (20 nov.), en Ongedaan maken voor long paths en `.gitattributes` |
 | 32 | Geschiedenis van regels (`git log -L`) | Klaar (19 nov. 2026); voortgang tijdens het zoeken later |
@@ -42,7 +42,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 34 | Slimmere Blame | Klaar (19 nov. 2026), de keuzes ook in MCP (`get_blame`) |
 | 35 | Interactieve rebase als editor | Klaar (19 nov. 2026) |
 | 36 | Bisect met knoppen | Klaar (19 nov. 2026), ook het logboek bewaren (20 nov.) en testen bij --no-checkout |
-| 37 | Ondertekende commits | Klaar (19 nov. 2026), ook ondertekende tags en GPG/X.509 instellen (20 nov.); de signing key bij de forge zetten komt met 26 |
+| 37 | Ondertekende commits | Klaar (19 nov. 2026), ook ondertekende tags en GPG/X.509 instellen (20 nov.); de signing key bij de forge zetten komt met 26; na een mislukte ondertekening bij een revert opnieuw proberen of weggooien (20 nov.) |
 | 38 | macOS en Linux als volwaardige platforms | Idee (18 nov. 2026); een eigen project |
 | 39 | Submodules en LFS | Klaar (19 nov. 2026), ook LFS-locks, pull en push; de commits tussen oud en nieuw in de diff; geneste submodules (20 nov.) |
 
@@ -460,9 +460,14 @@ al vindt; weigert de remote ze (er zijn notes die hier niet zijn), dan gaat de r
 lukt; zonder gepushte notes verandert er niets. Go-tests voor het lezen van vragen, het pushen (ook een weigering),
 de notes met en zonder vragen, de keuze die blijft staan en weggaat, en een remote die ze weigert; Vitest voor de dialoog.
 
-Nog open:
-- Een leestool voor agents (zoals `get_merge_dossier`) is niet gebouwd; `get_commit` en
-  `list_worktrees` geven de losse delen al.
+Leestool voor agents (20 nov. 2026): `get_merge_dossier` geeft een agent het dossier van zijn eigen branch, zoals
+de gebruiker het voor het mergen ziet (`AgentDossier.Dossier`, `internal/mcp/tools_dossier.go`). Net als `report_status` en
+`get_queue_feedback` krijgt hij het pad van zijn worktree mee en hoort hij bij de repository die in de app open is, ook
+zonder gekozen repository in de app. Gewone tekst: de commits (oudste eerst, hoogstens 20, met "(no record_intent)" bij
+een commit zonder vraag), de vragen en aanpakken uit `record_intent`, de laatste `report_status`, de omvang, wat de
+wachtrij vond (toestand, tests met het eind van de uitvoer, de review van Claude, de agent-smells) en het
+merge-commitbericht. Alleen lezen, dus geen groep en geen bevestiging. De `instructions` noemen hem. Go-test
+`TestGetMergeDossier`.
 
 ### 25. Grenzen voor agents per repository
 
@@ -721,8 +726,14 @@ filteren kan op ref en op alleen de verloren commits. Rechts de commit met besta
 in Historie, met **Restore as branch…** (naam naar keuze, standaard zonder te wisselen) en
 **Reset … to here…** (de reset-dialoog van 3, met Undo van 2); ook via een rechtsklik. Backend:
 `HistoryService.Reflog` (`internal/services/reflog.go`, `internal/git/reflog.go`); zie *Lost &
-found* in `ONTWIKKELEN.md`. Nog niet: de HEAD van andere worktrees (`worktrees/<naam>/HEAD`), waar
-de commits van een verwijderde agent-branch staan.
+found* in `ONTWIKKELEN.md`.
+
+De HEAD van andere worktrees (20 nov. 2026): de reflog neemt ook `worktrees/<naam>/HEAD` van de andere gekoppelde
+worktrees mee (`Runner.otherWorktreeHeads`, uit de mappen onder de gedeelde git-map, dus ook van een worktree waarvan de
+map weg is maar die git nog niet opruimde). In de lijst heten ze `worktree <naam>`, met een spatie die een branchnaam niet
+kan hebben, en het filter naast de lijst kiest ze. Een commit die alleen daar staat, telt als verloren. Een branch die
+al weg is, heeft geen reflog meer; wat een agent daarop committe, staat alleen hier als zijn worktree er nog is. Go-tests
+`TestReflogIncludesTheHeadOfOtherWorktrees` en `TestReflogRefName`; Vitest voor het filter.
 
 ### 30. Vangnet: snapshots van ongecommit werk
 
@@ -1091,10 +1102,16 @@ Nog open:
   een niet-ondertekende tag onder de oude naam achterlaten. Het bericht is verplicht (de weergave
   stelt het oude voor), ongedaan maken zet het oude object terug (`UndoSignTag`). De app pusht
   geen tags: een al gepushte tag blijft op de remote zoals hij was.
-- Na een mislukte ondertekening bij revert of cherry-pick blijven de wijzigingen gestaged staan;
-  een knop om ze weg te gooien of opnieuw te committen ontbreekt.
+- Na een mislukte ondertekening bij een revert (20 nov. 2026) staan de wijzigingen gestaged en loopt er geen bewerking.
+  De foutbalk in Historie biedt dan **Try again** (de revert opnieuw, als de ondertekening intussen werkt) en **Discard
+  changes** (een harde reset naar HEAD, na een snapshot). Alleen als de werkmap er vooraf schoon was en HEAD, bewerking
+  en werkmap sindsdien niet veranderden (`OperationService.FailedPick`, `failed_pick.go`): anders weet de app niet wat
+  van de revert is en zou een harde reset eigen werk meenemen. Een cherry-pick heeft dit niet nodig: git laat
+  `CHERRY_PICK_HEAD` staan, dus de balk met **Continue** en **Abort** dekt het al. Go-tests `TestFailedRevertCanBeDiscarded`
+  en vier andere; Vitest in `failed-pick-actions.spec.ts`.
 - Een commit die door de proef-merge van de wachtrij ondertekend wordt, vraagt bij een sleutel met
-  passphrase zonder ssh-agent midden in de wachtrij om de passphrase.
+  passphrase zonder ssh-agent midden in de wachtrij om de passphrase. Dat blijft zo, bewust: `Land` zet precies de geteste
+  commit in de basis, dus de proef-merge moet ondertekend zijn, en een vraag is dan beter dan een ongetekende merge.
 
 ## Bereik
 

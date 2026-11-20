@@ -60,7 +60,7 @@ These tools need no setting. They only read, or they only make the app show some
 | Branches | `list_branches` (local and remote branches, tags, remotes) |
 | Conflicts | `get_conflict` (both sides, with the base between the markers) |
 | Safety net | `list_snapshots`, `get_snapshot`, `list_undo` (see [Get back what you lost](../lost-and-found/) and the Undo list) |
-| Agents | `list_worktrees`, `who_edits`, `get_queue_feedback` |
+| Agents | `list_worktrees`, `who_edits`, `get_queue_feedback`, `get_merge_dossier` |
 
 Anything longer than 400,000 characters is cut off.
 
@@ -109,9 +109,10 @@ The log keeps the last 200 actions. It is stored as `mcp-audit.json` next to `se
 
 ## What agents can report back
 
-Agents running in their own [worktrees](../agent-cockpit/) have three more tools. None of them asks for confirmation, because they do not change a branch, a commit or a file in your repository.
+Agents running in their own [worktrees](../agent-cockpit/) have a few more tools. None of them asks for confirmation, because they do not change a branch, a commit or a file in your repository.
 
 - **`report_status`** tells the cockpit what the agent is doing: working, waiting for you, done or blocked, with one line of text. You see it in the [agent cockpit](../agent-cockpit/). After `done`, the [merge queue](../merge-queue/) tests the branch, and the agent can ask what it found with `get_queue_feedback`.
+- **`get_merge_dossier`** shows an agent what you will see before you merge its branch: its commits (marking those without a recorded request), the questions and approaches from `record_intent`, its last report, the size of the change, what the merge queue found and the merge message. An agent uses it to check that its work tells the story it wants to tell. It only reads.
 - **`who_edits`** lets an agent ask, before it changes files, which other worktrees already change them, with uncommitted work or with commits that are not merged yet. It also names the files you marked as off limits for agents, with the reason, so the agent asks you first.
 - **`record_intent`** is called after a commit. The agent writes down your request and its approach. The app keeps it as a git note on the commit (`refs/notes/agents`), on your machine only, and shows it as **Why this commit** in History and in [Blame](../blame-and-line-history/).
 

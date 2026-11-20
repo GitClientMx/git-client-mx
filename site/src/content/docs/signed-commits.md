@@ -209,6 +209,7 @@ for commits.
 The messages come from git, translated into the app's words:
 
 - **Passphrase wrong or cancelled.** See above. Your staged changes stay staged; commit again.
+- **A revert that could not be signed.** Git applies the revert but does not commit it, and leaves the changes staged. If nothing else was changed in your working folder, the error in History has two buttons: **Try again** (after you fixed the key or turned signing off) and **Discard changes**, which throws the staged changes away after a snapshot. With changes of your own in the folder the buttons are not there, because the app cannot tell what is whose: commit or unstage them in Changes. A cherry-pick that could not be signed stays a running operation, with **Continue** and **Abort** at the top.
 - **"Git could not run ssh-keygen (OpenSSH 8.2 or newer)".** Install OpenSSH, or turn signing off.
 - **"The signing key (user.signingkey) no longer exists."** You deleted or moved the key. Choose
   another in Settings, or turn signing off. Settings also warns about this in red while the key is
