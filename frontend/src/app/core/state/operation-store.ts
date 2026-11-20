@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, FailedPick, OperationKind, OperationState, RebasePlan, RebaseRequest } from '../wails/backend';
+import { Backend, FailedPick, MergeOutlook, OperationKind, OperationState, RebasePlan, RebaseRequest } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
 import { StashStore } from './stash-store';
@@ -59,6 +59,26 @@ export class OperationStore {
         this.failedPickState.set(null);
       });
     });
+  }
+
+  /**
+   * Voorspelt wat Merge met `ref` zou doen (schoon, botsing in bestanden, fast-forward of al
+   * gemerged), zonder iets te veranderen. `null` als de voorspelling niet lukte: dan kan de
+   * gebruiker nog steeds mergen, alleen zonder vooruitblik.
+   */
+  async predictMerge(ref: string): Promise<MergeOutlook | null> {
+
+    const root = this.root();
+
+    if (root === null) {
+      return null;
+    }
+
+    try {
+      return await this.backend.predictMerge(root, ref);
+    } catch {
+      return null;
+    }
   }
 
   /** Merget een branch, remote branch of tag in de huidige branch. */

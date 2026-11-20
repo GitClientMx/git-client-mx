@@ -65,6 +65,17 @@ Choose **Merge into main…** (with your current branch's name) in a branch's or
 that the commits of the other branch are added to yours, and that a conflict stops the merge so you can
 resolve it in Changes (see [Merge conflicts](../merge-conflicts/)).
 
+Before you press **Merge**, the dialog tells you what will happen, so you do not find out halfway:
+
+- **This merges cleanly**: both sides changed things, but not the same lines.
+- **This merge will conflict in 3 files**, with the list of files.
+- **Nothing to merge**: your branch already contains everything from the other one.
+- **Behind**: your branch can simply move forward.
+
+The prediction is made with `git merge-tree`, which does not touch your working tree or any branch. It only
+writes the result as a loose object that git cleans up later. If the prediction fails, the dialog still works,
+just without the line.
+
 It has one option: **Always create a merge commit (--no-ff)**. Without it, git just moves your branch forward
 (a [fast-forward](../glossary/#fast-forward)) when it can, unless `merge.ff` in your git config says
 otherwise. With it you always get a merge commit, which keeps a visible trace that a branch existed.

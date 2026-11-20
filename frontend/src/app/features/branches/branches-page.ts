@@ -247,7 +247,8 @@ export class BranchesPage {
   /** Merget een branch of tag in de huidige branch, na een dialoog met de keuze voor --no-ff. */
   protected async merge(ref: BranchInfo | TagInfo): Promise<void> {
 
-    const choice = await confirmMerge(this.dialog, ref.name, this.current());
+    const outlook = await this.operations.predictMerge(ref.name);
+    const choice = await confirmMerge(this.dialog, ref.name, this.current(), outlook);
 
     if (choice !== null) {
       await this.afterOperation(await this.operations.merge(ref.name, choice.noFF));

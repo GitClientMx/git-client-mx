@@ -90,6 +90,7 @@ import {
   SearchProgress,
   MergeDossier,
   MergeQueue as MergeQueueService,
+  MergeOutlook,
   MergeQueueList,
   NoticeService,
   NewAgents,
@@ -215,6 +216,7 @@ export type {
   LogPage,
   SearchProgress,
   MergeDossier,
+  MergeOutlook,
   MergeQueueList,
   NewAgents,
   OperationState,
@@ -275,7 +277,7 @@ export type {
 export type { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
 export type { CommandEntry } from '@bindings/git-client-mx/internal/git';
 export { CIState } from '@bindings/git-client-mx/internal/forge';
-export { AttentionKind } from '@bindings/git-client-mx/internal/services';
+export { AttentionKind, MergeOutlookKind } from '@bindings/git-client-mx/internal/services';
 
 /** De CI-status per commit-hash; een commit zonder status staat er niet in. */
 export type CiStatuses = Partial<Record<string, CIState>>;
@@ -937,6 +939,12 @@ export class Backend {
   merge(root: string, ref: string, noFF: boolean): Promise<void> {
 
     return call(() => OperationService.Merge(root, ref, noFF));
+  }
+
+  /** Voorspelt wat een merge van `ref` in de huidige branch zou doen, zonder iets te veranderen. */
+  predictMerge(root: string, ref: string): Promise<MergeOutlook> {
+
+    return call(() => OperationService.PredictMerge(root, ref));
   }
 
   /** Merget een branch in de huidige branch met een merge-commit met dit bericht (Merge into in de cockpit). */

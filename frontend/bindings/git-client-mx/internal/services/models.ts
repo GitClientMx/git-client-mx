@@ -4139,6 +4139,74 @@ export class MergeDossier {
 }
 
 /**
+ * MergeOutlook is de voorspelling voor een merge, zonder iets aan de werkmap of een branch te veranderen.
+ */
+export class MergeOutlook {
+    "kind": MergeOutlookKind;
+
+    /**
+     * Files zijn de bestanden die botsen; leeg behalve bij MergeConflicts.
+     */
+    "files": string[];
+
+    /** Creates a new MergeOutlook instance. */
+    constructor($$source: Partial<MergeOutlook> = {}) {
+        if (!("kind" in $$source)) {
+            this["kind"] = MergeOutlookKind.$zero;
+        }
+        if (!("files" in $$source)) {
+            this["files"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new MergeOutlook instance from a string or object.
+     */
+    static createFrom($$source: any = {}): MergeOutlook {
+        const $$createField1_0 = $$createType5;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("files" in $$parsedSource) {
+            $$parsedSource["files"] = $$createField1_0($$parsedSource["files"]);
+        }
+        return new MergeOutlook($$parsedSource as Partial<MergeOutlook>);
+    }
+}
+
+/**
+ * MergeOutlookKind is wat er zou gebeuren als je een branch of tag in de huidige branch merget.
+ */
+export enum MergeOutlookKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De uitkomsten.
+     *
+     * MergeUpToDate: alles van ref zit al in de huidige branch; er valt niets te mergen.
+     */
+    MergeUpToDate = "up_to_date",
+
+    /**
+     * MergeFastForward: de huidige branch ligt achter op ref; git schuift hem gewoon op.
+     */
+    MergeFastForward = "fast_forward",
+
+    /**
+     * MergeClean: beide kanten hebben nieuwe commits, en ze botsen niet.
+     */
+    MergeClean = "clean",
+
+    /**
+     * MergeConflicts: de merge stopt voor conflicten in Files.
+     */
+    MergeConflicts = "conflicts",
+};
+
+/**
  * MergeQueueList is de merge-wachtrij van een repository.
  */
 export class MergeQueueList {

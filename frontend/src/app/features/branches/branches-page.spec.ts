@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
+import { MergeOutlookKind } from '../../core/wails/backend';
 import { branchList, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { signature } from '../../testing/fake-signing';
 import { BranchesPage } from './branches-page';
@@ -169,6 +170,29 @@ describe('BranchesPage', () => {
 
     await vi.waitFor(() => expect(backend.merge).toHaveBeenCalledWith(ROOT, 'feature', true));
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/changes'));
+  });
+
+  it('toont in de merge-dialoog vooraf waar het botst', async () => {
+    backend.predictMerge.mockResolvedValueOnce({ kind: MergeOutlookKind.MergeConflicts, files: ['src/a.ts', 'src/b.ts'] });
+    const root = await render();
+
+    item(await openMenu(root, 'feature'), 'Merge into main…').click();
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('will conflict in 2 files'));
+
+    expect(backend.predictMerge).toHaveBeenCalledWith(ROOT, 'feature');
+    expect(Array.from(dialog()?.querySelectorAll('.merge__files li') ?? []).map((li) => li.textContent)).toEqual(['src/a.ts', 'src/b.ts']);
+  });
+
+  it('merget ook als de voorspelling niet lukte', async () => {
+    backend.predictMerge.mockRejectedValueOnce(new AppError('git_failed', ''));
+    const root = await render();
+
+    item(await openMenu(root, 'feature'), 'Merge into main…').click();
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('Merge feature into main?'));
+
+    expect(dialog()?.querySelector('.merge__outlook')).toBeNull();
+    button(dialog() ?? document, 'Merge').click();
+    await vi.waitFor(() => expect(backend.merge).toHaveBeenCalledWith(ROOT, 'feature', false));
   });
 
   it('rebaset na bevestiging, met een waarschuwing over de upstream', async () => {

@@ -98,6 +98,18 @@ export function MergeWithMessage(root: string, ref: string, message: string): $C
 }
 
 /**
+ * PredictMerge zegt wat Merge met ref zou doen: niets, een fast-forward, een schone merge, of een
+ * merge met conflicten (en in welke bestanden). Het gebruikt `git merge-tree`, dat geen werkmap
+ * nodig heeft; alleen de tree van het resultaat komt als los object in de repository, dat git gc
+ * later opruimt. Een merge die al loopt, verandert niets aan het antwoord.
+ */
+export function PredictMerge(root: string, ref: string): $CancellablePromise<$models.MergeOutlook> {
+    return $Call.ByID(4193422923, root, ref).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * Rebase bouwt de huidige branch opnieuw op bovenop onto (een branch, remote branch of tag).
  * Stopt git voor conflicten, dan is de fout conflict en loopt de rebase nog.
  */
@@ -132,3 +144,4 @@ export function Skip(root: string): $CancellablePromise<void> {
 // Private type creation functions
 const $$createType0 = $models.FailedPick.createFrom;
 const $$createType1 = $models.RebasePlan.createFrom;
+const $$createType2 = $models.MergeOutlook.createFrom;

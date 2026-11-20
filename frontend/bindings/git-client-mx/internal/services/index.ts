@@ -155,6 +155,8 @@ export {
     LongPath,
     LongPathCheck,
     MergeDossier,
+    MergeOutlook,
+    MergeOutlookKind,
     MergeQueueList,
     NewAgents,
     NormalizationCheck,
