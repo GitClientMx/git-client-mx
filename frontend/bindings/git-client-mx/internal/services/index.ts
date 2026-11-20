@@ -112,6 +112,7 @@ export {
     FileEditors,
     FileStatus,
     GitInfo,
+    GPGKey,
     GraphEdge,
     GraphRow,
     Head,

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -73,6 +74,22 @@ type SigningConfig struct {
 	AllowedSigners string `json:"allowedSigners"`
 }
 
+// GPGKey is een geheime sleutel waarmee git kan ondertekenen: OpenPGP (gpg) of X.509 (gpgsm).
+type GPGKey struct {
+	// Fingerprint komt in user.signingkey.
+	Fingerprint string `json:"fingerprint"`
+	// User is de eerste naam van de sleutel, zoals "Naam <mail@example.org>".
+	User    string    `json:"user"`
+	Created time.Time `json:"created"`
+	// Expires is wanneer hij verloopt; nul als hij niet verloopt. Expired: dat is al gebeurd.
+	Expires time.Time `json:"expires"`
+	Expired bool      `json:"expired"`
+}
+
+// gpgFingerprint is wat de app als user.signingkey aanneemt bij GPG: de vingerafdruk of een sleutel-ID,
+// hexadecimaal. Een ander woord, zoals een e-mailadres, zou git als zoekterm opvatten.
+var gpgFingerprint = regexp.MustCompile(`^[0-9A-Fa-f]{8,64}$`)
+
 // SigningMethod is hoe commits ondertekend worden.
 type SigningMethod string
 
@@ -80,7 +97,7 @@ type SigningMethod string
 const (
 	SigningOff SigningMethod = "off"
 	SigningSSH SigningMethod = "ssh"
-	// SigningGPG is GPG of X.509 (gpgsm): niet via de app ingesteld.
+	// SigningGPG is GPG of X.509 (gpgsm).
 	SigningGPG SigningMethod = "gpg"
 )
 
@@ -124,14 +141,20 @@ const (
 	SigningDisable SigningAction = "disable"
 	// SigningVerify maakt alleen het allowed-signers-bestand van de app, met de eigen sleutel.
 	SigningVerify SigningAction = "verify"
+	// SigningEnableGPG zet gpg.format=openpgp of x509, user.signingkey (de vingerafdruk van een
+	// sleutel uit GPGKeys) en commit.gpgsign=true.
+	SigningEnableGPG SigningAction = "enable-gpg"
 )
 
 // SigningRequest is een wijziging aan het ondertekenen.
 type SigningRequest struct {
 	Action SigningAction `json:"action"`
 	Scope  SigningScope  `json:"scope"`
-	// Key is bij SigningEnable de naam van de sleutel in ~/.ssh, zoals "id_ed25519".
+	// Key is bij SigningEnable de naam van de sleutel in ~/.ssh, zoals "id_ed25519"; bij
+	// SigningEnableGPG de vingerafdruk van de sleutel (hexadecimaal).
 	Key string `json:"key"`
+	// Format is bij SigningEnableGPG "openpgp" (gpg) of "x509" (gpgsm).
+	Format string `json:"format"`
 	// ReplaceGPG: de gebruiker koos ervoor om GPG-ondertekenen in deze scope te vervangen door SSH.
 	ReplaceGPG bool `json:"replaceGPG"`
 	// AllowedSigners: bij SigningEnable ook het allowed-signers-bestand van de app maken, zodat de
@@ -549,6 +572,17 @@ func (s *SigningService) plan(ctx context.Context, dir string, req SigningReques
 				return SigningPlan{}, err
 			}
 		}
+	case SigningEnableGPG:
+		if req.Format != "openpgp" && req.Format != "x509" {
+			return SigningPlan{}, invalidArgument("the format is openpgp or x509")
+		}
+		if !gpgFingerprint.MatchString(req.Key) {
+			return SigningPlan{}, invalidArgument("the key is a fingerprint: hexadecimal digits only")
+		}
+		key := strings.ToUpper(req.Key)
+		change("gpg.format", current.Format, req.Format)
+		change("user.signingkey", current.Key, key)
+		change("commit.gpgsign", signText(current), "true")
 	case SigningDisable:
 		if !effective.Sign && !current.Sign {
 			return plan, nil
@@ -922,4 +956,51 @@ func (s *SigningService) checkTag(ctx context.Context, root, name string, tag gi
 	}
 
 	return fromCheck(git.CommitSignature{Format: tag.Format, Armored: tag.Armored}, check, own), true
+}
+
+// GPGKeys geeft de geheime sleutels waarmee git kan ondertekenen: voor format "openpgp" die van gpg, voor
+// "x509" die van gpgsm. Het programma is gpg.program of gpg.x509.program uit de globale config van de
+// gebruiker, en anders gpg of gpgsm. Nooit de config van een repository: die zou het programma kunnen
+// kiezen dat de app dan zelf start.
+func (s *SigningService) GPGKeys(ctx context.Context, format string) ([]GPGKey, error) {
+	program, configKey := "gpg", "gpg.program"
+	switch format {
+	case "openpgp":
+	case "x509":
+		program, configKey = "gpgsm", "gpg.x509.program"
+	default:
+		return nil, invalidArgument("the format is openpgp or x509")
+	}
+
+	dir, err := s.dir("")
+	if err != nil {
+		return nil, err
+	}
+	entries, err := s.workspace.git.ConfigList(ctx, dir)
+	if err != nil {
+		return nil, toError(err)
+	}
+	for _, entry := range entries {
+		if entry.Scope == "global" && entry.Key == configKey && entry.Value != "" && !strings.HasPrefix(entry.Value, "-") {
+			program = entry.Value
+		}
+	}
+
+	listed, err := git.ListGPGKeys(ctx, program)
+	if err != nil {
+		return nil, &Error{Code: CodeSigningProgram, Detail: err.Error()}
+	}
+
+	keys := make([]GPGKey, 0, len(listed))
+	for _, key := range listed {
+		keys = append(keys, GPGKey{
+			Fingerprint: key.Fingerprint,
+			User:        key.User,
+			Created:     key.Created,
+			Expires:     key.Expires,
+			Expired:     !key.Expires.IsZero() && key.Expires.Before(s.now()),
+		})
+	}
+
+	return keys, nil
 }

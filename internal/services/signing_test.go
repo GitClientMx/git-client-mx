@@ -394,3 +394,73 @@ func TestConfigBoolAndPath(t *testing.T) {
 		}
 	}
 }
+
+func TestSigningWithGPGKey(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	signing := NewSigningService(e.workspace, func() (string, error) { return t.TempDir(), nil }, t.TempDir())
+	ctx := context.Background()
+
+	// Een sleutel-ID in kleine letters wordt de vingerafdruk in hoofdletters; de plan toont wat verandert.
+	req := SigningRequest{Action: SigningEnableGPG, Scope: SigningLocal, Format: "openpgp", Key: "0123456789abcdef0123456789abcdef01234567"}
+	plan, err := signing.PlanSigning(ctx, e.root, req)
+	want := []ConfigChange{{"gpg.format", "", "openpgp"}, {"user.signingkey", "", "0123456789ABCDEF0123456789ABCDEF01234567"}, {"commit.gpgsign", "", "true"}}
+	if err != nil || !equalChanges(plan.Changes, want) {
+		t.Fatalf("PlanSigning = %+v, %v; want %+v", plan, err, want)
+	}
+
+	info, err := signing.ApplySigning(ctx, e.root, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Method != SigningGPG || info.Local.Format != "openpgp" || info.Local.Key != "0123456789ABCDEF0123456789ABCDEF01234567" || !info.Local.Sign {
+		t.Errorf("na aanzetten: %+v", info)
+	}
+
+	// X.509 met een ander sleutel-ID; wat er stond, verandert.
+	req = SigningRequest{Action: SigningEnableGPG, Scope: SigningLocal, Format: "x509", Key: "ABCDEF12"}
+	plan, err = signing.PlanSigning(ctx, e.root, req)
+	if err != nil || len(plan.Changes) != 2 || plan.Changes[0] != (ConfigChange{"gpg.format", "openpgp", "x509"}) {
+		t.Errorf("overstappen op x509 = %+v, %v", plan, err)
+	}
+
+	// Alleen een vingerafdruk of sleutel-ID in hexadecimaal, en een bekend formaat: een e-mailadres of een
+	// optie zou git (of gpg) anders opvatten.
+	for name, bad := range map[string]SigningRequest{
+		"e-mailadres": {Action: SigningEnableGPG, Scope: SigningLocal, Format: "openpgp", Key: "jan@example.org"},
+		"optie":       {Action: SigningEnableGPG, Scope: SigningLocal, Format: "openpgp", Key: "--all"},
+		"te kort":     {Action: SigningEnableGPG, Scope: SigningLocal, Format: "openpgp", Key: "ABC"},
+		"ssh":         {Action: SigningEnableGPG, Scope: SigningLocal, Format: "ssh", Key: "ABCDEF12"},
+		"zonder":      {Action: SigningEnableGPG, Scope: SigningLocal, Key: "ABCDEF12"},
+	} {
+		if _, err := signing.PlanSigning(ctx, e.root, bad); errorCode(err) != CodeInvalidArgument {
+			t.Errorf("%s: %v; want %s", name, err, CodeInvalidArgument)
+		}
+	}
+}
+
+func TestGPGKeysAsksTheProgramFromTheGlobalConfig(t *testing.T) {
+	// Schrijft in de globale config: ownGlobalConfig, dus niet parallel.
+	e := openRepo(t)
+	e.ownGlobalConfig()
+	signing := NewSigningService(e.workspace, func() (string, error) { return t.TempDir(), nil }, t.TempDir())
+	ctx := context.Background()
+
+	if _, err := signing.GPGKeys(ctx, "dsa"); errorCode(err) != CodeInvalidArgument {
+		t.Errorf("onbekend formaat = %v; want %s", err, CodeInvalidArgument)
+	}
+
+	// Een programma dat er niet is, geeft signing_program; de config van de repository telt niet mee.
+	missing := filepath.Join(t.TempDir(), "no-such-gpg")
+	e.git("config", "--global", "gpg.program", missing)
+	if _, err := signing.GPGKeys(ctx, "openpgp"); errorCode(err) != CodeSigningProgram {
+		t.Errorf("met een programma dat ontbreekt = %v; want %s", err, CodeSigningProgram)
+	}
+	e.git("config", "--global", "--unset", "gpg.program")
+	e.git("config", "--local", "gpg.program", missing)
+	e.git("config", "--global", "gpg.x509.program", missing)
+	if _, err := signing.GPGKeys(ctx, "x509"); errorCode(err) != CodeSigningProgram {
+		t.Errorf("x509 met een programma dat ontbreekt = %v; want %s", err, CodeSigningProgram)
+	}
+}

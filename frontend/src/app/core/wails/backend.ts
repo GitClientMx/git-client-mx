@@ -59,6 +59,7 @@ import {
   ForgeService,
   FileDiff,
   GitInfo,
+  GPGKey,
   Head,
   AutoHealth,
   HealthReport,
@@ -171,6 +172,7 @@ export type {
   FileDiff,
   FileStatus,
   GitInfo,
+  GPGKey,
   GraphEdge,
   GraphRow,
   Head,
@@ -1111,6 +1113,12 @@ export class Backend {
   planSigning(root: string, request: SigningRequest): Promise<SigningPlan> {
 
     return call(() => SigningService.PlanSigning(root, request));
+  }
+
+  /** De geheime sleutels van gpg (`openpgp`) of gpgsm (`x509`) waarmee git kan ondertekenen. */
+  gpgKeys(format: string): Promise<GPGKey[]> {
+
+    return call(() => SigningService.GPGKeys(format));
   }
 
   /** Zet ondertekenen met een SSH-sleutel aan of uit, of maakt het allowed-signers-bestand van de app. */

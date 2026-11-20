@@ -93,6 +93,20 @@ The app leaves GPG alone. It shows "You sign commits with GPG. The app leaves th
 you choose to replace it with SSH below." To switch, tick **Replace GPG signing with this SSH key**;
 without it **Apply** stays disabled.
 
+### Sign with a GPG or X.509 key
+
+If you would rather use a key you already have in GPG (OpenPGP) or in gpgsm (X.509), use **Or sign with a GPG or X.509
+key** under the SSH keys in Settings. Pick the **Type**, press **Find my keys**, choose a key and press **Turn on
+signing…**. The app only runs `gpg` or `gpgsm` when you press **Find my keys**, and it only reads the list of your secret
+keys; it never creates, changes or exports one. The program is the `gpg.program` (or `gpg.x509.program`) from your global git
+config, otherwise `gpg` or `gpgsm` from your path. A repository's own config is not used for that, so a repository can't
+choose what the app starts.
+
+The review shows the three settings that change: `gpg.format` (`openpgp` or `x509`), `user.signingkey` (the fingerprint
+of the key) and `commit.gpgsign`. A key that has expired is listed, marked **(expired)**, and not preselected. If you
+have no secret keys yet, the app says so; make one first, for example with `gpg --full-generate-key`. A key with a
+passphrase is asked for by gpg itself (pinentry), not by the app.
+
 ## Sign a tag
 
 A release is usually marked with a **tag**, and a signed tag tells people that the release really

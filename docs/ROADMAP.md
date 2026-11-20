@@ -42,7 +42,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 34 | Slimmere Blame | Klaar (19 nov. 2026), de keuzes ook in MCP (`get_blame`) |
 | 35 | Interactieve rebase als editor | Klaar (19 nov. 2026) |
 | 36 | Bisect met knoppen | Klaar (19 nov. 2026) |
-| 37 | Ondertekende commits | Klaar (19 nov. 2026), ook ondertekende tags; de signing key bij de forge zetten komt met 26 |
+| 37 | Ondertekende commits | Klaar (19 nov. 2026), ook ondertekende tags en GPG/X.509 instellen (20 nov.); de signing key bij de forge zetten komt met 26 |
 | 38 | macOS en Linux als volwaardige platforms | Idee (18 nov. 2026); een eigen project |
 | 39 | Submodules en LFS | Klaar (19 nov. 2026), ook LFS-locks, pull en push; de commits tussen oud en nieuw in de diff; geneste submodules beheren later |
 
@@ -1027,8 +1027,14 @@ Nog open:
 - **Met 26**: de publieke sleutel als signing key bij de forge zetten (die toont commits dan als
   verified).
 - `tag.gpgsign` zet de app bewust niet aan (zie ONTWIKKELEN.md).
-- GPG of X.509 instellen via de app; de app toont en controleert ze wel, maar stelt alleen SSH in.
-- Een tag heeft een detailweergave (19 nov. 2026): **Details…** in het menu van een tag in Branches toont
+- GPG of X.509 instellen via de app kan sinds 20 nov. 2026: onder de SSH-sleutels in Instellingen kies je het
+  type, **Find my keys** vraagt `gpg --list-secret-keys --with-colons` (of `gpgsm`) en een sleutel kiezen geeft
+  een overzicht van `gpg.format`, `user.signingkey` (de vingerafdruk) en `commit.gpgsign` (`SigningEnableGPG`,
+  `SigningService.GPGKeys`, `git.ListGPGKeys`). De app start het programma alleen op een klik en neemt het
+  uit de *globale* config (`gpg.program`, `gpg.x509.program`), nooit uit die van een repository, want die kan een
+  ander programma kiezen. Alleen hexadecimale sleutels (geen e-mailadres, geen optie). Nog niet: een sleutel
+  maken of intrekken, en de passphrase vraagt gpg zelf (pinentry). Go-tests voor het parsen en plannen, Vitest
+  voor het blok in Instellingen.- Een tag heeft een detailweergave (19 nov. 2026): **Details…** in het menu van een tag in Branches toont
   commit, volledig bericht, tagger met tijd en bij een ondertekende tag formaat, uitslag met reden,
   ondertekenaar, sleutelvingerafdruk en of het een eigen sleutel is. `BranchService.TagDetails`
   (`Runner.TagDetails`, één `for-each-ref`); de handtekening komt van `TagSignatures`. *Create tag…*

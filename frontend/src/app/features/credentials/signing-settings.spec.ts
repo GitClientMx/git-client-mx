@@ -73,7 +73,7 @@ describe('SigningSettings', () => {
     await vi.waitFor(() => expect(root.querySelector('.plan')).not.toBeNull());
     await fixture.whenStable();
 
-    const request = { action: SigningAction.SigningEnable, scope: SigningScope.SigningLocal, key: 'id_ed25519', replaceGPG: false, allowedSigners: true };
+    const request = { action: SigningAction.SigningEnable, scope: SigningScope.SigningLocal, key: 'id_ed25519', format: '', replaceGPG: false, allowedSigners: true };
 
     expect(backend.planSigning).toHaveBeenCalledWith(REPOSITORY.root, request);
     expect(backend.applySigning).not.toHaveBeenCalled();
@@ -179,6 +179,60 @@ describe('SigningSettings', () => {
     button(root, 'Apply')?.click();
     await vi.waitFor(() => expect(root.textContent).toContain('Commits in demo are not signed.'));
     expect(backend.applySigning).toHaveBeenCalledWith(REPOSITORY.root, expect.objectContaining({ action: SigningAction.SigningDisable, scope: SigningScope.SigningLocal }));
+  });
+
+  it('zoekt pas naar GPG-sleutels als de gebruiker erom vraagt, en zet ondertekenen met de gekozen sleutel aan', async () => {
+    const fingerprint = '0123456789ABCDEF0123456789ABCDEF01234567';
+
+    backend.gpgKeys.mockResolvedValue([
+      { fingerprint: 'F'.repeat(40), user: 'Old <old@example.org>', created: new Date(), expires: new Date(), expired: true },
+      { fingerprint, user: 'Jan <jan@example.org>', created: new Date(), expires: new Date(0), expired: false },
+    ]);
+    backend.planSigning.mockResolvedValue(
+      signingPlan({
+        changes: [
+          { key: 'gpg.format', old: '', new: 'openpgp' },
+          { key: 'user.signingkey', old: '', new: fingerprint },
+          { key: 'commit.gpgsign', old: '', new: 'true' },
+        ],
+      }),
+    );
+    const { root, fixture } = await render();
+
+    expect(backend.gpgKeys).not.toHaveBeenCalled();
+
+    button(root, 'Find my keys')?.click();
+    await vi.waitFor(() => expect(backend.gpgKeys).toHaveBeenCalledWith('openpgp'));
+    await vi.waitFor(() => expect(root.textContent).toContain('Jan <jan@example.org> · 01234567'));
+    expect(root.textContent).toContain('(expired)');
+
+    // De eerste sleutel die niet verlopen is, staat gekozen.
+    const turnOn = [...root.querySelectorAll<HTMLButtonElement>('button')].filter((b) => b.textContent?.trim() === 'Turn on signing…');
+
+    expect(turnOn).toHaveLength(2);
+    turnOn[1]?.click();
+    await vi.waitFor(() =>
+      expect(backend.planSigning).toHaveBeenCalledWith(
+        REPOSITORY.root,
+        expect.objectContaining({ action: SigningAction.SigningEnableGPG, scope: SigningScope.SigningLocal, key: fingerprint, format: 'openpgp' }),
+      ),
+    );
+    await vi.waitFor(() => expect(root.querySelector('.plan')).not.toBeNull());
+    await fixture.whenStable();
+    expect(root.querySelector('.plan')?.textContent).toContain('Turn on signing with a GPG or X.509 key');
+    expect(root.querySelector('.plan')?.textContent).toContain(`→ ${fingerprint}`);
+  });
+
+  it('zoekt voor X.509 bij gpgsm, en zegt het als er geen sleutel is', async () => {
+    const { root } = await render();
+    const select = root.querySelectorAll<HTMLSelectElement>('select')[1];
+
+    select.value = 'x509';
+    select.dispatchEvent(new Event('change'));
+    button(root, 'Find my keys')?.click();
+
+    await vi.waitFor(() => expect(backend.gpgKeys).toHaveBeenCalledWith('x509'));
+    await vi.waitFor(() => expect(root.textContent).toContain('No secret keys found for gpgsm.'));
   });
 
   it('waarschuwt als de sleutel om mee te ondertekenen weg is', async () => {

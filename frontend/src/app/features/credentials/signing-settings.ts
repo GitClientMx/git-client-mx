@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, WritableSignal, computed, effect, i
 import { RepositoryStore } from '../../core/state/repository-store';
 import { SignatureStore } from '../../core/state/signature-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
-import { Backend, SigningAction, SigningInfo, SigningMethod, SigningPlan, SigningRequest, SigningScope, SSHKey } from '../../core/wails/backend';
+import { Backend, GPGKey, SigningAction, SigningInfo, SigningMethod, SigningPlan, SigningRequest, SigningScope, SSHKey } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { inputValue } from '../../shared/format';
 import { scopeText } from './credential-text';
@@ -20,6 +20,7 @@ const TITLES: Record<SigningAction, string> = {
   [SigningAction.SigningEnable]: 'Turn on signing',
   [SigningAction.SigningDisable]: 'Turn off signing',
   [SigningAction.SigningVerify]: 'Verify your own signatures',
+  [SigningAction.SigningEnableGPG]: 'Turn on signing with a GPG or X.509 key',
 };
 
 /**
@@ -100,6 +101,42 @@ const TITLES: Record<SigningAction, string> = {
         }
       }
 
+      <h3 class="subtitle">Or sign with a GPG or X.509 key</h3>
+      <p class="hint">
+        For a key you already have in GPG (OpenPGP) or in gpgsm (X.509). The app only looks for your keys when you ask, and never changes them.
+      </p>
+      <div class="row">
+        <label class="field">
+          Type
+          <select class="field__input" [disabled]="busy()" (change)="chooseGpgFormat(value($event))">
+            <option value="openpgp" [selected]="gpgFormat() === 'openpgp'">GPG (OpenPGP)</option>
+            <option value="x509" [selected]="gpgFormat() === 'x509'">X.509 (gpgsm)</option>
+          </select>
+        </label>
+        <button type="button" class="button" [disabled]="busy()" (click)="findGpgKeys()">Find my keys</button>
+      </div>
+      @if (gpgKeys(); as found) {
+        @if (found.length === 0) {
+          <p class="hint">
+            No secret keys found for {{ gpgFormat() === 'x509' ? 'gpgsm' : 'gpg' }}. Create one first, for example with <span class="mono">gpg --full-generate-key</span>.
+          </p>
+        } @else {
+          <div class="row">
+            <label class="field">
+              Key
+              <select class="field__input" [disabled]="busy()" (change)="chooseGpgKey(value($event))">
+                @for (item of found; track item.fingerprint) {
+                  <option [value]="item.fingerprint" [selected]="item.fingerprint === gpgKey()">{{ gpgLabel(item) }}</option>
+                }
+              </select>
+            </label>
+            <button type="button" class="button button--primary" [disabled]="busy() || gpgKey() === ''" (click)="review(actions.SigningEnableGPG)">
+              Turn on signing…
+            </button>
+          </div>
+        }
+      }
+
       @if (offerVerify()) {
         <p class="hint">
           History shows your commits as signed, not verified: git needs an allowed signers file to verify SSH signatures.
@@ -173,6 +210,10 @@ export class SigningSettings {
   protected readonly scope = signal<SigningScope>(SigningScope.SigningGlobal);
   protected readonly key = signal('');
   protected readonly replaceGpg = signal(false);
+  protected readonly gpgFormat = signal<'openpgp' | 'x509'>('openpgp');
+  /** De sleutels die gpg of gpgsm meldde; `null` zolang de gebruiker er niet naar vroeg. */
+  protected readonly gpgKeys = signal<GPGKey[] | null>(null);
+  protected readonly gpgKey = signal('');
   protected readonly allowedSigners = signal(true);
   /** Het verzoek dat de gebruiker nu bekijkt, met wat het verandert. */
   protected readonly pending = signal<Review | null>(null);
@@ -285,6 +326,46 @@ export class SigningSettings {
     this.pending.set(null);
   }
 
+  protected chooseGpgFormat(format: string): void {
+
+    this.gpgFormat.set(format === 'x509' ? 'x509' : 'openpgp');
+    this.gpgKeys.set(null);
+    this.gpgKey.set('');
+    this.pending.set(null);
+  }
+
+  protected chooseGpgKey(fingerprint: string): void {
+
+    this.gpgKey.set(fingerprint);
+    this.pending.set(null);
+  }
+
+  /** Een regel in de lijst: wie, en de laatste acht tekens van de vingerafdruk; een verlopen sleutel zegt dat. */
+  protected gpgLabel(key: GPGKey): string {
+
+    return `${key.user || 'unnamed'} · ${key.fingerprint.slice(-8)}${key.expired ? ' (expired)' : ''}`;
+  }
+
+  /** Vraagt gpg of gpgsm om de geheime sleutels; pas dan start de app dat programma. */
+  protected async findGpgKeys(): Promise<void> {
+
+    this.busy.set(true);
+    this.error.set(null);
+    this.saved.set(false);
+    this.pending.set(null);
+
+    try {
+      const keys = await this.backend.gpgKeys(this.gpgFormat());
+
+      this.gpgKeys.set(keys);
+      this.gpgKey.set((keys.find((key) => !key.expired) ?? keys[0])?.fingerprint ?? '');
+    } catch (error) {
+      this.error.set(toAppError(error));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   protected chooseKey(name: string): void {
 
     this.key.set(name);
@@ -311,7 +392,8 @@ export class SigningSettings {
     const request: SigningRequest = {
       action,
       scope: this.scope(),
-      key: action === SigningAction.SigningEnable ? this.key() : '',
+      key: action === SigningAction.SigningEnable ? this.key() : action === SigningAction.SigningEnableGPG ? this.gpgKey() : '',
+      format: action === SigningAction.SigningEnableGPG ? this.gpgFormat() : '',
       replaceGPG: this.replaceGpg(),
       allowedSigners: action === SigningAction.SigningEnable && this.offerAllowedSigners() && this.allowedSigners(),
     };

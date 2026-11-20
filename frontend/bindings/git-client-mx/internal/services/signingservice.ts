@@ -26,6 +26,18 @@ export function ApplySigning(root: string, req: $models.SigningRequest): $Cancel
 }
 
 /**
+ * GPGKeys geeft de geheime sleutels waarmee git kan ondertekenen: voor format "openpgp" die van gpg, voor
+ * "x509" die van gpgsm. Het programma is gpg.program of gpg.x509.program uit de globale config van de
+ * gebruiker, en anders gpg of gpgsm. Nooit de config van een repository: die zou het programma kunnen
+ * kiezen dat de app dan zelf start.
+ */
+export function GPGKeys(format: string): $CancellablePromise<$models.GPGKey[]> {
+    return $Call.ByID(1451155754, format).then(($result: any) => {
+        return $$createType5($result);
+    });
+}
+
+/**
  * PlanSigning zegt wat ApplySigning met req zou veranderen, zonder iets te veranderen.
  */
 export function PlanSigning(root: string, req: $models.SigningRequest): $CancellablePromise<$models.SigningPlan> {
@@ -74,3 +86,5 @@ const $$createType0 = $models.SigningInfo.createFrom;
 const $$createType1 = $models.SigningPlan.createFrom;
 const $$createType2 = $models.Signature.createFrom;
 const $$createType3 = $Create.Map($Create.Any, $$createType2);
+const $$createType4 = $models.GPGKey.createFrom;
+const $$createType5 = $Create.Array($$createType4);

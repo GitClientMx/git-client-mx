@@ -2126,6 +2126,65 @@ export class FileStatus {
 }
 
 /**
+ * GPGKey is een geheime sleutel waarmee git kan ondertekenen: OpenPGP (gpg) of X.509 (gpgsm).
+ */
+export class GPGKey {
+    /**
+     * Fingerprint komt in user.signingkey.
+     */
+    "fingerprint": string;
+
+    /**
+     * User is de eerste naam van de sleutel, zoals "Naam <mail@example.org>".
+     */
+    "user": string;
+    "created": Date;
+
+    /**
+     * Expires is wanneer hij verloopt; nul als hij niet verloopt. Expired: dat is al gebeurd.
+     */
+    "expires": Date;
+    "expired": boolean;
+
+    /** Creates a new GPGKey instance. */
+    constructor($$source: Partial<GPGKey> = {}) {
+        if (!("fingerprint" in $$source)) {
+            this["fingerprint"] = "";
+        }
+        if (!("user" in $$source)) {
+            this["user"] = "";
+        }
+        if (!("created" in $$source)) {
+            this["created"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("expires" in $$source)) {
+            this["expires"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("expired" in $$source)) {
+            this["expired"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new GPGKey instance from a string or object.
+     */
+    static createFrom($$source: any = {}): GPGKey {
+        const $$createField2_0 = $Create.DateFromTime;
+        const $$createField3_0 = $Create.DateFromTime;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("created" in $$parsedSource) {
+            $$parsedSource["created"] = $$createField2_0($$parsedSource["created"]);
+        }
+        if ("expires" in $$parsedSource) {
+            $$parsedSource["expires"] = $$createField3_0($$parsedSource["expires"]);
+        }
+        return new GPGKey($$parsedSource as Partial<GPGKey>);
+    }
+}
+
+/**
  * GitInfo beschrijft de gevonden git-installatie.
  */
 export class GitInfo {
@@ -5701,6 +5760,12 @@ export enum SigningAction {
      * SigningVerify maakt alleen het allowed-signers-bestand van de app, met de eigen sleutel.
      */
     SigningVerify = "verify",
+
+    /**
+     * SigningEnableGPG zet gpg.format=openpgp of x509, user.signingkey (de vingerafdruk van een
+     * sleutel uit GPGKeys) en commit.gpgsign=true.
+     */
+    SigningEnableGPG = "enable-gpg",
 };
 
 /**
@@ -5959,9 +6024,15 @@ export class SigningRequest {
     "scope": SigningScope;
 
     /**
-     * Key is bij SigningEnable de naam van de sleutel in ~/.ssh, zoals "id_ed25519".
+     * Key is bij SigningEnable de naam van de sleutel in ~/.ssh, zoals "id_ed25519"; bij
+     * SigningEnableGPG de vingerafdruk van de sleutel (hexadecimaal).
      */
     "key": string;
+
+    /**
+     * Format is bij SigningEnableGPG "openpgp" (gpg) of "x509" (gpgsm).
+     */
+    "format": string;
 
     /**
      * ReplaceGPG: de gebruiker koos ervoor om GPG-ondertekenen in deze scope te vervangen door SSH.
@@ -5984,6 +6055,9 @@ export class SigningRequest {
         }
         if (!("key" in $$source)) {
             this["key"] = "";
+        }
+        if (!("format" in $$source)) {
+            this["format"] = "";
         }
         if (!("replaceGPG" in $$source)) {
             this["replaceGPG"] = false;
