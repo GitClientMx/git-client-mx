@@ -142,6 +142,7 @@ export {
     LineHistoryQuery,
     LineKind,
     LineSelection,
+    LineSpan,
     LogEntry,
     LogPage,
     Login,

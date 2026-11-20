@@ -3,10 +3,17 @@ import { DiffMenuAction } from './diff-panel';
 import { DiffLines, LineRange } from './diff-rows';
 import { functionName } from './function-line';
 
-/** Waar de regels van een kant van een diff staan: het pad, en de commit (leeg voor de werkmap). */
+/**
+ * Waar de regels van een kant van een diff staan: het pad, en de commit (leeg voor de werkmap).
+ *
+ * Met `resolve` staan de regelnummers van de diff niet in `rev` maar ergens anders, zoals in de index bij
+ * de oude kant van een ongestagede diff, en rekent `resolve` ze eerst om naar `rev`. `null` is: dat kan
+ * niet (de aanroeper meldt waarom), en er gebeurt dan niets.
+ */
 export interface LineSource {
   path: string;
   rev: string;
+  resolve?: (range: LineRange) => Promise<LineRange | null>;
 }
 
 /**
@@ -17,6 +24,16 @@ export interface DiffSources {
   old: LineSource | null;
   new: LineSource | null;
   fn: LineSource | null;
+}
+
+/** Opent Blame met de regels, nadat ze naar de commit van de bron zijn omgerekend als dat nodig is. */
+async function showLines(navigation: FileNavigation, source: LineSource, range: LineRange): Promise<void> {
+
+  const lines = source.resolve === undefined ? range : await source.resolve(range);
+
+  if (lines !== null) {
+    await navigation.showBlame(source.path, source.rev, { lines });
+  }
 }
 
 /** "Line 12" of "Lines 12–20". */
@@ -60,7 +77,7 @@ export function lineHistoryActions(lines: DiffLines, sources: DiffSources, navig
         label: range.start === range.end ? 'History of this line' : 'History of these lines',
         icon: 'history',
         hint: rangeLabel(range),
-        run: () => void navigation.showBlame(source.path, source.rev, { lines: range }),
+        run: () => void showLines(navigation, source, range),
       });
     }
   }

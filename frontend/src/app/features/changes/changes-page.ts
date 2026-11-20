@@ -150,8 +150,9 @@ export class ChangesPage {
   /**
    * "History of these lines" in de diff. Gestaged is de oude kant HEAD (de nieuwe is de index,
    * zonder geschiedenis); ongestaged is de nieuwe kant de werkmap, die de backend naar HEAD
-   * omrekent. De oude kant is daar de index: die is alleen HEAD als er van dit bestand niets
-   * gestaged is. Een nieuw bestand heeft nog geen geschiedenis.
+   * omrekent. De oude kant is daar de index: die is HEAD als er van dit bestand niets gestaged is,
+   * en anders rekent de backend de regels van de index om naar HEAD (`indexLinesAtHead`), zodat ook een
+   * verwijderde regel zijn geschiedenis heeft. Een nieuw bestand heeft nog geen geschiedenis.
    */
   protected readonly diffLineMenu = computed(() => {
     const file = this.store.selectedFile();
@@ -165,7 +166,11 @@ export class ChangesPage {
     const atHead = { path, rev: head };
     const sources: DiffSources = this.stagedArea()
       ? { old: atHead, new: null, fn: atHead }
-      : { old: file.staged === ChangeKind.ChangeNone ? atHead : null, new: { path: file.path, rev: '' }, fn: { path: file.path, rev: '' } };
+      : {
+          old: file.staged === ChangeKind.ChangeNone ? atHead : { ...atHead, resolve: (range) => this.store.indexLinesAtHead(path, range) },
+          new: { path: file.path, rev: '' },
+          fn: { path: file.path, rev: '' },
+        };
 
     return (lines: DiffLines): DiffMenuAction[] => lineHistoryActions(lines, sources, this.navigation);
   });

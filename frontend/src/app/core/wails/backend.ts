@@ -80,6 +80,7 @@ import {
   LineHistory,
   LineHistoryQuery,
   LineSelection,
+  LineSpan,
   Logins,
   LogPage,
   SearchProgress,
@@ -201,6 +202,7 @@ export type {
   LineHistory,
   LineHistoryQuery,
   LineSelection,
+  LineSpan,
   LogEntry,
   Login,
   Logins,
@@ -683,6 +685,16 @@ export class Backend {
   lineHistory(root: string, query: LineHistoryQuery): Operation<LineHistory> {
 
     return operation(() => HistoryService.LineHistory(root, query));
+  }
+
+  /**
+   * Regels van een bestand zoals ze in de index staan, omgerekend naar HEAD: voor de geschiedenis van een
+   * verwijderde regel in een ongestagede diff van een bestand met ook gestagede wijzigingen. Een regel die
+   * zelf gestaged is, heeft er geen en geeft `not_found`.
+   */
+  indexLinesAtHead(root: string, path: string, start: number, end: number): Promise<LineSpan> {
+
+    return call(() => HistoryService.IndexLinesAtHead(root, path, start, end));
   }
 
   /** Lost & found: waar HEAD en de lokale branches de laatste tijd stonden, met de verloren commits. */

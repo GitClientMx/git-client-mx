@@ -182,12 +182,28 @@ func parseLineLog(out []byte) ([]LineCommit, error) {
 // false als geen van de regels in HEAD staat (ze zijn nog niet gecommit), of als er nog geen HEAD
 // is.
 func (r *Runner) WorktreeLinesAtHead(ctx context.Context, root, path string, start, end int) (headStart, headEnd int, ok bool, err error) {
+	return r.linesAtHead(ctx, root, path, start, end, false)
+}
+
+// IndexLinesAtHead doet hetzelfde voor regels zoals ze in de index staan: de oude kant van een
+// ongestagede diff. Een verwijderde regel staat daar nog, in de index maar niet meer in de werkmap,
+// en heeft HEAD-regelnummers nodig om haar geschiedenis te volgen als er ook iets gestaged is. ok is
+// false als geen van de regels in HEAD staat (ze zijn zelf gestaged), of als er nog geen HEAD is.
+func (r *Runner) IndexLinesAtHead(ctx context.Context, root, path string, start, end int) (headStart, headEnd int, ok bool, err error) {
+	return r.linesAtHead(ctx, root, path, start, end, true)
+}
+
+// linesAtHead rekent regels van de werkmap, of met cached van de index, om naar HEAD.
+func (r *Runner) linesAtHead(ctx context.Context, root, path string, start, end int, cached bool) (headStart, headEnd int, ok bool, err error) {
 	born, err := r.hasHead(ctx, root)
 	if err != nil || !born {
 		return 0, 0, false, err
 	}
 
 	args := append([]string{"diff"}, diffArgs...)
+	if cached {
+		args = append(args, "--cached")
+	}
 	args = append(args, "--unified=0", "HEAD", "--", path)
 	out, err := r.Read(ctx, root, args...)
 	if err != nil {

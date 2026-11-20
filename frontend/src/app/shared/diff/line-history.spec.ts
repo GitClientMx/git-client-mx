@@ -75,6 +75,26 @@ describe('lineHistoryActions', () => {
     expect(navigation.showBlame).toHaveBeenCalledWith('nieuw.go', 'c'.repeat(40), { fn: '' });
   });
 
+  it('rekent regels eerst om als hun bron dat vraagt, zoals de index bij een verwijderde regel', async () => {
+    const resolve = vi.fn().mockResolvedValue({ start: 7, end: 8 });
+    const [deleted] = lineHistoryActions({ old: { start: 9, end: 10 }, new: null, functionLine: '' }, { ...sources, old: { ...sources.old, resolve } }, nav);
+
+    deleted.run();
+
+    await vi.waitFor(() => expect(navigation.showBlame).toHaveBeenCalledWith('oud.go', 'p'.repeat(40), { lines: { start: 7, end: 8 } }));
+    expect(resolve).toHaveBeenCalledWith({ start: 9, end: 10 });
+  });
+
+  it('opent Blame niet als de omrekening niet kan', async () => {
+    const resolve = vi.fn().mockResolvedValue(null);
+    const [deleted] = lineHistoryActions({ old: { start: 1, end: 1 }, new: null, functionLine: '' }, { ...sources, old: { ...sources.old, resolve } }, nav);
+
+    deleted.run();
+
+    await vi.waitFor(() => expect(resolve).toHaveBeenCalled());
+    expect(navigation.showBlame).not.toHaveBeenCalled();
+  });
+
   it('toont op de kop van een hunk alleen de functie', () => {
     const actions = lineHistoryActions({ old: null, new: null, functionLine: 'func Een() {' }, sources, nav);
 

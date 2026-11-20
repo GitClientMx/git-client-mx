@@ -132,6 +132,21 @@ describe('ChangesStore', () => {
     expect(store.diff()).toBeNull();
   });
 
+  it('rekent regels van de index om naar HEAD, en meldt het als dat niet kan', async () => {
+    await open();
+    backend.indexLinesAtHead.mockResolvedValueOnce({ start: 3, end: 4 });
+
+    expect(await store.indexLinesAtHead('a.txt', { start: 4, end: 5 })).toEqual({ start: 3, end: 4 });
+    expect(backend.indexLinesAtHead).toHaveBeenCalledWith(ROOT, 'a.txt', 4, 5);
+    expect(store.actionError()).toBeNull();
+
+    // Zelf gestaged: geen geschiedenis. Niets openen, en de reden staat in de fout.
+    backend.indexLinesAtHead.mockRejectedValueOnce(new AppError('not_found', 'these lines were staged and have no history yet'));
+
+    expect(await store.indexLinesAtHead('a.txt', { start: 1, end: 1 })).toBeNull();
+    expect(store.actionError()?.code).toBe('not_found');
+  });
+
   it('toont geen diff voor een conflict', async () => {
     backend.status.mockResolvedValue(status([file('c.txt', { conflict: ConflictKind.ConflictBothModified })]));
 

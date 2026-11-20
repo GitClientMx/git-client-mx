@@ -26,6 +26,12 @@ type LineHistoryQuery struct {
 	Function string `json:"function"`
 }
 
+// LineSpan is een bereik van regels, vanaf 1 en inclusief.
+type LineSpan struct {
+	Start int `json:"start"`
+	End   int `json:"end"`
+}
+
 // LineCommit is een commit die de regels veranderde.
 type LineCommit struct {
 	Hash        string    `json:"hash"`
@@ -52,6 +58,32 @@ type LineHistory struct {
 	// Uncommitted betekent dat de regels alleen in de werkmap staan: ze hebben nog geen
 	// geschiedenis.
 	Uncommitted bool `json:"uncommitted"`
+}
+
+// IndexLinesAtHead rekent regels start tot en met end van path zoals ze in de index staan om naar
+// de regels in HEAD waar ze vandaan komen. Dat is nodig voor een verwijderde regel in een ongestagede
+// diff van een bestand met ook gestagede wijzigingen: haar oude kant is de index, en alleen HEAD heeft
+// een geschiedenis. Is niets van het bereik uit HEAD (het is zelf gestaged), dan is de fout not_found.
+func (s *HistoryService) IndexLinesAtHead(ctx context.Context, root, path string, start, end int) (LineSpan, error) {
+	if err := s.workspace.require(root); err != nil {
+		return LineSpan{}, err
+	}
+	if err := validPath(path); err != nil {
+		return LineSpan{}, err
+	}
+	if start < 1 || end < start {
+		return LineSpan{}, invalidArgument("invalid line range")
+	}
+
+	headStart, headEnd, ok, err := s.workspace.git.IndexLinesAtHead(ctx, root, path, start, end)
+	if err != nil {
+		return LineSpan{}, toError(err)
+	}
+	if !ok {
+		return LineSpan{}, &Error{Code: CodeNotFound, Detail: "these lines were staged and have no history yet"}
+	}
+
+	return LineSpan{Start: headStart, End: headEnd}, nil
 }
 
 // LineHistory geeft de commits die precies deze regels veranderden (`git log -L`), met per commit

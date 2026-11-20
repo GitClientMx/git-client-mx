@@ -128,6 +128,18 @@ export function ContentMatches(root: string, hash: string, content: string, rege
 }
 
 /**
+ * IndexLinesAtHead rekent regels start tot en met end van path zoals ze in de index staan om naar
+ * de regels in HEAD waar ze vandaan komen. Dat is nodig voor een verwijderde regel in een ongestagede
+ * diff van een bestand met ook gestagede wijzigingen: haar oude kant is de index, en alleen HEAD heeft
+ * een geschiedenis. Is niets van het bereik uit HEAD (het is zelf gestaged), dan is de fout not_found.
+ */
+export function IndexLinesAtHead(root: string, path: string, start: number, end: number): $CancellablePromise<$models.LineSpan> {
+    return $Call.ByID(427373249, root, path, start, end).then(($result: any) => {
+        return $$createType7($result);
+    });
+}
+
+/**
  * LineHistory geeft de commits die precies deze regels veranderden (`git log -L`), met per commit
  * alleen dat stuk van de diff; hoogstens MaxLineCommits. Git volgt de regels over hernoemingen
  * heen. Dat kan traag zijn: breek het af door de aanroep te annuleren.
@@ -137,7 +149,7 @@ export function ContentMatches(root: string, hash: string, content: string, rege
  */
 export function LineHistory(root: string, query: $models.LineHistoryQuery): $CancellablePromise<$models.LineHistory> {
     return $Call.ByID(345994209, root, query).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType8($result);
     });
 }
 
@@ -159,7 +171,7 @@ export function Log(root: string, query: $models.HistoryQuery, offset: number, l
  */
 export function Reflog(root: string): $CancellablePromise<$models.Reflog> {
     return $Call.ByID(2414097840, root).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType9($result);
     });
 }
 
@@ -169,7 +181,7 @@ export function Reflog(root: string): $CancellablePromise<$models.Reflog> {
  */
 export function SearchProgress(root: string): $CancellablePromise<$models.SearchProgress> {
     return $Call.ByID(1693537866, root).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType10($result);
     });
 }
 
@@ -181,6 +193,7 @@ const $$createType3 = $models.ImagePair.createFrom;
 const $$createType4 = $models.LogPage.createFrom;
 const $$createType5 = $models.Comparison.createFrom;
 const $$createType6 = $Create.Array($Create.Any);
-const $$createType7 = $models.LineHistory.createFrom;
-const $$createType8 = $models.Reflog.createFrom;
-const $$createType9 = $models.SearchProgress.createFrom;
+const $$createType7 = $models.LineSpan.createFrom;
+const $$createType8 = $models.LineHistory.createFrom;
+const $$createType9 = $models.Reflog.createFrom;
+const $$createType10 = $models.SearchProgress.createFrom;

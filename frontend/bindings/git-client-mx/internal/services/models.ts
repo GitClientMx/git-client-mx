@@ -3540,6 +3540,34 @@ export class LineSelection {
 }
 
 /**
+ * LineSpan is een bereik van regels, vanaf 1 en inclusief.
+ */
+export class LineSpan {
+    "start": number;
+    "end": number;
+
+    /** Creates a new LineSpan instance. */
+    constructor($$source: Partial<LineSpan> = {}) {
+        if (!("start" in $$source)) {
+            this["start"] = 0;
+        }
+        if (!("end" in $$source)) {
+            this["end"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new LineSpan instance from a string or object.
+     */
+    static createFrom($$source: any = {}): LineSpan {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new LineSpan($$parsedSource as Partial<LineSpan>);
+    }
+}
+
+/**
  * LogEntry is één commit in de historie.
  */
 export class LogEntry {

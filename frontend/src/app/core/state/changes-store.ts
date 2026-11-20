@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { changedLinesBetween, changedLinesOfHunk } from '../../shared/diff/diff-rows';
+import { changedLinesBetween, changedLinesOfHunk, LineRange } from '../../shared/diff/diff-rows';
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, ChangeKind, ConflictKind, DiffArea, FileDiff, ImagePair, FileStatus, Head, LineSelection, Status } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
@@ -411,6 +411,24 @@ export class ChangesStore {
         this.diffLoadingState.set(false);
       }
     }
+  }
+
+  /**
+   * Rekent regels van de index om naar HEAD, voor "History of these lines" bij een verwijderde regel in een
+   * ongestagede diff van een bestand met ook gestagede wijzigingen. `null` als dat niet kan: de regels zijn
+   * zelf gestaged en hebben nog geen geschiedenis; de reden staat dan in `actionError`.
+   */
+  async indexLinesAtHead(path: string, range: LineRange): Promise<LineRange | null> {
+
+    const root = this.root();
+
+    if (root === null) {
+      return null;
+    }
+
+    const result = await this.action.run(() => this.backend.indexLinesAtHead(root, path, range.start, range.end));
+
+    return result.ok ? { start: result.value.start, end: result.value.end } : null;
   }
 
   private async act(action: (root: string) => Promise<void>): Promise<boolean> {
