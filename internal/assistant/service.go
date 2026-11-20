@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 
@@ -30,6 +32,8 @@ const (
 	CodeRestoreFailed  = "assistant_restore_failed"
 	CodeNothingStaged  = "assistant_nothing_staged"
 	CodeNoConflicts    = "assistant_no_conflicts"
+	// CodeNoSources: Claude gaf geen antwoord met een commit als bron; zo'n antwoord wordt niet getoond.
+	CodeNoSources = "assistant_no_sources"
 	// CodeProblem: de API gaf een fout; Detail is "soort: melding" (zie Problem).
 	CodeProblem = "assistant_problem"
 )
@@ -213,6 +217,45 @@ func (s *Service) SuggestResolution(ctx context.Context, root, path, text, ours,
 		problem := classify(err)
 
 		return nil, &services.Error{Code: CodeProblem, Detail: problem.Kind + ": " + problem.Detail}
+	}
+}
+
+// maxHistoryQuestion is hoe lang een vraag aan de geschiedenis mag zijn, in tekens.
+const maxHistoryQuestion = 1000
+
+// AskHistory laat Claude één vraag over de geschiedenis van de repository in root beantwoorden (roadmap 61). Hij leest
+// alleen, en het antwoord komt met de commits die hij gebruikte; zonder commit als bron is de fout CodeNoSources. Wat hij
+// leest (commitberichten, diffs, notes) gaat naar Anthropic, zonder wachtwoorden en tokens.
+func (s *Service) AskHistory(ctx context.Context, root, question string) (HistoryAnswer, error) {
+	if !s.options.IsOpen(root) {
+		return HistoryAnswer{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	}
+
+	question = strings.TrimSpace(question)
+	switch {
+	case question == "":
+		return HistoryAnswer{}, &services.Error{Code: CodeEmptyQuestion}
+	case utf8.RuneCountInString(question) > maxHistoryQuestion:
+		return HistoryAnswer{}, &services.Error{Code: services.CodeInvalidArgument, Detail: "the question is too long"}
+	}
+
+	key := s.currentKey()
+	if key == "" {
+		return HistoryAnswer{}, &services.Error{Code: CodeNoKey}
+	}
+
+	answer, err := AskHistory(ctx, s.options.Runner, root, question, s.currentModel(), key, s.options.Client...)
+	switch {
+	case err == nil:
+		return answer, nil
+	case errors.Is(err, ErrNoSources):
+		return HistoryAnswer{}, &services.Error{Code: CodeNoSources}
+	case errors.Is(err, context.Canceled):
+		return HistoryAnswer{}, &services.Error{Code: services.CodeCancelled}
+	default:
+		problem := classify(err)
+
+		return HistoryAnswer{}, &services.Error{Code: CodeProblem, Detail: problem.Kind + ": " + problem.Detail}
 	}
 }
 

@@ -139,6 +139,23 @@ not pushed unless you choose to: **Release…** can push them and put the questi
 one commit selected, **Compare with** and your branch name in the same menu compares it with your current branch. See
 [Compare](../compare/).
 
+### Ask about this repository
+
+The **Ask** button in the toolbar opens a box where you can ask when or why something changed, for example *When did the retry
+logic change, and why?* Claude looks through the history with read-only git commands (`log -S`, `blame`, `show`, `notes`) and
+answers with the commits it used. Click a commit under **Based on** to see it in History. **Cancel** stops a question that is
+still running.
+
+- **It only looks.** Every command goes through the same check as the Claude panel, and anything that would change the
+  repository is refused.
+- **No source, no answer.** The app checks every commit Claude names against the repository and takes the subject, author
+  and date from git itself. If no real commit is left, you get no answer, only the message that Claude found nothing to base
+  one on. If the history does not say why, the answer should say so.
+- **What leaves your computer.** The commit messages, notes and changes Claude reads are sent to Anthropic, after the app
+  removed passwords and tokens. You need an API key under Settings, as for the other Claude functions.
+
+This is one question and one answer, not a conversation.
+
 ### Links to issues
 
 A reference like `#123` in the subject or the description of a commit is a link to that issue on the forge of the

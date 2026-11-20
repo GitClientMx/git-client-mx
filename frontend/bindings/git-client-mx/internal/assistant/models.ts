@@ -320,6 +320,89 @@ export class Finding {
 }
 
 /**
+ * HistoryAnswer is het antwoord op een vraag, met zijn bronnen. Sources is nooit leeg.
+ */
+export class HistoryAnswer {
+    "answer": string;
+    "sources": HistorySource[];
+
+    /** Creates a new HistoryAnswer instance. */
+    constructor($$source: Partial<HistoryAnswer> = {}) {
+        if (!("answer" in $$source)) {
+            this["answer"] = "";
+        }
+        if (!("sources" in $$source)) {
+            this["sources"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new HistoryAnswer instance from a string or object.
+     */
+    static createFrom($$source: any = {}): HistoryAnswer {
+        const $$createField1_0 = $$createType10;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("sources" in $$parsedSource) {
+            $$parsedSource["sources"] = $$createField1_0($$parsedSource["sources"]);
+        }
+        return new HistoryAnswer($$parsedSource as Partial<HistoryAnswer>);
+    }
+}
+
+/**
+ * HistorySource is een commit die Claude gebruikte, zoals de app hem zelf uit de repository las.
+ */
+export class HistorySource {
+    /**
+     * Hash is de volledige hash; Subject, Author en Date komen uit git, niet van Claude.
+     */
+    "hash": string;
+    "subject": string;
+    "author": string;
+    "date": Date;
+
+    /**
+     * Note zegt in een zin waarom deze commit erbij hoort; dit is van Claude.
+     */
+    "note": string;
+
+    /** Creates a new HistorySource instance. */
+    constructor($$source: Partial<HistorySource> = {}) {
+        if (!("hash" in $$source)) {
+            this["hash"] = "";
+        }
+        if (!("subject" in $$source)) {
+            this["subject"] = "";
+        }
+        if (!("author" in $$source)) {
+            this["author"] = "";
+        }
+        if (!("date" in $$source)) {
+            this["date"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("note" in $$source)) {
+            this["note"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new HistorySource instance from a string or object.
+     */
+    static createFrom($$source: any = {}): HistorySource {
+        const $$createField3_0 = $Create.DateFromTime;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("date" in $$parsedSource) {
+            $$parsedSource["date"] = $$createField3_0($$parsedSource["date"]);
+        }
+        return new HistorySource($$parsedSource as Partial<HistorySource>);
+    }
+}
+
+/**
  * Model is een model van Claude dat de app aanbiedt.
  */
 export class Model {
@@ -374,7 +457,7 @@ export class Plan {
      * Creates a new Plan instance from a string or object.
      */
     static createFrom($$source: any = {}): Plan {
-        const $$createField2_0 = $$createType10;
+        const $$createField2_0 = $$createType12;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("steps" in $$parsedSource) {
             $$parsedSource["steps"] = $$createField2_0($$parsedSource["steps"]);
@@ -498,7 +581,7 @@ export class RestorePoint {
      */
     static createFrom($$source: any = {}): RestorePoint {
         const $$createField1_0 = $Create.DateFromTime;
-        const $$createField5_0 = $$createType11;
+        const $$createField5_0 = $$createType13;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("at" in $$parsedSource) {
             $$parsedSource["at"] = $$createField1_0($$parsedSource["at"]);
@@ -533,7 +616,7 @@ export class Review {
      * Creates a new Review instance from a string or object.
      */
     static createFrom($$source: any = {}): Review {
-        const $$createField1_0 = $$createType13;
+        const $$createField1_0 = $$createType15;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("findings" in $$parsedSource) {
             $$parsedSource["findings"] = $$createField1_0($$parsedSource["findings"]);
@@ -587,7 +670,7 @@ export class Status {
      * Creates a new Status instance from a string or object.
      */
     static createFrom($$source: any = {}): Status {
-        const $$createField2_0 = $$createType15;
+        const $$createField2_0 = $$createType17;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("models" in $$parsedSource) {
             $$parsedSource["models"] = $$createField2_0($$parsedSource["models"]);
@@ -645,10 +728,12 @@ const $$createType5 = Confirmation.createFrom;
 const $$createType6 = $Create.Nullable($$createType5);
 const $$createType7 = RestorePoint.createFrom;
 const $$createType8 = $Create.Nullable($$createType7);
-const $$createType9 = PlanStep.createFrom;
+const $$createType9 = HistorySource.createFrom;
 const $$createType10 = $Create.Array($$createType9);
-const $$createType11 = $Create.Map($Create.Any, $Create.Any);
-const $$createType12 = Finding.createFrom;
-const $$createType13 = $Create.Array($$createType12);
-const $$createType14 = Model.createFrom;
+const $$createType11 = PlanStep.createFrom;
+const $$createType12 = $Create.Array($$createType11);
+const $$createType13 = $Create.Map($Create.Any, $Create.Any);
+const $$createType14 = Finding.createFrom;
 const $$createType15 = $Create.Array($$createType14);
+const $$createType16 = Model.createFrom;
+const $$createType17 = $Create.Array($$createType16);

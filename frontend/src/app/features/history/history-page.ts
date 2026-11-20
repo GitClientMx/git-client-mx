@@ -9,6 +9,7 @@ import { BranchStore } from '../../core/state/branch-store';
 import { ChangesStore } from '../../core/state/changes-store';
 import { CiStore } from '../../core/state/ci-store';
 import { SignatureStore } from '../../core/state/signature-store';
+import { askHistory } from './ask-dialog';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { HistoryStore } from '../../core/state/history-store';
 import { OperationStore } from '../../core/state/operation-store';
@@ -262,6 +263,11 @@ export class HistoryPage {
   }
 
   /** Zoekt pas als er even niet getypt wordt, anders draait git bij elke letter. */
+  protected ask(): void {
+
+    void askHistory(this.dialog);
+  }
+
   protected onSearch(field: SearchField, event: Event): void {
 
     const value = (event.target as HTMLInputElement).value.trim();

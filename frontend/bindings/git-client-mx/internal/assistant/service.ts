@@ -26,6 +26,17 @@ export function Ask(id: string, question: string): $CancellablePromise<void> {
 }
 
 /**
+ * AskHistory laat Claude één vraag over de geschiedenis van de repository in root beantwoorden (roadmap 61). Hij leest
+ * alleen, en het antwoord komt met de commits die hij gebruikte; zonder commit als bron is de fout CodeNoSources. Wat hij
+ * leest (commitberichten, diffs, notes) gaat naar Anthropic, zonder wachtwoorden en tokens.
+ */
+export function AskHistory(root: string, question: string): $CancellablePromise<$models.HistoryAnswer> {
+    return $Call.ByID(3617500602, root, question).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * Close sluit het gesprek.
  */
 export function Close(id: string): $CancellablePromise<void> {
@@ -44,7 +55,7 @@ export function Decide(id: string, request: string, approved: boolean, note: str
  */
 export function RemoveKey(): $CancellablePromise<$models.Status> {
     return $Call.ByID(1376755324).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
 }
 
@@ -60,7 +71,7 @@ export function Restore(root: string, id: string): $CancellablePromise<void> {
  */
 export function RestorePoints(root: string): $CancellablePromise<$models.RestorePoint[]> {
     return $Call.ByID(4293077090, root).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
 }
 
@@ -71,7 +82,7 @@ export function RestorePoints(root: string): $CancellablePromise<$models.Restore
  */
 export function ReviewBranch(root: string, base: string, head: string, branch: string): $CancellablePromise<services$0.QueueReview> {
     return $Call.ByID(1396743857, root, base, head, branch).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
     });
 }
 
@@ -81,7 +92,7 @@ export function ReviewBranch(root: string, base: string, head: string, branch: s
  */
 export function ReviewStaged(root: string): $CancellablePromise<$models.Review> {
     return $Call.ByID(4271170703, root).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType5($result);
     });
 }
 
@@ -91,7 +102,7 @@ export function ReviewStaged(root: string): $CancellablePromise<$models.Review> 
  */
 export function SaveKey(key: string): $CancellablePromise<$models.Status> {
     return $Call.ByID(3727835711, key).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
 }
 
@@ -100,7 +111,7 @@ export function SaveKey(key: string): $CancellablePromise<$models.Status> {
  */
 export function SaveModel(model: string): $CancellablePromise<$models.Status> {
     return $Call.ByID(4069599053, model).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
 }
 
@@ -116,7 +127,7 @@ export function Start(root: string, trouble: $models.Trouble): $CancellablePromi
  */
 export function Status(): $CancellablePromise<$models.Status> {
     return $Call.ByID(1169115367).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
 }
 
@@ -133,7 +144,7 @@ export function Stop(id: string): $CancellablePromise<void> {
  */
 export function SuggestCommitMessage(root: string): $CancellablePromise<$models.CommitMessage> {
     return $Call.ByID(907239075, root).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType6($result);
     });
 }
 
@@ -144,7 +155,7 @@ export function SuggestCommitMessage(root: string): $CancellablePromise<$models.
  */
 export function SuggestResolution(root: string, path: string, text: string, ours: string, theirs: string): $CancellablePromise<$models.BlockResolution[]> {
     return $Call.ByID(3756167623, root, path, text, ours, theirs).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType8($result);
     });
 }
 
@@ -160,11 +171,12 @@ export function WriteMergeMessage(root: string, dossier: services$0.MergeDossier
 }
 
 // Private type creation functions
-const $$createType0 = $models.Status.createFrom;
-const $$createType1 = $models.RestorePoint.createFrom;
-const $$createType2 = $Create.Array($$createType1);
-const $$createType3 = services$0.QueueReview.createFrom;
-const $$createType4 = $models.Review.createFrom;
-const $$createType5 = $models.CommitMessage.createFrom;
-const $$createType6 = $models.BlockResolution.createFrom;
-const $$createType7 = $Create.Array($$createType6);
+const $$createType0 = $models.HistoryAnswer.createFrom;
+const $$createType1 = $models.Status.createFrom;
+const $$createType2 = $models.RestorePoint.createFrom;
+const $$createType3 = $Create.Array($$createType2);
+const $$createType4 = services$0.QueueReview.createFrom;
+const $$createType5 = $models.Review.createFrom;
+const $$createType6 = $models.CommitMessage.createFrom;
+const $$createType7 = $models.BlockResolution.createFrom;
+const $$createType8 = $Create.Array($$createType7);

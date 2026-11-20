@@ -95,6 +95,7 @@ export type ErrorCode =
   | 'assistant_empty'
   | 'assistant_restore_failed'
   | 'assistant_nothing_staged'
+  | 'assistant_no_sources'
   | 'assistant_problem'
   | 'assistant_no_conflicts'
   | 'update_failed'
@@ -195,6 +196,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'assistant_empty',
   'assistant_restore_failed',
   'assistant_nothing_staged',
+  'assistant_no_sources',
   'assistant_problem',
   'assistant_no_conflicts',
   'update_failed',

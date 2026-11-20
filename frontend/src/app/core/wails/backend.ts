@@ -21,6 +21,7 @@ import {
   BlockResolution,
   CommitMessage,
   Event as AssistantEventData,
+  HistoryAnswer,
   Service as AssistantService,
   Status as AssistantStatus,
   RestorePoint,
@@ -342,6 +343,8 @@ export type { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
 export type {
   BlockResolution,
   CommitMessage,
+  HistoryAnswer,
+  HistorySource,
   Command as AssistantCommand,
   Confirmation as AssistantConfirmation,
   Event as AssistantEventData,
@@ -1978,6 +1981,15 @@ export class Backend {
   reviewStaged(root: string): Promise<Review> {
 
     return call(() => AssistantService.ReviewStaged(root));
+  }
+
+  /**
+   * Laat Claude één vraag over de geschiedenis beantwoorden, met de commits die hij gebruikte. Alleen lezen; wat hij
+   * leest gaat naar Anthropic. Afbreekbaar. Zonder commit als bron is de fout `assistant_no_sources`.
+   */
+  askHistory(root: string, question: string): Operation<HistoryAnswer> {
+
+    return operation(() => AssistantService.AskHistory(root, question));
   }
 
   /** De herstelpunten van de assistent in een repository, het nieuwste eerst. */

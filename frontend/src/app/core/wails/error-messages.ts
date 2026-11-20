@@ -99,6 +99,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   assistant_empty: 'Type a question first.',
   assistant_restore_failed: 'Restoring to the restore point failed.',
   assistant_nothing_staged: 'Nothing is staged to write a message for.',
+  assistant_no_sources: 'Claude found no commit to base an answer on, so there is no answer. Try asking in other words.',
   assistant_problem: 'Claude could not give an answer.',
   assistant_no_conflicts: 'There are no conflicts left in the result.',
   update_failed: 'Codeberg could not be reached, or returned something unexpected.',

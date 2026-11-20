@@ -14,6 +14,8 @@ export {
     Confirmation,
     Event,
     Finding,
+    HistoryAnswer,
+    HistorySource,
     Model,
     Plan,
     PlanStep,
