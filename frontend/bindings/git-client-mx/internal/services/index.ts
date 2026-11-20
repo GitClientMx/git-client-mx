@@ -20,6 +20,7 @@ import * as HistoryService from "./historyservice.js";
 import * as IdentityService from "./identityservice.js";
 import * as IssueService from "./issueservice.js";
 import * as LFSService from "./lfsservice.js";
+import * as LaunchService from "./launchservice.js";
 import * as MergeQueue from "./mergequeue.js";
 import * as NoticeService from "./noticeservice.js";
 import * as OperationService from "./operationservice.js";
@@ -59,6 +60,7 @@ export {
     IdentityService,
     IssueService,
     LFSService,
+    LaunchService,
     MergeQueue,
     NoticeService,
     OperationService,

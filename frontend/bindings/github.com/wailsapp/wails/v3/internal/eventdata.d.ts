@@ -22,6 +22,7 @@ declare module "@wailsio/runtime" {
             "assistant:event": assistant$0.Event;
             "attention:open": string;
             "bisect:run": services$0.BisectRunEvent;
+            "launch:open": string;
             "mcp:activity": mcp$0.LastCall;
             "mcp:confirm": mcp$0.ConfirmRequest;
             "mcp:confirm-closed": string;

@@ -838,6 +838,8 @@ export function createFakeBackend(): FakeBackend {
     gitInfo: vi.fn<Backend['gitInfo']>().mockResolvedValue(GIT_INFO),
     notices: vi.fn<Backend['notices']>().mockResolvedValue([]),
     setNotice: vi.fn<Backend['setNotice']>().mockResolvedValue(undefined),
+    takeLaunchPath: vi.fn<Backend['takeLaunchPath']>().mockResolvedValue(''),
+    onLaunchOpen: vi.fn<Backend['onLaunchOpen']>(() => () => undefined),
     onAttentionOpen: vi.fn<Backend['onAttentionOpen']>(() => () => undefined),
     ignorePattern: vi.fn<Backend['ignorePattern']>((path, scope) => Promise.resolve(`${scope}:${path}`)),
     ignoreFile: vi.fn<Backend['ignoreFile']>((_root, _path, scope) => Promise.resolve({ pattern: `${scope}`, added: true, tracked: [] })),

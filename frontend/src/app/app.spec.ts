@@ -229,4 +229,42 @@ describe('App', () => {
     expect(older.disabled).toBe(true);
     expect(older.textContent).toContain('another commit was made');
   });
+
+  it('opent de map uit de commandoregel bij het starten als tab', async () => {
+    backend.takeLaunchPath.mockResolvedValueOnce('/work/uit-de-terminal');
+    backend.status.mockResolvedValue(status([file('a.txt', { unstaged: ChangeKind.ChangeModified })]));
+
+    await render();
+
+    await vi.waitFor(() => expect(backend.openRepository).toHaveBeenCalledWith('/work/uit-de-terminal'));
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/changes'));
+  });
+
+  it('opent een map uit de commandoregel terwijl de app al draait, één keer', async () => {
+    let launched: () => void = () => undefined;
+
+    backend.onLaunchOpen.mockImplementation((handler) => {
+      launched = handler;
+
+      return () => undefined;
+    });
+    await render();
+    backend.openRepository.mockClear();
+    backend.takeLaunchPath.mockResolvedValueOnce('/work/tweede').mockResolvedValue('');
+
+    launched();
+
+    await vi.waitFor(() => expect(backend.openRepository).toHaveBeenCalledWith('/work/tweede'));
+
+    launched();
+    await vi.waitFor(() => expect(backend.takeLaunchPath).toHaveBeenCalledTimes(3));
+    expect(backend.openRepository).toHaveBeenCalledTimes(1);
+  });
+
+  it('opent niets als er geen map uit de commandoregel is', async () => {
+    await render();
+    await vi.waitFor(() => expect(backend.takeLaunchPath).toHaveBeenCalled());
+
+    expect(backend.openRepository).not.toHaveBeenCalled();
+  });
 });

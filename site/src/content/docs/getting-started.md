@@ -36,6 +36,19 @@ With no repository open you see three buttons and a list.
   folder is gone is greyed out and says "no longer exists". The **×** next to an entry, or a right-click and
   **Remove from list**, takes it off the list. A right-click also offers **Open** and **Copy path**.
 
+### Open a folder from the command line
+
+The installer puts `gcmx.cmd` next to the app. In a terminal, `gcmx .` opens the current folder as a tab, and `gcmx C:\code\app`
+opens that one. If the app is already running it opens the tab there and brings the window forward; if not, it starts the app
+and opens it. Without a path, `gcmx` just starts the app.
+
+The install folder is not on your `PATH`, so to type just `gcmx` add that folder to the `PATH` of your user (Settings, System,
+About, Advanced system settings, Environment Variables). Without that, call it with its full path, or call the app itself:
+`git-client-mx.exe .` does the same.
+
+The app only reads the folder you type yourself. If the folder is not a git working tree, you get the usual error message and
+nothing else happens. Links such as `gcmx://open?repo=…`, which could come from elsewhere, are not supported yet.
+
 ### Clone
 
 **Clone repository…** asks for:

@@ -29,6 +29,11 @@ export const AttentionOpen = "attention:open";
 export const BisectRun = "bisect:run";
 
 /**
+ * Name of the custom event "launch:open".
+ */
+export const LaunchOpen = "launch:open";
+
+/**
  * Name of the custom event "mcp:activity".
  */
 export const McpActivity = "mcp:activity";

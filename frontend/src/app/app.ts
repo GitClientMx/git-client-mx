@@ -113,6 +113,9 @@ export class App {
       }
     });
     inject(DestroyRef).onDestroy(stopAttention);
+    // Een map uit de commandoregel (`git-client-mx .`) terwijl de app al draait: als tab openen.
+    const stopLaunch = this.backend.onLaunchOpen(() => void this.openLaunched());
+    inject(DestroyRef).onDestroy(stopLaunch);
     void this.system.load();
     void this.restoreTabs();
     void this.updates.start();
@@ -125,6 +128,19 @@ export class App {
 
     if ((await this.repository.restore()) && (router.url === '/' || router.url === '')) {
       await router.navigateByUrl('/changes');
+    }
+
+    // Een map uit de commandoregel gaat voor wat er van de vorige keer terugkwam.
+    await this.openLaunched();
+  }
+
+  /** Opent de map die de gebruiker via de commandoregel gaf als tab, en gaat naar Wijzigingen; de fout staat dan in de tabbalk. */
+  private async openLaunched(): Promise<void> {
+
+    const path = await this.backend.takeLaunchPath();
+
+    if (path !== '' && (await this.repository.open(path))) {
+      await this.router.navigateByUrl('/changes');
     }
   }
 

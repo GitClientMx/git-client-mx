@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import {
   AskpassRequest as AskpassRequestEvent,
   AttentionOpen,
+  LaunchOpen,
   AssistantEvent,
   BisectRun as BisectRunEvent,
   McpActivity,
@@ -86,6 +87,7 @@ import {
   HistoryService,
   IssueLinks,
   IssueService,
+  LaunchService,
   IssueTracker,
   IdentityInfo,
   IdentityScope,
@@ -431,6 +433,26 @@ export class Backend {
   setNotice(kind: AttentionKind, enabled: boolean): Promise<void> {
 
     return call(() => NoticeService.SetNotice(kind, enabled));
+  }
+
+  /**
+   * De map die de gebruiker de app via de commandoregel gaf (`git-client-mx .`), of `''`. Elke map komt één keer: daarna
+   * is hij weg.
+   */
+  takeLaunchPath(): Promise<string> {
+
+    return call(() => LaunchService.Take());
+  }
+
+  /**
+   * Roept `handler` aan als de app, terwijl hij draait, een map via de commandoregel kreeg: haal hem dan op met
+   * `takeLaunchPath`.
+   *
+   * @returns een functie die het luisteren stopt.
+   */
+  onLaunchOpen(handler: () => void): () => void {
+
+    return Events.On(LaunchOpen, () => handler());
   }
 
   /**

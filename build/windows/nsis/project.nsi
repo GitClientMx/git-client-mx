@@ -99,6 +99,12 @@ Section
     
     !insertmacro wails.files
 
+    # gcmx.cmd: `gcmx .` opent de map in de app, in de lopende of in een nieuwe. De map van de installatie staat niet in
+    # PATH; wie het kort wil, zet hem daar zelf in. Het bestand gaat bij het verwijderen mee met $INSTDIR.
+    FileOpen $0 "$INSTDIR\gcmx.cmd" w
+    FileWrite $0 '@"%~dp0${PRODUCT_EXECUTABLE}" %*$\r$\n'
+    FileClose $0
+
     CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
     CreateShortCut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
 

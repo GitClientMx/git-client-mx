@@ -65,6 +65,7 @@ func init() {
 	application.RegisterEvent[services.TerminalPrompt](services.EventTerminalPrompt)
 	application.RegisterEvent[string](services.EventMergeQueue)
 	application.RegisterEvent[string](services.EventAttentionOpen)
+	application.RegisterEvent[string](services.EventLaunchOpen)
 	application.RegisterEvent[services.BisectRunEvent](services.EventBisectRun)
 }
 
@@ -137,6 +138,13 @@ func main() {
 	}
 
 	notifier := &eventNotifier{}
+	// De map uit de commandoregel (git-client-mx .): bij een koude start staat hij hier klaar voor de weergave; een
+	// tweede start geeft hem door via de instantie die al draait.
+	launches := services.NewLaunchQueue(notifier)
+	if !serverMode {
+		workingDir, _ := os.Getwd() //nolint:errcheck // Zonder werkmap is een relatief pad niet te lezen en blijft het weg.
+		launches.Offer(desktop.RepositoryArgument(os.Args[1:], workingDir))
+	}
 	runner := git.NewRunner()
 	workspace := services.NewWorkspace(runner)
 	broker := services.NewAskpassBroker(notifier)
@@ -339,6 +347,7 @@ func main() {
 			application.NewService(services.NewSearchService(workspace, store)),
 			application.NewService(services.NewBrowseService(workspace)),
 			application.NewService(services.NewIssueService(workspace, forges, store)),
+			application.NewService(services.NewLaunchService(launches)),
 			application.NewService(boundaries),
 			application.NewService(terminals),
 			application.NewService(queue),
@@ -367,7 +376,7 @@ func main() {
 			if attention != nil {
 				attention()
 			}
-		}),
+		}, launches.Offer),
 	})
 	notifier.app = app
 
@@ -434,7 +443,7 @@ func main() {
 }
 
 // singleInstance geeft de opties voor één instantie van de app, of nil in de servermodus.
-func singleInstance(onSecond func()) *application.SingleInstanceOptions {
+func singleInstance(onSecond func(), onLaunch func(path string)) *application.SingleInstanceOptions {
 	if serverMode {
 		return nil
 	}
@@ -442,6 +451,10 @@ func singleInstance(onSecond func()) *application.SingleInstanceOptions {
 	return &application.SingleInstanceOptions{
 		UniqueID: "git-client-mx",
 		OnSecondInstanceLaunch: func(data application.SecondInstanceData) {
+			// Een map uit de commandoregel (git-client-mx .) opent als tab in deze instantie.
+			if path := desktop.RepositoryArgument(data.Args, data.WorkingDir); path != "" {
+				onLaunch(path)
+			}
 			// Windows' eigen autostart mag een draaiend venster niet naar voren halen.
 			if !desktop.StartMinimised(data.Args) {
 				onSecond()
