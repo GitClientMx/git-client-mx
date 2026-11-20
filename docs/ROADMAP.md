@@ -31,7 +31,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 23 | Best-of-N: één taak, meerdere agents | Klaar (18 nov. 2026) |
 | 24 | Merge-dossier per agent-branch | Klaar (18 nov. 2026), met de agent-smells van 21; release-notes ook (19 nov. 2026), en de vragen van agents erin als de gebruiker het kiest (20 nov.); agents lezen het dossier van hun eigen branch via `get_merge_dossier` (20 nov.) |
 | 25 | Grenzen voor agents per repository | Klaar (18 nov. 2026), met een vinkje in het merge-dossier van 24 |
-| 26 | De forge in de app: CI-status, pull/merge requests en releases, herkend aan de remote | Klaar (fase 1 tot 3, 18 en 19 nov. 2026); tokens per host, klik op CI, bestaande request, concept/labels/reviewers, de release-pagina en de lijst van je repositories (20 nov.); Bitbucket en Azure open |
+| 26 | De forge in de app: CI-status, pull/merge requests en releases, herkend aan de remote | Klaar (fase 1 tot 3, 18 en 19 nov. 2026); tokens per host, klik op CI, bestaande request, concept/labels/reviewers, de release-pagina en de lijst van je repositories (20 nov.); Bitbucket, Azure en een release zonder tag-workflow: *Won't do* (20 nov. 2026) |
 | 27 | Clone en init vanuit de app | Klaar (19 nov. 2026), ook de lijst van je repositories bij een forge (20 nov.) |
 | 28 | Twee refs vergelijken | Klaar (19 nov. 2026); MCP-tool `compare_refs` en vanzelf verversen ook |
 | 29 | Reflog als Lost & found | Klaar (19 nov. 2026), ook de HEAD van andere worktrees (20 nov.) |
@@ -43,7 +43,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 35 | Interactieve rebase als editor | Klaar (19 nov. 2026) |
 | 36 | Bisect met knoppen | Klaar (19 nov. 2026), ook het logboek bewaren (20 nov.) en testen bij --no-checkout |
 | 37 | Ondertekende commits | Klaar (19 nov. 2026), ook ondertekende tags en GPG/X.509 instellen (20 nov.); de signing key bij de forge zetten komt met 26; na een mislukte ondertekening bij een revert opnieuw proberen of weggooien (20 nov.) |
-| 38 | macOS en Linux als volwaardige platforms | Idee (18 nov. 2026); een eigen project |
+| 38 | macOS en Linux als volwaardige platforms | *Won't do* (20 nov. 2026): de komende maanden niet; een eigen project |
 | 39 | Submodules en LFS | Klaar (19 nov. 2026), ook LFS-locks, pull en push; de commits tussen oud en nieuw in de diff; geneste submodules (20 nov.) |
 
 ## Sluit aan op waar je vastloopt
@@ -622,9 +622,9 @@ de SSH-remote. Wat ontbrak, was uitleg: de handleiding zegt nu hoe je zo'n token
 Een aanmeldscherm per forge (OAuth) is er niet en staat niet gepland: elke forge vraagt een eigen app-registratie, en een
 desktop-app kan geen client-geheim veilig meeleveren.
 
-Nog open:
+Won't do (20 nov. 2026), de komende maanden niet:
 - Een release maken op de forge zonder tag-workflow kan de app niet.
-- Bitbucket Pipelines en Azure Pipelines.
+- Bitbucket Pipelines en Azure Pipelines (CI-status en pull requests): ze blijven herkend maar niet ondersteund.
 
 ## Zonder AI: wat een git-client verder sterk maakt
 
@@ -886,8 +886,15 @@ uitvoer of voortgangsregel tot het klaar is (of de 100 commits vol zijn), en het
 commits is vooraf niet bekend, want het hangt af van waar de regels verdwijnen. Een percentage of balk
 zou verzonnen zijn, dus er is er geen.
 
-Nog open: in de ongestagede diff van Wijzigingen zijn alleen verwijderde regels niet te volgen als
-hetzelfde bestand ook gestagede wijzigingen heeft (de oude kant is dan de index en niet HEAD).
+Verwijderde regels naast gestagede wijzigingen (20 nov. 2026): in de ongestagede diff van Wijzigingen heeft een
+verwijderde regel alleen een oude kant, en die is de index. Was er niets van het bestand gestaged, dan is de index
+gelijk aan HEAD en volgt de app haar zonder meer. Is er wel iets gestaged, dan rekent de backend de regelnummers eerst
+van de index om naar HEAD (`HistoryService.IndexLinesAtHead`, `Runner.IndexLinesAtHead` met `git diff --cached
+--unified=0 HEAD`, dezelfde omrekening als bij de werkmap) en opent Blame op HEAD met die nummers. Een regel die zelf
+gestaged is, staat niet in HEAD en heeft geen geschiedenis: de foutbalk meldt dat (`not_found`) en Blame opent niet.
+Een gestagede hernoeming is niet uitgeprobeerd: de omrekening kijkt naar één pad, dus daar kan het ontbreken. `LineSource.resolve` in `line-history.ts` en `ChangesStore.indexLinesAtHead`
+in de frontend. Go-tests `TestIndexLinesAtHead` en `TestIndexLinesAtHeadService` (met de geschiedenis van de
+omgerekende regel); Vitest voor de store en de menu-actie.
 
 ### 33. Zoeken in de inhoud van wijzigingen (`-S`/`-G`)
 
@@ -1129,6 +1136,9 @@ daarvoor (`internal/update`). Wails draait op beide, en `build/darwin` en `build
 al; CI test op Linux. Te doen: Keychain en libsecret, procesgroepen, een pty, een `.dmg` (met
 ondertekenen en notariseren) en een AppImage of pakket, en updates per platform. Eerst een plan per
 onderdeel; het is een eigen project.
+
+**Won't do (20 nov. 2026):** de komende maanden niet. Wat hierboven staat, blijft als beschrijving van wat er zou moeten
+gebeuren als het ooit wel komt; de CI op Linux blijft de enige dekking buiten Windows.
 
 ### 39. Submodules en LFS
 
