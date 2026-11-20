@@ -50,6 +50,37 @@ If your git is too old to be safe, a warning appears there as well. It names two
 
 SSH remotes (such as `git@github.com:team/repo.git`) do not use these logins. They use keys in your `.ssh` folder. Under **Credentials**, **SSH keys**, the app lists them, lets you copy a public key, make a **New key…** (with or without a passphrase) and remove one. A key's passphrase is asked through the same **Git needs input** dialog and is not saved by the app. The app never overwrites an existing key.
 
+## Forge tokens: for SSH remotes and your own server
+
+The app talks to a forge's web API for CI status, pull requests, releases and your list of repositories. For an
+HTTPS remote it uses the login git already has. An SSH remote has none: git signs in with a key, and a key does
+not work on the API. There the app needs a **token** of its own. It has no "sign in with your forge" screen, so
+you make the token on the forge and paste it once per host.
+
+1. Open **Settings**, tab **Credentials**, section **Forge tokens**. A host appears once you have opened a
+   repository with a remote on it (it says *this repository*). Another host: type its name under **Add a host**.
+2. Make a token on the forge (below) and paste it in the field. Press **Save token**. The line then says *token stored*.
+3. If the app does not recognise the server (your own `git.company.org`), pick **GitHub**, **GitLab** or
+   **Forgejo or Gitea** in the list next to it. github.com, gitlab.com and codeberg.org need no choice.
+
+The token is stored encrypted for your Windows account (`forge-tokens.dat`, Windows DPAPI), is never shown again,
+and goes before whatever git has for the same host. **Remove token** deletes it. Without Windows there is no safe
+place for it, so tokens work only there.
+
+**Making a token, per forge.** Give it only what you use. The names change now and then; if the forge says
+*forbidden* afterwards, look at this list first.
+
+| Forge | Where | Rights |
+| --- | --- | --- |
+| Codeberg, Forgejo, Gitea | **Settings → Applications → Generate New Token** | `repository`: read to see CI and releases, **read and write** to create pull requests and reviewers. `issue`: read and write for **labels**. `user`: read for **Load my repositories**, write for **Add <key> to <host>** (the signing key) |
+| GitHub | **Settings → Developer settings → Personal access tokens** | Fine-grained: *Pull requests* read and write, *Checks*, *Commit statuses* and *Contents* read. Classic: `repo`. For the signing key `write:ssh_signing_key` |
+| GitLab | **Preferences → Access tokens** | `read_api` for CI and the list of repositories, `api` to create merge requests and to add a signing key |
+
+What fails without the right: a missing token stops **Create pull request…** before it pushes anything. A token
+without write rights makes the forge refuse the request (*The forge refused the login or does not allow this*), and
+then nothing but the push has happened. A token that may create requests but not labels still creates the request;
+the dialog then lists the labels or reviewers the forge refused.
+
 ## The secrets the app does store
 
 Two, and both are optional:
@@ -135,7 +166,7 @@ the dialog of [the cockpit](../agent-cockpit/#review-on-the-forge-instead-of-mer
    the dialog. It sends the token in the same way as the CI lookup. Your commits themselves travel only
    through the push.
 
-Without a stored login, nothing happens at all: not even the push. Afterwards the app opens the new page in
+Without a token (git's login for an HTTPS remote, or one under [Forge tokens](#forge-tokens-for-ssh-remotes-and-your-own-server)), nothing happens at all: not even the push. Afterwards the app opens the new page in
 your browser.
 
 ## The automatic update

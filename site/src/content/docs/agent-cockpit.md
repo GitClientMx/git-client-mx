@@ -98,9 +98,10 @@ browser. It never forces a push: if the branch on the remote is further along, y
 rejected*. If there is already an open request for that branch, the app finds it and opens that one instead
 ("Opened the existing pull request"), so pressing the button twice does no harm.
 
-This needs a login the app can use, the same one git uses over https (the Git Credential Manager has it for
-GitHub, GitLab and others). With an SSH remote the app has no token yet, and says so; push and create the
-request yourself for now. Nothing appears for a forge the app does not know. What the app sends, and to
+This needs a token the app can use: the login git already has for an https remote (the Git Credential Manager
+has it for GitHub, GitLab and others), or, for an SSH remote or your own server, a token you paste under
+**Settings → Credentials → Forge tokens**. [Logins and privacy](../logins-and-privacy/#forge-tokens-for-ssh-remotes-and-your-own-server)
+says how to make one and which rights it needs. Nothing appears for a forge the app does not know. What the app sends, and to
 whom, is listed in [Logins and privacy](../logins-and-privacy/#creating-a-pull-request-or-merge-request).
 
 The forge decides what happens next: reviews, checks and the merge itself take place there. The app does
@@ -139,11 +140,12 @@ as locked while it works in it, and the cockpit reads that as *Running*. The cla
   your main folder or the worktree you are looking at in the current tab. The remote must also be on a
   forge the app can talk to: GitHub, GitLab, Forgejo or Gitea. Bitbucket and Azure DevOps are recognised
   but can't create requests from the app.
-- **"The app has no login for this forge".** The app uses the login git has stored for an https remote.
-  Add one under **Settings**, **Credentials** (see [Logins and privacy](../logins-and-privacy/)). Nothing
-  was pushed. With an SSH remote there is no login to use.
+- **"The app has no login for this forge".** The app uses the login git has stored for an https remote, or
+  a token under **Settings → Credentials → Forge tokens**. With an SSH remote git has no login the app
+  can use, so add a token there (see [Forge tokens](../logins-and-privacy/#forge-tokens-for-ssh-remotes-and-your-own-server)).
+  Nothing was pushed.
 - **"The forge refused the login or does not allow this".** The token is expired, or it may not create
-  requests. Sign in again with a token that has that right.
+  requests. Make a new one with the rights listed under Forge tokens, and paste it again.
 - **"There is already an open request for this branch and base".** Open it on the forge instead.
 - **You removed an agent too soon.** Its branch and commits are in the reflog; see
   [Lost & found](../lost-and-found/).

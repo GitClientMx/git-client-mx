@@ -617,6 +617,11 @@ frontend: `ForgeAccount.hasToken` is alles wat die ziet. `SetForgeToken` weigert
 onthouden-lijst als wat de app zelf herkent (`settings.Forges`). Buiten Windows geen kluis, dus geen tokens.
 Go-tests voor kluis en SSH-host, de invoer en de keuze; Vitest voor het blok.
 
+Eerste echte proef (20 nov. 2026): de pull request vanuit de cockpit werkte tegen Codeberg, met een token onder *Forge tokens* voor
+de SSH-remote. Wat ontbrak, was uitleg: de handleiding zegt nu hoe je zo'n token maakt en welke rechten elke forge nodig heeft.
+Een aanmeldscherm per forge (OAuth) is er niet en staat niet gepland: elke forge vraagt een eigen app-registratie, en een
+desktop-app kan geen client-geheim veilig meeleveren.
+
 Nog open:
 - Een release maken op de forge zonder tag-workflow kan de app niet.
 - Bitbucket Pipelines en Azure Pipelines.
