@@ -12,6 +12,7 @@ import { SUMMARY_HARD_LIMIT, SUMMARY_SOFT_LIMIT, composeMessage, splitMessage } 
 import { Icon } from '../../shared/ui/icon';
 import { AskClaude } from '../assistant/ask-claude';
 import { IdentityFix } from '../credentials/identity-fix';
+import { chooseFixupTarget } from './fixup-dialog';
 import { showReview } from './review-dialog';
 
 /**
@@ -84,6 +85,11 @@ export class CommitPanel {
 
     return head?.detached === true || head === null ? 'Commit' : `Commit to ${head.branch}`;
   });
+
+  /** Een fixup kan als er iets gestaged is en er niets loopt; bij Amend hoort de wijziging in de laatste commit. */
+  protected readonly canFixup = computed(
+    () => this.changes.staged().length > 0 && !this.blocked() && !this.merging() && !this.amend() && !this.commits.committing() && !this.operations.busy(),
+  );
 
   protected readonly errorMessage = errorText(this.commits.error);
   /** Een voorstel kan als er iets gestaged is, en niet tijdens een rebase (de knop staat er alleen met een sleutel). */
@@ -172,6 +178,26 @@ export class CommitPanel {
 
     if (path !== null && this.changes.staged().some((file) => file.path === path)) {
       this.changes.select({ path, area: 'staged' });
+    }
+  }
+
+  /**
+   * Voegt de gestagede wijzigingen samen met een eerdere commit: de gebruiker kiest hem uit de laatste
+   * commits (blame suggereert er een), en de app maakt een fixup! en rebaset. Stopt dat voor een
+   * conflict, dan neemt de balk bovenaan het over.
+   */
+  protected async fixup(): Promise<void> {
+
+    const plan = await this.operations.fixupPlan();
+
+    if (plan === null) {
+      return;
+    }
+
+    const choice = await chooseFixupTarget(this.dialog, plan);
+
+    if (choice !== null) {
+      await this.operations.fixup(choice.target, plan.head, choice.allowPushed);
     }
   }
 

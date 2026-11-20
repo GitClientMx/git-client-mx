@@ -92,6 +92,27 @@ a merge, rebase, cherry-pick, revert or bisect.
 
 Hooks run as they do on the command line. If git needs your name and email, the error has a fix for it next to it.
 
+### Fix up an earlier commit
+
+You see a typo in a commit from three steps back. The tidy way is a `fixup!` commit and an autosquash
+rebase, and most people leave the typo. Stage the fix and press **Fix up…** next to *Amend last commit*.
+
+The dialog lists your last commits, newest first, up to the first merge commit. The commit that last
+changed the lines you touched (found with blame) is already chosen, with a note such as *2 lines changed
+here*. Pick another one if you know better, and press **Fix up**. The app then:
+
+1. saves a [snapshot](../lost-and-found/) of your work,
+2. commits the staged changes as `fixup! <that commit>`,
+3. rebuilds the commits after it, folding the fix into the commit you picked.
+
+The commit keeps its message, and the commits after it get new hashes. Changes that were not staged stay
+in your working tree. **Undo** brings the branch back and stages the fix again.
+
+- If a later commit changes the same lines, the rebase stops and the bar at the top asks you to resolve
+  the conflict. If you abort it, the `fixup!` commit stays on your branch, so your fix is not lost.
+- A commit that is already on a remote is rewritten too, and you must force push afterwards. The dialog
+  asks for a tick before it does that.
+
 ### Stash from the Changes view
 
 **Stash** in the toolbar sets all your local changes aside so you can switch branches with a clean tree. It

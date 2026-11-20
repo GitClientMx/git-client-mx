@@ -34,6 +34,15 @@
         <input type="checkbox" [checked]="amend()" [disabled]="!canAmend()" (change)="onAmendChange($event)" />
         Amend last commit
       </label>
+      <button
+        type="button"
+        class="button button--small"
+        [disabled]="!canFixup()"
+        title="Fold the staged changes into an earlier commit, like a typo three commits back"
+        (click)="fixup()"
+      >
+        Fix up…
+      </button>
       @if (assistant.hasKey()) {
         <span class="commit__claude">
           <button

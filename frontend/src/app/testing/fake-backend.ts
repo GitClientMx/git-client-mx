@@ -852,6 +852,8 @@ export function createFakeBackend(): FakeBackend {
     unstageLines: vi.fn<Backend['unstageLines']>().mockResolvedValue(undefined),
     discardLines: vi.fn<Backend['discardLines']>().mockResolvedValue(undefined),
     merge: vi.fn<Backend['merge']>().mockResolvedValue(undefined),
+    fixupPlan: vi.fn<Backend['fixupPlan']>().mockResolvedValue({ head: 'h'.repeat(40), candidates: [], suggested: '' }),
+    fixup: vi.fn<Backend['fixup']>().mockResolvedValue(undefined),
     predictMerge: vi.fn<Backend['predictMerge']>().mockResolvedValue({ kind: MergeOutlookKind.MergeClean, files: [] }),
     mergeWithMessage: vi.fn<Backend['mergeWithMessage']>().mockResolvedValue(undefined),
     rebase: vi.fn<Backend['rebase']>().mockResolvedValue(undefined),

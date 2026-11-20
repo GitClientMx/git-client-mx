@@ -90,6 +90,7 @@ import {
   SearchProgress,
   MergeDossier,
   MergeQueue as MergeQueueService,
+  FixupPlan,
   MergeOutlook,
   MergeQueueList,
   NoticeService,
@@ -216,6 +217,7 @@ export type {
   LogPage,
   SearchProgress,
   MergeDossier,
+  FixupPlan,
   MergeOutlook,
   MergeQueueList,
   NewAgents,
@@ -939,6 +941,18 @@ export class Backend {
   merge(root: string, ref: string, noFF: boolean): Promise<void> {
 
     return call(() => OperationService.Merge(root, ref, noFF));
+  }
+
+  /** De commits waar de gestagede wijzigingen in kunnen opgaan, met de suggestie uit blame. */
+  fixupPlan(root: string): Promise<FixupPlan> {
+
+    return call(() => OperationService.FixupPlan(root));
+  }
+
+  /** Maakt van de gestagede wijzigingen een fixup! voor `target` en voegt hem samen met die commit. */
+  fixup(root: string, target: string, head: string, allowPushed: boolean): Promise<void> {
+
+    return call(() => OperationService.Fixup(root, target, head, allowPushed));
   }
 
   /** Voorspelt wat een merge van `ref` in de huidige branch zou doen, zonder iets te veranderen. */

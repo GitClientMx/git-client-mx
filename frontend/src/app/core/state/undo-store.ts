@@ -23,6 +23,7 @@ const BLOCKED: Record<string, string> = {
 const EFFECTS: Record<string, string> = {
   [UndoKind.UndoCommit]: 'The commit is removed; its changes are staged again.',
   [UndoKind.UndoAmend]: 'The commit from before the amend comes back; the amended changes are staged again.',
+  [UndoKind.UndoFixup]: 'The branch goes back to where it was before the fixup; the fixed-up changes are staged again.',
   [UndoKind.UndoDiscard]: 'The discarded content comes back.',
   [UndoKind.UndoDeleteBranch]: 'The branch comes back on the same commit.',
   [UndoKind.UndoMerge]: 'The branch goes back to where it was before the merge; local changes are kept.',

@@ -60,6 +60,28 @@ export function FailedPick(root: string): $CancellablePromise<$models.FailedPick
 }
 
 /**
+ * Fixup maakt van de gestagede wijzigingen een `fixup!`-commit voor target en voegt hem met een
+ * autosquash-rebase samen met die commit. head is Head uit FixupPlan. Zijn er gepushte commits
+ * tussen target en HEAD, dan herschrijft dit ze, en dat mag alleen met allowPushed.
+ * 
+ * Wat niet gestaged was, blijft staan. Stopt git voor conflicten, dan is de fout conflict en loopt
+ * de rebase nog; is hij af, dan kan het geheel terug met Undo: de wijzigingen staan dan weer gestaged.
+ */
+export function Fixup(root: string, target: string, head: string, allowPushed: boolean): $CancellablePromise<void> {
+    return $Call.ByID(3003280218, root, target, head, allowPushed);
+}
+
+/**
+ * FixupPlan geeft de commits waar de gestagede wijzigingen in kunnen opgaan, met bovenaan de
+ * suggestie. Er moet iets gestaged zijn.
+ */
+export function FixupPlan(root: string): $CancellablePromise<$models.FixupPlan> {
+    return $Call.ByID(942591073, root).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
  * InteractiveRebase herschrijft de commits van request.From tot HEAD volgens request.Steps, met
  * `git rebase -i`. Stopt git voor conflicten, dan is de fout conflict en loopt de rebase nog;
  * stopt hij bij een edit, dan is er geen fout en loopt hij ook nog. Is hij af, dan kan het
@@ -75,7 +97,7 @@ export function InteractiveRebase(root: string, request: $models.RebaseRequest):
  */
 export function InteractiveRebasePlan(root: string, $from: string): $CancellablePromise<$models.RebasePlan> {
     return $Call.ByID(2413740511, root, $from).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -105,7 +127,7 @@ export function MergeWithMessage(root: string, ref: string, message: string): $C
  */
 export function PredictMerge(root: string, ref: string): $CancellablePromise<$models.MergeOutlook> {
     return $Call.ByID(4193422923, root, ref).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
 }
 
@@ -143,5 +165,6 @@ export function Skip(root: string): $CancellablePromise<void> {
 
 // Private type creation functions
 const $$createType0 = $models.FailedPick.createFrom;
-const $$createType1 = $models.RebasePlan.createFrom;
-const $$createType2 = $models.MergeOutlook.createFrom;
+const $$createType1 = $models.FixupPlan.createFrom;
+const $$createType2 = $models.RebasePlan.createFrom;
+const $$createType3 = $models.MergeOutlook.createFrom;

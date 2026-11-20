@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, FailedPick, MergeOutlook, OperationKind, OperationState, RebasePlan, RebaseRequest } from '../wails/backend';
+import { Backend, FailedPick, FixupPlan, MergeOutlook, OperationKind, OperationState, RebasePlan, RebaseRequest } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
 import { StashStore } from './stash-store';
@@ -79,6 +79,35 @@ export class OperationStore {
     } catch {
       return null;
     }
+  }
+
+  /**
+   * Haalt de commits op waar de gestagede wijzigingen in kunnen opgaan. `null` als dat niet lukte;
+   * de reden staat dan in `error`.
+   */
+  async fixupPlan(): Promise<FixupPlan | null> {
+
+    const root = this.root();
+
+    if (root === null || this.busyState()) {
+      return null;
+    }
+
+    this.errorState.set(null);
+
+    try {
+      return await this.backend.fixupPlan(root);
+    } catch (error) {
+      this.errorState.set(toAppError(error));
+
+      return null;
+    }
+  }
+
+  /** Voegt de gestagede wijzigingen samen met `target`, via een fixup!-commit en een autosquash. */
+  fixup(target: string, head: string, allowPushed: boolean): Promise<OperationOutcome> {
+
+    return this.act((root) => this.backend.fixup(root, target, head, allowPushed), 'the fixup');
   }
 
   /** Merget een branch, remote branch of tag in de huidige branch. */

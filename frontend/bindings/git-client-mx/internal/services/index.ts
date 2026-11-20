@@ -117,6 +117,8 @@ export {
     FileEditor,
     FileEditors,
     FileStatus,
+    FixupCandidate,
+    FixupPlan,
     ForgeAccount,
     ForgeRepository,
     GPGKey,
