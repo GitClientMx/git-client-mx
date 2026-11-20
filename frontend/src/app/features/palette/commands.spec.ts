@@ -128,7 +128,7 @@ describe('Commands', () => {
     form.requestSubmit();
 
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/changes'));
-    expect(backend.cloneRepository).toHaveBeenCalledWith('https://example.invalid/owner/repo.git', 'C:\\code', 'repo', true);
+    expect(backend.cloneRepository).toHaveBeenCalledWith('https://example.invalid/owner/repo.git', 'C:\\code', 'repo', { submodules: true, blobless: false, depth: 0 });
     expect(backend.openRepository).toHaveBeenLastCalledWith('C:\\code\\repo');
   });
 

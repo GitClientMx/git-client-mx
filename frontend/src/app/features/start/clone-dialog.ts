@@ -12,6 +12,9 @@ import { cloneUrlError, defaultLocation, folderNameError, joinPath, rememberLoca
 /** Zoveel repositories toont de lijst; de rest vind je met het filter. */
 const MAX_SHOWN = 50;
 
+/** De grootste diepte van een shallow clone; zoals `MaxCloneDepth` in Go. */
+const MAX_CLONE_DEPTH = 100_000;
+
 /** Wat de dialoog nodig heeft: de map die vooraf ingevuld staat. */
 export interface CloneContext {
   location: string;
@@ -138,6 +141,47 @@ export interface CloneContext {
         Include submodules
       </label>
 
+      <fieldset class="clone__size">
+        <legend class="dialog__hint">For large repositories</legend>
+        <label class="dialog__option">
+          <input type="checkbox" [checked]="blobless()" [disabled]="running()" (change)="blobless.set($any($event.target).checked)" />
+          Download file contents only when needed (partial clone)
+        </label>
+        @if (blobless()) {
+          <p class="dialog__hint">
+            Git gets the whole history now, but the contents of files only when you need them: when you check out, open a diff or run a blame.
+            The clone is faster and smaller, but those actions need a connection to the server later.
+          </p>
+        }
+        <label class="dialog__option">
+          <input type="checkbox" [checked]="shallow()" [disabled]="running()" (change)="shallow.set($any($event.target).checked)" />
+          Only the most recent history (shallow clone)
+        </label>
+        @if (shallow()) {
+          <label class="field clone__depth">
+            Number of commits
+            <input
+              class="field__input"
+              type="number"
+              min="1"
+              [max]="maxDepth"
+              [value]="depth()"
+              [disabled]="running()"
+              [attr.aria-invalid]="depthError() !== null"
+              (input)="depth.set(+value($event))"
+            />
+          </label>
+          @if (depthError(); as error) {
+            <p class="dialog__hint dialog__error">{{ error }}</p>
+          } @else {
+            <p class="dialog__hint">
+              Only the last {{ depth() }} commits of one branch come along. Older History, Blame and comparing with old commits are limited, and you
+              can fetch more later.
+            </p>
+          }
+        }
+      </fieldset>
+
       @if (target(); as path) {
         <p class="dialog__hint">Clones into <span class="mono selectable">{{ path }}</span>. If the host asks you to sign in, git asks you here.</p>
       }
@@ -183,6 +227,19 @@ export interface CloneContext {
   `,
   styles: `
     .clone {
+      &__size {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-1);
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+
+      &__depth {
+        max-width: 12rem;
+      }
+
       &__picker {
         display: flex;
         flex-direction: column;
@@ -310,6 +367,21 @@ export class CloneDialog {
   protected readonly name = computed(() => this.customName() ?? repositoryNameFromUrl(this.url()));
   /** Ook de submodules ophalen (--recurse-submodules); zonder blijven hun mappen leeg tot Initialize. */
   protected readonly submodules = signal(true);
+  /** De inhoud van bestanden pas ophalen als git hem nodig heeft (--filter=blob:none). */
+  protected readonly blobless = signal(false);
+  /** Alleen de laatste commits ophalen (--depth). */
+  protected readonly shallow = signal(false);
+  protected readonly depth = signal(50);
+  protected readonly maxDepth = MAX_CLONE_DEPTH;
+  protected readonly depthError = computed(() => {
+    if (!this.shallow()) {
+      return null;
+    }
+
+    const depth = this.depth();
+
+    return Number.isInteger(depth) && depth >= 1 && depth <= MAX_CLONE_DEPTH ? null : `Give a whole number from 1 to ${MAX_CLONE_DEPTH}.`;
+  });
 
   protected readonly running = signal(false);
   protected readonly progress = signal<SyncProgress | null>(null);
@@ -344,7 +416,9 @@ export class CloneDialog {
 
     return parent === '' || this.name() === '' || this.nameError() !== null ? null : joinPath(parent, this.name());
   });
-  protected readonly canSubmit = computed(() => this.url().trim() !== '' && this.urlError() === null && this.target() !== null && !this.running());
+  protected readonly canSubmit = computed(
+    () => this.url().trim() !== '' && this.urlError() === null && this.target() !== null && this.depthError() === null && !this.running(),
+  );
   protected readonly percent = computed(() => {
     const percent = this.progress()?.percent ?? -1;
 
@@ -467,7 +541,11 @@ export class CloneDialog {
   private async clone(): Promise<void> {
 
     const parent = this.parent().trim();
-    const running = this.backend.cloneRepository(this.url().trim(), parent, this.name(), this.submodules());
+    const running = this.backend.cloneRepository(this.url().trim(), parent, this.name(), {
+      submodules: this.submodules(),
+      blobless: this.blobless(),
+      depth: this.shallow() ? this.depth() : 0,
+    });
 
     this.current = running;
     this.running.set(true);

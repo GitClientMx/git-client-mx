@@ -47,13 +47,22 @@ With no repository open you see three buttons and a list.
 - **Location**: the folder the repository goes in. **Choose…** opens a folder picker.
 - **Folder name**: filled in from the address, the way git does it. You can change it.
 - **Include submodules**: also fetch the [submodules](../submodules-and-lfs/).
+- **For large repositories**, two choices that make a big clone faster and smaller. Both are off by default, and you can
+  combine them:
+  - **Download file contents only when needed (partial clone)** runs `git clone --filter=blob:none`. Git gets the whole
+    history at once, but the contents of files only when you need them: when you check out a branch, open a diff or run a
+    blame. What you give up is that those actions later need a connection to the server, and they can take a moment while git
+    fetches. A server that does not support this simply sends everything.
+  - **Only the most recent history (shallow clone)** runs `git clone --depth N`, with the number of commits you choose (50 to
+    start with, 100 000 at most). Only that many commits of one branch come along. Older History, Blame and comparisons with
+    old commits are limited, and git can fetch more history later (`git fetch --deepen` or `--unshallow`).
 
 The dialog shows where it will clone to. While it runs, you see git's progress and a **Cancel
 clone** button; if you cancel, the app removes what it had cloned so far. If the host asks for a
 login, git asks you in the same dialog. If a saved login is wrong, **Sign in again** forgets it and
 tries again. More in [Logins and privacy](../logins-and-privacy/).
 
-The app runs `git clone --progress` (with `--recurse-submodules` when you tick the box). When it is
+The app runs `git clone --progress` (with `--recurse-submodules`, `--filter=blob:none` and `--depth` when you choose those). When it is
 done, the repository opens on **Changes**.
 
 ### New repository

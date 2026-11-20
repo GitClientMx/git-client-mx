@@ -1382,6 +1382,51 @@ export class CleanupResult {
 }
 
 /**
+ * CloneOptions zijn de keuzes bij het klonen van een grote repository.
+ */
+export class CloneOptions {
+    /**
+     * Submodules haalt ook de submodules op.
+     */
+    "submodules": boolean;
+
+    /**
+     * Blobless haalt de inhoud van bestanden pas op als git ze nodig heeft (een partial clone,
+     * --filter=blob:none): sneller en kleiner, maar later heeft git de server nodig voor een uitcheck, een diff
+     * of een blame.
+     */
+    "blobless": boolean;
+
+    /**
+     * Depth haalt alleen de laatste Depth commits op, van één branch (een shallow clone); 0 is alles.
+     */
+    "depth": number;
+
+    /** Creates a new CloneOptions instance. */
+    constructor($$source: Partial<CloneOptions> = {}) {
+        if (!("submodules" in $$source)) {
+            this["submodules"] = false;
+        }
+        if (!("blobless" in $$source)) {
+            this["blobless"] = false;
+        }
+        if (!("depth" in $$source)) {
+            this["depth"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new CloneOptions instance from a string or object.
+     */
+    static createFrom($$source: any = {}): CloneOptions {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new CloneOptions($$parsedSource as Partial<CloneOptions>);
+    }
+}
+
+/**
  * CommitDetails is één commit met volledig bericht en gewijzigde bestanden.
  */
 export class CommitDetails {

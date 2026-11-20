@@ -105,6 +105,7 @@ export {
     CleanupFailure,
     CleanupPlan,
     CleanupResult,
+    CloneOptions,
     CommitDetails,
     CommitFile,
     CompareMode,

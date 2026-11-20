@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -20,9 +21,39 @@ import (
 // Mislukt git, dan ruimt het zelf meestal op; wordt het afgebroken (ctx), dan niet. Wat er dan
 // blijft staan, is aan de aanroeper.
 func (r *Runner) Clone(ctx context.Context, url, dest string, submodules bool, onProgress func(Progress)) error {
+	return r.CloneWith(ctx, url, dest, CloneOptions{Submodules: submodules}, onProgress)
+}
+
+// CloneOptions zijn de keuzes bij het klonen van een grote repository.
+type CloneOptions struct {
+	// Submodules haalt ook de submodules op (--recurse-submodules).
+	Submodules bool
+	// Blobless haalt de inhoud van bestanden pas op als git ze nodig heeft (--filter=blob:none, een partial
+	// clone): de geschiedenis komt meteen, de bestanden bij het uitchecken, een diff of een blame. Een server
+	// die filteren niet kent, geeft een gewone, volledige clone; git meldt dat dan alleen.
+	Blobless bool
+	// Depth haalt alleen de laatste Depth commits op (--depth, een shallow clone), van één branch; 0 is alles.
+	Depth int
+}
+
+// MaxCloneDepth is het grootste aantal commits dat Depth mag zijn: meer is geen ondiepe clone meer.
+const MaxCloneDepth = 100_000
+
+// CloneWith is Clone met de keuzes uit opts. Met Depth en Submodules krijgen ook de submodules die diepte
+// (--shallow-submodules).
+func (r *Runner) CloneWith(ctx context.Context, url, dest string, opts CloneOptions, onProgress func(Progress)) error {
 	args := []string{"clone", "--progress"}
-	if submodules {
+	if opts.Submodules {
 		args = append(slices.Clone(noExtProtocol), "clone", "--progress", "--recurse-submodules")
+	}
+	if opts.Blobless {
+		args = append(args, "--filter=blob:none")
+	}
+	if opts.Depth > 0 {
+		args = append(args, "--depth="+strconv.Itoa(opts.Depth))
+		if opts.Submodules {
+			args = append(args, "--shallow-submodules")
+		}
 	}
 	_, err := r.RunProgress(ctx, filepath.Dir(dest), onProgress, append(args, "--", url, dest)...)
 

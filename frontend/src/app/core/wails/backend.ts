@@ -47,6 +47,7 @@ import {
   BranchList,
   CleanupPlan,
   CleanupResult,
+  CloneOptions,
   BranchService,
   ChangesService,
   CloneService,
@@ -190,6 +191,7 @@ export type {
   CleanupBranch,
   CleanupPlan,
   CleanupResult,
+  CloneOptions,
   CommitDetails,
   CommitFile,
   CompareSide,
@@ -502,13 +504,14 @@ export class Backend {
   }
 
   /**
-   * Kloont `url` naar de nieuwe map `name` in `parent`; geeft het pad van die map. Met `submodules`
-   * ook de submodules (--recurse-submodules). De voortgang komt via `onSyncProgress`, met operatie
+   * Kloont `url` naar de nieuwe map `name` in `parent`; geeft het pad van die map. Met `options.submodules`
+   * ook de submodules (--recurse-submodules), met `blobless` een partial clone (--filter=blob:none) en met
+   * `depth` een shallow clone (--depth). De voortgang komt via `onSyncProgress`, met operatie
    * clone. Afbreken ruimt op wat de app maakte.
    */
-  cloneRepository(url: string, parent: string, name: string, submodules: boolean): Operation<string> {
+  cloneRepository(url: string, parent: string, name: string, options: CloneOptions): Operation<string> {
 
-    return operation(() => CloneService.Clone(url, parent, name, submodules));
+    return operation(() => CloneService.CloneWith(url, parent, name, options));
   }
 
   /**

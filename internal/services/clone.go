@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -58,6 +59,28 @@ func NewCloneService(runner *git.Runner, notifier Notifier) *CloneService {
 // wordt hij afgebroken, dan haalt de app weg wat hij maakte: de map, of (als die er leeg al was)
 // wat erin kwam.
 func (s *CloneService) Clone(ctx context.Context, url, parent, name string, submodules bool) (string, error) {
+	return s.CloneWith(ctx, url, parent, name, CloneOptions{Submodules: submodules})
+}
+
+// CloneOptions zijn de keuzes bij het klonen van een grote repository.
+type CloneOptions struct {
+	// Submodules haalt ook de submodules op.
+	Submodules bool `json:"submodules"`
+	// Blobless haalt de inhoud van bestanden pas op als git ze nodig heeft (een partial clone,
+	// --filter=blob:none): sneller en kleiner, maar later heeft git de server nodig voor een uitcheck, een diff
+	// of een blame.
+	Blobless bool `json:"blobless"`
+	// Depth haalt alleen de laatste Depth commits op, van één branch (een shallow clone); 0 is alles.
+	Depth int `json:"depth"`
+}
+
+// CloneWith is Clone met de keuzes uit options: een partial clone, een shallow clone, of allebei. Een diepte
+// buiten 0 tot en met git.MaxCloneDepth is een ongeldig argument.
+func (s *CloneService) CloneWith(ctx context.Context, url, parent, name string, options CloneOptions) (string, error) {
+	if options.Depth < 0 || options.Depth > git.MaxCloneDepth {
+		return "", invalidArgument("give a depth from 1 to " + strconv.Itoa(git.MaxCloneDepth) + ", or 0 for the whole history")
+	}
+
 	url = strings.TrimSpace(url)
 	if err := validCloneURL(url); err != nil {
 		return "", err
@@ -78,7 +101,8 @@ func (s *CloneService) Clone(ctx context.Context, url, parent, name string, subm
 		return "", err
 	}
 
-	if err := s.git.Clone(ctx, url, dest, submodules, s.progress(dest)); err != nil {
+	opts := git.CloneOptions{Submodules: options.Submodules, Blobless: options.Blobless, Depth: options.Depth}
+	if err := s.git.CloneWith(ctx, url, dest, opts, s.progress(dest)); err != nil {
 		return "", withCleanup(toError(err), dest, func() error { return removeAttempt(dest, created) })
 	}
 

@@ -13,6 +13,10 @@
 // @ts-ignore: Unused imports
 import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Create } from "@wailsio/runtime";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
 /**
  * Clone kloont url naar de nieuwe map name in parent en geeft het pad van die map. url mag elk
  * adres zijn dat git kent: HTTPS, ssh://, git@host:pad of een lokaal pad. De voortgang komt als
@@ -26,6 +30,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
  */
 export function Clone(url: string, parent: string, name: string, submodules: boolean): $CancellablePromise<string> {
     return $Call.ByID(1516185561, url, parent, name, submodules);
+}
+
+/**
+ * CloneWith is Clone met de keuzes uit options: een partial clone, een shallow clone, of allebei. Een diepte
+ * buiten 0 tot en met git.MaxCloneDepth is een ongeldig argument.
+ */
+export function CloneWith(url: string, parent: string, name: string, options: $models.CloneOptions): $CancellablePromise<string> {
+    return $Call.ByID(3577526189, url, parent, name, options);
 }
 
 /**

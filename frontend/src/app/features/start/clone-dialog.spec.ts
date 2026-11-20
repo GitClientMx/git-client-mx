@@ -98,7 +98,7 @@ describe('CloneDialog', () => {
 
     await submit();
 
-    expect(backend.cloneRepository).toHaveBeenCalledWith('git@codeberg.org:owner/repo.git', 'C:\\code', 'repo', true);
+    expect(backend.cloneRepository).toHaveBeenCalledWith('git@codeberg.org:owner/repo.git', 'C:\\code', 'repo', { submodules: true, blobless: false, depth: 0 });
     await expect(opened).resolves.toBe(true);
     expect(backend.openRepository).toHaveBeenCalledWith('C:\\code\\repo');
     expect(TestBed.inject(RepositoryStore).repository()?.root).toBe('C:\\code\\repo');
@@ -188,7 +188,7 @@ describe('CloneDialog', () => {
 
     await submit();
 
-    expect(backend.cloneRepository).toHaveBeenCalledWith('https://example.invalid/owner/ander.git', 'D:\\klonen', 'eigen-naam', true);
+    expect(backend.cloneRepository).toHaveBeenCalledWith('https://example.invalid/owner/ander.git', 'D:\\klonen', 'eigen-naam', { submodules: true, blobless: false, depth: 0 });
   });
 
   it('haalt de submodules mee, tenzij de gebruiker dat uitzet', async () => {
@@ -206,7 +206,55 @@ describe('CloneDialog', () => {
     submodules.click();
     await submit();
 
-    expect(backend.cloneRepository).toHaveBeenCalledWith('https://example.invalid/owner/repo.git', 'C:\\code', 'repo', false);
+    expect(backend.cloneRepository).toHaveBeenCalledWith('https://example.invalid/owner/repo.git', 'C:\\code', 'repo', { submodules: false, blobless: false, depth: 0 });
+  });
+
+  it('biedt een partial en een shallow clone aan, met uitleg wat je daarvoor opgeeft', async () => {
+    rememberLocation('C:\\code');
+
+    await open();
+    await type(0, 'https://example.invalid/owner/repo.git');
+
+    // Standaard alles: de keuzes voor grote repositories staan uit, en hun uitleg is er nog niet.
+    expect(inputs().slice(4).map((input) => input.checked)).toEqual([false, false]);
+    expect(text()).toContain('For large repositories');
+    expect(text()).not.toContain('contents of files only when you need them');
+
+    inputs()[4].click();
+    await settle();
+    expect(text()).toContain('contents of files only when you need them');
+
+    inputs()[5].click();
+    await settle();
+    expect(text()).toContain('Only the last 50 commits of one branch come along');
+
+    await type(6, '10');
+    await submit();
+
+    expect(backend.cloneRepository).toHaveBeenCalledWith('https://example.invalid/owner/repo.git', 'C:\\code', 'repo', { submodules: true, blobless: true, depth: 10 });
+  });
+
+  it('kloont niet met een diepte die niet kan, en stuurt geen diepte mee als shallow uit staat', async () => {
+    rememberLocation('C:\\code');
+
+    await open();
+    await type(0, 'https://example.invalid/owner/repo.git');
+
+    inputs()[5].click();
+    await settle();
+    await type(6, '0');
+    expect(text()).toContain('Give a whole number from 1 to 100000.');
+    expect(button('Clone')?.disabled).toBe(true);
+
+    await type(6, '25');
+    expect(button('Clone')?.disabled).toBe(false);
+
+    // Weer uit: de diepte telt niet meer, ook al staat er een getal.
+    inputs()[5].click();
+    await settle();
+    await submit();
+
+    expect(backend.cloneRepository).toHaveBeenCalledWith('https://example.invalid/owner/repo.git', 'C:\\code', 'repo', { submodules: true, blobless: false, depth: 0 });
   });
 
   it('kloont niet zonder map, of met een ongeldige naam of adres', async () => {
