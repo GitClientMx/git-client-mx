@@ -47,6 +47,13 @@ signed with the SSH key id_ed25519, from …". **Turn off…** shows a plan the 
 Hosts show your commits as verified only after you add the **public** key to your account there as a
 signing key. The app says so below the form.
 
+If the remote is on GitHub, GitLab, Forgejo or Gitea and you have added a token for that host under
+**Settings → Credentials → Forge tokens**, the form also has **Add id_ed25519 to <host>**. One click sends the
+**public** key to your account there as a signing key, titled "Git Client MX (id_ed25519)", and the app shows the
+page where you can see it. The private key never leaves your computer. If the host already has the key, the app says
+so and changes nothing. The token needs permission to manage your keys (on GitHub the `write:ssh_signing_key` scope or
+a fine-grained token with *SSH signing keys* write access).
+
 ### What you see afterwards
 
 In **History**, a commit with a signature has a small shield before its subject. Hover for the

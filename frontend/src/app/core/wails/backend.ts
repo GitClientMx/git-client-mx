@@ -99,6 +99,8 @@ import {
   SSHKeys,
   Signature,
   SigningInfo,
+  SigningKeyResult,
+  SigningKeySupport,
   SigningPlan,
   SigningRequest,
   SigningService,
@@ -222,6 +224,8 @@ export type {
   Signature,
   SigningConfig,
   SigningInfo,
+  SigningKeyResult,
+  SigningKeySupport,
   SigningPlan,
   SigningRequest,
   Snapshot,
@@ -1121,6 +1125,18 @@ export class Backend {
   gpgKeys(format: string): Promise<GPGKey[]> {
 
     return call(() => SigningService.GPGKeys(format));
+  }
+
+  /** Of de forge achter de remote een signing key kan aannemen, en of de app er een token voor heeft. */
+  signingKeySupport(root: string): Promise<SigningKeySupport> {
+
+    return call(() => ForgeService.SigningKeySupport(root));
+  }
+
+  /** Zet de publieke SSH-sleutel (naam in ~/.ssh) als signing key bij de forge achter de remote. */
+  addSigningKey(root: string, keyName: string): Promise<SigningKeyResult> {
+
+    return call(() => ForgeService.AddSigningKey(root, keyName));
   }
 
   /** De forge-hosts voor Instellingen: die van de geopende repository, onthouden en met een token. */

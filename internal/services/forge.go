@@ -51,6 +51,8 @@ type ForgeOptions struct {
 	HTTP *http.Client
 	// UserAgent gaat mee met elke vraag aan een forge.
 	UserAgent string
+	// SSHDir geeft de map met SSH-sleutels; nil voor zonder. Voor AddSigningKey.
+	SSHDir func() (string, error)
 	// Vault bewaart de tokens die de gebruiker per host zet; nil voor zonder. Zo'n token gaat voor op
 	// wat git al heeft, en werkt ook voor een SSH-remote.
 	Vault TokenVault
@@ -64,6 +66,7 @@ type ForgeService struct {
 	detector  *forge.Detector
 	memory    forge.Memory
 	vault     TokenVault
+	sshDir    func() (string, error)
 	token     TokenFunc
 	http      *http.Client
 	userAgent string
@@ -118,6 +121,7 @@ func NewForgeService(workspace *Workspace, options ForgeOptions) *ForgeService {
 		detector:  &forge.Detector{HTTP: client, Memory: options.Memory, UserAgent: options.UserAgent},
 		memory:    options.Memory,
 		vault:     options.Vault,
+		sshDir:    options.SSHDir,
 		token:     options.Token,
 		http:      client,
 		userAgent: options.UserAgent,

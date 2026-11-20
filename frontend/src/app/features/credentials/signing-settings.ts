@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, WritableSignal, computed, effect, i
 import { RepositoryStore } from '../../core/state/repository-store';
 import { SignatureStore } from '../../core/state/signature-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
-import { Backend, GPGKey, SigningAction, SigningInfo, SigningMethod, SigningPlan, SigningRequest, SigningScope, SSHKey } from '../../core/wails/backend';
+import { Backend, GPGKey, SigningAction, SigningInfo, SigningKeySupport, SigningMethod, SigningPlan, SigningRequest, SigningScope, SSHKey } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { inputValue } from '../../shared/format';
 import { scopeText } from './credential-text';
@@ -176,7 +176,21 @@ const TITLES: Record<SigningAction, string> = {
         </section>
       }
 
-      <p class="hint">Hosts such as GitHub, GitLab and Codeberg show your commits as verified once you add the public key there as a signing key.</p>
+      @if (uploadable(); as support) {
+        <p class="hint">
+          {{ support.host }} shows your commits as verified once the public key of {{ current.keyName }} is added there as a signing key.
+          @if (support.hasToken) {
+            <button type="button" class="link" [disabled]="busy()" (click)="addKeyToForge(support)">Add {{ current.keyName }} to {{ support.host }}</button>
+          } @else {
+            To do that from here, add a token for {{ support.host }} under Forge tokens.
+          }
+        </p>
+        @if (keyNotice(); as notice) {
+          <p class="hint" role="status">{{ notice }}</p>
+        }
+      } @else {
+        <p class="hint">Hosts such as GitHub, GitLab and Codeberg show your commits as verified once you add the public key there as a signing key.</p>
+      }
 
       <p aria-live="polite">
         @if (errorMessage(); as message) {
@@ -210,6 +224,9 @@ export class SigningSettings {
   protected readonly scope = signal<SigningScope>(SigningScope.SigningGlobal);
   protected readonly key = signal('');
   protected readonly replaceGpg = signal(false);
+  /** Of de forge achter de remote een signing key aanneemt; `null` zonder repository of zonder antwoord. */
+  protected readonly keySupport = signal<SigningKeySupport | null>(null);
+  protected readonly keyNotice = signal('');
   protected readonly gpgFormat = signal<'openpgp' | 'x509'>('openpgp');
   /** De sleutels die gpg of gpgsm meldde; `null` zolang de gebruiker er niet naar vroeg. */
   protected readonly gpgKeys = signal<GPGKey[] | null>(null);
@@ -279,6 +296,13 @@ export class SigningSettings {
     return config.format !== 'ssh' && (config.key !== '' || config.sign);
   });
 
+  /** De forge waar de sleutel waarmee je nu ondertekent als signing key bij kan: SSH-ondertekenen en een forge die dat kent. */
+  protected readonly uploadable = computed(() => {
+    const support = this.keySupport();
+
+    return support?.supported === true && this.info()?.method === SigningMethod.SigningSSH && (this.info()?.keyName ?? '') !== '' ? support : null;
+  });
+
   /** Een allowed-signers-bestand aanbieden: alleen als git er geen ander gebruikt. */
   protected readonly offerAllowedSigners = computed(() => {
     const info = this.info();
@@ -301,6 +325,29 @@ export class SigningSettings {
 
       untracked(() => void this.load(root));
     });
+  }
+
+  /** Zet de publieke sleutel als signing key bij de forge; alleen na een klik. */
+  protected async addKeyToForge(support: SigningKeySupport): Promise<void> {
+
+    const root = this.repositories.repository()?.root ?? '';
+    const name = this.info()?.keyName ?? '';
+
+    this.busy.set(true);
+    this.error.set(null);
+    this.saved.set(false);
+    this.keyNotice.set('');
+
+    try {
+      const result = await this.backend.addSigningKey(root, name);
+      const where = result.page === '' ? support.host : `${support.host} (${result.page})`;
+
+      this.keyNotice.set(result.existing ? `${support.host} already has this key.` : `Added ${name} to ${where} as a signing key.`);
+    } catch (error) {
+      this.error.set(toAppError(error));
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   protected typeLabel(key: SSHKey): string {
@@ -435,6 +482,8 @@ export class SigningSettings {
     this.error.set(null);
     this.saved.set(false);
     this.pending.set(null);
+    this.keyNotice.set('');
+    this.keySupport.set(null);
     // Zonder repository kan alleen globaal; met een repository eerst alleen daar.
     this.scope.set(root === '' ? SigningScope.SigningGlobal : SigningScope.SigningLocal);
 
@@ -444,6 +493,11 @@ export class SigningSettings {
       this.info.set(info);
       this.keys.set(keys.keys);
       this.key.set(defaultKey(info, keys.keys));
+
+      if (root !== '') {
+        // Of de forge de sleutel kan aannemen; geen antwoord is geen fout, dan staat de uitleg er gewoon.
+        this.keySupport.set(await this.backend.signingKeySupport(root).catch(() => null));
+      }
     } catch (error) {
       this.error.set(toAppError(error));
     }

@@ -41,6 +41,17 @@ export function CommitURL(root: string, hash: string): $CancellablePromise<strin
 }
 
 /**
+ * AddSigningKey zet de publieke sleutel keyName (de naam van een sleutel in ~/.ssh, zoals
+ * "id_ed25519") als signing key bij de forge achter de remote van root. Zonder token is de fout
+ * CodeForgeNoToken. Kent de forge de sleutel al, dan is dat geen fout: Existing is waar.
+ */
+export function AddSigningKey(root: string, keyName: string): $CancellablePromise<$models.SigningKeyResult> {
+    return $Call.ByID(1145755987, root, keyName).then(($result: any) => {
+        return $$createType5($result);
+    });
+}
+
+/**
  * ChooseForge zet de forge van host: "github", "gitlab" of "forgejo" (ook Gitea), of leeg om de app
  * hem weer zelf te laten herkennen. Voor een host die de app zelf kent (github.com) kan het niet.
  */
@@ -87,9 +98,21 @@ export function SetForgeToken(host: string, token: string): $CancellablePromise<
     return $Call.ByID(3488428910, host, token);
 }
 
+/**
+ * SigningKeySupport zegt of de forge achter de remote van root een signing key kan aannemen. Een
+ * remote zonder forge die de app kent, geeft Supported onwaar, geen fout.
+ */
+export function SigningKeySupport(root: string): $CancellablePromise<$models.SigningKeySupport> {
+    return $Call.ByID(3816798467, root).then(($result: any) => {
+        return $$createType6($result);
+    });
+}
+
 // Private type creation functions
 const $$createType0 = $Create.Map($Create.Any, $Create.Any);
 const $$createType1 = $models.PullRequestResult.createFrom;
 const $$createType2 = $models.PullRequestSupport.createFrom;
 const $$createType3 = $models.ForgeAccount.createFrom;
 const $$createType4 = $Create.Array($$createType3);
+const $$createType5 = $models.SigningKeyResult.createFrom;
+const $$createType6 = $models.SigningKeySupport.createFrom;

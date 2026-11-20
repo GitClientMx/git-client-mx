@@ -6,11 +6,13 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
 	"strings"
 	"sync"
 	"testing"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/sshkeys"
 )
 
 // requestForge is een Forgejo over https die pull requests aanneemt. De remote van de repository
@@ -21,6 +23,10 @@ type requestForge struct {
 	posted []map[string]string
 	status int
 	reply  string
+	// keys zijn de sleutels die de forge kreeg; keyStatus en keyReply wat hij antwoordt.
+	keys      []map[string]any
+	keyStatus int
+	keyReply  string
 	// open is wat de forge antwoordt op de lijst met open requests.
 	open string
 }
@@ -28,12 +34,25 @@ type requestForge struct {
 func newRequestForge(t *testing.T) *requestForge {
 	t.Helper()
 
-	f := &requestForge{status: http.StatusCreated, open: `[]`, reply: `{"html_url":"https://forge.example/team/app/pulls/5","number":5}`}
+	f := &requestForge{status: http.StatusCreated, keyStatus: http.StatusCreated, keyReply: `{"id":1}`, open: `[]`, reply: `{"html_url":"https://forge.example/team/app/pulls/5","number":5}`}
 	f.server = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case r.URL.Path == "/api/v1/version":
 			_, _ = w.Write([]byte(`{"version":"11.0.1+gitea-1.22.0"}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/user/keys":
+			data, _ := io.ReadAll(r.Body) //nolint:errcheck // Een test.
+			var body map[string]any
+			_ = json.Unmarshal(data, &body)
+			body["auth"] = r.Header.Get("Authorization")
+
+			f.mu.Lock()
+			f.keys = append(f.keys, body)
+			status, reply := f.keyStatus, f.keyReply
+			f.mu.Unlock()
+
+			w.WriteHeader(status)
+			_, _ = w.Write([]byte(reply))
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/repos/team/app/pulls":
 			f.mu.Lock()
 			open := f.open
@@ -209,5 +228,76 @@ func TestCreatePullRequestFindsTheExistingOne(t *testing.T) {
 	f.mu.Unlock()
 	if _, err := requestService(e, f, "geheim").CreatePullRequest(context.Background(), e.root, PullRequestInput{Branch: "agent/one", Base: "main", Title: "Add retries"}); errorCode(err) != CodeForgeRequestExists {
 		t.Errorf("zonder te vinden request = %v; want %s", err, CodeForgeRequestExists)
+	}
+}
+
+func TestAddSigningKeyPutsThePublicKeyAtTheForge(t *testing.T) {
+	t.Parallel()
+
+	if _, err := exec.LookPath("ssh-keygen"); err != nil {
+		t.Skip("ssh-keygen is niet geïnstalleerd")
+	}
+
+	f := newRequestForge(t)
+	e, _ := requestRepo(t, f)
+	sshDir := t.TempDir()
+	key, err := sshkeys.Generate(sshDir, "id_test", "test@example.invalid", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := NewForgeService(e.workspace, ForgeOptions{
+		Memory: &forgeMemory{},
+		HTTP:   f.server.Client(),
+		Token:  func(context.Context, string) (string, error) { return "geheim", nil },
+		SSHDir: func() (string, error) { return sshDir, nil },
+	})
+	ctx := context.Background()
+
+	support, err := service.SigningKeySupport(ctx, e.root)
+	if err != nil || !support.Supported || !support.HasToken || !strings.HasSuffix(support.Page, "/user/settings/keys") {
+		t.Fatalf("SigningKeySupport = %+v, %v", support, err)
+	}
+
+	result, err := service.AddSigningKey(ctx, e.root, "id_test")
+	if err != nil || result.Existing || result.Host == "" {
+		t.Fatalf("AddSigningKey = %+v, %v", result, err)
+	}
+	if len(f.keys) != 1 {
+		t.Fatalf("de forge kreeg %d sleutels", len(f.keys))
+	}
+	got := f.keys[0]
+	if got["key"] != key.PublicKey && !strings.HasPrefix(key.PublicKey, got["key"].(string)) || got["title"] != "Git Client MX (id_test)" || got["read_only"] != true || got["auth"] != "Bearer geheim" {
+		t.Errorf("sleutel = %v", got)
+	}
+	if strings.Contains(got["key"].(string), "PRIVATE") {
+		t.Error("de privésleutel ging mee")
+	}
+
+	// Kent de forge de sleutel al, dan is dat geen fout.
+	f.mu.Lock()
+	f.keyStatus, f.keyReply = http.StatusUnprocessableEntity, `{"message":"Key content has been used as non-deploy key"}`
+	f.mu.Unlock()
+	if result, err := service.AddSigningKey(ctx, e.root, "id_test"); err != nil || !result.Existing {
+		t.Errorf("sleutel die er al is = %+v, %v", result, err)
+	}
+
+	// Een weigering met een eigen melding, een onbekende sleutel en een pad.
+	f.mu.Lock()
+	f.keyStatus, f.keyReply = http.StatusUnprocessableEntity, `{"message":"Invalid key"}`
+	f.mu.Unlock()
+	if _, err := service.AddSigningKey(ctx, e.root, "id_test"); errorCode(err) != CodeForgeRejected {
+		t.Errorf("geweigerd = %v; want %s", err, CodeForgeRejected)
+	}
+	for _, name := range []string{"id_other", "../id_test", ""} {
+		if _, err := service.AddSigningKey(ctx, e.root, name); errorCode(err) != CodeNotFound {
+			t.Errorf("sleutel %q = %v; want %s", name, err, CodeNotFound)
+		}
+	}
+
+	// Zonder token gebeurt er niets.
+	noToken := NewForgeService(e.workspace, ForgeOptions{Memory: &forgeMemory{}, HTTP: f.server.Client(), SSHDir: func() (string, error) { return sshDir, nil }})
+	posted := len(f.keys)
+	if _, err := noToken.AddSigningKey(ctx, e.root, "id_test"); errorCode(err) != CodeForgeNoToken || len(f.keys) != posted {
+		t.Errorf("zonder token = %v, %d sleutels erbij", err, len(f.keys)-posted)
 	}
 }

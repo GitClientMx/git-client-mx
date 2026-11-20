@@ -259,6 +259,7 @@ func main() {
 		Memory:    store,
 		Token:     runner.StoredCredential,
 		Vault:     settings.OpenVault(filepath.Join(filepath.Dir(settingsPath), "forge-tokens.dat")),
+		SSHDir:    sshkeys.Dir,
 		UserAgent: "git-client-mx/" + appVersion,
 	})
 	releases := services.NewReleaseService(workspace, forges)

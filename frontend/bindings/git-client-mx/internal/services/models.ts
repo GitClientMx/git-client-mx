@@ -6077,6 +6077,99 @@ export class SigningPlan {
 }
 
 /**
+ * SigningKeyResult is wat het zetten van een sleutel opleverde.
+ */
+export class SigningKeyResult {
+    "host": string;
+
+    /**
+     * Existing: de forge kende de sleutel al; er is niets veranderd.
+     */
+    "existing": boolean;
+
+    /**
+     * Page: zie SigningKeySupport.
+     */
+    "page": string;
+
+    /** Creates a new SigningKeyResult instance. */
+    constructor($$source: Partial<SigningKeyResult> = {}) {
+        if (!("host" in $$source)) {
+            this["host"] = "";
+        }
+        if (!("existing" in $$source)) {
+            this["existing"] = false;
+        }
+        if (!("page" in $$source)) {
+            this["page"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SigningKeyResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SigningKeyResult {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new SigningKeyResult($$parsedSource as Partial<SigningKeyResult>);
+    }
+}
+
+/**
+ * SigningKeySupport zegt of de app voor de remote van een repository een signing key bij de forge
+ * kan zetten.
+ */
+export class SigningKeySupport {
+    /**
+     * Supported: de forge is er een die de app kent en die sleutels aanneemt.
+     */
+    "supported": boolean;
+
+    /**
+     * Host is de naam van de forge zoals de gebruiker hem kent (github.com, codeberg.org).
+     */
+    "host": string;
+
+    /**
+     * HasToken: de app heeft een token voor de forge. Zonder kan de sleutel niet gezet worden.
+     */
+    "hasToken": boolean;
+
+    /**
+     * Page is de pagina op de forge waar de sleutels van de gebruiker staan; leeg als de app hem niet
+     * kent.
+     */
+    "page": string;
+
+    /** Creates a new SigningKeySupport instance. */
+    constructor($$source: Partial<SigningKeySupport> = {}) {
+        if (!("supported" in $$source)) {
+            this["supported"] = false;
+        }
+        if (!("host" in $$source)) {
+            this["host"] = "";
+        }
+        if (!("hasToken" in $$source)) {
+            this["hasToken"] = false;
+        }
+        if (!("page" in $$source)) {
+            this["page"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SigningKeySupport instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SigningKeySupport {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new SigningKeySupport($$parsedSource as Partial<SigningKeySupport>);
+    }
+}
+
+/**
  * SigningRequest is een wijziging aan het ondertekenen.
  */
 export class SigningRequest {

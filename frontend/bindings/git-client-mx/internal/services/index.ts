@@ -193,6 +193,8 @@ export {
     SigningAction,
     SigningConfig,
     SigningInfo,
+    SigningKeyResult,
+    SigningKeySupport,
     SigningMethod,
     SigningPlan,
     SigningRequest,

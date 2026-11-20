@@ -1031,8 +1031,13 @@ verandert, dan **Apply**; uitzetten op dezelfde manier. Zie *Ondertekende commit
   store en de weergave in Historie.
 
 Nog open:
-- **Met 26**: de publieke sleutel als signing key bij de forge zetten (die toont commits dan als
-  verified).
+- De publieke sleutel als signing key bij de forge zetten kan sinds 20 nov. 2026 (met 26): onder *Commit signing*
+  staat **Add <sleutel> to <host>** als de forge GitHub, GitLab, Forgejo of Gitea is en er een token voor is
+  (`ForgeService.SigningKeySupport`, `AddSigningKey`, `forge.SigningKeyUploader`). GitHub krijgt `POST /user/ssh_signing_keys`,
+  GitLab `/user/keys` met `usage_type: signing`, Forgejo en Gitea `/user/keys` alleen-lezen. Alleen de publieke sleutel
+  gaat mee, met de titel "Git Client MX (<naam>)"; kent de forge hem al, dan is dat geen fout. De sleutel wordt gelezen
+  uit de eigen SSH-map op naam, nooit uit een pad van de frontend. Go-tests voor de drie adapters, de meldingen "al
+  aanwezig" en de service; Vitest voor het blok.
 - `tag.gpgsign` zet de app bewust niet aan (zie ONTWIKKELEN.md).
 - GPG of X.509 instellen via de app kan sinds 20 nov. 2026: onder de SSH-sleutels in Instellingen kies je het
   type, **Find my keys** vraagt `gpg --list-secret-keys --with-colons` (of `gpgsm`) en een sleutel kiezen geeft

@@ -235,6 +235,39 @@ describe('SigningSettings', () => {
     await vi.waitFor(() => expect(root.textContent).toContain('No secret keys found for gpgsm.'));
   });
 
+  it('zet de sleutel waarmee je ondertekent als signing key bij de forge, na een klik', async () => {
+    backend.signing.mockResolvedValue(sshSigningInfo());
+    backend.signingKeySupport.mockResolvedValue({ supported: true, host: 'git.example.org', hasToken: true, page: 'https://git.example.org/user/settings/keys' });
+    backend.addSigningKey.mockResolvedValue({ host: 'git.example.org', existing: false, page: 'https://git.example.org/user/settings/keys' });
+    const { root } = await render();
+
+    expect(backend.addSigningKey).not.toHaveBeenCalled();
+    expect(root.textContent).toContain('git.example.org shows your commits as verified');
+    button(root, 'Add id_ed25519 to git.example.org')?.click();
+
+    await vi.waitFor(() => expect(backend.addSigningKey).toHaveBeenCalledWith(REPOSITORY.root, 'id_ed25519'));
+    await vi.waitFor(() => expect(root.textContent).toContain('Added id_ed25519 to git.example.org (https://git.example.org/user/settings/keys) as a signing key.'));
+  });
+
+  it('zegt het als de forge de sleutel al kent, en wijst naar de tokens zonder token', async () => {
+    backend.signing.mockResolvedValue(sshSigningInfo());
+    backend.signingKeySupport.mockResolvedValue({ supported: true, host: 'git.example.org', hasToken: true, page: '' });
+    backend.addSigningKey.mockResolvedValue({ host: 'git.example.org', existing: true, page: '' });
+    const { root } = await render();
+
+    button(root, 'Add id_ed25519 to git.example.org')?.click();
+    await vi.waitFor(() => expect(root.textContent).toContain('git.example.org already has this key.'));
+  });
+
+  it('biedt het zetten van de sleutel niet aan zonder token, en niet zonder forge', async () => {
+    backend.signing.mockResolvedValue(sshSigningInfo());
+    backend.signingKeySupport.mockResolvedValue({ supported: true, host: 'git.example.org', hasToken: false, page: '' });
+    const first = await render();
+
+    expect(button(first.root, 'Add id_ed25519 to git.example.org')).toBeUndefined();
+    expect(first.root.textContent).toContain('add a token for git.example.org under Forge tokens');
+  });
+
   it('waarschuwt als de sleutel om mee te ondertekenen weg is', async () => {
     backend.signing.mockResolvedValue(sshSigningInfo({ keyName: '', keyFingerprint: '', keyProblem: 'missing' }));
     const { root } = await render();
