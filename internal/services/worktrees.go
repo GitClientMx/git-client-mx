@@ -101,6 +101,12 @@ type WorktreeInfo struct {
 	// Boundaries zijn de bestanden die de worktree raakt binnen een grens voor agents (zie
 	// BoundaryService); leeg voor de hoofdwerkmap en zonder grenzen.
 	Boundaries []BoundaryFile `json:"boundaries"`
+	// Parent is de agent-branch waarop deze begon (agent/b op agent/a); leeg als hij niet op een andere agent
+	// voortbouwt. ParentName is de naam van die worktree, of de branch als er geen meer is. ParentPending
+	// betekent dat die branch nog niet in de basis zit: mergen kan dan nog niet.
+	Parent        string `json:"parent"`
+	ParentName    string `json:"parentName"`
+	ParentPending bool   `json:"parentPending"`
 
 	// uncommitted en committed zijn de bestanden die de worktree raakt: veranderd in de werkmap,
 	// en in eigen commits sinds de basis. Voor Editing en WhoEdits; niet naar buiten.
@@ -234,6 +240,8 @@ type WorktreeService struct {
 	// en schrijven ervan bij elkaar.
 	groups   AgentGroups
 	groupsMu sync.Mutex
+	// parents bewaart op welke agent-branch een agent-branch begon (zie agent_chains.go).
+	parents AgentParents
 }
 
 // NewWorktreeService maakt een WorktreeService. launch is nil waar de app geen terminal kan
@@ -252,6 +260,7 @@ func NewWorktreeService(workspace *Workspace, trash func(paths []string) error, 
 		stats:     map[[2]string]DiffStat{},
 		excluded:  map[string]bool{},
 		groups:    &memoryGroups{},
+		parents:   &memoryParents{},
 	}
 }
 
@@ -335,6 +344,7 @@ func (s *WorktreeService) List(ctx context.Context, root string) (WorktreeList, 
 	}
 	if len(worktrees) > 0 {
 		s.addGroups(ctx, root, worktrees[0].Path, head.Commit, &list)
+		s.addChains(ctx, root, worktrees[0].Path, head.Commit, branches, &list)
 	}
 
 	return list, nil
@@ -789,6 +799,7 @@ func (s *WorktreeService) Create(ctx context.Context, root, name, base string) (
 	if err := runner.AddWorktree(ctx, root, path, branch, commit); err != nil {
 		return "", toError(err)
 	}
+	s.rememberParent(worktrees[0].Path, branch, base)
 
 	return path, nil
 }

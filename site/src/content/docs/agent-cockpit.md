@@ -57,6 +57,21 @@ details:
 | **Merge into main…** | Merges the agent's commits into your branch, with a merge commit |
 | **Remove…** | Removes the worktree, after asking |
 
+## Build on another agent
+
+Sometimes agent B needs what agent A did, before A is in your main branch. Select A and press **New agent on top…**.
+The new branch starts on A's branch (`agent/b` on `agent/a`) instead of on your own, so B begins with A's commits.
+
+The app remembers that B builds on A. The cockpit shows **On top of a** in B's details. As long as A is not merged,
+B says so in amber, and **Merge into…** and **Add to merge queue** stay off for B, with the reason as a tooltip. The
+merge is also refused behind the scenes (`parent_not_merged`), because B contains A's commits: merging B first would
+bring A in without anyone looking at it. Merge A first. After that the note changes to *already merged* and B can
+follow. If A's branch is gone by then, nothing holds B back.
+
+- Creating a pull or merge request for B is still possible, so a reviewer can see the stack.
+- The app does not rebase B on your main branch when A lands. Do that yourself if you want a clean history.
+- The chain is kept in the app's settings, per repository, and is not in git.
+
 ## Queue tasks for later
 
 If you have ten tasks, you do not start ten agents: the machine and your subscription cannot keep that up. Press

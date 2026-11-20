@@ -74,6 +74,7 @@ export type ErrorCode =
   | 'split_mismatch'
   | 'rewind_head_moved'
   | 'task_queue_full'
+  | 'parent_not_merged'
   | 'forge_unsupported'
   | 'forge_no_token'
   | 'forge_no_access'
@@ -171,6 +172,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'split_mismatch',
   'rewind_head_moved',
   'task_queue_full',
+  'parent_not_merged',
   'forge_unsupported',
   'forge_no_token',
   'forge_no_access',

@@ -8581,6 +8581,15 @@ export class WorktreeInfo {
      */
     "boundaries": BoundaryFile[];
 
+    /**
+     * Parent is de agent-branch waarop deze begon (agent/b op agent/a); leeg als hij niet op een andere agent
+     * voortbouwt. ParentName is de naam van die worktree, of de branch als er geen meer is. ParentPending
+     * betekent dat die branch nog niet in de basis zit: mergen kan dan nog niet.
+     */
+    "parent": string;
+    "parentName": string;
+    "parentPending": boolean;
+
     /** Creates a new WorktreeInfo instance. */
     constructor($$source: Partial<WorktreeInfo> = {}) {
         if (!("path" in $$source)) {
@@ -8657,6 +8666,15 @@ export class WorktreeInfo {
         }
         if (!("boundaries" in $$source)) {
             this["boundaries"] = [];
+        }
+        if (!("parent" in $$source)) {
+            this["parent"] = "";
+        }
+        if (!("parentName" in $$source)) {
+            this["parentName"] = "";
+        }
+        if (!("parentPending" in $$source)) {
+            this["parentPending"] = false;
         }
 
         Object.assign(this, $$source);

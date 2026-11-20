@@ -111,6 +111,8 @@ const (
 	CodeNoQueueFeedback = "no_queue_feedback"
 	// CodeNoCIFailure: de forge meldt voor de commit van de agent geen falende CI-job.
 	CodeNoCIFailure = "no_ci_failure"
+	// CodeParentNotMerged: de branch bouwt voort op een agent-branch die nog niet in de basis zit (Detail); merge die eerst.
+	CodeParentNotMerged = "parent_not_merged"
 	// CodeRewindHeadMoved: de worktree heeft sinds de snapshot een andere HEAD (een commit, reset of
 	// checkout); terugspoelen zou de bestanden van twee stappen mengen. Zet de branch eerst terug met Reset.
 	CodeRewindHeadMoved = "rewind_head_moved"

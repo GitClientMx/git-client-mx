@@ -32,6 +32,9 @@ type data struct {
 	Assistant Assistant `json:"assistant"`
 	Updates   Updates   `json:"updates"`
 	Snapshots Snapshots `json:"snapshots"`
+	// AgentParents is per repository (zie repositoryKey) van elke agent-branch die op een andere agent-branch
+	// begon, die andere: de keten van een agent die voortbouwt op het werk van een ander.
+	AgentParents map[string]map[string]string `json:"agentParents,omitempty"`
 	// TaskQueue is per repository (zie repositoryKey) de rij opdrachten die klaarstaan voor agents.
 	TaskQueue map[string][]QueuedTask `json:"taskQueue,omitempty"`
 	// MutedNotices zijn de soorten melding die uit staan (zie services.AttentionKind); standaard staan ze aan.
@@ -614,6 +617,40 @@ func (s *Store) SetAgentGroups(repository string, groups []AgentGroup) error {
 		}
 		d.AgentGroups[key] = groups
 	}
+
+	return s.save(d)
+}
+
+// AgentParents geeft per agent-branch van de repository met hoofdwerkmap repository de branch waarop hij begon.
+func (s *Store) AgentParents(repository string) (map[string]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+
+	return maps.Clone(d.AgentParents[repositoryKey(repository)]), nil
+}
+
+// SetAgentParent onthoudt dat de agent-branch branch begon op parent.
+func (s *Store) SetAgentParent(repository, branch, parent string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	key := repositoryKey(repository)
+	if d.AgentParents == nil {
+		d.AgentParents = map[string]map[string]string{}
+	}
+	if d.AgentParents[key] == nil {
+		d.AgentParents[key] = map[string]string{}
+	}
+	d.AgentParents[key][branch] = parent
 
 	return s.save(d)
 }

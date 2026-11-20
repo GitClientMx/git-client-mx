@@ -75,7 +75,19 @@
           Fix CI failure
         </button>
       }
-      <button type="button" class="button button--small" [disabled]="!actions.canMerge(w)" (click)="actions.merge(w)">
+      @if (w.agent && w.branch) {
+        <button
+          type="button"
+          class="button button--small"
+          [disabled]="store.busy()"
+          title="Start a new agent on this agent's branch, to build on its work before it is merged"
+          (click)="actions.newAgent(w)"
+        >
+          <app-icon name="plus" [size]="14" />
+          New agent on top…
+        </button>
+      }
+      <button type="button" class="button button--small" [disabled]="!actions.canMerge(w)" [title]="actions.chainHint(w)" (click)="actions.merge(w)">
         <app-icon name="merge" [size]="14" />
         Merge into {{ base() }}…
       </button>
@@ -91,6 +103,16 @@
       <app-worktree-state [worktree]="w" />
     </h2>
     <p class="header__meta mono selectable">{{ w.path }}</p>
+    @if (w.parent) {
+      <p class="header__meta" [class.header__warning]="w.parentPending">
+        On top of <strong class="selectable">{{ w.parentName }}</strong>
+        @if (w.parentPending) {
+          · merge that one first: this branch contains its commits
+        } @else {
+          · already merged
+        }
+      </p>
+    }
     @if (w.group) {
       <p class="header__meta">
         Attempt {{ w.attempt }} of the task

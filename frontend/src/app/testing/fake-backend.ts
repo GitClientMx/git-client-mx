@@ -516,6 +516,9 @@ export function worktree(overrides: Partial<WorktreeInfo> = {}): WorktreeInfo {
     editing: [],
     status: null,
     boundaries: [],
+    parent: '',
+    parentName: '',
+    parentPending: false,
     ...overrides,
   };
 }

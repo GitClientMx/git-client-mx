@@ -120,6 +120,8 @@ type OperationService struct {
 	workspace *Workspace
 	// failed onthoudt een cherry-pick of revert waarvan de ondertekening mislukte (failed_pick.go).
 	failed failedPicks
+	// mergeGuard weigert een merge die nog niet mag (zie GuardMerges); nil zonder.
+	mergeGuard func(ctx context.Context, root, ref string) error
 }
 
 // NewOperationService maakt een OperationService.
@@ -131,6 +133,12 @@ func NewOperationService(workspace *Workspace) *OperationService {
 // altijd een merge-commit. Stopt git voor conflicten, dan is de fout conflict en loopt de merge
 // nog; zie ChangesService.Status.
 func (s *OperationService) Merge(ctx context.Context, root, ref string, noFF bool) error {
+	if s.mergeGuard != nil {
+		if err := s.mergeGuard(ctx, root, ref); err != nil {
+			return err
+		}
+	}
+
 	release, err := s.start(ctx, root, ref)
 	if err != nil {
 		return err
@@ -148,6 +156,12 @@ func (s *OperationService) Merge(ctx context.Context, root, ref string, noFF boo
 // zoals Merge into in de cockpit met het bericht uit het dossier. Stopt git voor conflicten, dan
 // is de fout conflict en loopt de merge nog, met message klaar voor het afronden.
 func (s *OperationService) MergeWithMessage(ctx context.Context, root, ref, message string) error {
+	if s.mergeGuard != nil {
+		if err := s.mergeGuard(ctx, root, ref); err != nil {
+			return err
+		}
+	}
+
 	message = cleanMergeMessage(message)
 	if err := validMergeMessage(message); err != nil {
 		return err

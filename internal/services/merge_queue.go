@@ -287,6 +287,9 @@ func (q *MergeQueue) Enqueue(ctx context.Context, root, path string) error {
 	case wt.Branch == "":
 		return invalidArgument("the worktree has no branch: " + filepath.Base(wt.Path))
 	}
+	if err := q.worktrees.requireParentMerged(ctx, root, wt.Branch); err != nil {
+		return err
+	}
 	ahead, _, err := q.workspace.git.Divergence(ctx, root, head.Commit, wt.Head)
 	if err != nil {
 		return toError(err)

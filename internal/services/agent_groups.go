@@ -49,6 +49,9 @@ func KeepGroupsIn(worktrees *WorktreeService, groups AgentGroups) {
 	defer worktrees.groupsMu.Unlock()
 
 	worktrees.groups = groups
+	if parents, ok := groups.(AgentParents); ok {
+		worktrees.parents = parents
+	}
 }
 
 // memoryGroups bewaart de groepen alleen in het geheugen: zonder instellingen, zoals in tests.

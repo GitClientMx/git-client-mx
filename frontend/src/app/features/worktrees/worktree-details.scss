@@ -41,6 +41,11 @@
     font-size: var(--font-size-sm);
   }
 
+  // Een agent die op een andere voortbouwt die nog niet gemerged is.
+  &__warning {
+    color: var(--color-warning);
+  }
+
   // Naar de vergelijking van de pogingen van dezelfde opdracht.
   &__link {
     padding: 0;

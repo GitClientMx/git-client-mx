@@ -59,10 +59,16 @@ export class WorktreeActions {
     return head !== undefined && !head.unborn && !head.detached && this.operations.operation() === null && !this.operations.busy() && !this.store.busy();
   });
 
+  /** Een agent die op een andere voortbouwt, die nog niet gemerged is: de reden dat mergen en de wachtrij nog niet kunnen. */
+  chainHint(worktree: WorktreeInfo): string {
+
+    return worktree.parentPending ? `Builds on ${worktree.parentName}, which is not merged yet. Merge that one first: this branch contains its commits.` : '';
+  }
+
   /** Of de branch van de worktree in de basis te mergen is: een eigen branch met eigen commits. */
   canMerge(worktree: WorktreeInfo): boolean {
 
-    return this.canIntegrate() && !worktree.current && !worktree.prunable && worktree.branch !== '' && worktree.ahead > 0;
+    return this.canIntegrate() && !worktree.current && !worktree.prunable && worktree.branch !== '' && worktree.ahead > 0 && !worktree.parentPending;
   }
 
   /** Weghalen kan niet bij de hoofdwerkmap, een worktree die als tab open is, of waar een agent in draait. */
@@ -177,7 +183,7 @@ export class WorktreeActions {
     const head = this.repositories.repository()?.head;
 
     return !this.queue.busy() && head !== undefined && !head.detached && !head.unborn && !worktree.main && !worktree.current
-      && !worktree.prunable && worktree.branch !== '' && worktree.ahead > 0 && this.queue.itemOf(worktree) === null;
+      && !worktree.prunable && worktree.branch !== '' && worktree.ahead > 0 && !worktree.parentPending && this.queue.itemOf(worktree) === null;
   }
 
   /**
@@ -507,16 +513,18 @@ export class WorktreeActions {
    * een groep pogingen van dezelfde opdracht (Best-of-N). Daarna desgewenst Claude Code erin, met
    * de opdracht als eerste prompt.
    */
-  async newAgent(): Promise<void> {
+  async newAgent(onTopOf: WorktreeInfo | null = null): Promise<void> {
 
-    const choice = await askNewAgent(this.dialog, this.base());
+    // Op een andere agent: de nieuwe branch begint op de zijne, en bouwt dus voort op zijn werk.
+    const base = onTopOf?.branch ?? '';
+    const choice = await askNewAgent(this.dialog, base || this.base());
 
     if (choice === null) {
       return;
     }
 
     // De backend controleert alles nog eens; een fout komt in actionError.
-    const paths = await this.store.createAgents(choice.name, choice.task, choice.attempts);
+    const paths = await this.store.createAgents(choice.name, choice.task, choice.attempts, base);
 
     if (paths === null || choice.start === 'none') {
       return;

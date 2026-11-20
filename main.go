@@ -257,6 +257,8 @@ func main() {
 	options.Services.Queue = services.NewAgentQueue(queue)
 	// En via get_merge_dossier het dossier van hun eigen branch, zoals de gebruiker het ziet.
 	options.Services.Dossier = services.NewAgentDossier(dossiers)
+	// Een agent die op een andere agent voortbouwt, mag pas gemerged worden als die andere er is.
+	services.GuardMerges(toolServices.Operations, worktrees)
 	endpoint := mcp.NewEndpoint(options)
 
 	// De CI-status in Historie, van de forge achter de remote. Het token komt stil uit de
