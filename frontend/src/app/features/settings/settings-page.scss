@@ -66,6 +66,16 @@
   &[hidden] {
     display: none;
   }
+
+  // Een tabblad met meer blokken per kant zet ze in zulke kolommen: elk blok direct onder het vorige.
+  // Los in het raster lijnden ze per rij uit, en bleef er onder een kort blok een gat tot het einde
+  // van het hoge blok ernaast.
+  &__column {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+  }
 }
 
 .section {

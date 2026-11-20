@@ -21,63 +21,71 @@
   </div>
 
   <div id="panel-general" class="panel" role="tabpanel" aria-labelledby="tab-general" [hidden]="tab() !== 'general'">
-    <section id="identity" class="section" aria-labelledby="identity-title">
-      <h2 id="identity-title" class="section__title">Identity</h2>
-      <app-identity-settings />
-    </section>
+    <div class="panel__column">
+      <section id="identity" class="section" aria-labelledby="identity-title">
+        <h2 id="identity-title" class="section__title">Identity</h2>
+        <app-identity-settings />
+      </section>
 
-    <section class="section" aria-labelledby="sync-title">
-      <h2 id="sync-title" class="section__title">Sync</h2>
-      <label class="key__label key__model">
-        Fetch automatically
-        <select class="key__select" (change)="onAutoFetch($event)">
-          @for (minutes of fetchChoices; track minutes) {
-            <option [value]="minutes" [selected]="minutes === autoFetch.minutes()">{{ minutes === 0 ? 'Off' : 'Every ' + minutes + ' minutes' }}</option>
-          }
-        </select>
-      </label>
-      <p class="section__hint">
-        Fetches new commits from the remotes in the background, so the top bar shows whether you are behind. Your branches and working tree do
-        not change. If a remote asks for a password, the app skips it and the status bar says so; a manual fetch does ask for it.
-      </p>
-    </section>
+      <section class="section" aria-labelledby="startup-title">
+        <h2 id="startup-title" class="section__title">Startup</h2>
+        <app-autostart-settings />
+      </section>
 
-    <section class="section" aria-labelledby="startup-title">
-      <h2 id="startup-title" class="section__title">Startup</h2>
-      <app-autostart-settings />
-    </section>
+      <section class="section" aria-labelledby="updates-title">
+        <h2 id="updates-title" class="section__title">Updates</h2>
+        <app-update-settings />
+      </section>
+    </div>
 
-    <section class="section" aria-labelledby="snapshots-title">
-      <h2 id="snapshots-title" class="section__title">Snapshots</h2>
-      <app-snapshot-settings />
-    </section>
+    <div class="panel__column">
+      <section class="section" aria-labelledby="sync-title">
+        <h2 id="sync-title" class="section__title">Sync</h2>
+        <label class="key__label key__model">
+          Fetch automatically
+          <select class="key__select" (change)="onAutoFetch($event)">
+            @for (minutes of fetchChoices; track minutes) {
+              <option [value]="minutes" [selected]="minutes === autoFetch.minutes()">{{ minutes === 0 ? 'Off' : 'Every ' + minutes + ' minutes' }}</option>
+            }
+          </select>
+        </label>
+        <p class="section__hint">
+          Fetches new commits from the remotes in the background, so the top bar shows whether you are behind. Your branches and working tree do
+          not change. If a remote asks for a password, the app skips it and the status bar says so; a manual fetch does ask for it.
+        </p>
+      </section>
 
-    <section class="section" aria-labelledby="updates-title">
-      <h2 id="updates-title" class="section__title">Updates</h2>
-      <app-update-settings />
-    </section>
+      <section class="section" aria-labelledby="snapshots-title">
+        <h2 id="snapshots-title" class="section__title">Snapshots</h2>
+        <app-snapshot-settings />
+      </section>
+    </div>
   </div>
 
   <div id="panel-credentials" class="panel" role="tabpanel" aria-labelledby="tab-credentials" [hidden]="tab() !== 'credentials'">
-    <section id="credentials" class="section" aria-labelledby="credentials-title">
-      <h2 id="credentials-title" class="section__title">HTTPS logins</h2>
-      <app-login-settings />
-    </section>
+    <div class="panel__column">
+      <section id="credentials" class="section" aria-labelledby="credentials-title">
+        <h2 id="credentials-title" class="section__title">HTTPS logins</h2>
+        <app-login-settings />
+      </section>
 
-    <section id="forges" class="section" aria-labelledby="forges-title">
-      <h2 id="forges-title" class="section__title">Forge tokens</h2>
-      <app-forge-settings />
-    </section>
+      <section id="ssh-keys" class="section" aria-labelledby="ssh-keys-title">
+        <h2 id="ssh-keys-title" class="section__title">SSH keys</h2>
+        <app-ssh-key-settings />
+      </section>
+    </div>
 
-    <section id="ssh-keys" class="section" aria-labelledby="ssh-keys-title">
-      <h2 id="ssh-keys-title" class="section__title">SSH keys</h2>
-      <app-ssh-key-settings />
-    </section>
+    <div class="panel__column">
+      <section id="forges" class="section" aria-labelledby="forges-title">
+        <h2 id="forges-title" class="section__title">Forge tokens</h2>
+        <app-forge-settings />
+      </section>
 
-    <section id="signing" class="section" aria-labelledby="signing-title">
-      <h2 id="signing-title" class="section__title">Commit signing</h2>
-      <app-signing-settings />
-    </section>
+      <section id="signing" class="section" aria-labelledby="signing-title">
+        <h2 id="signing-title" class="section__title">Commit signing</h2>
+        <app-signing-settings />
+      </section>
+    </div>
   </div>
 
   <div id="panel-claude" class="panel" role="tabpanel" aria-labelledby="tab-claude" [hidden]="tab() !== 'claude'">
