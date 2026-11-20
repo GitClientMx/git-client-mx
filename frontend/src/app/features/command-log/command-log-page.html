@@ -1,0 +1,60 @@
+<div class="toolbar">
+  <input
+    type="search"
+    class="toolbar__search"
+    placeholder="Filter commands and output"
+    aria-label="Filter commands and output"
+    [value]="store.query()"
+    (input)="onQuery($event)"
+  />
+  <button type="button" class="button button--small" [attr.aria-pressed]="store.onlyFailed()" (click)="store.onlyFailed.set(!store.onlyFailed())">
+    Errors only
+  </button>
+  <button
+    type="button"
+    class="button button--small"
+    [attr.aria-pressed]="store.hideReads()"
+    title="Hide commands that only read, like status and log"
+    (click)="store.hideReads.set(!store.hideReads())"
+  >
+    Hide reads
+  </button>
+  <button
+    type="button"
+    class="button button--small"
+    [attr.aria-pressed]="store.onlyThisRepository()"
+    (click)="store.onlyThisRepository.set(!store.onlyThisRepository())"
+  >
+    This repository
+  </button>
+  <span class="toolbar__count">{{ store.entries().length }} of {{ store.total() }}</span>
+  <button type="button" class="button button--small" (click)="store.clear()">Clear</button>
+</div>
+
+@if (errorMessage(); as message) {
+  <app-error-banner [message]="message" [closable]="false" />
+}
+
+@if (store.entries().length === 0) {
+  <p class="empty">No commands yet. Everything the app asks git to do shows up here.</p>
+} @else {
+  <ol class="list">
+    @for (entry of store.entries(); track entry.id) {
+      <li class="entry" [class.entry--failed]="entry.exitCode !== 0">
+        <div class="entry__row">
+          <button type="button" class="entry__command" [attr.aria-expanded]="expanded() === entry.id" (click)="toggle(entry)">
+            <code>{{ entry.command }}</code>
+          </button>
+          <span class="entry__meta">{{ entry.start | date: 'HH:mm:ss' }} · {{ duration(entry) }} · exit {{ entry.exitCode }}</span>
+          <button type="button" class="button button--small" (click)="copy(entry)">Copy command</button>
+        </div>
+        @if (expanded() === entry.id) {
+          <p class="entry__dir">In {{ entry.dir || '(no folder)' }}</p>
+          @if (entry.output) {
+            <pre class="entry__output">{{ entry.output }}</pre>
+          }
+        }
+      </li>
+    }
+  </ol>
+}

@@ -50,6 +50,7 @@ export default defineConfig({
           items: [
             { slug: 'merge-conflicts' },
             { slug: 'lost-and-found' },
+            { slug: 'command-log' },
             { slug: 'history-actions' },
             { slug: 'interactive-rebase' },
             { slug: 'repository-health' },

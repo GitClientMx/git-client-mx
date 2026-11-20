@@ -1,4 +1,5 @@
-package assistant
+// Package redact haalt geheimen weg uit tekst van git, voordat die naar Claude gaat of in een log staat.
+package redact
 
 import (
 	"regexp"
@@ -24,11 +25,11 @@ var (
 // tokenPrefixes zijn de voorvoegsels van tokens die als gebruikersnaam in een URL kunnen staan.
 var tokenPrefixes = []string{"ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "glpat-", "gldt-", "ATBB", "x-token-auth"}
 
-// redactSecrets haalt wachtwoorden en tokens weg uit uitvoer van git, voordat die naar Claude gaat
+// Secrets haalt wachtwoorden en tokens weg uit uitvoer van git, voordat die naar Claude gaat of in het commandolog komt
 // of in het gesprek staat: uit URL's (`git remote -v`, `git config --list`) en uit waarden in de
 // config die naar een geheim klinken (http.extraHeader). Een gewone gebruikersnaam als "git" in
 // ssh://git@github.com blijft staan.
-func redactSecrets(text string) string {
+func Secrets(text string) string {
 	text = urlPassword.ReplaceAllString(text, "$1:"+redacted+"@")
 	text = urlTokenUser.ReplaceAllStringFunc(text, func(match string) string {
 		parts := urlTokenUser.FindStringSubmatch(match)

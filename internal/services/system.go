@@ -44,3 +44,14 @@ func (s *SystemService) GitInfo(ctx context.Context) (GitInfo, error) {
 		Minimum:   git.MinimumVersion.Raw,
 	}, nil
 }
+
+// CommandLog geeft de laatste aanroepen van git door de app, de nieuwste eerst: voor het paneel
+// Command log. Het log staat alleen in het geheugen en bevat geen wachtwoorden of tokens.
+func (s *SystemService) CommandLog() []git.CommandEntry {
+	return s.git.Commands().Entries()
+}
+
+// ClearCommandLog maakt het commandolog leeg.
+func (s *SystemService) ClearCommandLog() {
+	s.git.Commands().Clear()
+}

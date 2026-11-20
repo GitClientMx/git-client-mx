@@ -26,6 +26,7 @@ import {
   Trouble,
 } from '@bindings/git-client-mx/internal/assistant';
 import { DialogService } from '@bindings/git-client-mx/internal/desktop';
+import { CommandEntry } from '@bindings/git-client-mx/internal/git';
 import { CIState } from '@bindings/git-client-mx/internal/forge';
 import { AuditEntry, ConfirmRequest, EndpointService, EndpointStatus, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
 import {
@@ -267,6 +268,7 @@ export type {
   WorktreeRemoval,
 } from '@bindings/git-client-mx/internal/services';
 export type { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
+export type { CommandEntry } from '@bindings/git-client-mx/internal/git';
 export { CIState } from '@bindings/git-client-mx/internal/forge';
 
 /** De CI-status per commit-hash; een commit zonder status staat er niet in. */
@@ -347,6 +349,18 @@ export class Backend {
   gitInfo(): Promise<GitInfo> {
 
     return call(() => SystemService.GitInfo());
+  }
+
+  /** De laatste aanroepen van git door de app, de nieuwste eerst (het commandolog). */
+  commandLog(): Promise<CommandEntry[]> {
+
+    return call(() => SystemService.CommandLog());
+  }
+
+  /** Maakt het commandolog leeg. */
+  clearCommandLog(): Promise<void> {
+
+    return call(() => SystemService.ClearCommandLog());
   }
 
   /** Opent de werkmap waar `path` in ligt; `path` moet absoluut zijn. */

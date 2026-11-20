@@ -46,6 +46,11 @@ export const routes: Routes = [
     canActivate: [repositoryOpen],
   },
   {
+    path: 'command-log',
+    loadComponent: () => import('./features/command-log/command-log-page').then((m) => m.CommandLogPage),
+    title: 'Command log — Git Client MX',
+  },
+  {
     path: 'settings',
     loadComponent: () => import('./features/settings/settings-page').then((m) => m.SettingsPage),
     title: 'Settings — Git Client MX',

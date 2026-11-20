@@ -43,6 +43,8 @@ type Runner struct {
 	pause func(ctx context.Context, d time.Duration) error
 	// treeDiffArgBytes vervangt de constante met die naam als hij groter is dan 0; voor tests.
 	treeDiffArgBytes int
+	// log onthoudt elke aanroep voor het commandolog; nil als er geen is.
+	log *CommandLog
 }
 
 // wait wacht d, of korter als ctx eerder afloopt; dan is de fout die van ctx.
@@ -74,7 +76,7 @@ func (r *Runner) SetExtraEnv(env []string) {
 // NewRunner maakt een Runner. Het pad naar git wordt pas bij de eerste aanroep opgezocht, zodat
 // de app ook start als git ontbreekt en dat dan netjes kan melden.
 func NewRunner() *Runner {
-	return &Runner{lookPath: exec.LookPath}
+	return &Runner{lookPath: exec.LookPath, log: NewCommandLog()}
 }
 
 // Binary geeft het pad naar de git-binary.
@@ -150,18 +152,27 @@ func (r *Runner) runEnv(ctx context.Context, dir string, readOnly bool, input []
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 
+	started := time.Now()
 	err = cmd.Run()
 	if ctxErr := ctx.Err(); ctxErr != nil {
+		r.note(dir, readOnly, args, started, -1, ctxErr.Error())
+
 		return nil, ctxErr
 	}
 
 	var exitErr *exec.ExitError
 	if errors.As(err, &exitErr) {
-		return stdout.Bytes(), &Error{Args: args, ExitCode: exitErr.ExitCode(), Stderr: message(stderr.Bytes(), stdout.Bytes())}
+		text := message(stderr.Bytes(), stdout.Bytes())
+		r.note(dir, readOnly, args, started, exitErr.ExitCode(), text)
+
+		return stdout.Bytes(), &Error{Args: args, ExitCode: exitErr.ExitCode(), Stderr: text}
 	}
 	if err != nil {
+		r.note(dir, readOnly, args, started, -1, err.Error())
+
 		return nil, fmt.Errorf("git %s: %w", strings.Join(args, " "), err)
 	}
+	r.note(dir, readOnly, args, started, 0, "")
 
 	return stdout.Bytes(), nil
 }
@@ -198,8 +209,11 @@ func (r *Runner) Exec(ctx context.Context, dir string, readOnly bool, args ...st
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 
+	started := time.Now()
 	err = cmd.Run()
 	if ctxErr := ctx.Err(); ctxErr != nil {
+		r.note(dir, readOnly, args, started, -1, ctxErr.Error())
+
 		return Result{}, ctxErr
 	}
 
@@ -208,8 +222,13 @@ func (r *Runner) Exec(ctx context.Context, dir string, readOnly bool, args ...st
 	switch {
 	case errors.As(err, &exitErr):
 		result.ExitCode = exitErr.ExitCode()
+		r.note(dir, readOnly, args, started, result.ExitCode, message(stderr.Bytes(), stdout.Bytes()))
 	case err != nil:
+		r.note(dir, readOnly, args, started, -1, err.Error())
+
 		return Result{}, fmt.Errorf("git %s: %w", strings.Join(args, " "), err)
+	default:
+		r.note(dir, readOnly, args, started, 0, "")
 	}
 
 	return result, nil

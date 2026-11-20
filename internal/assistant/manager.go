@@ -14,6 +14,7 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/redact"
 )
 
 // Het gesprek met Claude over een probleem in een repository. Alles hier draait in de backend: de
@@ -430,7 +431,7 @@ func (m *Manager) firstMessage(ctx context.Context, c *conversation, question st
 	fmt.Fprintf(&b, "Repository: %s\n\n", c.root)
 
 	if status, err := m.options.Runner.Exec(ctx, c.root, true, "status"); err == nil {
-		fmt.Fprintf(&b, "Output of `git status`:\n```\n%s\n```\n\n", cut(redactSecrets(strings.TrimSpace(string(status.Stdout)+string(status.Stderr))), 8000))
+		fmt.Fprintf(&b, "Output of `git status`:\n```\n%s\n```\n\n", cut(redact.Secrets(strings.TrimSpace(string(status.Stdout)+string(status.Stderr))), 8000))
 	}
 
 	if op, err := m.options.Runner.Operation(ctx, c.root); err == nil && op.Kind != git.OperationNone {
@@ -451,7 +452,7 @@ func (m *Manager) firstMessage(ctx context.Context, c *conversation, question st
 			fmt.Fprintf(&b, "Error code: %s\n", c.trouble.Code)
 		}
 		if c.trouble.Detail != "" {
-			fmt.Fprintf(&b, "What git said:\n```\n%s\n```\n", cut(redactSecrets(c.trouble.Detail), 4000))
+			fmt.Fprintf(&b, "What git said:\n```\n%s\n```\n", cut(redact.Secrets(c.trouble.Detail), 4000))
 		}
 		b.WriteString("\n")
 	}
@@ -598,8 +599,8 @@ func (m *Manager) gitTool(ctx context.Context, c *conversation, input json.RawMe
 
 	// Wat naar Claude gaat en in het gesprek staat, zonder wachtwoorden en tokens: `git remote -v`
 	// en `git config --list` tonen een token in een remote-URL of http.extraHeader letterlijk.
-	result.Stdout = []byte(redactSecrets(string(result.Stdout)))
-	result.Stderr = []byte(redactSecrets(string(result.Stderr)))
+	result.Stdout = []byte(redact.Secrets(string(result.Stdout)))
+	result.Stderr = []byte(redact.Secrets(string(result.Stderr)))
 	output := strings.TrimSpace(string(result.Stdout) + "\n" + string(result.Stderr))
 	command.ExitCode = result.ExitCode
 	command.Output = cut(output, maxShownOutput)

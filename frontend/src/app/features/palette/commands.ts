@@ -59,6 +59,7 @@ const SHORTCUTS: Record<string, Shortcut> = {
   'view.worktrees': shortcut('5'),
   'view.lostFound': shortcut('6'),
   'view.settings': shortcut(','),
+  'view.commandLog': shortcut('j'),
   'sync.fetch': shortcut('f', true),
   'sync.pull': shortcut('l', true),
   'sync.push': shortcut('p', true),
@@ -197,6 +198,7 @@ export class Commands {
 
     commands.push(
       this.command('view.settings', 'Go to Settings', 'View', () => this.router.navigateByUrl('/settings')),
+      this.command('view.commandLog', 'Show Command log', 'View', () => this.router.navigateByUrl('/command-log')),
       this.command('settings.identity', 'Set name and email address', 'Settings', () => this.router.navigateByUrl('/settings?section=identity')),
       this.command('settings.credentials', 'Manage logins and SSH keys', 'Settings', () => this.router.navigateByUrl('/settings?section=credentials')),
       this.command('theme.cycle', 'Switch theme', 'View', () => this.theme.cycle()),

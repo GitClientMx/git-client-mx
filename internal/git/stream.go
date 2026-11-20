@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Progress is één voortgangsmelding van git, zoals "Receiving objects: 45% (450/1000)".
@@ -58,7 +59,10 @@ func (r *Runner) RunProgress(ctx context.Context, dir string, onProgress func(Pr
 		return nil, err
 	}
 
+	started := time.Now()
 	if err := cmd.Start(); err != nil {
+		r.note(dir, false, args, started, -1, err.Error())
+
 		return nil, fmt.Errorf("git %s: %w", strings.Join(args, " "), err)
 	}
 
@@ -86,16 +90,24 @@ func (r *Runner) RunProgress(ctx context.Context, dir string, onProgress func(Pr
 
 	err = cmd.Wait()
 	if ctxErr := ctx.Err(); ctxErr != nil {
+		r.note(dir, false, args, started, -1, ctxErr.Error())
+
 		return nil, ctxErr
 	}
 
 	var exitErr *exec.ExitError
 	if errors.As(err, &exitErr) {
-		return stdout.Bytes(), &Error{Args: args, ExitCode: exitErr.ExitCode(), Stderr: message([]byte(strings.Join(tail, "\n")), stdout.Bytes())}
+		text := message([]byte(strings.Join(tail, "\n")), stdout.Bytes())
+		r.note(dir, false, args, started, exitErr.ExitCode(), text)
+
+		return stdout.Bytes(), &Error{Args: args, ExitCode: exitErr.ExitCode(), Stderr: text}
 	}
 	if err != nil {
+		r.note(dir, false, args, started, -1, err.Error())
+
 		return nil, fmt.Errorf("git %s: %w", strings.Join(args, " "), err)
 	}
+	r.note(dir, false, args, started, 0, "")
 
 	return stdout.Bytes(), nil
 }

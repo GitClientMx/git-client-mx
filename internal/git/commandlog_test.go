@@ -1,0 +1,113 @@
+package git
+
+import (
+	"context"
+	"strings"
+	"testing"
+)
+
+func TestCommandLogKeepsTheNewestEntriesFirst(t *testing.T) {
+	t.Parallel()
+
+	log := NewCommandLog()
+	for i := range CommandLogSize + 5 {
+		log.add(CommandEntry{Command: "git " + string(rune('a'+i%26)), ExitCode: i})
+	}
+
+	entries := log.Entries()
+	if len(entries) != CommandLogSize {
+		t.Fatalf("len = %d, want %d", len(entries), CommandLogSize)
+	}
+	if entries[0].ExitCode != CommandLogSize+4 {
+		t.Errorf("nieuwste regel = %d, want %d", entries[0].ExitCode, CommandLogSize+4)
+	}
+	if entries[len(entries)-1].ExitCode != 5 {
+		t.Errorf("oudste regel = %d, want 5: de eerste vijf horen eruit gevallen te zijn", entries[len(entries)-1].ExitCode)
+	}
+	if entries[0].ID != int64(CommandLogSize+5) {
+		t.Errorf("ID van de nieuwste = %d, want %d", entries[0].ID, CommandLogSize+5)
+	}
+}
+
+func TestCommandLogClearKeepsIDsUnique(t *testing.T) {
+	t.Parallel()
+
+	log := NewCommandLog()
+	log.add(CommandEntry{})
+	log.Clear()
+	if got := log.Entries(); len(got) != 0 {
+		t.Fatalf("na Clear: %d regels", len(got))
+	}
+
+	log.add(CommandEntry{})
+	if got := log.Entries(); len(got) != 1 || got[0].ID != 2 {
+		t.Errorf("na Clear en nog een regel: %+v, want één regel met ID 2", got)
+	}
+}
+
+func TestNilCommandLogDoesNothing(t *testing.T) {
+	t.Parallel()
+
+	var log *CommandLog
+	log.add(CommandEntry{})
+	log.Clear()
+	if got := log.Entries(); got != nil {
+		t.Errorf("Entries() = %v, want nil", got)
+	}
+}
+
+func TestDisplayCommandQuotesWhatTheShellWouldSplit(t *testing.T) {
+	t.Parallel()
+
+	got := displayCommand([]string{"commit", "-m", "fix: it's broken", "--", "a b.txt", ""})
+	want := `git commit -m 'fix: it'\''s broken' -- 'a b.txt' ''`
+	if got != want {
+		t.Errorf("displayCommand = %s, want %s", got, want)
+	}
+}
+
+func TestRunnerLogsSuccessAndFailure(t *testing.T) {
+	requireGit(t)
+
+	dir := newRepo(t)
+	r := NewRunner()
+	ctx := context.Background()
+
+	if _, err := r.Read(ctx, dir, "status", "--porcelain"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Run(ctx, dir, "checkout", "bestaat-niet"); err == nil {
+		t.Fatal("verwachtte een fout")
+	}
+
+	entries := r.Commands().Entries()
+	if len(entries) != 2 {
+		t.Fatalf("%d regels, want 2: %+v", len(entries), entries)
+	}
+
+	failed, ok := entries[0], entries[1]
+	if failed.Command != "git checkout bestaat-niet" || !failed.Failed() || failed.ReadOnly || failed.Output == "" || failed.Dir != dir {
+		t.Errorf("mislukte aanroep = %+v", failed)
+	}
+	if ok.Command != "git status --porcelain" || ok.Failed() || !ok.ReadOnly || ok.Output != "" {
+		t.Errorf("gelukte aanroep = %+v: zonder vaste opties, met de uitvoer leeg", ok)
+	}
+}
+
+func TestRunnerLogHidesSecrets(t *testing.T) {
+	requireGit(t)
+
+	dir := newRepo(t)
+	r := NewRunner()
+
+	const token = "ghp_abcdefghijklmnopqrstuvwxyz0123456789"
+	_, _ = r.Run(context.Background(), dir, "remote", "add", "origin", "https://jan:"+token+"@github.com/team/repo.git")
+
+	entries := r.Commands().Entries()
+	if len(entries) != 1 {
+		t.Fatalf("%d regels, want 1", len(entries))
+	}
+	if strings.Contains(entries[0].Command, token) || !strings.Contains(entries[0].Command, "<redacted>") {
+		t.Errorf("command = %s", entries[0].Command)
+	}
+}

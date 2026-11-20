@@ -12,16 +12,39 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as git$0 from "../git/models.js";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as $models from "./models.js";
+
+/**
+ * ClearCommandLog maakt het commandolog leeg.
+ */
+export function ClearCommandLog(): $CancellablePromise<void> {
+    return $Call.ByID(984987032);
+}
+
+/**
+ * CommandLog geeft de laatste aanroepen van git door de app, de nieuwste eerst: voor het paneel
+ * Command log. Het log staat alleen in het geheugen en bevat geen wachtwoorden of tokens.
+ */
+export function CommandLog(): $CancellablePromise<git$0.CommandEntry[]> {
+    return $Call.ByID(2329939725).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
 
 /**
  * GitInfo zoekt git op en vraagt de versie op.
  */
 export function GitInfo(): $CancellablePromise<$models.GitInfo> {
     return $Call.ByID(2304419124).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType2($result);
     });
 }
 
 // Private type creation functions
-const $$createType0 = $models.GitInfo.createFrom;
+const $$createType0 = git$0.CommandEntry.createFrom;
+const $$createType1 = $Create.Array($$createType0);
+const $$createType2 = $models.GitInfo.createFrom;
