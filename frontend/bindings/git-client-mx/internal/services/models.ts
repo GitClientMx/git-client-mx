@@ -452,7 +452,7 @@ export class BisectState {
 
     /**
      * NoCheckout betekent een bisect uit de terminal met `--no-checkout`: de werkmap verandert niet
-     * mee, dus het testcommando draaien kan niet.
+     * mee. De automatische bisect test dan elke commit in een tijdelijke kopie (zonder .git).
      */
     "noCheckout": boolean;
 
@@ -1827,6 +1827,62 @@ export enum EdgeKind {
      * EdgeBottom loopt van de commit in baan From naar de onderkant van baan To.
      */
     EdgeBottom = "bottom",
+};
+
+/**
+ * FailedPick is wat de app onthield van een cherry-pick of revert die niet ondertekend kon worden.
+ */
+export class FailedPick {
+    "kind": FailedPickKind;
+
+    /**
+     * Hash is de commit die toegepast of teruggedraaid werd.
+     */
+    "hash": string;
+
+    /**
+     * Subject is het onderwerp van die commit, voor in de vraag.
+     */
+    "subject": string;
+
+    /** Creates a new FailedPick instance. */
+    constructor($$source: Partial<FailedPick> = {}) {
+        if (!("kind" in $$source)) {
+            this["kind"] = FailedPickKind.$zero;
+        }
+        if (!("hash" in $$source)) {
+            this["hash"] = "";
+        }
+        if (!("subject" in $$source)) {
+            this["subject"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new FailedPick instance from a string or object.
+     */
+    static createFrom($$source: any = {}): FailedPick {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new FailedPick($$parsedSource as Partial<FailedPick>);
+    }
+}
+
+/**
+ * FailedPickKind is welke actie het was.
+ */
+export enum FailedPickKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De acties waarvan de ondertekening kan mislukken zonder dat er een bewerking blijft lopen.
+     */
+    FailedPickCherryPick = "cherryPick",
+    FailedPickRevert = "revert",
 };
 
 /**
@@ -4389,14 +4445,14 @@ export class PullRequestInput {
      * Creates a new PullRequestInput instance from a string or object.
      */
     static createFrom($$source: any = {}): PullRequestInput {
-        const $$createField4_0 = $Create.Array($Create.Any);
-        const $$createField5_0 = $Create.Array($Create.Any);
+        const $$createField5_0 = $$createType5;
+        const $$createField6_0 = $$createType5;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("labels" in $$parsedSource) {
-            $$parsedSource["labels"] = $$createField4_0($$parsedSource["labels"]);
+            $$parsedSource["labels"] = $$createField5_0($$parsedSource["labels"]);
         }
         if ("reviewers" in $$parsedSource) {
-            $$parsedSource["reviewers"] = $$createField5_0($$parsedSource["reviewers"]);
+            $$parsedSource["reviewers"] = $$createField6_0($$parsedSource["reviewers"]);
         }
         return new PullRequestInput($$parsedSource as Partial<PullRequestInput>);
     }
@@ -4450,7 +4506,7 @@ export class PullRequestResult {
      * Creates a new PullRequestResult instance from a string or object.
      */
     static createFrom($$source: any = {}): PullRequestResult {
-        const $$createField4_0 = $Create.Array($Create.Any);
+        const $$createField4_0 = $$createType5;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("warnings" in $$parsedSource) {
             $$parsedSource["warnings"] = $$createField4_0($$parsedSource["warnings"]);
@@ -5288,7 +5344,8 @@ export class Reflog {
  */
 export class ReflogEntry {
     /**
-     * Ref is "HEAD" of de naam van een lokale branch ("main").
+     * Ref is "HEAD", de naam van een lokale branch ("main") of de HEAD van een andere
+     * worktree ("worktree agent-1").
      */
     "ref": string;
     "hash": string;
@@ -5402,6 +5459,62 @@ export class ReleaseOption {
     static createFrom($$source: any = {}): ReleaseOption {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new ReleaseOption($$parsedSource as Partial<ReleaseOption>);
+    }
+}
+
+/**
+ * ReleasePageInfo is de release bij een tag zoals de forge hem toont, voor wie een release volgt.
+ */
+export class ReleasePageInfo {
+    /**
+     * Found: de forge heeft een release bij deze tag. Zonder is de rest leeg: hij komt misschien nog
+     * (een workflow maakt hem na de tag), of er is nooit een.
+     */
+    "found": boolean;
+
+    /**
+     * URL is de pagina op de forge.
+     */
+    "url": string;
+    "name": string;
+
+    /**
+     * Assets is hoeveel bestanden er bij staan (zonder de broncode die de forge zelf maakt).
+     */
+    "assets": number;
+    "draft": boolean;
+    "prerelease": boolean;
+
+    /** Creates a new ReleasePageInfo instance. */
+    constructor($$source: Partial<ReleasePageInfo> = {}) {
+        if (!("found" in $$source)) {
+            this["found"] = false;
+        }
+        if (!("url" in $$source)) {
+            this["url"] = "";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("assets" in $$source)) {
+            this["assets"] = 0;
+        }
+        if (!("draft" in $$source)) {
+            this["draft"] = false;
+        }
+        if (!("prerelease" in $$source)) {
+            this["prerelease"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ReleasePageInfo instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ReleasePageInfo {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ReleasePageInfo($$parsedSource as Partial<ReleasePageInfo>);
     }
 }
 
@@ -5525,62 +5638,6 @@ export class ReleasePlan {
 }
 
 /**
- * ReleasePageInfo is de release bij een tag zoals de forge hem toont, voor wie een release volgt.
- */
-export class ReleasePageInfo {
-    /**
-     * Found: de forge heeft een release bij deze tag. Zonder is de rest leeg: hij komt misschien nog
-     * (een workflow maakt hem na de tag), of er is nooit een.
-     */
-    "found": boolean;
-
-    /**
-     * URL is de pagina op de forge.
-     */
-    "url": string;
-    "name": string;
-
-    /**
-     * Assets is hoeveel bestanden er bij staan (zonder de broncode die de forge zelf maakt).
-     */
-    "assets": number;
-    "draft": boolean;
-    "prerelease": boolean;
-
-    /** Creates a new ReleasePageInfo instance. */
-    constructor($$source: Partial<ReleasePageInfo> = {}) {
-        if (!("found" in $$source)) {
-            this["found"] = false;
-        }
-        if (!("url" in $$source)) {
-            this["url"] = "";
-        }
-        if (!("name" in $$source)) {
-            this["name"] = "";
-        }
-        if (!("assets" in $$source)) {
-            this["assets"] = 0;
-        }
-        if (!("draft" in $$source)) {
-            this["draft"] = false;
-        }
-        if (!("prerelease" in $$source)) {
-            this["prerelease"] = false;
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new ReleasePageInfo instance from a string or object.
-     */
-    static createFrom($$source: any = {}): ReleasePageInfo {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new ReleasePageInfo($$parsedSource as Partial<ReleasePageInfo>);
-    }
-}
-
-/**
  * ReleaseRequest is de tag die de gebruiker wil maken.
  */
 export class ReleaseRequest {
@@ -5662,7 +5719,7 @@ export class ReleaseResult {
      * Creates a new ReleaseResult instance from a string or object.
      */
     static createFrom($$source: any = {}): ReleaseResult {
-        const $$createField3_0 = $Create.Array($Create.Any);
+        const $$createField3_0 = $$createType5;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("warnings" in $$parsedSource) {
             $$parsedSource["warnings"] = $$createField3_0($$parsedSource["warnings"]);
@@ -6212,80 +6269,6 @@ export class SigningInfo {
 }
 
 /**
- * SigningMethod is hoe commits ondertekend worden.
- */
-export enum SigningMethod {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    /**
-     * De manieren.
-     */
-    SigningOff = "off",
-    SigningSSH = "ssh",
-
-    /**
-     * SigningGPG is GPG of X.509 (gpgsm): niet via de app ingesteld.
-     */
-    SigningGPG = "gpg",
-};
-
-/**
- * SigningPlan is wat een SigningRequest verandert, om vooraf te tonen.
- */
-export class SigningPlan {
-    "scope": SigningScope;
-    "changes": ConfigChange[];
-
-    /**
-     * AllowedSignersFile en AllowedSignersLine: de app zet deze regel in dit bestand; leeg als
-     * het niet hoeft.
-     */
-    "allowedSignersFile": string;
-    "allowedSignersLine": string;
-
-    /**
-     * ReplacesGPG: in deze scope wordt nu met GPG ondertekend; Apply vraagt dan ReplaceGPG.
-     */
-    "replacesGPG": boolean;
-
-    /** Creates a new SigningPlan instance. */
-    constructor($$source: Partial<SigningPlan> = {}) {
-        if (!("scope" in $$source)) {
-            this["scope"] = SigningScope.$zero;
-        }
-        if (!("changes" in $$source)) {
-            this["changes"] = [];
-        }
-        if (!("allowedSignersFile" in $$source)) {
-            this["allowedSignersFile"] = "";
-        }
-        if (!("allowedSignersLine" in $$source)) {
-            this["allowedSignersLine"] = "";
-        }
-        if (!("replacesGPG" in $$source)) {
-            this["replacesGPG"] = false;
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new SigningPlan instance from a string or object.
-     */
-    static createFrom($$source: any = {}): SigningPlan {
-        const $$createField1_0 = $$createType100;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("changes" in $$parsedSource) {
-            $$parsedSource["changes"] = $$createField1_0($$parsedSource["changes"]);
-        }
-        return new SigningPlan($$parsedSource as Partial<SigningPlan>);
-    }
-}
-
-/**
  * SigningKeyResult is wat het zetten van een sleutel opleverde.
  */
 export class SigningKeyResult {
@@ -6375,6 +6358,80 @@ export class SigningKeySupport {
     static createFrom($$source: any = {}): SigningKeySupport {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new SigningKeySupport($$parsedSource as Partial<SigningKeySupport>);
+    }
+}
+
+/**
+ * SigningMethod is hoe commits ondertekend worden.
+ */
+export enum SigningMethod {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De manieren.
+     */
+    SigningOff = "off",
+    SigningSSH = "ssh",
+
+    /**
+     * SigningGPG is GPG of X.509 (gpgsm).
+     */
+    SigningGPG = "gpg",
+};
+
+/**
+ * SigningPlan is wat een SigningRequest verandert, om vooraf te tonen.
+ */
+export class SigningPlan {
+    "scope": SigningScope;
+    "changes": ConfigChange[];
+
+    /**
+     * AllowedSignersFile en AllowedSignersLine: de app zet deze regel in dit bestand; leeg als
+     * het niet hoeft.
+     */
+    "allowedSignersFile": string;
+    "allowedSignersLine": string;
+
+    /**
+     * ReplacesGPG: in deze scope wordt nu met GPG ondertekend; Apply vraagt dan ReplaceGPG.
+     */
+    "replacesGPG": boolean;
+
+    /** Creates a new SigningPlan instance. */
+    constructor($$source: Partial<SigningPlan> = {}) {
+        if (!("scope" in $$source)) {
+            this["scope"] = SigningScope.$zero;
+        }
+        if (!("changes" in $$source)) {
+            this["changes"] = [];
+        }
+        if (!("allowedSignersFile" in $$source)) {
+            this["allowedSignersFile"] = "";
+        }
+        if (!("allowedSignersLine" in $$source)) {
+            this["allowedSignersLine"] = "";
+        }
+        if (!("replacesGPG" in $$source)) {
+            this["replacesGPG"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SigningPlan instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SigningPlan {
+        const $$createField1_0 = $$createType100;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("changes" in $$parsedSource) {
+            $$parsedSource["changes"] = $$createField1_0($$parsedSource["changes"]);
+        }
+        return new SigningPlan($$parsedSource as Partial<SigningPlan>);
     }
 }
 
@@ -6839,7 +6896,7 @@ export class Status {
 }
 
 /**
- * Submodule is één submodule op het eerste niveau.
+ * Submodule is één submodule, op het eerste niveau of dieper.
  */
 export class Submodule {
     "name": string;
@@ -6888,7 +6945,8 @@ export class Submodule {
     "untracked": boolean;
 
     /**
-     * Nested: de submodule heeft zelf submodules; die toont de app als je hem als tab opent.
+     * Nested: de submodule heeft zelf submodules (een eigen .gitmodules). Is hij uitgecheckt, dan
+     * staan ze erna in de lijst, tot MaxSubmoduleDepth niveaus diep.
      */
     "nested": boolean;
 

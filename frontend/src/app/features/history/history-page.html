@@ -53,6 +53,7 @@
   @if (actionErrorMessage(); as message) {
     <app-error-banner [message]="message" [detail]="actionError()?.detail ?? ''" (dismissed)="dismissActionError()">
       <app-stash-retry [error]="actionError()" />
+      <app-failed-pick-actions />
       <app-ask-claude [error]="actionError()" />
   </app-error-banner>
   }

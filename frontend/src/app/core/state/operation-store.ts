@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, OperationKind, OperationState, RebasePlan, RebaseRequest } from '../wails/backend';
+import { Backend, FailedPick, OperationKind, OperationState, RebasePlan, RebaseRequest } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
 import { StashStore } from './stash-store';
@@ -27,6 +27,7 @@ export class OperationStore {
 
   private readonly busyState = signal(false);
   private readonly errorState = signal<AppError | null>(null);
+  private readonly failedPickState = signal<FailedPick | null>(null);
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
 
@@ -42,12 +43,21 @@ export class OperationStore {
   readonly busy = this.busyState.asReadonly();
   /** Waarom de laatste actie mislukte. */
   readonly error = this.errorState.asReadonly();
+  /**
+   * De cherry-pick of revert waarvan de ondertekening net mislukte, met de wijzigingen nog gestaged
+   * en niets anders in de werkmap. Dan kan de gebruiker ze weggooien of het opnieuw proberen. `null`
+   * als dat niet zo is, of als er sindsdien iets veranderde.
+   */
+  readonly failedPick = this.failedPickState.asReadonly();
 
   constructor() {
 
     effect(() => {
       this.root();
-      untracked(() => this.errorState.set(null));
+      untracked(() => {
+        this.errorState.set(null);
+        this.failedPickState.set(null);
+      });
     });
   }
 
@@ -128,10 +138,23 @@ export class OperationStore {
     return this.act((root) => this.backend.abortOperation(root));
   }
 
+  /** Gooit de gestagede wijzigingen van de mislukte revert weg. */
+  discardFailedPick(): Promise<OperationOutcome> {
+
+    return this.act((root) => this.backend.discardFailedPick(root));
+  }
+
+  /** Gooit ze weg en doet de revert opnieuw, voor als de ondertekening intussen werkt. */
+  retryFailedPick(): Promise<OperationOutcome> {
+
+    return this.act((root) => this.backend.retryFailedPick(root));
+  }
+
   /** Verbergt de fout van de laatste actie. */
   dismissError(): void {
 
     this.errorState.set(null);
+    this.failedPickState.set(null);
   }
 
   /** Voert een actie uit; met `label` kan hij na opbergen opnieuw (zie StashStore). */
@@ -145,6 +168,7 @@ export class OperationStore {
 
     this.busyState.set(true);
     this.errorState.set(null);
+    this.failedPickState.set(null);
 
     try {
       await action(root);
@@ -163,10 +187,27 @@ export class OperationStore {
         this.stash.offer(label, () => this.act(action, label));
       }
 
+      if (appError.code.startsWith('signing_')) {
+        await this.loadFailedPick(root);
+      }
+
       return 'failed';
     } finally {
       this.busyState.set(false);
       await this.changes.refresh();
+    }
+  }
+
+  /** Vraagt of de ondertekening bij een revert mislukte met alleen zijn wijzigingen gestaged. */
+  private async loadFailedPick(root: string): Promise<void> {
+
+    try {
+      const pick = await this.backend.failedPick(root);
+
+      this.failedPickState.set(pick.hash === '' ? null : pick);
+    } catch {
+      // Zonder dit blijft het bij de gewone fout: de wijzigingen staan in Changes.
+      this.failedPickState.set(null);
     }
   }
 }

@@ -20,6 +20,8 @@ import {
   DossierCommit,
   EdgeKind,
   EndpointStatus,
+  FailedPick,
+  FailedPickKind,
   FileDiff,
   FileStatus,
   GitInfo,
@@ -252,6 +254,12 @@ export function runningOperation(overrides: Partial<OperationState> = {}): Opera
     edit: false,
     ...overrides,
   };
+}
+
+/** Een revert zonder mislukte ondertekening: een lege hash, zoals de backend dat zegt. */
+export function failedPick(overrides: Partial<FailedPick> = {}): FailedPick {
+
+  return { kind: FailedPickKind.$zero, hash: '', subject: '', ...overrides };
 }
 
 /** Een status met de gegeven bestanden. */
@@ -693,6 +701,9 @@ export function createFakeBackend(): FakeBackend {
     ),
     cherryPick: vi.fn<Backend['cherryPick']>().mockResolvedValue(undefined),
     revert: vi.fn<Backend['revert']>().mockResolvedValue(undefined),
+    failedPick: vi.fn<Backend['failedPick']>().mockResolvedValue(failedPick()),
+    discardFailedPick: vi.fn<Backend['discardFailedPick']>().mockResolvedValue(undefined),
+    retryFailedPick: vi.fn<Backend['retryFailedPick']>().mockResolvedValue(undefined),
     deleteBranch: vi.fn<Backend['deleteBranch']>().mockResolvedValue(undefined),
     fetch: vi.fn<Backend['fetch']>(() => operation(undefined)),
     fetchInBackground: vi.fn<Backend['fetchInBackground']>().mockResolvedValue(true),

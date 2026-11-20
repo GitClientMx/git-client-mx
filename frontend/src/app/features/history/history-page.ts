@@ -24,6 +24,7 @@ import { Splitter } from '../../shared/ui/splitter';
 import { AskClaude } from '../assistant/ask-claude';
 import { askBisectStart } from '../bisect/bisect-start';
 import { olderFirst, openCompare } from '../compare/compare-link';
+import { FailedPickActions } from '../operation/failed-pick-actions';
 import { StashRetry } from '../stash/stash-retry';
 import { CommitDetailsView } from './commit-details';
 import { CommitList } from './commit-list';
@@ -62,7 +63,7 @@ interface MenuCommit {
  */
 @Component({
   selector: 'app-history-page',
-  imports: [ErrorBanner, CdkMenu, CdkMenuItem, CommitList, CommitDetailsView, DiffPanel, Icon, Splitter, AskClaude, StashRetry],
+  imports: [ErrorBanner, CdkMenu, CdkMenuItem, CommitList, CommitDetailsView, DiffPanel, Icon, Splitter, AskClaude, StashRetry, FailedPickActions],
   templateUrl: './history-page.html',
   styleUrl: './history-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

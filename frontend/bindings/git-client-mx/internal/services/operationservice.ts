@@ -39,6 +39,27 @@ export function Continue(root: string): $CancellablePromise<void> {
 }
 
 /**
+ * DiscardFailedPick gooit de gestagede wijzigingen van de mislukte cherry-pick of revert weg:
+ * een harde reset naar HEAD, na een snapshot. Zonder onthouden mislukte actie, of als de
+ * repository er intussen anders voorstaat, is de fout not_found en gebeurt er niets.
+ */
+export function DiscardFailedPick(root: string): $CancellablePromise<void> {
+    return $Call.ByID(2624979082, root);
+}
+
+/**
+ * FailedPick geeft de cherry-pick of revert waarvan de ondertekening net mislukte en waarvan de
+ * wijzigingen nog gestaged staan, of een lege waarde (Hash is leeg) als er geen is, of als de
+ * repository er intussen anders voorstaat: HEAD verschoven, een bewerking bezig of nieuwe
+ * wijzigingen erbij.
+ */
+export function FailedPick(root: string): $CancellablePromise<$models.FailedPick> {
+    return $Call.ByID(1317216044, root).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * InteractiveRebase herschrijft de commits van request.From tot HEAD volgens request.Steps, met
  * `git rebase -i`. Stopt git voor conflicten, dan is de fout conflict en loopt de rebase nog;
  * stopt hij bij een edit, dan is er geen fout en loopt hij ook nog. Is hij af, dan kan het
@@ -54,7 +75,7 @@ export function InteractiveRebase(root: string, request: $models.RebaseRequest):
  */
 export function InteractiveRebasePlan(root: string, $from: string): $CancellablePromise<$models.RebasePlan> {
     return $Call.ByID(2413740511, root, $from).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
 }
 
@@ -85,6 +106,15 @@ export function Rebase(root: string, onto: string): $CancellablePromise<void> {
 }
 
 /**
+ * RetryFailedPick gooit de gestagede wijzigingen weg (zie DiscardFailedPick) en doet de cherry-pick
+ * of revert opnieuw, voor als de ondertekening intussen is hersteld. Mislukt het weer, dan staat
+ * alles er weer zoals na de eerste keer.
+ */
+export function RetryFailedPick(root: string): $CancellablePromise<void> {
+    return $Call.ByID(3184576850, root);
+}
+
+/**
  * Revert maakt een commit die commit hash terugdraait. Bij conflicten loopt de revert nog.
  */
 export function Revert(root: string, hash: string): $CancellablePromise<void> {
@@ -100,4 +130,5 @@ export function Skip(root: string): $CancellablePromise<void> {
 }
 
 // Private type creation functions
-const $$createType0 = $models.RebasePlan.createFrom;
+const $$createType0 = $models.FailedPick.createFrom;
+const $$createType1 = $models.RebasePlan.createFrom;
