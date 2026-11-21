@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 866 292" role="presentation" aria-hidden="true" focusable="false">
+<style>
+.t{fill:var(--sl-color-text);font-family:var(--sl-font,system-ui,sans-serif);font-size:16px}
+.s{fill:var(--sl-color-gray-2);font-family:var(--sl-font,system-ui,sans-serif);font-size:13px}
+.b{font-weight:600}
+.ar{stroke:var(--sl-color-gray-2);stroke-width:1.5;fill:none}
+.ah{fill:var(--sl-color-gray-2)}
+.box{fill:var(--sl-color-bg-nav,var(--sl-color-bg));stroke:var(--sl-color-gray-3);stroke-width:1.5}
+.boxa{fill:var(--sl-color-accent-low);stroke:var(--sl-color-accent);stroke-width:1.5}
+.boxd{fill:none;stroke:var(--sl-color-gray-3);stroke-width:1.5;stroke-dasharray:5 4}
+.gone{opacity:.45}
+</style>
+<text class="s b" x="8" y="22">Before: A landed on main as a squash, B still sits on A's own commits</text>
+<text class="s b" x="8" y="62">main</text>
+<rect class="box" x="70" y="40" width="110" height="36" rx="6"/><text class="t" x="125" y="64" text-anchor="middle">base</text>
+<rect class="boxa" x="230" y="40" width="150" height="36" rx="6"/><text class="t" x="305" y="64" text-anchor="middle">A (squashed)</text>
+<line class="ar" x1="180" y1="58" x2="230" y2="58"/>
+<text class="s b" x="8" y="132">agent/b</text>
+<rect class="box gone" x="230" y="110" width="110" height="36" rx="6"/><text class="t gone" x="285" y="134" text-anchor="middle">A1</text>
+<rect class="box gone" x="370" y="110" width="110" height="36" rx="6"/><text class="t gone" x="425" y="134" text-anchor="middle">A2</text>
+<rect class="box" x="510" y="110" width="110" height="36" rx="6"/><text class="t" x="565" y="134" text-anchor="middle">B1</text>
+<rect class="box" x="650" y="110" width="110" height="36" rx="6"/><text class="t" x="705" y="134" text-anchor="middle">B2</text>
+<path class="ar" d="M125 76 L125 128 L230 128"/>
+<line class="ar" x1="340" y1="128" x2="370" y2="128"/><line class="ar" x1="480" y1="128" x2="510" y2="128"/><line class="ar" x1="620" y1="128" x2="650" y2="128"/>
+<text class="s" x="355" y="170" text-anchor="middle">A's commits, already on main as A</text>
+<text class="s" x="635" y="170" text-anchor="middle">B's own commits</text>
+<text class="s b" x="8" y="212">After Rebase onto main: only B's own commits are replayed</text>
+<text class="s b" x="8" y="252">main</text>
+<rect class="box" x="70" y="230" width="110" height="36" rx="6"/><text class="t" x="125" y="254" text-anchor="middle">base</text>
+<rect class="box" x="230" y="230" width="150" height="36" rx="6"/><text class="t" x="305" y="254" text-anchor="middle">A (squashed)</text>
+<rect class="boxa" x="410" y="230" width="110" height="36" rx="6"/><text class="t" x="465" y="254" text-anchor="middle">B1'</text>
+<rect class="boxa" x="550" y="230" width="110" height="36" rx="6"/><text class="t" x="605" y="254" text-anchor="middle">B2'</text>
+<line class="ar" x1="180" y1="248" x2="230" y2="248"/><line class="ar" x1="380" y1="248" x2="410" y2="248"/><line class="ar" x1="520" y1="248" x2="550" y2="248"/>
+<text class="s" x="690" y="254">agent/b, no longer on top of A</text>
+</svg>

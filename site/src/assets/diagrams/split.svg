@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 866 276" role="presentation" aria-hidden="true" focusable="false">
+<style>
+.t{fill:var(--sl-color-text);font-family:var(--sl-font,system-ui,sans-serif);font-size:16px}
+.s{fill:var(--sl-color-gray-2);font-family:var(--sl-font,system-ui,sans-serif);font-size:13px}
+.b{font-weight:600}
+.ar{stroke:var(--sl-color-gray-2);stroke-width:1.5;fill:none}
+.ah{fill:var(--sl-color-gray-2)}
+.box{fill:var(--sl-color-bg-nav,var(--sl-color-bg));stroke:var(--sl-color-gray-3);stroke-width:1.5}
+.boxa{fill:var(--sl-color-accent-low);stroke:var(--sl-color-accent);stroke-width:1.5}
+.boxd{fill:none;stroke:var(--sl-color-gray-3);stroke-width:1.5;stroke-dasharray:5 4}
+.gone{opacity:.45}
+</style>
+<defs><marker id="ah-split" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+<text class="s b" x="8" y="64">Before</text>
+<text class="s b" x="8" y="214">After</text>
+<rect class="box" x="70" y="40" width="726" height="44" rx="6"/>
+<text class="t" x="433" y="67" text-anchor="middle">Add rate limiting, favourites and docs  (4 files, 6 hunks)</text>
+<rect class="boxa" x="70" y="190" width="226" height="44" rx="6"/><text class="t" x="183" y="217" text-anchor="middle">Add the rate limiter</text>
+<rect class="boxa" x="320" y="190" width="226" height="44" rx="6"/><text class="t" x="433" y="217" text-anchor="middle">Reject clients over the limit</text>
+<rect class="boxa" x="570" y="190" width="226" height="44" rx="6"/><text class="t" x="683" y="217" text-anchor="middle">Document the limits</text>
+<path class="ar" d="M183 84 L183 190" marker-end="url(#ah-split)"/>
+<path class="ar" d="M433 84 L433 190" marker-end="url(#ah-split)"/>
+<path class="ar" d="M683 84 L683 190" marker-end="url(#ah-split)"/>
+<text class="s" x="193" y="142">rate-limit.ts</text>
+<text class="s" x="443" y="142">server.ts, the 429 hunk</text>
+<text class="s" x="693" y="142">README.md</text>
+<text class="s" x="433" y="262" text-anchor="middle">you give each hunk to a commit; the last one must equal the old tip exactly</text>
+</svg>

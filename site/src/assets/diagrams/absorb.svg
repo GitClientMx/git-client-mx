@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 866 262" role="presentation" aria-hidden="true" focusable="false">
+<style>
+.t{fill:var(--sl-color-text);font-family:var(--sl-font,system-ui,sans-serif);font-size:16px}
+.s{fill:var(--sl-color-gray-2);font-family:var(--sl-font,system-ui,sans-serif);font-size:13px}
+.b{font-weight:600}
+.ar{stroke:var(--sl-color-gray-2);stroke-width:1.5;fill:none}
+.ah{fill:var(--sl-color-gray-2)}
+.box{fill:var(--sl-color-bg-nav,var(--sl-color-bg));stroke:var(--sl-color-gray-3);stroke-width:1.5}
+.boxa{fill:var(--sl-color-accent-low);stroke:var(--sl-color-accent);stroke-width:1.5}
+.boxd{fill:none;stroke:var(--sl-color-gray-3);stroke-width:1.5;stroke-dasharray:5 4}
+.gone{opacity:.45}
+</style>
+<defs><marker id="ah-absorb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+<text class="s b" x="20" y="24">Staged changes</text>
+<text class="s b" x="520" y="24">Where each one goes</text>
+<rect class="box" x="20" y="40" width="300" height="50" rx="6"/>
+<text class="t" x="36" y="62">src/tides.ts</text><text class="s" x="36" y="80">the flat-curve check</text>
+<rect class="boxa" x="520" y="40" width="326" height="50" rx="6"/>
+<text class="t" x="536" y="62">Fix the low tide detection</text><text class="s" x="536" y="80">last changed those lines</text>
+<path class="ar" d="M320 65 L518 65" marker-end="url(#ah-absorb)"/>
+<rect class="box" x="20" y="108" width="300" height="50" rx="6"/>
+<text class="t" x="36" y="130">README.md</text><text class="s" x="36" y="148">the Returns line</text>
+<rect class="boxa" x="520" y="108" width="326" height="50" rx="6"/>
+<text class="t" x="536" y="130">Document the API</text><text class="s" x="536" y="148">last changed those lines</text>
+<path class="ar" d="M320 133 L518 133" marker-end="url(#ah-absorb)"/>
+<rect class="box" x="20" y="176" width="300" height="50" rx="6"/>
+<text class="t" x="36" y="198">src/tides.ts</text><text class="s" x="36" y="216">the HOUR constant</text>
+<rect class="boxd" x="520" y="176" width="326" height="50" rx="6"/>
+<text class="t" x="536" y="198">Stays staged</text><text class="s" x="536" y="216">its lines come from an older commit</text>
+<path class="ar" d="M320 201 L518 201" stroke-dasharray="5 4" marker-end="url(#ah-absorb)"/>
+<text class="s" x="20" y="252">Each target gets a fixup! commit; an autosquash rebase then folds them in. Messages stay as they are.</text>
+</svg>
