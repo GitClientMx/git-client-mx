@@ -64,6 +64,11 @@ export const MergequeueChanged = "mergequeue:changed";
 export const RepoChanged = "repo:changed";
 
 /**
+ * Name of the custom event "semantic:changed".
+ */
+export const SemanticChanged = "semantic:changed";
+
+/**
  * Name of the custom event "sync:progress".
  */
 export const SyncProgress = "sync:progress";

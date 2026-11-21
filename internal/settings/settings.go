@@ -119,6 +119,9 @@ type data struct {
 	// TestCommands is per repository (het pad van de hoofdwerkmap, zie repositoryKey) het
 	// testcommando van de merge-wachtrij.
 	TestCommands map[string]string `json:"testCommands,omitempty"`
+	// BuildCommands is per repository (zie repositoryKey) het snelle controlecommando voor de
+	// semantische controle van paren agent-branches (81): alleen compileren, type-check of linter.
+	BuildCommands map[string]string `json:"buildCommands,omitempty"`
 	// AutoFeedback is per repository (zie repositoryKey) hoe vaak de merge-wachtrij een agent zijn
 	// fout vanzelf doorgeeft; ontbreekt de repository, dan is het uit.
 	AutoFeedback map[string]int `json:"autoFeedback,omitempty"`
@@ -355,6 +358,44 @@ func (s *Store) SetTestCommand(repository, command string) error {
 			d.TestCommands = map[string]string{}
 		}
 		d.TestCommands[key] = command
+	}
+
+	return s.save(d)
+}
+
+// BuildCommand is het snelle controlecommando (bouwen, type-check, linter; geen tests) waarmee de
+// app op de achtergrond paren agent-branches controleert, voor de repository met hoofdwerkmap
+// repository; leeg als er geen is. Net als het testcommando staat het in de instellingen van de
+// app en niet in de repository.
+func (s *Store) BuildCommand(repository string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return "", err
+	}
+
+	return d.BuildCommands[repositoryKey(repository)], nil
+}
+
+// SetBuildCommand bewaart het controlecommando voor de repository; leeg haalt het weg.
+func (s *Store) SetBuildCommand(repository, command string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	key := repositoryKey(repository)
+	if command == "" {
+		delete(d.BuildCommands, key)
+	} else {
+		if d.BuildCommands == nil {
+			d.BuildCommands = map[string]string{}
+		}
+		d.BuildCommands[key] = command
 	}
 
 	return s.save(d)

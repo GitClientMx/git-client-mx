@@ -104,6 +104,8 @@ export type FakeBackend = Mocked & {
   emitTerminalPrompt(change: TerminalPrompt): void;
   /** Doet alsof de merge-wachtrij van de repository met deze hoofdwerkmap veranderde. */
   emitMergeQueue(main: string): void;
+  /** Doet alsof de semantische controle van de repository met deze hoofdwerkmap veranderde. */
+  emitSemantic(main: string): void;
   /** Doet alsof de automatische bisect van een repository voortgang meldt. */
   emitBisectRun(root: string, run: BisectRun): void;
 };
@@ -640,6 +642,7 @@ export function createFakeBackend(): FakeBackend {
   const exitListeners = new Set<(exit: TerminalExit) => void>();
   const promptListeners = new Set<(change: TerminalPrompt) => void>();
   const queueListeners = new Set<(main: string) => void>();
+  const semanticListeners = new Set<(main: string) => void>();
   const bisectListeners = new Set<(root: string, run: BisectRun) => void>();
 
   return {
@@ -681,6 +684,20 @@ export function createFakeBackend(): FakeBackend {
     emitMergeQueue(main: string): void {
 
       queueListeners.forEach((listener) => listener(main));
+    },
+    semanticConflicts: vi.fn<Backend['semanticConflicts']>().mockResolvedValue({ command: '', warnings: [], checking: false, pairs: 0, skipped: 0 }),
+    sendSemanticFeedback: vi.fn<Backend['sendSemanticFeedback']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
+    stopSemanticCheck: vi.fn<Backend['stopSemanticCheck']>().mockResolvedValue(undefined),
+    buildCommand: vi.fn<Backend['buildCommand']>().mockResolvedValue(''),
+    setBuildCommand: vi.fn<Backend['setBuildCommand']>().mockResolvedValue(undefined),
+    onSemanticConflicts: vi.fn<Backend['onSemanticConflicts']>((handler) => {
+      semanticListeners.add(handler);
+
+      return () => semanticListeners.delete(handler);
+    }),
+    emitSemantic(main: string): void {
+
+      semanticListeners.forEach((listener) => listener(main));
     },
     worktrees: vi.fn<Backend['worktrees']>(() => Promise.resolve(worktreeList())),
     worktreeFiles: vi.fn<Backend['worktreeFiles']>().mockResolvedValue([]),

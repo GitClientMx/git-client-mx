@@ -64,6 +64,7 @@ func init() {
 	application.RegisterEvent[services.TerminalExit](services.EventTerminalExited)
 	application.RegisterEvent[services.TerminalPrompt](services.EventTerminalPrompt)
 	application.RegisterEvent[string](services.EventMergeQueue)
+	application.RegisterEvent[string](services.EventSemanticConflicts)
 	application.RegisterEvent[string](services.EventAttentionOpen)
 	application.RegisterEvent[string](services.EventLaunchOpen)
 	application.RegisterEvent[services.BisectRunEvent](services.EventBisectRun)
@@ -262,6 +263,9 @@ func main() {
 		}
 	}
 	queue := services.NewMergeQueue(workspace, worktrees, statuses, store, runShell, helper, notifier)
+	// Paren open agent-branches die schoon mergen maar samen niet bouwen (81), met een snel
+	// controlecommando per repository uit de instellingen.
+	semantic := services.NewSemanticService(workspace, worktrees, store, runShell, notifier)
 	lessons = services.NewLessonService(workspace, store, queue)
 	// Proef-worktrees van een eerder proces dat tijdens een test stopte; op de achtergrond, want
 	// git kan er even over doen en de app hoeft er niet op te wachten.
@@ -325,6 +329,7 @@ func main() {
 	}
 	notices := services.NewAgentAttention(noticeOptions)
 	notices.Watch(terminals, statuses, queue)
+	notices.WatchSemantic(semantic)
 
 	// De installer van een update kan de bestanden pas vervangen als de app dicht is.
 	var app *application.App
@@ -374,6 +379,7 @@ func main() {
 			application.NewService(boundaries),
 			application.NewService(terminals),
 			application.NewService(queue),
+			application.NewService(semantic),
 			application.NewService(lessons),
 			application.NewService(bisect),
 			application.NewService(bisectRepro),

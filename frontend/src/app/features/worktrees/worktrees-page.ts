@@ -9,6 +9,7 @@ import { ForgeStore } from '../../core/state/forge-store';
 import { LessonStore } from '../../core/state/lesson-store';
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { OperationStore } from '../../core/state/operation-store';
+import { SemanticStore } from '../../core/state/semantic-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
 import { describeError, errorText } from '../../core/wails/error-messages';
@@ -22,6 +23,7 @@ import { Lessons } from './lessons';
 import { MergeQueue } from './merge-queue';
 import { TaskQueue } from './task-queue';
 import { queueState } from './merge-queue-text';
+import { semanticShort, semanticStatus } from './semantic-text';
 import { WorktreeActions } from './worktree-actions';
 import { WorktreeDetails } from './worktree-details';
 import { WorktreeStateLabel } from './worktree-state';
@@ -65,6 +67,14 @@ export class WorktreesPage {
 
   protected readonly store = inject(WorktreeStore);
   protected readonly queue = inject(MergeQueueStore);
+  protected readonly semantic = inject(SemanticStore);
+  protected readonly semanticShort = semanticShort;
+  /** Wat de knop van de semantische controle zegt; het commando zelf staat in de title. */
+  protected readonly semanticLabel = computed(() => {
+    const semantic = this.semantic;
+
+    return semanticStatus(semantic.command(), semantic.pairs(), semantic.checking(), semantic.skipped());
+  });
   protected readonly lessons = inject(LessonStore);
   protected readonly forge = inject(ForgeStore);
   protected readonly actions = inject(WorktreeActions);
@@ -127,6 +137,7 @@ export class WorktreesPage {
 
     destroyRef.onDestroy(this.store.watch());
     destroyRef.onDestroy(this.queue.watch());
+    destroyRef.onDestroy(this.semantic.watch());
   }
 
   /** Hoe lang geleden, gerekend vanaf het laatste laden van de lijst. */

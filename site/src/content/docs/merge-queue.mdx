@@ -99,6 +99,23 @@ The trial merge is made with `git merge-tree` and checked out in a temporary wor
 temp folder (`git-client-mx-trials`), where your test command runs. Merging fast-forwards your branch to
 the tested merge commit, which is why what lands is the same commit that was tested.
 
+## Two agents that cannot build together
+
+Two branches can merge without a conflict and still not build together: one renames a function, the other
+still calls the old name. The queue only sees that when the second one lands. To see it earlier, press
+**No build check** in the cockpit toolbar and give a fast command that only builds or type-checks, such as
+`go build ./...`. No tests: they are too slow to run in the background.
+
+With a command set, the app makes a trial merge of each pair of open agent branches in the background and
+runs the command on it in a temporary checkout. If the merge is clean but the command fails, both agents
+show a warning, **A and B cannot build together**, with the output. **Send to both agents** gives each of
+them the output and asks them to sort it out. It stays a warning: nothing is blocked or merged.
+
+To keep it light, it checks at most ten pairs, one at a time, and a pair again only after a new commit on
+one of its branches. **Stop check** cancels a running check. Two attempts of the same task are never a pair
+(you pick one), and if the command already fails on one branch alone, there is no warning, since the
+combination is not the cause.
+
 ## When it goes wrong
 
 - **Failed, and it works for you.** Press **Show output** on the card to read what the command printed.

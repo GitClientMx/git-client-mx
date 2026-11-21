@@ -47,6 +47,21 @@
       Auto-send: off
     }
   </button>
+  <button
+    type="button"
+    class="button button--small"
+    [disabled]="semantic.busy()"
+    [title]="semantic.command() ? 'In the background, pairs of agents that merge cleanly are built together:\n' + semantic.command() : 'Warn when two agents merge cleanly but cannot build together'"
+    (click)="actions.editBuildCommand()"
+  >
+    <app-icon name="check" [size]="14" />
+    {{ semanticLabel() }}
+  </button>
+  @if (semantic.checking()) {
+    <button type="button" class="button button--small" [disabled]="semantic.busy()" title="Stop the build check; it starts again after the next commit" (click)="semantic.stop()">
+      Stop check
+    </button>
+  }
   <button type="button" class="button button--small" [disabled]="boundaries.busy() || !store.loaded()" [title]="boundariesTitle()" (click)="editBoundaries()">
     <app-icon name="shield" [size]="14" />
     {{ boundariesLabel() }}
@@ -64,6 +79,10 @@
 
 @if (forge.actionError(); as error) {
   <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="forge.dismissError()" />
+}
+
+@if (semantic.actionError(); as error) {
+  <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="semantic.dismissError()" />
 }
 
 @if (queue.actionError(); as error) {
@@ -197,6 +216,9 @@
     }
     @for (edit of worktree.editing; track edit.path) {
       <span class="worktree__editing" [title]="edit.files.join(', ')">{{ editing(edit) }}</span>
+    }
+    @for (warning of semantic.warningsOf(worktree); track warning.first.path + warning.second.path) {
+      <span class="worktree__editing" title="Each merges cleanly, but the build check fails on both together">{{ semanticShort(warning, worktree.path) }}</span>
     }
     @if (worktree.boundaries.length > 0) {
       <span class="worktree__warning" [title]="boundaryLines(worktree)">{{ boundaryText(worktree.boundaries) }}</span>
