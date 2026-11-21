@@ -24,6 +24,7 @@ const REASONS: Record<SnapshotReason, string> = {
   [SnapshotReason.SnapshotRestore]: 'Before restoring a snapshot',
   [SnapshotReason.SnapshotRemoveWorktree]: 'Before removing the worktree',
   [SnapshotReason.SnapshotPrompt]: 'Before a prompt to the agent',
+  [SnapshotReason.SnapshotBisectRepro]: 'Before a bisect with a script',
 };
 
 /** Waarom de app de snapshot maakte, voor de gebruiker. */

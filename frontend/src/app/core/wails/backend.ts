@@ -41,6 +41,8 @@ import {
   AttentionKind,
   AttentionSetting,
   AutostartStatus,
+  BisectRepro,
+  BisectReproService,
   BisectRun,
   BisectService,
   BisectState,
@@ -208,6 +210,7 @@ export type {
   AttentionSetting,
   AutostartStatus,
   BisectCommit,
+  BisectRepro,
   BisectRun,
   BisectRunStep,
   BisectState,
@@ -399,6 +402,7 @@ export {
   AgentState,
   BisectPhase,
   BisectVerdict,
+  ReproPhase,
   BlameMoves,
   ChangeKind,
   CompareMode,
@@ -1411,6 +1415,33 @@ export class Backend {
   onBisectRun(handler: (root: string, run: BisectRun) => void): () => void {
 
     return Events.On(BisectRunEvent, (event) => handler(event.data.root, event.data.run));
+  }
+
+  /** De zoektocht met een script van de gebruiker (bisect met een reproductie) die loopt of het laatst liep; `null` als er geen is. */
+  reproStatus(root: string): Promise<BisectRepro | null> {
+
+    return call(() => BisectReproService.Status(root));
+  }
+
+  /**
+   * Zoekt met `git bisect run` en een script de eerste foute commit, in een wegwerp-worktree. `confirmed` zegt dat de gebruiker het
+   * script zag en weet dat het met zijn rechten draait; `keep` bewaart het scriptbestand.
+   */
+  runRepro(root: string, script: string, bad: string, good: string, confirmed: boolean, keep: boolean): Promise<void> {
+
+    return call(() => BisectReproService.Run(root, script, bad, good, confirmed, keep));
+  }
+
+  /** Breekt de zoektocht met een script af. */
+  cancelRepro(root: string): Promise<void> {
+
+    return call(() => BisectReproService.Cancel(root));
+  }
+
+  /** Vergeet de uitkomst van de laatste zoektocht met een script. */
+  dismissRepro(root: string): Promise<void> {
+
+    return call(() => BisectReproService.Dismiss(root));
   }
 
   /** De stashes, de nieuwste eerst. */

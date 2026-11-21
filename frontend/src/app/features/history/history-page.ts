@@ -443,6 +443,14 @@ export class HistoryPage {
     }
   }
 
+  /** Zoekt met een script de eerste foute commit; deze commit is de goede kant. De dialoog laadt pas hier. */
+  protected async findWithScript(commit: MenuCommit): Promise<void> {
+
+    const { findWithScript } = await import('../bisect/repro-dialog');
+
+    await findWithScript(this.dialog, commit.hash);
+  }
+
   protected readonly patches = inject(PatchActions);
   protected readonly commitPatch = commitPatch;
 

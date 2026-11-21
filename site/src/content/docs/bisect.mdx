@@ -93,6 +93,26 @@ will not work in it. Submodules are empty folders in the copy.
 A test command is the faster route when you have one. If you don't, bisect by hand still works, and
 you only have to be able to tell *broken* from *fine* on each step.
 
+## Find the first bad commit with a script
+
+No test command, only a symptom? Write a small script that **fails where the problem is and succeeds where it
+isn't**, then right-click a commit that is still fine in History and choose **Find first bad commit with a script**.
+Paste the script, check the good commit (the one you clicked) and the bad commit (empty means HEAD), and
+tick the box that says you have read the script.
+
+**The script runs on your computer with your permissions**, so the app only runs it after you confirmed the text
+you see. It runs with `sh`: exit code 0 is good, 125 means this commit can't be tested, 1 to 127 is bad.
+
+- **A throwaway copy.** The search runs `git bisect run` in a temporary worktree. Your working folder, your branch,
+  your uncommitted changes and any bisect of your own are not touched, and the worktree is removed afterwards. A
+  [snapshot](../lost-and-found/) of your working folder is taken first anyway.
+- **A check first.** The script must fail on the bad commit and succeed on the good one. If it doesn't, the search
+  stops before it starts and says which side was wrong, so a script that tests something else is caught early.
+- **Progress and result.** The dialog shows how many commits were tried and the output. At the end it shows
+  the first bad commit with the request and approach that an agent recorded for it, if there are any.
+- **The script file.** It lives in a temporary file outside the repository and is deleted when the search ends,
+  unless you tick **Keep the script file afterwards**; the dialog then shows where it is.
+
 ## Under the hood
 
 The app runs `git bisect start`, then `git bisect good`, `git bisect bad` and `git bisect skip` for
