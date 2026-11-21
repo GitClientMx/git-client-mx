@@ -28,6 +28,18 @@ eigen lichte lexer, maar dit is iets anders en vraagt echte parsers.
 die kan misgaan. De regel-diff blijft altijd beschikbaar; de structuurweergave is een toevoeging,
 nooit de enige weergave.
 
+**Status (22 nov. 2026).** De eerste stap is gebouwd, zonder parser: schakelaar **Structure** in de kop
+van het diff-paneel (Changes, History en Compare; standaard uit, de regel-diff blijft volledig).
+`StructureService` draait read-only drie git-aanroepen per bereik: `--raw -M -C` (bestanden die alleen
+verplaatst zijn: R100 of C100 met gelijke modus), `--numstat` met en zonder `-w` (alleen witruimte) en
+`--color-moved=blocks` met vaste kleuren, die we zelf parsen. Verplaatste blokken staan gedempt in de
+diff; de herkomst noemen we alleen als de regels aan beide kanten precies gelijk zijn. Wat git niet
+betrouwbaar herkent: blokken korter dan 20 letters en cijfers, een verplaatsing met andere inspringing,
+een hernoeming met kleine wijziging (blijft gewoon in de diff), en nieuwe niet-gevolgde bestanden in
+Changes. Witruimte is niet altijd opmaak: bestanden als Python, YAML, Makefile en Markdown tellen nooit als
+"alleen herformattering". Nog open: hernoemde functies en per-functie-vergelijking (vragen een parser),
+en samenvatting per commit in de lijst.
+
 ## 85. Is dit al binnen? (patch-id)
 
 **Probleem.** Na een rebase, een squash of een cherry-pick staat dezelfde wijziging onder een andere

@@ -76,6 +76,13 @@ The buttons above the diff change how it looks, and the app remembers them:
   have too little in common are not marked per word.
 - **Ignore whitespace** hides differences that are only spaces or indentation. It applies to every diff in
   the app (Changes, History and Stashes), and it turns line staging off while it is on.
+- **Structure** adds a summary above the diff of what git itself recognises, without reading the code:
+  files that only moved (same content, new path), files where only whitespace changed, and blocks of lines
+  that moved within or between files. Moved blocks are shown muted in the diff, with a tooltip. Nothing is
+  hidden: the line diff stays complete and is the default, and Structure is a switch you turn on. It is also
+  in the History and Compare diffs. Git only recognises blocks of at least 20 characters that are identical,
+  so small moves stay ordinary changes, and files where indentation matters (Python, YAML, Makefile,
+  Markdown) are never called "only reformatting".
 - For images (png, jpg, jpeg, gif, webp, avif, bmp, ico, svg) the diff shows the **Before** and the **After**
   side by side, with their sizes, instead of "Binary file".
 

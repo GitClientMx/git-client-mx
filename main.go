@@ -374,6 +374,7 @@ func main() {
 			application.NewService(services.NewHotspotService(workspace)),
 			application.NewService(services.NewTwinService(workspace)),
 			application.NewService(services.NewBackportService(workspace)),
+			application.NewService(services.NewStructureService(workspace)),
 			application.NewService(services.NewSubmoduleService(workspace, notifier)),
 			application.NewService(services.NewLFSService(workspace)),
 			application.NewService(worktrees),

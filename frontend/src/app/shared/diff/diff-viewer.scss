@@ -202,6 +202,17 @@ $gutter: $number-width * 2 + $check-width + $marker-width;
   background: var(--color-diff-deleted-bg);
 }
 
+// Een verplaatst blok (structuurweergave): gedempt en in een neutrale tint, zodat het opvalt dat het
+// niet echt veranderde. De regel blijft gewoon staan en leesbaar.
+.is-moved {
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--color-accent) 45%, transparent);
+}
+
+.is-moved .diff__content {
+  opacity: 0.6;
+}
+
 // Wat er binnen een regel veranderde: een sterkere tint van dezelfde kleur.
 .is-added .diff__word {
   border-radius: 2px;

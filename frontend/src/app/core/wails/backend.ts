@@ -113,6 +113,8 @@ import {
   BackportResult,
   BackportService,
   BackportTarget,
+  Structure,
+  StructureService,
   IgnoreReason,
   IgnoreResult,
   IgnoreScope,
@@ -300,6 +302,11 @@ export type {
   BackportRequest,
   BackportResult,
   BackportTarget,
+  Structure,
+  StructureBlock,
+  StructureLines,
+  StructureMove,
+  StructureSpan,
   IgnoreReason,
   IgnoreResult,
   HistoryQuery,
@@ -793,6 +800,24 @@ export class Backend {
   backportRun(root: string, request: BackportRequest): Promise<BackportResult> {
 
     return call(() => BackportService.Run(root, request));
+  }
+
+  /** Wat git aan de gestagede of ongestagede wijzigingen herkent: verplaatste bestanden en blokken, en alleen witruimte (roadmap 84). */
+  structureWorktree(root: string, staged: boolean): Promise<Structure> {
+
+    return call(() => StructureService.Worktree(root, staged));
+  }
+
+  /** Dezelfde herkenning voor de wijzigingen tussen twee commits. */
+  structureRange(root: string, from: string, to: string): Promise<Structure> {
+
+    return call(() => StructureService.Range(root, from, to));
+  }
+
+  /** Dezelfde herkenning voor één commit, ten opzichte van zijn eerste ouder. */
+  structureCommit(root: string, hash: string): Promise<Structure> {
+
+    return call(() => StructureService.Commit(root, hash));
   }
 
   /**

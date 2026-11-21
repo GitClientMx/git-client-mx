@@ -14,6 +14,7 @@ import { DiffMenuAction, DiffPanel } from '../../shared/diff/diff-panel';
 import { DiffLines } from '../../shared/diff/diff-rows';
 import { HunkAction, LineToggle } from '../../shared/diff/diff-viewer';
 import { DiffSources, lineHistoryActions } from '../../shared/diff/line-history';
+import { StructureScope } from '../../shared/diff/structure';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
@@ -102,6 +103,13 @@ export class ChangesPage {
     const where = { staged: 'Staged', unstaged: '', conflicted: 'Conflict' }[selection.area];
 
     return { path: file.path, origPath: selection.area === 'staged' ? file.origPath : '', where };
+  });
+
+  /** De structuurweergave kijkt naar de gestagede of de ongestagede wijzigingen, net als de diff; bij een conflict is er niets. */
+  protected readonly structureScope = computed<StructureScope | null>(() => {
+    const area = this.store.selection()?.area;
+
+    return area === undefined || area === 'conflicted' ? null : { kind: 'worktree', staged: area === 'staged' };
   });
 
   /** De knoppen per hunk: wat er met de wijzigingen van die hunk kan. */

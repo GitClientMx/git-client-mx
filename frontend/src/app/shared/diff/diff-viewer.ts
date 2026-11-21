@@ -7,6 +7,7 @@ import { Splitter } from '../ui/splitter';
 import { ViewportSize } from '../ui/viewport-size';
 import { DiffPreferences } from './diff-preferences';
 import { DiffRow, lineKey, longestLine, longestSides, splitRows, unifiedRows } from './diff-rows';
+import { MovedSets } from './structure';
 import { Segment, lineSegments } from './word-diff';
 
 /** Onder elkaar of naast elkaar. */
@@ -74,6 +75,8 @@ export class DiffViewer {
   /** Gekozen regels als "hunk:regel". */
   readonly selected = input<ReadonlySet<string>>(new Set());
   readonly hunkActions = input<HunkAction[]>([]);
+  /** De regels die git als verplaatst markeerde (structuurweergave); die staan gedempt. `null`: niets dempen. */
+  readonly moved = input<MovedSets | null>(null);
 
   readonly toggleLine = output<LineToggle>();
   readonly hunkAction = output<{ hunk: number; action: string }>();
@@ -82,6 +85,7 @@ export class DiffViewer {
   protected readonly rowHeight = ROW_HEIGHT;
   protected readonly kinds = LineKind;
   protected readonly minSide = MIN_SIDE;
+  protected readonly movedHint = 'Moved: git found these exact lines on the other side of this change';
 
   protected readonly rows = computed<DiffRow[]>(() => (this.mode() === 'split' ? splitRows(this.diff()) : unifiedRows(this.diff())));
   protected readonly columns = computed(() => Math.max(longestLine(this.diff()), 20));
@@ -214,6 +218,18 @@ export class DiffViewer {
   protected isSelected(hunk: number, line: number): boolean {
 
     return this.selected().has(lineKey(hunk, line));
+  }
+
+  /** Of een regel een verplaatst blok is: aan de nieuwe kant een toegevoegde regel, aan de oude kant een verwijderde. */
+  protected isMoved(kind: LineKind | undefined, oldNumber: number, newNumber: number): boolean {
+
+    const moved = this.moved();
+
+    if (moved === null) {
+      return false;
+    }
+
+    return (kind === LineKind.LineAdded && moved.new.has(newNumber)) || (kind === LineKind.LineDeleted && moved.old.has(oldNumber));
   }
 
   protected isChange(kind: LineKind | undefined): boolean {

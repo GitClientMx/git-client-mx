@@ -251,6 +251,7 @@
     <app-diff-panel
       class="details__diff"
       storageKey="compare-diff-mode"
+      [structureScope]="structureScope()"
       emptyMessage="Select a file to see its changes."
       [path]="store.selectedFile()?.path ?? null"
       [origPath]="store.selectedFile()?.origPath ?? ''"

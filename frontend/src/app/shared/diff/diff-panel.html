@@ -11,6 +11,18 @@
     }
     <ng-content select="[diffActions]" />
     <div class="panel__modes" role="toolbar" aria-label="Diff view">
+      @if (structureScope() !== null) {
+        <button
+          type="button"
+          class="button button--small"
+          [attr.aria-pressed]="preferences.structure()"
+          title="Summarise what git recognises without a parser: files that only moved, files where only whitespace changed, and moved blocks. The line diff stays complete."
+          (click)="preferences.toggleStructure()"
+        >
+          <app-icon name="changes" [size]="14" />
+          Structure
+        </button>
+      }
       <button
         type="button"
         class="button button--small"
@@ -31,6 +43,10 @@
       </button>
     </div>
   </header>
+
+  @if (summary(); as structure) {
+    <app-structure-summary [structure]="structure" />
+  }
 
   <ng-content select="[diffToolbar]" />
 
@@ -80,6 +96,7 @@
           [selectable]="selectable()"
           [selected]="selected()"
           [hunkActions]="hunkActions()"
+          [moved]="moved()"
           (toggleLine)="toggleLine.emit($event)"
           (hunkAction)="hunkAction.emit($event)"
         />
@@ -145,6 +162,12 @@
         <app-icon name="check" [size]="14" />
         <span>Ignore whitespace</span>
       </button>
+      @if (structureScope() !== null) {
+        <button type="button" class="menu__item" cdkMenuItemCheckbox [cdkMenuItemChecked]="preferences.structure()" (cdkMenuItemTriggered)="preferences.toggleStructure()">
+          <app-icon name="check" [size]="14" />
+          <span>Structure</span>
+        </button>
+      }
       <button type="button" class="menu__item" cdkMenuItemRadio [cdkMenuItemChecked]="mode() === 'unified'" (cdkMenuItemTriggered)="setMode('unified')">
         <app-icon name="check" [size]="14" />
         <span>Unified</span>

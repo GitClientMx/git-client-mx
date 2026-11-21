@@ -141,6 +141,7 @@
     <app-diff-panel
       class="details__diff"
       storageKey="history-diff-mode"
+      [structureScope]="structureScope()"
       emptyMessage="This commit doesn't change any files."
       [path]="store.selectedFile()?.path ?? null"
       [origPath]="store.selectedFile()?.origPath ?? ''"
