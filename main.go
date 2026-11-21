@@ -327,8 +327,7 @@ func main() {
 	notices.Watch(terminals, statuses, queue)
 
 	// Routines (80): een routine die zichzelf pauzeert, meldt dat.
-	routines := services.NewRoutineService(workspace, store, store, store, worktrees)
-	routines.OnPaused(notices.Routine)
+	routines := services.NewRoutineService(workspace, store, store, store, worktrees, notices.Routine)
 
 	// De installer van een update kan de bestanden pas vervangen als de app dicht is.
 	var app *application.App

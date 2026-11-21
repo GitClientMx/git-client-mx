@@ -1,0 +1,21 @@
+import { RoutineInfo } from '../../core/wails/backend';
+import { plural } from '../../shared/format';
+
+/**
+ * Wat de lijst met routines over een routine zegt: wanneer hij laatst draaide, welke branch er open
+ * staat en hoeveel afwijzingen achter elkaar hij al heeft.
+ */
+export function routineStatus(routine: RoutineInfo): string {
+
+  const parts: string[] = [routine.lastRun === null ? 'never ran' : `last ran ${routine.lastRun.toLocaleString()}`];
+
+  if (routine.openBranch !== '') {
+    parts.push(routine.openState === 'proposed' ? `proposal waiting: ${routine.openBranch}` : `branch ${routine.openBranch} has no proposal yet`);
+  }
+
+  if (routine.rejected > 0) {
+    parts.push(`${plural(routine.rejected, 'rejection')} in a row`);
+  }
+
+  return parts.join(' · ');
+}

@@ -28,13 +28,12 @@ func newRoutineEnv(t *testing.T) *routineEnv {
 	w := newWorktreeEnv(t)
 	store := settings.NewStore(filepath.Join(t.TempDir(), "settings.json"))
 	r := &routineEnv{worktreeEnv: w, store: store, clock: time.Date(2026, 11, 21, 3, 0, 0, 0, time.UTC)}
-	r.service = NewRoutineService(w.workspace, store, store, store, w.service)
+	r.service = NewRoutineService(w.workspace, store, store, store, w.service, func(title, _ string) { r.paused = append(r.paused, title) })
 	r.service.now = func() time.Time {
 		r.clock = r.clock.Add(time.Minute)
 
 		return r.clock
 	}
-	r.service.OnPaused(func(title, _ string) { r.paused = append(r.paused, title) })
 
 	return r
 }

@@ -146,6 +146,8 @@ import {
   RebasePlan,
   SplitPlan,
   SplitRequest,
+  RoutineList,
+  RoutineService,
   StartedTask,
   TaskInput,
   TaskQueueService,
@@ -329,6 +331,9 @@ export type {
   SideIntents,
   SplitPlan,
   SplitRequest,
+  RoutineInfo,
+  RoutineList,
+  RoutineService,
   StartedTask,
   TaskInput,
   TaskQueueService,
@@ -584,6 +589,42 @@ export class Backend {
   startQueuedTask(root: string, id: string): Promise<StartedTask> {
 
     return call(() => TaskQueueService.Start(root, id));
+  }
+
+  /** De routines van de repository (80), de ingebouwde erbij, met of ze nu kunnen starten. */
+  routines(root: string): Promise<RoutineList> {
+
+    return call(() => RoutineService.List(root));
+  }
+
+  /** Maakt de agent-worktree voor een routine; Claude Code starten doet de aanroeper. */
+  runRoutine(root: string, id: string): Promise<StartedTask> {
+
+    return call(() => RoutineService.Run(root, id));
+  }
+
+  /** Past de titel en de opdracht van een routine aan. */
+  editRoutine(root: string, id: string, title: string, task: string): Promise<void> {
+
+    return call(() => RoutineService.Edit(root, id, title, task));
+  }
+
+  /** Pauzeert een routine. */
+  pauseRoutine(root: string, id: string): Promise<void> {
+
+    return call(() => RoutineService.Pause(root, id));
+  }
+
+  /** Hervat een routine, met een schone lei voor de afwijzingen. */
+  resumeRoutine(root: string, id: string): Promise<void> {
+
+    return call(() => RoutineService.Resume(root, id));
+  }
+
+  /** Stelt in hoeveel open routine-branches de repository hoogstens heeft. */
+  setRoutineLimit(root: string, limit: number): Promise<void> {
+
+    return call(() => RoutineService.SetMaxOpen(root, limit));
   }
 
   /** Opent de werkmap waar `path` in ligt; `path` moet absoluut zijn. */

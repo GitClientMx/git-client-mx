@@ -80,6 +80,8 @@
 
 <app-task-queue />
 
+<app-routines />
+
 @if (operations.error(); as error) {
   <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="operations.dismissError()" />
 }

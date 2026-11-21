@@ -35,6 +35,7 @@ import * as ReleaseService from "./releaseservice.js";
 import * as RemoteService from "./remoteservice.js";
 import * as RepositoryService from "./repositoryservice.js";
 import * as ReviewFeedbackService from "./reviewfeedbackservice.js";
+import * as RoutineService from "./routineservice.js";
 import * as SSHKeyService from "./sshkeyservice.js";
 import * as SearchService from "./searchservice.js";
 import * as SecretService from "./secretservice.js";
@@ -84,6 +85,7 @@ export {
     RemoteService,
     RepositoryService,
     ReviewFeedbackService,
+    RoutineService,
     SSHKeyService,
     SearchService,
     SecretService,
@@ -281,6 +283,8 @@ export {
     RiskLevel,
     RoundDiffResult,
     RoundSource,
+    RoutineInfo,
+    RoutineList,
     SSHKeys,
     ScopeCheck,
     ScopeFile,

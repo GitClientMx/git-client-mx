@@ -98,15 +98,11 @@ type RoutineService struct {
 	mu sync.Mutex
 }
 
-// NewRoutineService maakt een RoutineService. lessons en boundaries mogen nil zijn: dan telt er geen
+// NewRoutineService maakt een RoutineService. onPaused (mag nil zijn) meldt dat een routine zichzelf pauzeerde, voor
+// een melding (roadmap 42). lessons en boundaries mogen nil zijn: dan telt er geen
 // afwijzing mee, en noemt de opdracht geen grenzen.
-func NewRoutineService(workspace *Workspace, store RoutineStore, lessons LessonStore, boundaries BoundaryStore, worktrees *WorktreeService) *RoutineService {
-	return &RoutineService{workspace: workspace, store: store, lessons: lessons, boundaries: boundaries, worktrees: worktrees, now: time.Now}
-}
-
-// OnPaused laat fn aanroepen als een routine zichzelf pauzeert, voor een melding (roadmap 42).
-func (s *RoutineService) OnPaused(fn func(title, reason string)) {
-	s.onPaused = fn
+func NewRoutineService(workspace *Workspace, store RoutineStore, lessons LessonStore, boundaries BoundaryStore, worktrees *WorktreeService, onPaused func(title, reason string)) *RoutineService {
+	return &RoutineService{workspace: workspace, store: store, lessons: lessons, boundaries: boundaries, worktrees: worktrees, now: time.Now, onPaused: onPaused}
 }
 
 // runState is wat er van een run van een routine geworden is.
