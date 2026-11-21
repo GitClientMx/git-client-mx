@@ -1,0 +1,54 @@
+@if (prompts.records().length > 0) {
+  <section class="prompt-library" aria-label="Prompt library">
+    <h3 class="prompt-library__title">
+      Prompt library
+      <span class="prompt-library__hint">{{ plural(prompts.records().length, 'task') }} given to agents, kept on this computer</span>
+    </h3>
+
+    @if (prompts.error(); as error) {
+      <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="prompts.dismissError()" />
+    }
+
+    @if (!prompts.enough()) {
+      <p class="prompt-library__hint">Too little data to say anything yet: {{ prompts.finished() }} of {{ prompts.minSample() }} finished.</p>
+    }
+
+    <div class="prompt-library__filters" role="group" aria-label="Filter by outcome">
+      @for (item of filters; track item) {
+        <button type="button" class="prompt-library__filter" [attr.aria-pressed]="filter() === item" (click)="setFilter(item)">
+          {{ filterName(item) }} <span class="prompt-library__count">{{ count(item) }}</span>
+        </button>
+      }
+    </div>
+
+    <ul class="prompt-library__list">
+      @for (record of shown(); track record.id) {
+        <li class="prompt-library__item">
+          <p class="prompt-library__task selectable">
+            @for (part of parts(record.task); track $index) {
+              @if (part.field) {
+                <mark class="prompt-library__field">{{ part.text }}</mark>
+              } @else {
+                {{ part.text }}
+              }
+            }
+          </p>
+          <div class="prompt-library__meta">
+            <span class="prompt-library__outcome" [class]="outcomeClass(record)">{{ outcomeText(record) }}</span>
+            <span class="mono">{{ record.branch }}</span>
+            <span>{{ record.model || 'model unknown' }}</span>
+            <span>{{ record.created | date: 'mediumDate' }}</span>
+            <button type="button" class="prompt-library__action" title="Start a new agent with this task as a template" (click)="useAsTemplate(record)">Use as template</button>
+            <button type="button" class="prompt-library__action" title="Forget this task" [disabled]="prompts.busy()" (click)="prompts.remove(record)">Forget</button>
+          </div>
+        </li>
+      } @empty {
+        <li class="prompt-library__hint">No tasks with this outcome.</li>
+      }
+    </ul>
+
+    @if (hidden() > 0) {
+      <button type="button" class="prompt-library__action" (click)="all.set(true)">Show all {{ hidden() + shown().length }}</button>
+    }
+  </section>
+}

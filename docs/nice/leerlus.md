@@ -75,6 +75,20 @@ sjablonen. Dat is genoeg om patronen te zien.
 **Risico.** Uitkomsten zeggen weinig over kleine steekproeven. De bibliotheek toont aantallen en
 doet geen uitspraken ("dit is de beste opdracht").
 
+**Status (22 nov. 2026).** De eerste stap is gebouwd, zonder Claude.
+- *Bewaren:* `CreateAgents` (New agent en Start in de taakrij) legt per branch de opdracht vast, door
+  `redact.Secrets` en op hoogstens 2000 tekens; de sessie van Claude Code (SessionStart) vult het
+  model aan. Land in de wachtrij zet de uitkomst op "merged" met het aantal herstelrondes (het
+  aantal testrondes min de eerste); Reject zet hem op "rejected". De wachtrij zelf gedraagt zich
+  hetzelfde. Lokaal in de instellingen (`settings.PromptRecord`), hoogstens 200 per repository.
+  `prompt_library.go`.
+- *Tonen:* `app-prompt-library` op de pagina Worktrees, onder de leerlus: aantallen per uitkomst als
+  filterknoppen, de lijst met opdracht, uitkomst, model en datum, en onder vijf afgeronde opdrachten
+  de tekst "Too little data". **Use as template** opent New agent met de tekst; `{plaats}`-velden
+  blijven staan, zijn in de lijst gemarkeerd en New agent noemt ze.
+- *Bewust nog niet:* Claude die een opdracht scherper maakt; een uitkomst voor een branch die buiten
+  de wachtrij gemerged wordt (die blijft "open" tot hij vergeten wordt); een eigen pagina.
+
 ## 64. Agent-profielen per soort taak
 
 **Probleem.** Welke instelling of welk model je voor welke taak kiest, is gevoel.
@@ -92,3 +106,7 @@ tokens, alleen uitkomst.
 
 **Risico.** Schijnzekerheid bij kleine aantallen. Toon het aantal en zeg "te weinig om te zeggen"
 onder een drempel.
+
+**Status (22 nov. 2026).** De eerste stap is gebouwd: de kolom "model" staat in de bibliotheek van
+63 (uit de SessionStart-hook van Claude Code; "model unknown" als hij het niet meldde). Een label per
+soort taak, het overzicht per label en de suggestie bij New agent zijn er nog niet.
