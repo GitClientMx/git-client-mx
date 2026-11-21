@@ -241,7 +241,7 @@ func CompleteStory(ctx context.Context, runner *git.Runner, prompt Prompt, key s
 	// De commits die echt naar Claude gingen, op volgorde van de Prompt.
 	var sent []string
 	for _, part := range prompt.Parts {
-		if hash, ok := strings.CutPrefix(part.ID, storyPartPrefix); ok && !(part.Optional && skip[part.ID]) {
+		if hash, ok := strings.CutPrefix(part.ID, storyPartPrefix); ok && (!part.Optional || !skip[part.ID]) {
 			sent = append(sent, hash)
 		}
 	}

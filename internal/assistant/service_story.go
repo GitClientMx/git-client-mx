@@ -8,7 +8,7 @@ import (
 	"git-client-mx/internal/services"
 )
 
-// CodeNoStoryCommits: er zijn geen commits om een verhaal van te maken (een bestand zonder geschiedenis, een lege branch).
+// CodeNoStoryCommits betekent dat er geen commits zijn om een verhaal van te maken (een bestand zonder geschiedenis, een lege branch).
 const CodeNoStoryCommits = "assistant_no_story_commits"
 
 // PreviewStory bouwt de tekst die naar Claude zou gaan voor het verhaal van een bestand (path, op rev, met --follow) of
