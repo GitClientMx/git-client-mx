@@ -1,0 +1,90 @@
+# Vertrouwen: herkomst, wat Claude ziet, en geheimen
+
+AI in een git-tool stuit op één vraag: *wat gaat er naar buiten, en wat komt er binnen?* Deze ideeën
+geven daar een antwoord dat de gebruiker kan nalopen.
+
+## 71. Herkomst van elke commit
+
+**Probleem.** Blame met de vraag achter een regel (18) bestaat, maar alleen als de agent
+`record_intent` aanriep. Je weet niet hoeveel van een module door een agent is geschreven, en niet
+welk deel daarna door een mens is herschreven.
+
+**Idee.** De app voegt aan elke commit die in een agent-worktree ontstaat een **herkomst** toe:
+agent, model, sessie en opdracht. Twee plekken zijn mogelijk, en het is aan de gebruiker welke:
+een trailer in het bericht (`Agent: …`, volgt het bericht overal) of een git note (rommelt het
+bericht niet vol, maar reist niet mee bij een push tenzij je dat kiest, zoals bij 18). Daarop
+bouwt een overzicht per map of bestand: *aandeel van agents*, en *hoeveel van hun regels nog zo
+staan* (via blame, 34). Bij een regel zie je wie schreef, en of een mens het later aanpaste.
+
+**Sluit aan op.** `git.IntentNotes` en de bestaande keuze om notes pas bij Release… mee te pushen
+(18); de hooks (`agent_hooks.go`) die de sessie kennen; Slimmere Blame (34).
+
+**Eerste stap.** Een herkenningsregel: commits uit een agent-worktree krijgen een badge in Historie.
+Het aandeel per map komt daarna.
+
+**Risico.** Privacy: een opdracht kan gevoelig zijn. Standaard bewaart de app alleen agent, model en
+tijd; de opdracht erbij is een keuze, en wordt door `redact` gehaald.
+
+## 72. Preview van wat naar Claude gaat
+
+**Probleem.** Een AI-functie stuurt een diff, een log of een bestand naar een externe dienst.
+Gebruikers die op een werklaptop met klantcode werken, willen vooraf zien welke tekst dat is. Nu
+maskeert `internal/redact` bekende geheimen, maar de gebruiker ziet het resultaat niet.
+
+**Idee.** Elke AI-functie (commitbericht 4, merge-editor 5, review 6, vragen 61) krijgt een
+**Show what is sent**-rij: de exacte tekst, na redactie, met de plekken waar `<redacted>` staat
+gemarkeerd. De gebruiker kan regels of bestanden doorstrepen. Een instelling per repository
+bepaalt of de preview eerst moet worden bevestigd (voor gevoelige repositories) of alleen op
+verzoek. Wat daadwerkelijk is verstuurd, komt in het commandolog (57), zodat het achteraf
+nagelezen kan worden.
+
+**Sluit aan op.** Alle aanroepen gaan al via `internal/assistant` (`prompt.go`, `service.go`) en
+`internal/redact`; het commandolog (57) bestaat. Een preview is één plek in die keten.
+
+**Eerste stap.** Eén functie (commitbericht) en een venster met de tekst. Daarna één voor één de
+andere functies, omdat ze allemaal door dezelfde bouwer van de prompt gaan.
+
+**Risico.** Een preview die niet precies is wat er wordt verstuurd. Daarom bouwt de app de tekst één
+keer, laat die zien, en verstuurt hetzelfde object; er is geen tweede route.
+
+## 73. Geheimen vóór de commit
+
+**Probleem.** Een sleutel in een commit is er één te veel; opruimen na een push is pijnlijk.
+
+**Idee.** Changes scant de gestagede diff op sleutels, tokens, privésleutels en `.env`-inhoud,
+met dezelfde patronen als `redact` (die herkent al URL-wachtwoorden, Authorization-headers en
+config-sleutels) plus bekende voorvoegsels (`ghp_`, `glpat-`, `sk-`, `AKIA…`) en entropie. Een
+vondst blokkeert niets, maar vraagt: *toch committen / uit de index halen / aan .gitignore
+toevoegen* (48). Staat het geheim al in de geschiedenis (ontdekt via de scan van een branch of
+`git log -S`, 33), dan loopt een **wizard** de gebruiker langs de stappen: eerst **roteren** (het
+geheim is gelekt), dan uit de historie halen met `git filter-repo` als dat geïnstalleerd is, en wat
+er daarna met anderen moet (force-push, clones). De wizard doet nooit iets zonder snapshot (30).
+
+**Sluit aan op.** `internal/redact` heeft de patronen; Changes en de pre-commit-controle (hooks 48);
+de pickaxe (33) om oude vondsten te zoeken.
+
+**Eerste stap.** Een waarschuwing in Changes bij een gestagede regel met een herkenbaar geheim. De
+wizard voor de historie is een tweede stap.
+
+**Risico.** Valse meldingen (een voorbeeldsleutel in de documentatie). Daarom is de melding per
+regel af te zetten, met een commentaar in `.gcmx-ignore` of vergelijkbaar, en nooit een harde
+blokkade.
+
+## 74. Een lokaal model voor de kleine dingen
+
+**Probleem.** Voor een commitbericht of een samenvatting hoeft code niet de deur uit. Sommige
+gebruikers willen dat ook niet.
+
+**Idee.** `internal/assistant` krijgt een tweede provider naast Claude: een lokaal model via een
+lokaal HTTP-eindpunt (zoals dat van Ollama of llama.cpp). Per functie kiest de gebruiker welke
+provider: *kleine dingen* (commitbericht, titel van een branch, label van een taak) lokaal; *zware
+dingen* (conflicten oplossen, review, 61) bij Claude. Zonder instelling blijft het zoals nu.
+
+**Sluit aan op.** De interface rond `assistant.Manager` en `models.go`; de preview (72) laat per
+functie zien welke provider de tekst krijgt.
+
+**Eerste stap.** Eén functie (commitbericht) en één eindpunt-type, met een duidelijke melding dat
+de kwaliteit lager kan zijn.
+
+**Risico.** Onderhoud van een tweede provider, en gebruikers die denken dat lokaal even goed is.
+Daarom staat bij elke functie welke provider hem deed.
