@@ -208,6 +208,8 @@ type ScopeChecker interface {
 }
 
 // SetScopeChecker zet de Claude-kant van CheckScope. Zonder is er geen knop in het paneel.
+//
+//wails:ignore
 func (s *DossierService) SetScopeChecker(checker ScopeChecker) {
 	s.scopes = checker
 }
