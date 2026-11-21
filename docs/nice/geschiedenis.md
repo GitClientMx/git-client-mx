@@ -80,6 +80,11 @@ Het schrijven door een agent komt daarna.
 **Risico.** Een reproductie die iets anders test dan het symptoom. De app toont het script en laat
 de gebruiker het bevestigen vóór de bisect begint.
 
+**Status.** De eerste stap is gebouwd (`BisectReproService`): script plakken, goede en foute commit
+kiezen, bevestigen, en `git bisect run` draait in een wegwerp-worktree met vooraf een snapshot. Eerst
+controleert de app dat het script op de foute commit faalt en op de goede slaagt. De schuldige commit komt
+met zijn intent-notes. Het schrijven door een agent (de tweede stap) is bewust niet gebouwd.
+
 ## 78. Verhalen bij een bestand of branch
 
 **Probleem.** "Hoe is dit bestand geworden wat het is?" kun je beantwoorden door honderd commits te

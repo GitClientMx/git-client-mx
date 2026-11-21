@@ -48,6 +48,9 @@ const (
 	// SnapshotPrompt: vlak voordat een agent een opdracht kreeg (zie RecordPrompts). Anders dan de
 	// rest ook als er niets te bewaren is: elke opdracht heeft zo een punt om naar terug te spoelen.
 	SnapshotPrompt SnapshotReason = "prompt"
+	// SnapshotBisectRepro: vlak voordat een script van de gebruiker draait in de bisect met een
+	// reproductie.
+	SnapshotBisectRepro SnapshotReason = "bisectRepro"
 )
 
 // Hoeveel de lijst er hoogstens toont, en hoe groot een niet-gevolgd bestand mag zijn om mee te
@@ -627,6 +630,7 @@ var snapshotSubjects = map[SnapshotReason]string{
 	SnapshotRestore:        "Snapshot before restoring another snapshot",
 	SnapshotRemoveWorktree: "Snapshot before removing the worktree",
 	SnapshotPrompt:         "Snapshot before a prompt to the agent",
+	SnapshotBisectRepro:    "Snapshot before a bisect with a script",
 }
 
 // maxSkippedInMessage is hoeveel te grote bestanden het bericht noemt.

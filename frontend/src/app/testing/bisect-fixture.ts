@@ -1,4 +1,4 @@
-import { BisectPhase, BisectRun, BisectRunStep, BisectState, BisectVerdict } from '../core/wails/backend';
+import { BisectPhase, BisectRepro, BisectRun, BisectRunStep, BisectState, BisectVerdict, ReproPhase } from '../core/wails/backend';
 
 /** Geen bisect bezig. */
 export function noBisect(): BisectState {
@@ -68,6 +68,26 @@ export function bisectRun(overrides: Partial<BisectRun> = {}): BisectRun {
     steps: [bisectStep({ verdict: BisectVerdict.$zero, exitCode: -1, output: 'running…\n' })],
     problem: '',
     cancelled: false,
+    ...overrides,
+  };
+}
+
+/** Een zoektocht met een script; standaard bezig met zoeken, na twee commits. */
+export function reproState(overrides: Partial<BisectRepro> = {}): BisectRepro {
+
+  return {
+    phase: ReproPhase.ReproSearching,
+    running: true,
+    bad: '9'.repeat(40),
+    good: '1'.repeat(40),
+    script: 'test ! -f bug.txt',
+    tested: 2,
+    stepsLeft: 1,
+    output: '== git bisect run ==\n',
+    problem: '',
+    culprit: null,
+    snapshot: '',
+    keptScript: '',
     ...overrides,
   };
 }

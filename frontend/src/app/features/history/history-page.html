@@ -260,6 +260,11 @@
           <app-icon name="check" [size]="14" />
           <span>Mark as good (start bisect)…</span>
         </button>
+        <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy()" (cdkMenuItemTriggered)="findWithScript(c)">
+          <app-icon name="terminal" [size]="14" />
+          <span>Find first bad commit with a script…</span>
+          <span class="menu__hint">This commit is good; runs in a temporary copy</span>
+        </button>
         @if (bisect.canReplay()) {
           <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy()" (cdkMenuItemTriggered)="bisect.replay()">
             <app-icon name="refresh" [size]="14" />

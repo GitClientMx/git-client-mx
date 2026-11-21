@@ -343,3 +343,26 @@ func BisectBranch(start string) string {
 
 	return start
 }
+
+// CheckoutDetached zet de werkmap in dir op commit, zonder branch en zonder wijzigingen mee te
+// nemen; voor een werkmap die de app zelf maakte om te testen.
+func (r *Runner) CheckoutDetached(ctx context.Context, dir, commit string) error {
+	if !ValidHash(commit) {
+		return ErrInvalidRevision
+	}
+
+	_, err := r.Run(ctx, dir, "checkout", "--quiet", "--force", "--detach", commit, "--")
+
+	return err
+}
+
+// CleanWorktree zet de werkmap in dir terug op wat gevolgd is en haalt al het andere weg, ook wat
+// genegeerd wordt: voor een werkmap die de app zelf maakte, waarin een script bestanden aanmaakte.
+func (r *Runner) CleanWorktree(ctx context.Context, dir string) error {
+	if _, err := r.Run(ctx, dir, "reset", "--quiet", "--hard"); err != nil {
+		return err
+	}
+	_, err := r.Run(ctx, dir, "clean", "--quiet", "-d", "--force", "--force", "-x")
+
+	return err
+}
