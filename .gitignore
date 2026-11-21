@@ -24,3 +24,6 @@ build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
 site/node_modules
 site/dist
 site/.astro
+
+# Bouwresultaat van `go build .` in de root; hoort niet in de repository
+/git-client-mx.exe
