@@ -165,3 +165,24 @@ func TestMergeabilityFollowsEachForgesWords(t *testing.T) {
 		t.Error("has_conflicts wins")
 	}
 }
+
+// Zo geeft Codeberg een gemerged request waarvan de branch is weggehaald (gezien op pull 1 van deze repository): ref is
+// refs/pull/1/head, en de naam van de branch staat alleen nog in label.
+func TestForgejoFindsAMergedRequestWhoseBranchWasDeleted(t *testing.T) {
+	t.Parallel()
+
+	server := pathServer(t, map[string]string{
+		"/repos/o/r/pulls": `[{"number":1,"html_url":"https://codeberg.org/o/r/pulls/1","title":"agent/laatste_punten","state":"closed","merged":true,` +
+			`"user":{"login":"ann"},"head":{"label":"agent/laatste_punten","ref":"refs/pull/1/head","sha":"006650c"},"base":{"label":"main","ref":"main"}},` +
+			`{"number":2,"title":"From a fork","state":"open","head":{"label":"someone:agent/laatste_punten","ref":"refs/pull/2/head","sha":"x"},"base":{"ref":"main"}}]`,
+	})
+	adapter := &ForgejoAdapter{Client: &Client{HTTP: server.Client()}, API: server.URL, Owner: "o", Repo: "r"}
+
+	status, found, err := adapter.ReadPullRequest(context.Background(), "agent/laatste_punten")
+	if err != nil || !found {
+		t.Fatalf("ReadPullRequest = %+v, %v, %v, want the merged request", status, found, err)
+	}
+	if status.Number != 1 || status.State != RequestMerged || status.Head != "agent/laatste_punten" || status.Base != "main" {
+		t.Errorf("status = %+v, want request 1, merged, with the branch name as head (not refs/pull/1/head)", status)
+	}
+}

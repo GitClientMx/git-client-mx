@@ -224,7 +224,8 @@ in a terminal of the app, the task is typed into it; otherwise it is copied to t
 - **GitHub:** the log of the failed Actions job. GitHub only gives logs to a signed-in user, so without a token the
   agent gets the check's own summary and the link.
 - **GitLab:** the trace of the first failed job of the newest failed pipeline.
-- **Forgejo and Gitea:** the name, the description and the link of the failed run. Their API does not give logs.
+- **Forgejo and Gitea:** the name, the description and the link of the failed run. Their API does not give logs. On Codeberg
+  Forgejo Actions leaves no status on the commit, so the app reads the jobs of the run from the Actions list instead.
 
 If the forge reports no failed job, the app says so and sends nothing. Push the branch first: the forge only knows
 commits it has.

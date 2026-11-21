@@ -396,7 +396,9 @@ func (f *ForgejoAdapter) ReadPullRequest(ctx context.Context, head string) (Requ
 		} `json:"user"`
 		Head struct {
 			Ref string `json:"ref"`
-			SHA string `json:"sha"`
+			// Label is "branch" voor een request uit dezelfde repository en "eigenaar:branch" uit een fork.
+			Label string `json:"label"`
+			SHA   string `json:"sha"`
 		} `json:"head"`
 		Base struct {
 			Ref string `json:"ref"`
@@ -410,7 +412,16 @@ func (f *ForgejoAdapter) ReadPullRequest(ctx context.Context, head string) (Requ
 	if err := f.Client.getJSON(ctx, base+"/pulls?state=all&sort=recentupdate&limit=50", nil, &list); err != nil {
 		return RequestStatus{}, false, err
 	}
-	list = slices.DeleteFunc(list, func(p pull) bool { return p.Head.Ref != head })
+	// Is een request gemerged en de branch weggehaald, dan zet Forgejo ref op "refs/pull/N/head"; de naam van de branch staat
+	// dan alleen nog in label (zo gezien op Codeberg).
+	headName := func(p pull) string {
+		if strings.HasPrefix(p.Head.Ref, "refs/pull/") && p.Head.Label != "" && !strings.Contains(p.Head.Label, ":") {
+			return p.Head.Label
+		}
+
+		return p.Head.Ref
+	}
+	list = slices.DeleteFunc(list, func(p pull) bool { return headName(p) != head })
 
 	chosen, found := pickRequest(list, func(p pull) bool { return p.State == "open" })
 	if !found {
@@ -418,7 +429,7 @@ func (f *ForgejoAdapter) ReadPullRequest(ctx context.Context, head string) (Requ
 	}
 
 	status := RequestStatus{
-		Number: chosen.Number, URL: chosen.URL, Title: chosen.Title, Author: chosen.User.Login, Head: chosen.Head.Ref, Base: chosen.Base.Ref,
+		Number: chosen.Number, URL: chosen.URL, Title: chosen.Title, Author: chosen.User.Login, Head: headName(chosen), Base: chosen.Base.Ref,
 		HeadSHA: chosen.Head.SHA, Comments: chosen.Comments,
 		// Forgejo en Gitea maken een concept van het voorvoegsel "WIP:" of "Draft:" in de titel.
 		Draft: chosen.Draft || hasDraftPrefix(chosen.Title),

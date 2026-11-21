@@ -194,7 +194,7 @@ func (f *ForgejoAdapter) FailedJob(ctx context.Context, sha string) (Failure, er
 	}
 	if err := f.Client.getJSON(ctx, target, nil, &statuses); err != nil {
 		if errors.Is(err, errNotFound) {
-			return Failure{}, ErrNoFailure
+			return f.failedAction(ctx, sha)
 		}
 
 		return Failure{}, err
@@ -210,7 +210,8 @@ func (f *ForgejoAdapter) FailedJob(ctx context.Context, sha string) (Failure, er
 		}
 	}
 
-	return Failure{}, ErrNoFailure
+	// Geen falende status: Forgejo Actions op Codeberg zet er geen bij een push, maar kent de run wel.
+	return f.failedAction(ctx, sha)
 }
 
 // joinLines zet de niet-lege delen onder elkaar.

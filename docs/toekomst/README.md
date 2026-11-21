@@ -44,8 +44,8 @@ Waarde is mijn inschatting voor iemand die dagelijks met Claude Code-agents werk
 | 51 | Grote repositories: sparse, partial, onderhoud | [Dagelijks](dagelijks.md) | L | Midden | Eerste stap: partial en shallow clone; sparse, onderhoud en de graph op schaal nog niet |
 | 52 | Zoeken over alle repositories | [Dagelijks](dagelijks.md) | M | Midden | Eerste stap: zoeken in bestanden (`git grep`); `log -S` over alle repositories nog niet |
 | 53 | Bladeren door de boom van een commit | [Dagelijks](dagelijks.md) | S | Midden | Eerste stap: de boom en de inhoud, met History en Blame; geen syntax-kleuring, geen Open in my editor |
-| 54 | CI-fout van de forge naar de agent | [Forge en teams](forge-en-teams.md) | M | Hoog | Klaar; nog niet getest tegen een echte forge |
-| 55 | Een bestaande pull request volgen en reviewen | [Forge en teams](forge-en-teams.md) | L | Midden | Klaar: de status lezen en de opmerkingen van reviewers (Comments in de cockpit, met Send to agent), voor GitHub, GitLab en Forgejo (Codeberg); niet inline in de diff zelf, en nog niet tegen een echte forge met een privé-repository of GitLab |
+| 54 | CI-fout van de forge naar de agent | [Forge en teams](forge-en-teams.md) | M | Hoog | Klaar; tegen echte Codeberg geprobeerd op 21 nov. 2026 (Actions-taken als de commit geen statussen heeft; de Forgejo-API geeft geen log); GitHub en GitLab niet |
+| 55 | Een bestaande pull request volgen en reviewen | [Forge en teams](forge-en-teams.md) | L | Midden | Klaar: de status lezen en de opmerkingen van reviewers (Comments in de cockpit, met Send to agent), voor GitHub, GitLab en Forgejo (Codeberg); niet inline in de diff zelf, tegen echte Codeberg geprobeerd op 21 nov. 2026 (status, gesprekken met resolved, een gemerged request); GitHub en GitLab niet, en nog niet met een token op een privé-repository |
 | 56 | Issues koppelen | [Forge en teams](forge-en-teams.md) | M | Midden | Klaar: `#123` en `PROJ-45` klikbaar, titel en stand in de tooltip van `#123` en New agent from issue, voor GitHub, GitLab en Forgejo (Codeberg); trackers als Jira hebben geen API, dus geen titel |
 | 57 | Commandolog: wat deed de app echt? | [Fundament](fundament.md) | S | Hoog | Klaar |
 | 58 | Een Nederlandse interface | [Fundament](fundament.md) | M | Midden | **Niet gedaan**: bewust besloten (21 nov. 2026) |
@@ -63,8 +63,7 @@ gevonden). Hieronder staat wat ik nog zou bouwen, op volgorde, en wat ik laat li
 
 | # | Wat | Waarom |
 |---|---|---|
-| 54 | Fix CI failure tegen een echte forge (GitHub, GitLab, Forgejo) | De tests simuleren de forge |
-| 55 | Pull request volgen tegen een echte forge | Per forge een eigen model |
+| 54, 55, 56 | Dezelfde dingen met GitHub en GitLab, en op een privé-repository met een token | Codeberg (Forgejo) is op 21 nov. 2026 tegen de echte dienst geprobeerd en vond twee fouten; de andere forges zijn alleen met nagebootste antwoorden getest |
 | 61 | Ask about this repository met een echte Anthropic-sleutel | Alleen met een nagebootste API getest |
 
 **Daarna bouwen.** Niets meer in volgorde: Absorb, 45, issues, 56, remotes, 48, fuzz-tests, 60, opmerkingen van reviewers, 55, en Rebase onto, 44, zijn klaar op 21 nov. 2026.

@@ -169,7 +169,8 @@ func (f *ForgejoAdapter) CIStatus(ctx context.Context, sha string) (CIState, err
 		return CINone, err
 	}
 	if status.TotalCount == 0 && len(status.Statuses) == 0 {
-		return CINone, nil
+		// Geen statussen: Forgejo Actions op Codeberg zet er geen bij een push, maar kent de run wel.
+		return f.actionsState(ctx, sha)
 	}
 
 	switch status.State {
