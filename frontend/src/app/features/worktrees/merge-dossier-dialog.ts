@@ -11,6 +11,7 @@ import { openDialog } from '../../shared/ui/open-dialog';
 import { scopeReasonLabel, scopeText } from './dossier-scope-text';
 import { RelatedTestsSection } from './related-tests';
 import { LocalReview } from '../review/local-review';
+import { ReadOrderList } from '../review/read-order';
 import { RoundDiff } from '../review/round-diff';
 import { findingsText, smellLabel, smellLocation, smellsText, testText } from './merge-queue-text';
 import { StateDot } from './state-dot';
@@ -72,7 +73,7 @@ export function dossierSummary(dossier: MergeDossier): string {
  */
 @Component({
   selector: 'app-merge-dossier-dialog',
-  imports: [Icon, LocalReview, RelatedTestsSection, RoundDiff, StateDot],
+  imports: [Icon, LocalReview, ReadOrderList, RelatedTestsSection, RoundDiff, StateDot],
   templateUrl: './merge-dossier-dialog.html',
   styleUrl: './merge-dossier-dialog.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -13,6 +13,8 @@ export {
     CommitMessage,
     Confirmation,
     Event,
+    FileReason,
+    FileReasons,
     Finding,
     HistoryAnswer,
     HistorySource,

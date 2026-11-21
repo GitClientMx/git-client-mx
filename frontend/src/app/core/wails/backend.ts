@@ -21,6 +21,7 @@ import {
   BlockResolution,
   CommitMessage,
   PromptPreview,
+  FileReasons,
   Event as AssistantEventData,
   HistoryAnswer,
   Story,
@@ -74,6 +75,7 @@ import {
   CIFeedbackService,
   ReviewFeedbackService,
   LocalReviewService,
+  ReadOrderService,
   SecretService,
   CredentialService,
   DiffArea,
@@ -193,6 +195,7 @@ import {
   RequestInfo,
   ReviewThreads,
   LocalThread,
+  ReadOrder,
   RoundDiffResult,
   SecretHistory,
   SecretScan,
@@ -376,6 +379,8 @@ export type {
   ReviewThread,
   ReviewThreads,
   LocalThread,
+  ReadEntry,
+  ReadOrder,
   RoundDiffResult,
   SecretFinding,
   SecretHistory,
@@ -410,6 +415,7 @@ export type {
   CommitMessage,
   PromptPart,
   PromptPreview,
+  FileReasons,
   HistoryAnswer,
   HistorySource,
   Story,
@@ -461,6 +467,7 @@ export {
   SigningAction,
   SigningMethod,
   SigningScope,
+  ReadGroup,
   ScopeReason,
   SmellKind,
   SnapshotReason,
@@ -1874,6 +1881,24 @@ export class Backend {
     return call(() => LocalReviewService.RoundDiff(root, path));
   }
 
+  /** De bestanden van wat `head` veranderde sinds het afsplitspunt met `base`, in leesvolgorde, met de vinkjes van `branch` (nice 70). */
+  readOrderOfRange(root: string, branch: string, base: string, head: string): Promise<ReadOrder> {
+
+    return call(() => ReadOrderService.RangeOrder(root, branch, base, head));
+  }
+
+  /** De bestanden die verschillen tussen de commits `from` en `to` (Compare), in leesvolgorde, met de vinkjes van `branch`. */
+  readOrderOfTree(root: string, branch: string, from: string, to: string): Promise<ReadOrder> {
+
+    return call(() => ReadOrderService.TreeOrder(root, branch, from, to));
+  }
+
+  /** Zet het gelezen-vinkje van een bestand van `branch` aan of uit; `blob` is de versie die de gebruiker zag. */
+  setFileRead(root: string, branch: string, path: string, blob: string, read: boolean): Promise<void> {
+
+    return call(() => ReadOrderService.SetRead(root, branch, path, blob, read));
+  }
+
   /** Zoekt geheimen in de gestagede diff (nice 73), zonder de regels die de gebruiker afzette. */
   scanSecrets(root: string): Promise<SecretScan> {
 
@@ -2301,6 +2326,18 @@ export class Backend {
   sendCommitMessage(root: string, id: string, excluded: string[]): Promise<CommitMessage> {
 
     return call(() => AssistantService.SendCommitMessage(root, id, excluded));
+  }
+
+  /** Bouwt de tekst die naar Claude zou gaan voor een zin per bestand (nice 70); `mergeBase`: `from` is een basis, de diff loopt vanaf het afsplitspunt. */
+  previewFileReasons(root: string, branch: string, from: string, to: string, mergeBase: boolean): Promise<PromptPreview> {
+
+    return call(() => AssistantService.PreviewFileReasons(root, branch, from, to, mergeBase));
+  }
+
+  /** Verstuurt de geziene preview van de zinnen per bestand, zonder de doorgestreepte stukken. */
+  sendFileReasons(root: string, id: string, excluded: string[]): Promise<FileReasons> {
+
+    return call(() => AssistantService.SendFileReasons(root, id, excluded));
   }
 
   /** Gooit een preview weg die niet verstuurd werd. */

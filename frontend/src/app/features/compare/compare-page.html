@@ -182,9 +182,19 @@
             <app-icon name="tree" [size]="14" />
             Tree
           </button>
+          @if (readBranch() !== null) {
+            <button type="button" class="button button--small" title="Show the files in a fixed reading order: code, tests, lockfiles; with a read mark per file" [attr.aria-pressed]="filesView() === 'order'" (click)="filesView.set('order')">
+              <app-icon name="list" [size]="14" />
+              Reading order
+            </button>
+          }
         </span>
       </h2>
-      @if (c.files.length > 0 && filesView() === 'tree') {
+      @if (filesView() === 'order' && readBranch(); as branch) {
+        @if (readSource(); as source) {
+          <app-read-order [branch]="branch" [source]="source" />
+        }
+      } @else if (c.files.length > 0 && filesView() === 'tree') {
         <ul ngTree #fileTreeRoot="ngTree" class="files__list" selectionMode="follow" [value]="selectedFiles()" (valueChange)="onTreeValue($event)" aria-label="Changed files">
           <ng-container [ngTemplateOutlet]="nodes" [ngTemplateOutletContext]="{ $implicit: fileTree(), parent: fileTreeRoot }" />
         </ul>

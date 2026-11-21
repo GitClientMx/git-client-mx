@@ -198,6 +198,11 @@
       <app-round-diff [path]="context.path" />
     </section>
 
+    <section class="dossier__section" aria-labelledby="dossier-read-order">
+      <h3 id="dossier-read-order" class="dossier__heading">Reading order</h3>
+      <app-read-order [branch]="context.branch" [source]="{ kind: 'range', base: d.baseCommit, head: d.head }" />
+    </section>
+
     <section class="dossier__section" aria-labelledby="dossier-review">
       <h3 id="dossier-review" class="dossier__heading">Your review</h3>
       <app-local-review [branch]="context.branch" [path]="context.path" />

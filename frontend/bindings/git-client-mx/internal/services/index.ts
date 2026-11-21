@@ -31,6 +31,7 @@ import * as NoticeService from "./noticeservice.js";
 import * as OperationService from "./operationservice.js";
 import * as PatchService from "./patchservice.js";
 import * as ProvenanceService from "./provenanceservice.js";
+import * as ReadOrderService from "./readorderservice.js";
 import * as ReleaseService from "./releaseservice.js";
 import * as RemoteService from "./remoteservice.js";
 import * as RepositoryService from "./repositoryservice.js";
@@ -81,6 +82,7 @@ export {
     OperationService,
     PatchService,
     ProvenanceService,
+    ReadOrderService,
     ReleaseService,
     RemoteService,
     RepositoryService,
@@ -247,6 +249,9 @@ export {
     QueueSmell,
     QueueState,
     QueueTest,
+    ReadEntry,
+    ReadGroup,
+    ReadOrder,
     RebaseAction,
     RebaseCommit,
     RebasePlan,

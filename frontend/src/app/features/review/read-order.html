@@ -1,0 +1,54 @@
+@if (error(); as problem) {
+  <p class="read__line read__line--error" role="alert">The reading order could not be loaded: {{ problem }}</p>
+}
+@if (order(); as list) {
+  @if (list.entries.length === 0) {
+    <p class="read__line">No changed files.</p>
+  } @else {
+    <div class="read__bar">
+      <span class="read__line" role="status">{{ summary() }}</span>
+      @if (canAsk()) {
+        <button type="button" class="button button--small" [disabled]="asking()" title="Claude writes one sentence per file; the diff stays the proof" (click)="askWhy()">
+          <app-icon name="sparkles" [size]="14" />
+          {{ asking() ? 'Asking Claude…' : 'Why are these here?' }}
+        </button>
+      }
+      <label class="read__only">
+        <input type="checkbox" [checked]="onlyUnread()" (change)="onlyUnread.set($any($event.target).checked)" />
+        Only unread
+      </label>
+    </div>
+    @for (section of sections(); track section.group) {
+      <section class="read__section" [attr.aria-label]="section.label">
+        <h4 class="read__heading">{{ section.label }}</h4>
+        <ul class="read__list">
+          @for (entry of section.entries; track entry.path) {
+            <li class="read__file" [class.read__file--read]="entry.read" [attr.data-path]="entry.path">
+              <input
+                type="checkbox"
+                [checked]="entry.read"
+                [attr.aria-label]="'Mark ' + entry.path + ' as read'"
+                title="Remembered for this branch on this computer, never in a commit"
+                (change)="toggle(entry)"
+              />
+              <span class="read__badge" [title]="badge(entry.change, entry.origPath).title">{{ badge(entry.change, entry.origPath).letter }}</span>
+              <button type="button" class="read__name mono" [title]="entry.path">{{ entry.path }}</button>
+              <span class="read__stat">{{ stat(entry) }}</span>
+              @if (entry.changed) {
+                <span class="read__changed" title="You marked an earlier version of this file as read; it changed since">changed since you read it</span>
+              }
+              @if (reasons().get(entry.path); as why) {
+                <span class="read__why selectable" title="A sentence from Claude, based on the commit subjects and the diff. The diff is the proof.">
+                  <app-icon name="sparkles" [size]="12" />
+                  {{ why }}
+                </span>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    } @empty {
+      <p class="read__line">Everything is read.</p>
+    }
+  }
+}
