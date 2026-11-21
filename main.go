@@ -275,6 +275,8 @@ func main() {
 	dossiers.SetScopeChecker(helper)
 	// Bisect met knoppen; automatisch met het testcommando van de wachtrij.
 	bisect := services.NewBisectService(workspace, queue, notifier)
+	// En met een script van de gebruiker, in een wegwerp-worktree (77).
+	bisectRepro := services.NewBisectReproService(workspace, queue)
 	// Agents lezen via get_queue_feedback wat de wachtrij over hun branch vond.
 	options.Services.Queue = services.NewAgentQueue(queue)
 	// En via get_merge_dossier het dossier van hun eigen branch, zoals de gebruiker het ziet.
@@ -369,6 +371,7 @@ func main() {
 			application.NewService(queue),
 			application.NewService(lessons),
 			application.NewService(bisect),
+			application.NewService(bisectRepro),
 			application.NewService(dossiers),
 			application.NewService(forges),
 			application.NewService(releases),

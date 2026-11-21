@@ -3,6 +3,7 @@
 
 import * as AskpassService from "./askpassservice.js";
 import * as AutostartService from "./autostartservice.js";
+import * as BisectReproService from "./bisectreproservice.js";
 import * as BisectService from "./bisectservice.js";
 import * as BoundaryService from "./boundaryservice.js";
 import * as BranchService from "./branchservice.js";
@@ -48,6 +49,7 @@ import * as WorktreeService from "./worktreeservice.js";
 export {
     AskpassService,
     AutostartService,
+    BisectReproService,
     BisectService,
     BoundaryService,
     BranchService,
@@ -104,6 +106,7 @@ export {
     AutostartStatus,
     BisectCommit,
     BisectPhase,
+    BisectRepro,
     BisectRun,
     BisectRunEvent,
     BisectRunStep,
@@ -248,6 +251,9 @@ export {
     ReleaseResult,
     Remote,
     Repository,
+    ReproCulprit,
+    ReproIntent,
+    ReproPhase,
     RequestInfo,
     RequestReviewer,
     ReservedName,
