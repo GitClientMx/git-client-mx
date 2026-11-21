@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
+import { EditorPreference } from '../../core/state/editor-preference';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
@@ -9,6 +10,7 @@ import { Backend, FileContent, TreeItem, TreeListing } from '../../core/wails/ba
 import { describeError } from '../../core/wails/error-messages';
 import { formatSize } from '../../shared/format';
 import { ErrorBanner } from '../../shared/ui/error-banner';
+import { Token, highlight } from '../../shared/syntax/highlight';
 import { Icon } from '../../shared/ui/icon';
 
 /** Een deel van het pad boven in beeld: de naam en de map waar een klik heen gaat. */
@@ -35,6 +37,7 @@ export class BrowsePage {
   private readonly repositories = inject(RepositoryStore);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly editor = inject(EditorPreference);
   protected readonly navigation = inject(FileNavigation);
 
   private readonly params = toSignal(this.route.queryParamMap);
@@ -47,6 +50,8 @@ export class BrowsePage {
   protected readonly file = signal<FileContent | null>(null);
   protected readonly loading = signal(false);
   protected readonly error = signal<AppError | null>(null);
+  /** Een fout van Open in editor: de rest van de pagina blijft staan. */
+  protected readonly openError = signal<AppError | null>(null);
 
   protected readonly describe = describeError;
   protected readonly formatSize = formatSize;
@@ -67,11 +72,14 @@ export class BrowsePage {
     return parts.map((name, index) => ({ name, dir: parts.slice(0, index + 1).join('/') }));
   });
 
-  /** De regels van het geopende bestand; één lege tekst is nul regels. */
-  protected readonly lines = computed(() => {
-    const text = this.file()?.text ?? '';
+  /**
+   * De regels van het geopende bestand, in stukken met een soort voor de kleur (commentaar, tekst, getal, sleutelwoord); een
+   * bestand dat de kleurder niet kent, komt per regel als één stuk. Een lege tekst is nul regels.
+   */
+  protected readonly lines = computed<Token[][]>(() => {
+    const file = this.file();
 
-    return text === '' ? [] : text.replace(/\n$/, '').split('\n');
+    return file === null ? [] : highlight(file.text, file.path);
   });
 
   constructor() {
@@ -96,6 +104,26 @@ export class BrowsePage {
     }
   }
 
+  /** Het bestand dat open is, zoals het in deze commit stond, in de editor uit de instellingen. */
+  protected async openInEditor(): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+    const file = this.file();
+
+    if (root === undefined || file === null) {
+
+      return;
+    }
+
+    this.openError.set(null);
+
+    try {
+      await this.backend.openInEditor(root, file.hash, file.path, this.editor.command());
+    } catch (error) {
+      this.openError.set(toAppError(error));
+    }
+  }
+
   /** Naar een map in het pad boven in beeld; `''` is de root. */
   protected async goTo(dir: string): Promise<void> {
 
@@ -110,6 +138,7 @@ export class BrowsePage {
   private async load(root: string | undefined, rev: string, dir: string, path: string): Promise<void> {
 
     this.error.set(null);
+    this.openError.set(null);
 
     if (root === undefined || rev === '') {
       this.listing.set(null);

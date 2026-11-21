@@ -908,6 +908,15 @@ export class Backend {
   }
 
   /**
+   * Opent een bestand zoals het in commit `hash` stond als alleen-lezen kopie in de editor van de gebruiker. `editor` is de
+   * commandoregel uit de instellingen; leeg opent het programma dat het systeem voor dit bestandstype kent.
+   */
+  openInEditor(root: string, hash: string, path: string, editor: string): Promise<void> {
+
+    return call(() => BrowseService.OpenInEditor(root, hash, path, editor));
+  }
+
+  /**
    * Zoekt in de bestanden van de repository van `root`, of met `options.all` ook in de andere open en recente
    * repositories (git grep); afbreekbaar.
    */

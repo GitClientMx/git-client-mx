@@ -36,7 +36,7 @@ func TestBrowseListsADirectoryOfACommitMapsFirst(t *testing.T) {
 	first := headHash(t, e)
 	e.commit("later.txt", "nieuw")
 
-	service := NewBrowseService(e.workspace)
+	service := NewBrowseService(e.workspace, nil)
 	ctx := context.Background()
 
 	rootList, err := service.List(ctx, e.root, first, "")
@@ -84,7 +84,7 @@ func TestBrowseReadsAFileAsItWasAndSaysWhyThereIsNoText(t *testing.T) {
 	e.git("commit", "--quiet", "-m", "meer")
 	now := headHash(t, e)
 
-	service := NewBrowseService(e.workspace)
+	service := NewBrowseService(e.workspace, nil)
 	ctx := context.Background()
 
 	oldFile, err := service.File(ctx, e.root, old, "tekst.txt")
@@ -111,4 +111,88 @@ func TestBrowseReadsAFileAsItWasAndSaysWhyThereIsNoText(t *testing.T) {
 	assertCode(t, err, CodeInvalidArgument)
 	_, err = service.File(ctx, e.root, "--help", "tekst.txt")
 	assertCode(t, err, CodeInvalidArgument)
+}
+
+func TestBrowseOpensTheFileOfACommitInTheEditorAsAReadOnlyCopy(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	if err := os.MkdirAll(filepath.Join(e.dir, "src"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	e.commit("src/tekst.txt", "versie een\n")
+	old := headHash(t, e)
+	e.commit("src/tekst.txt", "versie twee\n")
+	now := headHash(t, e)
+
+	var editors, files []string
+	service := NewBrowseService(e.workspace, func(editor, file string) error {
+		editors = append(editors, editor)
+		files = append(files, file)
+
+		return nil
+	})
+	ctx := context.Background()
+
+	if err := service.OpenInEditor(ctx, e.root, old, "src/tekst.txt", `code --reuse-window`); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.OpenInEditor(ctx, e.root, now, "src/tekst.txt", ""); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(files) != 2 || editors[0] != "code --reuse-window" || editors[1] != "" {
+		t.Fatalf("editors = %q, files = %q", editors, files)
+	}
+	if files[0] == files[1] {
+		t.Errorf("two commits of one file share %q: the second would overwrite the first", files[0])
+	}
+	for i, want := range []string{"versie een\n", "versie twee\n"} {
+		data, err := os.ReadFile(files[i])
+		if err != nil || string(data) != want {
+			t.Errorf("copy %d = %q, %v, want %q", i, data, err, want)
+		}
+		if filepath.Base(files[i]) != "tekst.txt" {
+			t.Errorf("copy %d is named %q: the editor picks its syntax from the extension", i, filepath.Base(files[i]))
+		}
+		if info, err := os.Stat(files[i]); err == nil && info.Mode().Perm()&0o200 != 0 {
+			t.Errorf("copy %d is writable: a change there would look like a change in the commit", i)
+		}
+	}
+
+	// Nog een keer dezelfde commit: de alleen-lezen kopie van daarvoor staat er al, en moet vervangen worden.
+	if err := service.OpenInEditor(ctx, e.root, now, "src/tekst.txt", ""); err != nil {
+		t.Errorf("a second time = %v", err)
+	}
+}
+
+func TestBrowseOpenInEditorRefusesWhatItCannotOpen(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	e.commit("a.txt", "a")
+	hash := headHash(t, e)
+	ctx := context.Background()
+
+	opened := false
+	service := NewBrowseService(e.workspace, func(string, string) error { opened = true; return nil })
+
+	for name, call := range map[string]func() error{
+		"bad revision":     func() error { return service.OpenInEditor(ctx, e.root, "HEAD", "a.txt", "") },
+		"path outside":     func() error { return service.OpenInEditor(ctx, e.root, hash, "../a.txt", "") },
+		"empty path":       func() error { return service.OpenInEditor(ctx, e.root, hash, "", "") },
+		"file not in tree": func() error { return service.OpenInEditor(ctx, e.root, hash, "weg.txt", "") },
+	} {
+		if err := call(); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+	}
+	if opened {
+		t.Error("the opener ran for a request that was refused")
+	}
+
+	// De servermodus heeft geen opener.
+	if err := NewBrowseService(e.workspace, nil).OpenInEditor(ctx, e.root, hash, "a.txt", ""); err == nil {
+		t.Error("without an opener there is no error")
+	}
 }

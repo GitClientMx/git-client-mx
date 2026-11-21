@@ -16,6 +16,7 @@ import { SigningSettings } from '../credentials/signing-settings';
 import { SshKeySettings } from '../credentials/ssh-key-settings';
 import { AutostartSettings } from '../autostart/autostart-settings';
 import { NoticeSettings } from '../notices/notice-settings';
+import { EditorSettings } from './editor-settings';
 import { SnapshotSettings } from './snapshot-settings';
 import { UpdateSettings } from '../update/update-settings';
 
@@ -85,7 +86,7 @@ const PROBLEMS: Record<string, string> = {
  */
 @Component({
   selector: 'app-settings-page',
-  imports: [DatePipe, ForgeSettings, Icon, IdentitySettings, LoginSettings, SigningSettings, SshKeySettings, SnapshotSettings, UpdateSettings, AutostartSettings, NoticeSettings],
+  imports: [DatePipe, EditorSettings, ForgeSettings, Icon, IdentitySettings, LoginSettings, SigningSettings, SshKeySettings, SnapshotSettings, UpdateSettings, AutostartSettings, NoticeSettings],
   templateUrl: './settings-page.html',
   styleUrl: './settings-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

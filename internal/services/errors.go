@@ -101,6 +101,8 @@ const (
 	// CodeClaudeScript: Claude Code is een batchbestand (claude.cmd) dat de app niet naar een
 	// programma kon herleiden. Een opdracht gaat dan niet mee: daarvoor zou cmd.exe hem lezen.
 	CodeClaudeScript = "claude_script"
+	// CodeEditorNotFound: de editor uit de instellingen staat er niet (niet op het PATH, of een pad dat niet bestaat).
+	CodeEditorNotFound = "editor_not_found"
 	// CodeNothingToMerge: de branch heeft geen eigen commits die nog niet in de basis zitten.
 	CodeNothingToMerge = "nothing_to_merge"
 	// CodeQueueNotReady: de branch staat in de merge-wachtrij, maar is nog niet klaar om te mergen.

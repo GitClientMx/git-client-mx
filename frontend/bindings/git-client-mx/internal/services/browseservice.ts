@@ -34,6 +34,16 @@ export function List(root: string, hash: string, dir: string): $CancellablePromi
     });
 }
 
+/**
+ * OpenInEditor opent het bestand path zoals het in commit hash stond in de editor van de gebruiker (ROADMAP 53). Het bestand
+ * komt als alleen-lezen kopie in een tijdelijke map, met de volledige hash in het pad: wat de gebruiker daar wijzigt komt
+ * nergens terug, en twee commits van hetzelfde bestand overschrijven elkaar niet. Een binair of te groot bestand opent hier
+ * niet.
+ */
+export function OpenInEditor(root: string, hash: string, path: string, editor: string): $CancellablePromise<void> {
+    return $Call.ByID(1426993513, root, hash, path, editor);
+}
+
 // Private type creation functions
 const $$createType0 = $models.FileContent.createFrom;
 const $$createType1 = $models.TreeListing.createFrom;

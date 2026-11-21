@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
+import { EditorPreference } from '../../core/state/editor-preference';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { FileContent, TreeListing } from '../../core/wails/backend';
@@ -81,6 +82,44 @@ describe('BrowsePage', () => {
 
     expect(commands).toEqual(['/blame']);
     expect(extras?.queryParams).toMatchObject({ path: 'src/main.go', rev: HASH });
+  });
+
+  it('kleurt sleutelwoorden, tekst, getallen en commentaar, en laat de tekst zelf ongemoeid', async () => {
+    backend.browseFile.mockResolvedValue({ ...FILE, text: 'func f() {\n\treturn "a" // een 1\n}\n' });
+    const root = await show(`?rev=${HASH}&path=src/main.go`);
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.code__line').length).toBe(3));
+    const kinds = (kind: string): string[] => Array.from(root.querySelectorAll(`.tok-${kind}`)).map((e) => e.textContent ?? '');
+
+    expect(kinds('keyword')).toEqual(['func', 'return']);
+    expect(kinds('string')).toEqual(['"a"']);
+    expect(kinds('comment')).toEqual(['// een 1']);
+    expect(root.querySelector('.code')?.textContent).toContain('return "a" // een 1');
+  });
+
+  it('opent het bestand van de commit in de editor uit de instellingen, en toont een fout erbij', async () => {
+    TestBed.inject(EditorPreference).command.set('code --reuse-window');
+    const root = await show(`?rev=${HASH}&path=src/main.go`);
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.code__line').length).toBe(3));
+    const open = (): HTMLButtonElement | undefined =>
+      Array.from(root.querySelectorAll<HTMLButtonElement>('.crumbs__actions button')).find((b) => b.textContent?.includes('Open in editor'));
+
+    open()?.click();
+    await vi.waitFor(() => expect(backend.openInEditor).toHaveBeenCalledWith(REPOSITORY.root, HASH, 'src/main.go', 'code --reuse-window'));
+
+    backend.openInEditor.mockRejectedValue(new AppError('editor_not_found', 'code'));
+    open()?.click();
+    await vi.waitFor(() => expect(root.textContent).toContain('editor was not found'));
+    expect(root.querySelectorAll('.code__line').length).toBe(3);
+  });
+
+  it('biedt Open in editor niet aan voor een binair bestand', async () => {
+    backend.browseFile.mockResolvedValue({ ...FILE, text: '', binary: true, size: 4096 });
+    const root = await show(`?rev=${HASH}&path=a.bin`);
+
+    await vi.waitFor(() => expect(root.textContent).toContain('binary file'));
+    expect(root.textContent).not.toContain('Open in editor');
   });
 
   it('zegt waarom een bestand geen tekst heeft', async () => {

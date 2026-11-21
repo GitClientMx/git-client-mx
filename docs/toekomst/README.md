@@ -43,7 +43,7 @@ Waarde is mijn inschatting voor iemand die dagelijks met Claude Code-agents werk
 | 50 | Conflictoplossingen onthouden (`rerere`) | [Dagelijks](dagelijks.md) | S | Midden | Klaar (eerste stap) |
 | 51 | Grote repositories: sparse, partial, onderhoud | [Dagelijks](dagelijks.md) | L | Midden | Eerste stap: partial en shallow clone; sparse, onderhoud en de graph op schaal nog niet |
 | 52 | Zoeken over alle repositories | [Dagelijks](dagelijks.md) | M | Midden | Eerste stap: zoeken in bestanden (`git grep`); `log -S` over alle repositories nog niet |
-| 53 | Bladeren door de boom van een commit | [Dagelijks](dagelijks.md) | S | Midden | Eerste stap: de boom en de inhoud, met History en Blame; geen syntax-kleuring, geen Open in my editor |
+| 53 | Bladeren door de boom van een commit | [Dagelijks](dagelijks.md) | S | Midden | Klaar: de boom en de inhoud, met History en Blame, kleuring van commentaar, tekst, getallen en sleutelwoorden (eigen kleurder, geen bibliotheek), en Open in editor (alleen-lezen kopie in een tijdelijke map; de editor staat onder Instellingen) |
 | 54 | CI-fout van de forge naar de agent | [Forge en teams](forge-en-teams.md) | M | Hoog | Klaar; tegen echte Codeberg geprobeerd op 21 nov. 2026 (Actions-taken als de commit geen statussen heeft; de Forgejo-API geeft geen log); GitHub en GitLab niet |
 | 55 | Een bestaande pull request volgen en reviewen | [Forge en teams](forge-en-teams.md) | L | Midden | Klaar: de status lezen en de opmerkingen van reviewers (Comments in de cockpit, met Send to agent), voor GitHub, GitLab en Forgejo (Codeberg); niet inline in de diff zelf, tegen echte Codeberg geprobeerd op 21 nov. 2026 (status, gesprekken met resolved, een gemerged request); GitHub en GitLab niet, en nog niet met een token op een privé-repository |
 | 56 | Issues koppelen | [Forge en teams](forge-en-teams.md) | M | Midden | Klaar: `#123` en `PROJ-45` klikbaar, titel en stand in de tooltip van `#123` en New agent from issue, voor GitHub, GitLab en Forgejo (Codeberg); trackers als Jira hebben geen API, dus geen titel |
@@ -68,7 +68,7 @@ gevonden). Hieronder staat wat ik nog zou bouwen, op volgorde, en wat ik laat li
 **Daarna bouwen.** Niets meer in volgorde: Absorb, 45, issues, 56, remotes, 48, fuzz-tests, 60, opmerkingen van reviewers, 55, en Rebase onto, 44, zijn klaar op 21 nov. 2026.
 
 **Kan wachten.** Klein of weinig waard voor wie dagelijks met agents werkt: 49 `apply` (waarde
-Laag), 52 `log -S` over alle repositories, 53 syntax-kleuring en Open in my editor, 48 config met
+Laag), 52 `log -S` over alle repositories, 48 config met
 herkomst, 51 sparse en onderhoud, 60 prestatiemeting in CI.
 
 **Pas als er een aanleiding is.**

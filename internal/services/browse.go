@@ -48,11 +48,13 @@ type FileContent struct {
 // BrowseService laat de boom van een commit zien.
 type BrowseService struct {
 	workspace *Workspace
+	opener    FileOpener
 }
 
-// NewBrowseService maakt een BrowseService.
-func NewBrowseService(workspace *Workspace) *BrowseService {
-	return &BrowseService{workspace: workspace}
+// NewBrowseService maakt een BrowseService. opener opent een bestand in de editor van de gebruiker; nil (de servermodus) laat
+// OpenInEditor weigeren.
+func NewBrowseService(workspace *Workspace, opener FileOpener) *BrowseService {
+	return &BrowseService{workspace: workspace, opener: opener}
 }
 
 // List geeft wat er in map dir van commit hash staat (volledige hash; dir "" is de root): mappen eerst, dan op naam.

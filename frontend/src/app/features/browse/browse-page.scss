@@ -94,6 +94,24 @@
     white-space: pre;
   }
 
+  .tok-comment {
+    color: var(--color-text-muted);
+    font-style: italic;
+  }
+
+  .tok-string {
+    color: var(--color-syntax-string);
+  }
+
+  .tok-number {
+    color: var(--color-syntax-number);
+  }
+
+  .tok-keyword {
+    color: var(--color-syntax-keyword);
+    font-weight: 600;
+  }
+
   &__number {
     display: inline-block;
     min-width: 4rem;

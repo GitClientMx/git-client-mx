@@ -177,8 +177,15 @@ issue can influence what the agent is asked to do.
 
 **Browse files** in the commit details shows the folders and files as they were in that commit, without
 checking anything out. Click a folder to go in, use the path at the top to go back, and click a file to read it with
-line numbers. From a file you can go to its **History** or to **Blame** as of this commit. A binary file or a file
-over 2 MB is not shown; the page says so.
+line numbers. Comments, strings, numbers and keywords get a colour for the common languages (Go, TypeScript and
+JavaScript, Python, Rust, Java, C and C++, CSS, HTML, shell, YAML, SQL, PHP, Ruby); other files stay plain. From a file
+you can go to its **History** or to **Blame** as of this commit. A binary file or a file over 2 MB is not shown; the
+page says so.
+
+**Open in editor** saves the file as it was in that commit to a temporary folder, read-only, and opens it in your editor.
+A change you make there goes nowhere. Choose the editor under **Settings → General → Editor**: a command such as `code`
+or `"C:\Program Files\Notepad++\notepad++.exe"`, to which the app adds the file. Leave it empty to use the program
+Windows knows for that file type. There is no shell, so a `&` in the command is just text.
 
 **Search in files** (`Ctrl+Shift+S`) looks through the files of the current working folder, or of all open and recent
 repositories, and opens a result in Blame on that line.
