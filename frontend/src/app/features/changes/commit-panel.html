@@ -54,27 +54,31 @@
       >
         Absorb…
       </button>
-      @if (assistant.hasKey()) {
+      @if (assistant.canSuggestMessage()) {
         <span class="commit__claude">
           <button
             type="button"
             class="button button--small"
             [disabled]="!canSuggest()"
-            title="Claude (Haiku) reads the staged diff and suggests a message in the style of this repository. The diff is sent to Anthropic for this."
+            [title]="suggestTitle()"
             (click)="suggest()"
           >
             <app-icon name="sparkles" [size]="14" />
-            {{ commits.suggesting() ? 'Suggesting…' : 'Suggest with Claude' }}
+            {{ commits.suggesting() ? 'Suggesting…' : suggestLabel() }}
           </button>
           <button
             type="button"
             class="button button--small"
             [disabled]="!canSuggest()"
-            title="Show the exact text that Suggest with Claude would send, after secrets are removed, and strike what should stay out."
+            title="Show the exact text that the suggestion would send, after secrets are removed, and strike what should stay out."
             (click)="showSent()"
           >
             Show what is sent
           </button>
+        </span>
+      }
+      @if (assistant.hasKey()) {
+        <span class="commit__claude">
           <button
             type="button"
             class="button button--small"
@@ -88,6 +92,17 @@
         </span>
       }
     </div>
+    @if (assistant.usesLocal()) {
+      <p class="commit__provider">
+        Messages are written by a local model ({{ assistant.smallThings()?.model }} at {{ assistant.smallThings()?.host }}). The quality can be
+        lower than Claude's.
+      </p>
+    }
+    @if (suggestedBy(); as by) {
+      <p class="commit__provider" aria-live="polite">
+        {{ by.provider === 'local' ? 'Suggested by the local model ' + by.model + ': check it.' : 'Suggested by Claude (' + by.model + ').' }}
+      </p>
+    }
     @if (suggestErrorMessage(); as message) {
       <p class="commit__suggest-error" role="alert">{{ message }}</p>
     }

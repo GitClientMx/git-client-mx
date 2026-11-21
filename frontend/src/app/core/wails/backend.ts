@@ -465,6 +465,7 @@ export type {
   Plan as AssistantPlan,
   PlanStep as AssistantPlanStep,
   Status as AssistantStatus,
+  SmallThings,
   Finding,
   RestorePoint,
   Review,
@@ -2465,6 +2466,12 @@ export class Backend {
   saveAssistantModel(model: string): Promise<AssistantStatus> {
 
     return call(() => AssistantService.SaveModel(model));
+  }
+
+  /** Bewaart wie de kleine dingen doet (Claude of een lokaal model); een eindpunt buiten deze computer vraagt `confirmRemote`. */
+  saveSmallThings(provider: string, endpoint: string, model: string, confirmRemote: boolean): Promise<AssistantStatus> {
+
+    return call(() => AssistantService.SaveSmallThings(provider, endpoint, model, confirmRemote));
   }
 
   /** Begint een gesprek over een open repository, eventueel vanuit een fout; geeft het id. */

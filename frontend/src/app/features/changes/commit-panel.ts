@@ -1,7 +1,7 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { AssistantStore, describeProblem } from '../../core/state/assistant-store';
+import { AssistantStore, describeLocalProblem, describeProblem } from '../../core/state/assistant-store';
 import { ChangesStore } from '../../core/state/changes-store';
 import { CommitStore } from '../../core/state/commit-store';
 import { OperationStore } from '../../core/state/operation-store';
@@ -107,8 +107,30 @@ export class CommitPanel {
       return null;
     }
 
-    return error.code === 'assistant_problem' ? describeProblem(error.detail.split(':')[0]) : describeError(error);
+    switch (error.code) {
+      case 'assistant_problem':
+        return describeProblem(error.detail.split(':')[0]);
+      case 'assistant_local_problem':
+        return describeLocalProblem(error.detail);
+      case 'assistant_local_endpoint':
+        return `${describeError(error)} ${error.detail}`;
+      default:
+        return describeError(error);
+    }
   });
+  protected readonly suggestLabel = computed(() => (this.assistant.usesLocal() ? 'Suggest with local model' : 'Suggest with Claude'));
+  protected readonly suggestTitle = computed(() => {
+    const things = this.assistant.smallThings();
+
+    if (things?.provider === 'local') {
+      return `A local model (${things.model}) reads the staged diff and suggests a message. The diff is sent to ${things.host}`
+        + `${things.remote ? ', which is another machine' : ', on this computer'}. The quality can be lower than Claude's.`;
+    }
+
+    return 'Claude (Haiku) reads the staged diff and suggests a message in the style of this repository. The diff is sent to Anthropic for this.';
+  });
+  /** Wie het bericht in het veld schreef, tot de gebruiker er een nieuw voorstel voor vraagt of het veld leegt. */
+  protected readonly suggestedBy = signal<{ provider: string; model: string } | null>(null);
 
   /**
    * Het voorgestelde bericht dat bij een merge is ingevuld, en voor welke merge. Een tweede keer
@@ -201,6 +223,7 @@ export class CommitPanel {
     if (message !== null) {
       this.summary.set(message.summary);
       this.description.set(message.description);
+      this.suggestedBy.set({ provider: message.provider, model: message.model });
     }
   }
 

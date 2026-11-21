@@ -69,7 +69,8 @@ export class CommandEntry {
     "output": string;
 
     /**
-     * Kind is "claude" bij een aanroep van Claude (roadmap 72); leeg bij een aanroep van git.
+     * Kind is "claude" bij een aanroep van Claude (roadmap 72), "local" bij een lokaal model
+     * (roadmap 74); leeg bij een aanroep van git.
      */
     "kind"?: string;
 

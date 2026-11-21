@@ -68,7 +68,7 @@ describe('StoryDialog', () => {
 
   it('toont eerst wat er verstuurd wordt als de repository dat vraagt, en verstuurt niets bij Cancel', async () => {
     backend.previewStory.mockResolvedValue({
-      prompt: { id: 'p9', function: 'story', label: 'story', model: 'm', system: 'Tell.', parts: [] },
+      prompt: { id: 'p9', function: 'story', label: 'story', model: 'm', provider: 'claude', destination: 'api.anthropic.com', remote: false, system: 'Tell.', parts: [] },
       confirm: true,
     });
     const root = await open();

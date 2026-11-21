@@ -28,6 +28,7 @@ export {
     Review,
     RuleSuggestion,
     Severity,
+    SmallThings,
     Status,
     Story,
     StorySentence,

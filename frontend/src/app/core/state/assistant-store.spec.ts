@@ -26,6 +26,8 @@ const POINT: RestorePoint = {
   incomplete: false,
 };
 
+const SMALL_CLAUDE = { provider: 'claude', endpoint: '', model: '', remote: false, remoteConfirmed: false, host: '' };
+
 describe('AssistantStore', () => {
   let backend: FakeBackend;
   let store: AssistantStore;
@@ -127,7 +129,7 @@ describe('AssistantStore', () => {
   });
 
   it('zet de vraag klaar als er nog geen sleutel is', async () => {
-    backend.assistantStatus.mockResolvedValue({ hasKey: false, model: 'claude-opus-5-5', models: [] });
+    backend.assistantStatus.mockResolvedValue({ hasKey: false, model: 'claude-opus-5-5', models: [], smallThings: SMALL_CLAUDE });
     await store.loadStatus();
 
     await store.solve({ title: 'Fout', code: 'git_failed', detail: '' }, 'Help');

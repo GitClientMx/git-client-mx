@@ -173,6 +173,16 @@ export function SaveModel(model: string): $CancellablePromise<$models.Status> {
 }
 
 /**
+ * SaveSmallThings bewaart wie de kleine dingen doet. Staat het eindpunt niet op deze computer, dan moet
+ * de gebruiker dat met confirmRemote bevestigen; de bevestiging geldt alleen voor dit eindpunt.
+ */
+export function SaveSmallThings(provider: string, endpoint: string, model: string, confirmRemote: boolean): $CancellablePromise<$models.Status> {
+    return $Call.ByID(934778546, provider, endpoint, model, confirmRemote).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
  * SendCommitMessage verstuurt de Prompt van PreviewCommitMessage, zonder de stukken in excluded, en geeft het
  * voorgestelde bericht. Wat er verstuurd is, komt in het commandolog.
  */

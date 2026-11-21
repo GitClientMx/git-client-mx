@@ -1,0 +1,138 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { AssistantStore, describeLocalProblem } from '../../core/state/assistant-store';
+import { assistantStatus, createFakeBackend, FakeBackend, provideFakeBackend } from '../../testing/fake-backend';
+import { SmallThingsSettings, isLocalEndpoint } from './small-things-settings';
+
+describe('isLocalEndpoint', () => {
+  it('kent localhost en loopback-adressen', () => {
+    for (const endpoint of ['http://127.0.0.1:11434', 'http://localhost:8080', 'http://[::1]:11434', 'http://127.5.6.7', '', 'http://x.localhost']) {
+      expect(isLocalEndpoint(endpoint), endpoint).toBe(true);
+    }
+  });
+
+  it('houdt alles anders voor extern', () => {
+    for (const endpoint of ['http://192.168.1.20:11434', 'https://llm.example.com', 'http://localhost.evil.example', 'http://0.0.0.0:1', 'geen url']) {
+      expect(isLocalEndpoint(endpoint), endpoint).toBe(false);
+    }
+  });
+});
+
+describe('describeLocalProblem', () => {
+  it('zegt per soort wat er mis is, en valt nooit stil terug op Claude', () => {
+    expect(describeLocalProblem('unreachable: dial tcp')).toContain('could not be reached');
+    expect(describeLocalProblem('timeout: no answer within 2m0s')).toContain('Nothing was sent to Claude');
+    expect(describeLocalProblem('status: 404 model not found')).toContain('404 model not found');
+  });
+});
+
+describe('SmallThingsSettings', () => {
+  let backend: FakeBackend;
+  let fixture: ComponentFixture<SmallThingsSettings>;
+
+  beforeEach(() => {
+    backend = createFakeBackend();
+    TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
+  });
+
+  async function render(): Promise<HTMLElement> {
+
+    TestBed.inject(AssistantStore);
+
+    fixture = TestBed.createComponent(SmallThingsSettings);
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function type(input: HTMLInputElement, value: string): void {
+
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+  }
+
+  function choose(root: HTMLElement, value: string): void {
+
+    const radio = root.querySelector<HTMLInputElement>(`input[type="radio"][value="${value}"]`);
+
+    radio?.click();
+    radio?.dispatchEvent(new Event('change'));
+  }
+
+  async function settle(): Promise<void> {
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  it('begint bij Claude en toont waar de tekst heen gaat', async () => {
+    const root = await render();
+
+    expect(root.querySelector<HTMLInputElement>('input[value="claude"]')?.checked).toBe(true);
+    expect(root.querySelector('.small__destination')?.textContent).toContain('api.anthropic.com');
+    expect(root.querySelector('input[type="text"]')).toBeNull();
+  });
+
+  it('bewaart een lokaal eindpunt met modelnaam, zonder bevestiging voor deze computer', async () => {
+    const root = await render();
+
+    choose(root, 'local');
+    await settle();
+
+    const [endpoint, model] = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="text"]'));
+    const save = (): HTMLButtonElement => root.querySelector<HTMLButtonElement>('.small__actions button')!;
+
+    expect(endpoint.value).toBe('http://127.0.0.1:11434');
+    expect(root.querySelector('.small__warning')).toBeNull();
+    expect(save().disabled).toBe(true);
+
+    type(model, 'qwen2.5-coder');
+    await settle();
+    expect(save().disabled).toBe(false);
+
+    save().click();
+
+    await vi.waitFor(() => expect(backend.saveSmallThings).toHaveBeenCalledWith('local', 'http://127.0.0.1:11434', 'qwen2.5-coder', false));
+  });
+
+  it('waarschuwt bij een eindpunt buiten deze computer en vraagt een bevestiging', async () => {
+    const root = await render();
+
+    choose(root, 'local');
+    await settle();
+
+    const [endpoint, model] = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="text"]'));
+    const save = (): HTMLButtonElement => root.querySelector<HTMLButtonElement>('.small__actions button')!;
+
+    type(model, 'llama3');
+    type(endpoint, 'http://192.168.1.20:11434');
+    await settle();
+
+    expect(root.querySelector('.small__warning')?.textContent).toContain('not on this computer');
+    expect(root.querySelector('.small__destination')?.textContent).toContain('192.168.1.20:11434');
+    expect(root.querySelector('.small__destination')?.textContent).toContain('another machine');
+    expect(save().disabled).toBe(true);
+
+    root.querySelector<HTMLInputElement>('.small__warning input[type="checkbox"]')?.click();
+    await settle();
+    expect(save().disabled).toBe(false);
+
+    // Een ander adres erft de bevestiging niet.
+    type(endpoint, 'http://192.168.1.21:11434');
+    await settle();
+    expect(save().disabled).toBe(true);
+  });
+
+  it('laat de gekozen provider zien als de status al een lokaal model heeft', async () => {
+    backend.assistantStatus.mockResolvedValue(
+      assistantStatus({ smallThings: { provider: 'local', endpoint: 'http://127.0.0.1:1234', model: 'm', remote: false, remoteConfirmed: false, host: '127.0.0.1:1234' } }),
+    );
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector<HTMLInputElement>('input[value="local"]')?.checked).toBe(true));
+    expect(root.querySelector<HTMLInputElement>('input[type="text"]')?.value).toBe('http://127.0.0.1:1234');
+  });
+});

@@ -492,6 +492,7 @@ export function assistantStatus(overrides: Partial<AssistantStatus> = {}): Assis
       { id: 'claude-opus-5-5', name: 'Claude Opus 5.5' },
       { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5' },
     ],
+    smallThings: { provider: 'claude', endpoint: 'http://127.0.0.1:11434', model: '', remote: false, remoteConfirmed: false, host: '127.0.0.1:11434' },
     ...overrides,
   };
 }
@@ -946,14 +947,25 @@ export function createFakeBackend(): FakeBackend {
     restorePoints: vi.fn<Backend['restorePoints']>().mockResolvedValue([]),
     suggestResolution: vi.fn<Backend['suggestResolution']>().mockResolvedValue([]),
     reviewStaged: vi.fn<Backend['reviewStaged']>().mockResolvedValue({ summary: '', findings: [] }),
-    suggestCommitMessage: vi.fn<Backend['suggestCommitMessage']>().mockResolvedValue({ summary: 'Voorstel', description: '' }),
+    saveSmallThings: vi.fn<Backend['saveSmallThings']>((provider, endpoint, model, confirmRemote) =>
+      Promise.resolve(
+        assistantStatus({ smallThings: { provider, endpoint, model, remote: false, remoteConfirmed: confirmRemote, host: endpoint.replace(/^https?:\/\//, '') } }),
+      ),
+    ),
+    suggestCommitMessage: vi.fn<Backend['suggestCommitMessage']>().mockResolvedValue({ summary: 'Voorstel', description: '', provider: 'claude', model: 'claude-haiku-5-5' }),
     previewCommitMessage: vi.fn<Backend['previewCommitMessage']>().mockResolvedValue({
-      prompt: { id: 'p1', function: 'commit_message', label: 'commit message', model: 'claude-haiku-5-5', system: 'Write a message.', parts: [] },
+      prompt: {
+        id: 'p1', function: 'commit_message', label: 'commit message', model: 'claude-haiku-5-5', provider: 'claude', destination: 'api.anthropic.com', remote: false,
+        system: 'Write a message.', parts: [],
+      },
       confirm: false,
     }),
-    sendCommitMessage: vi.fn<Backend['sendCommitMessage']>().mockResolvedValue({ summary: 'Voorstel', description: '' }),
+    sendCommitMessage: vi.fn<Backend['sendCommitMessage']>().mockResolvedValue({ summary: 'Voorstel', description: '', provider: 'claude', model: 'claude-haiku-5-5' }),
     previewFileReasons: vi.fn<Backend['previewFileReasons']>().mockResolvedValue({
-      prompt: { id: 'p2', function: 'file_reasons', label: 'why each file is in the diff', model: 'claude-haiku-5-5', system: 'Say why.', parts: [] },
+      prompt: {
+        id: 'p2', function: 'file_reasons', label: 'why each file is in the diff', model: 'claude-haiku-5-5',
+        provider: 'claude', destination: 'api.anthropic.com', remote: false, system: 'Say why.', parts: [],
+      },
       confirm: false,
     }),
     sendFileReasons: vi.fn<Backend['sendFileReasons']>().mockResolvedValue({ reasons: [] }),
@@ -1111,7 +1123,7 @@ export function createFakeBackend(): FakeBackend {
     agentShare: vi.fn<Backend['agentShare']>().mockResolvedValue({ dir: '', rows: [], lines: 0, agentLines: 0, written: 0, commits: 0, truncated: false }),
     askHistory: vi.fn<Backend['askHistory']>(() => operation({ answer: '', sources: [] })),
     previewStory: vi.fn<Backend['previewStory']>().mockResolvedValue({
-      prompt: { id: 'p2', function: 'story', label: 'story', model: 'claude-opus-5-5', system: 'Tell a story.', parts: [] },
+      prompt: { id: 'p2', function: 'story', label: 'story', model: 'claude-opus-5-5', provider: 'claude', destination: 'api.anthropic.com', remote: false, system: 'Tell a story.', parts: [] },
       confirm: false,
     }),
     sendStory: vi.fn<Backend['sendStory']>(() => operation({ sentences: [] })),

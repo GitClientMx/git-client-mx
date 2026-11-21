@@ -27,14 +27,18 @@ export interface SentData {
   selector: 'app-sent-dialog',
   template: `
     <div class="dialog dialog--wide sent">
-      <h2 id="sent-title" class="dialog__title">What is sent to Claude</h2>
+      <h2 id="sent-title" class="dialog__title">What is sent to {{ recipient }}</h2>
       <p id="sent-message" class="dialog__message">
-        This is the exact text, as it goes to Anthropic. Passwords and tokens the app recognised are already replaced by
+        This is the exact text, as it goes to <span class="mono">{{ destination }}</span>{{ local ? (preview.prompt.remote ? ' (another machine)' : ' (this computer)') : '' }}.
+        Passwords and tokens the app recognised are already replaced by
         <span class="sent__redacted">&lt;redacted&gt;</span>. Strike a file to leave it out.
       </p>
+      @if (preview.prompt.remote) {
+        <p class="sent__remote" role="alert">This is not your computer. The text leaves it for {{ destination }}.</p>
+      }
 
       <details class="sent__system">
-        <summary>Instructions to Claude ({{ preview.prompt.model }})</summary>
+        <summary>Instructions to {{ recipient }} ({{ preview.prompt.model }})</summary>
         <pre class="sent__text selectable" tabindex="0">{{ preview.prompt.system }}</pre>
       </details>
 
@@ -58,12 +62,12 @@ export interface SentData {
       <p class="dialog__hint">{{ summary() }}</p>
       <label class="dialog__option">
         <input type="checkbox" [checked]="confirm()" (change)="onConfirm($event)" />
-        Always show this before sending anything to Claude from this repository
+        Always show this before sending anything to Claude or a local model from this repository
       </label>
 
       <div class="dialog__actions">
         <button type="button" class="button" (click)="ref.close(null)">Cancel</button>
-        <button type="button" class="button button--primary" cdkFocusInitial [disabled]="!canSend()" (click)="send()">Send to Claude</button>
+        <button type="button" class="button button--primary" cdkFocusInitial [disabled]="!canSend()" (click)="send()">Send to {{ recipient }}</button>
       </div>
     </div>
   `,
@@ -114,6 +118,11 @@ export interface SentData {
     .sent__system {
       margin-bottom: var(--space-2);
     }
+
+    .sent__remote {
+      color: var(--color-warning);
+      font-weight: bold;
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -123,6 +132,10 @@ export class SentDialog {
   protected readonly ref = inject<DialogRef<SentChoice | null>>(DialogRef);
 
   protected readonly preview = this.data.preview;
+  /** Of de tekst naar een lokaal model gaat (roadmap 74); leeg is Claude. */
+  protected readonly local = this.data.preview.prompt.provider === 'local';
+  protected readonly recipient = this.local ? 'the local model' : 'Claude';
+  protected readonly destination = this.data.preview.prompt.destination || 'api.anthropic.com';
   protected readonly confirm = signal(this.data.preview.confirm);
   private readonly struck = signal<ReadonlySet<string>>(new Set());
 
