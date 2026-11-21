@@ -11,6 +11,7 @@ import { CiStatus } from './ci-status';
 import { GraphCell } from './graph-cell';
 import { LANE_WIDTH, ROW_HEIGHT } from './graph-paths';
 import { RefChips } from './ref-chips';
+import { OriginMark } from './origin-mark';
 import { SignatureMark } from './signature-mark';
 
 /** Zo dicht bij het einde van de geladen commits begint het laden van de volgende pagina. */
@@ -30,7 +31,7 @@ const MAX_LANES = 24;
  */
 @Component({
   selector: 'app-commit-list',
-  imports: [ScrollingModule, DatePipe, BisectMarkLabel, CiStatus, GraphCell, RefChips, SignatureMark, ViewportSize],
+  imports: [ScrollingModule, DatePipe, BisectMarkLabel, CiStatus, GraphCell, OriginMark, RefChips, SignatureMark, ViewportSize],
   templateUrl: './commit-list.html',
   styleUrl: './commit-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

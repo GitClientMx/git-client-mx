@@ -92,6 +92,19 @@
     </section>
   }
 
+  @if (d.origin; as origin) {
+    <section class="intent" aria-label="Origin">
+      <h3 class="intent__title">
+        <app-icon name="sparkles" [size]="14" />
+        {{ originLabel(origin) }}
+      </h3>
+      @if (origin.request) {
+        <p class="intent__text selectable">{{ origin.request }}</p>
+      }
+      <p class="intent__note">The commit was made in an agent worktree, on {{ origin.time | date: 'd MMM y, HH:mm' }}. Kept as a git note on this machine; it is never pushed.</p>
+    </section>
+  }
+
   <dl class="meta__facts">
     <dt>Author</dt>
     <dd class="selectable">{{ d.authorName }} <span class="meta__muted">&lt;{{ d.authorEmail }}&gt;</span></dd>

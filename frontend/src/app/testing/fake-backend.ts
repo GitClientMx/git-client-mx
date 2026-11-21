@@ -347,6 +347,7 @@ export function entry(hash: string, overrides: Partial<LogEntry> = {}): LogEntry
     subject: `Commit ${hash}`,
     refs: [],
     graph: { column: 0, color: 0, width: 1, edges: [{ from: 0, to: 0, kind: EdgeKind.EdgeThrough, color: 0 }] },
+    origin: null,
     ...overrides,
   };
 }
@@ -400,6 +401,7 @@ export function details(hash: string, files: CommitFile[] = [{ path: 'a.txt', or
     refs: [],
     files,
     intent: '',
+    origin: null,
   };
 }
 
@@ -1010,6 +1012,9 @@ export function createFakeBackend(): FakeBackend {
       remote: 'origin',
     }),
     createRelease: vi.fn<Backend['createRelease']>().mockResolvedValue({ tag: 'v1.1.0', commit: 'a'.repeat(40), remote: 'origin', warnings: [] }),
+    provenanceRequestIncluded: vi.fn<Backend['provenanceRequestIncluded']>().mockResolvedValue(false),
+    setProvenanceRequestIncluded: vi.fn<Backend['setProvenanceRequestIncluded']>().mockResolvedValue(undefined),
+    agentShare: vi.fn<Backend['agentShare']>().mockResolvedValue({ dir: '', rows: [], lines: 0, agentLines: 0, written: 0, commits: 0, truncated: false }),
     askHistory: vi.fn<Backend['askHistory']>(() => operation({ answer: '', sources: [] })),
     diagnostics: vi.fn<Backend['diagnostics']>().mockResolvedValue('Git Client MX diagnostics'),
     issueLinks: vi.fn<Backend['issueLinks']>().mockResolvedValue({ forgeUrl: '', trackers: [] }),
