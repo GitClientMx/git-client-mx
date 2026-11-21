@@ -55,6 +55,8 @@ export class WorktreeStore {
   readonly worktrees = computed(() => this.listState()?.worktrees ?? []);
   /** De branch van de tab, waar alles tegen vergeleken wordt; leeg als HEAD detached is. */
   readonly base = computed(() => this.listState()?.base ?? '');
+  /** De commit van die basis; een agent die er nog op staat, is niet aan het werk geweest. */
+  readonly baseCommit = computed(() => this.listState()?.baseCommit ?? '');
   readonly loaded = computed(() => this.listState() !== null);
   /** Wanneer de lijst het laatst geladen is: het "nu" voor "4 min ago". */
   readonly loadedAt = this.loadedAtState.asReadonly();

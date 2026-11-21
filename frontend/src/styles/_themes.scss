@@ -10,6 +10,7 @@
 @mixin dark {
   @include custom-properties('color', tokens.$dark);
   @include custom-properties('graph', tokens.$graph-dark);
+  @include custom-properties('agent-lane', tokens.$agent-dark);
 
   color-scheme: dark;
 }
@@ -17,6 +18,7 @@
 :root {
   @include custom-properties('color', tokens.$light);
   @include custom-properties('graph', tokens.$graph-light);
+  @include custom-properties('agent-lane', tokens.$agent-light);
   @include custom-properties('space', tokens.$space);
   @include custom-properties('font-size', tokens.$font-size);
   @include custom-properties('radius', tokens.$radius);

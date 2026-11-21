@@ -9,7 +9,7 @@
     (contextmenu)="onContextMenu(entry.hash)"
   >
     @if (graph()) {
-      <app-graph-cell class="commit__graph" [row]="entry.graph" [lanes]="visibleLanes()" [merge]="entry.parents.length > 1" />
+      <app-graph-cell class="commit__graph" [row]="rowOf(entry)" [lanes]="visibleLanes()" [merge]="entry.parents.length > 1" />
     }
     <span class="commit__subject" [title]="entry.subject">
       @if (ci()[entry.hash]; as state) {
@@ -25,6 +25,9 @@
         <app-bisect-mark [mark]="mark" />
       }
       <app-ref-chips [refs]="entry.refs" />
+      @for (tag of tagsOf(entry); track tag.path) {
+        <app-agent-label [tag]="tag" />
+      }
       {{ entry.subject }}
     </span>
     <span class="commit__author" [title]="entry.authorEmail">{{ entry.authorName }}</span>

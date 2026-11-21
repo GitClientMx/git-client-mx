@@ -71,6 +71,31 @@ $graph-dark: (
   7: #f0883e,
 );
 
+// Vaste kleuren voor agent-lanes in de graph, per agent een van de acht (stabiel per naam). Anders dan het
+// palet van de graph, en elk goed leesbaar op het thema; het label met de naam draagt de betekenis,
+// zodat de kleur alleen steun is (ook voor wie kleuren niet onderscheidt).
+$agent-light: (
+  0: #c2255c,
+  1: #1864ab,
+  2: #2b8a3e,
+  3: #d9480f,
+  4: #6741d9,
+  5: #0b7285,
+  6: #946c00,
+  7: #495057,
+);
+
+$agent-dark: (
+  0: #f06595,
+  1: #74c0fc,
+  2: #69db7c,
+  3: #ff922b,
+  4: #b197fc,
+  5: #3bc9db,
+  6: #ffd43b,
+  7: #ced4da,
+);
+
 // Compact, zoals een IDE: een raster van 4px.
 $space: (
   1: 4px,

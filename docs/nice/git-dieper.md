@@ -126,6 +126,15 @@ dossier (24).
 **Risico.** Rommelige graph bij veel takken. De lanes zijn te filteren (alleen agents, alleen deze
 keten), en de standaardweergave blijft zoals hij is.
 
+**Status.** De eerste stap is gebouwd. De agent-worktrees en de wachtrij die de cockpit al laadt,
+leveren per agent een label bij de kop van zijn branch (naam, stand: Working, Waiting, In the queue,
+Landed, en bij een keten "on <ouder>") en een vaste kleur per naam voor de lijn van de branch tot waar
+hij afsplitste. Een klik op het label opent het dossier, alleen om te lezen. De knoppen Agent lanes
+(standaard aan, onthouden) en Only agents staan er alleen als er agent-worktrees zijn. Bewust nog niet:
+filteren op één keten, en de ouder-kindlijn tussen twee branches; Only agents verbergt de graph zelf.
+De lijn volgt de eerste ouders over zoveel commits als de branch voorloopt op de basis, dus een branch
+met merges van zijkanten kan iets te ver kleuren.
+
 ## 88. Merge-conflicten met intentie
 
 **Probleem.** Een conflict toont twee kanten, zonder het *waarom*. Wie het oplost, moet raden wat

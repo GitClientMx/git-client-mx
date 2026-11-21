@@ -4,9 +4,11 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, untracked, viewChild } from '@angular/core';
 
 import { BisectMark } from '../../core/state/bisect-store';
-import { CiStatuses, LogEntry, Signature } from '../../core/wails/backend';
+import { CiStatuses, GraphRow, LogEntry, Signature } from '../../core/wails/backend';
 import { ViewportSize } from '../../shared/ui/viewport-size';
 import { BisectMarkLabel } from '../bisect/bisect-mark';
+import { AgentLabel } from './agent-label';
+import { AgentLanes, AgentTag } from './agent-lanes';
 import { CiStatus } from './ci-status';
 import { GraphCell } from './graph-cell';
 import { LANE_WIDTH, ROW_HEIGHT } from './graph-paths';
@@ -20,6 +22,9 @@ const LOAD_AHEAD = 60;
 /** Breder dan dit wordt de graph afgekapt; zoveel branches naast elkaar leest toch niemand. */
 const MAX_LANES = 24;
 
+/** Geen labels: één lege lijst, zodat een rij zonder agent niets nieuws maakt. */
+const NO_TAGS: AgentTag[] = [];
+
 /**
  * De commits onder elkaar, met graph, CI-status, handtekening, refs, auteur, datum en korte hash.
  * Virtual scroll houdt ook tienduizenden commits vlot; bij het naderen van het einde vraagt de
@@ -31,7 +36,7 @@ const MAX_LANES = 24;
  */
 @Component({
   selector: 'app-commit-list',
-  imports: [ScrollingModule, DatePipe, BisectMarkLabel, CiStatus, GraphCell, OriginMark, RefChips, SignatureMark, ViewportSize],
+  imports: [ScrollingModule, DatePipe, AgentLabel, BisectMarkLabel, CiStatus, GraphCell, OriginMark, RefChips, SignatureMark, ViewportSize],
   templateUrl: './commit-list.html',
   styleUrl: './commit-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -63,6 +68,8 @@ export class CommitList {
   readonly signatures = input<Partial<Record<string, Signature | null>>>({});
   /** Tijdens een bisect: wat elke commit erin is; een commit zonder markering staat er niet in. */
   readonly bisect = input<Partial<Record<string, BisectMark>>>({});
+  /** De agent-lanes: labels bij de koppen en herkleurde rijen; `null`: de graph zoals hij is. */
+  readonly agents = input<AgentLanes | null>(null);
 
   readonly selectCommit = output<string>();
   /** Ctrl+klik op een commit: kies hem als tweede, of laat hem weer los. */
@@ -73,6 +80,8 @@ export class CommitList {
   readonly visible = output<string[]>();
   /** Klik op het CI-teken van een commit: de pagina met zijn CI op de forge. */
   readonly openCi = output<string>();
+  /** Klik op het label van een agent-branch: de worktree, voor zijn dossier. */
+  readonly openAgent = output<string>();
 
   protected readonly rowHeight = ROW_HEIGHT;
   protected readonly visibleLanes = computed(() => Math.min(this.lanes(), MAX_LANES));
@@ -109,6 +118,17 @@ export class CommitList {
     });
   }
 
+  /** De rij van de graph: in de kleur van de agent als de commit op een agent-lane ligt. */
+  protected rowOf(entry: LogEntry): GraphRow {
+
+    return this.agents()?.rows.get(entry.hash) ?? entry.graph;
+  }
+
+  protected tagsOf(entry: LogEntry): AgentTag[] {
+
+    return this.agents()?.tags.get(entry.hash) ?? NO_TAGS;
+  }
+
   protected trackHash(_index: number, entry: LogEntry): string {
 
     return entry.hash;
@@ -137,6 +157,14 @@ export class CommitList {
     const hash = row?.dataset['hash'];
 
     if (hash === undefined) {
+      return;
+    }
+
+    const agent = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-agent-path]') : null;
+
+    if (agent !== null) {
+      this.openAgent.emit(agent.dataset['agentPath'] ?? '');
+
       return;
     }
 
