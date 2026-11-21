@@ -38,7 +38,7 @@ Waarde is mijn inschatting voor iemand die dagelijks met Claude Code-agents werk
 | 45 | Fixup en absorb | [Dagelijks](dagelijks.md) | M | Hoog | Klaar: fixup en absorb per hunk; wat niet eenduidig is blijft staan |
 | 46 | Voorspellen of een merge botst, voor je mergt | [Dagelijks](dagelijks.md) | S | Hoog | Klaar |
 | 47 | Branches opruimen | [Dagelijks](dagelijks.md) | S | Midden | Klaar |
-| 48 | `.gitignore`, remotes, config en hooks | [Dagelijks](dagelijks.md) | M | Hoog | Klaar (eerste stap): `.gitignore` en hooks; remotes en config nog niet |
+| 48 | `.gitignore`, remotes, config en hooks | [Dagelijks](dagelijks.md) | M | Hoog | Klaar (eerste stap): `.gitignore`, hooks en remotes (Remotes… in het palette: adres wijzigen, hernoemen, verwijderen, toevoegen); config met herkomst nog niet |
 | 49 | Patches uitwisselen | [Dagelijks](dagelijks.md) | S | Laag | Klaar: kopiëren en opslaan; toepassen (`apply`) nog niet |
 | 50 | Conflictoplossingen onthouden (`rerere`) | [Dagelijks](dagelijks.md) | S | Midden | Klaar (eerste stap) |
 | 51 | Grote repositories: sparse, partial, onderhoud | [Dagelijks](dagelijks.md) | L | Midden | Eerste stap: partial en shallow clone; sparse, onderhoud en de graph op schaal nog niet |
@@ -67,14 +67,13 @@ gevonden). Hieronder staat wat ik nog zou bouwen, op volgorde, en wat ik laat li
 | 55 | Pull request volgen tegen een echte forge | Per forge een eigen model |
 | 61 | Ask about this repository met een echte Anthropic-sleutel | Alleen met een nagebootste API getest |
 
-**Daarna bouwen, in deze volgorde.** (Absorb, 45, en issues, 56, zijn klaar op 21 nov. 2026.)
+**Daarna bouwen, in deze volgorde.** (Absorb, 45, issues, 56, en remotes, 48, zijn klaar op 21 nov. 2026.)
 
 | Volgorde | # | Wat nog moet | Inspanning | Waarom |
 |---|---|---|---|---|
-| 1 | 44 | **Een keten rebasen** nadat de agent eronder is geland | M | Zonder dit is de keten alleen een weergave |
-| 2 | 48 | **Remotes** (toevoegen, hernoemen, adres, fork-opzet) | S | Dagelijks nodig; config met herkomst kan erna |
-| 3 | 60 | **Fuzz-tests** voor de porcelain- en `-z`-parsers | S | Goedkoop, en vreemde bestandsnamen gaan daar het eerst mis |
-| 4 | 55 | **Opmerkingen in de diff** en naar de agent | L | Pas na het nakijken tegen een echte forge |
+| 1 | 60 | **Fuzz-tests** voor de porcelain- en `-z`-parsers | S | Goedkoop, en vreemde bestandsnamen gaan daar het eerst mis |
+| 2 | 55 | **Opmerkingen in de diff** en naar de agent | L | Pas na het nakijken tegen een echte forge |
+| 3 | 44 | **Rebase onto** voor een keten waarvan de ouder via de forge gesquasht is | M | Bij gewone merges werkt de keten al; alleen na een squash- of rebase-merge blijft de agent erboven geblokkeerd |
 
 **Kan wachten.** Klein of weinig waard voor wie dagelijks met agents werkt: 49 `apply` (waarde
 Laag), 52 `log -S` over alle repositories, 53 syntax-kleuring en Open in my editor, 48 config met

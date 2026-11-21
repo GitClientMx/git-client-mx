@@ -91,6 +91,8 @@ import {
   IssueLinks,
   IssueService,
   LaunchService,
+  Remote,
+  RemoteService,
   IssueTracker,
   IdentityInfo,
   IdentityScope,
@@ -242,6 +244,7 @@ export type {
   IssueDetails,
   IssueLinks,
   IssueTracker,
+  Remote,
   IdentityInfo,
   ImagePair,
   LFSDiff,
@@ -1013,6 +1016,36 @@ export class Backend {
   issueDetails(root: string, number: number): Promise<IssueDetails> {
 
     return call(() => IssueService.Details(root, number));
+  }
+
+  /** De remotes van de repository met hun adressen (zonder wachtwoord of token), op naam. */
+  remotes(root: string): Promise<Remote[]> {
+
+    return call(() => RemoteService.List(root));
+  }
+
+  /** Voegt een remote toe, zonder iets op te halen; geeft de lijst daarna. */
+  addRemote(root: string, name: string, address: string): Promise<Remote[]> {
+
+    return call(() => RemoteService.Add(root, name, address));
+  }
+
+  /** Hernoemt een remote, met zijn remote branches en upstreams; geeft de lijst daarna. */
+  renameRemote(root: string, oldName: string, newName: string): Promise<Remote[]> {
+
+    return call(() => RemoteService.Rename(root, oldName, newName));
+  }
+
+  /** Wijzigt het adres van een remote; geeft de lijst daarna. */
+  setRemoteUrl(root: string, name: string, address: string): Promise<Remote[]> {
+
+    return call(() => RemoteService.SetURL(root, name, address));
+  }
+
+  /** Verwijdert een remote met zijn remote branches en upstreams; geeft de lijst daarna. */
+  removeRemote(root: string, name: string): Promise<Remote[]> {
+
+    return call(() => RemoteService.Remove(root, name));
   }
 
   /** Bewaart de trackers van de repository in deze volgorde en geeft de lijst terug. */

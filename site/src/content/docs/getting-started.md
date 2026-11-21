@@ -86,6 +86,17 @@ first branch starts as the `init.defaultBranch` from your git config, or `main` 
 doesn't exist. Files already in the folder stay where they are, and nothing is committed. The
 repository then opens on **Changes**.
 
+### Remotes
+
+A remote is a copy of the repository on a server. Run **Remotes…** from the command palette (`Ctrl+K`) to see them with their
+addresses, change an address, rename a remote, remove one, or add one. A fork usually has two: `origin` is your copy and
+`upstream` is the project you forked from; the dialog suggests `upstream` once `origin` exists.
+
+Adding a remote does not fetch anything: press **Fetch** afterwards to get its branches. An address with a password or a
+token in it is refused, because git would keep it as plain text in `.git/config`; add a login under **Manage logins**
+instead. **Rename** moves the remote branches and the upstreams of your branches along. **Remove** deletes the remote
+branches in this repository and nothing on the server, and asks first.
+
 ## Several repositories, and getting them back
 
 Every repository you open gets its own tab. Tabs appear above the top bar as soon as two are open.

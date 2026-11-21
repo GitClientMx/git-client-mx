@@ -1,0 +1,138 @@
+package git
+
+import (
+	"context"
+	"errors"
+	"testing"
+)
+
+func TestCheckRemoteName(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{"origin", "upstream", "my-fork", "fork_2", "a"} {
+		if err := CheckRemoteName(name); err != nil {
+			t.Errorf("%q: %v", name, err)
+		}
+	}
+	for _, name := range []string{"", "-x", "--upload-pack=x", "a b", "a/b", "../x", ".hidden", "a\nb", "é"} {
+		if err := CheckRemoteName(name); !errors.Is(err, ErrInvalidRemoteName) {
+			t.Errorf("%q: err = %v, want ErrInvalidRemoteName", name, err)
+		}
+	}
+}
+
+func TestCheckRemoteURL(t *testing.T) {
+	t.Parallel()
+
+	for _, address := range []string{
+		"https://codeberg.org/me/app.git",
+		"https://github.com/o/r",
+		"git@github.com:o/r.git",
+		"ssh://git@host.example/o/r.git",
+		"../sibling.git",
+	} {
+		if err := CheckRemoteURL(address); err != nil {
+			t.Errorf("%q: %v", address, err)
+		}
+	}
+
+	for _, address := range []string{"https://me:secret@host.example/o/r", "https://ghp_abcdef@github.com/o/r"} {
+		if err := CheckRemoteURL(address); !errors.Is(err, ErrCredentialsInURL) {
+			t.Errorf("%q: err = %v, want ErrCredentialsInURL", address, err)
+		}
+	}
+	for _, address := range []string{"", "-oProxyCommand=x", "ext::sh -c id", "fd::3", "ftp://host/x", "https://host/x\n"} {
+		if err := CheckRemoteURL(address); err == nil {
+			t.Errorf("%q must be refused", address)
+		}
+	}
+}
+
+func TestRemotesCanBeAddedRenamedChangedAndRemoved(t *testing.T) {
+	dir := newRepo(t)
+	commit(t, dir, "a.txt", "a\n")
+	runner := NewRunner()
+	ctx := context.Background()
+
+	if err := runner.AddRemote(ctx, dir, "origin", "https://codeberg.org/me/app.git"); err != nil {
+		t.Fatal(err)
+	}
+	if err := runner.AddRemote(ctx, dir, "upstream", "https://github.com/org/app.git"); err != nil {
+		t.Fatal(err)
+	}
+	if err := runner.AddRemote(ctx, dir, "origin", "https://example.invalid/x.git"); !errors.Is(err, ErrRemoteExists) {
+		t.Errorf("adding a second origin: %v, want ErrRemoteExists", err)
+	}
+
+	list, err := runner.RemoteList(ctx, dir)
+	if err != nil || len(list) != 2 || list[0].Name != "origin" || list[1].Name != "upstream" || list[1].URL != "https://github.com/org/app.git" || list[1].PushURL != "" {
+		t.Fatalf("RemoteList = %+v, %v (sorted by name)", list, err)
+	}
+
+	if err := runner.SetRemoteURL(ctx, dir, "upstream", "git@github.com:org/app.git"); err != nil {
+		t.Fatal(err)
+	}
+	if err := runner.RenameRemote(ctx, dir, "upstream", "org"); err != nil {
+		t.Fatal(err)
+	}
+	if err := runner.RenameRemote(ctx, dir, "upstream", "x"); !errors.Is(err, ErrNoSuchRemote) {
+		t.Errorf("renaming a remote that is gone: %v, want ErrNoSuchRemote", err)
+	}
+	if err := runner.RenameRemote(ctx, dir, "org", "origin"); !errors.Is(err, ErrRemoteExists) {
+		t.Errorf("renaming onto an existing name: %v, want ErrRemoteExists", err)
+	}
+
+	list, err = runner.RemoteList(ctx, dir)
+	if err != nil || len(list) != 2 || list[0].Name != "org" || list[0].URL != "git@github.com:org/app.git" {
+		t.Fatalf("RemoteList after the changes = %+v, %v", list, err)
+	}
+
+	if err := runner.RemoveRemote(ctx, dir, "org"); err != nil {
+		t.Fatal(err)
+	}
+	if names, err := runner.Remotes(ctx, dir); err != nil || len(names) != 1 || names[0] != "origin" {
+		t.Errorf("Remotes after removing = %v, %v", names, err)
+	}
+	if err := runner.RemoveRemote(ctx, dir, "org"); !errors.Is(err, ErrNoSuchRemote) {
+		t.Errorf("removing twice: %v, want ErrNoSuchRemote", err)
+	}
+}
+
+func TestRemoteListShowsASeparatePushAddressAndHidesPasswords(t *testing.T) {
+	dir := newRepo(t)
+	runner := NewRunner()
+	ctx := context.Background()
+
+	git(t, dir, "remote", "add", "origin", "https://me:secret@codeberg.org/me/app.git")
+	git(t, dir, "remote", "set-url", "--push", "origin", "ssh://git@codeberg.org/me/app.git")
+
+	list, err := runner.RemoteList(ctx, dir)
+	if err != nil || len(list) != 1 {
+		t.Fatalf("RemoteList = %+v, %v", list, err)
+	}
+	if list[0].URL != "https://codeberg.org/me/app.git" || list[0].PushURL != "ssh://git@codeberg.org/me/app.git" {
+		t.Errorf("remote = %+v, want the password gone and the push address shown", list[0])
+	}
+}
+
+func TestRemoveRemoteForgetsItsBranchesAndUpstreams(t *testing.T) {
+	dir := newRepo(t)
+	head := commit(t, dir, "a.txt", "a\n")
+	runner := NewRunner()
+	ctx := context.Background()
+
+	git(t, dir, "remote", "add", "origin", "https://example.invalid/x.git")
+	git(t, dir, "update-ref", "refs/remotes/origin/main", head)
+	git(t, dir, "branch", "--set-upstream-to=origin/main", "main")
+
+	if err := runner.RemoveRemote(ctx, dir, "origin"); err != nil {
+		t.Fatal(err)
+	}
+
+	if out, err := runner.Run(ctx, dir, "for-each-ref", "refs/remotes"); err != nil || len(out) != 0 {
+		t.Errorf("remote branches after removing = %q, %v", out, err)
+	}
+	if _, _, err := runner.Upstream(ctx, dir); err == nil {
+		t.Error("the upstream must be gone with the remote")
+	}
+}

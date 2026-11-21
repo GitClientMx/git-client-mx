@@ -27,6 +27,7 @@ import * as NoticeService from "./noticeservice.js";
 import * as OperationService from "./operationservice.js";
 import * as PatchService from "./patchservice.js";
 import * as ReleaseService from "./releaseservice.js";
+import * as RemoteService from "./remoteservice.js";
 import * as RepositoryService from "./repositoryservice.js";
 import * as SSHKeyService from "./sshkeyservice.js";
 import * as SearchService from "./searchservice.js";
@@ -68,6 +69,7 @@ export {
     OperationService,
     PatchService,
     ReleaseService,
+    RemoteService,
     RepositoryService,
     SSHKeyService,
     SearchService,
@@ -230,6 +232,7 @@ export {
     ReleasePlan,
     ReleaseRequest,
     ReleaseResult,
+    Remote,
     Repository,
     RequestInfo,
     RequestReviewer,

@@ -6975,6 +6975,46 @@ export class ReleaseResult {
 }
 
 /**
+ * Remote is een remote met zijn adressen.
+ */
+export class Remote {
+    "name": string;
+
+    /**
+     * URL is het adres om van op te halen, zonder wachtwoord of token.
+     */
+    "url": string;
+
+    /**
+     * PushURL is het adres om naartoe te pushen als dat een ander is; anders leeg.
+     */
+    "pushUrl": string;
+
+    /** Creates a new Remote instance. */
+    constructor($$source: Partial<Remote> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("url" in $$source)) {
+            this["url"] = "";
+        }
+        if (!("pushUrl" in $$source)) {
+            this["pushUrl"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Remote instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Remote {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new Remote($$parsedSource as Partial<Remote>);
+    }
+}
+
+/**
  * Repository is een geopende werkmap.
  */
 export class Repository {
