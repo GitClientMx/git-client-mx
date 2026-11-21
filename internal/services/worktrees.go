@@ -224,6 +224,8 @@ type WorktreeService struct {
 	// trials is de map met de tijdelijke worktrees van de merge-wachtrij (defaultTrialRoot); List
 	// laat ze weg.
 	trials string
+	// prompts bewaart de opdracht van elke nieuwe agent (zie NewPromptService); nil bewaart niets.
+	prompts *PromptService
 
 	mu sync.Mutex
 	// conflicts onthoudt MergeConflicts per paar commits: die uitkomst verandert nooit, en

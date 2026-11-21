@@ -158,6 +158,8 @@ type MergeQueue struct {
 	messages *DossierService
 	// lessons legt afwijzingen vast (zie lessons.go); nil legt niets vast. NewLessonService zet hem.
 	lessons *LessonService
+	// prompts krijgt de uitkomst van elke opdracht (zie prompt_library.go); nil legt niets vast.
+	prompts *PromptService
 
 	mu     sync.Mutex
 	queues map[string]*repoQueue
@@ -441,6 +443,8 @@ func (q *MergeQueue) Land(ctx context.Context, root, path string) error {
 	}
 	q.mu.Unlock()
 
+	// De eerste testronde is geen herstelronde.
+	q.prompts.finish(rq.main, item.Branch, PromptMerged, item.Rounds-1)
 	q.changed(rq)
 
 	return nil

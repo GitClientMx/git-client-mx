@@ -1,0 +1,283 @@
+package services
+
+import (
+	"context"
+	"log/slog"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"git-client-mx/internal/redact"
+	"git-client-mx/internal/settings"
+)
+
+// Promptbibliotheek per repository (docs/nice/leerlus.md, 63) met het model erbij (64, eerste stap).
+// Bij elke agent-branch die New agent of de taakrij maakt, bewaart de app de opdracht. Later komen
+// het model (uit de sessie van Claude Code) en de uitkomst erbij: gemerged via de wachtrij (met het
+// aantal herstelrondes), afgewezen met Reject, of nog open. Dit is alleen bewaren en tonen: de app
+// zegt niet welke opdracht goed is, en kent hier geen Claude.
+//
+// De lijst staat lokaal in de instellingen van de app, per repository. De opdracht gaat bij het
+// bewaren door redact.Secrets.
+
+const (
+	// PromptOpen is een opdracht waarvan de branch nog niet landde en niet is afgewezen.
+	PromptOpen = "open"
+	// PromptMerged: de branch landde via de merge-wachtrij.
+	PromptMerged = "merged"
+	// PromptRejected: de gebruiker wees de branch af in de wachtrij.
+	PromptRejected = "rejected"
+
+	// MaxPromptRecords is hoeveel opdrachten een repository houdt; de oudste vallen weg.
+	MaxPromptRecords = 200
+	// MaxPromptText is hoe lang een bewaarde opdracht mag zijn, in tekens.
+	MaxPromptText = 2000
+	// MinPromptSample is hoeveel afgeronde opdrachten (gemerged of afgewezen) de bibliotheek minstens
+	// moet hebben voordat de aantallen iets zeggen; eronder zegt de lijst "te weinig gegevens".
+	MinPromptSample = 5
+)
+
+// PromptStore bewaart per repository de opdrachten; in de desktop-app de instellingen.
+type PromptStore interface {
+	PromptRecords(repository string) ([]settings.PromptRecord, error)
+	SetPromptRecords(repository string, records []settings.PromptRecord) error
+}
+
+// PromptCounts telt de opdrachten per uitkomst.
+type PromptCounts struct {
+	Open int `json:"open"`
+	// Clean zijn de gemergede opdrachten zonder herstelronde, Repaired die met een of meer.
+	Clean    int `json:"clean"`
+	Repaired int `json:"repaired"`
+	Rejected int `json:"rejected"`
+}
+
+// PromptLibrary is de bibliotheek van een repository.
+type PromptLibrary struct {
+	// Records staan met de nieuwste eerst.
+	Records []settings.PromptRecord `json:"records"`
+	Counts  PromptCounts            `json:"counts"`
+	// Finished is het aantal afgeronde opdrachten; Enough zegt of dat MinSample haalt. Eronder zijn
+	// de aantallen te klein om iets uit af te leiden.
+	Finished  int  `json:"finished"`
+	MinSample int  `json:"minSample"`
+	Enough    bool `json:"enough"`
+}
+
+// PromptService bewaart en toont de opdrachten per repository.
+type PromptService struct {
+	workspace *Workspace
+	store     PromptStore
+
+	mu sync.Mutex
+}
+
+// NewPromptService maakt een PromptService, en geeft hem aan worktrees (die de opdracht bij het maken
+// van een agent doorgeeft) en queue (die de uitkomst doorgeeft). Het gedrag van beide verandert er
+// niet door.
+func NewPromptService(workspace *Workspace, store PromptStore, worktrees *WorktreeService, queue *MergeQueue) *PromptService {
+	s := &PromptService{workspace: workspace, store: store}
+	if worktrees != nil {
+		worktrees.prompts = s
+	}
+	if queue != nil {
+		queue.prompts = s
+	}
+
+	return s
+}
+
+// RecordModels laat de bibliotheek het model onthouden waarmee Claude Code in een agent-worktree
+// begon. Een functie en geen methode van een service: zo wordt hij geen binding voor de frontend.
+func RecordModels(terminals *TerminalService, prompts *PromptService) {
+	terminals.onSession(func(terminal Terminal, model string) {
+		prompts.recordModel(terminal.Path, model)
+	})
+}
+
+// List geeft de bibliotheek van de repository in root.
+func (s *PromptService) List(ctx context.Context, root string) (PromptLibrary, error) {
+	main, err := s.mainOf(ctx, root)
+	if err != nil {
+		return PromptLibrary{}, err
+	}
+
+	records, err := s.store.PromptRecords(main)
+	if err != nil {
+		return PromptLibrary{}, &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+
+	return PromptLibraryOf(records), nil
+}
+
+// Remove haalt de opdracht met id uit de bibliotheek.
+func (s *PromptService) Remove(ctx context.Context, root, id string) error {
+	main, err := s.mainOf(ctx, root)
+	if err != nil {
+		return err
+	}
+
+	return s.update(main, func(records []settings.PromptRecord) ([]settings.PromptRecord, error) {
+		kept := slices.DeleteFunc(slices.Clone(records), func(r settings.PromptRecord) bool { return r.ID == id })
+		if len(kept) == len(records) {
+			return nil, &Error{Code: CodeNotFound, Detail: id}
+		}
+
+		return kept, nil
+	})
+}
+
+// PromptLibraryOf zet records (de oudste eerst) om naar de bibliotheek voor de gebruiker: de nieuwste
+// eerst, met de aantallen per uitkomst. Vaste telling, geen oordeel.
+func PromptLibraryOf(records []settings.PromptRecord) PromptLibrary {
+	library := PromptLibrary{Records: slices.Clone(records), MinSample: MinPromptSample}
+	slices.Reverse(library.Records)
+	if library.Records == nil {
+		library.Records = []settings.PromptRecord{}
+	}
+
+	for _, r := range records {
+		switch {
+		case r.Outcome == PromptRejected:
+			library.Counts.Rejected++
+		case r.Outcome == PromptMerged && r.Rounds == 0:
+			library.Counts.Clean++
+		case r.Outcome == PromptMerged:
+			library.Counts.Repaired++
+		default:
+			library.Counts.Open++
+		}
+	}
+	library.Finished = library.Counts.Clean + library.Counts.Repaired + library.Counts.Rejected
+	library.Enough = library.Finished >= MinPromptSample
+
+	return library
+}
+
+// recordTask bewaart de opdracht van de agent-branches met paden paths (in dezelfde volgorde): voor
+// elke poging een eigen regel. Een fout houdt het maken van de agent niet tegen; hij komt in het log.
+func (s *PromptService) recordTask(ctx context.Context, root, task string, branches, paths []string) {
+	task = clipText(redact.Secrets(strings.TrimSpace(task)), MaxPromptText)
+	if s == nil || task == "" {
+		return
+	}
+
+	main, err := s.mainOf(ctx, root)
+	if err == nil {
+		now := time.Now().UTC()
+		err = s.update(main, func(records []settings.PromptRecord) ([]settings.PromptRecord, error) {
+			for i, branch := range branches {
+				// Een branch die er opnieuw met dezelfde naam komt, vervangt zijn oude regel.
+				records = slices.DeleteFunc(records, func(r settings.PromptRecord) bool { return r.Branch == branch })
+				records = append(records, settings.PromptRecord{
+					ID: lessonID(), Branch: branch, Path: paths[i], Task: task, Created: now, Outcome: PromptOpen,
+				})
+			}
+			if len(records) > MaxPromptRecords {
+				records = records[len(records)-MaxPromptRecords:]
+			}
+
+			return records, nil
+		})
+	}
+	if err != nil {
+		slog.Warn("prompt library", "action", "record task", "error", err)
+	}
+}
+
+// recordModel onthoudt het model bij de opdracht van de agent in de worktree op path.
+func (s *PromptService) recordModel(path, model string) {
+	model = strings.TrimSpace(model)
+	if s == nil || model == "" {
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+
+	root, worktree := s.workspace.worktreeOf(ctx, path)
+	if root == "" {
+		return
+	}
+	main, err := s.mainOf(ctx, root)
+	if err != nil {
+		return
+	}
+
+	_ = s.update(main, func(records []settings.PromptRecord) ([]settings.PromptRecord, error) { //nolint:errcheck // Zonder model blijft de regel gewoon staan.
+		if i := lastOpen(records, func(r settings.PromptRecord) bool { return samePath(r.Path, worktree) }); i >= 0 {
+			records[i].Model = clipText(model, 100)
+		}
+
+		return records, nil
+	})
+}
+
+// finish geeft de open opdracht van branch in de repository met hoofdwerkmap main zijn uitkomst.
+// Een branch zonder opdracht in de bibliotheek (niet via de app gemaakt) doet niets.
+func (s *PromptService) finish(main, branch, outcome string, rounds int) {
+	if s == nil {
+		return
+	}
+
+	err := s.update(main, func(records []settings.PromptRecord) ([]settings.PromptRecord, error) {
+		if i := lastOpen(records, func(r settings.PromptRecord) bool { return r.Branch == branch }); i >= 0 {
+			records[i].Outcome = outcome
+			records[i].Rounds = max(rounds, 0)
+			records[i].Finished = time.Now().UTC()
+		}
+
+		return records, nil
+	})
+	if err != nil {
+		slog.Warn("prompt library", "action", "finish", "branch", branch, "error", err)
+	}
+}
+
+// lastOpen is de index van de laatste open regel waarvoor match waar is; -1 als er geen is.
+func lastOpen(records []settings.PromptRecord, match func(settings.PromptRecord) bool) int {
+	for i := len(records) - 1; i >= 0; i-- {
+		if records[i].Outcome == PromptOpen && match(records[i]) {
+			return i
+		}
+	}
+
+	return -1
+}
+
+// update past de opdrachten van de repository met hoofdwerkmap main aan onder het slot.
+func (s *PromptService) update(main string, edit func([]settings.PromptRecord) ([]settings.PromptRecord, error)) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	records, err := s.store.PromptRecords(main)
+	if err != nil {
+		return &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+	records, err = edit(records)
+	if err != nil {
+		return err
+	}
+	if err := s.store.SetPromptRecords(main, records); err != nil {
+		return &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+
+	return nil
+}
+
+// mainOf is de hoofdwerkmap van de repository waartoe root hoort; de sleutel van de store.
+func (s *PromptService) mainOf(ctx context.Context, root string) (string, error) {
+	if err := s.workspace.require(root); err != nil {
+		return "", err
+	}
+	worktrees, err := s.workspace.git.Worktrees(ctx, root)
+	if err != nil {
+		return "", toError(err)
+	}
+	if len(worktrees) == 0 {
+		return "", &Error{Code: CodeNotFound, Detail: root}
+	}
+
+	return worktrees[0].Path, nil
+}
