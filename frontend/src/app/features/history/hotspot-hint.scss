@@ -1,0 +1,24 @@
+:host {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+// Een woord, niet alleen een kleur; de tooltip legt de redenen uit.
+.hint {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-warning);
+  border-radius: 999px;
+  color: var(--color-warning);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+
+  &--high {
+    border-color: var(--color-danger);
+    color: var(--color-danger);
+  }
+
+  &--total {
+    border-color: var(--color-border);
+    color: var(--color-text-muted);
+  }
+}

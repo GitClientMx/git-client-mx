@@ -1,3 +1,24 @@
+<div class="views" role="tablist" aria-label="History views">
+  @for (item of views; track item.id) {
+    <button
+      type="button"
+      role="tab"
+      class="views__tab"
+      [attr.aria-selected]="view() === item.id"
+      [attr.tabindex]="view() === item.id ? 0 : -1"
+      [title]="item.title"
+      (click)="view.set(item.id)"
+    >
+      {{ item.label }}
+    </button>
+  }
+</div>
+
+@if (view() === 'hotspots') {
+  <app-hotspots class="hotspots" (openFile)="showFileHistory($event)" />
+}
+
+<div class="commits" [hidden]="view() !== 'commits'">
 <div class="toolbar" role="search" aria-label="Search commits">
   <button type="button" class="button button--small" [attr.aria-pressed]="store.query().all" (click)="toggleAll()" title="All branches, remotes and tags, or only the current branch">
     All branches
@@ -154,6 +175,8 @@
   } @else {
     <p class="message">{{ store.selected() ? 'Loading…' : 'Select a commit to see its details.' }}</p>
   }
+</div>
+
 </div>
 
 <ng-template #commitMenu>

@@ -30,6 +30,7 @@ import { FailedPickActions } from '../operation/failed-pick-actions';
 import { StashRetry } from '../stash/stash-retry';
 import { CommitDetailsView } from './commit-details';
 import { CommitList } from './commit-list';
+import { HotspotsTab } from './hotspots-tab';
 import { askCreateTag } from './create-tag-dialog';
 import { askReset } from './reset-dialog';
 import { ErrorBanner } from '../../shared/ui/error-banner';
@@ -48,7 +49,15 @@ const UNMEASURED_MAX = 900;
 /** Zo lang na de laatste toetsaanslag wordt er pas gezocht. */
 const SEARCH_DELAY = 300;
 
-type SearchField = keyof Pick<HistoryQuery, 'text' | 'author' | 'path' | 'content'>;
+/** De weergaven van Historie: de commits, of de hotspots (zie hotspots-tab.ts). */
+type HistoryView = 'commits' | 'hotspots';
+
+const VIEWS: readonly { id: HistoryView; label: string; title: string }[] = [
+  { id: 'commits', label: 'Commits', title: 'The commit history' },
+  { id: 'hotspots', label: 'Hotspots', title: 'Files that changed often, by many people or in many fixes' },
+];
+
+type SearchField =keyof Pick<HistoryQuery, 'text' | 'author' | 'path' | 'content'>;
 
 /** Een commit waar het menu over gaat: uit de lijst of de details. */
 interface MenuCommit {
@@ -65,7 +74,7 @@ interface MenuCommit {
  */
 @Component({
   selector: 'app-history-page',
-  imports: [ErrorBanner, CdkMenu, CdkMenuItem, CommitList, CommitDetailsView, DiffPanel, Icon, Splitter, AskClaude, StashRetry, FailedPickActions],
+  imports: [ErrorBanner, HotspotsTab, CdkMenu, CdkMenuItem, CommitList, CommitDetailsView, DiffPanel, Icon, Splitter, AskClaude, StashRetry, FailedPickActions],
   templateUrl: './history-page.html',
   styleUrl: './history-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -214,6 +223,16 @@ export class HistoryPage {
   });
 
   private readonly timers = new Map<SearchField, ReturnType<typeof setTimeout>>();
+
+  protected readonly views = VIEWS;
+  protected readonly view = signal<HistoryView>('commits');
+
+  /** De commits van een bestand uit de hotspots: terug naar de lijst, gefilterd op dat pad. */
+  protected showFileHistory(path: string): void {
+
+    this.view.set('commits');
+    void this.navigation.showHistory(path);
+  }
 
   constructor() {
 

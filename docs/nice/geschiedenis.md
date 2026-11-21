@@ -24,6 +24,19 @@ daarna.
 **Risico.** Een score zonder uitleg. Elk getal heeft een klik naar de commits erachter (zie de
 uitgangspunten in de README); de app noemt het "risico-aanwijzing", niet "kans op fouten".
 
+**Status (21 nov. 2026): eerste stap en het label in Changes gebouwd.** Historie heeft de tabbladen Commits en
+Hotspots. De telling (`git.FileChurns`, `services.HotspotService`) leest `git log --no-merges --numstat` als stroom,
+zonder de uitvoer te bewaren, voor de laatste 12 maanden (instelbaar: 3, 6, 12, 24 of 60) en hoogstens 5000 commits
+(`Truncated` zegt het als er meer was). Commits met 300 of meer bestanden (imports, herformatteringen) tellen niet
+mee en worden gemeld. Per bestand: commits, auteurs (op e-mailadres), commits met `fix` of `revert` in de titel
+(twee kolommen), grootte op HEAD en laatste wijziging; een bestand dat er niet meer is, staat er niet in. De "risk
+hint" (laag, middel, hoog) komt uit vaste punten voor churn, auteurs, fixes en reverts en grootte; de tooltip noemt
+de regels die punten gaven. Elk getal is een knop naar History van dat bestand. Hernoemingen worden niet gevolgd
+(`--no-renames`): een hernoemd bestand begint opnieuw. Het rapport wordt per HEAD, vraag en dag onthouden. In
+Changes toont de diff-kop "Hotspot: high" bij het gekozen bestand en "N hotspots in this change" voor de hele
+wijziging (`HotspotService.DiffHotspots`). Nog niet: het label in het merge-dossier (dat kent alleen een aantal
+bestanden, geen paden), een telling over alle branches, en de drempels instelbaar maken.
+
 ## 76. Welke tests raakt deze diff?
 
 **Probleem.** Een agent draait alle tests, of geen. Bij een grote repository is alles draaien traag

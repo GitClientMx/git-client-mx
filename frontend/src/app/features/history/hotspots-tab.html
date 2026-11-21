@@ -1,0 +1,86 @@
+<div class="bar" role="toolbar" aria-label="Hotspots">
+  <label class="bar__field">
+    <span>Period</span>
+    <select class="bar__select" aria-label="Period to count" title="Only commits from this period count" (change)="onMonths($event)">
+      @for (months of monthChoices; track months) {
+        <option [value]="months" [selected]="months === store.months()">Last {{ months }} months</option>
+      }
+    </select>
+  </label>
+  <button type="button" class="button button--small" title="Count again" [disabled]="store.loading()" (click)="store.refresh()">
+    <app-icon name="refresh" [size]="14" />
+    Refresh
+  </button>
+  @if (store.loading()) {
+    <button type="button" class="button button--small" title="Stop counting" (click)="store.cancel()">Cancel</button>
+  }
+  <span class="bar__status" aria-live="polite">
+    @if (store.loading()) {
+      Counting…
+    } @else {
+      {{ summary() }}
+    }
+  </span>
+</div>
+
+<p class="note">
+  Files that changed often, by many people, or in many fixes. The risk hint comes from fixed rules and says where to look twice, not what will go wrong.
+</p>
+
+<div class="scroll">
+  @if (errorMessage(); as message) {
+    <div class="message message--error" role="alert">
+      <p>{{ message }}</p>
+      @if (store.error()?.detail; as detail) {
+        <p class="message__detail mono selectable">{{ detail }}</p>
+      }
+    </div>
+  } @else if (store.report() === null) {
+    <p class="message">{{ store.loading() ? 'Counting…' : 'No hotspots yet.' }}</p>
+  } @else if (files().length === 0) {
+    <p class="message">No files changed in this period.</p>
+  } @else {
+    <table class="table">
+      <thead>
+        <tr>
+          @for (column of columns; track column.id) {
+            <th scope="col" [attr.aria-sort]="ariaSort(column.id)" [class.table__number]="column.id !== 'path' && column.id !== 'risk'">
+              <button type="button" class="table__sort" [title]="column.title" (click)="setSort(column.id)">
+                {{ column.label }}
+                @if (ariaSort(column.id) !== 'none') {
+                  <span aria-hidden="true">{{ sort().descending ? '▼' : '▲' }}</span>
+                }
+              </button>
+            </th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (file of files(); track file.path) {
+          <tr>
+            <td class="table__path mono" [title]="file.path">{{ file.path }}</td>
+            <td>
+              <span class="risk" [class.risk--high]="file.risk === risks.RiskHigh" [class.risk--medium]="file.risk === risks.RiskMedium" [title]="explanation(file)">
+                {{ label(file) }}
+              </span>
+            </td>
+            <td class="table__number">
+              <button type="button" class="table__count" [title]="countTitle(file, 'all commits')" (click)="openFile.emit(file.path)">{{ file.commits }}</button>
+            </td>
+            <td class="table__number">
+              <button type="button" class="table__count" [title]="countTitle(file, 'commits by all authors')" (click)="openFile.emit(file.path)">{{ file.authors }}</button>
+            </td>
+            <td class="table__number">
+              <button type="button" class="table__count" [title]="countTitle(file, 'all commits, to find the fixes')" (click)="openFile.emit(file.path)">{{ file.fixes }}</button>
+            </td>
+            <td class="table__number">
+              <button type="button" class="table__count" [title]="countTitle(file, 'all commits, to find the reverts')" (click)="openFile.emit(file.path)">{{ file.reverts }}</button>
+            </td>
+            <td class="table__number">{{ size(file) }}</td>
+            <td class="table__number">{{ file.lastChange | date: 'd MMM y' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</div>
