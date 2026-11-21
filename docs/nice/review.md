@@ -31,6 +31,13 @@ bijhouden kan daarna met `git blame` op de regel, of met 66.
 stond en volgt de regel met dezelfde mechaniek als regelhistorie (32); lukt dat niet, dan blijft het
 gesprek open met de tekst van de regel erbij.
 
+**Status (21 nov. 2026): eerste stap gebouwd.** In Compare (B is een lokale branch) kies je regels, en in het menu staat
+Comment on this line. Het gesprek bewaart pad, regels, de tekst van de regels en de tip van de branch, lokaal in
+`<.git>/git-client-mx/review/` (`local_review.go`, `LocalReviewService`). In het merge-dossier staat "Your review": de
+gesprekken met vinkjes en Send to agent, dat dezelfde bouwer gebruikt als 55 (`writeReviewThreads`, met `redact`, de
+limieten en het klembord als terugval). Nog niet: gesprekken vanzelf als opgelost markeren, antwoorden van de agent, en
+commentaar vanuit het dossier zelf (het dossier toont geen diff; je schrijft het in Compare).
+
 ## 66. Range-diff tussen pogingen
 
 **Probleem.** Na een herstelronde (22) of bij best-of-N (23) wil je weten wat er *tussen* twee
@@ -51,6 +58,12 @@ van diffs.
 
 **Risico.** Na een squash of een grote herschrijving zijn de commits niet te koppelen. Zeg dat dan
 ("geen overeenkomst gevonden") en val terug op Compare (28) van de twee koppen.
+
+**Status (21 nov. 2026): eerste stap gebouwd.** Het merge-dossier heeft Compare with previous round. De vorige ronde is
+de tip van de branch bij de laatste Send to agent (65), of anders de stand vóór zijn laatste beweging uit de reflog
+(zonder stand die al in de basis zat). De app draait `git range-diff` met voor elke tip zijn eigen afsplitspunt, telt de
+kopregels en kleurt de uitvoer; bij "geen overeenkomst" noemt hij de twee tips voor Compare. Nog niet: de rondes van de
+wachtrij als bron (die bewaart alleen een teller), twee pogingen van best-of-N kiezen.
 
 ## 67. Intentie tegenover diff (scope drift)
 

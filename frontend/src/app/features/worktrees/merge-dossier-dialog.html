@@ -193,6 +193,12 @@
           <li class="dossier__muted">… and {{ d.more }} more</li>
         }
       </ul>
+      <app-round-diff [path]="context.path" />
+    </section>
+
+    <section class="dossier__section" aria-labelledby="dossier-review">
+      <h3 id="dossier-review" class="dossier__heading">Your review</h3>
+      <app-local-review [branch]="context.branch" [path]="context.path" />
     </section>
   } @else if (loadError(); as problem) {
     <p class="dialog__error" role="alert">The dossier could not be loaded: {{ problem }}</p>

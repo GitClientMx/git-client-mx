@@ -36,7 +36,10 @@ import {
   Login,
   LoginProblem,
   Logins,
+  LocalThread,
   MergeDossier,
+  RoundDiffResult,
+  RoundSource,
   MergeOutlookKind,
   MergeQueueList,
   Operation,
@@ -127,6 +130,30 @@ export function queueItem(name: string, overrides: Partial<QueueItem> = {}): Que
     autoSent: 0,
     ...overrides,
   };
+}
+
+/** Een lokaal gesprek van de gebruiker bij een branch (nice 65). */
+export function localThread(overrides: Partial<LocalThread> = {}): LocalThread {
+
+  return {
+    id: 't1',
+    path: 'internal/a.go',
+    line: 12,
+    endLine: 0,
+    side: 'new',
+    code: 'return nil',
+    commit: 'c'.repeat(40),
+    body: 'Why not return the error?',
+    created: new Date('2026-11-21T09:00:00Z'),
+    sent: new Date(0),
+    ...overrides,
+  };
+}
+
+/** De vergelijking met de vorige ronde als er geen vorige ronde is (nice 66). */
+export function noRound(overrides: Partial<RoundDiffResult> = {}): RoundDiffResult {
+
+  return { found: false, source: RoundSource.$zero, old: '', new: '', output: '', cut: false, same: 0, changed: 0, removed: 0, added: 0, matched: false, ...overrides };
 }
 
 /** Het merge-dossier van een agent-branch: twee commits met een vraag, en wat de agent meldde. */
@@ -1001,6 +1028,11 @@ export function createFakeBackend(): FakeBackend {
     }),
     reviewThreads: vi.fn<Backend['reviewThreads']>().mockResolvedValue({ supported: false, found: false, number: 0, url: '', name: 'pull request', threads: [] }),
     sendReviewComments: vi.fn<Backend['sendReviewComments']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
+    localReviewThreads: vi.fn<Backend['localReviewThreads']>().mockResolvedValue([]),
+    addLocalReviewComment: vi.fn<Backend['addLocalReviewComment']>().mockResolvedValue(localThread()),
+    deleteLocalReviewComment: vi.fn<Backend['deleteLocalReviewComment']>().mockResolvedValue(undefined),
+    sendLocalReview: vi.fn<Backend['sendLocalReview']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
+    roundDiff: vi.fn<Backend['roundDiff']>().mockResolvedValue(noRound()),
     pullRequestSupport: vi.fn<Backend['pullRequestSupport']>().mockResolvedValue({ supported: false, name: 'pull request', host: '', hasToken: false }),
     createPullRequest: vi.fn<Backend['createPullRequest']>().mockResolvedValue({ url: 'https://forge.example/pulls/1', number: 1, name: 'pull request', existing: false, warnings: [] }),
     lfsPull: vi.fn<Backend['lfsPull']>().mockResolvedValue(undefined),

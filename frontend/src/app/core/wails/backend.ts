@@ -69,6 +69,7 @@ import {
   ConflictService,
   CIFeedbackService,
   ReviewFeedbackService,
+  LocalReviewService,
   CredentialService,
   DiffArea,
   DossierService,
@@ -177,6 +178,8 @@ import {
   PullRequestSupport,
   RequestInfo,
   ReviewThreads,
+  LocalThread,
+  RoundDiffResult,
   TagDetails,
   TagRequest,
   Terminal,
@@ -343,6 +346,8 @@ export type {
   RequestInfo,
   ReviewThread,
   ReviewThreads,
+  LocalThread,
+  RoundDiffResult,
   TagRequest,
   Terminal,
   TerminalPrompt,
@@ -402,6 +407,7 @@ export {
   DiffArea,
   EdgeKind,
   FailedPickKind,
+  RoundSource,
   IdentityScope,
   LineKind,
   LoginProblem,
@@ -1744,6 +1750,45 @@ export class Backend {
   sendReviewComments(root: string, path: string, ids: string[]): Promise<FeedbackDelivery> {
 
     return call(() => ReviewFeedbackService.Send(root, path, ids));
+  }
+
+  /** De lokale gesprekken van de gebruiker bij een branch (nice 65), de oudste eerst. */
+  localReviewThreads(root: string, branch: string): Promise<LocalThread[]> {
+
+    return call(() => LocalReviewService.Threads(root, branch));
+  }
+
+  /** Bewaart commentaar bij de regels `line` tot en met `endLine` (0: één regel) van `path` in de diff van een branch. */
+  addLocalReviewComment(
+    root: string,
+    branch: string,
+    path: string,
+    line: number,
+    endLine: number,
+    side: string,
+    code: string,
+    body: string,
+  ): Promise<LocalThread> {
+
+    return call(() => LocalReviewService.Add(root, branch, path, line, endLine, side, code, body));
+  }
+
+  /** Haalt een lokaal gesprek weg. */
+  deleteLocalReviewComment(root: string, branch: string, id: string): Promise<void> {
+
+    return call(() => LocalReviewService.Delete(root, branch, id));
+  }
+
+  /** Geeft de agent in de worktree op `path` de gekozen lokale gesprekken als één opdracht. */
+  sendLocalReview(root: string, path: string, ids: string[]): Promise<FeedbackDelivery> {
+
+    return call(() => LocalReviewService.Send(root, path, ids));
+  }
+
+  /** De branch van de worktree op `path` tegenover zijn vorige ronde, via `git range-diff` (nice 66). */
+  roundDiff(root: string, path: string): Promise<RoundDiffResult> {
+
+    return call(() => LocalReviewService.RoundDiff(root, path));
   }
 
   /**

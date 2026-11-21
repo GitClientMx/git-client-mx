@@ -17,7 +17,7 @@ class Host {
 function thread(overrides: Partial<ReviewThread> = {}): ReviewThread {
 
   return {
-    id: '1', path: 'internal/a.go', line: 12, side: 'new', resolved: false, outdated: false,
+    id: '1', path: 'internal/a.go', line: 12, endLine: 0, side: 'new', code: '', resolved: false, outdated: false,
     comments: [{ author: 'bob', body: 'Why not a loop?', url: 'https://forge.example/o/r/pulls/7#c1', created: new Date('2026-11-20T10:00:00Z') }],
     ...overrides,
   };

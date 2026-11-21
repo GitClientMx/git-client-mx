@@ -1,0 +1,192 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+
+import { RepositoryStore } from '../../core/state/repository-store';
+import { toAppError } from '../../core/wails/app-error';
+import { Backend, RoundDiffResult, RoundSource } from '../../core/wails/backend';
+import { describeError } from '../../core/wails/error-messages';
+import { plural } from '../../shared/format';
+
+/** Hoe een regel van `git range-diff` getekend wordt. */
+export type RoundLineKind = 'same' | 'changed' | 'removed' | 'added' | 'hunk' | 'plus' | 'minus' | 'plain';
+
+/** Een regel van de uitvoer met wat hij is. */
+export interface RoundLine {
+  text: string;
+  kind: RoundLineKind;
+}
+
+const HEADER = /^ {0,3}(?:\d+|-):\s+(?:[0-9a-f]+|-+)\s+([=!<>])\s+(?:\d+|-):\s+(?:[0-9a-f]+|-+)(?:\s|$)/;
+const HEADER_KINDS: Record<string, RoundLineKind> = { '=': 'same', '!': 'changed', '<': 'removed', '>': 'added' };
+
+/**
+ * Deelt de uitvoer van `git range-diff` in regels in, om te kleuren: een kopregel per commit ("=" gelijk, "!" veranderd,
+ * "<" weg, ">" nieuw), en daaronder, vier spaties ingesprongen, de diff van de twee diffs. Het is geen eigen parser van
+ * een diff: alleen herkennen welke regel welke kleur krijgt.
+ */
+export function roundLines(output: string): RoundLine[] {
+
+  return output.replace(/\n$/, '').split('\n').map((text): RoundLine => {
+    const header = HEADER.exec(text);
+
+    if (header !== null) {
+      return { text, kind: HEADER_KINDS[header[1]] };
+    }
+
+    if (text.startsWith('    @@')) {
+      return { text, kind: 'hunk' };
+    }
+
+    if (text.startsWith('    +')) {
+      return { text, kind: 'plus' };
+    }
+
+    if (text.startsWith('    -')) {
+      return { text, kind: 'minus' };
+    }
+
+    return { text, kind: 'plain' };
+  });
+}
+
+/** Een zin over wat er veranderde: "1 commit changed, 1 added". */
+export function roundSummary(result: RoundDiffResult): string {
+
+  const parts = [
+    result.same > 0 ? `${plural(result.same, 'commit')} unchanged` : '',
+    result.changed > 0 ? `${result.changed} changed` : '',
+    result.added > 0 ? `${result.added} added` : '',
+    result.removed > 0 ? `${result.removed} gone` : '',
+  ].filter((part) => part !== '');
+
+  return parts.length === 0 ? 'Nothing to compare.' : `${parts.join(', ')}.`;
+}
+
+/**
+ * De knop Compare with previous round (nice 66): `git range-diff` tussen de branch van een agent-worktree zoals hij nu is
+ * en zoals hij vorige ronde was, dat is bij de laatste Send to agent, of anders vóór zijn laatste beweging volgens de
+ * reflog. Het toont per commit of hij gelijk bleef, veranderde, verdween of nieuw is, en wat er in de verandering zat.
+ */
+@Component({
+  selector: 'app-round-diff',
+  template: `
+    <div class="round">
+      <button type="button" class="button button--small" [disabled]="loading()" title="Run git range-diff against the previous round of this branch" (click)="run()">
+        Compare with previous round
+      </button>
+      @if (error(); as failure) {
+        <p class="round__line round__line--error" role="alert">Could not compare: {{ failure }}</p>
+      } @else if (result(); as found) {
+        @if (!found.found) {
+          <p class="round__line" role="status">There is no earlier round of this branch to compare with.</p>
+        } @else {
+          <p class="round__line" role="status">
+            {{ summary(found) }}
+            {{ found.source === fromReview ? 'Against the branch as it was when you last sent comments.' : 'Against the branch before it last moved.' }}
+          </p>
+          @if (!found.matched) {
+            <p class="round__line round__line--warning">
+              No commit of the previous round matches one of now, as after a squash or a large rewrite. Compare the two tips in Compare:
+              <span class="mono">{{ found.old.slice(0, 7) }}</span> and <span class="mono">{{ found.new.slice(0, 7) }}</span>.
+            </p>
+          }
+          <pre class="round__output selectable" aria-label="Output of git range-diff">@for (line of lines(); track $index) {<span [class]="'round__' + line.kind">{{ line.text }}
+</span>}</pre>
+          @if (found.cut) {
+            <p class="round__line">The output was long and is cut off.</p>
+          }
+        }
+      }
+    </div>
+  `,
+  styles: `
+    .round {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
+      align-items: flex-start;
+    }
+
+    .round__line {
+      margin: 0;
+      color: var(--color-text-muted);
+
+      &--error {
+        color: var(--color-danger);
+      }
+
+      &--warning {
+        color: var(--color-warning);
+      }
+    }
+
+    .round__output {
+      align-self: stretch;
+      max-height: 22rem;
+      margin: 0;
+      padding: var(--space-1);
+      overflow: auto;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: var(--font-size-sm);
+    }
+
+    .round__same,
+    .round__plain {
+      color: var(--color-text-muted);
+    }
+
+    .round__changed,
+    .round__hunk {
+      color: var(--color-warning);
+    }
+
+    .round__added,
+    .round__plus {
+      color: var(--color-success);
+    }
+
+    .round__removed,
+    .round__minus {
+      color: var(--color-danger);
+    }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class RoundDiff {
+
+  private readonly backend = inject(Backend);
+  private readonly repositories = inject(RepositoryStore);
+
+  /** De worktree van de agent. */
+  readonly path = input.required<string>();
+
+  protected readonly result = signal<RoundDiffResult | null>(null);
+  protected readonly loading = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly summary = roundSummary;
+  protected readonly fromReview = RoundSource.RoundFromReview;
+  protected readonly lines = computed(() => roundLines(this.result()?.output ?? ''));
+
+  /** Draait `git range-diff` en toont de uitvoer. */
+  protected async run(): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined) {
+      return;
+    }
+
+    this.loading.set(true);
+    this.error.set(null);
+
+    try {
+      this.result.set(await this.backend.roundDiff(root, this.path()));
+    } catch (error) {
+      this.result.set(null);
+      this.error.set(describeError(toAppError(error)));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+}

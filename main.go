@@ -374,6 +374,7 @@ func main() {
 			application.NewService(releases),
 			application.NewService(services.NewCIFeedbackService(workspace, forges, worktrees)),
 			application.NewService(services.NewReviewFeedbackService(workspace, forges, worktrees)),
+			application.NewService(services.NewLocalReviewService(workspace, worktrees)),
 			application.NewService(mcp.NewEndpointService(endpoint)),
 			application.NewService(helper),
 			application.NewService(updates),
