@@ -72,6 +72,7 @@ import { healthReport } from './fake-health';
 import { diffHotspots, hotspotReport } from './fake-hotspots';
 import { signingInfo, signingPlan } from './fake-signing';
 import { rebaseCommit, rebasePlan } from './rebase-fixture';
+import { noStructure } from './structure-fixture';
 
 /** Methodes van Backend die een gewone vi.fn() zijn. */
 type Mocked = { [K in keyof Backend]: Mock<Backend[K]> };
@@ -1133,6 +1134,9 @@ export function createFakeBackend(): FakeBackend {
     hotspots: vi.fn<Backend['hotspots']>(() => operation(hotspotReport())),
     diffHotspots: vi.fn<Backend['diffHotspots']>(() => Promise.resolve(diffHotspots())),
     commitTwins: vi.fn<Backend['commitTwins']>().mockResolvedValue([]),
+    structureWorktree: vi.fn<Backend['structureWorktree']>(() => Promise.resolve(noStructure())),
+    structureRange: vi.fn<Backend['structureRange']>(() => Promise.resolve(noStructure())),
+    structureCommit: vi.fn<Backend['structureCommit']>(() => Promise.resolve(noStructure())),
     renormalize: vi.fn<Backend['renormalize']>().mockResolvedValue(0),
     snapshots: vi.fn<Backend['snapshots']>().mockResolvedValue([]),
     takeSnapshot: vi.fn<Backend['takeSnapshot']>().mockResolvedValue(true),

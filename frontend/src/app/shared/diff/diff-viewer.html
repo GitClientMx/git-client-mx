@@ -20,7 +20,14 @@
       }
       @case ('line') {
         <!-- data-line: welke regel het is, voor de selectie bij een rechtsklik (DiffPanel). -->
-        <div class="diff__line" [class]="kindClass(row.kind)" [class.is-selected]="isSelected(row.hunk, row.line)" [attr.data-line]="row.hunk + ':' + row.line">
+        <div
+          class="diff__line"
+          [class]="kindClass(row.kind)"
+          [class.is-selected]="isSelected(row.hunk, row.line)"
+          [class.is-moved]="isMoved(row.kind, row.oldNumber, row.newNumber)"
+          [attr.title]="isMoved(row.kind, row.oldNumber, row.newNumber) ? movedHint : null"
+          [attr.data-line]="row.hunk + ':' + row.line"
+        >
           @if (selectable() && isChange(row.kind)) {
             <span class="diff__gutter is-pickable" [attr.data-line-key]="row.hunk + ':' + row.line" title="Click to select this line; Shift-click to select a range">
               <span class="diff__number">{{ row.oldNumber || '' }}</span>
@@ -55,6 +62,8 @@
               [class.diff__cell--right]="!$first"
               [class.is-empty]="cell === null"
               [class.is-selected]="cell !== null && isSelected(cell.hunk, cell.line)"
+              [class.is-moved]="cell !== null && isMoved(cell.kind, cell.number, cell.number)"
+              [attr.title]="cell !== null && isMoved(cell.kind, cell.number, cell.number) ? movedHint : null"
               [attr.data-line]="cell === null ? null : cell.hunk + ':' + cell.line"
             >
               @if (cell) {

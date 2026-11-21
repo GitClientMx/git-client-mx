@@ -205,6 +205,7 @@
     class="diff"
     aria-label="Diff"
     storageKey="changes-diff-mode"
+    [structureScope]="structureScope()"
     [path]="diffTitle()?.path ?? null"
     [origPath]="diffTitle()?.origPath ?? ''"
     [label]="diffTitle()?.where ?? ''"

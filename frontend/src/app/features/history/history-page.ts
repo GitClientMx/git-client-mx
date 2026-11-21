@@ -19,6 +19,7 @@ import { errorText } from '../../core/wails/error-messages';
 import { DiffMenuAction, DiffPanel } from '../../shared/diff/diff-panel';
 import { DiffLines } from '../../shared/diff/diff-rows';
 import { DiffSources, lineHistoryActions } from '../../shared/diff/line-history';
+import { StructureScope } from '../../shared/diff/structure';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { prompt } from '../../shared/ui/prompt-dialog';
@@ -125,6 +126,13 @@ export class HistoryPage {
 
   protected readonly errorMessage = errorText(this.store.error);
   protected readonly detailsErrorMessage = errorText(this.store.detailsError);
+  /** De structuurweergave hoort bij de gekozen commit, ten opzichte van zijn eerste ouder zoals de diff. */
+  protected readonly structureScope = computed<StructureScope | null>(() => {
+    const hash = this.store.selected();
+
+    return hash === null ? null : { kind: 'commit', hash };
+  });
+
   protected readonly diffLabel = computed(() => this.store.selected()?.slice(0, 7) ?? '');
 
   /** Blame op deze commit kan niet voor een bestand dat de commit verwijderde. */

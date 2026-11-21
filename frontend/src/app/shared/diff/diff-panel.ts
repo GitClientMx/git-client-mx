@@ -1,9 +1,10 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemCheckbox, CdkMenuItemRadio } from '@angular/cdk/menu';
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
 
+import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
-import { FileDiff, ImagePair } from '../../core/wails/backend';
+import { Backend, FileDiff, ImagePair, Structure } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { Icon, IconName } from '../ui/icon';
 import { beforeContextMenus, linesAt, selectedTextAt } from '../ui/selection';
@@ -12,6 +13,8 @@ import { DiffLines, diffLinesBetween } from './diff-rows';
 import { DiffSummary } from './diff-summary';
 import { DiffMode, DiffViewer, HunkAction, LineToggle } from './diff-viewer';
 import { ImageDiff } from './image-diff';
+import { StructureScope, movedLinesOf } from './structure';
+import { StructureSummary } from './structure-summary';
 
 /** Een actie van de pagina in het contextmenu van de diff, zoals historie of de gekozen regels stagen. */
 export interface DiffMenuAction {
@@ -42,7 +45,7 @@ export interface DiffMenuAction {
  */
 @Component({
   selector: 'app-diff-panel',
-  imports: [DiffViewer, DiffSummary, ImageDiff, Icon, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemCheckbox, CdkMenuItemRadio],
+  imports: [DiffViewer, DiffSummary, StructureSummary, ImageDiff, Icon, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemCheckbox, CdkMenuItemRadio],
   templateUrl: './diff-panel.html',
   styleUrl: './diff-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -72,11 +75,32 @@ export class DiffPanel {
   /** De acties voor de regels onder de muis of in de selectie, zoals "History of these lines". */
   readonly lineMenu = input<((lines: DiffLines) => DiffMenuAction[]) | null>(null);
 
+  /**
+   * Waar de structuurweergave over gaat. Met een scope heeft de kop de schakelaar "Structure"; zonder
+   * (`null`) is die er niet. De weergave is een toevoeging: de gewone regel-diff blijft de standaard.
+   */
+  readonly structureScope = input<StructureScope | null>(null);
+
   readonly toggleLine = output<LineToggle>();
   readonly hunkAction = output<{ hunk: number; action: string }>();
 
   protected readonly preferences = inject(DiffPreferences);
   protected readonly clipboard = inject(Clipboard);
+  private readonly backend = inject(Backend);
+  private readonly repositories = inject(RepositoryStore);
+
+  /**
+   * Wat git aan de wijzigingen herkent, alleen opgehaald als de schakelaar aan staat. Bij de werkmap hoort
+   * de diff erbij als sleutel: na stagen of een bewerking verandert de uitkomst. Een mislukte aanroep geeft
+   * `null`: dan blijft alleen de gewone diff.
+   */
+  private readonly structureState = signal<Structure | null>(null);
+
+  /** De samenvatting, als de weergave aan staat en er iets te melden is. */
+  protected readonly summary = computed(() => (this.preferences.structure() ? this.structureState() : null));
+
+  /** De verplaatste regels van het bestand dat nu getoond wordt. */
+  protected readonly moved = computed(() => movedLinesOf(this.summary(), this.path()));
 
   /** Waar de rechtsklik op viel: de geselecteerde tekst daar, de hunk en de regels. */
   protected readonly menuTarget = signal<{ text: string; hunk: number | null; lines: DiffLines | null }>({ text: '', hunk: null, lines: null });
@@ -99,6 +123,48 @@ export class DiffPanel {
   constructor() {
 
     beforeContextMenus(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement, (event) => this.onContextMenu(event), inject(DestroyRef));
+
+    effect((onCleanup) => {
+      const scope = this.structureScope();
+      const root = this.repositories.repository()?.root;
+      // Bij de werkmap is de diff een sleutel: na stagen of een bewerking verandert de uitkomst.
+      const trigger = scope?.kind === 'worktree' ? this.diff() : null;
+
+      if (!this.preferences.structure() || scope === null || !root) {
+        untracked(() => this.structureState.set(null));
+
+        return;
+      }
+
+      let current = true;
+
+      onCleanup(() => (current = false));
+      void trigger;
+      untracked(() => {
+        void this.loadStructure(root, scope).then((structure) => {
+          if (current) {
+            this.structureState.set(structure);
+          }
+        });
+      });
+    });
+  }
+
+  /** Vraagt de structuur van de wijzigingen aan de backend; een mislukte aanroep geeft `null`, dan blijft alleen de gewone diff. */
+  private async loadStructure(root: string, scope: StructureScope): Promise<Structure | null> {
+
+    try {
+      switch (scope.kind) {
+        case 'worktree':
+          return await this.backend.structureWorktree(root, scope.staged);
+        case 'range':
+          return await this.backend.structureRange(root, scope.from, scope.to);
+        case 'commit':
+          return await this.backend.structureCommit(root, scope.hash);
+      }
+    } catch {
+      return null;
+    }
   }
 
   /** Een rechtsklik: de selectie, de hunk en de regels daar, voor het menu (zie beforeContextMenus). */

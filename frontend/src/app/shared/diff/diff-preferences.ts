@@ -2,6 +2,7 @@ import { Injectable, effect, signal } from '@angular/core';
 
 const IGNORE_WHITESPACE_KEY = 'diff-ignore-whitespace';
 const SPLIT_RATIO_KEY = 'diff-split-ratio';
+const STRUCTURE_KEY = 'diff-structure';
 
 /** Naast elkaar: de oude kant is minstens een tiende en hooguit negen tienden van het geheel. */
 const SPLIT_RATIO_MIN = 0.1;
@@ -25,12 +26,15 @@ export class DiffPreferences {
 
   /** Verschillen in witruimte weglaten; regels stagen kan dan niet. */
   readonly ignoreWhitespace = signal(read(IGNORE_WHITESPACE_KEY) === 'true');
+  /** De structuurweergave: een samenvatting boven de diff en verplaatste blokken gedempt. Uit is de gewone diff. */
+  readonly structure = signal(read(STRUCTURE_KEY) === 'true');
   /** Naast elkaar: hoe breed de oude kant is, als deel van de hele breedte. */
   readonly splitRatio = signal(readSplitRatio());
 
   constructor() {
 
     effect(() => write(IGNORE_WHITESPACE_KEY, String(this.ignoreWhitespace())));
+    effect(() => write(STRUCTURE_KEY, String(this.structure())));
     effect(() => write(SPLIT_RATIO_KEY, String(this.splitRatio())));
   }
 
@@ -38,6 +42,11 @@ export class DiffPreferences {
   setSplitRatio(ratio: number): void {
 
     this.splitRatio.set(clampRatio(ratio));
+  }
+
+  toggleStructure(): void {
+
+    this.structure.update((on) => !on);
   }
 
   toggleWhitespace(): void {
