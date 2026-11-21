@@ -552,6 +552,14 @@ func (s *Store) SetSnapshots(snapshots Snapshots) error {
 // assistant-secrets.dat.
 type Assistant struct {
 	Model string `json:"model"`
+	// SmallProvider is wie de kleine dingen doet (roadmap 74): "claude" of "local"; leeg is "claude".
+	SmallProvider string `json:"smallProvider,omitempty"`
+	// LocalEndpoint en LocalModel horen bij het lokale model (een OpenAI-compatibel eindpunt).
+	LocalEndpoint string `json:"localEndpoint,omitempty"`
+	LocalModel    string `json:"localModel,omitempty"`
+	// LocalRemoteAck is het eindpunt waarvan de gebruiker bevestigde dat het niet op deze computer
+	// staat. Het geldt alleen zolang LocalEndpoint er precies mee overeenkomt.
+	LocalRemoteAck string `json:"localRemoteAck,omitempty"`
 }
 
 // Assistant geeft de instellingen van de assistent.
@@ -577,6 +585,24 @@ func (s *Store) SetAssistantModel(model string) error {
 		return err
 	}
 	d.Assistant.Model = model
+
+	return s.save(d)
+}
+
+// SetSmallThings bewaart de provider voor de kleine dingen en het lokale eindpunt (roadmap 74). De
+// aanroeper heeft de waarden al gecontroleerd.
+func (s *Store) SetSmallThings(provider, endpoint, model, remoteAck string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	d.Assistant.SmallProvider = provider
+	d.Assistant.LocalEndpoint = endpoint
+	d.Assistant.LocalModel = model
+	d.Assistant.LocalRemoteAck = remoteAck
 
 	return s.save(d)
 }

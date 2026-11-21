@@ -50,6 +50,13 @@ type Prompt struct {
 	System string       `json:"system"`
 	Parts  []PromptPart `json:"parts"`
 
+	// Provider is wie de tekst krijgt: "claude" of, voor de kleine dingen (roadmap 74), "local". Leeg
+	// betekent Claude. Destination is waar de tekst heen gaat, zoals "api.anthropic.com" of
+	// "127.0.0.1:11434"; Remote zegt dat dat niet deze computer is.
+	Provider    string `json:"provider"`
+	Destination string `json:"destination"`
+	Remote      bool   `json:"remote"`
+
 	// Dir en MaxTokens horen bij het versturen en niet bij de preview.
 	Dir       string `json:"-"`
 	MaxTokens int64  `json:"-"`
@@ -99,6 +106,21 @@ func (p Prompt) remaining(excluded []string) bool {
 // Complete stuurt de Prompt zonder de stukken in excluded naar Claude en geeft de tekst van het antwoord. Wat er
 // verstuurd is, komt in het commandolog (ook als de aanroep mislukt: dan is het wel verstuurd).
 func (p Prompt) Complete(ctx context.Context, log *git.CommandLog, key string, excluded []string, extra ...option.RequestOption) (string, error) {
+	return p.deliver(ctx, log, excluded, "claude", fmt.Sprintf("claude %s: %s", p.Model, p.Label), "",
+		func(user string) (string, error) { return p.send(ctx, key, user, extra) })
+}
+
+// CompleteLocal stuurt dezelfde Prompt, zonder de stukken in excluded, naar het lokale eindpunt van target (roadmap 74).
+// Het commandolog toont de regel met Kind "local" en waar de tekst heen ging. Een fout valt niet terug op Claude.
+func (p Prompt) CompleteLocal(ctx context.Context, log *git.CommandLog, target LocalTarget, excluded []string) (string, error) {
+	command := fmt.Sprintf("local %s @ %s: %s", target.Model, target.Host(), p.Label)
+
+	return p.deliver(ctx, log, excluded, "local", command, "To: "+target.chatURL()+"\n\n",
+		func(user string) (string, error) { return target.complete(ctx, p.System, user, p.MaxTokens) })
+}
+
+// deliver is wat Complete en CompleteLocal delen: de gebruikerstekst bepalen, versturen en loggen.
+func (p Prompt) deliver(_ context.Context, log *git.CommandLog, excluded []string, kind, command, header string, send func(user string) (string, error)) (string, error) {
 	if !p.remaining(excluded) {
 		return "", ErrNothingSelected
 	}
@@ -106,15 +128,15 @@ func (p Prompt) Complete(ctx context.Context, log *git.CommandLog, key string, e
 	user := p.User(excluded)
 	started := time.Now()
 
-	text, err := p.send(ctx, key, user, extra)
+	text, err := send(user)
 
 	entry := git.CommandEntry{
 		Start:      started,
 		Dir:        p.Dir,
-		Command:    fmt.Sprintf("claude %s: %s", p.Model, p.Label),
+		Command:    command,
 		DurationMs: time.Since(started).Milliseconds(),
-		Kind:       "claude",
-		Sent:       "System prompt:\n" + p.System + "\n\nMessage:\n" + user,
+		Kind:       kind,
+		Sent:       header + "System prompt:\n" + p.System + "\n\nMessage:\n" + user,
 	}
 	if err != nil {
 		entry.ExitCode = 1

@@ -122,6 +122,12 @@ export class CommitMessage {
     "summary": string;
     "description": string;
 
+    /**
+     * Provider is wie het bericht schreef: "claude" of "local" (roadmap 74). Model is het model daarvan.
+     */
+    "provider": string;
+    "model": string;
+
     /** Creates a new CommitMessage instance. */
     constructor($$source: Partial<CommitMessage> = {}) {
         if (!("summary" in $$source)) {
@@ -129,6 +135,12 @@ export class CommitMessage {
         }
         if (!("description" in $$source)) {
             this["description"] = "";
+        }
+        if (!("provider" in $$source)) {
+            this["provider"] = "";
+        }
+        if (!("model" in $$source)) {
+            this["model"] = "";
         }
 
         Object.assign(this, $$source);
@@ -588,6 +600,15 @@ export class Prompt {
     "system": string;
     "parts": PromptPart[];
 
+    /**
+     * Provider is wie de tekst krijgt: "claude" of, voor de kleine dingen (roadmap 74), "local". Leeg
+     * betekent Claude. Destination is waar de tekst heen gaat, zoals "api.anthropic.com" of
+     * "127.0.0.1:11434"; Remote zegt dat dat niet deze computer is.
+     */
+    "provider": string;
+    "destination": string;
+    "remote": boolean;
+
     /** Creates a new Prompt instance. */
     constructor($$source: Partial<Prompt> = {}) {
         if (!("id" in $$source)) {
@@ -607,6 +628,15 @@ export class Prompt {
         }
         if (!("parts" in $$source)) {
             this["parts"] = [];
+        }
+        if (!("provider" in $$source)) {
+            this["provider"] = "";
+        }
+        if (!("destination" in $$source)) {
+            this["destination"] = "";
+        }
+        if (!("remote" in $$source)) {
+            this["remote"] = false;
         }
 
         Object.assign(this, $$source);
@@ -890,12 +920,80 @@ export enum Severity {
 };
 
 /**
+ * SmallThings is de keuze van de gebruiker voor de kleine dingen.
+ */
+export class SmallThings {
+    /**
+     * Provider is "claude" (standaard) of "local".
+     */
+    "provider": string;
+
+    /**
+     * Endpoint en Model horen bij het lokale model; Endpoint is genormaliseerd.
+     */
+    "endpoint": string;
+    "model": string;
+
+    /**
+     * Remote zegt dat het eindpunt niet op deze computer staat.
+     */
+    "remote": boolean;
+
+    /**
+     * RemoteConfirmed zegt dat de gebruiker dat voor dit eindpunt bevestigde.
+     */
+    "remoteConfirmed": boolean;
+
+    /**
+     * Host is waar de tekst heen gaat: "host:poort" van het eindpunt.
+     */
+    "host": string;
+
+    /** Creates a new SmallThings instance. */
+    constructor($$source: Partial<SmallThings> = {}) {
+        if (!("provider" in $$source)) {
+            this["provider"] = "";
+        }
+        if (!("endpoint" in $$source)) {
+            this["endpoint"] = "";
+        }
+        if (!("model" in $$source)) {
+            this["model"] = "";
+        }
+        if (!("remote" in $$source)) {
+            this["remote"] = false;
+        }
+        if (!("remoteConfirmed" in $$source)) {
+            this["remoteConfirmed"] = false;
+        }
+        if (!("host" in $$source)) {
+            this["host"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SmallThings instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SmallThings {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new SmallThings($$parsedSource as Partial<SmallThings>);
+    }
+}
+
+/**
  * Status is wat Instellingen en het paneel van de assistent weten; nooit de sleutel.
  */
 export class Status {
     "hasKey": boolean;
     "model": string;
     "models": Model[];
+
+    /**
+     * SmallThings is wie de kleine dingen doet (roadmap 74): Claude of een lokaal model.
+     */
+    "smallThings": SmallThings;
 
     /** Creates a new Status instance. */
     constructor($$source: Partial<Status> = {}) {
@@ -908,6 +1006,9 @@ export class Status {
         if (!("models" in $$source)) {
             this["models"] = [];
         }
+        if (!("smallThings" in $$source)) {
+            this["smallThings"] = (new SmallThings());
+        }
 
         Object.assign(this, $$source);
     }
@@ -917,9 +1018,13 @@ export class Status {
      */
     static createFrom($$source: any = {}): Status {
         const $$createField2_0 = $$createType24;
+        const $$createField3_0 = $$createType25;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("models" in $$parsedSource) {
             $$parsedSource["models"] = $$createField2_0($$parsedSource["models"]);
+        }
+        if ("smallThings" in $$parsedSource) {
+            $$parsedSource["smallThings"] = $$createField3_0($$parsedSource["smallThings"]);
         }
         return new Status($$parsedSource as Partial<Status>);
     }
@@ -944,7 +1049,7 @@ export class Story {
      * Creates a new Story instance from a string or object.
      */
     static createFrom($$source: any = {}): Story {
-        const $$createField0_0 = $$createType26;
+        const $$createField0_0 = $$createType27;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("sentences" in $$parsedSource) {
             $$parsedSource["sentences"] = $$createField0_0($$parsedSource["sentences"]);
@@ -1090,5 +1195,6 @@ const $$createType21 = SuggestedRule.createFrom;
 const $$createType22 = $Create.Array($$createType21);
 const $$createType23 = Model.createFrom;
 const $$createType24 = $Create.Array($$createType23);
-const $$createType25 = StorySentence.createFrom;
-const $$createType26 = $Create.Array($$createType25);
+const $$createType25 = SmallThings.createFrom;
+const $$createType26 = StorySentence.createFrom;
+const $$createType27 = $Create.Array($$createType26);

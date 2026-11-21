@@ -61,6 +61,27 @@ export function describeProblem(problem: string): string {
   return PROBLEMS[problem] ?? PROBLEMS['api'];
 }
 
+const LOCAL_PROBLEMS: Record<string, string> = {
+  unreachable: 'The local model could not be reached. Is the server running at the endpoint set in Settings?',
+  timeout: 'The local model did not answer in time. Nothing was sent to Claude instead.',
+  redirect: 'The local endpoint redirected the request. Redirects are never followed; set the address the server really uses.',
+  status: 'The local model returned an error.',
+  invalid: 'The local model gave an answer the app cannot read.',
+};
+
+/**
+ * Wat de gebruiker te lezen krijgt bij een fout van het lokale model; `detail` is "soort: melding". Er is
+ * nooit een terugval op Claude, en dat staat erbij.
+ */
+export function describeLocalProblem(detail: string): string {
+
+  const [kind] = detail.split(':', 1);
+  const rest = detail.slice(kind.length + 1).trim();
+  const text = LOCAL_PROBLEMS[kind] ?? 'The local model could not give an answer.';
+
+  return rest === '' || kind === 'unreachable' ? text : `${text} (${rest})`;
+}
+
 /** De argumenten van git als één regel; met aanhalingstekens waar een argument spaties heeft. */
 export function commandLine(args: readonly string[]): string {
 
@@ -106,6 +127,12 @@ export class AssistantStore {
   /** De breedte van het paneel; onthouden per machine. */
   readonly width = signal(readWidth());
   readonly hasKey = computed(() => this.statusState()?.hasKey ?? false);
+  /** Wie de kleine dingen doet (commitbericht): Claude, of een lokaal model. */
+  readonly smallThings = computed(() => this.statusState()?.smallThings ?? null);
+  /** Of de kleine dingen naar een lokaal model gaan. */
+  readonly usesLocal = computed(() => this.statusState()?.smallThings.provider === 'local');
+  /** Of een commitbericht voorgesteld kan worden: met Claude is een sleutel nodig, met het lokale model niet. */
+  readonly canSuggestMessage = computed(() => this.usesLocal() || this.hasKey());
   readonly modelName = computed(() => {
     const status = this.statusState();
 
@@ -170,6 +197,15 @@ export class AssistantStore {
   async saveModel(model: string): Promise<void> {
 
     this.statusState.set(await this.backend.saveAssistantModel(model));
+  }
+
+  /**
+   * Kiest wie de kleine dingen doet. Staat het eindpunt niet op deze computer, dan moet `confirmRemote`
+   * waar zijn; de backend weigert anders met `assistant_local_endpoint`.
+   */
+  async saveSmallThings(provider: string, endpoint: string, model: string, confirmRemote: boolean): Promise<void> {
+
+    this.statusState.set(await this.backend.saveSmallThings(provider, endpoint, model, confirmRemote));
   }
 
   toggle(): void {

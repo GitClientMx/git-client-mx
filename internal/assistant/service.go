@@ -5,9 +5,11 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
@@ -44,6 +46,10 @@ const (
 	CodeNoSources = "assistant_no_sources"
 	// CodeProblem: de API gaf een fout; Detail is "soort: melding" (zie Problem).
 	CodeProblem = "assistant_problem"
+	// CodeLocalProblem: het lokale model gaf een fout; Detail is "soort: melding" (zie LocalError). Er is geen terugval op Claude.
+	CodeLocalProblem = "assistant_local_problem"
+	// CodeLocalEndpoint: het lokale eindpunt is ongeldig, heeft geen modelnaam, of staat niet op deze computer zonder bevestiging.
+	CodeLocalEndpoint = "assistant_local_endpoint"
 )
 
 // Status is wat Instellingen en het paneel van de assistent weten; nooit de sleutel.
@@ -51,6 +57,8 @@ type Status struct {
 	HasKey bool    `json:"hasKey"`
 	Model  string  `json:"model"`
 	Models []Model `json:"models"`
+	// SmallThings is wie de kleine dingen doet (roadmap 74): Claude of een lokaal model.
+	SmallThings SmallThings `json:"smallThings"`
 }
 
 // ServiceOptions zijn wat de service van main krijgt.
@@ -70,6 +78,8 @@ type ServiceOptions struct {
 	Emit    func(Event)
 	// Client gaat naar de Manager en TestKey; voor de tests.
 	Client []option.RequestOption
+	// LocalTimeout is de tijd voor een aanroep van het lokale model; nul betekent de standaard. Voor de tests.
+	LocalTimeout time.Duration
 }
 
 // Service is de assistent voor de frontend: de sleutel en het model, gesprekken, en herstelpunten.
@@ -112,7 +122,7 @@ func NewService(options ServiceOptions) *Service {
 
 // Status is de stand: of er een sleutel is, en het model.
 func (s *Service) Status(_ context.Context) Status {
-	return Status{HasKey: s.currentKey() != "", Model: s.currentModel(), Models: Models}
+	return Status{HasKey: s.currentKey() != "", Model: s.currentModel(), Models: Models, SmallThings: s.smallThings()}
 }
 
 // SaveKey controleert de sleutel bij de API (een model opvragen kost niets) en bewaart hem
@@ -201,8 +211,10 @@ func (s *Service) SuggestCommitMessage(ctx context.Context, root string) (Commit
 		return CommitMessage{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
 	}
 
+	local := s.smallThings().Provider == ProviderLocal
+
 	key := s.currentKey()
-	if key == "" {
+	if key == "" && !local {
 		return CommitMessage{}, &services.Error{Code: CodeNoKey}
 	}
 
@@ -210,7 +222,110 @@ func (s *Service) SuggestCommitMessage(ctx context.Context, root string) (Commit
 		return CommitMessage{}, &services.Error{Code: CodeConfirmRequired}
 	}
 
+	if local {
+		prompt, err := s.buildCommitPrompt(ctx, root)
+		if err != nil {
+			return CommitMessage{}, err
+		}
+
+		return s.sendCommitPrompt(ctx, prompt, "", nil)
+	}
+
 	message, err := SuggestCommitMessage(ctx, s.options.Runner, root, key, s.options.Client...)
+
+	return message, commitMessageError(err)
+}
+
+// smallThings leest de keuze voor de kleine dingen; zonder instelling is het Claude.
+func (s *Service) smallThings() SmallThings {
+	if s.options.Settings == nil {
+		return describeSmallThings("", "", "", "")
+	}
+
+	prefs, err := s.options.Settings.Assistant()
+	if err != nil {
+		return describeSmallThings("", "", "", "")
+	}
+
+	return describeSmallThings(prefs.SmallProvider, prefs.LocalEndpoint, prefs.LocalModel, prefs.LocalRemoteAck)
+}
+
+// SaveSmallThings bewaart wie de kleine dingen doet. Staat het eindpunt niet op deze computer, dan moet
+// de gebruiker dat met confirmRemote bevestigen; de bevestiging geldt alleen voor dit eindpunt.
+func (s *Service) SaveSmallThings(ctx context.Context, provider, endpoint, model string, confirmRemote bool) (Status, error) {
+	if provider != ProviderClaude && provider != ProviderLocal {
+		return Status{}, &services.Error{Code: services.CodeInvalidArgument, Detail: "unknown provider: " + provider}
+	}
+
+	normal, remote, err := NormalizeEndpoint(endpoint)
+	if err != nil {
+		return Status{}, &services.Error{Code: CodeLocalEndpoint, Detail: strings.TrimPrefix(err.Error(), ErrLocalEndpoint.Error()+": ")}
+	}
+
+	model = strings.TrimSpace(model)
+	if provider == ProviderLocal && model == "" {
+		return Status{}, &services.Error{Code: CodeLocalEndpoint, Detail: "no model name"}
+	}
+
+	ack := ""
+	if remote && confirmRemote {
+		ack = normal
+	}
+
+	if provider == ProviderLocal && remote && ack == "" {
+		return Status{}, &services.Error{Code: CodeLocalEndpoint, Detail: LocalTarget{Endpoint: normal}.Host() + " is not on this computer: confirm that the code may be sent there"}
+	}
+
+	if err := s.options.Settings.SetSmallThings(provider, normal, model, ack); err != nil {
+		return Status{}, &services.Error{Code: services.CodeInternal, Detail: err.Error()}
+	}
+
+	return s.Status(ctx), nil
+}
+
+// buildCommitPrompt bouwt de Prompt voor een commitbericht en richt hem op de gekozen provider. Voor
+// het lokale model controleert dit het eindpunt; is dat niet bruikbaar, dan gaat er niets uit.
+func (s *Service) buildCommitPrompt(ctx context.Context, root string) (Prompt, error) {
+	prompt, err := BuildCommitMessagePrompt(ctx, s.options.Runner, root)
+	if err != nil {
+		return Prompt{}, commitMessageError(err)
+	}
+
+	things := s.smallThings()
+	if things.Provider != ProviderLocal {
+		return prompt, nil
+	}
+
+	target, err := things.Target()
+	if err != nil {
+		return Prompt{}, commitMessageError(err)
+	}
+
+	prompt.Provider, prompt.Model = ProviderLocal, target.Model
+	prompt.Destination, prompt.Remote = target.Host(), target.Remote
+
+	return prompt, nil
+}
+
+// sendCommitPrompt verstuurt een Prompt naar de provider die erop staat. Voor het lokale model wordt het
+// eindpunt opnieuw gecontroleerd en moet het nog steeds dat van de preview zijn.
+func (s *Service) sendCommitPrompt(ctx context.Context, prompt Prompt, key string, excluded []string) (CommitMessage, error) {
+	if prompt.Provider != ProviderLocal {
+		message, err := CompleteCommitMessage(ctx, s.options.Runner, prompt, key, excluded, s.options.Client...)
+
+		return message, commitMessageError(err)
+	}
+
+	target, err := s.smallThings().Target()
+	if err == nil && target.Host() != prompt.Destination {
+		err = fmt.Errorf("%w: the endpoint changed after the preview", ErrLocalEndpoint)
+	}
+	if err != nil {
+		return CommitMessage{}, commitMessageError(err)
+	}
+	target.Timeout = s.options.LocalTimeout
+
+	message, err := CompleteCommitMessageLocal(ctx, s.options.Runner, prompt, target, excluded)
 
 	return message, commitMessageError(err)
 }
@@ -222,9 +337,9 @@ func (s *Service) PreviewCommitMessage(ctx context.Context, root string) (Prompt
 		return PromptPreview{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
 	}
 
-	prompt, err := BuildCommitMessagePrompt(ctx, s.options.Runner, root)
+	prompt, err := s.buildCommitPrompt(ctx, root)
 	if err != nil {
-		return PromptPreview{}, commitMessageError(err)
+		return PromptPreview{}, err
 	}
 
 	prompt.ID = s.keepPrompt(prompt)
@@ -239,19 +354,21 @@ func (s *Service) SendCommitMessage(ctx context.Context, root, id string, exclud
 		return CommitMessage{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
 	}
 
-	key := s.currentKey()
-	if key == "" {
-		return CommitMessage{}, &services.Error{Code: CodeNoKey}
-	}
-
 	prompt, ok := s.takePrompt(id, root)
 	if !ok {
 		return CommitMessage{}, &services.Error{Code: CodeNoPreview}
 	}
 
-	message, err := CompleteCommitMessage(ctx, s.options.Runner, prompt, key, excluded, s.options.Client...)
+	// Alleen Claude heeft een sleutel nodig; het lokale model krijgt hem nooit.
+	key := ""
+	if prompt.Provider != ProviderLocal {
+		key = s.currentKey()
+		if key == "" {
+			return CommitMessage{}, &services.Error{Code: CodeNoKey}
+		}
+	}
 
-	return message, commitMessageError(err)
+	return s.sendCommitPrompt(ctx, prompt, key, excluded)
 }
 
 // DiscardPreview gooit een preview weg die niet verstuurd werd.
@@ -343,11 +460,17 @@ func commitMessageError(err error) error {
 		return &services.Error{Code: CodeNothingStaged}
 	case errors.Is(err, context.Canceled):
 		return &services.Error{Code: services.CodeCancelled}
-	default:
-		problem := classify(err)
-
-		return &services.Error{Code: CodeProblem, Detail: problem.Kind + ": " + problem.Detail}
+	case errors.Is(err, ErrLocalEndpoint):
+		return &services.Error{Code: CodeLocalEndpoint, Detail: strings.TrimPrefix(err.Error(), ErrLocalEndpoint.Error()+": ")}
 	}
+
+	if local, ok := errors.AsType[LocalError](err); ok {
+		return &services.Error{Code: CodeLocalProblem, Detail: local.Kind + ": " + local.Detail}
+	}
+
+	problem := classify(err)
+
+	return &services.Error{Code: CodeProblem, Detail: problem.Kind + ": " + problem.Detail}
 }
 
 // SuggestResolution vraagt Claude om een oplossing voor elk conflict in text, het resultaat zoals

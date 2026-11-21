@@ -125,7 +125,7 @@ describe('CommitPanel met een voorstel van Claude', () => {
   }
 
   it('vult het bericht met het voorstel', async () => {
-    backend.suggestCommitMessage.mockResolvedValue({ summary: 'Pas a.txt aan', description: 'Omdat het moest.' });
+    backend.suggestCommitMessage.mockResolvedValue({ summary: 'Pas a.txt aan', description: 'Omdat het moest.', provider: 'claude', model: 'claude-haiku-5-5' });
 
     const root = await render();
 
@@ -134,6 +134,49 @@ describe('CommitPanel met een voorstel van Claude', () => {
     await vi.waitFor(() => expect(root.querySelector<HTMLInputElement>('input[type="text"]')?.value).toBe('Pas a.txt aan'));
     expect(root.querySelector('textarea')?.value).toBe('Omdat het moest.');
     expect(backend.suggestCommitMessage).toHaveBeenCalledWith(REPOSITORY.root);
+  });
+
+  describe('met een lokaal model voor de kleine dingen', () => {
+
+    beforeEach(() => {
+      backend.assistantStatus.mockResolvedValue(
+        assistantStatus({
+          hasKey: false,
+          smallThings: { provider: 'local', endpoint: 'http://127.0.0.1:11434', model: 'qwen2.5-coder', remote: false, remoteConfirmed: false, host: '127.0.0.1:11434' },
+        }),
+      );
+    });
+
+    function localButton(root: HTMLElement): HTMLButtonElement | undefined {
+
+      return [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Suggest with local model'));
+    }
+
+    it('werkt zonder Claude-sleutel, zegt dat de kwaliteit lager kan zijn en wie het bericht schreef', async () => {
+      backend.suggestCommitMessage.mockResolvedValue({ summary: 'Pas a.txt aan', description: '', provider: 'local', model: 'qwen2.5-coder' });
+
+      const root = await render();
+
+      expect(suggestButton(root)).toBeUndefined();
+      expect(root.querySelector('.commit__provider')?.textContent).toContain('quality can be lower');
+      expect(localButton(root)?.title).toContain('127.0.0.1:11434');
+      expect([...root.querySelectorAll('button')].some((b) => b.textContent?.includes('Claude review'))).toBe(false);
+
+      localButton(root)?.click();
+
+      await vi.waitFor(() => expect(root.textContent).toContain('Suggested by the local model qwen2.5-coder'));
+    });
+
+    it('geeft een fout van het lokale model weer zonder terugval op Claude', async () => {
+      backend.suggestCommitMessage.mockRejectedValue(new AppError('assistant_local_problem', 'unreachable: dial tcp'));
+
+      const root = await render();
+
+      localButton(root)?.click();
+
+      await vi.waitFor(() => expect(root.querySelector('.commit__suggest-error')?.textContent).toContain('local model could not be reached'));
+      expect(backend.sendCommitMessage).not.toHaveBeenCalled();
+    });
   });
 
   it('zegt in gewone woorden waarom het niet lukte', async () => {
@@ -174,6 +217,9 @@ describe('CommitPanel met een voorstel van Claude', () => {
           function: 'commit_message',
           label: 'commit message',
           model: 'claude-haiku-5-5',
+          provider: 'claude',
+          destination: 'api.anthropic.com',
+          remote: false,
           system: 'Write a message.',
           parts: [
             { id: 'diff', label: 'Staged diff', text: 'Staged diff:', optional: false, redactions: 0 },
@@ -197,7 +243,7 @@ describe('CommitPanel met een voorstel van Claude', () => {
 
     it('markeert wat is weggepoetst en stuurt zonder het doorgestreepte bestand', async () => {
       mockPreview(false);
-      backend.sendCommitMessage.mockResolvedValue({ summary: 'Alleen a', description: '' });
+      backend.sendCommitMessage.mockResolvedValue({ summary: 'Alleen a', description: '', provider: 'claude', model: 'claude-haiku-5-5' });
 
       const root = await render();
 

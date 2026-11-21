@@ -104,6 +104,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   assistant_no_sources: 'Claude found no commit to base an answer on, so there is no answer. Try asking in other words.',
   assistant_no_story_commits: 'There are no commits to tell a story about, or all of them were left out.',
   assistant_problem: 'Claude could not give an answer.',
+  assistant_local_problem: 'The local model could not give an answer.',
+  assistant_local_endpoint: 'The local model endpoint cannot be used.',
   assistant_no_conflicts: 'There are no conflicts left in the result.',
   assistant_no_recurring: 'No rule has three events behind it yet. Suggest rules needs at least three rejections or corrections that share a sign or a file.',
   update_failed: 'Codeberg could not be reached, or returned something unexpected.',
