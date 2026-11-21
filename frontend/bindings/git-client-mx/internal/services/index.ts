@@ -33,6 +33,7 @@ import * as NotesService from "./notesservice.js";
 import * as NoticeService from "./noticeservice.js";
 import * as OperationService from "./operationservice.js";
 import * as PatchService from "./patchservice.js";
+import * as PromptService from "./promptservice.js";
 import * as ProvenanceService from "./provenanceservice.js";
 import * as ReadOrderService from "./readorderservice.js";
 import * as ReleaseService from "./releaseservice.js";
@@ -89,6 +90,7 @@ export {
     NoticeService,
     OperationService,
     PatchService,
+    PromptService,
     ProvenanceService,
     ReadOrderService,
     ReleaseService,
@@ -255,6 +257,8 @@ export {
     Patch,
     PatchKind,
     PatchSource,
+    PromptCounts,
+    PromptLibrary,
     PromptState,
     PullOutcome,
     PullRequestInput,

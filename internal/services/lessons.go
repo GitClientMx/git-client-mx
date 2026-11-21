@@ -247,7 +247,12 @@ func (q *MergeQueue) Reject(ctx context.Context, root, path, reason string) erro
 		}
 	}
 
-	return q.Remove(ctx, root, path)
+	if err := q.Remove(ctx, root, path); err != nil {
+		return err
+	}
+	q.prompts.finish(main, item.Branch, PromptRejected, 0)
+
+	return nil
 }
 
 // NoteRound noteert bij een herstelronde van de branch op path wat de agent verkeerd deed. De

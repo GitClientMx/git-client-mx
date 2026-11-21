@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 
 import { inputValue } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { promptFields } from './prompt-library-text';
 
 /** Het grootste aantal pogingen van één opdracht; zoals `MaxAttempts` in Go. */
 export const MAX_ATTEMPTS = 3;
@@ -118,6 +119,9 @@ export function taskError(task: string): string | null {
       @if (taskError(); as error) {
         <p class="dialog__hint dialog__error">{{ error }}</p>
       }
+      @if (fields().length > 0) {
+        <p class="dialog__hint">Fill in before you create the agent: {{ fields().join(', ') }}</p>
+      }
 
       <div class="new-agent__row">
         <fieldset class="choice">
@@ -186,6 +190,8 @@ export class NewAgentDialog {
 
   protected readonly nameError = computed(() => agentNameError(this.name().trim(), this.attempts()));
   protected readonly taskError = computed(() => taskError(this.task()));
+  /** De `{plaats}`-velden die een sjabloon uit de promptbibliotheek nog heeft staan. */
+  protected readonly fields = computed(() => promptFields(this.task()));
   protected readonly canSubmit = computed(() => this.name().trim() !== '' && this.nameError() === null && this.taskError() === null);
   protected readonly confirm = computed(() => (this.attempts() > 1 ? `Create ${this.attempts()} agents` : 'Create'));
 

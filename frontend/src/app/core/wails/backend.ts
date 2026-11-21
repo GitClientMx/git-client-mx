@@ -56,6 +56,8 @@ import {
   BoundaryService,
   LessonList,
   LessonService,
+  PromptLibrary,
+  PromptService,
   BranchList,
   CleanupPlan,
   CleanupResult,
@@ -335,6 +337,8 @@ export type {
   PatchSource,
   LessonCandidate,
   LessonList,
+  PromptCounts,
+  PromptLibrary,
   MergeQueueList,
   NewAgents,
   OperationState,
@@ -435,7 +439,7 @@ export type CiStatuses = Partial<Record<string, CIState>>;
 /** De handtekening per commit-hash; een commit zonder handtekening staat er niet in. */
 export type Signatures = Partial<Record<string, Signature>>;
 export type { AuditEntry, ConfirmRequest, EndpointStatus, FileSelection, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
-export type { AgentBoundary, LessonEvent, MCPActions, QueuedTask } from '@bindings/git-client-mx/internal/settings';
+export type { AgentBoundary, LessonEvent, MCPActions, PromptRecord, QueuedTask } from '@bindings/git-client-mx/internal/settings';
 export type { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
 export type {
   BlockResolution,
@@ -1889,6 +1893,18 @@ export class Backend {
   removeLesson(root: string, id: string): Promise<void> {
 
     return call(() => LessonService.Remove(root, id));
+  }
+
+  /** De promptbibliotheek van de repository: opdrachten met uitkomst en model, en de aantallen per uitkomst. */
+  promptLibrary(root: string): Promise<PromptLibrary> {
+
+    return call(() => PromptService.List(root));
+  }
+
+  /** Haalt één opdracht uit de promptbibliotheek. */
+  removePrompt(root: string, id: string): Promise<void> {
+
+    return call(() => PromptService.Remove(root, id));
   }
 
   /** Laat Claude regels voorstellen voor CLAUDE.md uit de herhalende gebeurtenissen; het antwoord is een diff, de app schrijft niets. */

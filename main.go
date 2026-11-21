@@ -270,6 +270,9 @@ func main() {
 	// controlecommando per repository uit de instellingen.
 	semantic := services.NewSemanticService(workspace, worktrees, store, runShell, notifier)
 	lessons = services.NewLessonService(workspace, store, queue)
+	// De promptbibliotheek: opdracht, model en uitkomst van elke agent-branch, lokaal per repository.
+	prompts := services.NewPromptService(workspace, store, worktrees, queue)
+	services.RecordModels(terminals, prompts)
 	// Proef-worktrees van een eerder proces dat tijdens een test stopte; op de achtergrond, want
 	// git kan er even over doen en de app hoeft er niet op te wachten.
 	go services.RemoveStaleTrials(runner)
@@ -389,6 +392,7 @@ func main() {
 			application.NewService(queue),
 			application.NewService(semantic),
 			application.NewService(lessons),
+			application.NewService(prompts),
 			application.NewService(bisect),
 			application.NewService(bisectRepro),
 			application.NewService(dossiers),
