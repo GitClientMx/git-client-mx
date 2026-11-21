@@ -45,6 +45,8 @@ waar dat kan.
 **Risico.** Een test die niet in de lijst staat maar wél breekt. Daarom is de lijst nooit de enige
 controle, en toont het dossier "snelle ronde" en "volledige ronde" apart.
 
+**Status (21 nov. 2026).** Eerste stap gebouwd (`internal/services/dossier_related_tests.go`). Het merge-dossier heeft de sectie "Tests that touch this diff", met per test de reden: de test zit zelf in de diff, de naam hoort bij een gewijzigd bestand (Go, JS/TS, PHP, Python, dezelfde herkenning als `isTestFile`), of co-change (testbestanden die in minstens twee commits samen met het bestand veranderden, uit `git log --name-only` over hoogstens 300 commits, zonder commits met meer dan 40 bestanden). De knop Run these draait `go test` over de pakketten van de Go-tests, in de worktree van de agent; andere talen blijven een lijst. De UI zegt dat dit een snelle ronde is en dat de volledige set de laatste poort blijft; de uitslag komt niet in de wachtrij. Nog niet: de snelle ronde als eerste stap in de wachtrij zelf, een Go-module in een submap, JS- en PHP-tests draaien, en `linelog` voor co-change per regel.
+
 ## 77. Bisect met een reproductie
 
 **Probleem.** Bisect (36) werkt als je een commando hebt dat slaagt of faalt. Wie alleen een

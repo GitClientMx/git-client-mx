@@ -1,0 +1,427 @@
+package services
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"path"
+	"regexp"
+	"slices"
+	"sort"
+	"strings"
+	"time"
+
+	"git-client-mx/internal/git"
+)
+
+// Welke tests raakt deze diff? (nice 76): het dossier stelt bij de diff van een branch een lijst
+// tests voor, uit twee bronnen zonder Claude. (a) De naamconventie van de taal: x.go bij x_test.go,
+// x.ts bij x.spec.ts, Foo.php bij FooTest.php, a.py bij test_a.py. (b) Co-change uit de geschiedenis:
+// testbestanden die in veel commits samen met het gewijzigde bestand voorkomen.
+//
+// Het is een versnelling en geen vervanging: de lijst is nooit de enige controle, en de volledige
+// set tests blijft de laatste poort. Een test die niet in de lijst staat maar wél breekt, is precies
+// het risico. Daarom draait "Run these" apart van de wachtrij en meldt het zelf wat het niet draaide.
+
+// Redenen waarom een test in de lijst staat.
+const (
+	// TestReasonChanged is: het testbestand zit zelf in de diff.
+	TestReasonChanged = "changed"
+	// TestReasonName is: de naam hoort bij een gewijzigd bestand (x.go bij x_test.go).
+	TestReasonName = "name"
+	// TestReasonCoChange is: de test veranderde in veel commits samen met een gewijzigd bestand.
+	TestReasonCoChange = "co-change"
+)
+
+const (
+	// MaxRelatedTests is hoeveel tests de lijst hoogstens toont; de rest telt als More.
+	MaxRelatedTests = 40
+	// coChangeFiles is voor hoeveel gewijzigde bestanden de geschiedenis wordt doorzocht.
+	coChangeFiles = 25
+	// coChangeCommits is hoeveel commits per bestand worden bekeken.
+	coChangeCommits = 300
+	// coChangeBulk: een commit met meer bestanden is een grote opruiming en zegt niets over wat bij
+	// elkaar hoort.
+	coChangeBulk = 40
+	// coChangeMin is hoeveel commits een test minstens samen met het bestand moet voorkomen.
+	coChangeMin = 2
+	// coChangePerFile is hoeveel co-change-tests één bestand hoogstens oplevert.
+	coChangePerFile = 3
+	// sameStemLimit: staan er meer tests met dezelfde stam buiten de map van het bestand, dan is de
+	// naam te algemeen ("index") en laat de naamregel het afweten.
+	sameStemLimit = 3
+)
+
+// TestReason is een reden waarom een test bij de diff hoort.
+type TestReason struct {
+	// Kind is een van de TestReason-constanten.
+	Kind string `json:"kind"`
+	// Source is het gewijzigde bestand waar de reden naar wijst; leeg bij TestReasonChanged.
+	Source string `json:"source"`
+	// Commits is bij co-change het aantal commits waarin test en Source samen veranderden.
+	Commits int `json:"commits"`
+}
+
+// RelatedTest is een testbestand dat bij de diff hoort, met zijn redenen.
+type RelatedTest struct {
+	Path    string       `json:"path"`
+	Reasons []TestReason `json:"reasons"`
+	// Runnable zegt of "Run these" dit bestand kan draaien: nu alleen Go, via zijn pakket.
+	Runnable bool `json:"runnable"`
+}
+
+// RelatedTests is de lijst tests bij de diff van een branch.
+type RelatedTests struct {
+	Tests []RelatedTest `json:"tests"`
+	// More is hoeveel tests er boven MaxRelatedTests nog waren.
+	More int `json:"more"`
+	// Command is wat "Run these" zou draaien; leeg als er niets te draaien valt.
+	Command string `json:"command"`
+	// Unrunnable is hoeveel tests niet in Command zitten.
+	Unrunnable int `json:"unrunnable"`
+}
+
+// RelatedTestRun is de uitslag van "Run these".
+type RelatedTestRun struct {
+	Command    string `json:"command"`
+	ExitCode   int    `json:"exitCode"`
+	Passed     bool   `json:"passed"`
+	TimedOut   bool   `json:"timedOut"`
+	DurationMs int64  `json:"durationMs"`
+	Output     string `json:"output"`
+	// Unrunnable is hoeveel tests uit de lijst niet gedraaid zijn.
+	Unrunnable int `json:"unrunnable"`
+}
+
+// RelatedTests stelt voor de diff van de worktree op worktree een lijst tests voor, met per test
+// de reden. Zie ook RunRelatedTests.
+func (s *DossierService) RelatedTests(ctx context.Context, root, worktree string) (RelatedTests, error) {
+	dossier, err := s.Dossier(ctx, root, worktree)
+	if err != nil {
+		return RelatedTests{}, err
+	}
+
+	return s.relatedTests(ctx, root, dossier)
+}
+
+// RunRelatedTests draait de tests uit RelatedTests die betrouwbaar te draaien zijn: nu de Go-tests,
+// met `go test` over hun pakketten, in de worktree zelf. Dat is de snelle ronde. Het draait niet
+// via de wachtrij en op de proef-merge, en komt niet in de uitslag van de wachtrij: de volledige
+// ronde van de wachtrij blijft de laatste poort.
+func (s *DossierService) RunRelatedTests(ctx context.Context, root, worktree string) (RelatedTestRun, error) {
+	if s.queue == nil || s.queue.run == nil {
+		return RelatedTestRun{}, &Error{Code: CodeUnsupported, Detail: "running tests is not available here"}
+	}
+	dossier, err := s.Dossier(ctx, root, worktree)
+	if err != nil {
+		return RelatedTestRun{}, err
+	}
+	related, err := s.relatedTests(ctx, root, dossier)
+	if err != nil {
+		return RelatedTestRun{}, err
+	}
+	if related.Command == "" {
+		return RelatedTestRun{}, invalidArgument("none of the related tests can be run from here")
+	}
+
+	out := &tailWriter{limit: maxTestOutput}
+	runCtx, cancel := context.WithTimeout(ctx, testTimeout)
+	defer cancel()
+
+	start := time.Now()
+	code, err := s.queue.run(runCtx, dossier.Path, related.Command, out)
+	run := RelatedTestRun{
+		Command:    related.Command,
+		ExitCode:   code,
+		DurationMs: time.Since(start).Milliseconds(),
+		TimedOut:   errors.Is(runCtx.Err(), context.DeadlineExceeded),
+		Passed:     err == nil && code == 0,
+		Unrunnable: related.Unrunnable,
+	}
+	if err != nil && !run.TimedOut {
+		fmt.Fprintf(out, "\n%s\n", err)
+	}
+	if run.TimedOut {
+		fmt.Fprintf(out, "\nStopped after %s.\n", testTimeout)
+	}
+	run.Output = out.String()
+
+	return run, nil
+}
+
+func (s *DossierService) relatedTests(ctx context.Context, root string, dossier MergeDossier) (RelatedTests, error) {
+	runner := s.workspace.git
+	files, err := runner.RangeFiles(ctx, root, dossier.BaseCommit, dossier.Head)
+	if err != nil {
+		return RelatedTests{}, toError(err)
+	}
+	listing, err := runner.Read(ctx, root, "ls-tree", "-r", "--name-only", "-z", dossier.Head)
+	if err != nil {
+		return RelatedTests{}, toError(err)
+	}
+	tree := strings.Split(strings.TrimRight(string(listing), "\x00"), "\x00")
+
+	var sources []string
+	var changed []string
+	for _, file := range files {
+		switch {
+		case file.Change == git.ChangeDeleted:
+		case isTestFile(file.Path):
+			changed = append(changed, file.Path)
+		case hasTestLanguage(file.Path):
+			sources = append(sources, file.Path)
+		}
+	}
+
+	found := newTestFinder(tree)
+	for _, test := range changed {
+		found.add(test, TestReason{Kind: TestReasonChanged})
+	}
+	for _, source := range sources {
+		for _, test := range namedTests(source, tree) {
+			found.add(test, TestReason{Kind: TestReasonName, Source: source})
+		}
+	}
+	// De geschiedenis loopt vanaf de basis: de commits van de branch zelf zeggen niets over wat
+	// bij elkaar hoort.
+	for _, source := range sources[:min(len(sources), coChangeFiles)] {
+		for _, hit := range s.coChange(ctx, root, dossier.BaseCommit, source, found.exists) {
+			found.add(hit.test, TestReason{Kind: TestReasonCoChange, Source: source, Commits: hit.commits})
+		}
+	}
+
+	return found.result(), nil
+}
+
+// hasTestLanguage zegt of we de tests van dit bestand kunnen vinden: de talen van isTestFile.
+func hasTestLanguage(file string) bool {
+	switch ext := path.Ext(file); {
+	case ext == ".go", ext == ".php", ext == ".py", slices.Contains(scriptExts, ext):
+		return true
+	}
+
+	return false
+}
+
+// testFinder verzamelt de tests met hun redenen.
+type testFinder struct {
+	paths map[string]bool
+	tests map[string]*RelatedTest
+	order []string
+}
+
+func newTestFinder(tree []string) *testFinder {
+	paths := make(map[string]bool, len(tree))
+	for _, p := range tree {
+		paths[p] = true
+	}
+
+	return &testFinder{paths: paths, tests: map[string]*RelatedTest{}}
+}
+
+func (f *testFinder) exists(test string) bool { return f.paths[test] }
+
+func (f *testFinder) add(test string, reason TestReason) {
+	entry, ok := f.tests[test]
+	if !ok {
+		entry = &RelatedTest{Path: test, Reasons: []TestReason{}, Runnable: goTestDir(test, f.paths) != ""}
+		f.tests[test] = entry
+		f.order = append(f.order, test)
+	}
+	for _, have := range entry.Reasons {
+		if have.Kind == reason.Kind && have.Source == reason.Source {
+			return
+		}
+	}
+	entry.Reasons = append(entry.Reasons, reason)
+}
+
+// strength ordent de tests: eerst wat zelf veranderde, dan een naam, dan co-change met de meeste
+// commits.
+func strength(test *RelatedTest) int {
+	best := 0
+	for _, reason := range test.Reasons {
+		switch reason.Kind {
+		case TestReasonChanged:
+			best = max(best, 1<<20)
+		case TestReasonName:
+			best = max(best, 1<<10)
+		default:
+			best = max(best, reason.Commits)
+		}
+	}
+
+	return best
+}
+
+func (f *testFinder) result() RelatedTests {
+	list := make([]*RelatedTest, 0, len(f.order))
+	for _, p := range f.order {
+		list = append(list, f.tests[p])
+	}
+	sort.SliceStable(list, func(i, j int) bool { return strength(list[i]) > strength(list[j]) })
+
+	result := RelatedTests{Tests: []RelatedTest{}}
+	var dirs []string
+	for _, test := range list {
+		if test.Runnable {
+			if dir := goTestDir(test.Path, f.paths); !slices.Contains(dirs, dir) {
+				dirs = append(dirs, dir)
+			}
+		} else {
+			result.Unrunnable++
+		}
+	}
+	if len(dirs) > 0 {
+		sort.Strings(dirs)
+		result.Command = "go test " + strings.Join(dirs, " ")
+	}
+
+	if len(list) > MaxRelatedTests {
+		result.More = len(list) - MaxRelatedTests
+		list = list[:MaxRelatedTests]
+	}
+	for _, test := range list {
+		result.Tests = append(result.Tests, *test)
+	}
+
+	return result
+}
+
+// safeGoDir zijn de tekens die zonder aanhalingstekens veilig door elke shell gaan.
+var safeGoDir = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_./-]*$`)
+
+// goTestDir is het pakket van een Go-test als argument van `go test` ("./internal/x", of "." in de
+// root); leeg als dat niet betrouwbaar kan: geen Go-test, geen go.mod in de root (een module in een
+// submap heeft een andere werkmap nodig), of een pad met vreemde tekens.
+func goTestDir(test string, paths map[string]bool) string {
+	if !isGoTest(test) || !paths["go.mod"] {
+		return ""
+	}
+	dir := path.Dir(test)
+	if dir == "." {
+		return "."
+	}
+	if !safeGoDir.MatchString(dir) || strings.Contains(dir, "..") {
+		return ""
+	}
+
+	return "./" + dir
+}
+
+// testStem is de stam van het bronbestand waar een testbestand bij hoort ("lex" voor lex_test.go,
+// lex.spec.ts, LexTest.php en test_lex.py).
+func testStem(test string) string {
+	base := path.Base(test)
+	ext := path.Ext(base)
+	stem := strings.TrimSuffix(base, ext)
+
+	switch {
+	case ext == ".go":
+		return strings.TrimSuffix(stem, "_test")
+	case ext == ".php":
+		return strings.TrimSuffix(stem, "Test")
+	case ext == ".py":
+		return strings.TrimSuffix(strings.TrimPrefix(stem, "test_"), "_test")
+	}
+
+	return strings.TrimSuffix(strings.TrimSuffix(stem, ".spec"), ".test")
+}
+
+// sameLanguage zegt of twee bestanden bij dezelfde taal horen: dezelfde extensie, of beide
+// JavaScript of TypeScript.
+func sameLanguage(a, b string) bool {
+	extA, extB := path.Ext(a), path.Ext(b)
+
+	return extA == extB || (slices.Contains(scriptExts, extA) && slices.Contains(scriptExts, extB))
+}
+
+// namedTests zijn de tests in tree die bij source horen om hun naam. Eerst die in dezelfde map;
+// alleen als die er niet zijn, die elders met dezelfde stam (tests/Foo.php-spiegels), en dan niet
+// meer dan sameStemLimit: een stam als "index" past op te veel.
+func namedTests(source string, tree []string) []string {
+	stem := strings.TrimSuffix(path.Base(source), path.Ext(source))
+	dir := path.Dir(source)
+
+	var near, far []string
+	for _, candidate := range tree {
+		if !isTestFile(candidate) || !sameLanguage(source, candidate) || testStem(candidate) != stem {
+			continue
+		}
+		if path.Dir(candidate) == dir || (inDirOf(candidate, "__tests__") && path.Dir(path.Dir(candidate)) == dir) {
+			near = append(near, candidate)
+		} else {
+			far = append(far, candidate)
+		}
+	}
+	if len(near) > 0 {
+		return near
+	}
+	if len(far) <= sameStemLimit && !isGo(source) {
+		return far
+	}
+
+	return nil
+}
+
+// inDirOf zegt of file direct in een map met de naam dir ligt.
+func inDirOf(file, dir string) bool { return path.Base(path.Dir(file)) == dir }
+
+type coChangeHit struct {
+	test    string
+	commits int
+}
+
+// coChange zoekt de tests die in de geschiedenis van source (tot en met rev) in minstens
+// coChangeMin commits samen met source veranderden, en nu nog bestaan; de meeste commits eerst.
+// Een fout laat het resultaat leeg: de lijst hoort er niet door te falen.
+func (s *DossierService) coChange(ctx context.Context, root, rev, source string, exists func(string) bool) []coChangeHit {
+	// Eerst de commits die source raakten, dan alle bestanden van die commits: met een pad achter
+	// `log --name-only` toont git alleen dat pad.
+	hashes, err := s.workspace.git.Read(ctx, root, "log", "-n", fmt.Sprint(coChangeCommits), "--no-merges", "--format=%H", rev, "--", source)
+	if err != nil || len(bytes.TrimSpace(hashes)) == 0 {
+		return nil
+	}
+	out, err := s.workspace.git.RunInput(ctx, root, hashes, "log", "--no-walk=unsorted", "--stdin", "--name-only", "-z", "--format=%x01")
+	if err != nil {
+		return nil
+	}
+
+	counts := map[string]int{}
+	for _, commit := range bytes.Split(out, []byte{1}) {
+		var names []string
+		for _, name := range strings.Split(string(commit), "\x00") {
+			if name = strings.Trim(name, "\n"); name != "" {
+				names = append(names, name)
+			}
+		}
+		if len(names) > coChangeBulk {
+			continue
+		}
+		for _, name := range names {
+			if isTestFile(name) && name != source {
+				counts[name]++
+			}
+		}
+	}
+
+	var hits []coChangeHit
+	for test, n := range counts {
+		if n >= coChangeMin && exists(test) {
+			hits = append(hits, coChangeHit{test: test, commits: n})
+		}
+	}
+	sort.Slice(hits, func(i, j int) bool {
+		if hits[i].commits != hits[j].commits {
+			return hits[i].commits > hits[j].commits
+		}
+
+		return hits[i].test < hits[j].test
+	})
+	if len(hits) > coChangePerFile {
+		hits = hits[:coChangePerFile]
+	}
+
+	return hits
+}

@@ -1,0 +1,149 @@
+package services
+
+import (
+	"context"
+	"io"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+)
+
+// commitFiles schrijft de bestanden en commit ze samen in dir.
+func commitFiles(t *testing.T, dir string, files map[string]string) {
+	t.Helper()
+
+	for name, content := range files {
+		full := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		runIn(t, dir, "add", "--", name)
+	}
+	runIn(t, dir, "commit", "--quiet", "-m", "samen")
+}
+
+func reasonsOf(tests []RelatedTest, name string) []TestReason {
+	for _, test := range tests {
+		if test.Path == name {
+			return test.Reasons
+		}
+	}
+
+	return nil
+}
+
+func TestRelatedTestsFromNamesAndCoChange(t *testing.T) {
+	t.Parallel()
+
+	var mu sync.Mutex
+	var commands []string
+	run := func(_ context.Context, _, command string, out io.Writer) (int, error) {
+		mu.Lock()
+		commands = append(commands, command)
+		mu.Unlock()
+		_, _ = out.Write([]byte("ok\n"))
+
+		return 0, nil
+	}
+	q, dossiers := newDossierEnv(t, run, nil)
+	ctx := context.Background()
+
+	// De geschiedenis op main: parser.go en zijn integratietest veranderden drie keer samen, en
+	// één keer in een grote opruiming die niet telt.
+	commitFiles(t, q.root, map[string]string{"go.mod": "module x\n", "pkg/parser.go": "package pkg\n", "pkg/parser_test.go": "package pkg\n", "pkg/parser_extra_test.go": "package pkg\n"})
+	for _, n := range []string{"1", "2"} {
+		commitFiles(t, q.root, map[string]string{"pkg/parser.go": "package pkg\n// " + n + "\n", "pkg/parser_extra_test.go": "package pkg\n// " + n + "\n"})
+	}
+	bulk := map[string]string{"pkg/parser.go": "package pkg\n// bulk\n"}
+	for i := range coChangeBulk + 1 {
+		bulk["gen/g"+strings.Repeat("x", i)+"_test.go"] = "package gen\n"
+	}
+	commitFiles(t, q.root, bulk)
+	commitFiles(t, q.root, map[string]string{"web/app.ts": "a\n", "web/app.spec.ts": "a\n", "web/util.ts": "u\n", "tests/Util.spec.ts": "u\n", "docs/readme.md": "r\n"})
+
+	one := q.create("one")
+	commitFiles(t, one, map[string]string{"pkg/parser.go": "package pkg\n// nieuw\n", "web/app.ts": "b\n", "web/util.ts": "v\n", "docs/readme.md": "s\n", "web/new.spec.ts": "n\n"})
+
+	got, err := dossiers.RelatedTests(ctx, q.root, one)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cases := map[string][]TestReason{
+		"pkg/parser_test.go":       {{Kind: TestReasonName, Source: "pkg/parser.go"}},
+		"pkg/parser_extra_test.go": {{Kind: TestReasonCoChange, Source: "pkg/parser.go", Commits: 3}},
+		"web/app.spec.ts":          {{Kind: TestReasonName, Source: "web/app.ts"}},
+		"web/new.spec.ts":          {{Kind: TestReasonChanged}},
+	}
+	for name, want := range cases {
+		if reasons := reasonsOf(got.Tests, name); !reflect.DeepEqual(reasons, want) {
+			t.Errorf("%s: redenen = %+v, want %+v", name, reasons, want)
+		}
+	}
+	// tests/Util.spec.ts heet anders dan util.ts (hoofdletter): geen naamtreffer, en gen/ was bulk.
+	for _, test := range got.Tests {
+		if strings.HasPrefix(test.Path, "gen/") || test.Path == "tests/Util.spec.ts" {
+			t.Errorf("onverwachte test %s", test.Path)
+		}
+	}
+	// De naam telt zwaarder dan co-change, en zelf gewijzigd het zwaarst.
+	if got.Tests[0].Path != "web/new.spec.ts" {
+		t.Errorf("volgorde = %+v", got.Tests)
+	}
+	// Alleen de Go-tests draaien, per pakket, en de rest wordt gemeld.
+	if got.Command != "go test ./pkg" || got.Unrunnable != 2 {
+		t.Errorf("Command = %q, Unrunnable = %d", got.Command, got.Unrunnable)
+	}
+
+	result, err := dossiers.RunRelatedTests(ctx, q.root, one)
+	if err != nil || !result.Passed || result.Command != "go test ./pkg" || result.Unrunnable != 2 || !strings.Contains(result.Output, "ok") {
+		t.Errorf("RunRelatedTests = %+v, %v", result, err)
+	}
+	if len(commands) != 1 || commands[0] != "go test ./pkg" {
+		t.Errorf("commando's = %v", commands)
+	}
+}
+
+func TestRelatedTestsWithoutGoModulesRunNothing(t *testing.T) {
+	t.Parallel()
+
+	var runs atomic.Int32
+	q, dossiers := newDossierEnv(t, countingRunner(&runs), nil)
+	ctx := context.Background()
+	commitFiles(t, q.root, map[string]string{"a.go": "package a\n", "a_test.go": "package a\n"})
+	one := q.create("one")
+	commitFiles(t, one, map[string]string{"a.go": "package a\n// x\n"})
+
+	got, err := dossiers.RelatedTests(ctx, q.root, one)
+	if err != nil || len(got.Tests) != 1 || got.Command != "" || got.Unrunnable != 1 {
+		t.Fatalf("RelatedTests = %+v, %v", got, err)
+	}
+	assertCode(t, func() error { _, err := dossiers.RunRelatedTests(ctx, q.root, one); return err }(), CodeInvalidArgument)
+}
+
+func TestTestStemAndGoTestDir(t *testing.T) {
+	t.Parallel()
+
+	for test, want := range map[string]string{"a/lex_test.go": "lex", "x/lex.spec.ts": "lex", "x/lex.test.js": "lex", "t/LexTest.php": "Lex", "t/test_lex.py": "lex", "t/lex_test.py": "lex"} {
+		if got := testStem(test); got != want {
+			t.Errorf("testStem(%s) = %q, want %q", test, got, want)
+		}
+	}
+
+	paths := map[string]bool{"go.mod": true}
+	for test, want := range map[string]string{"a_test.go": ".", "pkg/a_test.go": "./pkg", "my pkg/a_test.go": "", "-x/a_test.go": "", "web/a.spec.ts": ""} {
+		if got := goTestDir(test, paths); got != want {
+			t.Errorf("goTestDir(%s) = %q, want %q", test, got, want)
+		}
+	}
+	if got := goTestDir("pkg/a_test.go", map[string]bool{}); got != "" {
+		t.Errorf("zonder go.mod: %q", got)
+	}
+}
