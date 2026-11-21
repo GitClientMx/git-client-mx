@@ -27,6 +27,8 @@ export {
     RuleSuggestion,
     Severity,
     Status,
+    Story,
+    StorySentence,
     SuggestedRule,
     Trouble
 } from "./models.js";

@@ -23,6 +23,7 @@ import {
   PromptPreview,
   Event as AssistantEventData,
   HistoryAnswer,
+  Story,
   Service as AssistantService,
   Status as AssistantStatus,
   RestorePoint,
@@ -411,6 +412,8 @@ export type {
   PromptPreview,
   HistoryAnswer,
   HistorySource,
+  Story,
+  StorySentence,
   Command as AssistantCommand,
   Confirmation as AssistantConfirmation,
   Event as AssistantEventData,
@@ -2337,6 +2340,21 @@ export class Backend {
   askHistory(root: string, question: string): Operation<HistoryAnswer> {
 
     return operation(() => AssistantService.AskHistory(root, question));
+  }
+
+  /**
+   * Bouwt de tekst die naar Claude zou gaan voor het verhaal van een bestand (`path`, op `rev`) of van een branch (`base..rev`),
+   * zonder iets te versturen (ROADMAP 78). Een bestand geeft `base` leeg; een branch geeft `path` leeg.
+   */
+  previewStory(root: string, path: string, rev: string, base: string): Promise<PromptPreview> {
+
+    return call(() => AssistantService.PreviewStory(root, path, rev, base));
+  }
+
+  /** Verstuurt de geziene preview van een verhaal, zonder de doorgestreepte commits; elke zin heeft commits als bron. */
+  sendStory(root: string, id: string, excluded: string[]): Operation<Story> {
+
+    return operation(() => AssistantService.SendStory(root, id, excluded));
   }
 
   /** Of de herkomst van een commit uit een agent-worktree ook de opdracht aan de agent bewaart. Standaard niet. */

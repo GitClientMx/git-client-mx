@@ -86,6 +86,17 @@ export function PreviewCommitMessage(root: string): $CancellablePromise<$models.
 }
 
 /**
+ * PreviewStory bouwt de tekst die naar Claude zou gaan voor het verhaal van een bestand (path, op rev, met --follow) of
+ * van een branch (base..rev), en bewaart hem onder een id (roadmap 78, via de preview van 72). SendStory verstuurt
+ * precies dit object.
+ */
+export function PreviewStory(root: string, path: string, rev: string, base: string): $CancellablePromise<$models.PromptPreview> {
+    return $Call.ByID(2035670348, root, path, rev, base).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * RemoveKey haalt de sleutel weg.
  */
 export function RemoveKey(): $CancellablePromise<$models.Status> {
@@ -161,6 +172,16 @@ export function SendCommitMessage(root: string, id: string, excluded: string[]):
 }
 
 /**
+ * SendStory verstuurt de Prompt van PreviewStory, zonder de stukken in excluded, en geeft het gecontroleerde verhaal:
+ * elke zin met commits uit de lijst die meeging, zonder zin zonder bron. Zonder zin is de fout CodeNoSources.
+ */
+export function SendStory(root: string, id: string, excluded: string[]): $CancellablePromise<$models.Story> {
+    return $Call.ByID(4150119300, root, id, excluded).then(($result: any) => {
+        return $$createType9($result);
+    });
+}
+
+/**
  * SetConfirmBeforeSending bewaart de keuze voor de repository.
  */
 export function SetConfirmBeforeSending(root: string, confirm: boolean): $CancellablePromise<void> {
@@ -209,7 +230,7 @@ export function SuggestCommitMessage(root: string): $CancellablePromise<$models.
  */
 export function SuggestResolution(root: string, path: string, text: string, ours: string, theirs: string): $CancellablePromise<$models.BlockResolution[]> {
     return $Call.ByID(3756167623, root, path, text, ours, theirs).then(($result: any) => {
-        return $$createType10($result);
+        return $$createType11($result);
     });
 }
 
@@ -221,7 +242,7 @@ export function SuggestResolution(root: string, path: string, text: string, ours
  */
 export function SuggestRules(root: string): $CancellablePromise<$models.RuleSuggestion> {
     return $Call.ByID(4078820840, root).then(($result: any) => {
-        return $$createType11($result);
+        return $$createType12($result);
     });
 }
 
@@ -246,6 +267,7 @@ const $$createType5 = $Create.Array($$createType4);
 const $$createType6 = services$0.QueueReview.createFrom;
 const $$createType7 = $models.Review.createFrom;
 const $$createType8 = $models.CommitMessage.createFrom;
-const $$createType9 = $models.BlockResolution.createFrom;
-const $$createType10 = $Create.Array($$createType9);
-const $$createType11 = $models.RuleSuggestion.createFrom;
+const $$createType9 = $models.Story.createFrom;
+const $$createType10 = $models.BlockResolution.createFrom;
+const $$createType11 = $Create.Array($$createType10);
+const $$createType12 = $models.RuleSuggestion.createFrom;

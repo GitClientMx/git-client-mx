@@ -1023,6 +1023,11 @@ export function createFakeBackend(): FakeBackend {
     setProvenanceRequestIncluded: vi.fn<Backend['setProvenanceRequestIncluded']>().mockResolvedValue(undefined),
     agentShare: vi.fn<Backend['agentShare']>().mockResolvedValue({ dir: '', rows: [], lines: 0, agentLines: 0, written: 0, commits: 0, truncated: false }),
     askHistory: vi.fn<Backend['askHistory']>(() => operation({ answer: '', sources: [] })),
+    previewStory: vi.fn<Backend['previewStory']>().mockResolvedValue({
+      prompt: { id: 'p2', function: 'story', label: 'story', model: 'claude-opus-5-5', system: 'Tell a story.', parts: [] },
+      confirm: false,
+    }),
+    sendStory: vi.fn<Backend['sendStory']>(() => operation({ sentences: [] })),
     diagnostics: vi.fn<Backend['diagnostics']>().mockResolvedValue('Git Client MX diagnostics'),
     issueLinks: vi.fn<Backend['issueLinks']>().mockResolvedValue({ forgeUrl: '', trackers: [] }),
     remotes: vi.fn<Backend['remotes']>().mockResolvedValue([]),
