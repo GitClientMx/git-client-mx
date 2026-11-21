@@ -54,6 +54,9 @@ type ServiceOptions struct {
 	// IsOpen zegt of een repository geopend is: de assistent werkt alleen daar.
 	IsOpen func(root string) bool
 	Emit   func(Event)
+	// Intents geeft wat elke kant van de conflicten in een bestand wilde (ConflictService.Intents); het
+	// voorstel voor een conflict krijgt dat mee. Nil zonder: dan geen intenties.
+	Intents func(ctx context.Context, root, path string) (services.ConflictIntents, error)
 	// Client gaat naar de Manager en TestKey; voor de tests.
 	Client []option.RequestOption
 }
@@ -205,7 +208,7 @@ func (s *Service) SuggestResolution(ctx context.Context, root, path, text, ours,
 		return nil, &services.Error{Code: CodeNoKey}
 	}
 
-	blocks, err := SuggestResolution(ctx, path, text, ours, theirs, s.currentModel(), key, s.options.Client...)
+	blocks, err := SuggestResolution(ctx, path, text, ours, theirs, s.resolveIntents(ctx, root, path), s.currentModel(), key, s.options.Client...)
 	switch {
 	case err == nil:
 		return blocks, nil
@@ -218,6 +221,43 @@ func (s *Service) SuggestResolution(ctx context.Context, root, path, text, ours,
 
 		return nil, &services.Error{Code: CodeProblem, Detail: problem.Kind + ": " + problem.Detail}
 	}
+}
+
+// resolveIntents zoekt op wat de kanten van de conflicten in path wilden. Lukt dat niet, dan gaat het voorstel
+// zonder intenties: een conflict oplossen hoort daar niet door te mislukken.
+func (s *Service) resolveIntents(ctx context.Context, root, path string) ResolveIntents {
+	if s.options.Intents == nil {
+		return ResolveIntents{}
+	}
+	found, err := s.options.Intents(ctx, root, path)
+	if err != nil {
+		return ResolveIntents{}
+	}
+
+	return ResolveIntents{Ours: intentLines(found.Ours), Theirs: intentLines(found.Theirs)}
+}
+
+// intentLines maakt van de intenties van één kant regels voor de prompt, met de bron erbij zodat Claude
+// weet hoe zwaar het weegt: een vraag van de gebruiker, een opdracht, of alleen een commitbericht.
+func intentLines(side services.SideIntents) []string {
+	lines := make([]string, 0, len(side.Entries))
+	for _, entry := range side.Entries {
+		var line string
+		switch entry.Source {
+		case services.IntentFromNote:
+			line = "Request of the user: " + entry.Text
+			if entry.Approach != "" {
+				line += "\nApproach taken: " + entry.Approach
+			}
+		case services.IntentFromTask:
+			line = "Task given to the agent: " + entry.Text
+		default:
+			line = "Commit message: " + entry.Text
+		}
+		lines = append(lines, line)
+	}
+
+	return lines
 }
 
 // maxHistoryQuestion is hoe lang een vraag aan de geschiedenis mag zijn, in tekens.
