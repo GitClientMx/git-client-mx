@@ -24,6 +24,7 @@ import { AskClaude } from '../assistant/ask-claude';
 import { stashChanges } from '../stash/stash-dialog';
 import { PluralPipe } from '../../shared/ui/plural-pipe';
 import { ErrorBanner } from '../../shared/ui/error-banner';
+import { HotspotHint } from '../history/hotspot-hint';
 import { plural } from '../../shared/format';
 import { askIgnore } from './ignore-dialog';
 import { PatchActions, stagedPatch } from '../patches/patch-actions';
@@ -47,6 +48,7 @@ const VIEW_KEY = 'changes-view';
   selector: 'app-changes-page',
   imports: [
     ErrorBanner,
+    HotspotHint,
     PluralPipe,
     FileList,
     CommitPanel,
@@ -114,6 +116,10 @@ export class ChangesPage {
           { id: 'stage', label: 'Stage hunk', icon: 'plus' },
           { id: 'discard', label: 'Discard hunk', icon: 'undo' },
         ];
+  });
+  /** De bestanden van de wijziging, voor het label bij hotspots; alleen een andere lijst telt als verandering. */
+  protected readonly changePaths = computed(() => [...new Set([...this.store.staged(), ...this.store.unstaged()].map((file) => file.path))], {
+    equal: (a, b) => a.join('\0') === b.join('\0'),
   });
   protected readonly lineCount = computed(() => this.store.lines().size);
   protected readonly stagedArea = computed(() => this.store.selection()?.area === 'staged');

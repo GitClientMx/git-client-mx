@@ -238,7 +238,7 @@ describe('HistoryPage', () => {
     list?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     await vi.waitFor(() => expect(backend.commitDetails).toHaveBeenLastCalledWith(REPOSITORY.root, 'aaaaaaa1'));
     // In de app zit er altijd een render tussen twee toetsaanslagen; die moet de nieuwe selectie doorgeven.
-    await vi.waitFor(() => expect(root.querySelector('[aria-selected="true"]')?.getAttribute('data-hash')).toBe('aaaaaaa1'));
+    await vi.waitFor(() => expect(root.querySelector('[role="option"][aria-selected="true"]')?.getAttribute('data-hash')).toBe('aaaaaaa1'));
 
     list?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     await vi.waitFor(() => expect(backend.commitDetails).toHaveBeenLastCalledWith(REPOSITORY.root, 'bbbbbbb2'));
