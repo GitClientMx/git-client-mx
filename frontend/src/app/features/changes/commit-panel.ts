@@ -17,6 +17,7 @@ import { confirmAbsorb } from './absorb-dialog';
 import { chooseFixupTarget } from './fixup-dialog';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { showReview } from './review-dialog';
+import { SecretWarning } from './secret-warning';
 
 /**
  * Het commitbericht en de commitknop, onder de bestandenlijst. Ctrl+Enter commit.
@@ -27,7 +28,7 @@ import { showReview } from './review-dialog';
  */
 @Component({
   selector: 'app-commit-panel',
-  imports: [AskClaude, IdentityFix, Icon],
+  imports: [AskClaude, IdentityFix, Icon, SecretWarning],
   templateUrl: './commit-panel.html',
   styleUrl: './commit-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
