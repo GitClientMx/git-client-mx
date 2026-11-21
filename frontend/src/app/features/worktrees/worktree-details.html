@@ -108,6 +108,15 @@
         On top of <strong class="selectable">{{ w.parentName }}</strong>
         @if (w.parentPending) {
           · merge that one first: this branch contains its commits
+          <button
+            type="button"
+            class="header__link"
+            [disabled]="store.busy()"
+            title="If it landed through a squash or rebase merge on the forge, replay this branch's own commits on the base"
+            (click)="actions.chainRebase(w)"
+          >
+            Rebase onto {{ base() }}…
+          </button>
         } @else {
           · already merged
         }

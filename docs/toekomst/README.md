@@ -34,7 +34,7 @@ Waarde is mijn inschatting voor iemand die dagelijks met Claude Code-agents werk
 | 41 | Terugspoelen per prompt | [Agents](agents.md) | M | Hoog | Klaar |
 | 42 | Meldingen als een agent op je wacht | [Agents](agents.md) | S | Hoog | Klaar |
 | 43 | Taakrij: opdrachten klaarzetten voor agents | [Agents](agents.md) | M | Hoog | Klaar (eerste stap): de rij; geen vanzelf starten en geen afhankelijkheden |
-| 44 | Agent-ketens (gestapelde branches) | [Agents](agents.md) | L | Midden | Klaar (eerste stap): de keten en de bewaking; geen rebase van een keten |
+| 44 | Agent-ketens (gestapelde branches) | [Agents](agents.md) | L | Midden | Klaar: de keten en de bewaking, en Rebase onto voor een keten waarvan de ouder via een squash- of rebase-merge geland is (knop in de cockpit; zonder Undo-regel, de oude top staat in Lost & found) |
 | 45 | Fixup en absorb | [Dagelijks](dagelijks.md) | M | Hoog | Klaar: fixup en absorb per hunk; wat niet eenduidig is blijft staan |
 | 46 | Voorspellen of een merge botst, voor je mergt | [Dagelijks](dagelijks.md) | S | Hoog | Klaar |
 | 47 | Branches opruimen | [Dagelijks](dagelijks.md) | S | Midden | Klaar |
@@ -67,11 +67,7 @@ gevonden). Hieronder staat wat ik nog zou bouwen, op volgorde, en wat ik laat li
 | 55 | Pull request volgen tegen een echte forge | Per forge een eigen model |
 | 61 | Ask about this repository met een echte Anthropic-sleutel | Alleen met een nagebootste API getest |
 
-**Daarna bouwen, in deze volgorde.** (Absorb, 45, issues, 56, remotes, 48, fuzz-tests, 60, en opmerkingen van reviewers, 55, zijn klaar op 21 nov. 2026.)
-
-| Volgorde | # | Wat nog moet | Inspanning | Waarom |
-|---|---|---|---|---|
-| 1 | 44 | **Rebase onto** voor een keten waarvan de ouder via de forge gesquasht is | M | Bij gewone merges werkt de keten al; alleen na een squash- of rebase-merge blijft de agent erboven geblokkeerd |
+**Daarna bouwen.** Niets meer in volgorde: Absorb, 45, issues, 56, remotes, 48, fuzz-tests, 60, opmerkingen van reviewers, 55, en Rebase onto, 44, zijn klaar op 21 nov. 2026.
 
 **Kan wachten.** Klein of weinig waard voor wie dagelijks met agents werkt: 49 `apply` (waarde
 Laag), 52 `log -S` over alle repositories, 53 syntax-kleuring en Open in my editor, 48 config met

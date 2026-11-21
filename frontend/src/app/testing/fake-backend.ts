@@ -887,6 +887,10 @@ export function createFakeBackend(): FakeBackend {
     fixup: vi.fn<Backend['fixup']>().mockResolvedValue(undefined),
     absorbPlan: vi.fn<Backend['absorbPlan']>().mockResolvedValue({ head: 'h'.repeat(40), hunks: [] }),
     absorb: vi.fn<Backend['absorb']>().mockResolvedValue(undefined),
+    chainRebasePlan: vi.fn<Backend['chainRebasePlan']>().mockResolvedValue({
+      branch: 'agent/b', parent: 'agent/a', base: 'main', head: 'h'.repeat(40), commits: [], blockers: [],
+    }),
+    chainRebase: vi.fn<Backend['chainRebase']>().mockResolvedValue(undefined),
     predictMerge: vi.fn<Backend['predictMerge']>().mockResolvedValue({ kind: MergeOutlookKind.MergeClean, files: [] }),
     mergeWithMessage: vi.fn<Backend['mergeWithMessage']>().mockResolvedValue(undefined),
     rebase: vi.fn<Backend['rebase']>().mockResolvedValue(undefined),

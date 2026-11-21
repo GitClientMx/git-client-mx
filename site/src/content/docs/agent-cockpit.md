@@ -69,8 +69,25 @@ bring A in without anyone looking at it. Merge A first. After that the note chan
 follow. If A's branch is gone by then, nothing holds B back.
 
 - Creating a pull or merge request for B is still possible, so a reviewer can see the stack.
-- The app does not rebase B on your main branch when A lands. Do that yourself if you want a clean history.
 - The chain is kept in the app's settings, per repository, and is not in git.
+
+### When A landed as a squash or rebase merge
+
+A normal merge of A puts A's tip in your main branch, so B is let through by itself. A squash or rebase merge on the
+forge does not: the commits on main are new ones, A's tip is not in main's history, and B stays blocked behind
+"merge that one first". For that case B's details show **Rebase onto <main branch>…** next to the note.
+
+The button asks for a plan first and shows a dialog with the commits of B itself (not A's) that will be replayed on
+your main branch, oldest first. **Rebase** replays them in B's worktree and removes the link with A, so B no longer
+depends on A and Merge and the merge queue are open again. The conditions are checked in the plan: B's worktree has no
+uncommitted changes, no agent is running in it, there is no merge commit in the range and A is not merged already. If
+something stops it, the dialog says what, and Rebase stays off. If any of the commits is already on a remote, the
+rebase rewrites it: tick the box that says so, and force push the branch afterwards.
+
+- If git stops on a conflict, the rebase keeps running in B's worktree and the link with A stays until it is done.
+  Open that worktree as a tab and resolve it there, like any rebase.
+- If B's branch moved since the dialog opened, the app refuses and you open the dialog again.
+- There is no Undo line for this. B's old tip is still in the reflog, and **Lost & found** shows it.
 
 ## Queue tasks for later
 

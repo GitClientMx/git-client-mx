@@ -17,6 +17,7 @@ import { askTask } from './task-dialog';
 import { AgentState, Backend, BoundaryFile, QueuedTask, QueueItem, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
 import { toAppError } from '../../core/wails/app-error';
 import { describeError } from '../../core/wails/error-messages';
+import { confirmChainRebase } from './chain-rebase-dialog';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { mergedBoundaryFiles } from './boundaries';
@@ -242,6 +243,55 @@ export class WorktreeActions {
         ? `Copied the failed CI job of ${worktree.branch}: paste it into the Claude Code session of ${worktree.name}.`
         : `Could not copy the failed CI job of ${worktree.branch} to the clipboard.`,
     );
+  }
+
+  /**
+   * Rebase onto: speelt de eigen commits van een agent die op een andere voortbouwt opnieuw af op de basis, voor als de
+   * ouder via een squash- of rebase-merge is geland. Vraagt eerst het plan en toont dat; bij een conflict loopt de rebase
+   * nog in de worktree van de agent.
+   */
+  async chainRebase(worktree: WorktreeInfo): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined) {
+      return;
+    }
+
+    let plan;
+
+    try {
+      plan = await this.backend.chainRebasePlan(root, worktree.path);
+    } catch (error) {
+      this.store.announce(describeError(toAppError(error)));
+
+      return;
+    }
+
+    const choice = await confirmChainRebase(this.dialog, plan);
+
+    if (choice === null) {
+      return;
+    }
+
+    try {
+      await this.backend.chainRebase(root, worktree.path, plan.head, choice.allowPushed);
+    } catch (error) {
+      const appError = toAppError(error);
+
+      this.store.announce(
+        appError.code === 'conflict'
+          ? `Rebasing ${plan.branch} onto ${plan.base} stopped on a conflict. The rebase is still running in the worktree of ${worktree.name}: `
+            + 'open that worktree as a tab and resolve it there.'
+          : describeError(appError),
+      );
+      await this.store.load(true);
+
+      return;
+    }
+
+    this.store.announce(`Rebased ${plan.branch} onto ${plan.base}; it no longer depends on ${plan.parent}.`);
+    await this.store.load(true);
   }
 
   /** Zet een opdracht onderaan de taakrij; er start niets. */
