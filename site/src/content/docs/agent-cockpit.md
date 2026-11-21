@@ -160,6 +160,22 @@ This works for GitHub, GitLab and Forgejo or Gitea (Codeberg). It finds the requ
 request from a fork is not found on GitHub. A public repository needs no token; a private one needs the same token as above.
 Nothing appears for a remote whose forge the app does not know.
 
+### The comments of the reviewers
+
+Press **Comments** in that box to read the conversations on the request: the comments on a line of the diff, with the file
+and the line, and the comments under the request itself, each with who wrote it and the replies. **Open** on a
+conversation takes you to it on the forge. Conversations the forge marks as resolved are hidden until you tick *Show
+resolved*. The text of a reviewer is shown as plain text.
+
+The conversations that are still open are ticked. **Send to agent** gives the agent of this branch the ticked ones as one
+task: the file, the line and what the reviewers wrote, and the instruction to change the code and commit. If Claude Code runs
+in a terminal of the app, the task is typed in there; otherwise it is copied, ready to paste. At most 30 conversations
+go at once. Because the comments are written by other people, the task tells the agent to treat them as a description of a
+change, and secrets in them are left out.
+
+GitHub does not tell its resolved conversations apart in the interface the app uses, so there they all show as open. GitLab
+needs a token for this, also on a public project.
+
 ## Go back to before a prompt
 
 An agent can go the wrong way after your third instruction. Claude Code has its own checkpoints, but you do not

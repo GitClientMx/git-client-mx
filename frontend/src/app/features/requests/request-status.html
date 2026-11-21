@@ -13,6 +13,15 @@
               <app-icon name="merge" [size]="14" />
               Open on forge
             </button>
+            <button
+              type="button"
+              class="button button--small"
+              [attr.aria-expanded]="showComments()"
+              title="The comments of the reviewers, with Send to agent"
+              (click)="showComments.set(!showComments())"
+            >
+              Comments
+            </button>
             <button type="button" class="button button--small" [disabled]="loading()" title="Read the status again" (click)="refresh()">Refresh</button>
           </span>
         </div>
@@ -23,6 +32,9 @@
               <li class="request__reviewer request__reviewer--{{ reviewer.verdict }}">{{ verdict(reviewer.name, reviewer.verdict) }}</li>
             }
           </ul>
+        }
+        @if (showComments()) {
+          <app-request-comments [branch]="branch()" [path]="path()" />
         }
       } @else {
         <p class="request__line">

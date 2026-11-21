@@ -63,6 +63,7 @@ import {
   ConflictResolution,
   ConflictService,
   CIFeedbackService,
+  ReviewFeedbackService,
   CredentialService,
   DiffArea,
   DossierService,
@@ -168,6 +169,7 @@ import {
   PullRequestResult,
   PullRequestSupport,
   RequestInfo,
+  ReviewThreads,
   TagDetails,
   TagRequest,
   Terminal,
@@ -323,6 +325,8 @@ export type {
   PullRequestResult,
   PullRequestSupport,
   RequestInfo,
+  ReviewThread,
+  ReviewThreads,
   TagRequest,
   Terminal,
   TerminalPrompt,
@@ -1650,6 +1654,18 @@ export class Backend {
   sendQueueFeedback(root: string, path: string): Promise<FeedbackDelivery> {
 
     return call(() => MergeQueueService.SendFeedback(root, path));
+  }
+
+  /** De gesprekken van de pull of merge request bij een branch: op een regel van de diff en onder de request. */
+  reviewThreads(root: string, branch: string): Promise<ReviewThreads> {
+
+    return call(() => ReviewFeedbackService.Threads(root, branch));
+  }
+
+  /** Geeft de agent in de worktree op `path` de gekozen gesprekken (hun kenmerken) als opdracht. */
+  sendReviewComments(root: string, path: string, ids: string[]): Promise<FeedbackDelivery> {
+
+    return call(() => ReviewFeedbackService.Send(root, path, ids));
   }
 
   /**

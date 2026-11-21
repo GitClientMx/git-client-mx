@@ -45,7 +45,7 @@ Waarde is mijn inschatting voor iemand die dagelijks met Claude Code-agents werk
 | 52 | Zoeken over alle repositories | [Dagelijks](dagelijks.md) | M | Midden | Eerste stap: zoeken in bestanden (`git grep`); `log -S` over alle repositories nog niet |
 | 53 | Bladeren door de boom van een commit | [Dagelijks](dagelijks.md) | S | Midden | Eerste stap: de boom en de inhoud, met History en Blame; geen syntax-kleuring, geen Open in my editor |
 | 54 | CI-fout van de forge naar de agent | [Forge en teams](forge-en-teams.md) | M | Hoog | Klaar; nog niet getest tegen een echte forge |
-| 55 | Een bestaande pull request volgen en reviewen | [Forge en teams](forge-en-teams.md) | L | Midden | Eerste stap: de status lezen, voor GitHub, GitLab en Forgejo; opmerkingen in de diff en naar de agent nog niet |
+| 55 | Een bestaande pull request volgen en reviewen | [Forge en teams](forge-en-teams.md) | L | Midden | Klaar: de status lezen en de opmerkingen van reviewers (Comments in de cockpit, met Send to agent), voor GitHub, GitLab en Forgejo (Codeberg); niet inline in de diff zelf, en nog niet tegen een echte forge met een privé-repository of GitLab |
 | 56 | Issues koppelen | [Forge en teams](forge-en-teams.md) | M | Midden | Klaar: `#123` en `PROJ-45` klikbaar, titel en stand in de tooltip van `#123` en New agent from issue, voor GitHub, GitLab en Forgejo (Codeberg); trackers als Jira hebben geen API, dus geen titel |
 | 57 | Commandolog: wat deed de app echt? | [Fundament](fundament.md) | S | Hoog | Klaar |
 | 58 | Een Nederlandse interface | [Fundament](fundament.md) | M | Midden | **Niet gedaan**: bewust besloten (21 nov. 2026) |
@@ -67,12 +67,11 @@ gevonden). Hieronder staat wat ik nog zou bouwen, op volgorde, en wat ik laat li
 | 55 | Pull request volgen tegen een echte forge | Per forge een eigen model |
 | 61 | Ask about this repository met een echte Anthropic-sleutel | Alleen met een nagebootste API getest |
 
-**Daarna bouwen, in deze volgorde.** (Absorb, 45, issues, 56, remotes, 48, en fuzz-tests, 60, zijn klaar op 21 nov. 2026.)
+**Daarna bouwen, in deze volgorde.** (Absorb, 45, issues, 56, remotes, 48, fuzz-tests, 60, en opmerkingen van reviewers, 55, zijn klaar op 21 nov. 2026.)
 
 | Volgorde | # | Wat nog moet | Inspanning | Waarom |
 |---|---|---|---|---|
-| 1 | 55 | **Opmerkingen in de diff** en naar de agent | L | Pas na het nakijken tegen een echte forge |
-| 2 | 44 | **Rebase onto** voor een keten waarvan de ouder via de forge gesquasht is | M | Bij gewone merges werkt de keten al; alleen na een squash- of rebase-merge blijft de agent erboven geblokkeerd |
+| 1 | 44 | **Rebase onto** voor een keten waarvan de ouder via de forge gesquasht is | M | Bij gewone merges werkt de keten al; alleen na een squash- of rebase-merge blijft de agent erboven geblokkeerd |
 
 **Kan wachten.** Klein of weinig waard voor wie dagelijks met agents werkt: 49 `apply` (waarde
 Laag), 52 `log -S` over alle repositories, 53 syntax-kleuring en Open in my editor, 48 config met

@@ -963,6 +963,8 @@ export function createFakeBackend(): FakeBackend {
       supported: false, found: false, name: 'pull request', number: 0, url: '', title: '', state: '', draft: false, author: '',
       head: '', base: '', reviewers: [], comments: 0, mergeable: '', ci: '',
     }),
+    reviewThreads: vi.fn<Backend['reviewThreads']>().mockResolvedValue({ supported: false, found: false, number: 0, url: '', name: 'pull request', threads: [] }),
+    sendReviewComments: vi.fn<Backend['sendReviewComments']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
     pullRequestSupport: vi.fn<Backend['pullRequestSupport']>().mockResolvedValue({ supported: false, name: 'pull request', host: '', hasToken: false }),
     createPullRequest: vi.fn<Backend['createPullRequest']>().mockResolvedValue({ url: 'https://forge.example/pulls/1', number: 1, name: 'pull request', existing: false, warnings: [] }),
     lfsPull: vi.fn<Backend['lfsPull']>().mockResolvedValue(undefined),

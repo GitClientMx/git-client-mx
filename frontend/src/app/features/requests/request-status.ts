@@ -6,6 +6,7 @@ import { Backend, RequestInfo } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
+import { RequestComments } from './request-comments';
 
 /** Wat een oordeel van een reviewer in woorden is. */
 const VERDICTS: Readonly<Record<string, string>> = {
@@ -36,7 +37,7 @@ const MERGEABLE: Readonly<Record<string, string>> = {
  */
 @Component({
   selector: 'app-request-status',
-  imports: [Icon],
+  imports: [Icon, RequestComments],
   templateUrl: './request-status.html',
   styleUrl: './request-status.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -48,6 +49,9 @@ export class RequestStatus {
 
   /** De branch waarvan de request gezocht wordt. */
   readonly branch = input.required<string>();
+  /** De worktree van de agent van deze branch; met hem kunnen opmerkingen naar de agent. */
+  readonly path = input('');
+  protected readonly showComments = signal(false);
 
   protected readonly info = signal<RequestInfo | null>(null);
   protected readonly loading = signal(false);

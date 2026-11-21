@@ -98,4 +98,20 @@ describe('RequestStatus', () => {
     await vi.waitFor(() => expect(root.querySelector('.request__line--error')).not.toBeNull());
     expect(root.querySelector('.request__line--error')?.textContent).toContain('Could not read the request');
   });
+
+  it('toont de gesprekken van de reviewers pas als de gebruiker om Comments vraagt', async () => {
+    backend.pullRequestStatus.mockResolvedValue(FOUND);
+    backend.reviewThreads.mockResolvedValue({ supported: true, found: true, number: 7, url: FOUND.url, name: 'pull request', threads: [] });
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('.request__title')).not.toBeNull());
+
+    expect(root.querySelector('app-request-comments')).toBeNull();
+    expect(backend.reviewThreads).not.toHaveBeenCalled();
+
+    [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Comments')?.click();
+
+    await vi.waitFor(() => expect(backend.reviewThreads).toHaveBeenCalledWith(REPOSITORY.root, 'agent/retry'));
+    await vi.waitFor(() => expect(root.querySelector('app-request-comments')).not.toBeNull());
+  });
 });

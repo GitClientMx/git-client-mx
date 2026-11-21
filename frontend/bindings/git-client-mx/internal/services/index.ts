@@ -29,6 +29,7 @@ import * as PatchService from "./patchservice.js";
 import * as ReleaseService from "./releaseservice.js";
 import * as RemoteService from "./remoteservice.js";
 import * as RepositoryService from "./repositoryservice.js";
+import * as ReviewFeedbackService from "./reviewfeedbackservice.js";
 import * as SSHKeyService from "./sshkeyservice.js";
 import * as SearchService from "./searchservice.js";
 import * as SigningService from "./signingservice.js";
@@ -71,6 +72,7 @@ export {
     ReleaseService,
     RemoteService,
     RepositoryService,
+    ReviewFeedbackService,
     SSHKeyService,
     SearchService,
     SigningService,
@@ -240,6 +242,9 @@ export {
     ReservedNameCheck,
     ReservedProblem,
     ResetMode,
+    ReviewComment,
+    ReviewThread,
+    ReviewThreads,
     SSHKeys,
     SearchProgress,
     Signature,
