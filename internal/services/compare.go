@@ -304,6 +304,7 @@ func (s *HistoryService) rangePage(ctx context.Context, root, from, to string, o
 	for _, c := range commits[:min(len(commits), limit)] {
 		page.Entries = append(page.Entries, toLogEntry(c))
 	}
+	s.workspace.tagOrigins(ctx, root, &page)
 
 	return page, nil
 }

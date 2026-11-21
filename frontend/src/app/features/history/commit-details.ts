@@ -10,6 +10,7 @@ import { fileBadge } from '../../shared/file-badge';
 import { Icon } from '../../shared/ui/icon';
 import { LinkedText } from '../../shared/ui/linked-text';
 import { splitPath } from '../../shared/paths';
+import { originLabel } from './origin-mark';
 import { RefChips } from './ref-chips';
 import { SignatureDetails } from './signature-details';
 
@@ -51,6 +52,7 @@ export class CommitDetailsView {
 
   protected readonly clipboard = inject(Clipboard);
   protected readonly tabs = TABS;
+  protected readonly originLabel = originLabel;
   /** Het open tabblad: de bestanden, tot de gebruiker de gegevens kiest; dat blijft zo bij een andere commit. */
   protected readonly tab = signal<DetailsTab>('files');
   protected readonly navigation = inject(FileNavigation);

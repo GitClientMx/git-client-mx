@@ -114,6 +114,8 @@ type TerminalService struct {
 	promptObservers []func(terminal Terminal, state PromptState)
 	// submitObservers: zie onSubmit.
 	submitObservers []func(terminal Terminal, prompt string)
+	// sessionObservers: zie onSession.
+	sessionObservers []func(terminal Terminal, model string)
 }
 
 type terminal struct {
@@ -143,6 +145,7 @@ type terminal struct {
 func EnableAgentHooks(terminals *TerminalService, dir string) (stop func()) {
 	hooks := NewAgentHooks(dir, terminals.setPrompt)
 	hooks.onSubmit = terminals.promptSubmitted
+	hooks.onSession = terminals.sessionStarted
 
 	terminals.mu.Lock()
 	terminals.hooks = hooks
@@ -176,6 +179,34 @@ func (s *TerminalService) promptSubmitted(id, prompt string) {
 	}
 	for _, fn := range observers {
 		fn(info, prompt)
+	}
+}
+
+// onSession laat fn aanroepen als Claude Code in een terminal een sessie begon, met die terminal en het
+// model (leeg als het niet gemeld werd).
+func (s *TerminalService) onSession(fn func(terminal Terminal, model string)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.sessionObservers = append(s.sessionObservers, fn)
+}
+
+// sessionStarted geeft het model van een nieuwe sessie aan wie meekijkt (zie onSession).
+func (s *TerminalService) sessionStarted(id, model string) {
+	s.mu.Lock()
+	t := s.find(id)
+	var info Terminal
+	if t != nil {
+		info = t.info
+	}
+	observers := slices.Clone(s.sessionObservers)
+	s.mu.Unlock()
+
+	if t == nil || !info.Running {
+		return
+	}
+	for _, fn := range observers {
+		fn(info, model)
 	}
 }
 

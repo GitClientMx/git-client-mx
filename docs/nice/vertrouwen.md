@@ -25,6 +25,20 @@ Het aandeel per map komt daarna.
 **Risico.** Privacy: een opdracht kan gevoelig zijn. Standaard bewaart de app alleen agent, model en
 tijd; de opdracht erbij is een keuze, en wordt door `redact` gehaald.
 
+**Status (21 nov. 2026).** Eerste stap en het aandeel per map gebouwd. Gekozen voor een **note** en niet voor een
+trailer: een trailer verandert bericht en hash, reist overal mee en is niet achteraf toe te voegen; een note laat het bericht met
+rust en blijft lokaal. De herkomst staat in een eigen ref, `refs/notes/agents-origin` (`git.ProvenanceNotes`), naast de
+intent-notes: zo botst ze niet met het lezen van de vraag (`IntentNotes` toont de hele note) en gaat ze nooit mee bij Release...
+(dat gedrag is niet gewijzigd). Een note bevat `Agent`, `Model` (alleen als de hook SessionStart het meldde, dus alleen bij een
+Claude Code die de app startte) en `Time` (de commit-tijd); de opdracht (`Request`) alleen als de gebruiker dat aanzet (per
+repository, in het venster Agents in Historie), en dan door `internal/redact`. Afleiden: bij elke `WorktreeService.List` krijgt
+elke commit in een agent-worktree die nog niet in HEAD van de hoofdwerkmap zit een note (`services/provenance.go`), dus ook commits die
+Claude Code zelf maakte. Zichtbaar als icoon in Historie, en in de tab Details. Het aandeel per map (`ProvenanceService.Share`) telt
+de regels van agent-commits die blame nog toont, tegenover wat agents ooit toevoegden (numstat). Nog niet: de herkomst per regel in Blame zelf, een
+mens-aanpassing per regel tonen, andere agents dan Claude Code, en commits die samengevoegd werden voordat de cockpit ze zag (die missen een
+herkomst). Een commit van een mens in een agent-worktree telt als agent; de opdracht is de laatste die de app zag, niet per se die van
+deze commit.
+
 ## 72. Preview van wat naar Claude gaat
 
 **Probleem.** Een AI-functie stuurt een diff, een log of een bestand naar een externe dienst.

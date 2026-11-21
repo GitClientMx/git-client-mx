@@ -47,6 +47,7 @@ import {
   BisectVerdict,
   Blame,
   BlameOptions,
+  AgentShare,
   BoundaryService,
   LessonList,
   LessonService,
@@ -133,6 +134,7 @@ import {
   MergeQueueList,
   Patch,
   PatchService,
+  ProvenanceService,
   PatchSource,
   NoticeService,
   NewAgents,
@@ -212,7 +214,10 @@ import { Browser, CancellablePromise, Events, Window } from '@wailsio/runtime';
 import { toAppError } from './app-error';
 
 export type {
+  AgentShare,
   AgentStatus,
+  Origin,
+  ShareRow,
   AskpassRequest,
   AttentionSetting,
   AutostartStatus,
@@ -2292,6 +2297,24 @@ export class Backend {
   askHistory(root: string, question: string): Operation<HistoryAnswer> {
 
     return operation(() => AssistantService.AskHistory(root, question));
+  }
+
+  /** Of de herkomst van een commit uit een agent-worktree ook de opdracht aan de agent bewaart. Standaard niet. */
+  provenanceRequestIncluded(root: string): Promise<boolean> {
+
+    return call(() => ProvenanceService.RequestIncluded(root));
+  }
+
+  /** Bewaart of de herkomst ook de opdracht bevat (zonder geheimen); alleen voor nieuwe herkomsten. */
+  setProvenanceRequestIncluded(root: string, include: boolean): Promise<void> {
+
+    return call(() => ProvenanceService.SetRequestIncluded(root, include));
+  }
+
+  /** Het aandeel van agents per bestand en map direct onder `dir` (leeg is de hele repository), met wat er nog van staat. */
+  agentShare(root: string, dir: string): Promise<AgentShare> {
+
+    return call(() => ProvenanceService.Share(root, dir));
   }
 
   /** De herstelpunten van de assistent in een repository, het nieuwste eerst. */

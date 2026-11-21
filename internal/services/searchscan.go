@@ -126,6 +126,7 @@ func (s *HistoryService) scanPage(ctx context.Context, root string, query Histor
 		page.Entries = append(page.Entries, toLogEntry(c))
 	}
 	session.pending = session.pending[count:]
+	s.workspace.tagOrigins(ctx, root, &page)
 
 	s.searchMu.Lock()
 	session.delivered = offset + count

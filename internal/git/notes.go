@@ -12,6 +12,11 @@ import (
 // git pusht notes alleen als je erom vraagt: ze blijven lokaal.
 const IntentNotes = "refs/notes/agents"
 
+// ProvenanceNotes is de notes-ref waarin de app bij een commit uit een agent-worktree de herkomst bewaart
+// (ROADMAP 71): agent, model en tijd. Een eigen ref naast IntentNotes: die bevat de vraag van de agent en
+// gaat bij Release... mee als de gebruiker dat kiest; de herkomst blijft lokaal en gaat nooit mee.
+const ProvenanceNotes = "refs/notes/agents-origin"
+
 // maxNotesPerCall: zoveel commits vraagt Notes per keer aan git, zodat de commandoregel op
 // Windows (32.767 tekens) niet te lang wordt.
 const maxNotesPerCall = 200

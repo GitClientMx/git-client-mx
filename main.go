@@ -190,6 +190,8 @@ func main() {
 		// Elke opdracht aan een agent begint met een snapshot van zijn worktree: de tijdlijn om naar terug te spoelen.
 		services.RecordPrompts(terminals, workspace)
 	}
+	// De herkomst van commits uit een agent-worktree (git note): model en opdracht komen uit de terminals.
+	services.EnableOrigins(terminals, workspace, store)
 	worktrees := services.NewWorktreeService(workspace, trash.Move, launcher, terminals, statuses)
 	// De groepen pogingen van Best-of-N staan in de instellingen, per repository.
 	services.KeepGroupsIn(worktrees, store)
@@ -357,6 +359,7 @@ func main() {
 			application.NewService(services.NewSubmoduleService(workspace, notifier)),
 			application.NewService(services.NewLFSService(workspace)),
 			application.NewService(worktrees),
+			application.NewService(services.NewProvenanceService(workspace, store)),
 			application.NewService(services.NewTaskQueueService(workspace, store, worktrees)),
 			application.NewService(services.NewPatchService(workspace)),
 			application.NewService(services.NewSearchService(workspace, store)),

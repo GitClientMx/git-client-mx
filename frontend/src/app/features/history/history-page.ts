@@ -9,6 +9,7 @@ import { BranchStore } from '../../core/state/branch-store';
 import { ChangesStore } from '../../core/state/changes-store';
 import { CiStore } from '../../core/state/ci-store';
 import { SignatureStore } from '../../core/state/signature-store';
+import { openAgentShare } from './agent-share-dialog';
 import { askHistory } from './ask-dialog';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { HistoryStore } from '../../core/state/history-store';
@@ -279,6 +280,11 @@ export class HistoryPage {
   protected toggleAll(): void {
 
     this.store.setQuery({ all: !this.store.query().all });
+  }
+
+  protected agentShare(): void {
+
+    void openAgentShare(this.dialog);
   }
 
   /** Zoekt pas als er even niet getypt wordt, anders draait git bij elke letter. */

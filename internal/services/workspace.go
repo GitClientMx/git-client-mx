@@ -27,11 +27,13 @@ type Workspace struct {
 	// helper is de app-binary, die git als editor van een interactieve rebase start (zie
 	// package rebaseedit); leeg als die er niet is.
 	helper string
+	// origins onthoudt model en opdracht van de agents voor de herkomst van commits (zie provenance.go).
+	origins *originRegistry
 }
 
 // NewWorkspace maakt een Workspace zonder open repositories.
 func NewWorkspace(runner *git.Runner) *Workspace {
-	return &Workspace{git: runner, open: map[string]struct{}{}, busy: map[string]bool{}, gitDirs: map[string]string{}, undo: newUndoLog()}
+	return &Workspace{git: runner, open: map[string]struct{}{}, busy: map[string]bool{}, gitDirs: map[string]string{}, undo: newUndoLog(), origins: newOriginRegistry()}
 }
 
 // SetHelper zet de binary die git als editor van een interactieve rebase start: de app zelf, die

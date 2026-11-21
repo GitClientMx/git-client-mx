@@ -27,6 +27,7 @@
     <app-icon name="sparkles" [size]="14" />
     Ask
   </button>
+  <button type="button" class="button button--small" title="How much of each folder an agent wrote, and how much of it still stands" (click)="agentShare()">Agents</button>
   <input class="toolbar__input" type="search" placeholder="Search messages" aria-label="Search commit messages" [value]="store.query().text" (input)="onSearch('text', $event)" />
   <input class="toolbar__input" type="search" placeholder="Author" aria-label="Filter by author" [value]="store.query().author" (input)="onSearch('author', $event)" />
   <input class="toolbar__input" type="search" placeholder="Path, e.g. src/app" aria-label="Filter by path" [value]="store.query().path" (input)="onSearch('path', $event)" />

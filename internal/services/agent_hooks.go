@@ -45,7 +45,9 @@ const (
 
 // hookEvents zijn de hooks die de app vraagt, met de stand die ze betekenen. Een Notification
 // beslist zelf, aan de hand van zijn soort (zie stateOf).
-var hookEvents = []string{"UserPromptSubmit", "PostToolUse", "Stop", "Notification"}
+//
+// SessionStart geeft geen stand, maar het model van de sessie (voor de herkomst van commits, roadmap 71).
+var hookEvents = []string{"UserPromptSubmit", "PostToolUse", "Stop", "Notification", "SessionStart"}
 
 // maxHookBody is hoe groot een melding van een hook mag zijn: ruim de velden die de app leest.
 const maxHookBody = 1 << 20
@@ -64,6 +66,8 @@ type AgentHooks struct {
 	// onSubmit krijgt de opdracht die Claude Code zojuist kreeg (UserPromptSubmit), voordat de hook
 	// antwoordt: Claude Code wacht erop, dus wat hier gebeurt, gebeurt vóór de agent aan het werk gaat.
 	onSubmit func(terminal, prompt string)
+	// onSession krijgt het model waarmee een sessie van Claude Code begon (SessionStart); leeg als hij het niet meldde.
+	onSession func(terminal, model string)
 
 	mu       sync.Mutex
 	listener net.Listener
@@ -204,6 +208,7 @@ func (h *AgentHooks) serve(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		NotificationType string `json:"notification_type"`
 		Prompt           string `json:"prompt"`
+		Model            string `json:"model"`
 	}
 	data, err := io.ReadAll(io.LimitReader(r.Body, maxHookBody))
 	if err == nil {
@@ -212,6 +217,9 @@ func (h *AgentHooks) serve(w http.ResponseWriter, r *http.Request) {
 
 	if parts[2] == "UserPromptSubmit" && h.onSubmit != nil {
 		h.onSubmit(target.terminal, body.Prompt)
+	}
+	if parts[2] == "SessionStart" && h.onSession != nil {
+		h.onSession(target.terminal, body.Model)
 	}
 	if state, known := stateOf(parts[2], body.NotificationType); known && h.onPrompt != nil {
 		h.onPrompt(target.terminal, state)

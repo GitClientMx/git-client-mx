@@ -18,6 +18,9 @@
       @if (signatures()[entry.hash]; as signature) {
         <app-signature-mark [signature]="signature" />
       }
+      @if (entry.origin; as origin) {
+        <app-origin-mark [origin]="origin" />
+      }
       @if (bisect()[entry.hash]; as mark) {
         <app-bisect-mark [mark]="mark" />
       }
