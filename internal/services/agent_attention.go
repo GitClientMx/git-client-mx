@@ -28,10 +28,12 @@ const (
 	AttentionBlocked AttentionKind = "blocked"
 	// AttentionQueue: een item in de merge-wachtrij is klaar om te mergen, of mislukt.
 	AttentionQueue AttentionKind = "queue"
+	// AttentionSemantic: twee agent-branches mergen schoon maar bouwen samen niet (semantische controle, 81).
+	AttentionSemantic AttentionKind = "semantic"
 )
 
 // attentionKinds zijn alle soorten, in de volgorde van Instellingen.
-var attentionKinds = []AttentionKind{AttentionAsking, AttentionDone, AttentionBlocked, AttentionQueue}
+var attentionKinds = []AttentionKind{AttentionAsking, AttentionDone, AttentionBlocked, AttentionQueue, AttentionSemantic}
 
 // attentionRepeat is hoe lang dezelfde melding voor dezelfde worktree wordt onderdrukt: een agent
 // die vraagt meldt dat via de hook én via report_status, en dat is één vraag.
@@ -185,6 +187,20 @@ func (a *AgentAttention) Watch(terminals *TerminalService, statuses *AgentStatus
 	}
 	if queue != nil {
 		queue.onFinished(a.Queue)
+	}
+}
+
+// Semantic hoort aan te staan als de semantische controle een paar agent-branches vond dat schoon
+// mergt maar samen niet bouwt (81). De melding opent de cockpit bij de eerste van de twee.
+func (a *AgentAttention) Semantic(warning SemanticWarning) {
+	a.notify(AttentionSemantic, warning.First.Path, warning.First.Name+" and "+warning.Second.Name+" cannot build together",
+		"Each merges cleanly, but the check command fails on both together. See the cockpit.")
+}
+
+// WatchSemantic laat a meekijken met de semantische controle.
+func (a *AgentAttention) WatchSemantic(semantic *SemanticService) {
+	if semantic != nil {
+		semantic.onWarning(a.Semantic)
 	}
 }
 
