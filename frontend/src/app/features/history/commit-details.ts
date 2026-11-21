@@ -10,6 +10,7 @@ import { fileBadge } from '../../shared/file-badge';
 import { Icon } from '../../shared/ui/icon';
 import { LinkedText } from '../../shared/ui/linked-text';
 import { splitPath } from '../../shared/paths';
+import { CommitTwins } from './commit-twins';
 import { originLabel } from './origin-mark';
 import { RefChips } from './ref-chips';
 import { SignatureDetails } from './signature-details';
@@ -31,7 +32,7 @@ const TABS: { id: DetailsTab; label: string }[] = [
  */
 @Component({
   selector: 'app-commit-details',
-  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, Icon, LinkedText, Listbox, Option, RefChips, SignatureDetails],
+  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, CommitTwins, DatePipe, Icon, LinkedText, Listbox, Option, RefChips, SignatureDetails],
   templateUrl: './commit-details.html',
   styleUrl: './commit-details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

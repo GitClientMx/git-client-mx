@@ -48,6 +48,18 @@ zijn, krijgt een groen vinkje en wordt veilig verwijderbaar.
 Dat wordt gezegd ("geen exacte gelijke, wel dezelfde bestanden") en voor squashes blijft het pull
 request de bron (26).
 
+**Status (21 nov. 2026).** De eerste stap is gebouwd. `CleanupPlan` (`branch_cleanup.go`) neemt een
+branch op met reden `same-change` als `git cherry` al zijn commits als gelijkwaardig markeert en er geen
+merge-commit in zit (cherry slaat merges over, dus daar zeggen we niets over). Zo'n branch is veilig
+(`Safe`), met een groen vinkje en het label "already in main (same change)". Het bestaande gedrag
+(voorouder, remote weg) is ongewijzigd, en een deels gekozen branch blijft onveilig. Bij een branch die
+niet gelijkwaardig is maar waarvan de gewijzigde bestanden ook in de basis zijn gewijzigd, zegt de lijst
+"No exact match; same files changed" (`SameFiles`): een aanwijzing voor een squash, nooit veilig; het
+pull request blijft de bron. In Historie toont de Details-tab van een commit de tweeling
+(`TwinService`, `commit-twins.ts`): kandidaten zijn commits met dezelfde auteur en auteursdatum, het
+bewijs is de patch-id. Een commit die met een andere auteursdatum is herschreven vinden we dus niet.
+Nog niet: het label bij gewone branches (alleen Clean up) en "in welke takken zit het" voor backports (86).
+
 ## 86. Backports naar release-takken
 
 **Probleem.** Een fix moet ook naar `release/1.4`. Je kiest commits, cherry-pickt, lost conflicten

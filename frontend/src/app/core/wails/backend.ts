@@ -97,6 +97,8 @@ import {
   HotspotQuery,
   HotspotReport,
   HotspotService,
+  Twin,
+  TwinService,
   IgnoreReason,
   IgnoreResult,
   IgnoreScope,
@@ -271,6 +273,7 @@ export type {
   Hotspot,
   HotspotQuery,
   HotspotReport,
+  Twin,
   IgnoreReason,
   IgnoreResult,
   HistoryQuery,
@@ -688,6 +691,12 @@ export class Backend {
   diffHotspots(root: string, paths: string[]): Promise<DiffHotspots> {
 
     return call(() => HotspotService.DiffHotspots(root, paths));
+  }
+
+  /** De andere commits met dezelfde wijziging (patch-id) als `hash`: de tweeling na een cherry-pick of rebase (roadmap 85). */
+  commitTwins(root: string, hash: string): Promise<Twin[]> {
+
+    return call(() => TwinService.Twins(root, hash));
   }
 
   /**

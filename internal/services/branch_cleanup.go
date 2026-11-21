@@ -18,6 +18,9 @@ const (
 	CleanupMerged = "merged"
 	// CleanupGone: de remote branch die hij volgde, is verwijderd.
 	CleanupGone = "gone"
+	// CleanupSameChange: niet gemerged, maar elke commit van de branch heeft een commit met dezelfde
+	// wijziging (patch-id) in de huidige branch, na een rebase of cherry-pick (roadmap 85).
+	CleanupSameChange = "same-change"
 )
 
 // maxCleanupBranches is hoeveel branches het plan hoogstens noemt.
@@ -36,9 +39,14 @@ type CleanupBranch struct {
 	// Unique is hoeveel commits alleen op deze branch staan: niet in de huidige branch en niet op een
 	// remote. Die gaan weg uit de branchlijst; ze blijven in de reflog en met Ongedaan maken komt de branch terug.
 	Unique int `json:"unique"`
-	// Safe betekent dat er niets alleen op deze branch staat: weghalen verliest geen commits. Alleen
-	// die staan vooraf aangevinkt.
+	// Safe betekent dat er niets alleen op deze branch staat: weghalen verliest geen commits, of elke
+	// commit zit onder een andere hash al in de huidige branch (CleanupSameChange). Alleen die staan
+	// vooraf aangevinkt.
 	Safe bool `json:"safe"`
+	// SameFiles is een aanwijzing, geen bewijs: de branch is niet gemerged en niet gelijkwaardig, maar
+	// de bestanden die hij wijzigt zijn ook in de huidige branch gewijzigd. Dat past bij een squash-merge,
+	// die één nieuwe patch-id maakt waar `git cherry` niets van vindt. Safe blijft dan onwaar.
+	SameFiles bool `json:"sameFiles"`
 }
 
 // CleanupPlan zijn de branches die het opruimen voorstelt.
@@ -93,6 +101,15 @@ func (s *BranchService) CleanupPlan(ctx context.Context, root string) (CleanupPl
 		if merged {
 			reasons = append(reasons, CleanupMerged)
 		}
+		sameChange := false
+		if !merged {
+			if sameChange, err = s.sameChange(ctx, root, head.Commit, b.Name); err != nil {
+				return CleanupPlan{}, toError(err)
+			}
+		}
+		if sameChange {
+			reasons = append(reasons, CleanupSameChange)
+		}
 		if b.UpstreamGone {
 			reasons = append(reasons, CleanupGone)
 		}
@@ -112,6 +129,12 @@ func (s *BranchService) CleanupPlan(ctx context.Context, root string) (CleanupPl
 				return CleanupPlan{}, toError(err)
 			}
 		}
+		sameFiles := false
+		if !merged && !sameChange {
+			if sameFiles, err = s.sameFiles(ctx, root, head.Commit, b.Name); err != nil {
+				return CleanupPlan{}, toError(err)
+			}
+		}
 		plan.Branches = append(plan.Branches, CleanupBranch{
 			Name:       b.Name,
 			Commit:     b.Commit,
@@ -120,7 +143,8 @@ func (s *BranchService) CleanupPlan(ctx context.Context, root string) (CleanupPl
 			Upstream:   b.Upstream,
 			Reasons:    reasons,
 			Unique:     unique,
-			Safe:       unique == 0,
+			Safe:       unique == 0 || sameChange,
+			SameFiles:  sameFiles,
 		})
 	}
 
@@ -128,6 +152,41 @@ func (s *BranchService) CleanupPlan(ctx context.Context, root string) (CleanupPl
 	plan.Branches = plan.Branches[:min(len(plan.Branches), maxCleanupBranches)]
 
 	return plan, nil
+}
+
+// sameChange zegt of elke commit van branch al onder een andere hash in base zit: `git cherry` markeert ze
+// allemaal als gelijkwaardig. Een branch zonder commits die base mist telt niet mee (dat is "merged"),
+// en met een merge-commit in de branch zeggen we niets: cherry slaat die over, dus het bewijs is onvolledig.
+func (s *BranchService) sameChange(ctx context.Context, root, base, branch string) (bool, error) {
+	runner := s.workspace.git
+
+	merges, err := runner.HasMerges(ctx, root, base, branch)
+	if err != nil || merges {
+		return false, err
+	}
+	commits, err := runner.Cherry(ctx, root, base, branch)
+	if err != nil || len(commits) == 0 {
+		return false, err
+	}
+
+	return !slices.ContainsFunc(commits, func(c git.CherryCommit) bool { return !c.Equivalent }), nil
+}
+
+// sameFiles zegt of de bestanden die branch wijzigt allemaal ook in base zijn gewijzigd sinds ze uiteengingen:
+// de aanwijzing voor een squash-merge. Het bewijst niets; de UI zegt dat er geen exacte gelijke is.
+func (s *BranchService) sameFiles(ctx context.Context, root, base, branch string) (bool, error) {
+	runner := s.workspace.git
+
+	mine, err := runner.ChangedFiles(ctx, root, base, branch)
+	if err != nil || len(mine) == 0 {
+		return false, err
+	}
+	theirs, err := runner.ChangedFiles(ctx, root, branch, base)
+	if err != nil {
+		return false, err
+	}
+
+	return !slices.ContainsFunc(mine, func(path string) bool { return !slices.Contains(theirs, path) }), nil
 }
 
 // CleanupFailure is een branch die DeleteBranches niet kon weghalen.

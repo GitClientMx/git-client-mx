@@ -21,6 +21,7 @@ function candidate(name: string, overrides: Partial<CleanupBranch> = {}): Cleanu
     reasons: ['merged'],
     unique: 0,
     safe: true,
+    sameFiles: false,
     ...overrides,
   };
 }
@@ -80,6 +81,35 @@ describe('Branches opruimen', () => {
     expect(cleanupReason(candidate('a'))).toBe('merged');
     expect(cleanupReason(candidate('b', { reasons: ['gone'] }))).toBe('its remote branch is gone');
     expect(cleanupReason(candidate('c', { reasons: ['merged', 'gone'] }))).toBe('merged, and its remote branch is gone');
+  });
+
+  it('noemt een branch met dezelfde wijziging onder een andere hash, en zegt bij een squash dat er geen exacte gelijke is', async () => {
+    expect(cleanupReason(candidate('d', { reasons: ['same-change'], unique: 2 }), 'main')).toBe('already in main (same change)');
+    expect(cleanupReason(candidate('e', { reasons: ['same-change', 'gone'] }), 'main')).toBe('already in main (same change), and its remote branch is gone');
+
+    backend.cleanupPlan.mockResolvedValue({
+      base: 'main',
+      inWorktrees: 0,
+      branches: [
+        candidate('rebased', { reasons: ['same-change'], unique: 2 }),
+        candidate('squashed', { reasons: ['gone'], unique: 2, safe: false, sameFiles: true }),
+        candidate('plain', { reasons: ['gone'], unique: 1, safe: false }),
+      ],
+    });
+
+    const root = await render();
+
+    await open(root);
+
+    const rows = Array.from(dialog().querySelectorAll('.cleanup__row'));
+    const boxes = Array.from(dialog().querySelectorAll<HTMLInputElement>('.cleanup__row input'));
+
+    expect(boxes.map((box) => box.checked)).toEqual([true, false, false]);
+    expect(rows[0].textContent).toContain('already in main (same change)');
+    expect(rows[0].querySelector('.cleanup__check')).not.toBeNull();
+    expect(rows[1].textContent).toContain('No exact match; same files changed in main');
+    expect(rows[1].querySelector('.cleanup__check')).toBeNull();
+    expect(rows[2].textContent).not.toContain('No exact match');
   });
 
   it('vinkt vooraf alleen aan wat veilig is, en waarschuwt bij commits die nergens anders staan', async () => {

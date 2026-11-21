@@ -358,6 +358,7 @@ func main() {
 			application.NewService(services.NewSigningService(workspace, sshkeys.Dir, filepath.Dir(settingsPath))),
 			application.NewService(services.NewHealthService(workspace)),
 			application.NewService(services.NewHotspotService(workspace)),
+			application.NewService(services.NewTwinService(workspace)),
 			application.NewService(services.NewSubmoduleService(workspace, notifier)),
 			application.NewService(services.NewLFSService(workspace)),
 			application.NewService(worktrees),
