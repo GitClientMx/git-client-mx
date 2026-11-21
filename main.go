@@ -230,13 +230,20 @@ func main() {
 		options.Clipboard = nil
 	}
 
+	// De leerlus: afwijzingen en herstelrondes per repository (zie services.LessonService); die krijgt
+	// pas straks zijn wachtrij, daarom hier een variabele.
+	var lessons *services.LessonService
+
 	// De assistent werkt met dezelfde runner, alleen in een repository die open is.
 	helper := assistant.NewService(assistant.ServiceOptions{
 		Settings: store,
 		Dir:      filepath.Dir(settingsPath),
 		Runner:   runner,
 		IsOpen:   workspace.IsOpen,
-		Emit:     func(event assistant.Event) { notifier.Emit(assistant.EventAssistant, event) },
+		Lessons: func(ctx context.Context, root string) ([]settings.LessonEvent, error) {
+			return lessons.Events(ctx, root)
+		},
+		Emit: func(event assistant.Event) { notifier.Emit(assistant.EventAssistant, event) },
 	})
 
 	// De merge-wachtrij van de cockpit: proef-merges met het testcommando per repository uit de
@@ -249,6 +256,7 @@ func main() {
 		}
 	}
 	queue := services.NewMergeQueue(workspace, worktrees, statuses, store, runShell, helper, notifier)
+	lessons = services.NewLessonService(workspace, store, queue)
 	// Proef-worktrees van een eerder proces dat tijdens een test stopte; op de achtergrond, want
 	// git kan er even over doen en de app hoeft er niet op te wachten.
 	go services.RemoveStaleTrials(runner)
@@ -353,6 +361,7 @@ func main() {
 			application.NewService(boundaries),
 			application.NewService(terminals),
 			application.NewService(queue),
+			application.NewService(lessons),
 			application.NewService(bisect),
 			application.NewService(dossiers),
 			application.NewService(forges),

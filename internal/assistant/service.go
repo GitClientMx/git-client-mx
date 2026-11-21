@@ -32,6 +32,8 @@ const (
 	CodeRestoreFailed  = "assistant_restore_failed"
 	CodeNothingStaged  = "assistant_nothing_staged"
 	CodeNoConflicts    = "assistant_no_conflicts"
+	// CodeNoRecurring: er is geen groep van minstens drie gebeurtenissen om regels uit te halen.
+	CodeNoRecurring = "assistant_no_recurring"
 	// CodeNoSources: Claude gaf geen antwoord met een commit als bron; zo'n antwoord wordt niet getoond.
 	CodeNoSources = "assistant_no_sources"
 	// CodeProblem: de API gaf een fout; Detail is "soort: melding" (zie Problem).
@@ -53,7 +55,10 @@ type ServiceOptions struct {
 	Runner *git.Runner
 	// IsOpen zegt of een repository geopend is: de assistent werkt alleen daar.
 	IsOpen func(root string) bool
-	Emit   func(Event)
+	// Lessons geeft de gebeurtenissen van de leerlus van de repository in root (de oudste eerst); nil
+	// betekent dat Suggest rules niet kan.
+	Lessons func(ctx context.Context, root string) ([]settings.LessonEvent, error)
+	Emit    func(Event)
 	// Client gaat naar de Manager en TestKey; voor de tests.
 	Client []option.RequestOption
 }
@@ -337,6 +342,43 @@ func (s *Service) WriteMergeMessage(ctx context.Context, root string, dossier se
 		problem := classify(err)
 
 		return "", &services.Error{Code: CodeProblem, Detail: problem.Kind + ": " + problem.Detail}
+	}
+}
+
+// SuggestRules laat Claude uit de herhalende afwijzingen en herstelrondes van root regels voorstellen
+// voor CLAUDE.md, als diff. De tekst van de gebruiker, de branchnamen en de eerste bestandsnamen per
+// gebeurtenis gaan daarvoor, door redact, naar Anthropic, met de bestaande CLAUDE.md; zonder groep
+// van drie gebeurtenissen gaat er niets weg. De app schrijft het bestand nooit zelf.
+func (s *Service) SuggestRules(ctx context.Context, root string) (RuleSuggestion, error) {
+	if !s.options.IsOpen(root) {
+		return RuleSuggestion{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	}
+	if s.options.Lessons == nil {
+		return RuleSuggestion{}, &services.Error{Code: services.CodeUnsupported, Detail: "suggesting rules is only possible in the desktop app"}
+	}
+
+	key := s.currentKey()
+	if key == "" {
+		return RuleSuggestion{}, &services.Error{Code: CodeNoKey}
+	}
+
+	events, err := s.options.Lessons(ctx, root)
+	if err != nil {
+		return RuleSuggestion{}, err
+	}
+
+	suggestion, err := SuggestRules(ctx, root, events, s.currentModel(), key, s.options.Client...)
+	switch {
+	case err == nil:
+		return suggestion, nil
+	case errors.Is(err, ErrNoRecurring):
+		return RuleSuggestion{}, &services.Error{Code: CodeNoRecurring}
+	case errors.Is(err, context.Canceled):
+		return RuleSuggestion{}, &services.Error{Code: services.CodeCancelled}
+	default:
+		problem := classify(err)
+
+		return RuleSuggestion{}, &services.Error{Code: CodeProblem, Detail: problem.Kind + ": " + problem.Detail}
 	}
 }
 

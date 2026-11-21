@@ -51,6 +51,9 @@ type data struct {
 	AutoFeedback map[string]int `json:"autoFeedback,omitempty"`
 	// AgentBoundaries zijn per repository (zie repositoryKey) de grenzen voor agents.
 	AgentBoundaries map[string][]AgentBoundary `json:"agentBoundaries,omitempty"`
+	// Lessons zijn per repository (zie repositoryKey) de gebeurtenissen waarvan een agent kan leren: een
+	// afgewezen branch, een herstelronde (zie services.LessonService).
+	Lessons map[string][]LessonEvent `json:"lessons,omitempty"`
 	// Forges is per host (met poort als die niet de standaard is) de forge die de app herkende,
 	// zoals "gitlab", of "none" (zie internal/forge).
 	Forges map[string]string `json:"forges,omitempty"`
@@ -147,6 +150,58 @@ func (s *Store) SetAgentBoundaries(repository string, boundaries []AgentBoundary
 			d.AgentBoundaries = map[string][]AgentBoundary{}
 		}
 		d.AgentBoundaries[key] = slices.Clone(boundaries)
+	}
+
+	return s.save(d)
+}
+
+// LessonEvent is een gebeurtenis die zegt "dit ging niet goed": een afgewezen branch uit de
+// merge-wachtrij, of een herstelronde die de gebruiker toelichtte. De store bewaart ze lokaal, per
+// repository; de app stuurt ze nooit zonder opdracht van de gebruiker ergens heen.
+type LessonEvent struct {
+	ID string `json:"id"`
+	// Kind is "rejected" of "repair".
+	Kind string    `json:"kind"`
+	At   time.Time `json:"at"`
+	// Branch is de branch van de agent; Note de tekst van de gebruiker (mag leeg zijn).
+	Branch string `json:"branch"`
+	Note   string `json:"note"`
+	// Files zijn de bestanden die de branch veranderde, Smells de soorten smell (zie
+	// services.SmellKind) die de wachtrij erin vond.
+	Files  []string `json:"files"`
+	Smells []string `json:"smells"`
+}
+
+// LessonEvents zijn de gebeurtenissen van de repository met hoofdwerkmap repository, de oudste eerst.
+func (s *Store) LessonEvents(repository string) ([]LessonEvent, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+
+	return slices.Clone(d.Lessons[repositoryKey(repository)]), nil
+}
+
+// SetLessonEvents bewaart de gebeurtenissen van de repository; een lege lijst haalt ze weg.
+func (s *Store) SetLessonEvents(repository string, events []LessonEvent) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	key := repositoryKey(repository)
+	if len(events) == 0 {
+		delete(d.Lessons, key)
+	} else {
+		if d.Lessons == nil {
+			d.Lessons = map[string][]LessonEvent{}
+		}
+		d.Lessons[key] = slices.Clone(events)
 	}
 
 	return s.save(d)

@@ -156,6 +156,8 @@ type MergeQueue struct {
 	// messages maakt het bericht van de proef-merges uit het merge-dossier; nil geeft het bericht
 	// van git. NewDossierService zet hem.
 	messages *DossierService
+	// lessons legt afwijzingen vast (zie lessons.go); nil legt niets vast. NewLessonService zet hem.
+	lessons *LessonService
 
 	mu     sync.Mutex
 	queues map[string]*repoQueue
