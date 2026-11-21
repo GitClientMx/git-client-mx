@@ -23,6 +23,17 @@ met een voorstel." Dat vraagt geen planner, alleen een knop **Run now**.
 **Risico.** Branches die zich opstapelen. Daarom maximaal N open routine-branches per repository, en
 een routine start niet als zijn vorige nog open staat.
 
+**Status (21 nov. 2026).** De eerste stap staat: `internal/services/routines.go` en de lijst Routines in
+de cockpit (onder de taakrij). Eén ingebouwde routine, "Fix newly failing tests", met een opdracht die
+de gebruiker kan bewerken, en een knop **Run now**. Een run maakt via `CreateAgents` een worktree
+`routine-<id>-<tijd>` (zoals de taakrij) en de frontend start Claude Code erin; de opdracht noemt de
+grenzen van 25 en zegt dat de agent alleen voorstelt. De branch komt in de wachtrij zoals elke agent
+die done meldt (`agentDone`), dus er landt niets zonder merge. Open is: de branch bestaat, is niet
+afgewezen (gebeurtenis van 62) en niet gemerged. Het maximum open routine-branches is per repository
+instelbaar (standaard 3); een routine met een open branch start niet; drie afwijzingen achter elkaar
+pauzeren hem, met reden en een melding (soort queue), tot de gebruiker hem hervat (schone lei). Bewust
+niet: een ritme of planner, eigen routines toevoegen of schrappen, en "na elke merge".
+
 ## 81. Semantische conflicten vooraf
 
 **Probleem.** Twee agent-branches die textueel schoon mergen, maar samen niet bouwen of een test

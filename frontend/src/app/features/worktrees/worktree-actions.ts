@@ -7,6 +7,7 @@ import { ForgeStore } from '../../core/state/forge-store';
 import { IssueStore } from '../../core/state/issue-store';
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { OperationStore } from '../../core/state/operation-store';
+import { RoutineStore } from '../../core/state/routine-store';
 import { SemanticStore } from '../../core/state/semantic-store';
 import { TaskQueueStore } from '../../core/state/task-queue-store';
 import { RepositoryStore } from '../../core/state/repository-store';
@@ -14,8 +15,9 @@ import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { askNewAgent, NewAgentInitial } from './new-agent-dialog';
 import { issueAgentName, issueTask, parseIssueNumber } from './issue-task';
+import { askRoutine } from './routine-dialog';
 import { askTask } from './task-dialog';
-import { AgentState, Backend, BoundaryFile, QueuedTask, QueueItem, SemanticWarning, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
+import { AgentState, Backend, BoundaryFile, QueuedTask, QueueItem, RoutineInfo, SemanticWarning, StartedTask, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
 import { toAppError } from '../../core/wails/app-error';
 import { describeError } from '../../core/wails/error-messages';
 import { confirmChainRebase } from './chain-rebase-dialog';
@@ -54,6 +56,7 @@ export class WorktreeActions {
   private readonly forge = inject(ForgeStore);
   private readonly issues = inject(IssueStore);
   private readonly taskQueue = inject(TaskQueueStore);
+  private readonly routines = inject(RoutineStore);
   private readonly backend = inject(Backend);
 
   /** De basis bij naam; HEAD als die detached is. */
@@ -362,9 +365,36 @@ export class WorktreeActions {
 
     const started = await this.taskQueue.start(task);
 
-    if (started === null) {
-      return;
+    if (started !== null) {
+      await this.openStarted(started);
     }
+  }
+
+  /**
+   * Draait een routine (80): maakt zijn worktree en begint Claude Code erin, zoals bij een taak uit de rij.
+   * De agent mag alleen een branch voorstellen; die komt in de merge-wachtrij als hij klaar meldt.
+   */
+  async runRoutine(routine: RoutineInfo): Promise<void> {
+
+    const started = await this.routines.run(routine);
+
+    if (started !== null) {
+      await this.openStarted(started);
+    }
+  }
+
+  /** Past de titel en de opdracht van een routine aan. */
+  async editRoutine(routine: RoutineInfo): Promise<void> {
+
+    const choice = await askRoutine(this.dialog, { title: routine.title, task: routine.task });
+
+    if (choice !== null) {
+      await this.routines.edit(routine, choice.title, choice.task);
+    }
+  }
+
+  /** Selecteert de nieuwe worktrees van een gestarte taak of routine en begint Claude Code erin, in het terminalpaneel. */
+  private async openStarted(started: StartedTask): Promise<void> {
 
     await this.store.load(true);
 

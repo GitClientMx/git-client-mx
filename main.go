@@ -331,6 +331,9 @@ func main() {
 	notices.Watch(terminals, statuses, queue)
 	notices.WatchSemantic(semantic)
 
+	// Routines (80): een routine die zichzelf pauzeert, meldt dat.
+	routines := services.NewRoutineService(workspace, store, store, store, worktrees, notices.Routine)
+
 	// De installer van een update kan de bestanden pas vervangen als de app dicht is.
 	var app *application.App
 	autostart := newAutostartService()
@@ -377,6 +380,7 @@ func main() {
 			application.NewService(services.NewLaunchService(launches)),
 			application.NewService(services.NewDiagnosticsService(workspace, store, appVersion)),
 			application.NewService(boundaries),
+			application.NewService(routines),
 			application.NewService(terminals),
 			application.NewService(queue),
 			application.NewService(semantic),

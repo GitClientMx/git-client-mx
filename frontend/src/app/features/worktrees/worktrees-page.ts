@@ -21,6 +21,7 @@ import { boundaryLine, boundaryText } from './boundaries';
 import { editBoundaries } from './boundaries-dialog';
 import { Lessons } from './lessons';
 import { MergeQueue } from './merge-queue';
+import { Routines } from './routines';
 import { TaskQueue } from './task-queue';
 import { queueState } from './merge-queue-text';
 import { semanticShort, semanticStatus } from './semantic-text';
@@ -58,7 +59,7 @@ interface ListRow {
  */
 @Component({
   selector: 'app-worktrees-page',
-  imports: [AttemptGroup, ErrorBanner, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, Icon, Lessons, MergeQueue, NgTemplateOutlet, Splitter, TaskQueue, WorktreeDetails, WorktreeStateLabel],
+  imports: [AttemptGroup, ErrorBanner, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, Icon, Lessons, MergeQueue, NgTemplateOutlet, Routines, Splitter, TaskQueue, WorktreeDetails, WorktreeStateLabel],
   templateUrl: './worktrees-page.html',
   styleUrl: './worktrees-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

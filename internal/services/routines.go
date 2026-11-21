@@ -1,0 +1,541 @@
+package services
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+
+	"git-client-mx/internal/git"
+	"git-client-mx/internal/settings"
+)
+
+// Routines (docs/nice/agents-slimmer.md, 80): per repository opdrachten voor achtergrond-agents die
+// alleen voorstellen. Een routine draait als een gewone agent in een eigen worktree (zoals New agent
+// en de taakrij: CreateAgents maakt hem, de frontend start Claude Code erin) en levert hooguit een
+// branch op. Die komt via de gewone weg in de merge-wachtrij (een agent die done meldt wordt
+// ingezet), en daar toetst de wachtrij hem zoals elke andere branch. Er landt nooit iets zonder dat
+// de gebruiker het mergt.
+//
+// De eerste stap kent alleen Run now: geen planner en geen ritme. Twee beperkingen houden de
+// branches in toom: hoogstens MaxOpen open routine-branches per repository, en een routine start
+// niet zolang zijn vorige branch open staat. Een routine waarvan de laatste routineRejectLimit
+// branches allemaal werden afgewezen (de gebeurtenissen van LessonService), pauzeert zichzelf en
+// zegt waarom; de gebruiker hervat hem zelf.
+
+const (
+	// BuiltinRoutineTests is het ID van de ingebouwde routine.
+	BuiltinRoutineTests = "tests"
+	// MaxRoutineOpen is de bovengrens die de gebruiker voor open routine-branches kan instellen.
+	MaxRoutineOpen = 20
+	// routineRejectLimit is hoeveel afwijzingen achter elkaar een routine laten pauzeren.
+	routineRejectLimit = 3
+	// maxRoutineRuns is hoeveel keren een routine zijn draaien onthoudt.
+	maxRoutineRuns = 20
+	// maxBoundaryLines is hoeveel grenzen de opdracht van een routine opsomt.
+	maxBoundaryLines = 30
+)
+
+// CodeRoutineBlocked betekent dat een routine nu niet start; Detail zegt waarom.
+const CodeRoutineBlocked = "routine_blocked"
+
+// builtinRoutineTask is de opdracht van de ingebouwde routine. Het is tekst voor Claude Code.
+const builtinRoutineTask = `Run this repository's test suite. Compare the result with the last known state: a test that passed before (look at the git history and any earlier test output) and now fails is a regression.
+If you find one, work out the cause and fix it with the smallest change that makes sense, and commit that on this branch.
+If no test that passed before now fails, make no commit and say so.
+Never change a test only to make it pass, never push, and never merge.`
+
+// RoutineStore is waar de routines staan: de instellingen van de app.
+type RoutineStore interface {
+	Routines(repository string) (settings.RoutineSet, error)
+	SetRoutines(repository string, set settings.RoutineSet) error
+}
+
+// RoutineInfo is een routine zoals de gebruiker hem ziet.
+type RoutineInfo struct {
+	ID      string `json:"id"`
+	Title   string `json:"title"`
+	Task    string `json:"task"`
+	Builtin bool   `json:"builtin"`
+	// Paused en PausedReason: de routine start niet; de reden staat erbij.
+	Paused       bool   `json:"paused"`
+	PausedReason string `json:"pausedReason"`
+	// OpenBranch is de branch van de vorige run als die nog open staat, anders leeg. OpenState is
+	// "proposed" (de branch heeft eigen commits) of "waiting" (nog niets voorgesteld).
+	OpenBranch string `json:"openBranch"`
+	OpenState  string `json:"openState"`
+	// LastRun is het moment van de laatste run; nil als hij nog niet draaide.
+	LastRun *time.Time `json:"lastRun"`
+	// Rejected is hoeveel van zijn laatste branches achter elkaar werden afgewezen.
+	Rejected int `json:"rejected"`
+	// CanRun zegt of Run now nu kan; anders staat in WhyNot waarom niet.
+	CanRun bool   `json:"canRun"`
+	WhyNot string `json:"whyNot"`
+}
+
+// RoutineList zijn de routines van een repository.
+type RoutineList struct {
+	Routines []RoutineInfo `json:"routines"`
+	// MaxOpen is hoeveel open routine-branches de repository hoogstens heeft; Open hoeveel er nu zijn.
+	MaxOpen int `json:"maxOpen"`
+	Open    int `json:"open"`
+}
+
+// RoutineService beheert de routines per repository en start ze.
+type RoutineService struct {
+	workspace  *Workspace
+	store      RoutineStore
+	lessons    LessonStore
+	boundaries BoundaryStore
+	worktrees  *WorktreeService
+
+	now      func() time.Time
+	onPaused func(title, reason string)
+
+	mu sync.Mutex
+}
+
+// NewRoutineService maakt een RoutineService. onPaused (mag nil zijn) meldt dat een routine zichzelf pauzeerde, voor
+// een melding (roadmap 42). lessons en boundaries mogen nil zijn: dan telt er geen
+// afwijzing mee, en noemt de opdracht geen grenzen.
+func NewRoutineService(workspace *Workspace, store RoutineStore, lessons LessonStore, boundaries BoundaryStore, worktrees *WorktreeService, onPaused func(title, reason string)) *RoutineService {
+	return &RoutineService{workspace: workspace, store: store, lessons: lessons, boundaries: boundaries, worktrees: worktrees, now: time.Now, onPaused: onPaused}
+}
+
+// runState is wat er van een run van een routine geworden is.
+type runState int
+
+const (
+	// runGone: de branch bestaat niet meer, zonder dat hij afgewezen werd.
+	runGone runState = iota
+	// runWaiting: de branch staat nog op zijn beginpunt; de agent werkt nog of stelde niets voor.
+	runWaiting
+	// runProposed: de branch heeft eigen commits en is niet gemerged.
+	runProposed
+	// runMerged: de branch zit in de basis.
+	runMerged
+	// runRejected: de gebruiker wees de branch af in de wachtrij.
+	runRejected
+)
+
+// open zegt of de run nog meetelt als open routine-branch.
+func (r runState) open() bool {
+	return r == runWaiting || r == runProposed
+}
+
+// view is de toestand van de routines na het beoordelen van hun runs.
+type routineView struct {
+	set      settings.RoutineSet
+	states   map[string][]runState
+	open     int
+	max      int
+	pausedBy []string
+}
+
+// List geeft de routines van de repository in root. De ingebouwde staat er altijd bij. Heeft een
+// routine drie afwijzingen achter elkaar, dan pauzeert List hem (en onthoudt dat).
+func (s *RoutineService) List(ctx context.Context, root string) (RoutineList, error) {
+	main, err := s.mainOf(ctx, root)
+	if err != nil {
+		return RoutineList{}, err
+	}
+
+	s.mu.Lock()
+	view, err := s.refresh(ctx, root, main)
+	s.mu.Unlock()
+	if err != nil {
+		return RoutineList{}, err
+	}
+
+	return s.list(view), nil
+}
+
+// Run maakt de agent-worktree voor de routine met dit ID, vanaf de branch van de tab, en geeft de
+// opdracht terug, zodat de frontend Claude Code erin start (zoals bij de taakrij). Het weigert met
+// CodeRoutineBlocked als de routine gepauzeerd is, zijn vorige branch nog open staat, of de
+// repository al het maximum aan open routine-branches heeft.
+func (s *RoutineService) Run(ctx context.Context, root, id string) (StartedTask, error) {
+	main, err := s.mainOf(ctx, root)
+	if err != nil {
+		return StartedTask{}, err
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	view, err := s.refresh(ctx, root, main)
+	if err != nil {
+		return StartedTask{}, err
+	}
+	i := slices.IndexFunc(view.set.Routines, func(r settings.Routine) bool { return r.ID == id })
+	if i < 0 {
+		return StartedTask{}, &Error{Code: CodeNotFound, Detail: id}
+	}
+	routine := view.set.Routines[i]
+	if why := view.whyNot(i); why != "" {
+		return StartedTask{}, &Error{Code: CodeRoutineBlocked, Detail: why}
+	}
+
+	task, err := s.prompt(ctx, main, routine.Task)
+	if err != nil {
+		return StartedTask{}, err
+	}
+
+	name := routineName(routine.ID, s.now())
+	paths, err := s.worktrees.CreateAgents(ctx, root, NewAgents{Name: name, Attempts: 1, Task: task})
+	if err != nil {
+		return StartedTask{}, err
+	}
+
+	run := settings.RoutineRun{Branch: agentBranchPrefix + name, Path: paths[0], Started: s.now().UTC()}
+	if branches, err := s.workspace.git.Branches(ctx, root); err == nil {
+		for _, b := range branches {
+			if !b.Remote && b.Name == run.Branch {
+				run.Base = b.Commit
+			}
+		}
+	}
+	routine.Runs = append(routine.Runs, run)
+	if len(routine.Runs) > maxRoutineRuns {
+		routine.Runs = routine.Runs[len(routine.Runs)-maxRoutineRuns:]
+	}
+	view.set.Routines[i] = routine
+
+	// De worktree staat er; lukt het bewaren niet, dan blijft de fout, zoals bij de taakrij.
+	if err := s.store.SetRoutines(main, view.set); err != nil {
+		return StartedTask{}, toError(err)
+	}
+
+	return StartedTask{Paths: paths, Name: name, Task: task}, nil
+}
+
+// Edit past de opdracht en de titel van de routine met dit ID aan.
+func (s *RoutineService) Edit(ctx context.Context, root, id, title, task string) error {
+	title = strings.TrimSpace(title)
+	switch {
+	case title == "":
+		return invalidArgument("give the routine a title")
+	case utf8.RuneCountInString(title) > MaxTaskTitle:
+		return invalidArgument("the title is too long")
+	}
+	task, err := validTask(task)
+	if err != nil {
+		return err
+	}
+	if task == "" {
+		return invalidArgument("describe what the routine should do")
+	}
+	// Ruimte voor de grenzen die Run erbij zet.
+	if utf8.RuneCountInString(task) > MaxAgentTask-routineTaskReserve {
+		return invalidArgument(fmt.Sprintf("the task is longer than %d characters", MaxAgentTask-routineTaskReserve))
+	}
+
+	return s.update(ctx, root, func(set *settings.RoutineSet) error {
+		i := slices.IndexFunc(set.Routines, func(r settings.Routine) bool { return r.ID == id })
+		if i < 0 {
+			return &Error{Code: CodeNotFound, Detail: id}
+		}
+		set.Routines[i].Title, set.Routines[i].Task = title, task
+
+		return nil
+	})
+}
+
+// Pause pauzeert de routine met dit ID op verzoek van de gebruiker.
+func (s *RoutineService) Pause(ctx context.Context, root, id string) error {
+	return s.update(ctx, root, func(set *settings.RoutineSet) error {
+		i := slices.IndexFunc(set.Routines, func(r settings.Routine) bool { return r.ID == id })
+		if i < 0 {
+			return &Error{Code: CodeNotFound, Detail: id}
+		}
+		set.Routines[i].Paused = true
+		set.Routines[i].PausedReason = "You paused it."
+		set.Routines[i].PausedAt = s.now().UTC()
+
+		return nil
+	})
+}
+
+// Resume hervat de routine met dit ID. De afwijzingen tot nu tellen niet meer mee: hij krijgt een
+// schone lei, anders pauzeerde hij meteen weer.
+func (s *RoutineService) Resume(ctx context.Context, root, id string) error {
+	return s.update(ctx, root, func(set *settings.RoutineSet) error {
+		i := slices.IndexFunc(set.Routines, func(r settings.Routine) bool { return r.ID == id })
+		if i < 0 {
+			return &Error{Code: CodeNotFound, Detail: id}
+		}
+		set.Routines[i].Paused = false
+		set.Routines[i].PausedReason = ""
+		set.Routines[i].ResumedAt = s.now().UTC()
+
+		return nil
+	})
+}
+
+// SetMaxOpen stelt in hoeveel open routine-branches de repository hoogstens heeft, 1 tot en met
+// MaxRoutineOpen.
+func (s *RoutineService) SetMaxOpen(ctx context.Context, root string, limit int) error {
+	if limit < 1 || limit > MaxRoutineOpen {
+		return invalidArgument(fmt.Sprintf("give a limit from 1 to %d", MaxRoutineOpen))
+	}
+
+	return s.update(ctx, root, func(set *settings.RoutineSet) error {
+		set.MaxOpen = limit
+
+		return nil
+	})
+}
+
+// routineTaskReserve is de ruimte in MaxAgentTask die Run overhoudt voor de grenzen.
+const routineTaskReserve = 2000
+
+// update past de set van root aan onder het slot.
+func (s *RoutineService) update(ctx context.Context, root string, edit func(*settings.RoutineSet) error) error {
+	main, err := s.mainOf(ctx, root)
+	if err != nil {
+		return err
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	set, err := s.load(main)
+	if err != nil {
+		return err
+	}
+	if err := edit(&set); err != nil {
+		return err
+	}
+
+	return toError(s.store.SetRoutines(main, set))
+}
+
+// load leest de set van main en zet de ingebouwde routine erbij als die nog ontbreekt.
+func (s *RoutineService) load(main string) (settings.RoutineSet, error) {
+	set, err := s.store.Routines(main)
+	if err != nil {
+		return settings.RoutineSet{}, toError(err)
+	}
+	if !slices.ContainsFunc(set.Routines, func(r settings.Routine) bool { return r.ID == BuiltinRoutineTests }) {
+		builtin := settings.Routine{ID: BuiltinRoutineTests, Title: "Fix newly failing tests", Task: builtinRoutineTask, Builtin: true, Runs: []settings.RoutineRun{}}
+		set.Routines = append([]settings.Routine{builtin}, set.Routines...)
+	}
+
+	return set, nil
+}
+
+// refresh beoordeelt de runs van alle routines tegen git en de gebeurtenissen, pauzeert routines
+// met te veel afwijzingen en bewaart dat. De aanroeper houdt het slot.
+func (s *RoutineService) refresh(ctx context.Context, root, main string) (routineView, error) {
+	set, err := s.load(main)
+	if err != nil {
+		return routineView{}, err
+	}
+
+	view := routineView{set: set, states: map[string][]runState{}, max: set.MaxOpen}
+	if view.max <= 0 {
+		view.max = settings.DefaultRoutineLimit
+	}
+
+	rejected := map[string]bool{}
+	if s.lessons != nil {
+		events, err := s.lessons.LessonEvents(main)
+		if err != nil {
+			return routineView{}, toError(err)
+		}
+		for _, event := range events {
+			if event.Kind == LessonRejected {
+				rejected[event.Branch] = true
+			}
+		}
+	}
+
+	branches := map[string]git.Branch{}
+	list, err := s.workspace.git.Branches(ctx, root)
+	if err != nil {
+		return routineView{}, toError(err)
+	}
+	for _, b := range list {
+		if !b.Remote {
+			branches[b.Name] = b
+		}
+	}
+
+	changed := false
+	for i, routine := range view.set.Routines {
+		states := make([]runState, len(routine.Runs))
+		for j, run := range routine.Runs {
+			states[j] = s.classify(ctx, root, run, branches, rejected)
+			if states[j].open() {
+				view.open++
+			}
+		}
+		view.states[routine.ID] = states
+
+		if !routine.Paused && rejectedInARow(routine, states) >= routineRejectLimit {
+			reason := fmt.Sprintf("Its last %d branches were all rejected. Change the task, then resume it.", routineRejectLimit)
+			view.set.Routines[i].Paused = true
+			view.set.Routines[i].PausedReason = reason
+			view.set.Routines[i].PausedAt = s.now().UTC()
+			view.pausedBy = append(view.pausedBy, routine.Title)
+			changed = true
+		}
+	}
+
+	if changed {
+		if err := s.store.SetRoutines(main, view.set); err != nil {
+			return routineView{}, toError(err)
+		}
+		if s.onPaused != nil {
+			for _, title := range view.pausedBy {
+				s.onPaused(title, fmt.Sprintf("Its last %d branches were all rejected, so it paused itself.", routineRejectLimit))
+			}
+		}
+	}
+
+	return view, nil
+}
+
+// classify zegt wat er van de run geworden is.
+func (s *RoutineService) classify(ctx context.Context, root string, run settings.RoutineRun, branches map[string]git.Branch, rejected map[string]bool) runState {
+	if rejected[run.Branch] {
+		return runRejected
+	}
+	branch, ok := branches[run.Branch]
+	if !ok {
+		return runGone
+	}
+	if run.Base != "" && branch.Commit == run.Base {
+		return runWaiting
+	}
+	if merged, err := s.workspace.git.IsAncestor(ctx, root, branch.Commit, "HEAD"); err == nil && merged {
+		return runMerged
+	}
+
+	return runProposed
+}
+
+// rejectedInARow telt de afwijzingen achter elkaar, vanaf de nieuwste run die na het laatste
+// hervatten begon. Een run die nog open staat of weg is, onderbreekt de reeks niet; een gemergde
+// run wel.
+func rejectedInARow(routine settings.Routine, states []runState) int {
+	count := 0
+	for i := len(routine.Runs) - 1; i >= 0; i-- {
+		if !routine.Runs[i].Started.After(routine.ResumedAt) {
+			break
+		}
+		switch states[i] {
+		case runRejected:
+			count++
+		case runMerged:
+			return count
+		case runGone, runWaiting, runProposed:
+		}
+	}
+
+	return count
+}
+
+// whyNot geeft de reden waarom de routine op plaats i nu niet start, of "" als hij kan.
+func (v routineView) whyNot(i int) string {
+	routine := v.set.Routines[i]
+	if routine.Paused {
+		return "paused: " + routine.PausedReason
+	}
+	for j, state := range v.states[routine.ID] {
+		if state.open() {
+			return "its previous branch is still open: " + routine.Runs[j].Branch
+		}
+	}
+	if v.open >= v.max {
+		return fmt.Sprintf("the repository already has %d open routine branches (the limit is %d)", v.open, v.max)
+	}
+
+	return ""
+}
+
+// list maakt de lijst voor de gebruiker.
+func (s *RoutineService) list(v routineView) RoutineList {
+	out := RoutineList{Routines: make([]RoutineInfo, 0, len(v.set.Routines)), MaxOpen: v.max, Open: v.open}
+	for i, routine := range v.set.Routines {
+		info := RoutineInfo{
+			ID: routine.ID, Title: routine.Title, Task: routine.Task, Builtin: routine.Builtin,
+			Paused: routine.Paused, PausedReason: routine.PausedReason,
+			Rejected: rejectedInARow(routine, v.states[routine.ID]),
+		}
+		if n := len(routine.Runs); n > 0 {
+			started := routine.Runs[n-1].Started
+			info.LastRun = &started
+		}
+		for j, state := range v.states[routine.ID] {
+			if state.open() {
+				info.OpenBranch = routine.Runs[j].Branch
+				info.OpenState = "proposed"
+				if state == runWaiting {
+					info.OpenState = "waiting"
+				}
+			}
+		}
+		info.WhyNot = v.whyNot(i)
+		info.CanRun = info.WhyNot == ""
+		out.Routines = append(out.Routines, info)
+	}
+
+	return out
+}
+
+// prompt maakt de opdracht voor Claude Code: de tekst van de gebruiker, en wat een routine nooit
+// doet. De grenzen voor agents (roadmap 25) staan erin, zodat de agent ze kent voordat hij begint.
+func (s *RoutineService) prompt(_ context.Context, main, task string) (string, error) {
+	var b strings.Builder
+	b.WriteString(task)
+	b.WriteString("\n\nYou are a background routine: you only propose. Work on this branch and commit there; do not push or merge.")
+	b.WriteString(" When you are done, report your status as done.")
+
+	if s.boundaries != nil {
+		boundaries, err := s.boundaries.AgentBoundaries(main)
+		if err != nil {
+			return "", toError(err)
+		}
+		if len(boundaries) > 0 {
+			b.WriteString("\nDo not change files in these paths: ")
+			for i, boundary := range boundaries[:min(len(boundaries), maxBoundaryLines)] {
+				if i > 0 {
+					b.WriteString("; ")
+				}
+				b.WriteString(boundary.Pattern)
+				if boundary.Reason != "" {
+					b.WriteString(" (" + boundary.Reason + ")")
+				}
+			}
+			b.WriteString(".")
+		}
+	}
+
+	return b.String(), nil
+}
+
+// routineName is de naam van de worktree van een run: routine-<id>-<datum en tijd>.
+func routineName(id string, at time.Time) string {
+	return "routine-" + id + "-" + at.UTC().Format("20060102-150405")
+}
+
+// mainOf geeft de hoofdwerkmap van de repository van root: daaronder staan de routines.
+func (s *RoutineService) mainOf(ctx context.Context, root string) (string, error) {
+	if err := s.workspace.require(root); err != nil {
+		return "", err
+	}
+
+	worktrees, err := s.workspace.git.Worktrees(ctx, root)
+	if err != nil {
+		return "", toError(err)
+	}
+	if len(worktrees) == 0 {
+		return "", &Error{Code: CodeInternal, Detail: "git listed no worktrees"}
+	}
+
+	return worktrees[0].Path, nil
+}
