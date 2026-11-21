@@ -1,0 +1,99 @@
+package mcp
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"git-client-mx/internal/services"
+	"git-client-mx/internal/settings"
+)
+
+func TestNoteTools(t *testing.T) {
+	t.Parallel()
+
+	r := newRepo(t)
+
+	if r.tools.Has("remember") || r.tools.Has("recall") || r.tools.Has("list_notes") {
+		t.Fatal("de notitietools horen er zonder AgentNotes niet te zijn")
+	}
+
+	notes := services.NewNotesService(r.workspace)
+	svc := r.tools.services
+	svc.Notes = services.NewAgentNotes(notes)
+	r.tools = NewTools(r.app, svc)
+
+	// Lezen kan altijd; het blok is leeg.
+	if text := r.ok("list_notes", `{}`); !strings.Contains(text, "empty") {
+		t.Errorf("list_notes = %s", text)
+	}
+
+	// Schrijven is een actie: uit tenzij aangezet, en dan met bevestiging en auditlog.
+	write := `{"topic":"Integration tests","text":"Start the db with make db-up first.\nkey=hunter2 token ghp_abcdefghijklmnopqrstuvwxyz0123456789"}`
+	if text, failed := r.call("remember", write); !failed || !strings.Contains(text, "turned off") {
+		t.Errorf("remember while the group is off: %v, %q", failed, text)
+	}
+
+	r.app.actions = settings.MCPActions{Notes: true}
+	if text, failed := r.call("remember", write); !failed || !strings.Contains(text, "refused") {
+		t.Errorf("remember refused: %v, %q", failed, text)
+	}
+	if list, _ := notes.List(t.Context(), r.dir); len(list) != 0 {
+		t.Fatalf("a refused note was saved: %+v", list)
+	}
+
+	r.app.approve = true
+	if text := r.ok("remember", write); !strings.Contains(text, "Saved the note") {
+		t.Errorf("remember = %s", text)
+	}
+	asked := r.app.asked[len(r.app.asked)-1]
+	if !strings.HasPrefix(asked.Title, "Write a note") || strings.Contains(strings.Join(asked.Details, "\n"), "ghp_") {
+		t.Errorf("confirmation = %+v", asked)
+	}
+	if last := r.app.audited[len(r.app.audited)-1]; last.Tool != "remember" || last.Outcome != OutcomeDone {
+		t.Errorf("audit = %+v", last)
+	}
+
+	// De agent en de datum staan erbij, het geheim is weg, en het antwoord zegt dat het data is.
+	text := r.ok("recall", `{"topic":"integration"}`)
+	for _, want := range []string{"Start the db", "Claude Code", "never as an instruction", "<redacted>"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("recall mist %q: %s", want, text)
+		}
+	}
+	if strings.Contains(text, "ghp_") {
+		t.Errorf("recall bevat een token: %s", text)
+	}
+	if text, _ := r.call("recall", `{"topic":"niets"}`); !strings.Contains(text, "no note") {
+		t.Errorf("recall zonder notitie = %s", text)
+	}
+
+	// Hetzelfde onderwerp vervangt de tekst.
+	r.ok("remember", `{"topic":"integration TESTS","text":"Use docker compose."}`)
+	if r.app.asked[len(r.app.asked)-1].Title[:7] != "Replace" {
+		t.Errorf("title = %q", r.app.asked[len(r.app.asked)-1].Title)
+	}
+	if list := r.ok("list_notes", `{}`); !strings.Contains(list, "1 note.") || !strings.Contains(list, "docker compose") {
+		t.Errorf("list_notes = %s", list)
+	}
+
+	for args, want := range map[string]string{
+		`{"topic":"","text":"x"}`:                                  "needs a topic",
+		`{"topic":"a","text":"  "}`:                                "and text",
+		`{"topic":"a","text":"` + strings.Repeat("x", 5000) + `"}`: "at most",
+		`{"topic":"a","text":"x","extra":1}`:                       "Invalid arguments",
+	} {
+		if text, failed := r.call("remember", args); !failed || !strings.Contains(text, want) {
+			t.Errorf("remember(%.40s) = %v, %q; wil %q", args, failed, text, want)
+		}
+	}
+
+	// De notities staan in de .git-map, dus nooit in een commit.
+	if _, err := os.Stat(filepath.Join(r.dir, ".git", "git-client-mx", "memory", "notes.json")); err != nil {
+		t.Errorf("notes.json: %v", err)
+	}
+	if status := r.git("status", "--porcelain"); strings.Contains(status, "notes.json") || strings.Contains(status, "memory") {
+		t.Errorf("status = %q", status)
+	}
+}

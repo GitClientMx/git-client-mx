@@ -215,6 +215,9 @@ func main() {
 		Undo:       services.NewUndoService(workspace),
 		Snapshots:  services.NewSnapshotService(workspace, store),
 	}
+	// Het gedeelde notitieblok van agents (82): de gebruiker leest en bewerkt het, agents gebruiken remember en recall.
+	notes := services.NewNotesService(workspace)
+	toolServices.Notes = services.NewAgentNotes(notes)
 	// De opdracht van een agent-groep staat boven de conflicten van zijn branch (roadmap 88).
 	services.KeepConflictGroupsIn(toolServices.Conflicts, store)
 
@@ -393,6 +396,7 @@ func main() {
 			application.NewService(services.NewCIFeedbackService(workspace, forges, worktrees)),
 			application.NewService(services.NewReviewFeedbackService(workspace, forges, worktrees)),
 			application.NewService(services.NewLocalReviewService(workspace, worktrees)),
+			application.NewService(notes),
 			application.NewService(services.NewReadOrderService(workspace)),
 			application.NewService(services.NewSecretService(workspace, store)),
 			application.NewService(mcp.NewEndpointService(endpoint)),
