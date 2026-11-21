@@ -118,6 +118,23 @@ alleen een tekst in het dossier. De test als commit komt later.
 **Risico.** Een tegenspeler die altijd "iets" vindt. Daarom telt alleen een test die aantoonbaar
 faalt op de branch en slaagt op de basis: de app draait hem op beide.
 
+**Status (22 nov. 2026).** Gebouwd: de eerste stap.
+
+- AdversaryService (`internal/services/adversary.go`) start via CreateAgents (zoals een routine, 80) een
+  wegwerp-worktree `break-<naam>-<tijd>` op een eigen branch vanaf de agent-branch; de frontend start er
+  Claude Code in. De vaste Engelse opdracht noemt de gewijzigde bestanden, dat alleen nieuwe testbestanden
+  mogen, en de grenzen van 25; alles gaat door `internal/redact`. De tegenspeler komt nooit in de wachtrij.
+- Meldt hij done (of drukt de gebruiker op "Check now"), dan sorteert de app wat hij aanraakte: toegevoegde
+  testbestanden (met inhoud bewaard), aangepaste bestaande tests (niet gecontroleerd) en al het andere
+  (genegeerd). Voor Go draait ze de nieuwe tests (`go test -run` met hun namen, per pakket, zoals 76) in
+  twee wegwerp-worktrees: op de branch en op het afsplitspunt, met alleen zijn testbestanden erbij.
+- Alleen "found" als de test op de branch faalt (en niet door een compileerfout) en op de basis slaagt.
+  Slaagt hij op de branch: "nothing found". Alle andere gevallen, ook andere talen, zijn "unverified".
+- Daarna gaan de worktree, zijn branch en zijn terminal weg. De uitkomst (alleen in het geheugen) staat in
+  het dossier onder "Try to break it", met de tests ter inzage.
+- Bewust niet: de test als commit op een voorstel-branch, een extra poort in de wachtrij, bewaren over een
+  herstart, en controle van andere talen dan Go.
+
 ## 69. Mutatiecheck op nieuwe tests
 
 **Probleem.** Agents schrijven tests die altijd slagen. De smells (21) vangen overgeslagen tests en

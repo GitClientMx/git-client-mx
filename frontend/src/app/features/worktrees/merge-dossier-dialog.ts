@@ -8,6 +8,7 @@ import { describeError } from '../../core/wails/error-messages';
 import { inputValue, plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { AdversarySection } from './adversary';
 import { scopeReasonLabel, scopeText } from './dossier-scope-text';
 import { RelatedTestsSection } from './related-tests';
 import { LocalReview } from '../review/local-review';
@@ -73,7 +74,7 @@ export function dossierSummary(dossier: MergeDossier): string {
  */
 @Component({
   selector: 'app-merge-dossier-dialog',
-  imports: [Icon, LocalReview, ReadOrderList, RelatedTestsSection, RoundDiff, StateDot],
+  imports: [AdversarySection, Icon, LocalReview, ReadOrderList, RelatedTestsSection, RoundDiff, StateDot],
   templateUrl: './merge-dossier-dialog.html',
   styleUrl: './merge-dossier-dialog.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
