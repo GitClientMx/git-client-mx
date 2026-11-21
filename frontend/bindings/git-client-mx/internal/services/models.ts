@@ -301,6 +301,11 @@ export enum AttentionKind {
      * AttentionQueue: een item in de merge-wachtrij is klaar om te mergen, of mislukt.
      */
     AttentionQueue = "queue",
+
+    /**
+     * AttentionSemantic: twee agent-branches mergen schoon maar bouwen samen niet (semantische controle, 81).
+     */
+    AttentionSemantic = "semantic",
 };
 
 /**
@@ -9163,6 +9168,149 @@ export class SecretScan {
 }
 
 /**
+ * SemanticReport is de stand van de semantische controle van een repository.
+ */
+export class SemanticReport {
+    /**
+     * Command is het controlecommando van de repository; leeg betekent dat de controle uit staat.
+     */
+    "command": string;
+    "warnings": SemanticWarning[];
+
+    /**
+     * Checking zegt dat er nu een paar gecontroleerd wordt, of er een wacht.
+     */
+    "checking": boolean;
+
+    /**
+     * Pairs is hoeveel paren onder controle staan; Skipped hoeveel er buiten vielen door de grens.
+     */
+    "pairs": number;
+    "skipped": number;
+
+    /** Creates a new SemanticReport instance. */
+    constructor($$source: Partial<SemanticReport> = {}) {
+        if (!("command" in $$source)) {
+            this["command"] = "";
+        }
+        if (!("warnings" in $$source)) {
+            this["warnings"] = [];
+        }
+        if (!("checking" in $$source)) {
+            this["checking"] = false;
+        }
+        if (!("pairs" in $$source)) {
+            this["pairs"] = 0;
+        }
+        if (!("skipped" in $$source)) {
+            this["skipped"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SemanticReport instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SemanticReport {
+        const $$createField1_0 = $$createType147;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("warnings" in $$parsedSource) {
+            $$parsedSource["warnings"] = $$createField1_0($$parsedSource["warnings"]);
+        }
+        return new SemanticReport($$parsedSource as Partial<SemanticReport>);
+    }
+}
+
+/**
+ * SemanticSide is één kant van een paar: een agent-worktree.
+ */
+export class SemanticSide {
+    "name": string;
+    "path": string;
+    "branch": string;
+
+    /** Creates a new SemanticSide instance. */
+    constructor($$source: Partial<SemanticSide> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("branch" in $$source)) {
+            this["branch"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SemanticSide instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SemanticSide {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new SemanticSide($$parsedSource as Partial<SemanticSide>);
+    }
+}
+
+/**
+ * SemanticWarning is een paar agent-branches dat schoon mergt maar samen niet bouwt.
+ */
+export class SemanticWarning {
+    "first": SemanticSide;
+    "second": SemanticSide;
+
+    /**
+     * Command is het controlecommando dat faalde; ExitCode zijn exitcode.
+     */
+    "command": string;
+    "exitCode": number;
+
+    /**
+     * Output is het eind van de uitvoer van het commando.
+     */
+    "output": string;
+
+    /** Creates a new SemanticWarning instance. */
+    constructor($$source: Partial<SemanticWarning> = {}) {
+        if (!("first" in $$source)) {
+            this["first"] = (new SemanticSide());
+        }
+        if (!("second" in $$source)) {
+            this["second"] = (new SemanticSide());
+        }
+        if (!("command" in $$source)) {
+            this["command"] = "";
+        }
+        if (!("exitCode" in $$source)) {
+            this["exitCode"] = 0;
+        }
+        if (!("output" in $$source)) {
+            this["output"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SemanticWarning instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SemanticWarning {
+        const $$createField0_0 = $$createType148;
+        const $$createField1_0 = $$createType148;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("first" in $$parsedSource) {
+            $$parsedSource["first"] = $$createField0_0($$parsedSource["first"]);
+        }
+        if ("second" in $$parsedSource) {
+            $$parsedSource["second"] = $$createField1_0($$parsedSource["second"]);
+        }
+        return new SemanticWarning($$parsedSource as Partial<SemanticWarning>);
+    }
+}
+
+/**
  * ShareRow is een bestand of map direct onder de bekeken map.
  */
 export class ShareRow {
@@ -9244,7 +9392,7 @@ export class SideIntents {
      * Creates a new SideIntents instance from a string or object.
      */
     static createFrom($$source: any = {}): SideIntents {
-        const $$createField0_0 = $$createType147;
+        const $$createField0_0 = $$createType150;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("entries" in $$parsedSource) {
             $$parsedSource["entries"] = $$createField0_0($$parsedSource["entries"]);
@@ -9550,9 +9698,9 @@ export class SigningInfo {
      * Creates a new SigningInfo instance from a string or object.
      */
     static createFrom($$source: any = {}): SigningInfo {
-        const $$createField0_0 = $$createType148;
-        const $$createField1_0 = $$createType148;
-        const $$createField2_0 = $$createType148;
+        const $$createField0_0 = $$createType151;
+        const $$createField1_0 = $$createType151;
+        const $$createField2_0 = $$createType151;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("global" in $$parsedSource) {
             $$parsedSource["global"] = $$createField0_0($$parsedSource["global"]);
@@ -9725,7 +9873,7 @@ export class SigningPlan {
      * Creates a new SigningPlan instance from a string or object.
      */
     static createFrom($$source: any = {}): SigningPlan {
-        const $$createField1_0 = $$createType150;
+        const $$createField1_0 = $$createType153;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("changes" in $$parsedSource) {
             $$parsedSource["changes"] = $$createField1_0($$parsedSource["changes"]);
@@ -10069,7 +10217,7 @@ export class SplitCommit {
      * Creates a new SplitCommit instance from a string or object.
      */
     static createFrom($$source: any = {}): SplitCommit {
-        const $$createField1_0 = $$createType152;
+        const $$createField1_0 = $$createType155;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("units" in $$parsedSource) {
             $$parsedSource["units"] = $$createField1_0($$parsedSource["units"]);
@@ -10126,7 +10274,7 @@ export class SplitFile {
      * Creates a new SplitFile instance from a string or object.
      */
     static createFrom($$source: any = {}): SplitFile {
-        const $$createField4_0 = $$createType154;
+        const $$createField4_0 = $$createType157;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("hunks" in $$parsedSource) {
             $$parsedSource["hunks"] = $$createField4_0($$parsedSource["hunks"]);
@@ -10226,7 +10374,7 @@ export class SplitPlan {
      */
     static createFrom($$source: any = {}): SplitPlan {
         const $$createField3_0 = $$createType116;
-        const $$createField4_0 = $$createType156;
+        const $$createField4_0 = $$createType159;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("commits" in $$parsedSource) {
             $$parsedSource["commits"] = $$createField3_0($$parsedSource["commits"]);
@@ -10282,7 +10430,7 @@ export class SplitRequest {
      * Creates a new SplitRequest instance from a string or object.
      */
     static createFrom($$source: any = {}): SplitRequest {
-        const $$createField2_0 = $$createType158;
+        const $$createField2_0 = $$createType161;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("commits" in $$parsedSource) {
             $$parsedSource["commits"] = $$createField2_0($$parsedSource["commits"]);
@@ -10525,8 +10673,8 @@ export class Status {
      */
     static createFrom($$source: any = {}): Status {
         const $$createField0_0 = $$createType127;
-        const $$createField4_0 = $$createType160;
-        const $$createField5_0 = $$createType161;
+        const $$createField4_0 = $$createType163;
+        const $$createField5_0 = $$createType164;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField0_0($$parsedSource["head"]);
@@ -11371,7 +11519,7 @@ export class TreeListing {
      * Creates a new TreeListing instance from a string or object.
      */
     static createFrom($$source: any = {}): TreeListing {
-        const $$createField2_0 = $$createType163;
+        const $$createField2_0 = $$createType166;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("entries" in $$parsedSource) {
             $$parsedSource["entries"] = $$createField2_0($$parsedSource["entries"]);
@@ -11798,12 +11946,12 @@ export class WorktreeInfo {
     static createFrom($$source: any = {}): WorktreeInfo {
         const $$createField14_0 = $Create.DateFromTime;
         const $$createField16_0 = $Create.DateFromTime;
-        const $$createField19_0 = $$createType165;
+        const $$createField19_0 = $$createType168;
         const $$createField20_0 = $$createType11;
-        const $$createField21_0 = $$createType167;
-        const $$createField22_0 = $$createType167;
+        const $$createField21_0 = $$createType170;
+        const $$createField22_0 = $$createType170;
         const $$createField23_0 = $$createType51;
-        const $$createField24_0 = $$createType169;
+        const $$createField24_0 = $$createType172;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastActivity" in $$parsedSource) {
             $$parsedSource["lastActivity"] = $$createField14_0($$parsedSource["lastActivity"]);
@@ -11872,8 +12020,8 @@ export class WorktreeList {
      * Creates a new WorktreeList instance from a string or object.
      */
     static createFrom($$source: any = {}): WorktreeList {
-        const $$createField2_0 = $$createType171;
-        const $$createField3_0 = $$createType173;
+        const $$createField2_0 = $$createType174;
+        const $$createField3_0 = $$createType176;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("worktrees" in $$parsedSource) {
             $$parsedSource["worktrees"] = $$createField2_0($$parsedSource["worktrees"]);
@@ -12107,31 +12255,34 @@ const $$createType142 = SecretCommit.createFrom;
 const $$createType143 = $Create.Array($$createType142);
 const $$createType144 = SecretFinding.createFrom;
 const $$createType145 = $Create.Array($$createType144);
-const $$createType146 = ConflictIntent.createFrom;
+const $$createType146 = SemanticWarning.createFrom;
 const $$createType147 = $Create.Array($$createType146);
-const $$createType148 = SigningConfig.createFrom;
-const $$createType149 = ConfigChange.createFrom;
+const $$createType148 = SemanticSide.createFrom;
+const $$createType149 = ConflictIntent.createFrom;
 const $$createType150 = $Create.Array($$createType149);
-const $$createType151 = SplitUnit.createFrom;
-const $$createType152 = $Create.Array($$createType151);
-const $$createType153 = SplitHunk.createFrom;
-const $$createType154 = $Create.Array($$createType153);
-const $$createType155 = SplitFile.createFrom;
-const $$createType156 = $Create.Array($$createType155);
-const $$createType157 = SplitCommit.createFrom;
-const $$createType158 = $Create.Array($$createType157);
-const $$createType159 = FileStatus.createFrom;
-const $$createType160 = $Create.Array($$createType159);
-const $$createType161 = OperationState.createFrom;
-const $$createType162 = TreeItem.createFrom;
+const $$createType151 = SigningConfig.createFrom;
+const $$createType152 = ConfigChange.createFrom;
+const $$createType153 = $Create.Array($$createType152);
+const $$createType154 = SplitUnit.createFrom;
+const $$createType155 = $Create.Array($$createType154);
+const $$createType156 = SplitHunk.createFrom;
+const $$createType157 = $Create.Array($$createType156);
+const $$createType158 = SplitFile.createFrom;
+const $$createType159 = $Create.Array($$createType158);
+const $$createType160 = SplitCommit.createFrom;
+const $$createType161 = $Create.Array($$createType160);
+const $$createType162 = FileStatus.createFrom;
 const $$createType163 = $Create.Array($$createType162);
-const $$createType164 = DiffStat.createFrom;
-const $$createType165 = $Create.Nullable($$createType164);
-const $$createType166 = WorktreeOverlap.createFrom;
-const $$createType167 = $Create.Array($$createType166);
-const $$createType168 = BoundaryFile.createFrom;
-const $$createType169 = $Create.Array($$createType168);
-const $$createType170 = WorktreeInfo.createFrom;
-const $$createType171 = $Create.Array($$createType170);
-const $$createType172 = WorktreeGroup.createFrom;
-const $$createType173 = $Create.Array($$createType172);
+const $$createType164 = OperationState.createFrom;
+const $$createType165 = TreeItem.createFrom;
+const $$createType166 = $Create.Array($$createType165);
+const $$createType167 = DiffStat.createFrom;
+const $$createType168 = $Create.Nullable($$createType167);
+const $$createType169 = WorktreeOverlap.createFrom;
+const $$createType170 = $Create.Array($$createType169);
+const $$createType171 = BoundaryFile.createFrom;
+const $$createType172 = $Create.Array($$createType171);
+const $$createType173 = WorktreeInfo.createFrom;
+const $$createType174 = $Create.Array($$createType173);
+const $$createType175 = WorktreeGroup.createFrom;
+const $$createType176 = $Create.Array($$createType175);

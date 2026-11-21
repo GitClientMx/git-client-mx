@@ -11,6 +11,7 @@ import {
   McpShow,
   MergequeueChanged,
   RepoChanged,
+  SemanticChanged,
   SyncProgress as SyncProgressEvent,
   TerminalExited,
   TerminalOutput as TerminalOutputEvent,
@@ -202,6 +203,8 @@ import {
   TestSuggestion,
   UndoItem,
   UndoService,
+  SemanticReport,
+  SemanticService,
   UpdateService,
   UpdateStatus,
   WorktreeList,
@@ -376,6 +379,9 @@ export type {
   SecretFinding,
   SecretHistory,
   SecretScan,
+  SemanticReport,
+  SemanticSide,
+  SemanticWarning,
   TagRequest,
   Terminal,
   TerminalPrompt,
@@ -1978,6 +1984,46 @@ export class Backend {
   onMergeQueue(handler: (main: string) => void): () => void {
 
     return Events.On(MergequeueChanged, (event) => handler(event.data));
+  }
+
+  /** De stand van de semantische controle van paren agent-branches; een aanroep start ook de controle van wat een nieuwe commit kreeg. */
+  semanticConflicts(root: string): Promise<SemanticReport> {
+
+    return call(() => SemanticService.List(root));
+  }
+
+  /** Geeft de agent op `path` de opdracht om de semantische botsing met de worktree op `other` te herstellen. */
+  sendSemanticFeedback(root: string, path: string, other: string): Promise<FeedbackDelivery> {
+
+    return call(() => SemanticService.SendFeedback(root, path, other));
+  }
+
+  /** Breekt de semantische controle af; ze begint pas opnieuw na een nieuwe commit. */
+  stopSemanticCheck(root: string): Promise<void> {
+
+    return call(() => SemanticService.Stop(root));
+  }
+
+  /** Het controlecommando (bouwen of type-check, geen tests) van de semantische controle; leeg is uit. */
+  buildCommand(root: string): Promise<string> {
+
+    return call(() => SemanticService.BuildCommand(root));
+  }
+
+  /** Bewaart het controlecommando van de semantische controle voor deze repository; leeg zet de controle uit. */
+  setBuildCommand(root: string, command: string): Promise<void> {
+
+    return call(() => SemanticService.SetBuildCommand(root, command));
+  }
+
+  /**
+   * Roept `handler` aan als de uitslagen van de semantische controle van een repository veranderen, met zijn hoofdwerkmap.
+   *
+   * @returns een functie die het luisteren stopt.
+   */
+  onSemanticConflicts(handler: (main: string) => void): () => void {
+
+    return Events.On(SemanticChanged, (event) => handler(event.data));
   }
 
   /** Start Claude Code in de worktree op `path`, in een terminal in de app zelf; geeft die terminal. */

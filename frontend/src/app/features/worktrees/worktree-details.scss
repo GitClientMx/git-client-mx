@@ -75,6 +75,28 @@
   &__editing {
     color: var(--color-warning);
   }
+
+  // Samen niet te bouwen: een waarschuwing, geen conflict.
+  &--semantic {
+    color: var(--color-warning);
+  }
+
+  &__output {
+    color: var(--color-text);
+
+    summary {
+      cursor: pointer;
+    }
+
+    pre {
+      max-height: 240px;
+      margin: var(--space-1) 0 0;
+      overflow: auto;
+      white-space: pre-wrap;
+      font-family: var(--font-mono);
+      font-size: var(--font-size-sm);
+    }
+  }
 }
 
 .body {

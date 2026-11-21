@@ -3,6 +3,7 @@ import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 
 import { FileNavigation } from '../../core/state/file-navigation';
+import { SemanticStore } from '../../core/state/semantic-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { CommitFile, WorktreeInfo } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
@@ -14,6 +15,7 @@ import { Splitter } from '../../shared/ui/splitter';
 import { boundaryChange } from './boundaries';
 import { RequestStatus } from '../requests/request-status';
 import { PromptTimeline } from './prompt-timeline';
+import { semanticTitle } from './semantic-text';
 import { WorktreeActions } from './worktree-actions';
 import { WorktreeStateLabel } from './worktree-state';
 import { divergenceText, timeAgo } from './worktree-text';
@@ -38,8 +40,13 @@ export class WorktreeDetails {
   protected readonly actions = inject(WorktreeActions);
   protected readonly navigation = inject(FileNavigation);
   protected readonly clipboard = inject(Clipboard);
+  protected readonly semantic = inject(SemanticStore);
 
   readonly worktree = input.required<WorktreeInfo>();
+
+  protected readonly semanticTitle = semanticTitle;
+  /** De waarschuwingen van de semantische controle waarin deze worktree een kant is. */
+  protected readonly semanticWarnings = computed(() => this.semantic.warningsOf(this.worktree()));
 
   protected readonly divergence = divergenceText;
   protected readonly plural = plural;

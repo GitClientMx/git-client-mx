@@ -7,6 +7,7 @@ import { ForgeStore } from '../../core/state/forge-store';
 import { IssueStore } from '../../core/state/issue-store';
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { OperationStore } from '../../core/state/operation-store';
+import { SemanticStore } from '../../core/state/semantic-store';
 import { TaskQueueStore } from '../../core/state/task-queue-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
@@ -14,7 +15,7 @@ import { WorktreeStore } from '../../core/state/worktree-store';
 import { askNewAgent, NewAgentInitial } from './new-agent-dialog';
 import { issueAgentName, issueTask, parseIssueNumber } from './issue-task';
 import { askTask } from './task-dialog';
-import { AgentState, Backend, BoundaryFile, QueuedTask, QueueItem, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
+import { AgentState, Backend, BoundaryFile, QueuedTask, QueueItem, SemanticWarning, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
 import { toAppError } from '../../core/wails/app-error';
 import { describeError } from '../../core/wails/error-messages';
 import { confirmChainRebase } from './chain-rebase-dialog';
@@ -49,6 +50,7 @@ export class WorktreeActions {
   private readonly repositories = inject(RepositoryStore);
   private readonly terminals = inject(TerminalStore);
   private readonly queue = inject(MergeQueueStore);
+  private readonly semantic = inject(SemanticStore);
   private readonly forge = inject(ForgeStore);
   private readonly issues = inject(IssueStore);
   private readonly taskQueue = inject(TaskQueueStore);
@@ -494,6 +496,67 @@ export class WorktreeActions {
     if (result !== null) {
       await this.queue.setTestCommand(result.value);
     }
+  }
+
+  /**
+   * Vraagt het controlecommando van de semantische controle (81): wat de app op de achtergrond draait
+   * op een proef-merge van twee agent-branches. Alleen bouwen of type-check, geen tests. Leeg zet de
+   * controle uit.
+   */
+  async editBuildCommand(): Promise<void> {
+
+    const result = await prompt(this.dialog, {
+      title: 'Build check for pairs of agents',
+      label: 'Command',
+      value: this.semantic.command(),
+      confirm: 'Save',
+      command: true,
+      optional: true,
+      hint: 'Runs in the background in a fresh checkout of a trial merge of two open agent branches that merge cleanly, '
+        + 'after a commit on one of them, to warn when they cannot build together. Use something fast that only builds or '
+        + 'type-checks, for example "go build ./..." or "npx tsc --noEmit"; no tests. Install dependencies first if it needs them. '
+        + 'It is stored in the app, not in the repository. Leave it empty to switch the check off.',
+    });
+
+    if (result !== null) {
+      await this.semantic.setCommand(result.value);
+    }
+  }
+
+  /**
+   * Send to both agents bij een waarschuwing van de semantische controle: beide krijgen de opdracht
+   * de botsing te herstellen, in hun terminal in de app als ze daar draaien. Wat niet verstuurd is,
+   * gaat naar het klembord (van de laatste die er niet mee kon).
+   */
+  async sendSemantic(warning: SemanticWarning): Promise<void> {
+
+    const deliveries = await this.semantic.sendBoth(warning);
+
+    if (deliveries === null) {
+      return;
+    }
+
+    const unsent = deliveries.filter((delivery) => !delivery.sent);
+
+    if (unsent.length === 0) {
+      this.store.announce(`Sent the build failure to Claude Code in ${warning.first.name} and ${warning.second.name}.`);
+
+      return;
+    }
+
+    const prompts = unsent.map((delivery) => delivery.prompt);
+
+    if (!this.clipboard.copy(prompts.at(-1) ?? '')) {
+      this.store.announce('Could not copy the request to the clipboard.');
+
+      return;
+    }
+
+    this.store.announce(
+      unsent.length === deliveries.length
+        ? `Copied the request for ${warning.second.name}: paste it into its Claude Code session. An agent in a terminal of the app gets it directly.`
+        : 'One agent did not take the request in its terminal; it is on the clipboard: paste it into its Claude Code session.',
+    );
   }
 
   /**

@@ -29,6 +29,7 @@ declare module "@wailsio/runtime" {
             "mcp:show": mcp$0.ShowRequest;
             "mergequeue:changed": string;
             "repo:changed": string;
+            "semantic:changed": string;
             "sync:progress": services$0.SyncProgress;
             "terminal:exited": services$0.TerminalExit;
             "terminal:output": services$0.TerminalOutput;

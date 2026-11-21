@@ -38,6 +38,7 @@ import * as ReviewFeedbackService from "./reviewfeedbackservice.js";
 import * as SSHKeyService from "./sshkeyservice.js";
 import * as SearchService from "./searchservice.js";
 import * as SecretService from "./secretservice.js";
+import * as SemanticService from "./semanticservice.js";
 import * as SigningService from "./signingservice.js";
 import * as SnapshotService from "./snapshotservice.js";
 import * as StashService from "./stashservice.js";
@@ -87,6 +88,7 @@ export {
     SSHKeyService,
     SearchService,
     SecretService,
+    SemanticService,
     SigningService,
     SnapshotService,
     StashService,
@@ -291,6 +293,9 @@ export {
     SecretFinding,
     SecretHistory,
     SecretScan,
+    SemanticReport,
+    SemanticSide,
+    SemanticWarning,
     ShareRow,
     SideIntents,
     Signature,
