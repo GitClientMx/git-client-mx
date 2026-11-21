@@ -5,6 +5,7 @@ description: Interactive rebase lets you reorder, reword, combine and drop recen
 
 import Diagram from '../../components/Diagram.astro';
 import rebaseSvg from '../../assets/diagrams/rebase.svg?raw';
+import splitSvg from '../../assets/diagrams/split.svg?raw';
 
 ## The problem
 
@@ -63,6 +64,12 @@ the first one. You then:
 - give each commit a **message**;
 - pick, for each **hunk** (a block of changed lines) in each file, the commit it belongs to;
 - or press **One commit per file** to start from a split by file.
+
+<Diagram
+  svg={splitSvg}
+  label="One commit with four files and six hunks is divided into three commits: the rate limiter, rejecting clients over the limit, and the documentation."
+  caption="One big commit becomes several, with the same final content."
+/>
 
 A file that is new, deleted, renamed, binary or has a changed mode cannot be cut into hunks, so it goes into one commit
 as a whole. Each commit shows how many changes it holds, and the dialog tells you what is missing before it lets you split.

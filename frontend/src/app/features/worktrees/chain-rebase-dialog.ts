@@ -79,7 +79,12 @@ export interface ChainRebaseChoice {
     }
 
     .chain-rebase__subject {
+      margin-right: var(--space-1);
       font-weight: 600;
+    }
+
+    .chain-rebase__list code {
+      margin-right: var(--space-1);
     }
 
     .chain-rebase__heading {

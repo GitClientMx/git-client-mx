@@ -3,6 +3,9 @@ title: Run Claude Code agents in parallel (the cockpit)
 description: Give each Claude Code agent its own worktree and branch, follow all of them in one view, and see which agents will clash before you merge.
 ---
 
+import Diagram from '../../components/Diagram.astro';
+import chainSvg from '../../assets/diagrams/agent-chain.svg?raw';
+
 ## The problem
 
 One Claude Code session is easy to follow. Three at once are not: which one is still working, which is
@@ -75,7 +78,13 @@ follow. If A's branch is gone by then, nothing holds B back.
 
 A normal merge of A puts A's tip in your main branch, so B is let through by itself. A squash or rebase merge on the
 forge does not: the commits on main are new ones, A's tip is not in main's history, and B stays blocked behind
-"merge that one first". For that case B's details show **Rebase onto <main branch>…** next to the note.
+"merge that one first". For that case B's details show **Rebase onto &lt;main branch&gt;…** next to the note.
+
+<Diagram
+  svg={chainSvg}
+  label="Before: main has A as one squashed commit, while agent b still contains A's two commits and its own two. After Rebase onto main: agent b's own two commits sit on top of main."
+  caption="Rebase onto replays only B's own commits on the new main."
+/>
 
 The button asks for a plan first and shows a dialog with the commits of B itself (not A's) that will be replayed on
 your main branch, oldest first. **Rebase** replays them in B's worktree and removes the link with A, so B no longer

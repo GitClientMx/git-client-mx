@@ -3,6 +3,9 @@ title: Stage and commit exactly what you mean
 description: Choose which files, hunks or single lines go into a commit, read the diff, discard safely, and commit or amend.
 ---
 
+import Diagram from '../../components/Diagram.astro';
+import absorbSvg from '../../assets/diagrams/absorb.svg?raw';
+
 ## The problem
 
 You spent an hour on a feature and fixed an unrelated typo on the way. Your working tree now holds two
@@ -119,6 +122,12 @@ in your working tree. **Undo** brings the branch back and stages the fix again.
 When one fix belongs in one commit, **Fix up…** is enough. When you stage several fixes at once, press
 **Absorb…** next to it. The app sends each staged change to the commit that last changed those lines
 (found with blame), among your last commits up to the first merge commit.
+
+<Diagram
+  svg={absorbSvg}
+  label="Three staged changes: one goes to the commit Fix the low tide detection, one to Document the API, and one stays staged because its lines come from an older commit."
+  caption="Each staged change goes to the commit that last changed its lines; what is unclear stays staged."
+/>
 
 The dialog shows, per commit, which changes go into it, and below that what stays where it is, with the
 reason. A change stays when it touches lines of more than one commit, when the lines come from an older
