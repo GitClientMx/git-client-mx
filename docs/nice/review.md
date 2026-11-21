@@ -155,3 +155,19 @@ lockfiles) en de vinkjes. Claude voor de zin per bestand daarna.
 
 **Risico.** Een zin die niet klopt. Daarom toont elke zin de bestandsnaam en de diffstat ernaast, en
 is hij hooguit een hulp: de diff zelf blijft het gezag.
+**Status (21 nov. 2026).** Gebouwd: de eerste stap en de zin per bestand.
+
+- ReadOrderService (`internal/services/read_order.go`) sorteert de bestanden van een branch in vaste
+  volgorde: productiecode, tests, lockfiles, herformatteringen. De classificatie komt uit de scope van
+  het dossier (lockfiles, herformattering) en de smells (`isTestFile`); binnen een groep op pad.
+- Het vinkje "gelezen" staat lokaal in `<.git>/git-client-mx/read/<branch>.json` en bewaart de blob van
+  de versie die je zag. Verandert een bestand in een volgende ronde, dan staat het weer ongelezen met de
+  aantekening "changed since you read it". Het staat nooit in een commit.
+- De lijst staat in het merge-dossier (sectie Reading order) en in Compare (weergave Reading order, als B
+  een lokale branch is).
+- De zin per bestand ("Why are these here?") gaat door de Prompt-bouwer van 72: met preview, doorstrepen
+  en de bevestigingsinstelling. Claude krijgt de onderwerpen van de commits en per bestand de naam, de
+  diffstat en een stuk van de diff. De app laat een zin weg bij een bestand dat niet in de diff zit of
+  dat je doorstreepte. De zin staat naast de diffstat; de diff blijft het gezag.
+- Bewust niet: een volgorde door Claude (de vaste regel volstaat), de opdracht van de agent in de prompt
+  (alleen de commitonderwerpen), en een knop "alles gelezen".

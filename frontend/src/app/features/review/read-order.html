@@ -7,6 +7,12 @@
   } @else {
     <div class="read__bar">
       <span class="read__line" role="status">{{ summary() }}</span>
+      @if (canAsk()) {
+        <button type="button" class="button button--small" [disabled]="asking()" title="Claude writes one sentence per file; the diff stays the proof" (click)="askWhy()">
+          <app-icon name="sparkles" [size]="14" />
+          {{ asking() ? 'Asking Claude…' : 'Why are these here?' }}
+        </button>
+      }
       <label class="read__only">
         <input type="checkbox" [checked]="onlyUnread()" (change)="onlyUnread.set($any($event.target).checked)" />
         Only unread
@@ -30,6 +36,12 @@
               <span class="read__stat">{{ stat(entry) }}</span>
               @if (entry.changed) {
                 <span class="read__changed" title="You marked an earlier version of this file as read; it changed since">changed since you read it</span>
+              }
+              @if (reasons().get(entry.path); as why) {
+                <span class="read__why selectable" title="A sentence from Claude, based on the commit subjects and the diff. The diff is the proof.">
+                  <app-icon name="sparkles" [size]="12" />
+                  {{ why }}
+                </span>
               }
             </li>
           }

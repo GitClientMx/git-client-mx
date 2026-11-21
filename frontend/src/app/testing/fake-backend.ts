@@ -870,6 +870,11 @@ export function createFakeBackend(): FakeBackend {
       confirm: false,
     }),
     sendCommitMessage: vi.fn<Backend['sendCommitMessage']>().mockResolvedValue({ summary: 'Voorstel', description: '' }),
+    previewFileReasons: vi.fn<Backend['previewFileReasons']>().mockResolvedValue({
+      prompt: { id: 'p2', function: 'file_reasons', label: 'why each file is in the diff', model: 'claude-haiku-5-5', system: 'Say why.', parts: [] },
+      confirm: false,
+    }),
+    sendFileReasons: vi.fn<Backend['sendFileReasons']>().mockResolvedValue({ reasons: [] }),
     discardPreview: vi.fn<Backend['discardPreview']>().mockResolvedValue(undefined),
     confirmBeforeSending: vi.fn<Backend['confirmBeforeSending']>().mockResolvedValue(false),
     setConfirmBeforeSending: vi.fn<Backend['setConfirmBeforeSending']>().mockResolvedValue(undefined),

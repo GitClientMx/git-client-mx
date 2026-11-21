@@ -1,9 +1,10 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { AssistantStore } from '../../core/state/assistant-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { ChangeKind, ReadEntry, ReadGroup } from '../../core/wails/backend';
-import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { assistantStatus, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { ReadOrderList } from './read-order';
 import { readSections, readSummary } from './read-order-text';
 
@@ -81,5 +82,21 @@ describe('ReadOrderList', () => {
 
     await vi.waitFor(() => expect(backend.setFileRead).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', 'b_test.go', 'a'.repeat(40), true));
     await vi.waitFor(() => expect(root.querySelector('.read__line')?.textContent).toContain('2 of 4 files still to read'));
+  });
+
+  it('vraagt Claude waarom de bestanden erbij zitten en toont de zin naast de naam', async () => {
+    backend.sendFileReasons.mockResolvedValue({ reasons: [{ file: 'b.go', why: 'Adds the limiter.' }, { file: 'nergens.go', why: 'verzonnen' }] });
+    backend.assistantStatus.mockResolvedValue(assistantStatus({ hasKey: true }));
+    await TestBed.inject(AssistantStore).loadStatus();
+
+    const root = await render();
+    const ask = [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Why are these here?')) as HTMLButtonElement;
+
+    ask.click();
+
+    await vi.waitFor(() => expect(root.querySelector('.read__why')?.textContent).toContain('Adds the limiter.'));
+    expect(backend.previewFileReasons).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', 'b', 'h', true);
+    expect(backend.sendFileReasons).toHaveBeenCalledWith(REPOSITORY.root, 'p2', []);
+    expect(root.querySelectorAll('.read__why')).toHaveLength(1);
   });
 });
