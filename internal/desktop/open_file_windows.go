@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"context"
 	"fmt"
 	"os/exec"
 	"syscall"
@@ -13,7 +14,7 @@ import (
 func OpenFile(editor, file string) error {
 	if editor == "" {
 		// rundll32 doet wat dubbelklikken in Verkenner doet, zonder shell die het pad kan lezen als commando.
-		cmd := exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", file)
+		cmd := exec.CommandContext(context.Background(), "rundll32.exe", "url.dll,FileProtocolHandler", file)
 		cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW}
 
 		return startDetached(cmd)
@@ -24,7 +25,7 @@ func OpenFile(editor, file string) error {
 		return err
 	}
 
-	cmd := exec.Command(parts[0], append(parts[1:], file)...) //nolint:gosec // De editor is de keuze van de gebruiker, zonder shell.
+	cmd := exec.CommandContext(context.Background(), parts[0], append(parts[1:], file)...) //nolint:gosec // De editor is de keuze van de gebruiker, zonder shell.
 
 	return startDetached(cmd)
 }
