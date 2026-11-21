@@ -83,7 +83,7 @@ func NewLocalReviewService(workspace *Workspace, worktrees *WorktreeService) *Lo
 
 // Threads geeft de gesprekken bij branch, de oudste eerst.
 func (s *LocalReviewService) Threads(ctx context.Context, root, branch string) ([]LocalThread, error) {
-	file, _, err := s.read(ctx, root, branch)
+	file, err := s.read(ctx, root, branch)
 	if err != nil {
 		return nil, err
 	}
@@ -264,11 +264,13 @@ type reviewPlace struct {
 var unsafeFileChars = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
 
 // read leest het bestand van branch.
-func (s *LocalReviewService) read(ctx context.Context, root, branch string) (localReviewFile, reviewPlace, error) {
+func (s *LocalReviewService) read(ctx context.Context, root, branch string) (localReviewFile, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	return s.readLocked(ctx, root, branch)
+	file, _, err := s.readLocked(ctx, root, branch)
+
+	return file, err
 }
 
 // readLocked leest het bestand van branch; een branch zonder bestand heeft geen gesprekken. s.mu is al genomen.
@@ -338,9 +340,9 @@ func writeLocalReview(place reviewPlace, file localReviewFile) error {
 type RoundSource string
 
 const (
-	// RoundFromReview: de tip van de branch toen de gebruiker gesprekken naar de agent stuurde.
+	// RoundFromReview is de tip van de branch toen de gebruiker gesprekken naar de agent stuurde.
 	RoundFromReview RoundSource = "review"
-	// RoundFromReflog: de stand van de branch vóór zijn laatste beweging, volgens zijn reflog.
+	// RoundFromReflog is de stand van de branch vóór zijn laatste beweging, volgens zijn reflog.
 	RoundFromReflog RoundSource = "reflog"
 	// maxRoundDiff is hoeveel tekens van de uitvoer van range-diff we tonen.
 	maxRoundDiff = 200_000
@@ -422,7 +424,7 @@ func (s *LocalReviewService) RoundDiff(ctx context.Context, root, path string) (
 // reflog vóór de laatste beweging, mits die eigen commits had: de stand waarop de branch werd aangemaakt is geen ronde. Leeg
 // als er geen is.
 func (s *LocalReviewService) previousRound(ctx context.Context, root, branch, tip, base string) (string, RoundSource, error) {
-	file, _, err := s.read(ctx, root, branch)
+	file, err := s.read(ctx, root, branch)
 	if err != nil {
 		return "", "", err
 	}
