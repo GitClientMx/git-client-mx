@@ -2,10 +2,6 @@
 
 <div class="meta">
   <div class="meta__actions" role="toolbar" aria-label="Commit actions">
-    <button type="button" class="button button--small" (click)="copyHash()">
-      <app-icon [name]="copied() ? 'check' : 'copy'" [size]="14" />
-      {{ copied() ? 'Copied' : 'Copy hash' }}
-    </button>
     @if (menu(); as actions) {
       <button type="button" class="button button--small" [cdkMenuTriggerFor]="actions">
         <app-icon name="menu" [size]="14" />

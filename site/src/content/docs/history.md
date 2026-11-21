@@ -49,7 +49,7 @@ Pick a commit and the bottom half fills in:
 - The diff of the file you select. The buttons **History** and **Blame** above the diff show all commits that
   touched this file, and who last changed each line (see [Blame and line history](../blame-and-line-history/)).
 
-**Copy hash** copies the full hash. **Actions** opens the same menu as a right-click on a commit.
+**Actions** above the title opens the same menu as a right-click on a commit; **Copy hash** is in it.
 
 ### Filters and search
 

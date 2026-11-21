@@ -165,7 +165,7 @@ describe('HistoryPage', () => {
     expect(root.querySelector('.intent')).toBeNull();
   });
 
-  it('zet Copy hash en Actions boven de titel van de commit', async () => {
+  it('zet Actions boven de titel van de commit, en Copy hash zit in dat menu', async () => {
     const copy = vi.spyOn(TestBed.inject(Clipboard), 'copy').mockReturnValue(true);
     const root = await render();
 
@@ -183,14 +183,22 @@ describe('HistoryPage', () => {
     const buttons = [...toolbar.querySelectorAll('button')];
 
     expect(title !== null && toolbar.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(buttons.map((button) => button.textContent?.trim())).toEqual(['Copy hash', 'Actions']);
-    expect(buttons.map((button) => button.querySelector('app-icon')?.getAttribute('data-icon'))).toEqual(['copy', 'menu']);
+    expect(buttons.map((button) => button.textContent?.trim())).toEqual(['Actions']);
+    expect(buttons[0].querySelector('app-icon')?.getAttribute('data-icon')).toBe('menu');
 
     buttons[0].click();
 
+    const item = await vi.waitFor(() => {
+      const found = [...document.querySelectorAll<HTMLElement>('[cdkmenuitem]')].find((entry) => entry.textContent?.trim() === 'Copy hash');
+
+      expect(found).toBeDefined();
+
+      return found as HTMLElement;
+    });
+
+    item.click();
+
     expect(copy).toHaveBeenCalledWith(expect.stringMatching(/^bbbbbbb2/));
-    await vi.waitFor(() => expect(buttons[0].textContent?.trim()).toBe('Copied'));
-    expect(buttons[0].querySelector('app-icon')?.getAttribute('data-icon')).toBe('check');
   });
 
   it('kiest met de pijltjes de volgende commit', async () => {

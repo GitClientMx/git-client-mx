@@ -2,7 +2,7 @@ import { Listbox, Option } from '@angular/aria/listbox';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, TemplateRef, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, TemplateRef, computed, inject, input, output } from '@angular/core';
 
 import { FileNavigation } from '../../core/state/file-navigation';
 import { ChangeKind, CommitDetails, CommitFile } from '../../core/wails/backend';
@@ -46,7 +46,6 @@ export class CommitDetailsView {
   /** Van een verwijderd bestand is er op deze commit niets om blame op te doen. */
   protected readonly deleted = ChangeKind.ChangeDeleted;
 
-  protected readonly copied = signal(false);
   /** De bestanden, die met een treffer eerst; verder in de volgorde van git. */
   protected readonly files = computed(() => {
     const matches = new Set(this.matches());
@@ -89,14 +88,6 @@ export class CommitDetailsView {
   protected dir(file: CommitFile): string {
 
     return splitPath(file.path).dir;
-  }
-
-  protected copyHash(): void {
-
-    if (this.clipboard.copy(this.details().hash)) {
-      this.copied.set(true);
-      setTimeout(() => this.copied.set(false), 1500);
-    }
   }
 
   protected choose(file: CommitFile): void {
