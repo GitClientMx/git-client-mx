@@ -44,6 +44,13 @@ export function Close(id: string): $CancellablePromise<void> {
 }
 
 /**
+ * ConfirmBeforeSending zegt of de repository eerst om bevestiging vraagt voordat er iets naar Claude gaat.
+ */
+export function ConfirmBeforeSending(root: string): $CancellablePromise<boolean> {
+    return $Call.ByID(1876009458, root);
+}
+
+/**
  * Decide is het antwoord op een plan of vraag van Claude.
  */
 export function Decide(id: string, request: string, approved: boolean, note: string): $CancellablePromise<void> {
@@ -51,11 +58,28 @@ export function Decide(id: string, request: string, approved: boolean, note: str
 }
 
 /**
+ * DiscardPreview gooit een preview weg die niet verstuurd werd.
+ */
+export function DiscardPreview(id: string): $CancellablePromise<void> {
+    return $Call.ByID(4180205235, id);
+}
+
+/**
+ * PreviewCommitMessage bouwt de tekst die naar Claude zou gaan voor een commitbericht, en bewaart hem onder een
+ * id. SendCommitMessage verstuurt precies dit object; er wordt niets opnieuw opgebouwd.
+ */
+export function PreviewCommitMessage(root: string): $CancellablePromise<$models.PromptPreview> {
+    return $Call.ByID(505352357, root).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
  * RemoveKey haalt de sleutel weg.
  */
 export function RemoveKey(): $CancellablePromise<$models.Status> {
     return $Call.ByID(1376755324).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -71,7 +95,7 @@ export function Restore(root: string, id: string): $CancellablePromise<void> {
  */
 export function RestorePoints(root: string): $CancellablePromise<$models.RestorePoint[]> {
     return $Call.ByID(4293077090, root).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
     });
 }
 
@@ -82,7 +106,7 @@ export function RestorePoints(root: string): $CancellablePromise<$models.Restore
  */
 export function ReviewBranch(root: string, base: string, head: string, branch: string): $CancellablePromise<services$0.QueueReview> {
     return $Call.ByID(1396743857, root, base, head, branch).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType5($result);
     });
 }
 
@@ -92,7 +116,7 @@ export function ReviewBranch(root: string, base: string, head: string, branch: s
  */
 export function ReviewStaged(root: string): $CancellablePromise<$models.Review> {
     return $Call.ByID(4271170703, root).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType6($result);
     });
 }
 
@@ -102,7 +126,7 @@ export function ReviewStaged(root: string): $CancellablePromise<$models.Review> 
  */
 export function SaveKey(key: string): $CancellablePromise<$models.Status> {
     return $Call.ByID(3727835711, key).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -111,8 +135,25 @@ export function SaveKey(key: string): $CancellablePromise<$models.Status> {
  */
 export function SaveModel(model: string): $CancellablePromise<$models.Status> {
     return $Call.ByID(4069599053, model).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
+}
+
+/**
+ * SendCommitMessage verstuurt de Prompt van PreviewCommitMessage, zonder de stukken in excluded, en geeft het
+ * voorgestelde bericht. Wat er verstuurd is, komt in het commandolog.
+ */
+export function SendCommitMessage(root: string, id: string, excluded: string[]): $CancellablePromise<$models.CommitMessage> {
+    return $Call.ByID(2045487341, root, id, excluded).then(($result: any) => {
+        return $$createType7($result);
+    });
+}
+
+/**
+ * SetConfirmBeforeSending bewaart de keuze voor de repository.
+ */
+export function SetConfirmBeforeSending(root: string, confirm: boolean): $CancellablePromise<void> {
+    return $Call.ByID(150515004, root, confirm);
 }
 
 /**
@@ -127,7 +168,7 @@ export function Start(root: string, trouble: $models.Trouble): $CancellablePromi
  */
 export function Status(): $CancellablePromise<$models.Status> {
     return $Call.ByID(1169115367).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -140,11 +181,13 @@ export function Stop(id: string): $CancellablePromise<void> {
 
 /**
  * SuggestCommitMessage vraagt Claude om een commitbericht voor wat in root gestaged is. De
- * gestagede diff gaat daarvoor naar Anthropic.
+ * gestagede diff gaat daarvoor naar Anthropic. Vraagt de repository om bevestiging vooraf (roadmap
+ * 72), dan weigert dit met CodeConfirmRequired: de frontend gaat dan via PreviewCommitMessage en
+ * SendCommitMessage, zodat de gebruiker de tekst eerst ziet.
  */
 export function SuggestCommitMessage(root: string): $CancellablePromise<$models.CommitMessage> {
     return $Call.ByID(907239075, root).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType7($result);
     });
 }
 
@@ -155,7 +198,7 @@ export function SuggestCommitMessage(root: string): $CancellablePromise<$models.
  */
 export function SuggestResolution(root: string, path: string, text: string, ours: string, theirs: string): $CancellablePromise<$models.BlockResolution[]> {
     return $Call.ByID(3756167623, root, path, text, ours, theirs).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType9($result);
     });
 }
 
@@ -172,11 +215,12 @@ export function WriteMergeMessage(root: string, dossier: services$0.MergeDossier
 
 // Private type creation functions
 const $$createType0 = $models.HistoryAnswer.createFrom;
-const $$createType1 = $models.Status.createFrom;
-const $$createType2 = $models.RestorePoint.createFrom;
-const $$createType3 = $Create.Array($$createType2);
-const $$createType4 = services$0.QueueReview.createFrom;
-const $$createType5 = $models.Review.createFrom;
-const $$createType6 = $models.CommitMessage.createFrom;
-const $$createType7 = $models.BlockResolution.createFrom;
-const $$createType8 = $Create.Array($$createType7);
+const $$createType1 = $models.PromptPreview.createFrom;
+const $$createType2 = $models.Status.createFrom;
+const $$createType3 = $models.RestorePoint.createFrom;
+const $$createType4 = $Create.Array($$createType3);
+const $$createType5 = services$0.QueueReview.createFrom;
+const $$createType6 = $models.Review.createFrom;
+const $$createType7 = $models.CommitMessage.createFrom;
+const $$createType8 = $models.BlockResolution.createFrom;
+const $$createType9 = $Create.Array($$createType8);

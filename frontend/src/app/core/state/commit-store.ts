@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, CommitMessage, Review } from '../wails/backend';
+import { Backend, CommitMessage, PromptPreview, Review } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
 
@@ -98,6 +98,85 @@ export class CommitStore {
       return null;
     } finally {
       this.suggestingState.set(false);
+    }
+  }
+
+  /** Of deze repository eerst wil zien en bevestigen wat er naar Claude gaat; zonder antwoord geldt de veilige kant. */
+  async confirmBeforeSending(): Promise<boolean> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined) {
+      return false;
+    }
+
+    try {
+      return await this.backend.confirmBeforeSending(root);
+    } catch {
+      return true;
+    }
+  }
+
+  /** Bewaart per repository of de preview altijd eerst komt. */
+  async setConfirmBeforeSending(confirm: boolean): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root !== undefined) {
+      await this.backend.setConfirmBeforeSending(root, confirm);
+    }
+  }
+
+  /** Bouwt de tekst die naar Claude zou gaan voor een commitbericht; `null` als dat niet lukte. */
+  async preview(): Promise<PromptPreview | null> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined || this.suggestingState()) {
+      return null;
+    }
+
+    this.suggestErrorState.set(null);
+
+    try {
+      return await this.backend.previewCommitMessage(root);
+    } catch (error) {
+      this.suggestErrorState.set(toAppError(error));
+
+      return null;
+    }
+  }
+
+  /** Stuurt de geziene preview, zonder de doorgestreepte stukken; `null` als dat niet lukte. */
+  async sendPreview(id: string, excluded: string[]): Promise<CommitMessage | null> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined || this.suggestingState()) {
+      return null;
+    }
+
+    this.suggestingState.set(true);
+    this.suggestErrorState.set(null);
+
+    try {
+      return await this.backend.sendCommitMessage(root, id, excluded);
+    } catch (error) {
+      this.suggestErrorState.set(toAppError(error));
+
+      return null;
+    } finally {
+      this.suggestingState.set(false);
+    }
+  }
+
+  /** Gooit een preview weg die niet verstuurd werd. */
+  async discardPreview(id: string): Promise<void> {
+
+    try {
+      await this.backend.discardPreview(id);
+    } catch {
+      // Een preview die blijft hangen verdwijnt vanzelf: de backend bewaart er maar een paar.
     }
   }
 

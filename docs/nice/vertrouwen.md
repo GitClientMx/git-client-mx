@@ -47,6 +47,8 @@ andere functies, omdat ze allemaal door dezelfde bouwer van de prompt gaan.
 **Risico.** Een preview die niet precies is wat er wordt verstuurd. Daarom bouwt de app de tekst één
 keer, laat die zien, en verstuurt hetzelfde object; er is geen tweede route.
 
+**Status (21 nov. 2026).** Eerste stap gebouwd voor het commitbericht. internal/assistant/preview.go heeft de gedeelde bouwer: een Prompt met stukken (PromptPart) die al door internal/redact zijn; Prompt.Complete verstuurt precies dat object en schrijft de verstuurde tekst als regel met Kind: "claude" en Sent in het commandolog. Het commitbericht gaat via BuildCommitMessagePrompt (een stuk per bestand, die de gebruiker kan doorstrepen) en Service.PreviewCommitMessage / SendCommitMessage; de instelling per repository (ConfirmBeforeSending) maakt SuggestCommitMessage tot een fout (ssistant_confirm_required), zodat de preview dan niet te omzeilen is. In de UI: de knop Show what is sent in het commitpaneel en het venster sent-dialog.ts. Nog niet: doorstrepen van losse regels, de andere functies (merge-editor, review, vragen 61, merge-bericht) zijn nog niet gemigreerd (zij bouwen hun tekst nog zelf; ze sluiten aan met een eigen bouwer die een Prompt teruggeeft), de instelling staat alleen in het venster zelf, en de instelling geldt per pad van de worktree waarin je zit, niet per hoofdrepository.
+
 ## 73. Geheimen vóór de commit
 
 **Probleem.** Een sleutel in een commit is er één te veel; opruimen na een push is pijnlijk.

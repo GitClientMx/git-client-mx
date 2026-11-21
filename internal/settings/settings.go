@@ -18,6 +18,43 @@ import (
 	"time"
 )
 
+// ConfirmBeforeSending zegt of de app, voordat er iets naar Claude gaat, eerst de tekst laat zien en om
+// bevestiging vraagt (roadmap 72), voor de repository met hoofdwerkmap repository. Standaard uit: de preview
+// is er dan op verzoek. Het staat in de instellingen van de app en niet in de repository.
+func (s *Store) ConfirmBeforeSending(repository string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return false, err
+	}
+
+	return d.ConfirmSend[repositoryKey(repository)], nil
+}
+
+// SetConfirmBeforeSending bewaart de keuze voor de repository; uit haalt hem weg.
+func (s *Store) SetConfirmBeforeSending(repository string, confirm bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	key := repositoryKey(repository)
+	if !confirm {
+		delete(d.ConfirmSend, key)
+	} else {
+		if d.ConfirmSend == nil {
+			d.ConfirmSend = map[string]bool{}
+		}
+		d.ConfirmSend[key] = true
+	}
+
+	return s.save(d)
+}
+
 // MaxRecent is hoeveel recente repositories we onthouden.
 const MaxRecent = 12
 
@@ -59,6 +96,8 @@ type data struct {
 	IssueTrackers map[string][]IssueTracker `json:"issueTrackers,omitempty"`
 	// ShareNotes is per repository (zie repositoryKey) of de notes van agents bij een release meegaan.
 	ShareNotes map[string]bool `json:"shareNotes,omitempty"`
+	// ConfirmSend is per repository (zie repositoryKey) of de app eerst laat zien en bevestigen wat er naar Claude gaat.
+	ConfirmSend map[string]bool `json:"confirmSend,omitempty"`
 }
 
 // IssueTracker is een tracker buiten de forge: een issue met sleutel Prefix-nummer (PROJ-45) is een link naar URL, waarin

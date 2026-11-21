@@ -811,6 +811,14 @@ export function createFakeBackend(): FakeBackend {
     suggestResolution: vi.fn<Backend['suggestResolution']>().mockResolvedValue([]),
     reviewStaged: vi.fn<Backend['reviewStaged']>().mockResolvedValue({ summary: '', findings: [] }),
     suggestCommitMessage: vi.fn<Backend['suggestCommitMessage']>().mockResolvedValue({ summary: 'Voorstel', description: '' }),
+    previewCommitMessage: vi.fn<Backend['previewCommitMessage']>().mockResolvedValue({
+      prompt: { id: 'p1', function: 'commit_message', label: 'commit message', model: 'claude-haiku-5-5', system: 'Write a message.', parts: [] },
+      confirm: false,
+    }),
+    sendCommitMessage: vi.fn<Backend['sendCommitMessage']>().mockResolvedValue({ summary: 'Voorstel', description: '' }),
+    discardPreview: vi.fn<Backend['discardPreview']>().mockResolvedValue(undefined),
+    confirmBeforeSending: vi.fn<Backend['confirmBeforeSending']>().mockResolvedValue(false),
+    setConfirmBeforeSending: vi.fn<Backend['setConfirmBeforeSending']>().mockResolvedValue(undefined),
     restore: vi.fn<Backend['restore']>().mockResolvedValue(undefined),
     onAssistantEvent: vi.fn<Backend['onAssistantEvent']>((handler) => {
       assistantListeners.add(handler);

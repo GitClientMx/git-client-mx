@@ -70,7 +70,7 @@ func TestSuggestCommitMessage(t *testing.T) {
 		t.Errorf("model = %v", body["model"])
 	}
 	content := fmt.Sprint(body["messages"])
-	for _, want := range []string{"Branch: main", "tweede", "eerste", "+drie", "a.txt | 2"} {
+	for _, want := range []string{"Branch: main", "tweede", "eerste", "+drie"} {
 		if !strings.Contains(content, want) {
 			t.Errorf("request misses %q: %s", want, content)
 		}

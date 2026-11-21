@@ -68,6 +68,15 @@
             type="button"
             class="button button--small"
             [disabled]="!canSuggest()"
+            title="Show the exact text that Suggest with Claude would send, after secrets are removed, and strike what should stay out."
+            (click)="showSent()"
+          >
+            Show what is sent
+          </button>
+          <button
+            type="button"
+            class="button button--small"
+            [disabled]="!canSuggest()"
             title="Claude checks the staged changes for bugs, leftover debug code, secrets and files that do not belong in the commit. The diff is sent to Anthropic for this."
             (click)="review()"
           >

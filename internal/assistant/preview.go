@@ -1,0 +1,160 @@
+package assistant
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/anthropics/anthropic-sdk-go/v2"
+	"github.com/anthropics/anthropic-sdk-go/v2/option"
+
+	"git-client-mx/internal/git"
+	"git-client-mx/internal/redact"
+)
+
+// De preview van wat naar Claude gaat (roadmap 72). Een AI-functie bouwt zijn prompt één keer als
+// Prompt; die Prompt wordt getoond, en dezelfde Prompt wordt verstuurd (Complete). Er is geen
+// tweede route: de tekst op het scherm is de tekst die over de lijn gaat, min wat de gebruiker
+// doorstreepte. Alles in een Prompt is al door internal/redact gegaan.
+//
+// Een andere functie (merge-editor, review, vragen) sluit later aan door een eigen bouwer te
+// schrijven die een Prompt teruggeeft, en Complete te gebruiken in plaats van zelf een client te maken.
+
+// ErrNothingSelected betekent: de gebruiker streepte alles door wat Claude zou lezen.
+var ErrNothingSelected = errors.New("assistant: nothing left to send")
+
+// PromptPart is een stuk van wat Claude te lezen krijgt, bijvoorbeeld de diff van één bestand.
+type PromptPart struct {
+	// ID is stabiel binnen de Prompt; de gebruiker wijst er een doorgestreept stuk mee aan.
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	// Text is de tekst na redactie, precies zoals hij verstuurd wordt.
+	Text string `json:"text"`
+	// Optional zegt dat de gebruiker dit stuk mag doorstrepen; kopjes en de context blijven.
+	Optional bool `json:"optional"`
+	// Redactions is hoe vaak <redacted> in Text staat.
+	Redactions int `json:"redactions"`
+}
+
+// Prompt is wat een AI-functie naar Claude stuurt.
+type Prompt struct {
+	// ID wijst de Prompt aan bij het versturen, nadat de gebruiker hem gezien heeft.
+	ID string `json:"id"`
+	// Function is de naam van de functie, zoals "commit_message"; ook het label in het commandolog.
+	Function string `json:"function"`
+	Label    string `json:"label"`
+	Model    string `json:"model"`
+	// System is de vaste instructie; hij staat erbij zodat de preview echt alles toont.
+	System string       `json:"system"`
+	Parts  []PromptPart `json:"parts"`
+
+	// Dir en MaxTokens horen bij het versturen en niet bij de preview.
+	Dir       string `json:"-"`
+	MaxTokens int64  `json:"-"`
+}
+
+// newPart maakt een stuk van tekst; het redigeert en telt.
+func newPart(id, label, text string, optional bool) PromptPart {
+	text = redact.Secrets(text)
+
+	return PromptPart{ID: id, Label: label, Text: text, Optional: optional, Redactions: strings.Count(text, redact.Marker)}
+}
+
+// User is de tekst van de gebruiker aan Claude zonder de stukken in excluded.
+func (p Prompt) User(excluded []string) string {
+	skip := make(map[string]bool, len(excluded))
+	for _, id := range excluded {
+		skip[id] = true
+	}
+
+	texts := make([]string, 0, len(p.Parts))
+	for _, part := range p.Parts {
+		if part.Optional && skip[part.ID] {
+			continue
+		}
+		texts = append(texts, part.Text)
+	}
+
+	return strings.Join(texts, "\n\n")
+}
+
+// remaining zegt of er na het doorstrepen nog een optioneel stuk overblijft; zonder dat is er niets om te lezen.
+func (p Prompt) remaining(excluded []string) bool {
+	skip := make(map[string]bool, len(excluded))
+	for _, id := range excluded {
+		skip[id] = true
+	}
+
+	for _, part := range p.Parts {
+		if part.Optional && !skip[part.ID] {
+			return true
+		}
+	}
+
+	return false
+}
+
+// Complete stuurt de Prompt zonder de stukken in excluded naar Claude en geeft de tekst van het antwoord. Wat er
+// verstuurd is, komt in het commandolog (ook als de aanroep mislukt: dan is het wel verstuurd).
+func (p Prompt) Complete(ctx context.Context, log *git.CommandLog, key string, excluded []string, extra ...option.RequestOption) (string, error) {
+	if !p.remaining(excluded) {
+		return "", ErrNothingSelected
+	}
+
+	user := p.User(excluded)
+	started := time.Now()
+
+	text, err := p.send(ctx, key, user, extra)
+
+	entry := git.CommandEntry{
+		Start:      started,
+		Dir:        p.Dir,
+		Command:    fmt.Sprintf("claude %s: %s", p.Model, p.Label),
+		DurationMs: time.Since(started).Milliseconds(),
+		Kind:       "claude",
+		Sent:       "System prompt:\n" + p.System + "\n\nMessage:\n" + user,
+	}
+	if err != nil {
+		entry.ExitCode = 1
+		entry.Output = clipText(redact.Secrets(err.Error()), 500)
+	}
+	log.Record(entry)
+
+	return text, err
+}
+
+func (p Prompt) send(ctx context.Context, key, user string, extra []option.RequestOption) (string, error) {
+	client := anthropic.NewClient(clientOptions(key, extra)...)
+	message, err := client.Beta.Messages.New(ctx, anthropic.BetaMessageNewParams{
+		Model:     anthropic.Model(p.Model),
+		MaxTokens: p.MaxTokens,
+		System:    []anthropic.BetaTextBlockParam{{Text: p.System}},
+		Messages:  []anthropic.BetaMessageParam{anthropic.NewBetaUserMessage(anthropic.NewBetaTextBlock(user))},
+	})
+	if err != nil {
+		return "", err
+	}
+	if message.StopReason == anthropic.BetaStopReasonRefusal {
+		return "", problemError{ProblemRefused}
+	}
+
+	var text strings.Builder
+	for _, block := range message.Content {
+		if block.Type == "text" {
+			text.WriteString(block.Text)
+		}
+	}
+
+	return text.String(), nil
+}
+
+// clipText kapt af op size tekens.
+func clipText(text string, size int) string {
+	if cut(text, size) == text {
+		return text
+	}
+
+	return cut(text, size) + "…"
+}

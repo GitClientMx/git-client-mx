@@ -164,6 +164,83 @@ describe('CommitPanel met een voorstel van Claude', () => {
     await vi.waitFor(() => expect(TestBed.inject(ChangesStore).selection()).toEqual({ path: 'a.txt', area: 'staged' }));
   });
 
+  describe('Show what is sent', () => {
+
+    function mockPreview(confirm: boolean): void {
+
+      backend.previewCommitMessage.mockResolvedValue({
+        prompt: {
+          id: 'p1',
+          function: 'commit_message',
+          label: 'commit message',
+          model: 'claude-haiku-5-5',
+          system: 'Write a message.',
+          parts: [
+            { id: 'diff', label: 'Staged diff', text: 'Staged diff:', optional: false, redactions: 0 },
+            { id: 'file:0', label: 'a.txt', text: '+drie', optional: true, redactions: 0 },
+            { id: 'file:1', label: 'b.txt', text: '+url = https://jan:<redacted>@github.com', optional: true, redactions: 1 },
+          ],
+        },
+        confirm,
+      });
+    }
+
+    function button(label: string): HTMLButtonElement | undefined {
+
+      return [...document.querySelectorAll<HTMLButtonElement>('.sent button')].find((b) => b.textContent?.trim() === label);
+    }
+
+    function showButton(root: HTMLElement): HTMLButtonElement | undefined {
+
+      return [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Show what is sent'));
+    }
+
+    it('markeert wat is weggepoetst en stuurt zonder het doorgestreepte bestand', async () => {
+      mockPreview(false);
+      backend.sendCommitMessage.mockResolvedValue({ summary: 'Alleen a', description: '' });
+
+      const root = await render();
+
+      showButton(root)?.click();
+
+      await vi.waitFor(() => expect(document.querySelector('.sent')).not.toBeNull());
+      expect(document.querySelector('mark, .sent__redacted')?.textContent).toBe('<redacted>');
+      expect(backend.sendCommitMessage).not.toHaveBeenCalled();
+
+      // Het tweede bestand doorstrepen: het eerste vinkje is a.txt, het tweede b.txt.
+      document.querySelectorAll<HTMLInputElement>('.sent__part input[type="checkbox"]')[1].click();
+      button('Send to Claude')?.click();
+
+      await vi.waitFor(() => expect(backend.sendCommitMessage).toHaveBeenCalledWith(REPOSITORY.root, 'p1', ['file:1']));
+      await vi.waitFor(() => expect(root.querySelector<HTMLInputElement>('input[type="text"]')?.value).toBe('Alleen a'));
+    });
+
+    it('gooit de preview weg bij annuleren en verstuurt niets', async () => {
+      mockPreview(false);
+
+      const root = await render();
+
+      showButton(root)?.click();
+      await vi.waitFor(() => expect(button('Cancel')).toBeDefined());
+      button('Cancel')?.click();
+
+      await vi.waitFor(() => expect(backend.discardPreview).toHaveBeenCalledWith('p1'));
+      expect(backend.sendCommitMessage).not.toHaveBeenCalled();
+    });
+
+    it('toont bij Suggest eerst het venster als de repository bevestiging vraagt', async () => {
+      mockPreview(true);
+      backend.confirmBeforeSending.mockResolvedValue(true);
+
+      const root = await render();
+
+      suggestButton(root)?.click();
+
+      await vi.waitFor(() => expect(document.querySelector('.sent')).not.toBeNull());
+      expect(backend.suggestCommitMessage).not.toHaveBeenCalled();
+    });
+  });
+
   it('toont de knop niet zonder sleutel', async () => {
     backend.assistantStatus.mockResolvedValue(assistantStatus({ hasKey: false }));
 

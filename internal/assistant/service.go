@@ -2,6 +2,8 @@ package assistant
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -32,6 +34,10 @@ const (
 	CodeRestoreFailed  = "assistant_restore_failed"
 	CodeNothingStaged  = "assistant_nothing_staged"
 	CodeNoConflicts    = "assistant_no_conflicts"
+	// CodeConfirmRequired: de repository vraagt om bevestiging vooraf; gebruik de preview (roadmap 72).
+	CodeConfirmRequired = "assistant_confirm_required"
+	// CodeNoPreview: de preview is al verstuurd of verlopen; vraag een nieuwe.
+	CodeNoPreview = "assistant_no_preview"
 	// CodeNoSources: Claude gaf geen antwoord met een commit als bron; zo'n antwoord wordt niet getoond.
 	CodeNoSources = "assistant_no_sources"
 	// CodeProblem: de API gaf een fout; Detail is "soort: melding" (zie Problem).
@@ -66,7 +72,20 @@ type Service struct {
 
 	mu  sync.Mutex
 	key string
+	// prompts zijn de previews die op een besluit van de gebruiker wachten, op id; promptOrder is de volgorde.
+	prompts     map[string]Prompt
+	promptOrder []string
 }
+
+// PromptPreview is wat de frontend toont voordat er iets naar Claude gaat.
+type PromptPreview struct {
+	Prompt Prompt `json:"prompt"`
+	// Confirm zegt dat de repository om bevestiging vraagt: de preview is dan geen keuze maar een stap.
+	Confirm bool `json:"confirm"`
+}
+
+// maxKeptPrompts is hoeveel previews tegelijk bewaard blijven.
+const maxKeptPrompts = 8
 
 // NewService maakt de service.
 func NewService(options ServiceOptions) *Service {
@@ -166,7 +185,9 @@ func (s *Service) Close(_ context.Context, id string) {
 }
 
 // SuggestCommitMessage vraagt Claude om een commitbericht voor wat in root gestaged is. De
-// gestagede diff gaat daarvoor naar Anthropic.
+// gestagede diff gaat daarvoor naar Anthropic. Vraagt de repository om bevestiging vooraf (roadmap
+// 72), dan weigert dit met CodeConfirmRequired: de frontend gaat dan via PreviewCommitMessage en
+// SendCommitMessage, zodat de gebruiker de tekst eerst ziet.
 func (s *Service) SuggestCommitMessage(ctx context.Context, root string) (CommitMessage, error) {
 	if !s.options.IsOpen(root) {
 		return CommitMessage{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
@@ -177,18 +198,147 @@ func (s *Service) SuggestCommitMessage(ctx context.Context, root string) (Commit
 		return CommitMessage{}, &services.Error{Code: CodeNoKey}
 	}
 
+	if s.confirmSetting(root) {
+		return CommitMessage{}, &services.Error{Code: CodeConfirmRequired}
+	}
+
 	message, err := SuggestCommitMessage(ctx, s.options.Runner, root, key, s.options.Client...)
+
+	return message, commitMessageError(err)
+}
+
+// PreviewCommitMessage bouwt de tekst die naar Claude zou gaan voor een commitbericht, en bewaart hem onder een
+// id. SendCommitMessage verstuurt precies dit object; er wordt niets opnieuw opgebouwd.
+func (s *Service) PreviewCommitMessage(ctx context.Context, root string) (PromptPreview, error) {
+	if !s.options.IsOpen(root) {
+		return PromptPreview{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	}
+
+	prompt, err := BuildCommitMessagePrompt(ctx, s.options.Runner, root)
+	if err != nil {
+		return PromptPreview{}, commitMessageError(err)
+	}
+
+	prompt.ID = s.keepPrompt(prompt)
+
+	return PromptPreview{Prompt: prompt, Confirm: s.confirmSetting(root)}, nil
+}
+
+// SendCommitMessage verstuurt de Prompt van PreviewCommitMessage, zonder de stukken in excluded, en geeft het
+// voorgestelde bericht. Wat er verstuurd is, komt in het commandolog.
+func (s *Service) SendCommitMessage(ctx context.Context, root, id string, excluded []string) (CommitMessage, error) {
+	if !s.options.IsOpen(root) {
+		return CommitMessage{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	}
+
+	key := s.currentKey()
+	if key == "" {
+		return CommitMessage{}, &services.Error{Code: CodeNoKey}
+	}
+
+	prompt, ok := s.takePrompt(id, root)
+	if !ok {
+		return CommitMessage{}, &services.Error{Code: CodeNoPreview}
+	}
+
+	message, err := CompleteCommitMessage(ctx, s.options.Runner, prompt, key, excluded, s.options.Client...)
+
+	return message, commitMessageError(err)
+}
+
+// DiscardPreview gooit een preview weg die niet verstuurd werd.
+func (s *Service) DiscardPreview(_ context.Context, id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	delete(s.prompts, id)
+}
+
+// ConfirmBeforeSending zegt of de repository eerst om bevestiging vraagt voordat er iets naar Claude gaat.
+func (s *Service) ConfirmBeforeSending(_ context.Context, root string) (bool, error) {
+	if s.options.Settings == nil {
+		return false, nil
+	}
+
+	confirm, err := s.options.Settings.ConfirmBeforeSending(root)
+	if err != nil {
+		return false, &services.Error{Code: services.CodeInternal, Detail: err.Error()}
+	}
+
+	return confirm, nil
+}
+
+// SetConfirmBeforeSending bewaart de keuze voor de repository.
+func (s *Service) SetConfirmBeforeSending(_ context.Context, root string, confirm bool) error {
+	if err := s.options.Settings.SetConfirmBeforeSending(root, confirm); err != nil {
+		return &services.Error{Code: services.CodeInternal, Detail: err.Error()}
+	}
+
+	return nil
+}
+
+// confirmSetting leest de instelling; bij een fout geldt de veilige kant: eerst bevestigen.
+func (s *Service) confirmSetting(root string) bool {
+	if s.options.Settings == nil {
+		return false
+	}
+
+	confirm, err := s.options.Settings.ConfirmBeforeSending(root)
+
+	return err != nil || confirm
+}
+
+// keepPrompt bewaart een Prompt tot hij verstuurd of weggegooid wordt, en geeft zijn id. Er blijven er
+// maxKeptPrompts; de oudste valt eruit.
+func (s *Service) keepPrompt(prompt Prompt) string {
+	var raw [8]byte
+	_, _ = rand.Read(raw[:])
+	id := hex.EncodeToString(raw[:])
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.prompts == nil {
+		s.prompts = map[string]Prompt{}
+	}
+	prompt.ID = id
+	s.prompts[id] = prompt
+	s.promptOrder = append(s.promptOrder, id)
+	for len(s.promptOrder) > maxKeptPrompts {
+		delete(s.prompts, s.promptOrder[0])
+		s.promptOrder = s.promptOrder[1:]
+	}
+
+	return id
+}
+
+// takePrompt haalt een bewaarde Prompt op voor root en haalt hem uit het geheugen: een preview verstuur je één keer.
+func (s *Service) takePrompt(id, root string) (Prompt, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	prompt, ok := s.prompts[id]
+	if !ok || prompt.Dir != root {
+		return Prompt{}, false
+	}
+	delete(s.prompts, id)
+
+	return prompt, true
+}
+
+// commitMessageError vertaalt de fouten van een commitbericht naar die van de service.
+func commitMessageError(err error) error {
 	switch {
 	case err == nil:
-		return message, nil
-	case errors.Is(err, ErrNothingStaged):
-		return CommitMessage{}, &services.Error{Code: CodeNothingStaged}
+		return nil
+	case errors.Is(err, ErrNothingStaged), errors.Is(err, ErrNothingSelected):
+		return &services.Error{Code: CodeNothingStaged}
 	case errors.Is(err, context.Canceled):
-		return CommitMessage{}, &services.Error{Code: services.CodeCancelled}
+		return &services.Error{Code: services.CodeCancelled}
 	default:
 		problem := classify(err)
 
-		return CommitMessage{}, &services.Error{Code: CodeProblem, Detail: problem.Kind + ": " + problem.Detail}
+		return &services.Error{Code: CodeProblem, Detail: problem.Kind + ": " + problem.Detail}
 	}
 }
 

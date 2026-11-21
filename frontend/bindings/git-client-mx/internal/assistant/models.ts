@@ -511,6 +511,156 @@ export class PlanStep {
 }
 
 /**
+ * Prompt is wat een AI-functie naar Claude stuurt.
+ */
+export class Prompt {
+    /**
+     * ID wijst de Prompt aan bij het versturen, nadat de gebruiker hem gezien heeft.
+     */
+    "id": string;
+
+    /**
+     * Function is de naam van de functie, zoals "commit_message"; ook het label in het commandolog.
+     */
+    "function": string;
+    "label": string;
+    "model": string;
+
+    /**
+     * System is de vaste instructie; hij staat erbij zodat de preview echt alles toont.
+     */
+    "system": string;
+    "parts": PromptPart[];
+
+    /** Creates a new Prompt instance. */
+    constructor($$source: Partial<Prompt> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("function" in $$source)) {
+            this["function"] = "";
+        }
+        if (!("label" in $$source)) {
+            this["label"] = "";
+        }
+        if (!("model" in $$source)) {
+            this["model"] = "";
+        }
+        if (!("system" in $$source)) {
+            this["system"] = "";
+        }
+        if (!("parts" in $$source)) {
+            this["parts"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Prompt instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Prompt {
+        const $$createField5_0 = $$createType14;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("parts" in $$parsedSource) {
+            $$parsedSource["parts"] = $$createField5_0($$parsedSource["parts"]);
+        }
+        return new Prompt($$parsedSource as Partial<Prompt>);
+    }
+}
+
+/**
+ * PromptPart is een stuk van wat Claude te lezen krijgt, bijvoorbeeld de diff van één bestand.
+ */
+export class PromptPart {
+    /**
+     * ID is stabiel binnen de Prompt; de gebruiker wijst er een doorgestreept stuk mee aan.
+     */
+    "id": string;
+    "label": string;
+
+    /**
+     * Text is de tekst na redactie, precies zoals hij verstuurd wordt.
+     */
+    "text": string;
+
+    /**
+     * Optional zegt dat de gebruiker dit stuk mag doorstrepen; kopjes en de context blijven.
+     */
+    "optional": boolean;
+
+    /**
+     * Redactions is hoe vaak <redacted> in Text staat.
+     */
+    "redactions": number;
+
+    /** Creates a new PromptPart instance. */
+    constructor($$source: Partial<PromptPart> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("label" in $$source)) {
+            this["label"] = "";
+        }
+        if (!("text" in $$source)) {
+            this["text"] = "";
+        }
+        if (!("optional" in $$source)) {
+            this["optional"] = false;
+        }
+        if (!("redactions" in $$source)) {
+            this["redactions"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PromptPart instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PromptPart {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new PromptPart($$parsedSource as Partial<PromptPart>);
+    }
+}
+
+/**
+ * PromptPreview is wat de frontend toont voordat er iets naar Claude gaat.
+ */
+export class PromptPreview {
+    "prompt": Prompt;
+
+    /**
+     * Confirm zegt dat de repository om bevestiging vraagt: de preview is dan geen keuze maar een stap.
+     */
+    "confirm": boolean;
+
+    /** Creates a new PromptPreview instance. */
+    constructor($$source: Partial<PromptPreview> = {}) {
+        if (!("prompt" in $$source)) {
+            this["prompt"] = (new Prompt());
+        }
+        if (!("confirm" in $$source)) {
+            this["confirm"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PromptPreview instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PromptPreview {
+        const $$createField0_0 = $$createType15;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("prompt" in $$parsedSource) {
+            $$parsedSource["prompt"] = $$createField0_0($$parsedSource["prompt"]);
+        }
+        return new PromptPreview($$parsedSource as Partial<PromptPreview>);
+    }
+}
+
+/**
  * RestorePoint is de stand van een repository vlak voordat de assistent iets veranderde. Terugzetten
  * maakt van elke lokale branch, HEAD, de index en de werkmap weer wat ze toen waren. Een push is er
  * niet mee terug te draaien.
@@ -581,7 +731,7 @@ export class RestorePoint {
      */
     static createFrom($$source: any = {}): RestorePoint {
         const $$createField1_0 = $Create.DateFromTime;
-        const $$createField5_0 = $$createType13;
+        const $$createField5_0 = $$createType16;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("at" in $$parsedSource) {
             $$parsedSource["at"] = $$createField1_0($$parsedSource["at"]);
@@ -616,7 +766,7 @@ export class Review {
      * Creates a new Review instance from a string or object.
      */
     static createFrom($$source: any = {}): Review {
-        const $$createField1_0 = $$createType15;
+        const $$createField1_0 = $$createType18;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("findings" in $$parsedSource) {
             $$parsedSource["findings"] = $$createField1_0($$parsedSource["findings"]);
@@ -670,7 +820,7 @@ export class Status {
      * Creates a new Status instance from a string or object.
      */
     static createFrom($$source: any = {}): Status {
-        const $$createField2_0 = $$createType17;
+        const $$createField2_0 = $$createType20;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("models" in $$parsedSource) {
             $$parsedSource["models"] = $$createField2_0($$parsedSource["models"]);
@@ -732,8 +882,11 @@ const $$createType9 = HistorySource.createFrom;
 const $$createType10 = $Create.Array($$createType9);
 const $$createType11 = PlanStep.createFrom;
 const $$createType12 = $Create.Array($$createType11);
-const $$createType13 = $Create.Map($Create.Any, $Create.Any);
-const $$createType14 = Finding.createFrom;
-const $$createType15 = $Create.Array($$createType14);
-const $$createType16 = Model.createFrom;
-const $$createType17 = $Create.Array($$createType16);
+const $$createType13 = PromptPart.createFrom;
+const $$createType14 = $Create.Array($$createType13);
+const $$createType15 = Prompt.createFrom;
+const $$createType16 = $Create.Map($Create.Any, $Create.Any);
+const $$createType17 = Finding.createFrom;
+const $$createType18 = $Create.Array($$createType17);
+const $$createType19 = Model.createFrom;
+const $$createType20 = $Create.Array($$createType19);

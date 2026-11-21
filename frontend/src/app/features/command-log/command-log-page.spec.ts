@@ -57,6 +57,16 @@ describe('CommandLogPage', () => {
     await vi.waitFor(() => expect(root.querySelector('.entry__output')?.textContent).toContain('did not match'));
   });
 
+  it('shows exactly what was sent to Claude when a Claude row is opened', async () => {
+    backend.commandLog.mockResolvedValue([entry(4, 'claude claude-haiku-5-5: commit message', { kind: 'claude', sent: 'Message:\nhttps://jan:<redacted>@github.com' }), ...entries]);
+
+    const root = await render();
+
+    (root.querySelector('.entry__command') as HTMLButtonElement).click();
+
+    await vi.waitFor(() => expect(root.querySelector('.entry__output')?.textContent).toContain('https://jan:<redacted>@github.com'));
+  });
+
   it('filters on errors and on reads', async () => {
     const root = await render();
     const store = TestBed.inject(CommandLogStore);

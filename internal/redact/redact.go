@@ -6,8 +6,10 @@ import (
 	"strings"
 )
 
-// redacted staat op de plek van een weggepoetst geheim.
-const redacted = "<redacted>"
+// Marker staat op de plek van een weggepoetst geheim; de preview van wat naar Claude gaat markeert hem.
+const Marker = "<redacted>"
+
+const redacted = Marker
 
 var (
 	// Een wachtwoord of token in een URL: "https://jan:ghp_…@github.com". Het deel na de dubbele
