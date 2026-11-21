@@ -116,6 +116,8 @@ export {
     CIFailureReport,
     CaseCollision,
     CaseCollisionCheck,
+    ChainRebaseCommit,
+    ChainRebasePlan,
     ChangeKind,
     CleanupBranch,
     CleanupFailure,
