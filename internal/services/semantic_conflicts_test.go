@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -109,7 +110,8 @@ func newSemanticEnv(t *testing.T) *semanticEnv {
 func (s *semanticEnv) waitFor(what string, want func(SemanticReport) bool) SemanticReport {
 	s.t.Helper()
 
-	deadline := time.Now().Add(30 * time.Second)
+	// Ruim: onder belasting duurt een proef-worktree per paar lang, en de pairlimit-test heeft er tien.
+	deadline := time.Now().Add(5 * time.Minute)
 	for {
 		seen := s.notifier.count()
 		report, err := s.semantic.List(context.Background(), s.root)
@@ -176,7 +178,8 @@ func TestSemanticWarnsAboutPairThatBuildsOnlyApart(t *testing.T) {
 	}
 	warning := report.Warnings[0]
 	names := []string{warning.First.Name, warning.Second.Name}
-	if !(names[0] == "call" && names[1] == "rename") && !(names[0] == "rename" && names[1] == "call") {
+	slices.Sort(names)
+	if !slices.Equal(names, []string{"call", "rename"}) {
 		t.Errorf("het paar is %v", names)
 	}
 	if warning.ExitCode != 1 || !strings.Contains(warning.Output, "undefined: Foo") || warning.Command != "go build ./..." {

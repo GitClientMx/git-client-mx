@@ -564,10 +564,9 @@ func semanticPrompt(warning SemanticWarning, side, other SemanticSide, id string
 	fmt.Fprintf(&b, "The check command, run on a trial merge of both branches (exit code %d):\n\n    %s\n", warning.ExitCode, literalLine(warning.Command, MaxTestCommand))
 
 	output, cut := lastLines(cleanTerminalText(warning.Output), semanticFeedbackLines, semanticFeedbackBytes)
-	switch {
-	case output == "":
+	if output == "" {
 		b.WriteString("\nIt wrote no output.")
-	default:
+	} else {
 		if cut {
 			b.WriteString("\nThe end of its output:\n\n")
 		} else {

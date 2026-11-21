@@ -39,6 +39,21 @@ beide agents de melding sturen (zoals 22).
 **Sluit aan op.** `merge_outlook.go` (46), `agent_groups.go`, de botsingen (19), en het
 controlecommando dat de wachtrij al per repository kent.
 
+**Status (21 nov. 2026): eerste stap gebouwd.** `semantic_conflicts.go` (`SemanticService`). Per
+repository staat in de instellingen een controlecommando (`buildCommands`, knop *Build check* in de
+cockpit); de wachtrij kende alleen een testcommando, en tests zijn hier te traag. Zonder commando
+gebeurt er niets. `List` (de cockpit vraagt het bij elke poll) zoekt de paren open agent-branches
+met eigen commits, maakt van elk paar een proef-merge (`TrialMerge`) en draait het commando in een
+wegwerp-worktree. Slaagt de merge en faalt het commando, dan komt er bij beide agents een
+waarschuwing met de uitvoer, een melding (soort `semantic`) en *Send to both agents* (zoals 22).
+Grenzen: hoogstens 10 paren, een paar wordt alleen opnieuw gecontroleerd als een van zijn commits
+verandert, één controle tegelijk per repository, een time-out van 5 minuten en *Stop check*.
+Bewuste keuzes: twee pogingen van dezelfde Best-of-N-opdracht vormen geen paar (er wordt er één
+gekozen), en een paar waarvan één branch het commando ook alleen al laat falen, geeft geen
+waarschuwing (dan ligt het niet aan de combinatie). Nog niet: de zin *A hernoemt Foo, B roept Foo
+aan* (de waarschuwing toont de uitvoer van het commando), tests in de controle, en het controlecommando
+voorstellen uit de projectbestanden.
+
 **Eerste stap.** Alleen voor de paren die al in een groep staan, en alleen het type-check- of
 bouwcommando. Geen tests, die zijn te traag voor op de achtergrond.
 
