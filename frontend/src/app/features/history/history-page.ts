@@ -37,6 +37,7 @@ import { confirmMergeDossier } from '../worktrees/merge-dossier-dialog';
 import { AgentLaneStore } from './agent-lane-store';
 import { AgentLaneToggles } from './agent-lane-toggles';
 import { askBackport } from './backport-dialog';
+import { showRepoTour } from './repo-tour-dialog';
 import { askCreateTag } from './create-tag-dialog';
 import { askReset } from './reset-dialog';
 import { ErrorBanner } from '../../shared/ui/error-banner';
@@ -303,6 +304,11 @@ export class HistoryPage {
     if (context !== null) {
       void confirmMergeDossier(this.dialog, context);
     }
+  }
+
+  protected tour(): void {
+
+    void showRepoTour(this.dialog);
   }
 
   protected agentShare(): void {

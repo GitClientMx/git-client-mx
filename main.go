@@ -194,6 +194,8 @@ func main() {
 	// De herkomst van commits uit een agent-worktree (git note): model en opdracht komen uit de terminals.
 	services.EnableOrigins(terminals, workspace, store)
 	worktrees := services.NewWorktreeService(workspace, trash.Move, launcher, terminals, statuses)
+	// De hotspots worden gedeeld met de Repository tour, zodat de telling één keer per HEAD loopt.
+	hotspots := services.NewHotspotService(workspace)
 	// De groepen pogingen van Best-of-N staan in de instellingen, per repository.
 	services.KeepGroupsIn(worktrees, store)
 	// De grenzen voor agents per repository, uit de instellingen: voor de cockpit en who_edits.
@@ -371,7 +373,8 @@ func main() {
 			application.NewService(services.NewIdentityService(workspace)),
 			application.NewService(services.NewSigningService(workspace, sshkeys.Dir, filepath.Dir(settingsPath))),
 			application.NewService(services.NewHealthService(workspace)),
-			application.NewService(services.NewHotspotService(workspace)),
+			application.NewService(hotspots),
+			application.NewService(services.NewTourService(workspace, hotspots)),
 			application.NewService(services.NewTwinService(workspace)),
 			application.NewService(services.NewBackportService(workspace)),
 			application.NewService(services.NewStructureService(workspace)),

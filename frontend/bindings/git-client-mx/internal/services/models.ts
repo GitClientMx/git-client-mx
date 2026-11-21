@@ -12440,6 +12440,307 @@ export class TestSuggestion {
 }
 
 /**
+ * Tour is de kaart van een repository uit zijn geschiedenis.
+ */
+export class Tour {
+    /**
+     * Dirs zijn de mappen van niveau 1 en 2, per niveau de drukste eerst.
+     */
+    "dirs": TourDir[];
+    "pairs": TourPair[];
+
+    /**
+     * Commits is het aantal commits dat meetelde, Bulk het aantal dat te groot was.
+     */
+    "commits": number;
+    "bulk": number;
+
+    /**
+     * Truncated betekent: de telling stopte bij de commit-limiet.
+     */
+    "truncated": boolean;
+    "months": number;
+
+    /**
+     * Head is de commit waarop de kaart is gemaakt (volledig en kort, met de titel), GeneratedAt het moment.
+     */
+    "head": string;
+    "headShort": string;
+    "headSubject": string;
+    "generatedAt": Date;
+
+    /**
+     * Markdown is de kaart als tekst voor een ARCHITECTURE.md of CLAUDE.md.
+     */
+    "markdown": string;
+
+    /** Creates a new Tour instance. */
+    constructor($$source: Partial<Tour> = {}) {
+        if (!("dirs" in $$source)) {
+            this["dirs"] = [];
+        }
+        if (!("pairs" in $$source)) {
+            this["pairs"] = [];
+        }
+        if (!("commits" in $$source)) {
+            this["commits"] = 0;
+        }
+        if (!("bulk" in $$source)) {
+            this["bulk"] = 0;
+        }
+        if (!("truncated" in $$source)) {
+            this["truncated"] = false;
+        }
+        if (!("months" in $$source)) {
+            this["months"] = 0;
+        }
+        if (!("head" in $$source)) {
+            this["head"] = "";
+        }
+        if (!("headShort" in $$source)) {
+            this["headShort"] = "";
+        }
+        if (!("headSubject" in $$source)) {
+            this["headSubject"] = "";
+        }
+        if (!("generatedAt" in $$source)) {
+            this["generatedAt"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("markdown" in $$source)) {
+            this["markdown"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Tour instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Tour {
+        const $$createField0_0 = $$createType184;
+        const $$createField1_0 = $$createType186;
+        const $$createField9_0 = $Create.DateFromTime;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("dirs" in $$parsedSource) {
+            $$parsedSource["dirs"] = $$createField0_0($$parsedSource["dirs"]);
+        }
+        if ("pairs" in $$parsedSource) {
+            $$parsedSource["pairs"] = $$createField1_0($$parsedSource["pairs"]);
+        }
+        if ("generatedAt" in $$parsedSource) {
+            $$parsedSource["generatedAt"] = $$createField9_0($$parsedSource["generatedAt"]);
+        }
+        return new Tour($$parsedSource as Partial<Tour>);
+    }
+}
+
+/**
+ * TourDir is wat de geschiedenis van één map zegt.
+ */
+export class TourDir {
+    /**
+     * Path is de map ("." voor bestanden direct in de root), Parent de map een niveau hoger ("" op het bovenste niveau).
+     */
+    "path": string;
+    "parent": string;
+    "depth": number;
+
+    /**
+     * Commits is het aantal commits in het venster dat iets in de map raakte.
+     */
+    "commits": number;
+    "authors": number;
+
+    /**
+     * Top is wie de meeste commits had, Last wie de map het laatst aanraakte.
+     */
+    "top": TourPerson;
+    "last": TourPerson;
+    "lastChange": Date;
+
+    /**
+     * Hotspots zijn de hoogste bestanden van 75 in deze map (alleen risico middel of hoog).
+     */
+    "hotspots": Hotspot[];
+
+    /**
+     * Samples zijn de nieuwste commits (volledige hashes) voor de klik naar de commits erachter.
+     */
+    "samples": string[];
+
+    /** Creates a new TourDir instance. */
+    constructor($$source: Partial<TourDir> = {}) {
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("parent" in $$source)) {
+            this["parent"] = "";
+        }
+        if (!("depth" in $$source)) {
+            this["depth"] = 0;
+        }
+        if (!("commits" in $$source)) {
+            this["commits"] = 0;
+        }
+        if (!("authors" in $$source)) {
+            this["authors"] = 0;
+        }
+        if (!("top" in $$source)) {
+            this["top"] = (new TourPerson());
+        }
+        if (!("last" in $$source)) {
+            this["last"] = (new TourPerson());
+        }
+        if (!("lastChange" in $$source)) {
+            this["lastChange"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("hotspots" in $$source)) {
+            this["hotspots"] = [];
+        }
+        if (!("samples" in $$source)) {
+            this["samples"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TourDir instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TourDir {
+        const $$createField5_0 = $$createType187;
+        const $$createField6_0 = $$createType187;
+        const $$createField7_0 = $Create.DateFromTime;
+        const $$createField8_0 = $$createType43;
+        const $$createField9_0 = $$createType7;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("top" in $$parsedSource) {
+            $$parsedSource["top"] = $$createField5_0($$parsedSource["top"]);
+        }
+        if ("last" in $$parsedSource) {
+            $$parsedSource["last"] = $$createField6_0($$parsedSource["last"]);
+        }
+        if ("lastChange" in $$parsedSource) {
+            $$parsedSource["lastChange"] = $$createField7_0($$parsedSource["lastChange"]);
+        }
+        if ("hotspots" in $$parsedSource) {
+            $$parsedSource["hotspots"] = $$createField8_0($$parsedSource["hotspots"]);
+        }
+        if ("samples" in $$parsedSource) {
+            $$parsedSource["samples"] = $$createField9_0($$parsedSource["samples"]);
+        }
+        return new TourDir($$parsedSource as Partial<TourDir>);
+    }
+}
+
+/**
+ * TourPair is een paar mappen op hetzelfde niveau dat vaak in dezelfde commits veranderde.
+ */
+export class TourPair {
+    "a": string;
+    "b": string;
+    "depth": number;
+    "commits": number;
+    "samples": string[];
+
+    /** Creates a new TourPair instance. */
+    constructor($$source: Partial<TourPair> = {}) {
+        if (!("a" in $$source)) {
+            this["a"] = "";
+        }
+        if (!("b" in $$source)) {
+            this["b"] = "";
+        }
+        if (!("depth" in $$source)) {
+            this["depth"] = 0;
+        }
+        if (!("commits" in $$source)) {
+            this["commits"] = 0;
+        }
+        if (!("samples" in $$source)) {
+            this["samples"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TourPair instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TourPair {
+        const $$createField4_0 = $$createType7;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("samples" in $$parsedSource) {
+            $$parsedSource["samples"] = $$createField4_0($$parsedSource["samples"]);
+        }
+        return new TourPair($$parsedSource as Partial<TourPair>);
+    }
+}
+
+/**
+ * TourPerson is een auteur met zijn aantal commits.
+ */
+export class TourPerson {
+    "name": string;
+    "commits": number;
+
+    /** Creates a new TourPerson instance. */
+    constructor($$source: Partial<TourPerson> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("commits" in $$source)) {
+            this["commits"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TourPerson instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TourPerson {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new TourPerson($$parsedSource as Partial<TourPerson>);
+    }
+}
+
+/**
+ * TourQuery kiest welk deel van de geschiedenis meetelt; zoals HotspotQuery.
+ */
+export class TourQuery {
+    /**
+     * Months is het tijdvenster in maanden; 0 is DefaultHotspotMonths.
+     */
+    "months": number;
+
+    /**
+     * MaxCommits is het grootste aantal commits dat meetelt, de nieuwste eerst; 0 is git.DefaultHotspotCommits.
+     */
+    "maxCommits": number;
+
+    /** Creates a new TourQuery instance. */
+    constructor($$source: Partial<TourQuery> = {}) {
+        if (!("months" in $$source)) {
+            this["months"] = 0;
+        }
+        if (!("maxCommits" in $$source)) {
+            this["maxCommits"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TourQuery instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TourQuery {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new TourQuery($$parsedSource as Partial<TourQuery>);
+    }
+}
+
+/**
  * TreeItem is een bestand of map in een commit.
  */
 export class TreeItem {
@@ -12514,7 +12815,7 @@ export class TreeListing {
      * Creates a new TreeListing instance from a string or object.
      */
     static createFrom($$source: any = {}): TreeListing {
-        const $$createField2_0 = $$createType184;
+        const $$createField2_0 = $$createType189;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("entries" in $$parsedSource) {
             $$parsedSource["entries"] = $$createField2_0($$parsedSource["entries"]);
@@ -12987,12 +13288,12 @@ export class WorktreeInfo {
     static createFrom($$source: any = {}): WorktreeInfo {
         const $$createField14_0 = $Create.DateFromTime;
         const $$createField16_0 = $Create.DateFromTime;
-        const $$createField19_0 = $$createType186;
+        const $$createField19_0 = $$createType191;
         const $$createField20_0 = $$createType7;
-        const $$createField21_0 = $$createType188;
-        const $$createField22_0 = $$createType188;
+        const $$createField21_0 = $$createType193;
+        const $$createField22_0 = $$createType193;
         const $$createField23_0 = $$createType53;
-        const $$createField24_0 = $$createType190;
+        const $$createField24_0 = $$createType195;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastActivity" in $$parsedSource) {
             $$parsedSource["lastActivity"] = $$createField14_0($$parsedSource["lastActivity"]);
@@ -13061,8 +13362,8 @@ export class WorktreeList {
      * Creates a new WorktreeList instance from a string or object.
      */
     static createFrom($$source: any = {}): WorktreeList {
-        const $$createField2_0 = $$createType192;
-        const $$createField3_0 = $$createType194;
+        const $$createField2_0 = $$createType197;
+        const $$createField3_0 = $$createType199;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("worktrees" in $$parsedSource) {
             $$parsedSource["worktrees"] = $$createField2_0($$parsedSource["worktrees"]);
@@ -13333,15 +13634,20 @@ const $$createType179 = StructureLines.createFrom;
 const $$createType180 = $Create.Array($$createType179);
 const $$createType181 = StructureSpan.createFrom;
 const $$createType182 = $Create.Array($$createType181);
-const $$createType183 = TreeItem.createFrom;
+const $$createType183 = TourDir.createFrom;
 const $$createType184 = $Create.Array($$createType183);
-const $$createType185 = DiffStat.createFrom;
-const $$createType186 = $Create.Nullable($$createType185);
-const $$createType187 = WorktreeOverlap.createFrom;
-const $$createType188 = $Create.Array($$createType187);
-const $$createType189 = BoundaryFile.createFrom;
-const $$createType190 = $Create.Array($$createType189);
-const $$createType191 = WorktreeInfo.createFrom;
-const $$createType192 = $Create.Array($$createType191);
-const $$createType193 = WorktreeGroup.createFrom;
-const $$createType194 = $Create.Array($$createType193);
+const $$createType185 = TourPair.createFrom;
+const $$createType186 = $Create.Array($$createType185);
+const $$createType187 = TourPerson.createFrom;
+const $$createType188 = TreeItem.createFrom;
+const $$createType189 = $Create.Array($$createType188);
+const $$createType190 = DiffStat.createFrom;
+const $$createType191 = $Create.Nullable($$createType190);
+const $$createType192 = WorktreeOverlap.createFrom;
+const $$createType193 = $Create.Array($$createType192);
+const $$createType194 = BoundaryFile.createFrom;
+const $$createType195 = $Create.Array($$createType194);
+const $$createType196 = WorktreeInfo.createFrom;
+const $$createType197 = $Create.Array($$createType196);
+const $$createType198 = WorktreeGroup.createFrom;
+const $$createType199 = $Create.Array($$createType198);

@@ -19,6 +19,7 @@ import { openCompare } from '../compare/compare-link';
 import { lockFileWithPrompt } from '../submodules/lfs-lock-dialog';
 import { checkHealth } from '../health/health-dialog';
 import { showDiagnostics } from '../diagnostics/diagnostics-dialog';
+import { showRepoTour } from '../history/repo-tour-dialog';
 import { editIssueTrackers } from '../issues/issue-trackers-dialog';
 import { editRemotes } from '../remotes/remotes-dialog';
 import { cloneAndOpen } from '../start/clone-dialog';
@@ -115,6 +116,7 @@ export class Commands {
         this.command('view.stashes', 'Go to Stashes', 'View', () => this.router.navigateByUrl('/stashes')),
         this.command('view.worktrees', 'Go to Worktrees', 'View', () => this.router.navigateByUrl('/worktrees')),
         this.command('view.lostFound', 'Go to Lost & found', 'View', () => this.router.navigateByUrl('/lost-found')),
+        this.command('view.repoTour', 'Repository tour…', 'View', () => showRepoTour(this.dialog)),
         this.command('view.search', 'Search in files…', 'View', () => this.router.navigateByUrl('/search')),
         this.command('help.diagnostics', 'Copy diagnostics…', 'Help', () => showDiagnostics(this.dialog)),
         this.command('issues.trackers', 'Issue trackers…', 'Repository', () => editIssueTrackers(this.dialog)),

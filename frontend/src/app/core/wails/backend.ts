@@ -106,6 +106,9 @@ import {
   HotspotQuery,
   HotspotReport,
   HotspotService,
+  Tour,
+  TourQuery,
+  TourService,
   Twin,
   TwinService,
   BackportCheck,
@@ -296,6 +299,11 @@ export type {
   Hotspot,
   HotspotQuery,
   HotspotReport,
+  Tour,
+  TourDir,
+  TourPair,
+  TourPerson,
+  TourQuery,
   Twin,
   BackportCheck,
   BackportCommit,
@@ -770,6 +778,12 @@ export class Backend {
   hotspots(root: string, query: HotspotQuery): Operation<HotspotReport> {
 
     return operation(() => HotspotService.Hotspots(root, query));
+  }
+
+  /** De Repository tour: een kaart van de mappen uit de geschiedenis (ROADMAP 79). Afbreekbaar; per HEAD onthouden. */
+  repositoryTour(root: string, query: TourQuery): Operation<Tour> {
+
+    return operation(() => TourService.Tour(root, query));
   }
 
   /** Welke van `paths` hoog of middelhoog staan in de hotspots; voor het label in de diff. */

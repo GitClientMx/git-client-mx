@@ -127,3 +127,17 @@ CLAUDE.md voor agents. Je neemt het over als diff, zoals bij 62.
 
 **Risico.** Een rondleiding die veroudert. De app zet de datum en de commit waarop hij is gemaakt
 erbij, en biedt na een tijd een nieuwe aan.
+
+**Status (22 nov. 2026): eerste stap gebouwd, zonder Claude.** Het venster "Repository tour" opent met de knop Tour
+in Historie en met het commando "Repository tour…" in het command palette. `git.DirActivities` leest `git log
+--no-merges --no-renames --name-only` als stroom (zelfde limiet van 5000 commits, zelfde bulkgrens van 300 bestanden
+en hetzelfde tijdvenster als 75) en telt per map op het bovenste niveau en een niveau dieper: commits, auteurs
+(op e-mailadres), wie de meeste commits had, wie het laatst, hoe recent, en de drie nieuwste commits voor de klik. Paren
+mappen op hetzelfde niveau die in dezelfde commit veranderden, tellen vanaf drie gezamenlijke commits; een commit die
+meer dan 20 mappen raakt telt niet voor paren. De hotspots per map komen uit de telling van 75 (`HotspotService`, per
+HEAD onthouden; middel en hoog, hoogstens drie per map). `TourService` onthoudt de kaart per HEAD, vraag en dag.
+Het venster zegt dat het een "map from history" is die kan afwijken van de echte opbouw, met datum, commit en titel.
+Elk getal is een knop (map: History van die map; commits: de nieuwste commit erachter; paren: drie voorbeeldcommits).
+"Copy as Markdown" geeft dezelfde kaart als tekst, gemaakt in Go. De telling is afbreekbaar (Cancel). Nog niet: het
+voorstel als diff op ARCHITECTURE.md, een Claude-samenvatting, een melding dat de kaart verouderd is, en co-change op
+bestandsniveau; mappen in de root hebben geen History-knop (alleen de commits erachter).

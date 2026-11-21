@@ -54,6 +54,7 @@ import * as SyncService from "./syncservice.js";
 import * as SystemService from "./systemservice.js";
 import * as TaskQueueService from "./taskqueueservice.js";
 import * as TerminalService from "./terminalservice.js";
+import * as TourService from "./tourservice.js";
 import * as TwinService from "./twinservice.js";
 import * as UndoService from "./undoservice.js";
 import * as UpdateService from "./updateservice.js";
@@ -112,6 +113,7 @@ export {
     SystemService,
     TaskQueueService,
     TerminalService,
+    TourService,
     TwinService,
     UndoService,
     UpdateService,
@@ -376,6 +378,11 @@ export {
     TerminalPrompt,
     TestReason,
     TestSuggestion,
+    Tour,
+    TourDir,
+    TourPair,
+    TourPerson,
+    TourQuery,
     TreeItem,
     TreeListing,
     Twin,
