@@ -35,6 +35,7 @@ const EFFECTS: Record<string, string> = {
   [UndoKind.UndoRevert]: 'The branch goes back to where it was before the revert.',
   [UndoKind.UndoReset]: 'The branch goes back to where it was before the reset; after a hard reset, your changes come back too.',
   [UndoKind.UndoCreateTag]: 'The tag is removed again.',
+  [UndoKind.UndoBackport]: 'The backport branch is deleted. The target branch and your working tree were never touched.',
   [UndoKind.UndoSignTag]: 'The tag goes back to how it was before it was signed.',
   [UndoKind.UndoRestoreSnapshot]: 'The files go back to how they were before the snapshot was restored.',
   [UndoKind.UndoLongPaths]: 'core.longpaths goes back to how it was before; it only changes this repository.',

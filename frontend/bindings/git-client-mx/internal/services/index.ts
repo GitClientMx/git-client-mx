@@ -3,6 +3,7 @@
 
 import * as AskpassService from "./askpassservice.js";
 import * as AutostartService from "./autostartservice.js";
+import * as BackportService from "./backportservice.js";
 import * as BisectReproService from "./bisectreproservice.js";
 import * as BisectService from "./bisectservice.js";
 import * as BoundaryService from "./boundaryservice.js";
@@ -56,6 +57,7 @@ import * as WorktreeService from "./worktreeservice.js";
 export {
     AskpassService,
     AutostartService,
+    BackportService,
     BisectReproService,
     BisectService,
     BoundaryService,
@@ -119,6 +121,12 @@ export {
     AttentionSetting,
     AutoHealth,
     AutostartStatus,
+    BackportCheck,
+    BackportCommit,
+    BackportRequest,
+    BackportResult,
+    BackportStatus,
+    BackportTarget,
     BisectCommit,
     BisectPhase,
     BisectRepro,

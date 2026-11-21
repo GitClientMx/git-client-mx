@@ -103,6 +103,11 @@ import {
   HotspotService,
   Twin,
   TwinService,
+  BackportCheck,
+  BackportRequest,
+  BackportResult,
+  BackportService,
+  BackportTarget,
   IgnoreReason,
   IgnoreResult,
   IgnoreScope,
@@ -283,6 +288,11 @@ export type {
   HotspotQuery,
   HotspotReport,
   Twin,
+  BackportCheck,
+  BackportCommit,
+  BackportRequest,
+  BackportResult,
+  BackportTarget,
   IgnoreReason,
   IgnoreResult,
   HistoryQuery,
@@ -456,6 +466,7 @@ export {
   CompareMode,
   ConflictKind,
   ConflictResolution,
+  BackportStatus,
   DiffArea,
   EdgeKind,
   FailedPickKind,
@@ -754,6 +765,24 @@ export class Backend {
   commitTwins(root: string, hash: string): Promise<Twin[]> {
 
     return call(() => TwinService.Twins(root, hash));
+  }
+
+  /** De takken waar een backport naartoe kan: lokale branches en release-achtige remotes (roadmap 86). */
+  backportTargets(root: string): Promise<BackportTarget[]> {
+
+    return call(() => BackportService.Targets(root));
+  }
+
+  /** Per commit: heeft de doeltak de wijziging al, en in welke branches zit de commit zelf. Verandert niets. */
+  backportCheck(root: string, target: string, commits: string[]): Promise<BackportCheck> {
+
+    return call(() => BackportService.Check(root, target, commits));
+  }
+
+  /** Cherry-pickt de commits op een nieuwe branch `backport/<doel>/<naam>` in een wegwerp-worktree. */
+  backportRun(root: string, request: BackportRequest): Promise<BackportResult> {
+
+    return call(() => BackportService.Run(root, request));
   }
 
   /**

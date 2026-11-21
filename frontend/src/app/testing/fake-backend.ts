@@ -17,6 +17,7 @@ import {
   ConfirmRequest,
   ConflictFile,
   ConflictIntents,
+  BackportStatus,
   ConflictKind,
   DossierCommit,
   EdgeKind,
@@ -1133,6 +1134,11 @@ export function createFakeBackend(): FakeBackend {
     hotspots: vi.fn<Backend['hotspots']>(() => operation(hotspotReport())),
     diffHotspots: vi.fn<Backend['diffHotspots']>(() => Promise.resolve(diffHotspots())),
     commitTwins: vi.fn<Backend['commitTwins']>().mockResolvedValue([]),
+    backportTargets: vi.fn<Backend['backportTargets']>().mockResolvedValue([]),
+    backportCheck: vi.fn<Backend['backportCheck']>((_root, target) => Promise.resolve({ target, commits: [] })),
+    backportRun: vi.fn<Backend['backportRun']>((_root, request) => {
+      return Promise.resolve({ status: BackportStatus.BackportClean, target: request.target, branch: '', picked: [], skipped: [], failedCommit: '', files: [] });
+    }),
     renormalize: vi.fn<Backend['renormalize']>().mockResolvedValue(0),
     snapshots: vi.fn<Backend['snapshots']>().mockResolvedValue([]),
     takeSnapshot: vi.fn<Backend['takeSnapshot']>().mockResolvedValue(true),
