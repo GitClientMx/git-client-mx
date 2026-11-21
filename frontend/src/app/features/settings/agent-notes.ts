@@ -1,0 +1,226 @@
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked } from '@angular/core';
+
+import { RepositoryStore } from '../../core/state/repository-store';
+import { AppError, toAppError } from '../../core/wails/app-error';
+import { AgentNote, Backend } from '../../core/wails/backend';
+import { describeError } from '../../core/wails/error-messages';
+
+/** De grenzen van de backend (services.MaxNoteTopic en MaxNoteText). */
+export const MAX_NOTE_TOPIC = 80;
+export const MAX_NOTE_TEXT = 4000;
+
+/**
+ * Bij Instellingen (MCP): het gedeelde notitieblok van agents voor de open repository. De gebruiker leest de notities,
+ * bewerkt ze en wist ze met één klik; een notitie is achtergrond voor een volgende agent, nooit een opdracht.
+ */
+@Component({
+  selector: 'app-agent-notes',
+  imports: [DatePipe],
+  template: `
+    @if (root() === null) {
+      <p class="notes__hint">Open a repository to see the notes agents wrote for it.</p>
+    } @else if (notes().length === 0) {
+      <p class="notes__hint">No notes yet. When you allow “Write notes” above, agents can leave notes here for each other.</p>
+    } @else {
+      <ul class="notes__list">
+        @for (note of notes(); track note.id) {
+          <li class="notes__item">
+            @if (editing() === note.id) {
+              <form class="notes__form" (submit)="save($event, note)">
+                <input class="notes__topic" type="text" aria-label="Topic" [maxLength]="maxTopic" [value]="topic()" (input)="topic.set($any($event.target).value)" />
+                <textarea class="notes__text" rows="5" aria-label="Note" [maxLength]="maxText" [value]="text()" (input)="text.set($any($event.target).value)"></textarea>
+                <div class="notes__actions">
+                  <button type="submit" class="button button--small button--primary" [disabled]="busy() || topic().trim() === '' || text().trim() === ''">Save</button>
+                  <button type="button" class="button button--small" (click)="cancel()">Cancel</button>
+                </div>
+              </form>
+            } @else {
+              <div class="notes__head">
+                <strong class="notes__title">{{ note.topic }}</strong>
+                <span class="notes__meta">{{ note.agent || 'unknown agent' }}, {{ note.updated | date: 'yyyy-MM-dd HH:mm' }}</span>
+              </div>
+              <p class="notes__body">{{ note.text }}</p>
+              <div class="notes__actions">
+                <button type="button" class="button button--small" [disabled]="busy()" (click)="edit(note)">Edit</button>
+                <button type="button" class="button button--small" [disabled]="busy()" (click)="remove(note)">Delete</button>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
+
+    @if (errorMessage(); as message) {
+      <p class="notes__error" role="alert">{{ message }}</p>
+    }
+  `,
+  styles: `
+    :host {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+    }
+
+    .notes__hint,
+    .notes__meta {
+      color: var(--color-text-muted);
+      font-size: var(--font-size-sm);
+    }
+
+    .notes__list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .notes__item {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
+      padding: var(--space-2);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+    }
+
+    .notes__head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--space-2);
+    }
+
+    .notes__body {
+      margin: 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .notes__form {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+    }
+
+    .notes__actions {
+      display: flex;
+      gap: var(--space-2);
+    }
+
+    .notes__error {
+      color: var(--color-danger);
+    }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class AgentNotes {
+
+  private readonly backend = inject(Backend);
+  private readonly repositories = inject(RepositoryStore);
+
+  protected readonly maxTopic = MAX_NOTE_TOPIC;
+  protected readonly maxText = MAX_NOTE_TEXT;
+
+  protected readonly root = () => this.repositories.repository()?.root ?? null;
+  protected readonly notes = signal<AgentNote[]>([]);
+  protected readonly editing = signal<string | null>(null);
+  protected readonly topic = signal('');
+  protected readonly text = signal('');
+  protected readonly busy = signal(false);
+  protected readonly error = signal<AppError | null>(null);
+
+  protected readonly errorMessage = () => {
+    const error = this.error();
+
+    return error === null ? null : describeError(error);
+  };
+
+  constructor() {
+
+    effect(() => {
+      const root = this.root();
+
+      untracked(() => {
+        this.editing.set(null);
+        void this.load(root);
+      });
+    });
+  }
+
+  protected edit(note: AgentNote): void {
+
+    this.editing.set(note.id);
+    this.topic.set(note.topic);
+    this.text.set(note.text);
+  }
+
+  protected cancel(): void {
+
+    this.editing.set(null);
+  }
+
+  protected async save(event: Event, note: AgentNote): Promise<void> {
+
+    event.preventDefault();
+
+    const root = this.root();
+
+    if (root === null) {
+      return;
+    }
+
+    await this.run(async () => {
+      await this.backend.updateAgentNote(root, note.id, this.topic().trim(), this.text().trim());
+      this.editing.set(null);
+      this.notes.set(await this.backend.agentNotes(root));
+    });
+  }
+
+  protected async remove(note: AgentNote): Promise<void> {
+
+    const root = this.root();
+
+    if (root === null) {
+      return;
+    }
+
+    await this.run(async () => {
+      await this.backend.deleteAgentNote(root, note.id);
+      this.notes.set(await this.backend.agentNotes(root));
+    });
+  }
+
+  private async load(root: string | null): Promise<void> {
+
+    this.error.set(null);
+
+    if (root === null) {
+      this.notes.set([]);
+
+      return;
+    }
+
+    try {
+      this.notes.set(await this.backend.agentNotes(root));
+    } catch (error) {
+      this.error.set(toAppError(error));
+    }
+  }
+
+  private async run(action: () => Promise<void>): Promise<void> {
+
+    this.busy.set(true);
+    this.error.set(null);
+
+    try {
+      await action();
+    } catch (error) {
+      this.error.set(toAppError(error));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}

@@ -27,6 +27,7 @@ import * as LaunchService from "./launchservice.js";
 import * as LessonService from "./lessonservice.js";
 import * as LocalReviewService from "./localreviewservice.js";
 import * as MergeQueue from "./mergequeue.js";
+import * as NotesService from "./notesservice.js";
 import * as NoticeService from "./noticeservice.js";
 import * as OperationService from "./operationservice.js";
 import * as PatchService from "./patchservice.js";
@@ -80,6 +81,7 @@ export {
     LessonService,
     LocalReviewService,
     MergeQueue,
+    NotesService,
     NoticeService,
     OperationService,
     PatchService,
@@ -111,6 +113,7 @@ export {
 export {
     AbsorbHunk,
     AbsorbPlan,
+    AgentNote,
     AgentShare,
     AgentState,
     AgentStatus,

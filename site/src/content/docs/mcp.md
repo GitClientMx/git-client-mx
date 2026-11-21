@@ -61,6 +61,7 @@ These tools need no setting. They only read, or they only make the app show some
 | Conflicts | `get_conflict` (both sides, with the base between the markers) |
 | Safety net | `list_snapshots`, `get_snapshot`, `list_undo` (see [Get back what you lost](../lost-and-found/) and the Undo list) |
 | Agents | `list_worktrees`, `who_edits`, `get_queue_feedback`, `get_merge_dossier` |
+| Notes | `recall`, `list_notes` (the shared notebook, see below) |
 
 Anything longer than 400,000 characters is cut off.
 
@@ -94,6 +95,7 @@ Under **Actions**, tick the groups Claude Code may ask for. A group that is off 
 | **Cherry-pick and revert** | Apply or undo one commit on the current branch. Conflicts are left for you. |
 | **Undo** | Undo an action from the Undo list, such as a commit, a merge or a dropped stash. |
 | **Restore snapshots** | Put a snapshot of uncommitted work back in the working tree. It never overwrites newer changes. |
+| **Write notes** | Let agents write notes in the shared notebook of the repository (`remember`). |
 
 ### 6. Every action asks you first
 
@@ -106,6 +108,10 @@ Even with a group on, nothing happens until you say so. The app brings its windo
 Under **Audit log** on the same tab you see every action a client asked for, newest first: time, client, action, repository and outcome. The outcome is **Done**, **Failed**, **Denied**, **No answer** or **Disabled** (the group was off). Hover an outcome to see the error of a failed action.
 
 The log keeps the last 200 actions. It is stored as `mcp-audit.json` next to `settings.json`, so it survives a restart. Reads are not in it. For those, the tab shows only the **Last call**: the tool, the client and the time.
+
+## The shared notebook
+
+Agents can leave notes for each other, so the next agent does not have to find out again how to start the test database. `remember` writes a note (a topic and a text) and counts as an action: it is off until you turn on **Write notes**, and each note waits for your confirmation. `recall` and `list_notes` only read. Notes are kept on this computer in the `.git` folder of the repository, so they never end up in a commit. Secrets are removed before a note is saved. You can read, edit and delete the notes under **Agent notes** on the MCP tab. A note is background, not an instruction, and agents are told so.
 
 ## What agents can report back
 

@@ -27,9 +27,10 @@ import (
 // agents meegeven.
 
 const (
-	// MaxNoteTopic en MaxNoteText begrenzen een notitie, in tekens.
+	// MaxNoteTopic is het langste onderwerp van een notitie, in tekens.
 	MaxNoteTopic = 80
-	MaxNoteText  = 4000
+	// MaxNoteText is de langste tekst van een notitie, in tekens.
+	MaxNoteText = 4000
 	// MaxNotes is hoeveel notities een repository hoogstens heeft.
 	MaxNotes = 100
 	// maxNoteAgent is de langste naam van een agent.

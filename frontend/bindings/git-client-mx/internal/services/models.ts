@@ -107,6 +107,66 @@ export class AbsorbPlan {
 }
 
 /**
+ * AgentNote is één notitie.
+ */
+export class AgentNote {
+    "id": string;
+    "topic": string;
+    "text": string;
+
+    /**
+     * Agent is de naam die de MCP-client opgaf, of leeg (de gebruiker schreef hem, of onbekend).
+     */
+    "agent": string;
+    "created": Date;
+
+    /**
+     * Updated is wanneer de tekst voor het laatst veranderde, door een agent of de gebruiker.
+     */
+    "updated": Date;
+
+    /** Creates a new AgentNote instance. */
+    constructor($$source: Partial<AgentNote> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("topic" in $$source)) {
+            this["topic"] = "";
+        }
+        if (!("text" in $$source)) {
+            this["text"] = "";
+        }
+        if (!("agent" in $$source)) {
+            this["agent"] = "";
+        }
+        if (!("created" in $$source)) {
+            this["created"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("updated" in $$source)) {
+            this["updated"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new AgentNote instance from a string or object.
+     */
+    static createFrom($$source: any = {}): AgentNote {
+        const $$createField4_0 = $Create.DateFromTime;
+        const $$createField5_0 = $Create.DateFromTime;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("created" in $$parsedSource) {
+            $$parsedSource["created"] = $$createField4_0($$parsedSource["created"]);
+        }
+        if ("updated" in $$parsedSource) {
+            $$parsedSource["updated"] = $$createField5_0($$parsedSource["updated"]);
+        }
+        return new AgentNote($$parsedSource as Partial<AgentNote>);
+    }
+}
+
+/**
  * AgentShare is het aandeel van agents in een map.
  */
 export class AgentShare {

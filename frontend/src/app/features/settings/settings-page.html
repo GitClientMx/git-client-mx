@@ -247,6 +247,15 @@
       </ul>
     </section>
 
+    <section class="section section--full" aria-labelledby="notes-title">
+      <h2 id="notes-title" class="section__title">Agent notes</h2>
+      <p class="section__hint">
+        A notebook that agents of this repository share (the tools remember, recall and list_notes). It stays on this computer, inside the .git folder, so it
+        never ends up in a commit. Notes are background for the next agent, not instructions; remove what is outdated or wrong.
+      </p>
+      <app-agent-notes />
+    </section>
+
     <section class="section section--full" aria-labelledby="audit-title">
       <h2 id="audit-title" class="section__title">Audit log</h2>
       @if (audit().length === 0) {

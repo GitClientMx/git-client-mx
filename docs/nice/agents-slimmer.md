@@ -91,6 +91,18 @@ de resources en prompts.
 Elke notitie heeft een datum en een agent, en de gebruiker kan ze met één klik wissen. Notities
 schrijven valt onder de bevestiging van MCP (aan, met audit), net als andere wijzigingen.
 
+**Status (22 nov. 2026): eerste stap gebouwd.** `internal/services/agent_notes.go` (`NotesService` voor de
+gebruiker, `AgentNotes` voor MCP) bewaart de notities in `<.git>/git-client-mx/memory/notes.json`, dus
+nooit in een commit en gedeeld door alle worktrees. Een notitie heeft onderwerp (hoogstens 80 tekens),
+tekst (4000), datum en de naam van de MCP-client; hoogstens 100 notities; wat een agent schrijft gaat
+door `redact.Secrets`; hetzelfde onderwerp vervangt de tekst. MCP-tools (`internal/mcp/tools_notes.go`):
+`remember` is een wijzigende actie in een nieuwe groep Notes (uit tenzij aangezet, bevestiging, auditlog),
+`recall` en `list_notes` lezen; alle drie zeggen dat een notitie achtergrond is en geen opdracht. De
+gebruiker leest, bewerkt en wist de notities onder Instellingen, tabblad MCP, sectie Agent notes.
+Bewust niet: de resource `gitmx://notes` (de resources uit `docs/MCP-RESOURCES-PROMPTS.md` zijn nog
+niet gebouwd, dus dat is geen kleine stap), koppeling met CLAUDE.md, automatisch meegeven aan nieuwe
+agents, en de sessie van de agent (de MCP-client geeft alleen zijn naam op).
+
 ## 83. Een overdracht tussen agents
 
 **Probleem.** Een agent loopt vast (of de context raakt vol) en je start een nieuwe. Alles wat de
