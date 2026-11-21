@@ -34,6 +34,7 @@ import * as RepositoryService from "./repositoryservice.js";
 import * as ReviewFeedbackService from "./reviewfeedbackservice.js";
 import * as SSHKeyService from "./sshkeyservice.js";
 import * as SearchService from "./searchservice.js";
+import * as SecretService from "./secretservice.js";
 import * as SigningService from "./signingservice.js";
 import * as SnapshotService from "./snapshotservice.js";
 import * as StashService from "./stashservice.js";
@@ -79,6 +80,7 @@ export {
     ReviewFeedbackService,
     SSHKeyService,
     SearchService,
+    SecretService,
     SigningService,
     SnapshotService,
     StashService,
@@ -265,6 +267,10 @@ export {
     ScopeItem,
     ScopeReason,
     SearchProgress,
+    SecretCommit,
+    SecretFinding,
+    SecretHistory,
+    SecretScan,
     SideIntents,
     Signature,
     SignatureReason,

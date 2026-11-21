@@ -1,3 +1,5 @@
+<app-secret-warning />
+
 <form class="commit" (submit)="commit($event)">
   @if (bisecting()) {
     <p class="commit__note">A bisect is checking out older commits. Stop it from the bar at the top before you commit.</p>

@@ -70,6 +70,7 @@ import {
   CIFeedbackService,
   ReviewFeedbackService,
   LocalReviewService,
+  SecretService,
   CredentialService,
   DiffArea,
   DossierService,
@@ -180,6 +181,8 @@ import {
   ReviewThreads,
   LocalThread,
   RoundDiffResult,
+  SecretHistory,
+  SecretScan,
   TagDetails,
   TagRequest,
   Terminal,
@@ -348,6 +351,9 @@ export type {
   ReviewThreads,
   LocalThread,
   RoundDiffResult,
+  SecretFinding,
+  SecretHistory,
+  SecretScan,
   TagRequest,
   Terminal,
   TerminalPrompt,
@@ -1789,6 +1795,30 @@ export class Backend {
   roundDiff(root: string, path: string): Promise<RoundDiffResult> {
 
     return call(() => LocalReviewService.RoundDiff(root, path));
+  }
+
+  /** Zoekt geheimen in de gestagede diff (nice 73), zonder de regels die de gebruiker afzette. */
+  scanSecrets(root: string): Promise<SecretScan> {
+
+    return call(() => SecretService.Scan(root));
+  }
+
+  /** Zet de meldingen voor de regels met deze sleutels af, voor deze repository. */
+  dismissSecrets(root: string, keys: string[]): Promise<void> {
+
+    return call(() => SecretService.Dismiss(root, keys));
+  }
+
+  /** Haalt alle afgezette meldingen van deze repository terug. */
+  restoreDismissedSecrets(root: string): Promise<void> {
+
+    return call(() => SecretService.RestoreDismissed(root));
+  }
+
+  /** De commits waarin de waarde van een vondst voorkwam of verdween (git log -S); de waarde blijft in de backend. */
+  findSecretInHistory(root: string, key: string): Promise<SecretHistory> {
+
+    return call(() => SecretService.FindInHistory(root, key));
   }
 
   /**

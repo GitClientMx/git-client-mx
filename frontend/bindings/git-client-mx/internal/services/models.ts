@@ -8228,6 +8228,185 @@ export class SearchProgress {
 }
 
 /**
+ * SecretCommit is een commit waarin dezelfde waarde voorkwam of verdween.
+ */
+export class SecretCommit {
+    "hash": string;
+    "subject": string;
+    "date": Date;
+
+    /** Creates a new SecretCommit instance. */
+    constructor($$source: Partial<SecretCommit> = {}) {
+        if (!("hash" in $$source)) {
+            this["hash"] = "";
+        }
+        if (!("subject" in $$source)) {
+            this["subject"] = "";
+        }
+        if (!("date" in $$source)) {
+            this["date"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SecretCommit instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SecretCommit {
+        const $$createField2_0 = $Create.DateFromTime;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("date" in $$parsedSource) {
+            $$parsedSource["date"] = $$createField2_0($$parsedSource["date"]);
+        }
+        return new SecretCommit($$parsedSource as Partial<SecretCommit>);
+    }
+}
+
+/**
+ * SecretFinding is een vondst in de gestagede diff. De waarde zelf zit er nooit in: alleen een gemaskeerd begin.
+ */
+export class SecretFinding {
+    "path": string;
+
+    /**
+     * Line is het regelnummer in het nieuwe bestand; 0 bij een .env-bestand als geheel.
+     */
+    "line": number;
+
+    /**
+     * Kind zegt wat het lijkt, Masked het begin van de waarde.
+     */
+    "kind": string;
+    "masked": string;
+
+    /**
+     * Low is waar bij een vermoedelijk voorbeeld (documentatie, test): de melding is dan zachter.
+     */
+    "low": boolean;
+
+    /**
+     * Key kenmerkt de regel, voor Dismiss.
+     */
+    "key": string;
+
+    /**
+     * Searchable is waar als er een waarde is om in de historie te zoeken (niet bij een .env-bestand als geheel).
+     */
+    "searchable": boolean;
+
+    /** Creates a new SecretFinding instance. */
+    constructor($$source: Partial<SecretFinding> = {}) {
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("line" in $$source)) {
+            this["line"] = 0;
+        }
+        if (!("kind" in $$source)) {
+            this["kind"] = "";
+        }
+        if (!("masked" in $$source)) {
+            this["masked"] = "";
+        }
+        if (!("low" in $$source)) {
+            this["low"] = false;
+        }
+        if (!("key" in $$source)) {
+            this["key"] = "";
+        }
+        if (!("searchable" in $$source)) {
+            this["searchable"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SecretFinding instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SecretFinding {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new SecretFinding($$parsedSource as Partial<SecretFinding>);
+    }
+}
+
+/**
+ * SecretHistory is waar een waarde in de historie staat.
+ */
+export class SecretHistory {
+    "commits": SecretCommit[];
+
+    /**
+     * Truncated is waar als er meer commits zijn dan hier staan.
+     */
+    "truncated": boolean;
+
+    /** Creates a new SecretHistory instance. */
+    constructor($$source: Partial<SecretHistory> = {}) {
+        if (!("commits" in $$source)) {
+            this["commits"] = [];
+        }
+        if (!("truncated" in $$source)) {
+            this["truncated"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SecretHistory instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SecretHistory {
+        const $$createField0_0 = $$createType129;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("commits" in $$parsedSource) {
+            $$parsedSource["commits"] = $$createField0_0($$parsedSource["commits"]);
+        }
+        return new SecretHistory($$parsedSource as Partial<SecretHistory>);
+    }
+}
+
+/**
+ * SecretScan is de uitkomst van Scan.
+ */
+export class SecretScan {
+    /**
+     * Findings staan met de zekere vondsten eerst, daarna op pad en regel.
+     */
+    "findings": SecretFinding[];
+
+    /**
+     * Dismissed is hoeveel vondsten de gebruiker eerder afzette en dus ontbreken.
+     */
+    "dismissed": number;
+
+    /** Creates a new SecretScan instance. */
+    constructor($$source: Partial<SecretScan> = {}) {
+        if (!("findings" in $$source)) {
+            this["findings"] = [];
+        }
+        if (!("dismissed" in $$source)) {
+            this["dismissed"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SecretScan instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SecretScan {
+        const $$createField0_0 = $$createType131;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("findings" in $$parsedSource) {
+            $$parsedSource["findings"] = $$createField0_0($$parsedSource["findings"]);
+        }
+        return new SecretScan($$parsedSource as Partial<SecretScan>);
+    }
+}
+
+/**
  * SideIntents zijn de intenties van één kant.
  */
 export class SideIntents {
@@ -8254,7 +8433,7 @@ export class SideIntents {
      * Creates a new SideIntents instance from a string or object.
      */
     static createFrom($$source: any = {}): SideIntents {
-        const $$createField0_0 = $$createType129;
+        const $$createField0_0 = $$createType133;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("entries" in $$parsedSource) {
             $$parsedSource["entries"] = $$createField0_0($$parsedSource["entries"]);
@@ -8560,9 +8739,9 @@ export class SigningInfo {
      * Creates a new SigningInfo instance from a string or object.
      */
     static createFrom($$source: any = {}): SigningInfo {
-        const $$createField0_0 = $$createType130;
-        const $$createField1_0 = $$createType130;
-        const $$createField2_0 = $$createType130;
+        const $$createField0_0 = $$createType134;
+        const $$createField1_0 = $$createType134;
+        const $$createField2_0 = $$createType134;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("global" in $$parsedSource) {
             $$parsedSource["global"] = $$createField0_0($$parsedSource["global"]);
@@ -8735,7 +8914,7 @@ export class SigningPlan {
      * Creates a new SigningPlan instance from a string or object.
      */
     static createFrom($$source: any = {}): SigningPlan {
-        const $$createField1_0 = $$createType132;
+        const $$createField1_0 = $$createType136;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("changes" in $$parsedSource) {
             $$parsedSource["changes"] = $$createField1_0($$parsedSource["changes"]);
@@ -9073,7 +9252,7 @@ export class SplitCommit {
      * Creates a new SplitCommit instance from a string or object.
      */
     static createFrom($$source: any = {}): SplitCommit {
-        const $$createField1_0 = $$createType134;
+        const $$createField1_0 = $$createType138;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("units" in $$parsedSource) {
             $$parsedSource["units"] = $$createField1_0($$parsedSource["units"]);
@@ -9130,7 +9309,7 @@ export class SplitFile {
      * Creates a new SplitFile instance from a string or object.
      */
     static createFrom($$source: any = {}): SplitFile {
-        const $$createField4_0 = $$createType136;
+        const $$createField4_0 = $$createType140;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("hunks" in $$parsedSource) {
             $$parsedSource["hunks"] = $$createField4_0($$parsedSource["hunks"]);
@@ -9230,7 +9409,7 @@ export class SplitPlan {
      */
     static createFrom($$source: any = {}): SplitPlan {
         const $$createField3_0 = $$createType108;
-        const $$createField4_0 = $$createType138;
+        const $$createField4_0 = $$createType142;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("commits" in $$parsedSource) {
             $$parsedSource["commits"] = $$createField3_0($$parsedSource["commits"]);
@@ -9286,7 +9465,7 @@ export class SplitRequest {
      * Creates a new SplitRequest instance from a string or object.
      */
     static createFrom($$source: any = {}): SplitRequest {
-        const $$createField2_0 = $$createType140;
+        const $$createField2_0 = $$createType144;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("commits" in $$parsedSource) {
             $$parsedSource["commits"] = $$createField2_0($$parsedSource["commits"]);
@@ -9529,8 +9708,8 @@ export class Status {
      */
     static createFrom($$source: any = {}): Status {
         const $$createField0_0 = $$createType115;
-        const $$createField4_0 = $$createType142;
-        const $$createField5_0 = $$createType143;
+        const $$createField4_0 = $$createType146;
+        const $$createField5_0 = $$createType147;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField0_0($$parsedSource["head"]);
@@ -10332,7 +10511,7 @@ export class TreeListing {
      * Creates a new TreeListing instance from a string or object.
      */
     static createFrom($$source: any = {}): TreeListing {
-        const $$createField2_0 = $$createType145;
+        const $$createField2_0 = $$createType149;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("entries" in $$parsedSource) {
             $$parsedSource["entries"] = $$createField2_0($$parsedSource["entries"]);
@@ -10759,12 +10938,12 @@ export class WorktreeInfo {
     static createFrom($$source: any = {}): WorktreeInfo {
         const $$createField14_0 = $Create.DateFromTime;
         const $$createField16_0 = $Create.DateFromTime;
-        const $$createField19_0 = $$createType147;
+        const $$createField19_0 = $$createType151;
         const $$createField20_0 = $$createType7;
-        const $$createField21_0 = $$createType149;
-        const $$createField22_0 = $$createType149;
+        const $$createField21_0 = $$createType153;
+        const $$createField22_0 = $$createType153;
         const $$createField23_0 = $$createType43;
-        const $$createField24_0 = $$createType151;
+        const $$createField24_0 = $$createType155;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastActivity" in $$parsedSource) {
             $$parsedSource["lastActivity"] = $$createField14_0($$parsedSource["lastActivity"]);
@@ -10833,8 +11012,8 @@ export class WorktreeList {
      * Creates a new WorktreeList instance from a string or object.
      */
     static createFrom($$source: any = {}): WorktreeList {
-        const $$createField2_0 = $$createType153;
-        const $$createField3_0 = $$createType155;
+        const $$createField2_0 = $$createType157;
+        const $$createField3_0 = $$createType159;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("worktrees" in $$parsedSource) {
             $$parsedSource["worktrees"] = $$createField2_0($$parsedSource["worktrees"]);
@@ -11050,31 +11229,35 @@ const $$createType124 = sshkeys$0.Key.createFrom;
 const $$createType125 = $Create.Array($$createType124);
 const $$createType126 = ScopeItem.createFrom;
 const $$createType127 = $Create.Array($$createType126);
-const $$createType128 = ConflictIntent.createFrom;
+const $$createType128 = SecretCommit.createFrom;
 const $$createType129 = $Create.Array($$createType128);
-const $$createType130 = SigningConfig.createFrom;
-const $$createType131 = ConfigChange.createFrom;
-const $$createType132 = $Create.Array($$createType131);
-const $$createType133 = SplitUnit.createFrom;
-const $$createType134 = $Create.Array($$createType133);
-const $$createType135 = SplitHunk.createFrom;
+const $$createType130 = SecretFinding.createFrom;
+const $$createType131 = $Create.Array($$createType130);
+const $$createType132 = ConflictIntent.createFrom;
+const $$createType133 = $Create.Array($$createType132);
+const $$createType134 = SigningConfig.createFrom;
+const $$createType135 = ConfigChange.createFrom;
 const $$createType136 = $Create.Array($$createType135);
-const $$createType137 = SplitFile.createFrom;
+const $$createType137 = SplitUnit.createFrom;
 const $$createType138 = $Create.Array($$createType137);
-const $$createType139 = SplitCommit.createFrom;
+const $$createType139 = SplitHunk.createFrom;
 const $$createType140 = $Create.Array($$createType139);
-const $$createType141 = FileStatus.createFrom;
+const $$createType141 = SplitFile.createFrom;
 const $$createType142 = $Create.Array($$createType141);
-const $$createType143 = OperationState.createFrom;
-const $$createType144 = TreeItem.createFrom;
-const $$createType145 = $Create.Array($$createType144);
-const $$createType146 = DiffStat.createFrom;
-const $$createType147 = $Create.Nullable($$createType146);
-const $$createType148 = WorktreeOverlap.createFrom;
+const $$createType143 = SplitCommit.createFrom;
+const $$createType144 = $Create.Array($$createType143);
+const $$createType145 = FileStatus.createFrom;
+const $$createType146 = $Create.Array($$createType145);
+const $$createType147 = OperationState.createFrom;
+const $$createType148 = TreeItem.createFrom;
 const $$createType149 = $Create.Array($$createType148);
-const $$createType150 = BoundaryFile.createFrom;
-const $$createType151 = $Create.Array($$createType150);
-const $$createType152 = WorktreeInfo.createFrom;
+const $$createType150 = DiffStat.createFrom;
+const $$createType151 = $Create.Nullable($$createType150);
+const $$createType152 = WorktreeOverlap.createFrom;
 const $$createType153 = $Create.Array($$createType152);
-const $$createType154 = WorktreeGroup.createFrom;
+const $$createType154 = BoundaryFile.createFrom;
 const $$createType155 = $Create.Array($$createType154);
+const $$createType156 = WorktreeInfo.createFrom;
+const $$createType157 = $Create.Array($$createType156);
+const $$createType158 = WorktreeGroup.createFrom;
+const $$createType159 = $Create.Array($$createType158);
