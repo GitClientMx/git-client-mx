@@ -24,9 +24,9 @@ import (
 const (
 	// PromptOpen is een opdracht waarvan de branch nog niet landde en niet is afgewezen.
 	PromptOpen = "open"
-	// PromptMerged: de branch landde via de merge-wachtrij.
+	// PromptMerged is een opdracht waarvan de branch via de merge-wachtrij landde.
 	PromptMerged = "merged"
-	// PromptRejected: de gebruiker wees de branch af in de wachtrij.
+	// PromptRejected is een opdracht waarvan de branch in de wachtrij is afgewezen.
 	PromptRejected = "rejected"
 
 	// MaxPromptRecords is hoeveel opdrachten een repository houdt; de oudste vallen weg.

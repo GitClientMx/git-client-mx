@@ -10,12 +10,12 @@ import (
 	"git-client-mx/internal/settings"
 )
 
-func withPrompts(q *queueEnv) (*PromptService, *settings.Store) {
+func withPrompts(q *queueEnv) *PromptService {
 	q.t.Helper()
 
 	store := settings.NewStore(filepath.Join(q.t.TempDir(), "settings.json"))
 
-	return NewPromptService(q.workspace, store, q.service, q.queue), store
+	return NewPromptService(q.workspace, store, q.service, q.queue)
 }
 
 func promptOf(t *testing.T, library PromptLibrary, branch string) settings.PromptRecord {
@@ -35,7 +35,7 @@ func TestPromptLibraryFollowsTheOutcomeOfEachBranch(t *testing.T) {
 	t.Parallel()
 
 	q := newQueueEnv(t, nil)
-	prompts, _ := withPrompts(q)
+	prompts := withPrompts(q)
 	ctx := context.Background()
 
 	// Drie branches via New agent, elk met een opdracht; één met een geheim erin.
@@ -121,7 +121,7 @@ func TestPromptLibraryKeepsAttemptsAndModel(t *testing.T) {
 	t.Parallel()
 
 	q := newQueueEnv(t, nil)
-	prompts, _ := withPrompts(q)
+	prompts := withPrompts(q)
 	ctx := context.Background()
 
 	paths, err := q.service.CreateAgents(ctx, q.root, NewAgents{Name: "best", Attempts: 2, Task: "Add a failing test first"})
