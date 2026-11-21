@@ -388,6 +388,7 @@ func main() {
 			application.NewService(bisect),
 			application.NewService(bisectRepro),
 			application.NewService(dossiers),
+			application.NewService(services.NewHandoverService(workspace, worktrees, dossiers, services.NewSnapshotService(workspace, store))),
 			application.NewService(forges),
 			application.NewService(releases),
 			application.NewService(services.NewCIFeedbackService(workspace, forges, worktrees)),

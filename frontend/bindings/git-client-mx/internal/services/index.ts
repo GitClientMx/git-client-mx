@@ -17,6 +17,7 @@ import * as CredentialService from "./credentialservice.js";
 import * as DiagnosticsService from "./diagnosticsservice.js";
 import * as DossierService from "./dossierservice.js";
 import * as ForgeService from "./forgeservice.js";
+import * as HandoverService from "./handoverservice.js";
 import * as HealthService from "./healthservice.js";
 import * as HistoryService from "./historyservice.js";
 import * as HotspotService from "./hotspotservice.js";
@@ -70,6 +71,7 @@ export {
     DiagnosticsService,
     DossierService,
     ForgeService,
+    HandoverService,
     HealthService,
     HistoryService,
     HotspotService,
@@ -185,6 +187,7 @@ export {
     GitInfo,
     GraphEdge,
     GraphRow,
+    Handover,
     Head,
     HealthReport,
     HistoryQuery,

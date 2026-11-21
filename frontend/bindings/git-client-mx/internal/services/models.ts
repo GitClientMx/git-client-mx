@@ -3732,6 +3732,70 @@ export class GraphRow {
 }
 
 /**
+ * Handover is de overdrachtsnotitie voor een agent.
+ */
+export class Handover {
+    /**
+     * Path is de worktree van de agent die overdraagt; Name de naam van de map, Branch zijn branch.
+     */
+    "path": string;
+    "name": string;
+    "branch": string;
+
+    /**
+     * Note is de notitie, in het Engels: hij is bedoeld als eerste opdracht voor een nieuwe agent, en
+     * past binnen MaxAgentTask. Leeg als de app niets weet om over te dragen.
+     */
+    "note": string;
+
+    /**
+     * Sections zijn de titels van de delen die erin staan, in volgorde.
+     */
+    "sections": string[];
+
+    /**
+     * Truncated zegt dat er delen zijn ingekort of weggelaten om binnen MaxAgentTask te blijven.
+     */
+    "truncated": boolean;
+
+    /** Creates a new Handover instance. */
+    constructor($$source: Partial<Handover> = {}) {
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("branch" in $$source)) {
+            this["branch"] = "";
+        }
+        if (!("note" in $$source)) {
+            this["note"] = "";
+        }
+        if (!("sections" in $$source)) {
+            this["sections"] = [];
+        }
+        if (!("truncated" in $$source)) {
+            this["truncated"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Handover instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Handover {
+        const $$createField4_0 = $$createType11;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("sections" in $$parsedSource) {
+            $$parsedSource["sections"] = $$createField4_0($$parsedSource["sections"]);
+        }
+        return new Handover($$parsedSource as Partial<Handover>);
+    }
+}
+
+/**
  * Head beschrijft waar HEAD naar wijst.
  */
 export class Head {
