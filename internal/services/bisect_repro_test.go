@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -237,7 +238,8 @@ func TestReproRefusesASecondSearchWhileOneRuns(t *testing.T) {
 	t.Cleanup(func() { _ = e.repro.Cancel(context.Background(), e.root) })
 
 	err := e.run("exit 1\n", "", e.hashes[0], false)
-	if apiErr, ok := err.(*Error); !ok || apiErr.Code != CodeBusy {
+	var apiErr *Error
+	if !errors.As(err, &apiErr) || apiErr.Code != CodeBusy {
 		t.Errorf("een tweede zoektocht hoort busy te geven, kreeg %v", err)
 	}
 }

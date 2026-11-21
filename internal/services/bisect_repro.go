@@ -371,10 +371,10 @@ func (s *BisectReproService) runSteps(ctx context.Context, worktree, script stri
 
 // reproBadSideProblem zegt waarom het script op de foute commit geen fout gaf.
 func reproBadSideProblem(hash string, code int) string {
-	switch {
-	case code == 0:
+	switch code {
+	case 0:
 		return fmt.Sprintf("The script succeeds on the bad commit %s, so it doesn't reproduce the problem there. Fix the script, or pick another bad commit.", shortHash(hash))
-	case code == bisectSkipCode:
+	case bisectSkipCode:
 		return fmt.Sprintf("The script exits with 125 on the bad commit %s, which means: can't test this commit.", shortHash(hash))
 	default:
 		return fmt.Sprintf("The script ended with exit code %d on the bad commit %s. Like git bisect run, codes from 128 up mean the script itself failed.", code, shortHash(hash))
