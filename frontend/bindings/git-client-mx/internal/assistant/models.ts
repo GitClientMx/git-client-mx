@@ -276,6 +276,62 @@ export class Event {
 }
 
 /**
+ * FileReason is de zin van Claude bij een bestand.
+ */
+export class FileReason {
+    "file": string;
+    "why": string;
+
+    /** Creates a new FileReason instance. */
+    constructor($$source: Partial<FileReason> = {}) {
+        if (!("file" in $$source)) {
+            this["file"] = "";
+        }
+        if (!("why" in $$source)) {
+            this["why"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new FileReason instance from a string or object.
+     */
+    static createFrom($$source: any = {}): FileReason {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new FileReason($$parsedSource as Partial<FileReason>);
+    }
+}
+
+/**
+ * FileReasons zijn de zinnen van Claude, in de volgorde van het antwoord.
+ */
+export class FileReasons {
+    "reasons": FileReason[];
+
+    /** Creates a new FileReasons instance. */
+    constructor($$source: Partial<FileReasons> = {}) {
+        if (!("reasons" in $$source)) {
+            this["reasons"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new FileReasons instance from a string or object.
+     */
+    static createFrom($$source: any = {}): FileReasons {
+        const $$createField0_0 = $$createType10;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("reasons" in $$parsedSource) {
+            $$parsedSource["reasons"] = $$createField0_0($$parsedSource["reasons"]);
+        }
+        return new FileReasons($$parsedSource as Partial<FileReasons>);
+    }
+}
+
+/**
  * Finding is één bevinding van de review.
  */
 export class Finding {
@@ -342,7 +398,7 @@ export class HistoryAnswer {
      * Creates a new HistoryAnswer instance from a string or object.
      */
     static createFrom($$source: any = {}): HistoryAnswer {
-        const $$createField1_0 = $$createType10;
+        const $$createField1_0 = $$createType12;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("sources" in $$parsedSource) {
             $$parsedSource["sources"] = $$createField1_0($$parsedSource["sources"]);
@@ -457,7 +513,7 @@ export class Plan {
      * Creates a new Plan instance from a string or object.
      */
     static createFrom($$source: any = {}): Plan {
-        const $$createField2_0 = $$createType12;
+        const $$createField2_0 = $$createType14;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("steps" in $$parsedSource) {
             $$parsedSource["steps"] = $$createField2_0($$parsedSource["steps"]);
@@ -560,7 +616,7 @@ export class Prompt {
      * Creates a new Prompt instance from a string or object.
      */
     static createFrom($$source: any = {}): Prompt {
-        const $$createField5_0 = $$createType14;
+        const $$createField5_0 = $$createType16;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("parts" in $$parsedSource) {
             $$parsedSource["parts"] = $$createField5_0($$parsedSource["parts"]);
@@ -651,7 +707,7 @@ export class PromptPreview {
      * Creates a new PromptPreview instance from a string or object.
      */
     static createFrom($$source: any = {}): PromptPreview {
-        const $$createField0_0 = $$createType15;
+        const $$createField0_0 = $$createType17;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("prompt" in $$parsedSource) {
             $$parsedSource["prompt"] = $$createField0_0($$parsedSource["prompt"]);
@@ -731,7 +787,7 @@ export class RestorePoint {
      */
     static createFrom($$source: any = {}): RestorePoint {
         const $$createField1_0 = $Create.DateFromTime;
-        const $$createField5_0 = $$createType16;
+        const $$createField5_0 = $$createType18;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("at" in $$parsedSource) {
             $$parsedSource["at"] = $$createField1_0($$parsedSource["at"]);
@@ -766,7 +822,7 @@ export class Review {
      * Creates a new Review instance from a string or object.
      */
     static createFrom($$source: any = {}): Review {
-        const $$createField1_0 = $$createType18;
+        const $$createField1_0 = $$createType20;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("findings" in $$parsedSource) {
             $$parsedSource["findings"] = $$createField1_0($$parsedSource["findings"]);
@@ -806,7 +862,7 @@ export class RuleSuggestion {
      * Creates a new RuleSuggestion instance from a string or object.
      */
     static createFrom($$source: any = {}): RuleSuggestion {
-        const $$createField1_0 = $$createType20;
+        const $$createField1_0 = $$createType22;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("rules" in $$parsedSource) {
             $$parsedSource["rules"] = $$createField1_0($$parsedSource["rules"]);
@@ -860,7 +916,7 @@ export class Status {
      * Creates a new Status instance from a string or object.
      */
     static createFrom($$source: any = {}): Status {
-        const $$createField2_0 = $$createType22;
+        const $$createField2_0 = $$createType24;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("models" in $$parsedSource) {
             $$parsedSource["models"] = $$createField2_0($$parsedSource["models"]);
@@ -888,7 +944,7 @@ export class Story {
      * Creates a new Story instance from a string or object.
      */
     static createFrom($$source: any = {}): Story {
-        const $$createField0_0 = $$createType24;
+        const $$createField0_0 = $$createType26;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("sentences" in $$parsedSource) {
             $$parsedSource["sentences"] = $$createField0_0($$parsedSource["sentences"]);
@@ -924,7 +980,7 @@ export class StorySentence {
      * Creates a new StorySentence instance from a string or object.
      */
     static createFrom($$source: any = {}): StorySentence {
-        const $$createField1_0 = $$createType10;
+        const $$createField1_0 = $$createType12;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("sources" in $$parsedSource) {
             $$parsedSource["sources"] = $$createField1_0($$parsedSource["sources"]);
@@ -1018,19 +1074,21 @@ const $$createType5 = Confirmation.createFrom;
 const $$createType6 = $Create.Nullable($$createType5);
 const $$createType7 = RestorePoint.createFrom;
 const $$createType8 = $Create.Nullable($$createType7);
-const $$createType9 = HistorySource.createFrom;
+const $$createType9 = FileReason.createFrom;
 const $$createType10 = $Create.Array($$createType9);
-const $$createType11 = PlanStep.createFrom;
+const $$createType11 = HistorySource.createFrom;
 const $$createType12 = $Create.Array($$createType11);
-const $$createType13 = PromptPart.createFrom;
+const $$createType13 = PlanStep.createFrom;
 const $$createType14 = $Create.Array($$createType13);
-const $$createType15 = Prompt.createFrom;
-const $$createType16 = $Create.Map($Create.Any, $Create.Any);
-const $$createType17 = Finding.createFrom;
-const $$createType18 = $Create.Array($$createType17);
-const $$createType19 = SuggestedRule.createFrom;
+const $$createType15 = PromptPart.createFrom;
+const $$createType16 = $Create.Array($$createType15);
+const $$createType17 = Prompt.createFrom;
+const $$createType18 = $Create.Map($Create.Any, $Create.Any);
+const $$createType19 = Finding.createFrom;
 const $$createType20 = $Create.Array($$createType19);
-const $$createType21 = Model.createFrom;
+const $$createType21 = SuggestedRule.createFrom;
 const $$createType22 = $Create.Array($$createType21);
-const $$createType23 = StorySentence.createFrom;
+const $$createType23 = Model.createFrom;
 const $$createType24 = $Create.Array($$createType23);
+const $$createType25 = StorySentence.createFrom;
+const $$createType26 = $Create.Array($$createType25);
