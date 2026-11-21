@@ -21,7 +21,9 @@ export {
     PlanStep,
     RestorePoint,
     Review,
+    RuleSuggestion,
     Severity,
     Status,
+    SuggestedRule,
     Trouble
 } from "./models.js";

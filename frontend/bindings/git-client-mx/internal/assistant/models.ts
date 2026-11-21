@@ -626,6 +626,46 @@ export class Review {
 }
 
 /**
+ * RuleSuggestion is het voorstel: de regels, en de diff die ze aan CLAUDE.md toevoegt.
+ */
+export class RuleSuggestion {
+    "file": string;
+    "rules": SuggestedRule[];
+
+    /**
+     * Diff is een unified diff van RulesFile; de app past hem nooit toe.
+     */
+    "diff": string;
+
+    /** Creates a new RuleSuggestion instance. */
+    constructor($$source: Partial<RuleSuggestion> = {}) {
+        if (!("file" in $$source)) {
+            this["file"] = "";
+        }
+        if (!("rules" in $$source)) {
+            this["rules"] = [];
+        }
+        if (!("diff" in $$source)) {
+            this["diff"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new RuleSuggestion instance from a string or object.
+     */
+    static createFrom($$source: any = {}): RuleSuggestion {
+        const $$createField1_0 = $$createType17;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("rules" in $$parsedSource) {
+            $$parsedSource["rules"] = $$createField1_0($$parsedSource["rules"]);
+        }
+        return new RuleSuggestion($$parsedSource as Partial<RuleSuggestion>);
+    }
+}
+
+/**
  * Severity is hoe zwaar een bevinding is.
  */
 export enum Severity {
@@ -670,12 +710,48 @@ export class Status {
      * Creates a new Status instance from a string or object.
      */
     static createFrom($$source: any = {}): Status {
-        const $$createField2_0 = $$createType17;
+        const $$createField2_0 = $$createType19;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("models" in $$parsedSource) {
             $$parsedSource["models"] = $$createField2_0($$parsedSource["models"]);
         }
         return new Status($$parsedSource as Partial<Status>);
+    }
+}
+
+/**
+ * SuggestedRule is één voorgestelde regel, met de gebeurtenissen erachter.
+ */
+export class SuggestedRule {
+    "rule": string;
+
+    /**
+     * Sources zijn de ID's van de gebeurtenissen (settings.LessonEvent) waaruit de regel komt.
+     */
+    "sources": string[];
+
+    /** Creates a new SuggestedRule instance. */
+    constructor($$source: Partial<SuggestedRule> = {}) {
+        if (!("rule" in $$source)) {
+            this["rule"] = "";
+        }
+        if (!("sources" in $$source)) {
+            this["sources"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SuggestedRule instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SuggestedRule {
+        const $$createField1_0 = $$createType0;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("sources" in $$parsedSource) {
+            $$parsedSource["sources"] = $$createField1_0($$parsedSource["sources"]);
+        }
+        return new SuggestedRule($$parsedSource as Partial<SuggestedRule>);
     }
 }
 
@@ -735,5 +811,7 @@ const $$createType12 = $Create.Array($$createType11);
 const $$createType13 = $Create.Map($Create.Any, $Create.Any);
 const $$createType14 = Finding.createFrom;
 const $$createType15 = $Create.Array($$createType14);
-const $$createType16 = Model.createFrom;
+const $$createType16 = SuggestedRule.createFrom;
 const $$createType17 = $Create.Array($$createType16);
+const $$createType18 = Model.createFrom;
+const $$createType19 = $Create.Array($$createType18);

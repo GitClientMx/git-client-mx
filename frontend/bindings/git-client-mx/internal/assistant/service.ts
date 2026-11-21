@@ -160,6 +160,18 @@ export function SuggestResolution(root: string, path: string, text: string, ours
 }
 
 /**
+ * SuggestRules laat Claude uit de herhalende afwijzingen en herstelrondes van root regels voorstellen
+ * voor CLAUDE.md, als diff. De tekst van de gebruiker, de branchnamen en de eerste bestandsnamen per
+ * gebeurtenis gaan daarvoor, door redact, naar Anthropic, met de bestaande CLAUDE.md; zonder groep
+ * van drie gebeurtenissen gaat er niets weg. De app schrijft het bestand nooit zelf.
+ */
+export function SuggestRules(root: string): $CancellablePromise<$models.RuleSuggestion> {
+    return $Call.ByID(4078820840, root).then(($result: any) => {
+        return $$createType9($result);
+    });
+}
+
+/**
  * WriteMergeMessage laat Claude het merge-commitbericht schrijven uit het dossier van een
  * agent-branch (services.MergeMessageWriter): voor de proef-merges van de wachtrij, en voor Merge
  * into in de cockpit. De vragen aan de agent, zijn melding, de onderwerpen en de bestandsnamen gaan
@@ -180,3 +192,4 @@ const $$createType5 = $models.Review.createFrom;
 const $$createType6 = $models.CommitMessage.createFrom;
 const $$createType7 = $models.BlockResolution.createFrom;
 const $$createType8 = $Create.Array($$createType7);
+const $$createType9 = $models.RuleSuggestion.createFrom;

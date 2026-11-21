@@ -36,6 +36,81 @@ export class AgentBoundary {
 }
 
 /**
+ * LessonEvent is een gebeurtenis die zegt "dit ging niet goed": een afgewezen branch uit de
+ * merge-wachtrij, of een herstelronde die de gebruiker toelichtte. De store bewaart ze lokaal, per
+ * repository; de app stuurt ze nooit zonder opdracht van de gebruiker ergens heen.
+ */
+export class LessonEvent {
+    "id": string;
+
+    /**
+     * Kind is "rejected" of "repair".
+     */
+    "kind": string;
+    "at": Date;
+
+    /**
+     * Branch is de branch van de agent; Note de tekst van de gebruiker (mag leeg zijn).
+     */
+    "branch": string;
+    "note": string;
+
+    /**
+     * Files zijn de bestanden die de branch veranderde, Smells de soorten smell (zie
+     * services.SmellKind) die de wachtrij erin vond.
+     */
+    "files": string[];
+    "smells": string[];
+
+    /** Creates a new LessonEvent instance. */
+    constructor($$source: Partial<LessonEvent> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("kind" in $$source)) {
+            this["kind"] = "";
+        }
+        if (!("at" in $$source)) {
+            this["at"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("branch" in $$source)) {
+            this["branch"] = "";
+        }
+        if (!("note" in $$source)) {
+            this["note"] = "";
+        }
+        if (!("files" in $$source)) {
+            this["files"] = [];
+        }
+        if (!("smells" in $$source)) {
+            this["smells"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new LessonEvent instance from a string or object.
+     */
+    static createFrom($$source: any = {}): LessonEvent {
+        const $$createField2_0 = $Create.DateFromTime;
+        const $$createField5_0 = $$createType0;
+        const $$createField6_0 = $$createType0;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("at" in $$parsedSource) {
+            $$parsedSource["at"] = $$createField2_0($$parsedSource["at"]);
+        }
+        if ("files" in $$parsedSource) {
+            $$parsedSource["files"] = $$createField5_0($$parsedSource["files"]);
+        }
+        if ("smells" in $$parsedSource) {
+            $$parsedSource["smells"] = $$createField6_0($$parsedSource["smells"]);
+        }
+        return new LessonEvent($$parsedSource as Partial<LessonEvent>);
+    }
+}
+
+/**
  * MCPActions zijn de groepen acties die een MCP-client mag vragen; standaard geen. Elke actie
  * vraagt daarna nog bevestiging in de app.
  */
@@ -174,3 +249,6 @@ export class QueuedTask {
         return new QueuedTask($$parsedSource as Partial<QueuedTask>);
     }
 }
+
+// Private type creation functions
+const $$createType0 = $Create.Array($Create.Any);

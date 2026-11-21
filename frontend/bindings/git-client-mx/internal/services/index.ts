@@ -22,6 +22,7 @@ import * as IdentityService from "./identityservice.js";
 import * as IssueService from "./issueservice.js";
 import * as LFSService from "./lfsservice.js";
 import * as LaunchService from "./launchservice.js";
+import * as LessonService from "./lessonservice.js";
 import * as MergeQueue from "./mergequeue.js";
 import * as NoticeService from "./noticeservice.js";
 import * as OperationService from "./operationservice.js";
@@ -65,6 +66,7 @@ export {
     IssueService,
     LFSService,
     LaunchService,
+    LessonService,
     MergeQueue,
     NoticeService,
     OperationService,
@@ -181,6 +183,8 @@ export {
     LFSStatus,
     LargeFile,
     LargeFileCheck,
+    LessonCandidate,
+    LessonList,
     LineCommit,
     LineEndingCheck,
     LineEndingFile,
