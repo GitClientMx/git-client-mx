@@ -18,6 +18,7 @@ import * as DossierService from "./dossierservice.js";
 import * as ForgeService from "./forgeservice.js";
 import * as HealthService from "./healthservice.js";
 import * as HistoryService from "./historyservice.js";
+import * as HotspotService from "./hotspotservice.js";
 import * as IdentityService from "./identityservice.js";
 import * as IssueService from "./issueservice.js";
 import * as LFSService from "./lfsservice.js";
@@ -63,6 +64,7 @@ export {
     ForgeService,
     HealthService,
     HistoryService,
+    HotspotService,
     IdentityService,
     IssueService,
     LFSService,
@@ -141,6 +143,7 @@ export {
     ConflictResolution,
     ConflictVersion,
     DiffArea,
+    DiffHotspots,
     DiffLine,
     DiffStat,
     DossierCommit,
@@ -169,6 +172,9 @@ export {
     Head,
     HealthReport,
     HistoryQuery,
+    Hotspot,
+    HotspotQuery,
+    HotspotReport,
     Hunk,
     Identity,
     IdentityInfo,
@@ -257,6 +263,7 @@ export {
     ReviewComment,
     ReviewThread,
     ReviewThreads,
+    RiskLevel,
     RoundDiffResult,
     RoundSource,
     SSHKeys,
