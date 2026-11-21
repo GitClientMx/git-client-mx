@@ -120,6 +120,8 @@
 
     <app-related-tests [root]="context.root" [path]="context.path" />
 
+    <app-mutation-check [root]="context.root" [path]="context.path" />
+
     @if (d.status; as status) {
       <section class="dossier__section" aria-labelledby="dossier-status">
         <h3 id="dossier-status" class="dossier__heading">Agent reported</h3>

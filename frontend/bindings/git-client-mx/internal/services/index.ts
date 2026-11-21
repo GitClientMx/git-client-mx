@@ -29,6 +29,7 @@ import * as LaunchService from "./launchservice.js";
 import * as LessonService from "./lessonservice.js";
 import * as LocalReviewService from "./localreviewservice.js";
 import * as MergeQueue from "./mergequeue.js";
+import * as MutationService from "./mutationservice.js";
 import * as NotesService from "./notesservice.js";
 import * as NoticeService from "./noticeservice.js";
 import * as OperationService from "./operationservice.js";
@@ -88,6 +89,7 @@ export {
     LessonService,
     LocalReviewService,
     MergeQueue,
+    MutationService,
     NotesService,
     NoticeService,
     OperationService,
@@ -252,6 +254,8 @@ export {
     MergeOutlook,
     MergeOutlookKind,
     MergeQueueList,
+    MutationResult,
+    MutationRun,
     NewAgents,
     NormalizationCheck,
     NormalizationCollision,

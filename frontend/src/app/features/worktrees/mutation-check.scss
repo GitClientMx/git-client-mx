@@ -1,0 +1,60 @@
+// De sectie "Check the tests" (69), in de stijl van de andere secties van het dossier.
+:host {
+  display: contents;
+}
+
+.mutation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+
+  &__heading {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+  }
+
+  &__line,
+  &__result {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--font-size-sm);
+    overflow-wrap: anywhere;
+  }
+
+  &__result {
+    padding-left: var(--space-3);
+
+    &--survived {
+      color: var(--color-danger);
+    }
+  }
+
+  &__line--ok {
+    color: var(--color-success);
+  }
+
+  &__line--bad {
+    color: var(--color-danger);
+  }
+
+  &__muted {
+    color: var(--color-text-muted);
+  }
+
+  &__snippet {
+    flex-basis: 100%;
+    color: var(--color-text-muted);
+  }
+
+  &__limit {
+    width: 4em;
+  }
+
+  &__problem {
+    color: var(--color-danger);
+    font-size: var(--font-size-sm);
+  }
+}

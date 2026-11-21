@@ -1,0 +1,60 @@
+<section class="mutation" aria-labelledby="mutation-check">
+  <h3 id="mutation-check" class="mutation__heading">Check the tests</h3>
+  <p class="mutation__line mutation__muted">
+    Flips a comparison (&lt; becomes &gt;=, == becomes !=) on the lines this branch changed, one at a time in a temporary worktree, and runs the Go tests of the package.
+    A mutation that no test notices survived. Only Go is checked; for other languages nothing is mutated. It is a hint, not a gate: a surviving mutation does not always mean a weak test,
+    because some changes cannot be told apart by any test (equivalent mutants) and the line may be dead code.
+  </p>
+
+  @let run = state();
+  @if (own(run) && run.running) {
+    <p class="mutation__line">
+      <button type="button" class="button" (click)="cancel()">
+        <app-icon name="stop" [size]="14" />
+        Stop
+      </button>
+      <span class="mutation__muted">Trying {{ run.results.length + 1 }} of {{ run.planned }}…</span>
+    </p>
+  } @else {
+    <p class="mutation__line">
+      <button type="button" class="button" (click)="start()">
+        <app-icon name="terminal" [size]="14" />
+        Check the tests
+      </button>
+      <label class="mutation__muted">
+        at most
+        <input class="mutation__limit" type="number" min="1" max="50" [value]="limit()" (change)="setLimit($event)" />
+        mutations
+      </label>
+    </p>
+  }
+
+  @if (own(run)) {
+    @if (!run.running) {
+      @if (run.phase === 'cancelled') {
+        <p class="mutation__line mutation__muted">Stopped.</p>
+      } @else if (run.problem) {
+        <p class="mutation__problem">{{ run.problem }}</p>
+      }
+      <p class="mutation__line" [class.mutation__line--ok]="run.survived === 0 && run.killed > 0" [class.mutation__line--bad]="run.survived > 0">
+        {{ summary(run) }}
+      </p>
+    }
+    @for (result of run.results; track $index) {
+      <p class="mutation__result" [class.mutation__result--survived]="result.outcome === 'survived'">
+        <span class="mono selectable">{{ label(result) }}</span>
+        <span class="mutation__muted">{{ outcome(result.outcome) }}</span>
+        @if (result.snippet) {
+          <span class="mono mutation__snippet selectable">{{ result.snippet }}</span>
+        }
+      </p>
+    }
+    @for (note of notes(run); track note) {
+      <p class="mutation__line mutation__muted">{{ note }}</p>
+    }
+  }
+</section>
+
+@if (problem(); as text) {
+  <p class="mutation__problem">Could not run the check: {{ text }}</p>
+}
