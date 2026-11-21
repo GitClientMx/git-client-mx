@@ -42,7 +42,8 @@ type CommandEntry struct {
 	ReadOnly bool `json:"readOnly"`
 	// Output zijn de eerste regels van wat git zei, alleen bij een mislukte aanroep.
 	Output string `json:"output"`
-	// Kind is "claude" bij een aanroep van Claude (roadmap 72); leeg bij een aanroep van git.
+	// Kind is "claude" bij een aanroep van Claude (roadmap 72), "local" bij een lokaal model
+	// (roadmap 74); leeg bij een aanroep van git.
 	Kind string `json:"kind,omitempty"`
 	// Sent is bij een aanroep van Claude de exacte tekst die naar Anthropic ging, na redactie.
 	Sent string `json:"sent,omitempty"`

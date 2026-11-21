@@ -18,6 +18,9 @@ import (
 type CommitMessage struct {
 	Summary     string `json:"summary"`
 	Description string `json:"description"`
+	// Provider is wie het bericht schreef: "claude" of "local" (roadmap 74). Model is het model daarvan.
+	Provider string `json:"provider"`
+	Model    string `json:"model"`
 }
 
 // ErrNothingStaged betekent: er is niets gestaged om een bericht voor te schrijven.
@@ -65,6 +68,24 @@ func CompleteCommitMessage(ctx context.Context, runner *git.Runner, prompt Promp
 	if suggestion.Summary == "" {
 		return CommitMessage{}, problemError{ProblemAPI}
 	}
+	suggestion.Provider, suggestion.Model = ProviderClaude, prompt.Model
+
+	return suggestion, nil
+}
+
+// CompleteCommitMessageLocal doet hetzelfde als CompleteCommitMessage, met het lokale model van target in plaats van Claude.
+// Een fout van het eindpunt komt als LocalError terug; er is geen terugval op Claude.
+func CompleteCommitMessageLocal(ctx context.Context, runner *git.Runner, prompt Prompt, target LocalTarget, excluded []string) (CommitMessage, error) {
+	text, err := prompt.CompleteLocal(ctx, runner.Commands(), target, excluded)
+	if err != nil {
+		return CommitMessage{}, err
+	}
+
+	suggestion := parseCommitMessage(text)
+	if suggestion.Summary == "" {
+		return CommitMessage{}, LocalError{LocalInvalid, "the answer has no commit message"}
+	}
+	suggestion.Provider, suggestion.Model = ProviderLocal, target.Model
 
 	return suggestion, nil
 }
@@ -84,12 +105,14 @@ func BuildCommitMessagePrompt(ctx context.Context, runner *git.Runner, root stri
 	}
 
 	prompt := Prompt{
-		Function:  "commit_message",
-		Label:     "commit message",
-		Model:     commitMessageModel,
-		System:    commitMessagePrompt,
-		Dir:       root,
-		MaxTokens: 1024,
+		Function:    "commit_message",
+		Label:       "commit message",
+		Model:       commitMessageModel,
+		Provider:    ProviderClaude,
+		Destination: "api.anthropic.com",
+		System:      commitMessagePrompt,
+		Dir:         root,
+		MaxTokens:   1024,
 	}
 
 	if branch, err := runner.Exec(ctx, root, true, "branch", "--show-current"); err == nil && branch.ExitCode == 0 {
