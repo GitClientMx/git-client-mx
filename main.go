@@ -396,6 +396,8 @@ func main() {
 			application.NewService(prompts),
 			application.NewService(bisect),
 			application.NewService(bisectRepro),
+			// De mutatiecheck van het dossier (69): op verzoek, geen poort.
+			application.NewService(services.NewMutationService(workspace, dossiers, queue)),
 			application.NewService(dossiers),
 			application.NewService(services.NewHandoverService(workspace, worktrees, dossiers, services.NewSnapshotService(workspace, store))),
 			application.NewService(forges),
