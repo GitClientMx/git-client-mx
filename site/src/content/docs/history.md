@@ -176,7 +176,7 @@ issue can influence what the agent is asked to do.
 ### Browse the files of a commit
 
 **Browse files** in the commit details shows the folders and files as they were in that commit, without
-checking anything out. Click a folder to go in, use the path at the top to go back, and click a file to read it with
+checking anything out. The **Browse files** tab, behind Search, opens the same view on the commit HEAD points to. Click a folder to go in, use the path at the top to go back, and click a file to read it with
 line numbers. Comments, strings, numbers and keywords get a colour for the common languages (Go, TypeScript and
 JavaScript, Python, Rust, Java, C and C++, CSS, HTML, shell, YAML, SQL, PHP, Ruby); other files stay plain. From a file
 you can go to its **History** or to **Blame** as of this commit. A binary file or a file over 2 MB is not shown; the

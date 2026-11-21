@@ -37,7 +37,7 @@
 @if (error(); as failure) {
   <app-error-banner [message]="describe(failure)" [detail]="failure.detail" [closable]="false" />
 } @else if (rev() === '') {
-  <p class="message">Choose a commit in History and press Browse files.</p>
+  <p class="message">This branch has no commits yet. Once it has, the files of the current commit show here.</p>
 } @else if (loading() && listing() === null && file() === null) {
   <p class="message" role="status">Loading…</p>
 } @else if (listing(); as shown) {

@@ -42,7 +42,8 @@ export class BrowsePage {
 
   private readonly params = toSignal(this.route.queryParamMap);
 
-  protected readonly rev = computed(() => this.params()?.get('rev') ?? '');
+  /** De commit uit de URL; zonder die is het de commit waar HEAD op staat, zodat de tab Browse files meteen iets toont. */
+  protected readonly rev = computed(() => this.params()?.get('rev') ?? this.repositories.repository()?.head.commit ?? '');
   protected readonly dir = computed(() => this.params()?.get('dir') ?? '');
   protected readonly path = computed(() => this.params()?.get('path') ?? '');
 

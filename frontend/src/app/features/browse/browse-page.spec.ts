@@ -140,10 +140,21 @@ describe('BrowsePage', () => {
 
     await vi.waitFor(() => expect(root.querySelector('app-error-banner')).not.toBeNull());
 
-    backend.browseTree.mockClear();
-    const empty = await show('');
+  });
 
-    expect(empty.textContent).toContain('Browse files');
+  it('opent zonder commit in de URL op de commit van HEAD, zoals de tab Browse files doet', async () => {
+    const root = await show('');
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.entry').length).toBe(2));
+    expect(backend.browseTree).toHaveBeenCalledWith(REPOSITORY.root, REPOSITORY.head.commit, '');
+    expect(root.querySelector('.crumbs__rev')?.textContent).toContain(REPOSITORY.head.commit.slice(0, 7));
+  });
+
+  it('vraagt niets en legt uit waarom als de branch nog geen commits heeft', async () => {
+    TestBed.inject(RepositoryStore).updateHead({ branch: 'main', commit: '', detached: false, unborn: true });
+    const root = await show('');
+
+    expect(root.textContent).toContain('no commits yet');
     expect(backend.browseTree).not.toHaveBeenCalled();
   });
 });

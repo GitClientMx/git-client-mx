@@ -115,7 +115,7 @@ describe('App', () => {
     const root = await renderOpen();
     const tabs = (): (string | undefined)[] => [...root.querySelectorAll('.tabs__link')].map((a) => a.textContent?.trim().replace(/\s+/g, ' '));
 
-    await vi.waitFor(() => expect(tabs()).toEqual(['Changes 2', 'History', 'Branches', 'Stashes 1', 'Worktrees', 'Lost & found', 'Search']));
+    await vi.waitFor(() => expect(tabs()).toEqual(['Changes 2', 'History', 'Branches', 'Stashes 1', 'Worktrees', 'Lost & found', 'Search', 'Browse files']));
     expect(trigger(root, 'Repository').textContent).toContain('demo');
     expect(trigger(root, 'Branch').textContent).toContain('main');
   });
