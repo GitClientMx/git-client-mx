@@ -18,6 +18,42 @@ import (
 	"time"
 )
 
+// SecretDismissals zijn de sleutels van de regels waarvoor de geheimenscan van de repository met hoofdwerkmap
+// repository niet meer waarschuwt (roadmap 73).
+func (s *Store) SecretDismissals(repository string) ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+
+	return slices.Clone(d.SecretDismissals[repositoryKey(repository)]), nil
+}
+
+// SetSecretDismissals bewaart de sleutels voor de repository; een lege lijst haalt ze weg.
+func (s *Store) SetSecretDismissals(repository string, keys []string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	key := repositoryKey(repository)
+	if len(keys) == 0 {
+		delete(d.SecretDismissals, key)
+	} else {
+		if d.SecretDismissals == nil {
+			d.SecretDismissals = map[string][]string{}
+		}
+		d.SecretDismissals[key] = slices.Clone(keys)
+	}
+
+	return s.save(d)
+}
+
 // ConfirmBeforeSending zegt of de app, voordat er iets naar Claude gaat, eerst de tekst laat zien en om
 // bevestiging vraagt (roadmap 72), voor de repository met hoofdwerkmap repository. Standaard uit: de preview
 // is er dan op verzoek. Het staat in de instellingen van de app en niet in de repository.
@@ -101,6 +137,9 @@ type data struct {
 	ShareNotes map[string]bool `json:"shareNotes,omitempty"`
 	// ConfirmSend is per repository (zie repositoryKey) of de app eerst laat zien en bevestigen wat er naar Claude gaat.
 	ConfirmSend map[string]bool `json:"confirmSend,omitempty"`
+	// SecretDismissals is per repository (zie repositoryKey) de sleutels van regels waarvan de gebruiker zei dat het geen
+	// geheim is (zie secretscan.Finding.Key). Er staat geen geheim in.
+	SecretDismissals map[string][]string `json:"secretDismissals,omitempty"`
 }
 
 // IssueTracker is een tracker buiten de forge: een issue met sleutel Prefix-nummer (PROJ-45) is een link naar URL, waarin
