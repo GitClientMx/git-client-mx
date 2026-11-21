@@ -104,6 +104,14 @@ geverifieerde bronnen"; Story is dezelfde machine met een vaste vraag.
 **Risico.** Verzonnen verbanden. De bronnen worden geverifieerd zoals bij 61: een commit die Claude
 noemt maar niet in de aangeleverde lijst stond, valt weg.
 
+**Status (21 nov. 2026).** Eerste stap gebouwd voor een bestand: de knop Story in Browse opent een
+venster. De app leest zelf de log (`--follow`, berichten en diffstat, de 60 nieuwste commits) en geeft
+die als Prompt aan Claude (`internal/assistant/story.go`), dus met redactie, Show what is sent en de
+bevestigingsinstelling van 72. Claude antwoordt met zinnen die elk aan commits uit die lijst hangen; een
+zin zonder geldige bron, en een commit buiten de lijst of die de gebruiker doorstreepte, valt weg. Het
+verhaal is te kopiëren. Het is geen aparte tab in History maar een venster bij het bestand. De backend
+kan ook een branch (`base..head`); de knop in het dossier is niet gebouwd.
+
 ## 79. Onboarding-rondleiding
 
 **Probleem.** Een nieuwe repository, voor een mens of een nieuwe agent: waar begin je?

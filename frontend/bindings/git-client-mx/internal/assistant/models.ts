@@ -870,6 +870,70 @@ export class Status {
 }
 
 /**
+ * Story is het verhaal; Sentences is nooit leeg.
+ */
+export class Story {
+    "sentences": StorySentence[];
+
+    /** Creates a new Story instance. */
+    constructor($$source: Partial<Story> = {}) {
+        if (!("sentences" in $$source)) {
+            this["sentences"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Story instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Story {
+        const $$createField0_0 = $$createType24;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("sentences" in $$parsedSource) {
+            $$parsedSource["sentences"] = $$createField0_0($$parsedSource["sentences"]);
+        }
+        return new Story($$parsedSource as Partial<Story>);
+    }
+}
+
+/**
+ * StorySentence is een zin van het verhaal met de commits waaraan hij hangt. Sources is nooit leeg.
+ */
+export class StorySentence {
+    "text": string;
+
+    /**
+     * Sources zijn commits uit de aangeleverde lijst, zoals de app ze uit de repository las.
+     */
+    "sources": HistorySource[];
+
+    /** Creates a new StorySentence instance. */
+    constructor($$source: Partial<StorySentence> = {}) {
+        if (!("text" in $$source)) {
+            this["text"] = "";
+        }
+        if (!("sources" in $$source)) {
+            this["sources"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new StorySentence instance from a string or object.
+     */
+    static createFrom($$source: any = {}): StorySentence {
+        const $$createField1_0 = $$createType10;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("sources" in $$parsedSource) {
+            $$parsedSource["sources"] = $$createField1_0($$parsedSource["sources"]);
+        }
+        return new StorySentence($$parsedSource as Partial<StorySentence>);
+    }
+}
+
+/**
  * SuggestedRule is één voorgestelde regel, met de gebeurtenissen erachter.
  */
 export class SuggestedRule {
@@ -968,3 +1032,5 @@ const $$createType19 = SuggestedRule.createFrom;
 const $$createType20 = $Create.Array($$createType19);
 const $$createType21 = Model.createFrom;
 const $$createType22 = $Create.Array($$createType21);
+const $$createType23 = StorySentence.createFrom;
+const $$createType24 = $Create.Array($$createType23);

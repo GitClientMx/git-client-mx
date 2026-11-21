@@ -34,6 +34,15 @@
         <app-icon name="history" [size]="14" />
         History
       </button>
+      <button
+        type="button"
+        class="button button--small"
+        title="Claude tells how this file became what it is, from its commits. The commit messages and changed lines are sent to Anthropic."
+        (click)="tellStory()"
+      >
+        <app-icon name="history" [size]="14" />
+        Story
+      </button>
       <button type="button" class="button button--small" title="Who last changed each line, as of this commit" (click)="navigation.showBlame(shown.path, shown.hash)">
         <app-icon name="blame" [size]="14" />
         Blame

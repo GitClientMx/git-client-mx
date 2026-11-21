@@ -101,6 +101,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   assistant_restore_failed: 'Restoring to the restore point failed.',
   assistant_nothing_staged: 'Nothing is staged to write a message for.',
   assistant_no_sources: 'Claude found no commit to base an answer on, so there is no answer. Try asking in other words.',
+  assistant_no_story_commits: 'There are no commits to tell a story about, or all of them were left out.',
   assistant_problem: 'Claude could not give an answer.',
   assistant_no_conflicts: 'There are no conflicts left in the result.',
   assistant_no_recurring: 'No rule has three events behind it yet. Suggest rules needs at least three rejections or corrections that share a sign or a file.',

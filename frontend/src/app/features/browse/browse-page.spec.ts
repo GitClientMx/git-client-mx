@@ -197,6 +197,17 @@ describe('BrowsePage', () => {
     expect(extras?.queryParams).toMatchObject({ path: 'src/main.go', rev: HASH });
   });
 
+  it('opent het verhaal van het bestand met de commit van deze weergave als einde', async () => {
+    const root = await show(`?rev=${HASH}&path=src/main.go`);
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.code__line').length).toBe(3));
+    Array.from(root.querySelectorAll<HTMLButtonElement>('.crumbs__actions button')).find((b) => b.textContent?.includes('Story'))?.click();
+    await vi.waitFor(() => expect(document.querySelector('.story')).not.toBeNull());
+
+    await vi.waitFor(() => expect(document.querySelector('#story-title')?.textContent).toContain('src/main.go'));
+    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
+  });
+
   it('kleurt sleutelwoorden, tekst, getallen en commentaar, en laat de tekst zelf ongemoeid', async () => {
     backend.browseFile.mockResolvedValue({ ...FILE, text: 'func f() {\n\treturn "a" // een 1\n}\n' });
     const root = await show(`?rev=${HASH}&path=src/main.go`);

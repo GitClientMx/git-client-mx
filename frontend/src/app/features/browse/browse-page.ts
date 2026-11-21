@@ -1,3 +1,4 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -13,6 +14,7 @@ import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Token, highlight } from '../../shared/syntax/highlight';
 import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
+import { showStory } from '../history/story-dialog';
 import { BrowseTree } from './browse-tree';
 import { Sort, SortKey, entryType, parentDir, sortEntries } from './entry-list';
 
@@ -50,6 +52,7 @@ export class BrowsePage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly editor = inject(EditorPreference);
+  private readonly dialog = inject(Dialog);
   protected readonly navigation = inject(FileNavigation);
 
   private readonly params = toSignal(this.route.queryParamMap);
@@ -329,6 +332,16 @@ export class BrowsePage {
       await this.backend.openInEditor(root, file.hash, file.path, this.editor.command());
     } catch (error) {
       this.openError.set(toAppError(error));
+    }
+  }
+
+  /** Het verhaal van het bestand dat open is: hoe het werd wat het is (ROADMAP 78), met de commit van deze weergave als einde. */
+  protected tellStory(): void {
+
+    const file = this.file();
+
+    if (file !== null) {
+      void showStory(this.dialog, { title: file.path, path: file.path, rev: file.hash, base: '' });
     }
   }
 
