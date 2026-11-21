@@ -610,3 +610,17 @@ func (s *TerminalService) watchInterrupt(t *terminal) {
 		}
 	})
 }
+
+// runsIn zegt of er een terminal van de app draait met Claude Code in de map dir.
+func (s *TerminalService) runsIn(dir string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for _, t := range s.terminals {
+		if t.info.Running && samePath(t.info.Path, dir) {
+			return true
+		}
+	}
+
+	return false
+}
