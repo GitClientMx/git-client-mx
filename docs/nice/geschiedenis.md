@@ -1,0 +1,101 @@
+# Geschiedenis: Claude en git samen laten begrijpen waarom code is zoals ze is
+
+De geschiedenis van een repository is een bron die bijna niemand leest. De app heeft de commando's
+(`log -L`, `-S`, `blame`, `bisect`) al achter knoppen. Hier komt daar uitleg bij, en een kaart.
+
+## 75. Hotspots en risicokaart
+
+**Probleem.** Niet alle bestanden zijn even gevaarlijk om te veranderen. Wie lang in een repository
+werkt, weet welke dat zijn; een agent weet het niet, en een nieuwe collega ook niet.
+
+**Idee.** Een tabblad **Hotspots** in Historie. Per bestand: hoe vaak het veranderde (churn), door
+hoeveel verschillende mensen, hoe vaak het in een revert of een fix-commit zat, en hoe groot het
+is. Dat levert een risicolijst op. Bij een diff (Changes, dossier) krijgt elk bestand dat in die
+lijst hoog staat een label, en de diff een totaal: *deze wijziging raakt 2 hotspots*. Alles komt uit
+`git log --numstat` en een paar vaste regels (een commit met `revert` of `fix` in de titel); Claude
+is niet nodig voor het tellen.
+
+**Sluit aan op.** `searchscan.go` en `linelog.go` scannen de geschiedenis al; Historie kent de
+commits.
+
+**Eerste stap.** De lijst per bestand met churn en aantal auteurs. Het label in de diff komt
+daarna.
+
+**Risico.** Een score zonder uitleg. Elk getal heeft een klik naar de commits erachter (zie de
+uitgangspunten in de README); de app noemt het "risico-aanwijzing", niet "kans op fouten".
+
+## 76. Welke tests raakt deze diff?
+
+**Probleem.** Een agent draait alle tests, of geen. Bij een grote repository is alles draaien traag
+en niets draaien onverantwoord.
+
+**Idee.** Uit de geschiedenis volgt welke bestanden samen veranderen met welke testbestanden
+(co-change): als `parser.go` en `parser_test.go` in 40 commits samen voorkomen, hoort de test bij de
+wijziging. De app stelt voor de diff van een branch een lijst tests voor, en het dossier toont ze
+met een knop **Run these**. In de wachtrij kan dit de eerste, snelle ronde zijn, vóór de volledige
+set. Het is een versnelling, geen vervanging: de volledige set blijft de laatste poort.
+
+**Sluit aan op.** `merge_queue.go` kent het testcommando per repository; de pickaxe (33) en
+`linelog` voor co-change.
+
+**Eerste stap.** Een naamconventie (`x.go` bij `x_test.go`, `x.ts` bij `x.spec.ts`) plus
+co-change uit `git log`. Een knop die het testcommando met de gekozen bestanden draait, voor talen
+waar dat kan.
+
+**Risico.** Een test die niet in de lijst staat maar wél breekt. Daarom is de lijst nooit de enige
+controle, en toont het dossier "snelle ronde" en "volledige ronde" apart.
+
+## 77. Bisect met een reproductie
+
+**Probleem.** Bisect (36) werkt als je een commando hebt dat slaagt of faalt. Wie alleen een
+symptoom heeft ("de export geeft soms lege regels"), heeft dat commando niet.
+
+**Idee.** Je beschrijft het symptoom. Een agent (in een wegwerp-worktree, binnen de grenzen van 25)
+schrijft een kleine reproductie die op de huidige HEAD faalt, en test hem op een oude, goede commit
+die jij aanwijst. Slaagt dat, dan start de app `git bisect run` met dat commando, en toont de
+schuldige commit met het dossier van 18 erbij: wat was de vraag, wat was de aanpak. Het script
+wordt buiten de repository bewaard (een tijdelijk bestand) en na afloop opgeruimd, tenzij je het
+als test wilt houden.
+
+**Sluit aan op.** `bisect.go` (36) met knoppen, het logboek en `--no-checkout`; worktrees (16).
+
+**Eerste stap.** Alleen het uitvoeren: de gebruiker levert zelf het script en de app doet de rest.
+Het schrijven door een agent komt daarna.
+
+**Risico.** Een reproductie die iets anders test dan het symptoom. De app toont het script en laat
+de gebruiker het bevestigen vóór de bisect begint.
+
+## 78. Verhalen bij een bestand of branch
+
+**Probleem.** "Hoe is dit bestand geworden wat het is?" kun je beantwoorden door honderd commits te
+lezen. Of door het te vragen.
+
+**Idee.** Bij een bestand (Browse, History) en bij een branch (dossier) een tab **Story**. Claude
+krijgt de relevante commits (de geschiedenis van het bestand, met `--follow`, of de commits van de
+branch), met berichten en diffstat, en schrijft een kort verhaal: wat was de eerste vorm, welke
+keerpunten, wat is er nu. Elke zin staat vast aan een of meer commits die erbij horen, zoals bij 61;
+een zin zonder bron wordt niet getoond. Het verhaal is te kopiëren voor een PR-beschrijving.
+
+**Sluit aan op.** `internal/assistant/history.go` (61) doet al "een vraag, een antwoord met
+geverifieerde bronnen"; Story is dezelfde machine met een vaste vraag.
+
+**Eerste stap.** De tab bij een bestand, met een vaste vraag aan 61.
+
+**Risico.** Verzonnen verbanden. De bronnen worden geverifieerd zoals bij 61: een commit die Claude
+noemt maar niet in de aangeleverde lijst stond, valt weg.
+
+## 79. Onboarding-rondleiding
+
+**Probleem.** Een nieuwe repository, voor een mens of een nieuwe agent: waar begin je?
+
+**Idee.** Een eenmalige rondleiding op basis van 75 en 78: de modules (mappen met veel eigen
+geschiedenis), wie ze onderhoudt (aantal auteurs en recentheid), wat vaak samen verandert, en de
+hotspots. Als tekst voor de mens, en als voorstel voor een bestand `ARCHITECTURE.md` of een stuk
+CLAUDE.md voor agents. Je neemt het over als diff, zoals bij 62.
+
+**Sluit aan op.** 75 en 78.
+
+**Eerste stap.** Alleen de kaart uit 75 per map, zonder Claude.
+
+**Risico.** Een rondleiding die veroudert. De app zet de datum en de commit waarop hij is gemaakt
+erbij, en biedt na een tijd een nieuwe aan.

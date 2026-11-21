@@ -1,0 +1,134 @@
+# Review: agent-werk beoordelen zoals je een pull request beoordeelt, maar lokaal
+
+Het merge-dossier (24) en de wachtrij (20) laten zien wat een agent-branch is en of die slaagt.
+Wat de gebruiker nog niet kan: **regel voor regel reageren**, zien **wat er per ronde veranderde**,
+controleren of de agent deed **wat gevraagd was**, en het werk **laten aanvallen**. Dat is wat een
+goede reviewer doet.
+
+## 65. Inline review die naar de agent teruggaat
+
+**Probleem.** Je ziet in het dossier twee regels die je anders wilt. Nu kopieer je ze naar de
+terminal van de agent en typ je er een zin bij. Bij een pull request op de forge kan het al, met
+Send to agent (55), maar dat werkt alleen als er een request is.
+
+**Idee.** In de diff van een agent-branch (dossier, Compare) selecteer je regels en schrijf je
+commentaar. Elk commentaar is een **gesprek** met bestand, regels en tekst, lokaal bewaard bij de
+branch. **Send to agent** bundelt de gekozen gesprekken tot één opdracht, in dezelfde vorm als bij
+55, en zet die in de terminal van de agent. De agent werkt; bij de volgende commit komt de
+branch terug in het dossier, met de gesprekken als **opgelost** gemarkeerd waar de regel is
+veranderd, en **open** waar niet.
+
+**Sluit aan op.**
+- `review_feedback.go` bouwt de opdracht al uit gesprekken (limieten, `redact`, één opdracht).
+  Alleen de bron verschilt: lokaal in plaats van van de forge.
+- De terminal van de agent kent al een invoer via het paneel (22).
+- Een afgewezen of herhaald gesprek voedt 62.
+
+**Eerste stap.** Commentaar per regel in het dossier, opslaan, en Send to agent. Het "opgelost"
+bijhouden kan daarna met `git blame` op de regel, of met 66.
+
+**Risico.** Regels verschuiven tussen rondes. De app bewaart bij elk gesprek de commit waarop het
+stond en volgt de regel met dezelfde mechaniek als regelhistorie (32); lukt dat niet, dan blijft het
+gesprek open met de tekst van de regel erbij.
+
+## 66. Range-diff tussen pogingen
+
+**Probleem.** Na een herstelronde (22) of bij best-of-N (23) wil je weten wat er *tussen* twee
+versies veranderde, niet de hele diff opnieuw lezen.
+
+**Idee.** `git range-diff` toont voor twee reeksen commits welke commits gelijk bleven, welke zijn
+veranderd, en wat er in die verandering zat. De app toont het in het dossier als **Compare with
+previous round**. De versies komen uit de rondes die de wachtrij al bijhoudt, of uit de reflog van
+de branch (29). Bij best-of-N kies je twee pogingen en zie je hoe ze verschillen.
+
+**Sluit aan op.** `compare.go` (28) vergelijkt twee refs; range-diff is de variant voor reeksen
+commits. Het staat al in de toegestane commando's voor Claude (`internal/assistant/policy.go`), dus
+alleen lezen is vooraf goedgekeurd.
+
+**Eerste stap.** Een knop in het dossier die `git range-diff old...new` draait en de uitvoer in de
+bekende diff-weergave toont. Geen nieuwe parser nodig voor de eerste versie: de uitvoer is een diff
+van diffs.
+
+**Risico.** Na een squash of een grote herschrijving zijn de commits niet te koppelen. Zeg dat dan
+("geen overeenkomst gevonden") en val terug op Compare (28) van de twee koppen.
+
+## 67. Intentie tegenover diff (scope drift)
+
+**Probleem.** Je vraagt "los de bug in de parser op". De agent doet dat, en herformatteert drie
+bestanden en verhoogt een dependency. Dat zie je pas als je alles leest.
+
+**Idee.** Het dossier toont naast de diff een regel: **gevraagd** (de opdracht, 43 of de vraag uit de
+intent-notes, 18) en **gedaan** (een samenvatting van de diff). Claude krijgt beide en antwoordt met
+twee lijsten: wat hoorde bij de opdracht, en wat niet. Bestanden die buiten de opdracht vallen,
+krijgen een label in de bestandenlijst. Het is een waarschuwing, geen poort: de gebruiker kan het
+negeren, of de oorzaak als afwijzing noteren (62).
+
+**Sluit aan op.** `intent.go` bewaart per commit de vraag en de aanpak; het dossier toont al of een
+commit een intent heeft (`DossierCommit.Intent`). De smells (21) zijn de vaste-patroon-variant van
+hetzelfde idee: dit is de variant die wél een oordeel over de opdracht nodig heeft.
+
+**Eerste stap.** Zonder Claude: bestanden markeren die in `git diff --stat` staan maar niet in de
+tekst van de opdracht genoemd worden en in een andere map liggen. Grof, maar het vangt
+herformattering en lockfiles. Daarna Claude voor de rest.
+
+**Risico.** Valse alarmen bij een opdracht als "ruim de module op". De prompt zegt dat een breed
+geformuleerde opdracht een brede diff mag hebben; het label is "buiten de genoemde bestanden", niet
+"fout".
+
+## 68. Een tegenspeler-reviewer
+
+**Probleem.** Dezelfde Claude die iets schreef, vindt zijn eigen fout zelden. Een review van de
+gestagede wijzigingen (6) is een tweede paar ogen, maar geen paar dat actief probeert te breken.
+
+**Idee.** Bij een branch in de wachtrij kun je **Try to break it** kiezen. De app start een tweede
+agent in een wegwerp-worktree van de branch, met de opdracht: schrijf een test die faalt op deze
+wijziging, of zeg eerlijk dat je niets vond. Een gevonden test komt als **voorstel** in het dossier
+(als commit op een aparte branch), en kan door de wachtrij als extra poort worden meegenomen. De
+tegenspeler mag niets op de branch zelf veranderen.
+
+**Sluit aan op.** Worktrees voor agents (16), de grenzen (25) om de tegenspeler te beperken tot
+testbestanden, en de wachtrij (20) die al tests draait op de proef-merge.
+
+**Eerste stap.** Een vaste prompt en een worktree die na afloop wordt opgeruimd; de uitkomst is
+alleen een tekst in het dossier. De test als commit komt later.
+
+**Risico.** Een tegenspeler die altijd "iets" vindt. Daarom telt alleen een test die aantoonbaar
+faalt op de branch en slaagt op de basis: de app draait hem op beide.
+
+## 69. Mutatiecheck op nieuwe tests
+
+**Probleem.** Agents schrijven tests die altijd slagen. De smells (21) vangen overgeslagen tests en
+losgemaakte linters, maar niet een test die niets controleert.
+
+**Idee.** Voor de nieuwe of gewijzigde tests in een branch: draai ze, draai ze opnieuw op een kopie
+van de code waarin de logica is omgedraaid (een mutatie: `<` wordt `>=`, een `return x` wordt
+`return 0`), en meld mutaties die de test overleven. Dat is een **mutation test**, beperkt tot de
+regels die de branch veranderde.
+
+**Sluit aan op.** De wachtrij heeft al een proef-merge en een testcommando per repository; de
+mutaties draaien in dezelfde wegwerp-worktree.
+
+**Eerste stap.** Eén soort mutatie (de vergelijkingsoperator op de gewijzigde regels), alleen voor
+talen waarvoor het testcommando snel is. Meld "3 van 5 mutaties overleefden", met de regels.
+
+**Risico.** Rekentijd. Daarom is het een aparte knop in het dossier en geen vaste poort, met een
+limiet op het aantal mutaties.
+
+## 70. Een leesvolgorde voor grote diffs
+
+**Probleem.** Een diff van 40 bestanden is geen verhaal. Je leest alfabetisch.
+
+**Idee.** Claude krijgt de bestandenlijst met de diffstat en de commitberichten, en geeft een
+volgorde terug: eerst de kern (wat de opdracht vroeg), dan de gevolgen, dan tests, dan
+herformatteringen. Bij elk bestand staat één zin over *waarom het erbij zit*. Je vinkt bestanden af
+als gelezen, en het dossier onthoudt dat per branch. Rondes (65, 66) laten alleen zien wat sinds je
+laatste lezing veranderde.
+
+**Sluit aan op.** `ReviewStaged` (6) voor de aanpak met Claude, en de bestandenlijst van Compare
+(28).
+
+**Eerste stap.** Zonder Claude: sorteren op een vaste regel (productiecode vóór tests vóór
+lockfiles) en de vinkjes. Claude voor de zin per bestand daarna.
+
+**Risico.** Een zin die niet klopt. Daarom toont elke zin de bestandsnaam en de diffstat ernaast, en
+is hij hooguit een hulp: de diff zelf blijft het gezag.

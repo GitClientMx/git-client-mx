@@ -1,0 +1,104 @@
+# Git dieper: de diff, de graph en de conflicten leesbaarder maken
+
+Hier staat wat bij git zelf hoort, met Claude waar dat helpt. Het zwaartepunt is **leesbaarheid van
+agent-werk**: agents herstructureren veel, en een regel-diff laat dat zien als een bak rood en
+groen.
+
+## 84. Structurele diff
+
+**Probleem.** Een agent verplaatst een functie naar een ander bestand en hernoemt hem. In de diff
+staat 400 regels verwijderd en 400 toegevoegd. Eén hernoeming of herformattering verbergt een echte
+wijziging van drie regels.
+
+**Idee.** Naast de regel-diff een weergave **Structure**. Een parser (tree-sitter, per taal) leest
+de oude en nieuwe versie, vergelijkt de boom en meldt: *functie `Foo` verplaatst van a.go naar
+b.go*, *`bar` hernoemd naar `baz`*, *alleen herformattering*, en laat daarna alleen de echte
+wijzigingen als diff zien. Bij een verplaatsing staan oud en nieuw naast elkaar met alleen de
+verschillen gemarkeerd. Talen zonder parser vallen terug op de bekende diff, met de bestaande
+woord-niveau-markering (8).
+
+**Sluit aan op.** De diff-weergave en de woord-niveau-diff (8); de smells (21) die nu per regel
+zoeken, zouden hiermee per functie kunnen werken; het kleuren van de boom-inhoud (53) heeft al een
+eigen lichte lexer, maar dit is iets anders en vraagt echte parsers.
+
+**Eerste stap.** Alleen **verplaatst bestand** en **alleen herformattering** herkennen, met git zelf
+(`diff --color-moved`, `-w`), en dat als samenvatting boven de diff tonen. Geen parser nodig.
+
+**Risico.** Een tree-sitter-afhankelijkheid in een app die licht wil blijven, en een parser per taal
+die kan misgaan. De regel-diff blijft altijd beschikbaar; de structuurweergave is een toevoeging,
+nooit de enige weergave.
+
+## 85. Is dit al binnen? (patch-id)
+
+**Probleem.** Na een rebase, een squash of een cherry-pick staat dezelfde wijziging onder een andere
+hash. "Is deze branch al gemerged?" geeft dan het verkeerde antwoord, en opruimen (47) kan twijfelen.
+
+**Idee.** `git patch-id` en `git cherry` herkennen een wijziging aan haar inhoud. De app toont bij
+branches en commits een label **already in main (same change)** als de patch-id er al staat, ook
+onder een andere hash. In Historie krijgt een cherry-pick een link naar zijn tweeling. Bij een
+backport (86) laat het zien in welke takken de wijziging al zit.
+
+**Sluit aan op.** `branch_cleanup.go` (47) beslist nu op ancestors en op een pull-request-status;
+`cherry` staat in de toegestane Claude-commando's (`policy.go`).
+
+**Eerste stap.** `git cherry` bij Clean up branches: een branch waarvan alle commits "equivalent"
+zijn, krijgt een groen vinkje en wordt veilig verwijderbaar.
+
+**Risico.** Een squash-merge maakt één nieuwe patch-id uit meerdere commits; dat vindt `cherry` niet.
+Dat wordt gezegd ("geen exacte gelijke, wel dezelfde bestanden") en voor squashes blijft het pull
+request de bron (26).
+
+## 86. Backports naar release-takken
+
+**Probleem.** Een fix moet ook naar `release/1.4`. Je kiest commits, cherry-pickt, lost conflicten
+op en draait de tests, per tak.
+
+**Idee.** **Backport…** bij een commit of branch: kies een of meer doeltakken. De app maakt per tak
+een wegwerp-worktree, cherry-pickt de commits, en meldt per tak: *schoon*, *conflict* (met de
+merge-editor en Claude erbij, 5) of *tests falen*. Een schone tak krijgt een branch `backport/…`
+die in de wachtrij kan, en na de merge is het via 85 zichtbaar dat de wijziging er staat.
+
+**Sluit aan op.** Cherry-pick (3), de wachtrij (20), de mislukte picks (`failed_pick.go`) en
+snapshots (30).
+
+**Eerste stap.** Eén doeltak tegelijk, zonder tests. Meerdere takken en de testronde volgen.
+
+**Risico.** Een backport die schoon pickt maar niet werkt omdat de tak verder af is. Daarom komt de
+testronde voor de wachtrij, en blijft een backport een voorstel dat de gebruiker toetst.
+
+## 87. Een graph met agent-lanes
+
+**Probleem.** De commit-graph toont takken, niet *wie* ze maakte of *waarom*. Bij vier parallelle
+agents is dat de belangrijkste informatie.
+
+**Idee.** De graph kleurt per agent (naam of opdracht uit de cockpit, 16), toont waar een branch
+afsplitste, en laat de status (werkt, wacht, in de wachtrij, geland) als markering op de kop van de
+tak zien. Een tak die een ketting (44) is, toont de ouder-kindlijn. Een klik op een tak opent het
+dossier (24).
+
+**Sluit aan op.** De graph in Historie, `agent_status.go` en `agent_chains.go`.
+
+**Eerste stap.** Alleen de kleur en het label bij de kop van de branch, uit de bestaande agent-status.
+
+**Risico.** Rommelige graph bij veel takken. De lanes zijn te filteren (alleen agents, alleen deze
+keten), en de standaardweergave blijft zoals hij is.
+
+## 88. Merge-conflicten met intentie
+
+**Probleem.** Een conflict toont twee kanten, zonder het *waarom*. Wie het oplost, moet raden wat
+beide partijen wilden. Claude in de merge-editor (5) werkt nu met de tekst.
+
+**Idee.** Boven elk conflict een regel per kant: *Ours (agent A, "vereenvoudig de API")* en *Theirs
+(commit abc, "veld `x` toevoegen aan het antwoord")*. De bron is de intent-note van de commit (18),
+de opdracht van de agent (43), of anders het commitbericht. Het voorstel van Claude krijgt die
+intenties mee, zodat "welke van de twee wint?" een vraag over bedoelingen wordt, niet alleen over
+tekst. Als de intenties elkaar uitsluiten, zegt Claude dat, in plaats van stil te kiezen.
+
+**Sluit aan op.** `conflicts.go` en de merge-editor (5), `intent.go` (18), de prompts van de agents
+(41).
+
+**Eerste stap.** Alleen tonen: boven elk conflict de intent-regels, zonder Claude. Meegeven aan
+Claude is een kleine uitbreiding van de prompt.
+
+**Risico.** Een intent die ontbreekt (de agent riep `record_intent` niet aan). Dan staat er het
+commitbericht, en als dat ook leeg is, niets: geen verzonnen tekst.
