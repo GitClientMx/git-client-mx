@@ -44,7 +44,7 @@ const (
 	rulesToks = 4_000
 )
 
-// ErrNoRecurring: er is nog geen groep gebeurtenissen van minstens MinLessonEvents.
+// ErrNoRecurring zegt dat er nog geen groep van minstens MinLessonEvents gebeurtenissen is.
 var ErrNoRecurring = errors.New("no recurring events to learn from")
 
 // SuggestedRule is één voorgestelde regel, met de gebeurtenissen erachter.
