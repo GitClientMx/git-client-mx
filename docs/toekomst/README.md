@@ -50,7 +50,7 @@ Waarde is mijn inschatting voor iemand die dagelijks met Claude Code-agents werk
 | 57 | Commandolog: wat deed de app echt? | [Fundament](fundament.md) | S | Hoog | Klaar |
 | 58 | Een Nederlandse interface | [Fundament](fundament.md) | M | Midden | **Niet gedaan**: bewust besloten (21 nov. 2026) |
 | 59 | `gcmx` op de commandoregel en links | [Fundament](fundament.md) | S | Midden | Eerste stap: `gcmx <map>` opent een tab; `gcmx://`-links nog niet |
-| 60 | Diagnosepakket en prestatiemeting | [Fundament](fundament.md) | S | Midden | Eerste stap: Copy diagnostics; prestatiemeting in CI en fuzz-tests nog niet |
+| 60 | Diagnosepakket en prestatiemeting | [Fundament](fundament.md) | S | Midden | Klaar: Copy diagnostics en fuzz-tests voor 30 parsers in `internal/git` (vonden vier fouten); prestatiemeting in CI nog niet |
 | 61 | Vragen aan de geschiedenis | [Fundament](fundament.md) | M | Midden | Eerste stap: één vraag, één antwoord, met geverifieerde bronnen |
 
 ## Wat er nog echt moet gebeuren
@@ -67,13 +67,12 @@ gevonden). Hieronder staat wat ik nog zou bouwen, op volgorde, en wat ik laat li
 | 55 | Pull request volgen tegen een echte forge | Per forge een eigen model |
 | 61 | Ask about this repository met een echte Anthropic-sleutel | Alleen met een nagebootste API getest |
 
-**Daarna bouwen, in deze volgorde.** (Absorb, 45, issues, 56, en remotes, 48, zijn klaar op 21 nov. 2026.)
+**Daarna bouwen, in deze volgorde.** (Absorb, 45, issues, 56, remotes, 48, en fuzz-tests, 60, zijn klaar op 21 nov. 2026.)
 
 | Volgorde | # | Wat nog moet | Inspanning | Waarom |
 |---|---|---|---|---|
-| 1 | 60 | **Fuzz-tests** voor de porcelain- en `-z`-parsers | S | Goedkoop, en vreemde bestandsnamen gaan daar het eerst mis |
-| 2 | 55 | **Opmerkingen in de diff** en naar de agent | L | Pas na het nakijken tegen een echte forge |
-| 3 | 44 | **Rebase onto** voor een keten waarvan de ouder via de forge gesquasht is | M | Bij gewone merges werkt de keten al; alleen na een squash- of rebase-merge blijft de agent erboven geblokkeerd |
+| 1 | 55 | **Opmerkingen in de diff** en naar de agent | L | Pas na het nakijken tegen een echte forge |
+| 2 | 44 | **Rebase onto** voor een keten waarvan de ouder via de forge gesquasht is | M | Bij gewone merges werkt de keten al; alleen na een squash- of rebase-merge blijft de agent erboven geblokkeerd |
 
 **Kan wachten.** Klein of weinig waard voor wie dagelijks met agents werkt: 49 `apply` (waarde
 Laag), 52 `log -S` over alle repositories, 53 syntax-kleuring en Open in my editor, 48 config met

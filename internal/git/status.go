@@ -99,12 +99,15 @@ func ParseStatus(out []byte) (Status, error) {
 			if len(fields) != 9 {
 				return Status{}, fmt.Errorf("git status: unexpected record %q", record)
 			}
+			if len(fields[1]) != 2 {
+				return Status{}, fmt.Errorf("git status: unexpected record %q", record)
+			}
 			status.Files = append(status.Files, changed(fields[1], fields[2], fields[8], ""))
 		case '2':
 			// 2 <XY> <sub> <mH> <mI> <mW> <hH> <hI> <X><score> <path>, gevolgd door <origPath> als
 			// apart record.
 			fields := strings.SplitN(record, " ", 10)
-			if len(fields) != 10 || i+1 >= len(records) || records[i+1] == "" {
+			if len(fields) != 10 || len(fields[1]) != 2 || i+1 >= len(records) || records[i+1] == "" {
 				return Status{}, fmt.Errorf("git status: unexpected record %q", record)
 			}
 			i++
@@ -121,6 +124,10 @@ func ParseStatus(out []byte) (Status, error) {
 				Submodule: strings.HasPrefix(fields[2], "S"),
 			})
 		case '?':
+			// ? <path>
+			if len(record) < 3 || record[1] != ' ' {
+				return Status{}, fmt.Errorf("git status: unexpected record %q", record)
+			}
 			status.Files = append(status.Files, FileStatus{Path: record[2:], Unstaged: ChangeUntracked})
 		case '!':
 			// Genegeerde bestanden vragen we niet op.

@@ -184,7 +184,12 @@ func parseBlame(out []byte) ([]BlameLine, []BlameCommit, error) {
 			continue
 		}
 
-		commit := &commits[seen[current]]
+		// Een eigenschap hoort bij de commit van de kop erboven; zonder kop is de uitvoer niet van git blame.
+		index, known := seen[current]
+		if !known {
+			return nil, nil, fmt.Errorf("git blame: a line before the first header: %q", raw)
+		}
+		commit := &commits[index]
 		switch key {
 		case "author":
 			commit.AuthorName = value

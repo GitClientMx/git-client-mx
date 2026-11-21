@@ -206,11 +206,16 @@ func parseNumstat(out []byte) (DiffStat, error) {
 		if fields[i] == "" {
 			continue
 		}
-		parts := strings.SplitN(fields[i], "\t", 3)
+		entry := fields[i]
+		parts := strings.SplitN(entry, "\t", 3)
 		if len(parts) != 3 {
-			return DiffStat{}, fmt.Errorf("git: unexpected numstat entry %q", fields[i])
+			return DiffStat{}, fmt.Errorf("git: unexpected numstat entry %q", entry)
 		}
 		if parts[2] == "" {
+			// Een hernoeming: daarna volgen het oude en het nieuwe pad.
+			if i+2 >= len(fields) || fields[i+1] == "" || fields[i+2] == "" {
+				return DiffStat{}, fmt.Errorf("git: numstat rename without both paths: %q", entry)
+			}
 			i += 2
 		}
 		stat.Files++
@@ -221,7 +226,7 @@ func parseNumstat(out []byte) (DiffStat, error) {
 		added, errAdded := strconv.Atoi(parts[0])
 		deleted, errDeleted := strconv.Atoi(parts[1])
 		if errAdded != nil || errDeleted != nil {
-			return DiffStat{}, fmt.Errorf("git: unexpected numstat entry %q", fields[i])
+			return DiffStat{}, fmt.Errorf("git: unexpected numstat entry %q", entry)
 		}
 		stat.Added += added
 		stat.Deleted += deleted

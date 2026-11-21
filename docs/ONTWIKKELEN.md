@@ -34,6 +34,20 @@ testproces: een eigen globale config, geen systeemconfig. `t.Setenv` kan niet sa
 `t.Parallel()`. Een test die de globale config verandert, roept `ownGlobalConfig` aan en loopt
 daardoor niet parallel; schrijft een parallelle test er toch in, dan faalt het pakket na afloop.
 
+**Fuzz-tests.** `internal/git/fuzz_test.go` heeft voor elke parser van git-uitvoer (status, diff, blame, log, reflog,
+worktrees, numstat, en zo verder) een fuzz-doel, met echte voorbeelden en vreemde bestandsnamen als zaad. `go test` draait
+alleen die zaden, zodat CI ze als gewone tests meeneemt. Zelf fuzzen, een doel tegelijk:
+
+```
+go test ./internal/git -run '^$' -fuzz '^FuzzParseStatus$' -fuzztime 60s
+```
+
+Vindt Go een invoer die paniekt of een regel uit het doel breekt, dan komt die als bestand in
+`internal/git/testdata/fuzz/<doel>/` en faalt `go test` er voortaan op. Repareer de parser, schrijf een gewone test met
+die invoer (zoals `TestParseStatusRefuses…`), en verwijder de map weer, want de gewone test dekt hem dan. De eerste
+ronde (12 s per doel) vond vier fouten: `ParseStatus` paniekte op een `?`-record zonder pad en op een lege XY-code,
+`parseBlame` op een regel vóór de eerste kop, en `parseNumstat` op een afgekapte hernoeming.
+
 Het icon staat als vector in `build/appicon.svg`. `npm run icon` (in `frontend`) rendert daaruit
 `build/appicon.png` en `frontend/public/favicon.ico`. De volgende `wails3 build` maakt van de PNG
 het Windows- en het macOS-icon, of meteen met `wails3 task common:generate:icons`. Het ontwerp en de
