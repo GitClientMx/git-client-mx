@@ -63,7 +63,8 @@
   // Een smell (21): wat het is, waar, en het patroon; zoals op de kaart van de wachtrij. Een
   // bestand binnen een grens (25) staat er net zo: het bestand, de reden en de grens.
   &__smell,
-  &__boundary {
+  &__boundary,
+  &__scope {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -73,7 +74,8 @@
     overflow-wrap: anywhere;
   }
 
-  &__smell-kind {
+  &__smell-kind,
+  &__scope-reason {
     color: var(--color-warning);
   }
 

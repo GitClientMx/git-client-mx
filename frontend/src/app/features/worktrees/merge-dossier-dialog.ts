@@ -3,11 +3,12 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 
 import { AssistantStore } from '../../core/state/assistant-store';
 import { toAppError } from '../../core/wails/app-error';
-import { Backend, BoundaryFile, MergeDossier, QueueFinding, QueueItem } from '../../core/wails/backend';
+import { Backend, BoundaryFile, MergeDossier, QueueFinding, QueueItem, ScopeCheck } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { inputValue, plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { scopeReasonLabel, scopeText } from './dossier-scope-text';
 import { findingsText, smellLabel, smellLocation, smellsText, testText } from './merge-queue-text';
 import { StateDot } from './state-dot';
 import { agentState, timeAgo } from './worktree-text';
@@ -100,6 +101,15 @@ export class MergeDossierDialog {
    */
   protected readonly boundariesChecked = signal(false);
 
+  protected readonly scopeText = scopeText;
+  protected readonly scopeReasonLabel = scopeReasonLabel;
+  /** Zoveel bestanden buiten de opdracht staan er per stuk; de rest staat in het getal. */
+  protected readonly shownScope = 10;
+  /** Het oordeel van Claude over de diff tegenover de opdracht (67), op verzoek. */
+  protected readonly scopeCheck = signal<ScopeCheck | null>(null);
+  protected readonly checkingScope = signal(false);
+  protected readonly scopeError = signal<string | null>(null);
+
   protected readonly dossier = signal<MergeDossier | null>(null);
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
@@ -124,6 +134,8 @@ export class MergeDossierDialog {
     && (!this.needsBoundaryCheck() || this.boundariesChecked()));
   /** Claude om een bericht vragen kan bij een gewone merge; in de wachtrij deed die dat al. */
   protected readonly canSuggest = computed(() => !this.context.queued && this.dossier() !== null && this.assistant.hasKey());
+  /** Zonder opdracht in het dossier valt er niets te vergelijken, dus dan ook geen knop. */
+  protected readonly canCheckScope = computed(() => (this.dossier()?.requests.length ?? 0) > 0 && this.assistant.hasKey());
   protected readonly sourceText = computed(() => (this.edited() ? 'Edited by you.' : SOURCES[this.source()]));
   /** In de wachtrij een eigen bericht: terug naar het voorstel kan, met opnieuw de tests. */
   protected readonly canReset = computed(() => this.context.queued && this.source() === 'custom' && !this.edited());
@@ -156,6 +168,21 @@ export class MergeDossierDialog {
       this.writeError.set(describeError(toAppError(error)));
     } finally {
       this.writing.set(false);
+    }
+  }
+
+  /** Laat Claude de opdracht naast de diff leggen: de opdracht en de diff gaan daarvoor naar Anthropic. */
+  protected async checkScope(): Promise<void> {
+
+    this.checkingScope.set(true);
+    this.scopeError.set(null);
+
+    try {
+      this.scopeCheck.set(await this.backend.checkDossierScope(this.context.root, this.context.path));
+    } catch (error) {
+      this.scopeError.set(describeError(toAppError(error)));
+    } finally {
+      this.checkingScope.set(false);
     }
   }
 

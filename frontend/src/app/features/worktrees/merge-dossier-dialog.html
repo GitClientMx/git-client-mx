@@ -53,6 +53,71 @@
       }
     </section>
 
+    @if (d.scope.outside.length > 0 || canCheckScope()) {
+      <section class="dossier__section" aria-labelledby="dossier-scope">
+        <h3 id="dossier-scope" class="dossier__heading">Request and diff</h3>
+        @if (d.scope.outside.length > 0) {
+          <p
+            class="dossier__line dossier__line--warning"
+            title="Fixed patterns, not a judgement: files in another folder than the request names, lockfiles and files that only changed in whitespace. A warning, it does not block the merge."
+          >
+            {{ scopeText(d.scope.outside) }}
+          </p>
+          @for (file of d.scope.outside.slice(0, shownScope); track file.path) {
+            <p class="dossier__scope">
+              <span class="mono selectable">{{ file.path }}</span>
+              <span class="dossier__scope-reason">{{ scopeReasonLabel(file) }}</span>
+            </p>
+          }
+          @if (d.scope.outside.length > shownScope) {
+            <p class="dossier__scope dossier__muted">… and {{ d.scope.outside.length - shownScope }} more</p>
+          }
+        }
+        @if (scopeCheck(); as check) {
+          <p class="dossier__line">
+            <app-icon name="sparkles" [size]="12" />
+            Claude: {{ check.summary }}
+          </p>
+          @if (check.outside.length > 0) {
+            <p class="dossier__line dossier__line--warning">Not part of the request ({{ check.outside.length }})</p>
+            @for (item of check.outside; track item.file) {
+              <p class="dossier__scope">
+                <span class="mono selectable">{{ item.file }}</span>
+                <span class="selectable">{{ item.why }}</span>
+              </p>
+            }
+          }
+          @if (check.belongs.length > 0) {
+            <p class="dossier__line dossier__muted">Part of the request ({{ check.belongs.length }})</p>
+            @for (item of check.belongs; track item.file) {
+              <p class="dossier__scope dossier__muted">
+                <span class="mono selectable">{{ item.file }}</span>
+                <span class="selectable">{{ item.why }}</span>
+              </p>
+            }
+          }
+        }
+        @if (scopeError(); as problem) {
+          <p class="dialog__hint dossier__problem">Claude could not compare them: {{ problem }}</p>
+        }
+        @if (canCheckScope()) {
+          <p class="dossier__line">
+            <button type="button" class="button dossier__suggest" [disabled]="checkingScope()" (click)="checkScope()">
+              <app-icon name="sparkles" [size]="14" />
+              {{ scopeCheck() ? 'Compare again' : 'Compare with Claude' }}
+            </button>
+            <span class="dossier__muted">
+              @if (checkingScope()) {
+                Claude is comparing…
+              } @else {
+                Sends the request and the diff to Claude.
+              }
+            </span>
+          </p>
+        }
+      </section>
+    }
+
     @if (d.status; as status) {
       <section class="dossier__section" aria-labelledby="dossier-status">
         <h3 id="dossier-status" class="dossier__heading">Agent reported</h3>

@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { AssistantStore } from '../../core/state/assistant-store';
 import { AppError } from '../../core/wails/app-error';
-import { QueueSmell, QueueState, SmellKind } from '../../core/wails/backend';
+import { QueueSmell, QueueState, ScopeReason, SmellKind } from '../../core/wails/backend';
 import { assistantStatus, createFakeBackend, FakeBackend, mergeDossier, provideFakeBackend, queueItem, REPOSITORY } from '../../testing/fake-backend';
 import { MergeDossierChoice, MergeDossierContext, confirmMergeDossier, dossierSummary } from './merge-dossier-dialog';
 
@@ -176,6 +176,62 @@ describe('MergeDossierDialog', () => {
     expect(texts('.dossier__smell:not(.dossier__muted)')).toHaveLength(10);
     expect(texts('.dossier__smell')[0]).toBe('Skipped testsrc/app.spec.ts:1it.skip');
     expect(texts('.dossier__smell.dossier__muted')).toEqual(['… and 2 more on the card']);
+  });
+
+  it('waarschuwt voor bestanden buiten de genoemde bestanden, zonder Claude', async () => {
+    const outside = [
+      { path: 'package-lock.json', reason: ScopeReason.ScopeLockfile },
+      { path: 'docs/a.md', reason: ScopeReason.ScopeOtherDir },
+    ];
+
+    backend.mergeDossier.mockResolvedValue(mergeDossier('one', { scope: { named: ['src/a.go'], outside } }));
+
+    await open();
+
+    expect(texts('.dossier__line--warning')).toEqual(['2 files outside the files the request names']);
+    expect(texts('.dossier__scope')).toEqual(['package-lock.jsonlockfile', 'docs/a.mdother folder']);
+    expect(button('Compare with Claude')).toBeUndefined();
+  });
+
+  it('laat Claude op verzoek de opdracht naast de diff leggen, en toont de twee lijsten', async () => {
+    backend.checkDossierScope.mockResolvedValue({
+      summary: 'One file is unrelated.',
+      belongs: [{ file: 'src/a.go', why: 'The fix.' }],
+      outside: [{ file: 'src/b.go', why: 'Unrelated refactor.' }],
+    });
+
+    await open({}, true);
+
+    expect(backend.checkDossierScope).not.toHaveBeenCalled();
+    button('Compare with Claude')?.click();
+    await vi.waitFor(() => expect(panel()?.textContent).toContain('Claude: One file is unrelated.'));
+
+    expect(backend.checkDossierScope).toHaveBeenCalledWith(REPOSITORY.root, path);
+    expect(texts('.dossier__scope')).toEqual(['src/b.goUnrelated refactor.', 'src/a.goThe fix.']);
+    expect(button('Compare again')).toBeDefined();
+  });
+
+  it('heeft geen knop zonder opdracht: dan valt er niets te vergelijken', async () => {
+    backend.mergeDossier.mockResolvedValue(mergeDossier('one', { requests: [] }));
+
+    await open({}, true);
+
+    expect(button('Compare with Claude')).toBeUndefined();
+  });
+
+  it('heeft geen knop zonder API-sleutel', async () => {
+    await open({}, false);
+
+    expect(button('Compare with Claude')).toBeUndefined();
+  });
+
+  it('zegt het als de vergelijking met Claude mislukt', async () => {
+    backend.checkDossierScope.mockRejectedValueOnce(new AppError('assistant_problem', 'overloaded: try later'));
+
+    await open({}, true);
+    button('Compare with Claude')?.click();
+
+    await vi.waitFor(() => expect(panel()?.textContent).toContain('Claude could not compare them'));
   });
 
   it('test in de wachtrij opnieuw met een ander bericht, want dat is een andere commit', async () => {

@@ -111,6 +111,7 @@ import {
   LogPage,
   SearchProgress,
   MergeDossier,
+  ScopeCheck,
   MergeQueue as MergeQueueService,
   AbsorbPlan,
   ChainRebasePlan,
@@ -283,6 +284,9 @@ export type {
   QueueReview,
   QueueSmell,
   QueueTest,
+  ScopeCheck,
+  ScopeFile,
+  ScopeItem,
   RebaseCommit,
   RebasePlan,
   SplitPlan,
@@ -402,6 +406,7 @@ export {
   SigningAction,
   SigningMethod,
   SigningScope,
+  ScopeReason,
   SmellKind,
   SnapshotReason,
   SubmoduleState,
@@ -1725,6 +1730,12 @@ export class Backend {
   suggestMergeMessage(root: string, path: string): Promise<string> {
 
     return call(() => DossierService.SuggestMessage(root, path));
+  }
+
+  /** Laat Claude de opdracht van de worktree op `path` naast zijn diff leggen: wat hoorde erbij en wat niet. */
+  checkDossierScope(root: string, path: string): Promise<ScopeCheck> {
+
+    return call(() => DossierService.CheckScope(root, path));
   }
 
   /** Bewaart het testcommando van de merge-wachtrij voor deze repository; leeg is geen tests. */

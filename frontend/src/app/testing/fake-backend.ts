@@ -154,6 +154,7 @@ export function mergeDossier(name: string, overrides: Partial<MergeDossier> = {}
     queue: null,
     message: `Merge branch 'agent/${name}': Add rate limiting to the login\n\nWhy:\n- Add rate limiting to the login`,
     customMessage: false,
+    scope: { named: [], outside: [] },
     ...overrides,
   };
 }
@@ -605,6 +606,7 @@ export function createFakeBackend(): FakeBackend {
     setMergeMessage: vi.fn<Backend['setMergeMessage']>().mockResolvedValue(undefined),
     mergeDossier: vi.fn<Backend['mergeDossier']>((_root, path) => Promise.resolve(mergeDossier(path.split('\\').pop() ?? path))),
     suggestMergeMessage: vi.fn<Backend['suggestMergeMessage']>().mockResolvedValue("Merge branch 'agent/one': rate limiting for the login\n\nSuggested by Claude."),
+    checkDossierScope: vi.fn<Backend['checkDossierScope']>().mockResolvedValue({ summary: 'Stays within the request.', belongs: [], outside: [] }),
     taskQueue: vi.fn<Backend['taskQueue']>().mockResolvedValue([]),
     addTask: vi.fn<Backend['addTask']>().mockRejectedValue(new Error('addTask is not mocked')),
     editTask: vi.fn<Backend['editTask']>().mockResolvedValue(undefined),
