@@ -64,4 +64,38 @@ describe('LinkedText', () => {
     expect(root.querySelector('a')).toBeNull();
     expect(root.textContent?.trim()).toBe('Fix retry (#12), see PROJ-45 and done');
   });
+
+  it('toont de titel en de stand van #12 in de tooltip zodra de muis erop komt, en vraagt het één keer', async () => {
+    backend.issueDetails.mockResolvedValue({
+      supported: true, found: true, number: 12, url: '', title: 'Retry on 503', body: '', state: 'open', author: 'ann',
+    });
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('a.issue-link')).not.toBeNull());
+    const link = root.querySelector('a.issue-link') as HTMLAnchorElement;
+
+    expect(link.title).toBe('Open #12 in the browser');
+
+    link.dispatchEvent(new MouseEvent('mouseenter'));
+    link.dispatchEvent(new MouseEvent('mouseenter'));
+    await vi.waitFor(() => expect(link.title).toBe('#12 Retry on 503 (open)'));
+
+    expect(backend.issueDetails).toHaveBeenCalledTimes(1);
+    expect(backend.issueDetails).toHaveBeenCalledWith(REPOSITORY.root, 12);
+  });
+
+  it('houdt de gewone tooltip als de forge de issue niet kan lezen, en vraagt niets voor een tracker', async () => {
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelectorAll('a.issue-link').length).toBe(2));
+    const [forgeLink, trackerLink] = Array.from(root.querySelectorAll<HTMLAnchorElement>('a.issue-link'));
+
+    forgeLink.dispatchEvent(new MouseEvent('mouseenter'));
+    trackerLink.dispatchEvent(new MouseEvent('mouseenter'));
+    await vi.waitFor(() => expect(backend.issueDetails).toHaveBeenCalled());
+
+    expect(forgeLink.title).toBe('Open #12 in the browser');
+    expect(trackerLink.title).toBe('Open PROJ-45 in the browser');
+    expect(backend.issueDetails).toHaveBeenCalledTimes(1);
+  });
 });

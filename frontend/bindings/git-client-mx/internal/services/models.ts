@@ -3795,6 +3795,74 @@ export class ImagePair {
 }
 
 /**
+ * IssueDetails is een issue zoals de forge hem geeft (roadmap 56): voor de tooltip bij #123 en voor New agent from issue.
+ */
+export class IssueDetails {
+    /**
+     * Supported: de forge achter de remote kan de app een issue laten lezen. Onwaar is geen fout: een remote zonder
+     * forge die de app kent, of een forge zonder dit; de verwijzing blijft dan een gewone link.
+     */
+    "supported": boolean;
+
+    /**
+     * Found: er is een issue met dit nummer.
+     */
+    "found": boolean;
+    "number": number;
+    "url": string;
+    "title": string;
+
+    /**
+     * Body is de beschrijving, afgekapt als hij erg lang is.
+     */
+    "body": string;
+
+    /**
+     * State is "open" of "closed".
+     */
+    "state": string;
+    "author": string;
+
+    /** Creates a new IssueDetails instance. */
+    constructor($$source: Partial<IssueDetails> = {}) {
+        if (!("supported" in $$source)) {
+            this["supported"] = false;
+        }
+        if (!("found" in $$source)) {
+            this["found"] = false;
+        }
+        if (!("number" in $$source)) {
+            this["number"] = 0;
+        }
+        if (!("url" in $$source)) {
+            this["url"] = "";
+        }
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("body" in $$source)) {
+            this["body"] = "";
+        }
+        if (!("state" in $$source)) {
+            this["state"] = "";
+        }
+        if (!("author" in $$source)) {
+            this["author"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new IssueDetails instance from a string or object.
+     */
+    static createFrom($$source: any = {}): IssueDetails {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new IssueDetails($$parsedSource as Partial<IssueDetails>);
+    }
+}
+
+/**
  * IssueLinks is wat de weergave nodig heeft om verwijzingen in tekst klikbaar te maken.
  */
 export class IssueLinks {

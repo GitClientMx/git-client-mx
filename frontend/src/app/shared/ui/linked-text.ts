@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 
 import { IssueStore } from '../../core/state/issue-store';
 import { Backend } from '../../core/wails/backend';
@@ -14,7 +14,15 @@ import { linkIssues } from '../issue-links';
   template: `
     @for (part of parts(); track $index) {
       @if (part.url; as url) {
-        <a class="issue-link" [href]="url" [title]="'Open ' + part.text + ' in the browser'" (click)="open($event, url)">{{ part.text }}</a>
+        <a
+          class="issue-link"
+          [href]="url"
+          [title]="titles()[part.text] ?? 'Open ' + part.text + ' in the browser'"
+          (click)="open($event, url)"
+          (mouseenter)="describe(part.text)"
+          (focus)="describe(part.text)"
+          >{{ part.text }}</a
+        >
       } @else {
         <ng-container>{{ part.text }}</ng-container>
       }
@@ -40,6 +48,27 @@ export class LinkedText {
   readonly text = input.required<string>();
 
   protected readonly parts = computed(() => linkIssues(this.text(), this.issues.config()));
+  /** De tooltip per verwijzing, zodra de forge de titel gaf. */
+  protected readonly titles = signal<Record<string, string>>({});
+
+  /**
+   * Vraagt de titel en de stand van `#123` bij de forge, de eerste keer dat de muis erop komt. Trackers buiten de forge
+   * (`PROJ-45`) hebben geen API en houden hun gewone tooltip.
+   */
+  protected async describe(reference: string): Promise<void> {
+
+    const number = /^#(\d{1,9})$/.exec(reference)?.[1];
+
+    if (number === undefined || reference in this.titles()) {
+      return;
+    }
+
+    const details = await this.issues.details(Number(number));
+
+    if (details !== null) {
+      this.titles.update((titles) => ({ ...titles, [reference]: `${reference} ${details.title} (${details.state})` }));
+    }
+  }
 
   protected open(event: Event, url: string): void {
 

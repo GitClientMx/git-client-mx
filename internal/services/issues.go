@@ -5,13 +5,14 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 
 	"git-client-mx/internal/forge"
 	"git-client-mx/internal/settings"
 )
 
 // Issues koppelen (roadmap 56): een verwijzing als #123 of PROJ-45 in een commitbericht is een link naar de issue. De
-// app haalt geen titels op: hij weet alleen waar de issue staat. #123 hoort bij de forge van de remote; PROJ-45 bij een
+// app maakt er een link van, en haalt de titel en de beschrijving van #123 pas op als iemand erom vraagt. #123 hoort bij de forge van de remote; PROJ-45 bij een
 // tracker die de gebruiker met een URL-sjabloon instelt, zoals Jira of Linear.
 
 const (
@@ -147,4 +148,68 @@ func (s *IssueService) mainOf(ctx context.Context, root string) (string, error) 
 	}
 
 	return worktrees[0].Path, nil
+}
+
+// maxIssueBody is hoeveel tekens van de beschrijving van een issue meekomen.
+const (
+	maxIssueBody   = 20000
+	maxIssueNumber = 9_999_999
+	issueTimeout   = 20 * time.Second
+)
+
+// IssueDetails is een issue zoals de forge hem geeft (roadmap 56): voor de tooltip bij #123 en voor New agent from issue.
+type IssueDetails struct {
+	// Supported: de forge achter de remote kan de app een issue laten lezen. Onwaar is geen fout: een remote zonder
+	// forge die de app kent, of een forge zonder dit; de verwijzing blijft dan een gewone link.
+	Supported bool `json:"supported"`
+	// Found: er is een issue met dit nummer.
+	Found  bool   `json:"found"`
+	Number int    `json:"number"`
+	URL    string `json:"url"`
+	Title  string `json:"title"`
+	// Body is de beschrijving, afgekapt als hij erg lang is.
+	Body string `json:"body"`
+	// State is "open" of "closed".
+	State  string `json:"state"`
+	Author string `json:"author"`
+}
+
+// Details leest issue number bij de forge van de remote van root: GitHub, GitLab, en Forgejo of Gitea (ook Codeberg).
+// Er is geen token nodig voor een publieke repository; zonder toegang is de fout CodeForgeNoAccess. Een issue die er
+// niet is, geeft Found onwaar.
+func (s *IssueService) Details(ctx context.Context, root string, number int) (IssueDetails, error) {
+	if err := s.workspace.require(root); err != nil {
+		return IssueDetails{}, err
+	}
+	if number < 1 || number > maxIssueNumber {
+		return IssueDetails{}, invalidArgument("an issue number is a positive number")
+	}
+	if s.forge == nil {
+		return IssueDetails{}, nil
+	}
+
+	target := s.forge.target(ctx, root)
+	if target == nil {
+		return IssueDetails{}, nil
+	}
+	reader, ok := target.adapter.(forge.IssueReader)
+	if !ok {
+		return IssueDetails{}, nil
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, issueTimeout)
+	defer cancel()
+
+	issue, found, err := reader.ReadIssue(ctx, number)
+	if err != nil {
+		return IssueDetails{}, forgeRequestError(err)
+	}
+	if !found {
+		return IssueDetails{Supported: true}, nil
+	}
+
+	return IssueDetails{
+		Supported: true, Found: true, Number: issue.Number, URL: issue.URL, Title: cutText(issue.Title, 300),
+		Body: cutText(issue.Body, maxIssueBody), State: string(issue.State), Author: issue.Author,
+	}, nil
 }

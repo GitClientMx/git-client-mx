@@ -164,7 +164,14 @@ tracker, like `PROJ-45` for Jira or Linear, need a one-time setting: run **Issue
 (`Ctrl+K`) and add the prefix and the address of an issue, with `{id}` where the key goes, for example
 `https://jira.example.com/browse/{id}`. The setting is per repository and stays in the app.
 
-The app only makes the link. It does not read the issue, so there is no title or status in the tooltip yet.
+Hover a `#123` link and the tooltip shows the title and whether the issue is open or closed. The app asks the forge once
+per issue; a private repository needs a login for it, like the other forge features. A `PROJ-45` key has no title, because
+trackers like Jira have no interface the app can read.
+
+To start an agent on an issue, run **New agent from issue…** from the command palette (`Ctrl+K`). Type the number (`12`,
+`#12`) or paste the address of the issue. The New agent dialog opens with the name `issue-12` and the title, description
+and address of the issue as the task. Read it before you start: the text comes from the issue, so anyone who can edit the
+issue can influence what the agent is asked to do.
 
 ### Browse the files of a commit
 

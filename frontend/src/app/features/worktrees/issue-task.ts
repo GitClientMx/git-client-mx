@@ -1,0 +1,39 @@
+import { IssueDetails } from '../../core/wails/backend';
+import { MAX_TASK } from './new-agent-dialog';
+
+/** De naam van de worktree voor een issue: `issue-12`. */
+export function issueAgentName(number: number): string {
+
+  return `issue-${number}`;
+}
+
+/**
+ * Het nummer uit wat de gebruiker typte: `12`, `#12`, of het adres van de issue (`https://…/issues/12`). `null` als er geen
+ * nummer aan het eind staat.
+ */
+export function parseIssueNumber(text: string): number | null {
+
+  const found = /(\d{1,9})\s*$/.exec(text.trim());
+  const number = found === null ? 0 : Number(found[1]);
+
+  return number >= 1 ? number : null;
+}
+
+/**
+ * De opdracht voor een agent uit een issue: de titel, de beschrijving en de verwijzing. Is het meer dan een opdracht mag
+ * zijn (`MAX_TASK`), dan wordt de beschrijving afgekapt en zegt de tekst waar de rest staat. De gebruiker leest en
+ * verandert de tekst in de dialoog voor er een agent mee start: de tekst komt van een derde.
+ */
+export function issueTask(issue: IssueDetails): string {
+
+  const head = `Work on issue #${issue.number}: ${issue.title}\n\n`;
+  const tail = issue.url === '' ? '' : `\n\nIssue: ${issue.url}`;
+  const body = issue.body.trim();
+  const note = '\n\n[The description was cut here.]';
+
+  if (head.length + body.length + tail.length <= MAX_TASK) {
+    return head + body + tail;
+  }
+
+  return head + body.slice(0, Math.max(0, MAX_TASK - head.length - note.length - tail.length)).trimEnd() + note + tail;
+}

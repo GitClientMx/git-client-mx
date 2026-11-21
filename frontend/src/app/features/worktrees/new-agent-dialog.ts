@@ -22,9 +22,16 @@ export interface NewAgentChoice {
   start: AgentStart;
 }
 
-/** Wat de dialoog nodig heeft: de branch waar de worktrees vanaf beginnen. */
+/** Een naam en een opdracht die al ingevuld staan, bijvoorbeeld uit een issue. */
+export interface NewAgentInitial {
+  name: string;
+  task: string;
+}
+
+/** Wat de dialoog nodig heeft: de branch waar de worktrees vanaf beginnen, en eventueel wat al ingevuld staat. */
 interface NewAgentContext {
   base: string;
+  initial?: NewAgentInitial;
 }
 
 /** Een geldige naam voor een worktree; zoals `worktreeName` in Go. */
@@ -172,8 +179,8 @@ export class NewAgentDialog {
   protected readonly value = inputValue;
   protected readonly counts = Array.from({ length: MAX_ATTEMPTS }, (_, index) => index + 1);
 
-  protected readonly name = signal('');
-  protected readonly task = signal('');
+  protected readonly name = signal(this.context.initial?.name ?? '');
+  protected readonly task = signal(this.context.initial?.task ?? '');
   protected readonly attempts = signal(1);
   protected readonly start = signal<AgentStart>('terminal');
 
@@ -216,10 +223,10 @@ export class NewAgentDialog {
  *
  * @returns de keuze, of `null` bij annuleren.
  */
-export async function askNewAgent(dialog: Dialog, base: string): Promise<NewAgentChoice | null> {
+export async function askNewAgent(dialog: Dialog, base: string, initial?: NewAgentInitial): Promise<NewAgentChoice | null> {
 
   return (await openDialog<NewAgentChoice | null, NewAgentContext>(dialog, NewAgentDialog, {
-    data: { base },
+    data: { base, initial },
     ariaLabelledBy: 'new-agent-title',
   })) ?? null;
 }

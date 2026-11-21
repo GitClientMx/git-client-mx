@@ -950,6 +950,9 @@ export function createFakeBackend(): FakeBackend {
     askHistory: vi.fn<Backend['askHistory']>(() => operation({ answer: '', sources: [] })),
     diagnostics: vi.fn<Backend['diagnostics']>().mockResolvedValue('Git Client MX diagnostics'),
     issueLinks: vi.fn<Backend['issueLinks']>().mockResolvedValue({ forgeUrl: '', trackers: [] }),
+    issueDetails: vi.fn<Backend['issueDetails']>().mockResolvedValue({
+      supported: false, found: false, number: 0, url: '', title: '', body: '', state: '', author: '',
+    }),
     saveIssueTrackers: vi.fn<Backend['saveIssueTrackers']>().mockImplementation((_root, trackers) => Promise.resolve(trackers)),
     pullRequestStatus: vi.fn<Backend['pullRequestStatus']>().mockResolvedValue({
       supported: false, found: false, name: 'pull request', number: 0, url: '', title: '', state: '', draft: false, author: '',

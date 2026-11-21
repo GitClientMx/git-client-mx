@@ -164,6 +164,7 @@ export {
     IgnoreResult,
     IgnoreScope,
     ImagePair,
+    IssueDetails,
     IssueLinks,
     IssueTracker,
     LFSDiff,

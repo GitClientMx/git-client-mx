@@ -61,6 +61,8 @@ func newRequestForge(t *testing.T) *requestForge {
 				return
 			}
 			_, _ = w.Write([]byte(release))
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/repos/team/app/issues/12":
+			_, _ = w.Write([]byte(`{"number":12,"html_url":"https://forge.example/team/app/issues/12","title":"Retry on 503","body":"It gives up too early.","state":"open","user":{"login":"ann"}}`))
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/user/repos":
 			f.mu.Lock()
 			repos := f.repos

@@ -93,3 +93,42 @@ func TestSaveTrackersRefusesWhatCannotWork(t *testing.T) {
 		t.Errorf("a repository that is not open: %v", err)
 	}
 }
+
+func TestIssueDetailsReadTheIssueFromTheForge(t *testing.T) {
+	t.Parallel()
+
+	f := newRequestForge(t)
+	e, _ := requestRepo(t, f)
+	service := NewIssueService(e.workspace, requestService(e, f, "geheim"), &memoryTrackers{})
+	ctx := context.Background()
+
+	details, err := service.Details(ctx, e.root, 12)
+	if err != nil || !details.Supported || !details.Found {
+		t.Fatalf("Details = %+v, %v", details, err)
+	}
+	if details.Number != 12 || details.Title != "Retry on 503" || details.Body != "It gives up too early." || details.State != "open" || details.Author != "ann" {
+		t.Errorf("details = %+v", details)
+	}
+
+	// Een issue die er niet is, is geen fout.
+	missing, err := service.Details(ctx, e.root, 99)
+	if err != nil || !missing.Supported || missing.Found {
+		t.Errorf("an unknown issue = %+v, %v, want supported but not found", missing, err)
+	}
+
+	for _, number := range []int{0, -1, maxIssueNumber + 1} {
+		assertCode(t, func() error { _, err := service.Details(ctx, e.root, number); return err }(), CodeInvalidArgument)
+	}
+}
+
+func TestIssueDetailsWithoutAForgeAreNotSupported(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	service := NewIssueService(e.workspace, nil, &memoryTrackers{})
+
+	details, err := service.Details(context.Background(), e.root, 5)
+	if err != nil || details.Supported || details.Found {
+		t.Errorf("Details without a forge = %+v, %v, want an empty answer", details, err)
+	}
+}

@@ -15,11 +15,22 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * Details leest issue number bij de forge van de remote van root: GitHub, GitLab, en Forgejo of Gitea (ook Codeberg).
+ * Er is geen token nodig voor een publieke repository; zonder toegang is de fout CodeForgeNoAccess. Een issue die er
+ * niet is, geeft Found onwaar.
+ */
+export function Details(root: string, $number: number): $CancellablePromise<$models.IssueDetails> {
+    return $Call.ByID(513408800, root, $number).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * Links geeft de sjablonen voor de repository in root: voor #123 de issues van de forge, en de ingestelde trackers.
  */
 export function Links(root: string): $CancellablePromise<$models.IssueLinks> {
     return $Call.ByID(1286116203, root).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
 }
 
@@ -29,11 +40,12 @@ export function Links(root: string): $CancellablePromise<$models.IssueLinks> {
  */
 export function SaveTrackers(root: string, trackers: $models.IssueTracker[]): $CancellablePromise<$models.IssueTracker[]> {
     return $Call.ByID(392688174, root, trackers).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
 }
 
 // Private type creation functions
-const $$createType0 = $models.IssueLinks.createFrom;
-const $$createType1 = $models.IssueTracker.createFrom;
-const $$createType2 = $Create.Array($$createType1);
+const $$createType0 = $models.IssueDetails.createFrom;
+const $$createType1 = $models.IssueLinks.createFrom;
+const $$createType2 = $models.IssueTracker.createFrom;
+const $$createType3 = $Create.Array($$createType2);

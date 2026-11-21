@@ -4,13 +4,15 @@ import { Injectable, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { ForgeStore } from '../../core/state/forge-store';
+import { IssueStore } from '../../core/state/issue-store';
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { OperationStore } from '../../core/state/operation-store';
 import { TaskQueueStore } from '../../core/state/task-queue-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
-import { askNewAgent } from './new-agent-dialog';
+import { askNewAgent, NewAgentInitial } from './new-agent-dialog';
+import { issueAgentName, issueTask, parseIssueNumber } from './issue-task';
 import { askTask } from './task-dialog';
 import { AgentState, Backend, BoundaryFile, QueuedTask, QueueItem, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
 import { toAppError } from '../../core/wails/app-error';
@@ -47,6 +49,7 @@ export class WorktreeActions {
   private readonly terminals = inject(TerminalStore);
   private readonly queue = inject(MergeQueueStore);
   private readonly forge = inject(ForgeStore);
+  private readonly issues = inject(IssueStore);
   private readonly taskQueue = inject(TaskQueueStore);
   private readonly backend = inject(Backend);
 
@@ -513,11 +516,11 @@ export class WorktreeActions {
    * een groep pogingen van dezelfde opdracht (Best-of-N). Daarna desgewenst Claude Code erin, met
    * de opdracht als eerste prompt.
    */
-  async newAgent(onTopOf: WorktreeInfo | null = null): Promise<void> {
+  async newAgent(onTopOf: WorktreeInfo | null = null, initial?: NewAgentInitial): Promise<void> {
 
     // Op een andere agent: de nieuwe branch begint op de zijne, en bouwt dus voort op zijn werk.
     const base = onTopOf?.branch ?? '';
-    const choice = await askNewAgent(this.dialog, base || this.base());
+    const choice = await askNewAgent(this.dialog, base || this.base(), initial);
 
     if (choice === null) {
       return;
@@ -538,6 +541,43 @@ export class WorktreeActions {
     for (const terminal of started) {
       this.terminals.add(terminal);
     }
+  }
+
+  /**
+   * Vraagt om een issue (nummer of adres) en zet de titel en de beschrijving als opdracht in de dialoog van een nieuwe
+   * agent, die `issue-<nummer>` heet. De tekst staat er om gelezen en aangepast te worden: hij komt van een derde. Werkt met
+   * de forge van de remote (GitHub, GitLab, Forgejo of Codeberg); bij een tracker buiten de forge is er geen API.
+   */
+  async newAgentFromIssue(): Promise<void> {
+
+    const answer = await prompt(this.dialog, {
+      title: 'New agent from issue',
+      label: 'Issue number or address',
+      confirm: 'Continue',
+      hint: 'The title and description of the issue become the task, which you can change before the agent starts.',
+    });
+
+    if (answer === null) {
+      return;
+    }
+
+    const number = parseIssueNumber(answer.value);
+
+    if (number === null) {
+      this.store.announce('That is not an issue number. Type 12, #12 or the address of the issue.');
+
+      return;
+    }
+
+    const details = await this.issues.details(number);
+
+    if (details === null) {
+      this.store.announce(`Issue #${number} could not be read: it does not exist, or the forge of this repository cannot be read by the app.`);
+
+      return;
+    }
+
+    await this.newAgent(null, { name: issueAgentName(number), task: issueTask(details) });
   }
 
   /**

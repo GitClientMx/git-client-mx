@@ -139,6 +139,10 @@ export class Commands {
           await this.router.navigateByUrl('/worktrees');
           await this.worktrees.newAgent();
         }),
+        this.command('worktree.newFromIssue', 'New agent from issue…', 'Worktrees', async () => {
+          await this.router.navigateByUrl('/worktrees');
+          await this.worktrees.newAgentFromIssue();
+        }),
       );
 
       for (const branch of this.branches.local()) {

@@ -2,14 +2,14 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 
 import { IssueLinkConfig } from '../../shared/issue-links';
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, IssueTracker } from '../wails/backend';
+import { Backend, IssueDetails, IssueTracker } from '../wails/backend';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
 
 /**
  * De links van issues voor de repository in de tab (`IssueService` in Go): het sjabloon van de forge voor `#123` en de
- * trackers die de gebruiker instelde voor sleutels als `PROJ-45`. Er worden geen titels opgehaald: de app weet alleen
- * waar een issue staat.
+ * trackers die de gebruiker instelde voor sleutels als `PROJ-45`. De titel en de stand van `#123` komen pas als iemand
+ * erom vraagt (de tooltip, New agent from issue), bij de forge van de remote; trackers buiten de forge hebben geen API.
  */
 @Injectable({ providedIn: 'root' })
 export class IssueStore {
@@ -21,6 +21,7 @@ export class IssueStore {
   private readonly trackersState = signal<IssueTracker[]>([]);
   private readonly busyState = signal(false);
   private readonly request = new Latest();
+  private readonly cache = new Map<number, Promise<IssueDetails | null>>();
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
 
   /** De ingestelde trackers, in de volgorde van de gebruiker. */
@@ -40,6 +41,7 @@ export class IssueStore {
         lastRoot = root;
         untracked(() => {
           this.request.invalidate();
+          this.cache.clear();
           this.forgeUrlState.set('');
           this.trackersState.set([]);
           void this.load();
@@ -72,6 +74,36 @@ export class IssueStore {
     } catch {
       // Zonder links blijft de tekst gewone tekst.
     }
+  }
+
+  /**
+   * De issue met dit nummer bij de forge van de remote, één keer per repository opgehaald. `null` als de forge hem niet
+   * kan lezen, de issue er niet is of het mislukte; de verwijzing blijft dan een gewone link.
+   */
+  details(number: number): Promise<IssueDetails | null> {
+
+    const root = this.root();
+
+    if (root === null) {
+      return Promise.resolve(null);
+    }
+
+    let found = this.cache.get(number);
+
+    if (found === undefined) {
+      found = this.backend
+        .issueDetails(root, number)
+        .then((details) => (details.supported && details.found ? details : null))
+        .catch(() => {
+          // Een weigering of een storing: de volgende keer opnieuw proberen.
+          this.cache.delete(number);
+
+          return null;
+        });
+      this.cache.set(number, found);
+    }
+
+    return found;
   }
 
   /** Bewaart de trackers; `null` als het lukte, anders de fout, zodat de dialoog open kan blijven met de invoer. */

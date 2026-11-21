@@ -87,6 +87,7 @@ import {
   IgnoreScope,
   HistoryQuery,
   HistoryService,
+  IssueDetails,
   IssueLinks,
   IssueService,
   LaunchService,
@@ -238,6 +239,7 @@ export type {
   HistoryQuery,
   Hunk,
   Identity,
+  IssueDetails,
   IssueLinks,
   IssueTracker,
   IdentityInfo,
@@ -1005,6 +1007,12 @@ export class Backend {
   issueLinks(root: string): Promise<IssueLinks> {
 
     return call(() => IssueService.Links(root));
+  }
+
+  /** Leest een issue bij de forge van de remote (GitHub, GitLab, Forgejo of Codeberg): titel, stand en beschrijving. */
+  issueDetails(root: string, number: number): Promise<IssueDetails> {
+
+    return call(() => IssueService.Details(root, number));
   }
 
   /** Bewaart de trackers van de repository in deze volgorde en geeft de lijst terug. */
