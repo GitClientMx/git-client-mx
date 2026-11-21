@@ -1,0 +1,86 @@
+# Agents slimmer: werk dat 's nachts klaarstaat, en agents die van elkaar weten
+
+De cockpit (16), de taakrij (43) en de wachtrij (20) beheren agents die de gebruiker start. Hier
+komen agents bij die op eigen initiatief *voorstellen* doen, en agents die informatie delen.
+
+## 80. Achtergrond-agents die alleen voorstellen
+
+**Probleem.** Er is altijd werk dat nuttig is en nooit dringend: dependency-updates, flaky tests,
+verouderde TODO's. Het blijft liggen omdat het nooit de volgende taak is.
+
+**Idee.** Een lijst **Routines** per repository, elk met een opdracht en een ritme ("elke nacht",
+"na elke merge", "op verzoek"). Een routine draait in een eigen worktree, binnen de grenzen van 25,
+en levert hooguit een **branch in de wachtrij** op. Er landt niets: de wachtrij toetst hem zoals
+elke andere branch, en 's ochtends staat er een lijstje klaar om af te wijzen of te mergen. Een
+routine die drie keer achter elkaar werd afgewezen, pauzeert zichzelf (en voedt 62).
+
+**Sluit aan op.** De taakrij (43) voor het klaarzetten, de wachtrij (20) voor de toetsing, de
+grenzen (25) voor wat een routine mag aanraken, en de meldingen (42).
+
+**Eerste stap.** Eén routine: "run de tests, en als er één faalt die eerder slaagde, maak een branch
+met een voorstel." Dat vraagt geen planner, alleen een knop **Run now**.
+
+**Risico.** Branches die zich opstapelen. Daarom maximaal N open routine-branches per repository, en
+een routine start niet als zijn vorige nog open staat.
+
+## 81. Semantische conflicten vooraf
+
+**Probleem.** Twee agent-branches die textueel schoon mergen, maar samen niet bouwen of een test
+breken. De wachtrij ziet dat bij het mergen, dus laat. Het voorspellen van botsingen (46) en de
+bewaking van ongecommit werk (19) kijken naar tekst.
+
+**Idee.** Terwijl twee branches open staan, maakt de app op de achtergrond een proef-merge van elk
+paar (`git merge-tree --write-tree`, zoals 46) en draait daarop het snelle controlecommando
+(compileren, type-check, linter) in een wegwerp-worktree. Slaagt de merge maar faalt het
+controlecommando, dan krijgen beide agents in de cockpit een waarschuwing: *A en B kunnen samen niet
+bouwen: A hernoemt `Foo`, B roept `Foo` aan*. Dat is een **semantische** botsing. De gebruiker kan
+beide agents de melding sturen (zoals 22).
+
+**Sluit aan op.** `merge_outlook.go` (46), `agent_groups.go`, de botsingen (19), en het
+controlecommando dat de wachtrij al per repository kent.
+
+**Eerste stap.** Alleen voor de paren die al in een groep staan, en alleen het type-check- of
+bouwcommando. Geen tests, die zijn te traag voor op de achtergrond.
+
+**Risico.** Rekentijd en lawaai. Daarom een bovengrens op het aantal paren, en de controle alleen na
+een commit, niet bij elke bestandswijziging.
+
+## 82. Een gedeeld geheugen voor agents
+
+**Probleem.** Agent A ontdekt dat de integratietests een database nodig hebben en hoe je die
+start. Agent B in een andere worktree ontdekt dat een uur later opnieuw.
+
+**Idee.** Een notitieblok per repository, bereikbaar via MCP (17): `remember(onderwerp, tekst)` en
+`recall(onderwerp)`. De app toont het in de cockpit; de gebruiker kan notities nalopen, bewerken en
+verwijderen. Nieuwe agents krijgen de notities als resource (zie `docs/MCP-RESOURCES-PROMPTS.md`),
+en de notities die vaak terugkomen kunnen als voorstel naar CLAUDE.md (62). Alles wat een agent
+schrijft gaat door `redact`.
+
+**Sluit aan op.** De MCP-server (17) met zijn bevestiging en auditlog voor alles wat iets wijzigt;
+de resources en prompts.
+
+**Eerste stap.** Twee MCP-tools en een lijst in de cockpit. Geen koppeling aan CLAUDE.md.
+
+**Risico.** Verouderde of foutieve notities, die een volgende agent op een dwaalspoor zetten.
+Elke notitie heeft een datum en een agent, en de gebruiker kan ze met één klik wissen. Notities
+schrijven valt onder de bevestiging van MCP (aan, met audit), net als andere wijzigingen.
+
+## 83. Een overdracht tussen agents
+
+**Probleem.** Een agent loopt vast (of de context raakt vol) en je start een nieuwe. Alles wat de
+eerste wist, is weg.
+
+**Idee.** **Hand over…** in de cockpit maakt een overdrachtsnotitie uit wat de app al weet: de
+opdracht, de commits tot nu toe, de ongecommitte wijzigingen (snapshot, 30), de tijdlijn van
+prompts (41), en de laatste fout uit de wachtrij (22). Claude vat het samen tot: wat is gedaan, wat
+faalt, wat is geprobeerd. De nieuwe agent start in dezelfde worktree (of een kopie) met die notitie
+als eerste prompt. Voor een mens als ontvanger is het dezelfde tekst.
+
+**Sluit aan op.** `prompt_snapshots.go` (41), het dossier (24), de snapshots (30) en de taakrij (43)
+voor het starten.
+
+**Eerste stap.** Zonder Claude: de notitie uit de bestaande gegevens samenstellen en aanbieden als
+tekst die je zelf in de nieuwe terminal plakt.
+
+**Risico.** Een overdracht die fouten van de eerste agent doorgeeft. Daarom staat er "wat is
+geprobeerd" in, zodat de tweede de weg niet opnieuw bewandelt, en de notitie is vooraf te bewerken.
