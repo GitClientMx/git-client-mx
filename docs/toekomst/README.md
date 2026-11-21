@@ -87,7 +87,7 @@ herkomst, 51 sparse en onderhoud, 60 prestatiemeting in CI.
 - **59 `gcmx://`-links.** Dit schrijft een URL-handler in het register, en een link kan van elders komen. Alleen bouwen als een agent of CI-bericht echt naar de app moet verwijzen.
 
 **Laten liggen.** Dit hoort bij de bedoeling van het item en is geen gat.
-- **61 Vervolgvragen.** Het voorstel zegt zelf: één vraag, één antwoord, geen gesprek.
+- **61 Vervolgvragen.** Het voorstel zegt zelf: Ã©Ã©n vraag, Ã©Ã©n antwoord, geen gesprek.
 - **40 Voorstel van Claude voor de splitsing**, en ongecommitte wijzigingen. De keuzelijst per hunk dekt het gebruik.
 - **43 Vanzelf starten.** Afhankelijkheden tussen taken komen mee met 44, niet los.
 - **58 Een Nederlandse interface.** Bewust besloten op 21 nov. 2026.
