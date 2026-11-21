@@ -113,6 +113,7 @@ import {
   MergeDossier,
   MergeQueue as MergeQueueService,
   AbsorbPlan,
+  ChainRebasePlan,
   FixupPlan,
   MergeOutlook,
   MergeQueueList,
@@ -268,6 +269,7 @@ export type {
   MergeDossier,
   AbsorbHunk,
   AbsorbPlan,
+  ChainRebasePlan,
   FixupPlan,
   MergeOutlook,
   Patch,
@@ -1615,6 +1617,18 @@ export class Backend {
   pruneWorktrees(root: string): Promise<void> {
 
     return call(() => WorktreeService.Prune(root));
+  }
+
+  /** Wat Rebase onto voor de agent-worktree op `path` zou doen, en of het nu kan. */
+  chainRebasePlan(root: string, path: string): Promise<ChainRebasePlan> {
+
+    return call(() => WorktreeService.ChainRebasePlan(root, path));
+  }
+
+  /** Speelt de eigen commits van de agent opnieuw af op de basis en wist de koppeling met de ouder. */
+  chainRebase(root: string, path: string, head: string, allowPushed: boolean): Promise<void> {
+
+    return call(() => WorktreeService.ChainRebase(root, path, head, allowPushed));
   }
 
   /** Opent een terminal met Claude Code in de worktree op `path`. */

@@ -114,5 +114,11 @@ nieuwigheid.
 **Eerste stap.** Alleen het *tonen* van de keten en het blokkeren van de merge van B zolang A er
 niet is. Het opnieuw rebasen komt daarna.
 
+**Rebase onto (gebouwd).** Na een squash- of rebase-merge van A op de forge zit A's top niet in main en blijft B geblokkeerd.
+In de cockpit staat dan **Rebase onto <basis>…** bij die regel: de dialoog toont de eigen commits van B die worden
+afgespeeld, en blockers (niet-gecommitte wijzigingen, een draaiende agent, een merge-commit in het bereik, een ouder die
+al gemerged is). Het speelt ze af in de worktree van B en wist de koppeling met A. Gepushte commits vragen een vinkje.
+Bij een conflict loopt de rebase door in de worktree van B. Er is geen Undo-regel: de oude top staat in de reflog en in Lost & found.
+
 **Risico.** Hoog: het raakt de wachtrij, en de belofte "wat landt is precies wat getest is" moet
 blijven staan. Daarom staat dit onderaan de agent-kant.
