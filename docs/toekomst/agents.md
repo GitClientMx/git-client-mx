@@ -118,7 +118,9 @@ niet is. Het opnieuw rebasen komt daarna.
 In de cockpit staat dan **Rebase onto <basis>…** bij die regel: de dialoog toont de eigen commits van B die worden
 afgespeeld, en blockers (niet-gecommitte wijzigingen, een draaiende agent, een merge-commit in het bereik, een ouder die
 al gemerged is). Het speelt ze af in de worktree van B en wist de koppeling met A. Gepushte commits vragen een vinkje.
-Bij een conflict loopt de rebase door in de worktree van B. Er is geen Undo-regel: de oude top staat in de reflog en in Lost & found.
+Bij een conflict loopt de rebase door in de worktree van B; is hij af (of rebaset de gebruiker B zelf op de basis), dan
+houdt A B niet meer tegen: de bewaking kijkt naar het punt waar B van A afsplitste, niet naar A's top. Er is geen Undo-regel: de
+oude top staat in de reflog en in Lost & found.
 
 **Risico.** Hoog: het raakt de wachtrij, en de belofte "wat landt is precies wat getest is" moet
 blijven staan. Daarom staat dit onderaan de agent-kant.

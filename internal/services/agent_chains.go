@@ -82,27 +82,43 @@ func (s *WorktreeService) addChains(ctx context.Context, root, main, baseCommit 
 				wt.ParentName = other.Name
 			}
 		}
-		wt.ParentPending = s.parentPending(ctx, root, baseCommit, parent, branches)
+		wt.ParentPending = s.parentPending(ctx, root, baseCommit, parent, wt.Branch, branches)
 	}
 }
 
-// parentPending zegt of de branch parent nog niet in de basis zit. Bestaat hij niet meer, dan is hij
-// opgeruimd nadat hij gemerged was, en houdt hij niets meer tegen.
-func (s *WorktreeService) parentPending(ctx context.Context, root, baseCommit, parent string, branches []git.Branch) bool {
+// parentPending zegt of de branch child nog commits van parent bevat die niet in de basis zitten. Daarvoor telt het punt waar
+// child van parent afsplitste (hun merge-base), en niet de top van parent: landt parent als squash-merge, dan zit zijn top nooit
+// in de basis, en bevat een agent die daarna met de hand of met Rebase onto op de basis is herbouwd, niets van parent meer.
+// Bestaat parent niet meer, dan is hij opgeruimd nadat hij gemerged was, en houdt hij niets meer tegen.
+func (s *WorktreeService) parentPending(ctx context.Context, root, baseCommit, parent, child string, branches []git.Branch) bool {
 	if baseCommit == "" {
 		return false
 	}
 
+	var parentTip, childTip string
 	for _, b := range branches {
-		if b.Remote || b.Name != parent {
-			continue
+		switch {
+		case b.Remote:
+		case b.Name == parent:
+			parentTip = b.Commit
+		case b.Name == child:
+			childTip = b.Commit
 		}
-		merged, err := s.workspace.git.IsAncestor(ctx, root, b.Commit, baseCommit)
-
-		return err == nil && !merged
+	}
+	if parentTip == "" {
+		return false
 	}
 
-	return false
+	// Het punt waar child afsplitste; kan dat niet bepaald worden, dan geldt de top van parent: dat houdt eerder tegen.
+	point := parentTip
+	if childTip != "" {
+		if fork, err := s.workspace.git.MergeBase(ctx, root, parentTip, childTip); err == nil && fork != "" {
+			point = fork
+		}
+	}
+	merged, err := s.workspace.git.IsAncestor(ctx, root, point, baseCommit)
+
+	return err == nil && !merged
 }
 
 // requireParentMerged weigert met CodeParentNotMerged als branch voortbouwt op een agent-branch die nog
@@ -131,7 +147,7 @@ func (s *WorktreeService) requireParentMerged(ctx context.Context, root, branch 
 	if err != nil {
 		return toError(err)
 	}
-	if s.parentPending(ctx, root, head.Commit, parent, branches) {
+	if s.parentPending(ctx, root, head.Commit, parent, branch, branches) {
 		return &Error{Code: CodeParentNotMerged, Detail: parent}
 	}
 

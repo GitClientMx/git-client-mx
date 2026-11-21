@@ -279,3 +279,40 @@ func TestChainRebaseNeedsAWorktreeWithAParent(t *testing.T) {
 	_, err = w.service.ChainRebasePlan(ctx, filepath.Join(t.TempDir(), "closed"), a)
 	assertCode(t, err, CodeNotOpen)
 }
+
+// Na een conflict lost de gebruiker de rebase zelf op. De koppeling blijft staan (ChainRebase wist hem pas bij succes), maar de
+// agent bevat de commits van zijn ouder dan niet meer: hij mag weer gemerged worden.
+func TestAnAgentThatWasRebasedByHandIsNoLongerBlockedByItsParent(t *testing.T) {
+	t.Parallel()
+
+	w := newWorktreeEnv(t)
+	_, b := squashedChain(t, w)
+	ctx := context.Background()
+	w.commitIn(w.dir, "b.txt", "main denkt anders\n")
+	plan := w.plan(b)
+
+	assertCode(t, w.service.ChainRebase(ctx, w.root, b, plan.Head, false), CodeConflict)
+	assertCode(t, w.service.requireParentMerged(ctx, w.root, "agent/b"), CodeParentNotMerged)
+
+	// De gebruiker lost de conflicten op en zet de rebase voort, tot hij af is.
+	for range 3 {
+		if op, err := w.workspace.operation(ctx, b); err != nil || op.Kind == git.OperationNone {
+			break
+		}
+		if err := os.WriteFile(filepath.Join(b, "b.txt"), []byte("opgelost\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		runInOut(t, b, "add", "b.txt")
+		_, _ = git.NewRunner().Read(ctx, b, "-c", "core.editor=true", "rebase", "--continue")
+	}
+	if op, err := w.workspace.operation(ctx, b); err != nil || op.Kind != git.OperationNone {
+		t.Fatalf("operation = %+v, %v; the rebase must be finished", op, err)
+	}
+
+	if err := w.service.requireParentMerged(ctx, w.root, "agent/b"); err != nil {
+		t.Errorf("requireParentMerged = %v, want the agent to be free of its parent", err)
+	}
+	if b := findWorktree(t, w.list(), "b"); b.ParentPending {
+		t.Errorf("b = %+v, want ParentPending false", b)
+	}
+}

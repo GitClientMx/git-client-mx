@@ -19,6 +19,9 @@ import * as $models from "./models.js";
  * koppeling met de ouder. head is Head uit ChainRebasePlan. Zijn er gepushte commits bij, dan herschrijft dit ze, en dat mag
  * alleen met allowPushed. Stopt git voor een conflict, dan is de fout conflict en loopt de rebase nog in de worktree van de
  * agent; de koppeling blijft dan staan tot hij af is.
+ * 
+ * Er is (nog) geen Undo-regel: de Undo-opslag is per geopende repository, en de worktree van de agent is dat meestal niet.
+ * De oude top van de branch blijft bereikbaar via de reflog, en het vangnet (een snapshot) bewaart het werk.
  */
 export function ChainRebase(root: string, path: string, head: string, allowPushed: boolean): $CancellablePromise<void> {
     return $Call.ByID(796102897, root, path, head, allowPushed);

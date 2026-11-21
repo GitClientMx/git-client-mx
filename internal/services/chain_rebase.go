@@ -138,7 +138,7 @@ func (s *WorktreeService) chainRebasePlan(ctx context.Context, root, path string
 	switch {
 	case parentCommit == "":
 		block("The parent branch " + parent + " no longer exists, so there is no way to tell where " + branch + " starts")
-	case !s.parentPending(ctx, root, base.Commit, parent, branches):
+	case !s.parentPending(ctx, root, base.Commit, parent, branch, branches):
 		block("Nothing to rebase: " + parent + " is already in " + base.Branch)
 	}
 
@@ -146,7 +146,10 @@ func (s *WorktreeService) chainRebasePlan(ctx context.Context, root, path string
 		s.planCommits(ctx, &found, &plan, parentCommit, block)
 	}
 
-	if status, err := runner.Status(ctx, found.worktree); err == nil {
+	if status, err := runner.Status(ctx, found.worktree); err != nil {
+		// Niet weten of er wijzigingen zijn, is geen reden om ze te riskeren.
+		block("The state of the worktree could not be read")
+	} else {
 		for _, f := range status.Files {
 			if f.Conflict != git.ConflictNone || f.Staged != "" || (f.Unstaged != "" && f.Unstaged != git.ChangeUntracked) {
 				block("The worktree has uncommitted changes")

@@ -84,8 +84,9 @@ uncommitted changes, no agent is running in it, there is no merge commit in the 
 something stops it, the dialog says what, and Rebase stays off. If any of the commits is already on a remote, the
 rebase rewrites it: tick the box that says so, and force push the branch afterwards.
 
-- If git stops on a conflict, the rebase keeps running in B's worktree and the link with A stays until it is done.
-  Open that worktree as a tab and resolve it there, like any rebase.
+- If git stops on a conflict, the rebase keeps running in B's worktree. Open that worktree as a tab and resolve it there,
+  like any rebase. Once it is done, B no longer holds anything of A that is missing from your main branch, so Merge and the
+  merge queue open again. This also holds when you rebase B onto your main branch yourself.
 - If B's branch moved since the dialog opened, the app refuses and you open the dialog again.
 - There is no Undo line for this. B's old tip is still in the reflog, and **Lost & found** shows it.
 
