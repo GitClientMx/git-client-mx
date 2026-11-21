@@ -50,6 +50,10 @@
         </div>
         @if (expanded() === entry.id) {
           <p class="entry__dir">In {{ entry.dir || '(no folder)' }}</p>
+          @if (entry.sent) {
+            <p class="entry__dir">Exactly what was sent to Anthropic, after secrets were removed:</p>
+            <pre class="entry__output selectable">{{ entry.sent }}</pre>
+          }
           @if (entry.output) {
             <pre class="entry__output">{{ entry.output }}</pre>
           }

@@ -45,7 +45,7 @@ export class CommandLogStore {
         return false;
       }
 
-      return query === '' || `${entry.command}\n${entry.output}`.toLowerCase().includes(query);
+      return query === '' || `${entry.command}\n${entry.output}\n${entry.sent ?? ''}`.toLowerCase().includes(query);
     });
   });
 

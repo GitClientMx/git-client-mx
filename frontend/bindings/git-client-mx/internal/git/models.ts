@@ -46,6 +46,16 @@ export class CommandEntry {
      */
     "output": string;
 
+    /**
+     * Kind is "claude" bij een aanroep van Claude (roadmap 72); leeg bij een aanroep van git.
+     */
+    "kind"?: string;
+
+    /**
+     * Sent is bij een aanroep van Claude de exacte tekst die naar Anthropic ging, na redactie.
+     */
+    "sent"?: string;
+
     /** Creates a new CommandEntry instance. */
     constructor($$source: Partial<CommandEntry> = {}) {
         if (!("id" in $$source)) {

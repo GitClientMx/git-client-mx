@@ -6,11 +6,12 @@ import { ChangesStore } from '../../core/state/changes-store';
 import { CommitStore } from '../../core/state/commit-store';
 import { OperationStore } from '../../core/state/operation-store';
 import { RepositoryStore } from '../../core/state/repository-store';
-import { OperationKind } from '../../core/wails/backend';
+import { CommitMessage, OperationKind } from '../../core/wails/backend';
 import { describeError, errorText } from '../../core/wails/error-messages';
 import { SUMMARY_HARD_LIMIT, SUMMARY_SOFT_LIMIT, composeMessage, splitMessage } from '../../shared/commit-message';
 import { Icon } from '../../shared/ui/icon';
 import { AskClaude } from '../assistant/ask-claude';
+import { showSent } from '../assistant/sent-dialog';
 import { IdentityFix } from '../credentials/identity-fix';
 import { confirmAbsorb } from './absorb-dialog';
 import { chooseFixupTarget } from './fixup-dialog';
@@ -161,7 +162,40 @@ export class CommitPanel {
   /** Vult het bericht met een voorstel van Claude; wat er stond, wordt vervangen. */
   protected async suggest(): Promise<void> {
 
-    const message = await this.commits.suggest();
+    // Vraagt de repository om bevestiging, dan gaat het via het venster met wat er verstuurd wordt.
+    if (await this.commits.confirmBeforeSending()) {
+      await this.showSent();
+
+      return;
+    }
+
+    this.fill(await this.commits.suggest());
+  }
+
+  /**
+   * Toont de exacte tekst die naar Claude gaat voor een commitbericht, met de plekken die zijn weggepoetst.
+   * Send verstuurt dat object; er wordt niets opnieuw opgebouwd.
+   */
+  protected async showSent(): Promise<void> {
+
+    const preview = await this.commits.preview();
+
+    if (preview === null) {
+      return;
+    }
+
+    const choice = await showSent(this.dialog, { preview, setConfirm: (confirm) => this.commits.setConfirmBeforeSending(confirm) });
+
+    if (choice === null) {
+      await this.commits.discardPreview(preview.prompt.id);
+
+      return;
+    }
+
+    this.fill(await this.commits.sendPreview(preview.prompt.id, choice.excluded));
+  }
+
+  private fill(message: CommitMessage | null): void {
 
     if (message !== null) {
       this.summary.set(message.summary);

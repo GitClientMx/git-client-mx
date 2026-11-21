@@ -20,6 +20,7 @@ import {
 import {
   BlockResolution,
   CommitMessage,
+  PromptPreview,
   Event as AssistantEventData,
   HistoryAnswer,
   Service as AssistantService,
@@ -357,6 +358,8 @@ export type { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
 export type {
   BlockResolution,
   CommitMessage,
+  PromptPart,
+  PromptPreview,
   HistoryAnswer,
   HistorySource,
   Command as AssistantCommand,
@@ -2064,6 +2067,36 @@ export class Backend {
   suggestCommitMessage(root: string): Promise<CommitMessage> {
 
     return call(() => AssistantService.SuggestCommitMessage(root));
+  }
+
+  /** Bouwt de tekst die naar Claude zou gaan voor een commitbericht, na redactie, zonder iets te versturen. */
+  previewCommitMessage(root: string): Promise<PromptPreview> {
+
+    return call(() => AssistantService.PreviewCommitMessage(root));
+  }
+
+  /** Verstuurt de geziene preview, zonder de doorgestreepte stukken, en geeft het voorgestelde bericht. */
+  sendCommitMessage(root: string, id: string, excluded: string[]): Promise<CommitMessage> {
+
+    return call(() => AssistantService.SendCommitMessage(root, id, excluded));
+  }
+
+  /** Gooit een preview weg die niet verstuurd werd. */
+  discardPreview(id: string): Promise<void> {
+
+    return call(() => AssistantService.DiscardPreview(id));
+  }
+
+  /** Of de repository eerst wil zien en bevestigen wat er naar Claude gaat. */
+  confirmBeforeSending(root: string): Promise<boolean> {
+
+    return call(() => AssistantService.ConfirmBeforeSending(root));
+  }
+
+  /** Bewaart per repository of dat bevestigen eerst moet. */
+  setConfirmBeforeSending(root: string, confirm: boolean): Promise<void> {
+
+    return call(() => AssistantService.SetConfirmBeforeSending(root, confirm));
   }
 
   /** Laat Claude elk conflict in de tekst van de merge-editor oplossen; de tekst gaat naar Anthropic. */
