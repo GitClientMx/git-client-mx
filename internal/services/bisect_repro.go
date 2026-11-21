@@ -242,14 +242,18 @@ func (s *BisectReproService) search(ctx context.Context, root string, r *reproRu
 
 	runner := s.workspace.git
 	var worktree, scriptDir string
-	defer func() {
+	// Opruimen gebeurt vóór de eindstand: wie ziet dat de zoektocht klaar is, mag erop rekenen dat de
+	// worktree weg is.
+	cleanup := func() {
 		if worktree != "" {
 			removeTrialWorktree(runner, root, worktree)
+			worktree = ""
 		}
 		if scriptDir != "" && !keep {
 			_ = os.RemoveAll(scriptDir) //nolint:errcheck // Een tijdelijke map; wat blijft, ruimt het systeem op.
 		}
-	}()
+	}
+	defer cleanup()
 
 	var script string
 	var problem string
@@ -274,6 +278,8 @@ func (s *BisectReproService) search(ctx context.Context, root string, r *reproRu
 	if problem == "" && culprit != "" && ctx.Err() == nil {
 		found = s.culprit(context.Background(), root, culprit)
 	}
+
+	cleanup()
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
