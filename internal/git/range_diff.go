@@ -19,7 +19,7 @@ func (r *Runner) RoundDiff(ctx context.Context, root, oldBase, oldTip, newBase, 
 		}
 	}
 
-	return r.Read(ctx, root, "range-diff", "--no-color", "--end-of-options", oldBase+".."+oldTip, newBase+".."+newTip)
+	return r.Read(ctx, root, "range-diff", "--no-color", oldBase+".."+oldTip, newBase+".."+newTip)
 }
 
 // BranchTips geeft de commits waar de lokale branch stond, volgens zijn reflog: de nieuwste eerst, elke
