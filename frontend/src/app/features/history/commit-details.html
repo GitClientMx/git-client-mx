@@ -1,7 +1,27 @@
 @let d = details();
 
-<div class="meta">
-  <div class="meta__actions" role="toolbar" aria-label="Commit actions">
+<div class="bar">
+  <div class="tabs" role="tablist" aria-label="Commit">
+    @for (item of tabs; track item.id) {
+      <button
+        type="button"
+        role="tab"
+        class="tabs__tab"
+        [id]="'commit-tab-' + item.id"
+        [attr.aria-selected]="tab() === item.id"
+        [attr.aria-controls]="'commit-panel-' + item.id"
+        [attr.tabindex]="tab() === item.id ? 0 : -1"
+        (click)="tab.set(item.id)"
+        (keydown)="onTabKey($event)"
+      >
+        {{ item.label }}
+        @if (item.id === 'files') {
+          <span class="tabs__count">{{ d.files.length }}</span>
+        }
+      </button>
+    }
+  </div>
+  <div class="bar__actions" role="toolbar" aria-label="Commit actions">
     @if (menu(); as actions) {
       <button type="button" class="button button--small" [cdkMenuTriggerFor]="actions">
         <app-icon name="menu" [size]="14" />
@@ -9,32 +29,6 @@
       </button>
     }
   </div>
-
-  <h2 class="meta__subject selectable">
-    <app-ref-chips [refs]="d.refs" />
-    <app-linked-text [text]="d.subject" />
-  </h2>
-</div>
-
-<div class="tabs" role="tablist" aria-label="Commit">
-  @for (item of tabs; track item.id) {
-    <button
-      type="button"
-      role="tab"
-      class="tabs__tab"
-      [id]="'commit-tab-' + item.id"
-      [attr.aria-selected]="tab() === item.id"
-      [attr.aria-controls]="'commit-panel-' + item.id"
-      [attr.tabindex]="tab() === item.id ? 0 : -1"
-      (click)="tab.set(item.id)"
-      (keydown)="onTabKey($event)"
-    >
-      {{ item.label }}
-      @if (item.id === 'files') {
-        <span class="tabs__count">{{ d.files.length }}</span>
-      }
-    </button>
-  }
 </div>
 
 <div id="commit-panel-files" class="files" role="tabpanel" aria-labelledby="commit-tab-files" [hidden]="tab() !== 'files'">
@@ -80,6 +74,10 @@
 </div>
 
 <div id="commit-panel-details" class="meta meta--details" role="tabpanel" aria-labelledby="commit-tab-details" [hidden]="tab() !== 'details'">
+  <h2 class="meta__subject selectable">
+    <app-ref-chips [refs]="d.refs" />
+    <app-linked-text [text]="d.subject" />
+  </h2>
   @if (d.body) {
     <p class="meta__body selectable"><app-linked-text [text]="d.body" /></p>
   }

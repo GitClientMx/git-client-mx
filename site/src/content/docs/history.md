@@ -39,11 +39,11 @@ To keep the list fast, the app loads commits in pages and fetches more as you sc
 
 ### The details of a commit
 
-Pick a commit and the bottom half fills in. The subject is at the top, with two tabs under it:
+Pick a commit and the bottom half fills in. On the left are two tabs, in a bar that lines up with the bar above the diff:
 
 - **Files** (open by default, with the number of files): the list of files, each with a letter for what happened to
   it. For a merge, the list is "compared to the first parent".
-- **Details**: the rest of the message, **Author**, **Date**, the full **Commit** hash, and its **Parent** or
+- **Details**: the subject and the rest of the message, **Author**, **Date**, the full **Commit** hash, and its **Parent** or
   **Parents** (click a parent to jump to it). The **Committer** is only shown when it differs from the author. When an
   agent recorded why it made the commit, and when the commit is signed, that is here too. The tab you choose stays
   when you pick another commit.
@@ -51,7 +51,7 @@ Pick a commit and the bottom half fills in. The subject is at the top, with two 
 Next to the details is the diff of the file you select. The buttons **History** and **Blame** above the diff show all commits that
   touched this file, and who last changed each line (see [Blame and line history](../blame-and-line-history/)).
 
-**Actions** above the title opens the same menu as a right-click on a commit; **Copy hash** is in it.
+**Actions**, at the right of the tabs, opens the same menu as a right-click on a commit; **Copy hash** is in it.
 
 ### Filters and search
 

@@ -20,8 +20,12 @@ test('toont de commits, de details van een commit en zoekt in de berichten', asy
 
   const details = page.locator('app-commit-details');
 
-  await expect(details.getByRole('heading', { name: 'Inloggen toegevoegd' })).toBeVisible();
+  // De bestanden staan open; de titel en de gegevens staan in het tabblad Details.
   await expect(details.getByRole('listbox', { name: 'Files changed in this commit' })).toContainText('inloggen.txt');
+  await expect(details.getByRole('heading', { name: 'Inloggen toegevoegd' })).toBeHidden();
+  await details.getByRole('tab', { name: 'Details' }).click();
+  await expect(details.getByRole('heading', { name: 'Inloggen toegevoegd' })).toBeVisible();
+  await details.getByRole('tab', { name: 'Files' }).click();
 
   await page.getByLabel('Search commit messages').fill('uitloggen');
   await expect(commits).toHaveCount(1);

@@ -16,14 +16,6 @@
     border-bottom: 1px solid var(--color-border);
   }
 
-  // Kopiëren en het menu met acties, rechts boven de titel.
-  &__actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--space-2);
-  }
-
   &__subject {
     display: flex;
     flex-wrap: wrap;
@@ -182,19 +174,35 @@
   }
 }
 
-// De tabbladen Files en Details, onder de titel.
+// De balk bovenaan: links de tabbladen Files en Details, rechts de acties. Hij is even hoog als de kop van het diff-paneel
+// ernaast, zodat de lijn eronder doorloopt over beide panelen.
+.bar {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  height: var(--bar-height);
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+}
+
 .tabs {
   display: flex;
   gap: var(--space-1);
-  padding: 0 var(--space-3);
-  border-bottom: 1px solid var(--color-border);
 
   &__tab {
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
     margin-bottom: -1px;
-    padding: var(--space-1) var(--space-3);
+    padding: 0 var(--space-3);
     border: 0;
     border-bottom: 2px solid transparent;
     background: none;

@@ -21,6 +21,8 @@
   @include custom-properties('font-size', tokens.$font-size);
   @include custom-properties('radius', tokens.$radius);
 
+  // De balk boven een paneel (de tabs van de commit-details, de kop van het diff-paneel): even hoog, zodat de lijn eronder doorloopt.
+  --bar-height: 2.75rem;
   --font-sans: #{tokens.$font-sans};
   --font-mono: #{tokens.$font-mono};
 
