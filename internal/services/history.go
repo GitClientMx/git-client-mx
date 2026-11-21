@@ -92,6 +92,8 @@ type LogEntry struct {
 	Refs        []Ref     `json:"refs"`
 	// Graph is leeg als de pagina geen graph heeft (zie LogPage.Graph).
 	Graph GraphRow `json:"graph"`
+	// Origin is de herkomst als de commit in een agent-worktree ontstond (zie provenance.go); nil als er geen is.
+	Origin *Origin `json:"origin"`
 }
 
 // LogPage is een stuk van de historie.
@@ -126,6 +128,8 @@ type CommitDetails struct {
 	Files          []CommitFile `json:"files"`
 	// Intent is de vraag waarop een agent deze commit schreef (record_intent); leeg als er geen is.
 	Intent string `json:"intent"`
+	// Origin is de herkomst als de commit in een agent-worktree ontstond (zie provenance.go); nil als er geen is.
+	Origin *Origin `json:"origin"`
 }
 
 // HistoryService toont de geschiedenis van een repository.
@@ -223,6 +227,7 @@ func (s *HistoryService) Log(ctx context.Context, root string, query HistoryQuer
 		page.Entries = append(page.Entries, entry)
 	}
 	session.next = offset + len(page.Entries)
+	s.workspace.tagOrigins(ctx, root, &page)
 
 	return page, nil
 }
@@ -277,6 +282,7 @@ func (s *HistoryService) commits(ctx context.Context, root string, opt git.LogOp
 	for _, c := range commits[:min(len(commits), limit)] {
 		page.Entries = append(page.Entries, toLogEntry(c))
 	}
+	s.workspace.tagOrigins(ctx, root, &page)
 
 	return page, nil
 }
@@ -351,6 +357,9 @@ func (s *HistoryService) Commit(ctx context.Context, root, hash string) (CommitD
 		result.Files = append(result.Files, CommitFile{Path: f.Path, OrigPath: f.OrigPath, Change: ChangeKind(f.Change)})
 	}
 	result.Intent = s.workspace.intents(ctx, root, []string{c.Hash})[c.Hash]
+	if origin, ok := s.workspace.originsOf(ctx, root, []string{c.Hash})[c.Hash]; ok {
+		result.Origin = &origin
+	}
 
 	return result, nil
 }

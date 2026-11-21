@@ -333,6 +333,7 @@ func (s *WorktreeService) List(ctx context.Context, root string) (WorktreeList, 
 		list.Worktrees = append(list.Worktrees, info)
 	}
 
+	s.stampOrigins(ctx, root, worktrees, list.Worktrees)
 	s.addOverlaps(ctx, root, head.Commit, list.Worktrees)
 	addEditing(list.Worktrees)
 	if len(worktrees) > 0 {
@@ -348,6 +349,21 @@ func (s *WorktreeService) List(ctx context.Context, root string) (WorktreeList, 
 	}
 
 	return list, nil
+}
+
+// stampOrigins geeft de nieuwe commits van de agent-worktrees in list een herkomst (zie provenance.go).
+func (s *WorktreeService) stampOrigins(ctx context.Context, root string, worktrees []git.Worktree, list []WorktreeInfo) {
+	if len(worktrees) == 0 {
+		return
+	}
+
+	var targets []originTarget
+	for _, info := range list {
+		if info.Agent && !info.Prunable && info.Head != "" {
+			targets = append(targets, originTarget{Path: info.Path, Head: info.Head})
+		}
+	}
+	s.workspace.stampOrigins(ctx, root, worktrees[0].Path, worktrees[0].Head, targets)
 }
 
 // excludeAgentFolder houdt .claude/worktrees uit Wijzigingen, ook als Claude Code de worktrees

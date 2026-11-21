@@ -101,6 +101,9 @@ type data struct {
 	ShareNotes map[string]bool `json:"shareNotes,omitempty"`
 	// ConfirmSend is per repository (zie repositoryKey) of de app eerst laat zien en bevestigen wat er naar Claude gaat.
 	ConfirmSend map[string]bool `json:"confirmSend,omitempty"`
+	// OriginRequest is per repository (zie repositoryKey) of de herkomst van een commit uit een agent-worktree ook de
+	// opdracht aan de agent bewaart (zie services.Origin).
+	OriginRequest map[string]bool `json:"originRequest,omitempty"`
 }
 
 // IssueTracker is een tracker buiten de forge: een issue met sleutel Prefix-nummer (PROJ-45) is een link naar URL, waarin
@@ -888,6 +891,43 @@ func (s *Store) SetShareAgentNotes(repository string, share bool) error {
 			d.ShareNotes = map[string]bool{}
 		}
 		d.ShareNotes[key] = true
+	}
+
+	return s.save(d)
+}
+
+// IncludeAgentRequest zegt of de herkomst van een commit (git note `refs/notes/agents-origin`) ook de opdracht
+// aan de agent bewaart, voor de repository met hoofdwerkmap repository. Standaard uit: een opdracht kan
+// gevoelig zijn, en dan bewaart de app alleen agent, model en tijd.
+func (s *Store) IncludeAgentRequest(repository string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return false, err
+	}
+
+	return d.OriginRequest[repositoryKey(repository)], nil
+}
+
+// SetIncludeAgentRequest bewaart de keuze voor de repository; uit haalt hem weg.
+func (s *Store) SetIncludeAgentRequest(repository string, include bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	key := repositoryKey(repository)
+	if !include {
+		delete(d.OriginRequest, key)
+	} else {
+		if d.OriginRequest == nil {
+			d.OriginRequest = map[string]bool{}
+		}
+		d.OriginRequest[key] = true
 	}
 
 	return s.save(d)
