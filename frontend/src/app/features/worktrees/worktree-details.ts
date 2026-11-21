@@ -14,6 +14,7 @@ import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
 import { boundaryChange } from './boundaries';
 import { RequestStatus } from '../requests/request-status';
+import { HandoverButton } from './handover-button';
 import { PromptTimeline } from './prompt-timeline';
 import { semanticTitle } from './semantic-text';
 import { WorktreeActions } from './worktree-actions';
@@ -29,7 +30,7 @@ import { plural } from '../../shared/format';
  */
 @Component({
   selector: 'app-worktree-details',
-  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, DiffPanel, Icon, PromptTimeline, RequestStatus, Splitter, WorktreeStateLabel],
+  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, DiffPanel, HandoverButton, Icon, PromptTimeline, RequestStatus, Splitter, WorktreeStateLabel],
   templateUrl: './worktree-details.html',
   styleUrl: './worktree-details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

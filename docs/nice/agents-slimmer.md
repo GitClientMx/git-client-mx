@@ -110,3 +110,15 @@ tekst die je zelf in de nieuwe terminal plakt.
 
 **Risico.** Een overdracht die fouten van de eerste agent doorgeeft. Daarom staat er "wat is
 geprobeerd" in, zodat de tweede de weg niet opnieuw bewandelt, en de notitie is vooraf te bewerken.
+
+**Status (83, eerste stap af).** Hand over… staat in de kop van een agent in de cockpit
+(`handover-button.ts`, `handover-dialog.ts`) en roept `HandoverService.Note` aan
+(`internal/services/handover.go`). De notitie komt uit gegevens die de app al heeft: de vragen uit
+record_intent als opdracht (anders de eerste opdracht uit de tijdlijn), de commits sinds de basis,
+de ongecommitte bestanden, de laatste melding van de agent, de laatste fout uit de wachtrij
+(conflict, tests, smells, review) en de laatste vijf opdrachten uit de tijdlijn van 41. Delen die de
+app niet kent ontbreken. Alles gaat door `internal/redact` en de notitie blijft binnen
+`MaxAgentTask`: past er te veel in, dan vallen de minst belangrijke delen als eerste weg. De
+gebruiker bewerkt de tekst, kopieert hem, of start een nieuwe agent in een nieuwe worktree op de
+branch van de oude, of in dezelfde (als daar geen agent draait), via CreateAgents en StartTaskInApp
+zoals de taakrij. Nog niet: de samenvatting door Claude, en een verse snapshot bij het overdragen.
