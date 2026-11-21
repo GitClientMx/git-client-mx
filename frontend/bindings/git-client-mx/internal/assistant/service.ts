@@ -37,6 +37,17 @@ export function AskHistory(root: string, question: string): $CancellablePromise<
 }
 
 /**
+ * CheckScope laat Claude de opdracht van een agent-branch naast zijn diff leggen
+ * (services.ScopeChecker). De opdracht en de diff, door redact.Secrets, gaan daarvoor naar
+ * Anthropic. Zonder API-sleutel geeft het een fout.
+ */
+export function CheckScope(root: string, dossier: services$0.MergeDossier): $CancellablePromise<services$0.ScopeCheck> {
+    return $Call.ByID(4179245101, root, dossier).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
  * Close sluit het gesprek.
  */
 export function Close(id: string): $CancellablePromise<void> {
@@ -70,7 +81,7 @@ export function DiscardPreview(id: string): $CancellablePromise<void> {
  */
 export function PreviewCommitMessage(root: string): $CancellablePromise<$models.PromptPreview> {
     return $Call.ByID(505352357, root).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -79,7 +90,7 @@ export function PreviewCommitMessage(root: string): $CancellablePromise<$models.
  */
 export function RemoveKey(): $CancellablePromise<$models.Status> {
     return $Call.ByID(1376755324).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
 }
 
@@ -95,7 +106,7 @@ export function Restore(root: string, id: string): $CancellablePromise<void> {
  */
 export function RestorePoints(root: string): $CancellablePromise<$models.RestorePoint[]> {
     return $Call.ByID(4293077090, root).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType5($result);
     });
 }
 
@@ -106,7 +117,7 @@ export function RestorePoints(root: string): $CancellablePromise<$models.Restore
  */
 export function ReviewBranch(root: string, base: string, head: string, branch: string): $CancellablePromise<services$0.QueueReview> {
     return $Call.ByID(1396743857, root, base, head, branch).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType6($result);
     });
 }
 
@@ -116,7 +127,7 @@ export function ReviewBranch(root: string, base: string, head: string, branch: s
  */
 export function ReviewStaged(root: string): $CancellablePromise<$models.Review> {
     return $Call.ByID(4271170703, root).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType7($result);
     });
 }
 
@@ -126,7 +137,7 @@ export function ReviewStaged(root: string): $CancellablePromise<$models.Review> 
  */
 export function SaveKey(key: string): $CancellablePromise<$models.Status> {
     return $Call.ByID(3727835711, key).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
 }
 
@@ -135,7 +146,7 @@ export function SaveKey(key: string): $CancellablePromise<$models.Status> {
  */
 export function SaveModel(model: string): $CancellablePromise<$models.Status> {
     return $Call.ByID(4069599053, model).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
 }
 
@@ -145,7 +156,7 @@ export function SaveModel(model: string): $CancellablePromise<$models.Status> {
  */
 export function SendCommitMessage(root: string, id: string, excluded: string[]): $CancellablePromise<$models.CommitMessage> {
     return $Call.ByID(2045487341, root, id, excluded).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType8($result);
     });
 }
 
@@ -168,7 +179,7 @@ export function Start(root: string, trouble: $models.Trouble): $CancellablePromi
  */
 export function Status(): $CancellablePromise<$models.Status> {
     return $Call.ByID(1169115367).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
 }
 
@@ -187,7 +198,7 @@ export function Stop(id: string): $CancellablePromise<void> {
  */
 export function SuggestCommitMessage(root: string): $CancellablePromise<$models.CommitMessage> {
     return $Call.ByID(907239075, root).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType8($result);
     });
 }
 
@@ -198,7 +209,19 @@ export function SuggestCommitMessage(root: string): $CancellablePromise<$models.
  */
 export function SuggestResolution(root: string, path: string, text: string, ours: string, theirs: string): $CancellablePromise<$models.BlockResolution[]> {
     return $Call.ByID(3756167623, root, path, text, ours, theirs).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType10($result);
+    });
+}
+
+/**
+ * SuggestRules laat Claude uit de herhalende afwijzingen en herstelrondes van root regels voorstellen
+ * voor CLAUDE.md, als diff. De tekst van de gebruiker, de branchnamen en de eerste bestandsnamen per
+ * gebeurtenis gaan daarvoor, door redact, naar Anthropic, met de bestaande CLAUDE.md; zonder groep
+ * van drie gebeurtenissen gaat er niets weg. De app schrijft het bestand nooit zelf.
+ */
+export function SuggestRules(root: string): $CancellablePromise<$models.RuleSuggestion> {
+    return $Call.ByID(4078820840, root).then(($result: any) => {
+        return $$createType11($result);
     });
 }
 
@@ -215,12 +238,14 @@ export function WriteMergeMessage(root: string, dossier: services$0.MergeDossier
 
 // Private type creation functions
 const $$createType0 = $models.HistoryAnswer.createFrom;
-const $$createType1 = $models.PromptPreview.createFrom;
-const $$createType2 = $models.Status.createFrom;
-const $$createType3 = $models.RestorePoint.createFrom;
-const $$createType4 = $Create.Array($$createType3);
-const $$createType5 = services$0.QueueReview.createFrom;
-const $$createType6 = $models.Review.createFrom;
-const $$createType7 = $models.CommitMessage.createFrom;
-const $$createType8 = $models.BlockResolution.createFrom;
-const $$createType9 = $Create.Array($$createType8);
+const $$createType1 = services$0.ScopeCheck.createFrom;
+const $$createType2 = $models.PromptPreview.createFrom;
+const $$createType3 = $models.Status.createFrom;
+const $$createType4 = $models.RestorePoint.createFrom;
+const $$createType5 = $Create.Array($$createType4);
+const $$createType6 = services$0.QueueReview.createFrom;
+const $$createType7 = $models.Review.createFrom;
+const $$createType8 = $models.CommitMessage.createFrom;
+const $$createType9 = $models.BlockResolution.createFrom;
+const $$createType10 = $Create.Array($$createType9);
+const $$createType11 = $models.RuleSuggestion.createFrom;

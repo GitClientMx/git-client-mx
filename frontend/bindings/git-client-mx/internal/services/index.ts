@@ -23,6 +23,7 @@ import * as IssueService from "./issueservice.js";
 import * as LFSService from "./lfsservice.js";
 import * as LaunchService from "./launchservice.js";
 import * as LessonService from "./lessonservice.js";
+import * as LocalReviewService from "./localreviewservice.js";
 import * as MergeQueue from "./mergequeue.js";
 import * as NoticeService from "./noticeservice.js";
 import * as OperationService from "./operationservice.js";
@@ -67,6 +68,7 @@ export {
     LFSService,
     LaunchService,
     LessonService,
+    LocalReviewService,
     MergeQueue,
     NoticeService,
     OperationService,
@@ -196,6 +198,7 @@ export {
     LineKind,
     LineSelection,
     LineSpan,
+    LocalThread,
     LogEntry,
     LogPage,
     Login,
@@ -254,6 +257,8 @@ export {
     ReviewComment,
     ReviewThread,
     ReviewThreads,
+    RoundDiffResult,
+    RoundSource,
     SSHKeys,
     ScopeCheck,
     ScopeFile,
