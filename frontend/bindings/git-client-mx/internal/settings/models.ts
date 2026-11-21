@@ -195,6 +195,90 @@ export class MCPActions {
 }
 
 /**
+ * PromptRecord is de opdracht van één agent-branch en wat ervan kwam.
+ */
+export class PromptRecord {
+    "id": string;
+
+    /**
+     * Branch en Path zijn de branch en de worktree van de agent.
+     */
+    "branch": string;
+    "path": string;
+
+    /**
+     * Task is de opdracht, door internal/redact en ingekort.
+     */
+    "task": string;
+
+    /**
+     * Model is het model waarmee Claude Code de sessie begon; leeg als dat niet gemeld werd.
+     */
+    "model": string;
+    "created": Date;
+
+    /**
+     * Outcome is "open", "merged" of "rejected".
+     */
+    "outcome": string;
+
+    /**
+     * Rounds is hoeveel herstelrondes er voor de branch landde waren; alleen bij "merged".
+     */
+    "rounds": number;
+    "finished": Date;
+
+    /** Creates a new PromptRecord instance. */
+    constructor($$source: Partial<PromptRecord> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("branch" in $$source)) {
+            this["branch"] = "";
+        }
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("task" in $$source)) {
+            this["task"] = "";
+        }
+        if (!("model" in $$source)) {
+            this["model"] = "";
+        }
+        if (!("created" in $$source)) {
+            this["created"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("outcome" in $$source)) {
+            this["outcome"] = "";
+        }
+        if (!("rounds" in $$source)) {
+            this["rounds"] = 0;
+        }
+        if (!("finished" in $$source)) {
+            this["finished"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PromptRecord instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PromptRecord {
+        const $$createField5_0 = $Create.DateFromTime;
+        const $$createField8_0 = $Create.DateFromTime;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("created" in $$parsedSource) {
+            $$parsedSource["created"] = $$createField5_0($$parsedSource["created"]);
+        }
+        if ("finished" in $$parsedSource) {
+            $$parsedSource["finished"] = $$createField8_0($$parsedSource["finished"]);
+        }
+        return new PromptRecord($$parsedSource as Partial<PromptRecord>);
+    }
+}
+
+/**
  * QueuedTask is een opdracht die klaarstaat voor een agent: een plan, nog geen proces.
  */
 export class QueuedTask {

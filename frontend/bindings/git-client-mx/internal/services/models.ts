@@ -6509,6 +6509,102 @@ export class PatchSource {
 }
 
 /**
+ * PromptCounts telt de opdrachten per uitkomst.
+ */
+export class PromptCounts {
+    "open": number;
+
+    /**
+     * Clean zijn de gemergede opdrachten zonder herstelronde, Repaired die met een of meer.
+     */
+    "clean": number;
+    "repaired": number;
+    "rejected": number;
+
+    /** Creates a new PromptCounts instance. */
+    constructor($$source: Partial<PromptCounts> = {}) {
+        if (!("open" in $$source)) {
+            this["open"] = 0;
+        }
+        if (!("clean" in $$source)) {
+            this["clean"] = 0;
+        }
+        if (!("repaired" in $$source)) {
+            this["repaired"] = 0;
+        }
+        if (!("rejected" in $$source)) {
+            this["rejected"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PromptCounts instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PromptCounts {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new PromptCounts($$parsedSource as Partial<PromptCounts>);
+    }
+}
+
+/**
+ * PromptLibrary is de bibliotheek van een repository.
+ */
+export class PromptLibrary {
+    /**
+     * Records staan met de nieuwste eerst.
+     */
+    "records": settings$0.PromptRecord[];
+    "counts": PromptCounts;
+
+    /**
+     * Finished is het aantal afgeronde opdrachten; Enough zegt of dat MinSample haalt. Eronder zijn
+     * de aantallen te klein om iets uit af te leiden.
+     */
+    "finished": number;
+    "minSample": number;
+    "enough": boolean;
+
+    /** Creates a new PromptLibrary instance. */
+    constructor($$source: Partial<PromptLibrary> = {}) {
+        if (!("records" in $$source)) {
+            this["records"] = [];
+        }
+        if (!("counts" in $$source)) {
+            this["counts"] = (new PromptCounts());
+        }
+        if (!("finished" in $$source)) {
+            this["finished"] = 0;
+        }
+        if (!("minSample" in $$source)) {
+            this["minSample"] = 0;
+        }
+        if (!("enough" in $$source)) {
+            this["enough"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PromptLibrary instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PromptLibrary {
+        const $$createField0_0 = $$createType108;
+        const $$createField1_0 = $$createType109;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("records" in $$parsedSource) {
+            $$parsedSource["records"] = $$createField0_0($$parsedSource["records"]);
+        }
+        if ("counts" in $$parsedSource) {
+            $$parsedSource["counts"] = $$createField1_0($$parsedSource["counts"]);
+        }
+        return new PromptLibrary($$parsedSource as Partial<PromptLibrary>);
+    }
+}
+
+/**
  * PromptState is wat Claude Code in een terminal doet, voor zover de hooks het melden.
  */
 export enum PromptState {
@@ -6929,9 +7025,9 @@ export class QueueItem {
      */
     static createFrom($$source: any = {}): QueueItem {
         const $$createField8_0 = $$createType11;
-        const $$createField9_0 = $$createType108;
-        const $$createField10_0 = $$createType110;
-        const $$createField11_0 = $$createType112;
+        const $$createField9_0 = $$createType111;
+        const $$createField10_0 = $$createType113;
+        const $$createField11_0 = $$createType115;
         const $$createField13_0 = $Create.DateFromTime;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("conflicts" in $$parsedSource) {
@@ -6976,7 +7072,7 @@ export class QueueReview {
      * Creates a new QueueReview instance from a string or object.
      */
     static createFrom($$source: any = {}): QueueReview {
-        const $$createField1_0 = $$createType114;
+        const $$createField1_0 = $$createType117;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("findings" in $$parsedSource) {
             $$parsedSource["findings"] = $$createField1_0($$parsedSource["findings"]);
@@ -7252,7 +7348,7 @@ export class ReadOrder {
      * Creates a new ReadOrder instance from a string or object.
      */
     static createFrom($$source: any = {}): ReadOrder {
-        const $$createField0_0 = $$createType116;
+        const $$createField0_0 = $$createType119;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("entries" in $$parsedSource) {
             $$parsedSource["entries"] = $$createField0_0($$parsedSource["entries"]);
@@ -7410,7 +7506,7 @@ export class RebasePlan {
      * Creates a new RebasePlan instance from a string or object.
      */
     static createFrom($$source: any = {}): RebasePlan {
-        const $$createField4_0 = $$createType118;
+        const $$createField4_0 = $$createType121;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("commits" in $$parsedSource) {
             $$parsedSource["commits"] = $$createField4_0($$parsedSource["commits"]);
@@ -7466,7 +7562,7 @@ export class RebaseRequest {
      * Creates a new RebaseRequest instance from a string or object.
      */
     static createFrom($$source: any = {}): RebaseRequest {
-        const $$createField2_0 = $$createType120;
+        const $$createField2_0 = $$createType123;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("steps" in $$parsedSource) {
             $$parsedSource["steps"] = $$createField2_0($$parsedSource["steps"]);
@@ -7640,7 +7736,7 @@ export class Reflog {
      * Creates a new Reflog instance from a string or object.
      */
     static createFrom($$source: any = {}): Reflog {
-        const $$createField0_0 = $$createType122;
+        const $$createField0_0 = $$createType125;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("entries" in $$parsedSource) {
             $$parsedSource["entries"] = $$createField0_0($$parsedSource["entries"]);
@@ -7754,7 +7850,7 @@ export class RelatedTest {
      * Creates a new RelatedTest instance from a string or object.
      */
     static createFrom($$source: any = {}): RelatedTest {
-        const $$createField1_0 = $$createType124;
+        const $$createField1_0 = $$createType127;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("reasons" in $$parsedSource) {
             $$parsedSource["reasons"] = $$createField1_0($$parsedSource["reasons"]);
@@ -7858,7 +7954,7 @@ export class RelatedTests {
      * Creates a new RelatedTests instance from a string or object.
      */
     static createFrom($$source: any = {}): RelatedTests {
-        const $$createField0_0 = $$createType126;
+        const $$createField0_0 = $$createType129;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("tests" in $$parsedSource) {
             $$parsedSource["tests"] = $$createField0_0($$parsedSource["tests"]);
@@ -8082,7 +8178,7 @@ export class ReleasePlan {
      * Creates a new ReleasePlan instance from a string or object.
      */
     static createFrom($$source: any = {}): ReleasePlan {
-        const $$createField4_0 = $$createType128;
+        const $$createField4_0 = $$createType131;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("options" in $$parsedSource) {
             $$parsedSource["options"] = $$createField4_0($$parsedSource["options"]);
@@ -8256,7 +8352,7 @@ export class Repository {
      * Creates a new Repository instance from a string or object.
      */
     static createFrom($$source: any = {}): Repository {
-        const $$createField2_0 = $$createType129;
+        const $$createField2_0 = $$createType132;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField2_0($$parsedSource["head"]);
@@ -8309,7 +8405,7 @@ export class ReproCulprit {
      * Creates a new ReproCulprit instance from a string or object.
      */
     static createFrom($$source: any = {}): ReproCulprit {
-        const $$createField4_0 = $$createType131;
+        const $$createField4_0 = $$createType134;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("intents" in $$parsedSource) {
             $$parsedSource["intents"] = $$createField4_0($$parsedSource["intents"]);
@@ -8492,7 +8588,7 @@ export class RequestInfo {
      * Creates a new RequestInfo instance from a string or object.
      */
     static createFrom($$source: any = {}): RequestInfo {
-        const $$createField11_0 = $$createType133;
+        const $$createField11_0 = $$createType136;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("reviewers" in $$parsedSource) {
             $$parsedSource["reviewers"] = $$createField11_0($$parsedSource["reviewers"]);
@@ -8591,7 +8687,7 @@ export class ReservedNameCheck {
      * Creates a new ReservedNameCheck instance from a string or object.
      */
     static createFrom($$source: any = {}): ReservedNameCheck {
-        const $$createField0_0 = $$createType135;
+        const $$createField0_0 = $$createType138;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("paths" in $$parsedSource) {
             $$parsedSource["paths"] = $$createField0_0($$parsedSource["paths"]);
@@ -8761,7 +8857,7 @@ export class ReviewThread {
      * Creates a new ReviewThread instance from a string or object.
      */
     static createFrom($$source: any = {}): ReviewThread {
-        const $$createField8_0 = $$createType137;
+        const $$createField8_0 = $$createType140;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("comments" in $$parsedSource) {
             $$parsedSource["comments"] = $$createField8_0($$parsedSource["comments"]);
@@ -8820,7 +8916,7 @@ export class ReviewThreads {
      * Creates a new ReviewThreads instance from a string or object.
      */
     static createFrom($$source: any = {}): ReviewThreads {
-        const $$createField5_0 = $$createType139;
+        const $$createField5_0 = $$createType142;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("threads" in $$parsedSource) {
             $$parsedSource["threads"] = $$createField5_0($$parsedSource["threads"]);
@@ -9034,7 +9130,7 @@ export class RoutineInfo {
      * Creates a new RoutineInfo instance from a string or object.
      */
     static createFrom($$source: any = {}): RoutineInfo {
-        const $$createField8_0 = $$createType140;
+        const $$createField8_0 = $$createType143;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastRun" in $$parsedSource) {
             $$parsedSource["lastRun"] = $$createField8_0($$parsedSource["lastRun"]);
@@ -9074,7 +9170,7 @@ export class RoutineList {
      * Creates a new RoutineList instance from a string or object.
      */
     static createFrom($$source: any = {}): RoutineList {
-        const $$createField0_0 = $$createType142;
+        const $$createField0_0 = $$createType145;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("routines" in $$parsedSource) {
             $$parsedSource["routines"] = $$createField0_0($$parsedSource["routines"]);
@@ -9109,7 +9205,7 @@ export class SSHKeys {
      * Creates a new SSHKeys instance from a string or object.
      */
     static createFrom($$source: any = {}): SSHKeys {
-        const $$createField1_0 = $$createType144;
+        const $$createField1_0 = $$createType147;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("keys" in $$parsedSource) {
             $$parsedSource["keys"] = $$createField1_0($$parsedSource["keys"]);
@@ -9150,8 +9246,8 @@ export class ScopeCheck {
      * Creates a new ScopeCheck instance from a string or object.
      */
     static createFrom($$source: any = {}): ScopeCheck {
-        const $$createField1_0 = $$createType146;
-        const $$createField2_0 = $$createType146;
+        const $$createField1_0 = $$createType149;
+        const $$createField2_0 = $$createType149;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("belongs" in $$parsedSource) {
             $$parsedSource["belongs"] = $$createField1_0($$parsedSource["belongs"]);
@@ -9407,7 +9503,7 @@ export class SecretHistory {
      * Creates a new SecretHistory instance from a string or object.
      */
     static createFrom($$source: any = {}): SecretHistory {
-        const $$createField0_0 = $$createType148;
+        const $$createField0_0 = $$createType151;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("commits" in $$parsedSource) {
             $$parsedSource["commits"] = $$createField0_0($$parsedSource["commits"]);
@@ -9446,7 +9542,7 @@ export class SecretScan {
      * Creates a new SecretScan instance from a string or object.
      */
     static createFrom($$source: any = {}): SecretScan {
-        const $$createField0_0 = $$createType150;
+        const $$createField0_0 = $$createType153;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("findings" in $$parsedSource) {
             $$parsedSource["findings"] = $$createField0_0($$parsedSource["findings"]);
@@ -9501,7 +9597,7 @@ export class SemanticReport {
      * Creates a new SemanticReport instance from a string or object.
      */
     static createFrom($$source: any = {}): SemanticReport {
-        const $$createField1_0 = $$createType152;
+        const $$createField1_0 = $$createType155;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("warnings" in $$parsedSource) {
             $$parsedSource["warnings"] = $$createField1_0($$parsedSource["warnings"]);
@@ -9585,8 +9681,8 @@ export class SemanticWarning {
      * Creates a new SemanticWarning instance from a string or object.
      */
     static createFrom($$source: any = {}): SemanticWarning {
-        const $$createField0_0 = $$createType153;
-        const $$createField1_0 = $$createType153;
+        const $$createField0_0 = $$createType156;
+        const $$createField1_0 = $$createType156;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("first" in $$parsedSource) {
             $$parsedSource["first"] = $$createField0_0($$parsedSource["first"]);
@@ -9680,7 +9776,7 @@ export class SideIntents {
      * Creates a new SideIntents instance from a string or object.
      */
     static createFrom($$source: any = {}): SideIntents {
-        const $$createField0_0 = $$createType155;
+        const $$createField0_0 = $$createType158;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("entries" in $$parsedSource) {
             $$parsedSource["entries"] = $$createField0_0($$parsedSource["entries"]);
@@ -9986,9 +10082,9 @@ export class SigningInfo {
      * Creates a new SigningInfo instance from a string or object.
      */
     static createFrom($$source: any = {}): SigningInfo {
-        const $$createField0_0 = $$createType156;
-        const $$createField1_0 = $$createType156;
-        const $$createField2_0 = $$createType156;
+        const $$createField0_0 = $$createType159;
+        const $$createField1_0 = $$createType159;
+        const $$createField2_0 = $$createType159;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("global" in $$parsedSource) {
             $$parsedSource["global"] = $$createField0_0($$parsedSource["global"]);
@@ -10161,7 +10257,7 @@ export class SigningPlan {
      * Creates a new SigningPlan instance from a string or object.
      */
     static createFrom($$source: any = {}): SigningPlan {
-        const $$createField1_0 = $$createType158;
+        const $$createField1_0 = $$createType161;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("changes" in $$parsedSource) {
             $$parsedSource["changes"] = $$createField1_0($$parsedSource["changes"]);
@@ -10505,7 +10601,7 @@ export class SplitCommit {
      * Creates a new SplitCommit instance from a string or object.
      */
     static createFrom($$source: any = {}): SplitCommit {
-        const $$createField1_0 = $$createType160;
+        const $$createField1_0 = $$createType163;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("units" in $$parsedSource) {
             $$parsedSource["units"] = $$createField1_0($$parsedSource["units"]);
@@ -10562,7 +10658,7 @@ export class SplitFile {
      * Creates a new SplitFile instance from a string or object.
      */
     static createFrom($$source: any = {}): SplitFile {
-        const $$createField4_0 = $$createType162;
+        const $$createField4_0 = $$createType165;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("hunks" in $$parsedSource) {
             $$parsedSource["hunks"] = $$createField4_0($$parsedSource["hunks"]);
@@ -10661,8 +10757,8 @@ export class SplitPlan {
      * Creates a new SplitPlan instance from a string or object.
      */
     static createFrom($$source: any = {}): SplitPlan {
-        const $$createField3_0 = $$createType118;
-        const $$createField4_0 = $$createType164;
+        const $$createField3_0 = $$createType121;
+        const $$createField4_0 = $$createType167;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("commits" in $$parsedSource) {
             $$parsedSource["commits"] = $$createField3_0($$parsedSource["commits"]);
@@ -10718,7 +10814,7 @@ export class SplitRequest {
      * Creates a new SplitRequest instance from a string or object.
      */
     static createFrom($$source: any = {}): SplitRequest {
-        const $$createField2_0 = $$createType166;
+        const $$createField2_0 = $$createType169;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("commits" in $$parsedSource) {
             $$parsedSource["commits"] = $$createField2_0($$parsedSource["commits"]);
@@ -10960,9 +11056,9 @@ export class Status {
      * Creates a new Status instance from a string or object.
      */
     static createFrom($$source: any = {}): Status {
-        const $$createField0_0 = $$createType129;
-        const $$createField4_0 = $$createType168;
-        const $$createField5_0 = $$createType169;
+        const $$createField0_0 = $$createType132;
+        const $$createField4_0 = $$createType171;
+        const $$createField5_0 = $$createType172;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField0_0($$parsedSource["head"]);
@@ -11807,7 +11903,7 @@ export class TreeListing {
      * Creates a new TreeListing instance from a string or object.
      */
     static createFrom($$source: any = {}): TreeListing {
-        const $$createField2_0 = $$createType171;
+        const $$createField2_0 = $$createType174;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("entries" in $$parsedSource) {
             $$parsedSource["entries"] = $$createField2_0($$parsedSource["entries"]);
@@ -12274,12 +12370,12 @@ export class WorktreeInfo {
     static createFrom($$source: any = {}): WorktreeInfo {
         const $$createField14_0 = $Create.DateFromTime;
         const $$createField16_0 = $Create.DateFromTime;
-        const $$createField19_0 = $$createType173;
+        const $$createField19_0 = $$createType176;
         const $$createField20_0 = $$createType11;
-        const $$createField21_0 = $$createType175;
-        const $$createField22_0 = $$createType175;
+        const $$createField21_0 = $$createType178;
+        const $$createField22_0 = $$createType178;
         const $$createField23_0 = $$createType51;
-        const $$createField24_0 = $$createType177;
+        const $$createField24_0 = $$createType180;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastActivity" in $$parsedSource) {
             $$parsedSource["lastActivity"] = $$createField14_0($$parsedSource["lastActivity"]);
@@ -12348,8 +12444,8 @@ export class WorktreeList {
      * Creates a new WorktreeList instance from a string or object.
      */
     static createFrom($$source: any = {}): WorktreeList {
-        const $$createField2_0 = $$createType179;
-        const $$createField3_0 = $$createType181;
+        const $$createField2_0 = $$createType182;
+        const $$createField3_0 = $$createType184;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("worktrees" in $$parsedSource) {
             $$parsedSource["worktrees"] = $$createField2_0($$parsedSource["worktrees"]);
@@ -12544,78 +12640,81 @@ const $$createType103 = DossierScope.createFrom;
 const $$createType104 = $Create.Array($$createType101);
 const $$createType105 = NormalizationCollision.createFrom;
 const $$createType106 = $Create.Array($$createType105);
-const $$createType107 = QueueTest.createFrom;
-const $$createType108 = $Create.Nullable($$createType107);
-const $$createType109 = QueueReview.createFrom;
-const $$createType110 = $Create.Nullable($$createType109);
-const $$createType111 = QueueSmell.createFrom;
-const $$createType112 = $Create.Array($$createType111);
-const $$createType113 = QueueFinding.createFrom;
-const $$createType114 = $Create.Array($$createType113);
-const $$createType115 = ReadEntry.createFrom;
-const $$createType116 = $Create.Array($$createType115);
-const $$createType117 = RebaseCommit.createFrom;
-const $$createType118 = $Create.Array($$createType117);
-const $$createType119 = RebaseStep.createFrom;
-const $$createType120 = $Create.Array($$createType119);
-const $$createType121 = ReflogEntry.createFrom;
-const $$createType122 = $Create.Array($$createType121);
-const $$createType123 = TestReason.createFrom;
-const $$createType124 = $Create.Array($$createType123);
-const $$createType125 = RelatedTest.createFrom;
-const $$createType126 = $Create.Array($$createType125);
-const $$createType127 = ReleaseOption.createFrom;
-const $$createType128 = $Create.Array($$createType127);
-const $$createType129 = Head.createFrom;
-const $$createType130 = ReproIntent.createFrom;
+const $$createType107 = settings$0.PromptRecord.createFrom;
+const $$createType108 = $Create.Array($$createType107);
+const $$createType109 = PromptCounts.createFrom;
+const $$createType110 = QueueTest.createFrom;
+const $$createType111 = $Create.Nullable($$createType110);
+const $$createType112 = QueueReview.createFrom;
+const $$createType113 = $Create.Nullable($$createType112);
+const $$createType114 = QueueSmell.createFrom;
+const $$createType115 = $Create.Array($$createType114);
+const $$createType116 = QueueFinding.createFrom;
+const $$createType117 = $Create.Array($$createType116);
+const $$createType118 = ReadEntry.createFrom;
+const $$createType119 = $Create.Array($$createType118);
+const $$createType120 = RebaseCommit.createFrom;
+const $$createType121 = $Create.Array($$createType120);
+const $$createType122 = RebaseStep.createFrom;
+const $$createType123 = $Create.Array($$createType122);
+const $$createType124 = ReflogEntry.createFrom;
+const $$createType125 = $Create.Array($$createType124);
+const $$createType126 = TestReason.createFrom;
+const $$createType127 = $Create.Array($$createType126);
+const $$createType128 = RelatedTest.createFrom;
+const $$createType129 = $Create.Array($$createType128);
+const $$createType130 = ReleaseOption.createFrom;
 const $$createType131 = $Create.Array($$createType130);
-const $$createType132 = RequestReviewer.createFrom;
-const $$createType133 = $Create.Array($$createType132);
-const $$createType134 = ReservedName.createFrom;
-const $$createType135 = $Create.Array($$createType134);
-const $$createType136 = ReviewComment.createFrom;
-const $$createType137 = $Create.Array($$createType136);
-const $$createType138 = ReviewThread.createFrom;
-const $$createType139 = $Create.Array($$createType138);
-const $$createType140 = $Create.Nullable($Create.DateFromTime);
-const $$createType141 = RoutineInfo.createFrom;
+const $$createType132 = Head.createFrom;
+const $$createType133 = ReproIntent.createFrom;
+const $$createType134 = $Create.Array($$createType133);
+const $$createType135 = RequestReviewer.createFrom;
+const $$createType136 = $Create.Array($$createType135);
+const $$createType137 = ReservedName.createFrom;
+const $$createType138 = $Create.Array($$createType137);
+const $$createType139 = ReviewComment.createFrom;
+const $$createType140 = $Create.Array($$createType139);
+const $$createType141 = ReviewThread.createFrom;
 const $$createType142 = $Create.Array($$createType141);
-const $$createType143 = sshkeys$0.Key.createFrom;
-const $$createType144 = $Create.Array($$createType143);
-const $$createType145 = ScopeItem.createFrom;
-const $$createType146 = $Create.Array($$createType145);
-const $$createType147 = SecretCommit.createFrom;
-const $$createType148 = $Create.Array($$createType147);
-const $$createType149 = SecretFinding.createFrom;
-const $$createType150 = $Create.Array($$createType149);
-const $$createType151 = SemanticWarning.createFrom;
-const $$createType152 = $Create.Array($$createType151);
-const $$createType153 = SemanticSide.createFrom;
-const $$createType154 = ConflictIntent.createFrom;
+const $$createType143 = $Create.Nullable($Create.DateFromTime);
+const $$createType144 = RoutineInfo.createFrom;
+const $$createType145 = $Create.Array($$createType144);
+const $$createType146 = sshkeys$0.Key.createFrom;
+const $$createType147 = $Create.Array($$createType146);
+const $$createType148 = ScopeItem.createFrom;
+const $$createType149 = $Create.Array($$createType148);
+const $$createType150 = SecretCommit.createFrom;
+const $$createType151 = $Create.Array($$createType150);
+const $$createType152 = SecretFinding.createFrom;
+const $$createType153 = $Create.Array($$createType152);
+const $$createType154 = SemanticWarning.createFrom;
 const $$createType155 = $Create.Array($$createType154);
-const $$createType156 = SigningConfig.createFrom;
-const $$createType157 = ConfigChange.createFrom;
+const $$createType156 = SemanticSide.createFrom;
+const $$createType157 = ConflictIntent.createFrom;
 const $$createType158 = $Create.Array($$createType157);
-const $$createType159 = SplitUnit.createFrom;
-const $$createType160 = $Create.Array($$createType159);
-const $$createType161 = SplitHunk.createFrom;
-const $$createType162 = $Create.Array($$createType161);
-const $$createType163 = SplitFile.createFrom;
-const $$createType164 = $Create.Array($$createType163);
-const $$createType165 = SplitCommit.createFrom;
-const $$createType166 = $Create.Array($$createType165);
-const $$createType167 = FileStatus.createFrom;
-const $$createType168 = $Create.Array($$createType167);
-const $$createType169 = OperationState.createFrom;
-const $$createType170 = TreeItem.createFrom;
+const $$createType159 = SigningConfig.createFrom;
+const $$createType160 = ConfigChange.createFrom;
+const $$createType161 = $Create.Array($$createType160);
+const $$createType162 = SplitUnit.createFrom;
+const $$createType163 = $Create.Array($$createType162);
+const $$createType164 = SplitHunk.createFrom;
+const $$createType165 = $Create.Array($$createType164);
+const $$createType166 = SplitFile.createFrom;
+const $$createType167 = $Create.Array($$createType166);
+const $$createType168 = SplitCommit.createFrom;
+const $$createType169 = $Create.Array($$createType168);
+const $$createType170 = FileStatus.createFrom;
 const $$createType171 = $Create.Array($$createType170);
-const $$createType172 = DiffStat.createFrom;
-const $$createType173 = $Create.Nullable($$createType172);
-const $$createType174 = WorktreeOverlap.createFrom;
-const $$createType175 = $Create.Array($$createType174);
-const $$createType176 = BoundaryFile.createFrom;
-const $$createType177 = $Create.Array($$createType176);
-const $$createType178 = WorktreeInfo.createFrom;
-const $$createType179 = $Create.Array($$createType178);
-const $$createType180 = WorktreeGroup.createFrom;
-const $$createType181 = $Create.Array($$createType180);
+const $$createType172 = OperationState.createFrom;
+const $$createType173 = TreeItem.createFrom;
+const $$createType174 = $Create.Array($$createType173);
+const $$createType175 = DiffStat.createFrom;
+const $$createType176 = $Create.Nullable($$createType175);
+const $$createType177 = WorktreeOverlap.createFrom;
+const $$createType178 = $Create.Array($$createType177);
+const $$createType179 = BoundaryFile.createFrom;
+const $$createType180 = $Create.Array($$createType179);
+const $$createType181 = WorktreeInfo.createFrom;
+const $$createType182 = $Create.Array($$createType181);
+const $$createType183 = WorktreeGroup.createFrom;
+const $$createType184 = $Create.Array($$createType183);
