@@ -28,6 +28,7 @@ import * as MergeQueue from "./mergequeue.js";
 import * as NoticeService from "./noticeservice.js";
 import * as OperationService from "./operationservice.js";
 import * as PatchService from "./patchservice.js";
+import * as ProvenanceService from "./provenanceservice.js";
 import * as ReleaseService from "./releaseservice.js";
 import * as RemoteService from "./remoteservice.js";
 import * as RepositoryService from "./repositoryservice.js";
@@ -73,6 +74,7 @@ export {
     NoticeService,
     OperationService,
     PatchService,
+    ProvenanceService,
     ReleaseService,
     RemoteService,
     RepositoryService,
@@ -95,6 +97,7 @@ export {
 export {
     AbsorbHunk,
     AbsorbPlan,
+    AgentShare,
     AgentState,
     AgentStatus,
     AskpassRequest,
@@ -215,6 +218,7 @@ export {
     NormalizationCollision,
     OperationKind,
     OperationState,
+    Origin,
     Patch,
     PatchKind,
     PatchSource,
@@ -265,6 +269,7 @@ export {
     ScopeItem,
     ScopeReason,
     SearchProgress,
+    ShareRow,
     SideIntents,
     Signature,
     SignatureReason,
