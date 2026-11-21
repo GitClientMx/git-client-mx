@@ -51,7 +51,7 @@ Waarde is mijn inschatting voor iemand die dagelijks met Claude Code-agents werk
 | 58 | Een Nederlandse interface | [Fundament](fundament.md) | M | Midden | **Niet gedaan**: bewust besloten (21 nov. 2026) |
 | 59 | `gcmx` op de commandoregel en links | [Fundament](fundament.md) | S | Midden | Eerste stap: `gcmx <map>` opent een tab; `gcmx://`-links nog niet |
 | 60 | Diagnosepakket en prestatiemeting | [Fundament](fundament.md) | S | Midden | Klaar: Copy diagnostics en fuzz-tests voor 30 parsers in `internal/git` (vonden vier fouten); prestatiemeting in CI nog niet |
-| 61 | Vragen aan de geschiedenis | [Fundament](fundament.md) | M | Midden | Eerste stap: één vraag, één antwoord, met geverifieerde bronnen |
+| 61 | Vragen aan de geschiedenis | [Fundament](fundament.md) | M | Midden | Eerste stap: één vraag, één antwoord, met geverifieerde bronnen; tegen de echte Anthropic-API geprobeerd op 21 nov. 2026 (een vraag met twee echte commits als bron, een vraag zonder antwoord in de geschiedenis geeft de fout 'geen bronnen') |
 
 ## Wat er nog echt moet gebeuren
 
@@ -64,7 +64,6 @@ gevonden). Hieronder staat wat ik nog zou bouwen, op volgorde, en wat ik laat li
 | # | Wat | Waarom |
 |---|---|---|
 | 54, 55, 56 | Dezelfde dingen met GitHub en GitLab, en op een privé-repository met een token | Codeberg (Forgejo) is op 21 nov. 2026 tegen de echte dienst geprobeerd en vond twee fouten; de andere forges zijn alleen met nagebootste antwoorden getest |
-| 61 | Ask about this repository met een echte Anthropic-sleutel | Alleen met een nagebootste API getest |
 
 **Daarna bouwen.** Niets meer in volgorde: Absorb, 45, issues, 56, remotes, 48, fuzz-tests, 60, opmerkingen van reviewers, 55, en Rebase onto, 44, zijn klaar op 21 nov. 2026.
 
