@@ -1,19 +1,72 @@
-// Het pad bovenin, daaronder de mappen en bestanden of de tekst van één bestand.
+// Zoals Verkenner: bovenaan Terug, Vooruit, Omhoog en het pad, links de boom met mappen, rechts de lijst of een bestand,
+// onderaan een statusbalk.
 :host {
   display: flex;
   flex-direction: column;
   height: 100%;
 }
 
-.crumbs {
+.bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--color-border);
 
+  &__button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--color-text);
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: var(--color-bg-hover);
+    }
+
+    &:disabled {
+      color: var(--color-text-muted);
+      opacity: 0.45;
+      cursor: default;
+    }
+  }
+
+  // Het pijltje is een chevron die naar beneden wijst; draaien geeft de andere richtingen.
+  &__arrow {
+    &--back {
+      transform: rotate(90deg);
+    }
+
+    &--forward {
+      transform: rotate(-90deg);
+    }
+
+    &--up {
+      transform: rotate(180deg);
+    }
+  }
+}
+
+// De adresbalk: het pad in een kader, elk deel is een knop.
+.crumbs {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-bg);
+
   &__rev {
+    margin-right: var(--space-1);
     padding: 0 var(--space-1);
     border-radius: 4px;
     background: var(--color-bg-subtle);
@@ -23,20 +76,30 @@
   &__part {
     padding: 0 var(--space-1);
     border: 0;
+    border-radius: 3px;
     background: none;
-    color: var(--color-accent);
+    color: var(--color-text);
     font: inherit;
     cursor: pointer;
 
     &:hover {
-      text-decoration: underline;
+      background: var(--color-bg-hover);
     }
+  }
+
+  &__separator {
+    color: var(--color-text-muted);
+  }
+
+  &__current {
+    padding: 0 var(--space-1);
+    font-weight: 600;
   }
 
   &__actions {
     display: flex;
     gap: var(--space-1);
-    margin-left: auto;
+    margin-left: var(--space-2);
   }
 }
 
@@ -45,39 +108,118 @@
   color: var(--color-text-muted);
 }
 
-.entries {
+.explorer {
+  display: grid;
   flex: 1;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
+  min-height: 0;
+
+  &__tree {
+    min-width: 0;
+    overflow: hidden;
+    border-right: 1px solid var(--color-border);
+    background: var(--color-bg-subtle);
+  }
+
+  &__content {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+}
+
+// De lijst met kolommen: de kop blijft staan terwijl de regels scrollen.
+.list {
+  flex: 1;
+  overflow: auto;
+  outline: none;
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--color-focus);
+  }
+
+  &__row {
+    display: grid;
+    grid-template-columns: minmax(12rem, 1fr) 9rem 7rem;
+    align-items: center;
+
+    &--head {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      border-bottom: 1px solid var(--color-border);
+      background: var(--color-bg);
+    }
+  }
+
+  &__cell {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    padding: 3px var(--space-3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &--size {
+      justify-content: flex-end;
+      color: var(--color-text-muted);
+      font-size: var(--font-size-sm);
+    }
+
+    &--type {
+      color: var(--color-text-muted);
+    }
+  }
+
+  &__sort {
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-text-muted);
+    font: inherit;
+    text-align: inherit;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--color-text);
+    }
+  }
+}
+
+.list__cell--size .list__sort {
+  text-align: right;
 }
 
 .entry {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  padding: var(--space-1) var(--space-3);
-  border: 0;
-  background: none;
-  color: var(--color-text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
+  cursor: default;
+  user-select: none;
 
-  &:hover:not(:disabled) {
+  &:hover {
     background: var(--color-bg-hover);
   }
 
-  &__name {
-    flex: 1;
+  &--selected,
+  &--selected:hover {
+    background: var(--color-bg-selected);
   }
 
-  &__size {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
+  &__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
+}
+
+.status {
+  padding: 2px var(--space-3);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  white-space: pre;
 }
 
 .code {

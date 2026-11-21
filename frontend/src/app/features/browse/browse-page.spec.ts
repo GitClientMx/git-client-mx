@@ -20,6 +20,15 @@ const ROOT: TreeListing = {
   ],
 };
 
+const SRC: TreeListing = {
+  hash: HASH,
+  dir: 'src',
+  entries: [
+    { name: 'main.go', path: 'src/main.go', kind: 'file', size: 30 },
+    { name: 'inner', path: 'src/inner', kind: 'directory', size: 0 },
+  ],
+};
+
 const FILE: FileContent = { hash: HASH, path: 'src/main.go', size: 30, text: 'package main\n\nfunc main() {}\n', binary: false, tooLarge: false };
 
 describe('BrowsePage', () => {
@@ -28,7 +37,12 @@ describe('BrowsePage', () => {
 
   beforeEach(async () => {
     backend = createFakeBackend();
-    backend.browseTree.mockResolvedValue(ROOT);
+    // De boom links vraagt per map; elke map geeft zijn eigen inhoud, en een map zonder inhoud is leeg.
+    backend.browseTree.mockImplementation((_root, _rev, dir) => {
+      const listing = dir === '' ? ROOT : dir === 'src' ? SRC : { hash: HASH, dir, entries: [] };
+
+      return Promise.resolve(listing);
+    });
     backend.browseFile.mockResolvedValue(FILE);
     TestBed.configureTestingModule({ providers: [provideRouter([{ path: 'browse', component: BrowsePage }]), provideFakeBackend(backend)] });
     await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
@@ -50,20 +64,119 @@ describe('BrowsePage', () => {
     expect(backend.browseTree).toHaveBeenCalledWith(REPOSITORY.root, HASH, '');
     expect(Array.from(root.querySelectorAll('.entry__name')).map((e) => e.textContent)).toEqual(['src', 'README.md']);
     expect(root.querySelector('.crumbs__rev')?.textContent).toContain('aaaaaaa');
-    expect(root.querySelectorAll('.entry__size')[0].textContent).toContain('2');
+    expect(root.querySelectorAll('.entry__size')[1].textContent).toContain('2');
   });
 
-  it('opent een map en een bestand met een klik, en zet ze in de URL', async () => {
+  it('kiest een regel met een klik en opent hem met dubbelklikken, en zet de plek in de URL', async () => {
     const root = await show(`?rev=${HASH}`);
 
     await vi.waitFor(() => expect(root.querySelectorAll('.entry').length).toBe(2));
-    root.querySelectorAll<HTMLButtonElement>('.entry')[0].click();
-    await vi.waitFor(() => expect(TestBed.inject(Router).url).toContain('dir=src'));
-    await vi.waitFor(() => expect(backend.browseTree).toHaveBeenCalledWith(REPOSITORY.root, HASH, 'src'));
+    root.querySelectorAll<HTMLElement>('.entry')[0].click();
+    await vi.waitFor(() => expect(root.querySelector('.entry--selected')?.textContent).toContain('src'));
+    expect(root.querySelector('.status')?.textContent).toContain('1 item selected');
+    expect(TestBed.inject(Router).url).not.toContain('dir=');
 
-    root.querySelectorAll<HTMLButtonElement>('.entry')[1].click();
-    await vi.waitFor(() => expect(TestBed.inject(Router).url).toContain('path=README.md'));
-    await vi.waitFor(() => expect(backend.browseFile).toHaveBeenCalledWith(REPOSITORY.root, HASH, 'README.md'));
+    root.querySelectorAll<HTMLElement>('.entry')[0].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toContain('dir=src'));
+    await vi.waitFor(() => expect(Array.from(root.querySelectorAll('.entry__name')).map((e) => e.textContent)).toEqual(['inner', 'main.go']));
+
+    root.querySelectorAll<HTMLElement>('.entry')[1].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toContain('path=src%2Fmain.go'));
+    await vi.waitFor(() => expect(backend.browseFile).toHaveBeenCalledWith(REPOSITORY.root, HASH, 'src/main.go'));
+  });
+
+  it('opent met Enter en kiest met de pijltjes, en Backspace gaat omhoog', async () => {
+    const root = await show(`?rev=${HASH}&dir=src`);
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.entry').length).toBe(2));
+    // De toets gaat naar wat er nu staat: de lijst, of de tekst van een bestand dat open is.
+    const press = (key: string, init: KeyboardEventInit = {}): void => {
+      root.querySelector<HTMLElement>('.list, .code')!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }));
+    };
+
+    press('ArrowDown');
+    await vi.waitFor(() => expect(root.querySelector('.entry--selected')?.textContent).toContain('inner'));
+    press('ArrowDown');
+    await vi.waitFor(() => expect(root.querySelector('.entry--selected')?.textContent).toContain('main.go'));
+    press('ArrowDown');
+    expect(root.querySelector('.entry--selected')?.textContent).toContain('main.go');
+
+    press('Enter');
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toContain('path=src%2Fmain.go'));
+    await vi.waitFor(() => expect(root.querySelector('.code')).not.toBeNull());
+
+    press('Backspace');
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).not.toContain('path='));
+    expect(TestBed.inject(Router).url).toContain('dir=src');
+  });
+
+  it('sorteert op een kolomkop, met de mappen altijd eerst, en draait de volgorde om bij nog een klik', async () => {
+    const root = await show(`?rev=${HASH}&dir=src`);
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.entry').length).toBe(2));
+    const names = (): (string | null)[] => Array.from(root.querySelectorAll('.entry__name')).map((e) => e.textContent);
+    const head = (label: string): HTMLButtonElement =>
+      Array.from(root.querySelectorAll<HTMLButtonElement>('.list__sort')).find((b) => b.textContent?.includes(label))!;
+
+    expect(names()).toEqual(['inner', 'main.go']);
+    expect(head('Name').closest('[role=columnheader]')?.getAttribute('aria-sort')).toBe('ascending');
+
+    head('Name').click();
+    await vi.waitFor(() => expect(head('Name').closest('[role=columnheader]')?.getAttribute('aria-sort')).toBe('descending'));
+    expect(names()).toEqual(['inner', 'main.go']);
+
+    head('Size').click();
+    await vi.waitFor(() => expect(head('Size').closest('[role=columnheader]')?.getAttribute('aria-sort')).toBe('ascending'));
+    expect(head('Name').closest('[role=columnheader]')?.getAttribute('aria-sort')).toBe('none');
+  });
+
+  it('heeft Terug, Vooruit en Omhoog, die alleen werken als er iets is om heen te gaan', async () => {
+    const root = await show(`?rev=${HASH}`);
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.entry').length).toBe(2));
+    const button = (label: string): HTMLButtonElement => root.querySelector<HTMLButtonElement>(`.bar__button[aria-label="${label}"]`)!;
+
+    expect([button('Back').disabled, button('Forward').disabled, button('Up').disabled]).toEqual([true, true, true]);
+
+    root.querySelectorAll<HTMLElement>('.entry')[0].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toContain('dir=src'));
+    await vi.waitFor(() => expect(button('Back').disabled).toBe(false));
+    expect(button('Up').disabled).toBe(false);
+
+    button('Back').click();
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).not.toContain('dir='));
+    await vi.waitFor(() => expect(button('Forward').disabled).toBe(false));
+
+    button('Forward').click();
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toContain('dir=src'));
+
+    button('Up').click();
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).not.toContain('dir='));
+  });
+
+  it('toont links een boom met alleen de mappen, die opengaat en naar een map leidt', async () => {
+    const root = await show(`?rev=${HASH}`);
+
+    await vi.waitFor(() => expect(root.querySelectorAll('[role=treeitem]').length).toBe(2));
+    const rows = (): string[] => Array.from(root.querySelectorAll('[role=treeitem]')).map((row) => row.textContent?.trim() ?? '');
+
+    // De commit bovenaan en de map src; README.md is geen map en staat er niet in.
+    expect(rows()).toEqual(['aaaaaaa', 'src']);
+
+    root.querySelector<HTMLButtonElement>('[aria-label="Expand src"]')?.click();
+    await vi.waitFor(() => expect(rows()).toEqual(['aaaaaaa', 'src', 'inner']));
+    expect(backend.browseTree).toHaveBeenCalledWith(REPOSITORY.root, HASH, 'src');
+
+    root.querySelectorAll<HTMLElement>('[role=treeitem]')[1].click();
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toContain('dir=src'));
+    await vi.waitFor(() => expect(root.querySelector('.tree__row--current')?.textContent).toContain('src'));
+  });
+
+  it('klapt de mappen boven de map open waar de pagina staat', async () => {
+    const root = await show(`?rev=${HASH}&dir=src`);
+
+    await vi.waitFor(() => expect(Array.from(root.querySelectorAll('[role=treeitem]')).map((row) => row.textContent?.trim())).toEqual(['aaaaaaa', 'src', 'inner']));
+    expect(root.querySelector('.tree__row--current')?.textContent).toContain('src');
   });
 
   it('toont de tekst van een bestand met regelnummers, en gaat vandaar naar Blame op deze commit', async () => {

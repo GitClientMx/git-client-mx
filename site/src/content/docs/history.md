@@ -176,8 +176,20 @@ issue can influence what the agent is asked to do.
 ### Browse the files of a commit
 
 **Browse files** in the commit details shows the folders and files as they were in that commit, without
-checking anything out. The **Browse files** tab, behind Search, opens the same view on the commit HEAD points to. Click a folder to go in, use the path at the top to go back, and click a file to read it with
-line numbers. Comments, strings, numbers and keywords get a colour for the common languages (Go, TypeScript and
+checking anything out. The **Browse files** tab, behind Search, opens the same view on the commit HEAD points to.
+
+The page works like File Explorer:
+
+- **Folder tree** on the left: it shows only the folders of the commit. Open a folder with its arrow, click it to go there.
+  The folders above the one you are in are open. Drag the line next to it to make the tree wider or narrower.
+- **Back, Forward and Up** above the list (`Alt+Left`, `Alt+Right` and `Backspace`), and the path in the address bar,
+  where every part is a button.
+- **List** with the columns Name, Type and Size. Click a column header to sort, click it again to reverse the order;
+  folders always stay on top. Click a line to select it, double-click it (or press `Enter`) to open it. The arrow keys,
+  `Home` and `End` move the selection.
+- **Status bar** at the bottom: the number of items, and the size of the selected file.
+
+Open a file to read it with line numbers. Comments, strings, numbers and keywords get a colour for the common languages (Go, TypeScript and
 JavaScript, Python, Rust, Java, C and C++, CSS, HTML, shell, YAML, SQL, PHP, Ruby); other files stay plain. From a file
 you can go to its **History** or to **Blame** as of this commit. A binary file or a file over 2 MB is not shown; the
 page says so.

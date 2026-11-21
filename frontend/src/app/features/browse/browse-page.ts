@@ -8,10 +8,13 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, FileContent, TreeItem, TreeListing } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { formatSize } from '../../shared/format';
+import { formatSize, plural } from '../../shared/format';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Token, highlight } from '../../shared/syntax/highlight';
 import { Icon } from '../../shared/ui/icon';
+import { Splitter } from '../../shared/ui/splitter';
+import { BrowseTree } from './browse-tree';
+import { Sort, SortKey, entryType, parentDir, sortEntries } from './entry-list';
 
 /** Een deel van het pad boven in beeld: de naam en de map waar een klik heen gaat. */
 interface Crumb {
@@ -19,17 +22,26 @@ interface Crumb {
   dir: string;
 }
 
+/** Een plek in de commit: een map, of een bestand (dan is `path` gevuld). */
+interface Place {
+  dir: string;
+  path: string;
+}
+
 /**
- * De weergave Browse (ROADMAP 53): de mappen en bestanden zoals ze op een commit stonden, zonder uit te checken. De URL
- * bepaalt wat er te zien is: `rev` (een volledige hash), `dir` (een map) of `path` (een bestand). Vanuit een bestand
- * kun je naar de geschiedenis ervan of naar Blame op deze commit.
+ * De weergave Browse (ROADMAP 53), ingericht zoals Verkenner: de mappen en bestanden zoals ze op een commit stonden, zonder
+ * uit te checken. Links de boom met mappen, boven Terug, Vooruit, Omhoog en het pad, rechts de inhoud van de map als lijst
+ * met kolommen die je sorteert, onderaan een statusbalk. Een klik kiest, dubbelklikken of Enter opent. De URL bepaalt wat er
+ * te zien is: `rev` (een volledige hash), `dir` (een map) of `path` (een bestand). Vanuit een bestand kun je naar de
+ * geschiedenis ervan of naar Blame op deze commit.
  */
 @Component({
   selector: 'app-browse-page',
-  imports: [ErrorBanner, Icon],
+  imports: [BrowseTree, ErrorBanner, Icon, Splitter],
   templateUrl: './browse-page.html',
   styleUrl: './browse-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(keydown)': 'key($event)' },
 })
 export class BrowsePage {
 
@@ -56,6 +68,41 @@ export class BrowsePage {
 
   protected readonly describe = describeError;
   protected readonly formatSize = formatSize;
+  protected readonly entryType = entryType;
+  protected readonly plural = plural;
+  protected readonly repositoryRoot = computed(() => this.repositories.repository()?.root ?? '');
+
+  /** Hoe breed de boom links is, in pixels; te slepen aan de lijn ernaast. */
+  protected readonly treeWidth = signal(240);
+  protected readonly sort = signal<Sort>({ key: 'name', descending: false });
+  /** Het pad van de regel die gekozen is in de lijst; leeg is niets. */
+  protected readonly selected = signal('');
+
+  /** De regels van de map, in de volgorde van de kolomkop waarop gesorteerd is. */
+  protected readonly entries = computed(() => sortEntries(this.listing()?.entries ?? [], this.sort()));
+  protected readonly selectedItem = computed(() => this.entries().find((item) => item.path === this.selected()) ?? null);
+
+  /** Wat de statusbalk zegt: hoeveel regels, en bij een gekozen bestand ook hoe groot. */
+  protected readonly status = computed(() => {
+    const items = plural(this.entries().length, 'item');
+    const chosen = this.selectedItem();
+
+    if (chosen === null) {
+
+      return items;
+    }
+
+    const size = chosen.kind === 'directory' || chosen.kind === 'submodule' ? '' : `, ${formatSize(chosen.size)}`;
+
+    return `${items}   |   1 item selected${size}`;
+  });
+
+  /** Waar Terug en Vooruit heen gaan: de plekken die je bezocht in deze commit, en waar je nu bent. */
+  private readonly trail = signal<{ places: Place[]; index: number }>({ places: [], index: -1 });
+  private trailRev = '';
+  protected readonly canGoBack = computed(() => this.trail().index > 0);
+  protected readonly canGoForward = computed(() => this.trail().index < this.trail().places.length - 1);
+  protected readonly canGoUp = computed(() => this.dir() !== '' || this.path() !== '');
 
   /** De kop: "abc1234", of een bestand erin. */
   protected readonly shortRev = computed(() => this.rev().slice(0, 7));
@@ -93,6 +140,166 @@ export class BrowsePage {
 
       untracked(() => void this.load(root, rev, dir, path));
     });
+
+    // Elke nieuwe plek komt achter de vorige in het spoor, tenzij Terug of Vooruit er net heen ging; dan staat ze er al.
+    effect(() => {
+      const place = { dir: this.dir(), path: this.path() };
+      const rev = this.rev();
+
+      untracked(() => this.visit(place, rev));
+    });
+
+    // Een andere map of commit: er is niets meer gekozen.
+    effect(() => {
+      this.rev();
+      this.dir();
+      this.path();
+
+      untracked(() => this.selected.set(''));
+    });
+  }
+
+  /** Kiest een regel in de lijst. */
+  protected select(item: TreeItem): void {
+
+    this.selected.set(item.path);
+  }
+
+  /** Terug naar de vorige plek. */
+  protected async back(): Promise<void> {
+
+    await this.step(-1);
+  }
+
+  /** Vooruit, na Terug. */
+  protected async forward(): Promise<void> {
+
+    await this.step(1);
+  }
+
+  /** Omhoog: uit een bestand naar zijn map, uit een map naar de map erboven. */
+  protected async up(): Promise<void> {
+
+    if (this.canGoUp()) {
+      await this.goTo(this.path() === '' ? parentDir(this.dir()) : this.shownDir());
+    }
+  }
+
+  /** Sorteert op een kolom; nogmaals dezelfde kolom draait de volgorde om, zoals in Verkenner. */
+  protected sortBy(key: SortKey): void {
+
+    this.sort.update((sort) => ({ key, descending: sort.key === key && !sort.descending }));
+  }
+
+  /** Het pijltje achter de kolomkop waarop gesorteerd is. */
+  protected sortMark(key: SortKey): string {
+
+    const sort = this.sort();
+
+    if (sort.key !== key) {
+
+      return '';
+    }
+
+    return sort.descending ? '▼' : '▲';
+  }
+
+  /** `aria-sort` van een kolomkop. */
+  protected ariaSort(key: SortKey): 'ascending' | 'descending' | 'none' {
+
+    const sort = this.sort();
+
+    if (sort.key !== key) {
+
+      return 'none';
+    }
+
+    return sort.descending ? 'descending' : 'ascending';
+  }
+
+  /** Toetsen in de lijst: pijlen kiezen, Enter opent, Backspace gaat omhoog, Alt+links en Alt+rechts Terug en Vooruit. */
+  protected async key(event: KeyboardEvent): Promise<void> {
+
+    // Alleen toetsen uit de lijst of het bestand: een knop in de boom die Enter krijgt, doet zijn eigen ding.
+    if (!(event.target as Element).closest('.list, .code')) {
+
+      return;
+    }
+
+
+    const entries = this.entries();
+    const index = entries.findIndex((item) => item.path === this.selected());
+    const chosen = (position: number): void => {
+
+      if (entries.length > 0) {
+        this.selected.set(entries[position].path);
+      }
+    };
+
+    if (event.altKey && event.key === 'ArrowLeft') {
+      event.preventDefault();
+      await this.back();
+    } else if (event.altKey && event.key === 'ArrowRight') {
+      event.preventDefault();
+      await this.forward();
+    } else if (event.key === 'Backspace' || (event.altKey && event.key === 'ArrowUp')) {
+      event.preventDefault();
+      await this.up();
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      chosen(Math.min(index + 1, entries.length - 1));
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      chosen(Math.max(index - 1, 0));
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      chosen(0);
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      chosen(entries.length - 1);
+    } else if (event.key === 'Enter' && this.selectedItem() !== null) {
+      event.preventDefault();
+      await this.open(this.selectedItem() as TreeItem);
+    }
+  }
+
+  /** Zet een plek in het spoor, tenzij het de plek is waar het spoor al staat (na Terug of Vooruit); een andere commit begint opnieuw. */
+  private visit(place: Place, rev: string): void {
+
+    if (rev !== this.trailRev) {
+      this.trailRev = rev;
+      this.trail.set({ places: [place], index: 0 });
+
+      return;
+    }
+
+    this.trail.update(({ places, index }) => {
+      const here = places[index];
+
+      if (here !== undefined && here.dir === place.dir && here.path === place.path) {
+
+        return { places, index };
+      }
+
+      const kept = places.slice(0, index + 1);
+
+      return { places: [...kept, place], index: kept.length };
+    });
+  }
+
+  /** Stapt in het spoor en gaat er heen; de nieuwe plek staat er dan al in, dus `visit` voegt niets toe. */
+  private async step(delta: number): Promise<void> {
+
+    const { places, index } = this.trail();
+    const target = places[index + delta];
+
+    if (target === undefined) {
+
+      return;
+    }
+
+    this.trail.set({ places, index: index + delta });
+    await this.go({ dir: target.dir === '' ? null : target.dir, path: target.path === '' ? null : target.path });
   }
 
   /** Naar een map, of een bestand, in dezelfde commit. */

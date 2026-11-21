@@ -1,14 +1,26 @@
-<nav class="crumbs" aria-label="Path in commit {{ shortRev() }}">
-  <span class="crumbs__rev selectable" title="Files as they were in this commit">{{ shortRev() }}</span>
-  <button type="button" class="crumbs__part" (click)="goTo('')">/</button>
-  @for (crumb of crumbs(); track crumb.dir; let last = $last) {
-    @if (last && path() !== '') {
-      <span class="crumbs__current selectable">{{ crumb.name }}</span>
-    } @else {
-      <button type="button" class="crumbs__part" (click)="goTo(crumb.dir)">{{ crumb.name }}</button>
-      <span aria-hidden="true">/</span>
+<div class="bar" role="toolbar" aria-label="Navigation">
+  <button type="button" class="bar__button" title="Back (Alt+Left)" aria-label="Back" [disabled]="!canGoBack()" (click)="back()">
+    <app-icon name="chevron" class="bar__arrow bar__arrow--back" [size]="16" />
+  </button>
+  <button type="button" class="bar__button" title="Forward (Alt+Right)" aria-label="Forward" [disabled]="!canGoForward()" (click)="forward()">
+    <app-icon name="chevron" class="bar__arrow bar__arrow--forward" [size]="16" />
+  </button>
+  <button type="button" class="bar__button" title="Up one level (Backspace)" aria-label="Up" [disabled]="!canGoUp()" (click)="up()">
+    <app-icon name="chevron" class="bar__arrow bar__arrow--up" [size]="16" />
+  </button>
+
+  <nav class="crumbs" aria-label="Path in commit {{ shortRev() }}">
+    <span class="crumbs__rev selectable" title="Files as they were in this commit">{{ shortRev() }}</span>
+    <button type="button" class="crumbs__part" (click)="goTo('')">/</button>
+    @for (crumb of crumbs(); track crumb.dir; let last = $last) {
+      @if (last && path() !== '') {
+        <span class="crumbs__current selectable">{{ crumb.name }}</span>
+      } @else {
+        <button type="button" class="crumbs__part" (click)="goTo(crumb.dir)">{{ crumb.name }}</button>
+        <span class="crumbs__separator" aria-hidden="true">/</span>
+      }
     }
-  }
+  </nav>
 
   @if (file(); as shown) {
     <span class="crumbs__actions">
@@ -28,45 +40,88 @@
       </button>
     </span>
   }
-</nav>
+</div>
 
 @if (openError(); as failure) {
   <app-error-banner [message]="describe(failure)" [detail]="failure.detail" (dismissed)="openError.set(null)" />
 }
 
-@if (error(); as failure) {
-  <app-error-banner [message]="describe(failure)" [detail]="failure.detail" [closable]="false" />
-} @else if (rev() === '') {
+@if (rev() === '') {
   <p class="message">This branch has no commits yet. Once it has, the files of the current commit show here.</p>
-} @else if (loading() && listing() === null && file() === null) {
-  <p class="message" role="status">Loading…</p>
-} @else if (listing(); as shown) {
-  @if (shown.entries.length === 0) {
-    <p class="message">This folder is empty.</p>
-  } @else {
-    <ul class="entries" aria-label="Files">
-      @for (item of shown.entries; track item.path) {
-        <li>
-          <button type="button" class="entry" [disabled]="item.kind === 'submodule'" (click)="open(item)">
-            <app-icon [name]="item.kind === 'directory' || item.kind === 'submodule' ? 'folder' : 'file'" [size]="14" />
-            <span class="entry__name">{{ item.name }}</span>
-            @if (item.kind === 'file' || item.kind === 'symlink') {
-              <span class="entry__size">{{ formatSize(item.size) }}</span>
-            } @else if (item.kind === 'submodule') {
-              <span class="entry__size">submodule</span>
+} @else {
+  <div class="explorer" [style.grid-template-columns]="treeWidth() + 'px 5px 1fr'">
+    <aside class="explorer__tree" aria-label="Folders">
+      <app-browse-tree [root]="repositoryRoot()" [rev]="rev()" [current]="shownDir()" [label]="shortRev()" (navigate)="goTo($event)" />
+    </aside>
+
+    <div class="splitter" appSplitter [(size)]="treeWidth" [min]="140" [max]="520" aria-label="Width of the folder tree"></div>
+
+    <section class="explorer__content">
+      @if (error(); as failure) {
+        <app-error-banner [message]="describe(failure)" [detail]="failure.detail" [closable]="false" />
+      } @else if (loading() && listing() === null && file() === null) {
+        <p class="message" role="status">Loading…</p>
+      } @else if (listing(); as shown) {
+        @if (shown.entries.length === 0) {
+          <p class="message">This folder is empty.</p>
+        } @else {
+          <div class="list" tabindex="0" role="grid" aria-label="Files" [attr.aria-rowcount]="entries().length + 1" >
+            <div class="list__row list__row--head" role="row">
+              <span class="list__cell list__cell--name" role="columnheader" [attr.aria-sort]="ariaSort('name')">
+                <button type="button" class="list__sort" (click)="sortBy('name')">Name {{ sortMark('name') }}</button>
+              </span>
+              <span class="list__cell list__cell--type" role="columnheader" [attr.aria-sort]="ariaSort('type')">
+                <button type="button" class="list__sort" (click)="sortBy('type')">Type {{ sortMark('type') }}</button>
+              </span>
+              <span class="list__cell list__cell--size" role="columnheader" [attr.aria-sort]="ariaSort('size')">
+                <button type="button" class="list__sort" (click)="sortBy('size')">Size {{ sortMark('size') }}</button>
+              </span>
+            </div>
+
+            @for (item of entries(); track item.path) {
+              <div
+                class="entry list__row"
+                role="row"
+                [class.entry--selected]="item.path === selected()"
+                [attr.aria-selected]="item.path === selected()"
+                [attr.data-path]="item.path"
+                [attr.title]="item.kind === 'submodule' ? 'A submodule: its files are in another repository' : null"
+                tabindex="-1"
+                (click)="select(item)"
+                (keydown.space)="select(item); $event.preventDefault()"
+                (dblclick)="open(item)"
+              >
+                <span class="list__cell list__cell--name" role="gridcell">
+                  <app-icon [name]="item.kind === 'directory' || item.kind === 'submodule' ? 'folder' : 'file'" [size]="14" />
+                  <span class="entry__name">{{ item.name }}</span>
+                </span>
+                <span class="list__cell list__cell--type" role="gridcell">{{ entryType(item) }}</span>
+                <span class="list__cell list__cell--size entry__size" role="gridcell">
+                  @if (item.kind === 'file' || item.kind === 'symlink') {
+                    {{ formatSize(item.size) }}
+                  }
+                </span>
+              </div>
             }
-          </button>
-        </li>
+          </div>
+        }
+      } @else if (file(); as shown) {
+        @if (shown.binary) {
+          <p class="message">This is a binary file ({{ formatSize(shown.size) }}); it is not shown.</p>
+        } @else if (shown.tooLarge) {
+          <p class="message">This file is too large to show here.</p>
+        } @else {
+          <pre class="code selectable" tabindex="0" aria-label="Contents of {{ shown.path }}"><code>@for (line of lines(); track $index) {<span class="code__line"><span class="code__number" aria-hidden="true">{{ $index + 1 }}</span>@for (token of line; track $index) {<span [class]="'tok-' + token.kind">{{ token.text }}</span>}<span>{{ '\n' }}</span></span>}</code></pre>
+        }
       }
-    </ul>
-  }
-} @else if (file(); as shown) {
-  @if (shown.binary) {
-    <p class="message">This is a binary file ({{ formatSize(shown.size) }}); it is not shown.</p>
-  } @else if (shown.tooLarge) {
-    <p class="message">This file is too large to show here.</p>
-  } @else {
-    <pre class="code selectable" aria-label="Contents of {{ shown.path }}"><code>@for (line of lines(); track $index) {<span class="code__line"><span class="code__number" aria-hidden="true">{{ $index + 1 }}</span>@for (token of line; track $index) {<span [class]="'tok-' + token.kind">{{ token.text }}</span>}<span>{{ '
-' }}</span></span>}</code></pre>
-  }
+    </section>
+  </div>
+
+  <footer class="status" role="status">
+    @if (file(); as shown) {
+      {{ shown.path }}{{ shown.binary || shown.tooLarge ? '' : '   |   ' + plural(lines().length, 'line') }}   |   {{ formatSize(shown.size) }}
+    } @else {
+      {{ status() }}
+    }
+  </footer>
 }
