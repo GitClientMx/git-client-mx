@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"git-client-mx/internal/git"
 	"git-client-mx/internal/secretscan"
 )
 
@@ -185,8 +186,9 @@ func (s *SecretService) FindInHistory(ctx context.Context, root, key string) (Se
 		return SecretHistory{}, &Error{Code: CodeNotFound, Detail: key}
 	}
 
-	// Het commandolog toont de argumenten van git; de waarde staat daar dus ook, lokaal in het geheugen van de app.
-	out, err := s.workspace.git.Read(ctx, root, "log", "-S"+value, "--branches", "--remotes", "--tags",
+	// De waarde gaat als argument naar git, maar komt niet in het commandolog en niet in een foutmelding: argument 1
+	// (na "log") is het -S-argument.
+	out, err := s.workspace.git.Read(git.WithHiddenArgs(ctx, 1), root, "log", "-S"+value, "--branches", "--remotes", "--tags",
 		"--max-count="+strconv.Itoa(maxSecretHistory+1), "--format=%H%x00%ct%x00%s%x1e")
 	if err != nil {
 		return SecretHistory{}, toError(err)

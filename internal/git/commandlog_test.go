@@ -136,3 +136,34 @@ func TestRunnerLogHidesSecrets(t *testing.T) {
 		t.Errorf("command = %s", entries[0].Command)
 	}
 }
+
+func TestHiddenArgsStayOutOfTheLogAndTheError(t *testing.T) {
+	t.Parallel()
+
+	runner := NewRunner()
+	dir := t.TempDir()
+	if _, err := runner.Run(context.Background(), dir, "init", "--quiet"); err != nil {
+		t.Skip("git is not available:", err)
+	}
+
+	secret := "ghp_nietEchtMaarWelEenGeheim0123456789"
+	ctx := WithHiddenArgs(context.Background(), 1)
+	// Een log in een lege repository mislukt (geen commits): zowel het log als de fout mogen de waarde niet tonen.
+	_, err := runner.Read(ctx, dir, "log", "-S"+secret)
+
+	var logged bool
+	for _, entry := range runner.Commands().Entries() {
+		if strings.Contains(entry.Command, secret) || strings.Contains(entry.Output, secret) {
+			t.Errorf("the log shows the hidden value: %q", entry.Command)
+		}
+		if strings.Contains(entry.Command, hiddenArg) {
+			logged = true
+		}
+	}
+	if !logged {
+		t.Error("the call must still be in the log, with the argument hidden")
+	}
+	if err != nil && strings.Contains(err.Error(), secret) {
+		t.Errorf("the error shows the hidden value: %v", err)
+	}
+}

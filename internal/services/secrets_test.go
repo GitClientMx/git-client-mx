@@ -139,6 +139,13 @@ func TestSecretFindInHistory(t *testing.T) {
 		t.Errorf("historie = %+v", history)
 	}
 
+	// De zoekwaarde is een geheim: ze hoort niet in het commandolog te staan.
+	for _, entry := range e.workspace.git.Commands().Entries() {
+		if strings.Contains(entry.Command, secretToken) {
+			t.Errorf("het commandolog bevat de waarde: %q", entry.Command)
+		}
+	}
+
 	_, err = service.FindInHistory(ctx, e.root, "bestaat-niet")
 	assertCode(t, err, CodeNotFound)
 }

@@ -12,10 +12,40 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 )
+
+// hiddenArg staat in het commandolog en in een foutmelding op de plek van een argument dat er niet in hoort.
+const hiddenArg = "<hidden>"
+
+type hiddenArgsKey struct{}
+
+// WithHiddenArgs zegt dat de argumenten op deze plaatsen (nul-gebaseerd, in de args die aan Run of Read gaan) wel naar
+// git gaan, maar niet in het commandolog en niet in een foutmelding komen. Voor een waarde die een geheim kan zijn,
+// zoals de zoekwaarde van `git log -S`. Git zelf krijgt het argument gewoon.
+func WithHiddenArgs(ctx context.Context, indexes ...int) context.Context {
+	return context.WithValue(ctx, hiddenArgsKey{}, indexes)
+}
+
+// shownArgs geeft args met de verborgen plaatsen vervangen door hiddenArg; zonder verborgen plaatsen is het args zelf.
+func shownArgs(ctx context.Context, args []string) []string {
+	indexes, _ := ctx.Value(hiddenArgsKey{}).([]int)
+	if len(indexes) == 0 {
+		return args
+	}
+
+	shown := slices.Clone(args)
+	for _, index := range indexes {
+		if index >= 0 && index < len(shown) {
+			shown[index] = hiddenArg
+		}
+	}
+
+	return shown
+}
 
 // ErrGitNotFound betekent dat er geen git-binary op het PATH staat.
 var ErrGitNotFound = errors.New("git: executable not found in PATH")
@@ -152,10 +182,13 @@ func (r *Runner) runEnv(ctx context.Context, dir string, readOnly bool, input []
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 
+	// shown is wat het commandolog en een foutmelding van de argumenten laten zien (zie WithHiddenArgs).
+	shown := shownArgs(ctx, args)
+
 	started := time.Now()
 	err = cmd.Run()
 	if ctxErr := ctx.Err(); ctxErr != nil {
-		r.note(dir, readOnly, args, started, -1, ctxErr.Error())
+		r.note(dir, readOnly, shown, started, -1, ctxErr.Error())
 
 		return nil, ctxErr
 	}
@@ -163,16 +196,16 @@ func (r *Runner) runEnv(ctx context.Context, dir string, readOnly bool, input []
 	var exitErr *exec.ExitError
 	if errors.As(err, &exitErr) {
 		text := message(stderr.Bytes(), stdout.Bytes())
-		r.note(dir, readOnly, args, started, exitErr.ExitCode(), text)
+		r.note(dir, readOnly, shown, started, exitErr.ExitCode(), text)
 
-		return stdout.Bytes(), &Error{Args: args, ExitCode: exitErr.ExitCode(), Stderr: text}
+		return stdout.Bytes(), &Error{Args: shown, ExitCode: exitErr.ExitCode(), Stderr: text}
 	}
 	if err != nil {
-		r.note(dir, readOnly, args, started, -1, err.Error())
+		r.note(dir, readOnly, shown, started, -1, err.Error())
 
-		return nil, fmt.Errorf("git %s: %w", strings.Join(args, " "), err)
+		return nil, fmt.Errorf("git %s: %w", strings.Join(shown, " "), err)
 	}
-	r.note(dir, readOnly, args, started, 0, "")
+	r.note(dir, readOnly, shown, started, 0, "")
 
 	return stdout.Bytes(), nil
 }
