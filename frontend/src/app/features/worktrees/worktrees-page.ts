@@ -6,6 +6,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 
 import { BoundaryStore } from '../../core/state/boundary-store';
 import { ForgeStore } from '../../core/state/forge-store';
+import { LessonStore } from '../../core/state/lesson-store';
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { OperationStore } from '../../core/state/operation-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
@@ -17,6 +18,7 @@ import { AttemptGroup } from './attempt-group';
 import { firstLine } from './attempt-text';
 import { boundaryLine, boundaryText } from './boundaries';
 import { editBoundaries } from './boundaries-dialog';
+import { Lessons } from './lessons';
 import { MergeQueue } from './merge-queue';
 import { TaskQueue } from './task-queue';
 import { queueState } from './merge-queue-text';
@@ -54,7 +56,7 @@ interface ListRow {
  */
 @Component({
   selector: 'app-worktrees-page',
-  imports: [AttemptGroup, ErrorBanner, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, Icon, MergeQueue, NgTemplateOutlet, Splitter, TaskQueue, WorktreeDetails, WorktreeStateLabel],
+  imports: [AttemptGroup, ErrorBanner, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, Icon, Lessons, MergeQueue, NgTemplateOutlet, Splitter, TaskQueue, WorktreeDetails, WorktreeStateLabel],
   templateUrl: './worktrees-page.html',
   styleUrl: './worktrees-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -63,6 +65,7 @@ export class WorktreesPage {
 
   protected readonly store = inject(WorktreeStore);
   protected readonly queue = inject(MergeQueueStore);
+  protected readonly lessons = inject(LessonStore);
   protected readonly forge = inject(ForgeStore);
   protected readonly actions = inject(WorktreeActions);
   protected readonly operations = inject(OperationStore);

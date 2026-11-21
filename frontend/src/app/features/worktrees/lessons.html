@@ -1,0 +1,81 @@
+<section class="lessons" aria-label="Lessons from rejected work">
+  <h3 class="lessons__title">
+    Lessons
+    <span class="lessons__hint">{{ plural(lessons.events().length, 'note') }} about what agents got wrong, kept on this computer</span>
+    <button
+      type="button"
+      class="button button--small"
+      title="Ask Claude for rules for CLAUDE.md from what happened at least three times. The notes go to Anthropic without secrets; you get a diff and nothing is written."
+      [disabled]="lessons.busy() || !lessons.canSuggest()"
+      (click)="suggest()"
+    >
+      <app-icon name="sparkles" [size]="14" />
+      Suggest rules…
+    </button>
+  </h3>
+
+  @if (lessons.error(); as error) {
+    <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="lessons.dismissError()" />
+  }
+
+  @if (lessons.candidates().length > 0) {
+    <h4 class="lessons__subtitle">Candidate rules</h4>
+    <ul class="lessons__list">
+      @for (candidate of lessons.candidates(); track candidate.key) {
+        <li>
+          <button type="button" class="lessons__candidate" [attr.aria-pressed]="focus()?.key === candidate.key" (click)="toggleFocus(candidate)">
+            <span [class.mono]="candidate.kind === 'file'">{{ label(candidate) }}</span>
+            <span class="lessons__count">{{ plural(candidate.count, 'time') }}</span>
+            @if (candidate.enough) {
+              <span class="lessons__enough">enough for a rule</span>
+            }
+          </button>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="lessons__empty">Nothing repeats yet. A sign or a file that comes back in two notes shows up here.</p>
+  }
+
+  @if (lessons.suggestion(); as suggestion) {
+    <div class="lessons__suggestion">
+      <h4 class="lessons__subtitle">Suggested rules for {{ suggestion.file }}</h4>
+      @if (suggestion.rules.length === 0) {
+        <p class="lessons__empty">Claude found no rule with three notes behind it.</p>
+      } @else {
+        <ul class="lessons__list">
+          @for (rule of suggestion.rules; track rule.rule) {
+            <li>{{ rule.rule }} <span class="lessons__count">from {{ plural(rule.sources.length, 'note') }}</span></li>
+          }
+        </ul>
+        <pre class="lessons__diff selectable">{{ suggestion.diff }}</pre>
+        <p class="lessons__hint">The app does not change {{ suggestion.file }}. Copy the diff, apply it yourself, and review it in Changes before you commit.</p>
+      }
+      <div class="lessons__actions">
+        @if (suggestion.diff !== '') {
+          <button type="button" class="button button--small" (click)="copyDiff(suggestion.diff)">{{ copied() ? 'Copied' : 'Copy diff' }}</button>
+        }
+        <button type="button" class="button button--small" (click)="lessons.dismissSuggestion()">Close</button>
+      </div>
+    </div>
+  }
+
+  @let current = focus();
+  <h4 class="lessons__subtitle">{{ current ? 'Notes for ' + label(current) : 'Latest notes' }}</h4>
+  <ul class="lessons__list">
+    @for (event of events(); track event.id) {
+      <li class="lessons__event">
+        <span class="lessons__kind">{{ kindText(event) }}</span>
+        <span class="mono">{{ event.branch }}</span>
+        <span class="lessons__count">{{ event.at | date: 'mediumDate' }}</span>
+        @if (event.note) {
+          <span class="lessons__note selectable">{{ event.note }}</span>
+        }
+        <button type="button" class="lessons__remove" title="Forget this note" [disabled]="lessons.busy()" (click)="lessons.remove(event)">Forget</button>
+      </li>
+    }
+  </ul>
+  @if (hiddenEvents() > 0) {
+    <button type="button" class="lessons__more" (click)="allEvents.set(true)">Show all {{ hiddenEvents() + events().length }}</button>
+  }
+</section>

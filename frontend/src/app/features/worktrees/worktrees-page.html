@@ -74,6 +74,10 @@
   <app-merge-queue />
 }
 
+@if (lessons.events().length > 0) {
+  <app-lessons />
+}
+
 <app-task-queue />
 
 @if (operations.error(); as error) {

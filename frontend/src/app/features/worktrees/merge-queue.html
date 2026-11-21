@@ -121,6 +121,26 @@
               Retry
             </button>
           }
+          @if (item.feedback !== '' || item.state === states.QueueConflict || item.state === states.QueueFailed) {
+            <button
+              type="button"
+              class="button button--small"
+              title="Write down what the agent did wrong, for the rules the app can suggest later"
+              [disabled]="queue.busy()"
+              (click)="actions.noteRound(item)"
+            >
+              Note…
+            </button>
+          }
+          <button
+            type="button"
+            class="button button--small"
+            title="Take the branch out of the queue and note why, so repeated mistakes can become rules"
+            [disabled]="queue.busy()"
+            (click)="actions.reject(item)"
+          >
+            Reject…
+          </button>
           <button type="button" class="button button--small" [disabled]="queue.busy()" (click)="queue.remove(item)">Remove</button>
         </div>
       </li>

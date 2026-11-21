@@ -92,7 +92,13 @@ export function smellLabel(smell: QueueSmell): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
-/** Waar een smell staat: "src/a.spec.ts:12", of alleen het bestand als het om het hele bestand gaat. */
+/** De soort smell uit een gebeurtenis van de leerlus (de tekst uit Go), zoals "skipped test". */
+export function smellKindName(kind: string): string {
+
+  return (SMELL_KINDS[kind as SmellKind] ?? SMELL_KINDS[SmellKind.$zero]).one;
+}
+
+/** Waar een smell staat:"src/a.spec.ts:12", of alleen het bestand als het om het hele bestand gaat. */
 export function smellLocation(smell: QueueSmell): string {
 
   return smell.line > 0 ? `${smell.file}:${smell.line}` : smell.file;

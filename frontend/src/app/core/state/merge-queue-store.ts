@@ -4,6 +4,7 @@ import { AppError, toAppError } from '../wails/app-error';
 import { Backend, FeedbackDelivery, MergeQueueList, QueueItem, TestSuggestion, WorktreeInfo } from '../wails/backend';
 import { ActionState } from './action-state';
 import { Latest } from './latest';
+import { LessonStore } from './lesson-store';
 import { RepositoryStore } from './repository-store';
 import { WORKTREE_POLL_MS } from './worktree-store';
 
@@ -20,6 +21,7 @@ export class MergeQueueStore {
 
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
+  private readonly lessons = inject(LessonStore);
 
   private readonly listState = signal<MergeQueueList | null>(null);
   private readonly errorState = signal<AppError | null>(null);
@@ -149,6 +151,24 @@ export class MergeQueueStore {
   remove(item: QueueItem): Promise<boolean> {
 
     return this.act((root) => this.backend.dequeueMerge(root, item.path));
+  }
+
+  /** Wijst de branch af: hij gaat uit de rij, en `reason` (mag leeg zijn) wordt een gebeurtenis van de leerlus. */
+  reject(item: QueueItem, reason: string): Promise<boolean> {
+
+    return this.act((root) => this.backend.rejectMerge(root, item.path, reason.trim()));
+  }
+
+  /** Noteert bij een herstelronde wat de agent verkeerd deed; de branch blijft in de rij. */
+  async noteRound(item: QueueItem, note: string): Promise<boolean> {
+
+    const done = await this.act((root) => this.backend.noteQueueRound(root, item.path, note.trim()));
+
+    if (done) {
+      await this.lessons.load();
+    }
+
+    return done;
   }
 
   retry(item: QueueItem): Promise<boolean> {

@@ -142,6 +142,43 @@ export class WorktreeActions {
   }
 
   /**
+   * Reject op een kaart in de merge-wachtrij: de branch gaat uit de rij, en wat de gebruiker ervan
+   * vond wordt een gebeurtenis van de leerlus. De reden mag leeg blijven. De branch en de worktree
+   * blijven bestaan.
+   */
+  async reject(item: QueueItem): Promise<void> {
+
+    const answer = await prompt(this.dialog, {
+      title: `Reject ${item.name}`,
+      label: 'What was wrong with it? (optional)',
+      hint: 'The branch leaves the queue and stays as it is. Your words are kept on this computer, and when the same thing keeps coming back, Suggest rules can turn it into a rule for CLAUDE.md.',
+      confirm: 'Reject',
+      command: true,
+      optional: true,
+    });
+
+    if (answer !== null && (await this.queue.reject(item, answer.value))) {
+      this.store.announce(`Rejected ${item.name}. It is out of the merge queue.`);
+    }
+  }
+
+  /** Noteert bij een herstelronde van een kaart wat de agent verkeerd deed; de branch blijft in de rij. */
+  async noteRound(item: QueueItem): Promise<void> {
+
+    const answer = await prompt(this.dialog, {
+      title: `Note a correction for ${item.name}`,
+      label: 'What did the agent do wrong?',
+      hint: 'Kept on this computer next to your rejections, to find what keeps coming back.',
+      confirm: 'Note',
+      command: true,
+    });
+
+    if (answer !== null && (await this.queue.noteRound(item, answer.value))) {
+      this.store.announce(`Noted the correction for ${item.name}.`);
+    }
+  }
+
+  /**
    * Send to agent op een kaart in de merge-wachtrij: de opdracht om te herstellen wat de wachtrij
    * vond. Draait de agent in een terminal van de app, dan zet Go hem daar in, en toont het paneel
    * die terminal. Anders, of als Claude Code hem niet aannam, gaat hij naar het klembord.
