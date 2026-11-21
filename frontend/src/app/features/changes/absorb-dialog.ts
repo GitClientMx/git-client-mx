@@ -100,7 +100,12 @@ interface AbsorbGroup {
     }
 
     .absorb__subject {
+      margin-right: var(--space-1);
       font-weight: 600;
+    }
+
+    .absorb__group > code {
+      margin-right: var(--space-1);
     }
 
     .absorb__hunks {
