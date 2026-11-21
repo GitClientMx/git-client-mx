@@ -271,6 +271,8 @@ func main() {
 	// Het merge-dossier per agent-branch; de wachtrij maakt er ook het bericht van zijn proef-merges
 	// mee, van Claude als er een API-sleutel is.
 	dossiers := services.NewDossierService(workspace, worktrees, statuses, queue, helper)
+	// Op verzoek legt Claude de opdracht naast de diff (scope drift, 67).
+	dossiers.SetScopeChecker(helper)
 	// Bisect met knoppen; automatisch met het testcommando van de wachtrij.
 	bisect := services.NewBisectService(workspace, queue, notifier)
 	// Agents lezen via get_queue_feedback wat de wachtrij over hun branch vond.

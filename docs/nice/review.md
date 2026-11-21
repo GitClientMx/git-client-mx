@@ -75,6 +75,16 @@ herformattering en lockfiles. Daarna Claude voor de rest.
 geformuleerde opdracht een brede diff mag hebben; het label is "buiten de genoemde bestanden", niet
 "fout".
 
+**Status (21 nov. 2026).** Gebouwd, beide stappen. Het dossier (`MergeDossier.Scope`, in
+`internal/services/dossier_scope.go`) zet het label op bestanden uit de diff die de opdracht niet
+noemt en die een lockfile zijn, alleen herformatteerd (`git diff -w`) of in een andere map liggen dan wat de
+opdracht noemt. De opdracht is de tekst van de vragen uit de intent-notes; de mappen komen uit de
+bestanden en paden die daarin staan. Noemt de opdracht geen bestand of map, dan is er geen label per
+map: lockfiles en herformattering blijven wel. Zonder opdracht geen knop en geen aanroep. Op de knop
+"Compare with Claude" gaat de opdracht met de diff (door `internal/redact`) naar Claude, die twee
+lijsten teruggeeft; alleen bestanden die echt in de diff staan komen erin. Bewust niet: het resultaat
+bewaren, en "noteer als afwijzing" (62) vanuit het dossier.
+
 ## 68. Een tegenspeler-reviewer
 
 **Probleem.** Dezelfde Claude die iets schreef, vindt zijn eigen fout zelden. Een review van de

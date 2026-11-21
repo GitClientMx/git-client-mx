@@ -16,12 +16,23 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * CheckScope laat Claude de opdracht van de worktree op worktree naast zijn diff leggen: wat hoorde
+ * erbij en wat niet. De opdracht en de diff gaan daarvoor naar Anthropic. Zonder opdracht in het
+ * dossier gebeurt er niets: dan valt er niets te vergelijken, en verzint de app er geen.
+ */
+export function CheckScope(root: string, worktree: string): $CancellablePromise<$models.ScopeCheck> {
+    return $Call.ByID(2195321012, root, worktree).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * Dossier geeft het dossier van de worktree op path, voor een merge in de branch van root. Staat
  * hij in de merge-wachtrij met een proef-merge, dan loopt het dossier over wat getest is.
  */
 export function Dossier(root: string, path: string): $CancellablePromise<$models.MergeDossier> {
     return $Call.ByID(1348908741, root, path).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
 }
 
@@ -34,4 +45,5 @@ export function SuggestMessage(root: string, path: string): $CancellablePromise<
 }
 
 // Private type creation functions
-const $$createType0 = $models.MergeDossier.createFrom;
+const $$createType0 = $models.ScopeCheck.createFrom;
+const $$createType1 = $models.MergeDossier.createFrom;

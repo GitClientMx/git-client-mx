@@ -72,6 +72,8 @@ type MergeDossier struct {
 	Message string `json:"message"`
 	// CustomMessage zegt dat de gebruiker het bericht van de proef-merge zelf koos (SetMessage).
 	CustomMessage bool `json:"customMessage"`
+	// Scope zegt welke bestanden buiten de genoemde bestanden van de opdracht vallen (dossier_scope.go).
+	Scope DossierScope `json:"scope"`
 }
 
 // DossierCommit is één commit van de branch.
@@ -107,6 +109,7 @@ type DossierService struct {
 	statuses  *AgentStatuses
 	queue     *MergeQueue
 	writer    MergeMessageWriter
+	scopes    ScopeChecker
 }
 
 // NewDossierService maakt een DossierService. queue mag nil zijn; anders maakt de wachtrij voortaan
@@ -158,6 +161,7 @@ func (s *DossierService) Dossier(ctx context.Context, root, path string) (MergeD
 	if err := s.collect(ctx, root, &dossier); err != nil {
 		return MergeDossier{}, err
 	}
+	s.collectScope(ctx, root, &dossier)
 
 	if dossier.Queue != nil && dossier.Queue.Merge != "" {
 		dossier.Message, dossier.CustomMessage = dossier.Queue.Message, custom
