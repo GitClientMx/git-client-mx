@@ -317,12 +317,12 @@ func testStem(test string) string {
 	ext := path.Ext(base)
 	stem := strings.TrimSuffix(base, ext)
 
-	switch {
-	case ext == ".go":
+	switch ext {
+	case ".go":
 		return strings.TrimSuffix(stem, "_test")
-	case ext == ".php":
+	case ".php":
 		return strings.TrimSuffix(stem, "Test")
-	case ext == ".py":
+	case ".py":
 		return strings.TrimSuffix(strings.TrimPrefix(stem, "test_"), "_test")
 	}
 
