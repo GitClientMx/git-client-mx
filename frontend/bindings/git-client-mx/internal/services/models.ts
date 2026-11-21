@@ -4711,6 +4711,87 @@ export class LineSpan {
 }
 
 /**
+ * LocalThread is een gesprek van de gebruiker over een of meer regels in de diff van een branch.
+ */
+export class LocalThread {
+    "id": string;
+
+    /**
+     * Path en Line (tot en met EndLine, 0 als het één regel is) zeggen waar het gesprek staat. Side is "new" of "old": de
+     * nieuwe of de oude versie van het bestand.
+     */
+    "path": string;
+    "line": number;
+    "endLine": number;
+    "side": string;
+
+    /**
+     * Code is de tekst van de regels toen het gesprek werd geschreven; Commit de tip van de branch toen.
+     */
+    "code": string;
+    "commit": string;
+    "body": string;
+
+    /**
+     * Created is wanneer het gesprek geschreven is; Sent wanneer het voor het laatst naar de agent ging (nul als nooit).
+     */
+    "created": Date;
+    "sent": Date;
+
+    /** Creates a new LocalThread instance. */
+    constructor($$source: Partial<LocalThread> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("line" in $$source)) {
+            this["line"] = 0;
+        }
+        if (!("endLine" in $$source)) {
+            this["endLine"] = 0;
+        }
+        if (!("side" in $$source)) {
+            this["side"] = "";
+        }
+        if (!("code" in $$source)) {
+            this["code"] = "";
+        }
+        if (!("commit" in $$source)) {
+            this["commit"] = "";
+        }
+        if (!("body" in $$source)) {
+            this["body"] = "";
+        }
+        if (!("created" in $$source)) {
+            this["created"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("sent" in $$source)) {
+            this["sent"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new LocalThread instance from a string or object.
+     */
+    static createFrom($$source: any = {}): LocalThread {
+        const $$createField8_0 = $Create.DateFromTime;
+        const $$createField9_0 = $Create.DateFromTime;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("created" in $$parsedSource) {
+            $$parsedSource["created"] = $$createField8_0($$parsedSource["created"]);
+        }
+        if ("sent" in $$parsedSource) {
+            $$parsedSource["sent"] = $$createField9_0($$parsedSource["sent"]);
+        }
+        return new LocalThread($$parsedSource as Partial<LocalThread>);
+    }
+}
+
+/**
  * LogEntry is één commit in de historie.
  */
 export class LogEntry {
@@ -7478,7 +7559,17 @@ export class ReviewThread {
      */
     "path": string;
     "line": number;
+
+    /**
+     * EndLine is de laatste regel van een gesprek over meer regels (lokale review, local_review.go); anders 0.
+     */
+    "endLine": number;
     "side": string;
+
+    /**
+     * Code is de tekst van de regels waar het gesprek over gaat; alleen bij lokale review, waar de regel kan verschuiven.
+     */
+    "code": string;
 
     /**
      * Resolved: de forge zegt dat het gesprek is afgehandeld. Bij GitHub is dat altijd onwaar: zijn REST-API zegt het niet.
@@ -7502,8 +7593,14 @@ export class ReviewThread {
         if (!("line" in $$source)) {
             this["line"] = 0;
         }
+        if (!("endLine" in $$source)) {
+            this["endLine"] = 0;
+        }
         if (!("side" in $$source)) {
             this["side"] = "";
+        }
+        if (!("code" in $$source)) {
+            this["code"] = "";
         }
         if (!("resolved" in $$source)) {
             this["resolved"] = false;
@@ -7522,10 +7619,10 @@ export class ReviewThread {
      * Creates a new ReviewThread instance from a string or object.
      */
     static createFrom($$source: any = {}): ReviewThread {
-        const $$createField6_0 = $$createType113;
+        const $$createField8_0 = $$createType113;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("comments" in $$parsedSource) {
-            $$parsedSource["comments"] = $$createField6_0($$parsedSource["comments"]);
+            $$parsedSource["comments"] = $$createField8_0($$parsedSource["comments"]);
         }
         return new ReviewThread($$parsedSource as Partial<ReviewThread>);
     }
@@ -7589,6 +7686,110 @@ export class ReviewThreads {
         return new ReviewThreads($$parsedSource as Partial<ReviewThreads>);
     }
 }
+
+/**
+ * RoundDiffResult is de vergelijking van de branch met zijn vorige ronde.
+ */
+export class RoundDiffResult {
+    /**
+     * Found: er is een vorige ronde, die van de huidige stand verschilt. Zonder zijn de velden hieronder leeg.
+     */
+    "found": boolean;
+    "source": RoundSource;
+
+    /**
+     * Old en New zijn de tips van de vorige en de huidige ronde.
+     */
+    "old": string;
+    "new": string;
+
+    /**
+     * Output is wat `git range-diff` schreef, zonder kleur; Cut zegt dat het te lang was en is ingekort.
+     */
+    "output": string;
+    "cut": boolean;
+
+    /**
+     * Same, Changed, Removed en Added tellen de commits per soort kopregel: "=", "!", "<" en ">".
+     */
+    "same": number;
+    "changed": number;
+    "removed": number;
+    "added": number;
+
+    /**
+     * Matched: git koppelde minstens één commit van de vorige ronde aan een van nu. Onwaar na een squash of een grote
+     * herschrijving; vergelijk dan de twee koppen met Compare.
+     */
+    "matched": boolean;
+
+    /** Creates a new RoundDiffResult instance. */
+    constructor($$source: Partial<RoundDiffResult> = {}) {
+        if (!("found" in $$source)) {
+            this["found"] = false;
+        }
+        if (!("source" in $$source)) {
+            this["source"] = RoundSource.$zero;
+        }
+        if (!("old" in $$source)) {
+            this["old"] = "";
+        }
+        if (!("new" in $$source)) {
+            this["new"] = "";
+        }
+        if (!("output" in $$source)) {
+            this["output"] = "";
+        }
+        if (!("cut" in $$source)) {
+            this["cut"] = false;
+        }
+        if (!("same" in $$source)) {
+            this["same"] = 0;
+        }
+        if (!("changed" in $$source)) {
+            this["changed"] = 0;
+        }
+        if (!("removed" in $$source)) {
+            this["removed"] = 0;
+        }
+        if (!("added" in $$source)) {
+            this["added"] = 0;
+        }
+        if (!("matched" in $$source)) {
+            this["matched"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new RoundDiffResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): RoundDiffResult {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new RoundDiffResult($$parsedSource as Partial<RoundDiffResult>);
+    }
+}
+
+/**
+ * RoundSource zegt waar de vorige ronde vandaan komt.
+ */
+export enum RoundSource {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * RoundFromReview: de tip van de branch toen de gebruiker gesprekken naar de agent stuurde.
+     */
+    RoundFromReview = "review",
+
+    /**
+     * RoundFromReflog: de stand van de branch vóór zijn laatste beweging, volgens zijn reflog.
+     */
+    RoundFromReflog = "reflog",
+};
 
 /**
  * SSHKeys zijn de SSH-sleutels van de gebruiker.

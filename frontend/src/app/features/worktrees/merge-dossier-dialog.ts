@@ -8,6 +8,8 @@ import { describeError } from '../../core/wails/error-messages';
 import { inputValue, plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { LocalReview } from '../review/local-review';
+import { RoundDiff } from '../review/round-diff';
 import { findingsText, smellLabel, smellLocation, smellsText, testText } from './merge-queue-text';
 import { StateDot } from './state-dot';
 import { agentState, timeAgo } from './worktree-text';
@@ -68,7 +70,7 @@ export function dossierSummary(dossier: MergeDossier): string {
  */
 @Component({
   selector: 'app-merge-dossier-dialog',
-  imports: [Icon, StateDot],
+  imports: [Icon, LocalReview, RoundDiff, StateDot],
   templateUrl: './merge-dossier-dialog.html',
   styleUrl: './merge-dossier-dialog.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -268,6 +268,9 @@
             <app-icon name="blame" [size]="14" />
             Blame
           </button>
+          @if (reviews.notice(); as note) {
+            <span class="files__note" role="status">{{ note }}</span>
+          }
         </span>
       }
     </app-diff-panel>
