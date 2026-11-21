@@ -142,6 +142,11 @@ func (a *AgentAttention) Queue(item QueueItem) {
 	}
 }
 
+// Routine hoort aan te staan als een routine zichzelf pauzeerde (roadmap 80); het valt onder de soort queue.
+func (a *AgentAttention) Routine(title, reason string) {
+	a.notify(AttentionQueue, "queue:routine:"+title, "The routine "+title+" paused itself", reason)
+}
+
 // notify toont de melding, tenzij de soort uit staat, het venster vooraan staat, of dezelfde melding
 // net al kwam. key is waar de melding over gaat; voor een worktree is dat zijn pad.
 func (a *AgentAttention) notify(kind AttentionKind, key, title, body string) {

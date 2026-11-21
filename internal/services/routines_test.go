@@ -1,0 +1,332 @@
+package services
+
+import (
+	"context"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"git-client-mx/internal/settings"
+)
+
+// routineEnv is een RoutineService op een echte tijdelijke repository, met een klok die per aanroep
+// een minuut doorloopt, zodat elke run een eigen naam krijgt. Er start geen Claude Code: Run maakt
+// alleen de worktree.
+type routineEnv struct {
+	*worktreeEnv
+	service *RoutineService
+	store   *settings.Store
+	paused  []string
+	clock   time.Time
+}
+
+func newRoutineEnv(t *testing.T) *routineEnv {
+	t.Helper()
+
+	w := newWorktreeEnv(t)
+	store := settings.NewStore(filepath.Join(t.TempDir(), "settings.json"))
+	r := &routineEnv{worktreeEnv: w, store: store, clock: time.Date(2026, 11, 21, 3, 0, 0, 0, time.UTC)}
+	r.service = NewRoutineService(w.workspace, store, store, store, w.service)
+	r.service.now = func() time.Time {
+		r.clock = r.clock.Add(time.Minute)
+
+		return r.clock
+	}
+	r.service.OnPaused(func(title, _ string) { r.paused = append(r.paused, title) })
+
+	return r
+}
+
+func (r *routineEnv) list() RoutineList {
+	r.t.Helper()
+
+	list, err := r.service.List(context.Background(), r.root)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+
+	return list
+}
+
+func (r *routineEnv) run(id string) StartedTask {
+	r.t.Helper()
+
+	started, err := r.service.Run(context.Background(), r.root, id)
+	if err != nil {
+		r.t.Fatalf("Run(%s): %v", id, err)
+	}
+
+	return started
+}
+
+// reject doet alsof de gebruiker de branch afwees in de wachtrij: dat is een gebeurtenis van 62.
+func (r *routineEnv) reject(branch string) {
+	r.t.Helper()
+
+	events, err := r.store.LessonEvents(r.root)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	events = append(events, settings.LessonEvent{ID: branch, Kind: LessonRejected, Branch: branch})
+	if err := r.store.SetLessonEvents(r.root, events); err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+// propose doet alsof de agent een voorstel committe op de branch van de worktree op path.
+func (r *routineEnv) propose(path string) {
+	r.t.Helper()
+
+	r.commitIn(path, "fix.txt", "fix\n")
+}
+
+func (r *routineEnv) info(id string) RoutineInfo {
+	r.t.Helper()
+
+	for _, info := range r.list().Routines {
+		if info.ID == id {
+			return info
+		}
+	}
+	r.t.Fatalf("routine %s ontbreekt", id)
+
+	return RoutineInfo{}
+}
+
+func TestRoutinesListHasTheBuiltinRoutine(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	list := r.list()
+
+	if len(list.Routines) != 1 || list.MaxOpen != settings.DefaultRoutineLimit || list.Open != 0 {
+		t.Fatalf("lijst = %+v", list)
+	}
+	builtin := list.Routines[0]
+	if builtin.ID != BuiltinRoutineTests || !builtin.Builtin || !builtin.CanRun || builtin.LastRun != nil {
+		t.Errorf("ingebouwde routine = %+v", builtin)
+	}
+	if !strings.Contains(builtin.Task, "test suite") {
+		t.Errorf("opdracht = %q", builtin.Task)
+	}
+}
+
+func TestRoutineRunMakesAWorktreeAndWaitsForItsBranch(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	started := r.run(BuiltinRoutineTests)
+
+	if len(started.Paths) != 1 || !strings.HasPrefix(started.Name, "routine-tests-") {
+		t.Fatalf("started = %+v", started)
+	}
+	if !strings.Contains(started.Task, "only propose") || !strings.Contains(started.Task, "test suite") {
+		t.Errorf("opdracht = %q", started.Task)
+	}
+	if branches := r.branchNames(); !slices.Contains(branches, "agent/"+started.Name) {
+		t.Errorf("branches = %v", branches)
+	}
+
+	// Er is niets in main veranderd: de routine landt niets.
+	if out := runInOut(t, r.root, "log", "--oneline"); strings.Contains(out, "\n") {
+		t.Errorf("main heeft meer commits gekregen:\n%s", out)
+	}
+
+	info := r.info(BuiltinRoutineTests)
+	if info.OpenBranch != "agent/"+started.Name || info.OpenState != "waiting" || info.CanRun || info.LastRun == nil {
+		t.Errorf("info na run = %+v", info)
+	}
+	if !strings.Contains(info.WhyNot, "previous branch is still open") {
+		t.Errorf("WhyNot = %q", info.WhyNot)
+	}
+
+	_, err := r.service.Run(context.Background(), r.root, BuiltinRoutineTests)
+	assertCode(t, err, CodeRoutineBlocked)
+}
+
+func TestRoutineStartsAgainWhenItsBranchWasMerged(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	first := r.run(BuiltinRoutineTests)
+	r.propose(first.Paths[0])
+
+	if info := r.info(BuiltinRoutineTests); info.OpenState != "proposed" || r.list().Open != 1 {
+		t.Fatalf("na een voorstel = %+v", info)
+	}
+
+	runIn(t, r.root, "merge", "--ff-only", "agent/"+first.Name)
+	if info := r.info(BuiltinRoutineTests); info.OpenBranch != "" || !info.CanRun || r.list().Open != 0 {
+		t.Fatalf("na het mergen = %+v", info)
+	}
+
+	second := r.run(BuiltinRoutineTests)
+	if second.Name == first.Name {
+		t.Errorf("tweede run kreeg dezelfde naam %q", second.Name)
+	}
+}
+
+func TestRoutineStartsAgainWhenItsBranchWasRejected(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	first := r.run(BuiltinRoutineTests)
+	r.propose(first.Paths[0])
+	r.reject("agent/" + first.Name)
+
+	info := r.info(BuiltinRoutineTests)
+	if info.OpenBranch != "" || !info.CanRun || info.Rejected != 1 || info.Paused {
+		t.Errorf("na een afwijzing = %+v", info)
+	}
+}
+
+func TestRoutineLimitCountsOpenBranchesOfAllRoutines(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	other := settings.Routine{ID: "deps", Title: "Update dependencies", Task: "Update one dependency and run the tests", Runs: []settings.RoutineRun{}}
+	if err := r.store.SetRoutines(r.root, settings.RoutineSet{MaxOpen: 1, Routines: []settings.Routine{other}}); err != nil {
+		t.Fatal(err)
+	}
+
+	r.run(BuiltinRoutineTests)
+
+	list := r.list()
+	if list.MaxOpen != 1 || list.Open != 1 {
+		t.Fatalf("lijst = %+v", list)
+	}
+	_, err := r.service.Run(context.Background(), r.root, "deps")
+	assertCode(t, err, CodeRoutineBlocked)
+	if got := r.info("deps").WhyNot; !strings.Contains(got, "limit is 1") {
+		t.Errorf("WhyNot = %q", got)
+	}
+
+	if err := r.service.SetMaxOpen(context.Background(), r.root, 2); err != nil {
+		t.Fatal(err)
+	}
+	r.run("deps")
+
+	if err := r.service.SetMaxOpen(context.Background(), r.root, 0); err == nil {
+		t.Error("SetMaxOpen(0) gaf geen fout")
+	}
+}
+
+func TestRoutinePausesAfterThreeRejectionsInARow(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	ctx := context.Background()
+	if err := r.service.SetMaxOpen(ctx, r.root, 5); err != nil {
+		t.Fatal(err)
+	}
+
+	for range 2 {
+		started := r.run(BuiltinRoutineTests)
+		r.propose(started.Paths[0])
+		r.reject("agent/" + started.Name)
+	}
+	if info := r.info(BuiltinRoutineTests); info.Paused || info.Rejected != 2 {
+		t.Fatalf("na twee afwijzingen = %+v", info)
+	}
+
+	third := r.run(BuiltinRoutineTests)
+	r.propose(third.Paths[0])
+	r.reject("agent/" + third.Name)
+
+	info := r.info(BuiltinRoutineTests)
+	if !info.Paused || info.CanRun || !strings.Contains(info.PausedReason, "3 branches were all rejected") {
+		t.Fatalf("na drie afwijzingen = %+v", info)
+	}
+	if len(r.paused) != 1 {
+		t.Errorf("meldingen = %v, wil er één", r.paused)
+	}
+	// Nog eens kijken meldt niet nog eens.
+	r.list()
+	if len(r.paused) != 1 {
+		t.Errorf("meldingen na nogmaals kijken = %v", r.paused)
+	}
+
+	_, err := r.service.Run(ctx, r.root, BuiltinRoutineTests)
+	assertCode(t, err, CodeRoutineBlocked)
+
+	if err := r.service.Resume(ctx, r.root, BuiltinRoutineTests); err != nil {
+		t.Fatal(err)
+	}
+	if info := r.info(BuiltinRoutineTests); info.Paused || !info.CanRun || info.Rejected != 0 {
+		t.Errorf("na hervatten = %+v", info)
+	}
+}
+
+func TestRoutineMergedBranchBreaksTheRejectionStreak(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	if err := r.service.SetMaxOpen(context.Background(), r.root, 5); err != nil {
+		t.Fatal(err)
+	}
+
+	one := r.run(BuiltinRoutineTests)
+	r.propose(one.Paths[0])
+	r.reject("agent/" + one.Name)
+	two := r.run(BuiltinRoutineTests)
+	r.propose(two.Paths[0])
+	runIn(t, r.root, "merge", "--ff-only", "agent/"+two.Name)
+	for range 2 {
+		started := r.run(BuiltinRoutineTests)
+		r.commitIn(started.Paths[0], started.Name+".txt", "x\n")
+		r.reject("agent/" + started.Name)
+	}
+
+	if info := r.info(BuiltinRoutineTests); info.Paused || info.Rejected != 2 {
+		t.Errorf("info = %+v", info)
+	}
+}
+
+func TestRoutineTaskNamesTheBoundaries(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	if err := r.store.SetAgentBoundaries(r.root, []settings.AgentBoundary{{Pattern: "composer.lock", Reason: "Only I update dependencies"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	started := r.run(BuiltinRoutineTests)
+	if !strings.Contains(started.Task, "composer.lock (Only I update dependencies)") {
+		t.Errorf("opdracht noemt de grens niet: %q", started.Task)
+	}
+}
+
+func TestRoutineEditAndPause(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	ctx := context.Background()
+
+	if err := r.service.Edit(ctx, r.root, BuiltinRoutineTests, "Flaky tests", "Run the tests three times and report the flaky ones"); err != nil {
+		t.Fatal(err)
+	}
+	info := r.info(BuiltinRoutineTests)
+	if info.Title != "Flaky tests" || !strings.Contains(info.Task, "three times") || !info.Builtin {
+		t.Errorf("na Edit = %+v", info)
+	}
+	started := r.run(BuiltinRoutineTests)
+	if !strings.Contains(started.Task, "three times") {
+		t.Errorf("opdracht = %q", started.Task)
+	}
+
+	for _, bad := range []struct{ title, task string }{{"", "do the work now"}, {"x", ""}, {"x", "one"}} {
+		if err := r.service.Edit(ctx, r.root, BuiltinRoutineTests, bad.title, bad.task); err == nil {
+			t.Errorf("Edit(%q, %q) gaf geen fout", bad.title, bad.task)
+		}
+	}
+	assertCode(t, r.service.Edit(ctx, r.root, "missing", "x", "do the work now"), CodeNotFound)
+
+	if err := r.service.Pause(ctx, r.root, BuiltinRoutineTests); err != nil {
+		t.Fatal(err)
+	}
+	if info := r.info(BuiltinRoutineTests); !info.Paused || info.PausedReason != "You paused it." {
+		t.Errorf("na Pause = %+v", info)
+	}
+}

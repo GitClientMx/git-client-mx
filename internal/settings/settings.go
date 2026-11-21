@@ -127,6 +127,8 @@ type data struct {
 	// Lessons zijn per repository (zie repositoryKey) de gebeurtenissen waarvan een agent kan leren: een
 	// afgewezen branch, een herstelronde (zie services.LessonService).
 	Lessons map[string][]LessonEvent `json:"lessons,omitempty"`
+	// Routines zijn per repository (zie repositoryKey) de routines voor achtergrond-agents (zie routines.go).
+	Routines map[string]RoutineSet `json:"routines,omitempty"`
 	// Forges is per host (met poort als die niet de standaard is) de forge die de app herkende,
 	// zoals "gitlab", of "none" (zie internal/forge).
 	Forges map[string]string `json:"forges,omitempty"`

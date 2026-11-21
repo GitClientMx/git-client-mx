@@ -84,6 +84,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   commit_hook_failed: 'A hook stopped the commit. Fix what it reports and commit again, or commit anyway, which skips the hooks.',
   parent_not_merged: 'This agent builds on another agent that is not merged yet. Merge that one first: this branch contains its commits.',
   task_queue_full: 'The task queue is full (50 tasks). Start or remove one first.',
+  routine_blocked: 'This routine cannot start right now.',
   rewind_head_moved: 'The branch has moved since then (a commit, reset or checkout). Rewinding only brings back files, not commits: reset the branch first, or pick a newer point.',
   split_mismatch: 'The new commits did not add up to the old ones, so nothing was changed.',
   no_queue_feedback: 'The merge queue has nothing (left) for the agent to fix in this branch: it may be testing it again.',

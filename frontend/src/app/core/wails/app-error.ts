@@ -75,6 +75,7 @@ export type ErrorCode =
   | 'split_mismatch'
   | 'rewind_head_moved'
   | 'task_queue_full'
+  | 'routine_blocked'
   | 'parent_not_merged'
   | 'commit_hook_failed'
   | 'patch_too_large'
@@ -178,6 +179,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'split_mismatch',
   'rewind_head_moved',
   'task_queue_full',
+  'routine_blocked',
   'parent_not_merged',
   'commit_hook_failed',
   'patch_too_large',
