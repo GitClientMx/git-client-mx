@@ -83,6 +83,48 @@ describe('ConflictPanel', () => {
     await vi.waitFor(() => expect(root.querySelector<HTMLInputElement>('.conflict__remember input')?.checked).toBe(true));
   });
 
+  it('toont boven elke kant wat die kant wilde: de vraag met de aanpak, de opdracht of het commitbericht', async () => {
+    backend.conflictIntents.mockResolvedValue({
+      ours: { entries: [{ source: 'message', text: 'Simplify the API', approach: '', commit: 'abc1234' }], more: 0 },
+      theirs: {
+        entries: [
+          { source: 'note', text: 'Add field x to the answer', approach: 'optional field', commit: 'def5678' },
+          { source: 'task', text: 'Make the API leaner', approach: '', commit: '' },
+        ],
+        more: 2,
+      },
+    });
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.side__intent').length).toBe(4));
+
+    const ours = root.querySelector('.side--ours')?.textContent ?? '';
+    const theirs = root.querySelector('.side--theirs')?.textContent ?? '';
+
+    expect(ours).toContain('Commit abc1234');
+    expect(ours).toContain('Simplify the API');
+    expect(theirs).toContain('Request def5678');
+    expect(theirs).toContain('Add field x to the answer');
+    expect(theirs).toContain('optional field');
+    expect(theirs).toContain('Agent task');
+    expect(theirs).toContain('and 2 more');
+    expect(root.querySelector('.side--base .side__intents')).toBeNull();
+  });
+
+  it('toont niets boven een kant zonder intentie, en gaat door als het opzoeken mislukt', async () => {
+    const root = await render();
+
+    await vi.waitFor(() => expect(backend.conflictIntents).toHaveBeenCalledWith(REPOSITORY.root, 'a.txt'));
+    await TestBed.inject(ConflictStore).reload();
+    expect(root.querySelector('.side__intents')).toBeNull();
+
+    backend.conflictIntents.mockRejectedValue(new AppError('internal', 'boom'));
+    await TestBed.inject(ConflictStore).reload();
+    await vi.waitFor(() => expect(root.querySelector('.cm-line')).not.toBeNull());
+
+    expect(root.querySelector('.side__intents')).toBeNull();
+  });
+
   it('meldt een conflict dat eerder is opgelost, en gebruikt de oplossing van toen', async () => {
     const remembered = 'een\nopgelost door een mens\ndrie\n';
 

@@ -16,6 +16,7 @@ import {
   Comparison,
   ConfirmRequest,
   ConflictFile,
+  ConflictIntents,
   ConflictKind,
   DossierCommit,
   EdgeKind,
@@ -267,6 +268,12 @@ export function failedPick(overrides: Partial<FailedPick> = {}): FailedPick {
 export function status(files: FileStatus[], head: Head = HEAD, operation: OperationState = NO_OPERATION): Status {
 
   return { head, upstream: '', ahead: 0, behind: 0, files, operation };
+}
+
+/** Geen intentie aan geen van beide kanten, zoals ConflictService.Intents het geeft zonder notes, opdracht of bericht. */
+export function noIntents(): ConflictIntents {
+
+  return { ours: { entries: [], more: 0 }, theirs: { entries: [], more: 0 } };
 }
 
 /** Een tekstbestand met één conflict, zoals ConflictService.File het geeft. */
@@ -928,6 +935,7 @@ export function createFakeBackend(): FakeBackend {
     stashApply: vi.fn<Backend['stashApply']>().mockResolvedValue(undefined),
     stashDrop: vi.fn<Backend['stashDrop']>().mockResolvedValue(undefined),
     conflictFile: vi.fn<Backend['conflictFile']>((_root, path) => Promise.resolve(conflictFile(path))),
+    conflictIntents: vi.fn<Backend['conflictIntents']>().mockResolvedValue(noIntents()),
     resolveConflict: vi.fn<Backend['resolveConflict']>().mockResolvedValue(undefined),
     saveConflict: vi.fn<Backend['saveConflict']>().mockResolvedValue(undefined),
     markResolved: vi.fn<Backend['markResolved']>().mockResolvedValue(undefined),

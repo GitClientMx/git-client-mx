@@ -94,6 +94,7 @@
       [busy]="store.busy()"
       [canSuggest]="assistant.hasKey()"
       [suggesting]="store.suggesting()"
+      [intents]="store.intents()"
       (suggest)="suggest($event)"
       (textChange)="store.keepDraft($event)"
       (save)="save($event)"

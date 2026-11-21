@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, BlockResolution, ConflictFile, ConflictResolution } from '../wails/backend';
+import { Backend, BlockResolution, ConflictFile, ConflictIntents, ConflictResolution } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
 import { Latest } from './latest';
@@ -32,6 +32,7 @@ export class ConflictStore {
 
   private readonly fileState = signal<ConflictFile | null>(null);
   private readonly loadingState = signal(false);
+  private readonly intentsState = signal<ConflictIntents | null>(null);
   private readonly errorState = signal<AppError | null>(null);
   private readonly action = new ActionState();
   private readonly suggestingState = signal(false);
@@ -52,6 +53,8 @@ export class ConflictStore {
   /** Of git onthoudt hoe je conflicten oplost (rerere), voor deze repository. */
   readonly remembering = this.rememberState.asReadonly();
   readonly loading = this.loadingState.asReadonly();
+  /** Wat elke kant van de conflicten in dit bestand wilde; `null` zolang het laadt of als het niet te vinden was. */
+  readonly intents = this.intentsState.asReadonly();
   /** Waarom het bestand niet geladen kon worden. */
   readonly error = this.errorState.asReadonly();
   /** Waarom het oplossen mislukte. */
@@ -170,6 +173,7 @@ export class ConflictStore {
 
     this.drafts.delete(file.path);
     this.fileState.set(null);
+    this.intentsState.set(null);
 
     return this.load(this.root(), file.path);
   }
@@ -249,6 +253,7 @@ export class ConflictStore {
 
     if (root === null || path === null) {
       this.fileState.set(null);
+      this.intentsState.set(null);
       this.errorState.set(null);
       this.loadingState.set(false);
 
@@ -262,6 +267,7 @@ export class ConflictStore {
 
     this.loadingState.set(true);
     this.fileState.set(null);
+    this.intentsState.set(null);
 
     try {
       const file = await this.backend.conflictFile(root, path);
@@ -269,6 +275,7 @@ export class ConflictStore {
       if (isCurrent()) {
         this.fileState.set(file);
         this.errorState.set(null);
+        void this.loadIntents(root, path, isCurrent);
       }
     } catch (error) {
       if (isCurrent()) {
@@ -278,6 +285,20 @@ export class ConflictStore {
       if (isCurrent()) {
         this.loadingState.set(false);
       }
+    }
+  }
+
+  /** De intenties horen erbij, maar een conflict oplossen hoort er niet door te mislukken: een fout is geen intentie. */
+  private async loadIntents(root: string, path: string, isCurrent: () => boolean): Promise<void> {
+
+    try {
+      const intents = await this.backend.conflictIntents(root, path);
+
+      if (isCurrent()) {
+        this.intentsState.set(intents);
+      }
+    } catch {
+      // Zonder intenties werkt de editor zoals voorheen.
     }
   }
 

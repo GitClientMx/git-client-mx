@@ -60,6 +60,7 @@ import {
   CompareMode,
   Comparison,
   ConflictFile,
+  ConflictIntents,
   ConflictResolution,
   ConflictService,
   CIFeedbackService,
@@ -218,6 +219,8 @@ export type {
   CompareSide,
   Comparison,
   ConflictFile,
+  ConflictIntent,
+  ConflictIntents,
   ConflictVersion,
   DiffLine,
   DiffStat,
@@ -285,6 +288,7 @@ export type {
   QueueTest,
   RebaseCommit,
   RebasePlan,
+  SideIntents,
   SplitPlan,
   SplitRequest,
   StartedTask,
@@ -1458,6 +1462,12 @@ export class Backend {
   conflictFile(root: string, path: string): Promise<ConflictFile> {
 
     return call(() => ConflictService.File(root, path));
+  }
+
+  /** Wat elke kant van de conflicten in `path` wilde: de intent-note, de opdracht van de agent of het commitbericht. */
+  conflictIntents(root: string, path: string): Promise<ConflictIntents> {
+
+    return call(() => ConflictService.Intents(root, path));
   }
 
   /** Lost een conflict op met een hele kant, of door het bestand te verwijderen. */

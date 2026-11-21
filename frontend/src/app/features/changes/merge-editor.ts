@@ -7,7 +7,7 @@ import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/sea
 import { EditorState, Extension, RangeSetBuilder, StateCommand } from '@codemirror/state';
 import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate, drawSelection, highlightActiveLine, highlightSpecialChars, keymap, lineNumbers } from '@codemirror/view';
 
-import { ConflictFile } from '../../core/wails/backend';
+import { ConflictFile, ConflictIntent, ConflictIntents, SideIntents } from '../../core/wails/backend';
 import { BlockChoice, ConflictBlock, blockAt, parseConflicts, resolveBlock } from '../../shared/merge/conflict-blocks';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
@@ -49,6 +49,8 @@ export class MergeEditor {
   /** Of de knop voor een voorstel van Claude er staat (alleen met een sleutel). */
   readonly canSuggest = input(false);
   readonly suggesting = input(false);
+  /** Wat elke kant wilde, boven zijn tekst; `null` zolang het niet bekend is. */
+  readonly intents = input<ConflictIntents | null>(null);
 
   /** De tekst na elke wijziging, om als concept te bewaren. */
   readonly textChange = output<string>();
@@ -100,6 +102,9 @@ export class MergeEditor {
       { choice: 'base', label: 'Base', title: 'The version from before both changes' },
     ];
   });
+
+  protected readonly oursIntents = computed(() => this.intents()?.ours ?? null);
+  protected readonly theirsIntents = computed(() => this.intents()?.theirs ?? null);
 
   constructor() {
 
@@ -218,6 +223,25 @@ export class MergeEditor {
 
     this.view.dispatch({ selection: { anchor: block.from }, effects: EditorView.scrollIntoView(block.from, { y: 'start', yMargin: 48 }) });
     this.view.focus();
+  }
+
+  /** De regel bij een intentie: de vraag, de opdracht of het commitbericht, met de commit erbij. */
+  protected intentLabel(entry: ConflictIntent): string {
+
+    switch (entry.source) {
+      case 'note':
+        return `Request ${entry.commit}`;
+      case 'task':
+        return 'Agent task';
+      default:
+        return `Commit ${entry.commit}`;
+    }
+  }
+
+  /** Wat er meer is dan getoond wordt, voor de kant `side`. */
+  protected moreText(side: SideIntents): string {
+
+    return `and ${side.more} more`;
   }
 
   protected onSuggest(): void {

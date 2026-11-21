@@ -108,6 +108,34 @@
     font-weight: 400;
   }
 
+  &__intents {
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    border-bottom: 1px solid var(--color-border);
+    font-size: var(--font-size-sm);
+    list-style: none;
+  }
+
+  &__intent {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &--more {
+      color: var(--color-text-muted);
+    }
+  }
+
+  &__intent-source {
+    margin-right: var(--space-1);
+    color: var(--color-text-muted);
+    font-weight: 600;
+  }
+
+  &__intent-approach {
+    color: var(--color-text-muted);
+  }
+
   &__text {
     flex: 1;
     margin: 0;
