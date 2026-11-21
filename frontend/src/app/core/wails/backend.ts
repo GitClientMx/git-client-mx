@@ -118,6 +118,8 @@ import {
   LogPage,
   SearchProgress,
   MergeDossier,
+  RelatedTestRun,
+  RelatedTests,
   ScopeCheck,
   MergeQueue as MergeQueueService,
   AbsorbPlan,
@@ -299,9 +301,13 @@ export type {
   QueueReview,
   QueueSmell,
   QueueTest,
+  RelatedTest,
+  RelatedTestRun,
+  RelatedTests,
   ScopeCheck,
   ScopeFile,
   ScopeItem,
+  TestReason,
   RebaseCommit,
   RebasePlan,
   SideIntents,
@@ -1861,6 +1867,18 @@ export class Backend {
   checkDossierScope(root: string, path: string): Promise<ScopeCheck> {
 
     return call(() => DossierService.CheckScope(root, path));
+  }
+
+  /** De tests die bij de diff van de worktree op `path` horen, met per test de reden (76). */
+  relatedTests(root: string, path: string): Promise<RelatedTests> {
+
+    return call(() => DossierService.RelatedTests(root, path));
+  }
+
+  /** Draait de Go-tests uit `relatedTests` in de worktree: de snelle ronde, niet de volledige set. */
+  runRelatedTests(root: string, path: string): Promise<RelatedTestRun> {
+
+    return call(() => DossierService.RunRelatedTests(root, path));
   }
 
   /** Bewaart het testcommando van de merge-wachtrij voor deze repository; leeg is geen tests. */

@@ -654,6 +654,8 @@ export function createFakeBackend(): FakeBackend {
     mergeDossier: vi.fn<Backend['mergeDossier']>((_root, path) => Promise.resolve(mergeDossier(path.split('\\').pop() ?? path))),
     suggestMergeMessage: vi.fn<Backend['suggestMergeMessage']>().mockResolvedValue("Merge branch 'agent/one': rate limiting for the login\n\nSuggested by Claude."),
     checkDossierScope: vi.fn<Backend['checkDossierScope']>().mockResolvedValue({ summary: 'Stays within the request.', belongs: [], outside: [] }),
+    relatedTests: vi.fn<Backend['relatedTests']>().mockResolvedValue({ tests: [], more: 0, command: '', unrunnable: 0 }),
+    runRelatedTests: vi.fn<Backend['runRelatedTests']>().mockRejectedValue(new Error('runRelatedTests is not mocked')),
     taskQueue: vi.fn<Backend['taskQueue']>().mockResolvedValue([]),
     addTask: vi.fn<Backend['addTask']>().mockRejectedValue(new Error('addTask is not mocked')),
     editTask: vi.fn<Backend['editTask']>().mockResolvedValue(undefined),

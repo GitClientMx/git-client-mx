@@ -1,0 +1,49 @@
+@if (related(); as list) {
+  @if (list.tests.length > 0) {
+    <section class="related" aria-labelledby="related-tests">
+      <h3 id="related-tests" class="related__heading">Tests that touch this diff</h3>
+      <p class="related__line">
+        {{ summary(list.tests.length + list.more, list.unrunnable) }}, from file names and from what changed together in the history.
+      </p>
+      @for (test of list.tests; track test.path) {
+        <p class="related__test">
+          <span class="mono selectable">{{ test.path }}</span>
+          <span class="related__reason">{{ reasons(test) }}</span>
+        </p>
+      }
+      @if (list.more > 0) {
+        <p class="related__test related__muted">… and {{ list.more }} more</p>
+      }
+      <p class="related__line related__muted">
+        A quick round, not a replacement: a test that is not in this list can still break. The full test run stays the last gate before the merge.
+      </p>
+      @if (list.command) {
+        <p class="related__line">
+          <button type="button" class="button" [disabled]="running()" (click)="runThese()">
+            <app-icon name="terminal" [size]="14" />
+            Run these
+          </button>
+          <span class="related__muted">
+            @if (running()) {
+              Running <span class="mono">{{ list.command }}</span>…
+            } @else {
+              Runs <span class="mono">{{ list.command }}</span> in the agent's worktree.
+            }
+          </span>
+        </p>
+      }
+      @if (run(); as result) {
+        <p class="related__line" [class.related__line--ok]="result.passed" [class.related__line--bad]="!result.passed">
+          {{ result.passed ? 'Quick round passed' : result.timedOut ? 'Quick round timed out' : 'Quick round failed (exit code ' + result.exitCode + ')' }}
+          <span class="related__muted">
+            This is not the full run{{ result.unrunnable > 0 ? '; ' + result.unrunnable + ' of the tests above were not run' : '' }}.
+          </span>
+        </p>
+        <pre class="related__output selectable">{{ result.output || '(no output)' }}</pre>
+      }
+    </section>
+  }
+}
+@if (problem(); as text) {
+  <p class="related__problem">Could not run or list the tests: {{ text }}</p>
+}

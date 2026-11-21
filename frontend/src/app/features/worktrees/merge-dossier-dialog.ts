@@ -9,6 +9,7 @@ import { inputValue, plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { scopeReasonLabel, scopeText } from './dossier-scope-text';
+import { RelatedTestsSection } from './related-tests';
 import { LocalReview } from '../review/local-review';
 import { RoundDiff } from '../review/round-diff';
 import { findingsText, smellLabel, smellLocation, smellsText, testText } from './merge-queue-text';
@@ -71,7 +72,7 @@ export function dossierSummary(dossier: MergeDossier): string {
  */
 @Component({
   selector: 'app-merge-dossier-dialog',
-  imports: [Icon, LocalReview, RoundDiff, StateDot],
+  imports: [Icon, LocalReview, RelatedTestsSection, RoundDiff, StateDot],
   templateUrl: './merge-dossier-dialog.html',
   styleUrl: './merge-dossier-dialog.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
