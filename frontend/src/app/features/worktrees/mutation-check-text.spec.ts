@@ -1,0 +1,55 @@
+import { MutationRun } from '../../core/wails/backend';
+import { mutationLabel, mutationNotes, mutationSummary, outcomeText } from './mutation-check-text';
+
+function run(patch: Partial<MutationRun> = {}): MutationRun {
+
+  return {
+    phase: 'done',
+    running: false,
+    worktree: '/w/one',
+    branch: 'agent/one',
+    max: 10,
+    candidates: 0,
+    skipped: 0,
+    planned: 0,
+    results: [],
+    killed: 0,
+    survived: 0,
+    notCompiling: 0,
+    timedOut: 0,
+    untested: 0,
+    failing: 0,
+    testFiles: 1,
+    otherFiles: 0,
+    problem: '',
+    durationMs: 0,
+    ...patch,
+  };
+}
+
+describe('mutation-check-text', () => {
+
+  it('telt alleen mutaties met een oordeel: gedood en overleefd', () => {
+    expect(mutationSummary(run({ killed: 2, survived: 3, notCompiling: 4 }))).toBe('3 of 5 mutations survived');
+    expect(mutationSummary(run({ killed: 1 }))).toBe('0 of 1 mutation survived');
+    expect(mutationSummary(run({ notCompiling: 2 }))).toBe('No mutation gave a verdict');
+  });
+
+  it('beschrijft een mutatie met bestand, regel en operator', () => {
+    const result = { file: 'pkg/p.go', line: 7, original: '==', replacement: '!=', snippet: '', outcome: 'survived', durationMs: 1, detail: '' };
+
+    expect(mutationLabel(result)).toBe('pkg/p.go:7  == becomes !=');
+    expect(outcomeText('not-compiling')).toBe('does not compile');
+  });
+
+  it('is eerlijk over wat niet meetelde en wat de check niet kan', () => {
+    const notes = mutationNotes(run({ notCompiling: 1, skipped: 2, otherFiles: 3, testFiles: 0 }));
+
+    expect(notes).toEqual([
+      '1 mutation did not compile and are not counted.',
+      'Not tried because of the limit of 10: 2 more places in the changed lines.',
+      'Only Go is checked: 3 changed files in other languages was not mutated.',
+      'This branch adds or changes no Go tests; the check shows whether the existing tests cover the changed lines.',
+    ]);
+  });
+});

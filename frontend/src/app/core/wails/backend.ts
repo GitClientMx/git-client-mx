@@ -84,6 +84,7 @@ import {
   CredentialService,
   DiffArea,
   DossierService,
+  MutationService,
   HandoverService,
   FeedbackDelivery,
   Handover,
@@ -143,6 +144,7 @@ import {
   LogPage,
   SearchProgress,
   MergeDossier,
+  MutationRun,
   RelatedTestRun,
   RelatedTests,
   ScopeCheck,
@@ -335,6 +337,8 @@ export type {
   LogPage,
   SearchProgress,
   MergeDossier,
+  MutationResult,
+  MutationRun,
   AbsorbHunk,
   AbsorbPlan,
   ChainRebasePlan,
@@ -2122,6 +2126,24 @@ export class Backend {
   runRelatedTests(root: string, path: string): Promise<RelatedTestRun> {
 
     return call(() => DossierService.RunRelatedTests(root, path));
+  }
+
+  /** De mutatiecheck van deze repository die loopt of het laatst liep (69); `null` als er geen is. */
+  mutationStatus(root: string): Promise<MutationRun | null> {
+
+    return call(() => MutationService.Status(root));
+  }
+
+  /** Begint de mutatiecheck voor de agent-branch in de worktree `path`, met hoogstens `limit` mutaties (0 is de standaard). */
+  startMutationCheck(root: string, path: string, limit: number): Promise<void> {
+
+    return call(() => MutationService.Start(root, path, limit));
+  }
+
+  /** Breekt de mutatiecheck af en ruimt de wegwerp-worktree op. */
+  cancelMutationCheck(root: string): Promise<void> {
+
+    return call(() => MutationService.Cancel(root));
   }
 
   /** Bewaart het testcommando van de merge-wachtrij voor deze repository; leeg is geen tests. */

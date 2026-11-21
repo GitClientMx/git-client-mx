@@ -137,6 +137,25 @@ talen waarvoor het testcommando snel is. Meld "3 van 5 mutaties overleefden", me
 **Risico.** Rekentijd. Daarom is het een aparte knop in het dossier en geen vaste poort, met een
 limiet op het aantal mutaties.
 
+**Status (22 nov. 2026).** Gebouwd: de eerste stap, als knop "Check the tests" in het merge-dossier.
+
+- MutationService (`internal/services/mutation_check.go`, de zuivere delen in `mutation_sites.go`) leest
+  met `git diff --unified=0` welke regels de branch toevoegde of veranderde (alleen productie-Go, geen
+  `_test.go`, niets gegenereerd), vindt met go/parser de vergelijkingen op die regels en draait per
+  mutatie `go test` voor het pakket in een wegwerp-worktree onder de trials-map. De mutatie is een
+  tekstvervanging op de gevonden positie (`<` wordt `>=`, `==` wordt `!=`); de werkmap en de branch
+  van de agent blijven onaangeroerd.
+- Per pakket draaien de tests eerst zonder mutatie: falen ze al, of zijn er geen, dan zegt een mutatie
+  niets en telt hij niet mee. Uitkomsten: killed, survived, not-compiling, timed-out, untested, failing.
+  De uitslag is "N of M mutations survived" met M = killed + survived; de rest staat apart.
+- Begrensd: standaard 10 mutaties per run (instelbaar tot 50), 2 minuten per mutatie, 20 minuten in
+  totaal, afbreekbaar, en één run tegelijk per repository. Geen poort, niet in de wachtrij, geen Claude.
+- Eerlijk in de UI: alleen Go (veranderde code in andere talen wordt genoemd, niet gemuteerd), en een
+  overlevende mutatie bewijst niet altijd een slechte test (gelijkwaardige mutanten, dode code).
+- Bewust niet: andere soorten mutaties (`return x` wordt `return 0`), andere talen, een poort of
+  automatische run in de wachtrij, en het kiezen van mutaties naar kans op overleven: de eerste N op
+  volgorde van bestand en regel.
+
 ## 70. Een leesvolgorde voor grote diffs
 
 **Probleem.** Een diff van 40 bestanden is geen verhaal. Je leest alfabetisch.
