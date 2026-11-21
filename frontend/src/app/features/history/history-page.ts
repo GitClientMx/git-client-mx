@@ -34,6 +34,7 @@ import { CommitDetailsView } from './commit-details';
 import { CommitList } from './commit-list';
 import { HotspotsTab } from './hotspots-tab';
 import { askBackport } from './backport-dialog';
+import { showRepoTour } from './repo-tour-dialog';
 import { askCreateTag } from './create-tag-dialog';
 import { askReset } from './reset-dialog';
 import { ErrorBanner } from '../../shared/ui/error-banner';
@@ -289,6 +290,11 @@ export class HistoryPage {
   protected toggleAll(): void {
 
     this.store.setQuery({ all: !this.store.query().all });
+  }
+
+  protected tour(): void {
+
+    void showRepoTour(this.dialog);
   }
 
   protected agentShare(): void {

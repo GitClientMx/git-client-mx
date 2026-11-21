@@ -75,6 +75,7 @@ import {
 import { noBisect } from './bisect-fixture';
 import { healthReport } from './fake-health';
 import { diffHotspots, hotspotReport } from './fake-hotspots';
+import { tour } from './fake-tour';
 import { signingInfo, signingPlan } from './fake-signing';
 import { rebaseCommit, rebasePlan } from './rebase-fixture';
 import { noStructure } from './structure-fixture';
@@ -1194,6 +1195,7 @@ export function createFakeBackend(): FakeBackend {
     autoCheckHealth: vi.fn<Backend['autoCheckHealth']>(() => operation({ skipped: false, report: healthReport() })),
     hotspots: vi.fn<Backend['hotspots']>(() => operation(hotspotReport())),
     diffHotspots: vi.fn<Backend['diffHotspots']>(() => Promise.resolve(diffHotspots())),
+    repositoryTour: vi.fn<Backend['repositoryTour']>(() => operation(tour())),
     commitTwins: vi.fn<Backend['commitTwins']>().mockResolvedValue([]),
     backportTargets: vi.fn<Backend['backportTargets']>().mockResolvedValue([]),
     backportCheck: vi.fn<Backend['backportCheck']>((_root, target) => Promise.resolve({ target, commits: [] })),
