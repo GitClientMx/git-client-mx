@@ -87,6 +87,9 @@
           New agent on top…
         </button>
       }
+      @if (w.agent) {
+        <app-handover-button [worktree]="w" />
+      }
       <button type="button" class="button button--small" [disabled]="!actions.canMerge(w)" [title]="actions.chainHint(w)" (click)="actions.merge(w)">
         <app-icon name="merge" [size]="14" />
         Merge into {{ base() }}…

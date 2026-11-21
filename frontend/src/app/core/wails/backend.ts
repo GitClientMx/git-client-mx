@@ -81,7 +81,9 @@ import {
   CredentialService,
   DiffArea,
   DossierService,
+  HandoverService,
   FeedbackDelivery,
+  Handover,
   DiagnosticsService,
   ForgeService,
   FileDiff,
@@ -263,6 +265,7 @@ export type {
   DossierCommit,
   DossierRequest,
   FeedbackDelivery,
+  Handover,
   FileDiff,
   FileMatch,
   FileSearch,
@@ -1998,6 +2001,12 @@ export class Backend {
   mergeDossier(root: string, path: string): Promise<MergeDossier> {
 
     return call(() => DossierService.Dossier(root, path));
+  }
+
+  /** De overdrachtsnotitie voor de agent in de worktree op `path`, uit wat de app weet (83); zonder Claude. */
+  handoverNote(root: string, path: string): Promise<Handover> {
+
+    return call(() => HandoverService.Note(root, path));
   }
 
   /** Laat Claude het merge-commitbericht schrijven uit het dossier van de worktree op `path`. */

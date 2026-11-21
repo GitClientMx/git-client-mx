@@ -37,6 +37,7 @@ import {
   LoginProblem,
   Logins,
   LocalThread,
+  Handover,
   MergeDossier,
   RoundDiffResult,
   RoundSource,
@@ -157,6 +158,22 @@ export function localThread(overrides: Partial<LocalThread> = {}): LocalThread {
 export function noRound(overrides: Partial<RoundDiffResult> = {}): RoundDiffResult {
 
   return { found: false, source: RoundSource.$zero, old: '', new: '', output: '', cut: false, same: 0, changed: 0, removed: 0, added: 0, matched: false, ...overrides };
+}
+
+/** Een overdrachtsnotitie voor de agent in de worktree op `path` (83). */
+export function handover(path: string, overrides: Partial<Handover> = {}): Handover {
+
+  const name = path.split(/[\\/]/).pop() ?? path;
+
+  return {
+    path,
+    name,
+    branch: `agent/${name}`,
+    note: `# Handover from a previous agent\n\n## The task\n- Add rate limiting to the login\n\n## Commits so far\n- abc1234 Add the bucket`,
+    sections: ['The task', 'Commits so far'],
+    truncated: false,
+    ...overrides,
+  };
 }
 
 /** Het merge-dossier van een agent-branch: twee commits met een vraag, en wat de agent meldde. */
@@ -658,6 +675,7 @@ export function createFakeBackend(): FakeBackend {
     landMerge: vi.fn<Backend['landMerge']>().mockResolvedValue(undefined),
     setMergeMessage: vi.fn<Backend['setMergeMessage']>().mockResolvedValue(undefined),
     mergeDossier: vi.fn<Backend['mergeDossier']>((_root, path) => Promise.resolve(mergeDossier(path.split('\\').pop() ?? path))),
+    handoverNote: vi.fn<Backend['handoverNote']>((_root, path) => Promise.resolve(handover(path))),
     suggestMergeMessage: vi.fn<Backend['suggestMergeMessage']>().mockResolvedValue("Merge branch 'agent/one': rate limiting for the login\n\nSuggested by Claude."),
     checkDossierScope: vi.fn<Backend['checkDossierScope']>().mockResolvedValue({ summary: 'Stays within the request.', belongs: [], outside: [] }),
     relatedTests: vi.fn<Backend['relatedTests']>().mockResolvedValue({ tests: [], more: 0, command: '', unrunnable: 0 }),
