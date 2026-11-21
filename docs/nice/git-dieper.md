@@ -102,3 +102,5 @@ Claude is een kleine uitbreiding van de prompt.
 
 **Risico.** Een intent die ontbreekt (de agent riep `record_intent` niet aan). Dan staat er het
 commitbericht, en als dat ook leeg is, niets: geen verzonnen tekst.
+
+**Status (21 nov. 2026).** Eerste stap en prompt-uitbreiding gebouwd: de intentie per kant boven het conflict in de merge-editor (intent-note, anders opdracht van de Best-of-N-groep, anders commitbericht, anders niets) en mee in het voorstel van Claude via `internal/redact`, met de instructie te melden als de intenties elkaar uitsluiten. Open: de opdracht komt alleen uit Best-of-N-groepen (een losse agent-worktree heeft geen opgeslagen opdracht); bij een rebase staan de notes op de originele commits, dus "ons" valt daar terug op het commitbericht; er is geen aparte vlag voor uitsluitende intenties, alleen de uitleg van Claude.

@@ -24,11 +24,11 @@ import (
 type ScopeReason string
 
 const (
-	// ScopeOtherDir: het bestand ligt in een andere map dan wat de opdracht noemt.
+	// ScopeOtherDir is: het bestand ligt in een andere map dan wat de opdracht noemt.
 	ScopeOtherDir ScopeReason = "other-dir"
-	// ScopeLockfile: een lockfile van een pakketbeheerder; dat is een dependency die veranderde.
+	// ScopeLockfile is: een lockfile van een pakketbeheerder; dat is een dependency die veranderde.
 	ScopeLockfile ScopeReason = "lockfile"
-	// ScopeReformat: alleen witruimte veranderde (inspringing, regeleinden), geen inhoud.
+	// ScopeReformat is: alleen witruimte veranderde (inspringing, regeleinden), geen inhoud.
 	ScopeReformat ScopeReason = "reformat"
 )
 

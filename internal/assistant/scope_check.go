@@ -22,8 +22,6 @@ import (
 // te vergelijken.
 
 const (
-	// maxScopeDiff tekens van de diff gaan mee.
-	maxScopeDiff = 100_000
 	// maxScopeRequests tekens van de opdrachten gaan mee.
 	maxScopeRequests = 8_000
 	// maxScopeItems is het langste van elke lijst; meer leest niemand.

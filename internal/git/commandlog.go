@@ -1,9 +1,11 @@
 package git
 
 import (
+	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"git-client-mx/internal/redact"
 )
@@ -17,6 +19,10 @@ const CommandLogSize = 1000
 // maxLoggedOutput is hoeveel van de uitvoer van een mislukte aanroep in het log komt: sommige
 // commando's geven megabytes, en de eerste regels zeggen meestal genoeg.
 const maxLoggedOutput = 2000
+
+// maxLoggedSent is hoeveel van de verstuurde tekst van een aanroep van Claude in het log blijft: een
+// prompt kan tientallen kilobytes zijn, en het log houdt er duizend in het geheugen.
+const maxLoggedSent = 20000
 
 // CommandEntry is één aanroep van git zoals het log hem bewaart.
 type CommandEntry struct {
@@ -80,9 +86,25 @@ func (l *CommandLog) add(entry CommandEntry) {
 }
 
 // Record schrijft een regel in het log die niet van git komt, zoals een aanroep van Claude met de
-// verstuurde tekst. De aanroeper zorgt zelf dat er geen geheimen in staan.
+// verstuurde tekst. De aanroeper zorgt zelf dat er geen geheimen in staan. Een lange Sent wordt
+// afgekapt, zodat het log in het geheugen begrensd blijft; wat naar Claude ging verandert daar niet door.
 func (l *CommandLog) Record(entry CommandEntry) {
+	entry.Sent = clipSent(entry.Sent)
 	l.add(entry)
+}
+
+// clipSent kapt de verstuurde tekst af op maxLoggedSent bytes, op een tekengrens, en zegt hoeveel er wegviel.
+func clipSent(sent string) string {
+	if len(sent) <= maxLoggedSent {
+		return sent
+	}
+
+	cut := maxLoggedSent
+	for cut > 0 && !utf8.RuneStart(sent[cut]) {
+		cut--
+	}
+
+	return sent[:cut] + "\n… (" + strconv.Itoa(len(sent)-cut) + " more bytes were sent, not kept in this log)"
 }
 
 // Entries geeft de bewaarde aanroepen, de nieuwste eerst.

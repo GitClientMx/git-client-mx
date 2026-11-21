@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestCommandLogKeepsTheNewestEntriesFirst(t *testing.T) {
@@ -26,6 +27,30 @@ func TestCommandLogKeepsTheNewestEntriesFirst(t *testing.T) {
 	}
 	if entries[0].ID != int64(CommandLogSize+5) {
 		t.Errorf("ID van de nieuwste = %d, want %d", entries[0].ID, CommandLogSize+5)
+	}
+}
+
+func TestCommandLogClipsALongSentText(t *testing.T) {
+	t.Parallel()
+
+	log := NewCommandLog()
+	// Meerbytetekens op de grens: de afkapping mag er geen doormidden snijden.
+	long := strings.Repeat("é", maxLoggedSent)
+	log.Record(CommandEntry{Kind: "claude", Sent: long})
+	log.Record(CommandEntry{Kind: "claude", Sent: "kort"})
+
+	entries := log.Entries()
+	if entries[0].Sent != "kort" {
+		t.Errorf("a short text must stay as it is, got %q", entries[0].Sent)
+	}
+
+	clipped := entries[1].Sent
+	if len(clipped) > maxLoggedSent+100 || !strings.Contains(clipped, "more bytes were sent") {
+		t.Errorf("the long text must be cut and say so, got %d bytes", len(clipped))
+	}
+
+	if !utf8.ValidString(clipped) {
+		t.Error("the cut must fall on a character boundary")
 	}
 }
 
