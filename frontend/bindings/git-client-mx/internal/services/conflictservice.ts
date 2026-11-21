@@ -33,6 +33,17 @@ export function Forget(root: string, path: string): $CancellablePromise<void> {
 }
 
 /**
+ * Intents geeft per kant van de conflicten in path wat die kant wilde. Zonder bewerking die
+ * halverwege stopte (bijvoorbeeld na `git stash pop`) is alleen "ons" bekend. Lukt het opzoeken
+ * niet, dan is er geen intentie: de merge-editor werkt dan zoals zonder.
+ */
+export function Intents(root: string, path: string): $CancellablePromise<$models.ConflictIntents> {
+    return $Call.ByID(1821394258, root, path).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
  * MarkResolved markeert path als opgelost zoals het nu in de werkmap staat (of verwijderd, als het
  * er niet meer is). Staan er nog conflictmarkeringen in, dan is de fout markers_remaining, tenzij
  * force.
@@ -74,3 +85,4 @@ export function SetRememberResolutions(root: string, enabled: boolean): $Cancell
 
 // Private type creation functions
 const $$createType0 = $models.ConflictFile.createFrom;
+const $$createType1 = $models.ConflictIntents.createFrom;

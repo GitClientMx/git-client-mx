@@ -212,6 +212,8 @@ func main() {
 		Undo:       services.NewUndoService(workspace),
 		Snapshots:  services.NewSnapshotService(workspace, store),
 	}
+	// De opdracht van een agent-groep staat boven de conflicten van zijn branch (roadmap 88).
+	services.KeepConflictGroupsIn(toolServices.Conflicts, store)
 
 	// attention haalt het venster naar voren als het endpoint de gebruiker iets vraagt of toont.
 	var attention func()
@@ -236,7 +238,9 @@ func main() {
 		Dir:      filepath.Dir(settingsPath),
 		Runner:   runner,
 		IsOpen:   workspace.IsOpen,
-		Emit:     func(event assistant.Event) { notifier.Emit(assistant.EventAssistant, event) },
+		// Wat elke kant van een conflict wilde, voor het voorstel van Claude.
+		Intents: toolServices.Conflicts.Intents,
+		Emit:    func(event assistant.Event) { notifier.Emit(assistant.EventAssistant, event) },
 	})
 
 	// De merge-wachtrij van de cockpit: proef-merges met het testcommando per repository uit de

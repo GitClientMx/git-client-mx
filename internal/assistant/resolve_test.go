@@ -55,11 +55,11 @@ func TestSuggestResolution(t *testing.T) {
 	client := []option.RequestOption{option.WithBaseURL(api.URL), option.WithMaxRetries(0)}
 	ctx := context.Background()
 
-	if _, err := SuggestResolution(ctx, "a.ini", "geen conflicten\n", "main", "feature", DefaultModel, testKey, client...); !errors.Is(err, ErrNoConflicts) {
+	if _, err := SuggestResolution(ctx, "a.ini", "geen conflicten\n", "main", "feature", ResolveIntents{}, DefaultModel, testKey, client...); !errors.Is(err, ErrNoConflicts) {
 		t.Errorf("without conflicts: %v", err)
 	}
 
-	blocks, err := SuggestResolution(ctx, "a.ini", conflicted, "main", "feature", DefaultModel, testKey, client...)
+	blocks, err := SuggestResolution(ctx, "a.ini", conflicted, "main", "feature", ResolveIntents{}, DefaultModel, testKey, client...)
 	if err != nil {
 		t.Fatal(err)
 	}

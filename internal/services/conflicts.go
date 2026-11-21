@@ -70,6 +70,8 @@ const (
 type ConflictService struct {
 	workspace *Workspace
 	trash     func(paths []string) error
+	// groups zijn de agent-groepen voor de opdracht boven een conflict (zie KeepConflictGroupsIn); nil zonder.
+	groups AgentGroups
 }
 
 // NewConflictService maakt een ConflictService.
