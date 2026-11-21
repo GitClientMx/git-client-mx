@@ -160,6 +160,9 @@ type MergeQueue struct {
 	lessons *LessonService
 	// prompts krijgt de uitkomst van elke opdracht (zie prompt_library.go); nil legt niets vast.
 	prompts *PromptService
+	// skip zegt van welke worktrees een done-melding niet in de rij komt (de tegenspeler, 68); nil
+	// zet ze allemaal in de rij.
+	skip func(path string) bool
 
 	mu     sync.Mutex
 	queues map[string]*repoQueue
@@ -512,6 +515,10 @@ func (q *MergeQueue) testCommand(main string) (string, error) {
 // agentDone zet een agent die done meldde in de rij van zijn repository. Lukt dat niet, omdat hij
 // niets te mergen heeft of in de hoofdwerkmap werkt, dan gebeurt er niets.
 func (q *MergeQueue) agentDone(path string) {
+	if q.skip != nil && q.skip(path) {
+		return
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 

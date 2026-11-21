@@ -340,6 +340,9 @@ func main() {
 	// Routines (80): een routine die zichzelf pauzeert, meldt dat.
 	routines := services.NewRoutineService(workspace, store, store, store, worktrees, notices.Routine)
 
+	// Een tegenspeler die op verzoek probeert een agent-branch te breken (68).
+	adversary := services.NewAdversaryService(workspace, worktrees, statuses, store, queue, runShell, notifier)
+
 	// De installer van een update kan de bestanden pas vervangen als de app dicht is.
 	var app *application.App
 	autostart := newAutostartService()
@@ -389,6 +392,7 @@ func main() {
 			application.NewService(services.NewDiagnosticsService(workspace, store, appVersion)),
 			application.NewService(boundaries),
 			application.NewService(routines),
+			application.NewService(adversary),
 			application.NewService(terminals),
 			application.NewService(queue),
 			application.NewService(semantic),
