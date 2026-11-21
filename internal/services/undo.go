@@ -56,6 +56,9 @@ const (
 	// UndoGitattributes zet .gitattributes terug zoals hij was, of haalt hem weg als hij er niet
 	// was (zie HealthService.WriteGitattributes).
 	UndoGitattributes UndoKind = "gitattributes"
+	// UndoBackport verwijdert de branch die een backport maakte (zie BackportService.Run). De doeltak
+	// en de werkmap zijn nooit veranderd, dus er is niets anders terug te zetten.
+	UndoBackport UndoKind = "backport"
 )
 
 // Waarom ongedaan maken niet (meer) kan.
@@ -434,6 +437,13 @@ func (s *UndoService) blocked(ctx context.Context, root string, rec undoRecord) 
 				return BlockedFileChanged
 			}
 		}
+	case UndoBackport:
+		// De branch moet er nog staan op de commit die de backport maakte; is hij verder gewerkt, dan is
+		// hij van de gebruiker geworden en laten we hem staan.
+		branches, err := runner.Branches(ctx, root)
+		if err != nil || !slices.ContainsFunc(branches, func(b git.Branch) bool { return !b.Remote && b.Name == rec.Name && b.Commit == rec.Hash }) {
+			return BlockedHeadMoved
+		}
 	case UndoDeleteBranch:
 		branches, err := runner.Branches(ctx, root)
 		if err != nil || slices.ContainsFunc(branches, func(b git.Branch) bool { return !b.Remote && b.Name == rec.Name }) {
@@ -472,6 +482,8 @@ func (s *UndoService) apply(ctx context.Context, root string, rec undoRecord) er
 		return restoreGitattributes(root, rec)
 	case UndoDiscard, UndoRestoreSnapshot:
 		return s.restoreFiles(ctx, root, rec.Files)
+	case UndoBackport:
+		return runner.DeleteBranch(ctx, root, rec.Name, true)
 	case UndoDeleteBranch:
 		if err := runner.CreateBranch(ctx, root, rec.Name, rec.Hash, false); err != nil {
 			return err

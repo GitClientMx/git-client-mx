@@ -78,6 +78,25 @@ snapshots (30).
 **Risico.** Een backport die schoon pickt maar niet werkt omdat de tak verder af is. Daarom komt de
 testronde voor de wachtrij, en blijft een backport een voorstel dat de gebruiker toetst.
 
+**Status (22 nov. 2026).** De eerste stap is gebouwd, voor één doeltak en zonder tests
+(`BackportService`, `backport.go`; in Historie "Backport to…" in het commitmenu, `backport-dialog.ts`).
+De gebruiker kiest een doeltak (lokale branches, en remote branches die op een release lijken, zoals
+`origin/release/1.4`, zonder lokale tegenhanger; release-takken bovenaan). De dialoog toont per commit of
+de doeltak de wijziging al heeft (voorouder, of dezelfde patch-id via `git cherry`, 85) en in welke
+branches de commit zelf zit. `Run` maakt een wegwerp-worktree onder de map van de proef-worktrees van de
+wachtrij, met een nieuwe branch `backport/<doel>/<naam>` op de doeltak, en cherry-pickt met `-x`. Uitkomsten:
+**clean** (de branch blijft, de worktree is weg), **conflict** (de bestanden worden genoemd; de poging
+wordt afgebroken en alles opgeruimd) en **already** (niets gedaan). Een commit die al in de doeltak zit,
+wordt overgeslagen en de rest gepickt. De doeltak en de werkmap van de gebruiker worden nooit aangeraakt.
+Daarom geen snapshot: er is niets om terug te zetten. Wel een regel in Ongedaan maken (`UndoBackport`):
+die verwijdert de branch, zolang hij nog op de commit van de backport staat.
+
+Bewust nog niet: bij een conflict de merge-editor openen (de eenvoudigste goede variant is afbreken en
+de bestanden noemen; de merge-editor werkt op een geopende repository, en de wegwerp-worktree is dan al
+weg), de backport in de wachtrij zetten (de wachtrij voegt een worktree samen in de huidige branch van het
+tabblad, dus de gebruiker zet de doeltak daarvoor zelf in een tab), meerdere doeltakken, de testronde, en
+een actie in het dossier. De API neemt wel een reeks commits; de dialoog in Historie geeft er nu één.
+
 ## 87. Een graph met agent-lanes
 
 **Probleem.** De commit-graph toont takken, niet *wie* ze maakte of *waarom*. Bij vier parallelle

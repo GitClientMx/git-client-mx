@@ -32,6 +32,7 @@ import { StashRetry } from '../stash/stash-retry';
 import { CommitDetailsView } from './commit-details';
 import { CommitList } from './commit-list';
 import { HotspotsTab } from './hotspots-tab';
+import { askBackport } from './backport-dialog';
 import { askCreateTag } from './create-tag-dialog';
 import { askReset } from './reset-dialog';
 import { ErrorBanner } from '../../shared/ui/error-banner';
@@ -387,6 +388,11 @@ export class HistoryPage {
     if ((await this.operations.cherryPick(commit.hash)) === 'conflict') {
       await this.router.navigateByUrl('/changes');
     }
+  }
+
+  protected async backport(commit: MenuCommit): Promise<void> {
+
+    await askBackport(this.dialog, { commits: [{ hash: commit.hash, subject: commit.subject }] });
   }
 
   protected async revert(commit: MenuCommit): Promise<void> {

@@ -44,6 +44,19 @@ func (r *Runner) CherryPick(ctx context.Context, root, hash string) error {
 	return err
 }
 
+// CherryPickRecorded past commit hash toe op de huidige branch, met `-x`: git zet "(cherry picked from
+// commit <hash>)" onderaan het bericht, zodat de herkomst van een backport te lezen blijft (roadmap 86).
+// Bij conflicten stopt git halverwege, zoals bij CherryPick.
+func (r *Runner) CherryPickRecorded(ctx context.Context, root, hash string) error {
+	if !ValidHash(hash) {
+		return ErrInvalidRevision
+	}
+
+	_, err := r.Run(ctx, root, "cherry-pick", "-x", "--end-of-options", hash)
+
+	return err
+}
+
 // Revert maakt een commit die commit hash terugdraait, met het standaardbericht van git.
 func (r *Runner) Revert(ctx context.Context, root, hash string) error {
 	if !ValidHash(hash) {
