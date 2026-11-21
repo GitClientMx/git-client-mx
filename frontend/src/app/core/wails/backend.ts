@@ -76,6 +76,7 @@ import {
   CIFeedbackService,
   ReviewFeedbackService,
   LocalReviewService,
+  NotesService,
   ReadOrderService,
   SecretService,
   CredentialService,
@@ -205,6 +206,7 @@ import {
   RequestInfo,
   ReviewThreads,
   LocalThread,
+  AgentNote,
   ReadOrder,
   RoundDiffResult,
   SecretHistory,
@@ -400,6 +402,7 @@ export type {
   ReviewThread,
   ReviewThreads,
   LocalThread,
+  AgentNote,
   ReadEntry,
   ReadOrder,
   RoundDiffResult,
@@ -1946,6 +1949,24 @@ export class Backend {
   deleteLocalReviewComment(root: string, branch: string, id: string): Promise<void> {
 
     return call(() => LocalReviewService.Delete(root, branch, id));
+  }
+
+  /** De notities die agents in het gedeelde notitieblok van de repository schreven (nice 82), de laatst gewijzigde eerst. */
+  agentNotes(root: string): Promise<AgentNote[]> {
+
+    return call(() => NotesService.List(root));
+  }
+
+  /** Bewaart een bewerkte notitie. */
+  updateAgentNote(root: string, id: string, topic: string, text: string): Promise<AgentNote> {
+
+    return call(() => NotesService.Update(root, id, topic, text));
+  }
+
+  /** Verwijdert een notitie. */
+  deleteAgentNote(root: string, id: string): Promise<void> {
+
+    return call(() => NotesService.Delete(root, id));
   }
 
   /** Geeft de agent in de worktree op `path` de gekozen lokale gesprekken als één opdracht. */

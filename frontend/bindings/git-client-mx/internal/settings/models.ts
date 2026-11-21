@@ -155,6 +155,11 @@ export class MCPActions {
      */
     "snapshots": boolean;
 
+    /**
+     * Notes: een notitie schrijven in het notitieblok van de repository (remember).
+     */
+    "notes": boolean;
+
     /** Creates a new MCPActions instance. */
     constructor($$source: Partial<MCPActions> = {}) {
         if (!("stage" in $$source)) {
@@ -180,6 +185,9 @@ export class MCPActions {
         }
         if (!("snapshots" in $$source)) {
             this["snapshots"] = false;
+        }
+        if (!("notes" in $$source)) {
+            this["notes"] = false;
         }
 
         Object.assign(this, $$source);

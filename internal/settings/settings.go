@@ -611,6 +611,8 @@ type MCPActions struct {
 	Undo bool `json:"undo"`
 	// Snapshots: een snapshot van ongecommit werk terugzetten in de werkmap.
 	Snapshots bool `json:"snapshots"`
+	// Notes: een notitie schrijven in het notitieblok van de repository (remember).
+	Notes bool `json:"notes"`
 }
 
 // MCP geeft de instellingen van het MCP-endpoint, met de standaardpoort als er nog geen is.

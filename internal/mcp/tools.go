@@ -60,6 +60,8 @@ type Services struct {
 	Dossier *services.AgentDossier
 	// Snapshots is er voor list_snapshots en get_snapshot (het vangnet, alleen lezen); zonder ontbreken die tools.
 	Snapshots *services.SnapshotService
+	// Notes is het notitieblok van de repository (remember, recall, list_notes); zonder ontbreken die tools.
+	Notes *services.AgentNotes
 }
 
 // toolError is een fout voor het model, geen fout van de app.
@@ -109,6 +111,9 @@ func NewTools(app App, svc Services) *Tools {
 	}
 	if svc.Dossier != nil {
 		t.tools = append(t.tools, t.dossierTools()...)
+	}
+	if svc.Notes != nil {
+		t.tools = append(t.tools, t.noteTools()...)
 	}
 
 	return t
@@ -1053,6 +1058,7 @@ var groupLabels = map[string]string{
 	groupHistory:   "Cherry-pick and revert",
 	groupUndo:      "Undo",
 	groupSnapshots: "Restore snapshots",
+	groupNotes:     "Write notes",
 	groupStage:     "Stage and unstage",
 	groupCommit:    "Commit",
 	groupBranches:  "Switch and create branches",
@@ -1077,6 +1083,8 @@ func allowed(actions settings.MCPActions, group string) bool {
 		return actions.Undo
 	case groupSnapshots:
 		return actions.Snapshots
+	case groupNotes:
+		return actions.Notes
 	default:
 		return false
 	}

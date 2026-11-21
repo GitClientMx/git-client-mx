@@ -1,0 +1,100 @@
+import { TestBed } from '@angular/core/testing';
+
+import { RepositoryStore } from '../../core/state/repository-store';
+import { AppError } from '../../core/wails/app-error';
+import { agentNote, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { AgentNotes } from './agent-notes';
+
+describe('AgentNotes', () => {
+  let backend: FakeBackend;
+
+  beforeEach(() => {
+    backend = createFakeBackend();
+    TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
+  });
+
+  async function render(): Promise<HTMLElement> {
+
+    const repositories = TestBed.inject(RepositoryStore);
+
+    await repositories.open(REPOSITORY.root);
+
+    const fixture = TestBed.createComponent(AgentNotes);
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function button(element: HTMLElement, label: string): HTMLButtonElement {
+
+    const found = Array.from(element.querySelectorAll('button')).find((candidate) => candidate.textContent?.trim() === label);
+
+    return found as HTMLButtonElement;
+  }
+
+  it('toont de notities met agent en datum', async () => {
+    backend.agentNotes.mockResolvedValue([agentNote()]);
+
+    const element = await render();
+
+    expect(element.textContent).toContain('Integration tests');
+    expect(element.textContent).toContain('Start the db with make db-up first.');
+    expect(element.textContent).toContain('Claude Code, 2026-11-21');
+  });
+
+  it('zegt dat er nog geen notities zijn', async () => {
+    const element = await render();
+
+    expect(element.textContent).toContain('No notes yet');
+  });
+
+  it('bewerkt een notitie', async () => {
+    backend.agentNotes.mockResolvedValue([agentNote()]);
+
+    const element = await render();
+
+    button(element, 'Edit').click();
+    TestBed.tick();
+
+    const text = element.querySelector<HTMLTextAreaElement>('textarea')!;
+
+    text.value = 'Use docker compose.';
+    text.dispatchEvent(new Event('input'));
+    TestBed.tick();
+    button(element, 'Save').click();
+
+    await vi.waitFor(() => expect(backend.updateAgentNote).toHaveBeenCalledWith(REPOSITORY.root, 'n1', 'Integration tests', 'Use docker compose.'));
+  });
+
+  it('wist een notitie met één klik en laadt de lijst opnieuw', async () => {
+    backend.agentNotes.mockResolvedValueOnce([agentNote()]).mockResolvedValue([]);
+
+    const element = await render();
+
+    button(element, 'Delete').click();
+
+    await vi.waitFor(() => expect(backend.deleteAgentNote).toHaveBeenCalledWith(REPOSITORY.root, 'n1'));
+    await vi.waitFor(() => {
+      TestBed.tick();
+
+      expect(element.textContent).toContain('No notes yet');
+    });
+  });
+
+  it('meldt een fout van de backend', async () => {
+    backend.agentNotes.mockResolvedValue([agentNote()]);
+    backend.deleteAgentNote.mockRejectedValue(new AppError('internal', 'disk full'));
+
+    const element = await render();
+
+    button(element, 'Delete').click();
+
+    await vi.waitFor(() => {
+      TestBed.tick();
+
+      expect(element.querySelector('[role=alert]')).not.toBeNull();
+    });
+  });
+});

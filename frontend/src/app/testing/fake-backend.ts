@@ -39,6 +39,7 @@ import {
   Logins,
   LocalThread,
   Handover,
+  AgentNote,
   MergeDossier,
   RoundDiffResult,
   RoundSource,
@@ -133,6 +134,20 @@ export function queueItem(name: string, overrides: Partial<QueueItem> = {}): Que
     rounds: 1,
     feedback: '',
     autoSent: 0,
+    ...overrides,
+  };
+}
+
+/** Een notitie in het gedeelde notitieblok van agents (nice 82). */
+export function agentNote(overrides: Partial<AgentNote> = {}): AgentNote {
+
+  return {
+    id: 'n1',
+    topic: 'Integration tests',
+    text: 'Start the db with make db-up first.',
+    agent: 'Claude Code',
+    created: new Date('2026-11-20T10:00:00Z'),
+    updated: new Date('2026-11-21T10:00:00Z'),
     ...overrides,
   };
 }
@@ -439,7 +454,7 @@ export function endpointStatus(overrides: Partial<EndpointStatus> = {}): Endpoin
     detail: '',
     lastCall: null,
     tools: ['get_state', 'get_status', 'stage_files', 'push'],
-    actions: { stage: false, commit: false, branches: false, sync: false, stash: false, history: false, undo: false, snapshots: false },
+    actions: { stage: false, commit: false, branches: false, sync: false, stash: false, history: false, undo: false, snapshots: false, notes: false },
     ...overrides,
   };
 }
@@ -1092,6 +1107,9 @@ export function createFakeBackend(): FakeBackend {
     }),
     reviewThreads: vi.fn<Backend['reviewThreads']>().mockResolvedValue({ supported: false, found: false, number: 0, url: '', name: 'pull request', threads: [] }),
     sendReviewComments: vi.fn<Backend['sendReviewComments']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
+    agentNotes: vi.fn<Backend['agentNotes']>().mockResolvedValue([]),
+    updateAgentNote: vi.fn<Backend['updateAgentNote']>().mockResolvedValue(agentNote()),
+    deleteAgentNote: vi.fn<Backend['deleteAgentNote']>().mockResolvedValue(undefined),
     localReviewThreads: vi.fn<Backend['localReviewThreads']>().mockResolvedValue([]),
     addLocalReviewComment: vi.fn<Backend['addLocalReviewComment']>().mockResolvedValue(localThread()),
     deleteLocalReviewComment: vi.fn<Backend['deleteLocalReviewComment']>().mockResolvedValue(undefined),

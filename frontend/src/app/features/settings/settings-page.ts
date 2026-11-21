@@ -17,6 +17,7 @@ import { SshKeySettings } from '../credentials/ssh-key-settings';
 import { AutostartSettings } from '../autostart/autostart-settings';
 import { NoticeSettings } from '../notices/notice-settings';
 import { EditorSettings } from './editor-settings';
+import { AgentNotes } from './agent-notes';
 import { SnapshotSettings } from './snapshot-settings';
 import { UpdateSettings } from '../update/update-settings';
 
@@ -36,6 +37,7 @@ const ACTIONS: ActionOption[] = [
   { key: 'history', label: 'Cherry-pick and revert', hint: 'Apply or undo one commit on the current branch. Conflicts are left for you.' },
   { key: 'undo', label: 'Undo', hint: 'Undo an action from the Undo list, such as a commit, a merge or a dropped stash.' },
   { key: 'snapshots', label: 'Restore snapshots', hint: 'Put a snapshot of uncommitted work back in the working tree. It never overwrites newer changes.' },
+  { key: 'notes', label: 'Write notes', hint: 'Let agents write notes in the shared notebook of the repository. Reading the notes is always allowed.' },
 ];
 
 type TabId = 'general' | 'credentials' | 'claude' | 'mcp';
@@ -86,7 +88,10 @@ const PROBLEMS: Record<string, string> = {
  */
 @Component({
   selector: 'app-settings-page',
-  imports: [DatePipe, EditorSettings, ForgeSettings, Icon, IdentitySettings, LoginSettings, SigningSettings, SshKeySettings, SnapshotSettings, UpdateSettings, AutostartSettings, NoticeSettings],
+  imports: [
+    AgentNotes, DatePipe, EditorSettings, ForgeSettings, Icon, IdentitySettings, LoginSettings, SigningSettings, SshKeySettings, SnapshotSettings,
+    UpdateSettings, AutostartSettings, NoticeSettings,
+  ],
   templateUrl: './settings-page.html',
   styleUrl: './settings-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

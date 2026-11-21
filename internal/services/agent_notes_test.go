@@ -1,0 +1,91 @@
+package services
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+)
+
+func TestAgentNotesLimitsAndRedaction(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	dir, workspace := e.root, e.workspace
+	notes := NewNotesService(workspace)
+	agent := NewAgentNotes(notes)
+	ctx := t.Context()
+
+	note, replaced, err := agent.Remember(ctx, dir, "Claude Code", "  Build\n tip ", "Run with https://jan:geheim@example.com/x.git")
+	if err != nil || replaced {
+		t.Fatalf("Remember = %v, %v", replaced, err)
+	}
+	if note.Topic != "Build tip" || strings.Contains(note.Text, "geheim") || note.Agent != "Claude Code" || note.Created.IsZero() {
+		t.Errorf("note = %+v", note)
+	}
+
+	if _, replaced, err := agent.Remember(ctx, dir, "other", "build TIP", "second"); err != nil || !replaced {
+		t.Fatalf("same topic: %v, %v", replaced, err)
+	}
+	if list, _ := notes.List(ctx, dir); len(list) != 1 || list[0].Text != "second" || list[0].Agent != "other" {
+		t.Errorf("list = %+v", list)
+	}
+
+	if _, _, err := agent.Remember(ctx, dir, "", "t", strings.Repeat("x", MaxNoteText+1)); err == nil {
+		t.Error("een te lange tekst hoort af te vallen")
+	}
+	if _, _, err := agent.Remember(ctx, dir, "", strings.Repeat("t", MaxNoteTopic+1), "x"); err == nil {
+		t.Error("een te lang onderwerp hoort af te vallen")
+	}
+
+	for i := 1; i < MaxNotes; i++ {
+		if _, _, err := agent.Remember(ctx, dir, "", fmt.Sprintf("topic %d", i), "x"); err != nil {
+			t.Fatalf("note %d: %v", i, err)
+		}
+	}
+	if _, _, err := agent.Remember(ctx, dir, "", "one too many", "x"); err == nil {
+		t.Error("het maximum aantal notities hoort te gelden")
+	}
+	// Een bestaand onderwerp vervangen kan ook als het blok vol is.
+	if _, replaced, err := agent.Remember(ctx, dir, "", "topic 1", "y"); err != nil || !replaced {
+		t.Errorf("vol blok, bestaand onderwerp: %v, %v", replaced, err)
+	}
+}
+
+func TestNotesServiceEditAndDelete(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	dir, workspace := e.root, e.workspace
+	notes := NewNotesService(workspace)
+	agent := NewAgentNotes(notes)
+	ctx := t.Context()
+
+	first, _, _ := agent.Remember(ctx, dir, "A", "one", "text one")
+	second, _, _ := agent.Remember(ctx, dir, "A", "two", "text two")
+
+	edited, err := notes.Update(ctx, dir, first.ID, "one (edited)", "better")
+	if err != nil || edited.Text != "better" || edited.Agent != "A" {
+		t.Fatalf("Update = %+v, %v", edited, err)
+	}
+	if _, err := notes.Update(ctx, dir, first.ID, "TWO", "x"); err == nil {
+		t.Error("een onderwerp dat al bestaat hoort af te vallen")
+	}
+	if _, err := notes.Update(ctx, dir, "nope", "x", "y"); err == nil {
+		t.Error("een onbekende notitie hoort een fout te geven")
+	}
+
+	// De nieuwste wijziging staat bovenaan.
+	if list, _ := notes.List(ctx, dir); len(list) != 2 || list[0].ID != first.ID {
+		t.Errorf("list = %+v", list)
+	}
+
+	if err := notes.Delete(ctx, dir, second.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := notes.Delete(ctx, dir, second.ID); err != nil {
+		t.Errorf("een tweede Delete is geen fout: %v", err)
+	}
+	if list, _ := notes.List(ctx, dir); len(list) != 1 {
+		t.Errorf("list = %+v", list)
+	}
+}
