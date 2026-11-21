@@ -73,6 +73,7 @@ import {
   CIFeedbackService,
   ReviewFeedbackService,
   LocalReviewService,
+  ReadOrderService,
   SecretService,
   CredentialService,
   DiffArea,
@@ -190,6 +191,7 @@ import {
   RequestInfo,
   ReviewThreads,
   LocalThread,
+  ReadOrder,
   RoundDiffResult,
   SecretHistory,
   SecretScan,
@@ -372,6 +374,8 @@ export type {
   ReviewThread,
   ReviewThreads,
   LocalThread,
+  ReadEntry,
+  ReadOrder,
   RoundDiffResult,
   SecretFinding,
   SecretHistory,
@@ -455,6 +459,7 @@ export {
   SigningAction,
   SigningMethod,
   SigningScope,
+  ReadGroup,
   ScopeReason,
   SmellKind,
   SnapshotReason,
@@ -1860,6 +1865,24 @@ export class Backend {
   roundDiff(root: string, path: string): Promise<RoundDiffResult> {
 
     return call(() => LocalReviewService.RoundDiff(root, path));
+  }
+
+  /** De bestanden van wat `head` veranderde sinds het afsplitspunt met `base`, in leesvolgorde, met de vinkjes van `branch` (nice 70). */
+  readOrderOfRange(root: string, branch: string, base: string, head: string): Promise<ReadOrder> {
+
+    return call(() => ReadOrderService.RangeOrder(root, branch, base, head));
+  }
+
+  /** De bestanden die verschillen tussen de commits `from` en `to` (Compare), in leesvolgorde, met de vinkjes van `branch`. */
+  readOrderOfTree(root: string, branch: string, from: string, to: string): Promise<ReadOrder> {
+
+    return call(() => ReadOrderService.TreeOrder(root, branch, from, to));
+  }
+
+  /** Zet het gelezen-vinkje van een bestand van `branch` aan of uit; `blob` is de versie die de gebruiker zag. */
+  setFileRead(root: string, branch: string, path: string, blob: string, read: boolean): Promise<void> {
+
+    return call(() => ReadOrderService.SetRead(root, branch, path, blob, read));
   }
 
   /** Zoekt geheimen in de gestagede diff (nice 73), zonder de regels die de gebruiker afzette. */

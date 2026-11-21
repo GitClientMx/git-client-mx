@@ -1,0 +1,91 @@
+// De leesvolgorde van een agent-branch (nice 70), in de stijl van de secties van het dossier.
+:host {
+  display: block;
+}
+
+.read {
+  &__line {
+    margin: 0;
+    color: var(--color-text-muted);
+
+    &--error {
+      color: var(--color-danger);
+    }
+  }
+
+  &__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-bottom: var(--space-1);
+  }
+
+  &__only {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-left: auto;
+    font-size: var(--font-size-sm);
+  }
+
+  &__heading {
+    margin: var(--space-2) 0 var(--space-1);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+  }
+
+  &__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__file {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 2px 0;
+    font-size: var(--font-size-sm);
+
+    &--read {
+      color: var(--color-text-muted);
+    }
+  }
+
+  &__badge {
+    min-width: 1.2em;
+    color: var(--color-text-muted);
+    font-family: var(--font-mono);
+    text-align: center;
+  }
+
+  &__name {
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: none;
+    color: inherit;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: default;
+  }
+
+  &__stat {
+    margin-left: auto;
+    color: var(--color-text-muted);
+    font-family: var(--font-mono);
+    white-space: nowrap;
+  }
+
+  &__changed {
+    padding: 0 var(--space-1);
+    border: 1px solid var(--color-warning);
+    border-radius: var(--radius-sm);
+    color: var(--color-warning);
+    white-space: nowrap;
+  }
+}

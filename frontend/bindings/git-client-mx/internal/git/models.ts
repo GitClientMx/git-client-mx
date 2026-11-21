@@ -6,6 +6,28 @@
 import { Create as $Create } from "@wailsio/runtime";
 
 /**
+ * ChangeKind is wat er met een bestand gebeurd is, in de index of in de werkmap.
+ */
+export enum ChangeKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De soorten wijzigingen. None betekent: geen wijziging aan deze kant.
+     */
+    ChangeNone = "",
+    ChangeModified = "modified",
+    ChangeTypeChange = "typechange",
+    ChangeAdded = "added",
+    ChangeDeleted = "deleted",
+    ChangeRenamed = "renamed",
+    ChangeCopied = "copied",
+    ChangeUntracked = "untracked",
+};
+
+/**
  * CommandEntry is één aanroep van git zoals het log hem bewaart.
  */
 export class CommandEntry {
