@@ -46,6 +46,7 @@ import * as SyncService from "./syncservice.js";
 import * as SystemService from "./systemservice.js";
 import * as TaskQueueService from "./taskqueueservice.js";
 import * as TerminalService from "./terminalservice.js";
+import * as TwinService from "./twinservice.js";
 import * as UndoService from "./undoservice.js";
 import * as UpdateService from "./updateservice.js";
 import * as WorktreeService from "./worktreeservice.js";
@@ -95,6 +96,7 @@ export {
     SystemService,
     TaskQueueService,
     TerminalService,
+    TwinService,
     UndoService,
     UpdateService,
     WorktreeService
@@ -337,6 +339,7 @@ export {
     TestSuggestion,
     TreeItem,
     TreeListing,
+    Twin,
     UndoItem,
     UndoKind,
     UpdateStatus,

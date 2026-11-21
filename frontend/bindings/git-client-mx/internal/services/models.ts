@@ -1582,10 +1582,18 @@ export class CleanupBranch {
     "unique": number;
 
     /**
-     * Safe betekent dat er niets alleen op deze branch staat: weghalen verliest geen commits. Alleen
-     * die staan vooraf aangevinkt.
+     * Safe betekent dat er niets alleen op deze branch staat: weghalen verliest geen commits, of elke
+     * commit zit onder een andere hash al in de huidige branch (CleanupSameChange). Alleen die staan
+     * vooraf aangevinkt.
      */
     "safe": boolean;
+
+    /**
+     * SameFiles is een aanwijzing, geen bewijs: de branch is niet gemerged en niet gelijkwaardig, maar
+     * de bestanden die hij wijzigt zijn ook in de huidige branch gewijzigd. Dat past bij een squash-merge,
+     * die één nieuwe patch-id maakt waar `git cherry` niets van vindt. Safe blijft dan onwaar.
+     */
+    "sameFiles": boolean;
 
     /** Creates a new CleanupBranch instance. */
     constructor($$source: Partial<CleanupBranch> = {}) {
@@ -1612,6 +1620,9 @@ export class CleanupBranch {
         }
         if (!("safe" in $$source)) {
             this["safe"] = false;
+        }
+        if (!("sameFiles" in $$source)) {
+            this["sameFiles"] = false;
         }
 
         Object.assign(this, $$source);
@@ -11377,6 +11388,46 @@ export class TreeListing {
             $$parsedSource["entries"] = $$createField2_0($$parsedSource["entries"]);
         }
         return new TreeListing($$parsedSource as Partial<TreeListing>);
+    }
+}
+
+/**
+ * Twin is een commit met dezelfde wijziging als de gevraagde, onder een andere hash.
+ */
+export class Twin {
+    "hash": string;
+    "subject": string;
+
+    /**
+     * Refs zijn de eerste branches die de tweeling bevatten; leeg als hij nergens meer op staat.
+     */
+    "refs": string[];
+
+    /** Creates a new Twin instance. */
+    constructor($$source: Partial<Twin> = {}) {
+        if (!("hash" in $$source)) {
+            this["hash"] = "";
+        }
+        if (!("subject" in $$source)) {
+            this["subject"] = "";
+        }
+        if (!("refs" in $$source)) {
+            this["refs"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Twin instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Twin {
+        const $$createField2_0 = $$createType11;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("refs" in $$parsedSource) {
+            $$parsedSource["refs"] = $$createField2_0($$parsedSource["refs"]);
+        }
+        return new Twin($$parsedSource as Partial<Twin>);
     }
 }
 

@@ -1096,6 +1096,7 @@ export function createFakeBackend(): FakeBackend {
     autoCheckHealth: vi.fn<Backend['autoCheckHealth']>(() => operation({ skipped: false, report: healthReport() })),
     hotspots: vi.fn<Backend['hotspots']>(() => operation(hotspotReport())),
     diffHotspots: vi.fn<Backend['diffHotspots']>(() => Promise.resolve(diffHotspots())),
+    commitTwins: vi.fn<Backend['commitTwins']>().mockResolvedValue([]),
     renormalize: vi.fn<Backend['renormalize']>().mockResolvedValue(0),
     snapshots: vi.fn<Backend['snapshots']>().mockResolvedValue([]),
     takeSnapshot: vi.fn<Backend['takeSnapshot']>().mockResolvedValue(true),

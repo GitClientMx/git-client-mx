@@ -134,6 +134,7 @@
       </dd>
     }
   </dl>
+  <app-commit-twins [hash]="d.hash" (selectCommit)="selectCommit.emit($event)" />
   <!-- Lazy: de handtekening is er niet bij elke commit, en de eerste bundel blijft zo klein. -->
   @defer (on idle) {
     <app-signature-details [hash]="d.hash" />
