@@ -53,6 +53,45 @@ Waarde is mijn inschatting voor iemand die dagelijks met Claude Code-agents werk
 | 60 | Diagnosepakket en prestatiemeting | [Fundament](fundament.md) | S | Midden | Eerste stap: Copy diagnostics; prestatiemeting in CI en fuzz-tests nog niet |
 | 61 | Vragen aan de geschiedenis | [Fundament](fundament.md) | M | Midden | Eerste stap: Ã©Ã©n vraag, Ã©Ã©n antwoord, met geverifieerde bronnen |
 
+## Wat er nog echt moet gebeuren
+
+Stand van 21 nov. 2026, na v0.15.0. Elk open punt uit de kolom Status is in de code nagelopen (geen
+`git apply`, `sparse-checkout`, `maintenance`, `show-origin`, Go-fuzz, benchmark of `gcmx://`-schema
+gevonden). Hieronder staat wat ik nog zou bouwen, op volgorde, en wat ik laat liggen.
+
+**Eerst: nakijken tegen de echte dienst.** Dit is geen nieuw werk, maar het mist nog het bewijs.
+
+| # | Wat | Waarom |
+|---|---|---|
+| 54 | Fix CI failure tegen een echte forge (GitHub, GitLab, Forgejo) | De tests simuleren de forge |
+| 55 | Pull request volgen tegen een echte forge | Per forge een eigen model |
+| 61 | Ask about this repository met een echte Anthropic-sleutel | Alleen met een nagebootste API getest |
+
+**Daarna bouwen, in deze volgorde.**
+
+| Volgorde | # | Wat nog moet | Inspanning | Waarom |
+|---|---|---|---|---|
+| 1 | 45 | **Absorb**: elke gestagede hunk naar de commit die de regels het laatst raakte | M | Het tweede deel van een item met Hoge waarde; blame en fixup zijn er al |
+| 2 | 56 | **Titels van issues** en **New agent from issue** | M | Sluit direct aan op de taakrij (43) |
+| 3 | 44 | **Een keten rebasen** nadat de agent eronder is geland | M | Zonder dit is de keten alleen een weergave |
+| 4 | 48 | **Remotes** (toevoegen, hernoemen, adres, fork-opzet) | S | Dagelijks nodig; config met herkomst kan erna |
+| 5 | 60 | **Fuzz-tests** voor de porcelain- en `-z`-parsers | S | Goedkoop, en vreemde bestandsnamen gaan daar het eerst mis |
+| 6 | 55 | **Opmerkingen in de diff** en naar de agent | L | Pas na het nakijken tegen een echte forge |
+
+**Kan wachten.** Klein of weinig waard voor wie dagelijks met agents werkt: 49 `apply` (waarde
+Laag), 52 `log -S` over alle repositories, 53 syntax-kleuring en Open in my editor, 48 config met
+herkomst, 51 sparse en onderhoud, 60 prestatiemeting in CI.
+
+**Pas als er een aanleiding is.**
+- **51 Graph op schaal.** Eerst meten (zie 60) op een grote repository; zonder meting weet je niet of er iets aan moet.
+- **59 `gcmx://`-links.** Dit schrijft een URL-handler in het register, en een link kan van elders komen. Alleen bouwen als een agent of CI-bericht echt naar de app moet verwijzen.
+
+**Laten liggen.** Dit hoort bij de bedoeling van het item en is geen gat.
+- **61 Vervolgvragen.** Het voorstel zegt zelf: één vraag, één antwoord, geen gesprek.
+- **40 Voorstel van Claude voor de splitsing**, en ongecommitte wijzigingen. De keuzelijst per hunk dekt het gebruik.
+- **43 Vanzelf starten.** Afhankelijkheden tussen taken komen mee met 44, niet los.
+- **58 Een Nederlandse interface.** Bewust besloten op 21 nov. 2026.
+
 ## Waar ik mee zou beginnen
 
 Zes stappen, op volgorde. Eerst wat klein is en meteen merkbaar, dan wat de agent-kant afmaakt.
