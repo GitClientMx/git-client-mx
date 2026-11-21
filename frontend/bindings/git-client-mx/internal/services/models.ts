@@ -8180,17 +8180,17 @@ export enum ScopeReason {
     $zero = "",
 
     /**
-     * ScopeOtherDir: het bestand ligt in een andere map dan wat de opdracht noemt.
+     * ScopeOtherDir is: het bestand ligt in een andere map dan wat de opdracht noemt.
      */
     ScopeOtherDir = "other-dir",
 
     /**
-     * ScopeLockfile: een lockfile van een pakketbeheerder; dat is een dependency die veranderde.
+     * ScopeLockfile is: een lockfile van een pakketbeheerder; dat is een dependency die veranderde.
      */
     ScopeLockfile = "lockfile",
 
     /**
-     * ScopeReformat: alleen witruimte veranderde (inspringing, regeleinden), geen inhoud.
+     * ScopeReformat is: alleen witruimte veranderde (inspringing, regeleinden), geen inhoud.
      */
     ScopeReformat = "reformat",
 };
