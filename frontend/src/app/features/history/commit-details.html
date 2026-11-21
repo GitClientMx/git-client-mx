@@ -6,10 +6,6 @@
       <app-icon [name]="copied() ? 'check' : 'copy'" [size]="14" />
       {{ copied() ? 'Copied' : 'Copy hash' }}
     </button>
-    <button type="button" class="button button--small" title="The files as they were in this commit" (click)="navigation.showTree(d.hash)">
-      <app-icon name="folder" [size]="14" />
-      Browse files
-    </button>
     @if (menu(); as actions) {
       <button type="button" class="button button--small" [cdkMenuTriggerFor]="actions">
         <app-icon name="menu" [size]="14" />

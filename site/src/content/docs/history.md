@@ -175,8 +175,8 @@ issue can influence what the agent is asked to do.
 
 ### Browse the files of a commit
 
-**Browse files** in the commit details shows the folders and files as they were in that commit, without
-checking anything out. The **Browse files** tab, behind Search, opens the same view on the commit HEAD points to.
+The **Browse files** tab, behind Search, shows the folders and files as they were in the commit HEAD points to,
+without checking anything out.
 
 The page works like File Explorer:
 
