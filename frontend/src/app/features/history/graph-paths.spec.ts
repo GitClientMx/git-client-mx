@@ -28,6 +28,10 @@ describe('graphPaths', () => {
     expect(laneX(3)).toBe(49);
   });
 
+  it('geeft een kleurnummer vanaf 1000 de kleur van een agent', () => {
+    expect(graphColor(1003)).toBe('var(--agent-lane-3)');
+  });
+
   it('begint na acht kleuren opnieuw', () => {
     expect(graphColor(2)).toBe('var(--graph-2)');
     expect(graphColor(10)).toBe('var(--graph-2)');

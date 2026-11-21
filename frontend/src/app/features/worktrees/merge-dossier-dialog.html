@@ -1,5 +1,5 @@
 <div class="dialog dialog--wide dossier">
-  <h2 id="dossier-title" class="dialog__title">Merge {{ context.branch }} into {{ context.base }}?</h2>
+  <h2 id="dossier-title" class="dialog__title">{{ readOnly ? 'Dossier of ' + context.branch : 'Merge ' + context.branch + ' into ' + context.base + '?' }}</h2>
   <div id="dossier-lines" class="dialog__message dossier__lines">
     @for (line of context.lines; track $index) {
       <p>{{ line }}</p>
@@ -251,9 +251,11 @@
         Suggest with Claude
       </button>
     }
-    <button type="button" class="button" cdkFocusInitial (click)="ref.close(null)">Cancel</button>
-    <button type="button" class="button button--primary" [class.button--danger]="needsBoundaryCheck()" [disabled]="!canConfirm()" (click)="confirm()">
-      {{ retest() ? 'Retest with this message' : 'Merge' }}
-    </button>
+    <button type="button" class="button" cdkFocusInitial (click)="ref.close(null)">{{ readOnly ? 'Close' : 'Cancel' }}</button>
+    @if (!readOnly) {
+      <button type="button" class="button button--primary" [class.button--danger]="needsBoundaryCheck()" [disabled]="!canConfirm()" (click)="confirm()">
+        {{ retest() ? 'Retest with this message' : 'Merge' }}
+      </button>
+    }
   </div>
 </div>

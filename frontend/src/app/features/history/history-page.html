@@ -28,6 +28,7 @@
     Ask
   </button>
   <button type="button" class="button button--small" title="How much of each folder an agent wrote, and how much of it still stands" (click)="agentShare()">Agents</button>
+  <app-agent-lane-toggles />
   <input class="toolbar__input" type="search" placeholder="Search messages" aria-label="Search commit messages" [value]="store.query().text" (input)="onSearch('text', $event)" />
   <input class="toolbar__input" type="search" placeholder="Author" aria-label="Filter by author" [value]="store.query().author" (input)="onSearch('author', $event)" />
   <input class="toolbar__input" type="search" placeholder="Path, e.g. src/app" aria-label="Filter by path" [value]="store.query().path" (input)="onSearch('path', $event)" />
@@ -97,8 +98,9 @@
     <p class="message">{{ store.cancelled() ? 'Search canceled.' : store.filtered() ? 'No commits found.' : 'This branch has no commits yet.' }}</p>
   } @else {
     <app-commit-list
-      [entries]="store.entries()"
-      [graph]="store.graph()"
+      [entries]="agentLanes.entries()"
+      [graph]="store.graph() && !agentLanes.only()"
+      [agents]="agentLanes.lanes()"
       [lanes]="store.graphWidth()"
       [selected]="store.selected()"
       [second]="second()"
@@ -111,6 +113,7 @@
       (nearEnd)="loadMore()"
       (visible)="ci.show($event); signatures.show($event)"
       (openCi)="ci.open($event)"
+      (openAgent)="openAgentDossier($event)"
     />
   }
 </section>

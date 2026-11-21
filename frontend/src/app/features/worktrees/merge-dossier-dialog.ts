@@ -33,6 +33,8 @@ export interface MergeDossierContext {
    * dan kan mergen pas na een vinkje dat de gebruiker ze bekeek.
    */
   boundaries?: BoundaryFile[];
+  /** Alleen lezen, zoals vanuit de graph in Historie (87): geen bericht en geen merge, alleen Close. */
+  readOnly?: boolean;
 }
 
 /**
@@ -131,13 +133,14 @@ export class MergeDossierDialog {
   /** In de wachtrij is een ander bericht een nieuwe proef-merge, met opnieuw de tests. */
   protected readonly retest = computed(() => this.context.queued && this.edited());
   /** Zonder dossier in de wachtrij is het bericht onbekend: dan landt de proef-merge zoals hij is. */
-  protected readonly showEditor = computed(() => !this.loading() && (!this.context.queued || this.dossier() !== null));
+  protected readonly readOnly = this.context.readOnly === true;
+  protected readonly showEditor = computed(() => !this.readOnly && !this.loading() && (!this.context.queued || this.dossier() !== null));
   /** Mergen over een grens heen kan pas met het vinkje; opnieuw testen merget nog niets. */
   protected readonly needsBoundaryCheck = computed(() => this.boundaries.length > 0 && !this.retest());
   protected readonly canConfirm = computed(() => !this.loading() && (!this.showEditor() || this.message().trim() !== '')
     && (!this.needsBoundaryCheck() || this.boundariesChecked()));
   /** Claude om een bericht vragen kan bij een gewone merge; in de wachtrij deed die dat al. */
-  protected readonly canSuggest = computed(() => !this.context.queued && this.dossier() !== null && this.assistant.hasKey());
+  protected readonly canSuggest = computed(() => !this.readOnly && !this.context.queued && this.dossier() !== null && this.assistant.hasKey());
   /** Zonder opdracht in het dossier valt er niets te vergelijken, dus dan ook geen knop. */
   protected readonly canCheckScope = computed(() => (this.dossier()?.requests.length ?? 0) > 0 && this.assistant.hasKey());
   protected readonly sourceText = computed(() => (this.edited() ? 'Edited by you.' : SOURCES[this.source()]));

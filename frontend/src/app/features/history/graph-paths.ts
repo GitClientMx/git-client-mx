@@ -42,8 +42,18 @@ export function graphPaths(row: GraphRow): GraphPath[] {
   });
 }
 
-/** De CSS-kleur van baan-kleur `color`; het palet heeft acht kleuren en begint daarna opnieuw. */
+/** Kleurnummers vanaf hier zijn agent-kleuren (zie agent-lanes.ts); gelijk aan AGENT_COLOR_BASE. */
+const AGENT_BASE = 1000;
+
+/**
+ * De CSS-kleur van baan-kleur `color`; het palet heeft acht kleuren en begint daarna opnieuw. Een
+ * kleurnummer vanaf 1000 is de vaste kleur van een agent (--agent-lane-n).
+ */
 export function graphColor(color: number): string {
+
+  if (color >= AGENT_BASE) {
+    return `var(--agent-lane-${(color - AGENT_BASE) % 8})`;
+  }
 
   return `var(--graph-${color % 8})`;
 }

@@ -33,6 +33,9 @@ import { StashRetry } from '../stash/stash-retry';
 import { CommitDetailsView } from './commit-details';
 import { CommitList } from './commit-list';
 import { HotspotsTab } from './hotspots-tab';
+import { confirmMergeDossier } from '../worktrees/merge-dossier-dialog';
+import { AgentLaneStore } from './agent-lane-store';
+import { AgentLaneToggles } from './agent-lane-toggles';
 import { askBackport } from './backport-dialog';
 import { askCreateTag } from './create-tag-dialog';
 import { askReset } from './reset-dialog';
@@ -77,7 +80,7 @@ interface MenuCommit {
  */
 @Component({
   selector: 'app-history-page',
-  imports: [ErrorBanner, HotspotsTab, CdkMenu, CdkMenuItem, CommitList, CommitDetailsView, DiffPanel, Icon, Splitter, AskClaude, StashRetry, FailedPickActions],
+  imports: [AgentLaneToggles, ErrorBanner, HotspotsTab, CdkMenu, CdkMenuItem, CommitList, CommitDetailsView, DiffPanel, Icon, Splitter, AskClaude, StashRetry, FailedPickActions],
   templateUrl: './history-page.html',
   styleUrl: './history-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -95,6 +98,7 @@ export class HistoryPage {
   protected readonly branches = inject(BranchStore);
   protected readonly operations = inject(OperationStore);
   protected readonly bisect = inject(BisectStore);
+  protected readonly agentLanes = inject(AgentLaneStore);
   protected readonly verdicts = BisectVerdict;
   private readonly changes = inject(ChangesStore);
   private readonly dialog = inject(Dialog);
@@ -289,6 +293,16 @@ export class HistoryPage {
   protected toggleAll(): void {
 
     this.store.setQuery({ all: !this.store.query().all });
+  }
+
+  /** Klik op het label van een agent-branch in de graph: zijn dossier, om te lezen. */
+  protected openAgentDossier(path: string): void {
+
+    const context = this.agentLanes.dossierOf(path);
+
+    if (context !== null) {
+      void confirmMergeDossier(this.dialog, context);
+    }
   }
 
   protected agentShare(): void {
