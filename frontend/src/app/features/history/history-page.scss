@@ -1,9 +1,53 @@
-// De details houden altijd hun minimale hoogte, onderaan: is er te weinig ruimte, dan krimpt de
-// lijst, niet de details. history-page.ts houdt de splitter binnen dezelfde grens.
+// De weergaven Commits en Hotspots: een balk met tabbladen boven de inhoud van de gekozen weergave.
 :host {
   display: grid;
-  grid-template-rows: auto auto minmax(0, var(--list-height)) 4px minmax(var(--details-min-height), 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   height: 100%;
+}
+
+.views {
+  display: flex;
+  gap: var(--space-1);
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+
+  &__tab {
+    margin-bottom: -1px;
+    padding: var(--space-1) var(--space-3);
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--color-text-muted);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--color-text);
+    }
+
+    &[aria-selected='true'] {
+      border-bottom-color: var(--color-accent);
+      color: var(--color-text);
+      font-weight: 600;
+    }
+  }
+}
+
+.hotspots {
+  min-height: 0;
+}
+
+// De details houden altijd hun minimale hoogte, onderaan: is er te weinig ruimte, dan krimpt de
+// lijst, niet de details. history-page.ts houdt de splitter binnen dezelfde grens.
+.commits {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, var(--list-height)) 4px minmax(var(--details-min-height), 1fr);
+  min-height: 0;
+
+  // `display` hierboven wint van het attribuut hidden.
+  &[hidden] {
+    display: none;
+  }
 }
 
 // Een invoerveld of keuzelijst in de toolbar.

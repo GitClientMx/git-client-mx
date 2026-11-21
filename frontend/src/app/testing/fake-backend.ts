@@ -69,6 +69,7 @@ import {
 } from '../core/wails/backend';
 import { noBisect } from './bisect-fixture';
 import { healthReport } from './fake-health';
+import { diffHotspots, hotspotReport } from './fake-hotspots';
 import { signingInfo, signingPlan } from './fake-signing';
 import { rebaseCommit, rebasePlan } from './rebase-fixture';
 
@@ -1078,6 +1079,8 @@ export function createFakeBackend(): FakeBackend {
     enableLongPaths: vi.fn<Backend['enableLongPaths']>().mockResolvedValue(undefined),
     writeGitattributes: vi.fn<Backend['writeGitattributes']>().mockResolvedValue(undefined),
     autoCheckHealth: vi.fn<Backend['autoCheckHealth']>(() => operation({ skipped: false, report: healthReport() })),
+    hotspots: vi.fn<Backend['hotspots']>(() => operation(hotspotReport())),
+    diffHotspots: vi.fn<Backend['diffHotspots']>(() => Promise.resolve(diffHotspots())),
     renormalize: vi.fn<Backend['renormalize']>().mockResolvedValue(0),
     snapshots: vi.fn<Backend['snapshots']>().mockResolvedValue([]),
     takeSnapshot: vi.fn<Backend['takeSnapshot']>().mockResolvedValue(true),

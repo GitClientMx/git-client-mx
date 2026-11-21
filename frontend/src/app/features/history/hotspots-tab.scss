@@ -1,0 +1,128 @@
+:host {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  height: 100%;
+}
+
+%field {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+
+  &__field {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  &__select {
+    @extend %field;
+  }
+
+  &__status {
+    margin-left: auto;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+}
+
+.note {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.scroll {
+  min-height: 0;
+  overflow: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+
+  th,
+  td {
+    padding: var(--space-1) var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  th {
+    position: sticky;
+    top: 0;
+    background: var(--color-bg-subtle);
+  }
+
+  tbody tr:hover {
+    background: var(--color-bg-hover);
+  }
+
+  &__number {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  &__path {
+    max-width: 420px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__sort,
+  &__count {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  &__sort {
+    font-weight: 600;
+  }
+
+  &__count {
+    color: var(--color-accent-text);
+    text-decoration: underline;
+    text-decoration-style: dotted;
+
+    &:hover {
+      text-decoration-style: solid;
+    }
+  }
+}
+
+// De risico-aanwijzing: een woord, niet alleen een kleur.
+.risk {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-text-muted);
+
+  &--medium {
+    border-color: var(--color-warning);
+    color: var(--color-warning);
+  }
+
+  &--high {
+    border-color: var(--color-danger);
+    color: var(--color-danger);
+  }
+}

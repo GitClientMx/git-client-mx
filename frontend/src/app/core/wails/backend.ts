@@ -89,6 +89,10 @@ import {
   AutoHealth,
   HealthReport,
   HealthService,
+  DiffHotspots,
+  HotspotQuery,
+  HotspotReport,
+  HotspotService,
   IgnoreReason,
   IgnoreResult,
   IgnoreScope,
@@ -250,6 +254,10 @@ export type {
   Head,
   AutoHealth,
   HealthReport,
+  DiffHotspots,
+  Hotspot,
+  HotspotQuery,
+  HotspotReport,
   IgnoreReason,
   IgnoreResult,
   HistoryQuery,
@@ -364,7 +372,7 @@ export type {
 export type { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
 export type { CommandEntry } from '@bindings/git-client-mx/internal/git';
 export { CIState } from '@bindings/git-client-mx/internal/forge';
-export { AttentionKind, IgnoreScope, MergeOutlookKind, PatchKind } from '@bindings/git-client-mx/internal/services';
+export { AttentionKind, IgnoreScope, MergeOutlookKind, PatchKind, RiskLevel } from '@bindings/git-client-mx/internal/services';
 
 /** De CI-status per commit-hash; een commit zonder status staat er niet in. */
 export type CiStatuses = Partial<Record<string, CIState>>;
@@ -644,6 +652,21 @@ export class Backend {
   autoCheckHealth(root: string): Operation<AutoHealth> {
 
     return operation(() => HealthService.AutoCheck(root));
+  }
+
+  /**
+   * De hotspots van de repository: per bestand churn, auteurs en fixes uit `git log --numstat`, met een
+   * risico-aanwijzing. Afbreekbaar; een grote geschiedenis kost tijd.
+   */
+  hotspots(root: string, query: HotspotQuery): Operation<HotspotReport> {
+
+    return operation(() => HotspotService.Hotspots(root, query));
+  }
+
+  /** Welke van `paths` hoog of middelhoog staan in de hotspots; voor het label in de diff. */
+  diffHotspots(root: string, paths: string[]): Promise<DiffHotspots> {
+
+    return call(() => HotspotService.DiffHotspots(root, paths));
   }
 
   /**
