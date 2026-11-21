@@ -22,6 +22,30 @@ export function Abort(root: string): $CancellablePromise<void> {
 }
 
 /**
+ * Absorb neemt de hunks uit AbsorbPlan op in hun commits. head is Head uit AbsorbPlan. Staat een
+ * van die commits al op een remote branch, dan herschrijft dit hem en alles erna, en dat mag alleen
+ * met allowPushed. Wat niet opgaat, blijft in de werkmap staan.
+ * 
+ * De fixup-commits worden gebouwd uit bomen (zonder de index of de werkmap aan te raken); pas
+ * daarna schuift de branch op en volgt een autosquash-rebase, net als bij Fixup. Stopt git voor
+ * conflicten, dan is de fout conflict en loopt de rebase nog; is hij af, dan kan het geheel terug
+ * met Undo.
+ */
+export function Absorb(root: string, head: string, allowPushed: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2642993737, root, head, allowPushed);
+}
+
+/**
+ * AbsorbPlan geeft per gestagede hunk de commit waarin hij opgaat, of waarom hij blijft staan. Er
+ * moet iets gestaged zijn.
+ */
+export function AbsorbPlan(root: string): $CancellablePromise<$models.AbsorbPlan> {
+    return $Call.ByID(1786898550, root).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * CherryPick past commit hash toe op de huidige branch. Stopt git voor conflicten, dan is de fout
  * conflict en loopt de cherry-pick nog. Een merge-commit kan niet: welke kant zou het zijn?
  */
@@ -55,7 +79,7 @@ export function DiscardFailedPick(root: string): $CancellablePromise<void> {
  */
 export function FailedPick(root: string): $CancellablePromise<$models.FailedPick> {
     return $Call.ByID(1317216044, root).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
 }
 
@@ -77,7 +101,7 @@ export function Fixup(root: string, target: string, head: string, allowPushed: b
  */
 export function FixupPlan(root: string): $CancellablePromise<$models.FixupPlan> {
     return $Call.ByID(942591073, root).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -97,7 +121,7 @@ export function InteractiveRebase(root: string, request: $models.RebaseRequest):
  */
 export function InteractiveRebasePlan(root: string, $from: string): $CancellablePromise<$models.RebasePlan> {
     return $Call.ByID(2413740511, root, $from).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
 }
 
@@ -127,7 +151,7 @@ export function MergeWithMessage(root: string, ref: string, message: string): $C
  */
 export function PredictMerge(root: string, ref: string): $CancellablePromise<$models.MergeOutlook> {
     return $Call.ByID(4193422923, root, ref).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
     });
 }
 
@@ -182,13 +206,14 @@ export function SplitCommits(root: string, request: $models.SplitRequest): $Canc
  */
 export function SplitPlan(root: string, $from: string): $CancellablePromise<$models.SplitPlan> {
     return $Call.ByID(1814735647, root, $from).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType5($result);
     });
 }
 
 // Private type creation functions
-const $$createType0 = $models.FailedPick.createFrom;
-const $$createType1 = $models.FixupPlan.createFrom;
-const $$createType2 = $models.RebasePlan.createFrom;
-const $$createType3 = $models.MergeOutlook.createFrom;
-const $$createType4 = $models.SplitPlan.createFrom;
+const $$createType0 = $models.AbsorbPlan.createFrom;
+const $$createType1 = $models.FailedPick.createFrom;
+const $$createType2 = $models.FixupPlan.createFrom;
+const $$createType3 = $models.RebasePlan.createFrom;
+const $$createType4 = $models.MergeOutlook.createFrom;
+const $$createType5 = $models.SplitPlan.createFrom;

@@ -12,6 +12,7 @@ import { SUMMARY_HARD_LIMIT, SUMMARY_SOFT_LIMIT, composeMessage, splitMessage } 
 import { Icon } from '../../shared/ui/icon';
 import { AskClaude } from '../assistant/ask-claude';
 import { IdentityFix } from '../credentials/identity-fix';
+import { confirmAbsorb } from './absorb-dialog';
 import { chooseFixupTarget } from './fixup-dialog';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { showReview } from './review-dialog';
@@ -201,6 +202,26 @@ export class CommitPanel {
 
     if (choice !== null) {
       await this.operations.fixup(choice.target, plan.head, choice.allowPushed);
+    }
+  }
+
+  /**
+   * Neemt elke gestagede hunk op in de commit die zijn regels het laatst veranderde. De dialoog toont
+   * eerst wat waar heen gaat en wat blijft staan; stopt de rebase voor een conflict, dan neemt de balk
+   * bovenaan het over.
+   */
+  protected async absorb(): Promise<void> {
+
+    const plan = await this.operations.absorbPlan();
+
+    if (plan === null) {
+      return;
+    }
+
+    const choice = await confirmAbsorb(this.dialog, plan);
+
+    if (choice !== null) {
+      await this.operations.absorb(plan.head, choice.allowPushed);
     }
   }
 

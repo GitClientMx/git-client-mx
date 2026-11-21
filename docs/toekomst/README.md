@@ -35,7 +35,7 @@ Waarde is mijn inschatting voor iemand die dagelijks met Claude Code-agents werk
 | 42 | Meldingen als een agent op je wacht | [Agents](agents.md) | S | Hoog | Klaar |
 | 43 | Taakrij: opdrachten klaarzetten voor agents | [Agents](agents.md) | M | Hoog | Klaar (eerste stap): de rij; geen vanzelf starten en geen afhankelijkheden |
 | 44 | Agent-ketens (gestapelde branches) | [Agents](agents.md) | L | Midden | Klaar (eerste stap): de keten en de bewaking; geen rebase van een keten |
-| 45 | Fixup en absorb | [Dagelijks](dagelijks.md) | M | Hoog | Klaar (eerste stap): fixup; absorb nog niet |
+| 45 | Fixup en absorb | [Dagelijks](dagelijks.md) | M | Hoog | Klaar: fixup en absorb per hunk; wat niet eenduidig is blijft staan |
 | 46 | Voorspellen of een merge botst, voor je mergt | [Dagelijks](dagelijks.md) | S | Hoog | Klaar |
 | 47 | Branches opruimen | [Dagelijks](dagelijks.md) | S | Midden | Klaar |
 | 48 | `.gitignore`, remotes, config en hooks | [Dagelijks](dagelijks.md) | M | Hoog | Klaar (eerste stap): `.gitignore` en hooks; remotes en config nog niet |
@@ -67,16 +67,15 @@ gevonden). Hieronder staat wat ik nog zou bouwen, op volgorde, en wat ik laat li
 | 55 | Pull request volgen tegen een echte forge | Per forge een eigen model |
 | 61 | Ask about this repository met een echte Anthropic-sleutel | Alleen met een nagebootste API getest |
 
-**Daarna bouwen, in deze volgorde.**
+**Daarna bouwen, in deze volgorde.** (Absorb, 45, is klaar op 21 nov. 2026.)
 
 | Volgorde | # | Wat nog moet | Inspanning | Waarom |
 |---|---|---|---|---|
-| 1 | 45 | **Absorb**: elke gestagede hunk naar de commit die de regels het laatst raakte | M | Het tweede deel van een item met Hoge waarde; blame en fixup zijn er al |
-| 2 | 56 | **Titels van issues** en **New agent from issue** | M | Sluit direct aan op de taakrij (43) |
-| 3 | 44 | **Een keten rebasen** nadat de agent eronder is geland | M | Zonder dit is de keten alleen een weergave |
-| 4 | 48 | **Remotes** (toevoegen, hernoemen, adres, fork-opzet) | S | Dagelijks nodig; config met herkomst kan erna |
-| 5 | 60 | **Fuzz-tests** voor de porcelain- en `-z`-parsers | S | Goedkoop, en vreemde bestandsnamen gaan daar het eerst mis |
-| 6 | 55 | **Opmerkingen in de diff** en naar de agent | L | Pas na het nakijken tegen een echte forge |
+| 1 | 56 | **Titels van issues** en **New agent from issue** | M | Sluit direct aan op de taakrij (43) |
+| 2 | 44 | **Een keten rebasen** nadat de agent eronder is geland | M | Zonder dit is de keten alleen een weergave |
+| 3 | 48 | **Remotes** (toevoegen, hernoemen, adres, fork-opzet) | S | Dagelijks nodig; config met herkomst kan erna |
+| 4 | 60 | **Fuzz-tests** voor de porcelain- en `-z`-parsers | S | Goedkoop, en vreemde bestandsnamen gaan daar het eerst mis |
+| 5 | 55 | **Opmerkingen in de diff** en naar de agent | L | Pas na het nakijken tegen een echte forge |
 
 **Kan wachten.** Klein of weinig waard voor wie dagelijks met agents werkt: 49 `apply` (waarde
 Laag), 52 `log -S` over alle repositories, 53 syntax-kleuring en Open in my editor, 48 config met

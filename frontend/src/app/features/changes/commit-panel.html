@@ -43,6 +43,15 @@
       >
         Fix up…
       </button>
+      <button
+        type="button"
+        class="button button--small"
+        [disabled]="!canFixup()"
+        title="Send each staged change to the commit that last changed those lines"
+        (click)="absorb()"
+      >
+        Absorb…
+      </button>
       @if (assistant.hasKey()) {
         <span class="commit__claude">
           <button

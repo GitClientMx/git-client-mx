@@ -108,6 +108,7 @@ import {
   SearchProgress,
   MergeDossier,
   MergeQueue as MergeQueueService,
+  AbsorbPlan,
   FixupPlan,
   MergeOutlook,
   MergeQueueList,
@@ -258,6 +259,8 @@ export type {
   LogPage,
   SearchProgress,
   MergeDossier,
+  AbsorbHunk,
+  AbsorbPlan,
   FixupPlan,
   MergeOutlook,
   Patch,
@@ -1179,6 +1182,18 @@ export class Backend {
   fixup(root: string, target: string, head: string, allowPushed: boolean): Promise<void> {
 
     return call(() => OperationService.Fixup(root, target, head, allowPushed));
+  }
+
+  /** Per gestagede hunk de commit waarin hij opgaat, of waarom hij blijft staan. */
+  absorbPlan(root: string): Promise<AbsorbPlan> {
+
+    return call(() => OperationService.AbsorbPlan(root));
+  }
+
+  /** Neemt elke gestagede hunk op in de commit die zijn regels het laatst veranderde (fixup! en autosquash). */
+  absorb(root: string, head: string, allowPushed: boolean): Promise<void> {
+
+    return call(() => OperationService.Absorb(root, head, allowPushed));
   }
 
   /** Voorspelt wat een merge van `ref` in de huidige branch zou doen, zonder iets te veranderen. */

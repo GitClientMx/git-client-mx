@@ -85,6 +85,8 @@ export {
 };
 
 export {
+    AbsorbHunk,
+    AbsorbPlan,
     AgentState,
     AgentStatus,
     AskpassRequest,

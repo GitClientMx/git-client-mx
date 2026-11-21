@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, FailedPick, FixupPlan, MergeOutlook, OperationKind, OperationState, RebasePlan, RebaseRequest, SplitPlan, SplitRequest } from '../wails/backend';
+import { AbsorbPlan, Backend, FailedPick, FixupPlan, MergeOutlook, OperationKind, OperationState, RebasePlan, RebaseRequest, SplitPlan, SplitRequest } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
 import { StashStore } from './stash-store';
@@ -108,6 +108,34 @@ export class OperationStore {
   fixup(target: string, head: string, allowPushed: boolean): Promise<OperationOutcome> {
 
     return this.act((root) => this.backend.fixup(root, target, head, allowPushed), 'the fixup');
+  }
+
+  /**
+   * Haalt op waar elke gestagede hunk heen gaat. `null` als dat niet lukte; de reden staat dan in `error`.
+   */
+  async absorbPlan(): Promise<AbsorbPlan | null> {
+
+    const root = this.root();
+
+    if (root === null || this.busyState()) {
+      return null;
+    }
+
+    this.errorState.set(null);
+
+    try {
+      return await this.backend.absorbPlan(root);
+    } catch (error) {
+      this.errorState.set(toAppError(error));
+
+      return null;
+    }
+  }
+
+  /** Neemt elke gestagede hunk op in de commit die zijn regels het laatst veranderde. */
+  absorb(head: string, allowPushed: boolean): Promise<OperationOutcome> {
+
+    return this.act((root) => this.backend.absorb(root, head, allowPushed), 'the absorb');
   }
 
   /** Merget een branch, remote branch of tag in de huidige branch. */

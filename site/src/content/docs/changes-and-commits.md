@@ -113,6 +113,24 @@ in your working tree. **Undo** brings the branch back and stages the fix again.
 - A commit that is already on a remote is rewritten too, and you must force push afterwards. The dialog
   asks for a tick before it does that.
 
+
+### Absorb the staged changes
+
+When one fix belongs in one commit, **Fix up…** is enough. When you stage several fixes at once, press
+**Absorb…** next to it. The app sends each staged change to the commit that last changed those lines
+(found with blame), among your last commits up to the first merge commit.
+
+The dialog shows, per commit, which changes go into it, and below that what stays where it is, with the
+reason. A change stays when it touches lines of more than one commit, when the lines come from an older
+commit or a merge, or when the file is new, deleted, renamed or binary. A change that only adds lines
+goes to a commit when the lines above and below it belong to that same commit.
+
+Press **Absorb** and the app saves a [snapshot](../lost-and-found/), builds one `fixup!` commit per
+target and folds them in with an autosquash rebase, like **Fix up…** does. The commit messages stay as
+they are. What did not go in stays in your working tree. **Undo** brings the branch back and stages the
+absorbed changes again. A commit that is already on a remote is rewritten too, so the dialog asks for a
+tick first.
+
 ### Ignore a file
 
 A build folder, a log file, a local settings file: things you never want in Changes. Right-click an unstaged
