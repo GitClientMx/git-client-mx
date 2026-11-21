@@ -201,6 +201,35 @@ describe('HistoryPage', () => {
     expect(copy).toHaveBeenCalledWith(expect.stringMatching(/^bbbbbbb2/));
   });
 
+  it('opent de details op het tabblad Files, met de gegevens van de commit in het tabblad Details', async () => {
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('[data-hash="bbbbbbb2"]')).not.toBeNull());
+    root.querySelector<HTMLElement>('[data-hash="bbbbbbb2"] .commit__subject')?.click();
+
+    const tab = (id: string): HTMLElement => root.querySelector<HTMLElement>(`#commit-tab-${id}`)!;
+    const panel = (id: string): HTMLElement => root.querySelector<HTMLElement>(`#commit-panel-${id}`)!;
+
+    await vi.waitFor(() => expect(root.querySelector('#commit-tab-files')).not.toBeNull());
+
+    // Files staat open: de lijst met bestanden is er, de gegevens zijn verborgen.
+    expect(tab('files').getAttribute('aria-selected')).toBe('true');
+    expect(tab('details').getAttribute('aria-selected')).toBe('false');
+    expect(panel('files').hidden).toBe(false);
+    expect(panel('details').hidden).toBe(true);
+    expect(tab('files').textContent).toMatch(/Files\s+\d+/);
+
+    tab('details').click();
+    await vi.waitFor(() => expect(panel('details').hidden).toBe(false));
+    expect(panel('files').hidden).toBe(true);
+    expect(panel('details').querySelector('.meta__facts')?.textContent).toContain('Author');
+
+    // Pijltjes wisselen van tabblad, en de keuze is bij Files ook terug te vinden.
+    tab('details').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(tab('files').getAttribute('aria-selected')).toBe('true'));
+    expect(panel('files').hidden).toBe(false);
+  });
+
   it('kiest met de pijltjes de volgende commit', async () => {
     const root = await render();
     const list = root.querySelector<HTMLElement>('app-commit-list');

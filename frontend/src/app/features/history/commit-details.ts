@@ -2,7 +2,7 @@ import { Listbox, Option } from '@angular/aria/listbox';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, TemplateRef, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, TemplateRef, computed, inject, input, output, signal } from '@angular/core';
 
 import { FileNavigation } from '../../core/state/file-navigation';
 import { ChangeKind, CommitDetails, CommitFile } from '../../core/wails/backend';
@@ -11,18 +11,26 @@ import { Icon } from '../../shared/ui/icon';
 import { LinkedText } from '../../shared/ui/linked-text';
 import { splitPath } from '../../shared/paths';
 import { RefChips } from './ref-chips';
-import { PluralPipe } from '../../shared/ui/plural-pipe';
 import { SignatureDetails } from './signature-details';
 
+/** De tabbladen van de details: de gewijzigde bestanden (het eerste, dat open staat) en de gegevens van de commit. */
+type DetailsTab = 'files' | 'details';
+
+const TABS: { id: DetailsTab; label: string }[] = [
+  { id: 'files', label: 'Files' },
+  { id: 'details', label: 'Details' },
+];
+
 /**
- * De gekozen commit: bericht, auteur, datum, hash, ouders, de handtekening en de gewijzigde bestanden.
+ * De gekozen commit: bovenaan de titel, daaronder twee tabbladen: de gewijzigde bestanden, en de gegevens (bericht, auteur,
+ * datum, hash, ouders, de vraag van de agent en de handtekening).
  *
  * De bestandenlijst werkt als die op de wijzigingenpagina: Aria navigeert (readonly), de selectie
  * volgt de focus.
  */
 @Component({
   selector: 'app-commit-details',
-  imports: [PluralPipe, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, Icon, LinkedText, Listbox, Option, RefChips, SignatureDetails],
+  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, Icon, LinkedText, Listbox, Option, RefChips, SignatureDetails],
   templateUrl: './commit-details.html',
   styleUrl: './commit-details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,6 +50,9 @@ export class CommitDetailsView {
   readonly selectCommit = output<string>();
 
   protected readonly clipboard = inject(Clipboard);
+  protected readonly tabs = TABS;
+  /** Het open tabblad: de bestanden, tot de gebruiker de gegevens kiest; dat blijft zo bij een andere commit. */
+  protected readonly tab = signal<DetailsTab>('files');
   protected readonly navigation = inject(FileNavigation);
   /** Van een verwijderd bestand is er op deze commit niets om blame op te doen. */
   protected readonly deleted = ChangeKind.ChangeDeleted;
@@ -88,6 +99,25 @@ export class CommitDetailsView {
   protected dir(file: CommitFile): string {
 
     return splitPath(file.path).dir;
+  }
+
+  /** Pijltjes, Home en End wisselen van tabblad, zoals bij Instellingen. */
+  protected onTabKey(event: KeyboardEvent): void {
+
+    const index = TABS.findIndex((item) => item.id === this.tab());
+    const target = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: TABS.length - 1 }[event.key];
+
+    if (target === undefined) {
+
+      return;
+    }
+
+    event.preventDefault();
+
+    const next = TABS[(target + TABS.length) % TABS.length];
+
+    this.tab.set(next.id);
+    (event.currentTarget as HTMLElement).parentElement?.querySelector<HTMLElement>(`#commit-tab-${next.id}`)?.focus();
   }
 
   protected choose(file: CommitFile): void {

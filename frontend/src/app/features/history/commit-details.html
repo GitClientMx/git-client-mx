@@ -14,6 +14,72 @@
     <app-ref-chips [refs]="d.refs" />
     <app-linked-text [text]="d.subject" />
   </h2>
+</div>
+
+<div class="tabs" role="tablist" aria-label="Commit">
+  @for (item of tabs; track item.id) {
+    <button
+      type="button"
+      role="tab"
+      class="tabs__tab"
+      [id]="'commit-tab-' + item.id"
+      [attr.aria-selected]="tab() === item.id"
+      [attr.aria-controls]="'commit-panel-' + item.id"
+      [attr.tabindex]="tab() === item.id ? 0 : -1"
+      (click)="tab.set(item.id)"
+      (keydown)="onTabKey($event)"
+    >
+      {{ item.label }}
+      @if (item.id === 'files') {
+        <span class="tabs__count">{{ d.files.length }}</span>
+      }
+    </button>
+  }
+</div>
+
+<div id="commit-panel-files" class="files" role="tabpanel" aria-labelledby="commit-tab-files" [hidden]="tab() !== 'files'">
+  <!-- Het aantal bestanden staat al in het tabblad; deze regel is er alleen als er iets bij te melden valt. -->
+  @if (d.parents.length > 1 || matchCount() > 0) {
+    <h3 class="files__title">
+      @if (d.parents.length > 1) {
+        <span class="files__note">Compared to the first parent</span>
+      }
+      @if (matchCount() > 0) {
+        <span class="files__note">{{ d.parents.length > 1 ? '· ' : '' }}{{ matchCount() }} {{ matchCount() === 1 ? 'matches' : 'match' }} the search</span>
+      }
+    </h3>
+  }
+  @if (d.files.length > 0) {
+    <ul ngListbox class="files__list" selectionMode="explicit" [readonly]="true" [value]="value()" aria-label="Files changed in this commit">
+      @for (file of files(); track file.path) {
+        <li
+          ngOption
+          class="file"
+          [value]="file.path"
+          [label]="file.path"
+          [title]="isMatch(file) ? file.path + ' (matches the search)' : file.path"
+          [attr.data-path]="file.path"
+          [cdkContextMenuTriggerFor]="fileMenu"
+          [cdkContextMenuTriggerData]="{ $implicit: file }"
+          (contextmenu)="choose(file)"
+        >
+          <span class="file__badge" [class]="'tone--' + badge(file).tone" [title]="badge(file).title">{{ badge(file).letter }}</span>
+          <span class="file__name">{{ name(file) }}</span>
+          @if (dir(file)) {
+            <span class="file__dir">{{ dir(file) }}</span>
+          }
+          @if (isMatch(file)) {
+            <span class="file__match">match</span>
+          }
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="files__empty">This commit doesn't change any files.</p>
+  }
+</div>
+
+<div id="commit-panel-details" class="meta meta--details" role="tabpanel" aria-labelledby="commit-tab-details" [hidden]="tab() !== 'details'">
   @if (d.body) {
     <p class="meta__body selectable"><app-linked-text [text]="d.body" /></p>
   }
@@ -60,46 +126,6 @@
   <!-- Lazy: de handtekening is er niet bij elke commit, en de eerste bundel blijft zo klein. -->
   @defer (on idle) {
     <app-signature-details [hash]="d.hash" />
-  }
-</div>
-
-<div class="files">
-  <h3 class="files__title">
-    {{ d.files.length | plural: 'file' }}
-    @if (d.parents.length > 1) {
-      <span class="files__note">compared to the first parent</span>
-    }
-    @if (matchCount() > 0) {
-      <span class="files__note">· {{ matchCount() }} {{ matchCount() === 1 ? 'matches' : 'match' }} the search</span>
-    }
-  </h3>
-  @if (d.files.length > 0) {
-    <ul ngListbox class="files__list" selectionMode="explicit" [readonly]="true" [value]="value()" aria-label="Files changed in this commit">
-      @for (file of files(); track file.path) {
-        <li
-          ngOption
-          class="file"
-          [value]="file.path"
-          [label]="file.path"
-          [title]="isMatch(file) ? file.path + ' (matches the search)' : file.path"
-          [attr.data-path]="file.path"
-          [cdkContextMenuTriggerFor]="fileMenu"
-          [cdkContextMenuTriggerData]="{ $implicit: file }"
-          (contextmenu)="choose(file)"
-        >
-          <span class="file__badge" [class]="'tone--' + badge(file).tone" [title]="badge(file).title">{{ badge(file).letter }}</span>
-          <span class="file__name">{{ name(file) }}</span>
-          @if (dir(file)) {
-            <span class="file__dir">{{ dir(file) }}</span>
-          }
-          @if (isMatch(file)) {
-            <span class="file__match">match</span>
-          }
-        </li>
-      }
-    </ul>
-  } @else {
-    <p class="files__empty">This commit doesn't change any files.</p>
   }
 </div>
 
