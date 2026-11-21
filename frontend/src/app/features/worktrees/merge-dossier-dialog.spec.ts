@@ -277,6 +277,58 @@ describe('MergeDossierDialog', () => {
     await expect(queued).resolves.toEqual({ action: 'merge', message: '' });
   });
 
+  it('toont de tests bij de diff met hun reden, en draait ze alleen op verzoek, zonder de volledige set te beloven', async () => {
+    backend.relatedTests.mockResolvedValue({
+      tests: [
+        { path: 'pkg/parser_test.go', reasons: [{ kind: 'name', source: 'pkg/parser.go', commits: 0 }], runnable: true },
+        { path: 'web/app.spec.ts', reasons: [{ kind: 'co-change', source: 'web/app.ts', commits: 12 }], runnable: false },
+      ],
+      more: 0,
+      command: 'go test ./pkg',
+      unrunnable: 1,
+    });
+    backend.runRelatedTests.mockResolvedValue({ command: 'go test ./pkg', exitCode: 1, passed: false, timedOut: false, durationMs: 5, output: 'FAIL pkg', unrunnable: 1 });
+    await open();
+    await vi.waitFor(() => expect(backend.relatedTests).toHaveBeenCalled());
+    await settle();
+
+    expect(texts('.related__test')).toEqual(['pkg/parser_test.goname matches parser.go', 'web/app.spec.tschanged with app.ts in 12 commits']);
+    expect(panel()?.textContent).toContain('2 tests, 1 can be run here');
+    expect(panel()?.textContent).toContain('The full test run stays the last gate');
+    expect(backend.runRelatedTests).not.toHaveBeenCalled();
+
+    button('Run these')?.click();
+    await vi.waitFor(() => expect(backend.runRelatedTests).toHaveBeenCalledWith(REPOSITORY.root, path));
+    await settle();
+
+    expect(panel()?.textContent).toContain('Quick round failed (exit code 1)');
+    expect(panel()?.textContent).toContain('This is not the full run; 1 of the tests above were not run.');
+    expect(panel()?.querySelector('.related__output')?.textContent).toBe('FAIL pkg');
+  });
+
+  it('laat de sectie weg zonder tests', async () => {
+    await open();
+    await vi.waitFor(() => expect(backend.relatedTests).toHaveBeenCalled());
+    await settle();
+
+    expect(panel()?.textContent).not.toContain('Tests that touch this diff');
+  });
+
+  it('laat de knop weg als er niets te draaien valt', async () => {
+    backend.relatedTests.mockResolvedValue({
+      tests: [{ path: 'web/app.spec.ts', reasons: [{ kind: 'changed', source: '', commits: 0 }], runnable: false }],
+      more: 0,
+      command: '',
+      unrunnable: 1,
+    });
+    await open();
+    await vi.waitFor(() => expect(backend.relatedTests).toHaveBeenCalled());
+    await settle();
+
+    expect(panel()?.textContent).toContain('changed in this branch');
+    expect(button('Run these')).toBeUndefined();
+  });
+
   it('vat samen wat de merge binnenbrengt', () => {
     expect(dossierSummary(mergeDossier('one', { more: 99, files: 1, insertions: 0, deletions: 7 }))).toBe('101 commits · 1 file · +0 −7');
   });

@@ -37,6 +37,28 @@ export function Dossier(root: string, path: string): $CancellablePromise<$models
 }
 
 /**
+ * RelatedTests stelt voor de diff van de worktree op worktree een lijst tests voor, met per test
+ * de reden. Zie ook RunRelatedTests.
+ */
+export function RelatedTests(root: string, worktree: string): $CancellablePromise<$models.RelatedTests> {
+    return $Call.ByID(4238107372, root, worktree).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
+ * RunRelatedTests draait de tests uit RelatedTests die betrouwbaar te draaien zijn: nu de Go-tests,
+ * met `go test` over hun pakketten, in de worktree zelf. Dat is de snelle ronde. Het draait niet
+ * via de wachtrij en op de proef-merge, en komt niet in de uitslag van de wachtrij: de volledige
+ * ronde van de wachtrij blijft de laatste poort.
+ */
+export function RunRelatedTests(root: string, worktree: string): $CancellablePromise<$models.RelatedTestRun> {
+    return $Call.ByID(3908998949, root, worktree).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
  * SuggestMessage laat Claude het merge-commitbericht schrijven uit het dossier van de worktree op
  * path. Zonder API-sleutel is de fout die van de assistent; het paneel houdt dan het sjabloon.
  */
@@ -47,3 +69,5 @@ export function SuggestMessage(root: string, path: string): $CancellablePromise<
 // Private type creation functions
 const $$createType0 = $models.ScopeCheck.createFrom;
 const $$createType1 = $models.MergeDossier.createFrom;
+const $$createType2 = $models.RelatedTests.createFrom;
+const $$createType3 = $models.RelatedTestRun.createFrom;
