@@ -36,6 +36,10 @@ type CommandEntry struct {
 	ReadOnly bool `json:"readOnly"`
 	// Output zijn de eerste regels van wat git zei, alleen bij een mislukte aanroep.
 	Output string `json:"output"`
+	// Kind is "claude" bij een aanroep van Claude (roadmap 72); leeg bij een aanroep van git.
+	Kind string `json:"kind,omitempty"`
+	// Sent is bij een aanroep van Claude de exacte tekst die naar Anthropic ging, na redactie.
+	Sent string `json:"sent,omitempty"`
 }
 
 // Failed zegt of de aanroep mislukte.
@@ -73,6 +77,12 @@ func (l *CommandLog) add(entry CommandEntry) {
 		l.next = 0
 		l.full = true
 	}
+}
+
+// Record schrijft een regel in het log die niet van git komt, zoals een aanroep van Claude met de
+// verstuurde tekst. De aanroeper zorgt zelf dat er geen geheimen in staan.
+func (l *CommandLog) Record(entry CommandEntry) {
+	l.add(entry)
 }
 
 // Entries geeft de bewaarde aanroepen, de nieuwste eerst.
