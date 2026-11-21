@@ -10978,6 +10978,233 @@ export class Status {
 }
 
 /**
+ * Structure is wat git aan een reeks wijzigingen herkent.
+ */
+export class Structure {
+    /**
+     * Moved zijn de bestanden die alleen verplaatst of gekopieerd zijn.
+     */
+    "moved": StructureMove[];
+
+    /**
+     * Reformatted zijn de bestanden waarvan alleen witruimte veranderde.
+     */
+    "reformatted": string[];
+
+    /**
+     * Blocks zijn de verplaatste blokken waarvan de herkomst bekend is.
+     */
+    "blocks": StructureBlock[];
+
+    /**
+     * Lines zijn per bestand alle regels die git als verplaatst markeerde, om te dempen in de diff.
+     */
+    "lines": StructureLines[];
+
+    /**
+     * MovedLines is het aantal verplaatste regels aan de nieuwe kant.
+     */
+    "movedLines": number;
+
+    /**
+     * TooLarge: de diff was te groot om op verplaatste blokken te onderzoeken.
+     */
+    "tooLarge": boolean;
+
+    /** Creates a new Structure instance. */
+    constructor($$source: Partial<Structure> = {}) {
+        if (!("moved" in $$source)) {
+            this["moved"] = [];
+        }
+        if (!("reformatted" in $$source)) {
+            this["reformatted"] = [];
+        }
+        if (!("blocks" in $$source)) {
+            this["blocks"] = [];
+        }
+        if (!("lines" in $$source)) {
+            this["lines"] = [];
+        }
+        if (!("movedLines" in $$source)) {
+            this["movedLines"] = 0;
+        }
+        if (!("tooLarge" in $$source)) {
+            this["tooLarge"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Structure instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Structure {
+        const $$createField0_0 = $$createType171;
+        const $$createField1_0 = $$createType11;
+        const $$createField2_0 = $$createType173;
+        const $$createField3_0 = $$createType175;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("moved" in $$parsedSource) {
+            $$parsedSource["moved"] = $$createField0_0($$parsedSource["moved"]);
+        }
+        if ("reformatted" in $$parsedSource) {
+            $$parsedSource["reformatted"] = $$createField1_0($$parsedSource["reformatted"]);
+        }
+        if ("blocks" in $$parsedSource) {
+            $$parsedSource["blocks"] = $$createField2_0($$parsedSource["blocks"]);
+        }
+        if ("lines" in $$parsedSource) {
+            $$parsedSource["lines"] = $$createField3_0($$parsedSource["lines"]);
+        }
+        return new Structure($$parsedSource as Partial<Structure>);
+    }
+}
+
+/**
+ * StructureBlock is een blok regels dat aan beide kanten regel voor regel gelijk terugkomt.
+ */
+export class StructureBlock {
+    "fromPath": string;
+    "fromStart": number;
+    "toPath": string;
+    "toStart": number;
+    "lines": number;
+
+    /** Creates a new StructureBlock instance. */
+    constructor($$source: Partial<StructureBlock> = {}) {
+        if (!("fromPath" in $$source)) {
+            this["fromPath"] = "";
+        }
+        if (!("fromStart" in $$source)) {
+            this["fromStart"] = 0;
+        }
+        if (!("toPath" in $$source)) {
+            this["toPath"] = "";
+        }
+        if (!("toStart" in $$source)) {
+            this["toStart"] = 0;
+        }
+        if (!("lines" in $$source)) {
+            this["lines"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new StructureBlock instance from a string or object.
+     */
+    static createFrom($$source: any = {}): StructureBlock {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new StructureBlock($$parsedSource as Partial<StructureBlock>);
+    }
+}
+
+/**
+ * StructureLines zijn de regels van één bestand die git als verplaatst markeerde, aan de oude en aan de nieuwe kant.
+ */
+export class StructureLines {
+    "path": string;
+    "old": StructureSpan[];
+    "new": StructureSpan[];
+
+    /** Creates a new StructureLines instance. */
+    constructor($$source: Partial<StructureLines> = {}) {
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("old" in $$source)) {
+            this["old"] = [];
+        }
+        if (!("new" in $$source)) {
+            this["new"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new StructureLines instance from a string or object.
+     */
+    static createFrom($$source: any = {}): StructureLines {
+        const $$createField1_0 = $$createType177;
+        const $$createField2_0 = $$createType177;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("old" in $$parsedSource) {
+            $$parsedSource["old"] = $$createField1_0($$parsedSource["old"]);
+        }
+        if ("new" in $$parsedSource) {
+            $$parsedSource["new"] = $$createField2_0($$parsedSource["new"]);
+        }
+        return new StructureLines($$parsedSource as Partial<StructureLines>);
+    }
+}
+
+/**
+ * StructureMove is een bestand dat alleen van plek veranderde, of werd gekopieerd, zonder andere wijziging.
+ */
+export class StructureMove {
+    "oldPath": string;
+    "newPath": string;
+
+    /**
+     * Copy is true als het oude bestand bleef staan.
+     */
+    "copy": boolean;
+
+    /** Creates a new StructureMove instance. */
+    constructor($$source: Partial<StructureMove> = {}) {
+        if (!("oldPath" in $$source)) {
+            this["oldPath"] = "";
+        }
+        if (!("newPath" in $$source)) {
+            this["newPath"] = "";
+        }
+        if (!("copy" in $$source)) {
+            this["copy"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new StructureMove instance from a string or object.
+     */
+    static createFrom($$source: any = {}): StructureMove {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new StructureMove($$parsedSource as Partial<StructureMove>);
+    }
+}
+
+/**
+ * StructureSpan is een reeks opeenvolgende regels, 1-gebaseerd en inclusief.
+ */
+export class StructureSpan {
+    "start": number;
+    "end": number;
+
+    /** Creates a new StructureSpan instance. */
+    constructor($$source: Partial<StructureSpan> = {}) {
+        if (!("start" in $$source)) {
+            this["start"] = 0;
+        }
+        if (!("end" in $$source)) {
+            this["end"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new StructureSpan instance from a string or object.
+     */
+    static createFrom($$source: any = {}): StructureSpan {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new StructureSpan($$parsedSource as Partial<StructureSpan>);
+    }
+}
+
+/**
  * Submodule is één submodule, op het eerste niveau of dieper.
  */
 export class Submodule {
@@ -11807,7 +12034,7 @@ export class TreeListing {
      * Creates a new TreeListing instance from a string or object.
      */
     static createFrom($$source: any = {}): TreeListing {
-        const $$createField2_0 = $$createType171;
+        const $$createField2_0 = $$createType179;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("entries" in $$parsedSource) {
             $$parsedSource["entries"] = $$createField2_0($$parsedSource["entries"]);
@@ -12274,12 +12501,12 @@ export class WorktreeInfo {
     static createFrom($$source: any = {}): WorktreeInfo {
         const $$createField14_0 = $Create.DateFromTime;
         const $$createField16_0 = $Create.DateFromTime;
-        const $$createField19_0 = $$createType173;
+        const $$createField19_0 = $$createType181;
         const $$createField20_0 = $$createType11;
-        const $$createField21_0 = $$createType175;
-        const $$createField22_0 = $$createType175;
+        const $$createField21_0 = $$createType183;
+        const $$createField22_0 = $$createType183;
         const $$createField23_0 = $$createType51;
-        const $$createField24_0 = $$createType177;
+        const $$createField24_0 = $$createType185;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastActivity" in $$parsedSource) {
             $$parsedSource["lastActivity"] = $$createField14_0($$parsedSource["lastActivity"]);
@@ -12348,8 +12575,8 @@ export class WorktreeList {
      * Creates a new WorktreeList instance from a string or object.
      */
     static createFrom($$source: any = {}): WorktreeList {
-        const $$createField2_0 = $$createType179;
-        const $$createField3_0 = $$createType181;
+        const $$createField2_0 = $$createType187;
+        const $$createField3_0 = $$createType189;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("worktrees" in $$parsedSource) {
             $$parsedSource["worktrees"] = $$createField2_0($$parsedSource["worktrees"]);
@@ -12607,15 +12834,23 @@ const $$createType166 = $Create.Array($$createType165);
 const $$createType167 = FileStatus.createFrom;
 const $$createType168 = $Create.Array($$createType167);
 const $$createType169 = OperationState.createFrom;
-const $$createType170 = TreeItem.createFrom;
+const $$createType170 = StructureMove.createFrom;
 const $$createType171 = $Create.Array($$createType170);
-const $$createType172 = DiffStat.createFrom;
-const $$createType173 = $Create.Nullable($$createType172);
-const $$createType174 = WorktreeOverlap.createFrom;
+const $$createType172 = StructureBlock.createFrom;
+const $$createType173 = $Create.Array($$createType172);
+const $$createType174 = StructureLines.createFrom;
 const $$createType175 = $Create.Array($$createType174);
-const $$createType176 = BoundaryFile.createFrom;
+const $$createType176 = StructureSpan.createFrom;
 const $$createType177 = $Create.Array($$createType176);
-const $$createType178 = WorktreeInfo.createFrom;
+const $$createType178 = TreeItem.createFrom;
 const $$createType179 = $Create.Array($$createType178);
-const $$createType180 = WorktreeGroup.createFrom;
-const $$createType181 = $Create.Array($$createType180);
+const $$createType180 = DiffStat.createFrom;
+const $$createType181 = $Create.Nullable($$createType180);
+const $$createType182 = WorktreeOverlap.createFrom;
+const $$createType183 = $Create.Array($$createType182);
+const $$createType184 = BoundaryFile.createFrom;
+const $$createType185 = $Create.Array($$createType184);
+const $$createType186 = WorktreeInfo.createFrom;
+const $$createType187 = $Create.Array($$createType186);
+const $$createType188 = WorktreeGroup.createFrom;
+const $$createType189 = $Create.Array($$createType188);

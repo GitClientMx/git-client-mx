@@ -44,6 +44,7 @@ import * as SemanticService from "./semanticservice.js";
 import * as SigningService from "./signingservice.js";
 import * as SnapshotService from "./snapshotservice.js";
 import * as StashService from "./stashservice.js";
+import * as StructureService from "./structureservice.js";
 import * as SubmoduleService from "./submoduleservice.js";
 import * as SyncService from "./syncservice.js";
 import * as SystemService from "./systemservice.js";
@@ -97,6 +98,7 @@ export {
     SigningService,
     SnapshotService,
     StashService,
+    StructureService,
     SubmoduleService,
     SyncService,
     SystemService,
@@ -335,6 +337,11 @@ export {
     Stash,
     StashFile,
     Status,
+    Structure,
+    StructureBlock,
+    StructureLines,
+    StructureMove,
+    StructureSpan,
     Submodule,
     SubmoduleDiff,
     SubmoduleRange,
