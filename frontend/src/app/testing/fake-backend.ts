@@ -29,6 +29,8 @@ import {
   Head,
   IdentityInfo,
   LastCall,
+  LessonEvent,
+  LessonList,
   LogEntry,
   LogPage,
   Login,
@@ -163,6 +165,12 @@ export function mergeDossier(name: string, overrides: Partial<MergeDossier> = {}
 export function mergeQueueList(items: QueueItem[] = [], testCommand = '', autoFeedback = 0): MergeQueueList {
 
   return { base: 'main', testCommand, autoFeedback, items };
+}
+
+/** De gebeurtenissen van de leerlus (de nieuwste eerst), met de kandidaat-regels daaruit. */
+export function lessonList(events: LessonEvent[] = [], candidates: LessonList['candidates'] = []): LessonList {
+
+  return { events, candidates };
 }
 
 /** Een terminal in de app met een lopende Claude Code. */
@@ -607,6 +615,11 @@ export function createFakeBackend(): FakeBackend {
     mergeQueue: vi.fn<Backend['mergeQueue']>(() => Promise.resolve(mergeQueueList())),
     enqueueMerge: vi.fn<Backend['enqueueMerge']>().mockResolvedValue(undefined),
     dequeueMerge: vi.fn<Backend['dequeueMerge']>().mockResolvedValue(undefined),
+    rejectMerge: vi.fn<Backend['rejectMerge']>().mockResolvedValue(undefined),
+    noteQueueRound: vi.fn<Backend['noteQueueRound']>().mockResolvedValue(undefined),
+    lessons: vi.fn<Backend['lessons']>(() => Promise.resolve(lessonList())),
+    removeLesson: vi.fn<Backend['removeLesson']>().mockResolvedValue(undefined),
+    suggestRules: vi.fn<Backend['suggestRules']>().mockResolvedValue({ file: 'CLAUDE.md', rules: [], diff: '' }),
     retryMerge: vi.fn<Backend['retryMerge']>().mockResolvedValue(undefined),
     landMerge: vi.fn<Backend['landMerge']>().mockResolvedValue(undefined),
     setMergeMessage: vi.fn<Backend['setMergeMessage']>().mockResolvedValue(undefined),

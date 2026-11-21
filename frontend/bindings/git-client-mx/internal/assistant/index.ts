@@ -24,7 +24,9 @@ export {
     PromptPreview,
     RestorePoint,
     Review,
+    RuleSuggestion,
     Severity,
     Status,
+    SuggestedRule,
     Trouble
 } from "./models.js";

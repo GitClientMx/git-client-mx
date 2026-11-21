@@ -27,6 +27,7 @@ import {
   Status as AssistantStatus,
   RestorePoint,
   Review,
+  RuleSuggestion,
   Trouble,
 } from '@bindings/git-client-mx/internal/assistant';
 import { DialogService } from '@bindings/git-client-mx/internal/desktop';
@@ -47,6 +48,8 @@ import {
   Blame,
   BlameOptions,
   BoundaryService,
+  LessonList,
+  LessonService,
   BranchList,
   CleanupPlan,
   CleanupResult,
@@ -278,6 +281,8 @@ export type {
   MergeOutlook,
   Patch,
   PatchSource,
+  LessonCandidate,
+  LessonList,
   MergeQueueList,
   NewAgents,
   OperationState,
@@ -357,7 +362,7 @@ export type CiStatuses = Partial<Record<string, CIState>>;
 /** De handtekening per commit-hash; een commit zonder handtekening staat er niet in. */
 export type Signatures = Partial<Record<string, Signature>>;
 export type { AuditEntry, ConfirmRequest, EndpointStatus, FileSelection, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
-export type { AgentBoundary, MCPActions, QueuedTask } from '@bindings/git-client-mx/internal/settings';
+export type { AgentBoundary, LessonEvent, MCPActions, QueuedTask } from '@bindings/git-client-mx/internal/settings';
 export type { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
 export type {
   BlockResolution,
@@ -376,6 +381,8 @@ export type {
   Finding,
   RestorePoint,
   Review,
+  RuleSuggestion,
+  SuggestedRule,
   Trouble,
 } from '@bindings/git-client-mx/internal/assistant';
 export { Class as CommandClass, Severity } from '@bindings/git-client-mx/internal/assistant';
@@ -1675,6 +1682,36 @@ export class Backend {
   dequeueMerge(root: string, path: string): Promise<void> {
 
     return call(() => MergeQueueService.Remove(root, path));
+  }
+
+  /** Wijst de branch af: hij gaat uit de rij, en de reden (mag leeg zijn) wordt een gebeurtenis van de leerlus. */
+  rejectMerge(root: string, path: string, reason: string): Promise<void> {
+
+    return call(() => MergeQueueService.Reject(root, path, reason));
+  }
+
+  /** Noteert bij een herstelronde van de branch wat de agent verkeerd deed; de branch blijft in de rij. */
+  noteQueueRound(root: string, path: string, note: string): Promise<void> {
+
+    return call(() => MergeQueueService.NoteRound(root, path, note));
+  }
+
+  /** De gebeurtenissen van de leerlus van de repository, en de kandidaat-regels daaruit. */
+  lessons(root: string): Promise<LessonList> {
+
+    return call(() => LessonService.List(root));
+  }
+
+  /** Haalt één gebeurtenis van de leerlus weg. */
+  removeLesson(root: string, id: string): Promise<void> {
+
+    return call(() => LessonService.Remove(root, id));
+  }
+
+  /** Laat Claude regels voorstellen voor CLAUDE.md uit de herhalende gebeurtenissen; het antwoord is een diff, de app schrijft niets. */
+  suggestRules(root: string): Promise<RuleSuggestion> {
+
+    return call(() => AssistantService.SuggestRules(root));
   }
 
   /** Zet de worktree in de merge-wachtrij opnieuw klaar. */

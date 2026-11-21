@@ -1,0 +1,127 @@
+// De leerlus onder de merge-wachtrij: kandidaat-regels, een voorstel van Claude en de laatste notities.
+.lessons {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+
+  &__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-2);
+    font-size: var(--font-size-md);
+  }
+
+  &__subtitle {
+    margin: var(--space-2) 0 var(--space-1);
+    font-size: var(--font-size-sm);
+  }
+
+  &__hint,
+  &__count,
+  &__empty {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    font-weight: normal;
+  }
+
+  &__empty {
+    margin: 0;
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--font-size-sm);
+  }
+
+  &__candidate {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &[aria-pressed='true'] {
+      font-weight: 600;
+    }
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &__enough {
+    color: var(--color-warning);
+  }
+
+  &__event {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+    overflow-wrap: anywhere;
+  }
+
+  &__kind {
+    font-weight: 600;
+  }
+
+  &__note {
+    flex-basis: 100%;
+    padding-left: var(--space-3);
+  }
+
+  &__suggestion {
+    margin-top: var(--space-2);
+    padding: var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg-subtle);
+  }
+
+  &__diff {
+    max-height: 240px;
+    margin: var(--space-2) 0;
+    padding: var(--space-2);
+    overflow: auto;
+    border-radius: var(--radius-sm);
+    background: var(--color-bg-sunken);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-sm);
+  }
+
+  &__actions {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  &__remove,
+  &__more {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-accent);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &__more {
+    margin-top: var(--space-1);
+  }
+}

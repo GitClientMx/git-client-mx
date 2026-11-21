@@ -1,0 +1,175 @@
+package services
+
+import (
+	"context"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"git-client-mx/internal/settings"
+)
+
+func lessonEvent(id string, smells []string, files ...string) settings.LessonEvent {
+	return settings.LessonEvent{ID: id, Kind: LessonRejected, Smells: smells, Files: files}
+}
+
+func TestLessonsOfGroupsOnSmellAndFile(t *testing.T) {
+	t.Parallel()
+
+	events := []settings.LessonEvent{
+		lessonEvent("1", []string{"skipped-test"}, "a.go", "x.go"),
+		lessonEvent("2", []string{"skipped-test", "suppressed"}, "a.go"),
+		lessonEvent("3", []string{"skipped-test"}, "b.go"),
+		lessonEvent("4", nil, "a.go"),
+		lessonEvent("5", []string{"suppressed"}, "c.go"),
+	}
+
+	list := LessonsOf(events)
+
+	// De nieuwste eerst, en de invoer is niet omgekeerd.
+	if list.Events[0].ID != "5" || events[0].ID != "1" {
+		t.Errorf("volgorde = %v, invoer = %v", list.Events[0].ID, events[0].ID)
+	}
+
+	var keys []string
+	for _, c := range list.Candidates {
+		keys = append(keys, c.Key+"="+strconv.Itoa(c.Count))
+	}
+	// Eén gebeurtenis in een groep is geen kandidaat (x.go, b.go, c.go); gelijke aantallen op sleutel.
+	want := []string{"file:a.go=3", "smell:skipped-test=3", "smell:suppressed=2"}
+	if !slices.Equal(keys, want) {
+		t.Fatalf("kandidaten = %v, wil %v", keys, want)
+	}
+
+	for _, c := range list.Candidates {
+		if c.Enough != (c.Count >= MinLessonEvents) {
+			t.Errorf("%s: Enough = %v bij %d", c.Key, c.Enough, c.Count)
+		}
+	}
+	if got := list.Candidates[0].EventIDs; !slices.Equal(got, []string{"4", "2", "1"}) {
+		t.Errorf("EventIDs = %v", got)
+	}
+}
+
+func TestLessonsOfCountsAnEventOncePerGroup(t *testing.T) {
+	t.Parallel()
+
+	list := LessonsOf([]settings.LessonEvent{lessonEvent("1", []string{"suppressed", "suppressed"}, "a.go", "a.go")})
+	if len(list.Candidates) != 0 {
+		t.Errorf("één gebeurtenis gaf kandidaten: %+v", list.Candidates)
+	}
+	if list := LessonsOf(nil); list.Events == nil || list.Candidates == nil || len(list.Events) != 0 {
+		t.Errorf("LessonsOf(nil) = %#v", list)
+	}
+}
+
+func withLessons(q *queueEnv) (*LessonService, *settings.Store) {
+	q.t.Helper()
+
+	store := settings.NewStore(filepath.Join(q.t.TempDir(), "settings.json"))
+
+	return NewLessonService(q.workspace, store, q.queue), store
+}
+
+func TestRejectNotesTheReasonAndTakesTheBranchOutOfTheQueue(t *testing.T) {
+	t.Parallel()
+
+	q := newQueueEnv(t, nil)
+	lessons, _ := withLessons(q)
+	ctx := context.Background()
+	one := q.create("one")
+	q.commitIn(one, "b.txt", "b\n")
+
+	if err := q.queue.Enqueue(ctx, q.root, one); err != nil {
+		t.Fatal(err)
+	}
+	q.waitFor("klaar", itemState("one", QueueReady))
+
+	if err := q.queue.NoteRound(ctx, q.root, one, "  "); err == nil {
+		t.Error("NoteRound zonder tekst gaf geen fout")
+	}
+	if err := q.queue.NoteRound(ctx, q.root, one, "Used fmt.Println, not the logger"); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.queue.Reject(ctx, q.root, one, "Still prints to stdout"); err != nil {
+		t.Fatal(err)
+	}
+
+	list, err := q.queue.List(ctx, q.root)
+	if err != nil || len(list.Items) != 0 {
+		t.Fatalf("wachtrij na Reject = %+v, %v", list.Items, err)
+	}
+
+	got, err := lessons.List(ctx, q.root)
+	if err != nil || len(got.Events) != 2 {
+		t.Fatalf("List = %+v, %v", got, err)
+	}
+	rejected, repair := got.Events[0], got.Events[1]
+	if rejected.Kind != LessonRejected || rejected.Note != "Still prints to stdout" || rejected.Branch != "agent/one" {
+		t.Errorf("afwijzing = %+v", rejected)
+	}
+	if repair.Kind != LessonRepair || !slices.Equal(repair.Files, []string{"b.txt"}) || !slices.Equal(rejected.Files, []string{"b.txt"}) {
+		t.Errorf("herstelronde = %+v", repair)
+	}
+	if rejected.ID == "" || rejected.ID == repair.ID || rejected.At.IsZero() {
+		t.Errorf("ID of tijd ontbreekt: %+v %+v", rejected, repair)
+	}
+
+	// Verwijderen kan, en een onbekende ID geeft een fout.
+	if err := lessons.Remove(ctx, q.root, repair.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := lessons.Remove(ctx, q.root, repair.ID); err == nil {
+		t.Error("tweede Remove gaf geen fout")
+	}
+	if got, _ := lessons.List(ctx, q.root); len(got.Events) != 1 {
+		t.Errorf("events na Remove = %+v", got.Events)
+	}
+}
+
+func TestRejectWithoutLessonServiceStillRemoves(t *testing.T) {
+	t.Parallel()
+
+	q := newQueueEnv(t, nil)
+	ctx := context.Background()
+	one := q.create("one")
+	q.commitIn(one, "b.txt", "b\n")
+	if err := q.queue.Enqueue(ctx, q.root, one); err != nil {
+		t.Fatal(err)
+	}
+	q.waitFor("klaar", itemState("one", QueueReady))
+
+	if err := q.queue.NoteRound(ctx, q.root, one, "x"); err == nil {
+		t.Error("NoteRound zonder store gaf geen fout")
+	}
+	if err := q.queue.Reject(ctx, q.root, one, "x"); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.queue.Reject(ctx, q.root, one, "x"); err == nil {
+		t.Error("Reject van een branch die er niet staat gaf geen fout")
+	}
+}
+
+func TestLessonRecordCapsTheStore(t *testing.T) {
+	t.Parallel()
+
+	store := settings.NewStore(filepath.Join(t.TempDir(), "settings.json"))
+	s := &LessonService{store: store}
+
+	for i := range MaxLessonEvents + 5 {
+		note := strings.Repeat("é", MaxLessonNote+10)
+		if err := s.record("/repo", settings.LessonEvent{Kind: LessonRejected, Branch: strconv.Itoa(i), Note: note}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	events, _ := store.LessonEvents("/repo")
+	if len(events) != MaxLessonEvents || events[0].Branch != "5" {
+		t.Errorf("%d events, eerste = %q", len(events), events[0].Branch)
+	}
+	if n := len([]rune(events[0].Note)); n != MaxLessonNote {
+		t.Errorf("tekst is %d tekens", n)
+	}
+}

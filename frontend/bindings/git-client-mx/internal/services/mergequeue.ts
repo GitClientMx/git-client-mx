@@ -57,6 +57,23 @@ export function List(root: string): $CancellablePromise<$models.MergeQueueList> 
 }
 
 /**
+ * NoteRound noteert bij een herstelronde van de branch op path wat de agent verkeerd deed. De
+ * branch blijft in de wachtrij. Zonder tekst valt er niets te noteren.
+ */
+export function NoteRound(root: string, path: string, note: string): $CancellablePromise<void> {
+    return $Call.ByID(3176138055, root, path, note);
+}
+
+/**
+ * Reject wijst de branch in de wachtrij af: hij gaat eruit zoals bij Remove, en de reden (mag
+ * leeg zijn) wordt een gebeurtenis in de store, met de bestanden en smells van de branch. De
+ * branch en de worktree blijven bestaan; de gebruiker beslist zelf wat ermee gebeurt.
+ */
+export function Reject(root: string, path: string, reason: string): $CancellablePromise<void> {
+    return $Call.ByID(817565818, root, path, reason);
+}
+
+/**
  * Remove haalt de worktree op path uit de wachtrij; loopt zijn test nog, dan stopt die.
  */
 export function Remove(root: string, path: string): $CancellablePromise<void> {

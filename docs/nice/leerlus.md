@@ -36,6 +36,24 @@ prompt aan Claude: alleen een regel als hij in minstens drie gebeurtenissen zit,
 krijgt zijn bronnen. De app schrijft nooit zelf naar CLAUDE.md; het blijft een diff die de
 gebruiker in Changes ziet en commit.
 
+**Status (21 nov. 2026).** De eerste stap en het voorstel van Claude zijn gebouwd.
+- *Reject… en Note…* op een kaart in de wachtrij (`MergeQueue.Reject` en `NoteRound`): een vrij
+  tekstveld; Reject haalt de branch uit de rij (de branch en worktree blijven) en noteert de reden
+  (mag leeg), Note noteert bij een herstelronde wat de agent verkeerd deed. Elke gebeurtenis bewaart
+  de bestanden van de branch en de soorten smell. `lessons.go` en `settings.LessonEvent`; de store
+  staat lokaal per repository in de instellingen (hoogstens 300).
+- *Kandidaat-regels:* `LessonsOf` groepeert met vaste patronen op dezelfde smell of hetzelfde
+  bestand (vanaf twee gebeurtenissen); vanaf drie staat een groep op "enough for a rule". De lijst
+  staat onder de wachtrij op de pagina Worktrees (`app-lessons`).
+- *Suggest rules…* (`assistant.SuggestRules`): alleen de groepen van minstens drie gebeurtenissen,
+  de tekst door `redact.Secrets`, met de bestaande CLAUDE.md. Claude geeft regels met bronnen; de
+  app laat een regel vallen met minder dan drie bestaande bronnen en maakt zelf de unified diff.
+  De UI toont de diff en kan hem kopiëren; de app schrijft nooit naar CLAUDE.md.
+- *Bewust nog niet:* smells die de gebruiker niet wegklikte en opmerkingen van Send to agent (55,
+  65) als gebeurtenis (er is daar nog geen tekst van de gebruiker om te noteren); `.claude/`-regels
+  naast CLAUDE.md; een vast moment na een merge in plaats van op verzoek; de preview van wat naar
+  Claude gaat (72).
+
 ## 63. Promptbibliotheek per repository
 
 **Probleem.** Sommige opdrachten werken steeds ("voeg een test toe die eerst faalt, dan de fix"),

@@ -103,6 +103,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   assistant_no_sources: 'Claude found no commit to base an answer on, so there is no answer. Try asking in other words.',
   assistant_problem: 'Claude could not give an answer.',
   assistant_no_conflicts: 'There are no conflicts left in the result.',
+  assistant_no_recurring: 'No rule has three events behind it yet. Suggest rules needs at least three rejections or corrections that share a sign or a file.',
   update_failed: 'Codeberg could not be reached, or returned something unexpected.',
   update_checksum: 'The downloaded installer does not match the checksum of the release. It has been discarded; nothing was installed.',
   update_no_installer: 'This release has no installer for this computer.',

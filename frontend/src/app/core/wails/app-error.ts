@@ -99,6 +99,7 @@ export type ErrorCode =
   | 'assistant_no_sources'
   | 'assistant_problem'
   | 'assistant_no_conflicts'
+  | 'assistant_no_recurring'
   | 'update_failed'
   | 'update_checksum'
   | 'update_no_installer'
@@ -201,6 +202,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'assistant_no_sources',
   'assistant_problem',
   'assistant_no_conflicts',
+  'assistant_no_recurring',
   'update_failed',
   'update_checksum',
   'update_no_installer',
