@@ -642,6 +642,22 @@ func (s *TerminalService) watchInterrupt(t *terminal) {
 	})
 }
 
+// closeIn sluit de terminals van de app met Claude Code in de map dir (zie Close).
+func (s *TerminalService) closeIn(dir string) {
+	s.mu.Lock()
+	var ids []string
+	for _, t := range s.terminals {
+		if samePath(t.info.Path, dir) {
+			ids = append(ids, t.info.ID)
+		}
+	}
+	s.mu.Unlock()
+
+	for _, id := range ids {
+		_ = s.Close(id) //nolint:errcheck // Is hij al weg, dan is dat het doel.
+	}
+}
+
 // runsIn zegt of er een terminal van de app draait met Claude Code in de map dir.
 func (s *TerminalService) runsIn(dir string) bool {
 	s.mu.Lock()

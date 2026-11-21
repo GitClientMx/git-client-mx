@@ -1,0 +1,63 @@
+@if (state(); as current) {
+  <section class="adversary" aria-labelledby="adversary-heading">
+    <h3 id="adversary-heading" class="adversary__heading">Try to break it</h3>
+
+    @switch (current.phase) {
+      @case ('running') {
+        <p class="adversary__line">
+          An adversary is working in a throwaway worktree of this branch. It only adds tests; nothing is changed on the branch.
+        </p>
+        @if (current.status; as status) {
+          <p class="adversary__line selectable">Reports: {{ status.message || '(no message)' }}</p>
+        }
+        <p class="adversary__line">
+          <button type="button" class="button" [disabled]="busy()" (click)="finish()">Check now</button>
+          <button type="button" class="button" [disabled]="busy()" (click)="discard()">Stop and discard</button>
+          <span class="adversary__muted">It is checked on its own when it reports done.</span>
+        </p>
+      }
+      @case ('checking') {
+        <p class="adversary__line">Running its tests on the branch and on the base…</p>
+      }
+      @default {
+        @if (current.result; as result) {
+          <p class="adversary__line adversary__verdict" [class.adversary__verdict--found]="result.verdict === 'found'">
+            {{ verdict(result.verdict) }}
+          </p>
+          <p class="adversary__line">{{ result.note }}</p>
+          @if (result.report) {
+            <p class="adversary__line selectable">The adversary says: {{ result.report }}</p>
+          }
+          @if (result.check; as run) {
+            <p class="adversary__line">
+              {{ checkLine(run) }}
+              <span class="mono adversary__muted selectable">{{ run.command }}</span>
+            </p>
+          }
+          @for (file of result.files; track file.path) {
+            <details class="adversary__file">
+              <summary class="mono selectable">{{ file.path }}</summary>
+              <pre class="adversary__code selectable">{{ file.content }}{{ file.truncated ? '\n…' : '' }}</pre>
+            </details>
+          }
+          @if (untouched(result); as text) {
+            <p class="adversary__line adversary__muted">{{ text }}</p>
+          }
+          <p class="adversary__line adversary__muted">
+            Only the text is kept: nothing was committed, and the throwaway worktree is gone. Copy a test you want to keep.
+          </p>
+        }
+        <p class="adversary__line">
+          <button type="button" class="button" [disabled]="busy()" (click)="start()">
+            <app-icon name="sparkles" [size]="14" />
+            {{ current.result ? 'Try again' : 'Try to break it' }}
+          </button>
+          <span class="adversary__muted">Starts a second Claude Code agent that looks for a failing test.</span>
+        </p>
+      }
+    }
+  </section>
+}
+@if (problem(); as text) {
+  <p class="adversary__problem">Could not run the adversary: {{ text }}</p>
+}

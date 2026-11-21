@@ -39,6 +39,8 @@ import { CIState } from '@bindings/git-client-mx/internal/forge';
 import { AuditEntry, ConfirmRequest, EndpointService, EndpointStatus, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
 import {
   AskpassRequest,
+  AdversaryService,
+  AdversaryState,
   AskpassService,
   AutostartService,
   AttentionKind,
@@ -245,6 +247,11 @@ import { Browser, CancellablePromise, Events, Window } from '@wailsio/runtime';
 import { toAppError } from './app-error';
 
 export type {
+  AdversaryCheck,
+  AdversaryFile,
+  AdversaryResult,
+  AdversaryRunResult,
+  AdversaryState,
   AgentShare,
   AgentStatus,
   Origin,
@@ -648,6 +655,30 @@ export class Backend {
   startQueuedTask(root: string, id: string): Promise<StartedTask> {
 
     return call(() => TaskQueueService.Start(root, id));
+  }
+
+  /** Maakt de wegwerp-worktree van de tegenspeler (68) voor de branch op `path`; Claude Code starten doet de aanroeper. */
+  startAdversary(root: string, path: string): Promise<StartedTask> {
+
+    return call(() => AdversaryService.Start(root, path));
+  }
+
+  /** Waar de tegenspeler van de branch op `path` staat: niet gestart, bezig, of klaar met uitkomst. */
+  adversaryState(root: string, path: string): Promise<AdversaryState> {
+
+    return call(() => AdversaryService.State(root, path));
+  }
+
+  /** Controleert nu wat de tegenspeler bracht, ruimt zijn worktree op en geeft de uitkomst. */
+  finishAdversary(root: string, path: string): Promise<AdversaryState> {
+
+    return call(() => AdversaryService.Finish(root, path));
+  }
+
+  /** Stopt de tegenspeler en ruimt zijn worktree op, zonder uitkomst. */
+  discardAdversary(root: string, path: string): Promise<void> {
+
+    return call(() => AdversaryService.Discard(root, path));
   }
 
   /** De routines van de repository (80), de ingebouwde erbij, met of ze nu kunnen starten. */
