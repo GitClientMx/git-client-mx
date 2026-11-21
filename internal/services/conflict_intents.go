@@ -19,11 +19,11 @@ import (
 //  4. anders niets.
 
 const (
-	// IntentFromNote: de vraag en aanpak uit een note van record_intent.
+	// IntentFromNote is de vraag en aanpak uit een note van record_intent.
 	IntentFromNote = "note"
-	// IntentFromTask: de opdracht waarmee de agent van die branch begon.
+	// IntentFromTask is de opdracht waarmee de agent van die branch begon.
 	IntentFromTask = "task"
-	// IntentFromMessage: de onderwerpregel van een commit.
+	// IntentFromMessage is de onderwerpregel van een commit.
 	IntentFromMessage = "message"
 
 	// maxSideIntents is hoeveel regels per kant; wat er meer is, telt de kant als More.
