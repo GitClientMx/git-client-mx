@@ -4,9 +4,19 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { PromptStore } from '../../core/state/prompt-store';
 import { PromptRecord } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { plural } from '../../shared/format';
+import { inputValue, plural } from '../../shared/format';
 import { ErrorBanner } from '../../shared/ui/error-banner';
-import { outcomeFilterName, outcomeOf, outcomeText, PromptOutcome, promptParts } from './prompt-library-text';
+import {
+  labelOptions,
+  labelSummary,
+  modelSummary,
+  normalizeLabel,
+  outcomeFilterName,
+  outcomeOf,
+  outcomeText,
+  PromptOutcome,
+  promptParts,
+} from './prompt-library-text';
 import { WorktreeActions } from './worktree-actions';
 
 /** Zoveel opdrachten toont de lijst; de rest op verzoek. */
@@ -39,6 +49,9 @@ export class PromptLibrary {
   protected readonly filterName = outcomeFilterName;
   protected readonly outcomeText = outcomeText;
   protected readonly parts = promptParts;
+  protected readonly labelSummary = labelSummary;
+  protected readonly modelSummary = modelSummary;
+  protected readonly options = computed(() => labelOptions(this.prompts.labels()));
   protected readonly filters = FILTERS;
   protected readonly filter = signal<PromptOutcome | 'all'>('all');
   protected readonly all = signal(false);
@@ -71,9 +84,19 @@ export class PromptLibrary {
     return `prompt-library__outcome--${outcomeOf(record)}`;
   }
 
-  /** Opent New agent met de opdracht al ingevuld; de naam kiest de gebruiker. */
+  /** Opent New agent met de opdracht (en het label) al ingevuld; de naam kiest de gebruiker. */
   protected useAsTemplate(record: PromptRecord): void {
 
-    void this.actions.newAgent(null, { name: '', task: record.task });
+    void this.actions.newAgent(null, { name: '', task: record.task, label: record.label });
+  }
+
+  /** Bewaart het label dat de gebruiker in het veld van de opdracht typte of koos, als het veranderde. */
+  protected changeLabel(record: PromptRecord, event: Event): void {
+
+    const label = normalizeLabel(inputValue(event));
+
+    if (label !== record.label) {
+      void this.prompts.setLabel(record, label);
+    }
   }
 }

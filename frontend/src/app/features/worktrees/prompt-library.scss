@@ -19,6 +19,40 @@
     font-weight: normal;
   }
 
+  &__subtitle {
+    margin: var(--space-2) 0 var(--space-1);
+    font-size: var(--font-size-sm);
+  }
+
+  &__kind {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+
+  &__label {
+    font-weight: 600;
+  }
+
+  &__models {
+    flex-basis: 100%;
+    margin: 0;
+    padding: 0 0 0 var(--space-3);
+    list-style: none;
+  }
+
+  &__label-input {
+    width: 9em;
+    padding: 0 var(--space-1);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: var(--font-size-sm);
+  }
+
   &__filters {
     display: flex;
     flex-wrap: wrap;

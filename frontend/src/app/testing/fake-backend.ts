@@ -250,7 +250,7 @@ export function lessonList(events: LessonEvent[] = [], candidates: LessonList['c
 }
 
 /** De promptbibliotheek met deze opdrachten (de nieuwste eerst); de aantallen en de drempel komen uit de opdrachten. */
-export function promptLibrary(records: PromptRecord[] = []): PromptLibrary {
+export function promptLibrary(records: PromptRecord[] = [], extra: Partial<PromptLibrary> = {}): PromptLibrary {
 
   const counts = { open: 0, clean: 0, repaired: 0, rejected: 0 };
 
@@ -266,7 +266,7 @@ export function promptLibrary(records: PromptRecord[] = []): PromptLibrary {
 
   const finished = counts.clean + counts.repaired + counts.rejected;
 
-  return { records, counts, finished, minSample: 5, enough: finished >= 5 };
+  return { records, counts, finished, minSample: 5, enough: finished >= 5, labels: [], suggestions: [], ...extra };
 }
 
 /** Een terminal in de app met een lopende Claude Code. */
@@ -721,6 +721,7 @@ export function createFakeBackend(): FakeBackend {
     removeLesson: vi.fn<Backend['removeLesson']>().mockResolvedValue(undefined),
     promptLibrary: vi.fn<Backend['promptLibrary']>(() => Promise.resolve(promptLibrary())),
     removePrompt: vi.fn<Backend['removePrompt']>().mockResolvedValue(undefined),
+    setPromptLabel: vi.fn<Backend['setPromptLabel']>().mockResolvedValue(undefined),
     suggestRules: vi.fn<Backend['suggestRules']>().mockResolvedValue({ file: 'CLAUDE.md', rules: [], diff: '' }),
     retryMerge: vi.fn<Backend['retryMerge']>().mockResolvedValue(undefined),
     landMerge: vi.fn<Backend['landMerge']>().mockResolvedValue(undefined),

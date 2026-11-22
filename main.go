@@ -340,7 +340,7 @@ func main() {
 	notices.WatchSemantic(semantic)
 
 	// Routines (80): een routine die zichzelf pauzeert, meldt dat.
-	routines := services.NewRoutineService(workspace, store, store, store, worktrees, notices.Routine)
+	routines := services.NewRoutineService(workspace, store, store, store, worktrees, statuses, notices.Routine)
 
 	// Een tegenspeler die op verzoek probeert een agent-branch te breken (68).
 	adversary := services.NewAdversaryService(workspace, worktrees, statuses, store, queue, runShell, notifier)

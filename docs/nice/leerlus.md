@@ -110,3 +110,20 @@ onder een drempel.
 **Status (22 nov. 2026).** De eerste stap is gebouwd: de kolom "model" staat in de bibliotheek van
 63 (uit de SessionStart-hook van Claude Code; "model unknown" als hij het niet meldde). Een label per
 soort taak, het overzicht per label en de suggestie bij New agent zijn er nog niet.
+
+**Status (22 nov. 2026, vervolg).** Het label, het overzicht en de suggestie staan.
+- *Label:* `settings.PromptRecord.Label`, in dezelfde store en met dezelfde limieten. De gebruiker kiest
+  of typt het in New agent (veld "Kind of task", met refactor, test, ui, migration, bugfix, docs als
+  voorstel) en wijzigt het in de bibliotheek (veld bij elke opdracht; `PromptService.SetLabel`). Het
+  gaat door `NormalizeLabel`: kleine letters, witruimte samengevoegd, `redact.Secrets`, hoogstens 30
+  tekens. Geen Claude en geen automatisch raden. `prompt_labels.go`.
+- *Overzicht:* "By kind of task" in de promptbibliotheek: per label het aantal opdrachten en hoeveel van
+  de afgeronde zonder herstelronde landden, en per bekend model hetzelfde. Onder `MinPromptSample`
+  (5) afgeronde opdrachten, per label en per model, staat er "too little data (n of 5 finished)".
+  Geen woord als "beste".
+- *Suggestie:* bij New agent, als het gekozen label genoeg gegevens heeft: het model met het hoogste
+  aandeel zonder herstelronde onder de modellen met minstens 5 afgeronde opdrachten, en minstens één
+  zonder herstelronde: "For migration, opus landed without a repair round in 4 of 5." Altijd met de
+  aantallen, nooit een voorschrift; zonder genoeg gegevens staat er niets.
+- *Nog niet:* een label voorstellen door Claude, een label per branch buiten de app gemaakt, en het
+  wijzigen van de drempel.

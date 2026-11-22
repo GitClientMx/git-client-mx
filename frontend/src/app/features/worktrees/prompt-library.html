@@ -13,6 +13,33 @@
       <p class="prompt-library__hint">Too little data to say anything yet: {{ prompts.finished() }} of {{ prompts.minSample() }} finished.</p>
     }
 
+    @if (prompts.labels().length > 0) {
+      <div class="prompt-library__kinds" aria-label="By kind of task">
+        <h4 class="prompt-library__subtitle">By kind of task</h4>
+        <ul class="prompt-library__list">
+          @for (label of prompts.labels(); track label.label) {
+            <li class="prompt-library__kind">
+              <span class="prompt-library__label">{{ label.label }}</span>
+              <span class="prompt-library__hint">{{ labelSummary(label, prompts.minSample()) }}</span>
+              @if (label.models.length > 0) {
+                <ul class="prompt-library__models">
+                  @for (model of label.models; track model.model) {
+                    <li class="prompt-library__hint">{{ modelSummary(model, prompts.minSample()) }}</li>
+                  }
+                </ul>
+              }
+            </li>
+          }
+        </ul>
+      </div>
+    }
+
+    <datalist id="prompt-library-labels">
+      @for (option of options(); track option) {
+        <option [value]="option"></option>
+      }
+    </datalist>
+
     <div class="prompt-library__filters" role="group" aria-label="Filter by outcome">
       @for (item of filters; track item) {
         <button type="button" class="prompt-library__filter" [attr.aria-pressed]="filter() === item" (click)="setFilter(item)">
@@ -37,6 +64,18 @@
             <span class="prompt-library__outcome" [class]="outcomeClass(record)">{{ outcomeText(record) }}</span>
             <span class="mono">{{ record.branch }}</span>
             <span>{{ record.model || 'model unknown' }}</span>
+            <input
+              class="prompt-library__label-input"
+              list="prompt-library-labels"
+              placeholder="kind of task"
+              aria-label="Kind of task"
+              maxlength="30"
+              spellcheck="false"
+              autocomplete="off"
+              [value]="record.label"
+              [disabled]="prompts.busy()"
+              (change)="changeLabel(record, $event)"
+            />
             <span>{{ record.created | date: 'mediumDate' }}</span>
             <button type="button" class="prompt-library__action" title="Start a new agent with this task as a template" (click)="useAsTemplate(record)">Use as template</button>
             <button type="button" class="prompt-library__action" title="Forget this task" [disabled]="prompts.busy()" (click)="prompts.remove(record)">Forget</button>

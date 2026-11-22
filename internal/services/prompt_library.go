@@ -63,6 +63,10 @@ type PromptLibrary struct {
 	Finished  int  `json:"finished"`
 	MinSample int  `json:"minSample"`
 	Enough    bool `json:"enough"`
+	// Labels is het overzicht per soort taak (zie prompt_labels.go), Suggestions de suggesties voor
+	// New agent van de labels met genoeg gegevens.
+	Labels      []PromptLabel      `json:"labels"`
+	Suggestions []PromptSuggestion `json:"suggestions"`
 }
 
 // PromptService bewaart en toont de opdrachten per repository.
@@ -151,14 +155,19 @@ func PromptLibraryOf(records []settings.PromptRecord) PromptLibrary {
 	}
 	library.Finished = library.Counts.Clean + library.Counts.Repaired + library.Counts.Rejected
 	library.Enough = library.Finished >= MinPromptSample
+	library.Labels, library.Suggestions = labelsOf(records)
+	if library.Suggestions == nil {
+		library.Suggestions = []PromptSuggestion{}
+	}
 
 	return library
 }
 
 // recordTask bewaart de opdracht van de agent-branches met paden paths (in dezelfde volgorde): voor
 // elke poging een eigen regel. Een fout houdt het maken van de agent niet tegen; hij komt in het log.
-func (s *PromptService) recordTask(ctx context.Context, root, task string, branches, paths []string) {
+func (s *PromptService) recordTask(ctx context.Context, root, task, label string, branches, paths []string) {
 	task = clipText(redact.Secrets(strings.TrimSpace(task)), MaxPromptText)
+	label = NormalizeLabel(label)
 	if s == nil || task == "" {
 		return
 	}
@@ -171,7 +180,7 @@ func (s *PromptService) recordTask(ctx context.Context, root, task string, branc
 				// Een branch die er opnieuw met dezelfde naam komt, vervangt zijn oude regel.
 				records = slices.DeleteFunc(records, func(r settings.PromptRecord) bool { return r.Branch == branch })
 				records = append(records, settings.PromptRecord{
-					ID: lessonID(), Branch: branch, Path: paths[i], Task: task, Created: now, Outcome: PromptOpen,
+					ID: lessonID(), Branch: branch, Path: paths[i], Task: task, Label: label, Created: now, Outcome: PromptOpen,
 				})
 			}
 			if len(records) > MaxPromptRecords {

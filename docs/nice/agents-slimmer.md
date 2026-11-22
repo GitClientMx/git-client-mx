@@ -34,6 +34,16 @@ instelbaar (standaard 3); een routine met een open branch start niet; drie afwij
 pauzeren hem, met reden en een melding (soort queue), tot de gebruiker hem hervat (schone lei). Bewust
 niet: een ritme of planner, eigen routines toevoegen of schrappen, en "na elke merge".
 
+**Status (22 nov. 2026, reparatie van het slot).** Een routine die niets vond houdt zijn slot niet meer
+vast. Meldt de agent van een routine-run done (`AgentStatuses`) terwijl de branch nog op zijn beginpunt
+staat (geen eigen commits), dan telt de run als `nothing found`: hij is niet meer open, de routine
+kan weer starten en de lijst zegt "last run: nothing found" (`RoutineInfo.LastResult`, bewaard in
+`RoutineRun.Nothing`, dus ook na een herstart). De lege branch en worktree worden opgeruimd, maar
+alleen na een expliciete controle: geen commits, geen wijzigingen in de werkmap en geen genegeerde
+bestanden. Is er iets, dan gebeurt er niets en blijft de run "waiting". Staat de worktree nog op slot
+(Claude Code draait), dan geeft de run het slot toch vrij en probeert de volgende List het opruimen
+opnieuw. Verwijderen gaat zonder Force, dus ook `WorktreeService.Remove` weigert bij wijzigingen.
+
 ## 81. Semantische conflicten vooraf
 
 **Probleem.** Twee agent-branches die textueel schoon mergen, maar samen niet bouwen of een test

@@ -707,7 +707,7 @@ export class WorktreeActions {
     }
 
     // De backend controleert alles nog eens; een fout komt in actionError.
-    const paths = await this.store.createAgents(choice.name, choice.task, choice.attempts, base);
+    const paths = await this.store.createAgents(choice.name, choice.task, choice.attempts, base, choice.label);
 
     if (paths === null || choice.start === 'none') {
       return;

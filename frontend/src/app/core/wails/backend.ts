@@ -365,6 +365,9 @@ export type {
   LessonCandidate,
   LessonList,
   PromptCounts,
+  PromptLabel,
+  PromptLabelModel,
+  PromptSuggestion,
   PromptLibrary,
   MergeQueueList,
   NewAgents,
@@ -1976,6 +1979,12 @@ export class Backend {
   promptLibrary(root: string): Promise<PromptLibrary> {
 
     return call(() => PromptService.List(root));
+  }
+
+  /** Geeft een opdracht in de promptbibliotheek een ander label (soort taak); leeg haalt het weg. */
+  setPromptLabel(root: string, id: string, label: string): Promise<void> {
+
+    return call(() => PromptService.SetLabel(root, id, label));
   }
 
   /** Haalt één opdracht uit de promptbibliotheek. */

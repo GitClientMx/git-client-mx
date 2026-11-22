@@ -1,4 +1,4 @@
-import { PromptRecord } from '../../core/wails/backend';
+import { PromptLabel, PromptLabelModel, PromptRecord, PromptSuggestion } from '../../core/wails/backend';
 
 /** De uitkomsten waarop de bibliotheek filtert; `all` toont alles. */
 export type PromptOutcome = 'open' | 'clean' | 'repaired' | 'rejected';
@@ -84,4 +84,47 @@ export function promptParts(task: string): PromptPart[] {
 export function promptFields(task: string): string[] {
 
   return [...new Set(promptParts(task).filter((part) => part.field).map((part) => part.text))];
+}
+
+/** De soorten taak die New agent en de bibliotheek voorstellen als je nog niets getypt hebt; typen mag altijd. */
+export const LABEL_SUGGESTIONS: readonly string[] = ['refactor', 'test', 'ui', 'migration', 'bugfix', 'docs'];
+
+/** De labels die bij het kiezen worden voorgesteld: de al gebruikte eerst, dan de standaardsoorten. */
+export function labelOptions(used: readonly PromptLabel[]): string[] {
+
+  return [...new Set([...used.map((label) => label.label), ...LABEL_SUGGESTIONS])];
+}
+
+/** Een label zoals Go het bewaart (`NormalizeLabel`): zonder overtollige witruimte en in kleine letters. */
+export function normalizeLabel(label: string): string {
+
+  return label.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+/** De suggestie bij New agent: altijd met de aantallen, nooit als voorschrift. */
+export function suggestionText(suggestion: PromptSuggestion): string {
+
+  return `For ${suggestion.label}, ${suggestion.model} landed without a repair round in ${suggestion.clean} of ${suggestion.finished}.`;
+}
+
+/** Wat het overzicht over één label zegt; onder de drempel alleen dat er te weinig gegevens zijn. */
+export function labelSummary(label: PromptLabel, minSample: number): string {
+
+  const total = `${label.total} ${label.total === 1 ? 'task' : 'tasks'}`;
+
+  if (!label.enough) {
+    return `${total}, too little data (${label.finished} of ${minSample} finished)`;
+  }
+
+  return `${total}, ${label.clean} of ${label.finished} finished landed without a repair round`;
+}
+
+/** Wat het overzicht over één model binnen een label zegt. */
+export function modelSummary(model: PromptLabelModel, minSample: number): string {
+
+  if (!model.enough) {
+    return `${model.model}: too little data (${model.finished} of ${minSample} finished)`;
+  }
+
+  return `${model.model}: ${model.clean} of ${model.finished} without a repair round`;
 }

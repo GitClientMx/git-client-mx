@@ -220,6 +220,12 @@ export class PromptRecord {
     "task": string;
 
     /**
+     * Label is de soort taak (refactor, test, UI, ...), door de gebruiker gekozen of getypt; leeg als
+     * er geen is. Kleine letters, ingekort en door internal/redact.
+     */
+    "label": string;
+
+    /**
      * Model is het model waarmee Claude Code de sessie begon; leeg als dat niet gemeld werd.
      */
     "model": string;
@@ -250,6 +256,9 @@ export class PromptRecord {
         if (!("task" in $$source)) {
             this["task"] = "";
         }
+        if (!("label" in $$source)) {
+            this["label"] = "";
+        }
         if (!("model" in $$source)) {
             this["model"] = "";
         }
@@ -273,14 +282,14 @@ export class PromptRecord {
      * Creates a new PromptRecord instance from a string or object.
      */
     static createFrom($$source: any = {}): PromptRecord {
-        const $$createField5_0 = $Create.DateFromTime;
-        const $$createField8_0 = $Create.DateFromTime;
+        const $$createField6_0 = $Create.DateFromTime;
+        const $$createField9_0 = $Create.DateFromTime;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("created" in $$parsedSource) {
-            $$parsedSource["created"] = $$createField5_0($$parsedSource["created"]);
+            $$parsedSource["created"] = $$createField6_0($$parsedSource["created"]);
         }
         if ("finished" in $$parsedSource) {
-            $$parsedSource["finished"] = $$createField8_0($$parsedSource["finished"]);
+            $$parsedSource["finished"] = $$createField9_0($$parsedSource["finished"]);
         }
         return new PromptRecord($$parsedSource as Partial<PromptRecord>);
     }

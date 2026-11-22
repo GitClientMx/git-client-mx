@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -28,7 +29,7 @@ func newRoutineEnv(t *testing.T) *routineEnv {
 	w := newWorktreeEnv(t)
 	store := settings.NewStore(filepath.Join(t.TempDir(), "settings.json"))
 	r := &routineEnv{worktreeEnv: w, store: store, clock: time.Date(2026, 11, 21, 3, 0, 0, 0, time.UTC)}
-	r.service = NewRoutineService(w.workspace, store, store, store, w.service, func(title, _ string) { r.paused = append(r.paused, title) })
+	r.service = NewRoutineService(w.workspace, store, store, store, w.service, w.statuses, func(title, _ string) { r.paused = append(r.paused, title) })
 	r.service.now = func() time.Time {
 		r.clock = r.clock.Add(time.Minute)
 
@@ -143,6 +144,81 @@ func TestRoutineRunMakesAWorktreeAndWaitsForItsBranch(t *testing.T) {
 
 	_, err := r.service.Run(context.Background(), r.root, BuiltinRoutineTests)
 	assertCode(t, err, CodeRoutineBlocked)
+}
+
+func TestRoutineThatFoundNothingFreesItsSlotAndCleansUp(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	started := r.run(BuiltinRoutineTests)
+	branch := "agent/" + started.Name
+
+	// Zolang de agent niet klaar meldde, wacht de run.
+	if info := r.info(BuiltinRoutineTests); info.OpenState != "waiting" || info.CanRun {
+		t.Fatalf("voor de melding = %+v", info)
+	}
+
+	r.statuses.set(started.Paths[0], AgentDone, "no regression found")
+
+	info := r.info(BuiltinRoutineTests)
+	if info.OpenBranch != "" || !info.CanRun || info.LastResult != "nothing" || r.list().Open != 0 {
+		t.Fatalf("na done zonder commits = %+v", info)
+	}
+	if slices.Contains(r.branchNames(), branch) {
+		t.Errorf("de lege branch %s staat er nog", branch)
+	}
+	if _, err := os.Stat(started.Paths[0]); !os.IsNotExist(err) {
+		t.Errorf("de lege worktree staat er nog: %v", err)
+	}
+
+	// De uitkomst blijft staan nu de branch weg is, en een nieuwe run kan.
+	if info := r.info(BuiltinRoutineTests); info.LastResult != "nothing" {
+		t.Errorf("LastResult na opruimen = %q", info.LastResult)
+	}
+	r.run(BuiltinRoutineTests)
+}
+
+func TestRoutineBranchWithCommitsKeepsItsSlotEvenWhenDone(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	started := r.run(BuiltinRoutineTests)
+	r.propose(started.Paths[0])
+	r.statuses.set(started.Paths[0], AgentDone, "fixed it")
+
+	info := r.info(BuiltinRoutineTests)
+	if info.OpenBranch != "agent/"+started.Name || info.OpenState != "proposed" || info.CanRun || info.LastResult != "proposed" {
+		t.Fatalf("info = %+v", info)
+	}
+	if !slices.Contains(r.branchNames(), "agent/"+started.Name) {
+		t.Error("de branch met commits is weggehaald")
+	}
+	if _, err := os.Stat(started.Paths[0]); err != nil {
+		t.Errorf("de worktree met commits is weg: %v", err)
+	}
+}
+
+func TestRoutineBranchWithUncommittedChangesIsNotCleanedUp(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	started := r.run(BuiltinRoutineTests)
+	r.writeIn(started.Paths[0], "draft.txt", "half werk\n")
+	r.statuses.set(started.Paths[0], AgentDone, "nothing to commit")
+
+	info := r.info(BuiltinRoutineTests)
+	if info.OpenState != "waiting" || info.CanRun || info.LastResult != "waiting" {
+		t.Fatalf("info = %+v", info)
+	}
+	if !slices.Contains(r.branchNames(), "agent/"+started.Name) {
+		t.Error("de branch met ongecommitte wijzigingen is weggehaald")
+	}
+	if got, err := os.ReadFile(filepath.Join(started.Paths[0], "draft.txt")); err != nil || string(got) != "half werk\n" {
+		t.Errorf("het ongecommitte bestand is weg of veranderd: %q, %v", got, err)
+	}
+	if len(r.trashed) != 0 {
+		t.Errorf("er ging iets naar de prullenbak: %v", r.trashed)
+	}
 }
 
 func TestRoutineStartsAgainWhenItsBranchWasMerged(t *testing.T) {
