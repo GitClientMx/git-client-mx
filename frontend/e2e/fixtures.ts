@@ -125,5 +125,20 @@ export async function openRepositories(page: Page, ...repositories: Repository[]
   await page.evaluate((value) => localStorage.setItem('open-repositories', value), JSON.stringify(saved));
   await page.reload();
   await expect(page.getByRole('navigation', { name: 'Views' })).toBeVisible();
+  await showChanges(page);
+}
+
+/** Een geopende repository begint op Dossiers (START_VIEW); dit gaat via de tab naar Changes. */
+export async function showChanges(page: Page): Promise<void> {
+
+  await expect(page).toHaveURL(/\/dossiers$/);
+  await page.getByRole('navigation', { name: 'Views' }).getByRole('link', { name: /^Changes/ }).click();
   await expect(page).toHaveURL(/\/changes$/);
+}
+
+/** Een weergave die niet als vaste tab in beeld staat, opent uit het menu van Look up (lookups.ts). */
+export async function openLookup(page: Page, label: string): Promise<void> {
+
+  await page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: 'Look up' }).click();
+  await page.getByRole('menuitem', { name: new RegExp(`^${label}`) }).click();
 }

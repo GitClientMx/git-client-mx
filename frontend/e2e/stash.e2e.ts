@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { createRepository, openRepositories } from './fixtures';
+import { createRepository, openLookup, openRepositories } from './fixtures';
 
 test('bergt wijzigingen op en zet ze vanuit Stashes terug', async ({ page }) => {
   const repository = createRepository('stash').write('README.md', '# stash\n\nHalf af.\n');
@@ -16,7 +16,7 @@ test('bergt wijzigingen op en zet ze vanuit Stashes terug', async ({ page }) => 
   await expect(page.getByText('No changes. The working tree matches the last commit.')).toBeVisible();
   expect(repository.git('stash', 'list', '--format=%s')).toContain('Half werk');
 
-  await page.getByRole('link', { name: 'Stashes' }).click();
+  await openLookup(page, 'Parked work');
 
   const stash = page.getByRole('region', { name: 'Stashes' }).getByRole('button', { name: /Half werk/ });
 

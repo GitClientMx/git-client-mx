@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { exampleRepository } from './fixtures';
+import { exampleRepository, showChanges } from './fixtures';
 
 test('opent een repository uit de recente lijst op het startscherm', async ({ page }) => {
   await page.goto('/');
@@ -12,7 +12,7 @@ test('opent een repository uit de recente lijst op het startscherm', async ({ pa
   // De knop om te openen heeft het pad als titel; het kruisje ernaast haalt hem uit de lijst.
   await page.getByRole('button', { name: /^voorbeeld/ }).and(page.getByTitle(exampleRepository)).click();
 
-  await expect(page).toHaveURL(/\/changes$/);
+  await showChanges(page);
   await expect(page).toHaveTitle('voorbeeld — Git Client MX');
   await expect(page.locator('app-branch-menu')).toContainText('main');
 

@@ -36,6 +36,12 @@ export class RepositoryStore {
   readonly tabs = this.tabsState.asReadonly();
   /** De actieve repository, of `null`. */
   readonly repository = computed(() => this.tabsState().find((tab) => tab.root === this.activeRoot()) ?? null);
+  /** De titel van het venster zonder eigen paginatitel: de actieve repository, of alleen de naam van de app. */
+  readonly title = computed(() => {
+    const repository = this.repository();
+
+    return repository === null ? APP_TITLE : `${repository.name} — ${APP_TITLE}`;
+  });
   /** Of er nu een repository geopend wordt. */
   readonly opening = this.openingState.asReadonly();
   /** De fout van de laatste poging om te openen, of `null`. */
@@ -106,7 +112,7 @@ export class RepositoryStore {
 
     this.activeRoot.set(root);
     this.save();
-    await this.updateWindowTitle(this.repository());
+    await this.updateWindowTitle();
   }
 
   /** De volgende tab (of met `step` -1 de vorige) actief maken, rondom. */
@@ -147,7 +153,7 @@ export class RepositoryStore {
       // Ook als de backend niet meer weet dat hij open was: hier is hij dicht.
     }
 
-    await this.updateWindowTitle(this.repository());
+    await this.updateWindowTitle();
   }
 
   /**
@@ -220,10 +226,11 @@ export class RepositoryStore {
     }
   }
 
-  private async updateWindowTitle(repository: Repository | null): Promise<void> {
+  private async updateWindowTitle(): Promise<void> {
 
-    const title = repository === null ? APP_TITLE : `${repository.name} — ${APP_TITLE}`;
+    const title = this.title();
 
+    // Een pagina met een eigen titel (Dossiers, Search) wint hiervan tot de volgende navigatie.
     document.title = title;
 
     // Een venstertitel die niet bijwerkt, is geen reden om het openen te laten mislukken.

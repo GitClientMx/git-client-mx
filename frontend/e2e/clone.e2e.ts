@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { createRepository, git } from './fixtures';
+import { createRepository, git, showChanges } from './fixtures';
 
 // In de servermodus is er geen mapkiezer: de tests typen de locatie.
 
@@ -22,7 +22,7 @@ test('kloont een repository en opent hem als tab', async ({ page }) => {
   await dialog.getByLabel('Folder name').fill('kloon');
   await dialog.getByRole('button', { name: 'Clone', exact: true }).click();
 
-  await expect(page).toHaveURL(/\/changes$/);
+  await showChanges(page);
   await expect(page).toHaveTitle('kloon — Git Client MX');
   expect(git(join(parent, 'kloon'), 'log', '-1', '--format=%s')).toBe('Eerste commit');
 });
@@ -64,7 +64,7 @@ test('maakt een nieuwe repository met een eigen eerste branch', async ({ page })
   await dialog.getByLabel('First branch').fill('trunk');
   await dialog.getByRole('button', { name: 'Create' }).click();
 
-  await expect(page).toHaveURL(/\/changes$/);
+  await showChanges(page);
   await expect(page.locator('app-branch-menu')).toContainText('trunk');
   expect(existsSync(join(parent, 'nieuw', '.git'))).toBe(true);
 });

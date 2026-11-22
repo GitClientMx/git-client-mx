@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { createRepository, openRepositories } from './fixtures';
+import { createRepository, openLookup, openRepositories } from './fixtures';
 
 test('bladert door de bestanden van een commit zoals in Verkenner, en opent een bestand met kleur', async ({ page }) => {
   const repository = createRepository('bladeren', { 'README.md': '# Bladeren\n' })
@@ -11,7 +11,7 @@ test('bladert door de bestanden van een commit zoals in Verkenner, en opent een 
     });
 
   await openRepositories(page, repository);
-  await page.getByRole('link', { name: 'Browse files' }).click();
+  await openLookup(page, 'Browse files');
   await expect(page).toHaveURL(/\/browse$/);
 
   // Links de boom met alleen de mappen, rechts de lijst met de mappen eerst.
@@ -35,7 +35,7 @@ test('bladert door de bestanden van een commit zoals in Verkenner, en opent een 
   await expect(page.locator('.tok-comment')).toHaveText('// start de app');
   await expect(page.getByRole('status').filter({ hasText: 'main.go' })).toContainText('4 lines');
 
-  await page.getByRole('button', { name: 'Up' }).click();
+  await page.getByRole('button', { name: 'Up', exact: true }).click();
   await expect(page).toHaveURL(/dir=src$/);
   await expect(list.getByRole('row')).toHaveCount(3);
 

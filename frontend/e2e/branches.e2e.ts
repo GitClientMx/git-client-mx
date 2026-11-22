@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-import { createRepository, openRepositories } from './fixtures';
+import { createRepository, openLookup, openRepositories } from './fixtures';
 
 test('maakt een branch, wisselt ernaartoe en weer terug', async ({ page }) => {
   const repository = createRepository('branches');
 
   await openRepositories(page, repository);
-  await page.getByRole('link', { name: 'Branches' }).click();
+  await openLookup(page, 'Branches');
 
   await page.getByRole('button', { name: 'New branch', exact: true }).click();
 
