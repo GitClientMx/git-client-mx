@@ -67,8 +67,11 @@ type RoutineInfo struct {
 	// "proposed" (de branch heeft eigen commits) of "waiting" (nog niets voorgesteld).
 	OpenBranch string `json:"openBranch"`
 	OpenState  string `json:"openState"`
-	// LastRun is het moment van de laatste run; nil als hij nog niet draaide.
-	LastRun *time.Time `json:"lastRun"`
+	// LastRun is het moment van de laatste run; nil als hij nog niet draaide. LastResult is wat er van
+	// die run werd: "nothing" (de agent vond niets en de lege branch is opgeruimd), "waiting",
+	// "proposed", "merged", "rejected" of "gone"; leeg zonder run.
+	LastRun    *time.Time `json:"lastRun"`
+	LastResult string     `json:"lastResult"`
 	// Rejected is hoeveel van zijn laatste branches achter elkaar werden afgewezen.
 	Rejected int `json:"rejected"`
 	// CanRun zegt of Run now nu kan; anders staat in WhyNot waarom niet.
@@ -91,6 +94,8 @@ type RoutineService struct {
 	lessons    LessonStore
 	boundaries BoundaryStore
 	worktrees  *WorktreeService
+	// statuses zijn de meldingen van de agents; een agent die done meldde zonder commit vond niets.
+	statuses *AgentStatuses
 
 	now      func() time.Time
 	onPaused func(title, reason string)
@@ -100,9 +105,10 @@ type RoutineService struct {
 
 // NewRoutineService maakt een RoutineService. onPaused (mag nil zijn) meldt dat een routine zichzelf pauzeerde, voor
 // een melding (roadmap 42). lessons en boundaries mogen nil zijn: dan telt er geen
-// afwijzing mee, en noemt de opdracht geen grenzen.
-func NewRoutineService(workspace *Workspace, store RoutineStore, lessons LessonStore, boundaries BoundaryStore, worktrees *WorktreeService, onPaused func(title, reason string)) *RoutineService {
-	return &RoutineService{workspace: workspace, store: store, lessons: lessons, boundaries: boundaries, worktrees: worktrees, now: time.Now, onPaused: onPaused}
+// afwijzing mee, en noemt de opdracht geen grenzen. statuses mag nil zijn: dan houdt een routine die
+// niets vond zijn slot tot de lege branch weg is.
+func NewRoutineService(workspace *Workspace, store RoutineStore, lessons LessonStore, boundaries BoundaryStore, worktrees *WorktreeService, statuses *AgentStatuses, onPaused func(title, reason string)) *RoutineService {
+	return &RoutineService{workspace: workspace, store: store, lessons: lessons, boundaries: boundaries, worktrees: worktrees, statuses: statuses, now: time.Now, onPaused: onPaused}
 }
 
 // runState is wat er van een run van een routine geworden is.
@@ -119,7 +125,29 @@ const (
 	runMerged
 	// runRejected: de gebruiker wees de branch af in de wachtrij.
 	runRejected
+	// runNothing: de agent meldde klaar zonder een commit; de routine vond niets. Telt niet als open.
+	runNothing
 )
+
+// String is de naam van de toestand voor RoutineInfo.LastResult.
+func (r runState) String() string {
+	switch r {
+	case runGone:
+		return "gone"
+	case runWaiting:
+		return "waiting"
+	case runProposed:
+		return "proposed"
+	case runMerged:
+		return "merged"
+	case runRejected:
+		return "rejected"
+	case runNothing:
+		return "nothing"
+	}
+
+	return ""
+}
 
 // open zegt of de run nog meetelt als open routine-branch.
 func (r runState) open() bool {
@@ -369,6 +397,13 @@ func (s *RoutineService) refresh(ctx context.Context, root, main string) (routin
 		states := make([]runState, len(routine.Runs))
 		for j, run := range routine.Runs {
 			states[j] = s.classify(ctx, root, run, branches, rejected)
+			if settled, mark := s.settleEmpty(ctx, root, run, states[j], branches); settled {
+				states[j] = runNothing
+				if mark {
+					view.set.Routines[i].Runs[j].Nothing = true
+					changed = true
+				}
+			}
 			if states[j].open() {
 				view.open++
 			}
@@ -406,9 +441,17 @@ func (s *RoutineService) classify(ctx context.Context, root string, run settings
 	}
 	branch, ok := branches[run.Branch]
 	if !ok {
+		if run.Nothing {
+			return runNothing
+		}
+
 		return runGone
 	}
 	if run.Base != "" && branch.Commit == run.Base {
+		if run.Nothing {
+			return runNothing
+		}
+
 		return runWaiting
 	}
 	if merged, err := s.workspace.git.IsAncestor(ctx, root, branch.Commit, "HEAD"); err == nil && merged {
@@ -416,6 +459,46 @@ func (s *RoutineService) classify(ctx context.Context, root string, run settings
 	}
 
 	return runProposed
+}
+
+// settleEmpty zegt of de run een routine is die niets vond: de agent meldde done (of dat stond al
+// vast, run.Nothing) terwijl de branch nog op zijn beginpunt staat. Dan ruimt het de lege branch en
+// de worktree op, maar alleen als er niets te verliezen valt: de branch heeft geen eigen commits en
+// de worktree geen wijzigingen (ook geen genegeerde bestanden). Is er iets, dan gebeurt er niets en
+// blijft de run "waiting". mark is waar als dit de eerste keer is en de run bewaard moet worden.
+// Lukt het opruimen niet (bijvoorbeeld omdat Claude Code nog draait en de worktree op slot staat),
+// dan geeft de run het slot toch vrij en probeert de volgende List het opnieuw.
+func (s *RoutineService) settleEmpty(ctx context.Context, root string, run settings.RoutineRun, state runState, branches map[string]git.Branch) (settled, mark bool) {
+	if state != runWaiting && state != runNothing {
+		return false, false
+	}
+	branch, ok := branches[run.Branch]
+	if !ok || run.Base == "" || branch.Commit != run.Base {
+		return false, false
+	}
+	if state == runWaiting {
+		if s.statuses == nil {
+			return false, false
+		}
+		if status, ok := s.statuses.get(run.Path); !ok || status.State != AgentDone {
+			return false, false
+		}
+	}
+
+	// Controleer expliciet dat er niets verloren gaat; bij twijfel (een fout) blijft alles staan.
+	runner := s.workspace.git
+	status, err := runner.Status(ctx, run.Path)
+	if err != nil || len(status.Files) > 0 {
+		return false, false
+	}
+	if ignored, err := runner.HasIgnored(ctx, run.Path); err != nil || ignored {
+		return false, false
+	}
+
+	// Zonder Force: een worktree met wijzigingen of een branch met commits weigert Remove zelf ook.
+	_ = s.worktrees.Remove(ctx, root, run.Path, WorktreeRemoval{DeleteBranch: true}) //nolint:errcheck // Mislukt het, dan probeert de volgende List het opnieuw.
+
+	return true, state == runWaiting
 }
 
 // rejectedInARow telt de afwijzingen achter elkaar, vanaf de nieuwste run die na het laatste
@@ -432,7 +515,7 @@ func rejectedInARow(routine settings.Routine, states []runState) int {
 			count++
 		case runMerged:
 			return count
-		case runGone, runWaiting, runProposed:
+		case runGone, runWaiting, runProposed, runNothing:
 		}
 	}
 
@@ -469,6 +552,7 @@ func (s *RoutineService) list(v routineView) RoutineList {
 		if n := len(routine.Runs); n > 0 {
 			started := routine.Runs[n-1].Started
 			info.LastRun = &started
+			info.LastResult = v.states[routine.ID][n-1].String()
 		}
 		for j, state := range v.states[routine.ID] {
 			if state.open() {

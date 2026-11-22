@@ -21,6 +21,9 @@ type RoutineRun struct {
 	// voorgesteld (of is hij er nog mee bezig).
 	Base    string    `json:"base"`
 	Started time.Time `json:"started"`
+	// Nothing is waar als de agent klaar meldde zonder een commit: de routine vond niets. De run telt
+	// dan niet meer als open (het slot is vrij) en de lege branch en worktree zijn opgeruimd.
+	Nothing bool `json:"nothing"`
 }
 
 // Routine is een opdracht voor een achtergrond-agent.
