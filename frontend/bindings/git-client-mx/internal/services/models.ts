@@ -11266,6 +11266,14 @@ export enum SmellKind {
      * SmellEmptyCatch slikt een fout in: een lege catch, except: pass of een losse recover().
      */
     SmellEmptyCatch = "empty-catch",
+
+    /**
+     * SmellSecret is een zekere vondst van internal/secretscan in een toegevoegde regel (nice 73): een
+     * token, een privésleutel, een wachtwoord in een URL. Pattern is de soort ("GitHub token"), Text het
+     * gemaskeerde begin ("ghp_••••"); de waarde zelf zit er nooit in, want smells gaan naar de frontend en
+     * in een herstelopdracht naar de agent.
+     */
+    SmellSecret = "possible-secret",
 };
 
 /**

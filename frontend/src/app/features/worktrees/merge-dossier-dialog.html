@@ -120,6 +120,8 @@
 
     <app-related-tests [root]="context.root" [path]="context.path" />
 
+    <app-branch-secrets [root]="context.root" [path]="context.path" />
+
     <app-mutation-check [root]="context.root" [path]="context.path" />
     @if (d.branch.startsWith('agent/')) {
       <app-adversary [root]="context.root" [path]="context.path" />
