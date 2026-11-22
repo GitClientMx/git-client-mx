@@ -81,17 +81,17 @@
 .results {
   flex: 1;
   overflow-y: auto;
-  padding-bottom: var(--space-3);
+  padding: 0 var(--space-3) var(--space-4);
 }
 
 .group {
+  max-width: 64rem;
+
   &__title {
     display: flex;
     align-items: baseline;
     gap: var(--space-2);
-    margin: 0;
-    padding: var(--space-1) var(--space-3);
-    background: var(--color-bg-subtle);
+    margin: var(--space-3) 0 var(--space-1);
     font-size: var(--font-size-md);
   }
 
@@ -107,13 +107,20 @@
   }
 }
 
+// Elk bestand is een kaart: een koprij met de naam, daaronder de regels als in een codeweergave.
 .file {
+  margin-bottom: var(--space-3);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+
   &__title {
     display: flex;
     align-items: baseline;
-    gap: 0;
     margin: 0;
-    padding: var(--space-2) var(--space-3) var(--space-1);
+    padding: var(--space-1) var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-bg-subtle);
     font-family: var(--font-mono);
     font-size: var(--font-size-sm);
     font-weight: normal;
@@ -128,10 +135,7 @@
   }
 
   &__count {
-    margin-left: var(--space-2);
-    padding: 0 var(--space-1);
-    border-radius: 8px;
-    background: var(--color-bg-subtle);
+    margin-left: auto;
     color: var(--color-text-muted);
     font-family: var(--font-sans, inherit);
   }
@@ -141,13 +145,17 @@
     padding: 0;
     list-style: none;
   }
+
+  li + li .match {
+    border-top: 1px solid color-mix(in srgb, var(--color-border) 50%, transparent);
+  }
 }
 
 .match {
   display: flex;
-  gap: var(--space-3);
+  align-items: stretch;
   width: 100%;
-  padding: 2px var(--space-3) 2px var(--space-4);
+  padding: 0;
   border: 0;
   background: none;
   color: var(--color-text);
@@ -159,19 +167,28 @@
     background: var(--color-bg-hover);
   }
 
+  // De goot met het regelnummer, zoals in een editor.
   &__line {
     flex: none;
-    min-width: 3.5rem;
+    box-sizing: border-box;
+    width: 3.5rem;
+    padding: 3px var(--space-2);
+    border-right: 1px solid var(--color-border);
+    background: var(--color-bg-subtle);
     color: var(--color-text-muted);
     font-family: var(--font-mono);
+    font-size: var(--font-size-sm);
     text-align: right;
   }
 
   &__text {
-    overflow: hidden;
+    flex: 1;
+    min-width: 0;
+    padding: 3px var(--space-3);
     color: var(--color-text);
-    text-overflow: ellipsis;
-    white-space: pre;
+    font-size: var(--font-size-sm);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
   }
 
   &__hit {
