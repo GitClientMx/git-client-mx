@@ -111,8 +111,8 @@ Route `/dossiers`, tab **Dossiers**, met als telling het aantal dossiers waar de
 Wat geen taak is (`features/lookup/lookups.ts`). Eerst gebouwd als zijpaneel boven het dossier
 (een tweede router-outlet); dat vond de gebruiker een klik te veel ("eerst Open as page"). Nu:
 
-- Tabs: **Dossiers** (met wat op je wacht), **History**, **Worktrees** (met het aantal andere worktrees)
-  en **Changes** (met het aantal gewijzigde bestanden), altijd in beeld; daarna de pagina
+- Tabs: **Dossiers** (met wat op je wacht), **Worktrees** (met het aantal andere worktrees),
+  **Changes** (met het aantal gewijzigde bestanden) en **History**, altijd in beeld; daarna de pagina
   waar je bent als die geen dossier en geen vaste tab is (Branches, …), en als laatste **Look up ▾**.
 - **Look up ▾** is een menu met de rest: Branches, Parked work, Search, Browse files, Compare,
   Lost & found, Command log en Get something back. Een keuze opent de pagina, die dan als tab
@@ -132,7 +132,7 @@ Wat geen taak is (`features/lookup/lookups.ts`). Eerst gebouwd als zijpaneel bov
 | Conflict-paneel en merge-editor, de operatiebalk, mislukte cherry-pick, conflict in de wachtrij, chain-rebase | **Conflict**-dossier | 4 |
 | Status Waiting/Blocked van een agent (het bericht van `report_status`), overdracht, prompt-tijdlijn | **Question**-dossier | 5 |
 | Lost & found (reflog en snapshots), undo-menu en undo-balk | **Get it back**-dossier | 6 |
-| History, Branches, Stashes (de lijst), Blame, Browse files, Search, Compare, Command log, remotes, submodules, tags | **Look up**: History, Worktrees en Changes als vaste tab, de rest in het menu Look up ▾ en de lijst in de werkbak | 7 |
+| History, Branches, Stashes (de lijst), Blame, Browse files, Search, Compare, Command log, remotes, submodules, tags | **Look up**: Worktrees, Changes en History als vaste tab, de rest in het menu Look up ▾ en de lijst in de werkbak | 7 |
 | Settings (met credentials, MCP, diagnostiek, meldingen), terminal, Claude-paneel, command palette, startscherm, update, gezondheid | **Blijven** zoals ze zijn | – |
 | Bisect, interactieve rebase | Blijven voorlopig eigen werkstromen; kandidaat voor een dossier "Find the bad commit" | later |
 
