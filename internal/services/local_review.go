@@ -27,8 +27,8 @@ import (
 // <gemeenschappelijke .git>/git-client-mx/review/<branch>.json. Elk gesprek bewaart ook de commit waarop het stond en de tekst
 // van de regels, want regels verschuiven tussen rondes; de opdracht noemt die tekst, zodat de agent de plek terugvindt.
 //
-// Bewust niet in deze eerste stap: gesprekken vanzelf als opgelost markeren waar de regel veranderde (dat kan later met
-// git blame op de regel), en antwoorden van de agent in het gesprek.
+// De stand per gesprek (open, addressed, unknown) staat in local_review_state.go. Bewust niet: antwoorden van de agent in
+// het gesprek.
 
 const (
 	// maxLocalThreads is hoeveel gesprekken één branch hoogstens heeft.
@@ -58,6 +58,8 @@ type LocalThread struct {
 	// Created is wanneer het gesprek geschreven is; Sent wanneer het voor het laatst naar de agent ging (nul als nooit).
 	Created time.Time `json:"created"`
 	Sent    time.Time `json:"sent"`
+	// Manual is de stand die de gebruiker zelf koos ("open" of "addressed"); leeg als de stand uit de commits volgt.
+	Manual string `json:"manual"`
 }
 
 // localReviewFile is wat er in het bestand van een branch staat.

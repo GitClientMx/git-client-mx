@@ -250,6 +250,7 @@ export {
     LineSelection,
     LineSpan,
     LocalThread,
+    LocalThreadStatus,
     LogEntry,
     LogPage,
     Login,
