@@ -75,6 +75,8 @@ const COCKPIT = '/worktrees';
 const CHANGES = '/changes';
 /** Het review-dossier (fase 2); de worktree gaat mee als `?worktree=`. */
 export const REVIEW_DOSSIER = '/dossiers/review';
+/** Het Your work-dossier (fase 3). */
+export const WORK_DOSSIER = '/dossiers/work';
 
 /**
  * Welke dossiers er zijn, uit de gegevens die de app al heeft. Een agent die iets vraagt of vastzit
@@ -332,7 +334,7 @@ function ownItem(status: Status | null, current: WorktreeInfo | null): { rank: R
         noteTone: 'warning',
         steps: [step('Changed', 'done'), step('Staged', staged > 0 ? 'done' : 'current'), step('Committed', staged > 0 ? 'current' : 'todo'), step('Pushed', 'todo')],
         since: known(current?.lastActivity),
-        target: { route: CHANGES, worktree: null },
+        target: { route: WORK_DOSSIER, worktree: null },
       },
     };
   }
@@ -349,7 +351,7 @@ function ownItem(status: Status | null, current: WorktreeInfo | null): { rank: R
         noteTone: 'warning',
         steps: [step('Changed', 'done'), step('Staged', 'done'), step('Committed', 'done'), step('Pushed', 'current')],
         since: known(current?.commitTime),
-        target: { route: CHANGES, worktree: null },
+        target: { route: WORK_DOSSIER, worktree: null },
       },
     };
   }

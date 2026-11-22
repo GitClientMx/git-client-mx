@@ -1,0 +1,98 @@
+// Het Your work-dossier vult de vlakken van DossierLayout; de vlakken zelf staan daar.
+:host {
+  display: block;
+  height: 100%;
+}
+
+.order {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 0;
+
+  &__group {
+    display: flex;
+    justify-content: space-between;
+    margin: var(--space-2) var(--space-2) 0;
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  &__count {
+    font-weight: 500;
+  }
+
+  &__hint {
+    margin: 0 var(--space-2);
+    color: var(--color-text-muted);
+  }
+
+  &__spacer {
+    flex: 1;
+    min-height: var(--space-3);
+  }
+
+  &__commit {
+    margin: 0 calc(-1 * var(--space-3)) calc(-1 * var(--space-4));
+    border-top: 1px solid var(--color-border);
+  }
+}
+
+.material {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+
+  &__diff {
+    flex: 1;
+    min-height: 320px;
+  }
+}
+
+.evidence {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  &__title {
+    margin: 0;
+    font-size: var(--font-size-md);
+    font-weight: 600;
+  }
+
+  &__hint {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+
+  &__more {
+    justify-content: center;
+    border-style: dashed;
+  }
+}
+
+.decision {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+
+  &__text {
+    color: var(--color-text-muted);
+  }
+
+  &__spacer {
+    flex: 1;
+  }
+
+  &__quiet {
+    border-color: transparent;
+    background: transparent;
+  }
+}

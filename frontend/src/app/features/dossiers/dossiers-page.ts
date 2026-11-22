@@ -17,8 +17,8 @@ import { buildDossiers, DossierTarget, REVIEW_DOSSIER } from './dossier-list';
  * wat op de gebruiker wacht, daaronder de agents die bezig zijn, rechts wat geen taak is en alleen
  * opgezocht wordt.
  *
- * Een agent die klaar is opent het review-dossier; de andere rijen openen nog het bestaande scherm
- * (de cockpit bij die agent, of Changes) tot hun dossier er is. Zolang de werkbak open is, kijken de cockpit en de
+ * Een agent die klaar is opent het review-dossier, eigen werk het Your work-dossier; de andere rijen
+ * openen nog het bestaande scherm (de cockpit bij die agent, of Changes) tot hun dossier er is. Zolang de werkbak open is, kijken de cockpit en de
  * wachtrij elke paar seconden opnieuw, zoals in de cockpit zelf.
  */
 @Component({

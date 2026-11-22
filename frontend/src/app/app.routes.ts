@@ -28,6 +28,12 @@ export const routes: Routes = [
     title: 'Review — Git Client MX',
   },
   {
+    path: 'dossiers/work',
+    loadComponent: () => import('./features/dossiers/work-dossier').then((m) => m.WorkDossier),
+    canActivate: [repositoryOpen],
+    title: 'Your work — Git Client MX',
+  },
+  {
     path: 'branches',
     loadComponent: () => import('./features/branches/branches-page').then((m) => m.BranchesPage),
     canActivate: [repositoryOpen],

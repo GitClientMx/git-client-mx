@@ -1,0 +1,89 @@
+<app-dossier-layout [kind]="'work'" [title]="title()" [subtitle]="subtitle()" [steps]="steps()" orderLabel="Files" materialLabel="Changes">
+  <div dossierOrder class="order">
+    <h2 class="order__group">In the commit <span class="order__count">{{ counts().staged }}</span></h2>
+    @if (changes.staged().length > 0) {
+      <app-file-list
+        area="staged"
+        label="Files in the commit"
+        [files]="changes.staged()"
+        [selected]="selected('staged')"
+        [busy]="changes.busy()"
+        (selectFile)="choose('staged', $event)"
+        (toggleStaged)="unstage($event)"
+      />
+    } @else {
+      <p class="order__hint">Nothing yet. Stage a file below to put it in the commit.</p>
+    }
+
+    <h2 class="order__group">Not in the commit <span class="order__count">{{ changes.unstaged().length }}</span></h2>
+    @if (changes.unstaged().length > 0) {
+      <app-file-list
+        area="unstaged"
+        label="Files not in the commit"
+        [files]="changes.unstaged()"
+        [selected]="selected('unstaged')"
+        [busy]="changes.busy()"
+        (selectFile)="choose('unstaged', $event)"
+        (toggleStaged)="stage($event)"
+      />
+    } @else {
+      <p class="order__hint">Everything that changed is in the commit.</p>
+    }
+
+    <span class="order__spacer"></span>
+    <app-commit-panel class="order__commit" [showButton]="false" />
+  </div>
+
+  <div dossierMaterial class="material">
+    <app-diff-panel
+      class="material__diff"
+      storageKey="dossier-diff-mode"
+      emptyMessage="Choose a file to see what changed."
+      [path]="changes.selectedFile()?.path ?? null"
+      [origPath]="changes.selectedFile()?.origPath ?? ''"
+      [label]="changes.selection()?.area === 'staged' ? 'In the commit' : changes.selection() ? 'Not in the commit' : ''"
+      [diff]="changes.diff()"
+      [images]="changes.images()"
+      [loading]="changes.diffLoading()"
+      [error]="changes.diffError()"
+    />
+  </div>
+
+  <div dossierEvidence class="evidence">
+    <h2 class="evidence__title">Before you commit</h2>
+    @for (card of evidence(); track card.id) {
+      <app-evidence-card [tone]="card.tone" [icon]="card.icon" [heading]="card.heading">{{ card.detail }}</app-evidence-card>
+    } @empty {
+      <p class="evidence__hint">Nothing to warn about.</p>
+    }
+    @if (stash.stashes().length > 0) {
+      <a class="button evidence__more" routerLink="/stashes">
+        <app-icon name="stash" [size]="14" />
+        Look at parked work
+      </a>
+    }
+  </div>
+
+  <div dossierDecision class="decision">
+    <span class="decision__text">{{ openText() }}</span>
+    <span class="decision__spacer"></span>
+    @if (hasChanges()) {
+      <button type="button" class="button decision__quiet" [disabled]="!canStash()" title="Put all changes in a stash, to pick them up later" (click)="park()">Park everything…</button>
+      <a class="button" routerLink="/changes" title="Stage single lines, discard, ignore, fixup and absorb">
+        <app-icon name="changes" [size]="14" />
+        Line by line in Changes
+      </a>
+      <button type="button" class="button button--primary" [disabled]="!panel()?.canCommit()" title="Ctrl+Enter in the message does the same" (click)="commit()">
+        <app-icon name="commit" [size]="14" />
+        {{ panel()?.buttonLabel() ?? 'Commit' }}
+      </button>
+    } @else if (canPush()) {
+      <button type="button" class="button button--primary" (click)="push()">
+        <app-icon name="push" [size]="14" />
+        Push to {{ changes.status()?.upstream }}
+      </button>
+    } @else {
+      <a class="button" routerLink="/dossiers">Back to Dossiers</a>
+    }
+  </div>
+</app-dossier-layout>

@@ -109,7 +109,7 @@ describe('buildDossiers', () => {
     expect(work.detail).toBe('2 changed files, not committed yet · 1 staged');
     expect(work.note).toBe('Clash ahead with api-docs');
     expect(stepSummary(work.steps)).toBe('Committed · 3 of 4');
-    expect(work.target).toEqual({ route: '/changes', worktree: null });
+    expect(work.target).toEqual({ route: '/dossiers/work', worktree: null });
   });
 
   it('noemt commits die niet gepusht zijn als er niets meer te committen is', () => {

@@ -135,5 +135,7 @@
     </div>
   }
 
-  <button type="submit" class="button button--primary commit__button" [disabled]="!canCommit()" title="Ctrl+Enter">{{ buttonLabel() }}</button>
+  @if (showButton()) {
+    <button type="submit" class="button button--primary commit__button" [disabled]="!canCommit()" title="Ctrl+Enter">{{ buttonLabel() }}</button>
+  }
 </form>

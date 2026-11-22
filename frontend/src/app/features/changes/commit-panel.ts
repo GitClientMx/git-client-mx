@@ -1,5 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 
 import { AssistantStore, describeLocalProblem, describeProblem } from '../../core/state/assistant-store';
 import { ChangesStore } from '../../core/state/changes-store';
@@ -42,6 +42,9 @@ export class CommitPanel {
   protected readonly assistant = inject(AssistantStore);
   private readonly dialog = inject(Dialog);
 
+  /** Zonder knop zet de pagina eromheen de commit zelf neer, zoals het Your work-dossier (met `submit`). */
+  readonly showButton = input(true);
+
   protected readonly summary = signal('');
   protected readonly description = signal('');
   protected readonly amend = signal(false);
@@ -60,7 +63,7 @@ export class CommitPanel {
   protected readonly bisecting = computed(() => this.operations.operation()?.kind === OperationKind.OperationBisect);
   /** Amend kan alleen als er al een commit is, en niet midden in een merge. */
   protected readonly canAmend = computed(() => this.head()?.unborn === false && this.operations.operation() === null);
-  protected readonly canCommit = computed(() => {
+  readonly canCommit = computed(() => {
     if (this.length() === 0 || this.commits.committing() || this.changes.busy() || this.blocked()) {
       return false;
     }
@@ -72,7 +75,7 @@ export class CommitPanel {
 
     return this.amend() || this.changes.staged().length > 0;
   });
-  protected readonly buttonLabel = computed(() => {
+  readonly buttonLabel = computed(() => {
     const head = this.head();
 
     if (this.commits.committing()) {
@@ -333,6 +336,12 @@ export class CommitPanel {
       event.preventDefault();
       void this.commit();
     }
+  }
+
+  /** Commit met het bericht in het paneel, zoals de knop; voor een pagina die het paneel zonder knop toont. */
+  submit(): Promise<void> {
+
+    return this.commit();
   }
 
   protected async commit(event?: Event): Promise<void> {
