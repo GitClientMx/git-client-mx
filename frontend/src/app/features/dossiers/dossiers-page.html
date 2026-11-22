@@ -56,7 +56,7 @@
 
 <aside class="lookup" aria-labelledby="dossiers-look-up">
   <h2 id="dossiers-look-up" class="lookup__title">Look up</h2>
-  <p class="lookup__hint">Not tasks: things you look up while you work. They open over this screen.</p>
+  <p class="lookup__hint">Not tasks: things you look up while you work. They open as a tab next to Dossiers.</p>
 
   <nav class="lookup__list" aria-label="Look up">
     @for (item of lookups; track item.path) {
@@ -68,7 +68,6 @@
         }
       </button>
     }
-    <button type="button" class="lookup__link lookup__more" (click)="lookup.open()"><app-icon name="list" /><span>More…</span></button>
   </nav>
 
   <a class="lookup__back" routerLink="/dossiers/restore">

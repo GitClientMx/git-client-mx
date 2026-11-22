@@ -8,7 +8,7 @@ import { SyncStore } from './core/state/sync-store';
 import { AppError } from './core/wails/app-error';
 import { ChangeKind, UndoKind } from './core/wails/backend';
 import { describeError } from './core/wails/error-messages';
-import { createFakeBackend, FakeBackend, file, operation, provideFakeBackend, REPOSITORY, stash, status } from './testing/fake-backend';
+import { createFakeBackend, FakeBackend, file, operation, provideFakeBackend, REPOSITORY, status } from './testing/fake-backend';
 
 describe('App', () => {
   let backend: FakeBackend;
@@ -113,55 +113,39 @@ describe('App', () => {
     const root = await renderOpen();
     const tabs = (): (string | undefined)[] => [...root.querySelectorAll('.tabs__link')].map((a) => a.textContent?.trim().replace(/\s+/g, ' '));
 
-    await vi.waitFor(() => expect(tabs()).toEqual(['Dossiers 1', 'Look up']));
+    await vi.waitFor(() => expect(tabs()).toEqual(['Dossiers 1', 'History', 'Worktrees', 'Look up']));
     expect(trigger(root, 'Repository').textContent).toContain('demo');
     expect(trigger(root, 'Branch').textContent).toContain('main');
 
     await TestBed.inject(Router).navigateByUrl('/changes');
-    await vi.waitFor(() => expect(tabs()).toEqual(['Dossiers 1', 'Changes 2', 'Look up']));
+    await vi.waitFor(() => expect(tabs()).toEqual(['Dossiers 1', 'History', 'Worktrees', 'Changes 2', 'Look up']));
   });
 
-  it('opent Look up als zijpaneel over de werkbak, en Esc brengt je terug', async () => {
-    backend.stashes.mockResolvedValue([stash()]);
-
+  it('opent een weergave uit het menu van Look up als tab naast Dossiers', async () => {
     const root = await renderOpen();
     const router = TestBed.inject(Router);
+    const tabs = (): (string | undefined)[] => [...root.querySelectorAll('.tabs__link')].map((a) => a.textContent?.trim().replace(/\s+/g, ' '));
 
     await router.navigateByUrl('/dossiers');
-    await vi.waitFor(() => expect(root.querySelector('app-dossiers-page')).not.toBeNull());
     button(root, 'Look up')?.click();
 
-    await vi.waitFor(() => expect(root.querySelector('app-lookup-index')).not.toBeNull());
-    expect(router.url).toBe('/dossiers(lookup:look-up)');
-    expect(button(root, 'Look up')?.classList).toContain('tabs__link--active');
-    expect(root.querySelector('.sheet__title')?.textContent).toBe('Look up');
-    expect(root.querySelector('app-lookup-index')?.textContent).toContain('Parked work');
-
-    button(root.querySelector('app-lookup-sheet')!, 'History')?.click();
-
-    await vi.waitFor(() => expect(root.querySelector('app-lookup-sheet app-history-page')).not.toBeNull());
-    expect(root.querySelector('.sheet__title')?.textContent).toBe('History');
-    // Het dossier eronder blijft staan.
-    expect(root.querySelector('app-dossiers-page')).not.toBeNull();
-
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-
-    await vi.waitFor(() => expect(root.querySelector('app-lookup-sheet .sheet')).toBeNull());
-    expect(router.url).toBe('/dossiers');
-    expect(root.querySelector('app-dossiers-page')).not.toBeNull();
-  });
-
-  it('zet een weergave uit Look up over naar een gewone pagina', async () => {
-    const root = await renderOpen();
-    const router = TestBed.inject(Router);
-
-    await router.navigateByUrl('/dossiers(lookup:branches)');
-    await vi.waitFor(() => expect(root.querySelector('app-lookup-sheet app-branches-page')).not.toBeNull());
-    button(root, 'Open as page')?.click();
+    await vi.waitFor(() => expect(button(document, 'Branches')).toBeDefined());
+    // History en Worktrees zijn vaste tabs en staan dus niet in het menu.
+    expect([...document.querySelectorAll('.cdk-overlay-container .menu__item > span:first-of-type')].map((span) => span.textContent)).toEqual([
+      'Branches',
+      'Parked work',
+      'Search',
+      'Browse files',
+      'Compare',
+      'Lost & found',
+      'Command log',
+      'Get something back',
+    ]);
+    button(document, 'Branches')?.click();
 
     await vi.waitFor(() => expect(router.url).toBe('/branches'));
-    await vi.waitFor(() => expect(root.querySelector('app-lookup-sheet .sheet')).toBeNull());
-    expect([...root.querySelectorAll('.tabs__link')].map((a) => a.textContent?.trim().replace(/\s+/g, ' '))).toEqual(['Dossiers 1', 'Branches', 'Look up']);
+    await vi.waitFor(() => expect(tabs()).toEqual(['Dossiers 1', 'History', 'Worktrees', 'Branches', 'Look up']));
+    expect(root.querySelector('.tabs__link--active')?.textContent).toContain('Branches');
   });
 
   it('opent een recente repository uit het repository-menu', async () => {

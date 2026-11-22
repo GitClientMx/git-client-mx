@@ -1,9 +1,8 @@
-import { Route, Routes } from '@angular/router';
+import { Routes } from '@angular/router';
 
 import { repositoryOpen } from './core/state/repository-open.guard';
 import { ChangesPage } from './features/changes/changes-page';
 import { HistoryPage } from './features/history/history-page';
-import { LOOKUP_INDEX, LOOKUP_OUTLET, LOOKUPS } from './features/lookup/lookups';
 import { StartPage } from './features/start/start-page';
 
 /**
@@ -12,7 +11,7 @@ import { StartPage } from './features/start/start-page';
  * eerste bundel onder het budget van 1 MB (angular.json). De bestanden staan lokaal in de app, dus
  * laden duurt geen merkbare tijd.
  */
-const pages: Routes = [
+export const routes: Routes = [
   { path: '', pathMatch: 'full', component: StartPage, title: 'Git Client MX' },
   { path: 'changes', component: ChangesPage, canActivate: [repositoryOpen] },
   { path: 'history', component: HistoryPage, canActivate: [repositoryOpen] },
@@ -104,23 +103,5 @@ const pages: Routes = [
     loadComponent: () => import('./features/settings/settings-page').then((m) => m.SettingsPage),
     title: 'Settings — Git Client MX',
   },
+  { path: '**', redirectTo: '' },
 ];
-
-/**
- * Dezelfde weergaven nog een keer in de outlet `lookup`: het zijpaneel Look up boven het dossier
- * waar je mee bezig was (features/lookup), met de lijst als begin.
- */
-function lookupRoutes(): Routes {
-
-  const index: Route = {
-    path: LOOKUP_INDEX,
-    outlet: LOOKUP_OUTLET,
-    loadComponent: () => import('./features/lookup/lookup-index').then((m) => m.LookupIndex),
-    canActivate: [repositoryOpen],
-  };
-  const views = pages.filter((page) => LOOKUPS.some((lookup) => lookup.path === page.path));
-
-  return [index, ...views.map((page) => ({ ...page, outlet: LOOKUP_OUTLET, title: undefined }))];
-}
-
-export const routes: Routes = [...pages, ...lookupRoutes(), { path: '**', redirectTo: '' }];

@@ -99,23 +99,23 @@ Route `/dossiers`, tab **Dossiers**, met als telling het aantal dossiers waar de
   stappen als staafjes met "Asks you · 2 of 4", en hoe lang het al zo is.
 - **Agents working**: agents die bezig zijn of in de wachtrij wachten of getest worden. Geen actie
   nodig; **Open** gaat naar de agent.
-- **Look up**: de functies die geen taak zijn, als rustige lijst. In fase 1 openden ze het bestaande
-  scherm; sinds fase 7 een zijpaneel boven het dossier waar je mee bezig was (zie Look up).
+- **Look up**: de functies die geen taak zijn, als rustige lijst; ze openen het bestaande scherm
+  als tab (zie Look up).
 - Leeg: "Nothing needs you" met in één zin wat er wel loopt.
 
 ## Look up
 
-Het zijpaneel voor wat geen taak is (`features/lookup`). Het is een tweede router-outlet,
-`lookup`, dus een URL als `/dossiers/review(lookup:history)?worktree=…`: het dossier blijft
-eronder staan met zijn stand, en sluiten (Esc, een klik ernaast, ×) brengt je er meteen terug.
+Wat geen taak is (`features/lookup/lookups.ts`). Eerst gebouwd als zijpaneel boven het dossier
+(een tweede router-outlet); dat vond de gebruiker een klik te veel ("eerst Open as page"). Nu:
 
-- Opent via de tab **Look up**, de rustige lijst in de werkbak, en Ctrl K (`Look up…`, `Ctrl+L`;
-  `Ctrl+2` tot en met `Ctrl+6` en `Ctrl+Shift+S` openen hun weergave nu hier).
-- In het paneel: History, Branches, All worktrees (de cockpit), Parked work, Search, Browse files,
-  Compare, Lost & found en de Command log. Het zijn dezelfde componenten als de pagina's;
-  **Open as page** zet de weergave over naar het hele scherm.
-- Tabs: **Dossiers** (met wat op je wacht) en **Look up**. Sta je op een pagina die geen dossier
-  is (Changes, of een weergave uit Look up als pagina), dan staat die als tweede tab ernaast.
+- Tabs: **Dossiers** (met wat op je wacht), **History** en **Worktrees** (altijd in beeld, met het
+  aantal andere worktrees), daarna de pagina waar je bent als die geen dossier en geen vaste tab
+  is (Changes, Branches, …), en als laatste **Look up ▾**.
+- **Look up ▾** is een menu met de rest: Branches, Parked work, Search, Browse files, Compare,
+  Lost & found, Command log en Get something back. Een keuze opent de pagina, die dan als tab
+  naast de vaste tabs staat.
+- De rustige lijst in de werkbak opent dezelfde pagina's; Ctrl K en de sneltoetsen zijn
+  ongewijzigd (`Ctrl+2` History, `Ctrl+5` Worktrees, …), met **Go to Dossiers** erbij.
 - Na het openen, klonen, aanmaken of terugzetten van een repository begin je in de werkbak
   (`core/start-view.ts`).
 
@@ -129,7 +129,7 @@ eronder staan met zijn stand, en sluiten (Esc, een klik ernaast, ×) brengt je e
 | Conflict-paneel en merge-editor, de operatiebalk, mislukte cherry-pick, conflict in de wachtrij, chain-rebase | **Conflict**-dossier | 4 |
 | Status Waiting/Blocked van een agent (het bericht van `report_status`), overdracht, prompt-tijdlijn | **Question**-dossier | 5 |
 | Lost & found (reflog en snapshots), undo-menu en undo-balk | **Get it back**-dossier | 6 |
-| History, Branches, Stashes (de lijst), Blame, Browse files, Search, Compare, Command log, remotes, submodules, tags | **Opzoeken**: zijpaneel via Ctrl K en de lijst in de werkbak | 7 |
+| History, Branches, Stashes (de lijst), Blame, Browse files, Search, Compare, Command log, remotes, submodules, tags | **Look up**: History en Worktrees als vaste tab, de rest in het menu Look up ▾ en de lijst in de werkbak | 7 |
 | Settings (met credentials, MCP, diagnostiek, meldingen), terminal, Claude-paneel, command palette, startscherm, update, gezondheid | **Blijven** zoals ze zijn | – |
 | Bisect, interactieve rebase | Blijven voorlopig eigen werkstromen; kandidaat voor een dossier "Find the bad commit" | later |
 
@@ -146,7 +146,7 @@ scherm kon. Pas in fase 7 verdwijnen tabs.
 | 4 | Conflict-dossier `/dossiers/conflict` op het conflict-paneel, de merge-editor en de acties van de operatiebalk | Klaar op branch `ontwerp/dossiers` (22 nov. 2026). Nog open: de twee kanten naast elkaar met Take this boven het resultaat (nu de merge-editor zoals in Changes), en Hand back to <agent> |
 | 5 | Question-dossier `/dossiers/question?worktree=<pad>`; `report_status` kreeg `options` (tot vier antwoorden bij waiting) en `WorktreeService.Answer` geeft het antwoord aan de agent | Klaar op branch `ontwerp/dossiers` (22 nov. 2026). Nog open: het plan van de agent als stappen (nu zijn commits tot nu toe), en Stop the agent… |
 | 6 | Get it back-dossier `/dossiers/restore`: één tijdlijn per dag van Undo, snapshots en verloren commits uit de reflog, met filter; Undo this, Restore these files of Restore as a branch…; de werkbak linkt erheen | Klaar op branch `ontwerp/dossiers` (22 nov. 2026). Nog open: zoekveld, Copy old code, Restore één bestand, en botsing met een agent of tests in het bewijs. Lost & found blijft voor de hele reflog en het terugspoelen van een worktree |
-| 7 | Look up als zijpaneel (outlet `lookup`), de tabs terug naar Dossiers plus Look up, de werkbak als eerste scherm na het openen | Klaar op branch `ontwerp/dossiers` (22 nov. 2026). Nog open: de handleiding (site) beschrijft op andere plekken nog de oude tabs; Blame opent nog als pagina; een melding van het besturingssysteem opent nog de cockpit in plaats van het dossier van die agent |
+| 7 | De tabs terug naar Dossiers, History, Worktrees en Look up ▾ (een menu dat de pagina als tab opent), de werkbak als eerste scherm na het openen | Klaar op branch `ontwerp/dossiers` (22 nov. 2026). Het zijpaneel uit de eerste versie is weer weg. Nog open: de handleiding (site) beschrijft nog de oude tabs; een melding van het besturingssysteem opent nog de cockpit in plaats van het dossier van die agent |
 
 ## Bouwregels
 

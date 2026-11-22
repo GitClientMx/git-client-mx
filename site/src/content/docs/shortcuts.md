@@ -43,19 +43,16 @@ Apart from `Ctrl+K`, the shortcuts are ignored while the cursor is in a text fie
 | --- | --- | --- |
 | `Ctrl+K` | Open the command palette | No |
 | `Ctrl+1` | Go to **Changes** | Yes |
-| `Ctrl+L` | Open **Look up** over the screen you are on | Yes |
-| `Ctrl+2` | **History** in Look up | Yes |
-| `Ctrl+3` | **Branches** in Look up | Yes |
-| `Ctrl+4` | **Parked work** (stashes) in Look up | Yes |
-| `Ctrl+5` | **All worktrees** in Look up | Yes |
-| `Ctrl+6` | **Lost & found** in Look up | Yes |
+| `Ctrl+2` | Go to **History** | Yes |
+| `Ctrl+3` | Go to **Branches** | Yes |
+| `Ctrl+4` | Go to **Stashes** | Yes |
+| `Ctrl+5` | Go to **Worktrees** | Yes |
+| `Ctrl+6` | Go to **Lost & found** | Yes |
 | `Ctrl+,` | Go to **Settings** | No |
 | `Ctrl+J` | Show the **Command log** | No |
-| `Ctrl+Shift+S` | **Search in files**, in Look up | Yes |
+| `Ctrl+Shift+S` | **Search in files** | Yes |
 | `Ctrl+PageDown` | Next repository tab | Yes, and at least two repositories open |
 | `Ctrl+PageUp` | Previous repository tab | Yes, and at least two repositories open |
-
-Look up is a panel over the screen you are on: `Esc` or a click beside it takes you back, and **Open as page** shows it full size.
 
 The repository tabs shortcuts are greyed out while a fetch, pull or push is running.
 

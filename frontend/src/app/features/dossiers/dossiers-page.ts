@@ -17,7 +17,7 @@ import { buildDossiers, DossierTarget } from './dossier-list';
 /**
  * De werkbak (docs/ONTWERP-DOSSIERS.md, De werkbak): alle dossiers van deze repository. Bovenaan
  * wat op de gebruiker wacht, daaronder de agents die bezig zijn, rechts wat geen taak is en alleen
- * opgezocht wordt; dat opent in het zijpaneel Look up over de werkbak heen.
+ * opgezocht wordt; dat opent als pagina, met een tab naast Dossiers.
  *
  * Elke rij opent zijn dossier: review, Your work, conflict of question. Een agent die alleen bezig
  * is, opent de cockpit. Zolang de werkbak open is, kijken de cockpit en de
@@ -38,8 +38,8 @@ export class DossiersPage {
   private readonly router = inject(Router);
   protected readonly stashes = inject(StashStore);
   protected readonly lookup = inject(Lookup);
-  /** De rustige lijst rechts: wat je het vaakst opzoekt; More… opent de hele lijst in het zijpaneel. */
-  protected readonly lookups = LOOKUPS.filter((entry) => entry.everyday);
+  /** De rustige lijst rechts: wat je vaak opzoekt, zonder History en Worktrees (die zijn tabs); alles staat in het menu van Look up. */
+  protected readonly lookups = LOOKUPS.filter((entry) => entry.everyday && !entry.pinned);
 
   protected readonly look = KIND_LOOK;
   protected readonly overview = computed(() =>

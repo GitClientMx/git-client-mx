@@ -1,4 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
+import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { Overlay } from '@angular/cdk/overlay';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -28,7 +29,6 @@ import { RepositoryTabs } from './features/shell/repository-tabs';
 import { RepositoryMenu } from './features/shell/repository-menu';
 import { HealthNotice } from './features/health/health-notice';
 import { Lookup } from './features/lookup/lookup';
-import { LookupSheet } from './features/lookup/lookup-sheet';
 import { LOOKUPS } from './features/lookup/lookups';
 import { StashNotice } from './features/stash/stash-notice';
 import { UndoBar } from './features/undo/undo-bar';
@@ -67,7 +67,7 @@ const THEME_ICONS: Record<Theme, IconName> = { system: 'theme-system', light: 't
   selector: 'app-root',
   imports: [
     RouterOutlet, RouterLink, RouterLinkActive, RepositoryTabs, RepositoryMenu, BranchMenu, SyncBar, SyncError, StashNotice, HealthNotice, UndoBar, UndoMenu, OperationBar,
-    AssistantPanel, TerminalPanel, Icon, Splitter, TextMenu, LookupSheet,
+    AssistantPanel, TerminalPanel, Icon, Splitter, TextMenu, CdkMenu, CdkMenuItem, CdkMenuTrigger,
   ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
@@ -88,6 +88,8 @@ export class App {
   // Vanaf het begin: de uitvoer van een nieuwe terminal komt al voor de terminal zelf.
   protected readonly terminals = inject(TerminalStore);
   protected readonly lookup = inject(Lookup);
+  /** Het menu van de tab Look up: alles behalve History en Worktrees, die altijd als tab in beeld staan. */
+  protected readonly lookups = LOOKUPS.filter((entry) => !entry.pinned);
   private readonly backend = inject(Backend);
   private readonly commands = inject(Commands);
   private readonly dialog = inject(Dialog);
@@ -108,11 +110,14 @@ export class App {
       }).yourTurn.length,
   );
 
-  /** De tab Dossiers, met wat op de gebruiker wacht: de werkbak is het eerste scherm (docs/ONTWERP-DOSSIERS.md, fase 7). */
+  /**
+   * De tab Dossiers, met wat op de gebruiker wacht: de werkbak is het eerste scherm (docs/ONTWERP-DOSSIERS.md, fase 7).
+   * History en Worktrees staan er altijd naast.
+   */
   private readonly dossiers = computed<View>(() => ({ path: '/dossiers', label: 'Dossiers', icon: 'inbox', count: this.yourTurn() }));
   /**
-   * De pagina waar je nu bent als die geen dossier is (Changes, of een weergave uit Look up als
-   * pagina), als tweede tab; zo zie je waar je bent en is Dossiers één klik terug.
+   * De pagina waar je nu bent als die geen dossier is (Changes, of een weergave uit Look up), als
+   * tweede tab; zo zie je waar je bent en is Dossiers één klik terug.
    */
   private readonly page = computed<View | null>(() => {
     const page = this.lookup.page();
@@ -125,14 +130,20 @@ export class App {
       return { path: '/blame', label: 'Blame', icon: 'blame', count: 0 };
     }
 
-    const lookup = LOOKUPS.find((entry) => entry.path === page);
+    const lookup = this.lookup.entry();
 
-    return lookup === undefined ? null : { path: `/${lookup.path}`, label: lookup.label, icon: lookup.icon, count: 0 };
+    return lookup === null || lookup.pinned ? null : { path: `/${lookup.path}`, label: lookup.label, icon: lookup.icon, count: 0 };
   });
   protected readonly views = computed(() => {
     const page = this.page();
 
-    return page === null ? [this.dossiers()] : [this.dossiers(), page];
+    const fixed: View[] = [
+      this.dossiers(),
+      { path: '/history', label: 'History', icon: 'history', count: 0 },
+      { path: '/worktrees', label: 'Worktrees', icon: 'worktree', count: this.worktrees.others().length },
+    ];
+
+    return page === null ? fixed : [...fixed, page];
   });
   protected readonly themeLabel = computed(() => `Theme: ${THEME_LABELS[this.theme.theme()]}. Click to switch.`);
   protected readonly themeIcon = computed(() => THEME_ICONS[this.theme.theme()]);

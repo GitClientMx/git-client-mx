@@ -53,11 +53,10 @@ describe('Commands', () => {
   });
 
   it('kent de sneltoetsen, maar laat een tekstveld met rust', async () => {
-    const navigate = vi.spyOn(router, 'navigate');
+    const navigate = vi.spyOn(router, 'navigateByUrl');
 
-    // History is iets om op te zoeken: het opent in het zijpaneel Look up.
     expect(commands.handleKey(key({ key: '2' }))).toBe(true);
-    expect(navigate).toHaveBeenCalledWith([{ outlets: { lookup: 'history' } }], { queryParamsHandling: 'preserve' });
+    expect(navigate).toHaveBeenCalledWith('/history');
 
     expect(commands.handleKey(key({ key: 'F', shiftKey: true }))).toBe(true);
     await vi.waitFor(() => expect(backend.fetch).toHaveBeenCalled());
@@ -163,12 +162,12 @@ describe('Commands', () => {
       return found as HTMLInputElement;
     });
 
-    input.value = 'go to changes';
+    input.value = 'go to branches';
     input.dispatchEvent(new Event('input'));
-    await vi.waitFor(() => expect(document.querySelector('.palette__item--active .palette__label')?.textContent).toBe('Go to Changes'));
+    await vi.waitFor(() => expect(document.querySelector('.palette__item--active .palette__label')?.textContent).toBe('Go to Branches'));
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
 
-    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/changes'));
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/branches'));
     await vi.waitFor(() => expect(document.querySelector('.palette')).toBeNull());
   });
 });

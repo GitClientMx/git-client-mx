@@ -28,7 +28,6 @@ import { stashChanges } from '../stash/stash-dialog';
 import { pullWithChoice } from '../sync/pull-strategy-dialog';
 import { WorktreeActions } from '../worktrees/worktree-actions';
 import { START_VIEW } from '../../core/start-view';
-import { Lookup } from '../lookup/lookup';
 
 /** Een commando in de command palette, eventueel met een sneltoets. */
 export interface Command {
@@ -65,7 +64,6 @@ const SHORTCUTS: Record<string, Shortcut> = {
   'view.stashes': shortcut('4'),
   'view.worktrees': shortcut('5'),
   'view.lostFound': shortcut('6'),
-  'view.lookup': shortcut('l'),
   'view.settings': shortcut(','),
   'view.commandLog': shortcut('j'),
   'view.search': shortcut('s', true),
@@ -86,7 +84,6 @@ const SHORTCUTS: Record<string, Shortcut> = {
 export class Commands {
 
   private readonly router = inject(Router);
-  private readonly lookup = inject(Lookup);
   private readonly dialog = inject(Dialog);
   private readonly repositories = inject(RepositoryStore);
   private readonly branches = inject(BranchStore);
@@ -116,15 +113,13 @@ export class Commands {
       commands.push(
         this.command('view.dossiers', 'Go to Dossiers', 'View', () => this.router.navigateByUrl('/dossiers')),
         this.command('view.changes', 'Go to Changes', 'View', () => this.router.navigateByUrl('/changes')),
-        this.command('view.lookup', 'Look up…', 'View', () => this.lookup.open()),
-        // Wat je opzoekt, opent in het zijpaneel boven waar je mee bezig was (features/lookup).
-        this.command('view.history', 'Look up History', 'View', () => this.lookup.open('history')),
-        this.command('view.branches', 'Look up Branches', 'View', () => this.lookup.open('branches')),
-        this.command('view.stashes', 'Look up Parked work (stashes)', 'View', () => this.lookup.open('stashes')),
-        this.command('view.worktrees', 'Look up All worktrees', 'View', () => this.lookup.open('worktrees')),
-        this.command('view.lostFound', 'Look up Lost & found', 'View', () => this.lookup.open('lost-found')),
+        this.command('view.history', 'Go to History', 'View', () => this.router.navigateByUrl('/history')),
+        this.command('view.branches', 'Go to Branches', 'View', () => this.router.navigateByUrl('/branches')),
+        this.command('view.stashes', 'Go to Stashes', 'View', () => this.router.navigateByUrl('/stashes')),
+        this.command('view.worktrees', 'Go to Worktrees', 'View', () => this.router.navigateByUrl('/worktrees')),
+        this.command('view.lostFound', 'Go to Lost & found', 'View', () => this.router.navigateByUrl('/lost-found')),
         this.command('view.repoTour', 'Repository tour…', 'View', () => showRepoTour(this.dialog)),
-        this.command('view.search', 'Search in files…', 'View', () => this.lookup.open('search')),
+        this.command('view.search', 'Search in files…', 'View', () => this.router.navigateByUrl('/search')),
         this.command('help.diagnostics', 'Copy diagnostics…', 'Help', () => showDiagnostics(this.dialog)),
         this.command('issues.trackers', 'Issue trackers…', 'Repository', () => editIssueTrackers(this.dialog)),
         this.command('repository.remotes', 'Remotes…', 'Repository', () => editRemotes(this.dialog)),

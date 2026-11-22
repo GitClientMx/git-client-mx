@@ -65,13 +65,12 @@
         <button
           type="button"
           class="tabs__link tabs__lookup"
-          [class.tabs__link--active]="lookup.isOpen()"
-          [attr.aria-expanded]="lookup.isOpen()"
-          title="History, branches, search and more, over what you are doing"
-          (click)="lookup.toggle()"
+          [cdkMenuTriggerFor]="lookupMenu"
+          title="History, branches, search and more: opens as a tab"
         >
           <app-icon name="search" [size]="15" />
           Look up
+          <app-icon name="chevron" [size]="12" />
         </button>
       </nav>
 
@@ -84,9 +83,6 @@
 
     <main class="content">
       <router-outlet />
-      @if (repository.isOpen()) {
-        <app-lookup-sheet />
-      }
     </main>
   </div>
 
@@ -131,6 +127,25 @@
     </button>
   }
 </footer>
+
+<!-- Look up: wat geen taak is; een keuze opent de pagina als tab naast Dossiers. -->
+<ng-template #lookupMenu>
+  <div class="menu" cdkMenu>
+    @for (item of lookups; track item.path) {
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="lookup.open(item.path)">
+        <app-icon [name]="item.icon" [size]="14" />
+        <span>{{ item.label }}</span>
+        <span class="menu__hint">{{ item.hint }}</span>
+      </button>
+    }
+    <div class="menu__separator" role="separator"></div>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="lookup.open('dossiers/restore')">
+      <app-icon name="undo" [size]="14" />
+      <span>Get something back</span>
+      <span class="menu__hint">Undo, lost commits and snapshots</span>
+    </button>
+  </div>
+</ng-template>
 
 <!-- Het contextmenu waar een paneel er zelf geen heeft; nooit dat van de webview. -->
 <app-text-menu />
