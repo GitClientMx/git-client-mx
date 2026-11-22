@@ -504,7 +504,9 @@ func (s *BisectReproService) snapshot(root string) *BisectRepro {
 }
 
 var (
-	reproFirstBad = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64}) is the first bad commit`)
+	// Oudere git schrijft "is the first bad commit", nieuwere "is the first 'bad' commit" (met aanhalingstekens
+	// rond de term). Beide moeten werken; de CI draait een nieuwere git dan Git for Windows hier.
+	reproFirstBad = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64}) is the first '?bad'? commit`)
 	reproRunning  = regexp.MustCompile(`^running\b`)
 	reproLeft     = regexp.MustCompile(`^Bisecting: .*\(roughly (\d+) steps?\)`)
 )

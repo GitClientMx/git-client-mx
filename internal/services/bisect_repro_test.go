@@ -260,6 +260,38 @@ func TestDismissForgetsAFinishedSearch(t *testing.T) {
 	}
 }
 
+// Oudere git schrijft "is the first bad commit", nieuwere "is the first 'bad' commit". De CI had de nieuwere,
+// Git for Windows en de git 2.43 in WSL de oudere; zonder deze test zag alleen de CI dat het misging.
+func TestReproWriterReadsTheCulpritInBothSpellingsOfGit(t *testing.T) {
+	const hash = "0123456789abcdef0123456789abcdef01234567"
+
+	for name, line := range map[string]string{
+		"older git":   hash + " is the first bad commit\n",
+		"newer git":   hash + " is the first 'bad' commit\n",
+		"sha-256":     strings.Repeat("ab", 32) + " is the first 'bad' commit\n",
+		"windows eol": hash + " is the first 'bad' commit\r\n",
+	} {
+		w := newReproWriter()
+		if _, err := w.Write([]byte("running 'sh' '/tmp/repro.sh'\n" + line)); err != nil {
+			t.Fatal(err)
+		}
+
+		want := strings.TrimSuffix(strings.TrimSuffix(strings.SplitN(line, " ", 2)[0], "\n"), "\r")
+		if got := w.culprit(); got != want {
+			t.Errorf("%s: culprit %q, want %q", name, got, want)
+		}
+	}
+
+	// Een regel die er alleen op lijkt, telt niet.
+	w := newReproWriter()
+	if _, err := w.Write([]byte(hash + " is the first 'good' commit\nnot a hash is the first bad commit\n")); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.culprit(); got != "" {
+		t.Errorf("culprit %q, want none", got)
+	}
+}
+
 func TestReproWriterReadsTheProgressOfGit(t *testing.T) {
 	w := newReproWriter()
 
