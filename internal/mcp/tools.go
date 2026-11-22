@@ -466,6 +466,13 @@ func (t *Tools) agentTools() []tool {
 						"maxLength":   services.MaxAgentMessage,
 						"description": "One line about what you are doing or what you need, at most 200 characters",
 					},
+					"options": map[string]any{
+						"type":     "array",
+						"maxItems": services.MaxAgentOptions,
+						"items":    map[string]any{"type": "string", "maxLength": services.MaxAgentOption},
+						"description": "Only with waiting, when you ask the user to choose: up to 4 short answers (at most 80 characters each), " +
+							"such as the approaches you weigh. The user picks one or writes their own; the answer comes back as your next prompt.",
+					},
 				}, "worktree", "state"),
 				ReadOnly: true,
 			},
@@ -919,15 +926,16 @@ func (t *Tools) getConflict(ctx context.Context, c call) (any, error) {
 
 func (t *Tools) reportStatus(ctx context.Context, c call) (any, error) {
 	var in struct {
-		Worktree string `json:"worktree"`
-		State    string `json:"state"`
-		Message  string `json:"message"`
+		Worktree string   `json:"worktree"`
+		State    string   `json:"state"`
+		Message  string   `json:"message"`
+		Options  []string `json:"options"`
 	}
 	if err := decode(c.args, &in); err != nil {
 		return nil, err
 	}
 
-	path, err := t.services.Agents.Report(ctx, in.Worktree, services.AgentState(in.State), in.Message)
+	path, err := t.services.Agents.Report(ctx, in.Worktree, services.AgentState(in.State), in.Message, in.Options...)
 	if err != nil {
 		return nil, err
 	}

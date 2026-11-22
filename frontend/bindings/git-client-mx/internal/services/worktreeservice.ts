@@ -15,6 +15,19 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * Answer geeft de agent in de worktree op path het antwoord van de gebruiker op zijn vraag. Draait
+ * die agent in een terminal van de app, dan dient de app het antwoord daar in, en meldt de app voor
+ * hem dat hij verder werkt; anders, of als Claude Code het niet aannam, is er alleen de tekst, voor
+ * het klembord. De vraag zelf komt uit de laatste melding van de agent, als die nog waiting of
+ * blocked is.
+ */
+export function Answer(root: string, path: string, answer: string): $CancellablePromise<$models.FeedbackDelivery> {
+    return $Call.ByID(1076630194, root, path, answer).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * ChainRebase speelt de eigen commits van de agent-branch in de worktree op path opnieuw af op de basis en wist de
  * koppeling met de ouder. head is Head uit ChainRebasePlan. Zijn er gepushte commits bij, dan herschrijft dit ze, en dat mag
  * alleen met allowPushed. Stopt git voor een conflict, dan is de fout conflict en loopt de rebase nog in de worktree van de
@@ -33,7 +46,7 @@ export function ChainRebase(root: string, path: string, head: string, allowPushe
  */
 export function ChainRebasePlan(root: string, path: string): $CancellablePromise<$models.ChainRebasePlan> {
     return $Call.ByID(518747294, root, path).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
 }
 
@@ -55,7 +68,7 @@ export function Create(root: string, name: string, base: string): $CancellablePr
  */
 export function CreateAgents(root: string, request: $models.NewAgents): $CancellablePromise<string[]> {
     return $Call.ByID(2814436754, root, request).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -64,7 +77,7 @@ export function CreateAgents(root: string, request: $models.NewAgents): $Cancell
  */
 export function Diff(root: string, path: string, file: string, origPath: string, ignoreWhitespace: boolean): $CancellablePromise<$models.FileDiff> {
     return $Call.ByID(153780175, root, path, file, origPath, ignoreWhitespace).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
 }
 
@@ -74,7 +87,7 @@ export function Diff(root: string, path: string, file: string, origPath: string,
  */
 export function Files(root: string, path: string): $CancellablePromise<$models.CommitFile[]> {
     return $Call.ByID(1903750535, root, path).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType5($result);
     });
 }
 
@@ -83,7 +96,7 @@ export function Files(root: string, path: string): $CancellablePromise<$models.C
  */
 export function List(root: string): $CancellablePromise<$models.WorktreeList> {
     return $Call.ByID(2382043776, root).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType6($result);
     });
 }
 
@@ -109,7 +122,7 @@ export function OpenInClaudeDesktop(root: string, path: string): $CancellablePro
  */
 export function PickAttempt(root: string, path: string): $CancellablePromise<string[]> {
     return $Call.ByID(1115789546, root, path).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -145,7 +158,7 @@ export function StartAgent(root: string, path: string): $CancellablePromise<void
  */
 export function StartAgentInApp(root: string, path: string): $CancellablePromise<$models.Terminal> {
     return $Call.ByID(1045135261, root, path).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType7($result);
     });
 }
 
@@ -163,7 +176,7 @@ export function StartTask(root: string, path: string, task: string): $Cancellabl
  */
 export function StartTaskInApp(root: string, path: string, task: string): $CancellablePromise<$models.Terminal> {
     return $Call.ByID(2583254561, root, path, task).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType7($result);
     });
 }
 
@@ -177,17 +190,18 @@ export function StartTaskInApp(root: string, path: string, task: string): $Cance
  */
 export function WhoEdits(worktree: string, files: string[]): $CancellablePromise<$models.FileEditors[]> {
     return $Call.ByID(3661325717, worktree, files).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType9($result);
     });
 }
 
 // Private type creation functions
-const $$createType0 = $models.ChainRebasePlan.createFrom;
-const $$createType1 = $Create.Array($Create.Any);
-const $$createType2 = $models.FileDiff.createFrom;
-const $$createType3 = $models.CommitFile.createFrom;
-const $$createType4 = $Create.Array($$createType3);
-const $$createType5 = $models.WorktreeList.createFrom;
-const $$createType6 = $models.Terminal.createFrom;
-const $$createType7 = $models.FileEditors.createFrom;
-const $$createType8 = $Create.Array($$createType7);
+const $$createType0 = $models.FeedbackDelivery.createFrom;
+const $$createType1 = $models.ChainRebasePlan.createFrom;
+const $$createType2 = $Create.Array($Create.Any);
+const $$createType3 = $models.FileDiff.createFrom;
+const $$createType4 = $models.CommitFile.createFrom;
+const $$createType5 = $Create.Array($$createType4);
+const $$createType6 = $models.WorktreeList.createFrom;
+const $$createType7 = $models.Terminal.createFrom;
+const $$createType8 = $models.FileEditors.createFrom;
+const $$createType9 = $Create.Array($$createType8);

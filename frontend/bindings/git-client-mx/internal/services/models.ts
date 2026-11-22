@@ -551,6 +551,12 @@ export enum AgentState {
 export class AgentStatus {
     "state": AgentState;
     "message": string;
+
+    /**
+     * Options zijn de antwoorden die de agent bij een vraag voorstelt (alleen bij waiting); leeg
+     * zonder. De gebruiker kiest er een of schrijft zelf iets (WorktreeService.Answer).
+     */
+    "options": string[];
     "at": Date;
 
     /** Creates a new AgentStatus instance. */
@@ -560,6 +566,9 @@ export class AgentStatus {
         }
         if (!("message" in $$source)) {
             this["message"] = "";
+        }
+        if (!("options" in $$source)) {
+            this["options"] = [];
         }
         if (!("at" in $$source)) {
             this["at"] = new Date("0001-01-01T00:00:00.000Z");
@@ -572,10 +581,14 @@ export class AgentStatus {
      * Creates a new AgentStatus instance from a string or object.
      */
     static createFrom($$source: any = {}): AgentStatus {
-        const $$createField2_0 = $Create.DateFromTime;
+        const $$createField2_0 = $$createType6;
+        const $$createField3_0 = $Create.DateFromTime;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("options" in $$parsedSource) {
+            $$parsedSource["options"] = $$createField2_0($$parsedSource["options"]);
+        }
         if ("at" in $$parsedSource) {
-            $$parsedSource["at"] = $$createField2_0($$parsedSource["at"]);
+            $$parsedSource["at"] = $$createField3_0($$parsedSource["at"]);
         }
         return new AgentStatus($$parsedSource as Partial<AgentStatus>);
     }

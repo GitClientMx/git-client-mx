@@ -31,11 +31,24 @@ const (
 // MaxAgentMessage is het langste bericht dat een agent mag meegeven, in tekens.
 const MaxAgentMessage = 200
 
+// MaxAgentOptions is het hoogste aantal antwoorden dat een agent bij een vraag mag voorstellen, en
+// MaxAgentOption het langste antwoord in tekens. Het question-dossier toont ze als keuzes.
+const (
+	MaxAgentOptions = 4
+	MaxAgentOption  = 80
+)
+
+// MaxAgentAnswer is het langste antwoord van de gebruiker op een vraag van een agent, in tekens.
+const MaxAgentAnswer = 2000
+
 // AgentStatus is de laatste melding van een agent.
 type AgentStatus struct {
 	State   AgentState `json:"state"`
 	Message string     `json:"message"`
-	At      time.Time  `json:"at"`
+	// Options zijn de antwoorden die de agent bij een vraag voorstelt (alleen bij waiting); leeg
+	// zonder. De gebruiker kiest er een of schrijft zelf iets (WorktreeService.Answer).
+	Options []string  `json:"options"`
+	At      time.Time `json:"at"`
 }
 
 // AgentStatuses onthoudt per worktree de laatste melding van de agent erin. Alleen in het
@@ -75,10 +88,13 @@ func NewAgentStatuses(notifier Notifier) *AgentStatuses {
 }
 
 // set bewaart een melding voor de worktree op path en meldt dat aan de frontend. path is een
-// pad dat git zelf gaf (zie AgentReporter); state en message zijn al gecontroleerd.
-func (s *AgentStatuses) set(path string, state AgentState, message string) {
+// pad dat git zelf gaf (zie AgentReporter); state, message en options zijn al gecontroleerd.
+func (s *AgentStatuses) set(path string, state AgentState, message string, options ...string) {
 	s.mu.Lock()
-	status := AgentStatus{State: state, Message: message, At: s.now()}
+	status := AgentStatus{State: state, Message: message, Options: slices.Clone(options), At: s.now()}
+	if status.Options == nil {
+		status.Options = []string{}
+	}
 	s.byPath[pathKey(path)] = status
 	done := slices.Clone(s.done)
 	observers := slices.Clone(s.observers)
@@ -137,10 +153,15 @@ func NewAgentReporter(workspace *Workspace, statuses *AgentStatuses) *AgentRepor
 
 // Report bewaart wat een agent meldt voor de worktree waar path in ligt. Dat moet een worktree
 // zijn van een repository die in de app open is; path mag ook een map daarbinnen zijn, zoals de
-// werkmap van de agent. Het resultaat is het pad van die worktree.
-func (r *AgentReporter) Report(ctx context.Context, path string, state AgentState, message string) (string, error) {
+// werkmap van de agent. Bij waiting mag de agent antwoorden voorstellen (options). Het resultaat is
+// het pad van die worktree.
+func (r *AgentReporter) Report(ctx context.Context, path string, state AgentState, message string, options ...string) (string, error) {
 	message = strings.TrimSpace(message)
 	if err := validAgentStatus(state, message); err != nil {
+		return "", err
+	}
+	options, err := validAgentOptions(state, options)
+	if err != nil {
 		return "", err
 	}
 	if path == "" || !filepath.IsAbs(path) {
@@ -152,9 +173,34 @@ func (r *AgentReporter) Report(ctx context.Context, path string, state AgentStat
 		return "", invalidArgument("not a worktree of a repository that is open in Git Client MX: " + cutText(path, 200))
 	}
 
-	r.statuses.set(best, state, message)
+	r.statuses.set(best, state, message, options...)
 
 	return best, nil
+}
+
+// validAgentOptions controleert de antwoorden die een agent bij een vraag voorstelt: alleen bij
+// waiting, hoogstens MaxAgentOptions, elk één regel van hoogstens MaxAgentOption tekens. Lege
+// antwoorden en dubbele vallen weg; het resultaat is de opgeschoonde lijst.
+func validAgentOptions(state AgentState, options []string) ([]string, error) {
+	clean := make([]string, 0, len(options))
+	for _, option := range options {
+		option = strings.TrimSpace(option)
+		if option == "" || slices.Contains(clean, option) {
+			continue
+		}
+		if !utf8.ValidString(option) || utf8.RuneCountInString(option) > MaxAgentOption || strings.IndexFunc(option, unicode.IsControl) >= 0 {
+			return nil, invalidArgument("each option must be a single line of at most 80 characters")
+		}
+		clean = append(clean, option)
+	}
+	if len(clean) > 0 && state != AgentWaiting {
+		return nil, invalidArgument("options only go with the state waiting")
+	}
+	if len(clean) > MaxAgentOptions {
+		return nil, invalidArgument("at most 4 options")
+	}
+
+	return clean, nil
 }
 
 // validAgentStatus controleert een melding van een agent: een bekende toestand, en een kort

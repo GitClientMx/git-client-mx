@@ -1099,7 +1099,10 @@ later; if the merge queue found something, fix it.
 
 `report_status` verandert niets aan git en vraagt dus geen bevestiging. Hij werkt alleen voor een
 worktree van een repository die in de app open is. Meldingen staan alleen in het geheugen van de
-app.
+app. Bij `waiting` mag de agent tot vier korte antwoorden meegeven (`options`, elk hoogstens 80
+tekens, één regel); het question-dossier toont ze als keuzes naast een eigen antwoord.
+`WorktreeService.Answer` geeft het antwoord terug: als prompt in de terminal van de app waarin de
+agent draait (en meldt dan voor hem `working`), anders alleen de tekst, voor het klembord.
 
 `who_edits` zegt per bestand welke andere worktrees het al veranderen: ongecommit in hun werkmap,
 of in commits die nog niet in de basis zitten, met wat die agent meldde. Ook dat verandert niets.
