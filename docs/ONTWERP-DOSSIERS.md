@@ -129,7 +129,7 @@ scherm kon. Pas in fase 7 verdwijnen tabs.
 | 3 | Your work-dossier `/dossiers/work` op de Changes-gegevens, het commitpaneel en de push van de sync-balk | Klaar op branch `ontwerp/dossiers` (22 nov. 2026). Nog open: commits laten voorstellen (Grouped), Kept out, en geparkeerd werk dat dezelfde bestanden raakt |
 | 4 | Conflict-dossier `/dossiers/conflict` op het conflict-paneel, de merge-editor en de acties van de operatiebalk | Klaar op branch `ontwerp/dossiers` (22 nov. 2026). Nog open: de twee kanten naast elkaar met Take this boven het resultaat (nu de merge-editor zoals in Changes), en Hand back to <agent> |
 | 5 | Question-dossier `/dossiers/question?worktree=<pad>`; `report_status` kreeg `options` (tot vier antwoorden bij waiting) en `WorktreeService.Answer` geeft het antwoord aan de agent | Klaar op branch `ontwerp/dossiers` (22 nov. 2026). Nog open: het plan van de agent als stappen (nu zijn commits tot nu toe), en Stop the agent… |
-| 6 | Get it back-dossier op undo, reflog en snapshots | Open |
+| 6 | Get it back-dossier `/dossiers/restore`: één tijdlijn per dag van Undo, snapshots en verloren commits uit de reflog, met filter; Undo this, Restore these files of Restore as a branch…; de werkbak linkt erheen | Klaar op branch `ontwerp/dossiers` (22 nov. 2026). Nog open: zoekveld, Copy old code, Restore één bestand, en botsing met een agent of tests in het bewijs. Lost & found blijft voor de hele reflog en het terugspoelen van een worktree |
 | 7 | Opzoeken als zijpaneel, de tabs terug naar Dossiers plus Opzoeken, de werkbak als eerste scherm na het openen | Open |
 
 ## Bouwregels

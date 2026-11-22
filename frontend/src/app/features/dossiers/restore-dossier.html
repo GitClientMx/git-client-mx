@@ -1,0 +1,129 @@
+<app-dossier-layout
+  [kind]="'restore'"
+  [title]="'Get something back'"
+  [subtitle]="loading() ? 'Looking for what can come back…' : count() + ' ' + (count() === 1 ? 'thing' : 'things') + ' can come back'"
+  [steps]="steps()"
+  orderLabel="Timeline"
+  materialLabel="What comes back"
+>
+  <div dossierOrder class="order">
+    <div class="filters" role="group" aria-label="Show">
+      @for (option of filters; track option.id) {
+        <button type="button" class="filters__button" [class.filters__button--on]="filter() === option.id" [attr.aria-pressed]="filter() === option.id" (click)="filter.set(option.id)">
+          {{ option.label }}
+        </button>
+      }
+    </div>
+
+    @for (day of days(); track day.label) {
+      <h2 class="order__group">{{ day.label }}</h2>
+      <ul class="moments">
+        @for (moment of day.moments; track moment.id) {
+          <li>
+            <button type="button" class="moment" [class.moment--chosen]="moment.id === chosen()?.id" [attr.aria-current]="moment.id === chosen()?.id ? 'true' : null" (click)="choose(moment)">
+              <span class="moment__time">{{ moment.at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) }}</span>
+              <span class="moment__text">
+                <span class="moment__title">{{ moment.title }}</span>
+                @if (moment.detail) {
+                  <span class="moment__detail">{{ moment.detail }}</span>
+                }
+              </span>
+            </button>
+          </li>
+        }
+      </ul>
+    } @empty {
+      <p class="order__hint">{{ loading() ? 'Loading…' : 'Nothing to get back yet.' }}</p>
+    }
+
+    <span class="order__spacer"></span>
+    <a class="order__more" routerLink="/lost-found">The whole reflog and rewinding a worktree are in Lost &amp; found</a>
+  </div>
+
+  <div dossierMaterial class="material">
+    @if (chosen(); as moment) {
+      <div class="material__head">
+        <h2 class="material__title">{{ moment.title }}</h2>
+        <span class="material__when">{{ moment.at.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }}</span>
+      </div>
+
+      @if (moment.kind === 'undo') {
+        <p class="material__effect">
+          <app-icon name="undo" [size]="16" />
+          {{ moment.detail || 'It goes back to how it was before.' }}
+        </p>
+      } @else {
+        @if (files().length > 0) {
+          <div class="files" role="tablist" aria-label="Files">
+            @for (file of files(); track file.path) {
+              <button
+                type="button"
+                role="tab"
+                class="files__tab mono"
+                [attr.aria-selected]="file.path === selectedFile()?.path"
+                [title]="file.path"
+                (click)="chooseFile(file)"
+              >
+                <span class="files__badge">{{ badge(file.change, file.origPath).letter }}</span>
+                {{ file.path }}
+              </button>
+            }
+          </div>
+        }
+        @if (moment.kind === 'snapshot') {
+          <app-diff-panel
+            class="material__diff"
+            storageKey="dossier-diff-mode"
+            label="Now → the snapshot"
+            emptyMessage="Choose a file to see what comes back."
+            [path]="snapshots.selectedFile()?.path ?? null"
+            [origPath]="snapshots.selectedFile()?.origPath ?? ''"
+            [diff]="snapshots.diff()"
+            [images]="snapshots.images()"
+            [loading]="snapshots.diffLoading()"
+            [error]="snapshots.diffError()"
+          />
+        } @else {
+          <app-diff-panel
+            class="material__diff"
+            storageKey="dossier-diff-mode"
+            label="The lost commit"
+            emptyMessage="Choose a file to see what the commit changed."
+            [path]="lostFound.selectedFile()?.path ?? null"
+            [origPath]="lostFound.selectedFile()?.origPath ?? ''"
+            [diff]="lostFound.diff()"
+            [images]="lostFound.images()"
+            [loading]="lostFound.diffLoading()"
+            [error]="lostFound.diffError()"
+          />
+        }
+      }
+    } @else {
+      <p class="material__hint">
+        <app-icon name="history" [size]="16" />
+        Choose a moment on the left to see what comes back.
+      </p>
+    }
+  </div>
+
+  <div dossierEvidence class="evidence">
+    <h2 class="evidence__title">What restoring does</h2>
+    @for (card of evidence(); track card.id) {
+      <app-evidence-card [tone]="card.tone" [icon]="card.icon" [heading]="card.heading">{{ card.detail }}</app-evidence-card>
+    } @empty {
+      <p class="evidence__hint">Choose a moment first.</p>
+    }
+  </div>
+
+  <div dossierDecision class="decision">
+    <span class="decision__text" aria-live="polite">{{ undo.notice() || snapshots.notice() || (chosen() ? 'Restoring can be undone like any other action' : 'Nothing is changed until you restore') }}</span>
+    <span class="decision__spacer"></span>
+    <a class="button decision__quiet" routerLink="/lost-found">Open Lost &amp; found</a>
+    @if (chosen(); as moment) {
+      <button type="button" class="button button--primary" [disabled]="!canRestore(moment)" (click)="restore(moment)">
+        <app-icon name="undo" [size]="14" />
+        {{ actionLabel(moment) }}
+      </button>
+    }
+  </div>
+</app-dossier-layout>

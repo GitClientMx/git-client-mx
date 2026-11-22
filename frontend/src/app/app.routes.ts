@@ -46,6 +46,12 @@ export const routes: Routes = [
     title: 'Question — Git Client MX',
   },
   {
+    path: 'dossiers/restore',
+    loadComponent: () => import('./features/dossiers/restore-dossier').then((m) => m.RestoreDossier),
+    canActivate: [repositoryOpen],
+    title: 'Get it back — Git Client MX',
+  },
+  {
     path: 'branches',
     loadComponent: () => import('./features/branches/branches-page').then((m) => m.BranchesPage),
     canActivate: [repositoryOpen],
