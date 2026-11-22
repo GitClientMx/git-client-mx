@@ -104,6 +104,9 @@ export type ErrorCode =
   | 'assistant_local_endpoint'
   | 'assistant_no_conflicts'
   | 'assistant_no_recurring'
+  | 'assistant_confirm_required'
+  | 'assistant_no_preview'
+  | 'assistant_nothing_selected'
   | 'update_failed'
   | 'update_checksum'
   | 'update_no_installer'
@@ -211,6 +214,9 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'assistant_local_endpoint',
   'assistant_no_conflicts',
   'assistant_no_recurring',
+  'assistant_confirm_required',
+  'assistant_no_preview',
+  'assistant_nothing_selected',
   'update_failed',
   'update_checksum',
   'update_no_installer',

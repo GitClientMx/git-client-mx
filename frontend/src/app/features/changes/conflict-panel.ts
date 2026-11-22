@@ -8,6 +8,7 @@ import { describeError, errorText } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { MergeEditor } from './merge-editor';
 import { AskClaude } from '../assistant/ask-claude';
+import { sentGate } from '../assistant/sent-dialog';
 
 /** Een knop om het hele bestand op te lossen. */
 interface WholeChoice {
@@ -77,7 +78,7 @@ export class ConflictPanel {
     this.explanations.set(null);
     this.outdated.set(false);
 
-    const blocks = await this.store.suggest(text);
+    const blocks = await this.store.suggest(text, sentGate(this.dialog));
 
     if (blocks === null) {
       return;

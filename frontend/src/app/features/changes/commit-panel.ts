@@ -11,7 +11,7 @@ import { describeError, errorText } from '../../core/wails/error-messages';
 import { SUMMARY_HARD_LIMIT, SUMMARY_SOFT_LIMIT, composeMessage, splitMessage } from '../../shared/commit-message';
 import { Icon } from '../../shared/ui/icon';
 import { AskClaude } from '../assistant/ask-claude';
-import { showSent } from '../assistant/sent-dialog';
+import { sentGate, showSent } from '../assistant/sent-dialog';
 import { IdentityFix } from '../credentials/identity-fix';
 import { confirmAbsorb } from './absorb-dialog';
 import { chooseFixupTarget } from './fixup-dialog';
@@ -230,7 +230,7 @@ export class CommitPanel {
   /** Laat Claude de gestagede wijzigingen nakijken; Bekijken kiest het bestand. */
   protected async review(): Promise<void> {
 
-    const review = await this.commits.review();
+    const review = await this.commits.review(sentGate(this.dialog));
 
     if (review === null) {
       return;

@@ -2,6 +2,7 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, BlockResolution, ConflictFile, ConflictIntents, ConflictResolution } from '../wails/backend';
+import { SentGate, sendGated } from './prompt-gate';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
 import { Latest } from './latest';
@@ -179,7 +180,7 @@ export class ConflictStore {
   }
 
   /** Laat Claude elk conflict in text oplossen; `null` als dat niet lukte (zie `suggestError`). */
-  async suggest(text: string): Promise<BlockResolution[] | null> {
+  async suggest(text: string, gate?: SentGate): Promise<BlockResolution[] | null> {
 
     const root = this.root();
     const file = this.fileState();
@@ -192,7 +193,12 @@ export class ConflictStore {
     this.suggestErrorState.set(null);
 
     try {
-      return await this.backend.suggestResolution(root, file.path, text, file.oursLabel, file.theirsLabel);
+      // Vraagt de repository om bevestiging vooraf (nice 72), dan toont `gate` eerst wat er naar Claude gaat.
+      return await sendGated(this.backend, root, gate, {
+        preview: () => this.backend.previewResolution(root, file.path, text, file.oursLabel, file.theirsLabel),
+        send: (id, excluded) => this.backend.sendResolution(root, id, excluded),
+        direct: () => this.backend.suggestResolution(root, file.path, text, file.oursLabel, file.theirsLabel),
+      });
     } catch (error) {
       this.suggestErrorState.set(toAppError(error));
 

@@ -108,6 +108,11 @@ const MESSAGES: Record<ErrorCode, string> = {
   assistant_local_endpoint: 'The local model endpoint cannot be used.',
   assistant_no_conflicts: 'There are no conflicts left in the result.',
   assistant_no_recurring: 'No rule has three events behind it yet. Suggest rules needs at least three rejections or corrections that share a sign or a file.',
+  assistant_confirm_required:
+    'This repository is set to show what is sent to Claude first, and this function cannot show that beforehand. ' +
+    'Clear "Always show this before sending anything" in the Show what is sent window to use it.',
+  assistant_no_preview: 'That preview is no longer available. Ask again.',
+  assistant_nothing_selected: 'Everything was left out, so there is nothing to send.',
   update_failed: 'Codeberg could not be reached, or returned something unexpected.',
   update_checksum: 'The downloaded installer does not match the checksum of the release. It has been discarded; nothing was installed.',
   update_no_installer: 'This release has no installer for this computer.',

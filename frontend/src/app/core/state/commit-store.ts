@@ -3,6 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, CommitMessage, PromptPreview, Review } from '../wails/backend';
 import { ChangesStore } from './changes-store';
+import { SentGate, sendGated } from './prompt-gate';
 import { RepositoryStore } from './repository-store';
 
 /**
@@ -180,8 +181,11 @@ export class CommitStore {
     }
   }
 
-  /** Laat Claude de gestagede wijzigingen nakijken; `null` als dat niet lukte. */
-  async review(): Promise<Review | null> {
+  /**
+   * Laat Claude de gestagede wijzigingen nakijken; `null` als dat niet lukte of de gebruiker de preview annuleerde.
+   * Vraagt de repository om bevestiging vooraf, dan gaat het via `gate` (het venster Show what is sent).
+   */
+  async review(gate?: SentGate): Promise<Review | null> {
 
     const root = this.repositories.repository()?.root;
 
@@ -193,7 +197,11 @@ export class CommitStore {
     this.suggestErrorState.set(null);
 
     try {
-      return await this.backend.reviewStaged(root);
+      return await sendGated(this.backend, root, gate, {
+        preview: () => this.backend.previewReview(root),
+        send: (id, excluded) => this.backend.sendReview(root, id, excluded),
+        direct: () => this.backend.reviewStaged(root),
+      });
     } catch (error) {
       this.suggestErrorState.set(toAppError(error));
 
