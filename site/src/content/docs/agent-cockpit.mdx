@@ -56,6 +56,7 @@ details:
 | **Start Claude Code** / **Start in app** | Starts a session in its folder, in a terminal or inside the app |
 | **Open in Claude Desktop** | Opens the folder in the Claude desktop app |
 | **Add to merge queue** | Tests and reviews its work before it lands; see [the merge queue](../merge-queue/) |
+| **Hand over…** | Puts a note together from what the app knows about this agent, to give to a new agent; see [Hand over to a new agent](../learn-from-agents/#hand-over-to-a-new-agent) |
 | **Create pull request…** | Pushes the branch and asks the forge for a review instead; see [below](#review-on-the-forge-instead-of-merging-here) |
 | **Merge into main…** | Merges the agent's commits into your branch, with a merge commit |
 | **Remove…** | Removes the worktree, after asking |
@@ -114,6 +115,12 @@ and branch are named after the title: `Add the DB schema!` becomes `add-the-db-s
 - The queue belongs to the repository and is kept in the app's settings, not in the repository. An agent cannot change
   it. It holds at most 50 tasks.
 - The app does not start the next task by itself, and tasks cannot wait for each other yet.
+
+### Routines and earlier tasks
+
+Above the worktrees is a list of **Routines**: ready-made tasks, such as **Fix newly failing tests**, that you start with **Run now** and that only
+propose a branch for the merge queue. Under the queue there is a **Prompt library** with every task you gave an agent and how it ended, and **Use as template** puts
+one of them in **New agent…**. Both are explained in [Learn from what agents get wrong](../learn-from-agents/).
 
 ## One task, several attempts (best of N)
 
@@ -285,3 +292,6 @@ as locked while it works in it, and the cockpit reads that as *Running*. The cla
 ## Related
 
 [The merge queue](../merge-queue/) is where an agent's work is checked before it lands.
+[Review an agent's work](../review-agent-work/) is how you read it. [Learn from what agents get wrong](../learn-from-agents/)
+covers rejecting, rules, routines and handovers. In [History](../history/#agent-lanes-in-the-graph) the branches of your agents have their
+own colour and label.

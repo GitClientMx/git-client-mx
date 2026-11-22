@@ -23,6 +23,7 @@ Right-click any commit in **History**. The menu has what you can do with it:
 | **Create branch here…** | Starts a new branch at this commit | No |
 | **Create tag here…** | Puts a tag on this commit, for example `v1.2.0`: light, with a message, or signed (see [Sign your commits and tags](../signed-commits/)) | No |
 | **Cherry-pick onto main** | Copies this commit's changes onto your branch as a new commit | No |
+| **Backport to…** | Copies this commit to another branch, such as a release branch, on a new branch of its own | No |
 | **Revert** | Adds a new commit that undoes this one | No |
 | **Check out (detached HEAD)…** | Looks at the project as it was at this commit | No |
 | **Reset main to this commit…** | Moves your branch back to this commit | **Yes** |
@@ -38,6 +39,35 @@ same changes as a *new* commit with the same message. The original stays where i
 If the code around it has changed, git may not be able to apply it cleanly. The bar at the top then
 says *Cherry-picking onto main*, and you resolve the conflict in the
 [merge editor](../merge-conflicts/).
+
+## Backport: take a fix to a release branch
+
+A fix landed on `main`, and version 1.4 still has the bug. Normally you would switch to `release/1.4`, cherry-pick, and
+resolve conflicts with your own working folder in the way. **Backport to…** does it on the side, so neither your working
+folder nor the release branch is touched.
+
+1. Right-click the commit and choose **Backport to…**. The dialog is called **Backport this commit**.
+2. Choose the **Target branch**. Local branches are listed, and remote branches that look like a release (such as `origin/release/1.4`,
+   when you have no local copy), with the release branches first.
+3. The app checks the target. A commit that the target already has is marked **already in** the target **(same change)**. That
+   is judged by the content of the change, not the hash (see [Same change in another commit](../history/#the-details-of-a-commit)),
+   so it works after a rebase or an earlier cherry-pick. For a commit that is not there, the dialog says which branches contain it.
+4. Check the **Branch name** (the result is `backport/<target>/<name>`) and press **Backport**.
+
+The app makes a temporary worktree on a new branch that starts at the target, and cherry-picks with `-x`, which adds a line to the
+message saying which commit it came from. The outcome is one of:
+
+- **Done**: the new branch is ready. Look at it under [Branches](../branches-and-sync/) and merge it into the target yourself, or push it and
+  open a pull request. Nothing else was changed.
+- **Conflict**: the files are named, the attempt is cancelled and everything is cleaned up. To resolve it, check out the target branch and
+  cherry-pick the commit there; the [merge editor](../merge-conflicts/) opens on the conflict.
+- **Nothing to do**: the target already has the change.
+
+There is no snapshot, because there is nothing to restore, but there is a line in Undo: it deletes the new branch as long as it is still where the
+backport left it.
+
+For now one target branch at a time, and one commit at a time. It does not yet open the merge editor on a conflict, run tests on the result,
+or put the backport in the merge queue.
 
 ## Revert: undo a commit, safely
 

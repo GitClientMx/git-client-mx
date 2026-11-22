@@ -83,6 +83,9 @@ The buttons above the diff change how it looks, and the app remembers them:
   in the History and Compare diffs. Git only recognises blocks of at least 20 characters that are identical,
   so small moves stay ordinary changes, and files where indentation matters (Python, YAML, Makefile,
   Markdown) are never called "only reformatting".
+- **Hotspot: high** (or *medium*) in the header of the diff means that the selected file changes often, by many people or in many fixes in the
+  history. **N hotspots in this change** counts them for the whole change. It is a hint to look twice, from fixed rules; see
+  [Get to know a repository](../repository-insights/#where-to-look-twice-hotspots).
 - For images (png, jpg, jpeg, gif, webp, avif, bmp, ico, svg) the diff shows the **Before** and the **After**
   side by side, with their sizes, instead of "Binary file".
 
@@ -197,6 +200,15 @@ commit**. Both read the staged diff and send it to Anthropic, so they only work 
   don't belong in the commit. Each finding has a **View** button that selects that file.
 
 Without a key the buttons are not shown. The [Claude in the app](../claude-in-the-app/) page has the rest.
+
+Three more things belong here, and all are explained in [See what is sent to Claude, and keep secrets out](../what-claude-sees/):
+
+- **Show what is sent**, next to the suggestion button, shows the exact text that **Suggest with Claude** would send, after recognised secrets
+  are replaced. You can strike a file, and make this preview mandatory for the repository.
+- If you chose a local model in **Settings**, the button reads **Suggest with local model** and the diff stays on your computer (or goes to the
+  server you named; the app warns when that is another machine).
+- When a staged line looks like a secret, a box above the commit panel says **A possible secret is staged**, with **Unstage file**, **Add to .gitignore**,
+  **Not a secret** and **Search history**. Nothing is blocked.
 
 ## Under the hood
 

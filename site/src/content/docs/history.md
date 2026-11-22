@@ -33,9 +33,27 @@ Next to the message you see labels for the branches, tags and `HEAD` that point 
 - A label with a `◆` is a tag.
 - `HEAD` on its own means a [detached HEAD](../glossary/#detached-head).
 
-A row can also carry a small CI mark, a shield, or a bisect mark. They are explained below.
+A row can also carry a small CI mark, a shield, a bisect mark, or a small sparkles icon for a commit that was written in an agent
+worktree. They are explained below.
 
 To keep the list fast, the app loads commits in pages and fetches more as you scroll to the end.
+
+At the top of the view, the tabs **Commits** and **Hotspots** switch between the list and a table of the files that changed
+most often, by most people, or in most fixes. That table, the buttons **Agents** and **Tour** in the toolbar, and the sparkles icon
+are explained in [Get to know a repository, and who wrote what](../repository-insights/).
+
+### Agent lanes in the graph
+
+When you have [agent worktrees](../agent-cockpit/), the graph can show which branch is whose. The buttons **Agent lanes** (on by
+default, and remembered) and **Only agents** appear in the toolbar when there is at least one agent worktree.
+
+- With **Agent lanes** on, the tip of each agent branch gets a label with the name of the agent and its state (*Working*, *Waiting*,
+  *In the queue* or *Landed*, and *on* the parent when it is a chain). The line of that branch has a colour of its own, from the tip down to where
+  the branch split off. Click the label to open the [dossier](../review-agent-work/) of that branch, to read only.
+- **Only agents** shows only the commits on agent branches, and hides the graph itself.
+
+The colouring follows the first parents over as many commits as the branch is ahead of its base. A branch that merged other branches in may
+be coloured a little too far. You cannot yet filter on a single chain of agents, and there is no line between a parent and a child branch.
 
 ### The details of a commit
 
@@ -45,8 +63,13 @@ Pick a commit and the bottom half fills in. On the left are two tabs, in a bar t
   it. For a merge, the list is "compared to the first parent".
 - **Details**: the subject and the rest of the message, **Author**, **Date**, the full **Commit** hash, and its **Parent** or
   **Parents** (click a parent to jump to it). The **Committer** is only shown when it differs from the author. When an
-  agent recorded why it made the commit, and when the commit is signed, that is here too. The tab you choose stays
-  when you pick another commit.
+  agent recorded why it made the commit, when the commit is signed, and when it was written in an agent worktree, that is here too.
+  The tab you choose stays when you pick another commit.
+
+  If the same change exists in another commit, **Same change in another commit** lists it, with the branches it is on (or *on no branch*).
+  This is what you see after a rebase, a cherry-pick or a backport: the content is the same, the hash is not. Git compares the
+  changes (the *patch id*), and the app only looks at commits with the same author and author date. A commit that was rewritten with another
+  author date is not found.
 
 Next to the details is the diff of the file you select. The buttons **History** and **Blame** above the diff show all commits that
   touched this file, and who last changed each line (see [Blame and line history](../blame-and-line-history/)).
@@ -206,8 +229,13 @@ repositories, and opens a result in Blame on that line.
 
 ### What else you can do with a commit
 
-Right-click a commit for branch, tag, cherry-pick, revert, reset, interactive rebase and bisect actions. See
+Right-click a commit for branch, tag, cherry-pick, **Backport to…**, revert, reset, interactive rebase and bisect actions. See
 [Actions on a commit](../history-actions/).
+
+### Ask, Story and the tour
+
+Besides **Ask**, Claude can tell the **Story** of a file from Browse, and **Tour** gives a map of the folders without Claude. See
+[Get to know a repository](../repository-insights/).
 
 ## Under the hood
 
