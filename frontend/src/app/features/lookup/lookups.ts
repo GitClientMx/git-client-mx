@@ -21,6 +21,7 @@ export interface LookupEntry {
 export const LOOKUPS: readonly LookupEntry[] = [
   { path: 'history', label: 'History', icon: 'history', hint: 'Commits, and who changed what', everyday: true, pinned: true },
   { path: 'worktrees', label: 'Worktrees', icon: 'worktree', hint: 'Every agent and worktree, with the merge queue', everyday: true, pinned: true },
+  { path: 'changes', label: 'Changes', icon: 'changes', hint: 'Every changed file, staged line by line', everyday: false, pinned: false },
   { path: 'branches', label: 'Branches', icon: 'branch', hint: 'Local and remote branches, and tags', everyday: true, pinned: false },
   { path: 'stashes', label: 'Parked work', icon: 'stash', hint: 'Work you put aside', everyday: true, pinned: false },
   { path: 'search', label: 'Search', icon: 'search', hint: 'Text in all files', everyday: true, pinned: false },

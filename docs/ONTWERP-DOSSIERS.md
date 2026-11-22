@@ -111,7 +111,7 @@ Wat geen taak is (`features/lookup/lookups.ts`). Eerst gebouwd als zijpaneel bov
 - Tabs: **Dossiers** (met wat op je wacht), **History** en **Worktrees** (altijd in beeld, met het
   aantal andere worktrees), daarna de pagina waar je bent als die geen dossier en geen vaste tab
   is (Changes, Branches, …), en als laatste **Look up ▾**.
-- **Look up ▾** is een menu met de rest: Branches, Parked work, Search, Browse files, Compare,
+- **Look up ▾** is een menu met de rest: Changes, Branches, Parked work, Search, Browse files, Compare,
   Lost & found, Command log en Get something back. Een keuze opent de pagina, die dan als tab
   naast de vaste tabs staat.
 - De rustige lijst in de werkbak opent dezelfde pagina's; Ctrl K en de sneltoetsen zijn

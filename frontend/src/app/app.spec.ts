@@ -132,6 +132,7 @@ describe('App', () => {
     await vi.waitFor(() => expect(button(document, 'Branches')).toBeDefined());
     // History en Worktrees zijn vaste tabs en staan dus niet in het menu.
     expect([...document.querySelectorAll('.cdk-overlay-container .menu__item > span:first-of-type')].map((span) => span.textContent)).toEqual([
+      'Changes',
       'Branches',
       'Parked work',
       'Search',
