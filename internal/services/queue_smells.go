@@ -11,6 +11,8 @@ import (
 	"unicode/utf8"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/redact"
+	"git-client-mx/internal/secretscan"
 )
 
 // SmellKind is het soort teken dat een agent de lat lager legde om zijn tests groen te krijgen.
@@ -36,6 +38,11 @@ const (
 	SmellSnapshot SmellKind = "snapshot"
 	// SmellEmptyCatch slikt een fout in: een lege catch, except: pass of een losse recover().
 	SmellEmptyCatch SmellKind = "empty-catch"
+	// SmellSecret is een zekere vondst van internal/secretscan in een toegevoegde regel (nice 73): een
+	// token, een privésleutel, een wachtwoord in een URL. Pattern is de soort ("GitHub token"), Text het
+	// gemaskeerde begin ("ghp_••••"); de waarde zelf zit er nooit in, want smells gaan naar de frontend en
+	// in een herstelopdracht naar de agent.
+	SmellSecret SmellKind = "possible-secret"
 )
 
 // QueueSmell is een teken in de proef-merge dat een agent de lat lager legde: een overgeslagen
@@ -162,6 +169,12 @@ func findSmells(ctx context.Context, runner *git.Runner, root, base, merge strin
 		}
 	}
 
+	secrets, err := secretSmells(ctx, runner, root, base, merge)
+	if err != nil {
+		return nil, err
+	}
+	smells = append(smells, secrets...)
+
 	// Het zwaarste eerst, ook als er meer zijn dan maxSmells. Binnen een soort blijft de volgorde
 	// waarin git ze gaf: op pad, en daarbinnen op regel.
 	slices.SortStableFunc(smells, func(a, b QueueSmell) int {
@@ -176,8 +189,29 @@ func findSmells(ctx context.Context, runner *git.Runner, root, base, merge strin
 
 // smellOrder is de volgorde van de soorten op de kaart: wat het meest zegt over de tests, eerst.
 var smellOrder = []SmellKind{
-	SmellSkippedTest, SmellRemovedTest, SmellSuppressed, SmellEmptyCatch,
+	SmellSecret, SmellSkippedTest, SmellRemovedTest, SmellSuppressed, SmellEmptyCatch,
 	SmellBaseline, SmellLoosenedConfig, SmellLintConfig, SmellSnapshot,
+}
+
+// secretSmells zijn de zekere vondsten van de geheimenscan in de toegevoegde regels van base..merge. Een vondst
+// met lage zekerheid (documentatie, test, voorbeeld) geeft geen smell: de kaart zou er alleen ruis van krijgen.
+// De waarde blijft in secretscan; een smell krijgt alleen de soort, de plek en het gemaskeerde begin.
+func secretSmells(ctx context.Context, runner *git.Runner, root, base, merge string) ([]QueueSmell, error) {
+	diff, err := runner.Read(ctx, root, "-c", "core.quotepath=false", "diff", "-U0",
+		"--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", base, merge)
+	if err != nil {
+		return nil, err
+	}
+
+	smells := []QueueSmell{}
+	for _, match := range secretscan.ScanDiff(string(diff)) {
+		if match.Confidence != secretscan.ConfidenceHigh || ignoredPath(match.Path) {
+			continue
+		}
+		smells = append(smells, QueueSmell{Kind: SmellSecret, Pattern: match.Kind, File: match.Path, Line: match.Line, Text: match.Masked})
+	}
+
+	return smells, nil
 }
 
 // removedSmells zijn de testbestanden en snapshots die weggingen. Een testbestand dat zo hernoemd
@@ -410,7 +444,8 @@ func changedLines(diff git.FileDiff) (added, deleted int, first *git.DiffLine) {
 
 // clipSmell is de regel zonder witruimte eromheen, en ingekort.
 func clipSmell(text string) string {
-	text = strings.TrimSpace(text)
+	// Een regel met een teken kan ook een geheim bevatten; Text gaat naar de frontend en naar de agent.
+	text = strings.TrimSpace(redact.Secrets(text))
 	if utf8.RuneCountInString(text) <= maxSmellText {
 		return text
 	}

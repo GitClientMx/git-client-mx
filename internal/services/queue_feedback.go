@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -134,6 +135,7 @@ var smellNames = map[SmellKind]string{
 	SmellLoosenedConfig: "loosened config",
 	SmellLintConfig:     "changed lint config",
 	SmellSnapshot:       "updated snapshot",
+	SmellSecret:         "possible secret",
 }
 
 // smellFeedback noemt de plekken waar de agent de lat lager lijkt te leggen (roadmap 21), in de
@@ -168,6 +170,10 @@ func smellFeedback(item QueueItem, _ string) string {
 		return line
 	})
 	b.WriteString("Undo these and fix the cause instead. If one is really needed, say why in your commit message.")
+	if slices.ContainsFunc(item.Smells, func(smell QueueSmell) bool { return smell.Kind == SmellSecret }) {
+		// Alleen de soort en de plek; de waarde staat nergens in deze opdracht.
+		b.WriteString("\nFor a possible secret: take it out of the code and read it from the environment or a secret store instead. Do not paste its value anywhere.")
+	}
 
 	return b.String()
 }

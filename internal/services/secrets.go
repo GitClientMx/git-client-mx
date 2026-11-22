@@ -91,6 +91,12 @@ func (s *SecretService) Scan(ctx context.Context, root string) (SecretScan, erro
 		return SecretScan{}, &Error{Code: CodeInternal, Detail: err.Error()}
 	}
 
+	return presentSecrets(matches, dismissed), nil
+}
+
+// presentSecrets maakt van de vondsten wat de frontend krijgt: zonder de waarde en zonder de regels die de
+// gebruiker afzette, met de zekere vondsten eerst.
+func presentSecrets(matches []secretscan.Match, dismissed []string) SecretScan {
 	result := SecretScan{Findings: []SecretFinding{}}
 	for _, m := range matches {
 		if slices.Contains(dismissed, m.Key) {
@@ -117,7 +123,31 @@ func (s *SecretService) Scan(ctx context.Context, root string) (SecretScan, erro
 		}
 	})
 
-	return result, nil
+	return result
+}
+
+// ScanBranch zoekt geheimen in wat de branch van de worktree op path sinds de basis (HEAD van root) toevoegde:
+// de toegevoegde regels van base...head. Het wijzigt niets en houdt geen rekening met wat de gebruiker in
+// Changes afzette: dit is een controle van de hele branch, geen werklijst.
+func (s *SecretService) ScanBranch(ctx context.Context, root, path string) (SecretScan, error) {
+	matches, err := s.branchMatches(ctx, root, path)
+	if err != nil {
+		return SecretScan{}, err
+	}
+
+	return presentSecrets(matches, nil), nil
+}
+
+// FindBranchInHistory is FindInHistory voor een vondst van ScanBranch: de commits (over alle branches, remotes en
+// tags) waarin de waarde voorkwam of verdween. Voor een geheim dat in de branch zelf staat, zijn dat meestal de
+// commits van de branch; staat het ook in de historie van main of een remote, dan is het al gelekt.
+func (s *SecretService) FindBranchInHistory(ctx context.Context, root, path, key string) (SecretHistory, error) {
+	matches, err := s.branchMatches(ctx, root, path)
+	if err != nil {
+		return SecretHistory{}, err
+	}
+
+	return s.historyOf(ctx, root, matches, key)
 }
 
 // Dismiss zet de meldingen voor de regels met deze sleutels af, voor deze repository. Het is geen blokkade die
@@ -174,6 +204,11 @@ func (s *SecretService) FindInHistory(ctx context.Context, root, key string) (Se
 		return SecretHistory{}, err
 	}
 
+	return s.historyOf(ctx, root, matches, key)
+}
+
+// historyOf zoekt de waarde van de vondst met deze sleutel in de historie.
+func (s *SecretService) historyOf(ctx context.Context, root string, matches []secretscan.Match, key string) (SecretHistory, error) {
 	var value string
 	for _, m := range matches {
 		if m.Key == key {
@@ -225,6 +260,40 @@ func (s *SecretService) matches(ctx context.Context, root string) (string, []sec
 	}
 
 	return main, secretscan.ScanDiff(string(diff)), nil
+}
+
+// branchMatches geeft de vondsten in de toegevoegde regels van de branch van de worktree op path, tegenover HEAD
+// van root (base...head).
+func (s *SecretService) branchMatches(ctx context.Context, root, path string) ([]secretscan.Match, error) {
+	if err := s.workspace.require(root); err != nil {
+		return nil, err
+	}
+	worktrees, err := s.workspace.git.Worktrees(ctx, root)
+	if err != nil {
+		return nil, toError(err)
+	}
+
+	var head string
+	for _, wt := range worktrees {
+		if samePath(wt.Path, path) && !wt.Prunable {
+			head = wt.Head
+		}
+	}
+	base, err := s.workspace.git.Head(ctx, root)
+	if err != nil {
+		return nil, toError(err)
+	}
+	if head == "" || base.Commit == "" {
+		return nil, &Error{Code: CodeNotFound, Detail: path}
+	}
+
+	diff, err := s.workspace.git.Read(ctx, root, "-c", "core.quotepath=false", "diff", "-U0",
+		"--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", base.Commit+"..."+head)
+	if err != nil {
+		return nil, toError(err)
+	}
+
+	return secretscan.ScanDiff(string(diff)), nil
 }
 
 // mainOf geeft de hoofdwerkmap van de repository van root: de instellingen gelden voor de hele repository, niet
