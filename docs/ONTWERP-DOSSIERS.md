@@ -4,6 +4,9 @@ Richting D uit de ontwerpronde van 22 nov. 2026 (canvas "Git Client MX – alter
 rijen *D* en *D uitgewerkt*). Dit document legt de layouts vast en is de maatstaf bij het bouwen:
 wijkt de code ervan af, dan past eerst dit document aan, daarna de code.
 
+De filosofie, de layout van de hele app en de look and feel (kleur, tonen, letter, ruimte, tekst)
+staan in [ONTWERPTAAL.md](ONTWERPTAAL.md).
+
 De interface blijft Engels; dit document, de code-commentaren en de commits zijn Nederlands, zoals
 de rest van de repository (zie [ONTWIKKELEN.md](ONTWIKKELEN.md)).
 

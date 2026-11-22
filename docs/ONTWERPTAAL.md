@@ -1,0 +1,238 @@
+# Ontwerptaal: filosofie, layout, look and feel
+
+Hoe Git Client MX eruitziet en waarom, sinds de dossiers (richting D, gebouwd op 22 nov. 2026).
+Dit document is de maatstaf voor elk nieuw scherm en elke wijziging aan de interface. De precieze
+opbouw van elk dossier staat in [ONTWERP-DOSSIERS.md](ONTWERP-DOSSIERS.md); hoe je bouwt en test
+in [ONTWIKKELEN.md](ONTWIKKELEN.md).
+
+De interface is Engels; dit document, de code-commentaren en de commits zijn Nederlands.
+
+## Filosofie
+
+**1. Taken, geen functies.** Wie de app opent, wil iets afmaken: een vraag van een agent
+beantwoorden, een conflict oplossen, eigen werk committen, werk van een agent reviewen. De app
+begint daarom bij *Your turn*, niet bij een lijst git-functies. Een scherm hoort bij een taak; de
+functies van git zijn het gereedschap daaronder.
+
+**2. Eén vorm voor elke taak.** Elk dossier heeft dezelfde vijf vlakken: wat en waar, de volgorde,
+het materiaal, het bewijs en de beslissing. Wie één dossier kent, kent ze allemaal. Een nieuwe taak
+krijgt geen nieuw soort scherm, maar een nieuw dossier in dezelfde vorm.
+
+**3. Eerst het bewijs, dan de beslissing.** Wat tegenhoudt staat bovenaan het bewijs, wat
+geruststelt daaronder. De knoppen die iets met de repository doen, staan op één plek: onderaan, in
+de beslissing, met één hoofdactie. Elders in een dossier kijk, lees en kies je; alleen daar handel je.
+
+**4. Zeg wat er gebeurt voordat het gebeurt.** Een knop zegt wat hij doet ("Commit to main",
+"Restore these files", "Send answer"), en de zin ernaast wat er nog openstaat of wat de actie raakt
+("Restoring can be undone like any other action", "Today’s version is kept"). Geen verrassingen na
+de klik.
+
+**5. Alles kan terug.** Undo, snapshots en verloren commits staan samen in *Get something back*.
+Een gevaarlijke actie bewaart eerst de huidige stand. Daardoor kan de app zonder bevestigingsdialoog
+voor elke kleinigheid: de vangst zit achteraf, niet vooraf.
+
+**6. De agent is een collega, jij beslist.** Een agent die iets vraagt, krijgt een eigen dossier met
+de vraag groot in beeld en antwoorden om te kiezen. Bij een review staat wat je de agent vroeg naast
+wat hij deed. De app voert nooit zelf iets uit wat de gebruiker niet koos; de agent ook niet zonder
+de goedkeuring in de app.
+
+**7. Opzoeken is geen taak, maar wel altijd dichtbij.** History en Worktrees staan altijd als tab
+in beeld; de rest (Changes, Branches, Search, …) staat onder *Look up* en opent als tab. Opzoeken
+onderbreekt een taak niet: Dossiers is altijd één klik terug.
+
+**8. Rustig.** Geen nieuwe kleuren per scherm, geen versiering. Kleur draagt betekenis (zie Tonen)
+en staat nooit alleen: er is altijd een woord of icoon bij. Dichte informatie, maar met lucht
+tussen de vlakken.
+
+**9. Het oude blijft bereikbaar.** Een dossier vervangt een scherm pas als het alles kan wat dat
+scherm kon. Tot die tijd linkt het dossier ernaartoe ("Line by line in Changes", "Open Lost &
+found").
+
+## Layout
+
+### De shell
+
+```
+┌ repositorytabs ──────────────────────────────────────────────────────────────────────┐
+├ top bar: Guide │ Repository ▾ │ Branch ▾ │ Fetch · Pull · Push          ⌘ ↶ ✦ ◐ ⚙   ┤
+├ tabs: Dossiers 2 · History · Worktrees 3 · [Changes 9] · Look up ▾                   ┤
+├ meldingen: sync-fout, stash, gezondheid, undo, lopende bewerking (alleen als nodig)   ┤
+│                                                                        │             │
+│  de weergave: de werkbak, een dossier, of een pagina uit Look up       │  Claude     │
+│                                                                        │  (paneel)   │
+├ terminals (alleen als er een terminal is) ─────────────────────────────┴─────────────┤
+└ statusbalk: git-versie · pad · remote · auto-fetch · update                          ┘
+```
+
+- **Top bar**: de repository en branch als menu met label en waarde, synchroniseren, en rechts
+  icoonknoppen (Ctrl K, undo, Claude, thema, instellingen). Hoogte 48 px, achtergrond `bg-subtle`.
+- **Tabs**, in deze volgorde:
+  1. **Dossiers**, met het aantal dossiers waar jij aan zet bent. Het eerste scherm na het openen,
+     klonen, aanmaken of terugzetten van een repository (`core/start-view.ts`).
+  2. **History** en **Worktrees** (met het aantal andere worktrees): altijd in beeld.
+  3. De pagina waar je bent, als die geen dossier en geen vaste tab is (Changes met het aantal
+     wijzigingen, Branches, Search, …). Verlaat je die, dan verdwijnt de tab weer.
+  4. **Look up ▾**: een menu met Changes, Branches, Parked work, Search, Browse files, Compare,
+     Lost & found, Command log en Get something back. Een keuze opent de pagina als tab
+     (`features/lookup/lookups.ts`).
+- **Meldingen** staan als smalle balk tussen de tabs en de weergave, en alleen als er iets is.
+- **Claude** is een paneel rechts met een splitter; de **terminals** onderaan, ook met een splitter.
+
+### De werkbak (`/dossiers`)
+
+```
+┌─────────────────────────────────────────────────────────────┬──────────────────┐
+│ Your turn                                                   │ Look up          │
+│ Ordered by how much other work is waiting on it             │ Branches         │
+│ [?] api-docs needs an answer      ▮▮▯▯ Asks you · 2 of 4    │ Parked work 1    │
+│ [⑂] Merging tide-cache into main  ▮▮▮ Finish · 3 of 3       │ Search           │
+│ [◉] Review rate-limit             ▮▮▮▯▯ You review          │ Browse files     │
+│ [●] Your work on main             ▮▮▯▯ Staged · 2 of 4      │ Compare          │
+│ AGENTS WORKING · nothing to do yet                          │ ┄ Get something  │
+│ ● timezone-fix  Fixing 2 failed tests             [Open]    │   back           │
+└─────────────────────────────────────────────────────────────┴──────────────────┘
+```
+
+Links wat op jou wacht, in de volgorde van hoeveel ander werk erop wacht; daaronder de agents die
+bezig zijn. Rechts een rustige lijst om op te zoeken en, gestippeld, *Get something back*. Een rij
+is één knop: icoonvlak van de soort, titel, één regel uitleg, eventueel een waarschuwing, de stappen
+als staafjes, en hoe lang het al zo is. Leeg: "Nothing needs you" met één zin over wat er loopt.
+
+### Het dossier
+
+```
+┌───────────────────────────────────────────────────────────────────────────────┐
+│ 1  ← Dossiers │ [icoon] Titel                          ● ─ ● ─ ◉ ─ ○          │
+│                 branch → basis · omvang                (de stappen)           │
+├────────────────┬────────────────────────────────────────────┬─────────────────┤
+│ 2  Volgorde    │ 3  Materiaal                               │ 4  Bewijs       │
+│ 280–300 px     │ de rest van de breedte                     │ 300–330 px      │
+├────────────────┴────────────────────────────────────────────┴─────────────────┤
+│ 5  wat er nog openstaat, in één zin          [rustig]  [tweede]  [HOOFDACTIE] │
+└───────────────────────────────────────────────────────────────────────────────┘
+```
+
+Vijf soorten, elk met een eigen route en vaste stappen:
+
+| Soort | Route | Stappen |
+|---|---|---|
+| Review | `/dossiers/review?worktree=<pad>` | Asked · Built · Tested · You review · Merged |
+| Your work | `/dossiers/work` | Changed · Staged · Committed · Pushed |
+| Conflict | `/dossiers/conflict` | Started · Resolve · Finish |
+| Question | `/dossiers/question?worktree=<pad>` | Working · Asks you · Continues · You review |
+| Get it back | `/dossiers/restore` | Find · Compare · Restore |
+
+Regels die voor elk dossier gelden:
+
+- Vlak 1 en 5 lopen over de hele breedte; 2, 3 en 4 zijn een rij met `flex-wrap`. Onder ongeveer
+  1100 px komt het bewijs onder het materiaal, onder ongeveer 800 px ook de volgorde erboven.
+- Niets is `position: sticky`, niets rekent met `100vh`; alleen het materiaal scrolt zelf.
+- Een stap wordt nooit weggelaten: *done* (gevuld, vinkje), *current* (open cirkel in de
+  accentkleur, vet label), *todo* (lege grijze cirkel), *skipped* (gestippeld, met een title waarom).
+- De beslissing heeft hoogstens drie knoppen: rechts de hoofdactie (gevuld, accentkleur), links
+  daarvan een gewone knop, daarvoor een rustige tekstknop (in rood als hij iets weggooit).
+- Bouwstenen in `src/app/shared/dossier/`: `DossierLayout` (de vlakken als content projection:
+  `[dossierOrder]`, `[dossierMaterial]`, `[dossierEvidence]`, `[dossierDecision]`),
+  `DossierStepper`, `EvidenceCard`, `KIND_LOOK`. Wat een dossier toont, rekent een pure functie uit
+  (`*-evidence.ts`, `dossier-list.ts`); de component vult alleen de vlakken.
+
+## Look and feel
+
+### Kleur
+
+Alle kleuren zijn tokens (`src/styles/_tokens.scss`), als custom properties (`var(--color-…)`).
+Het thema volgt het systeem, of de keuze in de app (System, Light, Dark). Een scherm brengt geen
+eigen kleuren mee.
+
+| Token | Licht | Donker | Waarvoor |
+|---|---|---|---|
+| `bg` / `bg-subtle` / `bg-sunken` | `#ffffff` / `#f4f5f7` / `#eceef1` | `#18191c` / `#1f2024` / `#141517` | vlak, balken en zijkolommen, putjes en tellers |
+| `text` / `text-muted` | `#1f2328` / `#636b76` | `#e3e5e8` / `#959ba5` | tekst, uitleg en labels |
+| `border` | `#d9dce1` | `#2f3136` | elke lijn: 1 px |
+| `accent` | `#2f6fde` | `#5a8ff0` | jouw actie, de huidige stap, selectie, links |
+| `success` | `#1a7f37` | `#4cc36e` | geruststellend: tests groen, kan terug, review |
+| `warning` | `#9a6700` | `#d9a53a` | let op: een vraag, een botsing op komst |
+| `danger` | `#c9372c` | `#f0705f` | houdt tegen: conflict, kan niet meer terug, weggooien |
+
+### Tonen
+
+Een toon is een betekenis, geen versiering. Hij kleurt het icoonvlak van een dossier, het icoon van
+een bewijskaart en een korte waarschuwing; nooit een heel vlak. De zachte achtergrond van een toon
+is de tokenkleur met 10 % dekking: `color-mix(in srgb, var(--color-…) 10%, transparent)`.
+
+| Toon | Betekenis | Dossier |
+|---|---|---|
+| danger | dit houdt tegen | Conflict (`merge`) |
+| warning | dit vraagt je aandacht | Question (`message`) |
+| success | dit kun je vertrouwen of afronden | Review (`eye`) |
+| accent | dit is jouw werk, jouw volgende stap | Your work (`commit`) |
+| muted | neutraal, achtergrond | Get it back (`undo`) |
+
+Bewijs staat altijd in de volgorde danger, warning, accent, success, muted.
+
+### Typografie
+
+- Letter: de systeemletter (`system-ui`, Segoe UI op Windows). Monospace (`Cascadia Mono`,
+  `JetBrains Mono`, Consolas) voor paden, hashes, branchnamen in code en diffs.
+- Maten: 12 px (`sm`: uitleg, tellers), 13 px (`md`: de basis), 15 px (`lg`: titels in het
+  materiaal), 20 px (`xl`: de kop van de werkbak).
+- Gewicht: 400 voor tekst, 500 voor titels in een lijst, 600 voor koppen, de actieve tab en de
+  huidige stap. Groepskoppen (zoals TODAY, IN THE COMMIT) in hoofdletters, 11 px, 600, met
+  `letter-spacing: 0.06em`, in `text-muted`.
+
+### Ruimte en vorm
+
+- Ruimte in stappen van 4: 4, 8, 12, 16, 24, 32 px (`--space-1` … `--space-8`).
+- Hoeken: 4 px (`radius-sm`) voor knoppen en velden, 6 px (`radius-md`) voor kaarten en lijsten;
+  filterchips helemaal rond.
+- Lijnen: 1 px `border`. Geen schaduwen, behalve voor wat boven alles zweeft: menu's en dialogen.
+- Panelen en balken die naast elkaar staan, zijn even hoog (`--bar-height`, 2,75 rem), zodat de lijn
+  eronder doorloopt.
+
+### Onderdelen
+
+- **Knoppen.** Primair: gevuld in de accentkleur, één per beslissing. Gewoon: lijn en achtergrond.
+  Rustig: alleen tekst. Gevaarlijk: rustig, in rood, met `…` als er nog een vraag komt.
+- **Icoonvlak.** 32–36 px, ronde hoeken, het icoon in de toon op de zachte achtergrond van die toon.
+- **Bewijskaart.** Icoon in de toon, een kop van een paar woorden, één zin uitleg, hoogstens twee
+  kleine knoppen.
+- **Stappen.** Cirkels met een lijn ertussen; in de werkbak compact als staafjes met
+  "Staged · 2 of 4".
+- **Bestandstabs.** Een letter voor de soort wijziging (M, A, D, R) in de kleur van `.tone--*`, het
+  pad in monospace, de gekozen tab onderstreept in de accentkleur.
+- **Tabs.** Icoon, label, eventueel een teller in een grijs putje; actief is vet met een streep in
+  de accentkleur.
+
+### Beweging
+
+Bijna geen. Wat verschijnt, verschijnt; hooguit een korte overgang bij hover. Alles werkt met
+`prefers-reduced-motion: reduce`.
+
+### Tekst
+
+- Engels, kort, concreet, en een hoofdletter alleen aan het begin ("Get something back", niet
+  "Get Something Back").
+- Een knop is een werkwoord met het ding erbij: "Commit to main", "Restore these files",
+  "Send answer". Een `…` betekent dat er nog een vraag of dialoog volgt.
+- Tellen in woorden die je kunt lezen: "2 of 4 read", "3 files", "36 things can come back".
+- Woorden van de gebruiker, niet die van git, waar dat kan: *Parked work* (stash), *Get something
+  back* (reflog, undo, snapshots), *Your work* (de werkmap).
+- Nooit de schuld bij de gebruiker; zeg wat er is en wat je kunt doen.
+
+### Toegankelijkheid
+
+- Echte knoppen en links; een icoonknop heeft een `aria-label` en een `title`.
+- De stappen als lijst (`<ol aria-label="Progress">`), de huidige met `aria-current="step"`.
+- Tekst minstens 4,5:1 tegen de achtergrond, in licht en donker.
+- Kleur staat nooit alleen: elke toon heeft een icoon of woord erbij.
+- Alles kan met het toetsenbord: Ctrl K voor alle commando's, de sneltoetsen in de handleiding
+  (*Shortcuts*), Esc sluit wat zweeft.
+
+## Bij een nieuw scherm
+
+1. Is het een taak? Dan een dossier in de vijf vlakken, met vaste stappen en een plek in de werkbak.
+2. Is het iets om op te zoeken? Dan een pagina in `LOOKUPS`; alleen als hij net zo vaak nodig is
+   als History en Worktrees, een vaste tab.
+3. Alleen tokens, alleen de tonen hierboven, de tekstregels hierboven.
+4. Eerst dit document of ONTWERP-DOSSIERS.md aanpassen als het nieuwe scherm ervan afwijkt; daarna
+   de code.

@@ -5,6 +5,9 @@ Voor wie aan git-client-mx werkt of hem zelf bouwt en uitrolt. Wat de app doet, 
 De interface is Engels, ook wat Claude in de app zegt; het commentaar in de code en deze
 documentatie zijn Nederlands.
 
+Hoe de interface eruitziet en waarom: [ONTWERPTAAL.md](ONTWERPTAAL.md) (filosofie, layout, look and
+feel) en [ONTWERP-DOSSIERS.md](ONTWERP-DOSSIERS.md) (de dossiers in detail).
+
 ## Nodig
 
 - Go 1.26 of nieuwer, Node.js 24 met npm, git 2.40 of nieuwer
