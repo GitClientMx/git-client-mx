@@ -69,10 +69,15 @@ card flags these in the trial merge, with the file and line:
 - skipped or deleted tests,
 - silenced linters and type checkers,
 - loosened configuration,
-- emptied `catch` blocks.
+- emptied `catch` blocks,
+- a **possible secret**: a line the branch added that looks like a key, a token or a password.
 
 They are a signal to look, not a verdict: they never block the merge. Sometimes a deleted test is
-exactly right.
+exactly right. A possible secret is shown with the file, the line, the kind and only the first
+characters, never the whole value. When you send the branch back, the agent is told the kind and the
+place and not the value. A line that only looks like an example (in documentation or a test) gives no
+smell. If it is real, rotate the key first; see [A warning before you commit a secret](../what-claude-sees/#a-warning-before-you-commit-a-secret).
+The dossier also has a button **Scan this branch for secrets**, which checks everything the branch added on demand.
 
 ## The merge dossier
 

@@ -59,15 +59,32 @@ message saying which commit it came from. The outcome is one of:
 
 - **Done**: the new branch is ready. Look at it under [Branches](../branches-and-sync/) and merge it into the target yourself, or push it and
   open a pull request. Nothing else was changed.
-- **Conflict**: the files are named, the attempt is cancelled and everything is cleaned up. To resolve it, check out the target branch and
-  cherry-pick the commit there; the [merge editor](../merge-conflicts/) opens on the conflict.
+- **Conflict**: the files are named and the backport **stays**, halfway, in its temporary worktree. Your own working folder and the
+  target branch are still untouched. You choose:
+  - **Resolve in a new tab** opens that worktree as a tab of its own. There the [merge editor](../merge-conflicts/) (and Claude) resolve the conflict, and
+    the usual **Continue** of the bar at the top carries on; git then also does the rest of a series of commits.
+  - **Abort this backport** stops the cherry-pick and removes the temporary worktree and the new branch. If its tab is open, the dialog closes it first.
 - **Nothing to do**: the target already has the change.
+
+When the cherry-pick is finished after you resolved it, go back to the dialog (right-click the commit, **Backport to…**): it lists the backport
+as ready with **Finish backport**, which removes the temporary worktree and keeps the branch. The line in Undo appears at that moment. That only works when nothing
+is still running or unsaved in that tab.
+
+**Unfinished backports are offered again.** Each time you open the dialog, it lists the backports that were left behind, also after you restarted the app, each with
+**Resolve in a new tab**, **Finish backport** or **Abort this backport**. When the temporary worktree is gone but a branch is left, the button says **Clean up**. The app never
+removes any of this on its own.
 
 There is no snapshot, because there is nothing to restore, but there is a line in Undo: it deletes the new branch as long as it is still where the
 backport left it.
 
-For now one target branch at a time, and one commit at a time. It does not yet open the merge editor on a conflict, run tests on the result,
-or put the backport in the merge queue.
+### Several commits at once
+
+A fix is often more than one commit. Click the first commit, then **Ctrl+click** a second one: everything in the list between the two is selected, and the menu says
+**Backport N commits to…**. The commits are cherry-picked oldest first, as one series. Merge commits are skipped (the dialog says how many), because a merge
+cannot be cherry-picked, and more than 50 commits are refused. The selection follows the order of the list, so on a branchy history a commit from a side branch
+can be in between: the dialog checks each commit, so you can see which ones the target already has.
+
+For now one target branch at a time. It does not yet run tests on the result, put the backport in the merge queue, or finish from the tab of the worktree itself.
 
 ## Revert: undo a commit, safely
 

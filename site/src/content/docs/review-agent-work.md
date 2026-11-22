@@ -46,7 +46,9 @@ no *other folder* label, but lockfiles and reformatting are still flagged.
 **Compare with Claude** goes one step further, if you have an [API key](../claude-in-the-app/). It sends the
 request and the diff to Anthropic (without secrets, see [What is sent to Claude](../what-claude-sees/)) and
 gets two lists back: **Part of the request** and **Not part of the request**, with one sentence per file. Only files
-that are really in the diff are shown. The answer is not kept: press **Compare again** when the branch moved.
+that are really in the diff are shown. The answer is not kept: press **Compare again** when the branch moved. Only the diff per file goes along,
+not a summary of file names. This check has no preview window: if the repository is set to
+[always show what is sent](../what-claude-sees/#what-always-show-this-covers), it refuses instead.
 
 ### Reading order
 
@@ -86,7 +88,25 @@ A comment stays on your computer, in the `.git` folder of the repository, until 
 shows a **sent** badge. At most 30 comments go at once; secrets in your text are removed first. It is the same
 mechanism as for [comments from a forge](../agent-cockpit/#the-comments-of-the-reviewers).
 
-What it does not do yet: mark a comment as resolved when the line changed, take answers from the agent, or let you
+### Which comments are still open
+
+After a few rounds you no longer know which of your comments the agent dealt with. The dossier works it out for each comment, and
+writes it under the comment:
+
+- **open**: the line is still there as you saw it (*still open*);
+- **addressed**: a later commit on the branch changed or removed that line, shown as *addressed in* the hash and subject of that commit;
+- **unknown**, with the reason: the app cannot follow the line, for example because the file is binary, did not exist yet when you
+  commented, or the commit is gone after the branch was rewritten. An unknown comment is listed under **Open**, because it needs your attention.
+
+The app follows the line commit by commit, also when lines move or the file is renamed. If the agent rewrote the branch, it compares the whole branch
+once instead, and then cannot name a commit. This is a guess from the diff, not a judgement about whether the problem is really solved, so
+you can overrule it: **Mark addressed** on an open comment, **Reopen** on an addressed one. A choice of yours is marked *(set by you)* and lapses
+when the commits start to agree with it.
+
+The buttons **All**, **Open** and **Addressed** above the list filter the comments. **Send to agent** starts with only the open comments ticked,
+so the agent is not asked again about what it already fixed; you can still tick others.
+
+What it does not do yet: follow a line through code that was moved to another file or merged, take answers from the agent, or let you
 write a comment in the dossier itself (the dossier shows no diff, so you write it in Compare).
 
 ## See what changed since the last round

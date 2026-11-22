@@ -83,8 +83,8 @@ diff in Changes says when you touch one. **Tour** gives a map of the folders fro
 history says, **Story** lets Claude tell how a file became what it is (every sentence points at
 its commits), and the origin icon and **Agents** show which commits and how much of each folder
 an agent wrote. With **Agent lanes** the branches of your agents have their own colour and
-label in the graph. **Backport to…** copies a fix to a release branch on a new branch, without
-touching your working folder, and a commit that already exists elsewhere under another hash is
+label in the graph. **Backport to…** copies a fix, or a range of commits, to a release branch on a new branch, without
+touching your working folder, and a conflict is resolved in a tab of its own. A commit that already exists elsewhere under another hash is
 recognised, also when you clean up branches. The diff can show files and blocks that only moved,
 with the **Structure** switch.
 
@@ -178,7 +178,7 @@ why. Release notes are made per merge, with the reason from that message. Mergin
 The dossier is also where you read the work. Files outside what was asked are labelled, and
 Claude can compare the request with the diff. A fixed reading order with a read mark per file
 and a one-sentence reason per file make a big diff readable. Select lines in Compare to comment,
-and **Send to agent** hands the comments back; **Compare with previous round** shows what the
+and **Send to agent** hands the open comments back (each comment says whether it is addressed); **Compare with previous round** shows what the
 agent changed since. **Run these** runs the tests that touch the diff first, **Check the tests**
 flips comparisons on the changed lines to see whether any test notices (Go only), and **Try to
 break it** starts a second agent that looks for a failing test. A build check warns when two
@@ -186,7 +186,8 @@ agent branches merge cleanly but do not build together.
 
 What you reject teaches the next run: **Reject…** and **Note…** feed a list of lessons, and
 **Suggest rules…** proposes lines for `CLAUDE.md` as a diff you apply yourself. A prompt
-library keeps the tasks you gave and how they ended, a **routine** such as *Fix newly failing
+library keeps the tasks you gave and how they ended, per kind of task and model once there is
+enough data, a **routine** such as *Fix newly failing
 tests* only proposes a branch for the queue, and **Hand over…** puts a note together for a new
 agent when one gets stuck. Agents can leave each other notes in a shared notebook, which you
 can read and edit in **Settings**.
@@ -211,15 +212,18 @@ on an error. Claude investigates with read-only git commands, proposes a plan an
 out after you approve. Right before it does, the app saves a restore point, and **Restore** puts
 everything back. Pushing, deleting untracked files and dropping stashes ask once more. You can
 also have Claude review your staged changes before you commit. It uses your own Anthropic API
-key, and the app shows what a conversation costs. Passwords and tokens in remote URLs are
+key, and the app shows how many tokens a conversation used. Passwords and tokens in remote URLs are
 removed before anything is sent.
 
-**Show what is sent** displays the exact text of a commit-message suggestion (and of **Story**)
-first, with what was removed marked, and you can make that mandatory per repository. Small jobs
+**Show what is sent** displays the exact text of a commit-message suggestion, a review, a conflict
+proposal, **Suggest rules…** or **Story** first, with what was removed marked. You can make that
+mandatory per repository: every other function that sends repository text, such as the
+conversation or the review in the merge queue, then refuses instead of sending. Small jobs
 such as commit messages can go to a local model (Ollama, llama.cpp, LM Studio) so the diff stays
 on your computer, with a clear warning if the address is another machine. And a box above the
 commit panel warns when something you staged looks like a key or a password, with a search of
-the history for a value that is already committed.
+the history for a value that is already committed and a checklist for it. The merge queue flags a
+possible secret in an agent branch, and the dossier can scan a whole branch.
 
 ### Keyboard first
 

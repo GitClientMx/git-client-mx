@@ -111,7 +111,7 @@ Requests to `api.anthropic.com` happen only when you ask Claude something: a con
 
 The Claude buttons in the commit panel say this in their tooltip: *The diff is sent to Anthropic for this.*
 
-Three things give you more control. **Show what is sent** displays the exact text before it goes, and a setting makes that mandatory per repository. A
+Three things give you more control. **Show what is sent** displays the exact text before it goes, and a setting makes that mandatory per repository: a function that cannot show its text beforehand, such as the conversation with Claude, then refuses. A
 commit message can be written by a **local model** instead, at an address you choose; the app then sends the staged diff there and not to Anthropic, and warns
 when that address is not on your computer. And a box above the commit panel warns when a staged line looks like a password or token. All of this is described on
 [See what is sent to Claude, and keep secrets out](../what-claude-sees/). The text that was sent is also in the [command log](../command-log/).

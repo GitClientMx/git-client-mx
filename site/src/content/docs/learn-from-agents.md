@@ -39,7 +39,7 @@ Under **Lessons** the app lists what comes back. **Candidate rules** are groups 
 to read the notes behind it, and **Forget** a note that is not worth keeping.
 
 Press **Suggest rules…** to have Claude write rules for `CLAUDE.md`. Only groups with at least three notes are used, and
-the notes go to Anthropic without secrets (this one does not use the [preview](../what-claude-sees/#show-what-is-sent)). Claude
+the notes go to Anthropic without secrets (and you can read them first, see [Show what is sent](../what-claude-sees/#show-what-is-sent)). Claude
 also sees your current `CLAUDE.md`, so it does not repeat what is there. What you get is:
 
 - the **suggested rules**, each with *from N notes* behind it. A rule with fewer than three notes behind it is dropped;
@@ -69,8 +69,23 @@ branch, the model that the agent used (*model unknown* when Claude Code did not 
 marked in the list, and the dialog says *Fill in before you create the agent* and names them. Replace them before you start.
 
 The library keeps 200 tasks per repository. It shows numbers and makes no claim: below five finished tasks it
-says *Too little data to say anything yet*, and it never tells you which task is "best". It cannot yet rewrite a task for you,
-and it has no label per kind of task.
+says *Too little data to say anything yet*, and it never tells you which task is "best". It cannot yet rewrite a task for you.
+
+### Kind of task: which work goes well, and with which model
+
+Not every task is equally easy for an agent: a small refactor may land cleanly while a database migration keeps needing a
+repair round. To see that in your own numbers, give a task a label. In **New agent…** the field **Kind of task** (optional) suggests
+`refactor`, `test`, `ui`, `migration`, `bugfix` and `docs`; you can type your own, up to 30 characters, and the app keeps it in lower
+case. You can change the label later in the field **Kind of task** on each task in the library. The app never guesses a label for you.
+
+Once tasks have labels, the library has a section **By kind of task**. For each label it shows how many tasks there are, how many of the
+finished ones landed **without a repair round**, and the same per model. Under five finished tasks (for a label, or for a model within it) it says
+*too little data* and the count, for example *3 of 5 finished*, instead of a percentage.
+
+When you choose a label in **New agent…** and there is enough data, a line below the field says something like *For migration, opus landed
+without a repair round in 4 of 5.* It is always shown with its numbers, it is only a hint and never an instruction, and without enough data
+(or without a model that did better than the others) there is no line at all. It cannot yet propose a label itself, and the threshold of five
+cannot be changed.
 
 ## Routines: an agent that only proposes
 
@@ -84,6 +99,11 @@ starts with one routine, **Fix newly failing tests**, and a line such as *0 of 3
 - **Open branches at most** limits how many unfinished routine branches there can be (3 by default). A routine that still has an open
   branch does not start: the list says *Cannot run now* and why. A branch is open until it is merged or rejected.
 - **Three rejections in a row pause the routine**, with the reason and a notification, until you resume it. Resuming starts with a clean slate.
+
+**A routine that finds nothing does not keep its slot.** When the agent reports that it is done and has made no commits (for example
+because no test was failing), the run counts as *nothing found*: the list says *last run: nothing found*, the routine can start
+again, and the empty branch and worktree are cleaned up so they do not pile up. The app only does this after checking that there are
+no commits, no uncommitted changes and no ignored files in the worktree. If there is anything, nothing is removed and the run stays as it was.
 
 There is no timer: a routine only runs when you press **Run now**. You cannot add or delete routines yet, and there is no
 "after every merge".
