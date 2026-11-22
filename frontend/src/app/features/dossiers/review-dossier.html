@@ -4,7 +4,7 @@
       <div class="order__head">
         <span class="order__title-row">
           <span class="order__title">Reading order</span>
-          <span class="order__count">{{ total() - unread() }} of {{ total() }} read</span>
+          <span class="order__count">{{ loaded() ? total() - unread() + ' of ' + total() + ' read' : 'Loading…' }}</span>
         </span>
         <span class="order__bar" aria-hidden="true"><span class="order__fill" [style.width.%]="progress()"></span></span>
       </div>
@@ -53,10 +53,7 @@
 
     <div dossierMaterial class="material">
       <div class="material__bar">
-        @if (selected(); as entry) {
-          <span class="mono material__path selectable">{{ entry.path }}</span>
-          <span class="material__stat">{{ stat(entry) }}</span>
-        }
+        <span class="material__hint">Read each file, then mark it: the next unread file opens.</span>
         <span class="material__spacer"></span>
         <button type="button" class="button button--small" [disabled]="selected() === null" (click)="markRead()">
           <app-icon name="check" [size]="14" />

@@ -13,6 +13,8 @@ export interface ReviewSources {
   dossier: MergeDossier | null;
   queue: QueueItem | null;
   base: string;
+  /** De werkmap van deze tab: botst een agent daarmee, dan is het "your working copy". */
+  own?: string;
 }
 
 /** Eén kaart in het bewijs. */
@@ -126,11 +128,15 @@ export function reviewEvidence(sources: ReviewSources): EvidenceItem[] {
   }
 
   for (const overlap of worktree.overlaps) {
-    add({ id: `overlap:${overlap.path}`, tone: 'warning', icon: 'branch', heading: `Overlaps with ${overlap.name}`, detail: listText(shortList(names(overlap.files))) });
+    const who = overlap.path === sources.own ? 'your working copy' : overlap.name;
+
+    add({ id: `overlap:${overlap.path}`, tone: 'warning', icon: 'branch', heading: `Overlaps with ${who}`, detail: listText(shortList(names(overlap.files))) });
   }
 
   for (const editing of worktree.editing) {
-    add({ id: `editing:${editing.path}`, tone: 'warning', icon: 'branch', heading: `${editing.name} edits the same files`, detail: listText(shortList(names(editing.files))) });
+    const who = editing.path === sources.own ? 'Your working copy' : editing.name;
+
+    add({ id: `editing:${editing.path}`, tone: 'warning', icon: 'branch', heading: `${who} edits the same files`, detail: listText(shortList(names(editing.files))) });
   }
 
   if (worktree.conflicts.length === 0 && queue?.state !== QueueState.QueueConflict) {

@@ -51,6 +51,13 @@ describe('review-evidence', () => {
     expect(evidence.at(-1)?.detail).toBe('Rate limiting works, tests pass');
   });
 
+  it('noemt de werkmap van de tab "your working copy", niet bij de naam van de map', () => {
+    const worktree = agentWorktree('rate-limit', { editing: [{ name: 'demo', path: 'C:\\projects\\demo', files: ['src/api/server.ts'] }] });
+    const headings = reviewEvidence(sources({ worktree, own: 'C:\\projects\\demo' })).map((item) => item.heading);
+
+    expect(headings[0]).toBe('Your working copy edits the same files');
+  });
+
   it('zegt dat er nog niet getest is, en dat de merge schoon gaat', () => {
     const headings = reviewEvidence(sources()).map((item) => item.heading);
 

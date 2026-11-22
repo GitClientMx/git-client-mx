@@ -64,6 +64,8 @@ export class ReviewDossier {
   protected readonly orderError = signal<string | null>(null);
 
   protected readonly sections = computed(() => readSections(this.order()?.entries ?? [], false));
+  /** Of de leesvolgorde er is; tot dan zegt de pagina dat hij laadt, niet dat alles gelezen is. */
+  protected readonly loaded = computed(() => this.order() !== null || this.orderError() !== null);
   protected readonly total = computed(() => this.order()?.entries.length ?? 0);
   protected readonly unread = computed(() => this.order()?.unread ?? 0);
   protected readonly progress = computed(() => (this.total() === 0 ? 0 : Math.round(((this.total() - this.unread()) / this.total()) * 100)));
@@ -72,7 +74,9 @@ export class ReviewDossier {
   private readonly sources = computed<ReviewSources | null>(() => {
     const agent = this.agent();
 
-    return agent === null ? null : { worktree: agent, dossier: this.dossier(), queue: this.item(), base: this.base() };
+    const own = this.store.worktrees().find((item) => item.current)?.path;
+
+    return agent === null ? null : { worktree: agent, dossier: this.dossier(), queue: this.item(), base: this.base(), own };
   });
   protected readonly steps = computed(() => {
     const sources = this.sources();
@@ -100,6 +104,11 @@ export class ReviewDossier {
   /** Links in de beslissing: wat er nog openstaat. */
   protected readonly openText = computed(() => {
     const item = this.item();
+
+    if (!this.loaded()) {
+      return 'Loading the dossier…';
+    }
+
     const parts = [this.unread() === 0 ? 'Everything read' : `${plural(this.unread(), 'file')} left to read`];
 
     if (item !== null) {
