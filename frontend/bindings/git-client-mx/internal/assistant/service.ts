@@ -97,6 +97,36 @@ export function PreviewFileReasons(root: string, branch: string, $from: string, 
 }
 
 /**
+ * PreviewResolution bouwt de tekst die naar Claude zou gaan voor een voorstel voor de conflicten in text (het bestand
+ * path zoals de merge-editor het toont), en bewaart hem onder een id. SendResolution verstuurt precies dit object.
+ */
+export function PreviewResolution(root: string, path: string, text: string, ours: string, theirs: string): $CancellablePromise<$models.PromptPreview> {
+    return $Call.ByID(370779581, root, path, text, ours, theirs).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
+ * PreviewReview bouwt de tekst die naar Claude zou gaan voor de review van de gestagede wijzigingen, en bewaart hem
+ * onder een id. SendReview verstuurt precies dit object.
+ */
+export function PreviewReview(root: string): $CancellablePromise<$models.PromptPreview> {
+    return $Call.ByID(4211585111, root).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
+ * PreviewRules bouwt de tekst die naar Claude zou gaan voor Suggest rules, en bewaart hem onder een id. SendRules
+ * verstuurt precies dit object.
+ */
+export function PreviewRules(root: string): $CancellablePromise<$models.PromptPreview> {
+    return $Call.ByID(493136166, root).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * PreviewStory bouwt de tekst die naar Claude zou gaan voor het verhaal van een bestand (path, op rev, met --follow) of
  * van een branch (base..rev), en bewaart hem onder een id (roadmap 78, via de preview van 72). SendStory verstuurt
  * precies dit object.
@@ -203,12 +233,39 @@ export function SendFileReasons(root: string, id: string, excluded: string[]): $
 }
 
 /**
+ * SendResolution verstuurt de Prompt van PreviewResolution, zonder de stukken in excluded, en geeft het voorstel per blok.
+ */
+export function SendResolution(root: string, id: string, excluded: string[]): $CancellablePromise<$models.BlockResolution[]> {
+    return $Call.ByID(860192309, root, id, excluded).then(($result: any) => {
+        return $$createType11($result);
+    });
+}
+
+/**
+ * SendReview verstuurt de Prompt van PreviewReview, zonder de stukken in excluded, en geeft de review.
+ */
+export function SendReview(root: string, id: string, excluded: string[]): $CancellablePromise<$models.Review> {
+    return $Call.ByID(1841239087, root, id, excluded).then(($result: any) => {
+        return $$createType7($result);
+    });
+}
+
+/**
+ * SendRules verstuurt de Prompt van PreviewRules, zonder de stukken in excluded, en geeft het voorstel voor CLAUDE.md.
+ */
+export function SendRules(root: string, id: string, excluded: string[]): $CancellablePromise<$models.RuleSuggestion> {
+    return $Call.ByID(2839570030, root, id, excluded).then(($result: any) => {
+        return $$createType12($result);
+    });
+}
+
+/**
  * SendStory verstuurt de Prompt van PreviewStory, zonder de stukken in excluded, en geeft het gecontroleerde verhaal:
  * elke zin met commits uit de lijst die meeging, zonder zin zonder bron. Zonder zin is de fout CodeNoSources.
  */
 export function SendStory(root: string, id: string, excluded: string[]): $CancellablePromise<$models.Story> {
     return $Call.ByID(4150119300, root, id, excluded).then(($result: any) => {
-        return $$createType10($result);
+        return $$createType13($result);
     });
 }
 
@@ -261,7 +318,7 @@ export function SuggestCommitMessage(root: string): $CancellablePromise<$models.
  */
 export function SuggestResolution(root: string, path: string, text: string, ours: string, theirs: string): $CancellablePromise<$models.BlockResolution[]> {
     return $Call.ByID(3756167623, root, path, text, ours, theirs).then(($result: any) => {
-        return $$createType12($result);
+        return $$createType11($result);
     });
 }
 
@@ -273,7 +330,7 @@ export function SuggestResolution(root: string, path: string, text: string, ours
  */
 export function SuggestRules(root: string): $CancellablePromise<$models.RuleSuggestion> {
     return $Call.ByID(4078820840, root).then(($result: any) => {
-        return $$createType13($result);
+        return $$createType12($result);
     });
 }
 
@@ -299,7 +356,7 @@ const $$createType6 = services$0.QueueReview.createFrom;
 const $$createType7 = $models.Review.createFrom;
 const $$createType8 = $models.CommitMessage.createFrom;
 const $$createType9 = $models.FileReasons.createFrom;
-const $$createType10 = $models.Story.createFrom;
-const $$createType11 = $models.BlockResolution.createFrom;
-const $$createType12 = $Create.Array($$createType11);
-const $$createType13 = $models.RuleSuggestion.createFrom;
+const $$createType10 = $models.BlockResolution.createFrom;
+const $$createType11 = $Create.Array($$createType10);
+const $$createType12 = $models.RuleSuggestion.createFrom;
+const $$createType13 = $models.Story.createFrom;

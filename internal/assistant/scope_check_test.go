@@ -96,7 +96,7 @@ func TestCheckScope(t *testing.T) {
 	}
 
 	content := fmt.Sprint(body["messages"])
-	for _, want := range []string{"Branch: agent/drie", "Laat a.txt tot drie tellen", "Changed files", "a.txt | 2", "+drie"} {
+	for _, want := range []string{"Branch: agent/drie", "Laat a.txt tot drie tellen", "diff --git a/a.txt b/a.txt", "+drie"} {
 		if !strings.Contains(content, want) {
 			t.Errorf("request misses %q: %s", want, content)
 		}

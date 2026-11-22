@@ -57,9 +57,14 @@ type Prompt struct {
 	Destination string `json:"destination"`
 	Remote      bool   `json:"remote"`
 
-	// Dir en MaxTokens horen bij het versturen en niet bij de preview.
+	// Dir, MaxTokens, Thinking en Structured horen bij het versturen en niet bij de preview.
 	Dir       string `json:"-"`
 	MaxTokens int64  `json:"-"`
+	// Thinking laat Claude eerst nadenken (waar het model dat kent) en streamt het antwoord: met denken en een
+	// lange tekst kan het even duren.
+	Thinking bool `json:"-"`
+	// Structured zegt dat het antwoord JSON is dat de aanroeper leest: een afgekapt antwoord (max_tokens) is dan een fout.
+	Structured bool `json:"-"`
 }
 
 // newPart maakt een stuk van tekst; het redigeert en telt.
@@ -87,20 +92,26 @@ func (p Prompt) User(excluded []string) string {
 	return strings.Join(texts, "\n\n")
 }
 
-// remaining zegt of er na het doorstrepen nog een optioneel stuk overblijft; zonder dat is er niets om te lezen.
+// remaining zegt of er na het doorstrepen nog iets te lezen overblijft: een optioneel stuk dat niet is doorgestreept.
+// Een Prompt zonder optionele stukken (de tekst is één geheel) kan niet leeg raken.
 func (p Prompt) remaining(excluded []string) bool {
 	skip := make(map[string]bool, len(excluded))
 	for _, id := range excluded {
 		skip[id] = true
 	}
 
+	optional := false
 	for _, part := range p.Parts {
-		if part.Optional && !skip[part.ID] {
+		if !part.Optional {
+			continue
+		}
+		optional = true
+		if !skip[part.ID] {
 			return true
 		}
 	}
 
-	return false
+	return !optional
 }
 
 // Complete stuurt de Prompt zonder de stukken in excluded naar Claude en geeft de tekst van het antwoord. Wat er
@@ -148,18 +159,44 @@ func (p Prompt) deliver(_ context.Context, log *git.CommandLog, excluded []strin
 }
 
 func (p Prompt) send(ctx context.Context, key, user string, extra []option.RequestOption) (string, error) {
-	client := anthropic.NewClient(clientOptions(key, extra)...)
-	message, err := client.Beta.Messages.New(ctx, anthropic.BetaMessageNewParams{
+	params := anthropic.BetaMessageNewParams{
 		Model:     anthropic.Model(p.Model),
 		MaxTokens: p.MaxTokens,
 		System:    []anthropic.BetaTextBlockParam{{Text: p.System}},
 		Messages:  []anthropic.BetaMessageParam{anthropic.NewBetaUserMessage(anthropic.NewBetaTextBlock(user))},
-	})
-	if err != nil {
-		return "", err
 	}
-	if message.StopReason == anthropic.BetaStopReasonRefusal {
+
+	client := anthropic.NewClient(clientOptions(key, extra)...)
+	message := anthropic.BetaMessage{}
+
+	if p.Thinking {
+		if withUpdates(p.Model) {
+			params.Thinking = anthropic.BetaThinkingConfigParamUnion{OfAdaptive: &anthropic.BetaThinkingConfigAdaptiveParam{}}
+			params.OutputConfig = anthropic.BetaOutputConfigParam{Effort: anthropic.BetaOutputConfigEffortMedium}
+		}
+
+		stream := client.Beta.Messages.NewStreaming(ctx, params)
+		for stream.Next() {
+			if err := message.Accumulate(stream.Current()); err != nil {
+				return "", err
+			}
+		}
+		if err := stream.Err(); err != nil {
+			return "", err
+		}
+	} else {
+		sent, err := client.Beta.Messages.New(ctx, params)
+		if err != nil {
+			return "", err
+		}
+		message = *sent
+	}
+
+	switch {
+	case message.StopReason == anthropic.BetaStopReasonRefusal:
 		return "", problemError{ProblemRefused}
+	case p.Structured && message.StopReason == anthropic.BetaStopReasonMaxTokens:
+		return "", problemError{ProblemTooLong}
 	}
 
 	var text strings.Builder

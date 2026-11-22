@@ -33,6 +33,7 @@ import {
   LessonEvent,
   LessonList,
   PromptLibrary,
+  PromptPreview,
   PromptRecord,
   LogEntry,
   LogPage,
@@ -689,6 +690,15 @@ export function attemptGroup(
   return { group, worktrees };
 }
 
+/** Een preview van wat naar Claude gaat, voor de functies die er één hebben (nice 72). */
+function fakePreview(id: string, name: string, label: string): PromptPreview {
+
+  return {
+    prompt: { id, function: name, label, model: 'claude-haiku-5-5', provider: 'claude', destination: 'api.anthropic.com', remote: false, system: 'Instructions.', parts: [] },
+    confirm: false,
+  };
+}
+
 /**
  * Maakt een FakeBackend met standaardantwoorden: git gevonden, de gebruiker annuleert de
  * mapkiezer, en alles verder lukt met een lege werkmap.
@@ -986,6 +996,12 @@ export function createFakeBackend(): FakeBackend {
       confirm: false,
     }),
     sendFileReasons: vi.fn<Backend['sendFileReasons']>().mockResolvedValue({ reasons: [] }),
+    previewReview: vi.fn<Backend['previewReview']>().mockResolvedValue(fakePreview('p3', 'review', 'review of the staged changes')),
+    sendReview: vi.fn<Backend['sendReview']>().mockResolvedValue({ summary: '', findings: [] }),
+    previewResolution: vi.fn<Backend['previewResolution']>().mockResolvedValue(fakePreview('p4', 'resolve', 'conflict resolution')),
+    sendResolution: vi.fn<Backend['sendResolution']>().mockResolvedValue([]),
+    previewRules: vi.fn<Backend['previewRules']>().mockResolvedValue(fakePreview('p5', 'rules', 'rules for CLAUDE.md')),
+    sendRules: vi.fn<Backend['sendRules']>().mockResolvedValue({ file: 'CLAUDE.md', rules: [], diff: '' }),
     discardPreview: vi.fn<Backend['discardPreview']>().mockResolvedValue(undefined),
     confirmBeforeSending: vi.fn<Backend['confirmBeforeSending']>().mockResolvedValue(false),
     setConfirmBeforeSending: vi.fn<Backend['setConfirmBeforeSending']>().mockResolvedValue(undefined),

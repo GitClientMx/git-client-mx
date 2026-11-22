@@ -48,6 +48,9 @@ const PROBLEMS: Record<string, string> = {
   refused: 'Claude declined to answer this.',
   tooLong: 'The answer got too long and was cut off; nothing was run. Ask a smaller question.',
   rounds: 'Claude needed too many steps and stopped. Ask it to continue where it left off.',
+  confirm:
+    'This repository is set to show what is sent to Claude first, and the chat cannot show that beforehand. ' +
+    'Clear "Always show this before sending anything" in the Show what is sent window (commit panel) to use it.',
   api: 'The Anthropic API returned an error.',
 };
 

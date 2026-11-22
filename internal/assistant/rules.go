@@ -9,10 +9,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 
-	"git-client-mx/internal/redact"
+	"git-client-mx/internal/git"
 	"git-client-mx/internal/services"
 	"git-client-mx/internal/settings"
 )
@@ -75,42 +74,48 @@ Write rules for CLAUDE.md that would stop an agent from repeating these mistakes
 Reply with JSON only, no code fences:
 {"rules":[{"rule":"...","sources":["event id","event id","event id"]}]}`
 
-// SuggestRules laat Claude uit de herhalende gebeurtenissen regels voorstellen voor CLAUDE.md in root.
-// Zonder groep van minstens MinLessonEvents geeft het ErrNoRecurring, zonder Claude te vragen.
+// SuggestRules laat Claude uit de herhalende gebeurtenissen regels voorstellen voor CLAUDE.md in root, zonder de
+// preview te tonen. De service gebruikt BuildRulesPrompt en CompleteRules zelf, zodat de aanroep een regel in het
+// commandolog krijgt. Zonder groep van minstens MinLessonEvents geeft het ErrNoRecurring, zonder Claude te vragen.
 func SuggestRules(ctx context.Context, root string, events []settings.LessonEvent, model, key string, extra ...option.RequestOption) (RuleSuggestion, error) {
-	groups := recurringGroups(events)
-	if len(groups) == 0 {
-		return RuleSuggestion{}, ErrNoRecurring
-	}
-
-	current := readRulesFile(root)
-	input, valid := rulesInput(groups, events, current)
-
-	client := anthropic.NewClient(clientOptions(key, extra)...)
-	message, err := client.Beta.Messages.New(ctx, anthropic.BetaMessageNewParams{
-		Model:     anthropic.Model(model),
-		MaxTokens: rulesToks,
-		System:    []anthropic.BetaTextBlockParam{{Text: rulesPrompt}},
-		Messages:  []anthropic.BetaMessageParam{anthropic.NewBetaUserMessage(anthropic.NewBetaTextBlock(input))},
-	})
+	prompt, err := BuildRulesPrompt(root, events, model)
 	if err != nil {
 		return RuleSuggestion{}, err
 	}
-	switch message.StopReason {
-	case anthropic.BetaStopReasonRefusal:
-		return RuleSuggestion{}, problemError{ProblemRefused}
-	case anthropic.BetaStopReasonMaxTokens:
-		return RuleSuggestion{}, problemError{ProblemTooLong}
+
+	return CompleteRules(ctx, nil, prompt, root, events, key, nil, extra...)
+}
+
+// BuildRulesPrompt bouwt wat Claude te lezen krijgt: per groep gebeurtenissen een stuk dat de gebruiker kan
+// doorstrepen, en de bestaande CLAUDE.md. Zonder groep van minstens MinLessonEvents ErrNoRecurring.
+func BuildRulesPrompt(root string, events []settings.LessonEvent, model string) (Prompt, error) {
+	groups := recurringGroups(events)
+	if len(groups) == 0 {
+		return Prompt{}, ErrNoRecurring
 	}
 
-	var answer strings.Builder
-	for _, block := range message.Content {
-		if block.Type == "text" {
-			answer.WriteString(block.Text)
-		}
+	parts, _ := rulesParts(groups, events, readRulesFile(root))
+
+	prompt := jsonPrompt("rules", "rules for CLAUDE.md", model, rulesPrompt, root, rulesToks)
+	prompt.Thinking = false
+	prompt.Parts = parts
+
+	return prompt, nil
+}
+
+// CompleteRules stuurt de Prompt van BuildRulesPrompt, zonder de stukken in excluded, en maakt van het antwoord het
+// voorstel. events zijn dezelfde als bij het bouwen: ze bepalen welke bronnen een regel mag noemen. log is het
+// commandolog (nil mag).
+func CompleteRules(ctx context.Context, log *git.CommandLog, prompt Prompt, root string, events []settings.LessonEvent, key string, excluded []string, extra ...option.RequestOption) (RuleSuggestion, error) {
+	text, err := prompt.Complete(ctx, log, key, excluded, extra...)
+	if err != nil {
+		return RuleSuggestion{}, err
 	}
 
-	rules, err := parseRules(answer.String(), valid)
+	current := readRulesFile(root)
+	_, valid := rulesParts(recurringGroups(events), events, current)
+
+	rules, err := parseRules(text, valid)
 	if err != nil {
 		return RuleSuggestion{}, err
 	}
@@ -140,19 +145,20 @@ func readRulesFile(root string) string {
 	return string(data)
 }
 
-// rulesInput is wat Claude te lezen krijgt, en de ID's van de gebeurtenissen erin (voor parseRules).
-func rulesInput(groups []services.LessonCandidate, events []settings.LessonEvent, current string) (string, map[string]bool) {
+// rulesParts zijn de stukken die Claude te lezen krijgt, en de ID's van de gebeurtenissen erin (voor parseRules).
+func rulesParts(groups []services.LessonCandidate, events []settings.LessonEvent, current string) ([]PromptPart, map[string]bool) {
 	byID := map[string]settings.LessonEvent{}
 	for _, e := range events {
 		byID[e.ID] = e
 	}
 
 	valid := map[string]bool{}
-	var b strings.Builder
+	parts := []PromptPart{newPart("intro", "Context", "Groups of events that repeat:", false)}
 
-	fmt.Fprintf(&b, "Groups of events that repeat:\n")
-	for _, group := range groups {
-		fmt.Fprintf(&b, "\nGroup %s (%d events)\n", redact.Secrets(describeGroup(group)), group.Count)
+	for i, group := range groups {
+		var b strings.Builder
+
+		fmt.Fprintf(&b, "Group %s (%d events)", describeGroup(group), group.Count)
 		for _, id := range group.EventIDs {
 			e, ok := byID[id]
 			if !ok || len(valid) >= maxRulesEvents && !valid[id] {
@@ -168,18 +174,20 @@ func rulesInput(groups []services.LessonCandidate, events []settings.LessonEvent
 			if len(files) > maxRulesFiles {
 				files = files[:maxRulesFiles]
 			}
-			fmt.Fprintf(&b, "- id %s: %s; branch %q; files %s; the developer said: %q\n",
-				e.ID, what, redact.Secrets(e.Branch), redact.Secrets(strings.Join(files, ", ")), redact.Secrets(e.Note))
+			fmt.Fprintf(&b, "\n- id %s: %s; branch %q; files %s; the developer said: %q",
+				e.ID, what, e.Branch, strings.Join(files, ", "), e.Note)
 		}
+
+		parts = append(parts, newPart(fmt.Sprintf("group:%d", i), describeGroup(group), b.String(), true))
 	}
 
 	if strings.TrimSpace(current) != "" {
-		fmt.Fprintf(&b, "\nCurrent CLAUDE.md:\n%s\n", redact.Secrets(cut(current, maxRulesFile)))
+		parts = append(parts, newPart("claude_md", RulesFile, "Current CLAUDE.md:\n"+cut(current, maxRulesFile), true))
 	} else {
-		b.WriteString("\nThe repository has no CLAUDE.md yet.\n")
+		parts = append(parts, newPart("claude_md", RulesFile, "The repository has no CLAUDE.md yet.", false))
 	}
 
-	return b.String(), valid
+	return parts, valid
 }
 
 // describeGroup zegt wat een groep gemeen heeft.

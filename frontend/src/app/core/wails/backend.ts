@@ -2687,6 +2687,42 @@ export class Backend {
     return call(() => AssistantService.ReviewStaged(root));
   }
 
+  /** Bouwt de tekst die naar Claude zou gaan voor de review van de gestagede wijzigingen (nice 72). */
+  previewReview(root: string): Promise<PromptPreview> {
+
+    return call(() => AssistantService.PreviewReview(root));
+  }
+
+  /** Verstuurt de geziene preview van de review, zonder de doorgestreepte stukken. */
+  sendReview(root: string, id: string, excluded: string[]): Promise<Review> {
+
+    return call(() => AssistantService.SendReview(root, id, excluded));
+  }
+
+  /** Bouwt de tekst die naar Claude zou gaan voor een voorstel voor de conflicten in de tekst van de merge-editor. */
+  previewResolution(root: string, path: string, text: string, ours: string, theirs: string): Promise<PromptPreview> {
+
+    return call(() => AssistantService.PreviewResolution(root, path, text, ours, theirs));
+  }
+
+  /** Verstuurt de geziene preview van het conflictvoorstel, zonder de doorgestreepte stukken. */
+  sendResolution(root: string, id: string, excluded: string[]): Promise<BlockResolution[]> {
+
+    return call(() => AssistantService.SendResolution(root, id, excluded));
+  }
+
+  /** Bouwt de tekst die naar Claude zou gaan voor Suggest rules. */
+  previewRules(root: string): Promise<PromptPreview> {
+
+    return call(() => AssistantService.PreviewRules(root));
+  }
+
+  /** Verstuurt de geziene preview van Suggest rules, zonder de doorgestreepte stukken. */
+  sendRules(root: string, id: string, excluded: string[]): Promise<RuleSuggestion> {
+
+    return call(() => AssistantService.SendRules(root, id, excluded));
+  }
+
   /**
    * Laat Claude één vraag over de geschiedenis beantwoorden, met de commits die hij gebruikte. Alleen lezen; wat hij
    * leest gaat naar Anthropic. Afbreekbaar. Zonder commit als bron is de fout `assistant_no_sources`.

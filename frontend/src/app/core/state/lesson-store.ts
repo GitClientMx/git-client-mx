@@ -3,6 +3,7 @@ import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } f
 import { Backend, LessonCandidate, LessonEvent, LessonList, RuleSuggestion } from '../wails/backend';
 import { ActionState } from './action-state';
 import { Latest } from './latest';
+import { SentGate, sendGated } from './prompt-gate';
 import { RepositoryStore } from './repository-store';
 
 /**
@@ -102,7 +103,7 @@ export class LessonStore {
   }
 
   /** Vraagt Claude om regels voor CLAUDE.md; het voorstel komt in `suggestion`. */
-  async suggest(): Promise<boolean> {
+  async suggest(gate?: SentGate): Promise<boolean> {
 
     const root = this.root();
 
@@ -110,13 +111,18 @@ export class LessonStore {
       return false;
     }
 
-    const result = await this.action.run(() => this.backend.suggestRules(root));
+    // Vraagt de repository om bevestiging vooraf (nice 72), dan toont `gate` eerst wat er naar Claude gaat.
+    const result = await this.action.run(() => sendGated(this.backend, root, gate, {
+      preview: () => this.backend.previewRules(root),
+      send: (id, excluded) => this.backend.sendRules(root, id, excluded),
+      direct: () => this.backend.suggestRules(root),
+    }));
 
-    if (result.ok) {
+    if (result.ok && result.value !== null) {
       this.suggestionState.set(result.value);
     }
 
-    return result.ok;
+    return result.ok && result.value !== null;
   }
 
   dismissSuggestion(): void {

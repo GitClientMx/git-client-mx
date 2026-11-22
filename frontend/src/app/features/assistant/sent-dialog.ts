@@ -1,6 +1,7 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
+import { SentGate } from '../../core/state/prompt-gate';
 import { PromptPart, PromptPreview } from '../../core/wails/backend';
 import { splitRedacted } from '../../shared/redacted-text';
 import { openDialog } from '../../shared/ui/open-dialog';
@@ -139,8 +140,12 @@ export class SentDialog {
   protected readonly confirm = signal(this.data.preview.confirm);
   private readonly struck = signal<ReadonlySet<string>>(new Set());
 
-  /** Er moet iets overblijven om te lezen: een bestand dat niet is doorgestreept. */
-  protected readonly canSend = computed(() => this.preview.prompt.parts.some((part) => part.optional && !this.struck().has(part.id)));
+  /** Er moet iets overblijven om te lezen: een stuk dat niet is doorgestreept. Zonder optionele stukken gaat de tekst als geheel. */
+  protected readonly canSend = computed(() => {
+    const optional = this.preview.prompt.parts.filter((part) => part.optional);
+
+    return optional.length === 0 || optional.some((part) => !this.struck().has(part.id));
+  });
   protected readonly summary = computed(() => {
     const kept = this.preview.prompt.parts.filter((part) => !this.struck().has(part.id));
     const characters = kept.reduce((total, part) => total + part.text.length, 0);
@@ -184,6 +189,12 @@ export class SentDialog {
 
     this.ref.close({ excluded: [...this.struck()] });
   }
+}
+
+/** De poort die een store gebruikt om de preview te laten zien (`sendGated`): het venster Show what is sent. */
+export function sentGate(dialog: Dialog): SentGate {
+
+  return async (preview, setConfirm) => (await showSent(dialog, { preview, setConfirm }))?.excluded ?? null;
 }
 
 /**

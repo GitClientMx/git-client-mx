@@ -1,4 +1,5 @@
 import { Clipboard } from '@angular/cdk/clipboard';
+import { Dialog } from '@angular/cdk/dialog';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
@@ -8,6 +9,7 @@ import { describeError } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
+import { sentGate } from '../assistant/sent-dialog';
 import { smellKindName } from './merge-queue-text';
 
 /** Zoveel gebeurtenissen toont de lijst; de rest op verzoek. */
@@ -30,6 +32,7 @@ export class Lessons {
 
   protected readonly lessons = inject(LessonStore);
   private readonly clipboard = inject(Clipboard);
+  private readonly dialog = inject(Dialog);
 
   protected readonly describe = describeError;
   protected readonly plural = plural;
@@ -73,7 +76,7 @@ export class Lessons {
   protected async suggest(): Promise<void> {
 
     this.copied.set(false);
-    await this.lessons.suggest();
+    await this.lessons.suggest(sentGate(this.dialog));
   }
 
   /** Zet de diff op het klembord, om hem zelf toe te passen op CLAUDE.md. */
