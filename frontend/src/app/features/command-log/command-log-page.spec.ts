@@ -84,6 +84,30 @@ describe('CommandLogPage', () => {
     expect(root).toBeTruthy();
   });
 
+  it('says Failed in words for a failed command, not only with a colour', async () => {
+    const root = await render();
+
+    const rows = Array.from(root.querySelectorAll('.entry'));
+    expect(rows[0].querySelector('.entry__failed')?.textContent).toContain('Failed');
+    expect(rows[1].querySelector('.entry__failed')).toBeNull();
+  });
+
+  it('tells an empty log from filters that match nothing', async () => {
+    const root = await render();
+    const store = TestBed.inject(CommandLogStore);
+    const fixture = TestBed.createComponent(CommandLogPage);
+
+    store.query.set('no such command');
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.empty__title')?.textContent).toContain('Nothing matches');
+    expect(root).toBeTruthy();
+
+    store.query.set('');
+    await store.clear();
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.empty__title')?.textContent).toContain('No commands yet');
+  });
+
   it('empties the log', async () => {
     await render();
     const store = TestBed.inject(CommandLogStore);
