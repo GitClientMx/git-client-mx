@@ -125,7 +125,8 @@ describe('buildDossiers', () => {
     const conflicted = file('a.txt', { conflict: ConflictKind.ConflictBothModified });
     const [merge] = buildDossiers(sources({ status: status([conflicted, file('b.txt', { staged: ChangeKind.ChangeModified })], HEAD, runningOperation()) })).yourTurn;
 
-    expect(merge.title).toBe('Merge stopped on a conflict');
+    expect(merge.title).toBe('Merging feature into main');
+    expect(merge.note).toBe('Stopped on a conflict');
     expect(merge.detail).toBe('1 file with a conflict · Werk op feature');
     expect(stepSummary(merge.steps)).toBe('Resolve · 2 of 3');
     expect(merge.target).toEqual({ route: '/dossiers/conflict', worktree: null });

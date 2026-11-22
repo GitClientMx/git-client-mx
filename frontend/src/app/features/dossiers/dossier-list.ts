@@ -2,6 +2,7 @@ import { AgentState, ChangeKind, ConflictKind, OperationKind, QueueItem, QueueSt
 import { listText, plural } from '../../shared/format';
 import { DossierKind, DossierTone } from '../../shared/dossier/dossier-kind';
 import { DossierStep, step } from '../../shared/dossier/dossier-step';
+import { operationTexts } from '../operation/operation-bar';
 
 /**
  * Waar een rij van de werkbak heen gaat: een route, en de worktree die daar gekozen moet zijn. Bij het
@@ -300,10 +301,11 @@ function ownItem(status: Status | null, current: WorktreeInfo | null): { rank: R
       item: {
         id: 'operation',
         kind: 'conflict',
-        title: conflicted > 0 ? `${label} stopped on a conflict` : `${label} in progress`,
+        // Dezelfde kop als de operatiebalk en het dossier: "Merging agent/x into main".
+        title: operationTexts(status.operation).title,
         detail: [conflicted > 0 ? `${plural(conflicted, 'file')} with a conflict` : 'All conflicts resolved', subject].filter((text) => text !== '').join(' · '),
-        note: '',
-        noteTone: 'danger',
+        note: conflicted > 0 ? 'Stopped on a conflict' : 'Ready to finish',
+        noteTone: conflicted > 0 ? 'danger' : 'success',
         steps: [step('Started', 'done'), step('Resolve', conflicted > 0 ? 'current' : 'done'), step('Finish', conflicted > 0 ? 'todo' : 'current')],
         since: null,
         target: { route: CONFLICT_DOSSIER, worktree: null },
