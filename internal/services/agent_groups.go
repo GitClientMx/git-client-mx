@@ -109,6 +109,8 @@ type NewAgents struct {
 	Attempts int `json:"attempts"`
 	// Task is de opdracht. De groep onthoudt hem; Claude Code ermee starten doet StartTask.
 	Task string `json:"task"`
+	// Label is de soort taak (refactor, test, ...) voor de promptbibliotheek; leeg mag.
+	Label string `json:"label"`
 }
 
 // CreateAgents maakt de agent-worktrees voor een opdracht, vanaf dezelfde basis. Met één poging
@@ -130,7 +132,7 @@ func (s *WorktreeService) CreateAgents(ctx context.Context, root string, request
 		if err != nil {
 			return nil, err
 		}
-		s.prompts.recordTask(ctx, root, task, []string{agentBranchPrefix + request.Name}, []string{path})
+		s.prompts.recordTask(ctx, root, task, request.Label, []string{agentBranchPrefix + request.Name}, []string{path})
 
 		return []string{path}, nil
 	}
@@ -162,7 +164,7 @@ func (s *WorktreeService) CreateAgents(ctx context.Context, root string, request
 
 		return nil, &Error{Code: CodeInternal, Detail: err.Error()}
 	}
-	s.prompts.recordTask(ctx, root, task, group.Branches, paths)
+	s.prompts.recordTask(ctx, root, task, request.Label, group.Branches, paths)
 
 	return paths, nil
 }

@@ -17,6 +17,9 @@ type PromptRecord struct {
 	Path   string `json:"path"`
 	// Task is de opdracht, door internal/redact en ingekort.
 	Task string `json:"task"`
+	// Label is de soort taak (refactor, test, UI, ...), door de gebruiker gekozen of getypt; leeg als
+	// er geen is. Kleine letters, ingekort en door internal/redact.
+	Label string `json:"label"`
 	// Model is het model waarmee Claude Code de sessie begon; leeg als dat niet gemeld werd.
 	Model   string    `json:"model"`
 	Created time.Time `json:"created"`

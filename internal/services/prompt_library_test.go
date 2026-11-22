@@ -203,7 +203,7 @@ func TestPromptRecordTaskCapsLengthAndCount(t *testing.T) {
 
 	for i := range MaxPromptRecords + 5 {
 		task := strings.Repeat("é", MaxPromptText+10)
-		s.recordTask(ctx, w.root, task, []string{"agent/n" + strconv.Itoa(i)}, []string{filepath.Join(w.root, "n"+strconv.Itoa(i))})
+		s.recordTask(ctx, w.root, task, "", []string{"agent/n" + strconv.Itoa(i)}, []string{filepath.Join(w.root, "n"+strconv.Itoa(i))})
 	}
 
 	records, _ := store.PromptRecords(main)
@@ -215,7 +215,7 @@ func TestPromptRecordTaskCapsLengthAndCount(t *testing.T) {
 	}
 
 	// Dezelfde branch opnieuw vervangt zijn oude regel.
-	s.recordTask(ctx, w.root, "Again with a new task", []string{"agent/n7"}, []string{"x"})
+	s.recordTask(ctx, w.root, "Again with a new task", "", []string{"agent/n7"}, []string{"x"})
 	records, _ = store.PromptRecords(main)
 	if len(records) != MaxPromptRecords || records[len(records)-1].Task != "Again with a new task" {
 		t.Errorf("%d opdrachten, laatste = %+v", len(records), records[len(records)-1])

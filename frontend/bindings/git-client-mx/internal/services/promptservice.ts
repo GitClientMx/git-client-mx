@@ -30,5 +30,12 @@ export function Remove(root: string, id: string): $CancellablePromise<void> {
     return $Call.ByID(2342202035, root, id);
 }
 
+/**
+ * SetLabel geeft de opdracht met id een ander label; een leeg label haalt het weg.
+ */
+export function SetLabel(root: string, id: string, label: string): $CancellablePromise<void> {
+    return $Call.ByID(3303197549, root, id, label);
+}
+
 // Private type creation functions
 const $$createType0 = $models.PromptLibrary.createFrom;
