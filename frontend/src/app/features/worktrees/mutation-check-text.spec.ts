@@ -32,7 +32,11 @@ describe('mutation-check-text', () => {
   it('telt alleen mutaties met een oordeel: gedood en overleefd', () => {
     expect(mutationSummary(run({ killed: 2, survived: 3, notCompiling: 4 }))).toBe('3 of 5 mutations survived');
     expect(mutationSummary(run({ killed: 1 }))).toBe('0 of 1 mutation survived');
-    expect(mutationSummary(run({ notCompiling: 2 }))).toBe('No mutation gave a verdict');
+    expect(mutationSummary(run({ candidates: 2, notCompiling: 2 }))).toBe('No mutation gave a verdict');
+  });
+
+  it('zegt dat er niets te proberen was als de gewijzigde regels geen vergelijking hebben', () => {
+    expect(mutationSummary(run({ candidates: 0 }))).toBe('Nothing to try: the changed Go lines have no comparison (< or ==) to flip');
   });
 
   it('beschrijft een mutatie met bestand, regel en operator', () => {

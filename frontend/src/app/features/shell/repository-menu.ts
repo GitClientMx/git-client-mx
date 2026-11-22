@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { SystemStore } from '../../core/state/system-store';
+import { RecentRepository } from '../../core/wails/backend';
 import { Icon } from '../../shared/ui/icon';
 import { checkHealth } from '../health/health-dialog';
 import { cloneAndOpen } from '../start/clone-dialog';
@@ -12,6 +13,15 @@ import { createAndOpen } from '../start/new-repository-dialog';
 
 /** Zoveel recente repositories staan er in het menu; de rest staat op het startscherm. */
 const MAX_RECENT = 8;
+
+/**
+ * De recente repositories voor het menu: zonder de open repository en zonder mappen die er niet meer zijn. Die laatste staan met
+ * een knop om ze te vergeten op het startscherm; in het menu waren ze alleen ruis (uitgegrijsd en niet te openen).
+ */
+export function menuRecent(recent: readonly RecentRepository[], openRoot: string | undefined): RecentRepository[] {
+
+  return recent.filter((r) => r.exists && r.path !== openRoot).slice(0, MAX_RECENT);
+}
 
 /**
  * De repository-knop links in de top bar: welke repository open is, en een menu om een andere te
@@ -37,10 +47,7 @@ export class RepositoryMenu {
   protected readonly recent = computed(() => {
     const root = this.repositories.repository()?.root;
 
-    return this.repositories
-      .recent()
-      .filter((r) => r.path !== root)
-      .slice(0, MAX_RECENT);
+    return menuRecent(this.repositories.recent(), root);
   });
 
   protected async choose(): Promise<void> {

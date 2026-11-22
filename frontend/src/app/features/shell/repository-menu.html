@@ -33,10 +33,10 @@
       <div class="menu__separator" role="separator"></div>
       <div class="menu__heading" aria-hidden="true">Recent</div>
       @for (item of recent(); track item.path) {
-        <button type="button" class="menu__item" cdkMenuItem [title]="item.path" [disabled]="!item.exists" (cdkMenuItemTriggered)="openRecent(item.path)">
+        <button type="button" class="menu__item" cdkMenuItem [title]="item.path" (cdkMenuItemTriggered)="openRecent(item.path)">
           <app-icon name="repository" [size]="14" />
           <span>{{ item.name }}</span>
-          <span class="menu__hint">{{ item.exists ? item.path : 'Folder not found' }}</span>
+          <span class="menu__hint">{{ item.path }}</span>
         </button>
       }
     }
