@@ -38,7 +38,7 @@ export class DossiersPage {
   private readonly router = inject(Router);
   protected readonly stashes = inject(StashStore);
   protected readonly lookup = inject(Lookup);
-  /** De rustige lijst rechts: wat je vaak opzoekt, zonder History en Worktrees (die zijn tabs); alles staat in het menu van Look up. */
+  /** De rustige lijst rechts: wat je vaak opzoekt, zonder History, Worktrees en Changes (die zijn tabs); alles staat in het menu van Look up. */
   protected readonly lookups = LOOKUPS.filter((entry) => entry.everyday && !entry.pinned);
 
   protected readonly look = KIND_LOOK;

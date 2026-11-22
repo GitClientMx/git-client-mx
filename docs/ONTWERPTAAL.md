@@ -36,8 +36,8 @@ de vraag groot in beeld en antwoorden om te kiezen. Bij een review staat wat je 
 wat hij deed. De app voert nooit zelf iets uit wat de gebruiker niet koos; de agent ook niet zonder
 de goedkeuring in de app.
 
-**7. Opzoeken is geen taak, maar wel altijd dichtbij.** History en Worktrees staan altijd als tab
-in beeld; de rest (Changes, Branches, Search, …) staat onder *Look up* en opent als tab. Opzoeken
+**7. Opzoeken is geen taak, maar wel altijd dichtbij.** History, Worktrees en Changes staan altijd als tab
+in beeld; de rest (Branches, Search, …) staat onder *Look up* en opent als tab. Opzoeken
 onderbreekt een taak niet: Dossiers is altijd één klik terug.
 
 **8. Rustig.** Geen nieuwe kleuren per scherm, geen versiering. Kleur draagt betekenis (zie Tonen)
@@ -232,7 +232,7 @@ Bijna geen. Wat verschijnt, verschijnt; hooguit een korte overgang bij hover. Al
 
 1. Is het een taak? Dan een dossier in de vijf vlakken, met vaste stappen en een plek in de werkbak.
 2. Is het iets om op te zoeken? Dan een pagina in `LOOKUPS`; alleen als hij net zo vaak nodig is
-   als History en Worktrees, een vaste tab.
+   als History, Worktrees en Changes, een vaste tab.
 3. Alleen tokens, alleen de tonen hierboven, de tekstregels hierboven.
 4. Eerst dit document of ONTWERP-DOSSIERS.md aanpassen als het nieuwe scherm ervan afwijkt; daarna
    de code.

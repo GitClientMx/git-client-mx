@@ -88,7 +88,7 @@ export class App {
   // Vanaf het begin: de uitvoer van een nieuwe terminal komt al voor de terminal zelf.
   protected readonly terminals = inject(TerminalStore);
   protected readonly lookup = inject(Lookup);
-  /** Het menu van de tab Look up: alles behalve History en Worktrees, die altijd als tab in beeld staan. */
+  /** Het menu van de tab Look up: alles behalve History, Worktrees en Changes, die altijd als tab in beeld staan. */
   protected readonly lookups = LOOKUPS.filter((entry) => !entry.pinned);
   private readonly backend = inject(Backend);
   private readonly commands = inject(Commands);
@@ -112,19 +112,15 @@ export class App {
 
   /**
    * De tab Dossiers, met wat op de gebruiker wacht: de werkbak is het eerste scherm (docs/ONTWERP-DOSSIERS.md, fase 7).
-   * History en Worktrees staan er altijd naast.
+   * History, Worktrees en Changes staan er altijd naast.
    */
   private readonly dossiers = computed<View>(() => ({ path: '/dossiers', label: 'Dossiers', icon: 'inbox', count: this.yourTurn() }));
   /**
-   * De pagina waar je nu bent als die geen dossier is (Changes, of een weergave uit Look up), als
+   * De pagina waar je nu bent als die geen dossier of vaste tab is (Blame, of een weergave uit Look up), als
    * tweede tab; zo zie je waar je bent en is Dossiers één klik terug.
    */
   private readonly page = computed<View | null>(() => {
     const page = this.lookup.page();
-
-    if (page === 'changes') {
-      return { path: '/changes', label: 'Changes', icon: 'changes', count: this.changes.status()?.files.length ?? 0 };
-    }
 
     if (page === 'blame') {
       return { path: '/blame', label: 'Blame', icon: 'blame', count: 0 };
@@ -141,6 +137,7 @@ export class App {
       this.dossiers(),
       { path: '/history', label: 'History', icon: 'history', count: 0 },
       { path: '/worktrees', label: 'Worktrees', icon: 'worktree', count: this.worktrees.others().length },
+      { path: '/changes', label: 'Changes', icon: 'changes', count: this.changes.status()?.files.length ?? 0 },
     ];
 
     return page === null ? fixed : [...fixed, page];
