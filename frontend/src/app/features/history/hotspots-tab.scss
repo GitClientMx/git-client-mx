@@ -99,7 +99,8 @@
   }
 
   &__count {
-    color: var(--color-accent-text);
+    // --color-accent-text is de tekstkleur óp een accentachtergrond (wit): hier is de tekst zelf het accent.
+    color: var(--color-accent);
     text-decoration: underline;
     text-decoration-style: dotted;
 

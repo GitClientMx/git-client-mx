@@ -46,7 +46,9 @@ func (r *Runner) AddedLines(ctx context.Context, root string, commits []string) 
 	for start := 0; start < len(commits); start += maxNotesPerCall {
 		batch := commits[start:min(start+maxNotesPerCall, len(commits))]
 		// Per commit "\x1e<hash>\n" en dan de regels "<toegevoegd>\t<verwijderd>\t<pad>\0".
-		args := append([]string{"log", "--no-walk=unsorted", "--no-renames", "--numstat", "-z", "--format=%x1e%H", "--end-of-options"}, batch...)
+		// --ignore-missing: een note overleeft zijn commit (herschreven geschiedenis, opgeruimde branch); zonder
+		// deze vlag stopt git op de eerste hash die er niet meer is.
+		args := append([]string{"log", "--no-walk=unsorted", "--ignore-missing", "--no-renames", "--numstat", "-z", "--format=%x1e%H", "--end-of-options"}, batch...)
 		out, err := r.Read(ctx, root, args...)
 		if err != nil {
 			return nil, err
