@@ -46,4 +46,7 @@ failed command is still in there. **Copy** puts it on the clipboard. The app sen
 
 - The log lives in memory only. It holds the last 1000 commands and is gone when you close the app.
 - Passwords and tokens in URLs or headers are replaced by `<redacted>`.
+- A request to Claude or to a local model also gets a line, with the exact text that was sent (after secrets were removed; see
+  [What is sent to Claude](../what-claude-sees/)). That text is cut off in the log after 20,000 bytes, with a note of how much was left out.
+  A conversation with the assistant and the questions to the history do not write such a line.
 - Output of commands that succeeded is not kept.
