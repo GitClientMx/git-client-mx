@@ -1,3 +1,5 @@
+@use '../../../styles/file-list';
+
 :host {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
@@ -46,67 +48,36 @@
 }
 
 .scroll {
+  display: flex;
+  flex-direction: column;
   min-height: 0;
-  overflow: auto;
 }
 
-.table {
-  width: 100%;
-  border-collapse: collapse;
+// De lijst met kolommen: dezelfde opmaak als Browse files (styles/_file-list.scss).
+@include file-list.file-list(minmax(14rem, 1fr) 6.5rem 6.5rem repeat(4, 5rem) 5.5rem 7rem);
+
+// De map achter de bestandsnaam: grijs en korter, zodat de naam leest als in Verkenner.
+.entry__dir {
+  flex: 0 1 auto;
+  overflow: hidden;
+  color: var(--color-text-muted);
   font-size: var(--font-size-sm);
+  text-overflow: ellipsis;
+}
 
-  th,
-  td {
-    padding: var(--space-1) var(--space-3);
-    border-bottom: 1px solid var(--color-border);
-    text-align: left;
-    white-space: nowrap;
-  }
+// Een getal is een knop naar de commits van het bestand.
+.list__count {
+  padding: 0;
+  border: 0;
+  background: none;
+  // --color-accent-text is de tekstkleur óp een accentachtergrond (wit): hier is de tekst zelf het accent.
+  color: var(--color-accent);
+  font: inherit;
+  text-decoration: underline dotted;
+  cursor: pointer;
 
-  th {
-    position: sticky;
-    top: 0;
-    background: var(--color-bg-subtle);
-  }
-
-  tbody tr:hover {
-    background: var(--color-bg-hover);
-  }
-
-  &__number {
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-  }
-
-  &__path {
-    max-width: 420px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  &__sort,
-  &__count {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
-  }
-
-  &__sort {
-    font-weight: 600;
-  }
-
-  &__count {
-    // --color-accent-text is de tekstkleur óp een accentachtergrond (wit): hier is de tekst zelf het accent.
-    color: var(--color-accent);
-    text-decoration: underline;
-    text-decoration-style: dotted;
-
-    &:hover {
-      text-decoration-style: solid;
-    }
+  &:hover {
+    text-decoration-style: solid;
   }
 }
 

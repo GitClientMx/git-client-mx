@@ -40,47 +40,61 @@
   } @else if (files().length === 0) {
     <p class="message">No files changed in this period.</p>
   } @else {
-    <table class="table">
-      <thead>
-        <tr>
-          @for (column of columns; track column.id) {
-            <th scope="col" [attr.aria-sort]="ariaSort(column.id)" [class.table__number]="column.id !== 'path' && column.id !== 'risk'">
-              <button type="button" class="table__sort" [title]="column.title" (click)="setSort(column.id)">
-                {{ column.label }}
-                @if (ariaSort(column.id) !== 'none') {
-                  <span aria-hidden="true">{{ sort().descending ? '▼' : '▲' }}</span>
-                }
-              </button>
-            </th>
-          }
-        </tr>
-      </thead>
-      <tbody>
-        @for (file of files(); track file.path) {
-          <tr>
-            <td class="table__path mono" [title]="file.path">{{ file.path }}</td>
-            <td>
-              <span class="risk" [class.risk--high]="file.risk === risks.RiskHigh" [class.risk--medium]="file.risk === risks.RiskMedium" [title]="explanation(file)">
-                {{ label(file) }}
-              </span>
-            </td>
-            <td class="table__number">
-              <button type="button" class="table__count" [title]="countTitle(file, 'all commits')" (click)="openFile.emit(file.path)">{{ file.commits }}</button>
-            </td>
-            <td class="table__number">
-              <button type="button" class="table__count" [title]="countTitle(file, 'commits by all authors')" (click)="openFile.emit(file.path)">{{ file.authors }}</button>
-            </td>
-            <td class="table__number">
-              <button type="button" class="table__count" [title]="countTitle(file, 'all commits, to find the fixes')" (click)="openFile.emit(file.path)">{{ file.fixes }}</button>
-            </td>
-            <td class="table__number">
-              <button type="button" class="table__count" [title]="countTitle(file, 'all commits, to find the reverts')" (click)="openFile.emit(file.path)">{{ file.reverts }}</button>
-            </td>
-            <td class="table__number">{{ size(file) }}</td>
-            <td class="table__number">{{ file.lastChange | date: 'd MMM y' }}</td>
-          </tr>
+    <div class="list" tabindex="0" role="grid" aria-label="Hotspots" [attr.aria-rowcount]="files().length + 1">
+      <div class="list__row list__row--head" role="row">
+        @for (column of columns; track column.id) {
+          <span class="list__cell" [class.list__cell--end]="column.end" role="columnheader" [attr.aria-sort]="ariaSort(column.id)">
+            <button type="button" class="list__sort" [title]="column.title" (click)="setSort(column.id)">
+              {{ column.label }}
+              @if (ariaSort(column.id) !== 'none') {
+                <span aria-hidden="true">{{ sort().descending ? '▼' : '▲' }}</span>
+              }
+            </button>
+          </span>
         }
-      </tbody>
-    </table>
+      </div>
+
+      @for (file of files(); track file.path) {
+        <div
+          class="entry list__row"
+          role="row"
+          [class.entry--selected]="file.path === selected()"
+          [attr.aria-selected]="file.path === selected()"
+          tabindex="-1"
+          (click)="selected.set(file.path)"
+          (keydown.space)="selected.set(file.path); $event.preventDefault()"
+          (keydown.enter)="openFile.emit(file.path)"
+          (dblclick)="openFile.emit(file.path)"
+        >
+          <span class="list__cell" role="gridcell" [title]="file.path">
+            <app-icon name="file" [size]="14" />
+            <span class="entry__name">{{ name(file) }}</span>
+            @if (dir(file); as folder) {
+              <span class="entry__dir">{{ folder }}</span>
+            }
+          </span>
+          <span class="list__cell list__cell--type" role="gridcell">{{ type(file) }}</span>
+          <span class="list__cell" role="gridcell">
+            <span class="risk" [class.risk--high]="file.risk === risks.RiskHigh" [class.risk--medium]="file.risk === risks.RiskMedium" [title]="explanation(file)">
+              {{ label(file) }}
+            </span>
+          </span>
+          <span class="list__cell list__cell--end" role="gridcell">
+            <button type="button" class="list__count" [title]="countTitle(file, 'all commits')" (click)="openFile.emit(file.path)">{{ file.commits }}</button>
+          </span>
+          <span class="list__cell list__cell--end" role="gridcell">
+            <button type="button" class="list__count" [title]="countTitle(file, 'commits by all authors')" (click)="openFile.emit(file.path)">{{ file.authors }}</button>
+          </span>
+          <span class="list__cell list__cell--end" role="gridcell">
+            <button type="button" class="list__count" [title]="countTitle(file, 'all commits, to find the fixes')" (click)="openFile.emit(file.path)">{{ file.fixes }}</button>
+          </span>
+          <span class="list__cell list__cell--end" role="gridcell">
+            <button type="button" class="list__count" [title]="countTitle(file, 'all commits, to find the reverts')" (click)="openFile.emit(file.path)">{{ file.reverts }}</button>
+          </span>
+          <span class="list__cell list__cell--size" role="gridcell">{{ size(file) }}</span>
+          <span class="list__cell list__cell--size" role="gridcell">{{ file.lastChange | date: 'd MMM y' }}</span>
+        </div>
+      }
+    </div>
   }
 </div>

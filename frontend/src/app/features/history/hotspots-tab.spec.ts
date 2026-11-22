@@ -23,6 +23,13 @@ describe('sortHotspots', () => {
     expect(files.map((file) => file.path)).toEqual(['b.go', 'a.go', 'c.go']);
   });
 
+  it('sorteert op soort bestand, A eerst, en breekt gelijke soorten op commits', () => {
+    const mixed = [hotspot({ path: 'x/b.md', commits: 1 }), hotspot({ path: 'x/a.go', commits: 2 }), hotspot({ path: 'c.go', commits: 7 })];
+
+    expect(sortHotspots(mixed, { column: 'type', descending: false }).map((file) => file.path)).toEqual(['c.go', 'x/a.go', 'x/b.md']);
+    expect(toggleSort({ column: 'commits', descending: true }, 'type')).toEqual({ column: 'type', descending: false });
+  });
+
   it('keert dezelfde kolom om en begint een andere aflopend, het pad oplopend', () => {
     expect(toggleSort({ column: 'commits', descending: true }, 'commits')).toEqual({ column: 'commits', descending: false });
     expect(toggleSort({ column: 'commits', descending: false }, 'authors')).toEqual({ column: 'authors', descending: true });
@@ -127,12 +134,12 @@ describe('HotspotsTab', () => {
 
   it('toont per bestand de tellingen en een risk hint met uitleg, het hoogste risico eerst', async () => {
     const root = await render();
-    const rows = Array.from(root.querySelectorAll('tbody tr'));
+    const rows = Array.from(root.querySelectorAll('.entry'));
 
-    expect(rows.map((row) => row.querySelector('td')?.textContent?.trim())).toEqual(['src/engine.go', 'src/router.go', 'README.md']);
+    expect(rows.map((row) => row.querySelector('[role="gridcell"]')?.getAttribute('title'))).toEqual(['src/engine.go', 'src/router.go', 'README.md']);
     expect(rows[0].textContent).toContain('High');
     expect(rows[0].querySelector('.risk')?.getAttribute('title')).toContain('changed in 30 commits');
-    expect(rows[0].querySelectorAll('.table__count')[0].textContent?.trim()).toBe('30');
+    expect(rows[0].querySelectorAll('.list__count')[0].textContent?.trim()).toBe('30');
     expect(root.textContent).toContain('42 commits in the last 12 months');
     expect(root.textContent).not.toMatch(/chance|probability/i);
   });
@@ -145,11 +152,47 @@ describe('HotspotsTab', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    Array.from(root.querySelectorAll<HTMLButtonElement>('th button')).find((button) => button.textContent?.includes('File'))?.click();
+    Array.from(root.querySelectorAll<HTMLButtonElement>('.list__row--head button')).find((button) => button.textContent?.includes('Name'))?.click();
     fixture.detectChanges();
 
-    expect(root.querySelector('tbody tr td')?.textContent?.trim()).toBe('README.md');
-    expect(root.querySelector('th[aria-sort="ascending"]')?.textContent).toContain('File');
+    expect(root.querySelector('.entry [role="gridcell"]')?.getAttribute('title')).toBe('README.md');
+    expect(root.querySelector('[role="columnheader"][aria-sort="ascending"]')?.textContent).toContain('Name');
+  });
+
+  it('toont de naam met de map erachter en het soort bestand, zoals Browse files', async () => {
+    const root = await render();
+    const first = root.querySelector('.entry') as HTMLElement;
+
+    expect(first.querySelector('.entry__name')?.textContent?.trim()).toBe('engine.go');
+    expect(first.querySelector('.entry__dir')?.textContent?.trim()).toBe('src');
+    expect(first.querySelector('.list__cell--type')?.textContent?.trim()).toBe('GO file');
+
+    const last = root.querySelectorAll('.entry')[2];
+
+    expect(last.querySelector('.entry__dir')).toBeNull();
+    expect(last.querySelector('.list__cell--type')?.textContent?.trim()).toBe('MD file');
+  });
+
+  it('kiest een rij met een klik en opent de commits met een dubbelklik', async () => {
+    const fixture = TestBed.createComponent(HotspotsTab);
+    const opened: string[] = [];
+
+    fixture.componentInstance.openFile.subscribe((path) => opened.push(path));
+    await vi.waitFor(() => expect(TestBed.inject(HotspotStore).report()).not.toBeNull());
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const rows = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.entry'));
+
+    rows[1].click();
+    fixture.detectChanges();
+
+    expect(rows.map((row) => row.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false']);
+    expect(opened).toEqual([]);
+
+    rows[1].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+
+    expect(opened).toEqual(['src/router.go']);
   });
 
   it('opent de commits van het bestand bij een klik op een getal', async () => {
@@ -161,7 +204,7 @@ describe('HotspotsTab', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('tbody tr .table__count')?.click();
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.entry .list__count')?.click();
 
     expect(opened).toEqual(['src/engine.go']);
   });
@@ -194,7 +237,7 @@ describe('HotspotsTab', () => {
 
     expect(root.querySelector<HTMLElement>('.commits')?.hidden).toBe(true);
 
-    root.querySelector<HTMLButtonElement>('app-hotspots .table__count')?.click();
+    root.querySelector<HTMLButtonElement>('app-hotspots .list__count')?.click();
     fixture.detectChanges();
 
     expect(navigate).toHaveBeenCalledWith('/history');

@@ -18,13 +18,18 @@ export function entryType(item: TreeItem): string {
       return 'Submodule';
     case 'symlink':
       return 'Symbolic link';
-    default: {
-      const dot = item.name.lastIndexOf('.');
-
-      // Een bestand zonder extensie is "File"; ".gitignore" heeft er een, zoals in Verkenner.
-      return dot < 0 || dot === item.name.length - 1 ? 'File' : `${item.name.slice(dot + 1).toUpperCase()} file`;
-    }
+    default:
+      return fileType(item.name);
   }
+}
+
+/** Het soort van een bestand op zijn naam: "Go file", of "File" zonder extensie. */
+export function fileType(name: string): string {
+
+  const dot = name.lastIndexOf('.');
+
+  // Een bestand zonder extensie is "File"; ".gitignore" heeft er een, zoals in Verkenner.
+  return dot < 0 || dot === name.length - 1 ? 'File' : `${name.slice(dot + 1).toUpperCase()} file`;
 }
 
 function isFolder(item: TreeItem): boolean {

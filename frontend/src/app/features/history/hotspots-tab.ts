@@ -6,30 +6,34 @@ import { Hotspot, RiskLevel } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { formatSize, inputValue, plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
-import { DEFAULT_HOTSPOT_SORT, HotspotColumn, HotspotSort, riskExplanation, riskLabel, sortHotspots, toggleSort } from './hotspot-sort';
+import { fileType } from '../browse/entry-list';
+import { DEFAULT_HOTSPOT_SORT, fileDir, fileName, HotspotColumn, HotspotSort, riskExplanation, riskLabel, sortHotspots, toggleSort } from './hotspot-sort';
 
-/** Een kolom met getallen, voor de koppen en de cellen. */
+/** Een kolom van de lijst, voor de koppen. `end`: rechts uitgelijnd, zoals getallen. */
 interface Column {
   id: HotspotColumn;
   label: string;
   title: string;
+  end?: boolean;
 }
 
 const COLUMNS: readonly Column[] = [
-  { id: 'path', label: 'File', title: 'Sort by path' },
+  { id: 'path', label: 'Name', title: 'Sort by path' },
+  { id: 'type', label: 'Type', title: 'Sort by the kind of file' },
   { id: 'risk', label: 'Risk hint', title: 'Sort by risk hint: a score from fixed rules, not a prediction' },
-  { id: 'commits', label: 'Commits', title: 'Sort by the number of commits that changed the file' },
-  { id: 'authors', label: 'Authors', title: 'Sort by the number of different authors' },
-  { id: 'fixes', label: 'Fixes', title: 'Sort by the number of commits with "fix" in the title' },
-  { id: 'reverts', label: 'Reverts', title: 'Sort by the number of commits with "revert" in the title' },
-  { id: 'size', label: 'Size', title: 'Sort by the size of the file now' },
-  { id: 'lastChange', label: 'Last change', title: 'Sort by the date of the latest commit that changed the file' },
+  { id: 'commits', label: 'Commits', title: 'Sort by the number of commits that changed the file', end: true },
+  { id: 'authors', label: 'Authors', title: 'Sort by the number of different authors', end: true },
+  { id: 'fixes', label: 'Fixes', title: 'Sort by the number of commits with "fix" in the title', end: true },
+  { id: 'reverts', label: 'Reverts', title: 'Sort by the number of commits with "revert" in the title', end: true },
+  { id: 'size', label: 'Size', title: 'Sort by the size of the file now', end: true },
+  { id: 'lastChange', label: 'Last change', title: 'Sort by the date of the latest commit that changed the file', end: true },
 ];
 
 /**
  * Het tabblad Hotspots van Historie: per bestand hoe vaak het veranderde, door hoeveel mensen en hoe vaak
  * in een fix of revert, met een risico-aanwijzing uit vaste regels. Elk getal is een knop naar de commits
- * van dat bestand (History). Sorteerbaar, met een instelbaar tijdvenster.
+ * van dat bestand (History). Sorteerbaar, met een instelbaar tijdvenster, en in de opmaak van Browse files: een klik kiest een
+ * rij, een dubbelklik opent de commits van het bestand.
  */
 @Component({
   selector: 'app-hotspots',
@@ -49,6 +53,9 @@ export class HotspotsTab {
   protected readonly monthChoices = HOTSPOT_MONTHS;
   protected readonly risks = RiskLevel;
   protected readonly sort = signal<HotspotSort>(DEFAULT_HOTSPOT_SORT);
+
+  /** Het gekozen bestand, voor de markering van de rij. */
+  protected readonly selected = signal<string | null>(null);
   protected readonly errorMessage = errorText(this.store.error);
   protected readonly files = computed(() => sortHotspots(this.store.report()?.files ?? [], this.sort()));
 
@@ -113,6 +120,21 @@ export class HotspotsTab {
   protected explanation(file: Hotspot): string {
 
     return riskExplanation(file);
+  }
+
+  protected name(file: Hotspot): string {
+
+    return fileName(file.path);
+  }
+
+  protected dir(file: Hotspot): string {
+
+    return fileDir(file.path);
+  }
+
+  protected type(file: Hotspot): string {
+
+    return fileType(fileName(file.path));
   }
 
   protected size(file: Hotspot): string {

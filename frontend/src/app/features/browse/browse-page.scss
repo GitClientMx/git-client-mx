@@ -1,5 +1,6 @@
 // Zoals Verkenner: bovenaan Terug, Vooruit, Omhoog en het pad, links de boom met mappen, rechts de lijst of een bestand,
 // onderaan een statusbalk.
+@use '../../../styles/file-list';
 :host {
   display: flex;
   flex-direction: column;
@@ -129,89 +130,8 @@
   }
 }
 
-// De lijst met kolommen: de kop blijft staan terwijl de regels scrollen.
-.list {
-  flex: 1;
-  overflow: auto;
-  outline: none;
-
-  &:focus-visible {
-    box-shadow: inset 0 0 0 2px var(--color-focus);
-  }
-
-  &__row {
-    display: grid;
-    grid-template-columns: minmax(12rem, 1fr) 9rem 7rem;
-    align-items: center;
-
-    &--head {
-      position: sticky;
-      top: 0;
-      z-index: 1;
-      border-bottom: 1px solid var(--color-border);
-      background: var(--color-bg);
-    }
-  }
-
-  &__cell {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-width: 0;
-    padding: 3px var(--space-3);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-
-    &--size {
-      justify-content: flex-end;
-      color: var(--color-text-muted);
-      font-size: var(--font-size-sm);
-    }
-
-    &--type {
-      color: var(--color-text-muted);
-    }
-  }
-
-  &__sort {
-    width: 100%;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--color-text-muted);
-    font: inherit;
-    text-align: inherit;
-    cursor: pointer;
-
-    &:hover {
-      color: var(--color-text);
-    }
-  }
-}
-
-.list__cell--size .list__sort {
-  text-align: right;
-}
-
-.entry {
-  cursor: default;
-  user-select: none;
-
-  &:hover {
-    background: var(--color-bg-hover);
-  }
-
-  &--selected,
-  &--selected:hover {
-    background: var(--color-bg-selected);
-  }
-
-  &__name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-}
+// De lijst met kolommen: dezelfde opmaak als Hotspots (styles/_file-list.scss).
+@include file-list.file-list(minmax(12rem, 1fr) 9rem 7rem);
 
 .status {
   padding: 2px var(--space-3);
