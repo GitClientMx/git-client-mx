@@ -842,6 +842,33 @@ export class BackportCommit {
 }
 
 /**
+ * BackportPendingState is hoe ver een achtergebleven backport is.
+ */
+export enum BackportPendingState {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De standen van een achtergebleven backport.
+     *
+     * BackportPendingConflict: de cherry-pick staat halverwege, er is een conflict op te lossen.
+     */
+    BackportPendingConflict = "conflict",
+
+    /**
+     * BackportPendingReady: er loopt niets meer; de commits staan op de branch. Afronden kan.
+     */
+    BackportPendingReady = "ready",
+
+    /**
+     * BackportPendingMissing: de map van de worktree is weg; alleen opruimen kan nog.
+     */
+    BackportPendingMissing = "missing",
+};
+
+/**
  * BackportRequest is wat de gebruiker kiest.
  */
 export class BackportRequest {
@@ -896,7 +923,7 @@ export class BackportResult {
     "target": string;
 
     /**
-     * Branch is de nieuwe branch, alleen bij clean.
+     * Branch is de nieuwe branch, bij clean en bij conflict.
      */
     "branch": string;
 
@@ -911,10 +938,12 @@ export class BackportResult {
     "skipped": string[];
 
     /**
-     * FailedCommit en Files horen bij conflict: de commit waarbij git stopte en de bestanden in conflict.
+     * FailedCommit, Files en Worktree horen bij conflict: de commit waarbij git stopte, de bestanden in
+     * conflict en de wegwerp-worktree waar de cherry-pick halverwege staat.
      */
     "failedCommit": string;
     "files": string[];
+    "worktree": string;
 
     /** Creates a new BackportResult instance. */
     constructor($$source: Partial<BackportResult> = {}) {
@@ -938,6 +967,9 @@ export class BackportResult {
         }
         if (!("files" in $$source)) {
             this["files"] = [];
+        }
+        if (!("worktree" in $$source)) {
+            this["worktree"] = "";
         }
 
         Object.assign(this, $$source);
@@ -7376,6 +7408,61 @@ export class PatchSource {
     static createFrom($$source: any = {}): PatchSource {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new PatchSource($$parsedSource as Partial<PatchSource>);
+    }
+}
+
+/**
+ * PendingBackport is een backport waarvan de worktree nog bestaat.
+ */
+export class PendingBackport {
+    /**
+     * Worktree is het pad van de wegwerp-worktree; dat is wat de app als tab opent.
+     */
+    "worktree": string;
+
+    /**
+     * Branch is de backport-branch, Target de doeltak waar hij op begon (uit de naam van de branch).
+     */
+    "branch": string;
+    "target": string;
+    "state": BackportPendingState;
+
+    /**
+     * Files zijn de bestanden in conflict, bij de stand conflict.
+     */
+    "files": string[];
+
+    /** Creates a new PendingBackport instance. */
+    constructor($$source: Partial<PendingBackport> = {}) {
+        if (!("worktree" in $$source)) {
+            this["worktree"] = "";
+        }
+        if (!("branch" in $$source)) {
+            this["branch"] = "";
+        }
+        if (!("target" in $$source)) {
+            this["target"] = "";
+        }
+        if (!("state" in $$source)) {
+            this["state"] = BackportPendingState.$zero;
+        }
+        if (!("files" in $$source)) {
+            this["files"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PendingBackport instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PendingBackport {
+        const $$createField4_0 = $$createType6;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("files" in $$parsedSource) {
+            $$parsedSource["files"] = $$createField4_0($$parsedSource["files"]);
+        }
+        return new PendingBackport($$parsedSource as Partial<PendingBackport>);
     }
 }
 

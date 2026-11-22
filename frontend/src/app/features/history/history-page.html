@@ -214,10 +214,15 @@
         <span>Cherry-pick onto {{ branchLabel() }}</span>
         <span class="menu__hint">Add these changes as a new commit</span>
       </button>
-      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy() || isMerge(c)" (cdkMenuItemTriggered)="backport(c)">
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy() || (backportSelection() === null ? isMerge(c) : backportSelection()!.commits.length === 0)" (cdkMenuItemTriggered)="backport(c)">
         <app-icon name="cherry-pick" [size]="14" />
-        <span>Backport to…</span>
-        <span class="menu__hint">Copy this change to a release branch, on a new branch</span>
+        @if (backportSelection(); as range) {
+          <span>Backport {{ range.commits.length }} commits to…</span>
+          <span class="menu__hint">The commits between the two selected, oldest first; merges are left out</span>
+        } @else {
+          <span>Backport to…</span>
+          <span class="menu__hint">Copy this change to a release branch, on a new branch. Ctrl+click a second commit for a range</span>
+        }
       </button>
       <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy() || isMerge(c)" (cdkMenuItemTriggered)="revert(c)">
         <app-icon name="undo" [size]="14" />

@@ -36,7 +36,7 @@ import { HotspotsTab } from './hotspots-tab';
 import { confirmMergeDossier } from '../worktrees/merge-dossier-dialog';
 import { AgentLaneStore } from './agent-lane-store';
 import { AgentLaneToggles } from './agent-lane-toggles';
-import { askBackport } from './backport-dialog';
+import { askBackport, backportRange } from './backport-dialog';
 import { showRepoTour } from './repo-tour-dialog';
 import { askCreateTag } from './create-tag-dialog';
 import { askReset } from './reset-dialog';
@@ -203,6 +203,12 @@ export class HistoryPage {
     const second = this.second();
 
     return selected === null || second === null || selected === second ? null : olderFirst(this.store.entries().map((e) => e.hash), selected, second);
+  });
+  /** Met twee gekozen commits: alle commits ertussen voor een backport (de oudste eerst, zonder merges); anders `null`. */
+  protected readonly backportSelection = computed(() => {
+    const pair = this.comparePair();
+
+    return pair === null ? null : backportRange(this.store.entries(), pair.a, pair.b);
   });
   protected readonly head = computed(() => this.changes.status()?.head ?? null);
   /** De branch die een actie verandert: de huidige, of HEAD als die los staat. */
@@ -420,7 +426,7 @@ export class HistoryPage {
 
   protected async backport(commit: MenuCommit): Promise<void> {
 
-    await askBackport(this.dialog, { commits: [{ hash: commit.hash, subject: commit.subject }] });
+    await askBackport(this.dialog, this.backportSelection() ?? { commits: [{ hash: commit.hash, subject: commit.subject }] });
   }
 
   protected async revert(commit: MenuCommit): Promise<void> {
