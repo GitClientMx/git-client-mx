@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { toAppError } from '../../core/wails/app-error';
-import { Backend, LocalThread } from '../../core/wails/backend';
+import { Backend, LocalThread, LocalThreadStatus } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
 import { MAX_SEND } from '../requests/request-comments';
@@ -21,6 +21,59 @@ export function localPlace(thread: LocalThread): string {
   return `${thread.path}, line ${thread.line}${side}`;
 }
 
+/** Welke gesprekken de lijst toont. */
+export type ThreadFilter = 'all' | 'open' | 'addressed';
+
+/** De filters, met hun opschrift. */
+export const THREAD_FILTERS: readonly { readonly id: ThreadFilter; readonly label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'open', label: 'Open' },
+  { id: 'addressed', label: 'Addressed' },
+];
+
+/**
+ * De geldende stand van een gesprek. Ontbreekt de stand (hij kon niet gelezen worden), dan is hij `unknown`: een stand
+ * verzinnen we niet.
+ */
+export function threadState(status: LocalThreadStatus | undefined): string {
+
+  return status?.state ?? 'unknown';
+}
+
+/** Of een gesprek bij het filter hoort. Een gesprek waarvan de stand onbekend is, hoort bij Open: het vraagt aandacht. */
+export function matchesFilter(status: LocalThreadStatus | undefined, filter: ThreadFilter): boolean {
+
+  const state = threadState(status);
+
+  switch (filter) {
+    case 'open':
+      return state !== 'addressed';
+    case 'addressed':
+      return state === 'addressed';
+    default:
+      return true;
+  }
+}
+
+/** De stand in woorden voor onder het gesprek: `addressed in 1a2b3c4 Fix it`, `unknown: the file is binary`. */
+export function describeStatus(status: LocalThreadStatus | undefined): string {
+
+  if (status === undefined) {
+    return 'unknown: the state could not be read';
+  }
+
+  const by = status.manual ? ' (set by you)' : '';
+
+  switch (status.state) {
+    case 'addressed':
+      return (status.commit === '' ? 'addressed' : `addressed in ${status.commit.slice(0, 7)} ${status.subject}`.trimEnd()) + by;
+    case 'open':
+      return 'still open' + by;
+    default:
+      return `unknown: ${status.reason}` + by;
+  }
+}
+
 /** Of een gesprek ooit naar de agent ging: Go geeft de nultijd (jaar 1) als dat niet zo is. */
 export function wasSent(thread: LocalThread): boolean {
 
@@ -29,8 +82,10 @@ export function wasSent(thread: LocalThread): boolean {
 
 /**
  * De gesprekken die de gebruiker zelf bij een agent-branch schreef (nice 65): commentaar bij regels in de diff van Compare,
- * lokaal bewaard bij de branch. Gekozen gesprekken gaan als één opdracht naar de agent (Send to agent), in zijn terminal als
- * hij in de app draait, anders naar het klembord. De tekst van de gebruiker staat als gewone tekst, nooit als HTML.
+ * lokaal bewaard bij de branch. Elk gesprek heeft een stand (open, addressed of unknown), uit de commits van de branch na het
+ * gesprek, met de hand te wijzigen. Gekozen gesprekken gaan als één opdracht naar de agent (Send to agent), in zijn terminal
+ * als hij in de app draait, anders naar het klembord; vooraf zijn alleen de open gesprekken gekozen. De tekst van de
+ * gebruiker staat als gewone tekst, nooit als HTML.
  */
 @Component({
   selector: 'app-local-review',
@@ -43,8 +98,24 @@ export function wasSent(thread: LocalThread): boolean {
           No comments yet. In Compare, select lines of this branch's diff, open the context menu and choose Comment on this line.
         </p>
       } @else {
+        <div class="local__filter" role="group" aria-label="Show comments">
+          @for (option of filters; track option.id) {
+            <button
+              type="button"
+              class="button button--small"
+              [class.button--primary]="filter() === option.id"
+              [attr.aria-pressed]="filter() === option.id"
+              (click)="filter.set(option.id)"
+            >
+              {{ option.label }}
+            </button>
+          }
+        </div>
+        @if (visible().length === 0) {
+          <p class="local__line">No {{ filter() }} comments.</p>
+        }
         <ul class="local__list">
-          @for (thread of threads(); track thread.id) {
+          @for (thread of visible(); track thread.id) {
             <li class="local__thread">
               <div class="local__place">
                 <input
@@ -54,8 +125,14 @@ export function wasSent(thread: LocalThread): boolean {
                   (change)="toggle(thread.id)"
                 />
                 <code>{{ place(thread) }}</code>
+                <span class="local__badge">{{ state(thread) }}</span>
                 @if (sent(thread)) {
                   <span class="local__badge">sent</span>
+                }
+                @if (state(thread) === 'addressed') {
+                  <button type="button" class="button button--small" title="Mark this comment as not dealt with" (click)="mark(thread.id, 'open')">Reopen</button>
+                } @else {
+                  <button type="button" class="button button--small" title="Mark this comment as dealt with" (click)="mark(thread.id, 'addressed')">Mark addressed</button>
                 }
                 <button type="button" class="button button--small local__delete" title="Delete this comment" (click)="remove(thread.id)">Delete</button>
               </div>
@@ -63,6 +140,7 @@ export function wasSent(thread: LocalThread): boolean {
                 <pre class="local__code selectable">{{ thread.code }}</pre>
               }
               <p class="local__body selectable">{{ thread.body }}</p>
+              <p class="local__status">{{ describe(thread) }}</p>
             </li>
           }
         </ul>
@@ -100,6 +178,11 @@ export function wasSent(thread: LocalThread): boolean {
       &--error {
         color: var(--color-danger);
       }
+    }
+
+    .local__filter {
+      display: flex;
+      gap: var(--space-1);
     }
 
     .local__list {
@@ -153,6 +236,13 @@ export function wasSent(thread: LocalThread): boolean {
       overflow-wrap: anywhere;
     }
 
+    .local__status {
+      margin: var(--space-1) 0 0;
+      font-size: var(--font-size-sm);
+      color: var(--color-text-muted);
+      overflow-wrap: anywhere;
+    }
+
     .local__bar {
       display: flex;
       flex-wrap: wrap;
@@ -179,16 +269,21 @@ export class LocalReview {
   readonly path = input.required<string>();
 
   protected readonly threads = signal<LocalThread[]>([]);
+  protected readonly statuses = signal<ReadonlyMap<string, LocalThreadStatus>>(new Map());
+  protected readonly filter = signal<ThreadFilter>('all');
   protected readonly error = signal<string | null>(null);
   protected readonly sending = signal(false);
   protected readonly notice = signal('');
   protected readonly selected = signal<ReadonlySet<string>>(new Set());
   protected readonly maxSend = MAX_SEND;
+  protected readonly filters = THREAD_FILTERS;
   protected readonly place = localPlace;
   protected readonly sent = wasSent;
 
-  /** De gekozen gesprekken die er nog zijn. */
-  protected readonly chosen = computed(() => this.threads().filter((thread) => this.selected().has(thread.id)).map((thread) => thread.id));
+  /** De gesprekken die het filter toont. */
+  protected readonly visible = computed(() => this.threads().filter((thread) => matchesFilter(this.statuses().get(thread.id), this.filter())));
+  /** De gekozen gesprekken die er nog zijn en getoond worden: wat verborgen is gaat nooit ongezien mee. */
+  protected readonly chosen = computed(() => this.visible().filter((thread) => this.selected().has(thread.id)).map((thread) => thread.id));
 
   constructor() {
 
@@ -196,8 +291,18 @@ export class LocalReview {
       const root = this.repositories.repository()?.root;
       const branch = this.branch();
 
-      untracked(() => void this.read(root, branch));
+      untracked(() => void this.read(root, branch, true));
     });
+  }
+
+  protected state(thread: LocalThread): string {
+
+    return threadState(this.statuses().get(thread.id));
+  }
+
+  protected describe(thread: LocalThread): string {
+
+    return describeStatus(this.statuses().get(thread.id));
   }
 
   protected toggle(id: string): void {
@@ -213,6 +318,34 @@ export class LocalReview {
     });
   }
 
+  /** Zet de stand van een gesprek met de hand. Wat afgehandeld is valt uit de keuze; wat heropend wordt komt erin. */
+  protected async mark(id: string, state: 'open' | 'addressed'): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined) {
+      return;
+    }
+
+    try {
+      await this.backend.markLocalReview(root, this.branch(), id, state);
+      this.selected.update((current) => {
+        const next = new Set(current);
+
+        if (state === 'open') {
+          next.add(id);
+        } else {
+          next.delete(id);
+        }
+
+        return next;
+      });
+      await this.read(root, this.branch(), false);
+    } catch (error) {
+      this.notice.set(describeError(toAppError(error)));
+    }
+  }
+
   protected async remove(id: string): Promise<void> {
 
     const root = this.repositories.repository()?.root;
@@ -223,7 +356,7 @@ export class LocalReview {
 
     try {
       await this.backend.deleteLocalReviewComment(root, this.branch(), id);
-      await this.read(root, this.branch());
+      await this.read(root, this.branch(), false);
     } catch (error) {
       this.notice.set(describeError(toAppError(error)));
     }
@@ -262,7 +395,7 @@ export class LocalReview {
         );
       }
 
-      await this.read(root, this.branch());
+      await this.read(root, this.branch(), false);
     } catch (error) {
       this.notice.set(describeError(toAppError(error)));
     } finally {
@@ -270,29 +403,50 @@ export class LocalReview {
     }
   }
 
-  private async read(root: string | undefined, branch: string): Promise<void> {
+  /** Leest de gesprekken en hun stand. `initial` kiest vooraf de open gesprekken; anders blijft de keuze van de gebruiker staan. */
+  private async read(root: string | undefined, branch: string, initial: boolean): Promise<void> {
 
     this.error.set(null);
 
     if (root === undefined || branch === '') {
       this.threads.set([]);
+      this.statuses.set(new Map());
 
       return;
     }
 
     try {
       const found = await this.backend.localReviewThreads(root, branch);
+      const states = await this.readStatuses(root, branch);
 
       if (branch === this.branch()) {
         this.threads.set(found);
-        // Wat nog niet naar de agent ging is vooraf gekozen.
-        this.selected.set(new Set(found.filter((thread) => !wasSent(thread)).map((thread) => thread.id)));
+        this.statuses.set(states);
+
+        if (initial) {
+          // Vooraf gekozen: alleen wat nog open is; de gebruiker kan het wijzigen.
+          this.selected.set(new Set(found.filter((thread) => threadState(states.get(thread.id)) === 'open').map((thread) => thread.id)));
+        }
       }
     } catch (error) {
       if (branch === this.branch()) {
         this.threads.set([]);
         this.error.set(describeError(toAppError(error)));
       }
+    }
+  }
+
+  /** De standen per gesprek; lukt het volgen niet, dan blijven ze weg en meldt de lijst `unknown`. */
+  private async readStatuses(root: string, branch: string): Promise<ReadonlyMap<string, LocalThreadStatus>> {
+
+    try {
+      const found = await this.backend.localReviewStatuses(root, branch);
+
+      return new Map(found.map((status) => [status.id, status]));
+    } catch (error) {
+      this.notice.set(describeError(toAppError(error)));
+
+      return new Map();
     }
   }
 }

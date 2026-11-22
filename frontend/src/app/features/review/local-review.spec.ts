@@ -2,8 +2,8 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { RepositoryStore } from '../../core/state/repository-store';
-import { createFakeBackend, FakeBackend, localThread, noRound, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
-import { LocalReview, localPlace } from './local-review';
+import { createFakeBackend, FakeBackend, localStatus, localThread, noRound, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { LocalReview, describeStatus, localPlace, matchesFilter } from './local-review';
 import { RoundDiff, roundLines, roundSummary } from './round-diff';
 
 @Component({ selector: 'app-host', imports: [LocalReview, RoundDiff], template: '<app-local-review branch="agent/one" path="/work/one" /><app-round-diff path="/work/one" />' })
@@ -19,6 +19,10 @@ describe('LocalReview', () => {
     backend.localReviewThreads.mockResolvedValue([
       localThread(),
       localThread({ id: 't2', path: 'b.go', line: 3, endLine: 5, side: 'old', body: '<b>Drop</b> this', sent: SENT }),
+    ]);
+    backend.localReviewStatuses.mockResolvedValue([
+      localStatus(),
+      localStatus({ id: 't2', state: 'addressed', auto: 'addressed', commit: 'abcdef1234567', subject: 'Handle the error' }),
     ]);
     TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
     await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
@@ -47,7 +51,7 @@ describe('LocalReview', () => {
     expect(localPlace(localThread({ line: 3, endLine: 5, side: 'old' }))).toBe('internal/a.go, lines 3 to 5 (old version)');
   });
 
-  it('kiest wat nog niet verstuurd is vooraf, en toont tekst als tekst', async () => {
+  it('kiest vooraf alleen de open gesprekken, en toont tekst als tekst', async () => {
     const root = await render();
 
     expect(backend.localReviewThreads).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one');
@@ -55,6 +59,55 @@ describe('LocalReview', () => {
     expect(root.querySelector('b')).toBeNull();
     expect(root.textContent).toContain('<b>Drop</b> this');
     expect(root.textContent).toContain('sent');
+  });
+
+  it('toont de stand per gesprek en filtert op Open en Addressed', async () => {
+    const root = await render();
+
+    expect(root.textContent).toContain('addressed in abcdef1 Handle the error');
+    expect(root.textContent).toContain('still open');
+    expect(root.querySelectorAll('.local__thread')).toHaveLength(2);
+
+    button(root, 'Addressed').click();
+    await vi.waitFor(() => expect(root.querySelectorAll('.local__thread')).toHaveLength(1));
+    expect(root.textContent).toContain('<b>Drop</b> this');
+
+    button(root, 'Open').click();
+    await vi.waitFor(() => expect(root.textContent).not.toContain('<b>Drop</b> this'));
+    expect(root.querySelectorAll('.local__thread')).toHaveLength(1);
+  });
+
+  it('houdt een gesprek zonder te volgen regel zichtbaar met de reden, onder Open', async () => {
+    backend.localReviewStatuses.mockResolvedValue([localStatus({ state: 'unknown', auto: 'unknown', reason: 'the file is binary' })]);
+    const root = await render();
+
+    button(root, 'Open').click();
+
+    await vi.waitFor(() => expect(root.textContent).toContain('unknown: the file is binary'));
+    expect(root.textContent).toContain('return nil');
+    // Wat onbekend is, wordt niet vooraf gekozen.
+    expect(button(root, 'Send').textContent).toContain('Send 0 to agent');
+  });
+
+  it('laat een gesprek met de hand heropenen of afhandelen', async () => {
+    const root = await render();
+
+    button(root, 'Reopen').click();
+
+    await vi.waitFor(() => expect(backend.markLocalReview).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', 't2', 'open'));
+    await vi.waitFor(() => expect(button(root, 'Send').textContent).toContain('Send 2 to agent'));
+
+    button(root, 'Mark addressed').click();
+
+    await vi.waitFor(() => expect(backend.markLocalReview).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', 't1', 'addressed'));
+  });
+
+  it('beschrijft en filtert standen, en verzint er geen als ze ontbreken', () => {
+    expect(describeStatus(undefined)).toBe('unknown: the state could not be read');
+    expect(describeStatus(localStatus({ state: 'addressed', commit: '1234567890', subject: 'Fix', manual: true }))).toBe('addressed in 1234567 Fix (set by you)');
+    expect(matchesFilter(undefined, 'open')).toBe(true);
+    expect(matchesFilter(undefined, 'addressed')).toBe(false);
+    expect(matchesFilter(localStatus({ state: 'addressed' }), 'open')).toBe(false);
   });
 
   it('stuurt de gekozen gesprekken naar de agent', async () => {

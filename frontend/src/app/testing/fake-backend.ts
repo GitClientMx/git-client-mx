@@ -40,6 +40,7 @@ import {
   LoginProblem,
   Logins,
   LocalThread,
+  LocalThreadStatus,
   Handover,
   AgentNote,
   MergeDossier,
@@ -170,8 +171,15 @@ export function localThread(overrides: Partial<LocalThread> = {}): LocalThread {
     body: 'Why not return the error?',
     created: new Date('2026-11-21T09:00:00Z'),
     sent: new Date(0),
+    manual: '',
     ...overrides,
   };
+}
+
+/** De stand van een lokaal gesprek (nice 65): standaard open. */
+export function localStatus(overrides: Partial<LocalThreadStatus> = {}): LocalThreadStatus {
+
+  return { id: 't1', state: 'open', auto: 'open', manual: false, commit: '', subject: '', reason: '', ...overrides };
 }
 
 /** De vergelijking met de vorige ronde als er geen vorige ronde is (nice 66). */
@@ -1159,6 +1167,8 @@ export function createFakeBackend(): FakeBackend {
     addLocalReviewComment: vi.fn<Backend['addLocalReviewComment']>().mockResolvedValue(localThread()),
     deleteLocalReviewComment: vi.fn<Backend['deleteLocalReviewComment']>().mockResolvedValue(undefined),
     sendLocalReview: vi.fn<Backend['sendLocalReview']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
+    localReviewStatuses: vi.fn<Backend['localReviewStatuses']>().mockResolvedValue([]),
+    markLocalReview: vi.fn<Backend['markLocalReview']>().mockResolvedValue(undefined),
     roundDiff: vi.fn<Backend['roundDiff']>().mockResolvedValue(noRound()),
     readOrderOfRange: vi.fn<Backend['readOrderOfRange']>().mockResolvedValue({ entries: [], unread: 0 }),
     readOrderOfTree: vi.fn<Backend['readOrderOfTree']>().mockResolvedValue({ entries: [], unread: 0 }),

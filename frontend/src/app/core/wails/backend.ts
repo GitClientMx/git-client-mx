@@ -217,6 +217,7 @@ import {
   RequestInfo,
   ReviewThreads,
   LocalThread,
+  LocalThreadStatus,
   AgentNote,
   ReadOrder,
   RoundDiffResult,
@@ -432,6 +433,7 @@ export type {
   ReviewThread,
   ReviewThreads,
   LocalThread,
+  LocalThreadStatus,
   AgentNote,
   ReadEntry,
   ReadOrder,
@@ -2064,6 +2066,18 @@ export class Backend {
   sendLocalReview(root: string, path: string, ids: string[]): Promise<FeedbackDelivery> {
 
     return call(() => LocalReviewService.Send(root, path, ids));
+  }
+
+  /** De stand (open, addressed, unknown) van de lokale gesprekken bij een branch, in de volgorde van `localReviewThreads`. */
+  localReviewStatuses(root: string, branch: string): Promise<LocalThreadStatus[]> {
+
+    return call(() => LocalReviewService.Statuses(root, branch));
+  }
+
+  /** Zet de stand van een lokaal gesprek met de hand: `open` (Reopen) of `addressed`. */
+  markLocalReview(root: string, branch: string, id: string, state: string): Promise<void> {
+
+    return call(() => LocalReviewService.Mark(root, branch, id, state));
   }
 
   /** De branch van de worktree op `path` tegenover zijn vorige ronde, via `git range-diff` (nice 66). */

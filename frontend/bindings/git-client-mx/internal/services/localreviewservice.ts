@@ -32,6 +32,14 @@ export function Delete(root: string, branch: string, id: string): $CancellablePr
 }
 
 /**
+ * Mark zet de stand van het gesprek met id op state ("open" of "addressed"), met de hand. Komt dat overeen met wat de
+ * commits zeggen, dan vervalt de handmatige stand weer. Een gesprek dat er niet (meer) is, is een fout.
+ */
+export function Mark(root: string, branch: string, id: string, state: string): $CancellablePromise<void> {
+    return $Call.ByID(3545331607, root, branch, id, state);
+}
+
+/**
  * RoundDiff vergelijkt de branch van de worktree op path met zijn vorige ronde via `git range-diff`. De twee reeksen zijn
  * wat elke tip eigen heeft ten opzichte van de basis (de branch van root), met het afsplitspunt van dat moment, zodat een
  * branch die intussen op een nieuwere basis is gezet toch klopt. Er is niets te zien (Found onwaar) zonder vorige ronde.
@@ -55,11 +63,20 @@ export function Send(root: string, path: string, ids: string[]): $CancellablePro
 }
 
 /**
+ * Statuses geeft de stand van elk gesprek bij branch, in de volgorde van Threads.
+ */
+export function Statuses(root: string, branch: string): $CancellablePromise<$models.LocalThreadStatus[]> {
+    return $Call.ByID(1160362508, root, branch).then(($result: any) => {
+        return $$createType4($result);
+    });
+}
+
+/**
  * Threads geeft de gesprekken bij branch, de oudste eerst.
  */
 export function Threads(root: string, branch: string): $CancellablePromise<$models.LocalThread[]> {
     return $Call.ByID(4188365891, root, branch).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType5($result);
     });
 }
 
@@ -67,4 +84,6 @@ export function Threads(root: string, branch: string): $CancellablePromise<$mode
 const $$createType0 = $models.LocalThread.createFrom;
 const $$createType1 = $models.RoundDiffResult.createFrom;
 const $$createType2 = $models.FeedbackDelivery.createFrom;
-const $$createType3 = $Create.Array($$createType0);
+const $$createType3 = $models.LocalThreadStatus.createFrom;
+const $$createType4 = $Create.Array($$createType3);
+const $$createType5 = $Create.Array($$createType0);

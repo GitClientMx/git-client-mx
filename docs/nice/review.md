@@ -38,6 +38,17 @@ gesprekken met vinkjes en Send to agent, dat dezelfde bouwer gebruikt als 55 (`w
 limieten en het klembord als terugval). Nog niet: gesprekken vanzelf als opgelost markeren, antwoorden van de agent, en
 commentaar vanuit het dossier zelf (het dossier toont geen diff; je schrijft het in Compare).
 
+**Status (22 nov. 2026): tweede stap gebouwd, de stand per gesprek.** `local_review_state.go` bepaalt per gesprek
+open, addressed of unknown. De regel wordt gevolgd van de commit van het gesprek naar de tip met `git diff -U0` per commit
+van de eerste-ouderketen (rename-detectie, hunks vóór de regel schuiven hem op, een hunk erin of een verwijderd bestand
+maakt hem "addressed", met die commit). Is de commit geen voorganger meer (herschreven branch) of de keten langer dan
+100 commits, dan is het één diff van begin tot tip, zonder commit erbij. "unknown", met reden en de tekst van de regel erbij:
+oude kant van de diff, binair bestand, bestand dat er toen nog niet was, commit verdwenen. In het dossier ("Your review")
+staat een filter All, Open, Addressed (unknown valt onder Open) en kiest Send to agent vooraf alleen de open gesprekken. Per
+gesprek Reopen of Mark addressed met de hand (`LocalThread.Manual`); komt de keuze overeen met de commits, dan vervalt ze.
+Nog niet: antwoorden van de agent, commentaar schrijven in het dossier, regels volgen over samengevoegde of verplaatste
+code (alleen regelverschuiving en hernoemen).
+
 ## 66. Range-diff tussen pogingen
 
 **Probleem.** Na een herstelronde (22) of bij best-of-N (23) wil je weten wat er *tussen* twee

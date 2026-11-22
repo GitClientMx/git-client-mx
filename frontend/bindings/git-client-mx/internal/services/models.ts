@@ -6067,6 +6067,11 @@ export class LocalThread {
     "created": Date;
     "sent": Date;
 
+    /**
+     * Manual is de stand die de gebruiker zelf koos ("open" of "addressed"); leeg als de stand uit de commits volgt.
+     */
+    "manual": string;
+
     /** Creates a new LocalThread instance. */
     constructor($$source: Partial<LocalThread> = {}) {
         if (!("id" in $$source)) {
@@ -6099,6 +6104,9 @@ export class LocalThread {
         if (!("sent" in $$source)) {
             this["sent"] = new Date("0001-01-01T00:00:00.000Z");
         }
+        if (!("manual" in $$source)) {
+            this["manual"] = "";
+        }
 
         Object.assign(this, $$source);
     }
@@ -6117,6 +6125,74 @@ export class LocalThread {
             $$parsedSource["sent"] = $$createField9_0($$parsedSource["sent"]);
         }
         return new LocalThread($$parsedSource as Partial<LocalThread>);
+    }
+}
+
+/**
+ * LocalThreadStatus is de stand van één gesprek.
+ */
+export class LocalThreadStatus {
+    "id": string;
+
+    /**
+     * State is de geldende stand: de handmatige als de gebruiker die koos, anders Auto.
+     */
+    "state": string;
+
+    /**
+     * Auto is de stand die uit de commits volgt: ThreadOpen, ThreadAddressed of ThreadUnknown.
+     */
+    "auto": string;
+
+    /**
+     * Manual zegt dat de gebruiker de stand zelf koos en State dus niet uit de commits komt.
+     */
+    "manual": boolean;
+
+    /**
+     * Commit en Subject: de commit die de regel veranderde; leeg als dat niet aan één commit toe te schrijven is.
+     */
+    "commit": string;
+    "subject": string;
+
+    /**
+     * Reason legt uit waarom de stand unknown is.
+     */
+    "reason": string;
+
+    /** Creates a new LocalThreadStatus instance. */
+    constructor($$source: Partial<LocalThreadStatus> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("state" in $$source)) {
+            this["state"] = "";
+        }
+        if (!("auto" in $$source)) {
+            this["auto"] = "";
+        }
+        if (!("manual" in $$source)) {
+            this["manual"] = false;
+        }
+        if (!("commit" in $$source)) {
+            this["commit"] = "";
+        }
+        if (!("subject" in $$source)) {
+            this["subject"] = "";
+        }
+        if (!("reason" in $$source)) {
+            this["reason"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new LocalThreadStatus instance from a string or object.
+     */
+    static createFrom($$source: any = {}): LocalThreadStatus {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new LocalThreadStatus($$parsedSource as Partial<LocalThreadStatus>);
     }
 }
 
