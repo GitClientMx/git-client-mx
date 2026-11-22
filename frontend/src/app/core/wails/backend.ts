@@ -119,6 +119,7 @@ import {
   BackportResult,
   BackportService,
   BackportTarget,
+  PendingBackport,
   Structure,
   StructureService,
   IgnoreReason,
@@ -320,6 +321,7 @@ export type {
   BackportRequest,
   BackportResult,
   BackportTarget,
+  PendingBackport,
   Structure,
   StructureBlock,
   StructureLines,
@@ -508,6 +510,7 @@ export {
   CompareMode,
   ConflictKind,
   ConflictResolution,
+  BackportPendingState,
   BackportStatus,
   DiffArea,
   EdgeKind,
@@ -855,6 +858,24 @@ export class Backend {
   backportRun(root: string, request: BackportRequest): Promise<BackportResult> {
 
     return call(() => BackportService.Run(root, request));
+  }
+
+  /** De achtergebleven backports van deze repository: worktrees met een conflict of een afgeronde pick (roadmap 86). */
+  backportPending(root: string): Promise<PendingBackport[]> {
+
+    return call(() => BackportService.Pending(root));
+  }
+
+  /** Rondt een opgeloste backport af: de worktree gaat weg, de branch blijft. */
+  backportFinish(root: string, worktree: string): Promise<void> {
+
+    return call(() => BackportService.Finish(root, worktree));
+  }
+
+  /** Breekt een backport af: de cherry-pick, de worktree en de branch gaan weg. */
+  backportAbort(root: string, worktree: string): Promise<void> {
+
+    return call(() => BackportService.Abort(root, worktree));
   }
 
   /** Wat git aan de gestagede of ongestagede wijzigingen herkent: verplaatste bestanden en blokken, en alleen witruimte (roadmap 84). */

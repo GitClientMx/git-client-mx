@@ -109,6 +109,34 @@ weg), de backport in de wachtrij zetten (de wachtrij voegt een worktree samen in
 tabblad, dus de gebruiker zet de doeltak daarvoor zelf in een tab), meerdere doeltakken, de testronde, en
 een actie in het dossier. De API neemt wel een reeks commits; de dialoog in Historie geeft er nu één.
 
+**Status (22 nov. 2026, tweede stap).** Het conflictgeval en de reeks commits zijn gebouwd. De alinea hierboven over
+"conflict: afbreken en opruimen" is daarmee achterhaald.
+
+- *Conflict.* `Run` cherry-pickt nu als één reeks van git zelf (`cherry-pick -x a b c`, `CherryPickSequence`).
+  Stopt git op een conflict, dan blijven de worktree (onder de trials-map, mapnaam `backport-<hex>`) en de branch
+  bestaan, met de cherry-pick halverwege; het resultaat noemt `worktree`, `branch` en de bestanden. De dialoog
+  biedt **Resolve in a new tab**: de worktree gaat als repository-tab open (`RepositoryService.Open`), waar de
+  merge-editor en Claude (5) het conflict oplossen en de gewone Continue van de bewerkingsbalk de pick voortzet;
+  git doet dan ook de rest van de reeks. Naast Resolve staat **Abort this backport**: de pick wordt afgebroken en
+  de worktree en de branch gaan weg; staat de tab open, dan sluit de dialoog hem eerst. De doeltak en de werkmap
+  van de gebruiker blijven onaangeroerd. Een pick die door eerdere commits leeg wordt, slaat de app over.
+- *Afronden.* Is de pick klaar, dan toont de dialoog de backport als "ready" met **Finish backport**
+  (`BackportService.Finish`): de worktree gaat weg, de branch blijft, en er komt een regel in Ongedaan maken
+  (`UndoBackport`), net als bij een schone backport. Dat gaat alleen als er niets meer loopt en niets
+  onopgeslagen staat. De gebruiker moet dus na het oplossen terug naar de dialoog (Backport to… in Historie).
+- *Achtergebleven werk.* `Pending` zoekt de backport-worktrees van de repository (`git worktree list`, onder de
+  trials-map, met een `backport/`-branch), ook na een herstart; de dialoog toont ze bij het openen, met Resolve,
+  Finish of Abort/Clean up. De app verwijdert nooit iets uit zichzelf: `RemoveStaleTrials` laat een map
+  `backport-…` met een werkende worktree staan, hoe oud ook (een lege map zonder worktree gaat wel weg).
+  `Finish` en `Abort` nemen alleen een pad dat `Pending` noemt.
+- *Reeks.* In Historie kiest Ctrl+klik een tweede commit; "Backport N commits to…" geeft alle commits tussen de twee
+  in de lijst mee, de oudste eerst (`backportRange`), zonder merges; de dialoog meldt hoeveel merges
+  zijn weggelaten en weigert meer dan 50. De reeks volgt de volgorde van de lijst, dus bij een vertakte
+  geschiedenis kunnen er commits van een zijtak tussen zitten; de controle per commit (al in de doeltak?) toont het.
+
+Bewust nog niet: meerdere doeltakken tegelijk, de wachtrij, de testronde, een actie in het dossier, en een
+"Finish" rechtstreeks vanuit de tab van de worktree.
+
 ## 87. Een graph met agent-lanes
 
 **Probleem.** De commit-graph toont takken, niet *wie* ze maakte of *waarom*. Bij vier parallelle

@@ -15,6 +15,15 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * Abort breekt een achtergebleven backport af: een cherry-pick die nog loopt wordt afgebroken, en de
+ * worktree en de branch gaan weg. De doeltak en de werkmap van de gebruiker blijven zoals ze waren. Een tab
+ * die de worktree open heeft, moet de frontend eerst sluiten.
+ */
+export function Abort(root: string, worktree: string): $CancellablePromise<void> {
+    return $Call.ByID(3363563601, root, worktree);
+}
+
+/**
  * Check zegt per commit of de doeltak de wijziging al heeft en in welke branches de commit zelf zit. Het
  * verandert niets.
  */
@@ -25,12 +34,31 @@ export function Check(root: string, target: string, commits: string[]): $Cancell
 }
 
 /**
+ * Finish rondt een opgeloste backport af: de worktree gaat weg, de branch blijft. Het kan alleen als de
+ * cherry-pick klaar is en er niets onopgeslagen in de worktree staat. Zoals bij een schone backport komt er
+ * een regel in Ongedaan maken. Een tab die de worktree open heeft, moet de frontend eerst sluiten.
+ */
+export function Finish(root: string, worktree: string): $CancellablePromise<void> {
+    return $Call.ByID(773769450, root, worktree);
+}
+
+/**
+ * Pending geeft de achtergebleven backports van de repository root: de worktrees onder de trials-map met
+ * een backport-branch erin. Het verandert niets.
+ */
+export function Pending(root: string): $CancellablePromise<$models.PendingBackport[]> {
+    return $Call.ByID(2403625972, root).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * Run cherry-pickt de commits van req op een nieuwe branch die op de doeltak begint. Zie de uitleg
  * bovenaan dit bestand voor de uitkomsten. Bij een fout die geen conflict is, blijft er niets achter.
  */
 export function Run(root: string, req: $models.BackportRequest): $CancellablePromise<$models.BackportResult> {
     return $Call.ByID(2190535330, root, req).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType3($result);
     });
 }
 
@@ -41,12 +69,14 @@ export function Run(root: string, req: $models.BackportRequest): $CancellablePro
  */
 export function Targets(root: string): $CancellablePromise<$models.BackportTarget[]> {
     return $Call.ByID(4041683881, root).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType5($result);
     });
 }
 
 // Private type creation functions
 const $$createType0 = $models.BackportCheck.createFrom;
-const $$createType1 = $models.BackportResult.createFrom;
-const $$createType2 = $models.BackportTarget.createFrom;
-const $$createType3 = $Create.Array($$createType2);
+const $$createType1 = $models.PendingBackport.createFrom;
+const $$createType2 = $Create.Array($$createType1);
+const $$createType3 = $models.BackportResult.createFrom;
+const $$createType4 = $models.BackportTarget.createFrom;
+const $$createType5 = $Create.Array($$createType4);

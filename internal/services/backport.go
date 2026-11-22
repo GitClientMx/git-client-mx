@@ -20,9 +20,12 @@ import (
 //
 // Drie uitkomsten:
 //   - clean: de branch staat klaar om te bekijken.
-//   - conflict: de poging wordt afgebroken en opgeruimd; de uitkomst noemt de bestanden. Het conflict
-//     in de merge-editor oplossen kan hier niet: die werkt op een geopende repository, en de worktree
-//     is weg. Wie het conflict wil oplossen, doet de cherry-pick zelf op de doeltak.
+//   - conflict: de worktree en de branch blijven staan, met de cherry-pick halverwege. De gebruiker opent
+//     de worktree als tab (RepositoryService.Open), lost het conflict op met de merge-editor en zet de
+//     cherry-pick voort met Continue (OperationService); git doet dan ook de rest van de reeks. Daarna
+//     rondt Finish de backport af (de worktree weg, de branch blijft), of Abort breekt hem af (de
+//     worktree en de branch weg). Wat achterblijft, vindt Pending terug, ook na een herstart van de app;
+//     de start ruimt het niet stilletjes op (zie backport_pending.go).
 //   - already: de wijziging staat al in de doeltak (85: voorouder of dezelfde patch-id); dan gebeurt er niets.
 
 // BackportStatus is de uitkomst van een backport.
@@ -90,15 +93,17 @@ type BackportCheck struct {
 type BackportResult struct {
 	Status BackportStatus `json:"status"`
 	Target string         `json:"target"`
-	// Branch is de nieuwe branch, alleen bij clean.
+	// Branch is de nieuwe branch, bij clean en bij conflict.
 	Branch string `json:"branch"`
 	// Picked zijn de commits die op de branch staan (hashes uit de bron).
 	Picked []string `json:"picked"`
 	// Skipped zijn de commits die al in de doeltak zaten en daarom overgeslagen zijn.
 	Skipped []string `json:"skipped"`
-	// FailedCommit en Files horen bij conflict: de commit waarbij git stopte en de bestanden in conflict.
+	// FailedCommit, Files en Worktree horen bij conflict: de commit waarbij git stopte, de bestanden in
+	// conflict en de wegwerp-worktree waar de cherry-pick halverwege staat.
 	FailedCommit string   `json:"failedCommit"`
 	Files        []string `json:"files"`
+	Worktree     string   `json:"worktree"`
 }
 
 // BackportService maakt backports. De worktrees komen onder trials.
@@ -217,7 +222,6 @@ func (s *BackportService) Run(ctx context.Context, root string, req BackportRequ
 	}
 
 	result := BackportResult{Target: req.Target, Picked: []string{}, Skipped: []string{}, Files: []string{}}
-
 	var todo []string
 	for _, hash := range req.Commits {
 		already, err := s.alreadyThere(ctx, root, targetBranch.Commit, hash)
@@ -241,34 +245,39 @@ func (s *BackportService) Run(ctx context.Context, root string, req BackportRequ
 		return BackportResult{}, err
 	}
 
-	dir, err := trialPath(s.trials)
+	dir, err := trialPathNamed(s.trials, backportDirPrefix)
 	if err != nil {
 		return BackportResult{}, err
 	}
 	if err := s.workspace.git.AddWorktree(ctx, root, dir, branch, targetBranch.Commit); err != nil {
-		_ = os.RemoveAll(dir) //nolint:errcheck // Wat blijft staan, ruimt de start van de app op.
+		_ = os.RemoveAll(dir) //nolint:errcheck // Wat blijft staan, vindt Pending terug.
 
 		return BackportResult{}, toError(err)
 	}
 
-	picked, failed, err := s.pickAll(ctx, dir, todo)
-	switch {
-	case err != nil:
+	outcome, err := s.pickAll(ctx, dir, targetBranch.Commit, todo)
+	if err != nil {
 		s.discard(root, dir, branch)
 
 		return BackportResult{}, err
-	case failed != nil:
-		s.discard(root, dir, branch)
+	}
+
+	result.Picked = nonNil(outcome.picked)
+	result.Skipped = append(result.Skipped, outcome.skipped...)
+
+	switch {
+	case outcome.conflict != nil:
+		// De worktree en de branch blijven: de cherry-pick staat halverwege, voor de merge-editor.
 		result.Status = BackportConflict
-		result.FailedCommit = failed.hash
-		result.Files = failed.files
-		result.Picked = picked.hashes
+		result.Branch = branch
+		result.Worktree = dir
+		result.FailedCommit = outcome.conflict.hash
+		result.Files = outcome.conflict.files
 
 		return result, nil
-	case len(picked.hashes) == 0:
+	case len(outcome.picked) == 0:
 		// Alles bleek bij het toepassen al leeg te zijn: de wijziging stond er al, onder een andere vorm.
 		s.discard(root, dir, branch)
-		result.Skipped = append(result.Skipped, picked.skipped...)
 		result.Status = BackportAlready
 
 		return result, nil
@@ -291,16 +300,19 @@ func (s *BackportService) Run(ctx context.Context, root string, req BackportRequ
 
 	result.Status = BackportClean
 	result.Branch = branch
-	result.Picked = picked.hashes
-	result.Skipped = append(result.Skipped, picked.skipped...)
 
 	return result, nil
 }
 
-// pickResult zijn de uitkomsten van pickAll voor de commits die lukten.
-type pickResult struct {
-	hashes  []string
+// pickOutcome is wat pickAll bereikte.
+type pickOutcome struct {
+	// picked zijn de bronhashes die op de branch staan, in volgorde.
+	picked []string
+	// skipped zijn de commits die bij het toepassen leeg werden en dus overgeslagen zijn; alleen als
+	// er geen conflict is, want bij een conflict is de reeks nog niet af.
 	skipped []string
+	// conflict is gezet als git bij een conflict stopte; de cherry-pick staat dan halverwege.
+	conflict *pickFailure
 }
 
 // pickFailure is het conflict waar pickAll op stopte.
@@ -309,40 +321,54 @@ type pickFailure struct {
 	files []string
 }
 
-// pickAll cherry-pickt de commits in volgorde in de worktree dir, met -x. Bij een conflict breekt het de
-// cherry-pick af en meldt het welke commit en welke bestanden; een pick die door eerdere commits leeg
-// werd, slaat het over.
-func (s *BackportService) pickAll(ctx context.Context, dir string, commits []string) (pickResult, *pickFailure, error) {
+// emptySkipSlack is de ruimte boven het aantal commits voor het overslaan van lege stappen.
+const emptySkipSlack = 1
+
+// pickAll cherry-pickt de commits in volgorde in de worktree dir, met -x, als één reeks van git. Een stap
+// die door eerdere commits leeg werd, slaat het over. Bij een conflict laat het de cherry-pick staan en
+// meldt het welke commit en welke bestanden. base is de commit waar de branch begon.
+func (s *BackportService) pickAll(ctx context.Context, dir, base string, commits []string) (pickOutcome, error) {
 	runner := s.workspace.git
 
-	var result pickResult
-	for _, hash := range commits {
-		err := runner.CherryPickRecorded(ctx, dir, hash)
-		if err == nil {
-			result.hashes = append(result.hashes, hash)
+	var conflict *pickFailure
 
-			continue
-		}
-
+	err := runner.CherryPickSequence(ctx, dir, commits)
+	for attempt := 0; err != nil && attempt < len(commits)+emptySkipSlack; attempt++ {
 		files := s.conflictFiles(ctx, dir)
 		op, opErr := runner.Operation(ctx, dir)
-		switch {
-		case len(files) > 0:
-			_ = runner.AbortOperation(ctx, dir, git.OperationCherryPick) //nolint:errcheck // De worktree gaat toch weg.
 
-			return pickResult{hashes: result.hashes}, &pickFailure{hash: hash, files: files}, nil
-		case opErr == nil && op.Kind == git.OperationCherryPick:
-			// Geen conflict en toch gestopt: de wijziging is leeg geworden. Sla hem over.
-			if skipErr := runner.SkipOperation(ctx, dir, git.OperationCherryPick); skipErr != nil {
-				return pickResult{}, nil, toError(skipErr)
-			}
-			result.skipped = append(result.skipped, hash)
-		default:
-			return pickResult{}, nil, toError(err)
+		if len(files) > 0 {
+			conflict = &pickFailure{hash: op.Incoming, files: files}
+			err = nil
+
+			break
+		}
+		if opErr != nil || op.Kind != git.OperationCherryPick {
+			break
+		}
+
+		// Geen conflict en toch gestopt: de wijziging is leeg geworden. Sla hem over; git gaat dan door.
+		err = runner.SkipOperation(ctx, dir, git.OperationCherryPick)
+	}
+	if err != nil {
+		return pickOutcome{}, toError(err)
+	}
+
+	from, err := runner.CherryPickedFrom(ctx, dir, base)
+	if err != nil {
+		return pickOutcome{}, toError(err)
+	}
+
+	outcome := pickOutcome{conflict: conflict}
+	for _, hash := range commits {
+		if slices.Contains(from, hash) {
+			outcome.picked = append(outcome.picked, hash)
+		} else if conflict == nil {
+			outcome.skipped = append(outcome.skipped, hash)
 		}
 	}
 
-	return result, nil, nil
+	return outcome, nil
 }
 
 // conflictFiles geeft de bestanden in conflict in de worktree dir.

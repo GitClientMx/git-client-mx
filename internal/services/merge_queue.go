@@ -768,6 +768,12 @@ func defaultTrialRoot() string {
 
 // trialPath is een nieuwe, nog niet bestaande map onder trials.
 func trialPath(trials string) (string, error) {
+	return trialPathNamed(trials, "")
+}
+
+// trialPathNamed is trialPath met een voorvoegsel voor de mapnaam; backports gebruiken dat om hun
+// worktrees van de gewone proeven te onderscheiden.
+func trialPathNamed(trials, prefix string) (string, error) {
 	var random [6]byte
 	if _, err := rand.Read(random[:]); err != nil {
 		return "", err
@@ -776,7 +782,7 @@ func trialPath(trials string) (string, error) {
 		return "", err
 	}
 
-	return filepath.Join(trials, hex.EncodeToString(random[:])), nil
+	return filepath.Join(trials, prefix+hex.EncodeToString(random[:])), nil
 }
 
 // isTrial zegt of path een tijdelijke worktree van de wachtrij is, met trials als hun map.
@@ -814,8 +820,12 @@ func removeStaleTrials(runner *git.Runner, trials string) int {
 		if err != nil || !entry.IsDir() || time.Since(info.ModTime()) < staleTrialAge {
 			continue
 		}
-
 		dir := filepath.Join(trials, entry.Name())
+		// Een backport met een conflict wacht op de gebruiker, hoe oud ook: de dialoog biedt het opruimen
+		// aan. Alleen een map zonder werkende worktree erin is een rest.
+		if strings.HasPrefix(entry.Name(), backportDirPrefix) && trialRepository(dir) != "" {
+			continue
+		}
 		if root := trialRepository(dir); root != "" {
 			removeTrialWorktree(runner, root, dir)
 		} else {

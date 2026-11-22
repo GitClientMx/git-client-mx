@@ -1232,8 +1232,11 @@ export function createFakeBackend(): FakeBackend {
     backportTargets: vi.fn<Backend['backportTargets']>().mockResolvedValue([]),
     backportCheck: vi.fn<Backend['backportCheck']>((_root, target) => Promise.resolve({ target, commits: [] })),
     backportRun: vi.fn<Backend['backportRun']>((_root, request) => {
-      return Promise.resolve({ status: BackportStatus.BackportClean, target: request.target, branch: '', picked: [], skipped: [], failedCommit: '', files: [] });
+      return Promise.resolve({ status: BackportStatus.BackportClean, target: request.target, branch: '', picked: [], skipped: [], failedCommit: '', files: [], worktree: '' });
     }),
+    backportPending: vi.fn<Backend['backportPending']>().mockResolvedValue([]),
+    backportFinish: vi.fn<Backend['backportFinish']>().mockResolvedValue(undefined),
+    backportAbort: vi.fn<Backend['backportAbort']>().mockResolvedValue(undefined),
     structureWorktree: vi.fn<Backend['structureWorktree']>(() => Promise.resolve(noStructure())),
     structureRange: vi.fn<Backend['structureRange']>(() => Promise.resolve(noStructure())),
     structureCommit: vi.fn<Backend['structureCommit']>(() => Promise.resolve(noStructure())),
