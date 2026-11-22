@@ -62,7 +62,7 @@ export function workEvidence(sources: WorkSources): EvidenceItem[] {
       tone: 'warning',
       icon: 'branch',
       heading: `Clash ahead with ${editing.name}`,
-      detail: `It changes ${listText(shortNames(editing.files))} too, not committed yet`,
+      detail: `It changes ${listText(shortNames(editing.files))} too; commit or tell the agent before one of you merges`,
     });
   }
 

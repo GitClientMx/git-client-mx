@@ -38,7 +38,7 @@ describe('work-evidence', () => {
       '1 commit not pushed yet',
       'Parked work: 1 stash',
     ]);
-    expect(evidence[0].detail).toBe('It changes server.ts too, not committed yet');
+    expect(evidence[0].detail).toBe('It changes server.ts too; commit or tell the agent before one of you merges');
     expect(evidence.at(-1)?.detail).toBe('Newest: “wip filters”');
   });
 
