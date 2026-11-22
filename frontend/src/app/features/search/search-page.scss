@@ -42,9 +42,46 @@
   color: var(--color-text-muted);
 }
 
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: var(--space-1) var(--space-3) var(--space-2);
+  color: var(--color-text-muted);
+
+  strong {
+    color: var(--color-text);
+  }
+
+  &__query {
+    overflow-wrap: anywhere;
+  }
+
+  &__note--warning {
+    color: var(--color-warning, var(--color-text));
+    font-size: var(--font-size-sm);
+  }
+}
+
+.empty {
+  max-width: 40rem;
+  padding: var(--space-4) var(--space-3);
+  color: var(--color-text-muted);
+
+  &__title {
+    margin: 0 0 var(--space-2);
+    color: var(--color-text);
+    font-size: var(--font-size-md);
+    font-weight: 600;
+  }
+}
+
 .results {
   flex: 1;
   overflow-y: auto;
+  padding-bottom: var(--space-3);
 }
 
 .group {
@@ -58,10 +95,45 @@
     font-size: var(--font-size-md);
   }
 
-  &__path {
+  &__path,
+  &__count {
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
     font-weight: normal;
+  }
+
+  &__count {
+    margin-left: auto;
+  }
+}
+
+.file {
+  &__title {
+    display: flex;
+    align-items: baseline;
+    gap: 0;
+    margin: 0;
+    padding: var(--space-2) var(--space-3) var(--space-1);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-sm);
+    font-weight: normal;
+  }
+
+  &__directory {
+    color: var(--color-text-muted);
+  }
+
+  &__name {
+    font-weight: 600;
+  }
+
+  &__count {
+    margin-left: var(--space-2);
+    padding: 0 var(--space-1);
+    border-radius: 8px;
+    background: var(--color-bg-subtle);
+    color: var(--color-text-muted);
+    font-family: var(--font-sans, inherit);
   }
 
   &__list {
@@ -75,7 +147,7 @@
   display: flex;
   gap: var(--space-3);
   width: 100%;
-  padding: var(--space-1) var(--space-3);
+  padding: 2px var(--space-3) 2px var(--space-4);
   border: 0;
   background: none;
   color: var(--color-text);
@@ -87,11 +159,12 @@
     background: var(--color-bg-hover);
   }
 
-  &__where {
+  &__line {
     flex: none;
-    min-width: 14rem;
-    color: var(--color-accent);
+    min-width: 3.5rem;
+    color: var(--color-text-muted);
     font-family: var(--font-mono);
+    text-align: right;
   }
 
   &__text {
@@ -99,5 +172,12 @@
     color: var(--color-text);
     text-overflow: ellipsis;
     white-space: pre;
+  }
+
+  &__hit {
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--color-accent) 25%, transparent);
+    color: inherit;
+    font-weight: 600;
   }
 }

@@ -2,7 +2,7 @@
   <input
     class="search__query"
     type="search"
-    placeholder="Search in files"
+    placeholder="Search in files, e.g. a function name or a piece of text"
     aria-label="Search in files"
     spellcheck="false"
     autocomplete="off"
@@ -16,17 +16,17 @@
 </form>
 
 <div class="options">
-  <label class="options__item" title="Read what you type as a regular expression (extended syntax)">
-    <input type="checkbox" [checked]="store.regex()" (change)="store.regex.set($any($event.target).checked)" />
-    Regular expression
-  </label>
-  <label class="options__item">
+  <label class="options__item" title="Only match the exact upper and lower case you typed">
     <input type="checkbox" [checked]="store.caseSensitive()" (change)="store.caseSensitive.set($any($event.target).checked)" />
     Match case
   </label>
+  <label class="options__item" title="Read what you type as a regular expression (extended syntax), e.g. foo(bar|baz)">
+    <input type="checkbox" [checked]="store.regex()" (change)="store.regex.set($any($event.target).checked)" />
+    Regular expression
+  </label>
   <label class="options__item" title="Also search the other open repositories and the recent ones">
     <input type="checkbox" [checked]="store.allRepositories()" (change)="store.allRepositories.set($any($event.target).checked)" />
-    In all repositories (open and recent)
+    All repositories
   </label>
 </div>
 
@@ -37,36 +37,70 @@
 @if (store.running()) {
   <p class="message" role="status">Searching…</p>
 } @else if (store.result(); as result) {
-  <p class="message" role="status">
-    {{ plural(result.matches.length, 'match', 'matches') }} for <strong class="selectable">{{ store.searched() }}</strong> in
-    {{ plural(result.searched, 'repository', 'repositories') }}.
+  <p class="summary" role="status">
+    <span>
+      <strong>{{ plural(result.matches.length, 'match', 'matches') }}</strong>
+      @if (result.matches.length > 0) {
+        in {{ plural(store.fileCount(), 'file') }}
+      }
+      for <strong class="summary__query selectable">{{ store.searched() }}</strong>
+      @if (store.groups().length > 1) {
+        in {{ plural(store.groups().length, 'repository', 'repositories') }}
+      }
+    </span>
     @if (result.truncated) {
-      There are more than shown: narrow the search.
+      <span class="summary__note summary__note--warning">Showing the first {{ result.matches.length }}. Narrow the search to see the rest.</span>
     }
     @if (result.skipped.length > 0) {
-      Could not search {{ result.skipped.join(', ') }}.
+      <span class="summary__note summary__note--warning">Could not search {{ result.skipped.join(', ') }}.</span>
     }
   </p>
+
+  @if (result.matches.length === 0) {
+    <p class="message">
+      Nothing found. Check the spelling{{ store.regex() ? ' and the expression' : '' }}, or turn off Match case
+      @if (!store.allRepositories()) {
+        or search all repositories
+      }
+      .
+    </p>
+  }
 
   <div class="results">
     @for (group of store.groups(); track group.repository) {
       <section class="group" [attr.aria-label]="group.name">
-        <h2 class="group__title">
-          {{ group.name }} <span class="group__path selectable">{{ group.repository }}</span>
-        </h2>
-        <ul class="group__list">
-          @for (match of group.matches; track match.path + ':' + match.line) {
-            <li>
-              <button type="button" class="match" [title]="'Open ' + match.path + ' at line ' + match.line" (click)="open(match)">
-                <span class="match__where">{{ match.path }}:{{ match.line }}</span>
-                <code class="match__text">{{ match.text }}</code>
-              </button>
-            </li>
-          }
-        </ul>
+        @if (store.groups().length > 1) {
+          <h2 class="group__title">
+            {{ group.name }} <span class="group__path selectable">{{ group.repository }}</span>
+            <span class="group__count">{{ plural(group.count, 'match', 'matches') }}</span>
+          </h2>
+        }
+        @for (file of group.files; track file.path) {
+          <div class="file">
+            <h3 class="file__title selectable" [title]="file.path">
+              <span class="file__directory">{{ split(file.path).directory }}</span
+              ><span class="file__name">{{ split(file.path).file }}</span>
+              <span class="file__count">{{ file.matches.length }}</span>
+            </h3>
+            <ul class="file__list">
+              @for (match of file.matches; track match.line) {
+                <li>
+                  <button type="button" class="match" [title]="'Open ' + match.path + ' at line ' + match.line" (click)="open(match)">
+                    <span class="match__line">{{ match.line }}</span>
+                    <code class="match__text">@for (part of parts(match.text); track $index) {@if (part.hit) {<mark class="match__hit">{{ part.text }}</mark>} @else {{{ part.text }}}}</code>
+                  </button>
+                </li>
+              }
+            </ul>
+          </div>
+        }
       </section>
     }
   </div>
 } @else {
-  <p class="message">Search the files of this repository, or of all your repositories. Binary files and files git ignores are left out.</p>
+  <div class="empty">
+    <p class="empty__title">Find text in your files</p>
+    <p>Search this repository, or tick All repositories to include the other open and recent ones. Binary files and files git ignores are left out.</p>
+    <p>Click a result to see that file at the right line.</p>
+  </div>
 }

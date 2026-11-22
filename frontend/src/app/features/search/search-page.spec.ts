@@ -55,7 +55,7 @@ describe('SearchPage', () => {
     const root = await render();
 
     expect(root.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
-    root.querySelector<HTMLInputElement>('.options input[type="checkbox"]')?.click();
+    root.querySelectorAll<HTMLInputElement>('.options input[type="checkbox"]')[1].click();
     await search(root, 'Hello');
 
     await vi.waitFor(() => expect(backend.searchFiles).toHaveBeenCalledWith(REPOSITORY.root, { query: 'Hello', regex: true, caseSensitive: false, all: false }));
@@ -67,10 +67,12 @@ describe('SearchPage', () => {
     await search(root, 'Hello');
     await vi.waitFor(() => expect(root.querySelectorAll('.group').length).toBe(2));
 
-    expect(root.querySelector('.message')?.textContent).toContain('3 matches');
-    expect(root.querySelector('.message')?.textContent).toContain('2 repositories');
-    expect(root.querySelector('.message')?.textContent).toContain('Could not search verdwenen');
-    expect(Array.from(root.querySelectorAll('.match__where')).map((e) => e.textContent)).toEqual(['src/main.go:12', 'README.md:3', 'lib/x.go:7']);
+    expect(root.querySelector('.summary')?.textContent).toContain('3 matches in 3 files');
+    expect(root.querySelector('.summary')?.textContent).toContain('2 repositories');
+    expect(root.querySelector('.summary')?.textContent).toContain('Could not search verdwenen');
+    expect(Array.from(root.querySelectorAll('.file__title')).map((e) => e.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['src/main.go1', 'README.md1', 'lib/x.go1']);
+    expect(Array.from(root.querySelectorAll('.match__line')).map((e) => e.textContent)).toEqual(['12', '3', '7']);
+    expect(Array.from(root.querySelectorAll('.match__hit')).map((e) => e.textContent)).toEqual(['Hello', 'Hello', 'Hello']);
     expect(root.querySelectorAll('.group')[1].textContent).toContain('ander');
   });
 
