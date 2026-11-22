@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -88,11 +89,11 @@ func TestReportKeepsTheOptionsOfAQuestion(t *testing.T) {
 	}
 
 	for name, options := range map[string][]string{
-		"bij working":   {"A"},
-		"te veel":       {"1", "2", "3", "4", "5"},
-		"te lang":       {strings.Repeat("a", MaxAgentOption+1)},
-		"twee regels":   {"a\nb"},
-		"stuurtekens":   {"a\x07"},
+		"bij working": {"A"},
+		"te veel":     {"1", "2", "3", "4", "5"},
+		"te lang":     {strings.Repeat("a", MaxAgentOption+1)},
+		"twee regels": {"a\nb"},
+		"stuurtekens": {"a\x07"},
 	} {
 		state := AgentWaiting
 		if name == "bij working" {
@@ -102,4 +103,11 @@ func TestReportKeepsTheOptionsOfAQuestion(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
+}
+
+// isCode meldt of err een *Error met de gegeven code is, zonder de test te stoppen.
+func isCode(err error, code string) bool {
+	var serviceErr *Error
+
+	return errors.As(err, &serviceErr) && serviceErr.Code == code
 }
