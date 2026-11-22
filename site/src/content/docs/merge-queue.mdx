@@ -81,6 +81,17 @@ was asked, what it reported, which commits it made, the tests, the review and th
 that sit inside one of your [boundaries](../agent-cockpit/), and suggests a merge commit message that says
 *why*, which you can use or change.
 
+The dossier is also where you read the work. Below the story it has sections that help you review: **Request and diff**
+(files outside what was asked, with **Compare with Claude**), **Tests that touch this diff** with **Run these**, **Check the tests**
+and **Try to break it** to see whether the tests mean anything, **Compare with previous round**, **Reading order**, and **Your review**
+for comments you send back to the agent. They are explained in [Review an agent's work](../review-agent-work/).
+
+### When you do not want it
+
+If you will not merge a branch, press **Reject…** on its card: it leaves the queue, the branch and its worktree stay, and you write down why. **Note…**
+writes down what went wrong in a repair round. After a few notes the app can suggest rules for `CLAUDE.md`; see
+[Learn from what agents get wrong](../learn-from-agents/).
+
 ## What lands
 
 Merging puts in your branch **exactly the commit that was tested**, with a merge commit, so History shows

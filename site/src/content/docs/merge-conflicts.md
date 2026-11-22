@@ -48,10 +48,27 @@ the real branch names, so you don't have to remember which side is which.
 
 If you resolved a file in another editor, press **Mark as resolved** to tell the app.
 
+### See what each side wanted
+
+A conflict shows two pieces of text, but not **why** they differ. If you have to guess what both sides were trying to do, you
+resolve it wrong. So above each side the editor shows a few lines of **intent**, when the app knows them. For each side it uses the first source that
+has something, and it never makes anything up:
+
+1. **Request** and the short hash of a commit: the question and approach that an agent recorded for the commits of that side that touched
+   the file (see [Why this commit](../history/#why-this-commit));
+2. otherwise **Agent task**: the task that a best-of-N group gave the agent of that branch;
+3. otherwise **Commit** and the short hash: the subject line of the commit;
+4. otherwise nothing.
+
+At most three lines per side are shown, and *and N more* says how many were left out. Hover for the whole text. Two limits to know: a task only comes from
+a best-of-N group, not from an agent you started on its own (a single agent has no stored task); and in a rebase the notes belong to the original commits, so *ours* falls back to the
+commit message.
+
 ### Let Claude suggest a resolution
 
 With an Anthropic API key in **Settings**, the toolbar has **Suggest with Claude**. Claude proposes a
-result for every conflict and explains each choice. Nothing is saved: you read the suggestion, change
+result for every conflict and explains each choice. It gets the intent of both sides too (after secrets are removed),
+and is told to say so when the two intents exclude each other, in which case the choice is yours. There is no separate flag for that, only its explanation. Nothing is saved: you read the suggestion, change
 it if you like (`Ctrl+Z` undoes it) and save it yourself. The file is sent to Anthropic for this, so
 leave it out for files you can't share.
 

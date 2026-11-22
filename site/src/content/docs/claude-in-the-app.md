@@ -75,12 +75,21 @@ Below the text box the panel shows `N read (M from cache), K written`. That is t
 These use the same key, and they are single questions, not conversations. Each shows up only when a key is connected.
 
 - **Suggest with Claude** in the commit panel reads the staged diff and fills in the summary and description, in the style of your recent commits. It uses Claude Haiku, whatever model you chose. It replaces what you had typed there. A large diff is cut off after 60,000 characters.
+  You can read the exact text first with **Show what is sent**, or let a model on your own computer write the message instead; see
+  [See what is sent to Claude, and keep secrets out](../what-claude-sees/).
 - **Claude review**, next to it, checks the staged changes for bugs, leftover debug code, secrets and files that do not belong in the commit. The result is a list of findings (**Error**, **Warning**, **Tip**) with file and line, and a **View** button that selects the file. It looks at the staged lines only and can be wrong; the decision is yours.
 - **Suggest with Claude** in the merge editor proposes a resolution for each conflict, with a short explanation. You check it and save it yourself, and `Ctrl+Z` in the editor undoes it. See [Resolve a merge conflict](../merge-conflicts/).
 
+- **Compare with Claude** in a merge dossier compares the request of an agent with its diff, **Suggest rules…** turns your notes about rejected
+  work into rules for `CLAUDE.md`, **Story** tells how a file became what it is, and **Why are these here?** writes a sentence per changed file. See
+  [Review an agent's work](../review-agent-work/), [Learn from what agents get wrong](../learn-from-agents/) and
+  [Get to know a repository](../repository-insights/).
+
 ## What is sent to Anthropic
 
-Everything goes to api.anthropic.com with your key. What Claude reads about the repository goes along:
+Everything goes to api.anthropic.com with your key (except the commit message when you chose a local model). What Claude reads about the
+repository goes along. For the commit message, **Story** and **Why are these here?** you can look at the exact text first with
+**Show what is sent**; see [See what is sent to Claude](../what-claude-sees/).
 
 - in the panel: your question, `git status`, the error you ran into, and the output of each git command Claude runs, including file contents when it runs `git show` or `git diff`,
 - for **Suggest with Claude** on a commit: the staged diff, the list of staged files, the branch and the subjects of recent commits,

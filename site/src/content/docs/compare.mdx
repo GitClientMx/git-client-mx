@@ -47,6 +47,18 @@ also tells you how far apart the sides are, for example *4 commits ahead, 1 behi
 Above the files, **List** and **Tree** switch between a flat list and a tree of folders. For a big comparison
 the tree is easier to scan; the app remembers your choice.
 
+## Compare the work of an agent
+
+When the right-hand side (the one you compare) is a **local branch**, such as `agent/api-docs`, Compare does a bit more:
+
+- **Reading order** appears next to **List** and **Tree**. It sorts the files in a fixed order (production code, tests, lockfiles, only
+  reformatted), with a tick per file that you have read. See [Review an agent's work](../review-agent-work/#reading-order).
+- Select lines in the diff and right-click for **Comment on this line…** (or **these lines…**). The comment is kept with the branch and
+  you send it to the agent from its merge dossier. See [Comment on lines and send them back](../review-agent-work/#comment-on-lines-and-send-them-back).
+
+The diff also has the **Structure** switch, which shows files that only moved, files that only changed in whitespace, and blocks of lines that moved (see
+[Stage and commit exactly what you mean](../changes-and-commits/#read-the-diff)).
+
 ## Under the hood
 
 The two commit lists are `git log A..B` and `git log B..A`. The pull-request style file list is

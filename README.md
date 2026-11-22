@@ -25,6 +25,12 @@ open, and an optional **Claude assistant** that gets you out of a bad merge.
 - **Agent work you can trust.** A local merge queue test-merges every agent branch, runs your
   tests on it and flags skipped tests, silenced linters and loosened config. What lands is exactly
   the commit that was tested.
+- **Review agent work like a pull request, locally.** Comment on single lines and send them to
+  the agent, see what changed since the last round, spot files outside the request, and let a
+  second agent or a small mutation check try to prove the tests mean something.
+- **You see what Claude sees.** Look at the exact text before it is sent, strike a file, let a
+  model on your own computer write commit messages, and get a warning before a secret is
+  committed.
 - **Claude Code and the app see the same repository.** The built-in MCP endpoint gives Claude
   Code read access to the repository that is open in the app. Anything that changes something
   is off by default, needs your confirmation in the app and ends up in an audit log.
@@ -72,6 +78,16 @@ Every file has its own history and a blame view. Blame can skip the commits list
 file as it was before a commit touched a line. Select some lines and choose **History of these
 lines** to see every commit that changed just those lines (`git log -L`).
 
+A **Hotspots** tab lists the files that change often, by many people or in many fixes, and the
+diff in Changes says when you touch one. **Tour** gives a map of the folders from what the
+history says, **Story** lets Claude tell how a file became what it is (every sentence points at
+its commits), and the origin icon and **Agents** show which commits and how much of each folder
+an agent wrote. With **Agent lanes** the branches of your agents have their own colour and
+label in the graph. **Backport to…** copies a fix to a release branch on a new branch, without
+touching your working folder, and a commit that already exists elsewhere under another hash is
+recognised, also when you clean up branches. The diff can show files and blocks that only moved,
+with the **Structure** switch.
+
 **Compare** puts two branches, tags or commits side by side: the commits that only one of them
 has, and the files changed since the merge base, like a pull request, or directly. Ctrl+click two
 commits in History, or choose **Compare with…** on a branch or tag. The files can be shown as a
@@ -84,7 +100,8 @@ tree of folders, and the view refreshes itself when a branch or tag moves.
 **Interactive rebase** without editing a todo file: choose **Interactive rebase from here…** on a
 commit, then reorder, reword, squash or drop the commits after it. Hunting for the commit that
 broke something? Mark a good and a bad commit to start **bisect**, answer *good* or *bad* at each
-step, or let the app **Run test command** on every step until it finds the culprit.
+step, or let the app **Run test command** on every step until it finds the culprit. No test command, only a symptom? Paste a small script and
+**Find first bad commit with a script** runs the search in a throwaway worktree.
 
 ### Safety nets
 
@@ -105,7 +122,8 @@ repository, and it checks Unicode file names.
 
 When a merge stops, the app shows the conflicting files and opens a three-way merge editor: your
 version, the base and theirs above an editable result. Take one side, both, or edit freely; the
-editor is a real code editor with undo and search. Not sure? Ask Claude for a suggestion per
+editor is a real code editor with undo and search. When agents wrote the sides, each side shows
+what it was asked to do. Not sure? Ask Claude for a suggestion per
 conflict, with an explanation, and review it before you save.
 
 ![The merge editor showing our version, the base and their version above an editable result](docs/screenshots/merge-editor.png)
@@ -157,6 +175,22 @@ Before you merge, the merge dossier tells the whole story of the branch: what th
 what it reported, the tests, the review and the smells, with a merge commit message that says
 why. Release notes are made per merge, with the reason from that message. Merging fast-forwards to exactly the commit that was tested, and can be undone.
 
+The dossier is also where you read the work. Files outside what was asked are labelled, and
+Claude can compare the request with the diff. A fixed reading order with a read mark per file
+and a one-sentence reason per file make a big diff readable. Select lines in Compare to comment,
+and **Send to agent** hands the comments back; **Compare with previous round** shows what the
+agent changed since. **Run these** runs the tests that touch the diff first, **Check the tests**
+flips comparisons on the changed lines to see whether any test notices (Go only), and **Try to
+break it** starts a second agent that looks for a failing test. A build check warns when two
+agent branches merge cleanly but do not build together.
+
+What you reject teaches the next run: **Reject…** and **Note…** feed a list of lessons, and
+**Suggest rules…** proposes lines for `CLAUDE.md` as a diff you apply yourself. A prompt
+library keeps the tasks you gave and how they ended, a **routine** such as *Fix newly failing
+tests* only proposes a branch for the queue, and **Hand over…** puts a note together for a new
+agent when one gets stuck. Agents can leave each other notes in a shared notebook, which you
+can read and edit in **Settings**.
+
 ### Claude Code, connected
 
 Turn on the MCP endpoint in **Settings** and Claude Code can read the open repository: status,
@@ -179,6 +213,13 @@ everything back. Pushing, deleting untracked files and dropping stashes ask once
 also have Claude review your staged changes before you commit. It uses your own Anthropic API
 key, and the app shows what a conversation costs. Passwords and tokens in remote URLs are
 removed before anything is sent.
+
+**Show what is sent** displays the exact text of a commit-message suggestion (and of **Story**)
+first, with what was removed marked, and you can make that mandatory per repository. Small jobs
+such as commit messages can go to a local model (Ollama, llama.cpp, LM Studio) so the diff stays
+on your computer, with a clear warning if the address is another machine. And a box above the
+commit panel warns when something you staged looks like a key or a password, with a search of
+the history for a value that is already committed.
 
 ### Keyboard first
 
