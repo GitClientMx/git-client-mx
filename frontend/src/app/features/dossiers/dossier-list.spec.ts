@@ -1,0 +1,134 @@
+import { AgentState, ChangeKind, ConflictKind, OperationKind, QueueState, SmellKind } from '../../core/wails/backend';
+import { stepSummary } from '../../shared/dossier/dossier-step';
+import { agentWorktree, file, HEAD, queueItem, runningOperation, status, worktree } from '../../testing/fake-backend';
+import { buildDossiers, DossierSources } from './dossier-list';
+
+/** Een melding van een agent, zoals report_status die geeft. */
+function reported(state: AgentState, message = '', at = '2026-11-22T09:00:00Z'): { state: AgentState; message: string; at: Date } {
+
+  return { state, message, at: new Date(at) };
+}
+
+function sources(overrides: Partial<DossierSources> = {}): DossierSources {
+
+  return { worktrees: [worktree()], queue: [], status: status([]), base: 'main', ...overrides };
+}
+
+describe('buildDossiers', () => {
+
+  it('is leeg als niemand iets van je nodig heeft', () => {
+    expect(buildDossiers(sources())).toEqual({ yourTurn: [], working: [] });
+  });
+
+  it('zet een vraag van een agent bovenaan, met zijn bericht, en een agent die vastzit nog daarboven', () => {
+    const overview = buildDossiers(sources({
+      worktrees: [
+        worktree(),
+        agentWorktree('rate-limit', { status: reported(AgentState.AgentDone) }),
+        agentWorktree('api-docs', { status: reported(AgentState.AgentWaiting, 'Should errors follow RFC 9457?') }),
+        agentWorktree('timezone-fix', { status: reported(AgentState.AgentBlocked, '', '2026-11-22T10:00:00Z') }),
+      ],
+    }));
+
+    expect(overview.yourTurn.map((item) => item.title)).toEqual(['timezone-fix is stuck', 'api-docs needs an answer', 'Review rate-limit']);
+
+    const [stuck, question] = overview.yourTurn;
+
+    expect(stuck.detail).toBe('The agent cannot continue without help');
+    expect(stuck.noteTone).toBe('danger');
+    expect(question.kind).toBe('question');
+    expect(question.detail).toBe('Should errors follow RFC 9457?');
+    expect(question.note).toBe('Agent is paused');
+    expect(stepSummary(question.steps)).toBe('Asks you · 2 of 4');
+    expect(question.target).toEqual({ route: '/worktrees', worktree: 'C:\\projects\\demo\\.claude\\worktrees\\api-docs' });
+  });
+
+  it('noemt een agent zonder eigen commits niet als review, en een werkende agent onder Agents working', () => {
+    const overview = buildDossiers(sources({
+      worktrees: [
+        worktree(),
+        agentWorktree('empty', { ahead: 0 }),
+        agentWorktree('station-search', { status: reported(AgentState.AgentWorking), changed: 3 }),
+        agentWorktree('locked', { locked: true }),
+      ],
+    }));
+
+    expect(overview.yourTurn).toEqual([]);
+    // Het oudste eerst: locked deed sinds 18 nov. niets, station-search meldde zich vandaag.
+    expect(overview.working.map((agent) => [agent.name, agent.label, agent.detail])).toEqual([
+      ['locked', 'Running', 'Werk van locked'],
+      ['station-search', 'Working', '3 files changed so far'],
+    ]);
+  });
+
+  it('laat de wachtrij zeggen hoe het met een agent-branch staat', () => {
+    const tested = { command: 'npm test', passed: true, exitCode: 0, timedOut: false, output: '', durationMs: 1000 };
+    const overview = buildDossiers(sources({
+      worktrees: [worktree(), agentWorktree('ready'), agentWorktree('clash'), agentWorktree('broken'), agentWorktree('fixing', { status: reported(AgentState.AgentWorking) }), agentWorktree('later')],
+      queue: [
+        queueItem('ready', { test: tested, smells: [{ kind: SmellKind.SmellSkippedTest, pattern: 'it.skip', file: 'a.test.ts', line: 1, text: 'it.skip(...)' }] }),
+        queueItem('clash', { state: QueueState.QueueConflict, conflicts: ['src/api/server.ts'] }),
+        queueItem('broken', { state: QueueState.QueueFailed, test: { ...tested, passed: false, exitCode: 1 } }),
+        queueItem('fixing', { state: QueueState.QueueFailed }),
+        queueItem('later', { state: QueueState.QueueWaiting }),
+      ],
+    }));
+
+    expect(overview.yourTurn.map((item) => item.title)).toEqual(['clash can’t enter main', 'Review ready', 'broken failed in the merge queue']);
+
+    const [clash, ready, broken] = overview.yourTurn;
+
+    expect(clash.detail).toBe('Conflicts with main in server.ts');
+    expect(stepSummary(clash.steps)).toBe('Resolve · 2 of 4');
+    expect(ready.note).toBe('1 smell');
+    expect(stepSummary(ready.steps)).toBe('You review · 4 of 5');
+    expect(broken.note).toBe('Tests failed');
+    expect(stepSummary(broken.steps)).toBe('Tested · 3 of 5');
+    expect(overview.working.map((agent) => [agent.name, agent.label])).toEqual([
+      ['later', 'Waiting in the merge queue'],
+      ['fixing', 'Fixing failed tests'],
+    ]);
+  });
+
+  it('slaat Tested over voor een agent die nog niet in de wachtrij stond', () => {
+    const [review] = buildDossiers(sources({ worktrees: [worktree(), agentWorktree('one', { conflicts: ['a.txt', 'b.txt'] })] })).yourTurn;
+
+    expect(review.steps.map((s) => s.state)).toEqual(['done', 'done', 'skipped', 'current', 'todo']);
+    expect(review.note).toBe('Conflicts with main in 2 files');
+  });
+
+  it('maakt van eigen wijzigingen een dossier, met de botsing met een agent erbij', () => {
+    const current = worktree({ editing: [{ name: 'api-docs', path: 'C:\\x', files: ['server.ts'] }] });
+    const [work] = buildDossiers(sources({
+      worktrees: [current],
+      status: status([file('a.ts', { unstaged: ChangeKind.ChangeModified }), file('b.ts', { staged: ChangeKind.ChangeAdded })]),
+    })).yourTurn;
+
+    expect(work.title).toBe('Your work on main');
+    expect(work.detail).toBe('2 changed files, not committed yet · 1 staged');
+    expect(work.note).toBe('Clash ahead with api-docs');
+    expect(stepSummary(work.steps)).toBe('Committed · 3 of 4');
+    expect(work.target).toEqual({ route: '/changes', worktree: null });
+  });
+
+  it('noemt commits die niet gepusht zijn als er niets meer te committen is', () => {
+    const [work] = buildDossiers(sources({ status: { ...status([]), upstream: 'origin/main', ahead: 2 } })).yourTurn;
+
+    expect(work.title).toBe('2 commits not pushed');
+    expect(work.detail).toBe('Your work on main · ahead of origin/main');
+    expect(stepSummary(work.steps)).toBe('Pushed · 4 of 4');
+  });
+
+  it('maakt van een lopende merge met conflicten een conflict-dossier, en laat bisect aan zijn balk', () => {
+    const conflicted = file('a.txt', { conflict: ConflictKind.ConflictBothModified });
+    const [merge] = buildDossiers(sources({ status: status([conflicted, file('b.txt', { staged: ChangeKind.ChangeModified })], HEAD, runningOperation()) })).yourTurn;
+
+    expect(merge.title).toBe('Merge stopped on a conflict');
+    expect(merge.detail).toBe('1 file with a conflict · Werk op feature');
+    expect(stepSummary(merge.steps)).toBe('Resolve · 2 of 3');
+
+    const bisect = buildDossiers(sources({ status: status([file('a.txt', { unstaged: ChangeKind.ChangeModified })], HEAD, runningOperation({ kind: OperationKind.OperationBisect })) }));
+
+    expect(bisect.yourTurn).toEqual([]);
+  });
+});

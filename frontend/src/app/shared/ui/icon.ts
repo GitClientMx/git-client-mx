@@ -56,7 +56,11 @@ export type IconName =
   | 'search'
   | 'folder'
   | 'file'
-  | 'book';
+  | 'book'
+  | 'inbox'
+  | 'eye'
+  | 'message'
+  | 'arrow-left';
 
 /**
  * Een klein lijnicoon (16 px) in de kleur van de tekst eromheen. Alleen decoratie: de knop
@@ -312,6 +316,20 @@ export type IconName =
         @case ('book') {
           <svg:path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
           <svg:path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+        }
+        @case ('inbox') {
+          <svg:path d="M22 12h-6l-2 3h-4l-2-3H2" />
+          <svg:path d="M5.5 5.1L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z" />
+        }
+        @case ('eye') {
+          <svg:path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+          <svg:circle cx="12" cy="12" r="3" />
+        }
+        @case ('message') {
+          <svg:path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        }
+        @case ('arrow-left') {
+          <svg:path d="M19 12H5M12 19l-7-7 7-7" />
         }
       }
     </svg>

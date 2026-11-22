@@ -1,0 +1,84 @@
+<section class="main" aria-labelledby="dossiers-your-turn">
+  <header class="main__head">
+    <h1 id="dossiers-your-turn" class="main__title">Your turn</h1>
+    <p class="main__hint">Ordered by how much other work is waiting on it</p>
+  </header>
+
+  @if (overview().yourTurn.length > 0) {
+    <ul class="turns">
+      @for (item of overview().yourTurn; track item.id) {
+        <li>
+          <button type="button" class="turn" (click)="open(item.target)">
+            <span class="kind" [class]="'kind--' + look[item.kind].tone" [title]="look[item.kind].label">
+              <app-icon [name]="look[item.kind].icon" [size]="18" />
+            </span>
+            <span class="turn__text">
+              <span class="turn__top">
+                <span class="turn__title">{{ item.title }}</span>
+                @if (item.note) {
+                  <span class="turn__note" [class]="'turn__note--' + item.noteTone">{{ item.note }}</span>
+                }
+              </span>
+              @if (item.detail) {
+                <span class="turn__detail" [title]="item.detail">{{ item.detail }}</span>
+              }
+            </span>
+            <app-dossier-stepper class="turn__steps" [steps]="item.steps" [compact]="true" />
+            <span class="turn__since">{{ ago(item.since) }}</span>
+          </button>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="empty">
+      <app-icon name="check" />
+      <span><strong>Nothing needs you.</strong> {{ quiet() }}</span>
+    </p>
+  }
+
+  @if (overview().working.length > 0) {
+    <h2 class="main__section">Agents working · nothing to do yet</h2>
+    <ul class="working">
+      @for (agent of overview().working; track agent.id) {
+        <li class="agent">
+          <span class="agent__dot" [class]="'agent__dot--' + agent.tone" aria-hidden="true"></span>
+          <span class="agent__text">
+            <span class="agent__name">{{ agent.name }}</span>
+            <span class="agent__detail">{{ agent.label }}@if (agent.detail) { · {{ agent.detail }}}</span>
+          </span>
+          <span class="agent__since">{{ ago(agent.since) }}</span>
+          <button type="button" class="button" [attr.aria-label]="'Open ' + agent.name" (click)="openAgent(agent.worktree)">Open</button>
+        </li>
+      }
+    </ul>
+  }
+</section>
+
+<aside class="lookup" aria-labelledby="dossiers-look-up">
+  <h2 id="dossiers-look-up" class="lookup__title">Look up</h2>
+  <p class="lookup__hint">Not tasks: things you look up while you work.</p>
+
+  <nav class="lookup__list" aria-label="Look up">
+    <a class="lookup__link" routerLink="/history"><app-icon name="history" /><span>History</span></a>
+    <a class="lookup__link" routerLink="/branches"><app-icon name="branch" /><span>Branches</span></a>
+    <a class="lookup__link" routerLink="/worktrees"><app-icon name="worktree" /><span>All worktrees</span></a>
+    <a class="lookup__link" routerLink="/stashes">
+      <app-icon name="stash" />
+      <span>Parked work</span>
+      @if (stashes.stashes().length > 0) {
+        <span class="lookup__count">{{ stashes.stashes().length }}</span>
+      }
+    </a>
+    <a class="lookup__link" routerLink="/search"><app-icon name="search" /><span>Search</span></a>
+    <a class="lookup__link" routerLink="/browse"><app-icon name="folder" /><span>Browse files</span></a>
+    <a class="lookup__link" routerLink="/compare"><app-icon name="compare" /><span>Compare</span></a>
+  </nav>
+
+  <a class="lookup__back" routerLink="/lost-found">
+    <app-icon name="undo" />
+    <span class="lookup__back-text">
+      <span>Get something back</span>
+      <span class="lookup__hint">Undo, lost commits and snapshots</span>
+    </span>
+  </a>
+</aside>

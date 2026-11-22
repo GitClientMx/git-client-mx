@@ -6,6 +6,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { AssistantStore } from './core/state/assistant-store';
 import { AutoFetchStore } from './core/state/auto-fetch-store';
 import { HealthStore } from './core/state/health-store';
+import { MergeQueueStore } from './core/state/merge-queue-store';
 import { ChangesStore } from './core/state/changes-store';
 import { RemoteUrlStore } from './core/state/remote-url-store';
 import { RepositoryStore } from './core/state/repository-store';
@@ -17,6 +18,7 @@ import { WorktreeStore } from './core/state/worktree-store';
 import { Theme, ThemeService } from './core/theme/theme.service';
 import { Backend } from './core/wails/backend';
 import { AssistantPanel } from './features/assistant/assistant-panel';
+import { buildDossiers } from './features/dossiers/dossier-list';
 import { McpBridge } from './features/mcp/mcp-bridge';
 import { openPalette } from './features/palette/command-palette';
 import { Commands } from './features/palette/commands';
@@ -82,9 +84,25 @@ export class App {
   private readonly changes = inject(ChangesStore);
   private readonly stashes = inject(StashStore);
   private readonly worktrees = inject(WorktreeStore);
+  private readonly queue = inject(MergeQueueStore);
 
-  /** De weergaven, met bij Wijzigingen het aantal gewijzigde bestanden. */
+  /** Hoeveel dossiers op de gebruiker wachten: de telling bij de tab Dossiers. */
+  private readonly yourTurn = computed(
+    () =>
+      buildDossiers({
+        worktrees: this.worktrees.worktrees(),
+        queue: this.queue.items(),
+        status: this.changes.status(),
+        base: this.worktrees.base() || this.queue.base() || 'main',
+      }).yourTurn.length,
+  );
+
+  /**
+   * De weergaven, met bij Dossiers wat op de gebruiker wacht en bij Wijzigingen het aantal
+   * gewijzigde bestanden. Dossiers staat voorop: daar begint richting D (docs/ONTWERP-DOSSIERS.md).
+   */
   protected readonly views = computed<{ path: string; label: string; icon: IconName; count: number }[]>(() => [
+    { path: '/dossiers', label: 'Dossiers', icon: 'inbox', count: this.yourTurn() },
     { path: '/changes', label: 'Changes', icon: 'changes', count: this.changes.status()?.files.length ?? 0 },
     { path: '/history', label: 'History', icon: 'history', count: 0 },
     { path: '/branches', label: 'Branches', icon: 'branch', count: 0 },

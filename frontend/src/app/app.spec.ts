@@ -36,7 +36,7 @@ describe('App', () => {
     const root = await render();
 
     await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
-    await vi.waitFor(() => expect(root.querySelector('.tabs__count')?.textContent).toBe('2'));
+    await vi.waitFor(() => expect(root.querySelector('.tabs__link[href="/changes"] .tabs__count')?.textContent).toBe('2'));
 
     return root;
   }
@@ -115,7 +115,7 @@ describe('App', () => {
     const root = await renderOpen();
     const tabs = (): (string | undefined)[] => [...root.querySelectorAll('.tabs__link')].map((a) => a.textContent?.trim().replace(/\s+/g, ' '));
 
-    await vi.waitFor(() => expect(tabs()).toEqual(['Changes 2', 'History', 'Branches', 'Stashes 1', 'Worktrees', 'Lost & found', 'Search', 'Browse files']));
+    await vi.waitFor(() => expect(tabs()).toEqual(['Dossiers 1', 'Changes 2', 'History', 'Branches', 'Stashes 1', 'Worktrees', 'Lost & found', 'Search', 'Browse files']));
     expect(trigger(root, 'Repository').textContent).toContain('demo');
     expect(trigger(root, 'Branch').textContent).toContain('main');
   });

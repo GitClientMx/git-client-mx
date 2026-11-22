@@ -16,6 +16,12 @@ export const routes: Routes = [
   { path: 'changes', component: ChangesPage, canActivate: [repositoryOpen] },
   { path: 'history', component: HistoryPage, canActivate: [repositoryOpen] },
   {
+    path: 'dossiers',
+    loadComponent: () => import('./features/dossiers/dossiers-page').then((m) => m.DossiersPage),
+    canActivate: [repositoryOpen],
+    title: 'Dossiers — Git Client MX',
+  },
+  {
     path: 'branches',
     loadComponent: () => import('./features/branches/branches-page').then((m) => m.BranchesPage),
     canActivate: [repositoryOpen],
