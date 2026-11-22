@@ -10,12 +10,12 @@ failed. When you want to learn git, you want to know which command belongs to a 
 
 ## What it shows
 
-Open **Command log** with `Ctrl+J`, or from the command palette (`Ctrl+K`). Every time the app asks
+Open **Command log** from the **Look up** menu, with `Ctrl+J`, or from the command palette (`Ctrl+K`). It opens as a tab next to your work, so the **Dossiers** tab is always one click back. Every time the app asks
 git to do something, a line appears, newest on top. This includes background work such as fetching,
 snapshots and the merge queue.
 
-Each line has the full command, the time, how long it took and the exit code. Click a line to see the
-folder it ran in and, when it failed, the first lines of what git said. **Copy command** puts the
+Each line has the full command, the time, how long it took and the exit code. A command that failed is marked with the word **Failed** and a red edge, so you can find it at a glance. Click a line to see
+the folder it ran in and, when it failed, the first lines of what git said. **Copy command** puts the
 command on the clipboard, so you can run it in a terminal.
 
 The fixed options the app adds to every call (such as `-c core.quotepath=false`) are left out, so
@@ -27,6 +27,8 @@ the command reads like one you would type yourself.
 - **Errors only** hides everything that succeeded.
 - **Hide reads** hides commands that only read, like `status` and `log`. They are the most lines.
 - **This repository** shows only commands that ran in the active tab.
+- The counter next to them says how many lines fit, for example "3 of 120 commands". When nothing fits, the page says so and tells you to loosen a filter.
+- **Clear log** empties the list. Nothing is lost that was not already temporary: see below.
 
 ## Report a problem: Copy diagnostics
 

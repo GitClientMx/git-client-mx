@@ -6,6 +6,8 @@ import { CommandLogStore } from '../../core/state/command-log-store';
 import { CommandEntry } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { ErrorBanner } from '../../shared/ui/error-banner';
+import { Icon } from '../../shared/ui/icon';
+import { PluralPipe } from '../../shared/ui/plural-pipe';
 
 /** Hoe vaak het log ververst terwijl de weergave open is. */
 const REFRESH_MS = 2000;
@@ -17,7 +19,7 @@ const REFRESH_MS = 2000;
  */
 @Component({
   selector: 'app-command-log-page',
-  imports: [DatePipe, ErrorBanner],
+  imports: [DatePipe, ErrorBanner, Icon, PluralPipe],
   templateUrl: './command-log-page.html',
   styleUrl: './command-log-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
