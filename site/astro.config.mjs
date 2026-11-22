@@ -43,6 +43,7 @@ export default defineConfig({
             { slug: 'bisect' },
             { slug: 'blame-and-line-history' },
             { slug: 'compare' },
+            { slug: 'repository-insights' },
           ],
         },
         {
@@ -61,7 +62,10 @@ export default defineConfig({
           items: [
             { slug: 'agent-cockpit' },
             { slug: 'merge-queue' },
+            { slug: 'review-agent-work' },
+            { slug: 'learn-from-agents' },
             { slug: 'mcp' },
+            { slug: 'what-claude-sees' },
             { slug: 'claude-in-the-app' },
           ],
         },

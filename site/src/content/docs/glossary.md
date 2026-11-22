@@ -132,3 +132,22 @@ Model Context Protocol, a standard way for Claude Code to ask other programs for
 app offers an MCP endpoint so Claude Code can read the repository you have open. Anything that
 changes something is off by default and asks you first.
  See [Let Claude Code read your repository](../mcp/).
+
+### Merge dossier
+The dialog that tells the whole story of an agent's branch before you merge it: what was asked, what was done, the tests, and the tools to review it.
+See [Review an agent's work](../review-agent-work/).
+
+### Mutation test
+A way to check whether tests notice anything: break the code on purpose, in a small way, and see if a test fails. A change that no test notices
+*survived*. See [Check the tests](../review-agent-work/#check-the-tests).
+
+### Patch id
+A fingerprint of what a commit changes, not of the commit itself. Two commits with the same patch id make the same change, even when a rebase or
+cherry-pick gave them different hashes. The app uses it to say a branch is already in another one. See
+[Clean up old branches](../branches-and-sync/#clean-up-old-branches).
+
+### Hotspot
+A file that changes often, by many people, or in many fixes: a place to look twice. See [Get to know a repository](../repository-insights/#where-to-look-twice-hotspots).
+
+### Backport
+Copying a fix to an older release branch, so that version gets it too. See [Backport: take a fix to a release branch](../history-actions/#backport-take-a-fix-to-a-release-branch).
