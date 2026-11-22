@@ -12,16 +12,30 @@
       (click)="store.tab.set(item.id)"
       (keydown)="onTabKey($event)"
     >
-      {{ item.label }}
+      <span class="views__label">{{ item.label }}</span>
+      @if (count(item.id); as number) {
+        <span class="views__count" [class.views__count--lost]="item.id === 'reflog'">{{ number }}{{ item.id === 'reflog' ? ' lost' : '' }}</span>
+      }
     </button>
   }
 </div>
+
+<p class="lead">{{ lead() }}</p>
 
 @if (store.tab() === 'snapshots') {
   <app-snapshots-panel id="lost-found-panel-snapshots" role="tabpanel" aria-labelledby="lost-found-tab-snapshots" />
 } @else {
   <div id="lost-found-panel-reflog" class="view" role="tabpanel" aria-labelledby="lost-found-tab-reflog">
     <div class="toolbar">
+      <button
+        type="button"
+        class="chip"
+        [attr.aria-pressed]="store.onlyLost()"
+        title="Only commits that are on no branch or tag anymore"
+        (click)="toggleOnlyLost()"
+      >
+        Only lost commits
+      </button>
       <label class="toolbar__field">
         Ref
         <select class="toolbar__select" aria-label="Filter by ref" (change)="onRef($event)">
@@ -31,15 +45,6 @@
           }
         </select>
       </label>
-      <button
-        type="button"
-        class="button button--small"
-        [attr.aria-pressed]="store.onlyLost()"
-        title="Only commits that are on no branch or tag anymore"
-        (click)="toggleOnlyLost()"
-      >
-        Only lost commits
-      </button>
       <span class="toolbar__status" aria-live="polite">
         @if (store.loaded()) {
           {{ store.shown().length }} {{ store.shown().length === 1 ? 'step' : 'steps' }} · {{ store.lostCount() }} lost
@@ -69,10 +74,12 @@
         } @else if (!store.loaded()) {
           <p class="message">Loading…</p>
         } @else if (store.shown().length === 0) {
-          <div class="message">
+          <div class="empty">
             @if (store.onlyLost() && store.entries().length > 0) {
-              <p>No lost commits in the last {{ days }} days.</p>
+              <p class="empty__title">No lost commits</p>
+              <p>No lost commits in the last {{ days }} days. Every commit is still on a branch or a tag.</p>
             } @else {
+              <p class="empty__title">Nothing to find yet</p>
               <p>Nothing in the reflog of the last {{ days }} days.</p>
             }
             <p>
@@ -81,44 +88,54 @@
             </p>
           </div>
         } @else {
-          <ul class="pick-list">
-            @for (entry of store.shown(); track key(entry)) {
-              <li>
-                <button
-                  type="button"
-                  class="pick entry"
-                  [class.pick--selected]="key(entry) === selectedKey()"
-                  [attr.aria-current]="key(entry) === selectedKey() ? 'true' : null"
-                  [attr.data-hash]="entry.hash"
-                  [cdkContextMenuTriggerFor]="entryMenu"
-                  [cdkContextMenuTriggerData]="{ $implicit: entry }"
-                  (click)="store.select(entry)"
-                  (contextmenu)="choose(entry)"
-                >
-                  <!-- &ngsp; houdt een spatie tussen de stukken: anders leest een schermlezer "LostWegmain". -->
-                  <span class="pick__title entry__title">
-                    @if (entry.lost) {
-                      <span class="entry__lost" title="On no branch or tag: only the reflog still knows this commit">Lost</span>&ngsp;
-                    }
-                    <span class="entry__subject">{{ entry.subject }}</span>
-                  </span>
-                  &ngsp;
-                  <span class="pick__meta entry__meta">
-                    <span class="entry__ref" [class.entry__ref--head]="entry.ref === 'HEAD'" [title]="refLabel(entry)">{{ entry.ref }}</span>&ngsp;
-                    <span class="entry__reason">{{ reason(entry) }}</span>
-                  </span>
-                  &ngsp;
-                  <span class="pick__meta entry__meta">
-                    <span class="mono">{{ entry.hash.slice(0, 7) }}</span>
-                    · {{ entry.time | date: 'd MMM, HH:mm' }}
-                    @if (isHead(entry)) {
-                      · HEAD is here
-                    }
-                  </span>
-                </button>
-              </li>
-            }
-          </ul>
+          @for (day of entryDays(); track day.label) {
+            <h2 class="day">{{ day.label }}</h2>
+            <ul class="pick-list">
+              @for (entry of day.items; track key(entry)) {
+                <li>
+                  <button
+                    type="button"
+                    class="pick row entry"
+                    [class.pick--selected]="key(entry) === selectedKey()"
+                    [attr.aria-current]="key(entry) === selectedKey() ? 'true' : null"
+                    [attr.data-hash]="entry.hash"
+                    [cdkContextMenuTriggerFor]="entryMenu"
+                    [cdkContextMenuTriggerData]="{ $implicit: entry }"
+                    (click)="store.select(entry)"
+                    (contextmenu)="choose(entry)"
+                  >
+                    <span class="row__time">{{ entry.time | date: 'HH:mm' }}</span>
+                    &ngsp;
+                    <span class="row__text">
+                      <!-- &ngsp; houdt een spatie tussen de stukken: anders leest een schermlezer "LostWegmain". -->
+                      <span class="pick__title entry__title">
+                        @if (entry.lost) {
+                          <span class="entry__lost" title="On no branch or tag: only the reflog still knows this commit">
+                            <app-icon name="branch" [size]="12" />
+                            Lost
+                          </span>
+                          &ngsp;
+                        }
+                        <span class="entry__subject">{{ entry.subject }}</span>
+                      </span>
+                      &ngsp;
+                      <span class="pick__meta entry__meta">
+                        <span class="entry__ref" [class.entry__ref--head]="entry.ref === 'HEAD'" [title]="refLabel(entry)">{{ entry.ref }}</span>&ngsp;
+                        <span class="entry__reason">{{ reason(entry) }}</span>
+                      </span>
+                      &ngsp;
+                      <span class="pick__meta entry__meta">
+                        <span class="mono">{{ entry.hash.slice(0, 7) }}</span>
+                        @if (isHead(entry)) {
+                          · HEAD is here
+                        }
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              }
+            </ul>
+          }
         }
       </section>
 
@@ -131,29 +148,14 @@
               <p class="step__title">
                 <strong>{{ entry.ref }}</strong> moved here: <span class="selectable">{{ reason(entry) }}</span>
               </p>
-              <p class="step__meta">
-                {{ entry.time | date: 'EEEE d MMMM y, HH:mm' }}
-                @if (entry.lost) {
-                  · <span class="step__lost">This commit is on no branch or tag. Git cleans up such commits after a while; restore it to keep it.</span>
-                }
-              </p>
+              <p class="step__meta">{{ entry.time | date: 'EEEE d MMMM y, HH:mm' }}</p>
             </div>
-            <div class="button-row">
-              <button type="button" class="button button--small" [class.button--primary]="entry.lost" [disabled]="busy()" (click)="restore(entry)">
+            @if (entry.lost) {
+              <p class="note note--warning step__lost">
                 <app-icon name="branch" [size]="14" />
-                Restore as branch…
-              </button>
-              <button
-                type="button"
-                class="button button--small"
-                [disabled]="busy() || isHead(entry)"
-                [title]="isHead(entry) ? 'HEAD is already here' : 'Move ' + branchLabel() + ' to this commit'"
-                (click)="resetTo(entry)"
-              >
-                <app-icon name="reset" [size]="14" />
-                Reset {{ branchLabel() }} to here…
-              </button>
-            </div>
+                <span>This commit is on no branch or tag. Git cleans up such commits after a while; restore it to keep it.</span>
+              </p>
+            }
           </header>
 
           <div class="details__body" [style.--details-width.px]="detailsWidth()">
@@ -186,6 +188,32 @@
         </div>
       } @else if (store.shown().length > 0) {
         <p class="message">Select a step to see its commit.</p>
+      }
+    </div>
+
+    <div class="decision">
+      <span class="decision__text" aria-live="polite">{{ decisionText() }}</span>
+      @if (store.selected(); as entry) {
+        <button
+          type="button"
+          class="button decision__quiet"
+          [disabled]="busy() || isHead(entry)"
+          [title]="isHead(entry) ? 'HEAD is already here' : 'Move ' + branchLabel() + ' to this commit'"
+          (click)="resetTo(entry)"
+        >
+          <app-icon name="reset" [size]="14" />
+          Reset {{ branchLabel() }} to here…
+        </button>
+        <button
+          type="button"
+          class="button button--primary"
+          title="A new branch at this commit; nothing else changes"
+          [disabled]="busy()"
+          (click)="restore(entry)"
+        >
+          <app-icon name="branch" [size]="14" />
+          Restore as branch…
+        </button>
       }
     </div>
   </div>

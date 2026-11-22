@@ -19,12 +19,13 @@ import { AskClaude } from '../assistant/ask-claude';
 import { CommitDetailsView } from '../history/commit-details';
 import { askReset } from '../history/reset-dialog';
 import { StashRetry } from '../stash/stash-retry';
+import { groupByDay } from './lost-found-days';
 import { SnapshotsPanel } from './snapshots-panel';
 
 /** De tabs bovenaan, met hun uitleg. */
 const TABS: readonly { id: LostFoundTab; label: string; title: string }[] = [
-  { id: 'reflog', label: 'Reflog', title: 'Where HEAD and your branches pointed: commits that are on no branch anymore' },
-  { id: 'snapshots', label: 'Snapshots', title: 'Uncommitted work, untracked files included, saved before risky actions and every few minutes' },
+  { id: 'reflog', label: 'Commits', title: 'Where HEAD and your branches pointed: commits that are on no branch anymore' },
+  { id: 'snapshots', label: 'Saved work', title: 'Uncommitted work, untracked files included, saved before risky actions and every few minutes' },
 ];
 
 /**
@@ -79,10 +80,34 @@ export class LostFoundPage {
     return entry === null ? null : reflogKey(entry);
   });
   protected readonly diffLabel = computed(() => this.store.details()?.hash.slice(0, 7) ?? '');
+  /** De lijst per dag, met een kop erboven: "Today", "Yesterday" of een datum. */
+  protected readonly entryDays = computed(() => groupByDay(this.store.shown(), (entry) => entry.time));
+  /** Eén zin onder de tabs over wat de tab toont. */
+  protected readonly lead = computed(() =>
+    this.store.tab() === 'snapshots'
+      ? 'Your uncommitted work, saved before risky actions and every few minutes. Restore puts the files back, and your current work is kept.'
+      : 'Where HEAD and your branches have been. A commit that no branch holds anymore is marked Lost: restore it as a branch to keep it.',
+  );
+  /** Wat de beslissing onderaan zegt, voordat er iets gebeurt. */
+  protected readonly decisionText = computed(() => {
+    const entry = this.store.selected();
+
+    if (entry === null) {
+      return 'Choose a step to restore it or move the branch to it. Nothing changes until you do.';
+    }
+
+    return entry.lost ? 'Restoring puts this commit on a branch again, and git no longer cleans it up.' : 'Resetting can be undone like any other action.';
+  });
 
   constructor() {
 
     this.store.activate();
+  }
+
+  /** Het getal bij een tab: de verloren commits. Saved work heeft er geen, want die laadt pas als je de tab opent. Nul laat het weg. */
+  protected count(tab: LostFoundTab): number {
+
+    return tab === 'reflog' ? this.store.lostCount() : 0;
   }
 
   /** Pijltjes, Home en End wisselen van tab, zoals in Instellingen. */

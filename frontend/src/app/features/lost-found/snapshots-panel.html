@@ -2,7 +2,7 @@
   @if (store.severalWorktrees()) {
     <button
       type="button"
-      class="button button--small"
+      class="chip"
       [attr.aria-pressed]="store.onlyCurrent()"
       title="Only snapshots of the worktree that is open in this tab"
       (click)="toggleOnlyCurrent()"
@@ -10,16 +10,6 @@
       Only this worktree
     </button>
   }
-  <button
-    type="button"
-    class="button button--small"
-    title="Save the uncommitted work now, also untracked files"
-    [disabled]="store.busy()"
-    (click)="store.take()"
-  >
-    <app-icon name="lifebuoy" [size]="14" />
-    Take snapshot
-  </button>
   <span class="toolbar__status" aria-live="polite">
     @if (store.loaded()) {
       {{ store.shown().length }} {{ store.shown().length === 1 ? 'snapshot' : 'snapshots' }} · every {{ minutes }} minutes while open · kept {{ days }} days
@@ -52,7 +42,8 @@
     } @else if (!store.loaded()) {
       <p class="message">Loading…</p>
     } @else if (store.shown().length === 0) {
-      <div class="message">
+      <div class="empty">
+        <p class="empty__title">No saved work yet</p>
         <p>No snapshots of uncommitted work in the last {{ days }} days.</p>
         <p>
           The app saves your uncommitted work, untracked files included, before a hard reset, discarding changes or switching, and every
@@ -61,34 +52,40 @@
         </p>
       </div>
     } @else {
-      <ul class="pick-list">
-        @for (snapshot of store.shown(); track snapshot.hash) {
-          <li>
-            <button
-              type="button"
-              class="pick snapshot"
-              [class.pick--selected]="snapshot.hash === store.selected()?.hash"
-              [attr.aria-current]="snapshot.hash === store.selected()?.hash ? 'true' : null"
-              [attr.data-hash]="snapshot.hash"
-              (click)="store.select(snapshot)"
-            >
-              <span class="pick__title">{{ reason(snapshot) }}</span>
-              &ngsp;
-              <span class="pick__meta snapshot__meta">
-                {{ snapshot.time | date: 'd MMM, HH:mm' }} ·
-                <span class="snapshot__worktree" [class.snapshot__worktree--other]="!snapshot.current" [title]="snapshot.worktree">{{ worktree(snapshot) }}</span>
-                @if (snapshot.branch) {
-                  · {{ snapshot.branch }}
-                }
-              </span>
-              &ngsp;
-              <span class="pick__meta snapshot__files" [title]="filesTitle(snapshot)">
-                {{ snapshot.fileCount }} {{ snapshot.fileCount === 1 ? 'file' : 'files' }}: {{ files(snapshot) }}
-              </span>
-            </button>
-          </li>
-        }
-      </ul>
+      @for (day of snapshotDays(); track day.label) {
+        <h2 class="day">{{ day.label }}</h2>
+        <ul class="pick-list">
+          @for (snapshot of day.items; track snapshot.hash) {
+            <li>
+              <button
+                type="button"
+                class="pick row snapshot"
+                [class.pick--selected]="snapshot.hash === store.selected()?.hash"
+                [attr.aria-current]="snapshot.hash === store.selected()?.hash ? 'true' : null"
+                [attr.data-hash]="snapshot.hash"
+                (click)="store.select(snapshot)"
+              >
+                <span class="row__time">{{ snapshot.time | date: 'HH:mm' }}</span>
+                &ngsp;
+                <span class="row__text">
+                  <span class="pick__title snapshot__title">{{ reason(snapshot) }}</span>
+                  &ngsp;
+                  <span class="pick__meta snapshot__meta">
+                    <span class="snapshot__worktree" [class.snapshot__worktree--other]="!snapshot.current" [title]="snapshot.worktree">{{ worktree(snapshot) }}</span>
+                    @if (snapshot.branch) {
+                      · {{ snapshot.branch }}
+                    }
+                  </span>
+                  &ngsp;
+                  <span class="pick__meta snapshot__files" [title]="filesTitle(snapshot)">
+                    {{ snapshot.fileCount }} {{ snapshot.fileCount === 1 ? 'file' : 'files' }}: {{ files(snapshot) }}
+                  </span>
+                </span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
     }
   </section>
 
@@ -102,42 +99,24 @@
             <strong>{{ reason(snapshot) }}</strong>
           </p>
           <p class="step__meta">
-            {{ snapshot.time | date: 'EEEE d MMMM y, HH:mm' }} · <span class="selectable">{{ snapshot.worktree }}</span>
+            {{ snapshot.time | date: 'EEEE d MMMM y, HH:mm' }} · <span class="selectable mono">{{ snapshot.worktree }}</span>
             @if (snapshot.branch) {
               · branch {{ snapshot.branch }}
             }
           </p>
           @if (otherBase(snapshot)) {
-            <p class="step__meta">
-              Taken on another commit ({{ snapshot.base ? snapshot.base.slice(0, 7) : 'no commits yet' }}) than HEAD now: Restore puts back the
-              files as they were then.
+            <p class="note note--warning">
+              <app-icon name="history" [size]="14" />
+              <span>Taken on another commit ({{ snapshot.base ? snapshot.base.slice(0, 7) : 'no commits yet' }}) than HEAD now: Restore puts back the
+              files as they were then.</span>
             </p>
           }
           @if (snapshot.skipped.length > 0) {
-            <p class="step__meta step__skipped">Not saved, larger than 50 MB: {{ snapshot.skipped.join(', ') }}</p>
+            <p class="note note--danger step__skipped">
+              <app-icon name="file" [size]="14" />
+              <span>Not saved, larger than 50 MB: {{ snapshot.skipped.join(', ') }}</span>
+            </p>
           }
-        </div>
-        <div class="button-row">
-          <button
-            type="button"
-            class="button button--small button--primary"
-            title="Put these files back in the working tree. Your current work is saved as a snapshot first."
-            [disabled]="busy()"
-            (click)="store.restore(snapshot)"
-          >
-            <app-icon name="reset" [size]="14" />
-            Restore
-          </button>
-          <button
-            type="button"
-            class="button button--small"
-            title="Delete this snapshot for good. The other snapshots stay."
-            [disabled]="busy()"
-            (click)="deleteSnapshot(snapshot)"
-          >
-            <app-icon name="trash" [size]="14" />
-            Delete
-          </button>
         </div>
       </header>
 
@@ -171,5 +150,43 @@
     </div>
   } @else if (store.shown().length > 0) {
     <p class="message">Select a snapshot to see its files.</p>
+  }
+</div>
+
+<div class="decision">
+  <span class="decision__text" aria-live="polite">{{ decisionText() }}</span>
+  @if (store.selected(); as snapshot) {
+    <button
+      type="button"
+      class="button decision__quiet decision__quiet--danger"
+      title="Delete this snapshot for good. The other snapshots stay."
+      [disabled]="busy()"
+      (click)="deleteSnapshot(snapshot)"
+    >
+      <app-icon name="trash" [size]="14" />
+      Delete…
+    </button>
+  }
+  <button
+    type="button"
+    class="button"
+    title="Save the uncommitted work now, also untracked files"
+    [disabled]="store.busy()"
+    (click)="store.take()"
+  >
+    <app-icon name="lifebuoy" [size]="14" />
+    Take snapshot
+  </button>
+  @if (store.selected(); as snapshot) {
+    <button
+      type="button"
+      class="button button--primary"
+      title="Put these files back in the working tree. Your current work is saved as a snapshot first."
+      [disabled]="busy()"
+      (click)="store.restore(snapshot)"
+    >
+      <app-icon name="reset" [size]="14" />
+      Restore these files
+    </button>
   }
 </div>

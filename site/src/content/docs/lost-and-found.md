@@ -11,16 +11,16 @@ straight away, but it also doesn't tell you where things went.
 
 ## Two safety nets
 
-Open **Lost & found** with `Ctrl+6`. It has two tabs.
+Open **Lost & found** from the **Look up** menu. It has two tabs: **Commits** and **Saved work**.
 
 ### 1. Commits that are on no branch
 
 Git keeps a private diary of where `HEAD` and your branches pointed, called the **reflog**. Every
 checkout, commit, reset and rebase adds a line. Lost & found shows the last 30 days of that diary
-as a readable list.
+as a readable list, grouped per day.
 
-A commit that no branch or tag leads to anymore is marked: *"This commit is on no branch or tag.
-Git cleans up such commits after a while; restore it to keep it."* Pick it and choose **Restore as
+A commit that no branch or tag leads to anymore is marked **Lost**, and the tab shows how many there are. Pick it and the page says: *"This commit is on no branch or tag.
+Git cleans up such commits after a while; restore it to keep it."* The buttons are in the bar at the bottom. Choose **Restore as
 branch…**, then give the branch a name. The commit is now safe, and you can look at it, merge it or
 cherry-pick it.
 
@@ -40,8 +40,8 @@ uncommitted work:
 - every ten minutes while a repository is open, for the repository and for its other worktrees too (also an agent's worktree that is not open as a tab),
 - whenever you press **Take snapshot**.
 
-Snapshots are kept for seven days, under the **Snapshots** tab. Each one lists the files it holds
-and when it was taken, and you can restore it. Even a `reset --hard` or `clean` that you typed in
+Snapshots are kept for seven days, under the **Saved work** tab. Each one lists the files it holds
+and when it was taken, and you can put its files back with **Restore these files**. Even a `reset --hard` or `clean` that you typed in
 a terminal, outside the app, can be undone from here, as long as the repository was open when the
 snapshot was taken.
 
@@ -49,9 +49,9 @@ You can change both numbers under **Settings > General > Snapshots**: the interv
 default 10) and how long snapshots are kept (1 to 90 days, default 7). A change applies at once.
 Worktrees whose folder is gone are skipped.
 
-![The Snapshots tab with one snapshot selected, listing the two files it holds and the changes in them, and a Restore button](../../assets/screenshots/snapshots.png)
+![The Saved work tab with one snapshot selected, listing the two files it holds and the changes in them, and a Restore these files button](../../assets/screenshots/snapshots.png)
 
-To get rid of one snapshot, select it and press **Delete**. The app asks first: a deleted snapshot
+To get rid of one snapshot, select it and press **Delete…**. The app asks first: a deleted snapshot
 can't be restored, and Undo doesn't bring it back. Your working folder and your other snapshots are
 not touched. Git removes the files themselves a little later, when it next cleans up.
 

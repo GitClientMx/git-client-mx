@@ -13,6 +13,7 @@ import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
 import { CommitDetailsView } from '../history/commit-details';
+import { groupByDay } from './lost-found-days';
 
 /**
  * Het vangnet in Lost & found: links de snapshots van ongecommit werk (wanneer, waarom, van welke
@@ -52,6 +53,14 @@ export class SnapshotsPanel {
   protected readonly busy = computed(() => this.store.busy() || this.operations.busy() || this.operations.operation() !== null);
   protected readonly head = computed(() => this.changes.status()?.head ?? null);
   protected readonly diffLabel = computed(() => this.store.details()?.hash.slice(0, 7) ?? '');
+  /** De snapshots per dag, met een kop erboven: "Today", "Yesterday" of een datum. */
+  protected readonly snapshotDays = computed(() => groupByDay(this.store.shown(), (snapshot) => snapshot.time));
+  /** Wat de beslissing onderaan zegt, voordat er iets gebeurt. */
+  protected readonly decisionText = computed(() =>
+    this.store.selected() === null
+      ? 'Choose a snapshot to put its files back. Nothing changes until you do.'
+      : 'Your current work is saved as a snapshot first, so restoring can be undone.',
+  );
 
   constructor() {
 

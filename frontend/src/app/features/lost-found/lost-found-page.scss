@@ -1,6 +1,6 @@
-// Bovenaan de tabs Reflog en Snapshots. Bij de reflog het filter, daaronder links de reflog en
-// rechts de commit van de gekozen stap: de kop met de acties, en de details en diff naast elkaar
-// zoals in Historie (zie _layout.scss). De snapshots zijn een eigen component.
+// Bovenaan de tabs Commits en Saved work, met één zin over wat de tab toont. Bij Commits daaronder
+// het filter, links de stappen per dag en rechts de commit van de gekozen stap, onderaan de
+// beslissing (zie _layout.scss). Saved work is een eigen component.
 @use 'layout';
 
 :host {
@@ -9,7 +9,8 @@
   height: 100%;
 }
 
-// De tabs, zoals in Instellingen maar compacter: ze staan boven een balk met filters.
+// De tabs, zoals de tabs van de shell: label, een teller in een grijs putje, de actieve vet met een
+// streep in de accentkleur.
 .views {
   display: flex;
   gap: var(--space-1);
@@ -17,6 +18,9 @@
   border-bottom: 1px solid var(--color-border);
 
   &__tab {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
     margin-bottom: -1px;
     padding: var(--space-2) var(--space-3);
     border: 0;
@@ -36,9 +40,33 @@
       font-weight: 600;
     }
   }
+
+  &__count {
+    padding: 0 var(--space-2);
+    border-radius: 999px;
+    background: var(--color-bg-sunken);
+    font-size: var(--font-size-sm);
+    font-weight: 400;
+    line-height: 18px;
+
+    // Een verloren commit vraagt aandacht: het woord "lost" staat erbij, de kleur is de toon.
+    &--lost {
+      background: color-mix(in srgb, var(--color-warning) 14%, transparent);
+      color: var(--color-warning);
+    }
+  }
 }
 
-// De inhoud van de tab Reflog vult de rest van de hoogte.
+// Wat de tab toont, in één zin.
+.lead {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+// De inhoud van de tab Commits vult de rest van de hoogte.
 .view {
   display: flex;
   flex: 1;
@@ -46,12 +74,13 @@
   min-height: 0;
 }
 
-// Een stap: het onderwerp van de commit, dan de ref en waarom, dan hash en tijd.
+// Een stap: het onderwerp van de commit, dan de ref en waarom, dan de hash.
 .entry {
   &__title {
     display: flex;
     align-items: center;
     gap: var(--space-2);
+    font-weight: 500;
   }
 
   &__subject {
@@ -60,14 +89,19 @@
     text-overflow: ellipsis;
   }
 
+  // Een verloren commit: het woord, een icoon en de waarschuwingstoon, nooit alleen kleur.
   &__lost {
+    display: inline-flex;
     flex: none;
-    padding: 0 var(--space-1);
-    border: 1px solid var(--color-danger);
-    border-radius: var(--radius-sm);
-    color: var(--color-danger);
+    align-items: center;
+    gap: var(--space-1);
+    padding: 0 var(--space-2);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-warning) 14%, transparent);
+    color: var(--color-warning);
     font-size: var(--font-size-sm);
-    line-height: 16px;
+    font-weight: 600;
+    line-height: 18px;
   }
 
   &__meta {
@@ -99,8 +133,4 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-}
-
-.step__lost {
-  color: var(--color-danger);
 }

@@ -68,8 +68,8 @@ describe('LostFoundPage', () => {
     expect(rows(root)[0]).toContain('Basis');
     expect(rows(root)[0]).toContain('HEAD reset: moving to HEAD~1');
     expect(rows(root)[0]).toContain('HEAD is here');
-    expect(rows(root)[1]).toMatch(/^Lost Weg HEAD commit/);
-    expect(rows(root)[2]).toMatch(/^Lost Weg main commit/);
+    expect(rows(root)[1]).toMatch(/^\d\d:\d\d Lost Weg HEAD commit/);
+    expect(rows(root)[2]).toMatch(/^\d\d:\d\d Lost Weg main commit/);
     expect(rows(root)[3]).toContain('main commit (initial)');
     expect(rows(root)[3]).not.toContain('Lost');
     expect(root.querySelector('.toolbar__status')?.textContent?.replace(/\s+/g, ' ')).toContain('4 steps · 1 lost commit · last 30 days');
@@ -100,7 +100,7 @@ describe('LostFoundPage', () => {
 
     await vi.waitFor(() => expect(rows(root)).toHaveLength(1));
     expect(button(root, 'Only lost commits')?.getAttribute('aria-pressed')).toBe('true');
-    expect(rows(root)[0]).toMatch(/^Lost Weg main/);
+    expect(rows(root)[0]).toMatch(/^\d\d:\d\d Lost Weg main/);
   });
 
   it('toont de HEAD van een andere worktree met een eigen naam en filter', async () => {
@@ -218,22 +218,22 @@ describe('LostFoundPage', () => {
     backend.snapshots.mockResolvedValue([snapshot('fffffff')]);
     const root = await render();
     const tabs = (): HTMLButtonElement[] => [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-    const tab = (label: string): HTMLButtonElement | undefined => tabs().find((b) => b.textContent?.trim() === label);
+    const tab = (label: string): HTMLButtonElement | undefined => tabs().find((b) => b.querySelector('.views__label')?.textContent?.trim() === label);
 
-    expect(tab('Reflog')?.getAttribute('aria-selected')).toBe('true');
+    expect(tab('Commits')?.getAttribute('aria-selected')).toBe('true');
     expect(backend.snapshots).not.toHaveBeenCalled();
 
-    tab('Snapshots')?.click();
+    tab('Saved work')?.click();
 
     await vi.waitFor(() => expect(root.querySelector('app-snapshots-panel .snapshot')).not.toBeNull());
     expect(backend.snapshots).toHaveBeenCalledWith(REPOSITORY.root);
-    expect(tab('Snapshots')?.getAttribute('aria-selected')).toBe('true');
+    expect(tab('Saved work')?.getAttribute('aria-selected')).toBe('true');
     expect(root.querySelector('.entry')).toBeNull();
 
-    tab('Snapshots')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    tab('Saved work')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
 
     await vi.waitFor(() => expect(root.querySelector('.entry')).not.toBeNull());
-    expect(tab('Reflog')?.getAttribute('aria-selected')).toBe('true');
-    expect(document.activeElement).toBe(tab('Reflog'));
+    expect(tab('Commits')?.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(tab('Commits'));
   });
 });

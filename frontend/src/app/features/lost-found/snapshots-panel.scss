@@ -1,4 +1,5 @@
-// De snapshots: links de lijst, rechts de bestanden en diff van de gekozen snapshot met Restore.
+// Saved work: links de snapshots per dag, rechts de bestanden en diff van de gekozen snapshot,
+// onderaan de beslissing met Restore these files.
 @use 'layout';
 
 :host {
@@ -13,15 +14,23 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-1);
+  gap: var(--space-2);
   margin: var(--space-2) var(--space-3) 0;
-  padding: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-success) 10%, transparent);
+
+  p {
+    margin: 0;
+  }
 }
 
-// Een snapshot: waarom, dan wanneer en van welke worktree, dan de bestanden.
+// Een snapshot: waarom, dan van welke worktree, dan de bestanden.
 .snapshot {
+  &__title {
+    font-weight: 500;
+  }
+
   &__meta,
   &__files {
     min-width: 0;
@@ -38,8 +47,4 @@
   &__command {
     white-space: nowrap;
   }
-}
-
-.step__skipped {
-  color: var(--color-danger);
 }

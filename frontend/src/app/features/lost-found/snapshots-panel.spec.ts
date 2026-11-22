@@ -71,7 +71,7 @@ describe('SnapshotsPanel', () => {
 
     expect(backend.snapshots).toHaveBeenCalledWith(REPOSITORY.root);
     expect(rows(root)).toHaveLength(3);
-    expect(rows(root)[0]).toMatch(/^Before a hard reset 19 Nov, \d\d:30 · this worktree · main 4 files: app\.ts, nieuw\.ts, notities\.md \+1$/);
+    expect(rows(root)[0]).toMatch(/^\d\d:30 Before a hard reset this worktree · main 4 files: app\.ts, nieuw\.ts, notities\.md \+1$/);
     expect(rows(root)[1]).toContain('Automatic, every 10 minutes');
     expect(rows(root)[2]).toContain('Before removing the worktree');
     expect(rows(root)[2]).toContain('agent-one · agent/one');
@@ -127,7 +127,7 @@ describe('SnapshotsPanel', () => {
     await vi.waitFor(() => expect(row(root, 0).getAttribute('aria-current')).toBe('true'));
     backend.snapshots.mockResolvedValue([automatic, agent]);
 
-    button(root, 'Delete')?.click();
+    button(root, 'Delete…')?.click();
     await clickConfirm('Delete');
 
     await vi.waitFor(() => expect(backend.deleteSnapshot).toHaveBeenCalledWith(REPOSITORY.root, beforeReset.hash));
@@ -141,7 +141,7 @@ describe('SnapshotsPanel', () => {
     row(root, 0).click();
     await vi.waitFor(() => expect(row(root, 0).getAttribute('aria-current')).toBe('true'));
 
-    button(root, 'Delete')?.click();
+    button(root, 'Delete…')?.click();
     await clickConfirm('Cancel');
     await vi.waitFor(() => expect(document.querySelector('app-confirm-dialog')).toBeNull());
 
@@ -161,7 +161,7 @@ describe('SnapshotsPanel', () => {
 
     const statusCalls = backend.status.mock.calls.length;
 
-    button(root, 'Restore')?.click();
+    button(root, 'Restore these files')?.click();
 
     await vi.waitFor(() => expect(backend.restoreSnapshot).toHaveBeenCalledWith(REPOSITORY.root, beforeReset.hash));
     await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Restored 4 files. Undo puts back what was there before.'));
@@ -175,8 +175,8 @@ describe('SnapshotsPanel', () => {
     const root = await render();
 
     row(root, 0).click();
-    await vi.waitFor(() => expect(button(root, 'Restore')).toBeDefined());
-    button(root, 'Restore')?.click();
+    await vi.waitFor(() => expect(button(root, 'Restore these files')).toBeDefined());
+    button(root, 'Restore these files')?.click();
 
     await vi.waitFor(() => expect(root.querySelector('app-error-banner')).not.toBeNull());
     const banner = root.querySelector('app-error-banner')?.textContent ?? '';
@@ -191,8 +191,8 @@ describe('SnapshotsPanel', () => {
     const root = await render();
 
     row(root, 1).click();
-    await vi.waitFor(() => expect(button(root, 'Restore')).toBeDefined());
-    button(root, 'Restore')?.click();
+    await vi.waitFor(() => expect(button(root, 'Restore these files')).toBeDefined());
+    button(root, 'Restore these files')?.click();
 
     await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Nothing to restore'));
   });
@@ -227,6 +227,6 @@ describe('SnapshotsPanel', () => {
 
     row(root, 0).click();
 
-    await vi.waitFor(() => expect(button(root, 'Restore')?.disabled).toBe(true));
+    await vi.waitFor(() => expect(button(root, 'Restore these files')?.disabled).toBe(true));
   });
 });

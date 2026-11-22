@@ -629,7 +629,7 @@ async function guideShots() {
   await page.getByText('Restore as branch…').first().waitFor();
   await shot(page, 'lost-found');
 
-  await page.getByRole('tab', { name: /Snapshots/ }).click();
+  await page.getByRole('tab', { name: /Saved work/ }).click();
   await page.getByRole('button', { name: 'Take snapshot' }).click();
   await page.locator('.snapshot').first().waitFor();
   await page.getByRole('button', { name: 'Close' }).click();
