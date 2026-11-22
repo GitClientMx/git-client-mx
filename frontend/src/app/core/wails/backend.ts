@@ -2108,6 +2108,18 @@ export class Backend {
     return call(() => SecretService.RestoreDismissed(root));
   }
 
+  /** Scant de toegevoegde regels van de branch in de worktree op `path` (base...head) op geheimen; wijzigt niets. */
+  scanBranchSecrets(root: string, path: string): Promise<SecretScan> {
+
+    return call(() => SecretService.ScanBranch(root, path));
+  }
+
+  /** De commits waarin de waarde van een vondst van scanBranchSecrets voorkwam; de waarde blijft in de backend. */
+  findBranchSecretInHistory(root: string, path: string, key: string): Promise<SecretHistory> {
+
+    return call(() => SecretService.FindBranchInHistory(root, path, key));
+  }
+
   /** De commits waarin de waarde van een vondst voorkwam of verdween (git log -S); de waarde blijft in de backend. */
   findSecretInHistory(root: string, key: string): Promise<SecretHistory> {
 

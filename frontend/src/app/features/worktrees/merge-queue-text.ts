@@ -73,6 +73,7 @@ export function findingsText(review: QueueReview): string {
  * dezelfde als die van de backend (smellOrder in queue_smells.go): wat het meest zegt, eerst.
  */
 const SMELL_KINDS: Record<SmellKind, { one: string; many: string }> = {
+  [SmellKind.SmellSecret]: { one: 'possible secret', many: 'possible secrets' },
   [SmellKind.SmellSkippedTest]: { one: 'skipped test', many: 'skipped tests' },
   [SmellKind.SmellRemovedTest]: { one: 'removed test file', many: 'removed test files' },
   [SmellKind.SmellSuppressed]: { one: 'suppressed warning', many: 'suppressed warnings' },

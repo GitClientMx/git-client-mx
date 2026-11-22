@@ -23,6 +23,17 @@ export function Dismiss(root: string, keys: string[]): $CancellablePromise<void>
 }
 
 /**
+ * FindBranchInHistory is FindInHistory voor een vondst van ScanBranch: de commits (over alle branches, remotes en
+ * tags) waarin de waarde voorkwam of verdween. Voor een geheim dat in de branch zelf staat, zijn dat meestal de
+ * commits van de branch; staat het ook in de historie van main of een remote, dan is het al gelekt.
+ */
+export function FindBranchInHistory(root: string, path: string, key: string): $CancellablePromise<$models.SecretHistory> {
+    return $Call.ByID(4175840399, root, path, key).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * FindInHistory zoekt de commits waarin de waarde van de vondst met deze sleutel voorkwam of verdween
  * (git log -S, over alle branches, remotes en tags). De waarde blijft in de backend; de frontend krijgt alleen
  * de commits. Staat de waarde al in de historie, dan is het geheim gelekt: eerst roteren.
@@ -45,6 +56,17 @@ export function RestoreDismissed(root: string): $CancellablePromise<void> {
  */
 export function Scan(root: string): $CancellablePromise<$models.SecretScan> {
     return $Call.ByID(3598488288, root).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
+ * ScanBranch zoekt geheimen in wat de branch van de worktree op path sinds de basis (HEAD van root) toevoegde:
+ * de toegevoegde regels van base...head. Het wijzigt niets en houdt geen rekening met wat de gebruiker in
+ * Changes afzette: dit is een controle van de hele branch, geen werklijst.
+ */
+export function ScanBranch(root: string, path: string): $CancellablePromise<$models.SecretScan> {
+    return $Call.ByID(1022444528, root, path).then(($result: any) => {
         return $$createType1($result);
     });
 }
