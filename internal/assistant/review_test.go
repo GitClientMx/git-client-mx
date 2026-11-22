@@ -106,7 +106,7 @@ func TestReviewBranch(t *testing.T) {
 		t.Errorf("review = %+v", review)
 	}
 	content := fmt.Sprint(body["messages"])
-	for _, want := range []string{"Branch: agent/x", "Changed files:", "Diff since the branch split off:", "+console.log('agent')"} {
+	for _, want := range []string{"Branch: agent/x", "Diff since the branch split off:", "+console.log('agent')"} {
 		if !strings.Contains(content, want) {
 			t.Errorf("request mist %q: %s", want, content)
 		}

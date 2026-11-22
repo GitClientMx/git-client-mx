@@ -115,6 +115,7 @@ func NewService(options ServiceOptions) *Service {
 		Model:  s.currentModel,
 		Emit:   options.Emit,
 		Client: options.Client,
+		Refuse: s.confirmSetting,
 	})
 
 	return s
@@ -184,6 +185,13 @@ func (s *Service) Start(_ context.Context, root string, trouble Trouble) (string
 
 // Ask stelt een vraag; het antwoord komt als events.
 func (s *Service) Ask(_ context.Context, id, question string) error {
+	// Het gesprek kan niets vooraf tonen (zie Options.Refuse); met bevestiging vooraf aan begint het niet eens.
+	if root, ok := s.manager.Root(id); ok {
+		if err := s.refuseWhileConfirming(root, "the assistant chat"); err != nil {
+			return err
+		}
+	}
+
 	return toError(s.manager.Ask(id, question))
 }
 
@@ -486,19 +494,18 @@ func (s *Service) SuggestResolution(ctx context.Context, root, path, text, ours,
 		return nil, &services.Error{Code: CodeNoKey}
 	}
 
-	blocks, err := SuggestResolution(ctx, path, text, ours, theirs, s.resolveIntents(ctx, root, path), s.currentModel(), key, s.options.Client...)
-	switch {
-	case err == nil:
-		return blocks, nil
-	case errors.Is(err, ErrNoConflicts):
-		return nil, &services.Error{Code: CodeNoConflicts}
-	case errors.Is(err, context.Canceled):
-		return nil, &services.Error{Code: services.CodeCancelled}
-	default:
-		problem := classify(err)
-
-		return nil, &services.Error{Code: CodeProblem, Detail: problem.Kind + ": " + problem.Detail}
+	if err := s.refuseWhileConfirming(root, "conflict suggestion"); err != nil {
+		return nil, err
 	}
+
+	prompt, err := BuildResolutionPrompt(root, path, text, ours, theirs, s.resolveIntents(ctx, root, path), s.currentModel())
+	if err != nil {
+		return nil, resolutionError(err)
+	}
+
+	blocks, err := CompleteResolution(ctx, s.commandLog(), prompt, key, nil, s.options.Client...)
+
+	return blocks, resolutionError(err)
 }
 
 // resolveIntents zoekt op wat de kanten van de conflicten in path wilden. Lukt dat niet, dan gaat het voorstel
@@ -562,6 +569,12 @@ func (s *Service) AskHistory(ctx context.Context, root, question string) (Histor
 		return HistoryAnswer{}, &services.Error{Code: CodeNoKey}
 	}
 
+	// Claude leest hier zelf, via git-commando's: wat er gaat bestaat pas tijdens het gesprek en kan dus niet vooraf
+	// getoond worden. Met bevestiging vooraf aan is deze functie dan niet beschikbaar.
+	if err := s.refuseWhileConfirming(root, "history questions"); err != nil {
+		return HistoryAnswer{}, err
+	}
+
 	answer, err := AskHistory(ctx, s.options.Runner, root, question, s.currentModel(), key, s.options.Client...)
 	switch {
 	case err == nil:
@@ -589,19 +602,13 @@ func (s *Service) ReviewStaged(ctx context.Context, root string) (Review, error)
 		return Review{}, &services.Error{Code: CodeNoKey}
 	}
 
-	review, err := ReviewStaged(ctx, s.options.Runner, root, s.currentModel(), key, s.options.Client...)
-	switch {
-	case err == nil:
-		return review, nil
-	case errors.Is(err, ErrNothingStaged):
-		return Review{}, &services.Error{Code: CodeNothingStaged}
-	case errors.Is(err, context.Canceled):
-		return Review{}, &services.Error{Code: services.CodeCancelled}
-	default:
-		problem := classify(err)
-
-		return Review{}, &services.Error{Code: CodeProblem, Detail: problem.Kind + ": " + problem.Detail}
+	if err := s.refuseWhileConfirming(root, "review"); err != nil {
+		return Review{}, err
 	}
+
+	review, err := ReviewStaged(ctx, s.options.Runner, root, s.currentModel(), key, s.options.Client...)
+
+	return review, promptError(err)
 }
 
 // ReviewBranch laat Claude nakijken wat head binnenbrengt sinds hij van base afsplitste, voor de
@@ -615,6 +622,12 @@ func (s *Service) ReviewBranch(ctx context.Context, root, base, head, branch str
 	key := s.currentKey()
 	if key == "" {
 		return services.QueueReview{}, &services.Error{Code: CodeNoKey}
+	}
+
+	// De wachtrij vraagt dit op de achtergrond, zonder dat er een gebruiker is die een preview kan bekijken: met
+	// bevestiging vooraf aan slaat de wachtrij de review over.
+	if err := s.refuseWhileConfirming(root, "branch review"); err != nil {
+		return services.QueueReview{}, err
 	}
 
 	review, err := ReviewBranch(ctx, s.options.Runner, root, base, head, branch, s.currentModel(), key, s.options.Client...)
@@ -645,17 +658,15 @@ func (s *Service) WriteMergeMessage(ctx context.Context, root string, dossier se
 		return "", &services.Error{Code: CodeNoKey}
 	}
 
-	message, err := WriteMergeMessage(ctx, s.options.Runner, root, dossier, key, s.options.Client...)
-	switch {
-	case err == nil:
-		return message, nil
-	case errors.Is(err, context.Canceled):
-		return "", &services.Error{Code: services.CodeCancelled}
-	default:
-		problem := classify(err)
-
-		return "", &services.Error{Code: CodeProblem, Detail: problem.Kind + ": " + problem.Detail}
+	// Ook dit loopt zonder dat een gebruiker een preview ziet (de wachtrij, en Merge into): met bevestiging vooraf aan
+	// geldt het sjabloon.
+	if err := s.refuseWhileConfirming(root, "merge message"); err != nil {
+		return "", err
 	}
+
+	message, err := WriteMergeMessage(ctx, s.options.Runner, root, dossier, key, s.options.Client...)
+
+	return message, promptError(err)
 }
 
 // SuggestRules laat Claude uit de herhalende afwijzingen en herstelrondes van root regels voorstellen
@@ -675,24 +686,23 @@ func (s *Service) SuggestRules(ctx context.Context, root string) (RuleSuggestion
 		return RuleSuggestion{}, &services.Error{Code: CodeNoKey}
 	}
 
+	if err := s.refuseWhileConfirming(root, "suggest rules"); err != nil {
+		return RuleSuggestion{}, err
+	}
+
 	events, err := s.options.Lessons(ctx, root)
 	if err != nil {
 		return RuleSuggestion{}, err
 	}
 
-	suggestion, err := SuggestRules(ctx, root, events, s.currentModel(), key, s.options.Client...)
-	switch {
-	case err == nil:
-		return suggestion, nil
-	case errors.Is(err, ErrNoRecurring):
-		return RuleSuggestion{}, &services.Error{Code: CodeNoRecurring}
-	case errors.Is(err, context.Canceled):
-		return RuleSuggestion{}, &services.Error{Code: services.CodeCancelled}
-	default:
-		problem := classify(err)
-
-		return RuleSuggestion{}, &services.Error{Code: CodeProblem, Detail: problem.Kind + ": " + problem.Detail}
+	prompt, err := BuildRulesPrompt(root, events, s.currentModel())
+	if err != nil {
+		return RuleSuggestion{}, rulesError(err)
 	}
+
+	suggestion, err := CompleteRules(ctx, s.commandLog(), prompt, root, events, key, nil, s.options.Client...)
+
+	return suggestion, rulesError(err)
 }
 
 // RestorePoints zijn de herstelpunten van root, het nieuwste eerst.

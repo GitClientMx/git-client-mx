@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 
+	"git-client-mx/internal/git"
 	"git-client-mx/internal/redact"
 )
 
@@ -70,61 +70,74 @@ const (
 	maxIntentLine = 1500
 )
 
-// SuggestResolution vraagt Claude om een oplossing voor elk conflict in text, het resultaat zoals
-// de editor het toont. ours en theirs zijn de namen van de twee kanten; intents zeggen wat elke
-// kant wilde, en gaan net als de rest door redact.Secrets.
+// ErrRedactedAnswer betekent: Claude kreeg een geheim in het bestand niet te zien (het was weggepoetst) en zijn
+// voorstel bevat de plaatsvervanger; dat voorstel zou het geheim in het bestand vervangen, dus het wordt niet getoond.
+var ErrRedactedAnswer = errors.New("the suggestion contains " + redact.Marker + ": a secret in this file was hidden from Claude, so resolve these conflicts by hand")
+
+// SuggestResolution vraagt Claude om een oplossing voor elk conflict in text, het resultaat zoals de editor het toont,
+// zonder de preview te tonen. ours en theirs zijn de namen van de twee kanten; intents zeggen wat elke kant wilde. De
+// service gebruikt BuildResolutionPrompt en CompleteResolution zelf, zodat de gebruiker kan zien wat er gaat en de
+// aanroep een regel in het commandolog krijgt.
 func SuggestResolution(ctx context.Context, path, text, ours, theirs string, intents ResolveIntents, model, key string, extra ...option.RequestOption) ([]BlockResolution, error) {
-	blocks := countConflicts(text)
-	if blocks == 0 {
-		return nil, ErrNoConflicts
-	}
-	if len(text) > maxResolveText {
-		return nil, problemError{ProblemTooLong}
-	}
-
-	content := fmt.Sprintf("File: %s\nOurs: %s (the current branch)\nTheirs: %s (incoming)\nConflict blocks: %d\n\n%sThe file in the editor:\n%s",
-		path, ours, theirs, blocks, intentSection(intents), text)
-
-	params := anthropic.BetaMessageNewParams{
-		Model:     anthropic.Model(model),
-		MaxTokens: resolveTokens,
-		System:    []anthropic.BetaTextBlockParam{{Text: resolvePrompt}},
-		Messages:  []anthropic.BetaMessageParam{anthropic.NewBetaUserMessage(anthropic.NewBetaTextBlock(content))},
-	}
-	// Denken helpt bij het samenvoegen; Haiku krijgt het eenvoudige verzoek.
-	if withUpdates(model) {
-		params.Thinking = anthropic.BetaThinkingConfigParamUnion{OfAdaptive: &anthropic.BetaThinkingConfigAdaptiveParam{}}
-		params.OutputConfig = anthropic.BetaOutputConfigParam{Effort: anthropic.BetaOutputConfigEffortMedium}
-	}
-
-	// Streamen: met denken en een lang bestand kan het antwoord even duren.
-	client := anthropic.NewClient(clientOptions(key, extra)...)
-	stream := client.Beta.Messages.NewStreaming(ctx, params)
-	message := anthropic.BetaMessage{}
-	for stream.Next() {
-		if err := message.Accumulate(stream.Current()); err != nil {
-			return nil, err
-		}
-	}
-	if err := stream.Err(); err != nil {
+	prompt, err := BuildResolutionPrompt("", path, text, ours, theirs, intents, model)
+	if err != nil {
 		return nil, err
 	}
 
-	switch message.StopReason {
-	case anthropic.BetaStopReasonRefusal:
-		return nil, problemError{ProblemRefused}
-	case anthropic.BetaStopReasonMaxTokens:
-		return nil, problemError{ProblemTooLong}
+	return CompleteResolution(ctx, nil, prompt, key, nil, extra...)
+}
+
+// BuildResolutionPrompt bouwt wat Claude te lezen krijgt: de kop, de intenties van de kanten (die de gebruiker kan
+// doorstrepen) en het bestand zoals de editor het toont. Het bestand gaat, net als al het andere, door redact.Secrets;
+// een geheim erin staat dus als <redacted> in de preview. root is de repository waarvoor het geldt.
+func BuildResolutionPrompt(root, path, text, ours, theirs string, intents ResolveIntents, model string) (Prompt, error) {
+	blocks := countConflicts(text)
+	if blocks == 0 {
+		return Prompt{}, ErrNoConflicts
+	}
+	if len(text) > maxResolveText {
+		return Prompt{}, problemError{ProblemTooLong}
 	}
 
-	var answer strings.Builder
-	for _, block := range message.Content {
-		if block.Type == "text" {
-			answer.WriteString(block.Text)
+	prompt := jsonPrompt("resolve", "conflict resolution for "+path, model, resolvePrompt, root, resolveTokens)
+	prompt.Parts = []PromptPart{
+		newPart("header", "Context", fmt.Sprintf("File: %s\nOurs: %s (the current branch)\nTheirs: %s (incoming)\nConflict blocks: %d", path, ours, theirs, blocks), false),
+	}
+	if section := strings.TrimRight(intentSection(intents), "\n"); section != "" {
+		prompt.Parts = append(prompt.Parts, newPart("intents", "What each side wanted", section, true))
+	}
+	prompt.Parts = append(prompt.Parts, newPart("file", path, "The file in the editor:\n"+text, false))
+
+	return prompt, nil
+}
+
+// CompleteResolution stuurt de Prompt van BuildResolutionPrompt, zonder de stukken in excluded, en leest voor elk
+// blok het voorstel terug. log is het commandolog (nil mag).
+func CompleteResolution(ctx context.Context, log *git.CommandLog, prompt Prompt, key string, excluded []string, extra ...option.RequestOption) ([]BlockResolution, error) {
+	blocks := 0
+	for _, part := range prompt.Parts {
+		if part.ID == "file" {
+			blocks = countConflicts(part.Text)
 		}
 	}
 
-	return parseResolution(answer.String(), blocks)
+	text, err := prompt.Complete(ctx, log, key, excluded, extra...)
+	if err != nil {
+		return nil, err
+	}
+
+	resolutions, err := parseResolution(text, blocks)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, resolution := range resolutions {
+		if strings.Contains(resolution.Text, redact.Marker) {
+			return nil, ErrRedactedAnswer
+		}
+	}
+
+	return resolutions, nil
 }
 
 // intentSection zet de intenties van de kanten voor het bestand; leeg als geen van beide kanten er

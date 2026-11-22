@@ -135,6 +135,10 @@ type Options struct {
 	Emit  func(Event)
 	// Client komt achter de opties van de client; de tests zetten er een eigen adres in.
 	Client []option.RequestOption
+	// Refuse zegt of de repository root om bevestiging vooraf vraagt (roadmap 72). Het gesprek leest zelf, met
+	// git-commando's, en wat er gaat bestaat pas tijdens het gesprek: het kan niet vooraf getoond worden. Voor elke
+	// ronde naar Claude weigert de lus daarom als dit waar is. Nil betekent: nooit.
+	Refuse func(root string) bool
 }
 
 // Manager houdt de gesprekken bij.
@@ -345,6 +349,10 @@ func (m *Manager) run(ctx context.Context, c *conversation, key string, history 
 	wroteText := false
 
 	for range maxRounds {
+		if m.options.Refuse != nil && m.options.Refuse(c.root) {
+			return nil, total, problemError{ProblemConfirm}
+		}
+
 		stream := client.Beta.Messages.NewStreaming(ctx, requestParams(model, messages))
 		message := anthropic.BetaMessage{}
 		separated := false

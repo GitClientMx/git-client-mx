@@ -23,6 +23,8 @@ const (
 	ProblemTooLong    = "tooLong"
 	ProblemRounds     = "rounds"
 	ProblemAPI        = "api"
+	// ProblemConfirm: de repository vraagt om bevestiging vooraf (roadmap 72) en dit gesprek kan niets vooraf tonen.
+	ProblemConfirm = "confirm"
 )
 
 // Problem is wat er misging: een soort, en de tekst van de API of de fout erbij.
