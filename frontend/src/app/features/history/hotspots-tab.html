@@ -73,7 +73,6 @@
               <span class="entry__dir">{{ folder }}</span>
             }
           </span>
-          <span class="list__cell list__cell--type" role="gridcell">{{ type(file) }}</span>
           <span class="list__cell" role="gridcell">
             <span class="risk" [class.risk--high]="file.risk === risks.RiskHigh" [class.risk--medium]="file.risk === risks.RiskMedium" [title]="explanation(file)">
               {{ label(file) }}

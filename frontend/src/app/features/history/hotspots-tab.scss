@@ -54,7 +54,7 @@
 }
 
 // De lijst met kolommen: dezelfde opmaak als Browse files (styles/_file-list.scss).
-@include file-list.file-list(minmax(14rem, 1fr) 6.5rem 6.5rem repeat(4, 5rem) 5.5rem 7rem);
+@include file-list.file-list(minmax(14rem, 1fr) 6.5rem repeat(4, 5rem) 5.5rem 7rem);
 
 // De map achter de bestandsnaam: grijs en korter, zodat de naam leest als in Verkenner.
 .entry__dir {

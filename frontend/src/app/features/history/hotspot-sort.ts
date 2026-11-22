@@ -1,8 +1,7 @@
 import { Hotspot, RiskLevel } from '../../core/wails/backend';
-import { fileType } from '../browse/entry-list';
 
 /** De kolommen van de lijst waarop te sorteren valt. */
-export type HotspotColumn = 'path' | 'type' | 'risk' | 'commits' | 'authors' | 'fixes' | 'reverts' | 'size' | 'lastChange';
+export type HotspotColumn = 'path' | 'risk' | 'commits' | 'authors' | 'fixes' | 'reverts' | 'size' | 'lastChange';
 
 /** Hoe de lijst gesorteerd staat. */
 export interface HotspotSort {
@@ -27,7 +26,7 @@ export function fileDir(path: string): string {
   return slash < 0 ? '' : path.slice(0, slash);
 }
 
-function value(file: Hotspot, column: Exclude<HotspotColumn, 'path' | 'type'>): number {
+function value(file: Hotspot, column: Exclude<HotspotColumn, 'path'>): number {
 
   switch (column) {
     case 'risk':
@@ -48,21 +47,13 @@ export function sortHotspots(files: readonly Hotspot[], sort: HotspotSort): Hots
   const direction = sort.descending ? -1 : 1;
 
   return [...files].sort((a, b) => {
-    let primary: number;
-
-    if (sort.column === 'path') {
-      primary = a.path.localeCompare(b.path);
-    } else if (sort.column === 'type') {
-      primary = fileType(fileName(a.path)).localeCompare(fileType(fileName(b.path)));
-    } else {
-      primary = value(a, sort.column) - value(b, sort.column);
-    }
+    const primary = sort.column === 'path' ? a.path.localeCompare(b.path) : value(a, sort.column) - value(b, sort.column);
 
     return direction * primary || b.commits - a.commits || a.path.localeCompare(b.path);
   });
 }
 
-/** De sortering na een klik op een kop: dezelfde kolom keert om, een andere begint met de hoogste waarde (bij naam en soort: A eerst). */
+/** De sortering na een klik op een kop: dezelfde kolom keert om, een andere begint met de hoogste waarde (bij naam: A eerst). */
 export function toggleSort(sort: HotspotSort, column: HotspotColumn): HotspotSort {
 
   if (sort.column === column) {
@@ -70,7 +61,7 @@ export function toggleSort(sort: HotspotSort, column: HotspotColumn): HotspotSor
     return { column, descending: !sort.descending };
   }
 
-  return { column, descending: column !== 'path' && column !== 'type' };
+  return { column, descending: column !== 'path' };
 }
 
 /** Het label bij een risico-aanwijzing, in woorden die niets beloven. */

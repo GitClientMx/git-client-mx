@@ -23,13 +23,6 @@ describe('sortHotspots', () => {
     expect(files.map((file) => file.path)).toEqual(['b.go', 'a.go', 'c.go']);
   });
 
-  it('sorteert op soort bestand, A eerst, en breekt gelijke soorten op commits', () => {
-    const mixed = [hotspot({ path: 'x/b.md', commits: 1 }), hotspot({ path: 'x/a.go', commits: 2 }), hotspot({ path: 'c.go', commits: 7 })];
-
-    expect(sortHotspots(mixed, { column: 'type', descending: false }).map((file) => file.path)).toEqual(['c.go', 'x/a.go', 'x/b.md']);
-    expect(toggleSort({ column: 'commits', descending: true }, 'type')).toEqual({ column: 'type', descending: false });
-  });
-
   it('keert dezelfde kolom om en begint een andere aflopend, het pad oplopend', () => {
     expect(toggleSort({ column: 'commits', descending: true }, 'commits')).toEqual({ column: 'commits', descending: false });
     expect(toggleSort({ column: 'commits', descending: false }, 'authors')).toEqual({ column: 'authors', descending: true });
@@ -159,18 +152,16 @@ describe('HotspotsTab', () => {
     expect(root.querySelector('[role="columnheader"][aria-sort="ascending"]')?.textContent).toContain('Name');
   });
 
-  it('toont de naam met de map erachter en het soort bestand, zoals Browse files', async () => {
+  it('toont de naam met de map erachter, zoals Browse files', async () => {
     const root = await render();
     const first = root.querySelector('.entry') as HTMLElement;
 
     expect(first.querySelector('.entry__name')?.textContent?.trim()).toBe('engine.go');
     expect(first.querySelector('.entry__dir')?.textContent?.trim()).toBe('src');
-    expect(first.querySelector('.list__cell--type')?.textContent?.trim()).toBe('GO file');
 
     const last = root.querySelectorAll('.entry')[2];
 
     expect(last.querySelector('.entry__dir')).toBeNull();
-    expect(last.querySelector('.list__cell--type')?.textContent?.trim()).toBe('MD file');
   });
 
   it('kiest een rij met een klik en opent de commits met een dubbelklik', async () => {

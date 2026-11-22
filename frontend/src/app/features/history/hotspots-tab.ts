@@ -6,7 +6,6 @@ import { Hotspot, RiskLevel } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { formatSize, inputValue, plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
-import { fileType } from '../browse/entry-list';
 import { DEFAULT_HOTSPOT_SORT, fileDir, fileName, HotspotColumn, HotspotSort, riskExplanation, riskLabel, sortHotspots, toggleSort } from './hotspot-sort';
 
 /** Een kolom van de lijst, voor de koppen. `end`: rechts uitgelijnd, zoals getallen. */
@@ -19,7 +18,6 @@ interface Column {
 
 const COLUMNS: readonly Column[] = [
   { id: 'path', label: 'Name', title: 'Sort by path' },
-  { id: 'type', label: 'Type', title: 'Sort by the kind of file' },
   { id: 'risk', label: 'Risk hint', title: 'Sort by risk hint: a score from fixed rules, not a prediction' },
   { id: 'commits', label: 'Commits', title: 'Sort by the number of commits that changed the file', end: true },
   { id: 'authors', label: 'Authors', title: 'Sort by the number of different authors', end: true },
@@ -130,11 +128,6 @@ export class HotspotsTab {
   protected dir(file: Hotspot): string {
 
     return fileDir(file.path);
-  }
-
-  protected type(file: Hotspot): string {
-
-    return fileType(fileName(file.path));
   }
 
   protected size(file: Hotspot): string {
