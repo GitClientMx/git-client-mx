@@ -159,8 +159,8 @@ describe('App', () => {
     trigger(root, 'Repository').click();
     await vi.waitFor(() => expect(button(document, 'ander')).toBeDefined());
     expect(button(document, 'Open repository')).toBeDefined();
-    expect(button(document, 'weg')?.textContent).toContain('Folder not found');
-    expect(button(document, 'weg')?.hasAttribute('disabled')).toBe(true);
+    // Een map die er niet meer is, staat niet in het menu; op het startscherm wel.
+    expect(button(document, 'weg')).toBeUndefined();
     button(document, 'ander')?.click();
 
     await vi.waitFor(() => expect(backend.openRepository).toHaveBeenCalledWith('C:\\projects\\ander'));
