@@ -9,6 +9,10 @@ export function routineStatus(routine: RoutineInfo): string {
 
   const parts: string[] = [routine.lastRun === null ? 'never ran' : `last ran ${routine.lastRun.toLocaleString()}`];
 
+  if (routine.lastResult === 'nothing') {
+    parts.push('last run: nothing found');
+  }
+
   if (routine.openBranch !== '') {
     parts.push(routine.openState === 'proposed' ? `proposal waiting: ${routine.openBranch}` : `branch ${routine.openBranch} has no proposal yet`);
   }

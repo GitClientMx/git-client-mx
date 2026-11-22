@@ -1,9 +1,10 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
+import { PromptStore } from '../../core/state/prompt-store';
 import { inputValue } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
-import { promptFields } from './prompt-library-text';
+import { labelOptions, normalizeLabel, promptFields, suggestionText } from './prompt-library-text';
 
 /** Het grootste aantal pogingen van één opdracht; zoals `MaxAttempts` in Go. */
 export const MAX_ATTEMPTS = 3;
@@ -21,12 +22,15 @@ export interface NewAgentChoice {
   task: string;
   attempts: number;
   start: AgentStart;
+  /** De soort taak (refactor, test, ...), klein geschreven; leeg als de gebruiker er geen koos. */
+  label: string;
 }
 
 /** Een naam en een opdracht die al ingevuld staan, bijvoorbeeld uit een issue. */
 export interface NewAgentInitial {
   name: string;
   task: string;
+  label?: string;
 }
 
 /** Wat de dialoog nodig heeft: de branch waar de worktrees vanaf beginnen, en eventueel wat al ingevuld staat. */
@@ -123,6 +127,28 @@ export function taskError(task: string): string | null {
         <p class="dialog__hint">Fill in before you create the agent: {{ fields().join(', ') }}</p>
       }
 
+      <label class="field">
+        <span>Kind of task <span class="field__optional">(optional)</span></span>
+        <input
+          class="field__input"
+          list="new-agent-labels"
+          placeholder="refactor, test, ui, migration, bugfix, docs, or your own"
+          maxlength="30"
+          autocomplete="off"
+          spellcheck="false"
+          [value]="label()"
+          (input)="label.set(value($event))"
+        />
+      </label>
+      <datalist id="new-agent-labels">
+        @for (option of options(); track option) {
+          <option [value]="option"></option>
+        }
+      </datalist>
+      @if (suggestion(); as hint) {
+        <p class="dialog__hint new-agent__suggestion">{{ hint }}</p>
+      }
+
       <div class="new-agent__row">
         <fieldset class="choice">
           <legend class="dialog__hint">Attempts</legend>
@@ -187,6 +213,17 @@ export class NewAgentDialog {
   protected readonly task = signal(this.context.initial?.task ?? '');
   protected readonly attempts = signal(1);
   protected readonly start = signal<AgentStart>('terminal');
+  protected readonly label = signal(this.context.initial?.label ?? '');
+
+  private readonly prompts = inject(PromptStore);
+  protected readonly options = computed(() => labelOptions(this.prompts.labels()));
+  /** De suggestie voor het gekozen label, met de aantallen; leeg zolang er te weinig gegevens zijn. */
+  protected readonly suggestion = computed(() => {
+    const label = normalizeLabel(this.label());
+    const found = this.prompts.suggestions().find((item) => item.label === label);
+
+    return found === undefined ? null : suggestionText(found);
+  });
 
   protected readonly nameError = computed(() => agentNameError(this.name().trim(), this.attempts()));
   protected readonly taskError = computed(() => taskError(this.task()));
@@ -220,7 +257,7 @@ export class NewAgentDialog {
       return;
     }
 
-    this.ref.close({ name: this.name().trim(), task: this.task().trim(), attempts: this.attempts(), start: this.start() });
+    this.ref.close({ name: this.name().trim(), task: this.task().trim(), attempts: this.attempts(), start: this.start(), label: normalizeLabel(this.label()) });
   }
 }
 

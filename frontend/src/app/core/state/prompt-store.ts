@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { Backend, PromptCounts, PromptLibrary, PromptRecord } from '../wails/backend';
+import { Backend, PromptCounts, PromptLabel, PromptLibrary, PromptRecord, PromptSuggestion } from '../wails/backend';
 import { ActionState } from './action-state';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
@@ -34,6 +34,10 @@ export class PromptStore {
   readonly minSample = computed(() => this.state()?.minSample ?? 0);
   /** Of er genoeg afgeronde opdrachten zijn; zo niet, dan zegt de lijst "too little data". */
   readonly enough = computed(() => this.state()?.enough ?? false);
+  /** Het overzicht per soort taak (label), de meest gebruikte eerst. */
+  readonly labels = computed<PromptLabel[]>(() => this.state()?.labels ?? []);
+  /** Per label de suggestie voor New agent; alleen labels met genoeg gegevens staan erin. */
+  readonly suggestions = computed<PromptSuggestion[]>(() => this.state()?.suggestions ?? []);
   readonly busy = this.action.busy;
   readonly error = this.action.error;
 
@@ -84,6 +88,20 @@ export class PromptStore {
     } catch {
       // De bibliotheek is bijzaak; zonder lijst toont de pagina hem gewoon niet.
     }
+  }
+
+  /** Geeft een opdracht een ander label; leeg haalt het weg. */
+  async setLabel(record: PromptRecord, label: string): Promise<boolean> {
+
+    const root = this.root();
+
+    if (root === null || this.action.busy()) {
+      return false;
+    }
+
+    const result = await this.action.run(() => this.backend.setPromptLabel(root, record.id, label), { after: () => this.load() });
+
+    return result.ok;
   }
 
   /** Haalt één opdracht uit de bibliotheek. */

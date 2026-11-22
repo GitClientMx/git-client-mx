@@ -20,6 +20,7 @@ function routine(overrides: Partial<RoutineInfo> = {}): RoutineInfo {
     openBranch: '',
     openState: '',
     lastRun: null,
+    lastResult: '',
     rejected: 0,
     canRun: true,
     whyNot: '',
@@ -133,5 +134,13 @@ describe('routineStatus', () => {
     expect(routineStatus(routine({ rejected: 2, openBranch: 'agent/x', openState: 'waiting', lastRun: new Date('2026-11-21T03:00:00Z') }))).toContain(
       'branch agent/x has no proposal yet · 2 rejections in a row',
     );
+  });
+
+  it('zegt dat de laatste run niets vond, en dat de routine weer kan', () => {
+    const found = routine({ lastRun: new Date('2026-11-21T03:00:00Z'), lastResult: 'nothing' });
+
+    expect(routineStatus(found)).toContain('last run: nothing found');
+    expect(routineStatus(found)).not.toContain('branch');
+    expect(routineStatus(routine({ lastRun: new Date('2026-11-21T03:00:00Z'), lastResult: 'proposed' }))).not.toContain('nothing found');
   });
 });

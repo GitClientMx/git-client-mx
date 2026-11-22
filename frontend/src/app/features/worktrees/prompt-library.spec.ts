@@ -22,6 +22,7 @@ function record(id: string, overrides: Partial<PromptRecord> = {}): PromptRecord
     branch: `agent/${id}`,
     path: `${REPOSITORY.root}\\.claude\\worktrees\\${id}`,
     task: `Task ${id} for the parser`,
+    label: '',
     model: 'claude-opus-4',
     created: new Date(2026, 10, 21),
     outcome: 'open',
@@ -143,6 +144,55 @@ describe('Promptbibliotheek op de worktrees-pagina', () => {
 
     await vi.waitFor(() => expect((form.querySelector('textarea') as HTMLTextAreaElement).value).toBe('Fix {bug} in {file} and add a test'));
     expect(form.textContent).toContain('Fill in before you create the agent: {bug}, {file}');
+  });
+
+  it('toont het overzicht per label, met te weinig gegevens onder de drempel en zonder uitspraak over het beste', async () => {
+    backend.promptLibrary.mockResolvedValue(
+      promptLibrary([record('a', { label: 'refactor', outcome: 'merged' })], {
+        labels: [
+          {
+            label: 'refactor',
+            total: 6,
+            open: 0,
+            clean: 4,
+            repaired: 1,
+            rejected: 1,
+            finished: 6,
+            enough: true,
+            models: [
+              { model: 'opus', finished: 5, clean: 4, enough: true },
+              { model: 'sonnet', finished: 1, clean: 0, enough: false },
+            ],
+          },
+          { label: 'docs', total: 2, open: 0, clean: 2, repaired: 0, rejected: 0, finished: 2, enough: false, models: [] },
+        ],
+      }),
+    );
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('.prompt-library__kinds')).not.toBeNull());
+    expect(texts(root, '.prompt-library__label')).toEqual(['refactor', 'docs']);
+    expect(texts(root, '.prompt-library__kind > .prompt-library__hint')).toEqual([
+      '6 tasks, 4 of 6 finished landed without a repair round',
+      '2 tasks, too little data (2 of 5 finished)',
+    ]);
+    expect(texts(root, '.prompt-library__models li')).toEqual(['opus: 4 of 5 without a repair round', 'sonnet: too little data (1 of 5 finished)']);
+    expect(root.querySelector('.prompt-library__kinds')?.textContent).not.toMatch(/best/i);
+  });
+
+  it('bewaart een label dat in de bibliotheek wordt getypt, in kleine letters', async () => {
+    backend.promptLibrary.mockResolvedValue(promptLibrary([record('a')]));
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('.prompt-library__label-input')).not.toBeNull());
+
+    const input = root.querySelector('.prompt-library__label-input') as HTMLInputElement;
+
+    input.value = '  Bug Fix ';
+    input.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(backend.setPromptLabel).toHaveBeenCalledWith(REPOSITORY.root, 'a', 'bug fix'));
   });
 
   it('vergeet een opdracht', async () => {
