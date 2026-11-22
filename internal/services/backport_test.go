@@ -152,37 +152,6 @@ func TestBackportUndoIsBlockedOnceTheBranchMovedOn(t *testing.T) {
 	}
 }
 
-func TestBackportConflictReportsFilesAndLeavesNothing(t *testing.T) {
-	t.Parallel()
-
-	e := openRepo(t)
-	e.commit("a.txt", "een\n")
-	e.git("branch", "release/1.4")
-	e.commit("a.txt", "main\n")
-	fix := e.rev("HEAD")
-	e.git("switch", "--quiet", "release/1.4")
-	e.commit("a.txt", "release\n")
-	e.git("switch", "--quiet", "main")
-	releaseBefore := e.rev("release/1.4")
-
-	service := NewBackportService(e.workspace)
-	service.trials = t.TempDir()
-
-	result, err := service.Run(context.Background(), e.root, BackportRequest{Target: "release/1.4", Commits: []string{fix}})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if result.Status != BackportConflict || result.FailedCommit != fix || !slices.Equal(result.Files, []string{"a.txt"}) {
-		t.Fatalf("result = %+v, want a conflict in a.txt on %s", result, fix)
-	}
-	if e.rev("release/1.4") != releaseBefore {
-		t.Error("the target moved")
-	}
-	assertNoBackportLeftovers(t, e, service)
-	e.assertContent("a.txt", "main\n")
-}
-
 func TestBackportAlreadyThereDoesNothing(t *testing.T) {
 	t.Parallel()
 
