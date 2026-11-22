@@ -190,7 +190,7 @@ part of the cockpit and described under [the merge queue](../merge-queue/#two-ag
   dossier says so under **Why**.
 - **Compare with Claude is missing.** It needs a recorded request and an API key in **Settings**.
 - **Run these does nothing for my tests.** Only Go tests can be run. The heading says how many of the listed tests can.
-- **Check the tests finds nothing to mutate.** The branch changed no Go comparison. The result lists what was left out.
+- **Check the tests finds nothing to mutate.** The branch changed no Go comparison. The result says *Nothing to try: the changed Go lines have no comparison (< or ==) to flip*, and lists what was left out.
 - **Try to break it says Unverified.** Only Go can be verified, and only when the adversary added a new test file that
   can be run.
 

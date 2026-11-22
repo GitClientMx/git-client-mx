@@ -42,12 +42,12 @@ in [Blame](../blame-and-line-history/).
 ## Where to look twice: hotspots
 
 A file that changes often, by many different people, and in many fixes, is where bugs tend to be. In History, the tab **Hotspots**
-(next to **Commits**) lists those files. The list is made from the commits of the last 3, 6, 12 (default), 24 or 60 months, chosen under **Period**.
+(next to **Commits**) lists those files, in the same look as the file list of **Browse files**. The list is made from the commits of the last 3, 6, 12 (default), 24 or 60 months, chosen under **Period**.
 Its columns are:
 
 | Column | Meaning |
 |---|---|
-| **File** | The path, as it is now. Files that no longer exist are not listed |
+| **Name** | The file name with its folder after it in grey (hover for the whole path), as it is now. Files that no longer exist are not listed |
 | **Risk hint** | Low, medium or high, from fixed rules about the other columns. Hover to see which rules gave points |
 | **Commits** | How many commits changed it |
 | **Authors** | How many different authors (by e-mail address) |
@@ -55,7 +55,7 @@ Its columns are:
 | **Size** | The size now |
 | **Last change** | The date of the latest commit |
 
-Click a column to sort. Every number is a button that opens the history of that file. **Refresh** counts again and **Cancel** stops a count.
+Click a column to sort. Click a row to select it; double-click it, or press Enter, to open the history of that file. Every number is also a button that opens that history. **Refresh** counts again and **Cancel** stops a count.
 
 The **risk hint** is a hint, not a prediction. It says where to look twice, never what will go wrong, and it is made of fixed rules, so
 you can always see where the number came from.
