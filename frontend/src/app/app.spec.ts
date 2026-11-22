@@ -36,7 +36,7 @@ describe('App', () => {
     const root = await render();
 
     await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
-    await vi.waitFor(() => expect(root.querySelector('.tabs__link[href="/changes"] .tabs__count')?.textContent).toBe('2'));
+    await vi.waitFor(() => expect(root.querySelector('.tabs__link[href="/dossiers"] .tabs__count')?.textContent).toBe('1'));
 
     return root;
   }
@@ -109,15 +109,59 @@ describe('App', () => {
     expect(trigger(root, 'Repository').disabled).toBe(true);
   });
 
-  it('toont de tabs met het aantal wijzigingen en stashes, en de branch, als er een repository open is', async () => {
-    backend.stashes.mockResolvedValue([stash()]);
-
+  it('toont Dossiers en Look up als tabs, de pagina waar je bent ernaast, en de branch, als er een repository open is', async () => {
     const root = await renderOpen();
     const tabs = (): (string | undefined)[] => [...root.querySelectorAll('.tabs__link')].map((a) => a.textContent?.trim().replace(/\s+/g, ' '));
 
-    await vi.waitFor(() => expect(tabs()).toEqual(['Dossiers 1', 'Changes 2', 'History', 'Branches', 'Stashes 1', 'Worktrees', 'Lost & found', 'Search', 'Browse files']));
+    await vi.waitFor(() => expect(tabs()).toEqual(['Dossiers 1', 'Look up']));
     expect(trigger(root, 'Repository').textContent).toContain('demo');
     expect(trigger(root, 'Branch').textContent).toContain('main');
+
+    await TestBed.inject(Router).navigateByUrl('/changes');
+    await vi.waitFor(() => expect(tabs()).toEqual(['Dossiers 1', 'Changes 2', 'Look up']));
+  });
+
+  it('opent Look up als zijpaneel over de werkbak, en Esc brengt je terug', async () => {
+    backend.stashes.mockResolvedValue([stash()]);
+
+    const root = await renderOpen();
+    const router = TestBed.inject(Router);
+
+    await router.navigateByUrl('/dossiers');
+    await vi.waitFor(() => expect(root.querySelector('app-dossiers-page')).not.toBeNull());
+    button(root, 'Look up')?.click();
+
+    await vi.waitFor(() => expect(root.querySelector('app-lookup-index')).not.toBeNull());
+    expect(router.url).toBe('/dossiers(lookup:look-up)');
+    expect(button(root, 'Look up')?.classList).toContain('tabs__link--active');
+    expect(root.querySelector('.sheet__title')?.textContent).toBe('Look up');
+    expect(root.querySelector('app-lookup-index')?.textContent).toContain('Parked work');
+
+    button(root.querySelector('app-lookup-sheet')!, 'History')?.click();
+
+    await vi.waitFor(() => expect(root.querySelector('app-lookup-sheet app-history-page')).not.toBeNull());
+    expect(root.querySelector('.sheet__title')?.textContent).toBe('History');
+    // Het dossier eronder blijft staan.
+    expect(root.querySelector('app-dossiers-page')).not.toBeNull();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+    await vi.waitFor(() => expect(root.querySelector('app-lookup-sheet .sheet')).toBeNull());
+    expect(router.url).toBe('/dossiers');
+    expect(root.querySelector('app-dossiers-page')).not.toBeNull();
+  });
+
+  it('zet een weergave uit Look up over naar een gewone pagina', async () => {
+    const root = await renderOpen();
+    const router = TestBed.inject(Router);
+
+    await router.navigateByUrl('/dossiers(lookup:branches)');
+    await vi.waitFor(() => expect(root.querySelector('app-lookup-sheet app-branches-page')).not.toBeNull());
+    button(root, 'Open as page')?.click();
+
+    await vi.waitFor(() => expect(router.url).toBe('/branches'));
+    await vi.waitFor(() => expect(root.querySelector('app-lookup-sheet .sheet')).toBeNull());
+    expect([...root.querySelectorAll('.tabs__link')].map((a) => a.textContent?.trim().replace(/\s+/g, ' '))).toEqual(['Dossiers 1', 'Branches', 'Look up']);
   });
 
   it('opent een recente repository uit het repository-menu', async () => {
@@ -135,7 +179,7 @@ describe('App', () => {
     button(document, 'ander')?.click();
 
     await vi.waitFor(() => expect(backend.openRepository).toHaveBeenCalledWith('C:\\projects\\ander'));
-    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/changes'));
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/dossiers'));
   });
 
   it('wisselt van branch via het zoekveld in het branch-menu', async () => {
@@ -237,7 +281,7 @@ describe('App', () => {
     await render();
 
     await vi.waitFor(() => expect(backend.openRepository).toHaveBeenCalledWith('/work/uit-de-terminal'));
-    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/changes'));
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/dossiers'));
   });
 
   it('opent een map uit de commandoregel terwijl de app al draait, één keer', async () => {

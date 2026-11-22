@@ -53,10 +53,11 @@ describe('Commands', () => {
   });
 
   it('kent de sneltoetsen, maar laat een tekstveld met rust', async () => {
-    const navigate = vi.spyOn(router, 'navigateByUrl');
+    const navigate = vi.spyOn(router, 'navigate');
 
+    // History is iets om op te zoeken: het opent in het zijpaneel Look up.
     expect(commands.handleKey(key({ key: '2' }))).toBe(true);
-    expect(navigate).toHaveBeenCalledWith('/history');
+    expect(navigate).toHaveBeenCalledWith([{ outlets: { lookup: 'history' } }], { queryParamsHandling: 'preserve' });
 
     expect(commands.handleKey(key({ key: 'F', shiftKey: true }))).toBe(true);
     await vi.waitFor(() => expect(backend.fetch).toHaveBeenCalled());
@@ -127,7 +128,7 @@ describe('Commands', () => {
     await vi.waitFor(() => expect(form.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false));
     form.requestSubmit();
 
-    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/changes'));
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/dossiers'));
     expect(backend.cloneRepository).toHaveBeenCalledWith('https://example.invalid/owner/repo.git', 'C:\\code', 'repo', { submodules: true, blobless: false, depth: 0 });
     expect(backend.openRepository).toHaveBeenLastCalledWith('C:\\code\\repo');
   });
@@ -162,12 +163,12 @@ describe('Commands', () => {
       return found as HTMLInputElement;
     });
 
-    input.value = 'go to branches';
+    input.value = 'go to changes';
     input.dispatchEvent(new Event('input'));
-    await vi.waitFor(() => expect(document.querySelector('.palette__item--active .palette__label')?.textContent).toBe('Go to Branches'));
+    await vi.waitFor(() => expect(document.querySelector('.palette__item--active .palette__label')?.textContent).toBe('Go to Changes'));
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
 
-    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/branches'));
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/changes'));
     await vi.waitFor(() => expect(document.querySelector('.palette')).toBeNull());
   });
 });

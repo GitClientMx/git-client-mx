@@ -10,6 +10,7 @@ import { Icon } from '../../shared/ui/icon';
 import { checkHealth } from '../health/health-dialog';
 import { cloneAndOpen } from '../start/clone-dialog';
 import { createAndOpen } from '../start/new-repository-dialog';
+import { START_VIEW } from '../../core/start-view';
 
 /** Zoveel recente repositories staan er in het menu; de rest staat op het startscherm. */
 const MAX_RECENT = 8;
@@ -53,18 +54,18 @@ export class RepositoryMenu {
   protected async choose(): Promise<void> {
 
     if (await this.repositories.chooseAndOpen()) {
-      await this.router.navigateByUrl('/changes');
+      await this.router.navigateByUrl(START_VIEW);
     } else if (this.repositories.error() !== null) {
       // Het startscherm toont de fout.
       await this.router.navigateByUrl('/');
     }
   }
 
-  /** Kloont of maakt een repository met `create`, en gaat daarna naar Changes in zijn tab. */
+  /** Kloont of maakt een repository met `create`, en gaat daarna naar de werkbak in zijn tab. */
   protected async openNew(create: (dialog: Dialog, repositories: RepositoryStore) => Promise<boolean>): Promise<void> {
 
     if (await create(this.dialog, this.repositories)) {
-      await this.router.navigateByUrl('/changes');
+      await this.router.navigateByUrl(START_VIEW);
     }
   }
 
@@ -80,7 +81,7 @@ export class RepositoryMenu {
 
   protected async openRecent(path: string): Promise<void> {
 
-    await this.router.navigateByUrl((await this.repositories.open(path)) ? '/changes' : '/');
+    await this.router.navigateByUrl((await this.repositories.open(path)) ? START_VIEW : '/');
   }
 
   /** Sluit de actieve tab; is er geen andere, dan naar het startscherm. */

@@ -271,10 +271,16 @@
     display: flex;
     align-items: center;
     gap: 10px;
+    width: 100%;
     min-height: 40px;
     padding: 0 var(--space-3);
+    border: 0;
+    background: none;
     color: var(--color-text);
+    font: inherit;
+    text-align: left;
     text-decoration: none;
+    cursor: pointer;
 
     & + & {
       border-top: 1px solid var(--color-border);
@@ -287,6 +293,10 @@
     span:first-of-type {
       flex: 1;
     }
+  }
+
+  &__more {
+    color: var(--color-text-muted);
   }
 
   &__count {

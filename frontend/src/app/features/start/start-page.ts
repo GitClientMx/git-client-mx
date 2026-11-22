@@ -12,6 +12,7 @@ import { describeError, errorText } from '../../core/wails/error-messages';
 import { Icon } from '../../shared/ui/icon';
 import { cloneAndOpen } from './clone-dialog';
 import { createAndOpen } from './new-repository-dialog';
+import { START_VIEW } from '../../core/start-view';
 
 /**
  * Het startscherm: een repository openen (via de mapkiezer of uit de recente lijst), klonen of
@@ -59,28 +60,28 @@ export class StartPage {
   protected async open(): Promise<void> {
 
     if (await this.repository.chooseAndOpen()) {
-      await this.router.navigate(['/changes']);
+      await this.router.navigateByUrl(START_VIEW);
     }
   }
 
   protected async clone(): Promise<void> {
 
     if (await cloneAndOpen(this.dialog, this.repository)) {
-      await this.router.navigate(['/changes']);
+      await this.router.navigateByUrl(START_VIEW);
     }
   }
 
   protected async create(): Promise<void> {
 
     if (await createAndOpen(this.dialog, this.repository)) {
-      await this.router.navigate(['/changes']);
+      await this.router.navigateByUrl(START_VIEW);
     }
   }
 
   protected async openRecent(recent: RecentRepository): Promise<void> {
 
     if (await this.repository.open(recent.path)) {
-      await this.router.navigate(['/changes']);
+      await this.router.navigateByUrl(START_VIEW);
     }
   }
 

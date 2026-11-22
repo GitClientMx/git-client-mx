@@ -8,6 +8,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { SyncStore } from '../../core/state/sync-store';
 import { Repository } from '../../core/wails/backend';
 import { Icon } from '../../shared/ui/icon';
+import { START_VIEW } from '../../core/start-view';
 
 /**
  * De tabs met open repositories, boven de top bar; pas te zien vanaf twee. Klikken wisselt,
@@ -198,7 +199,7 @@ export class RepositoryTabs {
   protected async openAnother(): Promise<void> {
 
     if (await this.repositories.chooseAndOpen()) {
-      await this.router.navigateByUrl('/changes');
+      await this.router.navigateByUrl(START_VIEW);
     }
   }
 }

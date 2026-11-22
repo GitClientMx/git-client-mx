@@ -56,22 +56,19 @@
 
 <aside class="lookup" aria-labelledby="dossiers-look-up">
   <h2 id="dossiers-look-up" class="lookup__title">Look up</h2>
-  <p class="lookup__hint">Not tasks: things you look up while you work.</p>
+  <p class="lookup__hint">Not tasks: things you look up while you work. They open over this screen.</p>
 
   <nav class="lookup__list" aria-label="Look up">
-    <a class="lookup__link" routerLink="/history"><app-icon name="history" /><span>History</span></a>
-    <a class="lookup__link" routerLink="/branches"><app-icon name="branch" /><span>Branches</span></a>
-    <a class="lookup__link" routerLink="/worktrees"><app-icon name="worktree" /><span>All worktrees</span></a>
-    <a class="lookup__link" routerLink="/stashes">
-      <app-icon name="stash" />
-      <span>Parked work</span>
-      @if (stashes.stashes().length > 0) {
-        <span class="lookup__count">{{ stashes.stashes().length }}</span>
-      }
-    </a>
-    <a class="lookup__link" routerLink="/search"><app-icon name="search" /><span>Search</span></a>
-    <a class="lookup__link" routerLink="/browse"><app-icon name="folder" /><span>Browse files</span></a>
-    <a class="lookup__link" routerLink="/compare"><app-icon name="compare" /><span>Compare</span></a>
+    @for (item of lookups; track item.path) {
+      <button type="button" class="lookup__link" (click)="lookup.open(item.path)">
+        <app-icon [name]="item.icon" />
+        <span>{{ item.label }}</span>
+        @if (item.path === 'stashes' && stashes.stashes().length > 0) {
+          <span class="lookup__count">{{ stashes.stashes().length }}</span>
+        }
+      </button>
+    }
+    <button type="button" class="lookup__link lookup__more" (click)="lookup.open()"><app-icon name="list" /><span>More…</span></button>
   </nav>
 
   <a class="lookup__back" routerLink="/dossiers/restore">

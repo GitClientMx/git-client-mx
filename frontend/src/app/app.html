@@ -61,6 +61,18 @@
             }
           </a>
         }
+        <span class="tabs__divider" aria-hidden="true"></span>
+        <button
+          type="button"
+          class="tabs__link tabs__lookup"
+          [class.tabs__link--active]="lookup.isOpen()"
+          [attr.aria-expanded]="lookup.isOpen()"
+          title="History, branches, search and more, over what you are doing"
+          (click)="lookup.toggle()"
+        >
+          <app-icon name="search" [size]="15" />
+          Look up
+        </button>
       </nav>
 
       <app-sync-error />
@@ -72,6 +84,9 @@
 
     <main class="content">
       <router-outlet />
+      @if (repository.isOpen()) {
+        <app-lookup-sheet />
+      }
     </main>
   </div>
 

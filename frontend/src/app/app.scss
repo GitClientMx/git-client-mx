@@ -101,11 +101,27 @@
     }
   }
 
+  // Look up is een knop die het zijpaneel opent, maar ziet eruit als een tab. Vóór de actieve
+  // stijl, zodat die het vet en de streep eronder zet.
+  &__lookup {
+    border-width: 0 0 2px;
+    background: none;
+    cursor: pointer;
+  }
+
   &__link--active,
   &__link--active:hover {
     border-bottom-color: var(--color-accent);
     color: var(--color-text);
     font-weight: 600;
+  }
+
+  &__divider {
+    align-self: center;
+    width: 1px;
+    height: 18px;
+    margin: 0 var(--space-1);
+    background: var(--color-border);
   }
 
   &__count {
@@ -134,6 +150,8 @@
 
 // De weergave vult de rest; de router-outlet zelf is alleen een anker.
 .content {
+  // Ankert het zijpaneel Look up (features/lookup/lookup-sheet).
+  position: relative;
   display: grid;
   flex: 1;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
