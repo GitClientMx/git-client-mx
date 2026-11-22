@@ -12,8 +12,8 @@ import { AskClaude } from '../assistant/ask-claude';
 import { BisectBar } from '../bisect/bisect-bar';
 import { plural } from '../../shared/format';
 
-/** Wat er bij een soort bewerking in de balk staat. */
-interface Texts {
+/** Wat er bij een soort bewerking in de balk staat; ook de kop van het conflict-dossier. */
+export interface OperationTexts {
   title: string;
   detail: string;
   /** Het woord in "Abort …?", zoals "merge". */
@@ -48,10 +48,12 @@ export class OperationBar {
   );
 
   protected readonly bisecting = computed(() => this.store.operation()?.kind === OperationKind.OperationBisect);
+  /** Het conflict-dossier heeft dezelfde acties onderaan: daar valt de balk weg. */
+  protected readonly inDossier = computed(() => this.url().startsWith('/dossiers/conflict'));
   protected readonly texts = computed(() => {
     const operation = this.store.operation();
 
-    return operation === null ? null : texts(operation);
+    return operation === null ? null : operationTexts(operation);
   });
   /**
    * Een merge en `git am` kennen geen overslaan; `git am` kan de app helemaal niet voortzetten. Bij
@@ -136,7 +138,8 @@ export class OperationBar {
   }
 }
 
-function texts(operation: OperationState): Texts {
+/** De kop, de uitleg en het zelfstandig naamwoord van een lopende bewerking, zoals "Merging feature into main". */
+export function operationTexts(operation: OperationState): OperationTexts {
 
   const step = operation.total > 0 ? `Step ${operation.step} of ${operation.total}: ` : '';
 

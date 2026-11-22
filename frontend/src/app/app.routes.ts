@@ -34,6 +34,12 @@ export const routes: Routes = [
     title: 'Your work — Git Client MX',
   },
   {
+    path: 'dossiers/conflict',
+    loadComponent: () => import('./features/dossiers/conflict-dossier').then((m) => m.ConflictDossier),
+    canActivate: [repositoryOpen],
+    title: 'Conflict — Git Client MX',
+  },
+  {
     path: 'branches',
     loadComponent: () => import('./features/branches/branches-page').then((m) => m.BranchesPage),
     canActivate: [repositoryOpen],

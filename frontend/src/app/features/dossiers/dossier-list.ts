@@ -72,11 +72,12 @@ const OPERATION_LABELS: Partial<Record<OperationKind, string>> = {
 };
 
 const COCKPIT = '/worktrees';
-const CHANGES = '/changes';
 /** Het review-dossier (fase 2); de worktree gaat mee als `?worktree=`. */
 export const REVIEW_DOSSIER = '/dossiers/review';
 /** Het Your work-dossier (fase 3). */
 export const WORK_DOSSIER = '/dossiers/work';
+/** Het conflict-dossier (fase 4): de lopende bewerking in de werkmap van deze tab. */
+export const CONFLICT_DOSSIER = '/dossiers/conflict';
 
 /**
  * Welke dossiers er zijn, uit de gegevens die de app al heeft. Een agent die iets vraagt of vastzit
@@ -243,7 +244,7 @@ function queueConflictItem(item: QueueItem, base: string): DossierItem {
     noteTone: 'danger',
     steps: [step('Started', 'done'), step('Resolve', 'current'), step('Test', 'todo'), step('In main', 'todo', `Lands in ${base}`)],
     since: known(item.queuedAt),
-    target: { route: COCKPIT, worktree: item.path },
+    target: { route: REVIEW_DOSSIER, worktree: item.path },
   };
 }
 
@@ -305,7 +306,7 @@ function ownItem(status: Status | null, current: WorktreeInfo | null): { rank: R
         noteTone: 'danger',
         steps: [step('Started', 'done'), step('Resolve', conflicted > 0 ? 'current' : 'done'), step('Finish', conflicted > 0 ? 'todo' : 'current')],
         since: null,
-        target: { route: CHANGES, worktree: null },
+        target: { route: CONFLICT_DOSSIER, worktree: null },
       },
     };
   }

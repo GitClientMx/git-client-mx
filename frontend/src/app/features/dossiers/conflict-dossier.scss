@@ -1,0 +1,147 @@
+// Het conflict-dossier vult de vlakken van DossierLayout; de vlakken zelf staan daar.
+:host {
+  display: block;
+  height: 100%;
+}
+
+.order {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 0;
+
+  &__group {
+    display: flex;
+    justify-content: space-between;
+    margin: var(--space-2) var(--space-2) 0;
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  &__count {
+    font-weight: 500;
+  }
+
+  &__hint {
+    margin: 0 var(--space-2);
+    color: var(--color-text-muted);
+  }
+
+  &__clean {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: var(--space-2) var(--space-2) 0;
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+
+    app-icon {
+      color: var(--color-success);
+    }
+  }
+
+  &__spacer {
+    flex: 1;
+  }
+}
+
+.wishes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+
+  &__label {
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  &__side {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+
+.material {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+
+  &__panel {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 420px;
+  }
+
+  &__hint {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: var(--space-6);
+    color: var(--color-text-muted);
+  }
+}
+
+.evidence {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  &__title {
+    margin: 0;
+    font-size: var(--font-size-md);
+    font-weight: 600;
+  }
+}
+
+.decision {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+
+  &__text {
+    color: var(--color-text-muted);
+  }
+
+  &__spacer {
+    flex: 1;
+  }
+
+  &__quiet {
+    border-color: transparent;
+    background: transparent;
+
+    &--danger {
+      color: var(--color-danger);
+    }
+  }
+}
+
+.gone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-6);
+  color: var(--color-text-muted);
+
+  strong {
+    color: var(--color-text);
+  }
+}

@@ -79,6 +79,7 @@ describe('buildDossiers', () => {
     const [clash, ready, broken] = overview.yourTurn;
 
     expect(clash.detail).toBe('Conflicts with main in server.ts');
+    expect(clash.target.route).toBe('/dossiers/review');
     expect(stepSummary(clash.steps)).toBe('Resolve · 2 of 4');
     expect(ready.note).toBe('1 smell');
     expect(stepSummary(ready.steps)).toBe('You review · 4 of 5');
@@ -127,6 +128,7 @@ describe('buildDossiers', () => {
     expect(merge.title).toBe('Merge stopped on a conflict');
     expect(merge.detail).toBe('1 file with a conflict · Werk op feature');
     expect(stepSummary(merge.steps)).toBe('Resolve · 2 of 3');
+    expect(merge.target).toEqual({ route: '/dossiers/conflict', worktree: null });
 
     const bisect = buildDossiers(sources({ status: status([file('a.txt', { unstaged: ChangeKind.ChangeModified })], HEAD, runningOperation({ kind: OperationKind.OperationBisect })) }));
 

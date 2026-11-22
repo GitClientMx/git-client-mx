@@ -1,0 +1,86 @@
+@if (texts(); as t) {
+  <app-dossier-layout [kind]="'conflict'" [title]="t.title" [subtitle]="t.detail" [steps]="steps()" orderLabel="Conflicts" materialLabel="Conflict">
+    <div dossierOrder class="order">
+      <h2 class="order__group">Conflicts <span class="order__count">{{ left() }} left</span></h2>
+      @if (left() > 0) {
+        <app-file-list
+          area="conflicted"
+          label="Files with a conflict"
+          [files]="changes.conflicted()"
+          [selected]="selected()"
+          [busy]="changes.busy()"
+          (selectFile)="choose($event)"
+        />
+      } @else {
+        <p class="order__hint">Every conflict is resolved.</p>
+      }
+
+      @if (changes.staged().length > 0) {
+        <p class="order__clean">
+          <app-icon name="check" [size]="14" />
+          {{ changes.staged().length }} other {{ changes.staged().length === 1 ? 'file is' : 'files are' }} ready
+        </p>
+      }
+
+      <span class="order__spacer"></span>
+      @if (wishes().length > 0) {
+        <div class="wishes">
+          <span class="wishes__label">What each side wanted</span>
+          @for (wish of wishes(); track wish.label) {
+            <span class="wishes__side">
+              <strong class="mono">{{ wish.label }}</strong>
+              <span class="selectable">{{ wish.text }}</span>
+            </span>
+          }
+        </div>
+      }
+    </div>
+
+    <div dossierMaterial class="material">
+      @if (selected() !== null) {
+        <!-- De merge-editor (met CodeMirror) laadt pas als er een conflict is, zoals in Changes. -->
+        @defer {
+          <app-conflict-panel class="material__panel" aria-label="Conflict" />
+        } @loading {
+          <p class="material__hint">Loading…</p>
+        }
+      } @else if (left() === 0) {
+        <p class="material__hint">
+          <app-icon name="check" [size]="16" />
+          No conflicts left. {{ continueLabel() }} finishes it.
+        </p>
+      } @else {
+        <p class="material__hint">Choose a file with a conflict.</p>
+      }
+    </div>
+
+    <div dossierEvidence class="evidence">
+      <h2 class="evidence__title">Evidence</h2>
+      @for (card of evidence(); track card.id) {
+        <app-evidence-card [tone]="card.tone" [icon]="card.icon" [heading]="card.heading">{{ card.detail }}</app-evidence-card>
+      }
+    </div>
+
+    <div dossierDecision class="decision">
+      <span class="decision__text" aria-live="polite">{{ openText() }}</span>
+      <span class="decision__spacer"></span>
+      @if (supported()) {
+        <button type="button" class="button decision__quiet decision__quiet--danger" [disabled]="operations.busy()" (click)="abort()">Abort {{ t.noun }}…</button>
+        @if (canSkip()) {
+          <button type="button" class="button" [disabled]="operations.busy()" (click)="skip()">Skip this commit…</button>
+        }
+        <button type="button" class="button button--primary" [disabled]="operations.busy() || left() > 0" (click)="finish()">
+          <app-icon name="merge" [size]="14" />
+          {{ continueLabel() }}
+        </button>
+      } @else {
+        <span class="decision__text">Finish or abort git am in the terminal.</span>
+      }
+    </div>
+  </app-dossier-layout>
+} @else {
+  <p class="gone">
+    <span><strong>No conflict to resolve.</strong> No merge, rebase, cherry-pick or revert is in progress.</span>
+    <a class="button" routerLink="/dossiers">Back to Dossiers</a>
+  </p>
+}
