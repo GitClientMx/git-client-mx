@@ -3,7 +3,7 @@ import { provideRouter } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { ChangeKind } from '../../core/wails/backend';
-import { createFakeBackend, FakeBackend, file, provideFakeBackend, REPOSITORY, status, worktree, worktreeList } from '../../testing/fake-backend';
+import { createFakeBackend, FakeBackend, file, HEAD, provideFakeBackend, REPOSITORY, runningOperation, status, worktree, worktreeList } from '../../testing/fake-backend';
 import { WorkDossier } from './work-dossier';
 
 describe('WorkDossier', () => {
@@ -65,6 +65,15 @@ describe('WorkDossier', () => {
     commit()?.click();
 
     await vi.waitFor(() => expect(backend.commit).toHaveBeenCalledWith(REPOSITORY.root, 'Filter stations by line', false));
+  });
+
+  it('stuurt tijdens een merge naar het conflict-dossier in plaats van een commit aan te bieden', async () => {
+    backend.status.mockResolvedValue(status([file('src/api/server.ts', { staged: ChangeKind.ChangeModified })], HEAD, runningOperation()));
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(text(root, '.decision .button')).toEqual(['Go to the operation']));
+    expect(text(root, 'app-evidence-card .heading')[0]).toBe('An operation is in progress');
   });
 
   it('biedt Push aan als alles gecommit is maar nog niet gepusht', async () => {

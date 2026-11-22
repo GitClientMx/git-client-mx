@@ -72,13 +72,14 @@ const OPERATION_LABELS: Partial<Record<OperationKind, string>> = {
   [OperationKind.OperationApply]: 'Applying patches',
 };
 
-const COCKPIT = '/worktrees';
 /** Het review-dossier (fase 2); de worktree gaat mee als `?worktree=`. */
 export const REVIEW_DOSSIER = '/dossiers/review';
 /** Het Your work-dossier (fase 3). */
 export const WORK_DOSSIER = '/dossiers/work';
 /** Het conflict-dossier (fase 4): de lopende bewerking in de werkmap van deze tab. */
 export const CONFLICT_DOSSIER = '/dossiers/conflict';
+/** Het question-dossier (fase 5); de worktree gaat mee als `?worktree=`. */
+export const QUESTION_DOSSIER = '/dossiers/question';
 
 /**
  * Welke dossiers er zijn, uit de gegevens die de app al heeft. Een agent die iets vraagt of vastzit
@@ -171,7 +172,7 @@ function questionItem(worktree: WorktreeInfo, blocked: boolean): DossierItem {
     noteTone: blocked ? 'danger' : 'warning',
     steps: [step('Working', 'done'), step('Asks you', 'current'), step('Continues', 'todo'), step('You review', 'todo')],
     since: known(worktree.status?.at),
-    target: { route: COCKPIT, worktree: worktree.path },
+    target: { route: QUESTION_DOSSIER, worktree: worktree.path },
   };
 }
 

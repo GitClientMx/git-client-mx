@@ -1954,6 +1954,15 @@ export class Backend {
     return call(() => WorktreeService.StartAgent(root, path));
   }
 
+  /**
+   * Het antwoord van de gebruiker op de vraag van een agent (report_status met waiting): in zijn
+   * terminal in de app als hij daar draait, anders alleen de tekst, voor het klembord.
+   */
+  answerAgent(root: string, path: string, answer: string): Promise<FeedbackDelivery> {
+
+    return call(() => WorktreeService.Answer(root, path, answer));
+  }
+
   /** De merge-wachtrij van de repository; een uitslag die niet meer klopt, begint opnieuw. */
   mergeQueue(root: string): Promise<MergeQueueList> {
 

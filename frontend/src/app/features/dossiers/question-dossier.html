@@ -1,0 +1,100 @@
+@if (agent(); as w) {
+  @if (question(); as q) {
+    <app-dossier-layout [kind]="'question'" [title]="w.name + (q.blocked ? ' is stuck' : ' needs an answer')" [subtitle]="subtitle()" [steps]="steps" orderLabel="The agent's work" materialLabel="Question">
+      <div dossierOrder class="order">
+        <h2 class="order__group">What it did so far</h2>
+        @if (commits().length > 0) {
+          <ol class="order__commits">
+            @for (commit of commits(); track commit.hash) {
+              <li class="order__commit">
+                <app-icon name="check" [size]="14" />
+                <span class="selectable">{{ commit.subject }}</span>
+              </li>
+            }
+          </ol>
+        } @else {
+          <p class="order__hint">No commits yet.</p>
+        }
+        @if (w.changed > 0) {
+          <p class="order__hint">{{ w.changed }} {{ w.changed === 1 ? 'file' : 'files' }} changed, not committed.</p>
+        }
+
+        <span class="order__spacer"></span>
+        @if (asked()) {
+          <div class="asked">
+            <span class="asked__label">What you asked</span>
+            <span class="selectable">{{ asked() }}</span>
+          </div>
+        }
+      </div>
+
+      <div dossierMaterial class="material">
+        <div class="question">
+          <span class="question__avatar" aria-hidden="true"><app-icon name="sparkles" [size]="16" /></span>
+          <div class="question__body">
+            <span class="question__who">{{ w.name }}</span>
+            <h2 class="question__text selectable">{{ q.text }}</h2>
+          </div>
+        </div>
+
+        <fieldset class="answers">
+          <legend class="answers__legend">Your answer</legend>
+          @for (option of q.options; track $index; let index = $index) {
+            <label class="answer" [class.answer--chosen]="choice() === index">
+              <input type="radio" name="answer" [checked]="choice() === index" (change)="pick(index)" />
+              <span class="selectable">{{ option }}</span>
+            </label>
+          }
+          <label class="answer answer--own" [class.answer--chosen]="choice() === -1">
+            @if (q.options.length > 0) {
+              <input type="radio" name="answer" [checked]="choice() === -1" (change)="pick(-1)" />
+            }
+            <span class="answer__own">
+              <span>{{ q.options.length > 0 ? 'Something else' : 'Write your answer' }}</span>
+              <textarea rows="4" class="answer__text" aria-label="Your own answer" placeholder="Tell the agent in your own words" [value]="own()" (input)="write($event)"></textarea>
+            </span>
+          </label>
+        </fieldset>
+
+        @if (notice(); as message) {
+          <p class="material__notice" role="status">{{ message }}</p>
+        }
+        @if (error(); as message) {
+          <p class="material__error" role="alert">Could not send the answer: {{ message }}</p>
+        }
+      </div>
+
+      <div dossierEvidence class="evidence">
+        <h2 class="evidence__title">Context</h2>
+        @for (card of evidence(); track card.id) {
+          <app-evidence-card [tone]="card.tone" [icon]="card.icon" [heading]="card.heading">{{ card.detail }}</app-evidence-card>
+        }
+      </div>
+
+      <div dossierDecision class="decision">
+        <span class="decision__text">{{ inApp() ? 'Your answer goes into its Claude Code' : 'Your answer goes to the clipboard' }}</span>
+        <span class="decision__spacer"></span>
+        <a class="button" routerLink="/worktrees">
+          <app-icon name="worktree" [size]="14" />
+          Open in Worktrees
+        </a>
+        <button type="button" class="button button--primary" [disabled]="!canSend()" (click)="send()">
+          <app-icon name="send" [size]="14" />
+          {{ sending() ? 'Sending…' : inApp() ? 'Send answer' : 'Copy answer' }}
+        </button>
+      </div>
+    </app-dossier-layout>
+  } @else {
+    <p class="gone">
+      <span><strong>{{ w.name }} is not waiting for you.</strong> It may have moved on, or your answer already reached it.</span>
+      <a class="button" routerLink="/dossiers">Back to Dossiers</a>
+    </p>
+  }
+} @else if (loaded()) {
+  <p class="gone">
+    <span><strong>This agent is gone.</strong> Its worktree is no longer in this repository.</span>
+    <a class="button" routerLink="/dossiers">Back to Dossiers</a>
+  </p>
+} @else {
+  <p class="gone" role="status">Loading the question…</p>
+}

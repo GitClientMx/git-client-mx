@@ -7,6 +7,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { StashStore } from '../../core/state/stash-store';
 import { SyncStore } from '../../core/state/sync-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
+import { OperationKind } from '../../core/wails/backend';
 import { DiffPanel } from '../../shared/diff/diff-panel';
 import { DossierLayout } from '../../shared/dossier/dossier-layout';
 import { EvidenceCard } from '../../shared/dossier/evidence-card';
@@ -98,6 +99,12 @@ export class WorkDossier {
     return 'Everything is committed and pushed';
   });
   protected readonly hasChanges = computed(() => this.counts().changed > 0);
+  /** Een merge, rebase, cherry-pick of revert loopt: dan rondt het conflict-dossier af, niet een commit hier. */
+  protected readonly operationRunning = computed(() => {
+    const kind = this.changes.status()?.operation.kind ?? OperationKind.OperationNone;
+
+    return kind !== OperationKind.OperationNone && kind !== OperationKind.OperationBisect;
+  });
   protected readonly canStash = computed(() => this.hasChanges() && this.changes.conflicted().length === 0 && !this.stash.busy());
   protected readonly canPush = computed(() => (this.changes.status()?.ahead ?? 0) > 0 && (this.changes.status()?.upstream ?? '') !== '' && !this.sync.busy());
 

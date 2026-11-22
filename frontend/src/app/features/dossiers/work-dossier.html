@@ -67,7 +67,12 @@
   <div dossierDecision class="decision">
     <span class="decision__text">{{ openText() }}</span>
     <span class="decision__spacer"></span>
-    @if (hasChanges()) {
+    @if (operationRunning()) {
+      <a class="button button--primary" routerLink="/dossiers/conflict">
+        <app-icon name="merge" [size]="14" />
+        Go to the operation
+      </a>
+    } @else if (hasChanges()) {
       <button type="button" class="button decision__quiet" [disabled]="!canStash()" title="Put all changes in a stash, to pick them up later" (click)="park()">Park everything…</button>
       <a class="button" routerLink="/changes" title="Stage single lines, discard, ignore, fixup and absorb">
         <app-icon name="changes" [size]="14" />

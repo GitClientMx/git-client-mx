@@ -4,9 +4,9 @@ import { agentWorktree, file, HEAD, queueItem, runningOperation, status, worktre
 import { buildDossiers, DossierSources } from './dossier-list';
 
 /** Een melding van een agent, zoals report_status die geeft. */
-function reported(state: AgentState, message = '', at = '2026-11-22T09:00:00Z'): { state: AgentState; message: string; at: Date } {
+function reported(state: AgentState, message = '', at = '2026-11-22T09:00:00Z'): { state: AgentState; message: string; options: string[]; at: Date } {
 
-  return { state, message, at: new Date(at) };
+  return { state, message, options: [], at: new Date(at) };
 }
 
 function sources(overrides: Partial<DossierSources> = {}): DossierSources {
@@ -40,7 +40,7 @@ describe('buildDossiers', () => {
     expect(question.detail).toBe('Should errors follow RFC 9457?');
     expect(question.note).toBe('Agent is paused');
     expect(stepSummary(question.steps)).toBe('Asks you · 2 of 4');
-    expect(question.target).toEqual({ route: '/worktrees', worktree: 'C:\\projects\\demo\\.claude\\worktrees\\api-docs' });
+    expect(question.target).toEqual({ route: '/dossiers/question', worktree: 'C:\\projects\\demo\\.claude\\worktrees\\api-docs' });
   });
 
   it('noemt een agent zonder eigen commits niet als review, en een werkende agent onder Agents working', () => {

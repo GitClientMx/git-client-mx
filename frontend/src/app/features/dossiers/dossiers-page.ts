@@ -10,15 +10,15 @@ import { KIND_LOOK } from '../../shared/dossier/dossier-kind';
 import { plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { timeAgo } from '../worktrees/worktree-text';
-import { buildDossiers, DossierTarget, REVIEW_DOSSIER } from './dossier-list';
+import { buildDossiers, DossierTarget } from './dossier-list';
 
 /**
  * De werkbak (docs/ONTWERP-DOSSIERS.md, De werkbak): alle dossiers van deze repository. Bovenaan
  * wat op de gebruiker wacht, daaronder de agents die bezig zijn, rechts wat geen taak is en alleen
  * opgezocht wordt.
  *
- * Een agent die klaar is opent het review-dossier, eigen werk het Your work-dossier; de andere rijen
- * openen nog het bestaande scherm (de cockpit bij die agent, of Changes) tot hun dossier er is. Zolang de werkbak open is, kijken de cockpit en de
+ * Elke rij opent zijn dossier: review, Your work, conflict of question. Een agent die alleen bezig
+ * is, opent de cockpit. Zolang de werkbak open is, kijken de cockpit en de
  * wachtrij elke paar seconden opnieuw, zoals in de cockpit zelf.
  */
 @Component({
@@ -69,8 +69,9 @@ export class DossiersPage {
   /** Opent waar een rij over gaat: het review-dossier, de cockpit met die agent gekozen, of Changes. */
   protected async open(target: DossierTarget): Promise<void> {
 
-    if (target.route === REVIEW_DOSSIER && target.worktree !== null) {
-      await this.router.navigate([REVIEW_DOSSIER], { queryParams: { worktree: target.worktree } });
+    // Een dossier van een agent krijgt de worktree in de URL; de cockpit kiest hem zelf.
+    if (target.route.startsWith('/dossiers/') && target.worktree !== null) {
+      await this.router.navigate([target.route], { queryParams: { worktree: target.worktree } });
 
       return;
     }

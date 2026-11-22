@@ -69,7 +69,7 @@ describe('AdversarySection', () => {
 
   it('shows the report of a working adversary and can check or stop it', async () => {
     backend.finishAdversary.mockResolvedValue(state('finished', { result: result() }));
-    const host = await show(state('running', { status: { state: AgentState.AgentWorking, message: 'Trying empty input', at: new Date(0) } }));
+    const host = await show(state('running', { status: { state: AgentState.AgentWorking, message: 'Trying empty input', options: [], at: new Date(0) } }));
 
     expect(host.textContent).toContain('Reports: Trying empty input');
     expect(button(host, 'Try to break it')).toBeUndefined();
