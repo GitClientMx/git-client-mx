@@ -1,0 +1,312 @@
+import { Dialog } from '@angular/cdk/dialog';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+
+import { MergeQueueStore } from '../../core/state/merge-queue-store';
+import { RepositoryStore } from '../../core/state/repository-store';
+import { WorktreeStore } from '../../core/state/worktree-store';
+import { toAppError } from '../../core/wails/app-error';
+import { Backend, MergeDossier, QueueItem, QueueState, ReadEntry, ReadOrder, WorktreeInfo } from '../../core/wails/backend';
+import { describeError } from '../../core/wails/error-messages';
+import { DiffPanel } from '../../shared/diff/diff-panel';
+import { DossierLayout } from '../../shared/dossier/dossier-layout';
+import { EvidenceCard } from '../../shared/dossier/evidence-card';
+import { fileBadge } from '../../shared/file-badge';
+import { plural } from '../../shared/format';
+import { Icon } from '../../shared/ui/icon';
+import { LocalReview } from '../review/local-review';
+import { readSections, readStat } from '../review/read-order-text';
+import { mergedBoundaryFiles } from '../worktrees/boundaries';
+import { confirmMergeDossier, dossierSummary } from '../worktrees/merge-dossier-dialog';
+import { WorktreeActions } from '../worktrees/worktree-actions';
+import { askedText, reviewEvidence, reviewSteps, ReviewSources } from './review-evidence';
+
+/**
+ * Het review-dossier van een agent-branch (docs/ONTWERP-DOSSIERS.md, Review): links de bestanden in
+ * leesvolgorde met hun vinkje, in het midden de diff van het gekozen bestand, rechts het bewijs,
+ * onderaan de beslissing. Gebouwd op wat de cockpit al heeft: de gekozen worktree en zijn diff
+ * (WorktreeStore), de leesvolgorde en het merge-dossier uit de backend, en de acties van de
+ * cockpit (WorktreeActions) voor mergen, de wachtrij en terugsturen.
+ *
+ * De route is `/dossiers/review?worktree=<pad>`; het pad komt via de component input binding binnen.
+ * Mergen opent nog steeds het merge-dossier met het bericht en de grenzen: daar bevestigt de gebruiker.
+ */
+@Component({
+  selector: 'app-review-dossier',
+  imports: [DiffPanel, DossierLayout, EvidenceCard, Icon, LocalReview, RouterLink],
+  templateUrl: './review-dossier.html',
+  styleUrl: './review-dossier.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ReviewDossier {
+
+  protected readonly store = inject(WorktreeStore);
+  protected readonly actions = inject(WorktreeActions);
+  private readonly queue = inject(MergeQueueStore);
+  private readonly backend = inject(Backend);
+  private readonly repositories = inject(RepositoryStore);
+  private readonly dialog = inject(Dialog);
+  private readonly router = inject(Router);
+
+  /** Het pad van de worktree van de agent, uit `?worktree=`. */
+  readonly worktree = input<string | null>(null);
+
+  protected readonly agent = computed(() => this.store.worktrees().find((item) => item.path === this.worktree()) ?? null);
+  protected readonly item = computed(() => {
+    const agent = this.agent();
+
+    return agent === null ? null : this.queue.itemOf(agent);
+  });
+  protected readonly base = this.actions.base;
+  protected readonly dossier = signal<MergeDossier | null>(null);
+  protected readonly dossierError = signal<string | null>(null);
+  protected readonly order = signal<ReadOrder | null>(null);
+  protected readonly orderError = signal<string | null>(null);
+
+  protected readonly sections = computed(() => readSections(this.order()?.entries ?? [], false));
+  protected readonly total = computed(() => this.order()?.entries.length ?? 0);
+  protected readonly unread = computed(() => this.order()?.unread ?? 0);
+  protected readonly progress = computed(() => (this.total() === 0 ? 0 : Math.round(((this.total() - this.unread()) / this.total()) * 100)));
+  protected readonly selected = computed(() => this.order()?.entries.find((entry) => entry.path === this.store.selectedFile()?.path) ?? null);
+
+  private readonly sources = computed<ReviewSources | null>(() => {
+    const agent = this.agent();
+
+    return agent === null ? null : { worktree: agent, dossier: this.dossier(), queue: this.item(), base: this.base() };
+  });
+  protected readonly steps = computed(() => {
+    const sources = this.sources();
+
+    return sources === null ? [] : reviewSteps(sources);
+  });
+  protected readonly evidence = computed(() => {
+    const sources = this.sources();
+
+    return sources === null ? [] : reviewEvidence(sources);
+  });
+  protected readonly asked = computed(() => askedText(this.dossier()));
+  protected readonly subtitle = computed(() => {
+    const agent = this.agent();
+    const dossier = this.dossier();
+
+    if (agent === null) {
+      return '';
+    }
+
+    const where = `${agent.branch} → ${this.base()}`;
+
+    return dossier === null ? where : `${where} · ${dossierSummary(dossier)}`;
+  });
+  /** Links in de beslissing: wat er nog openstaat. */
+  protected readonly openText = computed(() => {
+    const item = this.item();
+    const parts = [this.unread() === 0 ? 'Everything read' : `${plural(this.unread(), 'file')} left to read`];
+
+    if (item !== null) {
+      parts.push(QUEUE_TEXT[item.state] ?? 'In the merge queue');
+    }
+
+    return parts.join(' · ');
+  });
+  /** Terugsturen kan als de wachtrij iets vond: gefaalde tests of conflicten. */
+  protected readonly canSendBack = computed(() => {
+    const item = this.item();
+
+    return item !== null && (item.state === QueueState.QueueFailed || item.state === QueueState.QueueConflict);
+  });
+  /** Landen kan alleen wat getest en klaar is; dat zet precies de geteste proef-merge in de basis. */
+  protected readonly canLand = computed(() => this.item()?.state === QueueState.QueueReady);
+
+  protected readonly badge = fileBadge;
+  protected readonly stat = readStat;
+
+  /** Per worktree en commit één keer laden: de cockpit levert elke paar seconden nieuwe objecten. */
+  private readonly key = computed(() => {
+    const agent = this.agent();
+
+    return agent === null ? null : `${agent.path}\n${agent.head}`;
+  });
+
+  constructor() {
+
+    const destroyRef = inject(DestroyRef);
+
+    destroyRef.onDestroy(this.store.watch());
+    destroyRef.onDestroy(this.queue.watch());
+
+    effect(() => {
+      if (this.key() === null) {
+        return;
+      }
+
+      untracked(() => {
+        const agent = this.agent();
+
+        if (agent !== null) {
+          this.store.select(agent.path, this.store.selectedFile()?.path ?? null);
+          void this.load(agent);
+        }
+      });
+    });
+  }
+
+  /** Kiest een bestand uit de leesvolgorde en toont zijn diff. */
+  protected choose(entry: ReadEntry): void {
+
+    const file = this.store.files()?.find((item) => item.path === entry.path);
+
+    if (file !== undefined) {
+      this.store.selectFile(file);
+    }
+  }
+
+  /** Zet het vinkje van een bestand om, voor de versie die nu in de lijst staat. */
+  protected async toggle(entry: ReadEntry): Promise<void> {
+
+    await this.setRead(entry, !entry.read);
+  }
+
+  /** Markeert het gekozen bestand als gelezen en gaat door naar het volgende ongelezen bestand. */
+  protected async markRead(): Promise<void> {
+
+    const entry = this.selected();
+
+    if (entry === null) {
+      return;
+    }
+
+    if (!entry.read && !(await this.setRead(entry, true))) {
+      return;
+    }
+
+    const entries = this.sections().flatMap((section) => section.entries);
+    const index = entries.findIndex((item) => item.path === entry.path);
+    const next = [...entries.slice(index + 1), ...entries.slice(0, index)].find((item) => !item.read);
+
+    if (next !== undefined) {
+      this.choose(next);
+    }
+  }
+
+  /** De zware controles en de commits van het merge-dossier, alleen om te lezen. */
+  protected async moreChecks(agent: WorktreeInfo): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined) {
+      return;
+    }
+
+    await confirmMergeDossier(this.dialog, {
+      root,
+      path: agent.path,
+      branch: agent.branch,
+      base: this.base(),
+      lines: [],
+      queued: this.item() !== null,
+      boundaries: mergedBoundaryFiles(agent),
+      readOnly: true,
+    });
+  }
+
+  /** Merge into …: het merge-dossier met het bericht, daarna terug naar de werkbak als er niets meer te reviewen is. */
+  protected async merge(agent: WorktreeInfo): Promise<void> {
+
+    await this.actions.merge(agent);
+    await this.leaveWhenDone();
+  }
+
+  /** Land: de geteste proef-merge in de basis. */
+  protected async land(item: QueueItem): Promise<void> {
+
+    await this.actions.land(item);
+    await this.leaveWhenDone();
+  }
+
+  /** Remove…: de worktree weg, na de vraag van de cockpit; daarna terug naar de werkbak. */
+  protected async remove(agent: WorktreeInfo): Promise<void> {
+
+    await this.actions.remove(agent);
+    await this.leaveWhenDone();
+  }
+
+  private async leaveWhenDone(): Promise<void> {
+
+    await this.store.load(true);
+
+    const agent = this.agent();
+
+    if (agent === null || agent.ahead === 0) {
+      await this.router.navigateByUrl('/dossiers');
+    }
+  }
+
+  private async setRead(entry: ReadEntry, read: boolean): Promise<boolean> {
+
+    const root = this.repositories.repository()?.root;
+    const agent = this.agent();
+
+    if (root === undefined || agent === null) {
+      return false;
+    }
+
+    try {
+      await this.backend.setFileRead(root, agent.branch, entry.path, entry.blob, read);
+      this.order.update((order) => (order === null ? order : withRead(order, entry.path, read)));
+      this.orderError.set(null);
+
+      return true;
+    } catch (error) {
+      this.orderError.set(describeError(toAppError(error)));
+
+      return false;
+    }
+  }
+
+  private async load(agent: WorktreeInfo): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined) {
+      return;
+    }
+
+    let base = this.base();
+    let head = agent.head;
+
+    try {
+      const dossier = await this.backend.mergeDossier(root, agent.path);
+
+      this.dossier.set(dossier);
+      this.dossierError.set(null);
+      base = dossier.baseCommit;
+      head = dossier.head;
+    } catch (error) {
+      this.dossierError.set(describeError(toAppError(error)));
+    }
+
+    try {
+      this.order.set(await this.backend.readOrderOfRange(root, agent.branch, base, head));
+      this.orderError.set(null);
+    } catch (error) {
+      this.orderError.set(describeError(toAppError(error)));
+    }
+  }
+}
+
+/** Wat de wachtrij doet, kort, voor de regel in de beslissing. */
+const QUEUE_TEXT: Partial<Record<QueueState, string>> = {
+  [QueueState.QueueWaiting]: 'waiting in the merge queue',
+  [QueueState.QueueTesting]: 'testing in the merge queue',
+  [QueueState.QueueReady]: 'tested and ready to land',
+  [QueueState.QueueConflict]: 'the trial merge has conflicts',
+  [QueueState.QueueFailed]: 'the tests failed',
+};
+
+/** De leesvolgorde met één vinkje anders; `changed` is na een vinkje voorbij. */
+function withRead(order: ReadOrder, path: string, read: boolean): ReadOrder {
+
+  const entries = order.entries.map((entry) => (entry.path === path ? { ...entry, read, changed: false } : entry));
+
+  return { entries, unread: entries.filter((entry) => !entry.read).length };
+}

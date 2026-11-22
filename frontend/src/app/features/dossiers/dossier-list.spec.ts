@@ -95,6 +95,7 @@ describe('buildDossiers', () => {
 
     expect(review.steps.map((s) => s.state)).toEqual(['done', 'done', 'skipped', 'current', 'todo']);
     expect(review.note).toBe('Conflicts with main in 2 files');
+    expect(review.target).toEqual({ route: '/dossiers/review', worktree: 'C:\\projects\\demo\\.claude\\worktrees\\one' });
   });
 
   it('maakt van eigen wijzigingen een dossier, met de botsing met een agent erbij', () => {

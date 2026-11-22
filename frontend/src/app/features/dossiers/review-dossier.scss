@@ -1,0 +1,256 @@
+// Het review-dossier vult de vlakken van DossierLayout; de vlakken zelf staan daar.
+:host {
+  display: block;
+  height: 100%;
+}
+
+.order {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 0;
+
+  &__head {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 0 var(--space-2) 10px;
+  }
+
+  &__title-row {
+    display: flex;
+    justify-content: space-between;
+  }
+
+  &__title {
+    font-weight: 600;
+  }
+
+  &__count,
+  &__hint {
+    color: var(--color-text-muted);
+  }
+
+  &__bar {
+    display: block;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--color-bg-sunken);
+  }
+
+  &__fill {
+    display: block;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--color-accent);
+  }
+
+  &__group {
+    margin: var(--space-2) var(--space-2) 0;
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__error {
+    margin: 0 var(--space-2);
+    color: var(--color-danger);
+  }
+
+  &__spacer {
+    flex: 1;
+  }
+}
+
+.file {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 2px var(--space-2);
+  align-items: center;
+  padding: 4px var(--space-2);
+  border-radius: var(--radius-md);
+
+  &--current {
+    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  }
+
+  &--read &__path {
+    color: var(--color-text-muted);
+  }
+
+  &__name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  &__badge {
+    flex: none;
+    width: 12px;
+    color: var(--color-text-muted);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-sm);
+  }
+
+  &__path {
+    overflow: hidden;
+    font-size: var(--font-size-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__stat {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    white-space: nowrap;
+  }
+
+  &__changed {
+    grid-column: 2 / -1;
+    color: var(--color-warning);
+    font-size: var(--font-size-sm);
+  }
+}
+
+.asked {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+
+  &__label {
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+}
+
+.material {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+
+  &__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    min-height: 46px;
+    padding: var(--space-2) var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  &__path {
+    font-weight: 500;
+  }
+
+  &__stat {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  &__spacer {
+    flex: 1;
+  }
+
+  &__diff {
+    flex: 1;
+    min-height: 320px;
+  }
+}
+
+.comments {
+  border-top: 1px solid var(--color-border);
+
+  &__summary {
+    padding: var(--space-2) var(--space-4);
+    font-weight: 600;
+    cursor: pointer;
+  }
+}
+
+.evidence {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  &__title {
+    margin: 0;
+    font-size: var(--font-size-md);
+    font-weight: 600;
+  }
+
+  &__error {
+    margin: 0;
+    color: var(--color-danger);
+  }
+
+  &__more {
+    justify-content: center;
+    border-style: dashed;
+  }
+}
+
+.decision {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+
+  &__text {
+    color: var(--color-text-muted);
+  }
+
+  &__spacer {
+    flex: 1;
+  }
+
+  &__quiet {
+    border-color: transparent;
+    background: transparent;
+
+    &--danger {
+      color: var(--color-danger);
+    }
+  }
+}
+
+.gone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-6);
+  color: var(--color-text-muted);
+
+  strong {
+    color: var(--color-text);
+  }
+}

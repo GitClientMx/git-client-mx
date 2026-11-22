@@ -3,7 +3,10 @@ import { listText, plural } from '../../shared/format';
 import { DossierKind, DossierTone } from '../../shared/dossier/dossier-kind';
 import { DossierStep, step } from '../../shared/dossier/dossier-step';
 
-/** Waar een rij van de werkbak heen gaat: een route, en de worktree die daar gekozen moet zijn. */
+/**
+ * Waar een rij van de werkbak heen gaat: een route, en de worktree die daar gekozen moet zijn. Bij het
+ * review-dossier gaat de worktree mee in de URL; bij de cockpit wordt hij daar gekozen.
+ */
 export interface DossierTarget {
   route: string;
   /** Het pad van de worktree om te kiezen in de cockpit; `null` als het niet om een agent gaat. */
@@ -70,6 +73,8 @@ const OPERATION_LABELS: Partial<Record<OperationKind, string>> = {
 
 const COCKPIT = '/worktrees';
 const CHANGES = '/changes';
+/** Het review-dossier (fase 2); de worktree gaat mee als `?worktree=`. */
+export const REVIEW_DOSSIER = '/dossiers/review';
 
 /**
  * Welke dossiers er zijn, uit de gegevens die de app al heeft. Een agent die iets vraagt of vastzit
@@ -196,7 +201,7 @@ function reviewItem(worktree: WorktreeInfo, base: string): DossierItem {
       step('Merged', 'todo'),
     ],
     since: known(worktree.status?.at) ?? known(worktree.commitTime),
-    target: { route: COCKPIT, worktree: worktree.path },
+    target: { route: REVIEW_DOSSIER, worktree: worktree.path },
   };
 }
 
@@ -217,7 +222,7 @@ function queueReviewItem(item: QueueItem, worktree: WorktreeInfo | null, failed:
     noteTone: failed ? 'danger' : 'warning',
     steps: [step('Asked', 'done'), step('Built', 'done'), tested, step('You review', failed ? 'todo' : 'current'), step('Merged', 'todo')],
     since: known(item.queuedAt),
-    target: { route: COCKPIT, worktree: item.path },
+    target: { route: REVIEW_DOSSIER, worktree: item.path },
   };
 }
 

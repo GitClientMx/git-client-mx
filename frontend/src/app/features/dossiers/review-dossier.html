@@ -1,0 +1,137 @@
+@if (agent(); as w) {
+  <app-dossier-layout [kind]="'review'" [title]="'Review ' + w.name" [subtitle]="subtitle()" [steps]="steps()" orderLabel="Reading order" materialLabel="Changes">
+    <div dossierOrder class="order">
+      <div class="order__head">
+        <span class="order__title-row">
+          <span class="order__title">Reading order</span>
+          <span class="order__count">{{ total() - unread() }} of {{ total() }} read</span>
+        </span>
+        <span class="order__bar" aria-hidden="true"><span class="order__fill" [style.width.%]="progress()"></span></span>
+      </div>
+
+      @if (orderError(); as problem) {
+        <p class="order__error" role="alert">The reading order could not be loaded: {{ problem }}</p>
+      }
+
+      @for (section of sections(); track section.group) {
+        <h2 class="order__group">{{ section.label }}</h2>
+        <ul class="order__list">
+          @for (entry of section.entries; track entry.path) {
+            <li class="file" [class.file--current]="entry.path === selected()?.path" [class.file--read]="entry.read">
+              <input
+                type="checkbox"
+                [checked]="entry.read"
+                [attr.aria-label]="'Mark ' + entry.path + ' as read'"
+                title="Remembered for this branch on this computer, never in a commit"
+                (change)="toggle(entry)"
+              />
+              <button type="button" class="file__name" [attr.aria-current]="entry.path === selected()?.path ? 'true' : null" [title]="entry.path" (click)="choose(entry)">
+                <span class="file__badge" [title]="badge(entry.change, entry.origPath).title">{{ badge(entry.change, entry.origPath).letter }}</span>
+                <span class="file__path mono">{{ entry.path }}</span>
+              </button>
+              <span class="file__stat">{{ stat(entry) }}</span>
+              @if (entry.changed) {
+                <span class="file__changed">Changed since you read it</span>
+              }
+            </li>
+          }
+        </ul>
+      } @empty {
+        @if (order() !== null) {
+          <p class="order__hint">No changed files.</p>
+        }
+      }
+
+      <span class="order__spacer"></span>
+      @if (asked()) {
+        <div class="asked">
+          <span class="asked__label">What you asked</span>
+          <span class="selectable">{{ asked() }}</span>
+        </div>
+      }
+    </div>
+
+    <div dossierMaterial class="material">
+      <div class="material__bar">
+        @if (selected(); as entry) {
+          <span class="mono material__path selectable">{{ entry.path }}</span>
+          <span class="material__stat">{{ stat(entry) }}</span>
+        }
+        <span class="material__spacer"></span>
+        <button type="button" class="button button--small" [disabled]="selected() === null" (click)="markRead()">
+          <app-icon name="check" [size]="14" />
+          {{ selected()?.read ? 'Next unread' : 'Mark as read' }}
+        </button>
+      </div>
+      <app-diff-panel
+        class="material__diff"
+        storageKey="dossier-diff-mode"
+        emptyMessage="This branch has no commits of its own yet."
+        [path]="store.selectedFile()?.path ?? null"
+        [origPath]="store.selectedFile()?.origPath ?? ''"
+        [diff]="store.diff()"
+        [loading]="store.diffLoading()"
+        [error]="store.diffError()"
+      />
+      <details class="comments">
+        <summary class="comments__summary">Your comments on this branch</summary>
+        <app-local-review [branch]="w.branch" [path]="w.path" />
+      </details>
+    </div>
+
+    <div dossierEvidence class="evidence">
+      <h2 class="evidence__title">Evidence</h2>
+      @if (dossierError(); as problem) {
+        <p class="evidence__error" role="alert">The dossier could not be loaded: {{ problem }}</p>
+      }
+      @for (card of evidence(); track card.id) {
+        <app-evidence-card [tone]="card.tone" [icon]="card.icon" [heading]="card.heading">{{ card.detail }}</app-evidence-card>
+      }
+      <button type="button" class="button evidence__more" title="Commits, related tests, the mutation check and a second agent that tries to break it" (click)="moreChecks(w)">
+        <app-icon name="shield" [size]="14" />
+        More checks…
+      </button>
+    </div>
+
+    <div dossierDecision class="decision">
+      <span class="decision__text">{{ openText() }}</span>
+      <span class="decision__spacer"></span>
+      @if (item(); as queued) {
+        <button type="button" class="button decision__quiet decision__quiet--danger" (click)="actions.reject(queued)">Reject…</button>
+      } @else {
+        <button type="button" class="button decision__quiet decision__quiet--danger" [disabled]="!actions.canRemove(w)" [title]="actions.removeHint(w)" (click)="remove(w)">Remove…</button>
+      }
+      @if (item(); as queued) {
+        @if (canSendBack()) {
+          <button type="button" class="button" title="The agent gets what the merge queue found, to fix it" (click)="actions.sendToAgent(queued)">
+            <app-icon name="send" [size]="14" />
+            Send back to {{ w.name }}
+          </button>
+        }
+      } @else {
+        <button type="button" class="button" [disabled]="!actions.canQueue(w)" title="Test a trial merge first, with the test command and a review" (click)="actions.queueMerge(w)">
+          <app-icon name="list" [size]="14" />
+          Add to merge queue
+        </button>
+      }
+      @if (item(); as queued) {
+        <button type="button" class="button button--primary" [disabled]="!canLand()" [title]="canLand() ? 'Adds the tested trial merge to ' + base() : 'Lands when the merge queue says it is ready'" (click)="land(queued)">
+          <app-icon name="merge" [size]="14" />
+          Land in {{ base() }}…
+        </button>
+      } @else {
+        <button type="button" class="button button--primary" [disabled]="!actions.canMerge(w)" [title]="actions.chainHint(w)" (click)="merge(w)">
+          <app-icon name="merge" [size]="14" />
+          Merge into {{ base() }}…
+        </button>
+      }
+    </div>
+  </app-dossier-layout>
+} @else if (store.loaded()) {
+  <p class="gone">
+    <span><strong>This agent is gone.</strong> Its worktree is no longer in this repository.</span>
+    <a class="button" routerLink="/dossiers">Back to Dossiers</a>
+  </p>
+} @else {
+  <p class="gone" role="status">Loading the dossier…</p>
+}
