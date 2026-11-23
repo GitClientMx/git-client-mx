@@ -53,16 +53,24 @@ func (r *Runner) TreeFiles(ctx context.Context, root, from, to string) ([]Commit
 // TreeStat telt wat er verschilt tussen de commits from en to: dezelfde bestanden als TreeFiles,
 // met de toegevoegde en verwijderde regels. Een binair bestand telt als bestand, zonder regels.
 func (r *Runner) TreeStat(ctx context.Context, root, from, to string) (DiffStat, error) {
+	stat, _, err := r.TreeFileStats(ctx, root, from, to)
+
+	return stat, err
+}
+
+// TreeFileStats is TreeStat met ook de telling per bestand, op het (nieuwe) pad: voor de staafjes
+// in de bestandenlijst. Eén aanroep van git voor beide.
+func (r *Runner) TreeFileStats(ctx context.Context, root, from, to string) (DiffStat, map[string]LineStat, error) {
 	if !ValidHash(from) || !ValidHash(to) {
-		return DiffStat{}, ErrInvalidRevision
+		return DiffStat{}, nil, ErrInvalidRevision
 	}
 
 	out, err := r.Read(ctx, root, "diff-tree", "-r", "-z", "--numstat", "--find-renames", "--no-commit-id", "--end-of-options", from, to)
 	if err != nil {
-		return DiffStat{}, err
+		return DiffStat{}, nil, err
 	}
 
-	return parseNumstat(out)
+	return parseNumstatFiles(out)
 }
 
 // TreeFileDiff geeft de diff van één bestand tussen de commits from en to; bij een hernoeming met

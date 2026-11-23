@@ -22,9 +22,8 @@ export interface FileItem<T = unknown> {
   /** Een klein label na de naam, zoals "submodule" of "match"; leeg als er geen is. */
   tag?: string;
   tagTitle?: string;
-  /** Regels erbij en eraf, als de bron ze kent: dan staan er staafjes rechts. */
-  added?: number;
-  deleted?: number;
+  /** Regels erbij en eraf, als de bron ze kent: dan staan er staafjes rechts. Leeg bij een binair bestand. */
+  lines?: { added: number; deleted: number } | null;
   source: T;
 }
 
@@ -161,12 +160,14 @@ export class Files<T = unknown> {
   /** De staafjes voor erbij (groen) en eraf (rood), of leeg als de getallen niet bekend zijn. */
   protected bars(item: FileItem<T>): ('added' | 'deleted' | 'none')[] {
 
-    if (item.added === undefined || item.deleted === undefined) {
+    const lines = item.lines;
+
+    if (lines === undefined || lines === null) {
       return [];
     }
 
-    const total = item.added + item.deleted;
-    const added = total === 0 ? 0 : Math.round((item.added / total) * BARS);
+    const total = lines.added + lines.deleted;
+    const added = total === 0 ? 0 : Math.round((lines.added / total) * BARS);
 
     return Array.from({ length: BARS }, (_, i) => (total === 0 ? 'none' : i < added ? 'added' : 'deleted'));
   }

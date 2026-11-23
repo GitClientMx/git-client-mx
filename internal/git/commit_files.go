@@ -35,6 +35,27 @@ func (r *Runner) CommitFiles(ctx context.Context, root, hash string, parents []s
 	return parseNameStatus(out)
 }
 
+// CommitFileStats telt per bestand de regels die commit hash wijzigt ten opzichte van zijn eerste
+// ouder, dezelfde bestanden als CommitFiles, op hun (nieuwe) pad.
+func (r *Runner) CommitFileStats(ctx context.Context, root, hash string, parents []string) (map[string]LineStat, error) {
+	options, revisions, err := commitRange(hash, parents)
+	if err != nil {
+		return nil, err
+	}
+
+	args := append([]string{"diff-tree", "-r", "-z", "--numstat", "--find-renames", "--no-commit-id"}, options...)
+	args = append(args, "--end-of-options")
+	args = append(args, revisions...)
+	out, err := r.Read(ctx, root, args...)
+	if err != nil {
+		return nil, err
+	}
+
+	_, files, err := parseNumstatFiles(out)
+
+	return files, err
+}
+
 // CommitDiff geeft de diff van één bestand in commit hash, ten opzichte van de eerste ouder.
 func (r *Runner) CommitDiff(ctx context.Context, root, hash string, parents []string, path, origPath string) (FileDiff, error) {
 	return r.CommitDiffWith(ctx, root, hash, parents, path, origPath, DiffOptions{})

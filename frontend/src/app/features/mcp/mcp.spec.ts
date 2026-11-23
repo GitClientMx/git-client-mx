@@ -105,8 +105,8 @@ describe('McpBridge', () => {
     expect(router.url).toBe('/changes');
 
     const files = [
-      { path: 'x.txt', origPath: '', change: ChangeKind.ChangeAdded },
-      { path: 'y.txt', origPath: '', change: ChangeKind.ChangeModified },
+      { path: 'x.txt', origPath: '', change: ChangeKind.ChangeAdded, lines: null },
+      { path: 'y.txt', origPath: '', change: ChangeKind.ChangeModified, lines: null },
     ];
 
     backend.commitDetails.mockResolvedValue(details('c'.repeat(40), files));

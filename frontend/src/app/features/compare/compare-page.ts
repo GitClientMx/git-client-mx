@@ -145,7 +145,7 @@ export class ComparePage {
 
   /** De bestanden voor de gedeelde bestandenlijst. */
   protected readonly fileItems = computed<FileItem<CommitFile>[]>(() =>
-    (this.comparison() === null ? [] : this.store.files()).map((file) => ({ path: file.path, origPath: file.origPath, badge: fileBadge(file.change, file.origPath), source: file })),
+    (this.comparison() === null ? [] : this.store.files()).map((file) => ({ path: file.path, origPath: file.origPath, badge: fileBadge(file.change, file.origPath), lines: file.lines, source: file })),
   );
 
   /**

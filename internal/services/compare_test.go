@@ -32,6 +32,11 @@ func compareEnv(t *testing.T) (*env, *HistoryService) {
 	return e, NewHistoryService(e.repos.workspace)
 }
 
+// lines zijn de regels van een bestand in de verwachte uitkomst van een test.
+func lines(added, deleted int) *LineCount {
+	return &LineCount{Added: added, Deleted: deleted}
+}
+
 // revParse geeft de hash van rev.
 func (e *env) revParse(rev string) string {
 	e.t.Helper()
@@ -76,7 +81,7 @@ func TestCompareBothDirectionsSinceMergeBase(t *testing.T) {
 	}
 
 	// Sinds de merge-base: alleen wat feature zelf deed, niet c.txt van main.
-	if !reflect.DeepEqual(c.Files, []CommitFile{{Path: "f.txt", Change: ChangeAdded}}) || c.MoreFiles != 0 {
+	if !reflect.DeepEqual(c.Files, []CommitFile{{Path: "f.txt", Change: ChangeAdded, Lines: lines(2, 0)}}) || c.MoreFiles != 0 {
 		t.Errorf("Files = %+v, MoreFiles %d", c.Files, c.MoreFiles)
 	}
 	if c.Insertions != 2 || c.Deletions != 0 {
@@ -98,7 +103,7 @@ func TestCompareBothDirectionsSinceMergeBase(t *testing.T) {
 	}
 	if swapped.OnlyB != 1 || swapped.OnlyA != 2 || swapped.MergeBase != c.MergeBase ||
 		!reflect.DeepEqual(swapped.OnlyBCommits.Entries, c.OnlyACommits.Entries) ||
-		!reflect.DeepEqual(swapped.Files, []CommitFile{{Path: "c.txt", Change: ChangeAdded}}) {
+		!reflect.DeepEqual(swapped.Files, []CommitFile{{Path: "c.txt", Change: ChangeAdded, Lines: lines(1, 0)}}) {
 		t.Errorf("omgewisseld = %+v", swapped)
 	}
 }
@@ -114,7 +119,7 @@ func TestCompareDirectDiff(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Direct: de bestanden van feature tegenover die van main, dus ook c.txt, dat feature niet heeft.
-	want := []CommitFile{{Path: "c.txt", Change: ChangeDeleted}, {Path: "f.txt", Change: ChangeAdded}}
+	want := []CommitFile{{Path: "c.txt", Change: ChangeDeleted, Lines: lines(0, 1)}, {Path: "f.txt", Change: ChangeAdded, Lines: lines(2, 0)}}
 	if c.Mode != CompareDirect || c.From != c.A.Hash || !reflect.DeepEqual(c.Files, want) {
 		t.Errorf("Mode %q, From %q, Files %+v", c.Mode, c.From, c.Files)
 	}
@@ -200,10 +205,10 @@ func TestCompareWithoutCommonHistory(t *testing.T) {
 		t.Errorf("OnlyB %d, OnlyA %d", c.OnlyB, c.OnlyA)
 	}
 	want := []CommitFile{
-		{Path: "a.txt", Change: ChangeDeleted},
-		{Path: "b.txt", Change: ChangeDeleted},
-		{Path: "c.txt", Change: ChangeDeleted},
-		{Path: "o.txt", Change: ChangeAdded},
+		{Path: "a.txt", Change: ChangeDeleted, Lines: lines(0, 1)},
+		{Path: "b.txt", Change: ChangeDeleted, Lines: lines(0, 1)},
+		{Path: "c.txt", Change: ChangeDeleted, Lines: lines(0, 1)},
+		{Path: "o.txt", Change: ChangeAdded, Lines: lines(1, 0)},
 	}
 	if !reflect.DeepEqual(c.Files, want) {
 		t.Errorf("Files = %+v", c.Files)

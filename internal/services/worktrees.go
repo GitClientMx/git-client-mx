@@ -718,9 +718,12 @@ func (s *WorktreeService) Files(ctx context.Context, root, path string) ([]Commi
 		return nil, toError(err)
 	}
 
+	// Zonder telling (een fout van git) zijn er alleen geen staafjes.
+	stats, _ := s.workspace.git.RangeFileStats(ctx, root, base, wt.Head)
+
 	result := make([]CommitFile, 0, len(files))
 	for _, f := range files {
-		result = append(result, CommitFile{Path: f.Path, OrigPath: f.OrigPath, Change: ChangeKind(f.Change)})
+		result = append(result, toCommitFile(f, stats))
 	}
 
 	return result, nil

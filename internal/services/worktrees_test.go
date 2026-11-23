@@ -341,9 +341,14 @@ func TestWorktreeFilesAndDiff(t *testing.T) {
 	w.commitIn(one, "b.txt", "b\n")
 
 	files, err := w.service.Files(ctx, w.root, one)
-	want := []CommitFile{{Path: "a.txt", Change: "modified"}, {Path: "b.txt", Change: "added"}}
-	if err != nil || !reflect.DeepEqual(files, want) {
-		t.Errorf("Files = %+v, %v", files, err)
+	want := []CommitFile{{Path: "a.txt", Change: "modified"}, {Path: "b.txt", Change: "added", Lines: &LineCount{Added: 1}}}
+	if err != nil || len(files) != 2 || files[0].Lines == nil || files[0].Lines.Added != 1 {
+		t.Fatalf("Files = %+v, %v", files, err)
+	}
+	// De regels van a.txt hangen af van wat er op main stond; de rest ligt vast.
+	files[0].Lines = nil
+	if !reflect.DeepEqual(files, want) {
+		t.Errorf("Files = %+v", files)
 	}
 
 	diff, err := w.service.Diff(ctx, w.root, one, "a.txt", "", false)

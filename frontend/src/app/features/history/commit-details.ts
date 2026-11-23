@@ -78,6 +78,7 @@ export class CommitDetailsView {
       badge: fileBadge(file.change, file.origPath),
       tag: this.isMatch(file) ? 'match' : '',
       tagTitle: 'This file matches the search',
+      lines: file.lines,
       source: file,
     })),
   );

@@ -195,11 +195,41 @@ func (r *Runner) RangeStat(ctx context.Context, root, base, head string) (DiffSt
 	return r.TreeStat(ctx, root, from, head)
 }
 
-// parseNumstat leest de uitvoer van --numstat -z: per bestand "toegevoegd<TAB>verwijderd<TAB>pad",
+// RangeFileStats telt per bestand de regels die head veranderde sinds het afsplitspunt met base,
+// dezelfde bestanden als RangeFiles, op hun (nieuwe) pad.
+func (r *Runner) RangeFileStats(ctx context.Context, root, base, head string) (map[string]LineStat, error) {
+	from, err := r.MergeBase(ctx, root, base, head)
+	if err != nil {
+		return nil, err
+	}
+
+	_, files, err := r.TreeFileStats(ctx, root, from, head)
+
+	return files, err
+}
+
+// LineStat is wat één bestand aan regels erbij en eraf kreeg. Een binair bestand heeft geen
+// regels: dan is Binary waar en zijn de getallen 0.
+type LineStat struct {
+	Added   int
+	Deleted int
+	Binary  bool
+}
+
+// parseNumstat telt de uitvoer van --numstat -z bij elkaar; zie parseNumstatFiles.
+func parseNumstat(out []byte) (DiffStat, error) {
+	stat, _, err := parseNumstatFiles(out)
+
+	return stat, err
+}
+
+// parseNumstatFiles leest de uitvoer van --numstat -z: per bestand "toegevoegd<TAB>verwijderd<TAB>pad",
 // of bij een hernoeming "toegevoegd<TAB>verwijderd<TAB>" met daarna het oude en het nieuwe pad. Een
 // binair bestand heeft "-" in plaats van getallen.
-func parseNumstat(out []byte) (DiffStat, error) {
+// De telling per bestand staat op het (nieuwe) pad.
+func parseNumstatFiles(out []byte) (DiffStat, map[string]LineStat, error) {
 	var stat DiffStat
+	files := map[string]LineStat{}
 
 	fields := strings.Split(string(out), "\x00")
 	for i := 0; i < len(fields); i++ {
@@ -209,30 +239,34 @@ func parseNumstat(out []byte) (DiffStat, error) {
 		entry := fields[i]
 		parts := strings.SplitN(entry, "\t", 3)
 		if len(parts) != 3 {
-			return DiffStat{}, fmt.Errorf("git: unexpected numstat entry %q", entry)
+			return DiffStat{}, nil, fmt.Errorf("git: unexpected numstat entry %q", entry)
 		}
-		if parts[2] == "" {
+		path := parts[2]
+		if path == "" {
 			// Een hernoeming: daarna volgen het oude en het nieuwe pad.
 			if i+2 >= len(fields) || fields[i+1] == "" || fields[i+2] == "" {
-				return DiffStat{}, fmt.Errorf("git: numstat rename without both paths: %q", entry)
+				return DiffStat{}, nil, fmt.Errorf("git: numstat rename without both paths: %q", entry)
 			}
+			path = fields[i+2]
 			i += 2
 		}
 		stat.Files++
 		if parts[0] == "-" {
+			files[path] = LineStat{Binary: true}
 			continue
 		}
 
 		added, errAdded := strconv.Atoi(parts[0])
 		deleted, errDeleted := strconv.Atoi(parts[1])
 		if errAdded != nil || errDeleted != nil {
-			return DiffStat{}, fmt.Errorf("git: unexpected numstat entry %q", entry)
+			return DiffStat{}, nil, fmt.Errorf("git: unexpected numstat entry %q", entry)
 		}
 		stat.Added += added
 		stat.Deleted += deleted
+		files[path] = LineStat{Added: added, Deleted: deleted}
 	}
 
-	return stat, nil
+	return stat, files, nil
 }
 
 // RangeDiff geeft de diff van één bestand tussen het afsplitspunt van head en base, en head.

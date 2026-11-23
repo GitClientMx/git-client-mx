@@ -122,6 +122,11 @@ func TestDivergenceAndRangeFiles(t *testing.T) {
 		t.Errorf("RangeStat = %+v, %v", stat, err)
 	}
 
+	lines, err := r.RangeFileStats(ctx, dir, main, agent)
+	if err != nil || len(lines) != 2 || lines["a.txt"].Added+lines["b.txt"].Added != stat.Added {
+		t.Errorf("RangeFileStats = %+v, %v", lines, err)
+	}
+
 	diff, err := r.RangeDiff(ctx, dir, main, agent, "a.txt", "", DiffOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -145,6 +150,12 @@ func TestParseNumstat(t *testing.T) {
 	want := DiffStat{Files: 3, Added: 4, Deleted: 1}
 	if err != nil || stat != want {
 		t.Errorf("parseNumstat = %+v, %v; want %+v", stat, err, want)
+	}
+
+	_, files, err := parseNumstatFiles([]byte(out))
+	wantFiles := map[string]LineStat{"a.txt": {Added: 3, Deleted: 1}, "logo.png": {Binary: true}, "new\tname.txt": {Added: 1}}
+	if err != nil || !reflect.DeepEqual(files, wantFiles) {
+		t.Errorf("parseNumstatFiles = %+v, %v; want %+v", files, err, wantFiles)
 	}
 
 	if _, err := parseNumstat([]byte("x\x00")); err == nil {

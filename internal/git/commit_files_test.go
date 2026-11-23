@@ -50,6 +50,16 @@ func TestCommitFilesAndDiff(t *testing.T) {
 		t.Errorf("merge = %+v, %v", merge, err)
 	}
 
+	// Per bestand de regels, ook bij de eerste commit en bij een merge.
+	stats, err := r.CommitFileStats(ctx, dir, h["a"], nil)
+	if err != nil || !reflect.DeepEqual(stats, map[string]LineStat{"a.txt": {Added: 1}}) {
+		t.Errorf("regels van de eerste commit = %+v, %v", stats, err)
+	}
+	stats, err = r.CommitFileStats(ctx, dir, h["m"], []string{h["c"], h["f"]})
+	if err != nil || len(stats) != 1 || stats["f.txt"].Added == 0 {
+		t.Errorf("regels van de merge = %+v, %v", stats, err)
+	}
+
 	diff, err := r.CommitDiff(ctx, dir, h["a"], nil, "a.txt", "")
 	if err != nil {
 		t.Fatal(err)
@@ -74,6 +84,12 @@ func TestCommitFilesWithRename(t *testing.T) {
 		t.Fatalf("CommitFiles() = %+v, %v", files, err)
 	}
 
+	// Op het nieuwe pad, zodat het bij het bestand van CommitFiles hoort.
+	stats, err := r.CommitFileStats(context.Background(), dir, second, []string{first})
+	if err != nil || !reflect.DeepEqual(stats, map[string]LineStat{"nieuw.txt": {}}) {
+		t.Errorf("CommitFileStats() = %+v, %v", stats, err)
+	}
+
 	diff, err := r.CommitDiff(context.Background(), dir, second, []string{first}, "nieuw.txt", "oud.txt")
 	if err != nil || diff.OldPath != "oud.txt" || diff.NewPath != "nieuw.txt" || len(diff.Hunks) != 0 {
 		t.Errorf("CommitDiff() = %+v, %v", diff, err)
@@ -87,6 +103,9 @@ func TestCommitFilesRejectsInvalidRevisions(t *testing.T) {
 
 	if _, err := r.CommitFiles(context.Background(), ".", "--root", nil); !errors.Is(err, ErrInvalidRevision) {
 		t.Errorf("hash: %v", err)
+	}
+	if _, err := r.CommitFileStats(context.Background(), ".", "--root", nil); !errors.Is(err, ErrInvalidRevision) {
+		t.Errorf("hash bij de regels: %v", err)
 	}
 	if _, err := r.CommitDiff(context.Background(), ".", "abcd", []string{"HEAD~1"}, "a", ""); !errors.Is(err, ErrInvalidRevision) {
 		t.Errorf("ouder: %v", err)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -32,8 +33,11 @@ func TestStashServiceRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []StashFile{{Path: "a.txt", Change: ChangeModified}, {Path: "nieuw.txt", Change: ChangeUntracked, Untracked: true}}
-	if len(files) != 2 || files[0] != want[0] || files[1] != want[1] {
+	want := []StashFile{
+		{Path: "a.txt", Change: ChangeModified, Lines: &LineCount{Added: 1, Deleted: 1}},
+		{Path: "nieuw.txt", Change: ChangeUntracked, Untracked: true, Lines: &LineCount{Added: 1}},
+	}
+	if !reflect.DeepEqual(files, want) {
 		t.Fatalf("Files = %+v", files)
 	}
 

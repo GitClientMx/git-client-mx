@@ -171,9 +171,11 @@ Boven het commitpaneel in Changes, en in vlak 2 van het Your work-dossier (canva
 Er is één bestandenlijst: `shared/files` (`<app-files>`, canvas D9), in Changes (via de wrapper
 `features/changes/file-list`), Compare, History, Stash en Worktrees. Wat per plek verschilt is een
 invoer, geen eigen markup: `view` (list, tree), `actions` (stage, unstage, none), `discardable`,
-het contextmenu van een bestand en van een map (een template van de pagina), en `added`/`deleted`
-per bestand voor vijf staafjes rechts. Die staafjes verschijnen zodra de backend per bestand regels
-telt; nu nog nergens. De leesvolgorde (`features/review/read-order`) blijft een eigen lijst.
+het contextmenu van een bestand en van een map (een template van de pagina), en `lines` per
+bestand voor vijf staafjes rechts: groen erbij, rood eraf, de getallen in de tooltip. De backend
+telt ze met dezelfde `git diff-tree --numstat` als de totalen (`CommitFile.lines`, nil bij een
+binair bestand); Compare, History, Stash en Worktrees tonen ze. Changes niet: daar staan de
+knoppen om te stagen. De leesvolgorde (`features/review/read-order`) blijft een eigen lijst.
 
 ### De diff
 

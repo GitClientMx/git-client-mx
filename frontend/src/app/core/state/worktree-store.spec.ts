@@ -7,8 +7,8 @@ import { RepositoryStore } from './repository-store';
 import { WORKTREE_POLL_MS, WorktreeStore } from './worktree-store';
 
 const FILES: CommitFile[] = [
-  { path: 'a.txt', origPath: '', change: ChangeKind.ChangeModified },
-  { path: 'b.txt', origPath: '', change: ChangeKind.ChangeAdded },
+  { path: 'a.txt', origPath: '', change: ChangeKind.ChangeModified, lines: null },
+  { path: 'b.txt', origPath: '', change: ChangeKind.ChangeAdded, lines: null },
 ];
 
 describe('WorktreeStore', () => {

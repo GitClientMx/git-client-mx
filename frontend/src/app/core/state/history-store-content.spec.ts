@@ -161,8 +161,8 @@ describe('HistoryStore, zoeken in de wijzigingen', () => {
   it('kiest in een gevonden commit meteen het bestand met de treffer', async () => {
     backend.commitDetails.mockResolvedValue(
       details('a', [
-        { path: 'a.txt', origPath: '', change: ChangeKind.ChangeModified },
-        { path: 'src/b.ts', origPath: '', change: ChangeKind.ChangeModified },
+        { path: 'a.txt', origPath: '', change: ChangeKind.ChangeModified, lines: null },
+        { path: 'src/b.ts', origPath: '', change: ChangeKind.ChangeModified, lines: null },
       ]),
     );
     backend.contentMatches.mockResolvedValue(['src/b.ts']);

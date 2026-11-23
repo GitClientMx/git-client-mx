@@ -9,7 +9,7 @@
   }
   @if (bars(item); as bars) {
     @if (bars.length > 0) {
-      <span class="file__bars" [title]="'+' + item.added + ' −' + item.deleted" aria-hidden="true">
+      <span class="file__bars" [title]="'+' + item.lines.added + ' −' + item.lines.deleted" aria-hidden="true">
         @for (bar of bars; track $index) {
           <span class="file__bar" [class]="'file__bar file__bar--' + bar"></span>
         }

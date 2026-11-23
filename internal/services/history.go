@@ -110,6 +110,31 @@ type CommitFile struct {
 	Path     string     `json:"path"`
 	OrigPath string     `json:"origPath"`
 	Change   ChangeKind `json:"change"`
+	// Lines zijn de regels erbij en eraf, voor de staafjes in de bestandenlijst; nil bij een
+	// binair bestand, of als git ze niet kon tellen.
+	Lines *LineCount `json:"lines"`
+}
+
+// LineCount is hoeveel regels er in een bestand bij kwamen en af gingen.
+type LineCount struct {
+	Added   int `json:"added"`
+	Deleted int `json:"deleted"`
+}
+
+// linesOf zoekt de regels van een bestand op in de telling van git; nil als die er niet is of
+// het bestand binair is.
+func linesOf(stats map[string]git.LineStat, path string) *LineCount {
+	stat, ok := stats[path]
+	if !ok || stat.Binary {
+		return nil
+	}
+
+	return &LineCount{Added: stat.Added, Deleted: stat.Deleted}
+}
+
+// toCommitFile zet een bestand van git om, met zijn regels uit stats (mag nil zijn).
+func toCommitFile(f git.CommitFile, stats map[string]git.LineStat) CommitFile {
+	return CommitFile{Path: f.Path, OrigPath: f.OrigPath, Change: ChangeKind(f.Change), Lines: linesOf(stats, f.Path)}
 }
 
 // CommitDetails is één commit met volledig bericht en gewijzigde bestanden.
@@ -334,10 +359,18 @@ func (s *HistoryService) Commit(ctx context.Context, root, hash string) (CommitD
 		return CommitDetails{}, toError(err)
 	}
 
+	// De regels per bestand tellen naast de lijst; lukt dat niet, dan zijn er alleen geen staafjes.
+	counted := make(chan map[string]git.LineStat, 1)
+	go func() {
+		stats, _ := s.workspace.git.CommitFileStats(ctx, root, c.Hash, c.Parents)
+		counted <- stats
+	}()
+
 	files, err := s.workspace.git.CommitFiles(ctx, root, c.Hash, c.Parents)
 	if err != nil {
 		return CommitDetails{}, toError(err)
 	}
+	stats := <-counted
 
 	result := CommitDetails{
 		Hash:           c.Hash,
@@ -354,7 +387,7 @@ func (s *HistoryService) Commit(ctx context.Context, root, hash string) (CommitD
 		Files:          make([]CommitFile, 0, len(files)),
 	}
 	for _, f := range files {
-		result.Files = append(result.Files, CommitFile{Path: f.Path, OrigPath: f.OrigPath, Change: ChangeKind(f.Change)})
+		result.Files = append(result.Files, toCommitFile(f, stats))
 	}
 	result.Intent = s.workspace.intents(ctx, root, []string{c.Hash})[c.Hash]
 	if origin, ok := s.workspace.originsOf(ctx, root, []string{c.Hash})[c.Hash]; ok {

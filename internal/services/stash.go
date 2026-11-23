@@ -31,6 +31,8 @@ type StashFile struct {
 	OrigPath  string     `json:"origPath"`
 	Change    ChangeKind `json:"change"`
 	Untracked bool       `json:"untracked"`
+	// Lines zijn de regels erbij en eraf; nil bij een binair bestand, of als git ze niet kon tellen.
+	Lines *LineCount `json:"lines"`
 }
 
 // maxStashMessage is de langste toegestane omschrijving van een stash.
@@ -91,9 +93,12 @@ func (s *StashService) Files(ctx context.Context, root, hash string) ([]StashFil
 		return nil, toError(err)
 	}
 
+	// Zonder telling (een fout van git) zijn er alleen geen staafjes.
+	stats, _ := runner.CommitFileStats(ctx, root, hash, []string{head})
+
 	files := make([]StashFile, 0, len(tracked))
 	for _, f := range tracked {
-		files = append(files, StashFile{Path: f.Path, OrigPath: f.OrigPath, Change: ChangeKind(f.Change)})
+		files = append(files, StashFile{Path: f.Path, OrigPath: f.OrigPath, Change: ChangeKind(f.Change), Lines: linesOf(stats, f.Path)})
 	}
 
 	if untracked != "" {
@@ -101,8 +106,9 @@ func (s *StashService) Files(ctx context.Context, root, hash string) ([]StashFil
 		if err != nil {
 			return nil, toError(err)
 		}
+		extraStats, _ := runner.CommitFileStats(ctx, root, untracked, nil)
 		for _, f := range extra {
-			files = append(files, StashFile{Path: f.Path, Change: ChangeUntracked, Untracked: true})
+			files = append(files, StashFile{Path: f.Path, Change: ChangeUntracked, Untracked: true, Lines: linesOf(extraStats, f.Path)})
 		}
 	}
 

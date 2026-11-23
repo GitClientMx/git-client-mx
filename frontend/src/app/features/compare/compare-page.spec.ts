@@ -112,6 +112,9 @@ describe('ComparePage', () => {
     // De bestanden sinds de merge-base, met de diff van het eerste.
     expect(text(root, '.section-head__count')).toBe('1');
     expect([text(root, '.files__stat .tone--added'), text(root, '.files__stat .tone--deleted')]).toEqual(['+2', '−0']);
+    // Per bestand staafjes voor erbij en eraf: f.txt kreeg alleen regels erbij.
+    expect(root.querySelectorAll('app-files .file__bar--added')).toHaveLength(5);
+    expect(root.querySelector('app-files .file__bars')?.getAttribute('title')).toBe('+2 −0');
     expect(root.querySelector('.file[aria-selected="true"]')?.getAttribute('data-path')).toBe('f.txt');
     await vi.waitFor(() => expect(backend.compareDiff).toHaveBeenCalledWith(ROOT, BASE, B, 'f.txt', '', false));
     expect(text(root, 'app-diff-panel')).toContain('main...feature');
@@ -251,9 +254,9 @@ describe('ComparePage', () => {
     backend.compare.mockResolvedValue(
       comparison({
         files: [
-          { path: 'src/app/a.ts', origPath: '', change: ChangeKind.ChangeModified },
-          { path: 'src/app/b.ts', origPath: '', change: ChangeKind.ChangeAdded },
-          { path: 'README.md', origPath: '', change: ChangeKind.ChangeModified },
+          { path: 'src/app/a.ts', origPath: '', change: ChangeKind.ChangeModified, lines: null },
+          { path: 'src/app/b.ts', origPath: '', change: ChangeKind.ChangeAdded, lines: null },
+          { path: 'README.md', origPath: '', change: ChangeKind.ChangeModified, lines: null },
         ],
       }),
     );

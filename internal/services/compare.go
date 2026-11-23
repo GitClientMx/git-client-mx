@@ -160,6 +160,7 @@ func (s *HistoryService) compareFiles(ctx context.Context, cancel context.Cancel
 	var (
 		files []git.CommitFile
 		stat  git.DiffStat
+		lines map[string]git.LineStat
 	)
 	err = parallel(cancel,
 		func() (err error) {
@@ -167,7 +168,7 @@ func (s *HistoryService) compareFiles(ctx context.Context, cancel context.Cancel
 			return err
 		},
 		func() (err error) {
-			stat, err = s.workspace.git.TreeStat(ctx, root, result.From, result.B.Hash)
+			stat, lines, err = s.workspace.git.TreeFileStats(ctx, root, result.From, result.B.Hash)
 			return err
 		},
 	)
@@ -181,7 +182,7 @@ func (s *HistoryService) compareFiles(ctx context.Context, cancel context.Cancel
 		files = files[:MaxCompareFiles]
 	}
 	for _, f := range files {
-		result.Files = append(result.Files, CommitFile{Path: f.Path, OrigPath: f.OrigPath, Change: ChangeKind(f.Change)})
+		result.Files = append(result.Files, toCommitFile(f, lines))
 	}
 
 	return nil

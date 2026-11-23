@@ -20,8 +20,8 @@ describe('ReviewDossier', () => {
     backend = createFakeBackend();
     backend.worktrees.mockResolvedValue(worktreeList([worktree(), agentWorktree('rate-limit', { ahead: 2 })]));
     backend.worktreeFiles.mockResolvedValue([
-      { path: 'src/rate-limit.ts', origPath: '', change: ChangeKind.ChangeAdded },
-      { path: 'src/server.ts', origPath: '', change: ChangeKind.ChangeModified },
+      { path: 'src/rate-limit.ts', origPath: '', change: ChangeKind.ChangeAdded, lines: null },
+      { path: 'src/server.ts', origPath: '', change: ChangeKind.ChangeModified, lines: null },
     ]);
     backend.readOrderOfRange.mockResolvedValue({
       entries: [entry('src/rate-limit.ts', ReadGroup.ReadProduction, { read: true }), entry('src/server.ts', ReadGroup.ReadProduction)],

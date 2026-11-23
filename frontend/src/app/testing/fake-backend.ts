@@ -469,7 +469,7 @@ export function comparison(overrides: Partial<Comparison> = {}): Comparison {
     onlyACommits: { entries: [entry('m1')], hasMore: false, graph: false },
     mode: CompareMode.CompareMergeBase,
     from: base,
-    files: [{ path: 'f.txt', origPath: '', change: ChangeKind.ChangeAdded }],
+    files: [{ path: 'f.txt', origPath: '', change: ChangeKind.ChangeAdded, lines: { added: 2, deleted: 0 } }],
     moreFiles: 0,
     insertions: 2,
     deletions: 0,
@@ -478,7 +478,10 @@ export function comparison(overrides: Partial<Comparison> = {}): Comparison {
 }
 
 /** De details van een commit met één gewijzigd bestand. */
-export function details(hash: string, files: CommitFile[] = [{ path: 'a.txt', origPath: '', change: ChangeKind.ChangeModified }]): CommitDetails {
+export function details(
+  hash: string,
+  files: CommitFile[] = [{ path: 'a.txt', origPath: '', change: ChangeKind.ChangeModified, lines: null }],
+): CommitDetails {
 
   return {
     hash,
@@ -569,8 +572,8 @@ export function stash(overrides: Partial<Stash> = {}): Stash {
 
 /** De bestanden van een stash: één gewijzigd, één niet gevolgd. */
 export const STASH_FILES: StashFile[] = [
-  { path: 'a.txt', origPath: '', change: ChangeKind.ChangeModified, untracked: false },
-  { path: 'nieuw.txt', origPath: '', change: ChangeKind.ChangeUntracked, untracked: true },
+  { path: 'a.txt', origPath: '', change: ChangeKind.ChangeModified, untracked: false, lines: null },
+  { path: 'nieuw.txt', origPath: '', change: ChangeKind.ChangeUntracked, untracked: true, lines: null },
 ];
 
 /** Een login bij een host, standaard jan bij github.com. */

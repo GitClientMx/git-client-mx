@@ -127,7 +127,7 @@ describe('WorktreesPage', () => {
 
   it('toont van de gekozen agent de conflicten, de bestanden en de diff', async () => {
     backend.worktrees.mockResolvedValue(worktreeList([worktree(), agentWorktree('one', { conflicts: ['a.txt'], changed: 1 })]));
-    backend.worktreeFiles.mockResolvedValue([{ path: 'src/a.txt', origPath: '', change: ChangeKind.ChangeModified }]);
+    backend.worktreeFiles.mockResolvedValue([{ path: 'src/a.txt', origPath: '', change: ChangeKind.ChangeModified, lines: null }]);
 
     const root = await render();
 

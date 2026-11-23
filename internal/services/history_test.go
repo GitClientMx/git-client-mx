@@ -138,8 +138,12 @@ func TestCommitDetailsAndDiff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if details.Subject != "Merge feature" || len(details.Parents) != 2 || !reflect.DeepEqual(details.Files, []CommitFile{{Path: "f.txt", Change: ChangeAdded}}) {
-		t.Errorf("details = %+v", details)
+	if details.Subject != "Merge feature" || len(details.Parents) != 2 || len(details.Files) != 1 {
+		t.Fatalf("details = %+v", details)
+	}
+	// De merge ten opzichte van de eerste ouder, met de regels van f.txt.
+	if f := details.Files[0]; f.Path != "f.txt" || f.Change != ChangeAdded || f.Lines == nil || f.Lines.Added == 0 || f.Lines.Deleted != 0 {
+		t.Errorf("bestand van de merge = %+v, regels %+v", f, f.Lines)
 	}
 
 	diff, err := history.CommitDiff(ctx, e.root, merge.Hash, "f.txt", "", false)

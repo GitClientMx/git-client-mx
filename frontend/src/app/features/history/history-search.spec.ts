@@ -133,8 +133,8 @@ describe('HistoryPage, Search changes', () => {
   it('zet in de details het bestand met de treffer bovenaan, gemarkeerd', async () => {
     backend.commitDetails.mockResolvedValue(
       details('bbbbbbb2', [
-        { path: 'a.txt', origPath: '', change: ChangeKind.ChangeModified },
-        { path: 'src/b.ts', origPath: '', change: ChangeKind.ChangeAdded },
+        { path: 'a.txt', origPath: '', change: ChangeKind.ChangeModified, lines: null },
+        { path: 'src/b.ts', origPath: '', change: ChangeKind.ChangeAdded, lines: null },
       ]),
     );
     backend.contentMatches.mockResolvedValue(['src/b.ts']);

@@ -243,6 +243,7 @@ export {
     LessonCandidate,
     LessonList,
     LineCommit,
+    LineCount,
     LineEndingCheck,
     LineEndingFile,
     LineHistory,

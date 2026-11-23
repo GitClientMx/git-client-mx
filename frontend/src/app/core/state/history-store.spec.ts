@@ -109,7 +109,7 @@ describe('HistoryStore', () => {
   });
 
   it('kiest een commit, laadt de details en toont het eerste bestand', async () => {
-    backend.commitDetails.mockResolvedValue(details('a', [{ path: 'src/x.ts', origPath: '', change: ChangeKind.ChangeAdded }]));
+    backend.commitDetails.mockResolvedValue(details('a', [{ path: 'src/x.ts', origPath: '', change: ChangeKind.ChangeAdded, lines: null }]));
     await activate();
 
     await store.select('a');

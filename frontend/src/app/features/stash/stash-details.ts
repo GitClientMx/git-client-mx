@@ -45,7 +45,7 @@ export class StashDetails {
 
   /** De bestanden voor de gedeelde lijst. */
   protected readonly items = computed<FileItem<StashFile>[]>(() =>
-    (this.store.files() ?? []).map((file) => ({ path: file.path, origPath: file.origPath, badge: fileBadge(file.change, file.origPath), source: file })),
+    (this.store.files() ?? []).map((file) => ({ path: file.path, origPath: file.origPath, badge: fileBadge(file.change, file.origPath), lines: file.lines, source: file })),
   );
 
   /** De gedeelde lijst geeft het pad van het gekozen bestand. */
