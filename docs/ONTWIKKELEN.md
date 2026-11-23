@@ -74,7 +74,7 @@ ontbreekt.
 De jobs draaien op de runner `knorretje` op de thuisserver, elk in `node:24-trixie`, met een
 gedeeld volume voor de downloads van npm en zonder actions/cache. Niet in het standaardimage van de
 runner (`node:24-bookworm`): daar zit git 2.39 in, en de app vraagt minstens 2.40. De runner staat in
-docker-desktop-mx (`ci/forgejo-runner/compose.yaml`), is aangemeld voor de hele server en draait twee
+docker-desktop-mx (`ci/forgejo-runner/compose.yaml`), is aangemeld voor de hele server en draait drie
 jobs tegelijk. Op Codeberg slaan
 de jobs zich over (`if: github.server_url != 'https://codeberg.org'`). Tot 23-11-2026 draaide alles
 op Codeberg (`codeberg-medium`), maar daar wachtte een push te lang. De thuisserver gaat om 21.00
