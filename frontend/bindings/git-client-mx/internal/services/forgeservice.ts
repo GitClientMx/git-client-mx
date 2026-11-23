@@ -68,13 +68,24 @@ export function CommitURL(root: string, hash: string): $CancellablePromise<strin
 }
 
 /**
+ * CreateIssue maakt een issue op de forge achter de remote van root. Zonder token is de fout CodeForgeNoToken, voor er iets
+ * gevraagd wordt; een forge die het niet kan (Bitbucket, Azure DevOps) geeft CodeForgeUnsupported. De lijst in de tab
+ * toont de nieuwe issue bij het volgende antwoord: het antwoord in de cache geldt niet meer.
+ */
+export function CreateIssue(root: string, input: $models.IssueInput): $CancellablePromise<$models.IssueResult> {
+    return $Call.ByID(1648065281, root, input).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * CreatePullRequest pusht de branch naar de remote en maakt daar een pull of merge request van, naar
  * de basis. Een branch die op de remote al verder staat, geeft push_rejected: de app forceert niet.
  * Zonder token is de fout CodeForgeNoToken, nog voor er iets gepusht wordt.
  */
 export function CreatePullRequest(root: string, input: $models.PullRequestInput): $CancellablePromise<$models.PullRequestResult> {
     return $Call.ByID(1396419822, root, input).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
 }
 
@@ -84,7 +95,7 @@ export function CreatePullRequest(root: string, input: $models.PullRequestInput)
  */
 export function ForgeAccounts(root: string): $CancellablePromise<$models.ForgeAccount[]> {
     return $Call.ByID(4119526089, root).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType5($result);
     });
 }
 
@@ -95,7 +106,7 @@ export function ForgeAccounts(root: string): $CancellablePromise<$models.ForgeAc
  */
 export function PullRequestStatus(root: string, branch: string): $CancellablePromise<$models.RequestInfo> {
     return $Call.ByID(2743956924, root, branch).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType6($result);
     });
 }
 
@@ -105,7 +116,7 @@ export function PullRequestStatus(root: string, branch: string): $CancellablePro
  */
 export function PullRequestSupport(root: string): $CancellablePromise<$models.PullRequestSupport> {
     return $Call.ByID(306517841, root).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType7($result);
     });
 }
 
@@ -118,7 +129,7 @@ export function PullRequestSupport(root: string): $CancellablePromise<$models.Pu
  */
 export function ReleasePage(root: string, tag: string): $CancellablePromise<$models.ReleasePageInfo> {
     return $Call.ByID(2052835748, root, tag).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType8($result);
     });
 }
 
@@ -130,7 +141,7 @@ export function ReleasePage(root: string, tag: string): $CancellablePromise<$mod
  */
 export function Repositories(host: string): $CancellablePromise<$models.ForgeRepository[]> {
     return $Call.ByID(465936430, host).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType10($result);
     });
 }
 
@@ -140,7 +151,7 @@ export function Repositories(host: string): $CancellablePromise<$models.ForgeRep
  */
 export function RepositoryActivity(root: string): $CancellablePromise<$models.RepositoryActivity> {
     return $Call.ByID(2341415131, root).then(($result: any) => {
-        return $$createType10($result);
+        return $$createType11($result);
     });
 }
 
@@ -158,7 +169,7 @@ export function SetForgeToken(host: string, token: string): $CancellablePromise<
  */
 export function SigningKeySupport(root: string): $CancellablePromise<$models.SigningKeySupport> {
     return $Call.ByID(3816798467, root).then(($result: any) => {
-        return $$createType11($result);
+        return $$createType12($result);
     });
 }
 
@@ -181,13 +192,14 @@ export function WatchActivity(root: string): $CancellablePromise<void> {
 // Private type creation functions
 const $$createType0 = $models.SigningKeyResult.createFrom;
 const $$createType1 = $Create.Map($Create.Any, $Create.Any);
-const $$createType2 = $models.PullRequestResult.createFrom;
-const $$createType3 = $models.ForgeAccount.createFrom;
-const $$createType4 = $Create.Array($$createType3);
-const $$createType5 = $models.RequestInfo.createFrom;
-const $$createType6 = $models.PullRequestSupport.createFrom;
-const $$createType7 = $models.ReleasePageInfo.createFrom;
-const $$createType8 = $models.ForgeRepository.createFrom;
-const $$createType9 = $Create.Array($$createType8);
-const $$createType10 = $models.RepositoryActivity.createFrom;
-const $$createType11 = $models.SigningKeySupport.createFrom;
+const $$createType2 = $models.IssueResult.createFrom;
+const $$createType3 = $models.PullRequestResult.createFrom;
+const $$createType4 = $models.ForgeAccount.createFrom;
+const $$createType5 = $Create.Array($$createType4);
+const $$createType6 = $models.RequestInfo.createFrom;
+const $$createType7 = $models.PullRequestSupport.createFrom;
+const $$createType8 = $models.ReleasePageInfo.createFrom;
+const $$createType9 = $models.ForgeRepository.createFrom;
+const $$createType10 = $Create.Array($$createType9);
+const $$createType11 = $models.RepositoryActivity.createFrom;
+const $$createType12 = $models.SigningKeySupport.createFrom;

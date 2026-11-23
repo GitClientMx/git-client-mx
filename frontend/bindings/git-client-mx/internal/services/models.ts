@@ -5279,6 +5279,34 @@ export class IssueDetails {
 }
 
 /**
+ * IssueInput is de issue die de gebruiker wil.
+ */
+export class IssueInput {
+    "title": string;
+    "body": string;
+
+    /** Creates a new IssueInput instance. */
+    constructor($$source: Partial<IssueInput> = {}) {
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("body" in $$source)) {
+            this["body"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new IssueInput instance from a string or object.
+     */
+    static createFrom($$source: any = {}): IssueInput {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new IssueInput($$parsedSource as Partial<IssueInput>);
+    }
+}
+
+/**
  * IssueItem is een open issue in de lijst.
  */
 export class IssueItem {
@@ -5362,6 +5390,34 @@ export class IssueLinks {
             $$parsedSource["trackers"] = $$createField1_0($$parsedSource["trackers"]);
         }
         return new IssueLinks($$parsedSource as Partial<IssueLinks>);
+    }
+}
+
+/**
+ * IssueResult is wat de forge maakte.
+ */
+export class IssueResult {
+    "url": string;
+    "number": number;
+
+    /** Creates a new IssueResult instance. */
+    constructor($$source: Partial<IssueResult> = {}) {
+        if (!("url" in $$source)) {
+            this["url"] = "";
+        }
+        if (!("number" in $$source)) {
+            this["number"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new IssueResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): IssueResult {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new IssueResult($$parsedSource as Partial<IssueResult>);
     }
 }
 
