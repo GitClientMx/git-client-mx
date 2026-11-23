@@ -1200,6 +1200,9 @@ export function createFakeBackend(): FakeBackend {
     }),
     saveIssueTrackers: vi.fn<Backend['saveIssueTrackers']>().mockImplementation((_root, trackers) => Promise.resolve(trackers)),
     pullRequestStatus: vi.fn<Backend['pullRequestStatus']>().mockResolvedValue(requestInfo()),
+    repositoryActivity: vi.fn<Backend['repositoryActivity']>().mockResolvedValue({
+      supported: false, name: 'pull request', runs: [], issues: [], requests: [], reason: 'no-forge', running: false,
+    }),
     reviewThreads: vi.fn<Backend['reviewThreads']>().mockResolvedValue({ supported: false, found: false, number: 0, url: '', name: 'pull request', threads: [] }),
     sendReviewComments: vi.fn<Backend['sendReviewComments']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
     agentNotes: vi.fn<Backend['agentNotes']>().mockResolvedValue([]),

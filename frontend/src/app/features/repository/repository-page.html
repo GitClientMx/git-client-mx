@@ -1,0 +1,120 @@
+<div class="toolbar">
+  <span class="toolbar__count" aria-live="polite">
+    @if (store.running()) {
+      <span class="toolbar__running">CI running</span> ·
+    }
+    {{ store.runs().length | plural: 'run' }} · {{ store.requests().length | plural: store.activity().name }} · {{ store.issues().length | plural: 'issue' }}
+  </span>
+  <button type="button" class="button button--small button--quiet" [disabled]="store.loading()" (click)="refresh()">
+    <app-icon name="refresh" [size]="12" /> Refresh
+  </button>
+</div>
+
+@if (errorMessage(); as message) {
+  <app-error-banner [message]="message" [closable]="false" />
+}
+
+@if (reasonText(); as reason) {
+  <p class="notice" role="status">{{ reason }}</p>
+}
+
+@if (!store.loaded()) {
+  <div class="empty">
+    <p>Asking the forge…</p>
+  </div>
+} @else if (!store.activity().supported) {
+  <div class="empty">
+    <p class="empty__title">No forge to read</p>
+    <p>Runs, issues and pull requests come from the forge behind the remote. This repository has none the app knows.</p>
+  </div>
+} @else {
+  <div class="sections">
+    <section class="section" aria-labelledby="runs-heading">
+      <h2 class="section__heading" id="runs-heading">Latest runs</h2>
+      @if (store.runs().length === 0) {
+        <p class="section__empty">No runs yet.</p>
+      } @else {
+        <ol class="rows">
+          @for (run of store.runs(); track $index) {
+            <li class="row" [class.row--failed]="run.state === 'failed'">
+              <button type="button" class="row__main" (click)="open(run.url)">
+                <span class="row__state row__state--{{ run.state || 'none' }}">
+                  @switch (run.state) {
+                    @case ('passed') {
+                      <app-icon name="check" [size]="12" />
+                    }
+                    @case ('failed') {
+                      <app-icon name="close" [size]="12" />
+                    }
+                    @case ('running') {
+                      <span class="row__dot"></span>
+                    }
+                  }
+                  {{ stateLabel(run.state) }}
+                </span>
+                <span class="row__title">{{ run.title || run.name }}</span>
+                <span class="row__meta">
+                  {{ run.branch }}
+                  @if (run.sha) {
+                    · <code>{{ run.sha.slice(0, 7) }}</code>
+                  }
+                  @if (run.started) {
+                    · {{ run.started | date: 'd MMM HH:mm' }}
+                  }
+                </span>
+              </button>
+            </li>
+          }
+        </ol>
+      }
+    </section>
+
+    <section class="section" aria-labelledby="requests-heading">
+      <h2 class="section__heading" id="requests-heading">Open {{ store.activity().name }}s</h2>
+      @if (store.requests().length === 0) {
+        <p class="section__empty">Nothing open.</p>
+      } @else {
+        <ol class="rows">
+          @for (request of store.requests(); track request.number) {
+            <li class="row">
+              <button type="button" class="row__main" (click)="open(request.url)">
+                <span class="row__number">#{{ request.number }}</span>
+                <span class="row__title">
+                  {{ request.title }}
+                  @if (request.draft) {
+                    <em class="row__draft">draft</em>
+                  }
+                </span>
+                <span class="row__meta">{{ request.head }} → {{ request.base }} · {{ request.author }}</span>
+              </button>
+            </li>
+          }
+        </ol>
+      }
+    </section>
+
+    <section class="section" aria-labelledby="issues-heading">
+      <h2 class="section__heading" id="issues-heading">Open issues</h2>
+      @if (store.issues().length === 0) {
+        <p class="section__empty">Nothing open.</p>
+      } @else {
+        <ol class="rows">
+          @for (issue of store.issues(); track issue.number) {
+            <li class="row">
+              <button type="button" class="row__main" (click)="open(issue.url)">
+                <span class="row__number">#{{ issue.number }}</span>
+                <span class="row__title">{{ issue.title }}</span>
+                <span class="row__meta">
+                  {{ issue.author }}
+                  @if (issue.comments > 0) {
+                    · {{ issue.comments | plural: 'comment' }}
+                  }
+                </span>
+              </button>
+            </li>
+          }
+        </ol>
+      }
+    </section>
+  </div>
+}

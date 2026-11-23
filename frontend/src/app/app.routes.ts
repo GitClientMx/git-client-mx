@@ -94,6 +94,12 @@ export const routes: Routes = [
     title: 'Search — Git Client MX',
   },
   {
+    path: 'repository',
+    loadComponent: () => import('./features/repository/repository-page').then((m) => m.RepositoryPage),
+    canActivate: [repositoryOpen],
+    title: 'Repository — Git Client MX',
+  },
+  {
     path: 'command-log',
     loadComponent: () => import('./features/command-log/command-log-page').then((m) => m.CommandLogPage),
     title: 'Command log — Git Client MX',
