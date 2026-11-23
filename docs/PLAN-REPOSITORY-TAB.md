@@ -112,13 +112,17 @@ Alle paden zijn relatief aan de repo-root; regelnummers zijn de stand van 23 nov
    `fake-backend.ts`, melding-balk voor een lopende run.
 6. **Handleiding** in `site/` en bijwerken van `ONTWERPTAAL.md` als het scherm afwijkt.
 
-## 7. Open keuzes voor de eigenaar
+## 7. Keuzes en wat ervan gebouwd is
 
-- **Zichtbaarheid:** alleen een Look up-tab (verdwijnt bij weggaan), of ook een melding-balk
-  "CI running" die naar de tab linkt? Aanbeveling: beide, de balk is licht en past bij de
-  bestaande meldingen.
-- **Sluiten:** is "weggaan" genoeg, of wil je een expliciete sluitknop?
-- **Polling:** backend-poller met events (aanbevolen) of de bestaande frontend-aanpak?
+Deze keuzes stonden open bij het ontwerp; hieronder staat wat er feitelijk is gebouwd.
+
+- **Zichtbaarheid: beide.** De tab is een Look up-tab (`LOOKUPS`, `pinned: false`, niet "everyday"), dus niet
+  altijd in beeld. Daarnaast toont de sync-balk na een push "Waiting for CI / CI running / CI passed / CI failed";
+  een klik opent de tab Repository en telt een afgeronde run als gezien (`sync-bar.ts`).
+- **Sluiten: weggaan is genoeg.** Er is geen expliciete sluitknop. De tab verdwijnt zoals elke Look up-tab bij het
+  weggaan, en de backend-poller stopt dan (`UnwatchActivity`).
+- **Polling: backend-poller met events.** `ForgeService.WatchActivity` meldt een verandering met `forge:changed`;
+  de frontend pollt niet meer zelf (zie sectie 8).
 
 ## 8. Status
 
