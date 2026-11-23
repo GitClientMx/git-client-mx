@@ -2,6 +2,7 @@ import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } f
 
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, RepositoryActivity, RunInfo } from '../wails/backend';
+import { CiProgress, progressOfRun } from './ci-progress';
 import { sameFolder } from './command-log-store';
 import { Poller } from './poller';
 import { RepositoryStore } from './repository-store';
@@ -26,7 +27,7 @@ export interface FollowedPush {
 }
 
 /** Waar de run van een gevolgde push staat. */
-export type FollowState = 'waiting' | 'running' | 'passed' | 'failed' | 'none';
+export type FollowState = CiProgress | 'none';
 
 /** Wat de tab laat zien als er nog niets is opgehaald. */
 const EMPTY: RepositoryActivity = {
@@ -99,7 +100,7 @@ export class RepositoryActivityStore {
       return 'waiting';
     }
 
-    return run.state === 'passed' || run.state === 'failed' || run.state === 'running' ? run.state : 'none';
+    return progressOfRun(run.state) ?? 'none';
   });
 
   private watchers = 0;

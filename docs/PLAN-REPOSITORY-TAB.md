@@ -146,8 +146,11 @@ Deze keuzes stonden open bij het ontwerp; hieronder staat wat er feitelijk is ge
   een minuut in de cache. Nu is de time-out 45 s, krijgt zo'n antwoord reden `unreachable`, komt het niet in de cache en
   houdt de lijst die faalde zijn vorige inhoud. GitHub anoniem is na een paar vragen `rate-limited` (60 per uur): de
   tab zegt dat.
-- Nog open: de CI-state-naar-label-mapping die op twee plekken staat (`ci-status.ts`, `ReleaseStore.ciOf`; ze mappen naar
-  verschillende uitkomsten, dus samenvoegen levert weinig op).
+- **CI-state-mapping samengebracht (23 nov. 2026).** `core/state/ci-progress.ts` heeft het type `CiProgress`
+  (`waiting | running | passed | failed`) met `progressOfState` (commitstatus, voor `ReleaseStore`), `progressOfRun`
+  (run van de forge, voor `RepositoryActivityStore`) en `isFinished`. `ReleaseCi` en `FollowState` zijn nu
+  `CiProgress` plus hun eigen extra waarde (`unknown`, `none`). `ci-status.ts` blijft apart: dat is het teken per
+  commit, geen voortgang, en het heeft alleen een label per `CIState` nodig.
 - **GitLab-pipelines van merge requests klaar (23 nov. 2026).** GitLab zet op zo'n pipeline de ref
   `refs/merge-requests/<n>/head` in plaats van een branchnaam. `GitLabAdapter.ListRuns` (`internal/forge/runs.go`) haalt
   het nummer eruit (`mergeRequestOfRef`): de run heet nu "Pipeline #id (merge request !n)" en de branchkolom toont `!n`.

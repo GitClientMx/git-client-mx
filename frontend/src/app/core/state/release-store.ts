@@ -1,7 +1,8 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { Backend, CIState, ReleasePageInfo, ReleasePlan, ReleaseRequest, ReleaseResult } from '../wails/backend';
+import { Backend, ReleasePageInfo, ReleasePlan, ReleaseRequest, ReleaseResult } from '../wails/backend';
 import { ActionState } from './action-state';
+import { CiProgress, isFinished, progressOfState } from './ci-progress';
 import { Poller } from './poller';
 import { RepositoryStore } from './repository-store';
 
@@ -12,7 +13,7 @@ export const RELEASE_POLL_MS = 20_000;
 export const RELEASE_WATCH_MS = 30 * 60_000;
 
 /** Hoe CI op de commit van een release ervoor staat. */
-export type ReleaseCi = 'waiting' | 'running' | 'passed' | 'failed' | 'unknown';
+export type ReleaseCi = CiProgress | 'unknown';
 
 /** Een release die de app maakte, met wat CI daarna zegt. */
 export interface ReleaseWatch {
@@ -142,7 +143,7 @@ export class ReleaseStore {
 
       let ci: ReleaseCi = this.watchState()?.ci ?? 'waiting';
       let page = this.watchState()?.page ?? null;
-      const ciFinished = ci === 'passed' || ci === 'failed';
+      const ciFinished = isFinished(ci);
 
       const [state, found] = await Promise.all([
         ciFinished ? Promise.resolve(undefined) : this.backend.ciStatuses(root, [release.commit]).then((all) => all[release.commit]).catch(() => undefined),
@@ -151,7 +152,7 @@ export class ReleaseStore {
 
       // Geen antwoord is geen fout in de release; de volgende ronde probeert het opnieuw.
       if (!ciFinished && state !== undefined) {
-        ci = ciOf(state);
+        ci = progressOfState(state);
       }
 
       if (found?.found === true) {
@@ -163,7 +164,7 @@ export class ReleaseStore {
         return;
       }
 
-      const finished = ci === 'passed' || ci === 'failed';
+      const finished = isFinished(ci);
       const gaveUp = Date.now() >= deadline;
 
       this.watchState.set({ tag: release.tag, commit: release.commit, ci: gaveUp && !finished && ci !== 'running' ? 'unknown' : ci, warnings, page });
@@ -175,19 +176,5 @@ export class ReleaseStore {
     };
 
     this.timer.once(RELEASE_POLL_MS, poll);
-  }
-}
-
-function ciOf(state: CIState | undefined): ReleaseCi {
-
-  switch (state) {
-    case CIState.CIPassed:
-      return 'passed';
-    case CIState.CIFailed:
-      return 'failed';
-    case CIState.CIRunning:
-      return 'running';
-    default:
-      return 'waiting';
   }
 }
