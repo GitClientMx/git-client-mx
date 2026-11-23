@@ -1,7 +1,10 @@
 # CI op de eigen Forgejo (forgejo.thuisserver.local), met de runner `knorretje` op de thuisserver: bij elke push de
 # Go-tests, golangci-lint, ESLint, Vitest, de build en Playwright. Tot 23-11-2026 draaide dit op Codeberg
 # (`codeberg-medium`), maar daar wachtte een push te lang. De runner staat in docker-desktop-mx
-# (ci/forgejo-runner/compose.yaml); hij draait twee jobs tegelijk, elk in node:24-bookworm, zonder actions/cache.
+# (ci/forgejo-runner/compose.yaml); hij draait twee jobs tegelijk, zonder actions/cache. De jobs draaien in
+# node:24-trixie en niet in het standaardimage van de runner (node:24-bookworm): bookworm heeft git 2.39, en de app
+# vraagt minstens 2.40 (TestDiagnostics…); bovendien struikelt git 2.39 over %GT bij een SSH-handtekening
+# (TestCommitSignatures: "BUG: invalid trust level requested -1").
 #
 # Dit bestand komt via de push mirror ook op Codeberg. Daar slaan de jobs zich over (`if`): er is daar geen
 # runner met `knorretje`, en anders draaide alles twee keer.
@@ -32,7 +35,7 @@ jobs:
     if: github.server_url != 'https://codeberg.org'
     runs-on: knorretje
     container:
-      image: node:24-bookworm
+      image: node:24-trixie
       volumes:
         - npm-cache:/root/.npm
     steps:
@@ -83,7 +86,7 @@ jobs:
     runs-on: knorretje
     # Node 24 zit in het image; de downloads van npm staan in het gedeelde volume.
     container:
-      image: node:24-bookworm
+      image: node:24-trixie
       volumes:
         - npm-cache:/root/.npm
     defaults:
@@ -110,7 +113,7 @@ jobs:
     if: github.server_url != 'https://codeberg.org'
     runs-on: knorretje
     container:
-      image: node:24-bookworm
+      image: node:24-trixie
       volumes:
         - npm-cache:/root/.npm
     defaults:

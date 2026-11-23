@@ -39,7 +39,7 @@ jobs:
     runs-on: knorretje
     # Node 24 zit in het image; de downloads van npm staan in het gedeelde volume.
     container:
-      image: node:24-bookworm
+      image: node:24-trixie
       volumes:
         - npm-cache:/root/.npm
     steps:

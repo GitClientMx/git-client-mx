@@ -31,7 +31,7 @@ jobs:
     if: github.server_url != 'https://codeberg.org'
     runs-on: knorretje
     container:
-      image: node:24-bookworm
+      image: node:24-trixie
       volumes:
         - npm-cache:/root/.npm
     env:
