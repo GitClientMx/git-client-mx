@@ -3,6 +3,7 @@ import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } f
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, RepositoryActivity, RunInfo } from '../wails/backend';
 import { sameFolder } from './command-log-store';
+import { Poller } from './poller';
 import { RepositoryStore } from './repository-store';
 
 /** Zo lang wacht hij op een run bij een push voor hij opgeeft: veel repositories hebben geen CI. */
@@ -105,8 +106,8 @@ export class RepositoryActivityStore {
   /** De repository waarvoor de backend nu pollt, of null. */
   private watchedRoot: string | null = null;
   /** De forge meldt niets als er niets verandert; deze timer laat de store dan zelf een gevolgde push opgeven. */
-  private deadlineTimer: ReturnType<typeof setTimeout> | undefined;
-  private resultTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly deadlineTimer = new Poller();
+  private readonly resultTimer = new Poller();
   private asking = false;
   /** Er kwam een melding terwijl de vorige vraag nog liep. */
   private again = false;
@@ -144,8 +145,6 @@ export class RepositoryActivityStore {
 
     inject(DestroyRef).onDestroy(() => {
       stopListening();
-      clearTimeout(this.deadlineTimer);
-      clearTimeout(this.resultTimer);
       this.stopBackend();
     });
   }
@@ -297,8 +296,8 @@ export class RepositoryActivityStore {
     if (run.state !== 'running') {
       this.finishedState.set(true);
       this.forget();
-      clearTimeout(this.deadlineTimer);
-      this.resultTimer = setTimeout(() => this.stopFollowing(), FOLLOW_RESULT_DURATION);
+      this.deadlineTimer.stop();
+      this.resultTimer.once(FOLLOW_RESULT_DURATION, () => this.stopFollowing());
       this.syncBackend();
     } else if (age > FOLLOW_LIMIT) {
       this.stopFollowing();
@@ -310,13 +309,12 @@ export class RepositoryActivityStore {
   /** Na `ms` kijkt de store nog een keer, ook als de forge niets meldde: dan geeft hij een push op die nooit een run kreeg. */
   private armDeadline(ms: number): void {
 
-    clearTimeout(this.deadlineTimer);
-    this.deadlineTimer = setTimeout(() => void this.refresh(), ms + 50);
+    this.deadlineTimer.once(ms + 50, () => this.refresh());
   }
 
   private startFollowing(followed: FollowedPush): void {
 
-    clearTimeout(this.resultTimer);
+    this.resultTimer.stop();
     this.finishedState.set(false);
     this.followedState.set(followed);
 
@@ -329,8 +327,8 @@ export class RepositoryActivityStore {
 
   private stopFollowing(): void {
 
-    clearTimeout(this.resultTimer);
-    clearTimeout(this.deadlineTimer);
+    this.resultTimer.stop();
+    this.deadlineTimer.stop();
     this.finishedState.set(false);
     this.followedState.set(null);
     this.forget();
@@ -365,8 +363,8 @@ export class RepositoryActivityStore {
   private reset(): void {
 
     this.generation++;
-    clearTimeout(this.deadlineTimer);
-    clearTimeout(this.resultTimer);
+    this.deadlineTimer.stop();
+    this.resultTimer.stop();
     this.stopBackend();
     this.followedState.set(null);
     this.finishedState.set(false);

@@ -1,8 +1,9 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, SyncOperation } from '../wails/backend';
 import { ChangesStore } from './changes-store';
+import { Poller } from './poller';
 import { RepositoryStore } from './repository-store';
 import { SyncStore } from './sync-store';
 
@@ -27,8 +28,8 @@ export class AutoFetchStore {
   private readonly sync = inject(SyncStore);
   private readonly changes = inject(ChangesStore);
 
-  private first: ReturnType<typeof setTimeout> | undefined;
-  private repeat: ReturnType<typeof setInterval> | undefined;
+  private readonly first = new Poller();
+  private readonly repeat = new Poller();
   private running = false;
 
   /** Om de hoeveel minuten; 0 is uit. Onthouden per machine. */
@@ -75,8 +76,6 @@ export class AutoFetchStore {
         });
       }
     });
-
-    inject(DestroyRef).onDestroy(() => this.stop());
   }
 
   /** Haalt nu op de achtergrond op; niet als er al iets loopt. */
@@ -124,14 +123,14 @@ export class AutoFetchStore {
       return;
     }
 
-    this.first = setTimeout(() => void this.fetchNow(), FIRST_DELAY_MS);
-    this.repeat = setInterval(() => void this.fetchNow(), minutes * 60_000);
+    this.first.once(FIRST_DELAY_MS, () => this.fetchNow());
+    this.repeat.every(minutes * 60_000, () => this.fetchNow());
   }
 
   private stop(): void {
 
-    clearTimeout(this.first);
-    clearInterval(this.repeat);
+    this.first.stop();
+    this.repeat.stop();
   }
 }
 

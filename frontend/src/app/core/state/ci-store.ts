@@ -1,6 +1,7 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { Backend, CIState, CiStatuses } from '../wails/backend';
+import { Poller } from './poller';
 import { RepositoryStore } from './repository-store';
 
 /** Zo lang nadat de commits in beeld veranderden, vraagt de store pas: niet bij elke scrollstap. */
@@ -31,7 +32,7 @@ export class CiStore {
 
   /** De commits die nu in beeld zijn. */
   private visible: string[] = [];
-  private timer: ReturnType<typeof setTimeout> | undefined;
+  private readonly timer = new Poller();
   private asking = false;
   /** Er kwam een nieuwe vraag terwijl de vorige nog liep. */
   private again = false;
@@ -51,7 +52,6 @@ export class CiStore {
       }
     });
 
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
   }
 
   /** Deze commits zijn nu in beeld; de store vraagt hun status even later. */
@@ -83,8 +83,7 @@ export class CiStore {
 
   private schedule(delay: number): void {
 
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => void this.ask(), delay);
+    this.timer.once(delay, () => this.ask());
   }
 
   private async ask(): Promise<void> {
@@ -159,7 +158,7 @@ export class CiStore {
   private reset(): void {
 
     this.generation++;
-    clearTimeout(this.timer);
+    this.timer.stop();
     this.visible = [];
     this.asking = false;
     this.again = false;

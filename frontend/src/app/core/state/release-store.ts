@@ -1,7 +1,8 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { Backend, CIState, ReleasePageInfo, ReleasePlan, ReleaseRequest, ReleaseResult } from '../wails/backend';
 import { ActionState } from './action-state';
+import { Poller } from './poller';
 import { RepositoryStore } from './repository-store';
 
 /** Zo vaak vraagt de store de CI-status van de commit van een release. */
@@ -40,7 +41,7 @@ export class ReleaseStore {
   private readonly action = new ActionState();
   private readonly watchState = signal<ReleaseWatch | null>(null);
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
-  private timer: ReturnType<typeof setTimeout> | undefined;
+  private readonly timer = new Poller();
   /** Verhoogd bij elke nieuwe release en bij een andere repository: een oud antwoord telt dan niet. */
   private generation = 0;
 
@@ -63,8 +64,6 @@ export class ReleaseStore {
         untracked(() => this.stop());
       }
     });
-
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
   }
 
   /** Het plan voor de branch van de tab; `null` als het niet lukte (de fout staat in `actionError`). */
@@ -120,7 +119,7 @@ export class ReleaseStore {
   stop(): void {
 
     this.generation++;
-    clearTimeout(this.timer);
+    this.timer.stop();
     this.watchState.set(null);
     this.action.clear();
   }
@@ -130,7 +129,7 @@ export class ReleaseStore {
     const generation = ++this.generation;
     const deadline = Date.now() + RELEASE_WATCH_MS;
 
-    clearTimeout(this.timer);
+    this.timer.stop();
     const warnings = release.warnings;
 
     this.watchState.set({ tag: release.tag, commit: release.commit, ci: 'waiting', warnings, page: null });
@@ -171,11 +170,11 @@ export class ReleaseStore {
 
       if (!(finished && steady) && !gaveUp) {
         // Zonder release na afloop van CI maakt de repository er misschien nooit een: dan wat zeldzamer vragen.
-        this.timer = setTimeout(() => void poll(), finished && page === null ? RELEASE_POLL_MS * 3 : RELEASE_POLL_MS);
+        this.timer.once(finished && page === null ? RELEASE_POLL_MS * 3 : RELEASE_POLL_MS, poll);
       }
     };
 
-    this.timer = setTimeout(() => void poll(), RELEASE_POLL_MS);
+    this.timer.once(RELEASE_POLL_MS, poll);
   }
 }
 
