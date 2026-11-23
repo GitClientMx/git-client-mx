@@ -64,7 +64,8 @@ describe('ComparePage', () => {
   /** De knop van een richting, op het begin van zijn tekst. */
   function side(root: HTMLElement, text: string): HTMLButtonElement {
 
-    const found = [...root.querySelectorAll<HTMLButtonElement>('.commits__side')].find((b) => b.textContent?.replace(/\s+/g, ' ').trim().startsWith(text));
+    const label = (b: HTMLElement): string => [...b.children].map((part) => part.textContent?.trim()).join(' ');
+    const found = [...root.querySelectorAll<HTMLButtonElement>('.commits__side')].find((b) => label(b).startsWith(text));
 
     if (found === undefined) {
       throw new Error(`geen richting ${text}`);
@@ -73,7 +74,7 @@ describe('ComparePage', () => {
     return found;
   }
 
-  function button(root: HTMLElement, label: string): HTMLButtonElement {
+  function button(root: ParentNode, label: string): HTMLButtonElement {
 
     const found = [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === label || b.getAttribute('aria-label') === label);
 
@@ -99,18 +100,18 @@ describe('ComparePage', () => {
 
     await vi.waitFor(() => expect(hashes(root)).toEqual(['f2', 'f1']));
     expect(backend.compare).toHaveBeenCalledWith(ROOT, 'main', 'feature', CompareMode.CompareMergeBase, expect.any(AbortSignal));
-    expect(root.querySelector<HTMLInputElement>('input[aria-label^="Base"]')?.value).toBe('main');
-    expect(root.querySelector<HTMLInputElement>('input[aria-label^="Compare"]')?.value).toBe('feature');
-    expect(side(root, '2 commits in feature, not in main').getAttribute('aria-pressed')).toBe('true');
-    expect(text(root, '.notice')).toBe('Merge base ccccccc');
-    expect(text(root, '.toolbar__status')).toBe('2 commits ahead, 1 behind');
+    expect(root.querySelector<HTMLInputElement>('input[aria-label^="From"]')?.value).toBe('main');
+    expect(root.querySelector<HTMLInputElement>('input[aria-label^="To"]')?.value).toBe('feature');
+    expect(side(root, '2 only on feature').getAttribute('aria-selected')).toBe('true');
+    expect(text(root, '.summary__title')).toBe("feature has 2 commits main doesn't");
+    expect(text(root, '.summary__detail')).toBe("main has 1 commit feature doesn't · they split at ccccccc");
 
-    side(root, '1 commit in main, not in feature').click();
+    side(root, '1 only on main').click();
     await vi.waitFor(() => expect(hashes(root)).toEqual(['m1']));
 
     // De bestanden sinds de merge-base, met de diff van het eerste.
-    expect(text(root, '.files__title')).toMatch(/^1 file changed/);
-    expect([text(root, '.files__stat .tone--added'), text(root, '.files__stat .tone--deleted'), text(root, '.files__note')]).toEqual(['+2', '−0', 'since the merge base']);
+    expect(text(root, '.section-head__count')).toBe('1');
+    expect([text(root, '.files__stat .tone--added'), text(root, '.files__stat .tone--deleted')]).toEqual(['+2', '−0']);
     expect(root.querySelector('.file[aria-selected="true"]')?.getAttribute('data-path')).toBe('f.txt');
     await vi.waitFor(() => expect(backend.compareDiff).toHaveBeenCalledWith(ROOT, BASE, B, 'f.txt', '', false));
     expect(text(root, 'app-diff-panel')).toContain('main...feature');
@@ -126,43 +127,43 @@ describe('ComparePage', () => {
       'origin/main (remote branch)',
       'v1.0 (tag)',
     ]);
-    expect(root.querySelector('input[aria-label^="Base"]')?.getAttribute('list')).toBe('compare-refs');
+    expect(root.querySelector('input[aria-label^="From"]')?.getAttribute('list')).toBe('compare-refs');
   });
 
   it('wisselt A en B om, en houdt de soort diff', async () => {
     const root = await render('/compare?a=main&b=feature&diff=direct');
 
     await vi.waitFor(() => expect(backend.compare).toHaveBeenCalledTimes(1));
-    button(root, 'Swap base and compare').click();
+    button(root, 'Swap From and To').click();
 
     await vi.waitFor(() => expect(router.url).toBe('/compare?a=feature&b=main&diff=direct'));
     await vi.waitFor(() => expect(backend.compare).toHaveBeenLastCalledWith(ROOT, 'feature', 'main', CompareMode.CompareDirect, expect.any(AbortSignal)));
-    expect(root.querySelector<HTMLInputElement>('input[aria-label^="Base"]')?.value).toBe('feature');
+    expect(root.querySelector<HTMLInputElement>('input[aria-label^="From"]')?.value).toBe('feature');
   });
 
   it('kiest de directe diff, en weer die sinds de merge-base', async () => {
     const root = await render();
 
     await vi.waitFor(() => expect(backend.compare).toHaveBeenCalledTimes(1));
-    button(root, 'Direct').click();
+    button(root, 'Every difference').click();
 
     await vi.waitFor(() => expect(router.url).toBe('/compare?a=main&b=feature&diff=direct'));
     await vi.waitFor(() => expect(backend.compare).toHaveBeenLastCalledWith(ROOT, 'main', 'feature', CompareMode.CompareDirect, expect.any(AbortSignal)));
     // De fake geeft dan From = A: de diff loopt van A naar B.
     backend.compare.mockResolvedValueOnce(comparison({ mode: CompareMode.CompareDirect, from: A }));
-    button(root, 'Since merge base').click();
+    button(root, 'What it adds').click();
     await vi.waitFor(() => expect(router.url).toBe('/compare?a=main&b=feature'));
-    expect(button(root, 'Since merge base').getAttribute('aria-pressed')).toBe('true');
-    await vi.waitFor(() => expect(text(root, '.files__title')).toContain(`directly from main`));
+    expect(button(root, 'What it adds').getAttribute('aria-checked')).toBe('true');
     await vi.waitFor(() => expect(backend.compareDiff).toHaveBeenLastCalledWith(ROOT, A, B, 'f.txt', '', false));
     expect(text(root, 'app-diff-panel')).toContain('main..feature');
   });
 
   it('kiest een andere kant door te typen, en vraagt om een kant die nog leeg is', async () => {
     const root = await render('/compare?a=main');
-    const input = root.querySelector<HTMLInputElement>('input[aria-label^="Compare"]');
+    const input = root.querySelector<HTMLInputElement>('input[aria-label^="To"]');
 
-    expect(text(root, '.notice')).toBe('Choose a base and a branch, tag or commit to compare it with.');
+    expect(text(root, '.summary__title')).toBe('Choose what to compare');
+    expect(text(root, '.placeholder')).toBe('Choose a branch, tag or commit for From and To, at the top.');
     expect(backend.compare).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(document.activeElement).toBe(input));
 
@@ -177,14 +178,22 @@ describe('ComparePage', () => {
     await vi.waitFor(() => expect(backend.compare).toHaveBeenCalledWith(ROOT, 'main', 'v1.0', CompareMode.CompareMergeBase, expect.any(AbortSignal)));
   });
 
-  it('opent een commit in Historie met een klik', async () => {
+  it('toont met een klik op een commit alleen zijn bestanden en diff, en met Show all files weer alles', async () => {
     const root = await render();
 
     await vi.waitFor(() => expect(hashes(root)).toEqual(['f2', 'f1']));
     root.querySelector<HTMLElement>('[data-hash="f1"] .commit__subject')?.click();
 
-    await vi.waitFor(() => expect(router.url).toBe('/history'));
-    await vi.waitFor(() => expect(backend.commitDetails).toHaveBeenCalledWith(ROOT, 'f1'));
+    // Compare blijft open: de bestanden van de commit, met de diff van de commit.
+    await vi.waitFor(() => expect([text(root, '.focus__hash'), text(root, '.focus__subject')]).toEqual(['f1', 'Commit f1']));
+    expect(router.url).toBe('/compare?a=main&b=feature');
+    expect([...root.querySelectorAll('app-files .file')].map((file) => file.getAttribute('data-path'))).toEqual(['a.txt']);
+    await vi.waitFor(() => expect(backend.commitDiff).toHaveBeenCalledWith(ROOT, 'f1', 'a.txt', '', false));
+    expect(text(root, '.panel__label')).toBe('f1');
+
+    button(root, 'Show all files').click();
+    await vi.waitFor(() => expect(root.querySelector('.focus')).toBeNull());
+    expect([...root.querySelectorAll('app-files .file')].map((file) => file.getAttribute('data-path'))).toEqual(['f.txt']);
   });
 
   it('heeft een menu op een commit om hem te openen of de hash te kopiëren', async () => {
@@ -221,10 +230,10 @@ describe('ComparePage', () => {
     const root = await render(`/compare?a=${A}&b=feature`);
 
     await vi.waitFor(() => expect(hashes(root)).toEqual(['f2', 'f1']));
-    expect(side(root, '2 commits in feature, not in aaaaaaa')).toBeDefined();
-    expect(side(root, '1 commit in aaaaaaa, not in feature')).toBeDefined();
+    expect(side(root, '2 only on feature')).toBeDefined();
+    expect(side(root, '1 only on aaaaaaa')).toBeDefined();
     expect(text(root, 'app-diff-panel')).toContain('aaaaaaa...feature');
-    expect(root.querySelector<HTMLInputElement>('input[aria-label^="Base"]')?.value).toBe(A);
+    expect(root.querySelector<HTMLInputElement>('input[aria-label^="From"]')?.value).toBe(A);
   });
 
   it('zegt welke naam niet bestaat', async () => {
@@ -232,8 +241,8 @@ describe('ComparePage', () => {
 
     const root = await render('/compare?a=main&b=gone');
 
-    await vi.waitFor(() => expect(text(root, '.notice')).toBe('There is no branch, tag or commit named "gone". Choose another one above.'));
-    expect(root.querySelector('.notice [role="alert"]')).not.toBeNull();
+    await vi.waitFor(() => expect(text(root, '.summary__title')).toBe('There is no branch, tag or commit named "gone". Choose another one.'));
+    expect(root.querySelector('.summary [role="alert"]')).not.toBeNull();
     expect(root.querySelector('app-commit-list')).toBeNull();
     expect(root.querySelector('app-diff-panel')).toBeNull();
   });
@@ -251,17 +260,15 @@ describe('ComparePage', () => {
 
     const root = await render();
 
-    await vi.waitFor(() => expect(root.querySelectorAll('.files__list .file')).toHaveLength(3));
-    expect(root.querySelector('.files__list .folder')).toBeNull();
+    await vi.waitFor(() => expect(root.querySelectorAll('app-files .file')).toHaveLength(3));
+    expect(root.querySelector('app-files .folder')).toBeNull();
 
-    const tree = [...root.querySelectorAll<HTMLButtonElement>('.files__views button')].find((b) => b.textContent?.trim() === 'Tree');
-
-    tree?.click();
+    root.querySelector<HTMLButtonElement>('button[aria-label="Tree"]')?.click();
 
     // Een map met één submap staat samengevoegd (src/app), met zijn bestanden eronder.
-    await vi.waitFor(() => expect(root.querySelector('.files__list .folder')).not.toBeNull());
-    expect([...root.querySelectorAll('.folder__label')].map((label) => label.textContent?.replace(/[▾▸\s]/g, ''))).toEqual(['src/app']);
-    expect([...root.querySelectorAll('.files__list .file')].map((file) => file.getAttribute('data-path')).sort()).toEqual([
+    await vi.waitFor(() => expect(root.querySelector('app-files .folder')).not.toBeNull());
+    expect([...root.querySelectorAll('.folder__name')].map((name) => name.textContent?.trim())).toEqual(['src/app']);
+    expect([...root.querySelectorAll('app-files .file')].map((file) => file.getAttribute('data-path')).sort()).toEqual([
       'README.md',
       'src/app/a.ts',
       'src/app/b.ts',
@@ -269,7 +276,7 @@ describe('ComparePage', () => {
     expect(localStorage.getItem('compare-files-view')).toBe('tree');
 
     // Een bestand in de boom kiezen toont zijn diff.
-    root.querySelector<HTMLElement>('.files__list .file[data-path="src/app/b.ts"]')?.focus();
+    root.querySelector<HTMLElement>('app-files .file[data-path="src/app/b.ts"]')?.focus();
     await vi.waitFor(() => expect(backend.compareDiff).toHaveBeenCalledWith(ROOT, BASE, B, 'src/app/b.ts', '', false));
   });
 
@@ -290,8 +297,10 @@ describe('ComparePage', () => {
 
     const root = await render('/compare?a=main&b=v1.0');
 
-    await vi.waitFor(() => expect(text(root, '.notice')).toBe('main and v1.0 point to the same commit, aaaaaaa. There is nothing to compare.'));
-    expect(text(root, '.commits .message')).toBe('Every commit in v1.0 is also in main.');
+    await vi.waitFor(() => expect(text(root, '.summary__title')).toBe('main and v1.0 are the same commit'));
+    expect(text(root, '.summary__detail')).toBe('Both point to aaaaaaa; there is nothing to compare.');
+    expect(text(root, '.commits__empty')).toBe('Every commit on v1.0 is also on main.');
+    expect(root.querySelector('.decision')).toBeNull();
     expect(text(root, '.files__empty')).toBe('No differences.');
   });
 
@@ -300,8 +309,8 @@ describe('ComparePage', () => {
 
     const root = await render('/compare?a=main&b=orphan');
 
-    await vi.waitFor(() => expect(text(root, '.notice')).toContain('main and orphan have no common history'));
-    expect(text(root, '.files__title')).toContain('directly from main');
+    await vi.waitFor(() => expect(text(root, '.summary__title')).toBe('main and orphan share no history'));
+    expect(text(root, '.decision__text')).toBe('main and orphan have no history in common');
     await vi.waitFor(() => expect(backend.compareDiff).toHaveBeenCalledWith(ROOT, A, B, 'f.txt', '', false));
   });
 
@@ -310,16 +319,76 @@ describe('ComparePage', () => {
 
     const root = await render();
 
-    await vi.waitFor(() => expect(text(root, '.toolbar__status')).toBe('Comparing…'));
+    await vi.waitFor(() => expect(text(root, '.summary__title')).toBe('Comparing…'));
     button(root, 'Cancel').click();
 
-    await vi.waitFor(() => expect(text(root, '.notice')).toBe('Comparing was canceled. Refresh to start again.'));
+    await vi.waitFor(() => expect(text(root, '.summary')).toBe('Comparing was canceled Refresh to start again.'));
     expect((backend.compare.mock.calls[0][4] as AbortSignal).aborted).toBe(true);
 
     button(root, 'Refresh').click();
     await vi.waitFor(() => expect(hashes(root)).toEqual(['f2', 'f1']));
     expect(backend.compare).toHaveBeenCalledTimes(2);
   });
+  it('biedt onderaan de merge aan als To iets toevoegt en From een lokale branch is', async () => {
+    const root = await render();
+
+    await vi.waitFor(() => expect(text(root, '.decision__text')).toBe("2 commits on feature aren't in main yet"));
+    expect(button(root, 'Merge into main…')).toBeDefined();
+    expect([...root.querySelectorAll('.decision button')].map((b) => b.textContent?.trim())).toEqual(['Open in History', 'Merge into main…']);
+  });
+
+  it('biedt aan een branch weg te gooien die helemaal in From zit', async () => {
+    backend.compare.mockResolvedValue(comparison({ onlyB: 0, mergeBase: B, onlyBCommits: { entries: [], hasMore: false, graph: false } }));
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(text(root, '.decision__text')).toBe('Nothing to merge: everything on feature is in main'));
+    expect(text(root, '.summary__title')).toBe('feature is already in main');
+    button(root, 'Delete feature…').click();
+
+    const dialog = await vi.waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.cdk-dialog-container');
+
+      expect(found?.textContent).toContain('Delete feature?');
+
+      return found as HTMLElement;
+    });
+
+    expect(dialog.textContent).toContain('Everything on feature is in main, so no commits are lost.');
+    button(dialog, 'Delete').click();
+    await vi.waitFor(() => expect(backend.deleteBranch).toHaveBeenCalledWith(ROOT, 'feature', true));
+    await vi.waitFor(() => expect(router.url).toBe('/compare?a=main'));
+  });
+
+  it('kopieert de diff als patch via het menu Patch', async () => {
+    const root = await render();
+
+    await vi.waitFor(() => expect(button(root, 'Patch').disabled).toBe(false));
+    button(root, 'Patch').click();
+
+    const items = await vi.waitFor(() => {
+      const found = [...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container .menu__item')];
+
+      expect(found.length).toBe(2);
+
+      return found;
+    });
+
+    expect(items.map((item) => item.textContent?.trim())).toEqual(['Copy patch', 'Save patch…']);
+  });
+
+  it('klapt de commits in, en onthoudt dat', async () => {
+    const root = await render();
+
+    await vi.waitFor(() => expect(hashes(root)).toEqual(['f2', 'f1']));
+    button(root, 'Hide').click();
+
+    await vi.waitFor(() => expect(root.querySelector('app-commit-list')).toBeNull());
+    expect(localStorage.getItem('compare-commits-open')).toBe('false');
+    side(root, '2 only on feature').click();
+    await vi.waitFor(() => expect(hashes(root)).toEqual(['f2', 'f1']));
+  });
+
   it('vergelijkt vanzelf opnieuw als een branch verschuift, en daarna niet nog eens', async () => {
     const root = await render();
 

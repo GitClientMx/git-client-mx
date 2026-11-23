@@ -168,6 +168,43 @@ Boven het commitpaneel in Changes, en in vlak 2 van het Your work-dossier (canva
 - Iconen in deze rustige knoppen volgen de kleur van hun knop, niet de kleur per icoon uit
   `styles/_icons.scss`.
 
+Er is één bestandenlijst: `shared/files` (`<app-files>`, canvas D9), in Changes (via de wrapper
+`features/changes/file-list`), Compare, History, Stash en Worktrees. Wat per plek verschilt is een
+invoer, geen eigen markup: `view` (list, tree), `actions` (stage, unstage, none), `discardable`,
+het contextmenu van een bestand en van een map (een template van de pagina), en `added`/`deleted`
+per bestand voor vijf staafjes rechts. Die staafjes verschijnen zodra de backend per bestand regels
+telt; nu nog nergens. De leesvolgorde (`features/review/read-order`) blijft een eigen lijst.
+
+### De diff
+
+Eén component, `shared/diff/diff-panel`, op elke plek met een diff. De kop:
+
+- Het pad met de map gedempt en de naam vet, met `+N −M` van de getoonde diff ernaast.
+- Eén label in een pilletje voor waar de diff over gaat: *Staged*, `main...feature`, `3f2a1c4`.
+- Rechts *Unified / Split* als schakelaar (`.view-switch`), *Whitespace* en *Structure* als rustige
+  aan/uit-knoppen (`.quiet`, aan is zacht accent met een vinkje), en ⋯ met de acties van de pagina
+  (History, Blame) en *Copy path*. Knoppen die alleen op één plek horen (een submodule bijwerken,
+  een hotspot) komen via `[diffActions]` vóór de schakelaar.
+
+`.view-switch` en `.quiet` staan in `styles/_controls.scss` en zijn voor de hele app.
+
+### Compare
+
+Canvas D8, `features/compare/compare-page`. Van boven naar onder:
+
+- **De kop:** *From ⇄ To* als twee vakken met een klein kopje, en één zin over hoe ze zich
+  verhouden ("feature has 2 commits main doesn't"), met daaronder de andere kant en waar ze
+  splitsten (een link naar de merge-base). Rechts *What it adds / Every difference*
+  (`A...B` of `A..B`), *Patch ▾* (kopiëren of opslaan) en verversen.
+- **Links** de commits, inklapbaar met *Hide*: de twee kanten als schakelaar met hun aantal
+  ("2 only on feature"), en een compacte lijst (onderwerp; hash en tijd). Een klik op een commit
+  toont alleen zijn bestanden en diff, met een regel *Only commit abc1234 · Show all files*.
+  Open in History staat in het rechtsklikmenu. Daaronder de bestanden (FILES, teller, `+ −`, List /
+  Tree / Reading order).
+- **Rechts** de diff.
+- **Onderaan** wat je ermee kunt: *Merge into main…* als To iets toevoegt en From een lokale branch
+  is, of *Delete feature…* als alles van To al in From zit. Altijd *Open in History*.
+
 ## Look and feel
 
 ### Kleur

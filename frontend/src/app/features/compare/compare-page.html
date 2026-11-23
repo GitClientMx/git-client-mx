@@ -1,90 +1,107 @@
-<div class="toolbar" role="group" aria-label="Revisions to compare">
-  <label class="toolbar__side">
-    <span class="toolbar__label">Base</span>
-    <input
-      #inputA
-      class="toolbar__ref"
-      type="text"
-      list="compare-refs"
-      placeholder="Branch, tag or commit"
-      aria-label="Base: branch, tag or commit"
-      title="A: the branch, tag or commit to compare against"
-      spellcheck="false"
-      autocomplete="off"
-      [value]="a()"
-      (change)="setSide('a', $event)"
-    />
-  </label>
-  <button type="button" class="button button--small" title="Swap base and compare" aria-label="Swap base and compare" [disabled]="!a() && !b()" (click)="swap()">
-    <app-icon name="switch" [size]="14" />
-  </button>
-  <label class="toolbar__side">
-    <span class="toolbar__label">Compare</span>
-    <input
-      #inputB
-      class="toolbar__ref"
-      type="text"
-      list="compare-refs"
-      placeholder="Branch, tag or commit"
-      aria-label="Compare: branch, tag or commit"
-      title="B: the branch, tag or commit whose changes you want to see"
-      spellcheck="false"
-      autocomplete="off"
-      [value]="b()"
-      (change)="setSide('b', $event)"
-    />
-  </label>
+<header class="head">
+  <span class="head__icon" aria-hidden="true"><app-icon name="compare" [size]="15" /></span>
 
-  <span class="toolbar__modes" role="group" aria-label="Which diff">
-    <button
-      type="button"
-      class="button button--small"
-      title="What Compare brings in since it split off from Base, like a pull request (git diff A...B)"
-      [attr.aria-pressed]="mode() === modes.CompareMergeBase"
-      (click)="setMode(modes.CompareMergeBase)"
-    >
-      Since merge base
+  <span class="head__refs" role="group" aria-label="Revisions to compare">
+    <label class="ref" title="The branch, tag or commit to compare against">
+      <span class="ref__label">From</span>
+      <input
+        #inputA
+        class="ref__input"
+        type="text"
+        list="compare-refs"
+        placeholder="branch, tag, commit"
+        aria-label="From: branch, tag or commit"
+        spellcheck="false"
+        autocomplete="off"
+        [value]="a()"
+        (change)="setSide('a', $event)"
+      />
+    </label>
+    <button type="button" class="quiet quiet--icon" title="Swap From and To" aria-label="Swap From and To" [disabled]="!a() && !b()" (click)="swap()">
+      <app-icon name="switch" [size]="14" />
     </button>
-    <button
-      type="button"
-      class="button button--small"
-      title="The files of Compare against those of Base, including what changed on Base in the meantime (git diff A..B)"
-      [attr.aria-pressed]="mode() === modes.CompareDirect"
-      (click)="setMode(modes.CompareDirect)"
-    >
-      Direct
-    </button>
+    <label class="ref" title="The branch, tag or commit whose changes you want to see">
+      <span class="ref__label">To</span>
+      <input
+        #inputB
+        class="ref__input"
+        type="text"
+        list="compare-refs"
+        placeholder="branch, tag, commit"
+        aria-label="To: branch, tag or commit"
+        spellcheck="false"
+        autocomplete="off"
+        [value]="b()"
+        (change)="setSide('b', $event)"
+      />
+    </label>
   </span>
 
-  <span class="toolbar__status" aria-live="polite">
-    @if (store.loading()) {
-      Comparing…
-    } @else if (comparison(); as c) {
-      {{ c.onlyB | plural: 'commit' }} ahead, {{ c.onlyA }} behind
+  @let s = summary();
+  <span class="summary" [class]="'summary summary--' + s.tone" aria-live="polite">
+    <span class="summary__title" [attr.role]="s.tone === 'danger' ? 'alert' : null">{{ s.title }}</span>
+    @if (s.detail || s.splitAt) {
+      <span class="summary__detail">
+        {{ s.detail }}
+        @if (s.splitAt; as hash) {
+          · they split at
+          <button type="button" class="summary__hash mono" title="Show this commit in History" (click)="navigation.showCommit(hash)">{{ hash.slice(0, 7) }}</button>
+        }
+      </span>
     }
   </span>
-  @if (!store.loading() && comparison(); as c) {
+
+  <span class="head__spacer"></span>
+
+  <div class="view-switch" role="radiogroup" aria-label="What the diff shows">
     <button
       type="button"
-      class="button button--small"
-      title="Copy the diff as a patch that git apply reads"
-      [disabled]="c.files.length === 0"
-      (click)="patches.copy(patchOf(c))"
+      role="radio"
+      class="view-switch__option view-switch__option--text"
+      title="What To changed since it split off from From, like a pull request (git diff A...B)"
+      [attr.aria-checked]="mode() === modes.CompareMergeBase"
+      (click)="setMode(modes.CompareMergeBase)"
     >
-      Copy patch
+      What it adds
     </button>
-    <button type="button" class="button button--small" title="Save the diff as a .patch file" [disabled]="c.files.length === 0" (click)="patches.save(patchOf(c))">
-      Save patch…
+    <button
+      type="button"
+      role="radio"
+      class="view-switch__option view-switch__option--text"
+      title="The files of To against those of From, including what changed on From in the meantime (git diff A..B)"
+      [attr.aria-checked]="mode() === modes.CompareDirect"
+      (click)="setMode(modes.CompareDirect)"
+    >
+      Every difference
     </button>
+  </div>
+
+  @if (comparison(); as c) {
+    <button type="button" class="quiet" title="Copy or save the diff as a patch that git apply reads" [disabled]="store.loading() || c.files.length === 0" [cdkMenuTriggerFor]="patchMenu">
+      Patch
+      <app-icon name="chevron" [size]="12" />
+    </button>
+    <ng-template #patchMenu>
+      <div class="menu" cdkMenu>
+        <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="patches.copy(patchOf(c))">
+          <app-icon name="copy" [size]="14" />
+          <span>Copy patch</span>
+        </button>
+        <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="patches.save(patchOf(c))">
+          <app-icon name="file" [size]="14" />
+          <span>Save patch…</span>
+        </button>
+      </div>
+    </ng-template>
   }
   @if (store.loading()) {
-    <button type="button" class="button button--small" title="Stop comparing" (click)="store.cancel()">Cancel</button>
+    <button type="button" class="quiet" title="Stop comparing" (click)="store.cancel()">Cancel</button>
   } @else if (ready()) {
-    <button type="button" class="button button--small" title="Compare again, for branches that moved" aria-label="Refresh" (click)="refresh()">
+    <button type="button" class="quiet quiet--icon" title="Compare again, for branches that moved" aria-label="Refresh" (click)="refresh()">
       <app-icon name="refresh" [size]="14" />
     </button>
   }
-</div>
+</header>
 
 <datalist id="compare-refs">
   @for (option of refOptions(); track option.kind + option.name) {
@@ -92,164 +109,132 @@
   }
 </datalist>
 
-<!-- Altijd aanwezig, zodat de rijen van de grid kloppen; leeg zonder melding. -->
-<div class="notice" aria-live="polite">
-  @if (!ready()) {
-    <p class="notice__text">Choose a base and a branch, tag or commit to compare it with.</p>
-  } @else if (errorMessage(); as message) {
-    <p class="notice__text notice__text--error" role="alert">{{ message }}</p>
-  } @else if (store.cancelled()) {
-    <p class="notice__text">Comparing was canceled. Refresh to start again.</p>
-  } @else if (comparison(); as c) {
-    @if (c.a.hash === c.b.hash) {
-      <p class="notice__text">
-        {{ names().a }} and {{ names().b }} point to the same commit, <span class="mono">{{ c.a.hash.slice(0, 7) }}</span>. There is nothing to compare.
-      </p>
-    } @else if (c.mergeBase === '') {
-      <p class="notice__text notice__text--warning">
-        {{ names().a }} and {{ names().b }} have no common history, so there is no merge base. The diff compares their files directly.
-      </p>
-    } @else {
-      <p class="notice__text">
-        Merge base
-        <button type="button" class="notice__hash mono" title="Show this commit in History" (click)="navigation.showCommit(c.mergeBase)">{{ c.mergeBase.slice(0, 7) }}</button>
-        @if (c.mergeBase === c.a.hash) {
-          · {{ names().b }} is ahead of {{ names().a }}; a merge would fast-forward.
-        } @else if (c.mergeBase === c.b.hash) {
-          · {{ names().b }} is already contained in {{ names().a }}.
-        }
-      </p>
-    }
-  }
-</div>
-
-<section class="commits" aria-label="Commits">
-  @if (comparison(); as c) {
-    <div class="commits__sides" role="group" aria-label="Direction">
-      <button type="button" class="commits__side" [attr.aria-pressed]="side() === 'onlyB'" (click)="side.set('onlyB')">
-        {{ c.onlyB | plural: 'commit' }} in <strong>{{ names().b }}</strong>, not in {{ names().a }}
-      </button>
-      <button type="button" class="commits__side" [attr.aria-pressed]="side() === 'onlyA'" (click)="side.set('onlyA')">
-        {{ c.onlyA | plural: 'commit' }} in <strong>{{ names().a }}</strong>, not in {{ names().b }}
-      </button>
-    </div>
-    @if (commits().length > 0) {
-      <app-commit-list
-        class="commits__list"
-        [entries]="commits()"
-        [graph]="false"
-        [selected]="selectedCommit()"
-        [menu]="commitMenu"
-        title="Click a commit to open it in History"
-        (selectCommit)="selectedCommit.set($event)"
-        (nearEnd)="loadMore()"
-        (click)="onCommitClick($event)"
-        (keydown.enter)="openSelected()"
-      />
-    } @else {
-      <p class="message">
-        {{ side() === 'onlyB' ? 'Every commit in ' + names().b + ' is also in ' + names().a + '.' : 'Every commit in ' + names().a + ' is also in ' + names().b + '.' }}
-      </p>
-    }
-  } @else if (store.loading()) {
-    <p class="message">Loading…</p>
-  }
-</section>
-
-<div
-  appSplitter
-  class="splitter"
-  orientation="horizontal"
-  [(size)]="commitsHeight"
-  [min]="100"
-  [max]="640"
-  aria-label="Height of the commit list"
-></div>
-
-<div class="details">
-  @if (comparison(); as c) {
-    <section class="files" aria-labelledby="compare-files-title" (focusin)="onFilesFocus($event)">
-      <h2 id="compare-files-title" class="files__title">
-        {{ c.files.length + c.moreFiles | plural: 'file' }} changed
-        <span class="files__stat"><span class="tone--added">+{{ c.insertions }}</span> <span class="tone--deleted">−{{ c.deletions }}</span></span>
-        <span class="files__note">{{ c.mode === modes.CompareDirect ? 'directly from ' + names().a : 'since the merge base' }}</span>
-        <span class="files__views" role="group" aria-label="File view">
-          <button type="button" class="button button--small" title="Show the files as a list" [attr.aria-pressed]="filesView() === 'list'" (click)="filesView.set('list')">
-            <app-icon name="list" [size]="14" />
-            List
+@if (comparison(); as c) {
+  <div class="body">
+    <nav class="side" aria-label="Commits and files">
+      <section class="commits" [class.commits--open]="commitsOpen()" aria-label="Commits">
+        <div class="section-head">
+          <span class="section-head__title">Commits</span>
+          <span class="section-head__spacer"></span>
+          <button type="button" class="section-head__toggle" [attr.aria-expanded]="commitsOpen()" (click)="commitsOpen.set(!commitsOpen())">
+            {{ commitsOpen() ? 'Hide' : 'Show' }}
           </button>
-          <button type="button" class="button button--small" title="Show the files as a tree of folders" [attr.aria-pressed]="filesView() === 'tree'" (click)="filesView.set('tree')">
-            <app-icon name="tree" [size]="14" />
-            Tree
+        </div>
+        <div class="sides" role="tablist" aria-label="Which side">
+          <button type="button" role="tab" class="commits__side" [attr.aria-selected]="side() === 'onlyB'" (click)="side.set('onlyB'); commitsOpen.set(true)">
+            <span class="commits__count">{{ c.onlyB }}</span>
+            <span class="commits__where" [title]="'Commits on ' + names().b + ' that are not on ' + names().a">only on {{ names().b }}</span>
           </button>
-          @if (readBranch() !== null) {
-            <button type="button" class="button button--small" title="Show the files in a fixed reading order: code, tests, lockfiles; with a read mark per file" [attr.aria-pressed]="filesView() === 'order'" (click)="filesView.set('order')">
-              <app-icon name="list" [size]="14" />
-              Reading order
-            </button>
-          }
-        </span>
-      </h2>
-      @if (filesView() === 'order' && readBranch(); as branch) {
-        @if (readSource(); as source) {
-          <app-read-order [branch]="branch" [source]="source" />
-        }
-      } @else if (c.files.length > 0 && filesView() === 'tree') {
-        <ul ngTree #fileTreeRoot="ngTree" class="files__list" selectionMode="follow" [value]="selectedFiles()" (valueChange)="onTreeValue($event)" aria-label="Changed files">
-          <ng-container [ngTemplateOutlet]="nodes" [ngTemplateOutletContext]="{ $implicit: fileTree(), parent: fileTreeRoot }" />
-        </ul>
+          <button type="button" role="tab" class="commits__side" [attr.aria-selected]="side() === 'onlyA'" (click)="side.set('onlyA'); commitsOpen.set(true)">
+            <span class="commits__count">{{ c.onlyA }}</span>
+            <span class="commits__where" [title]="'Commits on ' + names().a + ' that are not on ' + names().b">only on {{ names().a }}</span>
+          </button>
+        </div>
+      </section>
 
-        <ng-template #nodes let-list let-parent="parent">
-          @for (node of list; track node.key) {
-            @if (node.item; as file) {
-              <li ngTreeItem class="file" [parent]="parent" [value]="node.key" [label]="node.label" [title]="node.key" [attr.data-path]="node.key">
-                <span class="file__badge" [class]="'tone--' + badge(file).tone" [title]="badge(file).title">{{ badge(file).letter }}</span>
-                <span class="file__name">{{ name(file) }}</span>
-              </li>
-            } @else {
-              <li ngTreeItem #folder="ngTreeItem" class="folder" [parent]="parent" [value]="dirPrefix + node.key" [label]="node.label" [selectable]="false" [expanded]="true">
-                <span class="folder__label" [title]="node.key"><span class="folder__chevron" aria-hidden="true">{{ folder.expanded() ? '▾' : '▸' }}</span>{{ node.label }}</span>
-                <ul role="group" class="folder__children">
-                  <ng-template ngTreeItemGroup #group="ngTreeItemGroup" [ownedBy]="folder">
-                    <ng-container [ngTemplateOutlet]="nodes" [ngTemplateOutletContext]="{ $implicit: node.children, parent: group }" />
-                  </ng-template>
-                </ul>
-              </li>
-            }
+      @if (commitsOpen()) {
+        <div class="commits__body">
+          @if (commits().length > 0) {
+            <app-commit-list
+              class="commits__list"
+              [entries]="commits()"
+              [graph]="false"
+              [compact]="true"
+              [selected]="selectedCommit()"
+              [menu]="commitMenu"
+              title="Click a commit to see only its changes; right-click to open it in History"
+              (selectCommit)="selectedCommit.set($event)"
+              (nearEnd)="loadMore()"
+              (click)="onCommitClick($event)"
+              (keydown.enter)="openSelected()"
+            />
+          } @else {
+            <p class="commits__empty">
+              {{ side() === 'onlyB' ? 'Every commit on ' + names().b + ' is also on ' + names().a + '.' : 'Every commit on ' + names().a + ' is also on ' + names().b + '.' }}
+            </p>
           }
-        </ng-template>
-        @if (c.moreFiles > 0) {
-          <p class="files__empty">{{ c.moreFiles | plural: 'more file' : 'more files' }} not shown.</p>
-        }
-      } @else if (c.files.length > 0) {
-        <ul ngListbox class="files__list" selectionMode="explicit" [readonly]="true" [value]="selectedFiles()" aria-label="Changed files">
-          @for (file of c.files; track file.path) {
-            <li
-              ngOption
-              class="file"
-              [value]="file.path"
-              [label]="file.path"
-              [title]="file.path"
-              [attr.data-path]="file.path"
-            >
-              <span class="file__badge" [class]="'tone--' + badge(file).tone" [title]="badge(file).title">{{ badge(file).letter }}</span>
-              <span class="file__name">{{ name(file) }}</span>
-              @if (dir(file)) {
-                <span class="file__dir">{{ dir(file) }}</span>
-              }
-            </li>
-          }
-        </ul>
-        @if (c.moreFiles > 0) {
-          <p class="files__empty">{{ c.moreFiles | plural: 'more file' : 'more files' }} not shown.</p>
-        }
-      } @else {
-        <p class="files__empty">{{ c.a.hash === c.b.hash ? 'No differences.' : 'The files are the same on both sides.' }}</p>
+        </div>
+        <div appSplitter class="splitter" orientation="horizontal" [(size)]="commitsHeight" [min]="80" [max]="640" aria-label="Height of the commit list"></div>
       }
-    </section>
-    <div appSplitter class="splitter" [(size)]="filesWidth" [min]="200" [max]="640" aria-label="Width of the file list"></div>
+
+      <section class="files" aria-labelledby="compare-files-title">
+        <div class="section-head section-head--files">
+          <span id="compare-files-title" class="section-head__title">Files</span>
+          @if (store.commit(); as commit) {
+            <span class="section-head__count" [title]="(commit.files.length | plural: 'file') + ' changed in this commit'">{{ commit.files.length }}</span>
+          } @else {
+            <span class="section-head__count" [title]="(c.files.length + c.moreFiles | plural: 'file') + ' changed'">{{ c.files.length + c.moreFiles }}</span>
+            <span class="files__stat mono" title="Lines added and removed">
+              <span class="tone--added">+{{ c.insertions }}</span>
+              <span class="tone--deleted">−{{ c.deletions }}</span>
+            </span>
+          }
+          <span class="section-head__spacer"></span>
+          <div class="view-switch" role="radiogroup" aria-label="Show as">
+            <button type="button" role="radio" class="view-switch__option" title="List" aria-label="List" [attr.aria-checked]="shownView() === 'list'" (click)="filesView.set('list')">
+              <app-icon name="list" [size]="14" />
+            </button>
+            <button type="button" role="radio" class="view-switch__option" title="Tree" aria-label="Tree" [attr.aria-checked]="shownView() === 'tree'" (click)="filesView.set('tree')">
+              <app-icon name="tree" [size]="14" />
+            </button>
+            @if (readBranch() !== null && store.commit() === null) {
+              <button
+                type="button"
+                role="radio"
+                class="view-switch__option"
+                title="Reading order: code first, then tests, then the rest; with a read mark per file"
+                aria-label="Reading order"
+                [attr.aria-checked]="shownView() === 'order'"
+                (click)="filesView.set('order')"
+              >
+                <app-icon name="book" [size]="14" />
+              </button>
+            }
+          </div>
+        </div>
+
+        @if (store.commit(); as commit) {
+          <div class="focus" role="status">
+            <span class="focus__text">
+              Only commit <button type="button" class="focus__hash mono" title="Open this commit in History" (click)="navigation.showCommit(commit.hash)">{{ commit.hash.slice(0, 7) }}</button>
+              <span class="focus__subject" [title]="commit.subject">{{ commit.subject }}</span>
+            </span>
+            <button type="button" class="quiet" (click)="store.showAll(); selectedCommit.set(null)">Show all files</button>
+          </div>
+        }
+
+        <div class="files__body">
+          @if (shownView() === 'order' && readBranch(); as branch) {
+            @if (readSource(); as source) {
+              <app-read-order [branch]="branch" [source]="source" />
+            }
+          } @else if (store.commitLoading()) {
+            <p class="files__more">Loading the commit…</p>
+          } @else if (fileItems().length > 0) {
+            <app-files
+              label="Changed files"
+              [items]="fileItems()"
+              [view]="shownView() === 'tree' ? 'tree' : 'list'"
+              [selected]="store.selectedFile()?.path ?? null"
+              [menu]="fileMenu"
+              (selectFile)="chooseFile($event)"
+            />
+            @if (c.moreFiles > 0 && store.commit() === null) {
+              <p class="files__more">{{ c.moreFiles | plural: 'more file' : 'more files' }} not shown.</p>
+            }
+          } @else {
+            <p class="files__empty">
+              {{ store.commit() !== null ? "This commit doesn't change any files." : c.a.hash === c.b.hash ? 'No differences.' : 'The files are the same on both sides.' }}
+            </p>
+          }
+        </div>
+      </section>
+    </nav>
+
+    <div appSplitter class="splitter" [(size)]="filesWidth" [min]="240" [max]="640" aria-label="Width of the commits and files"></div>
+
     <app-diff-panel
-      class="details__diff"
+      class="diff"
       storageKey="compare-diff-mode"
       [structureScope]="structureScope()"
       emptyMessage="Select a file to see its changes."
@@ -263,30 +248,56 @@
       [menuActions]="diffMenu()"
       [lineMenu]="diffLineMenu()"
     >
-      @if (store.selectedFile(); as file) {
-        <span diffActions class="button-row">
-          <button type="button" class="button button--small" title="All commits that changed this file" (click)="navigation.showHistory(file.path)">
-            <app-icon name="history" [size]="14" />
-            History
-          </button>
-          <button
-            type="button"
-            class="button button--small"
-            [title]="'Who last changed each line, as of ' + names().b"
-            [disabled]="!canBlameFile()"
-            (click)="navigation.showBlame(file.path, c.b.hash)"
-          >
-            <app-icon name="blame" [size]="14" />
-            Blame
-          </button>
-          @if (reviews.notice(); as note) {
-            <span class="files__note" role="status">{{ note }}</span>
-          }
-        </span>
+      @if (reviews.notice(); as note) {
+        <span diffActions class="diff__note" role="status">{{ note }}</span>
       }
     </app-diff-panel>
+  </div>
+
+  @if (decision(); as d) {
+    <footer class="decision">
+      <span class="decision__text">{{ d.text }}</span>
+      <span class="decision__spacer"></span>
+      <button type="button" class="button" title="Show the commits of To in History" (click)="navigation.showCommit(c.b.hash)">Open in History</button>
+      @if (d.remove) {
+        <button type="button" class="button decision__delete" (click)="deleteTo()">Delete {{ names().b }}…</button>
+      }
+      @if (d.merge) {
+        <button type="button" class="button button--primary" [disabled]="merging()" (click)="merge()">
+          {{ merging() ? 'Merging…' : 'Merge into ' + names().a + '…' }}
+        </button>
+      }
+    </footer>
   }
-</div>
+} @else {
+  <div class="placeholder">
+    @if (store.loading()) {
+      <p class="placeholder__text">Comparing…</p>
+    } @else if (!ready()) {
+      <p class="placeholder__text">Choose a branch, tag or commit for From and To, at the top.</p>
+    }
+  </div>
+}
+
+<ng-template #fileMenu let-file>
+  <div class="menu" cdkMenu>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="navigation.showHistory(file.origPath || file.path)">
+      <app-icon name="history" [size]="14" />
+      <span>History</span>
+    </button>
+    @if (comparison(); as c) {
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="file.change === 'deleted'" (cdkMenuItemTriggered)="navigation.showBlame(file.path, store.commit()?.hash ?? c.b.hash)">
+        <app-icon name="blame" [size]="14" />
+        <span>Blame</span>
+      </button>
+    }
+    <div class="menu__separator" role="separator"></div>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(file.path)">
+      <app-icon name="copy" [size]="14" />
+      <span>Copy path</span>
+    </button>
+  </div>
+</ng-template>
 
 <ng-template #commitMenu>
   @if (selectedCommit(); as hash) {

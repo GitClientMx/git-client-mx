@@ -1,4 +1,4 @@
-<cdk-virtual-scroll-viewport class="commits" appViewportSize [itemSize]="rowHeight" (scrolledIndexChange)="onScrolled($event)" (viewportResize)="onResized()">
+<cdk-virtual-scroll-viewport class="commits" appViewportSize [itemSize]="rowHeight()" (scrolledIndexChange)="onScrolled($event)" (viewportResize)="onResized()">
   <div
     *cdkVirtualFor="let entry of entries(); trackBy: trackHash"
     class="commit"

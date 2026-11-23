@@ -1,0 +1,106 @@
+// Rustige bedieningselementen die op meer plekken staan (docs/ONTWERPTAAL.md): een schakelaar van
+// twee of drie keuzes (.view-switch) en knoppen zonder rand (.quiet).
+
+// Een keuze uit twee of drie, als één schakelaar: List/Tree, Unified/Split, What it adds/Every difference.
+.view-switch {
+  display: flex;
+  flex: none;
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-sunken);
+
+  &__option {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 24px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+
+    app-icon[data-icon] {
+      color: inherit;
+    }
+
+    &:hover:not([aria-checked='true']) {
+      color: var(--color-text);
+    }
+
+    &[aria-checked='true'] {
+      background: var(--color-bg);
+      box-shadow: 0 1px 2px color-mix(in srgb, var(--color-text) 15%, transparent);
+      color: var(--color-text);
+      font-weight: 600;
+    }
+
+    // Een keuze met tekst in plaats van een icoon.
+    &--text {
+      width: auto;
+      padding: 0 var(--space-2);
+    }
+  }
+}
+
+// Rustige knoppen: tekst met een icoon, zonder rand; achter een kopje en in de werkbalk.
+.quiet {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--color-bg-hover);
+    color: var(--color-text);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  // Het icoon volgt de tekst, ook bij hover; niet de kleur per icoon uit styles/_icons.scss.
+  app-icon[data-icon] {
+    color: inherit;
+  }
+
+  // Een aan/uit-knop die aan staat: zacht accent, zoals Whitespace boven de diff.
+  &[aria-pressed='true'],
+  &[aria-pressed='true']:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+    color: var(--color-accent);
+  }
+
+  &--icon {
+    width: 28px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  &--accent,
+  &--accent:hover:not(:disabled) {
+    color: var(--color-accent);
+  }
+
+  &--danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+    color: var(--color-danger);
+  }
+}

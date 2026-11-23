@@ -146,13 +146,13 @@ describe('HistoryPage, Search changes', () => {
     await vi.waitFor(() => expect(root.querySelector('[data-hash="bbbbbbb2"]')).not.toBeNull());
     root.querySelector<HTMLElement>('[data-hash="bbbbbbb2"] .commit__subject')?.click();
 
-    await vi.waitFor(() => expect(root.querySelector('.file__match')).not.toBeNull());
+    await vi.waitFor(() => expect(root.querySelector('.file__tag')).not.toBeNull());
 
     const files = [...root.querySelectorAll<HTMLElement>('.file')];
 
     expect(files.map((file) => file.dataset['path'])).toEqual(['src/b.ts', 'a.txt']);
-    expect(files[0].querySelector('.file__match')?.textContent?.trim()).toBe('match');
-    expect(files[1].querySelector('.file__match')).toBeNull();
+    expect(files[0].querySelector('.file__tag')?.textContent?.trim()).toBe('match');
+    expect(files[1].querySelector('.file__tag')).toBeNull();
     expect(root.querySelector('.files__title')?.textContent).toContain('1 matches the search');
     expect(backend.commitDiff).toHaveBeenLastCalledWith(REPOSITORY.root, 'bbbbbbb2', 'src/b.ts', '', false);
   });

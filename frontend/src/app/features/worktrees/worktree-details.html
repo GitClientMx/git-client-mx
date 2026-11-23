@@ -224,29 +224,13 @@
         <h3 class="files__title">
           {{ files.length === 0 ? 'No commits of its own yet' : plural(files.length, 'file') + ' changed since ' + base() }}
         </h3>
-        <ul class="files__list">
-          @for (file of files; track file.path) {
-            <li>
-              <button
-                type="button"
-                class="file"
-                [class.file--selected]="file === store.selectedFile()"
-                [attr.aria-current]="file === store.selectedFile() ? 'true' : null"
-                [title]="file.path"
-                [cdkContextMenuTriggerFor]="fileMenu"
-                [cdkContextMenuTriggerData]="{ $implicit: file }"
-                (click)="store.selectFile(file)"
-                (contextmenu)="store.selectFile(file)"
-              >
-                <span class="file__badge" [class]="'tone--' + badge(file).tone" [title]="badge(file).title">{{ badge(file).letter }}</span>
-                <span class="file__name">{{ name(file) }}</span>
-                @if (dir(file)) {
-                  <span class="file__dir">{{ dir(file) }}</span>
-                }
-              </button>
-            </li>
-          }
-        </ul>
+        <app-files
+          label="Committed changes"
+          [items]="items()"
+          [selected]="store.selectedFile()?.path ?? null"
+          [menu]="fileMenu"
+          (selectFile)="chooseByPath($event)"
+        />
         @if (w.changed > 0) {
           <p class="files__note">
             Plus {{ plural(w.changed, 'uncommitted file') }} in the worktree itself. Open it as a tab to see them.

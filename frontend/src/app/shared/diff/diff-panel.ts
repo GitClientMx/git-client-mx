@@ -1,11 +1,12 @@
 import { Clipboard } from '@angular/cdk/clipboard';
-import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemCheckbox, CdkMenuItemRadio } from '@angular/cdk/menu';
+import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemCheckbox, CdkMenuItemRadio, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
-import { Backend, FileDiff, ImagePair, Structure } from '../../core/wails/backend';
+import { Backend, FileDiff, ImagePair, LineKind, Structure } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
+import { splitPath } from '../paths';
 import { Icon, IconName } from '../ui/icon';
 import { beforeContextMenus, linesAt, selectedTextAt } from '../ui/selection';
 import { DiffPreferences } from './diff-preferences';
@@ -45,7 +46,7 @@ export interface DiffMenuAction {
  */
 @Component({
   selector: 'app-diff-panel',
-  imports: [DiffViewer, DiffSummary, StructureSummary, ImageDiff, Icon, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemCheckbox, CdkMenuItemRadio],
+  imports: [DiffViewer, DiffSummary, StructureSummary, ImageDiff, Icon, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemCheckbox, CdkMenuItemRadio, CdkMenuTrigger],
   templateUrl: './diff-panel.html',
   styleUrl: './diff-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -115,6 +116,36 @@ export class DiffPanel {
 
   /** De tekst van een LFS-pointer tonen in plaats van "LFS object"; weer uit bij een andere diff. */
   protected readonly pointerText = linkedSignal({ source: this.diff, computation: () => false });
+
+  /** Het pad in de kop: de map gedempt, de naam vet. */
+  protected readonly place = computed(() => splitPath(this.path() ?? ''));
+
+  /** Regels erbij en eraf in de diff, naast het pad; `null` als er geen tekst-diff is. */
+  protected readonly counts = computed(() => {
+    const diff = this.diff();
+
+    if (diff === null || diff.binary || diff.tooLarge || diff.hunks.length === 0) {
+      return null;
+    }
+
+    let added = 0;
+    let deleted = 0;
+
+    for (const hunk of diff.hunks) {
+      for (const line of hunk.lines) {
+        if (line.kind === LineKind.LineAdded) {
+          added++;
+        } else if (line.kind === LineKind.LineDeleted) {
+          deleted++;
+        }
+      }
+    }
+
+    return { added, deleted };
+  });
+
+  /** Wat er onder ⋯ staat, voor de tooltip. */
+  protected readonly moreTitle = computed(() => [...this.menuActions().flat().map((action) => action.label), 'Copy path'].join(', '));
 
   /** Begint met de onthouden keuze; setMode past hem aan en onthoudt de nieuwe. */
   protected readonly mode = linkedSignal<DiffMode>(() => (read(this.storageKey()) === 'split' ? 'split' : 'unified'));

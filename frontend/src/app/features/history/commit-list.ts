@@ -12,6 +12,9 @@ import { AgentLanes, AgentTag } from './agent-lanes';
 import { CiStatus } from './ci-status';
 import { GraphCell } from './graph-cell';
 import { LANE_WIDTH, ROW_HEIGHT } from './graph-paths';
+
+/** De hoogte van een rij in de compacte lijst: twee regels. */
+const COMPACT_ROW_HEIGHT = 42;
 import { RefChips } from './ref-chips';
 import { OriginMark } from './origin-mark';
 import { SignatureMark } from './signature-mark';
@@ -48,6 +51,7 @@ const NO_TAGS: AgentTag[] = [];
     '[attr.aria-activedescendant]': 'activeId()',
     '[attr.aria-multiselectable]': 'second() === null ? null : true',
     '[style.--graph-width.px]': 'graphPixels()',
+    '[class.commit-list--compact]': 'compact()',
     '(keydown)': 'onKeydown($event)',
     // Eén handler voor alle rijen: de focus blijft op de lijst (aria-activedescendant).
     '(click)': 'onClick($event)',
@@ -57,6 +61,8 @@ export class CommitList {
 
   readonly entries = input.required<LogEntry[]>();
   readonly graph = input(true);
+  /** Twee regels per commit (onderwerp; hash en tijd) voor een smalle kolom, zoals in Compare. */
+  readonly compact = input(false);
   /** De breedste rij van de graph in banen. */
   readonly lanes = input(1);
   readonly selected = input<string | null>(null);
@@ -83,7 +89,7 @@ export class CommitList {
   /** Klik op het label van een agent-branch: de worktree, voor zijn dossier. */
   readonly openAgent = output<string>();
 
-  protected readonly rowHeight = ROW_HEIGHT;
+  protected readonly rowHeight = computed(() => (this.compact() ? COMPACT_ROW_HEIGHT : ROW_HEIGHT));
   protected readonly visibleLanes = computed(() => Math.min(this.lanes(), MAX_LANES));
   protected readonly graphPixels = computed(() => (this.graph() ? this.visibleLanes() * LANE_WIDTH + 4 : 0));
   protected readonly activeId = computed(() => {
@@ -136,7 +142,7 @@ export class CommitList {
 
   protected onScrolled(firstVisible: number): void {
 
-    const visible = Math.ceil(this.viewport().getViewportSize() / ROW_HEIGHT);
+    const visible = Math.ceil(this.viewport().getViewportSize() / this.rowHeight());
 
     this.window.set({ first: firstVisible, rows: visible });
 
@@ -148,7 +154,7 @@ export class CommitList {
   /** Groter geworden (een splitter): misschien is het einde van wat er geladen is nu in beeld. */
   protected onResized(): void {
 
-    this.onScrolled(Math.floor(this.viewport().measureScrollOffset() / ROW_HEIGHT));
+    this.onScrolled(Math.floor(this.viewport().measureScrollOffset() / this.rowHeight()));
   }
 
   protected onClick(event: MouseEvent): void {
@@ -198,7 +204,7 @@ export class CommitList {
     }
 
     const current = entries.findIndex((entry) => entry.hash === this.selected());
-    const page = Math.max(1, Math.floor(this.viewport().getViewportSize() / ROW_HEIGHT) - 1);
+    const page = Math.max(1, Math.floor(this.viewport().getViewportSize() / this.rowHeight()) - 1);
     const next: number | undefined = {
       ArrowDown: current + 1,
       ArrowUp: current === -1 ? 0 : current - 1,
@@ -224,14 +230,15 @@ export class CommitList {
   private scrollIntoView(index: number): void {
 
     const viewport = this.viewport();
-    const top = index * ROW_HEIGHT;
+    const row = this.rowHeight();
+    const top = index * row;
     const offset = viewport.measureScrollOffset('top');
     const height = viewport.getViewportSize();
 
     if (top < offset) {
       viewport.scrollToOffset(top);
-    } else if (top + ROW_HEIGHT > offset + height) {
-      viewport.scrollToOffset(top + ROW_HEIGHT - height);
+    } else if (top + row > offset + height) {
+      viewport.scrollToOffset(top + row - height);
     }
   }
 }

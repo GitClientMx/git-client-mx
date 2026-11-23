@@ -1,4 +1,3 @@
-import { Listbox, Option } from '@angular/aria/listbox';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { DatePipe } from '@angular/common';
@@ -7,9 +6,9 @@ import { ChangeDetectionStrategy, Component, TemplateRef, computed, inject, inpu
 import { FileNavigation } from '../../core/state/file-navigation';
 import { ChangeKind, CommitDetails, CommitFile } from '../../core/wails/backend';
 import { fileBadge } from '../../shared/file-badge';
+import { FileItem, Files } from '../../shared/files/files';
 import { Icon } from '../../shared/ui/icon';
 import { LinkedText } from '../../shared/ui/linked-text';
-import { splitPath } from '../../shared/paths';
 import { CommitTwins } from './commit-twins';
 import { originLabel } from './origin-mark';
 import { RefChips } from './ref-chips';
@@ -32,11 +31,10 @@ const TABS: { id: DetailsTab; label: string }[] = [
  */
 @Component({
   selector: 'app-commit-details',
-  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, CommitTwins, DatePipe, Icon, LinkedText, Listbox, Option, RefChips, SignatureDetails],
+  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, CommitTwins, DatePipe, Files, Icon, LinkedText, RefChips, SignatureDetails],
   templateUrl: './commit-details.html',
   styleUrl: './commit-details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(focusin)': 'onFocusIn($event)' },
 })
 export class CommitDetailsView {
 
@@ -72,11 +70,17 @@ export class CommitDetailsView {
 
     return this.details().files.filter((f) => matches.has(f.path)).length;
   });
-  protected readonly value = computed(() => {
-    const file = this.selectedFile();
-
-    return file === null ? [] : [file.path];
-  });
+  /** De bestanden voor de gedeelde lijst, met "match" bij een treffer voor de zoekopdracht. */
+  protected readonly items = computed<FileItem<CommitFile>[]>(() =>
+    this.files().map((file) => ({
+      path: file.path,
+      origPath: file.origPath,
+      badge: fileBadge(file.change, file.origPath),
+      tag: this.isMatch(file) ? 'match' : '',
+      tagTitle: 'This file matches the search',
+      source: file,
+    })),
+  );
   /** De committer alleen tonen als die verschilt van de auteur, zoals na een rebase of cherry-pick. */
   protected readonly showCommitter = computed(() => {
     const d = this.details();
@@ -87,21 +91,6 @@ export class CommitDetailsView {
   protected isMatch(file: CommitFile): boolean {
 
     return this.matches().includes(file.path);
-  }
-
-  protected badge(file: CommitFile): ReturnType<typeof fileBadge> {
-
-    return fileBadge(file.change, file.origPath);
-  }
-
-  protected name(file: CommitFile): string {
-
-    return splitPath(file.path).name;
-  }
-
-  protected dir(file: CommitFile): string {
-
-    return splitPath(file.path).dir;
   }
 
   /** Pijltjes, Home en End wisselen van tabblad, zoals bij Instellingen. */
@@ -130,14 +119,13 @@ export class CommitDetailsView {
     }
   }
 
-  protected onFocusIn(event: FocusEvent): void {
+  /** De gedeelde lijst geeft het pad van het gekozen bestand. */
+  protected chooseByPath(path: string): void {
 
-    const item = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-path]') : null;
-    const path = item?.dataset['path'];
     const file = this.details().files.find((f) => f.path === path);
 
-    if (file !== undefined && file.path !== this.selectedFile()?.path) {
-      this.selectFile.emit(file);
+    if (file !== undefined) {
+      this.choose(file);
     }
   }
 }

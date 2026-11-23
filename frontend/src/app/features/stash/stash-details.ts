@@ -1,6 +1,6 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
-import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
+import { CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
@@ -9,10 +9,10 @@ import { FileNavigation } from '../../core/state/file-navigation';
 import { StashStore, stashTitle } from '../../core/state/stash-store';
 import { Stash, StashFile } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
-import { FileBadge, fileBadge } from '../../shared/file-badge';
+import { fileBadge } from '../../shared/file-badge';
+import { FileItem, Files } from '../../shared/files/files';
 import { DiffPanel } from '../../shared/diff/diff-panel';
 import { Icon } from '../../shared/ui/icon';
-import { splitPath } from '../../shared/paths';
 import { Splitter } from '../../shared/ui/splitter';
 import { applyStash, dropStash } from './stash-actions';
 import { PluralPipe } from '../../shared/ui/plural-pipe';
@@ -23,7 +23,7 @@ import { PluralPipe } from '../../shared/ui/plural-pipe';
  */
 @Component({
   selector: 'app-stash-details',
-  imports: [PluralPipe, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, DatePipe, DiffPanel, Icon, Splitter],
+  imports: [PluralPipe, Files, CdkMenu, CdkMenuItem, DatePipe, DiffPanel, Icon, Splitter],
   templateUrl: './stash-details.html',
   styleUrl: './stash-details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,19 +43,19 @@ export class StashDetails {
   protected readonly filesErrorMessage = errorText(this.store.filesError);
   protected readonly diffLabel = computed(() => (this.store.selectedFile()?.untracked ? 'Untracked' : 'Stash'));
 
-  protected badge(file: StashFile): FileBadge {
+  /** De bestanden voor de gedeelde lijst. */
+  protected readonly items = computed<FileItem<StashFile>[]>(() =>
+    (this.store.files() ?? []).map((file) => ({ path: file.path, origPath: file.origPath, badge: fileBadge(file.change, file.origPath), source: file })),
+  );
 
-    return fileBadge(file.change, file.origPath);
-  }
+  /** De gedeelde lijst geeft het pad van het gekozen bestand. */
+  protected chooseByPath(path: string): void {
 
-  protected name(file: StashFile): string {
+    const file = this.store.files()?.find((f) => f.path === path);
 
-    return splitPath(file.path).name;
-  }
-
-  protected dir(file: StashFile): string {
-
-    return splitPath(file.path).dir;
+    if (file !== undefined) {
+      this.store.selectFile(file);
+    }
   }
 
   protected apply(pop: boolean): Promise<void> {

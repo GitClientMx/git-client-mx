@@ -20,6 +20,15 @@ interface CommitsState {
 
 const NO_COMMITS: CommitsState = { entries: [], hasMore: false, loading: false };
 
+/** Eén commit uit de lijst, waarvan Compare even alleen de bestanden en de diff toont. */
+export interface FocusedCommit {
+  hash: string;
+  subject: string;
+  /** De eerste ouder; `null` bij de eerste commit van de repository. */
+  parent: string | null;
+  files: CommitFile[];
+}
+
 /** Wat er vergeleken wordt: de repository, A en B zoals de gebruiker ze koos, en de soort diff. */
 export interface CompareRequest {
   root: string;
@@ -49,6 +58,8 @@ export class CompareStore {
   private readonly cancelledState = signal(false);
   private readonly commitsState = signal<Record<CompareSideKey, CommitsState>>({ onlyB: NO_COMMITS, onlyA: NO_COMMITS });
   private readonly selectedFileState = signal<CommitFile | null>(null);
+  private readonly commitState = signal<FocusedCommit | null>(null);
+  private readonly commitLoadingState = signal(false);
   private readonly diffState = signal<FileDiff | null>(null);
   private readonly imagesState = signal<ImagePair | null>(null);
   private readonly diffLoadingState = signal(false);
@@ -60,6 +71,7 @@ export class CompareStore {
   private movedKey: string | null = null;
   private readonly compareRequest = new Latest();
   private readonly diffRequest = new Latest();
+  private readonly commitRequest = new Latest();
 
   readonly request = this.requestState.asReadonly();
   readonly comparison = this.comparisonState.asReadonly();
@@ -68,6 +80,11 @@ export class CompareStore {
   /** Of de vergelijking met `cancel()` is afgebroken; Refresh begint opnieuw. */
   readonly cancelled = this.cancelledState.asReadonly();
   readonly selectedFile = this.selectedFileState.asReadonly();
+  /** De commit waarvan alleen de bestanden getoond worden, of `null` voor de hele vergelijking. */
+  readonly commit = this.commitState.asReadonly();
+  readonly commitLoading = this.commitLoadingState.asReadonly();
+  /** De bestanden die nu in de lijst staan: van de gekozen commit, of van de hele vergelijking. */
+  readonly files = computed(() => this.commitState()?.files ?? this.comparisonState()?.files ?? []);
   readonly diff = this.diffState.asReadonly();
   readonly images = this.imagesState.asReadonly();
   readonly diffLoading = this.diffLoadingState.asReadonly();
@@ -106,6 +123,9 @@ export class CompareStore {
 
     this.inflight = controller;
     this.requestState.set(request);
+    this.commitRequest.invalidate();
+    this.commitState.set(null);
+    this.commitLoadingState.set(false);
     this.loadingState.set(true);
     this.errorState.set(null);
     this.cancelledState.set(false);
@@ -224,6 +244,55 @@ export class CompareStore {
     }
   }
 
+  /**
+   * Toont alleen de bestanden en de diff van één commit uit de lijst, zonder Compare te verlaten.
+   * Dezelfde commit nog eens kiezen toont weer de hele vergelijking.
+   */
+  async showCommit(hash: string): Promise<void> {
+
+    const request = this.requestState();
+
+    if (request === null) {
+      return;
+    }
+
+    if (this.commitState()?.hash === hash) {
+      this.showAll();
+
+      return;
+    }
+
+    const isCurrent = this.commitRequest.next();
+
+    this.commitLoadingState.set(true);
+
+    try {
+      const details = await this.backend.commitDetails(request.root, hash);
+
+      if (isCurrent()) {
+        this.commitState.set({ hash: details.hash, subject: details.subject, parent: details.parents[0] ?? null, files: details.files });
+        this.selectFile(details.files[0] ?? null);
+      }
+    } catch (error) {
+      if (isCurrent()) {
+        this.diffErrorState.set(toAppError(error));
+      }
+    } finally {
+      if (isCurrent()) {
+        this.commitLoadingState.set(false);
+      }
+    }
+  }
+
+  /** Weer alle bestanden van de vergelijking. */
+  showAll(): void {
+
+    this.commitRequest.invalidate();
+    this.commitState.set(null);
+    this.commitLoadingState.set(false);
+    this.selectFile(this.comparisonState()?.files[0] ?? null);
+  }
+
   /** Kiest een bestand van de vergelijking en laadt de diff ervan. */
   selectFile(file: CommitFile | null): void {
 
@@ -262,12 +331,20 @@ export class CompareStore {
     const { root } = request;
     const { from } = comparison;
     const to = comparison.b.hash;
+    const commit = this.commitState();
+    const ignoreWhitespace = this.preferences.ignoreWhitespace();
 
     this.diffLoadingState.set(true);
 
     try {
-      const diff = await this.backend.compareDiff(root, from, to, file.path, file.origPath, this.preferences.ignoreWhitespace());
-      const images = (diff.binary || diff.lfs !== null) && isImagePath(file.path) ? await this.backend.compareImages(root, from, to, file.path, file.origPath).catch(() => null) : null;
+      // Met een gekozen commit de diff van die commit, net als in Historie.
+      const diff = commit === null
+        ? await this.backend.compareDiff(root, from, to, file.path, file.origPath, ignoreWhitespace)
+        : await this.backend.commitDiff(root, commit.hash, file.path, file.origPath, ignoreWhitespace);
+      const image = (diff.binary || diff.lfs !== null) && isImagePath(file.path);
+      const images = !image
+        ? null
+        : await (commit === null ? this.backend.compareImages(root, from, to, file.path, file.origPath) : this.backend.commitImages(root, commit.hash, file.path, file.origPath)).catch(() => null);
 
       if (isCurrent()) {
         this.diffState.set(diff);

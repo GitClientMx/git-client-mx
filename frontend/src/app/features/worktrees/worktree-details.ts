@@ -1,5 +1,5 @@
 import { Clipboard } from '@angular/cdk/clipboard';
-import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
+import { CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 
 import { FileNavigation } from '../../core/state/file-navigation';
@@ -8,8 +8,8 @@ import { WorktreeStore } from '../../core/state/worktree-store';
 import { CommitFile, WorktreeInfo } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { DiffPanel } from '../../shared/diff/diff-panel';
-import { FileBadge, fileBadge } from '../../shared/file-badge';
-import { splitPath } from '../../shared/paths';
+import { fileBadge } from '../../shared/file-badge';
+import { FileItem, Files } from '../../shared/files/files';
 import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
 import { boundaryChange } from './boundaries';
@@ -30,7 +30,7 @@ import { plural } from '../../shared/format';
  */
 @Component({
   selector: 'app-worktree-details',
-  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, DiffPanel, HandoverButton, Icon, PromptTimeline, RequestStatus, Splitter, WorktreeStateLabel],
+  imports: [CdkMenu, CdkMenuItem, DiffPanel, Files, HandoverButton, Icon, PromptTimeline, RequestStatus, Splitter, WorktreeStateLabel],
   templateUrl: './worktree-details.html',
   styleUrl: './worktree-details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -63,18 +63,18 @@ export class WorktreeDetails {
     return timeAgo(date, this.store.loadedAt());
   }
 
-  protected badge(file: CommitFile): FileBadge {
+  /** De bestanden voor de gedeelde lijst. */
+  protected readonly items = computed<FileItem<CommitFile>[]>(() =>
+    (this.store.files() ?? []).map((file) => ({ path: file.path, origPath: file.origPath, badge: fileBadge(file.change, file.origPath), source: file })),
+  );
 
-    return fileBadge(file.change, file.origPath);
-  }
+  /** De gedeelde lijst geeft het pad van het gekozen bestand. */
+  protected chooseByPath(path: string): void {
 
-  protected name(file: CommitFile): string {
+    const file = this.store.files()?.find((f) => f.path === path);
 
-    return splitPath(file.path).name;
-  }
-
-  protected dir(file: CommitFile): string {
-
-    return splitPath(file.path).dir;
+    if (file !== undefined) {
+      this.store.selectFile(file);
+    }
   }
 }

@@ -26,29 +26,13 @@
   <section class="files" aria-label="Files in the stash">
     @if (store.files(); as files) {
       <h3 class="files__title">{{ files.length | plural: 'file' }}</h3>
-      <ul class="files__list">
-        @for (file of files; track file.path + file.untracked) {
-          <li>
-            <button
-              type="button"
-              class="file"
-              [class.file--selected]="file === store.selectedFile()"
-              [attr.aria-current]="file === store.selectedFile() ? 'true' : null"
-              [title]="file.path"
-              [cdkContextMenuTriggerFor]="fileMenu"
-              [cdkContextMenuTriggerData]="{ $implicit: file }"
-              (click)="store.selectFile(file)"
-              (contextmenu)="store.selectFile(file)"
-            >
-              <span class="file__badge" [class]="'tone--' + badge(file).tone" [title]="badge(file).title">{{ badge(file).letter }}</span>
-              <span class="file__name">{{ name(file) }}</span>
-              @if (dir(file)) {
-                <span class="file__dir">{{ dir(file) }}</span>
-              }
-            </button>
-          </li>
-        }
-      </ul>
+      <app-files
+        label="Files in the stash"
+        [items]="items()"
+        [selected]="store.selectedFile()?.path ?? null"
+        [menu]="fileMenu"
+        (selectFile)="chooseByPath($event)"
+      />
     } @else if (filesErrorMessage(); as message) {
       <p class="files__message files__message--error">{{ message }}</p>
     } @else {

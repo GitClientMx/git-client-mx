@@ -44,30 +44,13 @@
     </h3>
   }
   @if (d.files.length > 0) {
-    <ul ngListbox class="files__list" selectionMode="explicit" [readonly]="true" [value]="value()" aria-label="Files changed in this commit">
-      @for (file of files(); track file.path) {
-        <li
-          ngOption
-          class="file"
-          [value]="file.path"
-          [label]="file.path"
-          [title]="isMatch(file) ? file.path + ' (matches the search)' : file.path"
-          [attr.data-path]="file.path"
-          [cdkContextMenuTriggerFor]="fileMenu"
-          [cdkContextMenuTriggerData]="{ $implicit: file }"
-          (contextmenu)="choose(file)"
-        >
-          <span class="file__badge" [class]="'tone--' + badge(file).tone" [title]="badge(file).title">{{ badge(file).letter }}</span>
-          <span class="file__name">{{ name(file) }}</span>
-          @if (dir(file)) {
-            <span class="file__dir">{{ dir(file) }}</span>
-          }
-          @if (isMatch(file)) {
-            <span class="file__match">match</span>
-          }
-        </li>
-      }
-    </ul>
+    <app-files
+      label="Files changed in this commit"
+      [items]="items()"
+      [selected]="selectedFile()?.path ?? null"
+      [menu]="fileMenu"
+      (selectFile)="chooseByPath($event)"
+    />
   } @else {
     <p class="files__empty">This commit doesn't change any files.</p>
   }

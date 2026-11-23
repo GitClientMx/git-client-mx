@@ -1,72 +1,107 @@
-// Van boven naar onder: de keuze van A en B, een regel met de merge-base of een melding, de
-// commits, een splitter, en de bestanden met de diff. De bestanden houden altijd ruimte: is er te
-// weinig, dan krimpt de lijst met commits.
+// Compare (canvas D8): bovenaan From ⇄ To met één zin en de keuze van de diff; links de commits
+// (inklapbaar) en de bestanden, rechts de diff; onderaan wat je ermee kunt.
 :host {
-  display: grid;
-  grid-template-rows: auto auto minmax(0, var(--commits-height)) 4px minmax(200px, 1fr);
+  display: flex;
+  flex-direction: column;
   height: 100%;
+  min-height: 0;
+  background: var(--color-bg-subtle);
 }
 
-.toolbar {
+.head {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg);
 
-  &__side {
+  &__icon {
     display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-md);
+    background: var(--color-bg-sunken);
+    color: var(--color-text-muted);
+
+    app-icon[data-icon] {
+      color: inherit;
+    }
+  }
+
+  &__refs {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1);
   }
 
-  &__label {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-  }
-
-  &__ref {
-    width: 200px;
-    padding: var(--space-1) var(--space-2);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background: var(--color-bg);
-    color: var(--color-text);
-    font: inherit;
-    user-select: text;
-  }
-
-  // Sinds de merge-base of direct: twee knoppen die samen één keuze zijn.
-  &__modes {
-    display: flex;
-    gap: var(--space-1);
-    margin-left: var(--space-2);
-  }
-
-  &__status {
-    margin-left: auto;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-    white-space: nowrap;
+  &__spacer {
+    flex: 1 1 24px;
   }
 }
 
-.notice {
-  &__text {
-    margin: 0;
-    padding: var(--space-1) var(--space-3);
-    border-bottom: 1px solid var(--color-border);
+// Een kant: een klein kopje en de naam in een vak.
+.ref {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 32px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong, var(--color-border));
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+
+  &:focus-within {
+    border-color: var(--color-accent);
+  }
+
+  &__label {
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  &__input {
+    width: 140px;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--color-text);
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    font-weight: 500;
+    user-select: text;
+  }
+}
+
+// De zin: wat er aan de hand is, en daaronder de details.
+.summary {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-width: 0;
+
+  &__title {
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__detail {
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
-
-    &--error {
-      color: var(--color-danger);
-    }
-
-    &--warning {
-      color: var(--color-warning);
-    }
   }
 
   &__hash {
@@ -75,32 +110,82 @@
     background: none;
     color: var(--color-accent);
     cursor: pointer;
-    text-decoration: underline;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &--muted &__title {
+    color: var(--color-text-muted);
+    font-weight: 500;
+  }
+
+  &--warning &__title {
+    color: var(--color-warning);
+  }
+
+  &--danger &__title {
+    overflow: visible;
+    color: var(--color-danger);
+    white-space: normal;
   }
 }
 
-.commits {
+.body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: var(--files-width) 4px minmax(0, 1fr);
+  min-height: 0;
+}
+
+.side {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
+  background: var(--color-bg);
+}
 
-  // Welke richting: wat alleen in B zit, of alleen in A.
-  &__sides {
-    display: flex;
-    flex: none;
-    min-width: 0;
-    border-bottom: 1px solid var(--color-border);
+// Het kopje van een vak: COMMITS, FILES, met rechts wat erbij hoort.
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-1);
+
+  &--files {
+    height: 40px;
+    padding: 0 var(--space-2) 0 var(--space-3);
   }
 
-  // Lange branchnamen worden afgekapt; de volle naam staat in de toolbar.
-  &__side {
-    min-width: 0;
-    overflow: hidden;
-    padding: var(--space-1) var(--space-3);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    border: none;
-    border-bottom: 2px solid transparent;
+  &__title {
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  &__count {
+    min-width: 20px;
+    height: 18px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--color-bg-sunken);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 18px;
+    text-align: center;
+  }
+
+  &__spacer {
+    flex: 1;
+  }
+
+  &__toggle {
+    padding: 0;
+    border: 0;
     background: none;
     color: var(--color-text-muted);
     font: inherit;
@@ -110,144 +195,211 @@
     &:hover {
       color: var(--color-text);
     }
+  }
+}
 
-    &[aria-pressed='true'] {
-      border-bottom-color: var(--color-accent);
+.commits {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) var(--space-2);
+
+  &:not(&--open) {
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  // Twee kanten als één schakelaar, elk met hun aantal.
+  &__side {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    padding: 6px var(--space-2);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-muted);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover:not([aria-selected='true']) {
       color: var(--color-text);
     }
+
+    &[aria-selected='true'] {
+      background: var(--color-bg);
+      box-shadow: 0 1px 2px color-mix(in srgb, var(--color-text) 15%, transparent);
+      color: var(--color-text);
+    }
+  }
+
+  &__count {
+    font-weight: 600;
+  }
+
+  &__where {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 11.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__body {
+    display: flex;
+    flex: 0 1 var(--commits-height);
+    flex-direction: column;
+    min-height: 60px;
   }
 
   &__list {
     flex: 1;
     min-height: 0;
   }
-}
-
-.details {
-  display: grid;
-  grid-template-columns: var(--files-width) 4px minmax(0, 1fr);
-  min-height: 0;
-
-  &__diff {
-    min-height: 0;
-  }
-}
-
-.files {
-  min-height: 0;
-  overflow: auto;
-
-  &__title {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-2);
-    margin: 0;
-    padding: var(--space-2) var(--space-3) var(--space-1);
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-    font-weight: 600;
-  }
-
-  // Witruimte tussen elementen haalt Angular weg: de afstand komt van gap.
-  &__stat {
-    display: inline-flex;
-    gap: var(--space-1);
-    font-family: var(--font-mono);
-  }
-
-  &__note {
-    font-weight: 400;
-  }
-
-  &__views {
-    display: inline-flex;
-    gap: var(--space-1);
-    margin-left: auto;
-  }
-
-  &__list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
 
   &__empty {
     margin: 0;
-    padding: var(--space-1) var(--space-3) var(--space-3);
+    padding: var(--space-2) var(--space-3);
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
   }
 }
 
-// Een map in de boom, zoals in Changes.
-.folder {
-  &__label {
-    display: flex;
-    align-items: center;
+.sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-sunken);
+}
+
+.files {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  min-height: 120px;
+  border-top: 1px solid var(--color-border);
+
+  &__stat {
+    display: inline-flex;
     gap: var(--space-1);
-    height: 24px;
-    padding-left: var(--space-2);
-    color: var(--color-text-muted);
-    white-space: nowrap;
+    font-size: 12px;
   }
 
-  &__chevron {
-    width: 1em;
-    text-align: center;
+  &__body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding-bottom: var(--space-2);
   }
 
-  &__children {
+  &__more,
+  &__empty {
     margin: 0;
-    padding: 0 0 0 var(--space-3);
-    list-style: none;
+    padding: var(--space-1) var(--space-3);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
   }
 
-  &[aria-expanded='false'] > &__children {
-    display: none;
+  &__empty {
+    margin: var(--space-1) var(--space-3);
+    padding: var(--space-3);
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-md);
   }
 }
 
-// Een bestand in de lijst, zoals in de details van Historie.
-.file {
+// Alleen de bestanden van één commit: een regel met de commit en de weg terug.
+.focus {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  height: 24px;
-  padding: 0 var(--space-3);
-  cursor: default;
-  white-space: nowrap;
+  margin: 0 var(--space-2) var(--space-1);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  font-size: var(--font-size-sm);
 
-  &:hover {
-    background: var(--color-bg-hover);
+  &__text {
+    display: flex;
+    flex: 1;
+    align-items: baseline;
+    gap: var(--space-1);
+    min-width: 0;
+    white-space: nowrap;
   }
 
-  &[aria-selected='true'] {
-    background: var(--color-bg-selected);
+  &__hash {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--color-accent);
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+    }
   }
 
-  &:focus-visible {
-    outline-offset: -2px;
-  }
-
-  &__badge {
-    flex: none;
-    width: 1.4em;
-    font-family: var(--font-mono);
-    font-size: var(--font-size-sm);
-    font-weight: 600;
-    text-align: center;
-  }
-
-  &__name {
-    flex: none;
-  }
-
-  &__dir {
+  &__subject {
     min-width: 0;
     overflow: hidden;
     color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
     text-overflow: ellipsis;
+  }
+}
+
+// De splitter tussen de commits en de bestanden zit al in de rand van de bestanden.
+.commits__body + .splitter + .files {
+  border-top: 0;
+}
+
+.diff {
+  min-width: 0;
+  min-height: 0;
+  background: var(--color-bg);
+
+  &__note {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+}
+
+.decision {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg);
+
+  &__text {
+    min-width: 0;
+    color: var(--color-text-muted);
+  }
+
+  &__spacer {
+    flex: 1;
+  }
+
+  &__delete,
+  &__delete:hover:not(:disabled) {
+    color: var(--color-danger);
+  }
+}
+
+.placeholder {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+
+  &__text {
+    margin: 0;
+    color: var(--color-text-muted);
   }
 }

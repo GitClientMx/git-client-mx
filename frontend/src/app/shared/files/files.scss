@@ -1,3 +1,4 @@
+// De bestandenlijst (docs/ONTWERPTAAL.md, De bestandenlijst; canvas D7 en D9).
 :host {
   display: block;
 }
@@ -82,7 +83,7 @@
     }
   }
 
-  // Een submodule is een map met een eigen repository, geen bestand.
+  // Een submodule of een treffer: een klein label na de naam.
   &__tag {
     flex: none;
     padding: 0 var(--space-1);
@@ -103,6 +104,31 @@
     // De map van achteren afkappen: het einde ervan zegt het meest.
     direction: rtl;
     text-align: left;
+  }
+
+  &__bars {
+    display: flex;
+    flex: none;
+    gap: 1px;
+    margin-left: auto;
+  }
+
+  &__bar {
+    width: 5px;
+    height: 8px;
+    border-radius: 1px;
+
+    &--added {
+      background: var(--color-success);
+    }
+
+    &--deleted {
+      background: var(--color-danger);
+    }
+
+    &--none {
+      background: var(--color-border);
+    }
   }
 
   &__actions {
@@ -130,15 +156,15 @@
     color: var(--color-text-muted);
     cursor: pointer;
 
-    &:hover:not(:disabled) {
-      background: var(--color-bg-sunken);
-      color: var(--color-text);
-    }
-
     // Het icoon volgt de kleur van de knop, niet de kleur per icoon uit styles/_icons.scss: anders
     // staat er een blauwe − op de blauwe knop.
     app-icon[data-icon] {
       color: inherit;
+    }
+
+    &:hover:not(:disabled) {
+      background: var(--color-bg-sunken);
+      color: var(--color-text);
     }
 
     // Stagen of unstagen: de hoofdactie van de rij.

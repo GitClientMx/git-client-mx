@@ -1,48 +1,72 @@
 @if (path(); as path) {
   <header class="panel__header" [cdkContextMenuTriggerFor]="menu">
-    <span class="panel__path mono selectable" [title]="path">
-      @if (origPath()) {
-        <span class="panel__muted">{{ origPath() }} →</span>
-      }
-      {{ path }}
+    <span class="panel__path mono selectable" [title]="origPath() ? origPath() + ' → ' + path : path">
+      @if (origPath()) {<span class="panel__dir">{{ origPath() }} → </span>}@if (place().dir) {<span class="panel__dir">{{ place().dir }}/</span>}<span class="panel__name">{{ place().name }}</span>
     </span>
-    @if (label()) {
-      <span class="panel__label">{{ label() }}</span>
+    @if (counts(); as count) {
+      <span class="panel__stat mono" [title]="count.added + ' lines added, ' + count.deleted + ' removed'">
+        @if (count.added > 0) {<span class="tone--added">+{{ count.added }}</span>}@if (count.deleted > 0) {<span class="tone--deleted">−{{ count.deleted }}</span>}
+      </span>
     }
+    @if (label()) {
+      <span class="panel__label mono" title="What this diff compares">{{ label() }}</span>
+    }
+    <span class="panel__spacer"></span>
     <ng-content select="[diffActions]" />
-    <div class="panel__modes" role="toolbar" aria-label="Diff view">
-      @if (structureScope() !== null) {
-        <button
-          type="button"
-          class="button button--small"
-          [attr.aria-pressed]="preferences.structure()"
-          title="Summarise what git recognises without a parser: files that only moved, files where only whitespace changed, and moved blocks. The line diff stays complete."
-          (click)="preferences.toggleStructure()"
-        >
-          <app-icon name="changes" [size]="14" />
-          Structure
-        </button>
+    <div class="view-switch" role="radiogroup" aria-label="Layout">
+      <button type="button" role="radio" class="view-switch__option view-switch__option--text" title="Old and new lines in one column" [attr.aria-checked]="mode() === 'unified'" (click)="setMode('unified')">Unified</button>
+      <button type="button" role="radio" class="view-switch__option view-switch__option--text" title="Old on the left, new on the right" [attr.aria-checked]="mode() === 'split'" (click)="setMode('split')">Split</button>
+    </div>
+    <button
+      type="button"
+      class="quiet"
+      [attr.aria-pressed]="preferences.ignoreWhitespace()"
+      title="Hide whitespace differences. Staging individual lines is not possible while this is on."
+      (click)="preferences.toggleWhitespace()"
+    >
+      @if (preferences.ignoreWhitespace()) {
+        <app-icon name="check" [size]="12" />
       }
+      Whitespace
+    </button>
+    @if (structureScope() !== null) {
       <button
         type="button"
-        class="button button--small"
-        [attr.aria-pressed]="preferences.ignoreWhitespace()"
-        title="Hide whitespace differences. Staging individual lines is not possible while this is on."
-        (click)="preferences.toggleWhitespace()"
+        class="quiet"
+        [attr.aria-pressed]="preferences.structure()"
+        title="Summarise what git recognises without a parser: files that only moved, files where only whitespace changed, and moved blocks. The line diff stays complete."
+        (click)="preferences.toggleStructure()"
       >
-        <app-icon name="whitespace" [size]="14" />
-        Ignore whitespace
+        @if (preferences.structure()) {
+          <app-icon name="check" [size]="12" />
+        }
+        Structure
       </button>
-      <button type="button" class="button button--small" [attr.aria-pressed]="mode() === 'unified'" (click)="setMode('unified')">
-        <app-icon name="unified" [size]="14" />
-        Unified
-      </button>
-      <button type="button" class="button button--small" [attr.aria-pressed]="mode() === 'split'" (click)="setMode('split')">
-        <app-icon name="split" [size]="14" />
-        Split
+    }
+    <button type="button" class="quiet quiet--icon" aria-label="More" [title]="moreTitle()" [cdkMenuTriggerFor]="more">
+      <app-icon name="more" [size]="16" />
+    </button>
+  </header>
+
+  <ng-template #more>
+    <div class="menu" cdkMenu>
+      @for (group of menuActions(); track $index) {
+        @if (group.length > 0) {
+          @for (action of group; track action.label) {
+            <button type="button" class="menu__item" cdkMenuItem [disabled]="action.disabled ?? false" (cdkMenuItemTriggered)="action.run()">
+              <app-icon [name]="action.icon" [size]="14" />
+              <span>{{ action.label }}</span>
+            </button>
+          }
+          <div class="menu__separator" role="separator"></div>
+        }
+      }
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(path)">
+        <app-icon name="copy" [size]="14" />
+        <span>Copy path</span>
       </button>
     </div>
-  </header>
+  </ng-template>
 
   @if (summary(); as structure) {
     <app-structure-summary [structure]="structure" />

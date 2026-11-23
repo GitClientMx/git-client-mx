@@ -1,0 +1,123 @@
+<ng-template #row let-item>
+  <span class="file__badge" [class]="'file__badge tone--' + item.badge.tone" [title]="item.badge.title">{{ item.badge.letter }}</span>
+  <span class="file__name" [class.file__name--deleted]="item.badge.tone === 'deleted'">{{ name(item) }}</span>
+  @if (item.tag) {
+    <span class="file__tag" [title]="item.tagTitle ?? ''">{{ item.tag }}</span>
+  }
+  @if (view() === 'list' && dir(item)) {
+    <span class="file__dir">{{ dir(item) }}</span>
+  }
+  @if (bars(item); as bars) {
+    @if (bars.length > 0) {
+      <span class="file__bars" [title]="'+' + item.added + ' −' + item.deleted" aria-hidden="true">
+        @for (bar of bars; track $index) {
+          <span class="file__bar" [class]="'file__bar file__bar--' + bar"></span>
+        }
+      </span>
+    }
+  }
+  @if (canToggle()) {
+    <span class="file__actions">
+      @if (canDiscard()) {
+        <button type="button" class="file__action" tabindex="-1" title="Discard changes" aria-label="Discard changes" [disabled]="busy()" (click)="onDiscard($event, item)">
+          <app-icon name="undo" [size]="12" />
+        </button>
+      }
+      <button
+        type="button"
+        class="file__action file__action--toggle"
+        tabindex="-1"
+        [title]="toggleLabel()"
+        [attr.aria-label]="toggleLabel()"
+        [disabled]="busy()"
+        (click)="onToggle($event, item)"
+      >
+        <app-icon [name]="toggleIcon()" [size]="12" />
+      </button>
+    </span>
+  }
+</ng-template>
+
+@if (view() === 'list') {
+  <!--
+    Readonly: Aria doet de navigatie, de selectie volgt de focus via onFocusIn. Een listbox in
+    follow-modus kiest zelf het eerste item zolang er niets geselecteerd is, en met meerdere lijsten
+    en één selectie pakken die elkaar dan eindeloos de selectie af.
+  -->
+  <ul ngListbox class="files" selectionMode="explicit" [readonly]="true" [value]="value()" [attr.aria-label]="label()">
+    @for (item of rendered(); track item.path) {
+      <li
+        ngOption
+        class="file"
+        [value]="item.path"
+        [label]="item.path"
+        [title]="item.path"
+        [attr.data-path]="item.path"
+        [cdkContextMenuTriggerFor]="menu()"
+        [cdkContextMenuTriggerData]="{ $implicit: item.source }"
+        [cdkContextMenuDisabled]="menu() === null"
+        (contextmenu)="onContextMenu(item.path)"
+      >
+        <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: item }" />
+      </li>
+    }
+  </ul>
+} @else {
+  @if (prefix(); as shared) {
+    <p class="files__prefix mono" [title]="shared.key">{{ shared.key }}/</p>
+  }
+  <ul ngTree #fileTree="ngTree" class="files" selectionMode="follow" [value]="value()" (valueChange)="onValueChange($event)" [attr.aria-label]="label()">
+    <ng-container [ngTemplateOutlet]="nodeList" [ngTemplateOutletContext]="{ $implicit: nodes(), parent: fileTree }" />
+  </ul>
+
+  <ng-template #nodeList let-list let-parent="parent">
+    @for (node of list; track node.key) {
+      @if (node.item) {
+        <li
+          ngTreeItem
+          class="file"
+          [parent]="parent"
+          [value]="node.key"
+          [label]="node.label"
+          [title]="node.key"
+          [attr.data-path]="node.key"
+          [cdkContextMenuTriggerFor]="menu()"
+          [cdkContextMenuTriggerData]="{ $implicit: node.item.source }"
+          [cdkContextMenuDisabled]="menu() === null"
+          (contextmenu)="onContextMenu(node.key)"
+        >
+          <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: node.item }" />
+        </li>
+      } @else {
+        <li
+          ngTreeItem
+          #folderItem="ngTreeItem"
+          class="folder"
+          [parent]="parent"
+          [value]="dirPrefix + node.key"
+          [label]="node.label"
+          [selectable]="false"
+          [expanded]="true"
+          [cdkContextMenuTriggerFor]="folderMenu()"
+          [cdkContextMenuTriggerData]="{ $implicit: folder(node) }"
+          [cdkContextMenuDisabled]="folderMenu() === null"
+        >
+          <span class="folder__label" [title]="node.key">
+            <app-icon class="folder__chevron" [class.folder__chevron--closed]="!folderItem.expanded()" name="chevron" [size]="12" />
+            <span class="folder__name">{{ node.label }}</span>
+            <span class="folder__count">{{ countIn(node) }}</span>
+          </span>
+          <ul role="group" class="folder__children">
+            <ng-template ngTreeItemGroup #group="ngTreeItemGroup" [ownedBy]="folderItem">
+              <ng-container [ngTemplateOutlet]="nodeList" [ngTemplateOutletContext]="{ $implicit: node.children, parent: group }" />
+            </ng-template>
+          </ul>
+        </li>
+      }
+    }
+  </ng-template>
+}
+
+@if (hidden() > 0) {
+  <p class="files__more">and {{ hidden() }} more {{ hidden() === 1 ? 'file' : 'files' }}</p>
+}
