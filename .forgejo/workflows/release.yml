@@ -1,21 +1,28 @@
-# Een release op Codeberg bij elke tag v*: de Windows-installer en SHA256SUMS. De app zoekt naar
-# deze releases (internal/update) en controleert de installer met SHA256SUMS.
+# Een release bij elke tag v*: de Windows-installer en SHA256SUMS, op de eigen Forgejo
+# (forgejo.thuisserver.local) en dezelfde bestanden en notes op Codeberg. De app zoekt op Codeberg naar updates
+# (internal/update), want de eigen Forgejo is van buitenaf niet te bereiken, en controleert de installer met
+# SHA256SUMS.
 #
-# Bouwen gebeurt op de eigen Forgejo (forgejo.thuisserver.local) met de runner `knorretje`, zie ci.yml. De
-# release komt op Codeberg, want daar zoekt de app naar updates. De tag komt er via de push mirror van Forgejo;
-# deze workflow pusht niets rechtstreeks naar Codeberg, want de mirror zou dat bij de volgende push weghalen.
-# Op Codeberg slaat de job zich over (`if`).
+# Bouwen gebeurt één keer, op de eigen runner `knorretje` (zie ci.yml). Dan de release hier, en daarna dezelfde
+# bestanden naar Codeberg, allebei met build/release/publish.sh: een release die er al staat, vult hij alleen
+# aan (ontbrekende bestanden, lege notes). Zo kan een run altijd opnieuw. Op Codeberg slaan de jobs zich over.
+#
+# De tag moet op Codeberg staan voordat daar een release kan komen: via de push mirror van Forgejo, of zolang die
+# er niet is met `git push codeberg main vX.Y.Z`. De job wacht er hoogstens tien minuten op.
+#
+# "Run workflow":
+# - zonder tag: een proefbuild (versie 0.0.0), 7 dagen als artifact, zonder release;
+# - met een tag (bijv. v0.21.0): een release die al op Codeberg staat ook hier zetten, met precies dezelfde
+#   bestanden, en lege notes aan beide kanten invullen (job `sync`). Opnieuw bouwen zou een installer met een
+#   andere checksum geven.
 #
 # Secrets op de eigen Forgejo:
-# - ACCESS_TOKEN: een token van Codeberg met write:repository, om de release te maken. Hetzelfde secret als in
-#   docker-swarm-go en docker-desktop-mx; als het daar per gebruiker staat, heeft deze repo het ook.
+# - ACCESS_TOKEN: een token van Codeberg met write:repository (en read:user voor site.yml). Voor de release hier
+#   is geen secret nodig: daar gebruikt de job zijn eigen token.
 # - SIGN_PFX_BASE64 en SIGN_PFX_PASSWORD: alleen om te ondertekenen (zie build/windows/sign.sh). Zonder
 #   deze is de release niet ondertekend.
 #
-# Met "Run workflow" bouwt hij de installer als proef (versie 0.0.0) en bewaart hem als artifact, zonder
-# release.
-#
-# De acties staan op een commit en niet op een tag: een tag kan verschuiven, en deze job heeft het token van
+# De acties staan op een commit en niet op een tag: een tag kan verschuiven, en deze jobs hebben het token van
 # Codeberg. Bijwerken: `git ls-remote https://code.forgejo.org/actions/<naam>.git`.
 name: Release
 
@@ -24,11 +31,16 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Een release van Codeberg ook hier zetten, bijv. v0.21.0. Leeg: een proefbuild zonder release.'
+        required: false
+        default: ''
 
 jobs:
   windows:
     name: Windows-installer
-    if: github.server_url != 'https://codeberg.org'
+    if: github.server_url != 'https://codeberg.org' && (github.event_name == 'push' || inputs.tag == '')
     runs-on: knorretje
     container:
       image: node:24-trixie
@@ -37,7 +49,7 @@ jobs:
     env:
       CODEBERG_URL: https://codeberg.org
       CODEBERG_REPOSITORY: MartijnSchimmel/git-client-mx
-      # Alleen bij een tag publiceren; "Run workflow" is een proef.
+      # Alleen bij een tag publiceren; "Run workflow" zonder tag is een proef.
       PUBLISH: ${{ startsWith(github.ref, 'refs/tags/v') }}
     steps:
       - uses: https://code.forgejo.org/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -51,6 +63,13 @@ jobs:
           go-version: '1.27'
           cache: false
 
+      # De eigen Forgejo staat achter Caddy met een eigen CA. Git en Node vertrouwen die al (runnerconfig in
+      # docker-desktop-mx), curl niet. Daarom voor de rest van de job één bundel met de gewone CA's en die van Caddy.
+      - name: CA van de eigen Forgejo voor curl
+        run: |
+          cat /etc/ssl/certs/ca-certificates.crt /etc/caddy-ca/caddy-root.crt > "$RUNNER_TEMP/ca.pem"
+          echo "CURL_CA_BUNDLE=$RUNNER_TEMP/ca.pem" >> "$GITHUB_ENV"
+
       - name: Versie en bron
         run: |
           if [ "$PUBLISH" = true ]; then
@@ -61,8 +80,7 @@ jobs:
           # Waar de app naar updates zoekt: Codeberg, niet deze server (die is van buitenaf niet te bereiken).
           echo "UPDATE_SOURCE=${CODEBERG_URL#https://}/${CODEBERG_REPOSITORY}" >> "$GITHUB_ENV"
 
-      # Vooraf: met een token dat niet mag schrijven, faalt de release pas na de build. Zelfde controle als
-      # `check-token` in docker-swarm-go: de permissies van het token op de repository van Codeberg.
+      # Vooraf: met een token dat niet mag schrijven, faalt de release op Codeberg pas na de build.
       - name: Controleer het token van Codeberg
         if: env.PUBLISH == 'true'
         env:
@@ -138,25 +156,8 @@ jobs:
           (cd dist/release && sha256sum git-client-mx-amd64-installer.exe > SHA256SUMS)
           cat dist/release/SHA256SUMS
 
-      # Wat er veranderd is sinds de vorige tag, per merge: zie internal/releasenotes. Te proberen zoals
-      # CI het doet: go run ./cmd/release-notes -previous v0.10.0 -ref main
       - name: Release-notes
-        env:
-          CGO_ENABLED: '0'
-        run: |
-          previous="$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)"
-          # De vragen van agents staan er alleen in als de notes (refs/notes/agents) op de remote staan:
-          # dat gebeurt alleen als de maker bij Release… koos om ze te delen. Zonder die ref geen vragen.
-          flags=""
-          if git fetch --quiet origin refs/notes/agents:refs/notes/agents 2>/dev/null; then
-            flags="-agent-notes"
-          fi
-          # Een fout in de notes mag de installer niet tegenhouden: dan staat er een verwijzing.
-          if ! go run ./cmd/release-notes $flags -previous "$previous" -ref "${GITHUB_REF_NAME}" > "$RUNNER_TEMP/notes.md"; then
-            echo "De release-notes konden niet gemaakt worden; de release gaat toch door." >&2
-            echo "Zie de commits sinds ${previous:-het begin}." > "$RUNNER_TEMP/notes.md"
-          fi
-          cat "$RUNNER_TEMP/notes.md"
+        run: build/release/notes.sh "$GITHUB_REF_NAME" "$RUNNER_TEMP/notes.md"
 
       - name: Proefbuild bewaren
         if: env.PUBLISH != 'true'
@@ -166,9 +167,17 @@ jobs:
           path: dist/release
           retention-days: 7
 
-      # De release hoort bij de tag op Codeberg, en die zet de push mirror daar neer. Meestal staat hij er al
-      # als de build klaar is; anders wachten we hoogstens tien minuten. Komt hij niet, dan staat de mirror
-      # niet aan of hangt hij: zie Settings → Repository → Mirror settings op Forgejo.
+      # Eerst hier: daar heeft de job zijn eigen token, en de tag staat er al.
+      - name: Release op de eigen Forgejo
+        if: env.PUBLISH == 'true'
+        env:
+          RELEASE_TOKEN: ${{ github.token }}
+        run: >-
+          build/release/publish.sh "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME"
+          "Git Client MX $VERSION" "$RUNNER_TEMP/notes.md" dist/release
+
+      # De release op Codeberg hoort bij de tag daar, en die komt via de push mirror of een push naar `codeberg`.
+      # Meestal staat hij er al als de build klaar is; anders wachten we hoogstens tien minuten.
       - name: Wachten op de tag op Codeberg
         if: env.PUBLISH == 'true'
         run: |
@@ -183,16 +192,78 @@ jobs:
             [ "$i" = 1 ] && echo "${GITHUB_REF_NAME} staat nog niet op Codeberg; wachten op de push mirror…"
             sleep 10
           done
-          echo "${GITHUB_REF_NAME} kwam niet op Codeberg binnen tien minuten. Staat de push mirror aan?" >&2
+          echo "${GITHUB_REF_NAME} kwam niet op Codeberg binnen tien minuten. Staat de push mirror aan, of: git push codeberg ${GITHUB_REF_NAME}" >&2
           exit 1
 
-      - uses: https://code.forgejo.org/actions/forgejo-release@5c6400d8716a75c2cd219f55ae9401f145209449 # v2.9.1
+      # Dezelfde bestanden en notes als hier.
+      - name: Release op Codeberg
         if: env.PUBLISH == 'true'
+        env:
+          RELEASE_TOKEN: ${{ secrets.ACCESS_TOKEN }}
+        run: >-
+          build/release/publish.sh "$CODEBERG_URL" "$CODEBERG_REPOSITORY" "$GITHUB_REF_NAME"
+          "Git Client MX $VERSION" "$RUNNER_TEMP/notes.md" dist/release
+
+  # Een release die al op Codeberg staat ook hier zetten: dezelfde bestanden (gecontroleerd met SHA256SUMS) en de
+  # titel van Codeberg. Lege notes worden aan beide kanten ingevuld met de notes van die tag. Voor releases van
+  # vóór deze workflow (v0.21.0 en ouder), of als een kant ooit mislukte.
+  sync:
+    name: Release van Codeberg hierheen
+    if: github.server_url != 'https://codeberg.org' && github.event_name == 'workflow_dispatch' && inputs.tag != ''
+    runs-on: knorretje
+    container:
+      image: node:24-trixie
+    env:
+      CODEBERG_URL: https://codeberg.org
+      CODEBERG_REPOSITORY: MartijnSchimmel/git-client-mx
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: https://code.forgejo.org/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          url: ${{ env.CODEBERG_URL }}
-          repo: ${{ env.CODEBERG_REPOSITORY }}
-          direction: upload
-          release-dir: dist/release
-          release-notes-file: ${{ runner.temp }}/notes.md
-          title: Git Client MX ${{ env.VERSION }}
-          token: ${{ secrets.ACCESS_TOKEN }}
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+
+      - uses: https://code.forgejo.org/actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: '1.27'
+          cache: false
+
+      - name: CA van de eigen Forgejo voor curl
+        run: |
+          cat /etc/ssl/certs/ca-certificates.crt /etc/caddy-ca/caddy-root.crt > "$RUNNER_TEMP/ca.pem"
+          echo "CURL_CA_BUNDLE=$RUNNER_TEMP/ca.pem" >> "$GITHUB_ENV"
+
+      - name: Release-notes
+        run: build/release/notes.sh "$TAG" "$RUNNER_TEMP/notes.md"
+
+      # De repository op Codeberg is openbaar: lezen en downloaden kan zonder token.
+      - name: Bestanden van Codeberg ophalen
+        run: |
+          curl -sS --fail "$CODEBERG_URL/api/v1/repos/$CODEBERG_REPOSITORY/releases/tags/$TAG" > "$RUNNER_TEMP/release.json"
+          mkdir -p dist/release
+          node -e '
+            const fs = require("fs");
+            const release = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            fs.appendFileSync(process.env.GITHUB_ENV, "TITLE=" + release.name + "\n");
+            for (const a of release.assets) console.log(a.browser_download_url + " " + a.name);
+          ' "$RUNNER_TEMP/release.json" > "$RUNNER_TEMP/assets.txt"
+          while read -r url name; do
+            curl -sS --fail -L -o "dist/release/$name" "$url"
+            echo "$name opgehaald."
+          done < "$RUNNER_TEMP/assets.txt"
+          (cd dist/release && sha256sum -c SHA256SUMS)
+
+      - name: Release op de eigen Forgejo
+        env:
+          RELEASE_TOKEN: ${{ github.token }}
+        run: >-
+          build/release/publish.sh "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$TAG"
+          "$TITLE" "$RUNNER_TEMP/notes.md" dist/release
+
+      # Alleen aanvullen: de bestanden staan er al, lege notes worden ingevuld.
+      - name: Release op Codeberg aanvullen
+        env:
+          RELEASE_TOKEN: ${{ secrets.ACCESS_TOKEN }}
+        run: >-
+          build/release/publish.sh "$CODEBERG_URL" "$CODEBERG_REPOSITORY" "$TAG"
+          "$TITLE" "$RUNNER_TEMP/notes.md" dist/release

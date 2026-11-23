@@ -10,7 +10,9 @@
 # runner met `knorretje`, en anders draaide alles twee keer.
 #
 # Een push die alleen de documentatie of de handleiding (site/) raakt, draait niets; met "Run workflow" kan het
-# altijd met de hand. De thuisserver gaat om 21.00 uur uit; dan wacht een push tot de volgende dag.
+# altijd met de hand. Een tag ook niet: die zet je op een commit die op main al getest is, en zo heeft de
+# release (release.yml) de runner meteen voor zich. De thuisserver gaat om 21.00 uur uit; dan wacht een push tot
+# de volgende dag.
 #
 # De acties staan op een commit en niet op een tag: een tag kan verschuiven. Bijwerken:
 # `git ls-remote https://code.forgejo.org/actions/<naam>.git`.
@@ -18,6 +20,9 @@ name: CI
 
 on:
   push:
+    # Alleen branches, geen tags.
+    branches:
+      - '**'
     paths-ignore:
       - '**.md'
       - 'docs/**'

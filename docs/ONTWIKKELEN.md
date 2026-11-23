@@ -137,10 +137,22 @@ een release op Codeberg met de Windows-installer en `SHA256SUMS`:
 git tag v0.2.0 && git push origin v0.2.0
 ```
 
-De installer bouwt op de eigen runner. Daarna wacht de job tot de push mirror de tag op Codeberg heeft
-gezet (hoogstens tien minuten) en maakt hij de release daar, met `ACCESS_TOKEN`. Een fout token valt
-al voor de build op. **Run workflow** op Release bouwt de installer als proef (versie 0.0.0) en
-bewaart hem 7 dagen als artifact, zonder release.
+De installer bouwt één keer, op de eigen runner. Dan komt de release op de eigen Forgejo (met de
+token van de job), en daarna dezelfde bestanden en notes op Codeberg (met `ACCESS_TOKEN`; een fout
+token valt al voor de build op). Allebei met [build/release/publish.sh](../build/release/publish.sh):
+eerst als concept, dan de bestanden, dan zichtbaar, zodat de app nooit een release zonder installer
+ziet. Een release die al bestaat, vult het script alleen aan (ontbrekende bestanden, lege notes), dus
+een run kan altijd opnieuw. Voor Codeberg wacht de job tot de tag daar staat (hoogstens tien minuten):
+via de push mirror, of zolang die er niet is met `git push codeberg main v0.2.0`. CI draait niet op
+een tag; tag dus een commit die op `main` groen is.
+
+**Run workflow** op Release:
+
+- zonder tag: een proefbuild (versie 0.0.0), 7 dagen als artifact, zonder release;
+- met een tag: een release die al op Codeberg staat ook op de eigen Forgejo zetten, met dezelfde
+  bestanden (gecontroleerd met `SHA256SUMS`), en lege notes aan beide kanten invullen. Zo kwam v0.21.0
+  op de eigen Forgejo; die werd nog met de vorige workflow alleen op Codeberg uitgebracht, met lege
+  notes.
 
 - **Installer**: NSIS (`build/windows/nsis/project.nsi`), per gebruiker in
   `%LOCALAPPDATA%\Programs\Git Client MX`, zonder UAC. Met snelkoppelingen, een uninstaller en
@@ -158,7 +170,7 @@ bewaart hem 7 dagen als artifact, zonder release.
   draait. De eigen Forgejo is van buitenaf niet te bereiken.
 - **Release-notes** (`internal/releasenotes`, aangeroepen als `go run ./cmd/release-notes -previous
   v0.10.0 -ref main`, dus ook lokaal te proberen; met `-agent-notes` staat onder elk item `Why: <vraag>` uit
-  `refs/notes/agents`, alleen de vraag, hoogstens 3 per item en 200 tekens; `release.yml` geeft de vlag mee als
+  `refs/notes/agents`, alleen de vraag, hoogstens 3 per item en 200 tekens; `build/release/notes.sh` geeft de vlag mee als
   `git fetch origin refs/notes/agents` slaagt, dus alleen als de maker bij Release… koos om ze te delen): wat er veranderd is sinds de vorige tag, langs de
   eerste-ouder-lijn. Een gewone commit geeft zijn onderwerp. Een merge met een reden in het
   onderwerp (`Merge branch 'agent/x': <reden>`, zoals het dossier van de cockpit die maakt) geeft die
