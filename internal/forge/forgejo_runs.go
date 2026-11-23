@@ -9,7 +9,7 @@ import (
 )
 
 // ListRuns geeft de laatste runs van Forgejo Actions. De API geeft taken, één per job; taken met dezelfde run-URL horen bij
-// één run, en de nieuwste staan vooraan. Een forge zonder Actions-API (404) geeft geen runs.
+// één run, en de nieuwste staan vooraan. Een forge zonder Actions-API (404) geeft geen runs; een weigering (ErrNoAccess) blijft een fout.
 func (f *ForgejoAdapter) ListRuns(ctx context.Context, limit int) ([]Run, error) {
 	if limit <= 0 {
 		limit = DefaultRunLimit
@@ -28,7 +28,7 @@ func (f *ForgejoAdapter) ListRuns(ctx context.Context, limit int) ([]Run, error)
 			Tasks []actionTask `json:"workflow_runs"`
 		}
 		if err := f.Client.getJSON(ctx, fmt.Sprintf("%s?limit=%d&page=%d", base, actionTaskPage, page), nil, &reply); err != nil {
-			if errors.Is(err, errNotFound) || errors.Is(err, ErrNoAccess) {
+			if errors.Is(err, errNotFound) {
 				break
 			}
 

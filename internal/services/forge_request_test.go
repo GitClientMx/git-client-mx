@@ -30,6 +30,10 @@ type requestForge struct {
 	keyReply  string
 	// open is wat de forge antwoordt op de lijst met open requests.
 	open string
+	// issues en tasks zijn de antwoorden op de lijst met issues en de taken van Actions; leeg is een 404.
+	issues, tasks string
+	// listed telt de vragen om de lijsten van de tab Repository.
+	listed int
 	// repos is wat de forge antwoordt op de lijst met repositories van de gebruiker.
 	repos string
 	// release is het antwoord op de release bij een tag; leeg is een 404.
@@ -90,6 +94,21 @@ func newRequestForge(t *testing.T) *requestForge {
 			f.mu.Unlock()
 
 			w.WriteHeader(status)
+			_, _ = w.Write([]byte(reply))
+		case r.Method == http.MethodGet && (r.URL.Path == "/api/v1/repos/team/app/issues" || r.URL.Path == "/api/v1/repos/team/app/actions/tasks"):
+			f.mu.Lock()
+			f.listed++
+			reply := f.issues
+			if strings.HasSuffix(r.URL.Path, "/tasks") {
+				reply = f.tasks
+			}
+			f.mu.Unlock()
+
+			if reply == "" {
+				http.NotFound(w, r)
+
+				return
+			}
 			_, _ = w.Write([]byte(reply))
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/repos/team/app/pulls":
 			f.mu.Lock()

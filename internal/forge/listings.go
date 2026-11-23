@@ -73,11 +73,12 @@ func requestsFrom(items []githubStyleListed, limit int) []RequestSummary {
 	return requests[:min(len(requests), limit)]
 }
 
-// fetchList haalt een lijst op; een repository die de forge niet kent of niet laat zien, heeft een lege lijst.
+// fetchList haalt een lijst op; een repository die de forge niet kent (404), heeft een lege lijst. Een weigering (ErrNoAccess)
+// en een rate limit blijven fouten, zodat de tab kan zeggen waarom hij leeg is.
 func fetchList[T any](ctx context.Context, client *Client, target string, header http.Header) ([]T, error) {
 	var items []T
 	if err := client.getJSON(ctx, target, header, &items); err != nil {
-		if errors.Is(err, errNotFound) || errors.Is(err, ErrNoAccess) {
+		if errors.Is(err, errNotFound) {
 			return nil, nil
 		}
 

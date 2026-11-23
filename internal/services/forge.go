@@ -85,6 +85,8 @@ type ForgeService struct {
 	statuses map[string]cachedStatus
 	// asking zijn de commits waarnaar nu gevraagd wordt; wie hetzelfde wil weten, wacht.
 	asking map[string]chan struct{}
+	// activity is per remote-URL het laatste antwoord van RepositoryActivity.
+	activity map[string]cachedActivity
 }
 
 type cachedRemote struct {
@@ -130,6 +132,7 @@ func NewForgeService(workspace *Workspace, options ForgeOptions) *ForgeService {
 		targets:   map[string]*ciTarget{},
 		statuses:  map[string]cachedStatus{},
 		asking:    map[string]chan struct{}{},
+		activity:  map[string]cachedActivity{},
 	}
 }
 

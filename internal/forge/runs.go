@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// ListRuns geeft de laatste workflow-runs van GitHub Actions, de nieuwste eerst. Een repository zonder Actions, of zonder
-// toegang tot de API ervan, geeft geen runs.
+// ListRuns geeft de laatste workflow-runs van GitHub Actions, de nieuwste eerst. Een repository zonder Actions (404) geeft
+// geen runs; een weigering (ErrNoAccess) blijft een fout.
 func (g *GitHubAdapter) ListRuns(ctx context.Context, limit int) ([]Run, error) {
 	if limit <= 0 {
 		limit = DefaultRunLimit
@@ -31,7 +31,7 @@ func (g *GitHubAdapter) ListRuns(ctx context.Context, limit int) ([]Run, error) 
 		} `json:"workflow_runs"`
 	}
 	if err := g.Client.getJSON(ctx, target, githubHeader, &reply); err != nil {
-		if errors.Is(err, errNotFound) || errors.Is(err, ErrNoAccess) {
+		if errors.Is(err, errNotFound) {
 			return nil, nil
 		}
 
@@ -74,7 +74,7 @@ func (g *GitLabAdapter) ListRuns(ctx context.Context, limit int) ([]Run, error) 
 		CreatedAt time.Time `json:"created_at"`
 	}
 	if err := g.Client.getJSON(ctx, target, nil, &pipelines); err != nil {
-		if errors.Is(err, errNotFound) || errors.Is(err, ErrNoAccess) {
+		if errors.Is(err, errNotFound) {
 			return nil, nil
 		}
 
