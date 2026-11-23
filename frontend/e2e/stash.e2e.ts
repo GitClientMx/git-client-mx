@@ -6,7 +6,8 @@ test('bergt wijzigingen op en zet ze vanuit Stashes terug', async ({ page }) => 
   const repository = createRepository('stash').write('README.md', '# stash\n\nHalf af.\n');
 
   await openRepositories(page, repository);
-  await page.getByRole('button', { name: 'Stash', exact: true }).click();
+  // In de werkbalk van Changes heet stashen Park…; de dialoog zelf heet nog Stash changes.
+  await page.getByRole('button', { name: 'Park…', exact: true }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Stash changes' });
 

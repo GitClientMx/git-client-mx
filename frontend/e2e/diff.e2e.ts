@@ -9,7 +9,8 @@ test('naast elkaar: de scheiding is te verslepen en elke kant scrolt zelf opzij'
 
   await openRepositories(page, repository);
   await page.getByRole('listbox', { name: 'Unstaged files', exact: true }).getByRole('option', { name: 'imports.ts' }).click();
-  await page.getByRole('button', { name: 'Split' }).click();
+  // Unified en Split zijn een schakelaar (radiogroep) in de kop van de diff.
+  await page.getByRole('radio', { name: 'Split' }).click();
 
   const viewer = page.locator('app-diff-viewer');
   const divider = viewer.getByRole('separator', { name: 'Split between old and new' });
