@@ -9,16 +9,24 @@
   flex-direction: column;
   min-height: 0;
 
+  // List/Tree, de samenvatting, Park… en verversen: één rustige regel.
   &__toolbar {
     display: flex;
-    gap: var(--space-1);
-    padding: var(--space-2) var(--space-3);
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 var(--space-2);
     border-bottom: 1px solid var(--color-border);
   }
 
-  // Opbergen en verversen rechts in de balk.
-  &__stash {
-    margin-left: auto;
+  &__summary {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   &__lists {
@@ -38,37 +46,68 @@
 
   // Is de kolom te smal voor kop en knoppen samen, dan gaan de knoppen als geheel naar de regel
   // eronder; de tekst in een knop breekt nooit.
+  & + & {
+    border-top: 1px solid var(--color-border);
+  }
+
   &__header {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1);
-    padding: var(--space-2) var(--space-2) var(--space-1) var(--space-3);
+    min-height: 36px;
+    padding: var(--space-1) var(--space-2) 0 var(--space-3);
   }
 
   &__actions {
     display: flex;
-    gap: var(--space-1);
+    gap: 2px;
     margin-left: auto;
-
-    .button {
-      white-space: nowrap;
-    }
   }
 
+  // Een klein label met een teller in een putje, zoals in de dossiers.
   &__title {
+    display: flex;
     flex: 1 0 auto;
-    white-space: nowrap;
-    font-size: var(--font-size-sm);
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
     color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
   }
 
   &__count {
-    margin-left: var(--space-1);
-    font-weight: 400;
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--color-bg-sunken);
+    color: var(--color-text);
+    font-size: 11px;
+    letter-spacing: 0;
+    line-height: 18px;
+    text-align: center;
+  }
+
+  &__header--danger &__title {
+    color: var(--color-danger);
+  }
+
+  &__header--danger &__count {
+    background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+    color: var(--color-danger);
+  }
+
+  &__empty {
+    margin: var(--space-1) var(--space-3) var(--space-1);
+    padding: var(--space-3);
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-md);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
   }
 
   &__note {
@@ -105,5 +144,87 @@
 
   &--hint {
     color: var(--color-text-muted);
+  }
+}
+
+// List of Tree: twee icoonknoppen als één schakelaar.
+.view-switch {
+  display: flex;
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-sunken);
+
+  &__option {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+
+    app-icon[data-icon] {
+      color: inherit;
+    }
+
+    height: 24px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+
+    &[aria-checked='true'] {
+      background: var(--color-bg);
+      box-shadow: 0 1px 2px color-mix(in srgb, var(--color-text) 15%, transparent);
+      color: var(--color-text);
+    }
+  }
+}
+
+// Rustige knoppen: tekst met een icoon, zonder rand; achter een kopje en in de werkbalk.
+.quiet {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--color-bg-hover);
+    color: var(--color-text);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  // Het icoon volgt de tekst, ook bij hover; niet de kleur per icoon uit styles/_icons.scss.
+  app-icon[data-icon] {
+    color: inherit;
+  }
+
+  &--icon {
+    width: 28px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  &--accent,
+  &--accent:hover:not(:disabled) {
+    color: var(--color-accent);
+  }
+
+  &--danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+    color: var(--color-danger);
   }
 }

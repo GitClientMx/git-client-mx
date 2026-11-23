@@ -150,7 +150,7 @@ describe('ChangesPage', () => {
 
   it('staget met een rechtsklik naast de bestanden de hele groep', async () => {
     const root = await render();
-    const unstaged = [...root.querySelectorAll('.group__header')].find((header) => header.textContent?.includes('Unstaged'));
+    const unstaged = [...root.querySelectorAll('.group__header')].find((header) => header.textContent?.includes('Changes'));
 
     rightClick(unstaged);
     await vi.waitFor(() => expect(menuLabels()).toEqual(['Stage all', 'Discard all…']));
@@ -264,4 +264,60 @@ describe('ChangesPage', () => {
       await vi.waitFor(() => expect(backend.discardLines).toHaveBeenCalledWith(REPOSITORY.root, 'src/a.ts', [{ hunk: 0, header: '@@ -1,3 +1,3 @@', lines: [1, 2] }]));
     });
   });
+
+  describe('de bestandenlijst (canvas D7)', () => {
+
+    function titles(root: HTMLElement): string[] {
+
+      return [...root.querySelectorAll('.group__title')].map((title) => title.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+    }
+
+    it('noemt de groepen In the commit en Changes, met rustige knoppen en een samenvatting', async () => {
+      const root = await render();
+
+      expect(titles(root)).toEqual(['In the commit 1', 'Changes 2']);
+      expect(root.querySelector('.files__summary')?.textContent).toBe('3 files · 1 in the commit');
+      expect([...root.querySelectorAll('.group__actions .quiet')].map((button) => button.textContent?.trim())).toEqual(['Unstage all', 'Discard all…', 'Stage all']);
+      expect(root.querySelector('.group__empty')).toBeNull();
+    });
+
+    it('zegt wat je moet doen zolang er niets in de commit zit', async () => {
+      backend.status.mockResolvedValue(status([file('src/a.ts', { unstaged: ChangeKind.ChangeModified })]));
+
+      const root = await render();
+
+      expect(root.querySelector('.group__empty')?.textContent).toContain('Nothing in the commit yet');
+      expect([...root.querySelectorAll('.group__actions .quiet')].map((button) => button.textContent?.trim())).toEqual(['Discard all…', 'Stage all']);
+    });
+
+    it('zet in de boom de map die alles deelt één keer boven de bestanden', async () => {
+      backend.status.mockResolvedValue(
+        status([
+          file('frontend/src/app/features/changes/a.ts', { unstaged: ChangeKind.ChangeModified }),
+          file('frontend/src/app/features/dossiers/b.ts', { unstaged: ChangeKind.ChangeDeleted }),
+        ]),
+      );
+
+      const root = await render();
+
+      root.querySelector<HTMLButtonElement>('.view-switch__option[aria-label="Tree"]')?.click();
+
+      await vi.waitFor(() => expect(root.querySelector('.files__prefix')?.textContent).toBe('frontend/src/app/features/'));
+      expect([...root.querySelectorAll('.folder__name')].map((name) => name.textContent)).toEqual(['changes', 'dossiers']);
+      expect([...root.querySelectorAll('.folder__count')].map((count) => count.textContent)).toEqual(['1', '1']);
+      expect(root.querySelector('.file__name--deleted')?.textContent).toBe('b.ts');
+    });
+
+    it('staget het gekozen bestand met Spatie', async () => {
+      const root = await render();
+      const option = [...root.querySelectorAll<HTMLElement>('[aria-label="Unstaged files"] .file')].find((row) => row.textContent?.includes('a.ts'));
+
+      option?.focus();
+      await vi.waitFor(() => expect(option?.getAttribute('aria-selected')).toBe('true'));
+      option?.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+
+      await vi.waitFor(() => expect(backend.stage).toHaveBeenCalledWith(REPOSITORY.root, ['src/a.ts']));
+    });
+  });
 });
+

@@ -1,4 +1,5 @@
-import { ChangeKind, ConflictKind, OperationKind, Stash, Status, WorktreeInfo } from '../../core/wails/backend';
+import { Landing, NO_LANDING } from '../../core/state/landing-store';
+import { ChangeKind, ConflictKind, OperationKind, RequestInfo, Stash, Status, WorktreeInfo } from '../../core/wails/backend';
 import { DossierStep, step } from '../../shared/dossier/dossier-step';
 import { listText, plural } from '../../shared/format';
 import { EvidenceItem } from './review-evidence';
@@ -9,6 +10,52 @@ export interface WorkSources {
   /** De worktree van deze tab, met de agents die nu dezelfde bestanden veranderen; `null` zolang de cockpit laadt. */
   current: WorktreeInfo | null;
   stashes: readonly Stash[];
+  /** Waar eigen werk landt (core/state/landing-store); weg als dat niet bekend is. */
+  landing?: Landing;
+}
+
+/** Of de branch van deze tab een eigen branch naast de hoofdbranch is: dan is het werk pas af als het daar in zit. */
+export function isFeature(status: Status | null, landing: Landing): boolean {
+
+  const head = status?.head;
+
+  return head !== undefined && !head.detached && head.branch !== '' && landing.base !== '' && head.branch !== landing.base;
+}
+
+/** De open pull of merge request van deze branch, of `null`. */
+export function openRequest(landing: Landing): RequestInfo | null {
+
+  return landing.request?.state === 'open' ? landing.request : null;
+}
+
+/**
+ * Hoeveel commits van deze branch nog niet in de hoofdbranch zitten; 0 op de hoofdbranch zelf, en 0
+ * als de request al gemerged is (ook als dat met squash ging en de commits zelf er nooit in komen).
+ */
+export function notInBase(status: Status | null, landing: Landing): number {
+
+  return isFeature(status, landing) && landing.request?.state !== 'merged' ? landing.ahead : 0;
+}
+
+/**
+ * Hoeveel commits nog op geen remote staan: tegenover de upstream, of, zonder upstream, wat nog niet in
+ * de hoofdbranch zit (git zegt dan 0 vooruit, ook al staat de branch nergens).
+ */
+export function unpushed(status: Status | null, landing: Landing): number {
+
+  if (status === null) {
+    return 0;
+  }
+
+  return status.upstream === '' ? notInBase(status, landing) : status.ahead;
+}
+
+/** "Pull request #12" of "Merge request #3". */
+export function requestLabel(request: RequestInfo): string {
+
+  const name = request.name || 'pull request';
+
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)} #${request.number}`;
 }
 
 /** Wat er aan eigen werk ligt: gewijzigde bestanden (zonder conflicten) en hoeveel daarvan gestaged. */
@@ -24,26 +71,43 @@ export function workCounts(status: Status | null): { changed: number; staged: nu
 }
 
 /**
- * De stappen van eigen werk: Changed · Staged · Committed · Pushed. Met wijzigingen is Staged aan de
- * beurt zolang er niets gestaged is, daarna Committed; zonder wijzigingen maar met commits die nog
- * niet op de remote staan Pushed. Is alles gepusht, dan is alles af.
+ * De stappen van eigen werk: Changed · Staged · Committed · Pushed, en op een eigen branch naast de
+ * basis ook In <basis>. Met wijzigingen is Staged aan de beurt zolang er niets gestaged is, daarna
+ * Committed; zonder wijzigingen maar met commits die nog op geen remote staan Pushed; daarna, op een
+ * eigen branch, In <basis> tot de commits daar zitten.
  */
-export function workSteps(status: Status | null): DossierStep[] {
+export function workSteps(status: Status | null, landing: Landing = NO_LANDING): DossierStep[] {
 
   const { changed, staged } = workCounts(status);
-  const ahead = status?.ahead ?? 0;
+  const pending = unpushed(status, landing);
+  const feature = isFeature(status, landing);
+  const base = landing.base;
 
   if (changed > 0) {
-    return [step('Changed', 'done'), step('Staged', staged > 0 ? 'done' : 'current'), step('Committed', staged > 0 ? 'current' : 'todo'), step('Pushed', 'todo')];
+    return [
+      step('Changed', 'done'),
+      step('Staged', staged > 0 ? 'done' : 'current'),
+      step('Committed', staged > 0 ? 'current' : 'todo'),
+      step('Pushed', 'todo'),
+      ...(feature ? [step(`In ${base}`, 'todo')] : []),
+    ];
   }
 
-  return [step('Changed', 'done'), step('Staged', 'done'), step('Committed', 'done'), step('Pushed', ahead > 0 ? 'current' : 'done')];
+  return [
+    step('Changed', 'done'),
+    step('Staged', 'done'),
+    step('Committed', 'done'),
+    step('Pushed', pending > 0 ? 'current' : 'done'),
+    ...(feature ? [step(`In ${base}`, pending > 0 ? 'todo' : notInBase(status, landing) > 0 ? 'current' : 'done')] : []),
+  ];
 }
 
 /** De kaarten van het bewijs bij eigen werk, wat tegenhoudt bovenaan. */
 export function workEvidence(sources: WorkSources): EvidenceItem[] {
 
   const { status, current, stashes } = sources;
+  const landing = sources.landing ?? NO_LANDING;
+  const base = landing.base;
   const items: EvidenceItem[] = [];
 
   if (status === null) {
@@ -76,12 +140,46 @@ export function workEvidence(sources: WorkSources): EvidenceItem[] {
     items.push({ id: 'untracked', tone: 'muted', icon: 'file', heading: `${plural(untracked, 'new file')} not tracked yet`, detail: 'Stage them to put them in the commit' });
   }
 
+  const pending = unpushed(status, landing);
+  const toBase = notInBase(status, landing);
+  const request = openRequest(landing);
+
   if (status.upstream === '') {
-    items.push({ id: 'upstream', tone: 'muted', icon: 'publish', heading: 'Not on a remote yet', detail: 'Publish puts this branch on the remote' });
+    items.push({
+      id: 'upstream',
+      tone: pending > 0 ? 'accent' : 'muted',
+      icon: 'publish',
+      heading: pending > 0 ? `${plural(pending, 'commit')} not on a remote yet` : 'Not on a remote yet',
+      detail: 'Publish puts this branch on the remote',
+    });
   } else if (status.ahead > 0) {
     items.push({ id: 'upstream', tone: 'muted', icon: 'push', heading: `${plural(status.ahead, 'commit')} not pushed yet`, detail: `Ahead of ${status.upstream}` });
   } else if (status.behind === 0) {
     items.push({ id: 'upstream', tone: 'success', icon: 'check', heading: `Up to date with ${status.upstream}`, detail: 'A push needs no pull first' });
+  }
+
+  if (toBase > 0 && request !== null) {
+    const conflicts = request.mergeable === 'conflicts';
+
+    items.push({
+      id: 'base',
+      tone: conflicts ? 'danger' : 'accent',
+      icon: 'merge',
+      heading: `${requestLabel(request)} is ${request.draft ? 'a draft' : 'open'}`,
+      detail: conflicts
+        ? `${request.title} · it conflicts with ${request.base}; update the branch first`
+        : `${request.title} · ${plural(toBase, 'commit')} land in ${request.base} when it is merged`,
+    });
+  } else if (toBase > 0) {
+    items.push({
+      id: 'base',
+      tone: 'accent',
+      icon: 'merge',
+      heading: `${plural(toBase, 'commit')} not in ${base} yet`,
+      detail: `Merge into ${base} to finish, or compare first`,
+    });
+  } else if (landing.request?.state === 'merged') {
+    items.push({ id: 'base', tone: 'success', icon: 'check', heading: `${requestLabel(landing.request)} is merged`, detail: `Pull ${base} to get it here` });
   }
 
   if (stashes.length > 0) {

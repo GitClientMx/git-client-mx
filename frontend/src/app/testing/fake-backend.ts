@@ -57,6 +57,7 @@ import {
   QueueItem,
   QueueState,
   ReleaseBump,
+  RequestInfo,
   Repository,
   ShowRequest,
   SSHKey,
@@ -425,6 +426,29 @@ export function entry(hash: string, overrides: Partial<LogEntry> = {}): LogEntry
 export function page(entries: LogEntry[], hasMore = false): LogPage {
 
   return { entries, hasMore, graph: true };
+}
+
+/** De stand van een pull request: standaard geen forge en geen request. */
+export function requestInfo(overrides: Partial<RequestInfo> = {}): RequestInfo {
+
+  return {
+    supported: false,
+    found: false,
+    name: 'pull request',
+    number: 0,
+    url: '',
+    title: '',
+    state: '',
+    draft: false,
+    author: '',
+    head: '',
+    base: '',
+    reviewers: [],
+    comments: 0,
+    mergeable: '',
+    ci: '',
+    ...overrides,
+  };
 }
 
 /**
@@ -1172,10 +1196,7 @@ export function createFakeBackend(): FakeBackend {
       supported: false, found: false, number: 0, url: '', title: '', body: '', state: '', author: '',
     }),
     saveIssueTrackers: vi.fn<Backend['saveIssueTrackers']>().mockImplementation((_root, trackers) => Promise.resolve(trackers)),
-    pullRequestStatus: vi.fn<Backend['pullRequestStatus']>().mockResolvedValue({
-      supported: false, found: false, name: 'pull request', number: 0, url: '', title: '', state: '', draft: false, author: '',
-      head: '', base: '', reviewers: [], comments: 0, mergeable: '', ci: '',
-    }),
+    pullRequestStatus: vi.fn<Backend['pullRequestStatus']>().mockResolvedValue(requestInfo()),
     reviewThreads: vi.fn<Backend['reviewThreads']>().mockResolvedValue({ supported: false, found: false, number: 0, url: '', name: 'pull request', threads: [] }),
     sendReviewComments: vi.fn<Backend['sendReviewComments']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
     agentNotes: vi.fn<Backend['agentNotes']>().mockResolvedValue([]),

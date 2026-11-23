@@ -1,3 +1,5 @@
+// Het commitpaneel (docs/ONTWERPTAAL.md; canvas D6): vlakken onder elkaar met een lijn ertussen,
+// elk met een klein label in hoofdletters. Onderaan de zin en de knop op een iets andere achtergrond.
 :host {
   display: block;
   border-top: 1px solid var(--color-border);
@@ -6,13 +8,10 @@
 .commit {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3) var(--space-3);
 
   &__fields {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
     min-width: 0;
     margin: 0;
     padding: 0;
@@ -24,57 +23,166 @@
   }
 
   &__note {
+    padding: var(--space-3) var(--space-3) 0;
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
   }
 
-  &__summary {
+  &__section {
     display: flex;
-    align-items: center;
+    flex-direction: column;
     gap: var(--space-2);
+    padding: var(--space-3);
+
+    & + & {
+      border-top: 1px solid var(--color-border);
+    }
   }
 
-  &__input {
-    flex: 1;
-    min-width: 0;
-    padding: var(--space-1) var(--space-2);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background: var(--color-bg);
-    color: var(--color-text);
-    font: inherit;
-    user-select: text;
-  }
-
-  &__description {
-    resize: vertical;
-  }
-
-  &__count {
-    flex: none;
-    min-width: 2ch;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-    text-align: right;
-  }
-
-  &__options {
+  &__head {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    align-items: baseline;
     justify-content: space-between;
     gap: var(--space-2);
   }
 
-  &__claude {
+  &__label {
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  &__count {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__hint {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  // De samenvatting met de knop van Claude erin: samen één veld.
+  &__summary {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1);
+    align-items: center;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+
+    &:focus-within {
+      border-color: var(--color-accent);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 15%, transparent);
+    }
+  }
+
+  &__title {
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+    padding: 0 var(--space-2);
+    border: 0;
+    background: transparent;
+    color: var(--color-text);
+    font: inherit;
+    font-weight: 600;
+    user-select: text;
+
+    &:focus,
+    &:focus-visible {
+      outline: none;
+    }
+
+    &::placeholder {
+      font-weight: 400;
+    }
+  }
+
+  &__write {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    margin-right: 2px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    color: var(--color-accent);
+    cursor: pointer;
+
+    app-icon[data-icon] {
+      color: inherit;
+    }
+
+    &:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--color-accent) 20%, transparent);
+    }
+
+    &:disabled {
+      background: var(--color-bg-sunken);
+      color: var(--color-text-muted);
+      cursor: default;
+    }
+
+    &[aria-busy='true'] {
+      animation: pulse 1.2s ease-in-out infinite;
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
+    }
+  }
+
+  &__description {
+    min-width: 0;
+    padding: 6px var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+    resize: vertical;
+    user-select: text;
   }
 
   &__provider {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
+  }
+
+  &__provider-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__link {
+    flex: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    text-decoration: underline;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      color: var(--color-text);
+    }
+
+    &:disabled {
+      text-decoration: none;
+      cursor: default;
+      opacity: 0.6;
+    }
   }
 
   &__suggest-error {
@@ -82,34 +190,170 @@
     font-size: var(--font-size-sm);
   }
 
-  &__amend {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--font-size-sm);
-  }
-
   &__error {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-1);
-    padding: var(--space-2);
-    border: 1px solid var(--color-danger);
-    border-radius: var(--radius-sm);
-    color: var(--color-danger);
+    padding: 0 var(--space-3) var(--space-3);
   }
 
   &__detail {
+    display: block;
     max-height: 120px;
+    margin-top: var(--space-1);
+    padding: 6px var(--space-2);
     overflow: auto;
+    border-radius: var(--radius-sm);
+    background: var(--color-bg-subtle);
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
     white-space: pre-wrap;
   }
 
+  &__danger {
+    border-color: transparent;
+    background: transparent;
+    color: var(--color-danger);
+  }
+
+  &__footer {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border-top: 1px solid var(--color-border);
+    background: var(--color-bg-subtle);
+  }
+
+  &__what {
+    color: var(--color-text-muted);
+  }
+
   &__button {
     justify-content: center;
+    gap: 10px;
+    height: 36px;
+  }
+
+  &__key {
+    padding: 1px 6px;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--color-accent-text) 18%, transparent);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 500;
+  }
+}
+
+// Into: drie keuzes als één balk; de gekozen staat er licht op.
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 3px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-sunken);
+
+  &__option {
+    height: 28px;
+    padding: 0 var(--space-1);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      color: var(--color-text);
+    }
+
+    &[aria-checked='true'] {
+      background: var(--color-bg);
+      box-shadow: 0 1px 2px color-mix(in srgb, var(--color-text) 15%, transparent);
+      color: var(--color-text);
+      font-weight: 600;
+    }
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.5;
+    }
+  }
+}
+
+.earlier {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.earlier-option {
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+
+  input {
+    flex: none;
+    width: auto;
+    margin: 2px 0 0;
+    accent-color: var(--color-accent);
+  }
+
+  &--on {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  }
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  &__title {
+    font-weight: 600;
+  }
+
+  &__hint {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+}
+
+// De controle van Claude voordat hij gedraaid heeft: één rustige regel met een knop.
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  &__icon {
+    display: flex;
+    flex: 0 0 28px;
+    align-items: center;
+    justify-content: center;
+    height: 28px;
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    color: var(--color-accent);
+  }
+
+  &__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__title {
+    font-weight: 600;
+  }
+
+  &__hint {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
   }
 }
 
@@ -121,6 +365,8 @@
   color: var(--color-danger);
 }
 
-.is-disabled {
-  color: var(--color-text-muted);
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
 }

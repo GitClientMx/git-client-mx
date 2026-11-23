@@ -53,9 +53,24 @@ describe('Fix up…', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  /**
+   * Kiest Into: Earlier… en daar "All into one commit you pick", en geeft de knop van het
+   * paneel. Kan Earlier… niet, dan die keuze zelf (uit).
+   */
   function fixupButton(root: HTMLElement): HTMLButtonElement {
 
-    return [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Fix up…')) as HTMLButtonElement;
+    const earlier = [...root.querySelectorAll<HTMLButtonElement>('.segmented__option')].find((b) => b.textContent?.includes('Earlier')) as HTMLButtonElement;
+
+    if (earlier.disabled) {
+      return earlier;
+    }
+
+    earlier.click();
+    TestBed.tick();
+    root.querySelectorAll<HTMLInputElement>('input[name="commit-earlier"]')[1].click();
+    TestBed.tick();
+
+    return root.querySelector<HTMLButtonElement>('.commit__button') as HTMLButtonElement;
   }
 
   function dialog(): HTMLElement | null {

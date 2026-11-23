@@ -5,7 +5,7 @@ import { ChangesStore } from '../../core/state/changes-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { ChangeKind, ConflictKind, OperationKind, Severity } from '../../core/wails/backend';
-import { assistantStatus, createFakeBackend, FakeBackend, file, provideFakeBackend, REPOSITORY, runningOperation, status } from '../../testing/fake-backend';
+import { assistantStatus, createFakeBackend, FakeBackend, file, HEAD, provideFakeBackend, REPOSITORY, runningOperation, status } from '../../testing/fake-backend';
 import { CommitPanel } from './commit-panel';
 
 describe('CommitPanel tijdens een bewerking', () => {
@@ -37,8 +37,10 @@ describe('CommitPanel tijdens een bewerking', () => {
 
     expect(root.querySelector<HTMLInputElement>('input[type="text"]')?.value).toBe("Merge branch 'feature'");
     expect(root.querySelector('textarea')?.value).toBe('Met een toelichting.');
-    expect(root.querySelector<HTMLInputElement>('input[type="checkbox"]')?.disabled).toBe(true);
-    expect(submit?.textContent).toBe('Commit merge');
+    // Tijdens een merge is er geen keuze waar het heen gaat: de commit rondt de merge af.
+    expect(root.querySelector('.segmented')).toBeNull();
+    expect(submit?.querySelector('.commit__button-label')?.textContent).toBe('Commit merge');
+    expect(root.querySelector('.commit__what')?.textContent).toBe('This commit finishes the merge');
     expect(submit?.disabled).toBe(false);
 
     submit?.click();
@@ -79,6 +81,7 @@ describe('CommitPanel tijdens een bewerking', () => {
     const root = await render();
 
     expect(root.querySelector<HTMLButtonElement>('.commit__button')?.disabled).toBe(true);
+    expect(root.querySelector('.commit__what')?.textContent).toBe('Resolve 1 conflict first');
   });
 
   it('is geblokkeerd tijdens een rebase', async () => {
@@ -121,7 +124,7 @@ describe('CommitPanel met een voorstel van Claude', () => {
 
   function suggestButton(root: HTMLElement): HTMLButtonElement | undefined {
 
-    return [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Suggest with Claude'));
+    return root.querySelector<HTMLButtonElement>('button[aria-label="Write with Claude"]') ?? undefined;
   }
 
   it('vult het bericht met het voorstel', async () => {
@@ -149,7 +152,7 @@ describe('CommitPanel met een voorstel van Claude', () => {
 
     function localButton(root: HTMLElement): HTMLButtonElement | undefined {
 
-      return [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Suggest with local model'));
+      return root.querySelector<HTMLButtonElement>('button[aria-label="Write with the local model"]') ?? undefined;
     }
 
     it('werkt zonder Claude-sleutel, zegt dat de kwaliteit lager kan zijn en wie het bericht schreef', async () => {
@@ -160,11 +163,12 @@ describe('CommitPanel met een voorstel van Claude', () => {
       expect(suggestButton(root)).toBeUndefined();
       expect(root.querySelector('.commit__provider')?.textContent).toContain('quality can be lower');
       expect(localButton(root)?.title).toContain('127.0.0.1:11434');
-      expect([...root.querySelectorAll('button')].some((b) => b.textContent?.includes('Claude review'))).toBe(false);
+      // Zonder sleutel geen controle door Claude.
+      expect(root.querySelector('.check')).toBeNull();
 
       localButton(root)?.click();
 
-      await vi.waitFor(() => expect(root.textContent).toContain('Suggested by the local model qwen2.5-coder'));
+      await vi.waitFor(() => expect(root.textContent).toContain('Written by the local model qwen2.5-coder'));
     });
 
     it('geeft een fout van het lokale model weer zonder terugval op Claude', async () => {
@@ -189,22 +193,37 @@ describe('CommitPanel met een voorstel van Claude', () => {
     await vi.waitFor(() => expect(root.querySelector('.commit__suggest-error')?.textContent).toContain('api.anthropic.com'));
   });
 
-  it('toont de review met de bevindingen, en Bekijken kiest het bestand', async () => {
+  it('zet de controle van Claude als bewijskaarten in het paneel, wat tegenhoudt eerst, en View kiest het bestand', async () => {
     backend.reviewStaged.mockResolvedValue({
       summary: 'Past a.txt aan.',
-      findings: [{ severity: Severity.SeverityWarning, file: 'a.txt', line: 3, message: 'Er staat nog een console.log in.' }],
+      findings: [
+        { severity: Severity.SeverityInfo, file: '', line: 0, message: 'Een test erbij zou helpen.' },
+        { severity: Severity.SeverityWarning, file: 'a.txt', line: 3, message: 'Er staat nog een console.log in.' },
+      ],
     });
 
     const root = await render();
 
-    [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Claude review'))?.click();
+    expect(root.querySelector('.check__title')?.textContent).toBe('Not checked yet');
+    root.querySelector<HTMLButtonElement>('.check button')?.click();
 
-    await vi.waitFor(() => expect(document.querySelector('.finding__message')?.textContent).toBe('Er staat nog een console.log in.'));
-    expect(document.querySelector('.finding__severity')?.textContent).toBe('Warning');
-    expect(document.querySelector('.finding__place')?.textContent).toBe('a.txt:3');
+    await vi.waitFor(() => expect(root.querySelectorAll('.finding')).toHaveLength(2));
+    expect([...root.querySelectorAll('.finding .heading')].map((heading) => heading.textContent)).toEqual(['Warning in a.txt:3', 'Tip']);
+    expect(root.querySelector('.finding .detail')?.textContent).toContain('Er staat nog een console.log in.');
+    expect(root.querySelector('.check')).toBeNull();
 
-    [...document.querySelectorAll<HTMLButtonElement>('.review button')].find((b) => b.textContent?.trim() === 'View')?.click();
+    root.querySelector<HTMLButtonElement>('.finding button')?.click();
     await vi.waitFor(() => expect(TestBed.inject(ChangesStore).selection()).toEqual({ path: 'a.txt', area: 'staged' }));
+  });
+
+  it('zegt dat Claude niets vond als de controle schoon is', async () => {
+    backend.reviewStaged.mockResolvedValue({ summary: 'Past a.txt aan.', findings: [] });
+
+    const root = await render();
+
+    root.querySelector<HTMLButtonElement>('.check button')?.click();
+
+    await vi.waitFor(() => expect(root.querySelector('app-evidence-card .heading')?.textContent).toBe('Claude found nothing to flag'));
   });
 
   describe('Show what is sent', () => {
@@ -238,7 +257,7 @@ describe('CommitPanel met een voorstel van Claude', () => {
 
     function showButton(root: HTMLElement): HTMLButtonElement | undefined {
 
-      return [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Show what is sent'));
+      return [...root.querySelectorAll<HTMLButtonElement>('.commit__link')].find((b) => b.textContent?.includes('What is sent'));
     }
 
     it('markeert wat is weggepoetst en stuurt zonder het doorgestreepte bestand', async () => {
@@ -293,5 +312,145 @@ describe('CommitPanel met een voorstel van Claude', () => {
     const root = await render();
 
     expect(suggestButton(root)).toBeUndefined();
+  });
+});
+
+describe('CommitPanel: waar het heen gaat', () => {
+  let backend: FakeBackend;
+
+  afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = '')));
+
+  beforeEach(() => {
+    backend = createFakeBackend();
+    backend.status.mockResolvedValue(status([file('a.txt', { staged: ChangeKind.ChangeModified }), file('b.txt', { staged: ChangeKind.ChangeAdded })]));
+    backend.lastCommitMessage.mockResolvedValue('Add station search\n\nSearch by name.');
+    TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
+  });
+
+  async function render(): Promise<HTMLElement> {
+
+    await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
+    TestBed.tick();
+    await TestBed.inject(ChangesStore).refresh();
+
+    const fixture = TestBed.createComponent(CommitPanel);
+
+    await fixture.whenStable();
+
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function option(root: HTMLElement, label: string): HTMLButtonElement | undefined {
+
+    return [...root.querySelectorAll<HTMLButtonElement>('.segmented__option')].find((b) => b.textContent?.trim() === label);
+  }
+
+  function type(root: HTMLElement, text: string): void {
+
+    const input = root.querySelector<HTMLInputElement>('input.commit__title');
+
+    input!.value = text;
+    input!.dispatchEvent(new Event('input'));
+  }
+
+  it('zegt boven de knop wat er in de nieuwe commit gaat', async () => {
+    const root = await render();
+
+    expect(root.querySelector('[role="radio"][aria-checked="true"]')?.textContent?.trim()).toBe('New commit');
+    expect(root.querySelector('.commit__what')?.textContent).toBe('2 files staged · write a summary to commit');
+
+    type(root, 'Filter stations by line');
+
+    await vi.waitFor(() => expect(root.querySelector('.commit__what')?.textContent).toBe('2 files go into a new commit on main'));
+    expect(root.querySelector('.commit__count')?.textContent?.trim()).toBe('23 / 50');
+    expect(root.querySelector('.commit__button-label')?.textContent).toBe('Commit to main');
+  });
+
+  it('neemt bij Last commit het bericht van die commit over en amendt', async () => {
+    const root = await render();
+
+    option(root, 'Last commit')?.click();
+
+    await vi.waitFor(() => expect(root.querySelector<HTMLInputElement>('input.commit__title')?.value).toBe('Add station search'));
+    expect(root.querySelector('textarea')?.value).toBe('Search by name.');
+    expect(root.querySelector('.commit__label')?.textContent).toBe('Message of 0123456');
+    expect(root.querySelector('app-evidence-card .heading')?.textContent).toBe('0123456 Add station search');
+    expect(root.querySelector('.commit__what')?.textContent).toBe('2 files are added to 0123456, with this message');
+    expect(root.querySelector('.commit__button-label')?.textContent).toBe('Amend 0123456');
+
+    root.querySelector<HTMLButtonElement>('.commit__button')?.click();
+
+    await vi.waitFor(() => expect(backend.commit).toHaveBeenCalledWith(REPOSITORY.root, 'Add station search\n\nSearch by name.', true));
+  });
+
+  it('zegt bij Last commit of die commit al op een remote staat, ook zonder upstream', async () => {
+    backend.fixupPlan.mockResolvedValue({
+      head: HEAD.commit,
+      suggested: '',
+      candidates: [{ hash: HEAD.commit, subject: 'Add station search', author: 'Test', date: new Date(), pushed: true, lines: 0 }],
+    });
+
+    const root = await render();
+
+    option(root, 'Last commit')?.click();
+
+    await vi.waitFor(() => expect(root.querySelector('app-evidence-card .detail')?.textContent).toContain('Already on a remote'));
+  });
+
+  it('valt bij Last commit terug op de upstream als het plan niet lukt', async () => {
+    backend.fixupPlan.mockRejectedValue(new AppError('nothing_to_commit', ''));
+    backend.status.mockResolvedValue({ ...status([file('a.txt', { staged: ChangeKind.ChangeModified })]), upstream: 'origin/main', ahead: 0 });
+
+    const root = await render();
+
+    option(root, 'Last commit')?.click();
+
+    await vi.waitFor(() => expect(root.querySelector('app-evidence-card .detail')?.textContent).toContain('Already on origin/main'));
+  });
+
+  it('laat bij Earlier… geen bericht schrijven en kiest Absorb vooraf', async () => {
+    const root = await render();
+
+    option(root, 'Earlier…')?.click();
+
+    await vi.waitFor(() => expect(root.querySelector('.commit__hint')?.textContent).toContain('keep their own message'));
+    expect(root.querySelector('input.commit__title')).toBeNull();
+    expect(root.querySelector<HTMLInputElement>('input[name="commit-earlier"]')?.checked).toBe(true);
+    expect(root.querySelector('.commit__button-label')?.textContent).toBe('Show where they go…');
+    expect(root.querySelector<HTMLButtonElement>('.commit__button')?.disabled).toBe(false);
+  });
+
+  it('zegt dat hij bezig is zolang het plan voor Earlier… loopt', async () => {
+    backend.absorbPlan.mockReturnValue(new Promise(() => undefined));
+
+    const root = await render();
+
+    option(root, 'Earlier…')?.click();
+    await vi.waitFor(() => expect(root.querySelector('.commit__button-label')?.textContent).toBe('Show where they go…'));
+    root.querySelector<HTMLButtonElement>('.commit__button')?.click();
+
+    await vi.waitFor(() => expect(root.querySelector('.commit__button-label')?.textContent).toBe('Working out where they go…'));
+    expect(root.querySelector<HTMLButtonElement>('.commit__button')?.disabled).toBe(true);
+  });
+
+  it('houdt de commit tegen bij een zeker geheim, maar niet bij een voorbeeld', async () => {
+    const secret = { path: 'a.txt', line: 3, kind: 'GitHub token', masked: 'ghp_••••', low: false, key: 'k1', searchable: true };
+
+    backend.scanSecrets.mockResolvedValue({ findings: [secret], dismissed: 0 });
+
+    const root = await render();
+
+    type(root, 'Filter stations by line');
+
+    await vi.waitFor(() => expect(root.querySelector('.commit__what')?.textContent).toBe('Keep the secret out first, or mark it as not a secret'));
+    expect(root.querySelector<HTMLButtonElement>('.commit__button')?.disabled).toBe(true);
+
+    // Een nieuwe status (zoals na elke verversing in de app) laat de scan opnieuw lopen.
+    backend.scanSecrets.mockResolvedValue({ findings: [{ ...secret, low: true }], dismissed: 0 });
+    backend.status.mockResolvedValue(status([file('a.txt', { staged: ChangeKind.ChangeModified }), file('b.txt', { staged: ChangeKind.ChangeAdded })]));
+    await TestBed.inject(ChangesStore).refresh();
+
+    await vi.waitFor(() => expect(root.querySelector<HTMLButtonElement>('.commit__button')?.disabled).toBe(false));
+    expect(root.textContent).toContain('Probably an example');
   });
 });

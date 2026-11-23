@@ -3,7 +3,7 @@ import { Tree, TreeItem, TreeItemGroup } from '@angular/aria/tree';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, output } from '@angular/core';
 
 import { Area } from '../../core/state/changes-store';
 import { FileNavigation } from '../../core/state/file-navigation';
@@ -38,7 +38,7 @@ export function historyPath(file: FileStatus): string | null {
 /**
  * Eén lijst gewijzigde bestanden (gestaged, ongestaged of conflicten), als lijst of als boom.
  *
- * Toetsenbord: pijltjes kiezen een bestand, Enter staget of unstaget het, Delete gooit de
+ * Toetsenbord: pijltjes kiezen een bestand, Enter of Spatie staget of unstaget het, Delete gooit de
  * wijzigingen weg (alleen in de ongestagede lijst). Een rechtsklik op een bestand of een map
  * opent een menu met dezelfde acties, plus historie, blame en het pad kopiëren.
  */
@@ -77,16 +77,46 @@ export class FileList {
   protected readonly rendered = computed(() => this.files().slice(0, MAX_RENDERED));
   protected readonly hidden = computed(() => Math.max(0, this.files().length - MAX_RENDERED));
   protected readonly tree = computed(() => buildTree(this.rendered(), (file) => file.path));
+  /**
+   * De map die alle bestanden delen: staat de hele boom onder één map (de boom voegt mappen met één
+   * kind al samen), dan staat dat pad één keer als regel boven de boom en beginnen de submappen daaronder.
+   */
+  protected readonly prefix = computed(() => {
+    const tree = this.tree();
+
+    return tree.length === 1 && tree[0].item === null && tree[0].children.some((child) => child.item === null) ? tree[0] : null;
+  });
+  protected readonly nodes = computed(() => this.prefix()?.children ?? this.tree());
   protected readonly value = computed(() => {
     const selected = this.selected();
 
     return selected === null ? [] : [selected];
   });
   protected readonly toggleLabel = computed(() => (this.area() === 'staged' ? 'Unstage' : 'Stage'));
-  protected readonly toggleIcon = computed(() => (this.area() === 'staged' ? '−' : '+'));
+  protected readonly toggleIcon = computed(() => (this.area() === 'staged' ? 'minus' : 'plus'));
   protected readonly canDiscard = computed(() => this.area() === 'unstaged');
   protected readonly canToggle = computed(() => this.area() !== 'conflicted');
   protected readonly dirPrefix = DIR_PREFIX;
+
+  constructor() {
+
+    // Spatie vangt Aria zelf af (kiezen en typeahead) voordat hij bij de host bubbelt; daarom in de capture-fase.
+    inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.addEventListener('keydown', (event: KeyboardEvent) => this.onSpace(event), true);
+  }
+
+  /** Spatie staget of unstaget het gekozen bestand, zoals Enter. */
+  private onSpace(event: KeyboardEvent): void {
+
+    const path = this.selected();
+
+    if (event.key !== ' ' || path === null || this.busy() || !this.canToggle() || !(event.target instanceof Element) || event.target.closest('[data-path]') === null) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    this.toggleStaged.emit([path]);
+  }
 
   protected onValueChange(value: string[]): void {
 
@@ -107,6 +137,12 @@ export class FileList {
   protected onContextMenu(path: string): void {
 
     this.choose(path);
+  }
+
+  /** Hoeveel bestanden er in een map staan, ook in submappen. */
+  protected countIn(node: TreeNode<FileStatus>): number {
+
+    return itemsIn(node).length;
   }
 
   /** De paden van alle bestanden in een map, om ze in één keer te stagen of weg te gooien. */

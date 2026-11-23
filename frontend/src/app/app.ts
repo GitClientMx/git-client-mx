@@ -7,6 +7,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { AssistantStore } from './core/state/assistant-store';
 import { AutoFetchStore } from './core/state/auto-fetch-store';
 import { HealthStore } from './core/state/health-store';
+import { LandingStore } from './core/state/landing-store';
 import { MergeQueueStore } from './core/state/merge-queue-store';
 import { ChangesStore } from './core/state/changes-store';
 import { RemoteUrlStore } from './core/state/remote-url-store';
@@ -98,6 +99,7 @@ export class App {
   private readonly changes = inject(ChangesStore);
   private readonly worktrees = inject(WorktreeStore);
   private readonly queue = inject(MergeQueueStore);
+  private readonly landing = inject(LandingStore);
 
   /** Hoeveel dossiers op de gebruiker wachten: de telling bij de tab Dossiers. */
   private readonly yourTurn = computed(
@@ -107,6 +109,7 @@ export class App {
         queue: this.queue.items(),
         status: this.changes.status(),
         base: this.worktrees.base() || this.queue.base() || 'main',
+        landing: this.landing.landing(),
       }).yourTurn.length,
   );
 

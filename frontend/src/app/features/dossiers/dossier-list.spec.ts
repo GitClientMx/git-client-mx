@@ -1,6 +1,6 @@
 import { AgentState, ChangeKind, ConflictKind, OperationKind, QueueState, SmellKind } from '../../core/wails/backend';
 import { stepSummary } from '../../shared/dossier/dossier-step';
-import { agentWorktree, file, HEAD, queueItem, runningOperation, status, worktree } from '../../testing/fake-backend';
+import { agentWorktree, file, HEAD, queueItem, requestInfo, runningOperation, status, worktree } from '../../testing/fake-backend';
 import { buildDossiers, DossierSources } from './dossier-list';
 
 /** Een melding van een agent, zoals report_status die geeft. */
@@ -119,6 +119,42 @@ describe('buildDossiers', () => {
     expect(work.title).toBe('2 commits not pushed');
     expect(work.detail).toBe('Your work on main · ahead of origin/main');
     expect(stepSummary(work.steps)).toBe('Pushed · 4 of 4');
+  });
+
+  it('noemt een eigen branch die nog op geen remote staat, ook al zegt git 0 vooruit', () => {
+    const [work] = buildDossiers(
+      sources({ status: { ...status([]), head: { ...HEAD, branch: 'ontwerp/x' } }, landing: { base: 'main', ahead: 1, request: null } }),
+    ).yourTurn;
+
+    expect(work.title).toBe('1 commit not on a remote');
+    expect(work.detail).toBe('Your work on ontwerp/x · not published yet');
+    expect(work.note).toBe('Not in main yet');
+    expect(stepSummary(work.steps)).toBe('Pushed · 4 of 5');
+  });
+
+  it('houdt een gepushte eigen branch in de werkbak tot hij in main zit, of tot de pull request gemerged is', () => {
+    const pushed = { ...status([]), head: { ...HEAD, branch: 'ontwerp/x' }, upstream: 'origin/ontwerp/x' };
+    const [work] = buildDossiers(sources({ status: pushed, landing: { base: 'main', ahead: 2, request: null } })).yourTurn;
+
+    expect(work.title).toBe('ontwerp/x is not in main yet');
+    expect(work.detail).toBe('2 commits · pushed to origin/ontwerp/x');
+    expect(stepSummary(work.steps)).toBe('In main · 5 of 5');
+    expect(buildDossiers(sources({ status: pushed, landing: { base: 'main', ahead: 0, request: null } })).yourTurn).toEqual([]);
+
+    const merged = requestInfo({ supported: true, found: true, number: 12, state: 'merged', base: 'main' });
+
+    expect(buildDossiers(sources({ status: pushed, landing: { base: 'main', ahead: 2, request: merged } })).yourTurn).toEqual([]);
+  });
+
+  it('zegt dat de pull request open is, en of hij conflicteert', () => {
+    const pushed = { ...status([]), head: { ...HEAD, branch: 'ontwerp/x' }, upstream: 'origin/ontwerp/x' };
+    const open = requestInfo({ supported: true, found: true, number: 12, title: 'Commit panel', state: 'open', base: 'main', mergeable: 'conflicts' });
+    const [work] = buildDossiers(sources({ status: pushed, landing: { base: 'main', ahead: 2, request: open } })).yourTurn;
+
+    expect(work.title).toBe('Pull request #12 is open');
+    expect(work.detail).toBe('ontwerp/x → main · Commit panel');
+    expect(work.note).toBe('Has conflicts');
+    expect(work.noteTone).toBe('danger');
   });
 
   it('maakt van een lopende merge met conflicten een conflict-dossier, en laat bisect aan zijn balk', () => {

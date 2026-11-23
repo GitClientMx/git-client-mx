@@ -84,9 +84,37 @@
       </button>
     } @else if (canPush()) {
       <button type="button" class="button button--primary" (click)="push()">
-        <app-icon name="push" [size]="14" />
-        Push to {{ changes.status()?.upstream }}
+        <app-icon [name]="changes.status()?.upstream ? 'push' : 'publish'" [size]="14" />
+        {{ pushLabel() }}
       </button>
+    } @else if (notInBase() > 0 && request()) {
+      <button type="button" class="button" (click)="compare()">
+        <app-icon name="compare" [size]="14" />
+        Compare with {{ base() }}
+      </button>
+      <button type="button" class="button button--primary" (click)="openRequest()">
+        <app-icon name="merge" [size]="14" />
+        Open {{ request()?.name || 'pull request' }} #{{ request()?.number }}
+      </button>
+    } @else if (notInBase() > 0) {
+      <button type="button" class="button" (click)="compare()">
+        <app-icon name="compare" [size]="14" />
+        Compare with {{ base() }}
+      </button>
+      @if (forge.canRequest()) {
+        <button type="button" class="button" [disabled]="!canMerge()" [title]="'Asks first; then switches to ' + base() + ' and merges ' + branch() + ' into it'" (click)="mergeIntoBase()">
+          {{ merging() ? 'Merging…' : 'Merge into ' + base() + '…' }}
+        </button>
+        <button type="button" class="button button--primary" [disabled]="!canRequest()" (click)="createRequest()">
+          <app-icon name="merge" [size]="14" />
+          Create {{ forge.name() }}…
+        </button>
+      } @else {
+        <button type="button" class="button button--primary" [disabled]="!canMerge()" [title]="'Asks first; then switches to ' + base() + ' and merges ' + branch() + ' into it'" (click)="mergeIntoBase()">
+          <app-icon name="merge" [size]="14" />
+          {{ merging() ? 'Merging…' : 'Merge into ' + base() + '…' }}
+        </button>
+      }
     } @else {
       <a class="button" routerLink="/dossiers">Back to Dossiers</a>
     }

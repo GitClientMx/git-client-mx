@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { ChangesStore } from '../../core/state/changes-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { ChangeKind } from '../../core/wails/backend';
-import { createFakeBackend, FakeBackend, file, HEAD, provideFakeBackend, REPOSITORY, runningOperation, status, worktree, worktreeList } from '../../testing/fake-backend';
+import { comparison, createFakeBackend, FakeBackend, file, HEAD, provideFakeBackend, REPOSITORY, requestInfo, runningOperation, status, worktree, worktreeList } from '../../testing/fake-backend';
 import { WorkDossier } from './work-dossier';
 
 describe('WorkDossier', () => {
@@ -56,7 +57,7 @@ describe('WorkDossier', () => {
     await vi.waitFor(() => expect(commit()?.textContent).toContain('Commit to main'));
     expect(commit()?.disabled).toBe(true);
 
-    const summary = root.querySelector<HTMLInputElement>('app-commit-panel input.commit__input');
+    const summary = root.querySelector<HTMLInputElement>('app-commit-panel input.commit__title');
 
     summary!.value = 'Filter stations by line';
     summary!.dispatchEvent(new Event('input'));
@@ -85,4 +86,82 @@ describe('WorkDossier', () => {
     expect(root.querySelector('[aria-current="step"]')?.textContent).toContain('Pushed');
     expect(root.querySelector('.decision__text')?.textContent?.trim()).toBe('2 commits to push');
   });
+
+  it('biedt Publish aan voor een eigen branch zonder upstream, en na het pushen Merge into main…', async () => {
+    const feature = { ...HEAD, branch: 'ontwerp/x' };
+
+    backend.status.mockResolvedValue({ ...status([]), head: feature });
+    backend.compare.mockResolvedValue(comparison({ onlyB: 1 }));
+    await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(text(root, '.decision .button')).toEqual([expect.stringContaining('Publish')]));
+    expect(root.querySelector('.decision__text')?.textContent?.trim()).toBe('1 commit not on a remote yet');
+    expect(text(root, 'app-evidence-card .heading')).toContain('1 commit not in main yet');
+
+    backend.status.mockResolvedValue({ ...status([]), head: feature, upstream: 'origin/ontwerp/x' });
+    await TestBed.inject(ChangesStore).refresh();
+
+    await vi.waitFor(() => expect(text(root, '.decision .button')).toEqual(['Compare with main', 'Merge into main…']));
+    expect(root.querySelector('.decision__text')?.textContent?.trim()).toBe('1 commit not in main yet');
+  });
+
+  it('opent de pull request als die er al is, en biedt anders Create pull request… aan', async () => {
+    const feature = { ...HEAD, branch: 'ontwerp/x' };
+
+    backend.status.mockResolvedValue({ ...status([]), head: feature, upstream: 'origin/ontwerp/x' });
+    backend.compare.mockResolvedValue(comparison({ onlyB: 2 }));
+    backend.pullRequestSupport.mockResolvedValue({ supported: true, name: 'pull request', host: 'codeberg.org', hasToken: true });
+    await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(text(root, '.decision .button')).toEqual(['Compare with main', 'Merge into main…', 'Create pull request…']));
+
+    backend.pullRequestStatus.mockResolvedValue(
+      requestInfo({ supported: true, found: true, number: 12, title: 'Commit panel', state: 'open', base: 'main', url: 'https://codeberg.org/x/pulls/12' }),
+    );
+    backend.status.mockResolvedValue({ ...status([]), head: { ...feature, commit: 'd'.repeat(40) }, upstream: 'origin/ontwerp/x' });
+    await TestBed.inject(ChangesStore).refresh();
+
+    await vi.waitFor(() => expect(text(root, '.decision .button')).toEqual(['Compare with main', 'Open pull request #12']));
+    root.querySelectorAll<HTMLButtonElement>('.decision .button')[1].click();
+    expect(backend.openUrl).toHaveBeenCalledWith('https://codeberg.org/x/pulls/12');
+  });
+
+  it('vraagt bij Merge into main… eerst, en wisselt pas na Merge; annuleren wisselt niet', async () => {
+    const feature = { ...HEAD, branch: 'ontwerp/x' };
+
+    backend.status.mockResolvedValue({ ...status([]), head: feature, upstream: 'origin/ontwerp/x' });
+    backend.compare.mockImplementation((_root, a, b) => Promise.resolve(comparison({ onlyB: a === 'main' && b === 'ontwerp/x' ? 2 : 0 })));
+    await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
+
+    const root = await render();
+    const mergeButton = (): HTMLButtonElement => root.querySelectorAll<HTMLButtonElement>('.decision .button')[1];
+    const dialogButton = (label: string): HTMLButtonElement | undefined =>
+      [...document.querySelectorAll<HTMLButtonElement>('.cdk-dialog-container button')].find((button) => button.textContent?.trim() === label);
+
+    await vi.waitFor(() => expect(mergeButton()?.textContent?.trim()).toBe('Merge into main…'));
+    mergeButton().click();
+
+    await vi.waitFor(() => expect(dialogButton('Cancel')).toBeDefined());
+    expect(document.querySelector('.cdk-dialog-container')?.textContent).toContain('can move it forward');
+    expect(backend.switchBranch).not.toHaveBeenCalled();
+
+    dialogButton('Cancel')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.cdk-dialog-container')).toBeNull());
+    expect(backend.switchBranch).not.toHaveBeenCalled();
+    // De eerste ronde rondt af nadat de dialoog weg is; een mens klikt niet in dezelfde tik.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    mergeButton().click();
+    await vi.waitFor(() => expect(dialogButton('Merge')).toBeDefined());
+    dialogButton('Merge')?.click();
+
+    await vi.waitFor(() => expect(backend.merge).toHaveBeenCalledWith(REPOSITORY.root, 'ontwerp/x', false));
+    expect(backend.switchBranch).toHaveBeenCalledWith(REPOSITORY.root, 'main');
+    expect(backend.switchBranch.mock.invocationCallOrder[0]).toBeLessThan(backend.merge.mock.invocationCallOrder[0]);
+  });
 });
+

@@ -3,6 +3,8 @@ import { listText, plural } from '../../shared/format';
 import { DossierKind, DossierTone } from '../../shared/dossier/dossier-kind';
 import { DossierStep, step } from '../../shared/dossier/dossier-step';
 import { operationTexts } from '../operation/operation-bar';
+import { Landing, NO_LANDING } from '../../core/state/landing-store';
+import { notInBase, openRequest, requestLabel, unpushed, workSteps } from './work-evidence';
 
 /**
  * Waar een rij van de werkbak heen gaat: een route, en de worktree die daar gekozen moet zijn. Bij het
@@ -57,6 +59,8 @@ export interface DossierSources {
   status: Status | null;
   /** De branch waar agents in landen, zoals "main". */
   base: string;
+  /** Waar eigen werk landt: de hoofdbranch, wat er nog niet in zit, en de pull request (core/state/landing-store). */
+  landing?: Landing;
 }
 
 /** Wat bovenaan staat: hoe lager, hoe meer werk erop wacht (docs/ONTWERP-DOSSIERS.md, De werkbak). */
@@ -146,7 +150,7 @@ export function buildDossiers(sources: DossierSources): DossierOverview {
   }
 
   const current = sources.worktrees.find((worktree) => worktree.current) ?? null;
-  const own = ownItem(sources.status, current);
+  const own = ownItem(sources.status, current, sources.landing ?? NO_LANDING);
 
   if (own !== null) {
     turns.push(own);
@@ -282,9 +286,10 @@ function workingAgent(worktree: WorktreeInfo, label: string): WorkingAgent {
 
 /**
  * Het werk in de werkmap van deze tab: een lopende bewerking (met of zonder conflicten), anders
- * wijzigingen die niet gecommit zijn, anders commits die niet gepusht zijn.
+ * wijzigingen die niet gecommit zijn, anders commits die nog op geen remote staan, anders (op een eigen
+ * branch) commits die nog niet in de basis zitten.
  */
-function ownItem(status: Status | null, current: WorktreeInfo | null): { rank: Rank; item: DossierItem } | null {
+function ownItem(status: Status | null, current: WorktreeInfo | null, landing: Landing): { rank: Rank; item: DossierItem } | null {
 
   if (status === null) {
     return null;
@@ -336,24 +341,67 @@ function ownItem(status: Status | null, current: WorktreeInfo | null): { rank: R
         detail: staged > 0 ? `${detail} · ${staged} staged` : detail,
         note: clash === undefined ? '' : `Clash ahead with ${clash.name}`,
         noteTone: 'warning',
-        steps: [step('Changed', 'done'), step('Staged', staged > 0 ? 'done' : 'current'), step('Committed', staged > 0 ? 'current' : 'todo'), step('Pushed', 'todo')],
+        steps: workSteps(status, landing),
         since: known(current?.lastActivity),
         target: { route: WORK_DOSSIER, worktree: null },
       },
     };
   }
 
-  if (status.ahead > 0) {
+  const base = landing.base;
+  const pending = unpushed(status, landing);
+  const toBase = notInBase(status, landing);
+  const request = openRequest(landing);
+
+  if (pending > 0) {
+    const published = status.upstream !== '';
+
     return {
       rank: 'work',
       item: {
         id: 'work',
         kind: 'work',
-        title: `${plural(status.ahead, 'commit')} not pushed`,
-        detail: status.upstream === '' ? where : `${where} · ahead of ${status.upstream}`,
-        note: status.behind > 0 ? `${plural(status.behind, 'commit')} to pull first` : '',
-        noteTone: 'warning',
-        steps: [step('Changed', 'done'), step('Staged', 'done'), step('Committed', 'done'), step('Pushed', 'current')],
+        title: published ? `${plural(pending, 'commit')} not pushed` : `${plural(pending, 'commit')} not on a remote`,
+        detail: published ? `${where} · ahead of ${status.upstream}` : `${where} · not published yet`,
+        note: status.behind > 0 ? `${plural(status.behind, 'commit')} to pull first` : toBase > 0 ? `Not in ${base} yet` : '',
+        noteTone: status.behind > 0 ? 'warning' : 'accent',
+        steps: workSteps(status, landing),
+        since: known(current?.commitTime),
+        target: { route: WORK_DOSSIER, worktree: null },
+      },
+    };
+  }
+
+  if (toBase > 0 && request !== null) {
+    const conflicts = request.mergeable === 'conflicts';
+
+    return {
+      rank: 'work',
+      item: {
+        id: 'work',
+        kind: 'work',
+        title: `${requestLabel(request)} is ${request.draft ? 'a draft' : 'open'}`,
+        detail: `${branch} → ${request.base} · ${request.title}`,
+        note: conflicts ? 'Has conflicts' : request.draft ? 'Draft' : 'In review',
+        noteTone: conflicts ? 'danger' : 'muted',
+        steps: workSteps(status, landing),
+        since: known(current?.commitTime),
+        target: { route: WORK_DOSSIER, worktree: null },
+      },
+    };
+  }
+
+  if (toBase > 0) {
+    return {
+      rank: 'work',
+      item: {
+        id: 'work',
+        kind: 'work',
+        title: `${branch} is not in ${base} yet`,
+        detail: `${plural(toBase, 'commit')} · pushed to ${status.upstream}`,
+        note: 'Merge to finish',
+        noteTone: 'accent',
+        steps: workSteps(status, landing),
         since: known(current?.commitTime),
         target: { route: WORK_DOSSIER, worktree: null },
       },
