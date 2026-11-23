@@ -82,6 +82,12 @@ export const routes: Routes = [
     canActivate: [repositoryOpen],
   },
   {
+    path: 'outgoing',
+    loadComponent: () => import('./features/outgoing/outgoing-page').then((m) => m.OutgoingPage),
+    canActivate: [repositoryOpen],
+    title: 'Outgoing — Git Client MX',
+  },
+  {
     path: 'browse',
     loadComponent: () => import('./features/browse/browse-page').then((m) => m.BrowsePage),
     canActivate: [repositoryOpen],

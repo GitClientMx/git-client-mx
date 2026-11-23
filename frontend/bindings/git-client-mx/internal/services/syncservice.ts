@@ -35,6 +35,15 @@ export function FetchInBackground(root: string): $CancellablePromise<$models.Bac
 }
 
 /**
+ * Outgoing zegt wat er met een push van de huidige branch meegaat. Zonder upstream zijn de lijsten leeg.
+ */
+export function Outgoing(root: string): $CancellablePromise<$models.Outgoing> {
+    return $Call.ByID(1570549052, root).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
  * Pull haalt de upstream op en brengt de huidige branch bij: vooruitzetten als dat kan, anders
  * mergen of rebasen volgens strategy. Met remember wordt de gekozen strategie als pull.rebase in
  * de config van de repository bewaard.
@@ -51,5 +60,14 @@ export function Push(root: string): $CancellablePromise<void> {
     return $Call.ByID(1501916282, root);
 }
 
+/**
+ * PushUpTo pusht de huidige branch tot en met commit hash naar zijn upstream; de commits erna blijven hier. hash moet
+ * een van de commits zijn die met een gewone push mee zouden gaan.
+ */
+export function PushUpTo(root: string, hash: string): $CancellablePromise<void> {
+    return $Call.ByID(1859237698, root, hash);
+}
+
 // Private type creation functions
 const $$createType0 = $models.BackgroundFetch.createFrom;
+const $$createType1 = $models.Outgoing.createFrom;

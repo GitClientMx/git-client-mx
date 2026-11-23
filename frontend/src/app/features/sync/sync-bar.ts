@@ -1,5 +1,6 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 
 import { ChangesStore } from '../../core/state/changes-store';
 import { FollowState, RepositoryActivityStore } from '../../core/state/repository-activity-store';
@@ -8,6 +9,7 @@ import { SyncResult, SyncStore } from '../../core/state/sync-store';
 import { PullOutcome, SyncOperation } from '../../core/wails/backend';
 import { Icon } from '../../shared/ui/icon';
 import { Lookup } from '../lookup/lookup';
+import { OutgoingPopover } from '../outgoing/outgoing-popover';
 import { pullWithChoice } from './pull-strategy-dialog';
 
 const RUNNING_TEXT: Record<SyncOperation, string> = {
@@ -37,10 +39,14 @@ const RESULT_DURATION = 4000;
  */
 @Component({
   selector: 'app-sync-bar',
-  imports: [Icon],
+  imports: [Icon, OutgoingPopover],
   templateUrl: './sync-bar.html',
   styleUrl: './sync-bar.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(document:mousedown)': 'onDocumentDown($event)',
+    '(document:keydown.escape)': 'outgoingOpen.set(false)',
+  },
 })
 export class SyncBar {
 
@@ -50,6 +56,10 @@ export class SyncBar {
   private readonly dialog = inject(Dialog);
   private readonly activity = inject(RepositoryActivityStore);
   private readonly lookup = inject(Lookup);
+  private readonly router = inject(Router);
+
+  /** Of het venster met wat er met Push meegaat open is. */
+  protected readonly outgoingOpen = signal(false);
 
   private readonly status = this.changes.status;
   private readonly head = computed(() => this.repositories.repository()?.head ?? null);
@@ -136,7 +146,28 @@ export class SyncBar {
 
   protected push(): void {
 
+    this.outgoingOpen.set(false);
     void this.sync.push();
+  }
+
+  protected pushFromOutgoing(): void {
+
+    this.push();
+  }
+
+  /** Naar de pagina Outgoing: alles bekijken voor je pusht. */
+  protected review(): void {
+
+    this.outgoingOpen.set(false);
+    void this.router.navigateByUrl('/outgoing');
+  }
+
+  /** Een klik buiten Push en het venster sluit het venster. */
+  protected onDocumentDown(event: MouseEvent): void {
+
+    if (this.outgoingOpen() && !(event.target instanceof Element && event.target.closest('.sync__push'))) {
+      this.outgoingOpen.set(false);
+    }
   }
 }
 

@@ -1,0 +1,481 @@
+// Outgoing (canvas D16): een kop met één zin, en drie kolommen: de commits, waar het landt, en of het veilig is.
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.head {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: 60px;
+  padding: 10px var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg);
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+
+    .mono {
+      font-weight: 500;
+    }
+  }
+
+  &__summary {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  &__spacer {
+    flex: 1 1 12px;
+  }
+}
+
+.tile {
+  display: flex;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  border-radius: var(--radius-md);
+
+  app-icon[data-icon] {
+    color: inherit;
+  }
+
+  &--push {
+    background: color-mix(in srgb, var(--color-success) 12%, transparent);
+    color: var(--color-success);
+  }
+}
+
+.message,
+.empty {
+  padding: var(--space-6) var(--space-4);
+  color: var(--color-text-muted);
+}
+
+.empty {
+  max-width: 60ch;
+
+  p {
+    margin: 0 0 var(--space-2);
+  }
+
+  &__title {
+    color: var(--color-text);
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+  }
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.caps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+
+  app-icon[data-icon] {
+    color: inherit;
+  }
+
+  &--claude {
+    color: var(--graph-4);
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  font-size: var(--font-size-sm);
+
+  &--short {
+    border-color: color-mix(in srgb, var(--graph-4) 30%, var(--color-border));
+    background: color-mix(in srgb, var(--graph-4) 5%, var(--color-bg));
+  }
+
+  &__hint {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  &__action {
+    align-self: flex-start;
+  }
+}
+
+// Links: de commits per dag; een klik kiest tot waar Push up to gaat.
+.commits {
+  display: flex;
+  flex: 0 0 400px;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  overflow-y: auto;
+  border-right: 1px solid var(--color-border);
+
+  &__base {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) 10px;
+    border-top: 1px dashed var(--color-border);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  &__base-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: var(--color-text-muted);
+  }
+}
+
+.day {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  &__label {
+    padding: var(--space-1) 10px;
+  }
+}
+
+.commit {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  width: 100%;
+  padding: var(--space-2) 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-bg-subtle);
+  }
+
+  &__dot {
+    justify-self: center;
+    width: 9px;
+    height: 9px;
+    margin-top: 5px;
+    border: 2px solid var(--color-success);
+    border-radius: 999px;
+  }
+
+  &--now &__dot {
+    background: var(--color-success);
+  }
+
+  &--stop,
+  &--stop:hover {
+    background: color-mix(in srgb, var(--color-accent) 9%, transparent);
+    box-shadow: inset 3px 0 0 var(--color-accent);
+  }
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__subject {
+    overflow: hidden;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    color: var(--color-text-muted);
+  }
+
+  &__hash {
+    color: var(--color-accent);
+  }
+
+  &__lines {
+    white-space: nowrap;
+  }
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+
+  &--agent {
+    background: color-mix(in srgb, var(--graph-4) 14%, transparent);
+    color: var(--graph-4);
+  }
+}
+
+// In het midden: de mappen waar het landt.
+.lands {
+  display: flex;
+  flex: 1 1 520px;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-4);
+  overflow-y: auto;
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: var(--space-2);
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--font-size-md);
+    font-weight: 600;
+  }
+
+  &__hint {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+}
+
+.area {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(80px, 220px) 104px;
+  gap: var(--space-3);
+  align-items: center;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover,
+  &--open {
+    background: var(--color-bg-subtle);
+  }
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__path {
+    overflow: hidden;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__files {
+    color: var(--color-text-muted);
+    font-size: 11.5px;
+  }
+
+  &__bar {
+    display: flex;
+    height: 8px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--color-bg-sunken);
+  }
+
+  &__added {
+    background: var(--color-success);
+  }
+
+  &__deleted {
+    background: var(--color-danger);
+  }
+
+  &__lines {
+    text-align: right;
+    white-space: nowrap;
+  }
+}
+
+.files {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 var(--space-2);
+  padding: var(--space-1) 10px var(--space-2) var(--space-6);
+  list-style: none;
+}
+
+.file {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+
+  &__path {
+    overflow: hidden;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__binary {
+    color: var(--color-text-muted);
+  }
+}
+
+// Rechts: de controles, en pushen tot een commit.
+.checks {
+  display: flex;
+  flex: 0 0 380px;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  overflow-y: auto;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-bg-subtle);
+
+  &__title {
+    margin: 0;
+    font-size: var(--font-size-md);
+    font-weight: 600;
+  }
+}
+
+.check {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 2px var(--space-2);
+
+  &__mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    background: var(--color-bg-sunken);
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  &__title {
+    font-weight: 600;
+  }
+
+  &__detail {
+    grid-column: 2;
+    color: var(--color-text-muted);
+  }
+
+  &--ok .check__mark {
+    background: color-mix(in srgb, var(--color-success) 14%, transparent);
+    color: var(--color-success);
+  }
+
+  &--warn .check__mark {
+    background: color-mix(in srgb, var(--color-warning) 16%, transparent);
+    color: var(--color-warning);
+  }
+
+  &--danger {
+    .check__mark {
+      background: color-mix(in srgb, var(--color-danger) 14%, transparent);
+      color: var(--color-danger);
+    }
+
+    .check__title {
+      color: var(--color-danger);
+    }
+  }
+}
+
+.part {
+  &__select {
+    height: 30px;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--font-size-sm);
+  }
+
+  &__push {
+    align-self: flex-start;
+  }
+}
+
+.added {
+  color: var(--color-success);
+}
+
+.deleted {
+  color: var(--color-danger);
+}
+
+.link {
+  align-self: flex-start;
+  padding: var(--space-1) 10px;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}

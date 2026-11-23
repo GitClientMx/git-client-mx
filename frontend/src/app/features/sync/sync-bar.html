@@ -17,13 +17,38 @@
       <span class="sync__count">{{ behind() }}</span>
     }
   </button>
-  <button type="button" class="button sync__button" [title]="upstreamTitle()" [attr.aria-label]="pushLabel()" [disabled]="sync.busy() || !onBranch()" (click)="push()">
-    <app-icon [name]="hasUpstream() ? 'push' : 'publish'" [size]="16" />
-    {{ hasUpstream() ? 'Push' : 'Publish' }}
-    @if (ahead() > 0) {
-      <span class="sync__count">{{ ahead() }}</span>
+  <span class="sync__push">
+    <button
+      type="button"
+      class="button sync__button"
+      [class.sync__button--split]="ahead() > 0 && hasUpstream()"
+      [title]="upstreamTitle()"
+      [attr.aria-label]="pushLabel()"
+      [disabled]="sync.busy() || !onBranch()"
+      (click)="push()"
+    >
+      <app-icon [name]="hasUpstream() ? 'push' : 'publish'" [size]="16" />
+      {{ hasUpstream() ? 'Push' : 'Publish' }}
+    </button>
+    @if (ahead() > 0 && hasUpstream()) {
+      <!-- Het aantal opent wat er meegaat (canvas D16): eerst kijken, dan pushen. -->
+      <button
+        type="button"
+        class="button sync__button sync__more"
+        [attr.aria-expanded]="outgoingOpen()"
+        aria-haspopup="dialog"
+        [attr.aria-label]="'What goes out: ' + ahead() + (ahead() === 1 ? ' commit' : ' commits')"
+        title="What goes out with Push"
+        (click)="outgoingOpen.set(!outgoingOpen())"
+      >
+        <span class="sync__count">{{ ahead() }}</span>
+        <app-icon name="chevron" [size]="12" />
+      </button>
     }
-  </button>
+    @if (outgoingOpen()) {
+      <app-outgoing-popover (pushAll)="pushFromOutgoing()" (review)="review()" />
+    }
+  </span>
 </div>
 
 @if (sync.running()) {

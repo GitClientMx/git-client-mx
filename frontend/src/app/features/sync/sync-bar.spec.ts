@@ -48,7 +48,9 @@ describe('SyncBar', () => {
 
     // Het icoon zegt de richting al; achter de knop staat alleen het aantal.
     expect(button(root, 'Pull').querySelector('.sync__count')?.textContent).toBe('2');
-    expect(button(root, 'Push').querySelector('.sync__count')?.textContent).toBe('1');
+    // Het aantal uitgaande staat in een eigen deel naast Push: dat opent wat er meegaat.
+    expect(root.querySelector('.sync__more .sync__count')?.textContent).toBe('1');
+    expect(root.querySelector('.sync__more')?.getAttribute('aria-label')).toBe('What goes out: 1 commit');
   });
 
   it('vraagt bij een divergente pull merge of rebase, en pullt met de keuze', async () => {
@@ -90,5 +92,33 @@ describe('SyncBar', () => {
     expect(resultText({ operation: SyncOperation.SyncPush, outcome: 'done' })).toBe('Pushed');
     expect(resultText({ operation: SyncOperation.SyncPull, outcome: PullOutcome.PullUpToDate })).toBe('Up to date');
     expect(resultText({ operation: SyncOperation.SyncPull, outcome: PullOutcome.PullMerged })).toBe('Merged');
+  });
+
+  it('toont onder het aantal op Push wat er meegaat, en pusht vandaar', async () => {
+    backend.outgoing.mockResolvedValue({
+      branch: 'main',
+      upstream: 'origin/main',
+      remote: 'origin',
+      base: 'b'.repeat(40),
+      behind: 0,
+      commits: [
+        { hash: 'a'.repeat(40), parents: ['b'.repeat(40)], subject: 'Eerste wijziging', authorName: 'Ann', when: new Date(), added: 3, deleted: 1, files: 1, signed: false, agent: false },
+      ],
+      truncated: false,
+      files: [{ path: 'src/a.ts', added: 3, deleted: 1, binary: false }],
+      added: 3,
+      deleted: 1,
+      secrets: [],
+    });
+    const root = await render();
+
+    root.querySelector<HTMLButtonElement>('.sync__more')?.click();
+    await vi.waitFor(() => expect(root.querySelector('.pop__title')?.textContent).toContain('1 commit goes to origin/main'));
+    expect(root.querySelector('.pop__subject')?.textContent).toBe('Eerste wijziging');
+    expect([...root.querySelectorAll('.pop__chips .chip')].map((chip) => chip.textContent?.trim())).toEqual(['✓ Fast-forward', '✓ No secrets', 'Not signed']);
+
+    button(root.querySelector('.pop') as HTMLElement, 'Push 1 commit').click();
+    await vi.waitFor(() => expect(backend.push).toHaveBeenCalledWith(ROOT));
+    await vi.waitFor(() => expect(root.querySelector('.pop')).toBeNull());
   });
 });

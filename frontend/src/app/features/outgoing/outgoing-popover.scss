@@ -1,0 +1,115 @@
+// Het venster onder het aantal op Push (canvas D16).
+:host {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+}
+
+.pop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 480px;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 16%);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  text-align: left;
+
+  &__head {
+    display: flex;
+    flex-direction: column;
+  }
+
+  &__title {
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+  }
+
+  &__sub,
+  &__more,
+  &__empty {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+
+  &__error {
+    margin: 0;
+    color: var(--color-danger);
+  }
+
+  &__commits {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__commit {
+    display: grid;
+    grid-template-columns: 58px minmax(0, 1fr) auto;
+    gap: var(--space-2);
+    white-space: nowrap;
+  }
+
+  &__hash {
+    color: var(--color-accent);
+    font-size: 12px;
+  }
+
+  &__subject {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  &__actions {
+    display: flex;
+    gap: var(--space-2);
+  }
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--color-bg-sunken);
+  font-size: 11px;
+  font-weight: 600;
+
+  &--ok {
+    background: color-mix(in srgb, var(--color-success) 12%, transparent);
+    color: var(--color-success);
+  }
+
+  &--warn {
+    background: color-mix(in srgb, var(--color-warning) 14%, transparent);
+    color: var(--color-warning);
+  }
+
+  &--danger {
+    background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+    color: var(--color-danger);
+  }
+}
+
+.added {
+  color: var(--color-success);
+}
+
+.deleted {
+  color: var(--color-danger);
+}

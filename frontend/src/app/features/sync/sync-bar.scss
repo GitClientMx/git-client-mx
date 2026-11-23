@@ -21,6 +21,31 @@
     font-weight: 600;
   }
 
+  // Push en het aantal als één knop in twee delen; het venster hangt eronder.
+  &__push {
+    position: relative;
+    display: inline-flex;
+  }
+
+  &__button--split {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  &__more {
+    gap: 4px;
+    margin-left: -1px;
+    padding: 0 var(--space-2);
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+
+    &[aria-expanded='true'] {
+      border-color: var(--color-accent);
+      background: color-mix(in srgb, var(--color-accent) 10%, var(--color-bg));
+      color: var(--color-accent);
+    }
+  }
+
   // De tekst met de balk eronder, en rechts daarvan de knop om af te breken. Met de rand, hoek,
   // achtergrond en hoogte van de knoppen ernaast, zodat het er één rij mee vormt.
   &__progress {

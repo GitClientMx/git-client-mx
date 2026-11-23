@@ -227,6 +227,7 @@ import {
   ReadOrder,
   RoundDiffResult,
   SecretHistory,
+  Outgoing,
   SecretScan,
   TagDetails,
   TagRequest,
@@ -454,6 +455,9 @@ export type {
   ReadEntry,
   ReadOrder,
   RoundDiffResult,
+  Outgoing,
+  OutgoingCommit,
+  OutgoingFile,
   SecretFinding,
   SecretHistory,
   SecretScan,
@@ -1564,6 +1568,18 @@ export class Backend {
   push(root: string): Operation<void> {
 
     return operation(() => SyncService.Push(root));
+  }
+
+  /** Wat er met een push van de huidige branch meegaat: de commits, de bestanden, en wat op een geheim lijkt. */
+  outgoing(root: string): Promise<Outgoing> {
+
+    return call(() => SyncService.Outgoing(root));
+  }
+
+  /** Pusht de huidige branch tot en met commit `hash`; de commits erna blijven hier. */
+  pushUpTo(root: string, hash: string): Operation<void> {
+
+    return operation(() => SyncService.PushUpTo(root, hash));
   }
 
   /** Merget een branch, remote branch of tag in de huidige branch; met noFF altijd een merge-commit. */

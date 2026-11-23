@@ -232,6 +232,24 @@ bekijkt, wat je zoekt, wat je vraagt.
   zoeken in wijzigingen de tijd, de voortgang en *Stop*.
 - **Wat je vraagt**, rechts: *Ask Claude* en *Explore ▾* (Who wrote what, Tour of the repository).
 
+### Outgoing
+
+Canvas D16, `features/outgoing` en `SyncService.Outgoing`. Weten wat er met Push meegaat, voor je pusht:
+
+- **Push in twee delen:** `Push | 9 ▾`. Het aantal opent een venster onder de knop: hoeveel commits naar
+  welke upstream, de bestanden en regels, de nieuwste vijf commits, de controles als chips, en *Push 9
+  commits* of *Review before pushing…*.
+- **De pagina Outgoing** (`/outgoing`): een kop met één zin ("9 commits · 72 files · +6,125 −1,017 · by 1
+  author, 1 by an agent · the oldest from 4 h ago"), *Open in Compare* en *Push*.
+  - **Links** *In short* (Claude vertelt wat erin zit via het verhaal van een branch: je ziet wat er
+    verstuurd wordt, en elke zin wijst naar zijn commits) en de commits per dag, met *Merge* en *Agent*.
+    Een klik kiest tot waar *Push part of it* gaat; dubbelklikken opent de commit in History.
+  - **In het midden** *Where it lands*: de mappen met een staaf +/−, de meest veranderde eerst; een klik
+    toont de bestanden.
+  - **Rechts** *Before you push*: fast-forward (of hoeveel de remote verder is), geheimen, binaire
+    bestanden, hotspots, merges en agents, handtekeningen; en *Push part of it* (`git push <remote>
+    <hash>:<branch>`).
+
 ### Blame
 
 Canvas D15, `features/blame/blame-page` en `blame-aside`. Opgezet zoals Browse files:

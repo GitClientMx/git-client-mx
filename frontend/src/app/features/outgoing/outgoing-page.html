@@ -1,0 +1,162 @@
+<header class="head">
+  <span class="tile tile--push" aria-hidden="true"><app-icon name="push" [size]="15" /></span>
+  <span class="head__text">
+    @if (store.outgoing(); as out) {
+      <h1 class="head__title">
+        Outgoing: <span class="mono">{{ out.branch }}</span>
+        @if (out.upstream) {
+          → <span class="mono">{{ out.upstream }}</span>
+        }
+      </h1>
+      <span class="head__summary">{{ summary() }}</span>
+    } @else {
+      <h1 class="head__title">Outgoing</h1>
+    }
+  </span>
+  <span class="head__spacer"></span>
+  @if (commits().length > 0) {
+    <button type="button" class="quiet" title="Every changed file, side by side" (click)="compare()">Open in Compare</button>
+    <button type="button" class="button button--small button--primary" [disabled]="sync.busy() || (store.outgoing()?.behind ?? 0) > 0" (click)="pushAll()">
+      Push {{ plural(commits().length, 'commit') }}
+    </button>
+  }
+</header>
+
+@if (store.error(); as failure) {
+  <app-error-banner [message]="describe(failure)" [detail]="failure.detail" [closable]="false" />
+} @else if (store.outgoing(); as out) {
+  @if (out.upstream === '') {
+    <div class="empty">
+      <p class="empty__title">{{ out.branch }} has no upstream yet</p>
+      <p>Publish pushes it to the remote and keeps track of it; from then on this page shows what goes out.</p>
+      <button type="button" class="button button--primary" [disabled]="sync.busy()" (click)="publish()">Publish {{ out.branch }}</button>
+    </div>
+  } @else if (commits().length === 0) {
+    <div class="empty">
+      <p class="empty__title">Nothing to push</p>
+      <p>{{ out.branch }} is even with {{ out.upstream }}{{ out.behind > 0 ? ', but ' + out.upstream + ' has ' + plural(out.behind, 'commit') + ' you can pull' : '' }}.</p>
+    </div>
+  } @else {
+    <div class="body">
+      <section class="commits" aria-label="Commits that go out">
+        <div class="card card--short">
+          <span class="caps caps--claude"><app-icon name="sparkles" [size]="12" /> In short</span>
+          <span>Let Claude tell what is in these {{ plural(commits().length, 'commit') }}, in a few sentences that each point to their commits.</span>
+          <span class="card__hint">Claude gets the commit messages and the changed lines; you see exactly what before it is sent.</span>
+          <button type="button" class="button button--small card__action" (click)="tell()">Tell me what's in it</button>
+        </div>
+
+        @for (day of store.days(); track day.label) {
+          <div class="day">
+            <span class="caps day__label">{{ day.label }}</span>
+            @for (commit of day.commits; track commit.hash) {
+              <button
+                type="button"
+                class="commit"
+                [class.commit--stop]="stop() === commit.hash"
+                [class.commit--now]="goesNow(commit)"
+                [title]="'Click to push up to here; double-click to show it in History'"
+                (click)="choose(commit)"
+                (dblclick)="navigation.showCommit(commit.hash)"
+              >
+                <span class="commit__dot" aria-hidden="true"></span>
+                <span class="commit__text">
+                  <span class="commit__subject">{{ commit.subject }}</span>
+                  <span class="commit__meta">
+                    <span class="mono commit__hash">{{ commit.hash.slice(0, 7) }}</span>
+                    {{ commit.when | date: 'HH:mm' }}
+                    @if (isMerge(commit)) {
+                      <span class="tag tag--agent">Merge</span>
+                    }
+                    @if (commit.agent) {
+                      <span class="tag tag--agent">Agent</span>
+                    }
+                  </span>
+                </span>
+                <span class="commit__lines"><span class="added">+{{ commit.added }}</span> <span class="deleted">−{{ commit.deleted }}</span></span>
+              </button>
+            }
+          </div>
+        }
+        @if (out.truncated) {
+          <p class="card__hint">Only the newest {{ commits().length }} commits are shown.</p>
+        }
+        <div class="commits__base"><span class="commits__base-dot" aria-hidden="true"></span><span class="mono">{{ out.upstream }}</span> · already there</div>
+      </section>
+
+      <section class="lands" aria-label="Where it lands">
+        <div class="lands__head">
+          <h2 class="lands__title">Where it lands</h2>
+          <span class="lands__hint">{{ plural(out.files.length, 'file') }} in {{ plural(store.areas().length, 'folder') }}, the most changed first · click a folder for its files</span>
+        </div>
+        @for (area of shownAreas(); track area.path) {
+          <button type="button" class="area" [class.area--open]="openArea() === area.path" [attr.aria-expanded]="openArea() === area.path" (click)="toggleArea(area)">
+            <span class="area__text">
+              <span class="mono area__path">{{ area.path }}</span>
+              <span class="area__files">{{ plural(area.files.length, 'file') }}</span>
+            </span>
+            <span class="area__bar" aria-hidden="true">
+              <span class="area__added" [style.width]="width(area.added)"></span>
+              <span class="area__deleted" [style.width]="width(area.deleted)"></span>
+            </span>
+            <span class="area__lines"><span class="added">+{{ area.added.toLocaleString('en-US') }}</span> <span class="deleted">−{{ area.deleted.toLocaleString('en-US') }}</span></span>
+          </button>
+          @if (openArea() === area.path) {
+            <ul class="files" [attr.aria-label]="'Files in ' + area.path">
+              @for (file of area.files; track file.path) {
+                <li class="file">
+                  <span class="mono file__path" [title]="file.path">{{ file.path.slice(area.path.length + 1) || file.path }}</span>
+                  @if (file.binary) {
+                    <span class="file__binary">binary</span>
+                  } @else {
+                    <span><span class="added">+{{ file.added }}</span> <span class="deleted">−{{ file.deleted }}</span></span>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        }
+        @if (hiddenAreas() > 0) {
+          <button type="button" class="link" (click)="allAreas.set(true)">and {{ plural(hiddenAreas(), 'more folder') }}</button>
+        }
+      </section>
+
+      <aside class="checks" aria-label="Before you push">
+        <h2 class="checks__title">Before you push</h2>
+        <div class="card">
+          @for (check of store.checks(); track check.title) {
+            <div class="check" [class]="'check check--' + check.kind">
+              <span class="check__mark" aria-hidden="true">{{ check.kind === 'ok' ? '✓' : check.kind === 'danger' ? '!' : check.kind === 'warn' ? '!' : 'i' }}</span>
+              <span class="check__title">{{ check.title }}</span>
+              <span class="check__detail">{{ check.detail }}</span>
+            </div>
+          }
+        </div>
+
+        @if (commits().length > 1) {
+          <div class="card">
+            <span class="caps">Push part of it</span>
+            <span>Push the older commits now and keep the rest here. Pick where to stop, here or in the list:</span>
+            <select class="part__select" aria-label="Push up to this commit" (change)="onStop($event)">
+              <option value="" [selected]="stop() === null">Pick a commit…</option>
+              @for (commit of commits(); track commit.hash) {
+                <option [value]="commit.hash" [selected]="stop() === commit.hash">{{ commit.hash.slice(0, 7) }} {{ commit.subject }}</option>
+              }
+            </select>
+            @if (stop(); as hash) {
+              <span class="card__hint">
+                {{ plural(partCount(), 'commit') }} {{ partCount() === 1 ? 'goes' : 'go' }} now, {{ commits().length - partCount() }} {{ commits().length - partCount() === 1 ? 'stays' : 'stay' }}.
+                <code class="mono">git push {{ out.remote }} {{ hash.slice(0, 7) }}:{{ remoteBranch() }}</code>
+              </span>
+              <button type="button" class="button button--small part__push" [disabled]="sync.busy() || out.behind > 0" (click)="pushPart()">
+                Push {{ plural(partCount(), 'commit') }}
+              </button>
+            }
+          </div>
+        }
+      </aside>
+    </div>
+  }
+} @else {
+  <p class="message" role="status">Looking at what goes out…</p>
+}
