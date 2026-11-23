@@ -20,7 +20,8 @@ test('bladert door de bestanden van een commit zoals in Verkenner, en opent een 
 
   await expect(tree.getByRole('treeitem')).toHaveCount(3);
   await expect(list.getByRole('row')).toHaveCount(4);
-  await expect(list.getByRole('gridcell', { name: 'File folder' })).toHaveCount(2);
+  // Rechts de repository zelf, zolang er niets gekozen is.
+  await expect(page.getByRole('complementary', { name: 'Chosen item' })).toContainText('The whole repository');
 
   // Een map openen met dubbelklikken: Terug en Omhoog worden beschikbaar, de boom volgt.
   await list.getByRole('row', { name: /src/ }).dblclick();
@@ -33,7 +34,7 @@ test('bladert door de bestanden van een commit zoals in Verkenner, en opent een 
   await list.getByRole('row', { name: /main\.go/ }).dblclick();
   await expect(page.locator('.tok-keyword').first()).toHaveText('package');
   await expect(page.locator('.tok-comment')).toHaveText('// start de app');
-  await expect(page.getByRole('status').filter({ hasText: 'main.go' })).toContainText('4 lines');
+  await expect(page.getByRole('complementary', { name: 'Chosen item' })).toContainText('4 lines');
 
   await page.getByRole('button', { name: 'Up', exact: true }).click();
   await expect(page).toHaveURL(/dir=src$/);

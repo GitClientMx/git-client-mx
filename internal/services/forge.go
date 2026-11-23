@@ -418,3 +418,28 @@ func (s *ForgeService) CommitURL(ctx context.Context, root, hash string) (string
 
 	return forge.CommitURL(target.kind, remote, hash), nil
 }
+
+// FileURL geeft de pagina op de forge van bestand of map item zoals het in commit hash stond, om te delen. Leeg als de
+// remote geen forge heeft die de app kent. De commit moet gepubliceerd zijn: anders kent de forge hem niet.
+func (s *ForgeService) FileURL(ctx context.Context, root, hash, item string, folder bool) (string, error) {
+	if err := s.workspace.require(root); err != nil {
+		return "", err
+	}
+	if !git.FullHash(hash) {
+		return "", invalidArgument("not a full commit hash")
+	}
+	if err := validPath(item); err != nil {
+		return "", err
+	}
+
+	target := s.target(ctx, root)
+	if target == nil {
+		return "", nil
+	}
+	remote, ok := forge.ParseRemote(target.url)
+	if !ok {
+		return "", nil
+	}
+
+	return forge.FileURL(target.kind, remote, hash, item, folder), nil
+}

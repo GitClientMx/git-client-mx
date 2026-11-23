@@ -148,6 +148,10 @@
       <app-icon name="blame" [size]="14" />
       <span>Blame</span>
     </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="file.change === deleted" (cdkMenuItemTriggered)="navigation.showTree(details().hash, { path: file.path })">
+      <app-icon name="folder" [size]="14" />
+      <span>Browse files</span>
+    </button>
     <div class="menu__separator" role="separator"></div>
     <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(file.path)">
       <app-icon name="copy" [size]="14" />

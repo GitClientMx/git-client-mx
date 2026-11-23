@@ -1,20 +1,24 @@
+import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
+import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { EditorPreference } from '../../core/state/editor-preference';
-import { FileNavigation } from '../../core/state/file-navigation';
+import { HotspotStore } from '../../core/state/hotspot-store';
+import { Latest } from '../../core/state/latest';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
-import { Backend, FileContent, TreeItem, TreeListing } from '../../core/wails/backend';
+import { Backend, BrowseInfo, FileContent, RiskLevel, TreeItem, TreeListing } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { formatSize, plural } from '../../shared/format';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Token, highlight } from '../../shared/syntax/highlight';
 import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
-import { showStory } from '../history/story-dialog';
+import { showRepoTour } from '../history/repo-tour-dialog';
+import { timeAgo } from '../worktrees/worktree-text';
+import { BrowseDossier, DossierItem } from './browse-dossier';
 import { BrowseTree } from './browse-tree';
 import { Sort, SortKey, entryType, parentDir, sortEntries } from './entry-list';
 
@@ -24,6 +28,13 @@ interface Crumb {
   dir: string;
 }
 
+/** Een hotspot als chip in de lijst: Warm (medium) of Hot (hoog), met de redenen in de title. */
+interface Heat {
+  label: string;
+  high: boolean;
+  why: string;
+}
+
 /** Een plek in de commit: een map, of een bestand (dan is `path` gevuld). */
 interface Place {
   dir: string;
@@ -31,7 +42,9 @@ interface Place {
 }
 
 /**
- * De weergave Browse (ROADMAP 53), ingericht zoals Verkenner: de mappen en bestanden zoals ze op een commit stonden, zonder
+ * De weergave Browse (ROADMAP 53, canvas D14). Boven een zin over welke commit je bekijkt, met de keuze van de commit; dan
+ * Terug, Vooruit, Omhoog, het pad en zoeken in de map of het bestand. Rechts het gekozen bestand of de map als dossier, met
+ * alles wat je ermee kunt (`BrowseDossier`). Verder ingericht zoals Verkenner: de mappen en bestanden zoals ze op een commit stonden, zonder
  * uit te checken. Links de boom met mappen, boven Terug, Vooruit, Omhoog en het pad, rechts de inhoud van de map als lijst
  * met kolommen die je sorteert, onderaan een statusbalk. Een klik kiest, dubbelklikken of Enter opent. De URL bepaalt wat er
  * te zien is: `rev` (een volledige hash), `dir` (een map) of `path` (een bestand). Vanuit een bestand kun je naar de
@@ -39,7 +52,7 @@ interface Place {
  */
 @Component({
   selector: 'app-browse-page',
-  imports: [BrowseTree, ErrorBanner, Icon, Splitter],
+  imports: [BrowseDossier, BrowseTree, CdkMenu, CdkMenuItem, CdkMenuTrigger, ErrorBanner, Icon, Splitter],
   templateUrl: './browse-page.html',
   styleUrl: './browse-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,9 +64,9 @@ export class BrowsePage {
   private readonly repositories = inject(RepositoryStore);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly editor = inject(EditorPreference);
   private readonly dialog = inject(Dialog);
-  protected readonly navigation = inject(FileNavigation);
+  private readonly clipboard = inject(Clipboard);
+  private readonly hotspots = inject(HotspotStore);
 
   private readonly params = toSignal(this.route.queryParamMap);
 
@@ -66,14 +79,20 @@ export class BrowsePage {
   protected readonly file = signal<FileContent | null>(null);
   protected readonly loading = signal(false);
   protected readonly error = signal<AppError | null>(null);
-  /** Een fout van Open in editor: de rest van de pagina blijft staan. */
-  protected readonly openError = signal<AppError | null>(null);
+  /** Waar de commit staat ten opzichte van HEAD, voor de kop. */
+  protected readonly info = signal<BrowseInfo | null>(null);
+  private readonly infoRequest = new Latest();
+  /** Tekst om de map op te filteren, op naam. */
+  protected readonly filter = signal('');
+  /** Tekst om in het open bestand te vinden. */
+  protected readonly find = signal('');
 
   protected readonly describe = describeError;
   protected readonly formatSize = formatSize;
   protected readonly entryType = entryType;
-  protected readonly plural = plural;
+  protected readonly timeAgo = timeAgo;
   protected readonly repositoryRoot = computed(() => this.repositories.repository()?.root ?? '');
+  protected readonly repositoryName = computed(() => this.repositories.repository()?.name ?? '/');
 
   /** Hoe breed de boom links is, in pixels; te slepen aan de lijn ernaast. */
   protected readonly treeWidth = signal(240);
@@ -82,23 +101,76 @@ export class BrowsePage {
   protected readonly selected = signal('');
 
   /** De regels van de map, in de volgorde van de kolomkop waarop gesorteerd is. */
-  protected readonly entries = computed(() => sortEntries(this.listing()?.entries ?? [], this.sort()));
+  protected readonly entries = computed(() => {
+    const filter = this.filter().trim().toLowerCase();
+    const items = this.listing()?.entries ?? [];
+
+    return sortEntries(filter === '' ? items : items.filter((item) => item.name.toLowerCase().includes(filter)), this.sort());
+  });
   protected readonly selectedItem = computed(() => this.entries().find((item) => item.path === this.selected()) ?? null);
 
-  /** Wat de statusbalk zegt: hoeveel regels, en bij een gekozen bestand ook hoe groot. */
-  protected readonly status = computed(() => {
-    const items = plural(this.entries().length, 'item');
-    const chosen = this.selectedItem();
+  /** Wat er in de open map staat, voor het dossier: "2 folders, 5 files". */
+  protected readonly contents = computed(() => {
+    const items = this.listing()?.entries ?? [];
+    const folders = items.filter((item) => item.kind === 'directory' || item.kind === 'submodule').length;
+    const parts = [folders > 0 ? plural(folders, 'folder') : '', items.length - folders > 0 ? plural(items.length - folders, 'file') : ''];
 
-    if (chosen === null) {
+    return parts.filter((part) => part !== '').join(', ');
+  });
 
-      return items;
+  /** Wat rechts staat: het open bestand, anders de gekozen regel, anders de map zelf. */
+  protected readonly dossierItem = computed<DossierItem>(() => {
+    const file = this.file();
+
+    if (file !== null) {
+      return { name: file.path.split('/').pop() ?? file.path, path: file.path, kind: 'file', size: file.size };
     }
 
-    const size = chosen.kind === 'directory' || chosen.kind === 'submodule' ? '' : `, ${formatSize(chosen.size)}`;
+    const chosen = this.selectedItem();
 
-    return `${items}   |   1 item selected${size}`;
+    if (chosen !== null) {
+      return { name: chosen.name, path: chosen.path, kind: chosen.kind, size: chosen.size };
+    }
+
+    const dir = this.dir();
+
+    return dir === '' ? { name: this.repositoryName(), path: '', kind: 'root', size: 0 } : { name: dir.split('/').pop() ?? dir, path: dir, kind: 'directory', size: 0 };
   });
+
+  /** Wat er in de open map staat, alleen als het dossier over die map gaat. */
+  protected readonly dossierContents = computed(() => (this.file() === null && this.selectedItem() === null ? this.contents() : ''));
+
+  /** Hoeveel regels het open bestand heeft; null zonder tekst. */
+  protected readonly fileLines = computed(() => {
+    const file = this.file();
+
+    return file === null || file.binary || file.tooLarge ? null : this.lines().length;
+  });
+
+  /** De regels van het open bestand waarin de zoektekst staat. */
+  protected readonly found = computed<ReadonlySet<number>>(() => {
+    const needle = this.find().trim().toLowerCase();
+    const text = this.file()?.text ?? '';
+
+    if (needle === '' || text === '') {
+      return new Set();
+    }
+
+    const hits = new Set<number>();
+
+    text.split('\n').forEach((line, index) => {
+      if (line.toLowerCase().includes(needle)) {
+        hits.add(index);
+      }
+    });
+
+    return hits;
+  });
+
+  protected readonly matchCount = computed(() => (this.found().size === 1 ? '1 line' : `${this.found().size} lines`));
+
+  /** De hotspots op pad, voor de chips in de lijst. */
+  private readonly heatByPath = computed(() => new Map((this.hotspots.report()?.files ?? []).map((file) => [file.path, file])));
 
   /** Waar Terug en Vooruit heen gaan: de plekken die je bezocht in deze commit, en waar je nu bent. */
   private readonly trail = signal<{ places: Place[]; index: number }>({ places: [], index: -1 });
@@ -152,14 +224,80 @@ export class BrowsePage {
       untracked(() => this.visit(place, rev));
     });
 
-    // Een andere map of commit: er is niets meer gekozen.
+    // Een andere map of commit: er is niets meer gekozen, en het filter en de zoektekst vervallen.
     effect(() => {
       this.rev();
       this.dir();
       this.path();
 
-      untracked(() => this.selected.set(''));
+      untracked(() => {
+        this.selected.set('');
+        this.filter.set('');
+        this.find.set('');
+      });
     });
+
+    effect(() => {
+      const root = this.repositories.repository()?.root;
+      const rev = this.rev();
+
+      untracked(() => void this.loadInfo(root, rev));
+    });
+
+    this.hotspots.load();
+  }
+
+  /** De chip van een bestand dat een hotspot is (medium of hoog); null voor de rest. */
+  protected heat(item: TreeItem): Heat | null {
+
+    const hot = this.heatByPath().get(item.path);
+
+    if (hot === undefined || hot.risk === RiskLevel.RiskLow) {
+      return null;
+    }
+
+    const high = hot.risk === RiskLevel.RiskHigh;
+
+    return { label: high ? 'Hot' : 'Warm', high, why: hot.reasons.join(', ') };
+  }
+
+  protected onFilter(event: Event): void {
+
+    this.filter.set((event.target as HTMLInputElement).value);
+  }
+
+  protected onFind(event: Event): void {
+
+    this.find.set((event.target as HTMLInputElement).value);
+  }
+
+  /** Openen vanuit het dossier: een map in de lijst, een bestand in het midden; de hele repository is er al. */
+  protected async openFromDossier(item: DossierItem): Promise<void> {
+
+    if (item.kind !== 'root') {
+      await this.open({ name: item.name, path: item.path, kind: item.kind, size: item.size });
+    }
+  }
+
+  /** Terug naar de commit van HEAD, op dezelfde plek. */
+  protected async toLatest(): Promise<void> {
+
+    await this.router.navigate([], { relativeTo: this.route, queryParams: { rev: null }, queryParamsHandling: 'merge' });
+  }
+
+  protected async pickInHistory(): Promise<void> {
+
+    await this.router.navigateByUrl('/history');
+  }
+
+  protected copyHash(): void {
+
+    this.clipboard.copy(this.rev());
+  }
+
+  protected tour(): void {
+
+    void showRepoTour(this.dialog);
   }
 
   /** Kiest een regel in de lijst. */
@@ -315,36 +453,6 @@ export class BrowsePage {
     }
   }
 
-  /** Het bestand dat open is, zoals het in deze commit stond, in de editor uit de instellingen. */
-  protected async openInEditor(): Promise<void> {
-
-    const root = this.repositories.repository()?.root;
-    const file = this.file();
-
-    if (root === undefined || file === null) {
-
-      return;
-    }
-
-    this.openError.set(null);
-
-    try {
-      await this.backend.openInEditor(root, file.hash, file.path, this.editor.command());
-    } catch (error) {
-      this.openError.set(toAppError(error));
-    }
-  }
-
-  /** Het verhaal van het bestand dat open is: hoe het werd wat het is (ROADMAP 78), met de commit van deze weergave als einde. */
-  protected tellStory(): void {
-
-    const file = this.file();
-
-    if (file !== null) {
-      void showStory(this.dialog, { title: file.path, path: file.path, rev: file.hash, base: '' });
-    }
-  }
-
   /** Naar een map in het pad boven in beeld; `''` is de root. */
   protected async goTo(dir: string): Promise<void> {
 
@@ -359,7 +467,6 @@ export class BrowsePage {
   private async load(root: string | undefined, rev: string, dir: string, path: string): Promise<void> {
 
     this.error.set(null);
-    this.openError.set(null);
 
     if (root === undefined || rev === '') {
       this.listing.set(null);
@@ -392,6 +499,27 @@ export class BrowsePage {
       this.file.set(null);
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  private async loadInfo(root: string | undefined, rev: string): Promise<void> {
+
+    const isCurrent = this.infoRequest.next();
+
+    this.info.set(null);
+
+    if (root === undefined || rev === '') {
+      return;
+    }
+
+    try {
+      const info = await this.backend.browseInfo(root, rev, '');
+
+      if (isCurrent()) {
+        this.info.set(info);
+      }
+    } catch {
+      // Zonder de kop is de rest nog bruikbaar; de kop zegt dan alleen de hash.
     }
   }
 

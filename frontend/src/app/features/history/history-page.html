@@ -360,6 +360,11 @@
         }
       }
       <div class="menu__separator" role="separator"></div>
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="browse(c.hash)">
+        <app-icon name="folder" [size]="14" />
+        <span>Browse files</span>
+        <span class="menu__hint">The files as they were in this commit</span>
+      </button>
       <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyHash(c)">
         <app-icon name="copy" [size]="14" />
         <span>Copy hash</span>

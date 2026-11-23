@@ -1,0 +1,144 @@
+<div class="dossier__head">
+  <span class="tile" [class.tile--file]="isFile()" aria-hidden="true"><app-icon [name]="isFolder() ? 'folder' : 'file'" [size]="15" /></span>
+  <span class="dossier__text">
+    <h2 class="dossier__title">{{ item().name }}</h2>
+    <span class="dossier__sub">{{ sub() }}</span>
+  </span>
+</div>
+
+<div class="dossier__actions" role="group" [attr.aria-label]="'What you can do with ' + item().name">
+  <button type="button" class="button button--small button--primary" (click)="primaryAction()">{{ primaryLabel() }}</button>
+  @if (primary() !== 'open' && primary() !== 'history' && !opened() && item().kind !== 'root') {
+    <button type="button" class="button button--small" (click)="openItem()">Open</button>
+  }
+  @if (isFile()) {
+    @if (primary() !== 'editor' && !textless()) {
+      <button type="button" class="button button--small" title="Read-only, as it was in this commit, in the editor from Settings" (click)="openInEditor()">Open in editor</button>
+    }
+    <button type="button" class="button button--small" title="Who last changed each line, as of this commit" (click)="blame()">Blame</button>
+  }
+  @if (primary() !== 'history') {
+    <button type="button" class="button button--small" title="All commits that changed this" (click)="history()">History</button>
+  }
+  <button type="button" class="button button--small dossier__more" [attr.aria-label]="'More for ' + item().name" [cdkMenuTriggerFor]="more">
+    <app-icon name="more" [size]="14" />
+  </button>
+</div>
+
+@if (error(); as failure) {
+  <app-error-banner [message]="describe(failure)" [detail]="failure.detail" (dismissed)="error.set(null)" />
+}
+@if (notice()) {
+  <p class="dossier__notice" role="status">{{ notice() }}</p>
+}
+
+@if (info(); as known) {
+  @if (known.since > 0) {
+    <section class="card card--since" aria-label="Since this commit">
+      <span class="caps">Since this commit</span>
+      <span>
+        {{ known.since === 1 ? '1 commit' : known.since + ' commits' }} changed this, <span class="added">+{{ known.added }}</span>
+        <span class="deleted">−{{ known.deleted }}</span>
+      </span>
+    </section>
+  }
+
+  <section class="card" aria-label="Last changed">
+    <span class="caps">Last changed</span>
+    @for (commit of known.commits; track commit.hash) {
+      <div class="commit">
+        <button type="button" class="link mono" [title]="'Show ' + commit.hash.slice(0, 7) + ' in History'" (click)="showCommit(commit)">{{ commit.hash.slice(0, 7) }}</button>
+        <span class="commit__subject" [title]="commit.subject">{{ commit.subject }}</span>
+        <span class="commit__when">{{ timeAgo(commit.when) }}</span>
+      </div>
+    } @empty {
+      <span class="card__hint">No commit changed this yet.</span>
+    }
+    @if (known.total > known.commits.length) {
+      <button type="button" class="link" (click)="history()">All {{ known.total }} commits in History</button>
+    }
+  </section>
+}
+
+@if (hotspot(); as hot) {
+  <section class="card card--hot" [class.card--high]="isHigh(hot)" aria-label="Hotspot">
+    <span class="caps">Hotspot · {{ riskLabel(hot) }}</span>
+    <span>{{ hot.reasons.join(', ') }}. Changes here deserve a careful look.</span>
+  </section>
+}
+
+@if (hottest().length > 0) {
+  <section class="card" aria-label="Hottest files in here">
+    <span class="caps">Hottest files in here</span>
+    @for (file of hottest(); track file.path) {
+      <div class="hot">
+        <button type="button" class="link mono hot__path" [title]="file.reasons.join(', ')" (click)="openPath(file.path)">{{ file.path }}</button>
+        <span class="hot__risk" [class.hot__risk--high]="isHigh(file)">{{ riskLabel(file) }}</span>
+      </div>
+    }
+  </section>
+}
+
+<section class="card" aria-label="Facts">
+  <span class="caps">Facts</span>
+  <dl class="facts">
+    @if (item().path !== '') {
+      <dt>Path</dt>
+      <dd class="mono selectable">{{ item().path }}</dd>
+    }
+    <dt>At commit</dt>
+    <dd><span class="mono">{{ short() }}</span>{{ where() ? ' · ' + where() : '' }}</dd>
+  </dl>
+</section>
+
+<ng-template #more>
+  <div class="menu" cdkMenu>
+    @if (isFile()) {
+      <span class="menu__heading">This version</span>
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="restore()">
+        <span>Restore this version…</span>
+        <span class="menu__hint">Put it back in your working tree as it was in {{ short() }}; you can undo it</span>
+      </button>
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="saveCopy()">
+        <span>Save a copy…</span>
+        <span class="menu__hint">Write this version somewhere on disk</span>
+      </button>
+      @if (!textless()) {
+        <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="openInEditor()">
+          <span>Open in editor</span>
+          <span class="menu__hint">Read-only, as it was in this commit</span>
+        </button>
+      }
+      <span class="menu__heading">Ask</span>
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="story()">
+        <span>Story</span>
+        <span class="menu__hint">Claude tells how this file became what it is; its commits go to Anthropic</span>
+      </button>
+    } @else {
+      <span class="menu__heading">Explore</span>
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="whoWrote()">
+        <span>Who wrote what</span>
+        <span class="menu__hint">How much of each folder an agent wrote, and how much still stands</span>
+      </button>
+    }
+    <span class="menu__heading">Copy</span>
+    @if (item().path !== '') {
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyPath()">
+        <span>Copy path</span>
+        <span class="menu__hint mono">{{ item().path }}</span>
+      </button>
+    }
+    @if (isFile() && !textless()) {
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyContents()">
+        <span>Copy contents</span>
+        <span class="menu__hint">The text of this version</span>
+      </button>
+    }
+    @if (item().path !== '') {
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyLink()">
+        <span>Copy link to this version</span>
+        <span class="menu__hint">Its page on the forge of your remote</span>
+      </button>
+    }
+  </div>
+</ng-template>

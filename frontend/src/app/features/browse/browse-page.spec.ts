@@ -5,8 +5,10 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { EditorPreference } from '../../core/state/editor-preference';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
-import { FileContent, TreeListing } from '../../core/wails/backend';
-import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { FileContent, RiskLevel, TreeListing } from '../../core/wails/backend';
+import { createFakeBackend, FakeBackend, operation, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { hotspot, hotspotReport } from '../../testing/fake-hotspots';
+import { menuItem } from '../../testing/worktrees-page';
 import { BrowsePage } from './browse-page';
 
 const HASH = 'a'.repeat(40);
@@ -56,6 +58,12 @@ describe('BrowsePage', () => {
     return harness.routeNativeElement as HTMLElement;
   }
 
+  /** Een knop in het dossier rechts, op zijn tekst. */
+  function dossierButton(root: HTMLElement, label: string): HTMLButtonElement | undefined {
+
+    return Array.from(root.querySelectorAll<HTMLButtonElement>('app-browse-dossier .dossier__actions button')).find((b) => b.textContent?.trim() === label);
+  }
+
   it('toont de map van de commit, met de mappen eerst zoals de backend ze geeft', async () => {
     const root = await show(`?rev=${HASH}`);
 
@@ -63,7 +71,7 @@ describe('BrowsePage', () => {
 
     expect(backend.browseTree).toHaveBeenCalledWith(REPOSITORY.root, HASH, '');
     expect(Array.from(root.querySelectorAll('.entry__name')).map((e) => e.textContent)).toEqual(['src', 'README.md']);
-    expect(root.querySelector('.crumbs__rev')?.textContent).toContain('aaaaaaa');
+    expect(root.querySelector('.head__hash')?.textContent).toContain('aaaaaaa');
     expect(root.querySelectorAll('.entry__size')[1].textContent).toContain('2');
   });
 
@@ -73,7 +81,8 @@ describe('BrowsePage', () => {
     await vi.waitFor(() => expect(root.querySelectorAll('.entry').length).toBe(2));
     root.querySelectorAll<HTMLElement>('.entry')[0].click();
     await vi.waitFor(() => expect(root.querySelector('.entry--selected')?.textContent).toContain('src'));
-    expect(root.querySelector('.status')?.textContent).toContain('1 item selected');
+    // Rechts staat wat gekozen is, als dossier.
+    await vi.waitFor(() => expect(root.querySelector('.dossier__title')?.textContent).toBe('src'));
     expect(TestBed.inject(Router).url).not.toContain('dir=');
 
     root.querySelectorAll<HTMLElement>('.entry')[0].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
@@ -160,11 +169,11 @@ describe('BrowsePage', () => {
     await vi.waitFor(() => expect(root.querySelectorAll('[role=treeitem]').length).toBe(2));
     const rows = (): string[] => Array.from(root.querySelectorAll('[role=treeitem]')).map((row) => row.textContent?.trim() ?? '');
 
-    // De commit bovenaan en de map src; README.md is geen map en staat er niet in.
-    expect(rows()).toEqual(['aaaaaaa', 'src']);
+    // De repository bovenaan en de map src; README.md is geen map en staat er niet in.
+    expect(rows()).toEqual(['demo', 'src']);
 
     root.querySelector<HTMLButtonElement>('[aria-label="Expand src"]')?.click();
-    await vi.waitFor(() => expect(rows()).toEqual(['aaaaaaa', 'src', 'inner']));
+    await vi.waitFor(() => expect(rows()).toEqual(['demo', 'src', 'inner']));
     expect(backend.browseTree).toHaveBeenCalledWith(REPOSITORY.root, HASH, 'src');
 
     root.querySelectorAll<HTMLElement>('[role=treeitem]')[1].click();
@@ -175,7 +184,7 @@ describe('BrowsePage', () => {
   it('klapt de mappen boven de map open waar de pagina staat', async () => {
     const root = await show(`?rev=${HASH}&dir=src`);
 
-    await vi.waitFor(() => expect(Array.from(root.querySelectorAll('[role=treeitem]')).map((row) => row.textContent?.trim())).toEqual(['aaaaaaa', 'src', 'inner']));
+    await vi.waitFor(() => expect(Array.from(root.querySelectorAll('[role=treeitem]')).map((row) => row.textContent?.trim())).toEqual(['demo', 'src', 'inner']));
     expect(root.querySelector('.tree__row--current')?.textContent).toContain('src');
   });
 
@@ -189,9 +198,9 @@ describe('BrowsePage', () => {
     expect(root.querySelector('.code')?.textContent).toContain('func main() {}');
     expect(root.querySelector('.crumbs__current')?.textContent).toBe('main.go');
 
-    Array.from(root.querySelectorAll<HTMLButtonElement>('.crumbs__actions button')).find((b) => b.textContent?.includes('Blame'))?.click();
-    await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
-    const [commands, extras] = navigate.mock.calls[0];
+    dossierButton(root, 'Blame')?.click();
+    await vi.waitFor(() => expect(navigate.mock.calls.some(([commands]) => commands[0] === '/blame')).toBe(true));
+    const [commands, extras] = navigate.mock.calls.find(([target]) => target[0] === '/blame')!;
 
     expect(commands).toEqual(['/blame']);
     expect(extras?.queryParams).toMatchObject({ path: 'src/main.go', rev: HASH });
@@ -201,7 +210,8 @@ describe('BrowsePage', () => {
     const root = await show(`?rev=${HASH}&path=src/main.go`);
 
     await vi.waitFor(() => expect(root.querySelectorAll('.code__line').length).toBe(3));
-    Array.from(root.querySelectorAll<HTMLButtonElement>('.crumbs__actions button')).find((b) => b.textContent?.includes('Story'))?.click();
+    root.querySelector<HTMLButtonElement>('.dossier__more')?.click();
+    (await menuItem('Story')).click();
     await vi.waitFor(() => expect(document.querySelector('.story')).not.toBeNull());
 
     await vi.waitFor(() => expect(document.querySelector('#story-title')?.textContent).toContain('src/main.go'));
@@ -226,8 +236,7 @@ describe('BrowsePage', () => {
     const root = await show(`?rev=${HASH}&path=src/main.go`);
 
     await vi.waitFor(() => expect(root.querySelectorAll('.code__line').length).toBe(3));
-    const open = (): HTMLButtonElement | undefined =>
-      Array.from(root.querySelectorAll<HTMLButtonElement>('.crumbs__actions button')).find((b) => b.textContent?.includes('Open in editor'));
+    const open = (): HTMLButtonElement | undefined => dossierButton(root, 'Open in editor');
 
     open()?.click();
     await vi.waitFor(() => expect(backend.openInEditor).toHaveBeenCalledWith(REPOSITORY.root, HASH, 'src/main.go', 'code --reuse-window'));
@@ -243,6 +252,8 @@ describe('BrowsePage', () => {
     const root = await show(`?rev=${HASH}&path=a.bin`);
 
     await vi.waitFor(() => expect(root.textContent).toContain('binary file'));
+    // De backend geeft het pad van FILE terug; rechts staat dat bestand.
+    await vi.waitFor(() => expect(root.querySelector('.dossier__title')?.textContent).toBe('main.go'));
     expect(root.textContent).not.toContain('Open in editor');
   });
 
@@ -271,7 +282,7 @@ describe('BrowsePage', () => {
 
     await vi.waitFor(() => expect(root.querySelectorAll('.entry').length).toBe(2));
     expect(backend.browseTree).toHaveBeenCalledWith(REPOSITORY.root, REPOSITORY.head.commit, '');
-    expect(root.querySelector('.crumbs__rev')?.textContent).toContain(REPOSITORY.head.commit.slice(0, 7));
+    expect(root.querySelector('.head__hash')?.textContent).toContain(REPOSITORY.head.commit.slice(0, 7));
   });
 
   it('vraagt niets en legt uit waarom als de branch nog geen commits heeft', async () => {
@@ -280,5 +291,129 @@ describe('BrowsePage', () => {
 
     expect(root.textContent).toContain('no commits yet');
     expect(backend.browseTree).not.toHaveBeenCalled();
+  });
+
+  it('zegt in de kop welke commit het is, en gaat van een oudere terug naar de nieuwste', async () => {
+    backend.browseInfo.mockResolvedValue({
+      latest: false,
+      branch: 'main',
+      behind: 31,
+      commit: { hash: HASH, subject: 'Sync: retry a fetch', when: new Date('2026-11-21T10:00:00Z') },
+      commits: [],
+      total: 0,
+      since: 0,
+      added: 0,
+      deleted: 0,
+    });
+    const root = await show(`?rev=${HASH}&dir=src`);
+
+    await vi.waitFor(() => expect(root.querySelector('.head__summary')?.textContent).toContain('31 commits behind'));
+    expect(root.querySelector('.head')?.classList).toContain('head--old');
+    expect(root.querySelector('.head__summary')?.textContent).toContain('“Sync: retry a fetch”');
+    expect(backend.browseInfo).toHaveBeenCalledWith(REPOSITORY.root, HASH, '');
+
+    Array.from(root.querySelectorAll<HTMLButtonElement>('.head button')).find((b) => b.textContent?.trim() === 'Back to the latest')?.click();
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).not.toContain('rev='));
+    expect(TestBed.inject(Router).url).toContain('dir=src');
+  });
+
+  it('filtert de map op naam, en vindt regels in een bestand', async () => {
+    const root = await show(`?rev=${HASH}`);
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.entry').length).toBe(2));
+    const filter = root.querySelector<HTMLInputElement>('input[aria-label="Filter this folder"]')!;
+
+    filter.value = 'read';
+    filter.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(Array.from(root.querySelectorAll('.entry__name')).map((e) => e.textContent)).toEqual(['README.md']));
+
+    const file = await show(`?rev=${HASH}&path=src/main.go`);
+
+    await vi.waitFor(() => expect(file.querySelectorAll('.code__line').length).toBe(3));
+    const find = file.querySelector<HTMLInputElement>('input[aria-label="Find in this file"]')!;
+
+    find.value = 'MAIN';
+    find.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(file.querySelectorAll('.code__line--match').length).toBe(2));
+    expect(file.querySelector('.search__count')?.textContent).toContain('2 lines');
+  });
+
+  it('zet een hotspot als chip in de lijst, en de heetste bestanden bij de map', async () => {
+    backend.hotspots.mockImplementation(() =>
+      operation(
+        hotspotReport({
+          files: [
+            hotspot({ path: 'README.md', risk: RiskLevel.RiskHigh, reasons: ['changed in 30 commits'] }),
+            hotspot({ path: 'src/main.go', risk: RiskLevel.RiskMedium, reasons: ['changed in 10 commits'] }),
+          ],
+        }),
+      ),
+    );
+    const root = await show(`?rev=${HASH}`);
+
+    await vi.waitFor(() => expect(root.querySelector('.heat')?.textContent).toBe('Hot'));
+    expect(root.querySelector('.heat')?.getAttribute('title')).toBe('changed in 30 commits');
+    // Niets gekozen: rechts staat de repository, met de heetste bestanden erin.
+    await vi.waitFor(() => expect(Array.from(root.querySelectorAll('.hot__path')).map((e) => e.textContent)).toEqual(['README.md', 'src/main.go']));
+    expect(root.querySelector('.dossier__sub')?.textContent).toContain('1 folder, 1 file');
+  });
+
+  it('zegt bij een bestand wat er sindsdien veranderde, en toont de laatste commits', async () => {
+    backend.browseInfo.mockImplementation((_root, _rev, item) =>
+      Promise.resolve({
+        latest: false,
+        branch: 'main',
+        behind: 5,
+        commit: { hash: HASH, subject: 'Oud', when: new Date('2026-11-20T10:00:00Z') },
+        commits: item === '' ? [] : [{ hash: 'b'.repeat(40), subject: 'Main toegevoegd', when: new Date('2026-11-19T10:00:00Z') }],
+        total: item === '' ? 0 : 4,
+        since: item === '' ? 0 : 2,
+        added: 7,
+        deleted: 3,
+      }),
+    );
+    const root = await show(`?rev=${HASH}&path=src/main.go`);
+
+    await vi.waitFor(() => expect(root.querySelector('.card--since')?.textContent).toContain('2 commits changed this'));
+    expect(backend.browseInfo).toHaveBeenCalledWith(REPOSITORY.root, HASH, 'src/main.go');
+    expect(root.querySelector('.dossier__sub')?.textContent).toContain('changed 2 times since this commit');
+    expect(root.querySelector('.commit__subject')?.textContent).toBe('Main toegevoegd');
+    expect(root.textContent).toContain('All 4 commits in History');
+
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+
+    navigate.mockResolvedValue(true);
+    dossierButton(root, 'Changes since then')?.click();
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/compare'], { queryParams: { a: HASH, b: 'main', diff: 'direct' } }));
+  });
+
+  it('zet een versie terug na een vraag, en slaat een kopie op', async () => {
+    const root = await show(`?rev=${HASH}&path=src/main.go`);
+
+    await vi.waitFor(() => expect(root.querySelector('.dossier__title')?.textContent).toBe('main.go'));
+    root.querySelector<HTMLButtonElement>('.dossier__more')?.click();
+    (await menuItem('Restore this version…')).click();
+    await vi.waitFor(() => expect(document.querySelector('#confirm-title')?.textContent).toContain('Restore this version?'));
+    Array.from(document.querySelectorAll<HTMLButtonElement>('.confirm button')).find((b) => b.textContent?.trim() === 'Restore')?.click();
+    await vi.waitFor(() => expect(backend.restoreFile).toHaveBeenCalledWith(REPOSITORY.root, HASH, 'src/main.go'));
+    await vi.waitFor(() => expect(root.querySelector('.dossier__notice')?.textContent).toContain('Restored main.go from aaaaaaa'));
+
+    backend.chooseSaveFile.mockResolvedValue('C:\\tmp\\main.go');
+    root.querySelector<HTMLButtonElement>('.dossier__more')?.click();
+    (await menuItem('Save a copy…')).click();
+    await vi.waitFor(() => expect(backend.saveFileCopy).toHaveBeenCalledWith(REPOSITORY.root, HASH, 'src/main.go', 'C:\\tmp\\main.go'));
+    await vi.waitFor(() => expect(root.querySelector('.dossier__notice')?.textContent).toContain('Saved a copy of main.go'));
+    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
+  });
+
+  it('kopieert de link naar deze versie, en zegt het als de forge onbekend is', async () => {
+    const root = await show(`?rev=${HASH}&path=src/main.go`);
+
+    await vi.waitFor(() => expect(root.querySelector('.dossier__title')?.textContent).toBe('main.go'));
+    root.querySelector<HTMLButtonElement>('.dossier__more')?.click();
+    (await menuItem('Copy link to this version')).click();
+    await vi.waitFor(() => expect(backend.fileUrl).toHaveBeenCalledWith(REPOSITORY.root, HASH, 'src/main.go', false));
+    await vi.waitFor(() => expect(root.querySelector('.dossier__notice')?.textContent).toContain('no link'));
+    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
   });
 });

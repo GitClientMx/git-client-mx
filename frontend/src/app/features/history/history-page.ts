@@ -385,6 +385,12 @@ export class HistoryPage {
     }
   }
 
+  /** Browse files op deze commit: de mappen en bestanden zoals ze toen waren. */
+  protected browse(hash: string): void {
+
+    void this.navigation.showTree(hash);
+  }
+
   protected tour(): void {
 
     void showRepoTour(this.dialog);

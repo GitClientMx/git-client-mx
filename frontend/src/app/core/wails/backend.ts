@@ -96,6 +96,7 @@ import {
   ForgeService,
   FileDiff,
   FileSearch,
+  BrowseInfo,
   FileContent,
   FileSearchOptions,
   FailedPick,
@@ -298,6 +299,8 @@ export type {
   FileDiff,
   FileMatch,
   FileSearch,
+  BrowseInfo,
+  PathCommit,
   FileContent,
   FileSearchOptions,
   FileStatus,
@@ -1199,6 +1202,24 @@ export class Backend {
     return call(() => BrowseService.OpenInEditor(root, hash, path, editor));
   }
 
+  /** Waar commit `hash` staat ten opzichte van HEAD, en de laatste commits van `item` (een bestand of map; `''` is alles). */
+  browseInfo(root: string, hash: string, item: string): Promise<BrowseInfo> {
+
+    return call(() => BrowseService.Info(root, hash, item));
+  }
+
+  /** Zet bestand `path` in de werkmap terug zoals het in commit `hash` stond; ongedaan te maken. */
+  restoreFile(root: string, hash: string, path: string): Promise<void> {
+
+    return call(() => BrowseService.Restore(root, hash, path));
+  }
+
+  /** Schrijft bestand `path` zoals het in commit `hash` stond naar `file` (uit de opslaan-dialoog). */
+  saveFileCopy(root: string, hash: string, path: string, file: string): Promise<void> {
+
+    return call(() => BrowseService.SaveCopy(root, hash, path, file));
+  }
+
   /**
    * Zoekt in de bestanden van de repository van `root`, of met `options.all` ook in de andere open en recente
    * repositories (git grep); afbreekbaar.
@@ -1293,6 +1314,12 @@ export class Backend {
   ciCommitUrl(root: string, hash: string): Promise<string> {
 
     return call(() => ForgeService.CommitURL(root, hash));
+  }
+
+  /** De pagina op de forge van een bestand of map zoals het in commit `hash` stond; leeg zonder forge die de app kent. */
+  fileUrl(root: string, hash: string, item: string, folder: boolean): Promise<string> {
+
+    return call(() => ForgeService.FileURL(root, hash, item, folder));
   }
 
   /**

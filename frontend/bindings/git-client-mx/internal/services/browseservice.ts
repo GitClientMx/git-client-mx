@@ -25,12 +25,22 @@ export function File(root: string, hash: string, path: string): $CancellableProm
 }
 
 /**
+ * Info zegt waar commit hash staat ten opzichte van HEAD, en wat er met item gebeurde (een bestand of map; "" is de hele boom): de laatste
+ * commits tot en met hash, en wat er sindsdien veranderde.
+ */
+export function Info(root: string, hash: string, item: string): $CancellablePromise<$models.BrowseInfo> {
+    return $Call.ByID(2292697195, root, hash, item).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
  * List geeft wat er in map dir van commit hash staat (volledige hash; dir "" is de root): mappen eerst, dan op naam.
  * Een map die er niet is, geeft not_found.
  */
 export function List(root: string, hash: string, dir: string): $CancellablePromise<$models.TreeListing> {
     return $Call.ByID(3492789511, root, hash, dir).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -44,6 +54,23 @@ export function OpenInEditor(root: string, hash: string, path: string, editor: s
     return $Call.ByID(1426993513, root, hash, path, editor);
 }
 
+/**
+ * Restore zet het bestand path in de werkmap terug zoals het in commit hash stond; de index blijft zoals hij was. Net
+ * als Discard is het ongedaan te maken, en bewaart het vangnet de werkmap ervoor.
+ */
+export function Restore(root: string, hash: string, file: string): $CancellablePromise<void> {
+    return $Call.ByID(2106612455, root, hash, file);
+}
+
+/**
+ * SaveCopy schrijft het bestand path zoals het in commit hash stond naar target (uit de opslaan-dialoog): een absoluut
+ * pad, niet in een .git-map. Een bestaand bestand wordt overschreven (de dialoog vroeg daar al om).
+ */
+export function SaveCopy(root: string, hash: string, file: string, target: string): $CancellablePromise<void> {
+    return $Call.ByID(3370020119, root, hash, file, target);
+}
+
 // Private type creation functions
 const $$createType0 = $models.FileContent.createFrom;
-const $$createType1 = $models.TreeListing.createFrom;
+const $$createType1 = $models.BrowseInfo.createFrom;
+const $$createType2 = $models.TreeListing.createFrom;

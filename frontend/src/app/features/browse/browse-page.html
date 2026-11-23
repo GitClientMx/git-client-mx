@@ -1,66 +1,93 @@
-<div class="bar" role="toolbar" aria-label="Navigation">
-  <button type="button" class="bar__button" title="Back (Alt+Left)" aria-label="Back" [disabled]="!canGoBack()" (click)="back()">
-    <app-icon name="chevron" class="bar__arrow bar__arrow--back" [size]="16" />
-  </button>
-  <button type="button" class="bar__button" title="Forward (Alt+Right)" aria-label="Forward" [disabled]="!canGoForward()" (click)="forward()">
-    <app-icon name="chevron" class="bar__arrow bar__arrow--forward" [size]="16" />
-  </button>
-  <button type="button" class="bar__button" title="Up one level (Backspace)" aria-label="Up" [disabled]="!canGoUp()" (click)="up()">
-    <app-icon name="chevron" class="bar__arrow bar__arrow--up" [size]="16" />
-  </button>
-
-  <nav class="crumbs" aria-label="Path in commit {{ shortRev() }}">
-    <span class="crumbs__rev selectable" title="Files as they were in this commit">{{ shortRev() }}</span>
-    <button type="button" class="crumbs__part" (click)="goTo('')">/</button>
-    @for (crumb of crumbs(); track crumb.dir; let last = $last) {
-      @if (last && path() !== '') {
-        <span class="crumbs__current selectable">{{ crumb.name }}</span>
-      } @else {
-        <button type="button" class="crumbs__part" (click)="goTo(crumb.dir)">{{ crumb.name }}</button>
-        <span class="crumbs__separator" aria-hidden="true">/</span>
-      }
+<header class="head" [class.head--old]="info() !== null && !info()?.latest">
+  <span class="tile" [class.tile--old]="info() !== null && !info()?.latest" aria-hidden="true">
+    <app-icon [name]="info() !== null && !info()?.latest ? 'history' : 'folder'" [size]="15" />
+  </span>
+  <span class="head__text">
+    <h1 class="head__title">Browse files</h1>
+    @if (info(); as known) {
+      <span class="head__summary">
+        @if (known.latest) {
+          As they are in the latest commit on <span class="mono">{{ known.branch || 'HEAD' }}</span>
+        } @else {
+          As they were in <span class="mono">{{ shortRev() }}</span>
+        }
+        @if (known.commit.subject) {
+          · “{{ known.commit.subject }}” · {{ timeAgo(known.commit.when) }}
+        }
+        @if (!known.latest && known.behind > 0) {
+          · {{ known.behind === 1 ? '1 commit' : known.behind + ' commits' }} behind <span class="mono">{{ known.branch || 'HEAD' }}</span>
+        }
+      </span>
+    } @else if (rev() !== '') {
+      <span class="head__summary">As they were in <span class="mono">{{ shortRev() }}</span></span>
     }
-  </nav>
-
-  @if (file(); as shown) {
-    <span class="crumbs__actions">
-      @if (!shown.binary && !shown.tooLarge) {
-        <button type="button" class="button button--small" title="Open this file, as it was in this commit, read-only in your editor (set it under Settings)" (click)="openInEditor()">
-          <app-icon name="file" [size]="14" />
-          Open in editor
-        </button>
+  </span>
+  @if (rev() !== '') {
+    <button type="button" class="button button--small head__commit" title="Which commit you look at" [cdkMenuTriggerFor]="commitMenu">
+      <app-icon name="branch" [size]="13" />
+      @if (info()?.latest && info()?.branch) {
+        <span class="mono">{{ info()?.branch }}</span>
       }
-      <button type="button" class="button button--small" title="All commits that changed this file" (click)="navigation.showHistory(shown.path)">
-        <app-icon name="history" [size]="14" />
-        History
-      </button>
-      <button
-        type="button"
-        class="button button--small"
-        title="Claude tells how this file became what it is, from its commits. The commit messages and changed lines are sent to Anthropic."
-        (click)="tellStory()"
-      >
-        <app-icon name="history" [size]="14" />
-        Story
-      </button>
-      <button type="button" class="button button--small" title="Who last changed each line, as of this commit" (click)="navigation.showBlame(shown.path, shown.hash)">
-        <app-icon name="blame" [size]="14" />
-        Blame
-      </button>
-    </span>
+      <span class="mono head__hash">{{ shortRev() }}</span>
+      <app-icon name="chevron" [size]="12" />
+    </button>
+    @if (info() !== null && !info()?.latest) {
+      <button type="button" class="quiet quiet--accent" (click)="toLatest()">Back to the latest</button>
+    }
   }
-</div>
-
-@if (openError(); as failure) {
-  <app-error-banner [message]="describe(failure)" [detail]="failure.detail" (dismissed)="openError.set(null)" />
-}
+  <span class="head__spacer"></span>
+  <button type="button" class="quiet quiet--accent" title="A map of the folders: who works where, what changes together" (click)="tour()">
+    <app-icon name="sparkles" [size]="14" />
+    Tour of the repository
+  </button>
+</header>
 
 @if (rev() === '') {
   <p class="message">This branch has no commits yet. Once it has, the files of the current commit show here.</p>
 } @else {
-  <div class="explorer" [style.grid-template-columns]="treeWidth() + 'px 5px 1fr'">
+  <div class="bar" role="toolbar" aria-label="Navigation">
+    <button type="button" class="bar__button" title="Back (Alt+Left)" aria-label="Back" [disabled]="!canGoBack()" (click)="back()">
+      <app-icon name="chevron" class="bar__arrow bar__arrow--back" [size]="16" />
+    </button>
+    <button type="button" class="bar__button" title="Forward (Alt+Right)" aria-label="Forward" [disabled]="!canGoForward()" (click)="forward()">
+      <app-icon name="chevron" class="bar__arrow bar__arrow--forward" [size]="16" />
+    </button>
+    <button type="button" class="bar__button" title="Up one level (Backspace)" aria-label="Up" [disabled]="!canGoUp()" (click)="up()">
+      <app-icon name="chevron" class="bar__arrow bar__arrow--up" [size]="16" />
+    </button>
+
+    <nav class="crumbs" aria-label="Path in commit {{ shortRev() }}">
+      @if (path() === '' && dir() === '') {
+        <span class="crumbs__current">{{ repositoryName() }}</span>
+      } @else {
+        <button type="button" class="crumbs__part" (click)="goTo('')">{{ repositoryName() }}</button>
+      }
+      @for (crumb of crumbs(); track crumb.dir; let last = $last) {
+        <span class="crumbs__separator" aria-hidden="true">/</span>
+        @if (last) {
+          <span class="crumbs__current selectable">{{ crumb.name }}</span>
+        } @else {
+          <button type="button" class="crumbs__part" (click)="goTo(crumb.dir)">{{ crumb.name }}</button>
+        }
+      }
+    </nav>
+
+    <span class="search">
+      <app-icon name="search" [size]="13" />
+      @if (file() !== null) {
+        <input type="search" class="search__input" placeholder="Find in this file" aria-label="Find in this file" [value]="find()" (input)="onFind($event)" />
+        @if (find().trim() !== '') {
+          <span class="search__count">{{ matchCount() }}</span>
+        }
+      } @else {
+        <input type="search" class="search__input" placeholder="Filter this folder" aria-label="Filter this folder" [value]="filter()" (input)="onFilter($event)" />
+      }
+    </span>
+  </div>
+
+  <div class="explorer" [style.grid-template-columns]="treeWidth() + 'px 5px minmax(0, 1fr) var(--dossier-width)'">
     <aside class="explorer__tree" aria-label="Folders">
-      <app-browse-tree [root]="repositoryRoot()" [rev]="rev()" [current]="shownDir()" [label]="shortRev()" (navigate)="goTo($event)" />
+      <app-browse-tree [root]="repositoryRoot()" [rev]="rev()" [current]="shownDir()" [label]="repositoryName()" (navigate)="goTo($event)" />
     </aside>
 
     <div class="splitter" appSplitter [(size)]="treeWidth" [min]="140" [max]="520" aria-label="Width of the folder tree"></div>
@@ -73,15 +100,15 @@
       } @else if (listing(); as shown) {
         @if (shown.entries.length === 0) {
           <p class="message">This folder is empty.</p>
+        } @else if (entries().length === 0) {
+          <p class="message">Nothing in this folder matches “{{ filter().trim() }}”.</p>
         } @else {
-          <div class="list" tabindex="0" role="grid" aria-label="Files" [attr.aria-rowcount]="entries().length + 1" >
+          <div class="list" tabindex="0" role="grid" aria-label="Files" [attr.aria-rowcount]="entries().length + 1">
             <div class="list__row list__row--head" role="row">
               <span class="list__cell list__cell--name" role="columnheader" [attr.aria-sort]="ariaSort('name')">
                 <button type="button" class="list__sort" (click)="sortBy('name')">Name {{ sortMark('name') }}</button>
               </span>
-              <span class="list__cell list__cell--type" role="columnheader" [attr.aria-sort]="ariaSort('type')">
-                <button type="button" class="list__sort" (click)="sortBy('type')">Type {{ sortMark('type') }}</button>
-              </span>
+              <span class="list__cell list__cell--heat" role="columnheader"><span class="visually-hidden">Hotspot</span></span>
               <span class="list__cell list__cell--size" role="columnheader" [attr.aria-sort]="ariaSort('size')">
                 <button type="button" class="list__sort" (click)="sortBy('size')">Size {{ sortMark('size') }}</button>
               </span>
@@ -104,7 +131,11 @@
                   <app-icon [name]="item.kind === 'directory' || item.kind === 'submodule' ? 'folder' : 'file'" [size]="14" />
                   <span class="entry__name">{{ item.name }}</span>
                 </span>
-                <span class="list__cell list__cell--type" role="gridcell">{{ entryType(item) }}</span>
+                <span class="list__cell list__cell--heat" role="gridcell">
+                  @if (heat(item); as hot) {
+                    <span class="heat" [class.heat--high]="hot.high" [title]="hot.why">{{ hot.label }}</span>
+                  }
+                </span>
                 <span class="list__cell list__cell--size entry__size" role="gridcell">
                   @if (item.kind === 'file' || item.kind === 'symlink') {
                     {{ formatSize(item.size) }}
@@ -120,17 +151,39 @@
         } @else if (shown.tooLarge) {
           <p class="message">This file is too large to show here.</p>
         } @else {
-          <pre class="code selectable" tabindex="0" aria-label="Contents of {{ shown.path }}"><code>@for (line of lines(); track $index) {<span class="code__line"><span class="code__number" aria-hidden="true">{{ $index + 1 }}</span>@for (token of line; track $index) {<span [class]="'tok-' + token.kind">{{ token.text }}</span>}<span>{{ '\n' }}</span></span>}</code></pre>
+          <pre class="code selectable" tabindex="0" aria-label="Contents of {{ shown.path }}"><code>@for (line of lines(); track $index) {<span class="code__line" [class.code__line--match]="found().has($index)"><span class="code__number" aria-hidden="true">{{ $index + 1 }}</span>@for (token of line; track $index) {<span [class]="'tok-' + token.kind">{{ token.text }}</span>}<span>{{ '\n' }}</span></span>}</code></pre>
         }
       }
     </section>
-  </div>
 
-  <footer class="status" role="status">
-    @if (file(); as shown) {
-      {{ shown.path }}{{ shown.binary || shown.tooLarge ? '' : '   |   ' + plural(lines().length, 'line') }}   |   {{ formatSize(shown.size) }}
-    } @else {
-      {{ status() }}
-    }
-  </footer>
+    <aside class="explorer__dossier" aria-label="Chosen item">
+      <app-browse-dossier
+        [rev]="rev()"
+        [item]="dossierItem()"
+        [opened]="file() !== null"
+        [lines]="fileLines()"
+        [contents]="dossierContents()"
+        (open)="openFromDossier($event)"
+      />
+    </aside>
+  </div>
 }
+
+<ng-template #commitMenu>
+  <div class="menu" cdkMenu>
+    @if (info() !== null && !info()?.latest) {
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="toLatest()">
+        <span>The latest on {{ info()?.branch || 'HEAD' }}</span>
+        <span class="menu__hint">Browse the files as they are now</span>
+      </button>
+    }
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="pickInHistory()">
+      <span>Pick a commit in History…</span>
+      <span class="menu__hint">Choose a commit, then Browse files from its menu</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyHash()">
+      <span>Copy commit hash</span>
+      <span class="menu__hint mono">{{ rev() }}</span>
+    </button>
+  </div>
+</ng-template>

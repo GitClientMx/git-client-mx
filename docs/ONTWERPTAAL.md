@@ -232,6 +232,23 @@ bekijkt, wat je zoekt, wat je vraagt.
   zoeken in wijzigingen de tijd, de voortgang en *Stop*.
 - **Wat je vraagt**, rechts: *Ask Claude* en *Explore ▾* (Who wrote what, Tour of the repository).
 
+### Browse files
+
+Canvas D14, `features/browse/browse-page` en `browse-dossier`. Opgezet zoals de Command log:
+
+- **De kop:** één zin over de commit ("As they are in the latest commit on main · '…' · 12 min ago"), de
+  commit als knop met een menu (de nieuwste, kiezen in History, de hash kopiëren) en rechts *Tour of the
+  repository*. Een oudere commit kleurt de kop amber, met "31 commits behind main" en *Back to the latest*.
+  In History opent het menu op een commit (en op een bestand in de details) *Browse files* op die commit.
+- **De balk:** Terug, Vooruit, Omhoog, het pad als links, en zoeken: *Filter this folder* of, bij een
+  open bestand, *Find in this file* (de regels met een treffer kleuren).
+- **In het midden** de map (naam, een chip *Warm* of *Hot* voor een hotspot, grootte) of het bestand.
+- **Rechts** wat gekozen is als dossier: een bestand, een map, of zonder keuze de map zelf. De knoppen
+  (*Open*, *Open in editor*, *Blame*, *History*; *Changes since then* als hoofdknop als het pad na deze
+  commit veranderde) en ⋯ met *Restore this version…*, *Save a copy…*, *Story*, *Who wrote what*, en
+  *Copy path / contents / link to this version*. Daaronder *Since this commit*, *Last changed*, een
+  kaartje als het een hotspot is (of de heetste bestanden in een map), en de feiten.
+
 ### Command log
 
 Canvas D13, `features/command-log/command-log-page`. Zien welk commando bij welke knop hoorde:

@@ -90,6 +90,14 @@ export function CreatePullRequest(root: string, input: $models.PullRequestInput)
 }
 
 /**
+ * FileURL geeft de pagina op de forge van bestand of map item zoals het in commit hash stond, om te delen. Leeg als de
+ * remote geen forge heeft die de app kent. De commit moet gepubliceerd zijn: anders kent de forge hem niet.
+ */
+export function FileURL(root: string, hash: string, item: string, folder: boolean): $CancellablePromise<string> {
+    return $Call.ByID(337650497, root, hash, item, folder);
+}
+
+/**
  * ForgeAccounts geeft de hosts die Instellingen toont: die van de remote van root (als er een
  * repository open is), die waarvoor de app een forge onthield en die met een token.
  */
