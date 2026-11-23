@@ -698,6 +698,64 @@ async function guideShots() {
   });
   await shot(page, 'settings-mcp');
   await page.context().close();
+
+  // De tab Repository. De demo heeft geen forge, dus het antwoord van de forge wordt hier verzonnen:
+  // de aanroep RepositoryActivity (methode 2341415131) krijgt vaste runs, pull requests en issues.
+  page = await open(demo);
+  await fakeForge(page);
+  await page.evaluate((path) => {
+    // Een push van een paar minuten terug waarvan de run nog loopt: de balk bovenin volgt hem.
+    globalThis.localStorage.setItem('git-client-mx.followed-push', JSON.stringify({ root: path, sha: 'c0ffee1234567890', at: Date.now() - 60_000 }));
+  }, demo);
+  await page.reload();
+  await page.getByRole('navigation', { name: 'Views' }).waitFor();
+  await goTo(page, 'Repository');
+  await page.getByText('Add the Scheveningen station').first().waitFor();
+  await shot(page, 'repository-tab');
+  await page.context().close();
+}
+
+/** Laat de tab Repository een verzonnen antwoord van de forge zien (de demo-repository heeft geen forge). */
+async function fakeForge(page) {
+
+  const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const run = (title, branch, sha, state, minutes) => ({ name: 'ci', title, branch, sha, event: 'push', state, url: 'https://forge.example/tidewatch/actions/runs/' + sha, started: ago(minutes) });
+  const activity = {
+    supported: true,
+    name: 'pull request',
+    runs: [
+      run('Add the Scheveningen station', 'main', 'c0ffee1234567890', 'running', 1),
+      run('Round tide heights to centimetres', 'main', 'b4d5e6f7a8b9c0d1', 'passed', 95),
+      run('Fix the harmonic offset for Den Helder', 'fix/den-helder', 'a1b2c3d4e5f60718', 'failed', 240),
+      run('Add harmonic constituents for three Dutch stations', 'main', '9e8d7c6b5a493827', 'passed', 1500),
+    ],
+    issues: [
+      { number: 31, url: 'https://forge.example/tidewatch/issues/31', title: 'Tide table is one hour off after the clocks change', author: 'jo', comments: 4, updated: ago(300) },
+      { number: 28, url: 'https://forge.example/tidewatch/issues/28', title: 'Support Vlissingen', author: 'priya', comments: 0, updated: ago(2000) },
+    ],
+    requests: [
+      { number: 34, url: 'https://forge.example/tidewatch/pulls/34', title: 'Show the next high tide on the start page', author: 'priya', draft: false, head: 'feature/next-tide', base: 'main', updated: ago(120) },
+      { number: 33, url: 'https://forge.example/tidewatch/pulls/33', title: 'Cache station data between runs', author: 'jo', draft: true, head: 'feature/cache', base: 'main', updated: ago(900) },
+    ],
+    reason: '',
+    running: true,
+  };
+
+  await page.route('**/wails/runtime', async (route) => {
+    let methodID;
+
+    try {
+      methodID = JSON.parse(route.request().postData() ?? '{}').args?.methodID;
+    } catch {
+      methodID = undefined;
+    }
+
+    if (methodID === 2341415131) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(activity) });
+    } else {
+      await route.continue();
+    }
+  });
 }
 
 /** De screenshots voor de README. */

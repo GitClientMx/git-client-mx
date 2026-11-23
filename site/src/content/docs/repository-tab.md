@@ -24,6 +24,8 @@ or Codeberg. It has three lists:
 
 Each list shows at most 15 lines.
 
+![The Repository tab with the latest runs, two open pull requests and two open issues, and CI running in the top bar](../../assets/screenshots/repository-tab.png)
+
 Click a line to open it on the forge, in your browser. The tab only reads: you can't comment or merge from here.
 
 At the top, a line counts what is there, and says **CI running** while a run is still going. **Refresh** asks the
