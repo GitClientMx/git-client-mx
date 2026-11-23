@@ -475,6 +475,14 @@ async function open(repository, { theme = 'light', width = 1400, height = 860 } 
   await page.reload();
   await page.getByRole('navigation', { name: 'Views' }).waitFor();
 
+  // De demo staat op Windows met CRLF; de melding over regeleinden hoort niet in elk plaatje.
+  const dismiss = page.locator('app-health-notice').getByRole('button', { name: 'Dismiss' });
+
+  if (await dismiss.first().waitFor({ timeout: 10_000 }).then(() => true, () => false)) {
+
+    await dismiss.first().click();
+  }
+
   return page;
 }
 
@@ -511,6 +519,22 @@ async function shot(page, name) {
   console.log(`${guide ? 'site/src/assets/screenshots' : 'docs/screenshots'}/${name}.png`);
 }
 
+/** Een weergave die geen vaste tab is, opent uit het menu van Look up; een geopende tab klik je direct. */
+async function goTo(page, label) {
+
+  const views = page.getByRole('navigation', { name: 'Views' });
+  const tab = views.getByRole('link', { name: label });
+
+  if (await tab.count() > 0) {
+
+    await tab.first().click();
+    return;
+  }
+
+  await views.getByRole('button', { name: 'Look up' }).click();
+  await page.getByRole('menuitem', { name: new RegExp(`^${label}`) }).click();
+}
+
 /** De rij van een commit in History, aan de hand van zijn onderwerp. */
 function commitRow(page, subject) {
 
@@ -536,10 +560,10 @@ async function guideShots() {
   await shot(page, 'command-palette');
   await page.keyboard.press('Escape');
 
-  await page.getByRole('link', { name: 'Branches' }).click();
+  await goTo(page, 'Branches');
   await shot(page, 'branches');
 
-  await page.getByRole('link', { name: 'Stashes' }).click();
+  await goTo(page, 'Parked work');
   await shot(page, 'stashes');
 
   // History met een merge-commit geselecteerd: de open stip en de opmerking over de eerste ouder.
@@ -572,13 +596,16 @@ async function guideShots() {
   await page.keyboard.press('Escape');
   await page.locator('.reset').waitFor({ state: 'detached' });
 
-  // Blame, en de geschiedenis van een paar regels: de knop in het diff-paneel van History.
+  // Blame, en de geschiedenis van een paar regels: het bestandsmenu in de details van een commit.
   await commitRow(page, 'Fix the low tide detection').click();
-  await page.getByRole('button', { name: 'Blame' }).first().click();
+  await page.locator('app-commit-details [data-path="src/tides.ts"]').first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: /^Blame/ }).click();
   await page.locator('.row').first().waitFor();
-  // Bovenaan komt alles van één commit; verderop zie je meer auteurs en data.
-  await page.locator('.row[data-line="44"]').evaluate((row) => row.scrollIntoView({ block: 'center' }));
+  // Het bestand is 49 regels (980 px): een hoger venster toont het hele bestand, met elke groep van een commit en zijn auteur.
+  await page.setViewportSize({ width: 1400, height: 1180 });
+  await page.locator('.row[data-line="49"]').waitFor();
   await shot(page, 'blame');
+  await page.setViewportSize({ width: 1400, height: 860 });
 
   await page.locator('.row__number[data-number="38"]').click();
   await page.locator('.row__number[data-number="40"]').click({ modifiers: ['Shift'] });
@@ -624,7 +651,7 @@ async function guideShots() {
 
   // Lost & found: de commits die op geen branch meer staan, en de snapshots.
   page = await open(lost);
-  await page.getByRole('link', { name: 'Lost & found' }).click();
+  await goTo(page, 'Lost & found');
   await page.getByRole('button', { name: /Remember the favourites/ }).first().click();
   await page.getByText('Restore as branch…').first().waitFor();
   await shot(page, 'lost-found');
@@ -658,7 +685,7 @@ async function guideShots() {
   await page.getByText('MCP endpoint', { exact: true }).first().click();
   await page.getByLabel('Enable endpoint').check();
   // Een eigen poort: de standaardpoort is bezet als de echte app op deze computer draait.
-  await page.getByLabel('Port').fill('39777');
+  await page.getByRole('textbox', { name: 'Port', exact: true }).fill('39777');
   await page.getByRole('button', { name: 'Save' }).first().click();
   await page.getByText(/Listening on/).first().waitFor();
   // In servermodus staat hier "cannot be copied to the clipboard"; in de echte app staan er knoppen.
@@ -691,7 +718,7 @@ async function readmeShots() {
   await page.getByRole('option').nth(3).click().catch(() => undefined);
   await shot(page, 'history');
 
-  await page.getByRole('link', { name: 'Branches' }).click();
+  await goTo(page, 'Branches');
   await shot(page, 'branches');
 
   await page.getByRole('link', { name: 'Worktrees' }).click();

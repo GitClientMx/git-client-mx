@@ -45,7 +45,7 @@ Apart from `Ctrl+K`, the shortcuts are ignored while the cursor is in a text fie
 | `Ctrl+1` | Go to **Changes** | Yes |
 | `Ctrl+2` | Go to **History** | Yes |
 | `Ctrl+3` | Go to **Branches** | Yes |
-| `Ctrl+4` | Go to **Stashes** | Yes |
+| `Ctrl+4` | Go to **Parked work** (stashes) | Yes |
 | `Ctrl+5` | Go to **Worktrees** | Yes |
 | `Ctrl+6` | Go to **Lost & found** | Yes |
 | `Ctrl+,` | Go to **Settings** | No |

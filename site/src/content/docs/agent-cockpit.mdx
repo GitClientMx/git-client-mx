@@ -18,21 +18,27 @@ Each agent works in its own **worktree**: a second folder for the same repositor
 Nothing one agent does touches another agent's files, and everything is still one repository, so merging
 is an ordinary git merge.
 
-The **cockpit** is the **Worktrees** view (`Ctrl+5`). It lists your main folder and every agent, and
-tells you the things you would otherwise have to find out one terminal at a time.
+The **cockpit** is the **Worktrees** view (`Ctrl+5`). On the left it lists your main folder and every agent, in
+sections: **Needs you** first (a conflict, a failed check, a question), then **Ready**, **Working** and **Other**
+(your own folder). Click one, and on the right you get its **dossier**: what it did, which files it changed, the diff,
+and the one decision that is yours.
 
-![The Worktrees view with the main folder and two agents on the left, and for the selected agent rate-limit the branch, how far ahead and behind it is, a warning about a file that tidewatch is changing too, and the files it changed](../../assets/screenshots/cockpit.png)
+![The Worktrees view with the agents in sections on the left, and for the selected agent rate-limit its steps, the files and diff, what to check before merging, and the Merge into main button](../../assets/screenshots/cockpit.png)
 
 For each agent, the list shows:
 
 - **What it is doing.** *Running* when Claude Code is working in it, *Idle* when it is not. An agent
   that reports its own progress shows what it says: *Working*, *Waiting for you*, *Done* or *Blocked*.
-- **How far it is.** *↑2 ↓2 against main* means two commits that main doesn't have, and two commits
-  of main that it doesn't have. Next to that: the files that are not committed yet.
-- **Where it will clash.** *Same 2 files as api-docs right now* means that if both were merged, those
-  files would conflict. *tidewatch is changing this file too, and not everything is committed yet*
-  catches it earlier still: two agents editing the same file **right now**, before either has
-  committed.
+- **How far it is.** *1 commit · ready to review*, or how many commits it has that main doesn't. The dossier says
+  the same with arrows: *↑2 ↓2 against main* means two commits that main doesn't have, and two commits of main that it
+  doesn't have. Next to that: the files that are not committed yet.
+- **Where it will clash.** A small label under the row: *Same 2 files as api-docs right now* means that two
+  worktrees are changing the same files **right now**, before either has committed. A conflict that a merge would
+  cause is caught too, and puts the agent under **Needs you**.
+
+At the top of the dossier, the steps *Asked, Built, Tested, You review, Merged* show where this agent is. Under
+**Before you merge** are the things to know first, such as *Your working copy edits the same files* or *Merges
+cleanly into main*, and whether the merge queue has tested it yet.
 
 The clash check uses `git merge-tree`, which tries the merge in memory. No working folder is touched.
 
@@ -40,26 +46,23 @@ The clash check uses `git merge-tree`, which tries the merge in memory. No worki
 
 Press **New agent…**.
 
-![The New agent dialog with a name, a task, the number of attempts and where to start Claude Code](../../assets/screenshots/new-agent.png)
+![The New agent dialog with a name, a task, the kind of task, the number of attempts and where to start Claude Code](../../assets/screenshots/new-agent.png)
 
 - **Name** becomes the branch `agent/<name>` and the folder `.claude/worktrees/<name>`, made from
   your current branch. The dialog shows the exact names before you confirm.
 - **Task** (optional) is the first thing Claude Code is asked to do.
+- **Kind of task** (optional) is a word of your own, such as *refactor* or *bugfix*, to find the task back in the
+  [prompt library](../learn-from-agents/).
+- **Attempts** is 1, 2 or 3; see [Try the same task more than once](#one-task-several-attempts-best-of-n) below.
 - **Start Claude Code** says where it runs: in a terminal window, or inside the app.
 
-The agent then appears in the list. For an existing agent, select it and use the buttons above its
-details:
+The agent then appears in the list. Select it, and the bar at the bottom of its dossier holds what you can do:
 
 | Button | What it does |
 |---|---|
-| **Open as tab** | Opens the agent's worktree as its own tab, with Changes, History and the rest |
-| **Start Claude Code** / **Start in app** | Starts a session in its folder, in a terminal or inside the app |
-| **Open in Claude Desktop** | Opens the folder in the Claude desktop app |
-| **Add to merge queue** | Tests and reviews its work before it lands; see [the merge queue](../merge-queue/) |
-| **Hand over…** | Puts a note together from what the app knows about this agent, to give to a new agent; see [Hand over to a new agent](../learn-from-agents/#hand-over-to-a-new-agent) |
-| **Create pull request…** | Pushes the branch and asks the forge for a review instead; see [below](#review-on-the-forge-instead-of-merging-here) |
-| **Merge into main…** | Merges the agent's commits into your branch, with a merge commit |
-| **Remove…** | Removes the worktree, after asking |
+| **Merge into main…** | The main button. Merges the agent's commits into your branch, with a merge commit. It changes with the state: **Pick this one…** for one of several attempts, **Land in main…** once the merge queue has tested it, **Send back to &lt;agent&gt;** when the queue found a problem |
+| **Continue in Claude Code** | Menu: **Start Claude Code** (terminal), **Start in app**, or **Open in Claude Desktop** |
+| **⋯** (More actions) | **Add to merge queue** (tests and reviews its work before it lands; see [the merge queue](../merge-queue/)), **Create pull request…** (see [below](#review-on-the-forge-instead-of-merging-here)), **Fix CI failure**, **New agent on top…**, **Hand over…** (a note from what the app knows about this agent, for a new agent; see [Hand over to a new agent](../learn-from-agents/#hand-over-to-a-new-agent)), **Open as tab** (the worktree as its own tab, with Changes, History and the rest), **Copy path** and **Remove…** |
 
 ## Build on another agent
 
@@ -106,7 +109,7 @@ If you have ten tasks, you do not start ten agents: the machine and your subscri
 **Queue task…** in the toolbar to put a task in the **task queue** instead. A task has a **title**, the **task** for
 Claude Code, and the number of **attempts** (1 to 3, as in best of N). Nothing starts.
 
-The queue sits above the worktree list, the next task on top. Per task you can **Start** it, **Edit…** it, move it
+The queue is on the board under the worktree list (**Around the agents**), the next task on top. Per task you can **Start** it, **Edit…** it, move it
 **up or down**, or **Remove** it. **Start next** starts the top one. Starting makes the agent worktree (or the group
 of attempts) and begins Claude Code in it, in the terminal panel, and takes the task out of the queue. The worktree
 and branch are named after the title: `Add the DB schema!` becomes `add-the-db-schema` on `agent/add-the-db-schema`.
@@ -118,8 +121,8 @@ and branch are named after the title: `Add the DB schema!` becomes `add-the-db-s
 
 ### Routines and earlier tasks
 
-Above the worktrees is a list of **Routines**: ready-made tasks, such as **Fix newly failing tests**, that you start with **Run now** and that only
-propose a branch for the merge queue. Under the queue there is a **Prompt library** with every task you gave an agent and how it ended, and **Use as template** puts
+On the same board is a list of **Routines**: ready-made tasks, such as **Fix newly failing tests**, that you start with **Run now** and that only
+propose a branch for the merge queue. Next to it is the **Prompt library** with every task you gave an agent and how it ended, and **Use as template** puts
 one of them in **New agent…**. Both are explained in [Learn from what agents get wrong](../learn-from-agents/).
 
 ## One task, several attempts (best of N)
