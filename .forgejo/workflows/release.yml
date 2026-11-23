@@ -34,6 +34,9 @@ on:
     inputs:
       tag:
         description: 'Een release van Codeberg ook hier zetten, bijv. v0.21.0. Leeg: een proefbuild zonder release.'
+        # Zonder type toont Forgejo 11 geen tekstveld maar "invalid input type" (templates/repo/actions/dispatch.tmpl),
+        # en een leeg veld zonder default laat hij uit de inputs weg.
+        type: string
         required: false
         default: ''
 
