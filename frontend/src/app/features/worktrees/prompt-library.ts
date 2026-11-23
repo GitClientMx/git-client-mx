@@ -6,6 +6,7 @@ import { PromptRecord } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { inputValue, plural } from '../../shared/format';
 import { ErrorBanner } from '../../shared/ui/error-banner';
+import { Icon } from '../../shared/ui/icon';
 import {
   labelOptions,
   labelSummary,
@@ -34,7 +35,7 @@ const FILTERS: readonly (PromptOutcome | 'all')[] = ['all', 'clean', 'repaired',
  */
 @Component({
   selector: 'app-prompt-library',
-  imports: [DatePipe, ErrorBanner],
+  imports: [DatePipe, ErrorBanner, Icon],
   templateUrl: './prompt-library.html',
   styleUrl: './prompt-library.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -64,6 +65,11 @@ export class PromptLibrary {
   });
   protected readonly shown = computed(() => (this.all() ? this.matching() : this.matching().slice(0, SHOWN)));
   protected readonly hidden = computed(() => this.matching().length - this.shown().length);
+
+  /** De stapjes tot er genoeg is om te vergelijken: gevuld wat al afliep. */
+  protected readonly progress = computed(() =>
+    Array.from({ length: this.prompts.minSample() }, (_, i) => i < this.prompts.finished()),
+  );
 
   /** Het aantal bij een filter. */
   protected count(filter: PromptOutcome | 'all'): number {

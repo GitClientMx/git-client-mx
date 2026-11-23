@@ -227,10 +227,11 @@ describe('Best-of-N in de cockpit', () => {
 
       const root = await render();
 
-      expect(texts(root, '.master-detail__list > .pick-list > li > .pick .worktree__name')).toEqual(['demo', 'fix', 'other']);
-      expect(texts(root, '.group__attempts .worktree__name')).toEqual(['fix-1', 'fix-2', 'fix-3']);
-      expect(texts(root, '.group .label')[0]).toBe('3 attempts');
-      expect(texts(root, '.group > .pick .worktree__meta')).toContain('Do fix');
+      // De opdracht staat op de plek van zijn eerste poging, met de pogingen eronder.
+      expect(texts(root, '.worktree__name')).toEqual(['fix', 'attempt 1', 'attempt 2', 'attempt 3', 'other', 'demo']);
+      expect(root.querySelectorAll('.pick--child')).toHaveLength(3);
+      expect(texts(root, '.group .chip')).toEqual(['3 attempts']);
+      expect(texts(root, '.group .worktree__line')).toEqual(['Do fix']);
     });
 
     it('vergelijkt de pogingen: commits, diffstat, looptijd, wachtrij, tests, rondes, review en smells', async () => {
@@ -300,9 +301,9 @@ describe('Best-of-N in de cockpit', () => {
       await vi.waitFor(() => expect(root.querySelectorAll('.attempt')).toHaveLength(2));
       button(root.querySelector('.compare') as HTMLElement, 'fix-2')?.click();
 
-      await vi.waitFor(() => expect(root.querySelector('app-worktree-details .header__title')?.textContent).toContain('fix-2'));
+      await vi.waitFor(() => expect(root.querySelector('app-worktree-details .head__title')?.textContent).toContain('fix-2'));
       expect(root.querySelector('app-attempt-group')).toBeNull();
-      expect(texts(root, 'app-worktree-details .header__meta').join(' ')).toContain('Attempt 2 of the task fix');
+      expect(texts(root, 'app-worktree-details .attempt-of').join(' ')).toContain('Attempt 2 of the task fix');
 
       button(root.querySelector('app-worktree-details') as HTMLElement, 'fix')?.click();
       await vi.waitFor(() => expect(root.querySelectorAll('.attempt')).toHaveLength(2));

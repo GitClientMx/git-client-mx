@@ -21,11 +21,11 @@ test('toont agent-worktrees met hun conflicten, en haalt er een weg met zijn bra
   await openRepositories(page, repository);
   await page.getByRole('link', { name: 'Worktrees' }).click();
 
-  const list = page.getByRole('region', { name: 'Worktrees' });
+  const list = page.getByRole('navigation', { name: 'Worktrees' });
   const item = (name: string) => list.getByRole('listitem').filter({ has: page.locator('.worktree__name', { hasText: name }) });
 
   await expect(list.getByRole('listitem')).toHaveCount(3);
-  await expect(item('login')).toContainText('agent/login · ↑1 ↓1');
+  // login vraagt je: hij botst met main, en met docs (de chip).
   await expect(item('login')).toContainText('Conflicts with main in 1 file');
   await expect(item('login')).toContainText('Conflicts with docs in 1 file');
 
@@ -34,9 +34,11 @@ test('toont agent-worktrees met hun conflicten, en haalt er een weg met zijn bra
 
   // docs kiezen: zijn bestanden tegenover main, en dan weg, met zijn branch.
   await item('docs').click();
-  await expect(page.getByRole('region', { name: 'Committed changes' })).toContainText('2 files changed since main');
+  await expect(page.locator('app-worktree-details .files__count')).toHaveText('2');
 
-  await page.getByRole('button', { name: 'Remove…' }).click();
+  // Remove… staat onder ⋯ in de beslissing.
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: /^Remove…/ }).click();
 
   const dialog = page.getByRole('alertdialog', { name: 'Remove the worktree docs?' });
 

@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, worktree, worktreeList } from '../../testing/fake-backend';
+import { fromMenu } from '../../testing/worktrees-page';
 import { WorktreesPage } from './worktrees-page';
 
 describe('Agent-ketens in de cockpit', () => {
@@ -43,7 +44,7 @@ describe('Agent-ketens in de cockpit', () => {
     // De pagina kiest zelf de eerste agent zodra de lijst er is; blijf kiezen tot de details de onze tonen.
     await vi.waitFor(() => {
       TestBed.inject(WorktreeStore).select(chosen.path);
-      expect(root.querySelector('app-worktree-details .header__title')?.textContent).toContain(chosen.name);
+      expect(root.querySelector('app-worktree-details .head__title')?.textContent).toContain(chosen.name);
     });
   }
 
@@ -53,10 +54,10 @@ describe('Agent-ketens in de cockpit', () => {
     await select(root, pending);
 
     expect(root.querySelector('app-worktree-details')?.textContent).toContain('On top of a');
-    expect(root.querySelector('app-worktree-details')?.textContent).toContain('merge that one first');
+    expect(root.querySelector('app-worktree-details')?.textContent).toContain('Merge that one first');
     expect(button(root, 'Merge into')?.disabled).toBe(true);
-    expect(button(root, 'Add to merge queue')?.disabled).toBe(true);
     expect(button(root, 'Merge into')?.title).toContain('Builds on a');
+    expect((await fromMenu(root, 'More actions', 'Add to merge queue')).disabled).toBe(true);
   });
 
   it('laat Merge toe als de ouder erin zit', async () => {
@@ -74,7 +75,7 @@ describe('Agent-ketens in de cockpit', () => {
     const root = await render();
 
     await select(root, a);
-    button(root, 'New agent on top')?.click();
+    (await fromMenu(root, 'More actions', 'New agent on top…')).click();
 
     await vi.waitFor(() => expect(document.querySelector('.new-agent')?.textContent).toContain('from agent/a'));
 

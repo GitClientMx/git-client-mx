@@ -1,101 +1,387 @@
-// De agent-cockpit: links de worktrees, rechts de gekozen worktree. Opgebouwd als Stashes.
+// Worktrees (canvas D10, D11): bovenaan één zin en wat je hier begint; links de worktrees op wat ze
+// van je vragen en de borden rond de agents; rechts de gekozen worktree als dossier, of een bord.
 :host {
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-height: 0;
+  background: var(--color-bg-subtle);
 }
 
-.toolbar {
+.head {
   display: flex;
+  flex: none;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  min-height: 46px;
-  padding: var(--space-2) var(--space-3);
+  gap: var(--space-2) var(--space-3);
+  min-height: 60px;
+  padding: 10px var(--space-4);
   border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg);
 
-  &__status {
-    margin-left: auto;
+  &__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__title {
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+  }
+
+  &__summary {
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
   }
+
+  &__spacer {
+    flex: 1 1 24px;
+  }
 }
 
-// Een korte melding van wat er gebeurde.
+// Een icoonvlak in de toon van wat het is.
+.tile {
+  display: flex;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  border-radius: var(--radius-md);
+
+  app-icon[data-icon] {
+    color: inherit;
+  }
+
+  @each $tone in accent, success, warning, danger {
+    &--#{$tone} {
+      background: color-mix(in srgb, var(--color-#{$tone}) 12%, transparent);
+      color: var(--color-#{$tone});
+    }
+  }
+
+  &--muted {
+    background: var(--color-bg-sunken);
+    color: var(--color-text-muted);
+  }
+}
+
 .notice {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-1);
-  margin: var(--space-2) var(--space-3) 0;
-  padding: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg);
+
+  p {
+    margin: 0;
+  }
 }
 
-.worktree {
+.body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: var(--list-width) 4px minmax(0, 1fr);
+  min-height: 0;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-2) var(--space-2) var(--space-3);
+  overflow-y: auto;
+  background: var(--color-bg);
+
+  &__message {
+    margin: 0;
+    padding: var(--space-3);
+    color: var(--color-text-muted);
+
+    &--error {
+      color: var(--color-danger);
+    }
+  }
+
+  &__spacer {
+    flex: 1;
+    min-height: var(--space-4);
+  }
+}
+
+// Een sectie: een klein label in de toon van de sectie, met een teller.
+.section {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3) var(--space-2) var(--space-1);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+
+  &__count {
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, currentcolor 12%, transparent);
+    letter-spacing: 0;
+    line-height: 18px;
+    text-align: center;
+  }
+
+  @each $tone in accent, success, warning, danger {
+    &--#{$tone} {
+      color: var(--color-#{$tone});
+    }
+  }
+
+  &--muted {
+    color: var(--color-text-muted);
+  }
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pick {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-bg-hover);
+  }
+
+  &--child {
+    padding-left: 26px;
+  }
+
+  &--selected,
+  &--selected:hover {
+    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+    box-shadow: inset 0 0 0 1px var(--color-accent);
+  }
+
+  &--selected .worktree__name {
+    font-weight: 600;
+  }
+
+  &__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
   &__head {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     gap: var(--space-2);
     min-width: 0;
   }
 
+  &__when {
+    flex: none;
+    margin-left: auto;
+    color: var(--color-text-muted);
+    font-size: 11.5px;
+  }
+}
+
+.worktree {
   &__name {
     overflow: hidden;
-    font-weight: 600;
+    font-weight: 500;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  &__state {
-    flex: none;
-    margin-left: auto;
-  }
-
-  &__meta,
-  &__message,
-  &__warning,
-  &__editing,
-  &__queue {
+  &__line {
     overflow: hidden;
     font-size: var(--font-size-sm);
     text-overflow: ellipsis;
     white-space: nowrap;
+
+    &--muted {
+      color: var(--color-text-muted);
+    }
+
+    @each $tone in accent, success, warning, danger {
+      &--#{$tone} {
+        color: var(--color-#{$tone});
+      }
+    }
+  }
+}
+
+// Wat er verder speelt, hoogstens één; de rest in de title.
+.chip {
+  align-self: flex-start;
+  max-width: 100%;
+  margin-top: 3px;
+  overflow: hidden;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  @each $tone in accent, success, warning, danger {
+    &--#{$tone} {
+      background: color-mix(in srgb, var(--color-#{$tone}) 12%, transparent);
+      color: var(--color-#{$tone});
+    }
   }
 
-  &__meta {
+  &--muted {
+    background: var(--color-bg-sunken);
     color: var(--color-text-muted);
   }
+}
 
-  &__warning {
-    color: var(--color-danger);
+// Rond de agents: een rustig lijstje onderaan, zoals Look up in de werkbak.
+.boards {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) 6px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+
+  &__title {
+    margin: 0;
+    padding: 0 6px var(--space-1);
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
   }
 
-  // Nog geen conflict, wel een op komst: twee werkmappen in hetzelfde bestand.
-  &__editing {
-    color: var(--color-warning);
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 6px var(--space-2);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    app-icon[data-icon] {
+      color: var(--color-text-muted);
+    }
+
+    &:hover {
+      background: var(--color-bg-hover);
+    }
+
+    &--selected,
+    &--selected:hover {
+      background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+      box-shadow: inset 0 0 0 1px var(--color-accent);
+      font-weight: 600;
+    }
   }
 
-  &__queue {
-    color: var(--color-accent);
+  &__name {
+    flex: 1;
+    font-weight: 500;
+  }
+
+  &__hint {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    font-weight: 400;
+
+    &--success {
+      color: var(--color-success);
+    }
+
+    &--danger {
+      color: var(--color-danger);
+    }
   }
 }
 
-// Een klein label naast de naam, zoals Main of This tab.
-.label {
-  flex: none;
-  padding: 0 var(--space-1);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+.detail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+
+  &__fill {
+    flex: 1;
+    min-height: 0;
+  }
+}
+
+.message {
+  max-width: 640px;
+  padding: var(--space-6);
   color: var(--color-text-muted);
-  font-size: 11px;
 }
 
-// De pogingen van één opdracht, ingesprongen onder die opdracht.
-.group {
-  &__attempts {
-    margin-left: var(--space-3);
-    padding: 0 0 0 var(--space-1);
-    border-left: 1px solid var(--color-border);
+// Een bord zonder inhoud: wat het is en hoe het zich vult.
+.board-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: 520px;
+  padding: var(--space-6);
+
+  &__title {
+    margin: 0;
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+  }
+
+  &__text {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+}
+
+// Het menu Checks: per controle de naam, rechts de stand, eronder wat hij doet.
+.checks {
+  min-width: 360px;
+
+  &__row {
+    display: flex;
+    gap: var(--space-3);
+    justify-content: space-between;
+    min-width: 0;
+  }
+
+  &__value {
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }

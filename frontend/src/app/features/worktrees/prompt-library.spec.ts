@@ -75,10 +75,16 @@ describe('Promptbibliotheek op de worktrees-pagina', () => {
     await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
 
     const fixture = TestBed.createComponent(WorktreesPage);
+    const root = fixture.nativeElement as HTMLElement;
 
     await fixture.whenStable();
 
-    return fixture.nativeElement as HTMLElement;
+    // De bibliotheek is een bord rond de agents: links kiezen, rechts staat hij.
+    await vi.waitFor(() => expect([...root.querySelectorAll('.boards__item')].some((b) => b.textContent?.includes('Prompt library'))).toBe(true));
+    [...root.querySelectorAll<HTMLButtonElement>('.boards__item')].find((b) => b.textContent?.includes('Prompt library'))?.click();
+    await fixture.whenStable();
+
+    return root;
   }
 
   function texts(scope: ParentNode, selector: string): string[] {
@@ -89,7 +95,8 @@ describe('Promptbibliotheek op de worktrees-pagina', () => {
   it('toont niets zolang er geen opdrachten zijn', async () => {
     const root = await render();
 
-    expect(root.querySelector('app-prompt-library')?.textContent?.trim()).toBe('');
+    await vi.waitFor(() => expect(root.querySelector('.board-empty')?.textContent).toContain('Every task you give an agent here ends up in this library'));
+    expect(root.querySelector('app-prompt-library')).toBeNull();
   });
 
   it('zegt te weinig gegevens onder de drempel en doet geen uitspraak over de beste opdracht', async () => {

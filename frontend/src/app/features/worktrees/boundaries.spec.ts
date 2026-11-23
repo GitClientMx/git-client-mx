@@ -6,6 +6,7 @@ import { AppError } from '../../core/wails/app-error';
 import { BoundaryFile } from '../../core/wails/backend';
 import { agentWorktree, createFakeBackend, FakeBackend, mergeQueueList, provideFakeBackend, queueItem, REPOSITORY, worktree, worktreeList } from '../../testing/fake-backend';
 import { boundaryChange, boundaryLine, boundaryText, mergedBoundaryFiles } from './boundaries';
+import { checksButton, fromChecks, openBoard } from '../../testing/worktrees-page';
 import { WorktreesPage } from './worktrees-page';
 
 /** Een bestand binnen een grens; standaard een migratie die de agent committe. */
@@ -108,19 +109,19 @@ describe('Grenzen voor agents in de cockpit', () => {
     );
 
     const root = await render();
-    const [, one, two, three] = [...root.querySelectorAll<HTMLElement>('.pick')];
+    const [one, two, three] = [...root.querySelectorAll<HTMLElement>('.pick')];
 
-    expect(texts(one, '.worktree__warning')).toEqual(['Inside a boundary: 2 files']);
+    expect(texts(one, '.chip')).toEqual(['Inside a boundary: 2 files']);
     // De tooltip noemt de bestanden met de reden en de grens.
-    expect(one.querySelector<HTMLElement>('.worktree__warning')?.title).toBe(
+    expect(one.querySelector<HTMLElement>('.chip')?.title).toBe(
       'database/migrations/001.sql: Migrations run on production (database/migrations/**)\ncomposer.lock (composer.lock)',
     );
-    expect(texts(two, '.worktree__warning')).toEqual(['Inside a boundary: .github/workflows/ci.yml']);
-    expect(texts(three, '.worktree__warning')).toEqual([]);
+    expect(texts(two, '.chip')).toEqual(['Inside a boundary: .github/workflows/ci.yml']);
+    expect(texts(three, '.chip')).toEqual([]);
 
-    // Het detailpaneel van de gekozen agent noemt per bestand de grens, de reden en hoe hij het veranderde.
+    // Het bewijs van de gekozen agent noemt per bestand de grens, de reden en hoe hij het veranderde.
     await vi.waitFor(() =>
-      expect(texts(root, '[aria-label="Boundaries for agents"] p')).toEqual([
+      expect(texts(root, '[aria-label="Boundaries for agents"] .boundary-line')).toEqual([
         'database/migrations/001.sql is inside the boundary database/migrations/**: Migrations run on production · not committed yet',
         'composer.lock is inside the boundary composer.lock · committed, and changed again since',
       ]),
@@ -201,6 +202,9 @@ describe('Grenzen voor agents in de cockpit', () => {
     backend.mergeQueue.mockResolvedValue(mergeQueueList([queueItem('one')]));
 
     const root = await render();
+
+    await openBoard(root, 'Merge queue');
+
     const card = await vi.waitFor(() => {
       const element = root.querySelector<HTMLElement>('.card');
 
@@ -241,7 +245,7 @@ describe('Grenzen voor agents in de cockpit', () => {
     const loads = backend.worktrees.mock.calls.length;
 
     // Zonder grenzen begint de dialoog met een lege regel.
-    button(root, 'No boundaries')?.click();
+    (await fromChecks(root, 'Boundaries')).click();
     await vi.waitFor(() => expect(fields()).toHaveLength(2));
     type(fields()[0], 'database/migrations/**');
     type(fields()[1], 'Migrations run on production');
@@ -260,25 +264,21 @@ describe('Grenzen voor agents in de cockpit', () => {
     await vi.waitFor(() => expect(document.querySelector('.boundaries')).toBeNull());
     expect(backend.worktrees.mock.calls.length).toBeGreaterThan(loads);
 
-    // De knop telt ze, en de tooltip noemt ze.
-    const toolbarButton = await vi.waitFor(() => {
-      const element = button(root, '2 boundaries');
+    // Checks telt ze, en het menu noemt het aantal.
+    await vi.waitFor(() => expect(checksButton(root)?.textContent?.trim()).toBe('Checks: 2 boundaries'));
 
-      expect(element).toBeDefined();
+    const item = await fromChecks(root, 'Boundaries');
 
-      return element as HTMLButtonElement;
-    });
-
-    expect(toolbarButton.title).toBe('Files agents should not change without your OK:\ndatabase/migrations/**\ncomposer.lock');
+    expect(item.querySelector('.checks__value')?.textContent?.trim()).toBe('2');
 
     // Opnieuw openen toont ze; een regel weghalen en bewaren.
-    toolbarButton.click();
+    item.click();
     await vi.waitFor(() => expect(fields().map((field) => field.value)).toEqual(['database/migrations/**', 'Migrations run on production', 'composer.lock', '']));
     document.querySelector<HTMLButtonElement>('.boundaries button[aria-label="Remove boundary 1"]')?.click();
     await vi.waitFor(() => expect(fields()).toHaveLength(2));
     button(document.querySelector('.boundaries') as HTMLElement, 'Save')?.click();
     await vi.waitFor(() => expect(backend.saveAgentBoundaries).toHaveBeenLastCalledWith(REPOSITORY.root, [{ pattern: 'composer.lock', reason: '' }]));
-    await vi.waitFor(() => expect(button(root, '1 boundary')).toBeDefined());
+    await vi.waitFor(() => expect(checksButton(root)?.textContent?.trim()).toBe('Checks: 1 boundary'));
   });
 
   it('houdt de dialoog open met de melding als de backend een grens weigert', async () => {
@@ -286,14 +286,14 @@ describe('Grenzen voor agents in de cockpit', () => {
 
     const root = await render();
 
-    button(root, 'No boundaries')?.click();
+    (await fromChecks(root, 'Boundaries')).click();
     await vi.waitFor(() => expect(fields()).toHaveLength(2));
     type(fields()[0], '[abc');
     button(document.querySelector('.boundaries') as HTMLElement, 'Save')?.click();
 
     await vi.waitFor(() => expect(document.querySelector('.boundaries [role="alert"]')?.textContent).toBe('Not saved: boundary "[abc": the pattern is malformed.'));
     expect(fields()[0].value).toBe('[abc');
-    expect(button(root, 'No boundaries')).toBeDefined();
+    expect(checksButton(root)?.textContent?.trim()).toBe('Checks: off');
   });
 
   it('laat de grenzen van de repository zien zoals ze bewaard zijn', async () => {
@@ -301,7 +301,7 @@ describe('Grenzen voor agents in de cockpit', () => {
 
     const root = await render();
 
-    await vi.waitFor(() => expect(button(root, '1 boundary')).toBeDefined());
+    await vi.waitFor(() => expect(checksButton(root)?.textContent?.trim()).toBe('Checks: 1 boundary'));
     expect(backend.agentBoundaries).toHaveBeenCalledWith(REPOSITORY.root);
   });
 });

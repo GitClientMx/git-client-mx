@@ -16,6 +16,7 @@ import {
   worktree,
   worktreeList,
 } from '../../testing/fake-backend';
+import { openBoard } from '../../testing/worktrees-page';
 import { WorktreesPage } from './worktrees-page';
 
 function lessonEvent(id: string, overrides: Partial<LessonEvent> = {}): LessonEvent {
@@ -89,6 +90,7 @@ describe('Leerlus op de worktrees-pagina', () => {
 
     const root = await render();
 
+    await openBoard(root, 'Merge queue');
     await vi.waitFor(() => expect(button(root, 'Reject…')).toBeDefined());
     button(root, 'Reject…')?.click();
     await typeIn('Skipped a test');
@@ -109,6 +111,7 @@ describe('Leerlus op de worktrees-pagina', () => {
 
     const root = await render();
 
+    await openBoard(root, 'Merge queue');
     await vi.waitFor(() => expect(root.querySelectorAll('.card')).toHaveLength(2));
 
     const [ready, failed] = [...root.querySelectorAll<HTMLElement>('.card')];
@@ -126,6 +129,7 @@ describe('Leerlus op de worktrees-pagina', () => {
 
     const root = await render();
 
+    await openBoard(root, 'Lessons');
     await vi.waitFor(() => expect(root.querySelector('app-lessons')).not.toBeNull());
     expect(texts(root, '.lessons__candidate')).toEqual(['Same sign: skipped test3 timesenough for a rule', 'Same file: a.go2 times']);
     expect(texts(root, '.lessons__kind')).toEqual(['Rejected', 'Correction', 'Rejected']);
@@ -146,6 +150,7 @@ describe('Leerlus op de worktrees-pagina', () => {
 
     const root = await render();
 
+    await openBoard(root, 'Lessons');
     await vi.waitFor(() => expect(root.querySelector('app-lessons')).not.toBeNull());
     expect(button(root, 'Suggest rules…')?.disabled).toBe(true);
   });
@@ -162,6 +167,7 @@ describe('Leerlus op de worktrees-pagina', () => {
     const copy = vi.spyOn(clipboard, 'copy').mockReturnValue(true);
     const root = await render();
 
+    await openBoard(root, 'Lessons');
     await vi.waitFor(() => expect(button(root, 'Suggest rules…')?.disabled).toBe(false));
     button(root, 'Suggest rules…')?.click();
     await vi.waitFor(() => expect(root.querySelector('.lessons__diff')).not.toBeNull());

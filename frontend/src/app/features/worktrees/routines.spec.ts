@@ -6,6 +6,7 @@ import { AppError } from '../../core/wails/app-error';
 import { RoutineInfo, RoutineList } from '../../core/wails/backend';
 import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, worktree, worktreeList } from '../../testing/fake-backend';
 import { routineStatus } from './routines-text';
+import { openBoard } from '../../testing/worktrees-page';
 import { WorktreesPage } from './worktrees-page';
 
 function routine(overrides: Partial<RoutineInfo> = {}): RoutineInfo {
@@ -52,6 +53,7 @@ describe('Routines op de worktrees-pagina', () => {
     const fixture = TestBed.createComponent(WorktreesPage);
     const root = fixture.nativeElement as HTMLElement;
 
+    await openBoard(root, 'Routines');
     await vi.waitFor(() => expect(root.querySelector('.routine')).not.toBeNull());
     await fixture.whenStable();
 

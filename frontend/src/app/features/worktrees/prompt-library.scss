@@ -1,134 +1,306 @@
-// De promptbibliotheek op de worktrees-pagina: filters met aantallen en de opdrachten met hun uitkomst.
-.prompt-library {
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
+// De promptbibliotheek als bord rechts in Worktrees (canvas D11): bovenaan wat het is en de filters,
+// links de opdrachten als kaarten, rechts wat de cijfers zeggen.
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
 
-  &__title {
+.prompt-library {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+
+  &__head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
-    margin: 0 0 var(--space-2);
-    font-size: var(--font-size-md);
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-bg);
   }
 
-  &__hint,
-  &__count {
+  &__tile {
+    display: flex;
+    flex: 0 0 28px;
+    align-items: center;
+    justify-content: center;
+    height: 28px;
+    border-radius: var(--radius-md);
+    background: var(--color-bg-sunken);
+    color: var(--color-text-muted);
+
+    app-icon[data-icon] {
+      color: inherit;
+    }
+  }
+
+  &__intro {
+    display: flex;
+    flex: 1 1 320px;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+  }
+
+  &__hint {
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
     font-weight: normal;
   }
 
-  &__subtitle {
-    margin: var(--space-2) 0 var(--space-1);
+  &__count {
+    color: var(--color-text-muted);
+    font-weight: 500;
+  }
+
+  &__body {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  &__list {
+    display: flex;
+    flex: 999 1 420px;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    margin: 0;
+    padding: var(--space-2);
+    list-style: none;
+    background: var(--color-bg);
+  }
+
+  // Eén opdracht: de tekst in twee regels, eronder hoe het afliep; de knoppen bij hover of focus.
+  &__item {
+    display: flex;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border-radius: var(--radius-md);
+
+    &:hover,
+    &:focus-within {
+      background: var(--color-bg-subtle);
+      box-shadow: inset 0 0 0 1px var(--color-border);
+    }
+  }
+
+  &__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  &__task {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: 0;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  &__field {
+    padding: 0 2px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--color-warning) 18%, transparent);
+    color: inherit;
+  }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-text-muted);
     font-size: var(--font-size-sm);
+  }
+
+  &__outcome {
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--color-bg-sunken);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 20px;
+
+    &--clean {
+      background: color-mix(in srgb, var(--color-success) 12%, transparent);
+      color: var(--color-success);
+    }
+
+    &--repaired {
+      background: color-mix(in srgb, var(--color-warning) 12%, transparent);
+      color: var(--color-warning);
+    }
+
+    &--rejected {
+      background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+      color: var(--color-danger);
+    }
+
+    &--open {
+      background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+      color: var(--color-accent);
+    }
+  }
+
+  // Het soort opdracht als pilletje; leeg een gestippeld "+ kind".
+  &__label-input {
+    width: 9em;
+    height: 22px;
+    padding: 0 8px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-bg-sunken);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 11.5px;
+
+    &--empty {
+      border-style: dashed;
+      background: transparent;
+    }
+
+    &:focus {
+      outline: none;
+      border-color: var(--color-accent);
+      background: var(--color-bg);
+    }
+  }
+
+  &__actions {
+    display: flex;
+    flex: none;
+    align-items: flex-start;
+    gap: var(--space-1);
+    visibility: hidden;
+  }
+
+  &__item:hover &__actions,
+  &__item:focus-within &__actions {
+    visibility: visible;
+  }
+
+  &__empty {
+    padding: var(--space-3);
+    color: var(--color-text-muted);
+  }
+
+  &__more {
+    margin: var(--space-1) var(--space-3);
+  }
+
+  &__aside {
+    display: flex;
+    flex: 1 1 280px;
+    flex-direction: column;
+    gap: 10px;
+    max-width: 330px;
+    min-width: 0;
+    padding: var(--space-4);
+    border-left: 1px solid var(--color-border);
+  }
+
+  &__aside-title {
+    margin: 0;
+    font-size: var(--font-size-md);
+    font-weight: 600;
+  }
+
+  &__card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+  }
+
+  &__card-title {
+    font-weight: 600;
+  }
+
+  &__progress {
+    display: grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    gap: 3px;
+  }
+
+  &__step {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--color-border);
+
+    &--done {
+      background: var(--color-success);
+    }
+  }
+
+  &__subtitle {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  &__kind-list,
+  &__models {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
   &__kind {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: var(--space-2);
+    gap: var(--space-1) var(--space-2);
   }
 
   &__label {
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--color-bg-sunken);
+    font-size: 11px;
     font-weight: 600;
+    line-height: 20px;
   }
 
   &__models {
     flex-basis: 100%;
-    margin: 0;
-    padding: 0 0 0 var(--space-3);
-    list-style: none;
+    padding-left: var(--space-2);
   }
+}
 
-  &__label-input {
-    width: 9em;
-    padding: 0 var(--space-1);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background: none;
-    color: inherit;
-    font: inherit;
-    font-size: var(--font-size-sm);
-  }
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
 
-  &__filters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1);
-    margin: var(--space-2) 0;
-  }
-
-  &__filter {
-    padding: 2px var(--space-2);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: none;
-    color: inherit;
-    font: inherit;
-    font-size: var(--font-size-sm);
-    cursor: pointer;
-
-    &[aria-pressed='true'] {
-      background: var(--color-bg-subtle);
-      font-weight: 600;
-    }
-  }
-
-  &__list {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    font-size: var(--font-size-sm);
-  }
-
-  &__task {
-    display: -webkit-box;
-    margin: 0;
-    overflow: hidden;
-    overflow-wrap: anywhere;
-    white-space: pre-line;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-  }
-
-  &__field {
-    padding: 0 2px;
-    border-radius: var(--radius-sm);
-    background: var(--color-bg-sunken);
-    color: var(--color-accent);
-    font-family: var(--font-mono);
-  }
-
-  &__meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-2);
-    color: var(--color-text-muted);
-  }
-
-  &__outcome {
-    color: var(--color-text);
-    font-weight: 600;
-  }
-
-  &__action {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--color-accent);
-    font: inherit;
-    font-size: var(--font-size-sm);
-    cursor: pointer;
-
-    &:hover {
-      text-decoration: underline;
-    }
+  &:hover {
+    text-decoration: underline;
   }
 }

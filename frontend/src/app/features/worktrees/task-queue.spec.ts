@@ -5,6 +5,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { QueuedTask } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, worktree, worktreeList, agentWorktree } from '../../testing/fake-backend';
+import { openBoard } from '../../testing/worktrees-page';
 import { WorktreesPage } from './worktrees-page';
 
 function queued(id: string, title: string, overrides: Partial<QueuedTask> = {}): QueuedTask {
@@ -31,6 +32,7 @@ describe('Taakrij op de worktrees-pagina', () => {
     const fixture = TestBed.createComponent(WorktreesPage);
     const root = fixture.nativeElement as HTMLElement;
 
+    await openBoard(root, 'Task queue');
     await vi.waitFor(() => expect(root.querySelector('.task')).not.toBeNull());
     await fixture.whenStable();
 

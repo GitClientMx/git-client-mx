@@ -56,12 +56,67 @@ describe('WorktreesPage', () => {
     return [...root.querySelectorAll(selector)].map((element) => element.textContent?.replace(/\s+/g, ' ').trim() ?? '');
   }
 
+  /** Een keuze in het open menu, op zijn label (de eerste regel, zonder uitleg). */
+  function menuItem(label: string): Promise<HTMLButtonElement> {
+
+    return vi.waitFor(() => {
+      const found = [...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container .menu__item')].find(
+        (item) => {
+          // Bij Checks staat de stand naast het label, in dezelfde regel.
+          const first = item.querySelector('span');
+
+          return (first?.firstElementChild ?? first)?.textContent?.trim() === label;
+        },
+      );
+
+      expect(found).toBeDefined();
+
+      return found as HTMLButtonElement;
+    });
+  }
+
+  /** Opent een menu met de knop op tekst of aria-label, en geeft de keuze daarin. */
+  async function fromMenu(root: HTMLElement, trigger: string, label: string): Promise<HTMLButtonElement> {
+
+    const find = (): HTMLButtonElement | null => button(root, trigger) ?? root.querySelector<HTMLButtonElement>(`button[aria-label="${trigger}"]`);
+
+    await vi.waitFor(() => expect(find()).not.toBeNull());
+    find()?.click();
+
+    return menuItem(label);
+  }
+
+  /** De knop Checks in de kop; zijn tekst hangt af van wat er aan staat. */
+  function checks(root: HTMLElement): HTMLButtonElement | null {
+
+    return root.querySelector<HTMLButtonElement>('.head button[title^="What the merge queue checks"]');
+  }
+
+  async function fromChecks(root: HTMLElement, label: string): Promise<HTMLButtonElement> {
+
+    await vi.waitFor(() => expect(checks(root)).not.toBeNull());
+    checks(root)?.click();
+
+    return menuItem(label);
+  }
+
+  /** Opent een bord rond de agents, zoals de merge-wachtrij. */
+  async function openBoard(root: HTMLElement, name: string): Promise<void> {
+
+    const find = (): HTMLButtonElement | undefined =>
+      [...root.querySelectorAll<HTMLButtonElement>('.boards__item')].find((item) => item.querySelector('.boards__name')?.textContent?.trim() === name);
+
+    await vi.waitFor(() => expect(find()).toBeDefined());
+    find()?.click();
+  }
+
   it('legt uit wat een worktree is als er geen andere zijn', async () => {
     const root = await render();
 
     expect(texts(root, '.worktree__name')).toEqual(['demo']);
     expect(root.querySelector('.message')?.textContent).toContain('There are no other worktrees yet.');
-    expect(root.querySelector('.toolbar__status')?.textContent).toContain('1 worktree, compared with main');
+    expect(root.querySelector('.head__title')?.textContent).toBe('1 worktree');
+    expect(root.querySelector('.head__summary')?.textContent).toBe('compared with main');
   });
 
   it('toont per worktree wat de agent doet, hoe ver hij is en waar hij conflicteert', async () => {
@@ -84,15 +139,18 @@ describe('WorktreesPage', () => {
 
     const root = await render();
 
-    expect(texts(root, '.worktree__name')).toEqual(['demo', 'one', 'two']);
-    expect(texts(root, '.label')).toEqual(['Main', 'This tab']);
-    expect(texts(root, '.pick .state')).toEqual(['Waiting for you', 'Running']);
+    // Wat van je vraagt eerst: de vraag van one, dan two die draait, dan de worktree van deze tab.
+    expect(texts(root, '.section')).toEqual(['Needs you 1', 'Working 1', 'Other 1']);
+    expect(texts(root, '.worktree__name')).toEqual(['one', 'two', 'demo']);
+    expect(root.querySelector('.head__summary')?.textContent).toBe('1 needs you · 1 working · compared with main');
 
-    const one = root.querySelectorAll<HTMLElement>('.pick')[1];
+    const one = root.querySelectorAll<HTMLElement>('.pick')[0];
 
-    expect(texts(one, '.worktree__meta')[0]).toBe('agent/one · ↑2 ↓1 · 3 uncommitted files');
-    expect(texts(one, '.worktree__message')).toEqual(['Approve the plan · 4 min ago']);
-    expect(texts(one, '.worktree__warning')).toEqual(['Conflicts with main in 1 file', 'Conflicts with two in 2 files']);
+    expect(texts(one, '.worktree__line')).toEqual(['Approve the plan']);
+    expect(texts(one, '.pick__when')).toEqual(['4 min ago']);
+    expect(texts(one, '.chip')).toEqual(['Conflicts with two in 2 files']);
+    expect(texts(root.querySelectorAll<HTMLElement>('.pick')[1], '.worktree__line')).toEqual(['Running · 1 commit']);
+    expect(texts(root.querySelectorAll<HTMLElement>('.pick')[2], '.worktree__line')).toEqual(['main · this tab']);
   });
 
   it('waarschuwt als een andere werkmap nu dezelfde bestanden verandert, nog voor er een conflict is', async () => {
@@ -111,18 +169,15 @@ describe('WorktreesPage', () => {
     );
 
     const root = await render();
-    const one = root.querySelectorAll<HTMLElement>('.pick')[1];
+    const one = [...root.querySelectorAll<HTMLElement>('.pick')].find((row) => row.querySelector('.worktree__name')?.textContent === 'one') as HTMLElement;
 
-    expect(texts(one, '.worktree__editing')).toEqual(['Same file as demo right now', 'Same 2 files as two right now']);
-    expect(texts(one, '.worktree__warning')).toEqual([]);
+    // In de lijst één chip, met de rest in de title.
+    expect(texts(one, '.chip')).toEqual(['Same file as demo right now +1']);
+    expect(one.querySelector('.chip')?.getAttribute('title')).toBe('Same file as demo right now\nSame 2 files as two right now');
 
-    // Het detailpaneel van de gekozen agent noemt de bestanden zelf.
-    await vi.waitFor(() =>
-      expect(texts(root, '.warnings__editing')).toEqual([
-        'demo is changing this file too, and not everything is committed yet: a.txt',
-        'two is changing these files too, and not everything is committed yet: a.txt, b.txt',
-      ]),
-    );
+    // Het dossier van de gekozen agent noemt ze in het bewijs.
+    await vi.waitFor(() => expect(texts(root, 'app-evidence-card .heading')).toContain('Your working copy edits the same files'));
+    expect(texts(root, 'app-evidence-card .heading')).toContain('two edits the same files');
   });
 
   it('toont van de gekozen agent de conflicten, de bestanden en de diff', async () => {
@@ -132,8 +187,9 @@ describe('WorktreesPage', () => {
     const root = await render();
 
     await vi.waitFor(() => expect(root.querySelectorAll('.file')).toHaveLength(1));
-    expect(root.querySelector('.warnings')?.textContent).toContain('would conflict in a.txt');
-    expect(root.querySelector('.files__title')?.textContent).toContain('1 file changed since main');
+    expect(texts(root, 'app-evidence-card .heading')).toContain('Conflicts with main');
+    expect(root.querySelector('.files__count')?.textContent).toBe('1');
+    expect(root.querySelector('.decision__text')?.textContent).toBe('Merging into main would conflict in 1 file');
     expect(root.querySelector('.files__note')?.textContent).toContain('Plus 1 uncommitted file');
     expect(backend.worktreeDiff).toHaveBeenCalledWith(REPOSITORY.root, agentWorktree('one').path, 'src/a.txt', '', false);
   });
@@ -143,7 +199,7 @@ describe('WorktreesPage', () => {
 
     const root = await render();
 
-    button(root, 'Open as tab')?.click();
+    (await fromMenu(root, 'More actions', 'Open as tab')).click();
     await vi.waitFor(() => expect(backend.openRepository).toHaveBeenCalledWith(agentWorktree('one').path));
   });
 
@@ -175,7 +231,7 @@ describe('WorktreesPage', () => {
 
     const root = await render();
 
-    button(root, 'Remove…')?.click();
+    (await fromMenu(root, 'More actions', 'Remove…')).click();
     await vi.waitFor(() => expect(document.querySelector('.remove__warning')?.textContent).toContain('It has 2 uncommitted files'));
     expect(document.querySelector('.remove .dialog__hint')?.textContent).toContain('agent/one has 1 commit that is not in main');
     button(document.querySelector('.remove') as HTMLElement, 'Remove')?.click();
@@ -191,10 +247,13 @@ describe('WorktreesPage', () => {
 
     const root = await render();
 
-    expect(button(root, 'Remove…')?.disabled).toBe(true);
-    expect(button(root, 'Remove…')?.title).toBe('An agent is still running in it');
-    expect(button(root, 'Start Claude Code')?.disabled).toBe(true);
-    expect(button(root, 'Open in Claude Desktop')?.disabled).toBe(true);
+    // Claude Code starten kan niet: de knop van de beslissing staat uit.
+    await vi.waitFor(() => expect(button(root, 'Continue in Claude Code')?.disabled).toBe(true));
+
+    const remove = await fromMenu(root, 'More actions', 'Remove…');
+
+    expect(remove.disabled).toBe(true);
+    expect(remove.querySelector('.menu__hint')?.textContent).toBe('An agent is still running in it');
   });
 
   it('meldt het als Claude Code niet te vinden is', async () => {
@@ -203,7 +262,7 @@ describe('WorktreesPage', () => {
 
     const root = await render();
 
-    button(root, 'Start Claude Code')?.click();
+    (await fromMenu(root, 'Continue in Claude Code', 'Start Claude Code')).click();
     await vi.waitFor(() => expect(root.querySelector('.banner')?.textContent).toContain('Claude Code was not found'));
   });
 
@@ -215,7 +274,7 @@ describe('WorktreesPage', () => {
     const root = await render();
     const terminals = TestBed.inject(TerminalStore);
 
-    button(root, 'Start in app')?.click();
+    (await fromMenu(root, 'Continue in Claude Code', 'Start in app')).click();
 
     await vi.waitFor(() => expect(backend.startAgentInApp).toHaveBeenCalledWith(REPOSITORY.root, one.path));
     await vi.waitFor(() => expect(terminals.terminals()).toHaveLength(1));
@@ -231,7 +290,7 @@ describe('WorktreesPage', () => {
 
     const root = await render();
 
-    button(root, 'Open in Claude Desktop')?.click();
+    (await fromMenu(root, 'Continue in Claude Code', 'Open in Claude Desktop')).click();
 
     await vi.waitFor(() => expect(backend.openInClaudeDesktop).toHaveBeenCalledWith(REPOSITORY.root, one.path));
     await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Opened one in Claude Desktop.'));
@@ -244,7 +303,7 @@ describe('WorktreesPage', () => {
 
     const root = await render();
 
-    button(root, 'Open in Claude Desktop')?.click();
+    (await fromMenu(root, 'Continue in Claude Code', 'Open in Claude Desktop')).click();
     await vi.waitFor(() => expect(root.querySelector('.banner')?.textContent).toContain('Claude Desktop was not found'));
   });
 
@@ -271,10 +330,11 @@ describe('WorktreesPage', () => {
 
     const root = await render();
 
+    await openBoard(root, 'Merge queue');
     await vi.waitFor(() => expect(texts(root, '.card__name')).toEqual(['one', 'two']));
     expect(texts(root, '.card app-state-dot')).toEqual(['Ready to merge', 'Failed']);
-    // De knop zegt alleen dat er een testcommando is; het commando zelf staat in de tooltip.
-    expect(button(root, 'Test command set')?.title).toContain('\ntask test');
+    // Checks zegt wat er aan staat; het commando zelf staat in het menu.
+    expect(checks(root)?.textContent?.trim()).toBe('Checks: tests only');
 
     const [ready, failed] = [...root.querySelectorAll<HTMLElement>('.card')];
 
@@ -289,8 +349,10 @@ describe('WorktreesPage', () => {
     button(failed, 'Show output')?.click();
     await vi.waitFor(() => expect(failed.querySelector('.card__output')?.textContent).toBe('FAIL TestX'));
 
-    // In de lijst staat ook waar elke branch in de rij is.
-    expect(texts(root, '.worktree__queue')).toEqual(['Merge queue: Ready to merge', 'Merge queue: Failed']);
+    // In de lijst staat ook waar elke branch in de rij is: wat faalde vraagt je, wat klaar is staat bij Ready.
+    expect(texts(root, '.worktree__line')).toContain('Tests failed in the merge queue');
+    expect(texts(root, '.worktree__line')).toContain('Tested · 1 commit');
+    expect(texts(root, '.boards__hint')[0]).toBe('1 failed');
 
     // Opnieuw, en weghalen.
     button(failed, 'Retry')?.click();
@@ -320,6 +382,7 @@ describe('WorktreesPage', () => {
 
     const root = await render();
 
+    await openBoard(root, 'Merge queue');
     await vi.waitFor(() => expect(texts(root, '.card__name')).toEqual(['one']));
     button(root.querySelector('.card') as HTMLElement, 'Merge into main')?.click();
     await vi.waitFor(() => expect(document.querySelector('.dossier textarea')).not.toBeNull());
@@ -351,6 +414,7 @@ describe('WorktreesPage', () => {
     const terminals = TestBed.inject(TerminalStore);
     const copy = vi.spyOn(TestBed.inject(Clipboard), 'copy').mockReturnValue(true);
 
+    await openBoard(root, 'Merge queue');
     await vi.waitFor(() => expect(texts(root, '.card__name')).toEqual(['one', 'two']));
 
     const [ready, conflict] = [...root.querySelectorAll<HTMLElement>('.card')];
@@ -417,6 +481,7 @@ describe('WorktreesPage', () => {
 
     const root = await render();
 
+    await openBoard(root, 'Merge queue');
     await vi.waitFor(() => expect(texts(root, '.card__name')).toEqual(['one']));
 
     const card = root.querySelector<HTMLElement>('.card') as HTMLElement;
@@ -460,14 +525,16 @@ describe('WorktreesPage', () => {
 
     const root = await render();
 
-    // Zonder iets in de rij is er geen paneel, wel de knop voor het testcommando.
+    // Zonder iets in de rij staat er geen wachtrij; Checks zegt dat er niets aan staat.
     expect(root.querySelector('app-merge-queue')).toBeNull();
-    expect(root.querySelector('.toolbar')?.textContent).toContain('No test command');
+    expect(checks(root)?.textContent?.trim()).toBe('Checks: off');
 
+    // Het bewijs zegt dat er nog niets getest is, met de knop erbij.
+    await vi.waitFor(() => expect(button(root, 'Add to merge queue')).toBeDefined());
     button(root, 'Add to merge queue')?.click();
     await vi.waitFor(() => expect(backend.enqueueMerge).toHaveBeenCalledWith(REPOSITORY.root, one.path));
 
-    button(root, 'No test command')?.click();
+    (await fromChecks(root, 'Tests')).click();
 
     const input = await vi.waitFor(() => {
       const element = document.querySelector<HTMLTextAreaElement>('#prompt-input');
@@ -490,11 +557,7 @@ describe('WorktreesPage', () => {
 
     // Leeg opslaan wist het commando weer, zoals de hint belooft.
     await vi.waitFor(() => expect(document.querySelector('.prompt')).toBeNull());
-    // Op de tooltip: het label hangt af van wat de backend na het opslaan teruggeeft.
-    const testButton = (): HTMLButtonElement | null => root.querySelector<HTMLButtonElement>('.toolbar button[title^="The command the merge queue"]');
-
-    await vi.waitFor(() => expect(testButton()?.disabled).toBe(false));
-    testButton()?.click();
+    (await fromChecks(root, 'Tests')).click();
 
     const again = await vi.waitFor(() => {
       const element = document.querySelector<HTMLTextAreaElement>('#prompt-input');
@@ -514,7 +577,7 @@ describe('WorktreesPage', () => {
   it('laat de wachtrij een fout vanzelf aan de agent doorgeven, een beperkt aantal keren', async () => {
     const root = await render();
 
-    button(root, 'Auto-send: off')?.click();
+    (await fromChecks(root, 'Auto-send to the agent')).click();
 
     // Het veld stelt twee pogingen voor.
     const input = await vi.waitFor(() => {
@@ -534,7 +597,7 @@ describe('WorktreesPage', () => {
     await vi.waitFor(() => expect(document.querySelector('.prompt')).toBeNull());
     expect(backend.setAutoFeedback).not.toHaveBeenCalled();
 
-    button(root, 'Auto-send: off')?.click();
+    (await fromChecks(root, 'Auto-send to the agent')).click();
 
     const again = await vi.waitFor(() => {
       const element = document.querySelector<HTMLInputElement>('#prompt-input');
@@ -560,9 +623,10 @@ describe('WorktreesPage', () => {
 
     const root = await render();
 
+    await openBoard(root, 'Merge queue');
     await vi.waitFor(() => expect(root.querySelector('.card')?.textContent).toContain('Sent to the agent automatically: 2 of 2'));
     expect(root.querySelector('.card')?.textContent).toContain('the rest is up to you');
-    expect(button(root, 'Auto-send: 2×')).toBeDefined();
+    expect(checks(root)?.textContent?.trim()).toBe('Checks: tests, auto-send');
   });
 
   it('biedt geen pull request aan bij een forge die de app niet kent', async () => {
@@ -584,8 +648,7 @@ describe('WorktreesPage', () => {
 
     const root = await render();
 
-    await vi.waitFor(() => expect(button(root, 'Create merge request…')).toBeDefined());
-    button(root, 'Create merge request…')?.click();
+    (await fromMenu(root, 'More actions', 'Create merge request…')).click();
 
     const title = await vi.waitFor(() => {
       const element = document.querySelector<HTMLInputElement>('#pr-title');
@@ -630,8 +693,7 @@ describe('WorktreesPage', () => {
 
     const root = await render();
 
-    await vi.waitFor(() => expect(button(root, 'Create pull request…')).toBeDefined());
-    button(root, 'Create pull request…')?.click();
+    (await fromMenu(root, 'More actions', 'Create pull request…')).click();
     await vi.waitFor(() => expect(document.querySelector<HTMLInputElement>('#pr-title')?.value).toBe('Add rate limiting'));
 
     document.querySelector<HTMLInputElement>('.dialog input[type="checkbox"]')?.click();
@@ -669,8 +731,7 @@ describe('WorktreesPage', () => {
 
     const root = await render();
 
-    await vi.waitFor(() => expect(button(root, 'Create pull request…')).toBeDefined());
-    button(root, 'Create pull request…')?.click();
+    (await fromMenu(root, 'More actions', 'Create pull request…')).click();
     await vi.waitFor(() => expect(document.querySelector<HTMLInputElement>('#pr-title')?.value).toBe('Add rate limiting'));
     button(document.querySelector('.dialog') as HTMLElement, 'Push and create')?.click();
 
@@ -687,8 +748,7 @@ describe('WorktreesPage', () => {
 
     const root = await render();
 
-    await vi.waitFor(() => expect(button(root, 'Fix CI failure')).toBeDefined());
-    button(root, 'Fix CI failure')?.click();
+    (await fromMenu(root, 'More actions', 'Fix CI failure')).click();
 
     await vi.waitFor(() => expect(backend.sendCiFailure).toHaveBeenCalledWith(REPOSITORY.root, one.path));
     await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Sent the failed CI job of agent/one to Claude Code in one'));
@@ -703,8 +763,7 @@ describe('WorktreesPage', () => {
 
     const root = await render();
 
-    await vi.waitFor(() => expect(button(root, 'Fix CI failure')).toBeDefined());
-    button(root, 'Fix CI failure')?.click();
+    (await fromMenu(root, 'More actions', 'Fix CI failure')).click();
 
     await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('reports no failed CI job'));
   });
@@ -718,8 +777,7 @@ describe('WorktreesPage', () => {
 
     const root = await render();
 
-    await vi.waitFor(() => expect(button(root, 'Create pull request…')).toBeDefined());
-    button(root, 'Create pull request…')?.click();
+    (await fromMenu(root, 'More actions', 'Create pull request…')).click();
     await vi.waitFor(() => expect(document.querySelector('#pr-title')).not.toBeNull());
     button(document.querySelector('.dialog') as HTMLElement, 'Push and create')?.click();
 
@@ -732,7 +790,7 @@ describe('WorktreesPage', () => {
 
     const root = await render();
 
-    button(root, 'No test command')?.click();
+    (await fromChecks(root, 'Tests')).click();
 
     // Het voorstel staat in het veld, met waar het vandaan komt; opslaan doet de gebruiker zelf.
     await vi.waitFor(() => expect(document.querySelector<HTMLTextAreaElement>('#prompt-input')?.value).toBe('composer install && composer test'));
@@ -747,8 +805,8 @@ describe('WorktreesPage', () => {
 
     const root = await render();
 
-    await vi.waitFor(() => expect(button(root, 'Test command set')).toBeDefined());
-    button(root, 'Test command set')?.click();
+    await vi.waitFor(() => expect(checks(root)?.textContent?.trim()).toBe('Checks: tests only'));
+    (await fromChecks(root, 'Tests')).click();
 
     await vi.waitFor(() => expect(document.querySelector<HTMLTextAreaElement>('#prompt-input')?.value).toBe('task test'));
     expect(document.querySelector('.prompt p.dialog__hint')?.textContent).not.toContain('Suggested');
@@ -760,7 +818,9 @@ describe('WorktreesPage', () => {
 
     const root = await render();
 
-    expect(button(root, 'Add to merge queue')?.disabled).toBe(true);
+    // Geen knop in het bewijs, en in ⋯ staat hij uit.
+    expect(button(root, 'Add to merge queue')).toBeUndefined();
+    expect((await fromMenu(root, 'More actions', 'Add to merge queue')).disabled).toBe(true);
   });
 
   it('ruimt worktrees op waarvan de map weg is', async () => {

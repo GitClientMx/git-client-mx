@@ -1,129 +1,136 @@
-// Kop met de acties, daaronder de conflicten, en dan de bestanden en de diff naast elkaar.
-// Opgebouwd als de details van een stash.
+// De gekozen worktree als dossier (canvas D10). De vlakken zelf staan in DossierLayout; hier wat
+// erin staat.
 :host {
   display: flex;
   flex-direction: column;
-  border-left: 1px solid var(--color-border);
+  min-height: 0;
 }
 
-// De knoppen boven de tekst: zo blijven ze op hun plek staan, hoe lang het pad of de
-// laatste commit ook is.
-.header {
+app-dossier-layout {
+  flex: 1;
+}
+
+.caps {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+// De stand naast de titel, zoals in de lijst.
+.badge {
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+
+  @each $tone in accent, success, warning, danger {
+    &--#{$tone} {
+      background: color-mix(in srgb, var(--color-#{$tone}) 12%, transparent);
+      color: var(--color-#{$tone});
+    }
+  }
+
+  &--muted {
+    background: var(--color-bg-sunken);
+    color: var(--color-text-muted);
+  }
+}
+
+// Een knop die eruitziet als een link: in een zin of onder een vak.
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &--muted {
+    color: var(--color-text-muted);
+  }
+}
+
+.attempt-of {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.order {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+
+  &__timeline-toggle {
+    align-self: flex-start;
+    margin: 0 var(--space-2);
+  }
+}
+
+// Wat je vroeg: een citaat met een streep in de accentkleur.
+.asked {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  border-bottom: 1px solid var(--color-border);
+  gap: 6px;
+  padding: 10px var(--space-3);
+  border-left: 3px solid var(--color-accent);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--color-bg-subtle);
 
   &__text {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 6;
+    white-space: pre-wrap;
   }
 
-  &__title {
+  &__links {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-2);
-    font-size: var(--font-size-lg);
-    font-weight: 600;
-    overflow-wrap: anywhere;
+    gap: var(--space-3);
   }
-
-  &__meta {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-    overflow-wrap: anywhere;
-  }
-
-  &__message {
-    font-size: var(--font-size-sm);
-  }
-
-  // Een agent die op een andere voortbouwt die nog niet gemerged is.
-  &__warning {
-    color: var(--color-warning);
-  }
-
-  // Naar de vergelijking van de pogingen van dezelfde opdracht.
-  &__link {
-    padding: 0;
-    border: none;
-    background: none;
-    color: var(--color-accent);
-    font: inherit;
-    cursor: pointer;
-
-    &:hover {
-      text-decoration: underline;
-    }
-  }
-}
-
-.warnings {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  color: var(--color-danger);
-  font-size: var(--font-size-sm);
-  overflow-wrap: anywhere;
-
-  // Nog geen conflict, wel een op komst: zachter dan de conflicten erboven.
-  &__editing {
-    color: var(--color-warning);
-  }
-
-  // Samen niet te bouwen: een waarschuwing, geen conflict.
-  &--semantic {
-    color: var(--color-warning);
-  }
-
-  &__output {
-    color: var(--color-text);
-
-    summary {
-      cursor: pointer;
-    }
-
-    pre {
-      max-height: 240px;
-      margin: var(--space-1) 0 0;
-      overflow: auto;
-      white-space: pre-wrap;
-      font-family: var(--font-mono);
-      font-size: var(--font-size-sm);
-    }
-  }
-}
-
-.body {
-  display: grid;
-  flex: 1;
-  grid-template-columns: var(--files-width) 4px minmax(0, 1fr);
-  min-height: 0;
-}
-
-.files,
-.diff {
-  min-width: 0;
-  min-height: 0;
 }
 
 .files {
-  overflow-y: auto;
-
   &__title {
-    padding: var(--space-2) var(--space-3) var(--space-1);
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: var(--space-2) var(--space-2) 0;
+  }
+
+  &__count {
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--color-bg-sunken);
+    font-size: 11px;
     font-weight: 600;
+    line-height: 18px;
+    text-align: center;
+  }
+
+  &__stat {
+    display: inline-flex;
+    gap: var(--space-1);
+    font-size: 12px;
   }
 
   &__note {
-    padding: var(--space-2) var(--space-3);
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
 
@@ -133,3 +140,132 @@
   }
 }
 
+.material {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+
+  &__diff {
+    flex: 1;
+    min-height: 320px;
+  }
+}
+
+.evidence {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  &__title {
+    margin: 0;
+    font-size: var(--font-size-md);
+    font-weight: 600;
+  }
+
+  &__actions {
+    display: flex;
+    gap: var(--space-1);
+  }
+
+  &__more {
+    justify-content: center;
+    border-style: dashed;
+  }
+}
+
+.boundary-line {
+  display: block;
+
+  & + & {
+    margin-top: var(--space-1);
+  }
+}
+
+.decision {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+
+  &__text {
+    color: var(--color-text-muted);
+  }
+
+  &__spacer {
+    flex: 1;
+  }
+
+  &__more {
+    height: 36px;
+  }
+}
+
+.menu__item--danger {
+  color: var(--color-danger);
+}
+
+// De worktree van deze tab, of een map die weg is.
+.plain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  &__tile {
+    display: flex;
+    flex: 0 0 28px;
+    align-items: center;
+    justify-content: center;
+    height: 28px;
+    border-radius: var(--radius-md);
+
+    @each $tone in accent, success, warning, danger {
+      &--#{$tone} {
+        background: color-mix(in srgb, var(--color-#{$tone}) 12%, transparent);
+        color: var(--color-#{$tone});
+      }
+    }
+
+    &--muted {
+      background: var(--color-bg-sunken);
+      color: var(--color-text-muted);
+    }
+  }
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+  }
+
+  &__meta {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    overflow-wrap: anywhere;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+}
+
+.message {
+  margin: 0;
+  color: var(--color-text-muted);
+}

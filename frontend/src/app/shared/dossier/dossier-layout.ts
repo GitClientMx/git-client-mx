@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { Icon } from '../ui/icon';
-import { DossierKind, KIND_LOOK } from './dossier-kind';
+import { Icon, IconName } from '../ui/icon';
+import { DossierKind, DossierTone, KIND_LOOK } from './dossier-kind';
 import { DossierStep } from './dossier-step';
 import { DossierStepper } from './dossier-stepper';
 
@@ -27,16 +27,21 @@ import { DossierStepper } from './dossier-stepper';
   imports: [DossierStepper, Icon, RouterLink],
   template: `
     <header class="head">
-      <a class="head__back" [routerLink]="backLink()">
-        <app-icon name="arrow-left" [size]="16" />
-        Dossiers
-      </a>
-      <span class="head__divider" aria-hidden="true"></span>
+      @if (backLink(); as link) {
+        <a class="head__back" [routerLink]="link">
+          <app-icon name="arrow-left" [size]="16" />
+          Dossiers
+        </a>
+        <span class="head__divider" aria-hidden="true"></span>
+      }
       <span class="kind" [class]="'kind--' + look().tone" [title]="look().label">
         <app-icon [name]="look().icon" [size]="15" />
       </span>
       <div class="head__text">
-        <h1 class="head__title">{{ title() }}</h1>
+        <span class="head__title-row">
+          <h1 class="head__title">{{ title() }}</h1>
+          <ng-content select="[dossierBadge]" />
+        </span>
         @if (subtitle()) {
           <span class="head__subtitle">{{ subtitle() }}</span>
         }
@@ -107,6 +112,12 @@ import { DossierStepper } from './dossier-stepper';
         display: flex;
         flex-direction: column;
         min-width: 0;
+      }
+
+      &__title-row {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
       }
 
       &__title {
@@ -214,11 +225,19 @@ export class DossierLayout {
   /** Eén regel onder de titel: branch → basis en de omvang, zoals "4 files, +71 −2". */
   readonly subtitle = input('');
   readonly steps = input.required<DossierStep[]>();
-  readonly backLink = input('/dossiers');
+  /** Terug naar de werkbak; `null` voor een dossier binnen een andere pagina, zoals Worktrees. */
+  readonly backLink = input<string | null>('/dossiers');
+  /** Een ander icoon of een andere toon dan die van de soort, zoals de stand van een agent. */
+  readonly icon = input<IconName | null>(null);
+  readonly tone = input<DossierTone | null>(null);
   /** Wat de volgorde is, voor schermlezers: "Reading order", "Conflicts", "Today". */
   readonly orderLabel = input('Order');
   readonly materialLabel = input('Material');
   readonly evidenceLabel = input('Evidence');
 
-  protected readonly look = computed(() => KIND_LOOK[this.kind()]);
+  protected readonly look = computed(() => {
+    const look = KIND_LOOK[this.kind()];
+
+    return { ...look, icon: this.icon() ?? look.icon, tone: this.tone() ?? look.tone };
+  });
 }

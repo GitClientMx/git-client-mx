@@ -1,239 +1,228 @@
-<div class="toolbar">
-  <button type="button" class="button button--small" [disabled]="store.busy() || !store.loaded()" (click)="actions.newAgent()">
-    <app-icon name="plus" [size]="14" />
-    New agent…
-  </button>
-  <button
-    type="button"
-    class="button button--small"
-    [disabled]="!store.loaded()"
-    title="Put a task in the queue to start later, for when you have more than the machine can run at once"
-    (click)="actions.queueTask()"
-  >
-    <app-icon name="list" [size]="14" />
-    Queue task…
-  </button>
+<header class="head">
+  <span class="tile tile--muted" aria-hidden="true"><app-icon name="worktree" [size]="15" /></span>
+  <span class="head__text">
+    <span class="head__title">{{ store.loaded() ? title() : 'Worktrees' }}</span>
+    @if (store.loaded()) {
+      <span class="head__summary" aria-live="polite">{{ summary() }}</span>
+    }
+  </span>
+  <span class="head__spacer"></span>
   @if (store.prunable()) {
-    <button type="button" class="button button--small" [disabled]="store.busy()" title="Remove worktrees whose folder no longer exists from the list" (click)="actions.prune()">
+    <button type="button" class="quiet" [disabled]="store.busy()" title="Remove worktrees whose folder no longer exists from the list" (click)="actions.prune()">
       <app-icon name="trash" [size]="14" />
       Prune
     </button>
   }
-  <button
-    type="button"
-    class="button button--small"
-    [disabled]="queue.busy()"
-    [title]="testTitle()"
-    (click)="actions.editTestCommand()"
-  >
-    <app-icon name="check" [size]="14" />
-    @if (queue.testCommand()) {
-      Test command set
-    } @else {
-      No test command
-    }
-  </button>
-  <button
-    type="button"
-    class="button button--small"
-    [disabled]="queue.busy()"
-    title="Let the merge queue send a failing test or a conflict to the agent by itself, a limited number of times"
-    (click)="actions.editAutoFeedback()"
-  >
-    <app-icon name="send" [size]="14" />
-    @if (queue.autoFeedback() > 0) {
-      Auto-send: {{ queue.autoFeedback() }}×
-    } @else {
-      Auto-send: off
-    }
-  </button>
-  <button
-    type="button"
-    class="button button--small"
-    [disabled]="semantic.busy()"
-    [title]="semantic.command() ? 'In the background, pairs of agents that merge cleanly are built together:\n' + semantic.command() : 'Warn when two agents merge cleanly but cannot build together'"
-    (click)="actions.editBuildCommand()"
-  >
-    <app-icon name="check" [size]="14" />
-    {{ semanticLabel() }}
-  </button>
-  @if (semantic.checking()) {
-    <button type="button" class="button button--small" [disabled]="semantic.busy()" title="Stop the build check; it starts again after the next commit" (click)="semantic.stop()">
-      Stop check
-    </button>
-  }
-  <button type="button" class="button button--small" [disabled]="boundaries.busy() || !store.loaded()" [title]="boundariesTitle()" (click)="editBoundaries()">
+  <button type="button" class="quiet" title="What the merge queue checks before a branch is ready to merge" [cdkMenuTriggerFor]="checksMenu">
     <app-icon name="shield" [size]="14" />
-    {{ boundariesLabel() }}
+    {{ checksLabel() }}
+    <app-icon name="chevron" [size]="12" />
   </button>
-  <span class="toolbar__status" aria-live="polite">
-    @if (store.loaded()) {
-      {{ summary() }}
-    }
-  </span>
-</div>
+  <button type="button" class="quiet" [disabled]="!store.loaded()" title="Write a task now and start it later, for when you have more than the machine can run at once" (click)="actions.queueTask()">
+    <app-icon name="list" [size]="14" />
+    Queue task…
+  </button>
+  <button type="button" class="button button--primary" [disabled]="store.busy() || !store.loaded()" (click)="actions.newAgent()">
+    <app-icon name="plus" [size]="14" />
+    New agent…
+  </button>
+</header>
 
 @if (store.actionError(); as error) {
   <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="store.dismissActionError()" />
 }
-
 @if (forge.actionError(); as error) {
   <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="forge.dismissError()" />
 }
-
 @if (semantic.actionError(); as error) {
   <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="semantic.dismissError()" />
 }
-
 @if (queue.actionError(); as error) {
   <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="queue.dismissError()" />
 }
-
-@if (queue.items().length > 0) {
-  <app-merge-queue />
-}
-
-@if (lessons.events().length > 0) {
-  <app-lessons />
-}
-
-<app-prompt-library />
-
-<app-task-queue />
-
-<app-routines />
-
 @if (operations.error(); as error) {
   <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="operations.dismissError()" />
 }
-
 @if (store.notice(); as notice) {
   <div class="notice" role="status">
     <p>{{ notice }}</p>
-    <button type="button" class="button button--small" (click)="store.dismissNotice()">Close</button>
+    <button type="button" class="quiet" (click)="store.dismissNotice()">Close</button>
   </div>
 }
 
-<div class="master-detail" [style.--list-width.px]="listWidth()">
-  <section class="master-detail__list" aria-label="Worktrees">
+<div class="body" [style.--list-width.px]="listWidth()">
+  <nav class="side" aria-label="Worktrees">
     @if (errorMessage(); as message) {
-      <p class="message message--error">{{ message }}</p>
+      <p class="side__message side__message--error">{{ message }}</p>
     } @else if (!store.loaded()) {
-      <p class="message">Loading…</p>
+      <p class="side__message">Loading…</p>
     } @else {
-      <ul class="pick-list">
-        @for (row of rows(); track row.group ? 'group:' + row.group.name : row.worktree?.path) {
-          @if (row.group; as group) {
-            <li class="group">
-              <button
-                type="button"
-                class="pick"
-                [class.pick--selected]="group.name === store.selectedGroup()?.name"
-                [attr.aria-current]="group.name === store.selectedGroup()?.name ? 'true' : null"
-                [title]="group.task || group.name"
-                (click)="store.selectGroup(group.name)"
-              >
-                <span class="worktree__head">
-                  <app-icon name="list" [size]="14" />
-                  <span class="worktree__name">{{ group.name }}</span>
-                  <span class="label">{{ plural(group.attempts, 'attempt') }}</span>
-                </span>
-                @if (group.task) {
-                  <span class="worktree__meta">{{ firstLine(group.task) }}</span>
-                }
-                <span class="worktree__meta">Compare the attempts side by side</span>
-              </button>
-              <ul class="pick-list group__attempts" [attr.aria-label]="'Attempts of ' + group.name">
-                @for (attempt of row.attempts; track attempt.path) {
-                  <li><ng-container [ngTemplateOutlet]="worktreeRow" [ngTemplateOutletContext]="{ $implicit: attempt }" /></li>
-                }
-              </ul>
+      @for (section of sections(); track section.key) {
+        <h2 class="section" [class]="'section section--' + section.tone">
+          {{ section.title }} <span class="section__count">{{ section.rows.length }}</span>
+        </h2>
+        <ul class="rows" [attr.aria-label]="section.title">
+          @for (row of section.rows; track row.key) {
+            <li [class.group]="row.group !== null">
+              @if (row.group; as group) {
+                <button type="button" class="pick" [class.pick--selected]="isSelected(row)" [attr.aria-current]="isSelected(row) ? 'true' : null" [title]="group.task || group.name" (click)="chooseGroup(group)">
+                  <ng-container [ngTemplateOutlet]="rowBody" [ngTemplateOutletContext]="{ $implicit: row, name: group.name }" />
+                </button>
+              } @else if (row.worktree; as worktree) {
+                <button
+                  type="button"
+                  class="pick"
+                  [class.pick--child]="row.child"
+                  [class.pick--selected]="isSelected(row)"
+                  [attr.aria-current]="isSelected(row) ? 'true' : null"
+                  [title]="worktree.path"
+                  [cdkContextMenuTriggerFor]="worktreeMenu"
+                  [cdkContextMenuTriggerData]="{ $implicit: worktree }"
+                  (click)="choose(worktree)"
+                  (contextmenu)="choose(worktree)"
+                >
+                  <ng-container [ngTemplateOutlet]="rowBody" [ngTemplateOutletContext]="{ $implicit: row, name: row.child ? 'attempt ' + worktree.attempt : worktree.name }" />
+                </button>
+              }
             </li>
-          } @else if (row.worktree; as worktree) {
-            <li><ng-container [ngTemplateOutlet]="worktreeRow" [ngTemplateOutletContext]="{ $implicit: worktree }" /></li>
           }
-        }
-      </ul>
+        </ul>
+      }
     }
-  </section>
 
-  <div appSplitter class="splitter" [(size)]="listWidth" [min]="240" [max]="600" aria-label="Width of the worktree list"></div>
+    <span class="side__spacer"></span>
 
-  @if (store.selectedGroup(); as group) {
-    <app-attempt-group class="master-detail__details" [group]="group" />
-  } @else if (store.selected(); as worktree) {
-    <app-worktree-details class="master-detail__details" [worktree]="worktree" />
-  } @else if (store.loaded()) {
-    <div class="message">
-      <p>There are no other worktrees yet.</p>
-      <p>
-        A worktree is a second working folder of the same repository, on its own branch. Claude Code runs its agents in worktrees
-        under .claude/worktrees; they appear here, with what they changed and whether they would conflict.
-      </p>
+    <!-- Rond de agents: de borden die vroeger bovenaan stonden, rechts te openen. -->
+    <div class="boards">
+      <h2 class="boards__title">Around the agents</h2>
+      @for (item of boards(); track item.key) {
+        <button type="button" class="boards__item" [class.boards__item--selected]="board() === item.key" [attr.aria-current]="board() === item.key ? 'true' : null" (click)="board.set(item.key)">
+          <app-icon [name]="item.icon" [size]="14" />
+          <span class="boards__name">{{ item.name }}</span>
+          <span class="boards__hint" [class]="'boards__hint boards__hint--' + item.tone">{{ item.hint }}</span>
+        </button>
+      }
     </div>
-  }
+  </nav>
+
+  <div appSplitter class="splitter" [size]="listWidth()" (sizeChange)="setListWidth($event)" [min]="260" [max]="520" aria-label="Width of the worktree list"></div>
+
+  <div class="detail">
+    @switch (board()) {
+      @case ('queue') {
+        @if (queue.items().length > 0) {
+          <app-merge-queue />
+        } @else {
+          <ng-container [ngTemplateOutlet]="emptyBoard" [ngTemplateOutletContext]="{ title: 'Merge queue', icon: 'merge', text: 'Nothing in the merge queue. Add an agent to it from its dossier: the queue tests a trial merge with ' + actions.base() + ', one branch at a time.' }" />
+        }
+      }
+      @case ('tasks') {
+        @if (tasks.tasks().length > 0 || tasks.error()) {
+          <app-task-queue />
+        } @else {
+          <ng-container [ngTemplateOutlet]="emptyBoard" [ngTemplateOutletContext]="{ title: 'Task queue', icon: 'list', text: 'No tasks waiting. Queue task… writes one down now, to start when the machine has room.' }" />
+        }
+      }
+      @case ('routines') {
+        @if (routines.list() !== null) {
+          <app-routines />
+        } @else {
+          <ng-container [ngTemplateOutlet]="emptyBoard" [ngTemplateOutletContext]="{ title: 'Routines', icon: 'refresh', text: 'No routines in this repository.' }" />
+        }
+      }
+      @case ('library') {
+        @if (prompts.records().length > 0) {
+          <app-prompt-library />
+        } @else {
+          <ng-container [ngTemplateOutlet]="emptyBoard" [ngTemplateOutletContext]="{ title: 'Prompt library', icon: 'book', text: 'Every task you give an agent here ends up in this library, with how it ended.' }" />
+        }
+      }
+      @case ('lessons') {
+        @if (lessons.events().length > 0) {
+          <app-lessons />
+        } @else {
+          <ng-container [ngTemplateOutlet]="emptyBoard" [ngTemplateOutletContext]="{ title: 'Lessons', icon: 'eye', text: 'No notes yet. When you reject an agent’s work, a note about what went wrong ends up here.' }" />
+        }
+      }
+      @default {
+        @if (store.selectedGroup(); as group) {
+          <app-attempt-group class="detail__fill" [group]="group" />
+        } @else if (store.selected(); as worktree) {
+          <app-worktree-details class="detail__fill" [worktree]="worktree" />
+        } @else if (store.loaded()) {
+          <div class="message">
+            <p>There are no other worktrees yet.</p>
+            <p>
+              A worktree is a second working folder of the same repository, on its own branch. Claude Code runs its agents in worktrees
+              under .claude/worktrees; they appear here, with what they changed and whether they would conflict.
+            </p>
+          </div>
+        }
+      }
+    }
+  </div>
 </div>
 
-<!-- Eén worktree in de lijst, los of als poging onder zijn opdracht. -->
-<ng-template #worktreeRow let-worktree>
-  <button
-    type="button"
-    class="pick"
-    [class.pick--selected]="worktree.path === store.selected()?.path"
-    [attr.aria-current]="worktree.path === store.selected()?.path ? 'true' : null"
-    [title]="worktree.path"
-    [cdkContextMenuTriggerFor]="worktreeMenu"
-    [cdkContextMenuTriggerData]="{ $implicit: worktree }"
-    (click)="choose(worktree)"
-    (contextmenu)="choose(worktree)"
-  >
-    <span class="worktree__head">
-      <app-icon [name]="worktree.agent ? 'sparkles' : 'worktree'" [size]="14" />
-      <span class="worktree__name">{{ worktree.name }}</span>
-      @if (worktree.main) {
-        <span class="label">Main</span>
-      }
-      @if (worktree.current) {
-        <span class="label">This tab</span>
-      }
-      <app-worktree-state class="worktree__state" [worktree]="worktree" />
+<!-- Eén rij: het icoonvlak in de toon van de stand, de naam, één regel, hoogstens één chip. -->
+<ng-template #rowBody let-row let-name="name">
+  <span class="tile" [class]="'tile tile--' + row.look.tone" aria-hidden="true"><app-icon [name]="row.look.icon" [size]="14" /></span>
+  <span class="pick__text">
+    <span class="pick__head">
+      <span class="worktree__name">{{ name }}</span>
+      <span class="pick__when">{{ row.when }}</span>
     </span>
-    <span class="worktree__meta">
-      <span class="mono">{{ worktree.branch || 'detached HEAD' }}</span>
-      @if (divergence(worktree); as text) {
-        · {{ text }}
-      }
-      @if (worktree.changed > 0) {
-        · {{ plural(worktree.changed, 'uncommitted file') }}
-      }
-    </span>
-    @if (worktree.status?.message; as message) {
-      <span class="worktree__message">{{ message }} · {{ ago(worktree.status!.at) }}</span>
-    } @else if (!worktree.prunable) {
-      <span class="worktree__meta">Active {{ ago(worktree.lastActivity) }}</span>
+    <span class="worktree__line" [class]="'worktree__line worktree__line--' + row.look.lineTone">{{ row.look.line }}</span>
+    @if (row.look.chip; as chip) {
+      <span class="chip" [class]="'chip chip--' + chip.tone" [title]="chip.title">{{ chip.text }}</span>
     }
-    @if (worktree.conflicts.length > 0) {
-      <span class="worktree__warning">Conflicts with {{ store.base() || 'HEAD' }} in {{ plural(worktree.conflicts.length, 'file') }}</span>
-    }
-    @for (overlap of worktree.overlaps; track overlap.path) {
-      <span class="worktree__warning">Conflicts with {{ overlap.name }} in {{ plural(overlap.files.length, 'file') }}</span>
-    }
-    @for (edit of worktree.editing; track edit.path) {
-      <span class="worktree__editing" [title]="edit.files.join(', ')">{{ editing(edit) }}</span>
-    }
-    @for (warning of semantic.warningsOf(worktree); track warning.first.path + warning.second.path) {
-      <span class="worktree__editing" title="Each merges cleanly, but the build check fails on both together">{{ semanticShort(warning, worktree.path) }}</span>
-    }
-    @if (worktree.boundaries.length > 0) {
-      <span class="worktree__warning" [title]="boundaryLines(worktree)">{{ boundaryText(worktree.boundaries) }}</span>
-    }
-    @if (queue.itemOf(worktree); as item) {
-      <span class="worktree__queue">Merge queue: {{ queueState(item).label }}</span>
-    }
-  </button>
+  </span>
 </ng-template>
 
-<!-- Een rechtsklik kiest de worktree eerst: rechts staat dan wat zijn branch veranderde. -->
+<ng-template #emptyBoard let-title="title" let-icon="icon" let-text="text">
+  <section class="board-empty" [attr.aria-label]="title">
+    <span class="tile tile--muted" aria-hidden="true"><app-icon [name]="icon" [size]="15" /></span>
+    <h2 class="board-empty__title">{{ title }}</h2>
+    <p class="board-empty__text">{{ text }}</p>
+  </section>
+</ng-template>
+
+<!-- Checks: wat de merge-wachtrij controleert, elk met zijn stand. -->
+<ng-template #checksMenu>
+  <div class="menu checks" cdkMenu>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="queue.busy()" (cdkMenuItemTriggered)="actions.editTestCommand()">
+      <app-icon [name]="queue.testCommand() ? 'check' : 'minus'" [size]="14" />
+      <span class="checks__row"><span>Tests</span><span class="checks__value mono">{{ queue.testCommand() || 'Off' }}</span></span>
+      <span class="menu__hint">Run on every trial merge in the merge queue</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="queue.busy()" (cdkMenuItemTriggered)="actions.editAutoFeedback()">
+      <app-icon [name]="queue.autoFeedback() > 0 ? 'check' : 'minus'" [size]="14" />
+      <span class="checks__row"><span>Auto-send to the agent</span><span class="checks__value">{{ queue.autoFeedback() > 0 ? queue.autoFeedback() + '×' : 'Off' }}</span></span>
+      <span class="menu__hint">Send a failing test or a conflict back by itself</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="semantic.busy()" (cdkMenuItemTriggered)="actions.editBuildCommand()">
+      <app-icon [name]="semantic.command() ? 'check' : 'minus'" [size]="14" />
+      <span class="checks__row"><span>Build together</span><span class="checks__value mono">{{ semantic.command() || 'Off' }}</span></span>
+      <span class="menu__hint">Warn when two agents merge cleanly but do not build together</span>
+    </button>
+    @if (semantic.checking()) {
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="semantic.busy()" (cdkMenuItemTriggered)="semantic.stop()">
+        <app-icon name="stop" [size]="14" />
+        <span>Stop the build check</span>
+        <span class="menu__hint">It starts again after the next commit</span>
+      </button>
+    }
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="boundaries.busy()" (cdkMenuItemTriggered)="editBoundaries()">
+      <app-icon [name]="boundaries.boundaries().length > 0 ? 'check' : 'minus'" [size]="14" />
+      <span class="checks__row">
+        <span>Boundaries</span>
+        <span class="checks__value">{{ boundaries.boundaries().length > 0 ? boundaries.boundaries().length : 'None' }}</span>
+      </span>
+      <span class="menu__hint">Files and folders agents should not change without your OK</span>
+    </button>
+  </div>
+</ng-template>
+
+<!-- Een rechtsklik kiest de worktree eerst: rechts staat dan zijn dossier. -->
 <ng-template #worktreeMenu let-worktree>
   <div class="menu" cdkMenu>
     <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canOpen(worktree)" (cdkMenuItemTriggered)="actions.openTab(worktree)">

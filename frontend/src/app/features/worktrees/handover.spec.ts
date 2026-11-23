@@ -34,8 +34,19 @@ describe('Een overdracht tussen agents', () => {
     await vi.waitFor(() => expect(TestBed.inject(WorktreeStore).worktrees()).toHaveLength(2));
     TestBed.inject(WorktreeStore).select(one.path);
     await fixture.whenStable();
-    await vi.waitFor(() => expect(button(root, 'Hand over…')).toBeDefined());
-    button(root, 'Hand over…')?.click();
+    // Hand over… staat onder ⋯ in de beslissing van het dossier.
+    await vi.waitFor(() => expect(root.querySelector('button[aria-label="More actions"]')).not.toBeNull());
+    root.querySelector<HTMLButtonElement>('button[aria-label="More actions"]')?.click();
+
+    const item = await vi.waitFor(() => {
+      const found = [...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container .menu__item')].find((b) => b.querySelector('span')?.textContent?.trim() === 'Hand over…');
+
+      expect(found).toBeDefined();
+
+      return found as HTMLButtonElement;
+    });
+
+    item.click();
 
     await vi.waitFor(() => expect(document.querySelector('.handover__note')).not.toBeNull());
     await vi.waitFor(() => expect((document.querySelector('.handover__note') as HTMLTextAreaElement).value).not.toBe(''));

@@ -215,6 +215,27 @@ Canvas D8, `features/compare/compare-page`. Van boven naar onder:
 - **Onderaan** wat je ermee kunt: *Merge into main…* als To iets toevoegt en From een lokale branch
   is, of *Delete feature…* als alles van To al in From zit. Altijd *Open in History*.
 
+### Worktrees
+
+Canvas D10 en D11, `features/worktrees/worktrees-page`. Opzoeken, maar wel in de vorm van de rest:
+
+- **De kop:** één zin over alle worktrees ("5 worktrees · 1 needs you · 2 working · compared with
+  main"), en rechts *Checks ▾*, *Queue task…* en *New agent…* (de hoofdknop). Checks bundelt wat de
+  merge-wachtrij controleert (tests, auto-send, build together, boundaries), elk met zijn stand; de
+  knop zegt wat er aan staat ("Checks: tests only").
+- **Links** de worktrees in secties op wat ze van je vragen: *Needs you*, *Ready*, *Working*,
+  *Other* (`worktree-sections.ts`). Een rij is een icoonvlak in de toon van de stand, de naam, één
+  regel uitleg en hoogstens één chip; de rest staat in de title. Pogingen van één opdracht staan
+  ingesprongen onder die opdracht.
+- **Around the agents**, onderaan links: Merge queue, Task queue, Routines, Prompt library en
+  Lessons, elk met zijn stand in een paar woorden. Een klik zet het bord rechts, op de plek van de
+  agent; ze staan nooit meer boven de lijst.
+- **Rechts** de gekozen worktree als dossier (`DossierLayout` zonder weg terug): de stappen van een
+  review, links *You asked* (met *Use as template* en de tijdlijn van de prompts) en de bestanden,
+  de diff, het bewijs (`review-evidence.ts`, plus grenzen en build together), en de beslissing met
+  ⋯, *Continue in Claude Code ▾* en één hoofdactie die past bij de stand (Pick this one, Land,
+  Send back, Merge into).
+
 ## Look and feel
 
 ### Kleur

@@ -53,7 +53,7 @@ describe('Rebase onto…', () => {
 
     await vi.waitFor(() => {
       TestBed.inject(WorktreeStore).select(pending.path);
-      expect(root.querySelector('app-worktree-details .header__title')?.textContent).toContain('b');
+      expect(root.querySelector('app-worktree-details .head__title')?.textContent).toContain('b');
     });
 
     return root;

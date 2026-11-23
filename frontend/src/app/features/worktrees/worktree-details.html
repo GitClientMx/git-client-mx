@@ -1,263 +1,304 @@
 @let w = worktree();
 
-<header class="header">
-  <div class="button-row">
-    <button type="button" class="button button--small" [disabled]="!actions.canOpen(w)" (click)="actions.openTab(w)">
-      <app-icon name="repository" [size]="14" />
-      Open as tab
-    </button>
-    <button type="button" class="button button--small" [disabled]="!actions.canStart(w)" title="Open a terminal with Claude Code in this worktree" (click)="actions.start(w)">
-      <app-icon name="terminal" [size]="14" />
-      Start Claude Code
-    </button>
-    <button
-      type="button"
-      class="button button--small"
-      [disabled]="!actions.canStart(w)"
-      title="Run Claude Code in the terminal panel of this app. It stops when the app closes."
-      (click)="actions.startInApp(w)"
-    >
-      <app-icon name="terminal" [size]="14" />
-      Start in app
-    </button>
-    <button
-      type="button"
-      class="button button--small"
-      [disabled]="!actions.canStart(w)"
-      title="Start a Claude Code session in the Claude desktop app. The app does not track it: the worktree is not locked while it runs."
-      (click)="actions.openInDesktop(w)"
-    >
-      <app-icon name="sparkles" [size]="14" />
-      Open in Claude Desktop
-    </button>
-    @if (w.group) {
-      <button
-        type="button"
-        class="button button--small"
-        [disabled]="!actions.canPick(w)"
-        [title]="actions.pickHint(w) || 'Keep this attempt: it goes into the merge queue, and the other attempts are removed'"
-        (click)="actions.pick(w)"
-      >
-        <app-icon name="check" [size]="14" />
-        Pick this one…
+@if (w.current || w.prunable) {
+  <!-- De worktree van deze tab, of een map die weg is: daar valt niets te reviewen. -->
+  <section class="plain" [attr.aria-label]="w.name">
+    <span class="plain__head">
+      <span class="plain__tile" [class]="'plain__tile plain__tile--' + look().tone" aria-hidden="true"><app-icon [name]="look().icon" [size]="15" /></span>
+      <span class="plain__text">
+        <h2 class="plain__title selectable">{{ w.name }}</h2>
+        <span class="plain__meta mono selectable">{{ w.path }}</span>
+      </span>
+    </span>
+    @if (w.current) {
+      <p class="message">This is the worktree of this tab. The other worktrees are compared with its branch, {{ base() }}.</p>
+    } @else {
+      <p class="message">The folder of this worktree no longer exists. Prune removes it from the list; the branch stays.</p>
+    }
+    <span class="plain__actions">
+      <button type="button" class="button" [disabled]="!actions.canStart(w)" title="Open a terminal with Claude Code in this worktree" (click)="actions.start(w)">
+        <app-icon name="terminal" [size]="14" />
+        Start Claude Code
       </button>
-    }
-    @if (!w.current) {
-      <button
-        type="button"
-        class="button button--small"
-        [disabled]="!actions.canQueue(w)"
-        title="Test a trial merge first, with the test command and a review, and merge it when it is ready"
-        (click)="actions.queueMerge(w)"
-      >
-        <app-icon name="list" [size]="14" />
-        Add to merge queue
+      <button type="button" class="button" [disabled]="!actions.canStart(w)" title="Run Claude Code in the terminal panel of this app. It stops when the app closes." (click)="actions.startInApp(w)">
+        <app-icon name="terminal" [size]="14" />
+        Start in app
       </button>
-      @if (actions.canPullRequest(w)) {
-        <button
-          type="button"
-          class="button button--small"
-          title="Push the branch and ask the forge for review, instead of merging here"
-          (click)="actions.createPullRequest(w)"
-        >
-          <app-icon name="merge" [size]="14" />
-          Create {{ actions.requestName() }}…
-        </button>
-      }
-      @if (actions.canFixCi(w)) {
-        <button
-          type="button"
-          class="button button--small"
-          title="Give the agent the log of the failed CI job on the forge, as a task to fix"
-          (click)="actions.fixCi(w)"
-        >
-          <app-icon name="sparkles" [size]="14" />
-          Fix CI failure
-        </button>
-      }
-      @if (w.agent && w.branch) {
-        <button
-          type="button"
-          class="button button--small"
-          [disabled]="store.busy()"
-          title="Start a new agent on this agent's branch, to build on its work before it is merged"
-          (click)="actions.newAgent(w)"
-        >
-          <app-icon name="plus" [size]="14" />
-          New agent on top…
-        </button>
-      }
-      @if (w.agent) {
-        <app-handover-button [worktree]="w" />
-      }
-      <button type="button" class="button button--small" [disabled]="!actions.canMerge(w)" [title]="actions.chainHint(w)" (click)="actions.merge(w)">
-        <app-icon name="merge" [size]="14" />
-        Merge into {{ base() }}…
-      </button>
-      <button type="button" class="button button--small" [disabled]="!actions.canRemove(w)" [title]="actions.removeHint(w)" (click)="actions.remove(w)">
-        <app-icon name="trash" [size]="14" />
-        Remove…
-      </button>
-    }
-  </div>
-  <div class="header__text">
-    <h2 class="header__title">
-      <span class="selectable">{{ w.name }}</span>
-      <app-worktree-state [worktree]="w" />
-    </h2>
-    <p class="header__meta mono selectable">{{ w.path }}</p>
-    @if (w.parent) {
-      <p class="header__meta" [class.header__warning]="w.parentPending">
-        On top of <strong class="selectable">{{ w.parentName }}</strong>
-        @if (w.parentPending) {
-          · merge that one first: this branch contains its commits
-          <button
-            type="button"
-            class="header__link"
-            [disabled]="store.busy()"
-            title="If it landed through a squash or rebase merge on the forge, replay this branch's own commits on the base"
-            (click)="actions.chainRebase(w)"
-          >
-            Rebase onto {{ base() }}…
-          </button>
-        } @else {
-          · already merged
-        }
-      </p>
-    }
-    @if (w.group) {
-      <p class="header__meta">
-        Attempt {{ w.attempt }} of the task
-        <button type="button" class="header__link" title="Compare the attempts side by side" (click)="store.selectGroup(w.group)">{{ w.group }}</button>
-      </p>
-    }
-    <p class="header__meta">
-      On <strong class="mono selectable">{{ w.branch || 'a detached HEAD' }}</strong>
-      @if (!w.current && divergence(w); as text) {
-        · {{ text }} against {{ base() }}
-      }
-      @if (w.subject) {
-        · last commit <span class="selectable">{{ w.subject }}</span>
-      }
-      @if (w.changed > 0) {
-        · {{ plural(w.changed, 'uncommitted file') }}
-      }
-    </p>
-    @if (w.status?.message; as message) {
-      <p class="header__message">
-        <span class="selectable">{{ message }}</span>
-        · {{ ago(w.status!.at) }}
-      </p>
-    }
-  </div>
-</header>
-
-@if (w.branch) {
-  <app-request-status [branch]="w.branch" [path]="w.path" />
-}
-
-@if (w.agent) {
-  <app-prompt-timeline [worktree]="w" />
-}
-
-@if (w.conflicts.length > 0 || w.overlaps.length > 0 || w.editing.length > 0) {
-  <section class="warnings" aria-label="Conflicts">
-    @if (w.conflicts.length > 0) {
-      <p>
-        Merging into <strong>{{ base() }}</strong> would conflict in
-        <span class="mono selectable">{{ w.conflicts.join(', ') }}</span>
-      </p>
-    }
-    @for (overlap of w.overlaps; track overlap.path) {
-      <p>
-        Conflicts with <strong>{{ overlap.name }}</strong> in
-        <span class="mono selectable">{{ overlap.files.join(', ') }}</span>
-      </p>
-    }
-    @for (edit of w.editing; track edit.path) {
-      <p class="warnings__editing">
-        <strong>{{ edit.name }}</strong> is changing {{ edit.files.length === 1 ? 'this file' : 'these files' }} too, and not everything is
-        committed yet: <span class="mono selectable">{{ edit.files.join(', ') }}</span>
-      </p>
-    }
+    </span>
   </section>
-}
-
-@for (warning of semanticWarnings(); track warning.first.path + warning.second.path) {
-  <section class="warnings warnings--semantic" aria-label="Cannot build together">
-    <p>
-      <strong>{{ semanticTitle(warning) }}.</strong> Each merges cleanly, but the check command fails on a trial merge of both.
-    </p>
-    <details class="warnings__output">
-      <summary>Show output of <span class="mono">{{ warning.command }}</span></summary>
-      <pre class="selectable">{{ warning.output || '(no output)' }}</pre>
-    </details>
-    <div>
-      <button type="button" class="button button--small" [disabled]="semantic.busy()" (click)="actions.sendSemantic(warning)">
-        <app-icon name="send" [size]="14" />
-        Send to both agents
-      </button>
-    </div>
-  </section>
-}
-
-@if (w.boundaries.length > 0) {
-  <section class="warnings" aria-label="Boundaries for agents">
-    @for (file of w.boundaries; track file.file) {
-      <p>
-        <span class="mono selectable">{{ file.file }}</span> is inside the boundary
-        <span class="mono selectable">{{ file.pattern }}</span>@if (file.reason) {: <span class="selectable">{{ file.reason }}</span>}
-        · {{ boundaryChange(file) }}
-      </p>
-    }
-  </section>
-}
-
-@if (w.current) {
-  <p class="message">This is the worktree of this tab. The other worktrees are compared with its branch, {{ base() }}.</p>
-} @else if (w.prunable) {
-  <p class="message">The folder of this worktree no longer exists. Prune removes it from the list; the branch stays.</p>
 } @else {
-  <div class="body" [style.--files-width.px]="filesWidth()">
-    <section class="files" aria-label="Committed changes">
+  <app-dossier-layout
+    [kind]="'review'"
+    [backLink]="null"
+    [icon]="look().icon"
+    [tone]="tone()"
+    [title]="w.name"
+    [subtitle]="subtitle()"
+    [steps]="steps()"
+    orderLabel="Files"
+    materialLabel="Changes"
+  >
+    @if (state(); as s) {
+      <span dossierBadge class="badge" [class]="'badge badge--' + s.tone" [title]="s.title">{{ s.label }}</span>
+    }
+
+    <div dossierOrder class="order">
+      @if (w.group) {
+        <p class="attempt-of">
+          Attempt {{ w.attempt }} of the task
+          <button type="button" class="link" title="Compare the attempts side by side" (click)="store.selectGroup(w.group)">{{ w.group }}</button>
+        </p>
+      }
+      @if (asked(); as text) {
+        <div class="asked">
+          <span class="caps">You asked</span>
+          <span class="asked__text selectable">{{ text }}</span>
+          <span class="asked__links">
+            <button type="button" class="link" title="Start a new agent with this task" (click)="useAsTemplate()">Use as template</button>
+            @if (w.agent) {
+              <button type="button" class="link link--muted" [attr.aria-expanded]="timelineOpen()" (click)="timelineOpen.set(!timelineOpen())">
+                {{ timelineOpen() ? 'Hide the prompts' : 'Before each prompt…' }}
+              </button>
+            }
+          </span>
+        </div>
+      } @else if (w.agent) {
+        <button type="button" class="link link--muted order__timeline-toggle" [attr.aria-expanded]="timelineOpen()" (click)="timelineOpen.set(!timelineOpen())">
+          {{ timelineOpen() ? 'Hide the prompts' : 'Before each prompt…' }}
+        </button>
+      }
+      @if (w.agent && timelineOpen()) {
+        <app-prompt-timeline [worktree]="w" />
+      }
+
       @if (store.files(); as files) {
-        <h3 class="files__title">
-          {{ files.length === 0 ? 'No commits of its own yet' : plural(files.length, 'file') + ' changed since ' + base() }}
-        </h3>
-        <app-files
-          label="Committed changes"
-          [items]="items()"
-          [selected]="store.selectedFile()?.path ?? null"
-          [menu]="fileMenu"
-          (selectFile)="chooseByPath($event)"
-        />
+        <h2 class="files__title">
+          <span class="caps">Files</span>
+          <span class="files__count">{{ files.length }}</span>
+          @if (files.length > 0) {
+            <span class="files__stat mono"><span class="tone--added">+{{ additions() }}</span> <span class="tone--deleted">−{{ deletions() }}</span></span>
+          }
+        </h2>
+        @if (files.length === 0) {
+          <p class="files__note">No commits of its own yet.</p>
+        }
+        <app-files label="Committed changes" [items]="items()" [selected]="store.selectedFile()?.path ?? null" [menu]="fileMenu" (selectFile)="chooseByPath($event)" />
         @if (w.changed > 0) {
-          <p class="files__note">
-            Plus {{ plural(w.changed, 'uncommitted file') }} in the worktree itself. Open it as a tab to see them.
-          </p>
+          <p class="files__note">Plus {{ plural(w.changed, 'uncommitted file') }} in the worktree itself. Open it as a tab to see them.</p>
         }
       } @else if (filesErrorMessage(); as message) {
         <p class="files__note files__note--error">{{ message }}</p>
       } @else {
         <p class="files__note">Loading…</p>
       }
-    </section>
+    </div>
 
-    <div appSplitter class="splitter" [(size)]="filesWidth" [min]="200" [max]="600" aria-label="Width of the file list"></div>
+    <div dossierMaterial class="material">
+      <app-diff-panel
+        class="material__diff"
+        storageKey="worktree-diff-mode"
+        emptyMessage="This branch has no commits of its own yet."
+        [path]="store.selectedFile()?.path ?? null"
+        [origPath]="store.selectedFile()?.origPath ?? ''"
+        [label]="diffLabel()"
+        [diff]="store.diff()"
+        [loading]="store.diffLoading()"
+        [error]="store.diffError()"
+      />
+    </div>
 
-    <app-diff-panel
-      class="diff"
-      storageKey="worktree-diff-mode"
-      emptyMessage="This branch has no commits of its own yet."
-      [path]="store.selectedFile()?.path ?? null"
-      [origPath]="store.selectedFile()?.origPath ?? ''"
-      [label]="diffLabel()"
-      [diff]="store.diff()"
-      [loading]="store.diffLoading()"
-      [error]="store.diffError()"
-    />
-  </div>
+    <div dossierEvidence class="evidence">
+      <h2 class="evidence__title">Before you merge</h2>
+
+      @if (w.parent) {
+        <app-evidence-card [tone]="w.parentPending ? 'warning' : 'muted'" icon="branch" [heading]="'On top of ' + w.parentName">
+          {{ w.parentPending ? 'Merge that one first: this branch contains its commits.' : 'That one is already merged.' }}
+          @if (w.parentPending) {
+            <button evidenceActions type="button" class="button button--small" [disabled]="store.busy()" title="If it landed through a squash or rebase merge on the forge, replay this branch's own commits on the base" (click)="actions.chainRebase(w)">
+              Rebase onto {{ base() }}…
+            </button>
+          }
+        </app-evidence-card>
+      }
+
+      @for (warning of semanticWarnings(); track warning.first.path + warning.second.path) {
+        <app-evidence-card tone="warning" icon="shield" [heading]="semanticTitle(warning)">
+          Each merges cleanly, but <span class="mono">{{ warning.command }}</span> fails on a trial merge of both.
+          <span evidenceActions class="evidence__actions">
+            <button type="button" class="button button--small" [disabled]="semantic.busy()" (click)="actions.sendSemantic(warning)">
+              <app-icon name="send" [size]="14" />
+              Send to both agents
+            </button>
+          </span>
+        </app-evidence-card>
+      }
+
+      @if (w.boundaries.length > 0) {
+        <app-evidence-card tone="warning" icon="shield" aria-label="Boundaries for agents" [heading]="plural(w.boundaries.length, 'file') + ' inside a boundary'">
+          @for (file of w.boundaries; track file.file) {
+            <span class="boundary-line">
+              <span class="mono selectable">{{ file.file }}</span> is inside the boundary <span class="mono selectable">{{ file.pattern }}</span>@if (file.reason) {: <span class="selectable">{{ file.reason }}</span>}
+              · {{ boundaryChange(file) }}
+            </span>
+          }
+        </app-evidence-card>
+      }
+
+      @for (card of evidence(); track card.id) {
+        <app-evidence-card [tone]="card.tone" [icon]="card.icon" [heading]="card.heading">
+          {{ card.detail }}
+          @if (card.id === 'tests' && item() === null && actions.canQueue(w)) {
+            <button evidenceActions type="button" class="button button--small" title="Test a trial merge first, with the test command and a review, and merge it when it is ready" (click)="actions.queueMerge(w)">
+              <app-icon name="list" [size]="14" />
+              Add to merge queue
+            </button>
+          }
+        </app-evidence-card>
+      }
+
+      @if (w.branch) {
+        <app-request-status [branch]="w.branch" [path]="w.path" />
+      }
+
+      <button type="button" class="button evidence__more" title="Commits, related tests, the mutation check and a second agent that tries to break it" (click)="moreChecks()">
+        <app-icon name="shield" [size]="14" />
+        More checks…
+      </button>
+    </div>
+
+    <div dossierDecision class="decision">
+      <span class="decision__text">{{ openText() }}</span>
+      <span class="decision__spacer"></span>
+      <button type="button" class="quiet quiet--icon decision__more" aria-label="More actions" title="More actions" [cdkMenuTriggerFor]="moreMenu">
+        <app-icon name="more" [size]="16" />
+      </button>
+      <button type="button" class="button" [disabled]="!actions.canStart(w)" title="Continue the work in Claude Code" [cdkMenuTriggerFor]="claudeMenu">
+        <app-icon name="terminal" [size]="14" />
+        Continue in Claude Code
+        <app-icon name="chevron" [size]="12" />
+      </button>
+      @switch (primary()) {
+        @case ('pick') {
+          <button
+            type="button"
+            class="button button--primary"
+            [disabled]="!actions.canPick(w)"
+            [title]="actions.pickHint(w) || 'Keep this attempt: it goes into the merge queue, and the other attempts are removed'"
+            (click)="actions.pick(w)"
+          >
+            <app-icon name="check" [size]="14" />
+            Pick this one…
+          </button>
+        }
+        @case ('land') {
+          @if (item(); as queued) {
+            <button type="button" class="button button--primary" title="Adds the tested trial merge to the base" (click)="actions.land(queued)">
+              <app-icon name="merge" [size]="14" />
+              Land in {{ base() }}…
+            </button>
+          }
+        }
+        @case ('send') {
+          @if (item(); as queued) {
+            <button type="button" class="button button--primary" title="The agent gets what the merge queue found, to fix it" (click)="actions.sendToAgent(queued)">
+              <app-icon name="send" [size]="14" />
+              Send back to {{ w.name }}
+            </button>
+          }
+        }
+        @default {
+          <button type="button" class="button button--primary" [disabled]="!actions.canMerge(w)" [title]="actions.chainHint(w)" (click)="actions.merge(w)">
+            <app-icon name="merge" [size]="14" />
+            Merge into {{ base() }}…
+          </button>
+        }
+      }
+    </div>
+  </app-dossier-layout>
 }
+
+<!-- Continue in Claude Code: de vier manieren om verder te werken. -->
+<ng-template #claudeMenu>
+  <div class="menu" cdkMenu>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canStart(worktree())" (cdkMenuItemTriggered)="actions.start(worktree())">
+      <app-icon name="terminal" [size]="14" />
+      <span>Start Claude Code</span>
+      <span class="menu__hint">In a terminal of its own</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canStart(worktree())" (cdkMenuItemTriggered)="actions.startInApp(worktree())">
+      <app-icon name="terminal" [size]="14" />
+      <span>Start in app</span>
+      <span class="menu__hint">In the terminal panel; it stops when the app closes</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canStart(worktree())" (cdkMenuItemTriggered)="actions.openInDesktop(worktree())">
+      <app-icon name="sparkles" [size]="14" />
+      <span>Open in Claude Desktop</span>
+      <span class="menu__hint">The app does not lock the worktree while it runs</span>
+    </button>
+  </div>
+</ng-template>
+
+<!-- ⋯: alles wat niet de hoofdactie is. -->
+<ng-template #moreMenu>
+  @let m = worktree();
+  <div class="menu" cdkMenu>
+    @if (primary() !== 'merge') {
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canMerge(m)" (cdkMenuItemTriggered)="actions.merge(m)">
+        <app-icon name="merge" [size]="14" />
+        <span>Merge into {{ base() }}…</span>
+      </button>
+    }
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canQueue(m)" (cdkMenuItemTriggered)="actions.queueMerge(m)">
+      <app-icon name="list" [size]="14" />
+      <span>Add to merge queue</span>
+    </button>
+    @if (actions.canPullRequest(m)) {
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="actions.createPullRequest(m)">
+        <app-icon name="merge" [size]="14" />
+        <span>Create {{ actions.requestName() }}…</span>
+        <span class="menu__hint">Push the branch and ask the forge for review</span>
+      </button>
+    }
+    @if (actions.canFixCi(m)) {
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="actions.fixCi(m)">
+        <app-icon name="sparkles" [size]="14" />
+        <span>Fix CI failure</span>
+        <span class="menu__hint">Give the agent the log of the failed job</span>
+      </button>
+    }
+    <div class="menu__separator" role="separator"></div>
+    @if (m.agent && m.branch) {
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="actions.newAgent(m)">
+        <app-icon name="plus" [size]="14" />
+        <span>New agent on top…</span>
+        <span class="menu__hint">Builds on this branch before it is merged</span>
+      </button>
+    }
+    @if (m.agent) {
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="actions.handOver(m)">
+        <app-icon name="send" [size]="14" />
+        <span>Hand over…</span>
+        <span class="menu__hint">What is known, for a new agent or a terminal</span>
+      </button>
+    }
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canOpen(m)" (cdkMenuItemTriggered)="actions.openTab(m)">
+      <app-icon name="repository" [size]="14" />
+      <span>Open as tab</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(m.path)">
+      <app-icon name="copy" [size]="14" />
+      <span>Copy path</span>
+    </button>
+    <div class="menu__separator" role="separator"></div>
+    <button type="button" class="menu__item menu__item--danger" cdkMenuItem [disabled]="!actions.canRemove(m)" (cdkMenuItemTriggered)="actions.remove(m)">
+      <app-icon name="trash" [size]="14" />
+      <span>Remove…</span>
+      @if (actions.removeHint(m); as hint) {
+        <span class="menu__hint">{{ hint }}</span>
+      }
+    </button>
+  </div>
+</ng-template>
 
 <!-- Een rechtsklik kiest het bestand eerst. -->
 <ng-template #fileMenu let-file>

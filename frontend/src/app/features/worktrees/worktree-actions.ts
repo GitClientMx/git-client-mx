@@ -17,6 +17,7 @@ import { askNewAgent, NewAgentInitial } from './new-agent-dialog';
 import { issueAgentName, issueTask, parseIssueNumber } from './issue-task';
 import { askRoutine } from './routine-dialog';
 import { askTask } from './task-dialog';
+import { askHandover } from './handover-dialog';
 import { AgentState, Backend, BoundaryFile, QueuedTask, QueueItem, RoutineInfo, SemanticWarning, StartedTask, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
 import { toAppError } from '../../core/wails/app-error';
 import { describeError } from '../../core/wails/error-messages';
@@ -758,6 +759,45 @@ export class WorktreeActions {
     }
 
     await this.newAgent(null, { name: issueAgentName(number), task: issueTask(details) });
+  }
+
+  /**
+   * Hand over… (ROADMAP 83): toont de overdrachtsnotitie, en start desgewenst een nieuwe agent met die
+   * notitie als eerste opdracht, langs dezelfde route als New agent en de taakrij: eerst de worktree
+   * (CreateAgents), dan Claude Code in het terminalpaneel.
+   */
+  async handOver(worktree: WorktreeInfo): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined) {
+      return;
+    }
+
+    const choice = await askHandover(this.dialog, { root, path: worktree.path, name: worktree.name, locked: worktree.locked });
+
+    if (choice === null) {
+      return;
+    }
+
+    let targets: WorktreeInfo[] = [worktree];
+
+    if (choice.target === 'new') {
+      // Op de branch van de oude agent: de nieuwe bouwt voort op wat die committe.
+      const paths = await this.store.createAgents(choice.name, choice.note, 1, worktree.branch);
+
+      if (paths === null) {
+        return;
+      }
+
+      targets = paths
+        .map((path) => this.store.worktrees().find((found) => found.path === path))
+        .filter((found) => found !== undefined);
+    }
+
+    for (const terminal of await this.store.startAgents(targets, choice.note, true)) {
+      this.terminals.add(terminal);
+    }
   }
 
   /**
