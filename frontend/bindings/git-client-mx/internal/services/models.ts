@@ -774,6 +774,46 @@ export class AutostartStatus {
 }
 
 /**
+ * BackgroundFetch is wat vanzelf ophalen deed.
+ */
+export class BackgroundFetch {
+    /**
+     * Fetched: minstens één remote is opgehaald. Onwaar zonder remotes, of als er geen antwoordde.
+     */
+    "fetched": boolean;
+
+    /**
+     * Offline zijn de remotes waarvan de server niet antwoordde of niet te vinden was: hij staat uit,
+     * of er is geen netwerk. Dat is geen fout; de volgende ronde probeert het weer.
+     */
+    "offline": string[];
+
+    /** Creates a new BackgroundFetch instance. */
+    constructor($$source: Partial<BackgroundFetch> = {}) {
+        if (!("fetched" in $$source)) {
+            this["fetched"] = false;
+        }
+        if (!("offline" in $$source)) {
+            this["offline"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new BackgroundFetch instance from a string or object.
+     */
+    static createFrom($$source: any = {}): BackgroundFetch {
+        const $$createField1_0 = $$createType6;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("offline" in $$parsedSource) {
+            $$parsedSource["offline"] = $$createField1_0($$parsedSource["offline"]);
+        }
+        return new BackgroundFetch($$parsedSource as Partial<BackgroundFetch>);
+    }
+}
+
+/**
  * BackportCheck is wat vooraf te zeggen is over een backport naar een doeltak.
  */
 export class BackportCheck {

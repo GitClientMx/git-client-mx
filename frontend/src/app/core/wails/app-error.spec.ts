@@ -1,4 +1,5 @@
 import { AppError, toAppError } from './app-error';
+import { describeError } from './error-messages';
 
 describe('toAppError', () => {
   it('neemt code en detail over uit de cause van een Wails-fout', () => {
@@ -40,6 +41,15 @@ describe('toAppError', () => {
   it('kent de codes van branches en sync', () => {
     expect(toAppError(new Error('x', { cause: { code: 'needs_strategy' } })).code).toBe('needs_strategy');
     expect(toAppError(new Error('x', { cause: { code: 'push_rejected' } })).code).toBe('push_rejected');
+  });
+
+  it('noemt bij een server die niet antwoordt de host in de melding', () => {
+    const cause = { code: 'remote_unreachable', detail: 'ssh: connect to host forgejo.local port 2222: Connection timed out', remote: 'forgejo.local' };
+    const error = toAppError(new Error('x', { cause }));
+
+    expect(error.code).toBe('remote_unreachable');
+    expect(describeError(error)).toMatch(/^forgejo\.local did not answer\./);
+    expect(describeError(new AppError('remote_unreachable', ''))).toMatch(/^The server of the remote did not answer\./);
   });
 
   it('laat een AppError ongemoeid', () => {

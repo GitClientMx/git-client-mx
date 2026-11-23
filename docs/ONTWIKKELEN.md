@@ -230,8 +230,15 @@ seconden opnieuw. Lukt het dan nog niet, dan zegt de fout welke map er nog staat
 app de nieuwe repository als tab, en staat hij in de recente lijst.
 
 Meldingen die git bij elke remote kan geven, krijgen een eigen code, ook bij fetch, pull en push:
-`host_unknown` (de host is niet te vinden) en `remote_not_found` (geen repository op het adres, of
-geen toegang; zo melden forges ook een privérepository).
+`host_unknown` (de host is niet te vinden), `remote_not_found` (geen repository op het adres, of
+geen toegang; zo melden forges ook een privérepository) en `remote_unreachable` (de host is bekend,
+maar de server antwoordt niet: hij staat uit, of er is geen netwerk; `remote` in de fout is de host).
+
+Vanzelf ophalen (`SyncService.FetchInBackground`) haalt elke remote apart op, met de remotes die
+`fetch --all` ook zou nemen (zonder `skipFetchAll`). Een remote met `remote_unreachable` of
+`host_unknown` is geen fout maar komt in `BackgroundFetch.Offline`; de statusbalk zegt dan
+"origin offline", en de andere remotes worden gewoon opgehaald. Zo geeft een thuisserver die 's
+nachts uit staat geen foutmelding, en ook geen `Binding call failed` in het log.
 
 ## Repository health
 

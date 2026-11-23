@@ -141,6 +141,7 @@ export {
     AttentionSetting,
     AutoHealth,
     AutostartStatus,
+    BackgroundFetch,
     BackportCheck,
     BackportCommit,
     BackportPendingState,

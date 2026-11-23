@@ -126,7 +126,7 @@ The thin bar at the bottom of the window shows, from left to right:
 
 - The git version the app found (`git` followed by the version number), or **git not found** in red.
 - With a repository open: its folder, and the URL of its remote.
-- With a repository open: the result of the last fetch. It says **Fetched at 14:32** after a fetch or pull, by hand or automatic, and **Automatic fetch failed** if the background fetch could not finish. Hover over it for the reason. How often the app fetches by itself is set under **Settings**, in **General**, **Sync**.
+- With a repository open: the result of the last fetch. It says **Fetched at 14:32** after a fetch or pull, by hand or automatic, and **Automatic fetch failed** if the background fetch could not finish. A remote whose server did not answer is added as "origin offline"; that is not a failure. Hover over it for the reason. How often the app fetches by itself is set under **Settings**, in **General**, **Sync**.
 - **Version *x.y.z* is available**, when the app found a newer release. Click it to read the release notes and update. See [Logins, keys and privacy](../logins-and-privacy/) for what this check does.
 
 ## When it goes wrong

@@ -70,7 +70,7 @@ describe('AutoFetchStore', () => {
   });
 
   it('meldt niets in een repository zonder remotes', async () => {
-    backend.fetchInBackground.mockResolvedValue(false);
+    backend.fetchInBackground.mockResolvedValue({ fetched: false, offline: [] });
     const store = await open();
 
     await vi.advanceTimersByTimeAsync(15_000);
@@ -79,12 +79,46 @@ describe('AutoFetchStore', () => {
     expect(store.status()).toBe('');
   });
 
-  it('telt ophalen met de hand ook mee', async () => {
+  it('zegt rustig dat een server uit staat, zonder mislukking, en haalt de rest gewoon op', async () => {
+    backend.fetchInBackground.mockResolvedValue({ fetched: true, offline: ['origin'] });
     const store = await open();
+
+    await vi.advanceTimersByTimeAsync(15_000);
+
+    expect(store.error()).toBeNull();
+    expect(store.lastFetch()).not.toBeNull();
+    expect(store.status()).toMatch(/^Fetched at \d\d:\d\d · origin offline$/);
+    expect(store.detail()).toContain('No answer from origin');
+
+    // Antwoordt hij weer, dan verdwijnt de melding.
+    backend.fetchInBackground.mockResolvedValue({ fetched: true, offline: [] });
+    await store.fetchNow();
+    expect(store.status()).toMatch(/^Fetched at \d\d:\d\d$/);
+    expect(store.detail()).toBe('');
+  });
+
+  it('meldt alleen offline als de enige remote niet antwoordt', async () => {
+    backend.fetchInBackground.mockResolvedValue({ fetched: false, offline: ['origin'] });
+    const store = await open();
+
+    await vi.advanceTimersByTimeAsync(15_000);
+
+    expect(store.lastFetch()).toBeNull();
+    expect(store.status()).toBe('origin offline');
+    expect(store.error()).toBeNull();
+  });
+
+  it('telt ophalen met de hand ook mee', async () => {
+    backend.fetchInBackground.mockResolvedValue({ fetched: true, offline: ['origin'] });
+    const store = await open();
+
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(store.offline()).toEqual(['origin']);
 
     await TestBed.inject(SyncStore).fetch();
     TestBed.tick();
 
     expect(store.lastFetch()).not.toBeNull();
+    expect(store.offline()).toEqual([]);
   });
 });

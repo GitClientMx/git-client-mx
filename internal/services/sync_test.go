@@ -361,18 +361,45 @@ func TestFetchInBackground(t *testing.T) {
 	ctx := context.Background()
 	s.otherCommit("b.txt")
 
-	if fetched, err := s.sync.FetchInBackground(ctx, s.root); err != nil || !fetched {
-		t.Fatalf("FetchInBackground = %v, %v", fetched, err)
+	if result, err := s.sync.FetchInBackground(ctx, s.root); err != nil || !result.Fetched || len(result.Offline) != 0 {
+		t.Fatalf("FetchInBackground = %+v, %v", result, err)
 	}
 	ahead, behind, err := s.repos.workspace.git.AheadBehind(ctx, s.root, "origin/main")
 	if err != nil || ahead != 0 || behind != 1 {
 		t.Errorf("after fetch: ahead %d, behind %d, %v", ahead, behind, err)
 	}
 
-	// Een remote die niet bereikbaar is: een fout, zonder te vragen of te blijven hangen.
+	// Een server die niet antwoordt (hier: niets op poort 1) is offline, geen fout; de andere
+	// remote wordt nog steeds opgehaald, zonder te vragen of te blijven hangen.
 	s.git("remote", "add", "weg", "https://127.0.0.1:1/bestaat-niet.git")
-	_, err = s.sync.FetchInBackground(ctx, s.root)
-	assertCode(t, err, CodeGitFailed)
+	s.otherCommit("c.txt")
+	result, err := s.sync.FetchInBackground(ctx, s.root)
+	if err != nil || !result.Fetched || !slices.Equal(result.Offline, []string{"weg"}) {
+		t.Fatalf("FetchInBackground with a server that is off = %+v, %v; want fetched, weg offline", result, err)
+	}
+	if _, behind, _ := s.repos.workspace.git.AheadBehind(ctx, s.root, "origin/main"); behind != 2 {
+		t.Errorf("after fetch with weg offline: behind %d, want 2", behind)
+	}
+
+	// Een remote met skipFetchAll doet niet mee, net als bij fetch --all.
+	s.git("config", "remote.weg.skipFetchAll", "true")
+	if result, err := s.sync.FetchInBackground(ctx, s.root); err != nil || len(result.Offline) != 0 {
+		t.Errorf("FetchInBackground with weg skipped = %+v, %v", result, err)
+	}
+}
+
+func TestFetchInBackgroundReportsOtherFailures(t *testing.T) {
+	t.Parallel()
+
+	s := newSyncEnv(t)
+
+	// Wel een antwoord, maar geen repository: dat is een fout om te melden, niet offline.
+	s.git("remote", "add", "kapot", filepath.Join(t.TempDir(), "bestaat-niet"))
+	result, err := s.sync.FetchInBackground(context.Background(), s.root)
+	assertCode(t, err, CodeRemoteNotFound)
+	if !result.Fetched {
+		t.Errorf("origin hoort toch opgehaald te zijn: %+v", result)
+	}
 }
 
 func TestFetchInBackgroundWithoutRemotes(t *testing.T) {
@@ -381,7 +408,7 @@ func TestFetchInBackgroundWithoutRemotes(t *testing.T) {
 	e := openRepo(t)
 	e.commit("a.txt", "een\n")
 
-	if fetched, err := NewSyncService(e.repos.workspace, &fakeNotifier{}).FetchInBackground(context.Background(), e.root); err != nil || fetched {
-		t.Errorf("FetchInBackground without remotes = %v, %v", fetched, err)
+	if result, err := NewSyncService(e.repos.workspace, &fakeNotifier{}).FetchInBackground(context.Background(), e.root); err != nil || result.Fetched || result.Offline == nil {
+		t.Errorf("FetchInBackground without remotes = %+v, %v", result, err)
 	}
 }

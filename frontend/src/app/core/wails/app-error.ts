@@ -49,6 +49,7 @@ export type ErrorCode =
   | 'signing_gpg'
   | 'host_unknown'
   | 'remote_not_found'
+  | 'remote_unreachable'
   | 'destination_exists'
   | 'already_repository'
   | 'invalid_folder_name'
@@ -159,6 +160,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'signing_gpg',
   'host_unknown',
   'remote_not_found',
+  'remote_unreachable',
   'destination_exists',
   'already_repository',
   'invalid_folder_name',
@@ -224,7 +226,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
 
 /** Wat een AppError naast de oorzaak nog kan meekrijgen. */
 export interface AppErrorOptions extends ErrorOptions {
-  /** Bij `auth_failed`: de remote die weigerde, een URL of bij SSH "gebruiker@host". */
+  /** Bij `auth_failed`: de remote die weigerde, een URL of bij SSH "gebruiker@host". Bij `remote_unreachable`: de host. */
   remote?: string;
 }
 

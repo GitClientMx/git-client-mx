@@ -85,5 +85,45 @@ func TestHostUnknownAndRemoteNotFound(t *testing.T) {
 		if RemoteNotFound(stderr) || HostUnknown(stderr) {
 			t.Errorf("%q gaat niet over de remote", stderr)
 		}
+		if _, ok := Unreachable(stderr); ok {
+			t.Errorf("Unreachable(%q) hoort onwaar te zijn", stderr)
+		}
+	}
+}
+
+func TestUnreachable(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct{ stderr, host string }{
+		{
+			"ssh: connect to host forgejo.thuisserver.local port 2222: Connection timed out\nfatal: Could not read from remote repository.\n\n" +
+				"Please make sure you have the correct access rights\nand the repository exists.\nerror: could not fetch origin",
+			"forgejo.thuisserver.local",
+		},
+		{"ssh: connect to host 192.168.1.33 port 22: Connection refused\r\nfatal: Could not read from remote repository.", "192.168.1.33"},
+		{"ssh: connect to host git.example.org port 22: No route to host", "git.example.org"},
+		{"fatal: unable to access 'https://127.0.0.1:1/x.git/': Failed to connect to 127.0.0.1 port 1 after 2045 ms: Couldn't connect to server", "127.0.0.1"},
+		{"fatal: unable to access 'https://git.example.org/x.git/': Failed to connect to git.example.org port 443: Connection refused", "git.example.org"},
+		{"fatal: unable to access 'https://git.example.org/x.git/': Connection timed out after 300013 milliseconds", ""},
+		{"fatal: unable to connect to git.example.org:\ngit.example.org[0: 10.0.0.5]: errno=Connection refused", "git.example.org"},
+	}
+	for _, c := range cases {
+		host, ok := Unreachable(c.stderr)
+		if !ok || host != c.host {
+			t.Errorf("Unreachable(%q) = %q, %v; want %q, true", c.stderr, host, ok, c.host)
+		}
+		if HostUnknown(c.stderr) || RemoteNotFound(c.stderr) {
+			t.Errorf("%q is een server die niet antwoordt, geen onbekende host of ontbrekende repository", c.stderr)
+		}
+	}
+
+	// Wel verbinding, maar geen toegang: dat is iets anders.
+	for _, stderr := range []string{
+		"git@forgejo.thuisserver.local: Permission denied (publickey).\nfatal: Could not read from remote repository.",
+		"ssh: Could not resolve hostname nohost.invalid: Name or service not known",
+	} {
+		if _, ok := Unreachable(stderr); ok {
+			t.Errorf("Unreachable(%q) hoort onwaar te zijn", stderr)
+		}
 	}
 }

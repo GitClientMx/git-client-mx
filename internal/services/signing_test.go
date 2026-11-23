@@ -331,15 +331,6 @@ func equalChanges(a, b []ConfigChange) bool {
 	return true
 }
 
-func errorCode(err error) string {
-	var serviceErr *Error
-	if errors.As(err, &serviceErr) {
-		return serviceErr.Code
-	}
-
-	return ""
-}
-
 func TestSigningErrorCodes(t *testing.T) {
 	t.Parallel()
 

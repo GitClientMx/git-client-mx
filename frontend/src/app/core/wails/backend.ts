@@ -47,6 +47,7 @@ import {
   AttentionKind,
   AttentionSetting,
   AutostartStatus,
+  BackgroundFetch,
   BisectRepro,
   BisectReproService,
   BisectRun,
@@ -263,6 +264,7 @@ export type {
   AskpassRequest,
   AttentionSetting,
   AutostartStatus,
+  BackgroundFetch,
   BisectCommit,
   BisectRepro,
   BisectRun,
@@ -1516,8 +1518,11 @@ export class Backend {
     return operation(() => SyncService.Fetch(root));
   }
 
-  /** Haalt alle remotes op zonder iets te vragen, voor vanzelf ophalen; `false` zonder remotes. */
-  fetchInBackground(root: string): Promise<boolean> {
+  /**
+   * Haalt alle remotes op zonder iets te vragen, voor vanzelf ophalen. Een remote waarvan de server niet antwoordt,
+   * staat in `offline` in plaats van een fout te geven; `fetched` is onwaar zonder remotes.
+   */
+  fetchInBackground(root: string): Promise<BackgroundFetch> {
 
     return call(() => SyncService.FetchInBackground(root));
   }

@@ -23,12 +23,15 @@ export function Fetch(root: string): $CancellablePromise<void> {
 
 /**
  * FetchInBackground haalt alle remotes op zonder iets te vragen, voor vanzelf ophalen, en zegt
- * of er opgehaald is: zonder remotes doet hij niets. Loopt er al iets in de repository, dan is de
- * fout busy; vraagt een remote om een wachtwoord, dan mislukt hij (git_failed) in plaats van een
- * dialoog te tonen.
+ * wat er opgehaald is: zonder remotes doet hij niets. Elke remote gaat apart, zodat een server die
+ * uit staat de andere niet tegenhoudt; zo'n remote komt in Offline, zonder fout. Loopt er al iets
+ * in de repository, dan is de fout busy; vraagt een remote om een wachtwoord, dan mislukt hij
+ * (auth_failed of git_failed) in plaats van een dialoog te tonen.
  */
-export function FetchInBackground(root: string): $CancellablePromise<boolean> {
-    return $Call.ByID(1651568081, root);
+export function FetchInBackground(root: string): $CancellablePromise<$models.BackgroundFetch> {
+    return $Call.ByID(1651568081, root).then(($result: any) => {
+        return $$createType0($result);
+    });
 }
 
 /**
@@ -47,3 +50,6 @@ export function Pull(root: string, strategy: $models.PullStrategy, remember: boo
 export function Push(root: string): $CancellablePromise<void> {
     return $Call.ByID(1501916282, root);
 }
+
+// Private type creation functions
+const $$createType0 = $models.BackgroundFetch.createFrom;

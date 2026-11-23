@@ -79,6 +79,30 @@ func HostUnknown(stderr string) bool {
 	return false
 }
 
+// unreachable zijn de meldingen voor een server die niet antwoordt: de host is wel te vinden, maar er
+// komt geen verbinding. Van ssh ("ssh: connect to host h port 22: Connection timed out"), van curl bij
+// HTTP(S) ("Failed to connect to h port 443 after 21 ms: Couldn't connect to server", of zonder host
+// "Connection timed out after … milliseconds") en van git zelf bij git:// ("unable to connect to h:").
+var unreachable = regexp.MustCompile(`(?m)ssh: connect to host (\S+) port \d+|Failed to connect to (\S+) port \d+|unable to connect to (\S+):\s*$|Connection timed out after \d+ milliseconds`)
+
+// Unreachable zegt of een melding van git betekent dat de server niet antwoordde: hij staat uit, het
+// netwerk is weg, of een firewall houdt de verbinding tegen. host is de server uit de melding, of leeg
+// als de melding hem niet noemt.
+func Unreachable(stderr string) (host string, ok bool) {
+	match := unreachable.FindStringSubmatch(stderr)
+	if match == nil {
+		return "", false
+	}
+
+	for _, group := range match[1:] {
+		if group != "" {
+			return group, true
+		}
+	}
+
+	return "", true
+}
+
 // remoteNotFound zijn de meldingen voor een adres zonder repository: van de forge zelf ("Repository
 // not found." bij GitHub over SSH), van git over HTTP(S) ("repository '…' not found"), en bij een
 // lokaal pad ("repository '…' does not exist", of "does not appear to be a git repository").

@@ -18,7 +18,8 @@ const FIRST_DELAY_MS = 15_000;
 /**
  * Vanzelf ophalen: elke paar minuten een fetch op de achtergrond, zodat ↓n in de top bar klopt
  * zonder op Ophalen te drukken. Zonder vragen: wil een remote een wachtwoord, dan mislukt het en
- * zegt de statusbalk dat, maar komt er geen dialoog.
+ * zegt de statusbalk dat, maar komt er geen dialoog. Een remote waarvan de server uit staat, is geen
+ * mislukking: de statusbalk zegt rustig dat hij offline is, en de andere remotes worden gewoon opgehaald.
  */
 @Injectable({ providedIn: 'root' })
 export class AutoFetchStore {
@@ -38,6 +39,8 @@ export class AutoFetchStore {
   readonly lastFetch = signal<Date | null>(null);
   /** Waarom de laatste keer vanzelf ophalen mislukte. */
   readonly error = signal<AppError | null>(null);
+  /** De remotes waarvan de server de laatste keer niet antwoordde (uit, of geen netwerk). */
+  readonly offline = signal<readonly string[]>([]);
 
   /** Een korte regel voor de statusbalk; leeg als er niets te melden is. */
   readonly status = computed(() => {
@@ -45,10 +48,33 @@ export class AutoFetchStore {
       return 'Automatic fetch failed';
     }
 
+    const parts: string[] = [];
     const last = this.lastFetch();
+    const offline = this.offline();
 
     if (last !== null) {
-      return `Fetched at ${last.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+      parts.push(`Fetched at ${last.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`);
+    }
+
+    if (offline.length > 0) {
+      parts.push(`${offline.join(', ')} offline`);
+    }
+
+    return parts.join(' · ');
+  });
+
+  /** De tooltip bij de regel in de statusbalk: de melding van git, of welke server niet antwoordde. */
+  readonly detail = computed(() => {
+    const error = this.error();
+
+    if (error !== null) {
+      return error.detail;
+    }
+
+    const offline = this.offline();
+
+    if (offline.length > 0) {
+      return `No answer from ${offline.join(', ')}: the server may be switched off, or the network is down. The next automatic fetch tries again.`;
     }
 
     return '';
@@ -73,6 +99,11 @@ export class AutoFetchStore {
         untracked(() => {
           this.lastFetch.set(new Date());
           this.error.set(null);
+
+          // Een fetch haalt alle remotes op; lukte die, dan antwoordden ze allemaal. Een pull alleen de upstream.
+          if (result.operation === SyncOperation.SyncFetch) {
+            this.offline.set([]);
+          }
         });
       }
     });
@@ -90,10 +121,15 @@ export class AutoFetchStore {
     this.running = true;
 
     try {
-      // Zonder remotes is er niets opgehaald, en valt er niets te melden.
-      if (await this.backend.fetchInBackground(root)) {
+      const result = await this.backend.fetchInBackground(root);
+
+      // Een server die uit staat is geen fout: de volgende ronde probeert het weer.
+      this.offline.set(result.offline);
+      this.error.set(null);
+
+      // Zonder remotes, of als er geen antwoordde, is er niets opgehaald.
+      if (result.fetched) {
         this.lastFetch.set(new Date());
-        this.error.set(null);
         await this.changes.refresh();
       }
     } catch (error) {
@@ -115,6 +151,7 @@ export class AutoFetchStore {
     if (root === null) {
       this.lastFetch.set(null);
       this.error.set(null);
+      this.offline.set([]);
 
       return;
     }

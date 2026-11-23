@@ -142,29 +142,66 @@ func (s *SyncService) Pull(ctx context.Context, root string, strategy PullStrate
 	return outcome, err
 }
 
+// BackgroundFetch is wat vanzelf ophalen deed.
+type BackgroundFetch struct {
+	// Fetched: minstens één remote is opgehaald. Onwaar zonder remotes, of als er geen antwoordde.
+	Fetched bool `json:"fetched"`
+	// Offline zijn de remotes waarvan de server niet antwoordde of niet te vinden was: hij staat uit,
+	// of er is geen netwerk. Dat is geen fout; de volgende ronde probeert het weer.
+	Offline []string `json:"offline"`
+}
+
 // FetchInBackground haalt alle remotes op zonder iets te vragen, voor vanzelf ophalen, en zegt
-// of er opgehaald is: zonder remotes doet hij niets. Loopt er al iets in de repository, dan is de
-// fout busy; vraagt een remote om een wachtwoord, dan mislukt hij (git_failed) in plaats van een
-// dialoog te tonen.
-func (s *SyncService) FetchInBackground(ctx context.Context, root string) (bool, error) {
+// wat er opgehaald is: zonder remotes doet hij niets. Elke remote gaat apart, zodat een server die
+// uit staat de andere niet tegenhoudt; zo'n remote komt in Offline, zonder fout. Loopt er al iets
+// in de repository, dan is de fout busy; vraagt een remote om een wachtwoord, dan mislukt hij
+// (auth_failed of git_failed) in plaats van een dialoog te tonen.
+func (s *SyncService) FetchInBackground(ctx context.Context, root string) (BackgroundFetch, error) {
+	result := BackgroundFetch{Offline: []string{}}
+
 	release, err := s.acquire(root)
 	if err != nil {
-		return false, err
+		return result, err
 	}
 	defer release()
 
-	remotes, err := s.workspace.git.Remotes(ctx, root)
+	runner := s.workspace.git
+
+	remotes, err := runner.FetchAllRemotes(ctx, root)
 	if err != nil {
-		return false, toError(err)
-	}
-	if len(remotes) == 0 {
-		return false, nil
-	}
-	if err := s.workspace.git.FetchQuietly(ctx, root); err != nil {
-		return false, toError(err)
+		return result, toError(err)
 	}
 
-	return true, nil
+	var failed error
+	for _, remote := range remotes {
+		err := toError(runner.FetchRemoteQuietly(ctx, root, remote))
+
+		switch code := errorCode(err); code {
+		case "":
+			result.Fetched = true
+		case CodeRemoteUnreachable, CodeHostUnknown:
+			result.Offline = append(result.Offline, remote)
+		case CodeCancelled:
+			return result, err
+		default:
+			// Zoals fetch --all: de andere remotes nog wel, en daarna de eerste fout.
+			if failed == nil {
+				failed = err
+			}
+		}
+	}
+
+	return result, failed
+}
+
+// errorCode is de code van een fout uit toError; leeg zonder fout.
+func errorCode(err error) string {
+	var serviceErr *Error
+	if errors.As(err, &serviceErr) {
+		return serviceErr.Code
+	}
+
+	return ""
 }
 
 // Push pusht de huidige branch. Zonder upstream gaat hij naar origin (of de enige remote) en

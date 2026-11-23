@@ -99,12 +99,36 @@ func (r *Runner) Fetch(ctx context.Context, root string, onProgress func(Progres
 	return err
 }
 
-// FetchQuietly haalt alle remotes op zonder iets te vragen: vraagt een remote om een wachtwoord
-// of passphrase, dan mislukt het. Voor ophalen op de achtergrond.
-func (r *Runner) FetchQuietly(ctx context.Context, root string) error {
-	_, err := r.RunQuietly(ctx, root, "fetch", "--all", "--prune", "--quiet")
+// FetchRemoteQuietly haalt één remote op zonder iets te vragen: vraagt hij om een wachtwoord of
+// passphrase, dan mislukt het. Voor ophalen op de achtergrond.
+func (r *Runner) FetchRemoteQuietly(ctx context.Context, root, remote string) error {
+	_, err := r.RunQuietly(ctx, root, "fetch", "--prune", "--quiet", "--end-of-options", remote)
 
 	return err
+}
+
+// FetchAllRemotes geeft de remotes die fetch --all ophaalt: alle, behalve die met
+// remote.<naam>.skipFetchAll.
+func (r *Runner) FetchAllRemotes(ctx context.Context, root string) ([]string, error) {
+	remotes, err := r.Remotes(ctx, root)
+	if err != nil || len(remotes) == 0 {
+		return remotes, err
+	}
+
+	// Zonder één skipFetchAll in de config is de exitcode 1; dan doen ze allemaal mee.
+	out, err := r.Read(ctx, root, "config", "--type=bool", "--get-regexp", `^remote\..*\.skipfetchall$`)
+	if err != nil {
+		return remotes, nil
+	}
+
+	skip := map[string]bool{}
+	for line := range strings.Lines(string(out)) {
+		key, value, _ := strings.Cut(strings.TrimSpace(line), " ")
+		name := strings.TrimSuffix(strings.TrimPrefix(key, "remote."), ".skipfetchall")
+		skip[name] = value == "true"
+	}
+
+	return slices.DeleteFunc(remotes, func(name string) bool { return skip[name] }), nil
 }
 
 // Upstream geeft de upstream van de huidige branch, zoals "origin/main", en de remote ervan.

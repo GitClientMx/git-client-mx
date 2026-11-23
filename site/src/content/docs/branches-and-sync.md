@@ -197,6 +197,11 @@ A background fetch never asks for anything. If the remote wants a password, the 
 says **Automatic fetch failed**; a manual **Fetch** does ask. The status bar also shows when it last
 succeeded, as "Fetched at 14:05". It skips a round when something else is running in the repository.
 
+Each remote is fetched on its own. When the server of one remote does not answer, because it is switched off
+or the network is down, that is not a failure: the other remotes are still fetched, and the status bar says
+so calmly, as "Fetched at 21:30 · origin offline". The next round tries again, and the note goes away once
+the server answers. A manual **Fetch** while a server is off says which host did not answer.
+
 ## Stashes
 
 A stash is a shelf for uncommitted work. Say you are halfway through a change and need to look at another

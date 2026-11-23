@@ -50,6 +50,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   signing_gpg: 'Commits are signed with GPG here. Choose to replace it with SSH first.',
   host_unknown: 'The host in this address could not be found. Check the address for typos, and check your network connection.',
   remote_not_found: 'There is no repository at this address, or you have no access to it. Check the address, and that you are signed in with the right account.',
+  remote_unreachable: 'The server of the remote did not answer. It may be switched off, or your network is down; try again later.',
   destination_exists: 'A folder with this name already exists there and is not empty. Choose another name or location.',
   already_repository: 'This folder already is a git repository. Open it instead.',
   invalid_folder_name: 'That is not a valid folder name: no "/", "\\", ":", "*", "?", quotes, "<", ">" or "|", and it cannot start or end with a space or end with a ".".',
@@ -143,6 +144,10 @@ export function describeError(error: AppError): string {
 
   if (error.code === 'auth_failed') {
     return describeAuthFailure(error.remote);
+  }
+
+  if (error.code === 'remote_unreachable' && error.remote !== '') {
+    return `${error.remote} did not answer. The server may be switched off, or your network is down; try again later.`;
   }
 
   return MESSAGES[error.code];

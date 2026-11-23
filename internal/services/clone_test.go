@@ -350,4 +350,13 @@ func TestToErrorRecognisesRemoteProblems(t *testing.T) {
 	for _, tt := range tests {
 		assertCode(t, toError(&git.Error{ExitCode: 128, Stderr: tt.stderr}), tt.code)
 	}
+
+	// Een server die uit staat: de host gaat mee, voor de melding.
+	err := toError(&git.Error{ExitCode: 128, Stderr: "ssh: connect to host forgejo.thuisserver.local port 2222: Connection timed out\n" +
+		"fatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists."})
+	assertCode(t, err, CodeRemoteUnreachable)
+	var serviceErr *Error
+	if errors.As(err, &serviceErr); serviceErr.Remote != "forgejo.thuisserver.local" {
+		t.Errorf("Remote = %q, want the host that did not answer", serviceErr.Remote)
+	}
 }

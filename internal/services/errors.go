@@ -76,6 +76,9 @@ const (
 	CodeHostUnknown = "host_unknown"
 	// CodeRemoteNotFound: op het adres staat geen repository, of je hebt er geen toegang toe.
 	CodeRemoteNotFound = "remote_not_found"
+	// CodeRemoteUnreachable: de server van de remote antwoordde niet (hij staat uit, of er is geen
+	// netwerk). Remote in de fout is de host, als git die noemde; later opnieuw proberen lost het op.
+	CodeRemoteUnreachable = "remote_unreachable"
 	// CodeDestinationExists: de map voor de nieuwe repository bestaat al en is niet leeg, of is
 	// geen map.
 	CodeDestinationExists = "destination_exists"
@@ -145,7 +148,8 @@ type Error struct {
 	Code string `json:"code"`
 	// Detail is voor wie wil weten wat er precies misging, zoals de melding van git.
 	Detail string `json:"detail,omitempty"`
-	// Remote is bij auth_failed de remote die weigerde: een URL, of "gebruiker@host" bij SSH.
+	// Remote is bij auth_failed de remote die weigerde: een URL, of "gebruiker@host" bij SSH. Bij
+	// remote_unreachable is het de host die niet antwoordde.
 	Remote string `json:"remote,omitempty"`
 }
 
@@ -236,6 +240,9 @@ func toError(err error) error {
 			return &Error{Code: CodeHostUnknown, Detail: gitErr.Stderr}
 		case git.RemoteNotFound(gitErr.Stderr):
 			return &Error{Code: CodeRemoteNotFound, Detail: gitErr.Stderr}
+		}
+		if host, ok := git.Unreachable(gitErr.Stderr); ok {
+			return &Error{Code: CodeRemoteUnreachable, Detail: gitErr.Stderr, Remote: host}
 		}
 		return &Error{Code: CodeGitFailed, Detail: gitErr.Stderr}
 	default:
