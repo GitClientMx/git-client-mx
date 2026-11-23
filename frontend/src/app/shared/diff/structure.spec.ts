@@ -106,13 +106,22 @@ describe('DiffPanel met de structuurweergave', () => {
     await vi.waitFor(() => expect(root.querySelector('app-structure-summary')).not.toBeNull());
     expect(backend.structureCommit).toHaveBeenCalledWith(REPOSITORY.root, 'abc1234');
 
-    const text = root.querySelector('app-structure-summary')?.textContent ?? '';
+    // Eén regel over het bestand in beeld, met de rest kort erachter; de details pas na Show where.
+    const summary = (): string => root.querySelector('app-structure-summary')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
-    expect(text).toContain('Moved: 1 file');
-    expect(text).toContain('src/a.go to lib/a.go');
-    expect(text).toContain('Only reformatting: 3 files');
-    expect(text).toContain('Moved blocks: 1 line');
-    expect(text).toContain('x.go:5 to a.txt:21');
+    expect(root.querySelector('.note__text')?.textContent?.trim()).toBe('1 line came from other files; shown muted · elsewhere 1 file only moved, 3 files only reformatted');
+    expect(summary()).not.toContain('x.go:5');
+
+    root.querySelector<HTMLButtonElement>('.note__action')?.click();
+    await vi.waitFor(() => expect(root.querySelectorAll('.details__item').length).toBe(5));
+    expect([...root.querySelectorAll('.details__item')].map((item) => item.textContent?.trim())).toEqual([
+      '1 line: x.go:5 → line 21',
+      'src/a.go → lib/a.go',
+      'b.go: only whitespace',
+      'c.go: only whitespace',
+      'd.go: only whitespace',
+    ]);
+    expect(root.querySelector('.note__action')?.textContent?.trim()).toBe('Hide');
 
     await vi.waitFor(() => expect(root.querySelectorAll('.is-moved').length).toBe(1));
     // Alles blijft zichtbaar: de gedempte regel staat er nog, en de andere wijzigingen ook.
@@ -126,7 +135,7 @@ describe('DiffPanel met de structuurweergave', () => {
 
     TestBed.inject(DiffPreferences).structure.set(true);
 
-    await vi.waitFor(() => expect(root.querySelector('app-structure-summary')?.textContent).toContain('Nothing recognised'));
+    await vi.waitFor(() => expect(root.querySelector('app-structure-summary')?.textContent).toContain('Nothing moved or reformatted in this file'));
     expect(root.querySelectorAll('.is-moved').length).toBe(0);
     expect(root.querySelectorAll('[data-line]').length).toBe(7);
   });

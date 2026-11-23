@@ -1,71 +1,107 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } from '@angular/core';
 
 import { Structure } from '../../core/wails/backend';
-import { listText, plural } from '../format';
+import { plural } from '../format';
+import { splitPath } from '../paths';
+import { Icon } from '../ui/icon';
 
-/** Hoeveel namen of blokken de samenvatting noemt voor er "and N more" staat. */
-const SHOWN = 4;
+/** Hoeveel regels "Show where" hoogstens noemt voor er "and N more" staat. */
+const SHOWN = 8;
 
-/** Een regel van de samenvatting: een kop en wat eronder valt. */
-interface Line {
+/** Eén regel onder "Show where": wat er staat, met het volle pad als tooltip. */
+interface Detail {
+  text: string;
   title: string;
-  /** Uitleg bij de muis over de kop: wat git hiermee wel en niet zegt. */
-  hint: string;
-  items: string[];
+}
+
+/** De melding: één zin over het bestand in beeld, en wat er onder "Show where" staat. */
+interface Note {
+  text: string;
+  details: Detail[];
 }
 
 /**
- * De samenvatting boven de diff: wat git zelf herkent aan de wijzigingen, zonder parser. Bestanden die
- * alleen verplaatst zijn, bestanden waarvan alleen witruimte veranderde, en blokken die verplaatst zijn
- * (die staan gedempt in de diff). Wat hier niet staat, blijft gewoon in de regel-diff: die is altijd
- * volledig, ook als deze samenvatting leeg is.
+ * Wat git zelf herkent aan de wijzigingen, zonder parser (docs/ONTWERPTAAL.md, De diff): één regel
+ * boven de diff over het bestand in beeld, met één actie. "12 lines came from other files" zegt
+ * waarom die regels gedempt staan; de rest van de wijziging (bestanden die alleen verplaatst of
+ * alleen opnieuw ingesprongen zijn) staat er kort achter. **Show where** klapt open waar de blokken
+ * vandaan kwamen of heen gingen.
+ *
+ * Wat hier niet staat, blijft gewoon in de regel-diff: die is altijd volledig.
  */
 @Component({
   selector: 'app-structure-summary',
+  imports: [Icon],
   template: `
-    <div class="structure" role="group" aria-label="Structure">
-      @for (line of lines(); track line.title) {
-        <p class="structure__line">
-          <span class="structure__title" [title]="line.hint">{{ line.title }}</span>
-          @for (item of line.items; track $index) {
-            <span class="structure__item mono selectable">{{ item }}</span>
-          }
-        </p>
-      } @empty {
-        <p class="structure__line structure__line--muted">Nothing recognised as moved or reformatted; the line diff below is complete.</p>
-      }
-      @if (structure().tooLarge) {
-        <p class="structure__line structure__line--muted">This change is too large to look for moved blocks.</p>
+    @let current = note();
+    <div class="note" role="group" aria-label="Structure">
+      <app-icon class="note__icon" name="switch" [size]="13" />
+      <span class="note__text">{{ current.text }}</span>
+      @if (current.details.length > 0) {
+        <button type="button" class="note__action" [attr.aria-expanded]="open()" (click)="open.set(!open())">{{ open() ? 'Hide' : 'Show where' }}</button>
       }
     </div>
+    @if (open() && current.details.length > 0) {
+      <ul class="details">
+        @for (detail of current.details; track $index) {
+          <li class="details__item mono selectable" [title]="detail.title">{{ detail.text }}</li>
+        }
+      </ul>
+    }
   `,
   styles: `
-    .structure {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-1);
-      padding: var(--space-2) var(--space-3);
+    :host {
+      display: block;
       border-bottom: 1px solid var(--color-border);
-      background: var(--color-bg-sunken);
+      background: var(--color-bg-subtle);
       font-size: var(--font-size-sm);
+    }
 
-      &__line {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        gap: var(--space-1) var(--space-3);
+    .note {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      min-height: 32px;
+      padding: var(--space-1) var(--space-4);
+      color: var(--color-text-muted);
 
-        &--muted {
-          color: var(--color-text-muted);
+      &__icon {
+        flex: none;
+        color: inherit;
+      }
+
+      &__text {
+        flex: 1;
+        min-width: 0;
+      }
+
+      &__action {
+        flex: none;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--color-accent);
+        font: inherit;
+        cursor: pointer;
+
+        &:hover {
+          text-decoration: underline;
         }
       }
+    }
 
-      &__title {
-        font-weight: 600;
-      }
+    .details {
+      margin: 0;
+      padding: 0 var(--space-4) var(--space-2) calc(var(--space-4) + 13px + var(--space-2));
+      list-style: none;
+      color: var(--color-text-muted);
 
       &__item {
-        color: var(--color-text-muted);
+        overflow: hidden;
+        font-size: 11.5px;
+        line-height: 20px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
     }
   `,
@@ -74,45 +110,98 @@ interface Line {
 export class StructureSummary {
 
   readonly structure = input.required<Structure>();
+  /** Het bestand in beeld; de melding gaat daarover. */
+  readonly path = input<string | null>(null);
 
-  protected readonly lines = computed<Line[]>(() => {
+  /** Of "Show where" open staat; een ander bestand begint weer dicht. */
+  protected readonly open = linkedSignal({ source: this.path, computation: () => false });
+
+  protected readonly note = computed<Note>(() => {
     const structure = this.structure();
-    const lines: Line[] = [];
+    const path = this.path();
+    const here: string[] = [];
+    const details: Detail[] = [];
 
-    if (structure.moved.length > 0) {
-      lines.push({
-        title: `Moved: ${plural(structure.moved.length, 'file')}`,
-        hint: 'The content is identical; only the path changed (git: 100% rename or copy, same file mode).',
-        items: shown(structure.moved.map((move) => `${move.oldPath} ${move.copy ? 'copied to' : 'to'} ${move.newPath}`)),
-      });
+    const move = structure.moved.find((m) => m.newPath === path);
+
+    if (move !== undefined) {
+      here.push(`This file was only ${move.copy ? 'copied' : 'moved'}, from ${short(move.oldPath)}; the content is the same`);
+    } else if (path !== null && structure.reformatted.includes(path)) {
+      here.push('Only whitespace changed in this file');
     }
 
-    if (structure.reformatted.length > 0) {
-      lines.push({
-        title: `Only reformatting: ${plural(structure.reformatted.length, 'file')}`,
-        hint: 'Only whitespace differs (git diff -w). Files where indentation matters, such as Python or YAML, are never listed here.',
-        items: shown(structure.reformatted),
-      });
+    // De verplaatste blokken van dit bestand: erin, eruit, of binnen het bestand.
+    const blocks = structure.blocks.filter((b) => b.toPath === path || b.fromPath === path);
+    const count = (keep: (b: (typeof blocks)[number]) => boolean): number => blocks.filter(keep).reduce((sum, b) => sum + b.lines, 0);
+    const inward = count((b) => b.toPath === path && b.fromPath !== path);
+    const outward = count((b) => b.fromPath === path && b.toPath !== path);
+    const within = count((b) => b.fromPath === path && b.toPath === path);
+    const moves = [
+      inward > 0 ? `${plural(inward, 'line')} came from other files` : '',
+      outward > 0 ? `${plural(outward, 'line')} moved to other files` : '',
+      within > 0 ? `${plural(within, 'line')} moved within this file` : '',
+    ].filter((part) => part !== '');
+
+    if (moves.length > 0) {
+      here.push(`${moves.join(', ')}; shown muted`);
+    } else {
+      // Git markeerde regels als verplaatst, maar wist niet waarvandaan (geen blok met herkomst).
+      const lines = structure.lines.find((entry) => entry.path === path);
+      const marked = lines === undefined ? 0 : [...lines.old, ...lines.new].reduce((sum, span) => sum + span.end - span.start + 1, 0);
+
+      if (marked > 0) {
+        here.push(`${plural(marked, 'line')} moved; shown muted`);
+      }
     }
 
-    if (structure.movedLines > 0) {
-      lines.push({
-        title: `Moved blocks: ${plural(structure.movedLines, 'line')}`,
-        hint: 'Shown muted in the diff. Git detects blocks of at least 20 characters that are identical, including whitespace; smaller moves stay as plain changes.',
-        items: shown(structure.blocks.map((block) => `${plural(block.lines, 'line')}: ${block.fromPath}:${block.fromStart} to ${block.toPath}:${block.toStart}`)),
-      });
+    for (const block of blocks) {
+      const from = block.fromPath === path ? 'here' : `${short(block.fromPath)}:${block.fromStart}`;
+      const to = block.toPath === path ? `line ${block.toStart}` : `${short(block.toPath)}:${block.toStart}`;
+
+      details.push({ text: `${plural(block.lines, 'line')}: ${from} → ${to}`, title: `${block.fromPath}:${block.fromStart} → ${block.toPath}:${block.toStart}` });
     }
 
-    return lines;
+    // De rest van de wijziging, kort.
+    const otherMoves = structure.moved.filter((m) => m.newPath !== path);
+    const otherReformatted = structure.reformatted.filter((p) => p !== path);
+    const elsewhere = [
+      otherMoves.length > 0 ? `${plural(otherMoves.length, 'file')} only moved` : '',
+      otherReformatted.length > 0 ? `${plural(otherReformatted.length, 'file')} only reformatted` : '',
+    ].filter((part) => part !== '');
+
+    for (const m of otherMoves) {
+      details.push({ text: `${short(m.oldPath)} → ${short(m.newPath)}${m.copy ? ' (copy)' : ''}`, title: `${m.oldPath} → ${m.newPath}` });
+    }
+
+    for (const p of otherReformatted) {
+      details.push({ text: `${short(p)}: only whitespace`, title: p });
+    }
+
+    const parts = [here.length > 0 ? here.join('. ') : 'Nothing moved or reformatted in this file'];
+
+    if (elsewhere.length > 0) {
+      parts.push(`elsewhere ${elsewhere.join(', ')}`);
+    }
+
+    if (structure.tooLarge) {
+      parts.push('too large to look for moved blocks');
+    }
+
+    const shown = details.slice(0, SHOWN);
+
+    if (details.length > SHOWN) {
+      shown.push({ text: `and ${details.length - SHOWN} more`, title: '' });
+    }
+
+    return { text: parts.join(' · '), details: shown };
   });
 }
 
-/** De eerste namen, met een telling van de rest. */
-function shown(items: string[]): string[] {
+/** Een pad kort: de naam, met de map erbij als die er is (`changes/commit-panel.ts`). */
+function short(path: string): string {
 
-  if (items.length <= SHOWN) {
-    return [listText(items)];
-  }
+  const { dir, name } = splitPath(path);
+  const parent = dir.split('/').pop() ?? '';
 
-  return [`${items.slice(0, SHOWN).join(', ')} and ${items.length - SHOWN} more`];
+  return parent === '' ? name : `${parent}/${name}`;
 }

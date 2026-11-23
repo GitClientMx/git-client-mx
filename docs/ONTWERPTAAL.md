@@ -188,6 +188,12 @@ Eén component, `shared/diff/diff-panel`, op elke plek met een diff. De kop:
   (History, Blame) en *Copy path*. Knoppen die alleen op één plek horen (een submodule bijwerken,
   een hotspot) komen via `[diffActions]` vóór de schakelaar.
 
+Met *Structure* aan staat er onder de kop één regel over het bestand in beeld
+(`shared/diff/structure-summary`): "12 lines came from other files; shown muted", met de rest van
+de wijziging kort erachter ("elsewhere 2 files only moved"). Waar de blokken vandaan kwamen staat
+pas onder *Show where*. Een melding is één regel met één actie, nooit een lijst die de diff
+wegduwt.
+
 `.view-switch` en `.quiet` staan in `styles/_controls.scss` en zijn voor de hele app.
 
 ### Compare

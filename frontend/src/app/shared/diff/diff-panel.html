@@ -69,7 +69,7 @@
   </ng-template>
 
   @if (summary(); as structure) {
-    <app-structure-summary [structure]="structure" />
+    <app-structure-summary [structure]="structure" [path]="path" />
   }
 
   <ng-content select="[diffToolbar]" />
