@@ -1,3 +1,4 @@
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { PAGE_SIZE } from '../../core/state/history-store';
@@ -38,6 +39,12 @@ describe('HistoryPage, Search changes', () => {
 
   function contentInput(root: HTMLElement): HTMLInputElement {
 
+    // Zoeken in de wijzigingen staat onder Filters.
+    if (root.querySelector('.filters') === null) {
+      root.querySelector<HTMLButtonElement>('.search__filters')?.click();
+      TestBed.inject(ApplicationRef).tick();
+    }
+
     return root.querySelector<HTMLInputElement>('input[aria-label="Search the changes of commits"]') as HTMLInputElement;
   }
 
@@ -77,19 +84,19 @@ describe('HistoryPage, Search changes', () => {
 
   it('kiest regex, en zoekt dan opnieuw', async () => {
     const root = await render();
-    const select = root.querySelector<HTMLSelectElement>('select[aria-label="Search changes as"]') as HTMLSelectElement;
 
     type(contentInput(root), 'alpha := [0-9]');
     await vi.waitFor(() => expect(backend.log).toHaveBeenLastCalledWith(REPOSITORY.root, expect.objectContaining({ content: 'alpha := [0-9]' }), 0, PAGE_SIZE, expect.any(AbortSignal)));
 
-    select.value = 'regex';
-    select.dispatchEvent(new Event('change'));
+    const regex = [...root.querySelectorAll<HTMLButtonElement>('[role="radiogroup"][aria-label="Search changes as"] [role="radio"]')].find((radio) => radio.textContent?.trim() === 'Regex');
+
+    regex?.click();
 
     await vi.waitFor(() => expect(backend.log).toHaveBeenLastCalledWith(REPOSITORY.root, expect.objectContaining({ contentRegex: true }), 0, PAGE_SIZE, expect.any(AbortSignal)));
     await vi.waitFor(() => expect(contentInput(root).title).toContain('git log -G'));
   });
 
-  it('toont tijdens het zoeken hoe lang al, en breekt af met Cancel', async () => {
+  it('toont tijdens het zoeken hoe lang al, en breekt af met Stop', async () => {
     const root = await render();
     const signals: AbortSignal[] = [];
 
@@ -108,7 +115,7 @@ describe('HistoryPage, Search changes', () => {
     // De klok loopt door.
     await vi.waitFor(() => expect(root.querySelector('.toolbar__elapsed')?.textContent?.trim()).toBe('1 s'), { timeout: 3000 });
 
-    const cancel = [...root.querySelectorAll<HTMLButtonElement>('.toolbar button')].find((button) => button.textContent?.trim() === 'Cancel');
+    const cancel = [...root.querySelectorAll<HTMLButtonElement>('.toolbar button')].find((button) => button.textContent?.trim() === 'Stop');
 
     cancel?.click();
 
@@ -118,6 +125,23 @@ describe('HistoryPage, Search changes', () => {
     expect(root.textContent).toContain('Search canceled.');
     // Afbreken is geen fout.
     expect(root.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('zet wat onder Filters aan staat als chips onder de balk, en haalt het met het kruisje weg', async () => {
+    const root = await render();
+
+    type(contentInput(root), 'alpha');
+    await vi.waitFor(() => expect(root.querySelector('.chip')?.textContent).toContain('Changed'));
+    expect(root.querySelector('.search__filters')?.textContent?.trim()).toBe('Filters · 1');
+
+    // Een klik buiten het zoekveld sluit het paneel; de chip blijft.
+    document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await vi.waitFor(() => expect(root.querySelector('.filters')).toBeNull());
+    expect(root.querySelectorAll('.chip').length).toBe(1);
+
+    root.querySelector<HTMLButtonElement>('.chip__remove')?.click();
+    await vi.waitFor(() => expect(backend.log).toHaveBeenLastCalledWith(REPOSITORY.root, expect.objectContaining({ content: '' }), 0, PAGE_SIZE, expect.any(AbortSignal)));
+    await vi.waitFor(() => expect(root.querySelector('.chip')).toBeNull());
   });
 
   it('legt een ongeldige regex uit', async () => {
@@ -172,7 +196,7 @@ describe('HistoryPage, Search changes', () => {
 
     await vi.waitFor(() => expect(root.querySelector('.toolbar__progress')?.textContent?.trim()).toBe('1,500 of 20,000 commits checked'), { timeout: 3000 });
 
-    const cancel = [...root.querySelectorAll<HTMLButtonElement>('.toolbar button')].find((button) => button.textContent?.trim() === 'Cancel');
+    const cancel = [...root.querySelectorAll<HTMLButtonElement>('.toolbar button')].find((button) => button.textContent?.trim() === 'Stop');
 
     cancel?.click();
 

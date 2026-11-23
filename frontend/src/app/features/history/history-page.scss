@@ -1,36 +1,9 @@
-// De weergaven Commits en Hotspots: een balk met tabbladen boven de inhoud van de gekozen weergave.
+// Historie (canvas D12): één balk boven de gekozen weergave, met Commits of Hotspots, welke commits,
+// het zoekveld met Filters, en rechts Ask Claude en Explore.
 :host {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   height: 100%;
-}
-
-.views {
-  display: flex;
-  gap: var(--space-1);
-  padding: 0 var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-
-  &__tab {
-    margin-bottom: -1px;
-    padding: var(--space-1) var(--space-3);
-    border: 0;
-    border-bottom: 2px solid transparent;
-    background: none;
-    color: var(--color-text-muted);
-    font: inherit;
-    cursor: pointer;
-
-    &:hover {
-      color: var(--color-text);
-    }
-
-    &[aria-selected='true'] {
-      border-bottom-color: var(--color-accent);
-      color: var(--color-text);
-      font-weight: 600;
-    }
-  }
 }
 
 .hotspots {
@@ -41,7 +14,7 @@
 // lijst, niet de details. history-page.ts houdt de splitter binnen dezelfde grens.
 .commits {
   display: grid;
-  grid-template-rows: auto auto minmax(0, var(--list-height)) 4px minmax(var(--details-min-height), 1fr);
+  grid-template-rows: auto minmax(0, var(--list-height)) 4px minmax(var(--details-min-height), 1fr);
   min-height: 0;
 
   // `display` hierboven wint van het attribuut hidden.
@@ -50,44 +23,30 @@
   }
 }
 
-// Een invoerveld of keuzelijst in de toolbar.
-%field {
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+.bar {
+  border-bottom: 1px solid var(--color-border);
   background: var(--color-bg);
-  color: var(--color-text);
-  font: inherit;
 }
 
-// Met vier zoekvelden past de toolbar niet altijd op één regel: dan loopt hij door op de volgende.
+// Eén regel: wat je bekijkt, het zoekveld, de stand, en wat je vraagt.
 .toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
+  gap: var(--space-2) 10px;
+  padding: var(--space-2) var(--space-4);
 
-  &__input {
-    @extend %field;
-
-    width: 180px;
-    user-select: text;
+  &__divider {
+    width: 1px;
+    height: 22px;
+    background: var(--color-border);
   }
 
-  // Het zoekveld voor de wijzigingen en de keuze tekst of regex horen bij elkaar.
-  &__content {
-    display: flex;
-    gap: var(--space-1);
-  }
-
-  &__select {
-    @extend %field;
+  &__spacer {
+    flex: 1 1 12px;
   }
 
   &__status {
-    margin-left: auto;
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
     white-space: nowrap;
@@ -98,6 +57,197 @@
     font-size: var(--font-size-sm);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+}
+
+.view-switch__option .mono {
+  font-size: 12px;
+}
+
+// Het zoekveld voor berichten, met de knop Filters erin; het paneel hangt eronder.
+.search {
+  position: relative;
+  display: flex;
+  flex: 1 1 280px;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 560px;
+  height: 32px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+
+  &:focus-within,
+  &--active {
+    border-color: var(--color-accent);
+  }
+
+  &__input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--color-text);
+    font: inherit;
+    user-select: text;
+  }
+
+  &__filters {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 var(--space-2);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: var(--color-bg-subtle);
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    cursor: pointer;
+
+    app-icon[data-icon] {
+      color: inherit;
+    }
+
+    &:hover {
+      color: var(--color-text);
+    }
+
+    &--on,
+    &--on:hover {
+      background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+      color: var(--color-accent);
+    }
+  }
+}
+
+.filters {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 380px;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 16%);
+  color: var(--color-text);
+
+  &__caps {
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+
+    > span:first-child {
+      font-size: var(--font-size-sm);
+      font-weight: 600;
+    }
+  }
+
+  &__input {
+    min-width: 0;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+    user-select: text;
+
+    &:focus {
+      outline: none;
+      border-color: var(--color-accent);
+    }
+  }
+
+  &__content {
+    display: flex;
+    gap: var(--space-2);
+
+    .filters__input {
+      flex: 1;
+    }
+  }
+
+  &__hint {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  &__divider {
+    height: 1px;
+    background: var(--color-border);
+  }
+}
+
+// Wat er onder Filters aan staat, als chips met een kruisje.
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--space-4) var(--space-2);
+
+  &__clear {
+    height: 24px;
+  }
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 4px 0 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  color: var(--color-accent);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+
+  strong {
+    font-weight: 600;
+  }
+
+  &__remove {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+
+    app-icon[data-icon] {
+      color: inherit;
+    }
+
+    &:hover {
+      background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+    }
   }
 }
 

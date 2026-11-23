@@ -1,81 +1,171 @@
-<div class="views" role="tablist" aria-label="History views">
-  @for (item of views; track item.id) {
-    <button
-      type="button"
-      role="tab"
-      class="views__tab"
-      [attr.aria-selected]="view() === item.id"
-      [attr.tabindex]="view() === item.id ? 0 : -1"
-      [title]="item.title"
-      (click)="view.set(item.id)"
-    >
-      {{ item.label }}
+<!-- Eén balk (canvas D12): wat je bekijkt, wat je zoekt, wat je vraagt. -->
+<div class="bar">
+  <div class="toolbar" role="search" aria-label="Search commits">
+    <span class="view-switch" role="radiogroup" aria-label="View">
+      @for (item of views; track item.id) {
+        <button
+          type="button"
+          role="radio"
+          class="view-switch__option view-switch__option--text views__tab"
+          [attr.aria-checked]="view() === item.id"
+          [title]="item.title"
+          (click)="view.set(item.id)"
+        >
+          {{ item.label }}
+        </button>
+      }
+    </span>
+
+    @if (view() === 'commits') {
+      <span class="toolbar__divider" aria-hidden="true"></span>
+      <span class="view-switch" role="radiogroup" aria-label="Which commits">
+        <button
+          type="button"
+          role="radio"
+          class="view-switch__option view-switch__option--text"
+          title="Only the commits of the current branch"
+          [attr.aria-checked]="!store.query().all"
+          (click)="setAll(false)"
+        >
+          <app-icon name="branch" [size]="13" />
+          <span class="mono">{{ branchLabel() }}</span>
+        </button>
+        <button
+          type="button"
+          role="radio"
+          class="view-switch__option view-switch__option--text"
+          title="All branches, remotes and tags"
+          [attr.aria-checked]="store.query().all"
+          (click)="setAll(true)"
+        >
+          All branches
+        </button>
+      </span>
+
+      <span class="search" [class.search--active]="filterCount() > 0 || store.query().text">
+        <app-icon name="search" [size]="14" />
+        <input class="search__input" type="search" placeholder="Search commit messages" aria-label="Search commit messages" [value]="store.query().text" (input)="onSearch('text', $event)" />
+        <button
+          type="button"
+          class="search__filters"
+          [class.search__filters--on]="filterCount() > 0"
+          aria-haspopup="dialog"
+          [attr.aria-expanded]="filtersOpen()"
+          title="Author, folder, the changes themselves, and agents"
+          (click)="filtersOpen.set(!filtersOpen())"
+        >
+          <app-icon name="filter" [size]="13" />
+          Filters{{ filterCount() > 0 ? ' · ' + filterCount() : '' }}
+        </button>
+
+        @if (filtersOpen()) {
+          <div class="filters" role="dialog" aria-label="Filters">
+            <span class="filters__caps">Find commits</span>
+            <label class="filters__field">
+              <span>Author</span>
+              <input class="filters__input" type="search" placeholder="Name or e-mail" aria-label="Filter by author" [value]="store.query().author" (input)="onSearch('author', $event)" />
+            </label>
+            <label class="filters__field">
+              <span>In folder or file</span>
+              <input class="filters__input mono" type="search" placeholder="e.g. src/app" aria-label="Filter by path" [value]="store.query().path" (input)="onSearch('path', $event)" />
+            </label>
+            <div class="filters__field">
+              <span>That added or removed</span>
+              <span class="filters__content">
+                <input
+                  class="filters__input mono"
+                  type="search"
+                  placeholder="Search changes"
+                  aria-label="Search the changes of commits"
+                  [title]="contentTitle()"
+                  [value]="store.query().content"
+                  (input)="onSearch('content', $event)"
+                />
+                <span class="view-switch" role="radiogroup" aria-label="Search changes as">
+                  <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="!store.query().contentRegex" (click)="setContentRegex(false)">Text</button>
+                  <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="store.query().contentRegex" (click)="setContentRegex(true)">Regex</button>
+                </span>
+              </span>
+              <span class="filters__hint">Searches the changes themselves; slower on a long history</span>
+            </div>
+            @if (agentLanes.available()) {
+              <span class="filters__divider" aria-hidden="true"></span>
+            }
+            <app-agent-lane-toggles />
+          </div>
+        }
+      </span>
+
+      <span class="toolbar__spacer"></span>
+      <span class="toolbar__status" aria-live="polite">
+        @if (store.searching()) {
+          Searching changes…
+        } @else if (store.loading()) {
+          Loading…
+        } @else if (store.cancelled()) {
+          Search canceled: {{ store.entries().length }} commits found so far
+        } @else if (store.filtered()) {
+          {{ store.entries().length }}{{ store.hasMore() ? '+' : '' }} commits · no graph while filtered
+        } @else {
+          {{ store.entries().length }}{{ store.hasMore() ? '+' : '' }} commits
+        }
+      </span>
+      @if (store.searching()) {
+        <!-- Buiten de live region: anders leest een schermlezer elke seconde voor. -->
+        <span class="toolbar__elapsed" aria-hidden="true">{{ elapsed() }}</span>
+        @if (progress(); as text) {
+          <span class="toolbar__elapsed toolbar__progress" aria-hidden="true" title="Git reports no progress itself; this is how many commits were searched so far">{{ text }}</span>
+        }
+        <button type="button" class="quiet" title="Stop searching; the commits found so far stay" (click)="store.cancel()">Stop</button>
+      }
+    } @else {
+      <span class="toolbar__spacer"></span>
+    }
+
+    <span class="toolbar__divider" aria-hidden="true"></span>
+    <button type="button" class="quiet quiet--accent" title="Ask Claude when or why something changed; it answers with the commits it used" (click)="ask()">
+      <app-icon name="sparkles" [size]="14" />
+      Ask Claude
     </button>
+    <button type="button" class="quiet" title="Overviews of the history" [cdkMenuTriggerFor]="exploreMenu">
+      Explore
+      <app-icon name="chevron" [size]="12" />
+    </button>
+  </div>
+
+  @if (view() === 'commits' && chips().length > 0) {
+    <div class="chips" aria-label="Active filters">
+      @for (chip of chips(); track chip.key) {
+        <span class="chip">
+          {{ chip.label }} <strong [class.mono]="chip.mono">{{ chip.value }}</strong>
+          <button type="button" class="chip__remove" [attr.aria-label]="'Remove filter ' + chip.label" (click)="clearFilter(chip.key)">
+            <app-icon name="close" [size]="10" />
+          </button>
+        </span>
+      }
+      <button type="button" class="quiet chips__clear" (click)="clearFilters()">Clear all</button>
+    </div>
   }
 </div>
+
+<ng-template #exploreMenu>
+  <div class="menu" cdkMenu>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="agentShare()">
+      <span>Who wrote what</span>
+      <span class="menu__hint">How much of each folder an agent wrote, and how much still stands</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="tour()">
+      <span>Tour of the repository</span>
+      <span class="menu__hint">A map of the folders: who works where, what changes together</span>
+    </button>
+  </div>
+</ng-template>
 
 @if (view() === 'hotspots') {
   <app-hotspots class="hotspots" (openFile)="showFileHistory($event)" />
 }
 
 <div class="commits" [hidden]="view() !== 'commits'">
-<div class="toolbar" role="search" aria-label="Search commits">
-  <button type="button" class="button button--small" [attr.aria-pressed]="store.query().all" (click)="toggleAll()" title="All branches, remotes and tags, or only the current branch">
-    All branches
-  </button>
-  <button type="button" class="button button--small" title="Ask Claude when or why something changed; it answers with the commits it used" (click)="ask()">
-    <app-icon name="sparkles" [size]="14" />
-    Ask
-  </button>
-  <button type="button" class="button button--small" title="How much of each folder an agent wrote, and how much of it still stands" (click)="agentShare()">Agents</button>
-  <app-agent-lane-toggles />
-  <button type="button" class="button button--small" title="A map of the folders from what the history says: who works where, and what changes together" (click)="tour()">Tour</button>
-  <input class="toolbar__input" type="search" placeholder="Search messages" aria-label="Search commit messages" [value]="store.query().text" (input)="onSearch('text', $event)" />
-  <input class="toolbar__input" type="search" placeholder="Author" aria-label="Filter by author" [value]="store.query().author" (input)="onSearch('author', $event)" />
-  <input class="toolbar__input" type="search" placeholder="Path, e.g. src/app" aria-label="Filter by path" [value]="store.query().path" (input)="onSearch('path', $event)" />
-  <span class="toolbar__content" role="group" aria-label="Search the changes">
-    <input
-      class="toolbar__input"
-      type="search"
-      placeholder="Search changes"
-      aria-label="Search the changes of commits"
-      [title]="contentTitle()"
-      [value]="store.query().content"
-      (input)="onSearch('content', $event)"
-    />
-    <select
-      class="toolbar__select"
-      aria-label="Search changes as"
-      title="Text: commits that added or removed it. Regex: commits that changed lines matching it."
-      (change)="onContentMode($event)"
-    >
-      <option value="text" [selected]="!store.query().contentRegex">Text</option>
-      <option value="regex" [selected]="store.query().contentRegex">Regex</option>
-    </select>
-  </span>
-  <span class="toolbar__status" aria-live="polite">
-    @if (store.searching()) {
-      Searching changes…
-    } @else if (store.loading()) {
-      Loading…
-    } @else if (store.cancelled()) {
-      Search canceled: {{ store.entries().length }} commits found so far
-    } @else if (store.filtered()) {
-      Filtered: {{ store.entries().length }}{{ store.hasMore() ? '+' : '' }} commits, no graph
-    } @else {
-      {{ store.entries().length }}{{ store.hasMore() ? '+' : '' }} commits
-    }
-  </span>
-  @if (store.searching()) {
-    <!-- Buiten de live region: anders leest een schermlezer elke seconde voor. -->
-    <span class="toolbar__elapsed" aria-hidden="true">{{ elapsed() }}</span>
-    @if (progress(); as text) {
-      <span class="toolbar__elapsed toolbar__progress" aria-hidden="true" title="Git reports no progress itself; this is how many commits were searched so far">{{ text }}</span>
-    }
-    <button type="button" class="button button--small" title="Stop searching; the commits found so far stay" (click)="store.cancel()">Cancel</button>
-  }
-</div>
-
 <!-- Altijd aanwezig, zodat de rijen van de grid kloppen; leeg zonder fout. -->
 <div class="alert">
   @if (actionErrorMessage(); as message) {

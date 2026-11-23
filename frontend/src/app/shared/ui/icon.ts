@@ -61,7 +61,8 @@ export type IconName =
   | 'eye'
   | 'message'
   | 'arrow-left'
-  | 'more';
+  | 'more'
+  | 'filter';
 
 /**
  * Een klein lijnicoon (16 px) in de kleur van de tekst eromheen. Alleen decoratie: de knop
@@ -196,6 +197,9 @@ export type IconName =
         }
         @case ('check') {
           <svg:path d="M5 12.5l4.5 4.5L19 7.5" />
+        }
+        @case ('filter') {
+          <svg:path d="M3 4h18l-7 8.5V19l-4 2v-8.5z" />
         }
         @case ('more') {
           <svg:circle cx="5" cy="12" r="1.25" />

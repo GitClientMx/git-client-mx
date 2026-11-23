@@ -1,6 +1,6 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
-import { CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
+import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -34,6 +34,7 @@ import { CommitDetailsView } from './commit-details';
 import { CommitList } from './commit-list';
 import { HotspotsTab } from './hotspots-tab';
 import { confirmMergeDossier } from '../worktrees/merge-dossier-dialog';
+import { AgentLanePreferences } from './agent-lane-preferences';
 import { AgentLaneStore } from './agent-lane-store';
 import { AgentLaneToggles } from './agent-lane-toggles';
 import { askBackport, backportRange } from './backport-dialog';
@@ -64,7 +65,17 @@ const VIEWS: readonly { id: HistoryView; label: string; title: string }[] = [
   { id: 'hotspots', label: 'Hotspots', title: 'Files that changed often, by many people or in many fixes' },
 ];
 
-type SearchField =keyof Pick<HistoryQuery, 'text' | 'author' | 'path' | 'content'>;
+type SearchField = keyof Pick<HistoryQuery, 'text' | 'author' | 'path' | 'content'>;
+
+/** Een filter met een chip onder de balk. */
+type FilterKey = 'author' | 'path' | 'content' | 'agents';
+
+interface FilterChip {
+  key: FilterKey;
+  label: string;
+  value: string;
+  mono: boolean;
+}
 
 /** Een commit waar het menu over gaat: uit de lijst of de details. */
 interface MenuCommit {
@@ -81,7 +92,7 @@ interface MenuCommit {
  */
 @Component({
   selector: 'app-history-page',
-  imports: [AgentLaneToggles, ErrorBanner, HotspotsTab, CdkMenu, CdkMenuItem, CommitList, CommitDetailsView, DiffPanel, Icon, Splitter, AskClaude, StashRetry, FailedPickActions],
+  imports: [AgentLaneToggles, ErrorBanner, HotspotsTab, CdkMenu, CdkMenuItem, CdkMenuTrigger, CommitList, CommitDetailsView, DiffPanel, Icon, Splitter, AskClaude, StashRetry, FailedPickActions],
   templateUrl: './history-page.html',
   styleUrl: './history-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -89,6 +100,8 @@ interface MenuCommit {
     '[style.--list-height.px]': 'shownListHeight()',
     '[style.--details-min-height.px]': 'minDetailsHeight',
     '[style.--details-width.px]': 'detailsWidth()',
+    '(document:mousedown)': 'onDocumentDown($event)',
+    '(document:keydown.escape)': 'filtersOpen.set(false)',
   },
 })
 export class HistoryPage {
@@ -100,6 +113,7 @@ export class HistoryPage {
   protected readonly operations = inject(OperationStore);
   protected readonly bisect = inject(BisectStore);
   protected readonly agentLanes = inject(AgentLaneStore);
+  private readonly lanePreferences = inject(AgentLanePreferences);
   protected readonly verdicts = BisectVerdict;
   private readonly changes = inject(ChangesStore);
   private readonly dialog = inject(Dialog);
@@ -246,6 +260,35 @@ export class HistoryPage {
   private readonly timers = new Map<SearchField, ReturnType<typeof setTimeout>>();
 
   protected readonly views = VIEWS;
+
+  /** Of het paneel Filters open staat. */
+  protected readonly filtersOpen = signal(false);
+
+  /** Wat er onder Filters aan staat, als chips onder de balk. */
+  protected readonly chips = computed<FilterChip[]>(() => {
+    const query = this.store.query();
+    const chips: FilterChip[] = [];
+
+    if (query.author) {
+      chips.push({ key: 'author', label: 'Author', value: query.author, mono: false });
+    }
+
+    if (query.path) {
+      chips.push({ key: 'path', label: 'In', value: query.path, mono: true });
+    }
+
+    if (query.content) {
+      chips.push({ key: 'content', label: query.contentRegex ? 'Changed, regex' : 'Changed', value: query.content, mono: true });
+    }
+
+    if (this.agentLanes.available() && this.lanePreferences.only()) {
+      chips.push({ key: 'agents', label: 'Only', value: 'agents', mono: false });
+    }
+
+    return chips;
+  });
+
+  protected readonly filterCount = computed(() => this.chips().length);
   protected readonly view = signal<HistoryView>('commits');
 
   /** De commits van een bestand uit de hotspots: terug naar de lijst, gefilterd op dat pad. */
@@ -297,9 +340,39 @@ export class HistoryPage {
     this.destroyRef.onDestroy(() => observer.disconnect());
   }
 
-  protected toggleAll(): void {
+  /** Alleen de huidige branch, of alle branches, remotes en tags. */
+  protected setAll(all: boolean): void {
 
-    this.store.setQuery({ all: !this.store.query().all });
+    if (all !== this.store.query().all) {
+      this.store.setQuery({ all });
+    }
+  }
+
+  /** Een klik buiten Filters sluit het paneel; een klik erin (of op de knop) niet. */
+  protected onDocumentDown(event: MouseEvent): void {
+
+    if (this.filtersOpen() && event.target instanceof Element && event.target.closest('.search') === null) {
+      this.filtersOpen.set(false);
+    }
+  }
+
+  /** Haalt één filter weg, vanaf zijn chip. */
+  protected clearFilter(key: FilterKey): void {
+
+    if (key === 'agents') {
+      this.lanePreferences.toggleOnly();
+    } else {
+      clearTimeout(this.timers.get(key));
+      this.store.setQuery({ [key]: '' });
+    }
+  }
+
+  /** Clear all: alle filters weg; het zoekveld voor berichten blijft. */
+  protected clearFilters(): void {
+
+    for (const chip of this.chips()) {
+      this.clearFilter(chip.key);
+    }
   }
 
   /** Klik op het label van een agent-branch in de graph: zijn dossier, om te lezen. */
@@ -340,9 +413,11 @@ export class HistoryPage {
   }
 
   /** Tekst (-S) of regex (-G); met een zoekterm meteen opnieuw zoeken. */
-  protected onContentMode(event: Event): void {
+  protected setContentRegex(regex: boolean): void {
 
-    this.store.setQuery({ contentRegex: (event.target as HTMLSelectElement).value === 'regex' });
+    if (regex !== this.store.query().contentRegex) {
+      this.store.setQuery({ contentRegex: regex });
+    }
   }
 
   /** Een gewone keuze (klik, pijltjes) laat een tweede commit los; een rechtsklik op een van beide kiest niets (zie CommitList). */

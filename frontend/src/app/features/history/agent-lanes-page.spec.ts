@@ -38,10 +38,22 @@ describe('HistoryPage agent-lanes', () => {
     return root;
   }
 
-  it('toont zonder agents geen knoppen en geen labels', async () => {
+  function openFilters(root: HTMLElement): void {
+
+    root.querySelector<HTMLButtonElement>('.search__filters')?.click();
+  }
+
+  function checks(root: HTMLElement): HTMLInputElement[] {
+
+    return [...root.querySelectorAll<HTMLInputElement>('app-agent-lane-toggles input[type="checkbox"]')];
+  }
+
+  it('toont zonder agents geen schakelaars en geen labels', async () => {
     const root = await render();
 
-    expect(root.querySelector('app-agent-lane-toggles button')).toBeNull();
+    openFilters(root);
+    await vi.waitFor(() => expect(root.querySelector('.filters')).not.toBeNull());
+    expect(checks(root)).toEqual([]);
     expect(root.querySelector('app-agent-label')).toBeNull();
   });
 
@@ -53,7 +65,9 @@ describe('HistoryPage agent-lanes', () => {
     await vi.waitFor(() => expect(root.querySelector('app-agent-label')).not.toBeNull());
 
     expect(root.querySelector('app-agent-label')?.textContent).toContain('agent-a · Working');
-    expect([...root.querySelectorAll('app-agent-lane-toggles button')].map((b) => b.textContent?.trim())).toEqual(['Agent lanes', 'Only agents']);
+    openFilters(root);
+    await vi.waitFor(() => expect(checks(root).length).toBe(2));
+    expect(checks(root).map((check) => check.parentElement?.textContent?.trim())).toEqual(['Color the branches of agents', 'Only commits of agents']);
 
     (root.querySelector('app-agent-label') as HTMLElement).click();
 
@@ -67,12 +81,15 @@ describe('HistoryPage agent-lanes', () => {
 
     await vi.waitFor(() => expect(root.querySelector('app-agent-label')).not.toBeNull());
 
-    const buttons = root.querySelectorAll<HTMLButtonElement>('app-agent-lane-toggles button');
+    openFilters(root);
+    await vi.waitFor(() => expect(checks(root).length).toBe(2));
 
-    buttons[1].click();
+    checks(root)[1].click();
     await vi.waitFor(() => expect(root.querySelectorAll('[role="option"]').length).toBe(1));
+    // Wat aan staat, staat als chip onder de balk.
+    await vi.waitFor(() => expect(root.querySelector('.chip')?.textContent).toContain('Only agents'));
 
-    buttons[0].click();
+    checks(root)[0].click();
     await vi.waitFor(() => expect(root.querySelector('app-agent-label')).toBeNull());
 
     expect(localStorage.getItem('history-agent-lanes')).toBe('false');

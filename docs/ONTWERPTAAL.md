@@ -215,6 +215,23 @@ Canvas D8, `features/compare/compare-page`. Van boven naar onder:
 - **Onderaan** wat je ermee kunt: *Merge into main…* als To iets toevoegt en From een lokale branch
   is, of *Delete feature…* als alles van To al in From zit. Altijd *Open in History*.
 
+### History
+
+Canvas D12, `features/history/history-page`. Eén balk boven de lijst, van links naar rechts: wat je
+bekijkt, wat je zoekt, wat je vraagt.
+
+- **Wat je bekijkt:** *Commits / Hotspots* als schakelaar, en bij Commits welke commits: de huidige
+  branch of *All branches*.
+- **Wat je zoekt:** één zoekveld voor de berichten, met *Filters* erin. Filters opent een paneel
+  eronder met auteur, map of bestand, zoeken in de wijzigingen zelf (*Text / Regex*) en, als er
+  agents zijn, de twee schakelaars voor agents. De knop telt wat er aan staat ("Filters · 2").
+  Klik buiten het zoekveld of Escape sluit het paneel.
+- **Wat aan staat** staat als chips onder de balk, elk met een kruisje, en *Clear all*. Zo zie je
+  altijd waarom de lijst korter is, ook met het paneel dicht.
+- **De stand** staat rechts van het zoekveld ("12 commits · no graph while filtered"); tijdens het
+  zoeken in wijzigingen de tijd, de voortgang en *Stop*.
+- **Wat je vraagt**, rechts: *Ask Claude* en *Explore ▾* (Who wrote what, Tour of the repository).
+
 ### Worktrees
 
 Canvas D10 en D11, `features/worktrees/worktrees-page`. Opzoeken, maar wel in de vorm van de rest:
