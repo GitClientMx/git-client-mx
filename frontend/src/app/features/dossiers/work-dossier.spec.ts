@@ -43,7 +43,7 @@ describe('WorkDossier', () => {
 
     expect(root.querySelector('h1')?.textContent).toContain('Your work on main');
     expect(root.querySelector('[aria-current="step"]')?.textContent).toContain('Committed');
-    expect(text(root, '.order__group')).toEqual(['In the commit 1', 'Not in the commit 1']);
+    expect(text(root, '.change-group__title')).toEqual(['In the commit 1', 'Changes 1']);
     expect(root.querySelector('.decision__text')?.textContent?.trim()).toBe('1 file in the commit · 1 not');
     expect(text(root, '.decision .button')).toEqual(['Park everything…', 'Line by line in Changes', 'Commit to main']);
     // De knop van het commitpaneel zelf is weg: de commit staat in de beslissing.

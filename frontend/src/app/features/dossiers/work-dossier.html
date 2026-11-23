@@ -1,36 +1,6 @@
 <app-dossier-layout [kind]="'work'" [title]="title()" [subtitle]="subtitle()" [steps]="steps()" orderLabel="Files" materialLabel="Changes">
   <div dossierOrder class="order">
-    <h2 class="order__group">In the commit <span class="order__count">{{ counts().staged }}</span></h2>
-    @if (changes.staged().length > 0) {
-      <app-file-list
-        area="staged"
-        label="Files in the commit"
-        [files]="changes.staged()"
-        [selected]="selected('staged')"
-        [busy]="changes.busy()"
-        (selectFile)="choose('staged', $event)"
-        (toggleStaged)="unstage($event)"
-      />
-    } @else {
-      <p class="order__hint">Nothing yet. Stage a file below to put it in the commit.</p>
-    }
-
-    <h2 class="order__group">Not in the commit <span class="order__count">{{ changes.unstaged().length }}</span></h2>
-    @if (changes.unstaged().length > 0) {
-      <app-file-list
-        area="unstaged"
-        label="Files not in the commit"
-        [files]="changes.unstaged()"
-        [selected]="selected('unstaged')"
-        [busy]="changes.busy()"
-        (selectFile)="choose('unstaged', $event)"
-        (toggleStaged)="stage($event)"
-      />
-    } @else {
-      <p class="order__hint">Everything that changed is in the commit.</p>
-    }
-
-    <span class="order__spacer"></span>
+    <app-change-groups class="order__files" [park]="false" />
     <app-commit-panel class="order__commit" [showButton]="false" />
   </div>
 

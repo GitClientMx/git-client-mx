@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { Router, RouterLink } from '@angular/router';
 
 import { BranchStore } from '../../core/state/branch-store';
-import { Area, ChangesStore } from '../../core/state/changes-store';
+import { ChangesStore } from '../../core/state/changes-store';
 import { CommitStore } from '../../core/state/commit-store';
 import { ForgeStore } from '../../core/state/forge-store';
 import { LandingStore } from '../../core/state/landing-store';
@@ -20,7 +20,7 @@ import { EvidenceCard } from '../../shared/dossier/evidence-card';
 import { plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { CommitPanel } from '../changes/commit-panel';
-import { FileList } from '../changes/file-list';
+import { ChangeGroups } from '../changes/change-groups';
 import { confirmMerge } from '../branches/merge-dialog';
 import { openCompare } from '../compare/compare-link';
 import { stashChanges } from '../stash/stash-dialog';
@@ -41,7 +41,7 @@ import { notInBase, openRequest, requestLabel, unpushed, workCounts, workEvidenc
  */
 @Component({
   selector: 'app-work-dossier',
-  imports: [CommitPanel, DiffPanel, DossierLayout, EvidenceCard, FileList, Icon, RouterLink],
+  imports: [ChangeGroups, CommitPanel, DiffPanel, DossierLayout, EvidenceCard, Icon, RouterLink],
   templateUrl: './work-dossier.html',
   styleUrl: './work-dossier.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -156,29 +156,6 @@ export class WorkDossier {
 
     inject(DestroyRef).onDestroy(this.worktrees.watch());
     void this.changes.refresh();
-  }
-
-  /** Het pad dat in deze lijst gekozen is, of `null`. */
-  protected selected(area: Area): string | null {
-
-    const selection = this.changes.selection();
-
-    return selection?.area === area ? selection.path : null;
-  }
-
-  protected choose(area: Area, path: string): void {
-
-    this.changes.select({ path, area });
-  }
-
-  protected stage(paths: string[]): Promise<boolean> {
-
-    return this.changes.stage(paths);
-  }
-
-  protected unstage(paths: string[]): Promise<boolean> {
-
-    return this.changes.unstage(paths);
   }
 
   /** Park everything…: alles in een stash, na de vraag van Changes. */

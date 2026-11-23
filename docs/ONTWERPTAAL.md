@@ -153,8 +153,10 @@ Onder de bestandenlijst in Changes, en in vlak 2 van het Your work-dossier (canv
 
 ### De bestandenlijst
 
-Boven het commitpaneel in Changes, en in vlak 2 van het Your work-dossier (canvas D7,
-`features/changes/changes-page` en `file-list`):
+Boven het commitpaneel in Changes, en in vlak 2 van het Your work-dossier (canvas D7). Beide
+gebruiken hetzelfde component, `features/changes/change-groups` (`<app-change-groups>`): de werkbalk
+en de groepen, met de klassen `change-group` uit `styles/_change-groups.scss` voor eigen groepen
+eronder (Submodules, LFS locks). In het dossier zonder *Park…*, want die staat in de beslissing.
 
 - Een rustige werkbalk: *List / Tree* als twee icoonknoppen, één regel samenvatting
   ("12 files · 1 in the commit"), *Park…* (stash) en verversen.

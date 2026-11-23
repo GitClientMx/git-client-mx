@@ -11,5 +11,6 @@
 @use 'styles/master-detail';
 @use 'styles/menu';
 @use 'styles/controls';
+@use 'styles/change-groups';
 // De opmaak van xterm.js, voor het terminalpaneel; zonder deze staat de invoer-textarea in beeld.
 @use '@xterm/xterm/css/xterm';

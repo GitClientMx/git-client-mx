@@ -172,7 +172,7 @@ describe('ChangesPage met LFS-locks', () => {
 
     await locksShown(root);
 
-    const titles = [...root.querySelectorAll('.group__title')].map((title) => title.textContent?.replace(/\s+/g, ' ').trim());
+    const titles = [...root.querySelectorAll('.change-group__title')].map((title) => title.textContent?.replace(/\s+/g, ' ').trim());
 
     expect(titles).toContain('LFS locks 2');
     expect(row(root, 'art/logo.psd').querySelector('.lock__owner')?.textContent?.trim()).toBe('You');
