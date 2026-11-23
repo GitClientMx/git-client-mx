@@ -28,6 +28,8 @@ type actionTask struct {
 	WorkflowID   string `json:"workflow_id"`
 	Event        string `json:"event"`
 	DisplayTitle string `json:"display_title"`
+	HeadBranch   string `json:"head_branch"`
+	RunStartedAt string `json:"run_started_at"`
 }
 
 // actionTasks geeft de taken van Forgejo Actions voor commit sha. Een forge zonder Actions-API (404) geeft geen taken.
