@@ -1,7 +1,7 @@
 import { ChangeKind, ConflictKind } from '../../core/wails/backend';
 import { stepSummary } from '../../shared/dossier/dossier-step';
-import { file, HEAD, runningOperation, stash, status, worktree } from '../../testing/fake-backend';
-import { workCounts, workEvidence, workSteps } from './work-evidence';
+import { file, HEAD, requestInfo, runningOperation, stash, status, worktree } from '../../testing/fake-backend';
+import { notInBase, openRequest, unpushed, workCounts, workEvidence, workSteps } from './work-evidence';
 
 const MODIFIED = file('src/a.ts', { unstaged: ChangeKind.ChangeModified });
 const STAGED = file('src/b.ts', { staged: ChangeKind.ChangeAdded });
@@ -52,5 +52,60 @@ describe('work-evidence', () => {
   it('waarschuwt voor een lopende merge, maar niet voor bisect', () => {
     expect(workEvidence({ status: status([MODIFIED], HEAD, runningOperation()), current: null, stashes: [] })[0].heading).toBe('An operation is in progress');
     expect(workEvidence({ status: status([MODIFIED]), current: null, stashes: [] }).some((item) => item.id === 'operation')).toBe(false);
+  });
+
+  describe('op een eigen branch naast main', () => {
+    const FEATURE = { ...status([]), head: { ...HEAD, branch: 'ontwerp/x' } };
+    const OPEN = requestInfo({ found: true, supported: true, number: 12, title: 'Commit panel', state: 'open', base: 'main', url: 'https://codeberg.org/x/pulls/12' });
+
+    it('telt commits zonder upstream als niet op een remote, en zet Pushed aan de beurt', () => {
+      const landing = { base: 'main', ahead: 1, request: null };
+
+      expect(unpushed(FEATURE, landing)).toBe(1);
+      expect(notInBase(FEATURE, landing)).toBe(1);
+      expect(stepSummary(workSteps(FEATURE, landing))).toBe('Pushed · 4 of 5');
+      expect(workEvidence({ status: FEATURE, current: null, stashes: [], landing }).map((item) => item.heading)).toEqual([
+        '1 commit not on a remote yet',
+        '1 commit not in main yet',
+      ]);
+    });
+
+    it('zet In main aan de beurt als alles gepusht is maar nog niet in main zit', () => {
+      const pushed = { ...FEATURE, upstream: 'origin/ontwerp/x', ahead: 0 };
+
+      expect(unpushed(pushed, { base: 'main', ahead: 1, request: null })).toBe(0);
+      expect(stepSummary(workSteps(pushed, { base: 'main', ahead: 1, request: null }))).toBe('In main · 5 of 5');
+      expect(stepSummary(workSteps(pushed, { base: 'main', ahead: 0, request: null }))).toBe('Done');
+    });
+
+    it('noemt een open pull request, met conflicten als tegenhouder', () => {
+      const pushed = { ...FEATURE, upstream: 'origin/ontwerp/x' };
+
+      expect(openRequest({ base: 'main', ahead: 1, request: OPEN })?.number).toBe(12);
+      expect(workEvidence({ status: pushed, current: null, stashes: [], landing: { base: 'main', ahead: 1, request: OPEN } })[0]).toMatchObject({
+        tone: 'accent',
+        heading: 'Pull request #12 is open',
+      });
+      expect(workEvidence({ status: pushed, current: null, stashes: [], landing: { base: 'main', ahead: 1, request: { ...OPEN, mergeable: 'conflicts' } } })[0]).toMatchObject({
+        tone: 'danger',
+      });
+    });
+
+    it('telt een gemergede pull request als af, ook als de commits zelf niet in main zitten (squash)', () => {
+      const pushed = { ...FEATURE, upstream: 'origin/ontwerp/x' };
+      const landing = { base: 'main', ahead: 2, request: { ...OPEN, state: 'merged' } };
+
+      expect(notInBase(pushed, landing)).toBe(0);
+      expect(stepSummary(workSteps(pushed, landing))).toBe('Done');
+      expect(workEvidence({ status: pushed, current: null, stashes: [], landing }).map((item) => item.heading)).toContain('Pull request #12 is merged');
+    });
+
+    it('telt op main zelf niets extra, ook zonder upstream', () => {
+      const landing = { base: 'main', ahead: 3, request: null };
+
+      expect(notInBase(status([]), landing)).toBe(0);
+      expect(unpushed(status([]), landing)).toBe(0);
+      expect(workSteps(status([]), landing)).toHaveLength(4);
+    });
   });
 });

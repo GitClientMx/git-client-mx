@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from
 import { Router, RouterLink } from '@angular/router';
 
 import { ChangesStore } from '../../core/state/changes-store';
+import { LandingStore } from '../../core/state/landing-store';
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { StashStore } from '../../core/state/stash-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
@@ -34,6 +35,7 @@ export class DossiersPage {
 
   private readonly worktrees = inject(WorktreeStore);
   private readonly queue = inject(MergeQueueStore);
+  private readonly landing = inject(LandingStore);
   private readonly changes = inject(ChangesStore);
   private readonly router = inject(Router);
   protected readonly stashes = inject(StashStore);
@@ -48,6 +50,7 @@ export class DossiersPage {
       queue: this.queue.items(),
       status: this.changes.status(),
       base: this.worktrees.base() || this.queue.base() || 'main',
+      landing: this.landing.landing(),
     }),
   );
   /** Wat er wel loopt als niets op de gebruiker wacht. */
