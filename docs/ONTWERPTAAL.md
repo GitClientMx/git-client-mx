@@ -232,6 +232,22 @@ bekijkt, wat je zoekt, wat je vraagt.
   zoeken in wijzigingen de tijd, de voortgang en *Stop*.
 - **Wat je vraagt**, rechts: *Ask Claude* en *Explore ▾* (Who wrote what, Tour of the repository).
 
+### Command log
+
+Canvas D13, `features/command-log/command-log-page`. Zien welk commando bij welke knop hoorde:
+
+- **De kop:** één zin ("642 commands in this repository since 21:40 · 2 failed · 1 call to
+  Claude"), *Everything / Changes / Failed · 2*, *deze repository / All repositories*, het zoekveld,
+  de telling en *Clear log*.
+- **Links** de aanroepen in momenten (`command-moments.ts`): wat binnen een seconde na elkaar draait
+  hoort bij één druk op een knop, en heet naar wat het veranderde (Commit, Stage, Fetch, Ask Claude);
+  alleen reads heet Refresh. Wat veranderde, mislukte of naar een model ging staat voluit op één
+  regel (teken, commando met een grijze `git`, duur); de reads die lukten zijn één ingeklapte regel
+  ("14 reads · log, diff-tree, show"). Kopiëren staat bij hover op de regel.
+- **Rechts** het gekozen commando als klein dossier: het commando met Copy, waar het draaide, bij
+  welk moment het hoort en wat voor aanroep het was; bij een fout *What git said* in rood, bij een
+  model *Sent to Anthropic* (na het weghalen van geheimen); en wat er verder in dat moment draaide.
+
 ### Worktrees
 
 Canvas D10 en D11, `features/worktrees/worktrees-page`. Opzoeken, maar wel in de vorm van de rest:

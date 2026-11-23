@@ -1,30 +1,42 @@
-// Een lijst van git-aanroepen, de nieuwste bovenaan. Rustig: alleen een mislukte aanroep valt op,
-// met een rode rand én het woord "Failed". Het uitgeklapte deel ligt in een putje (bg-sunken).
+// Command log (canvas D13): een kop met één zin en de keuzes, links de momenten, rechts het
+// gekozen commando als klein dossier. Wat iets veranderde valt op; reads zijn grijs en ingeklapt.
 :host {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
   height: 100%;
+  min-height: 0;
 }
 
-.toolbar {
+.head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  min-height: var(--bar-height);
-  padding: var(--space-1) var(--space-3);
+  gap: var(--space-2) var(--space-3);
+  min-height: 60px;
+  padding: 10px var(--space-4);
   border-bottom: 1px solid var(--color-border);
-  background: var(--color-bg-subtle);
+  background: var(--color-bg);
 
-  &__search {
-    flex: 1;
-    min-width: 200px;
-    padding: var(--space-1) var(--space-2);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background: var(--color-bg);
-    color: var(--color-text);
-    font: inherit;
+  &__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    margin-right: var(--space-2);
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+  }
+
+  &__summary {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  &__spacer {
+    flex: 1 1 12px;
   }
 
   &__count {
@@ -34,8 +46,77 @@
   }
 }
 
+// Failed in rood zolang hij niet gekozen is: er ging iets mis, ook als je naar iets anders kijkt.
+.show--failed[aria-checked='false'] {
+  color: var(--color-danger);
+}
+
+.search {
+  display: flex;
+  flex: 1 1 240px;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 420px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+
+  &:focus-within {
+    border-color: var(--color-accent);
+  }
+
+  app-icon[data-icon] {
+    color: inherit;
+  }
+
+  &__input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--color-text);
+    font: inherit;
+    user-select: text;
+  }
+}
+
+// Een icoonvlak in de toon van wat het was.
+.tile {
+  display: flex;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-sunken);
+  color: var(--color-text-muted);
+
+  app-icon[data-icon] {
+    color: inherit;
+  }
+
+  &--change {
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    color: var(--color-accent);
+  }
+
+  &--failed {
+    background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+    color: var(--color-danger);
+  }
+
+  &--model {
+    background: color-mix(in srgb, var(--graph-4) 14%, transparent);
+    color: var(--graph-4);
+  }
+}
+
 .empty {
-  max-width: 48ch;
+  max-width: 56ch;
   padding: var(--space-6) var(--space-4);
   color: var(--color-text-muted);
 
@@ -50,103 +131,332 @@
   }
 }
 
-.list {
-  flex: 1;
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.body {
+  display: flex;
+  min-height: 0;
+}
+
+.moments {
+  flex: 1 1 520px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 var(--space-3);
+  overflow-y: auto;
+  list-style: none;
+  background: var(--color-bg);
+}
+
+.moment {
+  &__head {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: var(--space-3) var(--space-4) var(--space-1);
+  }
+
+  &__time {
+    color: var(--color-text-muted);
+    font-size: 11.5px;
+  }
+
+  &__title {
+    font-weight: 600;
+
+    &--read {
+      color: var(--color-text-muted);
+    }
+
+    &--failed {
+      color: var(--color-danger);
+    }
+  }
+
+  &__hint {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+}
+
+.commands {
   margin: 0;
   padding: 0;
-  overflow-y: auto;
   list-style: none;
 }
 
-.entry {
-  padding: var(--space-1) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  border-left: 3px solid transparent;
+// Eén aanroep op één regel: teken, commando, duur; kopiëren bij hover of als hij gekozen is.
+.command {
+  position: relative;
+  display: flex;
+  align-items: center;
 
-  &:hover,
-  &--open {
+  &:hover {
     background: var(--color-bg-subtle);
   }
 
-  &--failed {
-    border-left-color: var(--color-danger);
+  &--selected,
+  &--selected:hover {
+    background: color-mix(in srgb, var(--color-accent) 9%, transparent);
+    box-shadow: inset 3px 0 0 var(--color-accent);
   }
 
-  &__row {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    min-height: 2rem;
-  }
-
-  &__command {
+  &__main {
+    display: grid;
     flex: 1;
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
     min-width: 0;
-    padding: 0;
-    overflow: hidden;
+    height: 30px;
+    padding: 0 var(--space-2) 0 var(--space-4);
     border: 0;
-    background: none;
+    background: transparent;
     color: var(--color-text);
     font: inherit;
     text-align: left;
-    text-overflow: ellipsis;
     white-space: nowrap;
     cursor: pointer;
   }
 
-  &__failed {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    color: var(--color-danger);
-    font-size: var(--font-size-sm);
-    font-weight: 600;
-    white-space: nowrap;
+  &__marker {
+    display: flex;
+    justify-content: center;
+    color: var(--color-accent);
+
+    app-icon[data-icon] {
+      color: inherit;
+    }
+  }
+
+  &__dot {
+    width: 8px;
+    height: 8px;
+    border: 2px solid currentcolor;
+    border-radius: 999px;
+    background: currentcolor;
+  }
+
+  &__text {
+    overflow: hidden;
+    font-size: 12px;
+    text-overflow: ellipsis;
+  }
+
+  &__tool {
+    color: var(--color-text-muted);
   }
 
   &__meta {
     color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-    white-space: nowrap;
+    font-size: 11.5px;
   }
 
-  &__details {
-    margin: var(--space-1) 0 var(--space-2);
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-md);
-    background: var(--color-bg-sunken);
+  &__copy {
+    margin-right: var(--space-2);
+    visibility: hidden;
   }
 
-  // Groepskop: hoofdletters, 11 px, 600, in text-muted (docs/ONTWERPTAAL.md, Typografie).
-  &__heading {
-    margin: var(--space-2) 0 var(--space-1);
-    color: var(--color-text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+  &:hover &__copy,
+  &:focus-within &__copy,
+  &--selected &__copy {
+    visibility: visible;
+  }
 
-    &:first-child {
-      margin-top: 0;
+  &--read {
+    .command__marker {
+      color: var(--color-text-muted);
+    }
+
+    .command__dot {
+      background: var(--color-bg);
+    }
+
+    .command__text {
+      color: var(--color-text-muted);
     }
   }
 
-  &__dir,
-  &__output {
-    margin: 0;
-    overflow-wrap: anywhere;
-    white-space: pre-wrap;
+  &--failed {
+    .command__marker,
+    .command__text,
+    .command__meta {
+      color: var(--color-danger);
+    }
+  }
+
+  &--model .command__marker {
+    color: var(--graph-4);
   }
 }
 
-// Een rustige knop: alleen tekst, met een lijn pas bij hover (docs/ONTWERPTAAL.md, Onderdelen).
-.button--quiet {
-  border-color: transparent;
-  background: none;
+// De ingeklapte reads van een moment.
+.folded {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: 26px;
+  padding: 0 var(--space-4) 0 44px;
+  border: 0;
+  background: transparent;
   color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
 
-  &:hover:not(:disabled) {
-    border-color: var(--color-border);
+  &:hover {
     color: var(--color-text);
   }
+
+  app-icon[data-icon] {
+    color: inherit;
+  }
+
+  &__chevron {
+    transform: rotate(-90deg);
+    transition: transform 120ms ease;
+
+    &--open {
+      transform: none;
+    }
+  }
+}
+
+.detail {
+  display: flex;
+  flex: 0 1 470px;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 320px;
+  padding: var(--space-4);
+  overflow-y: auto;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-bg-subtle);
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+  }
+
+  &__sub {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+
+    &--failed {
+      color: var(--color-danger);
+    }
+  }
+
+  &__moment {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    font-size: var(--font-size-sm);
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+
+  &--failed {
+    border-color: color-mix(in srgb, var(--color-danger) 30%, var(--color-border));
+
+    .caps {
+      color: var(--color-danger);
+    }
+  }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  &__hint {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  &__block {
+    margin: 0;
+    padding: 10px var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--color-bg-sunken);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+
+    &--failed {
+      background: color-mix(in srgb, var(--color-danger) 7%, transparent);
+      color: var(--color-danger);
+    }
+
+    &--sent {
+      max-height: 240px;
+      overflow-y: auto;
+    }
+  }
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: var(--space-1) 10px;
+  margin: 0;
+  font-size: var(--font-size-sm);
+
+  dt {
+    color: var(--color-text-muted);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.caps {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

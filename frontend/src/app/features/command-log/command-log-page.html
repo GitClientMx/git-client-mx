@@ -1,37 +1,62 @@
-<div class="toolbar">
-  <input
-    type="search"
-    class="toolbar__search"
-    placeholder="Filter commands and output"
-    aria-label="Filter commands and output"
-    [value]="store.query()"
-    (input)="onQuery($event)"
-  />
-  <button type="button" class="button button--small" [attr.aria-pressed]="store.onlyFailed()" (click)="store.onlyFailed.set(!store.onlyFailed())">
-    Errors only
-  </button>
-  <button
-    type="button"
-    class="button button--small"
-    [attr.aria-pressed]="store.hideReads()"
-    title="Hide commands that only read, like status and log"
-    (click)="store.hideReads.set(!store.hideReads())"
-  >
-    Hide reads
-  </button>
-  <button
-    type="button"
-    class="button button--small"
-    [attr.aria-pressed]="store.onlyThisRepository()"
-    (click)="store.onlyThisRepository.set(!store.onlyThisRepository())"
-  >
-    This repository
-  </button>
-  <span class="toolbar__count" aria-live="polite">{{ store.entries().length }} of {{ store.total() | plural: 'command' }}</span>
-  <button type="button" class="button button--small button--quiet" title="Empties the log. It only lives in memory anyway." (click)="store.clear()">
-    Clear log
-  </button>
-</div>
+<header class="head">
+  <span class="tile" aria-hidden="true"><app-icon name="terminal" [size]="15" /></span>
+  <span class="head__text">
+    <h1 class="head__title">Command log</h1>
+    <span class="head__summary">{{ sentence() }}</span>
+  </span>
+  <span class="view-switch" role="radiogroup" aria-label="Show">
+    @for (option of shows; track option.value) {
+      <button
+        type="button"
+        role="radio"
+        class="view-switch__option view-switch__option--text"
+        [class.show--failed]="option.value === 'failed' && store.failedCount() > 0"
+        [attr.aria-checked]="store.show() === option.value"
+        (click)="store.show.set(option.value)"
+      >
+        {{ option.label }}@if (option.value === 'failed' && store.failedCount() > 0) {
+          · {{ store.failedCount() }}
+        }
+      </button>
+    }
+  </span>
+  @if (store.hasRepository()) {
+    <span class="view-switch" role="radiogroup" aria-label="Which repositories">
+      <button
+        type="button"
+        role="radio"
+        class="view-switch__option view-switch__option--text"
+        [attr.aria-checked]="store.onlyThisRepository()"
+        (click)="store.onlyThisRepository.set(true)"
+      >
+        {{ repositoryName() }}
+      </button>
+      <button
+        type="button"
+        role="radio"
+        class="view-switch__option view-switch__option--text"
+        [attr.aria-checked]="!store.onlyThisRepository()"
+        (click)="store.onlyThisRepository.set(false)"
+      >
+        All repositories
+      </button>
+    </span>
+  }
+  <label class="search">
+    <app-icon name="search" [size]="14" />
+    <input
+      type="search"
+      class="search__input"
+      placeholder="Filter commands and output"
+      aria-label="Filter commands and output"
+      [value]="store.query()"
+      (input)="onQuery($event)"
+    />
+  </label>
+  <span class="head__spacer"></span>
+  <span class="head__count" aria-live="polite">{{ countText() }}</span>
+  <button type="button" class="quiet" title="Empties the log. It only lives in memory anyway." (click)="store.clear()">Clear log</button>
+</header>
 
 @if (errorMessage(); as message) {
   <app-error-banner [message]="message" [closable]="false" />
@@ -40,42 +65,136 @@
 @if (store.total() === 0) {
   <div class="empty">
     <p class="empty__title">No commands yet</p>
-    <p>Everything the app asks git to do shows up here, newest on top. Run something, and you can see which command belongs to the button.</p>
+    <p>Everything the app asks git or Claude to do shows up here, grouped by moment, newest on top. Press a button and you see which commands belong to it.</p>
   </div>
 } @else if (store.entries().length === 0) {
   <div class="empty">
-    <p class="empty__title">Nothing matches</p>
-    <p>{{ store.total() | plural: 'command' }} in the log, but none fits the filters above. Loosen a filter to see more.</p>
+    <p class="empty__title">Nothing matches{{ store.query().trim() !== '' ? ' “' + store.query().trim() + '”' : '' }}</p>
+    <p>
+      {{ store.scoped().length }} {{ store.scoped().length === 1 ? 'command' : 'commands' }} here, none that fits.
+      @if (store.onlyThisRepository() && store.hasRepository()) {
+        <button type="button" class="link" (click)="store.onlyThisRepository.set(false)">Search all repositories</button>
+        or
+      }
+      <button type="button" class="link" (click)="showEverything()">show everything</button>.
+    </p>
   </div>
 } @else {
-  <ol class="list">
-    @for (entry of store.entries(); track entry.id) {
-      <li class="entry" [class.entry--failed]="entry.exitCode !== 0" [class.entry--open]="expanded() === entry.id">
-        <div class="entry__row">
-          <button type="button" class="entry__command" [attr.aria-expanded]="expanded() === entry.id" (click)="toggle(entry)">
-            <code>{{ entry.command }}</code>
-          </button>
-          @if (entry.exitCode !== 0) {
-            <span class="entry__failed"><app-icon name="close" [size]="12" /> Failed</span>
-          }
-          <span class="entry__meta">{{ entry.start | date: 'HH:mm:ss' }} · {{ duration(entry) }} · exit {{ entry.exitCode }}</span>
-          <button type="button" class="button button--small button--quiet" (click)="copy(entry)">Copy command</button>
-        </div>
-        @if (expanded() === entry.id) {
-          <div class="entry__details">
-            <h3 class="entry__heading">Ran in</h3>
-            <p class="entry__dir mono selectable">{{ entry.dir || '(no folder)' }}</p>
-            @if (entry.sent) {
-              <h3 class="entry__heading">Sent to Anthropic, after secrets were removed</h3>
-              <pre class="entry__output selectable">{{ entry.sent }}</pre>
-            }
-            @if (entry.output) {
-              <h3 class="entry__heading">What git said</h3>
-              <pre class="entry__output selectable">{{ entry.output }}</pre>
+  <div class="body">
+    <ol class="moments" aria-label="Commands, newest first">
+      @for (moment of moments(); track moment.id) {
+        <li class="moment">
+          <div class="moment__head">
+            <span class="moment__time mono">{{ moment.start | date: 'HH:mm:ss' }}</span>
+            <span class="moment__title" [class]="'moment__title moment__title--' + moment.tone">{{ moment.title }}</span>
+            @if (moment.hint) {
+              <span class="moment__hint">{{ moment.hint }}</span>
             }
           </div>
+          <ul class="commands">
+            @for (entry of moment.shown; track entry.id) {
+              <ng-container *ngTemplateOutlet="row; context: { $implicit: entry }" />
+            }
+            @if (isExpanded(moment)) {
+              @for (entry of moment.reads; track entry.id) {
+                <ng-container *ngTemplateOutlet="row; context: { $implicit: entry }" />
+              }
+            }
+          </ul>
+          @if (moment.reads.length > 0) {
+            <button type="button" class="folded" [attr.aria-expanded]="isExpanded(moment)" (click)="toggleReads(moment)">
+              <app-icon name="chevron" [size]="11" [class.folded__chevron--open]="isExpanded(moment)" class="folded__chevron" />
+              {{ moment.readsText }}
+            </button>
+          }
+        </li>
+      }
+    </ol>
+
+    @if (selection(); as picked) {
+      <aside class="detail" aria-label="The chosen command">
+        <div class="detail__head">
+          <span class="tile" [class]="'tile tile--' + toneOf(picked.entry)" aria-hidden="true">
+            <app-icon [name]="toneOf(picked.entry) === 'model' ? 'sparkles' : 'terminal'" [size]="15" />
+          </span>
+          <span class="head__text">
+            <h2 class="detail__title">{{ title(picked.entry) }}</h2>
+            <span class="detail__sub" [class.detail__sub--failed]="picked.entry.exitCode !== 0">{{ subline(picked.entry) }}</span>
+          </span>
+        </div>
+
+        <section class="card" aria-label="Command">
+          <div class="card__head">
+            <span class="caps">Command</span>
+            <button type="button" class="quiet" (click)="copy(picked.entry.command)">Copy</button>
+          </div>
+          <pre class="card__block selectable">{{ picked.entry.command }}</pre>
+          <dl class="facts">
+            <dt>Ran in</dt>
+            <dd class="mono selectable">{{ picked.entry.dir || '(no folder)' }}</dd>
+            <dt>Part of</dt>
+            <dd>{{ partOf(picked) }}</dd>
+            <dt>Kind</dt>
+            <dd>{{ kind(picked.entry) }}</dd>
+          </dl>
+        </section>
+
+        @if (picked.entry.output) {
+          <section class="card card--failed" [attr.aria-label]="outputTitle(picked.entry)">
+            <div class="card__head">
+              <span class="caps">{{ outputTitle(picked.entry) }}</span>
+              <button type="button" class="quiet" (click)="copy(picked.entry.output)">Copy</button>
+            </div>
+            <pre class="card__block card__block--failed selectable">{{ picked.entry.output }}</pre>
+          </section>
         }
-      </li>
+
+        @if (picked.entry.sent; as sent) {
+          <section class="card" [attr.aria-label]="sentTitle(picked.entry)">
+            <div class="card__head">
+              <span class="caps">{{ sentTitle(picked.entry) }}</span>
+              <button type="button" class="quiet" (click)="copy(sent)">Copy</button>
+            </div>
+            <span class="card__hint">Exactly this, after secrets were removed. Nothing else went with it.</span>
+            <pre class="card__block card__block--sent selectable">{{ sent }}</pre>
+          </section>
+        }
+
+        @if (sameMoment(picked); as rest) {
+          <div class="detail__moment">
+            <span class="caps">In the same moment</span>
+            <span>{{ rest }}</span>
+          </div>
+        }
+      </aside>
     }
-  </ol>
+  </div>
 }
+
+<ng-template #row let-entry>
+  <li class="command" [class.command--selected]="selection()?.entry?.id === entry.id" [class]="'command command--' + toneOf(entry)">
+    <button type="button" class="command__main" [attr.aria-current]="selection()?.entry?.id === entry.id" (click)="select(entry)">
+      <span class="command__marker" aria-hidden="true">
+        @switch (toneOf(entry)) {
+          @case ('model') {
+            <app-icon name="sparkles" [size]="14" />
+          }
+          @case ('failed') {
+            <app-icon name="close" [size]="14" />
+          }
+          @default {
+            <span class="command__dot"></span>
+          }
+        }
+      </span>
+      <code class="command__text"><span class="command__tool">{{ tool(entry) }}</span> {{ rest(entry) }}</code>
+      @if (toneOf(entry) === 'failed') {
+        <span class="visually-hidden">Failed</span>
+      }
+      <span class="command__meta">{{ meta(entry) }}</span>
+    </button>
+    <button type="button" class="quiet quiet--icon command__copy" aria-label="Copy command" title="Copy command" (click)="copy(entry.command)">
+      <app-icon name="copy" [size]="13" />
+    </button>
+  </li>
+</ng-template>
