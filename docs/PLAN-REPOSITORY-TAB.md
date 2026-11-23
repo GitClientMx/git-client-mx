@@ -50,15 +50,76 @@ eigenaar, plus de aanpak die daaruit volgt. Onderaan staat wat nog onderzocht mo
    inloggegevens in tests); frontend met de bestaande testopzet.
 7. **Handleiding.** Een pagina in `site/` bij de feature, zoals bij elke andere functie.
 
-## 5. Nog te onderzoeken
+## 5. Bevindingen van de verkenning
 
-- Welke forges ondersteunt `internal/forge` nu werkelijk, en tot waar?
-- Bestaat er al polling of een eventkanaal naar de frontend dat hergebruikt kan worden?
-- Hoe krijgen GitHub en GitLab hun authenticatie (token uit de bestaande instellingen)?
-- Hoe vaak mag er gepold worden zonder rate limits te raken, per forge?
-- Waar hoort de tab in de layout, en hoe past "niet altijd in beeld" bij de bestaande tabs?
+Alle paden zijn relatief aan de repo-root; regelnummers zijn de stand van 23 nov. 2026.
 
-## 6. Status
+**Wat er al is**
 
-Nog niets gebouwd. Volgende stap: verkenning (stap 1) en de bevindingen hier onder sectie 5
-invullen.
+- `internal/forge` herkent GitHub, GitLab en Forgejo/Codeberg (`detect.go`) en heeft per forge een
+  adapter met `CIStatus` (`ci.go`, `adapters.go`) plus losse capabilities: `FailedJob`, `ReadIssue`,
+  `FindRelease`, `CreatePullRequest`/`FindPullRequest`, `ReadPullRequest`, `ReadThreads`.
+- `Client` heeft `getJSON`, `pagedJSON[T]`, een 401-terugval zonder token en `RateLimitError{Until}`.
+- Auth loopt via `ForgeService.resolve` (`internal/services/forge.go`): token per host uit de kluis,
+  anders het git-token. Geen nieuwe instelling nodig.
+- Eventkanaal: Wails Events (`Notifier.Emit`, `Events.On`). `repo:changed` is een
+  metadata-watcher, geen forge-event.
+- Forgejo kan al runs lezen zonder sha-filter (`forgejo_actions.go`): direct een "laatste 15".
+- Frontend: `ci-status` (vinkje/kruis/stip), `CiStore`, `ReleaseStore.follow` (het dichtstbijzijnde
+  voorbeeld van "na een actie monitoren") en `LOOKUPS` met `pinned: false` voor tabs die niet
+  altijd in beeld zijn.
+
+**Wat ontbreekt**
+
+- Geen `ListRuns`, `ListIssues`, `ListPullRequests` of `WatchRun`; alles werkt per sha, nummer of
+  branch. Er is geen forge-neutraal type voor een run, issue of pull request in een lijst.
+- GitHub en GitLab hebben alleen check-runs/pipelines per sha, geen "laatste 15".
+- Geen backend-poller voor forges. Al het pollen zit in de frontend (`CiStore` 20 s,
+  `ReleaseStore`, `AutoFetchStore`), elk met een eigen timer.
+- Niemand koppelt een push aan een run (`SyncService.Push` meldt alleen voortgang).
+- Geen conditionele verzoeken (ETag) en geen tijdelijk zichtbare tab bij "iets te melden".
+
+**Refactorkandidaten**
+
+- Drie adapters herhalen per capability hetzelfde patroon (URL, `getJSON`, mappen). Gedeelde
+  helpers zoals `githubStyleIssue` bestaan al; die aanpak uitbreiden naar runs en lijsten.
+- `ForgeService.ask`/`CIStatuses`, `ci_feedback.go` en `IssueService` lossen elk zelf het doel op.
+  Eén gedeelde laag "target voor root" met rate-limit-bewaking.
+- Drie frontend-timers (`CiStore`, `ReleaseStore`, `AutoFetchStore`) naar één gedeelde poller.
+- CI-state naar label/icoon staat op twee plekken (`ci-status.ts`, `ReleaseStore.ciOf`).
+
+**Antwoorden op de oorspronkelijke vragen**
+
+| Vraag | Antwoord |
+|---|---|
+| Welke forges? | GitHub, GitLab, Forgejo/Codeberg volledig herkend; Bitbucket en Azure alleen herkend |
+| Bestaand eventkanaal? | Ja, Wails Events; geen forge-events |
+| Authenticatie? | Hergebruik `ForgeService.resolve`; zonder token werkt een publieke repo |
+| Pollfrequentie? | Niet per forge vastgelegd; basis is `RateLimitError.Until`. Anoniem GitHub is 60 per uur, dus voor pollen is een token nodig. Limieten per forge nog bevestigen |
+| Plek in de layout? | `LOOKUPS`-entry met `pinned: false` plus lazy route |
+
+## 6. Voorgestelde bouw (volgorde)
+
+1. **Domeintypes en contract:** `Run`, `IssueSummary`, `RequestSummary` en de capabilities
+   `RunLister`, `IssueLister`, `RequestLister`. Eerst vastleggen, daarna pas adapters.
+2. **Adapters:** Forgejo eerst (runs bestaan al), dan GitHub (`/actions/runs`, `/issues`,
+   `/pulls`) en GitLab (`/pipelines`, `/issues`, `/merge_requests`). Tests met `httptest`.
+3. **Gedeelde target-laag** in `ForgeService` met rate-limit-backoff.
+4. **Backend-poller** per geopende tab, stopt bij sluiten, `Emit("forge:changed", root)`.
+   Push-hook in `SyncService.Push` zoekt de run op de HEAD-sha en volgt hem tot hij klaar is.
+5. **Frontend:** `ForgeActivityStore` (`RepositoryStore` bestaat al voor open repo's), gedeelde
+   poller, pagina onder `features/repository/`, `LOOKUPS`-entry en route, `backend.ts` en
+   `fake-backend.ts`, melding-balk voor een lopende run.
+6. **Handleiding** in `site/` en bijwerken van `ONTWERPTAAL.md` als het scherm afwijkt.
+
+## 7. Open keuzes voor de eigenaar
+
+- **Zichtbaarheid:** alleen een Look up-tab (verdwijnt bij weggaan), of ook een melding-balk
+  "CI running" die naar de tab linkt? Aanbeveling: beide, de balk is licht en past bij de
+  bestaande meldingen.
+- **Sluiten:** is "weggaan" genoeg, of wil je een expliciete sluitknop?
+- **Polling:** backend-poller met events (aanbevolen) of de bestaande frontend-aanpak?
+
+## 8. Status
+
+Verkenning klaar. Nog niets gebouwd.
