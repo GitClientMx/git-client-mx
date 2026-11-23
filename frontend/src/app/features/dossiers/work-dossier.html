@@ -102,17 +102,17 @@
         Compare with {{ base() }}
       </button>
       @if (forge.canRequest()) {
-        <button type="button" class="button" [disabled]="!canMerge()" [title]="'Switches to ' + base() + ' and merges ' + branch() + ' into it'" (click)="mergeIntoBase()">
-          Merge into {{ base() }}…
+        <button type="button" class="button" [disabled]="!canMerge()" [title]="'Asks first; then switches to ' + base() + ' and merges ' + branch() + ' into it'" (click)="mergeIntoBase()">
+          {{ merging() ? 'Merging…' : 'Merge into ' + base() + '…' }}
         </button>
         <button type="button" class="button button--primary" [disabled]="!canRequest()" (click)="createRequest()">
           <app-icon name="merge" [size]="14" />
           Create {{ forge.name() }}…
         </button>
       } @else {
-        <button type="button" class="button button--primary" [disabled]="!canMerge()" [title]="'Switches to ' + base() + ' and merges ' + branch() + ' into it'" (click)="mergeIntoBase()">
+        <button type="button" class="button button--primary" [disabled]="!canMerge()" [title]="'Asks first; then switches to ' + base() + ' and merges ' + branch() + ' into it'" (click)="mergeIntoBase()">
           <app-icon name="merge" [size]="14" />
-          Merge into {{ base() }}…
+          {{ merging() ? 'Merging…' : 'Merge into ' + base() + '…' }}
         </button>
       }
     } @else {

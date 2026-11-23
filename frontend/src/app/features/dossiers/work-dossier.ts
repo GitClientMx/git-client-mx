@@ -1,5 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { BranchStore } from '../../core/state/branch-store';
@@ -9,7 +9,7 @@ import { ForgeStore } from '../../core/state/forge-store';
 import { LandingStore } from '../../core/state/landing-store';
 import { OperationStore } from '../../core/state/operation-store';
 import { RepositoryStore } from '../../core/state/repository-store';
-import { Backend } from '../../core/wails/backend';
+import { Backend, CompareMode, MergeOutlook, MergeOutlookKind } from '../../core/wails/backend';
 import { StashStore } from '../../core/state/stash-store';
 import { SyncStore } from '../../core/state/sync-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
@@ -148,7 +148,7 @@ export class WorkDossier {
     return upstream === '' ? `Publish ${this.branch()}` : `Push to ${upstream}`;
   });
   /** Gepusht maar nog niet in de basis: dan Merge into <basis>…. */
-  protected readonly canMerge = computed(() => this.notInBase() > 0 && !this.operations.busy() && !this.sync.busy());
+  protected readonly canMerge = computed(() => this.notInBase() > 0 && !this.operations.busy() && !this.sync.busy() && !this.merging());
   /** Een request maken kan als de forge dat kent en er nog geen openstaat. */
   protected readonly canRequest = computed(() => this.forge.canRequest() && this.request() === null && !this.forge.busy());
 
@@ -251,28 +251,60 @@ export class WorkDossier {
     return openCompare(this.router, this.base(), this.branch());
   }
 
+  /** Of Merge into <basis>… bezig is: na Merge in de dialoog, tot de merge klaar is. */
+  protected readonly merging = signal(false);
+  /** Of de dialoog van Merge into <basis>… open is; een tweede klik doet dan niets. */
+  private asking = false;
+
   /**
-   * Merge into <basis>…: naar de basis, dan de dialoog van Branches met de voorspelling en de keuze voor
-   * --no-ff. Wie annuleert, staat weer op de eigen branch.
+   * Merge into <basis>…: eerst de dialoog van Branches, op de eigen branch; pas na Merge naar de basis
+   * en de merge. Wie annuleert, merkt niets: er is niet gewisseld. De vooruitblik (fast-forward of niet)
+   * komt uit de vergelijking van Compare, zonder te wisselen.
    */
   protected async mergeIntoBase(): Promise<void> {
 
     const branch = this.branch();
     const base = this.base();
+    const root = this.repositories.repository()?.root;
 
-    if (branch === '' || !(await this.branches.switchTo(base))) {
+    if (branch === '' || root === undefined || this.asking || this.merging()) {
       return;
     }
 
-    const outlook = await this.operations.predictMerge(branch);
-    const choice = await confirmMerge(this.dialog, branch, base, outlook);
+    this.asking = true;
+
+    let choice: Awaited<ReturnType<typeof confirmMerge>>;
+
+    try {
+      choice = await confirmMerge(this.dialog, branch, base, await this.outlook(root, base, branch));
+    } finally {
+      this.asking = false;
+    }
 
     if (choice === null) {
-      await this.branches.switchTo(branch);
-
       return;
     }
 
-    await this.operations.merge(branch, choice.noFF);
+    this.merging.set(true);
+
+    try {
+      if (await this.branches.switchTo(base)) {
+        await this.operations.merge(branch, choice.noFF);
+      }
+    } finally {
+      this.merging.set(false);
+    }
+  }
+
+  /** Fast-forward als de basis niets heeft wat de branch mist; anders geen vooruitblik (dan pas na het wisselen te weten). */
+  private async outlook(root: string, base: string, branch: string): Promise<MergeOutlook | null> {
+
+    try {
+      const comparison = await this.backend.compare(root, branch, base, CompareMode.CompareMergeBase);
+
+      return comparison.onlyB === 0 ? { kind: MergeOutlookKind.MergeFastForward, files: [] } : null;
+    } catch {
+      return null;
+    }
   }
 }
