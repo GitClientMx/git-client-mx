@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 
+import { Icon } from '../../shared/ui/icon';
+
 import { ChangesStore } from '../../core/state/changes-store';
 import { Latest } from '../../core/state/latest';
 import { RepositoryStore } from '../../core/state/repository-store';
@@ -19,12 +21,13 @@ const SHORT_HASH = 8;
 /**
  * Waarschuwt bij het commitpaneel als de gestagede diff een herkenbaar geheim bevat (nice 73): een token, een
  * privésleutel, een wachtwoord in een URL, of een .env-bestand. Per vondst staan het bestand, de regel, de soort
- * en een gemaskeerd begin; de waarde zelf komt de backend niet uit. Een vondst blokkeert niets: de commitknop
- * blijft zoals hij was. De gebruiker kan het bestand unstagen, een nieuw bestand aan .gitignore toevoegen, een
+ * en een gemaskeerd begin; de waarde zelf komt de backend niet uit. Als bewijskaart in het commitpaneel: een zekere
+ * vondst (rood) houdt de commit tegen, een voorbeeld in docs of tests (oranje) niet. De gebruiker kan het bestand unstagen, een nieuw bestand aan .gitignore toevoegen, een
  * regel afzetten ("geen geheim", bewaard per repository), of zoeken of de waarde al in de historie staat.
  */
 @Component({
   selector: 'app-secret-warning',
+  imports: [Icon],
   templateUrl: './secret-warning.html',
   styleUrl: './secret-warning.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,8 +46,11 @@ export class SecretWarning {
   protected readonly busy = signal(false);
   protected readonly short = SHORT_HASH;
 
-  /** Of er een zekere vondst is; vondsten in documentatie en tests zijn zachter. */
-  protected readonly certain = computed(() => this.findings().some((finding) => !finding.low));
+  /**
+   * Of er een zekere vondst is; vondsten in documentatie en tests zijn zachter. Een zekere vondst houdt
+   * de commit in het commitpaneel tegen, tot het bestand eruit is of de regel als "Not a secret" is gemarkeerd.
+   */
+  readonly blocking = computed(() => this.findings().some((finding) => !finding.low));
 
   constructor() {
 

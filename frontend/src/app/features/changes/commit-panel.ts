@@ -1,26 +1,58 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 
 import { AssistantStore, describeLocalProblem, describeProblem } from '../../core/state/assistant-store';
 import { ChangesStore } from '../../core/state/changes-store';
 import { CommitStore } from '../../core/state/commit-store';
 import { OperationStore } from '../../core/state/operation-store';
 import { RepositoryStore } from '../../core/state/repository-store';
-import { CommitMessage, OperationKind } from '../../core/wails/backend';
+import { Backend, CommitMessage, Finding, OperationKind, Review, Severity } from '../../core/wails/backend';
 import { describeError, errorText } from '../../core/wails/error-messages';
 import { SUMMARY_HARD_LIMIT, SUMMARY_SOFT_LIMIT, composeMessage, splitMessage } from '../../shared/commit-message';
-import { Icon } from '../../shared/ui/icon';
+import { DossierTone } from '../../shared/dossier/dossier-kind';
+import { EvidenceCard } from '../../shared/dossier/evidence-card';
+import { plural } from '../../shared/format';
+import { Icon, IconName } from '../../shared/ui/icon';
+import { confirm } from '../../shared/ui/confirm-dialog';
 import { AskClaude } from '../assistant/ask-claude';
 import { sentGate, showSent } from '../assistant/sent-dialog';
 import { IdentityFix } from '../credentials/identity-fix';
 import { confirmAbsorb } from './absorb-dialog';
 import { chooseFixupTarget } from './fixup-dialog';
-import { confirm } from '../../shared/ui/confirm-dialog';
-import { showReview } from './review-dialog';
 import { SecretWarning } from './secret-warning';
 
+/** Waar de gestagede wijzigingen heen gaan: een nieuwe commit, de vorige (amend), of eerdere (absorb of fixup). */
+export type CommitInto = 'new' | 'last' | 'earlier';
+
+/** Hoe ze bij Earlier… naar eerdere commits gaan: elke regel naar zijn eigen commit, of alles naar één. */
+export type EarlierHow = 'absorb' | 'fixup';
+
+/** Een bevinding van Claude als bewijskaart. */
+interface FindingCard {
+  finding: Finding;
+  tone: DossierTone;
+  icon: IconName;
+  heading: string;
+}
+
+const FINDING_LOOK: Record<string, { tone: DossierTone; icon: IconName; label: string }> = {
+  [Severity.SeverityError]: { tone: 'danger', icon: 'stop', label: 'Error' },
+  [Severity.SeverityWarning]: { tone: 'warning', icon: 'eye', label: 'Warning' },
+  [Severity.SeverityInfo]: { tone: 'muted', icon: 'message', label: 'Tip' },
+};
+const TONE_ORDER: Record<DossierTone, number> = { danger: 0, warning: 1, accent: 2, success: 3, muted: 4 };
+
 /**
- * Het commitbericht en de commitknop, onder de bestandenlijst. Ctrl+Enter commit.
+ * Het commitpaneel onder de bestandenlijst (docs/ONTWERPTAAL.md; canvas D6): één bericht, één
+ * bestemming, één knop.
+ *
+ * - **Message**: de samenvatting met de ✦-knop van Claude erin, en de toelichting. Een regel eronder
+ *   zegt wie het schreef en wat er verstuurd wordt.
+ * - **Into**: New commit, Last commit (amend) of Earlier… (absorb of fixup). Dat vervangt de losse
+ *   knoppen; de hoofdknop zegt daarna wat er gebeurt.
+ * - **Before you commit**: een mogelijk geheim en de controle van Claude als bewijskaarten. Een zeker
+ *   geheim houdt de knop tegen tot het eruit is of als "Not a secret" is gemarkeerd.
+ * - Onderaan één zin wat erin gaat, en de knop. Ctrl+Enter commit.
  *
  * Tijdens een merge rondt een commit de merge af, met het bericht dat git voorstelt als begin.
  * Tijdens een rebase, cherry-pick of revert gaat het verder via de balk bovenaan; git neemt dan
@@ -28,7 +60,7 @@ import { SecretWarning } from './secret-warning';
  */
 @Component({
   selector: 'app-commit-panel',
-  imports: [AskClaude, IdentityFix, Icon, SecretWarning],
+  imports: [AskClaude, EvidenceCard, IdentityFix, Icon, SecretWarning],
   templateUrl: './commit-panel.html',
   styleUrl: './commit-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,18 +68,26 @@ import { SecretWarning } from './secret-warning';
 export class CommitPanel {
 
   protected readonly commits = inject(CommitStore);
-  private readonly changes = inject(ChangesStore);
+  protected readonly changes = inject(ChangesStore);
   private readonly repositories = inject(RepositoryStore);
-  private readonly operations = inject(OperationStore);
+  protected readonly operations = inject(OperationStore);
   protected readonly assistant = inject(AssistantStore);
   private readonly dialog = inject(Dialog);
+  private readonly backend = inject(Backend);
+  private readonly secrets = viewChild(SecretWarning);
 
   /** Zonder knop zet de pagina eromheen de commit zelf neer, zoals het Your work-dossier (met `submit`). */
   readonly showButton = input(true);
 
   protected readonly summary = signal('');
   protected readonly description = signal('');
-  protected readonly amend = signal(false);
+  protected readonly into = signal<CommitInto>('new');
+  protected readonly earlierHow = signal<EarlierHow>('absorb');
+  /** Of het plan voor Earlier… of de controle bij Last commit loopt: blame over de recente commits duurt even. */
+  protected readonly planning = signal(false);
+  protected readonly amend = computed(() => this.into() === 'last');
+  /** De samenvatting van de vorige commit, voor de kaart bij Last commit. */
+  protected readonly lastSubject = signal('');
 
   protected readonly softLimit = SUMMARY_SOFT_LIMIT;
   protected readonly hardLimit = SUMMARY_HARD_LIMIT;
@@ -55,7 +95,10 @@ export class CommitPanel {
   protected readonly length = computed(() => this.summary().trim().length);
 
   private readonly head = computed(() => this.repositories.repository()?.head ?? null);
+  /** De korte hash van de vorige commit. */
+  protected readonly lastShort = computed(() => this.head()?.commit.slice(0, 7) ?? '');
   private readonly merging = computed(() => this.operations.operation()?.kind === OperationKind.OperationMerge);
+  protected readonly stagedCount = computed(() => this.changes.staged().length);
 
   /** Tijdens een rebase, cherry-pick of revert commit je niet zelf. */
   protected readonly blocked = computed(() => this.operations.operation() !== null && !this.merging());
@@ -63,8 +106,68 @@ export class CommitPanel {
   protected readonly bisecting = computed(() => this.operations.operation()?.kind === OperationKind.OperationBisect);
   /** Amend kan alleen als er al een commit is, en niet midden in een merge. */
   protected readonly canAmend = computed(() => this.head()?.unborn === false && this.operations.operation() === null);
+  /** Naar eerdere commits kan als er iets gestaged is en er niets loopt. */
+  protected readonly canEarlier = computed(() => this.stagedCount() > 0 && this.canAmend() && !this.commits.committing() && !this.operations.busy());
+  /** Into staat er als er een keuze is: niet tijdens een merge of een andere bewerking, en niet zonder commits. */
+  protected readonly showInto = computed(() => this.canAmend());
+  protected readonly intoOptions = computed(() => [
+    { id: 'new' as const, label: 'New commit', enabled: true, title: 'A new commit with this message' },
+    {
+      id: 'last' as const,
+      label: 'Last commit',
+      enabled: this.canAmend(),
+      title: 'Add the staged changes to the last commit and change its message (git commit --amend)',
+    },
+    {
+      id: 'earlier' as const,
+      label: 'Earlier…',
+      enabled: this.canEarlier(),
+      title: 'Fold the staged changes into earlier commits, like a typo three commits back',
+    },
+  ]);
+  /** Of de vorige commit op een remote branch staat, voor welke commit; null als dat niet bekend is. */
+  private readonly lastOnRemote = signal<{ commit: string; pushed: boolean } | null>(null);
+  private readonly checkingRemote = signal(false);
+  /**
+   * Wat de kaart bij Last commit zegt over pushen: op een remote (dan vraagt pushen na een amend om
+   * force), nergens, of onbekend. Zonder antwoord van de backend telt de upstream van de branch.
+   */
+  protected readonly lastPushed = computed<{ tone: DossierTone; text: string }>(() => {
+    const known = this.lastOnRemote();
+    const status = this.changes.status();
+
+    if (known !== null && known.commit === this.head()?.commit) {
+      return known.pushed
+        ? { tone: 'warning', text: 'Already on a remote: pushing after this needs force.' }
+        : { tone: 'accent', text: 'Not on any remote yet, so it is safe to change.' };
+    }
+
+    if (this.checkingRemote()) {
+      return { tone: 'muted', text: 'Checking whether it is on a remote…' };
+    }
+
+    if (status !== null && status.upstream !== '') {
+      return status.ahead === 0
+        ? { tone: 'warning', text: `Already on ${status.upstream}: pushing after this needs force.` }
+        : { tone: 'accent', text: `Not on ${status.upstream} yet, so it is safe to change.` };
+    }
+
+    return { tone: 'muted', text: 'If it is on a remote already, pushing after this needs force.' };
+  });
+
+  /** Een zeker geheim in de gestagede wijzigingen houdt de commit tegen; een voorbeeld in docs of tests niet. */
+  protected readonly secretBlocking = computed(() => this.secrets()?.blocking() ?? false);
+
   readonly canCommit = computed(() => {
-    if (this.length() === 0 || this.commits.committing() || this.changes.busy() || this.blocked()) {
+    if (this.commits.committing() || this.changes.busy() || this.blocked() || this.secretBlocking()) {
+      return false;
+    }
+
+    if (this.into() === 'earlier') {
+      return this.canEarlier() && !this.planning();
+    }
+
+    if (this.length() === 0) {
       return false;
     }
 
@@ -73,7 +176,7 @@ export class CommitPanel {
       return this.operations.conflicts() === 0;
     }
 
-    return this.amend() || this.changes.staged().length > 0;
+    return this.amend() || this.stagedCount() > 0;
   });
   readonly buttonLabel = computed(() => {
     const head = this.head();
@@ -86,23 +189,72 @@ export class CommitPanel {
       return 'Commit merge';
     }
 
+    if (this.into() === 'earlier') {
+      if (this.planning()) {
+        return 'Working out where they go…';
+      }
+
+      return this.earlierHow() === 'absorb' ? 'Show where they go…' : 'Choose the commit…';
+    }
+
+    if (this.hookFailed()) {
+      return 'Try again';
+    }
+
     if (this.amend()) {
-      return 'Amend last commit';
+      return `Amend ${this.lastShort()}`;
     }
 
     return head?.detached === true || head === null ? 'Commit' : `Commit to ${head.branch}`;
   });
+  /** De zin boven de knop: wat erin gaat, of wat er eerst moet. */
+  protected readonly what = computed(() => {
+    const staged = this.stagedCount();
+    const head = this.head();
 
-  /** Een fixup kan als er iets gestaged is en er niets loopt; bij Amend hoort de wijziging in de laatste commit. */
-  protected readonly canFixup = computed(
-    () => this.changes.staged().length > 0 && !this.blocked() && !this.merging() && !this.amend() && !this.commits.committing() && !this.operations.busy(),
-  );
+    if (this.secretBlocking()) {
+      return 'Keep the secret out first, or mark it as not a secret';
+    }
+
+    if (this.hookFailed()) {
+      return 'Fix what the hook found, then try again';
+    }
+
+    if (this.merging()) {
+      const conflicts = this.operations.conflicts();
+
+      return conflicts > 0 ? `Resolve ${plural(conflicts, 'conflict')} first` : 'This commit finishes the merge';
+    }
+
+    switch (this.into()) {
+      case 'earlier':
+        return staged === 1
+          ? '1 file goes into an earlier commit; you see which before anything moves'
+          : `${staged} files go into earlier commits; you see which before anything moves`;
+      case 'last':
+        return staged === 0
+          ? `Only the message of ${this.lastShort()} changes`
+          : `${plural(staged, 'file')} ${staged === 1 ? 'is' : 'are'} added to ${this.lastShort()}, with this message`;
+      default:
+        if (staged === 0) {
+          return 'Tick the files above that go into the commit';
+        }
+
+        if (this.length() === 0) {
+          return `${plural(staged, 'file')} staged · write a summary to commit`;
+        }
+
+        return `${plural(staged, 'file')} ${staged === 1 ? 'goes' : 'go'} into a new commit${head !== null && !head.detached ? ` on ${head.branch}` : ''}`;
+    }
+  });
 
   protected readonly errorMessage = errorText(this.commits.error);
+  /** Een fout van het plan voor Earlier… (absorb of fixup), zodat de knop niet stil niets doet. */
+  protected readonly earlierError = errorText(this.operations.error);
   /** Een hook stopte de commit: dan is er de uitvoer van de hook, en de keuze hem toch te maken. */
   protected readonly hookFailed = computed(() => this.commits.error()?.code === 'commit_hook_failed');
-  /** Een voorstel kan als er iets gestaged is, en niet tijdens een rebase (de knop staat er alleen met een sleutel). */
-  protected readonly canSuggest = computed(() => this.changes.staged().length > 0 && !this.blocked() && !this.commits.suggesting() && !this.commits.reviewing());
+  /** Een voorstel kan als er iets gestaged is, en niet tijdens een rebase. */
+  protected readonly canSuggest = computed(() => this.stagedCount() > 0 && !this.blocked() && !this.commits.suggesting() && !this.commits.reviewing());
   protected readonly suggestErrorMessage = computed(() => {
     const error = this.commits.suggestError();
 
@@ -121,19 +273,45 @@ export class CommitPanel {
         return describeError(error);
     }
   });
-  protected readonly suggestLabel = computed(() => (this.assistant.usesLocal() ? 'Suggest with local model' : 'Suggest with Claude'));
+  protected readonly suggestLabel = computed(() => (this.assistant.usesLocal() ? 'Write with the local model' : 'Write with Claude'));
   protected readonly suggestTitle = computed(() => {
     const things = this.assistant.smallThings();
 
     if (things?.provider === 'local') {
-      return `A local model (${things.model}) reads the staged diff and suggests a message. The diff is sent to ${things.host}`
+      return `A local model (${things.model}) reads the staged diff and writes the message. The diff is sent to ${things.host}`
         + `${things.remote ? ', which is another machine' : ', on this computer'}. The quality can be lower than Claude's.`;
     }
 
-    return 'Claude (Haiku) reads the staged diff and suggests a message in the style of this repository. The diff is sent to Anthropic for this.';
+    return 'Claude (Haiku) reads the staged diff and writes the message in the style of this repository. The diff is sent to Anthropic for this.';
   });
   /** Wie het bericht in het veld schreef, tot de gebruiker er een nieuw voorstel voor vraagt of het veld leegt. */
   protected readonly suggestedBy = signal<{ provider: string; model: string } | null>(null);
+
+  /** Welke gestagede bestanden er nu zijn: een controle van Claude geldt alleen zolang dat zo blijft. */
+  private readonly stagedKey = computed(() =>
+    this.changes
+      .staged()
+      .map((file) => `${file.path}:${file.staged}`)
+      .join('|'),
+  );
+  private readonly checked = signal<{ review: Review; key: string; at: Date } | null>(null);
+  /** De laatste controle van Claude, als die nog over deze bestanden gaat. */
+  protected readonly review = computed(() => {
+    const checked = this.checked();
+
+    return checked !== null && checked.key === this.stagedKey() ? checked : null;
+  });
+  /** De bevindingen als kaarten, wat tegenhoudt eerst. */
+  protected readonly findings = computed<FindingCard[]>(() =>
+    (this.review()?.review.findings ?? [])
+      .map((finding) => {
+        const look = FINDING_LOOK[finding.severity] ?? FINDING_LOOK[Severity.SeverityInfo];
+        const place = finding.file === '' ? '' : `${finding.file}${finding.line > 0 ? `:${finding.line}` : ''}`;
+
+        return { finding, tone: look.tone, icon: look.icon, heading: place === '' ? look.label : `${look.label} in ${place}` };
+      })
+      .sort((a, b) => TONE_ORDER[a.tone] - TONE_ORDER[b.tone]),
+  );
 
   /**
    * Het voorgestelde bericht dat bij een merge is ingevuld, en voor welke merge. Een tweede keer
@@ -147,6 +325,14 @@ export class CommitPanel {
       const operation = this.operations.operation();
 
       untracked(() => this.prefill(operation?.kind === OperationKind.OperationMerge ? operation.commit : null, operation?.message ?? ''));
+    });
+    // Valt een keuze weg (de laatste commit verdwijnt, er is niets meer gestaged), dan terug naar New commit.
+    effect(() => {
+      const into = this.into();
+
+      if ((into === 'last' && !this.canAmend()) || (into === 'earlier' && !this.canEarlier() && !this.operations.busy() && !this.commits.committing())) {
+        untracked(() => this.into.set('new'));
+      }
     });
   }
 
@@ -179,10 +365,59 @@ export class CommitPanel {
 
       this.summary.set(summary);
       this.description.set(description);
-      this.amend.set(false);
+      this.into.set('new');
     }
 
     this.prefilled = { merge, message: composeMessage(this.summary(), this.description()) };
+  }
+
+  /** Kiest waar de wijzigingen heen gaan. Bij Last commit begint het bericht met dat van die commit, tenzij er al iets getypt is. */
+  protected async choose(into: CommitInto): Promise<void> {
+
+    this.into.set(into);
+
+    if (into !== 'last') {
+      return;
+    }
+
+    void this.checkRemote();
+
+    const message = splitMessage(await this.commits.lastMessage());
+
+    this.lastSubject.set(message.summary);
+
+    if (this.into() === 'last' && this.summary().trim() === '' && this.description().trim() === '') {
+      this.summary.set(message.summary);
+      this.description.set(message.description);
+    }
+  }
+
+  /**
+   * Zoekt stil op of de vorige commit al op een remote branch staat. Het fixup-plan weet dat per
+   * recente commit; het kan alleen met gestagede wijzigingen, en een fout laat de kaart op de upstream.
+   */
+  private async checkRemote(): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+    const commit = this.head()?.commit;
+
+    if (root === undefined || commit === undefined || this.stagedCount() === 0) {
+      return;
+    }
+
+    this.checkingRemote.set(true);
+
+    try {
+      const candidate = (await this.backend.fixupPlan(root)).candidates.find((c) => c.hash === commit);
+
+      if (candidate !== undefined) {
+        this.lastOnRemote.set({ commit, pushed: candidate.pushed });
+      }
+    } catch {
+      // Onbekend: de kaart valt terug op de upstream.
+    } finally {
+      this.checkingRemote.set(false);
+    }
   }
 
   /** Vult het bericht met een voorstel van Claude; wat er stond, wordt vervangen. */
@@ -230,19 +465,22 @@ export class CommitPanel {
     }
   }
 
-  /** Laat Claude de gestagede wijzigingen nakijken; Bekijken kiest het bestand. */
-  protected async review(): Promise<void> {
+  /** Laat Claude de gestagede wijzigingen nakijken; de bevindingen komen als kaarten in het paneel. */
+  protected async check(): Promise<void> {
 
+    const key = this.stagedKey();
     const review = await this.commits.review(sentGate(this.dialog));
 
-    if (review === null) {
-      return;
+    if (review !== null) {
+      this.checked.set({ review, key, at: new Date() });
     }
+  }
 
-    const path = await showReview(this.dialog, review);
+  /** Kiest het bestand van een bevinding in de lijst, zodat de diff ervan verschijnt. */
+  protected view(finding: Finding): void {
 
-    if (path !== null && this.changes.staged().some((file) => file.path === path)) {
-      this.changes.select({ path, area: 'staged' });
+    if (this.changes.staged().some((file) => file.path === finding.file)) {
+      this.changes.select({ path: finding.file, area: 'staged' });
     }
   }
 
@@ -251,9 +489,11 @@ export class CommitPanel {
    * commits (blame suggereert er een), en de app maakt een fixup! en rebaset. Stopt dat voor een
    * conflict, dan neemt de balk bovenaan het over.
    */
-  protected async fixup(): Promise<void> {
+  private async fixup(): Promise<void> {
 
     const plan = await this.operations.fixupPlan();
+
+    this.planning.set(false);
 
     if (plan === null) {
       return;
@@ -271,9 +511,11 @@ export class CommitPanel {
    * eerst wat waar heen gaat en wat blijft staan; stopt de rebase voor een conflict, dan neemt de balk
    * bovenaan het over.
    */
-  protected async absorb(): Promise<void> {
+  private async absorb(): Promise<void> {
 
     const plan = await this.operations.absorbPlan();
+
+    this.planning.set(false);
 
     if (plan === null) {
       return;
@@ -302,9 +544,7 @@ export class CommitPanel {
     });
 
     if (ok && (await this.commits.commit(composeMessage(this.summary(), this.description()), this.amend(), true))) {
-      this.summary.set('');
-      this.description.set('');
-      this.amend.set(false);
+      this.reset();
     }
   }
 
@@ -313,21 +553,6 @@ export class CommitPanel {
     const value = (event.target as HTMLInputElement | HTMLTextAreaElement).value;
 
     (target === 'summary' ? this.summary : this.description).set(value);
-  }
-
-  protected async onAmendChange(event: Event): Promise<void> {
-
-    const checked = (event.target as HTMLInputElement).checked;
-
-    this.amend.set(checked);
-
-    // Bij aanpassen beginnen met het bestaande bericht, tenzij er al iets getypt is.
-    if (checked && this.summary().trim() === '' && this.description().trim() === '') {
-      const { summary, description } = splitMessage(await this.commits.lastMessage());
-
-      this.summary.set(summary);
-      this.description.set(description);
-    }
   }
 
   protected onKeydown(event: KeyboardEvent): void {
@@ -352,10 +577,29 @@ export class CommitPanel {
       return;
     }
 
-    if (await this.commits.commit(composeMessage(this.summary(), this.description()), this.amend())) {
-      this.summary.set('');
-      this.description.set('');
-      this.amend.set(false);
+    if (this.into() === 'earlier') {
+      this.planning.set(true);
+
+      try {
+        await (this.earlierHow() === 'absorb' ? this.absorb() : this.fixup());
+      } finally {
+        this.planning.set(false);
+      }
+
+      return;
     }
+
+    if (await this.commits.commit(composeMessage(this.summary(), this.description()), this.amend())) {
+      this.reset();
+    }
+  }
+
+  private reset(): void {
+
+    this.summary.set('');
+    this.description.set('');
+    this.into.set('new');
+    this.suggestedBy.set(null);
+    this.checked.set(null);
   }
 }

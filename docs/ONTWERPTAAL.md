@@ -136,6 +136,21 @@ Regels die voor elk dossier gelden:
   `DossierStepper`, `EvidenceCard`, `KIND_LOOK`. Wat een dossier toont, rekent een pure functie uit
   (`*-evidence.ts`, `dossier-list.ts`); de component vult alleen de vlakken.
 
+### Het commitpaneel
+
+Onder de bestandenlijst in Changes, en in vlak 2 van het Your work-dossier (canvas D6,
+`features/changes/commit-panel`). Dezelfde regels als een dossier, klein:
+
+- **Message**: de samenvatting met de ✦-knop van Claude in het veld, de toelichting, en één regel
+  wie het schreef met *What is sent*. Een teller `23 / 50` (oranje boven 50, rood boven 72).
+- **Into**: *New commit · Last commit · Earlier…* in plaats van losse knoppen voor amend, fixup
+  en absorb. Last commit toont die commit en of hij al op een remote staat; Earlier… kiest tussen
+  "Each line to where it came from" (absorb, standaard) en "All into one commit you pick" (fixup).
+- **Before you commit**: een mogelijk geheim en de controle van Claude als bewijskaarten, wat
+  tegenhoudt eerst. Een zeker geheim houdt de commit tegen; een voorbeeld in docs of tests niet.
+- Onderaan één zin wat erin gaat, en één knop die zegt wat hij doet (*Commit to main*,
+  *Amend 3f2a1c4*, *Show where they go…*). In het dossier staat die knop in de beslissing.
+
 ## Look and feel
 
 ### Kleur

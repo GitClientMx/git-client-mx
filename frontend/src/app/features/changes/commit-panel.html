@@ -1,5 +1,3 @@
-<app-secret-warning />
-
 <form class="commit" (submit)="commit($event)">
   @if (bisecting()) {
     <p class="commit__note">A bisect is checking out older commits. Stop it from the bar at the top before you commit.</p>
@@ -8,134 +6,222 @@
   }
 
   <fieldset class="commit__fields" [disabled]="blocked()">
-    <div class="commit__summary">
-      <input
-        class="commit__input"
-        type="text"
-        placeholder="Summary (required)"
-        aria-label="Commit summary"
-        [value]="summary()"
-        (input)="onInput('summary', $event)"
-        (keydown)="onKeydown($event)"
-      />
-      <span class="commit__count" [class.is-warning]="length() > softLimit" [class.is-danger]="length() > hardLimit" [title]="countTitle">{{ length() }}</span>
-    </div>
+    <section class="commit__section" aria-labelledby="commit-message-label">
+      <div class="commit__head">
+        <span id="commit-message-label" class="commit__label">{{ amend() ? 'Message of ' + lastShort() : 'Message' }}</span>
+        @if (into() !== 'earlier' && length() > 0) {
+          <span class="commit__count" [class.is-warning]="length() > softLimit" [class.is-danger]="length() > hardLimit" [title]="countTitle">
+            {{ length() }} / {{ softLimit }}
+          </span>
+        }
+      </div>
 
-    <textarea
-      class="commit__input commit__description"
-      rows="3"
-      placeholder="Description"
-      aria-label="Commit description"
-      [value]="description()"
-      (input)="onInput('description', $event)"
-      (keydown)="onKeydown($event)"
-    ></textarea>
+      @if (into() === 'earlier') {
+        <p class="commit__hint">The commits keep their own message. Nothing to write.</p>
+      } @else {
+        <div class="commit__summary">
+          <input
+            class="commit__title"
+            type="text"
+            placeholder="What does this commit do?"
+            aria-label="Commit summary"
+            [value]="summary()"
+            (input)="onInput('summary', $event)"
+            (keydown)="onKeydown($event)"
+          />
+          @if (assistant.canSuggestMessage()) {
+            <button
+              type="button"
+              class="commit__write"
+              [attr.aria-label]="suggestLabel()"
+              [attr.aria-busy]="commits.suggesting()"
+              [title]="canSuggest() ? suggestTitle() : 'Stage something first'"
+              [disabled]="!canSuggest()"
+              (click)="suggest()"
+            >
+              <app-icon name="sparkles" [size]="14" />
+            </button>
+          }
+        </div>
 
-    <div class="commit__options">
-      <label class="commit__amend" [class.is-disabled]="!canAmend()">
-        <input type="checkbox" [checked]="amend()" [disabled]="!canAmend()" (change)="onAmendChange($event)" />
-        Amend last commit
-      </label>
-      <button
-        type="button"
-        class="button button--small"
-        [disabled]="!canFixup()"
-        title="Fold the staged changes into an earlier commit, like a typo three commits back"
-        (click)="fixup()"
-      >
-        Fix up…
-      </button>
-      <button
-        type="button"
-        class="button button--small"
-        [disabled]="!canFixup()"
-        title="Send each staged change to the commit that last changed those lines"
-        (click)="absorb()"
-      >
-        Absorb…
-      </button>
-      @if (assistant.canSuggestMessage()) {
-        <span class="commit__claude">
-          <button
-            type="button"
-            class="button button--small"
-            [disabled]="!canSuggest()"
-            [title]="suggestTitle()"
-            (click)="suggest()"
-          >
-            <app-icon name="sparkles" [size]="14" />
-            {{ commits.suggesting() ? 'Suggesting…' : suggestLabel() }}
-          </button>
-          <button
-            type="button"
-            class="button button--small"
-            [disabled]="!canSuggest()"
-            title="Show the exact text that the suggestion would send, after secrets are removed, and strike what should stay out."
-            (click)="showSent()"
-          >
-            Show what is sent
-          </button>
-        </span>
+        <textarea
+          class="commit__description"
+          rows="3"
+          placeholder="Why, if the summary does not say it (optional)"
+          aria-label="Commit description"
+          [value]="description()"
+          (input)="onInput('description', $event)"
+          (keydown)="onKeydown($event)"
+        ></textarea>
+
+        @if (assistant.canSuggestMessage()) {
+          <p class="commit__provider" aria-live="polite">
+            <app-icon name="sparkles" [size]="12" />
+            <span class="commit__provider-text">
+              @if (commits.suggesting()) {
+                Writing from the staged diff…
+              } @else if (suggestedBy(); as by) {
+                {{ by.provider === 'local' ? 'Written by the local model ' + by.model + ': check it.' : 'Written by Claude (' + by.model + ') from the diff' }}
+              } @else if (assistant.usesLocal()) {
+                A local model ({{ assistant.smallThings()?.model }}) can write this. The quality can be lower than Claude's.
+              } @else {
+                Claude can write this from the staged diff
+              }
+            </span>
+            <button type="button" class="commit__link" [disabled]="!canSuggest()" title="See the exact text that is sent, and strike what should stay out" (click)="showSent()">
+              What is sent
+            </button>
+          </p>
+        }
+        @if (suggestErrorMessage(); as message) {
+          <p class="commit__suggest-error" role="alert">{{ message }}</p>
+        }
       }
-      @if (assistant.hasKey()) {
-        <span class="commit__claude">
-          <button
-            type="button"
-            class="button button--small"
-            [disabled]="!canSuggest()"
-            title="Claude checks the staged changes for bugs, leftover debug code, secrets and files that do not belong in the commit. The diff is sent to Anthropic for this."
-            (click)="review()"
-          >
-            <app-icon name="sparkles" [size]="14" />
-            {{ commits.reviewing() ? 'Reviewing…' : 'Claude review' }}
-          </button>
-        </span>
-      }
-    </div>
-    @if (assistant.usesLocal()) {
-      <p class="commit__provider">
-        Messages are written by a local model ({{ assistant.smallThings()?.model }} at {{ assistant.smallThings()?.host }}). The quality can be
-        lower than Claude's.
-      </p>
+    </section>
+
+    @if (showInto()) {
+      <section class="commit__section" aria-labelledby="commit-into-label">
+        <span id="commit-into-label" class="commit__label">Into</span>
+        <div class="segmented" role="radiogroup" aria-labelledby="commit-into-label">
+          @for (option of intoOptions(); track option.id) {
+            <button
+              type="button"
+              role="radio"
+              class="segmented__option"
+              [attr.aria-checked]="into() === option.id"
+              [disabled]="!option.enabled"
+              [title]="option.title"
+              (click)="choose(option.id)"
+            >
+              {{ option.label }}
+            </button>
+          }
+        </div>
+
+        @if (into() === 'last') {
+          <app-evidence-card [tone]="lastPushed().tone" icon="commit" [heading]="lastShort() + (lastSubject() ? ' ' + lastSubject() : '')">
+            {{ lastPushed().text }}
+          </app-evidence-card>
+        }
+
+        @if (into() === 'earlier') {
+          <div class="earlier" role="radiogroup" aria-label="How the changes go to earlier commits">
+            <label class="earlier-option" [class.earlier-option--on]="earlierHow() === 'absorb'">
+              <input type="radio" name="commit-earlier" [checked]="earlierHow() === 'absorb'" (change)="earlierHow.set('absorb')" />
+              <span class="earlier-option__text">
+                <span class="earlier-option__title">Each line to where it came from</span>
+                <span class="earlier-option__hint">Git finds the commit that last changed those lines (absorb)</span>
+              </span>
+            </label>
+            <label class="earlier-option" [class.earlier-option--on]="earlierHow() === 'fixup'">
+              <input type="radio" name="commit-earlier" [checked]="earlierHow() === 'fixup'" (change)="earlierHow.set('fixup')" />
+              <span class="earlier-option__text">
+                <span class="earlier-option__title">All into one commit you pick</span>
+                <span class="earlier-option__hint">Like a typo three commits back (fix up)</span>
+              </span>
+            </label>
+          </div>
+          @if (earlierError(); as message) {
+            <app-evidence-card tone="danger" icon="stop" heading="Could not work out where they go" role="alert">
+              {{ message }}
+              @if (operations.error()?.detail; as detail) {
+                <span class="commit__detail mono selectable">{{ detail }}</span>
+              }
+              <button type="button" class="button button--small" evidenceActions (click)="operations.dismissError()">Close</button>
+            </app-evidence-card>
+          }
+        }
+      </section>
     }
-    @if (suggestedBy(); as by) {
-      <p class="commit__provider" aria-live="polite">
-        {{ by.provider === 'local' ? 'Suggested by the local model ' + by.model + ': check it.' : 'Suggested by Claude (' + by.model + ').' }}
-      </p>
-    }
-    @if (suggestErrorMessage(); as message) {
-      <p class="commit__suggest-error" role="alert">{{ message }}</p>
+
+    @if (stagedCount() > 0) {
+      <section class="commit__section commit__section--evidence" aria-label="Before you commit">
+        @if (assistant.hasKey() && into() !== 'earlier') {
+          <div class="commit__head">
+            <span class="commit__label">Before you commit</span>
+            @if (review()) {
+              <button type="button" class="commit__link" [disabled]="!canSuggest()" (click)="check()">Check again</button>
+            }
+          </div>
+        }
+
+        <app-secret-warning />
+
+        @if (assistant.hasKey() && into() !== 'earlier') {
+          @if (review(); as checked) {
+            @for (card of findings(); track $index) {
+              <app-evidence-card class="finding" [tone]="card.tone" [icon]="card.icon" [heading]="card.heading">
+                {{ card.finding.message }}
+                @if (card.finding.file) {
+                  <button type="button" class="button button--small" evidenceActions (click)="view(card.finding)">View</button>
+                }
+              </app-evidence-card>
+            } @empty {
+              <app-evidence-card tone="success" icon="check" heading="Claude found nothing to flag">
+                {{ checked.review.summary || 'Checked the staged lines.' }}
+              </app-evidence-card>
+            }
+            <p class="commit__hint">Checked by Claude at {{ checked.at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) }}. It only sees the staged lines and can be wrong.</p>
+          } @else {
+            <div class="check">
+              <span class="check__icon" aria-hidden="true"><app-icon name="sparkles" [size]="14" /></span>
+              <span class="check__text">
+                <span class="check__title">{{ commits.reviewing() ? 'Checking…' : 'Not checked yet' }}</span>
+                <span class="check__hint">Bugs, debug code, secrets and stray files</span>
+              </span>
+              <button
+                type="button"
+                class="button button--small"
+                [disabled]="!canSuggest()"
+                title="Claude checks the staged changes. The diff is sent to Anthropic for this."
+                (click)="check()"
+              >
+                Check
+              </button>
+            </div>
+          }
+        }
+      </section>
     }
   </fieldset>
 
   @if (errorMessage(); as message) {
     <div class="commit__error" role="alert">
-      <p>{{ message }}</p>
-      @if (commits.error()?.detail; as detail) {
-        <p class="commit__detail mono selectable">{{ detail }}</p>
-      }
-      @if (hookFailed()) {
-        <p class="commit__detail">Hooks that can stop a commit here: {{ commits.error()?.remote }}</p>
-      }
-      <div class="button-row">
+      <app-evidence-card tone="danger" icon="stop" [heading]="hookFailed() ? 'A hook stopped the commit' : 'The commit did not go through'">
+        {{ message }} Your message is kept.
+        @if (commits.error()?.detail; as detail) {
+          <span class="commit__detail mono selectable">{{ detail }}</span>
+        }
+        @if (hookFailed()) {
+          <span class="commit__detail">Hooks that can stop a commit here: {{ commits.error()?.remote }}</span>
+        }
+        <app-ask-claude evidenceActions [error]="commits.error()" />
+        <app-identity-fix evidenceActions [error]="commits.error()" (saved)="commits.dismissError()" />
         @if (hookFailed()) {
           <button
             type="button"
-            class="button button--small"
+            class="button button--small commit__danger"
+            evidenceActions
             title="Make the commit without running the pre-commit and commit-msg hooks (git commit --no-verify)"
             (click)="commitAnyway()"
           >
             Commit anyway (skip hooks)…
           </button>
         }
-        <app-identity-fix [error]="commits.error()" (saved)="commits.dismissError()" />
-        <app-ask-claude [error]="commits.error()" />
-        <button type="button" class="button button--small" (click)="commits.dismissError()">Close</button>
-      </div>
+        <button type="button" class="button button--small" evidenceActions (click)="commits.dismissError()">Close</button>
+      </app-evidence-card>
     </div>
   }
 
   @if (showButton()) {
-    <button type="submit" class="button button--primary commit__button" [disabled]="!canCommit()" title="Ctrl+Enter">{{ buttonLabel() }}</button>
+    <div class="commit__footer">
+      <p class="commit__what" [class.is-danger]="secretBlocking()" aria-live="polite">{{ what() }}</p>
+      <button type="submit" class="button button--primary commit__button" [disabled]="!canCommit()" title="Ctrl+Enter">
+        <span class="commit__button-label">{{ buttonLabel() }}</span>
+        @if (into() !== 'earlier') {
+          <kbd class="commit__key" aria-hidden="true">Ctrl+Enter</kbd>
+        }
+      </button>
+    </div>
   }
 </form>

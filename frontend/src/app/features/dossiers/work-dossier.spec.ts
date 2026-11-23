@@ -56,7 +56,7 @@ describe('WorkDossier', () => {
     await vi.waitFor(() => expect(commit()?.textContent).toContain('Commit to main'));
     expect(commit()?.disabled).toBe(true);
 
-    const summary = root.querySelector<HTMLInputElement>('app-commit-panel input.commit__input');
+    const summary = root.querySelector<HTMLInputElement>('app-commit-panel input.commit__title');
 
     summary!.value = 'Filter stations by line';
     summary!.dispatchEvent(new Event('input'));

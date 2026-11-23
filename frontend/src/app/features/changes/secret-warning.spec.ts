@@ -45,7 +45,7 @@ describe('SecretWarning', () => {
     expect(root.querySelector('.secrets')).toBeNull();
   });
 
-  it('toont bestand, regel, soort en gemaskeerd begin, en blokkeert niets', async () => {
+  it('toont bestand, regel, soort en gemaskeerd begin, en zegt dat het eruit moet', async () => {
     backend.scanSecrets.mockResolvedValue({ findings: [finding()], dismissed: 0 });
 
     const root = await render();
@@ -54,7 +54,7 @@ describe('SecretWarning', () => {
     expect(root.textContent).toContain('config/app.go:3');
     expect(root.textContent).toContain('GitHub token');
     expect(root.textContent).toContain('ghp_••••');
-    expect(root.textContent).toContain('you can still commit');
+    expect(root.textContent).toContain('Keep it out of the commit');
   });
 
   it('haalt het bestand uit de index', async () => {
