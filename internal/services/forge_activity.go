@@ -19,6 +19,9 @@ const (
 	// verandert er zelden iets.
 	activityRunningTTL = 15 * time.Second
 	activityIdleTTL    = time.Minute
+	// activityTimeout is hoe lang de drie lijsten samen mogen duren. Codeberg doet er voor de pull requests van een grote
+	// repository twintig seconden over; wat afbreekt, meldt zich als ActivityUnreachable.
+	activityTimeout = 45 * time.Second
 )
 
 // De redenen waarom een lijst leeg kan zijn, in RepositoryActivity.Reason.
@@ -26,6 +29,8 @@ const (
 	ActivityNoForge     = "no-forge"
 	ActivityNoAccess    = "no-access"
 	ActivityRateLimited = "rate-limited"
+	// ActivityUnreachable: de forge antwoordde niet op tijd of met een fout. Een lijst die niet lukte blijft zoals hij was.
+	ActivityUnreachable = "unreachable"
 )
 
 // RunInfo is één run van CI.
@@ -77,8 +82,8 @@ type RepositoryActivity struct {
 	Runs     []RunInfo     `json:"runs"`
 	Issues   []IssueItem   `json:"issues"`
 	Requests []RequestItem `json:"requests"`
-	// Reason is leeg, "no-forge", "no-access" of "rate-limited". Bij "rate-limited" kunnen de lijsten van een eerdere
-	// vraag zijn.
+	// Reason is leeg, "no-forge", "no-access", "rate-limited" of "unreachable". Bij "rate-limited" en "unreachable" kunnen
+	// de lijsten van een eerdere vraag zijn.
 	Reason string `json:"reason"`
 	// Running: minstens één run loopt nog. De tab pollt dan sneller.
 	Running bool `json:"running"`
@@ -130,10 +135,15 @@ func (s *ForgeService) repositoryActivity(ctx context.Context, root string, fres
 		return stale, nil
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, ciTimeout)
+	ctx, cancel := context.WithTimeout(ctx, activityTimeout)
 	defer cancel()
 
-	activity := s.fetchActivity(ctx, target, empty)
+	var previous *RepositoryActivity
+	if haveCached {
+		previous = &cached.activity
+	}
+
+	activity := s.fetchActivity(ctx, target, empty, previous)
 
 	// Wat afgebroken of te laat was, onthouden we niet: de volgende vraag probeert het opnieuw.
 	if ctx.Err() == nil && activity.Reason == "" {
@@ -151,18 +161,21 @@ func (s *ForgeService) repositoryActivity(ctx context.Context, root string, fres
 }
 
 // fetchActivity vraagt de drie lijsten tegelijk aan de forge.
-func (s *ForgeService) fetchActivity(ctx context.Context, target *ciTarget, activity RepositoryActivity) RepositoryActivity {
+// Een lijst die niet lukte, houdt de inhoud van het vorige antwoord (previous), zodat één trage lijst de andere niet leeg maakt.
+func (s *ForgeService) fetchActivity(ctx context.Context, target *ciTarget, activity RepositoryActivity, previous *RepositoryActivity) RepositoryActivity {
 	activity.Supported = true
 	activity.Name = forge.RequestName(target.kind)
 
 	var (
-		wg   sync.WaitGroup
-		mu   sync.Mutex
-		errs []error
+		wg                                       sync.WaitGroup
+		mu                                       sync.Mutex
+		errs                                     []error
+		runsFailed, issuesFailed, requestsFailed bool
 	)
-	fail := func(err error) {
+	fail := func(failed *bool, err error) {
 		mu.Lock()
 		errs = append(errs, err)
+		*failed = true
 		mu.Unlock()
 	}
 
@@ -170,7 +183,7 @@ func (s *ForgeService) fetchActivity(ctx context.Context, target *ciTarget, acti
 		wg.Go(func() {
 			runs, err := lister.ListRuns(ctx, activityLimit)
 			if err != nil {
-				fail(err)
+				fail(&runsFailed, err)
 
 				return
 			}
@@ -183,7 +196,7 @@ func (s *ForgeService) fetchActivity(ctx context.Context, target *ciTarget, acti
 		wg.Go(func() {
 			issues, err := lister.ListIssues(ctx, activityLimit)
 			if err != nil {
-				fail(err)
+				fail(&issuesFailed, err)
 
 				return
 			}
@@ -196,7 +209,7 @@ func (s *ForgeService) fetchActivity(ctx context.Context, target *ciTarget, acti
 		wg.Go(func() {
 			requests, err := lister.ListPullRequests(ctx, activityLimit)
 			if err != nil {
-				fail(err)
+				fail(&requestsFailed, err)
 
 				return
 			}
@@ -206,6 +219,18 @@ func (s *ForgeService) fetchActivity(ctx context.Context, target *ciTarget, acti
 		})
 	}
 	wg.Wait()
+
+	if previous != nil {
+		if runsFailed {
+			activity.Runs = previous.Runs
+		}
+		if issuesFailed {
+			activity.Issues = previous.Issues
+		}
+		if requestsFailed {
+			activity.Requests = previous.Requests
+		}
+	}
 
 	for _, run := range activity.Runs {
 		if run.State == string(forge.CIRunning) {
@@ -233,6 +258,8 @@ func (s *ForgeService) activityReason(target *ciTarget, errs []error) string {
 		case errors.Is(err, forge.ErrNoAccess):
 			target.blocked = s.now().Add(noAccessWait)
 			reason = ActivityNoAccess
+		case reason == "":
+			reason = ActivityUnreachable
 		}
 	}
 

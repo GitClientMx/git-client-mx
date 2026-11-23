@@ -92,6 +92,19 @@ describe('RepositoryPage', () => {
     expect(root.querySelector('.notice')?.textContent).toContain('no remote on a forge');
   });
 
+  it('says why when the forge did not answer, and keeps the lists', async () => {
+    backend.repositoryActivity.mockResolvedValue(activity({ reason: 'unreachable' }));
+    await open();
+
+    const fixture = TestBed.createComponent(RepositoryPage);
+    const root = fixture.nativeElement as HTMLElement;
+
+    await vi.waitFor(() => expect(root.querySelector('.notice')).not.toBeNull());
+
+    expect(root.querySelector('.notice')?.textContent).toContain('did not answer in time');
+    expect(root.querySelectorAll('.row').length).toBe(4);
+  });
+
   it('has the backend poll while the tab is open, refreshes on its message, and stops when the tab closes', async () => {
     await open();
 

@@ -130,4 +130,18 @@ Alle paden zijn relatief aan de repo-root; regelnummers zijn de stand van 23 nov
   Hij geeft op na 3 min zonder run (repository zonder CI). De gevolgde push staat in localStorage
   (`git-client-mx.followed-push`), dus een herstart van de app (Wails) hervat het volgen bij het openen van
   dezelfde repository, tot 30 min na de push. De forge zegt zelf hoe ver de run is; er is geen andere state.
-- Nog open: backend-poller met `forge:changed`, één gedeelde frontend-poller, de handleidingpagina in `site/`.
+- **Backend-poller klaar (23 nov. 2026).** `ForgeService.WatchActivity/UnwatchActivity/BoostActivity` (`forge_watch.go`):
+  één goroutine per repository vraagt de forge zonder de cache (15 s zolang een run loopt, anders 90 s, 5 s na een
+  push gedurende 3 min) en meldt een verandering met `forge:changed`. De frontend pollt niet meer zelf; hij vraagt het
+  antwoord op bij een melding. De poller stopt bij `UnwatchActivity` en als de repository sluit.
+- **Gedeelde poller klaar.** `core/state/poller.ts` (`once`/`every`/`stop`, stopt met de store) vervangt de losse timers
+  in `CiStore`, `ReleaseStore`, `AutoFetchStore` en `RepositoryActivityStore`.
+- **Tegen echte forges geprobeerd** (anoniem, publieke repositories; `GCMX_LIVE_FORGE=1 go test ./internal/services -run
+  TestLiveForge -v`): Codeberg, GitHub en GitLab geven runs, issues en pull requests. Dat vond twee fouten, nu opgelost:
+  een lijst die faalde (Codeberg doet 20 s over de pull requests van `forgejo/forgejo`) werd stil een lege lijst en kwam
+  een minuut in de cache. Nu is de time-out 45 s, krijgt zo'n antwoord reden `unreachable`, komt het niet in de cache en
+  houdt de lijst die faalde zijn vorige inhoud. GitHub anoniem is na een paar vragen `rate-limited` (60 per uur): de
+  tab zegt dat.
+- Nog open: de CI-state-naar-label-mapping die op twee plekken staat (`ci-status.ts`, `ReleaseStore.ciOf`; ze mappen naar
+  verschillende uitkomsten, dus samenvoegen levert weinig op), en een nieuwe GitLab-titel voor pipelines uit
+  `refs/merge-requests/…` (nu staat de ref als branch).

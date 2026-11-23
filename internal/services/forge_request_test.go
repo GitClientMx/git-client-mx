@@ -34,6 +34,8 @@ type requestForge struct {
 	issues, tasks string
 	// listed telt de vragen om de lijsten van de tab Repository.
 	listed int
+	// failIssues laat de lijst met issues met een serverfout antwoorden.
+	failIssues bool
 	// repos is wat de forge antwoordt op de lijst met repositories van de gebruiker.
 	repos string
 	// release is het antwoord op de release bij een tag; leeg is een 404.
@@ -98,6 +100,12 @@ func newRequestForge(t *testing.T) *requestForge {
 		case r.Method == http.MethodGet && (r.URL.Path == "/api/v1/repos/team/app/issues" || r.URL.Path == "/api/v1/repos/team/app/actions/tasks"):
 			f.mu.Lock()
 			f.listed++
+			if f.failIssues && strings.HasSuffix(r.URL.Path, "/issues") {
+				f.mu.Unlock()
+				http.Error(w, "boom", http.StatusInternalServerError)
+
+				return
+			}
 			reply := f.issues
 			if strings.HasSuffix(r.URL.Path, "/tasks") {
 				reply = f.tasks

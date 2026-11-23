@@ -13,6 +13,7 @@ const REASONS: Record<string, string> = {
   'no-forge': 'This repository has no remote on a forge the app knows (GitHub, GitLab, Forgejo or Codeberg).',
   'no-access': 'The forge did not let the app in. Add a token under Settings to see more.',
   'rate-limited': 'The forge asked the app to slow down. The lists below may be out of date; it tries again by itself.',
+  unreachable: 'The forge did not answer in time, or with an error. The lists below may be incomplete or out of date; it tries again by itself.',
 };
 
 /**

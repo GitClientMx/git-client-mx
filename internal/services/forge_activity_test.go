@@ -89,3 +89,66 @@ func TestRepositoryActivityWithoutAKnownForgeSaysSo(t *testing.T) {
 		t.Errorf("de lijsten moeten leeg zijn, niet nil (de frontend krijgt anders null): %+v", activity)
 	}
 }
+
+func TestRepositoryActivityKeepsAListThatFailsAndSaysWhy(t *testing.T) {
+	t.Parallel()
+
+	f := newRequestForge(t)
+	f.tasks, f.issues, f.open = activityTasks, activityIssues, activityPulls
+	e, _ := requestRepo(t, f)
+	service := requestService(e, f, "")
+
+	first, err := service.repositoryActivity(context.Background(), e.root, true)
+	if err != nil || first.Reason != "" || len(first.Issues) != 1 {
+		t.Fatalf("eerste antwoord = %+v, %v", first, err)
+	}
+
+	f.mu.Lock()
+	f.failIssues = true
+	f.tasks = `{"workflow_runs":[]}`
+	f.mu.Unlock()
+
+	second, err := service.repositoryActivity(context.Background(), e.root, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Reason != ActivityUnreachable {
+		t.Errorf("Reason = %q, want %q", second.Reason, ActivityUnreachable)
+	}
+	if len(second.Issues) != 1 || second.Issues[0].Number != 7 {
+		t.Errorf("issues = %+v, want de vorige lijst", second.Issues)
+	}
+	if len(second.Runs) != 0 {
+		t.Errorf("runs = %+v: de lijst die wel lukte moet bijwerken", second.Runs)
+	}
+	if len(second.Requests) != 1 {
+		t.Errorf("requests = %+v", second.Requests)
+	}
+
+	// Een mislukt antwoord komt niet in de cache: de volgende vraag probeert het opnieuw.
+	f.mu.Lock()
+	f.failIssues = false
+	f.mu.Unlock()
+
+	third, err := service.RepositoryActivity(context.Background(), e.root)
+	if err != nil || third.Reason != "" {
+		t.Errorf("derde antwoord = %+v, %v, want zonder reden", third, err)
+	}
+}
+
+func TestRepositoryActivityWithoutAnAnswerAtAllSaysUnreachable(t *testing.T) {
+	t.Parallel()
+
+	f := newRequestForge(t)
+	f.tasks, f.issues, f.open = activityTasks, activityIssues, activityPulls
+	f.failIssues = true
+	e, _ := requestRepo(t, f)
+
+	activity, err := requestService(e, f, "").RepositoryActivity(context.Background(), e.root)
+	if err != nil || activity.Reason != ActivityUnreachable || !activity.Supported {
+		t.Errorf("activity = %+v, %v, want supported met reden %q", activity, err, ActivityUnreachable)
+	}
+	if len(activity.Issues) != 0 || len(activity.Runs) != 2 {
+		t.Errorf("issues = %d, runs = %d: de lijsten die lukten horen er te zijn", len(activity.Issues), len(activity.Runs))
+	}
+}

@@ -9721,8 +9721,8 @@ export class RepositoryActivity {
     "requests": RequestItem[];
 
     /**
-     * Reason is leeg, "no-forge", "no-access" of "rate-limited". Bij "rate-limited" kunnen de lijsten van een eerdere
-     * vraag zijn.
+     * Reason is leeg, "no-forge", "no-access", "rate-limited" of "unreachable". Bij "rate-limited" en "unreachable" kunnen
+     * de lijsten van een eerdere vraag zijn.
      */
     "reason": string;
 

@@ -55,9 +55,10 @@ Some things to know:
 
 ## How often it asks
 
-The tab asks the forge only while it is open: every 15 seconds while a run is going, otherwise every 90 seconds.
-Following a push asks on its own, as described above. If the forge says you are asking too often, the tab shows
-a note and slows down by itself; the lists you already have stay on screen.
+The app asks the forge only while the tab is open or a push is being followed: every 15 seconds while a run is going,
+otherwise every 90 seconds. Right after a push it asks every 5 seconds for a few minutes, to catch the run as it
+starts. If the forge says you are asking too often, or does not answer, the tab shows a note and slows down by itself;
+the lists you already have stay on screen.
 
 Without a token the forges allow very few requests (GitHub: 60 an hour). If the tab says the forge did not let
 the app in, or asks you to slow down, add a token: see [Forge tokens](../logins-and-privacy/#forge-tokens-for-ssh-remotes-and-your-own-server).
@@ -72,6 +73,8 @@ The page says why, in one line, instead of showing a blank list:
 - **The forge did not let the app in**: the repository is private and there is no token, or the token is missing a
   right. See [Forge tokens](../logins-and-privacy/#forge-tokens-for-ssh-remotes-and-your-own-server).
 - **Asked to slow down**: you reached the limit. It tries again by itself.
+- **Did not answer in time**: the forge was slow or gave an error. A big repository on a busy forge can take half a
+  minute to list its pull requests. The lists that did arrive are shown, and the others keep what they had.
 
 ## What the app does
 
