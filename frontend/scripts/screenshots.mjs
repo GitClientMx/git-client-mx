@@ -719,7 +719,13 @@ async function guideShots() {
 async function fakeForge(page) {
 
   const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
-  const run = (title, branch, sha, state, minutes) => ({ name: 'ci', title, branch, sha, event: 'push', state, url: 'https://forge.example/tidewatch/actions/runs/' + sha, started: ago(minutes) });
+  const run = (
+    title,
+    branch,
+    sha,
+    state,
+    minutes,
+  ) => ({ name: 'ci', title, branch, sha, event: 'push', state, url: 'https://forge.example/tidewatch/actions/runs/' + sha, started: ago(minutes) });
   const activity = {
     supported: true,
     name: 'pull request',
