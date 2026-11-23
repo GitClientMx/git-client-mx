@@ -19,8 +19,8 @@ import (
 var appVersion = "0.1.0"
 
 // updateSource is waar de releases staan, als host/eigenaar/naam. Alleen de release-build zet
-// hem (-X main.updateSource=…, uit de repository van de workflow): een eigen build zoekt niet
-// naar updates.
+// hem (-X main.updateSource=…, de repository op Codeberg, zie release.yml): een eigen build
+// zoekt niet naar updates.
 var updateSource = ""
 
 // newUpdateService maakt de UpdateService. Die zoekt alleen in een release-build voor Windows,

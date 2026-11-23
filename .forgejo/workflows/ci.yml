@@ -1,6 +1,16 @@
-# CI op Codeberg (Forgejo Actions): bij elke push de Go-tests, golangci-lint, ESLint, Vitest en
-# de build. Codeberg vraagt zuinig te zijn met de gedeelde runners, dus een push die alleen de
-# documentatie of de handleiding (site/) raakt, draait niets; met "Run workflow" kan het altijd met de hand.
+# CI op de eigen Forgejo (forgejo.thuisserver.local), met de runner `knorretje` op de thuisserver: bij elke push de
+# Go-tests, golangci-lint, ESLint, Vitest, de build en Playwright. Tot 23-11-2026 draaide dit op Codeberg
+# (`codeberg-medium`), maar daar wachtte een push te lang. De runner staat in docker-desktop-mx
+# (ci/forgejo-runner/compose.yaml); hij draait twee jobs tegelijk, elk in node:24-bookworm, zonder actions/cache.
+#
+# Dit bestand komt via de push mirror ook op Codeberg. Daar slaan de jobs zich over (`if`): er is daar geen
+# runner met `knorretje`, en anders draaide alles twee keer.
+#
+# Een push die alleen de documentatie of de handleiding (site/) raakt, draait niets; met "Run workflow" kan het
+# altijd met de hand. De thuisserver gaat om 21.00 uur uit; dan wacht een push tot de volgende dag.
+#
+# De acties staan op een commit en niet op een tag: een tag kan verschuiven. Bijwerken:
+# `git ls-remote https://code.forgejo.org/actions/<naam>.git`.
 name: CI
 
 on:
@@ -19,15 +29,20 @@ on:
 jobs:
   go:
     name: Go — tests, lint en Windows-build
-    # 4 CPU, 8 GB, hoogstens 10 minuten.
-    runs-on: codeberg-medium
+    if: github.server_url != 'https://codeberg.org'
+    runs-on: knorretje
+    container:
+      image: node:24-bookworm
+      volumes:
+        - npm-cache:/root/.npm
     steps:
-      - uses: https://data.forgejo.org/actions/checkout@v4
+      - uses: https://code.forgejo.org/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: https://data.forgejo.org/actions/setup-go@v5
+      # Zonder cache: de runner heeft actions/cache niet aan.
+      - uses: https://code.forgejo.org/actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version: '1.27'
-          cache-dependency-path: go.sum
+          cache: false
 
       # main.go bedt frontend/dist in; die bouwt de frontend-job. Voor tests en lint is een
       # lege index genoeg.
@@ -64,18 +79,18 @@ jobs:
 
   frontend:
     name: Frontend — lint, tests en build
-    runs-on: codeberg-medium
+    if: github.server_url != 'https://codeberg.org'
+    runs-on: knorretje
+    # Node 24 zit in het image; de downloads van npm staan in het gedeelde volume.
+    container:
+      image: node:24-bookworm
+      volumes:
+        - npm-cache:/root/.npm
     defaults:
       run:
         working-directory: frontend
     steps:
-      - uses: https://data.forgejo.org/actions/checkout@v4
-
-      - uses: https://data.forgejo.org/actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
+      - uses: https://code.forgejo.org/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Afhankelijkheden
         run: npm ci --no-audit --no-fund
@@ -92,23 +107,25 @@ jobs:
 
   e2e:
     name: End-to-end — Playwright tegen de servermodus
-    runs-on: codeberg-medium
+    if: github.server_url != 'https://codeberg.org'
+    runs-on: knorretje
+    container:
+      image: node:24-bookworm
+      volumes:
+        - npm-cache:/root/.npm
     defaults:
       run:
         working-directory: frontend
+    env:
+      # De browser in het volume van npm, zodat hij er de volgende keer al is.
+      PLAYWRIGHT_BROWSERS_PATH: /root/.npm/ms-playwright
     steps:
-      - uses: https://data.forgejo.org/actions/checkout@v4
+      - uses: https://code.forgejo.org/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: https://data.forgejo.org/actions/setup-go@v5
+      - uses: https://code.forgejo.org/actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version: '1.27'
-          cache-dependency-path: go.sum
-
-      - uses: https://data.forgejo.org/actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache: false
 
       - name: Afhankelijkheden
         run: npm ci --no-audit --no-fund
@@ -127,7 +144,7 @@ jobs:
       - name: Rapport bewaren
         if: failure()
         continue-on-error: true
-        uses: https://data.forgejo.org/actions/upload-artifact@v3
+        uses: https://code.forgejo.org/actions/upload-artifact@c6a366c94c3e0affe28c06c8df20a878f24da3cf # v3.2.2
         with:
           name: playwright-report
           path: |

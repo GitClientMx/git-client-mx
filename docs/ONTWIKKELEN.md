@@ -58,19 +58,31 @@ concepten staan in [docs/icon](icon/ONTWERP.md).
 
 ## CI
 
-Forgejo Actions op Codeberg: [.forgejo/workflows/ci.yml](../.forgejo/workflows/ci.yml). Bij elke push
-en pull request, behalve als alleen documentatie verandert, en met de hand via Run workflow:
+Forgejo Actions op de eigen Forgejo: [.forgejo/workflows/ci.yml](../.forgejo/workflows/ci.yml). Bij
+elke push en pull request, behalve als alleen documentatie verandert, en met de hand via Run workflow:
 
 - **Go**: de tests op Linux zonder cgo (`-tags purego`: de Linux-backend van Wails laadt GTK pas
   bij het starten), `golangci-lint` voor Linux en voor Windows, en een Windows-build.
 - **Frontend**: `npm ci`, ESLint, Vitest en de productiebuild met de budgetten.
 - **End-to-end**: de Playwright-tests hieronder, in de headless shell van Chromium.
 
-Actions staan op Codeberg standaard uit; aanzetten kan onder Instellingen → Eenheden → Overzicht.
-De gedeelde runners (`codeberg-medium`: 4 CPU, 8 GB, hoogstens 10 minuten per job) zijn er alleen
-voor publieke repositories met een vrije licentie. Anders kan een eigen
-[Forgejo-runner](https://forgejo.org/docs/latest/admin/actions/) die het label `codeberg-medium`
-krijgt, of `runs-on` in de workflow wordt aangepast.
+`origin` is de eigen Forgejo (`ssh://git@forgejo.thuisserver.local:2222/Martijn/git-client-mx.git`).
+Die zet elke push met een push mirror door naar Codeberg (remote `codeberg`). Push dus altijd naar
+`origin` en nooit rechtstreeks naar Codeberg: de mirror pusht geforceerd en haalt weg wat op Forgejo
+ontbreekt.
+
+De jobs draaien op de runner `knorretje` op de thuisserver, elk in `node:24-bookworm`, met een
+gedeeld volume voor de downloads van npm en zonder actions/cache. De runner staat in
+docker-desktop-mx (`ci/forgejo-runner/compose.yaml`) en draait twee jobs tegelijk. Op Codeberg slaan
+de jobs zich over (`if: github.server_url != 'https://codeberg.org'`). Tot 23-11-2026 draaide alles
+op Codeberg (`codeberg-medium`), maar daar wachtte een push te lang. De thuisserver gaat om 21.00
+uur uit; dan wacht een push tot de volgende dag.
+
+Secrets op de eigen Forgejo (per repository, of één keer per gebruiker voor alle repositories):
+
+- `ACCESS_TOKEN`: een token van Codeberg met `read:user` en `write:repository`, voor de release en
+  de handleiding.
+- `SIGN_PFX_BASE64` en `SIGN_PFX_PASSWORD`: alleen om te ondertekenen, zie hieronder.
 
 ## De handleiding
 
@@ -80,20 +92,14 @@ in `site`, en daarna http://localhost:4321/git-client-mx/. `npm run build` contr
 interne link.
 
 Publiceren doet [.forgejo/workflows/site.yml](../.forgejo/workflows/site.yml) op
-https://martijnschimmel.codeberg.page/git-client-mx/. Een push naar `main` die `site/` raakt bouwt en
-publiceert met de git-pages-action van Codeberg; een pull request bouwt alleen. Er is geen
-`pages`-branch en geen webhook nodig: de action gebruikt de token van de workflow. Dat is de
-huidige methode (git-pages); de oude Pages Server v2 krijgen nieuwe gebruikers niet meer.
+https://martijnschimmel.codeberg.page/git-client-mx/. Een push naar `main` die `site/` raakt bouwt op
+de eigen runner (zie CI hierboven) en publiceert met de git-pages-action van Codeberg; een pull
+request bouwt alleen. Er is geen `pages`-branch en geen webhook nodig. Omdat de workflow niet op
+Codeberg draait, gebruikt de action het secret `ACCESS_TOKEN` in plaats van de token van de workflow.
+Dat is de huidige methode (git-pages); de oude Pages Server v2 krijgen nieuwe gebruikers niet meer.
 De site draait onder het subpad `/git-client-mx/`, dus de pagina's linken relatief.
 
-Eenmalig, voor de eerste publicatie:
-
-- Actions staan aan op Codeberg (zie CI hierboven) en de repository is publiek.
-- De gedeelde runners zijn er alleen voor repositories met een vrije licentie, en de repository
-  heeft nog geen `LICENSE`. Kies er een en voeg hem toe, of gebruik een eigen runner.
-- Start de workflow met **Run workflow** op `main`, of push een wijziging in `site/`.
-- Weigert de action de token, dan maak je een token met `write:repository`, zet hem in het secret
-  `PAGES_TOKEN` en vervang `forge.token` in de workflow.
+Met de hand publiceren: **Run workflow** op `main` in Forgejo, of push een wijziging in `site/`.
 
 Een eigen domein kan later: dan krijgt de workflow een `site:` met dat domein en moet de eerste keer
 `server: codeberg.page` meegegeven worden (zie de
@@ -127,6 +133,11 @@ een release op Codeberg met de Windows-installer en `SHA256SUMS`:
 git tag v0.2.0 && git push origin v0.2.0
 ```
 
+De installer bouwt op de eigen runner. Daarna wacht de job tot de push mirror de tag op Codeberg heeft
+gezet (hoogstens tien minuten) en maakt hij de release daar, met `ACCESS_TOKEN`. Een fout token valt
+al voor de build op. **Run workflow** op Release bouwt de installer als proef (versie 0.0.0) en
+bewaart hem 7 dagen als artifact, zonder release.
+
 - **Installer**: NSIS (`build/windows/nsis/project.nsi`), per gebruiker in
   `%LOCALAPPDATA%\Programs\Git Client MX`, zonder UAC. Met snelkoppelingen, een uninstaller en
   op de laatste pagina de app starten. De versie komt uit de tag.
@@ -139,8 +150,8 @@ git tag v0.2.0 && git push origin v0.2.0
   code-signing-certificaat als .pfx, in base64) en `SIGN_PFX_PASSWORD` heeft. Dan ondertekent
   `build/windows/sign.sh` (osslsigncode) de exe, de installer en de uninstaller. Zonder
   certificaat is de release niet ondertekend en waarschuwt Windows SmartScreen bij het installeren.
-- Kan de automatische token van de workflow geen release maken, zet dan een token met
-  `write:repository` in het secret `RELEASE_TOKEN`.
+- **Updatebron**: vast `codeberg.org/MartijnSchimmel/git-client-mx`, niet de server waar de workflow
+  draait. De eigen Forgejo is van buitenaf niet te bereiken.
 - **Release-notes** (`internal/releasenotes`, aangeroepen als `go run ./cmd/release-notes -previous
   v0.10.0 -ref main`, dus ook lokaal te proberen; met `-agent-notes` staat onder elk item `Why: <vraag>` uit
   `refs/notes/agents`, alleen de vraag, hoogstens 3 per item en 200 tekens; `release.yml` geeft de vlag mee als

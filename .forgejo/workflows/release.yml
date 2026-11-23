@@ -1,49 +1,95 @@
 # Een release op Codeberg bij elke tag v*: de Windows-installer en SHA256SUMS. De app zoekt naar
 # deze releases (internal/update) en controleert de installer met SHA256SUMS.
 #
-# Ondertekenen gebeurt alleen als de secrets SIGN_PFX_BASE64 en SIGN_PFX_PASSWORD bestaan (zie
-# build/windows/sign.sh). Kan de automatische token geen release maken, zet dan een token met
-# write:repository in het secret RELEASE_TOKEN.
+# Bouwen gebeurt op de eigen Forgejo (forgejo.thuisserver.local) met de runner `knorretje`, zie ci.yml. De
+# release komt op Codeberg, want daar zoekt de app naar updates. De tag komt er via de push mirror van Forgejo;
+# deze workflow pusht niets rechtstreeks naar Codeberg, want de mirror zou dat bij de volgende push weghalen.
+# Op Codeberg slaat de job zich over (`if`).
+#
+# Secrets op de eigen Forgejo:
+# - ACCESS_TOKEN: een token van Codeberg met write:repository, om de release te maken. Hetzelfde secret als in
+#   docker-swarm-go en docker-desktop-mx; als het daar per gebruiker staat, heeft deze repo het ook.
+# - SIGN_PFX_BASE64 en SIGN_PFX_PASSWORD: alleen om te ondertekenen (zie build/windows/sign.sh). Zonder
+#   deze is de release niet ondertekend.
+#
+# Met "Run workflow" bouwt hij de installer als proef (versie 0.0.0) en bewaart hem als artifact, zonder
+# release.
+#
+# De acties staan op een commit en niet op een tag: een tag kan verschuiven, en deze job heeft het token van
+# Codeberg. Bijwerken: `git ls-remote https://code.forgejo.org/actions/<naam>.git`.
 name: Release
 
 on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
 
 jobs:
   windows:
     name: Windows-installer
-    runs-on: codeberg-medium
+    if: github.server_url != 'https://codeberg.org'
+    runs-on: knorretje
+    container:
+      image: node:24-bookworm
+      volumes:
+        - npm-cache:/root/.npm
+    env:
+      CODEBERG_URL: https://codeberg.org
+      CODEBERG_REPOSITORY: MartijnSchimmel/git-client-mx
+      # Alleen bij een tag publiceren; "Run workflow" is een proef.
+      PUBLISH: ${{ startsWith(github.ref, 'refs/tags/v') }}
     steps:
-      - uses: https://data.forgejo.org/actions/checkout@v4
+      - uses: https://code.forgejo.org/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # De hele historie en de tags: de release-notes zijn wat er sinds de vorige tag veranderde.
           fetch-depth: 0
 
-      - uses: https://data.forgejo.org/actions/setup-go@v5
+      # Zonder cache: de runner heeft actions/cache niet aan.
+      - uses: https://code.forgejo.org/actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version: '1.27'
-          cache-dependency-path: go.sum
-
-      - uses: https://data.forgejo.org/actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache: false
 
       - name: Versie en bron
         run: |
-          echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
-          # Waar de app naar updates zoekt: deze repository, bijv. codeberg.org/eigenaar/naam.
-          echo "UPDATE_SOURCE=${GITHUB_SERVER_URL#https://}/${GITHUB_REPOSITORY}" >> "$GITHUB_ENV"
+          if [ "$PUBLISH" = true ]; then
+            echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          else
+            echo "VERSION=0.0.0" >> "$GITHUB_ENV"
+          fi
+          # Waar de app naar updates zoekt: Codeberg, niet deze server (die is van buitenaf niet te bereiken).
+          echo "UPDATE_SOURCE=${CODEBERG_URL#https://}/${CODEBERG_REPOSITORY}" >> "$GITHUB_ENV"
+
+      # Vooraf: met een token dat niet mag schrijven, faalt de release pas na de build. Zelfde controle als
+      # `check-token` in docker-swarm-go: de permissies van het token op de repository van Codeberg.
+      - name: Controleer het token van Codeberg
+        if: env.PUBLISH == 'true'
+        env:
+          ACCESS_TOKEN: ${{ secrets.ACCESS_TOKEN }}
+        run: |
+          if [ -z "$ACCESS_TOKEN" ]; then
+            echo "Het secret ACCESS_TOKEN ontbreekt: een token van Codeberg met write:repository." >&2
+            exit 1
+          fi
+          curl -sS --fail -H "Authorization: token $ACCESS_TOKEN" \
+            "$CODEBERG_URL/api/v1/repos/$CODEBERG_REPOSITORY" > "$RUNNER_TEMP/repo.json"
+          node -e '
+            const repo = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+            if (!repo.permissions?.push) {
+              console.error("ACCESS_TOKEN mag niet schrijven in " + repo.full_name + ".");
+              process.exit(1);
+            }
+            console.log("ACCESS_TOKEN mag schrijven in " + repo.full_name + ".");
+          ' "$RUNNER_TEMP/repo.json"
 
       - name: Gereedschap
         run: |
           apt-get update -qq
-          apt-get install -y -qq nsis osslsigncode > /dev/null
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends nsis osslsigncode > /dev/null
           # Zonder cgo: met cgo haalt de CLI op Linux de GTK-headers erbij.
           CGO_ENABLED=0 go install -tags purego github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
       - name: Frontend
         working-directory: frontend
@@ -112,10 +158,41 @@ jobs:
           fi
           cat "$RUNNER_TEMP/notes.md"
 
-      - uses: https://data.forgejo.org/actions/forgejo-release@v2
+      - name: Proefbuild bewaren
+        if: env.PUBLISH != 'true'
+        uses: https://code.forgejo.org/actions/upload-artifact@c6a366c94c3e0affe28c06c8df20a878f24da3cf # v3.2.2
         with:
+          name: installer-proef
+          path: dist/release
+          retention-days: 7
+
+      # De release hoort bij de tag op Codeberg, en die zet de push mirror daar neer. Meestal staat hij er al
+      # als de build klaar is; anders wachten we hoogstens tien minuten. Komt hij niet, dan staat de mirror
+      # niet aan of hangt hij: zie Settings → Repository → Mirror settings op Forgejo.
+      - name: Wachten op de tag op Codeberg
+        if: env.PUBLISH == 'true'
+        run: |
+          want="$(git rev-parse "${GITHUB_REF_NAME}^{commit}")"
+          for i in $(seq 1 60); do
+            got="$(git ls-remote "$CODEBERG_URL/$CODEBERG_REPOSITORY.git" "refs/tags/${GITHUB_REF_NAME}^{}" "refs/tags/${GITHUB_REF_NAME}" \
+              | awk '{ print $1 }' | tail -n 1)"
+            if [ "$got" = "$want" ]; then
+              echo "${GITHUB_REF_NAME} staat op Codeberg (${want})."
+              exit 0
+            fi
+            [ "$i" = 1 ] && echo "${GITHUB_REF_NAME} staat nog niet op Codeberg; wachten op de push mirror…"
+            sleep 10
+          done
+          echo "${GITHUB_REF_NAME} kwam niet op Codeberg binnen tien minuten. Staat de push mirror aan?" >&2
+          exit 1
+
+      - uses: https://code.forgejo.org/actions/forgejo-release@5c6400d8716a75c2cd219f55ae9401f145209449 # v2.9.1
+        if: env.PUBLISH == 'true'
+        with:
+          url: ${{ env.CODEBERG_URL }}
+          repo: ${{ env.CODEBERG_REPOSITORY }}
           direction: upload
           release-dir: dist/release
           release-notes-file: ${{ runner.temp }}/notes.md
           title: Git Client MX ${{ env.VERSION }}
-          token: ${{ secrets.RELEASE_TOKEN || github.token }}
+          token: ${{ secrets.ACCESS_TOKEN }}

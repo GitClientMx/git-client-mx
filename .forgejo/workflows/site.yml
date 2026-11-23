@@ -4,9 +4,14 @@
 # action. Een pull request bouwt alleen: de build controleert elke interne link, dus een dode link
 # valt daar al op. Met "Run workflow" kan het ook met de hand. Zie docs/ONTWIKKELEN.md.
 #
-# Er is geen webhook en geen eigen secret nodig: de action gebruikt de token van de workflow zelf.
-# Weigert Codeberg die ("not authorized"), maak dan een token met write:repository en zet hem in
-# het secret PAGES_TOKEN; vervang forge.token hieronder door secrets.PAGES_TOKEN.
+# Dit draait op de eigen Forgejo met de runner `knorretje` (zie ci.yml); op Codeberg slaat de job zich over.
+# Omdat de workflow niet op Codeberg draait, is de automatische token niet genoeg om op Codeberg Pages te
+# publiceren. Daarom het secret ACCESS_TOKEN: een token van Codeberg met read:user en write:repository,
+# hetzelfde als in release.yml.
+#
+# De acties staan op een commit en niet op een tag: een tag kan verschuiven, en de job heeft het token van
+# Codeberg. Bijwerken: `git ls-remote https://code.forgejo.org/actions/<naam>.git` en
+# `git ls-remote https://codeberg.org/git-pages/action.git`.
 name: Site
 
 on:
@@ -30,15 +35,15 @@ concurrency:
 jobs:
   site:
     name: Handleiding — bouwen en publiceren
-    runs-on: codeberg-medium
+    if: github.server_url != 'https://codeberg.org'
+    runs-on: knorretje
+    # Node 24 zit in het image; de downloads van npm staan in het gedeelde volume.
+    container:
+      image: node:24-bookworm
+      volumes:
+        - npm-cache:/root/.npm
     steps:
-      - uses: https://data.forgejo.org/actions/checkout@v4
-
-      - uses: https://data.forgejo.org/actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: site/package-lock.json
+      - uses: https://code.forgejo.org/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Afhankelijkheden
         working-directory: site
@@ -53,8 +58,9 @@ jobs:
       # site niet vervangen.
       - name: Publiceren op Codeberg Pages
         if: ${{ forge.ref == 'refs/heads/main' }}
-        uses: https://codeberg.org/git-pages/action@v2
+        uses: https://codeberg.org/git-pages/action@2b24bbb7ff943d3c8fe1df91326adec66daea6dd # v2.2.0
         with:
-          site: https://${{ forge.repository_owner }}.codeberg.page/git-client-mx/
-          token: ${{ forge.token }}
+          site: https://martijnschimmel.codeberg.page/git-client-mx/
+          token: ${{ secrets.ACCESS_TOKEN }}
           source: site/dist/
+          comment: ${{ forge.sha }}
