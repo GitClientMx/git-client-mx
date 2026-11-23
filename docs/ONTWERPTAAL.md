@@ -151,6 +151,23 @@ Onder de bestandenlijst in Changes, en in vlak 2 van het Your work-dossier (canv
 - Onderaan één zin wat erin gaat, en één knop die zegt wat hij doet (*Commit to main*,
   *Amend 3f2a1c4*, *Show where they go…*). In het dossier staat die knop in de beslissing.
 
+### De bestandenlijst
+
+Boven het commitpaneel in Changes, en in vlak 2 van het Your work-dossier (canvas D7,
+`features/changes/changes-page` en `file-list`):
+
+- Een rustige werkbalk: *List / Tree* als twee icoonknoppen, één regel samenvatting
+  ("12 files · 1 in the commit"), *Park…* (stash) en verversen.
+- Groepen met een klein label en een teller: *Conflicts* (rood), *In the commit*, *Changes*. De
+  knoppen *Unstage all*, *Discard all…* (rood bij hover) en *Stage all* (accent) zijn tekst met
+  een icoon achter het kopje, zonder rand. Zit er niets in de commit, dan zegt een gestippeld vak
+  wat je kunt doen.
+- De soort wijziging is een gekleurd vlakje met de letter; een verwijderd bestand is doorgestreept.
+  Deelt de hele boom één map, dan staat dat pad één keer boven de boom. Mappen tonen hun aantal.
+- Terugdraaien en stagen verschijnen op de gekozen rij en bij hover; Enter of Spatie staget.
+- Iconen in deze rustige knoppen volgen de kleur van hun knop, niet de kleur per icoon uit
+  `styles/_icons.scss`.
+
 ## Look and feel
 
 ### Kleur

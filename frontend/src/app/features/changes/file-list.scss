@@ -16,14 +16,27 @@
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
   }
+
+  // Het pad dat alle bestanden in de boom delen, één keer.
+  &__prefix {
+    overflow: hidden;
+    margin: 0;
+    padding: 0 var(--space-3) var(--space-1);
+    color: var(--color-text-muted);
+    font-size: 11.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 .file {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  height: 24px;
-  padding: 0 var(--space-2) 0 var(--space-3);
+  height: 28px;
+  margin: 0 6px;
+  padding: 0 var(--space-1) 0 var(--space-2);
+  border-radius: var(--radius-sm);
   cursor: default;
   white-space: nowrap;
 
@@ -35,23 +48,38 @@
     background: var(--color-bg-selected);
   }
 
+  &[aria-selected='true'] &__name {
+    font-weight: 600;
+  }
+
   &:focus-visible {
     outline-offset: -2px;
   }
 
+  // De soort wijziging als gekleurd vlakje; de kleur komt van .tone--* (styles/_tones.scss).
   &__badge {
-    flex: none;
-    width: 1.4em;
+    display: flex;
+    flex: 0 0 18px;
+    align-items: center;
+    justify-content: center;
+    height: 18px;
+    border-radius: 4px;
+    background: color-mix(in srgb, currentcolor 14%, transparent);
     font-family: var(--font-mono);
-    font-size: var(--font-size-sm);
+    font-size: 10.5px;
     font-weight: 600;
-    text-align: center;
   }
 
   &__name {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+
+    &--deleted {
+      color: var(--color-text-muted);
+      text-decoration: line-through;
+    }
   }
 
   // Een submodule is een map met een eigen repository, geen bestand.
@@ -69,7 +97,8 @@
     min-width: 0;
     overflow: hidden;
     color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
     text-overflow: ellipsis;
     // De map van achteren afkappen: het einde ervan zegt het meest.
     direction: rtl;
@@ -89,17 +118,34 @@
   }
 
   &__action {
-    width: 20px;
-    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
     padding: 0;
     border: none;
     border-radius: var(--radius-sm);
-    background: none;
+    background: var(--color-bg);
+    color: var(--color-text-muted);
     cursor: pointer;
-    line-height: 1;
 
     &:hover:not(:disabled) {
       background: var(--color-bg-sunken);
+      color: var(--color-text);
+    }
+
+    // Het icoon volgt de kleur van de knop, niet de kleur per icoon uit styles/_icons.scss: anders
+    // staat er een blauwe − op de blauwe knop.
+    app-icon[data-icon] {
+      color: inherit;
+    }
+
+    // Stagen of unstagen: de hoofdactie van de rij.
+    &--toggle,
+    &--toggle:hover:not(:disabled) {
+      background: var(--color-accent);
+      color: var(--color-accent-text);
     }
   }
 }
@@ -108,21 +154,50 @@
   &__label {
     display: flex;
     align-items: center;
-    gap: var(--space-1);
-    height: 24px;
-    padding-left: var(--space-2);
-    color: var(--color-text-muted);
+    gap: 6px;
+    height: 28px;
+    margin: 0 6px;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+    font-weight: 500;
     white-space: nowrap;
+
+    &:hover {
+      background: var(--color-bg-hover);
+    }
   }
 
   &__chevron {
-    width: 1em;
-    text-align: center;
+    flex: none;
+    color: var(--color-text-muted);
+    transition: transform 120ms ease-out;
+
+    &--closed {
+      transform: rotate(-90deg);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  &__name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__count {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    font-weight: 400;
   }
 
   &__children {
     margin: 0;
-    padding: 0 0 0 var(--space-3);
+    padding: 0 0 0 14px;
     list-style: none;
   }
 

@@ -87,6 +87,17 @@ export class ChangesPage {
   protected readonly lfsLocksAvailable = this.submodules.lfsAvailable;
 
   protected readonly hasChanges = computed(() => (this.store.status()?.files.length ?? 0) > 0);
+  /** Eén regel in de werkbalk: hoeveel bestanden, en hoeveel daarvan in de commit of met een conflict. */
+  protected readonly summary = computed(() => {
+    const total = this.store.status()?.files.length ?? 0;
+    const conflicts = this.store.conflicted().length;
+
+    if (total === 0) {
+      return '';
+    }
+
+    return `${plural(total, 'file')} · ${conflicts > 0 ? plural(conflicts, 'conflict') : `${this.store.staged().length} in the commit`}`;
+  });
   protected readonly errorMessage = errorText(this.store.error);
   protected readonly actionErrorMessage = errorText(this.store.actionError);
   /** De kop boven de diff: het pad, bij een hernoeming met het oude pad erbij. */

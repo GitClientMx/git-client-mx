@@ -115,6 +115,10 @@
     color: var(--color-accent);
     cursor: pointer;
 
+    app-icon[data-icon] {
+      color: inherit;
+    }
+
     &:hover:not(:disabled) {
       background: color-mix(in srgb, var(--color-accent) 20%, transparent);
     }

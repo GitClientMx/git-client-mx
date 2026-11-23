@@ -1,24 +1,19 @@
 <section class="files" aria-label="Changed files">
   <div class="files__toolbar" role="toolbar" aria-label="File view">
-    <button type="button" class="button button--small" [attr.aria-pressed]="view() === 'list'" (click)="view.set('list')">
-      <app-icon name="list" [size]="14" />
-      List
-    </button>
-    <button type="button" class="button button--small" [attr.aria-pressed]="view() === 'tree'" (click)="view.set('tree')">
-      <app-icon name="tree" [size]="14" />
-      Tree
-    </button>
-    <button
-      type="button"
-      class="button button--small files__stash"
-      [disabled]="!canStash()"
-      title="Temporarily set your local changes aside (stash)"
-      (click)="stashChanges()"
-    >
+    <div class="view-switch" role="radiogroup" aria-label="Show as">
+      <button type="button" role="radio" class="view-switch__option" title="List" aria-label="List" [attr.aria-checked]="view() === 'list'" (click)="view.set('list')">
+        <app-icon name="list" [size]="14" />
+      </button>
+      <button type="button" role="radio" class="view-switch__option" title="Tree" aria-label="Tree" [attr.aria-checked]="view() === 'tree'" (click)="view.set('tree')">
+        <app-icon name="tree" [size]="14" />
+      </button>
+    </div>
+    <span class="files__summary">{{ summary() }}</span>
+    <button type="button" class="quiet" [disabled]="!canStash()" title="Put all changes aside, to pick them up later (stash)" (click)="stashChanges()">
       <app-icon name="stash" [size]="14" />
-      Stash
+      Park…
     </button>
-    <button type="button" class="button button--small" title="Refresh status" aria-label="Refresh status" (click)="store.refresh()">
+    <button type="button" class="quiet quiet--icon" title="Refresh" aria-label="Refresh status" (click)="store.refresh()">
       <app-icon name="refresh" [size]="14" />
     </button>
   </div>
@@ -44,7 +39,7 @@
   <div class="files__lists">
     @if (store.conflicted().length > 0) {
       <div class="group">
-        <div class="group__header">
+        <div class="group__header group__header--danger">
           <h2 class="group__title">Conflicts <span class="group__count">{{ store.conflicted().length }}</span></h2>
         </div>
         <app-file-list
@@ -62,11 +57,19 @@
     <!-- Een rechtsklik naast de bestanden (op de kop of eronder) geldt voor de hele groep. -->
     <div class="group" [cdkContextMenuTriggerFor]="stagedMenu">
       <div class="group__header">
-        <h2 class="group__title">Staged <span class="group__count">{{ store.staged().length }}</span></h2>
-        <div class="group__actions">
-          <button type="button" class="button button--small" [disabled]="store.staged().length === 0 || store.busy()" (click)="unstageAll()">Unstage all</button>
-        </div>
+        <h2 class="group__title">In the commit <span class="group__count">{{ store.staged().length }}</span></h2>
+        @if (store.staged().length > 0) {
+          <div class="group__actions">
+            <button type="button" class="quiet" [disabled]="store.busy()" (click)="unstageAll()">
+              <app-icon name="minus" [size]="12" />
+              Unstage all
+            </button>
+          </div>
+        }
       </div>
+      @if (store.staged().length === 0 && store.unstaged().length > 0) {
+        <p class="group__empty">Nothing in the commit yet. Press + on a file, or Stage all.</p>
+      }
       <app-file-list
         area="staged"
         label="Staged files"
@@ -81,11 +84,19 @@
 
     <div class="group" [cdkContextMenuTriggerFor]="unstagedMenu">
       <div class="group__header">
-        <h2 class="group__title">Unstaged <span class="group__count">{{ store.unstaged().length }}</span></h2>
-        <div class="group__actions">
-          <button type="button" class="button button--small" [disabled]="store.unstaged().length === 0 || store.busy()" (click)="discardAll()">Discard all</button>
-          <button type="button" class="button button--small" [disabled]="store.unstaged().length === 0 || store.busy()" (click)="stageAll()">Stage all</button>
-        </div>
+        <h2 class="group__title">Changes <span class="group__count">{{ store.unstaged().length }}</span></h2>
+        @if (store.unstaged().length > 0) {
+          <div class="group__actions">
+            <button type="button" class="quiet quiet--danger" [disabled]="store.busy()" title="Throw away all changes that are not in the commit" (click)="discardAll()">
+              <app-icon name="undo" [size]="12" />
+              Discard all…
+            </button>
+            <button type="button" class="quiet quiet--accent" [disabled]="store.busy()" (click)="stageAll()">
+              <app-icon name="plus" [size]="12" />
+              Stage all
+            </button>
+          </div>
+        }
       </div>
       <app-file-list
         area="unstaged"

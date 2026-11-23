@@ -1,6 +1,6 @@
 <ng-template #row let-file>
-  <span class="file__badge" [class]="'tone--' + badge(file).tone" [title]="badge(file).title">{{ badge(file).letter }}</span>
-  <span class="file__name">{{ name(file) }}</span>
+  <span class="file__badge" [class]="'file__badge tone--' + badge(file).tone" [title]="badge(file).title">{{ badge(file).letter }}</span>
+  <span class="file__name" [class.file__name--deleted]="badge(file).tone === 'deleted'">{{ name(file) }}</span>
   @if (file.submodule) {
     <span class="file__tag" [title]="submoduleTitle(file)">submodule</span>
   }
@@ -9,11 +9,21 @@
   }
   <span class="file__actions">
     @if (canDiscard()) {
-      <button type="button" class="file__action" tabindex="-1" title="Discard changes" aria-label="Discard changes" [disabled]="busy()" (click)="onDiscard($event, file)">↺</button>
+      <button type="button" class="file__action" tabindex="-1" title="Discard changes" aria-label="Discard changes" [disabled]="busy()" (click)="onDiscard($event, file)">
+        <app-icon name="undo" [size]="12" />
+      </button>
     }
     @if (canToggle()) {
-      <button type="button" class="file__action" tabindex="-1" [title]="toggleLabel()" [attr.aria-label]="toggleLabel()" [disabled]="busy()" (click)="onToggle($event, file)">
-        {{ toggleIcon() }}
+      <button
+        type="button"
+        class="file__action file__action--toggle"
+        tabindex="-1"
+        [title]="toggleLabel()"
+        [attr.aria-label]="toggleLabel()"
+        [disabled]="busy()"
+        (click)="onToggle($event, file)"
+      >
+        <app-icon [name]="toggleIcon()" [size]="12" />
       </button>
     }
   </span>
@@ -43,11 +53,14 @@
     }
   </ul>
 } @else {
+  @if (prefix(); as shared) {
+    <p class="files__prefix mono" [title]="shared.key">{{ shared.key }}/</p>
+  }
   <ul ngTree #fileTree="ngTree" class="files" selectionMode="follow" [value]="value()" (valueChange)="onValueChange($event)" [attr.aria-label]="label()">
-    <ng-container [ngTemplateOutlet]="nodes" [ngTemplateOutletContext]="{ $implicit: tree(), parent: fileTree }" />
+    <ng-container [ngTemplateOutlet]="nodeList" [ngTemplateOutletContext]="{ $implicit: nodes(), parent: fileTree }" />
   </ul>
 
-  <ng-template #nodes let-list let-parent="parent">
+  <ng-template #nodeList let-list let-parent="parent">
     @for (node of list; track node.key) {
       @if (node.item) {
         <li
@@ -77,10 +90,14 @@
           [cdkContextMenuTriggerFor]="folderMenu"
           [cdkContextMenuTriggerData]="{ $implicit: node }"
         >
-          <span class="folder__label" [title]="node.key"><span class="folder__chevron" aria-hidden="true">{{ folder.expanded() ? '▾' : '▸' }}</span>{{ node.label }}</span>
+          <span class="folder__label" [title]="node.key">
+            <app-icon class="folder__chevron" [class.folder__chevron--closed]="!folder.expanded()" name="chevron" [size]="12" />
+            <span class="folder__name">{{ node.label }}</span>
+            <span class="folder__count">{{ countIn(node) }}</span>
+          </span>
           <ul role="group" class="folder__children">
             <ng-template ngTreeItemGroup #group="ngTreeItemGroup" [ownedBy]="folder">
-              <ng-container [ngTemplateOutlet]="nodes" [ngTemplateOutletContext]="{ $implicit: node.children, parent: group }" />
+              <ng-container [ngTemplateOutlet]="nodeList" [ngTemplateOutletContext]="{ $implicit: node.children, parent: group }" />
             </ng-template>
           </ul>
         </li>
