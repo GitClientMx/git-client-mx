@@ -95,9 +95,11 @@ interne link.
 
 Publiceren doet [.forgejo/workflows/site.yml](../.forgejo/workflows/site.yml) op
 https://martijnschimmel.codeberg.page/git-client-mx/. Een push naar `main` die `site/` raakt bouwt op
-de eigen runner (zie CI hierboven) en publiceert met de git-pages-action van Codeberg; een pull
-request bouwt alleen. Er is geen `pages`-branch en geen webhook nodig. Omdat de workflow niet op
-Codeberg draait, gebruikt de action het secret `ACCESS_TOKEN` in plaats van de token van de workflow.
+de eigen runner (zie CI hierboven) en publiceert met `git-pages-cli` (vaste versie, gecontroleerd op
+SHA-256); een pull request bouwt alleen. Er is geen `pages`-branch en geen webhook nodig. Omdat de
+workflow niet op Codeberg draait, gebruikt hij het secret `ACCESS_TOKEN` in plaats van de token van
+de workflow. De git-pages-action zelf werkt op deze runner niet: als Docker-action botst hij met de
+`--add-host` uit de runnerconfig.
 Dat is de huidige methode (git-pages); de oude Pages Server v2 krijgen nieuwe gebruikers niet meer.
 De site draait onder het subpad `/git-client-mx/`, dus de pagina's linken relatief.
 

@@ -1,7 +1,7 @@
 # De handleiding (site/) bouwen en op Codeberg Pages zetten: https://martijnschimmel.codeberg.page/git-client-mx/
 #
-# Bij een push naar main die site/ raakt, wordt de site gebouwd en gepubliceerd met de git-pages-
-# action. Een pull request bouwt alleen: de build controleert elke interne link, dus een dode link
+# Bij een push naar main die site/ raakt, wordt de site gebouwd en gepubliceerd met git-pages-cli
+# (de CLI van git-pages). Een pull request bouwt alleen: de build controleert elke interne link, dus een dode link
 # valt daar al op. Met "Run workflow" kan het ook met de hand. Zie docs/ONTWIKKELEN.md.
 #
 # Dit draait op de eigen Forgejo met de runner `knorretje` (zie ci.yml); op Codeberg slaat de job zich over.
@@ -10,8 +10,7 @@
 # hetzelfde als in release.yml.
 #
 # De acties staan op een commit en niet op een tag: een tag kan verschuiven, en de job heeft het token van
-# Codeberg. Bijwerken: `git ls-remote https://code.forgejo.org/actions/<naam>.git` en
-# `git ls-remote https://codeberg.org/git-pages/action.git`.
+# Codeberg. Bijwerken: `git ls-remote https://code.forgejo.org/actions/<naam>.git`; git-pages-cli staat hieronder.
 name: Site
 
 on:
@@ -56,11 +55,21 @@ jobs:
 
       # Alleen vanaf main: een pull request of een test op een andere branch mag de gepubliceerde
       # site niet vervangen.
+      #
+      # Met git-pages-cli zelf en niet met de action van git-pages: dat is een Docker-action, en de runner start
+      # die in een eigen container op het netwerk van de job, wat botst met de --add-host uit zijn config
+      # ("conflicting options: custom host-to-IP mapping and the network mode", run 47). Dezelfde versie als
+      # in de action (v1.13.0), gecontroleerd op een vaste SHA-256. Het token gaat via de omgeving, niet als
+      # argument.
       - name: Publiceren op Codeberg Pages
         if: ${{ forge.ref == 'refs/heads/main' }}
-        uses: https://codeberg.org/git-pages/action@2b24bbb7ff943d3c8fe1df91326adec66daea6dd # v2.2.0
-        with:
-          site: https://martijnschimmel.codeberg.page/git-client-mx/
-          token: ${{ secrets.ACCESS_TOKEN }}
-          source: site/dist/
-          comment: ${{ forge.sha }}
+        env:
+          GIT_PAGES_TOKEN: ${{ secrets.ACCESS_TOKEN }}
+          GIT_PAGES_CLI_SHA256: dca13dee2bdc4b26d19840a25904c93d6514578688c78d54ddee61c00901cf37
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/git-pages-cli" \
+            https://codeberg.org/git-pages/git-pages-cli/releases/download/v1.13.0/git-pages-cli.linux-amd64
+          echo "$GIT_PAGES_CLI_SHA256  $RUNNER_TEMP/git-pages-cli" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/git-pages-cli"
+          "$RUNNER_TEMP/git-pages-cli" https://martijnschimmel.codeberg.page/git-client-mx/ \
+            --parents --upload-dir=site/dist/ --comment="${{ forge.sha }}"
