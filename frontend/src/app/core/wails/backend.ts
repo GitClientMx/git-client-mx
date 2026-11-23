@@ -216,6 +216,10 @@ import {
   PullRequestResult,
   PullRequestSupport,
   RequestInfo,
+  RepositoryActivity,
+  RunInfo,
+  IssueItem,
+  RequestItem,
   ReviewThreads,
   LocalThread,
   LocalThreadStatus,
@@ -435,6 +439,10 @@ export type {
   PullRequestResult,
   PullRequestSupport,
   RequestInfo,
+  RepositoryActivity,
+  RunInfo,
+  IssueItem,
+  RequestItem,
   ReviewThread,
   ReviewThreads,
   LocalThread,
@@ -1357,6 +1365,15 @@ export class Backend {
   pullRequestStatus(root: string, branch: string): Promise<RequestInfo> {
 
     return call(() => ForgeService.PullRequestStatus(root, branch));
+  }
+
+  /**
+   * De laatste runs van CI, en de open issues en pull requests, van de forge achter de remote. Alleen lezen. Een lijst kan leeg zijn
+   * omdat er niets is of omdat de app er niet bij kan; `reason` zegt dan welk van de twee.
+   */
+  repositoryActivity(root: string): Promise<RepositoryActivity> {
+
+    return call(() => ForgeService.RepositoryActivity(root));
   }
 
   /** Pusht de branch en maakt er bij de forge een pull of merge request van. */

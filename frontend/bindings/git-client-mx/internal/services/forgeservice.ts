@@ -127,6 +127,16 @@ export function Repositories(host: string): $CancellablePromise<$models.ForgeRep
 }
 
 /**
+ * RepositoryActivity geeft de laatste runs, en de open issues en pull requests, van de forge achter de remote van root.
+ * Fouten van de forge geven geen fout maar een Reason: de tab laat dan zien waarom hij leeg is.
+ */
+export function RepositoryActivity(root: string): $CancellablePromise<$models.RepositoryActivity> {
+    return $Call.ByID(2341415131, root).then(($result: any) => {
+        return $$createType10($result);
+    });
+}
+
+/**
  * SetForgeToken bewaart het token voor host, of haalt het weg als token leeg is. Het token wordt
  * nooit teruggegeven. Zonder versleutelde kluis (buiten Windows) weigert het.
  */
@@ -140,7 +150,7 @@ export function SetForgeToken(host: string, token: string): $CancellablePromise<
  */
 export function SigningKeySupport(root: string): $CancellablePromise<$models.SigningKeySupport> {
     return $Call.ByID(3816798467, root).then(($result: any) => {
-        return $$createType10($result);
+        return $$createType11($result);
     });
 }
 
@@ -155,4 +165,5 @@ const $$createType6 = $models.PullRequestSupport.createFrom;
 const $$createType7 = $models.ReleasePageInfo.createFrom;
 const $$createType8 = $models.ForgeRepository.createFrom;
 const $$createType9 = $Create.Array($$createType8);
-const $$createType10 = $models.SigningKeySupport.createFrom;
+const $$createType10 = $models.RepositoryActivity.createFrom;
+const $$createType11 = $models.SigningKeySupport.createFrom;
