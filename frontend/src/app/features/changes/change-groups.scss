@@ -1,0 +1,41 @@
+// De groepen van Changes (canvas D7); de groepen zelf staan in styles/_change-groups.scss, zodat een
+// pagina er eigen groepen bij kan zetten die er hetzelfde uitzien.
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.files {
+  // List/Tree, de samenvatting, Park… en verversen: één rustige regel.
+  &__toolbar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 var(--space-2);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  &__summary {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__lists {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  &__empty {
+    padding: var(--space-4) var(--space-3);
+    color: var(--color-text-muted);
+  }
+}

@@ -1,0 +1,78 @@
+// Een groep bestanden met een klein label, een teller en rustige knoppen (docs/ONTWERPTAAL.md, De
+// bestandenlijst): In the commit, Changes, Conflicts, en in Changes ook Submodules en LFS locks.
+.change-group {
+  padding-bottom: var(--space-2);
+
+  & + & {
+    border-top: 1px solid var(--color-border);
+  }
+
+  // Is de kolom te smal voor kop en knoppen samen, dan gaan de knoppen als geheel naar de regel
+  // eronder; de tekst in een knop breekt nooit.
+  &__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: 36px;
+    padding: var(--space-1) var(--space-2) 0 var(--space-3);
+  }
+
+  &__actions {
+    display: flex;
+    gap: 2px;
+    margin-left: auto;
+  }
+
+  // Een klein label met een teller in een putje, zoals in de dossiers.
+  &__title {
+    display: flex;
+    flex: 1 0 auto;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  &__count {
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--color-bg-sunken);
+    color: var(--color-text);
+    font-size: 11px;
+    letter-spacing: 0;
+    line-height: 18px;
+    text-align: center;
+  }
+
+  &__header--danger &__title {
+    color: var(--color-danger);
+  }
+
+  &__header--danger &__count {
+    background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+    color: var(--color-danger);
+  }
+
+  // Een lege groep zegt wat je kunt doen, in een gestippeld vak.
+  &__empty {
+    margin: var(--space-1) var(--space-3);
+    padding: var(--space-3);
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-md);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  &__note {
+    padding: 0 var(--space-3) var(--space-1);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+}

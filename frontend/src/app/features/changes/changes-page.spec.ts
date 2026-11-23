@@ -150,7 +150,7 @@ describe('ChangesPage', () => {
 
   it('staget met een rechtsklik naast de bestanden de hele groep', async () => {
     const root = await render();
-    const unstaged = [...root.querySelectorAll('.group__header')].find((header) => header.textContent?.includes('Changes'));
+    const unstaged = [...root.querySelectorAll('.change-group__header')].find((header) => header.textContent?.includes('Changes'));
 
     rightClick(unstaged);
     await vi.waitFor(() => expect(menuLabels()).toEqual(['Stage all', 'Discard all…']));
@@ -269,7 +269,7 @@ describe('ChangesPage', () => {
 
     function titles(root: HTMLElement): string[] {
 
-      return [...root.querySelectorAll('.group__title')].map((title) => title.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+      return [...root.querySelectorAll('.change-group__title')].map((title) => title.textContent?.replace(/\s+/g, ' ').trim() ?? '');
     }
 
     it('noemt de groepen In the commit en Changes, met rustige knoppen en een samenvatting', async () => {
@@ -277,8 +277,8 @@ describe('ChangesPage', () => {
 
       expect(titles(root)).toEqual(['In the commit 1', 'Changes 2']);
       expect(root.querySelector('.files__summary')?.textContent).toBe('3 files · 1 in the commit');
-      expect([...root.querySelectorAll('.group__actions .quiet')].map((button) => button.textContent?.trim())).toEqual(['Unstage all', 'Discard all…', 'Stage all']);
-      expect(root.querySelector('.group__empty')).toBeNull();
+      expect([...root.querySelectorAll('.change-group__actions .quiet')].map((button) => button.textContent?.trim())).toEqual(['Unstage all', 'Discard all…', 'Stage all']);
+      expect(root.querySelector('.change-group__empty')).toBeNull();
     });
 
     it('zegt wat je moet doen zolang er niets in de commit zit', async () => {
@@ -286,8 +286,8 @@ describe('ChangesPage', () => {
 
       const root = await render();
 
-      expect(root.querySelector('.group__empty')?.textContent).toContain('Nothing in the commit yet');
-      expect([...root.querySelectorAll('.group__actions .quiet')].map((button) => button.textContent?.trim())).toEqual(['Discard all…', 'Stage all']);
+      expect(root.querySelector('.change-group__empty')?.textContent).toContain('Nothing in the commit yet');
+      expect([...root.querySelectorAll('.change-group__actions .quiet')].map((button) => button.textContent?.trim())).toEqual(['Discard all…', 'Stage all']);
     });
 
     it('zet in de boom de map die alles deelt één keer boven de bestanden', async () => {

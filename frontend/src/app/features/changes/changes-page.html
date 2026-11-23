@@ -1,127 +1,31 @@
 <section class="files" aria-label="Changed files">
-  <div class="files__toolbar" role="toolbar" aria-label="File view">
-    <div class="view-switch" role="radiogroup" aria-label="Show as">
-      <button type="button" role="radio" class="view-switch__option" title="List" aria-label="List" [attr.aria-checked]="view() === 'list'" (click)="view.set('list')">
-        <app-icon name="list" [size]="14" />
-      </button>
-      <button type="button" role="radio" class="view-switch__option" title="Tree" aria-label="Tree" [attr.aria-checked]="view() === 'tree'" (click)="view.set('tree')">
-        <app-icon name="tree" [size]="14" />
-      </button>
-    </div>
-    <span class="files__summary">{{ summary() }}</span>
-    <button type="button" class="quiet" [disabled]="!canStash()" title="Put all changes aside, to pick them up later (stash)" (click)="stashChanges()">
-      <app-icon name="stash" [size]="14" />
-      Park…
-    </button>
-    <button type="button" class="quiet quiet--icon" title="Refresh" aria-label="Refresh status" (click)="store.refresh()">
-      <app-icon name="refresh" [size]="14" />
-    </button>
-  </div>
+  <app-change-groups class="files__groups">
+    <div changeNotices>
+    @if (errorMessage(); as message) {
+      <app-error-banner [message]="message" [detail]="store.error()?.detail ?? ''" [closable]="false">
+        <app-ask-claude [error]="store.error()" />
+      </app-error-banner>
+    }
 
-  @if (errorMessage(); as message) {
-    <app-error-banner [message]="message" [detail]="store.error()?.detail ?? ''" [closable]="false">
-      <app-ask-claude [error]="store.error()" />
+    @if (actionErrorMessage(); as message) {
+      <app-error-banner [message]="message" [detail]="store.actionError()?.detail ?? ''" (dismissed)="store.dismissActionError()">
+        <app-ask-claude [error]="store.actionError()" />
     </app-error-banner>
-  }
-
-  @if (actionErrorMessage(); as message) {
-    <app-error-banner [message]="message" [detail]="store.actionError()?.detail ?? ''" (dismissed)="store.dismissActionError()">
-      <app-ask-claude [error]="store.actionError()" />
-  </app-error-banner>
-  }
-
-  @if (submodules.lfsMissing()) {
-    @defer {
-      <app-lfs-notice />
-    }
-  }
-
-  <div class="files__lists">
-    @if (store.conflicted().length > 0) {
-      <div class="group">
-        <div class="group__header group__header--danger">
-          <h2 class="group__title">Conflicts <span class="group__count">{{ store.conflicted().length }}</span></h2>
-        </div>
-        <app-file-list
-          area="conflicted"
-          label="Conflicted files"
-          [files]="store.conflicted()"
-          [view]="view()"
-          [selected]="selected('conflicted')"
-          [busy]="store.busy()"
-          (selectFile)="select('conflicted', $event)"
-        />
-      </div>
     }
 
-    <!-- Een rechtsklik naast de bestanden (op de kop of eronder) geldt voor de hele groep. -->
-    <div class="group" [cdkContextMenuTriggerFor]="stagedMenu">
-      <div class="group__header">
-        <h2 class="group__title">In the commit <span class="group__count">{{ store.staged().length }}</span></h2>
-        @if (store.staged().length > 0) {
-          <div class="group__actions">
-            <button type="button" class="quiet" [disabled]="store.busy()" (click)="unstageAll()">
-              <app-icon name="minus" [size]="12" />
-              Unstage all
-            </button>
-          </div>
-        }
-      </div>
-      @if (store.staged().length === 0 && store.unstaged().length > 0) {
-        <p class="group__empty">Nothing in the commit yet. Press + on a file, or Stage all.</p>
+    @if (submodules.lfsMissing()) {
+      @defer {
+        <app-lfs-notice />
       }
-      <app-file-list
-        area="staged"
-        label="Staged files"
-        [files]="store.staged()"
-        [view]="view()"
-        [selected]="selected('staged')"
-        [busy]="store.busy()"
-        (selectFile)="select('staged', $event)"
-        (toggleStaged)="unstage($event)"
-      />
-    </div>
-
-    <div class="group" [cdkContextMenuTriggerFor]="unstagedMenu">
-      <div class="group__header">
-        <h2 class="group__title">Changes <span class="group__count">{{ store.unstaged().length }}</span></h2>
-        @if (store.unstaged().length > 0) {
-          <div class="group__actions">
-            <button type="button" class="quiet quiet--danger" [disabled]="store.busy()" title="Throw away all changes that are not in the commit" (click)="discardAll()">
-              <app-icon name="undo" [size]="12" />
-              Discard all…
-            </button>
-            <button type="button" class="quiet quiet--accent" [disabled]="store.busy()" (click)="stageAll()">
-              <app-icon name="plus" [size]="12" />
-              Stage all
-            </button>
-          </div>
-        }
-      </div>
-      <app-file-list
-        area="unstaged"
-        label="Unstaged files"
-        [files]="store.unstaged()"
-        [view]="view()"
-        [selected]="selected('unstaged')"
-        [busy]="store.busy()"
-        (selectFile)="select('unstaged', $event)"
-        (toggleStaged)="stage($event)"
-        (discard)="discard($event)"
-        (ignore)="ignore($event)"
-      />
-    </div>
-
-    @if (store.status() !== null && !hasChanges()) {
-      <p class="files__empty">No changes. The working tree matches the last commit.</p>
     }
+    </div>
 
     <!-- Alleen met submodules; de lijst zelf laadt pas dan (zie features/submodules). -->
     @if (submodules.list().length > 0) {
-      <div class="group">
-        <div class="group__header">
-          <h2 class="group__title">Submodules <span class="group__count">{{ submodules.list().length }}</span></h2>
-          <div class="group__actions">
+      <div class="change-group">
+        <div class="change-group__header">
+          <h2 class="change-group__title">Submodules <span class="change-group__count">{{ submodules.list().length }}</span></h2>
+          <div class="change-group__actions">
             <button
               type="button"
               class="button button--small"
@@ -141,15 +45,15 @@
 
     <!-- Alleen met Git LFS en git-lfs; de sloten vraagt de store pas dan aan de server (zie features/submodules). -->
     @if (lfsLocksAvailable()) {
-      <div class="group">
-        <div class="group__header">
-          <h2 class="group__title">
+      <div class="change-group">
+        <div class="change-group__header">
+          <h2 class="change-group__title">
             LFS locks
             @if (lfsLocks.loaded()) {
-              <span class="group__count">{{ lfsLocks.locks().length }}</span>
+              <span class="change-group__count">{{ lfsLocks.locks().length }}</span>
             }
           </h2>
-          <div class="group__actions">
+          <div class="change-group__actions">
             <button
               type="button"
               class="button button--small"
@@ -197,7 +101,7 @@
         }
       </div>
     }
-  </div>
+  </app-change-groups>
 
   <app-commit-panel />
 </section>
@@ -272,33 +176,3 @@
     }
   </app-diff-panel>
 }
-
-<ng-template #stagedMenu>
-  <div class="menu" cdkMenu>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.staged().length === 0 || store.busy()" (cdkMenuItemTriggered)="unstageAll()">
-      <app-icon name="minus" [size]="14" />
-      <span>Unstage all</span>
-    </button>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.staged().length === 0" (cdkMenuItemTriggered)="patches.copy(stagedPatch())">
-      <app-icon name="copy" [size]="14" />
-      <span>Copy staged changes as patch</span>
-    </button>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.staged().length === 0" (cdkMenuItemTriggered)="patches.save(stagedPatch())">
-      <app-icon name="apply" [size]="14" />
-      <span>Save staged changes as patch…</span>
-    </button>
-  </div>
-</ng-template>
-
-<ng-template #unstagedMenu>
-  <div class="menu" cdkMenu>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.unstaged().length === 0 || store.busy()" (cdkMenuItemTriggered)="stageAll()">
-      <app-icon name="plus" [size]="14" />
-      <span>Stage all</span>
-    </button>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.unstaged().length === 0 || store.busy()" (cdkMenuItemTriggered)="discardAll()">
-      <app-icon name="undo" [size]="14" />
-      <span>Discard all…</span>
-    </button>
-  </div>
-</ng-template>

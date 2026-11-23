@@ -1,12 +1,10 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { Area, ChangesStore, LineAction } from '../../core/state/changes-store';
+import { ChangesStore, LineAction } from '../../core/state/changes-store';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { LfsLockStore } from '../../core/state/lfs-lock-store';
 import { RepositoryStore } from '../../core/state/repository-store';
-import { StashStore } from '../../core/state/stash-store';
 import { SubmoduleStore } from '../../core/state/submodule-store';
 import { ChangeKind, SubmoduleState } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
@@ -20,22 +18,18 @@ import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
 import { CommitPanel } from './commit-panel';
 import { ConflictPanel } from './conflict-panel';
-import { FileList, FileView, historyPath } from './file-list';
+import { ChangeGroups } from './change-groups';
+import { historyPath } from './file-list';
 import { AskClaude } from '../assistant/ask-claude';
-import { stashChanges } from '../stash/stash-dialog';
 import { PluralPipe } from '../../shared/ui/plural-pipe';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { HotspotHint } from '../history/hotspot-hint';
-import { plural } from '../../shared/format';
-import { askIgnore } from './ignore-dialog';
-import { PatchActions, stagedPatch } from '../patches/patch-actions';
 import { LfsLockList } from '../submodules/lfs-lock-list';
 import { lockFileWithPrompt } from '../submodules/lfs-lock-dialog';
 import { LfsNotice } from '../submodules/lfs-notice';
 import { SubmoduleList } from '../submodules/submodule-list';
 
 const LIST_WIDTH_KEY = 'changes-list-width';
-const VIEW_KEY = 'changes-view';
 
 /**
  * De weergave Wijzigingen: links de gewijzigde bestanden en het commitpaneel, rechts de diff van
@@ -51,7 +45,7 @@ const VIEW_KEY = 'changes-view';
     ErrorBanner,
     HotspotHint,
     PluralPipe,
-    FileList,
+    ChangeGroups,
     CommitPanel,
     ConflictPanel,
     DiffPanel,
@@ -61,9 +55,6 @@ const VIEW_KEY = 'changes-view';
     LfsLockList,
     LfsNotice,
     SubmoduleList,
-    CdkContextMenuTrigger,
-    CdkMenu,
-    CdkMenuItem,
   ],
   templateUrl: './changes-page.html',
   styleUrl: './changes-page.scss',
@@ -74,30 +65,16 @@ export class ChangesPage {
 
   protected readonly store = inject(ChangesStore);
   private readonly dialog = inject(Dialog);
-  protected readonly stash = inject(StashStore);
   protected readonly navigation = inject(FileNavigation);
   protected readonly submodules = inject(SubmoduleStore);
   protected readonly lfsLocks = inject(LfsLockStore);
   private readonly repositories = inject(RepositoryStore);
 
   protected readonly listWidth = signal(Number(read(LIST_WIDTH_KEY)) || 340);
-  protected readonly view = signal<FileView>(read(VIEW_KEY) === 'tree' ? 'tree' : 'list');
 
   /** De repository gebruikt Git LFS en git-lfs is er: dan zijn er locks, en toont de pagina ze. */
   protected readonly lfsLocksAvailable = this.submodules.lfsAvailable;
 
-  protected readonly hasChanges = computed(() => (this.store.status()?.files.length ?? 0) > 0);
-  /** Eén regel in de werkbalk: hoeveel bestanden, en hoeveel daarvan in de commit of met een conflict. */
-  protected readonly summary = computed(() => {
-    const total = this.store.status()?.files.length ?? 0;
-    const conflicts = this.store.conflicted().length;
-
-    if (total === 0) {
-      return '';
-    }
-
-    return `${plural(total, 'file')} · ${conflicts > 0 ? plural(conflicts, 'conflict') : `${this.store.staged().length} in the commit`}`;
-  });
   protected readonly errorMessage = errorText(this.store.error);
   protected readonly actionErrorMessage = errorText(this.store.actionError);
   /** De kop boven de diff: het pad, bij een hernoeming met het oude pad erbij. */
@@ -241,13 +218,9 @@ export class ChangesPage {
     return 'The submodule has new files that are not committed in it yet. Open it as a tab to see and commit them.';
   });
 
-  /** Opbergen kan met wijzigingen en zonder conflicten: git kan een conflict niet opbergen. */
-  protected readonly canStash = computed(() => this.hasChanges() && this.store.conflicted().length === 0 && !this.stash.busy());
-
   constructor() {
 
     effect(() => write(LIST_WIDTH_KEY, String(this.listWidth())));
-    effect(() => write(VIEW_KEY, this.view()));
 
     // De sloten vragen git-lfs en een server: pas als de repository LFS gebruikt, en met de root erbij,
     // zodat de sloten van een andere repository nooit blijven staan.
@@ -266,23 +239,10 @@ export class ChangesPage {
     await lockFileWithPrompt(this.dialog, this.lfsLocks);
   }
 
-  /** Bergt de lokale wijzigingen op, na een vraag om een omschrijving. */
-  protected stashChanges(): void {
-
-    void stashChanges(this.dialog, this.stash, this.store);
-  }
-
   /** Haalt submodules op en zet ze op de vastgelegde commit; een lege lijst is allemaal. */
   protected updateSubmodules(paths: string[]): void {
 
     void this.submodules.update(paths);
-  }
-
-  protected selected(area: Area): string | null {
-
-    const selection = this.store.selection();
-
-    return selection?.area === area ? selection.path : null;
   }
 
   protected toggleLine(toggle: LineToggle): void {
@@ -313,89 +273,6 @@ export class ChangesPage {
     }
 
     await this.store.applyLines(action, hunk);
-  }
-
-  protected select(area: Area, path: string): void {
-
-    this.store.select({ path, area });
-  }
-
-  protected stage(paths: string[]): void {
-
-    void this.store.stage(paths);
-  }
-
-  protected unstage(paths: string[]): void {
-
-    void this.store.unstage(paths);
-  }
-
-  protected stageAll(): void {
-
-    void this.store.stage(this.store.unstaged().map((f) => f.path));
-  }
-
-  protected unstageAll(): void {
-
-    void this.store.unstage(this.store.staged().map((f) => f.path));
-  }
-
-  /**
-   * Negeert een bestand: de dialoog laat het bereik kiezen (dit bestand, de extensie, de naam, de map), en de
-   * regel komt onderaan .gitignore. Een bestand dat al gevolgd wordt, blijft gevolgd: dan biedt de app aan het uit
-   * de index te halen (git rm --cached). Ongedaan maken zet .gitignore terug.
-   */
-  protected readonly patches = inject(PatchActions);
-  protected readonly stagedPatch = stagedPatch;
-
-  protected async ignore(path: string): Promise<void> {
-
-    const options = await this.store.ignoreOptions(path);
-    const scope = await askIgnore(this.dialog, path, options);
-
-    if (scope === null) {
-      return;
-    }
-
-    const result = await this.store.ignore(path, scope);
-
-    if (result === null || result.tracked.length === 0) {
-      return;
-    }
-
-    const list = result.tracked.slice(0, 8).join('\n') + (result.tracked.length > 8 ? `\n… and ${result.tracked.length - 8} more` : '');
-    const stop = await confirm(this.dialog, {
-      title: `${plural(result.tracked.length, 'file')} already tracked`,
-      message:
-        `"${result.pattern}" is in .gitignore, but git keeps tracking files it already tracks:\n${list}\n\n` +
-        'Stop tracking them? They stay in your working tree; the removal is staged, so commit it to finish. Unstage brings the tracking back.',
-      confirm: 'Stop tracking',
-    });
-
-    if (stop) {
-      await this.store.stopTracking(result.tracked);
-    }
-  }
-
-  protected async discard(paths: string[]): Promise<void> {
-
-    const single = paths.length === 1;
-    const message = single ? `The changes in ${paths[0]} will be lost.` : `The changes in ${paths.length} files will be lost.`;
-    const ok = await confirm(this.dialog, {
-      title: single ? 'Discard changes?' : `Discard changes in ${paths.length} files?`,
-      message: `${message}\nThe current version is moved to the trash first, so a mistake can be undone.`,
-      confirm: 'Discard',
-      danger: true,
-    });
-
-    if (ok) {
-      await this.store.discard(paths);
-    }
-  }
-
-  protected discardAll(): void {
-
-    void this.discard(this.store.unstaged().map((f) => f.path));
   }
 }
 
