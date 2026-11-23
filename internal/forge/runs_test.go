@@ -47,8 +47,8 @@ func TestGitLabListsTheLatestPipelines(t *testing.T) {
 	if got := runs[0]; got.Name != "Pipeline #12" || got.State != CIPassed || got.Branch != "main" || got.Event != "push" {
 		t.Errorf("first run = %+v", got)
 	}
-	if runs[1].State != CIRunning {
-		t.Errorf("second run = %+v, want running", runs[1])
+	if got := runs[1]; got.State != CIRunning || got.Name != "Pipeline #11 (merge request !3)" || got.Branch != "!3" {
+		t.Errorf("second run = %+v, want a running merge request pipeline", got)
 	}
 }
 

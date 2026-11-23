@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -83,9 +84,14 @@ func (g *GitLabAdapter) ListRuns(ctx context.Context, limit int) ([]Run, error) 
 
 	runs := make([]Run, 0, len(pipelines))
 	for _, pipeline := range pipelines {
+		name, branch := fmt.Sprintf("Pipeline #%d", pipeline.ID), pipeline.Ref
+		if number, ok := mergeRequestOfRef(pipeline.Ref); ok {
+			name, branch = fmt.Sprintf("Pipeline #%d (merge request !%s)", pipeline.ID, number), "!"+number
+		}
+
 		runs = append(runs, Run{
-			Name:    fmt.Sprintf("Pipeline #%d", pipeline.ID),
-			Branch:  pipeline.Ref,
+			Name:    name,
+			Branch:  branch,
 			SHA:     pipeline.SHA,
 			Event:   pipeline.Source,
 			State:   gitlabStatus(pipeline.Status),
@@ -95,4 +101,17 @@ func (g *GitLabAdapter) ListRuns(ctx context.Context, limit int) ([]Run, error) 
 	}
 
 	return runs[:min(len(runs), limit)], nil
+}
+
+// mergeRequestOfRef haalt het nummer uit de ref van een merge-requestpipeline ("refs/merge-requests/3/head"); GitLab
+// zet die ref op de pipeline in plaats van een branchnaam.
+func mergeRequestOfRef(ref string) (string, bool) {
+	rest, ok := strings.CutPrefix(ref, "refs/merge-requests/")
+	if !ok {
+		return "", false
+	}
+
+	number, _, found := strings.Cut(rest, "/")
+
+	return number, found && number != ""
 }
