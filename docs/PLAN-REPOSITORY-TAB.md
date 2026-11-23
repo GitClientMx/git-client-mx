@@ -143,5 +143,8 @@ Alle paden zijn relatief aan de repo-root; regelnummers zijn de stand van 23 nov
   houdt de lijst die faalde zijn vorige inhoud. GitHub anoniem is na een paar vragen `rate-limited` (60 per uur): de
   tab zegt dat.
 - Nog open: de CI-state-naar-label-mapping die op twee plekken staat (`ci-status.ts`, `ReleaseStore.ciOf`; ze mappen naar
-  verschillende uitkomsten, dus samenvoegen levert weinig op), en een nieuwe GitLab-titel voor pipelines uit
-  `refs/merge-requests/…` (nu staat de ref als branch).
+  verschillende uitkomsten, dus samenvoegen levert weinig op).
+- **GitLab-pipelines van merge requests klaar (23 nov. 2026).** GitLab zet op zo'n pipeline de ref
+  `refs/merge-requests/<n>/head` in plaats van een branchnaam. `GitLabAdapter.ListRuns` (`internal/forge/runs.go`) haalt
+  het nummer eruit (`mergeRequestOfRef`): de run heet nu "Pipeline #id (merge request !n)" en de branchkolom toont `!n`.
+  Pipelines van gewone branches blijven ongewijzigd.
