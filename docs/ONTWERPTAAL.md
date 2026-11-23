@@ -232,6 +232,24 @@ bekijkt, wat je zoekt, wat je vraagt.
   zoeken in wijzigingen de tijd, de voortgang en *Stop*.
 - **Wat je vraagt**, rechts: *Ask Claude* en *Explore ▾* (Who wrote what, Tour of the repository).
 
+### Blame
+
+Canvas D15, `features/blame/blame-page` en `blame-aside`. Opgezet zoals Browse files:
+
+- **De kop:** één zin ("As of 8009ac2 on main · 17 lines from 3 commits by 1 author · last changed 4
+  days ago"), *Color the lines by: Age / Commit / Author*, en rechts *Options ▾* (verplaatste regels
+  volgen, en de commits uit `.git-blame-ignore-revs` overslaan; de knop zegt wat er anders staat),
+  *Browse files* en *File history*.
+- **De balk:** Back, het pad als links naar Browse files, bij Age een legenda Older → Newer, en zoeken
+  (*Find, or :42 for a line*; Enter gaat naar de volgende treffer).
+- **Links** de regels. Per blok een streep in de gekozen kleur, op de eerste regel de hash en het
+  onderwerp van de commit (waarom), op de tweede wie en hoe lang geleden. Een klik op een blok of een
+  regelnummer kiest die regel; de andere regels van dezelfde commit lichten op.
+- **Rechts** zonder keuze *Who wrote this file* (de commits met hun regels, de auteurs als balk, wat
+  van een agent kwam, de leeftijd); met een keuze de tabs *Commit* (de commit als dossier: *Show commit*,
+  *Blame before this change*, ⋯, de vraag van de agent, waar zijn regels staan, het bericht) en *Line
+  history* (`git log -L`, het paneel van vroeger).
+
 ### Browse files
 
 Canvas D14, `features/browse/browse-page` en `browse-dossier`. Opgezet zoals de Command log:

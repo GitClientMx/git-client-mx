@@ -1,49 +1,198 @@
+// Blame (canvas D15): een kop met één zin en hoe je kijkt, een balk met de weg en zoeken, links de regels met per blok
+// wie en waarom en een gekleurde streep, rechts het bestand, de gekozen commit of de regelgeschiedenis.
 :host {
   display: flex;
   flex-direction: column;
   height: 100%;
 }
 
-.toolbar {
+.head {
   display: flex;
+  flex: none;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  gap: var(--space-2) var(--space-3);
+  min-height: 60px;
+  padding: 10px var(--space-4);
   border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg);
 
-  &__title {
+  &__text {
     display: flex;
-    flex: 1;
-    align-items: baseline;
-    gap: var(--space-2);
+    flex-direction: column;
     min-width: 0;
+    margin-right: var(--space-2);
   }
 
-  &__path {
+  &__title {
+    margin: 0;
     overflow: hidden;
-    font-size: var(--font-size-md);
+    font-size: var(--font-size-lg);
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  &__where {
-    flex: none;
+  &__file {
+    font-weight: 500;
+  }
+
+  &__summary {
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
+  }
+
+  &__spacer {
+    flex: 1 1 12px;
+  }
+
+  &__divider {
+    width: 1px;
+    height: 22px;
+    background: var(--color-border);
+  }
+}
+
+.tile {
+  display: flex;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-sunken);
+  color: var(--color-text-muted);
+
+  app-icon[data-icon] {
+    color: inherit;
+  }
+}
+
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg-subtle);
+}
+
+.crumbs {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+
+  &__part {
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    color: var(--color-accent);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &__separator {
+    color: var(--color-text-muted);
+  }
+
+  &__current {
+    padding: 0 2px;
+    font-weight: 600;
+  }
+}
+
+// Ouder is lichter, nieuwer donkerder: dezelfde stappen als de streep (blame-summary.ts, AGE_STRENGTH).
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-muted);
+  font-size: 11.5px;
+
+  &__steps {
+    display: flex;
+    gap: 2px;
+  }
+
+  &__step {
+    width: 14px;
+    height: 8px;
+    border-radius: 2px;
+
+    &--1 {
+      background: var(--color-accent);
+    }
+
+    &--2 {
+      background: color-mix(in srgb, var(--color-accent) 65%, transparent);
+    }
+
+    &--3 {
+      background: color-mix(in srgb, var(--color-accent) 40%, transparent);
+    }
+
+    &--4 {
+      background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+    }
+  }
+}
+
+.search {
+  display: flex;
+  flex: 0 1 240px;
+  align-items: center;
+  gap: var(--space-2);
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+
+  &:focus-within {
+    border-color: var(--color-accent);
+  }
+
+  app-icon[data-icon] {
+    color: inherit;
+  }
+
+  &__input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    user-select: text;
+  }
+
+  &__count {
+    font-size: var(--font-size-sm);
+    white-space: nowrap;
   }
 }
 
 // .git-blame-ignore-revs is er, maar Blame kon het niet gebruiken.
 .notice {
   margin: 0;
-  padding: var(--space-1) var(--space-3);
+  padding: var(--space-1) var(--space-4);
   border-bottom: 1px solid var(--color-border);
   color: var(--color-warning);
   font-size: var(--font-size-sm);
 }
 
-// De blame, met rechts het paneel met de geschiedenis van regels als dat open is.
+// De regels, met rechts de kolom over het bestand, de commit of de regelgeschiedenis.
 .body {
   display: flex;
   flex: 1;
@@ -56,9 +205,52 @@
     min-width: 0;
   }
 
-  &__history {
+  &__side {
+    display: flex;
     flex: none;
+    flex-direction: column;
     max-width: 70%;
+    min-height: 0;
+    overflow-y: auto;
+    background: var(--color-bg-subtle);
+  }
+
+  &__history {
+    flex: 1;
+    min-height: 0;
+  }
+}
+
+.tabs {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg);
+
+  &__tab {
+    height: 34px;
+    padding: 0 10px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    cursor: pointer;
+
+    &[aria-selected='true'] {
+      border-bottom-color: var(--color-accent);
+      color: var(--color-text);
+      font-weight: 600;
+    }
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.5;
+    }
   }
 }
 
@@ -70,7 +262,7 @@
 // Elke regel even hoog: virtual scroll rekent ermee.
 .row {
   display: grid;
-  grid-template-columns: 300px 52px minmax(0, 1fr);
+  grid-template-columns: 4px 300px 52px minmax(0, 1fr);
   height: 20px;
   line-height: 20px;
 
@@ -82,16 +274,37 @@
     box-shadow: inset 0 1px 0 var(--color-border);
   }
 
-  // Na --odd: een gekozen regel valt op, ook in een oneven reeks.
+  // De andere regels van de gekozen commit.
+  &--marked {
+    background: color-mix(in srgb, var(--color-accent) 7%, transparent);
+
+    .row__number {
+      color: var(--color-accent);
+      font-weight: 600;
+    }
+  }
+
+  &--match .row__text {
+    background: color-mix(in srgb, var(--color-warning) 18%, transparent);
+  }
+
+  // Na --odd en --marked: een gekozen regel valt op.
   &--selected {
     background: var(--color-bg-selected);
+
+    .row__number {
+      color: var(--color-accent);
+      font-weight: 600;
+    }
   }
 
   &__who {
     min-width: 0;
-    padding: 0 var(--space-2);
+    padding: 0 var(--space-3) 0 10px;
     overflow: hidden;
     border-right: 1px solid var(--color-border);
+    font-size: var(--font-size-sm);
+    white-space: nowrap;
   }
 
   &__number {
@@ -108,7 +321,7 @@
   }
 
   &__text {
-    padding-left: var(--space-2);
+    padding-left: var(--space-3);
     overflow: hidden;
     font-size: var(--font-size-sm);
     white-space: pre;
@@ -117,6 +330,7 @@
 
 .who {
   display: flex;
+  align-items: baseline;
   gap: var(--space-2);
   width: 100%;
   padding: 0;
@@ -124,12 +338,11 @@
   background: none;
   color: var(--color-text);
   font: inherit;
-  font-size: var(--font-size-sm);
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
 
-  &:hover &__author {
+  &:hover &__subject {
     text-decoration: underline;
   }
 
@@ -147,17 +360,20 @@
   &__hash {
     flex: none;
     color: var(--color-accent);
+    font-size: 11.5px;
   }
 
-  &__author {
+  &__subject {
     min-width: 0;
     overflow: hidden;
+    font-weight: 500;
     text-overflow: ellipsis;
   }
 
-  &__date {
-    flex: none;
-    margin-left: auto;
+  &__meta {
+    display: block;
+    overflow: hidden;
     color: var(--color-text-muted);
+    text-overflow: ellipsis;
   }
 }

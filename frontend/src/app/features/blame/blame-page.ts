@@ -1,7 +1,7 @@
 import { Clipboard } from '@angular/cdk/clipboard';
-import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemRadio, CdkMenuTrigger } from '@angular/cdk/menu';
+import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemCheckbox, CdkMenuItemRadio, CdkMenuTrigger } from '@angular/cdk/menu';
 import { CdkVirtualScrollViewport, ScrollingModule } from '@angular/cdk/scrolling';
-import { DatePipe, Location } from '@angular/common';
+import { Location } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, linkedSignal, signal, untracked, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -14,11 +14,15 @@ import { describeError } from '../../core/wails/error-messages';
 import { LineRange } from '../../shared/diff/diff-rows';
 import { functionLineAbove } from '../../shared/diff/function-line';
 import { functionLabel, rangeLabel } from '../../shared/diff/line-history';
+import { plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { beforeContextMenus, linesAt, selectedTextAt } from '../../shared/ui/selection';
 import { Splitter } from '../../shared/ui/splitter';
 import { ViewportSize } from '../../shared/ui/viewport-size';
+import { timeAgo } from '../worktrees/worktree-text';
+import { BlameAside } from './blame-aside';
 import { BlamePreferences } from './blame-preferences';
+import { BlameRow, ColorBy, commitColors } from './blame-summary';
 import { LineHistoryPanel } from './line-history-panel';
 
 /** De hash die git geeft voor regels die nog niet gecommit zijn. */
@@ -30,19 +34,15 @@ const ROW_HEIGHT = 20;
 /** Zoveel regels blijven er boven een regel waar Blame naartoe scrolt, voor de context. */
 const SCROLL_CONTEXT = 5;
 
-/** Eén regel zoals de weergave hem toont. */
-interface Row {
-  line: number;
-  text: string;
-  commit: BlameCommit | null;
-  /** Waar de regel stond in zijn commit: het regelnummer, en het pad in de ouder (voor "Blame before this change"). */
-  origLine: number;
-  previousPath: string;
-  /** De eerste regel van een reeks met dezelfde commit: daar staat de uitleg. */
-  first: boolean;
-  /** Even of oneven reeks, voor de achtergrond. */
-  odd: boolean;
-}
+/** De kleur van de streep bij een regel die nog niet gecommit is. */
+const UNCOMMITTED_COLOR = 'var(--color-warning)';
+
+/** Waarnaar de streep kan kleuren, met uitleg. */
+const COLOR_OPTIONS: { value: ColorBy; label: string; title: string }[] = [
+  { value: 'age', label: 'Age', title: 'Newer lines darker, older lines lighter' },
+  { value: 'commit', label: 'Commit', title: 'One color per commit' },
+  { value: 'author', label: 'Author', title: 'One color per author' },
+];
 
 /** De keuzes voor verplaatste regels, met hun uitleg. */
 const MOVES: { value: BlameMoves; label: string; hint: string }[] = [
@@ -52,8 +52,10 @@ const MOVES: { value: BlameMoves; label: string; hint: string }[] = [
 ];
 
 /**
- * Blame: elke regel van een bestand met de commit die hem het laatst veranderde. Bij de eerste
- * regel van een reeks staan hash, auteur en datum; een klik daarop opent die commit in Historie.
+ * Blame (canvas D15): elke regel van een bestand met de commit die hem het laatst veranderde. Bij de
+ * eerste regel van een reeks staan de hash en het onderwerp, bij de tweede wie en wanneer; een streep
+ * kleurt naar leeftijd, commit of auteur. Rechts zonder keuze wie het bestand schreef, en met een
+ * gekozen regel zijn commit als dossier (`BlameAside`), of in de tab Line history de geschiedenis.
  * Op een commit (`rev`) of in de werkmap, waar nog niet gecommitte regels apart staan.
  *
  * Regels kiezen gaat met een klik op hun nummer (Shift voor een reeks) of door hun tekst te
@@ -72,13 +74,14 @@ const MOVES: { value: BlameMoves; label: string; hint: string }[] = [
   selector: 'app-blame-page',
   imports: [
     ScrollingModule,
-    DatePipe,
     ViewportSize,
     CdkContextMenuTrigger,
     CdkMenuTrigger,
     CdkMenu,
     CdkMenuItem,
+    CdkMenuItemCheckbox,
     CdkMenuItemRadio,
+    BlameAside,
     Icon,
     Splitter,
     LineHistoryPanel,
@@ -107,6 +110,8 @@ export class BlamePage {
 
   protected readonly rowHeight = ROW_HEIGHT;
   protected readonly moves = MOVES;
+  protected readonly colorOptions = COLOR_OPTIONS;
+  protected readonly timeAgo = timeAgo;
   protected readonly path = computed(() => this.params()?.get('path') ?? '');
   protected readonly rev = computed(() => this.params()?.get('rev') ?? '');
   /** De commit waarvan dit de versie ervoor is; leeg als Blame niet zo geopend is. */
@@ -147,7 +152,78 @@ export class BlamePage {
   private scrolled = '';
 
   protected readonly options = computed<BlameOptions>(() => ({ ignoreRevs: this.preferences.ignoreRevs(), moves: this.preferences.moves() }));
-  protected readonly movesLabel = computed(() => MOVES.find((move) => move.value === this.preferences.moves())?.label ?? '');
+  /** Wat er onder Options anders staat dan gewoon, achter de knop: " · moved lines followed". */
+  protected readonly optionsNote = computed(() => {
+    const parts = [
+      this.preferences.moves() === BlameMoves.BlameMovesOff ? '' : 'moved lines followed',
+      this.blame()?.ignoreRevsFile && !this.preferences.ignoreRevs() ? 'listed commits shown' : '',
+    ].filter((part) => part !== '');
+
+    return parts.length === 0 ? '' : ` · ${parts.join(', ')}`;
+  });
+
+  protected readonly repositoryName = computed(() => this.repositories.repository()?.name ?? '/');
+  protected readonly fileName = computed(() => this.path().split('/').pop() ?? this.path());
+  protected readonly crumbs = computed(() => {
+    const parts = this.path().split('/').filter((part) => part !== '');
+
+    return parts.map((name, index) => ({ name, dir: parts.slice(0, index + 1).join('/') }));
+  });
+
+  /** De kop in één zin: waar, hoeveel regels uit hoeveel commits en van hoeveel auteurs, en wanneer het laatst. */
+  protected readonly summary = computed(() => {
+    const rev = this.rev();
+    const head = this.repositories.repository()?.head;
+    const before = this.before();
+    const where =
+      rev === '' ? 'In the working tree' : `As of ${rev.slice(0, 7)}${head !== undefined && head.commit === rev && head.branch !== '' ? ` on ${head.branch}` : ''}`;
+    const parts = [before === '' ? where : `${where}, the version before ${before.slice(0, 7)}`];
+    const blame = this.blame();
+
+    if (blame !== null) {
+      const used = blame.commits.filter((commit) => blame.lines.some((line) => line.commit === commit.hash));
+      const authors = new Set(used.map((commit) => commit.authorName));
+      const uncommitted = blame.lines.filter((line) => line.commit === UNCOMMITTED).length;
+      const newest = Math.max(...used.map((commit) => new Date(commit.authorTime).getTime()));
+
+      parts.push(`${plural(blame.lines.length, 'line')} from ${plural(used.length, 'commit')} by ${plural(authors.size, 'author')}`);
+
+      if (uncommitted > 0) {
+        parts.push(`${uncommitted} not committed yet`);
+      }
+
+      if (used.length > 0) {
+        parts.push(`last changed ${timeAgo(new Date(newest))}`);
+      }
+    }
+
+    return parts.join(' · ');
+  });
+
+  /** De kleur van de streep per commit. */
+  protected readonly colors = computed(() => commitColors(this.blame()?.commits ?? [], this.preferences.colorBy()));
+
+  /** De commit van de gekozen regel: alle regels ervan zijn gemarkeerd. */
+  private readonly chosenCommit = computed(() => {
+    const selection = this.selection();
+
+    return selection === null ? null : (this.rows().find((row) => row.line === selection.start)?.commit?.hash ?? null);
+  });
+
+  /** Zoeken in het bestand: de tekst, of ":42" voor een regel. */
+  protected readonly find = signal('');
+  protected readonly matches = computed(() => {
+    const needle = this.find().trim().toLowerCase();
+
+    if (needle === '' || needle.startsWith(':')) {
+      return [];
+    }
+
+    return this.rows().filter((row) => row.text.toLowerCase().includes(needle)).map((row) => row.line);
+  });
+
+  private readonly matchSet = computed(() => new Set(this.matches()));
+  protected readonly matchCount = computed(() => (this.matches().length === 1 ? '1 line' : `${this.matches().length} lines`));
 
   protected readonly errorMessage = computed(() => {
     const error = this.error();
@@ -163,7 +239,7 @@ export class BlamePage {
     return describeError(error);
   });
 
-  protected readonly rows = computed<Row[]>(() => {
+  protected readonly rows = computed<BlameRow[]>(() => {
     const blame = this.blame();
 
     if (blame === null) {
@@ -173,6 +249,7 @@ export class BlamePage {
     const commits = new Map(blame.commits.map((commit) => [commit.hash, commit]));
     let previous = '';
     let odd = true;
+    let run = 0;
 
     return blame.lines.map((line) => {
       const first = line.commit !== previous;
@@ -180,7 +257,10 @@ export class BlamePage {
       if (first) {
         odd = !odd;
         previous = line.commit;
+        run = 0;
       }
+
+      run++;
 
       return {
         line: line.line,
@@ -189,6 +269,7 @@ export class BlamePage {
         origLine: line.origLine,
         previousPath: line.previousPath || blame.path,
         first,
+        second: run === 2,
         odd,
       };
     });
@@ -283,15 +364,102 @@ export class BlamePage {
     return selection !== null && line >= selection.start && line <= selection.end;
   }
 
+  /** Of de regel van de gekozen commit is (en niet zelf gekozen): die zijn gemarkeerd. */
+  protected isMarked(row: BlameRow): boolean {
+
+    const hash = this.chosenCommit();
+
+    return hash !== null && row.commit?.hash === hash && !this.isSelected(row.line);
+  }
+
+  protected isMatch(line: number): boolean {
+
+    return this.matchSet().has(line);
+  }
+
+  /** De streep bij een regel: de kleur van zijn commit; bij een gekozen commit zijn de andere grijs. */
+  protected stripe(row: BlameRow): string {
+
+    if (row.commit === null) {
+      return UNCOMMITTED_COLOR;
+    }
+
+    const hash = this.chosenCommit();
+
+    if (hash !== null && row.commit.hash !== hash && this.preferences.colorBy() !== 'age') {
+      return 'var(--color-border)';
+    }
+
+    return this.colors().get(row.commit.hash) ?? 'var(--color-border)';
+  }
+
+  protected onFind(event: Event): void {
+
+    this.find.set((event.target as HTMLInputElement).value);
+  }
+
+  /** Enter in het zoekveld: ":42" gaat naar regel 42, anders naar de volgende treffer na de gekozen regel. */
+  protected onFindEnter(): void {
+
+    const text = this.find().trim();
+    const line = /^:(\d+)$/.exec(text);
+
+    if (line !== null) {
+      this.goToLine(Number(line[1]));
+
+      return;
+    }
+
+    const matches = this.matches();
+    const after = this.selection()?.start ?? 0;
+    const next = matches.find((match) => match > after) ?? matches[0];
+
+    if (next !== undefined) {
+      this.goToLine(next);
+    }
+  }
+
+  /** Kiest een regel en scrolt erheen. */
+  protected goToLine(line: number): void {
+
+    const last = this.rows().length;
+
+    if (last === 0) {
+      return;
+    }
+
+    const target = Math.min(Math.max(1, line), last);
+
+    this.chooseLine(target);
+    this.viewport()?.scrollToIndex(Math.max(0, target - 1 - SCROLL_CONTEXT));
+  }
+
+  /** Kiest één regel: rechts staat dan zijn commit. */
+  protected chooseLine(line: number): void {
+
+    this.selection.set({ start: line, end: line });
+    this.anchor = line;
+  }
+
+  /** Browse files op deze commit (of op HEAD voor de werkmap): in een map, of zonder map met dit bestand open. */
+  protected browse(dir?: string): void {
+
+    const hash = this.rev() || this.repositories.repository()?.head.commit || '';
+
+    if (hash !== '') {
+      void this.navigation.showTree(hash, dir === undefined ? { path: this.path() } : { dir });
+    }
+  }
+
   protected back(): void {
 
     this.location.back();
   }
 
-  /** De tooltip van een commit in de kantlijn: het bericht en de auteur, en de vraag van een agent. */
+  /** De tooltip van een commit in de kantlijn: het onderwerp en de auteur, en de vraag van een agent. */
   protected whoTitle(commit: BlameCommit): string {
 
-    const title = `${commit.summary} — ${commit.authorEmail}`;
+    const title = `${commit.summary} — ${commit.authorName} <${commit.authorEmail}>`;
 
     return commit.intent === '' ? title : `${title}\n\n${commit.intent}`;
   }
@@ -336,7 +504,7 @@ export class BlamePage {
   }
 
   /** Dezelfde regel in de versie vóór de commit die hem het laatst veranderde. */
-  protected blameBefore(row: Row): void {
+  protected blameBefore(row: BlameRow): void {
 
     if (row.commit?.previous) {
       void this.navigation.showBlame(row.previousPath, row.commit.previous, { line: row.origLine, before: row.commit.hash });
@@ -348,7 +516,7 @@ export class BlamePage {
     this.preferences.moves.set(moves);
   }
 
-  protected trackLine(_index: number, row: Row): number {
+  protected trackLine(_index: number, row: BlameRow): number {
 
     return row.line;
   }

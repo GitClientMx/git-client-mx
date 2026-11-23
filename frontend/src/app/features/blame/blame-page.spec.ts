@@ -83,6 +83,12 @@ describe('BlamePage', () => {
     return menuItem(label)?.querySelector('.menu__hint')?.textContent?.trim() ?? '';
   }
 
+  /** De knop Options in de kop. */
+  function options(root: HTMLElement): HTMLButtonElement | undefined {
+
+    return [...root.querySelectorAll<HTMLButtonElement>('.head button')].find((b) => b.textContent?.trim().startsWith('Options'));
+  }
+
   /** Een klik op het nummer van regel `line` (vanaf 1). */
   function clickNumber(root: HTMLElement, line: number, shiftKey = false): void {
 
@@ -116,14 +122,15 @@ describe('BlamePage', () => {
     const root = await render();
 
     expect(backend.blame).toHaveBeenCalledWith(REPOSITORY.root, 'src/a.txt', '', { ignoreRevs: true, moves: BlameMoves.BlameMovesOff });
-    expect(root.querySelector('.toolbar__where')?.textContent?.trim()).toBe('working tree');
+    expect(root.querySelector('.head__summary')?.textContent).toContain('In the working tree · 4 lines from 2 commits by 2 authors · 1 not committed yet');
 
     const rows = [...root.querySelectorAll('.row')];
 
+    // De eerste regel van een reeks: hash en onderwerp; de tweede: wie en wanneer.
     expect(rows[0].querySelector('.who__hash')?.textContent).toBe('aaaaaaa');
-    expect(rows[0].querySelector('.who__author')?.textContent).toBe('Ann');
-    expect(rows[1].querySelector('.row__who')?.textContent?.trim()).toBe('');
-    expect(rows[2].querySelector('.who__author')?.textContent).toBe('Bob');
+    expect(rows[0].querySelector('.who__subject')?.textContent).toBe('Eerste');
+    expect(rows[1].querySelector('.who__meta')?.textContent).toContain('Ann · ');
+    expect(rows[2].querySelector('.who__subject')?.textContent).toBe('Tweede');
     expect(rows[3].querySelector('.row__who')?.textContent?.trim()).toBe('Not committed yet');
     expect(root.querySelectorAll('.row__text')[2].textContent).toBe('}');
   });
@@ -133,17 +140,21 @@ describe('BlamePage', () => {
     const [ann, bob] = [...root.querySelectorAll<HTMLButtonElement>('.who:not(.who--uncommitted)')];
 
     expect(ann.querySelector('.who__intent')).toBeNull();
-    expect(ann.title).toBe('Eerste — ann@example.invalid');
+    expect(ann.title).toBe('Eerste — Ann <ann@example.invalid>');
     expect(bob.querySelector('.who__intent')).not.toBeNull();
-    expect(bob.title).toBe('Tweede — bob@example.invalid\n\nRequest: Maak het laden sneller\nApproach: Een cache per bestand.');
+    expect(bob.title).toBe('Tweede — Bob <bob@example.invalid>\n\nRequest: Maak het laden sneller\nApproach: Een cache per bestand.');
   });
 
-  it('opent een commit in Historie met een klik', async () => {
+  it('kiest met een klik op een blok de commit, en opent hem vandaar in Historie', async () => {
     const select = vi.spyOn(TestBed.inject(HistoryStore), 'select').mockResolvedValue(undefined);
     const root = await render('/blame?path=src%2Fa.txt&rev=' + B);
 
     expect(backend.blame).toHaveBeenCalledWith(REPOSITORY.root, 'src/a.txt', B, { ignoreRevs: true, moves: BlameMoves.BlameMovesOff });
     root.querySelectorAll<HTMLButtonElement>('.who')[1].click();
+    await vi.waitFor(() => expect(root.querySelector('app-blame-aside .aside__title')?.textContent).toBe('Tweede'));
+    expect(selectedLines(root)).toEqual([3]);
+
+    [...root.querySelectorAll<HTMLButtonElement>('app-blame-aside button')].find((b) => b.textContent?.trim() === 'Show commit')?.click();
 
     await vi.waitFor(() => expect(select).toHaveBeenCalledWith(B));
     expect(TestBed.inject(Router).url).toBe('/history');
@@ -248,7 +259,7 @@ describe('BlamePage', () => {
     await vi.waitFor(() =>
       expect(backend.lineHistory).toHaveBeenCalledWith(REPOSITORY.root, { path: 'src/a.txt', rev: '', start: 0, end: 0, function: 'func Een() {' }),
     );
-    expect(root.querySelector('.head__title')?.textContent).toBe('History of Een');
+    expect(root.querySelector('app-line-history-panel .head__title')?.textContent).toBe('History of Een');
   });
 
   it('opent met regels in de URL het paneel en kiest die regels', async () => {
@@ -268,7 +279,7 @@ describe('BlamePage', () => {
 
     await vi.waitFor(() => expect(router.url).toBe(`/blame?path=src%2Foud.txt&rev=${A}&line=2&before=${B}`));
     await vi.waitFor(() => expect(backend.blame).toHaveBeenCalledWith(REPOSITORY.root, 'src/oud.txt', A, { ignoreRevs: true, moves: BlameMoves.BlameMovesOff }));
-    await vi.waitFor(() => expect(root.querySelector('.toolbar__where')?.textContent).toContain('before bbbbbbb'));
+    await vi.waitFor(() => expect(root.querySelector('.head__summary')?.textContent).toContain('the version before bbbbbbb'));
     expect(selectedLines(root)).toEqual([2]);
 
     // Een commit die het bestand toevoegde, heeft geen versie ervoor.
@@ -280,10 +291,11 @@ describe('BlamePage', () => {
   it('slaat de commits uit .git-blame-ignore-revs over, aan en uit in de toolbar', async () => {
     backend.blame.mockResolvedValue({ ...BLAME, ignoreRevsFile: true, ignoredRevs: true });
     const root = await render();
-    const toggle = [...root.querySelectorAll<HTMLButtonElement>('.toolbar .button')].find((b) => b.textContent?.includes('Ignore listed commits'));
 
-    expect(toggle?.getAttribute('aria-pressed')).toBe('true');
-    toggle?.click();
+    options(root)?.click();
+    await vi.waitFor(() => expect(menuItem('Ignore listed commits')).toBeDefined());
+    expect(menuItem('Ignore listed commits')?.getAttribute('aria-checked')).toBe('true');
+    menuItem('Ignore listed commits')?.click();
 
     await vi.waitFor(() => expect(backend.blame).toHaveBeenLastCalledWith(REPOSITORY.root, 'src/a.txt', '', { ignoreRevs: false, moves: BlameMoves.BlameMovesOff }));
     expect(localStorage.getItem('blame-ignore-revs')).toBe('false');
@@ -302,14 +314,16 @@ describe('BlamePage', () => {
     root = await render();
 
     expect(root.querySelector('.notice')).toBeNull();
-    expect(root.textContent).not.toContain('Ignore listed commits');
+    options(root)?.click();
+    await vi.waitFor(() => expect(menuLabels().length).toBeGreaterThan(0));
+    expect(menuLabels()).not.toContain('Ignore listed commits');
   });
 
   it('volgt verplaatste regels als keuze in de toolbar, en onthoudt die', async () => {
     const root = await render();
-    const button = [...root.querySelectorAll<HTMLButtonElement>('.toolbar .button')].find((b) => b.textContent?.includes('Moved lines'));
+    const button = options(root);
 
-    expect(button?.textContent).toContain("Moved lines: Don't follow");
+    expect(button?.textContent?.trim()).toBe('Options');
     button?.click();
     await vi.waitFor(() => expect(menuLabels()).toEqual(["Don't follow", 'Within this file', 'From other files too']));
 
@@ -320,7 +334,7 @@ describe('BlamePage', () => {
 
     await vi.waitFor(() => expect(backend.blame).toHaveBeenLastCalledWith(REPOSITORY.root, 'src/a.txt', '', { ignoreRevs: true, moves: BlameMoves.BlameMovesFiles }));
     expect(localStorage.getItem('blame-moves')).toBe('files');
-    await vi.waitFor(() => expect(button?.textContent).toContain('Moved lines: From other files too'));
+    await vi.waitFor(() => expect(button?.textContent).toContain('Options · moved lines followed'));
     // Tot de nieuwe blame er is, blijven de regels staan (en de plek in het bestand).
     expect(root.querySelectorAll('.row').length).toBe(4);
     expect(root.textContent).not.toContain('Loading…');
@@ -337,5 +351,67 @@ describe('BlamePage', () => {
 
     await vi.waitFor(() => expect(root.querySelector('app-line-history-panel')).toBeNull());
     expect(selectedLines(root)).toEqual([1, 2]);
+  });
+
+  it('vat zonder keuze rechts samen wie het bestand schreef', async () => {
+    const root = await render();
+    const aside = root.querySelector('app-blame-aside') as HTMLElement;
+
+    expect(aside.querySelector('.aside__title')?.textContent).toBe('Who wrote this file');
+    expect([...aside.querySelectorAll('.share__subject')].map((e) => e.textContent)).toEqual(['Eerste', 'Tweede']);
+    expect([...aside.querySelectorAll('.share__lines')].map((e) => e.textContent)).toEqual(['2 lines', '1 line']);
+    expect(aside.textContent).toContain('Ann wrote 2 lines, Bob 1.');
+    expect(aside.textContent).toContain("1 came from an agent's request.");
+    expect(aside.querySelector('.card--warning')?.textContent).toContain('Line 4 is only in your working tree.');
+  });
+
+  it('toont bij een gekozen regel de commit, met zijn regels gemarkeerd en het bericht erbij', async () => {
+    backend.commitDetails.mockResolvedValue({ ...(await backend.commitDetails(REPOSITORY.root, A)), hash: A, body: 'Waarom het zo moest.' });
+    const root = await render();
+
+    clickNumber(root, 2);
+    await vi.waitFor(() => expect(root.querySelector('app-blame-aside .aside__title')?.textContent).toBe('Eerste'));
+    // Regel 1 is ook van commit A: gemarkeerd; regel 2 is gekozen.
+    expect([...root.querySelectorAll('.row')].map((row) => row.classList.contains('row--marked'))).toEqual([true, false, false, false]);
+    expect(root.querySelector('app-blame-aside')?.textContent).toContain('2 of the 4 lines are from this commit, in lines 1–2.');
+    await vi.waitFor(() => expect(root.querySelector('.card__body')?.textContent).toBe('Waarom het zo moest.'));
+    expect(backend.commitDetails).toHaveBeenCalledWith(REPOSITORY.root, A);
+    expect([...root.querySelectorAll('.tabs__tab')].map((tab) => tab.textContent?.trim())).toEqual(['Commit', 'Line history']);
+
+    // De tab Line history toont de geschiedenis van de gekozen regel.
+    root.querySelectorAll<HTMLButtonElement>('.tabs__tab')[1].click();
+    await vi.waitFor(() => expect(root.querySelector('app-line-history-panel')).not.toBeNull());
+    expect(TestBed.inject(Router).url).toBe('/blame?path=src%2Fa.txt&lines=2-2');
+  });
+
+  it('kleurt de streep naar leeftijd, commit of auteur, en onthoudt dat', async () => {
+    const root = await render();
+    const stripes = (): string[] => [...root.querySelectorAll<HTMLElement>('.row__age')].map((stripe) => stripe.style.background);
+
+    expect(stripes()[0]).not.toBe(stripes()[2]);
+    expect(stripes()[3]).toContain('--color-warning');
+
+    [...root.querySelectorAll<HTMLButtonElement>('[aria-label="Color the lines by"] [role="radio"]')].find((b) => b.textContent?.trim() === 'Author')?.click();
+    await vi.waitFor(() => expect(stripes()[0]).toContain('--graph-0'));
+    expect(stripes()[2]).toContain('--graph-1');
+    expect(localStorage.getItem('blame-color-by')).toBe('author');
+  });
+
+  it('vindt tekst in het bestand, en gaat met :3 naar regel 3', async () => {
+    const root = await render();
+    const find = root.querySelector<HTMLInputElement>('input[aria-label="Find in this file"]')!;
+
+    find.value = 'RETURN';
+    find.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect([...root.querySelectorAll('.row--match')].length).toBe(1));
+    expect(root.querySelector('.search__count')?.textContent).toBe('1 line');
+
+    find.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await vi.waitFor(() => expect(selectedLines(root)).toEqual([2]));
+
+    find.value = ':3';
+    find.dispatchEvent(new Event('input'));
+    find.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await vi.waitFor(() => expect(selectedLines(root)).toEqual([3]));
   });
 });

@@ -1,41 +1,75 @@
-<header class="toolbar">
-  <div class="toolbar__title">
-    <h1 class="toolbar__path mono selectable" [title]="path()">{{ path() }}</h1>
-    <span class="toolbar__where">
-      {{ rev() ? 'at ' + rev().slice(0, 7) : 'working tree' }}
-      @if (before()) {
-        · before {{ before().slice(0, 7) }}
-      }
-    </span>
-  </div>
-  @if (blame()?.ignoreRevsFile) {
-    <button
-      type="button"
-      class="button button--small"
-      title="Skip the commits listed in .git-blame-ignore-revs, such as formatting changes: their lines go to the commit before"
-      [attr.aria-pressed]="preferences.ignoreRevs()"
-      (click)="preferences.toggleIgnoreRevs()"
-    >
-      <app-icon name="whitespace" [size]="14" />
-      Ignore listed commits
-    </button>
-  }
-  <button
-    type="button"
-    class="button button--small"
-    title="Whether a line that was moved or copied keeps the commit that first wrote it"
-    [attr.aria-pressed]="preferences.moves() !== moves[0].value"
-    [cdkMenuTriggerFor]="movesMenu"
-  >
-    <app-icon name="cut" [size]="14" />
-    Moved lines: {{ movesLabel() }}
+<header class="head">
+  <span class="tile" aria-hidden="true"><app-icon name="blame" [size]="15" /></span>
+  <span class="head__text">
+    <h1 class="head__title">Blame <span class="mono head__file selectable" [title]="path()">{{ fileName() }}</span></h1>
+    <span class="head__summary">{{ summary() }}</span>
+  </span>
+  <span class="view-switch" role="radiogroup" aria-label="Color the lines by">
+    @for (option of colorOptions; track option.value) {
+      <button
+        type="button"
+        role="radio"
+        class="view-switch__option view-switch__option--text"
+        [attr.aria-checked]="preferences.colorBy() === option.value"
+        [title]="option.title"
+        (click)="preferences.colorBy.set(option.value)"
+      >
+        {{ option.label }}
+      </button>
+    }
+  </span>
+  <span class="head__spacer"></span>
+  <button type="button" class="quiet" title="Moved lines, and the commits in .git-blame-ignore-revs" [attr.aria-pressed]="optionsNote() !== ''" [cdkMenuTriggerFor]="optionsMenu">
+    <app-icon name="filter" [size]="13" />
+    Options{{ optionsNote() }}
+    <app-icon name="chevron" [size]="12" />
   </button>
-  <button type="button" class="button button--small" (click)="navigation.showHistory(path())">
-    <app-icon name="history" [size]="14" />
-    File history
-  </button>
-  <button type="button" class="button button--small" (click)="back()">Back</button>
+  <span class="head__divider" aria-hidden="true"></span>
+  <button type="button" class="quiet" title="The files of this commit, with this file open" (click)="browse()">Browse files</button>
+  <button type="button" class="quiet" (click)="navigation.showHistory(path())">File history</button>
 </header>
+
+<div class="bar">
+  <button type="button" class="quiet" (click)="back()"><app-icon name="arrow-left" [size]="14" /> Back</button>
+  <nav class="crumbs" aria-label="Path">
+    <button type="button" class="crumbs__part" (click)="browse('')">{{ repositoryName() }}</button>
+    @for (crumb of crumbs(); track crumb.dir; let last = $last) {
+      <span class="crumbs__separator" aria-hidden="true">/</span>
+      @if (last) {
+        <span class="crumbs__current">{{ crumb.name }}</span>
+      } @else {
+        <button type="button" class="crumbs__part" (click)="browse(crumb.dir)">{{ crumb.name }}</button>
+      }
+    }
+  </nav>
+  @if (preferences.colorBy() === 'age' && blame()) {
+    <span class="legend" aria-label="Older lines are lighter, newer lines darker">
+      Older
+      <span class="legend__steps" aria-hidden="true">
+        <span class="legend__step legend__step--4"></span>
+        <span class="legend__step legend__step--3"></span>
+        <span class="legend__step legend__step--2"></span>
+        <span class="legend__step legend__step--1"></span>
+      </span>
+      Newer
+    </span>
+  }
+  <span class="search">
+    <app-icon name="search" [size]="13" />
+    <input
+      type="search"
+      class="search__input"
+      placeholder="Find, or :42 for a line"
+      aria-label="Find in this file"
+      [value]="find()"
+      (input)="onFind($event)"
+      (keydown.enter)="onFindEnter()"
+    />
+    @if (find().trim() !== '' && !find().startsWith(':')) {
+      <span class="search__count">{{ matchCount() }}</span>
+    }
+  </span>
+</div>
 
 @if (blame()?.ignoreRevsProblem; as problem) {
   <p class="notice" role="status">.git-blame-ignore-revs isn't used: {{ problem }}</p>
@@ -60,24 +94,28 @@
           [class.row--odd]="row.odd"
           [class.row--first]="row.first"
           [class.row--selected]="isSelected(row.line)"
+          [class.row--marked]="isMarked(row)"
+          [class.row--match]="isMatch(row.line)"
           [attr.data-line]="row.line"
           [cdkContextMenuTriggerFor]="lineMenu"
           [cdkContextMenuTriggerData]="{ $implicit: row }"
         >
+          <span class="row__age" [style.background]="stripe(row)"></span>
           <span class="row__who">
             @if (row.first) {
               @if (row.commit; as commit) {
-                <button type="button" class="who" [title]="whoTitle(commit)" (click)="navigation.showCommit(commit.hash)">
+                <button type="button" class="who" [title]="whoTitle(commit)" (click)="chooseLine(row.line)">
                   @if (commit.intent) {
                     <app-icon class="who__intent" name="sparkles" [size]="12" aria-label="Has the request of the agent" />
                   }
                   <span class="who__hash mono">{{ commit.hash.slice(0, 7) }}</span>
-                  <span class="who__author">{{ commit.authorName }}</span>
-                  <span class="who__date">{{ commit.authorTime | date: 'd MMM y' }}</span>
+                  <span class="who__subject">{{ commit.summary }}</span>
                 </button>
               } @else {
                 <span class="who who--uncommitted">Not committed yet</span>
               }
+            } @else if (row.second && row.commit; as commit) {
+              <span class="who__meta">{{ commit.authorName }} · {{ timeAgo(commit.authorTime) }}</span>
             }
           </span>
           <!-- Een klik kiest de regel, Shift-klik een reeks (onClick op de host); alleen met de muis, zoals in de diff. -->
@@ -88,27 +126,48 @@
     }
   </div>
 
-  @if (historyOpen()) {
-    <div
-      appSplitter
-      class="splitter"
-      [after]="true"
-      [(size)]="preferences.historyWidth"
-      [min]="280"
-      [max]="1000"
-      aria-label="Width of the line history"
-    ></div>
-    <app-line-history-panel
-      class="body__history"
-      [style.width.px]="preferences.historyWidth()"
-      [path]="path()"
-      [rev]="rev()"
-      [lines]="historyLines()"
-      [fn]="historyFunction()"
-      (closed)="closeHistory()"
-      (functionChange)="showFunctionHistory($event)"
-    />
-  }
+  <div
+    appSplitter
+    class="splitter"
+    [after]="true"
+    [(size)]="preferences.historyWidth"
+    [min]="280"
+    [max]="1000"
+    aria-label="Width of the column on the right"
+  ></div>
+  <aside class="body__side" [style.width.px]="preferences.historyWidth()" aria-label="About the chosen lines">
+    @if (selection() !== null || historyOpen()) {
+      <div class="tabs" role="tablist" aria-label="Commit or line history">
+        <button type="button" role="tab" class="tabs__tab" [attr.aria-selected]="!historyOpen()" (click)="closeHistory()">
+          {{ selection() === null ? 'File' : 'Commit' }}
+        </button>
+        <button type="button" role="tab" class="tabs__tab" [attr.aria-selected]="historyOpen()" [disabled]="selection() === null && !historyOpen()" (click)="showLineHistory()">
+          Line history
+        </button>
+      </div>
+    }
+    @if (historyOpen()) {
+      <app-line-history-panel
+        class="body__history"
+        [path]="path()"
+        [rev]="rev()"
+        [lines]="historyLines()"
+        [fn]="historyFunction()"
+        (closed)="closeHistory()"
+        (functionChange)="showFunctionHistory($event)"
+      />
+    } @else if (blame()) {
+      <app-blame-aside
+        [path]="path()"
+        [rows]="rows()"
+        [selection]="selection()"
+        [colors]="colors()"
+        (jump)="goToLine($event)"
+        (lineHistory)="showLineHistory()"
+        (before)="blameBefore($event)"
+      />
+    }
+  </aside>
 </div>
 
 <ng-template #lineMenu let-row>
@@ -173,8 +232,9 @@
   </div>
 </ng-template>
 
-<ng-template #movesMenu>
+<ng-template #optionsMenu>
   <div class="menu" cdkMenu>
+    <span class="menu__heading">Moved lines</span>
     @for (move of moves; track move.value) {
       <!-- Het vinkje staat op de plek van het icoon; aria-checked verbergt het (src/styles/_menu.scss). -->
       <button
@@ -187,6 +247,20 @@
         <app-icon name="check" [size]="14" />
         <span>{{ move.label }}</span>
         <span class="menu__hint">{{ move.hint }}</span>
+      </button>
+    }
+    @if (blame()?.ignoreRevsFile) {
+      <div class="menu__separator" role="separator"></div>
+      <button
+        type="button"
+        class="menu__item"
+        cdkMenuItemCheckbox
+        [cdkMenuItemChecked]="preferences.ignoreRevs()"
+        (cdkMenuItemTriggered)="preferences.toggleIgnoreRevs()"
+      >
+        <app-icon name="check" [size]="14" />
+        <span>Ignore listed commits</span>
+        <span class="menu__hint">Skip the commits in .git-blame-ignore-revs, such as formatting: their lines go to the commit before</span>
       </button>
     }
   </div>

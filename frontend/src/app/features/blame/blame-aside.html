@@ -1,0 +1,126 @@
+@if (selection() === null) {
+  <div class="aside__head">
+    <span class="tile tile--accent" aria-hidden="true"><app-icon name="file" [size]="15" /></span>
+    <span class="aside__text">
+      <h2 class="aside__title">Who wrote this file</h2>
+      <span class="aside__sub">Click a line number to see its commit; Shift-click for a range</span>
+    </span>
+  </div>
+
+  @if (shares().length > 0) {
+    <section class="card" aria-label="Commits in this file">
+      <span class="caps">Commits in this file</span>
+      @for (item of shares(); track item.commit.hash) {
+        <button type="button" class="share" [title]="item.commit.summary" (click)="jump.emit(item.places[0].start)">
+          <span class="share__swatch" [style.background]="color(item.commit.hash)"></span>
+          <span class="share__hash mono">{{ item.commit.hash.slice(0, 7) }}</span>
+          <span class="share__subject">{{ item.commit.summary }}</span>
+          <span class="share__lines">{{ plural(item.lines, 'line') }}</span>
+        </button>
+      }
+    </section>
+
+    <section class="card" aria-label="Authors">
+      <span class="caps">Authors</span>
+      <div class="bar" aria-hidden="true">
+        @for (author of authors(); track author.name; let i = $index) {
+          <span class="bar__part" [style.width]="authorWidth(author.lines)" [style.background]="'var(--graph-' + (i % 8) + ')'"></span>
+        }
+      </div>
+      <span>
+        {{ authorsText() }}
+        @if (agentLines() > 0) {
+          {{ agentLines() }} came from an agent's request.
+        } @else {
+          None came from an agent's request.
+        }
+      </span>
+    </section>
+
+    <section class="card" aria-label="Age">
+      <span class="caps">Age</span>
+      <span>{{ ageText() }}</span>
+    </section>
+  }
+
+  @if (uncommitted().length > 0) {
+    <section class="card card--warning" aria-label="Not committed yet">
+      <span class="caps">Not committed yet</span>
+      <span>{{ uncommittedText() }}</span>
+    </section>
+  }
+} @else if (commit(); as c) {
+  <div class="aside__head">
+    <span class="tile tile--accent" aria-hidden="true"><app-icon [name]="c.intent ? 'sparkles' : 'commit'" [size]="15" /></span>
+    <span class="aside__text">
+      <h2 class="aside__title" [title]="c.summary">{{ c.summary }}</h2>
+      <span class="aside__sub"><span class="mono">{{ c.hash.slice(0, 7) }}</span> · {{ c.authorName }} · {{ c.authorTime | date: 'd MMM y' }} · {{ timeAgo(c.authorTime) }}</span>
+    </span>
+  </div>
+
+  <div class="aside__actions" role="group" aria-label="What you can do with this commit">
+    <button type="button" class="button button--small button--primary" (click)="navigation.showCommit(c.hash)">Show commit</button>
+    <button type="button" class="button button--small" [disabled]="!c.previous" [title]="c.previous ? '' : 'This commit added the file'" (click)="before.emit(chosen()!)">
+      Blame before this change
+    </button>
+    <button type="button" class="button button--small aside__more" aria-label="More for this commit" [cdkMenuTriggerFor]="more">
+      <app-icon name="more" [size]="14" />
+    </button>
+  </div>
+
+  @if (c.intent) {
+    <section class="card" aria-label="The agent's request">
+      <span class="caps">Why: the agent's request</span>
+      <span class="card__text">{{ intentText(c.intent) }}</span>
+    </section>
+  }
+
+  @if (inThisFile()) {
+    <section class="card" aria-label="In this file">
+      <span class="caps">In this file</span>
+      <span>{{ inThisFile() }}{{ share()!.lines === rows().length ? '' : ' They are marked on the left.' }}</span>
+    </section>
+  }
+
+  @if (details(); as d) {
+    <section class="card" aria-label="The commit">
+      <span class="caps">The commit</span>
+      @if (d.body) {
+        <span class="card__text card__body">{{ d.body }}</span>
+      }
+      <span class="card__hint">{{ changed() }}</span>
+    </section>
+  }
+
+  @if (c.previous && chosen(); as row) {
+    <section class="card" aria-label="Before this change">
+      <span class="caps">Before this change</span>
+      <span>
+        In the version before this commit it is line {{ row.origLine }} at <span class="mono">{{ c.previous.slice(0, 7) }}</span
+        >{{ row.previousPath === path() ? '' : ' in ' + row.previousPath }}.
+        <button type="button" class="link" (click)="before.emit(row)">Blame it there</button>
+      </span>
+    </section>
+  }
+
+  <ng-template #more>
+    <div class="menu" cdkMenu>
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="lineHistory.emit()">
+        <span>History of these lines</span>
+        <span class="menu__hint">Every commit that changed them, with its diff</span>
+      </button>
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyHash(c)">
+        <span>Copy hash</span>
+        <span class="menu__hint mono">{{ c.hash.slice(0, 7) }}</span>
+      </button>
+    </div>
+  </ng-template>
+} @else {
+  <div class="aside__head">
+    <span class="tile tile--warning" aria-hidden="true"><app-icon name="changes" [size]="15" /></span>
+    <span class="aside__text">
+      <h2 class="aside__title">Not committed yet</h2>
+      <span class="aside__sub">This line is only in your working tree, so it has no commit.</span>
+    </span>
+  </div>
+}

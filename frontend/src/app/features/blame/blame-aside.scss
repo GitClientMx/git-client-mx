@@ -1,0 +1,173 @@
+// De kolom rechts in Blame (canvas D15): kop, knoppen en kaarten, zoals het dossier in Browse files.
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: var(--space-4);
+  font-size: var(--font-size-sm);
+}
+
+.aside {
+  &__head {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__title {
+    margin: 0;
+    overflow: hidden;
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+    text-overflow: ellipsis;
+  }
+
+  &__sub {
+    color: var(--color-text-muted);
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  &__more {
+    width: 30px;
+    justify-content: center;
+    padding: 0;
+  }
+}
+
+.tile {
+  display: flex;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  border-radius: var(--radius-md);
+
+  app-icon[data-icon] {
+    color: inherit;
+  }
+
+  &--accent {
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    color: var(--color-accent);
+  }
+
+  &--warning {
+    background: color-mix(in srgb, var(--color-warning) 14%, transparent);
+    color: var(--color-warning);
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+
+  &--warning {
+    border-color: color-mix(in srgb, var(--color-warning) 35%, var(--color-border));
+
+    .caps {
+      color: var(--color-warning);
+    }
+  }
+
+  &__text {
+    white-space: pre-line;
+  }
+
+  &__body {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 6;
+  }
+
+  &__hint {
+    color: var(--color-text-muted);
+  }
+}
+
+.caps {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+// Een commit in "Commits in this file": een klik gaat naar zijn eerste regel.
+.share {
+  display: grid;
+  grid-template-columns: 10px 58px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover &__subject {
+    text-decoration: underline;
+  }
+
+  &__swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+  }
+
+  &__hash {
+    color: var(--color-accent);
+    font-size: 12px;
+  }
+
+  &__subject {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__lines {
+    color: var(--color-text-muted);
+  }
+}
+
+.bar {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-border);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
