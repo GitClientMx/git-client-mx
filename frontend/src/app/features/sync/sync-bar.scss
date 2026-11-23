@@ -130,3 +130,57 @@
     opacity: 0.35;
   }
 }
+
+// De run van de laatste push, als een rustige knop met een teken én woorden (kleur is nooit het enige teken).
+.sync__ci {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 32px;
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--color-border);
+  }
+
+  &--running,
+  &--waiting {
+    color: var(--color-warning);
+  }
+
+  &--passed {
+    color: var(--color-success);
+  }
+
+  &--failed {
+    color: var(--color-danger);
+  }
+
+  &-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: ci-pulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes ci-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sync__ci-dot {
+    animation: none;
+  }
+}

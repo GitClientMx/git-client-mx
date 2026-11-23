@@ -2,10 +2,12 @@ import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 
 import { ChangesStore } from '../../core/state/changes-store';
+import { FollowState, RepositoryActivityStore } from '../../core/state/repository-activity-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { SyncResult, SyncStore } from '../../core/state/sync-store';
 import { PullOutcome, SyncOperation } from '../../core/wails/backend';
 import { Icon } from '../../shared/ui/icon';
+import { Lookup } from '../lookup/lookup';
 import { pullWithChoice } from './pull-strategy-dialog';
 
 const RUNNING_TEXT: Record<SyncOperation, string> = {
@@ -16,6 +18,14 @@ const RUNNING_TEXT: Record<SyncOperation, string> = {
   // Een clone loopt in zijn eigen dialoog, nooit in deze balk.
   [SyncOperation.SyncClone]: 'Cloning…',
   [SyncOperation.SyncSubmodules]: 'Updating submodules…',
+};
+
+const CI_TEXT: Record<FollowState, string> = {
+  waiting: 'Waiting for CI…',
+  running: 'CI running…',
+  passed: 'CI passed',
+  failed: 'CI failed',
+  none: 'CI finished',
 };
 
 /** Zo lang blijft de melding na een geslaagde synchronisatie staan. */
@@ -38,6 +48,8 @@ export class SyncBar {
   private readonly changes = inject(ChangesStore);
   private readonly repositories = inject(RepositoryStore);
   private readonly dialog = inject(Dialog);
+  private readonly activity = inject(RepositoryActivityStore);
+  private readonly lookup = inject(Lookup);
 
   private readonly status = this.changes.status;
   private readonly head = computed(() => this.repositories.repository()?.head ?? null);
@@ -74,6 +86,12 @@ export class SyncBar {
     return percent < 0 ? null : percent;
   });
   protected readonly visibleResult = signal<string | null>(null);
+  /** De run van de laatste push: de balk meldt hem terwijl hij loopt, en kort daarna de uitkomst. */
+  protected readonly ci = computed(() => {
+    const state = this.activity.followState();
+
+    return state === null ? null : { state, text: CI_TEXT[state] };
+  });
 
   constructor() {
 
@@ -102,6 +120,18 @@ export class SyncBar {
   protected pull(): Promise<void> {
 
     return pullWithChoice(this.dialog, this.sync, this.ahead(), this.behind());
+  }
+
+  /** Opent de tab Repository, waar de run staat. Een afgeronde run is daarmee gezien. */
+  protected openCi(): void {
+
+    const state = this.activity.followState();
+
+    if (state !== 'waiting' && state !== 'running') {
+      this.activity.dismissFollow();
+    }
+
+    void this.lookup.open('repository');
   }
 
   protected push(): void {

@@ -43,3 +43,20 @@
 } @else if (visibleResult(); as result) {
   <p class="sync__result" aria-live="polite">{{ result }}</p>
 }
+
+@if (ci(); as ci) {
+  <button type="button" class="sync__ci sync__ci--{{ ci.state }}" title="Open the Repository tab" aria-live="polite" (click)="openCi()">
+    @switch (ci.state) {
+      @case ('passed') {
+        <app-icon name="check" [size]="12" />
+      }
+      @case ('failed') {
+        <app-icon name="close" [size]="12" />
+      }
+      @default {
+        <span class="sync__ci-dot"></span>
+      }
+    }
+    {{ ci.text }}
+  </button>
+}

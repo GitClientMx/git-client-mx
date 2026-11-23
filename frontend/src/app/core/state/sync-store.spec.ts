@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { createFakeBackend, FakeBackend, operation, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { AppError } from '../wails/app-error';
 import { Operation, PullOutcome, PullStrategy, SyncOperation } from '../wails/backend';
+import { RepositoryActivityStore } from './repository-activity-store';
 import { RepositoryStore } from './repository-store';
 import { SyncStore } from './sync-store';
 
@@ -26,6 +27,19 @@ describe('SyncStore', () => {
     expect(store.result()).toEqual({ operation: SyncOperation.SyncFetch, outcome: 'done' });
     expect(store.running()).toBeNull();
     expect(backend.status).toHaveBeenCalled();
+  });
+
+  it('volgt na een geslaagde push de run van de commit, maar niet na een mislukte of een fetch', async () => {
+    const follow = vi.spyOn(TestBed.inject(RepositoryActivityStore), 'follow');
+    const commit = TestBed.inject(RepositoryStore).repository()?.head.commit ?? '';
+
+    await store.fetch();
+    backend.push.mockReturnValueOnce(operation(undefined, new AppError('push_rejected', '')));
+    await store.push();
+    expect(follow).not.toHaveBeenCalled();
+
+    await store.push();
+    expect(follow).toHaveBeenCalledWith(ROOT, commit);
   });
 
   it('meldt bij een divergente pull dat er een keuze nodig is, zonder fout', async () => {

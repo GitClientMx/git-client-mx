@@ -138,6 +138,7 @@ describe('App', () => {
       'Search',
       'Browse files',
       'Compare',
+      'Repository',
       'Lost & found',
       'Command log',
       'Get something back',

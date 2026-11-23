@@ -122,4 +122,12 @@ Alle paden zijn relatief aan de repo-root; regelnummers zijn de stand van 23 nov
 
 ## 8. Status
 
-Verkenning klaar. Nog niets gebouwd.
+- Verkenning, contract en adapters (GitHub, GitLab, Forgejo/Codeberg) klaar; `RepositoryActivity` in de backend.
+- Tab Repository klaar (Look up, `pinned: false`), met polling zolang hij open is.
+- **Push volgen klaar (23 nov. 2026).** `SyncStore` meldt na een geslaagde push de HEAD-sha aan
+  `RepositoryActivityStore.follow`. Die pollt (5 s tot de run er is, daarna 15 s) tot de run van die commit
+  klaar is, ook met een dichte tab; de sync-balk toont "Waiting for CI / CI running / CI passed / CI failed".
+  Hij geeft op na 3 min zonder run (repository zonder CI). De gevolgde push staat in localStorage
+  (`git-client-mx.followed-push`), dus een herstart van de app (Wails) hervat het volgen bij het openen van
+  dezelfde repository, tot 30 min na de push. De forge zegt zelf hoe ver de run is; er is geen andere state.
+- Nog open: backend-poller met `forge:changed`, één gedeelde frontend-poller, de handleidingpagina in `site/`.

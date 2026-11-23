@@ -3,6 +3,7 @@ import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core'
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, Operation, PullOutcome, PullStrategy, SyncOperation, SyncProgress } from '../wails/backend';
 import { ChangesStore } from './changes-store';
+import { RepositoryActivityStore } from './repository-activity-store';
 import { RepositoryStore } from './repository-store';
 import { StashStore } from './stash-store';
 
@@ -20,6 +21,7 @@ export class SyncStore {
   private readonly repositories = inject(RepositoryStore);
   private readonly changes = inject(ChangesStore);
   private readonly stash = inject(StashStore);
+  private readonly activity = inject(RepositoryActivityStore);
 
   private readonly runningState = signal<SyncOperation | null>(null);
   private readonly progressState = signal<SyncProgress | null>(null);
@@ -153,6 +155,11 @@ export class SyncStore {
       const result = await running.result;
 
       this.resultState.set({ operation, outcome: outcome(result) });
+
+      if (operation === SyncOperation.SyncPush) {
+        // De forge start de run van deze commit; de store volgt hem tot hij klaar is.
+        this.activity.follow(root, this.repositories.repository()?.head.commit ?? '');
+      }
 
       return true;
     } catch (error) {
