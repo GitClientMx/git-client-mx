@@ -33,6 +33,7 @@ export default defineConfig({
             { slug: 'changes-and-commits' },
             { slug: 'history' },
             { slug: 'branches-and-sync' },
+            { slug: 'repository-tab' },
             { slug: 'submodules-and-lfs' },
             { slug: 'signed-commits' },
           ],

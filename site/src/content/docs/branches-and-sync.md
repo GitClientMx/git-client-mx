@@ -164,6 +164,9 @@ Shortcuts: `Ctrl+Shift+F` fetch, `Ctrl+Shift+L` pull, `Ctrl+Shift+P` push. While
 progress and a cancel button; afterwards a short note such as "Up to date", "Updated", "Merged", "Rebased",
 "Fetched" or "Pushed" appears for a few seconds.
 
+After a push, the top bar also follows the CI run of your commit on the forge (*CI running…*, *CI passed*,
+*CI failed*); see [Runs, issues and pull requests](../repository-tab/).
+
 ### Publishing a new branch
 
 A branch with no upstream shows **Publish** instead of **Push**. It pushes the branch to `origin`, or to the
