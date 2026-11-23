@@ -17,7 +17,7 @@ what you thought of it. It keeps a small record of that on your computer and **o
 as rules you can add to `CLAUDE.md`, as a library of tasks, and as a note for the next agent. It never changes
 anything by itself. Rules come as a diff you apply yourself; a routine only proposes a branch; a handover is a text you edit.
 
-All of this lives on the **Worktrees** view (`Ctrl+5`), below the merge queue, and is kept in the app's settings on
+All of this lives on the **Worktrees** view (`Ctrl+5`), on the board next to the list, and is kept in the app's settings on
 your computer, per repository. None of it is stored in the repository or pushed.
 
 ## Reject, and write down why

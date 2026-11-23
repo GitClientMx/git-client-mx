@@ -27,7 +27,7 @@ far a branch is from its [upstream](../glossary/#upstream): `↑2` means two com
 one commit on the remote you don't have. The button is disabled during a merge or rebase, and in a repository
 without commits.
 
-For the full picture open **Branches** with `Ctrl+3`. It lists:
+For the full picture open **Branches** from the **Look up** menu or with `Ctrl+3`. It lists:
 
 - **Local** branches, with the upstream, how far ahead or behind they are, the last commit and its date.
   A branch without a remote counterpart says "no upstream". If the remote branch was deleted it says that the
@@ -199,9 +199,9 @@ succeeded, as "Fetched at 14:05". It skips a round when something else is runnin
 A stash is a shelf for uncommitted work. Say you are halfway through a change and need to look at another
 branch. You don't want to commit half a thought, and you don't want to lose it either.
 
-Open **Stashes** with `Ctrl+4`.
+Open **Parked work** (the app's name for the stash list) from the **Look up** menu or with `Ctrl+4`.
 
-![The Stashes view with a list of stashes and the files and diff of the selected one](../../assets/screenshots/stashes.png)
+![The Parked work view with a list of stashes and the files and diff of the selected one](../../assets/screenshots/stashes.png)
 
 1. Click **Stash changes** (enabled when you have changes). Give it a message; the default is "Work on" and
    your branch name. **Include untracked files** is on when you have new files git doesn't know yet. Click
