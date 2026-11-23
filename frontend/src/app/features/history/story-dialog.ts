@@ -108,7 +108,13 @@ export class StoryDialog {
   protected readonly error = signal<AppError | null>(null);
   protected readonly running = signal(false);
   protected readonly copied = signal(false);
-  protected readonly describe = describeError;
+  /** De fout in woorden; bij een verhaal zonder geldige bron zegt hij dat het verhaal wegviel, niet dat je anders moet vragen. */
+  protected describe(failure: AppError): string {
+
+    return failure.code === 'assistant_no_sources'
+      ? "Claude's story named no commit from the list, so none of it is shown. Tell the story again to get a new answer."
+      : describeError(failure);
+  }
   protected readonly short = shortHash;
 
   private current: Operation<Story> | null = null;

@@ -211,6 +211,61 @@ func TestCompleteStoryKeepsOnlySentencesWithAValidSource(t *testing.T) {
 	}
 }
 
+func TestCompleteStoryReadsHashesWithSomethingAroundThemAndTextAfterTheJSON(t *testing.T) {
+	dir, hashes := storyRepo(t)
+	runner := git.NewRunner()
+	// De laatste tekens van een lange hash verkeerd overgeschreven: het voorvoegsel past nog bij precies één commit.
+	miscopied := hashes[3][:20] + strings.Repeat("0", 20)
+	if miscopied == hashes[3] {
+		miscopied = hashes[3][:20] + strings.Repeat("1", 20)
+	}
+
+	reply := mustJSON(t, map[string]any{"sentences": []map[string]any{
+		{"text": "It started as o.txt.", "commits": []string{"`" + hashes[0][:7] + "`"}},
+		{"text": "It was renamed.", "commits": []string{hashes[1][:7] + "…"}},
+		{"text": "It grew a line.", "commits": []string{miscopied + " (b.txt krijgt een zevende regel)"}},
+	}}) + "\n\nNote: {this is not part of the answer}"
+	api := &storyAPI{reply: reply}
+
+	prompt, err := BuildStoryPrompt(context.Background(), runner, dir, StoryTarget{Path: "b.txt"}, DefaultModel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !prompt.Structured {
+		t.Error("a story is JSON the app reads: a cut-off answer must be an error")
+	}
+
+	story, err := CompleteStory(context.Background(), runner, prompt, testKey, nil, api.client(t)...)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var got []string
+	for _, sentence := range story.Sentences {
+		got = append(got, sentence.Sources[0].Hash)
+	}
+	if want := []string{hashes[0], hashes[1], hashes[3]}; strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Errorf("sources = %v, want %v", got, want)
+	}
+}
+
+func TestResolveSentRefusesAnAmbiguousPrefix(t *testing.T) {
+	t.Parallel()
+
+	a := "1234567" + strings.Repeat("a", 33)
+	b := "1234567" + strings.Repeat("b", 33)
+
+	if _, ok := resolveSent("1234567", []string{a, b}); ok {
+		t.Error("a prefix of two commits is no source")
+	}
+	if hash, ok := resolveSent("1234567b", []string{a, b}); !ok || hash != b {
+		t.Errorf("resolveSent = %q, %v, want b", hash, ok)
+	}
+	if _, ok := resolveSent(strings.Repeat("c", 40), []string{a, b}); ok {
+		t.Error("a hash that is not in the list is no source")
+	}
+}
+
 func TestCompleteStoryDropsStruckCommitsAndLogsWhatWasSent(t *testing.T) {
 	dir, hashes := storyRepo(t)
 	runner := git.NewRunner()

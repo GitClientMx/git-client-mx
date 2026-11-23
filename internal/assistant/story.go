@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
@@ -35,13 +36,17 @@ const (
 	maxStorySentence  = 400
 	// maxStorySources is hoeveel commits er bij één zin mogen staan.
 	maxStorySources = 5
-	// storyTokens is de ruimte voor het antwoord.
-	storyTokens = 2048
+	// storyTokens is de ruimte voor het antwoord: acht zinnen met hun hashes passen er ruim in.
+	storyTokens = 4096
 	// minHashPrefix is hoe kort een hash mag zijn om nog als bron te gelden.
 	minHashPrefix = 7
 	// storyPartPrefix begint het id van het stuk van een commit.
 	storyPartPrefix = "c:"
 )
+
+// hexRun is de hash in een verwijzing naar een commit, ook als Claude er iets omheen zet: "`92d7f00`", "92d7f00…" of
+// "92d7f00 (Outgoing)".
+var hexRun = regexp.MustCompile(`[0-9a-f]{7,40}`)
 
 // ErrNoStoryCommits betekent dat er geen commits zijn om een verhaal van te maken.
 var ErrNoStoryCommits = errors.New("assistant: no commits to tell a story about")
@@ -134,6 +139,8 @@ func BuildStoryPrompt(ctx context.Context, runner *git.Runner, root string, targ
 		System:    storyPrompt,
 		Dir:       root,
 		MaxTokens: storyTokens,
+		// Het antwoord is JSON dat de app leest: een afgekapt antwoord is een fout, geen verhaal zonder zinnen.
+		Structured: true,
 	}
 
 	intro := fmt.Sprintf("Question: how did %s become what it is? Commits that touched it, oldest first (%d)", subject, len(commits))
@@ -256,8 +263,8 @@ func CompleteStory(ctx context.Context, runner *git.Runner, prompt Prompt, key s
 
 // checkStory leest het JSON-antwoord van Claude en houdt alleen zinnen over met minstens één commit uit sent.
 func checkStory(ctx context.Context, runner *git.Runner, root, text string, sent []string) (Story, bool) {
-	start, end := strings.Index(text, "{"), strings.LastIndex(text, "}")
-	if start < 0 || end <= start {
+	start := strings.Index(text, "{")
+	if start < 0 {
 		return Story{}, false
 	}
 
@@ -267,7 +274,8 @@ func checkStory(ctx context.Context, runner *git.Runner, root, text string, sent
 			Commits []string `json:"commits"`
 		} `json:"sentences"`
 	}
-	if err := json.Unmarshal([]byte(text[start:end+1]), &in); err != nil {
+	// Het eerste JSON-object; wat erna komt (een opmerking, nog een accolade) telt niet.
+	if err := json.NewDecoder(strings.NewReader(text[start:])).Decode(&in); err != nil {
 		return Story{}, false
 	}
 
@@ -308,32 +316,32 @@ func checkStory(ctx context.Context, runner *git.Runner, root, text string, sent
 	return story, len(story.Sentences) > 0
 }
 
-// resolveSent zoekt de hash of een voorvoegsel ervan (minstens minHashPrefix tekens, en maar één treffer) in de commits
-// die naar Claude gingen.
+// resolveSent zoekt de commit uit sent waar ref naar verwijst. Eerst de hash in ref (ook met iets eromheen, zie hexRun),
+// helemaal; klopt die niet, dan het langste voorvoegsel van minstens minHashPrefix tekens dat bij precies één commit
+// past: een model schrijft een lange hash soms aan het eind verkeerd over. Een voorvoegsel dat bij meer commits past,
+// telt niet. Alleen commits uit sent komen terug, nooit een andere.
 func resolveSent(ref string, sent []string) (string, bool) {
-	if len(ref) < minHashPrefix || !isHex(ref) {
+	ref = hexRun.FindString(ref)
+	if len(ref) < minHashPrefix {
 		return "", false
 	}
 
-	found := ""
-	for _, hash := range sent {
-		if strings.HasPrefix(hash, ref) {
-			if found != "" {
-				return "", false
+	for n := len(ref); n >= minHashPrefix; n-- {
+		found, matches := "", 0
+		for _, hash := range sent {
+			if strings.HasPrefix(hash, ref[:n]) {
+				found = hash
+				matches++
 			}
-			found = hash
+		}
+
+		switch {
+		case matches == 1:
+			return found, true
+		case matches > 1:
+			return "", false
 		}
 	}
 
-	return found, found != ""
-}
-
-func isHex(s string) bool {
-	for _, r := range s {
-		if (r < '0' || r > '9') && (r < 'a' || r > 'f') {
-			return false
-		}
-	}
-
-	return true
+	return "", false
 }

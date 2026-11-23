@@ -94,6 +94,16 @@ describe('StoryDialog', () => {
     expect(root.querySelector('.story__sentences')).toBeNull();
   });
 
+  it('zegt bij een verhaal zonder geldige bron dat het wegviel, en dat opnieuw kan', async () => {
+    backend.sendStory.mockReturnValue(operation(STORY, new AppError('assistant_no_sources', '')));
+    const root = await open();
+
+    button(root, 'Tell the story').click();
+
+    await vi.waitFor(() => expect(root.querySelector('.dialog__error')?.textContent).toContain("Claude's story named no commit from the list"));
+    expect(root.querySelector('.dialog__error')?.textContent).not.toContain('asking in other words');
+  });
+
   it('opent een bron in Historie en sluit de dialoog', async () => {
     const select = vi.spyOn(TestBed.inject(HistoryStore), 'select').mockResolvedValue(undefined);
 
