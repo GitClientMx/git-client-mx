@@ -37,3 +37,46 @@ type RunLister interface {
 	// ListRuns geeft hoogstens limit runs. Een forge zonder CI, of zonder toegang tot de API ervan, geeft geen runs.
 	ListRuns(ctx context.Context, limit int) ([]Run, error)
 }
+
+// IssueSummary is een open issue in een lijst: net genoeg om te herkennen en te openen. De beschrijving staat er niet bij;
+// die leest ReadIssue als iemand een issue opent.
+type IssueSummary struct {
+	Number int
+	// URL is de pagina op de forge.
+	URL    string
+	Title  string
+	Author string
+	// Comments is het aantal reacties.
+	Comments int
+	// Updated is wanneer er voor het laatst iets mee gebeurde.
+	Updated time.Time
+}
+
+// IssueLister is een Adapter die de open issues kan geven.
+type IssueLister interface {
+	// ListIssues geeft hoogstens limit open issues, de laatst bijgewerkte eerst. Pull requests horen er niet bij.
+	ListIssues(ctx context.Context, limit int) ([]IssueSummary, error)
+}
+
+// RequestSummary is een open pull of merge request in een lijst. De stand van één request (reviewers, mergeability, CI)
+// geeft ReadPullRequest; dat is per request een extra vraag en hoort niet in een lijst.
+type RequestSummary struct {
+	Number int
+	// URL is de pagina op de forge.
+	URL    string
+	Title  string
+	Author string
+	// Draft: nog niet klaar voor review.
+	Draft bool
+	// Head en Base zijn de branches.
+	Head string
+	Base string
+	// Updated is wanneer er voor het laatst iets mee gebeurde.
+	Updated time.Time
+}
+
+// RequestLister is een Adapter die de open pull of merge requests kan geven.
+type RequestLister interface {
+	// ListPullRequests geeft hoogstens limit open requests, de laatst bijgewerkte eerst.
+	ListPullRequests(ctx context.Context, limit int) ([]RequestSummary, error)
+}
