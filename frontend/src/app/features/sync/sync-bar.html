@@ -14,14 +14,14 @@
     <app-icon name="pull" [size]="16" />
     Pull
     @if (behind() > 0) {
-      <span class="sync__count">↓{{ behind() }}</span>
+      <span class="sync__count">{{ behind() }}</span>
     }
   </button>
   <button type="button" class="button sync__button" [title]="upstreamTitle()" [attr.aria-label]="pushLabel()" [disabled]="sync.busy() || !onBranch()" (click)="push()">
     <app-icon [name]="hasUpstream() ? 'push' : 'publish'" [size]="16" />
     {{ hasUpstream() ? 'Push' : 'Publish' }}
     @if (ahead() > 0) {
-      <span class="sync__count">↑{{ ahead() }}</span>
+      <span class="sync__count">{{ ahead() }}</span>
     }
   </button>
 </div>

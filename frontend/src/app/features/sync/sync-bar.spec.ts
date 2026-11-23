@@ -27,7 +27,7 @@ describe('SyncBar', () => {
     const fixture = TestBed.createComponent(SyncBar);
     const root = fixture.nativeElement as HTMLElement;
 
-    await vi.waitFor(() => expect(root.textContent).toContain('↓2'));
+    await vi.waitFor(() => expect(root.querySelector('.sync__count')?.textContent).toBe('2'));
 
     return root;
   }
@@ -46,8 +46,9 @@ describe('SyncBar', () => {
   it('toont hoeveel commits er binnenkomen en uitgaan', async () => {
     const root = await render();
 
-    expect(button(root, 'Pull').textContent).toContain('↓2');
-    expect(button(root, 'Push').textContent).toContain('↑1');
+    // Het icoon zegt de richting al; achter de knop staat alleen het aantal.
+    expect(button(root, 'Pull').querySelector('.sync__count')?.textContent).toBe('2');
+    expect(button(root, 'Push').querySelector('.sync__count')?.textContent).toBe('1');
   });
 
   it('vraagt bij een divergente pull merge of rebase, en pullt met de keuze', async () => {
