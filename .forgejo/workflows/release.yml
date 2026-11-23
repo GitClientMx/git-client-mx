@@ -221,9 +221,10 @@ jobs:
       CODEBERG_REPOSITORY: MartijnSchimmel/git-client-mx
       TAG: ${{ inputs.tag }}
     steps:
+      # De commit van deze workflow (main), niet de tag: de scripts in build/release staan in een oude tag nog niet
+      # (v0.21.0, run 58). Met de hele historie, zodat de tag en de vorige tag er voor de notes ook zijn.
       - uses: https://code.forgejo.org/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: ${{ inputs.tag }}
           fetch-depth: 0
 
       - uses: https://code.forgejo.org/actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
