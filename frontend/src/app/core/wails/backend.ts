@@ -5,6 +5,7 @@ import {
   LaunchOpen,
   AssistantEvent,
   BisectRun as BisectRunEvent,
+  ForgeChanged as ForgeChangedEvent,
   McpActivity,
   McpConfirm,
   McpConfirmClosed,
@@ -1373,6 +1374,28 @@ export class Backend {
     return call(() => ForgeService.RepositoryActivity(root));
   }
 
+  /**
+   * Laat de backend de forge achter de remote pollen en `onForgeChanged` melden als de runs, issues of pull requests
+   * veranderen. Doet niets als er al een poller is: de aanroeper telt zelf wie meekijkt en roept `unwatchActivity` aan
+   * als dat er niemand meer is.
+   */
+  watchActivity(root: string): Promise<void> {
+
+    return call(() => ForgeService.WatchActivity(root));
+  }
+
+  /** Stopt de poller van `watchActivity`. */
+  unwatchActivity(root: string): Promise<void> {
+
+    return call(() => ForgeService.UnwatchActivity(root));
+  }
+
+  /** Laat de poller een tijd lang snel vragen, en nu meteen: na een push wil je weten wanneer de run begint. */
+  boostActivity(root: string): Promise<void> {
+
+    return call(() => ForgeService.BoostActivity(root));
+  }
+
   /** Pusht de branch en maakt er bij de forge een pull of merge request van. */
   createPullRequest(root: string, input: PullRequestInput): Promise<PullRequestResult> {
 
@@ -2480,6 +2503,17 @@ export class Backend {
   removeSshKey(name: string): Promise<void> {
 
     return call(() => SSHKeyService.Remove(name));
+  }
+
+  /**
+   * Roept `handler` aan met de repository waarvan de runs, issues of pull requests op de forge veranderden. Komt alleen
+   * zolang `watchActivity` voor die repository loopt.
+   *
+   * @returns een functie die het luisteren stopt.
+   */
+  onForgeChanged(handler: (root: string) => void): () => void {
+
+    return Events.On(ForgeChangedEvent, (event) => handler(event.data.root));
   }
 
   /**

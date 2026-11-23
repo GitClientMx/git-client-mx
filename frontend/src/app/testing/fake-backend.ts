@@ -90,6 +90,8 @@ type Mocked = { [K in keyof Backend]: Mock<Backend[K]> };
 export type FakeBackend = Mocked & {
   /** Doet alsof de Go-kant `repo:changed` meldt. */
   emitRepositoryChanged(root: string): void;
+  /** Doet alsof de Go-kant `forge:changed` meldt. */
+  emitForgeChanged(root: string): void;
   /** Doet alsof de Go-kant `sync:progress` meldt. */
   emitSyncProgress(progress: SyncProgress): void;
   /** Doet alsof git via askpass iets vraagt. */
@@ -734,6 +736,7 @@ export function createFakeBackend(): FakeBackend {
 
   const listeners = new Set<(root: string) => void>();
   const progressListeners = new Set<(progress: SyncProgress) => void>();
+  const forgeListeners = new Set<(root: string) => void>();
   const askpassListeners = new Set<(request: AskpassRequest) => void>();
   const confirmListeners = new Set<(request: ConfirmRequest) => void>();
   const closedListeners = new Set<(id: string) => void>();
@@ -938,6 +941,18 @@ export function createFakeBackend(): FakeBackend {
 
       return () => askpassListeners.delete(handler);
     }),
+    watchActivity: vi.fn<Backend['watchActivity']>().mockResolvedValue(undefined),
+    unwatchActivity: vi.fn<Backend['unwatchActivity']>().mockResolvedValue(undefined),
+    boostActivity: vi.fn<Backend['boostActivity']>().mockResolvedValue(undefined),
+    onForgeChanged: vi.fn<Backend['onForgeChanged']>((handler) => {
+      forgeListeners.add(handler);
+
+      return () => forgeListeners.delete(handler);
+    }),
+    emitForgeChanged(root: string): void {
+
+      forgeListeners.forEach((listener) => listener(root));
+    },
     emitSyncProgress(progress: SyncProgress): void {
 
       progressListeners.forEach((listener) => listener(progress));

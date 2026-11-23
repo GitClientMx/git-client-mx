@@ -2,14 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { RepositoryActivity, RunInfo } from '../wails/backend';
-import {
-  ACTIVITY_FAST_POLL,
-  ACTIVITY_WAIT_POLL,
-  FOLLOW_RESULT_DURATION,
-  FOLLOW_WAIT_LIMIT,
-  RepositoryActivityStore,
-  sameCommit,
-} from './repository-activity-store';
+import { FOLLOW_RESULT_DURATION, FOLLOW_WAIT_LIMIT, RepositoryActivityStore, sameCommit } from './repository-activity-store';
 import { RepositoryStore } from './repository-store';
 
 const SHA = 'abcdef1234567890';
@@ -49,28 +42,72 @@ describe('RepositoryActivityStore', () => {
     return TestBed.inject(RepositoryActivityStore);
   }
 
-  it('follows the run of a push from waiting, through running, to passed, and then stops asking', async () => {
+  it('follows the run of a push from waiting, through running, to passed, and then stops the backend poller', async () => {
     const store = await open();
 
     store.follow(REPOSITORY.root, SHA);
     await vi.advanceTimersByTimeAsync(0);
     expect(store.followState()).toBe('waiting');
+    expect(backend.watchActivity).toHaveBeenCalledWith(REPOSITORY.root);
+    expect(backend.boostActivity).toHaveBeenCalledWith(REPOSITORY.root);
 
+    // De backend meldt een verandering; de store vraagt dan het nieuwe antwoord.
     backend.repositoryActivity.mockResolvedValue(activity([run('running')]));
-    await vi.advanceTimersByTimeAsync(ACTIVITY_WAIT_POLL);
+    backend.emitForgeChanged(REPOSITORY.root);
+    await vi.advanceTimersByTimeAsync(0);
     expect(store.followState()).toBe('running');
 
     backend.repositoryActivity.mockResolvedValue(activity([run('passed')]));
-    await vi.advanceTimersByTimeAsync(ACTIVITY_FAST_POLL);
+    backend.emitForgeChanged(REPOSITORY.root);
+    await vi.advanceTimersByTimeAsync(0);
     expect(store.followState()).toBe('passed');
     expect(localStorage.getItem(KEY)).toBeNull();
-
-    const calls = backend.repositoryActivity.mock.calls.length;
-    await vi.advanceTimersByTimeAsync(ACTIVITY_FAST_POLL * 3);
-    expect(backend.repositoryActivity.mock.calls.length).toBe(calls);
+    expect(backend.unwatchActivity).toHaveBeenCalledWith(REPOSITORY.root);
 
     await vi.advanceTimersByTimeAsync(FOLLOW_RESULT_DURATION);
     expect(store.followState()).toBeNull();
+  });
+
+  it('does not ask the backend by itself: only a message makes it ask again', async () => {
+    const store = await open();
+
+    store.follow(REPOSITORY.root, SHA);
+    await vi.advanceTimersByTimeAsync(0);
+    const calls = backend.repositoryActivity.mock.calls.length;
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(backend.repositoryActivity.mock.calls.length).toBe(calls);
+  });
+
+  it('ignores messages about another repository', async () => {
+    const store = await open();
+
+    store.watch();
+    await vi.advanceTimersByTimeAsync(0);
+    const calls = backend.repositoryActivity.mock.calls.length;
+
+    backend.emitForgeChanged('D:\\other');
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(backend.repositoryActivity.mock.calls.length).toBe(calls);
+  });
+
+  it('asks once more when a message comes while it is still asking', async () => {
+    const store = await open();
+    let release: (value: RepositoryActivity) => void = () => undefined;
+
+    store.watch();
+    await vi.advanceTimersByTimeAsync(0);
+
+    backend.repositoryActivity.mockReturnValueOnce(new Promise<RepositoryActivity>((resolve) => (release = resolve)));
+    void store.refresh();
+    backend.emitForgeChanged(REPOSITORY.root);
+    const calls = backend.repositoryActivity.mock.calls.length;
+
+    release(activity([run('running')]));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(backend.repositoryActivity.mock.calls.length).toBe(calls + 1);
   });
 
   it('ignores runs of other commits', async () => {
@@ -83,14 +120,30 @@ describe('RepositoryActivityStore', () => {
     expect(store.followState()).toBe('waiting');
   });
 
-  it('gives up when no run appears, as for a repository without CI', async () => {
+  it('gives up when no run appears, as for a repository without CI, even when the forge says nothing', async () => {
     const store = await open();
 
     store.follow(REPOSITORY.root, SHA);
-    await vi.advanceTimersByTimeAsync(FOLLOW_WAIT_LIMIT + ACTIVITY_WAIT_POLL);
+    await vi.advanceTimersByTimeAsync(FOLLOW_WAIT_LIMIT + 1000);
 
     expect(store.followState()).toBeNull();
     expect(localStorage.getItem(KEY)).toBeNull();
+    expect(backend.unwatchActivity).toHaveBeenCalledWith(REPOSITORY.root);
+  });
+
+  it('keeps the backend poller while the tab is open, and stops it when the tab closes', async () => {
+    const store = await open();
+
+    store.watch();
+    store.watch();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(backend.watchActivity).toHaveBeenCalledTimes(1);
+
+    store.unwatch();
+    expect(backend.unwatchActivity).not.toHaveBeenCalled();
+
+    store.unwatch();
+    expect(backend.unwatchActivity).toHaveBeenCalledWith(REPOSITORY.root);
   });
 
   it('remembers the push, so the app can restart and carry on', async () => {
@@ -102,7 +155,7 @@ describe('RepositoryActivityStore', () => {
     expect(JSON.parse(localStorage.getItem(KEY) ?? '{}')).toMatchObject({ root: REPOSITORY.root, sha: SHA });
   });
 
-  it('picks up a stored push when the repository opens', async () => {
+  it('picks up a stored push when the repository opens, and asks the backend to poll', async () => {
     localStorage.setItem(KEY, JSON.stringify({ root: REPOSITORY.root, sha: SHA, at: Date.now() }));
     backend.repositoryActivity.mockResolvedValue(activity([run('running')]));
 
@@ -110,6 +163,7 @@ describe('RepositoryActivityStore', () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(store.followState()).toBe('running');
+    expect(backend.watchActivity).toHaveBeenCalledWith(REPOSITORY.root);
   });
 
   it('drops a stored push that is too old', async () => {

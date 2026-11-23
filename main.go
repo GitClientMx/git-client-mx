@@ -53,6 +53,7 @@ func init() {
 	// Geregistreerd, zodat de bindings er getypeerde events voor maken.
 	application.RegisterEvent[string](EventRepositoryChanged)
 	application.RegisterEvent[services.SyncProgress](services.EventSyncProgress)
+	application.RegisterEvent[services.ForgeChanged](services.EventForgeChanged)
 	application.RegisterEvent[services.AskpassRequest](services.EventAskpass)
 	application.RegisterEvent[mcp.ConfirmRequest](mcp.EventConfirm)
 	application.RegisterEvent[string](mcp.EventConfirmClosed)
@@ -308,6 +309,7 @@ func main() {
 		Vault:     settings.OpenVault(filepath.Join(filepath.Dir(settingsPath), "forge-tokens.dat")),
 		SSHDir:    sshkeys.Dir,
 		UserAgent: "git-client-mx/" + appVersion,
+		Notifier:  notifier,
 	})
 	releases := services.NewReleaseService(workspace, forges, store)
 

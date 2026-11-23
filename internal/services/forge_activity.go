@@ -92,6 +92,12 @@ type cachedActivity struct {
 // RepositoryActivity geeft de laatste runs, en de open issues en pull requests, van de forge achter de remote van root.
 // Fouten van de forge geven geen fout maar een Reason: de tab laat dan zien waarom hij leeg is.
 func (s *ForgeService) RepositoryActivity(ctx context.Context, root string) (RepositoryActivity, error) {
+	return s.repositoryActivity(ctx, root, false)
+}
+
+// repositoryActivity is RepositoryActivity; met fresh vraagt het de forge ook als het antwoord in de cache nog geldt. De
+// poller doet dat: hij is degene die de cache vers houdt.
+func (s *ForgeService) repositoryActivity(ctx context.Context, root string, fresh bool) (RepositoryActivity, error) {
 	if err := s.workspace.require(root); err != nil {
 		return RepositoryActivity{}, err
 	}
@@ -111,7 +117,7 @@ func (s *ForgeService) RepositoryActivity(ctx context.Context, root string) (Rep
 	s.mu.Unlock()
 
 	switch {
-	case haveCached && s.now().Before(cached.expires):
+	case haveCached && !fresh && s.now().Before(cached.expires):
 		return cached.activity, nil
 	case blocked:
 		// De forge wil even niets horen: het laatste antwoord, als er een is, met de reden erbij.

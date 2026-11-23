@@ -56,6 +56,8 @@ type ForgeOptions struct {
 	// Vault bewaart de tokens die de gebruiker per host zet; nil voor zonder. Zo'n token gaat voor op
 	// wat git al heeft, en werkt ook voor een SSH-remote.
 	Vault TokenVault
+	// Notifier meldt aan de frontend dat de activiteit van een forge veranderde (WatchActivity); nil voor zonder.
+	Notifier Notifier
 }
 
 // ForgeService vraagt de forge achter de remote van een repository (internal/forge) om de
@@ -71,6 +73,9 @@ type ForgeService struct {
 	http      *http.Client
 	userAgent string
 	now       func() time.Time
+	notifier  Notifier
+	// poll is hoe vaak de poller van de tab Repository vraagt; tests zetten hem korter.
+	poll activityPoll
 
 	// resolving houdt het kiezen van een adapter op volgorde: herkennen en het token ophalen
 	// gebeuren zo één keer per remote.
@@ -87,6 +92,8 @@ type ForgeService struct {
 	asking map[string]chan struct{}
 	// activity is per remote-URL het laatste antwoord van RepositoryActivity.
 	activity map[string]cachedActivity
+	// watches zijn de pollers van de tab Repository, per repository (root).
+	watches map[string]*activityWatch
 }
 
 type cachedRemote struct {
@@ -128,11 +135,14 @@ func NewForgeService(workspace *Workspace, options ForgeOptions) *ForgeService {
 		http:      client,
 		userAgent: options.UserAgent,
 		now:       time.Now,
+		notifier:  options.Notifier,
+		poll:      defaultActivityPoll,
 		remotes:   map[string]cachedRemote{},
 		targets:   map[string]*ciTarget{},
 		statuses:  map[string]cachedStatus{},
 		asking:    map[string]chan struct{}{},
 		activity:  map[string]cachedActivity{},
+		watches:   map[string]*activityWatch{},
 	}
 }
 

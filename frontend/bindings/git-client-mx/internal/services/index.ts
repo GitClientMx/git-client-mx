@@ -209,6 +209,7 @@ export {
     FixupCandidate,
     FixupPlan,
     ForgeAccount,
+    ForgeChanged,
     ForgeRepository,
     GPGKey,
     GitInfo,

@@ -5,15 +5,6 @@ import { Backend, RepositoryActivity, RunInfo } from '../wails/backend';
 import { sameFolder } from './command-log-store';
 import { RepositoryStore } from './repository-store';
 
-/** Zo vaak vraagt de store opnieuw zolang er een run loopt: een push wil je zien afronden. */
-export const ACTIVITY_FAST_POLL = 15_000;
-
-/** Zo vaak vraagt hij opnieuw als er niets loopt: issues en pull requests veranderen traag, en anoniem is de limiet krap. */
-export const ACTIVITY_SLOW_POLL = 90_000;
-
-/** Zo vaak vraagt hij opnieuw terwijl hij op de run van een push wacht, tot die er is. */
-export const ACTIVITY_WAIT_POLL = 5_000;
-
 /** Zo lang wacht hij op een run bij een push voor hij opgeeft: veel repositories hebben geen CI. */
 export const FOLLOW_WAIT_LIMIT = 3 * 60_000;
 
@@ -49,9 +40,10 @@ const EMPTY: RepositoryActivity = {
 
 /**
  * Wat de forge achter de remote van de geopende repository laat zien: de laatste runs, de open issues en
- * de open pull requests. De store pollt alleen zolang de tab open is (`watch` en `unwatch`), en sneller
- * zolang er een run loopt. Bij een andere repository begint hij opnieuw; een antwoord voor de vorige telt
- * dan niet meer.
+ * de open pull requests. De store pollt zelf niet: zolang de tab open is (`watch` en `unwatch`) of een push
+ * gevolgd wordt, laat hij de backend de forge pollen, en die meldt met `forge:changed` dat er iets
+ * veranderde. Dan haalt de store het antwoord op. Bij een andere repository begint hij opnieuw; een
+ * antwoord voor de vorige telt dan niet meer.
  *
  * Na een push volgt hij de run van die commit (`follow`), ook als de tab dicht is, tot die klaar is. De
  * forge zegt zelf hoe ver de run is; de store onthoudt alleen welke push hij volgt, in localStorage, zodat
@@ -110,9 +102,14 @@ export class RepositoryActivityStore {
   });
 
   private watchers = 0;
-  private timer: ReturnType<typeof setTimeout> | undefined;
+  /** De repository waarvoor de backend nu pollt, of null. */
+  private watchedRoot: string | null = null;
+  /** De forge meldt niets als er niets verandert; deze timer laat de store dan zelf een gevolgde push opgeven. */
+  private deadlineTimer: ReturnType<typeof setTimeout> | undefined;
   private resultTimer: ReturnType<typeof setTimeout> | undefined;
   private asking = false;
+  /** Er kwam een melding terwijl de vorige vraag nog liep. */
+  private again = false;
   /** Verhoogd bij een andere repository; een antwoord voor een eerdere telt dan niet. */
   private generation = 0;
 
@@ -139,9 +136,17 @@ export class RepositoryActivityStore {
       }
     });
 
+    const stopListening = this.backend.onForgeChanged((changed) => {
+      if (changed === this.root()) {
+        void this.refresh();
+      }
+    });
+
     inject(DestroyRef).onDestroy(() => {
-      clearTimeout(this.timer);
+      stopListening();
+      clearTimeout(this.deadlineTimer);
       clearTimeout(this.resultTimer);
+      this.stopBackend();
     });
   }
 
@@ -149,6 +154,7 @@ export class RepositoryActivityStore {
   watch(): void {
 
     this.watchers++;
+    this.syncBackend();
 
     if (this.watchers === 1) {
       void this.refresh();
@@ -159,10 +165,7 @@ export class RepositoryActivityStore {
   unwatch(): void {
 
     this.watchers = Math.max(0, this.watchers - 1);
-
-    if (this.watchers === 0 && !this.polling()) {
-      clearTimeout(this.timer);
-    }
+    this.syncBackend();
   }
 
   /** Volgt de run van een push van `sha` in `root`, ook als de tab dicht is, tot die klaar is. */
@@ -173,6 +176,9 @@ export class RepositoryActivityStore {
     }
 
     this.startFollowing({ root, sha, at: Date.now() });
+    this.syncBackend();
+    // De run begint een paar seconden na de push: de backend vraagt een tijd lang snel, en nu meteen.
+    void this.backend.boostActivity(root).catch(() => undefined);
     void this.refresh();
   }
 
@@ -182,14 +188,18 @@ export class RepositoryActivityStore {
     this.stopFollowing();
   }
 
-  /** Vraagt de forge nu opnieuw, en plant daarna de volgende ronde. */
+  /** Vraagt het antwoord nu op. Een melding die tijdens een vraag komt, laat hem daarna nog een keer vragen. */
   async refresh(): Promise<void> {
-
-    clearTimeout(this.timer);
 
     const root = this.root();
 
-    if (root === null || this.asking) {
+    if (root === null) {
+      return;
+    }
+
+    if (this.asking) {
+      this.again = true;
+
       return;
     }
 
@@ -224,30 +234,41 @@ export class RepositoryActivityStore {
 
     this.checkFollowed();
 
-    if (this.watchers > 0 || this.polling()) {
-      this.timer = setTimeout(() => void this.refresh(), this.delay());
+    if (this.again) {
+      this.again = false;
+      void this.refresh();
     }
   }
 
-  /** Of de store pollt voor een gevolgde push, ook zonder open tab. */
+  /** Of er een push gevolgd wordt die nog niet klaar is. */
   private polling(): boolean {
 
     return this.followedState() !== null && !this.finishedState();
   }
 
-  private delay(): number {
+  /** Zet de poller van de backend aan voor de repository als de tab open is of een push gevolgd wordt, anders uit. */
+  private syncBackend(): void {
 
-    const activity = this.activityState();
+    const wanted = this.watchers > 0 || this.polling() ? this.root() : null;
 
-    if (activity.reason === 'rate-limited') {
-      return ACTIVITY_SLOW_POLL;
+    if (wanted === this.watchedRoot) {
+      return;
     }
 
-    if (this.polling() && this.followedRun() === null) {
-      return ACTIVITY_WAIT_POLL;
-    }
+    this.stopBackend();
+    this.watchedRoot = wanted;
 
-    return activity.running || this.polling() ? ACTIVITY_FAST_POLL : ACTIVITY_SLOW_POLL;
+    if (wanted !== null) {
+      void this.backend.watchActivity(wanted).catch(() => undefined);
+    }
+  }
+
+  private stopBackend(): void {
+
+    if (this.watchedRoot !== null) {
+      void this.backend.unwatchActivity(this.watchedRoot).catch(() => undefined);
+      this.watchedRoot = null;
+    }
   }
 
   /** Kijkt of de gevolgde run klaar is, of dat het volgen moet stoppen omdat er geen komt. */
@@ -266,6 +287,8 @@ export class RepositoryActivityStore {
       // Geen run voor deze commit: of er is geen CI, of de forge is nog niet zover.
       if (age > FOLLOW_WAIT_LIMIT || (this.loadedState() && !this.activityState().supported)) {
         this.stopFollowing();
+      } else {
+        this.armDeadline(FOLLOW_WAIT_LIMIT - age);
       }
 
       return;
@@ -274,10 +297,21 @@ export class RepositoryActivityStore {
     if (run.state !== 'running') {
       this.finishedState.set(true);
       this.forget();
+      clearTimeout(this.deadlineTimer);
       this.resultTimer = setTimeout(() => this.stopFollowing(), FOLLOW_RESULT_DURATION);
+      this.syncBackend();
     } else if (age > FOLLOW_LIMIT) {
       this.stopFollowing();
+    } else {
+      this.armDeadline(FOLLOW_LIMIT - age);
     }
+  }
+
+  /** Na `ms` kijkt de store nog een keer, ook als de forge niets meldde: dan geeft hij een push op die nooit een run kreeg. */
+  private armDeadline(ms: number): void {
+
+    clearTimeout(this.deadlineTimer);
+    this.deadlineTimer = setTimeout(() => void this.refresh(), ms + 50);
   }
 
   private startFollowing(followed: FollowedPush): void {
@@ -296,9 +330,11 @@ export class RepositoryActivityStore {
   private stopFollowing(): void {
 
     clearTimeout(this.resultTimer);
+    clearTimeout(this.deadlineTimer);
     this.finishedState.set(false);
     this.followedState.set(null);
     this.forget();
+    this.syncBackend();
   }
 
   private forget(): void {
@@ -318,6 +354,7 @@ export class RepositoryActivityStore {
 
       if (stored !== null && sameFolder(stored.root, root) && Date.now() - stored.at < FOLLOW_LIMIT) {
         this.startFollowing(stored);
+        this.syncBackend();
         void this.refresh();
       }
     } catch {
@@ -328,17 +365,20 @@ export class RepositoryActivityStore {
   private reset(): void {
 
     this.generation++;
-    clearTimeout(this.timer);
+    clearTimeout(this.deadlineTimer);
     clearTimeout(this.resultTimer);
+    this.stopBackend();
     this.followedState.set(null);
     this.finishedState.set(false);
     this.asking = false;
+    this.again = false;
     this.loadingState.set(false);
     this.loadedState.set(false);
     this.errorState.set(null);
     this.activityState.set(EMPTY);
 
     if (this.watchers > 0) {
+      this.syncBackend();
       void this.refresh();
     }
   }

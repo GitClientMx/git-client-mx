@@ -29,6 +29,11 @@ export const AttentionOpen = "attention:open";
 export const BisectRun = "bisect:run";
 
 /**
+ * Name of the custom event "forge:changed".
+ */
+export const ForgeChanged = "forge:changed";
+
+/**
  * Name of the custom event "launch:open".
  */
 export const LaunchOpen = "launch:open";

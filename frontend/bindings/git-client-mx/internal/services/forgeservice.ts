@@ -32,6 +32,14 @@ export function AddSigningKey(root: string, keyName: string): $CancellablePromis
 }
 
 /**
+ * BoostActivity laat de poller van root een tijd lang snel vragen, en meteen nu: na een push wil je weten wanneer de run
+ * begint. Zonder poller doet het niets.
+ */
+export function BoostActivity(root: string): $CancellablePromise<void> {
+    return $Call.ByID(2767965260, root);
+}
+
+/**
  * CIStatuses geeft de CI-status van commits, als volledige hashes. Alleen commits met een status
  * staan in het antwoord; een commit die nog op geen remote staat, heeft er geen. Fouten van de
  * forge geven geen fout, maar geen status.
@@ -152,6 +160,22 @@ export function SigningKeySupport(root: string): $CancellablePromise<$models.Sig
     return $Call.ByID(3816798467, root).then(($result: any) => {
         return $$createType11($result);
     });
+}
+
+/**
+ * UnwatchActivity stopt de poller van root. Zonder poller doet het niets.
+ */
+export function UnwatchActivity(root: string): $CancellablePromise<void> {
+    return $Call.ByID(4068637701, root);
+}
+
+/**
+ * WatchActivity laat de forge achter root pollen en meldt een verandering met EventForgeChanged. Een tweede aanroep voor
+ * dezelfde repository doet niets: de frontend telt zelf wie meekijkt en roept UnwatchActivity aan als dat er niemand meer is.
+ * De poller stopt ook als de repository sluit.
+ */
+export function WatchActivity(root: string): $CancellablePromise<void> {
+    return $Call.ByID(3871364220, root);
 }
 
 // Private type creation functions

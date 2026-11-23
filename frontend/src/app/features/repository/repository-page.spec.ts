@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { ACTIVITY_FAST_POLL, ACTIVITY_SLOW_POLL } from '../../core/state/repository-activity-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { RepositoryActivity } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
@@ -93,25 +92,23 @@ describe('RepositoryPage', () => {
     expect(root.querySelector('.notice')?.textContent).toContain('no remote on a forge');
   });
 
-  it('polls faster while a run is running, and stops when the tab closes', async () => {
+  it('has the backend poll while the tab is open, refreshes on its message, and stops when the tab closes', async () => {
     await open();
-    vi.useFakeTimers();
 
-    try {
-      backend.repositoryActivity.mockResolvedValue(activity({ running: true }));
+    const fixture = TestBed.createComponent(RepositoryPage);
+    const root = fixture.nativeElement as HTMLElement;
 
-      const fixture = TestBed.createComponent(RepositoryPage);
-      await vi.advanceTimersByTimeAsync(0);
-      expect(backend.repositoryActivity).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(root.querySelector('.row')).not.toBeNull());
+    expect(backend.watchActivity).toHaveBeenCalledWith(REPOSITORY.root);
+    expect(backend.repositoryActivity).toHaveBeenCalledTimes(1);
 
-      await vi.advanceTimersByTimeAsync(ACTIVITY_FAST_POLL);
-      expect(backend.repositoryActivity).toHaveBeenCalledTimes(2);
+    backend.repositoryActivity.mockResolvedValue(activity({ issues: [] }));
+    backend.emitForgeChanged(REPOSITORY.root);
+    await vi.waitFor(() => expect(backend.repositoryActivity).toHaveBeenCalledTimes(2));
+    await fixture.whenStable();
+    expect(root.textContent).not.toContain('Crash on start');
 
-      fixture.destroy();
-      await vi.advanceTimersByTimeAsync(ACTIVITY_SLOW_POLL * 2);
-      expect(backend.repositoryActivity).toHaveBeenCalledTimes(2);
-    } finally {
-      vi.useRealTimers();
-    }
+    fixture.destroy();
+    expect(backend.unwatchActivity).toHaveBeenCalledWith(REPOSITORY.root);
   });
 });

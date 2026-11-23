@@ -4154,6 +4154,30 @@ export class ForgeAccount {
 }
 
 /**
+ * ForgeChanged zegt van welke repository de activiteit (runs, issues of pull requests) veranderde.
+ */
+export class ForgeChanged {
+    "root": string;
+
+    /** Creates a new ForgeChanged instance. */
+    constructor($$source: Partial<ForgeChanged> = {}) {
+        if (!("root" in $$source)) {
+            this["root"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ForgeChanged instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ForgeChanged {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ForgeChanged($$parsedSource as Partial<ForgeChanged>);
+    }
+}
+
+/**
  * ForgeRepository is een repository bij een forge, om te kiezen bij Clone.
  */
 export class ForgeRepository {
