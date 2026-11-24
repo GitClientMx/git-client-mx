@@ -13,46 +13,62 @@ and clicking through to the right page.
 
 Open **Repository** from the **Look up** menu. It opens as a tab next to your work, and you can leave it again
 like any other tab. It reads from the forge behind the remote of the active repository: GitHub, GitLab, Forgejo
-or Codeberg. It has three lists:
+or Codeberg.
 
-- **Latest runs**: the last 15 CI runs, newest first. Each line has the result (**Passed**, **Failed** or
-  **Running**, or *No verdict* for a cancelled or skipped run), the title, the branch, the short commit hash and
-  the start time. A run that failed also has a red edge, so the word is not the only sign.
-- **Open pull requests** (on GitLab: merge requests): the number, the title, the branches (`feature → main`), the
-  author, and *draft* when it is one.
-- **Open issues**: the number, the title, the author and how many comments it has.
+- **The header** names the repository and the forge, and says in one line how things stand: *main is green since
+  13:00 · 2 open issues · no open pull requests*, or *main is red: CI failed on c1fa3b9*. A chip says whether the
+  app has a token (**✓ Token**) or can only read (**Read-only · Add token…**). On the right are **Refresh**,
+  **New issue…** and **New pull request…** (on GitLab **New merge request…**).
+- **CI per branch**, under the header: for each branch and tag with runs, the workflows of its newest commit
+  (*CI ✓ · Site ✓ · 54ca2c5 · 13:21*). Click one to see that commit.
+- **On the left** the lists, with a switch between **Everything**, **Issues**, **Pull requests** and **Runs**:
+  - **Open issues**: the title, the number, the author and how many comments it has.
+  - **Open pull requests**: the title, the number, the branches (`feature → main`), the author, and **Draft**.
+  - **Runs by commit**: one line per commit, with each workflow as a chip (**✓ CI**, **✕ Site**), so a commit with
+    three workflows is one line instead of three. A failed commit has a ring instead of a dot, and the word in its
+    chip, so colour is not the only sign. **Only failed** keeps the commits with a failed run.
+- **On the right** what you picked, with what you can do with it. When you pick nothing, it shows the first item
+  of the list.
 
-Each list shows at most 15 lines.
+![The Repository tab with the header sentence, CI per branch, the open issues and the runs by commit on the left, and an issue on the right](../../assets/screenshots/repository-tab.png)
 
-![The Repository tab with the latest runs, two open pull requests and two open issues, and CI running in the top bar](../../assets/screenshots/repository-tab.png)
+You can't comment on or merge a pull request from here, but you can create and close issues and create pull requests.
+All of that works the same on GitHub, GitLab and Forgejo (and so Gitea and Codeberg).
 
-Click a run or a pull request to open it on the forge, in your browser. Click an issue to read it in the app (see
-below). You can't comment on or merge a pull request from here, but you can create and close issues and create pull
-requests. All of that works the same on GitHub, GitLab and Forgejo (and so Gitea and Codeberg); on GitLab the button
-says **New merge request…**.
+## An issue
 
-## Reading an issue, and handing it to an agent
+Pick an issue and the right side shows it: the title and number, whether it is open, who opened it, how many comments
+it has, and the description. The description is read from the forge when you pick the issue, so it is the current
+text. Headings, lists, code and **bold** are shown as such; anything else (images, links, HTML) stays plain text.
+Below it, **In this repository** lists the commits whose message mentions the issue (`#12`).
 
-Click an issue in **Open issues** and it opens in a dialog: the number and title, whether it is open, who opened it,
-how many comments it has, and the description. The description is read from the forge when you open it, so it is
-the current text. Headings, lists, code and **bold** are shown as such; anything else (images, links, HTML) stays
-plain text.
+![Issue #31 in the Repository tab: open, by jo, 4 comments, the description, the commits that mention it, and the buttons New agent on #31…, Close issue…, Copy link and Copy as task](../../assets/screenshots/repository-issue.png)
 
-![Issue #31 opened from the Repository tab: open, by jo, 4 comments on the forge, the description with a numbered list of steps, and the buttons Close issue…, Close, Open on the forge and New agent from this issue…](../../assets/screenshots/repository-issue.png)
-
-The dialog has four buttons:
-
-- **New agent from this issue…** opens the New agent dialog with the name `issue-12` and the title, description and
-  address of the issue as the task, just like **New agent from issue…** in the command palette (see
-  [History](../history/)). You choose there how the agent starts. Read the task before you start it: the text comes
-  from the issue, so anyone who can edit the issue can influence what the agent is asked to do.
-- **Open on the forge** opens the issue in your browser. That is where the comments are; the dialog only counts them.
+- **New agent on #12…** opens the New agent dialog with the name `issue-12` and the title, description and address
+  of the issue as the task, just like **New agent from issue…** in the command palette (see [History](../history/)).
+  You choose there how the agent starts. Read the task before you start it: the text comes from the issue, so anyone
+  who can edit the issue can influence what the agent is asked to do.
 - **Close issue…** closes the issue on the forge, after you confirm (see below). It is not there for an issue that is
   closed already.
-- **Close** closes the dialog and leaves everything as it was.
+- **Open on the forge** opens the issue in your browser. That is where the comments are; the tab only counts them.
+- **Copy link** copies its address; **Copy as task** copies the same task text that New agent starts with.
 
-If the forge does not give the description (the app has no access, or the forge did not answer), the dialog says so.
+If the forge does not give the description (the app has no access, or the forge did not answer), the tab says so.
 You can still hand the issue to an agent: the task then has the title and the address, and you add the rest.
+
+## A pull request
+
+Pick a pull request to see its branches, whether it is a draft, who opened it, and the runs on its branch. **Open on
+the forge** opens it in your browser; **Compare feature with main** opens [Compare](../compare/) with what the branch
+adds.
+
+## The runs of a commit
+
+Pick a commit under **Runs by commit** (or a branch under the header) to see each workflow with its result, its start
+time and **Open the log**. For a failed commit the tab also says whether a later commit on the same branch passed the
+same workflows (*Fixed since: a later commit on main, 54ca2c5, passed at 13:00*), or that nothing has fixed it yet.
+**Open the failed log** opens the log of the workflow that failed; **Show commit in History** and **Compare with
+54ca2c5** (from the failed commit to the one that fixed it) stay in the app.
 
 ## Closing an issue
 
@@ -97,8 +113,7 @@ doesn't ask for a title (and the other two ask nothing either): the tab says a t
 away by itself once the token is there. On a forge that doesn't support it (Bitbucket, Azure DevOps), the app says
 so and creates nothing.
 
-At the top, a line counts what is there, and says **CI running** while a run is still going. **Refresh** asks the
-forge now.
+**Refresh** in the header asks the forge now.
 
 ## Following a push
 
@@ -109,7 +124,7 @@ starts on the forge:
 2. **CI running…**: the run is going. The app asks every 15 seconds.
 3. **CI passed** or **CI failed**: the run is done. The note stays for half a minute, or until you click it.
 
-Click the note to open the **Repository** tab, where the run is listed. This works with the tab closed, and
+Click the note to open the **Repository** tab, where the commit is listed under **Runs by commit**. This works with the tab closed, and
 nothing else on your screen changes. Press it once the run is done to dismiss it.
 
 Some things to know:
@@ -133,17 +148,19 @@ Without a token the forges allow very few requests (GitHub: 60 an hour). If the 
 the app in, or asks you to slow down, add a token: see [Forge tokens](../logins-and-privacy/#forge-tokens-for-ssh-remotes-and-your-own-server).
 For an HTTPS remote the app uses the login git already has.
 
-## When the lists are empty
+## When the forge does not show everything
 
-The page says why, in one line, instead of showing a blank list:
+The tab says why, in a note under the header with a way out, instead of showing a blank list:
 
-- **No forge**: the remote is not on a forge the app knows (for example a plain SSH server, or Bitbucket). Add the
-  server under **Forge tokens** and pick its kind if it is your own GitHub, GitLab or Forgejo.
+- **No forge**: the remote is not on a forge the app knows (for example a plain SSH server, or Bitbucket). **Remotes…**
+  shows where the remotes point. Add the server under **Forge tokens** and pick its kind if it is your own GitHub,
+  GitLab or Forgejo.
 - **The forge did not let the app in**: the repository is private and there is no token, or the token is missing a
   right. See [Forge tokens](../logins-and-privacy/#forge-tokens-for-ssh-remotes-and-your-own-server).
 - **Asked to slow down**: you reached the limit. It tries again by itself.
-- **Did not answer in time**: the forge was slow or gave an error. A big repository on a busy forge can take half a
+- **Did not answer**: the forge was slow or gave an error. A big repository on a busy forge can take half a
   minute to list its pull requests. The lists that did arrive are shown, and the others keep what they had.
+  **Try again** asks right away.
 
 ## What the app does
 

@@ -268,6 +268,24 @@ Canvas D16, `features/outgoing` en `SyncService.Outgoing`. Weten wat er met Push
     bestanden, hotspots, merges en agents, handtekeningen; en *Push part of it* (`git push <remote>
     <hash>:<branch>`).
 
+### Repository
+
+Canvas D19, `features/repository/repository-page` en `repository-aside`, met `repository-runs.ts` en
+`RepositoryActions`. De forge achter de remote, zonder de app te verlaten:
+
+- **De kop:** de repository en de host, één zin ("main is green since 13:00 · 2 open issues · no open pull
+  requests", of "main is red: CI failed on c1fa3b9"), een chip *✓ Token* of *Read-only · Add token…*, en rechts
+  *Refresh*, *New issue…* en *New pull request…* (de hoofdknop).
+- **CI per branch:** een strook met per branch en tag de workflows van zijn nieuwste commit; een klik kiest die commit.
+- **Links** een wissel *Everything / Issues / Pull requests / Runs* met aantallen. Runs staan per commit: één regel
+  met elke workflow als chip (de nieuwste run per workflow telt), een ring voor een mislukte commit, en *Only failed*.
+- **Rechts** het gekozen ding als dossier: een issue (beschrijving vers van de forge, het aantal reacties, de commits
+  die ernaar verwijzen; *New agent on #N…*, *Close issue…*, *Copy link*, *Copy as task*), een pull request (zijn
+  branches en de runs daarop; *Compare*), of de runs van een commit (elke workflow met *Open the log*, en of een latere
+  commit op dezelfde branch hem weer groen maakte; *Open the failed log*, *Show commit in History*, *Compare with …*).
+- **Wat de forge niet toelaat** staat als kaartje onder de kop met de uitweg: *Add a token…*, *Try again*, of bij geen
+  forge *Remotes…*.
+
 ### Search
 
 Canvas D18, `features/search/search-page` en `search-preview`, met `FileSearchStore` en `SearchService.Files` en

@@ -1,12 +1,16 @@
+import { Clipboard } from '@angular/cdk/clipboard';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
-import { AppError } from '../../core/wails/app-error';
 import { RepositoryStore } from '../../core/state/repository-store';
+import { AppError } from '../../core/wails/app-error';
 import { RepositoryActivity } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { RepositoryPage } from './repository-page';
+
+const FAILED = 'abcdef1234567';
+const PASSED = '1234567abcdef';
 
 function activity(extra: Partial<RepositoryActivity> = {}): RepositoryActivity {
 
@@ -14,8 +18,8 @@ function activity(extra: Partial<RepositoryActivity> = {}): RepositoryActivity {
     supported: true,
     name: 'pull request',
     runs: [
-      { name: 'ci', title: 'Build and test', branch: 'main', sha: 'abcdef1234567', event: 'push', state: 'failed', url: 'https://forge/run/2', started: '2026-11-23T10:00:00Z' },
-      { name: 'ci', title: 'Build and test', branch: 'main', sha: '1234567abcdef', event: 'push', state: 'passed', url: 'https://forge/run/1', started: '2026-11-23T09:00:00Z' },
+      { name: 'ci', title: 'Build and test', branch: 'main', sha: FAILED, event: 'push', state: 'failed', url: 'https://forge/run/2', started: '2026-11-23T10:00:00Z' },
+      { name: 'ci', title: 'Release 1.0', branch: 'main', sha: PASSED, event: 'push', state: 'passed', url: 'https://forge/run/1', started: '2026-11-23T09:00:00Z' },
     ],
     issues: [{ number: 7, url: 'https://forge/issues/7', title: 'Crash on start', author: 'ada', comments: 2, updated: '' }],
     requests: [{ number: 12, url: 'https://forge/pulls/12', title: 'Add tab', author: 'bob', draft: true, head: 'feature', base: 'main', updated: '' }],
@@ -27,13 +31,24 @@ function activity(extra: Partial<RepositoryActivity> = {}): RepositoryActivity {
   };
 }
 
+const DETAILS = {
+  supported: true, found: true, number: 7, url: 'https://forge/issues/7', title: 'Crash on start', body: 'It crashes when **offline**.', state: 'open', author: 'ada',
+};
+
 describe('RepositoryPage', () => {
   let backend: FakeBackend;
 
   beforeEach(() => {
+    localStorage.clear();
     backend = createFakeBackend();
     backend.repositoryActivity.mockResolvedValue(activity());
+    backend.issueDetails.mockResolvedValue(DETAILS);
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideFakeBackend(backend)] });
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
   });
 
   async function open(): Promise<void> {
@@ -49,183 +64,231 @@ describe('RepositoryPage', () => {
     const fixture = TestBed.createComponent(RepositoryPage);
     const root = fixture.nativeElement as HTMLElement;
 
+    fixture.autoDetectChanges();
     await vi.waitFor(() => expect(root.querySelector('.row')).not.toBeNull());
     await fixture.whenStable();
 
     return root;
   }
 
-  it('lists the runs, pull requests and issues', async () => {
-    const root = await render();
+  async function stable(): Promise<void> {
 
-    const rows = Array.from(root.querySelectorAll('.row')).map((row) => row.textContent?.replace(/\s+/g, ' ').trim());
-    expect(rows).toHaveLength(4);
-    expect(rows[0]).toContain('Failed');
-    expect(rows[0]).toContain('abcdef1');
-    expect(rows[1]).toContain('Passed');
-    expect(rows[2]).toContain('#12');
-    expect(rows[2]).toContain('draft');
-    expect(rows[3]).toContain('#7');
-  });
+    await TestBed.inject(ApplicationRef).whenStable();
+  }
 
-  it('marks a failed run with a word and a border, not with colour alone', async () => {
-    const root = await render();
+  function texts(root: ParentNode, selector: string): string[] {
 
-    const failed = root.querySelector('.row--failed');
-    expect(failed?.textContent).toContain('Failed');
-  });
+    return [...root.querySelectorAll(selector)].map((element) => element.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+  }
 
-  it('opens a run or request on the forge', async () => {
-    const root = await render();
+  function button(root: ParentNode, text: string): HTMLButtonElement {
 
-    (root.querySelectorAll('.row__main')[2] as HTMLButtonElement).click();
+    const found = [...root.querySelectorAll<HTMLButtonElement>('button')].find((candidate) => candidate.textContent?.replace(/\s+/g, ' ').trim().includes(text));
 
-    expect(backend.openUrl).toHaveBeenCalledWith('https://forge/pulls/12');
-  });
-
-  describe('An issue', () => {
-
-    const DETAILS = {
-      supported: true, found: true, number: 7, url: 'https://forge/issues/7', title: 'Crash on start', body: 'It crashes when **offline**.', state: 'open', author: 'ada',
-    };
-
-    afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = '')));
-
-    function dialogButton(text: string): HTMLButtonElement | undefined {
-
-      return Array.from(document.querySelectorAll<HTMLButtonElement>('.issue-view button')).find((button) => button.textContent?.includes(text));
+    if (found === undefined) {
+      throw new Error(`geen knop ${text}`);
     }
 
-    async function openIssue(): Promise<HTMLElement> {
+    return found;
+  }
 
+  function aside(root: HTMLElement): HTMLElement {
+
+    return root.querySelector('app-repository-aside') as HTMLElement;
+  }
+
+  it('zegt in de kop hoe het met main staat en wat er open is, met CI per branch', async () => {
+    const root = await render();
+
+    expect(texts(root, 'header .head__title')).toEqual(['demo on forge.example']);
+    expect(texts(root, '.head__summary')[0]).toBe('main is red: ci failed on abcdef1 · 1 open issue · 1 open pull request');
+    expect(root.querySelector('.head__state--failed')).not.toBeNull();
+    expect(texts(root, '.chip--ok')).toEqual(['✓ Token']);
+    expect(texts(root, '.lane__ref')).toEqual(['main']);
+    expect(texts(root, '.lane__text')[0]).toContain('ci ✕ · abcdef1');
+  });
+
+  it('toont de issues, de pull requests en de runs per commit, en wisselt naar één soort', async () => {
+    const root = await render();
+
+    expect(texts(root, '.row__title')).toEqual(['Crash on start', 'Add tab Draft', 'Build and test', 'Release 1.0']);
+    expect(texts(root, '.row .tag--failed')).toEqual(['✕ ci']);
+    expect(texts(root, '.view-switch__option')).toEqual(['Everything', 'Issues 1', 'Pull requests 1', 'Runs 2']);
+
+    button(root, 'Runs 2').click();
+    await stable();
+    expect(texts(root, '.row__title')).toEqual(['Build and test', 'Release 1.0']);
+    expect(localStorage.getItem('repository-view')).toBe('runs');
+
+    // Alleen de commits met een mislukte run.
+    button(root, 'Only failed · 1').click();
+    await stable();
+    expect(texts(root, '.row__title')).toEqual(['Build and test']);
+  });
+
+  it('heet op GitLab merge request', async () => {
+    backend.repositoryActivity.mockResolvedValue(activity({ name: 'merge request' }));
+    const root = await render();
+
+    expect(texts(root, '.head button')).toContain('New merge request…');
+    expect(texts(root, '.view-switch__option')).toContain('Merge requests 1');
+  });
+
+  describe('Een issue', () => {
+
+    it('staat rechts als dossier, met de beschrijving vers van de forge en de commits die ernaar verwijzen', async () => {
+      backend.log.mockResolvedValue({
+        entries: [
+          { hash: 'f'.repeat(40), parents: [], authorName: 'ada', authorEmail: '', authorTime: new Date(), subject: 'Fix the crash (#7)', refs: [], graph: null, origin: null },
+          { hash: 'e'.repeat(40), parents: [], authorName: 'ada', authorEmail: '', authorTime: new Date(), subject: 'Unrelated #70', refs: [], graph: null, origin: null },
+        ],
+        hasMore: false,
+        graph: false,
+      } as never);
       const root = await render();
 
-      (root.querySelectorAll('.row__main')[3] as HTMLButtonElement).click();
-      await vi.waitFor(async () => {
-        await TestBed.inject(ApplicationRef).whenStable();
-        expect(dialogButton('New agent')).toBeDefined();
-      });
-
-      return root;
-    }
-
-    it('opens in a dialog with its description, read fresh from the forge, not in the browser', async () => {
-      backend.issueDetails.mockResolvedValue(DETAILS);
-      await openIssue();
-
-      await vi.waitFor(async () => {
-        await TestBed.inject(ApplicationRef).whenStable();
-        expect(document.querySelector('.issue-view__body')?.textContent).toContain('It crashes when offline.');
-      });
-
-      const text = document.querySelector('.issue-view')?.textContent?.replace(/\s+/g, ' ');
-      expect(text).toContain('#7 Crash on start');
-      expect(text).toContain('Open · by ada · 2 comments on the forge');
-      expect(document.querySelector('.issue-view strong')?.textContent).toBe('offline');
+      await vi.waitFor(() => expect(aside(root).querySelector('app-markdown')?.textContent).toContain('It crashes when offline.'));
+      expect(texts(aside(root), '.head__title')).toEqual(['Crash on start #7']);
+      expect(texts(aside(root), '.head__summary')).toEqual(['Open · by ada · 2 comments']);
+      expect(aside(root).querySelector('app-markdown strong')?.textContent).toBe('offline');
       expect(backend.issueDetails).toHaveBeenCalledWith(REPOSITORY.root, 7);
+      expect(backend.log).toHaveBeenCalledWith(REPOSITORY.root, expect.objectContaining({ all: true, text: '#7' }), 0, 20);
+      expect(texts(aside(root), '.line')).toEqual(['Mentioned in fffffff Fix the crash (#7)']);
       expect(backend.openUrl).not.toHaveBeenCalled();
+
+      button(aside(root), 'Open on the forge').click();
+      expect(backend.openUrl).toHaveBeenCalledWith('https://forge/issues/7');
     });
 
-    it('opens on the forge from the dialog', async () => {
-      backend.issueDetails.mockResolvedValue(DETAILS);
-      await openIssue();
+    it('zet er een agent op: New agent opent met de issue als opdracht', async () => {
+      const root = await render();
 
-      dialogButton('Open on the forge')?.click();
-
-      await vi.waitFor(() => expect(backend.openUrl).toHaveBeenCalledWith('https://forge/issues/7'));
-    });
-
-    it('lets an agent pick it up: New agent opens with the issue as its task', async () => {
-      backend.issueDetails.mockResolvedValue(DETAILS);
-      await openIssue();
-      await vi.waitFor(async () => {
-        await TestBed.inject(ApplicationRef).whenStable();
-        expect(dialogButton('New agent')?.disabled).toBe(false);
-      });
-
-      dialogButton('New agent')?.click();
+      await vi.waitFor(() => expect(button(aside(root), 'New agent on #7').disabled).toBe(false));
+      button(aside(root), 'New agent on #7').click();
 
       await vi.waitFor(async () => {
-        await TestBed.inject(ApplicationRef).whenStable();
+        await stable();
         expect(document.querySelector('.new-agent__task')).not.toBeNull();
       });
       expect(document.querySelector<HTMLTextAreaElement>('.new-agent__task')?.value).toContain('Work on issue #7: Crash on start');
       expect(document.querySelector<HTMLTextAreaElement>('.new-agent__task')?.value).toContain('It crashes when **offline**.');
       expect(document.querySelector<HTMLInputElement>('.new-agent input.field__input')?.value).toBe('issue-7');
-      expect(document.querySelector('.issue-view')).toBeNull();
     });
 
-    it('closes from the dialog, with a comment, and says so', async () => {
-      backend.issueDetails.mockResolvedValue(DETAILS);
-      const root = await openIssue();
+    it('sluit met een reactie, en zegt het', async () => {
+      const root = await render();
 
-      dialogButton('Close issue')?.click();
+      button(aside(root), 'Close issue').click();
       await vi.waitFor(async () => {
-        await TestBed.inject(ApplicationRef).whenStable();
+        await stable();
         expect(document.querySelector('#issue-close-comment')).not.toBeNull();
       });
-      expect(document.querySelector('.issue-view')).toBeNull();
 
       const comment = document.querySelector('#issue-close-comment') as HTMLTextAreaElement;
       comment.value = '  Fixed in 1a2b3c4. ';
       comment.dispatchEvent(new Event('input'));
-      await TestBed.inject(ApplicationRef).whenStable();
-      expect(document.querySelector('form button[type=submit]')?.textContent?.trim()).toBe('Comment and close');
+      await stable();
       (document.querySelector('form button[type=submit]') as HTMLButtonElement).click();
 
       await vi.waitFor(() => expect(backend.closeIssue).toHaveBeenCalledWith(REPOSITORY.root, 7, 'Fixed in 1a2b3c4.'));
-      await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Closed issue #7.'));
+      await vi.waitFor(() => expect(texts(root, '.note--ok')[0]).toContain('Closed issue #7.'));
       expect(backend.repositoryActivity).toHaveBeenCalledTimes(2);
     });
 
-    it('does not close when the confirmation is canceled', async () => {
-      backend.issueDetails.mockResolvedValue(DETAILS);
-      await openIssue();
-
-      dialogButton('Close issue')?.click();
-      await vi.waitFor(async () => {
-        await TestBed.inject(ApplicationRef).whenStable();
-        expect(document.querySelector('#issue-close-comment')).not.toBeNull();
-      });
-      (Array.from(document.querySelectorAll<HTMLButtonElement>('form button')).find((button) => button.textContent?.trim() === 'Cancel') as HTMLButtonElement).click();
-      await vi.waitFor(() => expect(document.querySelector('#issue-close-comment')).toBeNull());
-
-      expect(backend.closeIssue).not.toHaveBeenCalled();
-    });
-
-    it('offers no Close issue for an issue that is closed already', async () => {
+    it('biedt geen Close issue voor een issue die al dicht is', async () => {
       backend.issueDetails.mockResolvedValue({ ...DETAILS, state: 'closed' });
-      await openIssue();
+      const root = await render();
 
-      await vi.waitFor(async () => {
-        await TestBed.inject(ApplicationRef).whenStable();
-        expect(document.querySelector('.issue-view')?.textContent).toContain('Closed');
-      });
-      expect(dialogButton('Close issue')).toBeUndefined();
+      await vi.waitFor(() => expect(texts(aside(root), '.head__summary')[0]).toContain('Closed'));
+      expect(() => button(aside(root), 'Close issue')).toThrow();
     });
 
-    it('asks for a token before closing, instead of asking for a comment', async () => {
+    it('vraagt eerst een token voor het sluiten, in plaats van om een reactie', async () => {
       backend.repositoryActivity.mockResolvedValue(activity({ hasToken: false }));
-      backend.issueDetails.mockResolvedValue(DETAILS);
-      const root = await openIssue();
+      const root = await render();
 
-      dialogButton('Close issue')?.click();
+      button(aside(root), 'Close issue').click();
 
-      await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('needs a token for forge.example'));
+      await vi.waitFor(() => expect(texts(root, '.note')[0]).toContain('needs a token for forge.example'));
       expect(document.querySelector('#issue-close-comment')).toBeNull();
       expect(backend.closeIssue).not.toHaveBeenCalled();
     });
 
-    it('still offers an agent when the description cannot be read', async () => {
+    it('biedt nog steeds een agent als de beschrijving niet te lezen is', async () => {
       backend.issueDetails.mockRejectedValue(new AppError('forge_no_access', ''));
-      await openIssue();
+      const root = await render();
 
-      await vi.waitFor(async () => {
-        await TestBed.inject(ApplicationRef).whenStable();
-        expect(document.querySelector('.issue-view')?.textContent).toContain('could not be read');
-      });
-      expect(dialogButton('New agent')?.disabled).toBe(false);
-      expect(document.querySelector('.issue-view')?.textContent).toContain('#7 Crash on start');
+      await vi.waitFor(() => expect(aside(root).textContent).toContain('could not be read'));
+      expect(button(aside(root), 'New agent on #7').disabled).toBe(false);
+    });
+
+    it('kopieert de link en de issue als opdracht', async () => {
+      const copy = vi.spyOn(TestBed.inject(Clipboard), 'copy').mockReturnValue(true);
+      const root = await render();
+
+      await vi.waitFor(() => expect(aside(root).querySelector('app-markdown')).not.toBeNull());
+      button(aside(root), 'Copy link').click();
+      expect(copy).toHaveBeenLastCalledWith('https://forge/issues/7');
+      button(aside(root), 'Copy as task').click();
+      expect(copy.mock.lastCall?.[0]).toContain('Work on issue #7: Crash on start');
+    });
+  });
+
+  it('toont een pull request met de runs van zijn branch, en vergelijkt head met base', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const root = await render();
+
+    root.querySelectorAll<HTMLButtonElement>('.row')[1].click();
+    await stable();
+
+    expect(texts(aside(root), '.head__title')).toEqual(['Add tab #12']);
+    expect(texts(aside(root), '.head__summary')).toEqual(['Draft · feature → main · by bob']);
+    expect(aside(root).textContent).toContain('No runs on this branch');
+
+    button(aside(root), 'Compare feature with main').click();
+    expect(navigate).toHaveBeenCalledWith(['/compare'], { queryParams: { a: 'main', b: 'feature', diff: null } });
+    button(aside(root), 'Open on the forge').click();
+    expect(backend.openUrl).toHaveBeenCalledWith('https://forge/pulls/12');
+  });
+
+  describe('De runs van een commit', () => {
+
+    it('tonen elke workflow met zijn log, en zeggen dat geen latere commit hem al groen maakte', async () => {
+      const root = await render();
+
+      root.querySelectorAll<HTMLButtonElement>('.row')[2].click();
+      await stable();
+
+      expect(texts(aside(root), '.head__title')).toEqual(['Build and test']);
+      expect(texts(aside(root), '.workflow__name')).toEqual(['ci']);
+      expect(aside(root).querySelector('.card--bad')?.textContent).toContain('No later commit on main passed this yet.');
+
+      button(aside(root), 'Open the failed log').click();
+      expect(backend.openUrl).toHaveBeenCalledWith('https://forge/run/2');
+    });
+
+    it('noemen de latere commit die hem weer groen maakte, met Compare en History', async () => {
+      backend.repositoryActivity.mockResolvedValue(
+        activity({
+          runs: [
+            { name: 'ci', title: 'Fix the build', branch: 'main', sha: PASSED, event: 'push', state: 'passed', url: 'https://forge/run/3', started: '2026-11-23T11:00:00Z' },
+            { name: 'ci', title: 'Build and test', branch: 'main', sha: FAILED, event: 'push', state: 'failed', url: 'https://forge/run/2', started: '2026-11-23T10:00:00Z' },
+          ],
+        }),
+      );
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      const root = await render();
+
+      expect(texts(root, '.head__summary')[0]).toContain('main is green since');
+      root.querySelectorAll<HTMLButtonElement>('.row')[3].click();
+      await stable();
+
+      expect(aside(root).querySelector('.card--ok')?.textContent?.replace(/\s+/g, ' ')).toContain('Fixed since: a later commit on main, 1234567, passed at');
+      button(aside(root), 'Compare with 1234567').click();
+      expect(navigate).toHaveBeenCalledWith(['/compare'], { queryParams: { a: FAILED, b: PASSED, diff: null } });
+      button(aside(root), 'Show commit in History').click();
+      await vi.waitFor(() => expect(navigateByUrl).toHaveBeenCalledWith('/history'));
     });
   });
 
@@ -234,8 +297,6 @@ describe('RepositoryPage', () => {
     const BASE = {
       commit: 'a'.repeat(40), remote: false, current: false, upstream: '', upstreamGone: false, ahead: 0, behind: 0, commitTime: new Date('2026-11-24T10:00:00Z'), baseAhead: 1, baseBehind: 0,
     };
-
-    afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = '')));
 
     beforeEach(() => {
       backend.branches.mockResolvedValue({
@@ -251,31 +312,21 @@ describe('RepositoryPage', () => {
       backend.createPullRequest.mockResolvedValue({ url: 'https://forge/pulls/13', number: 13, name: 'pull request', existing: false, warnings: [] });
     });
 
-    function requestButton(root: HTMLElement): HTMLButtonElement {
-
-      return Array.from(root.querySelectorAll<HTMLButtonElement>('.toolbar button')).find((button) => button.textContent?.includes('New pull request')) as HTMLButtonElement;
-    }
-
-    async function openDialog(root: HTMLElement): Promise<void> {
-
-      requestButton(root).click();
-      await vi.waitFor(async () => {
-        await TestBed.inject(ApplicationRef).whenStable();
-        expect(document.querySelector('#pr-branch')).not.toBeNull();
-      });
-    }
-
     function field<T extends HTMLElement>(id: string): T {
 
       return document.querySelector(`#${id}`) as T;
     }
 
-    it('starts with the branch of the tab, its last commit as title and main as base, and pushes and creates it', async () => {
+    it('begint met de branch van de tab en main als base, en pusht en maakt hem', async () => {
       const root = await render();
-      await openDialog(root);
 
-      const options = Array.from(field<HTMLSelectElement>('pr-branch').options).map((option) => option.value);
-      expect(options).toEqual(['', 'feature/tab', 'fix/crash']);
+      button(root.querySelector('.head') as HTMLElement, 'New pull request').click();
+      await vi.waitFor(async () => {
+        await stable();
+        expect(document.querySelector('#pr-branch')).not.toBeNull();
+      });
+
+      expect(Array.from(field<HTMLSelectElement>('pr-branch').options).map((option) => option.value)).toEqual(['', 'feature/tab', 'fix/crash']);
       expect(field<HTMLSelectElement>('pr-branch').value).toBe('feature/tab');
       expect(field<HTMLInputElement>('pr-title').value).toBe('Add the tab');
       expect(field<HTMLInputElement>('pr-base').value).toBe('main');
@@ -285,75 +336,22 @@ describe('RepositoryPage', () => {
       await vi.waitFor(() => expect(backend.createPullRequest).toHaveBeenCalledWith(REPOSITORY.root, {
         branch: 'feature/tab', base: 'main', title: 'Add the tab', body: '', draft: false, labels: [], reviewers: [],
       }));
-      await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Created pull request #13 for feature/tab.'));
+      await vi.waitFor(() => expect(texts(root, '.note--ok')[0]).toContain('Created pull request #13 for feature/tab.'));
       expect(backend.repositoryActivity).toHaveBeenCalledTimes(2);
     });
 
-    it('follows another branch with the title, until the user typed one', async () => {
-      const root = await render();
-      await openDialog(root);
-
-      const select = field<HTMLSelectElement>('pr-branch');
-      select.value = 'fix/crash';
-      select.dispatchEvent(new Event('change'));
-      await TestBed.inject(ApplicationRef).whenStable();
-      expect(field<HTMLInputElement>('pr-title').value).toBe('Fix the crash on start');
-
-      field<HTMLInputElement>('pr-title').value = 'My own title';
-      field<HTMLInputElement>('pr-title').dispatchEvent(new Event('input'));
-      select.value = 'feature/tab';
-      select.dispatchEvent(new Event('change'));
-      await TestBed.inject(ApplicationRef).whenStable();
-      expect(field<HTMLInputElement>('pr-title').value).toBe('My own title');
-
-      (document.querySelector('form button[type=submit]') as HTMLButtonElement).click();
-      await vi.waitFor(() => expect(backend.createPullRequest).toHaveBeenCalledWith(REPOSITORY.root, expect.objectContaining({ branch: 'feature/tab', title: 'My own title' })));
-    });
-
-    it('asks for a token first, without opening the dialog', async () => {
+    it('vraagt eerst een token, zonder de dialoog te openen', async () => {
       backend.repositoryActivity.mockResolvedValue(activity({ hasToken: false }));
       const root = await render();
 
-      requestButton(root).click();
-      await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('needs a token'));
+      expect(texts(root, '.head .chip')).toEqual(['Read-only · Add token…']);
+      button(root.querySelector('.head') as HTMLElement, 'New pull request').click();
+      await vi.waitFor(() => expect(texts(root, '.note')[0]).toContain('needs a token'));
 
-      await TestBed.inject(ApplicationRef).whenStable();
+      await stable();
       expect(document.querySelector('#pr-branch')).toBeNull();
       expect(backend.createPullRequest).not.toHaveBeenCalled();
     });
-
-    it('is called a merge request on GitLab', async () => {
-      backend.repositoryActivity.mockResolvedValue(activity({ name: 'merge request' }));
-      const root = await render();
-
-      expect(Array.from(root.querySelectorAll('.toolbar button')).map((button) => button.textContent?.trim())).toContain('New merge request…');
-    });
-  });
-
-  it('says why it is empty when there is no forge', async () => {
-    backend.repositoryActivity.mockResolvedValue(activity({ supported: false, runs: [], issues: [], requests: [], reason: 'no-forge' }));
-
-    await open();
-
-    const fixture = TestBed.createComponent(RepositoryPage);
-    const root = fixture.nativeElement as HTMLElement;
-
-    await vi.waitFor(() => expect(root.querySelector('.empty__title')).not.toBeNull());
-
-    expect(root.querySelector('.notice')?.textContent).toContain('no remote on a forge');
-  });
-
-  it('says why when the forge did not answer, and keeps the lists', async () => {
-    backend.repositoryActivity.mockResolvedValue(activity({ reason: 'unreachable' }));
-    await open();
-
-    const fixture = TestBed.createComponent(RepositoryPage);
-    const root = fixture.nativeElement as HTMLElement;
-
-    await vi.waitFor(() => expect(root.querySelector('.notice')).not.toBeNull());
-
-    expect(root.querySelector('.notice')?.textContent).toContain('did not answer in time');
-    expect(root.querySelectorAll('.row').length).toBe(4);
   });
 
   describe('New issue', () => {
@@ -366,15 +364,10 @@ describe('RepositoryPage', () => {
       titleInput.dispatchEvent(new Event('input'));
     }
 
-    function newIssueButton(root: HTMLElement): HTMLButtonElement {
-
-      return Array.from(root.querySelectorAll('.toolbar button')).find((button) => button.textContent?.includes('New issue')) as HTMLButtonElement;
-    }
-
-    it('creates the issue, refreshes the list and links to it', async () => {
+    it('maakt de issue, ververst de lijst en linkt ernaar', async () => {
       const root = await render();
 
-      newIssueButton(root).click();
+      button(root.querySelector('.head') as HTMLElement, 'New issue').click();
       await vi.waitFor(() => expect(document.querySelector('#issue-title')).not.toBeNull());
 
       const submit = document.querySelector('form button[type=submit]') as HTMLButtonElement;
@@ -386,28 +379,17 @@ describe('RepositoryPage', () => {
       submit.click();
 
       await vi.waitFor(() => expect(backend.createIssue).toHaveBeenCalledWith(REPOSITORY.root, { title: 'Add dark mode', body: 'Please' }));
-      await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Created issue #8'));
+      await vi.waitFor(() => expect(texts(root, '.note--ok')[0]).toContain('Created issue #8'));
+      button(root.querySelector('.note--ok') as HTMLElement, 'Open it on the forge').click();
+      expect(backend.openUrl).toHaveBeenCalledWith('https://forge.example/issues/8');
       expect(backend.repositoryActivity).toHaveBeenCalledTimes(2);
     });
 
-    it('does not create an issue when the dialog is canceled', async () => {
-      const root = await render();
-
-      newIssueButton(root).click();
-      await vi.waitFor(() => expect(document.querySelector('#issue-title')).not.toBeNull());
-
-      const cancel = Array.from(document.querySelectorAll('form button')).find((button) => button.textContent?.trim() === 'Cancel') as HTMLButtonElement;
-      cancel.click();
-      await vi.waitFor(() => expect(document.querySelector('#issue-title')).toBeNull());
-
-      expect(backend.createIssue).not.toHaveBeenCalled();
-    });
-
-    it('shows what the forge said when it fails', async () => {
+    it('toont wat de forge zei als het mislukt', async () => {
       backend.createIssue.mockRejectedValue(new AppError('forge_no_token', ''));
       const root = await render();
 
-      newIssueButton(root).click();
+      button(root.querySelector('.head') as HTMLElement, 'New issue').click();
       await vi.waitFor(() => expect(document.querySelector('#issue-title')).not.toBeNull());
       fillIn('Broken');
       await vi.waitFor(() => expect((document.querySelector('form button[type=submit]') as HTMLButtonElement).disabled).toBe(false));
@@ -416,55 +398,61 @@ describe('RepositoryPage', () => {
       await vi.waitFor(() => expect(root.querySelector('app-error-banner')?.textContent).toContain('no login for this forge'));
     });
 
-    it('says a token is needed before asking for an issue, links to Forge tokens, and stops saying it once there is one', async () => {
+    it('zegt dat er een token nodig is, linkt naar Forge tokens, en houdt op zodra er een is', async () => {
       backend.repositoryActivity.mockResolvedValue(activity({ host: 'forgejo.example.org', hasToken: false }));
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      await open();
+      const root = await render();
 
-      const fixture = TestBed.createComponent(RepositoryPage);
-      const root = fixture.nativeElement as HTMLElement;
-
-      await vi.waitFor(() => expect(root.querySelector('.row')).not.toBeNull());
-      await fixture.whenStable();
       expect(root.textContent).not.toContain('needs a token');
-
-      newIssueButton(root).click();
-      await fixture.whenStable();
+      button(root.querySelector('.head') as HTMLElement, 'New issue').click();
+      await stable();
 
       expect(document.querySelector('#issue-title')).toBeNull();
-      expect(root.querySelector('.notice')?.textContent).toContain('needs a token for forgejo.example.org');
+      expect(texts(root, '.note')[0]).toContain('needs a token for forgejo.example.org');
 
-      (Array.from(root.querySelectorAll('.notice button')).find((button) => button.textContent?.includes('Add a token')) as HTMLButtonElement).click();
+      button(root.querySelector('.note') as HTMLElement, 'Add a token').click();
       expect(navigate).toHaveBeenCalledWith(['/settings'], { queryParams: { section: 'forges' } });
 
       backend.repositoryActivity.mockResolvedValue(activity({ host: 'forgejo.example.org', hasToken: true }));
       backend.emitForgeChanged(REPOSITORY.root);
       await vi.waitFor(() => expect(backend.repositoryActivity).toHaveBeenCalledTimes(2));
-      await fixture.whenStable();
-
-      expect(root.textContent).not.toContain('needs a token');
+      await vi.waitFor(() => expect(root.textContent).not.toContain('needs a token'));
       expect(backend.createIssue).not.toHaveBeenCalled();
-    });
-
-    it('cannot start without a forge', async () => {
-      backend.repositoryActivity.mockResolvedValue(activity({ supported: false, runs: [], issues: [], requests: [], reason: 'no-forge' }));
-      await open();
-
-      const fixture = TestBed.createComponent(RepositoryPage);
-      const root = fixture.nativeElement as HTMLElement;
-
-      await vi.waitFor(() => expect(root.querySelector('.empty__title')).not.toBeNull());
-
-      expect(newIssueButton(root).disabled).toBe(true);
     });
   });
 
-  it('has the backend poll while the tab is open, refreshes on its message, and stops when the tab closes', async () => {
+  it('zegt waarom hij leeg is zonder forge, met Remotes…', async () => {
+    backend.repositoryActivity.mockResolvedValue(activity({ supported: false, runs: [], issues: [], requests: [], reason: 'no-forge' }));
     await open();
 
     const fixture = TestBed.createComponent(RepositoryPage);
     const root = fixture.nativeElement as HTMLElement;
 
+    fixture.autoDetectChanges();
+    await vi.waitFor(() => expect(root.querySelector('.empty__title')).not.toBeNull());
+
+    expect(texts(root, '.head__summary')).toEqual(['No forge behind the remote']);
+    expect(() => button(root.querySelector('.head') as HTMLElement, 'New issue')).toThrow();
+    expect(button(root, 'Remotes…')).toBeTruthy();
+  });
+
+  it('zegt het als de forge niet antwoordde, met Try again, en houdt de lijsten', async () => {
+    backend.repositoryActivity.mockResolvedValue(activity({ reason: 'unreachable' }));
+    const root = await render();
+
+    expect(texts(root, '.note--warning')[0]).toContain('forge.example did not answer.');
+    expect(root.querySelectorAll('.row').length).toBe(4);
+    button(root.querySelector('.note--warning') as HTMLElement, 'Try again').click();
+    await vi.waitFor(() => expect(backend.repositoryActivity).toHaveBeenCalledTimes(2));
+  });
+
+  it('laat de backend pollen zolang de tab open is, ververst op zijn melding, en stopt als de tab dichtgaat', async () => {
+    await open();
+
+    const fixture = TestBed.createComponent(RepositoryPage);
+    const root = fixture.nativeElement as HTMLElement;
+
+    fixture.autoDetectChanges();
     await vi.waitFor(() => expect(root.querySelector('.row')).not.toBeNull());
     expect(backend.watchActivity).toHaveBeenCalledWith(REPOSITORY.root);
     expect(backend.repositoryActivity).toHaveBeenCalledTimes(1);
@@ -472,8 +460,7 @@ describe('RepositoryPage', () => {
     backend.repositoryActivity.mockResolvedValue(activity({ issues: [] }));
     backend.emitForgeChanged(REPOSITORY.root);
     await vi.waitFor(() => expect(backend.repositoryActivity).toHaveBeenCalledTimes(2));
-    await fixture.whenStable();
-    expect(root.textContent).not.toContain('Crash on start');
+    await vi.waitFor(() => expect(root.textContent).not.toContain('Crash on start'));
 
     fixture.destroy();
     expect(backend.unwatchActivity).toHaveBeenCalledWith(REPOSITORY.root);

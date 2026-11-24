@@ -1,83 +1,144 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 
-import { BranchStore } from '../../core/state/branch-store';
 import { ForgeStore } from '../../core/state/forge-store';
-import { IssueStore } from '../../core/state/issue-store';
 import { LandingStore } from '../../core/state/landing-store';
 import { RepositoryActivityStore } from '../../core/state/repository-activity-store';
-import { Backend, IssueItem } from '../../core/wails/backend';
+import { RepositoryStore } from '../../core/state/repository-store';
 import { errorText } from '../../core/wails/error-messages';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
 import { PluralPipe } from '../../shared/ui/plural-pipe';
-import { issueAgentName, issueTask } from '../worktrees/issue-task';
-import { askPullRequest } from '../worktrees/pull-request-dialog';
-import { WorktreeActions } from '../worktrees/worktree-actions';
-import { askCloseIssue } from './issue-close-dialog';
-import { askIssue } from './issue-dialog';
-import { viewIssue } from './issue-view-dialog';
+import { editRemotes } from '../remotes/remotes-dialog';
+import { RepositoryActions } from './repository-actions';
+import { Chosen, RepositoryAside } from './repository-aside';
+import { CommitRuns, RunState, fixedBy, greenSince, groupRuns, lanesOf, shortTime } from './repository-runs';
 
-/** Wat de tab zegt als de forge niet te lezen is, per `reason` van de backend. */
-const REASONS: Record<string, string> = {
-  'no-forge': 'This repository has no remote on a forge the app knows (GitHub, GitLab, Forgejo or Codeberg).',
-  'no-access': 'The forge did not let the app in. Add a token under Settings to see more.',
-  'rate-limited': 'The forge asked the app to slow down. The lists below may be out of date; it tries again by itself.',
-  unreachable: 'The forge did not answer in time, or with an error. The lists below may be incomplete or out of date; it tries again by itself.',
+/** Welke lijsten links staan. */
+export type RepositoryView = 'everything' | 'issues' | 'requests' | 'runs';
+
+const VIEW_KEY = 'repository-view';
+
+/** Wat de tab zegt als de forge niet alles laat zien, per `reason` van de backend. */
+const REASONS: Record<string, { title: string; text: string }> = {
+  'no-access': { title: 'The forge did not let the app in', text: 'Add a token under Settings to see more.' },
+  'rate-limited': { title: 'The forge asked the app to slow down', text: 'The lists may be out of date; it tries again by itself.' },
+  unreachable: { title: 'did not answer', text: 'The lists may be incomplete or out of date; the app tries again by itself.' },
 };
 
-/** Wat de tab net op de forge deed, voor de bevestiging met een link. */
-interface Done {
-  text: string;
-  url: string;
-}
-
 /**
- * De tab Repository: de laatste runs van CI, en de open issues en pull requests van de forge achter de remote. Een run of
- * request opent op de forge, een issue in een dialoog (met New agent en Close issue…). "New issue…" en "New pull request…"
- * maken er een. De tab ververst zolang hij open is, en sneller zolang er een run loopt. Hij heeft geen eigen stijl:
- * lijsten, kleuren en afstanden komen van de bestaande weergaven (docs/ONTWERPTAAL.md).
+ * De tab Repository (canvas D19): de forge achter de remote in één zin, de stand van CI per branch, en links de open issues,
+ * pull requests en de runs per commit. Wat je kiest staat rechts als dossier (`RepositoryAside`), met wat je ermee kunt.
+ * De tab ververst zolang hij open is, en sneller zolang er een run loopt.
  */
 @Component({
   selector: 'app-repository-page',
-  imports: [DatePipe, ErrorBanner, Icon, PluralPipe],
+  imports: [ErrorBanner, Icon, PluralPipe, RepositoryAside],
   templateUrl: './repository-page.html',
   styleUrl: './repository-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [RepositoryActions],
 })
 export class RepositoryPage {
 
   protected readonly store = inject(RepositoryActivityStore);
-  private readonly backend = inject(Backend);
+  protected readonly actions = inject(RepositoryActions);
   private readonly forge = inject(ForgeStore);
-  private readonly dialog = inject(Dialog);
-  private readonly router = inject(Router);
-  private readonly issues = inject(IssueStore);
-  private readonly worktrees = inject(WorktreeActions);
-  private readonly branches = inject(BranchStore);
   private readonly landing = inject(LandingStore);
+  private readonly dialog = inject(Dialog);
+  private readonly repositories = inject(RepositoryStore);
 
   protected readonly errorMessage = errorText(this.store.error);
   protected readonly actionMessage = errorText(this.forge.actionError);
-  protected readonly creating = this.forge.busy;
-  /** Wat de tab net maakte of sloot. */
-  protected readonly done = signal<Done | null>(null);
-  protected readonly reasonText = computed(() => REASONS[this.store.activity().reason] ?? '');
-  /** De gebruiker wilde iets op de forge veranderen zonder token. */
-  private readonly askedWithoutToken = signal(false);
-  /**
-   * De uitleg dat er een token nodig is. Hij verdwijnt vanzelf zodra er een is: Instellingen leegt de keuze van de backend,
-   * en het volgende antwoord van de poller zegt het.
-   */
-  protected readonly needsToken = computed(() => this.askedWithoutToken() && this.store.activity().supported && !this.store.activity().hasToken);
-  protected readonly forgeHost = computed(() => this.store.activity().host || 'this forge');
+  protected readonly shortTime = shortTime;
+
+  protected readonly view = signal<RepositoryView>(readView());
+  /** In Runs alleen de commits met een run die faalde. */
+  protected readonly onlyFailed = signal(false);
+  /** Wat gekozen is, als sleutel: `issue:7`, `request:12` of `run:<sha>`. */
+  private readonly chosenKey = signal<string | null>(null);
+
+  protected readonly host = computed(() => this.store.activity().host || 'the forge');
+  protected readonly requestName = computed(() => this.store.activity().name);
+  /** "Pull requests" of "Merge requests", voor de wissel. */
+  protected readonly requestsLabel = computed(() => `${this.requestName().charAt(0).toUpperCase()}${this.requestName().slice(1)}s`);
+  protected readonly repositoryName = computed(() => this.repositories.repository()?.name ?? 'Repository');
+  protected readonly groups = computed(() => groupRuns(this.store.runs()));
+  protected readonly lanes = computed(() => lanesOf(this.groups()));
+  protected readonly failedCount = computed(() => this.groups().filter((group) => group.state === 'failed').length);
+  protected readonly shownGroups = computed(() => (this.onlyFailed() ? this.groups().filter((group) => group.state === 'failed') : this.groups()));
+  protected readonly reason = computed(() => REASONS[this.store.activity().reason] ?? null);
+
+  /** De naam van de forge uit de host: "forgejo.thuisserver.local" heet Forgejo, "github.com" GitHub. */
+  protected readonly forgeName = computed(() => forgeName(this.store.activity().host));
+
+  /** De zin onder de naam: hoe het met de hoofdbranch staat, en wat er open is. */
+  protected readonly headline = computed(() => {
+    const base = this.landing.base();
+    const lane = this.lanes().find((candidate) => candidate.ref === base);
+    const activity = this.store.activity();
+    const open = [
+      plural(activity.issues.length, 'open issue', 'open issues', 'no open issues'),
+      plural(activity.requests.length, `open ${activity.name}`, `open ${activity.name}s`, `no open ${activity.name}s`),
+    ];
+
+    return { base, state: lane?.state ?? 'none', text: laneText(base, lane?.commit ?? null, greenSince(this.groups(), base)), open: open.join(' · ') };
+  });
+
+  /** Wat er rechts staat: wat gekozen is, of anders het eerste van de lijst. */
+  protected readonly chosen = computed<Chosen>(() => {
+    const key = this.chosenKey() ?? this.firstKey();
+
+    if (key === null) {
+      return null;
+    }
+
+    const [kind, id] = splitKey(key);
+    const activity = this.store.activity();
+
+    if (kind === 'issue') {
+      const item = activity.issues.find((issue) => String(issue.number) === id);
+
+      return item === undefined ? null : { kind, item };
+    }
+
+    if (kind === 'request') {
+      const item = activity.requests.find((request) => String(request.number) === id);
+
+      return item === undefined ? null : { kind, item, runs: this.groups().filter((group) => group.refs.includes(item.head)) };
+    }
+
+    const group = this.groups().find((candidate) => candidate.sha === id);
+
+    return group === undefined ? null : { kind: 'run', group, fixedBy: group.state === 'failed' ? fixedBy(this.groups(), group) : null };
+  });
 
   constructor() {
 
     this.store.watch();
     inject(DestroyRef).onDestroy(() => this.store.unwatch());
+    effect(() => writeView(this.view()));
+  }
+
+  protected setView(view: RepositoryView): void {
+
+    this.view.set(view);
+    this.chosenKey.set(null);
+  }
+
+  protected choose(key: string): void {
+
+    this.chosenKey.set(key);
+  }
+
+  protected isChosen(key: string): boolean {
+
+    return (this.chosenKey() ?? this.firstKey()) === key;
+  }
+
+  protected show(section: Exclude<RepositoryView, 'everything'>): boolean {
+
+    return this.view() === 'everything' || this.view() === section;
   }
 
   protected refresh(): void {
@@ -85,97 +146,9 @@ export class RepositoryPage {
     void this.store.refresh();
   }
 
-  /**
-   * Vraagt titel en beschrijving, maakt de issue en ververst de lijst. Annuleren is geen fout. Zonder token zegt de tab eerst
-   * hoe je er een zet: anders typt de gebruiker een issue die de forge daarna niet aanneemt.
-   */
-  protected async newIssue(): Promise<void> {
+  protected remotes(): void {
 
-    if (!this.canChange()) {
-      return;
-    }
-
-    const choice = await askIssue(this.dialog);
-
-    if (choice === null) {
-      return;
-    }
-
-    const result = await this.forge.createIssue(choice);
-
-    if (result !== null) {
-      this.finish({ text: `Created issue #${result.number}.`, url: result.url });
-    }
-  }
-
-  /**
-   * Een pull of merge request van een lokale branch, zoals bij een worktree: de app pusht de branch en de forge maakt de
-   * request. De branch die in de tab staat, staat eerst gekozen; de titel volgt zijn laatste commit.
-   */
-  protected async newRequest(): Promise<void> {
-
-    if (!this.canChange()) {
-      return;
-    }
-
-    // Vers: de lijst van Branches kan van een tijd terug zijn, of nog nooit geladen.
-    await this.branches.load();
-
-    const base = this.landing.base();
-    const choices = this.branches.local().filter((branch) => branch.name !== base);
-    const current = choices.find((branch) => branch.current);
-    const activity = this.store.activity();
-    const choice = await askPullRequest(this.dialog, {
-      name: activity.name,
-      host: activity.host,
-      branch: current?.name ?? '',
-      base,
-      title: current?.subject ?? '',
-      body: '',
-      branches: choices.map((branch) => ({ name: branch.name, subject: branch.subject })),
-    });
-
-    if (choice === null) {
-      return;
-    }
-
-    const result = await this.forge.createRequest({
-      branch: choice.branch,
-      base: choice.base,
-      title: choice.title,
-      body: choice.body,
-      draft: choice.draft,
-      labels: choice.labels,
-      reviewers: choice.reviewers,
-    });
-
-    if (result !== null) {
-      const verb = result.existing ? 'There already was' : 'Created';
-
-      this.finish({ text: [`${verb} ${result.name} #${result.number} for ${choice.branch}.`, ...result.warnings].join(' '), url: result.url });
-    }
-  }
-
-  /** Vraagt of de issue dicht mag, met een reactie erbij als de gebruiker wil, en sluit hem. */
-  protected async closeIssue(item: IssueItem): Promise<void> {
-
-    if (!this.canChange()) {
-      return;
-    }
-
-    const choice = await askCloseIssue(this.dialog, { number: item.number, title: item.title, host: this.store.activity().host });
-
-    if (choice === null) {
-      return;
-    }
-
-    const result = await this.forge.closeIssue(item.number, choice.comment);
-
-    if (result !== null) {
-      // De tooltip bij #nummer elders in de app hoort niet meer "open" te zeggen.
-      this.issues.forget(item.number);
-      this.finish({ text: `Closed issue #${item.number}.`, url: result.url });
-    }
+    void editRemotes(this.dialog);
   }
 
   protected dismissAction(): void {
@@ -183,73 +156,92 @@ export class RepositoryPage {
     this.forge.dismissError();
   }
 
-  /** Naar Forge tokens in Instellingen, waar de host van deze remote al in de lijst staat. */
-  protected addToken(): void {
+  protected stateMark(state: RunState): string {
 
-    void this.router.navigate(['/settings'], { queryParams: { section: 'forges' } });
+    return { failed: '✕', running: '●', passed: '✓', none: '–' }[state];
   }
 
-  /**
-   * Toont een issue in een dialoog, met de beschrijving vers van de forge. Daarvandaan opent hij op de forge, gaat hij dicht,
-   * of zet de gebruiker er een agent op: de dialoog New agent, met de issue als opdracht die hij nog kan lezen en aanpassen.
-   */
-  protected async openIssue(item: IssueItem): Promise<void> {
+  /** De sleutel van het eerste in de lijst links, voor als er niets gekozen is. */
+  private firstKey(): string | null {
 
-    const choice = await viewIssue(this.dialog, item, this.issues.details(item.number, true));
+    const activity = this.store.activity();
 
-    switch (choice?.action) {
-      case 'forge':
-        this.open(item.url);
-        break;
-      case 'close':
-        await this.closeIssue(item);
-        break;
-      case 'agent':
-        await this.worktrees.newAgent(null, { name: issueAgentName(item.number), task: issueTask(choice.issue) });
-        break;
-      default:
-        break;
+    if (this.show('issues') && activity.issues.length > 0) {
+      return `issue:${activity.issues[0].number}`;
+    }
+
+    if (this.show('requests') && activity.requests.length > 0) {
+      return `request:${activity.requests[0].number}`;
+    }
+
+    const group = this.show('runs') ? this.shownGroups().at(0) : undefined;
+
+    return group === undefined ? null : `run:${group.sha}`;
+  }
+}
+
+function splitKey(key: string): [string, string] {
+
+  const colon = key.indexOf(':');
+
+  return [key.slice(0, colon), key.slice(colon + 1)];
+}
+
+/** "main is green since 13:00", "main is red: CI failed on c1fa3b9", of wat er loopt. */
+function laneText(base: string, commit: CommitRuns | null, since: string): string {
+
+  if (commit === null) {
+    return `No runs on ${base} yet`;
+  }
+
+  const failed = commit.workflows.filter((workflow) => workflow.state === 'failed').map((workflow) => workflow.name);
+
+  switch (commit.state) {
+    case 'passed':
+      return `${base} is green${since === '' ? '' : ` since ${shortTime(since)}`}`;
+    case 'failed':
+      return `${base} is red: ${failed.join(', ')} failed on ${commit.sha.slice(0, 7)}`;
+    case 'running':
+      return `CI is running on ${base}`;
+    default:
+      return `${base} has runs without a verdict`;
+  }
+}
+
+function plural(count: number, one: string, many: string, none: string): string {
+
+  return count === 0 ? none : `${count} ${count === 1 ? one : many}`;
+}
+
+function forgeName(host: string): string {
+
+  const lower = host.toLowerCase();
+
+  for (const [needle, name] of [['github', 'GitHub'], ['gitlab', 'GitLab'], ['codeberg', 'Codeberg'], ['forgejo', 'Forgejo'], ['gitea', 'Gitea']]) {
+    if (lower.includes(needle)) {
+      return name;
     }
   }
 
-  /** Opent een rij op de forge. Een adres dat ontbreekt of niet opent is geen reden voor een foutbalk. */
-  protected open(url: string): void {
+  return 'the forge';
+}
 
-    if (url !== '') {
-      void this.backend.openUrl(url).catch(() => undefined);
-    }
+function readView(): RepositoryView {
+
+  try {
+    const value = localStorage.getItem(VIEW_KEY);
+
+    return value === 'issues' || value === 'requests' || value === 'runs' ? value : 'everything';
+  } catch {
+    return 'everything';
   }
+}
 
-  protected stateLabel(state: string): string {
+function writeView(view: RepositoryView): void {
 
-    switch (state) {
-      case 'passed':
-        return 'Passed';
-      case 'failed':
-        return 'Failed';
-      case 'running':
-        return 'Running';
-      default:
-        return 'No verdict';
-    }
-  }
-
-  /**
-   * Of de app iets op de forge mag veranderen. Zonder token zegt de tab hoe je er een zet, in plaats van een dialoog te
-   * openen waarvan het resultaat daarna niet aankomt. Ruimt ook de vorige bevestiging op.
-   */
-  private canChange(): boolean {
-
-    this.done.set(null);
-    this.askedWithoutToken.set(!this.store.activity().hasToken);
-
-    return this.store.activity().hasToken;
-  }
-
-  /** Toont wat er gebeurde, met een link, en vraagt de lijsten opnieuw. */
-  private finish(done: Done): void {
-
-    this.done.set(done);
-    void this.store.refresh();
+  try {
+    localStorage.setItem(VIEW_KEY, view);
+  } catch {
+    // Zonder opslag begint de tab weer bij Everything.
   }
 }

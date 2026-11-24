@@ -1,22 +1,38 @@
-<div class="toolbar">
-  <span class="toolbar__count" aria-live="polite">
-    @if (store.running()) {
-      <span class="toolbar__running">CI running</span> ·
+<header class="head">
+  <span class="tile" aria-hidden="true"><app-icon name="repository" [size]="15" /></span>
+  <span class="head__text">
+    <h1 class="head__title">
+      {{ repositoryName() }}
+      @if (store.activity().supported && store.activity().host !== '') {
+        <span class="head__host">on {{ store.activity().host }}</span>
+      }
+    </h1>
+    <span class="head__summary" aria-live="polite">
+      @if (store.activity().supported && store.loaded()) {
+        <span class="head__state head__state--{{ headline().state }}">{{ headline().text }}</span> · {{ headline().open }}
+      } @else if (!store.loaded()) {
+        Asking the forge…
+      } @else {
+        No forge behind the remote
+      }
+    </span>
+  </span>
+  @if (store.activity().supported) {
+    @if (store.activity().hasToken) {
+      <span class="chip chip--ok" title="The app can create and close issues and open {{ requestName() }}s here">✓ Token</span>
+    } @else {
+      <button type="button" class="chip" title="Reading works without a token; changing things needs one" (click)="actions.addToken()">Read-only · Add token…</button>
     }
-    {{ store.runs().length | plural: 'run' }} · {{ store.requests().length | plural: store.activity().name }} · {{ store.issues().length | plural: 'issue' }}
-  </span>
-  <span class="toolbar__actions">
-    <button type="button" class="button button--small" [disabled]="!store.activity().supported || creating()" (click)="newIssue()">
-      <app-icon name="plus" [size]="12" /> New issue…
+  }
+  <span class="head__spacer"></span>
+  <button type="button" class="quiet" [disabled]="store.loading()" (click)="refresh()"><app-icon name="refresh" [size]="13" /> Refresh</button>
+  @if (store.activity().supported) {
+    <button type="button" class="button" [disabled]="actions.busy()" (click)="actions.newIssue()"><app-icon name="plus" [size]="12" /> New issue…</button>
+    <button type="button" class="button button--primary" [disabled]="actions.busy()" (click)="actions.newRequest()">
+      <app-icon name="plus" [size]="12" /> New {{ requestName() }}…
     </button>
-    <button type="button" class="button button--small" [disabled]="!store.activity().supported || creating()" (click)="newRequest()">
-      <app-icon name="plus" [size]="12" /> New {{ store.activity().name }}…
-    </button>
-    <button type="button" class="button button--small button--quiet" [disabled]="store.loading()" (click)="refresh()">
-      <app-icon name="refresh" [size]="12" /> Refresh
-    </button>
-  </span>
-</div>
+  }
+</header>
 
 @if (errorMessage(); as message) {
   <app-error-banner [message]="message" [closable]="false" />
@@ -26,122 +42,155 @@
   <app-error-banner [message]="message" (dismissed)="dismissAction()" />
 }
 
-@if (needsToken()) {
-  <p class="notice" role="status">
-    To create or close issues and to make {{ store.activity().name }}s from here, the app needs a token for {{ forgeHost() }}. Reading works without
-    one.
-    <button type="button" class="link" (click)="addToken()">Add a token…</button>
-  </p>
-}
-
-@if (done(); as done) {
-  <p class="notice" role="status">
-    {{ done.text }}
-    <button type="button" class="link" (click)="open(done.url)">Open it on the forge</button>
-  </p>
-}
-
-@if (reasonText(); as reason) {
-  <p class="notice" role="status">{{ reason }}</p>
+@if (actions.needsToken() || actions.done() || reason()) {
+  <div class="notes">
+    @if (actions.needsToken()) {
+      <p class="note" role="status">
+        <span>
+          To create or close issues and to open {{ requestName() }}s from here, the app needs a token for <b>{{ host() }}</b>. Reading works without
+          one.
+        </span>
+        <button type="button" class="button button--small" (click)="actions.addToken()">Add a token…</button>
+      </p>
+    }
+    @if (actions.done(); as done) {
+      <p class="note note--ok" role="status">
+        <span>{{ done.text }}</span>
+        <button type="button" class="button button--small" (click)="actions.open(done.url)">Open it on {{ forgeName() }}</button>
+      </p>
+    }
+    @if (reason(); as reason) {
+      <p class="note note--warning" role="status">
+        <span><b>{{ reason.title === 'did not answer' ? host() + ' did not answer' : reason.title }}.</b> {{ reason.text }}</span>
+        <button type="button" class="button button--small" [disabled]="store.loading()" (click)="refresh()">Try again</button>
+      </p>
+    }
+  </div>
 }
 
 @if (!store.loaded()) {
-  <div class="empty">
-    <p>Asking the forge…</p>
-  </div>
+  <p class="message">Asking the forge…</p>
 } @else if (!store.activity().supported) {
   <div class="empty">
     <p class="empty__title">No forge to read</p>
-    <p>Runs, issues and pull requests come from the forge behind the remote. This repository has none the app knows.</p>
+    <p>
+      Runs, issues and {{ requestName() }}s come from the forge behind the remote. This repository has no remote on GitHub, GitLab, Forgejo or Codeberg.
+    </p>
+    <button type="button" class="button" (click)="remotes()">Remotes…</button>
   </div>
 } @else {
-  <div class="sections">
-    <section class="section" aria-labelledby="runs-heading">
-      <h2 class="section__heading" id="runs-heading">Latest runs</h2>
-      @if (store.runs().length === 0) {
-        <p class="section__empty">No runs yet.</p>
-      } @else {
-        <ol class="rows">
-          @for (run of store.runs(); track $index) {
-            <li class="row" [class.row--failed]="run.state === 'failed'">
-              <button type="button" class="row__main" (click)="open(run.url)">
-                <span class="row__state row__state--{{ run.state || 'none' }}">
-                  @switch (run.state) {
-                    @case ('passed') {
-                      <app-icon name="check" [size]="12" />
-                    }
-                    @case ('failed') {
-                      <app-icon name="close" [size]="12" />
-                    }
-                    @case ('running') {
-                      <span class="row__dot"></span>
-                    }
-                  }
-                  {{ stateLabel(run.state) }}
-                </span>
-                <span class="row__title">{{ run.title || run.name }}</span>
-                <span class="row__meta">
-                  {{ run.branch }}
-                  @if (run.sha) {
-                    · <code>{{ run.sha.slice(0, 7) }}</code>
-                  }
-                  @if (run.started) {
-                    · {{ run.started | date: 'd MMM HH:mm' }}
-                  }
-                </span>
-              </button>
-            </li>
-          }
-        </ol>
+  @if (lanes().length > 0) {
+    <div class="lanes" aria-label="CI per branch">
+      @for (lane of lanes(); track lane.ref) {
+        <button type="button" class="lane" [title]="lane.commit.subject" (click)="choose('run:' + lane.commit.sha)">
+          <span class="dot dot--{{ lane.state }}" aria-hidden="true"></span>
+          <span class="mono lane__ref">{{ lane.ref }}</span>
+          <span class="lane__text">
+            @for (workflow of lane.commit.workflows; track workflow.name) {
+              {{ workflow.name }} {{ stateMark(workflow.state) }}{{ $last ? '' : ' · ' }}
+            }
+            · {{ lane.commit.sha.slice(0, 7) }} · {{ shortTime(lane.commit.started) }}
+          </span>
+        </button>
       }
-    </section>
+    </div>
+  }
 
-    <section class="section" aria-labelledby="requests-heading">
-      <h2 class="section__heading" id="requests-heading">Open {{ store.activity().name }}s</h2>
-      @if (store.requests().length === 0) {
-        <p class="section__empty">Nothing open.</p>
-      } @else {
-        <ol class="rows">
+  <div class="body">
+    <div class="list">
+      <span class="view-switch" role="group" aria-label="Show">
+        <button type="button" class="view-switch__option" [attr.aria-pressed]="view() === 'everything'" (click)="setView('everything')">Everything</button>
+        <button type="button" class="view-switch__option" [attr.aria-pressed]="view() === 'issues'" (click)="setView('issues')">
+          Issues <span class="count">{{ store.issues().length }}</span>
+        </button>
+        <button type="button" class="view-switch__option" [attr.aria-pressed]="view() === 'requests'" (click)="setView('requests')">
+          {{ requestsLabel() }} <span class="count">{{ store.requests().length }}</span>
+        </button>
+        <button type="button" class="view-switch__option" [attr.aria-pressed]="view() === 'runs'" (click)="setView('runs')">
+          Runs <span class="count">{{ store.runs().length }}</span>
+        </button>
+      </span>
+
+      @if (show('issues')) {
+        <section class="section" aria-labelledby="issues-heading">
+          <h2 class="caps" id="issues-heading">Open issues · {{ store.issues().length }}</h2>
+          @for (issue of store.issues(); track issue.number) {
+            <button type="button" class="row" [class.row--chosen]="isChosen('issue:' + issue.number)" (click)="choose('issue:' + issue.number)">
+              <span class="row__mark row__mark--issue" aria-hidden="true"></span>
+              <span class="row__main">
+                <span class="row__title">{{ issue.title }}</span>
+                <span class="row__meta"><span class="mono">#{{ issue.number }}</span> · {{ issue.author }}</span>
+              </span>
+              <span class="row__side">
+                @if (issue.comments > 0) {
+                  {{ issue.comments | plural: 'comment' }}
+                }
+              </span>
+            </button>
+          } @empty {
+            <p class="section__empty">Nothing open.</p>
+          }
+        </section>
+      }
+
+      @if (show('requests')) {
+        <section class="section" aria-labelledby="requests-heading">
+          <h2 class="caps" id="requests-heading">Open {{ requestName() }}s · {{ store.requests().length }}</h2>
           @for (request of store.requests(); track request.number) {
-            <li class="row">
-              <button type="button" class="row__main" (click)="open(request.url)">
-                <span class="row__number">#{{ request.number }}</span>
+            <button type="button" class="row" [class.row--chosen]="isChosen('request:' + request.number)" (click)="choose('request:' + request.number)">
+              <span class="row__mark row__mark--request" aria-hidden="true"><app-icon name="merge" [size]="13" /></span>
+              <span class="row__main">
                 <span class="row__title">
                   {{ request.title }}
                   @if (request.draft) {
-                    <em class="row__draft">draft</em>
+                    <em class="tag">Draft</em>
                   }
                 </span>
-                <span class="row__meta">{{ request.head }} → {{ request.base }} · {{ request.author }}</span>
-              </button>
-            </li>
+                <span class="row__meta"><span class="mono">#{{ request.number }}</span> · {{ request.head }} → {{ request.base }} · {{ request.author }}</span>
+              </span>
+              <span class="row__side"></span>
+            </button>
+          } @empty {
+            <p class="section__empty">
+              Nothing open.
+              <button type="button" class="link" (click)="actions.newRequest()">New {{ requestName() }}…</button> pushes a branch and opens one.
+            </p>
           }
-        </ol>
+        </section>
       }
-    </section>
 
-    <section class="section" aria-labelledby="issues-heading">
-      <h2 class="section__heading" id="issues-heading">Open issues</h2>
-      @if (store.issues().length === 0) {
-        <p class="section__empty">Nothing open.</p>
-      } @else {
-        <ol class="rows">
-          @for (issue of store.issues(); track issue.number) {
-            <li class="row">
-              <button type="button" class="row__main" (click)="openIssue(issue)">
-                <span class="row__number">#{{ issue.number }}</span>
-                <span class="row__title">{{ issue.title }}</span>
-                <span class="row__meta">
-                  {{ issue.author }}
-                  @if (issue.comments > 0) {
-                    · {{ issue.comments | plural: 'comment' }}
+      @if (show('runs')) {
+        <section class="section" aria-labelledby="runs-heading">
+          <h2 class="caps" id="runs-heading">
+            Runs by commit · {{ store.runs().length | plural: 'run' }} on {{ groups().length | plural: 'commit' }}
+            @if (failedCount() > 0) {
+              <button type="button" class="chip chip--small" [attr.aria-pressed]="onlyFailed()" (click)="onlyFailed.set(!onlyFailed())">
+                Only failed · {{ failedCount() }}
+              </button>
+            }
+          </h2>
+          @for (group of shownGroups(); track group.sha || $index) {
+            <button type="button" class="row" [class.row--chosen]="isChosen('run:' + group.sha)" (click)="choose('run:' + group.sha)">
+              <span class="dot dot--{{ group.state }} dot--ring" aria-hidden="true"></span>
+              <span class="row__main">
+                <span class="row__title">{{ group.subject }}</span>
+                <span class="row__meta row__meta--chips">
+                  <span class="mono hash">{{ group.sha.slice(0, 7) }}</span>
+                  <span>{{ group.refs.join(' · ') }}</span>
+                  @for (workflow of group.workflows; track workflow.name) {
+                    <span class="tag tag--{{ workflow.state }}">{{ stateMark(workflow.state) }} {{ workflow.name }}</span>
                   }
                 </span>
-              </button>
-            </li>
+              </span>
+              <span class="row__side">{{ shortTime(group.started) }}</span>
+            </button>
+          } @empty {
+            <p class="section__empty">No runs yet.</p>
           }
-        </ol>
+        </section>
       }
-    </section>
+    </div>
+
+    <app-repository-aside class="aside" [chosen]="chosen()" [forgeName]="forgeName()" />
   </div>
 }
