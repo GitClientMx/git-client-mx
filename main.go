@@ -139,6 +139,12 @@ func main() {
 		log.Fatal(err)
 	}
 
+	// Een los token als `x` is raadbaar; alleen de vorm van mcp.NewToken is goed genoeg. Vóór de eerste defer,
+	// zodat log.Fatalf niets overslaat.
+	if token := os.Getenv(mcpTokenEnv); serverMode && token != "" && !mcp.ValidToken(token) {
+		log.Fatalf("%s must be a token as made by the app (43 characters of A-Z, a-z, 0-9, - and _)", mcpTokenEnv)
+	}
+
 	notifier := &eventNotifier{}
 	// De map uit de commandoregel (git-client-mx .): bij een koude start staat hij hier klaar voor de weergave; een
 	// tweede start geeft hem door via de instantie die al draait.
@@ -238,10 +244,6 @@ func main() {
 	}
 	if serverMode {
 		options.Token = os.Getenv(mcpTokenEnv)
-		// Een los token als `x` is raadbaar; alleen de vorm van mcp.NewToken is goed genoeg.
-		if options.Token != "" && !mcp.ValidToken(options.Token) {
-			log.Fatalf("%s must be a token as made by the app (43 characters of A-Z, a-z, 0-9, - and _)", mcpTokenEnv) //nolint:gocritic // Niets om op te ruimen: de app is nog niet gestart.
-		}
 		options.Clipboard = nil
 	}
 
