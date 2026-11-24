@@ -177,7 +177,7 @@ func TestLFSLocksServerDown(t *testing.T) {
 	t.Parallel()
 
 	e, lfs, _ := lfsLockEnv(t)
-	e.git("config", "lfs.url", "http://127.0.0.1:1/x/info/lfs")
+	e.git("config", "lfs.url", "http://"+closedAddress(t)+"/x/info/lfs")
 
 	_, err := lfs.Locks(context.Background(), e.root)
 	if errorCode(err) != CodeLFSLocksFailed || !strings.Contains(err.Error(), "retrieving locks") {
@@ -334,7 +334,7 @@ func TestLFSPushErrors(t *testing.T) {
 	e.commit("data.bin", "inhoud")
 
 	// Een server die niet antwoordt, is een fout met de melding van git-lfs.
-	e.git("config", "lfs.url", "http://127.0.0.1:1/x/info/lfs")
+	e.git("config", "lfs.url", "http://"+closedAddress(t)+"/x/info/lfs")
 	if err := lfs.Push(ctx, e.root); errorCode(err) != CodeLFSPushFailed {
 		t.Errorf("Push met een server die weg is = %v; wil %s", err, CodeLFSPushFailed)
 	}

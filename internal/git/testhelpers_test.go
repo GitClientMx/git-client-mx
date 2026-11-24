@@ -3,6 +3,7 @@ package git
 import (
 	"context"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -128,4 +129,22 @@ func trim(b []byte) string {
 	}
 
 	return string(b)
+}
+
+// closedAddress geeft een adres op 127.0.0.1 waar niets luistert. Een vaste poort als 1 weigert niet overal meteen
+// (in WSL wordt hij stil weggegooid en duurt het tot de time-out); een poort die we net zelf hebben gesloten
+// weigert direct, op elk systeem.
+func closedAddress(t *testing.T) string {
+	t.Helper()
+
+	listener, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	address := listener.Addr().String()
+	if err := listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	return address
 }

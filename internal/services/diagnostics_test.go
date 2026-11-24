@@ -57,7 +57,7 @@ func TestDiagnosticsReportListsFailedCommandsWithoutSecrets(t *testing.T) {
 
 	// Twee mislukte aanroepen: een zonder geheim, en een naar een adres met een token erin.
 	_, _ = e.workspace.git.Read(context.Background(), e.dir, "rev-parse", "--verify", "bestaat-niet-1")
-	_, _ = e.workspace.git.Read(context.Background(), e.dir, "ls-remote", "https://jan:"+token+"@127.0.0.1:1/x.git")
+	_, _ = e.workspace.git.Read(context.Background(), e.dir, "ls-remote", "https://jan:"+token+"@"+closedAddress(t)+"/x.git")
 
 	report, err := service.Report(context.Background(), e.root)
 	if err != nil {

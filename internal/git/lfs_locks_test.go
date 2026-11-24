@@ -147,7 +147,7 @@ func TestLFSLocksErrors(t *testing.T) {
 	t.Cleanup(login.Close)
 
 	for name, test := range map[string]struct{ url, want string }{
-		"server weg":       {"http://127.0.0.1:1/x/info/lfs", "Error while retrieving locks"},
+		"server weg":       {"http://" + closedAddress(t) + "/x/info/lfs", "Error while retrieving locks"},
 		"404":              {notFound.URL + "/x/info/lfs", "not found"},
 		"inloggen vereist": {login.URL + "/x/info/lfs", "credentials"},
 		"geen adres":       {"", "missing protocol"},

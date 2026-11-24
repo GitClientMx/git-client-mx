@@ -371,7 +371,7 @@ func TestFetchInBackground(t *testing.T) {
 
 	// Een server die niet antwoordt (hier: niets op poort 1) is offline, geen fout; de andere
 	// remote wordt nog steeds opgehaald, zonder te vragen of te blijven hangen.
-	s.git("remote", "add", "weg", "https://127.0.0.1:1/bestaat-niet.git")
+	s.git("remote", "add", "weg", "https://"+closedAddress(s.t)+"/bestaat-niet.git")
 	s.otherCommit("c.txt")
 	result, err := s.sync.FetchInBackground(ctx, s.root)
 	if err != nil || !result.Fetched || !slices.Equal(result.Offline, []string{"weg"}) {

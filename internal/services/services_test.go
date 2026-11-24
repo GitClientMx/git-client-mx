@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -603,4 +604,22 @@ func assertCode(t *testing.T, err error, code string) {
 	if serviceErr.Code != code {
 		t.Fatalf("Code = %q, want %q (%s)", serviceErr.Code, code, serviceErr.Detail)
 	}
+}
+
+// closedAddress geeft een adres op 127.0.0.1 waar niets luistert. Een vaste poort als 1 weigert niet overal meteen
+// (in WSL wordt hij stil weggegooid en duurt het tot de time-out, 134 s per test); een poort die we net zelf
+// hebben gesloten weigert direct, op elk systeem.
+func closedAddress(t *testing.T) string {
+	t.Helper()
+
+	listener, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	address := listener.Addr().String()
+	if err := listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	return address
 }

@@ -19,10 +19,9 @@ winroot="$(cd "$root" && pwd -W 2>/dev/null || echo "$root")"
 distro="${WSL_DISTRO:-Ubuntu-24.04}"
 out="$root/bin/linux-tests"
 winout="$winroot/bin/linux-tests"
-# Tests die in WSL iets anders nodig hebben dan CI en Windows hebben (die dekken ze wel):
-#   TestFetchInBackground  wacht in WSL 135 s op een TCP-time-out naar 127.0.0.1:1;
-#   TestMutationCheck...   start echte `go test`, en Go staat niet in WSL.
-skip="${LINUX_TEST_SKIP:-^(TestFetchInBackground|TestMutationCheckKillsAndSurvivesWithRealGoTests)\$}"
+# Wat in WSL iets nodig heeft dat er niet is (CI en Windows dekken het wel): TestMutationCheck... start echte
+# `go test`, en Go staat niet in WSL.
+skip="${LINUX_TEST_SKIP:-^TestMutationCheckKillsAndSurvivesWithRealGoTests\$}"
 
 cd "$root"
 mkdir -p "$out"
