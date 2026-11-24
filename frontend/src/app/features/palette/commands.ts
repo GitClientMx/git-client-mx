@@ -1,18 +1,25 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { Injectable, computed, inject } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { AssistantStore } from '../../core/state/assistant-store';
 import { BranchStore } from '../../core/state/branch-store';
 import { ChangesStore } from '../../core/state/changes-store';
+import { HistoryStore } from '../../core/state/history-store';
+import { FileSearchStore } from '../../core/state/file-search-store';
+import { LandingStore } from '../../core/state/landing-store';
 import { LfsLockStore } from '../../core/state/lfs-lock-store';
+import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { StashStore } from '../../core/state/stash-store';
 import { SubmoduleStore } from '../../core/state/submodule-store';
 import { SyncStore } from '../../core/state/sync-store';
 import { UndoStore } from '../../core/state/undo-store';
+import { WorktreeStore } from '../../core/state/worktree-store';
 import { ThemeService } from '../../core/theme/theme.service';
 import { DiffPreferences } from '../../shared/diff/diff-preferences';
+import { DossierKind } from '../../shared/dossier/dossier-kind';
+import { plural } from '../../shared/format';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { openCompare } from '../compare/compare-link';
@@ -27,7 +34,11 @@ import { createAndOpen } from '../start/new-repository-dialog';
 import { stashChanges } from '../stash/stash-dialog';
 import { pullWithChoice } from '../sync/pull-strategy-dialog';
 import { WorktreeActions } from '../worktrees/worktree-actions';
+import { DossierTarget, buildDossiers } from '../dossiers/dossier-list';
 import { START_VIEW } from '../../core/start-view';
+
+/** Wat voor commando het is: de kleur van zijn tegeltje in de palette (canvas D21). */
+export type CommandKind = 'view' | 'sync' | 'agent' | 'repository' | 'branch' | 'plain';
 
 /** Een commando in de command palette, eventueel met een sneltoets. */
 export interface Command {
@@ -38,8 +49,44 @@ export interface Command {
   /** De sneltoets zoals de gebruiker hem ziet, zoals "Ctrl+Shift+F". */
   shortcut?: string;
   disabled?: boolean;
+  /** Eén zin: wat het doet, of hoe het ervoor staat ("Sends 2 commits from main to origin/main"). */
+  detail?: string;
+  /** Waarom het nu niet kan, als `disabled`; de palette zegt dat in plaats van de regel alleen grijs te maken. */
+  reason?: string;
+  kind?: CommandKind;
   run: () => unknown;
 }
+
+/** Waar een commando in de palette staat als je typt: bij de commando's, de branches of de repositories. */
+export type CommandSection = 'commands' | 'branches' | 'repositories';
+
+/**
+ *
+ */
+export function sectionOf(command: Command): CommandSection {
+
+  if (command.id.startsWith('branch.switch.')) {
+    return 'branches';
+  }
+
+  return command.id.startsWith('repository.recent.') || command.id.startsWith('repository.tab.') ? 'repositories' : 'commands';
+}
+
+/** De weergaven die de palette leeg als een rij knoppen toont (Go to). */
+export const VIEW_IDS = ['view.dossiers', 'view.changes', 'view.history', 'view.branches', 'view.stashes', 'view.worktrees', 'view.lostFound', 'view.search'];
+
+const RECENT_KEY = 'palette-recent';
+const RECENT_LIMIT = 5;
+
+const KIND_OF_GROUP: Record<string, CommandKind> = {
+  View: 'view',
+  Sync: 'sync',
+  Worktrees: 'agent',
+  Claude: 'agent',
+  Repository: 'repository',
+  Recent: 'repository',
+  Branches: 'branch',
+};
 
 /** Een sneltoets: de toets (`event.key`, kleine letters) met de modifiers. */
 interface Shortcut {
@@ -97,6 +144,12 @@ export class Commands {
   private readonly worktrees = inject(WorktreeActions);
   private readonly submodules = inject(SubmoduleStore);
   private readonly lfsLocks = inject(LfsLockStore);
+  private readonly worktreeStore = inject(WorktreeStore);
+  private readonly queue = inject(MergeQueueStore);
+  private readonly landing = inject(LandingStore);
+  private readonly fileSearch = inject(FileSearchStore);
+  private readonly history = inject(HistoryStore);
+  private readonly recentIds = signal<string[]>(readRecent());
 
   /** Wordt gezet door de App: opent de command palette. */
   openPalette: () => void = () => undefined;
@@ -107,6 +160,8 @@ export class Commands {
     const head = this.repositories.repository()?.head;
     const onBranch = head !== undefined && !head.detached && !head.unborn;
     const syncBusy = this.sync.busy();
+    const branch = onBranch ? head.branch : '';
+    const upstream = status?.upstream ?? '';
     const commands: Command[] = [];
 
     if (open) {
@@ -123,21 +178,25 @@ export class Commands {
         this.command('help.diagnostics', 'Copy diagnostics…', 'Help', () => showDiagnostics(this.dialog)),
         this.command('issues.trackers', 'Issue trackers…', 'Repository', () => editIssueTrackers(this.dialog)),
         this.command('repository.remotes', 'Remotes…', 'Repository', () => editRemotes(this.dialog)),
-        this.command('view.compare', 'Compare branches, tags or commits…', 'View', () => openCompare(this.router, onBranch ? head.branch : 'HEAD')),
-        { ...this.command('sync.fetch', 'Fetch', 'Sync', () => this.sync.fetch()), disabled: syncBusy },
         {
-          ...this.command('sync.pull', 'Pull', 'Sync', () => pullWithChoice(this.dialog, this.sync, status?.ahead ?? 0, status?.behind ?? 0)),
-          disabled: syncBusy || !onBranch || (status?.upstream ?? '') === '',
+          ...this.command('view.compare', 'Compare branches, tags or commits…', 'View', () => openCompare(this.router, onBranch ? head.branch : 'HEAD')),
+          detail: `Starts from ${onBranch ? head.branch : 'HEAD'}; pick what to compare it with`,
         },
-        { ...this.command('sync.push', status?.upstream ? 'Push' : 'Publish', 'Sync', () => this.sync.push()), disabled: syncBusy || !onBranch },
+        this.fetchCommand(syncBusy, upstream),
+        this.pullCommand(syncBusy, onBranch, branch, upstream, status?.ahead ?? 0, status?.behind ?? 0),
+        this.pushCommand(syncBusy, onBranch, branch, upstream, status?.ahead ?? 0),
         {
           ...this.command('changes.stageAll', 'Stage all', 'Changes', () => this.changes.stage(this.changes.unstaged().map((file) => file.path))),
           disabled: this.changes.unstaged().length === 0,
+          detail: plural(this.changes.unstaged().length, 'file') + ' not staged yet',
+          reason: 'Nothing to stage: every change is staged',
         },
         this.command('changes.whyIgnored', 'Why is a file ignored…', 'Changes', () => this.whyIgnored()),
         {
           ...this.command('changes.stash', 'Stash changes…', 'Changes', () => stashChanges(this.dialog, this.stashes, this.changes)),
           disabled: (status?.files.length ?? 0) === 0 || this.changes.conflicted().length > 0,
+          detail: 'Parks your changes so the working folder is clean',
+          reason: this.changes.conflicted().length > 0 ? 'Resolve the conflicts first' : 'Nothing to stash: no changes',
         },
         this.command('branch.create', 'New branch…', 'Branches', () => this.createBranch()),
         // Eerst naar de cockpit: daar staat de nieuwe worktree, met wat er gebeurt.
@@ -153,7 +212,10 @@ export class Commands {
 
       for (const branch of this.branches.local()) {
         if (!branch.current) {
-          commands.push(this.command(`branch.switch.${branch.name}`, `Switch to ${branch.name}`, 'Branches', () => this.branches.switchTo(branch.name)));
+          commands.push({
+            ...this.command(`branch.switch.${branch.name}`, `Switch to ${branch.name}`, 'Branches', () => this.branches.switchTo(branch.name)),
+            detail: branch.subject === '' ? 'Local branch' : `Last commit: ${branch.subject}`,
+          });
         }
       }
 
@@ -196,7 +258,12 @@ export class Commands {
 
         for (const tab of tabs) {
           if (tab.root !== this.repositories.repository()?.root) {
-            commands.push({ ...this.command(`repository.tab.${tab.root}`, `Go to ${tab.name}`, 'Repository', () => this.repositories.activate(tab.root)), disabled: syncBusy });
+            commands.push({
+              ...this.command(`repository.tab.${tab.root}`, `Go to ${tab.name}`, 'Repository', () => this.repositories.activate(tab.root)),
+              disabled: syncBusy,
+              detail: `${tab.root} · open in a tab`,
+              reason: 'Wait for the running fetch, pull or push',
+            });
           }
         }
       }
@@ -210,7 +277,7 @@ export class Commands {
 
     for (const recent of this.repositories.recent()) {
       if (recent.exists && recent.path !== this.repositories.repository()?.root) {
-        commands.push(this.command(`repository.recent.${recent.path}`, `Open ${recent.name}`, 'Recent', () => this.openRecent(recent.path)));
+        commands.push({ ...this.command(`repository.recent.${recent.path}`, `Open ${recent.name}`, 'Recent', () => this.openRecent(recent.path)), detail: recent.path });
       }
     }
 
@@ -230,6 +297,118 @@ export class Commands {
 
     return commands;
   });
+
+  /**
+   * Wat nu van de gebruiker vraagt, voor een lege palette: pushen of pullen als de branch voor of achter loopt, en de
+   * dossiers van de werkbak waar hij aan zet is (zoals op Dossiers).
+   */
+  readonly now = computed<Command[]>(() => {
+    if (!this.repositories.isOpen()) {
+      return [];
+    }
+
+    const status = this.changes.status();
+    const head = this.repositories.repository()?.head;
+    const branch = head !== undefined && !head.detached && !head.unborn ? head.branch : '';
+    const upstream = status?.upstream ?? '';
+    const commands: Command[] = [];
+
+    if (branch !== '' && upstream !== '' && !this.sync.busy()) {
+      const ahead = status?.ahead ?? 0;
+      const behind = status?.behind ?? 0;
+
+      if (ahead > 0) {
+        commands.push({
+          ...this.pushCommand(false, true, branch, upstream, ahead),
+          id: 'now.push',
+          label: `Push ${plural(ahead, 'commit')}`,
+          detail: `${branch} is ${plural(ahead, 'commit')} ahead of ${upstream}`,
+        });
+      }
+
+      if (behind > 0) {
+        commands.push({
+          ...this.pullCommand(false, true, branch, upstream, ahead, behind),
+          id: 'now.pull',
+          label: `Pull ${plural(behind, 'commit')}`,
+          detail: `${upstream} has ${plural(behind, 'commit')} that ${branch} does not`,
+        });
+      }
+    }
+
+    const overview = buildDossiers({
+      worktrees: this.worktreeStore.worktrees(),
+      queue: this.queue.items(),
+      status,
+      base: this.worktreeStore.base() || this.queue.base() || 'main',
+      landing: this.landing.landing(),
+    });
+
+    for (const item of overview.yourTurn.slice(0, 3)) {
+      commands.push({ id: `now.${item.id}`, label: item.title, group: 'Now', detail: item.detail || item.note, kind: KIND_OF_DOSSIER[item.kind], run: () => this.openTarget(item.target) });
+    }
+
+    return commands;
+  });
+
+  /** De weergaven voor de rij Go to, in hun vaste volgorde. */
+  readonly views = computed(() => VIEW_IDS.map((id) => this.list().find((command) => command.id === id)).filter((command) => command !== undefined));
+
+  /** Wat de gebruiker het laatst uit de palette koos, het nieuwste eerst; geen weergaven, die staan al in Go to. */
+  readonly recent = computed(() =>
+    this.recentIds()
+      .map((id) => this.list().find((command) => command.id === id))
+      .filter((command): command is Command => command !== undefined && !VIEW_IDS.includes(command.id)),
+  );
+
+  /** Onthoudt dat de gebruiker dit commando uit de palette koos. */
+  remember(command: Command): void {
+
+    if (command.id.startsWith('now.') || command.id.startsWith('search.')) {
+      return;
+    }
+
+    const ids = [command.id, ...this.recentIds().filter((id) => id !== command.id)].slice(0, RECENT_LIMIT);
+
+    this.recentIds.set(ids);
+    writeRecent(ids);
+  }
+
+  /**
+   * Als niets past: commando's die erop lijken (een tikfout), en zoeken met die tekst in de bestanden of in History.
+   */
+  fallbacks(query: string): Command[] {
+
+    const text = query.trim();
+
+    if (text === '') {
+      return [];
+    }
+
+    const similar = this.list()
+      .filter((command) => sectionOf(command) === 'commands')
+      .map((command) => ({ command, distance: closest(text.toLowerCase(), command.label) }))
+      .filter((entry) => entry.distance <= Math.max(1, Math.floor(text.length / 3)))
+      .sort((a, b) => a.distance - b.distance)
+      .slice(0, 2)
+      .map((entry) => entry.command);
+    const open = this.repositories.isOpen();
+
+    return [
+      ...similar,
+      ...(open
+        ? [
+            {
+              ...this.command('search.files', `Search the files for "${text}"`, 'Search', () => this.searchFiles(text)),
+              shortcut: SHORTCUTS['view.search']?.label,
+              detail: 'Opens Search with this text',
+              kind: 'view' as const,
+            },
+            { ...this.command('search.history', `Search History for "${text}"`, 'Search', () => this.searchHistory(text)), detail: 'In commit messages', kind: 'view' as const },
+          ]
+        : []),
+    ];
+  }
 
   /** De sneltoets van een commando, zoals "Ctrl+Shift+F". */
   shortcutOf(id: string): string | undefined {
@@ -286,7 +465,74 @@ export class Commands {
 
   private command(id: string, label: string, group: string, run: () => unknown): Command {
 
-    return { id, label, group, shortcut: SHORTCUTS[id]?.label, run };
+    return { id, label, group, shortcut: SHORTCUTS[id]?.label, kind: KIND_OF_GROUP[group] ?? 'plain', run };
+  }
+
+  private fetchCommand(busy: boolean, upstream: string): Command {
+
+    const remote = upstream.split('/')[0];
+
+    return {
+      ...this.command('sync.fetch', 'Fetch', 'Sync', () => this.sync.fetch()),
+      disabled: busy,
+      detail: remote ? `Asks ${remote} what is new; changes nothing here` : 'Asks the remotes what is new; changes nothing here',
+      reason: 'Wait for the running fetch, pull or push',
+    };
+  }
+
+  private pullCommand(busy: boolean, onBranch: boolean, branch: string, upstream: string, ahead: number, behind: number): Command {
+
+    return {
+      ...this.command('sync.pull', 'Pull', 'Sync', () => pullWithChoice(this.dialog, this.sync, ahead, behind)),
+      disabled: busy || !onBranch || upstream === '',
+      detail: behind > 0 ? `Brings ${plural(behind, 'commit')} from ${upstream} into ${branch}` : `${branch} has everything from ${upstream} (as of the last fetch)`,
+      reason: busy ? 'Wait for the running fetch, pull or push' : !onBranch ? 'Not on a branch' : `${branch} has no upstream to pull from; publish it first`,
+    };
+  }
+
+  private pushCommand(busy: boolean, onBranch: boolean, branch: string, upstream: string, ahead: number): Command {
+
+    let detail = `Puts ${branch} on the remote for the first time`;
+
+    if (upstream !== '') {
+      detail = ahead > 0 ? `Sends ${plural(ahead, 'commit')} from ${branch} to ${upstream}` : `Nothing new to push: ${upstream} has everything`;
+    }
+
+    return {
+      ...this.command('sync.push', upstream ? 'Push' : 'Publish', 'Sync', () => this.sync.push()),
+      disabled: busy || !onBranch,
+      detail,
+      reason: busy ? 'Wait for the running fetch, pull or push' : 'Not on a branch',
+    };
+  }
+
+  /** Opent een dossier van de werkbak, zoals Dossiers dat doet. */
+  private async openTarget(target: DossierTarget): Promise<void> {
+
+    if (target.route.startsWith('/dossiers/') && target.worktree !== null) {
+      await this.router.navigate([target.route], { queryParams: { worktree: target.worktree } });
+
+      return;
+    }
+
+    if (target.worktree !== null) {
+      this.worktreeStore.select(target.worktree);
+    }
+
+    await this.router.navigateByUrl(target.route);
+  }
+
+  private async searchFiles(text: string): Promise<void> {
+
+    this.fileSearch.query.set(text);
+    await this.router.navigateByUrl('/search');
+    await this.fileSearch.run();
+  }
+
+  private async searchHistory(text: string): Promise<void> {
+
+    this.history.setQuery({ text, author: '', path: '', content: '' });
+    await this.router.navigateByUrl('/history');
   }
 
   /**
@@ -429,4 +675,54 @@ export function filterCommands(commands: readonly Command[], query: string): Com
   const start = words.join(' ');
 
   return matches.sort((a, b) => Number(b.label.toLowerCase().startsWith(start)) - Number(a.label.toLowerCase().startsWith(start)));
+}
+
+const KIND_OF_DOSSIER: Record<DossierKind, CommandKind> = { question: 'agent', review: 'agent', conflict: 'plain', work: 'sync', restore: 'plain' };
+
+/** Hoe ver `query` van het woord in `label` af ligt dat er het meest op lijkt: tikfouten, ook twee letters omgedraaid. */
+function closest(query: string, label: string): number {
+
+  const words = label.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length > 1);
+
+  return Math.min(Number.POSITIVE_INFINITY, ...words.map((word) => distance(query, word)));
+}
+
+/** De afstand van Damerau-Levenshtein (optimal string alignment): toevoegen, weglaten, vervangen of omdraaien kost 1. */
+function distance(a: string, b: string): number {
+
+  const d = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
+
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      }
+    }
+  }
+
+  return d[a.length][b.length];
+}
+
+function readRecent(): string[] {
+
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]');
+
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string').slice(0, RECENT_LIMIT) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeRecent(ids: readonly string[]): void {
+
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(ids));
+  } catch {
+    // Zonder opslag onthoudt de palette alleen deze sessie.
+  }
 }

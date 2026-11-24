@@ -268,6 +268,18 @@ Canvas D16, `features/outgoing` en `SyncService.Outgoing`. Weten wat er met Push
     bestanden, hotspots, merges en agents, handtekeningen; en *Push part of it* (`git push <remote>
     <hash>:<branch>`).
 
+### De command palette
+
+Canvas D21, `features/palette/command-palette` en `commands.ts`. Ctrl K, overal:
+
+- **Het veld** met rechts de wissel *All / Commands / Branches / Repositories* (Tab), met aantallen zodra je typt.
+- **Leeg:** *Now* (pushen of pullen als de branch voor of achter loopt, en de eerste dossiers van *Your turn*), *Go to* (de
+  weergaven als een rij knoppen met hun toets) en *Recent* (de laatste vijf uit de palette, in localStorage).
+- **Een regel:** een tegeltje in de kleur van de soort, de naam (bij typen de geraakte letters opgelicht) en één zin wat
+  hij doet of hoe het ervoor staat; rechts de toetsen. Wat nu niet kan, zegt waarom in plaats van grijs te worden.
+- **Niets gevonden:** commando's die er bijna zo heten (Damerau-Levenshtein), en zoeken in de bestanden of in History.
+- **Onderaan** wat de gekozen regel doet, en de toetsen ↑ ↓, Enter, Tab en Esc.
+
 ### Het merge-dossier
 
 Canvas D20, `features/worktrees/merge-dossier-dialog` met `dossier-check.ts`. De beslissing om een branch te mergen, in

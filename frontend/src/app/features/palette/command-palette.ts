@@ -2,138 +2,68 @@ import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { Overlay } from '@angular/cdk/overlay';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 
-import { Command, Commands, filterCommands } from './commands';
+import { Icon, IconName } from '../../shared/ui/icon';
+import { Command, CommandSection, Commands, filterCommands, sectionOf } from './commands';
+
+/** Welke soort de palette toont: alles, of alleen commando's, branches of repositories. Tab wisselt. */
+export type PaletteScope = 'all' | CommandSection;
+
+const SCOPES: { scope: PaletteScope; label: string }[] = [
+  { scope: 'all', label: 'All' },
+  { scope: 'commands', label: 'Commands' },
+  { scope: 'branches', label: 'Branches' },
+  { scope: 'repositories', label: 'Repositories' },
+];
+
+/** Een groep in de lijst, met de regels erin. `chips` staat als een rij knoppen (Go to). */
+interface PaletteGroup {
+  id: string;
+  title: string;
+  note: string;
+  chips: boolean;
+  items: { command: Command; index: number }[];
+}
+
+/** Het icoon in het tegeltje van een commando: naar wat het is. */
+const ICONS: [string, IconName][] = [
+  ['sync.push', 'push'],
+  ['now.push', 'push'],
+  ['sync.pull', 'pull'],
+  ['now.pull', 'pull'],
+  ['sync.fetch', 'refresh'],
+  ['view.history', 'history'],
+  ['search.history', 'history'],
+  ['view.changes', 'changes'],
+  ['changes.', 'changes'],
+  ['view.branches', 'branch'],
+  ['branch.', 'branch'],
+  ['view.stashes', 'stash'],
+  ['view.worktrees', 'worktree'],
+  ['worktree.', 'worktree'],
+  ['view.search', 'search'],
+  ['search.', 'search'],
+  ['view.compare', 'compare'],
+  ['view.lostFound', 'lifebuoy'],
+  ['view.commandLog', 'terminal'],
+  ['view.settings', 'settings'],
+  ['settings.', 'settings'],
+  ['claude.', 'sparkles'],
+  ['undo.', 'undo'],
+  ['repository.', 'repository'],
+  ['now.', 'inbox'],
+];
 
 /**
- * De command palette: typ om te zoeken, pijltjes om te kiezen, Enter om uit te voeren. Escape of
- * klikken ernaast sluit hem. Een combobox met een lijst, zoals in een editor.
+ * De command palette (Ctrl+K, canvas D21). Leeg toont hij wat nu van je vraagt, de weergaven als een rij knoppen en wat
+ * je het laatst koos; typen groepeert de treffers per soort, met de geraakte letters opgelicht. Elke regel zegt wat hij
+ * doet, of waarom hij nu niet kan; onderaan staat het voor de gekozen regel. Een combobox met een lijst, zoals in een
+ * editor: pijltjes kiezen, Enter voert uit, Tab wisselt de soort, Escape of klikken ernaast sluit hem.
  */
 @Component({
   selector: 'app-command-palette',
-  template: `
-    <div class="palette">
-      <input
-        #input
-        class="palette__input"
-        type="text"
-        role="combobox"
-        aria-label="Search commands"
-        aria-controls="palette-list"
-        aria-autocomplete="list"
-        [attr.aria-expanded]="true"
-        [attr.aria-activedescendant]="activeId()"
-        placeholder="Type a command, branch or repository"
-        autocomplete="off"
-        spellcheck="false"
-        cdkFocusInitial
-        [value]="query()"
-        (input)="onInput($event)"
-        (keydown)="onKeydown($event)"
-      />
-      <ul id="palette-list" class="palette__list" role="listbox" aria-label="Commands">
-        @for (command of results(); track command.id; let i = $index) {
-          <li
-            class="palette__item"
-            role="option"
-            [id]="'palette-' + i"
-            [class.palette__item--active]="i === active()"
-            [class.palette__item--disabled]="command.disabled"
-            [attr.aria-selected]="i === active()"
-            [attr.aria-disabled]="command.disabled ? true : null"
-            tabindex="-1"
-            (mousemove)="active.set(i)"
-            (click)="run(command)"
-            (keydown.enter)="run(command)"
-          >
-            <span class="palette__label">{{ command.label }}</span>
-            <span class="palette__group">{{ command.group }}</span>
-            @if (command.shortcut) {
-              <kbd class="palette__shortcut">{{ command.shortcut }}</kbd>
-            }
-          </li>
-        } @empty {
-          <li class="palette__empty">No commands found.</li>
-        }
-      </ul>
-    </div>
-  `,
-  styles: `
-    .palette {
-      display: flex;
-      flex-direction: column;
-      width: 560px;
-      max-width: calc(100vw - 32px);
-      max-height: min(480px, calc(100vh - 120px));
-      overflow: hidden;
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-md);
-      background: var(--color-bg);
-      box-shadow: 0 12px 40px rgb(0 0 0 / 35%);
-    }
-
-    .palette__input {
-      padding: var(--space-3);
-      border: none;
-      border-bottom: 1px solid var(--color-border);
-      outline: none;
-      background: transparent;
-      color: var(--color-text);
-      font: inherit;
-      font-size: var(--font-size-lg);
-    }
-
-    .palette__list {
-      margin: 0;
-      padding: var(--space-1);
-      overflow-y: auto;
-      list-style: none;
-    }
-
-    .palette__item {
-      display: flex;
-      align-items: baseline;
-      gap: var(--space-2);
-      padding: var(--space-1) var(--space-2);
-      border-radius: var(--radius-sm);
-      cursor: pointer;
-
-      &--active {
-        background: var(--color-bg-selected);
-      }
-
-      &--disabled {
-        cursor: default;
-        opacity: 0.5;
-      }
-    }
-
-    .palette__label {
-      flex: 1;
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .palette__group,
-    .palette__empty {
-      color: var(--color-text-muted);
-      font-size: var(--font-size-sm);
-    }
-
-    .palette__empty {
-      padding: var(--space-2);
-    }
-
-    .palette__shortcut {
-      padding: 0 var(--space-1);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-sm);
-      color: var(--color-text-muted);
-      font-family: var(--font-mono);
-      font-size: 11px;
-    }
-  `,
+  imports: [Icon],
+  templateUrl: './command-palette.html',
+  styleUrl: './command-palette.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CommandPalette {
@@ -143,18 +73,80 @@ export class CommandPalette {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly input = viewChild.required<ElementRef<HTMLInputElement>>('input');
 
+  protected readonly scopes = SCOPES;
   protected readonly query = signal('');
+  protected readonly scope = signal<PaletteScope>('all');
   protected readonly active = signal(0);
-  protected readonly results = computed(() => filterCommands(this.commands.list(), this.query()));
-  protected readonly activeId = computed(() => (this.results().length > 0 ? `palette-${this.active()}` : null));
+
+  /** De treffers per soort, voor de aantallen in de wissel. */
+  private readonly matches = computed(() => filterCommands(this.commands.list(), this.query()));
+  protected readonly counts = computed(() => {
+    const counts: Record<PaletteScope, number> = { all: this.matches().length, commands: 0, branches: 0, repositories: 0 };
+
+    for (const command of this.matches()) {
+      counts[sectionOf(command)]++;
+    }
+
+    return counts;
+  });
+
+  /** Of de palette leeg begint: niets getypt en geen soort gekozen. */
+  protected readonly start = computed(() => this.query().trim() === '' && this.scope() === 'all');
+
+  /** Wat niet past, met een uitweg: commando's die erop lijken, en zoeken in de bestanden of in History. */
+  protected readonly fallbacks = computed(() => (this.matches().length === 0 ? this.commands.fallbacks(this.query()) : []));
+
+  protected readonly groups = computed<PaletteGroup[]>(() => {
+    let index = 0;
+    const group = (id: string, title: string, note: string, commands: readonly Command[], chips = false): PaletteGroup => ({
+      id,
+      title,
+      note,
+      chips,
+      items: commands.map((command) => ({ command, index: index++ })),
+    });
+
+    if (this.start()) {
+      return [
+        group('now', 'Now', 'from your work', this.commands.now()),
+        group('views', 'Go to', '', this.commands.views(), true),
+        group('recent', 'Recent', 'what you used last', this.commands.recent()),
+      ].filter((entry) => entry.items.length > 0);
+    }
+
+    if (this.matches().length === 0) {
+      return [group('fallbacks', 'Did you mean', '', this.fallbacks())].filter((entry) => entry.items.length > 0);
+    }
+
+    const sections: { section: CommandSection; title: string }[] = [
+      { section: 'commands', title: 'Commands' },
+      { section: 'branches', title: 'Branches' },
+      { section: 'repositories', title: 'Repositories' },
+    ];
+
+    return sections
+      .filter((entry) => this.scope() === 'all' || this.scope() === entry.section)
+      .map((entry) => {
+        const list = this.matches().filter((command) => sectionOf(command) === entry.section);
+
+        return group(entry.section, entry.title, String(list.length), list);
+      })
+      .filter((entry) => entry.items.length > 0);
+  });
+
+  /** Alle regels achter elkaar, in de volgorde van de pijltjes. */
+  protected readonly flat = computed(() => this.groups().flatMap((entry) => entry.items.map((item) => item.command)));
+  protected readonly current = computed(() => this.flat()[this.active()] ?? null);
+  protected readonly activeId = computed(() => (this.flat().length > 0 ? `palette-${this.active()}` : null));
 
   constructor() {
 
     this.commands.prepare();
 
-    // Een nieuwe zoekopdracht begint weer bovenaan.
+    // Een nieuwe zoekopdracht of soort begint weer bovenaan.
     effect(() => {
       this.query();
+      this.scope();
       untracked(() => this.active.set(0));
     });
   }
@@ -164,9 +156,15 @@ export class CommandPalette {
     this.query.set((event.target as HTMLInputElement).value);
   }
 
+  protected setScope(scope: PaletteScope): void {
+
+    this.scope.set(scope);
+    this.input().nativeElement.focus();
+  }
+
   protected onKeydown(event: KeyboardEvent): void {
 
-    const count = this.results().length;
+    const count = this.flat().length;
 
     switch (event.key) {
       case 'ArrowDown':
@@ -175,10 +173,16 @@ export class CommandPalette {
       case 'ArrowUp':
         this.move(count === 0 ? 0 : (this.active() - 1 + count) % count);
         break;
-      case 'Enter': {
-        const command = this.results()[this.active()];
+      case 'Tab': {
+        const at = SCOPES.findIndex((entry) => entry.scope === this.scope());
 
-        if (command !== undefined) {
+        this.scope.set(SCOPES[(at + (event.shiftKey ? SCOPES.length - 1 : 1)) % SCOPES.length].scope);
+        break;
+      }
+      case 'Enter': {
+        const command = this.current();
+
+        if (command !== null) {
           this.run(command);
         }
 
@@ -194,14 +198,62 @@ export class CommandPalette {
   protected run(command: Command): void {
 
     if (!command.disabled) {
+      this.commands.remember(command);
       this.ref.close(command);
     }
   }
 
-  private move(index: number): void {
+  protected iconOf(command: Command): IconName {
+
+    return ICONS.find(([prefix]) => command.id === prefix || (prefix.endsWith('.') && command.id.startsWith(prefix)))?.[1] ?? 'command';
+  }
+
+  /** De regel onder de naam: waarom het niet kan, of wat het doet. */
+  protected subOf(command: Command): string {
+
+    return command.disabled ? (command.reason ?? '') : (command.detail ?? '');
+  }
+
+  /** De toetsen van een sneltoets apart, voor een `kbd` per toets. */
+  protected keysOf(command: Command): string[] {
+
+    return command.shortcut?.split('+') ?? [];
+  }
+
+  /** De naam in stukken, met wat de getypte woorden raakten apart om op te lichten. */
+  protected parts(label: string): { text: string; hit: boolean }[] {
+
+    const words = this.query().toLowerCase().split(/\s+/).filter((word) => word !== '');
+    const lower = label.toLowerCase();
+    const marked = new Array<boolean>(label.length).fill(false);
+
+    for (const word of words) {
+      const at = lower.indexOf(word);
+
+      if (at >= 0) {
+        marked.fill(true, at, at + word.length);
+      }
+    }
+
+    const parts: { text: string; hit: boolean }[] = [];
+
+    for (let i = 0; i < label.length; i++) {
+      const last = parts.at(-1);
+
+      if (last !== undefined && last.hit === marked[i]) {
+        last.text += label[i];
+      } else {
+        parts.push({ text: label[i], hit: marked[i] });
+      }
+    }
+
+    return parts;
+  }
+
+  protected move(index: number): void {
 
     this.active.set(index);
-    this.host.nativeElement.querySelector(`#palette-${index}`)?.scrollIntoView({ block: 'nearest' });
+    this.host.nativeElement.querySelector(`#palette-${index}`)?.scrollIntoView?.({ block: 'nearest' });
     this.input().nativeElement.focus();
   }
 }

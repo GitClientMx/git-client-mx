@@ -170,4 +170,104 @@ describe('Commands', () => {
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/branches'));
     await vi.waitFor(() => expect(document.querySelector('.palette')).toBeNull());
   });
+
+  describe('De palette', () => {
+
+    function open(): HTMLInputElement {
+
+      openPalette(TestBed.inject(Dialog), TestBed.inject(Overlay));
+
+      const input = document.querySelector<HTMLInputElement>('.palette__input');
+
+      if (input === null) {
+        throw new Error('geen palette');
+      }
+
+      return input;
+    }
+
+    function type(input: HTMLInputElement, text: string): void {
+
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+    }
+
+    function texts(selector: string): string[] {
+
+      return [...document.querySelectorAll(selector)].map((element) => element.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+    }
+
+    beforeEach(() => localStorage.clear());
+
+    afterEach(() => localStorage.clear());
+
+    it('toont leeg wat nu van je vraagt, de weergaven als knoppen, en daarna wat je het laatst koos', async () => {
+      backend.status.mockResolvedValue({ ...status([file('a.txt', { unstaged: ChangeKind.ChangeModified })]), upstream: 'origin/main', ahead: 2 });
+      await TestBed.inject(ChangesStore).refresh();
+      vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+      let input = open();
+
+      await vi.waitFor(() => expect(texts('.palette__caps')[0]).toBe('Now · from your work'));
+      expect(texts('.palette__group:first-child .palette__label')[0]).toBe('Push 2 commits');
+      expect(texts('.palette__group:first-child .palette__sub')[0]).toBe('main is 2 commits ahead of origin/main');
+      expect(texts('.palette__chip .palette__label')).toEqual(['Dossiers', 'Changes', 'History', 'Branches', 'Stashes', 'Worktrees', 'Lost & found', 'Search']);
+      // Onderaan wat de gekozen regel doet.
+      expect(texts('.palette__what')).toEqual(['Push 2 commits main is 2 commits ahead of origin/main']);
+
+      type(input, 'remotes');
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      await vi.waitFor(() => expect(document.querySelector('.palette')).toBeNull());
+      document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
+
+      input = open();
+      await vi.waitFor(() => expect(texts('.palette__caps')).toContain('Recent · what you used last'));
+      expect(JSON.parse(localStorage.getItem('palette-recent') ?? '[]')).toEqual(['repository.remotes']);
+      expect(input).toBeDefined();
+    });
+
+    it('groepeert de treffers per soort met de geraakte letters opgelicht, en Tab kiest een soort', async () => {
+      commands.prepare();
+      await vi.waitFor(() => expect(commands.list().some((c) => c.label === 'Switch to feature')).toBe(true));
+
+      const input = open();
+
+      type(input, 'feat');
+      await vi.waitFor(() => expect(texts('.palette__caps')).toEqual(['Branches · 1']));
+      expect(texts('.palette__hit')).toEqual(['feat']);
+      expect(texts('.palette__scope')).toEqual(['All 1', 'Commands 0', 'Branches 1', 'Repositories 0']);
+
+      type(input, 'f');
+      await vi.waitFor(() => expect(texts('.palette__caps')[0]).toMatch(/^Commands/));
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+      await vi.waitFor(() => expect(document.querySelector('.palette__scope[aria-checked="true"]')?.textContent).toContain('Commands'));
+      expect(texts('.palette__caps').every((caps) => caps.startsWith('Commands'))).toBe(true);
+    });
+
+    it('zegt waarom een commando nu niet kan, en voert het niet uit', async () => {
+      backend.status.mockResolvedValue(status([]));
+      await TestBed.inject(ChangesStore).refresh();
+
+      const input = open();
+
+      type(input, 'stage all');
+      await vi.waitFor(() => expect(texts('.palette__item--disabled .palette__sub')).toEqual(['Nothing to stage: every change is staged']));
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      expect(document.querySelector('.palette')).not.toBeNull();
+      expect(texts('.palette__what')[0]).toContain('cannot run now');
+    });
+
+    it('biedt bij niets gevonden wat erop lijkt, en zoeken in de bestanden of History', async () => {
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      const input = open();
+
+      type(input, 'fecth');
+      await vi.waitFor(() => expect(texts('.palette__nothing strong')).toEqual(['Nothing called "fecth"']));
+      expect(texts('.palette__item .palette__label')).toEqual(['Fetch', 'Search the files for "fecth"', 'Search History for "fecth"']);
+
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/search'));
+    });
+  });
 });

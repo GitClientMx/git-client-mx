@@ -13,19 +13,29 @@ On a Mac, `Cmd` works wherever this page says `Ctrl`.
 
 ![The command palette with a search box and a list of commands, each with its group and shortcut](../../assets/screenshots/command-palette.png)
 
-Open it with `Ctrl+K`, or with the **Commands** button in the top bar. `Ctrl+K` works everywhere, even while you are typing in a text field. Type to narrow the list, use `Up` and `Down` to move (the list wraps around), press `Enter` to run the highlighted command, and press `Escape` or click outside to close it.
+Open it with `Ctrl+K`, or with the **Commands** button in the top bar. `Ctrl+K` works everywhere, even while you are typing in a text field. Type to narrow the list, use `Up` and `Down` to move (the list wraps around), press `Enter` to run the highlighted command, `Tab` to show only one kind (**Commands**, **Branches** or **Repositories**, then **All** again), and press `Escape` or click outside to close it.
+
+Before you type, the palette shows three groups:
+
+- **Now**: what asks for you right now. **Push 2 commits** when your branch is ahead of its upstream, **Pull 3 commits** when it is behind, and the first items of *Your turn* on the **Dossiers** tab, such as an agent that asks a question or is ready for review.
+- **Go to**: the views as one row of buttons, each with its shortcut.
+- **Recent**: the last five commands you chose from the palette.
+
+Every line has a coloured tile for its kind, the name, and one sentence under it that says what it does or how things stand (*Sends 2 commits from main to origin/main*). The bar at the bottom repeats that for the highlighted line.
 
 The palette holds three kinds of things:
 
-- **Commands**, such as **Fetch**, **Stage all**, **Stash changes…** or **Repository health…**. Each one shows its group on the right (for example *Sync* or *View*) and its shortcut, if it has one.
-- **Branches.** Every local branch you are not on has a command **Switch to *name***.
+- **Commands**, such as **Fetch**, **Stage all**, **Stash changes…** or **Repository health…**, with their shortcut if they have one.
+- **Branches.** Every local branch you are not on has a command **Switch to *name***, with its last commit under it.
 - **Recent repositories.** Each repository you opened before has a command **Open *name***. Repositories whose folder no longer exists are left out, and so is the one that is open now.
 
 ### How it searches
 
-Type one or more words. A command matches when **every** word appears somewhere in its name or its group, in any order and in any case. So `sync push` finds **Push**, and `switch fix` finds **Switch to fix-tide-rounding**. Commands whose name starts with what you typed come first.
+Type one or more words. A command matches when **every** word appears somewhere in its name or its group, in any order and in any case. So `sync push` finds **Push**, and `switch fix` finds **Switch to fix-tide-rounding**. The matches are grouped as **Commands**, **Branches** and **Repositories**, with the letters you typed highlighted; within a group, commands whose name starts with what you typed come first.
 
-A command that cannot run right now is shown greyed out, and `Enter` on it does nothing. The tables below say when that is.
+A command that cannot run right now says why under its name (*Nothing to stage: every change is staged*), and `Enter` on it does nothing. The tables below say when that is.
+
+When nothing matches, the palette says so and offers a way out: commands whose name is close to what you typed (a typo such as `fecth` still finds **Fetch**), **Search the files for "…"** and **Search History for "…"**.
 
 ### What the palette offers depends on what is open
 
