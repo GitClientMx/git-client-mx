@@ -21,7 +21,7 @@ import * as $models from "./models.js";
  */
 export function Context(root: string, repository: string, path: string, line: number): $CancellablePromise<$models.SearchContext> {
     return $Call.ByID(3814583148, root, repository, path, line).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType0($result);
     });
 }
 
@@ -34,10 +34,10 @@ export function Context(root: string, repository: string, path: string, line: nu
  */
 export function Files(root: string, options: $models.FileSearchOptions): $CancellablePromise<$models.FileSearch> {
     return $Call.ByID(1232877312, root, options).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
 }
 
 // Private type creation functions
-const $$createType0 = $models.FileSearch.createFrom;
-const $$createType1 = $models.SearchContext.createFrom;
+const $$createType0 = $models.SearchContext.createFrom;
+const $$createType1 = $models.FileSearch.createFrom;
