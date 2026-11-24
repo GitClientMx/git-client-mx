@@ -410,7 +410,7 @@ func TestRemoveWorktree(t *testing.T) {
 	assertCode(t, w.service.Remove(ctx, w.root, one, WorktreeRemoval{}), CodeWorktreeDirty)
 
 	w.statuses.set(one, AgentDone, "klaar")
-	if err := w.service.Remove(ctx, w.root, one, WorktreeRemoval{Force: true, DeleteBranch: true}); err != nil {
+	if err := w.service.Remove(ctx, w.root, one, WorktreeRemoval{Force: true, ForceBranch: true, DeleteBranch: true}); err != nil {
 		t.Fatal(err)
 	}
 	if len(w.trashed) != 1 || !samePath(w.trashed[0], one) {

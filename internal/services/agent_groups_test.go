@@ -259,7 +259,7 @@ func TestGroupShowsDiffStatAndIsForgottenWhenItsWorktreesAreGone(t *testing.T) {
 	}
 
 	// Alles weg: de app vergeet de groep, ook in wat hij bewaart.
-	if err := w.service.Remove(ctx, w.root, paths[0], WorktreeRemoval{DeleteBranch: true, Force: true}); err != nil {
+	if err := w.service.Remove(ctx, w.root, paths[0], WorktreeRemoval{DeleteBranch: true, Force: true, ForceBranch: true}); err != nil {
 		t.Fatal(err)
 	}
 	if list := w.list(); len(list.Groups) != 0 {

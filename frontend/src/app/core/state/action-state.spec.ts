@@ -64,4 +64,13 @@ describe('ActionState', () => {
 
     expect(action.error()).toBeNull();
   });
+
+  it('laat een fout in `after` het resultaat niet vervangen', async () => {
+
+    const action = new ActionState();
+
+    const result = await action.run(() => Promise.resolve(7), { after: () => Promise.reject(new Error('refresh')) });
+
+    expect(result).toEqual({ ok: true, value: 7 });
+  });
 });

@@ -672,8 +672,8 @@ export class WorktreeActions {
 
     // De dialoog zei al wat er meegaat: ongecommitte bestanden naar de prullenbak, en een branch
     // met eigen commits (terug te halen met Undo).
-    const force = worktree.changed > 0 || (choice.deleteBranch && worktree.ahead > 0);
-    const outcome = await this.store.remove(worktree, choice.deleteBranch, force);
+    const forceBranch = choice.deleteBranch && worktree.ahead > 0;
+    const outcome = await this.store.remove(worktree, choice.deleteBranch, worktree.changed > 0, forceBranch);
 
     if (outcome !== 'not_merged') {
       return;

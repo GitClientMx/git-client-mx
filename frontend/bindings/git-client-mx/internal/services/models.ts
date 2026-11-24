@@ -15246,10 +15246,14 @@ export class WorktreeRemoval {
     "deleteBranch": boolean;
 
     /**
-     * Force gaat door ondanks wijzigingen die niet gecommit zijn (die gaan naar de prullenbak),
-     * en verwijdert ook een branch met commits die nergens anders staan.
+     * Force gaat door ondanks wijzigingen die niet gecommit zijn (die gaan naar de prullenbak).
      */
     "force": boolean;
+
+    /**
+     * ForceBranch verwijdert met DeleteBranch ook een branch met commits die nergens anders staan.
+     */
+    "forceBranch": boolean;
 
     /** Creates a new WorktreeRemoval instance. */
     constructor($$source: Partial<WorktreeRemoval> = {}) {
@@ -15258,6 +15262,9 @@ export class WorktreeRemoval {
         }
         if (!("force" in $$source)) {
             this["force"] = false;
+        }
+        if (!("forceBranch" in $$source)) {
+            this["forceBranch"] = false;
         }
 
         Object.assign(this, $$source);

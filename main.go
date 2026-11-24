@@ -238,6 +238,10 @@ func main() {
 	}
 	if serverMode {
 		options.Token = os.Getenv(mcpTokenEnv)
+		// Een los token als `x` is raadbaar; alleen de vorm van mcp.NewToken is goed genoeg.
+		if options.Token != "" && !mcp.ValidToken(options.Token) {
+			log.Fatalf("%s must be a token as made by the app (43 characters of A-Z, a-z, 0-9, - and _)", mcpTokenEnv) //nolint:gocritic // Niets om op te ruimen: de app is nog niet gestart.
+		}
 		options.Clipboard = nil
 	}
 

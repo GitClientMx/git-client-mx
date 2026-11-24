@@ -156,9 +156,10 @@ type WorktreeList struct {
 type WorktreeRemoval struct {
 	// DeleteBranch verwijdert daarna ook de branch van de worktree; terug te halen met Undo.
 	DeleteBranch bool `json:"deleteBranch"`
-	// Force gaat door ondanks wijzigingen die niet gecommit zijn (die gaan naar de prullenbak),
-	// en verwijdert ook een branch met commits die nergens anders staan.
+	// Force gaat door ondanks wijzigingen die niet gecommit zijn (die gaan naar de prullenbak).
 	Force bool `json:"force"`
+	// ForceBranch verwijdert met DeleteBranch ook een branch met commits die nergens anders staan.
+	ForceBranch bool `json:"forceBranch"`
 }
 
 // LaunchedAgent is een Claude Code die de app in een terminal startte.
@@ -914,7 +915,7 @@ func (s *WorktreeService) Remove(ctx context.Context, root, path string, removal
 	s.statuses.forget(wt.Path)
 
 	if removal.DeleteBranch && wt.Branch != "" {
-		return NewBranchService(s.workspace).Delete(ctx, root, wt.Branch, removal.Force)
+		return NewBranchService(s.workspace).Delete(ctx, root, wt.Branch, removal.ForceBranch)
 	}
 
 	return nil
