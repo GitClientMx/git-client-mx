@@ -113,6 +113,8 @@ export class ComparePage {
   protected readonly a = computed(() => this.params()?.get('a')?.trim() ?? '');
   protected readonly b = computed(() => this.params()?.get('b')?.trim() ?? '');
   protected readonly mode = computed(() => (this.params()?.get('diff') === 'direct' ? CompareMode.CompareDirect : CompareMode.CompareMergeBase));
+  /** Het bestand om eerst te tonen, zoals vanuit Outgoing; leeg is het eerste. */
+  private readonly file = computed(() => this.params()?.get('file') ?? '');
   protected readonly modes = CompareMode;
 
   /** De diff die Compare toont (de oude kant tegenover B) als patch om te delen. */
@@ -366,7 +368,8 @@ export class ComparePage {
     // Een andere URL of repository: opnieuw vergelijken.
     effect(() => {
       const root = this.root();
-      const request = { a: this.a(), b: this.b(), mode: this.mode() };
+      const file = this.file();
+      const request = { a: this.a(), b: this.b(), mode: this.mode(), ...(file === '' ? {} : { file }) };
 
       if (root !== null && request.a !== '' && request.b !== '') {
         untracked(() => void this.store.load({ root, ...request }));

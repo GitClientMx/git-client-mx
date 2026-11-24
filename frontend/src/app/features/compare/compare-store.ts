@@ -35,6 +35,8 @@ export interface CompareRequest {
   a: string;
   b: string;
   mode: CompareMode;
+  /** Het bestand om eerst te tonen (`file` in de URL); zonder: het eerste. */
+  file?: string;
 }
 
 /**
@@ -112,6 +114,13 @@ export class CompareStore {
     const current = this.requestState();
 
     if (!force && current !== null && sameRequest(current, request)) {
+      // Dezelfde vergelijking met een ander bestand in de URL: alleen dat bestand kiezen.
+      const wanted = request.file === undefined ? undefined : this.files().find((file) => file.path === request.file);
+
+      if (wanted !== undefined && wanted.path !== this.selectedFileState()?.path) {
+        this.selectFile(wanted);
+      }
+
       return;
     }
 
@@ -119,7 +128,7 @@ export class CompareStore {
 
     const controller = new AbortController();
     const isCurrent = this.compareRequest.next();
-    const keep = force ? this.selectedFileState()?.path : undefined;
+    const keep = force ? this.selectedFileState()?.path : request.file;
 
     this.inflight = controller;
     this.requestState.set(request);

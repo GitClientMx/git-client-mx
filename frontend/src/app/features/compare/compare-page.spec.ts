@@ -250,6 +250,27 @@ describe('ComparePage', () => {
     expect(root.querySelector('app-diff-panel')).toBeNull();
   });
 
+  it('kiest het bestand uit de URL, zoals vanuit Outgoing, en anders het eerste', async () => {
+    backend.compare.mockResolvedValue(
+      comparison({
+        files: [
+          { path: 'a.ts', origPath: '', change: ChangeKind.ChangeModified, lines: null },
+          { path: 'src/b.ts', origPath: '', change: ChangeKind.ChangeAdded, lines: null },
+        ],
+      }),
+    );
+
+    const root = await render('/compare?a=main&b=feature&file=src%2Fb.ts');
+
+    await vi.waitFor(() => expect(root.querySelector('.file[aria-selected="true"]')?.getAttribute('data-path')).toBe('src/b.ts'));
+    await vi.waitFor(() => expect(backend.compareDiff).toHaveBeenCalledWith(ROOT, BASE, B, 'src/b.ts', '', false));
+
+    // Een ander bestand in de URL kiest alleen dat bestand, zonder opnieuw te vergelijken.
+    await router.navigateByUrl('/compare?a=main&b=feature&file=a.ts');
+    await vi.waitFor(() => expect(root.querySelector('.file[aria-selected="true"]')?.getAttribute('data-path')).toBe('a.ts'));
+    expect(backend.compare).toHaveBeenCalledTimes(1);
+  });
+
   it('toont de bestanden als boom van mappen, en onthoudt die keuze', async () => {
     backend.compare.mockResolvedValue(
       comparison({

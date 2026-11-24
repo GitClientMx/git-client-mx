@@ -146,6 +146,16 @@ export class OutgoingPage {
     }
   }
 
+  /** De wijzigingen van één bestand: Compare van de upstream tot de branch, met dat bestand gekozen. */
+  protected async openFile(path: string): Promise<void> {
+
+    const out = this.store.outgoing();
+
+    if (out !== null) {
+      await this.router.navigate(['/compare'], { queryParams: { a: out.upstream, b: out.branch, file: path } });
+    }
+  }
+
   protected async pushAll(): Promise<void> {
 
     if (await this.sync.push()) {

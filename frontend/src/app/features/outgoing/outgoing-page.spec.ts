@@ -73,7 +73,19 @@ describe('OutgoingPage', () => {
 
     // Een map opent zijn bestanden.
     root.querySelector<HTMLButtonElement>('.area')?.click();
-    await vi.waitFor(() => expect([...root.querySelectorAll('.file__path')].map((e) => e.textContent)).toEqual(['a.ts', 'b.ts']));
+    await vi.waitFor(() => expect([...root.querySelectorAll('.file__path')].map((e) => e.textContent?.trim())).toEqual(['a.ts', 'b.ts']));
+  });
+
+  it('opent een bestand in Compare, met dat bestand gekozen', async () => {
+    const root = await render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    root.querySelector<HTMLButtonElement>('.area')?.click();
+    await vi.waitFor(() => expect(root.querySelectorAll('.file__path')).toHaveLength(2));
+    root.querySelectorAll<HTMLButtonElement>('.file__path')[1].click();
+    await vi.waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith(['/compare'], { queryParams: { a: 'origin/main', b: 'main', file: 'src/app/b.ts' } }),
+    );
   });
 
   it('pusht alles, of tot een gekozen commit', async () => {

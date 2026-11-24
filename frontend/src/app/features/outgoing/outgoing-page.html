@@ -105,7 +105,9 @@
             <ul class="files" [attr.aria-label]="'Files in ' + area.path">
               @for (file of area.files; track file.path) {
                 <li class="file">
-                  <span class="mono file__path" [title]="file.path">{{ file.path.slice(area.path.length + 1) || file.path }}</span>
+                  <button type="button" class="mono file__path" [title]="'Show the changes of ' + file.path + ' in Compare'" (click)="openFile(file.path)">
+                    {{ file.path.slice(area.path.length + 1) || file.path }}
+                  </button>
                   @if (file.binary) {
                     <span class="file__binary">binary</span>
                   } @else {
