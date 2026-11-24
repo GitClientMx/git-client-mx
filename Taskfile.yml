@@ -45,7 +45,7 @@ tasks:
   test:
     summary: Runs the Go and Angular tests
     cmds:
-      - go test -timeout 15m ./internal/...
+      - go test -timeout 15m -parallel 8 ./internal/...
       - task: test:frontend
 
   test:frontend:
