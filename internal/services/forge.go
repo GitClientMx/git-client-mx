@@ -58,6 +58,9 @@ type ForgeOptions struct {
 	Vault TokenVault
 	// Notifier meldt aan de frontend dat de activiteit van een forge veranderde (WatchActivity); nil voor zonder.
 	Notifier Notifier
+	// AllowPrivate beslist of een onbekende host met een privé- of loopbackadres gevraagd mag worden (zie
+	// forge.Detector); nil voor alles toestaan.
+	AllowPrivate func(host string) bool
 }
 
 // ForgeService vraagt de forge achter de remote van een repository (internal/forge) om de
@@ -127,7 +130,7 @@ func NewForgeService(workspace *Workspace, options ForgeOptions) *ForgeService {
 
 	return &ForgeService{
 		workspace: workspace,
-		detector:  &forge.Detector{HTTP: client, Memory: options.Memory, UserAgent: options.UserAgent},
+		detector:  &forge.Detector{HTTP: client, Memory: options.Memory, UserAgent: options.UserAgent, AllowPrivate: options.AllowPrivate},
 		memory:    options.Memory,
 		vault:     options.Vault,
 		sshDir:    options.SSHDir,

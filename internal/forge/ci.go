@@ -195,10 +195,7 @@ func (c *Client) get(ctx context.Context, target string, header http.Header, wit
 		req.Header.Set("Authorization", "Bearer "+c.Token)
 	}
 
-	client := c.HTTP
-	if client == nil {
-		client = http.DefaultClient
-	}
+	client := safeClient(c.HTTP)
 
 	return client.Do(req)
 }
