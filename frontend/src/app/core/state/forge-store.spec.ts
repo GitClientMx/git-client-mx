@@ -59,4 +59,17 @@ describe('ForgeStore', () => {
 
     expect(store.actionError()).toBeNull();
   });
+
+  it('maakt een issue, en bewaart de fout als dat niet lukt', async () => {
+    const store = await open();
+    const input = { title: 'Add dark mode', body: '' };
+
+    expect(await store.createIssue(input)).toEqual({ url: 'https://forge.example/issues/8', number: 8 });
+    expect(backend.createIssue).toHaveBeenCalledWith(REPOSITORY.root, input);
+
+    backend.createIssue.mockRejectedValue(new AppError('forge_no_token', ''));
+
+    expect(await store.createIssue(input)).toBeNull();
+    expect(store.actionError()?.code).toBe('forge_no_token');
+  });
 });

@@ -5,13 +5,29 @@
     }
     {{ store.runs().length | plural: 'run' }} · {{ store.requests().length | plural: store.activity().name }} · {{ store.issues().length | plural: 'issue' }}
   </span>
-  <button type="button" class="button button--small button--quiet" [disabled]="store.loading()" (click)="refresh()">
-    <app-icon name="refresh" [size]="12" /> Refresh
-  </button>
+  <span class="toolbar__actions">
+    <button type="button" class="button button--small" [disabled]="!store.activity().supported || creating()" (click)="newIssue()">
+      <app-icon name="plus" [size]="12" /> New issue…
+    </button>
+    <button type="button" class="button button--small button--quiet" [disabled]="store.loading()" (click)="refresh()">
+      <app-icon name="refresh" [size]="12" /> Refresh
+    </button>
+  </span>
 </div>
 
 @if (errorMessage(); as message) {
   <app-error-banner [message]="message" [closable]="false" />
+}
+
+@if (actionMessage(); as message) {
+  <app-error-banner [message]="message" (dismissed)="dismissAction()" />
+}
+
+@if (created(); as issue) {
+  <p class="notice" role="status">
+    Created issue #{{ issue.number }}.
+    <button type="button" class="link" (click)="open(issue.url)">Open it on the forge</button>
+  </p>
 }
 
 @if (reasonText(); as reason) {

@@ -1,6 +1,6 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { Backend, PullRequestInput, PullRequestResult, PullRequestSupport } from '../wails/backend';
+import { Backend, IssueInput, IssueResult, PullRequestInput, PullRequestResult, PullRequestSupport } from '../wails/backend';
 import { ActionState } from './action-state';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
@@ -56,6 +56,20 @@ export class ForgeStore {
     }
 
     const result = await this.action.run(() => this.backend.createPullRequest(root, input));
+
+    return result.ok ? result.value : null;
+  }
+
+  /** Maakt de issue; `null` als het niet lukte (de fout staat in `actionError`). */
+  async createIssue(input: IssueInput): Promise<IssueResult | null> {
+
+    const root = this.root();
+
+    if (root === null || this.action.busy()) {
+      return null;
+    }
+
+    const result = await this.action.run(() => this.backend.createIssue(root, input));
 
     return result.ok ? result.value : null;
   }
