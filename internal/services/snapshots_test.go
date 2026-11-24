@@ -367,8 +367,8 @@ func TestSnapshotsPerWorktreeAndHiddenAsBranches(t *testing.T) {
 		names = append(names, strings.TrimPrefix(ref, git.SnapshotRefPrefix))
 	}
 	slices.Sort(names)
-	if want := []string{"main", "worktrees/one"}; !slices.Equal(names, want) {
-		t.Errorf("refs = %v, want %v", names, want)
+	if len(names) != 2 || names[0] != "main" || !strings.HasPrefix(names[1], "worktrees/one-") {
+		t.Errorf("refs = %v, want main and worktrees/one-<hash>", names)
 	}
 
 	list := w.snapshots()
@@ -515,6 +515,20 @@ func TestRefComponent(t *testing.T) {
 		if got := refComponent(name); got != want {
 			t.Errorf("refComponent(%q) = %q, want %q", name, got, want)
 		}
+	}
+}
+
+// Namen die refComponent op hetzelfde afbeeldt, mogen niet op dezelfde ref uitkomen.
+func TestSnapshotRefDiffersForSimilarWorktreeNames(t *testing.T) {
+	t.Parallel()
+
+	seen := map[string]string{}
+	for _, name := range []string{"a.b", "a-b", "a_b", "é", "è"} {
+		ref := worktreeRefName(name)
+		if other, ok := seen[ref]; ok {
+			t.Errorf("%q en %q delen ref %q", name, other, ref)
+		}
+		seen[ref] = name
 	}
 }
 
