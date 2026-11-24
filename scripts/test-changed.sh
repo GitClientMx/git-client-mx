@@ -6,7 +6,7 @@
 # Wijzigingen = alles sinds de merge-base met <ref> (standaard main), plus wat nog niet
 # gecommit is. Go: de gewijzigde pakketten en alle pakketten die ze (ook indirect) importeren.
 # In internal/services alleen de tests uit de bij de wijziging horende *_test.go, tenzij dat
-# niet te bepalen is. Dan draait services helemaal. Frontend: alleen de bijbehorende *.spec.ts.
+# niet te bepalen is. Dan draait services helemaal. Frontend: alleen de specs die de wijziging via imports raken.
 #
 # --shallow : pakketten die alleen indirect geraakt zijn slaan we over (sneller, minder zeker)
 # --dry-run : laat zien wat er zou draaien, zonder te draaien
@@ -90,21 +90,18 @@ else
 fi
 
 # ---- Frontend ----
-ts=$(echo "$changed" | grep -E '^frontend/src/.*\.ts$' || true)
-if [ -n "$ts" ]; then
-  specs=""
-  for f in $ts; do
-    s="${f%.spec.ts}"; s="${s%.ts}.spec.ts"
-    if [ -f "$s" ]; then specs="$specs ${s#frontend/}"
-    else echo "geen $s voor $f: frontend draait helemaal"; specs="ALL"; break; fi
-  done
+fe=$(echo "$changed" | grep -E '^frontend/(src|bindings)/.*\.(ts|html|scss|css)$' || true)
+if [ -n "$fe" ]; then
+  # Specs die de gewijzigde bestanden direct of via imports raken (importgraaf).
+  specs=$(echo "$fe" | xargs node scripts/related-specs.mjs)
   cd frontend
-  if [ "$specs" = "ALL" ]; then run npm test -- --watch=false || status=1
+  if [ "$specs" = "ALL" ]; then echo "Frontend: reikwijdte onbekend, draait helemaal"; run npm test -- --watch=false || status=1
+  elif [ -z "$specs" ]; then echo "Frontend: geen specs raken de wijziging."
   else
     args=""; for s in $specs; do args="$args --include $s"; done
     run npm test -- --watch=false $args || status=1
   fi
 else
-  echo "Frontend: geen gewijzigde .ts-bestanden."
+  echo "Frontend: geen gewijzigde bestanden onder frontend/src."
 fi
 exit $status
