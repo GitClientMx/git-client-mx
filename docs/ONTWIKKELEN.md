@@ -20,7 +20,9 @@ feel) en [ONTWERP-DOSSIERS.md](ONTWERP-DOSSIERS.md) (de dossiers in detail).
 |---|---|
 | `wails3 dev` | App met live reload: Go wordt herbouwd bij wijzigingen, de frontend draait op `ng serve` (poort 9245) |
 | `wails3 build` | Productiebuild naar `bin/git-client-mx.exe` |
-| `wails3 task test` | Go-tests (`internal/...`) en Vitest |
+| `wails3 task test` | Go-tests in WSL (ruim een halve minuut), de Windows-specifieke pakketten `credstore` en `trash` op Windows, en Vitest. Samen ongeveer een minuut; vereist WSL |
+| `wails3 task test:windows` | Alle Go-tests (`internal/...`) native op Windows; traag (14 minuten of meer), voor als je iets Windows-specifieks raakte |
+| `wails3 task test:changed` | Alleen de tests die door je wijzigingen geraakt kunnen zijn |
 | `wails3 task lint` | `golangci-lint` en ESLint |
 | `npm run screenshots` (in `frontend`) | Maakt de screenshots in `docs/screenshots` opnieuw, van een verzonnen demo-repository (na `npm run e2e:build`) |
 | `npm run screenshots:guide` (in `frontend`) | Maakt de screenshots voor de handleiding in `site/src/assets/screenshots`: dezelfde demo, plus een repository midden in een bisect en een met verloren commits. Raakt de README-screenshots niet aan |
