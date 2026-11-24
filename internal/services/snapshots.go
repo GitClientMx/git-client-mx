@@ -2,6 +2,8 @@ package services
 
 import (
 	"context"
+	"crypto/sha1" //nolint:gosec // Geen beveiliging: alleen een kort kenmerk voor een refnaam.
+	"encoding/hex"
 	"errors"
 	"io/fs"
 	"log/slog"
@@ -450,10 +452,19 @@ func (w *Workspace) snapshotPlace(ctx context.Context, worktree string) (snapsho
 
 	name := "main"
 	if !samePath(gitDir, commonDir) {
-		name = "worktrees/" + refComponent(filepath.Base(gitDir))
+		name = worktreeRefName(filepath.Base(gitDir))
 	}
 
 	return snapshotPlace{gitDir: gitDir, ref: git.SnapshotRefPrefix + name}, nil
+}
+
+// worktreeRefName is de refnaam (onder SnapshotRefPrefix) van een gekoppelde worktree. Het opschonen
+// in refComponent is niet injectief ("a.b", "a-b" en "é" botsen), dus een korte hash van de volledige
+// naam houdt de refs van verschillende worktrees uit elkaar.
+func worktreeRefName(base string) string {
+	sum := sha1.Sum([]byte(base)) //nolint:gosec // Zie de import.
+
+	return "worktrees/" + refComponent(base) + "-" + hex.EncodeToString(sum[:])[:8]
 }
 
 // refComponent maakt van name een deel van een refnaam: alleen letters, cijfers, - en _.
