@@ -87,6 +87,12 @@ type RepositoryActivity struct {
 	Reason string `json:"reason"`
 	// Running: minstens één run loopt nog. De tab pollt dan sneller.
 	Running bool `json:"running"`
+	// Host is de naam van de forge zoals de gebruiker hem kent (github.com, forgejo.example.org), met poort als die niet de
+	// standaard is: de naam waaronder een token in Instellingen hoort.
+	Host string `json:"host"`
+	// HasToken: de app heeft een token voor de forge. Lezen kan bij een publieke repository ook zonder, een issue maken
+	// niet: de tab zegt dat vóór de gebruiker er een typt.
+	HasToken bool `json:"hasToken"`
 }
 
 type cachedActivity struct {
@@ -116,6 +122,20 @@ func (s *ForgeService) repositoryActivity(ctx context.Context, root string, fres
 		return empty, nil
 	}
 
+	activity := s.activityOf(ctx, target, empty, fresh)
+	// Of er een token is, hoort bij de forge van nu en niet bij het antwoord in de cache: na een token in Instellingen
+	// (die de targets vergeet) klopt het meteen, ook als de lijsten nog uit de cache komen.
+	activity.HasToken = target.hasToken
+	if remote, ok := forge.ParseRemote(target.url); ok {
+		activity.Host = remote.WebHost()
+	}
+
+	return activity, nil
+}
+
+// activityOf is het antwoord van de forge van target: uit de cache, het laatste antwoord als de forge even niets wil horen,
+// of vers gevraagd.
+func (s *ForgeService) activityOf(ctx context.Context, target *ciTarget, empty RepositoryActivity, fresh bool) RepositoryActivity {
 	s.mu.Lock()
 	cached, haveCached := s.activity[target.url]
 	blocked := s.now().Before(target.blocked)
@@ -123,7 +143,7 @@ func (s *ForgeService) repositoryActivity(ctx context.Context, root string, fres
 
 	switch {
 	case haveCached && !fresh && s.now().Before(cached.expires):
-		return cached.activity, nil
+		return cached.activity
 	case blocked:
 		// De forge wil even niets horen: het laatste antwoord, als er een is, met de reden erbij.
 		stale := empty
@@ -132,7 +152,7 @@ func (s *ForgeService) repositoryActivity(ctx context.Context, root string, fres
 		}
 		stale.Supported, stale.Reason = true, ActivityRateLimited
 
-		return stale, nil
+		return stale
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, activityTimeout)
@@ -157,7 +177,7 @@ func (s *ForgeService) repositoryActivity(ctx context.Context, root string, fres
 		s.mu.Unlock()
 	}
 
-	return activity, nil
+	return activity
 }
 
 // fetchActivity vraagt de drie lijsten tegelijk aan de forge.

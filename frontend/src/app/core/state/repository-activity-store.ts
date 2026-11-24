@@ -38,6 +38,8 @@ const EMPTY: RepositoryActivity = {
   requests: [],
   reason: '',
   running: false,
+  host: '',
+  hasToken: false,
 };
 
 /**

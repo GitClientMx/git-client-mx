@@ -35,8 +35,13 @@ issue.
 The app creates the issue on the forge (GitHub, GitLab, Forgejo, Gitea or Codeberg), shows its number with a link to
 open it, and refreshes the list. Labels, assignees and milestones stay on the forge, where they belong.
 
-It needs a stored login for the forge, like creating a pull request does. Without one, or on a forge that doesn't
-support it (Bitbucket, Azure DevOps), the app says so and creates nothing.
+It needs a login for the forge, like creating a pull request does: a token under
+[Forge tokens](../logins-and-privacy/#forge-tokens-for-ssh-remotes-and-your-own-server), or, for an HTTPS remote, the
+login git has stored. An SSH remote has no login the app can use, so there you need a token, even when the lists
+show without one. Without a login, **New issue…** doesn't ask for a title: the tab says a token is needed, and
+**Add a token…** takes you to Forge tokens, where the forge of this repository is already listed. The note goes
+away by itself once the token is there. On a forge that doesn't support it (Bitbucket, Azure DevOps), the app says
+so and creates nothing.
 
 At the top, a line counts what is there, and says **CI running** while a run is still going. **Refresh** asks the
 forge now.

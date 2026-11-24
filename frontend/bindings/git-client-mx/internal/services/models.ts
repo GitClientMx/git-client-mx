@@ -10310,6 +10310,18 @@ export class RepositoryActivity {
      */
     "running": boolean;
 
+    /**
+     * Host is de naam van de forge zoals de gebruiker hem kent (github.com, forgejo.example.org), met poort als die niet de
+     * standaard is: de naam waaronder een token in Instellingen hoort.
+     */
+    "host": string;
+
+    /**
+     * HasToken: de app heeft een token voor de forge. Lezen kan bij een publieke repository ook zonder, een issue maken
+     * niet: de tab zegt dat vóór de gebruiker er een typt.
+     */
+    "hasToken": boolean;
+
     /** Creates a new RepositoryActivity instance. */
     constructor($$source: Partial<RepositoryActivity> = {}) {
         if (!("supported" in $$source)) {
@@ -10332,6 +10344,12 @@ export class RepositoryActivity {
         }
         if (!("running" in $$source)) {
             this["running"] = false;
+        }
+        if (!("host" in $$source)) {
+            this["host"] = "";
+        }
+        if (!("hasToken" in $$source)) {
+            this["hasToken"] = false;
         }
 
         Object.assign(this, $$source);

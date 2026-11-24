@@ -23,6 +23,13 @@
   <app-error-banner [message]="message" (dismissed)="dismissAction()" />
 }
 
+@if (needsToken()) {
+  <p class="notice" role="status">
+    To create an issue from here, the app needs a token for {{ forgeHost() }}. Reading works without one.
+    <button type="button" class="link" (click)="addToken()">Add a token…</button>
+  </p>
+}
+
 @if (created(); as issue) {
   <p class="notice" role="status">
     Created issue #{{ issue.number }}.

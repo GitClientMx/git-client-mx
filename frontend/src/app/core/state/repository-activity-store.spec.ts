@@ -15,7 +15,9 @@ function run(state: string, sha = SHA): RunInfo {
 
 function activity(runs: RunInfo[]): RepositoryActivity {
 
-  return { supported: true, name: 'pull request', runs, issues: [], requests: [], reason: '', running: runs.some((item) => item.state === 'running') };
+  return {
+    supported: true, name: 'pull request', runs, issues: [], requests: [], reason: '', running: runs.some((item) => item.state === 'running'), host: 'forge', hasToken: true,
+  };
 }
 
 describe('RepositoryActivityStore', () => {

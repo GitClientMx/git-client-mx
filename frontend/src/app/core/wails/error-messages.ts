@@ -76,7 +76,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   queue_not_ready: 'This branch is not ready to merge yet: wait until its trial merge is tested, or try again.',
   queue_stale: 'The base branch or this branch moved since the test. The merge queue tests it again; merge it once it is ready.',
   forge_unsupported: 'The forge behind this remote cannot make pull requests, merge requests or issues from the app (yet). GitHub, GitLab, Forgejo and Gitea can.',
-  forge_no_token: 'The app has no login for this forge, so it cannot make this. Use an https remote with a stored login (Git Credential Manager).',
+  forge_no_token:
+    'The app has no login for this forge, so it cannot make this. Add a token for the forge under Settings → Forge tokens; with an https remote, the login git has stored works too.',
   forge_no_access: 'The forge refused the login or does not allow this. Sign in again, or check that the login may create requests or issues.',
   forge_request_exists: 'There is already an open request for this branch and base.',
   forge_rejected: 'The forge refused the request.',

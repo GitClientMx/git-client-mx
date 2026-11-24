@@ -1,6 +1,7 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 
 import { ForgeStore } from '../../core/state/forge-store';
 import { RepositoryActivityStore } from '../../core/state/repository-activity-store';
@@ -38,6 +39,7 @@ export class RepositoryPage {
   private readonly backend = inject(Backend);
   private readonly forge = inject(ForgeStore);
   private readonly dialog = inject(Dialog);
+  private readonly router = inject(Router);
 
   protected readonly errorMessage = errorText(this.store.error);
   protected readonly actionMessage = errorText(this.forge.actionError);
@@ -45,6 +47,14 @@ export class RepositoryPage {
   /** De issue die de gebruiker net maakte, voor de bevestiging met een link. */
   protected readonly created = signal<{ number: number; url: string } | null>(null);
   protected readonly reasonText = computed(() => REASONS[this.store.activity().reason] ?? '');
+  /** De gebruiker wilde een issue maken zonder token. */
+  private readonly askedWithoutToken = signal(false);
+  /**
+   * De uitleg dat er een token nodig is. Hij verdwijnt vanzelf zodra er een is: Instellingen leegt de keuze van de backend,
+   * en het volgende antwoord van de poller zegt het.
+   */
+  protected readonly needsToken = computed(() => this.askedWithoutToken() && this.store.activity().supported && !this.store.activity().hasToken);
+  protected readonly forgeHost = computed(() => this.store.activity().host || 'this forge');
 
   constructor() {
 
@@ -57,8 +67,20 @@ export class RepositoryPage {
     void this.store.refresh();
   }
 
-  /** Vraagt titel en beschrijving, maakt de issue en ververst de lijst. Annuleren is geen fout. */
+  /**
+   * Vraagt titel en beschrijving, maakt de issue en ververst de lijst. Annuleren is geen fout. Zonder token zegt de tab eerst
+   * hoe je er een zet: anders typt de gebruiker een issue die de forge daarna niet aanneemt.
+   */
   protected async newIssue(): Promise<void> {
+
+    if (!this.store.activity().hasToken) {
+      this.created.set(null);
+      this.askedWithoutToken.set(true);
+
+      return;
+    }
+
+    this.askedWithoutToken.set(false);
 
     const choice = await askIssue(this.dialog);
 
@@ -79,6 +101,12 @@ export class RepositoryPage {
   protected dismissAction(): void {
 
     this.forge.dismissError();
+  }
+
+  /** Naar Forge tokens in Instellingen, waar de host van deze remote al in de lijst staat. */
+  protected addToken(): void {
+
+    void this.router.navigate(['/settings'], { queryParams: { section: 'forges' } });
   }
 
   /** Opent een rij op de forge. Een adres dat ontbreekt of niet opent is geen reden voor een foutbalk. */

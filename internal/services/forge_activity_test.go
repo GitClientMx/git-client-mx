@@ -2,6 +2,8 @@ package services
 
 import (
 	"context"
+	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -72,6 +74,42 @@ func TestRepositoryActivityOfARepositoryWithoutIssuesOrActionsIsEmptyWithoutARea
 	}
 	if len(activity.Runs) != 0 || len(activity.Issues) != 0 || len(activity.Requests) != 0 || activity.Running {
 		t.Errorf("activity = %+v, want empty", activity)
+	}
+}
+
+func TestRepositoryActivitySaysWhetherThereIsATokenEvenFromTheCache(t *testing.T) {
+	t.Parallel()
+
+	f := newRequestForge(t)
+	f.tasks, f.issues, f.open = activityTasks, activityIssues, activityPulls
+	e, _ := requestRepo(t, f)
+	host := strings.TrimPrefix(f.server.URL, "https://")
+	service := NewForgeService(e.workspace, ForgeOptions{Memory: &forgeMemory{}, HTTP: f.server.Client(), Vault: &memoryVault{}})
+	ctx := context.Background()
+
+	// Een publieke repository is zonder token te lezen, maar een issue maken kan dan niet: de tab moet dat vooraf weten.
+	before, err := service.RepositoryActivity(ctx, e.root)
+	if err != nil || !before.Supported || before.HasToken || before.Host != host || len(before.Issues) != 1 {
+		t.Fatalf("zonder token = %+v, %v; want supported, zonder token, host %q", before, err, host)
+	}
+
+	if err := service.SetForgeToken(host, "geheim"); err != nil {
+		t.Fatal(err)
+	}
+
+	// De lijsten komen nog uit de cache, maar het token telt meteen.
+	after, err := service.RepositoryActivity(ctx, e.root)
+	if err != nil || !after.HasToken || after.Host != host {
+		t.Fatalf("met token = %+v, %v", after, err)
+	}
+	if data, _ := json.Marshal(after); strings.Contains(string(data), "geheim") { //nolint:errcheck // Een test.
+		t.Errorf("het token zit in wat de frontend krijgt: %s", data)
+	}
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.listed != 2 {
+		t.Errorf("de forge kreeg %d vragen om issues en taken, want 2: het token hoort de cache niet te legen", f.listed)
 	}
 }
 

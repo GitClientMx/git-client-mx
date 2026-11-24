@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 
 import { AppError } from '../../core/wails/app-error';
 import { RepositoryStore } from '../../core/state/repository-store';
@@ -20,6 +20,8 @@ function activity(extra: Partial<RepositoryActivity> = {}): RepositoryActivity {
     requests: [{ number: 12, url: 'https://forge/pulls/12', title: 'Add tab', author: 'bob', draft: true, head: 'feature', base: 'main', updated: '' }],
     reason: '',
     running: false,
+    host: 'forge.example',
+    hasToken: true,
     ...extra,
   };
 }
@@ -164,6 +166,36 @@ describe('RepositoryPage', () => {
       (document.querySelector('form button[type=submit]') as HTMLButtonElement).click();
 
       await vi.waitFor(() => expect(root.querySelector('app-error-banner')?.textContent).toContain('no login for this forge'));
+    });
+
+    it('says a token is needed before asking for an issue, links to Forge tokens, and stops saying it once there is one', async () => {
+      backend.repositoryActivity.mockResolvedValue(activity({ host: 'forgejo.example.org', hasToken: false }));
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      await open();
+
+      const fixture = TestBed.createComponent(RepositoryPage);
+      const root = fixture.nativeElement as HTMLElement;
+
+      await vi.waitFor(() => expect(root.querySelector('.row')).not.toBeNull());
+      await fixture.whenStable();
+      expect(root.textContent).not.toContain('needs a token');
+
+      newIssueButton(root).click();
+      await fixture.whenStable();
+
+      expect(document.querySelector('#issue-title')).toBeNull();
+      expect(root.querySelector('.notice')?.textContent).toContain('needs a token for forgejo.example.org');
+
+      (Array.from(root.querySelectorAll('.notice button')).find((button) => button.textContent?.includes('Add a token')) as HTMLButtonElement).click();
+      expect(navigate).toHaveBeenCalledWith(['/settings'], { queryParams: { section: 'forges' } });
+
+      backend.repositoryActivity.mockResolvedValue(activity({ host: 'forgejo.example.org', hasToken: true }));
+      backend.emitForgeChanged(REPOSITORY.root);
+      await vi.waitFor(() => expect(backend.repositoryActivity).toHaveBeenCalledTimes(2));
+      await fixture.whenStable();
+
+      expect(root.textContent).not.toContain('needs a token');
+      expect(backend.createIssue).not.toHaveBeenCalled();
     });
 
     it('cannot start without a forge', async () => {
