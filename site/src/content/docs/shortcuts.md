@@ -18,7 +18,7 @@ Open it with `Ctrl+K`, or with the **Commands** button in the top bar. `Ctrl+K` 
 Before you type, the palette shows three groups:
 
 - **Now**: what asks for you right now. **Push 2 commits** when your branch is ahead of its upstream, **Pull 3 commits** when it is behind, and the first items of *Your turn* on the **Dossiers** tab, such as an agent that asks a question or is ready for review.
-- **Go to**: the views as one row of buttons, each with its shortcut.
+- **Go to**: the views, each with what it shows and its shortcut.
 - **Recent**: the last five commands you chose from the palette.
 
 Every line has a coloured tile for its kind, the name, and one sentence under it that says what it does or how things stand (*Sends 2 commits from main to origin/main*). The bar at the bottom repeats that for the highlighted line.

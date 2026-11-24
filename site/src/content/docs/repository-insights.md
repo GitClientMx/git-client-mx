@@ -23,7 +23,7 @@ worktrees, so open the **Worktrees** view for it to catch up. That includes comm
 
 ### How much of a folder is by agents
 
-The **Agents** button in the toolbar of History opens **Agent share**: a table of the folders in your repository, with:
+**Explore → Who wrote what** in the bar of History (or **Who wrote what** in the **⋯** menu of Browse files) opens **Agent share**: a table of the folders in your repository, with:
 
 - **Agent share**: the part of the lines in that folder today that blame attributes to an agent;
 - **Written by agents**: the number of lines agents ever added there;
@@ -69,7 +69,7 @@ the whole change. If the count fails or there are no hotspots, nothing is shown.
 
 ## The story of a file
 
-Reading a hundred commits to find out how a file got here is slow. In **Browse**, select a file and press **Story**. Claude reads the commits of
+Reading a hundred commits to find out how a file got here is slow. In **Browse files**, select a file and choose **Story** in the **⋯** menu on the right. Claude reads the commits of
 that file (the 60 newest, following renames) with their messages and changed lines, and writes a short story: the first form, the turning points, and now.
 
 - **Every sentence has its sources.** A sentence ends with the short hashes of the commits it rests on; click one to open it. A sentence
@@ -83,7 +83,7 @@ The story ends at the commit you are browsing, so open the file at an older comm
 
 ## A map of the repository: the tour
 
-You open a repository you do not know. In the toolbar of History, **Tour** (or the command **Repository tour…** in the command palette)
+You open a repository you do not know. **Explore → Tour of the repository** in the bar of History, **Tour of the repository** in Browse files, or the command **Repository tour…** in the command palette
 opens **Repository tour**. It reads the history and shows, per folder:
 
 - the number of **Commits** and **Authors**,
@@ -104,7 +104,7 @@ does not warn when it is out of date: press **Refresh**.
 - **Agent share is empty.** No commit has an origin yet. Open the **Worktrees** view so the app can look at your agent worktrees.
 - **Hotspots is empty.** No file changed in the chosen period, or the count was cancelled.
 - **A renamed file shows little history.** Hotspots and the tour do not follow renames.
-- **Story is not there.** Open a file in Browse first: the button is in the bar above the file. Claude needs an Anthropic API key under **Settings**.
+- **Story is not there.** Select a file in Browse files first: Story is in the **⋯** menu on the right. Claude needs an Anthropic API key under **Settings**.
 
 ## Related
 

@@ -75,6 +75,18 @@ export function sectionOf(command: Command): CommandSection {
 /** De weergaven die de palette leeg als een rij knoppen toont (Go to). */
 export const VIEW_IDS = ['view.dossiers', 'view.changes', 'view.history', 'view.branches', 'view.stashes', 'view.worktrees', 'view.lostFound', 'view.search'];
 
+/** Wat een weergave laat zien: de regel onder zijn naam in de palette. */
+const VIEW_DETAILS: Record<string, string> = {
+  'view.dossiers': 'What asks for you, and what the agents are doing',
+  'view.changes': 'Every changed file, staged line by line',
+  'view.history': 'Commits, and who changed what',
+  'view.branches': 'Local and remote branches, and tags',
+  'view.stashes': 'Work you put aside',
+  'view.worktrees': 'Every agent and worktree, with the merge queue',
+  'view.lostFound': 'The whole reflog, and rewinding a worktree',
+  'view.search': 'Text in all files',
+};
+
 const RECENT_KEY = 'palette-recent';
 const RECENT_LIMIT = 5;
 
@@ -465,7 +477,7 @@ export class Commands {
 
   private command(id: string, label: string, group: string, run: () => unknown): Command {
 
-    return { id, label, group, shortcut: SHORTCUTS[id]?.label, kind: KIND_OF_GROUP[group] ?? 'plain', run };
+    return { id, label, group, shortcut: SHORTCUTS[id]?.label, kind: KIND_OF_GROUP[group] ?? 'plain', detail: VIEW_DETAILS[id], run };
   }
 
   private fetchCommand(busy: boolean, upstream: string): Command {

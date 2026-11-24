@@ -58,58 +58,38 @@
             }
           </p>
         }
-        @if (group.chips) {
-          <div class="palette__chips">
-            @for (item of group.items; track item.command.id) {
-              <span
-                class="palette__chip"
-                role="option"
-                [id]="'palette-' + item.index"
-                [class.palette__item--active]="item.index === active()"
-                tabindex="-1"
-                [attr.aria-selected]="item.index === active()"
-                (mousemove)="active.set(item.index)"
-                (click)="run(item.command)"
-                (keydown.enter)="run(item.command)"
-              >
-                <span class="palette__label">{{ item.command.label.replace('Go to ', '').replace('Search in files…', 'Search') }}</span>
-                @if (item.command.shortcut) {
-                  <kbd class="palette__key">{{ item.command.shortcut.replaceAll('+', ' ') }}</kbd>
+        @for (item of group.items; track item.command.id) {
+          <div
+            class="palette__item"
+            role="option"
+            tabindex="-1"
+            [id]="'palette-' + item.index"
+            [class.palette__item--active]="item.index === active()"
+            [class.palette__item--disabled]="item.command.disabled"
+            [attr.aria-selected]="item.index === active()"
+            [attr.aria-disabled]="item.command.disabled ? true : null"
+            (mousemove)="active.set(item.index)"
+            (click)="run(item.command)"
+            (keydown.enter)="run(item.command)"
+          >
+            <span class="palette__tile palette__tile--{{ item.command.disabled ? 'off' : (item.command.kind ?? 'plain') }}" aria-hidden="true">
+              <app-icon [name]="iconOf(item.command)" [size]="14" />
+            </span>
+            <span class="palette__text">
+              <span class="palette__label" [class.mono]="item.command.kind === 'branch'">@for (part of parts(item.command.label); track $index) {@if (part.hit) {<mark class="palette__hit">{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
+              @if (subOf(item.command); as sub) {
+                <span class="palette__sub">{{ sub }}</span>
+              }
+            </span>
+            <span class="palette__keys">
+              @for (key of keysOf(item.command); track $index) {
+                @if (!$first) {
+                  <span class="palette__plus" aria-hidden="true">+</span>
                 }
-              </span>
-            }
+                <kbd class="palette__key">{{ key }}</kbd>
+              }
+            </span>
           </div>
-        } @else {
-          @for (item of group.items; track item.command.id) {
-            <div
-              class="palette__item"
-              role="option"
-              tabindex="-1"
-              [id]="'palette-' + item.index"
-              [class.palette__item--active]="item.index === active()"
-              [class.palette__item--disabled]="item.command.disabled"
-              [attr.aria-selected]="item.index === active()"
-              [attr.aria-disabled]="item.command.disabled ? true : null"
-              (mousemove)="active.set(item.index)"
-              (click)="run(item.command)"
-              (keydown.enter)="run(item.command)"
-            >
-              <span class="palette__tile palette__tile--{{ item.command.disabled ? 'off' : (item.command.kind ?? 'plain') }}" aria-hidden="true">
-                <app-icon [name]="iconOf(item.command)" [size]="14" />
-              </span>
-              <span class="palette__text">
-                <span class="palette__label" [class.mono]="item.command.kind === 'branch'">@for (part of parts(item.command.label); track $index) {@if (part.hit) {<mark class="palette__hit">{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
-                @if (subOf(item.command); as sub) {
-                  <span class="palette__sub">{{ sub }}</span>
-                }
-              </span>
-              <span class="palette__keys">
-                @for (key of keysOf(item.command); track $index) {
-                  <kbd class="palette__key">{{ key }}</kbd>
-                }
-              </span>
-            </div>
-          }
         }
       </div>
     }

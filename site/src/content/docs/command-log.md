@@ -14,20 +14,42 @@ Open **Command log** from the **Look up** menu, with `Ctrl+J`, or from the comma
 git to do something, a line appears, newest on top. This includes background work such as fetching,
 snapshots and the merge queue.
 
-Each line has the full command, the time, how long it took and the exit code. A command that failed is marked with the word **Failed** and a red edge, so you can find it at a glance. Click a line to see
-the folder it ran in and, when it failed, the first lines of what git said. **Copy command** puts the
-command on the clipboard, so you can run it in a terminal.
+The header says in one line what is there, for example *642 commands in this repository since 21:40 · 2 failed · 1 call
+to Claude*.
+
+### Moments
+
+The commands are grouped in **moments**: what runs within a second of each other belongs to one press of a button. A
+moment has the time it started and a name for what it changed, such as **Commit**, **Stage**, **Fetch** or **Ask Claude**.
+A moment of only reads, such as the app refreshing a list, is called **Refresh**.
+
+Inside a moment, every command that changed something, failed or went to a model has a line of its own: a mark, the
+command (the `git` in front is grey) and how long it took. A command that failed is marked with a red **✕** and its line
+is red, so you can find it at a glance. The reads that succeeded are folded into one line, such as *14 reads · log,
+diff-tree, show*: click it to see them. Hover over a line for **Copy command**, which puts the command on the clipboard
+so you can run it in a terminal.
 
 The fixed options the app adds to every call (such as `-c core.quotepath=false`) are left out, so
 the command reads like one you would type yourself.
 
+### The chosen command
+
+Click a line and the right side shows that command:
+
+- **Command**, with **Copy**, the folder it **Ran in**, the moment it is **Part of**, and what **Kind** of call it was.
+- When it failed, **What git said**: the first lines of the error output, in red, with **Copy**.
+- For a request to Claude or a local model, **Sent to Anthropic** (or **Sent to the local model**): exactly the text
+  that was sent, after secrets were removed.
+- **In the same moment**: what else ran with it.
+
 ## Finding a line
 
-- **Filter** searches the command and the error output.
-- **Errors only** hides everything that succeeded.
-- **Hide reads** hides commands that only read, like `status` and `log`. They are the most lines.
-- **This repository** shows only commands that ran in the active tab.
-- The counter next to them says how many lines fit, for example "3 of 120 commands". When nothing fits, the page says so and tells you to loosen a filter.
+- **Everything**, **Changes** and **Failed** choose what is listed. **Changes** leaves out the commands that only read,
+  like `status` and `log`, which are most of the lines. **Failed** shows how many failed (*Failed · 2*).
+- The name of the repository and **All repositories** choose between the commands of the active tab and all of them.
+- **Filter commands and output** searches the command and the error output.
+- The counter next to it says how many commands fit. When nothing fits, the page says so and offers to search all
+  repositories or show everything.
 - **Clear log** empties the list. Nothing is lost that was not already temporary: see below.
 
 ## Report a problem: Copy diagnostics

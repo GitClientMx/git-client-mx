@@ -274,7 +274,7 @@ Canvas D21, `features/palette/command-palette` en `commands.ts`. Ctrl K, overal:
 
 - **Het veld** met rechts de wissel *All / Commands / Branches / Repositories* (Tab), met aantallen zodra je typt.
 - **Leeg:** *Now* (pushen of pullen als de branch voor of achter loopt, en de eerste dossiers van *Your turn*), *Go to* (de
-  weergaven als een rij knoppen met hun toets) en *Recent* (de laatste vijf uit de palette, in localStorage).
+  weergaven als gewone regels, met wat ze tonen en hun toets) en *Recent* (de laatste vijf uit de palette, in localStorage).
 - **Een regel:** een tegeltje in de kleur van de soort, de naam (bij typen de geraakte letters opgelicht) en één zin wat
   hij doet of hoe het ervoor staat; rechts de toetsen. Wat nu niet kan, zegt waarom in plaats van grijs te worden.
 - **Niets gevonden:** commando's die er bijna zo heten (Damerau-Levenshtein), en zoeken in de bestanden of in History.

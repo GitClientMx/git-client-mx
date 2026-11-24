@@ -15,12 +15,11 @@ const SCOPES: { scope: PaletteScope; label: string }[] = [
   { scope: 'repositories', label: 'Repositories' },
 ];
 
-/** Een groep in de lijst, met de regels erin. `chips` staat als een rij knoppen (Go to). */
+/** Een groep in de lijst, met de regels erin. */
 interface PaletteGroup {
   id: string;
   title: string;
   note: string;
-  chips: boolean;
   items: { command: Command; index: number }[];
 }
 
@@ -54,7 +53,7 @@ const ICONS: [string, IconName][] = [
 ];
 
 /**
- * De command palette (Ctrl+K, canvas D21). Leeg toont hij wat nu van je vraagt, de weergaven als een rij knoppen en wat
+ * De command palette (Ctrl+K, canvas D21). Leeg toont hij wat nu van je vraagt, de weergaven en wat
  * je het laatst koos; typen groepeert de treffers per soort, met de geraakte letters opgelicht. Elke regel zegt wat hij
  * doet, of waarom hij nu niet kan; onderaan staat het voor de gekozen regel. Een combobox met een lijst, zoals in een
  * editor: pijltjes kiezen, Enter voert uit, Tab wisselt de soort, Escape of klikken ernaast sluit hem.
@@ -98,18 +97,17 @@ export class CommandPalette {
 
   protected readonly groups = computed<PaletteGroup[]>(() => {
     let index = 0;
-    const group = (id: string, title: string, note: string, commands: readonly Command[], chips = false): PaletteGroup => ({
+    const group = (id: string, title: string, note: string, commands: readonly Command[]): PaletteGroup => ({
       id,
       title,
       note,
-      chips,
       items: commands.map((command) => ({ command, index: index++ })),
     });
 
     if (this.start()) {
       return [
         group('now', 'Now', 'from your work', this.commands.now()),
-        group('views', 'Go to', '', this.commands.views(), true),
+        group('views', 'Go to', '', this.commands.views()),
         group('recent', 'Recent', 'what you used last', this.commands.recent()),
       ].filter((entry) => entry.items.length > 0);
     }

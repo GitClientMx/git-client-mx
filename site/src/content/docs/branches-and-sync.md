@@ -27,28 +27,61 @@ far a branch is from its [upstream](../glossary/#upstream): `↑2` means two com
 one commit on the remote you don't have. The button is disabled during a merge or rebase, and in a repository
 without commits.
 
-For the full picture open **Branches** from the **Look up** menu or with `Ctrl+3`. It lists:
+For the full picture open **Branches** from the **Look up** menu or with `Ctrl+3`. A branch is one row,
+wherever it lives: `feature/login` on your computer and `origin/feature/login` are the same line of work, so they
+share a row. The sentence under the title sums it up, for example *2 branches with work not in main · 5 merged into
+main and can go · origin is 3 commits behind main*.
 
-- **Local** branches, with the upstream, how far ahead or behind they are, the last commit and its date.
-  A branch without a remote counterpart says "no upstream". If the remote branch was deleted it says that the
-  upstream "is gone".
-- One group per remote, with its **remote branches**.
-- **Tags**, newest first, with the commit each one points at. A signed tag has a shield next to its name; see
-  [Sign your commits and tags](../signed-commits/). **Details…** in a tag's menu shows its message, who made
-  it and, for a signed tag, the signature.
+The rows come in three groups:
 
-**Filter branches and tags** narrows all three groups.
+- **Current**: the branch you are on.
+- **In progress**: branches with work that is not in your current branch yet. On the right: how many commits ahead.
+- **Merged into main** (with your current branch's name): everything in them is already in your branch, so they
+  can go.
 
-![The Branches view with local branches, a remote group and tags](../../assets/screenshots/branches.png)
+Each row shows where the branch lives, as small labels: **● here** for the branch you are on, **here** for a local
+branch, and the remotes it is on. On the current branch a remote says how much it still misses, as
+`origin · 3 to push`. When the branch on the remote was deleted, the row says that the upstream **is gone**. Then
+comes the last commit and how long ago it was. A branch an agent works on carries an **Agent** label.
 
-Every row has an actions menu: the button on the right, or a right-click.
+**Filter branches** narrows the rows. The switch next to the title, **Branches** | **Tags**, shows the tags instead:
+newest first, the commit each one points at, and **latest** on the newest. A signed tag has a shield next to its
+name; see [Sign your commits and tags](../signed-commits/). Above the tags a band names the latest release and how
+many commits your branch has since then.
+
+![The Branches view: the groups Current, In progress and Merged, and the dossier of the chosen branch](../../assets/screenshots/branches.png)
+
+### The chosen branch
+
+Click a row and its dossier opens on the right: the name, a line such as *Checked out · 2 commits not on
+origin/main yet*, and what you can do with it now. That first button depends on the group:
+
+- the **current** branch: **Push 2 to origin** and **Review before pushing**, or **Publish** when it has no
+  upstream yet;
+- a branch **in progress**: **Merge into main…**, **Compare with main**, and **Check out** when it only exists on a
+  remote;
+- a **merged** branch: **Delete here and on origin…** (the button names the places), and **Compare with main**.
+  Everything in it is in your branch, so no work is lost; others who use the remote no longer see it there.
+
+Below that:
+
+- **Where it lives**: one line for this computer and one per remote, each with its state (*checked out*, *not here*,
+  *3 commits behind*, *the same commit*) and, where it helps, a quick action: **Switch**, **Check out**, **Push** or
+  **Push here too**.
+- **Not in main yet** (or **In main**, or **Checked out**): how it relates to your current branch.
+- **Its last commits**.
+
+The **⋯** button holds the full menu for the branch; a right-click on a row opens the same menu. For a tag the
+dossier says whether it is annotated and when it was made, and offers **Details…** (its message, who made it and,
+for a signed tag, the signature), **Browse files** and **Compare with main**. Below: how many commits your branch
+has **Since this tag**, and the commits **Up to this tag**.
 
 ### Create, switch, rename, delete
 
-- **New branch**, in the toolbar, creates a branch from where you are now. **New branch from here…** in a
+- **New branch…**, at the top of Branches, creates a branch from where you are now. **New branch from here…** in a
   row's menu starts from that branch or tag. Give it a name; the checkbox **Switch to the new branch** is on
   by default.
-- **New tag**, in the toolbar, creates a tag on the commit you are on; **Create tag here…** in a local
+- **New tag…**, at the top of Tags, creates a tag on the commit you are on; **Create tag here…** in a local
   branch's menu tags the tip of that branch. Both open the same dialog as in History: name, an optional
   message and, with a signing key, a tick to sign it.
 - **Switch** in a local branch's menu, or a click in the top bar list, moves you to it. On a remote branch,
@@ -61,7 +94,7 @@ Every row has an actions menu: the button on the right, or a right-click.
 
 ### Clean up old branches
 
-After a few months a repository has fifty local branches, most of them finished. Press **Clean up…** in the toolbar of
+After a few months a repository has fifty local branches, most of them finished. Press **Clean up…** at the top of
 Branches. The dialog lists the local branches that can go, the oldest first:
 
 - **merged**: every commit of the branch is already in your current branch;
@@ -79,8 +112,8 @@ You can still tick it. The commits then stay in the reflog, and **Undo** brings 
 A branch that was **squash-merged** on the forge is not recognised as the same change: a squash combines the commits into
 one, so no commit matches. When a branch has no exact match but the files it changed were also changed in your current branch, the line says
 *No exact match; same files changed in main. A squash-merge looks like this: check the pull request.* That is a hint only. The branch
-is not ticked, and the pull request is the source of truth. The same-change label only appears in this dialog, not yet in the
-ordinary branch list.
+is not ticked, and the pull request is the source of truth. The same-change label only appears in this dialog; the branch list
+groups a branch by its commits alone.
 
 Every deleted branch gets its own entry in Undo. The branch you are on is never offered, and neither is a branch that
 is checked out in a worktree (git cannot delete those): the dialog says how many it left out. Only local branches are
@@ -88,7 +121,8 @@ deleted; nothing happens to the remote.
 
 ### Merge
 
-Choose **Merge into main…** (with your current branch's name) in a branch's or tag's menu. The dialog says
+Choose **Merge into main…** (with your current branch's name) in the dossier of a branch in progress, or in a
+branch's or tag's menu. The dialog says
 that the commits of the other branch are added to yours, and that a conflict stops the merge so you can
 resolve it in Changes (see [Merge conflicts](../merge-conflicts/)).
 
@@ -113,7 +147,8 @@ that if they are already on the remote you will need a force push, which the app
 
 ### Release a version
 
-When you are on a branch and want to ship a version, press **Release…** at the top of **Branches**. The
+When you are on a branch and want to ship a version, switch to **Tags** at the top of **Branches** and press
+**Release…**, next to **New tag…** or in the band with the latest release. The
 dialog shows:
 
 - the **next version**: patch, minor or major, counted from the highest version tag (`v1.2.3` or `1.2.3`) that
@@ -155,10 +190,11 @@ The top bar has three buttons. They work on all remotes (fetch) or on your branc
 
 - **Fetch** downloads new commits from every remote and removes remote branches that were deleted there
   (`--prune`). It changes none of your own branches or files.
-- **Pull** brings your branch up to date with its upstream. The number next to it (`↓3`) is how many commits
-  are waiting. It is disabled when you are on a detached HEAD, when there are no commits yet, or when the branch
+- **Pull** brings your branch up to date with its upstream. The number next to it is how many commits are
+  waiting. It is disabled when you are on a detached HEAD, when there are no commits yet, or when the branch
   has no upstream.
-- **Push** sends your commits (`↑2`) to the upstream.
+- **Push** sends your commits to the upstream. When there is something to push, the button has a second part
+  with the number of commits; see [What goes out](#what-goes-out).
 
 Shortcuts: `Ctrl+Shift+F` fetch, `Ctrl+Shift+L` pull, `Ctrl+Shift+P` push. While one runs you see git's
 progress and a cancel button; afterwards a short note such as "Up to date", "Updated", "Merged", "Rebased",
@@ -166,6 +202,27 @@ progress and a cancel button; afterwards a short note such as "Up to date", "Upd
 
 After a push, the top bar also follows the CI run of your commit on the forge (*CI running…*, *CI passed*,
 *CI failed*); see [Runs, issues and pull requests](../repository-tab/).
+
+### What goes out
+
+Before a push you want to know what you are about to send. Click the number on **Push** and a panel opens: *3
+commits go to origin/main*, the files and lines, the commits themselves, and the checks below as small labels.
+**Push 3 commits** pushes them all; **Review before pushing…** opens the **Outgoing** page.
+
+The Outgoing page has three parts:
+
+- **Where it lands**: the folders that change, the most changed first, each with a bar of added and removed lines.
+  Click a folder for its files; click a file to see its changes in [Compare](../compare/). **Open in Compare** at
+  the top shows every changed file side by side.
+- The commits that go out, per day, with **In short** above them: **Tell me what's in it** lets Claude sum them up
+  in a few sentences that point to their commits. You see exactly what is sent before it goes. Double-click a commit
+  to show it in History. At the bottom, the upstream: *already there*.
+- **Before you push**: whether it is a fast-forward or the remote has commits you don't have, possible secrets,
+  binary files, hotspots you touch, work of others or agents that goes along, and whether the commits are signed.
+
+**Push part of it** sends the older commits now and keeps the rest here. Pick where to stop, in the list or by
+clicking a commit; the card shows the `git push` it will run. Pushing is disabled while the remote has commits you
+don't have: pull first.
 
 ### Publishing a new branch
 
@@ -188,7 +245,7 @@ is no question: the branch is moved forward.
 
 ### Fetch automatically
 
-The app fetches in the background so that the `↓` count stays right without you pressing **Fetch**. In
+The app fetches in the background so that the count on **Pull** stays right without you pressing **Fetch**. In
 **Settings**, under **Sync**, **Fetch automatically** is set to **Every 10 minutes** by default. The choices
 are **Off**, or every 5, 10, 15 or 30 minutes. The first fetch comes about 15 seconds after you open a
 repository. Your branches and files do not change. The choice is stored per machine, not per repository.

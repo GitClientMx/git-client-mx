@@ -211,7 +211,17 @@ describe('Commands', () => {
       await vi.waitFor(() => expect(texts('.palette__caps')[0]).toBe('Now · from your work'));
       expect(texts('.palette__group:first-child .palette__label')[0]).toBe('Push 2 commits');
       expect(texts('.palette__group:first-child .palette__sub')[0]).toBe('main is 2 commits ahead of origin/main');
-      expect(texts('.palette__chip .palette__label')).toEqual(['Dossiers', 'Changes', 'History', 'Branches', 'Stashes', 'Worktrees', 'Lost & found', 'Search']);
+      expect(texts('.palette__group:nth-child(2) .palette__label')).toEqual([
+        'Go to Dossiers',
+        'Go to Changes',
+        'Go to History',
+        'Go to Branches',
+        'Go to Stashes',
+        'Go to Worktrees',
+        'Go to Lost & found',
+        'Search in files…',
+      ]);
+      expect(texts('.palette__group:nth-child(2) .palette__sub')[1]).toBe('Every changed file, staged line by line');
       // Onderaan wat de gekozen regel doet.
       expect(texts('.palette__what')).toEqual(['Push 2 commits main is 2 commits ahead of origin/main']);
 

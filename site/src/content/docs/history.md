@@ -38,14 +38,21 @@ worktree. They are explained below.
 
 To keep the list fast, the app loads commits in pages and fetches more as you scroll to the end.
 
-At the top of the view, the tabs **Commits** and **Hotspots** switch between the list and a table of the files that changed
-most often, by most people, or in most fixes. That table, the buttons **Agents** and **Tour** in the toolbar, and the sparkles icon
-are explained in [Get to know a repository, and who wrote what](../repository-insights/).
+One bar above the list holds everything, from left to right: what you look at, what you search for, and what you ask.
+
+- **Commits** and **Hotspots** switch between the list and a table of the files that changed most often, by most
+  people, or in most fixes.
+- With **Commits**, your branch name and **All branches** choose which commits are listed (see below).
+- The search field with **Filters** in it, and the number of commits on the right.
+- **Ask Claude** and **Explore**, a menu with **Who wrote what** and **Tour of the repository**.
+
+The Hotspots table, the Explore menu and the sparkles icon are explained in
+[Get to know a repository, and who wrote what](../repository-insights/).
 
 ### Agent lanes in the graph
 
-When you have [agent worktrees](../agent-cockpit/), the graph can show which branch is whose. The buttons **Agent lanes** (on by
-default, and remembered) and **Only agents** appear in the toolbar when there is at least one agent worktree.
+When you have [agent worktrees](../agent-cockpit/), the graph can show which branch is whose. The switches **Agent lanes** (on by
+default, and remembered) and **Only agents** appear in the **Filters** panel when there is at least one agent worktree.
 
 - With **Agent lanes** on, the tip of each agent branch gets a label with the name of the agent and its state (*Working*, *Waiting*,
   *In the queue* or *Landed*, and *on* the parent when it is a chain). The line of that branch has a colour of its own, from the tip down to where
@@ -80,24 +87,31 @@ Next to the details is the diff of the file you select. The buttons **History** 
 
 The bar above the list narrows the commits. The filters combine: a commit has to match all of them.
 
-- **All branches**: on, you see every branch, remote branch and tag. Off, you only see the commits that lead
-  to where you are now.
-- The **Search messages** field: commits whose message contains the text.
-- The **Author** field: matches the author's name or email address.
-- The **Path, e.g. src/app** field: only commits that touched this file or folder.
+- **Your branch name** or **All branches**: with your branch you only see the commits that lead to where you are now;
+  with **All branches** you see every branch, remote branch and tag.
+- **Search commit messages**: commits whose message contains the text.
+- **Filters**, inside the search field, opens a panel under it with more:
+  - **Author**: matches the author's name or email address.
+  - **In folder or file**: only commits that touched this file or folder, such as `src/app`.
+  - **That added or removed**: searches the changes themselves (see below).
+  - With agent worktrees, the switches **Agent lanes** and **Only agents**.
 
-All three are plain text, not case-sensitive. The app waits a moment after you stop typing before it searches.
+  The button counts what is on (*Filters · 2*). Click outside it or press `Escape` to close the panel.
 
-When any filter is active, the bar says "Filtered" and **the graph is hidden**. A filtered list has gaps, so
-lines between the commits would be misleading.
+The text fields are plain text, not case-sensitive. The app waits a moment after you stop typing before it searches.
+
+Every active filter is shown as a chip under the bar, with a cross to remove it, and **Clear all** removes them all. So you
+always see why the list is shorter, also with the panel closed. While a filter is active, the count on the right says
+*no graph while filtered* and **the graph is hidden**: a filtered list has gaps, so lines between the commits would be
+misleading.
 
 #### Search changes
 
-The first three filters look at the commit's label: message, author and path. **Search changes** looks
+The message, author and folder filters look at the commit's label. **That added or removed**, in the Filters panel, looks
 *inside* the changes: it finds commits where a piece of code was added or removed. That is the way to answer
 "when did `retryLimit` appear, and when did it go?"
 
-Next to the field is a select with two modes:
+Next to the field is a switch with two modes:
 
 - **Text** finds commits where the number of times your text occurs changes: it was added or removed. A commit
   that only moves the text around does not count. This is `git log -S`.
@@ -107,15 +121,15 @@ Next to the field is a select with two modes:
 Both ignore upper and lower case. If git can't read your regular expression, the app shows git's explanation.
 
 Searching inside changes has to read the diff of many commits, so it can take a while on a big repository.
-While it runs you see "Searching changes…", a running clock, how many commits have been checked (for example
-"1,500 of 20,000 commits checked"), and a **Cancel** button. If you cancel, the commits found so far stay in the list.
+While it runs the bar says "Searching changes…", with a running clock, how many commits have been checked (for example
+"1,500 of 20,000 commits checked"), and **Stop**. If you stop, the commits found so far stay in the list.
 When you scroll down for more results, the search carries on where it stopped instead of starting over. Searching
-the history of a single file (a **Path** that is a file) is the exception: git can't count there, so you only see the clock. Files that match show a **match** label in the file list of the commit.
+the history of a single file (**In folder or file** that is a file) is the exception: git can't count there, so you only see the clock. Files that match show a **match** label in the file list of the commit.
 
 #### The history of one file
 
 Right-click a file in the details and choose **History**, or use the **History** button above its diff. The app
-opens this view with that path as the **Path** filter and clears the other text filters. When the file exists
+opens this view with that path as the **In folder or file** filter and clears the other text filters. When the file exists
 at `HEAD`, the list follows it across renames (`git log --follow`).
 
 ### CI status next to commits
@@ -156,7 +170,7 @@ When a commit was written by an AI agent that reported its intent, the details s
 block: the question the agent was asked to solve and how it went about it. It is recorded by the agent through
 the app's [MCP server](../mcp/) (the `record_intent` tool) and stored as a git note on your machine. Notes are
 not pushed unless you choose to: **Release…** can push them and put the questions in the
-[release notes](../branches-and-sync/#releases), and only then. Commits made by hand have no such block.
+[release notes](../branches-and-sync/#release-a-version), and only then. Commits made by hand have no such block.
 
 ### Compare two commits
 
@@ -166,7 +180,7 @@ one commit selected, **Compare with** and your branch name in the same menu comp
 
 ### Ask about this repository
 
-The **Ask** button in the toolbar opens a box where you can ask when or why something changed, for example *When did the retry
+**Ask Claude** in the bar opens a box where you can ask when or why something changed, for example *When did the retry
 logic change, and why?* Claude looks through the history with read-only git commands (`log -S`, `blame`, `show`, `notes`) and
 answers with the commits it used. Click a commit under **Based on** to see it in History. **Cancel** stops a question that is
 still running.
@@ -198,29 +212,37 @@ To start an agent on an issue, run **New agent from issue…** from the command 
 and address of the issue as the task. Read it before you start: the text comes from the issue, so anyone who can edit the
 issue can influence what the agent is asked to do.
 
-You can also start from the list: click an issue in the [Repository tab](../repository-tab/#reading-an-issue-and-handing-it-to-an-agent)
-to read it, then **New agent from this issue…**.
+You can also start from the list: pick an issue in the [Repository tab](../repository-tab/#an-issue)
+to read it, then **New agent on #12…**.
 
 ### Browse the files of a commit
 
-The **Browse files** tab, behind Search, shows the folders and files as they were in the commit HEAD points to,
-without checking anything out.
+**Browse files**, in the **Look up** menu, shows the folders and files as they are in the latest commit of your branch,
+without checking anything out. To see them as they were in an older commit, right-click that commit in History (or a file
+in its details) and choose **Browse files**.
 
-The page works like File Explorer:
+- **The header** says which commit you look at: *As they are in the latest commit on main · "Fix the low tide detection" ·
+  12 min ago*. The commit is a button with a menu: the latest commit, **Pick a commit in History…** and **Copy commit hash**.
+  An older commit colours the header amber and says how far behind it is (*31 commits behind main*), with **Back to the
+  latest**. **Tour of the repository** is on the right.
+- **The bar** has **Back**, **Forward** and **Up** (`Alt+Left`, `Alt+Right` and `Backspace`), the path, where every part is
+  a button, and **Filter this folder** (or **Find in this file** when a file is open, which marks the lines that match).
+- **On the left** the folder tree: only the folders of the commit. Open a folder with its arrow, click it to go there.
+  Drag the line next to it to make it wider or narrower.
+- **In the middle** the folder, with **Name** and **Size** (click a header to sort, click again to reverse; folders stay
+  on top) and a **Warm** or **Hot** chip for a [hotspot](../repository-insights/). Click a line to select it, double-click
+  it (or press `Enter`) to open it. The arrow keys, `Home` and `End` move the selection.
+- **On the right** what you selected, or the folder itself: its buttons, **Since this commit** (when it changed after this
+  commit), **Last changed**, a card when it is a hotspot (or the hottest files of a folder), and the facts.
 
-- **Folder tree** on the left: it shows only the folders of the commit. Open a folder with its arrow, click it to go there.
-  The folders above the one you are in are open. Drag the line next to it to make the tree wider or narrower.
-- **Back, Forward and Up** above the list (`Alt+Left`, `Alt+Right` and `Backspace`), and the path in the address bar,
-  where every part is a button.
-- **List** with the columns Name, Type and Size. Click a column header to sort, click it again to reverse the order;
-  folders always stay on top. Click a line to select it, double-click it (or press `Enter`) to open it. The arrow keys,
-  `Home` and `End` move the selection.
-- **Status bar** at the bottom: the number of items, and the size of the selected file.
+The buttons on the right are **Open**, **Open in editor**, **Blame** (as of this commit) and **History**. When the file or
+folder changed after this commit, the first button is **Changes since then**, which opens Compare. The **⋯** menu has
+**Restore this version…**, **Save a copy…**, **Story**, **Who wrote what**, **Copy path**, **Copy contents** and **Copy
+link to this version**.
 
 Open a file to read it with line numbers. Comments, strings, numbers and keywords get a colour for the common languages (Go, TypeScript and
-JavaScript, Python, Rust, Java, C and C++, CSS, HTML, shell, YAML, SQL, PHP, Ruby); other files stay plain. From a file
-you can go to its **History** or to **Blame** as of this commit. A binary file or a file over 2 MB is not shown; the
-page says so.
+JavaScript, Python, Rust, Java, C and C++, CSS, HTML, shell, YAML, SQL, PHP, Ruby); other files stay plain. A binary file
+or a file over 2 MB is not shown; the page says so.
 
 **Open in editor** saves the file as it was in that commit to a temporary folder, read-only, and opens it in your editor.
 A change you make there goes nowhere. Choose the editor under **Settings → General → Editor**: a command such as `code`
@@ -243,7 +265,8 @@ Right-click a commit for branch, tag, cherry-pick, **Backport to…**, revert, r
 
 ### Ask, Story and the tour
 
-Besides **Ask**, Claude can tell the **Story** of a file from Browse, and **Tour** gives a map of the folders without Claude. See
+Besides **Ask Claude**, Claude can tell the **Story** of a file from Browse files, and **Tour of the repository** gives a map of the
+folders without Claude. See
 [Get to know a repository](../repository-insights/).
 
 ## Under the hood

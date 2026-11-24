@@ -196,7 +196,13 @@
 
   &__keys {
     display: flex;
-    gap: 3px;
+    align-items: center;
+    gap: 4px;
+  }
+
+  &__plus {
+    color: var(--color-text-muted);
+    font-size: 11px;
   }
 
   &__key {
@@ -213,29 +219,6 @@
     font-size: 11px;
     font-weight: 600;
     white-space: nowrap;
-  }
-
-  &__chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 2px var(--space-4) 6px;
-  }
-
-  &__chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 30px;
-    padding: 0 10px;
-    border: 1px solid var(--color-border);
-    border-radius: 8px;
-    cursor: pointer;
-
-    &.palette__item--active {
-      border-color: var(--color-accent);
-      background: var(--color-bg-selected);
-    }
   }
 
   &__foot {
