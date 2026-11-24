@@ -2,10 +2,13 @@
 <button
   type="button"
   class="trigger"
-  [cdkMenuTriggerFor]="menu"
-  [title]="repo?.root ?? ''"
-  [disabled]="!system.gitUsable() || repositories.opening()"
-  (cdkMenuOpened)="repositories.loadRecent()"
+  cdkOverlayOrigin
+  #origin="cdkOverlayOrigin"
+  aria-haspopup="dialog"
+  [attr.aria-expanded]="open()"
+  [title]="repo === null ? 'Open a repository (Ctrl+O)' : repo.root + ' (Ctrl+O)'"
+  [disabled]="disabled()"
+  (click)="toggle()"
 >
   <app-icon class="trigger__icon" name="repository" />
   <span class="trigger__text">
@@ -15,41 +18,120 @@
   <app-icon class="trigger__chevron" name="chevron" [size]="14" />
 </button>
 
-<ng-template #menu>
-  <div class="menu" cdkMenu>
-    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="choose()">
-      <app-icon name="plus" [size]="14" />
-      <span>Open repository…</span>
-    </button>
-    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="openNew(cloneAndOpen)">
-      <app-icon name="pull" [size]="14" />
-      <span>Clone repository…</span>
-    </button>
-    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="openNew(createAndOpen)">
-      <app-icon name="plus" [size]="14" />
-      <span>New repository…</span>
-    </button>
-    @if (recent().length > 0) {
-      <div class="menu__separator" role="separator"></div>
-      <div class="menu__heading" aria-hidden="true">Recent</div>
-      @for (item of recent(); track item.path) {
-        <button type="button" class="menu__item" cdkMenuItem [title]="item.path" (cdkMenuItemTriggered)="openRecent(item.path)">
-          <app-icon name="repository" [size]="14" />
-          <span>{{ item.name }}</span>
-          <span class="menu__hint">{{ item.path }}</span>
-        </button>
+<ng-template
+  cdkConnectedOverlay
+  [cdkConnectedOverlayOrigin]="origin"
+  [cdkConnectedOverlayOpen]="open()"
+  [cdkConnectedOverlayPositions]="positions"
+  (attach)="focusSearch()"
+  (detach)="close()"
+  (overlayOutsideClick)="close()"
+>
+  <div class="repo-panel" role="dialog" aria-label="Repositories">
+    @if (card(); as here) {
+      <div class="current" aria-label="The open repository">
+        <span class="current__tile tile" [class]="'current__tile tile tile--' + here.tone" aria-hidden="true">{{ here.letter }}</span>
+        <span class="current__text">
+          <span class="current__name">{{ here.name }}</span>
+          <span class="current__sub mono selectable" [title]="here.root">{{ here.root }}</span>
+          <span class="current__sub">{{ here.sub }}</span>
+        </span>
+        <span class="current__actions">
+          <button type="button" class="button button--small" aria-label="Repository health…" title="Checks the repository for problems" (click)="checkHealth()">Health…</button>
+          <button type="button" class="link" [attr.aria-label]="'Close ' + here.name" (click)="closeRepository()">Close</button>
+        </span>
+      </div>
+    }
+
+    <div class="field">
+      <app-icon class="field__icon" name="search" [size]="14" />
+      <input
+        #search
+        class="field__input"
+        type="text"
+        role="combobox"
+        placeholder="Open a repository, or paste an address"
+        aria-label="Find a repository"
+        aria-autocomplete="list"
+        aria-controls="repository-options"
+        [attr.aria-expanded]="true"
+        [attr.aria-activedescendant]="choices().length > 0 ? optionId(active()) : null"
+        [value]="filter()"
+        (input)="onInput($event)"
+        (keydown)="onKeydown($event)"
+      />
+      @if (filter() === '') {
+        <span class="keys" aria-hidden="true"><kbd class="key">Ctrl</kbd><span class="keys__plus">+</span><kbd class="key">O</kbd></span>
+      }
+    </div>
+
+    <ul id="repository-options" class="repo-panel__list" role="listbox" aria-label="Repositories">
+      @for (choice of choices(); track $index; let index = $index) {
+        @if (choice.kind === 'clone') {
+          <li class="caps" role="presentation">Clone</li>
+          <li
+            class="option option--repo"
+            role="option"
+            [id]="optionId(index)"
+            [class.is-active]="index === active()"
+            [attr.aria-selected]="index === active()"
+            [attr.aria-label]="'Clone ' + choice.name"
+            tabindex="-1"
+            (click)="choose(choice)"
+            (keydown.enter)="choose(choice)"
+            (mouseenter)="active.set(index)"
+          >
+            <span class="tile tile--clone" aria-hidden="true"><app-icon name="pull" [size]="14" /></span>
+            <span class="option__text">
+              <span class="option__title">Clone {{ choice.name }}</span>
+              <span class="option__sub">from {{ choice.from }}</span>
+            </span>
+            <span class="option__side keys"><kbd class="key">Enter</kbd></span>
+          </li>
+        } @else {
+          @if (index === 0 || choices()[index - 1].kind === 'clone') {
+            <li class="caps" role="presentation">Recent <span class="caps__hint">· last opened first</span></li>
+          }
+          <li
+            class="option option--repo"
+            role="option"
+            [id]="optionId(index)"
+            [class.is-active]="index === active()"
+            [attr.aria-selected]="index === active()"
+            [attr.aria-label]="choice.repository.name"
+            [title]="choice.repository.path"
+            tabindex="-1"
+            (click)="choose(choice)"
+            (keydown.enter)="choose(choice)"
+            (mouseenter)="active.set(index)"
+          >
+            <span class="tile" [class]="'tile tile--' + toneOf(choice.repository.name)" aria-hidden="true">{{ letterOf(choice.repository.name) }}</span>
+            <span class="option__text">
+              <span class="option__title">{{ choice.repository.name }}</span>
+              <span class="option__sub mono">{{ choice.repository.path }}</span>
+            </span>
+            <span class="option__side">{{ inTab(choice.repository.path) ? 'in a tab' : when(choice.repository) }}</span>
+          </li>
+        }
+      } @empty {
+        <li class="repo-panel__empty" role="none">
+          {{ filter() === '' ? 'No other repositories yet. Open a folder, clone one or start a new one.' : 'No recent repository matches. Paste an address to clone it.' }}
+        </li>
+      }
+    </ul>
+
+    @if (chosen(); as choice) {
+      @if (choice.kind === 'clone') {
+        <p class="what" role="status"><span><b>Clone {{ choice.name }}</b> opens the clone dialog with this address filled in; nothing is downloaded until you choose.</span></p>
+      } @else if (inTab(choice.repository.path)) {
+        <p class="what" role="status"><span><b>{{ choice.repository.name }}</b> is open in a tab; Enter goes there.</span></p>
       }
     }
-    @if (repo !== null) {
-      <div class="menu__separator" role="separator"></div>
-      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="checkHealth()">
-        <app-icon name="check" [size]="14" />
-        <span>Repository health…</span>
-      </button>
-      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="close()">
-        <app-icon name="close" [size]="14" />
-        <span>Close {{ repo.name }}</span>
-      </button>
-    }
+
+    <div class="foot">
+      <button type="button" class="button button--small" (click)="chooseFolder()">Open folder…</button>
+      <button type="button" class="button button--small" (click)="clone()">Clone…</button>
+      <button type="button" class="button button--small" (click)="create()">New…</button>
+    </div>
   </div>
 </ng-template>

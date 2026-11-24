@@ -1,5 +1,5 @@
-// De knoppen en uitklappanelen van de top bar: het repository- en het branch-menu. De menu's zelf
-// staan in styles/_menu.scss.
+// De knoppen en uitklappanelen van de top bar: het repository- en het branch-menu. De panelen
+// staan in panel.scss.
 :host {
   display: flex;
   min-width: 0;
@@ -59,80 +59,5 @@
   &__chevron {
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
-  }
-}
-
-.branch-panel {
-  width: 320px;
-
-  &__search {
-    margin: var(--space-1);
-    padding: var(--space-1) var(--space-2);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background: var(--color-bg);
-    color: var(--color-text);
-    font: inherit;
-  }
-
-  &__list {
-    max-height: 320px;
-    margin: var(--space-1) 0 0;
-    padding: 0;
-    overflow-y: auto;
-    list-style: none;
-  }
-
-  // De branches onder een kop (Local, of een remote).
-  &__group {
-    margin: 0 0 var(--space-1);
-    padding: 0;
-    list-style: none;
-  }
-
-  &__option {
-    flex-direction: row;
-    justify-content: space-between;
-    gap: var(--space-2);
-  }
-
-  &__name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  &__marker {
-    display: inline-block;
-    width: 1em;
-    color: var(--color-accent);
-  }
-
-  &__empty {
-    padding: var(--space-2);
-    color: var(--color-text-muted);
-  }
-
-  &__error {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    margin: var(--space-1);
-    color: var(--color-danger);
-    font-size: var(--font-size-sm);
-  }
-
-  &__detail {
-    max-height: 100px;
-    overflow: auto;
-    color: var(--color-text-muted);
-    white-space: pre-wrap;
-  }
-
-  &__footer {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--space-2);
-    padding: 0 var(--space-1) var(--space-1);
   }
 }

@@ -9,6 +9,7 @@ import { ChangeKind } from '../../core/wails/backend';
 import { branchList, createFakeBackend, FakeBackend, file, provideFakeBackend, REPOSITORY, status } from '../../testing/fake-backend';
 import { SubmoduleStore } from '../../core/state/submodule-store';
 import { submodule } from '../../testing/fake-submodules';
+import { TopBarMenus } from '../shell/top-bar-menus';
 import { openPalette } from './command-palette';
 import { Command, Commands, filterCommands } from './commands';
 
@@ -66,6 +67,16 @@ describe('Commands', () => {
     expect(commands.handleKey(key({ key: '3' }, input))).toBe(false);
     expect(commands.handleKey(key({ key: 'x' }))).toBe(false);
     expect(commands.handleKey(new KeyboardEvent('keydown', { key: '2' }))).toBe(false);
+  });
+
+  it('opent de pull-downs van de top bar met Ctrl+B en Ctrl+O', () => {
+    const menus = TestBed.inject(TopBarMenus);
+
+    expect(commands.handleKey(key({ key: 'b' }))).toBe(true);
+    expect(menus.branch()).toBe(1);
+    expect(commands.handleKey(key({ key: 'o' }))).toBe(true);
+    expect(menus.repository()).toBe(1);
+    expect(commands.list().find((c) => c.id === 'branch.menu')?.shortcut).toBe('Ctrl+B');
   });
 
   it('heeft commando’s voor de branches en de laatste actie, met sneltoetsen', async () => {

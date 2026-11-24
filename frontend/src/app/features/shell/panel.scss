@@ -1,0 +1,228 @@
+// De pull-downs van de top bar (canvas D22): het branch- en het repository-paneel. Een zoekveld, een kaart met wat er
+// nu open is, regels met een tegel of stip, wat de gekozen regel doet, en knoppen onderaan.
+.branch-panel,
+.repo-panel {
+  display: flex;
+  flex-direction: column;
+  width: 460px;
+  max-width: calc(100vw - 16px);
+  max-height: min(640px, 80vh);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-bg);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 22%);
+}
+
+.field {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-2);
+  height: 44px;
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+
+  &__icon {
+    color: var(--color-text-muted);
+  }
+
+  &__input {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    outline: none;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    font-size: 14px;
+  }
+
+  &__count {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    white-space: nowrap;
+  }
+}
+
+// Wat er nu open is: de huidige branch, of de open repository.
+.current {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: 2px var(--space-3);
+  align-items: center;
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg-sunken);
+
+  &__tile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--color-success) 14%, transparent);
+    color: var(--color-success);
+    font-weight: 700;
+  }
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__name {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__sub {
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.caps {
+  padding: 10px var(--space-3) 4px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+
+  &__hint {
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+}
+
+.option {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  gap: 1px 10px;
+  align-items: center;
+  margin: 0 6px;
+  padding: 6px var(--space-2);
+  border-radius: 8px;
+  cursor: pointer;
+
+  &.is-active {
+    background: var(--color-bg-selected);
+  }
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__title,
+  &__sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__sub {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  &__side {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    white-space: nowrap;
+  }
+
+  &.is-active &__side {
+    color: var(--color-accent);
+    font-weight: 500;
+  }
+}
+
+.keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+
+  &__plus {
+    color: var(--color-text-muted);
+    font-size: 11px;
+  }
+}
+
+.key {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 5px;
+  border: 1px solid var(--color-border);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+// Wat de gekozen regel doet, onder de lijst.
+.what {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 9px var(--space-3);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--font-size-sm);
+
+  &--warn {
+    background: color-mix(in srgb, var(--color-warning) 12%, transparent);
+  }
+
+  > span {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.foot {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg-sunken);
+
+  &__spacer {
+    flex: 1;
+  }
+}
+
+.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}

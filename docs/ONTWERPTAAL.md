@@ -280,6 +280,22 @@ Canvas D21, `features/palette/command-palette` en `commands.ts`. Ctrl K, overal:
 - **Niets gevonden:** commando's die er bijna zo heten (Damerau-Levenshtein), en zoeken in de bestanden of in History.
 - **Onderaan** wat de gekozen regel doet, en de toetsen ↑ ↓, Enter, Tab en Esc.
 
+### De pull-downs van de top bar
+
+Canvas D22, `features/shell/branch-menu`, `repository-menu` en `panel.scss`. Twee panelen van 460 px, met een sneltoets
+(Ctrl+B, Ctrl+O; `TopBarMenus`):
+
+- **Branch:** bovenaan de huidige branch als kaart (*You are here · 2 commits not on origin/main yet*, met Push, Pull of
+  Publish). Daaronder één regel per branch, waar hij ook staat (`branchRows`, zoals Branches), met labels *here*, de
+  remotes en *Agent*; groepen *In progress* en, ingeklapt tot één regel, *Merged into main*. Rechts wat Enter doet:
+  *Switch*, *Check out* of *Open worktree*. Een naam die nog niet bestaat wordt *New branch …* (Ctrl+Enter).
+- **Voor het wisselen** zegt de regel onderaan wat er met je wijzigingen gebeurt: ze komen mee, of de andere branch heeft
+  een van je gewijzigde bestanden ook anders (Compare direct, HEAD tegen de branch) en git zou stoppen; dan *Stash and
+  switch*.
+- **Repository:** de open repository als kaart (map, branch, wat er gewijzigd is, worktrees; *Health…* en *Close*), het
+  zoekveld, de recente repositories met een lettertegel, hun map en wanneer. Een geplakt adres wordt *Clone …*, dat de
+  kloondialoog ingevuld opent. Onderaan *Open folder…*, *Clone…* en *New…*.
+
 ### Het merge-dossier
 
 Canvas D20, `features/worktrees/merge-dossier-dialog` met `dossier-check.ts`. De beslissing om een branch te mergen, in

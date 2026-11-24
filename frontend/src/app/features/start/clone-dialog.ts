@@ -15,9 +15,10 @@ const MAX_SHOWN = 50;
 /** De grootste diepte van een shallow clone; zoals `MaxCloneDepth` in Go. */
 const MAX_CLONE_DEPTH = 100_000;
 
-/** Wat de dialoog nodig heeft: de map die vooraf ingevuld staat. */
+/** Wat de dialoog nodig heeft: de map die vooraf ingevuld staat, en eventueel het adres (geplakt in het repository-menu). */
 export interface CloneContext {
   location: string;
+  url?: string;
 }
 
 /**
@@ -360,7 +361,7 @@ export class CloneDialog {
   protected readonly ref = inject<DialogRef<string | null>>(DialogRef);
   protected readonly value = inputValue;
 
-  protected readonly url = signal('');
+  protected readonly url = signal(inject<CloneContext>(DIALOG_DATA).url ?? '');
   protected readonly parent = signal(inject<CloneContext>(DIALOG_DATA).location);
   /** De naam die de gebruiker zelf typte; zolang die er niet is, volgt de naam het adres. */
   protected readonly customName = signal<string | null>(null);
@@ -583,10 +584,10 @@ export class CloneDialog {
  * @returns of er een repository geopend is; `false` bij annuleren of als openen mislukte (de reden
  *          staat dan in `RepositoryStore.error`).
  */
-export async function cloneAndOpen(dialog: Dialog, repositories: RepositoryStore): Promise<boolean> {
+export async function cloneAndOpen(dialog: Dialog, repositories: RepositoryStore, url = ''): Promise<boolean> {
 
   const path = await openDialog<string | null, CloneContext>(dialog, CloneDialog, {
-    data: { location: defaultLocation(repositories.recent()) },
+    data: { location: defaultLocation(repositories.recent()), url },
     ariaLabelledBy: 'clone-title',
   });
 

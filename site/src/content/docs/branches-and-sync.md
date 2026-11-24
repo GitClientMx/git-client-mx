@@ -21,11 +21,21 @@ Three things work together here:
 
 ### Where to find them
 
-The **Branch** button in the top bar shows the branch you are on. Click it for a list with a search field
-(**Search branches**): local branches first, then each remote. A dot marks the current branch. Arrows show how
-far a branch is from its [upstream](../glossary/#upstream): `↑2` means two commits you haven't pushed, `↓1` means
-one commit on the remote you don't have. The button is disabled during a merge or rebase, and in a repository
-without commits.
+The **Branch** button in the top bar shows the branch you are on. Click it, or press `Ctrl+B`, to switch quickly:
+
+- At the top, the branch you are on, with how it stands against its [upstream](../glossary/#upstream) (*2 commits
+  not on origin/main yet*) and **Push**, **Pull** or **Publish**.
+- Below that, one row per branch, wherever it lives, with small labels: **here**, the remotes it is on, and
+  **Agent**. **In progress** comes first; the branches that are **merged** into yours are folded into one line, with
+  **Show**. Each row says how many commits it has of its own, its last commit and how long ago. On the right is what
+  `Enter` does: **Switch**, **Check out** (it is only on a remote) or **Open worktree** (an agent works on it).
+- Type to narrow the list; `origin/` finds the branches on that remote. A name that does not exist yet becomes
+  **New branch …** at the bottom, also with `Ctrl+Enter`.
+- The line at the bottom says what happens to your changes when you switch to the chosen branch: they come along,
+  or that branch also changes one of your changed files and git would stop. Then **Stash and switch** stashes your
+  changes, switches and puts them back.
+
+The button is disabled during a merge or rebase, and in a repository without commits.
 
 For the full picture open **Branches** from the **Look up** menu or with `Ctrl+3`. A branch is one row,
 wherever it lives: `feature/login` on your computer and `origin/feature/login` are the same line of work, so they

@@ -158,11 +158,14 @@ describe('App', () => {
     const root = await render();
 
     trigger(root, 'Repository').click();
-    await vi.waitFor(() => expect(button(document, 'ander')).toBeDefined());
-    expect(button(document, 'Open repository')).toBeDefined();
+
+    const option = (name: string): HTMLElement | null => document.querySelector<HTMLElement>(`[role="option"][aria-label="${name}"]`);
+
+    await vi.waitFor(() => expect(option('ander')).not.toBeNull());
+    expect(button(document, 'Open folder')).toBeDefined();
     // Een map die er niet meer is, staat niet in het menu; op het startscherm wel.
-    expect(button(document, 'weg')).toBeUndefined();
-    button(document, 'ander')?.click();
+    expect(option('weg')).toBeNull();
+    option('ander')?.click();
 
     await vi.waitFor(() => expect(backend.openRepository).toHaveBeenCalledWith('C:\\projects\\ander'));
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/dossiers'));
@@ -181,11 +184,11 @@ describe('App', () => {
       return input as HTMLInputElement;
     });
 
-    // main en feature, en onder origin de remote branch origin/main.
-    await vi.waitFor(() => expect(document.querySelectorAll('.branch-panel__option')).toHaveLength(3));
+    // Eén regel per branch: main staat bovenaan als kaart, dus alleen feature.
+    await vi.waitFor(() => expect(document.querySelectorAll('.branch-panel [role="option"]')).toHaveLength(1));
     search.value = 'feat';
     search.dispatchEvent(new Event('input'));
-    await vi.waitFor(() => expect(document.querySelectorAll('.branch-panel__option')).toHaveLength(1));
+    await vi.waitFor(() => expect(document.querySelectorAll('.branch-panel [role="option"]')).toHaveLength(1));
     search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
     await vi.waitFor(() => expect(backend.switchBranch).toHaveBeenCalledWith(REPOSITORY.root, 'feature'));

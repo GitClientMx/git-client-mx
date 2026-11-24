@@ -33,6 +33,7 @@ import { cloneAndOpen } from '../start/clone-dialog';
 import { createAndOpen } from '../start/new-repository-dialog';
 import { stashChanges } from '../stash/stash-dialog';
 import { pullWithChoice } from '../sync/pull-strategy-dialog';
+import { TopBarMenus } from '../shell/top-bar-menus';
 import { WorktreeActions } from '../worktrees/worktree-actions';
 import { DossierTarget, buildDossiers } from '../dossiers/dossier-list';
 import { START_VIEW } from '../../core/start-view';
@@ -126,6 +127,8 @@ const SHORTCUTS: Record<string, Shortcut> = {
   'view.settings': shortcut(','),
   'view.commandLog': shortcut('j'),
   'view.search': shortcut('s', true),
+  'branch.menu': shortcut('b'),
+  'repository.menu': shortcut('o'),
   'sync.fetch': shortcut('f', true),
   'sync.pull': shortcut('l', true),
   'sync.push': shortcut('p', true),
@@ -159,6 +162,7 @@ export class Commands {
   private readonly worktreeStore = inject(WorktreeStore);
   private readonly queue = inject(MergeQueueStore);
   private readonly landing = inject(LandingStore);
+  private readonly menus = inject(TopBarMenus);
   private readonly fileSearch = inject(FileSearchStore);
   private readonly history = inject(HistoryStore);
   private readonly recentIds = signal<string[]>(readRecent());
@@ -209,6 +213,12 @@ export class Commands {
           disabled: (status?.files.length ?? 0) === 0 || this.changes.conflicted().length > 0,
           detail: 'Parks your changes so the working folder is clean',
           reason: this.changes.conflicted().length > 0 ? 'Resolve the conflicts first' : 'Nothing to stash: no changes',
+        },
+        {
+          ...this.command('branch.menu', 'Switch branch…', 'Branches', () => this.menus.openBranch()),
+          disabled: head?.unborn !== false,
+          detail: 'Every branch with where it lives, and what switching does to your changes',
+          reason: 'There are no commits yet',
         },
         this.command('branch.create', 'New branch…', 'Branches', () => this.createBranch()),
         // Eerst naar de cockpit: daar staat de nieuwe worktree, met wat er gebeurt.
@@ -282,6 +292,10 @@ export class Commands {
     }
 
     commands.push(
+      {
+        ...this.command('repository.menu', 'Switch repository…', 'Repository', () => this.menus.openRepository()),
+        detail: 'The recent repositories; open a folder, clone or start one',
+      },
       this.command('repository.open', 'Open repository…', 'Repository', () => this.openRepository()),
       this.command('repository.clone', 'Clone repository…', 'Repository', () => this.openNew(cloneAndOpen)),
       this.command('repository.new', 'New repository…', 'Repository', () => this.openNew(createAndOpen)),

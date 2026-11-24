@@ -6,7 +6,7 @@
   aria-haspopup="dialog"
   [attr.aria-expanded]="open()"
   [disabled]="disabled()"
-  [title]="disabled() ? 'You cannot switch during a merge or rebase, or without commits' : 'Switch branch'"
+  [title]="disabled() ? 'You cannot switch during a merge or rebase, or without commits' : 'Switch branch (Ctrl+B)'"
   (click)="toggle()"
 >
   <app-icon class="trigger__icon" name="branch" />
@@ -26,55 +26,124 @@
   (detach)="close()"
   (overlayOutsideClick)="close()"
 >
-  <div class="menu branch-panel" role="dialog" aria-label="Switch branch">
-    <input
-      #search
-      class="branch-panel__search"
-      type="text"
-      role="combobox"
-      placeholder="Search branches"
-      aria-label="Search branches"
-      aria-autocomplete="list"
-      aria-controls="branch-options"
-      [attr.aria-expanded]="true"
-      [attr.aria-activedescendant]="choices().length > 0 ? optionId(active()) : null"
-      [value]="filter()"
-      (input)="onInput($event)"
-      (keydown)="onKeydown($event)"
-    />
+  <div class="branch-panel" role="dialog" aria-label="Switch branch">
+    <div class="field">
+      <app-icon class="field__icon" name="search" [size]="14" />
+      <input
+        #search
+        class="field__input branch-panel__search"
+        type="text"
+        role="combobox"
+        placeholder="Switch to a branch"
+        aria-label="Search branches"
+        aria-autocomplete="list"
+        aria-controls="branch-options"
+        [attr.aria-expanded]="true"
+        [attr.aria-activedescendant]="choices().length > 0 ? optionId(active()) : null"
+        [value]="filter()"
+        (input)="onInput($event)"
+        (keydown)="onKeydown($event)"
+      />
+      @if (filter() === '') {
+        <span class="keys" aria-hidden="true"><kbd class="key">Ctrl</kbd><span class="keys__plus">+</span><kbd class="key">B</kbd></span>
+      } @else {
+        <span class="field__count">{{ found() }} of {{ total() }}</span>
+      }
+    </div>
 
-    <!-- Lokaal eerst, dan per remote; de pijltjes gaan door alle groepen heen. -->
+    @if (filter() === '') {
+      @let current = head();
+      <div class="current" aria-label="The current branch">
+        <span class="current__tile" aria-hidden="true"><app-icon name="branch" [size]="15" /></span>
+        <span class="current__text">
+          <span class="current__name mono" [title]="current.name">{{ current.name }}</span>
+          <span class="current__sub">{{ current.sub }}</span>
+        </span>
+        @switch (current.action) {
+          @case ('push') {
+            <button type="button" class="button button--small" [disabled]="sync.busy()" (click)="push()">Push {{ current.count }}</button>
+          }
+          @case ('pull') {
+            <button type="button" class="button button--small" [disabled]="sync.busy()" (click)="pull()">Pull {{ current.count }}</button>
+          }
+          @case ('publish') {
+            <button type="button" class="button button--small" [disabled]="sync.busy()" (click)="push()">Publish</button>
+          }
+        }
+      </div>
+    }
+
+    <!-- Eén regel per branch; de pijltjes gaan door alle groepen heen, en naar een nieuwe branch als laatste. -->
     <ul id="branch-options" class="branch-panel__list" role="listbox" aria-label="Branches">
-      @for (group of groups(); track group.label) {
-        <li role="group" [attr.aria-labelledby]="'branch-group-' + group.label">
-          <div class="menu__heading" [id]="'branch-group-' + group.label">{{ group.label }}</div>
+      @for (group of groups(); track group.id) {
+        <li role="group" [attr.aria-labelledby]="'branch-group-' + group.id">
+          <div class="caps" [id]="'branch-group-' + group.id">{{ group.title }} <span class="caps__hint">· {{ group.hint }}</span></div>
           <ul class="branch-panel__group" role="none">
-            @for (choice of group.choices; track choice.branch.name) {
+            @for (choice of group.choices; track choice.ref) {
+              @let index = indexOf(choice);
               <li
-                class="menu__item branch-panel__option"
+                class="option"
                 role="option"
-                [id]="optionId(choice.index)"
-                [class.is-active]="choice.index === active()"
-                [attr.aria-selected]="choice.index === active()"
+                [id]="optionId(index)"
+                [class.is-active]="index === active()"
+                [attr.aria-selected]="index === active()"
                 [attr.aria-label]="ariaLabel(choice)"
                 tabindex="-1"
                 (click)="choose(choice)"
                 (keydown.enter)="choose(choice)"
-                (mouseenter)="active.set(choice.index)"
+                (mouseenter)="active.set(index)"
               >
-                <span class="branch-panel__name">
-                  <span class="branch-panel__marker" aria-hidden="true">{{ choice.branch.current ? '●' : '' }}</span>
-                  {{ choice.label }}
+                <span class="option__dot" [class]="'option__dot option__dot--' + (choice.kind === 'worktree' ? 'agent' : group.id)" aria-hidden="true"></span>
+                <span class="option__text">
+                  <span class="option__title">
+                    <span class="option__name mono" [class.option__name--merged]="choice.merged" [title]="choice.name">{{ choice.name }}</span>
+                    @for (place of choice.places; track place.text) {
+                      <span class="where" [class]="'where where--' + place.tone">{{ place.text }}</span>
+                    }
+                  </span>
+                  <span class="option__sub" [title]="choice.sub">{{ choice.sub }}</span>
                 </span>
-                @if (choice.branch.ahead > 0 || choice.branch.behind > 0) {
-                  <span class="menu__hint">{{ choice.branch.ahead > 0 ? '↑' + choice.branch.ahead : '' }} {{ choice.branch.behind > 0 ? '↓' + choice.branch.behind : '' }}</span>
-                }
+                <span class="option__side">{{ sideOf(choice) }}</span>
               </li>
             }
           </ul>
         </li>
-      } @empty {
-        <li class="branch-panel__empty">{{ store.loaded() ? 'No branch with this name.' : 'Loading…' }}</li>
+      }
+      @if (filter() === '' && !showMerged() && merged() > 0) {
+        <li class="fold" role="none">
+          <span class="option__dot option__dot--merged" aria-hidden="true"></span>
+          <span><b>{{ merged() }} merged into {{ head().name }}</b> · everything in them is in {{ head().name }}</span>
+          <button type="button" class="link fold__show" (click)="showMerged.set(true)">Show</button>
+        </li>
+      }
+      @if (create(); as fresh) {
+        @let index = choices().length - 1;
+        <li
+          class="option option--create"
+          role="option"
+          [id]="optionId(index)"
+          [class.is-active]="index === active()"
+          [attr.aria-selected]="index === active()"
+          [attr.aria-label]="ariaLabel(fresh)"
+          tabindex="-1"
+          (click)="choose(fresh)"
+          (keydown.enter)="choose(fresh)"
+          (mouseenter)="active.set(index)"
+        >
+          <span class="option__plus" aria-hidden="true">+</span>
+          <span class="option__text">
+            <span class="option__title">New branch <span class="mono">{{ fresh.name }}</span></span>
+            <span class="option__sub">{{ fresh.sub }}</span>
+          </span>
+          <span class="option__side keys"><kbd class="key">Ctrl</kbd><span class="keys__plus">+</span><kbd class="key">Enter</kbd></span>
+        </li>
+      }
+      @if (!store.loaded()) {
+        <li class="branch-panel__empty" role="none">Loading…</li>
+      } @else if (choices().length === 0 && filter() !== '') {
+        <li class="branch-panel__empty" role="none">No branch with this name.</li>
+      } @else if (filter() === '' && groups()[0]?.choices?.length === 0 && merged() === 0) {
+        <li class="branch-panel__empty" role="none">{{ head().name }} is the only branch.</li>
       }
     </ul>
 
@@ -89,12 +158,43 @@
           <app-ask-claude [error]="store.actionError()" (click)="close()" />
         </div>
       </div>
+    } @else if (chosen(); as choice) {
+      @let outlook = chosenOutlook();
+      @if (choice.kind === 'worktree') {
+        <p class="what" role="status"><b>{{ choice.name }} is checked out in a worktree.</b> Enter opens it there.</p>
+      } @else if (choice.kind === 'create') {
+        <p class="what" role="status">
+          <b>New branch {{ choice.name }}.</b>
+          {{ changedCount() === 0 ? 'It starts where you are now.' : comesAlong(changedCount()) + '.' }}
+        </p>
+      } @else if (outlook !== null && outlook.clashes.length > 0) {
+        <div class="what what--warn" role="status">
+          <span>
+            <b>{{ choice.name }} also changes {{ clashText(outlook) }}</b>, which you changed too. Git would stop the switch.
+          </span>
+          <button type="button" class="button button--small" title="Stashes your changes, switches, and puts them back" (click)="stashAndSwitch(choice)">
+            Stash and switch
+          </button>
+        </div>
+      } @else {
+        <p class="what" role="status">
+          <b>{{ choice.kind === 'checkout' ? 'Check out' : 'Switch to' }} {{ choice.name }}.</b>
+          @if (outlook !== null) {
+            @if (outlook.changed === 0) {
+              Nothing is changed here, so nothing has to come along.
+            } @else {
+              {{ comesAlong(outlook.changed) }}{{ outlook.complete ? (outlook.changed === 1 ? '; it is not changed there' : '; none of them is changed there') : '' }}.
+            }
+          }
+        </p>
+      }
     }
 
-    <div class="menu__separator" role="separator"></div>
-    <div class="branch-panel__footer">
-      <button type="button" class="button button--small" [disabled]="store.busy()" (click)="create()">New branch…</button>
-      <a class="button button--small" routerLink="/branches" (click)="close()">All branches</a>
+    <div class="foot">
+      <button type="button" class="button button--small" [disabled]="store.busy()" (click)="newBranch()">New branch…</button>
+      <span class="foot__spacer"></span>
+      <a class="link" routerLink="/branches" (click)="close()">All branches</a>
+      <span class="keys" aria-hidden="true"><kbd class="key">Ctrl</kbd><span class="keys__plus">+</span><kbd class="key">3</kbd></span>
     </div>
   </div>
 </ng-template>

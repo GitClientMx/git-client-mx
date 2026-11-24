@@ -1,0 +1,80 @@
+// Het repository-paneel (canvas D22); het gedeelde staat in panel.scss.
+.repo-panel {
+  &__list {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0 0 6px;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  &__empty {
+    padding: var(--space-2) var(--space-3);
+    color: var(--color-text-muted);
+  }
+}
+
+.current {
+  &__actions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: flex-end;
+  }
+}
+
+.option--repo {
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+
+  .option__sub {
+    font-size: 11.5px;
+  }
+}
+
+// De tegel van een repository: zijn eerste letter, in een tint die bij zijn naam hoort.
+.tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+
+  &--0 {
+    background: color-mix(in srgb, var(--graph-7, #bc4c00) 14%, transparent);
+    color: var(--graph-7, #bc4c00);
+  }
+
+  &--1 {
+    background: color-mix(in srgb, var(--graph-0, #2f6fde) 14%, transparent);
+    color: var(--graph-0, #2f6fde);
+  }
+
+  &--2 {
+    background: color-mix(in srgb, var(--graph-2, #1a7f37) 14%, transparent);
+    color: var(--graph-2, #1a7f37);
+  }
+
+  &--3 {
+    background: color-mix(in srgb, var(--graph-4, #8250df) 14%, transparent);
+    color: var(--graph-4, #8250df);
+  }
+
+  &--4 {
+    background: color-mix(in srgb, var(--graph-6, #0e7c86) 14%, transparent);
+    color: var(--graph-6, #0e7c86);
+  }
+
+  &--clone {
+    background: color-mix(in srgb, var(--color-success) 14%, transparent);
+    color: var(--color-success);
+  }
+}
+
+.current__tile.tile {
+  width: 32px;
+  height: 32px;
+}

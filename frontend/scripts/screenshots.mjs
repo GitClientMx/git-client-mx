@@ -684,7 +684,7 @@ async function guideShots() {
   // Repository health, op een kopie met bestanden waar Windows over struikelt.
   page = await open(unhealthy);
   await page.locator('.trigger', { has: page.locator('.trigger__label', { hasText: 'Repository' }) }).click();
-  await page.getByRole('menuitem', { name: /Repository health/ }).click();
+  await page.getByRole('button', { name: 'Repository health…' }).click();
   await page.getByText('Long paths').first().waitFor();
   await shot(page, 'health');
   await page.context().close();
