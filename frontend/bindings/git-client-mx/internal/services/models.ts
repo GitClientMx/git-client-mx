@@ -3290,6 +3290,34 @@ export enum DiffArea {
 };
 
 /**
+ * ContextLine is een regel uit een bestand, met zijn nummer (vanaf 1).
+ */
+export class ContextLine {
+    "line": number;
+    "text": string;
+
+    /** Creates a new ContextLine instance. */
+    constructor($$source: Partial<ContextLine> = {}) {
+        if (!("line" in $$source)) {
+            this["line"] = 0;
+        }
+        if (!("text" in $$source)) {
+            this["text"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ContextLine instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ContextLine {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ContextLine($$parsedSource as Partial<ContextLine>);
+    }
+}
+
+/**
  * DiffHotspots zijn de hotspots onder de bestanden van een diff.
  */
 export class DiffHotspots {
@@ -3726,6 +3754,38 @@ export class FileContent {
 }
 
 /**
+ * FileCount is hoeveel regels in een bestand passen: ook voorbij de grenzen van Matches.
+ */
+export class FileCount {
+    "repository": string;
+    "path": string;
+    "count": number;
+
+    /** Creates a new FileCount instance. */
+    constructor($$source: Partial<FileCount> = {}) {
+        if (!("repository" in $$source)) {
+            this["repository"] = "";
+        }
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("count" in $$source)) {
+            this["count"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new FileCount instance from a string or object.
+     */
+    static createFrom($$source: any = {}): FileCount {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new FileCount($$parsedSource as Partial<FileCount>);
+    }
+}
+
+/**
  * FileDiff is de diff van één bestand. Zonder hunks, binair en te groot betekent: er is
  * inhoudelijk niets te tonen, hooguit een andere modus of naam.
  * 
@@ -3964,6 +4024,11 @@ export class FileSearch {
     "matches": FileMatch[];
 
     /**
+     * Files zijn alle bestanden met een treffer, met hun aantal, in de volgorde van git (per repository).
+     */
+    "files": FileCount[];
+
+    /**
      * Searched is in hoeveel repositories gezocht is.
      */
     "searched": number;
@@ -3985,6 +4050,9 @@ export class FileSearch {
         if (!("matches" in $$source)) {
             this["matches"] = [];
         }
+        if (!("files" in $$source)) {
+            this["files"] = [];
+        }
         if (!("searched" in $$source)) {
             this["searched"] = 0;
         }
@@ -4003,13 +4071,17 @@ export class FileSearch {
      */
     static createFrom($$source: any = {}): FileSearch {
         const $$createField0_0 = $$createType71;
-        const $$createField2_0 = $$createType6;
+        const $$createField1_0 = $$createType231;
+        const $$createField3_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("matches" in $$parsedSource) {
             $$parsedSource["matches"] = $$createField0_0($$parsedSource["matches"]);
         }
+        if ("files" in $$parsedSource) {
+            $$parsedSource["files"] = $$createField1_0($$parsedSource["files"]);
+        }
         if ("skipped" in $$parsedSource) {
-            $$parsedSource["skipped"] = $$createField2_0($$parsedSource["skipped"]);
+            $$parsedSource["skipped"] = $$createField3_0($$parsedSource["skipped"]);
         }
         return new FileSearch($$parsedSource as Partial<FileSearch>);
     }
@@ -4031,6 +4103,17 @@ export class FileSearchOptions {
     "caseSensitive": boolean;
 
     /**
+     * WholeWord laat alleen hele woorden passen.
+     */
+    "wholeWord": boolean;
+
+    /**
+     * Paths beperkt waar gezocht wordt: mappen en patronen vanaf de root, zoals "docs/" of "*.ts". Met een "!"
+     * ervoor blijven ze erbuiten ("!*.spec.ts"). Leeg is overal.
+     */
+    "paths": string[];
+
+    /**
      * All zoekt in alle repositories die open of recent zijn, niet alleen in die van de tab.
      */
     "all": boolean;
@@ -4046,6 +4129,12 @@ export class FileSearchOptions {
         if (!("caseSensitive" in $$source)) {
             this["caseSensitive"] = false;
         }
+        if (!("wholeWord" in $$source)) {
+            this["wholeWord"] = false;
+        }
+        if (!("paths" in $$source)) {
+            this["paths"] = [];
+        }
         if (!("all" in $$source)) {
             this["all"] = false;
         }
@@ -4057,7 +4146,11 @@ export class FileSearchOptions {
      * Creates a new FileSearchOptions instance from a string or object.
      */
     static createFrom($$source: any = {}): FileSearchOptions {
+        const $$createField4_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("paths" in $$parsedSource) {
+            $$parsedSource["paths"] = $$createField4_0($$parsedSource["paths"]);
+        }
         return new FileSearchOptions($$parsedSource as Partial<FileSearchOptions>);
     }
 }
@@ -5986,6 +6079,46 @@ export class LessonList {
             $$parsedSource["candidates"] = $$createField1_0($$parsedSource["candidates"]);
         }
         return new LessonList($$parsedSource as Partial<LessonList>);
+    }
+}
+
+/**
+ * LineChange is de commit die een regel het laatst veranderde.
+ */
+export class LineChange {
+    "hash": string;
+    "author": string;
+    "when": Date;
+    "summary": string;
+
+    /** Creates a new LineChange instance. */
+    constructor($$source: Partial<LineChange> = {}) {
+        if (!("hash" in $$source)) {
+            this["hash"] = "";
+        }
+        if (!("author" in $$source)) {
+            this["author"] = "";
+        }
+        if (!("when" in $$source)) {
+            this["when"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("summary" in $$source)) {
+            this["summary"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new LineChange instance from a string or object.
+     */
+    static createFrom($$source: any = {}): LineChange {
+        const $$createField2_0 = $Create.DateFromTime;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("when" in $$parsedSource) {
+            $$parsedSource["when"] = $$createField2_0($$parsedSource["when"]);
+        }
+        return new LineChange($$parsedSource as Partial<LineChange>);
     }
 }
 
@@ -11331,6 +11464,51 @@ export enum ScopeReason {
 };
 
 /**
+ * SearchContext is een treffer in zijn bestand: de regels eromheen, en wie de regel het laatst veranderde.
+ */
+export class SearchContext {
+    "lines": ContextLine[];
+
+    /**
+     * Last is de commit die de regel het laatst veranderde; nil als de regel nog niet gecommit is (Uncommitted) of als
+     * git het niet kon zeggen.
+     */
+    "last": LineChange | null;
+    "uncommitted": boolean;
+
+    /** Creates a new SearchContext instance. */
+    constructor($$source: Partial<SearchContext> = {}) {
+        if (!("lines" in $$source)) {
+            this["lines"] = [];
+        }
+        if (!("last" in $$source)) {
+            this["last"] = null;
+        }
+        if (!("uncommitted" in $$source)) {
+            this["uncommitted"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SearchContext instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SearchContext {
+        const $$createField0_0 = $$createType233;
+        const $$createField1_0 = $$createType235;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("lines" in $$parsedSource) {
+            $$parsedSource["lines"] = $$createField0_0($$parsedSource["lines"]);
+        }
+        if ("last" in $$parsedSource) {
+            $$parsedSource["last"] = $$createField1_0($$parsedSource["last"]);
+        }
+        return new SearchContext($$parsedSource as Partial<SearchContext>);
+    }
+}
+
+/**
  * SearchProgress is hoe ver een zoekopdracht in de wijzigingen is.
  */
 export class SearchProgress {
@@ -15307,3 +15485,9 @@ const $$createType226 = WorktreeInfo.createFrom;
 const $$createType227 = $Create.Array($$createType226);
 const $$createType228 = WorktreeGroup.createFrom;
 const $$createType229 = $Create.Array($$createType228);
+const $$createType230 = FileCount.createFrom;
+const $$createType231 = $Create.Array($$createType230);
+const $$createType232 = ContextLine.createFrom;
+const $$createType233 = $Create.Array($$createType232);
+const $$createType234 = LineChange.createFrom;
+const $$createType235 = $Create.Nullable($$createType234);

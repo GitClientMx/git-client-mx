@@ -1,106 +1,241 @@
-<form class="search" (submit)="submit($event)" role="search">
-  <input
-    class="search__query"
-    type="search"
-    placeholder="Search in files, e.g. a function name or a piece of text"
-    aria-label="Search in files"
-    spellcheck="false"
-    autocomplete="off"
-    [value]="store.query()"
-    (input)="store.query.set(value($event))"
-  />
-  <button type="submit" class="button button--primary" [disabled]="store.query().trim() === '' || store.running()">Search</button>
-  @if (store.running()) {
-    <button type="button" class="button" (click)="store.cancel()">Cancel</button>
-  }
-</form>
+<header class="bar">
+  <div class="bar__row" role="search">
+    <span class="query" [class.query--busy]="store.running()">
+      <app-icon name="search" [size]="16" />
+      <input
+        #field
+        class="query__input search__query"
+        type="text"
+        placeholder="Search in files, e.g. a function name or a piece of text"
+        aria-label="Search in files"
+        spellcheck="false"
+        autocomplete="off"
+        [value]="store.query()"
+        (input)="onQuery($event)"
+        (keydown)="onKey($event)"
+      />
+      <button type="button" class="toggle" title="Match case" aria-label="Match case" [attr.aria-pressed]="store.caseSensitive()" (click)="toggle('caseSensitive')">Aa</button>
+      <button type="button" class="toggle" title="Whole words only" aria-label="Whole words" [attr.aria-pressed]="store.wholeWord()" (click)="toggle('wholeWord')">ab|</button>
+      <button
+        type="button"
+        class="toggle"
+        title="Read what you type as a regular expression (extended syntax), e.g. foo(bar|baz)"
+        aria-label="Regular expression"
+        [attr.aria-pressed]="store.regex()"
+        (click)="toggle('regex')"
+      >
+        .*
+      </button>
+      @if (store.query() !== '') {
+        <span class="query__divider" aria-hidden="true"></span>
+        <button type="button" class="toggle" title="Clear (Esc)" aria-label="Clear" (click)="clear()"><app-icon name="close" [size]="13" /></button>
+      }
+    </span>
 
-<div class="options">
-  <label class="options__item" title="Only match the exact upper and lower case you typed">
-    <input type="checkbox" [checked]="store.caseSensitive()" (change)="store.caseSensitive.set($any($event.target).checked)" />
-    Match case
-  </label>
-  <label class="options__item" title="Read what you type as a regular expression (extended syntax), e.g. foo(bar|baz)">
-    <input type="checkbox" [checked]="store.regex()" (change)="store.regex.set($any($event.target).checked)" />
-    Regular expression
-  </label>
-  <label class="options__item" title="Also search the other open repositories and the recent ones">
-    <input type="checkbox" [checked]="store.allRepositories()" (change)="store.allRepositories.set($any($event.target).checked)" />
-    All repositories
-  </label>
-</div>
+    <label class="in" title="Folders and patterns from the root, separated by commas. A ! leaves them out.">
+      <span class="in__label">In</span>
+      <input
+        class="in__input"
+        type="text"
+        placeholder="all files — e.g. src/, *.ts, !*.spec.ts"
+        aria-label="Search in these folders and patterns"
+        spellcheck="false"
+        autocomplete="off"
+        [value]="store.paths()"
+        (input)="onPaths($event)"
+        (keydown)="onKey($event)"
+      />
+    </label>
+
+    <button type="button" class="button scope" [cdkMenuTriggerFor]="scopeMenu" aria-label="Where to search">
+      <app-icon name="folder" [size]="14" />
+      {{ store.allRepositories() ? 'All repositories' : 'This repository' }}
+      <app-icon name="chevron" [size]="11" />
+    </button>
+    <ng-template #scopeMenu>
+      <div class="menu" cdkMenu>
+        <button type="button" class="menu__item" cdkMenuItemRadio [cdkMenuItemChecked]="!store.allRepositories()" (cdkMenuItemTriggered)="setScope(false)">
+          <app-icon name="check" [size]="14" />
+          <span>This repository</span>
+        </button>
+        <button type="button" class="menu__item" cdkMenuItemRadio [cdkMenuItemChecked]="store.allRepositories()" (cdkMenuItemTriggered)="setScope(true)">
+          <app-icon name="check" [size]="14" />
+          <span>All repositories</span>
+          <span class="menu__hint">open and recent</span>
+        </button>
+      </div>
+    </ng-template>
+
+    @if (store.running()) {
+      <button type="button" class="quiet" (click)="store.cancel()">Cancel</button>
+    }
+  </div>
+
+  @if (store.result(); as result) {
+    @if (result.matches.length > 0) {
+      <div class="bar__row bar__row--facets">
+        <p class="summary" role="status">
+          <strong>{{ plural(store.total(), 'match', 'matches') }}</strong> in {{ plural(store.fileCount(), 'file') }}
+          @if (store.groups().length > 1 || result.searched > 1) {
+            in {{ plural(result.searched, 'repository', 'repositories') }}
+          }
+        </p>
+        @if (store.folders().length > 0 || store.kinds().length > 0) {
+          <span class="facets" role="group" aria-label="Show only">
+            <button type="button" class="chip" [attr.aria-pressed]="store.filter() === null" (click)="store.setFilter(null)">
+              All <b>{{ store.total() }}</b>
+            </button>
+            @for (facet of store.folders(); track facet.key) {
+              <button type="button" class="chip" [attr.aria-pressed]="store.filter() === facet.key" (click)="store.setFilter(facet.key)">
+                <span class="mono">{{ facet.label }}</span> <b>{{ facet.count }}</b>
+              </button>
+            }
+            @if (store.folders().length > 0 && store.kinds().length > 0) {
+              <span class="facets__divider" aria-hidden="true"></span>
+            }
+            @for (facet of store.kinds(); track facet.key) {
+              <button type="button" class="chip" [attr.aria-pressed]="store.filter() === facet.key" (click)="store.setFilter(facet.key)">
+                <span class="mono">{{ facet.label }}</span> <b>{{ facet.count }}</b>
+              </button>
+            }
+          </span>
+        }
+        <span class="bar__spacer"></span>
+        <button type="button" class="quiet" (click)="store.toggleAll()">{{ store.allCollapsed() ? 'Expand files' : 'Collapse files' }}</button>
+        <button type="button" class="quiet" (click)="copyResults()">{{ copied() ? 'Copied' : 'Copy results' }}</button>
+      </div>
+    }
+    @if (result.truncated || result.skipped.length > 0) {
+      <div class="notes">
+        @if (result.truncated) {
+          <span class="note">The list stops at {{ result.matches.length }} lines; the counts are complete. Narrow the search, or search one file, to see every line.</span>
+        }
+        @if (result.skipped.length > 0) {
+          <span class="note">Could not search {{ result.skipped.join(', ') }}.</span>
+        }
+      </div>
+    }
+  }
+</header>
 
 @if (store.error(); as error) {
   <app-error-banner [message]="describe(error)" [detail]="error.detail" [closable]="false" />
 }
 
-@if (store.running()) {
-  <p class="message" role="status">Searching…</p>
-} @else if (store.result(); as result) {
-  <p class="summary" role="status">
-    <span>
-      <strong>{{ plural(result.matches.length, 'match', 'matches') }}</strong>
-      @if (result.matches.length > 0) {
-        in {{ plural(store.fileCount(), 'file') }}
-      }
-      for <strong class="summary__query selectable">{{ store.searched() }}</strong>
-      @if (store.groups().length > 1) {
-        in {{ plural(store.groups().length, 'repository', 'repositories') }}
-      }
-    </span>
-    @if (result.truncated) {
-      <span class="summary__note summary__note--warning">Showing the first {{ result.matches.length }}. Narrow the search to see the rest.</span>
-    }
-    @if (result.skipped.length > 0) {
-      <span class="summary__note summary__note--warning">Could not search {{ result.skipped.join(', ') }}.</span>
-    }
-  </p>
-
+@if (store.result(); as result) {
   @if (result.matches.length === 0) {
-    <p class="message">
-      Nothing found. Check the spelling{{ store.regex() ? ' and the expression' : '' }}, or turn off Match case
-      @if (!store.allRepositories()) {
-        or search all repositories
+    <section class="nothing" aria-label="Nothing found">
+      <p class="nothing__title">
+        No matches for <span class="mono">{{ store.searched() }}</span>
+        @if (store.paths().trim() !== '') {
+          in <span class="mono">{{ store.paths().trim() }}</span>
+        }
+      </p>
+      @if (widenings().length > 0) {
+        <p class="nothing__lead">Check the spelling{{ store.regex() ? ' and the expression' : '' }}, or widen the search:</p>
+        <ul class="nothing__ways">
+          @for (way of widenings(); track way.label) {
+            <li class="card way">
+              <span>{{ way.text }}</span>
+              <button type="button" class="button" (click)="widen(way)">{{ way.label }}</button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="nothing__lead">Check the spelling{{ store.regex() ? ' and the expression' : '' }}. Binary files and files git ignores are not searched.</p>
       }
-      .
-    </p>
-  }
+    </section>
+  } @else {
+    <div class="body">
+      <div class="results" role="listbox" aria-label="Matches" tabindex="-1" (keydown)="onKey($event)">
+        @for (group of store.groups(); track group.repository) {
+          <section class="group" [attr.aria-label]="group.name">
+            @if (store.groups().length > 1) {
+              <h2 class="group__title">
+                {{ group.name }} <span class="group__path selectable">{{ group.repository }}</span>
+                <span class="group__count">{{ plural(group.count, 'match', 'matches') }}</span>
+              </h2>
+            }
+            @for (file of group.files; track file.key) {
+              <div class="file">
+                <button
+                  type="button"
+                  class="file__title"
+                  [title]="file.path"
+                  [attr.aria-expanded]="!store.isCollapsed(file)"
+                  (click)="store.toggleCollapsed(file.key)"
+                >
+                  <app-icon class="file__chevron" name="chevron" [size]="11" />
+                  <span class="file__badge" [attr.data-kind]="kindOf(file.path)">{{ badge(file.path) }}</span>
+                  <span class="file__name">{{ split(file.path).file }}</span>
+                  <span class="file__directory mono">{{ split(file.path).directory }}</span>
+                  <span class="file__count">{{ plural(file.count, 'match', 'matches') }}</span>
+                </button>
+                @if (!store.isCollapsed(file)) {
+                  <ul class="file__list">
+                    @for (match of store.shown(file); track match.line) {
+                      <li>
+                        <button
+                          type="button"
+                          class="match"
+                          role="option"
+                          [class.match--selected]="isSelected(match)"
+                          [attr.aria-selected]="isSelected(match)"
+                          [title]="'Line ' + match.line + ' — double-click to open in Blame'"
+                          (click)="choose(match)"
+                          (dblclick)="openMatch(match)"
+                        >
+                          <span class="match__line mono">{{ match.line }}</span>
+                          <code class="match__text">@for (part of parts(match.text); track $index) {@if (part.hit) {<mark class="match__hit">{{ part.text }}</mark>} @else {{{ part.text }}}}</code>
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                  @if (hidden(file) > 0) {
+                    @if (!store.isExpanded(file) && file.matches.length > store.shown(file).length) {
+                      <button type="button" class="file__more" (click)="store.expand(file.key)">and {{ hidden(file) }} more in this file</button>
+                    } @else {
+                      <span class="file__more file__more--note">
+                        {{ file.matches.length === 0 ? 'Lines not listed' : 'The list stopped here' }}: {{ hidden(file) }} more.
+                        <button type="button" class="link" (click)="onlyThisFile(file)">Search only this file</button>
+                      </span>
+                    }
+                  }
+                }
+              </div>
+            }
+          </section>
+        }
+      </div>
 
-  <div class="results">
-    @for (group of store.groups(); track group.repository) {
-      <section class="group" [attr.aria-label]="group.name">
-        @if (store.groups().length > 1) {
-          <h2 class="group__title">
-            {{ group.name }} <span class="group__path selectable">{{ group.repository }}</span>
-            <span class="group__count">{{ plural(group.count, 'match', 'matches') }}</span>
-          </h2>
-        }
-        @for (file of group.files; track file.path) {
-          <div class="file">
-            <h3 class="file__title selectable" [title]="file.path">
-              <span class="file__directory">{{ split(file.path).directory }}</span
-              ><span class="file__name">{{ split(file.path).file }}</span>
-              <span class="file__count">{{ file.matches.length }}</span>
-            </h3>
-            <ul class="file__list">
-              @for (match of file.matches; track match.line) {
-                <li>
-                  <button type="button" class="match" [title]="'Open ' + match.path + ' at line ' + match.line" (click)="open(match)">
-                    <span class="match__line">{{ match.line }}</span>
-                    <code class="match__text">@for (part of parts(match.text); track $index) {@if (part.hit) {<mark class="match__hit">{{ part.text }}</mark>} @else {{{ part.text }}}}</code>
-                  </button>
-                </li>
-              }
-            </ul>
-          </div>
-        }
-      </section>
-    }
-  </div>
-} @else {
-  <div class="empty">
-    <p class="empty__title">Find text in your files</p>
-    <p>Search this repository, or tick All repositories to include the other open and recent ones. Binary files and files git ignores are left out.</p>
-    <p>Click a result to see that file at the right line.</p>
+      <app-search-preview #preview class="preview" />
+    </div>
+  }
+} @else if (!store.running()) {
+  <div class="start">
+    <section class="card start__card" aria-label="Recent searches">
+      <span class="caps">Recent</span>
+      @if (store.recent().length > 0) {
+        <ul class="recent">
+          @for (entry of store.recent(); track $index) {
+            <li>
+              <button type="button" class="recent__item" (click)="repeat(entry)">
+                <span class="mono recent__query">{{ entry.query }}</span>
+                <span class="recent__where">{{ entry.all ? 'all repositories' : 'this repository' }}{{ entry.paths !== '' ? ' · ' + entry.paths : '' }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="start__muted">Searches you open a match from show up here.</p>
+      }
+    </section>
+    <section class="card start__card" aria-label="What the field can do">
+      <span class="caps">The field can</span>
+      <p><span class="toggle toggle--static">Aa</span> match case, <span class="toggle toggle--static">ab|</span> whole words, <span class="toggle toggle--static">.*</span> regular expressions.</p>
+      <p><b>In</b> takes folders and patterns from the root: <span class="mono">src/, *.go</span>. A <span class="mono">!</span> leaves them out.</p>
+      <p>It searches as you type. Binary files and files git ignores are skipped.</p>
+      <p class="start__muted">Looking for a commit instead? Use the search in History.</p>
+    </section>
   </div>
 }

@@ -53,6 +53,32 @@ func (s *BrowseService) OpenInEditor(ctx context.Context, root, hash, path, edit
 		return &Error{Code: CodeInternal, Detail: err.Error()}
 	}
 
+	return s.open(editor, file)
+}
+
+// OpenWorkingFile opent bestand path uit de werkmap van root in de editor van de gebruiker: het echte bestand, om te
+// bewerken (Search, Open in editor). editor is als bij OpenInEditor.
+func (s *BrowseService) OpenWorkingFile(_ context.Context, root, path, editor string) error {
+	if err := s.workspace.require(root); err != nil {
+		return err
+	}
+	if s.opener == nil {
+		return &Error{Code: CodeUnsupported, Detail: "opening a file in an editor is only possible in the desktop app"}
+	}
+	if err := validPath(path); err != nil {
+		return err
+	}
+
+	file := filepath.Join(root, filepath.FromSlash(path))
+	if info, err := os.Stat(file); err != nil || info.IsDir() {
+		return &Error{Code: CodeNotFound, Detail: path}
+	}
+
+	return s.open(editor, file)
+}
+
+// open opent file met de opener, en vertaalt wat misgaat naar een fout voor de frontend.
+func (s *BrowseService) open(editor, file string) error {
 	if err := s.opener(editor, file); err != nil {
 		switch {
 		case errors.Is(err, exec.ErrNotFound), errors.Is(err, os.ErrNotExist):

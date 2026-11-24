@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -138,8 +139,9 @@ func TestSearchFilesInAllRepositoriesIncludesRecentOnesAndSkipsMissingOnes(t *te
 func TestSearchFilesLimitsWhatOneFileAndOneRepositoryGive(t *testing.T) {
 	t.Parallel()
 
+	// 20 bestanden met elk meer regels dan maxMatchesPerFile: samen meer dan maxMatchesPerRepository.
 	var many strings.Builder
-	for range 20 {
+	for range maxMatchesPerFile + 20 {
 		many.WriteString("treffer\n")
 	}
 	files := map[string]string{}
@@ -164,6 +166,108 @@ func TestSearchFilesLimitsWhatOneFileAndOneRepositoryGive(t *testing.T) {
 		if count > maxMatchesPerFile {
 			t.Errorf("%s gave %d matches, at most %d", path, count, maxMatchesPerFile)
 		}
+	}
+	// De aantallen per bestand zijn wel volledig: alle 20 bestanden, elk met al hun regels.
+	if len(result.Files) != 20 {
+		t.Fatalf("files = %d, want 20", len(result.Files))
+	}
+	for _, file := range result.Files {
+		if file.Count != maxMatchesPerFile+20 || file.Repository != e.root {
+			t.Errorf("file = %+v, want %d matches", file, maxMatchesPerFile+20)
+		}
+	}
+}
+
+func TestSearchFilesByWholeWordAndOnlyInSomePaths(t *testing.T) {
+	t.Parallel()
+
+	e := searchRepo(t, map[string]string{
+		"docs/a.md":        "de cockpit\nde cockpits\n",
+		"src/b.ts":         "cockpit()\n",
+		"src/b.spec.ts":    "cockpit()\n",
+		"README.md":        "cockpit\n",
+		"src/deep/c.ts":    "cockpit\n",
+		"src/deep/c.ts.md": "cockpit\n",
+	})
+	service := NewSearchService(e.workspace, nil)
+	ctx := context.Background()
+
+	paths := func(result FileSearch) []string {
+		var files []string
+		for _, file := range result.Files {
+			files = append(files, file.Path+":"+strconv.Itoa(file.Count))
+		}
+		slices.Sort(files)
+
+		return files
+	}
+
+	// Hele woorden: "cockpits" past niet.
+	word, err := service.Files(ctx, e.root, FileSearchOptions{Query: "cockpit", WholeWord: true, Paths: []string{"docs/"}})
+	if err != nil || !slices.Equal(paths(word), []string{"docs/a.md:1"}) {
+		t.Errorf("whole word in docs/ = %v, %v", paths(word), err)
+	}
+
+	// Een patroon geldt in elke map; met "!" blijft iets erbuiten; "/" voorop is de root.
+	ts, err := service.Files(ctx, e.root, FileSearchOptions{Query: "cockpit", Paths: []string{"*.ts", " !*.spec.ts ", ""}})
+	if err != nil || !slices.Equal(paths(ts), []string{"src/b.ts:1", "src/deep/c.ts:1"}) {
+		t.Errorf("*.ts without specs = %v, %v", paths(ts), err)
+	}
+	onlyOut, err := service.Files(ctx, e.root, FileSearchOptions{Query: "cockpit", Paths: []string{"!src/", "/README.md"}})
+	if err != nil || !slices.Equal(paths(onlyOut), []string{"README.md:1"}) {
+		t.Errorf("README.md without src/ = %v, %v", paths(onlyOut), err)
+	}
+
+	for _, bad := range [][]string{{"../buiten"}, {":(top)x"}, {"a\x00b"}, slices.Repeat([]string{"a"}, maxSearchPaths+1)} {
+		if _, err := service.Files(ctx, e.root, FileSearchOptions{Query: "cockpit", Paths: bad}); !isCode(err, CodeInvalidArgument) {
+			t.Errorf("paths %q: err = %v, want invalid_argument", bad, err)
+		}
+	}
+}
+
+func TestSearchContextGivesTheLinesAroundAMatchAndWhoLastChangedIt(t *testing.T) {
+	t.Parallel()
+
+	var lines strings.Builder
+	for i := 1; i <= 30; i++ {
+		lines.WriteString("regel " + strconv.Itoa(i) + "\n")
+	}
+	e := searchRepo(t, map[string]string{"a.txt": lines.String()})
+	service := NewSearchService(e.workspace, nil)
+	ctx := context.Background()
+
+	got, err := service.Context(ctx, e.root, e.root, "a.txt", 15)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Lines) != 2*searchContextLines+1 || got.Lines[0].Line != 5 || got.Lines[10].Text != "regel 15" || got.Lines[20].Line != 25 {
+		t.Errorf("lines = %+v", got.Lines)
+	}
+	if got.Last == nil || got.Last.Summary != "bestanden" || len(got.Last.Hash) != 40 || got.Uncommitted {
+		t.Errorf("last = %+v, uncommitted %v", got.Last, got.Uncommitted)
+	}
+
+	// Aan het begin van het bestand minder regels ervoor; een regel die nog niet gecommit is, heeft geen commit.
+	e.write("a.txt", "nieuw\n"+lines.String())
+	first, err := service.Context(ctx, e.root, e.root, "a.txt", 1)
+	if err != nil || len(first.Lines) != searchContextLines+1 || first.Lines[0].Text != "nieuw" || !first.Uncommitted || first.Last != nil {
+		t.Errorf("first = %+v, %v", first, err)
+	}
+
+	// Alleen in een repository waar Search zoekt, en alleen binnen die repository.
+	other := searchRepo(t, map[string]string{"b.txt": "x\n"})
+	if _, err := service.Context(ctx, e.root, other.root, "b.txt", 1); !isCode(err, CodeInvalidArgument) {
+		t.Errorf("other repository: err = %v, want invalid_argument", err)
+	}
+	if _, err := service.Context(ctx, e.root, e.root, "../a.txt", 1); !isCode(err, CodeInvalidArgument) {
+		t.Errorf("outside: err = %v, want invalid_argument", err)
+	}
+	if _, err := service.Context(ctx, e.root, e.root, "weg.txt", 1); !isCode(err, CodeNotFound) {
+		t.Errorf("missing file: err = %v, want not_found", err)
+	}
+	withRecent := NewSearchService(e.workspace, fakeRecents{items: []settings.Recent{{Path: other.root}}})
+	if got, err := withRecent.Context(ctx, e.root, other.root, "b.txt", 1); err != nil || len(got.Lines) != 1 {
+		t.Errorf("recent repository = %+v, %v", got, err)
 	}
 }
 

@@ -196,3 +196,38 @@ func TestBrowseOpenInEditorRefusesWhatItCannotOpen(t *testing.T) {
 		t.Error("without an opener there is no error")
 	}
 }
+
+func TestBrowseOpensAWorkingFileInTheEditorItself(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	e.commit("a.txt", "a")
+	ctx := context.Background()
+
+	var files []string
+	service := NewBrowseService(e.workspace, func(_, file string) error {
+		files = append(files, file)
+
+		return nil
+	})
+
+	// Het echte bestand in de werkmap, geen kopie: wat de gebruiker daar wijzigt, telt.
+	if err := service.OpenWorkingFile(ctx, e.root, "a.txt", ""); err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 1 || files[0] != filepath.Join(e.root, "a.txt") {
+		t.Errorf("files = %q", files)
+	}
+
+	for name, path := range map[string]string{"outside": "../a.txt", "empty": "", "missing": "weg.txt", "folder": "."} {
+		if err := service.OpenWorkingFile(ctx, e.root, path, ""); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+	}
+	if len(files) != 1 {
+		t.Errorf("the opener ran for a refused request: %q", files)
+	}
+	if err := NewBrowseService(e.workspace, nil).OpenWorkingFile(ctx, e.root, "a.txt", ""); err == nil {
+		t.Error("without an opener there is no error")
+	}
+}

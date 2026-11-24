@@ -1,21 +1,30 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { Clipboard } from '@angular/cdk/clipboard';
+import { CdkMenu, CdkMenuItemRadio, CdkMenuTrigger } from '@angular/cdk/menu';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, inject, signal, viewChild } from '@angular/core';
 
-import { FileNavigation } from '../../core/state/file-navigation';
-import { FileSearchStore } from '../../core/state/file-search-store';
-import { RepositoryStore } from '../../core/state/repository-store';
+import { FileSearchStore, RecentSearch, SearchFile, kindOf } from '../../core/state/file-search-store';
 import { FileMatch } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { inputValue, plural } from '../../shared/format';
 import { ErrorBanner } from '../../shared/ui/error-banner';
+import { Icon } from '../../shared/ui/icon';
+import { SearchPreview } from './search-preview';
+import { TextPart, fileBadge, highlightParts, splitFile } from './search-text';
+
+/** Een uitweg als er niets gevonden is: wat de zoekopdracht beperkte, en de knop die het verruimt. */
+interface Widening {
+  text: string;
+  label: string;
+  apply: () => void;
+}
 
 /**
- * De weergave Search: zoeken in de bestanden van de repository van de tab, of van alle repositories die open of recent
- * zijn (ROADMAP 52). Per treffer de repository, het bestand en de regel; een klik opent de repository (als hij nog
- * niet open is) en toont het bestand in Blame op die regel.
+ * De weergave Search (canvas D18): één veld met zijn opties erin, In voor mappen en patronen, en het bereik. Links de
+ * treffers per bestand, rechts de gekozen treffer in zijn bestand, met wie de regel schreef en wat je ermee kunt.
  */
 @Component({
   selector: 'app-search-page',
-  imports: [ErrorBanner],
+  imports: [ErrorBanner, Icon, CdkMenu, CdkMenuItemRadio, CdkMenuTrigger, SearchPreview],
   templateUrl: './search-page.html',
   styleUrl: './search-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -23,58 +32,189 @@ import { ErrorBanner } from '../../shared/ui/error-banner';
 export class SearchPage {
 
   protected readonly store = inject(FileSearchStore);
-  private readonly repositories = inject(RepositoryStore);
-  private readonly navigation = inject(FileNavigation);
+  private readonly clipboard = inject(Clipboard);
+
+  private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
+  private readonly preview = viewChild(SearchPreview);
 
   protected readonly value = inputValue;
   protected readonly plural = plural;
   protected readonly describe = describeError;
+  protected readonly kindOf = kindOf;
+  protected readonly badge = fileBadge;
+  protected readonly split = splitFile;
 
-  protected submit(event: Event): void {
+  /** Kort "Copied" bij Copy results. */
+  protected readonly copied = signal(false);
 
-    event.preventDefault();
+  /** Wat de zoekopdracht beperkte, als er niets is: elk met een knop die het verruimt en opnieuw zoekt. */
+  protected readonly widenings = computed<Widening[]>(() => {
+    const ways: Widening[] = [];
+
+    if (this.store.paths().trim() !== '') {
+      ways.push({ text: `Search everywhere, not only in ${this.store.paths().trim()}`, label: 'Clear In', apply: () => this.store.paths.set('') });
+    }
+
+    if (this.store.caseSensitive()) {
+      ways.push({ text: 'Ignore upper and lower case', label: 'Turn off Aa', apply: () => this.store.caseSensitive.set(false) });
+    }
+
+    if (this.store.wholeWord()) {
+      ways.push({ text: 'Also match inside longer words', label: 'Turn off whole words', apply: () => this.store.wholeWord.set(false) });
+    }
+
+    if (!this.store.allRepositories()) {
+      ways.push({ text: 'Search the other open and recent repositories too', label: 'All repositories', apply: () => this.store.allRepositories.set(true) });
+    }
+
+    return ways;
+  });
+
+  /** Ctrl+F zet de cursor in het veld, waar je ook bent op deze pagina. */
+  @HostListener('document:keydown', ['$event'])
+  protected onDocumentKey(event: KeyboardEvent): void {
+
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+      event.preventDefault();
+      this.field()?.nativeElement.select();
+    }
+  }
+
+  protected onQuery(event: Event): void {
+
+    this.store.query.set(inputValue(event));
+    this.store.schedule();
+  }
+
+  protected onPaths(event: Event): void {
+
+    this.store.paths.set(inputValue(event));
+    this.store.schedule();
+  }
+
+  /** Een knopje in het veld of het bereik: meteen opnieuw zoeken. */
+  protected toggle(option: 'caseSensitive' | 'wholeWord' | 'regex'): void {
+
+    this.store[option].update((on) => !on);
     void this.store.run();
   }
 
-  /** De regel in stukken, met wat de zoekopdracht raakte apart, zodat het template het kan oplichten. */
-  protected parts(text: string): { text: string; hit: boolean }[] {
+  protected setScope(all: boolean): void {
 
-    const trimmed = text.trim();
-    const pattern = this.store.pattern();
-    const parts: { text: string; hit: boolean }[] = [];
-    let from = 0;
+    this.store.allRepositories.set(all);
+    void this.store.run();
+  }
 
-    if (pattern !== null) {
-      pattern.lastIndex = 0;
+  protected clear(): void {
 
-      for (let found = pattern.exec(trimmed); found !== null && found[0] !== ''; found = pattern.exec(trimmed)) {
-        if (found.index > from) {
-          parts.push({ text: trimmed.slice(from, found.index), hit: false });
+    this.store.query.set('');
+    void this.store.run();
+    this.field()?.nativeElement.focus();
+  }
+
+  /**
+   * De toetsen in het veld en de lijst: pijltjes lopen door de treffers, Enter zoekt meteen (als er iets wacht) of opent
+   * de gekozen treffer in Blame, Ctrl+Enter in de editor, Escape wist het veld.
+   */
+  protected async onKey(event: KeyboardEvent): Promise<void> {
+
+    switch (event.key) {
+      case 'ArrowDown':
+      case 'ArrowUp':
+        event.preventDefault();
+        this.store.step(event.key === 'ArrowDown' ? 1 : -1);
+        this.scrollToSelected();
+        break;
+      case 'Enter': {
+        event.preventDefault();
+
+        const searchFirst = this.store.pending() || this.store.query() !== this.store.searched();
+
+        if (searchFirst) {
+          await this.store.run();
+          this.store.remember();
+        } else if (event.ctrlKey || event.metaKey) {
+          await this.preview()?.openInEditor();
+        } else {
+          await this.preview()?.openInBlame();
         }
 
-        parts.push({ text: found[0], hit: true });
-        from = found.index + found[0].length;
+        break;
       }
-    }
+      case 'Escape':
+        if (event.target === this.field()?.nativeElement && this.store.query() !== '') {
+          event.preventDefault();
+          this.clear();
+        }
 
-    return from < trimmed.length ? [...parts, { text: trimmed.slice(from), hit: false }] : parts;
+        break;
+    }
   }
 
-  /** De map van een pad, met de slash, en de bestandsnaam: de naam is wat je zoekt, de map is context. */
-  protected split(path: string): { directory: string; file: string } {
+  protected choose(match: FileMatch): void {
 
-    const slash = path.lastIndexOf('/') + 1;
-
-    return { directory: path.slice(0, slash), file: path.slice(slash) };
+    this.store.select(match);
   }
 
-  /** Opent de repository van de treffer, als die niet de actieve tab is, en toont het bestand op de regel. */
-  protected async open(match: FileMatch): Promise<void> {
+  /** Dubbelklik op een treffer: meteen naar Blame. */
+  protected async openMatch(match: FileMatch): Promise<void> {
 
-    if (this.repositories.repository()?.root !== match.repository && !(await this.repositories.open(match.repository))) {
-      return;
+    this.store.select(match);
+    await this.preview()?.openInBlame();
+  }
+
+  /** Alleen dit bestand doorzoeken, voor als de lijst bij een grens ophield. */
+  protected onlyThisFile(file: SearchFile): void {
+
+    this.store.paths.set(file.path);
+    void this.store.run();
+  }
+
+  protected async repeat(entry: RecentSearch): Promise<void> {
+
+    await this.store.repeat(entry);
+  }
+
+  protected widen(way: Widening): void {
+
+    way.apply();
+    void this.store.run();
+  }
+
+  /** Alle treffers die nu zichtbaar zijn als tekst, "pad:regel: tekst", om te plakken. */
+  protected copyResults(): void {
+
+    const text = this.store
+      .visibleFiles()
+      .flatMap((file) => file.matches.map((line) => `${file.path}:${line.line}: ${line.text.trim()}`))
+      .join('\n');
+
+    if (text !== '' && this.clipboard.copy(text)) {
+      this.copied.set(true);
+      setTimeout(() => this.copied.set(false), 1500);
     }
+  }
 
-    await this.navigation.showBlame(match.path, '', { line: match.line });
+  protected isSelected(match: FileMatch): boolean {
+
+    const selected = this.store.selected();
+
+    return selected !== null && selected.repository === match.repository && selected.path === match.path && selected.line === match.line;
+  }
+
+  protected parts(text: string): TextPart[] {
+
+    return highlightParts(text.trim(), this.store.pattern());
+  }
+
+  /** Hoeveel regels een bestand nog niet toont. */
+  protected hidden(file: SearchFile): number {
+
+    return file.count - this.store.shown(file).length;
+  }
+
+  private scrollToSelected(): void {
+
+    setTimeout(() => document.querySelector('.match--selected')?.scrollIntoView?.({ block: 'nearest' }));
   }
 }

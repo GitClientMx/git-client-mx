@@ -1117,6 +1117,7 @@ export function createFakeBackend(): FakeBackend {
     forgetResolution: vi.fn<Backend['forgetResolution']>().mockResolvedValue(undefined),
     browseTree: vi.fn<Backend['browseTree']>().mockResolvedValue({ hash: '', dir: '', entries: [] }),
     openInEditor: vi.fn<Backend['openInEditor']>().mockResolvedValue(undefined),
+    openWorkingFile: vi.fn<Backend['openWorkingFile']>().mockResolvedValue(undefined),
     browseInfo: vi.fn<Backend['browseInfo']>().mockResolvedValue({
       latest: true,
       branch: 'main',
@@ -1131,7 +1132,8 @@ export function createFakeBackend(): FakeBackend {
     restoreFile: vi.fn<Backend['restoreFile']>().mockResolvedValue(undefined),
     saveFileCopy: vi.fn<Backend['saveFileCopy']>().mockResolvedValue(undefined),
     browseFile: vi.fn<Backend['browseFile']>().mockResolvedValue({ hash: '', path: '', size: 0, text: '', binary: false, tooLarge: false }),
-    searchFiles: vi.fn<Backend['searchFiles']>(() => operation({ matches: [], searched: 1, skipped: [], truncated: false })),
+    searchFiles: vi.fn<Backend['searchFiles']>(() => operation({ matches: [], files: [], searched: 1, skipped: [], truncated: false })),
+    searchContext: vi.fn<Backend['searchContext']>().mockResolvedValue({ lines: [], last: null, uncommitted: false }),
     commandLog: vi.fn<Backend['commandLog']>().mockResolvedValue([]),
     clearCommandLog: vi.fn<Backend['clearCommandLog']>().mockResolvedValue(undefined),
     openRepository: vi.fn<Backend['openRepository']>().mockResolvedValue(REPOSITORY),

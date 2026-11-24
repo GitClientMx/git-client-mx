@@ -15,6 +15,17 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * Context geeft de regels rond regel line van path in de werkmap van repository, met wie die regel het laatst
+ * veranderde (git blame -L). repository is root zelf of een repository waar Files met All in zoekt: een andere open
+ * of een recente. Alleen lezen.
+ */
+export function Context(root: string, repository: string, path: string, line: number): $CancellablePromise<$models.SearchContext> {
+    return $Call.ByID(3814583148, root, repository, path, line).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
  * Files zoekt options.Query in de gevolgde tekstbestanden van de werkmap van root, of met options.All ook in elke
  * andere open en recente repository (de open eerst). Per bestand telt de zoekopdracht hoogstens maxMatchesPerFile
  * treffers, per repository maxMatchesPerRepository en in totaal maxMatchesTotal. Annuleren via ctx stopt git. Een
@@ -29,3 +40,4 @@ export function Files(root: string, options: $models.FileSearchOptions): $Cancel
 
 // Private type creation functions
 const $$createType0 = $models.FileSearch.createFrom;
+const $$createType1 = $models.SearchContext.createFrom;

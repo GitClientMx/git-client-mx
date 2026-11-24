@@ -24,6 +24,11 @@ type GrepOptions struct {
 	Regex bool
 	// CaseSensitive onderscheidt hoofd- en kleine letters; anders niet (-i).
 	CaseSensitive bool
+	// WholeWord laat alleen hele woorden passen (-w): "cockpit" en niet "cockpits".
+	WholeWord bool
+	// Paths beperkt de zoekopdracht tot deze pathspecs (na "--"), zoals "docs/", "*.ts" of
+	// ":(exclude)*.spec.ts". Leeg is de hele werkmap. De aanroeper controleert ze.
+	Paths []string
 	// PerFile is het aantal treffers per bestand waarna git dat bestand laat rusten (--max-count).
 	PerFile int
 	// Limit is het aantal treffers in totaal; meer valt weg en Truncated is dan waar.
@@ -35,28 +40,12 @@ type GrepOptions struct {
 // expressie die git niet kan lezen, is een *RegexError.
 func (r *Runner) Grep(ctx context.Context, dir string, opts GrepOptions) (matches []GrepMatch, truncated bool, err error) {
 	args := []string{"grep", "--no-color", "--line-number", "--null", "-I"}
-	if opts.Regex {
-		args = append(args, "-E")
-	} else {
-		args = append(args, "-F")
-	}
-	if !opts.CaseSensitive {
-		args = append(args, "-i")
-	}
 	if opts.PerFile > 0 {
 		args = append(args, "--max-count="+strconv.Itoa(opts.PerFile))
 	}
-	// -e: ook een patroon dat met "-" begint, is een patroon en nooit een optie.
-	args = append(args, "-e", opts.Pattern, "--")
 
-	out, err := r.Read(ctx, dir, args...)
-	if isExit(err, 1) {
-		return nil, false, nil
-	}
-	if isExit(err, 128) && opts.Regex {
-		return nil, false, &RegexError{Reason: grepReason(err)}
-	}
-	if err != nil {
+	out, err := r.grep(ctx, dir, args, opts)
+	if err != nil || out == nil {
 		return nil, false, err
 	}
 
@@ -72,6 +61,76 @@ func (r *Runner) Grep(ctx context.Context, dir string, opts GrepOptions) (matche
 	}
 
 	return matches, false, nil
+}
+
+// GrepCount is het aantal regels dat past in één bestand.
+type GrepCount struct {
+	Path  string
+	Count int
+}
+
+// GrepCounts telt per bestand hoeveel regels passen (git grep -c), met dezelfde keuzes als Grep maar zonder
+// PerFile en Limit: zo zegt de uitslag hoeveel er echt is, ook als Grep de lijst inkortte. In de volgorde van git.
+func (r *Runner) GrepCounts(ctx context.Context, dir string, opts GrepOptions) ([]GrepCount, error) {
+	out, err := r.grep(ctx, dir, []string{"grep", "--no-color", "--count", "--null", "-I"}, opts)
+	if err != nil || out == nil {
+		return nil, err
+	}
+
+	var counts []GrepCount
+	for _, line := range bytes.Split(out, []byte("\n")) {
+		path, number, found := bytes.Cut(line, []byte{0})
+		if !found {
+			continue
+		}
+		n, err := strconv.Atoi(strings.TrimSpace(string(number)))
+		if err != nil {
+			continue
+		}
+		counts = append(counts, GrepCount{Path: string(path), Count: n})
+	}
+
+	return counts, nil
+}
+
+// grep draait git grep met args en daarachter de keuzes van opts: het patroon en de paden. Geen treffer geeft
+// nil zonder fout; een reguliere expressie die git niet kan lezen, is een *RegexError.
+func (r *Runner) grep(ctx context.Context, dir string, args []string, opts GrepOptions) ([]byte, error) {
+	if opts.Regex {
+		args = append(args, "-E")
+	} else {
+		args = append(args, "-F")
+	}
+	if !opts.CaseSensitive {
+		args = append(args, "-i")
+	}
+	if opts.WholeWord {
+		args = append(args, "-w")
+	}
+	// -e: ook een patroon dat met "-" begint, is een patroon en nooit een optie.
+	args = append(args, "-e", opts.Pattern, "--")
+	args = append(args, opts.Paths...)
+
+	// De Runner zet GIT_LITERAL_PATHSPECS=1 voor de paden van de app zelf; deze zijn patronen ("*.ts") met
+	// eventueel ":(exclude)", dus hier gewoon als pathspec.
+	var env []string
+	if len(opts.Paths) > 0 {
+		env = []string{"GIT_LITERAL_PATHSPECS=0"}
+	}
+	out, err := r.runEnv(ctx, dir, true, nil, args, env)
+	switch {
+	case isExit(err, 1):
+		return nil, nil
+	case isExit(err, 128) && opts.Regex:
+		return nil, &RegexError{Reason: grepReason(err)}
+	case err != nil:
+		return nil, err
+	}
+	if out == nil {
+		out = []byte{}
+	}
+
+	return out, nil
 }
 
 // parseGrepLine leest "<pad>\0<regel>\0<tekst>"; git zet bij --null en --line-number een NUL na het pad en na het

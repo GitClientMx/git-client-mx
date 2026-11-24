@@ -268,6 +268,29 @@ Canvas D16, `features/outgoing` en `SyncService.Outgoing`. Weten wat er met Push
     bestanden, hotspots, merges en agents, handtekeningen; en *Push part of it* (`git push <remote>
     <hash>:<branch>`).
 
+### Search
+
+Canvas D18, `features/search/search-page` en `search-preview`, met `FileSearchStore` en `SearchService.Files` en
+`Context`. Tekst in de bestanden vinden, en meteen zien waar het staat:
+
+- **De balk:** één veld dat zoekt terwijl je typt, met de opties erin als knopjes (*Aa*, *ab|* voor hele
+  woorden, *.\** voor een reguliere expressie, en wissen); *In* voor mappen en patronen vanaf de root
+  (`src/, *.ts`, met `!` iets erbuiten); en het bereik *This repository / All repositories ▾*.
+  Daaronder één zin ("137 matches in 24 files") met knoppen per map bovenaan en per soort bestand: een
+  klik houdt alleen die over. Rechts *Collapse files* en *Copy results*.
+- **Links** de treffers per bestand: de naam voorop met een tegeltje voor de soort, de map als context,
+  het echte aantal (`git grep -c`, ook voorbij de grenzen van de lijst). Per bestand eerst drie regels,
+  dan *and N more in this file*; waar de lijst bij een grens ophield, *Search only this file*.
+- **Rechts** de gekozen treffer in zijn bestand: tien regels ervoor en erna, wie de regel het laatst
+  veranderde (`git blame -L`) of dat hij nog niet gecommit is, *Match 3 of 5 in this file* met ↑ ↓, en de
+  acties *Open in Blame at line N* (de hoofdknop), *Show in Browse files*, *History of this file*,
+  *Open in editor* (het echte bestand), *Copy path* en *Copy line*.
+- **Toetsen:** ↑ ↓ door de treffers, Enter opent in Blame (of zoekt meteen als het typen nog niet
+  stil was), Ctrl Enter in de editor, Esc wist het veld, Ctrl F zet de cursor terug in het veld.
+- **Zonder zoekopdracht** *Recent* (zoekopdrachten waar je iets mee deed) en wat het veld kan; **zonder
+  treffers** wat de zoekopdracht beperkte, met per beperking een knop die verruimt en opnieuw zoekt
+  (*Clear In*, *Turn off Aa*, *Turn off whole words*, *All repositories*).
+
 ### Blame
 
 Canvas D15, `features/blame/blame-page` en `blame-aside`. Opgezet zoals Browse files:

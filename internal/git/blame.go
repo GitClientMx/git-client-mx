@@ -71,6 +71,8 @@ type BlameOptions struct {
 	// config van de gebruiker. Alleen als IgnoreRevsFile leeg is.
 	ClearIgnoreRevs bool
 	Moves           BlameMoves
+	// From en To beperken blame tot deze regels (-L From,To), vanaf 1. Nul is het hele bestand.
+	From, To int
 }
 
 // Blame geeft per regel van path wie hem het laatst veranderde: op commit rev, of met een lege
@@ -97,6 +99,9 @@ func (r *Runner) BlameWith(ctx context.Context, root, path, rev string, opts Bla
 	case opts.ClearIgnoreRevs:
 		// Een lege naam leegt de lijst, ook wat blame.ignoreRevsFile erin zette.
 		args = append(args, "--ignore-revs-file=")
+	}
+	if opts.From > 0 && opts.To >= opts.From {
+		args = append(args, "-L", strconv.Itoa(opts.From)+","+strconv.Itoa(opts.To))
 	}
 	if rev != "" {
 		if !ValidHash(rev) {

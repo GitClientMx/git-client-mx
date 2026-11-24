@@ -152,6 +152,7 @@ import {
   Logins,
   LogPage,
   SearchProgress,
+  SearchContext,
   MergeDossier,
   MutationRun,
   RelatedTestRun,
@@ -362,6 +363,10 @@ export type {
   Logins,
   LogPage,
   SearchProgress,
+  SearchContext,
+  FileCount,
+  ContextLine,
+  LineChange,
   MergeDossier,
   MutationResult,
   MutationRun,
@@ -1206,6 +1211,12 @@ export class Backend {
     return call(() => BrowseService.OpenInEditor(root, hash, path, editor));
   }
 
+  /** Opent bestand `path` uit de werkmap in de editor van de gebruiker: het echte bestand, om te bewerken. */
+  openWorkingFile(root: string, path: string, editor: string): Promise<void> {
+
+    return call(() => BrowseService.OpenWorkingFile(root, path, editor));
+  }
+
   /** Waar commit `hash` staat ten opzichte van HEAD, en de laatste commits van `item` (een bestand of map; `''` is alles). */
   browseInfo(root: string, hash: string, item: string): Promise<BrowseInfo> {
 
@@ -1231,6 +1242,12 @@ export class Backend {
   searchFiles(root: string, options: FileSearchOptions): Operation<FileSearch> {
 
     return operation(() => SearchService.Files(root, options));
+  }
+
+  /** De regels rond een treffer in zijn bestand (in de werkmap van `repository`), met wie die regel het laatst veranderde. */
+  searchContext(root: string, repository: string, path: string, line: number): Promise<SearchContext> {
+
+    return call(() => SearchService.Context(root, repository, path, line));
   }
 
   /** De commits die precies deze regels of deze functie veranderden (`git log -L`); afbreekbaar, want dat kan duren. */

@@ -1,0 +1,73 @@
+@if (store.selectedMatch(); as match) {
+  <div class="preview__head">
+    <span class="badge" [attr.data-kind]="kindOf(match.path)">{{ badge(match.path) }}</span>
+    <span class="preview__title">
+      <span class="preview__name">{{ split(match.path).file }} <span class="preview__line">· line {{ match.line }}</span></span>
+      <span class="preview__path mono selectable">
+        @if (store.groups().length > 1) {
+          {{ match.name }}:
+        }
+        {{ match.path }}
+      </span>
+    </span>
+    <span class="bar-spacer"></span>
+    @if (position(); as position) {
+      <span class="preview__position">
+        Match {{ position.index }} of {{ position.total }} in this file
+        <button type="button" class="quiet quiet--icon" title="Previous match in this file" aria-label="Previous match in this file" [disabled]="position.index <= 1" (click)="store.step(-1, true)">↑</button>
+        <button type="button" class="quiet quiet--icon" title="Next match in this file" aria-label="Next match in this file" [disabled]="position.index >= position.loaded" (click)="store.step(1, true)">↓</button>
+      </span>
+    }
+  </div>
+
+  <div class="preview__who">
+    @if (lastChange(); as last) {
+      <span class="avatar" aria-hidden="true">{{ last.initials }}</span>
+      <span class="preview__who-text">
+        Line {{ match.line }} last changed by <b>{{ last.author }}</b>, {{ last.ago }}, in
+        <span class="mono hash">{{ last.hash.slice(0, 7) }}</span> {{ last.summary }}
+      </span>
+    } @else if (store.matchContext()?.uncommitted) {
+      <span class="preview__who-text">Line {{ match.line }} is not committed yet: you changed it in the working tree.</span>
+    } @else if (store.matchContext() === null && store.contextError() === null) {
+      <span class="preview__who-text preview__who-text--muted">Looking up who changed this line…</span>
+    }
+  </div>
+
+  <div class="code" role="region" aria-label="The file around the match">
+    @if (store.matchContext(); as context) {
+      @for (line of context.lines; track line.line) {
+        <div class="code__line" [class.code__line--current]="line.line === match.line">
+          <span class="code__number mono">{{ line.line }}</span>
+          <code class="code__text">@for (part of parts(line.text); track $index) {@if (part.hit) {<mark class="hit">{{ part.text }}</mark>} @else {{{ part.text }}}}</code>
+        </div>
+      }
+    } @else if (store.contextError(); as error) {
+      <p class="code__message">Could not read the file here: {{ describe(error) }}</p>
+    } @else {
+      <p class="code__message">Loading…</p>
+    }
+  </div>
+
+  @if (actionError(); as error) {
+    <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="actionError.set(null)" />
+  }
+
+  <div class="preview__actions">
+    <button type="button" class="button button--primary" (click)="openInBlame()">Open in Blame at line {{ match.line }}</button>
+    <button type="button" class="button" (click)="showInBrowse()">Show in Browse files</button>
+    <button type="button" class="button" (click)="showHistory()">History of this file</button>
+    <button type="button" class="button" (click)="openInEditor()">Open in editor</button>
+    <span class="bar-spacer"></span>
+    <button type="button" class="quiet" (click)="copy('path')">{{ copied() === 'path' ? 'Copied' : 'Copy path' }}</button>
+    <button type="button" class="quiet" (click)="copy('line')">{{ copied() === 'line' ? 'Copied' : 'Copy line' }}</button>
+  </div>
+  <p class="keys">
+    <span><kbd>↑</kbd> <kbd>↓</kbd> next match</span>
+    <span><kbd>Enter</kbd> open in Blame</span>
+    <span><kbd>Ctrl</kbd> <kbd>Enter</kbd> open in editor</span>
+    <span><kbd>Ctrl</kbd> <kbd>F</kbd> back to the field</span>
+  </p>
+} @else {
+  <p class="preview__empty">Pick a match to see it in its file.</p>
+}

@@ -225,7 +225,11 @@ or `"C:\Program Files\Notepad++\notepad++.exe"`, to which the app adds the file.
 Windows knows for that file type. There is no shell, so a `&` in the command is just text.
 
 **Search in files** (`Ctrl+Shift+S`) looks through the files of the current working folder, or of all open and recent
-repositories, and opens a result in Blame on that line.
+repositories, as you type. The buttons in the field match case (**Aa**), whole words (**ab|**) or a regular expression
+(**.\***); **In** narrows it to folders and patterns such as `src/, *.ts`, and a `!` leaves something out (`!*.spec.ts`).
+The chips under the field keep one folder or one file type. Pick a match to see the lines around it and who last changed
+that line; **Enter** opens it in Blame on that line, **Ctrl+Enter** opens the file itself in your editor, and the arrow keys
+step through the matches.
 
 ### What else you can do with a commit
 

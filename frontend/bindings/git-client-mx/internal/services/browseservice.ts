@@ -55,6 +55,14 @@ export function OpenInEditor(root: string, hash: string, path: string, editor: s
 }
 
 /**
+ * OpenWorkingFile opent bestand path uit de werkmap van root in de editor van de gebruiker: het echte bestand, om te
+ * bewerken (Search, Open in editor). editor is als bij OpenInEditor.
+ */
+export function OpenWorkingFile(root: string, path: string, editor: string): $CancellablePromise<void> {
+    return $Call.ByID(2369399700, root, path, editor);
+}
+
+/**
  * Restore zet het bestand path in de werkmap terug zoals het in commit hash stond; de index blijft zoals hij was. Net
  * als Discard is het ongedaan te maken, en bewaart het vangnet de werkmap ervoor.
  */

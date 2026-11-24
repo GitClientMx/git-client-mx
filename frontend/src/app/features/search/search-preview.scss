@@ -1,0 +1,207 @@
+// De gekozen treffer van Search in zijn bestand (canvas D18): de kop, wie de regel schreef, de regels eromheen, en wat
+// je ermee kunt.
+:host {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: auto;
+  background: var(--color-bg-subtle);
+}
+
+.bar-spacer {
+  flex: 1 1 12px;
+}
+
+.badge {
+  display: inline-flex;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-sunken);
+  color: var(--color-text-muted);
+  font-size: 10px;
+  font-weight: 700;
+
+  &[data-kind='.ts'],
+  &[data-kind='.js'] {
+    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+    color: var(--color-accent);
+  }
+
+  &[data-kind='.go'] {
+    background: color-mix(in srgb, #0f8ea0 16%, transparent);
+    color: #0f8ea0;
+  }
+}
+
+.hit {
+  border-radius: 2px;
+  background: color-mix(in srgb, #f5c518 55%, transparent);
+  color: inherit;
+}
+
+.preview {
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-bg);
+  }
+
+  &__title {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__name {
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+  }
+
+  &__line {
+    color: var(--color-text-muted);
+    font-weight: 500;
+  }
+
+  &__path {
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-size: 11.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__position {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    white-space: nowrap;
+  }
+
+  &__who {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 42px;
+    padding: 10px var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-bg);
+    font-size: var(--font-size-sm);
+  }
+
+  &__who-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &--muted {
+      color: var(--color-text-muted);
+    }
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+  }
+
+  &__empty {
+    margin: 0;
+    padding: var(--space-6) var(--space-4);
+    color: var(--color-text-muted);
+  }
+}
+
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  color: var(--color-accent);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.hash {
+  color: var(--color-accent);
+}
+
+.code {
+  flex: none;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg);
+
+  &__line {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    font-size: var(--font-size-sm);
+    line-height: 20px;
+
+    &--current {
+      background: color-mix(in srgb, #f5c518 16%, transparent);
+      box-shadow: inset 3px 0 0 #d9a400;
+    }
+  }
+
+  &__number {
+    padding-right: var(--space-3);
+    color: var(--color-text-muted);
+    text-align: right;
+    user-select: none;
+  }
+
+  &__text {
+    overflow: hidden;
+    padding-left: var(--space-3);
+    font-family: var(--font-mono);
+    text-overflow: ellipsis;
+    white-space: pre;
+  }
+
+  &__message {
+    margin: 0;
+    padding: var(--space-2) var(--space-4);
+    color: var(--color-text-muted);
+  }
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-4);
+  color: var(--color-text-muted);
+  font-size: 11.5px;
+}
+
+kbd {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--color-border);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+}
