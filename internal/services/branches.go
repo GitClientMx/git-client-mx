@@ -24,6 +24,10 @@ type BranchInfo struct {
 	Behind       int       `json:"behind"`
 	Subject      string    `json:"subject"`
 	CommitTime   time.Time `json:"commitTime"`
+	// BaseAhead en BaseBehind tellen de commits ten opzichte van HEAD: wat de branch heeft dat HEAD niet heeft, en
+	// andersom. Een branch met BaseAhead nul zit helemaal in HEAD (gemerged).
+	BaseAhead  int `json:"baseAhead"`
+	BaseBehind int `json:"baseBehind"`
 }
 
 // TagInfo is een tag.
@@ -77,9 +81,20 @@ func (s *BranchService) List(ctx context.Context, root string) (BranchList, erro
 		return BranchList{}, toError(err)
 	}
 
+	// Zonder telling ten opzichte van HEAD staat de lijst er nog; de groepen in de weergave zijn dan minder precies.
+	counts, _ := runner.AgainstHead(ctx, root)
+
 	list := BranchList{Branches: make([]BranchInfo, 0, len(branches)), Tags: make([]TagInfo, 0, len(tags)), Remotes: nonNil(remotes)}
 	for _, b := range branches {
-		list.Branches = append(list.Branches, BranchInfo(b))
+		if b.Remote && strings.HasSuffix(b.Name, "/HEAD") {
+			continue
+		}
+		count := counts[b.Name]
+		list.Branches = append(list.Branches, BranchInfo{
+			Name: b.Name, Remote: b.Remote, Current: b.Current, Commit: b.Commit,
+			Upstream: b.Upstream, UpstreamGone: b.UpstreamGone, Ahead: b.Ahead, Behind: b.Behind,
+			Subject: b.Subject, CommitTime: b.CommitTime, BaseAhead: count.Ahead, BaseBehind: count.Behind,
+		})
 	}
 	for _, t := range tags {
 		list.Tags = append(list.Tags, TagInfo{
@@ -194,6 +209,28 @@ func (s *BranchService) Delete(ctx context.Context, root, name string, force boo
 	}
 
 	return nil
+}
+
+// DeleteRemote verwijdert branch name op remote, met git push --delete; de remote-tracking branch (remote/name) gaat
+// mee weg. Alleen een branch die de app als remote/name kent.
+func (s *BranchService) DeleteRemote(ctx context.Context, root, remote, name string) error {
+	if err := s.workspace.require(root); err != nil {
+		return err
+	}
+
+	runner := s.workspace.git
+	remotes, err := runner.Remotes(ctx, root)
+	if err != nil {
+		return toError(err)
+	}
+	if !slices.Contains(remotes, remote) {
+		return invalidArgument("unknown remote: " + remote)
+	}
+	if err := s.requireMatching(ctx, root, remote+"/"+name, func(b git.Branch) bool { return b.Remote }); err != nil {
+		return err
+	}
+
+	return toError(runner.DeleteRemoteBranch(ctx, root, remote, name))
 }
 
 // requireLocal controleert dat name een bestaande lokale branch is. Zo komt er nooit iets anders

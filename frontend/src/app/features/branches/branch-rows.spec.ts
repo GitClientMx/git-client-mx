@@ -1,0 +1,58 @@
+import { BranchInfo } from '../../core/wails/backend';
+import { branchRows, chips, groupOf, summary } from './branch-rows';
+
+function branch(name: string, extra: Partial<BranchInfo> = {}): BranchInfo {
+
+  return {
+    name,
+    remote: name.includes('/') && !name.startsWith('ontwerp/'),
+    current: false,
+    commit: 'a'.repeat(40),
+    upstream: '',
+    upstreamGone: false,
+    ahead: 0,
+    behind: 0,
+    subject: name,
+    commitTime: new Date('2026-11-23T10:00:00Z'),
+    baseAhead: 0,
+    baseBehind: 0,
+    ...extra,
+  };
+}
+
+describe('branch-rows', () => {
+  const list = [
+    branch('main', { current: true, upstream: 'origin/main', ahead: 11, commitTime: new Date('2026-11-24T00:00:00Z') }),
+    branch('origin/main', { remote: true, commit: 'b'.repeat(40), baseBehind: 11 }),
+    branch('codeberg/main', { remote: true, commit: 'c'.repeat(40), baseBehind: 15 }),
+    branch('ontwerp/worktrees', { upstream: 'origin/ontwerp/worktrees' }),
+    branch('origin/ontwerp/worktrees', { remote: true }),
+    branch('origin/agent/fix', { remote: true, commit: 'd'.repeat(40), baseAhead: 3, commitTime: new Date('2026-11-23T12:00:00Z') }),
+  ];
+
+  it('voegt lokaal en remote samen tot één regel per naam, de nieuwste eerst', () => {
+    const rows = branchRows(list, ['origin', 'codeberg']);
+
+    expect(rows.map((row) => `${row.name} ${groupOf(row)} ${row.remotes.map((place) => place.where).join(',')}`)).toEqual([
+      'main current origin,codeberg',
+      'agent/fix progress origin',
+      'ontwerp/worktrees merged origin',
+    ]);
+    expect(rows[1].agent).toBe(true);
+    expect(rows[1].local).toBeNull();
+  });
+
+  it('zegt per plek hoe hij erbij staat', () => {
+    const rows = branchRows(list, ['origin', 'codeberg']);
+
+    expect(chips(rows[0]).map((chip) => chip.text)).toEqual(['● here', 'origin · 11 to push', 'codeberg · 15 to push']);
+    expect(chips(rows[2]).map((chip) => `${chip.text} ${chip.tone}`)).toEqual(['here local', 'origin same']);
+  });
+
+  it('vat alles samen in één zin', () => {
+    expect(summary(branchRows(list, ['origin', 'codeberg']), 'main')).toBe(
+      '1 branch with work not in main · 1 merged into main and can go · origin is 11 commits behind main, codeberg 15',
+    );
+    expect(summary(branchRows(list.slice(0, 3), ['origin', 'codeberg']), 'main')).toBe('main is the only branch with work of its own · origin is 11 commits behind main, codeberg 15');
+  });
+});

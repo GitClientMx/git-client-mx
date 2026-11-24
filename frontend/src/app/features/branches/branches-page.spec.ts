@@ -28,14 +28,21 @@ describe('BranchesPage', () => {
     const fixture = TestBed.createComponent(BranchesPage);
     const root = fixture.nativeElement as HTMLElement;
 
-    await vi.waitFor(() => expect(root.querySelectorAll('.row__name').length).toBeGreaterThan(0));
+    await vi.waitFor(() => expect(root.querySelectorAll('.row__label').length).toBeGreaterThan(0));
 
     return root;
   }
 
+  /** De weergave Tags, met de tags in plaats van de branches. */
+  async function showTags(root: HTMLElement): Promise<void> {
+
+    button(root, 'Tags 1').click();
+    await vi.waitFor(() => expect(root.querySelector('.head__title')?.textContent).toBe('Tags'));
+  }
+
   function row(root: HTMLElement, name: string): HTMLElement {
 
-    const found = Array.from(root.querySelectorAll<HTMLElement>('.row')).find((r) => r.querySelector('.row__name')?.textContent?.trim() === name);
+    const found = Array.from(root.querySelectorAll<HTMLElement>('.row')).find((r) => r.querySelector('.row__label')?.textContent?.trim() === name);
 
     if (found === undefined) {
       throw new Error(`geen rij ${name}`);
@@ -50,10 +57,20 @@ describe('BranchesPage', () => {
     return document.querySelector<HTMLElement>('.cdk-dialog-container');
   }
 
-  /** Opent het menu van een rij met de knop rechts (Acties voor …). */
+  /** Opent het menu ⋯ van een branch of tag: kies de rij, dan ⋯ in het dossier rechts. */
   async function openMenu(root: HTMLElement, ref: string): Promise<HTMLElement> {
 
-    root.querySelector<HTMLButtonElement>(`button[aria-label="Actions for ${ref}"]`)?.click();
+    const more = (): HTMLButtonElement => root.querySelector<HTMLButtonElement>('.dossier__more') as HTMLButtonElement;
+
+    // Een menu dat nog open staat eerst dicht: ⋯ is één knop voor elke gekozen branch.
+    if (more()?.getAttribute('aria-expanded') === 'true') {
+      more().click();
+      await vi.waitFor(() => expect(document.querySelector('.menu')).toBeNull());
+    }
+
+    row(root, ref).querySelector<HTMLButtonElement>('.row__main')?.click();
+    await vi.waitFor(() => expect(root.querySelector('.dossier__title')?.textContent).toBe(ref));
+    more().click();
 
     return vi.waitFor(() => {
       const menu = document.querySelector<HTMLElement>('.menu');
@@ -76,9 +93,17 @@ describe('BranchesPage', () => {
     return found;
   }
 
+  /** Een branch die alleen op origin staat. */
+  function withRemoteOnly(): void {
+
+    const list = branchList();
+
+    backend.branches.mockResolvedValue({ ...list, branches: [...list.branches, { ...list.branches[2], name: 'origin/elders', commit: 'f'.repeat(40), baseAhead: 1 }] });
+  }
+
   function button(scope: ParentNode, label: string): HTMLButtonElement {
 
-    const found = Array.from(scope.querySelectorAll('button')).find((b) => b.textContent?.trim() === label);
+    const found = Array.from(scope.querySelectorAll('button')).find((b) => b.textContent?.replace(/\s+/g, ' ').trim() === label);
 
     if (found === undefined) {
       throw new Error(`geen knop ${label}`);
@@ -87,14 +112,51 @@ describe('BranchesPage', () => {
     return found;
   }
 
-  it('toont lokaal met upstream, remote per remote en tags', async () => {
+  it('toont één regel per branch, in groepen naar wat hij is ten opzichte van de huidige', async () => {
     const root = await render();
-    const main = row(root, 'main');
+    const chips = (name: string): string[] => [...row(root, name).querySelectorAll('.where')].map((chip) => chip.textContent?.trim() ?? '');
 
-    expect(main.classList).toContain('row--current');
-    expect(main.querySelector('.row__tracking')?.textContent?.trim()).toBe('origin/main ↑1 ↓2');
-    expect(row(root, 'feature').querySelector('.row__tracking')?.textContent?.trim()).toBe('no upstream');
-    expect(root.textContent).toContain('v1.0');
+    // origin/main staat niet apart: hij hoort bij main.
+    expect([...root.querySelectorAll('.row__label')].map((label) => label.textContent?.trim())).toEqual(['main', 'feature']);
+    expect([...root.querySelectorAll('.group__title')].map((title) => title.textContent?.trim())).toEqual(['Current', 'In progress', 'Merged into main']);
+    expect(chips('main')).toEqual(['● here', 'origin · 1 to push']);
+    expect(chips('feature')).toEqual(['here']);
+    expect(row(root, 'feature').querySelector('.row__state')?.textContent?.trim()).toBe('2 commits ahead');
+    expect(root.querySelector('.head__summary')?.textContent).toBe('1 branch with work not in main · origin is 1 commit behind main');
+
+    // Rechts de huidige branch: hoe ver de remote achter is, en pushen.
+    expect(root.querySelector('.dossier__title')?.textContent).toBe('main');
+    expect(root.querySelector('.dossier__sub')?.textContent).toBe('Checked out · 1 commit not on origin/main yet');
+    expect(button(root, 'Push 1 to origin')).toBeDefined();
+  });
+
+  it('haalt een gemergede branch overal weg, na een vraag die zegt waar', async () => {
+    const list = branchList();
+    const merged = { ...list.branches[1], name: 'klaar', commit: 'e'.repeat(40), baseAhead: 0 };
+
+    backend.branches.mockResolvedValue({ ...list, branches: [...list.branches, merged, { ...merged, name: 'origin/klaar', remote: true }] });
+    const root = await render();
+
+    row(root, 'klaar').querySelector<HTMLButtonElement>('.row__main')?.click();
+    await vi.waitFor(() => expect(root.querySelector('.dossier__sub')?.textContent).toBe('Merged into main: everything in it is already in main'));
+    button(root, 'Delete here and on origin…').click();
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('Delete klaar here and on origin?'));
+    button(dialog() ?? document, 'Delete').click();
+
+    await vi.waitFor(() => expect(backend.deleteRemoteBranch).toHaveBeenCalledWith(ROOT, 'origin', 'klaar'));
+    expect(backend.deleteBranch).toHaveBeenCalledWith(ROOT, 'klaar', false);
+    await vi.waitFor(() => expect(root.textContent).toContain('Deleted klaar here and on origin.'));
+  });
+
+  it('pusht de huidige branch ook naar een tweede remote', async () => {
+    backend.branches.mockResolvedValue({ ...branchList(), remotes: ['origin', 'codeberg'] });
+    const root = await render();
+
+    const codeberg = [...root.querySelectorAll('.place')].find((place) => place.querySelector('.place__where')?.textContent === 'codeberg') as HTMLElement;
+
+    expect(codeberg.querySelector('.place__state')?.textContent).toBe('not there');
+    button(codeberg, 'Push here too').click();
+    await vi.waitFor(() => expect(backend.pushTo).toHaveBeenCalledWith(ROOT, 'codeberg'));
   });
 
   it('kan in het menu van de huidige branch niet wisselen, mergen of verwijderen', async () => {
@@ -142,7 +204,7 @@ describe('BranchesPage', () => {
   it('maakt een nieuwe branch en wisselt er direct naartoe', async () => {
     const root = await render();
 
-    button(root, 'New branch').click();
+    button(root, 'New branch…').click();
     await vi.waitFor(() => expect(document.querySelector('#prompt-input')).not.toBeNull());
 
     const input = document.querySelector<HTMLInputElement>('#prompt-input');
@@ -206,21 +268,23 @@ describe('BranchesPage', () => {
     await vi.waitFor(() => expect(backend.rebase).toHaveBeenCalledWith(ROOT, 'feature'));
   });
 
-  it('checkt een remote branch uit', async () => {
+  it('checkt een branch uit die alleen op een remote staat', async () => {
+    withRemoteOnly();
     const root = await render();
 
-    item(await openMenu(root, 'origin/main'), 'Check out').click();
+    item(await openMenu(root, 'elders'), 'Check out').click();
 
-    await vi.waitFor(() => expect(backend.checkoutRemote).toHaveBeenCalledWith(ROOT, 'origin/main'));
+    await vi.waitFor(() => expect(backend.checkoutRemote).toHaveBeenCalledWith(ROOT, 'origin/elders'));
   });
 
   it('kopieert de volledige naam, met de remote ervoor', async () => {
+    withRemoteOnly();
     const copy = vi.spyOn(TestBed.inject(Clipboard), 'copy').mockReturnValue(true);
     const root = await render();
 
-    item(await openMenu(root, 'origin/main'), 'Copy name').click();
+    item(await openMenu(root, 'elders'), 'Copy name').click();
 
-    expect(copy).toHaveBeenCalledWith('origin/main');
+    expect(copy).toHaveBeenCalledWith('origin/elders');
   });
 
   it('vergelijkt met de huidige branch, de huidige met zijn upstream, en een tag met de tag ervoor', async () => {
@@ -244,7 +308,9 @@ describe('BranchesPage', () => {
 
     expect(await compared('feature')).toEqual({ a: 'main', b: 'feature', diff: null });
     expect(await compared('main')).toEqual({ a: 'origin/main', b: 'main', diff: null });
-    expect(await compared('origin/main')).toEqual({ a: 'main', b: 'origin/main', diff: null });
+
+    button(root, 'Tags 2').click();
+    await vi.waitFor(() => expect(root.querySelector('.head__title')?.textContent).toBe('Tags'));
     expect(await compared('v1.0')).toEqual({ a: 'v0.9', b: 'v1.0', diff: null });
     // De oudste tag heeft geen tag ervoor: dan de huidige branch.
     expect(await compared('v0.9')).toEqual({ a: 'main', b: 'v0.9', diff: null });
@@ -265,11 +331,13 @@ describe('BranchesPage', () => {
 
     const root = await render();
 
+    button(root, 'Tags 3').click();
+    await vi.waitFor(() => expect(root.querySelector('.head__title')?.textContent).toBe('Tags'));
+
     // Een ondertekende tag heeft het niet nodig.
     const signed = await openMenu(root, 'v1.1');
 
     expect(Array.from(signed.querySelectorAll('.menu__item')).some((b) => b.textContent?.includes('Sign tag…'))).toBe(false);
-    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
 
     // Een lichte tag krijgt zijn naam als bericht, een geannoteerde zijn eigen bericht.
     item(await openMenu(root, 'v0.9'), 'Sign tag…').click();
@@ -317,6 +385,8 @@ describe('BranchesPage', () => {
 
     const root = await render();
 
+    button(root, 'Tags 3').click();
+    await vi.waitFor(() => expect(root.querySelector('.head__title')?.textContent).toBe('Tags'));
     expect(row(root, 'v0.9').querySelector('.row__signature')).toBeNull();
 
     // Geverifieerd: met wie. De controle van v1.1 gaf niets: dan staat er een neutraal schildje.
@@ -324,5 +394,26 @@ describe('BranchesPage', () => {
 
     expect(row(root, 'v1.1').querySelector('app-signature-mark')).toBeNull();
     expect(row(root, 'v1.1').querySelector('app-icon.row__signature')?.getAttribute('title')).toBe('Signed, not checked yet');
+  });
+
+  it('toont bij Tags de laatste release bovenaan, met wat er sindsdien bij kwam', async () => {
+    backend.browseInfo.mockResolvedValue({
+      latest: false,
+      branch: 'main',
+      behind: 4,
+      commit: { hash: 'b'.repeat(40), subject: 'Release', when: new Date('2026-11-13T12:00:00Z') },
+      commits: [],
+      total: 1,
+      since: 0,
+      added: 0,
+      deleted: 0,
+    });
+    const root = await render();
+
+    await showTags(root);
+    await vi.waitFor(() => expect(root.querySelector('.release__hint')?.textContent).toBe('main has 4 commits since'));
+    expect(root.querySelector('.release__title')?.textContent).toContain('Latest release v1.0');
+    expect(root.querySelector('.dossier__title')?.textContent).toBe('v1.0');
+    expect(backend.browseInfo).toHaveBeenCalledWith(ROOT, 'b'.repeat(40), '');
   });
 });

@@ -1,34 +1,53 @@
-<div class="toolbar">
-  <input class="toolbar__filter" type="search" placeholder="Filter branches and tags" aria-label="Filter branches and tags" (input)="onFilter($event)" />
-  <button type="button" class="button button--small" [disabled]="store.busy()" (click)="create()">
-    <app-icon name="branch" [size]="14" />
-    New branch
-  </button>
-  <button type="button" class="button button--small" title="Create a tag on the current commit" [disabled]="store.busy() || !canTag()" (click)="createTag()">
-    <app-icon name="tag" [size]="14" />
-    New tag
-  </button>
-  <button
-    type="button"
-    class="button button--small"
-    title="Choose the next version, read the release notes, and create and push the tag"
-    [disabled]="store.busy() || releases.busy() || !canIntegrate()"
-    (click)="release()"
-  >
-    <app-icon name="tag" [size]="14" />
-    Release…
-  </button>
-  <button
-    type="button"
-    class="button button--small"
-    title="Delete branches that are merged, or whose remote branch is gone, in one go"
-    [disabled]="store.busy() || !store.loaded()"
-    (click)="cleanUp()"
-  >
-    <app-icon name="trash" [size]="14" />
-    Clean up…
-  </button>
-</div>
+<header class="head">
+  <span class="tile" aria-hidden="true"><app-icon [name]="view() === 'branches' ? 'branch' : 'tag'" [size]="15" /></span>
+  <span class="head__text">
+    <h1 class="head__title">{{ view() === 'branches' ? 'Branches' : 'Tags' }}</h1>
+    <span class="head__summary">{{ view() === 'branches' ? headline() : tagHeadline() }}</span>
+  </span>
+  <span class="view-switch" role="radiogroup" aria-label="Show">
+    <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="view() === 'branches'" (click)="view.set('branches')">
+      Branches <span class="head__count">{{ rows().length }}</span>
+    </button>
+    <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="view() === 'tags'" (click)="view.set('tags')">
+      Tags <span class="head__count">{{ store.tags().length }}</span>
+    </button>
+  </span>
+  <span class="search">
+    <app-icon name="search" [size]="13" />
+    <input
+      type="search"
+      class="search__input"
+      [placeholder]="view() === 'branches' ? 'Filter branches' : 'Filter tags'"
+      [attr.aria-label]="view() === 'branches' ? 'Filter branches' : 'Filter tags'"
+      [value]="filter()"
+      (input)="onFilter($event)"
+    />
+  </span>
+  <span class="head__spacer"></span>
+  @if (view() === 'branches') {
+    <button
+      type="button"
+      class="quiet"
+      title="Delete local branches that are merged, or whose remote branch is gone, in one go"
+      [disabled]="store.busy() || !store.loaded()"
+      (click)="cleanUp()"
+    >
+      Clean up…
+    </button>
+    <button type="button" class="button button--small button--primary" [disabled]="store.busy()" (click)="create()">New branch…</button>
+  } @else {
+    <button type="button" class="button button--small" title="Create a tag on the current commit" [disabled]="store.busy() || !canTag()" (click)="createTag()">New tag…</button>
+    <button
+      type="button"
+      class="button button--small button--primary"
+      title="Choose the next version, read the release notes, and create and push the tag"
+      [disabled]="store.busy() || releases.busy() || !canIntegrate()"
+      (click)="release()"
+    >
+      Release…
+    </button>
+  }
+</header>
 
 @if (store.notice(); as notice) {
   <p class="release-status" role="status">
@@ -69,93 +88,228 @@
   </app-error-banner>
 }
 
-<div class="content">
-  @if (errorMessage(); as message) {
-    <p class="message message--error">{{ message }}</p>
-  } @else if (!store.loaded()) {
-    <p class="message">Loading…</p>
-  } @else {
-    <section class="group" aria-labelledby="local-title">
-      <h2 id="local-title" class="group__title">Local <span class="group__count">{{ local().length }}</span></h2>
-      <ul class="rows">
-        @for (branch of local(); track branch.name) {
-          <li class="row" [class.row--current]="branch.current" [cdkContextMenuTriggerFor]="localMenu" [cdkContextMenuTriggerData]="{ $implicit: branch }">
-            <span class="row__marker" [attr.aria-label]="branch.current ? 'Current branch' : null">{{ branch.current ? '●' : '' }}</span>
-            <span class="row__name selectable">{{ branch.name }}</span>
-            <span class="row__tracking" [class.row__tracking--gone]="branch.upstreamGone">{{ tracking(branch) }}</span>
-            <span class="row__subject" [title]="branch.subject">{{ branch.subject }}</span>
-            <span class="row__date">{{ branch.commitTime | date: 'd MMM y' }}</span>
-            <ng-container *ngTemplateOutlet="menuButton; context: { $implicit: branch, menu: localMenu }" />
-          </li>
-        } @empty {
-          <li class="row row--empty">{{ store.local().length > 0 ? 'No local branches match the filter.' : 'No local branches.' }}</li>
-        }
-      </ul>
-    </section>
-
-    @for (group of remoteGroups(); track group.remote) {
-      <section class="group" [attr.aria-label]="'Remote ' + group.remote">
-        <h2 class="group__title">{{ group.remote }} <span class="group__count">{{ group.branches.length }}</span></h2>
+<div class="body">
+  <div class="list">
+    @if (errorMessage(); as message) {
+      <p class="message message--error">{{ message }}</p>
+    } @else if (!store.loaded()) {
+      <p class="message">Loading…</p>
+    } @else if (view() === 'branches') {
+      @for (group of groups(); track group.id) {
+        <section class="group" [attr.aria-label]="group.title">
+          <h2 class="group__head">
+            <span class="group__title" [class]="'group__title group__title--' + group.id">{{ group.title }}</span>
+            <span class="group__count" [class]="'group__count group__count--' + group.id">{{ group.rows.length }}</span>
+            @if (group.hint) {
+              <span class="group__hint">{{ group.hint }}</span>
+            }
+          </h2>
+          <ul class="rows">
+            @for (row of group.rows; track row.name) {
+              <li
+                class="row"
+                [class.row--selected]="selected()?.name === row.name"
+                [cdkContextMenuTriggerFor]="row.local ? localMenu : remoteMenu"
+                [cdkContextMenuTriggerData]="{ $implicit: row.local ?? row.remotes[0].branch }"
+              >
+                <button type="button" class="row__main" [attr.aria-current]="selected()?.name === row.name" (click)="selectedName.set(row.name)">
+                  <span class="row__dot" [class]="'row__dot row__dot--' + group.id" aria-hidden="true"></span>
+                  <span class="row__name">
+                    <span class="row__label selectable" [title]="row.name">{{ row.name }}</span>
+                    @if (row.agent) {
+                      <span class="tag tag--agent">Agent</span>
+                    }
+                  </span>
+                  <span class="row__where">
+                    @for (chip of chipsOf(row); track chip.text) {
+                      <span class="where" [class]="'where where--' + chip.tone" [title]="chip.title">{{ chip.text }}</span>
+                    }
+                  </span>
+                  <span class="row__last">
+                    <span class="row__subject" [title]="row.newest.subject">{{ row.newest.subject }}</span>
+                    <span class="row__when">{{ timeAgo(row.newest.commitTime) }}</span>
+                  </span>
+                  <span class="row__state">{{ stateOf(row) }}</span>
+                </button>
+              </li>
+            } @empty {
+              <li class="row row--empty">{{ group.empty }}</li>
+            }
+          </ul>
+        </section>
+      }
+    } @else {
+      @if (latestTag(); as latest) {
+        <div class="release">
+          <span class="tile tile--accent" aria-hidden="true"><app-icon name="tag" [size]="15" /></span>
+          <span class="release__text">
+            <span class="release__title">Latest release <span class="mono">{{ latest.name }}</span>, {{ timeAgo(latest.commitTime) }}</span>
+            @if (latestInfo(); as info) {
+              <span class="release__hint">{{ info.latest || info.behind === 0 ? current() + ' has nothing new since' : current() + ' has ' + plural(info.behind, 'commit') + ' since' }}</span>
+            }
+          </span>
+          <button
+            type="button"
+            class="button button--small button--primary"
+            [disabled]="store.busy() || releases.busy() || !canIntegrate()"
+            (click)="release()"
+          >
+            Release…
+          </button>
+        </div>
+      }
+      <section class="group" aria-label="Tags">
         <ul class="rows">
-          @for (branch of group.branches; track branch.name) {
-            <li class="row" [cdkContextMenuTriggerFor]="remoteMenu" [cdkContextMenuTriggerData]="{ $implicit: branch }">
-              <span class="row__marker"></span>
-              <span class="row__name selectable" [title]="branch.name">{{ shortName(branch, group.remote) }}</span>
-              <span class="row__tracking"></span>
-              <span class="row__subject" [title]="branch.subject">{{ branch.subject }}</span>
-              <span class="row__date">{{ branch.commitTime | date: 'd MMM y' }}</span>
-              <ng-container *ngTemplateOutlet="menuButton; context: { $implicit: branch, menu: remoteMenu }" />
+          @for (tag of tags(); track tag.name) {
+            <li class="row" [class.row--selected]="selectedTag()?.name === tag.name" [cdkContextMenuTriggerFor]="tagMenu" [cdkContextMenuTriggerData]="{ $implicit: tag }">
+              <button type="button" class="row__main row__main--tag" [attr.aria-current]="selectedTag()?.name === tag.name" (click)="selectedTagName.set(tag.name)">
+                <span class="row__dot row__dot--tag" aria-hidden="true"></span>
+                <span class="row__name">
+                  <span class="row__label selectable">{{ tag.name }}</span>
+                  @if (store.tagSignatures()[tag.name]; as signature) {
+                    <app-signature-mark class="row__signature" [signature]="signature" [size]="14" />
+                  } @else if (tag.signed !== '') {
+                    <app-icon name="shield" class="row__signature" [size]="14" title="Signed, not checked yet" />
+                  }
+                </span>
+                <span class="row__where mono">{{ tag.commit.slice(0, 7) }}</span>
+                <span class="row__last">
+                  <span class="row__subject" [title]="tag.subject">{{ tag.subject }}</span>
+                  <span class="row__when">{{ tag.commitTime | date: 'd MMM y' }}</span>
+                </span>
+                <span class="row__state">{{ tag === latestTag() ? 'latest' : '' }}</span>
+              </button>
             </li>
           } @empty {
-            <li class="row row--empty">{{ filter() ? 'No branches match the filter.' : 'No branches; not fetched yet?' }}</li>
+            <li class="row row--empty">{{ store.tags().length > 0 ? 'No tags match the filter.' : 'No tags yet. Release… makes the first one.' }}</li>
           }
         </ul>
       </section>
     }
+  </div>
 
-    <section class="group" aria-labelledby="tags-title">
-      <h2 id="tags-title" class="group__title">Tags <span class="group__count">{{ tags().length }}</span></h2>
-      <ul class="rows">
-        @for (tag of tags(); track tag.name) {
-          <li class="row" [cdkContextMenuTriggerFor]="tagMenu" [cdkContextMenuTriggerData]="{ $implicit: tag }">
-            <span class="row__marker" aria-hidden="true">◆</span>
-            <span class="row__name selectable">
-              {{ tag.name }}
-              @if (store.tagSignatures()[tag.name]; as signature) {
-                <app-signature-mark class="row__signature" [signature]="signature" [size]="14" />
-              } @else if (tag.signed !== '') {
-                <app-icon name="shield" class="row__signature" [size]="14" title="Signed, not checked yet" />
+  <aside class="dossier" [attr.aria-label]="view() === 'branches' ? 'The chosen branch' : 'The chosen tag'">
+    @if (view() === 'branches') {
+      @if (selected(); as row) {
+        <div class="dossier__head">
+          <span class="tile" [class]="'tile tile--' + groupOf(row)" aria-hidden="true"><app-icon name="branch" [size]="15" /></span>
+          <span class="dossier__text">
+            <h2 class="dossier__title mono" [title]="row.name">{{ row.name }}</h2>
+            <span class="dossier__sub" [class]="'dossier__sub dossier__sub--' + groupOf(row)">{{ subOf(row) }}</span>
+          </span>
+        </div>
+
+        <div class="dossier__actions" role="group" [attr.aria-label]="'What you can do with ' + row.name">
+          @switch (groupOf(row)) {
+            @case ('current') {
+              @if (row.local; as local) {
+                @if (local.upstream === '') {
+                  <button type="button" class="button button--small button--primary" [disabled]="sync.busy()" (click)="push()">Publish</button>
+                } @else if (local.ahead > 0) {
+                  <button type="button" class="button button--small button--primary" [disabled]="sync.busy()" (click)="push()">
+                    Push {{ local.ahead }} to {{ remoteOf(local.upstream) }}
+                  </button>
+                  <button type="button" class="button button--small" (click)="review()">Review before pushing</button>
+                }
               }
-            </span>
-            <span class="row__tracking mono">{{ tag.commit.slice(0, 7) }}</span>
-            <span class="row__subject" [title]="tag.subject">{{ tag.subject }}</span>
-            <span class="row__date">{{ tag.commitTime | date: 'd MMM y' }}</span>
-            <ng-container *ngTemplateOutlet="menuButton; context: { $implicit: tag, menu: tagMenu }" />
-          </li>
-        } @empty {
-          <li class="row row--empty">No tags.</li>
-        }
-      </ul>
-    </section>
-  }
-</div>
+            }
+            @case ('progress') {
+              <button type="button" class="button button--small button--primary" [disabled]="!canIntegrate()" (click)="merge(row.local ?? row.remotes[0].branch)">
+                Merge into {{ current() }}…
+              </button>
+              @if (row.local === null) {
+                <button type="button" class="button button--small" [disabled]="store.busy()" (click)="checkout(row.remotes[0].branch)">Check out</button>
+              }
+              <button type="button" class="button button--small" (click)="compare(row.local ?? row.remotes[0].branch)">Compare with {{ current() }}</button>
+            }
+            @default {
+              <button type="button" class="button button--small button--danger" [disabled]="store.busy()" (click)="deleteEverywhere(row)">Delete {{ deleteWhere(row) }}…</button>
+              <button type="button" class="button button--small" (click)="compare(row.local ?? row.remotes[0].branch)">Compare with {{ current() }}</button>
+            }
+          }
+          <button
+            type="button"
+            class="button button--small dossier__more"
+            [attr.aria-label]="'More for ' + row.name"
+            [cdkMenuTriggerFor]="row.local ? localMenu : remoteMenu"
+            [cdkMenuTriggerData]="{ $implicit: row.local ?? row.remotes[0].branch }"
+          >
+            <app-icon name="more" [size]="14" />
+          </button>
+        </div>
 
-<!--
-  De acties van een rij staan in een menu: achter de knop rechts in de rij, of met een rechtsklik
-  op de rij. Zo blijft de lijst rustig, ook als het venster smal is.
--->
-<ng-template #menuButton let-ref let-menu="menu">
-  <button
-    type="button"
-    class="button button--small row__menu"
-    [cdkMenuTriggerFor]="menu"
-    [cdkMenuTriggerData]="{ $implicit: ref }"
-    [attr.aria-label]="'Actions for ' + ref.name"
-    title="Actions"
-  >
-    <app-icon name="menu" [size]="14" />
-  </button>
-</ng-template>
+        <section class="card" aria-label="Where it lives">
+          <span class="caps">Where it lives</span>
+          @for (place of placesOf(row); track place.where) {
+            <div class="place">
+              <span class="place__where">{{ place.where }}</span>
+              <span class="place__state" [class]="'place__state place__state--' + place.tone">{{ place.state }}</span>
+              @if (place.action) {
+                <button type="button" class="link" [disabled]="store.busy() || sync.busy()" (click)="place.run()">{{ place.action }}</button>
+              }
+            </div>
+          }
+        </section>
+
+        <section class="card" [attr.aria-label]="'In ' + current()">
+          <span class="caps">{{ groupOf(row) === 'current' ? 'Checked out' : groupOf(row) === 'merged' ? 'In ' + current() : 'Not in ' + current() + ' yet' }}</span>
+          <span>{{ inText(row) }}</span>
+        </section>
+
+        @if (info(); as known) {
+          <section class="card" aria-label="Its last commits">
+            <span class="caps">Its last commits</span>
+            @for (commit of known.commits; track commit.hash) {
+              <div class="commit">
+                <button type="button" class="link mono" (click)="navigation.showCommit(commit.hash)">{{ commit.hash.slice(0, 7) }}</button>
+                <span class="commit__subject" [title]="commit.subject">{{ commit.subject }}</span>
+                <span class="commit__when">{{ timeAgo(commit.when) }}</span>
+              </div>
+            }
+          </section>
+        }
+      } @else {
+        <p class="dossier__empty">Choose a branch to see where it lives and what you can do with it.</p>
+      }
+    } @else {
+      @if (selectedTag(); as tag) {
+        <div class="dossier__head">
+          <span class="tile tile--accent" aria-hidden="true"><app-icon name="tag" [size]="15" /></span>
+          <span class="dossier__text">
+            <h2 class="dossier__title mono">{{ tag.name }}</h2>
+            <span class="dossier__sub">{{ tag.annotated ? 'Annotated tag' : 'Lightweight tag' }} · {{ tag.commitTime | date: 'd MMM y, HH:mm' }} · on {{ tag.commit.slice(0, 7) }}</span>
+          </span>
+        </div>
+        <div class="dossier__actions" role="group" [attr.aria-label]="'What you can do with ' + tag.name">
+          <button type="button" class="button button--small button--primary" (click)="details(tag)">Details…</button>
+          <button type="button" class="button button--small" (click)="navigation.showTree(tag.commit)">Browse files</button>
+          <button type="button" class="button button--small" (click)="compareTag(tag)">Compare with {{ current() }}</button>
+          <button type="button" class="button button--small dossier__more" [attr.aria-label]="'More for ' + tag.name" [cdkMenuTriggerFor]="tagMenu" [cdkMenuTriggerData]="{ $implicit: tag }">
+            <app-icon name="more" [size]="14" />
+          </button>
+        </div>
+        @if (info(); as known) {
+          <section class="card" aria-label="Since this tag">
+            <span class="caps">Since this tag</span>
+            <span>{{ known.latest || known.behind === 0 ? current() + ' is at this tag, or has nothing new since.' : current() + ' has ' + plural(known.behind, 'commit') + ' since this tag.' }}</span>
+          </section>
+          <section class="card" aria-label="Up to this tag">
+            <span class="caps">Up to this tag</span>
+            @for (commit of known.commits; track commit.hash) {
+              <div class="commit">
+                <button type="button" class="link mono" (click)="navigation.showCommit(commit.hash)">{{ commit.hash.slice(0, 7) }}</button>
+                <span class="commit__subject" [title]="commit.subject">{{ commit.subject }}</span>
+                <span class="commit__when">{{ timeAgo(commit.when) }}</span>
+              </div>
+            }
+          </section>
+        }
+      } @else {
+        <p class="dossier__empty">Choose a tag to see its details.</p>
+      }
+    }
+  </aside>
+</div>
 
 <ng-template #localMenu let-branch>
   <div class="menu" cdkMenu>

@@ -1,15 +1,18 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { BranchStore } from '../../core/state/branch-store';
+import { FileNavigation } from '../../core/state/file-navigation';
+import { Latest } from '../../core/state/latest';
+import { SyncStore } from '../../core/state/sync-store';
 import { OperationOutcome, OperationStore } from '../../core/state/operation-store';
 import { ReleaseStore } from '../../core/state/release-store';
 import { RepositoryStore } from '../../core/state/repository-store';
-import { BranchInfo, TagInfo } from '../../core/wails/backend';
+import { Backend, BranchInfo, BrowseInfo, TagInfo } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
@@ -24,23 +27,37 @@ import { openCompare } from '../compare/compare-link';
 import { StashRetry } from '../stash/stash-retry';
 import { SignatureMark } from '../history/signature-mark';
 import { ErrorBanner } from '../../shared/ui/error-banner';
-import { plural } from '../../shared/format';
+import { listText, plural } from '../../shared/format';
+import { timeAgo } from '../worktrees/worktree-text';
+import { BranchGroup, BranchRow, Chip, branchRows, chips, groupOf, summary } from './branch-rows';
 
-/** De remote branches van één remote. */
-interface RemoteGroup {
-  remote: string;
-  branches: BranchInfo[];
+/** Een groep in de lijst, met wat erin staat. */
+interface Group {
+  id: BranchGroup;
+  title: string;
+  hint: string;
+  empty: string;
+  rows: BranchRow[];
+}
+
+/** Een plek in "Where it lives": hier of een remote, hoe hij erbij staat, en wat je er kunt doen. */
+interface PlaceView {
+  where: string;
+  state: string;
+  tone: 'muted' | 'plain' | 'push';
+  action: string;
+  run: () => void;
 }
 
 /**
- * De weergave Branches: lokale branches (wisselen, aanmaken, hernoemen, verwijderen), remote
- * branches (uitchecken) en tags. Elk ervan is in de huidige branch te mergen, of de huidige
- * branch erop te rebasen, of met Compare te vergelijken. Die acties staan per rij in een menu: de
- * knop rechts, of een rechtsklik.
+ * De weergave Branches (canvas D17): één regel per branch, waar hij ook staat (hier en op elke remote), in groepen naar
+ * wat hij is ten opzichte van de huidige branch: de huidige, nog bezig, of gemerged. Rechts de gekozen branch als
+ * dossier: waar hij staat, wat erin zit, en wat je ermee kunt (pushen, mergen, overal verwijderen). Tags staan in een
+ * eigen weergave, met de laatste release bovenaan. De acties van vroeger staan onder ⋯ en in het rechtsklikmenu.
  */
 @Component({
   selector: 'app-branches-page',
-  imports: [ErrorBanner, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, NgTemplateOutlet, AskClaude, Icon, SignatureMark, StashRetry],
+  imports: [ErrorBanner, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, AskClaude, Icon, SignatureMark, StashRetry],
   templateUrl: './branches-page.html',
   styleUrl: './branches-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -54,17 +71,57 @@ export class BranchesPage {
   private readonly dialog = inject(Dialog);
   private readonly clipboard = inject(Clipboard);
   private readonly router = inject(Router);
+  private readonly backend = inject(Backend);
+  protected readonly sync = inject(SyncStore);
+  protected readonly navigation = inject(FileNavigation);
 
   protected readonly filter = signal('');
+  protected readonly view = signal<'branches' | 'tags'>('branches');
+  protected readonly timeAgo = timeAgo;
+  protected readonly plural = plural;
+  protected readonly groupOf = groupOf;
 
-  protected readonly local = computed(() => this.store.local().filter((b) => this.matches(b.name)));
-  protected readonly remoteGroups = computed<RemoteGroup[]>(() =>
-    this.store.remotes().map((remote) => ({
-      remote,
-      branches: this.store.remote().filter((b) => b.name.startsWith(`${remote}/`) && this.matches(b.name)),
-    })),
-  );
+  /** Elke branch één keer, waar hij ook staat. */
+  protected readonly rows = computed(() => branchRows([...this.store.local(), ...this.store.remote()], this.store.remotes()));
+  protected readonly groups = computed<Group[]>(() => {
+    const rows = this.rows().filter((row) => this.matches(row.name));
+    const current = this.current();
+    const of = (id: BranchGroup): BranchRow[] => rows.filter((row) => groupOf(row) === id);
+
+    return [
+      { id: 'current', title: 'Current', hint: '', empty: 'No branch is checked out.', rows: of('current') },
+      { id: 'progress', title: 'In progress', hint: `work that is not in ${current} yet`, empty: `No branch has work that is not in ${current}.`, rows: of('progress') },
+      { id: 'merged', title: `Merged into ${current}`, hint: `everything in them is in ${current}; they can go`, empty: 'None.', rows: of('merged') },
+    ] satisfies Group[];
+  });
   protected readonly tags = computed(() => this.store.tags().filter((t) => this.matches(t.name)));
+  /** De nieuwste tag: de laatste release. */
+  protected readonly latestTag = computed(() => this.store.tags().at(0) ?? null);
+
+  /** De gekozen branch, op naam; zonder keuze de huidige. */
+  protected readonly selectedName = signal<string | null>(null);
+  protected readonly selected = computed(() => {
+    const rows = this.rows();
+
+    return rows.find((row) => row.name === this.selectedName()) ?? rows.find((row) => row.current) ?? rows.at(0) ?? null;
+  });
+  protected readonly selectedTagName = signal<string | null>(null);
+  protected readonly selectedTag = computed(() => this.store.tags().find((tag) => tag.name === this.selectedTagName()) ?? this.latestTag());
+
+  /** De laatste commits van wat gekozen is, en waar het staat ten opzichte van HEAD. */
+  protected readonly info = signal<BrowseInfo | null>(null);
+  /** Hetzelfde voor de laatste release, voor de balk boven de tags. */
+  protected readonly latestInfo = signal<BrowseInfo | null>(null);
+  private readonly infoRequest = new Latest();
+  private readonly latestRequest = new Latest();
+
+  protected readonly headline = computed(() => summary(this.rows(), this.current()));
+  protected readonly tagHeadline = computed(() => {
+    const tags = this.store.tags();
+    const latest = this.latestTag();
+
+    return latest === null ? 'No tags yet' : `${plural(tags.length, 'tag')} · the latest is ${latest.name}, ${timeAgo(latest.commitTime)}`;
+  });
 
   protected readonly errorMessage = errorText(this.store.error);
   protected readonly actionErrorMessage = errorText(this.store.actionError);
@@ -84,6 +141,195 @@ export class BranchesPage {
   constructor() {
 
     this.store.activate();
+
+    effect(() => {
+      const root = this.repositories.repository()?.root;
+      const commit = this.view() === 'branches' ? this.selected()?.newest.commit : this.selectedTag()?.commit;
+
+      untracked(() => void this.loadInfo(root, commit ?? '', this.infoRequest, this.info));
+    });
+
+    effect(() => {
+      const root = this.repositories.repository()?.root;
+      const commit = this.view() === 'tags' ? (this.latestTag()?.commit ?? '') : '';
+
+      untracked(() => void this.loadInfo(root, commit, this.latestRequest, this.latestInfo));
+    });
+  }
+
+  protected chipsOf(row: BranchRow): Chip[] {
+
+    return chips(row);
+  }
+
+  /** Rechts in de rij: bij een gemergede branch "merged", bij een branch met eigen werk hoeveel commits. */
+  protected stateOf(row: BranchRow): string {
+
+    switch (groupOf(row)) {
+      case 'progress':
+        return `${plural(row.ahead, 'commit')} ahead`;
+      case 'merged':
+        return 'merged';
+      default:
+        return '';
+    }
+  }
+
+  /** De regel onder de naam in het dossier. */
+  protected subOf(row: BranchRow): string {
+
+    const current = this.current();
+    const local = row.local;
+
+    switch (groupOf(row)) {
+      case 'current':
+        if (local === null || local.upstream === '') {
+          return 'Checked out · not on a remote yet';
+        }
+
+        return local.ahead > 0 ? `Checked out · ${plural(local.ahead, 'commit')} not on ${local.upstream} yet` : `Checked out · even with ${local.upstream}`;
+      case 'progress':
+        return `${plural(row.ahead, 'commit')} not in ${current}`;
+      default:
+        return `Merged into ${current}: everything in it is already in ${current}`;
+    }
+  }
+
+  /** Wat de kaart over de huidige branch zegt. */
+  protected inText(row: BranchRow): string {
+
+    const current = this.current();
+    const newest = row.newest.commit.slice(0, 7);
+
+    switch (groupOf(row)) {
+      case 'current': {
+        const behind = row.remotes.filter((place) => place.branch.baseBehind > 0);
+
+        return behind.length === 0
+          ? 'Every remote it is on has the same commits.'
+          : `${listText(behind.map((place) => `${place.where} misses ${plural(place.branch.baseBehind, 'commit')}`))}.`;
+      }
+      case 'progress': {
+        const behind = Math.max(...[row.local, ...row.remotes.map((place) => place.branch)].map((branch) => branch?.baseBehind ?? 0));
+
+        return `${plural(row.ahead, 'commit')} are not in ${current} yet${behind > 0 ? `; ${current} has ${plural(behind, 'commit')} it does not have` : ''}.`;
+      }
+      default:
+        return `Its newest commit, ${newest}, is in ${current}. Deleting the branch loses no work: every commit stays in ${current}.`;
+    }
+  }
+
+  /** Waar de branch staat: hier en op elke remote, met wat je er kunt doen. */
+  protected placesOf(row: BranchRow): PlaceView[] {
+
+    const local = row.local;
+    const places: PlaceView[] = [];
+    const none = (): void => undefined;
+
+    if (local === null) {
+      places.push({ where: 'here', state: 'not here', tone: 'muted', action: row.remotes.length > 0 ? 'Check out' : '', run: () => this.checkout(row.remotes[0].branch) });
+    } else {
+      places.push(
+        local.current
+          ? { where: 'here', state: `checked out, ${local.commit.slice(0, 7)}`, tone: 'plain', action: '', run: none }
+          : { where: 'here', state: local.commit.slice(0, 7), tone: 'plain', action: 'Switch', run: () => this.switchTo(local) },
+      );
+    }
+
+    for (const remote of this.store.remotes()) {
+      const place = row.remotes.find((item) => item.where === remote);
+      const upstream = local !== null && local.upstream === `${remote}/${row.name}`;
+
+      if (place === undefined) {
+        places.push({ where: remote, state: 'not there', tone: 'muted', action: row.current ? 'Push here too' : '', run: () => this.pushTo(remote) });
+      } else if (row.current && place.branch.baseBehind > 0) {
+        places.push({
+          where: remote,
+          state: `${plural(place.branch.baseBehind, 'commit')} behind${upstream ? ' (tracked)' : ''}`,
+          tone: 'push',
+          action: upstream ? 'Push' : 'Push here too',
+          run: () => (upstream ? this.push() : this.pushTo(remote)),
+        });
+      } else if (local !== null && place.branch.commit === local.commit) {
+        places.push({ where: remote, state: `the same commit${upstream ? ' (tracked)' : ''}`, tone: 'plain', action: '', run: none });
+      } else {
+        places.push({ where: remote, state: place.branch.commit.slice(0, 7), tone: 'plain', action: '', run: none });
+      }
+    }
+
+    return places;
+  }
+
+  /** "on origin and codeberg", "here and on origin": waar Delete de branch weghaalt. */
+  protected deleteWhere(row: BranchRow): string {
+
+    const places = [...(row.local !== null ? ['here'] : []), ...row.remotes.map((place) => place.where)];
+
+    return row.local === null ? `on ${listText(places)}` : places.length === 1 ? 'here' : `here and on ${listText(places.slice(1))}`;
+  }
+
+  /** Haalt een gemergede branch overal weg, na een vraag die zegt waar. */
+  protected async deleteEverywhere(row: BranchRow): Promise<void> {
+
+    const where = this.deleteWhere(row);
+    const ok = await confirm(this.dialog, {
+      title: `Delete ${row.name} ${where}?`,
+      message: `Everything in it is in ${this.current()}, so no work is lost.` + (row.remotes.length > 0 ? ' Others who use the remote no longer see the branch there.' : ''),
+      confirm: 'Delete',
+      danger: true,
+    });
+
+    if (ok) {
+      await this.store.deleteEverywhere(row.name, row.local !== null, row.remotes.map((place) => place.where));
+      this.selectedName.set(null);
+    }
+  }
+
+  protected push(): void {
+
+    void this.sync.push();
+  }
+
+  protected pushTo(remote: string): void {
+
+    void this.sync.pushTo(remote).then(() => this.store.load());
+  }
+
+  protected review(): void {
+
+    void this.router.navigateByUrl('/outgoing');
+  }
+
+  /** "origin" uit "origin/main". */
+  protected remoteOf(upstream: string): string {
+
+    return this.store.remotes().find((remote) => upstream.startsWith(`${remote}/`)) ?? upstream;
+  }
+
+  protected compareTag(tag: TagInfo): void {
+
+    void openCompare(this.router, tag.name, this.current());
+  }
+
+  private async loadInfo(root: string | undefined, commit: string, request: Latest, target: { set(value: BrowseInfo | null): void }): Promise<void> {
+
+    const isCurrent = request.next();
+
+    target.set(null);
+
+    if (root === undefined || commit === '') {
+      return;
+    }
+
+    try {
+      const info = await this.backend.browseInfo(root, commit, '');
+
+      if (isCurrent()) {
+        target.set(info);
+      }
+    } catch {
+      // Zonder de laatste commits staat de rest van het dossier er nog.
+    }
   }
 
   /**
@@ -135,7 +381,7 @@ export class BranchesPage {
 
   protected onFilter(event: Event): void {
 
-    this.filter.set((event.target as HTMLInputElement).value.trim().toLowerCase());
+    this.filter.set((event.target as HTMLInputElement).value);
   }
 
   protected switchTo(branch: BranchInfo): void {
@@ -330,30 +576,9 @@ export class BranchesPage {
     }
   }
 
-  /** Een korte beschrijving van hoe een lokale branch zich tot zijn upstream verhoudt. */
-  protected tracking(branch: BranchInfo): string {
-
-    if (branch.upstream === '') {
-      return 'no upstream';
-    }
-
-    if (branch.upstreamGone) {
-      return `${branch.upstream} is gone`;
-    }
-
-    const parts = [branch.ahead > 0 ? `↑${branch.ahead}` : '', branch.behind > 0 ? `↓${branch.behind}` : ''].filter((part) => part !== '');
-
-    return parts.length === 0 ? branch.upstream : `${branch.upstream} ${parts.join(' ')}`;
-  }
-
-  protected shortName(branch: BranchInfo, remote: string): string {
-
-    return branch.name.slice(remote.length + 1);
-  }
-
   private matches(name: string): boolean {
 
-    const filter = this.filter();
+    const filter = this.filter().trim().toLowerCase();
 
     return filter === '' || name.toLowerCase().includes(filter);
   }

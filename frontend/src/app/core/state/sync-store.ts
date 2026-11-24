@@ -99,6 +99,14 @@ export class SyncStore {
     return this.run(SyncOperation.SyncPush, (root) => this.backend.push(root), () => 'done');
   }
 
+  /** Pusht de huidige branch ook naar `remote`, onder dezelfde naam; de upstream blijft. */
+  pushTo(remote: string): Promise<boolean> {
+
+    this.last = () => this.pushTo(remote);
+
+    return this.run(SyncOperation.SyncPush, (root) => this.backend.pushTo(root, remote), () => 'done');
+  }
+
   /** Pusht de huidige branch tot en met commit `hash`; de commits erna blijven hier. */
   pushUpTo(hash: string): Promise<boolean> {
 

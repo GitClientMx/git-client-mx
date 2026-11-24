@@ -1915,6 +1915,13 @@ export class BranchInfo {
     "subject": string;
     "commitTime": Date;
 
+    /**
+     * BaseAhead en BaseBehind tellen de commits ten opzichte van HEAD: wat de branch heeft dat HEAD niet heeft, en
+     * andersom. Een branch met BaseAhead nul zit helemaal in HEAD (gemerged).
+     */
+    "baseAhead": number;
+    "baseBehind": number;
+
     /** Creates a new BranchInfo instance. */
     constructor($$source: Partial<BranchInfo> = {}) {
         if (!("name" in $$source)) {
@@ -1946,6 +1953,12 @@ export class BranchInfo {
         }
         if (!("commitTime" in $$source)) {
             this["commitTime"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("baseAhead" in $$source)) {
+            this["baseAhead"] = 0;
+        }
+        if (!("baseBehind" in $$source)) {
+            this["baseBehind"] = 0;
         }
 
         Object.assign(this, $$source);

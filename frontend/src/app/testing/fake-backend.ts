@@ -290,16 +290,26 @@ export function operation<T>(value: T, error?: Error): Operation<T> {
   return { result, cancel: vi.fn() };
 }
 
-/** Een branchlijst met main (huidig, volgt origin/main), feature en origin/main. */
+/** Een branchlijst met main (huidig, volgt origin/main, die 1 commit achter is), feature (2 commits eigen werk) en origin/main. */
 export function branchList(): BranchList {
 
-  const base = { commit: 'a'.repeat(40), upstream: '', upstreamGone: false, ahead: 0, behind: 0, subject: 'Laatste commit', commitTime: new Date('2026-11-13T12:00:00Z') };
+  const base = {
+    commit: 'a'.repeat(40),
+    upstream: '',
+    upstreamGone: false,
+    ahead: 0,
+    behind: 0,
+    subject: 'Laatste commit',
+    commitTime: new Date('2026-11-13T12:00:00Z'),
+    baseAhead: 0,
+    baseBehind: 0,
+  };
 
   return {
     branches: [
       { ...base, name: 'main', remote: false, current: true, upstream: 'origin/main', ahead: 1, behind: 2 },
-      { ...base, name: 'feature', remote: false, current: false },
-      { ...base, name: 'origin/main', remote: true, current: false },
+      { ...base, name: 'feature', remote: false, current: false, commit: 'c'.repeat(40), baseAhead: 2, baseBehind: 1 },
+      { ...base, name: 'origin/main', remote: true, current: false, commit: 'd'.repeat(40), baseBehind: 1 },
     ],
     tags: [{ name: 'v1.0', commit: 'b'.repeat(40), subject: 'Release', commitTime: new Date('2026-11-13T12:00:00Z'), annotated: false, signed: '' }],
     remotes: ['origin'],
@@ -914,6 +924,7 @@ export function createFakeBackend(): FakeBackend {
     discardFailedPick: vi.fn<Backend['discardFailedPick']>().mockResolvedValue(undefined),
     retryFailedPick: vi.fn<Backend['retryFailedPick']>().mockResolvedValue(undefined),
     deleteBranch: vi.fn<Backend['deleteBranch']>().mockResolvedValue(undefined),
+    deleteRemoteBranch: vi.fn<Backend['deleteRemoteBranch']>().mockResolvedValue(undefined),
     cleanupPlan: vi.fn<Backend['cleanupPlan']>().mockResolvedValue({ base: 'main', branches: [], inWorktrees: 0 }),
     deleteBranches: vi.fn<Backend['deleteBranches']>().mockResolvedValue({ deleted: [], failed: [] }),
     fetch: vi.fn<Backend['fetch']>(() => operation(undefined)),
@@ -934,6 +945,7 @@ export function createFakeBackend(): FakeBackend {
       secrets: [],
     }),
     pushUpTo: vi.fn<Backend['pushUpTo']>(() => operation(undefined)),
+    pushTo: vi.fn<Backend['pushTo']>(() => operation(undefined)),
     answerAskpass: vi.fn<Backend['answerAskpass']>().mockResolvedValue(undefined),
     logins: vi.fn<Backend['logins']>(() => Promise.resolve(logins())),
     saveLogin: vi.fn<Backend['saveLogin']>().mockResolvedValue(undefined),

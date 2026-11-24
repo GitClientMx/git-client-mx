@@ -41,11 +41,25 @@ describe('Tags in BranchesPage', () => {
     return [...document.querySelectorAll<HTMLButtonElement>('.menu__item')].find((b) => b.querySelector('span')?.textContent?.trim() === label);
   }
 
+  /** Branches of Tags. */
+  async function show(root: HTMLElement, view: 'Branches' | 'Tags'): Promise<void> {
+
+    [...root.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find((radio) => radio.textContent?.trim().startsWith(view))?.click();
+    await vi.waitFor(() => expect(root.querySelector('.head__title')?.textContent).toBe(view));
+  }
+
+  /** Kiest de rij (een tag in Tags, anders een branch), en opent ⋯ in het dossier rechts. */
   async function openMenu(root: HTMLElement, name: string): Promise<void> {
 
-    const row = [...root.querySelectorAll<HTMLElement>('.row')].find((r) => r.querySelector('.row__name')?.textContent?.trim().startsWith(name));
+    if (name.startsWith('v')) {
+      await show(root, 'Tags');
+    }
 
-    row?.querySelector<HTMLButtonElement>('.row__menu')?.click();
+    const row = [...root.querySelectorAll<HTMLElement>('.row')].find((r) => r.querySelector('.row__label')?.textContent?.trim() === name);
+
+    row?.querySelector<HTMLButtonElement>('.row__main')?.click();
+    await vi.waitFor(() => expect(root.querySelector('.dossier__title')?.textContent).toBe(name));
+    root.querySelector<HTMLButtonElement>('.dossier__more')?.click();
     await vi.waitFor(() => expect(document.querySelector('.menu')).not.toBeNull());
   }
 
@@ -140,7 +154,8 @@ describe('Tags in BranchesPage', () => {
   it('maakt met New tag een tag op HEAD, via dezelfde dialoog als Historie', async () => {
     const root = await render();
 
-    [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'New tag')?.click();
+    await show(root, 'Tags');
+    [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'New tag…')?.click();
 
     const dialog = await dialogWith(`Create tag at ${REPOSITORY.head.commit.slice(0, 7)}`);
 
@@ -157,10 +172,10 @@ describe('Tags in BranchesPage', () => {
     await openMenu(root, 'feature');
     item('Create tag here…')?.click();
 
-    const dialog = await dialogWith('Create tag at aaaaaaa');
+    const dialog = await dialogWith('Create tag at ccccccc');
 
     await submitName(dialog, 'v4');
 
-    await vi.waitFor(() => expect(backend.createTag).toHaveBeenCalledWith(REPOSITORY.root, { name: 'v4', hash: 'a'.repeat(40), message: '', sign: false }));
+    await vi.waitFor(() => expect(backend.createTag).toHaveBeenCalledWith(REPOSITORY.root, { name: 'v4', hash: 'c'.repeat(40), message: '', sign: false }));
   });
 });

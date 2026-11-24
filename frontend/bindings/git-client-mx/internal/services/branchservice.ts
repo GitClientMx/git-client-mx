@@ -78,6 +78,14 @@ export function DeleteBranches(root: string, names: string[]): $CancellablePromi
 }
 
 /**
+ * DeleteRemote verwijdert branch name op remote, met git push --delete; de remote-tracking branch (remote/name) gaat
+ * mee weg. Alleen een branch die de app als remote/name kent.
+ */
+export function DeleteRemote(root: string, remote: string, name: string): $CancellablePromise<void> {
+    return $Call.ByID(167139296, root, remote, name);
+}
+
+/**
  * List geeft de branches, tags en remotes.
  */
 export function List(root: string): $CancellablePromise<$models.BranchList> {

@@ -8,7 +8,7 @@ test('maakt een branch, wisselt ernaartoe en weer terug', async ({ page }) => {
   await openRepositories(page, repository);
   await openLookup(page, 'Branches');
 
-  await page.getByRole('button', { name: 'New branch', exact: true }).click();
+  await page.getByRole('button', { name: 'New branch…', exact: true }).click();
 
   const dialog = page.getByRole('dialog', { name: 'New branch' });
 
@@ -19,10 +19,10 @@ test('maakt een branch, wisselt ernaartoe en weer terug', async ({ page }) => {
   await expect(page.locator('app-branch-menu')).toContainText('feature/inloggen');
   expect(repository.git('branch', '--show-current')).toBe('feature/inloggen');
 
-  const local = page.getByRole('region', { name: /^Local/ }).getByRole('listitem');
-
-  await expect(local).toHaveCount(2);
-  await local.filter({ hasText: 'main' }).getByRole('button', { name: 'Actions for main' }).click();
+  // De nieuwe branch is de huidige; main zit er helemaal in, en staat bij Merged into feature/inloggen.
+  await expect(page.getByRole('region', { name: 'Current' })).toContainText('feature/inloggen');
+  await page.getByRole('region', { name: 'Merged into feature/inloggen' }).getByRole('button', { name: /main/ }).click();
+  await page.getByRole('complementary', { name: 'The chosen branch' }).getByRole('button', { name: 'More for main' }).click();
   await page.getByRole('menuitem', { name: 'Switch' }).click();
 
   await expect(page.locator('app-branch-menu')).toContainText('main');

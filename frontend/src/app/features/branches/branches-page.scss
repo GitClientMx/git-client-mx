@@ -1,50 +1,196 @@
+// Branches (canvas D17): een kop met één zin en Branches of Tags, links één regel per branch in groepen, rechts de
+// gekozen branch of tag als dossier.
 :host {
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-height: 0;
 }
 
-.toolbar {
+.head {
   display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: 60px;
+  padding: 10px var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg);
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    margin-right: var(--space-2);
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+  }
+
+  &__summary {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  &__count {
+    color: var(--color-text-muted);
+    font-weight: 500;
+  }
+
+  &__spacer {
+    flex: 1 1 12px;
+  }
+}
+
+.search {
+  display: flex;
+  flex: 0 1 240px;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-text-muted);
 
-  &__filter {
-    width: 260px;
-    padding: var(--space-1) var(--space-2);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background: var(--color-bg);
+  &:focus-within {
+    border-color: var(--color-accent);
+  }
+
+  app-icon[data-icon] {
+    color: inherit;
+  }
+
+  &__input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
     color: var(--color-text);
     font: inherit;
+    font-size: var(--font-size-sm);
     user-select: text;
   }
 }
 
-.content {
+.tile {
+  display: flex;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-sunken);
+  color: var(--color-text-muted);
+
+  app-icon[data-icon] {
+    color: inherit;
+  }
+
+  &--current,
+  &--accent {
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    color: var(--color-accent);
+  }
+
+  &--progress {
+    background: color-mix(in srgb, var(--color-warning) 14%, transparent);
+    color: var(--color-warning);
+  }
+
+  &--merged {
+    background: color-mix(in srgb, var(--color-success) 12%, transparent);
+    color: var(--color-success);
+  }
+}
+
+.body {
+  display: flex;
   flex: 1;
   min-height: 0;
-  overflow: auto;
+}
+
+.list {
+  flex: 1 1 760px;
+  min-width: 0;
   padding-bottom: var(--space-4);
+  overflow-y: auto;
+}
+
+.message {
+  padding: var(--space-4);
+  color: var(--color-text-muted);
+
+  &--error {
+    color: var(--color-danger);
+  }
 }
 
 .group {
-  padding-top: var(--space-3);
+  &__head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 14px var(--space-4) var(--space-1);
+    font-size: var(--font-size-sm);
+    font-weight: normal;
+  }
 
   &__title {
-    padding: 0 var(--space-3) var(--space-1);
     color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
+    font-size: 11px;
     font-weight: 600;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+
+    &--current {
+      color: var(--color-accent);
+    }
+
+    &--progress {
+      color: var(--color-warning);
+    }
+
+    &--merged {
+      color: var(--color-success);
+    }
   }
 
   &__count {
-    margin-left: var(--space-1);
-    font-weight: 400;
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--color-bg-sunken);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 18px;
+    text-align: center;
+
+    &--current {
+      background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+      color: var(--color-accent);
+    }
+
+    &--progress {
+      background: color-mix(in srgb, var(--color-warning) 14%, transparent);
+      color: var(--color-warning);
+    }
+
+    &--merged {
+      background: color-mix(in srgb, var(--color-success) 12%, transparent);
+      color: var(--color-success);
+    }
+  }
+
+  &__hint {
+    color: var(--color-text-muted);
   }
 }
 
@@ -55,78 +201,325 @@
 }
 
 .row {
-  display: grid;
-  grid-template-columns: 16px minmax(120px, max-content) minmax(0, 200px) minmax(0, 1fr) 96px auto;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 30px;
-  padding: 0 var(--space-3);
-
-  // Ook zolang het menu van de rij open is: de muis staat dan in het menu, niet op de rij.
-  &:hover,
-  &:has(.row__menu[aria-expanded='true']) {
-    background: var(--color-bg-hover);
-  }
-
-  &--current &__name {
-    font-weight: 600;
+  &--selected .row__main,
+  &--selected .row__main:hover {
+    background: color-mix(in srgb, var(--color-accent) 9%, transparent);
+    box-shadow: inset 3px 0 0 var(--color-accent);
   }
 
   &--empty {
-    display: block;
+    padding: var(--space-1) var(--space-4) var(--space-1) 46px;
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
   }
 
-  &__marker {
-    color: var(--color-accent);
-    text-align: center;
+  &__main {
+    display: grid;
+    grid-template-columns: 18px minmax(140px, 1.1fr) minmax(160px, 1fr) minmax(0, 1.4fr) 92px;
+    gap: var(--space-3);
+    align-items: center;
+    width: 100%;
+    min-height: 40px;
+    padding: var(--space-1) var(--space-4);
+    border: 0;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-bg-subtle);
+    }
+  }
+
+  &__dot {
+    justify-self: center;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--color-border);
+
+    &--current,
+    &--tag {
+      background: var(--color-accent);
+    }
+
+    &--progress {
+      background: var(--color-warning);
+    }
+
+    &--merged {
+      background: var(--color-success);
+    }
   }
 
   &__name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  &__label {
     overflow: hidden;
+    font-weight: 500;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  // Het schildje van een ondertekende tag staat in de kolom van de naam: het raster heeft er geen eigen.
   &__signature {
-    margin-left: var(--space-1);
-    color: var(--color-text-muted);
-    vertical-align: middle;
+    flex: none;
   }
 
-  &__tracking,
-  &__subject,
-  &__date {
-    overflow: hidden;
+  &__where {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
     color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
+  }
+
+  &__last {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__subject {
+    overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  &__tracking--gone {
-    color: var(--color-warning);
+  &__when {
+    color: var(--color-text-muted);
+    font-size: 11.5px;
   }
 
-  // De knop met het menu. Onzichtbaar maar wel focusbaar: met Tab kom je erop, en dan verschijnt
-  // hij. Met visibility of display zou hij voor het toetsenbord niet bestaan.
-  &__menu {
-    justify-content: center;
-    width: 30px;
-    padding: 0;
-    opacity: 0;
-  }
-
-  &:hover &__menu,
-  &:focus-within &__menu,
-  &__menu[aria-expanded='true'] {
-    opacity: 1;
+  &__state {
+    color: var(--color-text-muted);
+    text-align: right;
+    white-space: nowrap;
   }
 }
 
-// De balk van een release die de app pushte: wat CI op die commit zegt.
+// Waar een branch staat: hier en op elke remote, met hoe die plek erbij staat.
+.where {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--color-bg-sunken);
+  color: var(--color-text);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  &--current {
+    background: var(--color-accent);
+    color: var(--color-accent-text);
+  }
+
+  &--local {
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    color: var(--color-accent);
+  }
+
+  &--push,
+  &--pull {
+    background: color-mix(in srgb, var(--color-warning) 14%, transparent);
+    color: var(--color-warning);
+  }
+
+  &--gone {
+    background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+    color: var(--color-danger);
+  }
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+
+  &--agent {
+    background: color-mix(in srgb, var(--graph-4) 14%, transparent);
+    color: var(--graph-4);
+  }
+}
+
+// De laatste release boven de tags.
+.release {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-3) var(--space-4) var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--color-accent) 25%, var(--color-border));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-accent) 5%, var(--color-bg));
+
+  &__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__title {
+    font-weight: 600;
+  }
+
+  &__hint {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+}
+
+.dossier {
+  display: flex;
+  flex: 0 0 400px;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: var(--space-4);
+  overflow-y: auto;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-bg-subtle);
+  font-size: var(--font-size-sm);
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__title {
+    margin: 0;
+    overflow: hidden;
+    font-size: 14.5px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__sub {
+    color: var(--color-text-muted);
+
+    &--merged {
+      color: var(--color-success);
+    }
+
+    &--progress {
+      color: var(--color-warning);
+    }
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  &__more {
+    width: 30px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  &__empty {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.caps {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.place {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+
+  &__where {
+    font-weight: 600;
+  }
+
+  &__state {
+    &--muted {
+      color: var(--color-text-muted);
+    }
+
+    &--push {
+      color: var(--color-warning);
+    }
+  }
+}
+
+.commit {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: baseline;
+  white-space: nowrap;
+
+  &__subject {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__when {
+    color: var(--color-text-muted);
+  }
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    text-decoration: underline;
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+}
+
 .release-status {
   display: flex;
   align-items: center;

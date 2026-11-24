@@ -2,6 +2,7 @@ import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } f
 
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, BranchInfo, BranchList, CleanupPlan, ResetMode, Signatures, TagInfo, TagRequest } from '../wails/backend';
+import { listText } from '../../shared/format';
 import { RepositoryStore } from './repository-store';
 import { StashStore } from './stash-store';
 import { Latest } from './latest';
@@ -212,6 +213,32 @@ export class BranchStore {
     }
 
     return ok ? 'ok' : 'failed';
+  }
+
+  /**
+   * Verwijdert een branch overal waar hij is: lokaal (als hij er is en niet uitgecheckt staat) en op elke remote in
+   * `remotes`. Bedoeld voor een branch die helemaal in de huidige branch zit; zegt daarna wat er gebeurde.
+   */
+  async deleteEverywhere(name: string, local: boolean, remotes: string[]): Promise<boolean> {
+
+    const done: string[] = [];
+    const ok = await this.act(async (root) => {
+      if (local) {
+        await this.backend.deleteBranch(root, name, false);
+        done.push('here');
+      }
+
+      for (const remote of remotes) {
+        await this.backend.deleteRemoteBranch(root, remote, name);
+        done.push(remote);
+      }
+    });
+
+    if (done.length > 0) {
+      this.noticeState.set(`Deleted ${name} ${listText(done.map((place) => (place === 'here' ? 'here' : `on ${place}`)))}.`);
+    }
+
+    return ok;
   }
 
   /** Haalt op welke lokale branches weg kunnen. `null` als dat niet lukte; de reden staat in `actionError`. */

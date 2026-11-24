@@ -232,6 +232,24 @@ bekijkt, wat je zoekt, wat je vraagt.
   zoeken in wijzigingen de tijd, de voortgang en *Stop*.
 - **Wat je vraagt**, rechts: *Ask Claude* en *Explore ▾* (Who wrote what, Tour of the repository).
 
+### Branches
+
+Canvas D17, `features/branches` (`branch-rows.ts`). Eén regel per branch, waar hij ook staat:
+
+- **De kop:** één zin ("main is the only branch with work of its own · 5 merged into main and can go ·
+  origin is 11 commits behind main, codeberg 15"), *Branches / Tags* als schakelaar, filteren, en bij
+  Branches *Clean up…* en *New branch…*, bij Tags *New tag…* en *Release…*.
+- **Links** de branches in groepen naar wat ze zijn ten opzichte van de huidige branch (`BaseAhead` en
+  `BaseBehind` uit de backend): *Current*, *In progress* (eigen werk dat er niet in zit) en *Merged into
+  main* (kan weg). Een lokale branch en zijn remotes zijn één regel, met chips voor waar hij staat
+  (`● here`, `origin · 11 to push`). Een branch van een agent krijgt *Agent*.
+- **Rechts** de gekozen branch als dossier: *Where it lives* (hier en elke remote, met *Switch*, *Check
+  out*, *Push* of *Push here too*), wat hij is ten opzichte van de huidige branch, zijn laatste commits,
+  en een hoofdknop die past: *Push* bij de huidige, *Merge into…* bij werk in uitvoering, *Delete here and
+  on origin…* bij een gemergede branch. De acties van vroeger staan onder ⋯ en in het rechtsklikmenu.
+- **Tags:** bovenaan de laatste release met hoeveel commits er sindsdien zijn, en *Release…*; rechts de
+  gekozen tag met *Details…*, *Browse files* en *Compare*.
+
 ### Outgoing
 
 Canvas D16, `features/outgoing` en `SyncService.Outgoing`. Weten wat er met Push meegaat, voor je pusht:

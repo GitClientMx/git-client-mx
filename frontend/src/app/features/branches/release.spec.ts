@@ -26,6 +26,10 @@ describe('Release… in BranchesPage', () => {
 
     await vi.waitFor(() => expect(root.querySelectorAll('.row__name').length).toBeGreaterThan(0));
 
+    // Release… staat bij de tags.
+    [...root.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find((radio) => radio.textContent?.trim().startsWith('Tags'))?.click();
+    await vi.waitFor(() => expect(root.querySelector('.head__title')?.textContent).toBe('Tags'));
+
     return root;
   }
 

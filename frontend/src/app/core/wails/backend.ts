@@ -1543,6 +1543,12 @@ export class Backend {
     return call(() => BranchService.Delete(root, name, force));
   }
 
+  /** Verwijdert branch `name` op `remote` (git push --delete); de remote-tracking branch gaat mee weg. */
+  deleteRemoteBranch(root: string, remote: string, name: string): Promise<void> {
+
+    return call(() => BranchService.DeleteRemote(root, remote, name));
+  }
+
   /** Haalt alle remotes op. */
   fetch(root: string): Operation<void> {
 
@@ -1574,6 +1580,12 @@ export class Backend {
   outgoing(root: string): Promise<Outgoing> {
 
     return call(() => SyncService.Outgoing(root));
+  }
+
+  /** Pusht de huidige branch naar dezelfde naam op `remote`, zonder de upstream te veranderen. */
+  pushTo(root: string, remote: string): Operation<void> {
+
+    return operation(() => SyncService.PushTo(root, remote));
   }
 
   /** Pusht de huidige branch tot en met commit `hash`; de commits erna blijven hier. */

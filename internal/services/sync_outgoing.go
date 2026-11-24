@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"slices"
 	"sort"
 	"time"
 
@@ -221,4 +222,36 @@ func (s *SyncService) PushUpTo(ctx context.Context, root, hash string) error {
 	}
 
 	return toError(runner.PushRevision(ctx, root, remote, hash, target, s.progress(root, SyncPush)))
+}
+
+// PushTo pusht de huidige branch naar een branch met dezelfde naam op remote, zonder de upstream te veranderen: om
+// dezelfde commits ook op een tweede remote te zetten.
+func (s *SyncService) PushTo(ctx context.Context, root, remote string) error {
+	release, err := s.acquire(root)
+	if err != nil {
+		return err
+	}
+	defer release()
+
+	runner := s.workspace.git
+	remotes, err := runner.Remotes(ctx, root)
+	if err != nil {
+		return toError(err)
+	}
+	if !slices.Contains(remotes, remote) {
+		return invalidArgument("unknown remote: " + remote)
+	}
+
+	head, err := runner.Head(ctx, root)
+	if err != nil {
+		return toError(err)
+	}
+	if head.Detached {
+		return toError(git.ErrDetached)
+	}
+	if head.Commit == "" {
+		return invalidArgument("the branch has no commits yet")
+	}
+
+	return toError(runner.PushRevision(ctx, root, remote, head.Commit, "refs/heads/"+head.Branch, s.progress(root, SyncPush)))
 }

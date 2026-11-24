@@ -61,6 +61,14 @@ export function Push(root: string): $CancellablePromise<void> {
 }
 
 /**
+ * PushTo pusht de huidige branch naar een branch met dezelfde naam op remote, zonder de upstream te veranderen: om
+ * dezelfde commits ook op een tweede remote te zetten.
+ */
+export function PushTo(root: string, remote: string): $CancellablePromise<void> {
+    return $Call.ByID(2493688799, root, remote);
+}
+
+/**
  * PushUpTo pusht de huidige branch tot en met commit hash naar zijn upstream; de commits erna blijven hier. hash moet
  * een van de commits zijn die met een gewone push mee zouden gaan.
  */
