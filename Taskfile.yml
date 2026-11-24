@@ -40,13 +40,20 @@ tasks:
 
   # Niet `./...`: in frontend/node_modules staan npm-pakketten met losse Go-bestanden.
   # Package main heeft geen tests, en compileert pas als frontend/dist bestaat.
-  # -timeout geldt per pakket. internal/services duurt op Windows anderhalf tot twee minuten;
-  # 15 in plaats van de standaard 10 minuten is een vangnet als de machine druk is.
+  # De Go-suite draait in WSL (ruim een halve minuut; op Windows 14 minuten of meer, zie test:linux). Alleen
+  # de pakketten met Windows-specifieke tests (credstore, trash) draaien op Windows zelf. -timeout geldt per pakket.
   test:
-    summary: Runs the Go and Angular tests
+    summary: Runs the Go tests (in WSL, plus the Windows-only packages) and the Angular tests
+    cmds:
+      - task: test:linux
+      - go test -timeout 2m ./internal/credstore ./internal/trash
+      - task: test:frontend
+
+  # De volledige Go-suite op Windows zelf, traag: voor als je iets Windows-specifieks raakte.
+  test:windows:
+    summary: Runs all Go tests natively on Windows (slow, 14 minutes or more)
     cmds:
       - go test -timeout 15m -parallel 8 ./internal/...
-      - task: test:frontend
 
   test:changed:
     summary: Runs only the tests that your changes can affect (see scripts/test-changed.sh)
