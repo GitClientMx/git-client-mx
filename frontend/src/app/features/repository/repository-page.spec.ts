@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { AppError } from '../../core/wails/app-error';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { RepositoryActivity } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
@@ -103,6 +104,79 @@ describe('RepositoryPage', () => {
 
     expect(root.querySelector('.notice')?.textContent).toContain('did not answer in time');
     expect(root.querySelectorAll('.row').length).toBe(4);
+  });
+
+  describe('New issue', () => {
+
+    function fillIn(title: string): void {
+
+      const titleInput = document.querySelector('#issue-title') as HTMLInputElement;
+
+      titleInput.value = title;
+      titleInput.dispatchEvent(new Event('input'));
+    }
+
+    function newIssueButton(root: HTMLElement): HTMLButtonElement {
+
+      return Array.from(root.querySelectorAll('.toolbar button')).find((button) => button.textContent?.includes('New issue')) as HTMLButtonElement;
+    }
+
+    it('creates the issue, refreshes the list and links to it', async () => {
+      const root = await render();
+
+      newIssueButton(root).click();
+      await vi.waitFor(() => expect(document.querySelector('#issue-title')).not.toBeNull());
+
+      const submit = document.querySelector('form button[type=submit]') as HTMLButtonElement;
+      fillIn('  Add dark mode ');
+      TestBed.tick();
+      (document.querySelector('#issue-body') as HTMLTextAreaElement).value = 'Please';
+      (document.querySelector('#issue-body') as HTMLTextAreaElement).dispatchEvent(new Event('input'));
+      await vi.waitFor(() => expect(submit.disabled).toBe(false));
+      submit.click();
+
+      await vi.waitFor(() => expect(backend.createIssue).toHaveBeenCalledWith(REPOSITORY.root, { title: 'Add dark mode', body: 'Please' }));
+      await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Created issue #8'));
+      expect(backend.repositoryActivity).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not create an issue when the dialog is canceled', async () => {
+      const root = await render();
+
+      newIssueButton(root).click();
+      await vi.waitFor(() => expect(document.querySelector('#issue-title')).not.toBeNull());
+
+      const cancel = Array.from(document.querySelectorAll('form button')).find((button) => button.textContent?.trim() === 'Cancel') as HTMLButtonElement;
+      cancel.click();
+      await vi.waitFor(() => expect(document.querySelector('#issue-title')).toBeNull());
+
+      expect(backend.createIssue).not.toHaveBeenCalled();
+    });
+
+    it('shows what the forge said when it fails', async () => {
+      backend.createIssue.mockRejectedValue(new AppError('forge_no_token', ''));
+      const root = await render();
+
+      newIssueButton(root).click();
+      await vi.waitFor(() => expect(document.querySelector('#issue-title')).not.toBeNull());
+      fillIn('Broken');
+      await vi.waitFor(() => expect((document.querySelector('form button[type=submit]') as HTMLButtonElement).disabled).toBe(false));
+      (document.querySelector('form button[type=submit]') as HTMLButtonElement).click();
+
+      await vi.waitFor(() => expect(root.querySelector('app-error-banner')?.textContent).toContain('no login for this forge'));
+    });
+
+    it('cannot start without a forge', async () => {
+      backend.repositoryActivity.mockResolvedValue(activity({ supported: false, runs: [], issues: [], requests: [], reason: 'no-forge' }));
+      await open();
+
+      const fixture = TestBed.createComponent(RepositoryPage);
+      const root = fixture.nativeElement as HTMLElement;
+
+      await vi.waitFor(() => expect(root.querySelector('.empty__title')).not.toBeNull());
+
+      expect(newIssueButton(root).disabled).toBe(true);
+    });
   });
 
   it('has the backend poll while the tab is open, refreshes on its message, and stops when the tab closes', async () => {

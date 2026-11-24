@@ -216,6 +216,8 @@ import {
   ReleaseRequest,
   ReleaseResult,
   ReleaseService,
+  IssueInput,
+  IssueResult,
   PullRequestInput,
   PullRequestResult,
   PullRequestSupport,
@@ -444,6 +446,8 @@ export type {
   ReleasePlan,
   ReleaseRequest,
   ReleaseResult,
+  IssueInput,
+  IssueResult,
   PullRequestInput,
   PullRequestResult,
   PullRequestSupport,
@@ -1444,6 +1448,12 @@ export class Backend {
   boostActivity(root: string): Promise<void> {
 
     return call(() => ForgeService.BoostActivity(root));
+  }
+
+  /** Maakt een issue op de forge achter de remote: een titel en een beschrijving, de rest doet de forge. */
+  createIssue(root: string, input: IssueInput): Promise<IssueResult> {
+
+    return call(() => ForgeService.CreateIssue(root, input));
   }
 
   /** Pusht de branch en maakt er bij de forge een pull of merge request van. */
