@@ -4,13 +4,17 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { Router } from '@angular/router';
 
 import { ForgeStore } from '../../core/state/forge-store';
+import { IssueStore } from '../../core/state/issue-store';
 import { RepositoryActivityStore } from '../../core/state/repository-activity-store';
-import { Backend } from '../../core/wails/backend';
+import { Backend, IssueItem } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
 import { PluralPipe } from '../../shared/ui/plural-pipe';
+import { issueAgentName, issueTask } from '../worktrees/issue-task';
+import { WorktreeActions } from '../worktrees/worktree-actions';
 import { askIssue } from './issue-dialog';
+import { viewIssue } from './issue-view-dialog';
 
 /** Wat de tab zegt als de forge niet te lezen is, per `reason` van de backend. */
 const REASONS: Record<string, string> = {
@@ -22,7 +26,7 @@ const REASONS: Record<string, string> = {
 
 /**
  * De tab Repository: de laatste runs van CI, en de open issues en pull requests van de forge achter de
- * remote. Een rij opent op de forge; "New issue…" maakt er een. Verder alleen lezen. De tab ververst zolang hij open is, en sneller zolang
+ * remote. Een run of request opent op de forge, een issue in een dialoog (met New agent); "New issue…" maakt er een. Verder alleen lezen. De tab ververst zolang hij open is, en sneller zolang
  * er een run loopt. Hij heeft geen eigen stijl: lijsten, kleuren en afstanden komen van de bestaande
  * weergaven (docs/ONTWERPTAAL.md).
  */
@@ -40,6 +44,8 @@ export class RepositoryPage {
   private readonly forge = inject(ForgeStore);
   private readonly dialog = inject(Dialog);
   private readonly router = inject(Router);
+  private readonly issues = inject(IssueStore);
+  private readonly worktrees = inject(WorktreeActions);
 
   protected readonly errorMessage = errorText(this.store.error);
   protected readonly actionMessage = errorText(this.forge.actionError);
@@ -107,6 +113,27 @@ export class RepositoryPage {
   protected addToken(): void {
 
     void this.router.navigate(['/settings'], { queryParams: { section: 'forges' } });
+  }
+
+  /**
+   * Toont een issue in een dialoog, met de beschrijving vers van de forge. Daarvandaan opent hij op de forge, of zet de
+   * gebruiker er een agent op: de dialoog New agent, met de issue als opdracht die hij nog kan lezen en aanpassen.
+   */
+  protected async openIssue(item: IssueItem): Promise<void> {
+
+    const choice = await viewIssue(this.dialog, item, this.issues.details(item.number, true));
+
+    if (choice === null) {
+      return;
+    }
+
+    if (choice.action === 'forge') {
+      this.open(item.url);
+
+      return;
+    }
+
+    await this.worktrees.newAgent(null, { name: issueAgentName(item.number), task: issueTask(choice.issue) });
   }
 
   /** Opent een rij op de forge. Een adres dat ontbreekt of niet opent is geen reden voor een foutbalk. */

@@ -78,14 +78,19 @@ export class IssueStore {
 
   /**
    * De issue met dit nummer bij de forge van de remote, één keer per repository opgehaald. `null` als de forge hem niet
-   * kan lezen, de issue er niet is of het mislukte; de verwijzing blijft dan een gewone link.
+   * kan lezen, de issue er niet is of het mislukte; de verwijzing blijft dan een gewone link. Met `fresh` vraagt het de
+   * forge opnieuw: wie een issue opent om hem te lezen, wil de tekst van nu, niet die van de tooltip van een uur geleden.
    */
-  details(number: number): Promise<IssueDetails | null> {
+  details(number: number, fresh = false): Promise<IssueDetails | null> {
 
     const root = this.root();
 
     if (root === null) {
       return Promise.resolve(null);
+    }
+
+    if (fresh) {
+      this.cache.delete(number);
     }
 
     let found = this.cache.get(number);

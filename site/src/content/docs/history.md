@@ -198,6 +198,9 @@ To start an agent on an issue, run **New agent from issue…** from the command 
 and address of the issue as the task. Read it before you start: the text comes from the issue, so anyone who can edit the
 issue can influence what the agent is asked to do.
 
+You can also start from the list: click an issue in the [Repository tab](../repository-tab/#reading-an-issue-and-handing-it-to-an-agent)
+to read it, then **New agent from this issue…**.
+
 ### Browse the files of a commit
 
 The **Browse files** tab, behind Search, shows the folders and files as they were in the commit HEAD points to,

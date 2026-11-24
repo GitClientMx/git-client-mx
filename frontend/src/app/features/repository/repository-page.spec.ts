@@ -1,3 +1,4 @@
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
@@ -74,12 +75,97 @@ describe('RepositoryPage', () => {
     expect(failed?.textContent).toContain('Failed');
   });
 
-  it('opens a row on the forge', async () => {
+  it('opens a run or request on the forge', async () => {
     const root = await render();
 
     (root.querySelectorAll('.row__main')[2] as HTMLButtonElement).click();
 
     expect(backend.openUrl).toHaveBeenCalledWith('https://forge/pulls/12');
+  });
+
+  describe('An issue', () => {
+
+    const DETAILS = {
+      supported: true, found: true, number: 7, url: 'https://forge/issues/7', title: 'Crash on start', body: 'It crashes when **offline**.', state: 'open', author: 'ada',
+    };
+
+    afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = '')));
+
+    function dialogButton(text: string): HTMLButtonElement | undefined {
+
+      return Array.from(document.querySelectorAll<HTMLButtonElement>('.issue-view button')).find((button) => button.textContent?.includes(text));
+    }
+
+    async function openIssue(): Promise<HTMLElement> {
+
+      const root = await render();
+
+      (root.querySelectorAll('.row__main')[3] as HTMLButtonElement).click();
+      await vi.waitFor(async () => {
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(dialogButton('New agent')).toBeDefined();
+      });
+
+      return root;
+    }
+
+    it('opens in a dialog with its description, read fresh from the forge, not in the browser', async () => {
+      backend.issueDetails.mockResolvedValue(DETAILS);
+      await openIssue();
+
+      await vi.waitFor(async () => {
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(document.querySelector('.issue-view__body')?.textContent).toContain('It crashes when offline.');
+      });
+
+      const text = document.querySelector('.issue-view')?.textContent?.replace(/\s+/g, ' ');
+      expect(text).toContain('#7 Crash on start');
+      expect(text).toContain('Open · by ada · 2 comments on the forge');
+      expect(document.querySelector('.issue-view strong')?.textContent).toBe('offline');
+      expect(backend.issueDetails).toHaveBeenCalledWith(REPOSITORY.root, 7);
+      expect(backend.openUrl).not.toHaveBeenCalled();
+    });
+
+    it('opens on the forge from the dialog', async () => {
+      backend.issueDetails.mockResolvedValue(DETAILS);
+      await openIssue();
+
+      dialogButton('Open on the forge')?.click();
+
+      await vi.waitFor(() => expect(backend.openUrl).toHaveBeenCalledWith('https://forge/issues/7'));
+    });
+
+    it('lets an agent pick it up: New agent opens with the issue as its task', async () => {
+      backend.issueDetails.mockResolvedValue(DETAILS);
+      await openIssue();
+      await vi.waitFor(async () => {
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(dialogButton('New agent')?.disabled).toBe(false);
+      });
+
+      dialogButton('New agent')?.click();
+
+      await vi.waitFor(async () => {
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(document.querySelector('.new-agent__task')).not.toBeNull();
+      });
+      expect(document.querySelector<HTMLTextAreaElement>('.new-agent__task')?.value).toContain('Work on issue #7: Crash on start');
+      expect(document.querySelector<HTMLTextAreaElement>('.new-agent__task')?.value).toContain('It crashes when **offline**.');
+      expect(document.querySelector<HTMLInputElement>('.new-agent input.field__input')?.value).toBe('issue-7');
+      expect(document.querySelector('.issue-view')).toBeNull();
+    });
+
+    it('still offers an agent when the description cannot be read', async () => {
+      backend.issueDetails.mockRejectedValue(new AppError('forge_no_access', ''));
+      await openIssue();
+
+      await vi.waitFor(async () => {
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(document.querySelector('.issue-view')?.textContent).toContain('could not be read');
+      });
+      expect(dialogButton('New agent')?.disabled).toBe(false);
+      expect(document.querySelector('.issue-view')?.textContent).toContain('#7 Crash on start');
+    });
   });
 
   it('says why it is empty when there is no forge', async () => {

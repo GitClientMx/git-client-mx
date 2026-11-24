@@ -124,7 +124,7 @@
         <ol class="rows">
           @for (issue of store.issues(); track issue.number) {
             <li class="row">
-              <button type="button" class="row__main" (click)="open(issue.url)">
+              <button type="button" class="row__main" (click)="openIssue(issue)">
                 <span class="row__number">#{{ issue.number }}</span>
                 <span class="row__title">{{ issue.title }}</span>
                 <span class="row__meta">

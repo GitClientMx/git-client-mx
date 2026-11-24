@@ -26,8 +26,27 @@ Each list shows at most 15 lines.
 
 ![The Repository tab with the latest runs, two open pull requests and two open issues, and CI running in the top bar](../../assets/screenshots/repository-tab.png)
 
-Click a line to open it on the forge, in your browser. You can't comment or merge from here, but you can start an
-issue.
+Click a run or a pull request to open it on the forge, in your browser. Click an issue to read it in the app (see
+below). You can't comment or merge from here, but you can start an issue.
+
+## Reading an issue, and handing it to an agent
+
+Click an issue in **Open issues** and it opens in a dialog: the number and title, whether it is open, who opened it,
+how many comments it has, and the description. The description is read from the forge when you open it, so it is
+the current text. Headings, lists, code and **bold** are shown as such; anything else (images, links, HTML) stays
+plain text.
+
+The dialog has three buttons:
+
+- **New agent from this issue…** opens the New agent dialog with the name `issue-12` and the title, description and
+  address of the issue as the task, just like **New agent from issue…** in the command palette (see
+  [History](../history/)). You choose there how the agent starts. Read the task before you start it: the text comes
+  from the issue, so anyone who can edit the issue can influence what the agent is asked to do.
+- **Open on the forge** opens the issue in your browser. That is where the comments are; the dialog only counts them.
+- **Close** leaves everything as it was.
+
+If the forge does not give the description (the app has no access, or the forge did not answer), the dialog says so.
+You can still hand the issue to an agent: the task then has the title and the address, and you add the rest.
 
 ## Creating an issue
 
