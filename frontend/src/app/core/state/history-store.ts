@@ -59,6 +59,8 @@ export class HistoryStore {
   private readonly diffRequest = new Latest();
   /** De pagina die nu laadt, om hem af te breken; `null` als er niets laadt. */
   private inflight: AbortController | null = null;
+  /** Een verversing die tijdens het laden binnenkwam; die doen we na afloop alsnog. */
+  private refreshPending = false;
   private activated = false;
   /** De klok die de voortgang van het zoeken ophaalt; `null` als er niet gezocht wordt. */
   private progressTimer: ReturnType<typeof setInterval> | null = null;
@@ -202,6 +204,8 @@ export class HistoryStore {
     if (page !== null) {
       this.apply(page, []);
     }
+
+    this.flushRefresh();
   }
 
   /** Laadt de volgende pagina, als die er is en er niet al een geladen wordt. */
@@ -218,6 +222,8 @@ export class HistoryStore {
     if (page !== null) {
       this.apply(page, this.entriesState());
     }
+
+    this.flushRefresh();
   }
 
   /** Kiest een commit en laadt zijn details. */
@@ -276,7 +282,14 @@ export class HistoryStore {
 
     // Een zoekopdracht in de wijzigingen niet: git zou dan bij elke stage, commit of fetch opnieuw
     // door de hele historie zoeken, en een afgebroken zoekopdracht begon vanzelf weer.
-    if (root === null || this.loadingState() || this.queryState().content !== '') {
+    if (root === null || this.queryState().content !== '') {
+      return;
+    }
+
+    // Tijdens het laden: onthouden en na afloop alsnog doen, anders blijft de lijst achter.
+    if (this.loadingState()) {
+      this.refreshPending = true;
+
       return;
     }
 
@@ -290,8 +303,13 @@ export class HistoryStore {
     const current = this.entriesState();
 
     // Alles laten staan. De backend weet nu alleen de eerste pagina; vraagt loadMore straks een
-    // verdere offset, dan rekent hij de graph zelf tot daar opnieuw uit.
-    if (page.entries.every((entry, i) => current[i] !== undefined && sameEntry(entry, current[i]))) {
+    // verdere offset, dan rekent hij de graph zelf tot daar opnieuw uit. Is dit de hele historie,
+    // dan moet de lijst even lang zijn: anders blijven verdwenen commits als spookcommits staan.
+    const sameLength = page.hasMore || current.length === page.entries.length;
+
+    if (sameLength && page.entries.every((entry, i) => current[i] !== undefined && sameEntry(entry, current[i]))) {
+      this.flushRefresh();
+
       return;
     }
 
@@ -301,6 +319,16 @@ export class HistoryStore {
 
     if (selected !== null && !page.entries.some((entry) => entry.hash === selected)) {
       void this.select(null);
+    }
+
+    this.flushRefresh();
+  }
+
+  private flushRefresh(): void {
+
+    if (this.refreshPending && !this.loadingState()) {
+      this.refreshPending = false;
+      void this.refresh();
     }
   }
 
@@ -417,6 +445,7 @@ export class HistoryStore {
 
     this.inflight?.abort();
     this.inflight = null;
+    this.refreshPending = false;
     this.generation++;
     this.activated = false;
     this.entriesState.set([]);

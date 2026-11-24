@@ -260,8 +260,19 @@ export class AssistantStore {
 
     try {
       if (this.conversation === null) {
-        this.conversation = await this.backend.startAssistant(root, this.trouble);
+        // Vóór de await: wisselt de repository tijdens het starten, dan ziet het effect dat dit
+        // gesprek bij een andere repository hoort en begint het opnieuw.
         this.conversationRoot = root;
+        const started = await this.backend.startAssistant(root, this.trouble);
+
+        // Intussen gewisseld (reset zette de root terug): dit gesprek is van de vorige repository.
+        if (this.conversationRoot !== root) {
+          void this.backend.closeAssistant(started).catch(() => undefined);
+
+          return;
+        }
+
+        this.conversation = started;
       }
 
       await this.backend.askAssistant(this.conversation, text);

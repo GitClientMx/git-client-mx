@@ -100,7 +100,7 @@ func TestAMergedAndDeletedParentHoldsNothingBack(t *testing.T) {
 	if err := operations.Merge(ctx, w.root, "agent/a", false); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.service.Remove(ctx, w.root, a, WorktreeRemoval{DeleteBranch: true, Force: true}); err != nil {
+	if err := w.service.Remove(ctx, w.root, a, WorktreeRemoval{DeleteBranch: true, Force: true, ForceBranch: true}); err != nil {
 		t.Fatal(err)
 	}
 

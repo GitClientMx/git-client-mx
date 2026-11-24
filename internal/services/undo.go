@@ -519,7 +519,19 @@ func (s *UndoService) undoReset(ctx context.Context, root string, rec undoRecord
 			return nil
 		}
 
-		return runner.ApplyStashCommit(ctx, root, rec.Hash)
+		if err := runner.ApplyStashCommit(ctx, root, rec.Hash); err != nil {
+			// HEAD terugzetten: anders blijft het record staan met BlockedHeadMoved en zijn de
+			// weggegooide wijzigingen alleen nog via hun hash te vinden. De werkmap was schoon
+			// (blocked controleerde dat), dus een harde reset naar rec.After haalt ook een half
+			// toegepaste stash weg.
+			if back := runner.Reset(ctx, root, git.ResetHard, rec.After); back != nil {
+				return errors.Join(err, back)
+			}
+
+			return err
+		}
+
+		return nil
 	}
 }
 

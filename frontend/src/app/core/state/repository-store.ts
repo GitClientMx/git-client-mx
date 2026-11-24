@@ -31,6 +31,8 @@ export class RepositoryStore {
   private readonly openingState = signal(false);
   private readonly errorState = signal<AppError | null>(null);
   private readonly recentState = signal<RecentRepository[]>([]);
+  /** Tabs die bij het herstellen niet opengingen, maar misschien later wel (USB, VPN): ze blijven bewaard. */
+  private unreachable: string[] = [];
 
   /** De open repositories, in de volgorde van de tabs. */
   readonly tabs = this.tabsState.asReadonly();
@@ -170,8 +172,15 @@ export class RepositoryStore {
         const repository = await this.backend.openRepository(root);
 
         this.tabsState.update((tabs) => (tabs.some((tab) => tab.root === repository.root) ? tabs : [...tabs, repository]));
-      } catch {
-        // Weg of geen repository meer: die tab komt niet terug.
+      } catch (error) {
+        const appError = toAppError(error);
+
+        // Geen repository meer: die tab komt niet terug. Elke andere fout (map tijdelijk onbereikbaar)
+        // houdt de tab in de bewaarde lijst, zodat de volgende start het opnieuw probeert.
+        if (appError.code !== 'not_repository') {
+          this.unreachable.push(root);
+          this.errorState.set(new AppError(appError.code, `${root} could not be opened and stays in your saved tabs: ${appError.detail}`));
+        }
       }
     }
 
@@ -218,7 +227,8 @@ export class RepositoryStore {
   private save(): void {
 
     try {
-      const saved: SavedTabs = { roots: this.tabsState().map((tab) => tab.root), active: this.activeRoot() };
+      const open = this.tabsState().map((tab) => tab.root);
+      const saved: SavedTabs = { roots: [...open, ...this.unreachable.filter((root) => !open.includes(root))], active: this.activeRoot() };
 
       localStorage.setItem(TABS_KEY, JSON.stringify(saved));
     } catch {

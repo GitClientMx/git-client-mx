@@ -426,7 +426,7 @@ func (s *WorktreeService) PickAttempt(ctx context.Context, root, path string) ([
 
 	removed := []string{}
 	for _, wt := range others {
-		if err := s.Remove(ctx, root, wt.Path, WorktreeRemoval{DeleteBranch: wt.Branch != "", Force: true}); err != nil {
+		if err := s.Remove(ctx, root, wt.Path, WorktreeRemoval{DeleteBranch: wt.Branch != "", Force: true, ForceBranch: true}); err != nil {
 			return removed, err
 		}
 		removed = append(removed, filepath.Base(wt.Path))

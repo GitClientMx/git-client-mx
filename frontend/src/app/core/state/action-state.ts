@@ -55,7 +55,13 @@ export class ActionState {
       return { ok: false, error: appError };
     } finally {
       this.busyState.set(false);
-      await options.after?.();
+
+      // Een fout in `after` mag het resultaat van de actie zelf niet vervangen.
+      try {
+        await options.after?.();
+      } catch {
+        // `after` ververst alleen; de actie is al gelukt of mislukt.
+      }
     }
   }
 

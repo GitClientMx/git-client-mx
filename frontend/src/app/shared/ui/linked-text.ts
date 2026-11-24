@@ -74,6 +74,6 @@ export class LinkedText {
 
     event.preventDefault();
     event.stopPropagation();
-    void this.backend.openUrl(url);
+    void this.backend.openUrl(url).catch(() => undefined);
   }
 }

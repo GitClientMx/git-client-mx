@@ -66,10 +66,14 @@ export class MutationCheckSection {
   });
 
   private timer: ReturnType<typeof setInterval> | null = null;
+  private destroyed = false;
 
   constructor() {
 
-    inject(DestroyRef).onDestroy(() => this.stopPolling());
+    inject(DestroyRef).onDestroy(() => {
+      this.destroyed = true;
+      this.stopPolling();
+    });
     queueMicrotask(() => void this.refresh());
   }
 
@@ -113,6 +117,11 @@ export class MutationCheckSection {
     try {
       const run = await this.backend.mutationStatus(this.root());
 
+      // Een antwoord dat na het opruimen binnenkomt, mag de poll niet opnieuw starten.
+      if (this.destroyed) {
+        return;
+      }
+
       this.state.set(run);
 
       if (run?.running) {
@@ -128,7 +137,9 @@ export class MutationCheckSection {
 
   private startPolling(): void {
 
-    this.timer ??= setInterval(() => void this.refresh(), POLL_MS);
+    if (!this.destroyed) {
+      this.timer ??= setInterval(() => void this.refresh(), POLL_MS);
+    }
   }
 
   private stopPolling(): void {
