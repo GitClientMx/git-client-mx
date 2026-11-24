@@ -70,6 +70,10 @@ type Detector struct {
 	Memory Memory
 	// UserAgent gaat mee met elke vraag aan een server.
 	UserAgent string
+	// AllowPrivate beslist of een onbekende host met een privé- of loopbackadres (IsPrivateHost) gevraagd
+	// mag worden; een vijandige kloon kan de app zo naar het eigen netwerk laten kijken. Nil: alles mag.
+	// Een host waarvan de soort al onthouden is, wordt niet gevraagd en dus ook hier niet gecontroleerd.
+	AllowPrivate func(host string) bool
 
 	mu sync.Mutex
 	// known is wat deze sessie al vroeg, ook als het geheugen het niet kon bewaren.
@@ -95,6 +99,9 @@ func (d *Detector) Detect(ctx context.Context, remote Remote) Kind {
 	for {
 		if kind := d.remembered(host); kind != Unknown {
 			return kind
+		}
+		if d.AllowPrivate != nil && IsPrivateHost(host) && !d.AllowPrivate(host) {
+			return Unknown
 		}
 
 		d.mu.Lock()
@@ -234,10 +241,7 @@ func (d *Detector) ask(ctx context.Context, target string, check func(*http.Resp
 		req.Header.Set("User-Agent", d.UserAgent)
 	}
 
-	client := d.HTTP
-	if client == nil {
-		client = http.DefaultClient
-	}
+	client := safeClient(d.HTTP)
 	resp, err := client.Do(req)
 	if err != nil {
 		return probeAnswer{failed: true}

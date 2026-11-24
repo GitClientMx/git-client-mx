@@ -109,10 +109,7 @@ func (c *Client) sendJSON(ctx context.Context, method, target string, header htt
 	}
 	req.Header.Set("Authorization", "Bearer "+c.Token)
 
-	client := c.HTTP
-	if client == nil {
-		client = http.DefaultClient
-	}
+	client := safeClient(c.HTTP)
 	resp, err := client.Do(req)
 	if err != nil {
 		return err

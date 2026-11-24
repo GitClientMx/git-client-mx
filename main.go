@@ -310,6 +310,10 @@ func main() {
 		SSHDir:    sshkeys.Dir,
 		UserAgent: "git-client-mx/" + appVersion,
 		Notifier:  notifier,
+		// Een onbekende host met een privé- of loopbackadres vraagt de app niet zelf: de soort forge
+		// kan de gebruiker voor die host vastleggen. Zo stuurt een vijandige kloon de app niet het
+		// eigen netwerk in.
+		AllowPrivate: func(string) bool { return false },
 	})
 	releases := services.NewReleaseService(workspace, forges, store)
 
