@@ -728,6 +728,18 @@ async function guideShots() {
   await goTo(page, 'Repository');
   await page.getByText('Add the Scheveningen station').first().waitFor();
   await shot(page, 'repository-tab');
+
+  // Een issue lezen in de app, met de knop om er een agent op te zetten.
+  await page.getByText('Tide table is one hour off after the clocks change').first().click();
+  await page.getByText('which works in UTC').first().waitFor();
+  await shot(page, 'repository-issue');
+  await page.keyboard.press('Escape');
+
+  // Een pull request van een lokale branch, uit de tab. De demo staat op main; feature/station-search is de keuze.
+  await page.getByRole('button', { name: 'New pull request…' }).click();
+  await page.locator('#pr-branch').selectOption('feature/station-search');
+  await page.locator('#pr-title').click();
+  await shot(page, 'repository-pull-request');
   await page.context().close();
 }
 
@@ -761,19 +773,34 @@ async function fakeForge(page) {
     ],
     reason: '',
     running: true,
+    host: 'forge.example',
+    hasToken: true,
+  };
+  // De beschrijving van een issue (IssueService.Details, methode 513408800), voor de dialoog die een klik op een issue opent.
+  const descriptions = {
+    31: 'After the switch to winter time, the tide table on the start page shows every high and low tide one hour late.\n\n'
+      + '**Steps**\n\n1. Set the clock to 27 October.\n2. Open the table for Hoek van Holland.\n\n'
+      + 'The times come from `waterLevel()`, which works in UTC. The table formats them with the offset of today, not with the offset of the day itself.',
   };
 
   await page.route('**/wails/runtime', async (route) => {
-    let methodID;
+    let call;
 
     try {
-      methodID = JSON.parse(route.request().postData() ?? '{}').args?.methodID;
+      call = JSON.parse(route.request().postData() ?? '{}').args;
     } catch {
-      methodID = undefined;
+      call = undefined;
     }
+
+    const methodID = call?.methodID;
 
     if (methodID === 2341415131) {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(activity) });
+    } else if (methodID === 513408800) {
+      const item = activity.issues.find((issue) => issue.number === call?.args?.[1]) ?? activity.issues[0];
+      const details = { supported: true, found: true, number: item.number, url: item.url, title: item.title, body: descriptions[item.number] ?? '', state: 'open', author: item.author };
+
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(details) });
     } else {
       await route.continue();
     }

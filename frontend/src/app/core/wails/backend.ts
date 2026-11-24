@@ -1456,6 +1456,12 @@ export class Backend {
     return call(() => ForgeService.CreateIssue(root, input));
   }
 
+  /** Sluit een issue op de forge achter de remote, met een reactie erbij als `comment` niet leeg is. */
+  closeIssue(root: string, number: number, comment: string): Promise<IssueResult> {
+
+    return call(() => ForgeService.CloseIssue(root, number, comment));
+  }
+
   /** Pusht de branch en maakt er bij de forge een pull of merge request van. */
   createPullRequest(root: string, input: PullRequestInput): Promise<PullRequestResult> {
 

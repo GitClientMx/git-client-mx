@@ -59,6 +59,17 @@ export function ChooseForge(host: string, kind: string): $CancellablePromise<voi
 }
 
 /**
+ * CloseIssue sluit issue number op de forge achter de remote van root, met comment als reactie erbij als die niet leeg is.
+ * Zonder token is de fout CodeForgeNoToken, voor er iets gevraagd wordt; een forge die het niet kan, geeft
+ * CodeForgeUnsupported. Mislukt de reactie, dan blijft de issue open.
+ */
+export function CloseIssue(root: string, $number: number, comment: string): $CancellablePromise<$models.IssueResult> {
+    return $Call.ByID(361043617, root, $number, comment).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * CommitURL geeft de pagina op de forge waar de CI van commit hash te zien is, voor een klik op de
  * status. Leeg als de remote geen forge heeft die de app kent. De commit moet gepubliceerd zijn:
  * anders kent de forge hem niet.

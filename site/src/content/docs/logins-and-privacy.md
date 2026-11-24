@@ -72,9 +72,9 @@ place for it, so tokens work only there.
 
 | Forge | Where | Rights |
 | --- | --- | --- |
-| Codeberg, Forgejo, Gitea | **Settings → Applications → Generate New Token** | `repository`: read to see CI and releases, **read and write** to create pull requests and reviewers. `issue`: read and write for **labels** and **New issue…**. `user`: read for **Load my repositories**, write for **Add <key> to <host>** (the signing key) |
-| GitHub | **Settings → Developer settings → Personal access tokens** | Fine-grained: *Pull requests* read and write, *Issues* read and write for **New issue…**, *Checks*, *Commit statuses* and *Contents* read. Classic: `repo`. For the signing key `write:ssh_signing_key` |
-| GitLab | **Preferences → Access tokens** | `read_api` for CI and the list of repositories, `api` to create merge requests and issues and to add a signing key |
+| Codeberg, Forgejo, Gitea | **Settings → Applications → Generate New Token** | `repository`: read to see CI and releases, **read and write** to create pull requests and reviewers. `issue`: read and write for **labels**, **New issue…** and **Close issue…**. `user`: read for **Load my repositories**, write for **Add <key> to <host>** (the signing key) |
+| GitHub | **Settings → Developer settings → Personal access tokens** | Fine-grained: *Pull requests* read and write, *Issues* read and write for **New issue…** and **Close issue…**, *Checks*, *Commit statuses* and *Contents* read. Classic: `repo`. For the signing key `write:ssh_signing_key` |
+| GitLab | **Preferences → Access tokens** | `read_api` for CI and the list of repositories, `api` to create merge requests, to create and close issues, and to add a signing key |
 
 What fails without the right: a missing token stops **Create pull request…** before it pushes anything. A token
 without write rights makes the forge refuse the request (*The forge refused the login or does not allow this*), and

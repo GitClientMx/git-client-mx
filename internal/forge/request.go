@@ -79,6 +79,12 @@ func RequestName(kind Kind) string {
 // http, waar het niet meegaat) heeft het geen zin: ErrNoAccess. Een weigering met een melding komt
 // terug als RejectedError, zodat de gebruiker leest wat de forge zegt.
 func (c *Client) postJSON(ctx context.Context, target string, header http.Header, body, into any) error {
+	return c.sendJSON(ctx, http.MethodPost, target, header, body, into)
+}
+
+// sendJSON is postJSON met een andere methode: PATCH (GitHub, Forgejo) of PUT (GitLab) om iets te veranderen, zoals een
+// issue sluiten.
+func (c *Client) sendJSON(ctx context.Context, method, target string, header http.Header, body, into any) error {
 	if c.Token == "" || c.rejected.Load() || !strings.HasPrefix(target, "https://") {
 		return ErrNoAccess
 	}
@@ -87,7 +93,7 @@ func (c *Client) postJSON(ctx context.Context, target string, header http.Header
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(payload))
+	req, err := http.NewRequestWithContext(ctx, method, target, bytes.NewReader(payload))
 	if err != nil {
 		return err
 	}

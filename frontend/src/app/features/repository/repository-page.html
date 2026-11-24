@@ -9,6 +9,9 @@
     <button type="button" class="button button--small" [disabled]="!store.activity().supported || creating()" (click)="newIssue()">
       <app-icon name="plus" [size]="12" /> New issue…
     </button>
+    <button type="button" class="button button--small" [disabled]="!store.activity().supported || creating()" (click)="newRequest()">
+      <app-icon name="plus" [size]="12" /> New {{ store.activity().name }}…
+    </button>
     <button type="button" class="button button--small button--quiet" [disabled]="store.loading()" (click)="refresh()">
       <app-icon name="refresh" [size]="12" /> Refresh
     </button>
@@ -25,15 +28,16 @@
 
 @if (needsToken()) {
   <p class="notice" role="status">
-    To create an issue from here, the app needs a token for {{ forgeHost() }}. Reading works without one.
+    To create or close issues and to make {{ store.activity().name }}s from here, the app needs a token for {{ forgeHost() }}. Reading works without
+    one.
     <button type="button" class="link" (click)="addToken()">Add a token…</button>
   </p>
 }
 
-@if (created(); as issue) {
+@if (done(); as done) {
   <p class="notice" role="status">
-    Created issue #{{ issue.number }}.
-    <button type="button" class="link" (click)="open(issue.url)">Open it on the forge</button>
+    {{ done.text }}
+    <button type="button" class="link" (click)="open(done.url)">Open it on the forge</button>
   </p>
 }
 

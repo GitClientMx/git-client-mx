@@ -111,6 +111,12 @@ export class IssueStore {
     return found;
   }
 
+  /** Vergeet wat de app van issue `number` wist, bijvoorbeeld nadat hij gesloten is: de volgende vraag gaat naar de forge. */
+  forget(number: number): void {
+
+    this.cache.delete(number);
+  }
+
   /** Bewaart de trackers; `null` als het lukte, anders de fout, zodat de dialoog open kan blijven met de invoer. */
   async save(trackers: IssueTracker[]): Promise<AppError | null> {
 

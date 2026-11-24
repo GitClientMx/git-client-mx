@@ -27,7 +27,9 @@ Each list shows at most 15 lines.
 ![The Repository tab with the latest runs, two open pull requests and two open issues, and CI running in the top bar](../../assets/screenshots/repository-tab.png)
 
 Click a run or a pull request to open it on the forge, in your browser. Click an issue to read it in the app (see
-below). You can't comment or merge from here, but you can start an issue.
+below). You can't comment on or merge a pull request from here, but you can create and close issues and create pull
+requests. All of that works the same on GitHub, GitLab and Forgejo (and so Gitea and Codeberg); on GitLab the button
+says **New merge request…**.
 
 ## Reading an issue, and handing it to an agent
 
@@ -36,17 +38,49 @@ how many comments it has, and the description. The description is read from the 
 the current text. Headings, lists, code and **bold** are shown as such; anything else (images, links, HTML) stays
 plain text.
 
-The dialog has three buttons:
+![Issue #31 opened from the Repository tab: open, by jo, 4 comments on the forge, the description with a numbered list of steps, and the buttons Close issue…, Close, Open on the forge and New agent from this issue…](../../assets/screenshots/repository-issue.png)
+
+The dialog has four buttons:
 
 - **New agent from this issue…** opens the New agent dialog with the name `issue-12` and the title, description and
   address of the issue as the task, just like **New agent from issue…** in the command palette (see
   [History](../history/)). You choose there how the agent starts. Read the task before you start it: the text comes
   from the issue, so anyone who can edit the issue can influence what the agent is asked to do.
 - **Open on the forge** opens the issue in your browser. That is where the comments are; the dialog only counts them.
-- **Close** leaves everything as it was.
+- **Close issue…** closes the issue on the forge, after you confirm (see below). It is not there for an issue that is
+  closed already.
+- **Close** closes the dialog and leaves everything as it was.
 
 If the forge does not give the description (the app has no access, or the forge did not answer), the dialog says so.
 You can still hand the issue to an agent: the task then has the title and the address, and you add the rest.
+
+## Closing an issue
+
+**Close issue…** asks you to confirm, and lets you add a comment, for example why the issue is closed or in which
+commit it was fixed (Ctrl+Enter confirms). With a comment the button says **Comment and close**: the comment goes on
+the issue first, and then the issue is closed, so everyone who follows it reads why. If the forge refuses the comment
+(comments locked, for example), the issue stays open and the tab shows what the forge said. Without a comment the
+issue is just closed.
+
+Afterwards the tab says *Closed issue #31.* with a link, and the issue leaves the list. Closing can be undone on the
+forge: open the issue there and press **Reopen**.
+
+## Creating a pull request
+
+**New pull request…** in the top bar (on GitLab **New merge request…**) creates a request for any local branch, not
+only for an agent's worktree:
+
+1. **From branch** lists your local branches except the base. The branch you are on is chosen already.
+2. **Title** starts as the subject of the last commit on that branch. Choose another branch and the title follows,
+   until you type a title yourself.
+3. **Into branch** is `main` (or `master`) when there is one; type another branch if the request should go there.
+4. The description, **Create as a draft**, labels and reviewers work as in [the agent cockpit](../agent-cockpit/).
+
+**Push and create** pushes the branch to the remote and asks the forge for the request. The app doesn't force a push:
+if the branch on the remote has commits you don't have, the push is refused and nothing is created. If there already
+is an open request for the branch and base, the tab says so and links to that one instead of making a second.
+
+![The Create a pull request dialog from the Repository tab, with feature/station-search chosen, its last commit as the title and main as the base](../../assets/screenshots/repository-pull-request.png)
 
 ## Creating an issue
 
@@ -57,7 +91,8 @@ open it, and refreshes the list. Labels, assignees and milestones stay on the fo
 It needs a login for the forge, like creating a pull request does: a token under
 [Forge tokens](../logins-and-privacy/#forge-tokens-for-ssh-remotes-and-your-own-server), or, for an HTTPS remote, the
 login git has stored. An SSH remote has no login the app can use, so there you need a token, even when the lists
-show without one. Without a login, **New issue…** doesn't ask for a title: the tab says a token is needed, and
+show without one. Closing an issue and **New pull request…** need the same login. Without one, **New issue…**
+doesn't ask for a title (and the other two ask nothing either): the tab says a token is needed, and
 **Add a token…** takes you to Forge tokens, where the forge of this repository is already listed. The note goes
 away by itself once the token is there. On a forge that doesn't support it (Bitbucket, Azure DevOps), the app says
 so and creates nothing.

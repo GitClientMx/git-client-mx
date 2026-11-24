@@ -12,12 +12,13 @@ export interface IssueViewData {
   details: Promise<IssueDetails | null>;
 }
 
-/** Wat de gebruiker koos: de issue op de forge openen, of er een agent op zetten. */
-export type IssueViewChoice = { action: 'forge' } | { action: 'agent'; issue: IssueDetails };
+/** Wat de gebruiker koos: de issue op de forge openen, sluiten, of er een agent op zetten. */
+export type IssueViewChoice = { action: 'forge' } | { action: 'close' } | { action: 'agent'; issue: IssueDetails };
 
 /**
  * Een issue lezen zonder de app te verlaten: de titel, wie hem opende en de beschrijving. Van hieruit kan een agent hem
- * oppakken (New agent, met de issue als opdracht) of opent hij op de forge, waar ook de reacties staan. De beschrijving is
+ * oppakken (New agent, met de issue als opdracht), gaat hij dicht (Close issue…, met een bevestiging), of opent hij op de
+ * forge, waar ook de reacties staan. De beschrijving is
  * van een derde: Markdown toont hem als tekst, zonder HTML of links uit te voeren.
  */
 @Component({
@@ -60,6 +61,9 @@ export type IssueViewChoice = { action: 'forge' } | { action: 'agent'; issue: Is
       }
 
       <div class="dialog__actions">
+        @if (issue().state !== 'closed') {
+          <button type="button" class="button issue-view__close" (click)="ref.close({ action: 'close' })">Close issue…</button>
+        }
         <button type="button" class="button" (click)="ref.close(null)">Close</button>
         <button type="button" class="button" (click)="ref.close({ action: 'forge' })">Open on the forge</button>
         <button type="button" class="button button--primary" [disabled]="phase() === 'loading'" (click)="agent()">New agent from this issue…</button>
@@ -96,6 +100,11 @@ export type IssueViewChoice = { action: 'forge' } | { action: 'agent'; issue: Is
         &--closed {
           color: var(--color-text-muted);
         }
+      }
+
+      // Links, apart van de knoppen die de dialoog sluiten of verder gaan: deze verandert de issue op de forge.
+      &__close {
+        margin-right: auto;
       }
 
       &__body {

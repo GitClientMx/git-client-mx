@@ -74,6 +74,20 @@ export class ForgeStore {
     return result.ok ? result.value : null;
   }
 
+  /** Sluit de issue, met de reactie erbij als die er is; `null` als het niet lukte (de fout staat in `actionError`). */
+  async closeIssue(number: number, comment: string): Promise<IssueResult | null> {
+
+    const root = this.root();
+
+    if (root === null || this.action.busy()) {
+      return null;
+    }
+
+    const result = await this.action.run(() => this.backend.closeIssue(root, number, comment));
+
+    return result.ok ? result.value : null;
+  }
+
   dismissError(): void {
 
     this.action.clear();

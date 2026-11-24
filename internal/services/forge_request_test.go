@@ -42,6 +42,8 @@ type requestForge struct {
 	release string
 	// threads zet de reviews en opmerkingen van pull request 4 aan; zonder bestaan die routes niet.
 	threads bool
+	// changed zijn de verzoeken die issue 7 veranderden (een reactie, het sluiten), als "METHODE pad body".
+	changed []string
 }
 
 func newRequestForge(t *testing.T) *requestForge {
@@ -137,6 +139,16 @@ func newRequestForge(t *testing.T) *requestForge {
 
 			w.WriteHeader(status)
 			_, _ = w.Write([]byte(reply))
+		case (r.Method == http.MethodPost && r.URL.Path == "/api/v1/repos/team/app/issues/7/comments") ||
+			(r.Method == http.MethodPatch && r.URL.Path == "/api/v1/repos/team/app/issues/7"):
+			data, _ := io.ReadAll(r.Body) //nolint:errcheck // Een test.
+
+			f.mu.Lock()
+			f.changed = append(f.changed, r.Method+" "+r.URL.Path+" "+strings.TrimSpace(string(data)))
+			f.mu.Unlock()
+
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(`{"number":7,"html_url":"https://forge.example/team/app/issues/7","title":"Crash on start","state":"closed","user":{"login":"ann"}}`))
 		default:
 			http.NotFound(w, r)
 		}

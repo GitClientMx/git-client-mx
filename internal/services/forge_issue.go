@@ -64,14 +64,63 @@ func (s *ForgeService) CreateIssue(ctx context.Context, root string, input Issue
 	if err != nil {
 		return IssueResult{}, forgeRequestError(err)
 	}
-
-	// Het antwoord in de cache kent de issue nog niet. Laten staan als terugval, maar niet meer als vers antwoord.
-	s.mu.Lock()
-	if cached, ok := s.activity[target.url]; ok {
-		cached.expires = s.now()
-		s.activity[target.url] = cached
-	}
-	s.mu.Unlock()
+	s.expireActivity(target.url)
 
 	return IssueResult{URL: created.URL, Number: created.Number}, nil
+}
+
+// CloseIssue sluit issue number op de forge achter de remote van root, met comment als reactie erbij als die niet leeg is.
+// Zonder token is de fout CodeForgeNoToken, voor er iets gevraagd wordt; een forge die het niet kan, geeft
+// CodeForgeUnsupported. Mislukt de reactie, dan blijft de issue open.
+func (s *ForgeService) CloseIssue(ctx context.Context, root string, number int, comment string) (IssueResult, error) {
+	if err := s.workspace.require(root); err != nil {
+		return IssueResult{}, err
+	}
+
+	comment = strings.TrimSpace(comment)
+	switch {
+	case number < 1 || number > maxIssueNumber:
+		return IssueResult{}, invalidArgument("an issue number is a positive number")
+	case len(comment) > maxRequestBody:
+		return IssueResult{}, invalidArgument("the comment is too long")
+	case strings.ContainsRune(comment, 0):
+		return IssueResult{}, invalidArgument("the text contains a NUL character")
+	}
+
+	target := s.target(ctx, root)
+	if target == nil {
+		return IssueResult{}, &Error{Code: CodeForgeUnsupported}
+	}
+
+	closer, ok := target.adapter.(forge.IssueCloser)
+	if !ok {
+		return IssueResult{}, &Error{Code: CodeForgeUnsupported}
+	}
+
+	if !target.hasToken {
+		return IssueResult{}, &Error{Code: CodeForgeNoToken}
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, activityTimeout)
+	defer cancel()
+
+	closed, err := closer.CloseIssue(ctx, number, comment)
+	if err != nil {
+		return IssueResult{}, forgeRequestError(err)
+	}
+	s.expireActivity(target.url)
+
+	return IssueResult{URL: closed.URL, Number: number}, nil
+}
+
+// expireActivity laat het antwoord van de tab Repository voor de remote met adres url verlopen: de forge veranderde (een
+// nieuwe issue of request, een gesloten issue). Het blijft staan als terugval, maar niet meer als vers antwoord.
+func (s *ForgeService) expireActivity(url string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if cached, ok := s.activity[url]; ok {
+		cached.expires = s.now()
+		s.activity[url] = cached
+	}
 }

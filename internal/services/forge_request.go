@@ -167,6 +167,8 @@ func (s *ForgeService) CreatePullRequest(ctx context.Context, root string, input
 	if err != nil {
 		return PullRequestResult{}, forgeRequestError(err)
 	}
+	// De tab Repository toont de nieuwe request bij het volgende antwoord.
+	s.expireActivity(target.url)
 
 	return PullRequestResult{
 		URL: created.URL, Number: created.Number, Name: forge.RequestName(target.kind), Existing: existing, Warnings: created.Warnings,

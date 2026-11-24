@@ -155,6 +155,67 @@ describe('RepositoryPage', () => {
       expect(document.querySelector('.issue-view')).toBeNull();
     });
 
+    it('closes from the dialog, with a comment, and says so', async () => {
+      backend.issueDetails.mockResolvedValue(DETAILS);
+      const root = await openIssue();
+
+      dialogButton('Close issue')?.click();
+      await vi.waitFor(async () => {
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(document.querySelector('#issue-close-comment')).not.toBeNull();
+      });
+      expect(document.querySelector('.issue-view')).toBeNull();
+
+      const comment = document.querySelector('#issue-close-comment') as HTMLTextAreaElement;
+      comment.value = '  Fixed in 1a2b3c4. ';
+      comment.dispatchEvent(new Event('input'));
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(document.querySelector('form button[type=submit]')?.textContent?.trim()).toBe('Comment and close');
+      (document.querySelector('form button[type=submit]') as HTMLButtonElement).click();
+
+      await vi.waitFor(() => expect(backend.closeIssue).toHaveBeenCalledWith(REPOSITORY.root, 7, 'Fixed in 1a2b3c4.'));
+      await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Closed issue #7.'));
+      expect(backend.repositoryActivity).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not close when the confirmation is canceled', async () => {
+      backend.issueDetails.mockResolvedValue(DETAILS);
+      await openIssue();
+
+      dialogButton('Close issue')?.click();
+      await vi.waitFor(async () => {
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(document.querySelector('#issue-close-comment')).not.toBeNull();
+      });
+      (Array.from(document.querySelectorAll<HTMLButtonElement>('form button')).find((button) => button.textContent?.trim() === 'Cancel') as HTMLButtonElement).click();
+      await vi.waitFor(() => expect(document.querySelector('#issue-close-comment')).toBeNull());
+
+      expect(backend.closeIssue).not.toHaveBeenCalled();
+    });
+
+    it('offers no Close issue for an issue that is closed already', async () => {
+      backend.issueDetails.mockResolvedValue({ ...DETAILS, state: 'closed' });
+      await openIssue();
+
+      await vi.waitFor(async () => {
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(document.querySelector('.issue-view')?.textContent).toContain('Closed');
+      });
+      expect(dialogButton('Close issue')).toBeUndefined();
+    });
+
+    it('asks for a token before closing, instead of asking for a comment', async () => {
+      backend.repositoryActivity.mockResolvedValue(activity({ hasToken: false }));
+      backend.issueDetails.mockResolvedValue(DETAILS);
+      const root = await openIssue();
+
+      dialogButton('Close issue')?.click();
+
+      await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('needs a token for forge.example'));
+      expect(document.querySelector('#issue-close-comment')).toBeNull();
+      expect(backend.closeIssue).not.toHaveBeenCalled();
+    });
+
     it('still offers an agent when the description cannot be read', async () => {
       backend.issueDetails.mockRejectedValue(new AppError('forge_no_access', ''));
       await openIssue();
@@ -165,6 +226,107 @@ describe('RepositoryPage', () => {
       });
       expect(dialogButton('New agent')?.disabled).toBe(false);
       expect(document.querySelector('.issue-view')?.textContent).toContain('#7 Crash on start');
+    });
+  });
+
+  describe('New pull request', () => {
+
+    const BASE = {
+      commit: 'a'.repeat(40), remote: false, current: false, upstream: '', upstreamGone: false, ahead: 0, behind: 0, commitTime: new Date('2026-11-24T10:00:00Z'), baseAhead: 1, baseBehind: 0,
+    };
+
+    afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = '')));
+
+    beforeEach(() => {
+      backend.branches.mockResolvedValue({
+        branches: [
+          { ...BASE, name: 'main', subject: 'Release 1.0' },
+          { ...BASE, name: 'feature/tab', current: true, subject: 'Add the tab' },
+          { ...BASE, name: 'fix/crash', subject: 'Fix the crash on start' },
+          { ...BASE, name: 'origin/main', remote: true, subject: 'Release 1.0' },
+        ],
+        tags: [],
+        remotes: ['origin'],
+      });
+      backend.createPullRequest.mockResolvedValue({ url: 'https://forge/pulls/13', number: 13, name: 'pull request', existing: false, warnings: [] });
+    });
+
+    function requestButton(root: HTMLElement): HTMLButtonElement {
+
+      return Array.from(root.querySelectorAll<HTMLButtonElement>('.toolbar button')).find((button) => button.textContent?.includes('New pull request')) as HTMLButtonElement;
+    }
+
+    async function openDialog(root: HTMLElement): Promise<void> {
+
+      requestButton(root).click();
+      await vi.waitFor(async () => {
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(document.querySelector('#pr-branch')).not.toBeNull();
+      });
+    }
+
+    function field<T extends HTMLElement>(id: string): T {
+
+      return document.querySelector(`#${id}`) as T;
+    }
+
+    it('starts with the branch of the tab, its last commit as title and main as base, and pushes and creates it', async () => {
+      const root = await render();
+      await openDialog(root);
+
+      const options = Array.from(field<HTMLSelectElement>('pr-branch').options).map((option) => option.value);
+      expect(options).toEqual(['', 'feature/tab', 'fix/crash']);
+      expect(field<HTMLSelectElement>('pr-branch').value).toBe('feature/tab');
+      expect(field<HTMLInputElement>('pr-title').value).toBe('Add the tab');
+      expect(field<HTMLInputElement>('pr-base').value).toBe('main');
+
+      (document.querySelector('form button[type=submit]') as HTMLButtonElement).click();
+
+      await vi.waitFor(() => expect(backend.createPullRequest).toHaveBeenCalledWith(REPOSITORY.root, {
+        branch: 'feature/tab', base: 'main', title: 'Add the tab', body: '', draft: false, labels: [], reviewers: [],
+      }));
+      await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Created pull request #13 for feature/tab.'));
+      expect(backend.repositoryActivity).toHaveBeenCalledTimes(2);
+    });
+
+    it('follows another branch with the title, until the user typed one', async () => {
+      const root = await render();
+      await openDialog(root);
+
+      const select = field<HTMLSelectElement>('pr-branch');
+      select.value = 'fix/crash';
+      select.dispatchEvent(new Event('change'));
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(field<HTMLInputElement>('pr-title').value).toBe('Fix the crash on start');
+
+      field<HTMLInputElement>('pr-title').value = 'My own title';
+      field<HTMLInputElement>('pr-title').dispatchEvent(new Event('input'));
+      select.value = 'feature/tab';
+      select.dispatchEvent(new Event('change'));
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(field<HTMLInputElement>('pr-title').value).toBe('My own title');
+
+      (document.querySelector('form button[type=submit]') as HTMLButtonElement).click();
+      await vi.waitFor(() => expect(backend.createPullRequest).toHaveBeenCalledWith(REPOSITORY.root, expect.objectContaining({ branch: 'feature/tab', title: 'My own title' })));
+    });
+
+    it('asks for a token first, without opening the dialog', async () => {
+      backend.repositoryActivity.mockResolvedValue(activity({ hasToken: false }));
+      const root = await render();
+
+      requestButton(root).click();
+      await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('needs a token'));
+
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(document.querySelector('#pr-branch')).toBeNull();
+      expect(backend.createPullRequest).not.toHaveBeenCalled();
+    });
+
+    it('is called a merge request on GitLab', async () => {
+      backend.repositoryActivity.mockResolvedValue(activity({ name: 'merge request' }));
+      const root = await render();
+
+      expect(Array.from(root.querySelectorAll('.toolbar button')).map((button) => button.textContent?.trim())).toContain('New merge request…');
     });
   });
 
