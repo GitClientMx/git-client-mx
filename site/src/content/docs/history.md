@@ -231,6 +231,8 @@ The chips under the field keep one folder or one file type. Pick a match to see 
 that line; **Enter** opens it in Blame on that line, **Ctrl+Enter** opens the file itself in your editor, and the arrow keys
 step through the matches.
 
+![Search in files for station: on the left the matches per file with their counts and chips per folder and file type, on the right a match in src/tides.ts with the lines around it, who last changed it, and the buttons Open in Blame, Show in Browse files, History of this file and Open in editor](../../assets/screenshots/search.png)
+
 ### What else you can do with a commit
 
 Right-click a commit for branch, tag, cherry-pick, **Backport to…**, revert, reset, interactive rebase and bisect actions. See

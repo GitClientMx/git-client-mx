@@ -9,6 +9,9 @@
 // (site/src/assets/screenshots): dezelfde demo-repository, plus een repository midden in een bisect
 // en een repository met commits die op geen branch meer staan. De README-screenshots blijven dan
 // zoals ze zijn, want een nieuwe run geeft andere datums en dus een ander bestand.
+//
+// Met GCMX_SCREENSHOT_ONLY (namen met komma's, zoals `search,blame`) schrijft het alleen die plaatjes; de rest
+// blijft staan, ook al loopt het script dezelfde weg.
 
 /* eslint-disable max-len -- de demo-inhoud bestaat uit regels code in strings */
 import { execFileSync, spawn } from 'node:child_process';
@@ -26,6 +29,7 @@ const guide = process.argv[2] === 'guide';
 const repositoryRoot = resolve(import.meta.dirname, '..', '..');
 const output = guide ? join(repositoryRoot, 'site', 'src', 'assets', 'screenshots') : join(repositoryRoot, 'docs', 'screenshots');
 const port = Number(process.env.GCMX_SCREENSHOT_PORT ?? 9878);
+const only = (process.env.GCMX_SCREENSHOT_ONLY ?? '').split(',').map((name) => name.trim()).filter((name) => name !== '');
 const demo = join(root, 'tidewatch');
 const conflict = join(root, 'conflict', 'tidewatch');
 const origin = join(root, 'origin.git');
@@ -514,6 +518,10 @@ async function openStart({ width = 1400, height = 860 } = {}) {
 /** Wacht tot de weergave klaar is met laden en neemt de screenshot. */
 async function shot(page, name) {
 
+  if (only.length > 0 && !only.includes(name)) {
+    return;
+  }
+
   await page.waitForTimeout(700);
   await page.screenshot({ path: join(output, `${name}.png`) });
   console.log(`${guide ? 'site/src/assets/screenshots' : 'docs/screenshots'}/${name}.png`);
@@ -621,6 +629,14 @@ async function guideShots() {
   await page.waitForURL(/\/compare/);
   await page.waitForTimeout(1500);
   await shot(page, 'compare');
+
+  // Search in files: zoeken terwijl je typt; rechts een treffer in de code in zijn bestand, met wie die regel schreef.
+  await goTo(page, 'Search');
+  await page.getByRole('textbox', { name: 'Search in files' }).fill('station');
+  await page.locator('.match', { hasText: 'export function waterLevel' }).first().click();
+  await page.locator('.code__line--current', { hasText: 'export function waterLevel' }).waitFor();
+  await page.locator('.preview__who-text', { hasText: 'last changed by' }).waitFor();
+  await shot(page, 'search');
 
   // De agent-cockpit en de dialoog voor een nieuwe agent.
   await page.getByRole('link', { name: 'Worktrees' }).click();
