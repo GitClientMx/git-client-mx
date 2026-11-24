@@ -1,6 +1,8 @@
 @if (state(); as current) {
-  <section class="adversary" aria-labelledby="adversary-heading">
-    <h3 id="adversary-heading" class="adversary__heading">Try to break it</h3>
+  <app-dossier-check heading="Try to break it" [tone]="tone()" [result]="result()">
+    @if (current.phase !== 'running' && current.phase !== 'checking') {
+      <button checkAction type="button" class="button button--small" [disabled]="busy()" (click)="start()">{{ current.result ? 'Try again' : 'Start' }}</button>
+    }
 
     @switch (current.phase) {
       @case ('running') {
@@ -47,16 +49,10 @@
             Only the text is kept: nothing was committed, and the throwaway worktree is gone. Copy a test you want to keep.
           </p>
         }
-        <p class="adversary__line">
-          <button type="button" class="button" [disabled]="busy()" (click)="start()">
-            <app-icon name="sparkles" [size]="14" />
-            {{ current.result ? 'Try again' : 'Try to break it' }}
-          </button>
-          <span class="adversary__muted">Starts a second Claude Code agent that looks for a failing test.</span>
-        </p>
+        <p class="adversary__line adversary__muted">Starts a second Claude Code agent in a throwaway worktree that looks for a test this branch fails.</p>
       }
     }
-  </section>
+  </app-dossier-check>
 }
 @if (problem(); as text) {
   <p class="adversary__problem">Could not run the adversary: {{ text }}</p>

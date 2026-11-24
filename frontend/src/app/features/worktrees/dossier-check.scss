@@ -1,0 +1,128 @@
+// Eén controle van het merge-dossier (canvas D20): een regel met teken, naam en uitkomst; de details eronder.
+:host {
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid var(--color-border);
+
+  &.check--open {
+    border-radius: 8px;
+    border-bottom-color: transparent;
+    background: color-mix(in srgb, var(--color-accent) 4%, var(--color-bg));
+  }
+
+  &[data-tone='bad'].check--open {
+    background: color-mix(in srgb, var(--color-danger) 6%, var(--color-bg));
+  }
+}
+
+.check {
+  &__row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding-right: var(--space-2);
+  }
+
+  &__toggle {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 9px var(--space-3);
+    border: 0;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &[aria-expanded='false'] .check__chevron {
+      transform: rotate(-90deg);
+    }
+  }
+
+  &__mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    background: var(--color-bg-sunken);
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 700;
+
+    &--ok {
+      background: color-mix(in srgb, var(--color-success) 15%, transparent);
+      color: var(--color-success);
+    }
+
+    &--warn {
+      background: color-mix(in srgb, var(--color-warning) 18%, transparent);
+      color: var(--color-warning);
+    }
+
+    &--bad {
+      background: color-mix(in srgb, var(--color-danger) 15%, transparent);
+      color: var(--color-danger);
+    }
+
+    &--busy {
+      background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+      color: var(--color-accent);
+    }
+
+    &--claude {
+      background: color-mix(in srgb, var(--graph-4, #6b46c1) 15%, transparent);
+      color: var(--graph-4, #6b46c1);
+    }
+  }
+
+  &__text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__heading {
+    font-weight: 600;
+  }
+
+  &__result {
+    color: var(--color-text-muted);
+  }
+
+  &__chevron {
+    flex: none;
+    color: var(--color-text-muted);
+    font-size: 12px;
+    transition: transform 0.1s;
+  }
+
+  &__action {
+    display: flex;
+    flex: none;
+    gap: var(--space-1);
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 2px var(--space-3) var(--space-3) 42px;
+    font-size: var(--font-size-sm);
+
+    &[hidden] {
+      display: none;
+    }
+  }
+}

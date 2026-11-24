@@ -1,12 +1,12 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 
 import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { toAppError } from '../../core/wails/app-error';
 import { AdversaryState, Backend } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { Icon } from '../../shared/ui/icon';
 import { checkText, untouchedText, verdictLabel } from './adversary-text';
+import { CheckTone, DossierCheck } from './dossier-check';
 
 /**
  * De sectie "Try to break it" van het merge-dossier (nice 68): een tweede agent probeert in een
@@ -16,7 +16,7 @@ import { checkText, untouchedText, verdictLabel } from './adversary-text';
  */
 @Component({
   selector: 'app-adversary',
-  imports: [Icon],
+  imports: [DossierCheck],
   templateUrl: './adversary.html',
   styleUrl: './adversary.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,6 +36,34 @@ export class AdversarySection {
   protected readonly verdict = verdictLabel;
   protected readonly checkLine = checkText;
   protected readonly untouched = untouchedText;
+
+  /** Nog niet geprobeerd, bezig, of de uitslag: een gevonden test die faalt is een probleem. */
+  protected readonly tone = computed<CheckTone>(() => {
+    const current = this.state();
+
+    if (current === null || current.phase === 'running' || current.phase === 'checking') {
+      return current === null ? 'todo' : 'busy';
+    }
+
+    if (current.result === null) {
+      return 'todo';
+    }
+
+    return current.result.verdict === 'found' ? 'bad' : current.result.verdict === 'nothing_found' ? 'ok' : 'warn';
+  });
+
+  protected readonly result = computed(() => {
+    const current = this.state();
+
+    switch (current?.phase) {
+      case 'running':
+        return 'an adversary is looking for a failing test…';
+      case 'checking':
+        return 'running its tests on the branch and the base…';
+      default:
+        return current?.result ? verdictLabel(current.result.verdict).toLowerCase() : 'a second agent looks for a failing test';
+    }
+  });
 
   constructor() {
 

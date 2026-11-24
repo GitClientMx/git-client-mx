@@ -1,234 +1,278 @@
-<div class="dialog dialog--wide dossier">
-  <h2 id="dossier-title" class="dialog__title">{{ readOnly ? 'Dossier of ' + context.branch : 'Merge ' + context.branch + ' into ' + context.base + '?' }}</h2>
-  <div id="dossier-lines" class="dialog__message dossier__lines">
-    @for (line of context.lines; track $index) {
-      <p>{{ line }}</p>
+<div class="dialog dossier" [class.dossier--danger]="boundaries.length > 0">
+  <header class="dossier__head">
+    <span class="dossier__tile" [class.dossier__tile--danger]="boundaries.length > 0" aria-hidden="true">
+      @if (boundaries.length > 0) {
+        !
+      } @else {
+        <app-icon name="merge" [size]="16" />
+      }
+    </span>
+    <span class="dossier__intro">
+      <h2 id="dossier-title" class="dialog__title">{{ readOnly ? 'Dossier of ' + context.branch : 'Merge ' + context.branch + ' into ' + context.base + '?' }}</h2>
+      <span id="dossier-lines" class="dialog__message dossier__lines">
+        @if (dossier(); as d) {
+          <span class="dossier__summary">{{ summary(d) }}</span>
+        }
+        @for (line of context.lines; track $index) {
+          <span class="dossier__line-text">{{ line }}</span>
+        }
+      </span>
+    </span>
+    @if (!loading()) {
+      <span class="dossier__counts" aria-label="Checks">
+        @if (checks.counts().bad > 0) {
+          <span class="dossier__count dossier__count--bad">{{ checks.counts().bad | plural: 'problem' }}</span>
+        }
+        @if (checks.counts().warn > 0) {
+          <span class="dossier__count dossier__count--warn">{{ checks.counts().warn }} to look at</span>
+        }
+        @if (checks.counts().busy > 0) {
+          <span class="dossier__count dossier__count--busy">{{ checks.counts().busy }} running</span>
+        }
+        @if (checks.counts().ok + checks.counts().claude > 0) {
+          <span class="dossier__count dossier__count--ok">{{ checks.counts().ok + checks.counts().claude }} done</span>
+        }
+        @if (checks.counts().todo > 0) {
+          <span class="dossier__count">{{ checks.counts().todo }} not run</span>
+        }
+      </span>
+    }
+  </header>
+
+  @if (loading()) {
+    <p class="dialog__hint dossier__loading" role="status">Loading the dossier…</p>
+  }
+
+  <div class="dossier__body">
+    <section class="dossier__checks" aria-labelledby="dossier-checks">
+      <h3 id="dossier-checks" class="dossier__caps">{{ readOnly ? 'Checks' : 'Before you merge' }}</h3>
+      <div class="dossier__list">
+        @if (boundaries.length > 0) {
+          <app-dossier-check heading="Inside a boundary" tone="bad" [result]="boundaryResult()">
+            <div class="dossier__boundaries">
+              <p class="dossier__line dossier__line--danger">
+                {{ context.branch }} changes {{ boundaries.length === 1 ? 'a file' : boundaries.length + ' files' }} inside the boundaries you set for
+                agents.
+              </p>
+              @for (file of boundaries.slice(0, shownBoundaries); track file.file) {
+                <p class="dossier__boundary">
+                  <span class="mono selectable">{{ file.file }}</span>
+                  @if (file.reason) {
+                    <span class="selectable">{{ file.reason }}</span>
+                  }
+                  <code class="dossier__boundary-pattern">{{ file.pattern }}</code>
+                </p>
+              }
+              @if (boundaries.length > shownBoundaries) {
+                <p class="dossier__boundary dossier__muted">… and {{ boundaries.length - shownBoundaries }} more in the Worktrees view</p>
+              }
+            </div>
+          </app-dossier-check>
+        } @else if (context.boundaries !== undefined) {
+          <app-dossier-check heading="Inside a boundary" tone="ok" result="no files in a boundary">
+            <p class="dossier__muted">None of the files this branch brings in is inside a boundary you set for agents.</p>
+          </app-dossier-check>
+        }
+
+        @if (dossier(); as d) {
+          <app-dossier-check heading="Why" [tone]="d.requests.length > 0 ? 'ok' : 'warn'" [result]="whyText(d)">
+            @for (request of d.requests; track $index) {
+              <div class="dossier__request">
+                <p class="dossier__question selectable">{{ request.request }}</p>
+                @for (approach of request.approaches; track $index) {
+                  <p class="dossier__approach selectable">{{ approach }}</p>
+                }
+              </div>
+            } @empty {
+              <p class="dossier__muted">The agent recorded no requests for these commits. Agents add them with record_intent after each commit.</p>
+            }
+          </app-dossier-check>
+
+          @if (d.scope.outside.length > 0 || canCheckScope()) {
+            <app-dossier-check heading="Request and diff" [tone]="scopeTone(d)" [result]="scopeResult(d)">
+              @if (canCheckScope()) {
+                <button checkAction type="button" class="button button--small" [disabled]="checkingScope()" (click)="checkScope()">
+                  {{ scopeCheck() ? 'Compare again' : 'Compare with Claude' }}
+                </button>
+              }
+              @if (d.scope.outside.length > 0) {
+                <p
+                  class="dossier__line dossier__line--warning"
+                  title="Fixed patterns, not a judgement: files in another folder than the request names, lockfiles and files that only changed in whitespace. A warning, it does not block the merge."
+                >
+                  {{ scopeText(d.scope.outside) }}
+                </p>
+                @for (file of d.scope.outside.slice(0, shownScope); track file.path) {
+                  <p class="dossier__scope">
+                    <span class="mono selectable">{{ file.path }}</span>
+                    <span class="dossier__scope-reason">{{ scopeReasonLabel(file) }}</span>
+                  </p>
+                }
+                @if (d.scope.outside.length > shownScope) {
+                  <p class="dossier__scope dossier__muted">… and {{ d.scope.outside.length - shownScope }} more</p>
+                }
+              }
+              @if (scopeCheck(); as check) {
+                <p class="dossier__line">
+                  <app-icon name="sparkles" [size]="12" />
+                  Claude: {{ check.summary }}
+                </p>
+                @if (check.outside.length > 0) {
+                  <p class="dossier__line dossier__line--warning">Not part of the request ({{ check.outside.length }})</p>
+                  @for (item of check.outside; track item.file) {
+                    <p class="dossier__scope">
+                      <span class="mono selectable">{{ item.file }}</span>
+                      <span class="selectable">{{ item.why }}</span>
+                    </p>
+                  }
+                }
+                @if (check.belongs.length > 0) {
+                  <p class="dossier__line dossier__muted">Part of the request ({{ check.belongs.length }})</p>
+                  @for (item of check.belongs; track item.file) {
+                    <p class="dossier__scope dossier__muted">
+                      <span class="mono selectable">{{ item.file }}</span>
+                      <span class="selectable">{{ item.why }}</span>
+                    </p>
+                  }
+                }
+              }
+              @if (scopeError(); as problem) {
+                <p class="dossier__problem">Claude could not compare them: {{ problem }}</p>
+              }
+              @if (canCheckScope()) {
+                <p class="dossier__muted">
+                  @if (checkingScope()) {
+                    Claude is comparing…
+                  } @else {
+                    Compare with Claude sends the request and the diff to Claude.
+                  }
+                </p>
+              }
+            </app-dossier-check>
+          }
+
+          @if (d.queue; as item) {
+            <app-dossier-check heading="Merge queue" [tone]="queueTone(item)" [result]="queueResult(item)">
+              @if (item.test; as test) {
+                <p class="dossier__line" [class.dossier__line--danger]="!test.passed">
+                  {{ testText(test) }}
+                  <span class="mono">· {{ test.command }}</span>
+                </p>
+              } @else {
+                <p class="dossier__line dossier__muted">No test command: only the trial merge itself was checked.</p>
+              }
+              @if (item.smells.length > 0) {
+                <p
+                  class="dossier__line dossier__line--warning"
+                  title="Fixed patterns in the trial merge that often mean tests were made green by skipping or silencing them. They do not block the merge."
+                >
+                  Lowered the bar? {{ smellsText(item.smells) }}
+                </p>
+                @for (smell of item.smells.slice(0, shownSmells); track $index) {
+                  <p class="dossier__smell">
+                    <span class="dossier__smell-kind">{{ smellLabel(smell) }}</span>
+                    <span class="mono selectable">{{ smellLocation(smell) }}</span>
+                    @if (smell.pattern) {
+                      <code class="dossier__smell-pattern">{{ smell.pattern }}</code>
+                    }
+                  </p>
+                }
+                @if (item.smells.length > shownSmells) {
+                  <p class="dossier__smell dossier__muted">… and {{ item.smells.length - shownSmells }} more on the card</p>
+                }
+              }
+              @if (item.review; as review) {
+                <p class="dossier__line">
+                  <app-icon name="sparkles" [size]="12" />
+                  Claude: {{ review.summary }}
+                  @if (findingsText(review); as count) {
+                    <span class="dossier__muted">({{ count }})</span>
+                  }
+                </p>
+                @for (finding of findings(item); track $index) {
+                  <p class="dossier__finding" [class]="'dossier__finding--' + finding.severity">
+                    @if (finding.file) {
+                      <span class="mono">{{ finding.file }}{{ finding.line > 0 ? ':' + finding.line : '' }}</span>
+                    }
+                    {{ finding.message }}
+                  </p>
+                }
+              }
+            </app-dossier-check>
+          }
+
+          <app-related-tests [root]="context.root" [path]="context.path" />
+          <app-branch-secrets [root]="context.root" [path]="context.path" />
+          <app-mutation-check [root]="context.root" [path]="context.path" />
+          @if (d.branch.startsWith('agent/')) {
+            <app-adversary [root]="context.root" [path]="context.path" />
+          }
+        }
+      </div>
+      @if (dossier()) {
+        <p class="dossier__muted dossier__note">Not run is not a problem: each check is a hint you can ask for. The merge queue's trial merge is the gate.</p>
+      }
+      @if (loadError(); as problem) {
+        <p class="dialog__error" role="alert">The dossier could not be loaded: {{ problem }}</p>
+      }
+    </section>
+
+    @if (dossier(); as d) {
+      <aside class="dossier__aside" aria-label="What lands">
+        <section class="dossier__card" aria-labelledby="dossier-commits">
+          <h3 id="dossier-commits" class="dossier__caps">What lands</h3>
+          <ul class="dossier__commits">
+            @for (commit of d.commits; track commit.hash) {
+              <li class="dossier__commit">
+                <span class="mono dossier__hash">{{ commit.hash.slice(0, 7) }}</span>
+                <span class="selectable">{{ commit.subject }}</span>
+              </li>
+            }
+            @if (d.more > 0) {
+              <li class="dossier__muted">… and {{ d.more }} more</li>
+            }
+          </ul>
+          <app-round-diff [path]="context.path" />
+        </section>
+
+        <section class="dossier__card" aria-labelledby="dossier-review">
+          <h3 id="dossier-review" class="dossier__caps">Your review</h3>
+          <app-read-order [branch]="context.branch" [source]="{ kind: 'range', base: d.baseCommit, head: d.head }" />
+          <app-local-review [branch]="context.branch" [path]="context.path" />
+        </section>
+
+        @if (d.status; as status) {
+          <section class="dossier__card" aria-labelledby="dossier-status">
+            <h3 id="dossier-status" class="dossier__caps">The agent</h3>
+            <p class="dossier__line">
+              <app-state-dot [state]="agentState(status.state)" />
+              <span class="selectable">{{ status.message || '(no message)' }}</span>
+              <span class="dossier__muted">· {{ timeAgo(status.at) }}</span>
+            </p>
+          </section>
+        }
+      </aside>
     }
   </div>
 
-  @if (boundaries.length > 0) {
-    <section class="dossier__section" aria-labelledby="dossier-boundaries">
-      <h3 id="dossier-boundaries" class="dossier__heading">Inside a boundary</h3>
-      <p class="dossier__line dossier__line--danger">
-        {{ context.branch }} changes {{ boundaries.length === 1 ? 'a file' : boundaries.length + ' files' }} inside the boundaries you set for
-        agents.
-      </p>
-      @for (file of boundaries.slice(0, shownBoundaries); track file.file) {
-        <p class="dossier__boundary">
-          <span class="mono selectable">{{ file.file }}</span>
-          @if (file.reason) {
-            <span class="selectable">{{ file.reason }}</span>
-          }
-          <code class="dossier__boundary-pattern">{{ file.pattern }}</code>
-        </p>
-      }
-      @if (boundaries.length > shownBoundaries) {
-        <p class="dossier__boundary dossier__muted">… and {{ boundaries.length - shownBoundaries }} more in the Worktrees view</p>
-      }
-      @if (needsBoundaryCheck()) {
-        <label class="dialog__option dossier__check">
-          <input type="checkbox" [checked]="boundariesChecked()" (change)="boundariesChecked.set($any($event.target).checked)" />
-          I looked at these changes and want them in {{ context.base }}
-        </label>
-      }
-    </section>
-  }
-
-  @if (loading()) {
-    <p class="dialog__hint" role="status">Loading the dossier…</p>
-  } @else if (dossier(); as d) {
-    <p class="dossier__summary">{{ summary(d) }}</p>
-
-    <section class="dossier__section" aria-labelledby="dossier-why">
-      <h3 id="dossier-why" class="dossier__heading">Why</h3>
-      @for (request of d.requests; track $index) {
-        <div class="dossier__request">
-          <p class="dossier__question selectable">{{ request.request }}</p>
-          @for (approach of request.approaches; track $index) {
-            <p class="dossier__approach selectable">{{ approach }}</p>
-          }
-        </div>
-      } @empty {
-        <p class="dialog__hint">The agent recorded no requests for these commits. Agents add them with record_intent after each commit.</p>
-      }
-    </section>
-
-    @if (d.scope.outside.length > 0 || canCheckScope()) {
-      <section class="dossier__section" aria-labelledby="dossier-scope">
-        <h3 id="dossier-scope" class="dossier__heading">Request and diff</h3>
-        @if (d.scope.outside.length > 0) {
-          <p
-            class="dossier__line dossier__line--warning"
-            title="Fixed patterns, not a judgement: files in another folder than the request names, lockfiles and files that only changed in whitespace. A warning, it does not block the merge."
-          >
-            {{ scopeText(d.scope.outside) }}
-          </p>
-          @for (file of d.scope.outside.slice(0, shownScope); track file.path) {
-            <p class="dossier__scope">
-              <span class="mono selectable">{{ file.path }}</span>
-              <span class="dossier__scope-reason">{{ scopeReasonLabel(file) }}</span>
-            </p>
-          }
-          @if (d.scope.outside.length > shownScope) {
-            <p class="dossier__scope dossier__muted">… and {{ d.scope.outside.length - shownScope }} more</p>
-          }
+  <footer class="dossier__foot">
+    @if (showEditor()) {
+      <div class="dossier__message" [class.dossier__message--open]="messageOpen()">
+        <label class="dossier__message-label" for="dossier-input">Message</label>
+        <textarea
+          #input
+          id="dossier-input"
+          class="dossier__input mono"
+          spellcheck="false"
+          [rows]="messageOpen() ? 7 : 1"
+          [value]="message()"
+          (focus)="editing.set(true)"
+          (input)="message.set(inputValue($event))"
+        ></textarea>
+        @if (!messageOpen()) {
+          <button type="button" class="link" (click)="editing.set(true); input.focus()">Edit</button>
         }
-        @if (scopeCheck(); as check) {
-          <p class="dossier__line">
-            <app-icon name="sparkles" [size]="12" />
-            Claude: {{ check.summary }}
-          </p>
-          @if (check.outside.length > 0) {
-            <p class="dossier__line dossier__line--warning">Not part of the request ({{ check.outside.length }})</p>
-            @for (item of check.outside; track item.file) {
-              <p class="dossier__scope">
-                <span class="mono selectable">{{ item.file }}</span>
-                <span class="selectable">{{ item.why }}</span>
-              </p>
-            }
-          }
-          @if (check.belongs.length > 0) {
-            <p class="dossier__line dossier__muted">Part of the request ({{ check.belongs.length }})</p>
-            @for (item of check.belongs; track item.file) {
-              <p class="dossier__scope dossier__muted">
-                <span class="mono selectable">{{ item.file }}</span>
-                <span class="selectable">{{ item.why }}</span>
-              </p>
-            }
-          }
-        }
-        @if (scopeError(); as problem) {
-          <p class="dialog__hint dossier__problem">Claude could not compare them: {{ problem }}</p>
-        }
-        @if (canCheckScope()) {
-          <p class="dossier__line">
-            <button type="button" class="button dossier__suggest" [disabled]="checkingScope()" (click)="checkScope()">
-              <app-icon name="sparkles" [size]="14" />
-              {{ scopeCheck() ? 'Compare again' : 'Compare with Claude' }}
-            </button>
-            <span class="dossier__muted">
-              @if (checkingScope()) {
-                Claude is comparing…
-              } @else {
-                Sends the request and the diff to Claude.
-              }
-            </span>
-          </p>
-        }
-      </section>
-    }
-
-    <app-related-tests [root]="context.root" [path]="context.path" />
-
-    <app-branch-secrets [root]="context.root" [path]="context.path" />
-
-    <app-mutation-check [root]="context.root" [path]="context.path" />
-    @if (d.branch.startsWith('agent/')) {
-      <app-adversary [root]="context.root" [path]="context.path" />
-    }
-
-    @if (d.status; as status) {
-      <section class="dossier__section" aria-labelledby="dossier-status">
-        <h3 id="dossier-status" class="dossier__heading">Agent reported</h3>
-        <p class="dossier__line">
-          <app-state-dot [state]="agentState(status.state)" />
-          <span class="selectable">{{ status.message || '(no message)' }}</span>
-          <span class="dossier__muted">· {{ timeAgo(status.at) }}</span>
-        </p>
-      </section>
-    }
-
-    @if (d.queue; as item) {
-      <section class="dossier__section" aria-labelledby="dossier-queue">
-        <h3 id="dossier-queue" class="dossier__heading">Merge queue</h3>
-        @if (item.test; as test) {
-          <p class="dossier__line" [class.dossier__line--danger]="!test.passed">
-            {{ testText(test) }}
-            <span class="mono">· {{ test.command }}</span>
-          </p>
-        } @else {
-          <p class="dossier__line dossier__muted">No test command: only the trial merge itself was checked.</p>
-        }
-        @if (item.smells.length > 0) {
-          <p
-            class="dossier__line dossier__line--warning"
-            title="Fixed patterns in the trial merge that often mean tests were made green by skipping or silencing them. They do not block the merge."
-          >
-            Lowered the bar? {{ smellsText(item.smells) }}
-          </p>
-          @for (smell of item.smells.slice(0, shownSmells); track $index) {
-            <p class="dossier__smell">
-              <span class="dossier__smell-kind">{{ smellLabel(smell) }}</span>
-              <span class="mono selectable">{{ smellLocation(smell) }}</span>
-              @if (smell.pattern) {
-                <code class="dossier__smell-pattern">{{ smell.pattern }}</code>
-              }
-            </p>
-          }
-          @if (item.smells.length > shownSmells) {
-            <p class="dossier__smell dossier__muted">… and {{ item.smells.length - shownSmells }} more on the card</p>
-          }
-        }
-        @if (item.review; as review) {
-          <p class="dossier__line">
-            <app-icon name="sparkles" [size]="12" />
-            Claude: {{ review.summary }}
-            @if (findingsText(review); as count) {
-              <span class="dossier__muted">({{ count }})</span>
-            }
-          </p>
-          @for (finding of findings(item); track $index) {
-            <p class="dossier__finding" [class]="'dossier__finding--' + finding.severity">
-              @if (finding.file) {
-                <span class="mono">{{ finding.file }}{{ finding.line > 0 ? ':' + finding.line : '' }}</span>
-              }
-              {{ finding.message }}
-            </p>
-          }
-        }
-      </section>
-    }
-
-    <section class="dossier__section" aria-labelledby="dossier-commits">
-      <h3 id="dossier-commits" class="dossier__heading">Commits</h3>
-      <ul class="dossier__commits">
-        @for (commit of d.commits; track commit.hash) {
-          <li class="dossier__commit">
-            <span class="mono dossier__muted">{{ commit.hash.slice(0, 7) }}</span>
-            <span class="selectable">{{ commit.subject }}</span>
-          </li>
-        }
-        @if (d.more > 0) {
-          <li class="dossier__muted">… and {{ d.more }} more</li>
-        }
-      </ul>
-      <app-round-diff [path]="context.path" />
-    </section>
-
-    <section class="dossier__section" aria-labelledby="dossier-read-order">
-      <h3 id="dossier-read-order" class="dossier__heading">Reading order</h3>
-      <app-read-order [branch]="context.branch" [source]="{ kind: 'range', base: d.baseCommit, head: d.head }" />
-    </section>
-
-    <section class="dossier__section" aria-labelledby="dossier-review">
-      <h3 id="dossier-review" class="dossier__heading">Your review</h3>
-      <app-local-review [branch]="context.branch" [path]="context.path" />
-    </section>
-  } @else if (loadError(); as problem) {
-    <p class="dialog__error" role="alert">The dossier could not be loaded: {{ problem }}</p>
-  }
-
-  @if (showEditor()) {
-    <div class="field">
-      <label class="dossier__heading" for="dossier-input">Merge commit message</label>
-      <textarea
-        id="dossier-input"
-        class="field__input dossier__input"
-        rows="8"
-        spellcheck="false"
-        [value]="message()"
-        (input)="message.set(inputValue($event))"
-      ></textarea>
+      </div>
       <p class="dialog__hint dossier__source">
         @if (writing()) {
           Claude is writing a message…
@@ -240,29 +284,36 @@
           exactly what was tested.
         }
         @if (canReset()) {
-          <button type="button" class="dossier__link" (click)="reset()">Use the suggested message</button>
+          <button type="button" class="link" (click)="reset()">Use the suggested message</button>
         }
       </p>
       @if (writeError(); as problem) {
         <p class="dialog__hint dossier__problem">Claude could not write a message: {{ problem }}</p>
       }
-    </div>
-  } @else if (!loading()) {
-    <p class="dialog__hint">The tested trial merge lands with its own message.</p>
-  }
+    } @else if (!loading() && !readOnly) {
+      <p class="dialog__hint">The tested trial merge lands with its own message.</p>
+    }
 
-  <div class="dialog__actions">
-    @if (canSuggest()) {
-      <button type="button" class="button dossier__suggest" [disabled]="writing()" (click)="suggest(true)">
-        <app-icon name="sparkles" [size]="14" />
-        Suggest with Claude
-      </button>
-    }
-    <button type="button" class="button" cdkFocusInitial (click)="ref.close(null)">{{ readOnly ? 'Close' : 'Cancel' }}</button>
-    @if (!readOnly) {
-      <button type="button" class="button button--primary" [class.button--danger]="needsBoundaryCheck()" [disabled]="!canConfirm()" (click)="confirm()">
-        {{ retest() ? 'Retest with this message' : 'Merge' }}
-      </button>
-    }
-  </div>
+    <div class="dossier__decide">
+      @if (needsBoundaryCheck()) {
+        <label class="dialog__option dossier__check">
+          <input type="checkbox" [checked]="boundariesChecked()" (change)="boundariesChecked.set($any($event.target).checked)" />
+          I looked at the {{ boundaries.length | plural: 'file' }} inside a boundary and want them in {{ context.base }}
+        </label>
+      }
+      <span class="dossier__spacer"></span>
+      @if (canSuggest()) {
+        <button type="button" class="quiet" [disabled]="writing()" (click)="suggest(true)">
+          <app-icon name="sparkles" [size]="14" />
+          Suggest with Claude
+        </button>
+      }
+      <button type="button" class="button" cdkFocusInitial (click)="ref.close(null)">{{ readOnly ? 'Close' : 'Cancel' }}</button>
+      @if (!readOnly) {
+        <button type="button" class="button button--primary" [class.button--danger]="needsBoundaryCheck()" [disabled]="!canConfirm()" (click)="confirm()">
+          {{ confirmLabel() }}
+        </button>
+      }
+    </div>
+  </footer>
 </div>

@@ -8,8 +8,10 @@ import { describeError } from '../../core/wails/error-messages';
 import { inputValue, plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { PluralPipe } from '../../shared/ui/plural-pipe';
 import { AdversarySection } from './adversary';
 import { BranchSecrets } from './branch-secrets';
+import { CheckTone, DossierCheck, DossierChecks } from './dossier-check';
 import { scopeReasonLabel, scopeText } from './dossier-scope-text';
 import { MutationCheckSection } from './mutation-check';
 import { RelatedTestsSection } from './related-tests';
@@ -78,10 +80,11 @@ export function dossierSummary(dossier: MergeDossier): string {
  */
 @Component({
   selector: 'app-merge-dossier-dialog',
-  imports: [AdversarySection, BranchSecrets, Icon, LocalReview, MutationCheckSection, ReadOrderList, RelatedTestsSection, RoundDiff, StateDot],
+  imports: [AdversarySection, BranchSecrets, DossierCheck, Icon, LocalReview, MutationCheckSection, PluralPipe, ReadOrderList, RelatedTestsSection, RoundDiff, StateDot],
   templateUrl: './merge-dossier-dialog.html',
   styleUrl: './merge-dossier-dialog.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [DossierChecks],
 })
 export class MergeDossierDialog {
 
@@ -89,6 +92,8 @@ export class MergeDossierDialog {
   protected readonly ref = inject<DialogRef<MergeDossierChoice | null>>(DialogRef);
   private readonly backend = inject(Backend);
   private readonly assistant = inject(AssistantStore);
+  /** De controles in de lijst: voor de tellers in de kop, en welke open is. */
+  protected readonly checks = inject(DossierChecks);
 
   protected readonly summary = dossierSummary;
   protected readonly agentState = agentState;
@@ -124,6 +129,8 @@ export class MergeDossierDialog {
   protected readonly loadError = signal<string | null>(null);
   /** Het bericht in het veld. */
   protected readonly message = signal('');
+  /** Of de gebruiker het bericht openklapte om het te lezen of te veranderen. */
+  protected readonly editing = signal(false);
   /** Of Claude een bericht schrijft, en waarom dat niet lukte. */
   protected readonly writing = signal(false);
   protected readonly writeError = signal<string | null>(null);
@@ -147,12 +154,101 @@ export class MergeDossierDialog {
   /** Zonder opdracht in het dossier valt er niets te vergelijken, dus dan ook geen knop. */
   protected readonly canCheckScope = computed(() => (this.dossier()?.requests.length ?? 0) > 0 && this.assistant.hasKey());
   protected readonly sourceText = computed(() => (this.edited() ? 'Edited by you.' : SOURCES[this.source()]));
+  /** Het bericht staat open zodra de gebruiker het wil zien, het veranderde, of er iets over te zeggen valt. */
+  protected readonly messageOpen = computed(() => this.editing() || this.edited() || this.writeError() !== null);
+  /** De knop zegt wat er gebeurt: mergen, over een grens heen mergen, of opnieuw testen. */
+  protected readonly confirmLabel = computed(() => {
+    if (this.retest()) {
+      return 'Retest with this message';
+    }
+
+    return this.needsBoundaryCheck() ? 'Merge anyway' : `Merge into ${this.context.base}`;
+  });
   /** In de wachtrij een eigen bericht: terug naar het voorstel kan, met opnieuw de tests. */
   protected readonly canReset = computed(() => this.context.queued && this.source() === 'custom' && !this.edited());
 
   constructor() {
 
     void this.load();
+  }
+
+  /** "2 files you set as off-limits for agents". */
+  protected boundaryResult(): string {
+
+    return `${plural(this.boundaries.length, 'file')} you set as off-limits for agents`;
+  }
+
+  /** De opdracht van de agent in een paar woorden, of dat hij er geen vastlegde. */
+  protected whyText(dossier: MergeDossier): string {
+
+    const first = dossier.requests.at(0)?.request.split('\n')[0] ?? '';
+
+    if (first === '') {
+      return 'the agent recorded no request for these commits';
+    }
+
+    return dossier.requests.length === 1 ? first : `${first} (and ${plural(dossier.requests.length - 1, 'more request')})`;
+  }
+
+  protected scopeTone(dossier: MergeDossier): CheckTone {
+
+    const check = this.scopeCheck();
+
+    if (this.checkingScope()) {
+      return 'busy';
+    }
+
+    if (dossier.scope.outside.length > 0 || (check?.outside.length ?? 0) > 0) {
+      return 'warn';
+    }
+
+    return check === null ? 'todo' : 'claude';
+  }
+
+  protected scopeResult(dossier: MergeDossier): string {
+
+    const check = this.scopeCheck();
+
+    if (this.checkingScope()) {
+      return 'Claude is comparing…';
+    }
+
+    if (check !== null) {
+      return `Claude: ${check.summary}`;
+    }
+
+    return dossier.scope.outside.length > 0 ? scopeText(dossier.scope.outside) : 'Claude can lay the request next to the diff';
+  }
+
+  /** De wachtrij: een test die faalde of een fout van Claude is een probleem; smells en waarschuwingen om naar te kijken. */
+  protected queueTone(item: QueueItem): CheckTone {
+
+    const severities = (item.review?.findings ?? []).map((finding) => finding.severity);
+
+    if (item.test?.passed === false || severities.includes('error')) {
+      return 'bad';
+    }
+
+    if (item.smells.length > 0 || severities.includes('warning')) {
+      return 'warn';
+    }
+
+    return 'ok';
+  }
+
+  protected queueResult(item: QueueItem): string {
+
+    const parts = [item.test === null ? 'trial merge clean, no test command' : testText(item.test).replace(/^./, (first) => first.toLowerCase())];
+
+    if (item.smells.length > 0) {
+      parts.push(smellsText(item.smells));
+    }
+
+    if (item.review !== null) {
+      parts.push(`Claude: ${findingsText(item.review) || 'no findings'}`);
+    }
+
+    return parts.join(' · ');
   }
 
   /** De zwaarste bevindingen van Claude, hoogstens drie; de rest staat in het getal. */

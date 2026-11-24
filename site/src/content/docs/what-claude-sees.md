@@ -143,7 +143,7 @@ Changes only looks at what you staged. For an agent branch you want the same che
   the dossier, with the file, the line, the kind and the first characters, never the whole value. Like the other smells it **blocks nothing**.
   When you send the branch back to the agent with **Send to agent**, the repair request names only the kind and the place, not the value.
   A finding that only looks like an example (documentation, tests) gives no smell.
-- In the merge dossier the section **Secrets** has the button **Scan this branch for secrets**. It reads the lines the branch added since its
+- In the merge dossier the check **Secrets** has the button **Scan**. It reads the lines the branch added since its
   base, shows the findings masked, and has **Search history** with the same checklist as above. It changes nothing.
 
 What it cannot do:

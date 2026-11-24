@@ -147,7 +147,7 @@ buttons: they take time, so they never run on their own.
 ### Check the tests
 
 This is a small **mutation test**. The idea: if you break the code on purpose and no test notices, the tests do not
-really check that line. **Check the tests** takes the lines the branch changed, flips a comparison on them one at a
+really check that line. **Check the tests** (its button is **Run the check**) takes the lines the branch changed, flips a comparison on them one at a
 time (`<` becomes `>=`, `==` becomes `!=`) in a temporary copy, and runs the Go tests of that package. A mutation that
 the tests catch is fine. One that *survived* is a place to look. The result reads *2 of 5 mutations survived*, with
 the file and line of each.
@@ -162,7 +162,7 @@ the file and line of each.
 
 ### Try to break it
 
-The agent that wrote the code rarely finds its own mistakes. **Try to break it** starts a **second** Claude Code agent
+The agent that wrote the code rarely finds its own mistakes. **Try to break it** (its button is **Start**) starts a **second** Claude Code agent
 in a throwaway worktree of the branch, with one job: write a test that fails on this change, or say honestly that it
 found nothing. It may only add new test files; nothing on the branch changes. It is only offered for branches that
 start with `agent/`.

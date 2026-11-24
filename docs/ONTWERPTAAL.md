@@ -268,6 +268,22 @@ Canvas D16, `features/outgoing` en `SyncService.Outgoing`. Weten wat er met Push
     bestanden, hotspots, merges en agents, handtekeningen; en *Push part of it* (`git push <remote>
     <hash>:<branch>`).
 
+### Het merge-dossier
+
+Canvas D20, `features/worktrees/merge-dossier-dialog` met `dossier-check.ts`. De beslissing om een branch te mergen, in
+één dialoog van 1080 px:
+
+- **De kop:** "Merge agent/x into main?", één zin met wat er binnenkomt en hoe er gemerged wordt, en rechts de tellers
+  (*1 problem · 1 to look at · 3 done · 4 not run*).
+- **Links *Before you merge*:** elke controle is een `app-dossier-check`: één regel met teken, naam en uitkomst, en de knop
+  op de regel als hij nog kan draaien. Eén tegelijk open (`DossierChecks`); een probleem gaat vanzelf open en staat
+  bovenaan (`order`), een waarschuwing daarna. De details blijven in de pagina als ze dicht zijn. *Not run* is geen
+  probleem: elke controle is een hint, de proef-merge van de wachtrij is de poort.
+- **Rechts** kaarten: *What lands* (de commits, *Compare with previous round*), *Your review* (leesvolgorde, opmerkingen),
+  *The agent* (wat hij meldde).
+- **Onderaan** het bericht op één regel met *Edit*, het vinkje bij de grenzen, *Suggest with Claude*, *Cancel* en de knop
+  die zegt wat er gebeurt: *Merge into main*, *Merge anyway* (rood, na het vinkje) of *Retest with this message*.
+
 ### Repository
 
 Canvas D19, `features/repository/repository-page` en `repository-aside`, met `repository-runs.ts` en

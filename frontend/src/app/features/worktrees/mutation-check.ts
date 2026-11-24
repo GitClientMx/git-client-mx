@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 
 import { toAppError } from '../../core/wails/app-error';
 import { Backend, MutationRun } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { Icon } from '../../shared/ui/icon';
+import { CheckTone, DossierCheck } from './dossier-check';
 import { mutationLabel, mutationNotes, mutationSummary, outcomeText } from './mutation-check-text';
 
 /** Hoe vaak de stand van een lopende check wordt opgehaald. */
@@ -16,7 +16,7 @@ const POLL_MS = 1000;
  */
 @Component({
   selector: 'app-mutation-check',
-  imports: [Icon],
+  imports: [DossierCheck],
   templateUrl: './mutation-check.html',
   styleUrl: './mutation-check.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,6 +35,35 @@ export class MutationCheckSection {
   protected readonly label = mutationLabel;
   protected readonly outcome = outcomeText;
   protected readonly notes = mutationNotes;
+
+  /** Nog niet gedraaid, bezig, of de uitslag: een overlevende mutatie is een hint om naar te kijken, geen fout. */
+  protected readonly tone = computed<CheckTone>(() => {
+    const run = this.state();
+
+    if (!this.own(run)) {
+      return 'todo';
+    }
+
+    if (run.running) {
+      return 'busy';
+    }
+
+    if (run.survived > 0) {
+      return 'warn';
+    }
+
+    return run.killed > 0 ? 'ok' : 'todo';
+  });
+
+  protected readonly result = computed(() => {
+    const run = this.state();
+
+    if (!this.own(run)) {
+      return 'not run · flips comparisons and sees if a test notices · Go only';
+    }
+
+    return run.running ? `trying ${run.results.length + 1} of ${run.planned}…` : mutationSummary(run);
+  });
 
   private timer: ReturnType<typeof setInterval> | null = null;
 

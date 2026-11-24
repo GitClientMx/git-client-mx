@@ -1,28 +1,178 @@
-// Het merge-dossier: een paar korte secties boven het bericht. De dialoog zelf scrollt als het
-// dossier lang wordt (zie .dialog), zodat de knoppen bereikbaar blijven.
+// Het merge-dossier (canvas D20): een kop met één zin en de tellers, links de controles als lijst (één regel per controle,
+// één tegelijk open), rechts wat er landt, en onderaan het bericht en de beslissing. Alleen de twee kolommen scrollen.
 .dossier {
-  &__lines {
+  width: 1080px;
+  max-width: calc(100vw - 32px);
+  height: min(820px, calc(100vh - 32px));
+  gap: 0;
+  overflow: hidden;
+  padding: 0;
+
+  &__head {
     display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-4) 20px;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  &__tile {
+    display: flex;
+    flex: 0 0 32px;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+    color: var(--color-accent);
+    font-weight: 700;
+
+    &--danger {
+      background: color-mix(in srgb, var(--color-danger) 14%, transparent);
+      color: var(--color-danger);
+    }
+
+    app-icon[data-icon] {
+      color: inherit;
+    }
+  }
+
+  &__intro {
+    display: flex;
+    flex: 1;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 2px;
+    min-width: 0;
+
+    .dialog__title {
+      margin: 0;
+    }
+  }
+
+  &__lines {
+    display: block;
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
     overflow-wrap: anywhere;
   }
 
   &__summary {
-    font-size: var(--font-size-sm);
+    color: var(--color-text);
     font-weight: 600;
   }
 
-  &__section {
+  &__summary + &__line-text::before,
+  &__line-text + &__line-text::before {
+    content: ' · ';
+  }
+
+  &__counts {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    max-width: 320px;
+  }
+
+  &__count {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 999px;
+    background: var(--color-bg-sunken);
+    color: var(--color-text-muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+
+    &--bad {
+      background: color-mix(in srgb, var(--color-danger) 14%, transparent);
+      color: var(--color-danger);
+    }
+
+    &--warn {
+      background: color-mix(in srgb, var(--color-warning) 16%, transparent);
+      color: var(--color-warning);
+    }
+
+    &--ok {
+      background: color-mix(in srgb, var(--color-success) 14%, transparent);
+      color: var(--color-success);
+    }
+
+    &--busy {
+      background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+      color: var(--color-accent);
+    }
+  }
+
+  &__loading {
+    padding: var(--space-3) 20px 0;
+  }
+
+  &__body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  &__checks {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    overflow-y: auto;
+    padding: var(--space-2) var(--space-2) var(--space-3) var(--space-3);
+  }
+
+  &__caps {
+    margin: 0;
+    padding: var(--space-2) var(--space-3) 6px;
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  &__list {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
   }
 
-  &__heading {
-    color: var(--color-text-muted);
+  &__note {
+    margin: 0;
+    padding: 10px var(--space-3) 0;
     font-size: var(--font-size-sm);
-    font-weight: 600;
+  }
+
+  &__aside {
+    display: flex;
+    flex: 0 0 360px;
+    flex-direction: column;
+    gap: var(--space-3);
+    overflow-y: auto;
+    padding: var(--space-4);
+    border-left: 1px solid var(--color-border);
+    background: var(--color-bg-subtle);
+  }
+
+  &__card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-bg);
+
+    .dossier__caps {
+      padding: 0;
+    }
   }
 
   &__request {
@@ -32,9 +182,13 @@
     white-space: pre-line;
   }
 
+  &__question,
+  &__approach {
+    margin: 0;
+  }
+
   &__approach {
     color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
   }
 
   &__line,
@@ -43,6 +197,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1);
+    margin: 0;
     font-size: var(--font-size-sm);
     overflow-wrap: anywhere;
 
@@ -57,32 +212,32 @@
   }
 
   &__muted {
+    margin: 0;
     color: var(--color-text-muted);
   }
 
-  // Een smell (21): wat het is, waar, en het patroon; zoals op de kaart van de wachtrij. Een
-  // bestand binnen een grens (25) staat er net zo: het bestand, de reden en de grens.
+  // Een smell (21): wat het is, waar, en het patroon. Een bestand binnen een grens (25) staat er net zo.
   &__smell,
   &__boundary,
   &__scope {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-1);
-    padding-left: var(--space-3);
+    gap: var(--space-1) var(--space-2);
+    margin: 0;
     font-size: var(--font-size-sm);
     overflow-wrap: anywhere;
+  }
+
+  &__boundaries {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
 
   &__smell-kind,
   &__scope-reason {
     color: var(--color-warning);
-  }
-
-  // Het vinkje bij de grenzen: in de kleur van de waarschuwing erboven.
-  &__check {
-    color: var(--color-danger);
-    font-size: var(--font-size-sm);
   }
 
   &__smell-pattern,
@@ -95,8 +250,8 @@
   &__commits {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    max-height: 160px;
+    gap: 4px;
+    max-height: 180px;
     margin: 0;
     padding: 0;
     overflow-y: auto;
@@ -110,31 +265,96 @@
     min-width: 0;
   }
 
-  &__input {
-    font-family: var(--font-mono);
-    font-size: var(--font-size-sm);
-    resize: vertical;
+  &__hash {
+    color: var(--color-accent);
   }
 
   &__problem {
+    margin: 0;
     color: var(--color-warning);
   }
 
-  &__link {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--color-accent);
-    font: inherit;
-    cursor: pointer;
-    text-decoration: underline;
+  &__foot {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3) 20px;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-bg-subtle);
+
+    .dialog__hint {
+      margin: 0;
+    }
   }
 
-  // Claude links, Annuleren en Mergen rechts.
-  &__suggest {
-    display: inline-flex;
+  &__message {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding: 5px var(--space-2) 5px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-bg);
+
+    &:focus-within {
+      border-color: var(--color-accent);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 15%, transparent);
+    }
+  }
+
+  &__message-label {
+    padding-top: 2px;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    white-space: nowrap;
+  }
+
+  &__input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--color-text);
+    font-size: var(--font-size-sm);
+    line-height: 20px;
+    resize: none;
+  }
+
+  &__message:not(&__message--open) &__input {
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  &__decide {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-1);
-    margin-right: auto;
+    gap: var(--space-2);
+  }
+
+  &__spacer {
+    flex: 1;
+  }
+
+  // Het vinkje bij de grenzen: in de kleur van het probleem erboven.
+  &__check {
+    color: var(--color-danger);
+    font-size: var(--font-size-sm);
+  }
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
   }
 }

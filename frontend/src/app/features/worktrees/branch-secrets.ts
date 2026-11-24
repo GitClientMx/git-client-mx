@@ -1,10 +1,10 @@
 import { Clipboard } from '@angular/cdk/clipboard';
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 
 import { toAppError } from '../../core/wails/app-error';
 import { Backend, SecretFinding, SecretHistory, SecretScan } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { Icon } from '../../shared/ui/icon';
+import { CheckTone, DossierCheck } from './dossier-check';
 import { INSTALL_FILTER_REPO, REPLACE_TEXT_COMMAND, removeFileCommand, secretPlace } from './branch-secrets-text';
 
 /** Waar een vondst in de historie voorkomt: voor welke vondst, en de commits. */
@@ -24,7 +24,7 @@ const SHORT_HASH = 8;
  */
 @Component({
   selector: 'app-branch-secrets',
-  imports: [Icon],
+  imports: [DossierCheck],
   templateUrl: './branch-secrets.html',
   styleUrl: './branch-secrets.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,6 +47,43 @@ export class BranchSecrets {
   protected readonly removeFile = removeFileCommand;
   protected readonly replaceText = REPLACE_TEXT_COMMAND;
   protected readonly install = INSTALL_FILTER_REPO;
+
+  /** Nog niet gescand, bezig, niets gevonden, of vondsten (een voorbeeld weegt minder). */
+  protected readonly tone = computed<CheckTone>(() => {
+    const scan = this.scan();
+
+    if (this.scanning()) {
+      return 'busy';
+    }
+
+    if (scan === null) {
+      return 'todo';
+    }
+
+    if (scan.findings.length === 0) {
+      return 'ok';
+    }
+
+    return scan.findings.some((finding) => !finding.low) ? 'bad' : 'warn';
+  });
+
+  protected readonly result = computed(() => {
+    const scan = this.scan();
+
+    if (this.scanning()) {
+      return 'scanning the added lines…';
+    }
+
+    if (scan === null) {
+      return 'not scanned yet';
+    }
+
+    if (scan.findings.length === 0) {
+      return 'nothing recognisable in the added lines';
+    }
+
+    return scan.findings.length === 1 ? 'a possible secret in the added lines' : `${scan.findings.length} possible secrets in the added lines`;
+  });
 
   /** Scant de toegevoegde regels van de branch. */
   protected async run(): Promise<void> {

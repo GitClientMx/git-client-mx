@@ -77,7 +77,7 @@ exactly right. A possible secret is shown with the file, the line, the kind and 
 characters, never the whole value. When you send the branch back, the agent is told the kind and the
 place and not the value. A line that only looks like an example (in documentation or a test) gives no
 smell. If it is real, rotate the key first; see [A warning before you commit a secret](../what-claude-sees/#a-warning-before-you-commit-a-secret).
-The dossier also has a button **Scan this branch for secrets**, which checks everything the branch added on demand.
+The dossier also has the check **Secrets** with **Scan**, which checks everything the branch added on demand.
 
 ## The merge dossier
 
@@ -86,10 +86,21 @@ was asked, what it reported, which commits it made, the tests, the review and th
 that sit inside one of your [boundaries](../agent-cockpit/), and suggests a merge commit message that says
 *why*, which you can use or change.
 
-The dossier is also where you read the work. Below the story it has sections that help you review: **Request and diff**
-(files outside what was asked, with **Compare with Claude**), **Tests that touch this diff** with **Run these**, **Check the tests**
-and **Try to break it** to see whether the tests mean anything, **Compare with previous round**, **Reading order**, and **Your review**
-for comments you send back to the agent. They are explained in [Review an agent's work](../review-agent-work/).
+The header says in one line what the merge brings in (*1 commit · 11 files · +265 −10*) and counts the checks: how many
+are a problem, how many to look at, how many are done and how many have not run. **Not run** is not a problem: each check
+is a hint you ask for, and the trial merge of the queue is the gate.
+
+On the left, under **Before you merge**, each check is one line with a mark (**✓** done, **!** a problem or something to look
+at, **·** not run yet, **✦** Claude), its name and the result in a few words. A check that can still run has its button on
+the line: **Run these**, **Scan**, **Run the check**, **Start**, **Compare with Claude**. Click a line to open its details;
+one is open at a time, and a problem opens by itself and sorts to the top. The checks are **Inside a boundary**, **Why**
+(the request), **Request and diff** (files outside what was asked), **Merge queue** (the tests, the smells and Claude's
+review of the trial merge), **Tests that touch this diff**, **Secrets**, **Check the tests** and **Try to break it**.
+
+On the right, **What lands** lists the commits with **Compare with previous round**, **Your review** has the **Reading order**
+and your comments for the agent, and **The agent** shows what it last reported. At the bottom the merge commit message
+stays on one line until you press **Edit**; **Merge into main** merges, and says **Merge anyway** when files inside a boundary
+come in. The checks are explained in [Review an agent's work](../review-agent-work/).
 
 ### When you do not want it
 

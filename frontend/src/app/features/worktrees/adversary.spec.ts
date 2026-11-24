@@ -62,7 +62,7 @@ describe('AdversarySection', () => {
     const host = await show(state('idle'));
 
     expect(host.textContent).toContain('Starts a second Claude Code agent');
-    button(host, 'Try to break it')?.click();
+    button(host, 'Start')?.click();
 
     await vi.waitFor(() => expect(backend.startAdversary).toHaveBeenCalledWith(REPOSITORY.root, PATH));
   });
@@ -72,7 +72,7 @@ describe('AdversarySection', () => {
     const host = await show(state('running', { status: { state: AgentState.AgentWorking, message: 'Trying empty input', options: [], at: new Date(0) } }));
 
     expect(host.textContent).toContain('Reports: Trying empty input');
-    expect(button(host, 'Try to break it')).toBeUndefined();
+    expect(button(host, 'Start')).toBeUndefined();
 
     button(host, 'Check now')?.click();
     await vi.waitFor(() => expect(backend.finishAdversary).toHaveBeenCalledWith(REPOSITORY.root, PATH));

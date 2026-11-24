@@ -76,7 +76,7 @@ describe('MutationCheckSection', () => {
 
     input.value = '5';
     input.dispatchEvent(new Event('change'));
-    button(element, 'Check the tests')?.click();
+    button(element, 'Run the check')?.click();
 
     await vi.waitFor(() => expect(backend.startMutationCheck).toHaveBeenCalledWith(REPOSITORY.root, PATH, 5));
   });

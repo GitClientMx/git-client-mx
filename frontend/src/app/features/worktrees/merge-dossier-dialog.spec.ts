@@ -101,7 +101,7 @@ describe('MergeDossierDialog', () => {
     // De gebruiker past het bericht aan en merget.
     await type('  Merge branch \'agent/one\': my words\n');
     expect(texts('.dossier__source')).toEqual(['Edited by you.']);
-    button('Merge')?.click();
+    button('Merge into main')?.click();
 
     await expect(choice).resolves.toEqual({ action: 'merge', message: "Merge branch 'agent/one': my words" });
   });
@@ -159,7 +159,7 @@ describe('MergeDossierDialog', () => {
     expect(button('Suggest with Claude')).toBeUndefined();
     expect(backend.suggestMergeMessage).not.toHaveBeenCalled();
 
-    button('Merge')?.click();
+    button('Merge into main')?.click();
     await expect(choice).resolves.toEqual({ action: 'merge', message: "Merge branch 'agent/one': tested" });
   });
 
@@ -240,7 +240,7 @@ describe('MergeDossierDialog', () => {
     const { choice } = await open({ queued: true });
 
     await type('Better words');
-    expect(button('Merge')).toBeUndefined();
+    expect(button('Merge into main')).toBeUndefined();
     expect(panel()?.textContent).toContain('a different message makes a new trial merge, and the tests run again');
     button('Retest with this message')?.click();
 
@@ -266,14 +266,14 @@ describe('MergeDossierDialog', () => {
     expect(panel()?.querySelector('.dialog__error')?.textContent).toContain('The dossier could not be loaded');
     expect(field()?.value).toBe("Merge branch 'agent/one'");
     expect(backend.suggestMergeMessage).not.toHaveBeenCalled();
-    button('Merge')?.click();
+    button('Merge into main')?.click();
     await expect(direct).resolves.toEqual({ action: 'merge', message: "Merge branch 'agent/one'" });
 
     const { choice: queued } = await open({ queued: true });
 
     expect(field()).toBeNull();
     expect(panel()?.textContent).toContain('The tested trial merge lands with its own message.');
-    button('Merge')?.click();
+    button('Merge into main')?.click();
     await expect(queued).resolves.toEqual({ action: 'merge', message: '' });
   });
 
@@ -327,6 +327,45 @@ describe('MergeDossierDialog', () => {
 
     expect(panel()?.textContent).toContain('changed in this branch');
     expect(button('Run these')).toBeUndefined();
+  });
+
+  it('zet elke controle op één regel met de uitkomst, telt ze in de kop, en klapt er één tegelijk open', async () => {
+    const item = queueItem('one', {
+      state: QueueState.QueueReady,
+      test: { command: 'npm test', passed: false, exitCode: 1, timedOut: false, output: '', durationMs: 4_000 },
+    });
+
+    backend.mergeDossier.mockResolvedValue(mergeDossier('one', { queue: item, message: "Merge branch 'agent/one'" }));
+    await open({ queued: true });
+
+    // De wachtrij faalde: een probleem, bovenaan en open; de rest dicht.
+    expect(texts('.check__toggle .check__heading')).toEqual(['Why', 'Merge queue', 'Secrets', 'Check the tests']);
+    expect(texts('.dossier__count')).toEqual(['1 problem', '1 done', '2 not run']);
+    const queue = [...(panel()?.querySelectorAll<HTMLElement>('app-dossier-check') ?? [])].find((check) => check.textContent?.includes('Merge queue'));
+
+    expect(queue?.style.order).toBe('-2');
+    expect(queue?.querySelector('.check__toggle')?.getAttribute('aria-expanded')).toBe('true');
+    expect(texts('.check__toggle[aria-expanded="true"] .check__heading')).toEqual(['Merge queue']);
+
+    // Een andere openen sluit de eerste; nog een klik sluit hem weer.
+    const why = panel()?.querySelector<HTMLButtonElement>('.check__toggle') as HTMLButtonElement;
+
+    why.click();
+    await settle();
+    expect(texts('.check__toggle[aria-expanded="true"] .check__heading')).toEqual(['Why']);
+    why.click();
+    await settle();
+    expect(texts('.check__toggle[aria-expanded="true"] .check__heading')).toEqual([]);
+  });
+
+  it('houdt het bericht op één regel tot de gebruiker het wil veranderen', async () => {
+    await open();
+
+    expect(field()?.rows).toBe(1);
+    button('Edit')?.click();
+    await settle();
+    expect(field()?.rows).toBe(7);
+    expect(button('Edit')).toBeUndefined();
   });
 
   it('vat samen wat de merge binnenbrengt', () => {

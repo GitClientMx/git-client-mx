@@ -219,7 +219,7 @@ describe('WorktreesPage', () => {
     // Met een API-sleutel schrijft Claude het bericht uit het dossier; dat gaat mee in de merge-commit.
     await vi.waitFor(() => expect(backend.suggestMergeMessage).toHaveBeenCalledWith(REPOSITORY.root, one.path));
     await vi.waitFor(() => expect((document.querySelector('.dossier textarea') as HTMLTextAreaElement).value).toContain('Suggested by Claude.'));
-    button(document.querySelector('.dossier') as HTMLElement, 'Merge')?.click();
+    button(document.querySelector('.dossier') as HTMLElement, 'Merge into main')?.click();
     await vi.waitFor(() => expect(backend.mergeWithMessage).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', expect.stringContaining('Suggested by Claude.')));
     expect(backend.merge).not.toHaveBeenCalled();
   });
@@ -366,7 +366,7 @@ describe('WorktreesPage', () => {
     expect(document.querySelector('.dossier .dialog__message')?.textContent).toContain('exactly as it was tested');
     expect(document.querySelector('.dossier .dialog__message')?.textContent).not.toContain('lowered the bar');
     await vi.waitFor(() => expect(document.querySelector('.dossier textarea')).not.toBeNull());
-    button(document.querySelector('.dossier') as HTMLElement, 'Merge')?.click();
+    button(document.querySelector('.dossier') as HTMLElement, 'Merge into main')?.click();
     await vi.waitFor(() => expect(backend.landMerge).toHaveBeenCalledWith(REPOSITORY.root, one.path));
     expect(backend.merge).not.toHaveBeenCalled();
     expect(backend.setMergeMessage).not.toHaveBeenCalled();
@@ -514,7 +514,7 @@ describe('WorktreesPage', () => {
         + 'Check them below before you merge.',
     );
     await vi.waitFor(() => expect(document.querySelector('.dossier textarea')).not.toBeNull());
-    button(document.querySelector('.dossier') as HTMLElement, 'Merge')?.click();
+    button(document.querySelector('.dossier') as HTMLElement, 'Merge into main')?.click();
     await vi.waitFor(() => expect(backend.landMerge).toHaveBeenCalledWith(REPOSITORY.root, one.path));
   });
 

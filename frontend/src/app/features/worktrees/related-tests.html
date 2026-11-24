@@ -1,9 +1,12 @@
 @if (related(); as list) {
   @if (list.tests.length > 0) {
-    <section class="related" aria-labelledby="related-tests">
-      <h3 id="related-tests" class="related__heading">Tests that touch this diff</h3>
-      <p class="related__line">
-        {{ summary(list.tests.length + list.more, list.unrunnable) }}, from file names and from what changed together in the history.
+    <app-dossier-check heading="Tests that touch this diff" [tone]="tone()" [result]="result()">
+      @if (list.command) {
+        <button checkAction type="button" class="button button--small" [disabled]="running()" (click)="runThese()">Run these</button>
+      }
+      <p class="related__line related__muted">
+        {{ summary(list.tests.length + list.more, list.unrunnable) }}, from file names and from what changed together in the history. A quick round, not a
+        replacement: a test that is not in this list can still break. The full test run stays the last gate before the merge.
       </p>
       @for (test of list.tests; track test.path) {
         <p class="related__test">
@@ -14,22 +17,13 @@
       @if (list.more > 0) {
         <p class="related__test related__muted">… and {{ list.more }} more</p>
       }
-      <p class="related__line related__muted">
-        A quick round, not a replacement: a test that is not in this list can still break. The full test run stays the last gate before the merge.
-      </p>
       @if (list.command) {
-        <p class="related__line">
-          <button type="button" class="button" [disabled]="running()" (click)="runThese()">
-            <app-icon name="terminal" [size]="14" />
-            Run these
-          </button>
-          <span class="related__muted">
-            @if (running()) {
-              Running <span class="mono">{{ list.command }}</span>…
-            } @else {
-              Runs <span class="mono">{{ list.command }}</span> in the agent's worktree.
-            }
-          </span>
+        <p class="related__line related__muted">
+          @if (running()) {
+            Running <span class="mono">{{ list.command }}</span>…
+          } @else {
+            Run these runs <span class="mono">{{ list.command }}</span> in the agent's worktree.
+          }
         </p>
       }
       @if (run(); as result) {
@@ -41,9 +35,11 @@
         </p>
         <pre class="related__output selectable">{{ result.output || '(no output)' }}</pre>
       }
-    </section>
+      @if (problem(); as text) {
+        <p class="related__problem">Could not run the tests: {{ text }}</p>
+      }
+    </app-dossier-check>
   }
-}
-@if (problem(); as text) {
-  <p class="related__problem">Could not run or list the tests: {{ text }}</p>
+} @else if (problem(); as text) {
+  <p class="related__problem">Could not list the tests: {{ text }}</p>
 }

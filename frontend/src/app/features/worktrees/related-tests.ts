@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 
 import { toAppError } from '../../core/wails/app-error';
 import { Backend, RelatedTestRun, RelatedTests } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { Icon } from '../../shared/ui/icon';
+import { CheckTone, DossierCheck } from './dossier-check';
 import { reasonsText, relatedSummary } from './related-tests-text';
 
 /**
@@ -13,7 +13,7 @@ import { reasonsText, relatedSummary } from './related-tests-text';
  */
 @Component({
   selector: 'app-related-tests',
-  imports: [Icon],
+  imports: [DossierCheck],
   templateUrl: './related-tests.html',
   styleUrl: './related-tests.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -31,6 +31,34 @@ export class RelatedTestsSection {
   protected readonly problem = signal<string | null>(null);
   protected readonly summary = relatedSummary;
   protected readonly reasons = reasonsText;
+
+  /** Hoe de controle ervoor staat: nog niet gedraaid, bezig, of de uitslag van de snelle ronde. */
+  protected readonly tone = computed<CheckTone>(() => {
+    const run = this.run();
+
+    if (this.running()) {
+      return 'busy';
+    }
+
+    return run === null ? 'todo' : run.passed ? 'ok' : 'bad';
+  });
+
+  /** De uitkomst in een paar woorden, op de regel van de controle. */
+  protected readonly result = computed(() => {
+    const list = this.related();
+    const run = this.run();
+    const count = list === null ? '' : relatedSummary(list.tests.length + list.more, list.unrunnable);
+
+    if (this.running()) {
+      return `running ${list?.command ?? 'the tests'}…`;
+    }
+
+    if (run !== null) {
+      return `${run.passed ? 'quick round passed' : run.timedOut ? 'quick round timed out' : 'quick round failed'} · ${count}`;
+    }
+
+    return count;
+  });
 
   constructor() {
 

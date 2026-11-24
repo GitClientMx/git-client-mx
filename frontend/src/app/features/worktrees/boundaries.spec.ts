@@ -147,17 +147,17 @@ describe('Grenzen voor agents in de cockpit', () => {
     // Eén vraag: het dossier, met de grenzen bovenaan; geen tweede dialoog erachter.
     const panel = await dossier();
 
-    expect(texts(panel, '[aria-labelledby="dossier-boundaries"] .dossier__line')).toEqual(['agent/one changes 2 files inside the boundaries you set for agents.']);
+    expect(texts(panel, '.dossier__boundaries .dossier__line')).toEqual(['agent/one changes 2 files inside the boundaries you set for agents.']);
     expect(boundaryRows(panel)).toEqual([
       ['database/migrations/001.sql', 'Migrations run on production', 'database/migrations/**'],
       ['composer.lock', 'composer.lock'],
     ]);
-    expect(button(panel, 'Merge')?.disabled).toBe(true);
-    expect(button(panel, 'Merge')?.classList).toContain('button--danger');
+    expect(button(panel, 'Merge anyway')?.disabled).toBe(true);
+    expect(button(panel, 'Merge anyway')?.classList).toContain('button--danger');
 
     boundaryCheck(panel)?.click();
-    await vi.waitFor(() => expect(button(panel, 'Merge')?.disabled).toBe(false));
-    button(panel, 'Merge')?.click();
+    await vi.waitFor(() => expect(button(panel, 'Merge anyway')?.disabled).toBe(false));
+    button(panel, 'Merge anyway')?.click();
     await vi.waitFor(() => expect(backend.mergeWithMessage).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', expect.any(String)));
     expect(document.querySelectorAll('.confirm')).toHaveLength(0);
   });
@@ -189,9 +189,9 @@ describe('Grenzen voor agents in de cockpit', () => {
 
     const panel = await dossier();
 
-    expect(panel.querySelector('[aria-labelledby="dossier-boundaries"]')).toBeNull();
-    expect(button(panel, 'Merge')?.classList).not.toContain('button--danger');
-    button(panel, 'Merge')?.click();
+    expect(panel.querySelector('.dossier__boundaries')).toBeNull();
+    expect(button(panel, 'Merge into main')?.classList).not.toContain('button--danger');
+    button(panel, 'Merge into main')?.click();
     await vi.waitFor(() => expect(backend.mergeWithMessage).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', expect.any(String)));
   });
 
@@ -218,7 +218,7 @@ describe('Grenzen voor agents in de cockpit', () => {
     const panel = await dossier();
 
     expect(boundaryRows(panel)).toEqual([['database/migrations/001.sql', 'Migrations run on production', 'database/migrations/**']]);
-    expect(button(panel, 'Merge')?.disabled).toBe(true);
+    expect(button(panel, 'Merge anyway')?.disabled).toBe(true);
 
     // Een ander bericht merget nog niets, maar maakt een nieuwe proef-merge: daar hoort geen vinkje bij.
     const field = panel.querySelector('textarea') as HTMLTextAreaElement;
@@ -232,10 +232,10 @@ describe('Grenzen voor agents in de cockpit', () => {
     // Terug naar het voorgestelde bericht: dan is het weer mergen, met het vinkje.
     field.value = original;
     field.dispatchEvent(new Event('input'));
-    await vi.waitFor(() => expect(button(panel, 'Merge')?.disabled).toBe(true));
+    await vi.waitFor(() => expect(button(panel, 'Merge anyway')?.disabled).toBe(true));
     boundaryCheck(panel)?.click();
-    await vi.waitFor(() => expect(button(panel, 'Merge')?.disabled).toBe(false));
-    button(panel, 'Merge')?.click();
+    await vi.waitFor(() => expect(button(panel, 'Merge anyway')?.disabled).toBe(false));
+    button(panel, 'Merge anyway')?.click();
     await vi.waitFor(() => expect(backend.landMerge).toHaveBeenCalledWith(REPOSITORY.root, one.path));
     expect(backend.setMergeMessage).not.toHaveBeenCalled();
   });

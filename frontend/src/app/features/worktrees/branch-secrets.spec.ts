@@ -65,7 +65,7 @@ describe('BranchSecrets', () => {
 
     expect(backend.scanBranchSecrets).not.toHaveBeenCalled();
 
-    await click(host, 'Scan this branch');
+    await click(host, 'Scan');
     await vi.waitFor(() => expect(host.textContent).toContain('src/conf.go:3'));
 
     expect(backend.scanBranchSecrets).toHaveBeenCalledWith(REPOSITORY.root, PATH);
@@ -75,7 +75,7 @@ describe('BranchSecrets', () => {
   it('says so when nothing is found', async () => {
     const host = await open();
 
-    await click(host, 'Scan this branch');
+    await click(host, 'Scan');
     await vi.waitFor(() => expect(host.textContent).toContain('No recognisable secrets'));
   });
 
@@ -85,7 +85,7 @@ describe('BranchSecrets', () => {
 
     const host = await open();
 
-    await click(host, 'Scan this branch');
+    await click(host, 'Scan');
     await vi.waitFor(() => expect(host.textContent).toContain('Search history'));
     await click(host, 'Search history');
     await vi.waitFor(() => expect(host.textContent).toContain('Rotate it.'));

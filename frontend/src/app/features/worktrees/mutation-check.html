@@ -1,32 +1,23 @@
-<section class="mutation" aria-labelledby="mutation-check">
-  <h3 id="mutation-check" class="mutation__heading">Check the tests</h3>
+@let run = state();
+<app-dossier-check heading="Check the tests" [tone]="tone()" [result]="result()">
+  @if (own(run) && run.running) {
+    <button checkAction type="button" class="button button--small" (click)="cancel()">Stop</button>
+  } @else {
+    <button checkAction type="button" class="button button--small" (click)="start()">Run the check</button>
+  }
   <p class="mutation__line mutation__muted">
     Flips a comparison (&lt; becomes &gt;=, == becomes !=) on the lines this branch changed, one at a time in a temporary worktree, and runs the Go tests of the package.
     A mutation that no test notices survived. Only Go is checked; for other languages nothing is mutated. It is a hint, not a gate: a surviving mutation does not always mean a weak test,
     because some changes cannot be told apart by any test (equivalent mutants) and the line may be dead code.
   </p>
-
-  @let run = state();
   @if (own(run) && run.running) {
-    <p class="mutation__line">
-      <button type="button" class="button" (click)="cancel()">
-        <app-icon name="stop" [size]="14" />
-        Stop
-      </button>
-      <span class="mutation__muted">Trying {{ run.results.length + 1 }} of {{ run.planned }}…</span>
-    </p>
+    <p class="mutation__line mutation__muted">Trying {{ run.results.length + 1 }} of {{ run.planned }}…</p>
   } @else {
-    <p class="mutation__line">
-      <button type="button" class="button" (click)="start()">
-        <app-icon name="terminal" [size]="14" />
-        Check the tests
-      </button>
-      <label class="mutation__muted">
-        at most
-        <input class="mutation__limit" type="number" min="1" max="50" [value]="limit()" (change)="setLimit($event)" />
-        mutations
-      </label>
-    </p>
+    <label class="mutation__line mutation__muted">
+      Try at most
+      <input class="mutation__limit" type="number" min="1" max="50" [value]="limit()" (change)="setLimit($event)" />
+      mutations
+    </label>
   }
 
   @if (own(run)) {
@@ -53,8 +44,7 @@
       <p class="mutation__line mutation__muted">{{ note }}</p>
     }
   }
-</section>
-
-@if (problem(); as text) {
-  <p class="mutation__problem">Could not run the check: {{ text }}</p>
-}
+  @if (problem(); as text) {
+    <p class="mutation__problem">Could not run the check: {{ text }}</p>
+  }
+</app-dossier-check>
