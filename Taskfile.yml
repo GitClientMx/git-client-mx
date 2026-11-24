@@ -53,6 +53,15 @@ tasks:
     cmds:
       - bash scripts/test-changed.sh {{.CLI_ARGS}}
 
+  # De snelle lus voor de dagelijkse ontwikkeling. De tests starten tienduizenden git-processen; op Windows
+  # kost zo'n proces 80 ms of meer (Defender), in WSL 2 ms. Dezelfde suite duurt daar ruim 2 minuten in plaats
+  # van 14 of meer. Zie scripts/test-linux.sh. Windows-specifieke zaken test je met `task test` of
+  # `go test ./internal/<pakket>` voor het pakket dat je raakte.
+  test:linux:
+    summary: Runs the Go tests on Linux in WSL (about 10 times faster than on Windows)
+    cmds:
+      - bash scripts/test-linux.sh {{.CLI_ARGS}}
+
   test:frontend:
     summary: Runs the Angular tests once
     dir: frontend
