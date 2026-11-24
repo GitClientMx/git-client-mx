@@ -40,7 +40,8 @@ func TestRedirectOnSameHostIsAllowed(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	resp, err := safeClient(&http.Client{}).Get(srv.URL) //nolint:noctx // Test.
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL, http.NoBody)
+	resp, err := safeClient(&http.Client{}).Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
