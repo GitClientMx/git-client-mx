@@ -45,6 +45,8 @@ describe('BlamePage', () => {
     localStorage.clear();
     // jsdom rekent geen layout uit; zonder hoogte tekent virtual scroll geen enkele rij.
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
+    // jsdom kent ook geen scrollTo; naar een regel gaan (:3, Enter in Find) scrolt de viewport.
+    Element.prototype.scrollTo = vi.fn();
     backend = createFakeBackend();
     backend.blame.mockResolvedValue(BLAME);
     TestBed.configureTestingModule({
