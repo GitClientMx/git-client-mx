@@ -48,6 +48,11 @@ tasks:
       - go test -timeout 15m -parallel 8 ./internal/...
       - task: test:frontend
 
+  test:changed:
+    summary: Runs only the tests that your changes can affect (see scripts/test-changed.sh)
+    cmds:
+      - bash scripts/test-changed.sh {{.CLI_ARGS}}
+
   test:frontend:
     summary: Runs the Angular tests once
     dir: frontend
