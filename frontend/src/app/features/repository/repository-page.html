@@ -98,15 +98,15 @@
 
   <div class="body">
     <div class="list">
-      <span class="view-switch" role="group" aria-label="Show">
-        <button type="button" class="view-switch__option" [attr.aria-pressed]="view() === 'everything'" (click)="setView('everything')">Everything</button>
-        <button type="button" class="view-switch__option" [attr.aria-pressed]="view() === 'issues'" (click)="setView('issues')">
+      <span class="view-switch" role="radiogroup" aria-label="Show">
+        <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="view() === 'everything'" (click)="setView('everything')">Everything</button>
+        <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="view() === 'issues'" (click)="setView('issues')">
           Issues <span class="count">{{ store.issues().length }}</span>
         </button>
-        <button type="button" class="view-switch__option" [attr.aria-pressed]="view() === 'requests'" (click)="setView('requests')">
+        <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="view() === 'requests'" (click)="setView('requests')">
           {{ requestsLabel() }} <span class="count">{{ store.requests().length }}</span>
         </button>
-        <button type="button" class="view-switch__option" [attr.aria-pressed]="view() === 'runs'" (click)="setView('runs')">
+        <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="view() === 'runs'" (click)="setView('runs')">
           Runs <span class="count">{{ store.runs().length }}</span>
         </button>
       </span>
