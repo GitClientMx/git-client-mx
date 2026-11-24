@@ -6,7 +6,7 @@
   #origin="cdkOverlayOrigin"
   aria-haspopup="dialog"
   [attr.aria-expanded]="open()"
-  [title]="repo === null ? 'Open a repository (Ctrl+O)' : repo.root + ' (Ctrl+O)'"
+  [title]="repo?.root ?? 'Open a repository'"
   [disabled]="disabled()"
   (click)="toggle()"
 >
@@ -36,18 +36,17 @@
           <span class="current__sub mono selectable" [title]="here.root">{{ here.root }}</span>
           <span class="current__sub">{{ here.sub }}</span>
         </span>
-        <span class="current__actions">
-          <button type="button" class="button button--small" aria-label="Repository health…" title="Checks the repository for problems" (click)="checkHealth()">Health…</button>
-          <button type="button" class="link" [attr.aria-label]="'Close ' + here.name" (click)="closeRepository()">Close</button>
-        </span>
+        <button type="button" class="icon-button" [attr.aria-label]="'Close ' + here.name" [title]="'Close ' + here.name" (click)="closeRepository()">
+          <app-icon name="close" [size]="14" />
+        </button>
       </div>
     }
 
-    <div class="field">
-      <app-icon class="field__icon" name="search" [size]="14" />
+    <div class="finder">
+      <app-icon class="finder__icon" name="search" [size]="14" />
       <input
         #search
-        class="field__input"
+        class="finder__input"
         type="text"
         role="combobox"
         placeholder="Open a repository, or paste an address"
@@ -60,9 +59,6 @@
         (input)="onInput($event)"
         (keydown)="onKeydown($event)"
       />
-      @if (filter() === '') {
-        <span class="keys" aria-hidden="true"><kbd class="key">Ctrl</kbd><span class="keys__plus">+</span><kbd class="key">O</kbd></span>
-      }
     </div>
 
     <ul id="repository-options" class="repo-panel__list" role="listbox" aria-label="Repositories">
@@ -86,7 +82,7 @@
               <span class="option__title">Clone {{ choice.name }}</span>
               <span class="option__sub">from {{ choice.from }}</span>
             </span>
-            <span class="option__side keys"><kbd class="key">Enter</kbd></span>
+            <span class="option__side">Clone</span>
           </li>
         } @else {
           @if (index === 0 || choices()[index - 1].kind === 'clone') {
@@ -110,7 +106,9 @@
               <span class="option__title">{{ choice.repository.name }}</span>
               <span class="option__sub mono">{{ choice.repository.path }}</span>
             </span>
-            <span class="option__side">{{ inTab(choice.repository.path) ? 'in a tab' : when(choice.repository) }}</span>
+            @if (inTab(choice.repository.path)) {
+              <span class="option__side">in a tab</span>
+            }
           </li>
         }
       } @empty {
@@ -129,9 +127,9 @@
     }
 
     <div class="foot">
-      <button type="button" class="button button--small" (click)="chooseFolder()">Open folder…</button>
-      <button type="button" class="button button--small" (click)="clone()">Clone…</button>
-      <button type="button" class="button button--small" (click)="create()">New…</button>
+      <button type="button" class="button button--small" title="Open a repository from a folder" (click)="chooseFolder()"><app-icon name="folder" [size]="14" /> Open folder</button>
+      <button type="button" class="button button--small" title="Clone a repository from an address" (click)="clone()"><app-icon name="pull" [size]="14" /> Clone</button>
+      <button type="button" class="button button--small" title="Start a new repository" (click)="create()"><app-icon name="plus" [size]="14" /> New</button>
     </div>
   </div>
 </ng-template>

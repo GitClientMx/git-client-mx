@@ -12,10 +12,8 @@ import { START_VIEW } from '../../core/start-view';
 import { plural } from '../../shared/format';
 import { headLabel } from '../../shared/head-label';
 import { Icon } from '../../shared/ui/icon';
-import { checkHealth } from '../health/health-dialog';
 import { cloneAndOpen } from '../start/clone-dialog';
 import { createAndOpen } from '../start/new-repository-dialog';
-import { timeAgo } from '../worktrees/worktree-text';
 import { cloneSource, letterOf, looksLikeAddress, menuRecent, toneOf } from './repository-choices';
 import { TopBarMenus } from './top-bar-menus';
 
@@ -33,7 +31,7 @@ type Choice = { kind: 'recent'; repository: RecentRepository } | { kind: 'clone'
  * De repository-knop links in de top bar (canvas D22): welke repository open is, en een paneel om een andere te openen.
  *
  * Bovenaan staat de open repository als kaart: de map, de branch, hoeveel er gewijzigd is en hoeveel worktrees er zijn,
- * met Health… en Close. Daaronder de recente repositories met hun map en wanneer ze open waren; het zoekveld filtert
+ * met een knop om hem te sluiten. Daaronder de recente repositories met hun map, de laatst geopende eerst; het zoekveld filtert
  * ze, en een geplakt adres wordt een regel om te klonen. Onderaan de drie manieren om er een te openen: een map, een
  * kloon, of een nieuwe. Ctrl+O opent het paneel (zie TopBarMenus).
  */
@@ -221,18 +219,6 @@ export class RepositoryMenu {
     }
   }
 
-  /** De gezondheidscontrole van de open repository. */
-  protected async checkHealth(): Promise<void> {
-
-    const repo = this.repositories.repository();
-
-    this.close();
-
-    if (repo !== null) {
-      await checkHealth(this.dialog, { root: repo.root, name: repo.name });
-    }
-  }
-
   /** Sluit de actieve tab; is er geen andere, dan naar het startscherm. */
   protected async closeRepository(): Promise<void> {
 
@@ -248,11 +234,6 @@ export class RepositoryMenu {
   protected inTab(path: string): boolean {
 
     return this.repositories.tabs().some((tab) => tab.root === path);
-  }
-
-  protected when(repository: RecentRepository): string {
-
-    return timeAgo(new Date(repository.openedAt));
   }
 
   protected readonly letterOf = letterOf;

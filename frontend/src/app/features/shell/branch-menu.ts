@@ -8,7 +8,6 @@ import { ChangesStore } from '../../core/state/changes-store';
 import { OperationStore } from '../../core/state/operation-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { StashStore } from '../../core/state/stash-store';
-import { SyncStore } from '../../core/state/sync-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { Backend, CompareMode } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
@@ -19,7 +18,6 @@ import { prompt } from '../../shared/ui/prompt-dialog';
 import { AskClaude } from '../assistant/ask-claude';
 import { branchRows } from '../branches/branch-rows';
 import { StashRetry } from '../stash/stash-retry';
-import { pullWithChoice } from '../sync/pull-strategy-dialog';
 import { BranchChoice, SwitchOutlook, branchChoices, switchOutlook } from './branch-choices';
 import { TopBarMenus } from './top-bar-menus';
 
@@ -35,7 +33,7 @@ const OUTLOOK_DELAY = 150;
 /**
  * De branch-knop in de top bar (canvas D22): de huidige branch, en een paneel om snel te wisselen.
  *
- * Bovenaan staat de huidige branch als kaart, met hoe hij tot zijn upstream staat en Push, Pull of Publish. Daaronder
+ * Bovenaan staat de huidige branch als kaart, met hoe hij tot zijn upstream staat (pushen doe je met de knoppen ernaast). Daaronder
  * één regel per branch, waar hij ook staat (hier en op elke remote), in de groepen van Branches: nog bezig, en
  * ingeklapt de gemergede. Typen filtert, ook op `origin/`; bestaat de getypte naam nog niet, dan is een nieuwe branch
  * de laatste regel. Onderaan zegt een regel wat er met je wijzigingen gebeurt als je naar de gekozen branch wisselt;
@@ -57,7 +55,6 @@ export class BranchMenu {
   private readonly repositories = inject(RepositoryStore);
   private readonly operations = inject(OperationStore);
   private readonly changes = inject(ChangesStore);
-  protected readonly sync = inject(SyncStore);
   private readonly stash = inject(StashStore);
   private readonly worktrees = inject(WorktreeStore);
   private readonly backend = inject(Backend);
@@ -114,11 +111,11 @@ export class BranchMenu {
     const behind = status?.behind ?? 0;
 
     if (head === undefined || head.detached) {
-      return { name: this.label(), sub: 'Not on a branch: commits here belong to no branch', action: '' as const, count: 0 };
+      return { name: this.label(), sub: 'Not on a branch: commits here belong to no branch'};
     }
 
     if (upstream === '') {
-      return { name: head.branch, sub: 'You are here · not on a remote yet', action: 'publish' as const, count: 0 };
+      return { name: head.branch, sub: 'You are here · not on a remote yet'};
     }
 
     const parts = [
@@ -129,8 +126,6 @@ export class BranchMenu {
     return {
       name: head.branch,
       sub: `You are here · ${parts.length === 0 ? `even with ${upstream}` : parts.join(' · ')}`,
-      action: ahead > 0 ? ('push' as const) : behind > 0 ? ('pull' as const) : ('' as const),
-      count: ahead > 0 ? ahead : behind,
     };
   });
 
@@ -330,20 +325,6 @@ export class BranchMenu {
     if ((await this.stash.retryWithStash()) !== 'failed') {
       this.close();
     }
-  }
-
-  protected async push(): Promise<void> {
-
-    this.close();
-    await this.sync.push();
-  }
-
-  protected async pull(): Promise<void> {
-
-    const status = this.changes.status();
-
-    this.close();
-    await pullWithChoice(this.dialog, this.sync, status?.ahead ?? 0, status?.behind ?? 0);
   }
 
   protected async newBranch(): Promise<void> {

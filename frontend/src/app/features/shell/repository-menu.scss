@@ -15,15 +15,6 @@
   }
 }
 
-.current {
-  &__actions {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    align-items: flex-end;
-  }
-}
-
 .option--repo {
   grid-template-columns: 28px minmax(0, 1fr) auto;
 

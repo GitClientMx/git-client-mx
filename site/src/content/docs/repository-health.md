@@ -35,7 +35,7 @@ or the check fails, it stays silent.
 
 ## How to use it
 
-1. Open the **Repository** menu in the top bar (`Ctrl+O`) and press **Health…** next to the open repository. (The command
+1. Open the command palette (`Ctrl+K`) and choose **Repository health…**. (The command
    palette has it too.) You need an open repository.
 2. Wait for "Checking the repository…". The dialog says how many files it checked, and "Everything
    looks fine." if nothing needs a fix.

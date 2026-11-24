@@ -24,7 +24,7 @@ Three things work together here:
 The **Branch** button in the top bar shows the branch you are on. Click it, or press `Ctrl+B`, to switch quickly:
 
 - At the top, the branch you are on, with how it stands against its [upstream](../glossary/#upstream) (*2 commits
-  not on origin/main yet*) and **Push**, **Pull** or **Publish**.
+  not on origin/main yet*). Pushing and pulling is done with the buttons next to it in the top bar.
 - Below that, one row per branch, wherever it lives, with small labels: **here**, the remotes it is on, and
   **Agent**. **In progress** comes first; the branches that are **merged** into yours are folded into one line, with
   **Show**. Each row says how many commits it has of its own, its last commit and how long ago. On the right is what

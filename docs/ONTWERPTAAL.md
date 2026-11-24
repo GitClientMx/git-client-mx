@@ -283,18 +283,19 @@ Canvas D21, `features/palette/command-palette` en `commands.ts`. Ctrl K, overal:
 ### De pull-downs van de top bar
 
 Canvas D22, `features/shell/branch-menu`, `repository-menu` en `panel.scss`. Twee panelen van 460 px, met een sneltoets
-(Ctrl+B, Ctrl+O; `TopBarMenus`):
+(Ctrl+B, Ctrl+O; `TopBarMenus`). Sneltoetsen staan nergens in de panelen; *All branches* is een knop. Het zoekveld staat onder de kaart:
 
-- **Branch:** bovenaan de huidige branch als kaart (*You are here · 2 commits not on origin/main yet*, met Push, Pull of
-  Publish). Daaronder één regel per branch, waar hij ook staat (`branchRows`, zoals Branches), met labels *here*, de
+- **Branch:** bovenaan de huidige branch als kaart (*You are here · 2 commits not on origin/main yet*; zonder eigen knop,
+  want Pull en Push staan ernaast in de top bar). Daaronder één regel per branch, waar hij ook staat (`branchRows`, zoals Branches), met labels *here*, de
   remotes en *Agent*; groepen *In progress* en, ingeklapt tot één regel, *Merged into main*. Rechts wat Enter doet:
   *Switch*, *Check out* of *Open worktree*. Een naam die nog niet bestaat wordt *New branch …* (Ctrl+Enter).
 - **Voor het wisselen** zegt de regel onderaan wat er met je wijzigingen gebeurt: ze komen mee, of de andere branch heeft
   een van je gewijzigde bestanden ook anders (Compare direct, HEAD tegen de branch) en git zou stoppen; dan *Stash and
   switch*.
-- **Repository:** de open repository als kaart (map, branch, wat er gewijzigd is, worktrees; *Health…* en *Close*), het
-  zoekveld, de recente repositories met een lettertegel, hun map en wanneer. Een geplakt adres wordt *Clone …*, dat de
-  kloondialoog ingevuld opent. Onderaan *Open folder…*, *Clone…* en *New…*.
+- **Repository:** de open repository als kaart (map, branch, wat er gewijzigd is, worktrees; een kruisje om hem te
+  sluiten), het zoekveld, de recente repositories met een lettertegel en hun map (zonder tijd). Een geplakt adres wordt
+  *Clone …*, dat de kloondialoog ingevuld opent. Onderaan *Open folder*, *Clone* en *New*, met een icoon en zonder
+  puntjes. Het zoekveld heet `.finder`: `.field` is globaal een kolom voor dialogen.
 
 ### Het merge-dossier
 
