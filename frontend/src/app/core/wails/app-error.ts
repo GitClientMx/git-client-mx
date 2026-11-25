@@ -90,6 +90,7 @@ export type ErrorCode =
   | 'aborted'
   | 'cancelled'
   | 'internal'
+  | 'in_use'
   | 'assistant_no_key'
   | 'assistant_key_shape'
   | 'assistant_key_rejected'
@@ -203,6 +204,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'aborted',
   'cancelled',
   'internal',
+  'in_use',
   'assistant_no_key',
   'assistant_key_shape',
   'assistant_key_rejected',

@@ -53,6 +53,9 @@ const (
 	CodeAborted     = "aborted"
 	CodeCancelled   = "cancelled"
 	CodeInternal    = "internal"
+	// CodeInUse: een ander programma heeft een bestand of map open (een terminal, editor of agent
+	// die erin werkt), dus het kon niet naar de prullenbak. Sluiten en opnieuw proberen lost het op.
+	CodeInUse = "in_use"
 )
 
 // CodeInvalidRegex betekent dat git de reguliere expressie van een zoekopdracht in de historie
@@ -219,6 +222,8 @@ func toError(err error) error {
 		return &Error{Code: CodeUnsupported, Detail: err.Error()}
 	case errors.Is(err, trash.ErrAborted):
 		return &Error{Code: CodeAborted}
+	case errors.Is(err, trash.ErrInUse):
+		return &Error{Code: CodeInUse}
 	case errors.Is(err, fs.ErrNotExist):
 		return &Error{Code: CodeNotFound, Detail: err.Error()}
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):

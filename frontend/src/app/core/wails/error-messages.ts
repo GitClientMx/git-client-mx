@@ -95,6 +95,9 @@ const MESSAGES: Record<ErrorCode, string> = {
   aborted: 'The action was aborted; nothing has changed.',
   cancelled: 'The action was canceled.',
   internal: 'Something went wrong internally.',
+  in_use:
+    'Another program has a file or folder here open, such as a terminal, an editor or a Claude session that works in it. ' +
+    'Close it and try again.',
   assistant_no_key: 'Connect an Anthropic API key in Settings first.',
   assistant_key_shape: 'This does not look like an Anthropic API key: those start with "sk-ant-".',
   assistant_key_rejected: 'Anthropic did not accept the key.',

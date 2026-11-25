@@ -66,11 +66,23 @@ func Move(paths []string) error {
 
 	result, _, _ := procSHFileOperationW.Call(uintptr(unsafe.Pointer(&op)))
 	if result != 0 {
-		return fmt.Errorf("trash: SHFileOperation failed with code 0x%x", result)
+		return operationError(result)
 	}
 	if op.fAnyOperationsAborted != 0 {
 		return ErrAborted
 	}
 
 	return nil
+}
+
+// operationError maakt een fout van wat SHFileOperation teruggaf. Naast de oude DE_-codes uit
+// shellapi.h zijn dat gewone Win32-foutcodes. Een map die een ander proces als werkmap heeft,
+// geeft ERROR_SHARING_VIOLATION.
+func operationError(result uintptr) error {
+	switch windows.Errno(result) {
+	case windows.ERROR_SHARING_VIOLATION, windows.ERROR_LOCK_VIOLATION:
+		return fmt.Errorf("%w (SHFileOperation code 0x%x)", ErrInUse, result)
+	default:
+		return fmt.Errorf("trash: SHFileOperation failed with code 0x%x", result)
+	}
 }

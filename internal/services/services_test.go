@@ -96,6 +96,7 @@ func TestToError(t *testing.T) {
 		{git.ErrNothingToCommit, CodeNothingToCommit},
 		{trash.ErrUnsupported, CodeUnsupported},
 		{trash.ErrAborted, CodeAborted},
+		{fmt.Errorf("%w (SHFileOperation code 0x20)", trash.ErrInUse), CodeInUse},
 		{fmt.Errorf("stat: %w", fs.ErrNotExist), CodeNotFound},
 		{context.Canceled, CodeCancelled},
 		{context.DeadlineExceeded, CodeCancelled},
