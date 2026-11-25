@@ -88,6 +88,7 @@ describe('SettingsPage', () => {
       undo: false,
       snapshots: false,
       notes: false,
+      issues: false,
     }));
   });
 

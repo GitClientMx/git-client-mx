@@ -160,6 +160,11 @@ export class MCPActions {
      */
     "notes": boolean;
 
+    /**
+     * Issues: een issue sluiten op de forge achter de remote (close_issue), met het token uit de kluis van de app.
+     */
+    "issues": boolean;
+
     /** Creates a new MCPActions instance. */
     constructor($$source: Partial<MCPActions> = {}) {
         if (!("stage" in $$source)) {
@@ -188,6 +193,9 @@ export class MCPActions {
         }
         if (!("notes" in $$source)) {
             this["notes"] = false;
+        }
+        if (!("issues" in $$source)) {
+            this["issues"] = false;
         }
 
         Object.assign(this, $$source);

@@ -62,6 +62,8 @@ type Services struct {
 	Snapshots *services.SnapshotService
 	// Notes is het notitieblok van de repository (remember, recall, list_notes); zonder ontbreken die tools.
 	Notes *services.AgentNotes
+	// Issues sluit issues op de forge (close_issue), met het token uit de kluis van de app; zonder ontbreekt die tool.
+	Issues IssueCloser
 }
 
 // toolError is een fout voor het model, geen fout van de app.
@@ -114,6 +116,9 @@ func NewTools(app App, svc Services) *Tools {
 	}
 	if svc.Notes != nil {
 		t.tools = append(t.tools, t.noteTools()...)
+	}
+	if svc.Issues != nil {
+		t.tools = append(t.tools, t.issueTools()...)
 	}
 
 	return t
@@ -237,6 +242,9 @@ var explanations = map[string]string{
 	services.CodeStaleStash:          "the stash list changed; call list_stashes again",
 	services.CodeLocalChanges:        "local changes are in the way; the user decides what to do with them in the app",
 	services.CodeUndoBlocked:         "this can no longer be undone safely",
+	services.CodeForgeUnsupported:    "the remote is not a forge Git Client MX can talk to, or that forge cannot do this from the app",
+	services.CodeForgeNoToken:        "Git Client MX has no token for this forge; only the user can sign in to it, in the app",
+	services.CodeForgeNoAccess:       "the forge refused the token, or the token may not do this; the user can sign in again in the app",
 }
 
 // readTools zijn de tools die alleen lezen, en die de app iets laten tonen.
@@ -1068,7 +1076,8 @@ var groupLabels = map[string]string{
 	groupUndo:      "Undo",
 	groupSnapshots: "Restore snapshots",
 	groupNotes:     "Write notes",
-	groupStage:     "Stage and unstage",
+	groupIssues:    "Close issues",
+	groupStage:    "Stage and unstage",
 	groupCommit:    "Commit",
 	groupBranches:  "Switch and create branches",
 	groupSync:      "Fetch, pull and push",
@@ -1094,6 +1103,8 @@ func allowed(actions settings.MCPActions, group string) bool {
 		return actions.Snapshots
 	case groupNotes:
 		return actions.Notes
+	case groupIssues:
+		return actions.Issues
 	default:
 		return false
 	}

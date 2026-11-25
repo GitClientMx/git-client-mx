@@ -641,6 +641,8 @@ type MCPActions struct {
 	Snapshots bool `json:"snapshots"`
 	// Notes: een notitie schrijven in het notitieblok van de repository (remember).
 	Notes bool `json:"notes"`
+	// Issues: een issue sluiten op de forge achter de remote (close_issue), met het token uit de kluis van de app.
+	Issues bool `json:"issues"`
 }
 
 // MCP geeft de instellingen van het MCP-endpoint, met de standaardpoort als er nog geen is.

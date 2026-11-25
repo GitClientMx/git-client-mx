@@ -302,13 +302,10 @@ func main() {
 	options.Services.Queue = services.NewAgentQueue(queue)
 	// En via get_merge_dossier het dossier van hun eigen branch, zoals de gebruiker het ziet.
 	options.Services.Dossier = services.NewAgentDossier(dossiers)
-	// Een agent die op een andere agent voortbouwt, mag pas gemerged worden als die andere er is.
-	services.GuardMerges(toolServices.Operations, worktrees)
-	endpoint := mcp.NewEndpoint(options)
-
 	// De CI-status in Historie, van de forge achter de remote. Het token komt stil uit de
 	// credential helpers van git, alleen voor een HTTPS-remote; zonder token werkt een publieke
-	// repository ook.
+	// repository ook. Hier al, want close_issue van het MCP-endpoint sluit issues met het token uit
+	// dezelfde kluis als de knop in de tab Repository: de agent hoeft er zelf geen te hebben.
 	forges := services.NewForgeService(workspace, services.ForgeOptions{
 		Memory:    store,
 		Token:     runner.StoredCredential,
@@ -321,6 +318,11 @@ func main() {
 		// eigen netwerk in.
 		AllowPrivate: func(string) bool { return false },
 	})
+	options.Services.Issues = forges
+	// Een agent die op een andere agent voortbouwt, mag pas gemerged worden als die andere er is.
+	services.GuardMerges(toolServices.Operations, worktrees)
+	endpoint := mcp.NewEndpoint(options)
+
 	releases := services.NewReleaseService(workspace, forges, store)
 
 	// Meldingen van het besturingssysteem als een agent op je wacht of een wachtrij-item klaar is.
