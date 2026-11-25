@@ -186,6 +186,7 @@ import {
   RecentRepository,
   Reflog,
   Repository,
+  RiskyConfig,
   RepositoryService,
   ResetMode,
   SSHKeyService,
@@ -423,6 +424,7 @@ export type {
   Reflog,
   ReflogEntry,
   Repository,
+  RiskyConfig,
   SSHKeys,
   Signature,
   SigningConfig,
@@ -754,6 +756,18 @@ export class Backend {
   openRepository(path: string): Promise<Repository> {
 
     return call(() => RepositoryService.Open(path));
+  }
+
+  /** Vertrouwt de risicovolle instellingen (sshCommand, credential.helper, ...) zoals ze nu in de config van de repository staan. */
+  configRisks(root: string): Promise<RiskyConfig[]> {
+
+    return call(() => RepositoryService.ConfigRisks(root));
+  }
+
+  /** Vertrouwt de risicovolle instellingen zoals ze nu staan. */
+  trustConfig(root: string): Promise<void> {
+
+    return call(() => RepositoryService.TrustConfig(root));
   }
 
   /** Sluit de repository en stopt met volgen. */

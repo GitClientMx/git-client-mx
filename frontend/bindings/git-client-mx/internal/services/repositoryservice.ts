@@ -12,6 +12,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as git$0 from "../git/models.js";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
 /**
@@ -19,6 +23,16 @@ import * as $models from "./models.js";
  */
 export function Close(root: string): $CancellablePromise<void> {
     return $Call.ByID(583128107, root);
+}
+
+/**
+ * ConfigRisks geeft de risicovolle instellingen in de eigen config van de repository die de gebruiker nog niet
+ * vertrouwt; leeg als alles in orde is. De frontend toont ze als waarschuwing met de keuze TrustConfig.
+ */
+export function ConfigRisks(root: string): $CancellablePromise<$models.RiskyConfig[]> {
+    return $Call.ByID(279945529, root).then(($result: any) => {
+        return $$createType1($result);
+    });
 }
 
 /**
@@ -33,7 +47,7 @@ export function ForgetRecent(path: string): $CancellablePromise<void> {
  */
 export function Open(path: string): $CancellablePromise<$models.Repository> {
     return $Call.ByID(3178219713, path).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType2($result);
     });
 }
 
@@ -42,7 +56,7 @@ export function Open(path: string): $CancellablePromise<$models.Repository> {
  */
 export function Recent(): $CancellablePromise<$models.RecentRepository[]> {
     return $Call.ByID(4154158598).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType4($result);
     });
 }
 
@@ -54,7 +68,17 @@ export function RemoteURL(root: string): $CancellablePromise<string> {
     return $Call.ByID(3206132764, root);
 }
 
+/**
+ * TrustConfig vertrouwt de risicovolle instellingen zoals ze nu in de config van de repository staan. Verandert die
+ * set later, dan vraagt de app het opnieuw.
+ */
+export function TrustConfig(root: string): $CancellablePromise<void> {
+    return $Call.ByID(2787244719, root);
+}
+
 // Private type creation functions
-const $$createType0 = $models.Repository.createFrom;
-const $$createType1 = $models.RecentRepository.createFrom;
-const $$createType2 = $Create.Array($$createType1);
+const $$createType0 = git$0.RiskyConfig.createFrom;
+const $$createType1 = $Create.Array($$createType0);
+const $$createType2 = $models.Repository.createFrom;
+const $$createType3 = $models.RecentRepository.createFrom;
+const $$createType4 = $Create.Array($$createType3);

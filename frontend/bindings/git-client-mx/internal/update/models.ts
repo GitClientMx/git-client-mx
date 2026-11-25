@@ -64,6 +64,11 @@ export class Release {
     "installer": Asset;
     "checksums": Asset;
 
+    /**
+     * Signature is de handtekening over Checksums.
+     */
+    "signature": Asset;
+
     /** Creates a new Release instance. */
     constructor($$source: Partial<Release> = {}) {
         if (!("version" in $$source)) {
@@ -87,6 +92,9 @@ export class Release {
         if (!("checksums" in $$source)) {
             this["checksums"] = (new Asset());
         }
+        if (!("signature" in $$source)) {
+            this["signature"] = (new Asset());
+        }
 
         Object.assign(this, $$source);
     }
@@ -98,6 +106,7 @@ export class Release {
         const $$createField4_0 = $Create.DateFromTime;
         const $$createField5_0 = $$createType0;
         const $$createField6_0 = $$createType0;
+        const $$createField7_0 = $$createType0;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("published" in $$parsedSource) {
             $$parsedSource["published"] = $$createField4_0($$parsedSource["published"]);
@@ -107,6 +116,9 @@ export class Release {
         }
         if ("checksums" in $$parsedSource) {
             $$parsedSource["checksums"] = $$createField6_0($$parsedSource["checksums"]);
+        }
+        if ("signature" in $$parsedSource) {
+            $$parsedSource["signature"] = $$createField7_0($$parsedSource["signature"]);
         }
         return new Release($$parsedSource as Partial<Release>);
     }

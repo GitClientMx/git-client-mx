@@ -323,7 +323,7 @@ export const GIT_INFO: GitInfo = { path: 'C:\\Program Files\\Git\\cmd\\git.exe',
 export const HEAD: Head = { branch: 'main', commit: '0123456789abcdef0123456789abcdef01234567', detached: false, unborn: false };
 
 /** Een repository op branch main. */
-export const REPOSITORY: Repository = { root: 'C:\\projects\\demo', name: 'demo', head: HEAD };
+export const REPOSITORY: Repository = { root: 'C:\\projects\\demo', name: 'demo', head: HEAD, untrustedConfig: [] };
 
 /** Een gewijzigd bestand; `overrides` vult de rest in. */
 export function file(path: string, overrides: Partial<FileStatus> = {}): FileStatus {
@@ -563,6 +563,7 @@ export function updateRelease(overrides: Partial<UpdateRelease> = {}): UpdateRel
     published: new Date('2026-11-14T10:00:00Z'),
     installer: { name: 'git-client-mx-amd64-installer.exe', size: 30_000_000, url: 'https://codeberg.org/attachments/1' },
     checksums: { name: 'SHA256SUMS', size: 100, url: 'https://codeberg.org/attachments/2' },
+    signature: { name: 'SHA256SUMS.sig', size: 100, url: 'https://codeberg.org/attachments/3' },
     ...overrides,
   };
 }
@@ -930,7 +931,7 @@ export function createFakeBackend(): FakeBackend {
     cleanupPlan: vi.fn<Backend['cleanupPlan']>().mockResolvedValue({ base: 'main', branches: [], inWorktrees: 0 }),
     deleteBranches: vi.fn<Backend['deleteBranches']>().mockResolvedValue({ deleted: [], failed: [] }),
     fetch: vi.fn<Backend['fetch']>(() => operation(undefined)),
-    fetchInBackground: vi.fn<Backend['fetchInBackground']>().mockResolvedValue({ fetched: true, offline: [] }),
+    fetchInBackground: vi.fn<Backend['fetchInBackground']>().mockResolvedValue({ fetched: true, offline: [], untrusted: false }),
     pull: vi.fn<Backend['pull']>(() => operation(PullOutcome.PullFastForward)),
     push: vi.fn<Backend['push']>(() => operation(undefined)),
     outgoing: vi.fn<Backend['outgoing']>().mockResolvedValue({
@@ -1138,6 +1139,8 @@ export function createFakeBackend(): FakeBackend {
     searchContext: vi.fn<Backend['searchContext']>().mockResolvedValue({ lines: [], last: null, uncommitted: false }),
     commandLog: vi.fn<Backend['commandLog']>().mockResolvedValue([]),
     clearCommandLog: vi.fn<Backend['clearCommandLog']>().mockResolvedValue(undefined),
+    configRisks: vi.fn<Backend['configRisks']>().mockResolvedValue([]),
+    trustConfig: vi.fn<Backend['trustConfig']>().mockResolvedValue(undefined),
     openRepository: vi.fn<Backend['openRepository']>().mockResolvedValue(REPOSITORY),
     closeRepository: vi.fn<Backend['closeRepository']>().mockResolvedValue(undefined),
     remoteUrl: vi.fn<Backend['remoteUrl']>().mockResolvedValue(''),

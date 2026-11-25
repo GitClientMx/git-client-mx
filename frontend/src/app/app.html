@@ -117,7 +117,10 @@
       <span class="statusbar__item statusbar__item--remote mono selectable" [title]="url">{{ url }}</span>
     }
     @if (autoFetch.status(); as status) {
-      <span class="statusbar__item" [class.statusbar__warning]="autoFetch.error() !== null" [title]="autoFetch.detail()">{{ status }}</span>
+      <span class="statusbar__item" [class.statusbar__warning]="autoFetch.error() !== null || autoFetch.untrusted().length > 0" [title]="autoFetch.detail()">{{ status }}</span>
+      @if (autoFetch.untrusted().length > 0) {
+        <button type="button" class="statusbar__item statusbar__update" title="Allow these settings and fetch now" (click)="autoFetch.trust()">Trust</button>
+      }
     }
   }
 
