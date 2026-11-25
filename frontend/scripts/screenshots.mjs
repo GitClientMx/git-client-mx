@@ -649,6 +649,21 @@ async function guideShots() {
   await page.getByPlaceholder(/What should Claude Code do/).fill('Log every request with its station and how long it took.');
   await shot(page, 'new-agent');
   await page.keyboard.press('Escape');
+
+  // Het testcommando van de merge-wachtrij, met de keuze voor WSL (alleen de desktop-app op Windows heeft
+  // WSL; de servermodus niet, dus die twee antwoorden zijn verzonnen).
+  await fakeWsl(page);
+  await page.reload();
+  await page.getByRole('link', { name: 'Worktrees' }).click();
+  await page.getByText(/^Loading/).first().waitFor({ state: 'detached' });
+  await page.locator('button[title^="What the merge queue checks"]').click();
+  await shot(page, 'wsl-checks-menu');
+  await page.getByRole('menuitem', { name: /^Tests/ }).click();
+  await page.getByRole('dialog').getByLabel('Command', { exact: true }).fill('go test ./...');
+  await page.locator('.dialog__option', { hasText: 'Run in WSL' }).getByRole('checkbox').check();
+  await page.locator('#prompt-select').selectOption('Ubuntu-24.04');
+  await shot(page, 'wsl-test-dialog');
+  await page.keyboard.press('Escape');
   await page.context().close();
 
   // Een merge die op een conflict stukloopt: de merge-editor.
@@ -742,6 +757,31 @@ async function guideShots() {
   await page.locator('#pr-title').click();
   await shot(page, 'repository-pull-request');
   await page.context().close();
+}
+
+/** Laat de app denken dat WSL er is: de lijst van de merge-wachtrij meldt het, en er zijn twee distributies. */
+async function fakeWsl(page) {
+
+  await page.route('**/wails/runtime', async (route) => {
+    let methodID;
+
+    try {
+      methodID = JSON.parse(route.request().postData() ?? '{}').args?.methodID;
+    } catch {
+      methodID = undefined;
+    }
+
+    if (methodID === 1217662704) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(['Ubuntu-24.04', 'Debian']) });
+    } else if (methodID === 1340236541) {
+      const response = await route.fetch();
+      const list = await response.json();
+
+      await route.fulfill({ response, json: { ...list, wslSupported: true } });
+    } else {
+      await route.continue();
+    }
+  });
 }
 
 /** Laat de tab Repository een verzonnen antwoord van de forge zien (de demo-repository heeft geen forge). */
