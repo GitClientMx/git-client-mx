@@ -424,7 +424,9 @@ func (s *UndoService) blocked(ctx context.Context, root string, rec undoRecord) 
 			return BlockedHeadMoved
 		}
 		// Een harde reset terugdraaien zet de werkmap terug; wat er sindsdien veranderde, zou weg zijn.
-		if rec.Kind == UndoReset && rec.Mode == string(ResetHard) {
+		// Bij merge, rebase, pull, cherry-pick en revert draait `reset --merge`: wat sindsdien gestaged is
+		// gaat terug naar het doel, en er is geen snapshot als vangnet.
+		if hard := rec.Kind == UndoReset && rec.Mode == string(ResetHard); hard || rewindsIndex(rec.Kind) {
 			if dirty, err := s.workspace.hasTrackedChanges(ctx, root); err != nil || dirty {
 				return BlockedWorktreeChanged
 			}
@@ -548,6 +550,16 @@ func (s *UndoService) undoReset(ctx context.Context, root string, rec undoRecord
 		}
 
 		return nil
+	}
+}
+
+// rewindsIndex zegt of het terugdraaien van kind `git reset --merge` gebruikt.
+func rewindsIndex(kind UndoKind) bool {
+	switch kind {
+	case UndoMerge, UndoRebase, UndoPull, UndoCherryPick, UndoRevert:
+		return true
+	default:
+		return false
 	}
 }
 
