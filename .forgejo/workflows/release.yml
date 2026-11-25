@@ -26,6 +26,11 @@
 # - SIGN_PFX_BASE64 en SIGN_PFX_PASSWORD: alleen om te ondertekenen (zie build/windows/sign.sh). Zonder
 #   deze is de release niet ondertekend.
 #
+# Tagbescherming: het workflowbestand komt uit de getagde commit, dus wie een `v*`-tag kan pushen, kan de secrets
+# hierboven (UPDATE_SIGN_KEY, SIGN_PFX_*, ACCESS_TOKEN) laten uitlezen. Zet `v*` daarom als beschermde tag met
+# beperkte pushrechten, in Forgejo (Instellingen > Tags) én op Codeberg (Instellingen > Tags). Dat is een
+# instelling van de server en staat niet in deze repository.
+#
 # De acties staan op een commit en niet op een tag: een tag kan verschuiven, en deze jobs hebben het token van
 # Codeberg. Bijwerken: `git ls-remote https://code.forgejo.org/actions/<naam>.git`.
 name: Release
@@ -234,6 +239,7 @@ jobs:
       CODEBERG_URL: https://codeberg.org
       CODEBERG_REPOSITORY: MartijnSchimmel/git-client-mx
       TAG: ${{ inputs.tag }}
+      UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
     steps:
       # De commit van deze workflow (main), niet de tag: de scripts in build/release staan in een oude tag nog niet
       # (v0.21.0, run 58). Met de hele historie, zodat de tag en de vorige tag er voor de notes ook zijn.
@@ -266,9 +272,14 @@ jobs:
             for (const a of release.assets) console.log(a.browser_download_url + " " + a.name);
           ' "$RUNNER_TEMP/release.json" > "$RUNNER_TEMP/assets.txt"
           while read -r url name; do
+            # De naam komt uit het antwoord van Codeberg: alleen de bestandsnaam, geen pad (path traversal).
+            name=$(basename "$name")
             curl -sS --fail -L -o "dist/release/$name" "$url"
             echo "$name opgehaald."
           done < "$RUNNER_TEMP/assets.txt"
+          # Eerst de handtekening (herkomst), dan de checksum (heelheid). Alleen sha256sum -c tegen een bestand van
+          # dezelfde bron bewijst niets.
+          go run ./build/release/sumsign -verify dist/release/SHA256SUMS
           (cd dist/release && sha256sum -c SHA256SUMS)
 
       - name: Release op de eigen Forgejo

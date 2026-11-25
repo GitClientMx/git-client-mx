@@ -65,7 +65,11 @@ jobs:
           CGO_ENABLED: '0'
 
       - name: golangci-lint installeren
-        run: curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b "$(go env GOPATH)/bin" v2.15.0
+        # Via de Go-module en niet via het install.sh-script: dat script is veranderlijk, en de modulecache
+        # wordt gecontroleerd met go.sum / sum.golang.org.
+        run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+        env:
+          CGO_ENABLED: '0'
 
       - name: Lint (Linux)
         run: golangci-lint run --build-tags purego
