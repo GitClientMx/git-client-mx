@@ -47,6 +47,18 @@ func TestSafeToOpenWithSystemOnlyAllowsText(t *testing.T) {
 		`C:\r\a.bat` + " ": false,
 		`C:\r\a.txt:x.bat`: false,
 		`C:\r\a.unknown`:   false,
+		`C:\r\a.py`:        false,
+		`C:\r\a.rb`:        false,
+		`C:\r\a.php`:       false,
+		`C:\r\a.html`:      false,
+		`C:\r\a.HTM`:       false,
+		`C:\r\a.svg`:       false,
+		`C:\r\a.csv`:       false,
+		`C:\r\a.tsv`:       false,
+		`C:\r\a.sql`:       false,
+		`C:\r\a.vue`:       false,
+		`C:\r\a.mjs`:       false,
+		`C:\r\a.cjs`:       false,
 	} {
 		if got := SafeToOpenWithSystem(file); got != want {
 			t.Errorf("SafeToOpenWithSystem(%q) = %v, want %v", file, got, want)

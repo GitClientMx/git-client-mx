@@ -101,4 +101,7 @@ func TestBrowseSaveCopyWritesTheVersionOfTheCommit(t *testing.T) {
 	assertCode(t, service.SaveCopy(ctx, e.root, first, "a.txt", "relatief.txt"), CodeInvalidArgument)
 	assertCode(t, service.SaveCopy(ctx, e.root, first, "a.txt", filepath.Join(e.dir, ".git", "x.txt")), CodeInvalidArgument)
 	assertCode(t, service.SaveCopy(ctx, e.root, first, "weg.txt", target), CodeNotFound)
+	assertCode(t, service.SaveCopy(ctx, e.root, first, "a.txt", filepath.Join(e.dir, "x.bat")), CodeInvalidArgument)
+	assertCode(t, service.SaveCopy(ctx, e.root, first, "a.txt", filepath.Join(e.dir, "x")), CodeInvalidArgument)
+	assertCode(t, service.SaveCopy(ctx, e.root, first, "a.txt", filepath.Join(e.dir, "x.txt.")), CodeInvalidArgument)
 }
