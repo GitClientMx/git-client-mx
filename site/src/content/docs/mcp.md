@@ -54,7 +54,7 @@ These tools need no setting. They only read, or they only make the app show some
 |---|---|
 | What you are looking at | `get_state` (open repository, branch, the view, the selected file or commit), `show_file` and `show_commit` (make the app show a file or a commit) |
 | Status and diffs | `get_status`, `get_diff` (without a path: a summary of lines added and removed per file) |
-| History | `get_log` (also searches message, author, path and the text of changes), `get_commit`, `compare_refs` (two branches, tags or commits against each other) |
+| History | `get_log` (also searches message, author, path and the text of changes), `get_commit`, `compare_refs` (two branches, tags or commits against each other, with lines added and removed per file), `predict_merge` (would merging one into the other conflict, and in which files; nothing is touched) |
 | Blame | `get_blame` |
 | Stashes | `list_stashes`, `get_stash` |
 | Branches | `list_branches` (local and remote branches, tags, remotes) |

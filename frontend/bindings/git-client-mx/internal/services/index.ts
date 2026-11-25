@@ -273,6 +273,7 @@ export {
     MergeOutlook,
     MergeOutlookKind,
     MergeQueueList,
+    MergeTrial,
     MutationResult,
     MutationRun,
     NewAgents,

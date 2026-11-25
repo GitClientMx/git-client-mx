@@ -9,7 +9,8 @@ import (
 	"git-client-mx/internal/services"
 )
 
-// Twee refs vergelijken (roadmap 28) en de snapshots van ongecommit werk lezen (roadmap 30). Alles
+// Twee refs vergelijken (roadmap 28) en proefmergen (predict_merge, zoals `git merge-tree`), en de
+// snapshots van ongecommit werk lezen (roadmap 30). Alles
 // hier leest alleen: geen groep en geen bevestiging. Een snapshot terugzetten (restore_snapshot)
 // schrijft bestanden in de werkmap en is dus een actie: alleen als de gebruiker de groep Snapshots
 // aanzette, en na bevestiging in de app.
@@ -37,7 +38,8 @@ func (t *Tools) compareSnapshotTools() []tool {
 			Tool: Tool{
 				Name: "compare_refs",
 				Description: "Compare two branches, tags or commits: how many commits each has that the other lacks (with the newest of them), " +
-					"the merge base, and the files that differ with their change kind and the total line counts. By default the files are what b " +
+					"the merge base, and the files that differ with their change kind, lines added and deleted per file (like git diff --stat; " +
+					"none for binary files) and the total line counts. By default the files are what b " +
 					"brings in since the merge base, like a pull request shows them (mode merge_base); mode direct shows how the files of b differ " +
 					"from those of a. Use get_commit on a listed commit for its diff. Big comparisons are cut off: hasMoreA, hasMoreB and moreFiles say so. Changes nothing.",
 				InputSchema: schema(map[string]any{
@@ -49,6 +51,23 @@ func (t *Tools) compareSnapshotTools() []tool {
 				ReadOnly: true,
 			},
 			run: t.compareRefs,
+		},
+		{
+			Tool: Tool{
+				Name: "predict_merge",
+				Description: "Would merging ref into another branch conflict? A trial merge in memory, like git merge-tree --write-tree: " +
+					"up_to_date (into already holds everything of ref), fast_forward (into is behind ref), clean (both sides have new commits " +
+					"and they merge without conflicts) or conflicts, with the files that would conflict. into and ref are branches, remote " +
+					"branches, tags or (abbreviated) commit hashes; into defaults to HEAD, the branch open in the app. Use it to check an agent " +
+					"branch against main, or two agent branches against each other, before anyone merges. Uncommitted work does not count. " +
+					"Changes nothing: no working tree, index or branch is touched.",
+				InputSchema: schema(map[string]any{
+					"ref":  stringProperty("The branch, remote branch, tag or (abbreviated) commit hash that would be merged"),
+					"into": stringProperty("The branch, remote branch, tag or commit it would be merged into (default HEAD)"),
+				}, "ref"),
+				ReadOnly: true,
+			},
+			run: t.predictMerge,
 		},
 	}
 
@@ -114,6 +133,8 @@ type compareFile struct {
 	Path     string `json:"path"`
 	OrigPath string `json:"origPath,omitempty"`
 	Change   string `json:"change"`
+	// Lines zijn de regels erbij en eraf (compare_refs); nil bij een binair bestand en bij get_snapshot.
+	Lines *services.LineCount `json:"lines,omitempty"`
 }
 
 type compareResult struct {
@@ -201,10 +222,51 @@ func (t *Tools) compareRefs(ctx context.Context, c call) (any, error) {
 		files = files[:maxCompareFiles]
 	}
 	for _, f := range files {
-		result.Files = append(result.Files, compareFile{Path: f.Path, OrigPath: f.OrigPath, Change: string(f.Change)})
+		result.Files = append(result.Files, compareFile{Path: f.Path, OrigPath: f.OrigPath, Change: string(f.Change), Lines: f.Lines})
 	}
 
 	return result, nil
+}
+
+// --- predict_merge ---
+
+type predictResult struct {
+	Into compareSide `json:"into"`
+	Ref  compareSide `json:"ref"`
+	// Kind is up_to_date, fast_forward, clean of conflicts; Files zijn de botsende bestanden.
+	Kind  string   `json:"kind"`
+	Files []string `json:"files"`
+}
+
+func (t *Tools) predictMerge(ctx context.Context, c call) (any, error) {
+	var in struct {
+		Into string `json:"into"`
+		Ref  string `json:"ref"`
+	}
+	if err := decode(c.args, &in); err != nil {
+		return nil, err
+	}
+
+	into, ref := strings.TrimSpace(in.Into), strings.TrimSpace(in.Ref)
+	if ref == "" {
+		return nil, toolError("Give ref: the branch, tag or commit hash that would be merged.")
+	}
+	if into == "" {
+		into = "HEAD"
+	}
+
+	// De service valideert de namen zelf, zoals bij compare_refs.
+	trial, err := t.services.History.PredictMergeOf(ctx, c.root, into, ref)
+	if err != nil {
+		return nil, err
+	}
+
+	return predictResult{
+		Into:  compareSide(trial.Into),
+		Ref:   compareSide(trial.Ref),
+		Kind:  string(trial.Outlook.Kind),
+		Files: trial.Outlook.Files,
+	}, nil
 }
 
 func compareCommits(page services.LogPage, limit int) []compareCommit {

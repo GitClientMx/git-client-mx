@@ -1,6 +1,10 @@
 package services
 
-import "context"
+import (
+	"context"
+
+	"git-client-mx/internal/git"
+)
 
 // MergeOutlookKind is wat er zou gebeuren als je een branch of tag in de huidige branch merget.
 type MergeOutlookKind string
@@ -22,6 +26,13 @@ type MergeOutlook struct {
 	Kind MergeOutlookKind `json:"kind"`
 	// Files zijn de bestanden die botsen; leeg behalve bij MergeConflicts.
 	Files []string `json:"files"`
+}
+
+// MergeTrial is de voorspelling voor het mergen van Ref in Into, twee revisies naar keuze.
+type MergeTrial struct {
+	Into    CompareSide  `json:"into"`
+	Ref     CompareSide  `json:"ref"`
+	Outlook MergeOutlook `json:"outlook"`
 }
 
 // PredictMerge zegt wat Merge met ref zou doen: niets, een fast-forward, een schone merge, of een
@@ -46,7 +57,40 @@ func (s *OperationService) PredictMerge(ctx context.Context, root, ref string) (
 		return MergeOutlook{}, toError(err)
 	}
 
-	contained, err := runner.IsAncestor(ctx, root, other, head)
+	return predictMerge(ctx, runner, root, head, other)
+}
+
+// PredictMergeOf zegt wat het mergen van ref in into zou doen, zoals PredictMerge dat voor de
+// huidige branch doet, maar voor twee revisies naar keuze: branches, remote branches, tags of
+// (verkorte) hashes, zoals bij Compare. Zo kun je een agent-branch tegen main houden, of twee
+// agent-branches tegen elkaar, zonder dat een van beide uitgecheckt is. Er verandert niets aan een
+// werkmap, index of branch. Een naam die niet bestaat, of die geen gewone naam van een ref is
+// (zoals "main~3" of een optie), geeft unknown_revision met die naam in Detail.
+func (s *HistoryService) PredictMergeOf(ctx context.Context, root, into, ref string) (MergeTrial, error) {
+	if err := s.workspace.require(root); err != nil {
+		return MergeTrial{}, err
+	}
+
+	sideInto, err := s.resolveSide(ctx, root, into)
+	if err != nil {
+		return MergeTrial{}, err
+	}
+	sideRef, err := s.resolveSide(ctx, root, ref)
+	if err != nil {
+		return MergeTrial{}, err
+	}
+
+	outlook, err := predictMerge(ctx, s.workspace.git, root, sideInto.Hash, sideRef.Hash)
+	if err != nil {
+		return MergeTrial{}, err
+	}
+
+	return MergeTrial{Into: sideInto, Ref: sideRef, Outlook: outlook}, nil
+}
+
+// predictMerge voorspelt het mergen van de commit other in de commit into; beide zijn hashes.
+func predictMerge(ctx context.Context, runner *git.Runner, root, into, other string) (MergeOutlook, error) {
+	contained, err := runner.IsAncestor(ctx, root, other, into)
 	if err != nil {
 		return MergeOutlook{}, toError(err)
 	}
@@ -54,7 +98,7 @@ func (s *OperationService) PredictMerge(ctx context.Context, root, ref string) (
 		return MergeOutlook{Kind: MergeUpToDate, Files: []string{}}, nil
 	}
 
-	behind, err := runner.IsAncestor(ctx, root, head, other)
+	behind, err := runner.IsAncestor(ctx, root, into, other)
 	if err != nil {
 		return MergeOutlook{}, toError(err)
 	}
@@ -62,7 +106,7 @@ func (s *OperationService) PredictMerge(ctx context.Context, root, ref string) (
 		return MergeOutlook{Kind: MergeFastForward, Files: []string{}}, nil
 	}
 
-	files, err := runner.MergeConflicts(ctx, root, head, other)
+	files, err := runner.MergeConflicts(ctx, root, into, other)
 	if err != nil {
 		return MergeOutlook{}, toError(err)
 	}

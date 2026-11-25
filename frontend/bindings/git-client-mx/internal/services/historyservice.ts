@@ -165,13 +165,27 @@ export function Log(root: string, query: $models.HistoryQuery, offset: number, l
 }
 
 /**
+ * PredictMergeOf zegt wat het mergen van ref in into zou doen, zoals PredictMerge dat voor de
+ * huidige branch doet, maar voor twee revisies naar keuze: branches, remote branches, tags of
+ * (verkorte) hashes, zoals bij Compare. Zo kun je een agent-branch tegen main houden, of twee
+ * agent-branches tegen elkaar, zonder dat een van beide uitgecheckt is. Er verandert niets aan een
+ * werkmap, index of branch. Een naam die niet bestaat, of die geen gewone naam van een ref is
+ * (zoals "main~3" of een optie), geeft unknown_revision met die naam in Detail.
+ */
+export function PredictMergeOf(root: string, into: string, ref: string): $CancellablePromise<$models.MergeTrial> {
+    return $Call.ByID(2104847659, root, into, ref).then(($result: any) => {
+        return $$createType9($result);
+    });
+}
+
+/**
  * Reflog geeft de regels uit de reflog van HEAD en van elke lokale branch van de laatste
  * ReflogDays dagen, de nieuwste eerst en hoogstens MaxReflogEntries, met bij elke regel of de
  * commit verloren is.
  */
 export function Reflog(root: string): $CancellablePromise<$models.Reflog> {
     return $Call.ByID(2414097840, root).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType10($result);
     });
 }
 
@@ -181,7 +195,7 @@ export function Reflog(root: string): $CancellablePromise<$models.Reflog> {
  */
 export function SearchProgress(root: string): $CancellablePromise<$models.SearchProgress> {
     return $Call.ByID(1693537866, root).then(($result: any) => {
-        return $$createType10($result);
+        return $$createType11($result);
     });
 }
 
@@ -195,5 +209,6 @@ const $$createType5 = $models.Comparison.createFrom;
 const $$createType6 = $Create.Array($Create.Any);
 const $$createType7 = $models.LineSpan.createFrom;
 const $$createType8 = $models.LineHistory.createFrom;
-const $$createType9 = $models.Reflog.createFrom;
-const $$createType10 = $models.SearchProgress.createFrom;
+const $$createType9 = $models.MergeTrial.createFrom;
+const $$createType10 = $models.Reflog.createFrom;
+const $$createType11 = $models.SearchProgress.createFrom;

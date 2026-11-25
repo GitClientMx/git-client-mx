@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -37,6 +38,10 @@ func TestCompareRefs(t *testing.T) {
 	if len(result.Files) != 1 || result.Files[0].Path != "f.txt" || result.Files[0].Change != "added" || result.Insertions != 1 {
 		t.Errorf("files = %+v (+%d)", result.Files, result.Insertions)
 	}
+	// Per bestand de regels erbij en eraf, zoals git diff --stat.
+	if lines := result.Files[0].Lines; lines == nil || lines.Added != 1 || lines.Deleted != 0 {
+		t.Errorf("lines van f.txt = %+v", lines)
+	}
 	if result.A.Rev != "main" || result.MergeBase == "" || result.MergeBase == result.B.Hash {
 		t.Errorf("sides = %+v %+v base %q", result.A, result.B, result.MergeBase)
 	}
@@ -67,6 +72,60 @@ func TestCompareRefs(t *testing.T) {
 	// Alleen lezen: de werkmap is niet veranderd.
 	if status := r.git("status", "--porcelain"); !strings.Contains(status, "a.txt") {
 		t.Errorf("status = %q", status)
+	}
+}
+
+func TestPredictMerge(t *testing.T) {
+	t.Parallel()
+
+	r := newRepo(t)
+	// feature en other beginnen allebei bij main en maken b.txt elk anders; main zelf blijft staan.
+	for _, branch := range []string{"feature", "other"} {
+		r.git("switch", "--quiet", "-c", branch, "main")
+		r.write("b.txt", branch+"\n")
+		r.git("add", "b.txt")
+		r.git("commit", "--quiet", "-m", "b.txt in "+branch)
+	}
+	r.git("switch", "--quiet", "main")
+
+	for args, want := range map[string]predictResult{
+		// Zonder into: HEAD, de branch die in de app open staat.
+		`{"ref":"feature"}`:                  {Into: compareSide{Rev: "HEAD"}, Ref: compareSide{Rev: "feature"}, Kind: "fast_forward", Files: []string{}},
+		`{"into":"feature","ref":"other"}`:   {Into: compareSide{Rev: "feature"}, Ref: compareSide{Rev: "other"}, Kind: "conflicts", Files: []string{"b.txt"}},
+		`{"into":"feature","ref":"main"}`:    {Into: compareSide{Rev: "feature"}, Ref: compareSide{Rev: "main"}, Kind: "up_to_date", Files: []string{}},
+		`{"into":" other ","ref":"feature"}`: {Into: compareSide{Rev: "other"}, Ref: compareSide{Rev: "feature"}, Kind: "conflicts", Files: []string{"b.txt"}},
+	} {
+		var got predictResult
+		if err := json.Unmarshal([]byte(r.ok("predict_merge", args)), &got); err != nil {
+			t.Fatal(err)
+		}
+		if got.Into.Rev != want.Into.Rev || got.Ref.Rev != want.Ref.Rev || got.Kind != want.Kind || !slices.Equal(got.Files, want.Files) {
+			t.Errorf("predict_merge(%s) = %+v, wil %+v", args, got, want)
+		}
+		if got.Into.Hash != r.git("rev-parse", want.Into.Rev) || got.Ref.Hash != r.git("rev-parse", want.Ref.Rev) {
+			t.Errorf("predict_merge(%s): hashes %s %s", args, got.Into.Hash, got.Ref.Hash)
+		}
+	}
+
+	for args, want := range map[string]string{
+		`{"ref":""}`:                         "Give ref",
+		`{"into":"main"}`:                    "Give ref",
+		`{"into":"main","ref":"--output=x"}`: "--output=x",
+		`{"into":"main~1","ref":"feature"}`:  "main~1",
+		`{"ref":"bestaat-niet"}`:             "bestaat-niet",
+		`{"ref":"feature","extra":1}`:        "Invalid arguments",
+	} {
+		if text, failed := r.call("predict_merge", args); !failed || !strings.Contains(text, want) {
+			t.Errorf("predict_merge(%s) = %v, %q; wil %q", args, failed, text, want)
+		}
+	}
+
+	// Alleen lezen: de werkmap van main heeft nog zijn eigen wijzigingen, en geen b.txt.
+	if status := r.git("status", "--porcelain"); !strings.Contains(status, "a.txt") || strings.Contains(status, "b.txt") {
+		t.Errorf("status = %q", status)
+	}
+	if head := r.git("rev-parse", "--abbrev-ref", "HEAD"); head != "main" {
+		t.Errorf("HEAD = %q", head)
 	}
 }
 
