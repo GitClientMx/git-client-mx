@@ -62,8 +62,8 @@ type Services struct {
 	Snapshots *services.SnapshotService
 	// Notes is het notitieblok van de repository (remember, recall, list_notes); zonder ontbreken die tools.
 	Notes *services.AgentNotes
-	// Issues sluit issues op de forge (close_issue), met het token uit de kluis van de app; zonder ontbreekt die tool.
-	Issues IssueCloser
+	// Issues maakt en sluit issues op de forge (create_issue, close_issue), met het token uit de kluis van de app; zonder ontbreken die tools.
+	Issues IssueDesk
 }
 
 // toolError is een fout voor het model, geen fout van de app.
@@ -1154,7 +1154,7 @@ var groupLabels = map[string]string{
 	groupUndo:      "Undo",
 	groupSnapshots: "Restore snapshots",
 	groupNotes:     "Write notes",
-	groupIssues:    "Close issues",
+	groupIssues:    "Create and close issues",
 	groupStage:     "Stage and unstage",
 	groupCommit:    "Commit",
 	groupBranches:  "Switch and create branches",
