@@ -716,6 +716,49 @@ func TestCommitRefusesWhenIndexChangesDuringConfirm(t *testing.T) {
 	}
 }
 
+func TestPushRefusesWhenHeadMovesDuringConfirm(t *testing.T) {
+	t.Parallel()
+
+	r := newRepo(t)
+	r.app.actions = settings.MCPActions{Sync: true}
+	r.app.approve = true
+
+	r.app.onConfirm = func() {
+		r.git("commit", "--allow-empty", "-m", "Tijdens de bevestiging")
+	}
+
+	text, failed := r.call("push", `{}`)
+	if !failed || !strings.Contains(text, "changed while the user was being asked") {
+		t.Errorf("push after HEAD moved: %v, %q", failed, text)
+	}
+}
+
+func TestStashPushRefusesWhenFilesChangeDuringConfirm(t *testing.T) {
+	t.Parallel()
+
+	r := newRepo(t)
+	r.app.actions = settings.MCPActions{Stash: true}
+	r.app.approve = true
+
+	r.app.onConfirm = func() {
+		if err := os.WriteFile(filepath.Join(r.dir, "a.txt"), []byte("tijdens bevestiging\n"), 0o600); err != nil {
+			t.Error(err)
+		}
+		if err := os.WriteFile(filepath.Join(r.dir, "nieuw.txt"), []byte("x\n"), 0o600); err != nil {
+			t.Error(err)
+		}
+		r.git("add", "nieuw.txt")
+	}
+
+	text, failed := r.call("stash_push", `{}`)
+	if !failed || !strings.Contains(text, "changed while the user was being asked") {
+		t.Errorf("stash after files changed: %v, %q", failed, text)
+	}
+	if stashes := r.git("stash", "list"); stashes != "" {
+		t.Errorf("a stash was made: %q", stashes)
+	}
+}
+
 func TestConfirmWaitsForAnswer(t *testing.T) {
 	t.Parallel()
 
