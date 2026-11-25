@@ -262,6 +262,9 @@ func wslArgs(distro, linux, windows, command string) []string {
 //     bevat wat ~/.profile toevoegt, zoals /usr/local/go/bin. Pas daarna de omgeving: een lege
 //     globale en geen systeem-git-config, zodat geen credential helper uit WSL of Windows
 //     meedoet, en CI=true zoals in de shell van de app (ShellEnv). stdin is /dev/null.
+//     GIT_CEILING_DIRECTORIES is de map zelf: het .git-bestand van een worktree wijst naar een
+//     Windows-pad (C:/...) dat git in WSL niet kent, en een test die git in een submap start zou
+//     daar op stranden ("not a git repository"). Zo zoekt git niet omhoog tot in de worktree.
 //  4. De waakhond, in een eigen procesgroep: hij leest de stdin van wsl.exe tot die dicht is en
 //     stopt dan de procesgroep van het commando. Afbreken sluit die stdin (desktop.RunWSL), en
 //     stopt wsl.exe of de app, dan sluit WSL hem zelf. Het pid erbij, voor het geval setsid nog
@@ -272,7 +275,7 @@ func wslArgs(distro, linux, windows, command string) []string {
 // kill -s KILL -- -pid is de vorm die ook dash (de sh van Debian en Ubuntu) kent.
 const wslScript = `cd -- "$1" 2>/dev/null || { d=$(wslpath -u "$2" 2>/dev/null) && [ -n "$d" ] && cd -- "$d"; } || { echo "git-client-mx: WSL cannot reach the trial checkout $2" >&2; exit 126; }
 exec 3<&0
-setsid sh -lc 'cd -- "$1" && export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 CI=true && eval "$2"' git-client-mx "$PWD" "$3" </dev/null &
+setsid sh -lc 'cd -- "$1" && export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CEILING_DIRECTORIES="$1" CI=true && eval "$2"' git-client-mx "$PWD" "$3" </dev/null &
 pid=$!
 setsid sh -c 'cat >/dev/null 2>&1; kill -s KILL -- -"$1" "$1" 2>/dev/null' git-client-mx "$pid" <&3 >/dev/null 2>&1 &
 watch=$!
