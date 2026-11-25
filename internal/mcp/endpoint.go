@@ -63,7 +63,7 @@ type Endpoint struct {
 
 	saveMu  sync.Mutex // serialiseert Audit van lijst maken tot schrijven; altijd vóór mu
 	mu      sync.Mutex
-	token  string
+	token   string
 	copied  string
 	state   GuiState
 	pending map[string]chan bool

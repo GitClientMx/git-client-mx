@@ -1077,7 +1077,7 @@ var groupLabels = map[string]string{
 	groupSnapshots: "Restore snapshots",
 	groupNotes:     "Write notes",
 	groupIssues:    "Close issues",
-	groupStage:    "Stage and unstage",
+	groupStage:     "Stage and unstage",
 	groupCommit:    "Commit",
 	groupBranches:  "Switch and create branches",
 	groupSync:      "Fetch, pull and push",
