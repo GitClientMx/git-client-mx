@@ -203,3 +203,32 @@ func TestUndoMergeAfterConflicts(t *testing.T) {
 		t.Error("merge still in progress after undo")
 	}
 }
+
+func TestCorruptUndoFileIsSetAsideAndWriteLeavesNoTemp(t *testing.T) {
+	gitDir := t.TempDir()
+	path := undoPath(gitDir)
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`[{"id":`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if records := readUndo(gitDir); len(records) != 0 {
+		t.Fatalf("readUndo = %v, want none", records)
+	}
+	aside, _ := filepath.Glob(path + ".corrupt-*")
+	if len(aside) != 1 {
+		t.Fatalf("corrupt copies = %v, want exactly one", aside)
+	}
+
+	if err := writeUndo(gitDir, []undoRecord{{ID: "a", Kind: UndoCommit}}); err != nil {
+		t.Fatal(err)
+	}
+	if records := readUndo(gitDir); len(records) != 1 || records[0].ID != "a" {
+		t.Errorf("readUndo after write = %v", records)
+	}
+	if _, err := os.Stat(path + ".tmp"); err == nil {
+		t.Error("temp file left behind")
+	}
+}

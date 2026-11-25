@@ -155,6 +155,11 @@ func readUndo(gitDir string) []undoRecord {
 
 	var records []undoRecord
 	if json.Unmarshal(data, &records) != nil {
+		// Zet het kapotte bestand opzij: anders overschrijft de volgende record() het, met alles
+		// wat erin stond (ook de stash- en inhoudhashes).
+		path := undoPath(gitDir)
+		_ = os.Rename(path, path+".corrupt-"+time.Now().UTC().Format("20060102T150405.000"))
+
 		return nil
 	}
 
@@ -172,7 +177,18 @@ func writeUndo(gitDir string, records []undoRecord) error {
 		return err
 	}
 
-	return os.WriteFile(path, data, 0o600)
+	// Via een tempbestand en een rename, zodat een afgebroken schrijfactie het oude bestand laat staan.
+	temp := path + ".tmp"
+	if err := os.WriteFile(temp, data, 0o600); err != nil {
+		return err
+	}
+	if err := os.Rename(temp, path); err != nil {
+		_ = os.Remove(temp)
+
+		return err
+	}
+
+	return nil
 }
 
 // record legt een geslaagde actie vast. Lukt dat niet, dan gaat de actie gewoon door: ongedaan
