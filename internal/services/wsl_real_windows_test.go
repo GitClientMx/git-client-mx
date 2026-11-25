@@ -39,9 +39,11 @@ func realWSL(t *testing.T) (*queueEnv, string) {
 	return q, distro
 }
 
-// inWSL draait een los commando in de distributie, voor de controle van de test.
-func inWSL(distro, script string) string {
-	out, _ := exec.CommandContext(context.Background(), wslExe(), "--distribution", distro, "--exec", "sh", "-c", script).CombinedOutput() //nolint:errcheck // De uitvoer zegt het.
+// inWSL draait een los commando in de distributie, voor de controle van de test; args zijn $1 en
+// verder.
+func inWSL(distro, script string, args ...string) string {
+	argv := append([]string{"--distribution", distro, "--exec", "sh", "-c", script, "git-client-mx"}, args...)
+	out, _ := exec.CommandContext(context.Background(), wslExe(), argv...).CombinedOutput() //nolint:errcheck // De uitvoer zegt het.
 
 	return string(out)
 }
@@ -51,15 +53,17 @@ func wslExe() string {
 }
 
 func TestMergeQueueInRealWSL(t *testing.T) {
-	q, _ := realWSL(t)
+	q, distro := realWSL(t)
 	ctx := context.Background()
 	// Zoals Git for Windows standaard: CRLF bij het uitchecken. In WSL hoort het toch LF te zijn.
 	runIn(t, q.root, "config", "core.autocrlf", "true")
 	one := q.create("one")
 	q.commitIn(one, "b.sh", "echo uit-b\n")
 
+	// Het commando draait in Linux, in een kopie op het Linux-bestandssysteem en niet op /mnt/c.
 	command := `test "$GIT_CONFIG_GLOBAL" = /dev/null && test "$CI" = true && sh b.sh && ! grep -q "$(printf '\r')" b.sh && ` +
-		`case "$PWD" in /mnt/*) echo in-wsl;; esac && ! git rev-parse --git-dir 2>/dev/null && echo "a  b"`
+		`test "$(uname -s)" = Linux && case "$PWD" in /mnt/*) ;; */git-client-mx/trials/*) echo in-copy;; esac && ` +
+		`printf 'pwd=%s\n' "$PWD" && ! git rev-parse --git-dir 2>/dev/null && echo "a  b"`
 	if err := q.queue.SetTestCommand(ctx, q.root, command); err != nil {
 		t.Fatal(err)
 	}
@@ -70,9 +74,16 @@ func TestMergeQueueInRealWSL(t *testing.T) {
 	item := itemOf(t, q.waitFor("klaar of gefaald", func(l MergeQueueList) bool {
 		return itemState("one", QueueReady)(l) || itemState("one", QueueFailed)(l)
 	}), "one")
-	if test := item.Test; item.State != QueueReady || test == nil || !test.WSL ||
-		!strings.Contains(test.Output, "uit-b") || !strings.Contains(test.Output, "in-wsl") || !strings.Contains(test.Output, "a  b") {
-		t.Errorf("item = %s, %q; Test = %+v", item.State, item.Error, item.Test)
+	test := item.Test
+	if item.State != QueueReady || test == nil || !test.WSL ||
+		!strings.Contains(test.Output, "uit-b") || !strings.Contains(test.Output, "in-copy") || !strings.Contains(test.Output, "a  b") {
+		t.Fatalf("item = %s, %q; Test = %+v", item.State, item.Error, item.Test)
+	}
+	// Na afloop is de kopie in WSL weg.
+	_, rest, _ := strings.Cut(test.Output, "pwd=")
+	pwd, _, _ := strings.Cut(rest, "\n")
+	if got := inWSL(distro, `test -e "$1" && echo staat-er-nog || echo weg`+"\n", pwd); !strings.Contains(got, "weg") {
+		t.Errorf("de kopie %s: %s", pwd, got)
 	}
 }
 

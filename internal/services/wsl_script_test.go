@@ -5,9 +5,12 @@ package services
 import (
 	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -29,6 +32,21 @@ type scriptRun struct {
 func startScript(t *testing.T, dir, windows, command, home string) *scriptRun {
 	t.Helper()
 
+	return startScriptWith(t, wslScript, dir, windows, command, "HOME="+home)
+}
+
+// startTrialScript start wslTrialScript in dir, met cache als XDG_CACHE_HOME: daaronder komen de
+// kopieën. HOME is een eigen lege map.
+func startTrialScript(t *testing.T, dir, command, cache string) *scriptRun {
+	t.Helper()
+
+	return startScriptWith(t, wslTrialScript, dir, `C:\t\1`, command, "HOME="+t.TempDir(), "XDG_CACHE_HOME="+cache)
+}
+
+// startScriptWith start script met de argumenten van wslArgsFor, en met env en PATH als omgeving.
+func startScriptWith(t *testing.T, script, dir, windows, command string, env ...string) *scriptRun {
+	t.Helper()
+
 	if _, err := exec.LookPath("setsid"); err != nil {
 		t.Skip("setsid is niet geïnstalleerd")
 	}
@@ -37,8 +55,8 @@ func startScript(t *testing.T, dir, windows, command, home string) *scriptRun {
 		t.Fatal(err)
 	}
 
-	cmd := exec.CommandContext(context.Background(), "sh", "-c", wslScript, "git-client-mx", dir, windows, command)
-	cmd.Env = []string{"HOME=" + home, "PATH=" + os.Getenv("PATH")}
+	cmd := exec.CommandContext(context.Background(), "sh", "-c", script, "git-client-mx", dir, windows, command)
+	cmd.Env = append(slices.Clone(env), "PATH="+os.Getenv("PATH"))
 	out := &bytes.Buffer{}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, out, out
 	if err := cmd.Start(); err != nil {
@@ -165,9 +183,10 @@ func TestWSLScriptSaysWhenItCannotReachTheFolder(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	// Ook wslpath (er in WSL, en niet op een gewone Linux) vindt deze map niet.
-	code, out := startScript(t, filepath.Join(dir, "weg"), `Z:\geen\map`, "echo draaide", t.TempDir()).wait(t, 10*time.Second)
-	if code != 126 || !strings.Contains(out, `git-client-mx: WSL cannot reach the trial checkout Z:\geen\map`) || strings.Contains(out, "draaide") {
+	// Ook wslpath (er in WSL, en niet op een gewone Linux) vindt deze map niet. De backslashes
+	// blijven staan: \t en \a zijn voor echo van dash een tab en een belletje.
+	code, out := startScript(t, filepath.Join(dir, "weg"), `Z:\geen\trials\a1b2`, "echo draaide", t.TempDir()).wait(t, 10*time.Second)
+	if code != 126 || !strings.Contains(out, `git-client-mx: WSL cannot reach the trial checkout Z:\geen\trials\a1b2`) || strings.Contains(out, "draaide") {
 		t.Errorf("exitcode %d:\n%s", code, out)
 	}
 }
@@ -208,4 +227,125 @@ func TestWSLScriptStopsWhatTheCommandLeftRunning(t *testing.T) {
 		t.Errorf("exitcode %d na %s:\n%s", code, time.Since(start), out)
 	}
 	waitGone(t, waitForPID(t, filepath.Join(dir, "pid")))
+}
+
+// writeFiles schrijft files (pad naar inhoud) onder dir.
+func writeFiles(t *testing.T, dir string, files map[string]string) {
+	t.Helper()
+
+	for name, data := range files {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// trialCopies is de map met de kopieën van wslTrialScript, met cache als XDG_CACHE_HOME.
+func trialCopies(cache string) string {
+	return filepath.Join(cache, "git-client-mx", "trials")
+}
+
+// De proef draait in een kopie onder XDG_CACHE_HOME, niet in de checkout op /mnt/c: daar is elk
+// bestand een rondreis naar Windows. De checkout blijft zoals hij was, en de kopie gaat weg.
+func TestWSLTrialScriptRunsInACopyOnLinux(t *testing.T) {
+	t.Parallel()
+
+	dir, cache := t.TempDir(), t.TempDir()
+	writeFiles(t, dir, map[string]string{"a.sh": "echo uit-a\n", "sub/dieper/b.txt": "b\n", "met spatie/c 'd'.txt": "c\n"})
+	if err := os.Chmod(filepath.Join(dir, "a.sh"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	command := `printf '%s\n' "$PWD"; ./a.sh; cat sub/dieper/b.txt "met spatie/c 'd'.txt"; echo nieuw > geschreven.txt; exit 4`
+	code, out := startTrialScript(t, dir, command, cache).wait(t, 10*time.Second)
+	if code != 4 {
+		t.Errorf("exitcode = %d:\n%s", code, out)
+	}
+	pwd, _, _ := strings.Cut(out, "\n")
+	if !strings.HasPrefix(pwd, trialCopies(cache)+"/") || strings.Contains(out, "could not copy") {
+		t.Fatalf("het commando draaide niet in een kopie:\n%s", out)
+	}
+	// Alle bestanden, ook in submappen en met spaties en quotes, en met hun rechten.
+	if !strings.Contains(out, "uit-a\nb\nc\n") {
+		t.Errorf("de kopie mist iets:\n%s", out)
+	}
+	if _, err := os.Stat(pwd); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("de kopie %s staat er nog (%v)", pwd, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "geschreven.txt")); err == nil {
+		t.Error("het commando schreef in de checkout zelf")
+	}
+}
+
+// Een kopie die een eerder proces liet staan, gaat weg; een die nog bij een lopende proef kan
+// horen niet.
+func TestWSLTrialScriptRemovesOldCopies(t *testing.T) {
+	t.Parallel()
+
+	cache := t.TempDir()
+	old, young := filepath.Join(trialCopies(cache), "oud"), filepath.Join(trialCopies(cache), "jong")
+	for name, age := range map[string]time.Duration{old: staleTrialAge + 2*time.Minute, young: staleTrialAge - 2*time.Minute} {
+		writeFiles(t, name, map[string]string{"node_modules/x/index.js": "x\n"})
+		when := time.Now().Add(-age)
+		if err := os.Chtimes(name, when, when); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if code, out := startTrialScript(t, t.TempDir(), "true", cache).wait(t, 10*time.Second); code != 0 {
+		t.Fatalf("exitcode = %d:\n%s", code, out)
+	}
+	if _, err := os.Stat(old); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("de oude kopie staat er nog (%v)", err)
+	}
+	if _, err := os.Stat(filepath.Join(young, "node_modules", "x", "index.js")); err != nil {
+		t.Errorf("de kopie van een proef die nog kan lopen is weg: %v", err)
+	}
+}
+
+// Lukt de kopie niet, dan draaien de tests zoals vroeger in de checkout zelf, met een regel erover.
+func TestWSLTrialScriptRunsInPlaceWhenItCannotCopy(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	// Een bestand waar de map voor de kopieën had moeten komen.
+	cache := filepath.Join(t.TempDir(), "bestand")
+	if err := os.WriteFile(cache, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	code, out := startTrialScript(t, dir, `printf '%s\n' "$PWD"; exit 5`, cache).wait(t, 10*time.Second)
+	want := `git-client-mx: could not copy the trial checkout to the Linux file system; the tests run on C:\t\1 instead`
+	if code != 5 || !strings.Contains(out, dir+"\n") || !strings.Contains(out, want) {
+		t.Errorf("exitcode %d:\n%s", code, out)
+	}
+}
+
+// Afbreken stopt het commando, en ook dan gaat de kopie weg.
+func TestWSLTrialScriptRemovesTheCopyWhenStopped(t *testing.T) {
+	t.Parallel()
+
+	cache, side := t.TempDir(), t.TempDir()
+	command := fmt.Sprintf(`printf '%%s' "$PWD" > '%s/pwd'; sleep 60 & echo $! > '%s/pid'; sleep 61`, side, side)
+	run := startTrialScript(t, t.TempDir(), command, cache)
+	pid := waitForPID(t, filepath.Join(side, "pid"))
+
+	if err := run.stdin.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := run.wait(t, 5*time.Second); code == 0 {
+		t.Errorf("exitcode 0 na afbreken:\n%s", out)
+	}
+	waitGone(t, pid)
+	pwd, err := os.ReadFile(filepath.Join(side, "pwd"))
+	if err != nil || !strings.HasPrefix(string(pwd), trialCopies(cache)+"/") {
+		t.Fatalf("pwd = %q, %v", pwd, err)
+	}
+	if _, err := os.Stat(string(pwd)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("na afbreken staat de kopie %s er nog (%v)", pwd, err)
+	}
 }

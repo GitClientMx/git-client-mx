@@ -69,14 +69,25 @@ func TestWSLArgs(t *testing.T) {
 		t.Errorf("wslArgs zonder distributie = %q", got)
 	}
 
-	// Het script zet de git-config uit voor het commando, en gebruikt nooit --cd (zie wslArgs).
-	for _, want := range []string{"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "CI=true", "setsid sh -lc"} {
-		if !strings.Contains(wslScript, want) {
-			t.Errorf("wslScript mist %q", want)
+	// Het script zet de git-config uit voor het commando, en gebruikt nooit --cd (zie wslArgs). Het
+	// proefscript doet hetzelfde, in zijn kopie.
+	for name, script := range map[string]string{"wslScript": wslScript, "wslTrialScript": wslTrialScript} {
+		for _, want := range []string{"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "CI=true", "setsid sh -lc"} {
+			if !strings.Contains(script, want) {
+				t.Errorf("%s mist %q", name, want)
+			}
 		}
 	}
 	if slices.Contains(got, "--cd") {
 		t.Error("wslArgs gebruikt --cd")
+	}
+	// Alleen het proefscript kopieert: wslScript draait ook in de werkmap van de gebruiker (bisect).
+	if strings.Contains(wslScript, "mktemp") || !strings.Contains(wslTrialScript, "mktemp -d") {
+		t.Error("alleen wslTrialScript hoort een kopie te maken")
+	}
+	// Oude kopieën gaan weg na dezelfde tijd als de proefwerkmappen op Windows.
+	if !strings.Contains(wslTrialScript, fmt.Sprintf("-mmin +%d ", int(staleTrialAge.Minutes()))) {
+		t.Errorf("wslTrialScript ruimt niet op na %s", staleTrialAge)
 	}
 }
 
@@ -178,9 +189,10 @@ func TestMergeQueueRunsTheTestCommandInWSL(t *testing.T) {
 	checkedOut := make(chan string, 1)
 	fake := &fakeWSL{list: utf16le("Debian\r\nUbuntu-24.04\r\n")}
 	fake.during = func(_ context.Context, args []string, out io.Writer) (int, error) {
-		// args: --distribution, distro, --exec, sh, -c, script, $0, linux, windows, command.
+		// args: --distribution, distro, --exec, sh, -c, script, $0, linux, windows, command. De
+		// proef-merge draait in WSL in een kopie op het Linux-bestandssysteem (wslTrialScript).
 		windows := args[8]
-		want := []string{"--distribution", "Ubuntu-24.04", "--exec", "sh", "-c", wslScript, "git-client-mx", "/mnt/test" + filepath.ToSlash(windows), windows, command}
+		want := []string{"--distribution", "Ubuntu-24.04", "--exec", "sh", "-c", wslTrialScript, "git-client-mx", "/mnt/test" + filepath.ToSlash(windows), windows, command}
 		if !reflect.DeepEqual(args, want) {
 			t.Errorf("wsl.exe kreeg %q", args)
 		}
@@ -438,7 +450,11 @@ func TestBisectRunsTheTestCommandInWSL(t *testing.T) {
 	ctx := context.Background()
 	fake := &fakeWSL{list: utf16le("Ubuntu-24.04\r\n")}
 	fake.during = func(_ context.Context, args []string, out io.Writer) (int, error) {
-		// args: --distribution, distro, --exec, sh, -c, script, $0, linux, windows, command.
+		// args: --distribution, distro, --exec, sh, -c, script, $0, linux, windows, command. Bisect
+		// kan in de werkmap van de gebruiker testen: daarom in de map zelf, zonder kopie.
+		if args[5] != wslScript {
+			t.Errorf("bisect draaide een ander script dan wslScript:\n%s", args[5])
+		}
 		if _, err := os.Stat(filepath.Join(args[8], "bug.txt")); err == nil {
 			fmt.Fprintln(out, "bug in WSL")
 

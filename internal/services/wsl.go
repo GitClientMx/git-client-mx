@@ -11,6 +11,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf16"
@@ -23,11 +24,17 @@ import (
 // Linux, en een testsuite die er tienduizenden start, duurt daar minuten in plaats van seconden.
 //
 // De proef-merge wordt dan uitgecheckt zoals git op Linux dat doet (git.AddDetachedWorktreeLF), in
-// dezelfde tijdelijke map als anders. De app start wsl.exe met wslScript, dat in WSL naar die map
-// gaat (wslPath vertaalt C:\... naar /mnt/c/...) en daar het commando draait in een login-shell,
-// met een lege globale git-config: die van WSL kan naar de Credential Manager van Windows wijzen.
-// Ontbreekt WSL of de gekozen distributie, dan zegt de wachtrij dat; hij valt nooit stil terug op
-// cmd.exe.
+// dezelfde tijdelijke map als anders. De app start wsl.exe met wslTrialScript, dat in WSL naar die
+// map gaat (wslPath vertaalt C:\... naar /mnt/c/...), hem kopieert naar het Linux-bestandssysteem
+// en het commando daar draait in een login-shell, met een lege globale git-config: die van WSL kan
+// naar de Credential Manager van Windows wijzen. Ontbreekt WSL of de gekozen distributie, dan zegt
+// de wachtrij dat; hij valt nooit stil terug op cmd.exe.
+//
+// Waarom de kopie: /mnt/c is 9P, een netwerkprotocol naar Windows, en elk bestand dat een test
+// opent of schrijft is daar een rondreis. Gemeten met de tests van deze app (4 cores): `go test`
+// ruim twee minuten op /mnt/c en 38 s op ext4, `npm ci` 106 s tegen 10 s. Parallel kopiëren kost
+// een paar seconden, en de checkout zelf blijft wat hij was (git op Windows, met LFS en
+// .gitattributes); alleen waar het commando draait verandert.
 
 // WSLRunner start wsl.exe met args, met stdout en stderr naar out; in de desktop-app
 // desktop.RunWSL. Afbreken via ctx sluit de stdin van wsl.exe: daarop stopt wslScript het commando
@@ -211,8 +218,22 @@ func (q *MergeQueue) runConfigured(ctx context.Context, root, dir, command strin
 	return q.runIn(ctx, environment, dir, command, out)
 }
 
-// runIn draait command in dir: in de shell van de app, of in WSL als environment dat zegt.
+// runIn draait command in dir: in de shell van de app, of in WSL als environment dat zegt. In WSL
+// draait het in dir zelf, ook als dat op /mnt/c staat: dir kan de werkmap van de gebruiker zijn,
+// zoals bij bisect, en wat het commando daar schrijft, hoort daar te blijven.
 func (q *MergeQueue) runIn(ctx context.Context, environment settings.TestEnvironment, dir, command string, out io.Writer) (int, error) {
+	return q.runWith(ctx, environment, wslScript, dir, command, out)
+}
+
+// runTrialIn is runIn voor een tijdelijke checkout die na afloop weggaat, zoals de proef-merge van
+// de wachtrij: in WSL draait het commando dan in een kopie op het Linux-bestandssysteem
+// (wslTrialScript), wat vele malen sneller is dan op /mnt/c.
+func (q *MergeQueue) runTrialIn(ctx context.Context, environment settings.TestEnvironment, dir, command string, out io.Writer) (int, error) {
+	return q.runWith(ctx, environment, wslTrialScript, dir, command, out)
+}
+
+// runWith draait command in dir, in WSL met script (wslScript of wslTrialScript).
+func (q *MergeQueue) runWith(ctx context.Context, environment settings.TestEnvironment, script, dir, command string, out io.Writer) (int, error) {
 	if !environment.WSL {
 		return q.run(ctx, dir, command, out)
 	}
@@ -228,7 +249,7 @@ func (q *MergeQueue) runIn(ctx context.Context, environment settings.TestEnviron
 		return -1, err
 	}
 
-	code, err := q.wsl(ctx, wslArgs(environment.Distro, linux, dir, command), out)
+	code, err := q.wsl(ctx, wslArgsFor(script, environment.Distro, linux, dir, command), out)
 	if err == nil && (code < 0 || code > 255) {
 		// Een Linux-proces eindigt met 0 tot 255. Een andere code komt van wsl.exe zelf, zoals
 		// 0xffffffff als de distributie niet startte; wat wsl.exe erover zei, staat in out.
@@ -244,19 +265,25 @@ func (q *MergeQueue) runIn(ctx context.Context, environment settings.TestEnviron
 // hoeft dus niet nog eens gequote te worden. --cd gebruikt de app niet: met een map die WSL niet
 // kent, draait wsl.exe het commando gewoon in /.
 func wslArgs(distro, linux, windows, command string) []string {
+	return wslArgsFor(wslScript, distro, linux, windows, command)
+}
+
+// wslArgsFor is wslArgs met script (wslScript of wslTrialScript), dat dezelfde argumenten krijgt.
+func wslArgsFor(script, distro, linux, windows, command string) []string {
 	var args []string
 	if distro != "" {
 		args = append(args, "--distribution", distro)
 	}
 
-	return append(args, "--exec", "sh", "-c", wslScript, "git-client-mx", linux, windows, command)
+	return append(args, "--exec", "sh", "-c", script, "git-client-mx", linux, windows, command)
 }
 
 // wslScript draait in WSL met sh; $1 is de map in WSL, $2 dezelfde map met zijn Windows-pad en $3
-// het testcommando. Regel voor regel:
+// het testcommando. Het bestaat uit wslEnter en wslRun; per stap:
 //
 //  1. Naar de map. Koppelt WSL de schijven niet onder /mnt (automount.root in /etc/wsl.conf), dan
-//     vertaalt wslpath het Windows-pad; lukt ook dat niet, dan exitcode 126 met een melding.
+//     vertaalt wslpath het Windows-pad; lukt ook dat niet, dan exitcode 126 met een melding. Die
+//     schrijft printf en niet echo: echo van dash leest de backslashes in C:\...\a1b2 als \a.
 //  2. De stdin van wsl.exe bewaren op fd 3: een achtergrondproces krijgt anders /dev/null.
 //  3. Het commando in een eigen sessie en procesgroep (setsid), in een login-shell, zodat PATH
 //     bevat wat ~/.profile toevoegt, zoals /usr/local/go/bin. Pas daarna de omgeving: een lege
@@ -273,8 +300,18 @@ func wslArgs(distro, linux, windows, command string) []string {
 //     zoals een vergeten testserver: dat doet het Job object op Windows ook.
 //
 // kill -s KILL -- -pid is de vorm die ook dash (de sh van Debian en Ubuntu) kent.
-const wslScript = `cd -- "$1" 2>/dev/null || { d=$(wslpath -u "$2" 2>/dev/null) && [ -n "$d" ] && cd -- "$d"; } || { echo "git-client-mx: WSL cannot reach the trial checkout $2" >&2; exit 126; }
-exec 3<&0
+const wslScript = wslEnter + "\n" + wslRun + "\n" + `exit "$code"`
+
+// wslTrialScript is wslScript voor een tijdelijke checkout, zoals de proef-merge: na stap 1 kopieert
+// wslCopy hem naar het Linux-bestandssysteem en draait het commando in die kopie. Daarna gaat de
+// kopie weg; de checkout op Windows ruimt de wachtrij zelf op.
+var wslTrialScript = wslEnter + "\n" + wslCopy + "\n" + wslRun + "\n" + wslRemoveCopy + "\n" + `exit "$code"`
+
+// wslEnter is stap 1 van wslScript.
+const wslEnter = `cd -- "$1" 2>/dev/null || { d=$(wslpath -u "$2" 2>/dev/null) && [ -n "$d" ] && cd -- "$d"; } || { printf 'git-client-mx: WSL cannot reach the trial checkout %s\n' "$2" >&2; exit 126; }`
+
+// wslRun zijn stap 2 tot en met 5 van wslScript; ze draaien het commando in $PWD, en zetten code.
+const wslRun = `exec 3<&0
 setsid sh -lc 'cd -- "$1" && export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CEILING_DIRECTORIES="$1" CI=true && eval "$2"' git-client-mx "$PWD" "$3" </dev/null &
 pid=$!
 setsid sh -c 'cat >/dev/null 2>&1; kill -s KILL -- -"$1" "$1" 2>/dev/null' git-client-mx "$pid" <&3 >/dev/null 2>&1 &
@@ -283,8 +320,36 @@ exec 3<&-
 wait "$pid"
 code=$?
 kill -s KILL -- -"$watch" "$watch" 2>/dev/null
-kill -s KILL -- -"$pid" 2>/dev/null
-exit "$code"`
+kill -s KILL -- -"$pid" 2>/dev/null`
+
+// wslTrialCopies is de map in WSL met de kopieën van wslCopy, onder de cache van de gebruiker en
+// niet onder /tmp: dat is in sommige distributies een tmpfs, in het geheugen, en een kopie met
+// node_modules erin is honderden megabytes.
+const wslTrialCopies = `${XDG_CACHE_HOME:-$HOME/.cache}/git-client-mx/trials`
+
+// wslCopy kopieert de map waarin wslEnter ging naar een nieuwe map onder wslTrialCopies en gaat
+// daarheen; copy is dan die map. Regel voor regel:
+//
+//  1. Kopieën ouder dan staleTrialAge weghalen: die liet een eerder proces staan dat stopte voor
+//     wslRemoveCopy. Een lopende proef is nooit zo oud (zie staleTrialAge), ook niet die van een
+//     andere repository of van de servermodus, die dezelfde map delen.
+//  2. Eerst de mappen, dan de bestanden met tot 16 cp's tegelijk: op 9P wacht elk bestand op een
+//     rondreis naar Windows, en zo overlappen die. Na elkaar kost dezelfde checkout vijf keer zo
+//     lang. cp -p houdt de rechten en tijden zoals WSL ze op /mnt/c ziet.
+//  3. Lukt dat niet, bijvoorbeeld omdat de schijf vol is of xargs geen -P kent, dan draait het
+//     commando zoals vroeger op /mnt/c, met een regel in de uitvoer: trager, maar dezelfde test.
+var wslCopy = `copy= base="` + wslTrialCopies + `"
+mkdir -p -- "$base" 2>/dev/null && find "$base" -mindepth 1 -maxdepth 1 -mmin +` + strconv.Itoa(int(staleTrialAge/time.Minute)) + ` -exec rm -rf -- {} + 2>/dev/null
+copy=$(mktemp -d "$base/XXXXXXXX" 2>/dev/null) || copy=
+if [ -n "$copy" ] && find . -type d -print0 | xargs -0 sh -c 'cd -- "$0" && mkdir -p -- "$@"' "$copy" && find . ! -type d -print0 | xargs -0 -n 32 -P 16 sh -c 'for f do cp -p -- "$f" "$0/$f" || exit 1; done' "$copy" && cd -- "$copy"; then :; else
+  [ -n "$copy" ] && rm -rf -- "$copy"; copy=
+  printf 'git-client-mx: could not copy the trial checkout to the Linux file system; the tests run on %s instead, which is slower\n' "$2" >&2
+fi`
+
+// wslRemoveCopy haalt de kopie van wslCopy weg, als die er is. Wat het commando nog liet draaien,
+// is net gestopt (wslRun); schrijft dat er toch nog in, dan lukt het de tweede keer, en anders
+// ruimt de volgende proef de rest op.
+const wslRemoveCopy = `if [ -n "$copy" ]; then cd / && { rm -rf -- "$copy" 2>/dev/null || { sleep 1; rm -rf -- "$copy" 2>/dev/null; }; }; fi`
 
 // wslPath is het pad in WSL van de Windows-map dir: C:\Users\x wordt /mnt/c/Users/x, zoals WSL de
 // schijven standaard koppelt. Een netwerkpad (\\server\share) en een map in WSL zelf (\\wsl$\...)

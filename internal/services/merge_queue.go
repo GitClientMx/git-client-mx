@@ -750,8 +750,9 @@ func (q *MergeQueue) prepare(ctx context.Context, main, root string, item QueueI
 
 // runTests draait command in een tijdelijke worktree met de proef-merge, en ruimt die daarna op;
 // in de shell van de app, of in WSL als de repository met hoofdwerkmap main dat zo heeft (zie
-// wsl.go). Een fout zegt dat er niet getest kon worden om iets buiten de branch: WSL of de gekozen
-// distributie ontbreekt, of de instellingen zijn niet te lezen.
+// wsl.go: daar in een kopie op het Linux-bestandssysteem). Een fout zegt dat er niet getest kon
+// worden om iets buiten de branch: WSL of de gekozen distributie ontbreekt, of de instellingen
+// zijn niet te lezen.
 func (q *MergeQueue) runTests(ctx context.Context, main, root, merge, command string) (QueueTest, error) {
 	environment, err := q.testEnvironment(main)
 	if err != nil {
@@ -786,7 +787,7 @@ func (q *MergeQueue) runTests(ctx context.Context, main, root, merge, command st
 	defer cancel()
 
 	start := time.Now()
-	code, err := q.runIn(testCtx, environment, dir, command, out)
+	code, err := q.runTrialIn(testCtx, environment, dir, command, out)
 	test.DurationMs = time.Since(start).Milliseconds()
 	test.ExitCode = code
 	test.TimedOut = errors.Is(testCtx.Err(), context.DeadlineExceeded)
@@ -850,7 +851,7 @@ func isTrial(path, trials string) bool {
 
 // staleTrialAge: zo oud is een tijdelijke worktree zeker een rest. Een proef leeft hoogstens het
 // uitchecken, testTimeout en removeTrial (een minuut); de rest is marge voor het uitchecken van
-// een grote repository.
+// een grote repository. In WSL ruimt wslCopy met dezelfde leeftijd de kopieën van de proeven op.
 const staleTrialAge = testTimeout + 10*time.Minute
 
 // RemoveStaleTrials haalt de tijdelijke worktrees van de wachtrij weg die een eerder proces liet

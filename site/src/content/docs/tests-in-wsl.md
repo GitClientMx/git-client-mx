@@ -125,6 +125,13 @@ problem.
 
 ## What is different in WSL
 
+- **It runs in a copy on the Linux file system.** The trial merge is checked out on Windows as always, then
+  copied to `~/.cache/git-client-mx/trials/` inside the distribution, and the command runs there. Linux reaches
+  the files on `C:` through a network protocol (`/mnt/c`), so every file a test opens, or `npm ci` writes, is a
+  round trip to Windows. In the copy it is not: with this app's own tests, `npm ci` took 106 seconds on `/mnt/c`
+  and 10 in the copy. Paths in the output point into the copy, which is removed when the tests end. If the copy
+  cannot be made, for example because the disk is full, the output says so and the tests run on `/mnt/c`:
+  slower, but the same tests.
 - **It is a login shell.** The command runs in `sh -l` of the distribution, with what `~/.profile` adds to the
   `PATH`.
 - **Line endings are LF.** The trial merge is checked out as git does on Linux, whatever `core.autocrlf` says on
@@ -137,7 +144,15 @@ problem.
   WSL.
 - **No silent fallback.** If WSL or the distribution is missing, the card says so and nothing goes to the agent.
   The app never falls back to `cmd.exe` by itself, because tests that pass on Windows prove something else.
-- **Bisect uses it too.** [Bisect](../bisect/) runs the same test command with the same choice.
+- **Bisect uses it too.** [Bisect](../bisect/) runs the same test command with the same choice, but without the
+  copy: it can test in your own working folder, and what the tests write there stays there.
+
+## Make it faster
+
+- **Give WSL more processors.** WSL 2 gets the number of processors and the memory that `%UserProfile%\.wslconfig`
+  allows, under `[wsl2]` as `processors=` and `memory=`. Test runners such as `go test` and Vitest use every core
+  they get, so a limit of 4 on a 16-core laptop makes the tests wait for the processor. Run `wsl --shutdown`
+  after changing the file.
 
 ## When it goes wrong
 
