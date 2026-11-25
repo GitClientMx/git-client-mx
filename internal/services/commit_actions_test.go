@@ -5,6 +5,37 @@ import (
 	"testing"
 )
 
+// Undo van een cherry-pick draait `reset --merge`; gestagede wijzigingen van daarna zouden verdwijnen.
+func TestUndoCherryPickBlockedByStagedChanges(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	ctx := context.Background()
+	e.commit("a.txt", "een\n")
+	e.git("switch", "--quiet", "-c", "feature")
+	e.commit("b.txt", "van feature\n")
+	picked := e.rev("HEAD")
+	e.git("switch", "--quiet", "main")
+
+	if err := e.operations.CherryPick(ctx, e.root, picked); err != nil {
+		t.Fatal(err)
+	}
+	e.write("a.txt", "gewijzigd\n")
+	e.write("nieuw.txt", "nieuw\n")
+	e.git("add", "a.txt", "nieuw.txt")
+
+	items, err := e.undo.List(ctx, e.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) == 0 || items[0].Kind != UndoCherryPick || items[0].Blocked != BlockedWorktreeChanged {
+		t.Fatalf("undo list = %+v, want cherry-pick blocked by worktree_changed", items)
+	}
+	assertCode(t, e.undo.Undo(ctx, e.root, items[0].ID), CodeUndoBlocked)
+	e.assertContent("nieuw.txt", "nieuw\n")
+	e.assertContent("a.txt", "gewijzigd\n")
+}
+
 func TestCherryPickAndRevert(t *testing.T) {
 	t.Parallel()
 
