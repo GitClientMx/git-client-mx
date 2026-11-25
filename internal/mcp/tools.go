@@ -1029,6 +1029,76 @@ func (t *Tools) showCommit(ctx context.Context, c call) (any, error) {
 // act voert een actie uit: alleen als de gebruiker de groep aanzette, en na toestemming. Elke
 // uitkomst komt in het auditlog.
 func (t *Tools) act(ctx context.Context, c call, group, toolName string, request ConfirmRequest, run func() (any, error)) (any, error) {
+	return t.actGuarded(ctx, c, group, toolName, request, nil, run)
+}
+
+// errChangedDuringConfirm is de melding als de toestand veranderde terwijl de gebruiker nog moest antwoorden.
+var errChangedDuringConfirm = toolError("The repository changed while the user was being asked (staged files, branch or commits differ from what the confirmation showed); nothing was done. Check get_status and ask again.")
+
+// stateGuard legt de toestand vast waarop de bevestiging gebaseerd is. De teruggegeven functie leest de
+// status opnieuw en geeft een fout als de vingerafdruk afwijkt; zo voert een actie nooit iets uit wat
+// de gebruiker niet zag, ook niet als de index of de branch tijdens het wachten (tot confirmTimeout)
+// door een tweede aanroep of de gebruiker is veranderd.
+func (t *Tools) stateGuard(root string, fingerprint func(services.Status) string, before services.Status) func(context.Context) error {
+	want := fingerprint(before)
+
+	return func(ctx context.Context) error {
+		status, err := t.services.Changes.Status(ctx, root)
+		if err != nil {
+			return err
+		}
+		if fingerprint(status) != want {
+			return errChangedDuringConfirm
+		}
+
+		return nil
+	}
+}
+
+// stagedFingerprint is de index (pad, oud pad en soort wijziging van elk gestaged bestand), de branch
+// en de lopende bewerking: precies wat de bevestiging van een commit laat zien.
+func stagedFingerprint(status services.Status) string {
+	parts := make([]string, 0, len(status.Files))
+	for _, f := range status.Files {
+		if f.Staged != services.ChangeNone || f.Conflict != services.ConflictNone {
+			parts = append(parts, fmt.Sprintf("%s\x00%s\x00%s\x00%s", f.Path, f.OrigPath, f.Staged, f.Conflict))
+		}
+	}
+	slices.Sort(parts)
+
+	return fmt.Sprintf("%s\x01%s\x01%s\x01%s", status.Head.Branch, status.Head.Commit, status.Operation.Kind, strings.Join(parts, "\x02"))
+}
+
+// stashFingerprint is de set bestanden die een stash meeneemt (gestaged, ongestaged en eventueel untracked).
+func stashFingerprint(untracked bool) func(services.Status) string {
+	return func(status services.Status) string {
+		parts := make([]string, 0, len(status.Files))
+		for _, f := range status.Files {
+			if f.Staged == services.ChangeUntracked && !untracked {
+				continue
+			}
+			parts = append(parts, fmt.Sprintf("%s\x00%s\x00%s\x00%s", f.Path, f.Staged, f.Unstaged, f.Conflict))
+		}
+		slices.Sort(parts)
+
+		return fmt.Sprintf("%s\x01%s\x01%s", status.Head.Branch, status.Operation.Kind, strings.Join(parts, "\x02"))
+	}
+}
+
+// syncFingerprint is de branch, zijn upstream en HEAD, plus bij een push het aantal commits dat meegaat.
+func syncFingerprint(withAhead bool) func(services.Status) string {
+	return func(status services.Status) string {
+		ahead := 0
+		if withAhead {
+			ahead = status.Ahead
+		}
+
+		return fmt.Sprintf("%s\x01%s\x01%s\x01%d", status.Head.Branch, status.Upstream, status.Head.Commit, ahead)
+	}
+}
+
+// actGuarded is act met een controle die na de goedkeuring en vóór de uitvoering draait.
+func (t *Tools) actGuarded(ctx context.Context, c call, group, toolName string, request ConfirmRequest, guard func(context.Context) error, run func() (any, error)) (any, error) {
 	request.Client, request.Tool, request.Repository = c.client, toolName, filepath.Base(c.root)
 	entry := AuditEntry{Client: c.client, Tool: toolName, Repository: request.Repository, Title: request.Title}
 
@@ -1052,6 +1122,14 @@ func (t *Tools) act(ctx context.Context, c call, group, toolName string, request
 		t.audit(entry, OutcomeRefused, "")
 
 		return nil, toolError("The user refused this action in Git Client MX; nothing was done. Do not try it again unless the user asks.")
+	}
+
+	if guard != nil {
+		if err := guard(ctx); err != nil {
+			t.audit(entry, OutcomeFailed, describe(err))
+
+			return nil, err
+		}
 	}
 
 	result, err := run()
@@ -1251,7 +1329,9 @@ func (t *Tools) commit(ctx context.Context, c call) (any, error) {
 
 	request := ConfirmRequest{Title: title, Details: details}
 
-	return t.act(ctx, c, groupCommit, "commit", request, func() (any, error) {
+	guard := t.stateGuard(c.root, stagedFingerprint, status)
+
+	return t.actGuarded(ctx, c, groupCommit, "commit", request, guard, func() (any, error) {
 		head, err := t.services.Commits.Commit(ctx, c.root, message, false)
 		if err != nil {
 			return nil, err
@@ -1349,7 +1429,7 @@ func (t *Tools) pull(ctx context.Context, c call) (any, error) {
 		request.Details = []string{"If the branches have diverged: " + map[services.PullStrategy]string{services.PullMerge: "merge", services.PullRebase: "rebase"}[strategy]}
 	}
 
-	return t.act(ctx, c, groupSync, "pull", request, func() (any, error) {
+	return t.actGuarded(ctx, c, groupSync, "pull", request, t.stateGuard(c.root, syncFingerprint(false), status), func() (any, error) {
 		outcome, err := t.services.Sync.Pull(ctx, c.root, strategy, false)
 		if err != nil {
 			return nil, err
@@ -1382,7 +1462,7 @@ func (t *Tools) push(ctx context.Context, c call) (any, error) {
 		request.Details = []string{fmt.Sprintf("%d commits to %s", status.Ahead, status.Upstream)}
 	}
 
-	return t.act(ctx, c, groupSync, "push", request, func() (any, error) {
+	return t.actGuarded(ctx, c, groupSync, "push", request, t.stateGuard(c.root, syncFingerprint(true), status), func() (any, error) {
 		if err := t.services.Sync.Push(ctx, c.root); err != nil {
 			return nil, err
 		}

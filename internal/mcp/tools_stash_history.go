@@ -165,7 +165,7 @@ func (t *Tools) stashPush(ctx context.Context, c call) (any, error) {
 		request.Details = append([]string{message, ""}, request.Details...)
 	}
 
-	return t.act(ctx, c, groupStash, "stash_push", request, func() (any, error) {
+	return t.actGuarded(ctx, c, groupStash, "stash_push", request, t.stateGuard(c.root, stashFingerprint(in.Untracked), status), func() (any, error) {
 		stash, err := t.services.Stashes.Push(ctx, c.root, in.Message, in.Untracked)
 		if err != nil {
 			return nil, err

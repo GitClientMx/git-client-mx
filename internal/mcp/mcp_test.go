@@ -86,9 +86,11 @@ type fakeApp struct {
 	actions settings.MCPActions
 	approve bool
 	err     error
-	asked   []ConfirmRequest
-	shown   []ShowRequest
-	audited []AuditEntry
+	// onConfirm draait terwijl de gebruiker nog moet antwoorden.
+	onConfirm func()
+	asked     []ConfirmRequest
+	shown     []ShowRequest
+	audited   []AuditEntry
 }
 
 func (f *fakeApp) State() GuiState { return f.state }
@@ -102,6 +104,9 @@ func (f *fakeApp) Confirm(_ context.Context, request ConfirmRequest) (bool, erro
 	defer f.mu.Unlock()
 
 	f.asked = append(f.asked, request)
+	if f.onConfirm != nil {
+		f.onConfirm()
+	}
 
 	return f.approve, f.err
 }
@@ -683,6 +688,31 @@ func TestCommitAndBranchActions(t *testing.T) {
 	}
 	if text, failed := r.call("push", `{}`); !failed || !strings.Contains(text, "turned off") {
 		t.Errorf("push while sync is off: %v, %q", failed, text)
+	}
+}
+
+func TestCommitRefusesWhenIndexChangesDuringConfirm(t *testing.T) {
+	t.Parallel()
+
+	r := newRepo(t)
+	r.app.actions = settings.MCPActions{Stage: true, Commit: true}
+	r.app.approve = true
+	r.ok("stage_files", `{"paths":["a.txt"]}`)
+	before := r.git("rev-parse", "HEAD")
+
+	r.app.onConfirm = func() {
+		if err := os.WriteFile(filepath.Join(r.dir, ".env"), []byte("SECRET=1\n"), 0o600); err != nil {
+			t.Error(err)
+		}
+		r.git("add", ".env")
+	}
+
+	text, failed := r.call("commit", `{"message":"Alleen a.txt"}`)
+	if !failed || !strings.Contains(text, "changed while the user was being asked") {
+		t.Errorf("commit after the index changed: %v, %q", failed, text)
+	}
+	if after := r.git("rev-parse", "HEAD"); after != before {
+		t.Errorf("HEAD moved from %s to %s", before, after)
 	}
 }
 
