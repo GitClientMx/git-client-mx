@@ -687,8 +687,9 @@ func withDefaults(m MCP) MCP {
 
 // Store leest en schrijft het instellingenbestand. Een Store is veilig voor gelijktijdig gebruik.
 type Store struct {
-	mu   sync.Mutex
-	path string
+	mu      sync.Mutex
+	path    string
+	warning string
 }
 
 // NewStore maakt een Store voor het bestand op path. Het bestand hoeft nog niet te bestaan.
@@ -784,11 +785,39 @@ func (s *Store) load() (data, error) {
 
 	var d data
 	if err := json.Unmarshal(content, &d); err != nil {
-		// Een kapot bestand mag de app niet blokkeren; de recente lijst is geen kostbaar bezit.
+		// Het bestand bevat kostbare instellingen (commando's, wachtrij, agentgroepen, notities).
+		// De app start met lege instellingen, maar het kapotte bestand wordt eerst opzijgezet: anders
+		// schrijft de volgende Set… er een lege staat overheen.
+		s.quarantine(err)
+
 		return data{}, nil
 	}
 
 	return d, nil
+}
+
+// quarantine hernoemt het kapotte instellingenbestand naar <bestand>.corrupt-<tijd> en onthoudt
+// een waarschuwing voor Warning.
+func (s *Store) quarantine(cause error) {
+	aside := fmt.Sprintf("%s.corrupt-%s", s.path, time.Now().UTC().Format("20060102T150405.000"))
+	if err := os.Rename(s.path, aside); err != nil {
+		s.warning = fmt.Sprintf("het instellingenbestand %s is kapot (%v) en kon niet worden opzijgezet: %v", s.path, cause, err)
+
+		return
+	}
+	s.warning = fmt.Sprintf("het instellingenbestand was kapot (%v); een kopie staat in %s en de app begon met lege instellingen", cause, aside)
+}
+
+// Warning geeft de waarschuwing over een kapot instellingenbestand dat bij het laden opzijgezet is,
+// en leegt die daarna. Is er niets aan de hand, dan is het resultaat leeg.
+func (s *Store) Warning() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	w := s.warning
+	s.warning = ""
+
+	return w
 }
 
 // save schrijft eerst naar een tijdelijk bestand en hernoemt dat daarna, zodat een crash

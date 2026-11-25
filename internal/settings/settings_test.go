@@ -269,3 +269,34 @@ func TestDiagnosticsHasCountsAndSwitchesButNoPathsOrHosts(t *testing.T) {
 		}
 	}
 }
+
+func TestCorruptSettingsFileIsSetAsideInsteadOfOverwritten(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(path, []byte(`{"recent": [`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store := NewStore(path)
+
+	recent, err := store.Recent()
+	if err != nil || len(recent) != 0 {
+		t.Fatalf("Recent() = %v, %v, want empty without error", recent, err)
+	}
+	if store.Warning() == "" {
+		t.Error("Warning() is empty after a corrupt file")
+	}
+	if store.Warning() != "" {
+		t.Error("Warning() was not cleared after reading")
+	}
+
+	if err := store.AddRecent("/tmp/repo", "repo", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	aside, err := filepath.Glob(path + ".corrupt-*")
+	if err != nil || len(aside) != 1 {
+		t.Fatalf("corrupt copies = %v (%v), want exactly one", aside, err)
+	}
+	content, err := os.ReadFile(aside[0])
+	if err != nil || string(content) != `{"recent": [` {
+		t.Errorf("corrupt copy = %q (%v), want the original bytes", content, err)
+	}
+}
