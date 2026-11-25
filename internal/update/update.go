@@ -47,6 +47,9 @@ var (
 	ErrSignature = errors.New("update: invalid signature on checksums")
 	// ErrChecksum betekent: de opgehaalde installer heeft niet de hash uit SHA256SUMS.
 	ErrChecksum = errors.New("update: checksum mismatch")
+	// ErrVersion betekent: de ondertekende versie in SHA256SUMS ontbreekt, wijkt af van de versie van
+	// de release, of is niet nieuwer dan de lopende versie (een downgrade met een oude handtekening).
+	ErrVersion = errors.New("update: signed version does not match release or is not newer")
 )
 
 // Source is waar de releases staan: een repository op een Forgejo-server.
@@ -112,6 +115,9 @@ type Client struct {
 	// PublicKey is de ed25519-sleutel waarmee SHA256SUMS ondertekend moet zijn. Zonder geldige
 	// sleutel haalt Download niets op.
 	PublicKey ed25519.PublicKey
+	// Current is de lopende versie: Download weigert een release waarvan de ondertekende versie
+	// daar niet nieuwer dan is.
+	Current string
 }
 
 // http geeft de HTTP-client, met redirects beperkt tot dezelfde server (zelfde schema en host)
@@ -303,6 +309,13 @@ func (c *Client) Download(ctx context.Context, r Release, dir string) (string, e
 		return "", err
 	}
 
+	// De tag uit de API is niet ondertekend; de versie in SHA256SUMS wel. Zonder deze controle kan
+	// iemand met schrijfrechten een oude, wel ondertekende release onder een hoog tagnummer zetten.
+	signed, ok := signedVersion(sums)
+	if !ok || signed != r.Version || !Newer(signed, c.Current) {
+		return "", ErrVersion
+	}
+
 	want, err := checksumFor(bytes.NewReader(sums), r.Installer.Name)
 	if err != nil {
 		return "", err
@@ -352,6 +365,27 @@ func (c *Client) Download(ctx context.Context, r Release, dir string) (string, e
 	}
 
 	return path, nil
+}
+
+// versionPrefix begint de regel in SHA256SUMS met de ondertekende versie. Het is een commentaarregel
+// voor sha256sum, dat hem overslaat.
+const versionPrefix = "# version "
+
+// signedVersion geeft de versie uit de regel "# version 0.21.0". Geen regel, of er zijn er meer dan
+// één (dubbelzinnig), geeft ok false.
+func signedVersion(sums []byte) (string, bool) {
+	var found string
+	count := 0
+
+	scanner := bufio.NewScanner(bytes.NewReader(sums))
+	for scanner.Scan() {
+		if v, ok := strings.CutPrefix(strings.TrimSpace(scanner.Text()), versionPrefix); ok {
+			found = strings.TrimSpace(v)
+			count++
+		}
+	}
+
+	return found, count == 1 && found != "" && scanner.Err() == nil
 }
 
 // verifySignature controleert de base64-handtekening sig over sums.

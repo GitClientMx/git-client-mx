@@ -34,7 +34,7 @@ func newUpdateEnv(t *testing.T, version string) *updateEnv {
 	sums := func() string {
 		sum := sha256.Sum256([]byte("MZ installer"))
 
-		return hex.EncodeToString(sum[:]) + "  git-client-mx-amd64-installer.exe\n"
+		return "# version 0.2.0\n" + hex.EncodeToString(sum[:]) + "  git-client-mx-amd64-installer.exe\n"
 	}
 
 	var server *httptest.Server
@@ -58,7 +58,7 @@ func newUpdateEnv(t *testing.T, version string) *updateEnv {
 	env.service = NewUpdateService(UpdateOptions{
 		Version:  version,
 		Settings: settings.NewStore(filepath.Join(t.TempDir(), "settings.json")),
-		Client:   &update.Client{HTTP: server.Client(), Source: update.Source{Host: "codeberg.org", Owner: "iemand", Repo: "app"}, API: server.URL + "/api/v1", Arch: "amd64", PublicKey: pub},
+		Client:   &update.Client{HTTP: server.Client(), Source: update.Source{Host: "codeberg.org", Owner: "iemand", Repo: "app"}, API: server.URL + "/api/v1", Arch: "amd64", PublicKey: pub, Current: version},
 		Dir:      t.TempDir(),
 		Launch: func(path string) error {
 			env.launched = append(env.launched, path)

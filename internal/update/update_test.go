@@ -71,7 +71,7 @@ func newForge(t *testing.T) *forge {
 
 	f := &forge{installer: []byte("MZ nep-installer"), status: http.StatusOK}
 	sum := sha256.Sum256(f.installer)
-	f.sums = hex.EncodeToString(sum[:]) + "  git-client-mx-amd64-installer.exe\n" + strings.Repeat("0", 64) + "  ander.zip\n"
+	f.sums = "# version 0.2.0\n" + hex.EncodeToString(sum[:]) + "  git-client-mx-amd64-installer.exe\n" + strings.Repeat("0", 64) + "  ander.zip\n"
 	f.key, f.private, _ = ed25519.GenerateKey(nil)
 
 	mux := http.NewServeMux()
@@ -109,7 +109,7 @@ func newForge(t *testing.T) *forge {
 }
 
 func (f *forge) client() *Client {
-	return &Client{HTTP: f.server.Client(), Source: Source{Host: "codeberg.org", Owner: "iemand", Repo: "app"}, API: f.server.URL + "/api/v1", Arch: "amd64", PublicKey: f.key}
+	return &Client{HTTP: f.server.Client(), Source: Source{Host: "codeberg.org", Owner: "iemand", Repo: "app"}, API: f.server.URL + "/api/v1", Arch: "amd64", PublicKey: f.key, Current: "0.1.0"}
 }
 
 func TestLatestAndDownload(t *testing.T) {
@@ -172,7 +172,7 @@ func TestDownloadNeedsInstallerAndChecksum(t *testing.T) {
 	}
 
 	// Een SHA256SUMS zonder de installer erin.
-	f.sums = strings.Repeat("0", 64) + "  ander.zip\n"
+	f.sums = "# version 0.2.0\n" + strings.Repeat("0", 64) + "  ander.zip\n"
 	if _, err := client.Download(context.Background(), release, t.TempDir()); !errors.Is(err, ErrNoInstaller) {
 		t.Errorf("installer niet in SHA256SUMS: %v", err)
 	}
@@ -229,7 +229,7 @@ func TestDownloadRejectsBadSignature(t *testing.T) {
 	old := base64.StdEncoding.EncodeToString(ed25519.Sign(f.private, []byte(f.sums)))
 	f.installer = []byte("MZ kwaadaardig")
 	sum := sha256.Sum256(f.installer)
-	f.sums = hex.EncodeToString(sum[:]) + "  git-client-mx-amd64-installer.exe\n"
+	f.sums = "# version 0.2.0\n" + hex.EncodeToString(sum[:]) + "  git-client-mx-amd64-installer.exe\n"
 	f.sig = old
 
 	dir := t.TempDir()
@@ -251,6 +251,47 @@ func TestDownloadRejectsBadSignature(t *testing.T) {
 
 	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
 		t.Errorf("er staan %d bestand(en) in dir", len(entries))
+	}
+}
+
+// De aanval uit #24: een geldige, oude handtekening onder een hoger tagnummer. De API zegt 0.2.0,
+// maar de ondertekende SHA256SUMS is van een oudere (of geen) versie.
+func TestDownloadRejectsSignedVersionMismatch(t *testing.T) {
+	sum := sha256.Sum256([]byte("MZ nep-installer"))
+	line := hex.EncodeToString(sum[:]) + "  git-client-mx-amd64-installer.exe\n"
+
+	tests := map[string]struct {
+		sums    string
+		current string
+	}{
+		"oudere ondertekende versie":   {"# version 0.1.5\n" + line, "0.1.0"},
+		"geen versieregel":             {line, "0.1.0"},
+		"twee versieregels":            {"# version 0.2.0\n# version 0.2.0\n" + line, "0.1.0"},
+		"lege versie":                  {"# version \n" + line, "0.1.0"},
+		"gelijk aan de lopende versie": {"# version 0.2.0\n" + line, "0.2.0"},
+		"ouder dan de lopende versie":  {"# version 0.2.0\n" + line, "0.3.0"},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			f := newForge(t)
+			f.sums = tt.sums // newForge tekent f.sums, dus de handtekening is geldig
+			client := f.client()
+			client.Current = tt.current
+
+			release, err := client.Latest(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			dir := t.TempDir()
+			if _, err := client.Download(context.Background(), release, dir); !errors.Is(err, ErrVersion) {
+				t.Fatalf("Download = %v, want ErrVersion", err)
+			}
+			if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+				t.Errorf("er staan %d bestand(en) in dir", len(entries))
+			}
+		})
 	}
 }
 
