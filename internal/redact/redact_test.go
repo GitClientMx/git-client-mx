@@ -66,3 +66,31 @@ func TestSecrets(t *testing.T) {
 		t.Errorf("Secrets veranderde gewone uitvoer:\n%s", got)
 	}
 }
+
+// Vormen die secretscan ook kent: de preview voor de assistent gaat alleen door Secrets.
+func TestSecretsSecretscanForms(t *testing.T) {
+	tests := []struct {
+		name, in, want string
+	}{
+		{"OpenAI", "key sk-proj-abcdefghijklmnopqrstuvwxyz0123456789ABCD", "key <redacted>"},
+		{"Google", "key AIzaSyA1234567890abcdefghijklmnopqrstuv", "key <redacted>"},
+		{"Stripe", "stripe sk_live_abcdefghij0123456789", "stripe <redacted>"},
+		{"npm", "//registry:_authToken=npm_abcdefghijklmnopqrstuvwxyz0123456789", "//registry:_authToken=<redacted>"},
+		{"AWS tijdelijk", "id ASIAABCDEFGHIJKLMNOP", "id <redacted>"},
+		{"ingesprongen toewijzing in diff", "+    password = \"hunter2\"", "+    password <redacted>"},
+		{"tab voor sleutel", "\tapi_token: abc", "\tapi_token: <redacted>"},
+		{"toewijzing midden in regel", `client.connect(host, password="correcthorsebatterystaple")`, `client.connect(host, password="<redacted>")`},
+		{"@ in wachtwoord", "origin\thttps://jan:p@ss@host.example/team/repo.git (fetch)", "origin\thttps://jan:<redacted>@host.example/team/repo.git (fetch)"},
+		{
+			"PEM-blok",
+			"before\n-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXk\nAAAA\n-----END OPENSSH PRIVATE KEY-----\nafter",
+			"before\n<redacted>\nafter",
+		},
+		{"PEM zonder einde", "+-----BEGIN RSA PRIVATE KEY-----\n+MIIEow", "+<redacted>"},
+	}
+	for _, tt := range tests {
+		if got := Secrets(tt.in); got != tt.want {
+			t.Errorf("%s: Secrets(%q)\n = %q\nwant %q", tt.name, tt.in, got, tt.want)
+		}
+	}
+}
