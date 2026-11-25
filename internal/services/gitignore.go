@@ -120,9 +120,9 @@ func (s *ChangesService) Ignore(ctx context.Context, root, file string, scope Ig
 	runner := s.workspace.git
 	full := filepath.Join(root, ".gitignore")
 
-	content, err := os.ReadFile(full)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return IgnoreResult{}, toError(err)
+	content, err := readIgnoreFile(full)
+	if err != nil {
+		return IgnoreResult{}, err
 	}
 	newline := "\n"
 	if strings.Contains(string(content), "\r\n") {
@@ -144,7 +144,7 @@ func (s *ChangesService) Ignore(ctx context.Context, root, file string, scope Ig
 		text += newline
 	}
 	text += pattern + newline
-	if err := os.WriteFile(full, []byte(text), 0o644); err != nil { //nolint:gosec // .gitignore is een gewoon bestand in de repository.
+	if err := writeIgnoreFile(full, []byte(text)); err != nil {
 		return IgnoreResult{}, toError(err)
 	}
 
@@ -165,6 +165,59 @@ func (s *ChangesService) Ignore(ctx context.Context, root, file string, scope Ig
 	}
 
 	return IgnoreResult{Pattern: pattern, Added: true, Tracked: tracked[:min(len(tracked), maxIgnoreTracked)]}, nil
+}
+
+// readIgnoreFile leest .gitignore, of niets als hij er niet is. Een link of ander niet-gewoon bestand wordt
+// geweigerd: een niet-vertrouwde repository kan .gitignore als link naar een bestand buiten de repository
+// aanleggen, en Ignore zou daar dan in schrijven.
+func readIgnoreFile(full string) ([]byte, error) {
+	info, err := os.Lstat(full)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, toError(err)
+	}
+	if !info.Mode().IsRegular() {
+		return nil, invalidArgument(".gitignore is not a regular file (a link or folder); it is left alone")
+	}
+
+	content, err := os.ReadFile(full)
+	if err != nil {
+		return nil, toError(err)
+	}
+
+	return content, nil
+}
+
+// writeIgnoreFile schrijft .gitignore via een tempbestand naast hem en een rename. Een link die er ondanks de
+// controle in readIgnoreFile tussenin komt, wordt zo vervangen en niet gevolgd.
+func writeIgnoreFile(full string, data []byte) error {
+	mode := os.FileMode(0o644)
+	if info, err := os.Lstat(full); err == nil && info.Mode().IsRegular() {
+		mode = info.Mode().Perm()
+	}
+
+	temp, err := os.CreateTemp(filepath.Dir(full), ".gitignore-*.tmp")
+	if err != nil {
+		return err
+	}
+	name := temp.Name()
+	_, err = temp.Write(data)
+	if closeErr := temp.Close(); err == nil {
+		err = closeErr
+	}
+	if err == nil {
+		err = os.Chmod(name, mode)
+	}
+	if err == nil {
+		err = os.Rename(name, full)
+	}
+	if err != nil {
+		_ = os.Remove(name)
+	}
+
+	return err
 }
 
 // StopTracking haalt de bestanden paths uit de index, zodat git ze niet meer volgt; ze blijven in de werkmap. Het

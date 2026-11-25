@@ -116,6 +116,61 @@ func TestIgnoreCreatesGitignoreAndKeepsCRLF(t *testing.T) {
 	e.assertContent(".gitignore", "a\r\nb\r\n/cache/\r\n")
 }
 
+func TestIgnoreRefusesGitignoreThatIsASymlink(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	e.commit("a.txt", "een\n")
+
+	outside := filepath.Join(t.TempDir(), "profile")
+	if err := os.WriteFile(outside, []byte("export A=1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(e.root, ".gitignore")); err != nil {
+		t.Skipf("symlinks are not available here: %v", err)
+	}
+
+	if _, err := e.changes.Ignore(context.Background(), e.root, "$(touch x).tmp", IgnoreName); err == nil {
+		t.Fatal("Ignore must refuse a .gitignore that is a symlink")
+	}
+
+	got, err := os.ReadFile(outside)
+	if err != nil || string(got) != "export A=1\n" {
+		t.Errorf("the file behind the link changed: %q, %v", got, err)
+	}
+	if info, err := os.Lstat(filepath.Join(e.root, ".gitignore")); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Errorf(".gitignore must stay as it was: %v, %v", info, err)
+	}
+}
+
+func TestWriteIgnoreFileReplacesALinkInsteadOfFollowingIt(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "profile")
+	if err := os.WriteFile(outside, []byte("keep\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	full := filepath.Join(dir, ".gitignore")
+	if err := os.Symlink(outside, full); err != nil {
+		t.Skipf("symlinks are not available here: %v", err)
+	}
+
+	if err := writeIgnoreFile(full, []byte("*.log\n")); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, _ := os.ReadFile(outside); string(got) != "keep\n" {
+		t.Errorf("the target of the link changed: %q", got)
+	}
+	if got, _ := os.ReadFile(full); string(got) != "*.log\n" {
+		t.Errorf(".gitignore = %q", got)
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 1 {
+		t.Errorf("a temp file was left behind: %v", entries)
+	}
+}
+
 func TestIgnoreReportsFilesThatStayTrackedAndStopTrackingRemovesThem(t *testing.T) {
 	t.Parallel()
 
