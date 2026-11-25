@@ -305,13 +305,19 @@ func TestPruneSnapshotsOlderThanAWeek(t *testing.T) {
 	e.commit("a.txt", "a\n")
 	e.write("a.txt", "een\n")
 	e.take()
-	// De reflog telt in seconden.
-	time.Sleep(1100 * time.Millisecond)
+	// De reflog telt in seconden, van de systeemklok. Wacht op die klok, niet een vaste tijd: zo
+	// blijven de twee snapshots ook bij een klok die verspringt (WSL) in verschillende seconden.
+	for first := time.Now().Unix(); time.Now().Unix() == first; {
+		time.Sleep(50 * time.Millisecond)
+	}
 	e.write("a.txt", "twee\n")
 	e.take()
 	list := e.snapshots()
 	if len(list) != 2 {
 		t.Fatalf("snapshots = %+v", list)
+	}
+	if !list[0].Time.After(list[1].Time) {
+		t.Fatalf("snapshots in dezelfde seconde: %v en %v", list[0].Time, list[1].Time)
 	}
 
 	// Nu: niets te oud.
