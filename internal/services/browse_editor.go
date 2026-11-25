@@ -85,6 +85,8 @@ func (s *BrowseService) open(editor, file string) error {
 			return &Error{Code: CodeEditorNotFound, Detail: editor}
 		case errors.Is(err, desktop.ErrEditorCommand):
 			return invalidArgument("the editor command is not valid")
+		case errors.Is(err, desktop.ErrUnsafeFile):
+			return invalidArgument("set an editor in the settings to open this file type")
 		case errors.Is(err, errors.ErrUnsupported):
 			return &Error{Code: CodeUnsupported, Detail: err.Error()}
 		default:

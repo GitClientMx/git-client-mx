@@ -13,6 +13,10 @@ import (
 // het programma dat Windows voor dit bestandstype kent als editor leeg is. De app wacht niet op de editor.
 func OpenFile(editor, file string) error {
 	if editor == "" {
+		if !SafeToOpenWithSystem(file) {
+			return ErrUnsafeFile
+		}
+
 		// rundll32 doet wat dubbelklikken in Verkenner doet, zonder shell die het pad kan lezen als commando.
 		cmd := exec.CommandContext(context.Background(), "rundll32.exe", "url.dll,FileProtocolHandler", file)
 		cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW}

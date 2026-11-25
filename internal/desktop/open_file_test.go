@@ -27,6 +27,33 @@ func TestSplitCommandKeepsQuotedPartsTogether(t *testing.T) {
 	}
 }
 
+func TestSafeToOpenWithSystemOnlyAllowsText(t *testing.T) {
+	t.Parallel()
+
+	for file, want := range map[string]bool{
+		`C:\r\notes.txt`:   true,
+		`C:\r\README.MD`:   true,
+		`/tmp/a/main.go`:   true,
+		`C:\r\Makefile`:    true,
+		`C:\r\.gitignore`:  true,
+		`C:\r\build.bat`:   false,
+		`C:\r\x.LNK`:       false,
+		`C:\r\a.exe`:       false,
+		`C:\r\a.hta`:       false,
+		`C:\r\a.js`:        false,
+		`C:\r\a.vbs`:       false,
+		`C:\r\a.cmd`:       false,
+		`C:\r\a.bat.`:      false,
+		`C:\r\a.bat `:      false,
+		`C:\r\a.txt:x.bat`: false,
+		`C:\r\a.unknown`:   false,
+	} {
+		if got := SafeToOpenWithSystem(file); got != want {
+			t.Errorf("SafeToOpenWithSystem(%q) = %v, want %v", file, got, want)
+		}
+	}
+}
+
 func TestSplitCommandRefusesAnEmptyOrUnclosedCommand(t *testing.T) {
 	t.Parallel()
 
