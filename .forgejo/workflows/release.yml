@@ -168,7 +168,9 @@ jobs:
             build/windows/nsis/project.nsi
           mkdir -p dist/release
           mv bin/git-client-mx-amd64-installer.exe dist/release/
-          (cd dist/release && sha256sum git-client-mx-amd64-installer.exe > SHA256SUMS)
+          # De versie gaat mee in de ondertekende data: de app weigert een release waarvan de tag niet
+          # gelijk is aan deze regel (downgrade met een oude handtekening). sha256sum slaat #-regels over.
+          (cd dist/release && { echo "# version ${VERSION}"; sha256sum git-client-mx-amd64-installer.exe; } > SHA256SUMS)
           cat dist/release/SHA256SUMS
           # SHA256SUMS.sig: zonder deze handtekening installeert de app de release niet.
           if [ -n "${UPDATE_SIGN_KEY:-}" ]; then

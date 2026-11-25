@@ -48,6 +48,7 @@ func newUpdateService(store *settings.Store, quit func()) *services.UpdateServic
 			Arch:      runtime.GOARCH,
 			UserAgent: "git-client-mx/" + appVersion,
 			PublicKey: key,
+			Current:   appVersion,
 		}
 	}
 
