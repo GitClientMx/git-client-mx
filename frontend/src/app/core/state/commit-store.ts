@@ -50,7 +50,8 @@ export class CommitStore {
     this.errorState.set(null);
 
     try {
-      this.repositories.updateHead(await (skipHooks ? this.backend.commitSkippingHooks(root, message, amend) : this.backend.commit(root, message, amend)));
+      // De HEAD hoort bij de repository waarin gecommit werd, ook als de gebruiker intussen van tab wisselde.
+      this.repositories.updateHead(root, await (skipHooks ? this.backend.commitSkippingHooks(root, message, amend) : this.backend.commit(root, message, amend)));
 
       return true;
     } catch (error) {
@@ -59,7 +60,11 @@ export class CommitStore {
       return false;
     } finally {
       this.committingState.set(false);
-      await this.changes.refresh();
+
+      // Een andere tab heeft zijn eigen verversing; de status van die tab hoeft hier niet mee.
+      if (root === this.repositories.repository()?.root) {
+        await this.changes.refresh();
+      }
     }
   }
 

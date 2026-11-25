@@ -196,10 +196,8 @@ export class RepositoryStore {
     return true;
   }
 
-  /** Werkt HEAD van de actieve repository bij, bijvoorbeeld na een commit of een nieuwe status. */
-  updateHead(head: Head): void {
-
-    const root = this.activeRoot();
+  /** Werkt HEAD van de repository op `root` bij, bijvoorbeeld na een commit of een nieuwe status; ook als die tab niet actief is. */
+  updateHead(root: string, head: Head): void {
 
     this.tabsState.update((tabs) => tabs.map((tab) => (tab.root === root ? { ...tab, head } : tab)));
   }

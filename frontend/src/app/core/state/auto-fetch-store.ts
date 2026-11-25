@@ -123,6 +123,11 @@ export class AutoFetchStore {
     try {
       const result = await this.backend.fetchInBackground(root);
 
+      // Intussen een andere tab actief: dit antwoord hoort bij de vorige repository.
+      if (root !== this.repositories.repository()?.root) {
+        return;
+      }
+
       // Een server die uit staat is geen fout: de volgende ronde probeert het weer.
       this.offline.set(result.offline);
       this.error.set(null);
@@ -136,7 +141,7 @@ export class AutoFetchStore {
       const appError = toAppError(error);
 
       // Bezig met iets anders is geen mislukking: de volgende keer weer.
-      if (appError.code !== 'busy' && appError.code !== 'cancelled') {
+      if (appError.code !== 'busy' && appError.code !== 'cancelled' && root === this.repositories.repository()?.root) {
         this.error.set(appError);
       }
     } finally {
