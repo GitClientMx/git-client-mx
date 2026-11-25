@@ -190,6 +190,27 @@ func installedText(installed []string) string {
 	return strings.Join(installed, ", ")
 }
 
+// runConfigured draait het testcommando van de repository in root in dir, op de plek die de
+// repository daarvoor koos (zie SetTestEnvironment): voor wie buiten de wachtrij dezelfde tests
+// draait, zoals bisect. Is WSL gekozen maar ontbreekt het, dan een fout; nooit stil cmd.exe.
+func (q *MergeQueue) runConfigured(ctx context.Context, root, dir, command string, out io.Writer) (int, error) {
+	rq, _, err := q.queueOf(ctx, root)
+	if err != nil {
+		return -1, err
+	}
+	environment, err := q.testEnvironment(rq.main)
+	if err != nil {
+		return -1, err
+	}
+	if environment.WSL {
+		if err := q.wslReady(ctx, environment.Distro); err != nil {
+			return -1, err
+		}
+	}
+
+	return q.runIn(ctx, environment, dir, command, out)
+}
+
 // runIn draait command in dir: in de shell van de app, of in WSL als environment dat zegt.
 func (q *MergeQueue) runIn(ctx context.Context, environment settings.TestEnvironment, dir, command string, out io.Writer) (int, error) {
 	if !environment.WSL {
