@@ -255,6 +255,7 @@ import { Release as UpdateRelease } from '@bindings/git-client-mx/internal/updat
 import { Browser, CancellablePromise, Events, Window } from '@wailsio/runtime';
 
 import { toAppError } from './app-error';
+import { checkedWebUrl } from './web-url';
 
 export type {
   AdversaryCheck,
@@ -2988,10 +2989,10 @@ export class Backend {
     return call(() => UpdateService.Install());
   }
 
-  /** Opent een adres in de browser van de gebruiker. */
+  /** Opent een http(s)-adres in de browser van de gebruiker; elk ander schema weigert het met `invalid_argument`. */
   openUrl(url: string): Promise<void> {
 
-    return call(() => Browser.OpenURL(url));
+    return call(async () => Browser.OpenURL(checkedWebUrl(url)));
   }
 
   /** Toont de opslaan-dialoog met `name` als voorstel; `null` als de gebruiker annuleert. */
