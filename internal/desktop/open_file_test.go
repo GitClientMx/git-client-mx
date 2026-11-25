@@ -44,7 +44,7 @@ func TestSafeToOpenWithSystemOnlyAllowsText(t *testing.T) {
 		`C:\r\a.vbs`:       false,
 		`C:\r\a.cmd`:       false,
 		`C:\r\a.bat.`:      false,
-		`C:\r\a.bat `:      false,
+		`C:\r\a.bat` + " ": false,
 		`C:\r\a.txt:x.bat`: false,
 		`C:\r\a.unknown`:   false,
 	} {
