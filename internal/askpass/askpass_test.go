@@ -144,6 +144,9 @@ func gitCredential(t *testing.T, server *Server, exe string) *exec.Cmd {
 
 	cmd := exec.CommandContext(t.Context(), "git", "credential", "fill")
 	cmd.Stdin = strings.NewReader("protocol=https\nhost=example.invalid\n\n")
+	// Een lege map: git hoeft geen repository te vinden. In de werkmap van het pakket kan een .git
+	// met een pad van een ander besturingssysteem staan (proefmerge-worktree, tests onder WSL).
+	cmd.Dir = t.TempDir()
 	cmd.Env = append(os.Environ(),
 		"GIT_CONFIG_NOSYSTEM=1",
 		"GIT_CONFIG_GLOBAL="+filepath.Join(t.TempDir(), "gitconfig"),
