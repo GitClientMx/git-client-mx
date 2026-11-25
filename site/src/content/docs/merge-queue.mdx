@@ -81,7 +81,8 @@ The command then runs in WSL:
 The card shows **WSL (Ubuntu-24.04)** next to the command, and an agent that gets a failure is told the
 tests ran on Linux. Stopping a test (**Remove**, **Retry**, a new commit) also stops what it started in WSL.
 If WSL or the distribution is missing, the card says so and nothing goes to the agent: the app never falls
-back to `cmd.exe` by itself. [Bisect](../bisect/) uses the same command, but still runs it in `cmd.exe`.
+back to `cmd.exe` by itself. [Bisect](../bisect/) uses the same command and the same choice, and stops with
+the same explanation when WSL is missing.
 On Linux and macOS there is no such choice: the command already runs in `sh`.
 
 ### Agent smells
