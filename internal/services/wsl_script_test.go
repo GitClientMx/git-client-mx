@@ -155,7 +155,7 @@ func TestWSLScriptKeepsGitOutOfTheTrialCheckout(t *testing.T) {
 	}
 
 	command := `cd pkg && printf '%s|' "$GIT_CEILING_DIRECTORIES" && git rev-parse --show-toplevel 2>&1; true`
-	code, out := startScript(t, dir, `C:	`, command, t.TempDir()).wait(t, 10*time.Second)
+	code, out := startScript(t, dir, "C:\t\x01", command, t.TempDir()).wait(t, 10*time.Second)
 	if code != 0 || !strings.HasPrefix(out, dir+"|") || !strings.Contains(out, "not a git repository") || strings.Contains(out, "C:/weg") {
 		t.Errorf("exitcode %d:\n%s", code, out)
 	}
