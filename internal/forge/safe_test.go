@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -67,4 +68,28 @@ func TestDetectSkipsPrivateHostWhenNotAllowed(t *testing.T) {
 	if got := d.Detect(context.Background(), remote); got != Unknown || calls.Load() != 0 {
 		t.Errorf("Detect = %q met %d verzoeken, wil Unknown zonder verzoeken", got, calls.Load())
 	}
+}
+
+func TestGuardPrivateRefusesNameResolvingToLoopback(t *testing.T) {
+	var hits int
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hits++ }))
+	defer srv.Close()
+
+	// "localhost" is een naam die bij het verbinden naar 127.0.0.1 wijst.
+	url := strings.Replace(srv.URL, "127.0.0.1", "localhost", 1)
+
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, url, http.NoBody)
+	if resp, err := guardPrivate(&http.Client{}, func(string) bool { return false }).Do(req); err == nil {
+		resp.Body.Close()
+		t.Fatal("verbinding naar een privéadres via een naam is toegestaan")
+	}
+	if hits != 0 {
+		t.Errorf("server kreeg %d verzoeken, wil 0", hits)
+	}
+
+	resp, err := guardPrivate(&http.Client{}, func(string) bool { return true }).Do(req)
+	if err != nil {
+		t.Fatalf("toegestane host mislukt: %v", err)
+	}
+	resp.Body.Close()
 }

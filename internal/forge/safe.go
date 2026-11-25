@@ -1,6 +1,7 @@
 package forge
 
 import (
+	"context"
 	"errors"
 	"net"
 	"net/http"
@@ -39,6 +40,71 @@ func safeClient(client *http.Client) *http.Client {
 
 	copied := *client
 	copied.CheckRedirect = checkRedirect
+
+	return &copied
+}
+
+// errPrivateAddress is de fout als een naam bij het verbinden naar een privé- of loopbackadres wijst.
+var errPrivateAddress = errors.New("forge: de naam wijst naar een privé- of loopbackadres")
+
+// guardPrivate geeft een kopie van client die bij het verbinden het adres controleert waar de naam
+// werkelijk naartoe wijst. IsPrivateHost ziet een naam niet; zonder deze controle kan een naam die naar
+// 127.0.0.1 of het eigen netwerk wijst de app blind laten vragen. De controle zit in de dial zelf: het
+// adres dat gecontroleerd is, is ook het adres waarmee verbonden wordt, dus DNS-rebinding tussen
+// controle en verbinding kan niet. allow mag een host alsnog toestaan. Een client met een eigen
+// Transport die geen *http.Transport is (tests), blijft zoals hij is.
+func guardPrivate(client *http.Client, allow func(host string) bool) *http.Client {
+	if client == nil {
+		client = http.DefaultClient
+	}
+
+	var transport *http.Transport
+	switch base := client.Transport.(type) {
+	case nil:
+		transport = http.DefaultTransport.(*http.Transport).Clone()
+	case *http.Transport:
+		transport = base.Clone()
+	default:
+		return client
+	}
+
+	dialer := &net.Dialer{Timeout: probeTimeout}
+	transport.DisableKeepAlives = true
+	transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		host, port, err := net.SplitHostPort(address)
+		if err != nil {
+			return nil, err
+		}
+
+		addrs, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+		if err != nil {
+			return nil, err
+		}
+
+		permitted := allow != nil && allow(host)
+		var last error
+		for _, addr := range addrs {
+			if !permitted && IsPrivateHost(addr.IP.String()) {
+				last = errPrivateAddress
+
+				continue
+			}
+
+			conn, err := dialer.DialContext(ctx, network, net.JoinHostPort(addr.IP.String(), port))
+			if err == nil {
+				return conn, nil
+			}
+			last = err
+		}
+		if last == nil {
+			last = errPrivateAddress
+		}
+
+		return nil, last
+	}
+
+	copied := *client
+	copied.Transport = transport
 
 	return &copied
 }

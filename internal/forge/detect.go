@@ -241,7 +241,13 @@ func (d *Detector) ask(ctx context.Context, target string, check func(*http.Resp
 		req.Header.Set("User-Agent", d.UserAgent)
 	}
 
-	client := safeClient(d.HTTP)
+	httpClient := d.HTTP
+	if d.AllowPrivate != nil {
+		// Ook een naam die naar een privéadres wijst, mag de app niet blind laten vragen.
+		httpClient = guardPrivate(httpClient, d.AllowPrivate)
+	}
+
+	client := safeClient(httpClient)
 	resp, err := client.Do(req)
 	if err != nil {
 		return probeAnswer{failed: true}
