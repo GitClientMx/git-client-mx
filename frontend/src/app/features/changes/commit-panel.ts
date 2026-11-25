@@ -294,12 +294,12 @@ export class CommitPanel {
       .map((file) => `${file.path}:${file.staged}`)
       .join('|'),
   );
-  private readonly checked = signal<{ review: Review; key: string; at: Date } | null>(null);
-  /** De laatste controle van Claude, als die nog over deze bestanden gaat. */
+  private readonly checked = signal<{ review: Review; key: string; root: string | null; at: Date } | null>(null);
+  /** De laatste controle van Claude, als die nog over deze bestanden in deze repository gaat. */
   protected readonly review = computed(() => {
     const checked = this.checked();
 
-    return checked !== null && checked.key === this.stagedKey() ? checked : null;
+    return checked !== null && checked.key === this.stagedKey() && checked.root === (this.repositories.repository()?.root ?? null) ? checked : null;
   });
   /** De bevindingen als kaarten, wat tegenhoudt eerst. */
   protected readonly findings = computed<FindingCard[]>(() =>
@@ -318,9 +318,26 @@ export class CommitPanel {
    * invullen zou getypte tekst overschrijven.
    */
   private prefilled: { merge: string; message: string } | null = null;
+  /** De repository waar de velden bij horen; wisselt die, dan worden ze geleegd. */
+  private currentRoot: string | null = null;
 
   constructor() {
 
+    // Een andere repository (tab) is een andere commit: concept, keuze en controle van de vorige gelden daar niet.
+    // Dit effect staat voor de prefill hieronder, zodat een merge in de nieuwe repository daarna nog invult.
+    effect(() => {
+      const root = this.repositories.repository()?.root ?? null;
+
+      untracked(() => {
+        if (root !== this.currentRoot) {
+          this.currentRoot = root;
+          this.prefilled = null;
+          this.lastSubject.set('');
+          this.lastOnRemote.set(null);
+          this.reset();
+        }
+      });
+    });
     effect(() => {
       const operation = this.operations.operation();
 
@@ -382,7 +399,13 @@ export class CommitPanel {
 
     void this.checkRemote();
 
+    const root = this.currentRoot;
     const message = splitMessage(await this.commits.lastMessage());
+
+    // Is de tab ondertussen gewisseld, dan hoort dit bericht bij de vorige repository.
+    if (root !== this.currentRoot) {
+      return;
+    }
 
     this.lastSubject.set(message.summary);
 
@@ -469,10 +492,11 @@ export class CommitPanel {
   protected async check(): Promise<void> {
 
     const key = this.stagedKey();
+    const root = this.repositories.repository()?.root ?? null;
     const review = await this.commits.review(sentGate(this.dialog));
 
     if (review !== null) {
-      this.checked.set({ review, key, at: new Date() });
+      this.checked.set({ review, key, root, at: new Date() });
     }
   }
 

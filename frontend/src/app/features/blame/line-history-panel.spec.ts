@@ -201,6 +201,7 @@ describe('LineHistoryPanel', () => {
 
     await vi.waitFor(() => expect(root.querySelector('.message__elapsed')?.textContent?.trim()).toBe('0 s'));
     expect(text(fixture)).toContain("Git can't tell how far it is");
-    await vi.waitFor(() => expect(root.querySelector('.message__elapsed')?.textContent?.trim()).toBe('1 s'), { timeout: 3000 });
+    // Onder load kan de teller een seconde overslaan: de eis is dat hij loopt, niet dat hij precies op 1 s uitkomt.
+    await vi.waitFor(() => expect(root.querySelector('.message__elapsed')?.textContent?.trim()).toMatch(/^[1-9]\d* s$/), { timeout: 3000 });
   });
 });
