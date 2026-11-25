@@ -137,6 +137,30 @@ func TestWSLScriptRunsTheCommand(t *testing.T) {
 	}
 }
 
+// Een worktree heeft een .git-bestand met een Windows-pad dat git in WSL niet kent; git in een
+// submap mag er niet door stranden.
+func TestWSLScriptKeepsGitOutOfTheTrialCheckout(t *testing.T) {
+	t.Parallel()
+
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is niet geïnstalleerd")
+	}
+
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".git"), []byte("gitdir: C:/weg/.git/worktrees/x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "pkg"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	command := `cd pkg && printf '%s|' "$GIT_CEILING_DIRECTORIES" && git rev-parse --show-toplevel 2>&1; true`
+	code, out := startScript(t, dir, `C:	`, command, t.TempDir()).wait(t, 10*time.Second)
+	if code != 0 || !strings.HasPrefix(out, dir+"|") || !strings.Contains(out, "not a git repository") || strings.Contains(out, "C:/weg") {
+		t.Errorf("exitcode %d:\n%s", code, out)
+	}
+}
+
 func TestWSLScriptSaysWhenItCannotReachTheFolder(t *testing.T) {
 	t.Parallel()
 
