@@ -729,6 +729,32 @@ func TestAuditLogIsKept(t *testing.T) {
 	}
 }
 
+func TestAuditLogSurvivesParallelCalls(t *testing.T) {
+	t.Parallel()
+
+	const calls = 40
+
+	dir := t.TempDir()
+	options := Options{Settings: settings.NewStore(filepath.Join(dir, "s.json")), Dir: dir, Token: NewToken()}
+	endpoint := NewEndpoint(options)
+
+	var wg sync.WaitGroup
+	for range calls {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			endpoint.Audit(AuditEntry{Tool: "push", Outcome: OutcomeRefused})
+		}()
+	}
+	wg.Wait()
+
+	// Wat op schijf staat moet de volledige lijst zijn, niet een oudere stand.
+	again := NewEndpointService(NewEndpoint(options))
+	if log := again.AuditLog(context.Background()); len(log) != calls {
+		t.Errorf("AuditLog on disk has %d entries, want %d", len(log), calls)
+	}
+}
+
 func TestEndpointOverHTTP(t *testing.T) {
 	t.Parallel()
 

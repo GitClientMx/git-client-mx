@@ -61,8 +61,9 @@ type Endpoint struct {
 	server  *Server
 	timeout time.Duration
 
+	saveMu  sync.Mutex // serialiseert Audit van lijst maken tot schrijven; altijd vóór mu
 	mu      sync.Mutex
-	token   string
+	token  string
 	copied  string
 	state   GuiState
 	pending map[string]chan bool
@@ -167,6 +168,11 @@ func (e *Endpoint) Confirm(ctx context.Context, request ConfirmRequest) (bool, e
 
 // Audit legt een actie vast, de nieuwste eerst, en bewaart het log.
 func (e *Endpoint) Audit(entry AuditEntry) {
+	// saveMu serialiseert maken én schrijven: anders kan een oudere lijst een nieuwere
+	// overschrijven, of botsen twee schrijvers op dezelfde tempnaam.
+	e.saveMu.Lock()
+	defer e.saveMu.Unlock()
+
 	e.mu.Lock()
 	e.audit = append([]AuditEntry{entry}, e.audit...)
 	if len(e.audit) > maxAudit {
