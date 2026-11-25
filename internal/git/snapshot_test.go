@@ -161,9 +161,19 @@ func TestSnapshotReflogListExpireAndDelete(t *testing.T) {
 	gitDir := filepath.Join(dir, ".git")
 	ref := SnapshotRefPrefix + "main"
 
-	snapshot := func(content string) string {
+	// De tijd van een reflogregel is de committerdatum, in seconden van de systeemklok. Een vaste
+	// slaap garandeert niet dat die klok verder is: Go slaapt op de monotone klok, en in WSL
+	// springt de systeemklok soms terug als hij met Windows gelijkloopt. Dan kreeg de tweede
+	// snapshot een eerdere tijd dan de eerste en bleef na ExpireSnapshots alles staan. Daarom zet
+	// GIT_COMMITTER_DATE de tijden vast, precies een seconde uit elkaar: de kleinste stap die de
+	// reflog kent, zodat de grens van ExpireSnapshots op de seconde getest wordt.
+	firstAt := time.Date(2020, 1, 1, 12, 0, 0, 0, time.UTC)
+	secondAt := firstAt.Add(time.Second)
+
+	snapshot := func(content string, at time.Time) string {
 		t.Helper()
 
+		runner.SetExtraEnv([]string{"GIT_COMMITTER_DATE=" + at.Format(time.RFC3339)})
 		write(t, dir, "a.txt", content)
 		tree, _, err := runner.WorktreeTree(ctx, dir, gitDir, maxTestFileBytes)
 		if err != nil {
@@ -180,11 +190,9 @@ func TestSnapshotReflogListExpireAndDelete(t *testing.T) {
 		return hash
 	}
 
-	first := snapshot("een\n")
-	// De reflog telt in seconden: de tweede komt een seconde later.
-	time.Sleep(1100 * time.Millisecond)
+	first := snapshot("een\n", firstAt)
 	write(t, dir, "nieuw.txt", "nieuw\n")
-	second := snapshot("twee\n")
+	second := snapshot("twee\n", secondAt)
 
 	refs, err := runner.SnapshotRefs(ctx, dir)
 	if err != nil {
@@ -204,11 +212,12 @@ func TestSnapshotReflogListExpireAndDelete(t *testing.T) {
 	if got := entries[0]; got.Ref != ref || got.Parent != head || got.Message != "Snapshot\n\nReason: test" || !slices.Equal(got.Files, []string{"a.txt", "nieuw.txt"}) {
 		t.Errorf("newest = %+v", got)
 	}
-	if !entries[0].Time.After(entries[1].Time) {
-		t.Errorf("times: %v, %v", entries[0].Time, entries[1].Time)
+	if !entries[0].Time.Equal(secondAt) || !entries[1].Time.Equal(firstAt) {
+		t.Errorf("times: %v, %v, want %v, %v", entries[0].Time, entries[1].Time, secondAt, firstAt)
 	}
 
-	// Alleen de oudste regel weg; de ref blijft op de nieuwste.
+	// Alleen de oudste regel weg, een seconde voor de grens; die van de grens zelf blijft, en de
+	// ref blijft op de nieuwste.
 	if err := runner.ExpireSnapshots(ctx, dir, ref, entries[0].Time); err != nil {
 		t.Fatal(err)
 	}
