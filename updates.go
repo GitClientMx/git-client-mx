@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/ed25519"
+	"encoding/base64"
 	"net/http"
 	"os"
 	"os/exec"
@@ -23,6 +25,10 @@ var appVersion = "0.1.0"
 // zoekt niet naar updates.
 var updateSource = ""
 
+// updateKey is de publieke ed25519-sleutel (base64) waarmee SHA256SUMS ondertekend is. De
+// release-build zet hem (-X main.updateKey=…); zonder sleutel zoekt de build niet naar updates.
+var updateKey = ""
+
 // newUpdateService maakt de UpdateService. Die zoekt alleen in een release-build voor Windows,
 // en niet in de servermodus: er is alleen een installer voor Windows.
 func newUpdateService(store *settings.Store, quit func()) *services.UpdateService {
@@ -34,12 +40,14 @@ func newUpdateService(store *settings.Store, quit func()) *services.UpdateServic
 		Quit:     quit,
 	}
 
-	if source, ok := update.ParseSource(updateSource); ok && !serverMode && runtime.GOOS == "windows" {
+	key, keyErr := base64.StdEncoding.DecodeString(updateKey)
+	if source, ok := update.ParseSource(updateSource); ok && keyErr == nil && len(key) == ed25519.PublicKeySize && !serverMode && runtime.GOOS == "windows" {
 		options.Client = &update.Client{
 			HTTP:      &http.Client{Timeout: 10 * time.Minute},
 			Source:    source,
 			Arch:      runtime.GOARCH,
 			UserAgent: "git-client-mx/" + appVersion,
+			PublicKey: key,
 		}
 	}
 

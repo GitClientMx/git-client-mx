@@ -2,7 +2,9 @@ package update
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -11,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -57,6 +60,9 @@ type forge struct {
 	server    *httptest.Server
 	installer []byte
 	sums      string
+	sig       string // leeg: naar sums berekend
+	key       ed25519.PublicKey
+	private   ed25519.PrivateKey
 	status    int
 }
 
@@ -66,6 +72,7 @@ func newForge(t *testing.T) *forge {
 	f := &forge{installer: []byte("MZ nep-installer"), status: http.StatusOK}
 	sum := sha256.Sum256(f.installer)
 	f.sums = hex.EncodeToString(sum[:]) + "  git-client-mx-amd64-installer.exe\n" + strings.Repeat("0", 64) + "  ander.zip\n"
+	f.key, f.private, _ = ed25519.GenerateKey(nil)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/repos/iemand/app/releases/latest", func(w http.ResponseWriter, _ *http.Request) {
@@ -79,10 +86,22 @@ func newForge(t *testing.T) *forge {
 			"published_at":"2026-11-14T10:00:00Z","assets":[
 			{"name":"git-client-mx-amd64-installer.exe","size":16,"browser_download_url":"%[1]s/attachments/installer"},
 			{"name":"git-client-mx-arm64-installer.exe","size":16,"browser_download_url":"%[1]s/attachments/arm"},
-			{"name":"SHA256SUMS","size":100,"browser_download_url":"%[1]s/attachments/sums"}]}`, base)
+			{"name":"SHA256SUMS","size":100,"browser_download_url":"%[1]s/attachments/sums"},
+			{"name":"SHA256SUMS.sig","size":88,"browser_download_url":"%[1]s/attachments/sig"}]}`, base)
 	})
 	mux.HandleFunc("/attachments/installer", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(f.installer) })
 	mux.HandleFunc("/attachments/sums", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(f.sums)) })
+	mux.HandleFunc("/attachments/sig", func(w http.ResponseWriter, _ *http.Request) {
+		if f.sig != "" {
+			_, _ = w.Write([]byte(f.sig))
+
+			return
+		}
+		_, _ = w.Write([]byte(base64.StdEncoding.EncodeToString(ed25519.Sign(f.private, []byte(f.sums)))))
+	})
+	mux.HandleFunc("/attachments/redirect", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "https://example.invalid/installer.exe", http.StatusFound)
+	})
 	f.server = httptest.NewServer(mux)
 	t.Cleanup(f.server.Close)
 
@@ -90,7 +109,7 @@ func newForge(t *testing.T) *forge {
 }
 
 func (f *forge) client() *Client {
-	return &Client{HTTP: f.server.Client(), Source: Source{Host: "codeberg.org", Owner: "iemand", Repo: "app"}, API: f.server.URL + "/api/v1", Arch: "amd64"}
+	return &Client{HTTP: f.server.Client(), Source: Source{Host: "codeberg.org", Owner: "iemand", Repo: "app"}, API: f.server.URL + "/api/v1", Arch: "amd64", PublicKey: f.key}
 }
 
 func TestLatestAndDownload(t *testing.T) {
@@ -194,5 +213,104 @@ func TestChecksumForReadsBinaryMode(t *testing.T) {
 	got, err := checksumFor(strings.NewReader(hash+" *setup.exe\n"), "setup.exe")
 	if err != nil || got != hash {
 		t.Fatalf("checksumFor = %q, %v", got, err)
+	}
+}
+
+func TestDownloadRejectsBadSignature(t *testing.T) {
+	f := newForge(t)
+	client := f.client()
+
+	release, err := client.Latest(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Een gemanipuleerde release: installer en sums vervangen, de handtekening is van de oude sums.
+	old := base64.StdEncoding.EncodeToString(ed25519.Sign(f.private, []byte(f.sums)))
+	f.installer = []byte("MZ kwaadaardig")
+	sum := sha256.Sum256(f.installer)
+	f.sums = hex.EncodeToString(sum[:]) + "  git-client-mx-amd64-installer.exe\n"
+	f.sig = old
+
+	dir := t.TempDir()
+	if _, err := client.Download(context.Background(), release, dir); !errors.Is(err, ErrSignature) {
+		t.Fatalf("Download = %v, want ErrSignature", err)
+	}
+
+	// Een sleutel van iemand anders, en geen sleutel.
+	f.sig = ""
+	other, _, _ := ed25519.GenerateKey(nil)
+	client.PublicKey = other
+	if _, err := client.Download(context.Background(), release, dir); !errors.Is(err, ErrSignature) {
+		t.Errorf("verkeerde sleutel: %v", err)
+	}
+	client.PublicKey = nil
+	if _, err := client.Download(context.Background(), release, dir); !errors.Is(err, ErrSignature) {
+		t.Errorf("zonder sleutel: %v", err)
+	}
+
+	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+		t.Errorf("er staan %d bestand(en) in dir", len(entries))
+	}
+}
+
+func TestDownloadNeedsSignature(t *testing.T) {
+	f := newForge(t)
+	client := f.client()
+
+	release, err := client.Latest(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	release.Signature = Asset{}
+
+	if _, err := client.Download(context.Background(), release, t.TempDir()); !errors.Is(err, ErrNoInstaller) {
+		t.Fatalf("zonder handtekening: %v", err)
+	}
+}
+
+func TestDownloadRefusesRedirectToOtherHost(t *testing.T) {
+	f := newForge(t)
+	client := f.client()
+
+	release, err := client.Latest(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	release.Installer.URL = f.server.URL + "/attachments/redirect"
+
+	if _, err := client.Download(context.Background(), release, t.TempDir()); err == nil || !strings.Contains(err.Error(), "redirect") {
+		t.Fatalf("Download via een redirect = %v", err)
+	}
+}
+
+func TestConcurrentDownloadsKeepAValidInstaller(t *testing.T) {
+	f := newForge(t)
+	client := f.client()
+
+	release, err := client.Latest(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dir := t.TempDir()
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			// Op Windows kan een rename over een bestand dat een ander net hernoemde even weigeren;
+			// het bestand zelf moet daarna in elk geval heel zijn.
+			_, _ = client.Download(context.Background(), release, dir)
+		}()
+	}
+	wg.Wait()
+
+	got, err := os.ReadFile(filepath.Join(dir, "git-client-mx-amd64-installer.exe"))
+	if err != nil || string(got) != string(f.installer) {
+		t.Fatalf("installer = %q, %v", got, err)
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 1 {
+		t.Errorf("er staan %d bestanden in dir, verwacht 1", len(entries))
 	}
 }

@@ -16,6 +16,10 @@
 #   bestanden, en lege notes aan beide kanten invullen (job `sync`). Opnieuw bouwen zou een installer met een
 #   andere checksum geven.
 #
+# Handtekening van SHA256SUMS (ed25519, build/release/sumsign): `go run ./build/release/sumsign -generate` maakt
+# het sleutelpaar. Secret UPDATE_SIGN_KEY (privé) en repositoryvariabele UPDATE_PUBLIC_KEY (openbaar, de app
+# krijgt hem mee met -X main.updateKey). Zonder publieke sleutel zoekt de gebouwde app niet naar updates.
+#
 # Secrets op de eigen Forgejo:
 # - ACCESS_TOKEN: een token van Codeberg met write:repository (en read:user voor site.yml). Voor de release hier
 #   is geen secret nodig: daar gebruikt de job zijn eigen token.
@@ -132,18 +136,21 @@ jobs:
 
       - name: App
         env:
+          # Variabele van de repository: de publieke sleutel waarmee de app SHA256SUMS controleert.
+          UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
           GOOS: windows
           GOARCH: amd64
           CGO_ENABLED: '0'
         run: >-
           go build -tags production -trimpath -buildvcs=false
-          -ldflags "-w -s -H windowsgui -X main.appVersion=${VERSION} -X main.updateSource=${UPDATE_SOURCE}"
+          -ldflags "-w -s -H windowsgui -X main.appVersion=${VERSION} -X main.updateSource=${UPDATE_SOURCE} -X main.updateKey=${UPDATE_PUBLIC_KEY}"
           -o bin/git-client-mx.exe .
 
       - name: Installer
         env:
           SIGN_PFX_BASE64: ${{ secrets.SIGN_PFX_BASE64 }}
           SIGN_PFX_PASSWORD: ${{ secrets.SIGN_PFX_PASSWORD }}
+          UPDATE_SIGN_KEY: ${{ secrets.UPDATE_SIGN_KEY }}
         run: |
           build/windows/sign.sh bin/git-client-mx.exe
           wails3 generate webview2bootstrapper -dir build/windows/nsis
@@ -158,6 +165,13 @@ jobs:
           mv bin/git-client-mx-amd64-installer.exe dist/release/
           (cd dist/release && sha256sum git-client-mx-amd64-installer.exe > SHA256SUMS)
           cat dist/release/SHA256SUMS
+          # SHA256SUMS.sig: zonder deze handtekening installeert de app de release niet.
+          if [ -n "${UPDATE_SIGN_KEY:-}" ]; then
+            go run ./build/release/sumsign dist/release/SHA256SUMS
+          elif [ "$PUBLISH" = true ]; then
+            echo "UPDATE_SIGN_KEY ontbreekt: een release zonder handtekening kan niet via de app worden bijgewerkt." >&2
+            exit 1
+          fi
 
       - name: Release-notes
         run: build/release/notes.sh "$GITHUB_REF_NAME" "$RUNNER_TEMP/notes.md"
