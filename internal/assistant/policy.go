@@ -108,6 +108,10 @@ func Check(args []string) (Verdict, error) {
 		return Verdict{}, errors.New("blame -S reads a file outside the repository; that is not allowed")
 	case slices.Contains(readOnly, sub):
 		return Verdict{Class: ClassRead}, nil
+	case (sub == "commit" || sub == "tag") && readsMessageFile(sub, rest):
+		// -F en --template lezen een bestand van overal en zetten de inhoud in het bericht; git log
+		// toont die daarna.
+		return Verdict{}, fmt.Errorf("%s -F/--file and -t/--template read a file outside the repository; that is not allowed (give the text with -m)", sub)
 	case sub == "commit" && hasShort(rest, "n"):
 		return Verdict{}, errors.New("commit -n skips the hooks; that is not allowed (give -m and the message as separate arguments)")
 	case sub == "rebase" && hasShort(rest, "x"):
@@ -322,6 +326,34 @@ func hasShort(args []string, letters string) bool {
 	return slices.ContainsFunc(args, func(arg string) bool {
 		return len(arg) > 1 && arg[0] == '-' && arg[1] != '-' && strings.ContainsAny(arg[1:], letters)
 	})
+}
+
+// readsMessageFile zegt of commit of tag een bericht uit een bestand haalt: -F/--file, en bij commit
+// ook -t/--template. Ook gebundeld (-aF), met de waarde eraan (-Fpad) en als afkorting (--fi, --templ).
+func readsMessageFile(sub string, rest []string) bool {
+	// Korte opties met een waarde: wat erna in hetzelfde argument staat, is die waarde ("-mFix").
+	withValue, banned := "mFCcuSn", "F"
+	longs := []string{"--file"}
+	if sub == "commit" {
+		banned += "t"
+		withValue += "t"
+		longs = append(longs, "--template")
+	}
+
+	for _, arg := range options(rest) {
+		if strings.HasPrefix(arg, "-") && !strings.HasPrefix(arg, "--") {
+			for _, letter := range arg[1:] {
+				if strings.ContainsRune(banned, letter) {
+					return true
+				}
+				if strings.ContainsRune(withValue, letter) {
+					break
+				}
+			}
+		}
+	}
+
+	return hasAny(options(rest), longs...) || anyPrefix(options(rest), "--file=", "--template=")
 }
 
 // optionName is de naam van een lange optie zonder waarde: "--sort" uit "--sort=-date". Leeg als
