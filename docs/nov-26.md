@@ -1,0 +1,641 @@
+# Werkvoorraad voor agents, 26 nov. 2026
+
+Dit zijn alle punten die op 25 nov. 2026 in `docs/` nog open stonden en die in de code zijn
+nagelopen. Wat al gedaan of besloten was, staat sinds `1b0a937` niet meer als open in de docs.
+
+Elk punt is één opdracht voor één agent in een eigen worktree. Lees eerst de **bron**: daar staat
+het hele voorstel. Dit document zegt wat er nog moet gebeuren. **Raakt** noemt de bestanden die
+waarschijnlijk veranderen. Punten die dezelfde bestanden raken, gaan na elkaar (zie *Volgorde*).
+De grootte komt uit de bron waar die er een gaf: **S** is een dag of minder, **M** een paar dagen,
+**L** een week of meer.
+
+Bij **eerst vragen** noemde het voorstel dit onderdeel bewust "niet" of "later". Schrijf dan eerst
+een kort ontwerp in het brondocument en meld met `report_status` `waiting` (met `options`) dat de
+gebruiker moet kiezen. Bouw pas na een ja.
+
+## Werkwijze voor elke agent
+
+- **Branch.** Werk in je eigen worktree op een eigen branch. Merge `main` in je branch voordat je
+  done meldt. Push niet en merge niet zelf in `main`.
+- **MCP.** Roep `who_edits` aan voordat je bestanden wijzigt, en `record_intent` na elke commit.
+  Meld `report_status` `done` als je klaar bent. Kijk daarna met `get_queue_feedback` wat de
+  wachtrij vond, en los dat op zonder tests over te slaan of meldingen te onderdrukken.
+- **Taal.** Commentaar, docs en commitberichten zijn Nederlands: een onderwerpregel plus toelichting,
+  afgebroken op ±72 tekens, zonder attributieregels. De interface is Engels en kort.
+- **Skills.** Laad `typescript-code-style` en `scss-conventions` voordat je TypeScript of SCSS
+  schrijft.
+- **Tests.** Draai nooit langer dan 2 minuten per run: zet een harde `timeout 120`. Draai alleen wat
+  je raakt, met `wails3 task test:changed` (Go in WSL, zie [ONTWIKKELEN.md](ONTWIKKELEN.md)). Draai
+  geen `go test ./...` en geen Go-tests native op Windows.
+- **Credentials.** Zet nooit een echte credential helper in een test: `credential.helper=manager`
+  wiste ooit echte logins.
+- **Forges.** De app is forge-neutraal: GitHub, GitLab en Forgejo/Codeberg zijn gelijkwaardig,
+  herkend aan de remote. Registreer geen kosten of tokens.
+- **Bindings.** Na een wijziging in de Go-API: `wails3 generate bindings -f '' -clean=true
+  -time-type=Date -ts`. De diff mag alleen toevoegen wat jij toevoegde. Werk ook
+  `frontend/src/app/core/wails/backend.ts` en `frontend/src/app/testing/fake-backend.ts` bij.
+- **Controles vóór done.** De Go-tests van je pakketten, `ng build` (nodig voor golangci-lint),
+  golangci-lint, ESLint, en Vitest van je specs.
+- **Verse worktree.**
+  - Er is nog geen `node_modules`: draai eerst `npm ci --no-audit --no-fund` in `frontend/`.
+  - Bouw `go build .` alleen met `-o` naar een tijdelijke map.
+  - Kijk vóór elke commit naar `git diff --cached --stat`: er mag geen `.exe` en geen
+    `frontend/dist` in staan.
+- **Preview.** Gebruik een eigen poort vanaf 9881; 9878 is van de hoofdsessie.
+- **Handleiding.** Een functie die de gebruiker ziet, is pas klaar met een bijgewerkte pagina in
+  `site/src/content/docs`.
+  - Neem knopnamen letterlijk uit de template.
+  - Maak screenshots met `npm run e2e:build` en daarna `npm run screenshots:guide` in `frontend`.
+  - Bekijk elk plaatje: dat het script slaagt, zegt niets over "Loading…" of een leeg paneel.
+- **Bron bijwerken.** Zet in het brondocument wat er nu is en wat nog niet, en vink het punt hier af.
+
+## Volgorde
+
+Werk met hooguit twee agents tegelijk: de laptop gaat vanaf drie agents swappen. Dit zijn de
+knooppunten waar agents elkaar raken:
+
+- `internal/services/merge_queue.go`: A1–A6, F66 en F76.
+- `frontend/src/app/features/dossiers/`: B1–B6.
+- Het merge-dossier (`internal/services/merge_dossier.go`,
+  `frontend/src/app/features/worktrees/merge-dossier-dialog.*`): veel F-punten.
+- Altijd: de bindings, `backend.ts` en `fake-backend.ts`.
+
+Voorstel, per regel twee punten die elkaar niet raken:
+
+1. A1 + B6
+2. A2 + C1
+3. A6 + E1
+4. A3 + B1
+5. A4 + D1
+6. B2 + D2
+7. B3 + E2
+8. B4 + D3
+9. B5 + C3
+10. Daarna A5 (na A3), C2, D4, D5, D6 en de F-punten. Bij F eerst die met waarde "Hoog" in
+    [nice/README.md](nice/README.md): 62, 65, 66, 67, 72, 73, 84 en 88.
+
+---
+
+## A. De merge-wachtrij sneller maken
+
+Bron: [ISSUE-MERGE-WACHTRIJ-SNELHEID.md](ISSUE-MERGE-WACHTRIJ-SNELHEID.md), met de metingen per
+fase. Code: `internal/services/merge_queue.go` en `internal/services/wsl.go`.
+
+### A1. Duur per fase meten en tonen (S)
+
+- **Nu:** `QueueTest.DurationMs` (`merge_queue.go:88`) is de duur van het hele testcommando.
+  Checkout, de kopie naar ext4 (WSL), het commando zelf en de Claude-review worden niet apart
+  gemeten. Tests en review lopen parallel, en `wg.Wait()` (`merge_queue.go:735`) wacht op de
+  langzaamste.
+- **Opdracht:** leg per ronde vast hoe lang elke fase duurde: checkout met kopie, testcommando,
+  review, en hoe lang er op de langzaamste gewacht werd. Zet de duren in `QueueItem`/`QueueTest` en
+  toon ze op de kaart in de wachtrij en in het merge-dossier, bijvoorbeeld "tests 44 s · review
+  1 min 12 s · checkout 3 s".
+- **Klaar als:** een ronde laat de duren zien. Er is een Go-test met een nep-runner en Vitest voor de
+  weergave.
+- **Raakt:** `merge_queue.go`, `wsl.go`, `merge_dossier.go`,
+  `features/worktrees/merge-queue.*` en `queue-card.ts` (de kaart), de bindings.
+
+### A2. WSL aanbieden bij het eerste testcommando (S)
+
+- **Nu:** het testcommando in WSL draaien is een stille keuze per repository
+  (`settings.TestEnvironment`, `UseWSL` en `wslReady` in `wsl.go`). In WSL op ext4 duurt de suite
+  ongeveer 2¾ minuut, in de Windows-shell veel langer.
+- **Opdracht:** stelt de gebruiker op Windows een testcommando in, of test de wachtrij voor het eerst,
+  en slaagt `wslReady`? Toon dan één keer het aanbod "Run tests in WSL (faster)", met uitleg. Ja zet
+  de keuze voor die repository, Nee wordt onthouden. Stap nooit over zonder klik.
+- **Klaar als:** het aanbod komt precies één keer, alleen als WSL bruikbaar is, en er zijn tests voor
+  de keuze en het onthouden.
+- **Raakt:** `wsl.go`, de instellingen, de plek in de frontend waar het testcommando wordt ingesteld.
+
+### A3. Eén blijvende proef-worktree per repository (M)
+
+- **Nu:** elke ronde maakt een nieuwe map (`trialPath`, `merge_queue.go:829`) en checkt alles uit.
+  In WSL kopieert `wslTrialScript` naar `~/.cache/git-client-mx/trials/`. De caches van npm en Go
+  beginnen dus elke ronde koud.
+- **Opdracht:** houd per repository één proef-worktree, en in WSL één kopie op ext4. Zet hem per
+  ronde op de proef-merge met `git checkout --detach <merge>` en ruim op zonder de genegeerde caches
+  weg te gooien. Beschrijf in het issue-document hoe je voorkomt dat een test slaagt op een
+  overblijfsel van een vorige ronde. Backports, bisect, de mutatiecheck en de semantische controle
+  gebruiken dezelfde trials-map: die mogen niet breken.
+- **Klaar als:** de tweede ronde op dezelfde repository hergebruikt de map, en het issue-document
+  toont metingen van vóór en na.
+- **Raakt:** `merge_queue.go`, `wsl.go`.
+
+### A4. Niet opnieuw testen na Land, als de gebruiker dat kiest (M)
+
+- **Nu:** `Land` (`merge_queue.go:417`) zet de andere items terug (`restart`, `merge_queue.go:943`).
+  Elk ervan doet daarna een volledige ronde opnieuw. Met N agents zijn dat tot N·(N+1)/2 rondes.
+- **Opdracht:** een instelling per repository, standaard uit. Staat hij aan, dan hoeft een item na
+  een Land niet opnieuw getest te worden als twee dingen gelden: zijn proef-merge past schoon op de
+  nieuwe basis, en zijn bestanden overlappen niet met die van het gelande item (zelfde logica als
+  `predict_merge` en `compare_refs`). Het item krijgt dan de status "ready, not retested", met de
+  reden op de kaart en in het dossier.
+- **Let op:** dit breekt de belofte "wat landt is precies wat getest is". Zeg in de UI dat een
+  semantische botsing mogelijk blijft (A hernoemt iets, B roept het aan).
+- **Klaar als:** er zijn Go-tests voor overlap, geen overlap en een conflict, en Vitest voor de
+  status.
+- **Raakt:** `merge_queue.go`, de instellingen, `merge-queue.*`, `queue-card.ts`.
+
+### A5. Speculatief testen (L, eerst vragen)
+
+- **Nu:** de wachtrij test één item tegelijk per repository.
+- **Opdracht:** test item 2 al op `basis + item 1` terwijl item 1 nog loopt, zoals de merge queue van
+  GitHub. Landt item 1, dan is item 2 al getest. Faalt item 1, dan begint item 2 opnieuw op de basis.
+  Schrijf eerst een ontwerp in het issue-document: hoeveel items vooruit, wat er gebeurt bij een
+  herstelronde, en wat dit aan CPU en geheugen op de laptop kost.
+- **Hangt af van:** A3.
+- **Klaar als:** de gebruiker het ontwerp heeft goedgekeurd, en daarna zijn er tests voor de drie
+  uitkomsten.
+
+### A6. De review houdt "ready" niet tegen (S)
+
+- **Nu:** `wg.Wait()` wacht ook op de Claude-review, dus een trage review houdt het item in `testing`.
+- **Opdracht:** zet het item op `ready` zodra de tests slagen. De review krijgt een eigen status
+  (running, done, failed) op de kaart en in het dossier. Land vraagt een bevestiging zolang de review
+  nog loopt of als hij bevindingen heeft.
+- **Klaar als:** er zijn tests voor "ready terwijl de review loopt" en voor "een review met bevinding
+  komt na ready".
+- **Raakt:** `merge_queue.go`, `merge-queue.*`, `queue-card.ts`, `merge_dossier.go`.
+
+---
+
+## B. De dossiers afmaken
+
+Bron: [ONTWERP-DOSSIERS.md](ONTWERP-DOSSIERS.md). De tabel "De soorten dossier" beschrijft elk vlak.
+Lees ook [ONTWERPTAAL.md](ONTWERPTAAL.md). Code: `frontend/src/app/features/dossiers/`, de
+bouwstenen in `frontend/src/app/shared/dossier/`.
+
+### B1. Review-dossier: opmerkingen bij de regel, en "Changed since round 1" (M)
+
+- **Nu:** opmerkingen staan onder de diff. De vergelijking met de vorige ronde bestaat in het
+  merge-dossier (`features/review/round-diff.ts`), maar niet als knop in de kop van het materiaal.
+- **Opdracht:**
+  - Toon de opmerkingen bij hun regel in de diff: die van de gebruiker (`local_review.go`) en die
+    van Claude.
+  - Zet de knop **Changed since round 1** in de kop van het materiaal; hij toont de range-diff
+    tegenover de vorige ronde.
+- **Raakt:** `review-dossier.*`, `review-evidence.ts`, `features/review/*`.
+
+### B2. Your work-dossier: voorgestelde commits, Kept out en geparkeerd werk (M)
+
+- **Nu:** het dossier toont "In the commit" en "Not in the commit", met daaronder het commitbericht.
+- **Opdracht:**
+  - **Grouped:** de wijzigingen als voorgestelde commits. Hergebruik de commit-splitser van 40
+    (`internal/services/split.go`, `features/history/split-dialog.ts`).
+  - **Kept out:** bestanden die de gebruiker bewust buiten de commit houdt, onthouden per
+    repository.
+  - **Bewijs:** een geparkeerde stash die dezelfde bestanden raakt.
+- **Raakt:** `work-dossier.*`, `work-evidence.ts`, en `stash.go` (alleen lezen).
+
+### B3. Conflict-dossier: twee kanten naast elkaar, en "Hand back to <agent>" (M)
+
+- **Nu:** het materiaal is de merge-editor zoals in Changes.
+- **Opdracht:**
+  - Zet de twee kanten naast elkaar, elk met **Take this**. Daaronder staat het resultaat, met het
+    voorstel van Claude en één zin waarom.
+  - Zit het conflict in een agent-worktree, dan komt bij de beslissing **Hand back to <agent>**. Die
+    stuurt het conflict als opdracht naar de agent, zoals Send back in de wachtrij
+    (`queue_feedback.go`).
+- **Raakt:** `conflict-dossier.*`, `conflict-evidence.ts`, de componenten van de merge-editor.
+
+### B4. Question-dossier: het plan als stappen, en "Stop the agent…" (M)
+
+- **Nu:** links staan de commits tot nu toe. Het plan van de agent kan pas getoond worden als hij het
+  meldt.
+- **Opdracht:**
+  - Laat `report_status` (`internal/mcp/tools.go:462`) optioneel een plan meesturen: een lijst stappen
+    en welke stap nu loopt. Bewaar het bij de agentstatus (`agent_status.go`) en toon het als
+    volgorde.
+  - **Stop the agent…** stopt na een bevestiging de terminal van de agent in de app
+    (`terminals.go`). De bevestiging zegt dat ongecommit werk blijft staan.
+- **Let op:** houd `report_status` achterwaarts compatibel. Werk de `instructions` en de pagina
+  `mcp.md` in de handleiding bij.
+- **Raakt:** `internal/mcp/tools.go`, `agent_status.go`, `terminals.go`, `question-dossier.*`.
+
+### B5. Get it back-dossier: zoeken, Copy old code, één bestand terug, en bewijs (M)
+
+- **Nu:** er is een tijdlijn per dag met filter, plus Undo this, Restore these files en Restore as a
+  branch.
+- **Opdracht:**
+  - Een zoekveld over de tijdlijn, op bestandsnaam en bericht.
+  - **Copy old code**: de oude inhoud naar het klembord.
+  - **Restore <bestand>** voor één bestand.
+  - In het bewijs: een agent die dat bestand bewerkt, en de tests die het raken.
+- **Raakt:** `restore-dossier.*`, `restore-timeline.ts`, `snapshots.go`.
+
+### B6. Een melding opent het dossier van de agent (S)
+
+- **Nu:** een klik op een melding van het besturingssysteem komt binnen in
+  `frontend/src/app/app.ts:163` (`onAttentionOpen`). Die gaat naar `/worktrees` en selecteert de
+  agent.
+- **Opdracht:** open het dossier dat bij de stand van de agent hoort:
+  - Waiting of Blocked: `/dossiers/question?worktree=<pad>`.
+  - Done of in de wachtrij: `/dossiers/review?worktree=<pad>`.
+  - Anders: de cockpit, zoals nu.
+
+  Hergebruik de indeling uit `features/dossiers/dossier-list.ts`. Pas ook de tekst in
+  `features/notices/notice-settings.ts` aan ("Clicking it opens the Worktrees…").
+- **Klaar als:** er is Vitest voor de drie gevallen.
+- **Raakt:** `app.ts`, `notice-settings.ts`, `dossier-list.ts`.
+
+---
+
+## C. De frontend opruimen
+
+Bron: [PLAN-ANGULAR-HERGEBRUIK.md](PLAN-ANGULAR-HERGEBRUIK.md).
+
+### C1. De instellingen op ActionState (S)
+
+- **Nu:** `core/state/action-state.ts` (busy en de laatste fout) zit in de stores. Deze componenten
+  hebben nog hun eigen `busy` met `try … finally`:
+  - `features/autostart/autostart-settings.ts`
+  - `features/credentials/`: `auth-retry.ts`, `forge-settings.ts`, `identity-settings.ts`,
+    `login-dialog.ts`, `login-settings.ts`, `signing-settings.ts`, `ssh-key-settings.ts`
+  - `features/settings/`: `agent-notes.ts`, `settings-page.ts`, `small-things-settings.ts`,
+    `snapshot-settings.ts`
+- **Opdracht:** zet ze om naar `ActionState`, zonder dat het gedrag verandert. Het plan sloeg
+  `login-dialog` bewust over, omdat annuleren daar een eigen afhandeling heeft. Zet die alleen om als
+  dat gedrag gelijk blijft.
+- **Klaar als:** de specs zijn ongewijzigd groen, ESLint is schoon, en de gebruiker ziet niets anders.
+
+### C2. FileDiffSelection, punt 5.3 (M, eerst vragen)
+
+- **Nu:** stash, worktree en history hebben elk een eigen substate voor "gekozen bestand plus diff".
+- **Opdracht:** vergelijk de drie stores. Schrijf in het plan wat gelijk is en wat niet, en of één
+  gedeelde vorm de moeite waard is of beter achterwege blijft. Bouw pas na een ja.
+
+### C3. Elke dialoog één keer bekijken (S)
+
+- **Nu:** de dialogen kregen gedeelde stijlen (`styles/_dialog.scss`, breedtes 420, 480 en 560 px).
+  Of iemand ze daarna allemaal heeft bekeken, staat nergens.
+- **Opdracht:** open elke dialoog in een preview op je eigen poort, maak een screenshot, en noteer
+  afwijkingen: afgekapte tekst, een verkeerde breedte, knoppen die onder elkaar vallen. Repareer
+  kleine dingen en meld de rest.
+- **Klaar als:** het plan heeft een lijst van de dialogen, met de uitslag per dialoog.
+
+---
+
+## D. Uit toekomst/
+
+Bron: [toekomst/README.md](toekomst/README.md), met de voorstellen in
+[toekomst/dagelijks.md](toekomst/dagelijks.md) en [toekomst/fundament.md](toekomst/fundament.md).
+
+### D1. Een patch toepassen (49, S)
+
+- **Nu:** Copy as patch en Save as patch bestaan (`internal/services/patches.go`,
+  `features/patches/patch-actions.ts`). Een patch toepassen kan nog niet.
+- **Opdracht:** **Apply patch…** in de palette en in Changes, uit een bestand of van het klembord.
+  - Eerst `git apply --check`, met een voorbeeld van wat er verandert. `--3way` is een keuze.
+  - Een patch in mailboxvorm (met een `From …`-kop) kan ook met `git am`.
+  - Maak vooraf een snapshot en zet een regel in Ongedaan maken.
+  - Test dat een pad buiten de repository geweigerd wordt.
+- **Klaar als:** er zijn Go-tests met een schone, een botsende en een kapotte patch, Vitest voor de
+  dialoog, en een handleidingpagina.
+
+### D2. Config met herkomst (48, S tot M)
+
+- **Nu:** `.gitignore`, hooks en remotes zijn er (`gitignore.go`, `remotes.go`), config niet.
+- **Opdracht:** een lijst uit `git config --list --show-origin --show-scope -z`, met per regel
+  sleutel, waarde, scope en bestand, plus een filter.
+  - Begin met alleen lezen.
+  - Bewerken is een tweede stap, voor een vaste lijst veilige sleutels. Nooit sleutels die een
+    programma starten: `core.editor`, `core.sshCommand`, `credential.helper`, `*.program`,
+    `alias.*`.
+- **Let op:** in config kunnen geheimen staan (een wachtwoord in een URL, `http.extraHeader`). Haal
+  waarden door `internal/redact` voordat je ze toont of logt.
+- **Klaar als:** er is een parser-test op `-z`-uitvoer, de parser zit ook in
+  `internal/git/fuzz_test.go`, en de weergave staat in Instellingen of in Repository health.
+
+### D3. Zoeken over alle repositories (52, M)
+
+- **Nu:** Search in files werkt voor één repository (`file_search.go`, route `/search`), en
+  zoeken met `-S` in History ook (`searchscan.go`).
+- **Opdracht:** een modus "All repositories" in Search. Dezelfde zoekopdracht (`git grep` in de
+  werkmap, en desgewenst `log -S`) loopt over de recente en geopende repositories. Per treffer staan
+  repository, bestand en regel; een klik opent de repository op die plek. Alleen lezen, afbreekbaar,
+  en met een limiet per repository.
+- **Klaar als:** er is een Go-test met twee repositories, Vitest, en een bijgewerkte handleiding.
+
+### D4. Sparse checkout en onderhoud (51, L)
+
+- **Nu:** partial en shallow clone zitten in Clone… (`clone.go`). Sparse checkout en
+  `git maintenance` zijn er niet.
+- **Opdracht:** twee delen.
+  1. **Sparse checkout:** een boom van mappen met vinkjes (`git sparse-checkout set --cone`), en
+     uitzetten met `disable`.
+  2. **Onderhoud** in Repository health (`health.go`):
+     - `count-objects -vH` tonen.
+     - `core.fsmonitor` en `core.untrackedCache` aan- en uitzetten.
+     - `git maintenance start` en `stop`; zeg erbij dat dit op Windows een geplande taak maakt.
+     - Een knop **Optimise** die uitlegt wat hij doet.
+
+  Bied Ongedaan maken waar dat kan.
+- **Let op:** een partial clone haalt bij Blame of een diff nog objecten op. Toon dat als wachten,
+  niet als fout.
+
+### D5. Prestatiemeting in CI (60, M)
+
+- **Nu:** er zijn geen benchmarks. De fuzz-tests voor de parsers zijn er wel.
+- **Opdracht:**
+  - Een generator voor een testrepository met veel commits (bijvoorbeeld 100.000), in een cachemap
+    en niet in de repo.
+  - Go-benchmarks voor `Log`, `Status` en de graph.
+  - Een drempel in `.forgejo/workflows/ci.yml` die faalt bij een duidelijke verslechtering.
+- **Let op:** de runner `knorretje` is de thuisserver. Laat de benchmark-job alleen op `main` of met
+  de hand lopen, niet bij elke push.
+- **Klaar als:** de cijfers uit een run in WSL staan in [ONTWIKKELEN.md](ONTWIKKELEN.md), en de
+  CI-job bestaat.
+
+### D6. 54–56 tegen GitHub en GitLab, met een token (S, vraagt de gebruiker)
+
+- **Nu:** `TestLiveForge` (`GCMX_LIVE_FORGE=1 go test ./internal/services -run TestLiveForge -v`)
+  test anoniem de lijsten van de tab Repository. De functies van 54, 55 en 56 zijn op GitHub en
+  GitLab alleen met nagebootste antwoorden getest:
+  - 54: de CI-fout naar de agent (`ci_feedback.go`).
+  - 55: status en opmerkingen van een pull request (`forge_request_status.go`).
+  - 56: issues (`issues.go`).
+- **Opdracht:** breid de livetest uit met deze drie, tegen een repository die de gebruiker aanwijst.
+  Het token komt uit een omgevingsvariabele: nooit in de repo, nooit in een log. Draai zelf wat
+  anoniem kan; de run met een token doet de gebruiker.
+- **Klaar als:** de test slaat over zonder de variabelen, de gebruiker heeft hem gedraaid, en de
+  uitkomst staat in `toekomst/README.md`.
+
+---
+
+## E. Restjes uit ROADMAP.md
+
+Bron: [ROADMAP.md](ROADMAP.md).
+
+### E1. Voortgang tijdens `log -L` (32, S)
+
+- **Nu:** `LineHistory` (`internal/services/linelog.go`) geeft pas iets terug als hij klaar is.
+  Zoeken met `-S` toont wel voortgang (`SearchProgress` in `searchscan.go`).
+- **Opdracht:** kijk hoe `searchscan.go` het totaal bepaalt en of dat bij `-L` ook kan. Kan het niet,
+  toon dan een teller van de gevonden commits en een knop Cancel.
+- **Klaar als:** er is een Go-test op een lange geschiedenis, Vitest, en de status van 32 in de
+  roadmap is bijgewerkt.
+
+### E2. Een oordeel van Claude over de agent-smells (21, S)
+
+- **Nu:** de smells (`queue_smells.go`) staan los van de Claude-review van een branch
+  (`BuildBranchReviewPrompt` in `internal/assistant/review.go`).
+- **Opdracht:** geef de smells mee in de review-prompt en laat Claude per smell zeggen of hij terecht
+  is, met de reden. Toon dat bij de smell in het dossier. Het blokkeert niets.
+- **Let op:** de route loopt via de Prompt-bouwer en `internal/redact`, en weigert met
+  `assistant_confirm_required` zolang `ConfirmBeforeSending` aan staat.
+
+---
+
+## F. Vervolgstappen van nice/ (62–88)
+
+Bron: [nice/README.md](nice/README.md) (kolom Status) en het themadocument dat erbij staat. Elk
+item heeft een eerste stap; hieronder staan de delen die nog open zijn.
+
+### F62. Afwijzingen worden regels ([leerlus](nice/leerlus.md))
+
+- **Nu:** Reject en Note in de wachtrij, de kandidaat-regels, en Suggest rules (`lessons.go`,
+  `internal/assistant/rules.go`, `features/worktrees/lessons.ts`).
+- **Open:**
+  - Een smell die de gebruiker niet wegklikte telt als gebeurtenis, en een opmerking bij Send to
+    agent (55, 65) ook.
+  - Regels voor `.claude/` naast CLAUDE.md.
+  - Regels automatisch voorstellen na een merge, in plaats van op verzoek (eerst vragen).
+
+### F63. Promptbibliotheek ([leerlus](nice/leerlus.md))
+
+- **Nu:** `prompt_library.go`, `features/worktrees/prompt-library.*`.
+- **Open:**
+  - Claude maakt een opdracht scherper, via de Prompt-bouwer van 72 (met preview).
+  - Een branch die buiten de wachtrij in `main` belandde, krijgt de uitkomst "merged" in plaats van
+    "open".
+
+### F64. Agent-profielen per soort taak ([leerlus](nice/leerlus.md))
+
+- **Nu:** `prompt_labels.go`. De drempel `MinPromptSample` (5) staat in `prompt_library.go:38`.
+- **Open:**
+  - Een label voor een branch die buiten de app gemaakt is.
+  - De drempel instelbaar maken.
+  - Claude die een label voorstelt (eerst vragen: het voorstel koos bewust voor niet raden).
+
+### F65. Inline review die naar de agent teruggaat ([review](nice/review.md))
+
+- **Nu:** `local_review.go`, `local_review_state.go`, `features/review/review-comments.ts`.
+- **Open:**
+  - Antwoorden van de agent per gesprek, bijvoorbeeld via een MCP-tool (eerst een ontwerp).
+  - Commentaar schrijven in het dossier zelf; dat sluit aan op B1.
+  - Een regel volgen over samengevoegde of verplaatste code. `structure.go` kent de verplaatste
+    blokken al.
+
+### F66. Range-diff tussen pogingen ([review](nice/review.md))
+
+- **Nu:** Compare with previous round (`features/review/round-diff.ts`).
+- **Open:**
+  - De rondes van de wachtrij als bron. De wachtrij bewaart nu alleen een teller; de tip per ronde
+    moet in `merge_queue.go` bewaard worden.
+  - Twee pogingen van best-of-N kiezen en vergelijken (`attempt-group.ts`).
+
+### F67. Intentie tegenover diff ([review](nice/review.md))
+
+- **Nu:** `dossier_scope.go`, `internal/assistant/scope_check.go`.
+- **Open (eerst vragen):**
+  - Het oordeel van Claude bewaren.
+  - Een bestand buiten de opdracht vanuit het dossier noteren als afwijzing van 62.
+
+### F68. Een tegenspeler-reviewer ([review](nice/review.md))
+
+- **Nu:** `adversary.go`, `features/worktrees/adversary.*`. Alleen Go.
+- **Open (eerst vragen):**
+  - De gevonden test als commit op een voorstel-branch.
+  - Een extra poort in de wachtrij.
+  - De uitkomst bewaren over een herstart.
+  - Andere talen dan Go.
+
+### F69. Mutatiecheck op nieuwe tests ([review](nice/review.md))
+
+- **Nu:** `mutation_check.go`, `mutation_sites.go`. Eén soort mutatie (vergelijkingen), alleen Go.
+- **Open:**
+  - Meer soorten mutaties: `return x` wordt de nulwaarde, `&&` wordt `||`, een grens ±1.
+  - Andere talen.
+  - Mutaties kiezen op hun kans om te overleven, in plaats van de eerste N.
+
+### F70. Een leesvolgorde voor grote diffs ([review](nice/review.md))
+
+- **Nu:** `read_order.go`, `features/review/read-order.*`.
+- **Open:**
+  - Vanuit de leesvolgorde in het dossier doorklikken naar het bestand in de diff.
+  - Een knop "alles gelezen" (eerst vragen).
+
+### F71. Herkomst van elke commit ([vertrouwen](nice/vertrouwen.md))
+
+- **Nu:** `provenance.go`, `provenance_share.go`, `features/history/origin-mark.ts`, de note
+  `refs/notes/agents-origin`.
+- **Open:** de herkomst per regel in Blame (`blame.go`): per blok welke agent het schreef.
+
+### F72. Preview van wat naar Claude gaat ([vertrouwen](nice/vertrouwen.md))
+
+- **Nu:** `internal/assistant/preview.go` en `core/state/prompt-gate.ts`. Vijf routes hebben geen
+  venster en weigeren zolang de bevestiging aan staat.
+- **Open:**
+  - Een venster Show what is sent voor die vijf: de branch-review van de wachtrij, het
+    merge-bericht, de scope-check, het gesprek met de assistent en de vragen aan de geschiedenis
+    (61). Bij de laatste twee is dat een preview per ronde.
+  - Losse regels doorstrepen; nu kan dat alleen per stuk.
+
+### F73. Geheimen vóór de commit ([vertrouwen](nice/vertrouwen.md))
+
+- **Nu:** `internal/secretscan`, `secrets.go`, de smell "possible secret" en de checklist met
+  filter-repo.
+- **Open:**
+  - Een smell "possible secret" in de wachtrij kunnen afzetten.
+  - Eerst vragen: een scan in de pre-commit-controle (er is geen eigen commandoregel-scanner).
+  - Eerst vragen: een wizard die de geschiedenis herschrijft (nu voert de app bewust niets uit).
+
+### F74. Een lokaal model voor de kleine dingen ([vertrouwen](nice/vertrouwen.md))
+
+- **Nu:** `internal/assistant/local.go`, alleen voor het commitbericht.
+- **Open:**
+  - De andere kleine functies via de lokale provider, zoals de titel van een branch en het label van
+    een taak.
+  - Een instelling per functie.
+  - Streaming.
+  - Een optionele API-sleutel voor een eindpunt dat er een vraagt. Die gaat in de kluis
+    (`internal/credstore`), nooit in `settings.json`.
+
+### F75. Hotspots en risicokaart ([geschiedenis](nice/geschiedenis.md))
+
+- **Nu:** `hotspots.go`, de tab Hotspots en het label in Changes.
+- **Open:**
+  - Het label in het merge-dossier. `merge_dossier.go` kent nu alleen het aantal bestanden; het moet
+    de paden meegeven.
+  - Hernoemingen volgen (nu `--no-renames`).
+  - De drempels instelbaar maken.
+  - Een telling over alle branches.
+
+### F76. Welke tests raakt deze diff? ([geschiedenis](nice/geschiedenis.md))
+
+- **Nu:** `dossier_related_tests.go`, `features/worktrees/related-tests.ts`.
+- **Open:**
+  - De snelle ronde als eerste stap in de wachtrij. Dat raakt `merge_queue.go`, dus pas na de
+    A-reeks.
+  - Een Go-module in een submap.
+  - JS- en PHP-tests draaien.
+  - `linelog` gebruiken voor co-change per regel.
+
+### F77. Bisect met een reproductie ([geschiedenis](nice/geschiedenis.md))
+
+- **Nu:** `bisect_repro.go`. De gebruiker plakt het script.
+- **Open:** een agent schrijft de reproductie. Start hem via `CreateAgents`, zoals bij 68; hij levert
+  alleen een script. De app controleert, zoals nu, dat het faalt op de foute en slaagt op de goede
+  commit.
+
+### F78. Verhalen bij een bestand of branch ([geschiedenis](nice/geschiedenis.md))
+
+- **Nu:** `internal/assistant/story.go` en `service_story.go` kunnen al `base..head`. De knop zit
+  alleen bij een bestand in Browse (`features/history/story-dialog.ts`).
+- **Open:** een knop Story in het merge-dossier, voor de branch.
+
+### F79. Onboarding-rondleiding ([geschiedenis](nice/geschiedenis.md))
+
+- **Nu:** `tour.go`, `features/history/repo-tour-dialog.ts`.
+- **Open:**
+  - Een voorstel als diff op ARCHITECTURE.md; de app schrijft niet zelf, net als bij Suggest rules.
+  - Een samenvatting van Claude via de Prompt-bouwer.
+  - Een melding dat de kaart verouderd is.
+  - Co-change per bestand.
+  - Een History-knop voor mappen in de root.
+
+### F80. Achtergrond-agents die alleen voorstellen ([agents slimmer](nice/agents-slimmer.md))
+
+- **Nu:** `routines.go`, `features/worktrees/routines.ts`. Eén ingebouwde routine met Run now.
+- **Open (eerst vragen):**
+  - Een planner met een ritme, zoals dagelijks of na elke merge.
+  - Eigen routines toevoegen en schrappen.
+
+  Het maximum aan open routine-branches blijft gelden.
+
+### F81. Semantische conflicten vooraf ([agents slimmer](nice/agents-slimmer.md))
+
+- **Nu:** `semantic_conflicts.go`. De waarschuwing toont de uitvoer van het controlecommando.
+- **Open:**
+  - De zin "A hernoemt Foo, B roept Foo aan". Haal hem uit de twee diffs: een identifier die A
+    weghaalt of hernoemt, en die in de toegevoegde regels van B staat.
+  - Tests in de controle.
+  - Het controlecommando voorstellen uit de projectbestanden: `go.mod` geeft `go build ./...`,
+    `package.json` geeft het build-script.
+
+### F82. Een gedeeld geheugen voor agents ([agents slimmer](nice/agents-slimmer.md))
+
+- **Nu:** `agent_notes.go`, `internal/mcp/tools_notes.go`, `features/settings/agent-notes.ts`. De
+  gebruiker kan notities lezen, bewerken en wissen.
+- **Open:**
+  - De gebruiker kan zelf een notitie toevoegen.
+  - Een koppeling met CLAUDE.md.
+  - Eerst vragen: notities automatisch meegeven aan nieuwe agents.
+  - De resource `gitmx://notes` hangt af van MCP-resources (zie G).
+
+### F83. Een overdracht tussen agents ([agents slimmer](nice/agents-slimmer.md))
+
+- **Nu:** `handover.go`, `features/worktrees/handover-dialog.ts`.
+- **Open:**
+  - Een samenvatting door Claude, via de Prompt-bouwer met preview.
+  - Een verse snapshot bij het overdragen (`snapshots.go`).
+
+### F84. Structurele diff ([git dieper](nice/git-dieper.md))
+
+- **Nu:** `structure.go`, zonder parser.
+- **Open:**
+  - Een samenvatting per commit in de lijst.
+  - Eerst vragen: hernoemde identifiers en een vergelijking per functie. Daar is een parser voor
+    nodig: tree-sitter is een grote afhankelijkheid, voor Go kan het met `go/parser`.
+
+### F85. Is dit al binnen? ([git dieper](nice/git-dieper.md))
+
+- **Nu:** `branch_cleanup.go`, `twins.go`, het label bij Clean up branches.
+- **Open:**
+  - Het label "already in main (same change)" bij gewone branches in Branches.
+  - "In welke takken zit het", voor backports (86).
+
+### F86. Backports naar release-takken ([git dieper](nice/git-dieper.md))
+
+- **Nu:** `backport.go`, `backport_pending.go`, `features/history/backport-dialog.ts`. Eén doeltak.
+- **Open:**
+  - Een backport via de wachtrij.
+  - Meerdere doeltakken tegelijk.
+  - Een testronde op de doeltak.
+
+### F87. Een graph met agent-lanes ([git dieper](nice/git-dieper.md))
+
+- **Nu:** `features/history/agent-lanes.ts`, `agent-lane-store.ts`.
+- **Open:**
+  - Een filter op één keten (44, `agent_chains.go`).
+  - Een lijn van ouder naar kind tussen twee branches.
+
+### F88. Merge-conflicten met intentie ([git dieper](nice/git-dieper.md))
+
+- **Nu:** `conflict_intents.go`. De opdracht komt alleen uit best-of-N-groepen.
+- **Open:**
+  - De opdracht van een losse agent. Haal die uit de promptbibliotheek van 63, die de opdracht per
+    branch bewaart.
+  - Bij een rebase de notes van de originele commits gebruiken voor "ons".
+  - Een aparte vlag als de intenties elkaar uitsluiten: een veld in het antwoord van Claude, getoond
+    als waarschuwing.
+
+---
+
+## G. Wacht op de gebruiker (geen opdracht voor een agent)
+
+- **Code-signing-certificaat en MSIX** ([PLAN.md](PLAN.md), "Nog open"). Dat kost geld.
+- **MCP-resources, stap B** ([MCP-RESOURCES-PROMPTS.md](MCP-RESOURCES-PROMPTS.md)). Het ontwerp raadt
+  het af tenzij er vraag naar komt. De resource `gitmx://notes` van F82 hangt ervan af.
+- **`stage_lines` via MCP** (ROADMAP 17). Dat vraagt eerst een ontwerp van de bevestiging.
+- **`gcmx://`-links** (59). Alleen bouwen als een agent of CI-bericht echt naar de app moet
+  verwijzen.
+- **Een GPG-sleutel maken of intrekken** (ROADMAP 37). Lage waarde.
+- **`processors=4` in `.wslconfig`.** Meer processors maakt Go en Vitest sneller, maar 4 is bewust
+  gekozen voor docker. Alleen voorstellen.
+- **Pushen.** Op 25 nov. stond `main` 11 commits voor op origin.
+
+**Bewust niet (niet oppakken):** een Nederlandse interface (58), macOS en Linux (38), vervolgvragen
+bij 61, een voorstel van Claude voor de commit-splitsing (40), vanzelf starten in de taakrij (43),
+en minder testfuncties tellen bij de smells (21).
