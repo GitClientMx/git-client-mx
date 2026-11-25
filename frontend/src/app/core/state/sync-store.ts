@@ -29,8 +29,8 @@ export class SyncStore {
   private readonly resultState = signal<SyncResult | null>(null);
 
   private current: Operation<unknown> | null = null;
-  /** De laatste fetch, pull of push, om na bijvoorbeeld opnieuw aanmelden te herhalen. */
-  private last: (() => Promise<unknown>) | null = null;
+  /** De laatste fetch, pull of push met de repository waarvoor hij startte, om na bijvoorbeeld opnieuw aanmelden te herhalen. */
+  private last: { root: string; run: () => Promise<unknown> } | null = null;
 
   /** De lopende operatie, of `null`. */
   readonly running = this.runningState.asReadonly();
@@ -55,7 +55,7 @@ export class SyncStore {
   /** Haalt alle remotes op. */
   fetch(): Promise<boolean> {
 
-    this.last = () => this.fetch();
+    this.last = this.withRoot(() => this.fetch());
 
     return this.run(SyncOperation.SyncFetch, (root) => this.backend.fetch(root), () => 'done');
   }
@@ -68,7 +68,7 @@ export class SyncStore {
    */
   async pull(strategy: PullStrategy = PullStrategy.PullAuto, remember = false): Promise<'ok' | 'needs_strategy' | 'failed'> {
 
-    this.last = () => this.pull(strategy, remember);
+    this.last = this.withRoot(() => this.pull(strategy, remember));
 
     const ok = await this.run(SyncOperation.SyncPull, (root) => this.backend.pull(root, strategy, remember), (outcome) => outcome);
 
@@ -94,7 +94,7 @@ export class SyncStore {
   /** Pusht de huidige branch; zonder upstream naar origin, die dan de upstream wordt. */
   push(): Promise<boolean> {
 
-    this.last = () => this.push();
+    this.last = this.withRoot(() => this.push());
 
     return this.run(SyncOperation.SyncPush, (root) => this.backend.push(root), () => 'done');
   }
@@ -102,7 +102,7 @@ export class SyncStore {
   /** Pusht de huidige branch ook naar `remote`, onder dezelfde naam; de upstream blijft. */
   pushTo(remote: string): Promise<boolean> {
 
-    this.last = () => this.pushTo(remote);
+    this.last = this.withRoot(() => this.pushTo(remote));
 
     return this.run(SyncOperation.SyncPush, (root) => this.backend.pushTo(root, remote), () => 'done');
   }
@@ -110,7 +110,7 @@ export class SyncStore {
   /** Pusht de huidige branch tot en met commit `hash`; de commits erna blijven hier. */
   pushUpTo(hash: string): Promise<boolean> {
 
-    this.last = () => this.pushUpTo(hash);
+    this.last = this.withRoot(() => this.pushUpTo(hash));
 
     return this.run(SyncOperation.SyncPush, (root) => this.backend.pushUpTo(root, hash), () => 'done');
   }
@@ -122,7 +122,7 @@ export class SyncStore {
    */
   updateSubmodules(paths: string[]): Promise<boolean> {
 
-    this.last = () => this.updateSubmodules(paths);
+    this.last = this.withRoot(() => this.updateSubmodules(paths));
 
     return this.run(SyncOperation.SyncSubmodules, (root) => this.backend.updateSubmodules(root, paths), () => 'done');
   }
@@ -130,7 +130,20 @@ export class SyncStore {
   /** Doet de laatste fetch, pull of push nog een keer, met dezelfde keuze voor merge of rebase. */
   async retry(): Promise<void> {
 
-    await this.last?.();
+    const last = this.last;
+
+    if (last === null) {
+      return;
+    }
+
+    // Een mislukte operatie van een andere tab opnieuw doen zou de nu getoonde repository pushen of pullen.
+    if (last.root !== this.repositories.repository()?.root) {
+      this.dismiss();
+
+      return;
+    }
+
+    await last.run();
   }
 
   /** Breekt de lopende operatie af; git stopt dan ook. */
@@ -144,6 +157,14 @@ export class SyncStore {
 
     this.errorState.set(null);
     this.resultState.set(null);
+  }
+
+  /** Bewaart `run` samen met de repository die nu actief is. */
+  private withRoot(run: () => Promise<unknown>): { root: string; run: () => Promise<unknown> } | null {
+
+    const root = this.repositories.repository()?.root;
+
+    return root === undefined ? null : { root, run };
   }
 
   private async run<T>(
@@ -174,7 +195,7 @@ export class SyncStore {
 
       if (operation === SyncOperation.SyncPush) {
         // De forge start de run van deze commit; de store volgt hem tot hij klaar is.
-        this.activity.follow(root, this.repositories.repository()?.head.commit ?? '');
+        this.activity.follow(root, this.repositories.tabs().find((tab) => tab.root === root)?.head.commit ?? '');
       }
 
       return true;

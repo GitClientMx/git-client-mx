@@ -79,9 +79,17 @@ describe('RepositoryStore', () => {
   it('werkt HEAD bij zonder de rest van de repository te veranderen', async () => {
     await store.open('C:\\projects\\demo');
 
-    store.updateHead({ branch: 'feature', commit: 'abc', detached: false, unborn: false });
+    store.updateHead(REPOSITORY.root, { branch: 'feature', commit: 'abc', detached: false, unborn: false });
 
     expect(store.repository()).toEqual({ ...REPOSITORY, head: { branch: 'feature', commit: 'abc', detached: false, unborn: false } });
+  });
+
+  it('werkt HEAD van de opgegeven root bij, niet van de actieve tab', async () => {
+    await store.open('C:\\projects\\demo');
+
+    store.updateHead('C:\\projects\\other', { branch: 'feature', commit: 'abc', detached: false, unborn: false });
+
+    expect(store.repository()).toEqual(REPOSITORY);
   });
 
   it('ververst de recente lijst na openen en vergeten', async () => {

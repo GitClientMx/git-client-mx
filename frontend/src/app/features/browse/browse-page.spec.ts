@@ -286,7 +286,7 @@ describe('BrowsePage', () => {
   });
 
   it('vraagt niets en legt uit waarom als de branch nog geen commits heeft', async () => {
-    TestBed.inject(RepositoryStore).updateHead({ branch: 'main', commit: '', detached: false, unborn: true });
+    TestBed.inject(RepositoryStore).updateHead(TestBed.inject(RepositoryStore).repository()!.root, { branch: 'main', commit: '', detached: false, unborn: true });
     const root = await show('');
 
     expect(root.textContent).toContain('no commits yet');

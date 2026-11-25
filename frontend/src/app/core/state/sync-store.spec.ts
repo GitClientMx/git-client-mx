@@ -66,6 +66,39 @@ describe('SyncStore', () => {
     expect(store.error()).toBeNull();
   });
 
+  it('herhaalt niets als de gebruiker na de fout naar een andere tab wisselde', async () => {
+    const repositories = TestBed.inject(RepositoryStore);
+    const other = { ...REPOSITORY, root: 'C:\\projects\\other', name: 'other' };
+
+    backend.push.mockReturnValueOnce(operation(undefined, new AppError('push_rejected', '')));
+    expect(await store.push()).toBe(false);
+
+    backend.openRepository.mockResolvedValueOnce(other);
+    await repositories.open(other.root);
+
+    await store.retry();
+
+    expect(backend.push).toHaveBeenCalledTimes(1);
+    expect(store.error()).toBeNull();
+  });
+
+  it('volgt na een push de commit van de repository waarin gepusht werd', async () => {
+    const repositories = TestBed.inject(RepositoryStore);
+    const follow = vi.spyOn(TestBed.inject(RepositoryActivityStore), 'follow');
+    const other = { ...REPOSITORY, root: 'C:\\projects\\other', name: 'other', head: { ...REPOSITORY.head, commit: 'other-commit' } };
+    let finish: () => void = () => undefined;
+
+    backend.push.mockReturnValueOnce({ ...operation(undefined), result: new Promise<void>((resolve) => (finish = resolve)) });
+    const pushing = store.push();
+
+    backend.openRepository.mockResolvedValueOnce(other);
+    await repositories.open(other.root);
+    finish();
+    await pushing;
+
+    expect(follow).toHaveBeenCalledWith(ROOT, REPOSITORY.head.commit);
+  });
+
   it('bewaart een fout, maar niet bij zelf annuleren', async () => {
     backend.push.mockReturnValueOnce(operation(undefined, new AppError('push_rejected', '')));
     expect(await store.push()).toBe(false);

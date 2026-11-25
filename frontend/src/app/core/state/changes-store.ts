@@ -374,17 +374,17 @@ export class ChangesStore {
 
     this.statusState.set(status);
     this.errorState.set(null);
-    this.updateHead(status.head);
+    this.updateHead(root, status.head);
     this.reconcileSelection();
     await this.loadDiff();
   }
 
-  private updateHead(head: Head): void {
+  private updateHead(root: string, head: Head): void {
 
-    const current = this.repositories.repository()?.head;
+    const current = this.repositories.tabs().find((tab) => tab.root === root)?.head;
 
     if (current?.branch !== head.branch || current.commit !== head.commit || current.detached !== head.detached || current.unborn !== head.unborn) {
-      this.repositories.updateHead(head);
+      this.repositories.updateHead(root, head);
     }
   }
 
