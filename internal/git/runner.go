@@ -19,6 +19,10 @@ import (
 )
 
 // hiddenArg staat in het commandolog en in een foutmelding op de plek van een argument dat er niet in hoort.
+// gitWaitDelay is hoe lang een aanroep na annuleren of afloop nog op de uitvoerpijpen wacht. Een
+// achtergebleven kindproces (hook, credential helper, ssh-ControlPersist) houdt ze anders open.
+const gitWaitDelay = 5 * time.Second
+
 const hiddenArg = "<hidden>"
 
 type hiddenArgsKey struct{}
@@ -174,6 +178,7 @@ func (r *Runner) runEnv(ctx context.Context, dir string, readOnly bool, input []
 	cmd.Dir = dir
 	cmd.Env = append(r.environment(), extraEnv...)
 	cmd.SysProcAttr = sysProcAttr()
+	cmd.WaitDelay = gitWaitDelay
 	if input != nil {
 		cmd.Stdin = bytes.NewReader(input)
 	}
@@ -237,6 +242,7 @@ func (r *Runner) Exec(ctx context.Context, dir string, readOnly bool, args ...st
 	cmd.Dir = dir
 	cmd.Env = append(r.environment(), noAbbreviations)
 	cmd.SysProcAttr = sysProcAttr()
+	cmd.WaitDelay = gitWaitDelay
 
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout

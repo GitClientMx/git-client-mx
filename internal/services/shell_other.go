@@ -6,6 +6,7 @@ import (
 	"context"
 	"io"
 	"os/exec"
+	"syscall"
 	"time"
 )
 
@@ -15,6 +16,9 @@ func runShell(ctx context.Context, dir, command string, out io.Writer) (int, err
 	cmd.Dir = dir
 	cmd.Stdout, cmd.Stderr = out, out
 	cmd.Env = ShellEnv()
+	// Eigen procesgroep, zodat bij annuleren ook npm test of go test stopt en niet alleen sh.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = 10 * time.Second
 
 	return exitCode(cmd.Run())

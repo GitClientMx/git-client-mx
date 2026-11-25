@@ -303,6 +303,7 @@ func (r *Runner) streamLines(ctx context.Context, dir string, args []string, onL
 	cmd.Dir = dir
 	cmd.Env = r.environment()
 	cmd.SysProcAttr = sysProcAttr()
+	cmd.WaitDelay = gitWaitDelay
 
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

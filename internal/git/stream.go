@@ -51,6 +51,7 @@ func (r *Runner) RunProgress(ctx context.Context, dir string, onProgress func(Pr
 	cmd.Dir = dir
 	cmd.Env = r.environment()
 	cmd.SysProcAttr = sysProcAttr()
+	cmd.WaitDelay = gitWaitDelay
 
 	var stdout bytes.Buffer
 	cmd.Stdout = &stdout
