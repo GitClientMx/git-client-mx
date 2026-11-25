@@ -75,6 +75,28 @@ describe('CommitPanel tijdens een bewerking', () => {
     expect(input?.value).toBe('Eigen bericht');
   });
 
+  it('leegt concept en keuze als een andere repository actief wordt', async () => {
+    backend.status.mockResolvedValue(status([file('a.txt', { staged: ChangeKind.ChangeModified })]));
+
+    const root = await render();
+    const input = root.querySelector<HTMLInputElement>('input[type="text"]');
+
+    if (input !== null) {
+      input.value = 'Bericht van A';
+      input.dispatchEvent(new Event('input'));
+    }
+
+    root.querySelectorAll<HTMLButtonElement>('.segmented button')[1]?.click();
+    await vi.waitFor(() => expect(root.querySelector('.commit__button-label')?.textContent).toContain('Amend'));
+
+    backend.openRepository.mockResolvedValue({ ...REPOSITORY, root: 'C:\\projects\\other', name: 'other' });
+    await TestBed.inject(RepositoryStore).open('C:\\projects\\other');
+    TestBed.tick();
+
+    await vi.waitFor(() => expect(input?.value).toBe(''));
+    expect(root.querySelector('.commit__button-label')?.textContent).not.toContain('Amend');
+  });
+
   it('commit een merge pas als alle conflicten weg zijn', async () => {
     backend.status.mockResolvedValue(status([file('a.txt', { conflict: ConflictKind.ConflictBothModified })], undefined, runningOperation()));
 
