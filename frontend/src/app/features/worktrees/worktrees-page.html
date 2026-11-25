@@ -52,45 +52,46 @@
 
 <div class="body" [style.--list-width.px]="listWidth()">
   <nav class="side" aria-label="Worktrees">
-    @if (errorMessage(); as message) {
-      <p class="side__message side__message--error">{{ message }}</p>
-    } @else if (!store.loaded()) {
-      <p class="side__message">Loading…</p>
-    } @else {
-      @for (section of sections(); track section.key) {
-        <h2 class="section" [class]="'section section--' + section.tone">
-          {{ section.title }} <span class="section__count">{{ section.rows.length }}</span>
-        </h2>
-        <ul class="rows" [attr.aria-label]="section.title">
-          @for (row of section.rows; track row.key) {
-            <li [class.group]="row.group !== null">
-              @if (row.group; as group) {
-                <button type="button" class="pick" [class.pick--selected]="isSelected(row)" [attr.aria-current]="isSelected(row) ? 'true' : null" [title]="group.task || group.name" (click)="chooseGroup(group)">
-                  <ng-container [ngTemplateOutlet]="rowBody" [ngTemplateOutletContext]="{ $implicit: row, name: group.name }" />
-                </button>
-              } @else if (row.worktree; as worktree) {
-                <button
-                  type="button"
-                  class="pick"
-                  [class.pick--child]="row.child"
-                  [class.pick--selected]="isSelected(row)"
-                  [attr.aria-current]="isSelected(row) ? 'true' : null"
-                  [title]="worktree.path"
-                  [cdkContextMenuTriggerFor]="worktreeMenu"
-                  [cdkContextMenuTriggerData]="{ $implicit: worktree }"
-                  (click)="choose(worktree)"
-                  (contextmenu)="choose(worktree)"
-                >
-                  <ng-container [ngTemplateOutlet]="rowBody" [ngTemplateOutletContext]="{ $implicit: row, name: row.child ? 'attempt ' + worktree.attempt : worktree.name }" />
-                </button>
-              }
-            </li>
-          }
-        </ul>
+    <!-- Alleen de lijst scrolt; Around the agents eronder blijft altijd in beeld. -->
+    <div class="side__list">
+      @if (errorMessage(); as message) {
+        <p class="side__message side__message--error">{{ message }}</p>
+      } @else if (!store.loaded()) {
+        <p class="side__message">Loading…</p>
+      } @else {
+        @for (section of sections(); track section.key) {
+          <h2 class="section" [class]="'section section--' + section.tone">
+            {{ section.title }} <span class="section__count">{{ section.rows.length }}</span>
+          </h2>
+          <ul class="rows" [attr.aria-label]="section.title">
+            @for (row of section.rows; track row.key) {
+              <li [class.group]="row.group !== null">
+                @if (row.group; as group) {
+                  <button type="button" class="pick" [class.pick--selected]="isSelected(row)" [attr.aria-current]="isSelected(row) ? 'true' : null" [title]="group.task || group.name" (click)="chooseGroup(group)">
+                    <ng-container [ngTemplateOutlet]="rowBody" [ngTemplateOutletContext]="{ $implicit: row, name: group.name }" />
+                  </button>
+                } @else if (row.worktree; as worktree) {
+                  <button
+                    type="button"
+                    class="pick"
+                    [class.pick--child]="row.child"
+                    [class.pick--selected]="isSelected(row)"
+                    [attr.aria-current]="isSelected(row) ? 'true' : null"
+                    [title]="worktree.path"
+                    [cdkContextMenuTriggerFor]="worktreeMenu"
+                    [cdkContextMenuTriggerData]="{ $implicit: worktree }"
+                    (click)="choose(worktree)"
+                    (contextmenu)="choose(worktree)"
+                  >
+                    <ng-container [ngTemplateOutlet]="rowBody" [ngTemplateOutletContext]="{ $implicit: row, name: row.child ? 'attempt ' + worktree.attempt : worktree.name }" />
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+        }
       }
-    }
-
-    <span class="side__spacer"></span>
+    </div>
 
     <!-- Rond de agents: de borden die vroeger bovenaan stonden, rechts te openen. -->
     <div class="boards">

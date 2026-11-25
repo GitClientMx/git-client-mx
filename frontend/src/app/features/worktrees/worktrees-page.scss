@@ -93,8 +93,18 @@
   min-width: 0;
   min-height: 0;
   padding: var(--space-2) var(--space-2) var(--space-3);
+  // Alleen als het venster lager is dan Around the agents zelf; anders scrolt &__list.
   overflow-y: auto;
   background: var(--color-bg);
+
+  // De lijst vult de ruimte boven Around the agents en scrolt zelf, zodat die borden altijd in
+  // beeld blijven, hoeveel agents er ook zijn.
+  &__list {
+    flex: 1;
+    min-height: 0;
+    margin-bottom: var(--space-3);
+    overflow-y: auto;
+  }
 
   &__message {
     margin: 0;
@@ -104,11 +114,6 @@
     &--error {
       color: var(--color-danger);
     }
-  }
-
-  &__spacer {
-    flex: 1;
-    min-height: var(--space-4);
   }
 }
 
@@ -261,6 +266,7 @@
 // Rond de agents: een rustig lijstje onderaan, zoals Look up in de werkbak.
 .boards {
   display: flex;
+  flex: none;
   flex-direction: column;
   gap: 2px;
   padding: var(--space-2) 6px;
