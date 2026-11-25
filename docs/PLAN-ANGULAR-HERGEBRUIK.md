@@ -9,7 +9,7 @@ De winst zit in een paar patronen die in de loop van de mijlpalen steeds opnieuw
 uitgeschreven. Hieronder staat per patroon hoe vaak het voorkomt, waar, en wat het gedeelde
 alternatief is, daarna de volgorde.
 
-Status: uitgevoerd op de branch `agent/code-review-angular`, zie "Uitgevoerd" onderaan. Alle stappen zijn gedragsbehoudend: geen wijziging in wat
+Status: uitgevoerd op de branch `agent/code-review-angular` en gemerged in `main` (18 nov. 2026), zie "Uitgevoerd" onderaan. Alle stappen zijn gedragsbehoudend: geen wijziging in wat
 de gebruiker ziet, behalve waar genoemd.
 
 ## Bevindingen
@@ -222,4 +222,4 @@ Alles in aparte commits; na elke stap lint, de Vitest-tests (316) en de producti
 ### Wat nog openstaat
 
 - 5.3 hierboven, en de settings-componenten (`identity-settings`, `login-settings`, `ssh-key-settings`, `settings-page`, `autostart-settings`): die hebben dezelfde `busy`/`try/finally` en kunnen met `ActionState` korter.
-- De Playwright-tests en de screenshots zijn niet opnieuw gedraaid. Elke dialoog moet één keer met het oog bekeken worden (zie "Controle per stap").
+- De Playwright-tests en de screenshots zijn sindsdien bijgewerkt en opnieuw gedraaid (22 en 23 nov. 2026). Of elke dialoog één keer met het oog bekeken is (zie "Controle per stap"), staat nergens vastgelegd.

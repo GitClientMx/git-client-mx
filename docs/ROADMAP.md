@@ -17,9 +17,9 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 9 | Vanzelf ophalen | Klaar (14 nov. 2026) |
 | 10 | Command palette en sneltoetsen | Klaar (14 nov. 2026) |
 | 11 | Meerdere repositories in tabs | Klaar (14 nov. 2026) |
-| 12 | CI op Codeberg | Klaar (14 nov. 2026); Actions nog aanzetten op Codeberg |
+| 12 | CI op Codeberg | Klaar (14 nov. 2026); sinds 23 nov. 2026 op de eigen runner in plaats van `codeberg-medium` |
 | 13 | End-to-end-tests met Playwright | Klaar (14 nov. 2026) |
-| 14 | Installer, auto-update en code signing | Klaar (14 nov. 2026); een certificaat en de eerste release zijn aan jou |
+| 14 | Installer, auto-update en code signing | Klaar (14 nov. 2026), releases sinds v0.2.0 (14 nov.); een certificaat is aan jou |
 | 15 | Credentials en identiteit | Klaar (17 nov. 2026) |
 | 16 | Agent-cockpit: worktrees en parallelle agents | Klaar (18 nov. 2026) |
 | 17 | MCP uitbreiden: meer lezen, daarna nieuwe actiegroepen | Fase 1, 2 en 3A klaar (18 nov. 2026); resources open |

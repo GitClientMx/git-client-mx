@@ -185,14 +185,14 @@ De grootste kans op falen is een handleiding die achterloopt. Drie maatregelen:
 - **Publiek:** ja, op Codeberg.
 - **Doelgroep:** lezers met enige ervaring met git. "Aan de slag" blijft dus kort en legt geen
   commit of branch uit; de begrippenlijst vangt de rest op.
-- **Framework:** nog open. Starlight is een kant-en-klaar documentatieraamwerk dat Markdown omzet
-  in een site met zijbalk, zoekfunctie en donker thema. De pagina's in `site/src/content/docs`
-  zijn gewone Markdown met een korte kop en werken ook met een ander raamwerk.
+- **Framework:** Starlight (`@astrojs/starlight` in `site/`), gepubliceerd op Codeberg Pages via
+  `.forgejo/workflows/site.yml`. De pagina's in `site/src/content/docs` zijn gewone Markdown met
+  een korte kop en werken ook met een ander raamwerk.
 - **Volgorde:** eerst de begrippenlijst en de "onbekende" pagina's. Geschreven: `glossary`,
   `bisect`, `lost-and-found`, `blame-and-line-history`, `interactive-rebase`, `compare`.
 
-Pagina's die de tekst al noemt maar nog niet bestaan: `merge-conflicts`, `history-actions` en
-`agent-cockpit`.
+De pagina's die de tekst al noemde maar toen nog niet bestonden (`merge-conflicts`,
+`history-actions` en `agent-cockpit`), staan er inmiddels; de site heeft 29 pagina's (25 nov. 2026).
 
 ## 10. Oorspronkelijke vragen
 

@@ -63,7 +63,7 @@ gevonden). Hieronder staat wat ik nog zou bouwen, op volgorde, en wat ik laat li
 
 | # | Wat | Waarom |
 |---|---|---|
-| 54, 55, 56 | Dezelfde dingen met GitHub en GitLab, en op een privé-repository met een token | Codeberg (Forgejo) is op 21 nov. 2026 tegen de echte dienst geprobeerd en vond twee fouten; de andere forges zijn alleen met nagebootste antwoorden getest |
+| 54, 55, 56 | Dezelfde dingen met GitHub en GitLab, en op een privé-repository met een token | Codeberg (Forgejo) is op 21 nov. 2026 tegen de echte dienst geprobeerd en vond twee fouten. Op 23 nov. 2026 zijn de lijsten van de tab Repository (runs, issues, pull requests) anoniem tegen echte Codeberg, GitHub en GitLab geprobeerd (`TestLiveForge`, zie [PLAN-REPOSITORY-TAB.md](../PLAN-REPOSITORY-TAB.md)); de functies van 54, 55 en 56 zelf zijn op GitHub en GitLab nog alleen met nagebootste antwoorden getest, en nergens op een privé-repository met een token |
 
 **Daarna bouwen.** Niets meer in volgorde: Absorb, 45, issues, 56, remotes, 48, fuzz-tests, 60, opmerkingen van reviewers, 55, en Rebase onto, 44, zijn klaar op 21 nov. 2026.
 

@@ -849,10 +849,9 @@ Opgeleverd:
   daarna weg; een build die toevallig liep tijdens een commit, nam het mee. `*.syso` staat nu
   in `.gitignore`.
 
-Nog te doen op Codeberg (niet vanuit de code):
-- Actions aanzetten: Instellingen → Eenheden → Overzicht.
-- De gedeelde runners zijn er alleen voor publieke repositories met een vrije licentie. Zonder
-  licentie: een eigen Forgejo-runner met het label `codeberg-medium`, of `runs-on` aanpassen.
+Achterhaald (23 nov. 2026): Actions aanzetten op Codeberg en een gedeelde runner zijn niet meer
+nodig. De workflows draaien op de eigen runner (`runs-on: knorretje`, commit `266d8d9`); zie CI in
+[ONTWIKKELEN.md](ONTWIKKELEN.md).
 
 Bewust nog niet:
 - Controleren of `frontend/bindings` bij de Go-code past (dat vraagt `wails3` in de CI).
@@ -1277,9 +1276,12 @@ commit-signing, auto-update.
 
 ## Nog open
 
-1. **Platforms**: alleen Windows, of ook macOS en Linux? Bepaalt de CI-matrix, en of de
-   prullenbak en een recursieve watcher ook daar nodig zijn.
-2. **Distributie**: NSIS-installer, updates en ondertekenen zijn er (nummer 14). Open: een
+1. **Distributie**: NSIS-installer, updates en ondertekenen zijn er (nummer 14). Open: een
    code-signing-certificaat (kost geld; zonder waarschuwt SmartScreen), en of er ook een MSIX
    voor de Microsoft Store komt.
-3. **App-icoon**: nu het standaard Wails-icoon (`build/appicon.png`).
+
+Afgehandeld:
+- **Platforms**: alleen Windows. macOS en Linux zijn *won't do* sinds 20 nov. 2026 (nummer 38 van
+  de roadmap); de CI op Linux blijft de enige dekking daarbuiten.
+- **App-icoon**: een eigen icoon sinds 14 nov. 2026 (`7a679e0`); het ontwerp staat in
+  [icon/ONTWERP.md](icon/ONTWERP.md).
