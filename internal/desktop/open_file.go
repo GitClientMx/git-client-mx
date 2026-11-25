@@ -13,14 +13,16 @@ var ErrEditorCommand = errors.New("the editor command is not valid")
 var ErrUnsafeFile = errors.New("this file type is not opened without an editor")
 
 // textExtensions zijn de extensies die het systeem als tekst toont. Een allowlist: wat hier niet in staat, wordt zonder
-// ingestelde editor niet geopend, omdat een onbetrouwbare repository het bestand kan bevatten.
+// ingestelde editor niet geopend, omdat een onbetrouwbare repository het bestand kan bevatten. Bewust niet opgenomen:
+// scripts die de standaardapp uitvoert (.py, .rb, .php, .mjs, .cjs), bestanden die in de browser draaien (.html, .htm,
+// .svg) en bestanden die in een spreadsheet formules uitvoeren (.csv, .tsv); ook .sql en .vue ontbreken.
 var textExtensions = map[string]bool{
-	".txt": true, ".md": true, ".markdown": true, ".rst": true, ".log": true, ".csv": true, ".tsv": true,
+	".txt": true, ".md": true, ".markdown": true, ".rst": true, ".log": true,
 	".json": true, ".jsonc": true, ".yaml": true, ".yml": true, ".toml": true, ".ini": true, ".cfg": true, ".conf": true,
-	".xml": true, ".html": true, ".htm": true, ".css": true, ".scss": true, ".less": true, ".svg": true,
-	".go": true, ".mod": true, ".sum": true, ".ts": true, ".tsx": true, ".jsx": true, ".mjs": true, ".cjs": true,
-	".py": true, ".rb": true, ".rs": true, ".java": true, ".kt": true, ".c": true, ".h": true, ".cc": true, ".cpp": true,
-	".hpp": true, ".cs": true, ".php": true, ".sql": true, ".vue": true, ".svelte": true, ".gradle": true,
+	".xml": true, ".css": true, ".scss": true, ".less": true,
+	".go": true, ".mod": true, ".sum": true, ".ts": true, ".tsx": true, ".jsx": true,
+	".rs": true, ".java": true, ".kt": true, ".c": true, ".h": true, ".cc": true, ".cpp": true,
+	".hpp": true, ".cs": true, ".svelte": true, ".gradle": true,
 	".gitignore": true, ".gitattributes": true, ".editorconfig": true, ".env": true, ".lock": true, ".patch": true, ".diff": true,
 }
 

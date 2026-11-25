@@ -162,7 +162,7 @@ func (s *BrowseService) SaveCopy(ctx context.Context, root, hash, file, target s
 	if err := validPath(file); err != nil {
 		return err
 	}
-	if err := validCopyTarget(target); err != nil {
+	if err := validCopyTarget(file, target); err != nil {
 		return err
 	}
 
@@ -198,10 +198,19 @@ func (s *BrowseService) requireFile(ctx context.Context, root, hash, file string
 	return &Error{Code: CodeNotFound, Detail: file}
 }
 
-// validCopyTarget controleert het doel van SaveCopy.
-func validCopyTarget(target string) error {
+// validCopyTarget controleert het doel van SaveCopy. De extensie van target moet die van het bestand in de repository zijn
+// (de opslaan-dialoog stelt die voor): zo kan een aanroep geen `.bat` of `.lnk` schrijven uit een tekstbestand, en is dit
+// de allowlist van PatchService.Save voor kopieën van willekeurige bestanden.
+func validCopyTarget(file, target string) error {
 	if target == "" || strings.ContainsRune(target, 0) || !filepath.IsAbs(target) {
 		return invalidArgument("choose an absolute file path")
+	}
+	// Windows laat afsluitende punten en spaties weg en kent alternatieve datastromen: `x.txt.` en `x.txt:y.bat`.
+	if base := filepath.Base(target); strings.HasSuffix(base, ".") || strings.HasSuffix(base, " ") || strings.Contains(base, ":") {
+		return invalidArgument("choose a plain file name")
+	}
+	if !strings.EqualFold(filepath.Ext(target), path.Ext(file)) {
+		return invalidArgument("save the copy with the extension of the file (" + path.Ext(file) + ")")
 	}
 	for _, part := range strings.Split(filepath.ToSlash(filepath.Dir(target)), "/") {
 		if strings.EqualFold(part, ".git") {
