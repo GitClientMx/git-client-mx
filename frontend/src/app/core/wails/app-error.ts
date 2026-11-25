@@ -110,6 +110,8 @@ export type ErrorCode =
   | 'assistant_nothing_selected'
   | 'update_failed'
   | 'update_checksum'
+  | 'update_signature'
+  | 'update_busy'
   | 'update_no_installer'
   | 'unknown';
 
@@ -221,6 +223,8 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'assistant_nothing_selected',
   'update_failed',
   'update_checksum',
+  'update_signature',
+  'update_busy',
   'update_no_installer',
 ];
 

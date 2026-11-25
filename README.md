@@ -241,7 +241,7 @@ pick up where you left off after a restart. There is a light and a dark theme.
 Windows 10 and 11 are supported today. Download the installer from the
 [releases page](https://codeberg.org/MartijnSchimmel/git-client-mx/releases). It installs per
 user, needs no administrator rights and keeps itself up to date: the app checks for a new
-release shortly after it starts and then daily, verifies the download against `SHA256SUMS`
+release shortly after it starts and then daily, verifies the download against `SHA256SUMS` (signed with the key built into the app)
 and only installs when you choose **Update**. You can switch this off in **Settings**.
 
 You need [git](https://git-scm.com/downloads) 2.40 or newer. Git for Windows includes the Git

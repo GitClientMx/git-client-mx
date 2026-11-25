@@ -1,14 +1,19 @@
 // Package update zoekt de nieuwste release van de app in een Forgejo-repository (Codeberg) en
-// haalt de installer op, gecontroleerd met de SHA-256 uit SHA256SUMS van dezelfde release.
+// haalt de installer op, gecontroleerd met de SHA-256 uit SHA256SUMS van dezelfde release. Die
+// SHA256SUMS is zelf ondertekend (ed25519, SHA256SUMS.sig): de publieke sleutel zit in de build,
+// zodat wie alleen de release-bestanden overneemt geen eigen installer kan laten installeren.
 //
-// De release-workflow (.forgejo/workflows/release.yml) maakt die release: de installer, en
-// SHA256SUMS met de hash ervan.
+// De release-workflow (.forgejo/workflows/release.yml) maakt die release: de installer,
+// SHA256SUMS met de hash ervan, en de handtekening daarover.
 package update
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"crypto/ed25519"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -26,6 +31,9 @@ import (
 // ChecksumsName is de naam van het bestand met de hashes in een release.
 const ChecksumsName = "SHA256SUMS"
 
+// SignatureName is de naam van de handtekening over SHA256SUMS: een ed25519-handtekening, in base64.
+const SignatureName = "SHA256SUMS.sig"
+
 // maxInstaller is de grootste installer die we ophalen; de echte is een paar tientallen MB.
 const maxInstaller = 300 << 20
 
@@ -35,6 +43,8 @@ var (
 	// ErrNoInstaller betekent: de release heeft geen installer voor dit platform, of geen
 	// SHA256SUMS om hem mee te controleren.
 	ErrNoInstaller = errors.New("update: release has no installer with checksum")
+	// ErrSignature betekent: SHA256SUMS heeft geen geldige handtekening van de sleutel in de build.
+	ErrSignature = errors.New("update: invalid signature on checksums")
 	// ErrChecksum betekent: de opgehaalde installer heeft niet de hash uit SHA256SUMS.
 	ErrChecksum = errors.New("update: checksum mismatch")
 )
@@ -84,6 +94,8 @@ type Release struct {
 	// Installer en Checksums zijn leeg als de release ze niet heeft.
 	Installer Asset `json:"installer"`
 	Checksums Asset `json:"checksums"`
+	// Signature is de handtekening over Checksums.
+	Signature Asset `json:"signature"`
 }
 
 // Client praat met de API van de Forgejo-server.
@@ -97,6 +109,32 @@ type Client struct {
 	Arch string
 	// UserAgent gaat mee met elk verzoek, als hij er is.
 	UserAgent string
+	// PublicKey is de ed25519-sleutel waarmee SHA256SUMS ondertekend moet zijn. Zonder geldige
+	// sleutel haalt Download niets op.
+	PublicKey ed25519.PublicKey
+}
+
+// http geeft de HTTP-client, met redirects beperkt tot dezelfde server (zelfde schema en host)
+// als de API: een redirect naar een andere host of naar http:// is een fout.
+func (c *Client) http() (*http.Client, error) {
+	base, err := url.Parse(c.api())
+	if err != nil {
+		return nil, err
+	}
+
+	hc := *c.HTTP
+	hc.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 5 {
+			return errors.New("update: too many redirects")
+		}
+		if req.URL.Scheme != base.Scheme || req.URL.Host != base.Host {
+			return fmt.Errorf("update: redirect to %s is not on %s", req.URL.Redacted(), base.Host)
+		}
+
+		return nil
+	}
+
+	return &hc, nil
 }
 
 func (c *Client) newRequest(ctx context.Context, target string) (*http.Request, error) {
@@ -145,7 +183,12 @@ func (c *Client) Latest(ctx context.Context) (Release, error) {
 	}
 	req.Header.Set("Accept", "application/json")
 
-	resp, err := c.HTTP.Do(req)
+	hc, err := c.http()
+	if err != nil {
+		return Release{}, err
+	}
+
+	resp, err := hc.Do(req)
 	if err != nil {
 		return Release{}, err
 	}
@@ -181,6 +224,8 @@ func (c *Client) release(raw apiRelease) Release {
 		switch {
 		case asset.Name == ChecksumsName:
 			r.Checksums = a
+		case asset.Name == SignatureName:
+			r.Signature = a
 		case strings.HasSuffix(asset.Name, "-"+c.Arch+"-installer.exe"):
 			r.Installer = a
 		}
@@ -234,20 +279,31 @@ func parseVersion(s string) (version, bool) {
 	return v, true
 }
 
-// Download haalt de installer van de release op in dir en controleert hem met SHA256SUMS. Het
-// geeft het pad van de installer; bij een verkeerde hash staat er niets.
+// Download haalt de installer van de release op in dir en controleert hem: eerst de handtekening
+// van SHA256SUMS, dan de hash van de installer daarin. Het schrijft eerst naar een eigen tijdelijk
+// bestand (twee gelijktijdige aanroepen delen dus nooit een bestand), hernoemt dat na de controle,
+// en hasht het resultaat nog eens. Het geeft het pad van de installer; bij een fout staat er niets.
 func (c *Client) Download(ctx context.Context, r Release, dir string) (string, error) {
-	if r.Installer.URL == "" || r.Checksums.URL == "" {
+	if r.Installer.URL == "" || r.Checksums.URL == "" || r.Signature.URL == "" {
 		return "", ErrNoInstaller
 	}
+	if len(c.PublicKey) != ed25519.PublicKeySize {
+		return "", ErrSignature
+	}
 
-	sums, err := c.fetch(ctx, r.Checksums.URL, 64<<10)
+	sums, err := c.fetchAll(ctx, r.Checksums.URL, 64<<10)
 	if err != nil {
 		return "", err
 	}
-	defer func() { _ = sums.Close() }()
+	sig, err := c.fetchAll(ctx, r.Signature.URL, 4<<10)
+	if err != nil {
+		return "", err
+	}
+	if err := verifySignature(c.PublicKey, sums, sig); err != nil {
+		return "", err
+	}
 
-	want, err := checksumFor(sums, r.Installer.Name)
+	want, err := checksumFor(bytes.NewReader(sums), r.Installer.Name)
 	if err != nil {
 		return "", err
 	}
@@ -262,28 +318,80 @@ func (c *Client) Download(ctx context.Context, r Release, dir string) (string, e
 		return "", err
 	}
 	// Alleen de bestandsnaam: een naam uit de API mag niet buiten dir schrijven.
-	path := filepath.Join(dir, filepath.Base(r.Installer.Name))
+	name := filepath.Base(r.Installer.Name)
 
-	file, err := os.Create(path)
+	file, err := os.CreateTemp(dir, name+".*.part")
 	if err != nil {
 		return "", err
 	}
+	partial := file.Name()
+	defer func() { _ = os.Remove(partial) }() // na een geslaagde rename is er niets meer te verwijderen
 
 	hash := sha256.New()
 	_, err = io.Copy(io.MultiWriter(file, hash), body)
 	if closeErr := file.Close(); err == nil {
 		err = closeErr
 	}
-	if err == nil && hex.EncodeToString(hash.Sum(nil)) != want {
-		err = ErrChecksum
-	}
 	if err != nil {
+		return "", err
+	}
+	if hex.EncodeToString(hash.Sum(nil)) != want {
+		return "", ErrChecksum
+	}
+
+	path := filepath.Join(dir, name)
+	if err := os.Rename(partial, path); err != nil {
+		return "", err
+	}
+
+	// Nog eens hashen: dit is het bestand dat gestart wordt, en een ander proces kon eraan zitten.
+	if err := verifyFile(path, want); err != nil {
 		_ = os.Remove(path)
 
 		return "", err
 	}
 
 	return path, nil
+}
+
+// verifySignature controleert de base64-handtekening sig over sums.
+func verifySignature(key ed25519.PublicKey, sums, sig []byte) error {
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(sig)))
+	if err != nil || len(raw) != ed25519.SignatureSize || !ed25519.Verify(key, sums, raw) {
+		return ErrSignature
+	}
+
+	return nil
+}
+
+// verifyFile hasht het bestand op path en vergelijkt met want (hex).
+func verifyFile(path, want string) error {
+	file, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = file.Close() }()
+
+	hash := sha256.New()
+	if _, err := io.Copy(hash, file); err != nil {
+		return err
+	}
+	if hex.EncodeToString(hash.Sum(nil)) != want {
+		return ErrChecksum
+	}
+
+	return nil
+}
+
+// fetchAll haalt een klein bestand van de release helemaal op.
+func (c *Client) fetchAll(ctx context.Context, raw string, limit int64) ([]byte, error) {
+	body, err := c.fetch(ctx, raw, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = body.Close() }()
+
+	return io.ReadAll(body)
 }
 
 // fetch haalt een bestand van de release op, alleen van dezelfde server als de API, en leest
@@ -306,7 +414,12 @@ func (c *Client) fetch(ctx context.Context, raw string, limit int64) (io.ReadClo
 		return nil, err
 	}
 
-	resp, err := c.HTTP.Do(req)
+	hc, err := c.http()
+	if err != nil {
+		return nil, err
+	}
+
+	resp, err := hc.Do(req)
 	if err != nil {
 		return nil, err
 	}

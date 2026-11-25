@@ -162,8 +162,11 @@ een tag; tag dus een commit die op `main` groen is.
 - **Updates**: alleen een build uit zo'n release zoekt naar updates (de workflow geeft de bron mee
   met `-X main.updateSource`); een eigen build niet. De app vraagt de nieuwste release op bij
   Codeberg, een halve minuut na het starten en daarna elke dag. Is er een nieuwere, dan staat dat
-  in de statusbalk. **Update** haalt de installer op, controleert hem met `SHA256SUMS`, start hem
-  en sluit de app. Vanzelf zoeken kan uit bij **Settings**; met de hand zoeken (**Check now**) kan daar ook.
+  in de statusbalk. **Update** haalt de installer op, controleert `SHA256SUMS` met de ed25519-handtekening
+  (`SHA256SUMS.sig`, publieke sleutel via `-X main.updateKey`) en de installer daarmee, start hem
+  en sluit de app. Redirects blijven op dezelfde host over https. De sleutels maak je met
+  `go run ./build/release/sumsign -generate`: `UPDATE_SIGN_KEY` is een secret, `UPDATE_PUBLIC_KEY` een variabele.
+  Zonder die sleutel zoekt een build niet naar updates. Vanzelf zoeken kan uit bij **Settings**; met de hand zoeken (**Check now**) kan daar ook.
 - **Ondertekenen**: alleen als de repository de secrets `SIGN_PFX_BASE64` (een
   code-signing-certificaat als .pfx, in base64) en `SIGN_PFX_PASSWORD` heeft. Dan ondertekent
   `build/windows/sign.sh` (osslsigncode) de exe, de installer en de uninstaller. Zonder

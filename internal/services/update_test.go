@@ -2,7 +2,9 @@ package services
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"fmt"
 	"net/http"
@@ -28,17 +30,27 @@ func newUpdateEnv(t *testing.T, version string) *updateEnv {
 
 	env := &updateEnv{installer: []byte("MZ installer")}
 
+	pub, private, _ := ed25519.GenerateKey(nil)
+	sums := func() string {
+		sum := sha256.Sum256([]byte("MZ installer"))
+
+		return hex.EncodeToString(sum[:]) + "  git-client-mx-amd64-installer.exe\n"
+	}
+
 	var server *httptest.Server
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/repos/iemand/app/releases/latest", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = fmt.Fprintf(w, `{"tag_name":"v0.2.0","assets":[
 			{"name":"git-client-mx-amd64-installer.exe","browser_download_url":"%[1]s/a/installer"},
-			{"name":"SHA256SUMS","browser_download_url":"%[1]s/a/sums"}]}`, server.URL)
+			{"name":"SHA256SUMS","browser_download_url":"%[1]s/a/sums"},
+			{"name":"SHA256SUMS.sig","browser_download_url":"%[1]s/a/sig"}]}`, server.URL)
 	})
 	mux.HandleFunc("/a/installer", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(env.installer) })
 	mux.HandleFunc("/a/sums", func(w http.ResponseWriter, _ *http.Request) {
-		sum := sha256.Sum256([]byte("MZ installer"))
-		_, _ = fmt.Fprintf(w, "%s  git-client-mx-amd64-installer.exe\n", hex.EncodeToString(sum[:]))
+		_, _ = w.Write([]byte(sums()))
+	})
+	mux.HandleFunc("/a/sig", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(base64.StdEncoding.EncodeToString(ed25519.Sign(private, []byte(sums())))))
 	})
 	server = httptest.NewServer(mux)
 	t.Cleanup(server.Close)
@@ -46,7 +58,7 @@ func newUpdateEnv(t *testing.T, version string) *updateEnv {
 	env.service = NewUpdateService(UpdateOptions{
 		Version:  version,
 		Settings: settings.NewStore(filepath.Join(t.TempDir(), "settings.json")),
-		Client:   &update.Client{HTTP: server.Client(), Source: update.Source{Host: "codeberg.org", Owner: "iemand", Repo: "app"}, API: server.URL + "/api/v1", Arch: "amd64"},
+		Client:   &update.Client{HTTP: server.Client(), Source: update.Source{Host: "codeberg.org", Owner: "iemand", Repo: "app"}, API: server.URL + "/api/v1", Arch: "amd64", PublicKey: pub},
 		Dir:      t.TempDir(),
 		Launch: func(path string) error {
 			env.launched = append(env.launched, path)
@@ -139,4 +151,35 @@ func TestUpdateCheckWhenUpToDateOrUnsupported(t *testing.T) {
 	}
 	_, err := unsupported.Check(context.Background())
 	assertCode(t, err, CodeUnsupported)
+}
+
+func TestUpdateInstallRefusesConcurrentInstall(t *testing.T) {
+	t.Parallel()
+
+	env := newUpdateEnv(t, "0.1.0")
+	ctx := context.Background()
+
+	if _, err := env.service.Check(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	// Terwijl de eerste Install nog loopt (in Launch), weigert een tweede.
+	entered, release := make(chan struct{}), make(chan struct{})
+	env.service.options.Launch = func(string) error {
+		close(entered)
+		<-release
+
+		return nil
+	}
+
+	done := make(chan error)
+	go func() { done <- env.service.Install(ctx) }()
+	<-entered
+
+	assertCode(t, env.service.Install(ctx), CodeUpdateBusy)
+	close(release)
+
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
 }

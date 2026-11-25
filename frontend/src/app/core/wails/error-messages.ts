@@ -117,6 +117,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   assistant_nothing_selected: 'Everything was left out, so there is nothing to send.',
   update_failed: 'Codeberg could not be reached, or returned something unexpected.',
   update_checksum: 'The downloaded installer does not match the checksum of the release. It has been discarded; nothing was installed.',
+  update_signature: 'The checksums of this release are not signed with the key of this app. Nothing was installed.',
+  update_busy: 'An update is already being installed.',
   update_no_installer: 'This release has no installer for this computer.',
   unknown: 'Something went wrong in the connection with the backend.',
 };

@@ -17,6 +17,10 @@ const (
 	// CodeUpdateChecksum: de opgehaalde installer heeft niet de hash uit SHA256SUMS; hij is
 	// weggegooid.
 	CodeUpdateChecksum = "update_checksum"
+	// CodeUpdateSignature: SHA256SUMS heeft geen geldige handtekening; er is niets gestart.
+	CodeUpdateSignature = "update_signature"
+	// CodeUpdateBusy: er loopt al een installatie.
+	CodeUpdateBusy = "update_busy"
 	// CodeUpdateNoInstaller: de release heeft geen installer voor dit platform.
 	CodeUpdateNoInstaller = "update_no_installer"
 )
@@ -53,6 +57,9 @@ type UpdateService struct {
 
 	mu     sync.Mutex
 	latest *update.Release
+
+	// installing serialiseert Install: een dubbele klik start geen tweede download.
+	installing sync.Mutex
 }
 
 // NewUpdateService maakt een UpdateService.
@@ -107,6 +114,11 @@ func (s *UpdateService) Check(ctx context.Context) (*update.Release, error) {
 
 // Install haalt de installer op van de release die Check vond, start hem en sluit de app.
 func (s *UpdateService) Install(ctx context.Context) error {
+	if !s.installing.TryLock() {
+		return &Error{Code: CodeUpdateBusy}
+	}
+	defer s.installing.Unlock()
+
 	s.mu.Lock()
 	latest := s.latest
 	s.mu.Unlock()
@@ -119,6 +131,8 @@ func (s *UpdateService) Install(ctx context.Context) error {
 	switch {
 	case errors.Is(err, update.ErrChecksum):
 		return &Error{Code: CodeUpdateChecksum}
+	case errors.Is(err, update.ErrSignature):
+		return &Error{Code: CodeUpdateSignature}
 	case errors.Is(err, update.ErrNoInstaller):
 		return &Error{Code: CodeUpdateNoInstaller}
 	case errors.Is(err, context.Canceled):
