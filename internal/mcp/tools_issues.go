@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"git-client-mx/internal/redact"
 	"git-client-mx/internal/services"
 )
 
@@ -13,6 +14,12 @@ import (
 // ziet het nooit, en hoeft er dus ook geen te hebben.
 
 const groupIssues = "issues"
+
+// Wat de bevestiging toont, is wat er wordt gepost: een langere tekst wordt geweigerd in plaats van afgekapt.
+const (
+	maxIssueTitle = 120
+	maxIssueText  = 2000
+)
 
 // IssueDesk maakt en sluit issues op de forge; services.ForgeService doet dat.
 type IssueDesk interface {
@@ -70,16 +77,22 @@ func (t *Tools) createIssue(ctx context.Context, c call) (any, error) {
 	}
 
 	title := strings.TrimSpace(in.Title)
-	body := strings.TrimSpace(in.Body)
+	body := redact.Secrets(strings.TrimSpace(in.Body))
 	if title == "" {
 		return nil, toolError("title must not be empty.")
+	}
+	if err := errTooLong("title", title, maxIssueTitle); err != nil {
+		return nil, err
+	}
+	if err := errTooLong("body", body, maxIssueText); err != nil {
+		return nil, err
 	}
 
 	details := []string{"On the forge behind the remote of this repository. It can be closed there."}
 	if body != "" {
-		details = append(details, "Description: "+cut(body, 500))
+		details = append(details, "Description: "+body)
 	}
-	request := ConfirmRequest{Title: "Create issue: " + cut(title, 120), Details: details}
+	request := ConfirmRequest{Title: "Create issue: " + title, Details: details}
 
 	return t.act(ctx, c, groupIssues, "create_issue", request, func() (any, error) {
 		created, err := t.services.Issues.CreateIssue(ctx, c.root, services.IssueInput{Title: title, Body: body})
@@ -103,10 +116,13 @@ func (t *Tools) closeIssue(ctx context.Context, c call) (any, error) {
 		return nil, toolError("number must be the number of the issue, 1 or higher.")
 	}
 
-	comment := strings.TrimSpace(in.Comment)
+	comment := redact.Secrets(strings.TrimSpace(in.Comment))
+	if err := errTooLong("comment", comment, maxIssueText); err != nil {
+		return nil, err
+	}
 	details := []string{"On the forge behind the remote of this repository. It can be reopened there."}
 	if comment != "" {
-		details = append(details, "Comment: "+cut(comment, 500))
+		details = append(details, "Comment: "+comment)
 	}
 	request := ConfirmRequest{Title: fmt.Sprintf("Close issue #%d", in.Number), Details: details}
 
