@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, FeedbackDelivery, MergeQueueList, QueueItem, TestSuggestion, WorktreeInfo } from '../wails/backend';
+import { Backend, FeedbackDelivery, MergeQueueList, QueueItem, TestEnvironment, TestSuggestion, WorktreeInfo } from '../wails/backend';
 import { ActionState } from './action-state';
 import { Latest } from './latest';
 import { LessonStore } from './lesson-store';
@@ -35,6 +35,10 @@ export class MergeQueueStore {
   readonly items = computed(() => this.listState()?.items ?? []);
   /** Het testcommando van deze repository; leeg betekent geen tests. */
   readonly testCommand = computed(() => this.listState()?.testCommand ?? '');
+  /** Waar het testcommando draait: in de shell van de app, of in WSL (met een distributie of de standaard). */
+  readonly testEnvironment = computed<TestEnvironment>(() => this.listState()?.testEnvironment ?? { wsl: false, distro: '' });
+  /** Of de tests hier in WSL kunnen draaien: alleen in de desktop-app op Windows. */
+  readonly wslSupported = computed(() => this.listState()?.wslSupported ?? false);
   /** Hoe vaak de wachtrij een fout hoogstens vanzelf aan de agent doorgeeft; 0 is uit. */
   readonly autoFeedback = computed(() => this.listState()?.autoFeedback ?? 0);
   /** De branch waarin gemerged wordt. */
@@ -213,6 +217,27 @@ export class MergeQueueStore {
   setTestCommand(command: string): Promise<boolean> {
 
     return this.act((root) => this.backend.setTestCommand(root, command.trim()));
+  }
+
+  /** Bewaart waar het testcommando draait; verandert het, dan begint wat al klaarstond opnieuw. */
+  setTestEnvironment(environment: TestEnvironment): Promise<boolean> {
+
+    return this.act((root) => this.backend.setTestEnvironment(root, environment));
+  }
+
+  /**
+   * De WSL-distributies op deze computer, voor de keuze in de dialoog. Zonder WSL is het een fout
+   * met de reden; de dialoog laat die zien en biedt dan alleen de standaarddistributie aan.
+   */
+  async wslDistributions(): Promise<{ distributions: string[]; error: string }> {
+
+    try {
+      return { distributions: await this.backend.wslDistributions(), error: '' };
+    } catch (error) {
+      const appError = toAppError(error);
+
+      return { distributions: [], error: appError.detail || appError.message };
+    }
   }
 
   /** Bewaart hoe vaak de wachtrij een fout vanzelf doorgeeft (0 is uit); de teller van wat al loopt blijft staan. */

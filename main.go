@@ -275,6 +275,11 @@ func main() {
 		}
 	}
 	queue := services.NewMergeQueue(workspace, worktrees, statuses, store, runShell, helper, notifier)
+	// Op Windows kan het testcommando per repository in WSL draaien, waar git-processen veel
+	// goedkoper zijn; in de servermodus niet.
+	if !serverMode && runtime.GOOS == "windows" {
+		services.UseWSL(queue, desktop.RunWSL)
+	}
 	// Paren open agent-branches die schoon mergen maar samen niet bouwen (81), met een snel
 	// controlecommando per repository uit de instellingen.
 	semantic := services.NewSemanticService(workspace, worktrees, store, runShell, notifier)

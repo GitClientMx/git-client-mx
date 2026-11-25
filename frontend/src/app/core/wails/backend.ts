@@ -249,7 +249,7 @@ import {
   WorktreeRemoval,
   WorktreeService,
 } from '@bindings/git-client-mx/internal/services';
-import { AgentBoundary, MCPActions, QueuedTask } from '@bindings/git-client-mx/internal/settings';
+import { AgentBoundary, MCPActions, QueuedTask, TestEnvironment } from '@bindings/git-client-mx/internal/settings';
 import { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
 import { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
 import { Browser, CancellablePromise, Events, Window } from '@wailsio/runtime';
@@ -496,7 +496,7 @@ export type CiStatuses = Partial<Record<string, CIState>>;
 /** De handtekening per commit-hash; een commit zonder handtekening staat er niet in. */
 export type Signatures = Partial<Record<string, Signature>>;
 export type { AuditEntry, ConfirmRequest, EndpointStatus, FileSelection, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
-export type { AgentBoundary, LessonEvent, MCPActions, PromptRecord, QueuedTask } from '@bindings/git-client-mx/internal/settings';
+export type { AgentBoundary, LessonEvent, MCPActions, PromptRecord, QueuedTask, TestEnvironment } from '@bindings/git-client-mx/internal/settings';
 export type { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
 export type {
   BlockResolution,
@@ -2391,6 +2391,21 @@ export class Backend {
   setTestCommand(root: string, command: string): Promise<void> {
 
     return call(() => MergeQueueService.SetTestCommand(root, command));
+  }
+
+  /**
+   * Bewaart waar het testcommando van deze repository draait: in de shell van de app, of in WSL
+   * (alleen op Windows), met een distributie of leeg voor de standaarddistributie.
+   */
+  setTestEnvironment(root: string, environment: TestEnvironment): Promise<void> {
+
+    return call(() => MergeQueueService.SetTestEnvironment(root, environment));
+  }
+
+  /** De WSL-distributies op deze computer, voor de keuze waar de tests draaien; een fout zonder WSL. */
+  wslDistributions(): Promise<string[]> {
+
+    return call(() => MergeQueueService.WSLDistributions());
   }
 
   /** Hoe vaak de wachtrij een fout hoogstens vanzelf aan de agent doorgeeft; 0 is uit. */

@@ -241,10 +241,10 @@ export function mergeDossier(name: string, overrides: Partial<MergeDossier> = {}
   };
 }
 
-/** De merge-wachtrij met deze items, op main. */
-export function mergeQueueList(items: QueueItem[] = [], testCommand = '', autoFeedback = 0): MergeQueueList {
+/** De merge-wachtrij met deze items, op main; met `extra` bijvoorbeeld een test in WSL. */
+export function mergeQueueList(items: QueueItem[] = [], testCommand = '', autoFeedback = 0, extra: Partial<MergeQueueList> = {}): MergeQueueList {
 
-  return { base: 'main', testCommand, autoFeedback, items };
+  return { base: 'main', testCommand, testEnvironment: { wsl: false, distro: '' }, wslSupported: false, autoFeedback, items, ...extra };
 }
 
 /** De gebeurtenissen van de leerlus (de nieuwste eerst), met de kandidaat-regels daaruit. */
@@ -807,6 +807,8 @@ export function createFakeBackend(): FakeBackend {
     answerAgent: vi.fn<Backend['answerAgent']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
     setTestCommand: vi.fn<Backend['setTestCommand']>().mockResolvedValue(undefined),
     setAutoFeedback: vi.fn<Backend['setAutoFeedback']>().mockResolvedValue(undefined),
+    setTestEnvironment: vi.fn<Backend['setTestEnvironment']>().mockResolvedValue(undefined),
+    wslDistributions: vi.fn<Backend['wslDistributions']>().mockResolvedValue([]),
     suggestTestCommand: vi.fn<Backend['suggestTestCommand']>().mockResolvedValue({ command: '', from: [] }),
     agentBoundaries: vi.fn<Backend['agentBoundaries']>().mockResolvedValue([]),
     saveAgentBoundaries: vi.fn<Backend['saveAgentBoundaries']>((_root, boundaries) => Promise.resolve(boundaries)),

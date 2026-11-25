@@ -119,6 +119,9 @@ type data struct {
 	// TestCommands is per repository (het pad van de hoofdwerkmap, zie repositoryKey) het
 	// testcommando van de merge-wachtrij.
 	TestCommands map[string]string `json:"testCommands,omitempty"`
+	// TestEnvironments is per repository (zie repositoryKey) waar dat testcommando draait; ontbreekt
+	// de repository, dan in de shell van de app.
+	TestEnvironments map[string]TestEnvironment `json:"testEnvironments,omitempty"`
 	// BuildCommands is per repository (zie repositoryKey) het snelle controlecommando voor de
 	// semantische controle van paren agent-branches (81): alleen compileren, type-check of linter.
 	BuildCommands map[string]string `json:"buildCommands,omitempty"`
@@ -362,6 +365,52 @@ func (s *Store) SetTestCommand(repository, command string) error {
 			d.TestCommands = map[string]string{}
 		}
 		d.TestCommands[key] = command
+	}
+
+	return s.save(d)
+}
+
+// TestEnvironment is waar het testcommando van de merge-wachtrij draait. De nulwaarde is de shell
+// van de app: cmd.exe op Windows, sh op Linux en macOS.
+type TestEnvironment struct {
+	// WSL laat het testcommando in WSL draaien in plaats van in cmd.exe; alleen op Windows.
+	WSL bool `json:"wsl"`
+	// Distro is de WSL-distributie, zoals "Ubuntu-24.04"; leeg is de standaarddistributie van WSL.
+	Distro string `json:"distro"`
+}
+
+// TestEnvironment is waar het testcommando van de repository met hoofdwerkmap repository draait;
+// de nulwaarde als er niets is ingesteld.
+func (s *Store) TestEnvironment(repository string) (TestEnvironment, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return TestEnvironment{}, err
+	}
+
+	return d.TestEnvironments[repositoryKey(repository)], nil
+}
+
+// SetTestEnvironment bewaart waar het testcommando van de repository draait; de nulwaarde haalt
+// de instelling weg. Een distributie zonder WSL telt niet: die valt weg.
+func (s *Store) SetTestEnvironment(repository string, environment TestEnvironment) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	key := repositoryKey(repository)
+	if !environment.WSL {
+		delete(d.TestEnvironments, key)
+	} else {
+		if d.TestEnvironments == nil {
+			d.TestEnvironments = map[string]TestEnvironment{}
+		}
+		d.TestEnvironments[key] = environment
 	}
 
 	return s.save(d)

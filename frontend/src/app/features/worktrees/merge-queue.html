@@ -30,6 +30,9 @@
           <p class="card__line" [class.card__line--danger]="!test.passed">
             {{ testText(test) }}
             <span class="mono">· {{ test.command }}</span>
+            @if (test.wsl) {
+              <span title="The test command ran on Linux, in WSL">· {{ wslLabel(test) }}</span>
+            }
             <button type="button" class="card__toggle" [attr.aria-expanded]="open() === item.path" (click)="toggleOutput(item)">
               {{ open() === item.path ? 'Hide output' : 'Show output' }}
             </button>

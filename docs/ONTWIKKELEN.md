@@ -1022,6 +1022,23 @@ zonder main, de branch of de werkmap van de agent aan te raken. Daarop:
   `git-client-mx-trials` in de tijdelijke map en gaan na de test weg. Stopte de app tijdens een
   test, dan ruimt hij bij de volgende start op wat ouder is dan een half uur (de test mag 20
   minuten, plus marge): zo raakt hij nooit een test die een ander proces nog draait.
+
+  Op Windows kan het testcommando per repository **in WSL** draaien (*Run in WSL* in de dialoog,
+  met de standaarddistributie of een gekozen distributie): git-processen zijn daar veel goedkoper,
+  en een suite die er duizenden start, duurt dan seconden in plaats van minuten. De proef-merge
+  wordt dan uitgecheckt zoals git op Linux dat doet (LF, wat `core.autocrlf` ook zegt), in dezelfde
+  tijdelijke map; de app start `wsl.exe --exec sh -c <script>` met `/mnt/c/...` als map (via
+  `wslpath` als de schijven elders hangen). Het commando draait in een login-shell (`sh -l`, dus
+  met het PATH uit `~/.profile`) met `GIT_CONFIG_GLOBAL=/dev/null` en `GIT_CONFIG_NOSYSTEM=1`: de
+  globale config in WSL kan naar de Credential Manager van Windows wijzen. Git in WSL kan de
+  repository vanuit de checkout niet bereiken (het `.git`-bestand wijst naar een Windows-pad), en
+  dat is zo bedoeld: Linux-git zou de worktrees met Windows-paden als verdwenen zien.
+  Afbreken sluit de stdin van `wsl.exe`; een waakhond in het script stopt dan de hele procesgroep
+  in WSL (alleen `wsl.exe` stoppen laat de Linux-processen doorlopen). Ontbreekt WSL of de
+  distributie, dan staat dat als fout op de kaart en gaat er niets naar de agent; de app valt nooit
+  stil terug op `cmd.exe`. Bisect gebruikt hetzelfde testcommando, maar draait het nog in de shell
+  van de app. Met echte WSL testen: `GIT_CLIENT_MX_WSL_TEST=Ubuntu-24.04 go test -run InRealWSL
+  ./internal/services` op Windows; de gewone tests hebben geen WSL nodig.
 - kijkt **Claude** na wat de branch binnenbrengt, als er een API-sleutel is (zie Claude in de app).
   De diff gaat daarvoor naar Anthropic. De bevindingen staan op de kaart; ze houden de merge niet
   tegen.

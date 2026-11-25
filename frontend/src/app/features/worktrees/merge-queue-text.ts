@@ -1,5 +1,6 @@
 import { QueueItem, QueueReview, QueueSmell, QueueState, QueueTest, SmellKind } from '../../core/wails/backend';
 import { plural } from '../../shared/format';
+import { PromptChoice } from '../../shared/ui/prompt-dialog';
 import { WorktreeState } from './worktree-text';
 
 const QUEUE_STATES: Record<QueueState, WorktreeState> = {
@@ -47,6 +48,35 @@ export function testText(test: QueueTest): string {
   }
 
   return test.exitCode < 0 ? 'Tests could not run' : `Tests failed (exit code ${test.exitCode})`;
+}
+
+/**
+ * Waar het testcommando draait of draaide, kort: "WSL (Ubuntu-24.04)", "WSL" voor de
+ * standaarddistributie, of leeg in de shell van de app. Zoals `QueueTest.Where` in Go.
+ */
+export function wslLabel(where: { wsl: boolean; distro: string }): string {
+
+  if (!where.wsl) {
+    return '';
+  }
+
+  return where.distro === '' ? 'WSL' : `WSL (${where.distro})`;
+}
+
+/**
+ * De keuzes voor de WSL-distributie van het testcommando: eerst de standaarddistributie, dan wat
+ * er geïnstalleerd is. Een gekozen distributie die er niet meer is, blijft erbij, zodat de keuze
+ * niet stil verandert; de wachtrij zegt dan dat hij ontbreekt.
+ */
+export function distroChoices(installed: readonly string[], current: string): PromptChoice[] {
+
+  const choices = [{ value: '', label: 'Default distribution' }, ...installed.map((name) => ({ value: name, label: name }))];
+
+  if (current !== '' && !installed.includes(current)) {
+    choices.push({ value: current, label: `${current} (not installed)` });
+  }
+
+  return choices;
 }
 
 /** Hoeveel Claude vond, per zwaarte: "2 errors, 1 warning"; leeg zonder bevindingen. */

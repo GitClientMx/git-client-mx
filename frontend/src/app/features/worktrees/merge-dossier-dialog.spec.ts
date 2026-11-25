@@ -142,7 +142,7 @@ describe('MergeDossierDialog', () => {
     const item = queueItem('one', {
       state: QueueState.QueueReady,
       message: 'Merge branch \'agent/one\': tested',
-      test: { command: 'npm test', passed: true, exitCode: 0, timedOut: false, output: '', durationMs: 72_000 },
+      test: { command: 'npm test', passed: true, exitCode: 0, timedOut: false, output: '', durationMs: 72_000, wsl: false, distro: '' },
       review: { summary: 'Adds a retry.', findings: [{ severity: 'warning', file: 'sync.go', line: 12, message: 'Leftover debug print.' }] },
     });
 
@@ -332,7 +332,7 @@ describe('MergeDossierDialog', () => {
   it('zet elke controle op één regel met de uitkomst, telt ze in de kop, en klapt er één tegelijk open', async () => {
     const item = queueItem('one', {
       state: QueueState.QueueReady,
-      test: { command: 'npm test', passed: false, exitCode: 1, timedOut: false, output: '', durationMs: 4_000 },
+      test: { command: 'npm test', passed: false, exitCode: 1, timedOut: false, output: '', durationMs: 4_000, wsl: false, distro: '' },
     });
 
     backend.mergeDossier.mockResolvedValue(mergeDossier('one', { queue: item, message: "Merge branch 'agent/one'" }));

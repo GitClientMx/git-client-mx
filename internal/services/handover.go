@@ -269,7 +269,7 @@ func handoverTestFeedback(item QueueItem, base string) string {
 	} else {
 		fmt.Fprintf(&b, "The tests failed on the trial merge into %s (exit code %d).", base, test.ExitCode)
 	}
-	fmt.Fprintf(&b, " The test command: %s", literalLine(test.Command, MaxTestCommand))
+	fmt.Fprintf(&b, " %s: %s", testCommandLabel(*test), literalLine(test.Command, MaxTestCommand))
 
 	output, cut := lastLines(cleanTerminalText(test.Output), maxHandoverOutputLines, maxHandoverOutputBytes)
 	if output == "" {

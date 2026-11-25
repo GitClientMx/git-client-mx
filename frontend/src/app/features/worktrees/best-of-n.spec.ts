@@ -240,7 +240,7 @@ describe('Best-of-N in de cockpit', () => {
         { ahead: 1, lastActivity: new Date('2026-11-18T09:05:00Z') },
         { ahead: 0, stat: null, locked: true, lockReason: 'Claude Code, started by Git Client MX (pid 1, x)' },
       ]);
-      const test = { command: 'npm test', passed: true, exitCode: 0, timedOut: false, output: '', durationMs: 63_000 };
+      const test = { command: 'npm test', passed: true, exitCode: 0, timedOut: false, output: '', durationMs: 63_000, wsl: false, distro: '' };
       const review = { summary: 'Small and focused.', findings: [{ severity: 'warning', file: 'a.ts', line: 1, message: 'x' }] };
       const smells = [{ kind: SmellKind.SmellSkippedTest, pattern: 'it.skip', file: 'src/a.spec.ts', line: 12, text: "it.skip('parses', () => {" }];
 

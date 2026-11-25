@@ -13,13 +13,34 @@ import (
 	"time"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/settings"
 )
 
 // fakeTestCommands bewaart de testcommando's in het geheugen.
 type fakeTestCommands struct {
-	mu       sync.Mutex
-	commands map[string]string
-	attempts map[string]int
+	mu           sync.Mutex
+	commands     map[string]string
+	attempts     map[string]int
+	environments map[string]settings.TestEnvironment
+}
+
+func (f *fakeTestCommands) TestEnvironment(repository string) (settings.TestEnvironment, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.environments[pathKey(repository)], nil
+}
+
+func (f *fakeTestCommands) SetTestEnvironment(repository string, environment settings.TestEnvironment) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.environments == nil {
+		f.environments = map[string]settings.TestEnvironment{}
+	}
+	f.environments[pathKey(repository)] = environment
+
+	return nil
 }
 
 func (f *fakeTestCommands) TestCommand(repository string) (string, error) {

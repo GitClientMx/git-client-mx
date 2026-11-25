@@ -6,5 +6,6 @@ export {
     LessonEvent,
     MCPActions,
     PromptRecord,
-    QueuedTask
+    QueuedTask,
+    TestEnvironment
 } from "./models.js";

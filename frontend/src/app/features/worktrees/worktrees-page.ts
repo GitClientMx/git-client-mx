@@ -24,6 +24,7 @@ import { AttemptGroup } from './attempt-group';
 import { editBoundaries } from './boundaries-dialog';
 import { Lessons } from './lessons';
 import { MergeQueue } from './merge-queue';
+import { wslLabel } from './merge-queue-text';
 import { PromptLibrary } from './prompt-library';
 import { Routines } from './routines';
 import { TaskQueue } from './task-queue';
@@ -195,6 +196,18 @@ export class WorktreesPage {
       { key: 'library', name: 'Prompt library', icon: 'book', hint: plural(this.prompts.records().length, 'task'), tone: 'muted' },
       { key: 'lessons', name: 'Lessons', icon: 'eye', hint: plural(this.lessons.events().length, 'note'), tone: 'muted' },
     ];
+  });
+
+  /** Het testcommando in Checks, met waar het draait als dat WSL is; Off zonder commando. */
+  protected readonly testsValue = computed(() => {
+    const command = this.queue.testCommand();
+    const where = wslLabel(this.queue.testEnvironment());
+
+    if (command === '') {
+      return 'Off';
+    }
+
+    return where === '' ? command : `${command} · ${where}`;
   });
 
   /** De stand van Checks in een paar woorden: wat aan staat. */

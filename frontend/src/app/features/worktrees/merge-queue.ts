@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { QueueFinding, QueueItem, QueueSmell, QueueState } from '../../core/wails/backend';
 import { Icon } from '../../shared/ui/icon';
-import { findingsText, queueState, smellLabel, smellLocation, smellsText, testText } from './merge-queue-text';
+import { findingsText, queueState, smellLabel, smellLocation, smellsText, testText, wslLabel } from './merge-queue-text';
 import { StateDot } from './state-dot';
 import { WorktreeActions } from './worktree-actions';
 
@@ -26,6 +26,7 @@ export class MergeQueue {
   protected readonly states = QueueState;
   protected readonly stateOf = queueState;
   protected readonly testText = testText;
+  protected readonly wslLabel = wslLabel;
   protected readonly findingsText = findingsText;
   protected readonly smellsText = smellsText;
   protected readonly smellLabel = smellLabel;

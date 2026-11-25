@@ -359,5 +359,41 @@ export class QueuedTask {
     }
 }
 
+/**
+ * TestEnvironment is waar het testcommando van de merge-wachtrij draait. De nulwaarde is de shell
+ * van de app: cmd.exe op Windows, sh op Linux en macOS.
+ */
+export class TestEnvironment {
+    /**
+     * WSL laat het testcommando in WSL draaien in plaats van in cmd.exe; alleen op Windows.
+     */
+    "wsl": boolean;
+
+    /**
+     * Distro is de WSL-distributie, zoals "Ubuntu-24.04"; leeg is de standaarddistributie van WSL.
+     */
+    "distro": string;
+
+    /** Creates a new TestEnvironment instance. */
+    constructor($$source: Partial<TestEnvironment> = {}) {
+        if (!("wsl" in $$source)) {
+            this["wsl"] = false;
+        }
+        if (!("distro" in $$source)) {
+            this["distro"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TestEnvironment instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TestEnvironment {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new TestEnvironment($$parsedSource as Partial<TestEnvironment>);
+    }
+}
+
 // Private type creation functions
 const $$createType0 = $Create.Array($Create.Any);

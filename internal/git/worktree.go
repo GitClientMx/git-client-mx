@@ -370,6 +370,27 @@ func (r *Runner) AddDetachedWorktree(ctx context.Context, root, path, commit str
 	return err
 }
 
+// AddDetachedWorktreeLF is AddDetachedWorktree voor een werkmap waarin Linux werkt, zoals een
+// testcommando in WSL. De bestanden komen eruit zoals git op Linux ze uitcheckt: tekst met LF,
+// wat core.autocrlf van de gebruiker ook zegt (anders breekt een shellscript op zijn CR), en alleen
+// een eol=crlf uit .gitattributes geeft CRLF. Het pad naar de repository in het .git-bestand blijft
+// absoluut, ook met worktree.useRelativePaths (git 2.48): een Windows-pad kan git in WSL niet
+// volgen, zodat git daar nooit bij de echte repository en zijn worktrees uitkomt.
+func (r *Runner) AddDetachedWorktreeLF(ctx context.Context, root, path, commit string) error {
+	if !ValidHash(commit) {
+		return ErrInvalidRevision
+	}
+	if !filepath.IsAbs(path) {
+		return fmt.Errorf("git worktree add: path must be absolute: %s", path)
+	}
+
+	// Een git voor 2.48 kent worktree.useRelativePaths niet, en slaat hem over.
+	_, err := r.Run(ctx, root, "-c", "core.autocrlf=false", "-c", "core.eol=lf", "-c", "worktree.useRelativePaths=false",
+		"worktree", "add", "--quiet", "--detach", "--", path, commit)
+
+	return err
+}
+
 // ForceRemoveWorktree haalt een gekoppelde werkmap weg, ook met wijzigingen of niet-gevolgde
 // bestanden erin: voor een werkmap die de app zelf maakte om te testen.
 func (r *Runner) ForceRemoveWorktree(ctx context.Context, root, path string) error {

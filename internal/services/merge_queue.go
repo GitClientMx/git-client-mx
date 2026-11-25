@@ -16,6 +16,7 @@ import (
 	"unicode"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/settings"
 )
 
 // EventMergeQueue meldt dat de merge-wachtrij van een repository veranderde. De data is het pad
@@ -85,6 +86,23 @@ type QueueTest struct {
 	// Output is het eind van wat het commando schreef (stdout en stderr samen).
 	Output     string `json:"output"`
 	DurationMs int64  `json:"durationMs"`
+	// WSL zegt of het commando in WSL draaide, in Distro (leeg: de standaarddistributie); zie
+	// settings.TestEnvironment.
+	WSL    bool   `json:"wsl"`
+	Distro string `json:"distro"`
+}
+
+// Where zegt waar het testcommando draaide, voor wie de uitslag leest: "WSL (Ubuntu-24.04)", "WSL"
+// voor de standaarddistributie, of leeg in de shell van de app.
+func (t QueueTest) Where() string {
+	switch {
+	case !t.WSL:
+		return ""
+	case t.Distro == "":
+		return "WSL"
+	default:
+		return "WSL (" + t.Distro + ")"
+	}
 }
 
 // QueueReview is de review van Claude van wat de branch binnenbrengt.
@@ -108,6 +126,10 @@ type MergeQueueList struct {
 	Base string `json:"base"`
 	// TestCommand draait op elke proef-merge; leeg betekent geen tests.
 	TestCommand string `json:"testCommand"`
+	// TestEnvironment is waar het testcommando draait; WSLSupported zegt of WSL daar hier kan
+	// (alleen in de desktop-app op Windows, zie UseWSL).
+	TestEnvironment settings.TestEnvironment `json:"testEnvironment"`
+	WSLSupported    bool                     `json:"wslSupported"`
 	// AutoFeedback is hoe vaak de wachtrij een fout hoogstens vanzelf aan de agent doorgeeft; 0 is
 	// uit.
 	AutoFeedback int         `json:"autoFeedback"`
@@ -151,8 +173,14 @@ type MergeQueue struct {
 	worktrees *WorktreeService
 	tests     TestCommands
 	run       CommandRunner
-	review    BranchReviewer
-	notifier  Notifier
+	// wsl start wsl.exe voor een testcommando in WSL (wsl.go); nil als dat hier niet kan. UseWSL
+	// zet hem.
+	wsl WSLRunner
+	// wslDir vertaalt een map naar zijn pad in WSL; nil is wslPath. Tests op Linux geven een eigen
+	// vertaling: daar is de tijdelijke map geen Windows-pad.
+	wslDir   func(dir string) (string, error)
+	review   BranchReviewer
+	notifier Notifier
 	// messages maakt het bericht van de proef-merges uit het merge-dossier; nil geeft het bericht
 	// van git. NewDossierService zet hem.
 	messages *DossierService
@@ -230,7 +258,8 @@ func (q *MergeQueue) List(ctx context.Context, root string) (MergeQueueList, err
 		return MergeQueueList{}, err
 	}
 
-	command, _ := q.testCommand(rq.main) //nolint:errcheck // Zonder instellingen: geen tests.
+	command, _ := q.testCommand(rq.main)         //nolint:errcheck // Zonder instellingen: geen tests.
+	environment, _ := q.testEnvironment(rq.main) //nolint:errcheck // Zie hierboven: dan de shell van de app.
 	worktrees, err := q.workspace.git.Worktrees(ctx, root)
 	if err != nil {
 		return MergeQueueList{}, toError(err)
@@ -257,7 +286,14 @@ func (q *MergeQueue) List(ctx context.Context, root string) (MergeQueueList, err
 		kept = append(kept, entry)
 	}
 	rq.items = kept
-	list := MergeQueueList{Base: head.Branch, TestCommand: command, AutoFeedback: q.autoAttempts(rq.main), Items: snapshot(rq.items)}
+	list := MergeQueueList{
+		Base:            head.Branch,
+		TestCommand:     command,
+		TestEnvironment: environment,
+		WSLSupported:    q.wsl != nil,
+		AutoFeedback:    q.autoAttempts(rq.main),
+		Items:           snapshot(rq.items),
+	}
 	q.mu.Unlock()
 
 	for i := range list.Items {
@@ -689,8 +725,12 @@ func (q *MergeQueue) prepare(ctx context.Context, main, root string, item QueueI
 
 	command, err := q.testCommand(main)
 	if err == nil && command != "" {
-		test := q.runTests(ctx, root, merge, command)
-		item.Test = &test
+		// Een fout hier ligt niet aan de branch, zoals WSL dat ontbreekt: die staat op de kaart als
+		// Error, en gaat niet als falende test naar de agent.
+		var test QueueTest
+		if test, err = q.runTests(ctx, main, root, merge, command); err == nil {
+			item.Test = &test
+		}
 	}
 	wg.Wait()
 	item.Review = review
@@ -708,19 +748,37 @@ func (q *MergeQueue) prepare(ctx context.Context, main, root string, item QueueI
 	return item
 }
 
-// runTests draait command in een tijdelijke worktree met de proef-merge, en ruimt die daarna op.
-func (q *MergeQueue) runTests(ctx context.Context, root, merge, command string) QueueTest {
-	test := QueueTest{Command: command, ExitCode: -1}
+// runTests draait command in een tijdelijke worktree met de proef-merge, en ruimt die daarna op;
+// in de shell van de app, of in WSL als de repository met hoofdwerkmap main dat zo heeft (zie
+// wsl.go). Een fout zegt dat er niet getest kon worden om iets buiten de branch: WSL of de gekozen
+// distributie ontbreekt, of de instellingen zijn niet te lezen.
+func (q *MergeQueue) runTests(ctx context.Context, main, root, merge, command string) (QueueTest, error) {
+	environment, err := q.testEnvironment(main)
+	if err != nil {
+		return QueueTest{}, err
+	}
+	// Eerst kijken of WSL er is: dan hoeft er niet voor niets uitgecheckt te worden.
+	if environment.WSL {
+		if err := q.wslReady(ctx, environment.Distro); err != nil {
+			return QueueTest{}, err
+		}
+	}
+
+	test := QueueTest{Command: command, ExitCode: -1, WSL: environment.WSL, Distro: environment.Distro}
 	out := &tailWriter{limit: maxTestOutput}
 
 	dir, err := trialPath(q.worktrees.trials)
-	if err == nil {
+	switch {
+	case err != nil:
+	case environment.WSL:
+		err = q.workspace.git.AddDetachedWorktreeLF(ctx, root, dir, merge)
+	default:
 		err = q.workspace.git.AddDetachedWorktree(ctx, root, dir, merge)
 	}
 	if err != nil {
 		test.Output = "Could not check out the trial merge: " + err.Error()
 
-		return test
+		return test, nil
 	}
 	defer q.removeTrial(root, dir)
 
@@ -728,7 +786,7 @@ func (q *MergeQueue) runTests(ctx context.Context, root, merge, command string) 
 	defer cancel()
 
 	start := time.Now()
-	code, err := q.run(testCtx, dir, command, out)
+	code, err := q.runIn(testCtx, environment, dir, command, out)
 	test.DurationMs = time.Since(start).Milliseconds()
 	test.ExitCode = code
 	test.TimedOut = errors.Is(testCtx.Err(), context.DeadlineExceeded)
@@ -741,7 +799,7 @@ func (q *MergeQueue) runTests(ctx context.Context, root, merge, command string) 
 	}
 	test.Output = out.String()
 
-	return test
+	return test, nil
 }
 
 // removeTrial haalt de tijdelijke worktree weg, ook als de context van de tests al voorbij is.

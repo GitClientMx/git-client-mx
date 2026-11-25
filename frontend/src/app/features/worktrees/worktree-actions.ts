@@ -27,7 +27,7 @@ import { prompt } from '../../shared/ui/prompt-dialog';
 import { mergedBoundaryFiles } from './boundaries';
 import { MergeDossierChoice, confirmMergeDossier } from './merge-dossier-dialog';
 import { confirmRemove } from './remove-worktree-dialog';
-import { smellsText } from './merge-queue-text';
+import { distroChoices, smellsText } from './merge-queue-text';
 import { askPullRequest } from './pull-request-dialog';
 import { requestText } from './pull-request-text';
 import { listText, plural } from '../../shared/format';
@@ -505,13 +505,24 @@ export class WorktreeActions {
 
   /**
    * Vraagt het testcommando van de merge-wachtrij voor deze repository. Is er nog geen, dan staat
-   * er een voorstel uit de projectbestanden in het veld; opslaan blijft aan de gebruiker.
+   * er een voorstel uit de projectbestanden in het veld; opslaan blijft aan de gebruiker. Op
+   * Windows kan het ook in WSL draaien, met een keuze voor de distributie; elders is die keuze er niet.
    */
   async editTestCommand(): Promise<void> {
 
     const current = this.queue.testCommand();
+    const environment = this.queue.testEnvironment();
+    const wsl = this.queue.wslSupported() ? await this.queue.wslDistributions() : null;
     const suggestion = current === '' ? await this.queue.suggestTestCommand() : null;
     const suggested = suggestion?.command ? `Suggested from ${listText(suggestion.from)}: check it before you save. ` : '';
+    let wslHint = '';
+
+    if (wsl !== null) {
+      wslHint = 'With Run in WSL it runs on Linux instead of in cmd.exe: in a login shell (sh -l) of the distribution, '
+        + 'in a checkout with LF line endings and without your git config. '
+        + (wsl.error === '' ? '' : `WSL is not available now: ${wsl.error}. `);
+    }
+
     const result = await prompt(this.dialog, {
       title: 'Test command for the merge queue',
       label: 'Command',
@@ -521,12 +532,32 @@ export class WorktreeActions {
       optional: true,
       hint: suggested
         + 'Runs in a fresh checkout of every trial merge, like CI, with CI=true: install dependencies first, for example "npm ci && npm test". '
+        + wslHint
         + 'It is stored in the app, not in the repository. Leave it empty for no tests.',
+      checkbox: wsl === null ? undefined : { label: 'Run in WSL', value: environment.wsl },
+      select: wsl === null ? undefined : {
+        label: 'WSL distribution',
+        options: distroChoices(wsl.distributions, environment.distro),
+        value: environment.distro,
+        whenChecked: true,
+      },
     });
 
-    if (result !== null) {
-      await this.queue.setTestCommand(result.value);
+    if (result === null) {
+      return;
     }
+
+    // Eerst waar het draait, dan het commando. Beide laten opnieuw beginnen wat klaarstond; een proef
+    // die tussendoor startte, telt niet (zie generation in merge_queue.go).
+    const chosen = { wsl: wsl !== null && result.checked, distro: wsl !== null && result.checked ? result.selected : '' };
+
+    if (chosen.wsl !== environment.wsl || chosen.distro !== environment.distro) {
+      if (!(await this.queue.setTestEnvironment(chosen))) {
+        return;
+      }
+    }
+
+    await this.queue.setTestCommand(result.value);
   }
 
   /**

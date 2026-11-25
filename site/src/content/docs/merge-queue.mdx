@@ -29,8 +29,8 @@ their turn.
 
 ## How to use it
 
-1. **Set a test command**: the button at the top of the **Worktrees** view says *No test command*
-   until you do. It is the command you would run yourself, such as `npm test` or `go test ./...`.
+1. **Set a test command**: in the **Worktrees** view, open **Checks** and choose **Tests**. It is the
+   command you would run yourself, such as `npm test` or `go test ./...`.
    It is optional, but without it the queue only makes the trial merge and checks for conflicts; no
    tests run.
 2. Select an agent and press **Add to merge queue**. The branch needs at least one commit.
@@ -60,6 +60,29 @@ cannot go round in circles. The card shows how many times it sent. **Retry** sta
 
 It is only for tests and conflicts. A review finding or an agent smell is a judgement call, so those stay
 with you. The setting is per repository and is stored in the app, not in the repository.
+
+#### Running the tests in WSL (Windows)
+
+On Windows the test command runs in `cmd.exe`. Tests that start many processes, such as git, are often
+much faster on Linux. Where you set the test command (**Checks** → **Tests**), tick **Run in WSL** and pick
+a **WSL distribution**, or keep **Default distribution**. Like the command, the choice is per repository
+and stored in the app.
+
+The command then runs in WSL:
+
+- in a login shell (`sh -l`) of that distribution, so write it for Linux, such as `go test ./...` or
+  `vendor/bin/phpunit`. The tools must be installed in the distribution; what your `~/.profile` adds to
+  `PATH` is there.
+- in the same temporary checkout, as `/mnt/c/...`, with LF line endings as on Linux, whatever
+  `core.autocrlf` says.
+- without your global and system git config, so no credential helper from WSL or Windows takes part.
+  Git commands do not work inside the checkout: it belongs to the repository on Windows.
+
+The card shows **WSL (Ubuntu-24.04)** next to the command, and an agent that gets a failure is told the
+tests ran on Linux. Stopping a test (**Remove**, **Retry**, a new commit) also stops what it started in WSL.
+If WSL or the distribution is missing, the card says so and nothing goes to the agent: the app never falls
+back to `cmd.exe` by itself. [Bisect](../bisect/) uses the same command, but still runs it in `cmd.exe`.
+On Linux and macOS there is no such choice: the command already runs in `sh`.
 
 ### Agent smells
 
@@ -123,7 +146,8 @@ The dossier is then the request's description.
 ## Under the hood
 
 The trial merge is made with `git merge-tree` and checked out in a temporary worktree in your system's
-temp folder (`git-client-mx-trials`), where your test command runs. Merging fast-forwards your branch to
+temp folder (`git-client-mx-trials`), where your test command runs; with **Run in WSL**, `wsl.exe` runs it
+in that same folder. Merging fast-forwards your branch to
 the tested merge commit, which is why what lands is the same commit that was tested.
 
 ## Two agents that cannot build together
@@ -148,6 +172,11 @@ combination is not the cause.
 - **Failed, and it works for you.** Press **Show output** on the card to read what the command printed.
   The command runs in a temporary checkout of the merge, not in your working folder, so a command that
   depends on files that are not in git (a `.env` file, or installed packages) can fail there.
+- **WSL is not installed, or the distribution is not.** Install WSL with `wsl --install` (or the
+  distribution with `wsl --install <name>`), or choose another one or untick **Run in WSL** under
+  **Checks** → **Tests**. Then press **Retry**.
+- **`command not found` in WSL.** The tool is not installed in the distribution, or it is on `PATH` only
+  in `~/.bashrc`: the command runs in a login shell, which reads `~/.profile`.
 - **Conflicts.** The agent's work and your branch changed the same lines. Resolve it in the
   [merge editor](../merge-conflicts/) after merging, or send the agent back to rebase.
 - **A smell you can't explain.** The card lists the file and line of each one (five at first, **Show all**

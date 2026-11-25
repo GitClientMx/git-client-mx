@@ -19,7 +19,7 @@ import {
   worktree,
   worktreeList,
 } from '../../testing/fake-backend';
-import { durationText, findingsText, queueState, smellLabel, smellLocation, smellsText, testText } from './merge-queue-text';
+import { distroChoices, durationText, findingsText, queueState, smellLabel, smellLocation, smellsText, testText, wslLabel } from './merge-queue-text';
 import { divergenceText, editingText, timeAgo, worktreeState } from './worktree-text';
 import { WorktreesPage } from './worktrees-page';
 
@@ -316,12 +316,12 @@ describe('WorktreesPage', () => {
       mergeQueueList(
         [
           queueItem('one', {
-            test: { command: 'task test', passed: true, exitCode: 0, timedOut: false, output: 'ok', durationMs: 72_000 },
+            test: { command: 'task test', passed: true, exitCode: 0, timedOut: false, output: 'ok', durationMs: 72_000, wsl: false, distro: '' },
             review: { summary: 'Adds a retry.', findings: [{ severity: 'warning', file: 'sync.go', line: 12, message: 'Leftover debug print.' }] },
           }),
           queueItem('two', {
             state: QueueState.QueueFailed,
-            test: { command: 'task test', passed: false, exitCode: 1, timedOut: false, output: 'FAIL TestX', durationMs: 5_000 },
+            test: { command: 'task test', passed: false, exitCode: 1, timedOut: false, output: 'FAIL TestX', durationMs: 5_000, wsl: false, distro: '' },
           }),
         ],
         'task test',
@@ -464,7 +464,7 @@ describe('WorktreesPage', () => {
     backend.mergeQueue.mockResolvedValue(
       mergeQueueList([
         queueItem('one', {
-          test: { command: 'task test', passed: true, exitCode: 0, timedOut: false, output: 'ok', durationMs: 2_000 },
+          test: { command: 'task test', passed: true, exitCode: 0, timedOut: false, output: 'ok', durationMs: 2_000, wsl: false, distro: '' },
           // In de volgorde van de backend: de zwaarste soort eerst.
           smells: [
             smell(SmellKind.SmellSkippedTest, 'internal/b_test.go', 7, 't.Skip', 't.Skip("later")'),
@@ -811,6 +811,95 @@ describe('WorktreesPage', () => {
     await vi.waitFor(() => expect(document.querySelector<HTMLTextAreaElement>('#prompt-input')?.value).toBe('task test'));
     expect(document.querySelector('.prompt p.dialog__hint')?.textContent).not.toContain('Suggested');
     expect(backend.suggestTestCommand).not.toHaveBeenCalled();
+    // Buiten Windows is er geen keuze voor WSL, en de app vraagt er ook niet naar.
+    expect(document.querySelector('.prompt input[type="checkbox"]')).toBeNull();
+    expect(document.querySelector('#prompt-select')).toBeNull();
+    expect(document.querySelector('.prompt p.dialog__hint')?.textContent).not.toContain('WSL');
+    expect(backend.wslDistributions).not.toHaveBeenCalled();
+  });
+
+  /** De invoerdialoog, zodra zijn keuzelijst er staat. */
+  function wslDialog(): Promise<HTMLElement> {
+
+    return vi.waitFor(() => {
+      const dialog = document.querySelector<HTMLElement>('.prompt');
+
+      // ?? null: zonder dialoog is het undefined, en dat is voor not.toBeNull() goed.
+      expect(dialog?.querySelector('#prompt-select') ?? null).not.toBeNull();
+
+      return dialog as HTMLElement;
+    });
+  }
+
+  it('laat het testcommando op Windows in WSL draaien, met een keuze voor de distributie', async () => {
+    backend.mergeQueue.mockResolvedValue(mergeQueueList([], 'go test ./...', 0, { wslSupported: true }));
+    backend.wslDistributions.mockResolvedValue(['Ubuntu-24.04', 'Debian']);
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(checks(root)?.textContent?.trim()).toBe('Checks: tests only'));
+    (await fromChecks(root, 'Tests')).click();
+
+    const dialog = await wslDialog();
+    const select = dialog.querySelector<HTMLSelectElement>('#prompt-select') as HTMLSelectElement;
+    const checkbox = dialog.querySelector<HTMLInputElement>('input[type="checkbox"]') as HTMLInputElement;
+
+    // Uit: dan is de distributie niet te kiezen.
+    expect(checkbox.checked).toBe(false);
+    expect(select.disabled).toBe(true);
+    expect([...select.options].map((option) => option.textContent?.trim())).toEqual(['Default distribution', 'Ubuntu-24.04', 'Debian']);
+    expect(dialog.querySelector('p.dialog__hint')?.textContent).toContain('With Run in WSL it runs on Linux instead of in cmd.exe');
+
+    checkbox.click();
+    await vi.waitFor(() => expect(select.disabled).toBe(false));
+    select.value = 'Ubuntu-24.04';
+    select.dispatchEvent(new Event('change'));
+    button(dialog, 'Save')?.click();
+
+    // Eerst waar het draait, dan het commando.
+    await vi.waitFor(() => expect(backend.setTestCommand).toHaveBeenCalledWith(REPOSITORY.root, 'go test ./...'));
+    expect(backend.setTestEnvironment).toHaveBeenCalledWith(REPOSITORY.root, { wsl: true, distro: 'Ubuntu-24.04' });
+    expect(backend.setTestEnvironment.mock.invocationCallOrder[0]).toBeLessThan(backend.setTestCommand.mock.invocationCallOrder[0]);
+  });
+
+  it('zegt in Checks en op de kaart dat de tests in WSL draaien, ook als WSL er nu niet is', async () => {
+    const environment = { wsl: true, distro: 'Ubuntu-22.04' };
+
+    backend.mergeQueue.mockResolvedValue(
+      mergeQueueList(
+        [queueItem('one', { test: { command: 'go test ./...', passed: true, exitCode: 0, timedOut: false, output: 'ok', durationMs: 3_000, ...environment } })],
+        'go test ./...',
+        0,
+        { wslSupported: true, testEnvironment: environment },
+      ),
+    );
+    backend.wslDistributions.mockRejectedValue(new AppError('unsupported', 'WSL is not installed: wsl.exe was not found'));
+
+    const root = await render();
+
+    await openBoard(root, 'Merge queue');
+    await vi.waitFor(() => expect(root.querySelector('.card')?.textContent).toContain('· WSL (Ubuntu-22.04)'));
+
+    const tests = await fromChecks(root, 'Tests');
+
+    expect(tests.querySelector('.checks__value')?.textContent?.trim()).toBe('go test ./... · WSL (Ubuntu-22.04)');
+    tests.click();
+
+    // De gekozen distributie blijft staan, ook al is hij er niet; de hint zegt waarom WSL ontbreekt.
+    const dialog = await wslDialog();
+    const select = dialog.querySelector<HTMLSelectElement>('#prompt-select') as HTMLSelectElement;
+    const checkbox = dialog.querySelector<HTMLInputElement>('input[type="checkbox"]') as HTMLInputElement;
+
+    await vi.waitFor(() => expect(select.value).toBe('Ubuntu-22.04'));
+    expect(checkbox.checked).toBe(true);
+    expect(select.selectedOptions[0]?.textContent?.trim()).toBe('Ubuntu-22.04 (not installed)');
+    expect(dialog.querySelector('p.dialog__hint')?.textContent).toContain('WSL is not available now: WSL is not installed: wsl.exe was not found.');
+
+    // Terug naar cmd.exe: de distributie gaat mee weg.
+    checkbox.click();
+    await vi.waitFor(() => expect(select.disabled).toBe(true));
+    button(dialog, 'Save')?.click();
+    await vi.waitFor(() => expect(backend.setTestEnvironment).toHaveBeenCalledWith(REPOSITORY.root, { wsl: false, distro: '' }));
   });
 
   it('laat een branch zonder eigen commits, of die al in de rij staat, niet in de rij zetten', async () => {
@@ -846,12 +935,22 @@ describe('merge-queue-text', () => {
   });
 
   it('vat de uitslag van de tests samen', () => {
-    const test = { command: 'x', passed: true, exitCode: 0, timedOut: false, output: '', durationMs: 2_000 };
+    const test = { command: 'x', passed: true, exitCode: 0, timedOut: false, output: '', durationMs: 2_000, wsl: false, distro: '' };
 
     expect(testText(test)).toBe('Tests passed in 2 s');
     expect(testText({ ...test, passed: false, exitCode: 2 })).toBe('Tests failed (exit code 2)');
     expect(testText({ ...test, passed: false, exitCode: -1, timedOut: true, durationMs: 1_200_000 })).toBe('Tests stopped after 20 min');
     expect(testText({ ...test, passed: false, exitCode: -1 })).toBe('Tests could not run');
+  });
+
+  it('zegt waar de tests draaiden, en welke distributies er te kiezen zijn', () => {
+    expect(wslLabel({ wsl: false, distro: 'Ubuntu-24.04' })).toBe('');
+    expect(wslLabel({ wsl: true, distro: '' })).toBe('WSL');
+    expect(wslLabel({ wsl: true, distro: 'Ubuntu-24.04' })).toBe('WSL (Ubuntu-24.04)');
+
+    expect(distroChoices(['Ubuntu-24.04', 'Debian'], 'Debian').map((choice) => choice.value)).toEqual(['', 'Ubuntu-24.04', 'Debian']);
+    expect(distroChoices([], '')).toEqual([{ value: '', label: 'Default distribution' }]);
+    expect(distroChoices(['Debian'], 'Ubuntu-22.04').at(-1)).toEqual({ value: 'Ubuntu-22.04', label: 'Ubuntu-22.04 (not installed)' });
   });
 
   it('telt de bevindingen van Claude per zwaarte', () => {

@@ -149,13 +149,18 @@ func writeDossierQueue(b *strings.Builder, item *services.QueueItem) {
 	fmt.Fprintf(b, "\nMerge queue: %s.\n", queueStateText(item))
 
 	if item.Test != nil {
+		// Draaide het in WSL, dan staat dat erachter: " in WSL (Ubuntu-24.04)".
+		where := ""
+		if place := item.Test.Where(); place != "" {
+			where = " in " + place
+		}
 		switch {
 		case item.Test.Passed:
-			fmt.Fprintf(b, "Tests (%s) passed.\n", cut(item.Test.Command, 120))
+			fmt.Fprintf(b, "Tests (%s) passed%s.\n", cut(item.Test.Command, 120), where)
 		case item.Test.TimedOut:
-			fmt.Fprintf(b, "Tests (%s) timed out.\n", cut(item.Test.Command, 120))
+			fmt.Fprintf(b, "Tests (%s) timed out%s.\n", cut(item.Test.Command, 120), where)
 		default:
-			fmt.Fprintf(b, "Tests (%s) failed with exit code %d. End of the output:\n%s\n", cut(item.Test.Command, 120), item.Test.ExitCode, lastLines(item.Test.Output, dossierMaxTestLines))
+			fmt.Fprintf(b, "Tests (%s) failed%s with exit code %d. End of the output:\n%s\n", cut(item.Test.Command, 120), where, item.Test.ExitCode, lastLines(item.Test.Output, dossierMaxTestLines))
 		}
 	}
 

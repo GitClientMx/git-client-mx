@@ -3,6 +3,12 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { inputValue } from '../format';
 import { openDialog } from './open-dialog';
 
+/** Eén keuze in de keuzelijst van een invoerdialoog. */
+export interface PromptChoice {
+  value: string;
+  label: string;
+}
+
 /** Wat een invoerdialoog toont. */
 export interface PromptOptions {
   title: string;
@@ -12,6 +18,11 @@ export interface PromptOptions {
   confirm: string;
   /** Een extra keuze onder het veld, zoals "Switch to the new branch right away". */
   checkbox?: { label: string; value: boolean };
+  /**
+   * Een keuzelijst onder het vinkje, zoals de WSL-distributie. Met `whenChecked` is hij alleen te
+   * kiezen als het vinkje aan staat: de keuze hoort dan bij het vinkje.
+   */
+  select?: { label: string; options: PromptChoice[]; value: string; whenChecked?: boolean };
   /** Een toelichting onder het veld. */
   hint?: string;
   /**
@@ -27,11 +38,13 @@ export interface PromptOptions {
 export interface PromptResult {
   value: string;
   checked: boolean;
+  /** De waarde uit de keuzelijst; leeg zonder keuzelijst. */
+  selected: string;
 }
 
 /**
- * Een dialoog met één tekstveld en eventueel een vinkje. Enter bevestigt, Escape annuleert; leeg
- * bevestigen kan alleen met `optional`.
+ * Een dialoog met één tekstveld en eventueel een vinkje en een keuzelijst. Enter bevestigt, Escape
+ * annuleert; leeg bevestigen kan alleen met `optional`.
  */
 @Component({
   selector: 'app-prompt-dialog',
@@ -71,6 +84,14 @@ export interface PromptResult {
           {{ checkbox.label }}
         </label>
       }
+      @if (options.select; as select) {
+        <label class="dialog__hint" for="prompt-select">{{ select.label }}</label>
+        <select id="prompt-select" class="field__input" [disabled]="select.whenChecked === true && !checked()" (change)="choose($event)">
+          @for (choice of select.options; track choice.value) {
+            <option [value]="choice.value" [selected]="choice.value === selected()">{{ choice.label }}</option>
+          }
+        </select>
+      }
       <div class="dialog__actions">
         <button type="button" class="button" (click)="ref.close(null)">Cancel</button>
         <button type="submit" class="button button--primary" [disabled]="!canSubmit()">{{ options.confirm }}</button>
@@ -93,6 +114,7 @@ export class PromptDialog {
   protected readonly ref = inject<DialogRef<PromptResult | null>>(DialogRef);
   protected readonly value = signal(this.options.value ?? '');
   protected readonly checked = signal(this.options.checkbox?.value ?? false);
+  protected readonly selected = signal(this.options.select?.value ?? '');
   protected readonly canSubmit = computed(() => this.options.optional === true || this.value().trim() !== '');
 
   /**
@@ -106,12 +128,17 @@ export class PromptDialog {
     this.value.set(this.options.command ? text.replace(/\r?\n/g, ' ') : text);
   }
 
+  protected choose(event: Event): void {
+
+    this.selected.set((event.target as HTMLSelectElement).value);
+  }
+
   protected submit(event: Event): void {
 
     event.preventDefault();
 
     if (this.canSubmit()) {
-      this.ref.close({ value: this.value().trim(), checked: this.checked() });
+      this.ref.close({ value: this.value().trim(), checked: this.checked(), selected: this.selected() });
     }
   }
 }

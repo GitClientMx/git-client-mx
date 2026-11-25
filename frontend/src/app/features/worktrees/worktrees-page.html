@@ -191,7 +191,7 @@
   <div class="menu checks" cdkMenu>
     <button type="button" class="menu__item" cdkMenuItem [disabled]="queue.busy()" (cdkMenuItemTriggered)="actions.editTestCommand()">
       <app-icon [name]="queue.testCommand() ? 'check' : 'minus'" [size]="14" />
-      <span class="checks__row"><span>Tests</span><span class="checks__value mono">{{ queue.testCommand() || 'Off' }}</span></span>
+      <span class="checks__row"><span>Tests</span><span class="checks__value mono">{{ testsValue() }}</span></span>
       <span class="menu__hint">Run on every trial merge in the merge queue</span>
     </button>
     <button type="button" class="menu__item" cdkMenuItem [disabled]="queue.busy()" (cdkMenuItemTriggered)="actions.editAutoFeedback()">

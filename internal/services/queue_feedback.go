@@ -105,7 +105,7 @@ func testFeedback(item QueueItem, base string) string {
 	} else {
 		fmt.Fprintf(&b, "The tests failed on the trial merge of your branch into %s (exit code %d).", base, test.ExitCode)
 	}
-	fmt.Fprintf(&b, " The test command:\n\n    %s\n", literalLine(test.Command, MaxTestCommand))
+	fmt.Fprintf(&b, " %s:\n\n    %s\n", testCommandLabel(*test), literalLine(test.Command, MaxTestCommand))
 
 	output, cut := lastLines(cleanTerminalText(test.Output), maxFeedbackLines, maxFeedbackBytes)
 	if output == "" {
@@ -122,6 +122,17 @@ func testFeedback(item QueueItem, base string) string {
 	b.WriteString(fence + "\n" + output + "\n" + fence)
 
 	return b.String()
+}
+
+// testCommandLabel kondigt het testcommando aan in een opdracht voor een agent. Draaide het in
+// WSL, dan staat dat erbij: een agent op Windows die het nadoet in PowerShell, ziet anders iets
+// anders dan de wachtrij.
+func testCommandLabel(test QueueTest) string {
+	if where := test.Where(); where != "" {
+		return "The test command, run on Linux in " + where
+	}
+
+	return "The test command"
 }
 
 // smellNames zijn de soorten smells in de opdracht, met dezelfde woorden als de kaart

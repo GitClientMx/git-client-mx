@@ -18,6 +18,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as settings$0 from "../settings/models.js";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
 /**
@@ -126,6 +130,15 @@ export function SetTestCommand(root: string, command: string): $CancellablePromi
 }
 
 /**
+ * SetTestEnvironment bewaart waar het testcommando van de repository in root draait: in de shell
+ * van de app, of in WSL, met een distributie of de standaarddistributie (leeg). WSL kan alleen als
+ * de app het hier kan starten (zie UseWSL). Verandert er iets, dan begint wat al klaarstaat opnieuw.
+ */
+export function SetTestEnvironment(root: string, environment: settings$0.TestEnvironment): $CancellablePromise<void> {
+    return $Call.ByID(3245425820, root, environment);
+}
+
+/**
  * SuggestTestCommand stelt een testcommando voor de repository in root voor, op basis van
  * composer.json, package.json en go.mod in de hoofdwerkmap. Alleen wat in de map zelf staat telt;
  * een project in een submap, zoals frontend/, herkent het niet.
@@ -143,7 +156,19 @@ export function TestCommand(root: string): $CancellablePromise<string> {
     return $Call.ByID(1105949766, root);
 }
 
+/**
+ * WSLDistributions zijn de WSL-distributies op deze computer, voor de keuze in de frontend: zonder
+ * die van Docker Desktop, waarin niemand test. Een fout als de app hier geen WSL kan starten, of
+ * als WSL er niet is.
+ */
+export function WSLDistributions(): $CancellablePromise<string[]> {
+    return $Call.ByID(1217662704).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
 // Private type creation functions
 const $$createType0 = $models.MergeQueueList.createFrom;
 const $$createType1 = $models.FeedbackDelivery.createFrom;
 const $$createType2 = $models.TestSuggestion.createFrom;
+const $$createType3 = $Create.Array($Create.Any);
