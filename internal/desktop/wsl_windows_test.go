@@ -46,7 +46,8 @@ func TestRunWSLCancelClosesStdin(t *testing.T) {
 // Zonder wsl.exe een fout die services herkent ("WSL is not installed", zie listWSL).
 func TestRunWSLWithoutTheProgram(t *testing.T) {
 	code, err := runWSL(context.Background(), filepath.Join(t.TempDir(), "wsl.exe"), nil, &strings.Builder{})
-	if code != -1 || !(errors.Is(err, fs.ErrNotExist) || errors.Is(err, exec.ErrNotFound)) {
+	missing := errors.Is(err, fs.ErrNotExist) || errors.Is(err, exec.ErrNotFound)
+	if code != -1 || !missing {
 		t.Errorf("zonder programma = %d, %v", code, err)
 	}
 }
