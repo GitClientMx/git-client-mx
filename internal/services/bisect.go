@@ -560,7 +560,7 @@ func (s *BisectService) step(ctx context.Context, root, dir string, r *bisectRun
 	stopReporting := s.reportOutput(root, out)
 	testCtx, cancel := context.WithTimeout(ctx, testTimeout)
 	start := time.Now()
-	code, err := s.queue.run(testCtx, dir, command, out)
+	code, err := s.queue.runConfigured(testCtx, root, dir, command, out)
 	duration := time.Since(start)
 	timedOut := errors.Is(testCtx.Err(), context.DeadlineExceeded)
 	cancel()

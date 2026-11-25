@@ -429,3 +429,82 @@ func TestFeedbackPromptSaysTheTestsRanInWSL(t *testing.T) {
 		}
 	}
 }
+
+// Bisect draait hetzelfde testcommando als de wachtrij op de plek die de repository koos: in WSL,
+// met de werkmap van de bisect als map. De shell van de app mag niet draaien.
+func TestBisectRunsTheTestCommandInWSL(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	fake := &fakeWSL{list: utf16le("Ubuntu-24.04\r\n")}
+	fake.during = func(_ context.Context, args []string, out io.Writer) (int, error) {
+		// args: --distribution, distro, --exec, sh, -c, script, $0, linux, windows, command.
+		if _, err := os.Stat(filepath.Join(args[8], "bug.txt")); err == nil {
+			fmt.Fprintln(out, "bug in WSL")
+
+			return 1, nil
+		}
+
+		return 0, nil
+	}
+	e := newBisectEnv(t, 8, 5, nil, func(_ context.Context, _, command string, _ io.Writer) (int, error) {
+		t.Errorf("de shell van de app draaide %q, terwijl WSL gekozen is", command)
+
+		return 1, nil
+	})
+	UseWSL(e.queue, fake.run)
+	e.queue.wslDir = func(dir string) (string, error) { return "/mnt/test" + filepath.ToSlash(dir), nil }
+
+	if err := e.queue.SetTestCommand(ctx, e.root, "make test"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.queue.SetTestEnvironment(ctx, e.root, settings.TestEnvironment{WSL: true, Distro: "Ubuntu-24.04"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.bisect.Start(ctx, e.root, "main", e.hashes[0]); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.bisect.Run(ctx, e.root); err != nil {
+		t.Fatal(err)
+	}
+
+	state := e.waitForRun("klaar", finished)
+	if state.Phase != BisectFound || state.FirstBad.Hash != e.hashes[5] || state.Run.Problem != "" {
+		t.Errorf("phase = %s, first bad = %+v, problem = %q", state.Phase, state.FirstBad, state.Run.Problem)
+	}
+	if fake.ran() == 0 {
+		t.Error("wsl.exe kreeg geen testcommando")
+	}
+}
+
+// Ontbreekt de gekozen distributie, dan zegt bisect dat en markeert hij niets.
+func TestBisectInWSLStopsWhenTheDistributionIsMissing(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	fake := &fakeWSL{list: utf16le("Debian\r\n")}
+	e := newBisectEnv(t, 6, 4, nil, func(_ context.Context, _, command string, _ io.Writer) (int, error) {
+		t.Errorf("de shell van de app draaide %q, terwijl WSL gekozen is", command)
+
+		return 1, nil
+	})
+	UseWSL(e.queue, fake.run)
+
+	if err := e.queue.SetTestCommand(ctx, e.root, "make test"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.queue.SetTestEnvironment(ctx, e.root, settings.TestEnvironment{WSL: true, Distro: "Ubuntu-24.04"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.bisect.Start(ctx, e.root, "main", e.hashes[0]); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.bisect.Run(ctx, e.root); err != nil {
+		t.Fatal(err)
+	}
+
+	state := e.waitForRun("klaar", finished)
+	if !strings.Contains(state.Run.Problem, `"Ubuntu-24.04" is not installed`) || fake.ran() != 0 {
+		t.Errorf("problem = %q, wsl runs = %d", state.Run.Problem, fake.ran())
+	}
+}
