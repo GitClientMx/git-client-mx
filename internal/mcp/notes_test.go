@@ -97,3 +97,22 @@ func TestNoteTools(t *testing.T) {
 		t.Errorf("status = %q", status)
 	}
 }
+
+func TestNoteLongerThanTheDialogIsRefused(t *testing.T) {
+	t.Parallel()
+
+	r := newRepo(t)
+	svc := r.tools.services
+	svc.Notes = services.NewAgentNotes(services.NewNotesService(r.workspace))
+	r.tools = NewTools(r.app, svc)
+	r.app.actions = settings.MCPActions{Notes: true}
+	r.app.approve = true
+
+	long := strings.Repeat("a", maxNoteConfirm+1)
+	if text, failed := r.call("remember", `{"topic":"t","text":"`+long+`"}`); !failed || !strings.Contains(text, "too long") {
+		t.Errorf("remember with a long text: %v, %q", failed, text)
+	}
+	if len(r.app.asked) != 0 {
+		t.Errorf("the dialog was shown for a text it cannot show in full")
+	}
+}

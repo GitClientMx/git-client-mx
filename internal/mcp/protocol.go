@@ -414,6 +414,16 @@ func randomHex(size int) string {
 	return hex.EncodeToString(data)
 }
 
+// errTooLong weigert een tekst die de bevestigingsdialoog niet helemaal kan tonen: de gebruiker moet alles zien wat er wordt
+// uitgevoerd, dus stil afkappen kan niet.
+func errTooLong(what string, text string, size int) error {
+	if len([]rune(text)) <= size {
+		return nil
+	}
+
+	return toolError(fmt.Sprintf("%s is too long (%d characters, at most %d): the confirmation dialog must show all of it. Shorten it.", what, len([]rune(text)), size))
+}
+
 // cut kort tekst in tot hooguit size tekens, zonder een teken door te knippen.
 func cut(text string, size int) string {
 	if len(text) <= size {

@@ -183,3 +183,32 @@ func TestCreateIssueTool(t *testing.T) {
 		}
 	}
 }
+
+// Wat de bevestiging niet helemaal kan tonen, wordt niet uitgevoerd, en een geheim in de tekst gaat er niet mee naar de forge.
+func TestIssueTextLongerThanTheDialogIsRefused(t *testing.T) {
+	t.Parallel()
+
+	r := newRepo(t)
+	forge := &fakeForge{}
+	svc := r.tools.services
+	svc.Issues = forge
+	r.tools = NewTools(r.app, svc)
+	r.app.actions = settings.MCPActions{Issues: true}
+	r.app.approve = true
+
+	long := strings.Repeat("a", maxIssueText+1)
+	if text, failed := r.call("create_issue", `{"title":"x","body":"`+long+`"}`); !failed || !strings.Contains(text, "too long") {
+		t.Errorf("create_issue with a long body: %v, %q", failed, text)
+	}
+	if text, failed := r.call("close_issue", `{"number":3,"comment":"`+long+`"}`); !failed || !strings.Contains(text, "too long") {
+		t.Errorf("close_issue with a long comment: %v, %q", failed, text)
+	}
+	if len(forge.created) != 0 || len(forge.closed) != 0 || len(r.app.asked) != 0 {
+		t.Fatalf("a too long text reached the dialog or the forge: %+v %+v %d", forge.created, forge.closed, len(r.app.asked))
+	}
+
+	r.ok("create_issue", `{"title":"x","body":"token ghp_abcdefghijklmnopqrstuvwxyz0123456789"}`)
+	if got := forge.created[0].Body; strings.Contains(got, "ghp_") {
+		t.Errorf("the body kept its secret: %q", got)
+	}
+}
