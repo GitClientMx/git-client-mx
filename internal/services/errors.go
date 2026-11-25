@@ -11,6 +11,7 @@ import (
 	"io/fs"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/redact"
 	"git-client-mx/internal/trash"
 )
 
@@ -168,11 +169,28 @@ func invalidArgument(detail string) *Error {
 	return &Error{Code: CodeInvalidArgument, Detail: detail}
 }
 
-// toError zet een fout uit de lagen eronder om naar een *Error voor de frontend.
+// toError zet een fout uit de lagen eronder om naar een *Error voor de frontend. Detail en Remote gaan door
+// redact: de stderr van git kan een remote-URL met een wachtwoord of token bevatten, en MCP geeft hem aan een agent.
 func toError(err error) error {
 	if err == nil {
 		return nil
 	}
+
+	converted := convertError(err)
+
+	var serviceErr *Error
+	if !errors.As(converted, &serviceErr) {
+		return converted
+	}
+
+	clean := *serviceErr
+	clean.Detail = redact.Secrets(clean.Detail)
+	clean.Remote = redact.Secrets(clean.Remote)
+
+	return &clean
+}
+
+func convertError(err error) error {
 
 	var serviceErr *Error
 	if errors.As(err, &serviceErr) {

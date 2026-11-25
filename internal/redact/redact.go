@@ -14,7 +14,8 @@ const redacted = Marker
 var (
 	// Een wachtwoord of token in een URL: "https://jan:ghp_…@github.com". Het deel na de dubbele
 	// punt gaat weg; de gebruikersnaam blijft, die helpt bij het zoeken naar de oorzaak.
-	urlPassword = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.-]*://[^\s/:@'"]*):[^\s/@'"]+@`)
+	// Het wachtwoord loopt tot de laatste @ voor de host: een niet-geëscapete @ ("p@ss") hoort er nog bij.
+	urlPassword = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.-]*://[^\s/:@'"]*):[^\s/'"]+@`)
 	// Een token als gebruikersnaam: "https://ghp_…@github.com" of "https://glpat-…@gitlab.com".
 	urlTokenUser = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.-]*://)([^\s/:@'"]+)@`)
 	// Een Authorization-header, zoals in http.extraHeader: "AUTHORIZATION: bearer …".
@@ -23,8 +24,15 @@ var (
 	// klinkt: "http.https://x.extraheader=…", "remote.origin.password …".
 	// Een los token met een bekend voorvoegsel, ook buiten een URL: in een opdracht, een log of een
 	// foutmelding. Alleen vormen die niet met een gewoon woord te verwarren zijn.
-	bareToken = regexp.MustCompile(`\b(?:(?:gh[pousr]_|glpat-|gldt-|xox[abprs]-|sk-ant-)[A-Za-z0-9_-]{16,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16})\b`)
-	secretKey = regexp.MustCompile(`(?im)^(\S*(?:extraheader|password|passwd|token|secret|apikey|api-key)\S*?)([=\s])\S.*$`)
+	bareToken = regexp.MustCompile(`\b(?:(?:gh[pousr]_|glpat-|gldt-|xox[abprs]-|sk-ant-)[A-Za-z0-9_-]{16,}|github_pat_[A-Za-z0-9_]{20,}|(?:AKIA|ASIA)[0-9A-Z]{16}\b|sk-(?:proj-)?[A-Za-z0-9_-]{32,}|AIza[0-9A-Za-z_-]{35}|[sr]k_live_[0-9A-Za-z]{16,}|npm_[A-Za-z0-9]{36}\b)`)
+	// Een PEM-privésleutel: van de BEGIN-regel tot en met de END-regel, of tot het eind van de tekst als
+	// die ontbreekt (een diff of een afgekapte uitvoer).
+	privateKey = regexp.MustCompile(`(?s)-----BEGIN (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----.*?(?:-----END (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----|\z)`)
+	// Een toewijzing van een letterlijke tekst aan een naam die naar een geheim klinkt, ook midden in een
+	// regel: password = "…", "api_key": "…". Alleen de waarde gaat weg.
+	assignment = regexp.MustCompile(`(?i)((?:password|passwd|secret|api[_-]?key|access[_-]?key|auth[_-]?token|token)["']?\s*[:=]\s*["'])[^"'\s]{12,}(["'])`)
+	// Witruimte en een diff-teken (+ of -) voor de sleutel horen erbij: "+    password = …".
+	secretKey = regexp.MustCompile(`(?im)^([ \t]*[+-]?[ \t]*\S*(?:extraheader|password|passwd|token|secret|apikey|api-key)\S*?)([=\s])\S.*$`)
 )
 
 // tokenPrefixes zijn de voorvoegsels van tokens die als gebruikersnaam in een URL kunnen staan.
@@ -46,7 +54,9 @@ func Secrets(text string) string {
 	})
 	text = authorization.ReplaceAllString(text, "${1}"+redacted)
 
+	text = privateKey.ReplaceAllString(text, redacted)
 	text = bareToken.ReplaceAllString(text, redacted)
+	text = assignment.ReplaceAllString(text, "${1}"+redacted+"${2}")
 
 	return secretKey.ReplaceAllString(text, "${1}${2}"+redacted)
 }
