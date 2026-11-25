@@ -144,6 +144,10 @@ func gitCredential(t *testing.T, server *Server, exe string) *exec.Cmd {
 
 	cmd := exec.CommandContext(t.Context(), "git", "credential", "fill")
 	cmd.Stdin = strings.NewReader("protocol=https\nhost=example.invalid\n\n")
+	// Een eigen map: git credential fill heeft geen repository nodig, en in de pakketmap zou git
+	// omhoog zoeken naar de checkout. Die kan een worktree zijn waarvan .git naar een pad wijst dat
+	// deze git niet kent (de proef-checkouts van de merge-wachtrij, gemaakt met Windows-git).
+	cmd.Dir = t.TempDir()
 	cmd.Env = append(os.Environ(),
 		"GIT_CONFIG_NOSYSTEM=1",
 		"GIT_CONFIG_GLOBAL="+filepath.Join(t.TempDir(), "gitconfig"),
