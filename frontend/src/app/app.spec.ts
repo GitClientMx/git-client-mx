@@ -109,17 +109,17 @@ describe('App', () => {
     expect(trigger(root, 'Repository').disabled).toBe(true);
   });
 
-  it('toont Dossiers, Worktrees, Changes, History en Look up als tabs, en de branch, als er een repository open is', async () => {
+  it('toont Dossiers, Worktrees, Changes, History, Repository en Look up als tabs, en de branch, als er een repository open is', async () => {
     const root = await renderOpen();
     const tabs = (): (string | undefined)[] => [...root.querySelectorAll('.tabs__link')].map((a) => a.textContent?.trim().replace(/\s+/g, ' '));
 
-    await vi.waitFor(() => expect(tabs()).toEqual(['Dossiers 1', 'Worktrees', 'Changes 2', 'History', 'Look up']));
+    await vi.waitFor(() => expect(tabs()).toEqual(['Dossiers 1', 'Worktrees', 'Changes 2', 'History', 'Repository', 'Look up']));
     expect(trigger(root, 'Repository').textContent).toContain('demo');
     expect(trigger(root, 'Branch').textContent).toContain('main');
 
     await TestBed.inject(Router).navigateByUrl('/changes');
     await vi.waitFor(() => expect(root.querySelector('.tabs__link--active')?.textContent).toContain('Changes'));
-    expect(tabs()).toEqual(['Dossiers 1', 'Worktrees', 'Changes 2', 'History', 'Look up']);
+    expect(tabs()).toEqual(['Dossiers 1', 'Worktrees', 'Changes 2', 'History', 'Repository', 'Look up']);
   });
 
   it('opent een weergave uit het menu van Look up als tab naast Dossiers', async () => {
@@ -131,14 +131,13 @@ describe('App', () => {
     button(root, 'Look up')?.click();
 
     await vi.waitFor(() => expect(button(document, 'Branches')).toBeDefined());
-    // Worktrees, Changes en History zijn vaste tabs en staan dus niet in het menu.
+    // Worktrees, Changes, History en Repository zijn vaste tabs en staan dus niet in het menu.
     expect([...document.querySelectorAll('.cdk-overlay-container .menu__item > span:first-of-type')].map((span) => span.textContent)).toEqual([
       'Branches',
       'Parked work',
       'Search',
       'Browse files',
       'Compare',
-      'Repository',
       'Lost & found',
       'Command log',
       'Get something back',
@@ -146,7 +145,7 @@ describe('App', () => {
     button(document, 'Branches')?.click();
 
     await vi.waitFor(() => expect(router.url).toBe('/branches'));
-    await vi.waitFor(() => expect(tabs()).toEqual(['Dossiers 1', 'Worktrees', 'Changes 2', 'History', 'Branches', 'Look up']));
+    await vi.waitFor(() => expect(tabs()).toEqual(['Dossiers 1', 'Worktrees', 'Changes 2', 'History', 'Repository', 'Branches', 'Look up']));
     expect(root.querySelector('.tabs__link--active')?.textContent).toContain('Branches');
   });
 

@@ -9,12 +9,12 @@ export interface LookupEntry {
   hint: string;
   /** Of de werkbak hem in zijn rustige lijst toont. */
   everyday: boolean;
-  /** Altijd als tab in beeld (Worktrees, Changes en History); de rest staat in het menu van de tab Look up. */
+  /** Altijd als tab in beeld (Worktrees, Changes, History en Repository); de rest staat in het menu van de tab Look up. */
   pinned: boolean;
 }
 
 /**
- * Wat je opzoekt (docs/ONTWERP-DOSSIERS.md, Look up). Worktrees, Changes en History staan altijd als tab in
+ * Wat je opzoekt (docs/ONTWERP-DOSSIERS.md, Look up). Worktrees, Changes, History en Repository staan altijd als tab in
  * beeld; de rest opent uit het menu van de tab Look up of de lijst in de werkbak als pagina, en
  * staat dan als tab ernaast.
  */
@@ -27,7 +27,7 @@ export const LOOKUPS: readonly LookupEntry[] = [
   { path: 'search', label: 'Search', icon: 'search', hint: 'Text in all files', everyday: true, pinned: false },
   { path: 'browse', label: 'Browse files', icon: 'folder', hint: 'The files at any commit', everyday: true, pinned: false },
   { path: 'compare', label: 'Compare', icon: 'compare', hint: 'Two branches, tags or commits', everyday: true, pinned: false },
-  { path: 'repository', label: 'Repository', icon: 'repository', hint: 'Latest CI runs, open issues and pull requests', everyday: false, pinned: false },
+  { path: 'repository', label: 'Repository', icon: 'repository', hint: 'Latest CI runs, open issues and pull requests', everyday: false, pinned: true },
   { path: 'lost-found', label: 'Lost & found', icon: 'lifebuoy', hint: 'The whole reflog, and rewinding a worktree', everyday: false, pinned: false },
   { path: 'command-log', label: 'Command log', icon: 'terminal', hint: 'Every git command the app ran', everyday: false, pinned: false },
 ];

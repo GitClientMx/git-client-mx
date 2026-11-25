@@ -11,9 +11,8 @@ and clicking through to the right page.
 
 ## What it shows
 
-Open **Repository** from the **Look up** menu. It opens as a tab next to your work, and you can leave it again
-like any other tab. It reads from the forge behind the remote of the active repository: GitHub, GitLab, Forgejo
-or Codeberg.
+Open the **Repository** tab: it is always there, next to **History**. It reads from the forge behind the remote
+of the active repository: GitHub, GitLab, Forgejo or Codeberg.
 
 - **The header** names the repository and the forge, and says in one line how things stand: *main is green since
   13:00 · 2 open issues · no open pull requests*, or *main is red: CI failed on c1fa3b9*. A chip says whether the

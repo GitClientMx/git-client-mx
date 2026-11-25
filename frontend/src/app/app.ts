@@ -89,7 +89,7 @@ export class App {
   // Vanaf het begin: de uitvoer van een nieuwe terminal komt al voor de terminal zelf.
   protected readonly terminals = inject(TerminalStore);
   protected readonly lookup = inject(Lookup);
-  /** Het menu van de tab Look up: alles behalve Worktrees, Changes en History, die altijd als tab in beeld staan. */
+  /** Het menu van de tab Look up: alles behalve Worktrees, Changes, History en Repository, die altijd als tab in beeld staan. */
   protected readonly lookups = LOOKUPS.filter((entry) => !entry.pinned);
   private readonly backend = inject(Backend);
   private readonly commands = inject(Commands);
@@ -115,7 +115,7 @@ export class App {
 
   /**
    * De tab Dossiers, met wat op de gebruiker wacht: de werkbak is het eerste scherm (docs/ONTWERP-DOSSIERS.md, fase 7).
-   * Worktrees, Changes en History staan er altijd naast.
+   * Worktrees, Changes, History en Repository staan er altijd naast.
    */
   private readonly dossiers = computed<View>(() => ({ path: '/dossiers', label: 'Dossiers', icon: 'inbox', count: this.yourTurn() }));
   /**
@@ -141,6 +141,9 @@ export class App {
       { path: '/worktrees', label: 'Worktrees', icon: 'worktree', count: this.worktrees.others().length },
       { path: '/changes', label: 'Changes', icon: 'changes', count: this.changes.status()?.files.length ?? 0 },
       { path: '/history', label: 'History', icon: 'history', count: 0 },
+      // Zonder teller: die zou de forge laten bevragen terwijl de tab dicht is. De backend pollt alleen
+      // zolang de pagina open is (RepositoryActivityStore).
+      { path: '/repository', label: 'Repository', icon: 'repository', count: 0 },
     ];
 
     return page === null ? fixed : [...fixed, page];

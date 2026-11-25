@@ -132,7 +132,7 @@ Wat geen taak is (`features/lookup/lookups.ts`). Eerst gebouwd als zijpaneel bov
 | Conflict-paneel en merge-editor, de operatiebalk, mislukte cherry-pick, conflict in de wachtrij, chain-rebase | **Conflict**-dossier | 4 |
 | Status Waiting/Blocked van een agent (het bericht van `report_status`), overdracht, prompt-tijdlijn | **Question**-dossier | 5 |
 | Lost & found (reflog en snapshots), undo-menu en undo-balk | **Get it back**-dossier | 6 |
-| History, Branches, Stashes (de lijst), Blame, Browse files, Search, Compare, Command log, remotes, submodules, tags | **Look up**: Worktrees, Changes en History als vaste tab, de rest in het menu Look up ▾ en de lijst in de werkbak | 7 |
+| History, Branches, Stashes (de lijst), Blame, Browse files, Search, Compare, Command log, remotes, submodules, tags | **Look up**: Worktrees, Changes, History en Repository als vaste tab, de rest in het menu Look up ▾ en de lijst in de werkbak | 7 |
 | Settings (met credentials, MCP, diagnostiek, meldingen), terminal, Claude-paneel, command palette, startscherm, update, gezondheid | **Blijven** zoals ze zijn | – |
 | Bisect, interactieve rebase | Blijven voorlopig eigen werkstromen; kandidaat voor een dossier "Find the bad commit" | later |
 

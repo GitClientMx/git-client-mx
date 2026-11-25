@@ -116,11 +116,13 @@ Alle paden zijn relatief aan de repo-root; regelnummers zijn de stand van 23 nov
 
 Deze keuzes stonden open bij het ontwerp; hieronder staat wat er feitelijk is gebouwd.
 
-- **Zichtbaarheid: beide.** De tab is een Look up-tab (`LOOKUPS`, `pinned: false`, niet "everyday"), dus niet
-  altijd in beeld. Daarnaast toont de sync-balk na een push "Waiting for CI / CI running / CI passed / CI failed";
-  een klik opent de tab Repository en telt een afgeronde run als gezien (`sync-bar.ts`).
-- **Sluiten: weggaan is genoeg.** Er is geen expliciete sluitknop. De tab verdwijnt zoals elke Look up-tab bij het
-  weggaan, en de backend-poller stopt dan (`UnwatchActivity`).
+- **Zichtbaarheid: beide.** De tab was eerst een Look up-tab (`pinned: false`); sinds 25 nov. 2026 is hij een
+  vaste tab naast History (`LOOKUPS`, `pinned: true`, niet "everyday"), omdat de gebruiker hem vaak opent. Daarnaast
+  toont de sync-balk na een push "Waiting for CI / CI running / CI passed / CI failed"; een klik opent de tab
+  Repository en telt een afgeronde run als gezien (`sync-bar.ts`).
+- **Sluiten: weggaan is genoeg.** Er is geen expliciete sluitknop. De tab blijft staan, maar bij het weggaan stopt
+  de backend-poller (`UnwatchActivity`): die loopt alleen zolang de pagina open is. De tab heeft daarom ook geen
+  teller.
 - **Polling: backend-poller met events.** `ForgeService.WatchActivity` meldt een verandering met `forge:changed`;
   de frontend pollt niet meer zelf (zie sectie 8).
 
