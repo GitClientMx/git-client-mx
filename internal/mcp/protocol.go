@@ -284,7 +284,7 @@ const instructions = "Git Client MX: the git repository the user has open in thi
 	" work (list_snapshots, get_snapshot) and merge conflicts, see what the user is looking at " +
 	"(get_state), and show a file or commit in the app. Every tool works on the repository open in the app; there is " +
 	"no path parameter. Actions (stage, unstage, commit, switch or create a branch, fetch, pull, push, stash, " +
-	"cherry-pick, revert, undo, restoring a snapshot and close_issue, which closes an issue on the forge with the token the app holds) only work if the user turned their group on in the app's settings, and each one " +
+	"cherry-pick, revert, undo, restoring a snapshot, create_issue and close_issue, which create and close an issue on the forge with the token the app holds) only work if the user turned their group on in the app's settings, and each one " +
 	"waits until the user approves it in the app; a refusal is final, do not retry it. An agent that works in a " +
 	"worktree can tell the user what it is doing with report_status, and should call who_edits before it changes " +
 	"files, to see whether another agent already works in them; if who_edits says a file is inside a boundary the " +

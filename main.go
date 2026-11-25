@@ -309,7 +309,7 @@ func main() {
 	options.Services.Dossier = services.NewAgentDossier(dossiers)
 	// De CI-status in Historie, van de forge achter de remote. Het token komt stil uit de
 	// credential helpers van git, alleen voor een HTTPS-remote; zonder token werkt een publieke
-	// repository ook. Hier al, want close_issue van het MCP-endpoint sluit issues met het token uit
+	// repository ook. Hier al, want create_issue en close_issue van het MCP-endpoint sluit issues met het token uit
 	// dezelfde kluis als de knop in de tab Repository: de agent hoeft er zelf geen te hebben.
 	forges := services.NewForgeService(workspace, services.ForgeOptions{
 		Memory:    store,

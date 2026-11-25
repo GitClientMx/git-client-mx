@@ -900,9 +900,9 @@ de stashes (`list_stashes`, `get_stash`), twee refs vergeleken (`compare_refs`),
 ongecommit werk (`list_snapshots`, `get_snapshot`; terugzetten is de actie `restore_snapshot`, in de groep **Restore snapshots**) en wie een regel het laatst veranderde
 (`get_blame`), en `get_diff` zonder pad geeft een diffstat van alle bestanden. Dat verandert niets en vraagt geen bevestiging.
 
-Een issue sluiten kan een agent met `close_issue` (`internal/mcp/tools_issues.go`), een actie in de groep **Close issues**
-(`settings.MCPActions.Issues`, uit tot de gebruiker hem aanzet, met bevestiging en auditlog). De tool roept
-`ForgeService.CloseIssue` aan, dezelfde als de knop in de tab Repository, dus het token komt uit de kluis van de app
+Een issue aanmaken of sluiten kan een agent met `create_issue` en `close_issue` (`internal/mcp/tools_issues.go`), acties in de groep **Create and close issues**
+(`settings.MCPActions.Issues`, uit tot de gebruiker hem aanzet, met bevestiging en auditlog). De tools roepen
+`ForgeService.CreateIssue` en `ForgeService.CloseIssue` aan, dezelfde als de knop in de tab Repository, dus het token komt uit de kluis van de app
 (`forge-tokens.dat`) en de agent ziet het nooit. `main.go` maakt `ForgeService` daarom vóór `mcp.NewEndpoint`.
 
 De app biedt ook prompts aan die je zelf start: `review_staged`, `suggest_commit_message`,

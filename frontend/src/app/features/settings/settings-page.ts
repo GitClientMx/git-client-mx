@@ -39,7 +39,7 @@ const ACTIONS: ActionOption[] = [
   { key: 'undo', label: 'Undo', hint: 'Undo an action from the Undo list, such as a commit, a merge or a dropped stash.' },
   { key: 'snapshots', label: 'Restore snapshots', hint: 'Put a snapshot of uncommitted work back in the working tree. It never overwrites newer changes.' },
   { key: 'notes', label: 'Write notes', hint: 'Let agents write notes in the shared notebook of the repository. Reading the notes is always allowed.' },
-  { key: 'issues', label: 'Close issues', hint: 'Let agents close an issue on the forge (with an optional comment), using the token you stored in this app. They never see the token.' },
+  { key: 'issues', label: 'Create and close issues', hint: 'Let agents create or close an issue on the forge, using the token you stored in this app. They never see the token.' },
 ];
 
 type TabId = 'general' | 'credentials' | 'claude' | 'mcp';

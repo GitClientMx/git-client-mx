@@ -8,20 +8,38 @@ import (
 	"git-client-mx/internal/services"
 )
 
-// Een issue sluiten op de forge achter de remote van de open repository. Het is een actie (groep Issues: uit tenzij de gebruiker hem
-// aanzet, bevestiging in de app, auditlog). Het token komt uit de kluis van de app, zoals bij de knop in de tab Repository: de agent
+// Een issue aanmaken of sluiten op de forge achter de remote van de open repository. Het zijn acties (groep Issues: uit tenzij de
+// gebruiker hem aanzet, bevestiging in de app, auditlog). Het token komt uit de kluis van de app, zoals bij de knop in de tab Repository: de agent
 // ziet het nooit, en hoeft er dus ook geen te hebben.
 
 const groupIssues = "issues"
 
-// IssueCloser sluit een issue op de forge; services.ForgeService doet dat.
-type IssueCloser interface {
+// IssueDesk maakt en sluit issues op de forge; services.ForgeService doet dat.
+type IssueDesk interface {
+	CreateIssue(ctx context.Context, root string, input services.IssueInput) (services.IssueResult, error)
 	CloseIssue(ctx context.Context, root string, number int, comment string) (services.IssueResult, error)
 }
 
 // issueTools zijn er alleen met Services.Issues.
 func (t *Tools) issueTools() []tool {
 	return []tool{
+		{
+			Tool: Tool{
+				Name: "create_issue",
+				Description: "Create an issue on the forge (GitHub, GitLab, Forgejo, Gitea or Codeberg) behind the remote of the open repository, " +
+					"with a title and an optional description. Labels, assignees and milestones are not set; the user does that on the forge. " +
+					"The app uses the token the user stored in it; you do not need one. Without a token for that forge, it says so and nothing " +
+					"is done. It returns the number and the URL of the new issue. The user can close it on the forge." + confirmNote2,
+				InputSchema: schema(map[string]any{
+					"title": stringProperty("The title of the issue, one line"),
+					"body":  stringProperty("The description of the issue, in Markdown; leave it out for an issue with only a title"),
+				}, "title"),
+				Destructive: false,
+				OpenWorld:   true,
+			},
+			group: groupIssues,
+			run:   t.createIssue,
+		},
 		{
 			Tool: Tool{
 				Name: "close_issue",
@@ -40,6 +58,37 @@ func (t *Tools) issueTools() []tool {
 			run:   t.closeIssue,
 		},
 	}
+}
+
+func (t *Tools) createIssue(ctx context.Context, c call) (any, error) {
+	var in struct {
+		Title string `json:"title"`
+		Body  string `json:"body"`
+	}
+	if err := decode(c.args, &in); err != nil {
+		return nil, err
+	}
+
+	title := strings.TrimSpace(in.Title)
+	body := strings.TrimSpace(in.Body)
+	if title == "" {
+		return nil, toolError("title must not be empty.")
+	}
+
+	details := []string{"On the forge behind the remote of this repository. It can be closed there."}
+	if body != "" {
+		details = append(details, "Description: "+cut(body, 500))
+	}
+	request := ConfirmRequest{Title: "Create issue: " + cut(title, 120), Details: details}
+
+	return t.act(ctx, c, groupIssues, "create_issue", request, func() (any, error) {
+		created, err := t.services.Issues.CreateIssue(ctx, c.root, services.IssueInput{Title: title, Body: body})
+		if err != nil {
+			return nil, err
+		}
+
+		return fmt.Sprintf("Created issue #%d: %s", created.Number, created.URL), nil
+	})
 }
 
 func (t *Tools) closeIssue(ctx context.Context, c call) (any, error) {

@@ -12,9 +12,22 @@ import (
 
 // fakeForge is de forge achter de remote: het onthoudt wat gesloten werd.
 type fakeForge struct {
-	mu     sync.Mutex
-	closed []string
-	err    error
+	mu      sync.Mutex
+	closed  []string
+	created []services.IssueInput
+	err     error
+}
+
+func (f *fakeForge) CreateIssue(_ context.Context, _ string, input services.IssueInput) (services.IssueResult, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.err != nil {
+		return services.IssueResult{}, f.err
+	}
+	f.created = append(f.created, input)
+
+	return services.IssueResult{URL: "https://forge.example/team/app/issues/21", Number: 21}, nil
 }
 
 func (f *fakeForge) CloseIssue(_ context.Context, _ string, number int, comment string) (services.IssueResult, error) {
@@ -46,7 +59,7 @@ func TestCloseIssueTool(t *testing.T) {
 	args := `{"number":14,"comment":"Fixed in 1a2b3c4."}`
 
 	// Een actie: uit tenzij de gebruiker de groep aanzet, en dan nog met bevestiging.
-	if text, failed := r.call("close_issue", args); !failed || !strings.Contains(text, "turned off") || !strings.Contains(text, "Close issues") {
+	if text, failed := r.call("close_issue", args); !failed || !strings.Contains(text, "turned off") || !strings.Contains(text, "Create and close issues") {
 		t.Errorf("close_issue while the group is off: %v, %q", failed, text)
 	}
 
@@ -107,5 +120,66 @@ func TestCloseIssueExplainsAMissingToken(t *testing.T) {
 	}
 	if last := r.app.audited[len(r.app.audited)-1]; last.Outcome != OutcomeFailed {
 		t.Errorf("audit = %+v", last)
+	}
+}
+
+func TestCreateIssueTool(t *testing.T) {
+	t.Parallel()
+
+	r := newRepo(t)
+
+	if r.tools.Has("create_issue") {
+		t.Fatal("create_issue hoort er zonder forge niet te zijn")
+	}
+
+	forge := &fakeForge{}
+	svc := r.tools.services
+	svc.Issues = forge
+	r.tools = NewTools(r.app, svc)
+
+	args := `{"title":"  Crash on start  ","body":"Steps:\n1. open"}`
+
+	if text, failed := r.call("create_issue", args); !failed || !strings.Contains(text, "turned off") {
+		t.Errorf("create_issue while the group is off: %v, %q", failed, text)
+	}
+
+	r.app.actions = settings.MCPActions{Issues: true}
+	if text, failed := r.call("create_issue", args); !failed || !strings.Contains(text, "refused") {
+		t.Errorf("create_issue refused: %v, %q", failed, text)
+	}
+	if len(forge.created) != 0 {
+		t.Fatalf("een geweigerde actie maakte toch een issue: %v", forge.created)
+	}
+
+	r.app.approve = true
+	if text := r.ok("create_issue", args); !strings.Contains(text, "Created issue #21") || !strings.Contains(text, "/issues/21") {
+		t.Errorf("create_issue = %s", text)
+	}
+	if len(forge.created) != 1 || forge.created[0].Title != "Crash on start" || !strings.HasPrefix(forge.created[0].Body, "Steps:") {
+		t.Errorf("de forge kreeg %+v", forge.created)
+	}
+
+	asked := r.app.asked[len(r.app.asked)-1]
+	if asked.Title != "Create issue: Crash on start" || !strings.Contains(strings.Join(asked.Details, "\n"), "Steps:") {
+		t.Errorf("confirmation = %+v", asked)
+	}
+	if last := r.app.audited[len(r.app.audited)-1]; last.Tool != "create_issue" || last.Outcome != OutcomeDone {
+		t.Errorf("audit = %+v", last)
+	}
+
+	// Alleen een titel kan ook.
+	r.ok("create_issue", `{"title":"Only a title"}`)
+	if len(forge.created) != 2 || forge.created[1].Body != "" {
+		t.Errorf("de forge kreeg %+v", forge.created)
+	}
+
+	for in, want := range map[string]string{
+		`{"title":"   "}`:         "must not be empty",
+		`{"body":"x"}`:            "must not be empty",
+		`{"title":"a","extra":1}`: "Invalid arguments",
+	} {
+		if text, failed := r.call("create_issue", in); !failed || !strings.Contains(text, want) {
+			t.Errorf("create_issue(%s) = %v, %q; wil %q", in, failed, text, want)
+		}
 	}
 }
