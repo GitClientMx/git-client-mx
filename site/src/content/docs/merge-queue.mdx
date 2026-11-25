@@ -34,18 +34,23 @@ their turn.
    It is optional, but without it the queue only makes the trial merge and checks for conflicts; no
    tests run.
 2. Select an agent and press **Add to merge queue**. The branch needs at least one commit.
-3. Watch its card. It goes through:
+3. Watch its card. Its headline says how it went, with a coloured edge, and one sentence under it says why:
 
-   | State | Meaning |
+   | Headline | Meaning |
    |---|---|
-   | **Waiting** | Waits for its turn: one branch is tested at a time |
-   | **Testing…** | The trial merge is being tested and reviewed |
-   | **Ready to merge** | The trial merge is clean and its tests passed |
-   | **Conflicts** | The branch conflicts with your branch |
-   | **Failed** | The tests failed, or the trial merge could not be made |
+   | **Waiting** (grey) | Waits for its turn: one branch is tested at a time. The sentence says which branch goes first |
+   | **Testing…** (blue) | The trial merge is made; the tests and Claude's review run now |
+   | **Ready to merge** (green) | The trial merge is clean and its tests passed |
+   | **Conflicts with main** (red) | The branch conflicts with your branch; the sentence names the files |
+   | **Tests failed** (red) | The tests failed, took too long or could not run, or the trial merge could not be made |
 
-4. Read the card. It shows the tests, the review, and the **agent smells**.
-5. When it says **Ready to merge** and you are happy, press **Merge into main**.
+   Something worth a look does not turn the card red: it stays **Ready to merge**, with *1 thing to look at* next to it.
+4. Read the checks under the headline, one line each, always in this order: **Trial merge**, **Tests**,
+   **Lowered the bar?** (the agent smells) and **Claude's review**. Each has ✓, !, ✕ or –, and its outcome on the
+   line. The tests line names the steps of your command (*go test, lint, ng build*) and where they ran; **Output**
+   shows the full command and what it printed. Smells and serious review findings open by themselves.
+5. When it says **Ready to merge** and you are happy, press **Merge into main**. **Note…**, **Reject…** and
+   **Remove** are in the **⋯** menu of the card.
 
 If it failed, press **Send to agent**. The failure goes to the agent in its terminal in the app, or is
 copied to the clipboard for its own session, so it can fix its mistake.
@@ -78,7 +83,7 @@ The command then runs in WSL:
 - without your global and system git config, so no credential helper from WSL or Windows takes part.
   Git commands do not work inside the checkout: it belongs to the repository on Windows.
 
-The card shows **WSL (Ubuntu-24.04)** next to the command, and an agent that gets a failure is told the
+The tests line shows **WSL (Ubuntu-24.04)** after the steps, and an agent that gets a failure is told the
 tests ran on Linux. Stopping a test (**Remove**, **Retry**, a new commit) also stops what it started in WSL.
 If WSL or the distribution is missing, the card says so and nothing goes to the agent: the app never falls
 back to `cmd.exe` by itself. [Bisect](../bisect/) uses the same command and the same choice, and stops with
@@ -131,7 +136,7 @@ come in. The checks are explained in [Review an agent's work](../review-agent-wo
 
 ### When you do not want it
 
-If you will not merge a branch, press **Reject…** on its card: it leaves the queue, the branch and its worktree stay, and you write down why. **Note…**
+If you will not merge a branch, choose **Reject…** in the **⋯** menu of its card: it leaves the queue, the branch and its worktree stay, and you write down why. **Note…**
 writes down what went wrong in a repair round. After a few notes the app can suggest rules for `CLAUDE.md`; see
 [Learn from what agents get wrong](../learn-from-agents/).
 
@@ -173,7 +178,8 @@ combination is not the cause.
 
 ## When it goes wrong
 
-- **Failed, and it works for you.** Press **Show output** on the card to read what the command printed.
+- **Failed, and it works for you.** The card shows the failing lines from the output right away; press
+  **Full output** for everything the command printed.
   The command runs in a temporary checkout of the merge, not in your working folder, so a command that
   depends on files that are not in git (a `.env` file, or installed packages) can fail there.
 - **WSL is not installed, or the distribution is not.** Install WSL with `wsl --install` (or the

@@ -10,143 +10,203 @@
   </h3>
 
   <ol class="queue__items">
-    @for (item of queue.items(); track item.path; let position = $index) {
-      @let state = stateOf(item);
-      <li class="card">
-        <div class="card__head">
-          <span class="card__position" aria-hidden="true">{{ position + 1 }}</span>
-          <span class="card__name">{{ item.name }}</span>
-          <span class="card__branch mono">{{ item.branch }}</span>
-          <app-state-dot class="card__state" [state]="state" />
-        </div>
-
-        @if (item.state === states.QueueConflict) {
-          <p class="card__line card__line--danger">
-            Conflicts with {{ queue.base() }} in <span class="mono selectable">{{ item.conflicts.join(', ') }}</span>
-          </p>
-        }
-
-        @if (item.test; as test) {
-          <p class="card__line" [class.card__line--danger]="!test.passed">
-            {{ testText(test) }}
-            <span class="mono">· {{ test.command }}</span>
-            @if (test.wsl) {
-              <span title="The test command ran on Linux, in WSL">· {{ wslLabel(test) }}</span>
-            }
-            <button type="button" class="card__toggle" [attr.aria-expanded]="open() === item.path" (click)="toggleOutput(item)">
-              {{ open() === item.path ? 'Hide output' : 'Show output' }}
-            </button>
-          </p>
-          @if (open() === item.path) {
-            <pre class="card__output selectable">{{ test.output || '(no output)' }}</pre>
-          }
-        }
-
-        @if (item.smells.length > 0) {
-          <p
-            class="card__line card__line--warning card__smells"
-            title="Fixed patterns in the trial merge that often mean tests were made green by skipping or silencing them. They do not block the merge."
-          >
-            Lowered the bar? {{ smellsText(item.smells) }}
-          </p>
-          @for (smell of smellsOf(item); track $index) {
-            <p class="card__smell">
-              <span class="card__smell-kind">{{ smellLabel(smell) }}</span>
-              <span class="mono selectable">{{ smellLocation(smell) }}</span>
-              @if (smell.pattern) {
-                <code class="card__smell-pattern">{{ smell.pattern }}</code>
+    @for (card of cards(); track card.item.path; let position = $index) {
+      @let item = card.item;
+      @let verdict = card.verdict;
+      <li class="card" [class]="'card card--' + verdict.tone" [attr.aria-label]="item.name + ': ' + verdict.title">
+        <span class="card__rail" aria-hidden="true"></span>
+        <div class="card__body">
+          <div class="card__top">
+            <span class="verdict" [class]="'verdict verdict--' + verdict.tone" aria-hidden="true">{{ verdictMark[verdict.tone] }}</span>
+            <span class="card__headline">
+              <span class="card__title">
+                {{ verdict.title }}
+                @if (verdict.look > 0) {
+                  <span class="card__look">· {{ lookText(verdict.look) }}</span>
+                }
+              </span>
+              @if (verdict.sentence) {
+                <span class="card__sentence selectable">{{ verdict.sentence }}</span>
               }
-              @if (smell.text) {
-                <span class="card__smell-text mono selectable" [title]="smell.text">{{ smell.text }}</span>
+            </span>
+            <span class="card__who">
+              <span class="card__position" aria-hidden="true">{{ position + 1 }}</span>
+              <span class="card__name">{{ item.name }}</span>
+              <span class="card__branch mono">{{ item.branch }}</span>
+              @if (item.state === states.QueueWaiting || item.state === states.QueueTesting) {
+                <button
+                  type="button"
+                  class="button button--small card__more"
+                  [attr.aria-label]="'More for ' + item.name"
+                  title="Reject or remove"
+                  [cdkMenuTriggerFor]="more"
+                  [cdkMenuTriggerData]="{ $implicit: item }"
+                >
+                  <app-icon name="more" [size]="14" />
+                </button>
               }
-            </p>
-          }
-          @if (item.smells.length > shownSmells) {
-            <button type="button" class="card__toggle card__smell-toggle" [attr.aria-expanded]="allSmells().has(item.path)" (click)="toggleSmells(item)">
-              {{ allSmells().has(item.path) ? 'Show fewer' : 'Show all ' + item.smells.length }}
-            </button>
-          }
-        }
+            </span>
+          </div>
 
-        @if (item.review; as review) {
-          <p class="card__line">
-            <app-icon name="sparkles" [size]="12" />
-            Claude: {{ review.summary }}
-            @if (findingsText(review); as findings) {
-              <span class="card__findings">({{ findings }})</span>
-            }
-          </p>
-          @for (finding of topFindings(item); track $index) {
-            <p class="card__finding" [class]="'card__finding--' + finding.severity">
-              @if (finding.file) {
-                <span class="mono">{{ finding.file }}{{ finding.line > 0 ? ':' + finding.line : '' }}</span>
+          @if (item.state === states.QueueTesting) {
+            <div class="card__bar" role="progressbar" aria-label="Testing"><span></span></div>
+          }
+
+          @if (card.checks.length > 0) {
+            <ul class="checks" aria-label="Checks">
+              @for (check of card.checks; track check.id) {
+                @let open = isOpen(item, check);
+                <li class="check" [class]="'check check--' + check.id">
+                  <span class="check__mark" [class]="'check__mark check__mark--' + check.mark" aria-hidden="true">{{ checkMark[check.mark] }}</span>
+                  <span class="check__name">{{ check.name }}</span>
+                  <span class="check__outcome" [title]="check.outcome">
+                    {{ check.outcome }}
+                    @if (check.aside) {
+                      <span class="check__aside" [title]="item.test?.command ?? ''">· {{ check.aside }}</span>
+                    }
+                  </span>
+                  @if (hasDetail(item, check)) {
+                    <button type="button" class="check__toggle" [attr.aria-expanded]="open" (click)="toggle(item, check)">{{ toggleText(item, check) }}</button>
+                  } @else {
+                    <span></span>
+                  }
+                </li>
+
+                @if (open && hasDetail(item, check)) {
+                  <li class="detail" [class]="'detail detail--' + check.id">
+                    @switch (check.id) {
+                      @case ('tests') {
+                        @if (item.test; as test) {
+                          @if (!test.passed && !fullOutput().has(item.path)) {
+                            <pre class="output selectable">@for (line of failureLines(item); track $index) {<span [class.output__fail]="isFailureLine(line)">{{ line }}</span>
+}</pre>
+                            <button type="button" class="check__toggle" (click)="toggleFull(item)">Full output</button>
+                          } @else {
+                            <pre class="output card__output selectable"><span class="output__command">$ {{ test.command }}</span>
+{{ test.output || '(no output)' }}</pre>
+                            @if (!test.passed) {
+                              <button type="button" class="check__toggle" (click)="toggleFull(item)">Only the failures</button>
+                            }
+                          }
+                        }
+                      }
+                      @case ('smells') {
+                        @for (smell of smellsOf(item); track $index) {
+                          <p class="card__smell">
+                            <span class="card__smell-kind">{{ smellLabel(smell) }}</span>
+                            <span class="mono selectable">{{ smellLocation(smell) }}</span>
+                            @if (smell.pattern) {
+                              <code class="card__smell-pattern">{{ smell.pattern }}</code>
+                            }
+                            @if (smell.text) {
+                              <span class="card__smell-text mono selectable" [title]="smell.text">{{ smell.text }}</span>
+                            }
+                          </p>
+                        }
+                        @if (item.smells.length > shownSmells) {
+                          <button type="button" class="check__toggle" [attr.aria-expanded]="allSmells().has(item.path)" (click)="toggleSmells(item)">
+                            {{ allSmells().has(item.path) ? 'Show fewer' : 'Show all ' + item.smells.length }}
+                          </button>
+                        }
+                        <p class="detail__hint">Patterns that often mean tests were made green by skipping or silencing them. They do not block the merge.</p>
+                      }
+                      @case ('review') {
+                        @for (finding of findings(item); track $index) {
+                          <p class="card__finding" [class]="'card__finding card__finding--' + finding.severity">
+                            @if (finding.file) {
+                              <span class="mono">{{ finding.file }}{{ finding.line > 0 ? ':' + finding.line : '' }}</span>
+                            }
+                            {{ finding.message }}
+                          </p>
+                        }
+                      }
+                    }
+                  </li>
+                }
               }
-              {{ finding.message }}
-            </p>
+            </ul>
           }
-        }
 
-        @if (item.error) {
-          <p class="card__line card__line--danger selectable">{{ item.error }}</p>
-        }
+          @if (item.error && item.test !== null) {
+            <p class="card__error selectable">{{ item.error }}</p>
+          }
 
-        @if (item.autoSent > 0) {
-          <p class="card__line">
-            Sent to the agent automatically: {{ item.autoSent }} of {{ queue.autoFeedback() }}
-            @if (item.autoSent >= queue.autoFeedback()) {
-              · that was the last time, the rest is up to you
-            }
-          </p>
-        }
-
-        <div class="card__actions">
-          @if (item.state === states.QueueReady) {
-            <button type="button" class="button button--small button--primary" [disabled]="queue.busy()" (click)="actions.land(item)">
-              <app-icon name="merge" [size]="14" />
-              Merge into {{ queue.base() }}
-            </button>
+          @if (item.state !== states.QueueWaiting && item.state !== states.QueueTesting) {
+            <div class="card__actions">
+              @if (item.state === states.QueueReady) {
+                <button type="button" class="button button--small button--primary" [disabled]="queue.busy()" (click)="actions.land(item)">
+                  <app-icon name="merge" [size]="14" />
+                  Merge into {{ queue.base() }}
+                </button>
+              }
+              @if (item.feedback !== '') {
+                <button
+                  type="button"
+                  class="button button--small"
+                  [class.button--primary]="item.state !== states.QueueReady"
+                  title="Tell the agent what to fix: in its terminal in this app, or copied for its own session"
+                  [disabled]="queue.busy()"
+                  (click)="actions.sendToAgent(item)"
+                >
+                  <app-icon name="send" [size]="14" />
+                  Send to agent
+                </button>
+              }
+              @if (canRetry(item)) {
+                <button type="button" class="button button--small" [disabled]="queue.busy()" (click)="queue.retry(item)">
+                  <app-icon name="refresh" [size]="14" />
+                  Retry
+                </button>
+              }
+              <span class="card__spacer"></span>
+              <span class="card__foot">
+                @if (item.autoSent > 0) {
+                  Sent to the agent automatically: {{ item.autoSent }} of {{ queue.autoFeedback() }}{{ item.autoSent >= queue.autoFeedback() ? ', the rest is up to you' : '' }} ·
+                }
+                {{ footText(item) }}
+              </span>
+              <button
+                type="button"
+                class="button button--small card__more"
+                [attr.aria-label]="'More for ' + item.name"
+                title="Note, reject or remove"
+                [cdkMenuTriggerFor]="more"
+                [cdkMenuTriggerData]="{ $implicit: item }"
+              >
+                <app-icon name="more" [size]="14" />
+              </button>
+            </div>
           }
-          @if (item.feedback !== '') {
-            <button
-              type="button"
-              class="button button--small"
-              title="Tell the agent what to fix: in its terminal in this app, or copied for its own session"
-              [disabled]="queue.busy()"
-              (click)="actions.sendToAgent(item)"
-            >
-              <app-icon name="send" [size]="14" />
-              Send to agent
-            </button>
-          }
-          @if (item.state === states.QueueConflict || item.state === states.QueueFailed) {
-            <button type="button" class="button button--small" [disabled]="queue.busy()" (click)="queue.retry(item)">
-              <app-icon name="refresh" [size]="14" />
-              Retry
-            </button>
-          }
-          @if (item.feedback !== '' || item.state === states.QueueConflict || item.state === states.QueueFailed) {
-            <button
-              type="button"
-              class="button button--small"
-              title="Write down what the agent did wrong, for the rules the app can suggest later"
-              [disabled]="queue.busy()"
-              (click)="actions.noteRound(item)"
-            >
-              Note…
-            </button>
-          }
-          <button
-            type="button"
-            class="button button--small"
-            title="Take the branch out of the queue and note why, so repeated mistakes can become rules"
-            [disabled]="queue.busy()"
-            (click)="actions.reject(item)"
-          >
-            Reject…
-          </button>
-          <button type="button" class="button button--small" [disabled]="queue.busy()" (click)="queue.remove(item)">Remove</button>
         </div>
       </li>
     }
   </ol>
 </section>
+
+<ng-template #more let-item>
+  <div class="menu" cdkMenu>
+    @if (canNote(item)) {
+      <button
+        type="button"
+        class="menu__item"
+        cdkMenuItem
+        title="Write down what the agent did wrong, for the rules the app can suggest later"
+        [disabled]="queue.busy()"
+        (cdkMenuItemTriggered)="actions.noteRound(item)"
+      >
+        <span>Note…</span>
+      </button>
+    }
+    <button
+      type="button"
+      class="menu__item"
+      cdkMenuItem
+      title="Take the branch out of the queue and note why, so repeated mistakes can become rules"
+      [disabled]="queue.busy()"
+      (cdkMenuItemTriggered)="actions.reject(item)"
+    >
+      <span>Reject…</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="queue.busy()" (cdkMenuItemTriggered)="queue.remove(item)"><span>Remove</span></button>
+  </div>
+</ng-template>

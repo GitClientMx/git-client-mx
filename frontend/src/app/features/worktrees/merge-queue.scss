@@ -1,6 +1,7 @@
-// Een rij kaarten, de eerste bovenaan: wat het eerst getest wordt, merget ook het eerst.
+// De merge-wachtrij (canvas D23): een rij kaarten, de eerste bovenaan. Elke kaart zegt eerst hoe het ging, met een
+// gekleurde rand en tegel; daaronder één regel per controle.
 .queue {
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3) var(--space-3);
   border-bottom: 1px solid var(--color-border);
 
   &__title {
@@ -17,39 +18,157 @@
   &__items {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: 10px;
     margin: 0;
     padding: 0;
     list-style: none;
   }
 }
 
+// De kleur van de stand: groen klaar, rood mislukt, blauw bezig, grijs wachtend.
 .card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
+  --tone: var(--color-text-muted);
+
+  display: grid;
+  grid-template-columns: 4px minmax(0, 1fr);
+  overflow: hidden;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: 10px;
   background: var(--color-bg);
 
-  &__head {
+  &--ok {
+    --tone: var(--color-success);
+  }
+
+  &--bad {
+    --tone: var(--color-danger);
+  }
+
+  &--run {
+    --tone: var(--color-accent);
+  }
+
+  &--idle {
+    --tone: var(--color-border);
+  }
+
+  &__rail {
+    background: var(--tone);
+  }
+
+  &__body {
     display: flex;
-    align-items: baseline;
-    gap: var(--space-2);
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+    padding: var(--space-3) var(--space-4) var(--space-3) 14px;
+  }
+
+  &--idle &__body {
+    padding-block: 10px;
+  }
+
+  &__top {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    gap: var(--space-3);
+    align-items: center;
+  }
+
+  &__headline {
+    display: flex;
+    flex-direction: column;
     min-width: 0;
   }
 
-  &__position {
+  &__title {
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  &--idle &__title {
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  &__look {
+    color: var(--color-warning);
+    font-weight: 500;
+  }
+
+  &__sentence {
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
   }
 
+  &__who {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    white-space: nowrap;
+  }
+
+  &__position {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: var(--color-bg-sunken);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
   &__name {
+    color: var(--color-text);
     font-weight: 600;
   }
 
   &__branch {
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  // Bezig: een balk die heen en weer gaat; hoe lang het nog duurt weet de app niet.
+  &__bar {
+    position: relative;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--color-bg-sunken);
+
+    span {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 38%;
+      border-radius: 2px;
+      background: var(--color-accent);
+      animation: queue-bar 1.6s ease-in-out infinite;
+    }
+  }
+
+  &__error {
+    margin: 0;
+    color: var(--color-danger);
+    font-size: var(--font-size-sm);
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  &__spacer {
+    flex: 1;
+  }
+
+  &__foot {
     overflow: hidden;
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
@@ -57,18 +176,43 @@
     white-space: nowrap;
   }
 
-  &__line,
-  &__finding,
-  &__smell {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1);
-    margin: 0;
-    font-size: var(--font-size-sm);
-    overflow-wrap: anywhere;
+  &__more {
+    padding-inline: 6px;
+  }
 
-    &--danger,
+  // Een smell: wat het is, waar, het patroon en de regel zelf; een lange regel wordt ingekort, de tooltip heeft hem.
+  &__smell,
+  &__finding {
+    display: flex;
+    gap: var(--space-2);
+    align-items: baseline;
+    min-width: 0;
+    margin: 0;
+    padding: 3px 0;
+    font-size: var(--font-size-sm);
+    white-space: nowrap;
+  }
+
+  &__smell-kind {
+    color: var(--color-warning);
+  }
+
+  &__smell-pattern {
+    padding: 0 5px;
+    border-radius: 4px;
+    background: var(--color-bg-sunken);
+  }
+
+  &__smell-text {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--color-text-muted);
+    text-overflow: ellipsis;
+  }
+
+  &__finding {
+    white-space: normal;
+
     &--error {
       color: var(--color-danger);
     }
@@ -77,77 +221,172 @@
       color: var(--color-warning);
     }
   }
+}
 
-  &__finding,
-  &__smell {
-    padding-left: var(--space-3);
-  }
+.verdict {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  color: var(--tone);
+  font-size: 17px;
+  font-weight: 700;
 
-  &__findings {
-    color: var(--color-text-muted);
-  }
-
-  // Een smell: wat het is, waar, het patroon en de regel zelf. Een lange regel wordt ingekort; de
-  // tooltip heeft hem helemaal.
-  &__smell-kind {
-    color: var(--color-warning);
-  }
-
-  &__smell-pattern {
-    padding: 0 var(--space-1);
-    border-radius: var(--radius-sm);
+  &--idle {
     background: var(--color-bg-sunken);
+    color: var(--color-text-muted);
+  }
+}
+
+// De controles: één regel elk, met teken, naam, uitkomst en een knop voor de details.
+.checks {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  list-style: none;
+}
+
+.check {
+  display: grid;
+  grid-template-columns: 22px 140px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+
+  & + &,
+  .detail + & {
+    border-top: 1px solid var(--color-border);
   }
 
-  &__smell-text {
-    min-width: 0;
-    max-width: 100%;
+  &__mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    font-size: 11px;
+    font-weight: 700;
+
+    &--ok {
+      background: color-mix(in srgb, var(--color-success) 14%, transparent);
+      color: var(--color-success);
+    }
+
+    &--warn {
+      background: color-mix(in srgb, var(--color-warning) 16%, transparent);
+      color: var(--color-warning);
+    }
+
+    &--bad {
+      background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+      color: var(--color-danger);
+    }
+
+    &--idle {
+      background: var(--color-bg-sunken);
+      color: var(--color-text-muted);
+    }
+
+    &--claude {
+      background: color-mix(in srgb, var(--graph-4, #8250df) 14%, transparent);
+      color: var(--graph-4, #8250df);
+    }
+  }
+
+  &__name {
+    font-weight: 500;
+  }
+
+  &__outcome {
     overflow: hidden;
-    color: var(--color-text-muted);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  // Marge, geen padding: &__toggle hieronder zet de padding op 0.
-  &__smell-toggle {
-    align-self: flex-start;
-    margin-left: var(--space-3);
-    font-size: var(--font-size-sm);
+  &__aside {
+    color: var(--color-text-muted);
   }
 
   &__toggle {
+    align-self: center;
     padding: 0;
     border: 0;
     background: none;
     color: var(--color-accent);
     font: inherit;
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    white-space: nowrap;
     cursor: pointer;
 
     &:hover {
       text-decoration: underline;
     }
   }
+}
 
-  // De uitvoer van de tests: het eind telt, dus scrollt hij mee naar beneden.
-  &__output {
-    max-height: 240px;
-    margin: 0;
-    padding: var(--space-2);
-    overflow: auto;
-    border-radius: var(--radius-sm);
-    background: var(--color-bg-sunken);
-    font-family: var(--font-mono);
-    font-size: var(--font-size-sm);
-    white-space: pre-wrap;
+// Onder een controle: de uitvoer, de smells of de bevindingen, ingesprongen tot onder de naam.
+.detail {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 2px var(--space-3) 10px 44px;
+  background: var(--color-bg-subtle);
+
+  > * {
+    max-width: 100%;
   }
 
-  &__state {
-    margin-left: auto;
+  &__hint {
+    margin: 4px 0 0;
+    color: var(--color-text-muted);
+    font-size: 11.5px;
+  }
+}
+
+// De uitvoer van de tests: donker, zoals een terminal; de foutregels rood.
+.output {
+  align-self: stretch;
+  max-height: 260px;
+  margin: 6px 0 2px;
+  padding: 10px var(--space-3);
+  overflow: auto;
+  border-radius: 6px;
+  background: #16181d;
+  color: #e6e8ec;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+
+  &__fail {
+    color: #ff8a80;
   }
 
-  &__actions {
-    display: flex;
-    gap: var(--space-2);
-    margin-top: var(--space-1);
+  &__command {
+    color: #8a919c;
+  }
+}
+
+@keyframes queue-bar {
+  from {
+    left: -38%;
+  }
+
+  to {
+    left: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card__bar span {
+    animation: none;
   }
 }
