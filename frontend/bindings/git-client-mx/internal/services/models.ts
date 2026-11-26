@@ -557,6 +557,13 @@ export class AgentStatus {
      * zonder. De gebruiker kiest er een of schrijft zelf iets (WorktreeService.Answer).
      */
     "options": string[];
+
+    /**
+     * Plan zijn de stappen die de agent van plan is, en Step de stap die nu loopt (vanaf 1; 0 als dat niet gemeld is). Het plan
+     * blijft staan als een latere melding het niet herhaalt; leeg als de agent er nooit een meldde.
+     */
+    "plan": string[];
+    "step": number;
     "at": Date;
 
     /** Creates a new AgentStatus instance. */
@@ -570,6 +577,12 @@ export class AgentStatus {
         if (!("options" in $$source)) {
             this["options"] = [];
         }
+        if (!("plan" in $$source)) {
+            this["plan"] = [];
+        }
+        if (!("step" in $$source)) {
+            this["step"] = 0;
+        }
         if (!("at" in $$source)) {
             this["at"] = new Date("0001-01-01T00:00:00.000Z");
         }
@@ -582,13 +595,17 @@ export class AgentStatus {
      */
     static createFrom($$source: any = {}): AgentStatus {
         const $$createField2_0 = $$createType6;
-        const $$createField3_0 = $Create.DateFromTime;
+        const $$createField3_0 = $$createType6;
+        const $$createField5_0 = $Create.DateFromTime;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("options" in $$parsedSource) {
             $$parsedSource["options"] = $$createField2_0($$parsedSource["options"]);
         }
+        if ("plan" in $$parsedSource) {
+            $$parsedSource["plan"] = $$createField3_0($$parsedSource["plan"]);
+        }
         if ("at" in $$parsedSource) {
-            $$parsedSource["at"] = $$createField3_0($$parsedSource["at"]);
+            $$parsedSource["at"] = $$createField5_0($$parsedSource["at"]);
         }
         return new AgentStatus($$parsedSource as Partial<AgentStatus>);
     }

@@ -53,6 +53,15 @@
           }
         </div>
       }
+      @case ('note') {
+        <div class="diff__note" [class.diff__note--claude]="row.note.author === 'claude'" [attr.title]="row.note.text">
+          <span class="diff__note-author">{{ row.note.author === 'claude' ? 'Claude' : 'You' }}</span>
+          <span class="diff__note-text selectable">{{ row.note.text }}</span>
+          @if (row.note.badge) {
+            <span class="diff__note-badge">{{ row.note.badge }}</span>
+          }
+        </div>
+      }
       @case ('pair') {
         <div class="diff__pair">
           @for (cell of [row.left, row.right]; track $index) {

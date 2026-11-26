@@ -1,12 +1,12 @@
-import { AgentState, ChangeKind, ConflictKind, OperationKind, QueueState, SmellKind } from '../../core/wails/backend';
+import { AgentState, AgentStatus, ChangeKind, ConflictKind, OperationKind, QueueState, SmellKind } from '../../core/wails/backend';
 import { stepSummary } from '../../shared/dossier/dossier-step';
 import { agentWorktree, file, HEAD, queueItem, requestInfo, runningOperation, status, worktree } from '../../testing/fake-backend';
 import { attentionTarget, buildDossiers, DossierSources, QUESTION_DOSSIER, REVIEW_DOSSIER, WORKTREES_VIEW } from './dossier-list';
 
 /** Een melding van een agent, zoals report_status die geeft. */
-function reported(state: AgentState, message = '', at = '2026-11-22T09:00:00Z'): { state: AgentState; message: string; options: string[]; at: Date } {
+function reported(state: AgentState, message = '', at = '2026-11-22T09:00:00Z'): AgentStatus {
 
-  return { state, message, options: [], at: new Date(at) };
+  return { state, message, options: [], plan: [], step: 0, at: new Date(at) };
 }
 
 function sources(overrides: Partial<DossierSources> = {}): DossierSources {

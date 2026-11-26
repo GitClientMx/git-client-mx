@@ -66,6 +66,18 @@ export function SuggestMessage(root: string, path: string): $CancellablePromise<
     return $Call.ByID(1153849177, root, path);
 }
 
+/**
+ * TestsForFile geeft de tests die bij één bestand van de repository horen, voor het Get it back-dossier: wat raakt het
+ * bestand dat je terugzet. Alleen op naam (zoals `namedTests`), zonder de geschiedenis te doorzoeken: dat blijft snel, en het
+ * zegt eerlijk welke tests er naast het bestand staan, niet welke het ooit samen veranderden. Is het bestand zelf een test, dan
+ * is dat de enige uitkomst. Een bestand in een taal waarvan we de tests niet kennen, geeft een lege lijst.
+ */
+export function TestsForFile(root: string, file: string): $CancellablePromise<$models.RelatedTests> {
+    return $Call.ByID(3089343886, root, file).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
 // Private type creation functions
 const $$createType0 = $models.ScopeCheck.createFrom;
 const $$createType1 = $models.MergeDossier.createFrom;

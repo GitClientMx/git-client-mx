@@ -85,6 +85,8 @@ import {
   LocalReviewService,
   NotesService,
   ReadOrderService,
+  KeptOutService,
+  ConflictHandBackService,
   SecretService,
   CredentialService,
   DiffArea,
@@ -2349,6 +2351,27 @@ export class Backend {
     return call(() => ReadOrderService.SetRead(root, branch, path, blob, read));
   }
 
+  /**
+   * Hand back to <agent>: geeft het conflict van de lopende merge, rebase, cherry-pick of revert in `root` als opdracht aan de agent in
+   * die worktree. Draait Claude Code in een terminal van de app, dan zet Go de opdracht daar in; anders staat hij in `prompt`.
+   */
+  handBackConflict(root: string): Promise<FeedbackDelivery> {
+
+    return call(() => ConflictHandBackService.HandBack(root));
+  }
+
+  /** De bestanden die de gebruiker in deze repository bewust buiten zijn commits houdt (Kept out), op pad gesorteerd. */
+  keptOut(root: string): Promise<string[]> {
+
+    return call(() => KeptOutService.List(root));
+  }
+
+  /** Zet een bestand op de lijst Kept out of haalt het eraf. */
+  setKeptOut(root: string, path: string, kept: boolean): Promise<void> {
+
+    return call(() => KeptOutService.Set(root, path, kept));
+  }
+
   /** Zoekt geheimen in de gestagede diff (nice 73), zonder de regels die de gebruiker afzette. */
   scanSecrets(root: string): Promise<SecretScan> {
 
@@ -2437,6 +2460,12 @@ export class Backend {
   relatedTests(root: string, path: string): Promise<RelatedTests> {
 
     return call(() => DossierService.RelatedTests(root, path));
+  }
+
+  /** De tests die bij één bestand horen (op naam, naast het bestand), voor het Get it back-dossier. */
+  testsForFile(root: string, path: string): Promise<RelatedTests> {
+
+    return call(() => DossierService.TestsForFile(root, path));
   }
 
   /** Draait de Go-tests uit `relatedTests` in de worktree: de snelle ronde, niet de volledige set. */

@@ -186,6 +186,54 @@
   }
 }
 
+// Het plan van de agent: klaar, nu, nog. De huidige stap valt op zonder alleen op kleur te leunen (het label staat erbij).
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0 var(--space-2);
+  list-style: none;
+
+  &__step {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    color: var(--color-text-muted);
+
+    &--done {
+      color: var(--color-text);
+    }
+
+    &--current {
+      color: var(--color-text);
+      font-weight: 600;
+    }
+  }
+
+  &__mark {
+    flex: none;
+    min-width: 1.5ch;
+    text-align: center;
+  }
+
+  &__step--done &__mark {
+    color: var(--color-success);
+  }
+
+  &__step--current &__mark {
+    color: var(--color-warning);
+  }
+
+  &__here {
+    margin-left: auto;
+    color: var(--color-warning);
+    font-size: var(--font-size-sm);
+    font-weight: 400;
+    white-space: nowrap;
+  }
+}
+
 .decision {
   display: flex;
   flex: 1;
@@ -199,6 +247,15 @@
 
   &__spacer {
     flex: 1;
+  }
+
+  &__quiet {
+    border-color: transparent;
+    background: transparent;
+
+    &--danger {
+      color: var(--color-danger);
+    }
   }
 }
 

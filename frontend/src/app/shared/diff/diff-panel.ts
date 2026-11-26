@@ -10,7 +10,7 @@ import { splitPath } from '../paths';
 import { Icon, IconName } from '../ui/icon';
 import { beforeContextMenus, linesAt, selectedTextAt } from '../ui/selection';
 import { DiffPreferences } from './diff-preferences';
-import { DiffLines, diffLinesBetween } from './diff-rows';
+import { DiffLines, DiffNote, diffLinesBetween } from './diff-rows';
 import { DiffSummary } from './diff-summary';
 import { DiffMode, DiffViewer, HunkAction, LineToggle } from './diff-viewer';
 import { ImageDiff } from './image-diff';
@@ -71,6 +71,8 @@ export class DiffPanel {
   readonly selectable = input(false);
   readonly selected = input<ReadonlySet<string>>(new Set());
   readonly hunkActions = input<HunkAction[]>([]);
+  /** Opmerkingen bij regels, als rij onder die regel (zie DiffViewer). */
+  readonly notes = input<readonly DiffNote[]>([]);
   /** De acties van de pagina in het contextmenu, per groep. */
   readonly menuActions = input<DiffMenuAction[][]>([]);
   /** De acties voor de regels onder de muis of in de selectie, zoals "History of these lines". */
