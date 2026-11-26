@@ -1290,6 +1290,10 @@ export function createFakeBackend(): FakeBackend {
     runRepro: vi.fn<Backend['runRepro']>().mockResolvedValue(undefined),
     cancelRepro: vi.fn<Backend['cancelRepro']>().mockResolvedValue(undefined),
     dismissRepro: vi.fn<Backend['dismissRepro']>().mockResolvedValue(undefined),
+    startReproWriter: vi.fn<Backend['startReproWriter']>().mockRejectedValue(new Error('startReproWriter is not mocked')),
+    reproWriterState: vi.fn<Backend['reproWriterState']>().mockResolvedValue({ phase: 'idle', started: new Date(0), bad: '', good: '', status: null, result: null }),
+    finishReproWriter: vi.fn<Backend['finishReproWriter']>().mockRejectedValue(new Error('finishReproWriter is not mocked')),
+    discardReproWriter: vi.fn<Backend['discardReproWriter']>().mockResolvedValue(undefined),
     onBisectRun: vi.fn<Backend['onBisectRun']>((handler) => {
       bisectListeners.add(handler);
 

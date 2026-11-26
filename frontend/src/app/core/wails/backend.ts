@@ -192,6 +192,8 @@ import {
   RebasePlan,
   SplitPlan,
   SplitRequest,
+  ReproWriterService,
+  ReproWriterState,
   RoutineList,
   RoutineService,
   StartedTask,
@@ -440,6 +442,8 @@ export type {
   SideIntents,
   SplitPlan,
   SplitRequest,
+  ReproWriterResult,
+  ReproWriterState,
   RoutineInfo,
   RoutineList,
   RoutineService,
@@ -1913,6 +1917,30 @@ export class Backend {
   dismissRepro(root: string): Promise<void> {
 
     return call(() => BisectReproService.Dismiss(root));
+  }
+
+  /** Maakt de wegwerp-worktree van de agent die een reproductie schrijft (77); Claude Code starten doet de aanroeper. `bad` leeg is HEAD. */
+  startReproWriter(root: string, symptom: string, bad: string, good: string): Promise<StartedTask> {
+
+    return call(() => ReproWriterService.Start(root, symptom, bad, good));
+  }
+
+  /** Waar de schrijver van de reproductie staat: niet gestart, bezig, of klaar met het script of een reden. */
+  reproWriterState(root: string): Promise<ReproWriterState> {
+
+    return call(() => ReproWriterService.State(root));
+  }
+
+  /** Leest nu het script uit de worktree van de agent en ruimt die op. */
+  finishReproWriter(root: string): Promise<ReproWriterState> {
+
+    return call(() => ReproWriterService.Finish(root));
+  }
+
+  /** Stopt de agent en ruimt zijn worktree op, zonder uitkomst. */
+  discardReproWriter(root: string): Promise<void> {
+
+    return call(() => ReproWriterService.Discard(root));
   }
 
   /** De stashes, de nieuwste eerst. */

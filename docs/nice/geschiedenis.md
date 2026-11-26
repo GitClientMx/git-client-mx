@@ -58,7 +58,7 @@ waar dat kan.
 **Risico.** Een test die niet in de lijst staat maar wél breekt. Daarom is de lijst nooit de enige
 controle, en toont het dossier "snelle ronde" en "volledige ronde" apart.
 
-**Status (21 nov. 2026).** Eerste stap gebouwd (`internal/services/dossier_related_tests.go`). Het merge-dossier heeft de sectie "Tests that touch this diff", met per test de reden: de test zit zelf in de diff, de naam hoort bij een gewijzigd bestand (Go, JS/TS, PHP, Python, dezelfde herkenning als `isTestFile`), of co-change (testbestanden die in minstens twee commits samen met het bestand veranderden, uit `git log --name-only` over hoogstens 300 commits, zonder commits met meer dan 40 bestanden). De knop Run these draait `go test` over de pakketten van de Go-tests, in de worktree van de agent; andere talen blijven een lijst. De UI zegt dat dit een snelle ronde is en dat de volledige set de laatste poort blijft; de uitslag komt niet in de wachtrij. Nog niet: de snelle ronde als eerste stap in de wachtrij zelf, een Go-module in een submap, JS- en PHP-tests draaien, en `linelog` voor co-change per regel.
+**Status (21 nov. 2026).** Eerste stap gebouwd (`internal/services/dossier_related_tests.go`). Het merge-dossier heeft de sectie "Tests that touch this diff", met per test de reden: de test zit zelf in de diff, de naam hoort bij een gewijzigd bestand (Go, JS/TS, PHP, Python, dezelfde herkenning als `isTestFile`), of co-change (testbestanden die in minstens twee commits samen met het bestand veranderden, uit `git log --name-only` over hoogstens 300 commits, zonder commits met meer dan 40 bestanden). De knop Run these draait `go test` over de pakketten van de Go-tests, in de worktree van de agent; andere talen blijven een lijst. De UI zegt dat dit een snelle ronde is en dat de volledige set de laatste poort blijft; de uitslag komt niet in de wachtrij. Een Go-module in een submap werkt sinds 26 nov. 2026: `goTestPackage` zoekt de dichtstbijzijnde `go.mod`, en de opdracht draait de root-module met `go test` en elke andere met `go -C <map> test`, achter elkaar met `&&`. Nog niet: de snelle ronde als eerste stap in de wachtrij zelf (raakt `merge_queue.go`, pas na de A-reeks), JS- en PHP-tests draaien, en `linelog` voor co-change per regel.
 
 ## 77. Bisect met een reproductie
 
@@ -83,7 +83,8 @@ de gebruiker het bevestigen vóór de bisect begint.
 **Status.** De eerste stap is gebouwd (`BisectReproService`): script plakken, goede en foute commit
 kiezen, bevestigen, en `git bisect run` draait in een wegwerp-worktree met vooraf een snapshot. Eerst
 controleert de app dat het script op de foute commit faalt en op de goede slaagt. De schuldige commit komt
-met zijn intent-notes. Het schrijven door een agent (de tweede stap) is bewust niet gebouwd.
+met zijn intent-notes. 
+**Tweede stap (26 nov. 2026).** `ReproWriterService` (`bisect_repro_agent.go`) laat een agent het script schrijven. De start loopt zoals bij de tegenspeler (68): `CreateAgents` maakt de worktree, de frontend start Claude Code erin, en de agent krijgt het symptoom en de foute en goede commit. Hij levert alleen het bestand `.mx-repro.sh`. Meldt hij done, of drukt de gebruiker op Read the script now, dan leest de app het bestand (alleen een gewoon bestand, hoogstens 64 kB, tekst), ruimt de worktree en zijn branch op en zet de tekst in het scriptveld van de dialoog. De app voert het niet uit: de gebruiker bevestigt het zoals altijd, en `BisectReproService.Run` controleert dat het faalt op de foute en slaagt op de goede commit. Eén agent per repository, de stand staat alleen in het geheugen, en zijn done-melding komt niet in de merge-wachtrij.
 
 ## 78. Verhalen bij een bestand of branch
 

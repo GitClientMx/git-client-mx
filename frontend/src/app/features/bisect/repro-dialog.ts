@@ -1,10 +1,14 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 
 import { FileNavigation } from '../../core/state/file-navigation';
 import { ReproStore } from '../../core/state/repro-store';
-import { ReproPhase } from '../../core/wails/backend';
-import { errorText } from '../../core/wails/error-messages';
+import { RepositoryStore } from '../../core/state/repository-store';
+import { TerminalStore } from '../../core/state/terminal-store';
+import { WorktreeStore } from '../../core/state/worktree-store';
+import { toAppError } from '../../core/wails/app-error';
+import { Backend, ReproPhase, ReproWriterState } from '../../core/wails/backend';
+import { describeError, errorText } from '../../core/wails/error-messages';
 import { inputValue, plural } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
 
@@ -70,6 +74,42 @@ export interface ReproDialogData {
           repository, on the bad commit first (it must fail) and on the good commit (it must succeed), then at every step of git bisect run.
           Exit code 0 means good, 125 can't test this commit, 1 to 127 bad.
         </p>
+        <div class="repro__writer">
+          @switch (writer()?.phase) {
+            @case ('running') {
+              <p class="dialog__hint" aria-live="polite">An agent is writing the script in a temporary worktree…</p>
+              <div class="repro__writer-actions">
+                <button type="button" class="button" [disabled]="writerBusy()" (click)="finishWriter()">Read the script now</button>
+                <button type="button" class="button" [disabled]="writerBusy()" (click)="discardWriter()">Stop the agent</button>
+              </div>
+            }
+            @default {
+              <label class="dialog__hint" for="repro-symptom">No script yet? Describe the problem and let an agent write one</label>
+              <textarea
+                id="repro-symptom"
+                class="field__input"
+                rows="2"
+                autocomplete="off"
+                placeholder="The export sometimes has empty lines"
+                [value]="symptom()"
+                (input)="symptom.set(value($event))"
+              ></textarea>
+              <div class="repro__writer-actions">
+                <button type="button" class="button" [disabled]="!canWrite()" (click)="startWriter()">Let an agent write the script</button>
+              </div>
+              @if (writer()?.result; as result) {
+                @if (result.script === '') {
+                  <p class="dialog__hint" role="status">{{ result.problem }}{{ result.report ? ' ' + result.report : '' }}</p>
+                } @else {
+                  <p class="dialog__hint" role="status">The agent's script is below. {{ result.report }} Read it before you run it.</p>
+                }
+              }
+            }
+          }
+          @if (writerProblem(); as text) {
+            <p class="dialog__error" role="alert">{{ text }}</p>
+          }
+        </div>
         <label class="dialog__hint" for="repro-script">Script (sh)</label>
         <textarea
           id="repro-script"
@@ -133,6 +173,17 @@ export interface ReproDialogData {
       font-size: var(--font-size-sm);
     }
 
+    .repro__writer {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+    }
+
+    .repro__writer-actions {
+      display: flex;
+      gap: var(--space-2);
+    }
+
     .repro__commits {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -180,6 +231,18 @@ export class ReproDialog {
   protected readonly confirmed = signal(false);
   protected readonly message = errorText(this.store.error, true);
 
+  private readonly backend = inject(Backend);
+  private readonly repositories = inject(RepositoryStore);
+  private readonly worktrees = inject(WorktreeStore);
+  private readonly terminals = inject(TerminalStore);
+
+  /** De agent die een reproductie schrijft (77): beschrijving, stand en wat er misging. */
+  protected readonly symptom = signal('');
+  protected readonly writer = signal<ReproWriterState | null>(null);
+  protected readonly writerBusy = signal(false);
+  protected readonly writerProblem = signal<string | null>(null);
+  protected readonly canWrite = computed(() => this.symptom().trim() !== '' && this.good().trim() !== '' && !this.writerBusy());
+
   protected readonly canStart = computed(() => this.script().trim() !== '' && this.good().trim() !== '' && this.confirmed() && !this.store.busy());
   /** Waar de zoektocht is, voor de regel boven de voortgang. */
   protected readonly progress = computed(() => {
@@ -214,6 +277,91 @@ export class ReproDialog {
   constructor() {
 
     void this.store.load();
+
+    // De agent meldt zich via de worktree-melding; het script komt dan vanzelf in het tekstveld.
+    const stop = this.backend.onWorktreeStatus(() => void this.refreshWriter());
+
+    inject(DestroyRef).onDestroy(stop);
+    queueMicrotask(() => void this.refreshWriter());
+  }
+
+  /** Maakt de worktree en begint Claude Code erin, in het terminalpaneel. */
+  protected async startWriter(): Promise<void> {
+
+    await this.actWriter(async (root) => {
+      const started = await this.backend.startReproWriter(root, this.symptom(), this.bad().trim(), this.good().trim());
+
+      await this.worktrees.load(true);
+
+      const created = this.worktrees.worktrees().filter((worktree) => started.paths.includes(worktree.path));
+
+      for (const terminal of await this.worktrees.startAgents(created, started.task, true)) {
+        this.terminals.add(terminal);
+      }
+    });
+  }
+
+  /** Leest nu wat er in de worktree van de agent staat, zonder op zijn melding te wachten. */
+  protected async finishWriter(): Promise<void> {
+
+    await this.actWriter(async (root) => {
+      this.takeScript(await this.backend.finishReproWriter(root));
+    });
+  }
+
+  /** Stopt de agent en ruimt op, zonder script. */
+  protected async discardWriter(): Promise<void> {
+
+    await this.actWriter((root) => this.backend.discardReproWriter(root));
+  }
+
+  private async refreshWriter(): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined) {
+      return;
+    }
+
+    try {
+      this.takeScript(await this.backend.reproWriterState(root));
+    } catch (error) {
+      this.writerProblem.set(describeError(toAppError(error)));
+    }
+  }
+
+  /** Zet het script van de agent in het tekstveld, één keer. De gebruiker bevestigt het daarna zelf. */
+  private takeScript(state: ReproWriterState): void {
+
+    const previous = this.writer();
+
+    this.writer.set(state);
+
+    if (state.phase === 'finished' && previous?.phase !== 'finished' && state.result !== null && state.result.script !== '') {
+      this.script.set(state.result.script);
+      this.confirmed.set(false);
+    }
+  }
+
+  private async actWriter(work: (root: string) => Promise<void>): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined) {
+      return;
+    }
+
+    this.writerBusy.set(true);
+    this.writerProblem.set(null);
+
+    try {
+      await work(root);
+    } catch (error) {
+      this.writerProblem.set(describeError(toAppError(error)));
+    } finally {
+      this.writerBusy.set(false);
+      await this.refreshWriter();
+    }
   }
 
   protected start(): void {

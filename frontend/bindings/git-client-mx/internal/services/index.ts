@@ -44,6 +44,7 @@ import * as ReadOrderService from "./readorderservice.js";
 import * as ReleaseService from "./releaseservice.js";
 import * as RemoteService from "./remoteservice.js";
 import * as RepositoryService from "./repositoryservice.js";
+import * as ReproWriterService from "./reprowriterservice.js";
 import * as ReviewFeedbackService from "./reviewfeedbackservice.js";
 import * as RoutineService from "./routineservice.js";
 import * as SSHKeyService from "./sshkeyservice.js";
@@ -108,6 +109,7 @@ export {
     ReleaseService,
     RemoteService,
     RepositoryService,
+    ReproWriterService,
     ReviewFeedbackService,
     RoutineService,
     SSHKeyService,
@@ -353,6 +355,8 @@ export {
     ReproCulprit,
     ReproIntent,
     ReproPhase,
+    ReproWriterResult,
+    ReproWriterState,
     RequestInfo,
     RequestItem,
     RequestReviewer,
