@@ -109,11 +109,21 @@ var fullHash = regexp.MustCompile(`^[0-9a-f]{40}$|^[0-9a-f]{64}$`)
 // AskHistory laat Claude één vraag over de geschiedenis van de repository in root beantwoorden, met de commits die hij
 // gebruikte. Het antwoord komt alleen terug met minstens één commit die in de repository staat; anders ErrNoSources.
 // Wat Claude leest (commitberichten, diffs, notes) gaat naar Anthropic, na het weghalen van wachtwoorden en tokens.
-func AskHistory(ctx context.Context, runner *git.Runner, root, question, model, key string, extra ...option.RequestOption) (HistoryAnswer, error) {
-	messages := []anthropic.BetaMessageParam{anthropic.NewBetaUserMessage(anthropic.NewBetaTextBlock("Question: " + strings.TrimSpace(question)))}
+//
+// Met een approver komt de preview per ronde (roadmap 72): de vraag, en daarna de uitkomsten van de leescommando's, elk
+// door te strepen. Zonder approver gaat alles zoals Claude het opvraagt.
+func AskHistory(ctx context.Context, runner *git.Runner, root, question, model, key string, approver RoundApprover, extra ...option.RequestOption) (HistoryAnswer, error) {
+	var messages []anthropic.BetaMessageParam
+	next := textRound(newPart("question", "Question", "Question: "+strings.TrimSpace(question), false))
 	client := anthropic.NewClient(clientOptions(key, extra)...)
 
-	for range maxHistoryRounds {
+	for number := 1; number <= maxHistoryRounds; number++ {
+		sent, err := next.approve(ctx, approver, runner.Commands(), next.prompt("question to the history", model, historyPrompt, root, number))
+		if err != nil {
+			return HistoryAnswer{}, err
+		}
+		messages = append(messages, sent)
+
 		params := anthropic.BetaMessageNewParams{
 			Model:     anthropic.Model(model),
 			MaxTokens: historyTokens,
@@ -157,7 +167,8 @@ func AskHistory(ctx context.Context, runner *git.Runner, root, question, model, 
 
 		messages = append(messages, message.ToParam())
 
-		results := make([]anthropic.BetaContentBlockParamUnion, 0, len(uses))
+		results := make([]roundResult, 0, len(uses))
+		labels := make([]string, 0, len(uses))
 		for _, use := range uses {
 			if err := ctx.Err(); err != nil {
 				return HistoryAnswer{}, err
@@ -168,9 +179,10 @@ func AskHistory(ctx context.Context, runner *git.Runner, root, question, model, 
 			}
 
 			text, isError := historyTool(ctx, runner, root, use.Name, use.Input)
-			results = append(results, anthropic.NewBetaToolResultBlock(use.ID, text, isError))
+			results = append(results, roundResult{id: use.ID, text: text, isError: isError})
+			labels = append(labels, useLabel(use))
 		}
-		messages = append(messages, anthropic.NewBetaUserMessage(results...))
+		next = resultRound(results, labels)
 	}
 
 	return HistoryAnswer{}, problemError{ProblemRounds}

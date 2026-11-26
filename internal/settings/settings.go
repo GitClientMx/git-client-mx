@@ -651,6 +651,10 @@ type Assistant struct {
 	// LocalRemoteAck is het eindpunt waarvan de gebruiker bevestigde dat het niet op deze computer
 	// staat. Het geldt alleen zolang LocalEndpoint er precies mee overeenkomt.
 	LocalRemoteAck string `json:"localRemoteAck,omitempty"`
+	// SmallFunctions is per kleine functie ("commit_message", "branch_title", "task_label") wie hem doet: "claude" of
+	// "local". Een functie die er niet in staat, volgt SmallProvider. De sleutel van het lokale eindpunt staat hier
+	// nooit: die zit versleuteld in assistant-secrets.dat.
+	SmallFunctions map[string]string `json:"smallFunctions,omitempty"`
 }
 
 // Assistant geeft de instellingen van de assistent.
@@ -694,6 +698,29 @@ func (s *Store) SetSmallThings(provider, endpoint, model, remoteAck string) erro
 	d.Assistant.LocalEndpoint = endpoint
 	d.Assistant.LocalModel = model
 	d.Assistant.LocalRemoteAck = remoteAck
+
+	return s.save(d)
+}
+
+// SetSmallFunction bewaart wie één kleine functie doet; een lege provider laat de functie de standaard volgen. De
+// aanroeper heeft de waarden al gecontroleerd.
+func (s *Store) SetSmallFunction(function, provider string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+
+	if provider == "" {
+		delete(d.Assistant.SmallFunctions, function)
+	} else {
+		if d.Assistant.SmallFunctions == nil {
+			d.Assistant.SmallFunctions = map[string]string{}
+		}
+		d.Assistant.SmallFunctions[function] = provider
+	}
 
 	return s.save(d)
 }
