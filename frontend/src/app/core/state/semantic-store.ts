@@ -29,6 +29,8 @@ export class SemanticStore {
 
   /** Het controlecommando van deze repository; leeg betekent dat de controle uit staat. */
   readonly command = computed(() => this.reportState()?.command ?? '');
+  /** Of de controle na het commando ook de tests van de merge-wachtrij draait. */
+  readonly withTests = computed(() => this.reportState()?.withTests ?? false);
   /** Alle waarschuwingen van de repository. */
   readonly warnings = computed(() => this.reportState()?.warnings ?? []);
   /** Of er een paar gecontroleerd wordt, of er een wacht. */
@@ -135,8 +137,28 @@ export class SemanticStore {
     }
   }
 
-  /** Bewaart het controlecommando; leeg zet de controle uit. */
-  async setCommand(command: string): Promise<boolean> {
+  /** Een voorstel voor het controlecommando uit de projectbestanden; leeg als er niets past of het niet lukt. */
+  async suggestCommand(): Promise<string> {
+
+    const root = this.root();
+
+    if (root === null) {
+
+      return '';
+    }
+
+    try {
+
+      return await this.backend.suggestBuildCommand(root);
+    } catch {
+      // Een voorstel is een extra; zonder typt de gebruiker het zelf.
+
+      return '';
+    }
+  }
+
+  /** Bewaart het controlecommando, en of de tests van de wachtrij erachter draaien; leeg zet de controle uit. */
+  async setCommand(command: string, withTests = this.withTests()): Promise<boolean> {
 
     const root = this.root();
 
@@ -144,7 +166,13 @@ export class SemanticStore {
       return false;
     }
 
-    const result = await this.action.run(() => this.backend.setBuildCommand(root, command.trim()), { after: () => this.load() });
+    const result = await this.action.run(async () => {
+      await this.backend.setBuildCommand(root, command.trim());
+
+      if (withTests !== this.withTests()) {
+        await this.backend.setBuildWithTests(root, withTests);
+      }
+    }, { after: () => this.load() });
 
     return result.ok;
   }

@@ -125,6 +125,9 @@ type data struct {
 	// BuildCommands is per repository (zie repositoryKey) het snelle controlecommando voor de
 	// semantische controle van paren agent-branches (81): alleen compileren, type-check of linter.
 	BuildCommands map[string]string `json:"buildCommands,omitempty"`
+	// BuildWithTests is per repository (zie repositoryKey) of de semantische controle na het
+	// controlecommando ook het testcommando van de merge-wachtrij draait.
+	BuildWithTests map[string]bool `json:"buildWithTests,omitempty"`
 	// AutoFeedback is per repository (zie repositoryKey) hoe vaak de merge-wachtrij een agent zijn
 	// fout vanzelf doorgeeft; ontbreekt de repository, dan is het uit.
 	AutoFeedback map[string]int `json:"autoFeedback,omitempty"`
@@ -461,6 +464,42 @@ func (s *Store) SetBuildCommand(repository, command string) error {
 			d.BuildCommands = map[string]string{}
 		}
 		d.BuildCommands[key] = command
+	}
+
+	return s.save(d)
+}
+
+// BuildWithTests zegt of de semantische controle van de repository met hoofdwerkmap repository na
+// het controlecommando ook het testcommando van de merge-wachtrij draait.
+func (s *Store) BuildWithTests(repository string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return false, err
+	}
+
+	return d.BuildWithTests[repositoryKey(repository)], nil
+}
+
+// SetBuildWithTests bewaart BuildWithTests; uit haalt de instelling weg.
+func (s *Store) SetBuildWithTests(repository string, enabled bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	key := repositoryKey(repository)
+	if !enabled {
+		delete(d.BuildWithTests, key)
+	} else {
+		if d.BuildWithTests == nil {
+			d.BuildWithTests = map[string]bool{}
+		}
+		d.BuildWithTests[key] = true
 	}
 
 	return s.save(d)

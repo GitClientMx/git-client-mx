@@ -7,6 +7,7 @@ const WARNING: SemanticWarning = {
   command: 'go build ./...',
   exitCode: 1,
   output: 'undefined: Foo',
+  reason: '',
 };
 
 describe('semantic-text', () => {

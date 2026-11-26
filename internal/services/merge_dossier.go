@@ -74,6 +74,9 @@ type MergeDossier struct {
 	CustomMessage bool `json:"customMessage"`
 	// Scope zegt welke bestanden buiten de genoemde bestanden van de opdracht vallen (dossier_scope.go).
 	Scope DossierScope `json:"scope"`
+	// Hotspots zijn de bestanden van de merge die vaak veranderen, door veel mensen of in veel fixes
+	// (hotspots.go): een risk hint, geen oordeel. Leeg zonder HotspotService of bij een fout.
+	Hotspots DiffHotspots `json:"hotspots"`
 }
 
 // DossierCommit is één commit van de branch.
@@ -110,6 +113,7 @@ type DossierService struct {
 	queue     *MergeQueue
 	writer    MergeMessageWriter
 	scopes    ScopeChecker
+	hotspots  *HotspotService
 }
 
 // NewDossierService maakt een DossierService. queue mag nil zijn; anders maakt de wachtrij voortaan
@@ -162,6 +166,7 @@ func (s *DossierService) Dossier(ctx context.Context, root, path string) (MergeD
 		return MergeDossier{}, err
 	}
 	s.collectScope(ctx, root, &dossier)
+	s.collectHotspots(ctx, root, &dossier)
 
 	if dossier.Queue != nil && dossier.Queue.Merge != "" {
 		dossier.Message, dossier.CustomMessage = dossier.Queue.Message, custom

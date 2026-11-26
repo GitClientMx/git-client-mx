@@ -169,10 +169,11 @@ at, **·** not run yet, **✦** Claude), its name and the result in a few words.
 the line: **Run these**, **Scan**, **Run the check**, **Start**, **Compare with Claude**. Click a line to open its details;
 one is open at a time, and a problem opens by itself and sorts to the top. The checks are **Inside a boundary**, **Why**
 (the request), **Request and diff** (files outside what was asked), **Merge queue** (the tests, the smells and Claude's
-review of the trial merge), **Tests that touch this diff**, **Secrets**, **Check the tests** and **Try to break it**.
+review of the trial merge), **Hotspots** (files of the merge that often changed, by many people or in many fixes; shown only when there are any), **Tests that touch this diff**, **Secrets**, **Check the tests** and **Try to break it**.
 
 On the right, **What lands** lists the commits with **Compare with previous round**, **Your review** has the **Reading order**
-and your comments for the agent, and **The agent** shows what it last reported. At the bottom the merge commit message
+and your comments for the agent, and **The agent** shows what it last reported. **Story** under **What lands** has Claude tell how the
+branch came to be, from its commits; every sentence names the commits it rests on. At the bottom the merge commit message
 stays on one line until you press **Edit**; **Merge into main** merges, and says **Merge anyway** when files inside a boundary
 come in. The checks are explained in [Review an agent's work](../review-agent-work/).
 
@@ -206,11 +207,16 @@ the tested merge commit, which is why what lands is the same commit that was tes
 Two branches can merge without a conflict and still not build together: one renames a function, the other
 still calls the old name. The queue only sees that when the second one lands. To see it earlier, press
 **No build check** in the cockpit toolbar and give a fast command that only builds or type-checks, such as
-`go build ./...`. No tests: they are too slow to run in the background.
+`go build ./...`. Tests are off by default, because they make every pair slow; tick **Also run the tests of the
+merge queue after it** in the same dialog to run the test command of the queue behind the build command
+(`build && tests`, same five-minute limit). When no command is set yet, the field
+starts with a suggestion from the project files (`go build ./...` for a Go module, `cargo check`, or the build
+script of `package.json`); check it before you save.
 
 With a command set, the app makes a trial merge of each pair of open agent branches in the background and
 runs the command on it in a temporary checkout. If the merge is clean but the command fails, both agents
-show a warning, **A and B cannot build together**, with the output. **Send to both agents** gives each of
+show a warning, **A and B cannot build together**, with the output and, when the two diffs show it, a likely cause
+(*one removes or renames Foo, and two uses it in new lines*). **Send to both agents** gives each of
 them the output and asks them to sort it out. It stays a warning: nothing is blocked or merged.
 
 To keep it light, it checks at most ten pairs, one at a time, and a pair again only after a new commit on
