@@ -444,6 +444,58 @@ export class Finding {
 }
 
 /**
+ * HandoverSummary is wat Claude van de overdracht zegt.
+ */
+export class HandoverSummary {
+    "done": string[];
+    "failing": string[];
+    "tried": string[];
+
+    /**
+     * Text is de samenvatting als tekst met een kop, om in de notitie te zetten.
+     */
+    "text": string;
+
+    /** Creates a new HandoverSummary instance. */
+    constructor($$source: Partial<HandoverSummary> = {}) {
+        if (!("done" in $$source)) {
+            this["done"] = [];
+        }
+        if (!("failing" in $$source)) {
+            this["failing"] = [];
+        }
+        if (!("tried" in $$source)) {
+            this["tried"] = [];
+        }
+        if (!("text" in $$source)) {
+            this["text"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new HandoverSummary instance from a string or object.
+     */
+    static createFrom($$source: any = {}): HandoverSummary {
+        const $$createField0_0 = $$createType0;
+        const $$createField1_0 = $$createType0;
+        const $$createField2_0 = $$createType0;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("done" in $$parsedSource) {
+            $$parsedSource["done"] = $$createField0_0($$parsedSource["done"]);
+        }
+        if ("failing" in $$parsedSource) {
+            $$parsedSource["failing"] = $$createField1_0($$parsedSource["failing"]);
+        }
+        if ("tried" in $$parsedSource) {
+            $$parsedSource["tried"] = $$createField2_0($$parsedSource["tried"]);
+        }
+        return new HandoverSummary($$parsedSource as Partial<HandoverSummary>);
+    }
+}
+
+/**
  * HistoryAnswer is het antwoord op een vraag, met zijn bronnen. Sources is nooit leeg.
  */
 export class HistoryAnswer {

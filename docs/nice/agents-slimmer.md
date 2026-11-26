@@ -143,4 +143,14 @@ app niet kent ontbreken. Alles gaat door `internal/redact` en de notitie blijft 
 `MaxAgentTask`: past er te veel in, dan vallen de minst belangrijke delen als eerste weg. De
 gebruiker bewerkt de tekst, kopieert hem, of start een nieuwe agent in een nieuwe worktree op de
 branch van de oude, of in dezelfde (als daar geen agent draait), via CreateAgents en StartTaskInApp
-zoals de taakrij. Nog niet: de samenvatting door Claude, en een verse snapshot bij het overdragen.
+zoals de taakrij.
+
+**Status (83, vervolg, 26 nov. 2026).** Af: de samenvatting door Claude en de verse snapshot. **Summarize with Claude**
+in de dialoog gaat langs de Prompt-bouwer (`assistant/handover_summary.go`, `service_handover.go`): elk deel van de
+notitie (`Handover.Parts`) is een stuk dat de gebruiker kan doorstrepen, en `sendGated` toont het venster Show what is sent
+als de repository om bevestiging vraagt (`SummarizeHandover` weigert dan met `assistant_confirm_required`). Claude geeft drie
+lijsten (gedaan, faalt nog, geprobeerd); de app kort ze in, laat herhaling en lege punten weg en zet ze als blok
+"Summary by Claude (check it against the code)" vóór het eerste deel van de notitie (`withSummary`), een eerdere samenvatting
+vervangend. Claude leest de notitie die de app opnieuw samenstelt, niet de bewerkingen van de gebruiker. De verse snapshot is
+`HandoverService.Snapshot` (reden `handover`); de frontend roept hem aan vlak voor **Start new agent**, niet bij Copy. Mislukt de
+snapshot, dan gaat de overdracht door.

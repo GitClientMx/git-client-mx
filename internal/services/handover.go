@@ -47,8 +47,18 @@ type Handover struct {
 	Note string `json:"note"`
 	// Sections zijn de titels van de delen die erin staan, in volgorde.
 	Sections []string `json:"sections"`
+	// Parts zijn die delen met hun tekst, zoals ze in Note staan (ingekort als dat nodig was). De
+	// samenvatting door Claude (assistant.BuildHandoverSummaryPrompt) stuurt ze apart, zodat de gebruiker een
+	// deel kan doorstrepen; ze splitsen uit Note zou stuk gaan op een regel met "## " in de testuitvoer.
+	Parts []HandoverPart `json:"parts"`
 	// Truncated zegt dat er delen zijn ingekort of weggelaten om binnen MaxAgentTask te blijven.
 	Truncated bool `json:"truncated"`
+}
+
+// HandoverPart is één deel van de notitie: de titel en de tekst eronder.
+type HandoverPart struct {
+	Title string `json:"title"`
+	Text  string `json:"text"`
 }
 
 // HandoverService stelt overdrachtsnotities samen.
@@ -116,9 +126,33 @@ func (s *HandoverService) Note(ctx context.Context, root, path string) (Handover
 	add("Recent prompts to the agent, oldest first", promptsPart(prompts), 6)
 
 	text, kept, truncated := assembleHandover(wt.Branch, dossier, sections)
-	result.Note, result.Sections, result.Truncated = redact.Secrets(text), kept, truncated
+	result.Note, result.Truncated = redact.Secrets(text), truncated
+	result.Sections = make([]string, 0, len(kept))
+	result.Parts = make([]HandoverPart, 0, len(kept))
+	for _, part := range kept {
+		result.Sections = append(result.Sections, part.Title)
+		result.Parts = append(result.Parts, HandoverPart{Title: part.Title, Text: redact.Secrets(part.Text)})
+	}
 
 	return result, nil
+}
+
+// Snapshot maakt een verse snapshot van het ongecommitte werk in de worktree op path, vlak voordat een
+// nieuwe agent het overneemt (dezelfde of een andere worktree). De notitie noemt de bestanden, maar niet
+// hun inhoud: de snapshot is het punt waar de gebruiker naar terug kan als de nieuwe agent het werk
+// verknoeit. Onwaar als er niets te bewaren was: geen ongecommit werk, of hetzelfde als de vorige snapshot.
+func (s *HandoverService) Snapshot(ctx context.Context, root, path string) (bool, error) {
+	wt, err := s.worktrees.find(ctx, root, path)
+	if err != nil {
+		return false, err
+	}
+	if wt.Prunable {
+		return false, &Error{Code: CodeNotFound, Detail: wt.Path}
+	}
+
+	hash, err := s.workspace.takeSnapshot(ctx, wt.Path, SnapshotHandover)
+
+	return hash != "", toError(err)
 }
 
 // promptsOf geeft de opdrachten uit de tijdlijn van de worktree, de oudste eerst.
@@ -312,9 +346,9 @@ const (
 // assembleHandover zet de delen achter elkaar, in de volgorde waarin ze binnenkomen, en houdt de
 // notitie binnen MaxAgentTask: past een deel niet meer, dan wordt het ingekort of laat het los,
 // het deel met het hoogste getal als eerste. Zonder delen is de notitie leeg.
-func assembleHandover(branch string, dossier *MergeDossier, sections []handoverSection) (note string, titles []string, truncated bool) {
+func assembleHandover(branch string, dossier *MergeDossier, sections []handoverSection) (note string, kept []HandoverPart, truncated bool) {
 	if len(sections) == 0 {
-		return "", []string{}, false
+		return "", []HandoverPart{}, false
 	}
 
 	header := "# Handover from a previous agent\n\n" + handoverIntro
@@ -351,14 +385,14 @@ func assembleHandover(branch string, dossier *MergeDossier, sections []handoverS
 	}
 
 	parts := []string{header}
-	titles = []string{}
+	kept = []HandoverPart{}
 	for i := range sections {
 		if keep[i] {
 			parts = append(parts, body[i])
-			titles = append(titles, sections[i].title)
+			kept = append(kept, HandoverPart{Title: sections[i].title, Text: strings.TrimPrefix(body[i], "## "+sections[i].title+"\n")})
 		}
 	}
 	parts = append(parts, handoverOutro)
 
-	return strings.Join(parts, "\n\n"), titles, truncated
+	return strings.Join(parts, "\n\n"), kept, truncated
 }

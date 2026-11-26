@@ -254,6 +254,8 @@ func main() {
 	// De leerlus: afwijzingen en herstelrondes per repository (zie services.LessonService); die krijgt
 	// pas straks zijn wachtrij, daarom hier een variabele.
 	var lessons *services.LessonService
+	// De samenvatting van een overdracht leest de notitie van de HandoverService, die op het dossier bouwt.
+	var handovers *services.HandoverService
 	// De samenvatting van de Repository tour leest de kaart van de TourService, die op de hotspots bouwt.
 	tours := services.NewTourService(workspace, hotspots)
 
@@ -270,6 +272,9 @@ func main() {
 		},
 		Tour: func(ctx context.Context, root string) (services.Tour, error) {
 			return tours.Tour(ctx, root, services.TourQuery{})
+		},
+		Handover: func(ctx context.Context, root, path string) (services.Handover, error) {
+			return handovers.Note(ctx, root, path)
 		},
 		Emit: func(event assistant.Event) { notifier.Emit(assistant.EventAssistant, event) },
 	})
@@ -309,6 +314,7 @@ func main() {
 	// De controle kan ook de tests van de wachtrij draaien (81).
 	semantic.SetTestCommands(store)
 	dossiers := services.NewDossierService(workspace, worktrees, statuses, queue, helper)
+	handovers = services.NewHandoverService(workspace, worktrees, dossiers, services.NewSnapshotService(workspace, store))
 	// Op verzoek legt Claude de opdracht naast de diff (scope drift, 67).
 	dossiers.SetScopeChecker(helper)
 	// En de hotspots onder de bestanden van de merge (75).
@@ -440,7 +446,7 @@ func main() {
 			// De mutatiecheck van het dossier (69): op verzoek, geen poort.
 			application.NewService(services.NewMutationService(workspace, dossiers, queue)),
 			application.NewService(dossiers),
-			application.NewService(services.NewHandoverService(workspace, worktrees, dossiers, services.NewSnapshotService(workspace, store))),
+			application.NewService(handovers),
 			application.NewService(forges),
 			application.NewService(releases),
 			application.NewService(services.NewCIFeedbackService(workspace, forges, worktrees)),

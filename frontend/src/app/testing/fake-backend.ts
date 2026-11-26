@@ -44,6 +44,7 @@ import {
   LocalThread,
   LocalThreadStatus,
   Handover,
+  HandoverSummary,
   AgentNote,
   MergeDossier,
   RoundDiffResult,
@@ -209,7 +210,23 @@ export function handover(path: string, overrides: Partial<Handover> = {}): Hando
     branch: `agent/${name}`,
     note: `# Handover from a previous agent\n\n## The task\n- Add rate limiting to the login\n\n## Commits so far\n- abc1234 Add the bucket`,
     sections: ['The task', 'Commits so far'],
+    parts: [
+      { title: 'The task', text: '- Add rate limiting to the login' },
+      { title: 'Commits so far', text: '- abc1234 Add the bucket' },
+    ],
     truncated: false,
+    ...overrides,
+  };
+}
+
+/** De samenvatting van Claude bij een overdracht (83): wat gedaan is en wat al geprobeerd is. */
+export function handoverSummary(overrides: Partial<HandoverSummary> = {}): HandoverSummary {
+
+  return {
+    done: ['Added the bucket.'],
+    failing: [],
+    tried: ['A global lock.'],
+    text: '## Summary by Claude (check it against the code)\nDone:\n- Added the bucket.\nAlready tried:\n- A global lock.',
     ...overrides,
   };
 }
@@ -812,6 +829,7 @@ export function createFakeBackend(): FakeBackend {
     setMergeMessage: vi.fn<Backend['setMergeMessage']>().mockResolvedValue(undefined),
     mergeDossier: vi.fn<Backend['mergeDossier']>((_root, path) => Promise.resolve(mergeDossier(path.split('\\').pop() ?? path))),
     handoverNote: vi.fn<Backend['handoverNote']>((_root, path) => Promise.resolve(handover(path))),
+    handoverSnapshot: vi.fn<Backend['handoverSnapshot']>().mockResolvedValue(true),
     suggestMergeMessage: vi.fn<Backend['suggestMergeMessage']>().mockResolvedValue("Merge branch 'agent/one': rate limiting for the login\n\nSuggested by Claude."),
     checkDossierScope: vi.fn<Backend['checkDossierScope']>().mockResolvedValue({ summary: 'Stays within the request.', belongs: [], outside: [] }),
     testsForFile: vi.fn<Backend['testsForFile']>().mockResolvedValue({ tests: [], more: 0, command: '', unrunnable: 0 }),
@@ -1424,6 +1442,22 @@ export function createFakeBackend(): FakeBackend {
       confirm: false,
     }),
     sendTour: vi.fn<Backend['sendTour']>(() => operation({ overview: '', folders: [] })),
+    previewHandoverSummary: vi.fn<Backend['previewHandoverSummary']>().mockResolvedValue({
+      prompt: {
+        id: 'p4',
+        function: 'handover',
+        label: 'handover summary',
+        model: 'claude-opus-5-5',
+        provider: 'claude',
+        destination: 'api.anthropic.com',
+        remote: false,
+        system: 'Summarize.',
+        parts: [],
+      },
+      confirm: false,
+    }),
+    sendHandoverSummary: vi.fn<Backend['sendHandoverSummary']>().mockResolvedValue(handoverSummary()),
+    summarizeHandover: vi.fn<Backend['summarizeHandover']>().mockResolvedValue(handoverSummary()),
     commitTwins: vi.fn<Backend['commitTwins']>().mockResolvedValue([]),
     backportTargets: vi.fn<Backend['backportTargets']>().mockResolvedValue([]),
     backportCheck: vi.fn<Backend['backportCheck']>((_root, target) => Promise.resolve({ target, commits: [] })),

@@ -125,7 +125,9 @@ Secrets are removed, and the note is kept within the limit of a task; if it is t
 the text as you like, then **Copy** it, or start a **new agent**: in a new worktree on the branch of the old one, or in the same worktree
 when no agent is running in it. Press **Start new agent**.
 
-It does not use Claude to summarise, and it does not make a fresh [snapshot](../lost-and-found/) for you.
+**Summarize with Claude** adds a short summary at the top of the note: what is done, what still fails, and what was already tried, so the new agent does not walk the same road. Claude only reads what the app recorded (not your edits), and says only what the note shows. You see exactly what is sent first, in the window **Show what is sent**, and you can strike out parts such as the prompts; when the repository is set to ask before sending, this window always appears. The summary starts with the line "Summary by Claude (check it against the code)". Press the button again and the new summary replaces the old one. It needs an Anthropic key in Settings.
+
+When you press **Start new agent**, the app first saves a [snapshot](../lost-and-found/) of the work that is not committed yet ("Before a handover to another agent"), so you can go back if the new agent does something you did not want. Copying the note does not make a snapshot: nothing changes then. If there is no uncommitted work, or it is the same as the last snapshot, no new snapshot is made.
 
 ## When it goes wrong
 
@@ -134,6 +136,7 @@ It does not use Claude to summarise, and it does not make a fresh [snapshot](../
 - **The model says unknown.** Claude Code did not report its model to the app. Only agents started with **Start in app** do.
 - **A routine says "Cannot run now".** It has an open branch, a limit was reached, or it is paused; the line gives the reason.
 - **Hand over has an empty note.** The app has nothing recorded for the agent yet: no task, commits, changes or prompts.
+- **Summarize with Claude says there is nothing to summarize.** The note is empty, or Claude gave no usable answer. Try again, or keep the note as it is.
 
 ## Related
 

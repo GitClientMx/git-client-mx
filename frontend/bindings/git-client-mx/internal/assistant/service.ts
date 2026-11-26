@@ -107,6 +107,17 @@ export function PreviewFileReasons(root: string, branch: string, $from: string, 
 }
 
 /**
+ * PreviewHandoverSummary bouwt de tekst die naar Claude zou gaan voor de samenvatting van de overdrachtsnotitie van de
+ * agent in de worktree op path (roadmap 83, via de preview van 72), en bewaart hem onder een id. SendHandoverSummary
+ * verstuurt precies dit object.
+ */
+export function PreviewHandoverSummary(root: string, path: string): $CancellablePromise<$models.PromptPreview> {
+    return $Call.ByID(813280900, root, path).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * PreviewResolution bouwt de tekst die naar Claude zou gaan voor een voorstel voor de conflicten in text (het bestand
  * path zoals de merge-editor het toont), en bewaart hem onder een id. SendResolution verstuurt precies dit object.
  */
@@ -301,11 +312,21 @@ export function SendFileReasons(root: string, id: string, excluded: string[]): $
 }
 
 /**
+ * SendHandoverSummary verstuurt de Prompt van PreviewHandoverSummary, zonder de stukken in excluded, en geeft de
+ * gecontroleerde samenvatting.
+ */
+export function SendHandoverSummary(root: string, id: string, excluded: string[]): $CancellablePromise<$models.HandoverSummary> {
+    return $Call.ByID(3592337084, root, id, excluded).then(($result: any) => {
+        return $$createType11($result);
+    });
+}
+
+/**
  * SendResolution verstuurt de Prompt van PreviewResolution, zonder de stukken in excluded, en geeft het voorstel per blok.
  */
 export function SendResolution(root: string, id: string, excluded: string[]): $CancellablePromise<$models.BlockResolution[]> {
     return $Call.ByID(860192309, root, id, excluded).then(($result: any) => {
-        return $$createType12($result);
+        return $$createType13($result);
     });
 }
 
@@ -323,7 +344,7 @@ export function SendReview(root: string, id: string, excluded: string[]): $Cance
  */
 export function SendRules(root: string, id: string, excluded: string[]): $CancellablePromise<$models.RuleSuggestion> {
     return $Call.ByID(2839570030, root, id, excluded).then(($result: any) => {
-        return $$createType13($result);
+        return $$createType14($result);
     });
 }
 
@@ -333,7 +354,7 @@ export function SendRules(root: string, id: string, excluded: string[]): $Cancel
  */
 export function SendStory(root: string, id: string, excluded: string[]): $CancellablePromise<$models.Story> {
     return $Call.ByID(4150119300, root, id, excluded).then(($result: any) => {
-        return $$createType14($result);
+        return $$createType15($result);
     });
 }
 
@@ -342,7 +363,7 @@ export function SendStory(root: string, id: string, excluded: string[]): $Cancel
  */
 export function SendTaskLabel(root: string, id: string, excluded: string[]): $CancellablePromise<$models.TaskLabel> {
     return $Call.ByID(2270558868, root, id, excluded).then(($result: any) => {
-        return $$createType15($result);
+        return $$createType16($result);
     });
 }
 
@@ -351,7 +372,7 @@ export function SendTaskLabel(root: string, id: string, excluded: string[]): $Ca
  */
 export function SendTour(root: string, id: string, excluded: string[]): $CancellablePromise<$models.TourSummary> {
     return $Call.ByID(624876997, root, id, excluded).then(($result: any) => {
-        return $$createType16($result);
+        return $$createType17($result);
     });
 }
 
@@ -414,7 +435,7 @@ export function SuggestCommitMessage(root: string): $CancellablePromise<$models.
  */
 export function SuggestResolution(root: string, path: string, text: string, ours: string, theirs: string): $CancellablePromise<$models.BlockResolution[]> {
     return $Call.ByID(3756167623, root, path, text, ours, theirs).then(($result: any) => {
-        return $$createType12($result);
+        return $$createType13($result);
     });
 }
 
@@ -426,7 +447,7 @@ export function SuggestResolution(root: string, path: string, text: string, ours
  */
 export function SuggestRules(root: string): $CancellablePromise<$models.RuleSuggestion> {
     return $Call.ByID(4078820840, root).then(($result: any) => {
-        return $$createType13($result);
+        return $$createType14($result);
     });
 }
 
@@ -435,7 +456,18 @@ export function SuggestRules(root: string): $CancellablePromise<$models.RuleSugg
  */
 export function SuggestTaskLabel(root: string, task: string): $CancellablePromise<$models.TaskLabel> {
     return $Call.ByID(3036402114, root, task).then(($result: any) => {
-        return $$createType15($result);
+        return $$createType16($result);
+    });
+}
+
+/**
+ * SummarizeHandover vat de overdrachtsnotitie van de agent in de worktree op path in één stap samen, zonder preview.
+ * Vraagt de repository om bevestiging vooraf (roadmap 72), dan weigert dit met CodeConfirmRequired: de frontend gaat dan
+ * via PreviewHandoverSummary en SendHandoverSummary.
+ */
+export function SummarizeHandover(root: string, path: string): $CancellablePromise<$models.HandoverSummary> {
+    return $Call.ByID(2956533629, root, path).then(($result: any) => {
+        return $$createType11($result);
     });
 }
 
@@ -462,9 +494,10 @@ const $$createType7 = $models.Review.createFrom;
 const $$createType8 = $models.BranchTitle.createFrom;
 const $$createType9 = $models.CommitMessage.createFrom;
 const $$createType10 = $models.FileReasons.createFrom;
-const $$createType11 = $models.BlockResolution.createFrom;
-const $$createType12 = $Create.Array($$createType11);
-const $$createType13 = $models.RuleSuggestion.createFrom;
-const $$createType14 = $models.Story.createFrom;
-const $$createType15 = $models.TaskLabel.createFrom;
-const $$createType16 = $models.TourSummary.createFrom;
+const $$createType11 = $models.HandoverSummary.createFrom;
+const $$createType12 = $models.BlockResolution.createFrom;
+const $$createType13 = $Create.Array($$createType12);
+const $$createType14 = $models.RuleSuggestion.createFrom;
+const $$createType15 = $models.Story.createFrom;
+const $$createType16 = $models.TaskLabel.createFrom;
+const $$createType17 = $models.TourSummary.createFrom;

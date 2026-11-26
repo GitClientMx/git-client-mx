@@ -2,10 +2,12 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 
+import { sendGated } from '../../core/state/prompt-gate';
 import { toAppError } from '../../core/wails/app-error';
 import { Backend, Handover } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { inputValue } from '../../shared/format';
+import { sentGate } from '../assistant/sent-dialog';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { agentNameError, taskError, MAX_TASK } from './new-agent-dialog';
 
@@ -29,6 +31,28 @@ export interface HandoverChoice {
   target: HandoverTarget;
   /** De naam van de nieuwe worktree; leeg bij `same`. */
   name: string;
+}
+
+/** De kop van de samenvatting van Claude in de notitie; Go (`assistant.HandoverSummaryTitle`) schrijft dezelfde kop. */
+const SUMMARY_HEADING = '## Summary by Claude';
+
+/**
+ * Zet de samenvatting van Claude in de notitie, vóór het eerste deel; een eerdere samenvatting vervangt hij. De
+ * notitie bestaat uit blokken gescheiden door een lege regel; de samenvatting is één blok.
+ */
+export function withSummary(note: string, summary: string): string {
+
+  const blocks = note.split('\n\n').filter((block) => !block.startsWith(SUMMARY_HEADING));
+  const first = blocks.findIndex((block) => block.startsWith('## '));
+
+  if (first < 0) {
+    // Een notitie zonder delen (of een die de gebruiker herschreef): de samenvatting komt erachter.
+    return [...blocks, summary].filter((block) => block.trim() !== '').join('\n\n');
+  }
+
+  blocks.splice(first, 0, summary);
+
+  return blocks.join('\n\n');
 }
 
 /**
@@ -66,6 +90,17 @@ export interface HandoverChoice {
           (input)="edit($event)"
         ></textarea>
       </label>
+      <div class="handover__summary">
+        <button type="button" class="button" [disabled]="loading() || summarizing() || note().trim() === ''" (click)="summarize()">
+          {{ summarizing() ? 'Summarizing…' : 'Summarize with Claude' }}
+        </button>
+        <span class="dialog__hint">
+          Claude reads what the app recorded, not your edits, and adds what is done, what fails and what was tried. You see what is sent first.
+        </span>
+      </div>
+      @if (summaryError(); as error) {
+        <p class="dialog__hint dialog__error" role="alert">{{ error }}</p>
+      }
       @if (truncated()) {
         <p class="dialog__hint">Parts were cut or left out to keep the note within {{ maxTask }} characters.</p>
       }
@@ -109,6 +144,12 @@ export interface HandoverChoice {
         resize: vertical;
         font-family: var(--font-mono);
       }
+
+      &__summary {
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -119,6 +160,7 @@ export class HandoverDialog implements OnInit {
   protected readonly ref = inject<DialogRef<HandoverChoice | null>>(DialogRef);
   private readonly backend = inject(Backend);
   private readonly clipboard = inject(Clipboard);
+  private readonly dialog = inject(Dialog);
 
   protected readonly maxTask = MAX_TASK;
   protected readonly value = inputValue;
@@ -129,6 +171,8 @@ export class HandoverDialog implements OnInit {
   protected readonly truncated = signal(false);
   protected readonly edited = signal(false);
   protected readonly copied = signal(false);
+  protected readonly summarizing = signal(false);
+  protected readonly summaryError = signal<string | null>(null);
   protected readonly target = signal<HandoverTarget>(this.context.locked ? 'new' : 'same');
   protected readonly name = signal(`${this.context.name}-next`.slice(0, 60));
 
@@ -167,6 +211,40 @@ export class HandoverDialog implements OnInit {
     this.edited.set(true);
     this.copied.set(false);
     this.note.set(inputValue(event));
+  }
+
+  /**
+   * Laat Claude de notitie samenvatten en zet het antwoord erin. Vraagt de repository om bevestiging, dan toont `sentGate`
+   * eerst wat er naar Claude gaat; sluiten daarvan is niets versturen.
+   */
+  protected async summarize(): Promise<void> {
+
+    if (this.summarizing()) {
+      return;
+    }
+
+    const { root, path } = this.context;
+
+    this.summaryError.set(null);
+    this.summarizing.set(true);
+
+    try {
+      const summary = await sendGated(this.backend, root, sentGate(this.dialog), {
+        preview: () => this.backend.previewHandoverSummary(root, path),
+        send: (id, excluded) => this.backend.sendHandoverSummary(root, id, excluded),
+        direct: () => this.backend.summarizeHandover(root, path),
+      });
+
+      if (summary !== null) {
+        this.note.update((note) => withSummary(note, summary.text));
+        this.edited.set(true);
+        this.copied.set(false);
+      }
+    } catch (error) {
+      this.summaryError.set(describeError(toAppError(error)));
+    } finally {
+      this.summarizing.set(false);
+    }
   }
 
   protected copy(): void {

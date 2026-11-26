@@ -607,10 +607,9 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 
 ### F83. Een overdracht tussen agents ([agents slimmer](nice/agents-slimmer.md))
 
-- **Nu:** `handover.go`, `features/worktrees/handover-dialog.ts`.
-- **Open:**
-  - Een samenvatting door Claude, via de Prompt-bouwer met preview.
-  - Een verse snapshot bij het overdragen (`snapshots.go`).
+- **Nu:** `handover.go`, `features/worktrees/handover-dialog.ts`, `assistant/handover_summary.go`. Klaar op 26 nov. 2026:
+  de samenvatting door Claude (via de Prompt-bouwer met preview) en de verse snapshot bij het overdragen.
+- **Open:** niets.
 
 ### F84. Structurele diff ([git dieper](nice/git-dieper.md))
 

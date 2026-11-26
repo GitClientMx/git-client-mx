@@ -231,6 +231,7 @@ export {
     GraphEdge,
     GraphRow,
     Handover,
+    HandoverPart,
     Head,
     HealthReport,
     HistoryQuery,

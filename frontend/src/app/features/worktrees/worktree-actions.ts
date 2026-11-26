@@ -911,6 +911,11 @@ export class WorktreeActions {
       return;
     }
 
+    // Eerst een snapshot van wat nog niet gecommit is: gaat de nieuwe agent er iets mee doen dat de
+    // gebruiker niet wil, dan kan het terug. Mislukt de snapshot, dan blijft het een overdracht: het
+    // werk zelf is niet verloren.
+    await this.backend.handoverSnapshot(root, worktree.path).catch(() => false);
+
     let targets: WorktreeInfo[] = [worktree];
 
     if (choice.target === 'new') {

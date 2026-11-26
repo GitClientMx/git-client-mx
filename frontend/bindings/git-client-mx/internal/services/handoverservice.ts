@@ -25,5 +25,15 @@ export function Note(root: string, path: string): $CancellablePromise<$models.Ha
     });
 }
 
+/**
+ * Snapshot maakt een verse snapshot van het ongecommitte werk in de worktree op path, vlak voordat een
+ * nieuwe agent het overneemt (dezelfde of een andere worktree). De notitie noemt de bestanden, maar niet
+ * hun inhoud: de snapshot is het punt waar de gebruiker naar terug kan als de nieuwe agent het werk
+ * verknoeit. Onwaar als er niets te bewaren was: geen ongecommit werk, of hetzelfde als de vorige snapshot.
+ */
+export function Snapshot(root: string, path: string): $CancellablePromise<boolean> {
+    return $Call.ByID(2384432034, root, path);
+}
+
 // Private type creation functions
 const $$createType0 = $models.Handover.createFrom;
