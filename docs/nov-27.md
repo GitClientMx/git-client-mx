@@ -403,7 +403,11 @@ Voorstel, per regel twee punten die elkaar niet raken:
   De gebruiker vult zelf jaar en naam in, met de identiteit uit git als voorstel. Vermeld bij de
   sjablonen waar ze vandaan komen en onder welke licentie ze staan.
 
-### H16. Het PR-sjabloon van de repository gebruiken (S)
+### H16. Het PR-sjabloon van de repository gebruiken (S) — gedaan (26 nov. 2026)
+
+- **Gedaan:** `ForgeService.PullRequestTemplate` leest het sjabloon uit git (basis-branch, anders de remote-branch);
+  `withTemplate` zet de dossiertekst onder de eerste beschrijvingskop of eronder. Handleiding: agent-cockpit.
+
 
 - **Waarom:** GitHub, GitLab en Forgejo vullen een nieuw pull request op de website met het sjabloon
   van de repository. In onze dialoog ontbreekt dat.

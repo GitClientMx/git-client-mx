@@ -1282,6 +1282,7 @@ export function createFakeBackend(): FakeBackend {
     findSecretInHistory: vi.fn<Backend['findSecretInHistory']>().mockResolvedValue({ commits: [], truncated: false }),
     scanBranchSecrets: vi.fn<Backend['scanBranchSecrets']>().mockResolvedValue({ findings: [], dismissed: 0 }),
     findBranchSecretInHistory: vi.fn<Backend['findBranchSecretInHistory']>().mockResolvedValue({ commits: [], truncated: false }),
+    pullRequestTemplate: vi.fn<Backend['pullRequestTemplate']>().mockResolvedValue(''),
     pullRequestSupport: vi.fn<Backend['pullRequestSupport']>().mockResolvedValue({ supported: false, name: 'pull request', host: '', hasToken: false }),
     createPullRequest: vi.fn<Backend['createPullRequest']>().mockResolvedValue({ url: 'https://forge.example/pulls/1', number: 1, name: 'pull request', existing: false, warnings: [] }),
     createIssue: vi.fn<Backend['createIssue']>().mockResolvedValue({ url: 'https://forge.example/issues/8', number: 8 }),

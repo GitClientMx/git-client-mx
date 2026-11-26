@@ -140,6 +140,16 @@ export function PullRequestSupport(root: string): $CancellablePromise<$models.Pu
 }
 
 /**
+ * PullRequestTemplate geeft het sjabloon voor een pull of merge request met base als basis-branch,
+ * of een lege tekst als de repository er geen heeft. Het sjabloon komt uit git (de basis-branch,
+ * anders die branch op de remote), niet uit de werkmap: wat de gebruiker daar half af heeft, hoort
+ * er niet in. Een sjabloon dat niet gelezen kan worden, is geen fout: de gebruiker vult dan zelf in.
+ */
+export function PullRequestTemplate(root: string, base: string): $CancellablePromise<string> {
+    return $Call.ByID(2496301236, root, base);
+}
+
+/**
  * ReleasePage zoekt bij de forge achter de remote van root de release bij tag: bestaat hij al, en hoeveel
  * bestanden zitten erbij. Dat volgt wat de workflow van de repository na een tag doet; de app
  * maakt zelf geen release bij de forge. Zonder forge die de app kent, of als de forge geen antwoord

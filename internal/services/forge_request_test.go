@@ -7,7 +7,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -541,5 +543,38 @@ func TestPullRequestStatusWithoutAKnownForgeIsNotSupported(t *testing.T) {
 	info, err := NewForgeService(e.workspace, ForgeOptions{Memory: &forgeMemory{}}).PullRequestStatus(context.Background(), e.root, "main")
 	if err != nil || info.Supported || info.Found {
 		t.Errorf("without a forge = %+v, %v", info, err)
+	}
+}
+
+func TestPullRequestTemplateComesFromTheBaseBranch(t *testing.T) {
+	t.Parallel()
+
+	f := newRequestForge(t)
+	e, _ := requestRepo(t, f)
+	service := requestService(e, f, "")
+	ctx := context.Background()
+
+	got, err := service.PullRequestTemplate(ctx, e.dir, "main")
+	if err != nil || got != "" {
+		t.Fatalf("without a template: %q, %v", got, err)
+	}
+
+	for _, dir := range []string{".gitlab/merge_request_templates", ".github"} {
+		if err := os.MkdirAll(filepath.Join(e.dir, dir), 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e.commit(".gitlab/merge_request_templates/Default.md", "## GitLab\r\n")
+	e.commit(".github/pull_request_template.md", "## What\n\n## Why\n")
+	// Een werkmapwijziging telt niet mee: het sjabloon komt uit git.
+	e.write(".github/pull_request_template.md", "half af")
+
+	got, err = service.PullRequestTemplate(ctx, e.dir, "main")
+	if err != nil || got != "## What\n\n## Why\n" {
+		t.Fatalf("template: %q, %v", got, err)
+	}
+
+	if _, err := service.PullRequestTemplate(ctx, e.dir, "--evil"); err == nil {
+		t.Fatal("an option as branch name must be refused")
 	}
 }

@@ -1432,6 +1432,12 @@ export class Backend {
     return call(() => IssueService.SaveTrackers(root, trackers));
   }
 
+  /** Het sjabloon voor een pull of merge request, gelezen uit de basis-branch; leeg zonder sjabloon. */
+  pullRequestTemplate(root: string, base: string): Promise<string> {
+
+    return call(() => ForgeService.PullRequestTemplate(root, base));
+  }
+
   /** Of de forge achter de remote een pull of merge request kan maken, en hoe hij het noemt. */
   pullRequestSupport(root: string): Promise<PullRequestSupport> {
 

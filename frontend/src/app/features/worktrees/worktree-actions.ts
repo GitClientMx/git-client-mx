@@ -29,7 +29,7 @@ import { MergeDossierChoice, confirmMergeDossier } from './merge-dossier-dialog'
 import { confirmRemove } from './remove-worktree-dialog';
 import { distroChoices, smellsText } from './merge-queue-text';
 import { askPullRequest } from './pull-request-dialog';
-import { requestText } from './pull-request-text';
+import { requestText, withTemplate } from './pull-request-text';
 import { listText, plural } from '../../shared/format';
 
 /** Het aantal pogingen dat het veld voorstelt, en het hoogste dat Go toelaat (`MaxAutoFeedback`). */
@@ -434,6 +434,12 @@ export class WorktreeActions {
       text = requestText((await this.backend.mergeDossier(root, worktree.path)).message, worktree.branch);
     } catch {
       // Zonder dossier is de titel de branch en de beschrijving leeg: de gebruiker vult ze in.
+    }
+
+    try {
+      text.body = withTemplate(await this.backend.pullRequestTemplate(root, this.store.base()), text.body);
+    } catch {
+      // Een sjabloon dat niet te lezen is, is geen reden om de request te weigeren.
     }
 
     const choice = await askPullRequest(this.dialog, {

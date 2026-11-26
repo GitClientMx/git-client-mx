@@ -167,6 +167,11 @@ worktree with its own commits gets **Create pull request…** in its menu and ne
 [merge dossier](../merge-queue/#the-merge-dossier): what was asked and what the agent did. Change them if you
 like, pick the branch it should go into, and press **Push and create**.
 
+If the repository has a template for requests, the description starts from it: the app reads it from the base branch (not from your
+working folder), looking where the forges look (`.github/pull_request_template.md`, `.gitlab/merge_request_templates/Default.md`,
+`.gitea/` and `.forgejo/`, also in the root and in `docs/`). The text from the dossier goes under the first *Description*, *Summary*
+or *Changes* heading of the template, or below it when there is none.
+
 Optionally you can also tick **Create as a draft**, name **Labels** and ask **Reviewers**. Labels must already exist in the
 repository (the app does not create them) and reviewers are user names on that forge, both separated by commas. The request is
 made first; if the forge refuses a label or a reviewer (an unknown name, a token that may not do it), the app tells you which one
