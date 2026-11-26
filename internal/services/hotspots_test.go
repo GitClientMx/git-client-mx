@@ -108,13 +108,13 @@ func TestNormalizeHotspotQuery(t *testing.T) {
 	}
 }
 
-// commitFix maakt een commit met een fix-titel voor één bestand.
-func commitFix(env *env, file, content string) {
+// commitFix maakt een commit met een fix-titel voor busy.go.
+func commitFix(env *env, content string) {
 	env.t.Helper()
 
-	env.write(file, content)
-	env.git("add", file)
-	env.git("commit", "--quiet", "-m", "Fix "+file)
+	env.write("busy.go", content)
+	env.git("add", "busy.go")
+	env.git("commit", "--quiet", "-m", "Fix busy.go")
 }
 
 // busyRepo heeft een rustig bestand en een bestand met tien commits, twee ervan fixes.
@@ -126,8 +126,8 @@ func busyRepo(t *testing.T) *env {
 	for i := range 8 {
 		env.commit("busy.go", fmt.Sprintf("v%d\n", i))
 	}
-	commitFix(env, "busy.go", "fix1\n")
-	commitFix(env, "busy.go", "fix2\n")
+	commitFix(env, "fix1\n")
+	commitFix(env, "fix2\n")
 
 	return env
 }

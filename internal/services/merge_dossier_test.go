@@ -333,8 +333,8 @@ func TestDossierListsTheHotspotsOfTheMerge(t *testing.T) {
 	for i := range 8 {
 		q.commit("busy.go", fmt.Sprintf("v%d\n", i))
 	}
-	commitFix(q.env, "busy.go", "fix1\n")
-	commitFix(q.env, "busy.go", "fix2\n")
+	commitFix(q.env, "fix1\n")
+	commitFix(q.env, "fix2\n")
 	one := q.create("one")
 	q.commitIn(one, "busy.go", "agent\n")
 	q.commitIn(one, "new.go", "new\n")
