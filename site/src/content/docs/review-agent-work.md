@@ -93,7 +93,7 @@ mechanism as for [comments from a forge](../agent-cockpit/#the-comments-of-the-r
 After a few rounds you no longer know which of your comments the agent dealt with. The dossier works it out for each comment, and
 writes it under the comment:
 
-- **open**: the line is still there as you saw it (*still open*). A block of lines that git sees as moved, within the file or to another file, is not a change: the comment follows it;
+- **open**: the line is still there as you saw it (*still open*). A block of lines that git sees as moved, within the file or to another file, is not a change: the comment follows it. The same goes for lines that were joined or split differently (the same text apart from spaces and line breaks), as long as it can only be one place and the code is at least 20 characters;
 - **addressed**: a later commit on the branch changed or removed that line, shown as *addressed in* the hash and subject of that commit;
 - **unknown**, with the reason: the app cannot follow the line, for example because the file is binary, did not exist yet when you
   commented, or the commit is gone after the branch was rewritten. An unknown comment is listed under **Open**, because it needs your attention.
@@ -115,8 +115,9 @@ tool `reply_to_comment` with that id. The reply shows under your comment in the 
 the dossier. A reply never closes a comment and never changes its state: the commits decide that, or you. Secrets in a reply are
 removed, and a comment holds at most 20 replies. The list reads again when the agent reports its status.
 
-What it does not do yet: follow a line through code that was merged or moved in pieces smaller than git recognises as a block, or let you
-write a comment in the dossier itself (select lines in Compare to write one).
+You can write a comment in Compare or in the diff of the review dossier: select the lines, right-click and choose **Comment on these lines…**. The list reads again at once.
+
+What it does not do: follow a line through code that was rewritten, or moved in pieces smaller than git recognises as a block.
 
 ## See what changed since the last round
 

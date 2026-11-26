@@ -80,7 +80,12 @@
         [loading]="store.diffLoading()"
         [error]="store.diffError()"
         [notes]="notes()"
-      />
+        [lineMenu]="diffLineMenu()"
+      >
+        @if (reviews.notice(); as note) {
+          <span diffActions role="status">{{ note }}</span>
+        }
+      </app-diff-panel>
       @if (showRound()) {
         <section class="material__round" aria-label="Changed since the previous round">
           <app-round-diff [path]="w.path" [auto]="true" />
