@@ -24,7 +24,7 @@ import { WorktreeActions } from './worktree-actions';
 const SHOWN = 8;
 
 /** De filters, in de volgorde van de knoppen. */
-const FILTERS: readonly (PromptOutcome | 'all')[] = ['all', 'clean', 'repaired', 'rejected', 'open'];
+const FILTERS: readonly (PromptOutcome | 'all')[] = ['all', 'clean', 'repaired', 'outside', 'rejected', 'open'];
 
 /**
  * De promptbibliotheek (docs/nice/leerlus.md, 63 en 64): de opdrachten van de agents van deze repository,
@@ -70,6 +70,27 @@ export class PromptLibrary {
   protected readonly progress = computed(() =>
     Array.from({ length: this.prompts.minSample() }, (_, i) => i < this.prompts.finished()),
   );
+
+  /** Bewaart de drempel die de gebruiker typte; leeg of 0 zet hem terug op de standaard. */
+  protected changeMinSample(event: Event): void {
+
+    const n = Number.parseInt(inputValue(event), 10);
+
+    void this.prompts.setMinSample(Number.isFinite(n) ? n : 0);
+  }
+
+  /** Zet de branch uit het veld in de bibliotheek, met het label; de velden worden daarna leeg. */
+  protected async addBranch(branch: HTMLInputElement, label: HTMLInputElement): Promise<void> {
+
+    if (branch.value.trim() === '') {
+      return;
+    }
+
+    if (await this.prompts.addBranch(branch.value.trim(), normalizeLabel(label.value))) {
+      branch.value = '';
+      label.value = '';
+    }
+  }
 
   /** Het aantal bij een filter. */
   protected count(filter: PromptOutcome | 'all'): number {

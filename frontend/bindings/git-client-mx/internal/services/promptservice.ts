@@ -15,12 +15,30 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * AddBranch zet de lokale branch uit de repository in root in de bibliotheek, met een label (mag leeg
+ * zijn), voor een branch die niet via de app werd gemaakt. De opdracht zijn de commitberichten van de
+ * branch (zonder wat al in HEAD zit; voor een gemergede branch het bericht van de tip). Staat de branch
+ * er al in, dan krijgt die regel het label.
+ */
+export function AddBranch(root: string, branch: string, label: string): $CancellablePromise<void> {
+    return $Call.ByID(2074927858, root, branch, label);
+}
+
+/**
  * List geeft de bibliotheek van de repository in root.
  */
 export function List(root: string): $CancellablePromise<$models.PromptLibrary> {
     return $Call.ByID(3412803895, root).then(($result: any) => {
         return $$createType0($result);
     });
+}
+
+/**
+ * MinSample is de drempel van de repository in root: hoeveel afgeronde opdrachten de aantallen minstens
+ * nodig hebben. Zonder eigen instelling is dat MinPromptSample.
+ */
+export function MinSample(root: string): $CancellablePromise<number> {
+    return $Call.ByID(2101590419, root);
 }
 
 /**
@@ -35,6 +53,14 @@ export function Remove(root: string, id: string): $CancellablePromise<void> {
  */
 export function SetLabel(root: string, id: string, label: string): $CancellablePromise<void> {
     return $Call.ByID(3303197549, root, id, label);
+}
+
+/**
+ * SetMinSample stelt de drempel van de repository in root in, van 1 tot MaxPromptMinSample; 0 zet hem
+ * terug op de standaard.
+ */
+export function SetMinSample(root: string, n: number): $CancellablePromise<void> {
+    return $Call.ByID(348902357, root, n);
 }
 
 // Private type creation functions

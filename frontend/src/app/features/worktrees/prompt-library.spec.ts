@@ -28,6 +28,8 @@ function record(id: string, overrides: Partial<PromptRecord> = {}): PromptRecord
     outcome: 'open',
     rounds: 0,
     finished: new Date(0),
+    base: '',
+    outside: false,
     ...overrides,
   };
 }
@@ -40,6 +42,8 @@ describe('Teksten van de promptbibliotheek', () => {
     expect(outcomeText(record('a', { outcome: 'rejected' }))).toBe('Rejected');
     expect(outcomeText(record('a'))).toBe('Open');
     expect(outcomeOf(record('a', { outcome: 'merged', rounds: 2 }))).toBe('repaired');
+    expect(outcomeOf(record('a', { outcome: 'merged', outside: true }))).toBe('outside');
+    expect(outcomeText(record('a', { outcome: 'merged', outside: true }))).toBe('Merged outside the queue');
   });
 
   it('markeert de plaatsvelden en telt ze één keer', () => {
@@ -126,12 +130,12 @@ describe('Promptbibliotheek op de worktrees-pagina', () => {
     const root = await render();
 
     await vi.waitFor(() => expect(root.querySelector('.prompt-library')).not.toBeNull());
-    expect(texts(root, '.prompt-library__filter')).toEqual(['All 6', 'No repair round 3', 'With rounds 1', 'Rejected 1', 'Open 1']);
+    expect(texts(root, '.prompt-library__filter')).toEqual(['All 6', 'No repair round 3', 'With rounds 1', 'Outside the queue 0', 'Rejected 1', 'Open 1']);
     expect(root.querySelector('.prompt-library')?.textContent).not.toContain('Too little data');
     expect(root.querySelectorAll('.prompt-library__item')).toHaveLength(6);
     expect(texts(root, '.prompt-library__meta')[4]).toContain('model unknown');
 
-    root.querySelectorAll<HTMLButtonElement>('.prompt-library__filter')[3].click();
+    root.querySelectorAll<HTMLButtonElement>('.prompt-library__filter')[4].click();
     await vi.waitFor(() => expect(root.querySelectorAll('.prompt-library__item')).toHaveLength(1));
     expect(texts(root, '.prompt-library__outcome')).toEqual(['Rejected']);
   });
@@ -164,6 +168,7 @@ describe('Promptbibliotheek op de worktrees-pagina', () => {
             clean: 4,
             repaired: 1,
             rejected: 1,
+            outside: 0,
             finished: 6,
             enough: true,
             models: [
@@ -171,7 +176,7 @@ describe('Promptbibliotheek op de worktrees-pagina', () => {
               { model: 'sonnet', finished: 1, clean: 0, enough: false },
             ],
           },
-          { label: 'docs', total: 2, open: 0, clean: 2, repaired: 0, rejected: 0, finished: 2, enough: false, models: [] },
+          { label: 'docs', total: 2, open: 0, clean: 2, repaired: 0, rejected: 0, outside: 0, finished: 2, enough: false, models: [] },
         ],
       }),
     );
@@ -200,6 +205,50 @@ describe('Promptbibliotheek op de worktrees-pagina', () => {
     input.value = '  Bug Fix ';
     input.dispatchEvent(new Event('change'));
     await vi.waitFor(() => expect(backend.setPromptLabel).toHaveBeenCalledWith(REPOSITORY.root, 'a', 'bug fix'));
+  });
+
+  it('toont een branch die buiten de wachtrij landde apart, en telt hem niet als zonder herstelronde', async () => {
+    backend.promptLibrary.mockResolvedValue(promptLibrary([record('a', { outcome: 'merged', outside: true }), record('b', { outcome: 'merged' })]));
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('.prompt-library')).not.toBeNull());
+    expect(texts(root, '.prompt-library__outcome')).toContain('Merged outside the queue');
+    expect(texts(root, '.prompt-library__filter').join('|')).toContain('Outside the queue 1');
+  });
+
+  it('bewaart de drempel die in het veld wordt getypt', async () => {
+    backend.promptLibrary.mockResolvedValue(promptLibrary([record('a')]));
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('.prompt-library__number')).not.toBeNull());
+
+    const input = root.querySelector('.prompt-library__number') as HTMLInputElement;
+
+    input.value = '3';
+    input.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(backend.setPromptMinSample).toHaveBeenCalledWith(REPOSITORY.root, 3));
+
+    input.value = '';
+    input.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(backend.setPromptMinSample).toHaveBeenCalledWith(REPOSITORY.root, 0));
+  });
+
+  it('zet een branch van buiten de app in de bibliotheek, met een label in kleine letters', async () => {
+    backend.promptLibrary.mockResolvedValue(promptLibrary([record('a')]));
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('.prompt-library__add')).not.toBeNull());
+
+    const [branch, kind] = Array.from(root.querySelectorAll<HTMLInputElement>('.prompt-library__add input'));
+
+    branch.value = ' by-hand ';
+    kind.value = ' Refactor ';
+    root.querySelector<HTMLButtonElement>('.prompt-library__add button')?.click();
+    await vi.waitFor(() => expect(backend.addPromptBranch).toHaveBeenCalledWith(REPOSITORY.root, 'by-hand', 'refactor'));
+    await vi.waitFor(() => expect(branch.value).toBe(''));
   });
 
   it('vergeet een opdracht', async () => {

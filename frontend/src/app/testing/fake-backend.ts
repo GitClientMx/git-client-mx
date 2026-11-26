@@ -262,11 +262,13 @@ export function lessonList(events: LessonEvent[] = [], candidates: LessonList['c
 /** De promptbibliotheek met deze opdrachten (de nieuwste eerst); de aantallen en de drempel komen uit de opdrachten. */
 export function promptLibrary(records: PromptRecord[] = [], extra: Partial<PromptLibrary> = {}): PromptLibrary {
 
-  const counts = { open: 0, clean: 0, repaired: 0, rejected: 0 };
+  const counts = { open: 0, clean: 0, repaired: 0, rejected: 0, outside: 0 };
 
   for (const record of records) {
     if (record.outcome === 'rejected') {
       counts.rejected++;
+    } else if (record.outcome === 'merged' && record.outside) {
+      counts.outside++;
     } else if (record.outcome === 'merged') {
       counts[record.rounds === 0 ? 'clean' : 'repaired']++;
     } else {
@@ -274,7 +276,7 @@ export function promptLibrary(records: PromptRecord[] = [], extra: Partial<Promp
     }
   }
 
-  const finished = counts.clean + counts.repaired + counts.rejected;
+  const finished = counts.clean + counts.repaired + counts.rejected + counts.outside;
 
   return { records, counts, finished, minSample: 5, enough: finished >= 5, labels: [], suggestions: [], ...extra };
 }
@@ -800,6 +802,8 @@ export function createFakeBackend(): FakeBackend {
     removeLesson: vi.fn<Backend['removeLesson']>().mockResolvedValue(undefined),
     promptLibrary: vi.fn<Backend['promptLibrary']>(() => Promise.resolve(promptLibrary())),
     removePrompt: vi.fn<Backend['removePrompt']>().mockResolvedValue(undefined),
+    setPromptMinSample: vi.fn<Backend['setPromptMinSample']>().mockResolvedValue(undefined),
+    addPromptBranch: vi.fn<Backend['addPromptBranch']>().mockResolvedValue(undefined),
     setPromptLabel: vi.fn<Backend['setPromptLabel']>().mockResolvedValue(undefined),
     suggestRules: vi.fn<Backend['suggestRules']>().mockResolvedValue({ file: 'CLAUDE.md', rules: [], diff: '' }),
     retryMerge: vi.fn<Backend['retryMerge']>().mockResolvedValue(undefined),

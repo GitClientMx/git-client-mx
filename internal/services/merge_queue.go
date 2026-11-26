@@ -536,6 +536,7 @@ func (q *MergeQueue) Land(ctx context.Context, root, path string) error {
 	q.settleAfterLand(rq, item, kept)
 	q.mu.Unlock()
 
+	q.recordLandedSmells(ctx, root, rq.main, item)
 	// De eerste testronde is geen herstelronde.
 	q.prompts.finish(rq.main, item.Branch, PromptMerged, item.Rounds-1)
 	q.changed(rq)

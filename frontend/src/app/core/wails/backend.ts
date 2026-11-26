@@ -2239,6 +2239,18 @@ export class Backend {
     return call(() => PromptService.SetLabel(root, id, label));
   }
 
+  /** Stelt de drempel van de promptbibliotheek in (1 tot 100); 0 zet hem terug op de standaard. */
+  setPromptMinSample(root: string, n: number): Promise<void> {
+
+    return call(() => PromptService.SetMinSample(root, n));
+  }
+
+  /** Zet een lokale branch die niet via de app ontstond in de promptbibliotheek, met een label (mag leeg zijn). */
+  addPromptBranch(root: string, branch: string, label: string): Promise<void> {
+
+    return call(() => PromptService.AddBranch(root, branch, label));
+  }
+
   /** Haalt één opdracht uit de promptbibliotheek. */
   removePrompt(root: string, id: string): Promise<void> {
 

@@ -54,6 +54,17 @@ gebruiker in Changes ziet en commit.
   naast CLAUDE.md; een vast moment na een merge in plaats van op verzoek; de preview van wat naar
   Claude gaat (72).
 
+**Status (26 nov. 2026, vervolg).** Drie gaten uit "bewust nog niet" zijn dicht (Forgejo-issue 56).
+- *Een smell die niet wegging:* landt een branch in de wachtrij terwijl er smells in staan, dan noteert
+  `Land` een gebeurtenis van soort `smell` (`recordLandedSmells`), met de bestanden en de soorten smell en
+  zonder tekst. Ze telt mee in dezelfde groepen als een afwijzing.
+- *Een opmerking bij Send to agent:* `LocalReviewService.Send` noteert de tekst van de verstuurde gesprekken
+  als gebeurtenis van soort `comment`, met de bestanden waar ze bij staan (`RecordReviewLessons`).
+- *`.claude/rules`:* Suggest rules leest de `.md`-bestanden in `.claude/rules` mee, zodat Claude geen regel
+  voorstelt die er al staat. Het voorstel blijft een diff op CLAUDE.md; de app schrijft nergens.
+- Beide nieuwe soorten staan in de prompt als zwakker bewijs dan een afwijzing met tekst.
+- *Nog niet:* regels voorstellen op een vast moment na een merge (eerst vragen).
+
 ## 63. Promptbibliotheek per repository
 
 **Probleem.** Sommige opdrachten werken steeds ("voeg een test toe die eerst faalt, dan de fix"),
@@ -88,6 +99,13 @@ doet geen uitspraken ("dit is de beste opdracht").
   blijven staan, zijn in de lijst gemarkeerd en New agent noemt ze.
 - *Bewust nog niet:* Claude die een opdracht scherper maakt; een uitkomst voor een branch die buiten
   de wachtrij gemerged wordt (die blijft "open" tot hij vergeten wordt); een eigen pagina.
+
+**Status (26 nov. 2026, vervolg).** Een branch buiten de wachtrij (Forgejo-issue 57): bij elke `List` kijkt
+`reconcile` (`prompt_outside.go`) of de tip van een open opdracht in `main` zit. Zo ja, dan wordt de
+uitkomst "merged" met de vlag `Outside`: het aantal herstelrondes is niet bekend, dus het telt als afgerond
+maar niet als "zonder herstelronde" (eigen teller en filter "Outside the queue"). Een verse branch zonder
+eigen commit staat ook "in main"; daarom bewaart de opdracht de tip bij het maken (`Base`) en telt een
+branch pas als zijn tip daarvan verschilt.
 
 ## 64. Agent-profielen per soort taak
 
@@ -125,5 +143,12 @@ soort taak, het overzicht per label en de suggestie bij New agent zijn er nog ni
   aandeel zonder herstelronde onder de modellen met minstens 5 afgeronde opdrachten, en minstens één
   zonder herstelronde: "For migration, opus landed without a repair round in 4 of 5." Altijd met de
   aantallen, nooit een voorschrift; zonder genoeg gegevens staat er niets.
-- *Nog niet:* een label voorstellen door Claude, een label per branch buiten de app gemaakt, en het
-  wijzigen van de drempel.
+- *Nog niet:* een label voorstellen door Claude (eerst vragen).
+
+**Status (26 nov. 2026, vervolg).** Forgejo-issue 58.
+- *De drempel* is instelbaar per repository (`PromptService.SetMinSample`, 1 tot 100, 0 is de standaard 5;
+  `settings.PromptSamples`). Hij geldt voor de bibliotheek, de labels, de modellen en de suggestie, en staat
+  als veld "Threshold" onder "What it tells you".
+- *Een branch buiten de app:* `PromptService.AddBranch` zet een lokale branch met een label in de
+  bibliotheek; de opdracht zijn de commitberichten die niet in `HEAD` zitten (of het bericht van de tip).
+  Landt de branch daarna buiten de wachtrij, dan pakt `reconcile` hem op.

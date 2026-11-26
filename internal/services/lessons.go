@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
@@ -28,6 +29,11 @@ const (
 	LessonRejected = "rejected"
 	// LessonRepair is een herstelronde die de gebruiker toelichtte: wat de agent verkeerd deed.
 	LessonRepair = "repair"
+	// LessonSmell is een branch die landde terwijl de wachtrij er smells in zag: de gebruiker klikte ze
+	// niet weg en liet ze toch binnen. Er is geen tekst van de gebruiker; de smells en bestanden zijn de bron.
+	LessonSmell = "smell"
+	// LessonComment is een opmerking van de gebruiker die met Send to agent naar de agent ging.
+	LessonComment = "comment"
 
 	// MinLessonEvents is hoeveel gebeurtenissen een kandidaat-regel minstens heeft om aan Claude te
 	// mogen: een regel die uit één of twee gevallen komt, is te specifiek en vervuilt CLAUDE.md.
@@ -270,6 +276,17 @@ func (q *MergeQueue) NoteRound(ctx context.Context, root, path, note string) err
 	}
 
 	return q.lessons.record(main, q.lessonEvent(ctx, root, LessonRepair, note, item))
+}
+
+// recordLandedSmells noteert dat item landde met de smells die het had. Zonder smells, of zonder
+// LessonService, doet het niets. Een fout houdt het landen niet tegen; hij komt in het log.
+func (q *MergeQueue) recordLandedSmells(ctx context.Context, root, main string, item QueueItem) {
+	if q.lessons == nil || len(item.Smells) == 0 {
+		return
+	}
+	if err := q.lessons.record(main, q.lessonEvent(ctx, root, LessonSmell, "", item)); err != nil {
+		slog.Warn("lessons", "action", "landed smells", "branch", item.Branch, "error", err)
+	}
 }
 
 // lessonItem geeft een kopie van het item op path, en de hoofdwerkmap van de repository.

@@ -143,6 +143,9 @@ type data struct {
 	Routines map[string]RoutineSet `json:"routines,omitempty"`
 	// Prompts zijn per repository (zie repositoryKey) de opdrachten met hun uitkomst (zie prompts.go).
 	Prompts map[string][]PromptRecord `json:"prompts,omitempty"`
+	// PromptSamples is per repository (zie repositoryKey) de drempel van de promptbibliotheek: hoeveel afgeronde
+	// opdrachten er minstens moeten zijn voordat de aantallen iets zeggen. Ontbreekt hij, dan geldt de standaard.
+	PromptSamples map[string]int `json:"promptSamples,omitempty"`
 	// Forges is per host (met poort als die niet de standaard is) de forge die de app herkende,
 	// zoals "gitlab", of "none" (zie internal/forge).
 	Forges map[string]string `json:"forges,omitempty"`
