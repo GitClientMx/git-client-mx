@@ -141,4 +141,60 @@ describe('ReproDialog', () => {
 
     await vi.waitFor(() => expect(backend.dismissRepro).toHaveBeenCalledWith(REPOSITORY.root));
   });
+
+  it('vraagt een agent om een script bij een symptoom, met de goede en foute commit', async () => {
+    backend.startReproWriter.mockResolvedValue({ paths: [], name: 'repro-20261126-120000', task: 'Write a reproduction script' });
+    const root = await open();
+
+    await vi.waitFor(() => expect(document.querySelector('#repro-symptom')).not.toBeNull());
+
+    expect(button(root, 'Let an agent write the script')?.disabled).toBe(true);
+
+    type('#repro-symptom', 'The export has empty lines');
+    type('.repro__commits label:nth-child(2) input', 'feature');
+    await settle();
+
+    expect(button(root, 'Let an agent write the script')?.disabled).toBe(false);
+
+    button(root, 'Let an agent write the script')?.click();
+
+    await vi.waitFor(() => expect(backend.startReproWriter).toHaveBeenCalledWith(REPOSITORY.root, 'The export has empty lines', 'feature', GOOD));
+  });
+
+  it('zet het script van de agent in het veld en vraagt opnieuw om bevestiging', async () => {
+    backend.reproWriterState.mockResolvedValue({
+      phase: 'finished',
+      started: new Date(0),
+      bad: '2'.repeat(40),
+      good: GOOD,
+      status: null,
+      result: { script: 'test ! -f bug.txt\n', problem: '', report: 'Checks the bug file.', finished: new Date(0) },
+    });
+    const root = await open();
+
+    await vi.waitFor(() => expect(document.querySelector<HTMLTextAreaElement>('#repro-script')?.value).toBe('test ! -f bug.txt\n'));
+    await settle();
+
+    // De agent mag niets laten draaien: de gebruiker bevestigt zelf.
+    expect(root.textContent).toContain('Read it before you run it.');
+    expect(button(root, 'Run script')?.disabled).toBe(true);
+    expect(backend.runRepro).not.toHaveBeenCalled();
+  });
+
+  it('zegt waarom de agent geen script leverde en laat het veld leeg', async () => {
+    backend.reproWriterState.mockResolvedValue({
+      phase: 'finished',
+      started: new Date(0),
+      bad: '2'.repeat(40),
+      good: GOOD,
+      status: null,
+      result: { script: '', problem: 'The agent wrote no script.', report: 'I could not make it fail.', finished: new Date(0) },
+    });
+    const root = await open();
+
+    await vi.waitFor(() => expect(root.textContent).toContain('The agent wrote no script.'));
+
+    expect(root.textContent).toContain('I could not make it fail.');
+    expect((document.querySelector('#repro-script') as HTMLTextAreaElement).value).toBe('');
+  });
 });

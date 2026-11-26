@@ -113,6 +113,20 @@ you see. It runs with `sh`: exit code 0 is good, 125 means this commit can't be 
 - **The script file.** It lives in a temporary file outside the repository and is deleted when the search ends,
   unless you tick **Keep the script file afterwards**; the dialog then shows where it is.
 
+### Let an agent write the script
+
+No script either? Describe the problem in the box above the script field (*The export sometimes has empty lines*) and press
+**Let an agent write the script**. The app creates a temporary worktree and starts Claude Code in it, in the terminal panel. The agent is
+told the symptom and the good and the bad commit, and may only deliver one thing: a script in the file `.mx-repro.sh`. It is asked to try
+that script on both commits before it reports, and to say so honestly when it cannot make it fail.
+
+When the agent reports done (or when you press **Read the script now**) the app reads the file, removes the worktree and its branch, and
+puts the text in the script field. **Nothing runs yet.** You still read the script and tick the box that says you want to run it with your
+permissions, and the check above (fail on the bad commit, succeed on the good one) still happens before the search starts. If the agent
+wrote no usable script, the dialog says why and leaves the field as it was. **Stop the agent** removes the worktree without a result.
+
+There is one agent per repository at a time, and its *done* report does not enter the merge queue.
+
 ## Under the hood
 
 The app runs `git bisect start`, then `git bisect good`, `git bisect bad` and `git bisect skip` for

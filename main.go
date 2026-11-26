@@ -386,6 +386,9 @@ func main() {
 	// Een tegenspeler die op verzoek probeert een agent-branch te breken (68).
 	adversary := services.NewAdversaryService(workspace, worktrees, statuses, store, queue, runShell, notifier)
 
+	// Een agent die de reproductie voor een bisect schrijft (77); het script bevestigt de gebruiker zelf.
+	reproWriter := services.NewReproWriterService(workspace, worktrees, statuses, queue, bisectRepro)
+
 	// De installer van een update kan de bestanden pas vervangen als de app dicht is.
 	var app *application.App
 	autostart := newAutostartService()
@@ -445,6 +448,7 @@ func main() {
 			application.NewService(prompts),
 			application.NewService(bisect),
 			application.NewService(bisectRepro),
+			application.NewService(reproWriter),
 			// De mutatiecheck van het dossier (69): op verzoek, geen poort.
 			application.NewService(services.NewMutationService(workspace, dossiers, queue)),
 			application.NewService(dossiers),
