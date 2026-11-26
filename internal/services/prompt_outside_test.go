@@ -208,3 +208,46 @@ func TestSendingCommentsIsALesson(t *testing.T) {
 		t.Errorf("gebeurtenis = %+v", e)
 	}
 }
+
+func TestReconcileLeavesBranchesWithoutAKnownStartOpen(t *testing.T) {
+	t.Parallel()
+
+	q := newQueueEnv(t, nil)
+	prompts := withPrompts(q)
+	ctx := context.Background()
+
+	// Een opdracht van de app zonder Base (van voor dat veld): een verse branch staat ook "in main".
+	if _, err := q.service.CreateAgents(ctx, q.root, NewAgents{Name: "legacy", Attempts: 1, Task: "Old record"}); err != nil {
+		t.Fatal(err)
+	}
+	main, err := prompts.mainOf(ctx, q.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := prompts.update(main, func(records []settings.PromptRecord) ([]settings.PromptRecord, error) {
+		for i := range records {
+			records[i].Base = ""
+		}
+
+		return records, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Een branch zonder eigen werk die al in main zit, voegt de gebruiker toe: ook die blijft open.
+	q.out("branch", "already-in-main")
+	if err := prompts.AddBranch(ctx, q.root, "already-in-main", "docs"); err != nil {
+		t.Fatal(err)
+	}
+
+	library, err := prompts.List(ctx, q.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := promptOf(t, library, "agent/legacy"); got.Outcome != PromptOpen {
+		t.Errorf("opdracht zonder Base = %+v", got)
+	}
+	if got := promptOf(t, library, "already-in-main"); got.Outcome != PromptOpen || got.Base == "" {
+		t.Errorf("branch zonder eigen werk = %+v", got)
+	}
+}

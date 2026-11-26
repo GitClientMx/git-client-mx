@@ -246,7 +246,12 @@ func (s *PromptService) recordTask(ctx context.Context, root, task, label string
 		now := time.Now().UTC()
 		err = s.update(main, func(records []settings.PromptRecord) ([]settings.PromptRecord, error) {
 			for i, branch := range branches {
-				base, _ := s.workspace.git.ResolveCommit(ctx, root, "refs/heads/"+branch) //nolint:errcheck // Zonder Base valt alleen de controle op een verse branch weg.
+				// Zonder Base (git faalde) blijft de opdracht open: reconcile laat zo'n regel met rust.
+				base, err := s.workspace.git.ResolveCommit(ctx, root, "refs/heads/"+branch)
+				if err != nil {
+					slog.Warn("prompt library", "action", "resolve base", "branch", branch, "error", err)
+					base = ""
+				}
 				// Een branch die er opnieuw met dezelfde naam komt, vervangt zijn oude regel.
 				records = slices.DeleteFunc(records, func(r settings.PromptRecord) bool { return r.Branch == branch })
 				records = append(records, settings.PromptRecord{

@@ -44,7 +44,10 @@ func (s *PromptService) reconcile(ctx context.Context, main, root string, record
 		if err != nil {
 			continue
 		}
-		if tip == r.Base {
+		// Een opdracht van de app zonder Base (van voor dit veld) kan een verse branch zijn, die ook "in main"
+		// staat: die laten we open. Een branch van AddBranch heeft geen Path; zijn Base is leeg als hij eigen
+		// commits had die nog moesten landen.
+		if tip == r.Base || r.Base == "" && r.Path != "" {
 			continue
 		}
 		if merged, err := s.workspace.git.IsAncestor(ctx, root, tip, head.Commit); err == nil && merged {
@@ -113,6 +116,14 @@ func (s *PromptService) AddBranch(ctx context.Context, root, branch, label strin
 	if !ok {
 		created = time.Now().UTC()
 	}
+	// Zit de tip al in main, dan is er niets te landen: Base is de tip, en pas na een nieuwe commit die landt
+	// telt de branch als gemerged. Anders is Base leeg en betekent "tip in main" echt dat hij landde.
+	base := ""
+	if head, err := s.workspace.git.Head(ctx, main); err == nil && head.Commit != "" {
+		if inMain, err := s.workspace.git.IsAncestor(ctx, root, tip, head.Commit); err == nil && inMain {
+			base = tip
+		}
+	}
 	task := s.branchTask(ctx, root, main, branch, tip)
 
 	return s.update(main, func(records []settings.PromptRecord) ([]settings.PromptRecord, error) {
@@ -122,7 +133,7 @@ func (s *PromptService) AddBranch(ctx context.Context, root, branch, label strin
 			return records, nil
 		}
 		records = append(records, settings.PromptRecord{
-			ID: lessonID(), Branch: branch, Task: task, Label: label, Created: created, Outcome: PromptOpen,
+			ID: lessonID(), Branch: branch, Base: base, Task: task, Label: label, Created: created, Outcome: PromptOpen,
 		})
 		if len(records) > MaxPromptRecords {
 			records = records[len(records)-MaxPromptRecords:]
