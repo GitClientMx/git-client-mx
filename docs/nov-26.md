@@ -610,11 +610,13 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 
 ### F84. Structurele diff ([git dieper](nice/git-dieper.md))
 
-- **Nu:** `structure.go`, zonder parser.
+- **Nu:** `structure.go`, `structure_go.go`. Klaar op 26 nov. 2026: hernoemde en verplaatste Go-functies
+  (`go/parser`, geen nieuwe afhankelijkheid; zelfde signatuur en body, ongeacht commentaar en opmaak) in
+  de samenvatting boven de diff, per bestand en als telling voor de rest (`Structure.Functions`).
 - **Open:**
   - Een samenvatting per commit in de lijst.
-  - Eerst vragen: hernoemde identifiers en een vergelijking per functie. Daar is een parser voor
-    nodig: tree-sitter is een grote afhankelijkheid, voor Go kan het met `go/parser`.
+  - Andere talen dan Go (tree-sitter is een grote afhankelijkheid), en functies die hernoemd én licht
+    gewijzigd zijn.
 
 ### F85. Is dit al binnen? ([git dieper](nice/git-dieper.md))
 

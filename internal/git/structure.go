@@ -81,6 +81,8 @@ type Structure struct {
 	Lines []MovedLines
 	// MovedLines is het aantal verplaatste regels aan de nieuwe kant.
 	MovedLines int
+	// Functions zijn de Go-functies die alleen van naam of van bestand veranderden (herkend met go/parser).
+	Functions []FunctionChange
 	// TooLarge: de diff was te groot om op verplaatste blokken te onderzoeken; Blocks en Lines zijn dan leeg.
 	TooLarge bool
 }
@@ -92,7 +94,16 @@ func (r *Runner) StructureWorktree(ctx context.Context, root string, staged bool
 		prefix = append(prefix, "--cached")
 	}
 
-	return r.structure(ctx, root, prefix, nil, nil)
+	oldSide := r.blobSide(root, ":")
+	if staged {
+		oldSide = r.blobSide(root, "HEAD:")
+	}
+	newSide := diskSide(root)
+	if staged {
+		newSide = r.blobSide(root, ":")
+	}
+
+	return r.structure(ctx, root, prefix, nil, nil, oldSide, newSide)
 }
 
 // StructureRange geeft de structuur van de wijzigingen tussen de commits from en to.
@@ -101,7 +112,7 @@ func (r *Runner) StructureRange(ctx context.Context, root, from, to string) (Str
 		return Structure{}, ErrInvalidRevision
 	}
 
-	return r.structure(ctx, root, []string{"diff-tree", "-r", "--no-commit-id"}, nil, []string{from, to})
+	return r.structure(ctx, root, []string{"diff-tree", "-r", "--no-commit-id"}, nil, []string{from, to}, r.blobSide(root, from+":"), r.blobSide(root, to+":"))
 }
 
 // StructureCommit geeft de structuur van de wijzigingen van een commit ten opzichte van zijn eerste ouder.
@@ -111,13 +122,18 @@ func (r *Runner) StructureCommit(ctx context.Context, root, hash string, parents
 		return Structure{}, err
 	}
 
-	return r.structure(ctx, root, []string{"diff-tree", "-r", "--no-commit-id"}, options, revisions)
+	oldSide := goSide(func(context.Context, string) ([]byte, error) { return nil, nil })
+	if len(parents) > 0 {
+		oldSide = r.blobSide(root, parents[0]+":")
+	}
+
+	return r.structure(ctx, root, []string{"diff-tree", "-r", "--no-commit-id"}, options, revisions, oldSide, r.blobSide(root, hash+":"))
 }
 
 // structure draait drie keer git over dezelfde wijzigingen: de statussen, de tellingen met en zonder
 // witruimte, en de patch met gemarkeerde verplaatsingen. prefix is het commando, options komt erna en revisions
 // na --end-of-options (alleen bij diff-tree).
-func (r *Runner) structure(ctx context.Context, root string, prefix, options, revisions []string) (Structure, error) {
+func (r *Runner) structure(ctx context.Context, root string, prefix, options, revisions []string, oldSide, newSide goSide) (Structure, error) {
 	build := func(extra ...string) []string {
 		args := append([]string(nil), prefix...)
 		args = append(args, "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", "--find-renames", "--find-copies")
@@ -161,6 +177,7 @@ func (r *Runner) structure(ctx context.Context, root string, prefix, options, re
 	}
 
 	result := Structure{Moved: moves, Reformatted: reformattedFiles(changed, content)}
+	result.Functions = functionChanges(ctx, parseGoChanges(rawOut), oldSide, newSide)
 
 	// De kleuren staan vóór het subcommando, als opties van git zelf.
 	patch, err := r.Read(ctx, root, append(colorConfig(), build("-p", "--color=always", "--color-moved=blocks")...)...)
