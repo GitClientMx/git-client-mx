@@ -56,6 +56,13 @@ type BuildCommands interface {
 	SetBuildCommand(repository, command string) error
 }
 
+// BuildTestOptions is de keuze om ook de tests te draaien; de instellingen van de desktop-app
+// hebben hem naast BuildCommands. Zonder hem blijft de controle bij het controlecommando.
+type BuildTestOptions interface {
+	BuildWithTests(repository string) (bool, error)
+	SetBuildWithTests(repository string, enabled bool) error
+}
+
 // SemanticSide is één kant van een paar: een agent-worktree.
 type SemanticSide struct {
 	Name   string `json:"name"`
@@ -72,13 +79,18 @@ type SemanticWarning struct {
 	ExitCode int    `json:"exitCode"`
 	// Output is het eind van de uitvoer van het commando.
 	Output string `json:"output"`
+	// Reason is een zin als "one removes or renames Foo, and two uses it in new lines (a.go)", uit de
+	// twee diffs; leeg als die geen naam opleverde. Een aanwijzing, geen bewijs.
+	Reason string `json:"reason"`
 }
 
 // SemanticReport is de stand van de semantische controle van een repository.
 type SemanticReport struct {
 	// Command is het controlecommando van de repository; leeg betekent dat de controle uit staat.
-	Command  string            `json:"command"`
-	Warnings []SemanticWarning `json:"warnings"`
+	Command string `json:"command"`
+	// WithTests zegt dat na het controlecommando ook het testcommando van de merge-wachtrij draait.
+	WithTests bool              `json:"withTests"`
+	Warnings  []SemanticWarning `json:"warnings"`
 	// Checking zegt dat er nu een paar gecontroleerd wordt, of er een wacht.
 	Checking bool `json:"checking"`
 	// Pairs is hoeveel paren onder controle staan; Skipped hoeveel er buiten vielen door de grens.
@@ -93,6 +105,7 @@ type SemanticService struct {
 	workspace *Workspace
 	worktrees *WorktreeService
 	commands  BuildCommands
+	tests     TestCommands
 	run       CommandRunner
 	notifier  Notifier
 
@@ -105,8 +118,10 @@ type SemanticService struct {
 // semanticRepo is de stand van één repository, op de sleutel van zijn hoofdwerkmap.
 type semanticRepo struct {
 	main, root string
-	// command is het controlecommando waarmee de uitslagen gemaakt zijn.
-	command string
+	// command is het commando waarmee de uitslagen gemaakt zijn: het controlecommando, met bij
+	// WithTests het testcommando erachter. build is alleen het controlecommando.
+	command, build string
+	withTests      bool
 	// pairs zijn de paren onder controle, op volgorde; skipped het aantal erbuiten.
 	pairs   []*semanticPair
 	skipped int
@@ -225,10 +240,11 @@ func (s *SemanticService) List(ctx context.Context, root string) (SemanticReport
 	}
 	main := worktrees[0].Path
 
-	command, err := s.command(main)
+	build, err := s.command(main)
 	if err != nil {
 		return SemanticReport{}, &Error{Code: CodeInternal, Detail: err.Error()}
 	}
+	command := s.withTests(main, build)
 
 	s.mu.Lock()
 	repo := s.repos[pathKey(main)]
@@ -241,6 +257,7 @@ func (s *SemanticService) List(ctx context.Context, root string) (SemanticReport
 		repo.reset()
 		repo.command = command
 	}
+	repo.build, repo.withTests = build, command != build
 	s.mu.Unlock()
 
 	if command == "" {
@@ -373,7 +390,7 @@ func (s *SemanticService) report(repo *semanticRepo) SemanticReport {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	report := SemanticReport{Command: repo.command, Warnings: []SemanticWarning{}, Pairs: len(repo.pairs), Skipped: repo.skipped}
+	report := SemanticReport{Command: repo.build, WithTests: repo.withTests, Warnings: []SemanticWarning{}, Pairs: len(repo.pairs), Skipped: repo.skipped}
 	for _, pair := range repo.pairs {
 		switch {
 		case !pair.done:
@@ -456,6 +473,7 @@ func (s *SemanticService) check(ctx context.Context, repo *semanticRepo, root, c
 	return &SemanticWarning{
 		First: pair.first, Second: pair.second, Command: command,
 		ExitCode: result.exitCode, Output: result.output,
+		Reason: reasonFor(ctx, s.workspace.git, root, pair),
 	}
 }
 
@@ -524,6 +542,70 @@ func (s *SemanticService) build(ctx context.Context, root, commit, command strin
 	return result
 }
 
+// SetTestCommands zet het testcommando dat bij WithTests achter het controlecommando komt; in de
+// desktop-app dat van de merge-wachtrij.
+//
+//wails:ignore
+func (s *SemanticService) SetTestCommands(tests TestCommands) {
+	s.tests = tests
+}
+
+// withTests is het commando dat de controle draait: build, en bij de keuze voor tests en een
+// testcommando van de wachtrij dat erachter ("build && tests"). Zonder een van beide is het build.
+func (s *SemanticService) withTests(main, build string) string {
+	options, ok := s.commands.(BuildTestOptions)
+	if build == "" || !ok || s.tests == nil {
+		return build
+	}
+	if on, err := options.BuildWithTests(main); err != nil || !on {
+		return build
+	}
+	test, err := s.tests.TestCommand(main)
+	if err != nil || strings.TrimSpace(test) == "" {
+		return build
+	}
+
+	return build + " && " + strings.TrimSpace(test)
+}
+
+// BuildWithTests zegt of de controle van de repository in root ook de tests van de wachtrij draait.
+func (s *SemanticService) BuildWithTests(ctx context.Context, root string) (bool, error) {
+	main, err := s.mainOf(ctx, root)
+	if err != nil {
+		return false, err
+	}
+	options, ok := s.commands.(BuildTestOptions)
+	if !ok {
+		return false, nil
+	}
+	on, err := options.BuildWithTests(main)
+	if err != nil {
+		return false, &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+
+	return on, nil
+}
+
+// SetBuildWithTests kiest of de controle na het controlecommando ook het testcommando van de
+// merge-wachtrij draait. Het kost tijd per paar (de tests lopen op een proef-merge in een eigen
+// checkout, met dezelfde time-out); wat al gecontroleerd was, begint bij de volgende List opnieuw.
+func (s *SemanticService) SetBuildWithTests(ctx context.Context, root string, enabled bool) error {
+	main, err := s.mainOf(ctx, root)
+	if err != nil {
+		return err
+	}
+	options, ok := s.commands.(BuildTestOptions)
+	if !ok {
+		return &Error{Code: CodeUnsupported, Detail: "tests in the build check are only possible in the desktop app"}
+	}
+	if err := options.SetBuildWithTests(main, enabled); err != nil {
+		return &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+	s.notifier.Emit(EventSemanticConflicts, main)
+
+	return nil
+}
+
 // command is het controlecommando van de repository met hoofdwerkmap main.
 func (s *SemanticService) command(main string) (string, error) {
 	if s.commands == nil {
@@ -574,6 +656,10 @@ func semanticPrompt(warning SemanticWarning, side, other SemanticSide, id string
 		}
 		fence := codeFence(output)
 		b.WriteString(fence + "\n" + output + "\n" + fence)
+	}
+
+	if warning.Reason != "" {
+		b.WriteString("\n\nA likely cause, from the two diffs: " + warning.Reason + ".")
 	}
 
 	fmt.Fprintf(&b, "\n\nThe agent in %s has been told as well. Work out which side should change (for example a rename on one branch "+

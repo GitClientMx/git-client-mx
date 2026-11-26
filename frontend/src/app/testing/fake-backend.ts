@@ -243,6 +243,7 @@ export function mergeDossier(name: string, overrides: Partial<MergeDossier> = {}
     message: `Merge branch 'agent/${name}': Add rate limiting to the login\n\nWhy:\n- Add rate limiting to the login`,
     customMessage: false,
     scope: { named: [], outside: [] },
+    hotspots: { files: [], high: 0 },
     ...overrides,
   };
 }
@@ -857,11 +858,13 @@ export function createFakeBackend(): FakeBackend {
 
       queueListeners.forEach((listener) => listener(main));
     },
-    semanticConflicts: vi.fn<Backend['semanticConflicts']>().mockResolvedValue({ command: '', warnings: [], checking: false, pairs: 0, skipped: 0 }),
+    semanticConflicts: vi.fn<Backend['semanticConflicts']>().mockResolvedValue({ command: '', withTests: false, warnings: [], checking: false, pairs: 0, skipped: 0 }),
     sendSemanticFeedback: vi.fn<Backend['sendSemanticFeedback']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
     stopSemanticCheck: vi.fn<Backend['stopSemanticCheck']>().mockResolvedValue(undefined),
     buildCommand: vi.fn<Backend['buildCommand']>().mockResolvedValue(''),
     setBuildCommand: vi.fn<Backend['setBuildCommand']>().mockResolvedValue(undefined),
+    suggestBuildCommand: vi.fn<Backend['suggestBuildCommand']>().mockResolvedValue(''),
+    setBuildWithTests: vi.fn<Backend['setBuildWithTests']>().mockResolvedValue(undefined),
     onSemanticConflicts: vi.fn<Backend['onSemanticConflicts']>((handler) => {
       semanticListeners.add(handler);
 

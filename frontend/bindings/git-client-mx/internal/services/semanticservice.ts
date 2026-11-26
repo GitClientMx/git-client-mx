@@ -24,6 +24,13 @@ export function BuildCommand(root: string): $CancellablePromise<string> {
 }
 
 /**
+ * BuildWithTests zegt of de controle van de repository in root ook de tests van de wachtrij draait.
+ */
+export function BuildWithTests(root: string): $CancellablePromise<boolean> {
+    return $Call.ByID(1256605676, root);
+}
+
+/**
  * List geeft de stand van de semantische controle van de repository in root, en start de controle
  * van elk paar open agent-branches dat een nieuwe commit kreeg sinds zijn laatste uitslag. De
  * frontend roept het aan met de cockpit; het kijken zelf is een paar goedkope git-aanroepen.
@@ -55,11 +62,30 @@ export function SetBuildCommand(root: string, command: string): $CancellableProm
 }
 
 /**
+ * SetBuildWithTests kiest of de controle na het controlecommando ook het testcommando van de
+ * merge-wachtrij draait. Het kost tijd per paar (de tests lopen op een proef-merge in een eigen
+ * checkout, met dezelfde time-out); wat al gecontroleerd was, begint bij de volgende List opnieuw.
+ */
+export function SetBuildWithTests(root: string, enabled: boolean): $CancellablePromise<void> {
+    return $Call.ByID(3176950818, root, enabled);
+}
+
+/**
  * Stop breekt de controle van de repository in root af en laat alles wat nog wacht ongemoeid tot
  * een van beide branches een nieuwe commit krijgt.
  */
 export function Stop(root: string): $CancellablePromise<void> {
     return $Call.ByID(3121901885, root);
+}
+
+/**
+ * SuggestBuildCommand stelt een controlecommando voor uit de projectbestanden in de hoofdwerkmap
+ * van de repository in root: go.mod geeft `go build ./...`, Cargo.toml `cargo check`, en
+ * package.json het build-script, anders het typecheck-script. Leeg als niets past; er wordt niets
+ * bewaard en niets gedraaid.
+ */
+export function SuggestBuildCommand(root: string): $CancellablePromise<string> {
+    return $Call.ByID(2229362120, root);
 }
 
 // Private type creation functions

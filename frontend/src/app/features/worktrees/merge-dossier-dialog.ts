@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 
 import { AssistantStore } from '../../core/state/assistant-store';
 import { toAppError } from '../../core/wails/app-error';
-import { Backend, BoundaryFile, MergeDossier, QueueFinding, QueueItem, ScopeCheck } from '../../core/wails/backend';
+import { Backend, BoundaryFile, Hotspot, MergeDossier, QueueFinding, QueueItem, ScopeCheck } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { inputValue, plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
@@ -13,6 +13,8 @@ import { AdversarySection } from './adversary';
 import { BranchSecrets } from './branch-secrets';
 import { CheckTone, DossierCheck, DossierChecks } from './dossier-check';
 import { scopeReasonLabel, scopeText } from './dossier-scope-text';
+import { riskExplanation, riskLabel } from '../history/hotspot-sort';
+import { showStory } from '../history/story-dialog';
 import { MutationCheckSection } from './mutation-check';
 import { RelatedTestsSection } from './related-tests';
 import { LocalReview } from '../review/local-review';
@@ -92,6 +94,7 @@ export class MergeDossierDialog {
   protected readonly context = inject<MergeDossierContext>(DIALOG_DATA);
   protected readonly ref = inject<DialogRef<MergeDossierChoice | null>>(DialogRef);
   private readonly backend = inject(Backend);
+  private readonly dialog = inject(Dialog);
   private readonly assistant = inject(AssistantStore);
   /** De controles in de lijst: voor de tellers in de kop, en welke open is. */
   protected readonly checks = inject(DossierChecks);
@@ -122,6 +125,8 @@ export class MergeDossierDialog {
   protected readonly boundariesChecked = signal(false);
 
   protected readonly scopeText = scopeText;
+  protected readonly riskLabel = riskLabel;
+  protected readonly riskExplanation = riskExplanation;
   protected readonly scopeReasonLabel = scopeReasonLabel;
   /** Zoveel bestanden buiten de opdracht staan er per stuk; de rest staat in het getal. */
   protected readonly shownScope = 10;
@@ -159,6 +164,8 @@ export class MergeDossierDialog {
   protected readonly canSuggest = computed(() => !this.readOnly && !this.context.queued && this.dossier() !== null && this.assistant.hasKey());
   /** Zonder opdracht in het dossier valt er niets te vergelijken, dus dan ook geen knop. */
   protected readonly canCheckScope = computed(() => (this.dossier()?.requests.length ?? 0) > 0 && this.assistant.hasKey());
+  /** Het verhaal van de branch vraagt Claude; zonder sleutel en bij een lege branch is er geen knop. */
+  protected readonly canTellStory = computed(() => (this.dossier()?.commits.length ?? 0) > 0 && this.assistant.hasKey());
   protected readonly sourceText = computed(() => (this.edited() ? 'Edited by you.' : SOURCES[this.source()]));
   /** Het bericht staat open zodra de gebruiker het wil zien, het veranderde, of er iets over te zeggen valt. */
   protected readonly messageOpen = computed(() => this.editing() || this.edited() || this.writeError() !== null);
@@ -194,6 +201,24 @@ export class MergeDossierDialog {
     }
 
     return dossier.requests.length === 1 ? first : `${first} (and ${plural(dossier.requests.length - 1, 'more request')})`;
+  }
+
+  /** De hotspots: een risk hint uit vaste regels, dus een waarschuwing om naar te kijken en nooit een probleem. */
+  protected hotspotResult(files: readonly Hotspot[], high: number): string {
+
+    const text = `${plural(files.length, 'hotspot')} in this merge`;
+
+    return high > 0 ? `${text}, ${high} high` : text;
+  }
+
+  /** Het verhaal van deze branch: de commits sinds de basis, met Claude. */
+  protected tellStory(): void {
+
+    const dossier = this.dossier();
+
+    if (dossier !== null) {
+      void showStory(this.dialog, { title: dossier.branch, path: '', rev: dossier.head, base: dossier.baseCommit });
+    }
   }
 
   protected scopeTone(dossier: MergeDossier): CheckTone {

@@ -542,8 +542,7 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 
 - **Nu:** `hotspots.go`, de tab Hotspots en het label in Changes.
 - **Open:**
-  - Het label in het merge-dossier. `merge_dossier.go` kent nu alleen het aantal bestanden; het moet
-    de paden meegeven.
+  - Gebouwd 26 nov. 2026: het label in het merge-dossier (`DossierService.collectHotspots`, check Hotspots).
   - Hernoemingen volgen (nu `--no-renames`).
   - De drempels instelbaar maken.
   - Een telling over alle branches.
@@ -569,7 +568,7 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 
 - **Nu:** `internal/assistant/story.go` en `service_story.go` kunnen al `base..head`. De knop zit
   alleen bij een bestand in Browse (`features/history/story-dialog.ts`).
-- **Open:** een knop Story in het merge-dossier, voor de branch.
+- **Open:** niets. Gebouwd 26 nov. 2026: een knop Story onder What lands in het merge-dossier (`base..head` van de branch).
 
 ### F79. Onboarding-rondleiding ([geschiedenis](nice/geschiedenis.md))
 
@@ -592,11 +591,9 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 
 - **Nu:** `semantic_conflicts.go`. De waarschuwing toont de uitvoer van het controlecommando.
 - **Open:**
-  - De zin "A hernoemt Foo, B roept Foo aan". Haal hem uit de twee diffs: een identifier die A
-    weghaalt of hernoemt, en die in de toegevoegde regels van B staat.
-  - Tests in de controle.
-  - Het controlecommando voorstellen uit de projectbestanden: `go.mod` geeft `go build ./...`,
-    `package.json` geeft het build-script.
+  - Gebouwd 26 nov. 2026: de zin "A hernoemt Foo, B roept Foo aan" (`semantic_reason.go`, `SemanticWarning.Reason`).
+  - Gebouwd 26 nov. 2026: tests in de controle, als keuze per repository (`SetBuildWithTests`; het testcommando van de wachtrij komt achter het controlecommando).
+  - Gebouwd 26 nov. 2026: het controlecommando voorstellen uit de projectbestanden (`SuggestBuildCommand`).
 
 ### F82. Een gedeeld geheugen voor agents ([agents slimmer](nice/agents-slimmer.md))
 

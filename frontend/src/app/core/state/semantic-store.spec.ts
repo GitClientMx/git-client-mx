@@ -14,11 +14,12 @@ const WARNING: SemanticWarning = {
   command: 'go build ./...',
   exitCode: 1,
   output: 'undefined: Foo',
+  reason: '',
 };
 
 function report(warnings: SemanticWarning[], command = 'go build ./...'): SemanticReport {
 
-  return { command, warnings, checking: false, pairs: 1, skipped: 0 };
+  return { command, withTests: false, warnings, checking: false, pairs: 1, skipped: 0 };
 }
 
 describe('SemanticStore', () => {
@@ -62,6 +63,18 @@ describe('SemanticStore', () => {
     expect(backend.semanticConflicts).not.toHaveBeenCalled();
   });
 
+  it('stelt een controlecommando voor uit de projectbestanden, en zegt niets als dat niet lukt', async () => {
+    await open();
+    backend.suggestBuildCommand.mockResolvedValueOnce('go build ./...');
+
+    expect(await store.suggestCommand()).toBe('go build ./...');
+    expect(backend.suggestBuildCommand).toHaveBeenCalledWith(REPOSITORY.root);
+
+    backend.suggestBuildCommand.mockRejectedValueOnce(new Error('no repository'));
+
+    expect(await store.suggestCommand()).toBe('');
+  });
+
   it('bewaart het commando en stopt de controle, met opnieuw laden erna', async () => {
     await open();
     const stop = store.watch();
@@ -69,6 +82,10 @@ describe('SemanticStore', () => {
 
     expect(await store.setCommand('  go build ./...  ')).toBe(true);
     expect(backend.setBuildCommand).toHaveBeenCalledWith(REPOSITORY.root, 'go build ./...');
+    expect(backend.setBuildWithTests).not.toHaveBeenCalled();
+
+    expect(await store.setCommand('go build ./...', true)).toBe(true);
+    expect(backend.setBuildWithTests).toHaveBeenCalledWith(REPOSITORY.root, true);
     expect(backend.semanticConflicts).toHaveBeenCalled();
 
     expect(await store.stop()).toBe(true);

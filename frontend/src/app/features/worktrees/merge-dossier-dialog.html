@@ -151,6 +151,26 @@
             </app-dossier-check>
           }
 
+          @if (d.hotspots.files.length > 0) {
+            <app-dossier-check heading="Hotspots" tone="warn" [result]="hotspotResult(d.hotspots.files, d.hotspots.high)">
+              <p
+                class="dossier__line dossier__line--warning"
+                title="Files in this merge that changed often, by many people or in many fixes (risk hint, fixed rules). A hint, it does not block the merge."
+              >
+                Files this merge touches that often changed, by many people or in many fixes.
+              </p>
+              @for (file of d.hotspots.files.slice(0, shownScope); track file.path) {
+                <p class="dossier__scope" [title]="riskExplanation(file)">
+                  <span class="mono selectable">{{ file.path }}</span>
+                  <span class="dossier__scope-reason">{{ riskLabel(file.risk).toLowerCase() }}: {{ file.reasons.join(', ') }}</span>
+                </p>
+              }
+              @if (d.hotspots.files.length > shownScope) {
+                <p class="dossier__scope dossier__muted">… and {{ d.hotspots.files.length - shownScope }} more in the Hotspots tab</p>
+              }
+            </app-dossier-check>
+          }
+
           @if (d.queue; as item) {
             <app-dossier-check heading="Merge queue" [tone]="queueTone(item)" [result]="queueResult(item)">
               @if (item.test; as test) {
@@ -248,6 +268,12 @@
             }
           </ul>
           <app-round-diff [path]="context.path" />
+          @if (canTellStory()) {
+            <button type="button" class="button button--small" title="Claude tells how this branch came to be, from its commits. What is sent goes to Anthropic." (click)="tellStory()">
+              <app-icon name="sparkles" [size]="12" />
+              Story
+            </button>
+          }
         </section>
 
         <section class="dossier__card" aria-labelledby="dossier-review">

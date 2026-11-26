@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"reflect"
 	"strings"
@@ -319,5 +320,39 @@ func TestParseIntents(t *testing.T) {
 	}
 	if got := parseIntents(""); len(got) != 0 {
 		t.Errorf("parseIntents van niets = %+v", got)
+	}
+}
+
+func TestDossierListsTheHotspotsOfTheMerge(t *testing.T) {
+	t.Parallel()
+
+	q, dossiers := newDossierEnv(t, nil, nil)
+	ctx := context.Background()
+
+	// Zonder HotspotService blijft de lijst leeg, maar wel een lijst en geen nil.
+	for i := range 8 {
+		q.commit("busy.go", fmt.Sprintf("v%d\n", i))
+	}
+	commitFix(q.env, "fix1\n")
+	commitFix(q.env, "fix2\n")
+	one := q.create("one")
+	q.commitIn(one, "busy.go", "agent\n")
+	q.commitIn(one, "new.go", "new\n")
+
+	plain, err := dossiers.Dossier(ctx, q.root, one)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plain.Hotspots.Files == nil || len(plain.Hotspots.Files) != 0 {
+		t.Errorf("Hotspots zonder service = %+v", plain.Hotspots)
+	}
+
+	dossiers.SetHotspots(NewHotspotService(q.workspace))
+	dossier, err := dossiers.Dossier(ctx, q.root, one)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(dossier.Hotspots.Files) != 1 || dossier.Hotspots.Files[0].Path != "busy.go" {
+		t.Errorf("Hotspots = %+v", dossier.Hotspots)
 	}
 }

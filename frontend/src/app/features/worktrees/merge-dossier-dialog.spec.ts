@@ -4,8 +4,9 @@ import { TestBed } from '@angular/core/testing';
 
 import { AssistantStore } from '../../core/state/assistant-store';
 import { AppError } from '../../core/wails/app-error';
-import { QueueSmell, QueueState, ScopeReason, SmellKind } from '../../core/wails/backend';
+import { QueueSmell, QueueState, RiskLevel, ScopeReason, SmellKind } from '../../core/wails/backend';
 import { assistantStatus, createFakeBackend, FakeBackend, mergeDossier, provideFakeBackend, queueItem, REPOSITORY } from '../../testing/fake-backend';
+import { hotspot } from '../../testing/fake-hotspots';
 import { MergeDossierChoice, MergeDossierContext, confirmMergeDossier, dossierSummary } from './merge-dossier-dialog';
 
 describe('MergeDossierDialog', () => {
@@ -209,6 +210,40 @@ describe('MergeDossierDialog', () => {
     expect(texts('.dossier__line--warning')).toEqual(['2 files outside the files the request names']);
     expect(texts('.dossier__scope')).toEqual(['package-lock.jsonlockfile', 'docs/a.mdother folder']);
     expect(button('Compare with Claude')).toBeUndefined();
+  });
+
+  it('noemt de hotspots onder de bestanden van de merge, als waarschuwing en met de reden', async () => {
+    const files = [
+      hotspot({ path: 'src/busy.go', risk: RiskLevel.RiskHigh, reasons: ['changed in 24 commits', '6 authors'] }),
+      hotspot({ path: 'src/calm.go', risk: RiskLevel.RiskMedium, reasons: ['3 fixes'] }),
+    ];
+
+    backend.mergeDossier.mockResolvedValue(mergeDossier('one', { hotspots: { files, high: 1 } }));
+
+    await open();
+
+    expect(panel()?.textContent).toContain('2 hotspots in this merge, 1 high');
+    expect(texts('.dossier__scope')).toEqual(['src/busy.gohigh: changed in 24 commits, 6 authors', 'src/calm.gomedium: 3 fixes']);
+  });
+
+  it('laat de hotspots weg als de merge er geen raakt', async () => {
+    await open();
+
+    expect(panel()?.textContent).not.toContain('Hotspots');
+  });
+
+  it('opent het verhaal van de branch met de commits sinds de basis, alleen met een API-sleutel', async () => {
+    await open({}, false);
+
+    expect(button('Story')).toBeUndefined();
+
+    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
+    await open({}, true);
+    button('Story')?.click();
+    await vi.waitFor(async () => {
+      await settle();
+      expect(document.querySelector('#story-title')?.textContent).toContain('Story of agent/one');
+    });
   });
 
   it('laat Claude op verzoek de opdracht naast de diff leggen, en toont de twee lijsten', async () => {
