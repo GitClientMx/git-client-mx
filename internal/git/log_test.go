@@ -219,3 +219,28 @@ func commitAs(t *testing.T, dir, file, content, message, author string) string {
 
 	return trim(git(t, dir, "rev-parse", "HEAD"))
 }
+
+// RootDir als pad geeft de commits die bestanden direct in de root raken, niet die in mappen (de Repository tour).
+func TestLogRootFilesOnly(t *testing.T) {
+	t.Parallel()
+
+	dir, h := historyRepo(t)
+
+	commits, err := NewRunner().Log(context.Background(), dir, LogOptions{All: true, Path: RootDir})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := map[string]bool{}
+	for _, c := range commits {
+		got[c.Hash] = true
+	}
+	for _, name := range []string{"a", "b", "f"} {
+		if !got[h[name]] {
+			t.Errorf("commit %s ontbreekt bij de bestanden in de root", name)
+		}
+	}
+	if got[h["c"]] {
+		t.Error("commit c raakte alleen map/c.txt, maar telt mee bij de root")
+	}
+}

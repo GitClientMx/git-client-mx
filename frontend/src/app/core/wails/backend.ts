@@ -27,6 +27,7 @@ import {
   Event as AssistantEventData,
   HistoryAnswer,
   Story,
+  TourSummary,
   Service as AssistantService,
   Status as AssistantStatus,
   RestorePoint,
@@ -113,6 +114,9 @@ import {
   HotspotReport,
   HotspotService,
   Tour,
+  TourCoFile,
+  TourMapStatus,
+  TourProposal,
   TourQuery,
   TourService,
   Twin,
@@ -323,8 +327,11 @@ export type {
   HotspotQuery,
   HotspotReport,
   Tour,
+  TourCoFile,
   TourDir,
+  TourMapStatus,
   TourPair,
+  TourProposal,
   TourPerson,
   TourQuery,
   Twin,
@@ -509,6 +516,8 @@ export type {
   HistorySource,
   Story,
   StorySentence,
+  TourFolderNote,
+  TourSummary,
   Command as AssistantCommand,
   Confirmation as AssistantConfirmation,
   Event as AssistantEventData,
@@ -853,6 +862,24 @@ export class Backend {
   repositoryTour(root: string, query: TourQuery): Operation<Tour> {
 
     return operation(() => TourService.Tour(root, query));
+  }
+
+  /** Of ARCHITECTURE.md een kaart van de app bevat en hoe oud die is (ROADMAP 79). Verandert niets. */
+  tourMapStatus(root: string): Promise<TourMapStatus> {
+
+    return call(() => TourService.MapStatus(root));
+  }
+
+  /** Het voorstel voor ARCHITECTURE.md als diff (ROADMAP 79); de app schrijft het bestand nooit zelf. Afbreekbaar. */
+  proposeTourMap(root: string, query: TourQuery): Operation<TourProposal> {
+
+    return operation(() => TourService.Propose(root, query));
+  }
+
+  /** De bestanden die vaak in dezelfde commits veranderden als `path` (ROADMAP 79), de meeste commits eerst. */
+  fileCoChange(root: string, path: string): Promise<TourCoFile[]> {
+
+    return call(() => TourService.FileCoChange(root, path));
   }
 
   /** Welke van `paths` hoog of middelhoog staan in de hotspots; voor het label in de diff. */
@@ -2911,6 +2938,18 @@ export class Backend {
   sendStory(root: string, id: string, excluded: string[]): Operation<Story> {
 
     return operation(() => AssistantService.SendStory(root, id, excluded));
+  }
+
+  /** Bouwt de tekst die naar Claude zou gaan voor de samenvatting van de Repository tour, zonder iets te versturen (ROADMAP 79). */
+  previewTour(root: string): Promise<PromptPreview> {
+
+    return call(() => AssistantService.PreviewTour(root));
+  }
+
+  /** Verstuurt de geziene preview van de tour, zonder de doorgestreepte mappen; mappen die niet in de kaart staan komen niet terug. */
+  sendTour(root: string, id: string, excluded: string[]): Operation<TourSummary> {
+
+    return operation(() => AssistantService.SendTour(root, id, excluded));
   }
 
   /** Of de herkomst van een commit uit een agent-worktree ook de opdracht aan de agent bewaart. Standaard niet. */

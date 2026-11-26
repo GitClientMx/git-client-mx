@@ -75,7 +75,10 @@ type ServiceOptions struct {
 	// Lessons geeft de gebeurtenissen van de leerlus van de repository in root (de oudste eerst); nil
 	// betekent dat Suggest rules niet kan.
 	Lessons func(ctx context.Context, root string) ([]settings.LessonEvent, error)
-	Emit    func(Event)
+	// Tour geeft de kaart van de Repository tour van de repository in root (TourService.Tour); nil betekent dat de
+	// samenvatting niet kan.
+	Tour func(ctx context.Context, root string) (services.Tour, error)
+	Emit func(Event)
 	// Client gaat naar de Manager en TestKey; voor de tests.
 	Client []option.RequestOption
 	// LocalTimeout is de tijd voor een aanroep van het lokale model; nul betekent de standaard. Voor de tests.

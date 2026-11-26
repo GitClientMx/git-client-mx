@@ -15,14 +15,49 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * FileCoChange geeft de bestanden die in minstens tourFileMin commits samen met path veranderden en nu nog bestaan,
+ * de meeste commits eerst. Opruimingen (commits met meer dan tourFileBulk bestanden) tellen niet mee.
+ */
+export function FileCoChange(root: string, path: string): $CancellablePromise<$models.TourCoFile[]> {
+    return $Call.ByID(1377672403, root, path).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
+ * MapStatus leest ARCHITECTURE.md in root en zegt of de kaart erin verouderd is. Zonder bestand of zonder kaart
+ * is er niets om te melden. Het verandert niets.
+ */
+export function MapStatus(root: string): $CancellablePromise<$models.TourMapStatus> {
+    return $Call.ByID(2208333341, root).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
+ * Propose maakt de kaart van query en daarvan het voorstel voor ARCHITECTURE.md in root: de kaart komt tussen twee
+ * markeringen, onderaan een bestaand bestand of vervangend voor een eerdere kaart; de rest van het bestand blijft
+ * zoals het is. De app schrijft niets.
+ */
+export function Propose(root: string, query: $models.TourQuery): $CancellablePromise<$models.TourProposal> {
+    return $Call.ByID(1758968391, root, query).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
  * Tour maakt de kaart van de geschiedenis van HEAD binnen het venster van query. Het leest `git log
  * --name-only` als stroom, is afbreekbaar, onthoudt het resultaat per HEAD en verandert niets.
  */
 export function Tour(root: string, query: $models.TourQuery): $CancellablePromise<$models.Tour> {
     return $Call.ByID(3398199281, root, query).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType4($result);
     });
 }
 
 // Private type creation functions
-const $$createType0 = $models.Tour.createFrom;
+const $$createType0 = $models.TourCoFile.createFrom;
+const $$createType1 = $Create.Array($$createType0);
+const $$createType2 = $models.TourMapStatus.createFrom;
+const $$createType3 = $models.TourProposal.createFrom;
+const $$createType4 = $models.Tour.createFrom;

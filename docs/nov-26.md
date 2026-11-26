@@ -538,12 +538,10 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 ### F79. Onboarding-rondleiding ([geschiedenis](nice/geschiedenis.md))
 
 - **Nu:** `tour.go`, `features/history/repo-tour-dialog.ts`.
-- **Open:**
-  - Een voorstel als diff op ARCHITECTURE.md; de app schrijft niet zelf, net als bij Suggest rules.
-  - Een samenvatting van Claude via de Prompt-bouwer.
-  - Een melding dat de kaart verouderd is.
-  - Co-change per bestand.
-  - Een History-knop voor mappen in de root.
+- **Open:** niets uit de lijst; gebouwd op 26 nov. 2026 (zie [geschiedenis](nice/geschiedenis.md#79-onboarding-rondleiding)):
+  een voorstel als diff op ARCHITECTURE.md, een samenvatting van Claude via de Prompt-bouwer, een melding dat de kaart
+  verouderd is, co-change per bestand en een History-knop voor de bestanden in de root. Nog niet: een voorstel voor CLAUDE.md
+  voor agents, en de samenvatting in het voorstel.
 
 ### F80. Achtergrond-agents die alleen voorstellen ([agents slimmer](nice/agents-slimmer.md))
 

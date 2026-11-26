@@ -141,3 +141,23 @@ Elk getal is een knop (map: History van die map; commits: de nieuwste commit era
 "Copy as Markdown" geeft dezelfde kaart als tekst, gemaakt in Go. De telling is afbreekbaar (Cancel). Nog niet: het
 voorstel als diff op ARCHITECTURE.md, een Claude-samenvatting, een melding dat de kaart verouderd is, en co-change op
 bestandsniveau; mappen in de root hebben geen History-knop (alleen de commits erachter).
+
+**Vervolg (26 nov. 2026): de vijf open punten zijn gebouwd.**
+- *Voorstel als diff:* `TourService.Propose` zet de kaart tussen `<!-- map-from-history:start commit=… date=… -->` en
+  `<!-- map-from-history:end -->` in ARCHITECTURE.md (koppen een niveau lager): onderaan een bestaand bestand, of in een nieuw
+  bestand onder `# Architecture`; staat er al een kaart, dan vervangt het voorstel alleen dat stuk. Het resultaat is een
+  unified diff (`unifiedDiff`: één hunk, drie regels context). De app schrijft het bestand nooit.
+- *Verouderd:* `TourService.MapStatus` leest de markering, telt `rev-list --count commit..HEAD` en noemt de kaart verouderd bij
+  50 commits of 30 dagen, of als de commit uit de geschiedenis is (herschreven). De dialoog toont dan de melding met een knop
+  "Propose an update".
+- *Samenvatting van Claude:* `assistant.BuildTourPrompt` en `CompleteTour`, met `PreviewTour`/`SendTour` langs de preview van 72.
+  Naar Claude gaan per map alleen aantallen, de laatste wijziging en de bestandsnamen van de hotspots, plus de paren; geen
+  auteursnamen, geen berichten, geen code. Het antwoord is JSON (overzicht plus een zin per map); een map die niet in de
+  aangeleverde stukken zat (of die de gebruiker doorstreepte) valt weg, en zonder iets geldigs is de fout `assistant_no_tour`.
+- *Co-change per bestand:* `TourService.FileCoChange` bekijkt de laatste 300 commits van het bestand, slaat commits met meer dan
+  40 bestanden over, en noemt de bestanden die in minstens drie commits meeveranderden en nog bestaan (hoogstens vijf). De
+  dialoog haalt ze op bij een klik op + naast een hotspot.
+- *History voor de root:* het pad `.` in `git.LogOptions` betekent de bestanden direct in de root (`:(glob)*`, met
+  `GIT_LITERAL_PATHSPECS=0` voor dat ene commando).
+- Nog niet: de voorstellen schrijven niet naar CLAUDE.md voor agents (alleen ARCHITECTURE.md); de samenvatting komt niet in het
+  voorstel en niet in "Copy as Markdown"; co-change telt niet mee in de tekst van de kaart.

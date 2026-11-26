@@ -250,6 +250,8 @@ func main() {
 	// De leerlus: afwijzingen en herstelrondes per repository (zie services.LessonService); die krijgt
 	// pas straks zijn wachtrij, daarom hier een variabele.
 	var lessons *services.LessonService
+	// De samenvatting van de Repository tour leest de kaart van de TourService, die op de hotspots bouwt.
+	tours := services.NewTourService(workspace, hotspots)
 
 	// De assistent werkt met dezelfde runner, alleen in een repository die open is.
 	helper := assistant.NewService(assistant.ServiceOptions{
@@ -261,6 +263,9 @@ func main() {
 		Intents: toolServices.Conflicts.Intents,
 		Lessons: func(ctx context.Context, root string) ([]settings.LessonEvent, error) {
 			return lessons.Events(ctx, root)
+		},
+		Tour: func(ctx context.Context, root string) (services.Tour, error) {
+			return tours.Tour(ctx, root, services.TourQuery{})
 		},
 		Emit: func(event assistant.Event) { notifier.Emit(assistant.EventAssistant, event) },
 	})
@@ -396,7 +401,7 @@ func main() {
 			application.NewService(services.NewSigningService(workspace, sshkeys.Dir, filepath.Dir(settingsPath))),
 			application.NewService(services.NewHealthService(workspace)),
 			application.NewService(hotspots),
-			application.NewService(services.NewTourService(workspace, hotspots)),
+			application.NewService(tours),
 			application.NewService(services.NewTwinService(workspace)),
 			application.NewService(services.NewBackportService(workspace)),
 			application.NewService(services.NewStructureService(workspace)),
