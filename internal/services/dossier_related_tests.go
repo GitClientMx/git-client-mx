@@ -67,7 +67,8 @@ type TestReason struct {
 type RelatedTest struct {
 	Path    string       `json:"path"`
 	Reasons []TestReason `json:"reasons"`
-	// Runnable zegt of "Run these" dit bestand kan draaien: nu alleen Go, via zijn pakket.
+	// Runnable zegt of "Run these" dit bestand kan draaien: nu alleen Go, via zijn pakket, ook als de
+	// module in een submap staat.
 	Runnable bool `json:"runnable"`
 }
 
@@ -225,7 +226,8 @@ func (f *testFinder) exists(test string) bool { return f.paths[test] }
 func (f *testFinder) add(test string, reason TestReason) {
 	entry, ok := f.tests[test]
 	if !ok {
-		entry = &RelatedTest{Path: test, Reasons: []TestReason{}, Runnable: goTestDir(test, f.paths) != ""}
+		_, pkg := goTestPackage(test, f.paths)
+		entry = &RelatedTest{Path: test, Reasons: []TestReason{}, Runnable: pkg != ""}
 		f.tests[test] = entry
 		f.order = append(f.order, test)
 	}
@@ -263,20 +265,20 @@ func (f *testFinder) result() RelatedTests {
 	sort.SliceStable(list, func(i, j int) bool { return strength(list[i]) > strength(list[j]) })
 
 	result := RelatedTests{Tests: []RelatedTest{}}
-	var dirs []string
+	// De pakketten per module: elke module krijgt zijn eigen `go test`, want go draait per module.
+	packages := map[string][]string{}
 	for _, test := range list {
-		if test.Runnable {
-			if dir := goTestDir(test.Path, f.paths); !slices.Contains(dirs, dir) {
-				dirs = append(dirs, dir)
-			}
-		} else {
+		if !test.Runnable {
 			result.Unrunnable++
+
+			continue
+		}
+		module, pkg := goTestPackage(test.Path, f.paths)
+		if !slices.Contains(packages[module], pkg) {
+			packages[module] = append(packages[module], pkg)
 		}
 	}
-	if len(dirs) > 0 {
-		sort.Strings(dirs)
-		result.Command = "go test " + strings.Join(dirs, " ")
-	}
+	result.Command = goTestCommand(packages)
 
 	if len(list) > MaxRelatedTests {
 		result.More = len(list) - MaxRelatedTests
@@ -308,6 +310,76 @@ func goTestDir(test string, paths map[string]bool) string {
 	}
 
 	return "./" + dir
+}
+
+// goTestPackage zegt bij een Go-test in welke module hij zit en welk pakket dat is, als argument van
+// `go test`: module is de map van de dichtstbijzijnde go.mod ("." voor de root), pkg het pakket
+// daarin ("." of "./sub"). Beide zijn leeg als dat niet betrouwbaar kan: geen Go-test, geen go.mod
+// boven de test, of een pad met vreemde tekens.
+func goTestPackage(test string, paths map[string]bool) (module, pkg string) {
+	if !isGoTest(test) {
+		return "", ""
+	}
+
+	dir := path.Dir(test)
+	for module = dir; ; module = path.Dir(module) {
+		if paths[path.Join(module, "go.mod")] {
+			break
+		}
+		if module == "." {
+			return "", ""
+		}
+	}
+
+	// Het pakket is de map van de test, gezien vanuit de module.
+	rel := dir
+	if module != "." {
+		rel = strings.TrimPrefix(strings.TrimPrefix(dir, module), "/")
+	}
+	pkg = "."
+	if rel != "." && rel != "" {
+		pkg = "./" + rel
+	}
+	for _, part := range []string{module, pkg} {
+		if part != "." && (!safeGoDir.MatchString(strings.TrimPrefix(part, "./")) || strings.Contains(part, "..")) {
+			return "", ""
+		}
+	}
+
+	return module, pkg
+}
+
+// goTestCommand is de opdracht die de pakketten per module draait: de root-module met `go test`, elke
+// andere met `go -C <map> test`, zodat de opdracht in dezelfde werkmap draait (en in elke shell, ook
+// cmd.exe) zonder `cd`. De modules staan achter elkaar met &&: de eerste fout stopt de snelle ronde. Leeg
+// als er niets te draaien valt.
+func goTestCommand(packages map[string][]string) string {
+	modules := make([]string, 0, len(packages))
+	for module := range packages {
+		modules = append(modules, module)
+	}
+	// De root eerst, dan op naam: dezelfde lijst geeft altijd dezelfde opdracht.
+	sort.Slice(modules, func(i, j int) bool {
+		if (modules[i] == ".") != (modules[j] == ".") {
+			return modules[i] == "."
+		}
+
+		return modules[i] < modules[j]
+	})
+
+	commands := make([]string, 0, len(modules))
+	for _, module := range modules {
+		pkgs := slices.Clone(packages[module])
+		sort.Strings(pkgs)
+
+		prefix := "go test "
+		if module != "." {
+			prefix = "go -C " + module + " test "
+		}
+		commands = append(commands, prefix+strings.Join(pkgs, " "))
+	}
+
+	return strings.Join(commands, " && ")
 }
 
 // testStem is de stam van het bronbestand waar een testbestand bij hoort ("lex" voor lex_test.go,

@@ -176,3 +176,92 @@ func TestTestsForFileLooksAtNamesNextToTheFile(t *testing.T) {
 		t.Error("een pad buiten de repository moet geweigerd worden")
 	}
 }
+
+func TestGoTestPackageFindsTheNearestModule(t *testing.T) {
+	t.Parallel()
+
+	paths := map[string]bool{"go.mod": true, "tools/go.mod": true, "tools/deep/go.mod": true, "my mod/go.mod": true}
+	for test, want := range map[string][2]string{
+		"a_test.go":                    {".", "."},
+		"pkg/a_test.go":                {".", "./pkg"},
+		"tools/a_test.go":              {"tools", "."},
+		"tools/cmd/a_test.go":          {"tools", "./cmd"},
+		"tools/cmd/x/a_test.go":        {"tools", "./cmd/x"},
+		"tools/deep/pkg/a_test.go":     {"tools/deep", "./pkg"},
+		"my mod/a_test.go":             {"", ""},
+		"tools/my pkg/a_test.go":       {"", ""},
+		"web/a.spec.ts":                {"", ""},
+		"tools/cmd/not_a_go_file_test": {"", ""},
+	} {
+		module, pkg := goTestPackage(test, paths)
+		if module != want[0] || pkg != want[1] {
+			t.Errorf("goTestPackage(%s) = %q, %q, want %q, %q", test, module, pkg, want[0], want[1])
+		}
+	}
+
+	// Zonder go.mod ergens boven de test is er geen module om in te draaien.
+	if module, pkg := goTestPackage("pkg/a_test.go", map[string]bool{"other/go.mod": true}); module != "" || pkg != "" {
+		t.Errorf("zonder go.mod: %q, %q", module, pkg)
+	}
+}
+
+func TestGoTestCommandGroupsPackagesPerModule(t *testing.T) {
+	t.Parallel()
+
+	if got := goTestCommand(nil); got != "" {
+		t.Errorf("leeg: %q", got)
+	}
+	if got := goTestCommand(map[string][]string{".": {"./b", "./a"}}); got != "go test ./a ./b" {
+		t.Errorf("root: %q", got)
+	}
+
+	got := goTestCommand(map[string][]string{"tools": {"./cmd", "."}, ".": {"./pkg"}, "api": {"./x"}})
+	if want := "go test ./pkg && go -C api test ./x && go -C tools test . ./cmd"; got != want {
+		t.Errorf("modules = %q, want %q", got, want)
+	}
+}
+
+func TestRelatedTestsRunGoModulesInSubdirectories(t *testing.T) {
+	t.Parallel()
+
+	var commands []string
+	var mu sync.Mutex
+	run := func(_ context.Context, _, command string, out io.Writer) (int, error) {
+		mu.Lock()
+		commands = append(commands, command)
+		mu.Unlock()
+		_, _ = io.WriteString(out, "ok\n")
+
+		return 0, nil
+	}
+	q, dossiers := newDossierEnv(t, run, nil)
+	ctx := context.Background()
+	commitFiles(t, q.root, map[string]string{
+		"tools/go.mod": "module tools\n", "tools/cmd/main.go": "package main\n", "tools/cmd/main_test.go": "package main\n",
+		"go.mod": "module x\n", "pkg/a.go": "package pkg\n", "pkg/a_test.go": "package pkg\n",
+	})
+	one := q.create("one")
+	commitFiles(t, one, map[string]string{"tools/cmd/main.go": "package main\n// x\n", "pkg/a.go": "package pkg\n// x\n"})
+
+	got, err := dossiers.RelatedTests(ctx, q.root, one)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "go test ./pkg && go -C tools test ./cmd"
+	if got.Command != want || got.Unrunnable != 0 {
+		t.Fatalf("RelatedTests = %+v", got)
+	}
+	for _, test := range got.Tests {
+		if !test.Runnable {
+			t.Errorf("%s is niet te draaien", test.Path)
+		}
+	}
+
+	result, err := dossiers.RunRelatedTests(ctx, q.root, one)
+	if err != nil || !result.Passed || result.Command != want {
+		t.Fatalf("RunRelatedTests = %+v, %v", result, err)
+	}
+	if len(commands) != 1 || commands[0] != want {
+		t.Errorf("commando's = %v", commands)
+	}
+}
