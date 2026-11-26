@@ -52,7 +52,10 @@ export class AgentLabel {
 
   readonly tag = input.required<AgentTag>();
 
-  protected readonly text = computed(() => tagText(this.tag()));
+  /** Het label van een keten-kind op de commit waar hij van zijn ouder afsplitste (de ouder-kindlijn). */
+  readonly fork = input(false);
+
+  protected readonly text = computed(() => (this.fork() ? `↳ ${this.tag().name} branches off here` : tagText(this.tag())));
   protected readonly title = computed(() => `${this.text()} (${this.tag().branch}). Click to open the dossier.`);
   protected readonly color = computed(() => `var(--agent-lane-${this.tag().color})`);
 }

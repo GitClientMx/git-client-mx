@@ -190,7 +190,7 @@
   } @else {
     <app-commit-list
       [entries]="agentLanes.entries()"
-      [graph]="store.graph() && !agentLanes.only()"
+      [graph]="store.graph() && !agentLanes.filtered()"
       [agents]="agentLanes.lanes()"
       [lanes]="store.graphWidth()"
       [selected]="store.selected()"

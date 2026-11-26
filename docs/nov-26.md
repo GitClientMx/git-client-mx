@@ -630,9 +630,10 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 ### F87. Een graph met agent-lanes ([git dieper](nice/git-dieper.md))
 
 - **Nu:** `features/history/agent-lanes.ts`, `agent-lane-store.ts`.
-- **Open:**
-  - Een filter op één keten (44, `agent_chains.go`).
-  - Een lijn van ouder naar kind tussen twee branches.
+- **Klaar op 26 nov. 2026:** een filter op één keten (`agentChains`, keuzelijst "Only one chain" onder
+  Filters, chip "Chain", onthouden) en een markering "↳ agent-c branches off here" op de commit waar een
+  keten-kind van zijn ouder afsplitste (`AgentLanes.forks`).
+- **Open:** niets.
 
 ### F88. Merge-conflicten met intentie ([git dieper](nice/git-dieper.md))
 

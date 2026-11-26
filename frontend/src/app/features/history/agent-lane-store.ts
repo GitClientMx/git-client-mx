@@ -6,7 +6,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { MergeDossierContext } from '../worktrees/merge-dossier-dialog';
 import { AgentLanePreferences } from './agent-lane-preferences';
-import { agentTags, buildAgentLanes } from './agent-lanes';
+import { AgentChain, agentChains, agentTags, buildAgentLanes } from './agent-lanes';
 
 /**
  * Wat de graph in Historie van de agents weet: de labels en kleuren per commit, en de lijst voor het
@@ -27,12 +27,21 @@ export class AgentLaneStore {
   /** Of er agent-branches zijn; alleen dan tonen de knoppen. */
   readonly available = computed(() => this.tags().length > 0);
 
+  /** De ketens van agents in beeld, voor het filter op één keten. */
+  readonly chains = computed<AgentChain[]>(() => agentChains(this.tags()));
+
+  /** De gekozen keten, of `null` als er geen is gekozen of hij niet meer bestaat. */
+  readonly chain = computed(() => this.chains().find((candidate) => candidate.root === this.preferences.chain()) ?? null);
+
   /** Of alleen de commits van agents getoond worden. */
   readonly only = computed(() => this.available() && this.preferences.only());
 
+  /** Of de lijst gefilterd is op agents, zodat de graph (met gaten) verborgen blijft. */
+  readonly filtered = computed(() => this.only() || this.chain() !== null);
+
   /** De gelegde lanes; `null` als er niets te tonen is of als de gebruiker ze uitzette. */
   private readonly all = computed(() => {
-    if (!this.available() || !(this.preferences.lanes() || this.preferences.only())) {
+    if (!this.available() || !(this.preferences.lanes() || this.preferences.only() || this.chain() !== null)) {
       return null;
     }
 
@@ -59,8 +68,17 @@ export class AgentLaneStore {
     const entries = this.history.entries();
     const lanes = this.all();
 
-    if (!this.only() || lanes === null) {
+    const chain = this.chain();
+
+    if (lanes === null || (!this.only() && chain === null)) {
       return entries;
+    }
+
+    // Een keten laat alleen de commits en koppen van haar eigen agents zien.
+    if (chain !== null) {
+      const members = new Set(chain.members);
+
+      return entries.filter((entry) => members.has(lanes.ownedBy.get(entry.hash) ?? '') || (lanes.tags.get(entry.hash) ?? []).some((tag) => members.has(tag.name)));
     }
 
     return entries.filter((entry) => lanes.owned.has(entry.hash) || lanes.tags.has(entry.hash));

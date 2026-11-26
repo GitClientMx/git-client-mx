@@ -42,6 +42,57 @@ export interface AgentLanes {
   rows: ReadonlyMap<string, GraphRow>;
   /** De commits op een agent-lane, om op te filteren. */
   owned: ReadonlySet<string>;
+  /** Per commit op een agent-lane de naam van de agent, om op één keten te filteren. */
+  ownedBy: ReadonlyMap<string, string>;
+  /** Per commit waar een keten-kind van afsplitst: de kinderen, voor de ouder-kindlijn. */
+  forks: ReadonlyMap<string, AgentTag[]>;
+}
+
+/** Een keten van agents: de wortel (de agent die op niets anders voortbouwt) en alle namen erin. */
+export interface AgentChain {
+  root: string;
+  members: string[];
+}
+
+/**
+ * De ketens (44) van de agents in beeld: groepen van twee of meer agents die op elkaar voortbouwen. Een
+ * ouder kan als worktree-naam of als branch bekend staan; een ouder die geen agent is, maakt geen keten.
+ */
+export function agentChains(tags: readonly AgentTag[]): AgentChain[] {
+
+  const byKey = new Map<string, AgentTag>();
+
+  for (const tag of tags) {
+    byKey.set(tag.name, tag);
+    byKey.set(tag.branch, tag);
+  }
+
+  const rootOf = (tag: AgentTag): AgentTag => {
+    let current = tag;
+
+    // De stap-teller houdt een kring in de gegevens van een oneindige lus af.
+    for (let step = 0; step < tags.length; step++) {
+      const parent = current.parent === '' ? undefined : byKey.get(current.parent);
+
+      if (parent === undefined || parent === current) {
+        break;
+      }
+
+      current = parent;
+    }
+
+    return current;
+  };
+
+  const chains = new Map<string, string[]>();
+
+  for (const tag of tags) {
+    const root = rootOf(tag).name;
+
+    chains.set(root, [...(chains.get(root) ?? []), tag.name]);
+  }
+
+  return [...chains.entries()].filter(([, members]) => members.length > 1).map(([root, members]) => ({ root, members }));
 }
 
 /** Een vaste kleur per naam (FNV-1a), zodat dezelfde agent altijd dezelfde kleur houdt. */
@@ -135,7 +186,9 @@ export function buildAgentLanes(entries: readonly LogEntry[], tags: readonly Age
   const aheadOf = new Map(worktrees.map((worktree) => [worktree.path, worktree.ahead]));
   const headOf = new Map(worktrees.map((worktree) => [worktree.path, worktree.head]));
   const heads = new Set(tags.map((tag) => headOf.get(tag.path) ?? ''));
-  const result: AgentLanes = { tags: new Map(), rows: new Map(), owned: new Set() };
+  const result: AgentLanes = { tags: new Map(), rows: new Map(), owned: new Set(), ownedBy: new Map(), forks: new Map() };
+  const ownedBy = result.ownedBy as Map<string, string>;
+  const forks = result.forks as Map<string, AgentTag[]>;
   const rows = result.rows as Map<string, GraphRow>;
   const owned = result.owned as Set<string>;
   const byHead = result.tags as Map<string, AgentTag[]>;
@@ -154,24 +207,34 @@ export function buildAgentLanes(entries: readonly LogEntry[], tags: readonly Age
     const limit = aheadOf.get(tag.path) ?? 0;
 
     if (tag.state !== 'landed') {
-      colorLine(entries, index, rows, owned, heads, start, limit, AGENT_COLOR_BASE + tag.color);
+      const fork = colorLine(entries, index, rows, owned, ownedBy, tag.name, heads, start, limit, AGENT_COLOR_BASE + tag.color);
+
+      // Een keten-kind laat zien waar hij van zijn ouder afsplitste.
+      if (tag.parent !== '' && fork !== null) {
+        forks.set(fork, [...(forks.get(fork) ?? []), tag]);
+      }
     }
   }
 
   return result;
 }
 
-/** Kleurt de eerste-ouder-lijn vanaf `start`, hoogstens `limit` commits, en het stukje naar waar hij afsplitste. */
+/**
+ * Kleurt de eerste-ouder-lijn vanaf `start`, hoogstens `limit` commits, en het stukje naar waar hij
+ * afsplitste. Geeft de hash van die afsplitsing terug, of `null` als de lijn eerder stopte.
+ */
 function colorLine(
   entries: readonly LogEntry[],
   index: ReadonlyMap<string, number>,
   rows: Map<string, GraphRow>,
   owned: Set<string>,
+  ownedBy: Map<string, string>,
+  name: string,
   heads: ReadonlySet<string>,
   start: number,
   limit: number,
   color: number,
-): void {
+): string | null {
 
   let current = start;
 
@@ -180,10 +243,11 @@ function colorLine(
 
     // Wat een andere branch al claimde of de kop van een andere agent is, blijft van die ander.
     if (owned.has(entry.hash) || (step > 0 && heads.has(entry.hash))) {
-      return;
+      return step > 0 ? entry.hash : null;
     }
 
     owned.add(entry.hash);
+    ownedBy.set(entry.hash, name);
 
     const parent = entry.parents.length > 0 ? index.get(entry.parents[0]) : undefined;
     const base = rows.get(entry.hash) ?? entry.graph;
@@ -194,7 +258,7 @@ function colorLine(
       : edge)) });
 
     if (lane === null || parent === undefined) {
-      return;
+      return null;
     }
 
     paintBetween(entries, rows, current, parent, lane, base.color, color);
@@ -204,8 +268,12 @@ function colorLine(
     if (step === limit - 1) {
       // Het stukje van de laatste eigen commit naar de basis: waar de branch afsplitste.
       recolorTop(entries[current], rows, lane, base.color, color);
+
+      return entries[current].hash;
     }
   }
+
+  return null;
 }
 
 /** De baan waarin de lijn naar de eerste ouder de rij uitgaat, of `null` zonder zo'n lijn. */

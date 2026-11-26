@@ -68,7 +68,7 @@ const VIEWS: readonly { id: HistoryView; label: string; title: string }[] = [
 type SearchField = keyof Pick<HistoryQuery, 'text' | 'author' | 'path' | 'content'>;
 
 /** Een filter met een chip onder de balk. */
-type FilterKey = 'author' | 'path' | 'content' | 'agents';
+type FilterKey = 'author' | 'path' | 'content' | 'agents' | 'chain';
 
 interface FilterChip {
   key: FilterKey;
@@ -285,6 +285,12 @@ export class HistoryPage {
       chips.push({ key: 'agents', label: 'Only', value: 'agents', mono: false });
     }
 
+    const chain = this.agentLanes.chain();
+
+    if (chain !== null) {
+      chips.push({ key: 'chain', label: 'Chain', value: chain.root, mono: false });
+    }
+
     return chips;
   });
 
@@ -361,6 +367,8 @@ export class HistoryPage {
 
     if (key === 'agents') {
       this.lanePreferences.toggleOnly();
+    } else if (key === 'chain') {
+      this.lanePreferences.setChain('');
     } else {
       clearTimeout(this.timers.get(key));
       this.store.setQuery({ [key]: '' });
