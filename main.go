@@ -308,6 +308,8 @@ func main() {
 	dossiers := services.NewDossierService(workspace, worktrees, statuses, queue, helper)
 	// Op verzoek legt Claude de opdracht naast de diff (scope drift, 67).
 	dossiers.SetScopeChecker(helper)
+	// En de hotspots onder de bestanden van de merge (75).
+	dossiers.SetHotspots(hotspots)
 	// Bisect met knoppen; automatisch met het testcommando van de wachtrij.
 	bisect := services.NewBisectService(workspace, queue, notifier)
 	// En met een script van de gebruiker, in een wegwerp-worktree (77).

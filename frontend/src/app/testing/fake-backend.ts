@@ -243,6 +243,7 @@ export function mergeDossier(name: string, overrides: Partial<MergeDossier> = {}
     message: `Merge branch 'agent/${name}': Add rate limiting to the login\n\nWhy:\n- Add rate limiting to the login`,
     customMessage: false,
     scope: { named: [], outside: [] },
+    hotspots: { files: [], high: 0 },
     ...overrides,
   };
 }

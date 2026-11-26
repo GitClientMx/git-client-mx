@@ -299,3 +299,34 @@ func scoreHotspot(file git.FileChurn) Hotspot {
 
 	return hotspot
 }
+
+// SetHotspots zet de telling waarmee het dossier de hotspots onder de bestanden van de merge toont.
+// Zonder blijft die lijst leeg.
+//
+//wails:ignore
+func (s *DossierService) SetHotspots(hotspots *HotspotService) {
+	s.hotspots = hotspots
+}
+
+// collectHotspots vult dossier.Hotspots met de bestanden van de merge (BaseCommit..Head) die hoog of
+// middelhoog staan. Wat niet te lezen of te tellen is, laat het leeg: een label hoort het dossier
+// niet stuk te maken.
+func (s *DossierService) collectHotspots(ctx context.Context, root string, dossier *MergeDossier) {
+	dossier.Hotspots = DiffHotspots{Files: []Hotspot{}}
+	if s.hotspots == nil {
+		return
+	}
+
+	files, err := s.workspace.git.RangeFiles(ctx, root, dossier.BaseCommit, dossier.Head)
+	if err != nil || len(files) == 0 {
+		return
+	}
+	paths := make([]string, 0, len(files))
+	for _, file := range files {
+		paths = append(paths, file.Path)
+	}
+
+	if found, err := s.hotspots.DiffHotspots(ctx, root, paths); err == nil {
+		dossier.Hotspots = found
+	}
+}
