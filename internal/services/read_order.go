@@ -229,7 +229,7 @@ func (s *ReadOrderService) SetRead(ctx context.Context, root, branch, filePath, 
 		delete(file.Marks, filePath)
 	}
 
-	return writeReadFile(place, file)
+	return writeJSONFile(place, file)
 }
 
 // readLocked leest het bestand van branch; een branch zonder bestand heeft geen vinkjes. s.mu is al genomen.
@@ -270,9 +270,10 @@ func (s *ReadOrderService) readLocked(ctx context.Context, root, branch string) 
 	return file, place, nil
 }
 
-// writeReadFile schrijft het bestand in één keer weg, zodat een afgebroken schrijfactie het oude laat staan.
-func writeReadFile(place reviewPlace, file readFile) error {
-	data, err := json.MarshalIndent(file, "", "  ")
+// writeJSONFile schrijft het bestand in één keer weg, zodat een afgebroken schrijfactie het oude laat staan. Ook de
+// lijst van kept_out.go gebruikt het.
+func writeJSONFile(place reviewPlace, value any) error {
+	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
 		return &Error{Code: CodeInternal, Detail: err.Error()}
 	}

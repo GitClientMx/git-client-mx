@@ -26,6 +26,7 @@ import * as HistoryService from "./historyservice.js";
 import * as HotspotService from "./hotspotservice.js";
 import * as IdentityService from "./identityservice.js";
 import * as IssueService from "./issueservice.js";
+import * as KeptOutService from "./keptoutservice.js";
 import * as LFSService from "./lfsservice.js";
 import * as LaunchService from "./launchservice.js";
 import * as LessonService from "./lessonservice.js";
@@ -88,6 +89,7 @@ export {
     HotspotService,
     IdentityService,
     IssueService,
+    KeptOutService,
     LFSService,
     LaunchService,
     LessonService,

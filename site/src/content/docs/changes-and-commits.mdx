@@ -210,6 +210,21 @@ Three more things belong here, and all are explained in [See what is sent to Cla
 - When a staged line looks like a secret, a box above the commit panel says **A possible secret is staged**, with **Unstage file**, **Add to .gitignore**,
   **Not a secret** and **Search history**. Nothing is blocked.
 
+### Your work in the Dossiers tab
+
+The same changes also have a page of their own under **Dossiers**: **Your work on `<branch>`**. Left, the files and the commit
+message; in the middle the diff; right, what you should know before you commit; below, the decision.
+
+- **Files** and **Grouped** above the list switch between the plain list and suggested commits. **Grouped** puts files that belong
+  together in one group: package files and lockfiles, documentation, and the rest per folder (a feature of the frontend is one
+  folder). A test sits with the code in the same folder. **Stage only these** stages that group and takes everything else out of the
+  commit, so the commit you make next is exactly that group. Nothing is committed for you.
+- **Keep out** on a file in a group says you do not want it in your commits (a local config file, a scratch script). It moves to
+  **Kept out**, is no longer counted as forgotten, and a staged file is unstaged. **Keep in** puts it back. The list is remembered
+  per repository, in the `.git` folder, so it never ends up in a commit.
+- A card in the evidence says **Parked work touches 2 files you changed too** when one of your newest five stashes holds files you changed
+  now, because applying it later can conflict.
+
 ## Under the hood
 
 | What you do | Command |

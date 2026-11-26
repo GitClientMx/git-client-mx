@@ -4,7 +4,9 @@ import { provideRouter } from '@angular/router';
 import { ChangesStore } from '../../core/state/changes-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { ChangeKind } from '../../core/wails/backend';
-import { comparison, createFakeBackend, FakeBackend, file, HEAD, provideFakeBackend, REPOSITORY, requestInfo, runningOperation, status, worktree, worktreeList } from '../../testing/fake-backend';
+import {
+  comparison, createFakeBackend, FakeBackend, file, HEAD, provideFakeBackend, REPOSITORY, requestInfo, runningOperation, stash, status, worktree, worktreeList,
+} from '../../testing/fake-backend';
 import { WorkDossier } from './work-dossier';
 
 describe('WorkDossier', () => {
@@ -66,6 +68,57 @@ describe('WorkDossier', () => {
     commit()?.click();
 
     await vi.waitFor(() => expect(backend.commit).toHaveBeenCalledWith(REPOSITORY.root, 'Filter stations by line', false));
+  });
+
+  it('stelt commits voor onder Grouped, en laat Stage only these alleen die groep in de commit zetten', async () => {
+    backend.status.mockResolvedValue({
+      ...status([
+        file('internal/services/a.go', { unstaged: ChangeKind.ChangeModified }),
+        file('internal/services/a_test.go', { unstaged: ChangeKind.ChangeModified }),
+        file('docs/x.md', { staged: ChangeKind.ChangeModified }),
+      ]),
+      upstream: 'origin/main',
+    });
+
+    const root = await render();
+    const grouped = (): HTMLButtonElement | undefined => [...root.querySelectorAll<HTMLButtonElement>('.order__tab')].find((b) => b.textContent?.trim() === 'Grouped');
+
+    await vi.waitFor(() => expect(grouped()).toBeDefined());
+    grouped()?.click();
+
+    await vi.waitFor(() => expect(text(root, '.group__title')).toEqual(['internal/services', 'Documentation']));
+    expect(text(root, '.group:first-of-type .group__name')).toEqual(['internal/services/a.go', 'internal/services/a_test.go']);
+
+    root.querySelector<HTMLButtonElement>('.group__head .button')?.click();
+
+    // De bestanden van de groep gaan erin; wat al gestaged was en er niet bij hoort (docs/x.md) gaat eruit.
+    await vi.waitFor(() => expect(backend.stage).toHaveBeenCalledWith(REPOSITORY.root, ['internal/services/a.go', 'internal/services/a_test.go']));
+    expect(backend.unstage).toHaveBeenCalledWith(REPOSITORY.root, ['docs/x.md']);
+  });
+
+  it('onthoudt een bestand dat buiten de commit blijft, telt het niet als vergeten en laat het terugzetten', async () => {
+    backend.keptOut.mockResolvedValue(['src/api/server.ts']);
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(text(root, '.kept .group__name')).toEqual(['src/api/server.ts']));
+    expect(root.querySelector('.decision__text')?.textContent?.trim()).toBe('1 file in the commit · 0 not');
+    expect(text(root, 'app-evidence-card .heading')).toContain('1 file kept out of the commit');
+
+    backend.keptOut.mockResolvedValue([]);
+    root.querySelector<HTMLButtonElement>('.kept .button')?.click();
+
+    await vi.waitFor(() => expect(backend.setKeptOut).toHaveBeenCalledWith(REPOSITORY.root, 'src/api/server.ts', false));
+    await vi.waitFor(() => expect(root.querySelector('.kept')).toBeNull());
+  });
+
+  it('waarschuwt voor een geparkeerde stash die dezelfde bestanden raakt', async () => {
+    backend.stashes.mockResolvedValue([stash({ message: 'half done' })]);
+    backend.stashFiles.mockResolvedValue([{ path: 'src/api/server.ts', origPath: '', change: ChangeKind.ChangeModified, untracked: false, lines: null }]);
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(text(root, 'app-evidence-card .heading')).toContain('Parked work touches 1 file you changed too'));
   });
 
   it('stuurt tijdens een merge naar het conflict-dossier in plaats van een commit aan te bieden', async () => {

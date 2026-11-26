@@ -85,6 +85,7 @@ import {
   LocalReviewService,
   NotesService,
   ReadOrderService,
+  KeptOutService,
   SecretService,
   CredentialService,
   DiffArea,
@@ -2347,6 +2348,18 @@ export class Backend {
   setFileRead(root: string, branch: string, path: string, blob: string, read: boolean): Promise<void> {
 
     return call(() => ReadOrderService.SetRead(root, branch, path, blob, read));
+  }
+
+  /** De bestanden die de gebruiker in deze repository bewust buiten zijn commits houdt (Kept out), op pad gesorteerd. */
+  keptOut(root: string): Promise<string[]> {
+
+    return call(() => KeptOutService.List(root));
+  }
+
+  /** Zet een bestand op de lijst Kept out of haalt het eraf. */
+  setKeptOut(root: string, path: string, kept: boolean): Promise<void> {
+
+    return call(() => KeptOutService.Set(root, path, kept));
   }
 
   /** Zoekt geheimen in de gestagede diff (nice 73), zonder de regels die de gebruiker afzette. */

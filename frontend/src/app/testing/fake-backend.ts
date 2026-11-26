@@ -1303,6 +1303,8 @@ export function createFakeBackend(): FakeBackend {
     readOrderOfRange: vi.fn<Backend['readOrderOfRange']>().mockResolvedValue({ entries: [], unread: 0 }),
     readOrderOfTree: vi.fn<Backend['readOrderOfTree']>().mockResolvedValue({ entries: [], unread: 0 }),
     setFileRead: vi.fn<Backend['setFileRead']>().mockResolvedValue(undefined),
+    keptOut: vi.fn<Backend['keptOut']>().mockResolvedValue([]),
+    setKeptOut: vi.fn<Backend['setKeptOut']>().mockResolvedValue(undefined),
     scanSecrets: vi.fn<Backend['scanSecrets']>().mockResolvedValue({ findings: [], dismissed: 0 }),
     dismissSecrets: vi.fn<Backend['dismissSecrets']>().mockResolvedValue(undefined),
     restoreDismissedSecrets: vi.fn<Backend['restoreDismissedSecrets']>().mockResolvedValue(undefined),
