@@ -120,6 +120,8 @@ These are only in the palette (or in a menu): **Compare branches, tags or commit
 
 ## Set your own shortcuts
 
+![The Keyboard shortcuts list in Settings, with a warning that Ctrl+1 already runs Go to Changes](../../assets/screenshots/shortcut-settings.png)
+
 Open **Settings**, **General**, **Keyboard shortcuts**. Every command with a default shortcut is in the list, with the shortcut it has now (or **None**), whether or not a repository is open. Commands that the palette only shows with a repository open appear in the list at all times.
 
 - **Change**: click it, then press the keys you want. A shortcut always uses `Ctrl` (`Cmd` on a Mac), with `Shift` if you like. `Alt` is not supported. `Ctrl+C`, `Ctrl+V`, `Ctrl+X`, `Ctrl+A`, `Ctrl+Z` and `Ctrl+Y` are taken by the system and by text fields, so pick another key or add `Shift`. Press `Escape` to cancel. A key the app cannot use says why under the row.
