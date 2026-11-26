@@ -128,6 +128,9 @@ type data struct {
 	// AutoFeedback is per repository (zie repositoryKey) hoe vaak de merge-wachtrij een agent zijn
 	// fout vanzelf doorgeeft; ontbreekt de repository, dan is het uit.
 	AutoFeedback map[string]int `json:"autoFeedback,omitempty"`
+	// SkipRetest is per repository (zie repositoryKey) of een klaar item in de merge-wachtrij na Land
+	// niet opnieuw getest wordt als zijn merge schoon past en zijn bestanden niet overlappen.
+	SkipRetest map[string]bool `json:"skipRetest,omitempty"`
 	// AgentBoundaries zijn per repository (zie repositoryKey) de grenzen voor agents.
 	AgentBoundaries map[string][]AgentBoundary `json:"agentBoundaries,omitempty"`
 	// Lessons zijn per repository (zie repositoryKey) de gebeurtenissen waarvan een agent kan leren: een
@@ -488,6 +491,42 @@ func (s *Store) SetAutoFeedbackAttempts(repository string, attempts int) error {
 			d.AutoFeedback = map[string]int{}
 		}
 		d.AutoFeedback[key] = attempts
+	}
+
+	return s.save(d)
+}
+
+// SkipRetest is of de merge-wachtrij van de repository met hoofdwerkmap repository na Land een
+// klaar item niet opnieuw test als het schoon past en niet overlapt; standaard niet.
+func (s *Store) SkipRetest(repository string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return false, err
+	}
+
+	return d.SkipRetest[repositoryKey(repository)], nil
+}
+
+// SetSkipRetest bewaart die keuze; uit haalt hem weg.
+func (s *Store) SetSkipRetest(repository string, skip bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	key := repositoryKey(repository)
+	if !skip {
+		delete(d.SkipRetest, key)
+	} else {
+		if d.SkipRetest == nil {
+			d.SkipRetest = map[string]bool{}
+		}
+		d.SkipRetest[key] = true
 	}
 
 	return s.save(d)

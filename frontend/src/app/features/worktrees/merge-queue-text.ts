@@ -1,4 +1,4 @@
-import { QueueItem, QueueReview, QueueSmell, QueueState, QueueTest, SmellKind } from '../../core/wails/backend';
+import { QueueItem, QueueReview, QueueSmell, QueueState, QueueTest, ReviewState, SmellKind } from '../../core/wails/backend';
 import { plural } from '../../shared/format';
 import { PromptChoice } from '../../shared/ui/prompt-dialog';
 import { WorktreeState } from './worktree-text';
@@ -15,7 +15,42 @@ const QUEUE_STATES: Record<QueueState, WorktreeState> = {
 /** Waar een branch in de merge-wachtrij is, als label met kleur. */
 export function queueState(item: QueueItem): WorktreeState {
 
+  if (item.state === QueueState.QueueReady && item.skippedRetestAfter !== '') {
+    return {
+      label: 'Ready, not retested',
+      tone: 'success',
+      title: `Tested before ${item.skippedRetestAfter} landed; it merges cleanly on the new base and shares no files with it`,
+    };
+  }
+
   return QUEUE_STATES[item.state] ?? QUEUE_STATES[QueueState.$zero];
+}
+
+/**
+ * Hoe lang elke fase van de laatste ronde duurde, voor de kaart en het dossier: "checkout 3 s · tests 44 s · review 1 min
+ * 12 s". Een fase die niet liep, staat er niet. De review loopt naast de tests en houdt het item niet tegen.
+ */
+export function timingsText(item: QueueItem): string {
+
+  const parts: string[] = [];
+
+  if (item.test !== null) {
+    parts.push(`checkout ${durationText(item.test.checkoutMs)}`, `tests ${durationText(item.test.durationMs)}`);
+  }
+
+  if (item.reviewState === ReviewState.ReviewDone || (item.reviewState === ReviewState.ReviewFailed && item.reviewMs > 0)) {
+    parts.push(`review ${durationText(item.reviewMs)}`);
+  } else if (item.reviewState === ReviewState.ReviewRunning) {
+    parts.push('review running');
+  }
+
+  return parts.join(' · ');
+}
+
+/** Of de review van Claude nog loopt terwijl het item al klaar is: Land vraagt dan eerst of de gebruiker wil wachten. */
+export function reviewRunning(item: QueueItem): boolean {
+
+  return item.reviewState === ReviewState.ReviewRunning;
 }
 
 /** Een duur, kort: "850 ms", "12 s" of "3 min 5 s". */

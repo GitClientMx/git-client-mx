@@ -181,6 +181,18 @@
                   <p class="dossier__smell dossier__muted">… and {{ item.smells.length - shownSmells }} more on the card</p>
                 }
               }
+              @if (timingsText(item); as timings) {
+                <p class="dossier__line dossier__muted">{{ timings }}</p>
+              }
+              @if (item.skippedRetestAfter) {
+                <p class="dossier__line dossier__line--warning">{{ retestText(item.skippedRetestAfter) }}</p>
+              }
+              @if (reviewRunning(item)) {
+                <p class="dossier__line dossier__muted">
+                  <app-icon name="sparkles" [size]="12" />
+                  Claude is still reviewing. The tests are done, so you can merge without waiting.
+                </p>
+              }
               @if (item.review; as review) {
                 <p class="dossier__line">
                   <app-icon name="sparkles" [size]="12" />

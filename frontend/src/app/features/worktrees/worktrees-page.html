@@ -200,6 +200,11 @@
       <span class="checks__row"><span>Auto-send to the agent</span><span class="checks__value">{{ queue.autoFeedback() > 0 ? queue.autoFeedback() + '×' : 'Off' }}</span></span>
       <span class="menu__hint">Send a failing test or a conflict back by itself</span>
     </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="queue.busy()" (cdkMenuItemTriggered)="actions.toggleSkipRetest()">
+      <app-icon [name]="queue.skipRetest() ? 'check' : 'minus'" [size]="14" />
+      <span class="checks__row"><span>Skip retest after a merge</span><span class="checks__value">{{ queue.skipRetest() ? 'On' : 'Off' }}</span></span>
+      <span class="menu__hint">Keep a ready branch ready when it merges cleanly and shares no files</span>
+    </button>
     <button type="button" class="menu__item" cdkMenuItem [disabled]="semantic.busy()" (cdkMenuItemTriggered)="actions.editBuildCommand()">
       <app-icon [name]="semantic.command() ? 'check' : 'minus'" [size]="14" />
       <span class="checks__row"><span>Build together</span><span class="checks__value mono">{{ semantic.command() || 'Off' }}</span></span>
