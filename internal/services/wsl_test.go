@@ -190,9 +190,9 @@ func TestMergeQueueRunsTheTestCommandInWSL(t *testing.T) {
 	fake := &fakeWSL{list: utf16le("Debian\r\nUbuntu-24.04\r\n")}
 	fake.during = func(_ context.Context, args []string, out io.Writer) (int, error) {
 		// args: --distribution, distro, --exec, sh, -c, script, $0, linux, windows, command. De
-		// proef-merge draait in WSL in een kopie op het Linux-bestandssysteem (wslTrialScript).
+		// proef-merge draait in WSL in een kopie op het Linux-bestandssysteem (wslPersistentScript).
 		windows := args[8]
-		want := []string{"--distribution", "Ubuntu-24.04", "--exec", "sh", "-c", wslTrialScript, "git-client-mx", "/mnt/test" + filepath.ToSlash(windows), windows, command}
+		want := []string{"--distribution", "Ubuntu-24.04", "--exec", "sh", "-c", wslPersistentScript, "git-client-mx", "/mnt/test" + filepath.ToSlash(windows), windows, command, "0"}
 		if !reflect.DeepEqual(args, want) {
 			t.Errorf("wsl.exe kreeg %q", args)
 		}
@@ -233,8 +233,11 @@ func TestMergeQueueRunsTheTestCommandInWSL(t *testing.T) {
 	if list.TestEnvironment != environment || !list.WSLSupported {
 		t.Errorf("de lijst zegt %+v, WSLSupported %v", list.TestEnvironment, list.WSLSupported)
 	}
-	if worktrees := q.out("worktree", "list"); strings.Contains(worktrees, "trials") {
-		t.Errorf("proefwerkmap staat nog in git worktree list:\n%s", worktrees)
+	if left := leftoverTrials(t, q.service.trials); len(left) > 0 {
+		t.Errorf("wegwerp-proefmappen over: %v", left)
+	}
+	if worktrees := q.out("worktree", "list"); strings.Count(worktrees, "trials") > 1 {
+		t.Errorf("meer dan de ene blijvende proefwerkmap in git worktree list:\n%s", worktrees)
 	}
 }
 

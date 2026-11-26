@@ -3,7 +3,6 @@ package services
 import (
 	"context"
 	"io"
-	"os"
 	"path/filepath"
 	"reflect"
 	"runtime"
@@ -274,8 +273,11 @@ func TestMergeQueueTestsTheTrialMergeAndLandsExactlyThat(t *testing.T) {
 	if head := strings.TrimSpace(q.out("-C", one, "rev-parse", "HEAD")); head != agentHead {
 		t.Errorf("HEAD van de agent na klaarzetten = %s", head)
 	}
-	if worktrees := q.out("worktree", "list"); strings.Contains(worktrees, "trials") {
-		t.Errorf("proefwerkmap staat nog in git worktree list:\n%s", worktrees)
+	if left := leftoverTrials(t, q.service.trials); len(left) > 0 {
+		t.Errorf("wegwerp-proefmappen over: %v", left)
+	}
+	if worktrees := q.out("worktree", "list"); strings.Count(worktrees, "trials") > 1 {
+		t.Errorf("meer dan de ene blijvende proefwerkmap in git worktree list:\n%s", worktrees)
 	}
 
 	// Land zet precies de geteste commit in main, met Undo erbij.
@@ -477,12 +479,12 @@ func TestMergeQueueRemoveStopsARunningTest(t *testing.T) {
 	// De proefwerkmappen gaan weg, net nadat de test stopte.
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		entries, err := os.ReadDir(q.service.trials)
-		if err != nil || len(entries) == 0 {
+		left := leftoverTrials(t, q.service.trials)
+		if len(left) == 0 {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("proefwerkmappen over: %v", entries)
+			t.Fatalf("proefwerkmappen over: %v", left)
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
