@@ -143,7 +143,7 @@ describe('MergeDossierDialog', () => {
       state: QueueState.QueueReady,
       message: 'Merge branch \'agent/one\': tested',
       test: { command: 'npm test', passed: true, exitCode: 0, timedOut: false, output: '', checkoutMs: 0, durationMs: 72_000, wsl: false, distro: '' },
-      review: { summary: 'Adds a retry.', findings: [{ severity: 'warning', file: 'sync.go', line: 12, message: 'Leftover debug print.' }] },
+      review: { summary: 'Adds a retry.', findings: [{ severity: 'warning', file: 'sync.go', line: 12, message: 'Leftover debug print.' }], smells: [] },
     });
 
     backend.mergeDossier.mockResolvedValue(mergeDossier('one', { queue: item, message: item.message }));
@@ -176,6 +176,24 @@ describe('MergeDossierDialog', () => {
     expect(texts('.dossier__smell:not(.dossier__muted)')).toHaveLength(10);
     expect(texts('.dossier__smell')[0]).toBe('Skipped testsrc/app.spec.ts:1it.skip');
     expect(texts('.dossier__smell.dossier__muted')).toEqual(['… and 2 more on the card']);
+  });
+
+  it('zet het oordeel van Claude onder elke smell waar hij er een over had', async () => {
+    const skipped: QueueSmell = { kind: SmellKind.SmellSkippedTest, file: 'src/app.spec.ts', line: 3, pattern: 'it.skip', text: "it.skip('x')" };
+    const removed: QueueSmell = { kind: SmellKind.SmellRemovedTest, file: 'a_test.go', line: 0, pattern: '', text: '' };
+    const review = {
+      summary: 'Skips a test.',
+      findings: [],
+      smells: [{ smell: 1, warranted: true, reason: 'The skip hides a failing assertion.' }],
+    };
+
+    backend.mergeDossier.mockResolvedValue(mergeDossier('one', { queue: queueItem('one', { smells: [skipped, removed], review }), message: "Merge branch 'agent/one'" }));
+
+    await open({ queued: true });
+
+    // Alleen het eerste teken kreeg een oordeel; het tweede blijft zonder.
+    expect(texts('.dossier__smell-verdict')).toEqual(['Claude: a real concern. The skip hides a failing assertion.']);
+    expect(document.querySelector('.dossier__smell-verdict--warranted')).not.toBeNull();
   });
 
   it('waarschuwt voor bestanden buiten de genoemde bestanden, zonder Claude', async () => {

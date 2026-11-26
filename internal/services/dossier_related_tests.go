@@ -425,3 +425,35 @@ func (s *DossierService) coChange(ctx context.Context, root, rev, source string,
 
 	return hits
 }
+
+// TestsForFile geeft de tests die bij één bestand van de repository horen, voor het Get it back-dossier: wat raakt het
+// bestand dat je terugzet. Alleen op naam (zoals `namedTests`), zonder de geschiedenis te doorzoeken: dat blijft snel, en het
+// zegt eerlijk welke tests er naast het bestand staan, niet welke het ooit samen veranderden. Is het bestand zelf een test, dan
+// is dat de enige uitkomst. Een bestand in een taal waarvan we de tests niet kennen, geeft een lege lijst.
+func (s *DossierService) TestsForFile(ctx context.Context, root, file string) (RelatedTests, error) {
+	if err := s.workspace.require(root); err != nil {
+		return RelatedTests{}, err
+	}
+	if err := validPath(file); err != nil {
+		return RelatedTests{}, err
+	}
+
+	runner := s.workspace.git
+	listing, err := runner.Read(ctx, root, "ls-tree", "-r", "--name-only", "-z", "HEAD")
+	if err != nil {
+		return RelatedTests{}, toError(err)
+	}
+	tree := strings.Split(strings.TrimRight(string(listing), "\x00"), "\x00")
+
+	found := newTestFinder(tree)
+	switch {
+	case isTestFile(file):
+		found.add(file, TestReason{Kind: TestReasonChanged})
+	case hasTestLanguage(file):
+		for _, test := range namedTests(file, tree) {
+			found.add(test, TestReason{Kind: TestReasonName, Source: file})
+		}
+	}
+
+	return found.result(), nil
+}

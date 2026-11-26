@@ -137,6 +137,19 @@ func (t QueueTest) Where() string {
 type QueueReview struct {
 	Summary  string         `json:"summary"`
 	Findings []QueueFinding `json:"findings"`
+	// Smells zijn de oordelen van Claude over de smells van het item (QueueItem.Smells), op nummer van
+	// het teken vanaf 1. Een teken zonder oordeel staat er niet in; zonder smells is dit leeg.
+	Smells []QueueSmellVerdict `json:"smells"`
+}
+
+// QueueSmellVerdict is wat Claude vond van één smell. Het blokkeert niets: het staat bij het teken in
+// het dossier en op de kaart.
+type QueueSmellVerdict struct {
+	// Smell is het nummer van het teken in QueueItem.Smells, vanaf 1.
+	Smell int `json:"smell"`
+	// Warranted zegt dat het teken terecht is: de agent legde de lat echt lager. Anders is het onschuldig.
+	Warranted bool   `json:"warranted"`
+	Reason    string `json:"reason"`
 }
 
 // QueueFinding is één punt uit de review.
@@ -183,7 +196,7 @@ type CommandRunner func(ctx context.Context, dir, command string, out io.Writer)
 // BranchReviewer laat Claude nakijken wat head sinds base veranderde; in de desktop-app het
 // assistant-pakket. Een fout, zoals geen API-sleutel, betekent geen review.
 type BranchReviewer interface {
-	ReviewBranch(ctx context.Context, root, base, head, branch string) (QueueReview, error)
+	ReviewBranch(ctx context.Context, root, base, head, branch string, smells []QueueSmell) (QueueReview, error)
 }
 
 const (
@@ -800,11 +813,11 @@ func (q *MergeQueue) prepare(ctx, reviewCtx context.Context, main, root string, 
 		done := make(chan reviewResult, 1)
 		pending = &pendingReview{done: done}
 		item.ReviewState = ReviewRunning
-		branch := item.Branch
+		branch, smells := item.Branch, slices.Clone(item.Smells)
 		go func() {
 			start := time.Now()
 			result := reviewResult{}
-			if review, err := q.review.ReviewBranch(reviewCtx, root, head.Commit, wt.Head, branch); err == nil {
+			if review, err := q.review.ReviewBranch(reviewCtx, root, head.Commit, wt.Head, branch, smells); err == nil {
 				result.review = &review
 			}
 			result.ms = time.Since(start).Milliseconds()

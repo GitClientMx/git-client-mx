@@ -6,7 +6,8 @@ import { IconName } from '../ui/icon';
 import { Splitter } from '../ui/splitter';
 import { ViewportSize } from '../ui/viewport-size';
 import { DiffPreferences } from './diff-preferences';
-import { DiffRow, lineKey, longestLine, longestSides, splitRows, unifiedRows } from './diff-rows';
+import { DiffNote, DiffRow, lineKey, longestLine, longestSides, splitRows, unifiedRows } from './diff-rows';
+import { withNotes } from './diff-notes';
 import { MovedSets } from './structure';
 import { Segment, lineSegments } from './word-diff';
 
@@ -77,6 +78,8 @@ export class DiffViewer {
   readonly hunkActions = input<HunkAction[]>([]);
   /** De regels die git als verplaatst markeerde (structuurweergave); die staan gedempt. `null`: niets dempen. */
   readonly moved = input<MovedSets | null>(null);
+  /** Opmerkingen die als eigen rij onder hun regel staan (review-dossier). */
+  readonly notes = input<readonly DiffNote[]>([]);
 
   readonly toggleLine = output<LineToggle>();
   readonly hunkAction = output<{ hunk: number; action: string }>();
@@ -87,7 +90,7 @@ export class DiffViewer {
   protected readonly minSide = MIN_SIDE;
   protected readonly movedHint = 'Moved: git found these exact lines on the other side of this change';
 
-  protected readonly rows = computed<DiffRow[]>(() => (this.mode() === 'split' ? splitRows(this.diff()) : unifiedRows(this.diff())));
+  protected readonly rows = computed<DiffRow[]>(() => withNotes(this.mode() === 'split' ? splitRows(this.diff()) : unifiedRows(this.diff()), this.notes()));
   protected readonly columns = computed(() => Math.max(longestLine(this.diff()), 20));
   /** Wat er binnen gekoppelde regels veranderde, per regel. */
   private readonly segments = computed(() => lineSegments(this.diff()));

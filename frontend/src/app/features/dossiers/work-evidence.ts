@@ -12,6 +12,26 @@ export interface WorkSources {
   stashes: readonly Stash[];
   /** Waar eigen werk landt (core/state/landing-store); weg als dat niet bekend is. */
   landing?: Landing;
+  /** Bestanden die de gebruiker bewust buiten zijn commits houdt (Kept out). */
+  keptOut?: readonly string[];
+  /** Per geparkeerde stash de gewijzigde bestanden die hij ook raakt (zie `stashOverlap`). */
+  overlapping?: readonly StashOverlap[];
+}
+
+/** Een stash die dezelfde bestanden raakt als de wijzigingen nu. */
+export interface StashOverlap {
+  stash: Stash;
+  paths: string[];
+}
+
+/** Per stash de bestanden die ook nu gewijzigd zijn; een stash zonder gemeenschappelijke bestanden valt weg. */
+export function stashOverlap(status: Status | null, stashes: readonly { stash: Stash; files: readonly string[] }[]): StashOverlap[] {
+
+  const changed = new Set((status?.files ?? []).map((file) => file.path));
+
+  return stashes
+    .map(({ stash, files }) => ({ stash, paths: files.filter((path) => changed.has(path)) }))
+    .filter((overlap) => overlap.paths.length > 0);
 }
 
 /** Of de branch van deze tab een eigen branch naast de hoofdbranch is: dan is het werk pas af als het daar in zit. */
@@ -59,14 +79,20 @@ export function requestLabel(request: RequestInfo): string {
 }
 
 /** Wat er aan eigen werk ligt: gewijzigde bestanden (zonder conflicten) en hoeveel daarvan gestaged. */
-export function workCounts(status: Status | null): { changed: number; staged: number; untracked: number } {
+export function workCounts(
+  status: Status | null,
+  keptOut: readonly string[] = [],
+): { changed: number; staged: number; untracked: number; kept: number } {
 
-  const files = (status?.files ?? []).filter((file) => file.conflict === ConflictKind.ConflictNone);
+  const all = (status?.files ?? []).filter((file) => file.conflict === ConflictKind.ConflictNone);
+  // Wat de gebruiker bewust buiten de commit houdt telt niet als vergeten; is zo'n bestand toch gestaged, dan gaat het mee.
+  const files = all.filter((file) => !keptOut.includes(file.path) || file.staged !== ChangeKind.ChangeNone);
 
   return {
     changed: files.length,
     staged: files.filter((file) => file.staged !== ChangeKind.ChangeNone).length,
     untracked: files.filter((file) => file.unstaged === ChangeKind.ChangeUntracked && file.staged === ChangeKind.ChangeNone).length,
+    kept: all.length - files.length,
   };
 }
 
@@ -76,9 +102,9 @@ export function workCounts(status: Status | null): { changed: number; staged: nu
  * Committed; zonder wijzigingen maar met commits die nog op geen remote staan Pushed; daarna, op een
  * eigen branch, In <basis> tot de commits daar zitten.
  */
-export function workSteps(status: Status | null, landing: Landing = NO_LANDING): DossierStep[] {
+export function workSteps(status: Status | null, landing: Landing = NO_LANDING, keptOut: readonly string[] = []): DossierStep[] {
 
-  const { changed, staged } = workCounts(status);
+  const { changed, staged } = workCounts(status, keptOut);
   const pending = unpushed(status, landing);
   const feature = isFeature(status, landing);
   const base = landing.base;
@@ -134,10 +160,24 @@ export function workEvidence(sources: WorkSources): EvidenceItem[] {
     items.push({ id: 'behind', tone: 'warning', icon: 'pull', heading: `${plural(status.behind, 'commit')} to pull first`, detail: `${status.upstream} moved on; pull before you push` });
   }
 
-  const { untracked } = workCounts(status);
+  const { untracked, kept } = workCounts(status, sources.keptOut);
 
   if (untracked > 0) {
     items.push({ id: 'untracked', tone: 'muted', icon: 'file', heading: `${plural(untracked, 'new file')} not tracked yet`, detail: 'Stage them to put them in the commit' });
+  }
+
+  if (kept > 0) {
+    items.push({ id: 'kept', tone: 'muted', icon: 'eye', heading: `${plural(kept, 'file')} kept out of the commit`, detail: 'You chose to leave these out, so they are not counted as forgotten' });
+  }
+
+  for (const { stash, paths } of sources.overlapping ?? []) {
+    items.push({
+      id: `stash:${stash.hash}`,
+      tone: 'warning',
+      icon: 'stash',
+      heading: `Parked work touches ${plural(paths.length, 'file')} you changed too`,
+      detail: `${stash.message.trim() || 'A stash'}: ${listText(shortNames(paths))}. Applying it later can conflict with what you change now`,
+    });
   }
 
   const pending = unpushed(status, landing);

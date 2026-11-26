@@ -18,7 +18,7 @@ import { RelatedTestsSection } from './related-tests';
 import { LocalReview } from '../review/local-review';
 import { ReadOrderList } from '../review/read-order';
 import { RoundDiff } from '../review/round-diff';
-import { findingsText, reviewRunning, smellLabel, smellLocation, smellsText, testText, timingsText } from './merge-queue-text';
+import { findingsText, reviewRunning, smellLabel, smellLocation, smellsText, smellVerdict, testText, timingsText, verdictText } from './merge-queue-text';
 import { retestText } from './queue-card';
 import { StateDot } from './state-dot';
 import { agentState, timeAgo } from './worktree-text';
@@ -107,6 +107,8 @@ export class MergeDossierDialog {
   protected readonly smellsText = smellsText;
   protected readonly smellLabel = smellLabel;
   protected readonly smellLocation = smellLocation;
+  protected readonly smellVerdict = smellVerdict;
+  protected readonly verdictText = verdictText;
   protected readonly inputValue = inputValue;
   /** Zoveel smells staan er per stuk in het dossier; de rest staat op de kaart. */
   protected readonly shownSmells = 10;

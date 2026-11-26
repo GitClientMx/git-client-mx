@@ -2,8 +2,9 @@ import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { ActionState } from '../../core/state/action-state';
 import { SyncStore } from '../../core/state/sync-store';
-import { AppError, toAppError } from '../../core/wails/app-error';
+import { AppError } from '../../core/wails/app-error';
 import { Backend } from '../../core/wails/backend';
 import { describeError, remoteHost } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
@@ -58,7 +59,9 @@ export class AuthRetry {
 
   readonly error = input<AppError | null>(null);
 
-  protected readonly busy = signal(false);
+  private readonly action = new ActionState();
+
+  protected readonly busy = this.action.busy;
   protected readonly failure = signal<string | null>(null);
 
   /** Welke knop: aanmelden bij HTTPS, de sleutels bij SSH, of de instellingen als git de remote niet noemde. */
@@ -93,17 +96,18 @@ export class AuthRetry {
       return;
     }
 
-    this.busy.set(true);
     this.failure.set(null);
 
-    try {
-      await this.backend.forgetLogin(remote);
-    } catch (error) {
-      this.failure.set(describeError(toAppError(error)));
+    const result = await this.action.run(() => this.backend.forgetLogin(remote), {
+      report: (error) => {
+        this.failure.set(describeError(error));
 
+        return false;
+      },
+    });
+
+    if (!result.ok) {
       return;
-    } finally {
-      this.busy.set(false);
     }
 
     await this.sync.retry();

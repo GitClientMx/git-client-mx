@@ -204,4 +204,17 @@ describe('LineHistoryPanel', () => {
     // Onder load kan de teller een seconde overslaan: de eis is dat hij loopt, niet dat hij precies op 1 s uitkomt.
     await vi.waitFor(() => expect(root.querySelector('.message__elapsed')?.textContent?.trim()).toMatch(/^[1-9]\d* s$/), { timeout: 3000 });
   });
+
+  it('toont tijdens het zoeken hoeveel commits git al vond, en zegt dan niet meer dat er geen voortgang is', async () => {
+    backend.lineHistory.mockReturnValueOnce({ result: new Promise<LineHistory>(() => undefined), cancel: vi.fn() });
+    backend.lineHistoryProgress.mockResolvedValue({ found: 12 });
+    const fixture = render({ lines: { start: 3, end: 4 } });
+    const root = fixture.nativeElement as HTMLElement;
+
+    await vi.waitFor(() => expect(root.querySelector('.message__found')?.textContent).toContain('Found 12 commits so far'), { timeout: 3000 });
+    expect(backend.lineHistoryProgress).toHaveBeenCalledWith(REPOSITORY.root);
+    expect(text(fixture)).not.toContain("Git can't tell how far it is");
+    // Cancel blijft er, ook met een teller.
+    expect(root.querySelector('.button-row button')?.textContent?.trim()).toBe('Cancel');
+  });
 });

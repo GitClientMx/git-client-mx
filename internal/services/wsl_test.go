@@ -377,17 +377,32 @@ func TestSetTestEnvironment(t *testing.T) {
 	}
 	q.waitFor("klaar in de shell van de app", itemState("one", QueueReady))
 
+	// Het aanbod afslaan wordt onthouden, maar verandert niets aan waar de tests draaien: er begint niets opnieuw.
+	if err := q.queue.SetTestEnvironment(ctx, q.root, settings.TestEnvironment{Declined: true}); err != nil {
+		t.Fatal(err)
+	}
+	if environment, _ := q.tests.TestEnvironment(q.root); environment != (settings.TestEnvironment{Declined: true}) {
+		t.Errorf("na het afslaan bewaard = %+v", environment)
+	}
+	list, err := q.queue.List(ctx, q.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if item := itemOf(t, list, "one"); item.State != QueueReady || !list.TestEnvironment.Declined {
+		t.Errorf("na het afslaan: %s, %+v", item.State, list.TestEnvironment)
+	}
+
 	// Naar WSL: wat klaarstond, begint opnieuw, nu in WSL.
 	wsl := settings.TestEnvironment{WSL: true, Distro: " Ubuntu-24.04 "}
 	if err := q.queue.SetTestEnvironment(ctx, q.root, wsl); err != nil {
 		t.Fatal(err)
 	}
-	list := q.waitFor("klaar in WSL", func(l MergeQueueList) bool {
+	list = q.waitFor("klaar in WSL", func(l MergeQueueList) bool {
 		item := itemOf(t, l, "one")
 
 		return item.State == QueueReady && item.Test != nil && item.Test.WSL
 	})
-	if list.TestEnvironment.Distro != "Ubuntu-24.04" || fake.ran() != 1 {
+	if list.TestEnvironment.Distro != "Ubuntu-24.04" || list.TestEnvironment.Declined || fake.ran() != 1 {
 		t.Errorf("TestEnvironment = %+v, %d keer in WSL", list.TestEnvironment, fake.ran())
 	}
 
@@ -395,7 +410,7 @@ func TestSetTestEnvironment(t *testing.T) {
 	if err := q.queue.SetTestEnvironment(ctx, q.root, wsl); err != nil {
 		t.Fatal(err)
 	}
-	list, err := q.queue.List(ctx, q.root)
+	list, err = q.queue.List(ctx, q.root)
 	if err != nil {
 		t.Fatal(err)
 	}

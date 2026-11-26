@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 
+import { ActionState } from '../../core/state/action-state';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
@@ -83,9 +84,13 @@ export class SnapshotSettings implements OnInit {
 
   protected readonly interval = signal('10');
   protected readonly days = signal('7');
-  protected readonly busy = signal(false);
+  private readonly action = new ActionState();
+  /** Waarom lezen niet lukte; los van de fout van opslaan, want lezen loopt buiten een actie. */
+  private readonly loadError = signal<AppError | null>(null);
+
+  protected readonly busy = this.action.busy;
   protected readonly saved = signal(false);
-  protected readonly error = signal<AppError | null>(null);
+  protected readonly error = computed(() => this.action.error() ?? this.loadError());
 
   private readonly stored = signal<{ intervalMinutes: number; keepDays: number } | null>(null);
 
@@ -111,19 +116,14 @@ export class SnapshotSettings implements OnInit {
     const intervalMinutes = Number(this.interval());
     const keepDays = Number(this.days());
 
-    this.busy.set(true);
     this.saved.set(false);
-    this.error.set(null);
+    this.loadError.set(null);
 
-    try {
+    await this.action.run(async () => {
       await this.backend.setSnapshotSettings(intervalMinutes, keepDays);
       this.stored.set({ intervalMinutes, keepDays });
       this.saved.set(true);
-    } catch (error) {
-      this.error.set(toAppError(error));
-    } finally {
-      this.busy.set(false);
-    }
+    });
   }
 
   private async load(): Promise<void> {
@@ -135,7 +135,7 @@ export class SnapshotSettings implements OnInit {
       this.interval.set(String(current.intervalMinutes));
       this.days.set(String(current.keepDays));
     } catch (error) {
-      this.error.set(toAppError(error));
+      this.loadError.set(toAppError(error));
     }
   }
 }

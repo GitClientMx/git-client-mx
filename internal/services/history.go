@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"git-client-mx/internal/git"
@@ -169,6 +170,8 @@ type HistoryService struct {
 	// git zoekt (dat doet de eigen mutex van de zoeksessie).
 	searchMu sync.Mutex
 	searches map[string]*searchSession
+	// lineFound telt per repository de commits die de laatste LineHistory al vond; onder searchMu.
+	lineFound map[string]*atomic.Int64
 	// scanChunk is het aantal commits per stap; alleen de tests kiezen een ander getal.
 	scanChunk int
 }
@@ -182,7 +185,7 @@ type logSession struct {
 
 // NewHistoryService maakt een HistoryService.
 func NewHistoryService(workspace *Workspace) *HistoryService {
-	return &HistoryService{workspace: workspace, sessions: map[string]*logSession{}, searches: map[string]*searchSession{}, scanChunk: defaultScanChunk}
+	return &HistoryService{workspace: workspace, sessions: map[string]*logSession{}, searches: map[string]*searchSession{}, lineFound: map[string]*atomic.Int64{}, scanChunk: defaultScanChunk}
 }
 
 // Log geeft limit commits vanaf offset. Pagina's na elkaar opvragen (offset 0, dan waar de vorige

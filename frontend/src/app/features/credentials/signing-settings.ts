@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, WritableSignal, computed, effect, inject, signal, untracked } from '@angular/core';
 
+import { ActionState } from '../../core/state/action-state';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { SignatureStore } from '../../core/state/signature-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
@@ -234,8 +235,12 @@ export class SigningSettings {
   protected readonly allowedSigners = signal(true);
   /** Het verzoek dat de gebruiker nu bekijkt, met wat het verandert. */
   protected readonly pending = signal<Review | null>(null);
-  protected readonly busy = signal(false);
-  protected readonly error = signal<AppError | null>(null);
+  private readonly action = new ActionState();
+  /** Waarom lezen niet lukte; los van de fout van een actie, want lezen loopt buiten een actie. */
+  private readonly loadError = signal<AppError | null>(null);
+
+  protected readonly busy = this.action.busy;
+  protected readonly error = computed(() => this.action.error() ?? this.loadError());
   protected readonly saved = signal(false);
 
   protected readonly errorMessage = errorText(this.error, true);
@@ -333,21 +338,16 @@ export class SigningSettings {
     const root = this.repositories.repository()?.root ?? '';
     const name = this.info()?.keyName ?? '';
 
-    this.busy.set(true);
-    this.error.set(null);
+    this.loadError.set(null);
     this.saved.set(false);
     this.keyNotice.set('');
 
-    try {
+    await this.action.run(async () => {
       const result = await this.backend.addSigningKey(root, name);
       const where = result.page === '' ? support.host : `${support.host} (${result.page})`;
 
       this.keyNotice.set(result.existing ? `${support.host} already has this key.` : `Added ${name} to ${where} as a signing key.`);
-    } catch (error) {
-      this.error.set(toAppError(error));
-    } finally {
-      this.busy.set(false);
-    }
+    });
   }
 
   protected typeLabel(key: SSHKey): string {
@@ -396,21 +396,16 @@ export class SigningSettings {
   /** Vraagt gpg of gpgsm om de geheime sleutels; pas dan start de app dat programma. */
   protected async findGpgKeys(): Promise<void> {
 
-    this.busy.set(true);
-    this.error.set(null);
+    this.loadError.set(null);
     this.saved.set(false);
     this.pending.set(null);
 
-    try {
+    await this.action.run(async () => {
       const keys = await this.backend.gpgKeys(this.gpgFormat());
 
       this.gpgKeys.set(keys);
       this.gpgKey.set((keys.find((key) => !key.expired) ?? keys[0])?.fingerprint ?? '');
-    } catch (error) {
-      this.error.set(toAppError(error));
-    } finally {
-      this.busy.set(false);
-    }
+    });
   }
 
   protected chooseKey(name: string): void {
@@ -445,41 +440,32 @@ export class SigningSettings {
       allowedSigners: action === SigningAction.SigningEnable && this.offerAllowedSigners() && this.allowedSigners(),
     };
 
-    this.busy.set(true);
-    this.error.set(null);
+    this.loadError.set(null);
     this.saved.set(false);
 
-    try {
+    await this.action.run(async () => {
       this.pending.set({ request, plan: await this.backend.planSigning(root, request) });
-    } catch (error) {
-      this.error.set(toAppError(error));
-    } finally {
-      this.busy.set(false);
-    }
+    });
   }
 
   protected async apply(review: Review): Promise<void> {
 
     const root = this.repositories.repository()?.root ?? '';
 
-    this.busy.set(true);
-    this.error.set(null);
+    this.loadError.set(null);
 
-    try {
+    await this.action.run(async () => {
       this.info.set(await this.backend.applySigning(root, review.request));
       this.pending.set(null);
       this.saved.set(true);
       this.signatures.refresh();
-    } catch (error) {
-      this.error.set(toAppError(error));
-    } finally {
-      this.busy.set(false);
-    }
+    });
   }
 
   private async load(root: string): Promise<void> {
 
-    this.error.set(null);
+    this.loadError.set(null);
+    this.action.clear();
     this.saved.set(false);
     this.pending.set(null);
     this.keyNotice.set('');
@@ -499,7 +485,7 @@ export class SigningSettings {
         this.keySupport.set(await this.backend.signingKeySupport(root).catch(() => null));
       }
     } catch (error) {
-      this.error.set(toAppError(error));
+      this.loadError.set(toAppError(error));
     }
   }
 }

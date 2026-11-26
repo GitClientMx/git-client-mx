@@ -147,3 +147,32 @@ func TestTestStemAndGoTestDir(t *testing.T) {
 		t.Errorf("zonder go.mod: %q", got)
 	}
 }
+
+func TestTestsForFileLooksAtNamesNextToTheFile(t *testing.T) {
+	t.Parallel()
+
+	q, dossiers := newDossierEnv(t, nil, nil)
+	ctx := context.Background()
+
+	commitFiles(t, q.root, map[string]string{"go.mod": "module x\n", "pkg/parser.go": "package pkg\n", "pkg/parser_test.go": "package pkg\n", "pkg/other.go": "package pkg\n"})
+
+	found, err := dossiers.TestsForFile(ctx, q.root, "pkg/parser.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found.Tests) != 1 || found.Tests[0].Path != "pkg/parser_test.go" || reasonsOf(found.Tests, "pkg/parser_test.go")[0].Kind != TestReasonName {
+		t.Errorf("tests bij parser.go = %+v", found.Tests)
+	}
+
+	// Een bestand zonder test, en een bestand dat zelf een test is.
+	if found, err = dossiers.TestsForFile(ctx, q.root, "pkg/other.go"); err != nil || len(found.Tests) != 0 {
+		t.Errorf("tests bij other.go = %+v, %v", found.Tests, err)
+	}
+	if found, err = dossiers.TestsForFile(ctx, q.root, "pkg/parser_test.go"); err != nil || len(found.Tests) != 1 || reasonsOf(found.Tests, "pkg/parser_test.go")[0].Kind != TestReasonChanged {
+		t.Errorf("tests bij parser_test.go = %+v, %v", found.Tests, err)
+	}
+
+	if _, err := dossiers.TestsForFile(ctx, q.root, "../buiten.go"); err == nil {
+		t.Error("een pad buiten de repository moet geweigerd worden")
+	}
+}

@@ -102,6 +102,9 @@
                               <span class="card__smell-text mono selectable" [title]="smell.text">{{ smell.text }}</span>
                             }
                           </p>
+                          @if (smellVerdict(item, $index); as verdict) {
+                            <p class="card__smell-verdict" [class.card__smell-verdict--warranted]="verdict.warranted">{{ verdictText(verdict) }}</p>
+                          }
                         }
                         @if (item.smells.length > shownSmells) {
                           <button type="button" class="check__toggle" [attr.aria-expanded]="allSmells().has(item.path)" (click)="toggleSmells(item)">

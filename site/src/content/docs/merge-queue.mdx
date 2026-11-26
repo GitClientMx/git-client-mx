@@ -98,6 +98,11 @@ much faster on Linux. Where you set the test command (**Checks** → **Tests**),
 a **WSL distribution**, or keep **Default distribution**. Like the command, the choice is per repository
 and stored in the app.
 
+When WSL works on your computer and the repository has a test command, the app also asks once:
+**Run tests in WSL (faster)?** It comes when you save the test command, or when you add the first branch to the
+queue. **Run in WSL** switches it on for this repository. **Cancel** keeps `cmd.exe` and the question does not come
+back for this repository; you can still tick **Run in WSL** yourself. The app never switches by itself.
+
 The command then runs in WSL:
 
 - in a login shell (`sh -l`) of that distribution, so write it for Linux, such as `go test ./...` or
@@ -140,6 +145,13 @@ cards and in the dossier straight away; turning it on again shows it from the ne
 smell goes away: the **Scan** below and the warning in Changes stay.
 
 The dossier also has the check **Secrets** with **Scan**, which checks everything the branch added on demand.
+
+When Claude reviews the branch, it also gets the smells (the first 50) and says for each one whether it is
+warranted. Under the smell you read, for example, *Claude: a real concern. The skip hides a failing assertion.*
+or *Claude: probably fine. …*. This is an opinion, not a verdict: it blocks nothing, and it shows up on the card, in
+the dossier and for the agent that reads its own dossier. The smells go to Anthropic with the diff, and only when
+**Confirm before sending** is off, like the review itself; in the preview they are a separate part you can strike
+out, and then Claude judges nothing.
 
 ## The merge dossier
 

@@ -95,6 +95,7 @@
       [canSuggest]="assistant.hasKey()"
       [suggesting]="store.suggesting()"
       [intents]="store.intents()"
+      [explanations]="explanations()"
       (suggest)="suggest($event)"
       (textChange)="store.keepDraft($event)"
       (save)="save($event)"

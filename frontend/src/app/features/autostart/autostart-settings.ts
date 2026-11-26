@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 
+import { ActionState } from '../../core/state/action-state';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { AutostartStatus, Backend } from '../../core/wails/backend';
 import { describeErrorDetailed } from '../../core/wails/error-messages';
@@ -56,8 +57,11 @@ export class AutostartSettings implements OnInit {
   private readonly backend = inject(Backend);
 
   protected readonly status = signal<AutostartStatus | null>(null);
-  protected readonly busy = signal(false);
-  protected readonly error = signal<AppError | null>(null);
+  private readonly action = new ActionState();
+  private readonly loadError = signal<AppError | null>(null);
+
+  protected readonly busy = this.action.busy;
+  protected readonly error = computed(() => this.action.error() ?? this.loadError());
 
   ngOnInit(): void {
 
@@ -69,7 +73,7 @@ export class AutostartSettings implements OnInit {
     try {
       this.status.set(await this.backend.autostartStatus());
     } catch (error) {
-      this.error.set(toAppError(error));
+      this.loadError.set(toAppError(error));
     }
   }
 
@@ -82,23 +86,20 @@ export class AutostartSettings implements OnInit {
 
     const enabled = (event.target as HTMLInputElement).checked;
 
-    this.busy.set(true);
-    this.error.set(null);
+    this.loadError.set(null);
 
-    try {
-      await this.backend.setAutostart(enabled);
-    } catch (error) {
-      this.error.set(toAppError(error));
-    } finally {
-      // Het register is de bron van de waarheid: ook na een fout laat de checkbox zien wat er staat.
-
+    await this.action.run(async () => {
       try {
-        this.status.set(await this.backend.autostartStatus());
-      } catch {
-        // Zonder status blijft de checkbox staan zoals hij was.
-      }
+        await this.backend.setAutostart(enabled);
+      } finally {
+        // Het register is de bron van de waarheid: ook na een fout laat de checkbox zien wat er staat.
 
-      this.busy.set(false);
-    }
+        try {
+          this.status.set(await this.backend.autostartStatus());
+        } catch {
+          // Zonder status blijft de checkbox staan zoals hij was.
+        }
+      }
+    });
   }
 }

@@ -71,6 +71,8 @@ export class LineHistoryPanel {
 
     return since === null ? '' : formatSeconds(Math.max(0, Math.floor((this.now() - since) / 1000)));
   });
+  /** Hoeveel commits git tot nu toe vond; git geeft geen totaal, dus alleen deze teller. */
+  protected readonly found = signal(0);
   private readonly since = signal<number | null>(null);
   private readonly now = signal(Date.now());
   /** Telt op bij Opnieuw, zodat dezelfde vraag nog eens loopt. */
@@ -137,12 +139,17 @@ export class LineHistoryPanel {
       untracked(() => void this.load(root, query));
     });
 
-    // De klok loopt alleen tijdens het zoeken.
+    // De klok loopt alleen tijdens het zoeken, en met elke tik vragen we hoeveel commits er al zijn.
     effect((onCleanup) => {
       if (this.loading()) {
+        const root = untracked(() => this.repositories.repository()?.root);
+
         this.now.set(Date.now());
 
-        const timer = setInterval(() => this.now.set(Date.now()), 1000);
+        const timer = setInterval(() => {
+          this.now.set(Date.now());
+          void this.pollFound(root);
+        }, 1000);
 
         onCleanup(() => clearInterval(timer));
       }
@@ -200,6 +207,23 @@ export class LineHistoryPanel {
     }
   }
 
+  private async pollFound(root: string | undefined): Promise<void> {
+
+    if (root === undefined) {
+      return;
+    }
+
+    try {
+      const progress = await this.backend.lineHistoryProgress(root);
+
+      if (this.loading()) {
+        this.found.set(progress.found);
+      }
+    } catch {
+      // Voortgang is een extraatje: zonder teller zoekt git gewoon door.
+    }
+  }
+
   private async load(root: string | undefined, query: LineHistoryQuery | null): Promise<void> {
 
     this.running?.cancel();
@@ -208,6 +232,7 @@ export class LineHistoryPanel {
     this.error.set(null);
     this.stopped.set(false);
     this.loading.set(false);
+    this.found.set(0);
 
     if (root === undefined || query === null) {
       return;

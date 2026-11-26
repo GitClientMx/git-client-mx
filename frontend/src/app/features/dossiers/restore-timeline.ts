@@ -1,4 +1,4 @@
-import { ReflogEntry, Snapshot, SnapshotReason, UndoItem } from '../../core/wails/backend';
+import { RelatedTests, ReflogEntry, Snapshot, SnapshotReason, UndoItem, WorktreeOverlap } from '../../core/wails/backend';
 import { describeBlocked, describeUndo } from '../../core/state/undo-store';
 import { DossierStep, step } from '../../shared/dossier/dossier-step';
 import { listText, plural } from '../../shared/format';
@@ -89,6 +89,34 @@ export function buildTimeline(undo: readonly UndoItem[], snapshots: readonly Sna
   return moments.sort((a, b) => b.at.getTime() - a.at.getTime());
 }
 
+/**
+ * De momenten die bij de zoekopdracht horen: elk woord moet ergens voorkomen, zonder letten op hoofdletters, in de titel, de uitleg, de
+ * bestandsnamen van een snapshot (de eerste paden die hij bewaarde), de opdracht van de agent erbij, of bij een verloren commit in zijn
+ * hash en bericht. Een lege opdracht laat alles zien.
+ */
+export function searchMoments(moments: readonly Moment[], query: string): Moment[] {
+
+  const words = query.toLowerCase().split(/\s+/).filter((word) => word !== '');
+
+  if (words.length === 0) {
+    return [...moments];
+  }
+
+  return moments.filter((moment) => {
+    const text = [
+      moment.title,
+      moment.detail,
+      ...(moment.snapshot?.files ?? []),
+      moment.snapshot?.prompt ?? '',
+      moment.lost?.hash ?? '',
+      moment.lost?.subject ?? '',
+      moment.lost?.message ?? '',
+    ].join('\n').toLowerCase();
+
+    return words.every((word) => text.includes(word));
+  });
+}
+
 /** De momenten per dag, zoals de tijdlijn ze toont. */
 export function groupByDay(moments: readonly Moment[], now: Date = new Date()): MomentDay[] {
 
@@ -165,6 +193,39 @@ export function restoreEvidence(moment: Moment): EvidenceItem[] {
   const order: Record<EvidenceItem['tone'], number> = { danger: 0, warning: 1, accent: 2, success: 3, muted: 4 };
 
   return items.sort((a, b) => order[a.tone] - order[b.tone]);
+}
+
+/**
+ * Wat terugzetten van één bestand raakt: een agent die het bestand nu ook bewerkt (uit `editing` van deze worktree), en de tests
+ * die bij het bestand horen. Wat tegenhoudt staat bovenaan, zoals bij het andere bewijs.
+ */
+export function fileEvidence(file: string, editing: readonly WorktreeOverlap[], tests: RelatedTests | null): EvidenceItem[] {
+
+  const items: EvidenceItem[] = [];
+
+  for (const editor of editing.filter((overlap) => overlap.files.includes(file))) {
+    items.push({
+      id: `editing:${editor.path}`,
+      tone: 'warning',
+      icon: 'branch',
+      heading: `${editor.name} edits this file too`,
+      detail: 'Restoring replaces your copy; what the agent changes in its own worktree is not touched',
+    });
+  }
+
+  const names = (tests?.tests ?? []).map((test) => test.path.split('/').pop() ?? test.path);
+
+  if (names.length > 0) {
+    items.push({
+      id: 'tests',
+      tone: 'accent',
+      icon: 'check',
+      heading: `${plural(names.length, 'test')} next to this file`,
+      detail: `${listText(names.slice(0, 3))}${names.length > 3 ? ` and ${names.length - 3} more` : ''}: run them after you restore it`,
+    });
+  }
+
+  return items;
 }
 
 /** "Today", "Yesterday", of de datum zoals "Mon 16 Nov". */

@@ -36,7 +36,7 @@ export class MergeQueueStore {
   /** Het testcommando van deze repository; leeg betekent geen tests. */
   readonly testCommand = computed(() => this.listState()?.testCommand ?? '');
   /** Waar het testcommando draait: in de shell van de app, of in WSL (met een distributie of de standaard). */
-  readonly testEnvironment = computed<TestEnvironment>(() => this.listState()?.testEnvironment ?? { wsl: false, distro: '' });
+  readonly testEnvironment = computed<TestEnvironment>(() => this.listState()?.testEnvironment ?? { wsl: false, distro: '', declined: false });
   /** Of de tests hier in WSL kunnen draaien: alleen in de desktop-app op Windows. */
   readonly wslSupported = computed(() => this.listState()?.wslSupported ?? false);
   /** Hoe vaak de wachtrij een fout hoogstens vanzelf aan de agent doorgeeft; 0 is uit. */

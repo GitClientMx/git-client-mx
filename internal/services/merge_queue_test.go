@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -126,13 +127,16 @@ func (f *fakeTestCommands) SetAutoFeedbackAttempts(repository string, attempts i
 type fakeReviewer struct {
 	mu      sync.Mutex
 	reviews []string
+	// smells zijn per review de smells die hij meekreeg.
+	smells  [][]QueueSmell
 	gate    chan struct{}
 	finding *QueueFinding
 }
 
-func (f *fakeReviewer) ReviewBranch(ctx context.Context, _, base, head, branch string) (QueueReview, error) {
+func (f *fakeReviewer) ReviewBranch(ctx context.Context, _, base, head, branch string, smells []QueueSmell) (QueueReview, error) {
 	f.mu.Lock()
 	f.reviews = append(f.reviews, branch+" "+base+".."+head)
+	f.smells = append(f.smells, smells)
 	gate, finding := f.gate, QueueFinding{Severity: "info", File: "b.txt", Message: "ok"}
 	if f.finding != nil {
 		finding = *f.finding
@@ -369,6 +373,14 @@ func TestMergeQueueFindsSmellsInTheTrialMerge(t *testing.T) {
 	// Zonder tekenen een lege lijst, geen nil: de frontend rekent op een array.
 	if got := itemOf(t, list, "two").Smells; got == nil || len(got) != 0 {
 		t.Errorf("two.Smells = %#v", got)
+	}
+
+	// Claude krijgt dezelfde tekens mee voor zijn oordeel, ook voor wat de review van two meegaf: leeg.
+	q.reviewer.mu.Lock()
+	gotSmells := slices.Clone(q.reviewer.smells)
+	q.reviewer.mu.Unlock()
+	if !slices.ContainsFunc(gotSmells, func(given []QueueSmell) bool { return reflect.DeepEqual(given, want) }) {
+		t.Errorf("the reviewer got %+v, want one review with %+v", gotSmells, want)
 	}
 
 	// Opnieuw beginnen gooit de oude tekenen weg.

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 
+import { ActionState } from '../../core/state/action-state';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, IdentityInfo, IdentityScope } from '../../core/wails/backend';
@@ -112,8 +113,12 @@ export class IdentitySettings {
   protected readonly own = signal(false);
   protected readonly localName = signal('');
   protected readonly localEmail = signal('');
-  protected readonly busy = signal(false);
-  protected readonly error = signal<AppError | null>(null);
+  private readonly action = new ActionState();
+  /** Waarom lezen niet lukte; los van de fout van opslaan, want lezen loopt buiten een actie. */
+  private readonly loadError = signal<AppError | null>(null);
+
+  protected readonly busy = this.action.busy;
+  protected readonly error = computed(() => this.action.error() ?? this.loadError());
   protected readonly saved = signal(false);
 
   protected readonly errorMessage = errorText(this.error, true);
@@ -182,13 +187,14 @@ export class IdentitySettings {
 
   private async load(root: string): Promise<void> {
 
-    this.error.set(null);
+    this.loadError.set(null);
+    this.action.clear();
     this.saved.set(false);
 
     try {
       this.apply(await this.backend.identity(root));
     } catch (error) {
-      this.error.set(toAppError(error));
+      this.loadError.set(toAppError(error));
     }
   }
 
@@ -196,20 +202,15 @@ export class IdentitySettings {
 
     const root = this.repositories.repository()?.root ?? '';
 
-    this.busy.set(true);
-    this.error.set(null);
+    this.loadError.set(null);
     this.saved.set(false);
 
-    try {
+    await this.action.run(async () => {
       // Na een globale wijziging ook de repository opnieuw lezen: wat daar geldt, kan mee veranderen.
       await this.backend.setIdentity(root, scope, name.trim(), email.trim());
       this.apply(await this.backend.identity(root));
       this.saved.set(true);
-    } catch (error) {
-      this.error.set(toAppError(error));
-    } finally {
-      this.busy.set(false);
-    }
+    });
   }
 
   private apply(info: IdentityInfo): void {

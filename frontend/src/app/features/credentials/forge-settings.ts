@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 
+import { ActionState } from '../../core/state/action-state';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, ForgeAccount } from '../../core/wails/backend';
@@ -148,9 +149,13 @@ export class ForgeSettings {
   protected readonly value = inputValue;
 
   protected readonly accounts = signal<ForgeAccount[] | null>(null);
-  protected readonly busy = signal(false);
+  private readonly action = new ActionState();
+  /** Waarom de lijst niet te laden was; los van de fout van een actie, want laden loopt ook buiten een actie. */
+  private readonly loadError = signal<AppError | null>(null);
+
+  protected readonly busy = this.action.busy;
   protected readonly saved = signal(false);
-  protected readonly error = signal<AppError | null>(null);
+  protected readonly error = computed(() => this.action.error() ?? this.loadError());
   protected readonly errorMessage = errorText(this.error, true);
   protected readonly newHost = signal('');
   protected readonly newKind = signal('');
@@ -233,23 +238,16 @@ export class ForgeSettings {
 
   private async act(task: () => Promise<void>): Promise<boolean> {
 
-    this.busy.set(true);
-    this.error.set(null);
+    this.loadError.set(null);
     this.saved.set(false);
 
-    try {
+    const result = await this.action.run(async () => {
       await task();
       await this.load(this.repositories.repository()?.root ?? '');
       this.saved.set(true);
+    });
 
-      return true;
-    } catch (error) {
-      this.error.set(toAppError(error));
-
-      return false;
-    } finally {
-      this.busy.set(false);
-    }
+    return result.ok;
   }
 
   private async load(root: string): Promise<void> {
@@ -257,7 +255,7 @@ export class ForgeSettings {
     try {
       this.accounts.set(await this.backend.forgeAccounts(root));
     } catch (error) {
-      this.error.set(toAppError(error));
+      this.loadError.set(toAppError(error));
     }
   }
 }

@@ -2,7 +2,7 @@ import { SnapshotReason, UndoItem, UndoKind } from '../../core/wails/backend';
 import { stepSummary } from '../../shared/dossier/dossier-step';
 import { reflogEntry } from '../../testing/fake-reflog';
 import { snapshot } from '../../testing/fake-snapshot';
-import { buildTimeline, dayLabel, groupByDay, restoreEvidence, restoreSteps } from './restore-timeline';
+import { buildTimeline, dayLabel, fileEvidence, groupByDay, restoreEvidence, restoreSteps, searchMoments } from './restore-timeline';
 
 function undoItem(id: string, overrides: Partial<UndoItem> = {}): UndoItem {
 
@@ -76,6 +76,34 @@ describe('restore-timeline', () => {
     const [moment] = buildTimeline([], [], [reflogEntry('c1', { lost: true, ref: 'refs/heads/main', message: 'reset: moving to HEAD~1' })]);
 
     expect(restoreEvidence(moment).map((item) => item.heading)).toEqual(['On no branch anymore', 'Left refs/heads/main']);
+  });
+
+  it('zoekt woorden in bestandsnamen, berichten en de opdracht van de agent, zonder op hoofdletters te letten', () => {
+    const moments = buildTimeline(
+      [undoItem('1', { title: 'Discard changes in cache.ts' })],
+      [snapshot('s1', { reason: SnapshotReason.SnapshotReset, files: ['src/ranking.ts'], prompt: 'Speed up the Ranking' })],
+      [reflogEntry('c1', { lost: true, subject: 'Try a faster parser', message: 'reset: moving to HEAD~1' })],
+    );
+    const titles = (query: string): string[] => searchMoments(moments, query).map((moment) => moment.kind);
+
+    expect(titles('')).toEqual(titles('   '));
+    expect(titles('')).toHaveLength(3);
+    expect(titles('src/RANKING')).toEqual(['snapshot']);
+    expect(titles('speed ranking')).toEqual(['snapshot']);
+    expect(titles('faster parser')).toEqual(['lost']);
+    expect(titles('cache')).toEqual(['undo']);
+    expect(titles('cache parser')).toEqual([]);
+  });
+
+  it('zet een agent die het bestand ook bewerkt en de tests naast het bestand in het bewijs van één bestand', () => {
+    const editing = [{ name: 'rate-limit', path: '/w/rate-limit', files: ['src/a.ts', 'src/b.ts'] }, { name: 'other', path: '/w/other', files: ['src/c.ts'] }];
+    const tests = { tests: [{ path: 'src/a.test.ts', reasons: [], runnable: false }], more: 0, command: '', unrunnable: 0 };
+
+    expect(fileEvidence('src/a.ts', editing, tests).map((item) => [item.tone, item.heading])).toEqual([
+      ['warning', 'rate-limit edits this file too'],
+      ['accent', '1 test next to this file'],
+    ]);
+    expect(fileEvidence('src/z.ts', editing, null)).toEqual([]);
   });
 
   it('zet Compare aan de beurt zodra er iets gekozen is', () => {

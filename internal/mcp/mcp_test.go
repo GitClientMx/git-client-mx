@@ -983,3 +983,39 @@ func (n *recordingNotifier) wait(t *testing.T, name string) any {
 
 	return nil
 }
+
+func TestReportStatusWithAPlan(t *testing.T) {
+	t.Parallel()
+
+	r := newRepo(t)
+	ctx := context.Background()
+	worktree := filepath.Join(r.dir, ".claude", "worktrees", "p")
+	r.git("worktree", "add", "--quiet", "-b", "agent/p", worktree)
+
+	path, err := json.Marshal(worktree)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	r.ok("report_status", `{"worktree":`+string(path)+`,"state":"working","plan":["Read","Write","Test"],"step":2}`)
+	// Een latere melding hoeft het plan niet te herhalen.
+	r.ok("report_status", `{"worktree":`+string(path)+`,"state":"waiting","message":"Which one?","step":3}`)
+
+	list, err := services.NewWorktreeService(r.workspace, nil, nil, nil, r.statuses).List(ctx, r.app.state.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got *services.AgentStatus
+	for _, info := range list.Worktrees {
+		if info.Name == "p" {
+			got = info.Status
+		}
+	}
+	if got == nil || len(got.Plan) != 3 || got.Step != 3 || got.State != services.AgentWaiting {
+		t.Errorf("status met plan = %+v", got)
+	}
+
+	if text, failed := r.call("report_status", `{"worktree":`+string(path)+`,"state":"working","plan":["a"],"step":5}`); !failed {
+		t.Errorf("een stap buiten het plan lukte: %s", text)
+	}
+}
