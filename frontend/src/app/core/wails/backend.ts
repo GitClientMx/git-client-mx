@@ -367,6 +367,7 @@ export type {
   PendingBackport,
   Structure,
   StructureBlock,
+  StructureFunction,
   StructureLines,
   StructureMove,
   StructureSpan,

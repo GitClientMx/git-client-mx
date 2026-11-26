@@ -154,6 +154,13 @@ export class StructureSummary {
       }
     }
 
+    // Go-functies die alleen van naam of van bestand veranderden (herkend met een parser).
+    const functions = structure.functions.filter((f) => f.newPath === path || f.oldPath === path);
+
+    for (const fn of functions) {
+      here.push(describeFunction(fn, path));
+    }
+
     for (const block of blocks) {
       const from = block.fromPath === path ? 'here' : `${short(block.fromPath)}:${block.fromStart}`;
       const to = block.toPath === path ? `line ${block.toStart}` : `${short(block.toPath)}:${block.toStart}`;
@@ -164,13 +171,19 @@ export class StructureSummary {
     // De rest van de wijziging, kort.
     const otherMoves = structure.moved.filter((m) => m.newPath !== path);
     const otherReformatted = structure.reformatted.filter((p) => p !== path);
+    const otherFunctions = structure.functions.filter((f) => !functions.includes(f));
     const elsewhere = [
       otherMoves.length > 0 ? `${plural(otherMoves.length, 'file')} only moved` : '',
       otherReformatted.length > 0 ? `${plural(otherReformatted.length, 'file')} only reformatted` : '',
+      otherFunctions.length > 0 ? `${plural(otherFunctions.length, 'function')} renamed or moved` : '',
     ].filter((part) => part !== '');
 
     for (const m of otherMoves) {
       details.push({ text: `${short(m.oldPath)} → ${short(m.newPath)}${m.copy ? ' (copy)' : ''}`, title: `${m.oldPath} → ${m.newPath}` });
+    }
+
+    for (const fn of structure.functions) {
+      details.push({ text: `${fn.oldName} → ${fn.name} (${fn.kind})`, title: `${fn.oldPath} → ${fn.newPath}` });
     }
 
     for (const p of otherReformatted) {
@@ -195,6 +208,22 @@ export class StructureSummary {
 
     return { text: parts.join(' · '), details: shown };
   });
+}
+
+/** Eén zin over een functie in dit bestand die alleen van naam of van bestand veranderde. */
+function describeFunction(fn: Structure['functions'][number], path: string | null): string {
+
+  const from = fn.oldPath === path ? 'here' : short(fn.oldPath);
+  const to = fn.newPath === path ? 'here' : short(fn.newPath);
+
+  switch (fn.kind) {
+    case 'renamed':
+      return `${fn.oldName} was renamed to ${fn.name}; the body is the same`;
+    case 'moved':
+      return fn.newPath === path ? `${fn.name} was moved here from ${from}; the body is the same` : `${fn.name} was moved to ${to}; the body is the same`;
+    default:
+      return `${fn.oldName} was moved and renamed to ${fn.name} (${from} → ${to}); the body is the same`;
+  }
 }
 
 /** Een pad kort: de naam, met de map erbij als die er is (`changes/commit-panel.ts`). */

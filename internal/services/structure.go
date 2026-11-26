@@ -40,6 +40,16 @@ type StructureBlock struct {
 	Lines     int    `json:"lines"`
 }
 
+// StructureFunction is een Go-functie die alleen van naam of van bestand veranderde.
+type StructureFunction struct {
+	// Kind is "renamed", "moved" of "moved and renamed".
+	Kind    string `json:"kind"`
+	Name    string `json:"name"`
+	OldName string `json:"oldName"`
+	OldPath string `json:"oldPath"`
+	NewPath string `json:"newPath"`
+}
+
 // Structure is wat git aan een reeks wijzigingen herkent.
 type Structure struct {
 	// Moved zijn de bestanden die alleen verplaatst of gekopieerd zijn.
@@ -52,6 +62,8 @@ type Structure struct {
 	Lines []StructureLines `json:"lines"`
 	// MovedLines is het aantal verplaatste regels aan de nieuwe kant.
 	MovedLines int `json:"movedLines"`
+	// Functions zijn de Go-functies die alleen van naam of van bestand veranderden.
+	Functions []StructureFunction `json:"functions"`
 	// TooLarge: de diff was te groot om op verplaatste blokken te onderzoeken.
 	TooLarge bool `json:"tooLarge"`
 }
@@ -124,6 +136,7 @@ func toStructure(in git.Structure) Structure {
 		Reformatted: nonNil(in.Reformatted),
 		Blocks:      make([]StructureBlock, 0, len(in.Blocks)),
 		Lines:       make([]StructureLines, 0, len(in.Lines)),
+		Functions:   make([]StructureFunction, 0, len(in.Functions)),
 		MovedLines:  in.MovedLines,
 		TooLarge:    in.TooLarge,
 	}
@@ -133,6 +146,9 @@ func toStructure(in git.Structure) Structure {
 	}
 	for _, block := range in.Blocks {
 		out.Blocks = append(out.Blocks, StructureBlock(block))
+	}
+	for _, fn := range in.Functions {
+		out.Functions = append(out.Functions, StructureFunction(fn))
 	}
 	for _, file := range in.Lines {
 		out.Lines = append(out.Lines, StructureLines{Path: file.Path, Old: toSpans(file.Old), New: toSpans(file.New)})
