@@ -59,19 +59,18 @@ has something, and it never makes anything up:
 
 1. **Request** and the short hash of a commit: the question and approach that an agent recorded for the commits of that side that touched
    the file (see [Why this commit](../history/#why-this-commit));
-2. otherwise **Agent task**: the task that a best-of-N group gave the agent of that branch;
+2. otherwise **Agent task**: the task that a best-of-N group gave the agent of that branch, or else the task the [prompt library](../learn-from-agents/) stored for that branch (an agent you started on its own with New agent or the task queue);
 3. otherwise **Commit** and the short hash: the subject line of the commit;
 4. otherwise nothing.
 
 At most three lines per side are shown, and *and N more* says how many were left out. Hover for the whole text. Two limits to know: a task only comes from
-a best-of-N group, not from an agent you started on its own (a single agent has no stored task); and in a rebase the notes belong to the original commits, so *ours* falls back to the
-commit message.
+a branch the app knows: a branch you made yourself has no stored task; and the intent shows what a side *asked for*, not which lines of the file it touched, so read it as context, not as proof. In a rebase the notes belong to the original commits. For *ours* the app looks up the original of every commit the rebase has already replayed, and shows its note.
 
 ### Let Claude suggest a resolution
 
 With an Anthropic API key in **Settings**, the toolbar has **Suggest with Claude**. Claude proposes a
 result for every conflict and explains each choice. It gets the intent of both sides too (after secrets are removed),
-and is told to say so when the two intents exclude each other, in which case the choice is yours. There is no separate flag for that, only its explanation. Nothing is saved: you read the suggestion, change
+and is told to flag it when the two intents exclude each other. Then a warning appears above the editor: *The intents of both sides exclude each other* in the conflicts it names, and the explanation says what each side wanted and which one Claude kept. The choice is yours. The app only accepts that flag when both sides had an intent and you did not strike it out of what is sent. Nothing is saved: you read the suggestion, change
 it if you like (`Ctrl+Z` undoes it) and save it yourself. The file is sent to Anthropic for this, so
 leave it out for files you can't share.
 

@@ -1,8 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
 
-import { HOTSPOT_MONTHS, HotspotStore } from '../../core/state/hotspot-store';
-import { Hotspot, RiskLevel } from '../../core/wails/backend';
+import { DEFAULT_HOTSPOT_THRESHOLDS, HOTSPOT_MONTHS, HotspotStore } from '../../core/state/hotspot-store';
+import { Hotspot, HotspotThresholds, RiskLevel } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { formatSize, inputValue, plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
@@ -15,6 +15,28 @@ interface Column {
   title: string;
   end?: boolean;
 }
+
+/** Een drempel die de gebruiker kan zetten; `fallback` is de standaard, als voorbeeld in het veld. */
+interface ThresholdField {
+  key: keyof HotspotThresholds;
+  label: string;
+  fallback: string;
+}
+
+function thresholdField(key: keyof HotspotThresholds, label: string): ThresholdField {
+
+  return { key, label, fallback: String(DEFAULT_HOTSPOT_THRESHOLDS[key]) };
+}
+
+const THRESHOLD_FIELDS: readonly ThresholdField[] = [
+  thresholdField('commitsMedium', 'Commits: medium from'),
+  thresholdField('commitsHigh', 'Commits: high from'),
+  thresholdField('authorsMedium', 'Authors: medium from'),
+  thresholdField('authorsHigh', 'Authors: high from'),
+  thresholdField('fixesMedium', 'Fixes and reverts: medium from'),
+  thresholdField('fixesHigh', 'Fixes and reverts: high from'),
+  thresholdField('largeKb', 'Large file from (kB)'),
+];
 
 const COLUMNS: readonly Column[] = [
   { id: 'path', label: 'Name', title: 'Sort by path' },
@@ -48,6 +70,7 @@ export class HotspotsTab {
   readonly openFile = output<string>();
 
   protected readonly columns = COLUMNS;
+  protected readonly thresholdFields = THRESHOLD_FIELDS;
   protected readonly monthChoices = HOTSPOT_MONTHS;
   protected readonly risks = RiskLevel;
   protected readonly sort = signal<HotspotSort>(DEFAULT_HOTSPOT_SORT);
@@ -67,6 +90,10 @@ export class HotspotsTab {
     }
 
     const parts = [`${plural(report.commits, 'commit')} in the last ${plural(report.months, 'month')}`];
+
+    if (this.store.allBranches()) {
+      parts[0] += ' on all branches';
+    }
 
     if (report.truncated) {
       parts.push('older commits in this window were left out');
@@ -108,6 +135,21 @@ export class HotspotsTab {
   protected onMonths(event: Event): void {
 
     this.store.setMonths(Number(inputValue(event)));
+  }
+
+  protected onFollowRenames(event: Event): void {
+
+    this.store.setFollowRenames((event.target as HTMLInputElement).checked);
+  }
+
+  protected onAllBranches(event: Event): void {
+
+    this.store.setAllBranches((event.target as HTMLInputElement).checked);
+  }
+
+  protected onThreshold(key: keyof HotspotThresholds, event: Event): void {
+
+    this.store.setThreshold(key, Number(inputValue(event)));
   }
 
   protected label(file: Hotspot): string {

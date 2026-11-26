@@ -37,6 +37,10 @@ export class ConflictPanel {
 
   /** De uitleg bij het laatste voorstel van Claude, per conflict. */
   protected readonly explanations = signal<string[] | null>(null);
+  /** Per conflict: Claude zegt dat de intenties van beide kanten elkaar uitsluiten en koos er een. */
+  protected readonly exclusions = signal<boolean[]>([]);
+  /** De nummers (vanaf 1) van de conflicten waar de intenties elkaar uitsluiten, voor de waarschuwing. */
+  protected readonly excludingBlocks = computed(() => this.exclusions().flatMap((excluding, index) => (excluding ? [index + 1] : [])));
   /** Het voorstel kwam, maar de tekst was intussen veranderd. */
   protected readonly outdated = signal(false);
   protected readonly suggestErrorMessage = computed(() => {
@@ -69,6 +73,7 @@ export class ConflictPanel {
     effect(() => {
       this.store.file();
       this.explanations.set(null);
+      this.exclusions.set([]);
       this.outdated.set(false);
     });
   }
@@ -76,6 +81,8 @@ export class ConflictPanel {
   protected async suggest(text: string): Promise<void> {
 
     this.explanations.set(null);
+
+    this.exclusions.set([]);
     this.outdated.set(false);
 
     const blocks = await this.store.suggest(text, sentGate(this.dialog));
@@ -86,6 +93,7 @@ export class ConflictPanel {
 
     if (this.editor()?.applySuggestions(blocks.map((block) => block.text)) === true) {
       this.explanations.set(blocks.map((block) => block.explanation));
+      this.exclusions.set(blocks.map((block) => block.intentsExclude));
     } else {
       this.outdated.set(true);
     }
@@ -94,6 +102,8 @@ export class ConflictPanel {
   protected dismissSuggestion(): void {
 
     this.explanations.set(null);
+
+    this.exclusions.set([]);
     this.outdated.set(false);
     this.store.dismissSuggestError();
   }

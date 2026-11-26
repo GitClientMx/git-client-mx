@@ -203,3 +203,11 @@ Claude is een kleine uitbreiding van de prompt.
 commitbericht, en als dat ook leeg is, niets: geen verzonnen tekst.
 
 **Status (21 nov. 2026).** Eerste stap en prompt-uitbreiding gebouwd: de intentie per kant boven het conflict in de merge-editor (intent-note, anders opdracht van de Best-of-N-groep, anders commitbericht, anders niets) en mee in het voorstel van Claude via `internal/redact`, met de instructie te melden als de intenties elkaar uitsluiten. Open: de opdracht komt alleen uit Best-of-N-groepen (een losse agent-worktree heeft geen opgeslagen opdracht); bij een rebase staan de notes op de originele commits, dus "ons" valt daar terug op het commitbericht; er is geen aparte vlag voor uitsluitende intenties, alleen de uitleg van Claude.
+
+**Status (26 nov. 2026, vervolg).** De drie open punten zijn af.
+
+- *De opdracht van een losse agent.* `ConflictService.agentTask` kijkt eerst naar de Best-of-N-groep en dan naar de promptbibliotheek van 63: de nieuwste opdracht voor de branch (`KeepConflictPromptsIn`, gevoed door de instellingen). Een lege opdracht telt niet.
+- *Rebase.* `git.Operation.OrigHead` en `Runner.RewrittenCommits` (`rebase-merge/rewritten-list`, `rebase-apply/rewritten`) geven bij een rebase de originele commit van elke commit die al opnieuw is gemaakt. "Ons" bestaat nu uit de commits die het bestand raakten sinds het afsplitspunt van de branch (net als bij een merge), en de note van het origineel gaat voor. Zonder afsplitspunt valt het terug op HEAD zelf.
+- *De vlag.* `BlockResolution.IntentsExclude` komt uit het veld `intentsExclude` in het antwoord van Claude. `CompleteResolution` zet hem terug op onwaar als Claude niet de intenties van allebei de kanten kreeg (een kant "not known", of het stuk doorgestreept): wie een intentie niet las, kan haar niet tegenspreken. De merge-editor toont een waarschuwing boven het voorstel met de nummers van de conflicten, en markeert de uitleg van die conflicten.
+
+Bewust niet: de intentie per hunk toewijzen met blame. De intentie hoort bij de commits die het bestand raakten, niet bij de regels van het conflict; de handleiding zegt dat.

@@ -78,7 +78,10 @@ type ServiceOptions struct {
 	// Tour geeft de kaart van de Repository tour van de repository in root (TourService.Tour); nil betekent dat de
 	// samenvatting niet kan.
 	Tour func(ctx context.Context, root string) (services.Tour, error)
-	Emit func(Event)
+	// Handover geeft de overdrachtsnotitie van de agent in de worktree op path (HandoverService.Note); nil betekent dat
+	// de samenvatting van een overdracht niet kan.
+	Handover func(ctx context.Context, root, path string) (services.Handover, error)
+	Emit     func(Event)
 	// Client gaat naar de Manager en TestKey; voor de tests.
 	Client []option.RequestOption
 	// LocalTimeout is de tijd voor een aanroep van het lokale model; nul betekent de standaard. Voor de tests.

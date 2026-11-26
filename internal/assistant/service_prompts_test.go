@@ -124,11 +124,12 @@ func TestEveryRouteRefusesWhileConfirming(t *testing.T) {
 			_, err := s.ReviewBranch(ctx, dir, dossier.BaseCommit, dossier.Head, "agent/x", nil)
 			return err
 		},
-		"merge":   func() error { _, err := s.WriteMergeMessage(ctx, dir, dossier); return err },
-		"scope":   func() error { _, err := s.CheckScope(ctx, dir, dossier); return err },
-		"rules":   func() error { _, err := s.SuggestRules(ctx, dir); return err },
-		"history": func() error { _, err := s.AskHistory(ctx, dir, "Waarom?"); return err },
-		"commit":  func() error { _, err := s.SuggestCommitMessage(ctx, dir); return err },
+		"merge":    func() error { _, err := s.WriteMergeMessage(ctx, dir, dossier); return err },
+		"scope":    func() error { _, err := s.CheckScope(ctx, dir, dossier); return err },
+		"rules":    func() error { _, err := s.SuggestRules(ctx, dir); return err },
+		"history":  func() error { _, err := s.AskHistory(ctx, dir, "Waarom?"); return err },
+		"handover": func() error { _, err := s.SummarizeHandover(ctx, dir, dir); return err },
+		"commit":   func() error { _, err := s.SuggestCommitMessage(ctx, dir); return err },
 	}
 
 	for name, route := range routes {

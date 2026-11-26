@@ -362,3 +362,67 @@ func TestHasConflictMarkers(t *testing.T) {
 		}
 	}
 }
+
+func TestReadRewrittenMapsNewCommitsToTheirOriginals(t *testing.T) {
+	t.Parallel()
+
+	gitDir := t.TempDir()
+	old1, new1 := strings.Repeat("a", 40), strings.Repeat("b", 40)
+	old2, new2 := strings.Repeat("c", 40), strings.Repeat("d", 40)
+
+	if got := ReadRewritten(gitDir); len(got) != 0 {
+		t.Errorf("without a rebase = %v, want nothing", got)
+	}
+
+	if err := os.MkdirAll(filepath.Join(gitDir, "rebase-merge"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	// Een regel met extra velden, een kapotte regel, en een commit die niet veranderde, horen er niet in.
+	list := old1 + " " + new1 + "\n" + old2 + " " + new2 + " extra\nkapot\n" + old1 + " " + old1 + "\n"
+	if err := os.WriteFile(filepath.Join(gitDir, "rebase-merge", "rewritten-list"), []byte(list), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	got := ReadRewritten(gitDir)
+	if len(got) != 2 || got[new1] != old1 || got[new2] != old2 {
+		t.Errorf("ReadRewritten = %v", got)
+	}
+
+	if err := os.WriteFile(filepath.Join(gitDir, "rebase-merge", "orig-head"), []byte(old2+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(gitDir, "rebase-merge", "onto"), []byte(new1+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if op := ReadOperation(gitDir); op.Kind != OperationRebase || op.OrigHead != old2 || op.Onto != new1 {
+		t.Errorf("ReadOperation = %+v, want a rebase with orig-head %s and onto %s", op, old2, new1)
+	}
+}
+
+func TestRewrittenCommitsDuringARealRebase(t *testing.T) {
+	t.Parallel()
+
+	dir := newRepo(t)
+	commit(t, dir, "a.txt", "een\ntwee\ndrie\n")
+	git(t, dir, "switch", "--quiet", "-c", "feature")
+	first := commit(t, dir, "a.txt", "EEN\ntwee\ndrie\n")
+	commit(t, dir, "a.txt", "EEN\ntwee\nDRIE van feature\n")
+	git(t, dir, "switch", "--quiet", "main")
+	commit(t, dir, "a.txt", "een\ntwee\ndrie van main\n")
+	git(t, dir, "switch", "--quiet", "feature")
+
+	if err := NewRunner().Rebase(context.Background(), dir, "main"); err == nil {
+		t.Fatal("de rebase moest op een conflict stoppen")
+	}
+
+	origins := NewRunner().RewrittenCommits(context.Background(), dir)
+	var found bool
+	for rewritten, original := range origins {
+		if original == first && rewritten != first {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("RewrittenCommits = %v, want the first commit (%s) as the original of its replayed copy", origins, first)
+	}
+}

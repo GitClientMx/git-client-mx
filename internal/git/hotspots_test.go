@@ -169,3 +169,101 @@ func TestFileChurnsPathWithSpacesAndUnicode(t *testing.T) {
 		t.Errorf("files = %+v", report.Files)
 	}
 }
+
+func TestFileChurnsFollowRenames(t *testing.T) {
+	dir := newRepo(t)
+	churnCommit(t, dir, "ann", "Add old", map[string]string{"old.go": "a\n"})
+	churnCommit(t, dir, "bob", "Tweak old", map[string]string{"old.go": "a\nb\nc\nd\n"})
+	git(t, dir, "mv", "old.go", "new.go")
+	git(t, dir, "commit", "--quiet", "--no-gpg-sign", "-m", "Rename old to new")
+	churnCommit(t, dir, "cas", "Tweak new", map[string]string{"new.go": "a\nb\nc\nd\ne\n"})
+
+	plain, err := NewRunner().FileChurns(context.Background(), dir, HotspotOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := churnByPath(plain)["new.go"]; got.Commits != 2 {
+		t.Errorf("without following, new.go = %+v", got)
+	}
+
+	followed, err := NewRunner().FileChurns(context.Background(), dir, HotspotOptions{FollowRenames: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := churnByPath(followed)
+	if got := files["new.go"]; got.Commits != 4 || got.Authors != 4 {
+		t.Errorf("following, new.go = %+v", got)
+	}
+	if _, ok := files["old.go"]; ok {
+		t.Error("the old name is still listed")
+	}
+}
+
+func TestFileChurnsFollowRenamesAcrossAChain(t *testing.T) {
+	dir := newRepo(t)
+	churnCommit(t, dir, "ann", "Add a", map[string]string{"a.go": "1\n2\n3\n4\n"})
+	git(t, dir, "mv", "a.go", "b.go")
+	git(t, dir, "commit", "--quiet", "--no-gpg-sign", "-m", "a to b")
+	if err := os.MkdirAll(filepath.Join(dir, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	git(t, dir, "mv", "b.go", "sub/c.go")
+	git(t, dir, "commit", "--quiet", "--no-gpg-sign", "-m", "b to sub/c")
+
+	report, err := NewRunner().FileChurns(context.Background(), dir, HotspotOptions{FollowRenames: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := churnByPath(report)["sub/c.go"]; got.Commits != 3 {
+		t.Errorf("sub/c.go = %+v, files = %+v", got, report.Files)
+	}
+}
+
+func TestFileChurnsAllBranches(t *testing.T) {
+	dir := newRepo(t)
+	churnCommit(t, dir, "ann", "Add a", map[string]string{"a.txt": "a\n"})
+	git(t, dir, "switch", "--quiet", "-c", "feature")
+	churnCommit(t, dir, "bob", "Change a on feature", map[string]string{"a.txt": "a\nb\n"})
+	git(t, dir, "switch", "--quiet", "-")
+
+	head, err := NewRunner().FileChurns(context.Background(), dir, HotspotOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := churnByPath(head)["a.txt"]; got.Commits != 1 {
+		t.Errorf("HEAD only: a.txt = %+v", got)
+	}
+
+	all, err := NewRunner().FileChurns(context.Background(), dir, HotspotOptions{AllBranches: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := churnByPath(all)["a.txt"]; got.Commits != 2 || got.Authors != 2 {
+		t.Errorf("all branches: a.txt = %+v", got)
+	}
+	if all.Commits != 2 {
+		t.Errorf("all branches: commits = %d", all.Commits)
+	}
+}
+
+func TestSplitRename(t *testing.T) {
+	tests := []struct {
+		spec, oldPath, newPath string
+		renamed                bool
+	}{
+		{"old.go => new.go", "old.go", "new.go", true},
+		{"dir/{old.go => new.go}", "dir/old.go", "dir/new.go", true},
+		{"{a => b}/file.go", "a/file.go", "b/file.go", true},
+		{"src/{ => sub}/file.go", "src/file.go", "src/sub/file.go", true},
+		{"src/{sub => }/file.go", "src/sub/file.go", "src/file.go", true},
+		{"plain/file.go", "", "", false},
+		{"dir/{not a rename}/file.go", "", "", false},
+	}
+
+	for _, tt := range tests {
+		oldPath, newPath, renamed := splitRename(tt.spec)
+		if oldPath != tt.oldPath || newPath != tt.newPath || renamed != tt.renamed {
+			t.Errorf("splitRename(%q) = %q, %q, %v", tt.spec, oldPath, newPath, renamed)
+		}
+	}
+}
