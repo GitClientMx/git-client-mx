@@ -41,7 +41,7 @@ func TestAskHistoryReadsWithGitAndAnswersWithVerifiedCommits(t *testing.T) {
 	t.Cleanup(server.Close)
 	client := []option.RequestOption{option.WithBaseURL(server.URL), option.WithMaxRetries(0)}
 
-	answer, err := AskHistory(context.Background(), git.NewRunner(), dir, "When did twee appear?", DefaultModel, testKey, client...)
+	answer, err := AskHistory(context.Background(), git.NewRunner(), dir, "When did twee appear?", DefaultModel, testKey, nil, client...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestAskHistoryRefusesCommandsThatChangeAnything(t *testing.T) {
 	t.Cleanup(server.Close)
 	client := []option.RequestOption{option.WithBaseURL(server.URL), option.WithMaxRetries(0)}
 
-	if _, err := AskHistory(context.Background(), git.NewRunner(), dir, "Anything?", DefaultModel, testKey, client...); err != nil {
+	if _, err := AskHistory(context.Background(), git.NewRunner(), dir, "Anything?", DefaultModel, testKey, nil, client...); err != nil {
 		t.Fatal(err)
 	}
 
@@ -107,7 +107,7 @@ func TestAskHistoryGivesNoAnswerWithoutACommitAsSource(t *testing.T) {
 		server := httptest.NewServer(api)
 		client := []option.RequestOption{option.WithBaseURL(server.URL), option.WithMaxRetries(0)}
 
-		_, err := AskHistory(context.Background(), git.NewRunner(), dir, "Why?", DefaultModel, testKey, client...)
+		_, err := AskHistory(context.Background(), git.NewRunner(), dir, "Why?", DefaultModel, testKey, nil, client...)
 		server.Close()
 
 		if !errors.Is(err, ErrNoSources) {
@@ -128,7 +128,7 @@ func TestAskHistoryStopsAfterTooManyRounds(t *testing.T) {
 	t.Cleanup(server.Close)
 	client := []option.RequestOption{option.WithBaseURL(server.URL), option.WithMaxRetries(0)}
 
-	_, err := AskHistory(context.Background(), git.NewRunner(), dir, "Why?", DefaultModel, testKey, client...)
+	_, err := AskHistory(context.Background(), git.NewRunner(), dir, "Why?", DefaultModel, testKey, nil, client...)
 
 	var problem problemError
 	if !errors.As(err, &problem) || problem.kind != ProblemRounds {
@@ -155,7 +155,7 @@ func TestAskHistoryKeepsTokensFromClaude(t *testing.T) {
 	t.Cleanup(server.Close)
 	client := []option.RequestOption{option.WithBaseURL(server.URL), option.WithMaxRetries(0)}
 
-	answer, err := AskHistory(context.Background(), git.NewRunner(), dir, "Why a token?", DefaultModel, testKey, client...)
+	answer, err := AskHistory(context.Background(), git.NewRunner(), dir, "Why a token?", DefaultModel, testKey, nil, client...)
 	if err != nil {
 		t.Fatal(err)
 	}

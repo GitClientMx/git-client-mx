@@ -1,5 +1,7 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { toAppError } from '../../core/wails/app-error';
+import { describeError } from '../../core/wails/error-messages';
 import { inputValue } from '../format';
 import { openDialog } from './open-dialog';
 
@@ -30,6 +32,11 @@ export interface PromptOptions {
    * de tekst doorlopen over een paar regels, in plaats van hem opzij te schuiven. Enter bevestigt.
    */
   command?: boolean;
+  /**
+   * Een knop onder het veld die een voorstel in het veld zet, zoals een branchnaam van een model. `run` geeft de tekst,
+   * `null` als er niets te zetten is (de gebruiker annuleerde); een fout komt als melding onder de knop.
+   */
+  suggest?: { label: string; run: () => Promise<string | null> };
   /** Leeg bevestigen mag, om een instelling te wissen; dan zegt de hint wat leeg betekent. */
   optional?: boolean;
 }
@@ -78,6 +85,16 @@ export interface PromptResult {
       @if (options.hint) {
         <p class="dialog__hint">{{ options.hint }}</p>
       }
+      @if (options.suggest; as suggest) {
+        <div class="prompt__suggest">
+          <button type="button" class="button button--small" [disabled]="suggesting()" [attr.aria-busy]="suggesting()" (click)="suggestValue(suggest)">
+            {{ suggesting() ? 'Thinking…' : suggest.label }}
+          </button>
+          @if (suggestError(); as message) {
+            <p class="dialog__hint dialog__error" role="alert">{{ message }}</p>
+          }
+        </div>
+      }
       @if (options.checkbox; as checkbox) {
         <label class="dialog__option">
           <input type="checkbox" [checked]="checked()" (change)="checked.set($any($event.target).checked)" />
@@ -100,6 +117,13 @@ export interface PromptResult {
   `,
   // Alleen in de hoogte: breder dan de dialoog kan het veld niet.
   styles: `
+    .prompt__suggest {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--space-1);
+    }
+
     .prompt__command {
       font-family: var(--font-mono);
       font-size: var(--font-size-sm);
@@ -115,6 +139,8 @@ export class PromptDialog {
   protected readonly value = signal(this.options.value ?? '');
   protected readonly checked = signal(this.options.checkbox?.value ?? false);
   protected readonly selected = signal(this.options.select?.value ?? '');
+  protected readonly suggesting = signal(false);
+  protected readonly suggestError = signal<string | null>(null);
   protected readonly canSubmit = computed(() => this.options.optional === true || this.value().trim() !== '');
 
   /**
@@ -126,6 +152,24 @@ export class PromptDialog {
     const text = inputValue(event);
 
     this.value.set(this.options.command ? text.replace(/\r?\n/g, ' ') : text);
+  }
+
+  protected async suggestValue(suggest: NonNullable<PromptOptions['suggest']>): Promise<void> {
+
+    this.suggesting.set(true);
+    this.suggestError.set(null);
+
+    try {
+      const text = await suggest.run();
+
+      if (text !== null && text !== '') {
+        this.value.set(text);
+      }
+    } catch (error) {
+      this.suggestError.set(describeError(toAppError(error)));
+    } finally {
+      this.suggesting.set(false);
+    }
   }
 
   protected choose(event: Event): void {

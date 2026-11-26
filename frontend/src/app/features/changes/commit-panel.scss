@@ -158,6 +158,15 @@
     font-size: var(--font-size-sm);
   }
 
+  &__live {
+    display: block;
+    max-height: 5em;
+    overflow-y: auto;
+    color: var(--color-text);
+    font-family: var(--font-mono);
+    white-space: pre-wrap;
+  }
+
   &__provider-text {
     flex: 1;
     min-width: 0;

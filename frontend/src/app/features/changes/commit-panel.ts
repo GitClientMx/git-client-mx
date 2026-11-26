@@ -277,12 +277,18 @@ export class CommitPanel {
   protected readonly suggestTitle = computed(() => {
     const things = this.assistant.smallThings();
 
-    if (things?.provider === 'local') {
+    if (things !== null && this.assistant.usesLocal()) {
       return `A local model (${things.model}) reads the staged diff and writes the message. The diff is sent to ${things.host}`
         + `${things.remote ? ', which is another machine' : ', on this computer'}. The quality can be lower than Claude's.`;
     }
 
     return 'Claude (Haiku) reads the staged diff and writes the message in the style of this repository. The diff is sent to Anthropic for this.';
+  });
+  /** Wat het lokale model tot nu toe schreef, terwijl het streamt. */
+  protected readonly writing = computed(() => {
+    const streamed = this.assistant.streamed();
+
+    return streamed.name === 'commit_message' ? streamed.text.trim() : '';
   });
   /** Wie het bericht in het veld schreef, tot de gebruiker er een nieuw voorstel voor vraagt of het veld leegt. */
   protected readonly suggestedBy = signal<{ provider: string; model: string } | null>(null);
@@ -453,6 +459,7 @@ export class CommitPanel {
       return;
     }
 
+    this.assistant.clearStreamed();
     this.fill(await this.commits.suggest());
   }
 
@@ -476,6 +483,7 @@ export class CommitPanel {
       return;
     }
 
+    this.assistant.clearStreamed();
     this.fill(await this.commits.sendPreview(preview.prompt.id, choice.excluded));
   }
 

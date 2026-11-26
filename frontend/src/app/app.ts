@@ -23,6 +23,7 @@ import { attentionTarget, buildDossiers, DossierSources } from './features/dossi
 import { McpBridge } from './features/mcp/mcp-bridge';
 import { openPalette } from './features/palette/command-palette';
 import { Commands } from './features/palette/commands';
+import { ApprovalPrompter } from './features/assistant/approval-prompter';
 import { McpPrompter } from './features/mcp/mcp-confirm';
 import { OperationBar } from './features/operation/operation-bar';
 import { BranchMenu } from './features/shell/branch-menu';
@@ -157,6 +158,8 @@ export class App {
     // een MCP-client kan elk moment iets vragen of willen tonen.
     inject(AskpassPrompter);
     inject(McpPrompter);
+    // Een route zonder eigen venster (review van de wachtrij, merge-bericht, gesprek) wacht hier op Show what is sent.
+    inject(ApprovalPrompter);
     inject(McpBridge);
     this.commands.openPalette = () => openPalette(this.dialog, this.overlay);
     // Een klik op een melding van het besturingssysteem: naar het dossier dat bij de stand van die agent

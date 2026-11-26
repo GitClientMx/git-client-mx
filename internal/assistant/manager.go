@@ -80,6 +80,8 @@ type Event struct {
 	InputTokens  int64 `json:"inputTokens"`
 	CachedTokens int64 `json:"cachedTokens"`
 	OutputTokens int64 `json:"outputTokens"`
+	// Approval is bij `approval` de Prompt die de gebruiker moet zien voordat hij naar Claude gaat (roadmap 72).
+	Approval *PromptPreview `json:"approval"`
 }
 
 // Command is een git-commando dat Claude uitvoerde, of probeerde.
@@ -135,10 +137,10 @@ type Options struct {
 	Emit  func(Event)
 	// Client komt achter de opties van de client; de tests zetten er een eigen adres in.
 	Client []option.RequestOption
-	// Refuse zegt of de repository root om bevestiging vooraf vraagt (roadmap 72). Het gesprek leest zelf, met
-	// git-commando's, en wat er gaat bestaat pas tijdens het gesprek: het kan niet vooraf getoond worden. Voor elke
-	// ronde naar Claude weigert de lus daarom als dit waar is. Nil betekent: nooit.
-	Refuse func(root string) bool
+	// Approve legt wat in een ronde nieuw naar Claude gaat voor aan de gebruiker als de repository om bevestiging vooraf
+	// vraagt (roadmap 72), en geeft de doorgestreepte onderdelen. Het gesprek leest zelf, met git-commando's: wat er gaat
+	// bestaan pas tijdens het gesprek, dus de preview komt per ronde. Nil betekent: nooit bevestigen.
+	Approve func(ctx context.Context, root, conversation string, prompt Prompt) ([]string, error)
 }
 
 // Manager houdt de gesprekken bij.
@@ -338,20 +340,30 @@ type usage struct {
 func (m *Manager) run(ctx context.Context, c *conversation, key string, history []anthropic.BetaMessageParam, question string) ([]anthropic.BetaMessageParam, usage, error) {
 	var total usage
 
-	content := question
+	// Wat in een ronde nieuw naar Claude gaat: eerst de vraag (met wat de app weet), daarna de uitkomsten van de tools.
+	next := textRound(newPart("question", "Question", question, false))
 	if len(history) == 0 {
-		content = m.firstMessage(ctx, c, question)
+		next = m.firstMessage(ctx, c, question)
 	}
 
 	model := ModelOr(m.options.Model())
-	messages := append(slices.Clone(history), anthropic.NewBetaUserMessage(anthropic.NewBetaTextBlock(content)))
+	messages := slices.Clone(history)
 	client := anthropic.NewClient(clientOptions(key, m.options.Client)...)
 	wroteText := false
 
-	for range maxRounds {
-		if m.options.Refuse != nil && m.options.Refuse(c.root) {
-			return nil, total, problemError{ProblemConfirm}
+	for number := 1; number <= maxRounds; number++ {
+		var approver RoundApprover
+		if m.options.Approve != nil {
+			approver = func(ctx context.Context, prompt Prompt) ([]string, error) {
+				return m.options.Approve(ctx, c.root, c.id, prompt)
+			}
 		}
+
+		sent, err := next.approve(ctx, approver, m.log(), next.prompt("assistant chat", model, systemPrompt, c.root, number))
+		if err != nil {
+			return nil, total, err
+		}
+		messages = append(messages, sent)
 
 		stream := client.Beta.Messages.NewStreaming(ctx, requestParams(model, messages))
 		message := anthropic.BetaMessage{}
@@ -417,23 +429,36 @@ func (m *Manager) run(ctx context.Context, c *conversation, key string, history 
 		}
 
 		// Alle uitkomsten van een ronde in één bericht terug.
-		results := make([]anthropic.BetaContentBlockParamUnion, 0, len(uses))
+		// Ze gaan pas mee na de bevestiging aan het begin van de volgende ronde.
+		results := make([]roundResult, 0, len(uses))
+		labels := make([]string, 0, len(uses))
 		for _, use := range uses {
 			if ctx.Err() != nil {
 				return nil, total, ctx.Err()
 			}
 			// Input is wat Accumulate uit de stukjes JSON samenstelde; JSON.Input is de lege start.
 			result, isError := m.tool(ctx, c, use.Name, use.Input)
-			results = append(results, anthropic.NewBetaToolResultBlock(use.ID, result, isError))
+			results = append(results, roundResult{id: use.ID, text: result, isError: isError})
+			labels = append(labels, useLabel(use))
 		}
-		messages = append(messages, anthropic.NewBetaUserMessage(results...))
+		next = resultRound(results, labels)
 	}
 
 	return nil, total, problemError{ProblemRounds}
 }
 
-// firstMessage is wat de app weet (status, een lopende bewerking, de fout), een streep, en de vraag.
-func (m *Manager) firstMessage(ctx context.Context, c *conversation, question string) string {
+// log is het commandolog waarin komt wat naar Claude gaat; nil zonder runner.
+func (m *Manager) log() *git.CommandLog {
+	if m.options.Runner == nil {
+		return nil
+	}
+
+	return m.options.Runner.Commands()
+}
+
+// firstMessage is wat de app weet (status, een lopende bewerking, de fout) en de vraag, als stukken: wat de app weet
+// kan de gebruiker doorstrepen, de vraag niet.
+func (m *Manager) firstMessage(ctx context.Context, c *conversation, question string) round {
 	var b strings.Builder
 
 	fmt.Fprintf(&b, "Repository: %s\n\n", c.root)
@@ -465,10 +490,7 @@ func (m *Manager) firstMessage(ctx context.Context, c *conversation, question st
 		b.WriteString("\n")
 	}
 
-	b.WriteString("---\n\n")
-	b.WriteString(question)
-
-	return b.String()
+	return textRound(newPart("context", "What the app knows", strings.TrimSpace(b.String()), true), newPart("question", "Question", question, false))
 }
 
 // requestParams is het verzoek voor één ronde. Alles voor de geschiedenis blijft elke ronde gelijk

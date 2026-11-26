@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"github.com/anthropics/anthropic-sdk-go/v2"
+
+	"git-client-mx/internal/services"
 )
 
 // De soorten van een probleem in een event `error`: de frontend maakt er tekst van.
@@ -25,6 +27,8 @@ const (
 	ProblemAPI        = "api"
 	// ProblemConfirm: de repository vraagt om bevestiging vooraf (roadmap 72) en dit gesprek kan niets vooraf tonen.
 	ProblemConfirm = "confirm"
+	// ProblemDeclined: de gebruiker verstuurde de preview van een ronde niet; er ging niets naar Claude.
+	ProblemDeclined = "declined"
 )
 
 // Problem is wat er misging: een soort, en de tekst van de API of de fout erbij.
@@ -65,6 +69,15 @@ func classify(err error) Problem {
 	var own problemError
 	if errors.As(err, &own) {
 		return Problem{Kind: own.kind}
+	}
+
+	if errors.Is(err, ErrDeclined) {
+		return Problem{Kind: ProblemDeclined}
+	}
+
+	// Niemand om de preview aan te tonen (approve): de instelling blijft gelden.
+	if serviceErr, ok := errors.AsType[*services.Error](err); ok && serviceErr.Code == CodeConfirmRequired {
+		return Problem{Kind: ProblemConfirm}
 	}
 
 	var apiErr *anthropic.Error
