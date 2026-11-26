@@ -241,7 +241,7 @@ describe('Best-of-N in de cockpit', () => {
         { ahead: 0, stat: null, locked: true, lockReason: 'Claude Code, started by Git Client MX (pid 1, x)' },
       ]);
       const test = { command: 'npm test', passed: true, exitCode: 0, timedOut: false, output: '', checkoutMs: 0, durationMs: 63_000, wsl: false, distro: '' };
-      const review = { summary: 'Small and focused.', findings: [{ severity: 'warning', file: 'a.ts', line: 1, message: 'x' }] };
+      const review = { summary: 'Small and focused.', findings: [{ severity: 'warning', file: 'a.ts', line: 1, message: 'x' }], smells: [] };
       const smells = [{ kind: SmellKind.SmellSkippedTest, pattern: 'it.skip', file: 'src/a.spec.ts', line: 12, text: "it.skip('parses', () => {" }];
 
       backend.worktrees.mockResolvedValue(listWith([worktree(), ...worktrees], group));
@@ -444,7 +444,7 @@ describe('attempt-text', () => {
     expect(attemptTests(queueItem('a'))).toBe('No test command');
     expect(attemptReview(null)).toBe('No review yet');
     expect(attemptReview(queueItem('a'))).toBe('No review');
-    expect(attemptReview(queueItem('a', { review: { summary: 'ok', findings: [] } }))).toBe('No findings');
+    expect(attemptReview(queueItem('a', { review: { summary: 'ok', findings: [], smells: [] } }))).toBe('No findings');
     expect(attemptSmells(null)).toBe('Not checked yet');
     expect(attemptSmells(queueItem('a', { state: QueueState.QueueConflict, merge: '' }))).toBe('Not checked yet');
     expect(attemptSmells(queueItem('a'))).toBe('None found');

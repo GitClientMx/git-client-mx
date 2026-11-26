@@ -1,4 +1,4 @@
-import { QueueItem, QueueReview, QueueSmell, QueueState, QueueTest, ReviewState, SmellKind } from '../../core/wails/backend';
+import { QueueItem, QueueReview, QueueSmell, QueueSmellVerdict, QueueState, QueueTest, ReviewState, SmellKind } from '../../core/wails/backend';
 import { plural } from '../../shared/format';
 import { PromptChoice } from '../../shared/ui/prompt-dialog';
 import { WorktreeState } from './worktree-text';
@@ -162,6 +162,18 @@ export function smellLabel(smell: QueueSmell): string {
 export function smellKindName(kind: string): string {
 
   return (SMELL_KINDS[kind as SmellKind] ?? SMELL_KINDS[SmellKind.$zero]).one;
+}
+
+/** Wat Claude van de smell op plek `index` van `item.smells` vond; `undefined` zolang de review loopt, ontbreekt of hem oversloeg. */
+export function smellVerdict(item: QueueItem, index: number): QueueSmellVerdict | undefined {
+
+  return item.review?.smells.find((verdict) => verdict.smell === index + 1);
+}
+
+/** Het oordeel als zin: "Claude: a real concern. De test hides a failure." of "Claude: probably fine. …". */
+export function verdictText(verdict: QueueSmellVerdict): string {
+
+  return `Claude: ${verdict.warranted ? 'a real concern' : 'probably fine'}. ${verdict.reason}`;
 }
 
 /** Waar een smell staat:"src/a.spec.ts:12", of alleen het bestand als het om het hele bestand gaat. */

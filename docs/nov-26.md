@@ -394,7 +394,7 @@ Bron: [toekomst/README.md](toekomst/README.md), met de voorstellen in
 
 Bron: [ROADMAP.md](ROADMAP.md).
 
-### E1. Voortgang tijdens `log -L` (32, S)
+### E1. Voortgang tijdens `log -L` (32, S) — klaar (26 nov. 2026, issue 54)
 
 - **Nu:** `LineHistory` (`internal/services/linelog.go`) geeft pas iets terug als hij klaar is.
   Zoeken met `-S` toont wel voortgang (`SearchProgress` in `searchscan.go`).
@@ -403,7 +403,7 @@ Bron: [ROADMAP.md](ROADMAP.md).
 - **Klaar als:** er is een Go-test op een lange geschiedenis, Vitest, en de status van 32 in de
   roadmap is bijgewerkt.
 
-### E2. Een oordeel van Claude over de agent-smells (21, S)
+### E2. Een oordeel van Claude over de agent-smells (21, S) — klaar (26 nov. 2026, issue 55)
 
 - **Nu:** de smells (`queue_smells.go`) staan los van de Claude-review van een branch
   (`BuildBranchReviewPrompt` in `internal/assistant/review.go`).

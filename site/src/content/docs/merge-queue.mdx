@@ -141,6 +141,13 @@ place and not the value. A line that only looks like an example (in documentatio
 smell. If it is real, rotate the key first; see [A warning before you commit a secret](../what-claude-sees/#a-warning-before-you-commit-a-secret).
 The dossier also has the check **Secrets** with **Scan**, which checks everything the branch added on demand.
 
+When Claude reviews the branch, it also gets the smells (the first 50) and says for each one whether it is
+warranted. Under the smell you read, for example, *Claude: a real concern. The skip hides a failing assertion.*
+or *Claude: probably fine. …*. This is an opinion, not a verdict: it blocks nothing, and it shows up on the card, in
+the dossier and for the agent that reads its own dossier. The smells go to Anthropic with the diff, and only when
+**Confirm before sending** is off, like the review itself; in the preview they are a separate part you can strike
+out, and then Claude judges nothing.
+
 ## The merge dossier
 
 Before you merge, the **merge dossier** tells the whole story of the branch in one place: what the agent

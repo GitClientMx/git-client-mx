@@ -174,11 +174,12 @@ export function RestorePoints(root: string): $CancellablePromise<$models.Restore
 
 /**
  * ReviewBranch laat Claude nakijken wat head binnenbrengt sinds hij van base afsplitste, voor de
- * merge-wachtrij (services.BranchReviewer). De diff gaat daarvoor naar Anthropic. Zonder
+ * merge-wachtrij (services.BranchReviewer). De diff gaat daarvoor naar Anthropic, en met smells ook die
+ * (genummerd, hoogstens maxReviewSmells), waarbij Claude per teken zegt of het terecht is. Zonder
  * API-sleutel geeft het een fout, en slaat de wachtrij de review over.
  */
-export function ReviewBranch(root: string, base: string, head: string, branch: string): $CancellablePromise<services$0.QueueReview> {
-    return $Call.ByID(1396743857, root, base, head, branch).then(($result: any) => {
+export function ReviewBranch(root: string, base: string, head: string, branch: string, smells: services$0.QueueSmell[]): $CancellablePromise<services$0.QueueReview> {
+    return $Call.ByID(1396743857, root, base, head, branch, smells).then(($result: any) => {
         return $$createType6($result);
     });
 }

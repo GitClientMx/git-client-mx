@@ -153,6 +153,7 @@ import {
   LFSStatus,
   LineHistory,
   LineHistoryQuery,
+  LineProgress,
   LineSelection,
   LineSpan,
   Logins,
@@ -377,6 +378,7 @@ export type {
   LineCommit,
   LineHistory,
   LineHistoryQuery,
+  LineProgress,
   LineSelection,
   LineSpan,
   LogEntry,
@@ -420,6 +422,7 @@ export type {
   QueueItem,
   QueueReview,
   QueueSmell,
+  QueueSmellVerdict,
   QueueTest,
   RelatedTest,
   RelatedTestRun,
@@ -1330,6 +1333,12 @@ export class Backend {
   lineHistory(root: string, query: LineHistoryQuery): Operation<LineHistory> {
 
     return operation(() => HistoryService.LineHistory(root, query));
+  }
+
+  /** Hoeveel commits de laatste `lineHistory` van deze repository tot nu toe vond; git geeft geen totaal, dus alleen deze teller. */
+  lineHistoryProgress(root: string): Promise<LineProgress> {
+
+    return call(() => HistoryService.LineHistoryProgress(root));
   }
 
   /**

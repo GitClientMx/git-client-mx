@@ -10,6 +10,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -98,7 +100,7 @@ func TestReviewBranch(t *testing.T) {
 	run(t, dir, "commit", "--quiet", "-m", "b")
 	head := strings.TrimSpace(run(t, dir, "rev-parse", "HEAD"))
 
-	review, err := ReviewBranch(ctx, runner, dir, base, head, "agent/x", DefaultModel, testKey, client...)
+	review, err := ReviewBranch(ctx, runner, dir, base, head, "agent/x", nil, DefaultModel, testKey, client...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,10 +118,105 @@ func TestReviewBranch(t *testing.T) {
 	}
 
 	// Niets te mergen, of geen hash: geen verzoek.
-	if _, err := ReviewBranch(ctx, runner, dir, head, head, "agent/x", DefaultModel, testKey, client...); !errors.Is(err, ErrNothingStaged) {
+	if _, err := ReviewBranch(ctx, runner, dir, head, head, "agent/x", nil, DefaultModel, testKey, client...); !errors.Is(err, ErrNothingStaged) {
 		t.Errorf("ReviewBranch zonder verschil = %v", err)
 	}
-	if _, err := ReviewBranch(ctx, runner, dir, "main", head, "agent/x", DefaultModel, testKey, client...); !errors.Is(err, git.ErrInvalidRevision) {
+	if _, err := ReviewBranch(ctx, runner, dir, "main", head, "agent/x", nil, DefaultModel, testKey, client...); !errors.Is(err, git.ErrInvalidRevision) {
 		t.Errorf("ReviewBranch met een naam = %v", err)
+	}
+}
+
+func TestReviewBranchAsksForAVerdictPerSmell(t *testing.T) {
+	dir := newRepo(t)
+	runner := git.NewRunner()
+	ctx := context.Background()
+
+	var body map[string]any
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		data, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(data, &body)
+		textReply(`{"summary":"Let op.","findings":[],"smells":[`+
+			`{"smell":2,"warranted":false,"reason":"  Windows-only test.  "},`+
+			`{"smell":1,"warranted":true,"reason":"The test hides a real failure."},`+
+			`{"smell":1,"warranted":false,"reason":"dubbel"},`+
+			`{"smell":0,"warranted":true,"reason":"geen nummer"},`+
+			`{"smell":3,"warranted":true,"reason":"  "}]}`)(w, r)
+	}))
+	t.Cleanup(api.Close)
+	client := []option.RequestOption{option.WithBaseURL(api.URL), option.WithMaxRetries(0)}
+
+	base := strings.TrimSpace(run(t, dir, "rev-parse", "HEAD"))
+	run(t, dir, "switch", "--quiet", "-c", "agent/x")
+	if err := os.WriteFile(filepath.Join(dir, "b_test.go"), []byte("package b\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	run(t, dir, "add", "b_test.go")
+	run(t, dir, "commit", "--quiet", "-m", "b")
+	head := strings.TrimSpace(run(t, dir, "rev-parse", "HEAD"))
+
+	smells := []SmellNote{
+		{Kind: "skipped-test", Pattern: "t.Skip", File: "b_test.go", Line: 4, Text: `t.Skip("later")`},
+		{Kind: "removed-test", File: "old_test.go"},
+	}
+	review, err := ReviewBranch(ctx, runner, dir, base, head, "agent/x", smells, DefaultModel, testKey, client...)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// De oordelen staan op volgorde van het teken, zonder dubbele, lege of onbruikbare.
+	want := []SmellVerdict{{Smell: 1, Warranted: true, Reason: "The test hides a real failure."}, {Smell: 2, Warranted: false, Reason: "Windows-only test."}}
+	if !reflect.DeepEqual(review.Smells, want) {
+		t.Errorf("verdicts = %+v", review.Smells)
+	}
+
+	content := fmt.Sprint(body["messages"])
+	for _, part := range []string{"1. skipped-test t.Skip in b_test.go:4", "2. removed-test in old_test.go"} {
+		if !strings.Contains(content, part) {
+			t.Errorf("request mist %q: %s", part, content)
+		}
+	}
+	if system := fmt.Sprint(body["system"]); !strings.Contains(system, `"warranted"`) {
+		t.Errorf("system asks for no verdicts: %s", system)
+	}
+
+	// Zonder smells geen vraag om een oordeel, en geen stuk in de preview.
+	prompt, err := BuildBranchReviewPrompt(ctx, runner, dir, base, head, "agent/x", nil, DefaultModel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(prompt.System, "warranted") {
+		t.Errorf("system without smells = %s", prompt.System)
+	}
+	for _, part := range prompt.Parts {
+		if part.ID == "smells" {
+			t.Errorf("part smells without smells")
+		}
+	}
+}
+
+func TestSmellsOfAReviewCanBeLeftOut(t *testing.T) {
+	dir := newRepo(t)
+	ctx := context.Background()
+
+	base := strings.TrimSpace(run(t, dir, "rev-parse", "HEAD"))
+	run(t, dir, "switch", "--quiet", "-c", "agent/x")
+	if err := os.WriteFile(filepath.Join(dir, "b.txt"), []byte("b\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	run(t, dir, "add", "b.txt")
+	run(t, dir, "commit", "--quiet", "-m", "b")
+	head := strings.TrimSpace(run(t, dir, "rev-parse", "HEAD"))
+
+	prompt, err := BuildBranchReviewPrompt(ctx, git.NewRunner(), dir, base, head, "agent/x", []SmellNote{{Kind: "suppressed", Pattern: "//nolint", File: "b.go", Line: 2}}, DefaultModel)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	index := slices.IndexFunc(prompt.Parts, func(p PromptPart) bool { return p.ID == "smells" })
+	if index < 0 || !prompt.Parts[index].Optional {
+		t.Fatalf("the smells must be a part the user can strike: %+v", prompt.Parts)
+	}
+	if strings.Contains(prompt.User([]string{"smells"}), "//nolint") || !strings.Contains(prompt.User(nil), "//nolint") {
+		t.Error("striking the part must leave the smells out of the request")
 	}
 }

@@ -26,7 +26,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 18 | Blame met de vraag: waarom een agent een regel schreef | Klaar (18 nov. 2026); meepushen alleen bij Release… als de gebruiker het kiest (20 nov.) |
 | 19 | Botsingen tussen agents voorkomen, op ongecommit werk | Klaar (18 nov. 2026) |
 | 20 | Lokale merge-wachtrij voor agents | Klaar (18 nov. 2026) |
-| 21 | Agent-smells in de merge-wachtrij | Klaar (18 nov. 2026); agents lezen ze via 22 |
+| 21 | Agent-smells in de merge-wachtrij | Klaar (18 nov. 2026); agents lezen ze via 22; oordeel van Claude per smell (26 nov. 2026) |
 | 22 | De wachtrij laat de agent zijn fout herstellen | Klaar (18 nov. 2026); een agent buiten de app krijgt niets vanzelf |
 | 23 | Best-of-N: één taak, meerdere agents | Klaar (18 nov. 2026) |
 | 24 | Merge-dossier per agent-branch | Klaar (18 nov. 2026), met de agent-smells van 21; release-notes ook (19 nov. 2026), en de vragen van agents erin als de gebruiker het kiest (20 nov.); agents lezen het dossier van hun eigen branch via `get_merge_dossier` (20 nov.) |
@@ -37,7 +37,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 29 | Reflog als Lost & found | Klaar (19 nov. 2026), ook de HEAD van andere worktrees (20 nov.) |
 | 30 | Vangnet: snapshots van ongecommit werk | Klaar (19 nov. 2026), ook de andere worktrees van open repositories en één snapshot weggooien; Restore zet de index niet terug (bewust) |
 | 31 | Windows-dokter | Klaar (19 nov. 2026); NFC/NFD, renormaliseren en automatisch bij openen (20 nov.), en Ongedaan maken voor long paths en `.gitattributes` |
-| 32 | Geschiedenis van regels (`git log -L`) | Klaar (19 nov. 2026); voortgang tijdens het zoeken later |
+| 32 | Geschiedenis van regels (`git log -L`) | Klaar (19 nov. 2026); teller van gevonden commits tijdens het zoeken (26 nov. 2026) |
 | 33 | Zoeken in de inhoud van wijzigingen (`-S`/`-G`) | Klaar (19 nov. 2026), ook via de MCP-server (`get_log`); één bestand wordt over hernoemingen heen gevolgd (nagekeken en getest, 20 nov.) |
 | 34 | Slimmere Blame | Klaar (19 nov. 2026), de keuzes ook in MCP (`get_blame`) |
 | 35 | Interactieve rebase als editor | Klaar (19 nov. 2026) |
@@ -302,7 +302,13 @@ Klaar (18 nov. 2026), zonder de leestool voor agents:
 - Via 22 (18 nov. 2026): de MCP-leestool `get_queue_feedback` geeft agents de smells van hun
   branch, en de `instructions` vragen ze geen tests over te slaan of meldingen te onderdrukken.
 - Nog niet: een kleiner aantal testfuncties (verschuivende en hernoemde tests maken dat
-  onbetrouwbaar zonder de code te parsen), en een oordeel van Claude over de smells in zijn review.
+  onbetrouwbaar zonder de code te parsen).
+- Oordeel van Claude (26 nov. 2026, issue 55): `BuildBranchReviewPrompt` krijgt de smells als genummerd,
+  door te strepen stuk "Signs that the bar was lowered" (hoogstens 50, via `newPart` dus met `internal/redact`)
+  en vraagt dan om `"smells":[{"smell":1,"warranted":true,"reason":"…"}]`. `cleanVerdicts` laat dubbele,
+  lege en nummerloze oordelen weg; `Service.ReviewBranch` laat nummers buiten de lijst weg. Het oordeel staat in
+  `QueueReview.Smells`, bij het teken op de kaart, in het merge-dossier en in `get_merge_dossier`. Het blokkeert
+  niets en weigert met `assistant_confirm_required` zolang `ConfirmBeforeSending` aan staat, zoals de review.
 
 ### 22. De wachtrij laat de agent zijn fout herstellen
 
@@ -885,6 +891,13 @@ voortgang kan geven. Echte voortgang kan niet: `git log -L` loopt in één proce
 uitvoer of voortgangsregel tot het klaar is (of de 100 commits vol zijn), en het aantal te doorlopen
 commits is vooraf niet bekend, want het hangt af van waar de regels verdwijnen. Een percentage of balk
 zou verzonnen zijn, dus er is er geen.
+
+Teller (26 nov. 2026, issue 54): wel te geven is hoeveel commits git al vond. `git log -L` schrijft elke commit
+weg zodra hij klaar is, dus `Runner.ReadTee` geeft de uitvoer ook aan een teller die de RS-tekens van het
+formaat telt (`LineLogCounting`); `HistoryService.LineHistoryProgress(root)` geeft dat getal, en het paneel
+vraagt het elke seconde samen met de klok: "Found 12 commits so far." Een totaal blijft onbekend; Cancel
+blijft. Go-tests: een geschiedenis van 30 commits (teller groeit, eindigt op 30) en de service (teller 7,
+daarna 0 bij een nieuwe, mislukte vraag); Vitest in `line-history-panel.spec.ts`.
 
 Verwijderde regels naast gestagede wijzigingen (20 nov. 2026): in de ongestagede diff van Wijzigingen heeft een
 verwijderde regel alleen een oude kant, en die is de index. Was er niets van het bestand gestaged, dan is de index

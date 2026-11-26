@@ -1051,7 +1051,7 @@ export function createFakeBackend(): FakeBackend {
     closeAssistant: vi.fn<Backend['closeAssistant']>().mockResolvedValue(undefined),
     restorePoints: vi.fn<Backend['restorePoints']>().mockResolvedValue([]),
     suggestResolution: vi.fn<Backend['suggestResolution']>().mockResolvedValue([]),
-    reviewStaged: vi.fn<Backend['reviewStaged']>().mockResolvedValue({ summary: '', findings: [] }),
+    reviewStaged: vi.fn<Backend['reviewStaged']>().mockResolvedValue({ summary: '', findings: [], smells: [] }),
     saveSmallThings: vi.fn<Backend['saveSmallThings']>((provider, endpoint, model, confirmRemote) =>
       Promise.resolve(
         assistantStatus({ smallThings: { provider, endpoint, model, remote: false, remoteConfirmed: confirmRemote, host: endpoint.replace(/^https?:\/\//, '') } }),
@@ -1075,7 +1075,7 @@ export function createFakeBackend(): FakeBackend {
     }),
     sendFileReasons: vi.fn<Backend['sendFileReasons']>().mockResolvedValue({ reasons: [] }),
     previewReview: vi.fn<Backend['previewReview']>().mockResolvedValue(fakePreview('p3', 'review', 'review of the staged changes')),
-    sendReview: vi.fn<Backend['sendReview']>().mockResolvedValue({ summary: '', findings: [] }),
+    sendReview: vi.fn<Backend['sendReview']>().mockResolvedValue({ summary: '', findings: [], smells: [] }),
     previewResolution: vi.fn<Backend['previewResolution']>().mockResolvedValue(fakePreview('p4', 'resolve', 'conflict resolution')),
     sendResolution: vi.fn<Backend['sendResolution']>().mockResolvedValue([]),
     previewRules: vi.fn<Backend['previewRules']>().mockResolvedValue(fakePreview('p5', 'rules', 'rules for CLAUDE.md')),
@@ -1355,6 +1355,7 @@ export function createFakeBackend(): FakeBackend {
     blame: vi.fn<Backend['blame']>((_root, path, rev) =>
       Promise.resolve({ path, rev, lines: [], commits: [], ignoreRevsFile: false, ignoredRevs: false, ignoreRevsProblem: '' }),
     ),
+    lineHistoryProgress: vi.fn<Backend['lineHistoryProgress']>().mockResolvedValue({ found: 0 }),
     lineHistory: vi.fn<Backend['lineHistory']>(() => operation({ start: 0, end: 0, commits: [], more: false, uncommitted: false })),
     indexLinesAtHead: vi.fn<Backend['indexLinesAtHead']>((_root, _path, start, end) => Promise.resolve({ start, end })),
     reflog: vi.fn<Backend['reflog']>().mockResolvedValue({ entries: [], limited: false }),

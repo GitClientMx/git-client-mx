@@ -29,6 +29,7 @@ export {
     RuleSuggestion,
     Severity,
     SmallThings,
+    SmellVerdict,
     Status,
     Story,
     StorySentence,

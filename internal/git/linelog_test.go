@@ -3,6 +3,7 @@ package git
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -257,4 +258,28 @@ func hasLine(hunk Hunk, kind LineKind, content string) bool {
 	}
 
 	return false
+}
+
+func TestLineLogCountingReportsEveryCommitOnALongHistory(t *testing.T) {
+	t.Parallel()
+
+	dir := newRepo(t)
+	const total = 30
+	for i := 0; i < total; i++ {
+		commit(t, dir, "a.go", fmt.Sprintf("package a\n\nvar X = %q\n", strings.Repeat("1", i+1)))
+	}
+
+	var seen []int
+	commits, err := NewRunner().LineLogCounting(context.Background(), dir, "a.go", "HEAD", LineRange{Start: 3, End: 3}, 0, func(count int) { seen = append(seen, count) })
+	if err != nil || len(commits) != total {
+		t.Fatalf("got %d commits, %v; want %d", len(commits), err, total)
+	}
+	if len(seen) == 0 || seen[len(seen)-1] != total {
+		t.Fatalf("the last count = %v, want %d", seen, total)
+	}
+	for i := 1; i < len(seen); i++ {
+		if seen[i] <= seen[i-1] {
+			t.Fatalf("the count does not grow: %v", seen)
+		}
+	}
 }

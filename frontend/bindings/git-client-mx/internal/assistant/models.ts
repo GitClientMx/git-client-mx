@@ -830,11 +830,13 @@ export class RestorePoint {
 }
 
 /**
- * Review is de uitkomst: een zin over de wijziging, en de bevindingen (de zwaarste eerst).
+ * Review is de uitkomst: een zin over de wijziging, en de bevindingen (de zwaarste eerst). Smells
+ * zijn de oordelen over de tekens die er bij de review van een branch bij zaten.
  */
 export class Review {
     "summary": string;
     "findings": Finding[];
+    "smells": SmellVerdict[];
 
     /** Creates a new Review instance. */
     constructor($$source: Partial<Review> = {}) {
@@ -843,6 +845,9 @@ export class Review {
         }
         if (!("findings" in $$source)) {
             this["findings"] = [];
+        }
+        if (!("smells" in $$source)) {
+            this["smells"] = [];
         }
 
         Object.assign(this, $$source);
@@ -853,9 +858,13 @@ export class Review {
      */
     static createFrom($$source: any = {}): Review {
         const $$createField1_0 = $$createType20;
+        const $$createField2_0 = $$createType22;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("findings" in $$parsedSource) {
             $$parsedSource["findings"] = $$createField1_0($$parsedSource["findings"]);
+        }
+        if ("smells" in $$parsedSource) {
+            $$parsedSource["smells"] = $$createField2_0($$parsedSource["smells"]);
         }
         return new Review($$parsedSource as Partial<Review>);
     }
@@ -892,7 +901,7 @@ export class RuleSuggestion {
      * Creates a new RuleSuggestion instance from a string or object.
      */
     static createFrom($$source: any = {}): RuleSuggestion {
-        const $$createField1_0 = $$createType22;
+        const $$createField1_0 = $$createType24;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("rules" in $$parsedSource) {
             $$parsedSource["rules"] = $$createField1_0($$parsedSource["rules"]);
@@ -983,6 +992,46 @@ export class SmallThings {
 }
 
 /**
+ * SmellVerdict is het oordeel van Claude over één teken.
+ */
+export class SmellVerdict {
+    /**
+     * Smell is het nummer van het teken in de lijst die Claude kreeg, vanaf 1.
+     */
+    "smell": number;
+
+    /**
+     * Warranted zegt dat het teken terecht is: de agent legde de lat echt lager. Anders is het
+     * onschuldig, zoals een test die met reden wordt overgeslagen.
+     */
+    "warranted": boolean;
+    "reason": string;
+
+    /** Creates a new SmellVerdict instance. */
+    constructor($$source: Partial<SmellVerdict> = {}) {
+        if (!("smell" in $$source)) {
+            this["smell"] = 0;
+        }
+        if (!("warranted" in $$source)) {
+            this["warranted"] = false;
+        }
+        if (!("reason" in $$source)) {
+            this["reason"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SmellVerdict instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SmellVerdict {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new SmellVerdict($$parsedSource as Partial<SmellVerdict>);
+    }
+}
+
+/**
  * Status is wat Instellingen en het paneel van de assistent weten; nooit de sleutel.
  */
 export class Status {
@@ -1017,8 +1066,8 @@ export class Status {
      * Creates a new Status instance from a string or object.
      */
     static createFrom($$source: any = {}): Status {
-        const $$createField2_0 = $$createType24;
-        const $$createField3_0 = $$createType25;
+        const $$createField2_0 = $$createType26;
+        const $$createField3_0 = $$createType27;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("models" in $$parsedSource) {
             $$parsedSource["models"] = $$createField2_0($$parsedSource["models"]);
@@ -1049,7 +1098,7 @@ export class Story {
      * Creates a new Story instance from a string or object.
      */
     static createFrom($$source: any = {}): Story {
-        const $$createField0_0 = $$createType27;
+        const $$createField0_0 = $$createType29;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("sentences" in $$parsedSource) {
             $$parsedSource["sentences"] = $$createField0_0($$parsedSource["sentences"]);
@@ -1184,7 +1233,7 @@ export class TourSummary {
      * Creates a new TourSummary instance from a string or object.
      */
     static createFrom($$source: any = {}): TourSummary {
-        const $$createField1_0 = $$createType29;
+        const $$createField1_0 = $$createType31;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("folders" in $$parsedSource) {
             $$parsedSource["folders"] = $$createField1_0($$parsedSource["folders"]);
@@ -1254,12 +1303,14 @@ const $$createType17 = Prompt.createFrom;
 const $$createType18 = $Create.Map($Create.Any, $Create.Any);
 const $$createType19 = Finding.createFrom;
 const $$createType20 = $Create.Array($$createType19);
-const $$createType21 = SuggestedRule.createFrom;
+const $$createType21 = SmellVerdict.createFrom;
 const $$createType22 = $Create.Array($$createType21);
-const $$createType23 = Model.createFrom;
+const $$createType23 = SuggestedRule.createFrom;
 const $$createType24 = $Create.Array($$createType23);
-const $$createType25 = SmallThings.createFrom;
-const $$createType26 = StorySentence.createFrom;
-const $$createType27 = $Create.Array($$createType26);
-const $$createType28 = TourFolderNote.createFrom;
+const $$createType25 = Model.createFrom;
+const $$createType26 = $Create.Array($$createType25);
+const $$createType27 = SmallThings.createFrom;
+const $$createType28 = StorySentence.createFrom;
 const $$createType29 = $Create.Array($$createType28);
+const $$createType30 = TourFolderNote.createFrom;
+const $$createType31 = $Create.Array($$createType30);

@@ -317,7 +317,7 @@ describe('WorktreesPage', () => {
         [
           queueItem('one', {
             test: { command: 'task test', passed: true, exitCode: 0, timedOut: false, output: 'ok', checkoutMs: 0, durationMs: 72_000, wsl: false, distro: '' },
-            review: { summary: 'Adds a retry.', findings: [{ severity: 'warning', file: 'sync.go', line: 12, message: 'Leftover debug print.' }] },
+            review: { summary: 'Adds a retry.', findings: [{ severity: 'warning', file: 'sync.go', line: 12, message: 'Leftover debug print.' }], smells: [] },
           }),
           queueItem('two', {
             state: QueueState.QueueFailed,
@@ -1025,8 +1025,8 @@ describe('merge-queue-text', () => {
   it('telt de bevindingen van Claude per zwaarte', () => {
     const finding = (severity: string): QueueFinding => ({ severity, file: '', line: 0, message: '' });
 
-    expect(findingsText({ summary: '', findings: [] })).toBe('');
-    expect(findingsText({ summary: '', findings: [finding('info'), finding('error'), finding('error'), finding('warning')] })).toBe('2 errors, 1 warning, 1 note');
+    expect(findingsText({ summary: '', findings: [], smells: [] })).toBe('');
+    expect(findingsText({ summary: '', findings: [finding('info'), finding('error'), finding('error'), finding('warning')], smells: [] })).toBe('2 errors, 1 warning, 1 note');
   });
 
   it('telt de smells per soort, en zegt wat en waar ze zijn', () => {

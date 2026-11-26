@@ -27,7 +27,11 @@
 @if (loading()) {
   <div class="message" role="status">
     <p>Following the lines through the history… <span class="message__elapsed">{{ elapsed() }}</span></p>
-    <p class="message__detail">Git can't tell how far it is, so this only shows how long it has been going.</p>
+    @if (found() > 0) {
+      <p class="message__detail message__found">Found {{ found() === 1 ? '1 commit' : found() + ' commits' }} so far. Git can't tell how many more there are.</p>
+    } @else {
+      <p class="message__detail">Git can't tell how far it is, so this only shows how long it has been going.</p>
+    }
     <div class="button-row">
       <button type="button" class="button button--small" (click)="cancel()">Cancel</button>
     </div>
