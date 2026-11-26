@@ -39,6 +39,7 @@ import { TopBarMenus } from '../shell/top-bar-menus';
 import { WorktreeActions } from '../worktrees/worktree-actions';
 import { DossierTarget, buildDossiers } from '../dossiers/dossier-list';
 import { START_VIEW } from '../../core/start-view';
+import { Shortcuts } from './shortcuts';
 
 /** Wat voor commando het is: de kleur van zijn tegeltje in de palette (canvas D21). */
 export type CommandKind = 'view' | 'sync' | 'agent' | 'repository' | 'branch' | 'plain';
@@ -103,43 +104,6 @@ const KIND_OF_GROUP: Record<string, CommandKind> = {
   Branches: 'branch',
 };
 
-/** Een sneltoets: de toets (`event.key`, kleine letters) met de modifiers. */
-interface Shortcut {
-  key: string;
-  shift: boolean;
-  label: string;
-}
-
-/** Ctrl (of Cmd op een Mac) met een toets; met shift ook Shift. */
-function shortcut(key: string, shift = false): Shortcut {
-
-  const name = key.length === 1 ? key.toUpperCase() : key;
-
-  return { key: key.toLowerCase(), shift, label: `Ctrl+${shift ? 'Shift+' : ''}${name}` };
-}
-
-const SHORTCUTS: Record<string, Shortcut> = {
-  palette: shortcut('k'),
-  'view.changes': shortcut('1'),
-  'view.history': shortcut('2'),
-  'view.branches': shortcut('3'),
-  'view.stashes': shortcut('4'),
-  'view.worktrees': shortcut('5'),
-  'view.lostFound': shortcut('6'),
-  'view.settings': shortcut(','),
-  'view.commandLog': shortcut('j'),
-  'view.search': shortcut('s', true),
-  'branch.menu': shortcut('b'),
-  'repository.menu': shortcut('o'),
-  'sync.fetch': shortcut('f', true),
-  'sync.pull': shortcut('l', true),
-  'sync.push': shortcut('p', true),
-  'claude.toggle': shortcut('a', true),
-  'undo.last': shortcut('z', true),
-  'repository.next': shortcut('PageDown'),
-  'repository.previous': shortcut('PageUp'),
-};
-
 /**
  * Alle commando's van de app op één plek: voor de command palette (Ctrl+K) en de sneltoetsen. De
  * lijst hangt af van wat er open is: zonder repository alleen openen, thema en instellingen.
@@ -168,6 +132,7 @@ export class Commands {
   private readonly menus = inject(TopBarMenus);
   private readonly fileSearch = inject(FileSearchStore);
   private readonly history = inject(HistoryStore);
+  private readonly shortcuts = inject(Shortcuts);
   private readonly recentIds = signal<string[]>(readRecent());
 
   /** Wordt gezet door de App: opent de command palette. */
@@ -434,7 +399,7 @@ export class Commands {
         ? [
             {
               ...this.command('search.files', `Search the files for "${text}"`, 'Search', () => this.searchFiles(text)),
-              shortcut: SHORTCUTS['view.search']?.label,
+              shortcut: this.shortcuts.of('view.search')?.label,
               detail: 'Opens Search with this text',
               kind: 'view' as const,
             },
@@ -447,7 +412,7 @@ export class Commands {
   /** De sneltoets van een commando, zoals "Ctrl+Shift+F". */
   shortcutOf(id: string): string | undefined {
 
-    return SHORTCUTS[id]?.label;
+    return this.shortcuts.of(id)?.label;
   }
 
   /** Laadt wat de palette nodig heeft: branches en recente repositories. */
@@ -469,7 +434,7 @@ export class Commands {
     }
 
     const key = event.key.toLowerCase();
-    const id = Object.keys(SHORTCUTS).find((name) => SHORTCUTS[name].key === key && SHORTCUTS[name].shift === event.shiftKey);
+    const id = Object.entries(this.shortcuts.bindings()).find(([, bound]) => bound.key === key && bound.shift === event.shiftKey)?.[0];
 
     if (id === undefined) {
       return false;
@@ -499,7 +464,7 @@ export class Commands {
 
   private command(id: string, label: string, group: string, run: () => unknown): Command {
 
-    return { id, label, group, shortcut: SHORTCUTS[id]?.label, kind: KIND_OF_GROUP[group] ?? 'plain', detail: VIEW_DETAILS[id], run };
+    return { id, label, group, shortcut: this.shortcuts.of(id)?.label, kind: KIND_OF_GROUP[group] ?? 'plain', detail: VIEW_DETAILS[id], run };
   }
 
   private fetchCommand(busy: boolean, upstream: string): Command {

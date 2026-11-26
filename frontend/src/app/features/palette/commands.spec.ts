@@ -12,6 +12,7 @@ import { submodule } from '../../testing/fake-submodules';
 import { TopBarMenus } from '../shell/top-bar-menus';
 import { openPalette } from './command-palette';
 import { Command, Commands, filterCommands } from './commands';
+import { parseShortcut, Shortcuts } from './shortcuts';
 
 describe('Commands', () => {
   let backend: FakeBackend;
@@ -19,6 +20,7 @@ describe('Commands', () => {
   let router: Router;
 
   beforeEach(async () => {
+    localStorage.clear();
     backend = createFakeBackend();
     backend.status.mockResolvedValue({ ...status([file('a.txt', { unstaged: ChangeKind.ChangeModified })]), upstream: 'origin/main' });
     backend.branches.mockResolvedValue(branchList());
@@ -67,6 +69,22 @@ describe('Commands', () => {
     expect(commands.handleKey(key({ key: '3' }, input))).toBe(false);
     expect(commands.handleKey(key({ key: 'x' }))).toBe(false);
     expect(commands.handleKey(new KeyboardEvent('keydown', { key: '2' }))).toBe(false);
+  });
+
+  it('volgt een toets die de gebruiker zelf koos, ook in het label van de palette', () => {
+    const shortcuts = TestBed.inject(Shortcuts);
+
+    shortcuts.set('view.history', parseShortcut('Ctrl+9')!);
+    shortcuts.clear('view.changes');
+
+    const navigate = vi.spyOn(router, 'navigateByUrl');
+
+    expect(commands.handleKey(key({ key: '9' }))).toBe(true);
+    expect(navigate).toHaveBeenCalledWith('/history');
+    expect(commands.handleKey(key({ key: '1' }))).toBe(false);
+    expect(commands.shortcutOf('view.history')).toBe('Ctrl+9');
+    expect(commands.list().find((command) => command.id === 'view.history')?.shortcut).toBe('Ctrl+9');
+    expect(commands.list().find((command) => command.id === 'view.changes')?.shortcut).toBeUndefined();
   });
 
   it('opent de pull-downs van de top bar met Ctrl+B en Ctrl+O', () => {

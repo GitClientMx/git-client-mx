@@ -380,11 +380,15 @@ Voorstel, per regel twee punten die elkaar niet raken:
 - **Opdracht:** schrijf eerst op of de app `git flow` (als het geïnstalleerd is) aanroept, of zelf
   branches maakt en mergt volgens de `gitflow.*`-config. Bouw pas na een keuze.
 
-### H14. Sneltoetsen zelf instellen (S)
+### H14. Sneltoetsen zelf instellen (S) — gedaan (26 nov. 2026)
 
 - **Waarom:** de meeste clients laten je sneltoetsen wijzigen.
-- **Nu:** de commando's staan met een id in `features/palette/commands.ts` (bijvoorbeeld
-  `view.worktrees`). Er is niets om ze te wijzigen.
+- **Nu:** de standaardtoetsen en de keuzes van de gebruiker staan in `features/palette/shortcuts.ts`
+  (service `Shortcuts`, per machine in `localStorage` onder `shortcuts`). `commands.ts` leest daaruit.
+  De lijst staat bij Instellingen, General, Keyboard shortcuts (`features/settings/shortcut-settings.ts`).
+  Een toets is altijd Ctrl/Cmd met of zonder Shift; bij een botsing moet de gebruiker "Use anyway"
+  kiezen. Niet gedaan: toetsen zonder Ctrl, en toetsen voor commando's met een dynamische id
+  (branches, recente repositories).
 - **Opdracht:**
   - Een lijst onder Instellingen waarin je per commando een toets zet of wist.
   - Waarschuw bij een botsing.
