@@ -51,6 +51,8 @@ export class ReadOrderList {
   /** De zin van Claude per bestand; een hulp naast de diff, nooit een oordeel. */
   protected readonly reasons = signal<ReadonlyMap<string, string>>(new Map());
   protected readonly asking = signal(false);
+  /** De knop "alles gelezen" vraagt eerst een tweede klik: het vinkje is de enige controle die de gebruiker heeft. */
+  protected readonly confirmingAll = signal(false);
   protected readonly canAsk = computed(() => this.assistant.hasKey() && (this.order()?.entries.length ?? 0) > 0);
 
   protected readonly sections = computed(() => readSections(this.order()?.entries ?? [], this.onlyUnread()));
@@ -134,6 +136,36 @@ export class ReadOrderList {
       this.asking.set(false);
     }
   }
+  /** Markeert alle ongelezen bestanden als gelezen, na een tweede klik. */
+  protected async markAllRead(): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+    const order = this.order();
+
+    if (root === undefined || order === null) {
+      return;
+    }
+
+    if (!this.confirmingAll()) {
+      this.confirmingAll.set(true);
+
+      return;
+    }
+
+    this.confirmingAll.set(false);
+
+    try {
+      for (const entry of order.entries.filter((item) => !item.read)) {
+        await this.backend.setFileRead(root, this.branch(), entry.path, entry.blob, true);
+        this.order.update((current) => (current === null ? current : this.withRead(current, entry.path, true)));
+      }
+
+      this.error.set(null);
+    } catch (error) {
+      this.error.set(describeError(toAppError(error)));
+    }
+  }
+
   /** Zet het vinkje van een bestand om, voor de versie die nu in de lijst staat. */
   protected async toggle(entry: ReadEntry): Promise<void> {
 

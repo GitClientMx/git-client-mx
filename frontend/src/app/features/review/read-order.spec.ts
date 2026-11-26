@@ -131,4 +131,19 @@ describe('ReadOrderList', () => {
 
     expect(fixture.componentInstance.opened).toBe('b_test.go');
   });
+
+  it('markeert alles als gelezen, pas na een tweede klik', async () => {
+    const root = await render();
+    const button = [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('All read')) as HTMLButtonElement;
+
+    button.click();
+    await vi.waitFor(() => expect(button.textContent).toContain('Mark all 3 as read?'));
+    expect(backend.setFileRead).not.toHaveBeenCalled();
+
+    button.click();
+
+    await vi.waitFor(() => expect(backend.setFileRead).toHaveBeenCalledTimes(3));
+    expect(backend.setFileRead).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', 'go.sum', 'a'.repeat(40), true);
+    await vi.waitFor(() => expect(root.querySelector('.read__line')?.textContent).toContain('All 4 files read'));
+  });
 });

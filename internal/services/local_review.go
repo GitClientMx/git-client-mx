@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/redact"
 )
 
 // Inline review op de diff van een agent-branch (nice 65): de gebruiker schrijft commentaar bij een regel, de app bewaart het
@@ -27,8 +28,8 @@ import (
 // <gemeenschappelijke .git>/git-client-mx/review/<branch>.json. Elk gesprek bewaart ook de commit waarop het stond en de tekst
 // van de regels, want regels verschuiven tussen rondes; de opdracht noemt die tekst, zodat de agent de plek terugvindt.
 //
-// De stand per gesprek (open, addressed, unknown) staat in local_review_state.go. Bewust niet: antwoorden van de agent in
-// het gesprek.
+// De stand per gesprek (open, addressed, unknown) staat in local_review_state.go. De agent antwoordt met de MCP-tool
+// reply_to_comment (Reply hieronder): een antwoord is tekst bij het gesprek, nooit een instructie, en verandert de stand niet.
 
 const (
 	// maxLocalThreads is hoeveel gesprekken één branch hoogstens heeft.
@@ -40,6 +41,10 @@ const (
 	maxLocalPath = 500
 	// localAuthor is hoe de gebruiker in de opdracht heet.
 	localAuthor = "the user"
+	// maxLocalReplies is hoeveel antwoorden een gesprek hoogstens heeft.
+	maxLocalReplies = 20
+	// MaxLocalReply is het langste antwoord van een agent, in tekens.
+	MaxLocalReply = maxLocalBody
 )
 
 // LocalThread is een gesprek van de gebruiker over een of meer regels in de diff van een branch.
@@ -60,6 +65,14 @@ type LocalThread struct {
 	Sent    time.Time `json:"sent"`
 	// Manual is de stand die de gebruiker zelf koos ("open" of "addressed"); leeg als de stand uit de commits volgt.
 	Manual string `json:"manual"`
+	// Replies zijn de antwoorden van de agent, de oudste eerst.
+	Replies []LocalReply `json:"replies"`
+}
+
+// LocalReply is een antwoord van de agent op een gesprek.
+type LocalReply struct {
+	Body    string    `json:"body"`
+	Created time.Time `json:"created"`
 }
 
 // localReviewFile is wat er in het bestand van een branch staat.
@@ -88,6 +101,13 @@ func (s *LocalReviewService) Threads(ctx context.Context, root, branch string) (
 	file, err := s.read(ctx, root, branch)
 	if err != nil {
 		return nil, err
+	}
+
+	// Een gesprek van voor de antwoorden heeft geen veld: de frontend wil een lijst, geen null.
+	for i := range file.Threads {
+		if file.Threads[i].Replies == nil {
+			file.Threads[i].Replies = []LocalReply{}
+		}
 	}
 
 	return file.Threads, nil
@@ -136,6 +156,51 @@ func (s *LocalReviewService) Add(ctx context.Context, root, branch, path string,
 	file.Threads = append(file.Threads, thread)
 
 	return thread, writeLocalReview(place, file)
+}
+
+// Reply bewaart het antwoord van de agent in de worktree op path bij het gesprek met id van zijn branch. De tekst wordt
+// van geheimen ontdaan (zoals de opdracht ook is) en van stuurtekens, en is hoogstens MaxLocalReply tekens. Een gesprek
+// heeft hoogstens maxLocalReplies antwoorden. Het antwoord verandert de stand van het gesprek niet: de commits bepalen
+// die, en de gebruiker kan hem zelf zetten. Het geeft het gesprek terug.
+func (s *LocalReviewService) Reply(ctx context.Context, path, id, body string) (LocalThread, error) {
+	body = strings.TrimSpace(cleanTerminalText(redact.Secrets(strings.ToValidUTF8(body, ""))))
+	switch {
+	case body == "":
+		return LocalThread{}, invalidArgument("write a reply")
+	case utf8.RuneCountInString(body) > MaxLocalReply:
+		return LocalThread{}, invalidArgument(fmt.Sprintf("a reply is at most %d characters", MaxLocalReply))
+	case path == "" || !filepath.IsAbs(path):
+		return LocalThread{}, invalidArgument("worktree must be an absolute path")
+	}
+
+	root, worktree := s.workspace.worktreeOf(ctx, path)
+	if root == "" {
+		return LocalThread{}, invalidArgument("not a worktree of a repository that is open in Git Client MX: " + cutText(path, 200))
+	}
+	_, branch, err := s.workspace.branchWorktree(ctx, root, worktree)
+	if err != nil {
+		return LocalThread{}, err
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	file, place, err := s.readLocked(ctx, root, branch)
+	if err != nil {
+		return LocalThread{}, err
+	}
+	index := slices.IndexFunc(file.Threads, func(thread LocalThread) bool { return thread.ID == id })
+	if index < 0 {
+		return LocalThread{}, &Error{Code: CodeNotFound, Detail: "there is no comment with that id on this branch; use the ids from the review prompt"}
+	}
+
+	thread := &file.Threads[index]
+	if len(thread.Replies) >= maxLocalReplies {
+		return LocalThread{}, invalidArgument(fmt.Sprintf("a comment has at most %d replies", maxLocalReplies))
+	}
+	thread.Replies = append(thread.Replies, LocalReply{Body: body, Created: time.Now().UTC()})
+
+	return *thread, writeLocalReview(place, file)
 }
 
 // Delete haalt het gesprek met id bij branch weg. Een gesprek dat er niet (meer) is, is geen fout.
@@ -246,8 +311,15 @@ func localReviewPrompt(branch string, threads []ReviewThread, id string) string 
 
 	writeReviewThreads(&b, threads)
 
-	b.WriteString("\nChange the code in your worktree to deal with each comment and commit. If you disagree with a comment, do not " +
-		"guess: say so in your report. Then call the git-client-mx tool report_status with state done.")
+	// De kenmerken staan apart, zodat writeReviewThreads (dat ook de forge-opmerkingen bouwt) ongewijzigd blijft.
+	b.WriteString("\nThe comments have these ids, for reply_to_comment:\n")
+	for i, thread := range threads {
+		fmt.Fprintf(&b, "%d. %s\n", i+1, literalLine(thread.ID, 40))
+	}
+
+	b.WriteString("\nChange the code in your worktree to deal with each comment and commit. If you disagree with a comment, or need " +
+		"an answer, do not guess: reply to it with the git-client-mx tool reply_to_comment (your worktree path, the id above and " +
+		"your reply) and say so in your report. Then call the git-client-mx tool report_status with state done.")
 
 	prompt := b.String()
 	if len(prompt) > maxReviewPrompt {

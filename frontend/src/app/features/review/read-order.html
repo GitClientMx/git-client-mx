@@ -13,6 +13,17 @@
           {{ asking() ? 'Asking Claude…' : 'Why are these here?' }}
         </button>
       }
+      @if (list.unread > 0) {
+        <button
+          type="button"
+          class="button button--small"
+          title="Marks every file in this list as read, including the ones you did not open"
+          (click)="markAllRead()"
+          (blur)="confirmingAll.set(false)"
+        >
+          {{ confirmingAll() ? 'Mark all ' + list.unread + ' as read?' : 'All read' }}
+        </button>
+      }
       <label class="read__only">
         <input type="checkbox" [checked]="onlyUnread()" (change)="onlyUnread.set($any($event.target).checked)" />
         Only unread

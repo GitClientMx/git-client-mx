@@ -302,3 +302,71 @@ func TestLocalReviewMarkOverridesAndClearsTheStatus(t *testing.T) {
 		t.Fatal("het review-bestand hoort niet in de werkmap te staan")
 	}
 }
+
+// Het antwoord van een agent staat naast het gesprek, zonder geheimen, en verandert de stand niet.
+func TestLocalReviewReplyStoresTheAgentsAnswer(t *testing.T) {
+	t.Parallel()
+
+	e, worktree, service := stateRepo(t)
+	ctx := context.Background()
+	id := stateComment(t, e, service, "f.txt", 10)
+
+	thread, err := service.Reply(ctx, worktree, id, "  I kept it: ghp_abcdefghijklmnopqrstuvwxyz0123456789 is only a test value.  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(thread.Replies) != 1 || strings.Contains(thread.Replies[0].Body, "ghp_abc") || !strings.HasPrefix(thread.Replies[0].Body, "I kept it:") {
+		t.Fatalf("replies = %+v", thread.Replies)
+	}
+
+	threads, err := service.Threads(ctx, e.root, "agent/one")
+	if err != nil || len(threads) != 1 || len(threads[0].Replies) != 1 || threads[0].Replies[0].Created.IsZero() {
+		t.Fatalf("threads = %+v, %v", threads, err)
+	}
+	if got := threadState(t, e, service, id); got.State != ThreadOpen {
+		t.Errorf("a reply must not change the state: %+v", got)
+	}
+}
+
+func TestLocalReviewReplyRefusesWhatItCannotPlace(t *testing.T) {
+	t.Parallel()
+
+	e, worktree, service := stateRepo(t)
+	ctx := context.Background()
+	id := stateComment(t, e, service, "f.txt", 10)
+
+	cases := map[string]struct{ path, id, body string }{
+		"no text":          {worktree, id, "   "},
+		"too long":         {worktree, id, strings.Repeat("x", MaxLocalReply+1)},
+		"unknown comment":  {worktree, "nergens", "ok"},
+		"relative path":    {"agent/one", id, "ok"},
+		"not our worktree": {filepath.Join(worktree, "..", "elders"), id, "ok"},
+	}
+	for name, c := range cases {
+		if _, err := service.Reply(ctx, c.path, c.id, c.body); err == nil {
+			t.Errorf("%s: want an error", name)
+		}
+	}
+
+	for i := range maxLocalReplies {
+		if _, err := service.Reply(ctx, worktree, id, fmt.Sprintf("antwoord %d", i)); err != nil {
+			t.Fatalf("reply %d: %v", i, err)
+		}
+	}
+	if _, err := service.Reply(ctx, worktree, id, "one too many"); err == nil {
+		t.Error("a comment has a limit on replies")
+	}
+}
+
+func TestLocalReviewPromptNamesTheIdsForReplies(t *testing.T) {
+	t.Parallel()
+
+	thread := LocalThread{ID: "abcd1234abcd1234", Path: "a.go", Line: 1, Side: "new", Body: "Why?"}
+	prompt := localReviewPrompt("agent/x", []ReviewThread{thread.asReview()}, "abc123")
+
+	for _, want := range []string{"reply_to_comment", "1. abcd1234abcd1234"} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("the prompt lacks %q:\n%s", want, prompt)
+		}
+	}
+}

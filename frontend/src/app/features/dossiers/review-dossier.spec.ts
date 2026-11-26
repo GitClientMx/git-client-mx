@@ -89,7 +89,7 @@ describe('ReviewDossier', () => {
 
   it('toont opmerkingen van jou en van Claude als rij onder hun regel, en de ronde-vergelijking op een knop', async () => {
     backend.localReviewThreads.mockResolvedValue([
-      { id: 't1', path: 'src/rate-limit.ts', line: 1, endLine: 0, side: 'new', code: '', commit: '', body: 'Why a map here?', created: new Date(), sent: new Date(0), manual: '' },
+      { id: 't1', path: 'src/rate-limit.ts', line: 1, endLine: 0, side: 'new', code: '', commit: '', body: 'Why a map here?', created: new Date(), sent: new Date(0), manual: '', replies: [] },
     ]);
     backend.localReviewStatuses.mockResolvedValue([{ id: 't1', state: 'open', auto: 'open', manual: false, commit: '', subject: '', reason: '' }]);
 

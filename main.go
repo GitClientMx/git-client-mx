@@ -228,6 +228,9 @@ func main() {
 	// Het gedeelde notitieblok van agents (82): de gebruiker leest en bewerkt het, agents gebruiken remember en recall.
 	notes := services.NewNotesService(workspace)
 	toolServices.Notes = services.NewAgentNotes(notes)
+	// Eén LocalReviewService voor de GUI en de tool reply_to_comment: ze delen het slot op de bestanden van de gesprekken.
+	localReviews := services.NewLocalReviewService(workspace, worktrees)
+	toolServices.Reviews = localReviews
 	// De opdracht van een agent-groep staat boven de conflicten van zijn branch (roadmap 88).
 	services.KeepConflictGroupsIn(toolServices.Conflicts, store)
 
@@ -437,7 +440,7 @@ func main() {
 			application.NewService(releases),
 			application.NewService(services.NewCIFeedbackService(workspace, forges, worktrees)),
 			application.NewService(services.NewReviewFeedbackService(workspace, forges, worktrees)),
-			application.NewService(services.NewLocalReviewService(workspace, worktrees)),
+			application.NewService(localReviews),
 			application.NewService(notes),
 			application.NewService(services.NewReadOrderService(workspace)),
 			application.NewService(services.NewKeptOutService(workspace)),

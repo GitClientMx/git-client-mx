@@ -61,6 +61,18 @@ describe('LocalReview', () => {
     expect(root.textContent).toContain('sent');
   });
 
+  it('toont de antwoorden van de agent als tekst en leest ze opnieuw als de agent zijn status meldt', async () => {
+    const root = await render();
+
+    expect(root.querySelector('.local__reply')).toBeNull();
+
+    backend.localReviewThreads.mockResolvedValue([localThread({ replies: [{ body: 'Kept: <i>on purpose</i>', created: SENT }] })]);
+    backend.emitWorktreeStatus('/work/one');
+
+    await vi.waitFor(() => expect(root.querySelector('.local__reply')?.textContent).toContain('The agent: Kept: <i>on purpose</i>'));
+    expect(root.querySelector('.local__reply i')).toBeNull();
+  });
+
   it('toont de stand per gesprek en filtert op Open en Addressed', async () => {
     const root = await render();
 
