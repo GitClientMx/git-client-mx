@@ -55,11 +55,19 @@
     gap: var(--space-2);
   }
 
+  // Past het niet op één regel (de rondleiding heeft er zeven), dan komt de rest eronder; een knop wordt nooit smaller.
   &__actions {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--space-2);
   }
+}
+
+// Een dialoog zonder knop die de focus kan krijgen (een uitgeschakelde knop heeft cdkFocusInitial), houdt de focus zelf:
+// de rand rond de hele kaart is dan geen aanwijzing voor het toetsenbord.
+.cdk-dialog-container:focus-visible {
+  outline: none;
 }
 
 .field {
@@ -91,6 +99,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
   border: 0;
 
   &__option {
