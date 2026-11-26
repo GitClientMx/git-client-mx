@@ -146,7 +146,7 @@ var fileChecks = []fileCheck{
 
 // findSmells zoekt in wat de proef-merge merge in de basis base brengt (base..merge) naar tekenen
 // dat de agent de lat lager legde: in de toegevoegde regels, en in de verwijderde testbestanden.
-func findSmells(ctx context.Context, runner *git.Runner, root, base, merge string) ([]QueueSmell, error) {
+func findSmells(ctx context.Context, runner *git.Runner, root, base, merge string, secrets bool) ([]QueueSmell, error) {
 	files, err := runner.CommitFiles(ctx, root, merge, []string{base})
 	if err != nil {
 		return nil, err
@@ -169,11 +169,13 @@ func findSmells(ctx context.Context, runner *git.Runner, root, base, merge strin
 		}
 	}
 
-	secrets, err := secretSmells(ctx, runner, root, base, merge)
-	if err != nil {
-		return nil, err
+	if secrets {
+		found, err := secretSmells(ctx, runner, root, base, merge)
+		if err != nil {
+			return nil, err
+		}
+		smells = append(smells, found...)
 	}
-	smells = append(smells, secrets...)
 
 	// Het zwaarste eerst, ook als er meer zijn dan maxSmells. Binnen een soort blijft de volgorde
 	// waarin git ze gaf: op pad, en daarbinnen op regel.

@@ -10,6 +10,7 @@ import { BlameCommit, Backend, CommitDetails } from '../../core/wails/backend';
 import { LineRange } from '../../shared/diff/diff-rows';
 import { plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
+import { originLabel } from '../history/origin-mark';
 import { timeAgo } from '../worktrees/worktree-text';
 import { BlameRow, CommitShare, authorShares, authorsText, ageText, commitShares, places, placesText } from './blame-summary';
 
@@ -64,6 +65,30 @@ export class BlameAside {
 
   /** Hoeveel regels er van een agent kwamen: commits met de vraag van een agent. */
   protected readonly agentLines = computed(() => this.rows().filter((row) => row.commit !== null && row.commit.intent !== '').length);
+
+  /** Per agent hoeveel regels hij schreef, volgens de herkomst van hun commit (nice 71); een mens-aanpassing telt niet mee. */
+  protected readonly originText = computed(() => {
+    const counts = new Map<string, number>();
+
+    for (const row of this.rows()) {
+      const agent = row.commit?.origin?.agent;
+
+      if (agent !== undefined) {
+        counts.set(agent, (counts.get(agent) ?? 0) + 1);
+      }
+    }
+
+    const parts = [...counts].map(([agent, lines]) => `${agent} wrote ${plural(lines, 'line')}`);
+
+    return parts.length === 0 ? '' : `${parts.join(', ')} of the ${this.rows().length}; the rest was written or changed later by a person.`;
+  });
+
+  /** "Written by Claude Code (claude-opus-4)" voor de gekozen commit; leeg zonder herkomst. */
+  protected readonly originLabel = computed(() => {
+    const origin = this.commit()?.origin;
+
+    return origin ? originLabel(origin) : '';
+  });
 
   /** De regels van de gekozen commit in dit bestand. */
   protected readonly share = computed<CommitShare | null>(() => {

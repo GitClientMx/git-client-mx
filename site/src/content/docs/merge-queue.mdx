@@ -139,6 +139,11 @@ exactly right. A possible secret is shown with the file, the line, the kind and 
 characters, never the whole value. When you send the branch back, the agent is told the kind and the
 place and not the value. A line that only looks like an example (in documentation or a test) gives no
 smell. If it is real, rotate the key first; see [A warning before you commit a secret](../what-claude-sees/#a-warning-before-you-commit-a-secret).
+If a repository keeps lines that only look like secrets (test fixtures, say), turn the smell off: in **Checks**, choose
+**Flag possible secrets** to switch it **On** or **Off** for this repository. It is on by default. Off hides it on the
+cards and in the dossier straight away; turning it on again shows it from the next trial merge of a branch. Only this
+smell goes away: the **Scan** below and the warning in Changes stay.
+
 The dossier also has the check **Secrets** with **Scan**, which checks everything the branch added on demand.
 
 When Claude reviews the branch, it also gets the smells (the first 50) and says for each one whether it is

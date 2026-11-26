@@ -108,6 +108,9 @@
                   @if (commit.intent) {
                     <app-icon class="who__intent" name="sparkles" [size]="12" aria-label="Has the request of the agent" />
                   }
+                  @if (commit.origin; as origin) {
+                    <app-origin-mark class="who__origin" [origin]="origin" />
+                  }
                   <span class="who__hash mono">{{ commit.hash.slice(0, 7) }}</span>
                   <span class="who__subject">{{ commit.summary }}</span>
                 </button>

@@ -240,6 +240,36 @@ func TestMergeQueueRetestsByDefault(t *testing.T) {
 	}
 }
 
+func TestMergeQueueSecretSmellCanBeTurnedOff(t *testing.T) {
+	t.Parallel()
+
+	q := newQueueEnv(t, nil)
+	ctx := context.Background()
+
+	if on, err := q.queue.SecretSmell(ctx, q.root); err != nil || !on {
+		t.Fatalf("standaard: %v, %v; hoort aan", on, err)
+	}
+	if list, err := q.queue.List(ctx, q.root); err != nil || !list.SecretSmell {
+		t.Fatalf("List.SecretSmell = %v, %v; hoort aan", list.SecretSmell, err)
+	}
+	if err := q.queue.SetSecretSmell(ctx, q.root, false); err != nil {
+		t.Fatal(err)
+	}
+	if list, err := q.queue.List(ctx, q.root); err != nil || list.SecretSmell {
+		t.Errorf("List.SecretSmell na uitzetten = %v, %v", list.SecretSmell, err)
+	}
+}
+
+func TestWithoutSecretSmellsKeepsTheOthers(t *testing.T) {
+	t.Parallel()
+
+	smells := []QueueSmell{{Kind: SmellSecret, File: "a.go"}, {Kind: SmellSkippedTest, File: "b_test.go"}}
+	got := withoutSecretSmells(smells)
+	if len(got) != 1 || got[0].Kind != SmellSkippedTest || len(smells) != 2 {
+		t.Errorf("got %+v, origineel %+v", got, smells)
+	}
+}
+
 func TestMergeQueueRemembersTheSkipRetestChoice(t *testing.T) {
 	t.Parallel()
 
