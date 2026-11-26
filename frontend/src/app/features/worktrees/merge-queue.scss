@@ -203,6 +203,17 @@
     color: var(--color-warning);
   }
 
+  // Wat Claude van een smell vond (55): onder het teken; terecht valt op, onschuldig is gedempt.
+  &__smell-verdict {
+    margin: 0 0 var(--space-1) var(--space-3);
+    font-size: var(--font-size-sm);
+    color: var(--color-text-muted);
+
+    &--warranted {
+      color: var(--color-warning);
+    }
+  }
+
   &__smell-pattern {
     padding: 0 5px;
     border-radius: 4px;

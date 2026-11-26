@@ -23,7 +23,7 @@ describe('verdictOf en checksOf', () => {
   it('zegt bij een branch die klaar is wat er goed ging, en wat er te bekijken is', () => {
     const item = queueItem('issue-27', {
       test: test(),
-      review: { summary: 'Hardens .gitignore handling.', findings: [] },
+      review: { summary: 'Hardens .gitignore handling.', findings: [], smells: [] },
       smells: [
         { kind: SmellKind.SmellSkippedTest, file: 'internal/services/gitignore_test.go', line: 130, pattern: 't.Skip', text: 't.Skipf()' },
         { kind: SmellKind.SmellSkippedTest, file: 'internal/services/gitignore_test.go', line: 156, pattern: 't.Skip', text: 't.Skipf()' },
@@ -68,7 +68,7 @@ describe('verdictOf en checksOf', () => {
   });
 
   it('zegt dat er geen testcommando is, en wat Claude zwaar vond', () => {
-    const item = queueItem('one', { review: { summary: 'Adds a retry.', findings: [{ severity: 'warning', file: 'sync.go', line: 12, message: 'Leftover debug print.' }] } });
+    const item = queueItem('one', { review: { summary: 'Adds a retry.', findings: [{ severity: 'warning', file: 'sync.go', line: 12, message: 'Leftover debug print.' }], smells: [] } });
 
     expect(verdictOf(item, 'main', [item])).toEqual(
       expect.objectContaining({ look: 1, sentence: 'Merges cleanly into main and Claude found 1 warning.' }),
@@ -116,7 +116,7 @@ describe('de review die na ready loopt', () => {
   });
 
   it('toont een bevinding die na ready kwam, met de duur van de review', () => {
-    const review = { summary: 'Mostly fine.', findings: [{ severity: 'warning', file: 'a.go', line: 3, message: 'Risky' }] };
+    const review = { summary: 'Mostly fine.', findings: [{ severity: 'warning', file: 'a.go', line: 3, message: 'Risky' }], smells: [] };
     const item = queueItem('one', { test: test(), review, reviewState: ReviewState.ReviewDone, reviewMs: 72_000 });
 
     expect(reviewRunning(item)).toBe(false);

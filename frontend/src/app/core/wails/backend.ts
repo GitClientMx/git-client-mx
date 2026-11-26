@@ -420,6 +420,7 @@ export type {
   QueueItem,
   QueueReview,
   QueueSmell,
+  QueueSmellVerdict,
   QueueTest,
   RelatedTest,
   RelatedTestRun,

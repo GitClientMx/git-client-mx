@@ -33,7 +33,7 @@ describe('review-evidence', () => {
     const worktree = agentWorktree('rate-limit', { conflicts: ['src/api/server.ts'], overlaps: [{ name: 'api-docs', path: 'C:\\x', files: ['src/api/server.ts'] }] });
     const queue = queueItem('rate-limit', {
       test: PASSED,
-      review: { summary: '', findings: [{ severity: 'warning', file: 'src/api/server.ts', line: 24, message: 'Leaks the error text' }] },
+      review: { summary: '', findings: [{ severity: 'warning', file: 'src/api/server.ts', line: 24, message: 'Leaks the error text' }], smells: [] },
     });
     const dossier = mergeDossier('rate-limit', { scope: { named: ['src/api/rate-limit.ts'], outside: [{ path: 'test/cache.test.ts', reason: ScopeReason.$zero }] } });
     const evidence = reviewEvidence(sources({ worktree, queue, dossier }));

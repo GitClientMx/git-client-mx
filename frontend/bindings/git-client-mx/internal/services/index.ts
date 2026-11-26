@@ -315,6 +315,7 @@ export {
     QueueItem,
     QueueReview,
     QueueSmell,
+    QueueSmellVerdict,
     QueueState,
     QueueTest,
     ReadEntry,

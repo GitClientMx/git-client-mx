@@ -26,7 +26,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 18 | Blame met de vraag: waarom een agent een regel schreef | Klaar (18 nov. 2026); meepushen alleen bij Release… als de gebruiker het kiest (20 nov.) |
 | 19 | Botsingen tussen agents voorkomen, op ongecommit werk | Klaar (18 nov. 2026) |
 | 20 | Lokale merge-wachtrij voor agents | Klaar (18 nov. 2026) |
-| 21 | Agent-smells in de merge-wachtrij | Klaar (18 nov. 2026); agents lezen ze via 22 |
+| 21 | Agent-smells in de merge-wachtrij | Klaar (18 nov. 2026); agents lezen ze via 22; oordeel van Claude per smell (26 nov. 2026) |
 | 22 | De wachtrij laat de agent zijn fout herstellen | Klaar (18 nov. 2026); een agent buiten de app krijgt niets vanzelf |
 | 23 | Best-of-N: één taak, meerdere agents | Klaar (18 nov. 2026) |
 | 24 | Merge-dossier per agent-branch | Klaar (18 nov. 2026), met de agent-smells van 21; release-notes ook (19 nov. 2026), en de vragen van agents erin als de gebruiker het kiest (20 nov.); agents lezen het dossier van hun eigen branch via `get_merge_dossier` (20 nov.) |
@@ -302,7 +302,13 @@ Klaar (18 nov. 2026), zonder de leestool voor agents:
 - Via 22 (18 nov. 2026): de MCP-leestool `get_queue_feedback` geeft agents de smells van hun
   branch, en de `instructions` vragen ze geen tests over te slaan of meldingen te onderdrukken.
 - Nog niet: een kleiner aantal testfuncties (verschuivende en hernoemde tests maken dat
-  onbetrouwbaar zonder de code te parsen), en een oordeel van Claude over de smells in zijn review.
+  onbetrouwbaar zonder de code te parsen).
+- Oordeel van Claude (26 nov. 2026, issue 55): `BuildBranchReviewPrompt` krijgt de smells als genummerd,
+  door te strepen stuk "Signs that the bar was lowered" (hoogstens 50, via `newPart` dus met `internal/redact`)
+  en vraagt dan om `"smells":[{"smell":1,"warranted":true,"reason":"…"}]`. `cleanVerdicts` laat dubbele,
+  lege en nummerloze oordelen weg; `Service.ReviewBranch` laat nummers buiten de lijst weg. Het oordeel staat in
+  `QueueReview.Smells`, bij het teken op de kaart, in het merge-dossier en in `get_merge_dossier`. Het blokkeert
+  niets en weigert met `assistant_confirm_required` zolang `ConfirmBeforeSending` aan staat, zoals de review.
 
 ### 22. De wachtrij laat de agent zijn fout herstellen
 

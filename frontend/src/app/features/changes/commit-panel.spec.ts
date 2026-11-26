@@ -221,7 +221,7 @@ describe('CommitPanel met een voorstel van Claude', () => {
       findings: [
         { severity: Severity.SeverityInfo, file: '', line: 0, message: 'Een test erbij zou helpen.' },
         { severity: Severity.SeverityWarning, file: 'a.txt', line: 3, message: 'Er staat nog een console.log in.' },
-      ],
+      ], smells: [],
     });
 
     const root = await render();
@@ -239,7 +239,7 @@ describe('CommitPanel met een voorstel van Claude', () => {
   });
 
   it('zegt dat Claude niets vond als de controle schoon is', async () => {
-    backend.reviewStaged.mockResolvedValue({ summary: 'Past a.txt aan.', findings: [] });
+    backend.reviewStaged.mockResolvedValue({ summary: 'Past a.txt aan.', findings: [], smells: [] });
 
     const root = await render();
 
