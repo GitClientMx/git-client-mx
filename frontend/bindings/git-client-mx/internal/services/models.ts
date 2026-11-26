@@ -14431,6 +14431,34 @@ export class Tour {
 }
 
 /**
+ * TourCoFile is een bestand dat vaak in dezelfde commits veranderde als een ander.
+ */
+export class TourCoFile {
+    "path": string;
+    "commits": number;
+
+    /** Creates a new TourCoFile instance. */
+    constructor($$source: Partial<TourCoFile> = {}) {
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("commits" in $$source)) {
+            this["commits"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TourCoFile instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TourCoFile {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new TourCoFile($$parsedSource as Partial<TourCoFile>);
+    }
+}
+
+/**
  * TourDir is wat de geschiedenis van één map zegt.
  */
 export class TourDir {
@@ -14530,6 +14558,71 @@ export class TourDir {
 }
 
 /**
+ * TourMapStatus zegt of ARCHITECTURE.md een kaart van de app bevat, en hoe oud die is.
+ */
+export class TourMapStatus {
+    "file": string;
+
+    /**
+     * Exists: het bestand is er; HasMap: het bevat een kaart van de app.
+     */
+    "exists": boolean;
+    "hasMap": boolean;
+
+    /**
+     * Commit en Date zijn wanneer de kaart is gemaakt. Behind is het aantal commits op HEAD sinds die commit, -1 als
+     * die commit niet (meer) in de geschiedenis staat. Days is zijn leeftijd.
+     */
+    "commit": string;
+    "date": string;
+    "behind": number;
+    "days": number;
+
+    /**
+     * Stale: de kaart is te oud, of de commit is weg; tijd voor een nieuw voorstel.
+     */
+    "stale": boolean;
+
+    /** Creates a new TourMapStatus instance. */
+    constructor($$source: Partial<TourMapStatus> = {}) {
+        if (!("file" in $$source)) {
+            this["file"] = "";
+        }
+        if (!("exists" in $$source)) {
+            this["exists"] = false;
+        }
+        if (!("hasMap" in $$source)) {
+            this["hasMap"] = false;
+        }
+        if (!("commit" in $$source)) {
+            this["commit"] = "";
+        }
+        if (!("date" in $$source)) {
+            this["date"] = "";
+        }
+        if (!("behind" in $$source)) {
+            this["behind"] = 0;
+        }
+        if (!("days" in $$source)) {
+            this["days"] = 0;
+        }
+        if (!("stale" in $$source)) {
+            this["stale"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TourMapStatus instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TourMapStatus {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new TourMapStatus($$parsedSource as Partial<TourMapStatus>);
+    }
+}
+
+/**
  * TourPair is een paar mappen op hetzelfde niveau dat vaak in dezelfde commits veranderde.
  */
 export class TourPair {
@@ -14598,6 +14691,54 @@ export class TourPerson {
     static createFrom($$source: any = {}): TourPerson {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new TourPerson($$parsedSource as Partial<TourPerson>);
+    }
+}
+
+/**
+ * TourProposal is het voorstel voor ARCHITECTURE.md: een diff die de app nooit zelf toepast.
+ */
+export class TourProposal {
+    "file": string;
+
+    /**
+     * Diff is een unified diff; leeg als het bestand al precies zo is (zelfde HEAD, zelfde dag).
+     */
+    "diff": string;
+
+    /**
+     * Section is het stuk dat de diff toevoegt of vervangt, om te kopiëren.
+     */
+    "section": string;
+    "status": TourMapStatus;
+
+    /** Creates a new TourProposal instance. */
+    constructor($$source: Partial<TourProposal> = {}) {
+        if (!("file" in $$source)) {
+            this["file"] = "";
+        }
+        if (!("diff" in $$source)) {
+            this["diff"] = "";
+        }
+        if (!("section" in $$source)) {
+            this["section"] = "";
+        }
+        if (!("status" in $$source)) {
+            this["status"] = (new TourMapStatus());
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TourProposal instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TourProposal {
+        const $$createField3_0 = $$createType226;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("status" in $$parsedSource) {
+            $$parsedSource["status"] = $$createField3_0($$parsedSource["status"]);
+        }
+        return new TourProposal($$parsedSource as Partial<TourProposal>);
     }
 }
 
@@ -14711,7 +14852,7 @@ export class TreeListing {
      * Creates a new TreeListing instance from a string or object.
      */
     static createFrom($$source: any = {}): TreeListing {
-        const $$createField2_0 = $$createType227;
+        const $$createField2_0 = $$createType228;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("entries" in $$parsedSource) {
             $$parsedSource["entries"] = $$createField2_0($$parsedSource["entries"]);
@@ -15184,12 +15325,12 @@ export class WorktreeInfo {
     static createFrom($$source: any = {}): WorktreeInfo {
         const $$createField14_0 = $Create.DateFromTime;
         const $$createField16_0 = $Create.DateFromTime;
-        const $$createField19_0 = $$createType229;
+        const $$createField19_0 = $$createType230;
         const $$createField20_0 = $$createType6;
-        const $$createField21_0 = $$createType231;
-        const $$createField22_0 = $$createType231;
+        const $$createField21_0 = $$createType232;
+        const $$createField22_0 = $$createType232;
         const $$createField23_0 = $$createType10;
-        const $$createField24_0 = $$createType233;
+        const $$createField24_0 = $$createType234;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastActivity" in $$parsedSource) {
             $$parsedSource["lastActivity"] = $$createField14_0($$parsedSource["lastActivity"]);
@@ -15258,8 +15399,8 @@ export class WorktreeList {
      * Creates a new WorktreeList instance from a string or object.
      */
     static createFrom($$source: any = {}): WorktreeList {
-        const $$createField2_0 = $$createType235;
-        const $$createField3_0 = $$createType237;
+        const $$createField2_0 = $$createType236;
+        const $$createField3_0 = $$createType238;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("worktrees" in $$parsedSource) {
             $$parsedSource["worktrees"] = $$createField2_0($$parsedSource["worktrees"]);
@@ -15580,15 +15721,16 @@ const $$createType222 = $Create.Array($$createType221);
 const $$createType223 = TourPair.createFrom;
 const $$createType224 = $Create.Array($$createType223);
 const $$createType225 = TourPerson.createFrom;
-const $$createType226 = TreeItem.createFrom;
-const $$createType227 = $Create.Array($$createType226);
-const $$createType228 = DiffStat.createFrom;
-const $$createType229 = $Create.Nullable($$createType228);
-const $$createType230 = WorktreeOverlap.createFrom;
-const $$createType231 = $Create.Array($$createType230);
-const $$createType232 = BoundaryFile.createFrom;
-const $$createType233 = $Create.Array($$createType232);
-const $$createType234 = WorktreeInfo.createFrom;
-const $$createType235 = $Create.Array($$createType234);
-const $$createType236 = WorktreeGroup.createFrom;
-const $$createType237 = $Create.Array($$createType236);
+const $$createType226 = TourMapStatus.createFrom;
+const $$createType227 = TreeItem.createFrom;
+const $$createType228 = $Create.Array($$createType227);
+const $$createType229 = DiffStat.createFrom;
+const $$createType230 = $Create.Nullable($$createType229);
+const $$createType231 = WorktreeOverlap.createFrom;
+const $$createType232 = $Create.Array($$createType231);
+const $$createType233 = BoundaryFile.createFrom;
+const $$createType234 = $Create.Array($$createType233);
+const $$createType235 = WorktreeInfo.createFrom;
+const $$createType236 = $Create.Array($$createType235);
+const $$createType237 = WorktreeGroup.createFrom;
+const $$createType238 = $Create.Array($$createType237);

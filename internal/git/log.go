@@ -144,11 +144,19 @@ func (r *Runner) Log(ctx context.Context, root string, opt LogOptions) ([]Commit
 	}
 
 	args = append(args, "--")
-	if opt.Path != "" {
+
+	// RootDir is geen map maar de bestanden direct in de root (de Repository tour): het glob-pathspec `*`
+	// past niet over een `/` heen. De Runner zet GIT_LITERAL_PATHSPECS=1, dat de magie uitzet.
+	var env []string
+	switch {
+	case opt.Path == RootDir:
+		args = append(args, ":(glob)*")
+		env = []string{"GIT_LITERAL_PATHSPECS=0"}
+	case opt.Path != "":
 		args = append(args, opt.Path)
 	}
 
-	out, err := r.Read(ctx, root, args...)
+	out, err := r.runEnv(ctx, root, true, nil, args, env)
 	if err != nil {
 		if opt.Content != "" {
 			return nil, asRegexError(err)

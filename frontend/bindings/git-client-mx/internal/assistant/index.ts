@@ -33,5 +33,7 @@ export {
     Story,
     StorySentence,
     SuggestedRule,
+    TourFolderNote,
+    TourSummary,
     Trouble
 } from "./models.js";

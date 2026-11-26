@@ -1,4 +1,4 @@
-import { Tour, TourDir } from '../core/wails/backend';
+import { Tour, TourDir, TourMapStatus, TourProposal } from '../core/wails/backend';
 import { hotspot } from './fake-hotspots';
 
 const HEAD = 'f0e1d2c3'.repeat(5);
@@ -40,6 +40,24 @@ export function tour(overrides: Partial<Tour> = {}): Tour {
     headSubject: 'Tidy up',
     generatedAt: new Date('2026-11-22T10:00:00Z'),
     markdown: '# Map from history\n',
+    ...overrides,
+  };
+}
+
+/** Zonder kaart in ARCHITECTURE.md: niets te melden; `overrides` maakt er een verouderde kaart van. */
+export function tourMapStatus(overrides: Partial<TourMapStatus> = {}): TourMapStatus {
+
+  return { file: 'ARCHITECTURE.md', exists: false, hasMap: false, commit: '', date: '', behind: 0, days: 0, stale: false, ...overrides };
+}
+
+/** Een voorstel dat een nieuw ARCHITECTURE.md maakt. */
+export function tourProposal(overrides: Partial<TourProposal> = {}): TourProposal {
+
+  return {
+    file: 'ARCHITECTURE.md',
+    diff: '--- /dev/null\n+++ b/ARCHITECTURE.md\n@@ -0,0 +1,2 @@\n+# Architecture\n+\n',
+    section: '<!-- map-from-history:end -->\n',
+    status: tourMapStatus(),
     ...overrides,
   };
 }
