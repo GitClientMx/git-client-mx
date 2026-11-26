@@ -45,6 +45,11 @@ const (
 	maxBackportRefs = 6
 	// maxBackportCommits begrenst een reeks: meer is geen backport meer.
 	maxBackportCommits = 50
+	// maxBackportTargets is naar hoeveel takken één verzoek tegelijk gaat.
+	maxBackportTargets = 8
+	// maxPresenceTargets is hoeveel takken Check per commit nakijkt voor "in welke takken zit hij al"; de
+	// release-takken staan vooraan, dus die komen eerst. Elke combinatie van commit en tak is één git cherry.
+	maxPresenceTargets = 12
 )
 
 // backportName is een geldige korte naam voor in de branchnaam.
@@ -81,6 +86,9 @@ type BackportCommit struct {
 	AlreadyThere bool `json:"alreadyThere"`
 	// Refs zijn de eerste branches die de commit zelf bevatten.
 	Refs []string `json:"refs"`
+	// SameChangeIn zijn de takken uit Targets die de wijziging wel hebben maar niet deze commit: onder een andere
+	// hash, na een cherry-pick of rebase (85). Zo zie je in welke release-takken hij al zit. Leeg als dat nergens is.
+	SameChangeIn []string `json:"sameChangeIn"`
 }
 
 // BackportCheck is wat vooraf te zeggen is over een backport naar een doeltak.
@@ -104,17 +112,54 @@ type BackportResult struct {
 	FailedCommit string   `json:"failedCommit"`
 	Files        []string `json:"files"`
 	Worktree     string   `json:"worktree"`
+	// Tip is de commit waar de nieuwe branch op eindigt, bij clean.
+	Tip string `json:"tip"`
+	// Test is de uitslag van het testcommando op Tip, als RunMany erom vroeg en de backport schoon was; nil
+	// zonder testcommando of zolang er niet getest is. TestError zegt waarom er niet getest kon worden (zoals
+	// WSL die ontbreekt); dan is de backport wel gemaakt.
+	Test      *QueueTest `json:"test"`
+	TestError string     `json:"testError"`
+	// Error is bij RunMany waarom deze tak mislukte; de andere takken gingen door. Leeg als het lukte.
+	Error string `json:"error"`
+}
+
+// BackportManyRequest is een backport naar meerdere takken tegelijk (roadmap 86).
+type BackportManyRequest struct {
+	// Targets zijn de korte namen van de doeltakken (zie BackportTarget.Name); elk één keer.
+	Targets []string `json:"targets"`
+	// Commits en Name zijn die van BackportRequest. Name komt in elke branch `backport/<doel>/<naam>`.
+	Commits []string `json:"commits"`
+	Name    string   `json:"name"`
+	// Test draait na elke schone backport het testcommando van de repository op de nieuwe branch.
+	Test bool `json:"test"`
+}
+
+// commitTester draait het testcommando van een repository op een commit; de merge-wachtrij is dat.
+type commitTester interface {
+	// testCommit geeft nil als er geen testcommando is.
+	testCommit(ctx context.Context, root, commit string) (*QueueTest, error)
 }
 
 // BackportService maakt backports. De worktrees komen onder trials.
 type BackportService struct {
 	workspace *Workspace
 	trials    string
+	// tests draait de testronde van RunMany; nil laat die weg.
+	tests commitTester
 }
 
 // NewBackportService maakt een BackportService.
 func NewBackportService(workspace *Workspace) *BackportService {
 	return &BackportService{workspace: workspace, trials: defaultTrialRoot()}
+}
+
+// NewBackportServiceWithTests is NewBackportService met een testronde: RunMany kan dan na elke schone backport het
+// testcommando van de repository draaien, op dezelfde plek en op dezelfde manier als de merge-wachtrij.
+func NewBackportServiceWithTests(workspace *Workspace, queue *MergeQueue) *BackportService {
+	s := NewBackportService(workspace)
+	s.tests = queue
+
+	return s
 }
 
 // Targets geeft de takken waar een backport naartoe kan: alle lokale branches, en de remote branches die
@@ -177,6 +222,11 @@ func (s *BackportService) Check(ctx context.Context, root, target string, commit
 		return BackportCheck{}, err
 	}
 
+	others, err := s.presenceTargets(ctx, root, targetBranch)
+	if err != nil {
+		return BackportCheck{}, err
+	}
+
 	check := BackportCheck{Target: target, Commits: make([]BackportCommit, 0, len(commits))}
 	for _, hash := range commits {
 		already, err := s.alreadyThere(ctx, root, targetBranch.Commit, hash)
@@ -189,6 +239,11 @@ func (s *BackportService) Check(ctx context.Context, root, target string, commit
 			return BackportCheck{}, toError(err)
 		}
 		refs = slices.DeleteFunc(refs, func(ref string) bool { return strings.HasPrefix(ref, backportPrefix) })
+
+		sameChangeIn, err := s.sameChangeIn(ctx, root, others, hash, refs)
+		if err != nil {
+			return BackportCheck{}, toError(err)
+		}
 		if len(refs) > maxBackportRefs {
 			refs = refs[:maxBackportRefs]
 		}
@@ -198,10 +253,61 @@ func (s *BackportService) Check(ctx context.Context, root, target string, commit
 			Subject:      subjectOf(ctx, s.workspace, root, hash),
 			AlreadyThere: already,
 			Refs:         nonNil(refs),
+			SameChangeIn: sameChangeIn,
 		})
 	}
 
 	return check, nil
+}
+
+// presenceTargets zijn de takken waarin Check zoekt naar dezelfde wijziging onder een andere hash: de takken uit
+// Targets, behalve de gekozen doeltak zelf (die zegt AlreadyThere al), hoogstens maxPresenceTargets.
+func (s *BackportService) presenceTargets(ctx context.Context, root string, chosen git.Branch) ([]git.Branch, error) {
+	targets, err := s.Targets(ctx, root)
+	if err != nil {
+		return nil, err
+	}
+
+	branches, err := s.branches(ctx, root)
+	if err != nil {
+		return nil, err
+	}
+
+	var found []git.Branch
+	for _, target := range targets {
+		if target.Name == chosen.Name {
+			continue
+		}
+		if i := slices.IndexFunc(branches, func(b git.Branch) bool { return b.Name == target.Name }); i >= 0 {
+			found = append(found, branches[i])
+		}
+		if len(found) == maxPresenceTargets {
+			break
+		}
+	}
+
+	return found, nil
+}
+
+// sameChangeIn geeft de namen van de takken in others die de wijziging van commit hebben onder een andere hash:
+// de commit zelf zit er niet in (die staan al in Refs), maar git cherry vindt dezelfde patch-id.
+func (s *BackportService) sameChangeIn(ctx context.Context, root string, others []git.Branch, commit string, refs []string) ([]string, error) {
+	names := []string{}
+	for _, other := range others {
+		if slices.Contains(refs, other.Name) {
+			continue
+		}
+
+		there, err := s.alreadyThere(ctx, root, other.Commit, commit)
+		if err != nil {
+			return nil, err
+		}
+		if there {
+			names = append(names, other.Name)
+		}
+	}
+
+	return names, nil
 }
 
 // Run cherry-pickt de commits van req op een nieuwe branch die op de doeltak begint. Zie de uitleg
@@ -300,8 +406,64 @@ func (s *BackportService) Run(ctx context.Context, root string, req BackportRequ
 
 	result.Status = BackportClean
 	result.Branch = branch
+	result.Tip = tip.Commit
 
 	return result, nil
+}
+
+// RunMany doet dezelfde backport naar meerdere doeltakken, één voor één: per tak een eigen branch
+// `backport/<doel>/<naam>` in een eigen wegwerp-worktree (zie Run). Een tak die mislukt, laat de rest doorgaan; de
+// uitslag staat per tak in het antwoord, in de volgorde van req.Targets. Vraagt req.Test erom, dan draait na elke
+// schone backport het testcommando van de repository op de nieuwe branch, in dezelfde omgeving als de merge-wachtrij
+// (ook WSL); een backport die faalt of niet te testen is, blijft staan: de uitslag staat erbij. Een conflict laat de
+// worktree en de branch staan, zoals bij Run; Pending vindt ze terug.
+func (s *BackportService) RunMany(ctx context.Context, root string, req BackportManyRequest) ([]BackportResult, error) {
+	if err := s.workspace.require(root); err != nil {
+		return nil, err
+	}
+	if len(req.Targets) == 0 {
+		return nil, invalidArgument("no target branches")
+	}
+	if len(req.Targets) > maxBackportTargets {
+		return nil, invalidArgument("too many target branches")
+	}
+	for i, target := range req.Targets {
+		if slices.Contains(req.Targets[:i], target) {
+			return nil, invalidArgument("the same target twice")
+		}
+	}
+
+	results := make([]BackportResult, 0, len(req.Targets))
+	for _, target := range req.Targets {
+		result, err := s.Run(ctx, root, BackportRequest{Target: target, Commits: req.Commits, Name: req.Name})
+		if err != nil {
+			result = BackportResult{Target: target, Picked: []string{}, Skipped: []string{}, Files: []string{}, Error: err.Error()}
+		} else if req.Test && result.Status == BackportClean {
+			s.testRound(ctx, root, &result)
+		}
+
+		results = append(results, result)
+	}
+
+	return results, nil
+}
+
+// testRound draait het testcommando op de punt van een schone backport en zet de uitslag in result.
+func (s *BackportService) testRound(ctx context.Context, root string, result *BackportResult) {
+	if s.tests == nil {
+		result.TestError = "Tests are not available here."
+
+		return
+	}
+
+	test, err := s.tests.testCommit(ctx, root, result.Tip)
+	if err != nil {
+		result.TestError = err.Error()
+
+		return
+	}
+
+	result.Test = test
 }
 
 // pickOutcome is wat pickAll bereikte.

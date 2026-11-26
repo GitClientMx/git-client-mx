@@ -295,7 +295,8 @@ describe('RepositoryPage', () => {
   describe('New pull request', () => {
 
     const BASE = {
-      commit: 'a'.repeat(40), remote: false, current: false, upstream: '', upstreamGone: false, ahead: 0, behind: 0, commitTime: new Date('2026-11-24T10:00:00Z'), baseAhead: 1, baseBehind: 0,
+      commit: 'a'.repeat(40), remote: false, current: false, upstream: '', upstreamGone: false, ahead: 0, behind: 0, commitTime: new Date('2026-11-24T10:00:00Z'),
+      baseAhead: 1, baseBehind: 0, sameChange: false,
     };
 
     beforeEach(() => {

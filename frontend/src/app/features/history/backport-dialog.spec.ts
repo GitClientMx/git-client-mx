@@ -6,7 +6,7 @@ import { provideRouter } from '@angular/router';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { BackportPendingState, BackportStatus } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
-import { askBackport, backportRange, backportSlug, describeBackport } from './backport-dialog';
+import { askBackport, backportRange, backportSlug, describeBackport, describeRun, describeTests } from './backport-dialog';
 
 const HASH = 'abcdef1234567890abcdef1234567890abcdef12';
 
@@ -33,7 +33,7 @@ describe('backportSlug', () => {
 
 describe('describeBackport', () => {
 
-  const base = { target: 'release/1.4', branch: '', picked: [], skipped: [], failedCommit: HASH, files: ['a.txt', 'b.txt'], worktree: '' };
+  const base = { target: 'release/1.4', branch: '', picked: [], skipped: [], failedCommit: HASH, files: ['a.txt', 'b.txt'], worktree: '', tip: '', test: null, testError: '', error: '' };
 
   it('names the branch and says nothing was touched when clean', () => {
 
@@ -54,6 +54,34 @@ describe('describeBackport', () => {
   });
 });
 
+describe('describeRun and describeTests', () => {
+
+  const clean = {
+    status: BackportStatus.BackportClean, target: 'release/1.4', branch: 'backport/release/1.4/fix', picked: [], skipped: [], failedCommit: '', files: [], worktree: '',
+    tip: HASH, test: null, testError: '', error: '',
+  };
+  const test = { command: 'make test', passed: true, exitCode: 0, timedOut: false, output: '', checkoutMs: 1, durationMs: 1, wsl: true, distro: 'Ubuntu-24.04' };
+
+  it('says nothing about tests that were not asked for', () => {
+    expect(describeTests({ ...clean, test }, false)).toBe('');
+  });
+
+  it('reports passed and failed tests, and where they ran', () => {
+    expect(describeTests({ ...clean, test }, true)).toBe('Tests passed in WSL (Ubuntu-24.04).');
+    expect(describeTests({ ...clean, test: { ...test, passed: false, exitCode: 2 } }, true)).toBe('Tests failed in WSL (Ubuntu-24.04) (exit code 2).');
+    expect(describeTests({ ...clean, test: { ...test, passed: false, timedOut: true, wsl: false } }, true)).toBe('Tests timed out.');
+  });
+
+  it('says so when there is no test command, or when the tests could not run', () => {
+    expect(describeTests(clean, true)).toContain('No test command is set');
+    expect(describeTests({ ...clean, testError: 'WSL is missing' }, true)).toContain('WSL is missing');
+  });
+
+  it('names the target and the reason when one target failed', () => {
+    expect(describeRun({ ...clean, status: BackportStatus.BackportAlready, error: 'not found' }, false)).toBe('release/1.4: no backport was made. not found');
+  });
+});
+
 describe('BackportDialog', () => {
   let backend: FakeBackend;
 
@@ -62,7 +90,7 @@ describe('BackportDialog', () => {
     backend.backportTargets.mockResolvedValue([{ name: 'release/1.4', remote: false, release: true }]);
     backend.backportCheck.mockResolvedValue({
       target: 'release/1.4',
-      commits: [{ hash: HASH, subject: 'Fix crash', alreadyThere: false, refs: ['main'] }],
+      commits: [{ hash: HASH, subject: 'Fix crash', alreadyThere: false, refs: ['main'], sameChangeIn: [] }],
     });
     TestBed.configureTestingModule({ providers: [provideFakeBackend(backend), provideRouter([{ path: 'changes', children: [] }])] });
     await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
@@ -112,6 +140,52 @@ describe('BackportDialog', () => {
     expect(backend.backportCheck).toHaveBeenCalledWith(REPOSITORY.root, 'release/1.4', [HASH]);
   });
 
+  it('shows the branches that already have the same change under another hash', async () => {
+
+    backend.backportCheck.mockResolvedValue({
+      target: 'release/1.4',
+      commits: [{ hash: HASH, subject: 'Fix crash', alreadyThere: false, refs: ['main'], sameChangeIn: ['release/1.3'] }],
+    });
+    await open();
+    await chooseTarget();
+
+    expect(document.querySelector('.backport__same')?.textContent).toContain('same change in release/1.3');
+  });
+
+  it('backports to several targets at once and runs the tests when asked', async () => {
+
+    backend.backportTargets.mockResolvedValue([
+      { name: 'release/1.4', remote: false, release: true },
+      { name: 'release/1.3', remote: false, release: true },
+    ]);
+    const made = { status: BackportStatus.BackportClean, branch: '', picked: [HASH], skipped: [], failedCommit: '', files: [], worktree: '', tip: HASH, testError: '', error: '' };
+
+    backend.backportRunMany.mockResolvedValue([
+      { ...made, target: 'release/1.4', test: { command: 'make test', passed: true, exitCode: 0, timedOut: false, output: '', checkoutMs: 1, durationMs: 1, wsl: false, distro: '' } },
+      { ...made, target: 'release/1.3', test: { command: 'make test', passed: false, exitCode: 1, timedOut: false, output: '', checkoutMs: 1, durationMs: 1, wsl: false, distro: '' } },
+    ]);
+    await open();
+    await vi.waitFor(() => expect(select().options.length).toBe(3));
+    select().value = 'release/1.4';
+    select().dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(document.querySelectorAll('.backport__option').length).toBe(2));
+
+    const boxes = Array.from(document.querySelectorAll<HTMLInputElement>('.backport__option input'));
+
+    boxes.forEach((box) => box.click());
+    await TestBed.inject(ApplicationRef).whenStable();
+    runButton().click();
+
+    await vi.waitFor(() => expect(document.querySelectorAll('[role="status"]').length).toBe(2));
+    expect(backend.backportRunMany).toHaveBeenCalledWith(REPOSITORY.root, { targets: ['release/1.4', 'release/1.3'], commits: [HASH], name: 'fix-crash', test: true });
+    expect(backend.backportRun).not.toHaveBeenCalled();
+
+    const text = Array.from(document.querySelectorAll('[role="status"]')).map((node) => node.textContent).join('|');
+
+    expect(text).toContain('Tests passed.');
+    expect(text).toContain('Tests failed (exit code 1).');
+  });
+
   it('runs the backport and reports the branch', async () => {
 
     backend.backportRun.mockResolvedValue({
@@ -123,6 +197,10 @@ describe('BackportDialog', () => {
       failedCommit: '',
       files: [],
       worktree: '',
+      tip: HASH,
+      test: null,
+      testError: '',
+      error: '',
     });
     await open();
     await chooseTarget();
@@ -137,7 +215,7 @@ describe('BackportDialog', () => {
 
     backend.backportCheck.mockResolvedValue({
       target: 'release/1.4',
-      commits: [{ hash: HASH, subject: 'Fix crash', alreadyThere: true, refs: [] }],
+      commits: [{ hash: HASH, subject: 'Fix crash', alreadyThere: true, refs: [], sameChangeIn: [] }],
     });
     await open();
     await chooseTarget();
@@ -183,6 +261,10 @@ describe('BackportDialog', () => {
       failedCommit: HASH,
       files: ['a.txt'],
       worktree: WORKTREE,
+      tip: '',
+      test: null,
+      testError: '',
+      error: '',
     });
     backend.backportPending.mockResolvedValueOnce([]).mockResolvedValue([conflictItem]);
     await open();

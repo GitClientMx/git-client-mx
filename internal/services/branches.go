@@ -28,7 +28,18 @@ type BranchInfo struct {
 	// andersom. Een branch met BaseAhead nul zit helemaal in HEAD (gemerged).
 	BaseAhead  int `json:"baseAhead"`
 	BaseBehind int `json:"baseBehind"`
+	// SameChange is waar als de branch niet gemerged is, maar elke commit die HEAD mist al onder een andere hash in
+	// HEAD zit (dezelfde patch-id, na een rebase of cherry-pick; roadmap 85). Een squash-merge vindt dit niet.
+	SameChange bool `json:"sameChange"`
 }
+
+const (
+	// maxSameChangeBranches is bij hoeveel branches per lijst we naar dezelfde wijziging zoeken; de rest blijft
+	// zonder label. Elke branch kost een paar git-processen.
+	maxSameChangeBranches = 60
+	// maxSameChangeCommits: een branch met meer eigen commits is geen kandidaat; die is niet zomaar opnieuw gepickt.
+	maxSameChangeCommits = 50
+)
 
 // TagInfo is een tag.
 type TagInfo struct {
@@ -84,16 +95,29 @@ func (s *BranchService) List(ctx context.Context, root string) (BranchList, erro
 	// Zonder telling ten opzichte van HEAD staat de lijst er nog; de groepen in de weergave zijn dan minder precies.
 	counts, _ := runner.AgainstHead(ctx, root)
 
+	// Zonder HEAD (een lege repository) is er niets om mee te vergelijken; dan blijft het label weg.
+	head, _ := runner.Head(ctx, root)
+	sameChecked := 0
+
 	list := BranchList{Branches: make([]BranchInfo, 0, len(branches)), Tags: make([]TagInfo, 0, len(tags)), Remotes: nonNil(remotes)}
 	for _, b := range branches {
 		if b.Remote && strings.HasSuffix(b.Name, "/HEAD") {
 			continue
 		}
 		count := counts[b.Name]
+
+		same := false
+		if head.Commit != "" && !b.Current && count.Ahead > 0 && count.Ahead <= maxSameChangeCommits && sameChecked < maxSameChangeBranches {
+			sameChecked++
+			// Een fout (zoals een branch die intussen weg is) betekent: geen label. De lijst zelf blijft staan.
+			same, _ = s.sameChange(ctx, root, head.Commit, b.Name)
+		}
+
 		list.Branches = append(list.Branches, BranchInfo{
 			Name: b.Name, Remote: b.Remote, Current: b.Current, Commit: b.Commit,
 			Upstream: b.Upstream, UpstreamGone: b.UpstreamGone, Ahead: b.Ahead, Behind: b.Behind,
 			Subject: b.Subject, CommitTime: b.CommitTime, BaseAhead: count.Ahead, BaseBehind: count.Behind,
+			SameChange: same,
 		})
 	}
 	for _, t := range tags {

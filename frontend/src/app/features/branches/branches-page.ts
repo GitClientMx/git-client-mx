@@ -168,7 +168,7 @@ export class BranchesPage {
 
     switch (groupOf(row)) {
       case 'progress':
-        return `${plural(row.ahead, 'commit')} ahead`;
+        return row.sameChange ? `already in ${this.current()} (same change)` : `${plural(row.ahead, 'commit')} ahead`;
       case 'merged':
         return 'merged';
       default:
@@ -190,7 +190,9 @@ export class BranchesPage {
 
         return local.ahead > 0 ? `Checked out · ${plural(local.ahead, 'commit')} not on ${local.upstream} yet` : `Checked out · even with ${local.upstream}`;
       case 'progress':
-        return `${plural(row.ahead, 'commit')} not in ${current}`;
+        return row.sameChange
+          ? `${plural(row.ahead, 'commit')} under other hashes: the same change is already in ${current}`
+          : `${plural(row.ahead, 'commit')} not in ${current}`;
       default:
         return `Merged into ${current}: everything in it is already in ${current}`;
     }
@@ -211,6 +213,11 @@ export class BranchesPage {
           : `${listText(behind.map((place) => `${place.where} misses ${plural(place.branch.baseBehind, 'commit')}`))}.`;
       }
       case 'progress': {
+        if (row.sameChange) {
+          return `Every commit it has that ${current} misses was applied to ${current} under another hash (a cherry-pick or a rebase), `
+            + `so the work is already in ${current}. A squash merge would not show up here.`;
+        }
+
         const behind = Math.max(...[row.local, ...row.remotes.map((place) => place.branch)].map((branch) => branch?.baseBehind ?? 0));
 
         return `${plural(row.ahead, 'commit')} are not in ${current} yet${behind > 0 ? `; ${current} has ${plural(behind, 'commit')} it does not have` : ''}.`;

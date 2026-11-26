@@ -63,13 +63,27 @@ export function Run(root: string, req: $models.BackportRequest): $CancellablePro
 }
 
 /**
+ * RunMany doet dezelfde backport naar meerdere doeltakken, één voor één: per tak een eigen branch
+ * `backport/<doel>/<naam>` in een eigen wegwerp-worktree (zie Run). Een tak die mislukt, laat de rest doorgaan; de
+ * uitslag staat per tak in het antwoord, in de volgorde van req.Targets. Vraagt req.Test erom, dan draait na elke
+ * schone backport het testcommando van de repository op de nieuwe branch, in dezelfde omgeving als de merge-wachtrij
+ * (ook WSL); een backport die faalt of niet te testen is, blijft staan: de uitslag staat erbij. Een conflict laat de
+ * worktree en de branch staan, zoals bij Run; Pending vindt ze terug.
+ */
+export function RunMany(root: string, req: $models.BackportManyRequest): $CancellablePromise<$models.BackportResult[]> {
+    return $Call.ByID(288591381, root, req).then(($result: any) => {
+        return $$createType4($result);
+    });
+}
+
+/**
  * Targets geeft de takken waar een backport naartoe kan: alle lokale branches, en de remote branches die
  * op een release-tak lijken en nog geen lokale tegenhanger hebben. Release-takken staan vooraan.
  * Backport-branches zelf zijn geen doel.
  */
 export function Targets(root: string): $CancellablePromise<$models.BackportTarget[]> {
     return $Call.ByID(4041683881, root).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType6($result);
     });
 }
 
@@ -78,5 +92,6 @@ const $$createType0 = $models.BackportCheck.createFrom;
 const $$createType1 = $models.PendingBackport.createFrom;
 const $$createType2 = $Create.Array($$createType1);
 const $$createType3 = $models.BackportResult.createFrom;
-const $$createType4 = $models.BackportTarget.createFrom;
-const $$createType5 = $Create.Array($$createType4);
+const $$createType4 = $Create.Array($$createType3);
+const $$createType5 = $models.BackportTarget.createFrom;
+const $$createType6 = $Create.Array($$createType5);

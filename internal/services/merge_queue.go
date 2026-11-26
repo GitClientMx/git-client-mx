@@ -913,6 +913,34 @@ func (q *MergeQueue) runTests(ctx context.Context, main, root, merge, command st
 	return test, nil
 }
 
+// testCommit draait het testcommando van de repository op commit, voor de testronde van een backport (roadmap 86):
+// dezelfde omgeving, dezelfde time-out en dezelfde uitslag als bij een proef-merge. Geen testcommando geeft nil.
+func (q *MergeQueue) testCommit(ctx context.Context, root, commit string) (*QueueTest, error) {
+	worktrees, err := q.workspace.git.Worktrees(ctx, root)
+	if err != nil {
+		return nil, toError(err)
+	}
+	if len(worktrees) == 0 {
+		return nil, &Error{Code: CodeNotFound, Detail: root}
+	}
+
+	main := worktrees[0].Path
+	command, err := q.testCommand(main)
+	if err != nil {
+		return nil, toError(err)
+	}
+	if command == "" {
+		return nil, nil //nolint:nilnil // Geen testcommando is geen fout; nil is "niet getest".
+	}
+
+	test, err := q.runTests(ctx, main, root, commit, command)
+	if err != nil {
+		return nil, toError(err)
+	}
+
+	return &test, nil
+}
+
 // removeTrial haalt de tijdelijke worktree weg, ook als de context van de tests al voorbij is.
 func (q *MergeQueue) removeTrial(root, dir string) {
 	removeTrialWorktree(q.workspace.git, root, dir)

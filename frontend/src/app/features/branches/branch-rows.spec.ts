@@ -16,6 +16,7 @@ function branch(name: string, extra: Partial<BranchInfo> = {}): BranchInfo {
     commitTime: new Date('2026-11-23T10:00:00Z'),
     baseAhead: 0,
     baseBehind: 0,
+    sameChange: false,
     ...extra,
   };
 }
@@ -29,6 +30,21 @@ describe('branch-rows', () => {
     branch('origin/ontwerp/worktrees', { remote: true }),
     branch('origin/agent/fix', { remote: true, commit: 'd'.repeat(40), baseAhead: 3, commitTime: new Date('2026-11-23T12:00:00Z') }),
   ];
+
+  it('markeert een branch waarvan al het eigen werk onder een andere hash in de huidige branch zit', () => {
+    const rows = branchRows([
+      ...list,
+      branch('opnieuw-gepickt', { baseAhead: 2, sameChange: true }),
+      branch('half', { baseAhead: 2, sameChange: true }),
+      branch('origin/half', { remote: true, baseAhead: 3, sameChange: false }),
+    ], ['origin', 'codeberg']);
+    const same = (name: string): boolean | undefined => rows.find((row) => row.name === name)?.sameChange;
+
+    expect(same('opnieuw-gepickt')).toBe(true);
+    expect(same('half')).toBe(false);
+    expect(same('agent/fix')).toBe(false);
+    expect(same('main')).toBe(false);
+  });
 
   it('voegt lokaal en remote samen tot één regel per naam, de nieuwste eerst', () => {
     const rows = branchRows(list, ['origin', 'codeberg']);
