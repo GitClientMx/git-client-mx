@@ -2462,6 +2462,12 @@ export class Backend {
     return call(() => DossierService.RelatedTests(root, path));
   }
 
+  /** De tests die bij één bestand horen (op naam, naast het bestand), voor het Get it back-dossier. */
+  testsForFile(root: string, path: string): Promise<RelatedTests> {
+
+    return call(() => DossierService.TestsForFile(root, path));
+  }
+
   /** Draait de Go-tests uit `relatedTests` in de worktree: de snelle ronde, niet de volledige set. */
   runRelatedTests(root: string, path: string): Promise<RelatedTestRun> {
 
