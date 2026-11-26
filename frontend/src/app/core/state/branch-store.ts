@@ -3,6 +3,7 @@ import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } f
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, BranchInfo, BranchList, CleanupPlan, ResetMode, Signatures, TagInfo, TagRequest } from '../wails/backend';
 import { listText } from '../../shared/format';
+import { SentGate, sendGated } from './prompt-gate';
 import { RepositoryStore } from './repository-store';
 import { StashStore } from './stash-store';
 import { Latest } from './latest';
@@ -151,6 +152,27 @@ export class BranchStore {
   create(name: string, startPoint: string, checkout: boolean): Promise<boolean> {
 
     return this.act((root) => this.backend.createBranch(root, name, startPoint, checkout), checkout ? `switching to ${name}` : undefined);
+  }
+
+  /**
+   * Laat een model een naam voor een nieuwe branch voorstellen uit de wijzigingen tot nu toe (nice 74). Het model is dat van
+   * de instelling per functie. Geeft `null` als de gebruiker de preview annuleert; een fout wordt gegooid.
+   */
+  async suggestName(gate?: SentGate): Promise<string | null> {
+
+    const root = this.root();
+
+    if (root === null) {
+      return null;
+    }
+
+    const title = await sendGated(this.backend, root, gate, {
+      preview: () => this.backend.previewBranchTitle(root),
+      send: (id, excluded) => this.backend.sendBranchTitle(root, id, excluded),
+      direct: () => this.backend.suggestBranchTitle(root),
+    });
+
+    return title?.slug ?? null;
   }
 
   /** Zet HEAD los op een commit. */

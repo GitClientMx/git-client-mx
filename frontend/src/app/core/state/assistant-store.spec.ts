@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, smallThings } from '../../testing/fake-backend';
 import { AppError } from '../wails/app-error';
 import { AssistantPlan, CommandClass, RestorePoint } from '../wails/backend';
 import { AssistantStore, commandLine } from './assistant-store';
@@ -26,7 +26,7 @@ const POINT: RestorePoint = {
   incomplete: false,
 };
 
-const SMALL_CLAUDE = { provider: 'claude', endpoint: '', model: '', remote: false, remoteConfirmed: false, host: '' };
+const SMALL_CLAUDE = smallThings({ endpoint: '', host: '' });
 
 describe('AssistantStore', () => {
   let backend: FakeBackend;
@@ -137,6 +137,35 @@ describe('AssistantStore', () => {
     expect(backend.askAssistant).not.toHaveBeenCalled();
     expect(store.draft()).toBe('Help');
     expect(store.open()).toBe(true);
+  });
+
+  it('verzamelt wat het lokale model streamt, per functie, voor de geopende repository', () => {
+    backend.emitAssistantEvent({ conversation: REPOSITORY.root, type: 'smallText', detail: 'commit_message', text: 'Zet ' });
+    backend.emitAssistantEvent({ conversation: REPOSITORY.root, type: 'smallText', detail: 'commit_message', text: 'a.txt' });
+    // Een andere repository telt niet mee.
+    backend.emitAssistantEvent({ conversation: '/elders', type: 'smallText', detail: 'commit_message', text: 'ruis' });
+
+    expect(store.streamed()).toEqual({ name: 'commit_message', text: 'Zet a.txt' });
+
+    // Een andere functie begint opnieuw, en een nieuwe aanroep wist.
+    backend.emitAssistantEvent({ conversation: REPOSITORY.root, type: 'smallText', detail: 'branch_title', text: 'Titel' });
+    expect(store.streamed()).toEqual({ name: 'branch_title', text: 'Titel' });
+
+    store.clearStreamed();
+    expect(store.streamed()).toEqual({ name: '', text: '' });
+  });
+
+  it('zegt per functie wie hem doet, met de standaard als er niets bij staat', async () => {
+    expect(store.providerOf('commit_message')).toBe('claude');
+    expect(store.usesLocal()).toBe(false);
+
+    await store.saveSmallFunction('commit_message', 'local');
+
+    expect(backend.saveSmallFunction).toHaveBeenCalledWith('commit_message', 'local');
+    expect(store.providerOf('commit_message')).toBe('local');
+    expect(store.providerOf('task_label')).toBe('claude');
+    expect(store.usesLocal()).toBe(true);
+    expect(store.providerOf('onbekend')).toBe('claude');
   });
 
   it('begint opnieuw als de repository dicht gaat', async () => {

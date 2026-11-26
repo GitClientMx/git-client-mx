@@ -87,9 +87,9 @@ These use the same key, and they are single questions, not conversations. Each s
 
 ## What is sent to Anthropic
 
-Everything goes to api.anthropic.com with your key (except the commit message when you chose a local model). What Claude reads about the
+Everything goes to api.anthropic.com with your key (except the commit message, the branch title and the task label when you chose a local model). What Claude reads about the
 repository goes along. For the commit message, **Claude review**, the merge editor, **Suggest rules…**, **Story** and **Why are these here?** you can look at the exact text first with
-**Show what is sent**, and you can make that mandatory per repository: the other functions then refuse instead of sending; see [See what is sent to Claude](../what-claude-sees/#what-always-show-this-covers).
+**Show what is sent**, and you can make that mandatory per repository: the functions that run in the background, and the conversation and the questions to the history, then ask in the same dialog before each round; see [See what is sent to Claude](../what-claude-sees/#what-always-show-this-covers).
 
 - in the panel: your question, `git status`, the error you ran into, and the output of each git command Claude runs, including file contents when it runs `git show` or `git diff`,
 - for **Suggest with Claude** on a commit: the staged diff, the list of staged files, the branch and the subjects of recent commits,

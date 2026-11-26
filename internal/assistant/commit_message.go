@@ -75,8 +75,8 @@ func CompleteCommitMessage(ctx context.Context, runner *git.Runner, prompt Promp
 
 // CompleteCommitMessageLocal doet hetzelfde als CompleteCommitMessage, met het lokale model van target in plaats van Claude.
 // Een fout van het eindpunt komt als LocalError terug; er is geen terugval op Claude.
-func CompleteCommitMessageLocal(ctx context.Context, runner *git.Runner, prompt Prompt, target LocalTarget, excluded []string) (CommitMessage, error) {
-	text, err := prompt.CompleteLocal(ctx, runner.Commands(), target, excluded)
+func CompleteCommitMessageLocal(ctx context.Context, runner *git.Runner, prompt Prompt, target LocalTarget, excluded []string, onText func(string)) (CommitMessage, error) {
+	text, err := prompt.CompleteLocalStream(ctx, runner.Commands(), target, excluded, onText)
 	if err != nil {
 		return CommitMessage{}, err
 	}

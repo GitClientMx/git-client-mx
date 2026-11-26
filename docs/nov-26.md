@@ -502,13 +502,17 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 
 ### F72. Preview van wat naar Claude gaat ([vertrouwen](nice/vertrouwen.md))
 
-- **Nu:** `internal/assistant/preview.go` en `core/state/prompt-gate.ts`. Vijf routes hebben geen
-  venster en weigeren zolang de bevestiging aan staat.
+- **Nu (26 nov., #66):** alle routes tonen Show what is sent. De review van de wachtrij, het
+  merge-bericht en de scope-check wachten in de backend op het venster (`approval.go`, event
+  `approval`, `ResolveApproval`; frontend `features/assistant/approval-prompter.ts`). Het gesprek en de
+  vragen aan de geschiedenis vragen het per ronde, met wat in die ronde nieuw is (`rounds.go`). Losse
+  regels doorstrepen (`stuk#regel`, `features/assistant/struck.ts`).
 - **Open:**
-  - Een venster Show what is sent voor die vijf: de branch-review van de wachtrij, het
-    merge-bericht, de scope-check, het gesprek met de assistent en de vragen aan de geschiedenis
-    (61). Bij de laatste twee is dat een preview per ronde.
-  - Losse regels doorstrepen; nu kan dat alleen per stuk.
+  - Een preview voor het gesprek toont niet wat uit eerdere rondes al meeging; dat staat alleen in het
+    commandolog van die ronde.
+  - De instelling "eerst bevestigen" is in het venster van een achtergrondroute niet te wijzigen
+    (de backend kent daar de repository niet).
+  - Een screenshot van het venster in de handleiding.
 
 ### F73. Geheimen vóór de commit ([vertrouwen](nice/vertrouwen.md))
 
@@ -521,14 +525,18 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 
 ### F74. Een lokaal model voor de kleine dingen ([vertrouwen](nice/vertrouwen.md))
 
-- **Nu:** `internal/assistant/local.go`, alleen voor het commitbericht.
+- **Nu (26 nov., #68):** `internal/assistant/local.go` en `small_functions.go`: het commitbericht, de
+  titel van een branch (New branch…, Suggest a name from my changes) en het label van een taak (Queue
+  a task, Suggest a title from the task), elk met een eigen instelling (Claude of lokaal), streaming
+  (event `smallText`) en een optionele sleutel per eindpunt in de kluis (`assistant-secrets.dat`). Alle
+  drie gaan door de Prompt, preview en redactie van F72.
 - **Open:**
-  - De andere kleine functies via de lokale provider, zoals de titel van een branch en het label van
-    een taak.
-  - Een instelling per functie.
-  - Streaming.
-  - Een optionele API-sleutel voor een eindpunt dat er een vraagt. Die gaat in de kluis
-    (`internal/credstore`), nooit in `settings.json`.
+  - De sleutel staat in de kluis van de assistent (`settings.Vault`, DPAPI), niet in
+    `internal/credstore`: dat pakket leest en verwijdert alleen logins van git-helpers.
+  - Streaming toont de ruwe tekst; het commitbericht wordt pas na afloop in summary en description gesplitst.
+  - Het label van een taak en de titel van een branch zijn alleen als knop in een dialoog te vragen,
+    niet in het palet.
+  - Een screenshot van de instellingen in de handleiding.
 
 ### F75. Hotspots en risicokaart ([geschiedenis](nice/geschiedenis.md))
 

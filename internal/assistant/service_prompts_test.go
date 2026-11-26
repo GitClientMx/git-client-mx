@@ -84,7 +84,7 @@ func routeService(t *testing.T, answer string) (*Service, *routeAPI, string) {
 		Client:   api.client(t),
 		Lessons:  func(context.Context, string) ([]settings.LessonEvent, error) { return lessonEvents(3), nil },
 	}, key: testKey}
-	s.manager = NewManager(Options{Runner: s.options.Runner, Key: s.currentKey, Model: s.currentModel, Client: s.options.Client, Refuse: s.confirmSetting})
+	s.manager = NewManager(Options{Runner: s.options.Runner, Key: s.currentKey, Model: s.currentModel, Client: s.options.Client, Approve: s.approve})
 
 	return s, api, dir
 }
@@ -105,13 +105,14 @@ func claudeEntries(runner *git.Runner) []git.CommandEntry {
 func TestEveryRouteRefusesWhileConfirming(t *testing.T) {
 	s, api, dir := routeService(t, "{}")
 	ctx := context.Background()
-	dossier := services.MergeDossier{Branch: "agent/x", BaseCommit: strings.Repeat("a", 40), Head: strings.Repeat("b", 40), Requests: []services.DossierRequest{{Request: "doe iets"}}}
+	// Een commit met wat gestaged is, zonder de index aan te raken: zo is er een echt verschil tussen base en head.
+	base := run(t, dir, "rev-parse", "HEAD")
+	head := run(t, dir, "commit-tree", run(t, dir, "write-tree"), "-p", base, "-m", "x")
+	dossier := services.MergeDossier{Branch: "agent/x", BaseCommit: base, Head: head, Requests: []services.DossierRequest{{Request: "doe iets"}}}
 
 	if err := s.SetConfirmBeforeSending(ctx, dir, true); err != nil {
 		t.Fatal(err)
 	}
-
-	id := s.manager.Start(dir, Trouble{})
 
 	routes := map[string]func() error{
 		"resolution": func() error {
@@ -127,7 +128,6 @@ func TestEveryRouteRefusesWhileConfirming(t *testing.T) {
 		"scope":   func() error { _, err := s.CheckScope(ctx, dir, dossier); return err },
 		"rules":   func() error { _, err := s.SuggestRules(ctx, dir); return err },
 		"history": func() error { _, err := s.AskHistory(ctx, dir, "Waarom?"); return err },
-		"chat":    func() error { return s.Ask(ctx, id, "Wat is er aan de hand?") },
 		"commit":  func() error { _, err := s.SuggestCommitMessage(ctx, dir); return err },
 	}
 
@@ -142,7 +142,7 @@ func TestEveryRouteRefusesWhileConfirming(t *testing.T) {
 }
 
 // Een gesprek dat al loopt als de instelling aan gaat, stuurt zijn volgende ronde niet.
-func TestChatStopsWhenConfirmingStartsMidConversation(t *testing.T) {
+func TestChatStopsWhenTheRoundIsDeclined(t *testing.T) {
 	var refuse atomic.Bool
 	refuse.Store(true)
 
@@ -154,7 +154,13 @@ func TestChatStopsWhenConfirmingStartsMidConversation(t *testing.T) {
 		Model:  func() string { return DefaultModel },
 		Emit:   func(event Event) { events <- event },
 		Client: api.client(t),
-		Refuse: func(string) bool { return refuse.Load() },
+		Approve: func(context.Context, string, string, Prompt) ([]string, error) {
+			if refuse.Load() {
+				return nil, ErrDeclined
+			}
+
+			return nil, nil
+		},
 	})
 
 	id := manager.Start(t.TempDir(), Trouble{})
@@ -163,7 +169,7 @@ func TestChatStopsWhenConfirmingStartsMidConversation(t *testing.T) {
 	}
 
 	event := <-events
-	if event.Type != EventError || event.Problem != ProblemConfirm || api.hits.Load() != 0 {
+	if event.Type != EventError || event.Problem != ProblemDeclined || api.hits.Load() != 0 {
 		t.Errorf("event = %+v, hits %d", event, api.hits.Load())
 	}
 }

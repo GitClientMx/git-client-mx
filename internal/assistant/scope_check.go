@@ -174,16 +174,22 @@ func (s *Service) CheckScope(ctx context.Context, root string, dossier services.
 		return services.ScopeCheck{}, &services.Error{Code: CodeNoKey}
 	}
 
-	// De knop staat in het dossier van een agent-branch, buiten het venster met de preview: met bevestiging vooraf aan
-	// weigert dit met een uitleg.
-	if err := s.refuseWhileConfirming(root, "scope check"); err != nil {
-		return services.ScopeCheck{}, err
-	}
-
-	check, err := CheckScope(ctx, s.options.Runner, root, dossier, s.currentModel(), key, s.options.Client...)
+	prompt, err := BuildScopePrompt(ctx, s.options.Runner, root, dossier, s.currentModel())
 	if errors.Is(err, ErrNoRequest) {
 		return services.ScopeCheck{}, &services.Error{Code: services.CodeInvalidArgument, Detail: "no request to compare the diff with"}
 	}
+	if err != nil {
+		return services.ScopeCheck{}, promptError(err)
+	}
+
+	// De knop staat in het dossier van een agent-branch, buiten het venster met de preview: met bevestiging vooraf aan
+	// wacht de backend op het venster Show what is sent (roadmap 72).
+	excluded, err := s.approve(ctx, root, "", prompt)
+	if err != nil {
+		return services.ScopeCheck{}, declined(err)
+	}
+
+	check, err := CompleteScope(ctx, s.options.Runner, root, dossier, prompt, key, excluded, s.options.Client...)
 
 	return check, promptError(err)
 }

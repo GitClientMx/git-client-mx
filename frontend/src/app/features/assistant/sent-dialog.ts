@@ -1,10 +1,11 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Signal, computed, effect, inject, signal } from '@angular/core';
 
 import { SentGate } from '../../core/state/prompt-gate';
 import { PromptPart, PromptPreview } from '../../core/wails/backend';
 import { splitRedacted } from '../../shared/redacted-text';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { hasRemaining, keptText, lineId, partLines } from './struck';
 
 /** Wat de dialoog aan de aanroeper geeft: wat Claude niet mag lezen. */
 export interface SentChoice {
@@ -15,8 +16,13 @@ export interface SentChoice {
 /** Wat de dialoog nodig heeft. */
 export interface SentData {
   preview: PromptPreview;
-  /** Bewaart de instelling "eerst bevestigen" voor de repository. */
-  setConfirm: (confirm: boolean) => Promise<void>;
+  /**
+   * Bewaart de instelling "eerst bevestigen" voor de repository. Zonder (de backend wacht zelf op dit venster, voor
+   * een route zonder eigen venster) is er geen vinkje.
+   */
+  setConfirm?: (confirm: boolean) => Promise<void>;
+  /** Wordt waar als de backend niet meer wacht (afgebroken of verlopen): het venster sluit dan zonder antwoord. */
+  gone?: Signal<boolean>;
 }
 
 /**
@@ -32,7 +38,7 @@ export interface SentData {
       <p id="sent-message" class="dialog__message">
         This is the exact text, as it goes to <span class="mono">{{ destination }}</span>{{ local ? (preview.prompt.remote ? ' (another machine)' : ' (this computer)') : '' }}.
         Passwords and tokens the app recognised are already replaced by
-        <span class="sent__redacted">&lt;redacted&gt;</span>. Strike a file to leave it out.
+        <span class="sent__redacted">&lt;redacted&gt;</span>. Strike a file to leave it out, or open "Strike single lines" to leave out single lines.
       </p>
       @if (preview.prompt.remote) {
         <p class="sent__remote" role="alert">This is not your computer. The text leaves it for {{ destination }}.</p>
@@ -56,15 +62,36 @@ export interface SentData {
               </label>
             }
             <pre class="sent__text selectable" tabindex="0">@for (segment of segments(part); track $index) {<span [class.sent__redacted]="segment.redacted">{{ segment.text }}</span>}</pre>
+            @if (part.optional && !isStruck(part) && lines(part).length > 1) {
+              <details class="sent__lines" (toggle)="onToggleLines(part, $event)">
+                <summary>Strike single lines{{ struckLines(part) > 0 ? ' (' + struckLines(part) + ' struck)' : '' }}</summary>
+                @if (isExpanded(part)) {
+                  <ul class="sent__linelist">
+                    @for (line of lines(part); track $index) {
+                      <li class="sent__line" [class.sent__line--struck]="isLineStruck(part, $index)">
+                        <label>
+                          <input type="checkbox" [checked]="!isLineStruck(part, $index)" [attr.aria-label]="'Send line ' + ($index + 1)" (change)="toggleLine(part, $index)" />
+                          <code class="sent__code">@for (segment of segmentsOf(line); track $index) {<span [class.sent__redacted]="segment.redacted">{{ segment.text }}</span>}</code>
+                        </label>
+                      </li>
+                    }
+                  </ul>
+                }
+              </details>
+            }
           </li>
         }
       </ul>
 
       <p class="dialog__hint">{{ summary() }}</p>
-      <label class="dialog__option">
-        <input type="checkbox" [checked]="confirm()" (change)="onConfirm($event)" />
-        Always show this before sending anything to Claude or a local model from this repository
-      </label>
+      @if (data.setConfirm) {
+        <label class="dialog__option">
+          <input type="checkbox" [checked]="confirm()" (change)="onConfirm($event)" />
+          Always show this before sending anything to Claude or a local model from this repository
+        </label>
+      } @else {
+        <p class="dialog__hint">This repository is set to show this first. Nothing is sent until you choose Send.</p>
+      }
 
       <div class="dialog__actions">
         <button type="button" class="button" (click)="ref.close(null)">Cancel</button>
@@ -105,6 +132,26 @@ export interface SentData {
       overflow-wrap: anywhere;
     }
 
+    .sent__linelist {
+      max-height: 12rem;
+      margin: var(--space-1) 0 0;
+      padding: 0;
+      overflow-y: auto;
+      list-style: none;
+    }
+
+    .sent__line--struck .sent__code {
+      opacity: 0.5;
+      text-decoration: line-through;
+    }
+
+    .sent__code {
+      font-family: var(--font-mono);
+      font-size: var(--font-size-sm);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
     .sent__part--struck .sent__text {
       opacity: 0.5;
       text-decoration: line-through;
@@ -129,7 +176,7 @@ export interface SentData {
 })
 export class SentDialog {
 
-  private readonly data = inject<SentData>(DIALOG_DATA);
+  protected readonly data = inject<SentData>(DIALOG_DATA);
   protected readonly ref = inject<DialogRef<SentChoice | null>>(DialogRef);
 
   protected readonly preview = this.data.preview;
@@ -138,21 +185,30 @@ export class SentDialog {
   protected readonly recipient = this.local ? 'the local model' : 'Claude';
   protected readonly destination = this.data.preview.prompt.destination || 'api.anthropic.com';
   protected readonly confirm = signal(this.data.preview.confirm);
+  /** De doorgestreepte onderdelen: het id van een stuk, of van een regel ervan (`stuk#regel`). */
   private readonly struck = signal<ReadonlySet<string>>(new Set());
+  /** De stukken waarvan de regels uitgeklapt zijn: een grote diff telt duizenden regels, die niet allemaal getoond hoeven. */
+  private readonly expanded = signal<ReadonlySet<string>>(new Set());
 
-  /** Er moet iets overblijven om te lezen: een stuk dat niet is doorgestreept. Zonder optionele stukken gaat de tekst als geheel. */
-  protected readonly canSend = computed(() => {
-    const optional = this.preview.prompt.parts.filter((part) => part.optional);
-
-    return optional.length === 0 || optional.some((part) => !this.struck().has(part.id));
-  });
+  /** Er moet iets overblijven om te lezen: een stuk met een regel die niet is doorgestreept. Zonder optionele stukken gaat de tekst als geheel. */
+  protected readonly canSend = computed(() => hasRemaining(this.preview.prompt.parts, this.struck()));
   protected readonly summary = computed(() => {
-    const kept = this.preview.prompt.parts.filter((part) => !this.struck().has(part.id));
-    const characters = kept.reduce((total, part) => total + part.text.length, 0);
-    const redactions = kept.reduce((total, part) => total + part.redactions, 0);
+    const kept = this.preview.prompt.parts.map((part) => ({ part, text: keptText(part, this.struck()) })).filter((entry) => entry.text !== null);
+    const characters = kept.reduce((total, entry) => total + (entry.text?.length ?? 0), 0);
+    const redactions = kept.reduce((total, entry) => total + (entry.text?.split('<redacted>').length ?? 1) - 1, 0);
 
     return `${characters.toLocaleString('en')} characters, ${redactions} replaced by <redacted>. What is sent is kept in the command log.`;
   });
+
+  constructor() {
+
+    // De backend wacht niet meer (afgebroken of verlopen): zonder antwoord sluiten.
+    effect(() => {
+      if (this.data.gone?.() === true) {
+        this.ref.close(null);
+      }
+    });
+  }
 
   protected isStruck(part: PromptPart): boolean {
 
@@ -164,17 +220,57 @@ export class SentDialog {
     return splitRedacted(part.text);
   }
 
-  protected toggle(part: PromptPart): void {
+  protected segmentsOf(text: string): ReturnType<typeof splitRedacted> {
 
-    this.struck.update((current) => {
+    return splitRedacted(text);
+  }
+
+  protected lines(part: PromptPart): string[] {
+
+    return partLines(part);
+  }
+
+  protected isLineStruck(part: PromptPart, index: number): boolean {
+
+    return this.struck().has(lineId(part, index));
+  }
+
+  /** Hoeveel regels van het stuk zijn doorgestreept. */
+  protected struckLines(part: PromptPart): number {
+
+    return partLines(part).filter((_line, index) => this.struck().has(lineId(part, index))).length;
+  }
+
+  protected isExpanded(part: PromptPart): boolean {
+
+    return this.expanded().has(part.id);
+  }
+
+  protected onToggleLines(part: PromptPart, event: Event): void {
+
+    const open = (event.target as HTMLDetailsElement).open;
+
+    this.expanded.update((current) => {
       const next = new Set(current);
 
-      if (!next.delete(part.id)) {
+      if (open) {
         next.add(part.id);
+      } else {
+        next.delete(part.id);
       }
 
       return next;
     });
+  }
+
+  protected toggle(part: PromptPart): void {
+
+    this.flip(part.id);
+  }
+
+  protected toggleLine(part: PromptPart, index: number): void {
+
+    this.flip(lineId(part, index));
   }
 
   protected async onConfirm(event: Event): Promise<void> {
@@ -182,12 +278,25 @@ export class SentDialog {
     const checked = (event.target as HTMLInputElement).checked;
 
     this.confirm.set(checked);
-    await this.data.setConfirm(checked);
+    await this.data.setConfirm?.(checked);
   }
 
   protected send(): void {
 
     this.ref.close({ excluded: [...this.struck()] });
+  }
+
+  private flip(id: string): void {
+
+    this.struck.update((current) => {
+      const next = new Set(current);
+
+      if (!next.delete(id)) {
+        next.add(id);
+      }
+
+      return next;
+    });
   }
 }
 

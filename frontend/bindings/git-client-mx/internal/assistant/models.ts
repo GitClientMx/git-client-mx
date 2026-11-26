@@ -35,6 +35,50 @@ export class BlockResolution {
 }
 
 /**
+ * BranchTitle is een voorgestelde titel voor een branch, met de naam die ervan te maken is.
+ */
+export class BranchTitle {
+    "title": string;
+
+    /**
+     * Slug is de titel als branchnaam: kleine letters, cijfers en streepjes.
+     */
+    "slug": string;
+
+    /**
+     * Provider is wie de titel schreef, en Model het model daarvan (roadmap 74).
+     */
+    "provider": string;
+    "model": string;
+
+    /** Creates a new BranchTitle instance. */
+    constructor($$source: Partial<BranchTitle> = {}) {
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("slug" in $$source)) {
+            this["slug"] = "";
+        }
+        if (!("provider" in $$source)) {
+            this["provider"] = "";
+        }
+        if (!("model" in $$source)) {
+            this["model"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new BranchTitle instance from a string or object.
+     */
+    static createFrom($$source: any = {}): BranchTitle {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new BranchTitle($$parsedSource as Partial<BranchTitle>);
+    }
+}
+
+/**
  * Class is wat een git-commando met de repository doet.
  */
 export enum Class {
@@ -220,6 +264,11 @@ export class Event {
     "cachedTokens": number;
     "outputTokens": number;
 
+    /**
+     * Approval is bij `approval` de Prompt die de gebruiker moet zien voordat hij naar Claude gaat (roadmap 72).
+     */
+    "approval": PromptPreview | null;
+
     /** Creates a new Event instance. */
     constructor($$source: Partial<Event> = {}) {
         if (!("conversation" in $$source)) {
@@ -258,6 +307,9 @@ export class Event {
         if (!("outputTokens" in $$source)) {
             this["outputTokens"] = 0;
         }
+        if (!("approval" in $$source)) {
+            this["approval"] = null;
+        }
 
         Object.assign(this, $$source);
     }
@@ -270,6 +322,7 @@ export class Event {
         const $$createField4_0 = $$createType4;
         const $$createField5_0 = $$createType6;
         const $$createField6_0 = $$createType8;
+        const $$createField12_0 = $$createType10;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("command" in $$parsedSource) {
             $$parsedSource["command"] = $$createField3_0($$parsedSource["command"]);
@@ -282,6 +335,9 @@ export class Event {
         }
         if ("restorePoint" in $$parsedSource) {
             $$parsedSource["restorePoint"] = $$createField6_0($$parsedSource["restorePoint"]);
+        }
+        if ("approval" in $$parsedSource) {
+            $$parsedSource["approval"] = $$createField12_0($$parsedSource["approval"]);
         }
         return new Event($$parsedSource as Partial<Event>);
     }
@@ -334,7 +390,7 @@ export class FileReasons {
      * Creates a new FileReasons instance from a string or object.
      */
     static createFrom($$source: any = {}): FileReasons {
-        const $$createField0_0 = $$createType10;
+        const $$createField0_0 = $$createType12;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("reasons" in $$parsedSource) {
             $$parsedSource["reasons"] = $$createField0_0($$parsedSource["reasons"]);
@@ -410,7 +466,7 @@ export class HistoryAnswer {
      * Creates a new HistoryAnswer instance from a string or object.
      */
     static createFrom($$source: any = {}): HistoryAnswer {
-        const $$createField1_0 = $$createType12;
+        const $$createField1_0 = $$createType14;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("sources" in $$parsedSource) {
             $$parsedSource["sources"] = $$createField1_0($$parsedSource["sources"]);
@@ -525,7 +581,7 @@ export class Plan {
      * Creates a new Plan instance from a string or object.
      */
     static createFrom($$source: any = {}): Plan {
-        const $$createField2_0 = $$createType14;
+        const $$createField2_0 = $$createType16;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("steps" in $$parsedSource) {
             $$parsedSource["steps"] = $$createField2_0($$parsedSource["steps"]);
@@ -646,7 +702,7 @@ export class Prompt {
      * Creates a new Prompt instance from a string or object.
      */
     static createFrom($$source: any = {}): Prompt {
-        const $$createField5_0 = $$createType16;
+        const $$createField5_0 = $$createType18;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("parts" in $$parsedSource) {
             $$parsedSource["parts"] = $$createField5_0($$parsedSource["parts"]);
@@ -737,7 +793,7 @@ export class PromptPreview {
      * Creates a new PromptPreview instance from a string or object.
      */
     static createFrom($$source: any = {}): PromptPreview {
-        const $$createField0_0 = $$createType17;
+        const $$createField0_0 = $$createType19;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("prompt" in $$parsedSource) {
             $$parsedSource["prompt"] = $$createField0_0($$parsedSource["prompt"]);
@@ -817,7 +873,7 @@ export class RestorePoint {
      */
     static createFrom($$source: any = {}): RestorePoint {
         const $$createField1_0 = $Create.DateFromTime;
-        const $$createField5_0 = $$createType18;
+        const $$createField5_0 = $$createType20;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("at" in $$parsedSource) {
             $$parsedSource["at"] = $$createField1_0($$parsedSource["at"]);
@@ -857,8 +913,8 @@ export class Review {
      * Creates a new Review instance from a string or object.
      */
     static createFrom($$source: any = {}): Review {
-        const $$createField1_0 = $$createType20;
-        const $$createField2_0 = $$createType22;
+        const $$createField1_0 = $$createType22;
+        const $$createField2_0 = $$createType24;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("findings" in $$parsedSource) {
             $$parsedSource["findings"] = $$createField1_0($$parsedSource["findings"]);
@@ -901,7 +957,7 @@ export class RuleSuggestion {
      * Creates a new RuleSuggestion instance from a string or object.
      */
     static createFrom($$source: any = {}): RuleSuggestion {
-        const $$createField1_0 = $$createType24;
+        const $$createField1_0 = $$createType26;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("rules" in $$parsedSource) {
             $$parsedSource["rules"] = $$createField1_0($$parsedSource["rules"]);
@@ -927,6 +983,42 @@ export enum Severity {
     SeverityWarning = "warning",
     SeverityInfo = "info",
 };
+
+/**
+ * SmallFunction is een kleine functie en wie hem doet.
+ */
+export class SmallFunction {
+    "name": string;
+    "label": string;
+
+    /**
+     * Provider is "claude" of "local": de keuze voor deze functie, of de standaard als er geen is.
+     */
+    "provider": string;
+
+    /** Creates a new SmallFunction instance. */
+    constructor($$source: Partial<SmallFunction> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("label" in $$source)) {
+            this["label"] = "";
+        }
+        if (!("provider" in $$source)) {
+            this["provider"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SmallFunction instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SmallFunction {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new SmallFunction($$parsedSource as Partial<SmallFunction>);
+    }
+}
 
 /**
  * SmallThings is de keuze van de gebruiker voor de kleine dingen.
@@ -958,6 +1050,16 @@ export class SmallThings {
      */
     "host": string;
 
+    /**
+     * HasKey zegt dat er een sleutel bewaard is voor dit eindpunt; de sleutel zelf verlaat de backend nooit.
+     */
+    "hasKey": boolean;
+
+    /**
+     * Functions is per kleine functie wie hem doet, in vaste volgorde.
+     */
+    "functions": SmallFunction[];
+
     /** Creates a new SmallThings instance. */
     constructor($$source: Partial<SmallThings> = {}) {
         if (!("provider" in $$source)) {
@@ -978,6 +1080,12 @@ export class SmallThings {
         if (!("host" in $$source)) {
             this["host"] = "";
         }
+        if (!("hasKey" in $$source)) {
+            this["hasKey"] = false;
+        }
+        if (!("functions" in $$source)) {
+            this["functions"] = [];
+        }
 
         Object.assign(this, $$source);
     }
@@ -986,7 +1094,11 @@ export class SmallThings {
      * Creates a new SmallThings instance from a string or object.
      */
     static createFrom($$source: any = {}): SmallThings {
+        const $$createField7_0 = $$createType28;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("functions" in $$parsedSource) {
+            $$parsedSource["functions"] = $$createField7_0($$parsedSource["functions"]);
+        }
         return new SmallThings($$parsedSource as Partial<SmallThings>);
     }
 }
@@ -1066,8 +1178,8 @@ export class Status {
      * Creates a new Status instance from a string or object.
      */
     static createFrom($$source: any = {}): Status {
-        const $$createField2_0 = $$createType26;
-        const $$createField3_0 = $$createType27;
+        const $$createField2_0 = $$createType30;
+        const $$createField3_0 = $$createType31;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("models" in $$parsedSource) {
             $$parsedSource["models"] = $$createField2_0($$parsedSource["models"]);
@@ -1098,7 +1210,7 @@ export class Story {
      * Creates a new Story instance from a string or object.
      */
     static createFrom($$source: any = {}): Story {
-        const $$createField0_0 = $$createType29;
+        const $$createField0_0 = $$createType33;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("sentences" in $$parsedSource) {
             $$parsedSource["sentences"] = $$createField0_0($$parsedSource["sentences"]);
@@ -1134,7 +1246,7 @@ export class StorySentence {
      * Creates a new StorySentence instance from a string or object.
      */
     static createFrom($$source: any = {}): StorySentence {
-        const $$createField1_0 = $$createType12;
+        const $$createField1_0 = $$createType14;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("sources" in $$parsedSource) {
             $$parsedSource["sources"] = $$createField1_0($$parsedSource["sources"]);
@@ -1176,6 +1288,38 @@ export class SuggestedRule {
             $$parsedSource["sources"] = $$createField1_0($$parsedSource["sources"]);
         }
         return new SuggestedRule($$parsedSource as Partial<SuggestedRule>);
+    }
+}
+
+/**
+ * TaskLabel is een kort label voor een taak aan een agent.
+ */
+export class TaskLabel {
+    "label": string;
+    "provider": string;
+    "model": string;
+
+    /** Creates a new TaskLabel instance. */
+    constructor($$source: Partial<TaskLabel> = {}) {
+        if (!("label" in $$source)) {
+            this["label"] = "";
+        }
+        if (!("provider" in $$source)) {
+            this["provider"] = "";
+        }
+        if (!("model" in $$source)) {
+            this["model"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TaskLabel instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TaskLabel {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new TaskLabel($$parsedSource as Partial<TaskLabel>);
     }
 }
 
@@ -1233,7 +1377,7 @@ export class TourSummary {
      * Creates a new TourSummary instance from a string or object.
      */
     static createFrom($$source: any = {}): TourSummary {
-        const $$createField1_0 = $$createType31;
+        const $$createField1_0 = $$createType35;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("folders" in $$parsedSource) {
             $$parsedSource["folders"] = $$createField1_0($$parsedSource["folders"]);
@@ -1291,26 +1435,30 @@ const $$createType5 = Confirmation.createFrom;
 const $$createType6 = $Create.Nullable($$createType5);
 const $$createType7 = RestorePoint.createFrom;
 const $$createType8 = $Create.Nullable($$createType7);
-const $$createType9 = FileReason.createFrom;
-const $$createType10 = $Create.Array($$createType9);
-const $$createType11 = HistorySource.createFrom;
+const $$createType9 = PromptPreview.createFrom;
+const $$createType10 = $Create.Nullable($$createType9);
+const $$createType11 = FileReason.createFrom;
 const $$createType12 = $Create.Array($$createType11);
-const $$createType13 = PlanStep.createFrom;
+const $$createType13 = HistorySource.createFrom;
 const $$createType14 = $Create.Array($$createType13);
-const $$createType15 = PromptPart.createFrom;
+const $$createType15 = PlanStep.createFrom;
 const $$createType16 = $Create.Array($$createType15);
-const $$createType17 = Prompt.createFrom;
-const $$createType18 = $Create.Map($Create.Any, $Create.Any);
-const $$createType19 = Finding.createFrom;
-const $$createType20 = $Create.Array($$createType19);
-const $$createType21 = SmellVerdict.createFrom;
+const $$createType17 = PromptPart.createFrom;
+const $$createType18 = $Create.Array($$createType17);
+const $$createType19 = Prompt.createFrom;
+const $$createType20 = $Create.Map($Create.Any, $Create.Any);
+const $$createType21 = Finding.createFrom;
 const $$createType22 = $Create.Array($$createType21);
-const $$createType23 = SuggestedRule.createFrom;
+const $$createType23 = SmellVerdict.createFrom;
 const $$createType24 = $Create.Array($$createType23);
-const $$createType25 = Model.createFrom;
+const $$createType25 = SuggestedRule.createFrom;
 const $$createType26 = $Create.Array($$createType25);
-const $$createType27 = SmallThings.createFrom;
-const $$createType28 = StorySentence.createFrom;
-const $$createType29 = $Create.Array($$createType28);
-const $$createType30 = TourFolderNote.createFrom;
-const $$createType31 = $Create.Array($$createType30);
+const $$createType27 = SmallFunction.createFrom;
+const $$createType28 = $Create.Array($$createType27);
+const $$createType29 = Model.createFrom;
+const $$createType30 = $Create.Array($$createType29);
+const $$createType31 = SmallThings.createFrom;
+const $$createType32 = StorySentence.createFrom;
+const $$createType33 = $Create.Array($$createType32);
+const $$createType34 = TourFolderNote.createFrom;
+const $$createType35 = $Create.Array($$createType34);

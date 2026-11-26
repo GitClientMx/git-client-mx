@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -74,31 +75,84 @@ func newPart(id, label, text string, optional bool) PromptPart {
 	return PromptPart{ID: id, Label: label, Text: text, Optional: optional, Redactions: strings.Count(text, redact.Marker)}
 }
 
-// User is de tekst van de gebruiker aan Claude zonder de stukken in excluded.
-func (p Prompt) User(excluded []string) string {
-	skip := make(map[string]bool, len(excluded))
+// LineMark scheidt het id van een stuk van een regelnummer in de lijst van doorgestreepte onderdelen: "diff:a.go#3" is
+// de vierde regel (vanaf 0) van het stuk "diff:a.go". Zonder LineMark is het hele stuk doorgestreept.
+const LineMark = "#"
+
+// struck is wat de gebruiker doorstreepte: hele stukken, en losse regels per stuk.
+type struck struct {
+	parts map[string]bool
+	lines map[string]map[int]bool
+}
+
+// parseStruck leest de lijst van doorgestreepte onderdelen. Een id met een regelnummer dat niet te lezen is, geldt als
+// een heel stuk: een stuk dat niet bestaat, doet niets, en een id die per ongeluk "#" bevat strookt zo nooit met een regel.
+func parseStruck(excluded []string) struck {
+	s := struck{parts: make(map[string]bool, len(excluded)), lines: map[string]map[int]bool{}}
+
 	for _, id := range excluded {
-		skip[id] = true
+		if base, number, ok := strings.Cut(id, LineMark); ok {
+			if line, err := strconv.Atoi(number); err == nil && line >= 0 {
+				if s.lines[base] == nil {
+					s.lines[base] = map[int]bool{}
+				}
+				s.lines[base][line] = true
+
+				continue
+			}
+		}
+		s.parts[id] = true
 	}
+
+	return s
+}
+
+// text is de tekst van een stuk na het doorstrepen, en of er iets van over is. Alleen een optioneel stuk kan korter
+// worden: kopjes en de context blijven staan.
+func (s struck) text(part PromptPart) (string, bool) {
+	if !part.Optional {
+		return part.Text, true
+	}
+	if s.parts[part.ID] {
+		return "", false
+	}
+
+	struckLines := s.lines[part.ID]
+	if len(struckLines) == 0 {
+		return part.Text, true
+	}
+
+	lines := strings.Split(part.Text, "\n")
+	kept := make([]string, 0, len(lines))
+	for i, line := range lines {
+		if !struckLines[i] {
+			kept = append(kept, line)
+		}
+	}
+
+	text := strings.Join(kept, "\n")
+
+	return text, strings.TrimSpace(text) != ""
+}
+
+// User is de tekst van de gebruiker aan Claude zonder de stukken en regels in excluded.
+func (p Prompt) User(excluded []string) string {
+	skip := parseStruck(excluded)
 
 	texts := make([]string, 0, len(p.Parts))
 	for _, part := range p.Parts {
-		if part.Optional && skip[part.ID] {
-			continue
+		if text, ok := skip.text(part); ok {
+			texts = append(texts, text)
 		}
-		texts = append(texts, part.Text)
 	}
 
 	return strings.Join(texts, "\n\n")
 }
 
-// remaining zegt of er na het doorstrepen nog iets te lezen overblijft: een optioneel stuk dat niet is doorgestreept.
-// Een Prompt zonder optionele stukken (de tekst is één geheel) kan niet leeg raken.
+// remaining zegt of er na het doorstrepen nog iets te lezen overblijft: een optioneel stuk met minstens één regel die niet
+// is doorgestreept. Een Prompt zonder optionele stukken (de tekst is één geheel) kan niet leeg raken.
 func (p Prompt) remaining(excluded []string) bool {
-	skip := make(map[string]bool, len(excluded))
-	for _, id := range excluded {
-		skip[id] = true
-	}
+	skip := parseStruck(excluded)
 
 	optional := false
 	for _, part := range p.Parts {
@@ -106,7 +160,7 @@ func (p Prompt) remaining(excluded []string) bool {
 			continue
 		}
 		optional = true
-		if !skip[part.ID] {
+		if _, ok := skip.text(part); ok {
 			return true
 		}
 	}
@@ -124,10 +178,22 @@ func (p Prompt) Complete(ctx context.Context, log *git.CommandLog, key string, e
 // CompleteLocal stuurt dezelfde Prompt, zonder de stukken in excluded, naar het lokale eindpunt van target (roadmap 74).
 // Het commandolog toont de regel met Kind "local" en waar de tekst heen ging. Een fout valt niet terug op Claude.
 func (p Prompt) CompleteLocal(ctx context.Context, log *git.CommandLog, target LocalTarget, excluded []string) (string, error) {
+	return p.CompleteLocalStream(ctx, log, target, excluded, nil)
+}
+
+// CompleteLocalStream is CompleteLocal met streaming: het eindpunt stuurt het antwoord in stukken en elk stuk komt direct
+// bij onText (roadmap 74). Zonder onText wacht het op het hele antwoord. Het commandolog toont of er een sleutel meeging,
+// nooit de sleutel zelf.
+func (p Prompt) CompleteLocalStream(ctx context.Context, log *git.CommandLog, target LocalTarget, excluded []string, onText func(string)) (string, error) {
 	command := fmt.Sprintf("local %s @ %s: %s", target.Model, target.Host(), p.Label)
 
-	return p.deliver(ctx, log, excluded, "local", command, "To: "+target.chatURL()+"\n\n",
-		func(user string) (string, error) { return target.complete(ctx, p.System, user, p.MaxTokens) })
+	header := "To: " + target.chatURL() + "\n"
+	if target.Key != "" {
+		header += "With the key saved for this endpoint\n"
+	}
+
+	return p.deliver(ctx, log, excluded, "local", command, header+"\n",
+		func(user string) (string, error) { return target.complete(ctx, p.System, user, p.MaxTokens, onText) })
 }
 
 // deliver is wat Complete en CompleteLocal delen: de gebruikerstekst bepalen, versturen en loggen.

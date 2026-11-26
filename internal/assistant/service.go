@@ -85,10 +85,17 @@ type ServiceOptions struct {
 	LocalTimeout time.Duration
 }
 
+// secretStore is de kluis van de assistent (settings.Vault): de sleutel van Claude en de sleutels van lokale eindpunten,
+// versleuteld, nooit in settings.json. Een interface zodat een test een kluis in het geheugen kan gebruiken.
+type secretStore interface {
+	Get(name string) string
+	Set(name, value string) error
+}
+
 // Service is de assistent voor de frontend: de sleutel en het model, gesprekken, en herstelpunten.
 type Service struct {
 	options ServiceOptions
-	vault   *settings.Vault
+	vault   secretStore
 	manager *Manager
 
 	mu  sync.Mutex
@@ -96,6 +103,8 @@ type Service struct {
 	// prompts zijn de previews die op een besluit van de gebruiker wachten, op id; promptOrder is de volgorde.
 	prompts     map[string]Prompt
 	promptOrder []string
+	// approvals zijn de routes die op een besluit van de gebruiker wachten, op id (zie approve).
+	approvals map[string]chan approvalDecision
 }
 
 // PromptPreview is wat de frontend toont voordat er iets naar Claude gaat.
@@ -113,12 +122,12 @@ func NewService(options ServiceOptions) *Service {
 	s := &Service{options: options, vault: settings.OpenVault(filepath.Join(options.Dir, "assistant-secrets.dat"))}
 	s.key = s.vault.Get(keyName)
 	s.manager = NewManager(Options{
-		Runner: options.Runner,
-		Key:    s.currentKey,
-		Model:  s.currentModel,
-		Emit:   options.Emit,
-		Client: options.Client,
-		Refuse: s.confirmSetting,
+		Runner:  options.Runner,
+		Key:     s.currentKey,
+		Model:   s.currentModel,
+		Emit:    options.Emit,
+		Client:  options.Client,
+		Approve: s.approve,
 	})
 
 	return s
@@ -188,13 +197,7 @@ func (s *Service) Start(_ context.Context, root string, trouble Trouble) (string
 
 // Ask stelt een vraag; het antwoord komt als events.
 func (s *Service) Ask(_ context.Context, id, question string) error {
-	// Het gesprek kan niets vooraf tonen (zie Options.Refuse); met bevestiging vooraf aan begint het niet eens.
-	if root, ok := s.manager.Root(id); ok {
-		if err := s.refuseWhileConfirming(root, "the assistant chat"); err != nil {
-			return err
-		}
-	}
-
+	// De bevestiging vooraf komt per ronde, in de lus van het gesprek (zie Options.Approve).
 	return toError(s.manager.Ask(id, question))
 }
 
@@ -222,7 +225,7 @@ func (s *Service) SuggestCommitMessage(ctx context.Context, root string) (Commit
 		return CommitMessage{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
 	}
 
-	local := s.smallThings().Provider == ProviderLocal
+	local := s.providerFor(FuncCommitMessage) == ProviderLocal
 
 	key := s.currentKey()
 	if key == "" && !local {
@@ -249,16 +252,53 @@ func (s *Service) SuggestCommitMessage(ctx context.Context, root string) (Commit
 
 // smallThings leest de keuze voor de kleine dingen; zonder instelling is het Claude.
 func (s *Service) smallThings() SmallThings {
-	if s.options.Settings == nil {
-		return describeSmallThings("", "", "", "")
+	var prefs settings.Assistant
+
+	if s.options.Settings != nil {
+		if stored, err := s.options.Settings.Assistant(); err == nil {
+			prefs = stored
+		}
 	}
 
-	prefs, err := s.options.Settings.Assistant()
-	if err != nil {
-		return describeSmallThings("", "", "", "")
+	return describeSmallThings(prefs, func(endpoint string) bool { return s.localKey(endpoint) != "" })
+}
+
+// errEndpointChanged: het eindpunt is na de preview veranderd; wat de gebruiker zag, gaat dan niet daarheen.
+var errEndpointChanged = fmt.Errorf("%w: the endpoint changed after the preview", ErrLocalEndpoint)
+
+// SaveSmallFunction bewaart wie één kleine functie doet: "claude", "local", of leeg om de standaard te volgen. Kiest de
+// gebruiker "local" zonder dat er een bruikbaar eindpunt is, dan geldt dat pas als hij een model en eindpunt bewaart:
+// de aanroep zelf weigert dan met een uitleg, en er gaat niets naar Claude.
+func (s *Service) SaveSmallFunction(ctx context.Context, function, provider string) (Status, error) {
+	if !knownSmallFunction(function) {
+		return Status{}, &services.Error{Code: services.CodeInvalidArgument, Detail: "unknown function: " + function}
+	}
+	if provider != "" && provider != ProviderClaude && provider != ProviderLocal {
+		return Status{}, &services.Error{Code: services.CodeInvalidArgument, Detail: "unknown provider: " + provider}
 	}
 
-	return describeSmallThings(prefs.SmallProvider, prefs.LocalEndpoint, prefs.LocalModel, prefs.LocalRemoteAck)
+	if err := s.options.Settings.SetSmallFunction(function, provider); err != nil {
+		return Status{}, &services.Error{Code: services.CodeInternal, Detail: err.Error()}
+	}
+
+	return s.Status(ctx), nil
+}
+
+// SaveLocalKey bewaart de sleutel voor het lokale eindpunt dat nu is ingesteld, versleuteld in assistant-secrets.dat en
+// nooit in settings.json. De sleutel hoort bij precies dit adres: een ander eindpunt krijgt hem niet. Leeg haalt hem weg.
+func (s *Service) SaveLocalKey(ctx context.Context, key string) (Status, error) {
+	endpoint := s.smallThings().Endpoint
+
+	key = strings.TrimSpace(key)
+	if strings.ContainsAny(key, "\r\n\x00") {
+		return Status{}, &services.Error{Code: services.CodeInvalidArgument, Detail: "a key is one line"}
+	}
+
+	if err := s.vault.Set(localKeyName(endpoint), key); err != nil {
+		return Status{}, &services.Error{Code: services.CodeInternal, Detail: err.Error()}
+	}
+
+	return s.Status(ctx), nil
 }
 
 // SaveSmallThings bewaart wie de kleine dingen doet. Staat het eindpunt niet op deze computer, dan moet
@@ -287,6 +327,11 @@ func (s *Service) SaveSmallThings(ctx context.Context, provider, endpoint, model
 		return Status{}, &services.Error{Code: CodeLocalEndpoint, Detail: LocalTarget{Endpoint: normal}.Host() + " is not on this computer: confirm that the code may be sent there"}
 	}
 
+	// De sleutel hoort bij het adres waar hij voor bewaard werd: bij een ander adres vervalt hij.
+	if previous := s.smallThings().Endpoint; previous != normal && s.vault != nil {
+		_ = s.vault.Set(localKeyName(previous), "") //nolint:errcheck // Een sleutel die blijft staan, wordt nooit gebruikt: de naam hoort bij het oude adres.
+	}
+
 	if err := s.options.Settings.SetSmallThings(provider, normal, model, ack); err != nil {
 		return Status{}, &services.Error{Code: services.CodeInternal, Detail: err.Error()}
 	}
@@ -302,18 +347,10 @@ func (s *Service) buildCommitPrompt(ctx context.Context, root string) (Prompt, e
 		return Prompt{}, commitMessageError(err)
 	}
 
-	things := s.smallThings()
-	if things.Provider != ProviderLocal {
-		return prompt, nil
-	}
-
-	target, err := things.Target()
+	prompt, err = s.aim(prompt, FuncCommitMessage)
 	if err != nil {
 		return Prompt{}, commitMessageError(err)
 	}
-
-	prompt.Provider, prompt.Model = ProviderLocal, target.Model
-	prompt.Destination, prompt.Remote = target.Host(), target.Remote
 
 	return prompt, nil
 }
@@ -327,16 +364,15 @@ func (s *Service) sendCommitPrompt(ctx context.Context, prompt Prompt, key strin
 		return message, commitMessageError(err)
 	}
 
-	target, err := s.smallThings().Target()
+	target, err := s.localTarget()
 	if err == nil && target.Host() != prompt.Destination {
-		err = fmt.Errorf("%w: the endpoint changed after the preview", ErrLocalEndpoint)
+		err = errEndpointChanged
 	}
 	if err != nil {
 		return CommitMessage{}, commitMessageError(err)
 	}
-	target.Timeout = s.options.LocalTimeout
 
-	message, err := CompleteCommitMessageLocal(ctx, s.options.Runner, prompt, target, excluded)
+	message, err := CompleteCommitMessageLocal(ctx, s.options.Runner, prompt, target, excluded, s.smallStream(prompt.Dir, FuncCommitMessage))
 
 	return message, commitMessageError(err)
 }
@@ -464,6 +500,11 @@ func (s *Service) takePrompt(id, root string) (Prompt, bool) {
 
 // commitMessageError vertaalt de fouten van een commitbericht naar die van de service.
 func commitMessageError(err error) error {
+	// Een fout van de service zelf (geen sleutel, een taak zonder tekst) blijft zoals hij was.
+	if serviceErr, ok := errors.AsType[*services.Error](err); ok {
+		return serviceErr
+	}
+
 	switch {
 	case err == nil:
 		return nil
@@ -572,16 +613,18 @@ func (s *Service) AskHistory(ctx context.Context, root, question string) (Histor
 		return HistoryAnswer{}, &services.Error{Code: CodeNoKey}
 	}
 
-	// Claude leest hier zelf, via git-commando's: wat er gaat bestaat pas tijdens het gesprek en kan dus niet vooraf
-	// getoond worden. Met bevestiging vooraf aan is deze functie dan niet beschikbaar.
-	if err := s.refuseWhileConfirming(root, "history questions"); err != nil {
-		return HistoryAnswer{}, err
-	}
+	// Claude leest hier zelf, via git-commando's: wat er gaat bestaat pas tijdens het gesprek. Met bevestiging vooraf aan
+	// komt de preview daarom per ronde (roadmap 72).
+	approver := func(ctx context.Context, prompt Prompt) ([]string, error) { return s.approve(ctx, root, "", prompt) }
 
-	answer, err := AskHistory(ctx, s.options.Runner, root, question, s.currentModel(), key, s.options.Client...)
+	answer, err := AskHistory(ctx, s.options.Runner, root, question, s.currentModel(), key, approver, s.options.Client...)
 	switch {
 	case err == nil:
 		return answer, nil
+	case errors.Is(err, ErrDeclined):
+		return HistoryAnswer{}, &services.Error{Code: CodeDeclined}
+	case isConfirmRequired(err):
+		return HistoryAnswer{}, err
 	case errors.Is(err, ErrNoSources):
 		return HistoryAnswer{}, &services.Error{Code: CodeNoSources}
 	case errors.Is(err, context.Canceled):
@@ -628,18 +671,24 @@ func (s *Service) ReviewBranch(ctx context.Context, root, base, head, branch str
 		return services.QueueReview{}, &services.Error{Code: CodeNoKey}
 	}
 
-	// De wachtrij vraagt dit op de achtergrond, zonder dat er een gebruiker is die een preview kan bekijken: met
-	// bevestiging vooraf aan slaat de wachtrij de review over.
-	if err := s.refuseWhileConfirming(root, "branch review"); err != nil {
-		return services.QueueReview{}, err
-	}
-
 	notes := make([]SmellNote, 0, len(smells))
 	for _, smell := range smells {
 		notes = append(notes, SmellNote{Kind: string(smell.Kind), Pattern: smell.Pattern, File: smell.File, Line: smell.Line, Text: smell.Text})
 	}
 
-	review, err := ReviewBranch(ctx, s.options.Runner, root, base, head, branch, notes, s.currentModel(), key, s.options.Client...)
+	prompt, err := BuildBranchReviewPrompt(ctx, s.options.Runner, root, base, head, branch, notes, s.currentModel())
+	if err != nil {
+		return services.QueueReview{}, err
+	}
+
+	// De wachtrij vraagt dit op de achtergrond: met bevestiging vooraf aan wacht de backend op het venster Show what is
+	// sent (roadmap 72). Streept de gebruiker niets of annuleert hij, dan slaat de wachtrij de review over.
+	excluded, err := s.approve(ctx, root, "", prompt)
+	if err != nil {
+		return services.QueueReview{}, declined(err)
+	}
+
+	review, err := CompleteReview(ctx, s.options.Runner, prompt, key, excluded, s.options.Client...)
 	if err != nil {
 		return services.QueueReview{}, err
 	}
@@ -677,13 +726,19 @@ func (s *Service) WriteMergeMessage(ctx context.Context, root string, dossier se
 		return "", &services.Error{Code: CodeNoKey}
 	}
 
-	// Ook dit loopt zonder dat een gebruiker een preview ziet (de wachtrij, en Merge into): met bevestiging vooraf aan
-	// geldt het sjabloon.
-	if err := s.refuseWhileConfirming(root, "merge message"); err != nil {
-		return "", err
+	prompt, err := BuildMergeMessagePrompt(ctx, s.options.Runner, root, dossier)
+	if err != nil {
+		return "", promptError(err)
 	}
 
-	message, err := WriteMergeMessage(ctx, s.options.Runner, root, dossier, key, s.options.Client...)
+	// De wachtrij en Merge into vragen dit zonder eigen venster: met bevestiging vooraf aan wacht de backend op het
+	// venster Show what is sent (roadmap 72). Zonder besluit geldt het sjabloon.
+	excluded, err := s.approve(ctx, root, "", prompt)
+	if err != nil {
+		return "", declined(err)
+	}
+
+	message, err := CompleteMergeMessage(ctx, s.options.Runner, prompt, key, excluded, s.options.Client...)
 
 	return message, promptError(err)
 }
