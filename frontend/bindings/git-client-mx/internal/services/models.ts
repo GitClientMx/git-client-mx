@@ -10670,7 +10670,8 @@ export class RelatedTest {
     "reasons": TestReason[];
 
     /**
-     * Runnable zegt of "Run these" dit bestand kan draaien: nu alleen Go, via zijn pakket.
+     * Runnable zegt of "Run these" dit bestand kan draaien: nu alleen Go, via zijn pakket, ook als de
+     * module in een submap staat.
      */
     "runnable": boolean;
 
