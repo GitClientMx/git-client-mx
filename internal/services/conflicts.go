@@ -72,6 +72,8 @@ type ConflictService struct {
 	trash     func(paths []string) error
 	// groups zijn de agent-groepen voor de opdracht boven een conflict (zie KeepConflictGroupsIn); nil zonder.
 	groups AgentGroups
+	// prompts is de promptbibliotheek voor de opdracht van een losse agent (zie KeepConflictPromptsIn); nil zonder.
+	prompts PromptRecordLookup
 }
 
 // NewConflictService maakt een ConflictService.

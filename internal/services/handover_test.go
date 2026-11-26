@@ -163,7 +163,15 @@ func TestAssembleHandoverStaysWithinTheTaskLimit(t *testing.T) {
 		{title: "Recent prompts", body: long, priority: 6},
 	}
 
-	note, titles, truncated := assembleHandover("agent/one", nil, sections)
+	note, parts, truncated := assembleHandover("agent/one", nil, sections)
+
+	titles := make([]string, 0, len(parts))
+	for _, part := range parts {
+		titles = append(titles, part.Title)
+		if strings.HasPrefix(part.Text, "## ") {
+			t.Errorf("het deel %q begint met zijn kop: %q", part.Title, part.Text[:20])
+		}
+	}
 
 	if !truncated || utf8.RuneCountInString(note) > MaxAgentTask {
 		t.Fatalf("truncated = %v, %d tekens", truncated, utf8.RuneCountInString(note))
@@ -174,5 +182,46 @@ func TestAssembleHandoverStaysWithinTheTaskLimit(t *testing.T) {
 	}
 	if !strings.Contains(note, "de tests faalden") || !strings.Contains(note, "- doe iets") {
 		t.Errorf("de notitie mist een belangrijk deel:\n%s", note[:300])
+	}
+}
+
+func TestHandoverSnapshotSavesUncommittedWork(t *testing.T) {
+	t.Parallel()
+
+	q, dossiers := newDossierEnv(t, countingRunner(new(atomic.Int32)), nil)
+	ctx := context.Background()
+	handovers := NewHandoverService(q.workspace, q.service, dossiers, NewSnapshotService(q.workspace, nil))
+	one := q.create("one")
+
+	// Zonder ongecommit werk is er niets te bewaren.
+	if saved, err := handovers.Snapshot(ctx, q.root, one); err != nil || saved {
+		t.Fatalf("Snapshot() = %v, %v, want false, nil", saved, err)
+	}
+
+	if err := os.WriteFile(filepath.Join(one, "wip.txt"), []byte("wip\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := handovers.Snapshot(ctx, q.root, one)
+	if err != nil || !saved {
+		t.Fatalf("Snapshot() = %v, %v, want true, nil", saved, err)
+	}
+
+	var found bool
+	for _, snapshot := range q.snapshots() {
+		if snapshot.Reason == SnapshotHandover && samePath(snapshot.Worktree, one) {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("geen snapshot met reden %q in %v", SnapshotHandover, q.snapshots())
+	}
+
+	// Dezelfde stand nog eens geeft geen tweede snapshot.
+	if saved, err := handovers.Snapshot(ctx, q.root, one); err != nil || saved {
+		t.Errorf("tweede Snapshot() = %v, %v, want false, nil", saved, err)
+	}
+
+	if _, err := handovers.Snapshot(ctx, q.root, filepath.Join(q.root, "nergens")); err == nil {
+		t.Error("een onbekende worktree moet een fout zijn")
 	}
 }

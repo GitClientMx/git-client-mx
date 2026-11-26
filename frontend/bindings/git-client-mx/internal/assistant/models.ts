@@ -13,6 +13,13 @@ export class BlockResolution {
     "text": string;
     "explanation": string;
 
+    /**
+     * IntentsExclude zegt dat de intenties van beide kanten elkaar uitsluiten (roadmap 88): ze kunnen niet allebei waar zijn
+     * in het resultaat, en Claude koos er een. De frontend toont dat als waarschuwing, zodat de gebruiker beslist. Alleen
+     * waar als beide kanten een intentie meekregen: zie CompleteResolution.
+     */
+    "intentsExclude": boolean;
+
     /** Creates a new BlockResolution instance. */
     constructor($$source: Partial<BlockResolution> = {}) {
         if (!("text" in $$source)) {
@@ -20,6 +27,9 @@ export class BlockResolution {
         }
         if (!("explanation" in $$source)) {
             this["explanation"] = "";
+        }
+        if (!("intentsExclude" in $$source)) {
+            this["intentsExclude"] = false;
         }
 
         Object.assign(this, $$source);
@@ -440,6 +450,58 @@ export class Finding {
     static createFrom($$source: any = {}): Finding {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new Finding($$parsedSource as Partial<Finding>);
+    }
+}
+
+/**
+ * HandoverSummary is wat Claude van de overdracht zegt.
+ */
+export class HandoverSummary {
+    "done": string[];
+    "failing": string[];
+    "tried": string[];
+
+    /**
+     * Text is de samenvatting als tekst met een kop, om in de notitie te zetten.
+     */
+    "text": string;
+
+    /** Creates a new HandoverSummary instance. */
+    constructor($$source: Partial<HandoverSummary> = {}) {
+        if (!("done" in $$source)) {
+            this["done"] = [];
+        }
+        if (!("failing" in $$source)) {
+            this["failing"] = [];
+        }
+        if (!("tried" in $$source)) {
+            this["tried"] = [];
+        }
+        if (!("text" in $$source)) {
+            this["text"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new HandoverSummary instance from a string or object.
+     */
+    static createFrom($$source: any = {}): HandoverSummary {
+        const $$createField0_0 = $$createType0;
+        const $$createField1_0 = $$createType0;
+        const $$createField2_0 = $$createType0;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("done" in $$parsedSource) {
+            $$parsedSource["done"] = $$createField0_0($$parsedSource["done"]);
+        }
+        if ("failing" in $$parsedSource) {
+            $$parsedSource["failing"] = $$createField1_0($$parsedSource["failing"]);
+        }
+        if ("tried" in $$parsedSource) {
+            $$parsedSource["tried"] = $$createField2_0($$parsedSource["tried"]);
+        }
+        return new HandoverSummary($$parsedSource as Partial<HandoverSummary>);
     }
 }
 

@@ -110,6 +110,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   assistant_no_sources: 'Claude found no commit to base an answer on, so there is no answer. Try asking in other words.',
   assistant_no_story_commits: 'There are no commits to tell a story about, or all of them were left out.',
   assistant_no_tour: 'There are no folders to summarize, or Claude named none of the folders on the map, so nothing is shown. Try again.',
+  assistant_no_handover_summary: 'There is nothing to summarize, or Claude gave no usable summary. Try again, or keep the note as it is.',
   assistant_problem: 'Claude could not give an answer.',
   assistant_local_problem: 'The local model could not give an answer.',
   assistant_local_endpoint: 'The local model endpoint cannot be used.',

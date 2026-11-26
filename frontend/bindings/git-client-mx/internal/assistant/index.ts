@@ -17,6 +17,7 @@ export {
     FileReason,
     FileReasons,
     Finding,
+    HandoverSummary,
     HistoryAnswer,
     HistorySource,
     Model,

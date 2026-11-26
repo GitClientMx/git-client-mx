@@ -607,10 +607,9 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 
 ### F83. Een overdracht tussen agents ([agents slimmer](nice/agents-slimmer.md))
 
-- **Nu:** `handover.go`, `features/worktrees/handover-dialog.ts`.
-- **Open:**
-  - Een samenvatting door Claude, via de Prompt-bouwer met preview.
-  - Een verse snapshot bij het overdragen (`snapshots.go`).
+- **Nu:** `handover.go`, `features/worktrees/handover-dialog.ts`, `assistant/handover_summary.go`. Klaar op 26 nov. 2026:
+  de samenvatting door Claude (via de Prompt-bouwer met preview) en de verse snapshot bij het overdragen.
+- **Open:** niets.
 
 ### F84. Structurele diff ([git dieper](nice/git-dieper.md))
 
@@ -644,13 +643,10 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 
 ### F88. Merge-conflicten met intentie ([git dieper](nice/git-dieper.md))
 
-- **Nu:** `conflict_intents.go`. De opdracht komt alleen uit best-of-N-groepen.
-- **Open:**
-  - De opdracht van een losse agent. Haal die uit de promptbibliotheek van 63, die de opdracht per
-    branch bewaart.
-  - Bij een rebase de notes van de originele commits gebruiken voor "ons".
-  - Een aparte vlag als de intenties elkaar uitsluiten: een veld in het antwoord van Claude, getoond
-    als waarschuwing.
+- **Nu:** `conflict_intents.go`. Klaar op 26 nov. 2026: de opdracht van een losse agent uit de
+  promptbibliotheek, de notes van de originele commits bij een rebase, en de vlag `intentsExclude`
+  in het antwoord van Claude, getoond als waarschuwing.
+- **Open:** niets.
 
 ---
 

@@ -29,6 +29,7 @@ import {
   Event as AssistantEventData,
   HistoryAnswer,
   Story,
+  HandoverSummary,
   TourSummary,
   Service as AssistantService,
   Status as AssistantStatus,
@@ -545,6 +546,7 @@ export type {
   Story,
   StorySentence,
   TourFolderNote,
+  HandoverSummary,
   TourSummary,
   Command as AssistantCommand,
   Confirmation as AssistantConfirmation,
@@ -2470,6 +2472,12 @@ export class Backend {
     return call(() => HandoverService.Note(root, path));
   }
 
+  /** Maakt een snapshot van het ongecommitte werk in de worktree op `path`, vlak voordat een nieuwe agent het overneemt (83). Onwaar als er niets te bewaren was. */
+  handoverSnapshot(root: string, path: string): Promise<boolean> {
+
+    return call(() => HandoverService.Snapshot(root, path));
+  }
+
   /** Laat Claude het merge-commitbericht schrijven uit het dossier van de worktree op `path`. */
   suggestMergeMessage(root: string, path: string): Promise<string> {
 
@@ -3131,6 +3139,24 @@ export class Backend {
   sendTour(root: string, id: string, excluded: string[]): Operation<TourSummary> {
 
     return operation(() => AssistantService.SendTour(root, id, excluded));
+  }
+
+  /** Bouwt de tekst die naar Claude zou gaan voor de samenvatting van de overdrachtsnotitie van de agent in de worktree op `path`, zonder iets te versturen (ROADMAP 83). */
+  previewHandoverSummary(root: string, path: string): Promise<PromptPreview> {
+
+    return call(() => AssistantService.PreviewHandoverSummary(root, path));
+  }
+
+  /** Verstuurt de geziene preview van de overdracht, zonder de doorgestreepte delen; Claude geeft wat gedaan is, wat faalt en wat al geprobeerd is. */
+  sendHandoverSummary(root: string, id: string, excluded: string[]): Promise<HandoverSummary> {
+
+    return call(() => AssistantService.SendHandoverSummary(root, id, excluded));
+  }
+
+  /** Vat de overdrachtsnotitie samen zonder preview; weigert met `assistant_confirm_required` als de repository om bevestiging vraagt. */
+  summarizeHandover(root: string, path: string): Promise<HandoverSummary> {
+
+    return call(() => AssistantService.SummarizeHandover(root, path));
   }
 
   /** Of de herkomst van een commit uit een agent-worktree ook de opdracht aan de agent bewaart. Standaard niet. */

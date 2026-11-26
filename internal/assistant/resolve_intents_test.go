@@ -18,7 +18,7 @@ import (
 func TestSuggestResolutionSendsIntents(t *testing.T) {
 	const token = "ghp_abcdefghijklmnopqrstuvwxyz0123456789"
 
-	answer := `{"blocks":[{"text":"a\n","explanation":"The intents exclude each other: ours wants x gone."},{"text":"b\n","explanation":"x"}]}`
+	answer := `{"blocks":[{"text":"a\n","explanation":"Ours wants x gone, theirs wants it added; I kept ours.","intentsExclude":true},{"text":"b\n","explanation":"x"}]}`
 
 	var body map[string]any
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -37,8 +37,8 @@ func TestSuggestResolutionSendsIntents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(blocks[0].Explanation, "The intents exclude each other:") {
-		t.Errorf("explanation = %q", blocks[0].Explanation)
+	if !blocks[0].IntentsExclude || blocks[1].IntentsExclude {
+		t.Errorf("flags = %v, %v, want true for the first block and false for the second", blocks[0].IntentsExclude, blocks[1].IntentsExclude)
 	}
 
 	request := fmt.Sprint(body["messages"])
@@ -50,8 +50,49 @@ func TestSuggestResolutionSendsIntents(t *testing.T) {
 	if strings.Contains(request, token) {
 		t.Errorf("the token reached Claude: %s", request)
 	}
-	if !strings.Contains(fmt.Sprint(body["system"]), "exclude each other") {
-		t.Errorf("the prompt does not tell Claude to say when intents exclude each other: %v", body["system"])
+	if !strings.Contains(fmt.Sprint(body["system"]), "intentsExclude") {
+		t.Errorf("the prompt does not tell Claude to flag intents that exclude each other: %v", body["system"])
+	}
+}
+
+// Claude kan een intentie niet tegenspreken die hij niet kreeg: zonder de intenties van beide kanten telt de vlag niet,
+// hoe stellig het antwoord ook is.
+func TestResolutionFlagNeedsTheIntentsOfBothSides(t *testing.T) {
+	const answer = `{"blocks":[{"text":"a\n","explanation":"x","intentsExclude":true},{"text":"b\n","explanation":"y","intentsExclude":true}]}`
+
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { textReply(answer)(w, r) }))
+	t.Cleanup(api.Close)
+	client := []option.RequestOption{option.WithBaseURL(api.URL), option.WithMaxRetries(0)}
+
+	both := ResolveIntents{Ours: []string{"Simplify the API"}, Theirs: []string{"Add field x"}}
+	build := func(intents ResolveIntents) Prompt {
+		prompt, err := BuildResolutionPrompt("/repo", "a.ini", conflicted, "main", "feature", intents, DefaultModel)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return prompt
+	}
+
+	for name, test := range map[string]struct {
+		prompt   Prompt
+		excluded []string
+		want     bool
+	}{
+		"both intents": {build(both), nil, true},
+		"only ours":    {build(ResolveIntents{Ours: both.Ours}), nil, false},
+		"only theirs":  {build(ResolveIntents{Theirs: both.Theirs}), nil, false},
+		"none":         {build(ResolveIntents{}), nil, false},
+	} {
+		blocks, err := CompleteResolution(context.Background(), nil, test.prompt, testKey, test.excluded, client...)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		for i, block := range blocks {
+			if block.IntentsExclude != test.want {
+				t.Errorf("%s: block %d has IntentsExclude = %v, want %v", name, i, block.IntentsExclude, test.want)
+			}
+		}
 	}
 }
 
