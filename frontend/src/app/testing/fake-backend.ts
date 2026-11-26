@@ -79,7 +79,7 @@ import {
   WorktreeList,
 } from '../core/wails/backend';
 import { noBisect } from './bisect-fixture';
-import { healthReport } from './fake-health';
+import { healthReport, maintenanceStatus, sparseTree } from './fake-health';
 import { diffHotspots, hotspotReport } from './fake-hotspots';
 import { tour, tourMapStatus, tourProposal } from './fake-tour';
 import { signingInfo, signingPlan } from './fake-signing';
@@ -1440,6 +1440,16 @@ export function createFakeBackend(): FakeBackend {
     reflog: vi.fn<Backend['reflog']>().mockResolvedValue({ entries: [], limited: false }),
     checkHealth: vi.fn<Backend['checkHealth']>(() => Promise.resolve(healthReport())),
     enableLongPaths: vi.fn<Backend['enableLongPaths']>().mockResolvedValue(undefined),
+    maintenanceStatus: vi.fn<Backend['maintenanceStatus']>(() => Promise.resolve(maintenanceStatus())),
+    setFSMonitor: vi.fn<Backend['setFSMonitor']>().mockResolvedValue(undefined),
+    setUntrackedCache: vi.fn<Backend['setUntrackedCache']>().mockResolvedValue(undefined),
+    startMaintenance: vi.fn<Backend['startMaintenance']>().mockResolvedValue(undefined),
+    stopMaintenance: vi.fn<Backend['stopMaintenance']>().mockResolvedValue(undefined),
+    optimise: vi.fn<Backend['optimise']>(() => operation(undefined)),
+    sparseTree: vi.fn<Backend['sparseTree']>(() => operation(sparseTree())),
+    setSparse: vi.fn<Backend['setSparse']>(() => operation(undefined)),
+    disableSparse: vi.fn<Backend['disableSparse']>(() => operation(undefined)),
+    isPartialClone: vi.fn<Backend['isPartialClone']>().mockResolvedValue(false),
     writeGitattributes: vi.fn<Backend['writeGitattributes']>().mockResolvedValue(undefined),
     autoCheckHealth: vi.fn<Backend['autoCheckHealth']>(() => operation({ skipped: false, report: healthReport() })),
     hotspots: vi.fn<Backend['hotspots']>(() => operation(hotspotReport())),

@@ -53,6 +53,15 @@ const (
 	// UndoLongPaths zet core.longpaths in de config van de repository terug op de waarde van
 	// ervoor (zie HealthService.EnableLongPaths).
 	UndoLongPaths UndoKind = "longPaths"
+	// UndoRepoConfig zet een instelling in de config van de repository terug op de waarde van ervoor
+	// (core.fsmonitor en core.untrackedCache; zie HealthService.SetFSMonitor).
+	UndoRepoConfig UndoKind = "repoConfig"
+	// UndoSparse zet de sparse checkout terug zoals hij was: dezelfde mappen, of uit (zie
+	// HealthService.SetSparse).
+	UndoSparse UndoKind = "sparse"
+	// UndoMaintenance draait het starten of stoppen van het onderhoud op de achtergrond terug (zie
+	// HealthService.StartMaintenance).
+	UndoMaintenance UndoKind = "maintenance"
 	// UndoGitattributes zet .gitattributes terug zoals hij was, of haalt hem weg als hij er niet
 	// was (zie HealthService.WriteGitattributes).
 	UndoGitattributes UndoKind = "gitattributes"
@@ -439,9 +448,24 @@ func (s *UndoService) blocked(ctx context.Context, root string, rec undoRecord) 
 		if object, err := runner.TagObject(ctx, root, rec.Name); err != nil || object != rec.After {
 			return BlockedTagMoved
 		}
-	case UndoLongPaths:
+	case UndoLongPaths, UndoRepoConfig:
 		current, err := runner.ScopedConfig(ctx, root, "local", rec.Name)
 		if err != nil || current != rec.After {
+			return BlockedConfigChanged
+		}
+	case UndoSparse:
+		state, err := runner.Sparse(ctx, root)
+		switch {
+		case err != nil:
+			return BlockedConfigChanged
+		case rec.Mode == "disable" && state.Enabled:
+			return BlockedConfigChanged
+		case rec.Mode == "set" && (!state.Enabled || !state.Cone || strings.Join(state.Dirs, "\n") != rec.After):
+			return BlockedConfigChanged
+		}
+	case UndoMaintenance:
+		registered, err := runner.MaintenanceRegistered(ctx, root)
+		if err != nil || registered != (rec.Mode == "start") {
 			return BlockedConfigChanged
 		}
 	case UndoGitattributes:
@@ -493,9 +517,21 @@ func (s *UndoService) apply(ctx context.Context, root string, rec undoRecord) er
 		return runner.DeleteTag(ctx, root, rec.Name)
 	case UndoSignTag:
 		return runner.SetTagObject(ctx, root, rec.Name, rec.Before, rec.After)
-	case UndoLongPaths:
+	case UndoLongPaths, UndoRepoConfig:
 		// Een lege waarde haalt de sleutel weg: dan was hij er niet.
 		return runner.SetScopedConfig(ctx, root, "local", rec.Name, rec.Before)
+	case UndoSparse:
+		if !rec.Existed {
+			return runner.SparseDisable(ctx, root)
+		}
+
+		return runner.SparseSet(ctx, root, sparseDirs(rec.Text))
+	case UndoMaintenance:
+		if rec.Mode == "start" {
+			return stopMaintenance(ctx, runner, root)
+		}
+
+		return runner.MaintenanceStart(ctx, root)
 	case UndoGitattributes:
 		return restoreGitattributes(root, rec)
 	case UndoDiscard, UndoRestoreSnapshot:
@@ -619,4 +655,13 @@ func subject(message string) string {
 	}
 
 	return line
+}
+
+// sparseDirs splitst de bewaarde lijst mappen op regels; een lege tekst geeft geen mappen.
+func sparseDirs(text string) []string {
+	if text == "" {
+		return nil
+	}
+
+	return strings.Split(text, "\n")
 }

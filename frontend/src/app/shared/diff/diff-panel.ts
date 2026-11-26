@@ -3,6 +3,7 @@ import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemCheckbox, CdkMe
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
 
 import { RepositoryStore } from '../../core/state/repository-store';
+import { PartialWait } from '../ui/partial-wait';
 import { AppError } from '../../core/wails/app-error';
 import { Backend, FileDiff, ImagePair, LineKind, Structure } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
@@ -46,7 +47,7 @@ export interface DiffMenuAction {
  */
 @Component({
   selector: 'app-diff-panel',
-  imports: [DiffViewer, DiffSummary, StructureSummary, ImageDiff, Icon, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemCheckbox, CdkMenuItemRadio, CdkMenuTrigger],
+  imports: [PartialWait, DiffViewer, DiffSummary, StructureSummary, ImageDiff, Icon, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemCheckbox, CdkMenuItemRadio, CdkMenuTrigger],
   templateUrl: './diff-panel.html',
   styleUrl: './diff-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

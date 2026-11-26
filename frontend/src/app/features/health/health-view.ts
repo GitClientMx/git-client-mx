@@ -10,6 +10,7 @@ import { confirm } from '../../shared/ui/confirm-dialog';
 import { plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import type { HealthContext } from './health-dialog';
+import { MaintenancePanel } from './maintenance-panel';
 import { HealthSection, autoCrlfText, healthSections, isHealthy } from './health-report';
 
 const BADGES: Record<HealthSection['tone'], string> = {
@@ -26,7 +27,7 @@ const BADGES: Record<HealthSection['tone'], string> = {
  */
 @Component({
   selector: 'app-health-dialog',
-  imports: [Icon],
+  imports: [Icon, MaintenancePanel],
   template: `
     <div class="dialog dialog--wide health">
       <h2 id="health-title" class="dialog__title">Repository health</h2>
@@ -135,6 +136,8 @@ const BADGES: Record<HealthSection['tone'], string> = {
       } @else if (busy()) {
         <p class="dialog__message" role="status">Checking the repository…</p>
       }
+
+      <app-maintenance-panel [root]="context.root" [name]="context.name" />
 
       @if (notice(); as text) {
         <p class="health__notice" role="status">{{ text }}</p>

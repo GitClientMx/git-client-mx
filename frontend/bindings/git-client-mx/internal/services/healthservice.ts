@@ -38,11 +38,45 @@ export function Check(root: string): $CancellablePromise<$models.HealthReport> {
 }
 
 /**
+ * DisableSparse zet sparse checkout uit: alle bestanden komen terug in de werkmap.
+ */
+export function DisableSparse(root: string): $CancellablePromise<void> {
+    return $Call.ByID(4058811489, root);
+}
+
+/**
  * EnableLongPaths zet core.longpaths aan in de config van de repository (niet globaal): Git for
  * Windows kan daarna paden boven 260 tekens aan. Verkenner en andere programma's soms nog niet.
  */
 export function EnableLongPaths(root: string): $CancellablePromise<void> {
     return $Call.ByID(2098467090, root);
+}
+
+/**
+ * IsPartialClone zegt of root een partial clone is: git haalt dan ontbrekende objecten op de remote op
+ * wanneer een blame of een diff ze nodig heeft. De weergaven laten dat als wachten zien, niet als fout.
+ */
+export function IsPartialClone(root: string): $CancellablePromise<boolean> {
+    return $Call.ByID(1267159813, root);
+}
+
+/**
+ * Maintenance leest hoe het onderhoud van root ervoor staat. Hij verandert niets.
+ */
+export function Maintenance(root: string): $CancellablePromise<$models.MaintenanceStatus> {
+    return $Call.ByID(1483077374, root).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
+ * Optimise draait één keer het onderhoud dat git op de achtergrond zou doen: de commit-graph bijwerken
+ * (snellere log en graph), losse objecten in een pack zetten en packs samenvoegen. Er wordt niets
+ * weggegooid en er gaat niets over het netwerk. Dit kan niet ongedaan, en het is ook niet nodig:
+ * de repository bevat daarna dezelfde objecten.
+ */
+export function Optimise(root: string): $CancellablePromise<void> {
+    return $Call.ByID(3767418837, root);
 }
 
 /**
@@ -57,6 +91,58 @@ export function Renormalize(root: string): $CancellablePromise<number> {
 }
 
 /**
+ * SetFSMonitor zet core.fsmonitor aan of uit in de config van de repository (niet globaal).
+ */
+export function SetFSMonitor(root: string, on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(4106521160, root, on);
+}
+
+/**
+ * SetSparse zet de sparse checkout van root op dirs (cone-modus): alleen die mappen, met alles
+ * daarin, komen in de werkmap, plus de bestanden direct in de mappen erboven. Wat niet meer
+ * meedoet, verdwijnt uit de werkmap; wijzigingen daarin houden git tegen. In een partial clone
+ * haalt git de bestanden van nieuwe mappen op, en dat duurt.
+ */
+export function SetSparse(root: string, dirs: string[]): $CancellablePromise<void> {
+    return $Call.ByID(2356337325, root, dirs);
+}
+
+/**
+ * SetUntrackedCache zet core.untrackedCache aan of uit in de config van de repository.
+ */
+export function SetUntrackedCache(root: string, on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1983636562, root, on);
+}
+
+/**
+ * SparseTree geeft de mappen van HEAD en de sparse checkout zoals die nu is. In een partial clone
+ * zonder bomen kan het even duren, omdat git de bomen dan ophaalt.
+ */
+export function SparseTree(root: string): $CancellablePromise<$models.SparseTree> {
+    return $Call.ByID(2702479671, root).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
+ * StartMaintenance doet `git maintenance start` voor root. Git zet daarbij een planning klaar voor
+ * alle repositories met onderhoud; op Windows is dat een geplande taak in de Taakplanner. Het
+ * onderhoud zelf is niets anders dan wat Optimise ook doet, elk uur of elke dag op de achtergrond.
+ */
+export function StartMaintenance(root: string): $CancellablePromise<void> {
+    return $Call.ByID(3883659064, root);
+}
+
+/**
+ * StopMaintenance haalt root uit het onderhoud op de achtergrond. Is het de laatste repository, dan
+ * gaat de planning zelf ook weg (`git maintenance stop`): zo blijft het onderhoud van andere
+ * repositories draaien.
+ */
+export function StopMaintenance(root: string): $CancellablePromise<void> {
+    return $Call.ByID(3894718070, root);
+}
+
+/**
  * WriteGitattributes schrijft content als .gitattributes in de werkmap van root; committen doet
  * de gebruiker zelf. previous is .gitattributes zoals de controle hem zag (Gitattributes in het
  * rapport): veranderde hij intussen, dan is de fout health_stale en blijft hij zoals hij is.
@@ -68,3 +154,5 @@ export function WriteGitattributes(root: string, content: string, previous: stri
 // Private type creation functions
 const $$createType0 = $models.AutoHealth.createFrom;
 const $$createType1 = $models.HealthReport.createFrom;
+const $$createType2 = $models.MaintenanceStatus.createFrom;
+const $$createType3 = $models.SparseTree.createFrom;
