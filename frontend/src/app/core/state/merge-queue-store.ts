@@ -43,6 +43,8 @@ export class MergeQueueStore {
   readonly autoFeedback = computed(() => this.listState()?.autoFeedback ?? 0);
   /** Of een klaar item na Land blijft staan als zijn merge schoon past en zijn bestanden niet overlappen. */
   readonly skipRetest = computed(() => this.listState()?.skipRetest ?? false);
+  /** Of de wachtrij een zekere vondst van de geheimenscan als smell "possible secret" meldt; standaard aan. */
+  readonly secretSmell = computed(() => this.listState()?.secretSmell ?? true);
   /** De branch waarin gemerged wordt. */
   readonly base = computed(() => this.listState()?.base ?? '');
   /** Waarom de rij niet te laden was. */
@@ -252,6 +254,12 @@ export class MergeQueueStore {
   setSkipRetest(skip: boolean): Promise<boolean> {
 
     return this.act((root) => this.backend.setSkipRetest(root, skip));
+  }
+
+  /** Bewaart of de wachtrij de smell "possible secret" meldt. */
+  setSecretSmell(on: boolean): Promise<boolean> {
+
+    return this.act((root) => this.backend.setSecretSmell(root, on));
   }
 
   /** Een voorstel uit de projectbestanden, voor als er nog geen testcommando is; null als dat niet lukte. */

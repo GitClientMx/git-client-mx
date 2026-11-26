@@ -22,7 +22,27 @@ type fakeTestCommands struct {
 	commands     map[string]string
 	attempts     map[string]int
 	skip         map[string]bool
+	secretOff    map[string]bool
 	environments map[string]settings.TestEnvironment
+}
+
+func (f *fakeTestCommands) SecretSmell(repository string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return !f.secretOff[pathKey(repository)], nil
+}
+
+func (f *fakeTestCommands) SetSecretSmell(repository string, on bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.secretOff == nil {
+		f.secretOff = map[string]bool{}
+	}
+	f.secretOff[pathKey(repository)] = !on
+
+	return nil
 }
 
 func (f *fakeTestCommands) SkipRetest(repository string) (bool, error) {

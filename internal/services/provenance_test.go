@@ -71,6 +71,39 @@ func TestOriginNoteRoundTrip(t *testing.T) {
 	}
 }
 
+func TestBlameShowsTheOriginPerCommit(t *testing.T) {
+	t.Parallel()
+
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+	history := NewHistoryService(w.workspace)
+
+	one := w.create("one")
+	w.commitIn(one, "b.txt", "van de agent\n")
+	agentCommit := commitAt(t, one)
+	w.list()
+
+	blame, err := history.Blame(ctx, w.root, "b.txt", agentCommit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(blame.Commits) != 1 || blame.Commits[0].Origin == nil || blame.Commits[0].Origin.Agent != AgentClaudeCode {
+		t.Fatalf("commits in blame = %+v, hoort de herkomst van de agent te hebben", blame.Commits)
+	}
+
+	// Een bestand van de mens op main heeft geen herkomst.
+	w.commit("mens.txt", "van de mens\n")
+	blame, err = history.Blame(ctx, w.root, "mens.txt", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range blame.Commits {
+		if c.Origin != nil {
+			t.Errorf("herkomst bij een commit van de mens: %+v", c.Origin)
+		}
+	}
+}
+
 func TestListStampsOriginOfAgentCommitsOnly(t *testing.T) {
 	t.Parallel()
 

@@ -163,8 +163,11 @@ type MergeQueueList struct {
 	AutoFeedback int `json:"autoFeedback"`
 	// SkipRetest is of een klaar item na Land blijft staan als zijn merge schoon past en zijn
 	// bestanden niet overlappen met die van het gelande item.
-	SkipRetest bool        `json:"skipRetest"`
-	Items      []QueueItem `json:"items"`
+	SkipRetest bool `json:"skipRetest"`
+	// SecretSmell is of de wachtrij een zekere vondst van de geheimenscan als smell "possible secret" meldt.
+	// Standaard aan.
+	SecretSmell bool        `json:"secretSmell"`
+	Items       []QueueItem `json:"items"`
 }
 
 // TestCommands bewaart per repository het testcommando; in de desktop-app de instellingen.
@@ -326,11 +329,15 @@ func (q *MergeQueue) List(ctx context.Context, root string) (MergeQueueList, err
 		WSLSupported:    q.wsl != nil,
 		AutoFeedback:    q.autoAttempts(rq.main),
 		SkipRetest:      q.skipRetest(rq.main),
+		SecretSmell:     q.secretSmell(rq.main),
 		Items:           snapshot(rq.items),
 	}
 	q.mu.Unlock()
 
 	for i := range list.Items {
+		if !list.SecretSmell {
+			list.Items[i].Smells = withoutSecretSmells(list.Items[i].Smells)
+		}
 		list.Items[i].Feedback = feedbackPrompt(list.Items[i], list.Base, "")
 	}
 
@@ -782,7 +789,7 @@ func (q *MergeQueue) prepare(ctx, reviewCtx context.Context, main, root string, 
 
 	// Tekenen dat de agent de lat lager legde: alleen git, dus snel. Faalt git hier, dan zijn er
 	// geen; de tests en de review zeggen dan genoeg.
-	if smells, err := findSmells(ctx, runner, root, head.Commit, merge); err == nil {
+	if smells, err := findSmells(ctx, runner, root, head.Commit, merge, q.secretSmell(main)); err == nil {
 		item.Smells = smells
 	}
 

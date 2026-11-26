@@ -20,7 +20,12 @@ func TestSecretSmellInQueueHasNoValue(t *testing.T) {
 	e.git("commit", "--quiet", "-m", "met geheim")
 	merge := e.revParse("HEAD")
 
-	smells, err := findSmells(context.Background(), e.workspace.git, e.root, base, merge)
+	// Afgezet: de scan draait niet en er is geen smell.
+	if off, err := findSmells(context.Background(), e.workspace.git, e.root, base, merge, false); err != nil || len(off) != 0 {
+		t.Fatalf("smells met de smell uit = %+v, %v; hoort leeg", off, err)
+	}
+
+	smells, err := findSmells(context.Background(), e.workspace.git, e.root, base, merge, true)
 	if err != nil {
 		t.Fatal(err)
 	}

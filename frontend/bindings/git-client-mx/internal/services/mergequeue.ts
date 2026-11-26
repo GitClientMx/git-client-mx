@@ -92,6 +92,13 @@ export function Retry(root: string, path: string): $CancellablePromise<void> {
 }
 
 /**
+ * SecretSmell zegt of de wachtrij van de repository in root de smell "possible secret" meldt.
+ */
+export function SecretSmell(root: string): $CancellablePromise<boolean> {
+    return $Call.ByID(2484426544, root);
+}
+
+/**
  * SendFeedback geeft de agent in de worktree op path de opdracht om te herstellen wat de wachtrij
  * vond. Draait die agent in een terminal van de app, dan dient de app de opdracht daar in, zoals
  * de gebruiker hem zou plakken en met Enter versturen. Anders, of als Claude Code hem niet
@@ -119,6 +126,14 @@ export function SetAutoFeedback(root: string, attempts: number): $CancellablePro
  */
 export function SetMessage(root: string, path: string, message: string): $CancellablePromise<void> {
     return $Call.ByID(513340534, root, path, message);
+}
+
+/**
+ * SetSecretSmell bewaart de keuze. Uitzetten werkt meteen: de smell verdwijnt van de kaarten. Aanzetten
+ * geldt vanaf de volgende proef-merge van een item, omdat de scan dan pas draait.
+ */
+export function SetSecretSmell(root: string, on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(4210539114, root, on);
 }
 
 /**

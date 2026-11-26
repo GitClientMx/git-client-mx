@@ -357,6 +357,11 @@
     color: var(--color-accent);
   }
 
+  // Een agent schreef deze commit (herkomst, nice 71); de tooltip van het icoon noemt agent en model.
+  &__origin {
+    align-self: center;
+  }
+
   &__hash {
     flex: none;
     color: var(--color-accent);

@@ -46,6 +46,9 @@ type BlameCommit struct {
 	Summary     string    `json:"summary"`
 	// Intent is de vraag waarop een agent deze commit schreef (record_intent); leeg als er geen is.
 	Intent string `json:"intent"`
+	// Origin is de herkomst van de commit (nice 71): welke agent hem schreef. Nil als er geen is. Een
+	// regel die een mens later herschreef, hoort bij een commit zonder herkomst en toont dus niets.
+	Origin *Origin `json:"origin"`
 	// Previous is de ouder met de versie van vóór deze commit, voor "Blame before this change";
 	// leeg als de commit het bestand toevoegde of de eerste commit is.
 	Previous string `json:"previous"`
@@ -174,9 +177,15 @@ func (s *HistoryService) blame(ctx context.Context, root, path, rev string, opti
 		hashes = append(hashes, c.Hash)
 	}
 	intents := s.workspace.intents(ctx, root, hashes)
+	origins := s.workspace.originsOf(ctx, root, hashes)
 	result.Commits = make([]BlameCommit, 0, len(commits))
 	for _, c := range commits {
+		var origin *Origin
+		if found, ok := origins[c.Hash]; ok {
+			origin = &found
+		}
 		result.Commits = append(result.Commits, BlameCommit{
+			Origin:      origin,
 			Hash:        c.Hash,
 			AuthorName:  c.AuthorName,
 			AuthorEmail: c.AuthorEmail,

@@ -3,7 +3,7 @@ import { ageText, BlameRow, commitColors, places, placesText } from './blame-sum
 
 function commit(hash: string, day: number, author = 'Ann'): BlameCommit {
 
-  return { hash, authorName: author, authorEmail: '', authorTime: new Date(`2026-11-${String(day).padStart(2, '0')}T10:00:00Z`), summary: hash, intent: '', previous: '' };
+  return { hash, authorName: author, authorEmail: '', authorTime: new Date(`2026-11-${String(day).padStart(2, '0')}T10:00:00Z`), summary: hash, intent: '', origin: null, previous: '' };
 }
 
 function row(line: number, of: BlameCommit | null): BlameRow {
