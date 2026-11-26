@@ -207,7 +207,9 @@ the tested merge commit, which is why what lands is the same commit that was tes
 Two branches can merge without a conflict and still not build together: one renames a function, the other
 still calls the old name. The queue only sees that when the second one lands. To see it earlier, press
 **No build check** in the cockpit toolbar and give a fast command that only builds or type-checks, such as
-`go build ./...`. No tests: they are too slow to run in the background. When no command is set yet, the field
+`go build ./...`. Tests are off by default, because they make every pair slow; tick **Also run the tests of the
+merge queue after it** in the same dialog to run the test command of the queue behind the build command
+(`build && tests`, same five-minute limit). When no command is set yet, the field
 starts with a suggestion from the project files (`go build ./...` for a Go module, `cargo check`, or the build
 script of `package.json`); check it before you save.
 

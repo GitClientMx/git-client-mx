@@ -12461,6 +12461,11 @@ export class SemanticReport {
      * Command is het controlecommando van de repository; leeg betekent dat de controle uit staat.
      */
     "command": string;
+
+    /**
+     * WithTests zegt dat na het controlecommando ook het testcommando van de merge-wachtrij draait.
+     */
+    "withTests": boolean;
     "warnings": SemanticWarning[];
 
     /**
@@ -12478,6 +12483,9 @@ export class SemanticReport {
     constructor($$source: Partial<SemanticReport> = {}) {
         if (!("command" in $$source)) {
             this["command"] = "";
+        }
+        if (!("withTests" in $$source)) {
+            this["withTests"] = false;
         }
         if (!("warnings" in $$source)) {
             this["warnings"] = [];
@@ -12499,10 +12507,10 @@ export class SemanticReport {
      * Creates a new SemanticReport instance from a string or object.
      */
     static createFrom($$source: any = {}): SemanticReport {
-        const $$createField1_0 = $$createType206;
+        const $$createField2_0 = $$createType206;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("warnings" in $$parsedSource) {
-            $$parsedSource["warnings"] = $$createField1_0($$parsedSource["warnings"]);
+            $$parsedSource["warnings"] = $$createField2_0($$parsedSource["warnings"]);
         }
         return new SemanticReport($$parsedSource as Partial<SemanticReport>);
     }

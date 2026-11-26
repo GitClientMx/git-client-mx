@@ -15,8 +15,28 @@ import (
 
 // fakeBuildCommands bewaart de controlecommando's in het geheugen.
 type fakeBuildCommands struct {
-	mu       sync.Mutex
-	commands map[string]string
+	mu        sync.Mutex
+	commands  map[string]string
+	withTests map[string]bool
+}
+
+func (f *fakeBuildCommands) BuildWithTests(repository string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.withTests[pathKey(repository)], nil
+}
+
+func (f *fakeBuildCommands) SetBuildWithTests(repository string, enabled bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.withTests == nil {
+		f.withTests = map[string]bool{}
+	}
+	f.withTests[pathKey(repository)] = enabled
+
+	return nil
 }
 
 func (f *fakeBuildCommands) BuildCommand(repository string) (string, error) {
@@ -48,11 +68,14 @@ type buildProbe struct {
 	maxSeen int
 	// block laat het commando wachten tot de context stopt, voor de test van Stop.
 	block bool
+	// commands zijn de commando's die liepen, in volgorde.
+	commands []string
 }
 
-func (p *buildProbe) run(ctx context.Context, dir, _ string, out io.Writer) (int, error) {
+func (p *buildProbe) run(ctx context.Context, dir, command string, out io.Writer) (int, error) {
 	p.mu.Lock()
 	p.calls++
+	p.commands = append(p.commands, command)
 	p.active++
 	p.maxSeen = max(p.maxSeen, p.active)
 	block := p.block
@@ -400,5 +423,55 @@ func TestSemanticWarningReachesTheNotice(t *testing.T) {
 	defer mu.Unlock()
 	if len(got) != 1 {
 		t.Errorf("meldingen = %d, wil 1", len(got))
+	}
+}
+
+func TestSemanticCanRunTheTestsOfTheQueueAfterTheBuild(t *testing.T) {
+	t.Parallel()
+
+	s := newSemanticEnv(t)
+	s.twoAgents()
+	ctx := context.Background()
+	tests := &fakeTestCommands{}
+	s.semantic.SetTestCommands(tests)
+
+	if err := s.semantic.SetBuildCommand(ctx, s.root, "go build ./..."); err != nil {
+		t.Fatal(err)
+	}
+	if err := tests.SetTestCommand(s.root, "go test ./..."); err != nil {
+		t.Fatal(err)
+	}
+
+	// Uit: alleen het controlecommando.
+	report := s.waitFor("klaar", settled)
+	if report.WithTests || report.Command != "go build ./..." {
+		t.Fatalf("report = %+v", report)
+	}
+	if on, err := s.semantic.BuildWithTests(ctx, s.root); err != nil || on {
+		t.Fatalf("BuildWithTests = %v, %v", on, err)
+	}
+
+	// Aan: de controle begint opnieuw met build en tests achter elkaar, en het paneel ziet nog het build-commando.
+	if err := s.semantic.SetBuildWithTests(ctx, s.root, true); err != nil {
+		t.Fatal(err)
+	}
+	before := s.probe.callCount()
+	report = s.waitFor("opnieuw klaar", func(r SemanticReport) bool { return settled(r) && r.WithTests && s.probe.callCount() > before })
+	if report.Command != "go build ./..." {
+		t.Errorf("Command = %q", report.Command)
+	}
+	s.probe.mu.Lock()
+	seen := slices.Contains(s.probe.commands, "go build ./... && go test ./...")
+	s.probe.mu.Unlock()
+	if !seen {
+		t.Errorf("commando's = %v", s.probe.commands)
+	}
+
+	// Zonder testcommando in de wachtrij valt er niets achter te zetten.
+	if err := tests.SetTestCommand(s.root, ""); err != nil {
+		t.Fatal(err)
+	}
+	if report = s.waitFor("zonder tests", func(r SemanticReport) bool { return settled(r) && !r.WithTests }); report.Command != "go build ./..." {
+		t.Errorf("report = %+v", report)
 	}
 }

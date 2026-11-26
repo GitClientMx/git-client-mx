@@ -24,6 +24,13 @@ export function BuildCommand(root: string): $CancellablePromise<string> {
 }
 
 /**
+ * BuildWithTests zegt of de controle van de repository in root ook de tests van de wachtrij draait.
+ */
+export function BuildWithTests(root: string): $CancellablePromise<boolean> {
+    return $Call.ByID(1256605676, root);
+}
+
+/**
  * List geeft de stand van de semantische controle van de repository in root, en start de controle
  * van elk paar open agent-branches dat een nieuwe commit kreeg sinds zijn laatste uitslag. De
  * frontend roept het aan met de cockpit; het kijken zelf is een paar goedkope git-aanroepen.
@@ -52,6 +59,15 @@ export function SendFeedback(root: string, path: string, other: string): $Cancel
  */
 export function SetBuildCommand(root: string, command: string): $CancellablePromise<void> {
     return $Call.ByID(2301155358, root, command);
+}
+
+/**
+ * SetBuildWithTests kiest of de controle na het controlecommando ook het testcommando van de
+ * merge-wachtrij draait. Het kost tijd per paar (de tests lopen op een proef-merge in een eigen
+ * checkout, met dezelfde time-out); wat al gecontroleerd was, begint bij de volgende List opnieuw.
+ */
+export function SetBuildWithTests(root: string, enabled: boolean): $CancellablePromise<void> {
+    return $Call.ByID(3176950818, root, enabled);
 }
 
 /**

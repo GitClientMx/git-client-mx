@@ -305,6 +305,8 @@ func main() {
 	go services.KeepSnapshots(context.Background(), workspace, store)
 	// Het merge-dossier per agent-branch; de wachtrij maakt er ook het bericht van zijn proef-merges
 	// mee, van Claude als er een API-sleutel is.
+	// De controle kan ook de tests van de wachtrij draaien (81).
+	semantic.SetTestCommands(store)
 	dossiers := services.NewDossierService(workspace, worktrees, statuses, queue, helper)
 	// Op verzoek legt Claude de opdracht naast de diff (scope drift, 67).
 	dossiers.SetScopeChecker(helper)

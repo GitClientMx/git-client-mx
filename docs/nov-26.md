@@ -592,7 +592,7 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 - **Nu:** `semantic_conflicts.go`. De waarschuwing toont de uitvoer van het controlecommando.
 - **Open:**
   - Gebouwd 26 nov. 2026: de zin "A hernoemt Foo, B roept Foo aan" (`semantic_reason.go`, `SemanticWarning.Reason`).
-  - Tests in de controle.
+  - Gebouwd 26 nov. 2026: tests in de controle, als keuze per repository (`SetBuildWithTests`; het testcommando van de wachtrij komt achter het controlecommando).
   - Gebouwd 26 nov. 2026: het controlecommando voorstellen uit de projectbestanden (`SuggestBuildCommand`).
 
 ### F82. Een gedeeld geheugen voor agents ([agents slimmer](nice/agents-slimmer.md))

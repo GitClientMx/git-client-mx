@@ -19,7 +19,7 @@ const WARNING: SemanticWarning = {
 
 function report(warnings: SemanticWarning[], command = 'go build ./...'): SemanticReport {
 
-  return { command, warnings, checking: false, pairs: 1, skipped: 0 };
+  return { command, withTests: false, warnings, checking: false, pairs: 1, skipped: 0 };
 }
 
 describe('SemanticStore', () => {
@@ -82,6 +82,10 @@ describe('SemanticStore', () => {
 
     expect(await store.setCommand('  go build ./...  ')).toBe(true);
     expect(backend.setBuildCommand).toHaveBeenCalledWith(REPOSITORY.root, 'go build ./...');
+    expect(backend.setBuildWithTests).not.toHaveBeenCalled();
+
+    expect(await store.setCommand('go build ./...', true)).toBe(true);
+    expect(backend.setBuildWithTests).toHaveBeenCalledWith(REPOSITORY.root, true);
     expect(backend.semanticConflicts).toHaveBeenCalled();
 
     expect(await store.stop()).toBe(true);
