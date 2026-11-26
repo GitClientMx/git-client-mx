@@ -283,6 +283,8 @@ Bron: [toekomst/README.md](toekomst/README.md), met de voorstellen in
 
 ### D1. Een patch toepassen (49, S)
 
+- **Gedaan (26 nov. 2026):** `internal/services/patch_apply.go` (Preview en Apply, ook als commit met `git am`), `features/patches/apply-patch-dialog.ts`, handleiding `apply-a-patch`. Niet gedaan: Ongedaan maken van een patch met conflicten (alleen de snapshot).
+
 - **Nu:** Copy as patch en Save as patch bestaan (`internal/services/patches.go`,
   `features/patches/patch-actions.ts`). Een patch toepassen kan nog niet.
 - **Opdracht:** **Apply patch…** in de palette en in Changes, uit een bestand of van het klembord.
@@ -294,6 +296,8 @@ Bron: [toekomst/README.md](toekomst/README.md), met de voorstellen in
   dialoog, en een handleidingpagina.
 
 ### D2. Config met herkomst (48, S tot M)
+
+- **Gedaan (26 nov. 2026):** alleen lezen: `internal/services/config_list.go`, `internal/git/configlist.go` (met fuzz-doel), `features/settings/config-dialog.ts`, handleiding `git-config`. Bewerken (de tweede stap) is nog niet gebouwd.
 
 - **Nu:** `.gitignore`, hooks en remotes zijn er (`gitignore.go`, `remotes.go`), config niet.
 - **Opdracht:** een lijst uit `git config --list --show-origin --show-scope -z`, met per regel
@@ -308,6 +312,8 @@ Bron: [toekomst/README.md](toekomst/README.md), met de voorstellen in
   `internal/git/fuzz_test.go`, en de weergave staat in Instellingen of in Repository health.
 
 ### D3. Zoeken over alle repositories (52, M)
+
+- **Gedaan (26 nov. 2026):** de modus "All repositories" zat al in Search in files (`file_search.go`, toekomst 52, met Go-test op twee repositories en Vitest). Nieuw: handleiding `search-in-files`. `log -S` over alle repositories ("desgewenst") is er niet.
 
 - **Nu:** Search in files werkt voor één repository (`file_search.go`, route `/search`), en
   zoeken met `-S` in History ook (`searchscan.go`).
