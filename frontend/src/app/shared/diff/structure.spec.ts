@@ -35,6 +35,7 @@ describe('movedLinesOf', () => {
     expect(hasStructure(noStructure({ reformatted: ['a.go'] }))).toBe(true);
     expect(hasStructure(noStructure({ moved: [{ oldPath: 'a', newPath: 'b', copy: false }] }))).toBe(true);
     expect(hasStructure(structure)).toBe(true);
+    expect(hasStructure(noStructure({ functions: [{ kind: 'renamed', name: 'Total', oldName: 'Sum', oldPath: 'a.go', newPath: 'a.go' }] }))).toBe(true);
   });
 });
 
@@ -128,6 +129,26 @@ describe('DiffPanel met de structuurweergave', () => {
     expect(root.querySelectorAll('[data-line]').length).toBe(7);
     expect(root.querySelector('[data-line="1:1"]')?.classList.contains('is-moved')).toBe(true);
     expect(root.querySelector('[data-line="0:1"]')?.classList.contains('is-moved')).toBe(false);
+  });
+
+  it('meldt een hernoemde functie in dit bestand en telt die in andere bestanden mee', async () => {
+    backend.structureCommit.mockResolvedValue(
+      noStructure({
+        functions: [
+          { kind: 'renamed', name: 'Total', oldName: 'Sum', oldPath: 'a.txt', newPath: 'a.txt' },
+          { kind: 'moved', name: 'Keep', oldName: 'Keep', oldPath: 'x.go', newPath: 'y.go' },
+        ],
+      }),
+    );
+
+    const { root } = await render();
+
+    TestBed.inject(DiffPreferences).structure.set(true);
+
+    await vi.waitFor(() => expect(root.querySelector('.note__text')?.textContent?.trim()).toBe('Sum was renamed to Total; the body is the same · elsewhere 1 function renamed or moved'));
+
+    root.querySelector<HTMLButtonElement>('.note__action')?.click();
+    await vi.waitFor(() => expect([...root.querySelectorAll('.details__item')].map((item) => item.textContent?.trim())).toEqual(['Sum → Total (renamed)', 'Keep → Keep (moved)']));
   });
 
   it('zegt dat er niets herkend is als git niets vindt, en laat de diff staan', async () => {

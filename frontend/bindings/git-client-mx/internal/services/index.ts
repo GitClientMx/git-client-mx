@@ -428,6 +428,7 @@ export {
     Status,
     Structure,
     StructureBlock,
+    StructureFunction,
     StructureLines,
     StructureMove,
     StructureSpan,
