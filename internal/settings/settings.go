@@ -131,6 +131,9 @@ type data struct {
 	// SkipRetest is per repository (zie repositoryKey) of een klaar item in de merge-wachtrij na Land
 	// niet opnieuw getest wordt als zijn merge schoon past en zijn bestanden niet overlappen.
 	SkipRetest map[string]bool `json:"skipRetest,omitempty"`
+	// SecretSmellOff is per repository (zie repositoryKey) of de merge-wachtrij de smell "possible secret"
+	// niet meldt. Alleen de repositories die hem uitzetten staan erin: standaard staat hij aan.
+	SecretSmellOff map[string]bool `json:"secretSmellOff,omitempty"`
 	// AgentBoundaries zijn per repository (zie repositoryKey) de grenzen voor agents.
 	AgentBoundaries map[string][]AgentBoundary `json:"agentBoundaries,omitempty"`
 	// Lessons zijn per repository (zie repositoryKey) de gebeurtenissen waarvan een agent kan leren: een
@@ -530,6 +533,42 @@ func (s *Store) SetSkipRetest(repository string, skip bool) error {
 			d.SkipRetest = map[string]bool{}
 		}
 		d.SkipRetest[key] = true
+	}
+
+	return s.save(d)
+}
+
+// SecretSmell is of de merge-wachtrij van de repository met hoofdwerkmap repository de smell "possible
+// secret" meldt (nice 73); standaard wel.
+func (s *Store) SecretSmell(repository string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return true, err
+	}
+
+	return !d.SecretSmellOff[repositoryKey(repository)], nil
+}
+
+// SetSecretSmell bewaart die keuze; aan haalt hem weg, want dat is de standaard.
+func (s *Store) SetSecretSmell(repository string, on bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	key := repositoryKey(repository)
+	if on {
+		delete(d.SecretSmellOff, key)
+	} else {
+		if d.SecretSmellOff == nil {
+			d.SecretSmellOff = map[string]bool{}
+		}
+		d.SecretSmellOff[key] = true
 	}
 
 	return s.save(d)

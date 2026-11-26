@@ -2534,6 +2534,12 @@ export class Backend {
     return call(() => MergeQueueService.SetSkipRetest(root, skip));
   }
 
+  /** Of de wachtrij een zekere vondst van de geheimenscan als smell "possible secret" meldt. */
+  setSecretSmell(root: string, on: boolean): Promise<void> {
+
+    return call(() => MergeQueueService.SetSecretSmell(root, on));
+  }
+
   /** Een testcommando afgeleid uit composer.json, package.json en go.mod; alleen een voorstel. */
   suggestTestCommand(root: string): Promise<TestSuggestion> {
 

@@ -707,6 +707,15 @@ export class WorktreeActions {
   }
 
   /**
+   * Zet de smell "possible secret" van de wachtrij aan of uit. Uitzetten vraagt niets: de scan van het dossier en van
+   * Changes blijft, en de smell was een waarschuwing, geen blokkade.
+   */
+  async toggleSecretSmell(): Promise<void> {
+
+    await this.queue.setSecretSmell(!this.queue.secretSmell());
+  }
+
+  /**
    * Vraagt hoe vaak de wachtrij een fout (een falende test of een conflict) vanzelf aan de agent
    * doorgeeft, voordat de gebruiker het zelf overneemt. 0 zet het uit.
    */

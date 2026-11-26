@@ -35,6 +35,9 @@
           None came from an agent's request.
         }
       </span>
+      @if (originText(); as text) {
+        <span class="card__hint">{{ text }}</span>
+      }
     </section>
 
     <section class="card" aria-label="Age">
@@ -67,6 +70,13 @@
       <app-icon name="more" [size]="14" />
     </button>
   </div>
+
+  @if (originLabel(); as label) {
+    <section class="card" aria-label="Origin">
+      <span class="caps">Origin</span>
+      <span>{{ label }}</span>
+    </section>
+  }
 
   @if (c.intent) {
     <section class="card" aria-label="The agent's request">

@@ -248,7 +248,7 @@ export function mergeDossier(name: string, overrides: Partial<MergeDossier> = {}
 /** De merge-wachtrij met deze items, op main; met `extra` bijvoorbeeld een test in WSL. */
 export function mergeQueueList(items: QueueItem[] = [], testCommand = '', autoFeedback = 0, extra: Partial<MergeQueueList> = {}): MergeQueueList {
 
-  return { base: 'main', testCommand, testEnvironment: { wsl: false, distro: '', declined: false }, wslSupported: false, autoFeedback, skipRetest: false, items, ...extra };
+  return { base: 'main', testCommand, testEnvironment: { wsl: false, distro: '', declined: false }, wslSupported: false, autoFeedback, skipRetest: false, secretSmell: true, items, ...extra };
 }
 
 /** De gebeurtenissen van de leerlus (de nieuwste eerst), met de kandidaat-regels daaruit. */
@@ -814,6 +814,7 @@ export function createFakeBackend(): FakeBackend {
     setTestCommand: vi.fn<Backend['setTestCommand']>().mockResolvedValue(undefined),
     setAutoFeedback: vi.fn<Backend['setAutoFeedback']>().mockResolvedValue(undefined),
     setSkipRetest: vi.fn<Backend['setSkipRetest']>().mockResolvedValue(undefined),
+    setSecretSmell: vi.fn<Backend['setSecretSmell']>().mockResolvedValue(undefined),
     setTestEnvironment: vi.fn<Backend['setTestEnvironment']>().mockResolvedValue(undefined),
     wslDistributions: vi.fn<Backend['wslDistributions']>().mockResolvedValue([]),
     suggestTestCommand: vi.fn<Backend['suggestTestCommand']>().mockResolvedValue({ command: '', from: [] }),

@@ -497,7 +497,8 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 
 - **Nu:** `provenance.go`, `provenance_share.go`, `features/history/origin-mark.ts`, de note
   `refs/notes/agents-origin`.
-- **Open:** de herkomst per regel in Blame (`blame.go`): per blok welke agent het schreef.
+- **Gedaan (26 nov.):** de herkomst per regel in Blame (`BlameCommit.Origin`, icoon per blok, samenvatting en blok Origin rechts).
+- **Open:** een aparte markering voor een mens die een agent-regel aanpaste; andere agents dan Claude Code.
 
 ### F72. Preview van wat naar Claude gaat ([vertrouwen](nice/vertrouwen.md))
 
@@ -514,7 +515,7 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 - **Nu:** `internal/secretscan`, `secrets.go`, de smell "possible secret" en de checklist met
   filter-repo.
 - **Open:**
-  - Een smell "possible secret" in de wachtrij kunnen afzetten.
+  - ~~Een smell "possible secret" in de wachtrij kunnen afzetten.~~ Gedaan (26 nov.): *Flag possible secrets* in het menu Checks.
   - Eerst vragen: een scan in de pre-commit-controle (er is geen eigen commandoregel-scanner).
   - Eerst vragen: een wizard die de geschiedenis herschrijft (nu voert de app bewust niets uit).
 

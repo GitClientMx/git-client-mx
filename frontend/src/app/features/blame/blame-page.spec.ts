@@ -22,7 +22,7 @@ const BLAME: Blame = {
     { commit: '0'.repeat(40), line: 4, text: 'vier', origLine: 4 },
   ],
   commits: [
-    { hash: A, authorName: 'Ann', authorEmail: 'ann@example.invalid', authorTime: new Date('2026-11-01T10:00:00Z'), summary: 'Eerste', intent: '', previous: '' },
+    { hash: A, authorName: 'Ann', authorEmail: 'ann@example.invalid', authorTime: new Date('2026-11-01T10:00:00Z'), summary: 'Eerste', intent: '', origin: null, previous: '' },
     {
       hash: B,
       authorName: 'Bob',
@@ -30,6 +30,7 @@ const BLAME: Blame = {
       authorTime: new Date('2026-11-10T10:00:00Z'),
       summary: 'Tweede',
       intent: 'Request: Maak het laden sneller\nApproach: Een cache per bestand.',
+      origin: { agent: 'Claude Code', model: 'claude-opus-4', time: new Date('2026-11-10T10:00:00Z'), request: '' },
       previous: A,
     },
   ],
@@ -145,6 +146,18 @@ describe('BlamePage', () => {
     expect(ann.title).toBe('Eerste — Ann <ann@example.invalid>');
     expect(bob.querySelector('.who__intent')).not.toBeNull();
     expect(bob.title).toBe('Tweede — Bob <bob@example.invalid>\n\nRequest: Maak het laden sneller\nApproach: Een cache per bestand.');
+  });
+
+  it('toont welke agent een blok schreef, en vat dat rechts samen per regel', async () => {
+    const root = await render();
+    const [ann, bob] = [...root.querySelectorAll<HTMLButtonElement>('.who:not(.who--uncommitted)')];
+
+    expect(ann.querySelector('app-origin-mark')).toBeNull();
+    expect(bob.querySelector('app-origin-mark')?.getAttribute('title')).toBe('Written by Claude Code (claude-opus-4)');
+    expect(root.querySelector('app-blame-aside')?.textContent).toContain('Claude Code wrote 1 line of the 4; the rest was written or changed later by a person.');
+
+    clickNumber(root, 3);
+    await vi.waitFor(() => expect(root.querySelector('app-blame-aside [aria-label="Origin"]')?.textContent).toContain('Written by Claude Code (claude-opus-4)'));
   });
 
   it('kiest met een klik op een blok de commit, en opent hem vandaar in Historie', async () => {

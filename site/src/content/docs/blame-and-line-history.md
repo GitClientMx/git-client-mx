@@ -38,6 +38,13 @@ line number and the right side shows that commit instead, under the tab **Commit
 made it if an agent did, where its lines are in this file, its message, and **Before this change** with **Blame it there**.
 The other lines of the same commit are highlighted on the left. Shift-click a second line number to select a range.
 
+**Which agent wrote a block.** A block whose commit was made in an agent worktree has a small sparkles icon next to the
+hash; hover over it for *Written by Claude Code* and the model when it is known. With nothing selected, **Who wrote this
+file** adds a line such as *Claude Code wrote 12 lines of the 40; the rest was written or changed later by a person*. With a
+commit selected, an **Origin** block says the same. A line that a person rewrote later belongs to their commit, which has no
+origin, so it has no icon: that is how you see what of an agent's work is still standing. Where the origin comes from is
+explained in [Who wrote it: the origin of a commit](../repository-insights/#who-wrote-it-the-origin-of-a-commit).
+
 Right-click a line for **Show commit**, **Copy hash**, **Blame before this change**, **History of these lines**, **History
 of this function** and **File history**.
 

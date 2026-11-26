@@ -21,6 +21,8 @@ The origin is a **git note** on your computer (in its own reference, `refs/notes
 [questions agents recorded](../history/#why-this-commit)). It does not change the commit or its hash and is never pushed. The app adds it when it lists the
 worktrees, so open the **Worktrees** view for it to catch up. That includes commits that Claude Code made by itself.
 
+[Blame](../blame-and-line-history/) shows the origin per block of lines, so you can see which agent wrote what.
+
 ### How much of a folder is by agents
 
 **Explore → Who wrote what** in the bar of History (or **Who wrote what** in the **⋯** menu of Browse files) opens **Agent share**: a table of the folders in your repository, with:

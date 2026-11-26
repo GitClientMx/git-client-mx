@@ -19,6 +19,7 @@ import { Icon } from '../../shared/ui/icon';
 import { beforeContextMenus, linesAt, selectedTextAt } from '../../shared/ui/selection';
 import { Splitter } from '../../shared/ui/splitter';
 import { ViewportSize } from '../../shared/ui/viewport-size';
+import { OriginMark } from '../history/origin-mark';
 import { timeAgo } from '../worktrees/worktree-text';
 import { BlameAside } from './blame-aside';
 import { BlamePreferences } from './blame-preferences';
@@ -82,6 +83,7 @@ const MOVES: { value: BlameMoves; label: string; hint: string }[] = [
     CdkMenuItemCheckbox,
     CdkMenuItemRadio,
     BlameAside,
+    OriginMark,
     Icon,
     Splitter,
     LineHistoryPanel,

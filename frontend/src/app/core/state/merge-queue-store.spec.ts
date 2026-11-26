@@ -68,6 +68,15 @@ describe('MergeQueueStore', () => {
     expect(backend.setSkipRetest).toHaveBeenCalledWith(REPOSITORY.root, false);
   });
 
+  it('meldt de smell possible secret standaard, en bewaart het afzetten via Go', async () => {
+    await open();
+
+    await vi.waitFor(() => expect(store.secretSmell()).toBe(true));
+
+    expect(await store.setSecretSmell(false)).toBe(true);
+    expect(backend.setSecretSmell).toHaveBeenCalledWith(REPOSITORY.root, false);
+  });
+
   it('stelt een testcommando voor; lukt dat niet, dan is er gewoon geen voorstel', async () => {
     await open();
 
