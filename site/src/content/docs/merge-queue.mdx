@@ -98,6 +98,11 @@ much faster on Linux. Where you set the test command (**Checks** → **Tests**),
 a **WSL distribution**, or keep **Default distribution**. Like the command, the choice is per repository
 and stored in the app.
 
+When WSL works on your computer and the repository has a test command, the app also asks once:
+**Run tests in WSL (faster)?** It comes when you save the test command, or when you add the first branch to the
+queue. **Run in WSL** switches it on for this repository. **Cancel** keeps `cmd.exe` and the question does not come
+back for this repository; you can still tick **Run in WSL** yourself. The app never switches by itself.
+
 The command then runs in WSL:
 
 - in a login shell (`sh -l`) of that distribution, so write it for Linux, such as `go test ./...` or

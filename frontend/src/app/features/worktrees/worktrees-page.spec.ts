@@ -522,6 +522,71 @@ describe('WorktreesPage', () => {
     await vi.waitFor(() => expect(backend.landMerge).toHaveBeenCalledWith(REPOSITORY.root, one.path));
   });
 
+  describe('het aanbod om in WSL te testen', () => {
+
+    /** Een agent klaar voor de wachtrij, met een testcommando, op Windows met WSL. */
+    async function queueOne(
+      environment: Partial<{ wsl: boolean; distro: string; declined: boolean }> = {},
+      distributions: string[] = ['Ubuntu-24.04'],
+    ): Promise<void> {
+
+      const one = agentWorktree('one', { ahead: 1 });
+
+      backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
+      backend.mergeQueue.mockResolvedValue(
+        mergeQueueList([], 'go test ./...', 0, { wslSupported: true, testEnvironment: { wsl: false, distro: '', declined: false, ...environment } }),
+      );
+      backend.wslDistributions.mockResolvedValue(distributions);
+
+      const root = await render();
+
+      await vi.waitFor(() => expect(button(root, 'Add to merge queue')).toBeDefined());
+      button(root, 'Add to merge queue')?.click();
+    }
+
+    function offer(): Promise<HTMLElement> {
+
+      return vi.waitFor(() => {
+        const dialog = document.querySelector<HTMLElement>('.confirm');
+
+        expect(dialog?.textContent ?? '').toContain('Run tests in WSL (faster)?');
+
+        return dialog as HTMLElement;
+      });
+    }
+
+    it('zet WSL aan bij Ja, en zet de branch daarna pas in de rij', async () => {
+      await queueOne();
+      button(await offer(), 'Run in WSL')?.click();
+
+      await vi.waitFor(() => expect(backend.setTestEnvironment).toHaveBeenCalledWith(REPOSITORY.root, { wsl: true, distro: '', declined: false }));
+      await vi.waitFor(() => expect(backend.enqueueMerge).toHaveBeenCalled());
+    });
+
+    it('onthoudt een Nee, en stapt nooit zelf over', async () => {
+      await queueOne();
+      button(await offer(), 'Cancel')?.click();
+
+      await vi.waitFor(() => expect(backend.setTestEnvironment).toHaveBeenCalledWith(REPOSITORY.root, { wsl: false, distro: '', declined: true }));
+      await vi.waitFor(() => expect(backend.enqueueMerge).toHaveBeenCalled());
+    });
+
+    async function expectNoOffer(environment: Partial<{ wsl: boolean; declined: boolean }>, distributions: string[]): Promise<void> {
+
+      await queueOne(environment, distributions);
+      await vi.waitFor(() => expect(backend.enqueueMerge).toHaveBeenCalled());
+
+      expect(document.querySelector('.confirm')).toBeNull();
+      expect(backend.setTestEnvironment).not.toHaveBeenCalled();
+    }
+
+    it('komt niet terug na een Nee', () => expectNoOffer({ declined: true }, ['Ubuntu-24.04']));
+
+    it('komt niet als WSL al aan staat', () => expectNoOffer({ wsl: true }, ['Ubuntu-24.04']));
+
+    it('komt niet als WSL geen distributie heeft', () => expectNoOffer({}, []));
+  });
+
   it('zet een agent in de merge-wachtrij, en bewaart het testcommando', async () => {
     const one = agentWorktree('one', { ahead: 1 });
 
@@ -862,12 +927,12 @@ describe('WorktreesPage', () => {
 
     // Eerst waar het draait, dan het commando.
     await vi.waitFor(() => expect(backend.setTestCommand).toHaveBeenCalledWith(REPOSITORY.root, 'go test ./...'));
-    expect(backend.setTestEnvironment).toHaveBeenCalledWith(REPOSITORY.root, { wsl: true, distro: 'Ubuntu-24.04' });
+    expect(backend.setTestEnvironment).toHaveBeenCalledWith(REPOSITORY.root, { wsl: true, distro: 'Ubuntu-24.04', declined: false });
     expect(backend.setTestEnvironment.mock.invocationCallOrder[0]).toBeLessThan(backend.setTestCommand.mock.invocationCallOrder[0]);
   });
 
   it('zegt in Checks en op de kaart dat de tests in WSL draaien, ook als WSL er nu niet is', async () => {
-    const environment = { wsl: true, distro: 'Ubuntu-22.04' };
+    const environment = { wsl: true, distro: 'Ubuntu-22.04', declined: false };
 
     backend.mergeQueue.mockResolvedValue(
       mergeQueueList(
@@ -903,7 +968,7 @@ describe('WorktreesPage', () => {
     checkbox.click();
     await vi.waitFor(() => expect(select.disabled).toBe(true));
     button(dialog, 'Save')?.click();
-    await vi.waitFor(() => expect(backend.setTestEnvironment).toHaveBeenCalledWith(REPOSITORY.root, { wsl: false, distro: '' }));
+    await vi.waitFor(() => expect(backend.setTestEnvironment).toHaveBeenCalledWith(REPOSITORY.root, { wsl: false, distro: '', declined: false }));
   });
 
   it('laat een branch zonder eigen commits, of die al in de rij staat, niet in de rij zetten', async () => {

@@ -248,7 +248,7 @@ export function mergeDossier(name: string, overrides: Partial<MergeDossier> = {}
 /** De merge-wachtrij met deze items, op main; met `extra` bijvoorbeeld een test in WSL. */
 export function mergeQueueList(items: QueueItem[] = [], testCommand = '', autoFeedback = 0, extra: Partial<MergeQueueList> = {}): MergeQueueList {
 
-  return { base: 'main', testCommand, testEnvironment: { wsl: false, distro: '' }, wslSupported: false, autoFeedback, skipRetest: false, items, ...extra };
+  return { base: 'main', testCommand, testEnvironment: { wsl: false, distro: '', declined: false }, wslSupported: false, autoFeedback, skipRetest: false, items, ...extra };
 }
 
 /** De gebeurtenissen van de leerlus (de nieuwste eerst), met de kandidaat-regels daaruit. */

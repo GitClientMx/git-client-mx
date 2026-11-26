@@ -2,6 +2,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, inject, input, linkedSignal, signal } from '@angular/core';
 
+import { ActionState } from '../../core/state/action-state';
 import { AssistantStore, describeProblem } from '../../core/state/assistant-store';
 import { AUTO_FETCH_CHOICES, AutoFetchStore } from '../../core/state/auto-fetch-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
@@ -118,12 +119,17 @@ export class SettingsPage {
   protected readonly audit = signal<AuditEntry[]>([]);
   protected readonly enabled = signal(false);
   protected readonly port = signal('');
-  protected readonly busy = signal(false);
-  protected readonly error = signal<AppError | null>(null);
+  private readonly action = new ActionState();
+  private readonly keyAction = new ActionState();
+  /** Waarom de stand niet te lezen was; los van de fout van een actie, want lezen loopt buiten een actie. */
+  private readonly loadError = signal<AppError | null>(null);
+
+  protected readonly busy = this.action.busy;
+  protected readonly error = computed(() => this.action.error() ?? this.loadError());
   protected readonly copied = signal<string | null>(null);
   protected readonly key = signal('');
-  protected readonly keyBusy = signal(false);
-  protected readonly keyError = signal<AppError | null>(null);
+  protected readonly keyBusy = this.keyAction.busy;
+  protected readonly keyError = this.keyAction.error;
   protected readonly keySaved = signal(false);
 
   protected readonly errorMessage = errorText(this.error, true);
@@ -319,7 +325,7 @@ export class SettingsPage {
       this.apply(await this.backend.mcpStatus(), form);
       this.audit.set(await this.backend.mcpAuditLog());
     } catch (error) {
-      this.error.set(toAppError(error));
+      this.loadError.set(toAppError(error));
     }
   }
 
@@ -336,29 +342,13 @@ export class SettingsPage {
 
   private async runKey(action: () => Promise<void>): Promise<void> {
 
-    this.keyBusy.set(true);
-    this.keyError.set(null);
-
-    try {
-      await action();
-    } catch (error) {
-      this.keyError.set(toAppError(error));
-    } finally {
-      this.keyBusy.set(false);
-    }
+    await this.keyAction.run(action);
   }
 
   private async run(action: () => Promise<void>): Promise<void> {
 
-    this.busy.set(true);
-    this.error.set(null);
+    this.loadError.set(null);
 
-    try {
-      await action();
-    } catch (error) {
-      this.error.set(toAppError(error));
-    } finally {
-      this.busy.set(false);
-    }
+    await this.action.run(action);
   }
 }

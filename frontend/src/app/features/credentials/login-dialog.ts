@@ -1,7 +1,7 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 
-import { AppError, toAppError } from '../../core/wails/app-error';
+import { ActionState } from '../../core/state/action-state';
 import { Backend, Operation } from '../../core/wails/backend';
 import { describeErrorDetailed } from '../../core/wails/error-messages';
 import { inputValue } from '../../shared/format';
@@ -82,8 +82,10 @@ export class LoginDialog {
   protected readonly url = signal(this.data.url ?? '');
   protected readonly username = signal('');
   protected readonly secret = signal('');
-  protected readonly busy = signal(false);
-  protected readonly error = signal<AppError | null>(null);
+  private readonly action = new ActionState();
+
+  protected readonly busy = this.action.busy;
+  protected readonly error = this.action.error;
 
   protected readonly valid = computed(() => this.url().trim() !== '' && (this.secret() === '' || this.username().trim() !== ''));
   protected readonly errorMessage = computed(() => {
@@ -118,28 +120,23 @@ export class LoginDialog {
       return;
     }
 
-    this.busy.set(true);
-    this.error.set(null);
-
-    try {
-      if (this.secret() === '') {
-        this.running = this.backend.signIn(this.url().trim(), this.username().trim());
-        this.ref.close(await this.running.result);
-      } else {
-        await this.backend.saveLogin(this.url().trim(), this.username().trim(), this.secret());
-        this.ref.close(this.username().trim());
-      }
-    } catch (error) {
-      const appError = toAppError(error);
-
+    await this.action.run(
+      async () => {
+        try {
+          if (this.secret() === '') {
+            this.running = this.backend.signIn(this.url().trim(), this.username().trim());
+            this.ref.close(await this.running.result);
+          } else {
+            await this.backend.saveLogin(this.url().trim(), this.username().trim(), this.secret());
+            this.ref.close(this.username().trim());
+          }
+        } finally {
+          this.running = null;
+        }
+      },
       // Zelf annuleren sluit de dialoog al; dan valt er niets te melden.
-      if (appError.code !== 'cancelled') {
-        this.error.set(appError);
-      }
-    } finally {
-      this.running = null;
-      this.busy.set(false);
-    }
+      { report: (error) => error.code !== 'cancelled' },
+    );
   }
 
   protected cancel(): void {

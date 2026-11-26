@@ -2,6 +2,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
+import { ActionState } from '../../core/state/action-state';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, Login, LoginProblem, Logins } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
@@ -67,8 +68,12 @@ export class LoginSettings {
   private readonly dialog = inject(Dialog);
 
   protected readonly logins = signal<Logins | null>(null);
-  protected readonly busy = signal(false);
-  protected readonly error = signal<AppError | null>(null);
+  private readonly action = new ActionState();
+  /** Waarom de lijst niet te lezen was; die leest ná het verwijderen en vervangt dan de fout daarvan. */
+  private readonly loadError = signal<AppError | null>(null);
+
+  protected readonly busy = this.action.busy;
+  protected readonly error = computed(() => this.loadError() ?? this.action.error());
 
   protected readonly errorMessage = errorText(this.error, true);
   protected readonly helperText = computed(() => {
@@ -133,18 +138,9 @@ export class LoginSettings {
       return;
     }
 
-    this.busy.set(true);
-    this.error.set(null);
+    this.loadError.set(null);
 
-    try {
-      await this.backend.removeLogin(login.id);
-    } catch (error) {
-      this.error.set(toAppError(error));
-    } finally {
-      this.busy.set(false);
-    }
-
-    await this.load();
+    await this.action.run(() => this.backend.removeLogin(login.id), { after: () => this.load() });
   }
 
   private async load(): Promise<void> {
@@ -152,7 +148,7 @@ export class LoginSettings {
     try {
       this.logins.set(await this.backend.logins());
     } catch (error) {
-      this.error.set(toAppError(error));
+      this.loadError.set(toAppError(error));
     }
   }
 }

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 
+import { ActionState } from '../../core/state/action-state';
 import { AssistantStore } from '../../core/state/assistant-store';
-import { AppError, toAppError } from '../../core/wails/app-error';
 import { describeError } from '../../core/wails/error-messages';
 
 /** Het eindpunt van Ollama; ook de standaard van de backend (assistant.DefaultLocalEndpoint). */
@@ -162,9 +162,11 @@ export class SmallThingsSettings {
   protected readonly endpoint = signal(DEFAULT_LOCAL_ENDPOINT);
   protected readonly model = signal('');
   protected readonly confirmRemote = signal(false);
-  protected readonly busy = signal(false);
+  private readonly action = new ActionState();
+
+  protected readonly busy = this.action.busy;
   protected readonly saved = signal(false);
-  protected readonly error = signal<AppError | null>(null);
+  protected readonly error = this.action.error;
 
   private loaded = false;
 
@@ -236,17 +238,12 @@ export class SmallThingsSettings {
 
   protected async save(): Promise<void> {
 
-    this.busy.set(true);
     this.saved.set(false);
-    this.error.set(null);
 
-    try {
-      await this.assistant.saveSmallThings(this.provider(), this.endpoint(), this.model(), this.confirmRemote());
+    const result = await this.action.run(() => this.assistant.saveSmallThings(this.provider(), this.endpoint(), this.model(), this.confirmRemote()));
+
+    if (result.ok) {
       this.saved.set(true);
-    } catch (error) {
-      this.error.set(toAppError(error));
-    } finally {
-      this.busy.set(false);
     }
   }
 }

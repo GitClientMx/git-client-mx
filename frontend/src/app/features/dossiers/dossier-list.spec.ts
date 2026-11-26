@@ -1,7 +1,7 @@
 import { AgentState, ChangeKind, ConflictKind, OperationKind, QueueState, SmellKind } from '../../core/wails/backend';
 import { stepSummary } from '../../shared/dossier/dossier-step';
 import { agentWorktree, file, HEAD, queueItem, requestInfo, runningOperation, status, worktree } from '../../testing/fake-backend';
-import { buildDossiers, DossierSources } from './dossier-list';
+import { attentionTarget, buildDossiers, DossierSources, QUESTION_DOSSIER, REVIEW_DOSSIER, WORKTREES_VIEW } from './dossier-list';
 
 /** Een melding van een agent, zoals report_status die geeft. */
 function reported(state: AgentState, message = '', at = '2026-11-22T09:00:00Z'): { state: AgentState; message: string; options: string[]; at: Date } {
@@ -170,5 +170,36 @@ describe('buildDossiers', () => {
     const bisect = buildDossiers(sources({ status: status([file('a.txt', { unstaged: ChangeKind.ChangeModified })], HEAD, runningOperation({ kind: OperationKind.OperationBisect })) }));
 
     expect(bisect.yourTurn).toEqual([]);
+  });
+});
+
+describe('attentionTarget', () => {
+
+  const agents = sources({
+    worktrees: [
+      worktree(),
+      agentWorktree('api-docs', { status: reported(AgentState.AgentWaiting, 'Which format?') }),
+      agentWorktree('rate-limit', { status: reported(AgentState.AgentDone) }),
+      agentWorktree('busy', { status: reported(AgentState.AgentWorking) }),
+    ],
+  });
+
+  it('opent het question-dossier van een agent die wacht of vastzit', () => {
+    const waiting = agents.worktrees.find((item) => item.name === 'api-docs');
+
+    expect(attentionTarget(waiting?.path ?? '', agents)).toEqual({ route: QUESTION_DOSSIER, worktree: waiting?.path });
+  });
+
+  it('opent het review-dossier van een agent die klaar is', () => {
+    const done = agents.worktrees.find((item) => item.name === 'rate-limit');
+
+    expect(attentionTarget(done?.path ?? '', agents)).toEqual({ route: REVIEW_DOSSIER, worktree: done?.path });
+  });
+
+  it('blijft bij de cockpit voor een agent zonder dossier en voor een melding zonder pad', () => {
+    const busy = agents.worktrees.find((item) => item.name === 'busy');
+
+    expect(attentionTarget(busy?.path ?? '', agents)).toEqual({ route: WORKTREES_VIEW, worktree: null });
+    expect(attentionTarget('', agents)).toEqual({ route: WORKTREES_VIEW, worktree: null });
   });
 });
