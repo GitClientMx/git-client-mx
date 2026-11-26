@@ -2597,6 +2597,12 @@ export class Backend {
     return call(() => SemanticService.BuildCommand(root));
   }
 
+  /** Een voorstel voor het controlecommando uit de projectbestanden (go.mod, package.json, Cargo.toml); leeg als niets past. */
+  suggestBuildCommand(root: string): Promise<string> {
+
+    return call(() => SemanticService.SuggestBuildCommand(root));
+  }
+
   /** Bewaart het controlecommando van de semantische controle voor deze repository; leeg zet de controle uit. */
   setBuildCommand(root: string, command: string): Promise<void> {
 

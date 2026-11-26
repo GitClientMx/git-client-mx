@@ -72,6 +72,9 @@ type SemanticWarning struct {
 	ExitCode int    `json:"exitCode"`
 	// Output is het eind van de uitvoer van het commando.
 	Output string `json:"output"`
+	// Reason is een zin als "one removes or renames Foo, and two uses it in new lines (a.go)", uit de
+	// twee diffs; leeg als die geen naam opleverde. Een aanwijzing, geen bewijs.
+	Reason string `json:"reason"`
 }
 
 // SemanticReport is de stand van de semantische controle van een repository.
@@ -456,6 +459,7 @@ func (s *SemanticService) check(ctx context.Context, repo *semanticRepo, root, c
 	return &SemanticWarning{
 		First: pair.first, Second: pair.second, Command: command,
 		ExitCode: result.exitCode, Output: result.output,
+		Reason: reasonFor(ctx, s.workspace.git, root, pair),
 	}
 }
 
@@ -574,6 +578,10 @@ func semanticPrompt(warning SemanticWarning, side, other SemanticSide, id string
 		}
 		fence := codeFence(output)
 		b.WriteString(fence + "\n" + output + "\n" + fence)
+	}
+
+	if warning.Reason != "" {
+		b.WriteString("\n\nA likely cause, from the two diffs: " + warning.Reason + ".")
 	}
 
 	fmt.Fprintf(&b, "\n\nThe agent in %s has been told as well. Work out which side should change (for example a rename on one branch "+

@@ -124,6 +124,11 @@
       @for (warning of semanticWarnings(); track warning.first.path + warning.second.path) {
         <app-evidence-card tone="warning" icon="shield" [heading]="semanticTitle(warning)">
           Each merges cleanly, but <span class="mono">{{ warning.command }}</span> fails on a trial merge of both.
+          @if (warning.reason) {
+            <span class="selectable" title="Read from the two diffs: a name one side removed and the other uses in new lines. A hint, not proof.">
+              Likely cause: {{ warning.reason }}.
+            </span>
+          }
           <span evidenceActions class="evidence__actions">
             <button type="button" class="button button--small" [disabled]="semantic.busy()" (click)="actions.sendSemantic(warning)">
               <app-icon name="send" [size]="14" />

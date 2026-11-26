@@ -185,6 +185,10 @@ func TestSemanticWarnsAboutPairThatBuildsOnlyApart(t *testing.T) {
 	if warning.ExitCode != 1 || !strings.Contains(warning.Output, "undefined: Foo") || warning.Command != "go build ./..." {
 		t.Errorf("waarschuwing = %+v", warning)
 	}
+	// De zin komt uit de twee diffs: rename haalt Foo weg, call gebruikt het in een nieuwe regel.
+	if want := "rename removes or renames Foo, and call uses it in new lines (caller.txt)"; warning.Reason != want {
+		t.Errorf("Reason = %q, want %q", warning.Reason, want)
+	}
 	// Het is een waarschuwing: de branches en werkmappen zijn onaangeroerd, en de proef-worktrees weg.
 	if status := strings.TrimSpace(runInOut(t, rename, "status", "--porcelain")); status != "" {
 		t.Errorf("de werkmap van rename is veranderd: %s", status)
@@ -198,7 +202,7 @@ func TestSemanticWarnsAboutPairThatBuildsOnlyApart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"agent/rename", "agent/call", "undefined: Foo", "go build ./...", "report_status"} {
+	for _, want := range []string{"agent/rename", "agent/call", "undefined: Foo", "go build ./...", "report_status", "A likely cause", "rename removes or renames Foo"} {
 		if !strings.Contains(delivery.Prompt, want) {
 			t.Errorf("de opdracht mist %q:\n%s", want, delivery.Prompt)
 		}

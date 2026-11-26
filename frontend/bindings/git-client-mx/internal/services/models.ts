@@ -12558,6 +12558,12 @@ export class SemanticWarning {
      */
     "output": string;
 
+    /**
+     * Reason is een zin als "one removes or renames Foo, and two uses it in new lines (a.go)", uit de
+     * twee diffs; leeg als die geen naam opleverde. Een aanwijzing, geen bewijs.
+     */
+    "reason": string;
+
     /** Creates a new SemanticWarning instance. */
     constructor($$source: Partial<SemanticWarning> = {}) {
         if (!("first" in $$source)) {
@@ -12574,6 +12580,9 @@ export class SemanticWarning {
         }
         if (!("output" in $$source)) {
             this["output"] = "";
+        }
+        if (!("reason" in $$source)) {
+            this["reason"] = "";
         }
 
         Object.assign(this, $$source);

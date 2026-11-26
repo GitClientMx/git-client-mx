@@ -62,6 +62,16 @@ export function Stop(root: string): $CancellablePromise<void> {
     return $Call.ByID(3121901885, root);
 }
 
+/**
+ * SuggestBuildCommand stelt een controlecommando voor uit de projectbestanden in de hoofdwerkmap
+ * van de repository in root: go.mod geeft `go build ./...`, Cargo.toml `cargo check`, en
+ * package.json het build-script, anders het typecheck-script. Leeg als niets past; er wordt niets
+ * bewaard en niets gedraaid.
+ */
+export function SuggestBuildCommand(root: string): $CancellablePromise<string> {
+    return $Call.ByID(2229362120, root);
+}
+
 // Private type creation functions
 const $$createType0 = $models.SemanticReport.createFrom;
 const $$createType1 = $models.FeedbackDelivery.createFrom;

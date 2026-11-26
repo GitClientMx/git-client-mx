@@ -859,6 +859,7 @@ export function createFakeBackend(): FakeBackend {
     stopSemanticCheck: vi.fn<Backend['stopSemanticCheck']>().mockResolvedValue(undefined),
     buildCommand: vi.fn<Backend['buildCommand']>().mockResolvedValue(''),
     setBuildCommand: vi.fn<Backend['setBuildCommand']>().mockResolvedValue(undefined),
+    suggestBuildCommand: vi.fn<Backend['suggestBuildCommand']>().mockResolvedValue(''),
     onSemanticConflicts: vi.fn<Backend['onSemanticConflicts']>((handler) => {
       semanticListeners.add(handler);
 

@@ -135,6 +135,26 @@ export class SemanticStore {
     }
   }
 
+  /** Een voorstel voor het controlecommando uit de projectbestanden; leeg als er niets past of het niet lukt. */
+  async suggestCommand(): Promise<string> {
+
+    const root = this.root();
+
+    if (root === null) {
+
+      return '';
+    }
+
+    try {
+
+      return await this.backend.suggestBuildCommand(root);
+    } catch {
+      // Een voorstel is een extra; zonder typt de gebruiker het zelf.
+
+      return '';
+    }
+  }
+
   /** Bewaart het controlecommando; leeg zet de controle uit. */
   async setCommand(command: string): Promise<boolean> {
 

@@ -14,6 +14,7 @@ const WARNING: SemanticWarning = {
   command: 'go build ./...',
   exitCode: 1,
   output: 'undefined: Foo',
+  reason: '',
 };
 
 function report(warnings: SemanticWarning[], command = 'go build ./...'): SemanticReport {
@@ -60,6 +61,18 @@ describe('SemanticStore', () => {
     backend.emitSemantic(REPOSITORY.root);
 
     expect(backend.semanticConflicts).not.toHaveBeenCalled();
+  });
+
+  it('stelt een controlecommando voor uit de projectbestanden, en zegt niets als dat niet lukt', async () => {
+    await open();
+    backend.suggestBuildCommand.mockResolvedValueOnce('go build ./...');
+
+    expect(await store.suggestCommand()).toBe('go build ./...');
+    expect(backend.suggestBuildCommand).toHaveBeenCalledWith(REPOSITORY.root);
+
+    backend.suggestBuildCommand.mockRejectedValueOnce(new Error('no repository'));
+
+    expect(await store.suggestCommand()).toBe('');
   });
 
   it('bewaart het commando en stopt de controle, met opnieuw laden erna', async () => {

@@ -625,14 +625,18 @@ export class WorktreeActions {
    */
   async editBuildCommand(): Promise<void> {
 
+    const current = this.semantic.command();
+    const suggestion = current === '' ? await this.semantic.suggestCommand() : '';
+    const suggested = suggestion === '' ? '' : 'Suggested from the project files: check it before you save. ';
+
     const result = await prompt(this.dialog, {
       title: 'Build check for pairs of agents',
       label: 'Command',
-      value: this.semantic.command(),
+      value: current || suggestion,
       confirm: 'Save',
       command: true,
       optional: true,
-      hint: 'Runs in the background in a fresh checkout of a trial merge of two open agent branches that merge cleanly, '
+      hint: suggested + 'Runs in the background in a fresh checkout of a trial merge of two open agent branches that merge cleanly, '
         + 'after a commit on one of them, to warn when they cannot build together. Use something fast that only builds or '
         + 'type-checks, for example "go build ./..." or "npx tsc --noEmit"; no tests. Install dependencies first if it needs them. '
         + 'It is stored in the app, not in the repository. Leave it empty to switch the check off.',
