@@ -15,6 +15,7 @@ import * as ChangesService from "./changesservice.js";
 import * as CloneService from "./cloneservice.js";
 import * as CommitService from "./commitservice.js";
 import * as ConfigService from "./configservice.js";
+import * as ConflictHandBackService from "./conflicthandbackservice.js";
 import * as ConflictService from "./conflictservice.js";
 import * as CredentialService from "./credentialservice.js";
 import * as DiagnosticsService from "./diagnosticsservice.js";
@@ -78,6 +79,7 @@ export {
     CloneService,
     CommitService,
     ConfigService,
+    ConflictHandBackService,
     ConflictService,
     CredentialService,
     DiagnosticsService,

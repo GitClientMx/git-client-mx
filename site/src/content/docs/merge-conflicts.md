@@ -36,6 +36,9 @@ the real branch names, so you don't have to remember which side is which.
    - **Both, ours first** or **Both, theirs first**: keep both, one below the other.
    - **Base**: go back to the original.
 
+   Each of the three versions above the result also has its own **Take this** button, which does the
+   same as **Ours**, **Base** or **Theirs**.
+
    Or just edit the result yourself. It is a real code editor with undo (`Ctrl+Z`) and search
    (`Ctrl+F`), and right-clicking a conflict offers the same choices.
 
@@ -71,6 +74,17 @@ result for every conflict and explains each choice. It gets the intent of both s
 and is told to say so when the two intents exclude each other, in which case the choice is yours. There is no separate flag for that, only its explanation. Nothing is saved: you read the suggestion, change
 it if you like (`Ctrl+Z` undoes it) and save it yourself. The file is sent to Anthropic for this, so
 leave it out for files you can't share.
+
+Under the result, one line says why: **Claude:** and the reason it gave for the conflict you are on, or all
+of them together once the suggestion is applied.
+
+### Hand the conflict back to the agent
+
+When the conflict stopped in the worktree of an agent (you opened that worktree in a tab), the conflict
+page under **Dossiers** has **Hand back to <agent>** next to **Abort**. It sends the agent a task: which
+operation stopped, in which files, and to resolve them, run the tests, finish the operation and report done. If Claude Code runs in a terminal of the app,
+the task is typed in there; otherwise it is copied and you paste it into its session. Nothing is resolved or aborted in the app, so you
+can still resolve it yourself if the agent gets stuck. It is the same mechanism as **Send back** in the [merge queue](../merge-queue/).
 
 ### Remember how you resolved a conflict
 

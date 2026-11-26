@@ -86,6 +86,7 @@ import {
   NotesService,
   ReadOrderService,
   KeptOutService,
+  ConflictHandBackService,
   SecretService,
   CredentialService,
   DiffArea,
@@ -2348,6 +2349,15 @@ export class Backend {
   setFileRead(root: string, branch: string, path: string, blob: string, read: boolean): Promise<void> {
 
     return call(() => ReadOrderService.SetRead(root, branch, path, blob, read));
+  }
+
+  /**
+   * Hand back to <agent>: geeft het conflict van de lopende merge, rebase, cherry-pick of revert in `root` als opdracht aan de agent in
+   * die worktree. Draait Claude Code in een terminal van de app, dan zet Go de opdracht daar in; anders staat hij in `prompt`.
+   */
+  handBackConflict(root: string): Promise<FeedbackDelivery> {
+
+    return call(() => ConflictHandBackService.HandBack(root));
   }
 
   /** De bestanden die de gebruiker in deze repository bewust buiten zijn commits houdt (Kept out), op pad gesorteerd. */

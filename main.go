@@ -441,6 +441,7 @@ func main() {
 			application.NewService(notes),
 			application.NewService(services.NewReadOrderService(workspace)),
 			application.NewService(services.NewKeptOutService(workspace)),
+			application.NewService(services.NewConflictHandBackService(workspace, worktrees)),
 			application.NewService(services.NewSecretService(workspace, store)),
 			application.NewService(mcp.NewEndpointService(endpoint)),
 			application.NewService(helper),

@@ -168,6 +168,20 @@ describe('ConflictPanel', () => {
     expect(root.querySelectorAll('.cm-conflict-marker')).toHaveLength(4);
   });
 
+  it('lost een conflict op met Take this bij een kant', async () => {
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.cm-line').length).toBeGreaterThan(0));
+
+    const take = [...root.querySelectorAll<HTMLButtonElement>('.side__take')];
+
+    expect(take).toHaveLength(3);
+    take[2].click();
+
+    await vi.waitFor(() => expect(root.querySelector('.merge-editor__position')?.textContent).toBe('No conflicts left in the result'));
+    expect(editorText(root)).toBe('een\nTWEE van feature\ndrie\n');
+  });
+
   it('lost een conflict op met een keuze en slaat het resultaat op', async () => {
     const root = await render();
 
@@ -282,6 +296,7 @@ describe('ConflictPanel', () => {
     button(root, 'Suggest with Claude')?.click();
 
     await vi.waitFor(() => expect(root.querySelector('.conflict__claude li')?.textContent).toBe('Allebei samengevoegd.'));
+    expect(root.querySelector('.merge-editor__why')?.textContent).toContain('Allebei samengevoegd.');
     expect(backend.suggestResolution).toHaveBeenCalledWith(REPOSITORY.root, 'a.txt', expect.stringContaining('<<<<<<< main'), 'main', 'feature');
     expect(editorText(root)).toBe('een\ntwee van beide\ndrie\n');
     expect(backend.saveConflict).not.toHaveBeenCalled();
