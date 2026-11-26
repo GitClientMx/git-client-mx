@@ -242,8 +242,24 @@ func (q *MergeQueue) runTrialIn(ctx context.Context, environment settings.TestEn
 	return q.runWith(ctx, environment, wslTrialScript, dir, command, out)
 }
 
-// runWith draait command in dir, in WSL met script (wslScript of wslTrialScript).
-func (q *MergeQueue) runWith(ctx context.Context, environment settings.TestEnvironment, script, dir, command string, out io.Writer) (int, error) {
+// runPersistentIn is runTrialIn voor de blijvende proef-worktree (merge_queue_persistent.go): in WSL
+// werkt wslPersistentScript de ene kopie op ext4 bij in plaats van een nieuwe te maken, en laat hem
+// staan. keptCaches false zegt dat de caches daarin weg moeten (andere lockfile, of een nieuwe worktree).
+func (q *MergeQueue) runPersistentIn(ctx context.Context, environment settings.TestEnvironment, dir, command string, out io.Writer, keptCaches bool) (int, error) {
+	if !environment.WSL {
+		return q.run(ctx, dir, command, out)
+	}
+	flag := "0"
+	if keptCaches {
+		flag = "1"
+	}
+
+	return q.runWith(ctx, environment, wslPersistentScript, dir, command, out, flag)
+}
+
+// runWith draait command in dir, in WSL met script (wslScript, wslTrialScript of wslPersistentScript);
+// extra zijn argumenten voor het script na het commando.
+func (q *MergeQueue) runWith(ctx context.Context, environment settings.TestEnvironment, script, dir, command string, out io.Writer, extra ...string) (int, error) {
 	if !environment.WSL {
 		return q.run(ctx, dir, command, out)
 	}
@@ -259,7 +275,7 @@ func (q *MergeQueue) runWith(ctx context.Context, environment settings.TestEnvir
 		return -1, err
 	}
 
-	code, err := q.wsl(ctx, wslArgsFor(script, environment.Distro, linux, dir, command), out)
+	code, err := q.wsl(ctx, wslArgsFor(script, environment.Distro, linux, dir, command, extra...), out)
 	if err == nil && (code < 0 || code > 255) {
 		// Een Linux-proces eindigt met 0 tot 255. Een andere code komt van wsl.exe zelf, zoals
 		// 0xffffffff als de distributie niet startte; wat wsl.exe erover zei, staat in out.
@@ -279,13 +295,13 @@ func wslArgs(distro, linux, windows, command string) []string {
 }
 
 // wslArgsFor is wslArgs met script (wslScript of wslTrialScript), dat dezelfde argumenten krijgt.
-func wslArgsFor(script, distro, linux, windows, command string) []string {
+func wslArgsFor(script, distro, linux, windows, command string, extra ...string) []string {
 	var args []string
 	if distro != "" {
 		args = append(args, "--distribution", distro)
 	}
 
-	return append(args, "--exec", "sh", "-c", script, "git-client-mx", linux, windows, command)
+	return append(append(args, "--exec", "sh", "-c", script, "git-client-mx", linux, windows, command), extra...)
 }
 
 // wslScript draait in WSL met sh; $1 is de map in WSL, $2 dezelfde map met zijn Windows-pad en $3
@@ -316,6 +332,52 @@ const wslScript = wslEnter + "\n" + wslRun + "\n" + `exit "$code"`
 // wslCopy hem naar het Linux-bestandssysteem en draait het commando in die kopie. Daarna gaat de
 // kopie weg; de checkout op Windows ruimt de wachtrij zelf op.
 var wslTrialScript = wslEnter + "\n" + wslCopy + "\n" + wslRun + "\n" + wslRemoveCopy + "\n" + `exit "$code"`
+
+// wslPersistentScript is wslTrialScript voor de blijvende proef-worktree (A3): wslSync werkt de ene
+// kopie op ext4 voor deze repository bij met wat er op Windows veranderde, en de kopie blijft na afloop
+// staan, met zijn caches. $4 is "1" als de caches mogen blijven staan, "0" als ze weg moeten.
+var wslPersistentScript = wslEnter + "\n" + wslSync + "\n" + wslRun + "\n" + `exit "$code"`
+
+// wslKeepFind zijn de find-uitdrukkingen voor de namen in trialKeep (de caches die een ronde laat staan),
+// en wslKeepRsync dezelfde namen als uitsluitingen voor rsync: wat uitgesloten is, wordt ook niet gewist.
+var wslKeepFind, wslKeepRsync = func() (string, string) {
+	var find, rsync []string
+	for _, name := range trialKeep {
+		find = append(find, `-name '`+name+`'`)
+		rsync = append(rsync, `--exclude='`+name+`'`)
+	}
+
+	return `\( ` + strings.Join(find, " -o ") + ` \) -prune`, strings.Join(rsync, " ")
+}()
+
+// wslSync is wslCopy voor een kopie die blijft: de map waarin wslEnter ging (src) wordt bijgewerkt in
+// persist-<naam van die map> onder wslTrialCopies, en het commando draait daarin; $copy is leeg, want
+// niets hoeft na afloop weg. Regel voor regel:
+//
+//  1. Kopieën die 14 dagen ongebruikt bleven, en wegwerpkopieën ouder dan staleTrialAge, gaan weg. Een
+//     blijvende kopie die nu bijgewerkt wordt, krijgt een nieuwe wijzigingstijd (touch) en blijft zo.
+//  2. $4 is "0": dan de caches (trialKeep) in de kopie weg. Anders zou een node_modules van een andere
+//     lockfile blijven staan.
+//  3. Bestaat de kopie al en is rsync er, dan rsync -a --delete van src naar de kopie. Dat zet elk
+//     bestand terug waarvan grootte of wijzigingstijd afwijkt (dus wat git op Windows opnieuw schreef, en
+//     wat de vorige ronde in de kopie wijzigde) en wist wat er in de kopie staat en in src niet (wat de
+//     vorige ronde maakte, zoals dist/, en wat git verwijderde), behalve de caches. Zo test een ronde
+//     precies de checkout, en slaagt hij niet op een overblijfsel. Op 9P duurt dit ruim een seconde, tegen
+//     enkele seconden voor opnieuw kopiëren.
+//  4. Anders (de eerste ronde, of geen rsync) de kopie opnieuw maken, zoals wslCopy: eerst de mappen, dan
+//     de bestanden met tot 16 cp's tegelijk. Zonder rsync gaan de caches dan weg, en is er dus geen
+//     winst, maar ook geen risico.
+//  5. Lukt iets hiervan niet, dan gaat de kopie weg en draait het commando zoals vroeger op /mnt/c, met
+//     een regel in de uitvoer: trager, maar dezelfde test.
+var wslSync = `src=$PWD copy= base="` + wslTrialCopies + `"
+key=${src##*/}
+mkdir -p -- "$base" 2>/dev/null && { find "$base" -mindepth 1 -maxdepth 1 ! -name '` + persistentTrialPrefix + `*' -mmin +` + strconv.Itoa(int(staleTrialAge/time.Minute)) + ` -exec rm -rf -- {} + ; find "$base" -mindepth 1 -maxdepth 1 -name '` + persistentTrialPrefix + `*' -mmin +` + strconv.Itoa(int(persistentTrialAge/time.Minute)) + ` -exec rm -rf -- {} + ; } 2>/dev/null
+dest=$base/$key
+if [ "$4" = 0 ] && [ -d "$dest" ]; then find "$dest" ` + wslKeepFind + ` -exec rm -rf -- {} + 2>/dev/null; fi
+if { if [ -d "$dest" ] && command -v rsync >/dev/null 2>&1; then rsync -a --delete ` + wslKeepRsync + ` ./ "$dest"/; else rm -rf -- "$dest" && mkdir -p -- "$dest" && find . -type d -print0 | xargs -0 sh -c 'cd -- "$0" && mkdir -p -- "$@"' "$dest" && find . ! -type d -print0 | xargs -0 -n 32 -P 16 sh -c 'for f do cp -p -- "$f" "$0/$f" || exit 1; done' "$dest"; fi; } 2>/dev/null && touch -- "$dest" && cd -- "$dest"; then :; else
+  cd -- "$src" && rm -rf -- "$dest"
+  printf 'git-client-mx: could not update the persistent trial copy on the Linux file system; the tests run on %s instead, which is slower\n' "$2" >&2
+fi`
 
 // wslEnter is stap 1 van wslScript.
 const wslEnter = `cd -- "$1" 2>/dev/null || { d=$(wslpath -u "$2" 2>/dev/null) && [ -n "$d" ] && cd -- "$d"; } || { printf 'git-client-mx: WSL cannot reach the trial checkout %s\n' "$2" >&2; exit 126; }`
@@ -349,7 +411,7 @@ const wslTrialCopies = `${XDG_CACHE_HOME:-$HOME/.cache}/git-client-mx/trials`
 //  3. Lukt dat niet, bijvoorbeeld omdat de schijf vol is of xargs geen -P kent, dan draait het
 //     commando zoals vroeger op /mnt/c, met een regel in de uitvoer: trager, maar dezelfde test.
 var wslCopy = `copy= base="` + wslTrialCopies + `"
-mkdir -p -- "$base" 2>/dev/null && find "$base" -mindepth 1 -maxdepth 1 -mmin +` + strconv.Itoa(int(staleTrialAge/time.Minute)) + ` -exec rm -rf -- {} + 2>/dev/null
+mkdir -p -- "$base" 2>/dev/null && find "$base" -mindepth 1 -maxdepth 1 ! -name '` + persistentTrialPrefix + `*' -mmin +` + strconv.Itoa(int(staleTrialAge/time.Minute)) + ` -exec rm -rf -- {} + 2>/dev/null
 copy=$(mktemp -d "$base/XXXXXXXX" 2>/dev/null) || copy=
 if [ -n "$copy" ] && find . -type d -print0 | xargs -0 sh -c 'cd -- "$0" && mkdir -p -- "$@"' "$copy" && find . ! -type d -print0 | xargs -0 -n 32 -P 16 sh -c 'for f do cp -p -- "$f" "$0/$f" || exit 1; done' "$copy" && cd -- "$copy"; then :; else
   [ -n "$copy" ] && rm -rf -- "$copy"; copy=

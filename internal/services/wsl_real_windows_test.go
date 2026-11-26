@@ -79,12 +79,14 @@ func TestMergeQueueInRealWSL(t *testing.T) {
 		!strings.Contains(test.Output, "uit-b") || !strings.Contains(test.Output, "in-copy") || !strings.Contains(test.Output, "a  b") {
 		t.Fatalf("item = %s, %q; Test = %+v", item.State, item.Error, item.Test)
 	}
-	// Na afloop is de kopie in WSL weg.
+	// De kopie blijft na afloop staan (de blijvende proef-worktree, A3), zodat de volgende ronde hem
+	// bijwerkt in plaats van opnieuw te kopiëren.
 	_, rest, _ := strings.Cut(test.Output, "pwd=")
 	pwd, _, _ := strings.Cut(rest, "\n")
-	if got := inWSL(distro, `test -e "$1" && echo staat-er-nog || echo weg`+"\n", pwd); !strings.Contains(got, "weg") {
-		t.Errorf("de kopie %s: %s", pwd, got)
+	if got := inWSL(distro, `test -e "$1" && echo staat-er-nog || echo weg`+"\n", pwd); !strings.Contains(got, "staat-er-nog") || !strings.Contains(pwd, "/persist-") {
+		t.Errorf("de blijvende kopie %s: %s", pwd, got)
 	}
+	t.Cleanup(func() { inWSL(distro, `rm -rf -- "$1"`, pwd) })
 }
 
 func TestMergeQueueCancelStopsTheTestsInRealWSL(t *testing.T) {

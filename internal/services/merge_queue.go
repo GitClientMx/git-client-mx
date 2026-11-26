@@ -877,27 +877,25 @@ func (q *MergeQueue) runTests(ctx context.Context, main, root, merge, command st
 	out := &tailWriter{limit: maxTestOutput}
 
 	checkout := time.Now()
-	dir, err := trialPath(q.worktrees.trials)
-	switch {
-	case err != nil:
-	case environment.WSL:
-		err = q.workspace.git.AddDetachedWorktreeLF(ctx, root, dir, merge)
-	default:
-		err = q.workspace.git.AddDetachedWorktree(ctx, root, dir, merge)
-	}
+	lease, err := q.leaseTrial(ctx, environment, main, root, merge)
 	test.CheckoutMs = time.Since(checkout).Milliseconds()
 	if err != nil {
 		test.Output = "Could not check out the trial merge: " + err.Error()
 
 		return test, nil
 	}
-	defer q.removeTrial(root, dir)
+	defer lease.release()
 
 	testCtx, cancel := context.WithTimeout(ctx, testTimeout)
 	defer cancel()
 
 	start := time.Now()
-	code, err := q.runTrialIn(testCtx, environment, dir, command, out)
+	var code int
+	if lease.persistent {
+		code, err = q.runPersistentIn(testCtx, environment, lease.dir, command, out, lease.keptCaches)
+	} else {
+		code, err = q.runTrialIn(testCtx, environment, lease.dir, command, out)
+	}
 	test.DurationMs = time.Since(start).Milliseconds()
 	test.ExitCode = code
 	test.TimedOut = errors.Is(testCtx.Err(), context.DeadlineExceeded)
@@ -1015,6 +1013,10 @@ func removeStaleTrials(runner *git.Runner, trials string) int {
 	for _, entry := range entries {
 		info, err := entry.Info()
 		if err != nil || !entry.IsDir() || time.Since(info.ModTime()) < staleTrialAge {
+			continue
+		}
+		// Een blijvende proef-worktree is geen rest zolang hij gebruikt wordt (zie persistentTrialAge).
+		if strings.HasPrefix(entry.Name(), persistentTrialPrefix) && time.Since(info.ModTime()) < persistentTrialAge {
 			continue
 		}
 		dir := filepath.Join(trials, entry.Name())

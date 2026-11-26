@@ -47,6 +47,13 @@ func startTrialScript(t *testing.T, dir, command, cache string) *scriptRun {
 func startScriptWith(t *testing.T, script, dir, windows, command string, env ...string) *scriptRun {
 	t.Helper()
 
+	return startScriptArgs(t, script, []string{dir, windows, command}, env...)
+}
+
+// startScriptArgs is startScriptWith met alle argumenten van het script ($1 en verder).
+func startScriptArgs(t *testing.T, script string, args []string, env ...string) *scriptRun {
+	t.Helper()
+
 	if _, err := exec.LookPath("setsid"); err != nil {
 		t.Skip("setsid is niet geïnstalleerd")
 	}
@@ -55,7 +62,7 @@ func startScriptWith(t *testing.T, script, dir, windows, command string, env ...
 		t.Fatal(err)
 	}
 
-	cmd := exec.CommandContext(context.Background(), "sh", "-c", script, "git-client-mx", dir, windows, command)
+	cmd := exec.CommandContext(context.Background(), "sh", append([]string{"-c", script, "git-client-mx"}, args...)...)
 	cmd.Env = append(slices.Clone(env), "PATH="+os.Getenv("PATH"))
 	out := &bytes.Buffer{}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, out, out

@@ -391,6 +391,94 @@ func (r *Runner) AddDetachedWorktreeLF(ctx context.Context, root, path, commit s
 	return err
 }
 
+// ResetDetachedWorktree zet de gekoppelde werkmap dir, die een eerdere proef achterliet, op commit: een
+// blijvende proef-worktree (roadmap A3). Het geeft dezelfde werkmap als AddDetachedWorktree (of, met lf,
+// AddDetachedWorktreeLF), behalve dat de bestanden in keep (namen, op elke diepte, zoals "node_modules") blijven
+// staan: dat zijn de caches die de volgende ronde warm houdt.
+//
+// Tegen een test die slaagt op een overblijfsel: checkout --force en reset --hard zetten elk gevolgd bestand terug,
+// en clean -ffdx haalt elk niet-gevolgd en elk genegeerd bestand weg, behalve keep. Daarna moet HEAD commit zijn en
+// moet status schoon zijn; anders is het een fout, en maakt de aanroeper de map opnieuw. Verandert een bestand uit
+// lockfiles tussen de vorige commit en commit, dan gaat ook keep weg (keptCaches is dan false): de caches passen
+// niet meer bij wat de ronde installeert.
+func (r *Runner) ResetDetachedWorktree(ctx context.Context, dir, commit string, lf bool, keep, lockfiles []string) (keptCaches bool, err error) {
+	if !ValidHash(commit) {
+		return false, ErrInvalidRevision
+	}
+	if !filepath.IsAbs(dir) {
+		return false, fmt.Errorf("git checkout: path must be absolute: %s", dir)
+	}
+
+	keptCaches = true
+	previous, err := r.Read(ctx, dir, "rev-parse", "--verify", "HEAD^{commit}")
+	if err != nil || !ValidHash(strings.TrimSpace(string(previous))) {
+		keptCaches = false
+	} else if changed, err := r.Read(ctx, dir, "diff", "--name-only", "-z", "--no-ext-diff", strings.TrimSpace(string(previous)), commit, "--"); err != nil || touchesAny(string(changed), lockfiles) {
+		keptCaches = false
+	}
+
+	var prefix []string
+	if lf {
+		prefix = []string{"-c", "core.autocrlf=false", "-c", "core.eol=lf"}
+	}
+	git := func(args ...string) error {
+		_, err := r.Run(ctx, dir, append(append([]string{}, prefix...), args...)...)
+
+		return err
+	}
+
+	if err := git("checkout", "--quiet", "--force", "--detach", commit, "--"); err != nil {
+		return false, err
+	}
+	if err := git("reset", "--quiet", "--hard", commit, "--"); err != nil {
+		return false, err
+	}
+	clean := []string{"clean", "--quiet", "-ffdx"}
+	if keptCaches {
+		for _, name := range keep {
+			clean = append(clean, "-e", name)
+		}
+	}
+	if err := git(clean...); err != nil {
+		return false, err
+	}
+
+	head, err := r.Read(ctx, dir, "rev-parse", "--verify", "HEAD^{commit}")
+	if err != nil {
+		return false, err
+	}
+	if strings.TrimSpace(string(head)) != commit {
+		return false, fmt.Errorf("git checkout: %s is on %s, not %s", dir, strings.TrimSpace(string(head)), commit)
+	}
+	status, err := r.Read(ctx, dir, "status", "--porcelain", "-z", "--untracked-files=all")
+	if err != nil {
+		return false, err
+	}
+	if len(status) > 0 {
+		return false, fmt.Errorf("git checkout: %s is not clean after the reset", dir)
+	}
+
+	return keptCaches, nil
+}
+
+// touchesAny zegt of een van de paden in names (door NUL gescheiden, zoals diff -z) een van de bestandsnamen in
+// files is, op elke diepte.
+func touchesAny(names string, files []string) bool {
+	for _, path := range strings.Split(names, "\x00") {
+		if path == "" {
+			continue
+		}
+		base := path[strings.LastIndex(path, "/")+1:]
+		for _, file := range files {
+			if base == file {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
 // ForceRemoveWorktree haalt een gekoppelde werkmap weg, ook met wijzigingen of niet-gevolgde
 // bestanden erin: voor een werkmap die de app zelf maakte om te testen.
 func (r *Runner) ForceRemoveWorktree(ctx context.Context, root, path string) error {
