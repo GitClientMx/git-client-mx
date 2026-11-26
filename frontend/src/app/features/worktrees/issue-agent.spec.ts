@@ -57,8 +57,30 @@ describe('New agent from issue', () => {
     expect(backend.issueDetails).toHaveBeenCalledWith(REPOSITORY.root, 12);
     expect(document.querySelector<HTMLTextAreaElement>('.new-agent__task')?.value).toContain('Work on issue #12: Retry on 503');
     expect(document.querySelector<HTMLTextAreaElement>('.new-agent__task')?.value).toContain('It gives up too early.');
-    expect(document.querySelector<HTMLInputElement>('.new-agent input.field__input')?.value).toBe('issue-12');
+    expect(document.querySelector<HTMLInputElement>('.new-agent #new-agent-name')?.value).toBe('issue-12');
     expect(root).toBeTruthy();
+  });
+
+  it('toont de issue als kaartje bovenaan, met Open issue naar de forge', async () => {
+    await render();
+    void TestBed.inject(WorktreeActions).newAgentFromIssue();
+
+    await answer('12');
+
+    await vi.waitFor(() => expect(document.querySelector('.new-agent__issue')).not.toBeNull());
+
+    const card = document.querySelector('.new-agent__issue') as HTMLElement;
+
+    expect(card.querySelector('.new-agent__state')?.textContent).toBe('Open');
+    expect(card.querySelector('.new-agent__issue-title')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('#12 Retry on 503');
+
+    const open = [...card.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Open issue ↗') as HTMLButtonElement;
+
+    open.click();
+    expect(backend.openUrl).toHaveBeenCalledWith('https://codeberg.org/me/app/issues/12');
+    // Het kaartje vervangt de opdracht niet: die blijft zoals issueTask hem maakt.
+    expect(document.querySelector<HTMLTextAreaElement>('.new-agent__task')?.value).toContain('Issue: https://codeberg.org/me/app/issues/12');
+    expect(document.querySelector('form.new-agent')).not.toBeNull();
   });
 
   it('meldt het als de issue niet te lezen is, en opent de dialoog niet', async () => {

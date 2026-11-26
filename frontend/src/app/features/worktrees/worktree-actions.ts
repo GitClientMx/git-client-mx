@@ -14,7 +14,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { askNewAgent, NewAgentInitial } from './new-agent-dialog';
-import { issueAgentName, issueTask, parseIssueNumber } from './issue-task';
+import { issueInitial, parseIssueNumber } from './issue-task';
 import { askRoutine } from './routine-dialog';
 import { askTask } from './task-dialog';
 import { askHandover } from './handover-dialog';
@@ -918,7 +918,7 @@ export class WorktreeActions {
       return;
     }
 
-    await this.newAgent(null, { name: issueAgentName(number), task: issueTask(details) });
+    await this.newAgent(null, issueInitial(details));
   }
 
   /**

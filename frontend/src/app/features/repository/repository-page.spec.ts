@@ -172,7 +172,8 @@ describe('RepositoryPage', () => {
       });
       expect(document.querySelector<HTMLTextAreaElement>('.new-agent__task')?.value).toContain('Work on issue #7: Crash on start');
       expect(document.querySelector<HTMLTextAreaElement>('.new-agent__task')?.value).toContain('It crashes when **offline**.');
-      expect(document.querySelector<HTMLInputElement>('.new-agent input.field__input')?.value).toBe('issue-7');
+      expect(document.querySelector<HTMLInputElement>('.new-agent #new-agent-name')?.value).toBe('issue-7');
+      expect(document.querySelector('.new-agent__issue-title')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('#7 Crash on start');
     });
 
     it('sluit met een reactie, en zegt het', async () => {

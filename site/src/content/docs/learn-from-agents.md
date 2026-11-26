@@ -74,15 +74,15 @@ says *Too little data to say anything yet*, and it never tells you which task is
 ### Kind of task: which work goes well, and with which model
 
 Not every task is equally easy for an agent: a small refactor may land cleanly while a database migration keeps needing a
-repair round. To see that in your own numbers, give a task a label. In **New agent…** the field **Kind of task** (optional) suggests
-`refactor`, `test`, `ui`, `migration`, `bugfix` and `docs`; you can type your own, up to 30 characters, and the app keeps it in lower
-case. You can change the label later in the field **Kind of task** on each task in the library. The app never guesses a label for you.
+repair round. To see that in your own numbers, give a task a label. In **New agent…** **Kind of task** (optional) offers chips:
+the labels you used before, then `refactor`, `test`, `ui`, `migration`, `bugfix` and `docs`, one at a time. **+ your own** opens a small
+field for a label of your own, up to 30 characters, and the app keeps it in lower case. You can change the label later in the field **Kind of task** on each task in the library. The app never guesses a label for you.
 
 Once tasks have labels, the library has a section **By kind of task**. For each label it shows how many tasks there are, how many of the
 finished ones landed **without a repair round**, and the same per model. Under five finished tasks (for a label, or for a model within it) it says
 *too little data* and the count, for example *3 of 5 finished*, instead of a percentage.
 
-When you choose a label in **New agent…** and there is enough data, a line below the field says something like *For migration, opus landed
+When you choose a label in **New agent…** and there is enough data, a line below the chips says something like *For migration, opus landed
 without a repair round in 4 of 5.* It is always shown with its numbers, it is only a hint and never an instruction, and without enough data
 (or without a model that did better than the others) there is no line at all. It cannot yet propose a label itself, and the threshold of five
 cannot be changed.

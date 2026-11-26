@@ -208,8 +208,9 @@ per issue; a private repository needs a login for it, like the other forge featu
 trackers like Jira have no interface the app can read.
 
 To start an agent on an issue, run **New agent from issue…** from the command palette (`Ctrl+K`). Type the number (`12`,
-`#12`) or paste the address of the issue. The New agent dialog opens with the name `issue-12` and the title, description
-and address of the issue as the task. Read it before you start: the text comes from the issue, so anyone who can edit the
+`#12`) or paste the address of the issue. The New agent dialog opens with the issue as a card at the top (its state,
+number and title, and **Open issue ↗**), the name `issue-12`, and the title, description and address of the issue as
+the task. Read it before you start: the text comes from the issue, so anyone who can edit the
 issue can influence what the agent is asked to do.
 
 You can also start from the list: pick an issue in the [Repository tab](../repository-tab/#an-issue)

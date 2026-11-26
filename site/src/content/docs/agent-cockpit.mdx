@@ -46,15 +46,22 @@ The clash check uses `git merge-tree`, which tries the merge in memory. No worki
 
 Press **New agent…**.
 
-![The New agent dialog with a name, a task, the kind of task, the number of attempts and where to start Claude Code](../../assets/screenshots/new-agent.png)
+![The New agent dialog with a task, a name, the kind of task, the number of attempts and where to start Claude Code](../../assets/screenshots/new-agent.png)
 
-- **Name** becomes the branch `agent/<name>` and the folder `.claude/worktrees/<name>`, made from
-  your current branch. The dialog shows the exact names before you confirm.
-- **Task** (optional) is the first thing Claude Code is asked to do.
-- **Kind of task** (optional) is a word of your own, such as *refactor* or *bugfix*, to find the task back in the
-  [prompt library](../learn-from-agents/).
+The dialog says at the top that Claude Code works on its own branch, and that your working folder stays as it is.
+
+- **Task** (optional) comes first: the first thing Claude Code is asked to do. `Ctrl+Enter` creates the agent.
+- **Name** becomes the branch `agent/<name>` (the field shows `agent/` in front of it) and the folder
+  `.claude/worktrees/<name>`, made from your current branch.
+- **Kind of task** (optional) is one of the chips, such as *refactor* or *bugfix*, or **+ your own** for a word of your
+  own, to find the task back in the [prompt library](../learn-from-agents/). Click a chip again to turn it off.
 - **Attempts** is 1, 2 or 3; see [Try the same task more than once](#one-task-several-attempts-best-of-n) below.
-- **Start Claude Code** says where it runs: in a terminal window, or inside the app.
+- **Start Claude Code** says where it runs: **In the app** (the default: in the terminal panel, next to the cockpit),
+  **In a terminal window** (its own window, outside the app) or **Do not start it** (only the branch and the worktree).
+
+The line at the bottom says which branch and folder are made, and the button how many agents: **Create agent** or
+**Create 3 agents**. When the agent comes from an issue, the issue is shown at the top as a small card, with
+**Open issue ↗** to read it on the forge.
 
 The agent then appears in the list. Select it, and the bar at the bottom of its dossier holds what you can do:
 

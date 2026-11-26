@@ -1,5 +1,5 @@
 import { IssueDetails } from '../../core/wails/backend';
-import { MAX_TASK } from './new-agent-dialog';
+import { MAX_TASK, NewAgentInitial } from './new-agent-dialog';
 
 /** De naam van de worktree voor een issue: `issue-12`. */
 export function issueAgentName(number: number): string {
@@ -36,4 +36,14 @@ export function issueTask(issue: IssueDetails): string {
   }
 
   return head + body.slice(0, Math.max(0, MAX_TASK - head.length - note.length - tail.length)).trimEnd() + note + tail;
+}
+
+/** Wat New agent voor een issue al invult: de naam `issue-<nummer>`, de opdracht, en de issue zelf voor het kaartje bovenaan. */
+export function issueInitial(issue: IssueDetails): NewAgentInitial {
+
+  return {
+    name: issueAgentName(issue.number),
+    task: issueTask(issue),
+    issue: { number: issue.number, title: issue.title, url: issue.url, state: issue.state },
+  };
 }

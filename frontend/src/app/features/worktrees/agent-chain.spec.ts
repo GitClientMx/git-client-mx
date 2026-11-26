@@ -79,14 +79,11 @@ describe('Agent-ketens in de cockpit', () => {
 
     await vi.waitFor(() => expect(document.querySelector('.new-agent')?.textContent).toContain('from agent/a'));
 
-    const name = document.querySelector<HTMLInputElement>('.new-agent input.field__input') as HTMLInputElement;
+    const name = document.querySelector<HTMLInputElement>('.new-agent #new-agent-name') as HTMLInputElement;
 
     name.value = 'followup';
     name.dispatchEvent(new Event('input'));
-    const start = document.querySelector<HTMLSelectElement>('.new-agent select') as HTMLSelectElement;
-
-    start.value = 'none';
-    start.dispatchEvent(new Event('change'));
+    document.querySelector<HTMLInputElement>('.new-agent input[name="new-agent-start"][value="none"]')?.click();
     await vi.waitFor(() => expect(document.querySelector<HTMLButtonElement>('.new-agent button[type="submit"]')?.disabled).toBe(false));
     document.querySelector<HTMLButtonElement>('.new-agent button[type="submit"]')?.click();
 
