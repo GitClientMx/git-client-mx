@@ -60,6 +60,8 @@ type Services struct {
 	Dossier *services.AgentDossier
 	// Snapshots is er voor list_snapshots en get_snapshot (het vangnet, alleen lezen); zonder ontbreken die tools.
 	Snapshots *services.SnapshotService
+	// Reviews bewaart het antwoord van een agent op een gesprek van de gebruiker (reply_to_comment); zonder is die tool er niet.
+	Reviews *services.LocalReviewService
 	// Notes is het notitieblok van de repository (remember, recall, list_notes); zonder ontbreken die tools.
 	Notes *services.AgentNotes
 	// Issues maakt en sluit issues op de forge (create_issue, close_issue), met het token uit de kluis van de app; zonder ontbreken die tools.
@@ -113,6 +115,9 @@ func NewTools(app App, svc Services) *Tools {
 	}
 	if svc.Dossier != nil {
 		t.tools = append(t.tools, t.dossierTools()...)
+	}
+	if svc.Reviews != nil {
+		t.tools = append(t.tools, t.reviewTools()...)
 	}
 	if svc.Notes != nil {
 		t.tools = append(t.tools, t.noteTools()...)

@@ -1,5 +1,5 @@
 import { Clipboard } from '@angular/cdk/clipboard';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
@@ -140,6 +140,9 @@ export function wasSent(thread: LocalThread): boolean {
                 <pre class="local__code selectable">{{ thread.code }}</pre>
               }
               <p class="local__body selectable">{{ thread.body }}</p>
+              @for (reply of thread.replies; track $index) {
+                <p class="local__reply selectable"><strong>The agent:</strong> {{ reply.body }}</p>
+              }
               <p class="local__status">{{ describe(thread) }}</p>
             </li>
           }
@@ -236,6 +239,14 @@ export function wasSent(thread: LocalThread): boolean {
       overflow-wrap: anywhere;
     }
 
+    .local__reply {
+      margin: var(--space-1) 0 0 var(--space-3);
+      padding-left: var(--space-2);
+      border-left: 2px solid var(--color-border);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
     .local__status {
       margin: var(--space-1) 0 0;
       font-size: var(--font-size-sm);
@@ -293,6 +304,11 @@ export class LocalReview {
 
       untracked(() => void this.read(root, branch, true));
     });
+
+    // Een agent antwoordt met reply_to_comment en meldt daarna zijn status: dan staan de antwoorden er.
+    const stop = this.backend.onWorktreeStatus(() => void this.read(this.repositories.repository()?.root, this.branch(), false));
+
+    inject(DestroyRef).onDestroy(stop);
   }
 
   protected state(thread: LocalThread): string {

@@ -272,6 +272,7 @@ export {
     LineProgress,
     LineSelection,
     LineSpan,
+    LocalReply,
     LocalThread,
     LocalThreadStatus,
     LogEntry,

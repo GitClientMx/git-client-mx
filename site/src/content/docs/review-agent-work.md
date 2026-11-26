@@ -59,7 +59,7 @@ Under **Reading order** the files of the branch are sorted in a fixed order, so 
 3. **Lockfiles**
 4. **Only reformatted**
 
-Tick the box in front of a file when you have read it. **Only unread** hides what you finished, and the line on top
+Tick the box in front of a file when you have read it. **All read** ticks every file that is still unread; it asks for a second click first, because it also marks the files you did not open. In Compare, a click on a file name shows its diff. **Only unread** hides what you finished, and the line on top
 says how many files are left. If a file changes after you ticked it, for example in the next round, it becomes
 unread again and says **changed since you read it**. These marks are kept on your computer, per branch, and never
 in a commit.
@@ -110,7 +110,12 @@ In the review dossier (**Dossiers** → the agent) the comments also sit in the 
 are about, blue for yours and amber for the findings of Claude’s review in the merge queue, with the state (*open*, *addressed*)
 or the severity on the right. Hover over a row to read the whole text. A comment on a range of lines sits under its last line.
 
-What it does not do yet: follow a line through code that was merged or moved in pieces smaller than git recognises as a block, take answers from the agent, or let you
+The agent can answer a comment. The prompt that **Send to agent** gives lists the id of each comment, and the agent calls the
+tool `reply_to_comment` with that id. The reply shows under your comment in the list (*The agent: …*) and as a row in the diff of
+the dossier. A reply never closes a comment and never changes its state: the commits decide that, or you. Secrets in a reply are
+removed, and a comment holds at most 20 replies. The list reads again when the agent reports its status.
+
+What it does not do yet: follow a line through code that was merged or moved in pieces smaller than git recognises as a block, or let you
 write a comment in the dossier itself (select lines in Compare to write one).
 
 ## See what changed since the last round

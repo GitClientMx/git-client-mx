@@ -44,6 +44,18 @@ export function reviewNotes(
       text: oneLine(thread.body),
       badge: threadState(statuses[index]) === 'unknown' ? describeStatus(statuses[index]).split(':')[0] : threadState(statuses[index]),
     });
+
+    // De antwoorden van de agent staan onder het gesprek, op dezelfde regel.
+    thread.replies.forEach((reply, replyIndex) => {
+      notes.push({
+        id: `reply:${thread.id}:${replyIndex}`,
+        author: 'claude',
+        side: thread.side === 'old' ? 'old' : 'new',
+        line: thread.endLine > thread.line ? thread.endLine : thread.line,
+        text: oneLine(reply.body),
+        badge: 'reply',
+      });
+    });
   });
 
   findings.forEach((finding, index) => {

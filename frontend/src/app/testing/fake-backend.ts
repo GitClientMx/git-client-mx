@@ -181,6 +181,7 @@ export function localThread(overrides: Partial<LocalThread> = {}): LocalThread {
     created: new Date('2026-11-21T09:00:00Z'),
     sent: new Date(0),
     manual: '',
+    replies: [],
     ...overrides,
   };
 }
