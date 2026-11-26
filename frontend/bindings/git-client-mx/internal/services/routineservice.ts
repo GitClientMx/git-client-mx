@@ -15,6 +15,13 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * Add voegt een eigen routine toe en geeft zijn ID. Het ritme is een van de Schedule-waarden.
+ */
+export function Add(root: string, title: string, task: string, schedule: string): $CancellablePromise<string> {
+    return $Call.ByID(724834484, root, title, task, schedule);
+}
+
+/**
  * Edit past de opdracht en de titel van de routine met dit ID aan.
  */
 export function Edit(root: string, id: string, title: string, task: string): $CancellablePromise<void> {
@@ -36,6 +43,14 @@ export function List(root: string): $CancellablePromise<$models.RoutineList> {
  */
 export function Pause(root: string, id: string): $CancellablePromise<void> {
     return $Call.ByID(3535606989, root, id);
+}
+
+/**
+ * Remove schrapt een eigen routine. De ingebouwde is niet te schrappen (pauzeer hem), en een routine
+ * met een open branch ook niet: eerst de branch mergen of afwijzen.
+ */
+export function Remove(root: string, id: string): $CancellablePromise<void> {
+    return $Call.ByID(3630537277, root, id);
 }
 
 /**
@@ -64,6 +79,13 @@ export function Run(root: string, id: string): $CancellablePromise<$models.Start
  */
 export function SetMaxOpen(root: string, limit: number): $CancellablePromise<void> {
     return $Call.ByID(799045111, root, limit);
+}
+
+/**
+ * SetSchedule stelt het ritme van de routine met dit ID in.
+ */
+export function SetSchedule(root: string, id: string, schedule: string): $CancellablePromise<void> {
+    return $Call.ByID(2509131658, root, id, schedule);
 }
 
 // Private type creation functions

@@ -32,7 +32,7 @@ type Routine struct {
 	Title string `json:"title"`
 	// Task is de opdracht voor Claude Code, door de gebruiker te bewerken.
 	Task string `json:"task"`
-	// Builtin is true voor de ingebouwde routine: die is aan te passen, niet te schrappen.
+	// Builtin is true voor de ingebouwde routine: die is aan te passen, niet te schrappen. Eigen routines zijn toe te voegen en te schrappen.
 	Builtin bool `json:"builtin"`
 	// Paused: de routine start niet meer, tot de gebruiker hem hervat. PausedReason zegt waarom.
 	Paused       bool      `json:"paused"`
@@ -40,6 +40,14 @@ type Routine struct {
 	PausedAt     time.Time `json:"pausedAt"`
 	// ResumedAt: afwijzingen van vóór dit moment tellen niet meer mee voor het pauzeren.
 	ResumedAt time.Time `json:"resumedAt"`
+	// Schedule is het ritme: "" (alleen op verzoek), "daily" of "after_merge". De app start de routine
+	// dan zelf, maar alleen terwijl hij open staat.
+	Schedule string `json:"schedule"`
+	// ScheduledAt is wanneer het ritme werd ingesteld; "daily" telt vanaf de laatste run of dit moment.
+	ScheduledAt time.Time `json:"scheduledAt"`
+	// SeenHead is de commit van de hoofdbranch bij de laatste run of bij het instellen van het ritme;
+	// "after_merge" is aan de beurt als de hoofdbranch daarna verder is gekomen.
+	SeenHead string `json:"seenHead"`
 	// Runs zijn de laatste keren dat hij draaide, de oudste eerst.
 	Runs []RoutineRun `json:"runs"`
 }

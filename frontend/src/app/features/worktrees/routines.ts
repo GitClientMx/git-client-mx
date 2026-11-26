@@ -13,8 +13,8 @@ const LIMIT_CHOICES = [1, 2, 3, 4, 5, 6, 8, 10];
 /**
  * De routines boven de lijst met worktrees (docs/nice/agents-slimmer.md, 80): opdrachten voor
  * achtergrond-agents die alleen een branch voorstellen. Per routine Run now, aanpassen en pauzeren.
- * Er is geen ritme: een routine start alleen als je op Run now drukt, en wat hij oplevert komt in de
- * merge-wachtrij, waar jij mergt of afwijst.
+ * Een routine heeft een ritme (alleen op verzoek, dagelijks, na een merge; de RoutinePlanner start hem dan, terwijl de app
+ * open staat). Wat hij oplevert komt in de merge-wachtrij, waar jij mergt of afwijst. Eigen routines voeg je toe en schrap je hier.
  */
 @Component({
   selector: 'app-routines',
@@ -33,6 +33,7 @@ const LIMIT_CHOICES = [1, 2, 3, 4, 5, 6, 8, 10];
               }
             </select>
           </label>
+          <button type="button" class="button button--small" [disabled]="store.busy()" (click)="actions.addRoutine()">Add routine…</button>
         </h2>
 
         @if (store.error(); as error) {
@@ -61,6 +62,9 @@ const LIMIT_CHOICES = [1, 2, 3, 4, 5, 6, 8, 10];
                   <button type="button" class="button button--small" [disabled]="store.busy()" (click)="store.resume(routine)">Resume</button>
                 } @else {
                   <button type="button" class="button button--small" [disabled]="store.busy()" (click)="store.pause(routine)">Pause</button>
+                }
+                @if (!routine.builtin) {
+                  <button type="button" class="button button--small" [disabled]="store.busy()" (click)="actions.removeRoutine(routine)">Remove</button>
                 }
               </div>
             </li>

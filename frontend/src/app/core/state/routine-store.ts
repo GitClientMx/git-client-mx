@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, RoutineInfo, RoutineList, StartedTask } from '../wails/backend';
+import { Backend, RoutineInfo, RoutineList, RoutineSchedule, StartedTask } from '../wails/backend';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
 
@@ -104,6 +104,26 @@ export class RoutineStore {
   resume(routine: RoutineInfo): Promise<boolean> {
 
     return this.change((root) => this.backend.resumeRoutine(root, routine.id));
+  }
+
+  /** Voegt een eigen routine toe. */
+  add(title: string, task: string, schedule: RoutineSchedule): Promise<boolean> {
+
+    return this.change(async (root) => {
+      await this.backend.addRoutine(root, title, task, schedule);
+    });
+  }
+
+  /** Schrapt een eigen routine. */
+  remove(routine: RoutineInfo): Promise<boolean> {
+
+    return this.change((root) => this.backend.removeRoutine(root, routine.id));
+  }
+
+  /** Stelt het ritme van een routine in. */
+  setSchedule(routine: RoutineInfo, schedule: RoutineSchedule): Promise<boolean> {
+
+    return this.change((root) => this.backend.setRoutineSchedule(root, routine.id, schedule));
   }
 
   /** Stelt in hoeveel open routine-branches de repository hoogstens heeft. */

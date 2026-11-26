@@ -1,6 +1,7 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
+import { RoutineSchedule } from '../../core/wails/backend';
 import { inputValue } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { MAX_TASK, taskError } from './new-agent-dialog';
@@ -13,22 +14,31 @@ const MAX_ROUTINE_TASK = MAX_TASK - 2000;
 export interface RoutineChoice {
   title: string;
   task: string;
+  schedule: RoutineSchedule;
 }
 
-/** Wat de dialoog begint met: de routine om aan te passen. */
+/** De ritmes om uit te kiezen, met hun uitleg. */
+export const SCHEDULES: { value: RoutineSchedule; label: string }[] = [
+  { value: '', label: 'Only when I press Run now' },
+  { value: 'daily', label: 'Every day (while the app is open)' },
+  { value: 'after_merge', label: 'After every merge into the main branch (while the app is open)' },
+];
+
+/** Wat de dialoog begint met: de routine om aan te passen, of een lege om toe te voegen. */
 interface RoutineContext {
   initial: RoutineChoice;
+  adding: boolean;
 }
 
 /**
- * Past een routine aan: de titel en de opdracht voor Claude Code. De backend zet er zelf bij dat de
+ * Voegt een routine toe of past er een aan: de titel, de opdracht voor Claude Code en het ritme. De backend zet er zelf bij dat de
  * agent alleen voorstelt, en welke grenzen voor agents gelden.
  */
 @Component({
   selector: 'app-routine-dialog',
   template: `
     <form class="dialog dialog--wide routine-dialog" (submit)="submit($event)">
-      <h2 id="routine-title" class="dialog__title">Edit routine</h2>
+      <h2 id="routine-title" class="dialog__title">{{ context.adding ? 'Add routine' : 'Edit routine' }}</h2>
       <p id="routine-message" class="dialog__message">
         The routine runs as an agent in its own worktree. It can only leave a branch for you to review in the merge queue; nothing is merged for you.
       </p>
@@ -39,6 +49,14 @@ interface RoutineContext {
       <label class="field">
         Task
         <textarea class="field__input" rows="8" [value]="task()" (input)="task.set(value($event))" (keydown.control.enter)="submit($event)"></textarea>
+      </label>
+      <label class="field">
+        When
+        <select class="field__input" (change)="schedule.set(scheduleValue($event))">
+          @for (option of schedules; track option.value) {
+            <option [value]="option.value" [selected]="option.value === schedule()">{{ option.label }}</option>
+          }
+        </select>
       </label>
       @if (taskProblem(); as problem) {
         <p class="dialog__hint dialog__error" role="alert">{{ problem }}</p>
@@ -57,9 +75,11 @@ export class RoutineDialog {
   protected readonly ref = inject<DialogRef<RoutineChoice | null>>(DialogRef);
 
   protected readonly maxTitle = MAX_TITLE;
+  protected readonly schedules = SCHEDULES;
 
   protected readonly title = signal(this.context.initial.title);
   protected readonly task = signal(this.context.initial.task);
+  protected readonly schedule = signal<RoutineSchedule>(this.context.initial.schedule);
 
   protected readonly taskProblem = computed(() => (this.task().trim() === '' ? null : taskError(this.task())));
   protected readonly canSave = computed(
@@ -71,25 +91,33 @@ export class RoutineDialog {
     return inputValue(event);
   }
 
+  protected scheduleValue(event: Event): RoutineSchedule {
+
+    return inputValue(event) as RoutineSchedule;
+  }
+
   protected submit(event: Event): void {
 
     event.preventDefault();
 
     if (this.canSave()) {
-      this.ref.close({ title: this.title().trim(), task: this.task().trim() });
+      this.ref.close({ title: this.title().trim(), task: this.task().trim(), schedule: this.schedule() });
     }
   }
 }
 
 /**
- * Vraagt de nieuwe titel en opdracht van een routine.
+ * Vraagt de titel, de opdracht en het ritme van een routine.
  *
+ * @param dialog de dialoogservice.
+ * @param initial wat er al staat: de routine om aan te passen, of een lege.
+ * @param adding of het een nieuwe routine is (dan staat er "Add routine" in de kop).
  * @returns de keuze, of `null` bij annuleren.
  */
-export async function askRoutine(dialog: Dialog, initial: RoutineChoice): Promise<RoutineChoice | null> {
+export async function askRoutine(dialog: Dialog, initial: RoutineChoice, adding = false): Promise<RoutineChoice | null> {
 
   return (await openDialog<RoutineChoice | null, RoutineContext>(dialog, RoutineDialog, {
-    data: { initial },
+    data: { initial, adding },
     role: 'dialog',
     ariaLabelledBy: 'routine-title',
     ariaDescribedBy: 'routine-message',
