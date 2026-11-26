@@ -222,4 +222,60 @@ Alles in aparte commits; na elke stap lint, de Vitest-tests (316) en de producti
 ### Wat nog openstaat
 
 - 5.3 hierboven, en de settings-componenten (`identity-settings`, `login-settings`, `ssh-key-settings`, `settings-page`, `autostart-settings`): die hebben dezelfde `busy`/`try/finally` en kunnen met `ActionState` korter.
-- De Playwright-tests en de screenshots zijn sindsdien bijgewerkt en opnieuw gedraaid (22 en 23 nov. 2026). Of elke dialoog één keer met het oog bekeken is (zie "Controle per stap"), staat nergens vastgelegd.
+- De Playwright-tests en de screenshots zijn sindsdien bijgewerkt en opnieuw gedraaid (22 en 23 nov. 2026).
+
+### Elke dialoog bekeken (26 nov. 2026)
+
+Elke dialoog is geopend in de echte app (servermodus, poort 9881, de voorbeeldrepository van `e2e/serve.mjs`) met voorbeelddata, bewust met lange namen, paden en onderwerpen. Per dialoog is een screenshot gemaakt (1300 × 800) en is gemeten: de breedte, tekst die buiten zijn vak loopt, knoppen die onder elkaar vallen en of de kaart in het scherm past. Alle screenshots zijn met het oog bekeken, behalve die van de login zonder Credential Manager (alleen gemeten). Waar "foutstaat" staat, liet de voorbeelddata alleen de foutmelding zien, dus de inhoud niet.
+
+De 55 openingen zijn 52 verschillende dialogen: de stash- en LFS-vergrendeldialoog zijn `prompt`, en de login komt twee keer voor (met en zonder Git Credential Manager).
+
+| Dialoog | Breedte | Uitslag |
+|---|---|---|
+| confirm | 420 | **Gerepareerd**: de tekst had 24 px lucht rondom, door de lokale klasse `.message` die de gedeelde stijl uit `_messages.scss` meekreeg. Nu `.confirm__message`. |
+| prompt (ook stash en LFS-vergrendelen) | 420 | In orde. Een lange naam scrolt in het veld. |
+| merge, reset | 480 | In orde. Lange branchnamen breken af. |
+| remove-worktree | 480 | **Gerepareerd**: dezelfde 24 px lucht als bij confirm. Nu `.remove__message`. |
+| pull-strategy | 560 | In orde. |
+| askpass, mcp-confirm | 480 | In orde. |
+| update | 560 | In orde. Bij lange notes scrollen de notes en blijft de kaart binnen het scherm (736 van 800 px). |
+| identity, login, ssh-key | 480 | In orde. Bij identity (en handover en nieuwe agent) stond de keuzegroep 14 px ingesprongen: **gerepareerd**, zie hieronder. |
+| tag-details | 560 | Foutstaat: de tag bestond niet. Zie "Niet opgelost". |
+| cleanup | 560 | In orde. Een lange branchnaam wordt met een ellips afgekapt; dat is zo bedoeld. |
+| release | 560 | In orde. |
+| absorb, fixup, ignore | 560 | In orde. Bij ignore breekt het label "Only this file" over twee regels naast een heel lang pad. |
+| health | 560 | In orde. De kaart is 768 px hoog en scrolt zelf. |
+| sparse | 560 | Foutstaat (repository niet open in de voorbeelddata). Zie ook de focusrand hieronder. |
+| backport | 480 | In orde. |
+| create-tag | 420 | In orde. |
+| split | 560 | In orde. De keuzelijst per hunk is klein ("1. (no message yet)"). |
+| story, ask | 560 | In orde (beginstand, zonder Claude). |
+| repo-tour | 560 | **Gerepareerd**: zes tot zeven knoppen in één rij werden smal en hoog. Ze vallen nu over twee rijen. |
+| agent-share | 560 | In orde. |
+| issue-trackers, remotes, boundaries | 560 | In orde. |
+| apply-patch | 560 | **Gerepareerd**: een blauwe rand om de hele kaart, zie hieronder. |
+| issue, issue-close | 560 | In orde. |
+| rebase | 640 | In orde, maar de breedte is geen van de drie maten. |
+| config | 720 | In orde, maar de breedte is geen van de drie maten. |
+| merge-dossier | 1080 | Gedeeltelijk: de kaart en de koppen zijn gezien; het dossier zelf laadde niet met verzonnen data. De inhoud heeft zijn eigen spec. |
+| handover, new-agent, routine, task | 560 | In orde. |
+| pull-request | 560 | In orde. |
+| chain-rebase | 560 | In orde. |
+| clone, new-repository | 560 / 480 | In orde. |
+| diagnostics | 560 | In orde. |
+| sent (Show what is sent) | 560 | In orde. |
+| repro (bisect met script) | 560 | In orde. |
+
+#### Wat gerepareerd is
+
+- **`.message` in confirm en remove-worktree.** De gedeelde `.message` (leeg- en laadstand van een pagina, met `padding: var(--space-6)`) lekte via een lokale klasse met dezelfde naam in twee dialogen. Ze heten nu `.confirm__message` en `.remove__message`; de kaarten zijn 48 px lager (210 → 162 en 298 → 250).
+- **`.choice` (keuzegroep) had de standaardinspringing van een `fieldset`.** `_dialog.scss` zet nu `margin`, `padding` en `min-width` op 0. Dit raakt identity, handover, nieuwe agent en ook de ondertekeningsinstellingen (Settings), die niet bekeken zijn.
+- **Knoppen in `.dialog__actions` wrappen** in plaats van samen te knijpen (`flex-wrap: wrap`).
+- **Geen focusrand om de hele kaart** (`.cdk-dialog-container:focus-visible`): bij apply-patch en sparse staat `cdkFocusInitial` op een uitgeschakelde knop, waardoor de focus op de kaart valt en die een rand kreeg.
+
+#### Niet opgelost
+
+- Drie dialogen hebben een eigen breedte buiten 420/480/560: rebase (640), config (720) en merge-dossier (1080). Het zijn werkvensters met een lijst of tabel; laat ze zo, of voeg een vierde maat toe.
+- Veel dialogen zijn gewoon `.dialog` (480) zonder `--narrow` of `--wide`: merge, reset, askpass, mcp-confirm, identity, login, ssh-key, backport en new-repository. Dat is de middelste maat en geen fout.
+- tag-details toont bij een tag die niet bestaat "This folder does not exist (anymore)": een verwarrende tekst voor een tag. Niet gerepareerd, want het is een foutvertaling in de backend, geen stijl.
+- Niet gezien: de inhoud van merge-dossier met echte data, de resultaatstand van backport, repro, clone en new-repository (na het starten), en de voortgangsstanden van update. Daarvoor is een scenario nodig dat de dialoog echt uitvoert.

@@ -27,7 +27,7 @@ export interface RemoveChoice {
     @let w = context.worktree;
     <div class="dialog remove">
       <h2 id="remove-title" class="dialog__title">Remove the worktree {{ w.name }}?</h2>
-      <div id="remove-message" class="dialog__message message">
+      <div id="remove-message" class="dialog__message remove__message">
         <p>The folder <span class="mono">{{ w.path }}</span> is removed.</p>
         @if (w.changed > 0) {
           <p class="remove__warning">
@@ -56,7 +56,7 @@ export interface RemoveChoice {
     </div>
   `,
   styles: `
-    .message {
+    .remove__message {
       display: flex;
       flex-direction: column;
       gap: var(--space-2);

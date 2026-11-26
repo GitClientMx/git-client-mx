@@ -21,7 +21,7 @@ export interface ConfirmOptions {
   template: `
     <div class="dialog dialog--narrow confirm">
       <h2 id="confirm-title" class="dialog__title">{{ options.title }}</h2>
-      <p id="confirm-message" class="dialog__message message">{{ options.message }}</p>
+      <p id="confirm-message" class="dialog__message confirm__message">{{ options.message }}</p>
       <div class="dialog__actions">
         <button type="button" class="button" cdkFocusInitial (click)="ref.close(false)">Cancel</button>
         <button type="button" class="button button--primary" [class.button--danger]="options.danger" (click)="ref.close(true)">{{ options.confirm }}</button>
@@ -29,7 +29,7 @@ export interface ConfirmOptions {
     </div>
   `,
   styles: `
-    .message {
+    .confirm__message {
       white-space: pre-line;
     }
   `,
