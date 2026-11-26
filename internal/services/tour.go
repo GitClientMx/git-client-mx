@@ -123,8 +123,8 @@ func (s *TourService) Tour(ctx context.Context, root string, query TourQuery) (T
 		return Tour{}, err
 	}
 
-	hq := normalizeHotspotQuery(HotspotQuery(query))
-	query = TourQuery(hq)
+	hq := normalizeHotspotQuery(HotspotQuery{Months: query.Months, MaxCommits: query.MaxCommits})
+	query = TourQuery{Months: hq.Months, MaxCommits: hq.MaxCommits}
 
 	runner := s.workspace.git
 	head, err := runner.Head(ctx, root)

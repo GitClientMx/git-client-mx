@@ -42,6 +42,43 @@ const (
 	riskHighScore, riskMediumScore = 4, 2
 )
 
+// HotspotThresholds zijn de drempels van de risico-aanwijzing. Een veld op 0 (of lager) is de
+// standaardwaarde; een middelhoge drempel boven de hoge wordt naar de hoge teruggebracht.
+type HotspotThresholds struct {
+	// CommitsMedium en CommitsHigh zijn het aantal commits dat een bestand middelhoog en hoog maakt.
+	CommitsMedium int `json:"commitsMedium"`
+	CommitsHigh   int `json:"commitsHigh"`
+	// AuthorsMedium en AuthorsHigh zijn hetzelfde voor het aantal verschillende auteurs.
+	AuthorsMedium int `json:"authorsMedium"`
+	AuthorsHigh   int `json:"authorsHigh"`
+	// FixesMedium en FixesHigh zijn hetzelfde voor het aantal fix- en revert-commits.
+	FixesMedium int `json:"fixesMedium"`
+	FixesHigh   int `json:"fixesHigh"`
+	// LargeKB is vanaf hoeveel kilobyte een bestand groot heet.
+	LargeKB int `json:"largeKb"`
+}
+
+// resolved vult de standaardwaarden in en houdt elke middelhoge drempel onder de hoge.
+func (t HotspotThresholds) resolved() HotspotThresholds {
+	pick := func(value, fallback int) int {
+		if value <= 0 {
+			return fallback
+		}
+
+		return value
+	}
+
+	t.CommitsHigh = pick(t.CommitsHigh, churnHigh)
+	t.CommitsMedium = min(pick(t.CommitsMedium, churnMedium), t.CommitsHigh)
+	t.AuthorsHigh = pick(t.AuthorsHigh, authorsHigh)
+	t.AuthorsMedium = min(pick(t.AuthorsMedium, authorsMedium), t.AuthorsHigh)
+	t.FixesHigh = pick(t.FixesHigh, fixesHigh)
+	t.FixesMedium = min(pick(t.FixesMedium, fixesMedium), t.FixesHigh)
+	t.LargeKB = pick(t.LargeKB, sizeLarge>>10)
+
+	return t
+}
+
 // RiskLevel is de risico-aanwijzing van een bestand.
 type RiskLevel string
 
@@ -59,6 +96,12 @@ type HotspotQuery struct {
 	// MaxCommits is het grootste aantal commits dat meetelt, de nieuwste eerst; 0 is
 	// git.DefaultHotspotCommits.
 	MaxCommits int `json:"maxCommits"`
+	// FollowRenames telt de geschiedenis van een hernoemd bestand onder zijn nieuwe naam mee.
+	FollowRenames bool `json:"followRenames"`
+	// AllBranches telt de commits van alle lokale branches, niet alleen die van HEAD.
+	AllBranches bool `json:"allBranches"`
+	// Thresholds zijn de drempels van de risico-aanwijzing; leeg is de standaard.
+	Thresholds HotspotThresholds `json:"thresholds"`
 }
 
 // Hotspot is een bestand met zijn tellingen en risico-aanwijzing.
@@ -117,6 +160,8 @@ type hotspotCache struct {
 	query  HotspotQuery
 	day    string
 	report HotspotReport
+	// churn is de telling zelf; andere drempels rekenen er opnieuw mee, zonder git te vragen.
+	churn git.ChurnReport
 }
 
 // NewHotspotService maakt een HotspotService.
@@ -180,6 +225,7 @@ func normalizeHotspotQuery(query HotspotQuery) HotspotQuery {
 		query.MaxCommits = git.DefaultHotspotCommits
 	}
 	query.MaxCommits = min(query.MaxCommits, MaxHotspotCommits)
+	query.Thresholds = query.Thresholds.resolved()
 
 	return query
 }
@@ -200,30 +246,51 @@ func (s *HotspotService) report(ctx context.Context, root string, query HotspotQ
 	s.mu.Lock()
 	cached, ok := s.cache[root]
 	s.mu.Unlock()
-	if ok && cached.head == head.Commit && cached.query == query && cached.day == today {
-		return cached.report, nil
+	if ok && cached.head == head.Commit && cached.day == today {
+		if cached.query == query {
+			return cached.report, nil
+		}
+		// Alleen de drempels verschillen: de telling blijft gelden, het label wordt opnieuw berekend.
+		if countKey(cached.query) == countKey(query) {
+			report := buildHotspotReport(cached.churn, query.Months, query.Thresholds)
+			s.mu.Lock()
+			s.cache[root] = hotspotCache{head: head.Commit, query: query, day: today, report: report, churn: cached.churn}
+			s.mu.Unlock()
+
+			return report, nil
+		}
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, hotspotTimeout)
 	defer cancel()
 
 	now := time.Now()
-	churn, err := runner.FileChurns(ctx, root, git.HotspotOptions{Since: now.AddDate(0, -query.Months, 0), MaxCommits: query.MaxCommits})
+	churn, err := runner.FileChurns(ctx, root, git.HotspotOptions{
+		Since: now.AddDate(0, -query.Months, 0), MaxCommits: query.MaxCommits,
+		FollowRenames: query.FollowRenames, AllBranches: query.AllBranches,
+	})
 	if err != nil {
 		return HotspotReport{}, toError(err)
 	}
 
-	report := buildHotspotReport(churn, query.Months)
+	report := buildHotspotReport(churn, query.Months, query.Thresholds)
 
 	s.mu.Lock()
-	s.cache[root] = hotspotCache{head: head.Commit, query: query, day: today, report: report}
+	s.cache[root] = hotspotCache{head: head.Commit, query: query, day: today, report: report, churn: churn}
 	s.mu.Unlock()
 
 	return report, nil
 }
 
+// countKey is de vraag zonder de drempels: wat git moet tellen. De drempels veranderen alleen het label.
+func countKey(query HotspotQuery) HotspotQuery {
+	query.Thresholds = HotspotThresholds{}
+
+	return query
+}
+
 // buildHotspotReport past de regels toe op de tellingen en sorteert op risico.
-func buildHotspotReport(churn git.ChurnReport, months int) HotspotReport {
+func buildHotspotReport(churn git.ChurnReport, months int, thresholds HotspotThresholds) HotspotReport {
 	report := HotspotReport{
 		Files:     make([]Hotspot, 0, len(churn.Files)),
 		Total:     len(churn.Files),
@@ -233,7 +300,7 @@ func buildHotspotReport(churn git.ChurnReport, months int) HotspotReport {
 		Months:    months,
 	}
 	for _, file := range churn.Files {
-		report.Files = append(report.Files, scoreHotspot(file))
+		report.Files = append(report.Files, scoreHotspot(file, thresholds.resolved()))
 	}
 
 	slices.SortFunc(report.Files, func(a, b Hotspot) int {
@@ -247,43 +314,43 @@ func buildHotspotReport(churn git.ChurnReport, months int) HotspotReport {
 	return report
 }
 
-// scoreHotspot geeft een bestand zijn risico-aanwijzing uit de vaste regels: veel commits, veel
+// scoreHotspot geeft een bestand zijn risico-aanwijzing uit de regels en drempels th (resolved): veel commits, veel
 // auteurs, veel fixes en reverts, en een groot bestand. Het niveau volgt uit de som van de punten.
-func scoreHotspot(file git.FileChurn) Hotspot {
+func scoreHotspot(file git.FileChurn, th HotspotThresholds) Hotspot {
 	hotspot := Hotspot{
 		Path: file.Path, Commits: file.Commits, Authors: file.Authors, Fixes: file.Fixes, Reverts: file.Reverts,
 		Added: file.Added, Deleted: file.Deleted, Size: file.Size, LastChange: file.LastChange, Reasons: []string{},
 	}
 
 	switch {
-	case file.Commits >= churnHigh:
+	case file.Commits >= th.CommitsHigh:
 		hotspot.Score += 2
 		hotspot.Reasons = append(hotspot.Reasons, fmt.Sprintf("changed in %d commits", file.Commits))
-	case file.Commits >= churnMedium:
+	case file.Commits >= th.CommitsMedium:
 		hotspot.Score++
 		hotspot.Reasons = append(hotspot.Reasons, fmt.Sprintf("changed in %d commits", file.Commits))
 	}
 
 	switch {
-	case file.Authors >= authorsHigh:
+	case file.Authors >= th.AuthorsHigh:
 		hotspot.Score += 2
 		hotspot.Reasons = append(hotspot.Reasons, fmt.Sprintf("%d different authors", file.Authors))
-	case file.Authors >= authorsMedium:
+	case file.Authors >= th.AuthorsMedium:
 		hotspot.Score++
 		hotspot.Reasons = append(hotspot.Reasons, fmt.Sprintf("%d different authors", file.Authors))
 	}
 
 	corrections := file.Fixes + file.Reverts
 	switch {
-	case corrections >= fixesHigh || (corrections >= 3 && corrections*fixShare >= file.Commits):
+	case corrections >= th.FixesHigh || (corrections >= 3 && corrections*fixShare >= file.Commits):
 		hotspot.Score += 2
 		hotspot.Reasons = append(hotspot.Reasons, fmt.Sprintf("%d fix or revert commits", corrections))
-	case corrections >= fixesMedium:
+	case corrections >= th.FixesMedium:
 		hotspot.Score++
 		hotspot.Reasons = append(hotspot.Reasons, fmt.Sprintf("%d fix or revert commits", corrections))
 	}
 
-	if file.Size >= sizeLarge {
+	if file.Size >= int64(th.LargeKB)<<10 {
 		hotspot.Score++
 		hotspot.Reasons = append(hotspot.Reasons, fmt.Sprintf("large file (%d kB)", file.Size>>10))
 	}
