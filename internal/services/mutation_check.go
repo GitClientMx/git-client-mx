@@ -11,14 +11,16 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"git-client-mx/internal/git"
 )
 
-// Mutatiecheck op nieuwe tests (nice 69, eerste stap): draait de tests van een agent-branch opnieuw
-// op een kopie van de code waarin op de regels die de branch veranderde een vergelijkingsoperator is
-// omgedraaid (`<` wordt `>=`, `==` wordt `!=`). Een mutatie die de tests niet laat falen, overleeft:
-// op die regel controleert geen test iets.
+// Mutatiecheck op nieuwe tests (nice 69): draait de tests van een agent-branch opnieuw op een kopie
+// van de code waarin op de regels die de branch veranderde iets is omgedraaid: een vergelijking
+// (`<` wordt `>=`), `&&` wordt `||`, een grens schuift met 1, of een `return` geeft de nulwaarde.
+// Bij meer plaatsen dan de limiet gaan de plaatsen met de grootste kans te overleven voor. Een
+// mutatie die de tests niet laat falen, overleeft: op die regel controleert geen test iets.
 //
 // Het is een hulp en geen oordeel. Een overlevende mutatie bewijst niet altijd een slechte test: de
 // omgedraaide regel kan dode code zijn, of de uitkomst kan aantoonbaar gelijk blijven (een
@@ -73,7 +75,7 @@ const (
 type MutationResult struct {
 	File string `json:"file"`
 	Line int    `json:"line"`
-	// Original en Replacement zijn de operator voor en na ("<" en ">=").
+	// Original en Replacement zijn de tekst voor en na ("<" en ">=", of "n" en "0"), ingekort.
 	Original    string `json:"original"`
 	Replacement string `json:"replacement"`
 	// Snippet is de regel waar de mutatie stond.
@@ -322,7 +324,7 @@ func (s *MutationService) mutate(ctx context.Context, root string, dossier Merge
 		candidates = append(candidates, findMutationSites(name, src, changed[name])...)
 	}
 
-	planned := candidates[:min(len(candidates), r.state.Max)]
+	planned := pickMutations(candidates, r.state.Max)
 	s.mu.Lock()
 	r.state.TestFiles, r.state.OtherFiles = tests, other
 	r.state.Candidates, r.state.Planned = len(candidates), len(planned)
@@ -349,7 +351,7 @@ func (s *MutationService) mutate(ctx context.Context, root string, dossier Merge
 // try draait de tests van het pakket van site met de operator omgedraaid. De eerste keer per pakket
 // draaien ze eerst zonder mutatie: falen ze dan al, of zijn er geen, dan zegt een mutatie niets.
 func (s *MutationService) try(ctx context.Context, worktree string, site mutationSite, baselines map[string]string) MutationResult {
-	result := MutationResult{File: site.File, Line: site.Line, Original: site.Original, Replacement: site.Replacement, Snippet: site.Snippet}
+	result := MutationResult{File: site.File, Line: site.Line, Original: shorten(site.Original, 60), Replacement: shorten(site.Replacement, 60), Snippet: site.Snippet}
 
 	file := filepath.Join(worktree, filepath.FromSlash(site.File))
 	module, pkg, ok := goPackageOf(worktree, site.File)
@@ -487,4 +489,17 @@ func lineWith(text, needle string) string {
 	}
 
 	return ""
+}
+
+// shorten kort text in tot hoogstens limit bytes, op een tekengrens.
+func shorten(text string, limit int) string {
+	if len(text) <= limit {
+		return text
+	}
+	cut := limit
+	for cut > 0 && !utf8.RuneStart(text[cut]) {
+		cut--
+	}
+
+	return text[:cut] + "…"
 }

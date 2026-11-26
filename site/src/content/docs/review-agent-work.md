@@ -93,7 +93,7 @@ mechanism as for [comments from a forge](../agent-cockpit/#the-comments-of-the-r
 After a few rounds you no longer know which of your comments the agent dealt with. The dossier works it out for each comment, and
 writes it under the comment:
 
-- **open**: the line is still there as you saw it (*still open*);
+- **open**: the line is still there as you saw it (*still open*). A block of lines that git sees as moved, within the file or to another file, is not a change: the comment follows it;
 - **addressed**: a later commit on the branch changed or removed that line, shown as *addressed in* the hash and subject of that commit;
 - **unknown**, with the reason: the app cannot follow the line, for example because the file is binary, did not exist yet when you
   commented, or the commit is gone after the branch was rewritten. An unknown comment is listed under **Open**, because it needs your attention.
@@ -110,7 +110,7 @@ In the review dossier (**Dossiers** → the agent) the comments also sit in the 
 are about, blue for yours and amber for the findings of Claude’s review in the merge queue, with the state (*open*, *addressed*)
 or the severity on the right. Hover over a row to read the whole text. A comment on a range of lines sits under its last line.
 
-What it does not do yet: follow a line through code that was moved to another file or merged, take answers from the agent, or let you
+What it does not do yet: follow a line through code that was merged or moved in pieces smaller than git recognises as a block, take answers from the agent, or let you
 write a comment in the dossier itself (select lines in Compare to write one).
 
 ## See what changed since the last round
@@ -152,12 +152,12 @@ buttons: they take time, so they never run on their own.
 ### Check the tests
 
 This is a small **mutation test**. The idea: if you break the code on purpose and no test notices, the tests do not
-really check that line. **Check the tests** (its button is **Run the check**) takes the lines the branch changed, flips a comparison on them one at a
-time (`<` becomes `>=`, `==` becomes `!=`) in a temporary copy, and runs the Go tests of that package. A mutation that
+really check that line. **Check the tests** (its button is **Run the check**) takes the lines the branch changed, changes one thing at a
+time in a temporary copy (a comparison flips: `<` becomes `>=`; `&&` becomes `||`; a number in a comparison moves by one; a `return` gives the zero value), and runs the Go tests of that package. A mutation that
 the tests catch is fine. One that *survived* is a place to look. The result reads *2 of 5 mutations survived*, with
 the file and line of each.
 
-- **Only Go.** Changed code in other languages is mentioned, not mutated. Only comparison operators are flipped.
+- **Only Go.** Changed code in other languages is mentioned, not mutated. When there are more places than your limit, the ones most likely to go unnoticed are tried first (boundaries before comparisons).
 - **Limits.** At most 10 mutations by default (you can set up to 50), 2 minutes per mutation, 20 minutes in total,
   one run at a time per repository. **Stop** cancels it.
 - **A survivor is a hint, not a verdict.** Some changes cannot be told apart by any test, and the line may be dead
@@ -195,7 +195,7 @@ part of the cockpit and described under [the merge queue](../merge-queue/#two-ag
   dossier says so under **Why**.
 - **Compare with Claude is missing.** It needs a recorded request and an API key in **Settings**.
 - **Run these does nothing for my tests.** Only Go tests can be run. The heading says how many of the listed tests can.
-- **Check the tests finds nothing to mutate.** The branch changed no Go comparison. The result says *Nothing to try: the changed Go lines have no comparison (< or ==) to flip*, and lists what was left out.
+- **Check the tests finds nothing to mutate.** The branch changed no Go comparison, `&&` or `||`, number or return. The result says *Nothing to try: the changed Go lines have no comparison, && or ||, number or return to change*, and lists what was left out.
 - **Try to break it says Unverified.** Only Go can be verified, and only when the adversary added a new test file that
   can be run.
 

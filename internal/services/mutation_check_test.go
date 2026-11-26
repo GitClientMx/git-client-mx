@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"os"
 	"reflect"
@@ -49,24 +50,106 @@ func TestFindMutationSitesOnlyOnChangedLines(t *testing.T) {
 	sites := findMutationSites("p.go", src, map[int]bool{5: true, 7: true})
 	var got []string
 	for _, site := range sites {
-		got = append(got, site.Original+">"+site.Replacement)
+		got = append(got, site.Kind+"|"+site.Original+"|"+site.Replacement)
 	}
-	if want := []string{"==>!=", ">=><", "!=>=="}; !reflect.DeepEqual(got, want) {
+	want := []string{
+		"return|a == 1|false", "comparison|==|!=", "boundary|1|2",
+		"return|a >= b && b != 2|false", "comparison|>=|<", "logical|&&|||", "comparison|!=|==", "boundary|2|3",
+	}
+	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("sites = %v, want %v (line 4 is not changed)", got, want)
 	}
 	if sites[0].Line != 5 || sites[0].Snippet != "return a == 1" {
 		t.Errorf("first site = %+v", sites[0])
 	}
 
-	mutated, err := applyMutation(src, sites[1])
+	mutated, err := applyMutation(src, sites[4])
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(mutated), "return a < b && b != 2") {
 		t.Errorf("mutated source:\n%s", mutated)
 	}
-	if _, err := applyMutation([]byte("package p\n"), sites[1]); err == nil {
+	if _, err := applyMutation([]byte("package p\n"), sites[4]); err == nil {
 		t.Error("a source that does not match must not be mutated")
+	}
+}
+
+func TestFindMutationSitesReturnsTheZeroValueOfTheResult(t *testing.T) {
+	t.Parallel()
+
+	src := []byte(`package p
+
+func a() int { return 7 }
+func b() string { return "x" }
+func c() error { return errors.New("x") }
+func d() *int { return nil2() }
+func e() []int { return s }
+func f() (int, error) { return 1, nil }
+func g() (n int) { return 4 }
+func h() T { return T{} }
+func i() func() int {
+	return func() int { return 5 }
+}
+func j() int { return 0x1f }
+`)
+	lines := map[int]bool{}
+	for n := 1; n <= 15; n++ {
+		lines[n] = true
+	}
+
+	var got []string
+	for _, site := range findMutationSites("p.go", src, lines) {
+		if site.Kind == mutationReturn {
+			got = append(got, site.Original+"|"+site.Replacement)
+		}
+	}
+	// Twee resultaten, benoemde resultaten en een eigen type slaan we over; "return 0x1f" wordt 0 en de
+	// geneste functie krijgt zijn eigen nulwaarde.
+	want := []string{"7|0", `"x"|""`, `errors.New("x")|nil`, "nil2()|nil", "s|nil", "5|0", "0x1f|0"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("returns = %v, want %v", got, want)
+	}
+}
+
+func TestFindMutationSitesLeavesNonDecimalBoundariesAlone(t *testing.T) {
+	t.Parallel()
+
+	src := []byte("package p\n\nfunc a(n int) bool { return n < 0x10 || n > 1_000 || n == 2 }\n")
+
+	var boundaries []string
+	for _, site := range findMutationSites("p.go", src, map[int]bool{3: true}) {
+		if site.Kind == mutationBoundary {
+			boundaries = append(boundaries, site.Original+">"+site.Replacement)
+		}
+	}
+	if want := []string{"2>3"}; !reflect.DeepEqual(boundaries, want) {
+		t.Errorf("boundaries = %v, want %v", boundaries, want)
+	}
+}
+
+func TestPickMutationsPrefersLikelySurvivorsAndSpreads(t *testing.T) {
+	t.Parallel()
+
+	sites := []mutationSite{
+		{File: "a.go", Line: 1, Offset: 1, Kind: mutationComparison},
+		{File: "a.go", Line: 1, Offset: 2, Kind: mutationBoundary},
+		{File: "a.go", Line: 1, Offset: 3, Kind: mutationLogical},
+		{File: "a.go", Line: 2, Offset: 20, Kind: mutationComparison},
+		{File: "b.go", Line: 1, Offset: 5, Kind: mutationComparison},
+	}
+
+	var got []string
+	for _, site := range pickMutations(sites, 3) {
+		got = append(got, fmt.Sprintf("%s:%d:%s", site.File, site.Line, site.Kind))
+	}
+	// De grens eerst; daarna wint een andere regel het van `&&` op dezelfde regel, en een ander bestand van beide.
+	want := []string{"a.go:1:boundary", "a.go:2:comparison", "b.go:1:comparison"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("picked = %v, want %v", got, want)
+	}
+	if all := pickMutations(sites, 10); len(all) != len(sites) {
+		t.Errorf("under the limit everything stays: %d", len(all))
 	}
 }
 
@@ -123,7 +206,7 @@ func outcomesOf(run *MutationRun) map[string]string {
 	got := map[string]string{}
 	for _, result := range run.Results {
 		name, _, _ := strings.Cut(result.Snippet, " {")
-		got[name] = result.Outcome
+		got[name+" | "+result.Original+" > "+result.Replacement] = result.Outcome
 	}
 
 	return got
@@ -145,15 +228,22 @@ func TestMutationCheckKillsAndSurvivesWithRealGoTests(t *testing.T) {
 	if run.Phase != MutationDone || run.Problem != "" {
 		t.Fatalf("run = %+v", run)
 	}
+	// Elke functie krijgt drie mutaties (twee bij Eq, die geen getal heeft): de vergelijking, de grens
+	// en de nulwaarde. Een grens van 3 naar 4 merkt de test van Small niet op.
 	want := map[string]string{
-		"func Small(n int) bool": MutationKilled,
-		"func Big(n int) bool":   MutationKilled,
-		"func Eq(a, b int) bool": MutationSurvived,
+		"func Small(n int) bool | n < 3 > false":  MutationKilled,
+		"func Small(n int) bool | < > >=":         MutationKilled,
+		"func Small(n int) bool | 3 > 4":          MutationSurvived,
+		"func Big(n int) bool | n > 10 > false":   MutationKilled,
+		"func Big(n int) bool | > > <=":           MutationKilled,
+		"func Big(n int) bool | 10 > 11":          MutationKilled,
+		"func Eq(a, b int) bool | a == b > false": MutationSurvived,
+		"func Eq(a, b int) bool | == > !=":        MutationSurvived,
 	}
 	if got := outcomesOf(run); !reflect.DeepEqual(got, want) {
 		t.Errorf("outcomes = %v, want %v", got, want)
 	}
-	if run.Killed != 2 || run.Survived != 1 || run.Candidates != 3 || run.Skipped != 0 || run.TestFiles != 1 || run.Max != DefaultMaxMutations {
+	if run.Killed != 5 || run.Survived != 3 || run.Candidates != 8 || run.Skipped != 0 || run.TestFiles != 1 || run.Max != DefaultMaxMutations {
 		t.Errorf("counts = %+v", run)
 	}
 	for _, result := range run.Results {
@@ -186,8 +276,11 @@ func TestMutationCheckStopsAtTheLimit(t *testing.T) {
 	}
 	run := waitForMutations(t, s, q.root)
 
-	if len(run.Results) != 1 || run.Planned != 1 || run.Candidates != 3 || run.Skipped != 2 {
+	if len(run.Results) != 1 || run.Planned != 1 || run.Candidates != 8 || run.Skipped != 7 {
 		t.Errorf("run = %+v", run)
+	}
+	if got := run.Results[0]; got.Original != "3" || got.Replacement != "4" {
+		t.Errorf("with room for one, the boundary goes first: %+v", got)
 	}
 	if err := s.Start(context.Background(), q.root, one, HardMaxMutations+1); err == nil {
 		t.Error("a limit above the maximum must be refused")
@@ -236,17 +329,21 @@ func TestMutationCheckClassifiesOutcomes(t *testing.T) {
 	for _, r := range result.Results {
 		got = append(got, r.Outcome)
 	}
-	if want := []string{MutationNotCompiling, MutationKilled, MutationSurvived}; !reflect.DeepEqual(got, want) {
+	want := []string{MutationNotCompiling, MutationKilled}
+	for len(want) < 8 {
+		want = append(want, MutationSurvived)
+	}
+	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("outcomes = %v, want %v", got, want)
 	}
 	if !strings.Contains(result.Results[0].Detail, "invalid operation") {
 		t.Errorf("compile detail = %q", result.Results[0].Detail)
 	}
-	if result.NotCompiling != 1 || result.Killed != 1 || result.Survived != 1 {
+	if result.NotCompiling != 1 || result.Killed != 1 || result.Survived != 6 {
 		t.Errorf("counts = %+v", result)
 	}
-	if calls != 4 {
-		t.Errorf("runs = %d, want 4: one baseline per package and one per mutation", calls)
+	if calls != 9 {
+		t.Errorf("runs = %d, want 9: one baseline per package and one per mutation", calls)
 	}
 }
 
@@ -267,7 +364,7 @@ func TestMutationCheckIgnoresPackagesThatAlreadyFail(t *testing.T) {
 	}
 	result := waitForMutations(t, s, q.root)
 
-	if result.Failing != 3 || result.Killed != 0 || result.Survived != 0 {
+	if result.Failing != 8 || result.Killed != 0 || result.Survived != 0 {
 		t.Errorf("counts = %+v", result)
 	}
 }

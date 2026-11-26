@@ -1,5 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 
 import { AssistantStore } from '../../core/state/assistant-store';
 import { RepositoryStore } from '../../core/state/repository-store';
@@ -38,6 +38,12 @@ export class ReadOrderList {
   /** De branch waar de vinkjes bij horen. */
   readonly branch = input.required<string>();
   readonly source = input.required<ReadSource>();
+  /** Het bestand waarvan de diff nu naast de lijst staat; leeg als er geen diff naast staat. */
+  readonly selected = input<string | null>(null);
+  /** Staat er een diff naast de lijst? Dan wordt een bestandsnaam een knop die `openFile` afgeeft. */
+  readonly openable = input(false);
+  /** De gebruiker koos een bestand om zijn diff te zien. */
+  readonly openFile = output<string>();
 
   protected readonly order = signal<ReadOrder | null>(null);
   protected readonly error = signal<string | null>(null);

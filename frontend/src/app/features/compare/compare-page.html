@@ -206,7 +206,7 @@
         <div class="files__body">
           @if (shownView() === 'order' && readBranch(); as branch) {
             @if (readSource(); as source) {
-              <app-read-order [branch]="branch" [source]="source" />
+              <app-read-order [branch]="branch" [source]="source" [openable]="true" [selected]="store.selectedFile()?.path ?? null" (openFile)="chooseFile($event)" />
             }
           } @else if (store.commitLoading()) {
             <p class="files__more">Loading the commit…</p>

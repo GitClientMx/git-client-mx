@@ -9,7 +9,7 @@ export function mutationSummary(run: MutationRun): string {
   if (total === 0) {
 
     // Zonder plaatsen in de gewijzigde regels is er niets geprobeerd; dat is iets anders dan mutaties zonder oordeel.
-    return run.candidates === 0 ? 'Nothing to try: the changed Go lines have no comparison (< or ==) to flip' : 'No mutation gave a verdict';
+    return run.candidates === 0 ? 'Nothing to try: the changed Go lines have no comparison, && or ||, number or return to change' : 'No mutation gave a verdict';
   }
 
   return `${run.survived} of ${plural(total, 'mutation')} survived`;
