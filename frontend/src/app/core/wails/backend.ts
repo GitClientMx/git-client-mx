@@ -538,6 +538,9 @@ export { CIState } from '@bindings/git-client-mx/internal/forge';
 export { AttentionKind, IgnoreScope, MergeOutlookKind, PatchKind, RiskLevel } from '@bindings/git-client-mx/internal/services';
 
 /** De CI-status per commit-hash; een commit zonder status staat er niet in. */
+/** Het ritme van een routine: alleen op verzoek, dagelijks (`daily@09:30` na een vast tijdstip), of na elke merge in de hoofdbranch. */
+export type RoutineSchedule = '' | 'daily' | `daily@${string}` | 'after_merge';
+
 export type CiStatuses = Partial<Record<string, CIState>>;
 /** De handtekening per commit-hash; een commit zonder handtekening staat er niet in. */
 export type Signatures = Partial<Record<string, Signature>>;
@@ -798,6 +801,24 @@ export class Backend {
   resumeRoutine(root: string, id: string): Promise<void> {
 
     return call(() => RoutineService.Resume(root, id));
+  }
+
+  /** Voegt een eigen routine toe en geeft zijn ID. */
+  addRoutine(root: string, title: string, task: string, schedule: RoutineSchedule): Promise<string> {
+
+    return call(() => RoutineService.Add(root, title, task, schedule));
+  }
+
+  /** Schrapt een eigen routine; de ingebouwde en een routine met een open branch weigeren. */
+  removeRoutine(root: string, id: string): Promise<void> {
+
+    return call(() => RoutineService.Remove(root, id));
+  }
+
+  /** Stelt het ritme van een routine in: op verzoek, dagelijks of na een merge. */
+  setRoutineSchedule(root: string, id: string, schedule: RoutineSchedule): Promise<void> {
+
+    return call(() => RoutineService.SetSchedule(root, id, schedule));
   }
 
   /** Stelt in hoeveel open routine-branches de repository hoogstens heeft. */

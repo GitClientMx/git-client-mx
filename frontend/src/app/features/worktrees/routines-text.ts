@@ -7,7 +7,17 @@ import { plural } from '../../shared/format';
  */
 export function routineStatus(routine: RoutineInfo): string {
 
-  const parts: string[] = [routine.lastRun === null ? 'never ran' : `last ran ${routine.lastRun.toLocaleString()}`];
+  const parts: string[] = [];
+
+  if (routine.schedule.startsWith('daily@')) {
+    parts.push(`runs every day at ${routine.schedule.slice('daily@'.length)}`);
+  } else if (routine.schedule === 'daily') {
+    parts.push('runs every day');
+  } else if (routine.schedule === 'after_merge') {
+    parts.push('runs after every merge');
+  }
+
+  parts.push(routine.lastRun === null ? 'never ran' : `last ran ${routine.lastRun.toLocaleString()}`);
 
   if (routine.lastResult === 'nothing') {
     parts.push('last run: nothing found');

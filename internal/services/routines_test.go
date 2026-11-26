@@ -405,3 +405,135 @@ func TestRoutineEditAndPause(t *testing.T) {
 		t.Errorf("na Pause = %+v", info)
 	}
 }
+
+func TestRoutineAddAndRemoveCustomRoutines(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	ctx := context.Background()
+
+	id, err := r.service.Add(ctx, r.root, " Update deps ", "Update one dependency", ScheduleManual)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info := r.info(id); info.Builtin || info.Title != "Update deps" || !info.CanRun {
+		t.Errorf("info = %+v", info)
+	}
+
+	if _, err := r.service.Add(ctx, r.root, "", "x", ScheduleManual); err == nil {
+		t.Error("Add zonder titel gaf geen fout")
+	}
+	if _, err := r.service.Add(ctx, r.root, "x", "y", "weekly"); err == nil {
+		t.Error("Add met een onbekend ritme gaf geen fout")
+	}
+	if err := r.service.Remove(ctx, r.root, BuiltinRoutineTests); err == nil {
+		t.Error("de ingebouwde routine is geschrapt")
+	}
+
+	r.run(id)
+	if err := r.service.Remove(ctx, r.root, id); err == nil {
+		t.Error("een routine met een open branch is geschrapt")
+	}
+}
+
+func TestRoutineRemoveDeletesWithoutOpenBranch(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	ctx := context.Background()
+	id, err := r.service.Add(ctx, r.root, "Temp", "Do it", ScheduleManual)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.service.Remove(ctx, r.root, id); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(r.list().Routines); got != 1 {
+		t.Errorf("routines = %d, wil 1", got)
+	}
+	assertCode(t, r.service.Remove(ctx, r.root, id), CodeNotFound)
+}
+
+func TestDailyRoutineIsDueAfterADay(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	ctx := context.Background()
+	if err := r.service.SetSchedule(ctx, r.root, BuiltinRoutineTests, ScheduleDaily); err != nil {
+		t.Fatal(err)
+	}
+	if info := r.info(BuiltinRoutineTests); info.Schedule != ScheduleDaily || info.Due {
+		t.Fatalf("meteen na het instellen: %+v", info)
+	}
+
+	r.clock = r.clock.Add(25 * time.Hour)
+	if !r.info(BuiltinRoutineTests).Due {
+		t.Fatal("na 25 uur niet aan de beurt")
+	}
+
+	started := r.run(BuiltinRoutineTests)
+	r.statuses.set(started.Paths[0], AgentDone, "nothing")
+	r.clock = r.clock.Add(25 * time.Hour)
+	if info := r.info(BuiltinRoutineTests); !info.Due {
+		t.Errorf("een dag na de run niet aan de beurt: %+v", info)
+	}
+}
+
+func TestAfterMergeRoutineIsDueWhenMainMovesOn(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	ctx := context.Background()
+	if err := r.service.SetSchedule(ctx, r.root, BuiltinRoutineTests, ScheduleAfterMerge); err != nil {
+		t.Fatal(err)
+	}
+	if r.info(BuiltinRoutineTests).Due {
+		t.Fatal("aan de beurt zonder merge")
+	}
+
+	r.commitIn(r.root, "merged.txt", "x")
+	if !r.info(BuiltinRoutineTests).Due {
+		t.Fatal("niet aan de beurt na een nieuwe commit op main")
+	}
+
+	r.run(BuiltinRoutineTests)
+	if r.info(BuiltinRoutineTests).Due {
+		t.Error("nog aan de beurt direct na de run")
+	}
+}
+
+func TestDailyRoutineWithATimeIsDueAfterThatTime(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	ctx := context.Background()
+	// De klok staat op 3:00 en loopt per aanroep een minuut op.
+	if err := r.service.SetSchedule(ctx, r.root, BuiltinRoutineTests, "daily@06:30"); err != nil {
+		t.Fatal(err)
+	}
+	if r.info(BuiltinRoutineTests).Due {
+		t.Fatal("voor 6:30 aan de beurt")
+	}
+
+	r.clock = time.Date(2026, 11, 21, 6, 40, 0, 0, time.UTC)
+	started := r.run(BuiltinRoutineTests)
+	r.statuses.set(started.Paths[0], AgentDone, "nothing")
+	if r.info(BuiltinRoutineTests).Due {
+		t.Error("direct na de run van vandaag weer aan de beurt")
+	}
+
+	r.clock = time.Date(2026, 11, 22, 6, 0, 0, 0, time.UTC)
+	if r.info(BuiltinRoutineTests).Due {
+		t.Error("morgen voor 6:30 aan de beurt")
+	}
+	r.clock = time.Date(2026, 11, 22, 6, 35, 0, 0, time.UTC)
+	if !r.info(BuiltinRoutineTests).Due {
+		t.Error("morgen na 6:30 niet aan de beurt")
+	}
+
+	for _, bad := range []string{"daily@25:00", "daily@6:30", "daily@", "weekly"} {
+		if err := r.service.SetSchedule(ctx, r.root, BuiltinRoutineTests, bad); err == nil {
+			t.Errorf("ritme %q werd geaccepteerd", bad)
+		}
+	}
+}

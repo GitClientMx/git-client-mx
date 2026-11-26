@@ -18,7 +18,7 @@ import { issueAgentName, issueTask, parseIssueNumber } from './issue-task';
 import { askRoutine } from './routine-dialog';
 import { askTask } from './task-dialog';
 import { askHandover } from './handover-dialog';
-import { AgentState, Backend, BoundaryFile, QueuedTask, QueueItem, RoutineInfo, SemanticWarning, StartedTask, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
+import { AgentState, Backend, BoundaryFile, QueuedTask, QueueItem, RoutineInfo, RoutineSchedule, SemanticWarning, StartedTask, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
 import { toAppError } from '../../core/wails/app-error';
 import { describeError } from '../../core/wails/error-messages';
 import { confirmChainRebase } from './chain-rebase-dialog';
@@ -376,22 +376,51 @@ export class WorktreeActions {
    * Draait een routine (80): maakt zijn worktree en begint Claude Code erin, zoals bij een taak uit de rij.
    * De agent mag alleen een branch voorstellen; die komt in de merge-wachtrij als hij klaar meldt.
    */
-  async runRoutine(routine: RoutineInfo): Promise<void> {
+  async runRoutine(routine: RoutineInfo): Promise<boolean> {
 
     const started = await this.routines.run(routine);
 
-    if (started !== null) {
-      await this.openStarted(started);
+    if (started === null) {
+      return false;
     }
+
+    await this.openStarted(started);
+
+    return true;
   }
 
   /** Past de titel en de opdracht van een routine aan. */
   async editRoutine(routine: RoutineInfo): Promise<void> {
 
-    const choice = await askRoutine(this.dialog, { title: routine.title, task: routine.task });
+    const choice = await askRoutine(this.dialog, { title: routine.title, task: routine.task, schedule: routine.schedule as RoutineSchedule });
+
+    if (choice !== null && (await this.routines.edit(routine, choice.title, choice.task)) && choice.schedule !== routine.schedule) {
+      await this.routines.setSchedule(routine, choice.schedule);
+    }
+  }
+
+  /** Voegt een eigen routine toe. */
+  async addRoutine(): Promise<void> {
+
+    const choice = await askRoutine(this.dialog, { title: '', task: '', schedule: '' }, true);
 
     if (choice !== null) {
-      await this.routines.edit(routine, choice.title, choice.task);
+      await this.routines.add(choice.title, choice.task, choice.schedule);
+    }
+  }
+
+  /** Schrapt een eigen routine, na een vraag. */
+  async removeRoutine(routine: RoutineInfo): Promise<void> {
+
+    const ok = await confirm(this.dialog, {
+      title: 'Remove routine',
+      message: `Remove "${routine.title}"? Its earlier branches stay as they are.`,
+      confirm: 'Remove',
+      danger: true,
+    });
+
+    if (ok) {
+      await this.routines.remove(routine);
     }
   }
 

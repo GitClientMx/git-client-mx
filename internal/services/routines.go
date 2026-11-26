@@ -20,7 +20,10 @@ import (
 // ingezet), en daar toetst de wachtrij hem zoals elke andere branch. Er landt nooit iets zonder dat
 // de gebruiker het mergt.
 //
-// De eerste stap kent alleen Run now: geen planner en geen ritme. Twee beperkingen houden de
+// Een routine heeft een ritme: alleen op verzoek, dagelijks of na een merge. De app plant niets
+// buiten zichzelf: List zegt per routine of hij aan de beurt is (RoutineInfo.Due) en de frontend
+// start hem dan, alleen terwijl de app open staat. Eigen routines zijn toe te voegen en te schrappen.
+// Twee beperkingen houden de
 // branches in toom: hoogstens MaxOpen open routine-branches per repository, en een routine start
 // niet zolang zijn vorige branch open staat. Een routine waarvan de laatste routineRejectLimit
 // branches allemaal werden afgewezen (de gebeurtenissen van LessonService), pauzeert zichzelf en
@@ -37,6 +40,17 @@ const (
 	maxRoutineRuns = 20
 	// maxBoundaryLines is hoeveel grenzen de opdracht van een routine opsomt.
 	maxBoundaryLines = 30
+	// maxRoutines is hoeveel routines een repository hoogstens heeft, de ingebouwde meegeteld.
+	maxRoutines = 20
+	// dailyInterval is de tijd tussen twee runs van een dagelijkse routine.
+	dailyInterval = 24 * time.Hour
+)
+
+// De ritmes van een routine.
+const (
+	ScheduleManual     = ""
+	ScheduleDaily      = "daily"
+	ScheduleAfterMerge = "after_merge"
 )
 
 // CodeRoutineBlocked betekent dat een routine nu niet start; Detail zegt waarom.
@@ -72,6 +86,10 @@ type RoutineInfo struct {
 	// "proposed", "merged", "rejected" of "gone"; leeg zonder run.
 	LastRun    *time.Time `json:"lastRun"`
 	LastResult string     `json:"lastResult"`
+	// Schedule is het ritme (ScheduleManual, ScheduleDaily, "daily@HH:MM" voor een vast tijdstip, of ScheduleAfterMerge). Due is waar als de
+	// routine volgens zijn ritme nu aan de beurt is én kan starten; dan start de app hem.
+	Schedule string `json:"schedule"`
+	Due      bool   `json:"due"`
 	// Rejected is hoeveel van zijn laatste branches achter elkaar werden afgewezen.
 	Rejected int `json:"rejected"`
 	// CanRun zegt of Run now nu kan; anders staat in WhyNot waarom niet.
@@ -161,6 +179,9 @@ type routineView struct {
 	open     int
 	max      int
 	pausedBy []string
+	// head is de commit van de hoofdbranch; now het moment van beoordelen.
+	head string
+	now  time.Time
 }
 
 // List geeft de routines van de repository in root. De ingebouwde staat er altijd bij. Heeft een
@@ -218,6 +239,7 @@ func (s *RoutineService) Run(ctx context.Context, root, id string) (StartedTask,
 		return StartedTask{}, err
 	}
 
+	routine.SeenHead = view.head
 	run := settings.RoutineRun{Branch: agentBranchPrefix + name, Path: paths[0], Started: s.now().UTC()}
 	if branches, err := s.workspace.git.Branches(ctx, root); err == nil {
 		for _, b := range branches {
@@ -242,23 +264,9 @@ func (s *RoutineService) Run(ctx context.Context, root, id string) (StartedTask,
 
 // Edit past de opdracht en de titel van de routine met dit ID aan.
 func (s *RoutineService) Edit(ctx context.Context, root, id, title, task string) error {
-	title = strings.TrimSpace(title)
-	switch {
-	case title == "":
-		return invalidArgument("give the routine a title")
-	case utf8.RuneCountInString(title) > MaxTaskTitle:
-		return invalidArgument("the title is too long")
-	}
-	task, err := validTask(task)
+	title, task, err := validRoutine(title, task)
 	if err != nil {
 		return err
-	}
-	if task == "" {
-		return invalidArgument("describe what the routine should do")
-	}
-	// Ruimte voor de grenzen die Run erbij zet.
-	if utf8.RuneCountInString(task) > MaxAgentTask-routineTaskReserve {
-		return invalidArgument(fmt.Sprintf("the task is longer than %d characters", MaxAgentTask-routineTaskReserve))
 	}
 
 	return s.update(ctx, root, func(set *settings.RoutineSet) error {
@@ -270,6 +278,153 @@ func (s *RoutineService) Edit(ctx context.Context, root, id, title, task string)
 
 		return nil
 	})
+}
+
+// Add voegt een eigen routine toe en geeft zijn ID. Het ritme is een van de Schedule-waarden.
+func (s *RoutineService) Add(ctx context.Context, root, title, task, schedule string) (string, error) {
+	title, task, err := validRoutine(title, task)
+	if err != nil {
+		return "", err
+	}
+	if err := validSchedule(schedule); err != nil {
+		return "", err
+	}
+
+	id := ""
+	err = s.update(ctx, root, func(set *settings.RoutineSet) error {
+		if len(set.Routines) >= maxRoutines {
+			return invalidArgument(fmt.Sprintf("a repository has at most %d routines", maxRoutines))
+		}
+		id = fmt.Sprintf("r%d", s.now().UnixMilli())
+		for slices.ContainsFunc(set.Routines, func(r settings.Routine) bool { return r.ID == id }) {
+			id += "x"
+		}
+		set.Routines = append(set.Routines, settings.Routine{ID: id, Title: title, Task: task, Runs: []settings.RoutineRun{}})
+		s.applySchedule(ctx, root, &set.Routines[len(set.Routines)-1], schedule)
+
+		return nil
+	})
+
+	return id, err
+}
+
+// Remove schrapt een eigen routine. De ingebouwde is niet te schrappen (pauzeer hem), en een routine
+// met een open branch ook niet: eerst de branch mergen of afwijzen.
+func (s *RoutineService) Remove(ctx context.Context, root, id string) error {
+	main, err := s.mainOf(ctx, root)
+	if err != nil {
+		return err
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	view, err := s.refresh(ctx, root, main)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(view.set.Routines, func(r settings.Routine) bool { return r.ID == id })
+	if i < 0 {
+		return &Error{Code: CodeNotFound, Detail: id}
+	}
+	routine := view.set.Routines[i]
+	if routine.Builtin {
+		return invalidArgument("the built-in routine cannot be removed; pause it instead")
+	}
+	for j, state := range view.states[id] {
+		if state.open() {
+			return invalidArgument("its branch " + routine.Runs[j].Branch + " is still open: merge or reject it first")
+		}
+	}
+	view.set.Routines = slices.Delete(view.set.Routines, i, i+1)
+
+	return toError(s.store.SetRoutines(main, view.set))
+}
+
+// SetSchedule stelt het ritme van de routine met dit ID in.
+func (s *RoutineService) SetSchedule(ctx context.Context, root, id, schedule string) error {
+	if err := validSchedule(schedule); err != nil {
+		return err
+	}
+
+	return s.update(ctx, root, func(set *settings.RoutineSet) error {
+		i := slices.IndexFunc(set.Routines, func(r settings.Routine) bool { return r.ID == id })
+		if i < 0 {
+			return &Error{Code: CodeNotFound, Detail: id}
+		}
+		s.applySchedule(ctx, root, &set.Routines[i], schedule)
+
+		return nil
+	})
+}
+
+// applySchedule zet het ritme en het beginpunt ervan: vanaf nu, dus een nieuw ritme laat de routine
+// niet meteen starten.
+func (s *RoutineService) applySchedule(ctx context.Context, root string, routine *settings.Routine, schedule string) {
+	routine.Schedule = schedule
+	routine.ScheduledAt = s.now().UTC()
+	routine.SeenHead = ""
+	if branches, err := s.workspace.git.Branches(ctx, root); err == nil {
+		for _, b := range branches {
+			if !b.Remote && b.Current {
+				routine.SeenHead = b.Commit
+			}
+		}
+	}
+}
+
+// parseDaily leest "daily" (ok, zonder tijdstip) en "daily@HH:MM" (ok, met tijdstip, in de tijdzone van de
+// gebruiker). ok is onwaar voor alles anders.
+func parseDaily(schedule string) (hour, minute int, timed, ok bool) {
+	if schedule == ScheduleDaily {
+		return 0, 0, false, true
+	}
+	clock, found := strings.CutPrefix(schedule, ScheduleDaily+"@")
+	if !found {
+		return 0, 0, false, false
+	}
+	at, err := time.Parse("15:04", clock)
+	if err != nil || at.Format("15:04") != clock {
+		return 0, 0, false, false
+	}
+
+	return at.Hour(), at.Minute(), true, true
+}
+
+// validSchedule weigert een onbekend ritme.
+func validSchedule(schedule string) error {
+	if schedule == ScheduleManual || schedule == ScheduleAfterMerge {
+		return nil
+	}
+	if _, _, _, ok := parseDaily(schedule); ok {
+		return nil
+	}
+
+	return invalidArgument("unknown schedule: " + schedule)
+}
+
+// validRoutine controleert en trimt de titel en de opdracht van een routine.
+func validRoutine(title, task string) (string, string, error) {
+	title = strings.TrimSpace(title)
+	switch {
+	case title == "":
+		return "", "", invalidArgument("give the routine a title")
+	case utf8.RuneCountInString(title) > MaxTaskTitle:
+		return "", "", invalidArgument("the title is too long")
+	}
+	task, err := validTask(task)
+	if err != nil {
+		return "", "", err
+	}
+	if task == "" {
+		return "", "", invalidArgument("describe what the routine should do")
+	}
+	// Ruimte voor de grenzen die Run erbij zet.
+	if utf8.RuneCountInString(task) > MaxAgentTask-routineTaskReserve {
+		return "", "", invalidArgument(fmt.Sprintf("the task is longer than %d characters", MaxAgentTask-routineTaskReserve))
+	}
+
+	return title, task, nil
 }
 
 // Pause pauzeert de routine met dit ID op verzoek van de gebruiker.
@@ -363,7 +518,7 @@ func (s *RoutineService) refresh(ctx context.Context, root, main string) (routin
 		return routineView{}, err
 	}
 
-	view := routineView{set: set, states: map[string][]runState{}, max: set.MaxOpen}
+	view := routineView{set: set, states: map[string][]runState{}, max: set.MaxOpen, now: s.now()}
 	if view.max <= 0 {
 		view.max = settings.DefaultRoutineLimit
 	}
@@ -389,6 +544,9 @@ func (s *RoutineService) refresh(ctx context.Context, root, main string) (routin
 	for _, b := range list {
 		if !b.Remote {
 			branches[b.Name] = b
+			if b.Current {
+				view.head = b.Commit
+			}
 		}
 	}
 
@@ -540,6 +698,33 @@ func (v routineView) whyNot(i int) string {
 	return ""
 }
 
+// scheduleDue zegt of de routine volgens zijn ritme aan de beurt is, los van of hij mag starten.
+func (v routineView) scheduleDue(routine settings.Routine) bool {
+	if routine.Schedule == ScheduleAfterMerge {
+		return v.head != "" && routine.SeenHead != "" && v.head != routine.SeenHead
+	}
+	hour, minute, timed, ok := parseDaily(routine.Schedule)
+	if !ok {
+		return false
+	}
+
+	last := routine.ScheduledAt
+	if n := len(routine.Runs); n > 0 && routine.Runs[n-1].Started.After(last) {
+		last = routine.Runs[n-1].Started
+	}
+	if !timed {
+		return !v.now.Before(last.Add(dailyInterval))
+	}
+
+	// Vast tijdstip: aan de beurt als het laatste tijdstip dat al voorbij is, na de laatste run valt.
+	at := time.Date(v.now.Year(), v.now.Month(), v.now.Day(), hour, minute, 0, 0, v.now.Location())
+	if v.now.Before(at) {
+		at = at.AddDate(0, 0, -1)
+	}
+
+	return last.Before(at)
+}
+
 // list maakt de lijst voor de gebruiker.
 func (s *RoutineService) list(v routineView) RoutineList {
 	out := RoutineList{Routines: make([]RoutineInfo, 0, len(v.set.Routines)), MaxOpen: v.max, Open: v.open}
@@ -548,6 +733,7 @@ func (s *RoutineService) list(v routineView) RoutineList {
 			ID: routine.ID, Title: routine.Title, Task: routine.Task, Builtin: routine.Builtin,
 			Paused: routine.Paused, PausedReason: routine.PausedReason,
 			Rejected: rejectedInARow(routine, v.states[routine.ID]),
+			Schedule: routine.Schedule,
 		}
 		if n := len(routine.Runs); n > 0 {
 			started := routine.Runs[n-1].Started
@@ -565,6 +751,7 @@ func (s *RoutineService) list(v routineView) RoutineList {
 		}
 		info.WhyNot = v.whyNot(i)
 		info.CanRun = info.WhyNot == ""
+		info.Due = info.CanRun && v.scheduleDue(routine)
 		out.Routines = append(out.Routines, info)
 	}
 

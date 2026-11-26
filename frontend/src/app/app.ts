@@ -15,6 +15,7 @@ import { RepositoryStore } from './core/state/repository-store';
 import { SystemStore } from './core/state/system-store';
 import { TerminalStore } from './core/state/terminal-store';
 import { UpdateStore } from './core/state/update-store';
+import { RoutinePlanner } from './features/worktrees/routine-planner';
 import { WorktreeStore } from './core/state/worktree-store';
 import { Theme, ThemeService } from './core/theme/theme.service';
 import { Backend } from './core/wails/backend';
@@ -161,6 +162,8 @@ export class App {
     // Een route zonder eigen venster (review van de wachtrij, merge-bericht, gesprek) wacht hier op Show what is sent.
     inject(ApprovalPrompter);
     inject(McpBridge);
+    // Routines met een ritme (80) starten hier, zolang de app open is.
+    inject(RoutinePlanner);
     this.commands.openPalette = () => openPalette(this.dialog, this.overlay);
     // Een klik op een melding van het besturingssysteem: naar het dossier dat bij de stand van die agent
     // hoort, anders naar de cockpit, bij de agent die het was.

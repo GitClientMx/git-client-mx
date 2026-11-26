@@ -34,6 +34,24 @@ instelbaar (standaard 3); een routine met een open branch start niet; drie afwij
 pauzeren hem, met reden en een melding (soort queue), tot de gebruiker hem hervat (schone lei). Bewust
 niet: een ritme of planner, eigen routines toevoegen of schrappen, en "na elke merge".
 
+**Status (26 nov. 2026, vervolg).** Af: eigen routines en een planner met ritme. **Add routine…** in de lijst maakt een
+routine (titel, opdracht, ritme; hoogstens 20 per repository, `RoutineService.Add`), **Remove** schrapt hem
+(`Remove`; de ingebouwde niet, en een routine met een open branch ook niet). Het ritme is `""` (alleen op verzoek),
+`daily` of `after_merge` (`Routine.Schedule`, `SetSchedule`, ook te kiezen in Edit…). `RoutineInfo.Due` zegt of de
+routine volgens zijn ritme aan de beurt is én kan starten (niet gepauzeerd, geen open branch, binnen het maximum):
+dagelijks is 24 uur na de laatste run of na het instellen van het ritme, na een merge is de hoofdbranch verder
+dan bij de laatste run of het instellen (`SeenHead`). Een nieuw ritme laat de routine dus niet meteen starten. De
+backend plant niets zelf, want Claude Code start in een terminal van de app: `RoutinePlanner`
+(`features/worktrees/routine-planner.ts`, ingeschakeld in `app.ts`) kijkt elke minuut en bij het openen of
+een routine `due` is, en start hem dan zoals Run now, één tegelijk. Een routine die de planner probeerde komt
+10 minuten niet terug, zodat een mislukte poging niet elke minuut herhaalt. Gevolg: alleen terwijl de app open is en
+voor de repository die open is; een gemiste beurt loopt bij het openen in. Het maximum aan open branches, het pauzeren
+na drie afwijzingen en "niet starten met een open branch" gelden ook voor de planner. Daarna ook af:
+een vast tijdstip voor dagelijks (`daily@HH:MM`, in de tijdzone van de gebruiker; aan de beurt zodra dat tijdstip voorbij is
+en de laatste run ervoor lag, dus na een gemist tijdstip start hij bij het openen) en een melding boven de lijst als de planner
+een routine startte. Routines die tegelijk aan de beurt zijn, starten na elkaar, niet naast elkaar (de grens voor open
+branches blijft gelden).
+
 **Status (22 nov. 2026, reparatie van het slot).** Een routine die niets vond houdt zijn slot niet meer
 vast. Meldt de agent van een routine-run done (`AgentStatuses`) terwijl de branch nog op zijn beginpunt
 staat (geen eigen commits), dan telt de run als `nothing found`: hij is niet meer open, de routine

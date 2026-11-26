@@ -579,11 +579,10 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 ### F80. Achtergrond-agents die alleen voorstellen ([agents slimmer](nice/agents-slimmer.md))
 
 - **Nu:** `routines.go`, `features/worktrees/routines.ts`. Eén ingebouwde routine met Run now.
-- **Open (eerst vragen):**
-  - Een planner met een ritme, zoals dagelijks of na elke merge.
-  - Eigen routines toevoegen en schrappen.
-
-  Het maximum aan open routine-branches blijft gelden.
+- **Open:** niets uit de lijst. Gebouwd 26 nov. 2026 (zie [agents slimmer](nice/agents-slimmer.md#80-achtergrond-agents-die-alleen-voorstellen)):
+  eigen routines toevoegen en schrappen, en een planner met ritme (op verzoek, dagelijks, na elke merge) die alleen
+  werkt terwijl de app open is (`RoutinePlanner`; `RoutineInfo.Due`). Het maximum aan open routine-branches blijft gelden.
+  Ook af: een vast tijdstip voor dagelijks (`daily@HH:MM`) en een melding als de planner een routine startte.
 
 ### F81. Semantische conflicten vooraf ([agents slimmer](nice/agents-slimmer.md))
 

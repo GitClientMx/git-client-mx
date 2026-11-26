@@ -12471,6 +12471,13 @@ export class RoutineInfo {
     "lastResult": string;
 
     /**
+     * Schedule is het ritme (ScheduleManual, ScheduleDaily of ScheduleAfterMerge). Due is waar als de
+     * routine volgens zijn ritme nu aan de beurt is én kan starten; dan start de app hem.
+     */
+    "schedule": string;
+    "due": boolean;
+
+    /**
      * Rejected is hoeveel van zijn laatste branches achter elkaar werden afgewezen.
      */
     "rejected": number;
@@ -12512,6 +12519,12 @@ export class RoutineInfo {
         }
         if (!("lastResult" in $$source)) {
             this["lastResult"] = "";
+        }
+        if (!("schedule" in $$source)) {
+            this["schedule"] = "";
+        }
+        if (!("due" in $$source)) {
+            this["due"] = false;
         }
         if (!("rejected" in $$source)) {
             this["rejected"] = 0;

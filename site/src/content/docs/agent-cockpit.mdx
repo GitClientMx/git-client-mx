@@ -122,7 +122,10 @@ and branch are named after the title: `Add the DB schema!` becomes `add-the-db-s
 ### Routines and earlier tasks
 
 On the same board is a list of **Routines**: ready-made tasks, such as **Fix newly failing tests**, that you start with **Run now** and that only
-propose a branch for the merge queue. Next to it is the **Prompt library** with every task you gave an agent and how it ended, and **Use as template** puts
+propose a branch for the merge queue. **Add routine…** makes your own (and **Remove** deletes it again, unless its branch is still open), and each
+routine has a schedule: only when you press Run now, every day (optionally after a fixed time, such as 06:30), or after every merge into the main branch. A schedule only works while the app is
+open: when you start the app, a routine that was due in the meantime starts once. When the planner starts a routine, a notice appears above the list. Paused routines, routines with an open branch and the limit on open
+routine branches hold a scheduled routine back, just as they hold back Run now. Next to it is the **Prompt library** with every task you gave an agent and how it ended, and **Use as template** puts
 one of them in **New agent…**. Both are explained in [Learn from what agents get wrong](../learn-from-agents/).
 
 ## One task, several attempts (best of N)
