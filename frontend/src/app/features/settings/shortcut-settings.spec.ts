@@ -1,0 +1,101 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+
+import { createFakeBackend, provideFakeBackend } from '../../testing/fake-backend';
+import { Shortcuts } from '../palette/shortcuts';
+import { ShortcutSettings } from './shortcut-settings';
+
+describe('ShortcutSettings', () => {
+  let fixture: ComponentFixture<ShortcutSettings>;
+  let element: HTMLElement;
+
+  beforeEach(async () => {
+    localStorage.clear();
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideFakeBackend(createFakeBackend())] });
+    fixture = TestBed.createComponent(ShortcutSettings);
+    element = fixture.nativeElement as HTMLElement;
+    await fixture.whenStable();
+  });
+
+  function row(name: string): HTMLElement {
+
+    return [...element.querySelectorAll<HTMLElement>('.shortcuts__row')].find((item) => item.querySelector('.shortcuts__name')?.textContent?.includes(name)) as HTMLElement;
+  }
+
+  function button(item: HTMLElement, label: string): HTMLButtonElement {
+
+    return [...item.querySelectorAll<HTMLButtonElement>('button')].find((candidate) => candidate.textContent?.trim() === label) as HTMLButtonElement;
+  }
+
+  async function press(init: KeyboardEventInit): Promise<void> {
+
+    element.querySelector<HTMLElement>('.shortcuts__capture')?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+    await fixture.whenStable();
+  }
+
+  it('shows the default shortcuts, also without a repository', () => {
+    expect(row('Fetch').querySelector('kbd')?.textContent).toBe('Ctrl+Shift+F');
+    expect(row('Go to Changes').querySelector('kbd')?.textContent).toBe('Ctrl+1');
+  });
+
+  it('changes a shortcut and can put it back', async () => {
+    const shortcuts = TestBed.inject(Shortcuts);
+
+    button(row('Fetch'), 'Change').click();
+    await fixture.whenStable();
+    await press({ key: 'U', ctrlKey: true, shiftKey: true });
+
+    expect(shortcuts.of('sync.fetch')?.label).toBe('Ctrl+Shift+U');
+    expect(row('Fetch').querySelector('kbd')?.textContent).toBe('Ctrl+Shift+U');
+
+    button(row('Fetch'), 'Default').click();
+    await fixture.whenStable();
+
+    expect(shortcuts.of('sync.fetch')?.label).toBe('Ctrl+Shift+F');
+  });
+
+  it('removes a shortcut, and resets everything', async () => {
+    const shortcuts = TestBed.inject(Shortcuts);
+
+    button(row('Fetch'), 'Clear').click();
+    await fixture.whenStable();
+
+    expect(row('Fetch').querySelector('kbd')?.textContent).toBe('None');
+    expect(shortcuts.of('sync.fetch')).toBeUndefined();
+
+    button(element, 'Reset to defaults').click();
+    await fixture.whenStable();
+
+    expect(shortcuts.of('sync.fetch')?.label).toBe('Ctrl+Shift+F');
+  });
+
+  it('warns about a clash and only takes the key over after a click', async () => {
+    const shortcuts = TestBed.inject(Shortcuts);
+
+    button(row('Go to History'), 'Change').click();
+    await fixture.whenStable();
+    await press({ key: '1', ctrlKey: true });
+
+    expect(row('Go to History').textContent).toContain('already runs Go to Changes');
+    expect(shortcuts.of('view.history')?.label).toBe('Ctrl+2');
+
+    button(row('Go to History'), 'Use anyway').click();
+    await fixture.whenStable();
+
+    expect(shortcuts.of('view.history')?.label).toBe('Ctrl+1');
+    expect(shortcuts.of('view.changes')).toBeUndefined();
+  });
+
+  it('explains why a key does not work, and cancels on Escape', async () => {
+    button(row('Fetch'), 'Change').click();
+    await fixture.whenStable();
+    await press({ key: 'm' });
+
+    expect(row('Fetch').textContent).toContain('Hold Ctrl');
+
+    await press({ key: 'Escape' });
+
+    expect(element.querySelector('.shortcuts__capture')).toBeNull();
+    expect(TestBed.inject(Shortcuts).of('sync.fetch')?.label).toBe('Ctrl+Shift+F');
+  });
+});

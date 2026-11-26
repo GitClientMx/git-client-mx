@@ -43,6 +43,8 @@ With no repository open, the palette only offers **Open repository…**, **Clone
 
 ## All shortcuts
 
+The tables show the shortcuts the app comes with. You can change every one of them, see [Set your own shortcuts](#set-your-own-shortcuts) below.
+
 Shortcuts that need a repository to be open do nothing without one.
 
 Apart from `Ctrl+K`, the shortcuts are ignored while the cursor is in a text field (a commit message, a search box, the editor). The reason is that in a text box the same keys can mean something else. Click outside the field first, then use the shortcut.
@@ -115,6 +117,19 @@ See [Claude in the app](../claude-in-the-app/).
 ### Commands without a shortcut
 
 These are only in the palette (or in a menu): **Compare branches, tags or commits…**, **Stage all**, **Stash changes…**, **New branch…**, **New agent worktree…**, **Repository health…**, **Close repository**, **Open repository…**, **Clone repository…**, **New repository…**, **Set name and email address**, **Manage logins and SSH keys**, **Switch theme**, and **Ignore whitespace in the diff** (which turns into **Show whitespace in the diff** once it is on).
+
+## Set your own shortcuts
+
+Open **Settings**, **General**, **Keyboard shortcuts**. Every command with a default shortcut is in the list, with the shortcut it has now (or **None**), whether or not a repository is open. Commands that the palette only shows with a repository open appear in the list at all times.
+
+- **Change**: click it, then press the keys you want. A shortcut always uses `Ctrl` (`Cmd` on a Mac), with `Shift` if you like. `Alt` is not supported. `Ctrl+C`, `Ctrl+V`, `Ctrl+X`, `Ctrl+A`, `Ctrl+Z` and `Ctrl+Y` are taken by the system and by text fields, so pick another key or add `Shift`. Press `Escape` to cancel. A key the app cannot use says why under the row.
+- **Clear**: the command has no shortcut any more. It stays in the palette.
+- **Default**: puts the shortcut the app came with back. The button is only active for a command you changed.
+- **Reset to defaults**: undoes every change at once.
+
+If the key you press already belongs to another command, the row says which one. Nothing changes until you click **Use anyway**; the other command then has no shortcut. Click **Cancel** to keep things as they were.
+
+Your choices are kept on this computer, not in a repository. The command palette shows your shortcut next to the command, and the rules in [All shortcuts](#all-shortcuts) still hold: apart from the one for the palette, they do nothing while you type in a text field.
 
 ## The top bar
 
