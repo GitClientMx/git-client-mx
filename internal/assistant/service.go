@@ -658,9 +658,10 @@ func (s *Service) ReviewStaged(ctx context.Context, root string) (Review, error)
 }
 
 // ReviewBranch laat Claude nakijken wat head binnenbrengt sinds hij van base afsplitste, voor de
-// merge-wachtrij (services.BranchReviewer). De diff gaat daarvoor naar Anthropic. Zonder
+// merge-wachtrij (services.BranchReviewer). De diff gaat daarvoor naar Anthropic, en met smells ook die
+// (genummerd, hoogstens maxReviewSmells), waarbij Claude per teken zegt of het terecht is. Zonder
 // API-sleutel geeft het een fout, en slaat de wachtrij de review over.
-func (s *Service) ReviewBranch(ctx context.Context, root, base, head, branch string) (services.QueueReview, error) {
+func (s *Service) ReviewBranch(ctx context.Context, root, base, head, branch string, smells []services.QueueSmell) (services.QueueReview, error) {
 	if !s.options.IsOpen(root) {
 		return services.QueueReview{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
 	}
@@ -670,7 +671,12 @@ func (s *Service) ReviewBranch(ctx context.Context, root, base, head, branch str
 		return services.QueueReview{}, &services.Error{Code: CodeNoKey}
 	}
 
-	prompt, err := BuildBranchReviewPrompt(ctx, s.options.Runner, root, base, head, branch, s.currentModel())
+	notes := make([]SmellNote, 0, len(smells))
+	for _, smell := range smells {
+		notes = append(notes, SmellNote{Kind: string(smell.Kind), Pattern: smell.Pattern, File: smell.File, Line: smell.Line, Text: smell.Text})
+	}
+
+	prompt, err := BuildBranchReviewPrompt(ctx, s.options.Runner, root, base, head, branch, notes, s.currentModel())
 	if err != nil {
 		return services.QueueReview{}, err
 	}
@@ -687,7 +693,17 @@ func (s *Service) ReviewBranch(ctx context.Context, root, base, head, branch str
 		return services.QueueReview{}, err
 	}
 
-	result := services.QueueReview{Summary: review.Summary, Findings: make([]services.QueueFinding, 0, len(review.Findings))}
+	result := services.QueueReview{
+		Summary:  review.Summary,
+		Findings: make([]services.QueueFinding, 0, len(review.Findings)),
+		Smells:   make([]services.QueueSmellVerdict, 0, len(review.Smells)),
+	}
+	// Alleen oordelen over tekens die Claude echt kreeg: een nummer erbuiten is verzonnen.
+	for _, v := range review.Smells {
+		if v.Smell <= min(len(smells), maxReviewSmells) {
+			result.Smells = append(result.Smells, services.QueueSmellVerdict{Smell: v.Smell, Warranted: v.Warranted, Reason: v.Reason})
+		}
+	}
 	for _, f := range review.Findings {
 		result.Findings = append(result.Findings, services.QueueFinding{Severity: string(f.Severity), File: f.File, Line: f.Line, Message: f.Message})
 	}

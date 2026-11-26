@@ -51,6 +51,8 @@ export class MergeEditor {
   readonly suggesting = input(false);
   /** Wat elke kant wilde, boven zijn tekst; `null` zolang het niet bekend is. */
   readonly intents = input<ConflictIntents | null>(null);
+  /** De uitleg van Claude bij zijn voorstel, een zin per conflict in de volgorde van het bestand; `null` zonder voorstel. */
+  readonly explanations = input<readonly string[] | null>(null);
 
   /** De tekst na elke wijziging, om als concept te bewaren. */
   readonly textChange = output<string>();
@@ -103,6 +105,24 @@ export class MergeEditor {
     ];
   });
 
+  /** Waarom Claude het conflict waar je nu bent zo oploste: één zin onder het resultaat. */
+  protected readonly reason = computed(() => {
+    const all = this.explanations() ?? [];
+    const items = all.filter((item) => item !== '');
+    const blocks = this.blocks().length;
+
+    if (items.length === 0) {
+      return null;
+    }
+
+    // Is alles opgelost (het voorstel is toegepast), dan staat de hele uitleg er. Staan er nog evenveel conflicten als uitleggen,
+    // dan hoort de uitleg bij het conflict waar je bent. Anders klopt de volgorde niet meer en zeggen we niets.
+    if (blocks === 0) {
+      return items.join(' ');
+    }
+
+    return blocks === all.length ? all[this.active()] || null : null;
+  });
   protected readonly oursIntents = computed(() => this.intents()?.ours ?? null);
   protected readonly theirsIntents = computed(() => this.intents()?.theirs ?? null);
 

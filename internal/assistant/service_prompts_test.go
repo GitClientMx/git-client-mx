@@ -121,7 +121,7 @@ func TestEveryRouteRefusesWhileConfirming(t *testing.T) {
 		},
 		"review": func() error { _, err := s.ReviewStaged(ctx, dir); return err },
 		"branch": func() error {
-			_, err := s.ReviewBranch(ctx, dir, dossier.BaseCommit, dossier.Head, "agent/x")
+			_, err := s.ReviewBranch(ctx, dir, dossier.BaseCommit, dossier.Head, "agent/x", nil)
 			return err
 		},
 		"merge":   func() error { _, err := s.WriteMergeMessage(ctx, dir, dossier); return err },

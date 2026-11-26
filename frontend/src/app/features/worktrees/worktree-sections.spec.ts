@@ -7,7 +7,7 @@ describe('worktree-sections', () => {
 
   it('zet wat van je vraagt bij Needs you, wat klaar is bij Ready, wat loopt bij Working', () => {
     expect(sectionOf(worktree(), null)).toBe('other');
-    expect(sectionOf(agentWorktree('a', { status: { state: AgentState.AgentWaiting, message: 'Approve?', options: [], at } }), null)).toBe('needs');
+    expect(sectionOf(agentWorktree('a', { status: { state: AgentState.AgentWaiting, message: 'Approve?', options: [], plan: [], step: 0, at } }), null)).toBe('needs');
     expect(sectionOf(agentWorktree('a', { conflicts: ['x.ts'] }), null)).toBe('needs');
     expect(sectionOf(agentWorktree('a', { prunable: true }), null)).toBe('needs');
     expect(sectionOf(agentWorktree('a'), queueItem('a', { state: QueueState.QueueFailed }))).toBe('needs');
@@ -49,7 +49,7 @@ describe('worktree-sections', () => {
     const line = (w: ReturnType<typeof agentWorktree>, state?: QueueState): string =>
       rowLook({ worktree: w, queue: state === undefined ? null : queueItem(w.name, { state }), semantic: [], base: 'main' }).line;
 
-    expect(line(agentWorktree('a', { status: { state: AgentState.AgentWaiting, message: '', options: [], at } }))).toBe('Waits for your answer');
+    expect(line(agentWorktree('a', { status: { state: AgentState.AgentWaiting, message: '', options: [], plan: [], step: 0, at } }))).toBe('Waits for your answer');
     expect(line(agentWorktree('a'), QueueState.QueueReady)).toBe('Tested · 1 commit');
     expect(line(agentWorktree('a', { ahead: 3 }))).toBe('3 commits · ready to review');
     expect(line(agentWorktree('a', { locked: true, ahead: 0 }))).toBe('Running');

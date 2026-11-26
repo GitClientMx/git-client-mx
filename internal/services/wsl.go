@@ -78,8 +78,11 @@ var distroName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 // de app het hier kan starten (zie UseWSL). Verandert er iets, dan begint wat al klaarstaat opnieuw.
 func (q *MergeQueue) SetTestEnvironment(ctx context.Context, root string, environment settings.TestEnvironment) error {
 	environment.Distro = strings.TrimSpace(environment.Distro)
-	if !environment.WSL {
-		environment = settings.TestEnvironment{}
+	// Zonder WSL blijft alleen over dat het aanbod is afgeslagen; met WSL is het aanbod aangenomen.
+	if environment.WSL {
+		environment.Declined = false
+	} else {
+		environment = settings.TestEnvironment{Declined: environment.Declined}
 	}
 	if environment.Distro != "" && (len(environment.Distro) > maxDistroName || !distroName.MatchString(environment.Distro)) {
 		return invalidArgument("not a WSL distribution name: " + literalLine(environment.Distro, maxDistroName))
@@ -95,11 +98,18 @@ func (q *MergeQueue) SetTestEnvironment(ctx context.Context, root string, enviro
 	if environment.WSL && q.wsl == nil {
 		return &Error{Code: CodeUnsupported, Detail: errWSLUnsupported.Error()}
 	}
-	if current, err := store.TestEnvironment(rq.main); err == nil && current == environment {
+	current, currentErr := store.TestEnvironment(rq.main)
+	if currentErr == nil && current == environment {
 		return nil
 	}
 	if err := store.SetTestEnvironment(rq.main, environment); err != nil {
 		return &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+	// Alleen het aanbod afslaan verandert niets aan waar de tests draaien: dan begint er niets opnieuw.
+	if currentErr == nil && current.WSL == environment.WSL && current.Distro == environment.Distro {
+		q.changed(rq)
+
+		return nil
 	}
 
 	q.mu.Lock()

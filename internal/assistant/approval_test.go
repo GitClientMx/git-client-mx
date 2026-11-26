@@ -103,7 +103,7 @@ func TestBranchReviewWaitsForTheUserAndSendsWhatIsLeft(t *testing.T) {
 	}
 	done := make(chan result, 1)
 	go func() {
-		review, err := s.ReviewBranch(context.Background(), dir, dossier.BaseCommit, dossier.Head, "agent/x")
+		review, err := s.ReviewBranch(context.Background(), dir, dossier.BaseCommit, dossier.Head, "agent/x", nil)
 		done <- result{review, err}
 	}()
 
@@ -160,7 +160,7 @@ func TestDecliningAnApprovalSendsNothing(t *testing.T) {
 	s.ResolveApproval(context.Background(), nextApproval(t, events).Text, false, nil)
 
 	go func() {
-		_, err := s.ReviewBranch(context.Background(), dir, dossier.BaseCommit, dossier.Head, "agent/x")
+		_, err := s.ReviewBranch(context.Background(), dir, dossier.BaseCommit, dossier.Head, "agent/x", nil)
 		errs <- err
 	}()
 	s.ResolveApproval(context.Background(), nextApproval(t, events).Text, false, nil)

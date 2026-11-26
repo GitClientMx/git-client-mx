@@ -1,6 +1,62 @@
 <app-dossier-layout [kind]="'work'" [title]="title()" [subtitle]="subtitle()" [steps]="steps()" orderLabel="Files" materialLabel="Changes">
   <div dossierOrder class="order">
-    <app-change-groups class="order__files" [park]="false" />
+    <div class="order__tabs" role="group" aria-label="Show the changes as">
+      <button type="button" class="order__tab" [attr.aria-pressed]="view() === 'files'" (click)="view.set('files')">Files</button>
+      <button
+        type="button"
+        class="order__tab"
+        [attr.aria-pressed]="view() === 'grouped'"
+        title="Suggested commits: files that belong together"
+        (click)="view.set('grouped')"
+      >
+        Grouped
+      </button>
+    </div>
+    @if (view() === 'grouped') {
+      <div class="order__files order__groups">
+        @for (group of groups(); track group.id) {
+          <section class="group" [attr.aria-label]="group.label">
+            <header class="group__head">
+              <h3 class="group__title">{{ group.label }}</h3>
+              <span class="group__count">{{ group.paths.length }}</span>
+              <button
+                type="button"
+                class="button button--small"
+                title="Stage these files and take everything else out of the commit, so the next commit is exactly this one"
+                (click)="commitOnly(group)"
+              >
+                Stage only these
+              </button>
+            </header>
+            <ul class="group__files">
+              @for (path of group.paths; track path) {
+                <li class="group__file">
+                  <button type="button" class="group__name mono" [title]="path" (click)="show(path)">{{ path }}</button>
+                  <button type="button" class="button button--small" title="Leave this file out of your commits; remembered for this repository" (click)="keepOut(path, true)">Keep out</button>
+                </li>
+              }
+            </ul>
+          </section>
+        } @empty {
+          <p class="order__hint">Nothing to group.</p>
+        }
+      </div>
+    } @else {
+      <app-change-groups class="order__files" [park]="false" />
+    }
+    @if (keptChanged().length > 0) {
+      <section class="kept" aria-label="Kept out">
+        <h3 class="kept__title">Kept out</h3>
+        <ul class="kept__files">
+          @for (path of keptChanged(); track path) {
+            <li class="group__file">
+              <button type="button" class="group__name mono" [title]="path" (click)="show(path)">{{ path }}</button>
+              <button type="button" class="button button--small" title="Count this file with the rest again" (click)="keepOut(path, false)">Keep in</button>
+            </li>
+          }
+        </ul>
+      </section>
+    }
     <app-commit-panel class="order__commit" [showButton]="false" />
   </div>
 

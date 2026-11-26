@@ -477,9 +477,43 @@ export class WorktreeActions {
   }
 
   /** Zet de worktree achteraan in de merge-wachtrij. */
-  queueMerge(worktree: WorktreeInfo): Promise<boolean> {
+  async queueMerge(worktree: WorktreeInfo): Promise<boolean> {
+
+    // De eerste keer dat de wachtrij echt gaat testen, is het moment voor het aanbod (A2).
+    await this.offerWsl();
 
     return this.queue.enqueue(worktree);
+  }
+
+  /**
+   * Biedt één keer aan de tests van deze repository in WSL te draaien, want daar duurt de suite
+   * ruim twee minuten tegen veel langer in cmd.exe. Alleen op Windows, met een testcommando, als WSL
+   * bruikbaar is en de gebruiker er nog niet over besliste: Ja zet Run in WSL aan, Nee wordt onthouden.
+   * Er gebeurt nooit iets zonder klik.
+   */
+  private async offerWsl(): Promise<void> {
+
+    const environment = this.queue.testEnvironment();
+
+    if (!this.queue.wslSupported() || this.queue.testCommand() === '' || environment.wsl || environment.declined) {
+      return;
+    }
+
+    const wsl = await this.queue.wslDistributions();
+
+    if (wsl.error !== '' || wsl.distributions.length === 0) {
+      return;
+    }
+
+    const accepted = await confirm(this.dialog, {
+      title: 'Run tests in WSL (faster)?',
+      message: 'The test command of the merge queue runs in cmd.exe now. In WSL it runs on Linux, which is much faster for most test suites: '
+        + 'in a login shell of your default distribution, in a checkout with LF line endings and without your git config.\n\n'
+        + 'Cancel keeps cmd.exe and this question will not come back. You can still switch it on under Test command.',
+      confirm: 'Run in WSL',
+    });
+
+    await this.queue.setTestEnvironment(accepted ? { wsl: true, distro: '', declined: false } : { wsl: false, distro: '', declined: true });
   }
 
   /**
@@ -571,7 +605,7 @@ export class WorktreeActions {
 
     // Eerst waar het draait, dan het commando. Beide laten opnieuw beginnen wat klaarstond; een proef
     // die tussendoor startte, telt niet (zie generation in merge_queue.go).
-    const chosen = { wsl: wsl !== null && result.checked, distro: wsl !== null && result.checked ? result.selected : '' };
+    const chosen = { wsl: wsl !== null && result.checked, distro: wsl !== null && result.checked ? result.selected : '', declined: environment.declined && !(wsl !== null && result.checked) };
 
     if (chosen.wsl !== environment.wsl || chosen.distro !== environment.distro) {
       if (!(await this.queue.setTestEnvironment(chosen))) {
@@ -579,7 +613,9 @@ export class WorktreeActions {
       }
     }
 
-    await this.queue.setTestCommand(result.value);
+    if ((await this.queue.setTestCommand(result.value)) && wsl !== null && !result.checked && result.value.trim() !== '') {
+      await this.offerWsl();
+    }
   }
 
   /**

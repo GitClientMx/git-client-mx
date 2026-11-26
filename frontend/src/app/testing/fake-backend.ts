@@ -237,7 +237,7 @@ export function mergeDossier(name: string, overrides: Partial<MergeDossier> = {}
     files: 2,
     insertions: 40,
     deletions: 3,
-    status: { state: AgentState.AgentDone, message: 'Rate limiting works, tests pass', options: [], at: new Date('2026-11-18T09:30:00Z') },
+    status: { state: AgentState.AgentDone, message: 'Rate limiting works, tests pass', options: [], plan: [], step: 0, at: new Date('2026-11-18T09:30:00Z') },
     queue: null,
     message: `Merge branch 'agent/${name}': Add rate limiting to the login\n\nWhy:\n- Add rate limiting to the login`,
     customMessage: false,
@@ -249,7 +249,7 @@ export function mergeDossier(name: string, overrides: Partial<MergeDossier> = {}
 /** De merge-wachtrij met deze items, op main; met `extra` bijvoorbeeld een test in WSL. */
 export function mergeQueueList(items: QueueItem[] = [], testCommand = '', autoFeedback = 0, extra: Partial<MergeQueueList> = {}): MergeQueueList {
 
-  return { base: 'main', testCommand, testEnvironment: { wsl: false, distro: '' }, wslSupported: false, autoFeedback, skipRetest: false, items, ...extra };
+  return { base: 'main', testCommand, testEnvironment: { wsl: false, distro: '', declined: false }, wslSupported: false, autoFeedback, skipRetest: false, items, ...extra };
 }
 
 /** De gebeurtenissen van de leerlus (de nieuwste eerst), met de kandidaat-regels daaruit. */
@@ -808,6 +808,7 @@ export function createFakeBackend(): FakeBackend {
     handoverNote: vi.fn<Backend['handoverNote']>((_root, path) => Promise.resolve(handover(path))),
     suggestMergeMessage: vi.fn<Backend['suggestMergeMessage']>().mockResolvedValue("Merge branch 'agent/one': rate limiting for the login\n\nSuggested by Claude."),
     checkDossierScope: vi.fn<Backend['checkDossierScope']>().mockResolvedValue({ summary: 'Stays within the request.', belongs: [], outside: [] }),
+    testsForFile: vi.fn<Backend['testsForFile']>().mockResolvedValue({ tests: [], more: 0, command: '', unrunnable: 0 }),
     relatedTests: vi.fn<Backend['relatedTests']>().mockResolvedValue({ tests: [], more: 0, command: '', unrunnable: 0 }),
     runRelatedTests: vi.fn<Backend['runRelatedTests']>().mockRejectedValue(new Error('runRelatedTests is not mocked')),
     mutationStatus: vi.fn<Backend['mutationStatus']>().mockResolvedValue(null),
@@ -1073,7 +1074,7 @@ export function createFakeBackend(): FakeBackend {
     closeAssistant: vi.fn<Backend['closeAssistant']>().mockResolvedValue(undefined),
     restorePoints: vi.fn<Backend['restorePoints']>().mockResolvedValue([]),
     suggestResolution: vi.fn<Backend['suggestResolution']>().mockResolvedValue([]),
-    reviewStaged: vi.fn<Backend['reviewStaged']>().mockResolvedValue({ summary: '', findings: [] }),
+    reviewStaged: vi.fn<Backend['reviewStaged']>().mockResolvedValue({ summary: '', findings: [], smells: [] }),
     saveSmallThings: vi.fn<Backend['saveSmallThings']>((provider, endpoint, model, confirmRemote) =>
       Promise.resolve(
         assistantStatus({ smallThings: smallThings({ provider, endpoint, model, remoteConfirmed: confirmRemote, host: endpoint.replace(/^https?:\/\//, '') }) }),
@@ -1114,7 +1115,7 @@ export function createFakeBackend(): FakeBackend {
     }),
     sendFileReasons: vi.fn<Backend['sendFileReasons']>().mockResolvedValue({ reasons: [] }),
     previewReview: vi.fn<Backend['previewReview']>().mockResolvedValue(fakePreview('p3', 'review', 'review of the staged changes')),
-    sendReview: vi.fn<Backend['sendReview']>().mockResolvedValue({ summary: '', findings: [] }),
+    sendReview: vi.fn<Backend['sendReview']>().mockResolvedValue({ summary: '', findings: [], smells: [] }),
     previewResolution: vi.fn<Backend['previewResolution']>().mockResolvedValue(fakePreview('p4', 'resolve', 'conflict resolution')),
     sendResolution: vi.fn<Backend['sendResolution']>().mockResolvedValue([]),
     previewRules: vi.fn<Backend['previewRules']>().mockResolvedValue(fakePreview('p5', 'rules', 'rules for CLAUDE.md')),
@@ -1344,6 +1345,9 @@ export function createFakeBackend(): FakeBackend {
     readOrderOfRange: vi.fn<Backend['readOrderOfRange']>().mockResolvedValue({ entries: [], unread: 0 }),
     readOrderOfTree: vi.fn<Backend['readOrderOfTree']>().mockResolvedValue({ entries: [], unread: 0 }),
     setFileRead: vi.fn<Backend['setFileRead']>().mockResolvedValue(undefined),
+    handBackConflict: vi.fn<Backend['handBackConflict']>().mockResolvedValue({ sent: false, terminal: '', prompt: 'Resolve the conflicts' }),
+    keptOut: vi.fn<Backend['keptOut']>().mockResolvedValue([]),
+    setKeptOut: vi.fn<Backend['setKeptOut']>().mockResolvedValue(undefined),
     scanSecrets: vi.fn<Backend['scanSecrets']>().mockResolvedValue({ findings: [], dismissed: 0 }),
     dismissSecrets: vi.fn<Backend['dismissSecrets']>().mockResolvedValue(undefined),
     restoreDismissedSecrets: vi.fn<Backend['restoreDismissedSecrets']>().mockResolvedValue(undefined),
@@ -1392,6 +1396,7 @@ export function createFakeBackend(): FakeBackend {
     blame: vi.fn<Backend['blame']>((_root, path, rev) =>
       Promise.resolve({ path, rev, lines: [], commits: [], ignoreRevsFile: false, ignoredRevs: false, ignoreRevsProblem: '' }),
     ),
+    lineHistoryProgress: vi.fn<Backend['lineHistoryProgress']>().mockResolvedValue({ found: 0 }),
     lineHistory: vi.fn<Backend['lineHistory']>(() => operation({ start: 0, end: 0, commits: [], more: false, uncommitted: false })),
     indexLinesAtHead: vi.fn<Backend['indexLinesAtHead']>((_root, _path, start, end) => Promise.resolve({ start, end })),
     reflog: vi.fn<Backend['reflog']>().mockResolvedValue({ entries: [], limited: false }),

@@ -2,6 +2,20 @@
   @if (question(); as q) {
     <app-dossier-layout [kind]="'question'" [title]="w.name + (q.blocked ? ' is stuck' : ' needs an answer')" [subtitle]="subtitle()" [steps]="steps" orderLabel="The agent's work" materialLabel="Question">
       <div dossierOrder class="order">
+        @if (plan().length > 0) {
+          <h2 class="order__group">Its plan</h2>
+          <ol class="plan" aria-label="The plan of the agent">
+            @for (step of plan(); track $index) {
+              <li class="plan__step" [class.plan__step--done]="step.state === 'done'" [class.plan__step--current]="step.state === 'current'" [attr.aria-current]="step.state === 'current' ? 'step' : null">
+                <span class="plan__mark" aria-hidden="true">{{ step.state === 'done' ? '✓' : $index + 1 }}</span>
+                <span class="selectable">{{ step.text }}</span>
+                @if (step.state === 'current') {
+                  <span class="plan__here">{{ q.blocked ? 'stuck here' : 'waits here' }}</span>
+                }
+              </li>
+            }
+          </ol>
+        }
         <h2 class="order__group">What it did so far</h2>
         @if (commits().length > 0) {
           <ol class="order__commits">
@@ -74,6 +88,16 @@
       <div dossierDecision class="decision">
         <span class="decision__text">{{ inApp() ? 'Your answer goes into its Claude Code' : 'Your answer goes to the clipboard' }}</span>
         <span class="decision__spacer"></span>
+        <button
+          type="button"
+          class="button decision__quiet decision__quiet--danger"
+          [disabled]="!inApp()"
+          [title]="inApp() ? 'Stops Claude Code in its terminal. Uncommitted work stays in the worktree.' : 'This agent does not run in a terminal of the app, so the app cannot stop it'"
+          (click)="stop()"
+        >
+          <app-icon name="stop" [size]="14" />
+          Stop the agent…
+        </button>
         <a class="button" routerLink="/worktrees">
           <app-icon name="worktree" [size]="14" />
           Open in Worktrees

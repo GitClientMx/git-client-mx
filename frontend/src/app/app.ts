@@ -19,7 +19,7 @@ import { WorktreeStore } from './core/state/worktree-store';
 import { Theme, ThemeService } from './core/theme/theme.service';
 import { Backend } from './core/wails/backend';
 import { AssistantPanel } from './features/assistant/assistant-panel';
-import { buildDossiers } from './features/dossiers/dossier-list';
+import { attentionTarget, buildDossiers, DossierSources } from './features/dossiers/dossier-list';
 import { McpBridge } from './features/mcp/mcp-bridge';
 import { openPalette } from './features/palette/command-palette';
 import { Commands } from './features/palette/commands';
@@ -102,17 +102,17 @@ export class App {
   private readonly queue = inject(MergeQueueStore);
   private readonly landing = inject(LandingStore);
 
+  /** Waar de werkbak uit bestaat; ook de melding van het besturingssysteem kiest daarmee zijn dossier. */
+  private readonly dossierSources = computed<DossierSources>(() => ({
+    worktrees: this.worktrees.worktrees(),
+    queue: this.queue.items(),
+    status: this.changes.status(),
+    base: this.worktrees.base() || this.queue.base() || 'main',
+    landing: this.landing.landing(),
+  }));
+
   /** Hoeveel dossiers op de gebruiker wachten: de telling bij de tab Dossiers. */
-  private readonly yourTurn = computed(
-    () =>
-      buildDossiers({
-        worktrees: this.worktrees.worktrees(),
-        queue: this.queue.items(),
-        status: this.changes.status(),
-        base: this.worktrees.base() || this.queue.base() || 'main',
-        landing: this.landing.landing(),
-      }).yourTurn.length,
-  );
+  private readonly yourTurn = computed(() => buildDossiers(this.dossierSources()).yourTurn.length);
 
   /**
    * De tab Dossiers, met wat op de gebruiker wacht: de werkbak is het eerste scherm (docs/ONTWERP-DOSSIERS.md, fase 7).
@@ -162,12 +162,19 @@ export class App {
     inject(ApprovalPrompter);
     inject(McpBridge);
     this.commands.openPalette = () => openPalette(this.dialog, this.overlay);
-    // Een klik op een melding van het besturingssysteem: naar de cockpit, bij de agent die het was.
+    // Een klik op een melding van het besturingssysteem: naar het dossier dat bij de stand van die agent
+    // hoort, anders naar de cockpit, bij de agent die het was.
     const stopAttention = this.backend.onAttentionOpen((path) => {
-      void this.router.navigateByUrl('/worktrees');
+      const target = attentionTarget(path, this.dossierSources());
 
-      if (path !== '') {
-        this.worktrees.select(path);
+      if (target.worktree === null) {
+        void this.router.navigateByUrl(target.route);
+
+        if (path !== '') {
+          this.worktrees.select(path);
+        }
+      } else {
+        void this.router.navigate([target.route], { queryParams: { worktree: target.worktree } });
       }
     });
     inject(DestroyRef).onDestroy(stopAttention);

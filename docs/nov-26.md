@@ -107,6 +107,11 @@ fase. Code: `internal/services/merge_queue.go` en `internal/services/wsl.go`.
 - **Klaar als:** het aanbod komt precies één keer, alleen als WSL bruikbaar is, en er zijn tests voor
   de keuze en het onthouden.
 - **Raakt:** `wsl.go`, de instellingen, de plek in de frontend waar het testcommando wordt ingesteld.
+- **Gedaan (26 nov. 2026, #34):** `settings.TestEnvironment.Declined` onthoudt een Nee (een Nee start niets
+  opnieuw). `WorktreeActions.offerWsl` (`worktree-actions.ts`) toont het aanbod na het opslaan van een
+  testcommando en bij de eerste `queueMerge`, alleen met `wslSupported`, een testcommando, een bruikbare
+  distributie en zonder eerder besluit. Go-tests in `wsl_test.go` en `testenvironment_test.go`, Vitest in
+  `worktrees-page.spec.ts`, handleiding `merge-queue.mdx`.
 
 ### A3. Eén blijvende proef-worktree per repository (M)
 
@@ -168,6 +173,8 @@ bouwstenen in `frontend/src/app/shared/dossier/`.
 
 ### B1. Review-dossier: opmerkingen bij de regel, en "Changed since round 1" (M)
 
+- **Gedaan (26 nov. 2026, #39):** opmerkingen van de gebruiker en bevindingen van Claude staan als rij onder hun regel (`shared/diff/diff-notes.ts`, `dossiers/review-notes.ts`); de knop heet **Changed since last round** (de app kent geen rondenummer) en opent `RoundDiff` met `auto`. Niet gedaan: commentaar schrijven in het dossier zelf, een opmerking over een regel buiten de hunks (die staat alleen in de lijst eronder), en opmerkingen van een forge-review in de diff.
+
 - **Nu:** opmerkingen staan onder de diff. De vergelijking met de vorige ronde bestaat in het
   merge-dossier (`features/review/round-diff.ts`), maar niet als knop in de kop van het materiaal.
 - **Opdracht:**
@@ -178,6 +185,8 @@ bouwstenen in `frontend/src/app/shared/dossier/`.
 - **Raakt:** `review-dossier.*`, `review-evidence.ts`, `features/review/*`.
 
 ### B2. Your work-dossier: voorgestelde commits, Kept out en geparkeerd werk (M)
+
+- **Gedaan (26 nov. 2026, #40):** **Grouped** (`dossiers/work-groups.ts`, op pakketbestanden, documentatie en map; **Stage only these**), **Kept out** (`internal/services/kept_out.go`, in de .git-map) en een kaart voor een van de vijf nieuwste stashes die dezelfde bestanden raakt. Bewust anders: `split.go` herschrijft bestaande commits en past dus niet op ongecommit werk, dus de groepen komen uit een pure functie (geen AI, geen kosten). Niet gedaan: een groep in één klik committen met eigen bericht, en groeperen op inhoud van de diff.
 
 - **Nu:** het dossier toont "In the commit" en "Not in the commit", met daaronder het commitbericht.
 - **Opdracht:**
@@ -190,6 +199,8 @@ bouwstenen in `frontend/src/app/shared/dossier/`.
 
 ### B3. Conflict-dossier: twee kanten naast elkaar, en "Hand back to <agent>" (M)
 
+- **Gedaan (26 nov. 2026, #41):** **Take this** bij elke kant van de merge-editor (ook in Changes), één zin van Claude onder het resultaat, en **Hand back to <agent>** (`internal/services/conflict_handback.go`) wanneer de worktree van de tab een agent is. Niet gedaan: Hand back voor een conflict in een andere worktree dan die van de tab, en de uitleg per conflict zodra de volgorde van de conflicten veranderd is.
+
 - **Nu:** het materiaal is de merge-editor zoals in Changes.
 - **Opdracht:**
   - Zet de twee kanten naast elkaar, elk met **Take this**. Daaronder staat het resultaat, met het
@@ -200,6 +211,8 @@ bouwstenen in `frontend/src/app/shared/dossier/`.
 - **Raakt:** `conflict-dossier.*`, `conflict-evidence.ts`, de componenten van de merge-editor.
 
 ### B4. Question-dossier: het plan als stappen, en "Stop the agent…" (M)
+
+- **Gedaan (26 nov. 2026, #42):** `report_status` kreeg optioneel `plan` en `step` (`AgentReporter.ReportPlan`, bewaard in `AgentStatus`, achterwaarts compatibel), het dossier toont **Its plan** (`dossiers/question-plan.ts`) en **Stop the agent…** sluit de terminal na een bevestiging. Niet gedaan: een plan dat de agent via de hooks meldt, en stoppen van een agent buiten de app.
 
 - **Nu:** links staan de commits tot nu toe. Het plan van de agent kan pas getoond worden als hij het
   meldt.
@@ -214,6 +227,8 @@ bouwstenen in `frontend/src/app/shared/dossier/`.
 - **Raakt:** `internal/mcp/tools.go`, `agent_status.go`, `terminals.go`, `question-dossier.*`.
 
 ### B5. Get it back-dossier: zoeken, Copy old code, één bestand terug, en bewijs (M)
+
+- **Gedaan (26 nov. 2026, #43):** zoekveld (`searchMoments`), **Copy old code**, **Restore <bestand>** (op `browseFile` en `restoreFile`) en bewijskaarten voor een agent die het bestand bewerkt en de tests naast het bestand (`DossierService.TestsForFile`, alleen op naam). Niet gedaan: zoeken in alle bestanden van een snapshot (alleen de eerste paden die hij bewaarde), tests via co-change, en één bestand terug uit een snapshot van een andere worktree.
 
 - **Nu:** er is een tijdlijn per dag met filter, plus Undo this, Restore these files en Restore as a
   branch.
@@ -238,6 +253,9 @@ bouwstenen in `frontend/src/app/shared/dossier/`.
   `features/notices/notice-settings.ts` aan ("Clicking it opens the Worktrees…").
 - **Klaar als:** er is Vitest voor de drie gevallen.
 - **Raakt:** `app.ts`, `notice-settings.ts`, `dossier-list.ts`.
+- **Gedaan (26 nov. 2026, #44):** `attentionTarget` in `dossier-list.ts` kiest de route uit dezelfde `buildDossiers`
+  als de werkbak; `app.ts` navigeert ernaartoe met `?worktree=`. Vitest in `dossier-list.spec.ts`, tekst in
+  `notice-settings.ts` en handleiding `agent-cockpit.mdx`.
 
 ---
 
@@ -258,6 +276,9 @@ Bron: [PLAN-ANGULAR-HERGEBRUIK.md](PLAN-ANGULAR-HERGEBRUIK.md).
   `login-dialog` bewust over, omdat annuleren daar een eigen afhandeling heeft. Zet die alleen om als
   dat gedrag gelijk blijft.
 - **Klaar als:** de specs zijn ongewijzigd groen, ESLint is schoon, en de gebruiker ziet niets anders.
+- **Gedaan (26 nov. 2026, #45):** alle twaalf componenten gebruiken `ActionState`, ook `login-dialog`
+  (annuleren via `report`). Waar `load()` buiten een actie dezelfde fout vult, is er een apart `loadError`.
+  Specs ongewijzigd groen.
 
 ### C2. FileDiffSelection, punt 5.3 (M, eerst vragen)
 
@@ -373,7 +394,7 @@ Bron: [toekomst/README.md](toekomst/README.md), met de voorstellen in
 
 Bron: [ROADMAP.md](ROADMAP.md).
 
-### E1. Voortgang tijdens `log -L` (32, S)
+### E1. Voortgang tijdens `log -L` (32, S) — klaar (26 nov. 2026, issue 54)
 
 - **Nu:** `LineHistory` (`internal/services/linelog.go`) geeft pas iets terug als hij klaar is.
   Zoeken met `-S` toont wel voortgang (`SearchProgress` in `searchscan.go`).
@@ -382,7 +403,7 @@ Bron: [ROADMAP.md](ROADMAP.md).
 - **Klaar als:** er is een Go-test op een lange geschiedenis, Vitest, en de status van 32 in de
   roadmap is bijgewerkt.
 
-### E2. Een oordeel van Claude over de agent-smells (21, S)
+### E2. Een oordeel van Claude over de agent-smells (21, S) — klaar (26 nov. 2026, issue 55)
 
 - **Nu:** de smells (`queue_smells.go`) staan los van de Claude-review van een branch
   (`BuildBranchReviewPrompt` in `internal/assistant/review.go`).

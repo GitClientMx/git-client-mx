@@ -15,6 +15,7 @@ import * as ChangesService from "./changesservice.js";
 import * as CloneService from "./cloneservice.js";
 import * as CommitService from "./commitservice.js";
 import * as ConfigService from "./configservice.js";
+import * as ConflictHandBackService from "./conflicthandbackservice.js";
 import * as ConflictService from "./conflictservice.js";
 import * as CredentialService from "./credentialservice.js";
 import * as DiagnosticsService from "./diagnosticsservice.js";
@@ -26,6 +27,7 @@ import * as HistoryService from "./historyservice.js";
 import * as HotspotService from "./hotspotservice.js";
 import * as IdentityService from "./identityservice.js";
 import * as IssueService from "./issueservice.js";
+import * as KeptOutService from "./keptoutservice.js";
 import * as LFSService from "./lfsservice.js";
 import * as LaunchService from "./launchservice.js";
 import * as LessonService from "./lessonservice.js";
@@ -77,6 +79,7 @@ export {
     CloneService,
     CommitService,
     ConfigService,
+    ConflictHandBackService,
     ConflictService,
     CredentialService,
     DiagnosticsService,
@@ -88,6 +91,7 @@ export {
     HotspotService,
     IdentityService,
     IssueService,
+    KeptOutService,
     LFSService,
     LaunchService,
     LessonService,
@@ -265,6 +269,7 @@ export {
     LineHistory,
     LineHistoryQuery,
     LineKind,
+    LineProgress,
     LineSelection,
     LineSpan,
     LocalThread,
@@ -314,6 +319,7 @@ export {
     QueueItem,
     QueueReview,
     QueueSmell,
+    QueueSmellVerdict,
     QueueState,
     QueueTest,
     ReadEntry,

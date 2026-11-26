@@ -162,6 +162,21 @@ export function buildDossiers(sources: DossierSources): DossierOverview {
   return { yourTurn: turns.map((turn) => turn.item), working };
 }
 
+/** De cockpit: waar een melding heen gaat als er voor die agent geen dossier is. */
+export const WORKTREES_VIEW = '/worktrees';
+
+/**
+ * Waar een klik op een melding van het besturingssysteem heen gaat: het dossier dat bij de stand van de
+ * agent hoort (vraag of vastgelopen: question; klaar of in de wachtrij: review), anders de cockpit.
+ * `worktree` is het pad dat daar in de URL (`?worktree=`) meegaat, of `null` als het de cockpit is.
+ */
+export function attentionTarget(path: string, sources: DossierSources): { route: string; worktree: string | null } {
+
+  const item = path === '' ? undefined : buildDossiers(sources).yourTurn.find((turn) => turn.target.worktree === path);
+
+  return item === undefined ? { route: WORKTREES_VIEW, worktree: null } : item.target;
+}
+
 /** Een agent die wacht op een antwoord of vastzit. */
 function questionItem(worktree: WorktreeInfo, blocked: boolean): DossierItem {
 

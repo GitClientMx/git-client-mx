@@ -27,7 +27,7 @@ const LABELS: Record<string, string> = {
       </label>
     }
     <p class="notices__hint">
-      You get a desktop notification, but only while the app is not the window in front. Clicking it opens the Worktrees view.
+      You get a desktop notification, but only while the app is not the window in front. Clicking it opens the agent’s dossier, or the Worktrees view when there is none.
     </p>
 
     @if (error(); as problem) {

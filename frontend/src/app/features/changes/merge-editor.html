@@ -35,7 +35,12 @@
 
 <div class="merge-editor__sides" [class.is-empty]="block() === null">
   <section class="side side--ours" aria-label="Ours">
-    <h3 class="side__title">{{ file().oursLabel }} <span class="side__role">ours</span></h3>
+    <div class="side__head">
+      <h3 class="side__title">{{ file().oursLabel }} <span class="side__role">ours</span></h3>
+      <button type="button" class="button button--small side__take" [disabled]="block() === null" [title]="'Use the version from ' + file().oursLabel" (click)="choose('ours')">
+        Take this
+      </button>
+    </div>
     @if (oursIntents(); as side) {
       @if (side.entries.length > 0) {
         <ul class="side__intents" aria-label="Intent">
@@ -54,11 +59,21 @@
     <pre class="side__text mono selectable">{{ block()?.ours?.text || '(empty)' }}</pre>
   </section>
   <section class="side side--base" aria-label="Base">
-    <h3 class="side__title">base <span class="side__role">before both changes</span></h3>
+    <div class="side__head">
+      <h3 class="side__title">base <span class="side__role">before both changes</span></h3>
+      <button type="button" class="button button--small side__take" [disabled]="!block()?.base" title="Use the version from before both changes" (click)="choose('base')">
+        Take this
+      </button>
+    </div>
     <pre class="side__text mono selectable">{{ block()?.base?.text || '(empty)' }}</pre>
   </section>
   <section class="side side--theirs" aria-label="Theirs">
-    <h3 class="side__title">{{ file().theirsLabel }} <span class="side__role">theirs</span></h3>
+    <div class="side__head">
+      <h3 class="side__title">{{ file().theirsLabel }} <span class="side__role">theirs</span></h3>
+      <button type="button" class="button button--small side__take" [disabled]="block() === null" [title]="'Use the version from ' + file().theirsLabel" (click)="choose('theirs')">
+        Take this
+      </button>
+    </div>
     @if (theirsIntents(); as side) {
       @if (side.entries.length > 0) {
         <ul class="side__intents" aria-label="Intent">
@@ -80,6 +95,9 @@
 
 <div class="merge-editor__result">
   <h3 class="merge-editor__heading">Result <span class="merge-editor__hint">Freely editable. Ctrl+Z undoes, Ctrl+F searches.</span></h3>
+  @if (reason(); as why) {
+    <p class="merge-editor__why selectable"><app-icon name="sparkles" [size]="14" /> <strong>Claude:</strong> {{ why }}</p>
+  }
   <div #editor class="merge-editor__editor" [cdkContextMenuTriggerFor]="editorMenu" (contextmenu)="onEditorContextMenu($event)"></div>
 </div>
 

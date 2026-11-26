@@ -87,6 +87,26 @@ describe('ReviewDossier', () => {
     expect(root.querySelector('[aria-current="step"]')?.textContent).toContain('Tested');
   });
 
+  it('toont opmerkingen van jou en van Claude als rij onder hun regel, en de ronde-vergelijking op een knop', async () => {
+    backend.localReviewThreads.mockResolvedValue([
+      { id: 't1', path: 'src/rate-limit.ts', line: 1, endLine: 0, side: 'new', code: '', commit: '', body: 'Why a map here?', created: new Date(), sent: new Date(0), manual: '' },
+    ]);
+    backend.localReviewStatuses.mockResolvedValue([{ id: 't1', state: 'open', auto: 'open', manual: false, commit: '', subject: '', reason: '' }]);
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('.file--current .file__path')?.textContent).toBe('src/rate-limit.ts'));
+    expect(backend.localReviewThreads).toHaveBeenCalledWith(REPOSITORY.root, 'agent/rate-limit');
+    expect(root.querySelector('.material__round')).toBeNull();
+
+    const round = [...root.querySelectorAll<HTMLButtonElement>('.material__bar button')].find((b) => b.textContent?.includes('Changed since last round'));
+
+    round?.click();
+
+    await vi.waitFor(() => expect(backend.roundDiff).toHaveBeenCalledWith(REPOSITORY.root, PATH));
+    expect(root.querySelector('.material__round')).not.toBeNull();
+  });
+
   it('zegt het als de agent er niet meer is', async () => {
     const root = await render(`${REPOSITORY.root}\\.claude\\worktrees\\gone`);
 

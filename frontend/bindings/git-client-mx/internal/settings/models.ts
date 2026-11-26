@@ -374,6 +374,12 @@ export class TestEnvironment {
      */
     "distro": string;
 
+    /**
+     * Declined onthoudt dat de gebruiker het aanbod "Run tests in WSL (faster)" afsloeg, zodat het niet
+     * terugkomt. Alleen zonder WSL: wie WSL aanzet, heeft het aanbod aangenomen.
+     */
+    "declined": boolean;
+
     /** Creates a new TestEnvironment instance. */
     constructor($$source: Partial<TestEnvironment> = {}) {
         if (!("wsl" in $$source)) {
@@ -381,6 +387,9 @@ export class TestEnvironment {
         }
         if (!("distro" in $$source)) {
             this["distro"] = "";
+        }
+        if (!("declined" in $$source)) {
+            this["declined"] = false;
         }
 
         Object.assign(this, $$source);

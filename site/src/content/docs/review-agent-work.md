@@ -106,12 +106,17 @@ when the commits start to agree with it.
 The buttons **All**, **Open** and **Addressed** above the list filter the comments. **Send to agent** starts with only the open comments ticked,
 so the agent is not asked again about what it already fixed; you can still tick others.
 
+In the review dossier (**Dossiers** → the agent) the comments also sit in the diff itself: a one-line row under the line they
+are about, blue for yours and amber for the findings of Claude’s review in the merge queue, with the state (*open*, *addressed*)
+or the severity on the right. Hover over a row to read the whole text. A comment on a range of lines sits under its last line.
+
 What it does not do yet: follow a line through code that was moved to another file or merged, take answers from the agent, or let you
-write a comment in the dossier itself (the dossier shows no diff, so you write it in Compare).
+write a comment in the dossier itself (select lines in Compare to write one).
 
 ## See what changed since the last round
 
-After you sent the agent back, you do not want to read the whole diff again. Under **Commits**, the dossier has
+After you sent the agent back, you do not want to read the whole diff again. In the header of the changes in the review
+dossier, press **Changed since last round**; the same comparison is under **Commits** in the merge dossier, as
 **Compare with previous round**. It runs `git range-diff` between the branch as it is now and as it was in the
 previous round. For each commit you see whether it stayed the same, changed (with what changed inside it), is new or
 is gone, in colour.

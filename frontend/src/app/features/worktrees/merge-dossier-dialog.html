@@ -176,6 +176,9 @@
                       <code class="dossier__smell-pattern">{{ smell.pattern }}</code>
                     }
                   </p>
+                  @if (smellVerdict(item, $index); as verdict) {
+                    <p class="dossier__smell-verdict" [class.dossier__smell-verdict--warranted]="verdict.warranted">{{ verdictText(verdict) }}</p>
+                  }
                 }
                 @if (item.smells.length > shownSmells) {
                   <p class="dossier__smell dossier__muted">… and {{ item.smells.length - shownSmells }} more on the card</p>

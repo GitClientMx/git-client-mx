@@ -36,6 +36,18 @@
   }
 }
 
+.search {
+  height: 30px;
+  margin: 0 var(--space-2);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;

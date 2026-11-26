@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 
+import { ActionState } from '../../core/state/action-state';
 import { AssistantStore } from '../../core/state/assistant-store';
-import { AppError, toAppError } from '../../core/wails/app-error';
 import { describeError } from '../../core/wails/error-messages';
 
 /** Het eindpunt van Ollama; ook de standaard van de backend (assistant.DefaultLocalEndpoint). */
@@ -221,9 +221,11 @@ export class SmallThingsSettings {
   protected readonly endpoint = signal(DEFAULT_LOCAL_ENDPOINT);
   protected readonly model = signal('');
   protected readonly confirmRemote = signal(false);
-  protected readonly busy = signal(false);
+  private readonly action = new ActionState();
+
+  protected readonly busy = this.action.busy;
   protected readonly saved = signal(false);
-  protected readonly error = signal<AppError | null>(null);
+  protected readonly error = this.action.error;
 
   private loaded = false;
 
@@ -300,15 +302,16 @@ export class SmallThingsSettings {
   /** Bewaart de sleutel voor het opgeslagen eindpunt; het veld wordt meteen leeg, de sleutel blijft in de kluis. */
   protected async saveKey(): Promise<void> {
 
-    await this.run(async () => {
-      await this.assistant.saveLocalKey(this.keyInput());
+    const result = await this.action.run(() => this.assistant.saveLocalKey(this.keyInput()));
+
+    if (result.ok) {
       this.keyInput.set('');
-    });
+    }
   }
 
   protected async removeKey(): Promise<void> {
 
-    await this.run(() => this.assistant.saveLocalKey(''));
+    await this.action.run(() => this.assistant.saveLocalKey(''));
   }
 
   protected onEndpoint(event: Event): void {
@@ -335,29 +338,17 @@ export class SmallThingsSettings {
 
     this.saved.set(false);
 
-    await this.run(async () => {
+    const result = await this.action.run(async () => {
       await this.assistant.saveSmallThings(this.provider(), this.endpoint(), this.model(), this.confirmRemote());
 
       // Een functie die dezelfde keuze heeft als de standaard, volgt de standaard: dan wisselt hij mee als die wisselt.
       for (const fn of this.functions()) {
         await this.assistant.saveSmallFunction(fn.name, fn.provider === this.provider() ? '' : fn.provider);
       }
-
-      this.saved.set(true);
     });
-  }
 
-  private async run(action: () => Promise<void>): Promise<void> {
-
-    this.busy.set(true);
-    this.error.set(null);
-
-    try {
-      await action();
-    } catch (error) {
-      this.error.set(toAppError(error));
-    } finally {
-      this.busy.set(false);
+    if (result.ok) {
+      this.saved.set(true);
     }
   }
 }

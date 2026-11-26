@@ -191,6 +191,9 @@ func writeDossierQueue(b *strings.Builder, item *services.QueueItem) {
 				break
 			}
 			fmt.Fprintf(b, "- %s %s %s\n", smell.Kind, smell.File, cut(smell.Pattern, 80))
+			if verdict := smellVerdict(item, i); verdict != nil {
+				fmt.Fprintf(b, "  Claude: %s. %s\n", verdictWord(verdict.Warranted), cut(verdict.Reason, 300))
+			}
 		}
 	}
 }
@@ -240,4 +243,27 @@ func plural(n int, one, many string) string {
 	}
 
 	return many
+}
+
+// smellVerdict is wat Claude van de smell op plek index van item.Smells vond; nil als er geen oordeel is.
+func smellVerdict(item *services.QueueItem, index int) *services.QueueSmellVerdict {
+	if item.Review == nil {
+		return nil
+	}
+
+	for i := range item.Review.Smells {
+		if item.Review.Smells[i].Smell == index+1 {
+			return &item.Review.Smells[i]
+		}
+	}
+
+	return nil
+}
+
+func verdictWord(warranted bool) string {
+	if warranted {
+		return "a real concern"
+	}
+
+	return "probably fine"
 }

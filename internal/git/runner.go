@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"slices"
@@ -169,6 +170,17 @@ func (r *Runner) RunQuietly(ctx context.Context, dir string, args ...string) ([]
 }
 
 func (r *Runner) runEnv(ctx context.Context, dir string, readOnly bool, input []byte, args, extraEnv []string) ([]byte, error) {
+	return r.runTee(ctx, dir, readOnly, input, args, extraEnv, nil)
+}
+
+// ReadTee is Read, maar geeft ook alles wat git op stdout schrijft aan tee terwijl het binnenkomt:
+// voor een commando dat lang duurt en waarvan de uitvoer iets over de voortgang zegt. tee mag niet
+// blokkeren en wordt niet gelijktijdig aangeroepen.
+func (r *Runner) ReadTee(ctx context.Context, dir string, tee io.Writer, args ...string) ([]byte, error) {
+	return r.runTee(ctx, dir, true, nil, args, nil, tee)
+}
+
+func (r *Runner) runTee(ctx context.Context, dir string, readOnly bool, input []byte, args, extraEnv []string, tee io.Writer) ([]byte, error) {
 	binary, err := r.Binary()
 	if err != nil {
 		return nil, err
@@ -185,6 +197,9 @@ func (r *Runner) runEnv(ctx context.Context, dir string, readOnly bool, input []
 
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
+	if tee != nil {
+		cmd.Stdout = io.MultiWriter(&stdout, tee)
+	}
 	cmd.Stderr = &stderr
 
 	// shown is wat het commandolog en een foutmelding van de argumenten laten zien (zie WithHiddenArgs).

@@ -31,6 +31,7 @@ export {
     Severity,
     SmallFunction,
     SmallThings,
+    SmellVerdict,
     Status,
     Story,
     StorySentence,

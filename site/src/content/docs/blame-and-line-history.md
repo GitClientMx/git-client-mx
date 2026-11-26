@@ -58,8 +58,9 @@ lines, newest first, each with its diff. It follows the lines when they move, so
 
 This is the best way to answer "has this function always been like this?".
 
-Following lines through a long history can take a while. The panel shows how long it has been going and has a
-**Cancel** button. Git can't say how far along it is, so there is no progress bar and the app doesn't invent one.
+Following lines through a long history can take a while. The panel shows how long it has been going and how many
+commits Git has found so far, and has a **Cancel** button. Git can't say how many there will be in total, so there is no
+progress bar and the app doesn't invent one.
 
 ![Lines 38 to 40 selected in the blame view, with their history in a panel on the right: the commit that changed the line and the one that first wrote it](../../assets/screenshots/line-history.png)
 

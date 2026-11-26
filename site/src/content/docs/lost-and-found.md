@@ -55,6 +55,23 @@ To get rid of one snapshot, select it and press **Delete…**. The app asks firs
 can't be restored, and Undo doesn't bring it back. Your working folder and your other snapshots are
 not touched. Git removes the files themselves a little later, when it next cleans up.
 
+## Get something back, on one page
+
+Under **Dossiers** → **Get something back** the same safety nets, Undo and the snapshots, are on one timeline per day. Above it:
+
+- **Search** finds a moment by file name or by message. Every word you type must occur: in the title, in the names of the files a snapshot saved
+  (the first ones it lists), in what the agent was asked then, or, for a lost commit, in its hash and message. Capitals do not matter.
+
+Pick a moment, then a file in it. The diff shows what would come back. In the decision bar, next to the actions for the whole moment:
+
+- **Copy old code** puts the text of that file, as it was then, on the clipboard. It changes nothing in your folder. For a binary or very large file there is no
+  text to copy, and the app says so.
+- **Restore `<file>`** puts only that file back. The current version is saved first, so **Undo** (`Ctrl+Shift+Z`) brings it back. It is off for a snapshot of
+  another worktree: open that worktree as a tab to restore there.
+
+The evidence column then also says whether an **agent edits the same file** (restoring replaces your copy, not the agent's) and which **tests stand next to
+the file**, by name. That is a hint, not a list of everything that could break: run your tests after you restore.
+
 ## How it differs from Undo
 
 `Ctrl+Shift+Z` undoes the **last action you took in the app**: a commit, a merge, a dropped stash.
