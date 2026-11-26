@@ -158,7 +158,7 @@ func TestLandingWithSmellsIsALesson(t *testing.T) {
 	t.Parallel()
 
 	q := newQueueEnv(t, nil)
-	lessons, _ := withLessons(q)
+	lessons := withLessons(q)
 	ctx := context.Background()
 	one := q.create("one")
 	q.commitIn(one, "sync_test.go", "package x\n\nfunc TestSync(t *testing.T) {\n\tt.Skip(\"later\")\n}\n")
@@ -185,7 +185,7 @@ func TestSendingCommentsIsALesson(t *testing.T) {
 	t.Parallel()
 
 	q := newQueueEnv(t, nil)
-	lessons, _ := withLessons(q)
+	lessons := withLessons(q)
 	reviews := NewLocalReviewService(q.workspace, q.service)
 	RecordReviewLessons(reviews, lessons)
 	ctx := context.Background()
@@ -208,4 +208,3 @@ func TestSendingCommentsIsALesson(t *testing.T) {
 		t.Errorf("gebeurtenis = %+v", e)
 	}
 }
-

@@ -65,19 +65,19 @@ func TestLessonsOfCountsAnEventOncePerGroup(t *testing.T) {
 	}
 }
 
-func withLessons(q *queueEnv) (*LessonService, *settings.Store) {
+func withLessons(q *queueEnv) *LessonService {
 	q.t.Helper()
 
 	store := settings.NewStore(filepath.Join(q.t.TempDir(), "settings.json"))
 
-	return NewLessonService(q.workspace, store, q.queue), store
+	return NewLessonService(q.workspace, store, q.queue)
 }
 
 func TestRejectNotesTheReasonAndTakesTheBranchOutOfTheQueue(t *testing.T) {
 	t.Parallel()
 
 	q := newQueueEnv(t, nil)
-	lessons, _ := withLessons(q)
+	lessons := withLessons(q)
 	ctx := context.Background()
 	one := q.create("one")
 	q.commitIn(one, "b.txt", "b\n")
