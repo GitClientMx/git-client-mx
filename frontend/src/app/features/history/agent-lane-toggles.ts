@@ -20,6 +20,17 @@ import { AgentLaneStore } from './agent-lane-store';
         <input type="checkbox" [checked]="preferences.only()" (change)="preferences.toggleOnly()" />
         Only commits of agents
       </label>
+      @if (lanes.chains().length > 0) {
+        <label class="chain" title="Show only the commits of one chain of agents that build on each other">
+          Only one chain
+          <select (change)="preferences.setChain($any($event.target).value)">
+            <option value="" [selected]="lanes.chain() === null">All agents</option>
+            @for (chain of lanes.chains(); track chain.root) {
+              <option [value]="chain.root" [selected]="lanes.chain()?.root === chain.root">{{ chain.root }} + {{ chain.members.length - 1 }} more</option>
+            }
+          </select>
+        </label>
+      }
     }
   `,
   styles: `
@@ -39,6 +50,12 @@ import { AgentLaneStore } from './agent-lane-store';
       font-weight: 600;
       letter-spacing: 0.06em;
       text-transform: uppercase;
+    }
+
+    .chain {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
     }
 
     .check {

@@ -94,4 +94,36 @@ describe('HistoryPage agent-lanes', () => {
 
     expect(localStorage.getItem('history-agent-lanes')).toBe('false');
   });
+
+  it('filtert op één keten en onthoudt de keuze', async () => {
+    backend.log.mockResolvedValue(page([
+      entry('ccccccc3', { subject: 'Kind', parents: ['aaaaaaa1'] }),
+      entry('aaaaaaa1', { subject: 'Ouder', parents: ['bbbbbbb2'] }),
+      entry('eeeeeee4', { subject: 'Alleen', parents: ['bbbbbbb2'] }),
+      entry('bbbbbbb2', { subject: 'Basis' }),
+    ]));
+    backend.worktrees.mockResolvedValue(worktreeList([
+      worktree(),
+      agentWorktree('agent-a', { head: 'aaaaaaa1', ahead: 1 }),
+      agentWorktree('agent-c', { head: 'ccccccc3', ahead: 2, parentName: 'agent-a' }),
+      agentWorktree('agent-e', { head: 'eeeeeee4', ahead: 1 }),
+    ]));
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('app-agent-label')).not.toBeNull());
+    expect(root.querySelectorAll('[role="option"]').length).toBe(4);
+
+    openFilters(root);
+    await vi.waitFor(() => expect(root.querySelector('app-agent-lane-toggles select')).not.toBeNull());
+
+    const select = root.querySelector('app-agent-lane-toggles select') as HTMLSelectElement;
+
+    select.value = 'agent-a';
+    select.dispatchEvent(new Event('change'));
+
+    await vi.waitFor(() => expect(root.querySelectorAll('[role="option"]').length).toBe(2));
+    await vi.waitFor(() => expect(root.querySelector('.chip')?.textContent).toContain('Chain'));
+    expect(localStorage.getItem('history-agent-chain')).toBe('agent-a');
+  });
 });

@@ -177,8 +177,11 @@ keten), en de standaardweergave blijft zoals hij is.
 leveren per agent een label bij de kop van zijn branch (naam, stand: Working, Waiting, In the queue,
 Landed, en bij een keten "on <ouder>") en een vaste kleur per naam voor de lijn van de branch tot waar
 hij afsplitste. Een klik op het label opent het dossier, alleen om te lezen. De knoppen Agent lanes
-(standaard aan, onthouden) en Only agents staan er alleen als er agent-worktrees zijn. Bewust nog niet:
-filteren op één keten, en de ouder-kindlijn tussen twee branches; Only agents verbergt de graph zelf.
+(standaard aan, onthouden) en Only agents staan er alleen als er agent-worktrees zijn. Het
+vervolg: een keuzelijst "Only one chain" laat alleen de commits van één keten zien (de graph is dan
+verborgen, zoals bij Only agents), en een keten-kind krijgt op de commit waar hij afsplitste een
+markering "↳ naam branches off here", als ouder-kindlijn. Een echte lijn tussen twee rijen is bewust
+niet getekend: de graph is virtueel gescrold. Only agents verbergt de graph zelf.
 De lijn volgt de eerste ouders over zoveel commits als de branch voorloopt op de basis, dus een branch
 met merges van zijkanten kan iets te ver kleuren.
 

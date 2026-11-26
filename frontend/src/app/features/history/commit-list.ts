@@ -135,6 +135,12 @@ export class CommitList {
     return this.agents()?.tags.get(entry.hash) ?? NO_TAGS;
   }
 
+  /** De keten-kinderen die van deze commit afsplitsen: de ouder-kindlijn. */
+  protected forksOf(entry: LogEntry): AgentTag[] {
+
+    return this.agents()?.forks.get(entry.hash) ?? NO_TAGS;
+  }
+
   protected trackHash(_index: number, entry: LogEntry): string {
 
     return entry.hash;

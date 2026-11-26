@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { AgentState, EdgeKind, GraphEdge, GraphRow, LogEntry, QueueState } from '../../core/wails/backend';
 import { entry, queueItem, worktree } from '../../testing/fake-backend';
-import { AGENT_COLOR_BASE, agentColor, agentTags, buildAgentLanes, tagText } from './agent-lanes';
+import { AGENT_COLOR_BASE, agentChains, agentColor, agentTags, buildAgentLanes, tagText } from './agent-lanes';
 
 function row(column: number, color: number, edges: GraphEdge[]): GraphRow {
 
@@ -97,5 +97,53 @@ describe('buildAgentLanes', () => {
 
     expect(lanes?.owned.has('c1')).toBe(true);
     expect(lanes?.rows.get('a2')?.color).toBe(AGENT_COLOR_BASE + agentColor('agent-a'));
+  });
+
+  it('houdt per commit bij van welke agent hij is', () => {
+    const entries = [entry('c1', { parents: ['a2'] }), ...history()];
+    const child = { ...AGENT, path: '/w/agent-c', name: 'agent-c', branch: 'agent/agent-c', head: 'c1', ahead: 3, parentName: 'agent-a' };
+    const lanes = buildAgentLanes(entries, agentTags([AGENT, child], [], 'b0'), [AGENT, child]);
+
+    expect(lanes?.ownedBy.get('c1')).toBe('agent-c');
+    expect(lanes?.ownedBy.get('a2')).toBe('agent-a');
+  });
+
+  it('zet een keten-kind op de commit waar hij van zijn ouder afsplitste', () => {
+    const entries = [entry('c1', { parents: ['a2'], graph: row(1, 6, [edge(EdgeKind.EdgeBottom, 1, 1, 6)]) }), ...history()];
+    const child = { ...AGENT, path: '/w/agent-c', name: 'agent-c', branch: 'agent/agent-c', head: 'c1', ahead: 3, parentName: 'agent-a' };
+    const lanes = buildAgentLanes(entries, agentTags([AGENT, child], [], 'b0'), [AGENT, child]);
+
+    expect(lanes?.forks.get('a2')?.map((tag) => tag.name)).toEqual(['agent-c']);
+    // De ouder zelf bouwt op niets voort: hij splitst nergens als kind af.
+    expect(lanes?.forks.has('b0')).toBe(false);
+  });
+});
+
+describe('agentChains', () => {
+  const child = { ...AGENT, path: '/w/agent-c', name: 'agent-c', branch: 'agent/agent-c', head: 'c1', parentName: 'agent-a' };
+  const grandchild = { ...AGENT, path: '/w/agent-d', name: 'agent-d', branch: 'agent/agent-d', head: 'd1', parentName: 'agent-c' };
+  const alone = { ...AGENT, path: '/w/agent-e', name: 'agent-e', branch: 'agent/agent-e', head: 'e1' };
+
+  it('groepeert agents die op elkaar voortbouwen onder de wortel', () => {
+    const chains = agentChains(agentTags([AGENT, child, grandchild, alone], [], 'b0'));
+
+    expect(chains).toHaveLength(1);
+    expect(chains[0].root).toBe('agent-a');
+    expect(chains[0].members.sort()).toEqual(['agent-a', 'agent-c', 'agent-d']);
+  });
+
+  it('kent een ouder ook op branchnaam en negeert een ouder die geen agent is', () => {
+    const byBranch = { ...child, parentName: 'agent/agent-a' };
+    const stranger = { ...alone, parentName: 'main' };
+
+    expect(agentChains(agentTags([AGENT, byBranch], [], 'b0'))[0].members).toHaveLength(2);
+    expect(agentChains(agentTags([AGENT, stranger], [], 'b0'))).toEqual([]);
+  });
+
+  it('loopt niet vast op een kring in de gegevens', () => {
+    const a = { ...AGENT, parentName: 'agent-c' };
+    const c = { ...child, parentName: 'agent-a' };
+
+    expect(() => agentChains(agentTags([a, c], [], 'b0'))).not.toThrow();
   });
 });

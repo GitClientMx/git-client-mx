@@ -28,6 +28,9 @@
       @for (tag of tagsOf(entry); track tag.path) {
         <app-agent-label [tag]="tag" />
       }
+      @for (child of forksOf(entry); track child.path) {
+        <app-agent-label [tag]="child" [fork]="true" />
+      }
       {{ entry.subject }}
     </span>
     <span class="commit__author" [title]="entry.authorEmail">{{ entry.authorName }}</span>
