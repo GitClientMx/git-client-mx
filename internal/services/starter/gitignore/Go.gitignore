@@ -1,0 +1,17 @@
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Go workspace and vendor tools
+go.work
+go.work.sum
+/vendor/
+
+# Coverage
+coverage.*
+*.coverprofile

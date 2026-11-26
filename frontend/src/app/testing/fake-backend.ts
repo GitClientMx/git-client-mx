@@ -1146,6 +1146,11 @@ export function createFakeBackend(): FakeBackend {
     cloneRepository: vi.fn<Backend['cloneRepository']>((_url, parent, name) => operation(`${parent}\\${name}`)),
     initRepository: vi.fn<Backend['initRepository']>((parent, name) => Promise.resolve(`${parent}\\${name}`)),
     defaultBranch: vi.fn<Backend['defaultBranch']>().mockResolvedValue('main'),
+    starterTemplates: vi.fn<Backend['starterTemplates']>().mockResolvedValue({
+      gitignores: [{ id: 'Go', name: 'Go' }, { id: 'Node', name: 'Node' }],
+      licenses: [{ id: 'MIT', name: 'MIT' }, { id: 'GPL-3.0', name: 'GPL 3.0' }],
+      holder: 'Ann Example',
+    }),
     submodules: vi.fn<Backend['submodules']>().mockResolvedValue([]),
     submoduleRange: vi.fn<Backend['submoduleRange']>().mockResolvedValue({ missing: false, added: [], addedMore: false, removed: [], removedMore: false }),
     updateSubmodules: vi.fn<Backend['updateSubmodules']>(() => operation(undefined)),

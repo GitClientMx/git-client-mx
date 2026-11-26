@@ -1,0 +1,22 @@
+# Compiled output
+*.class
+target/
+build/
+out/
+
+# Packages
+*.jar
+*.war
+*.ear
+!gradle/wrapper/gradle-wrapper.jar
+
+# Build tools
+.gradle/
+.mvn/timing.properties
+
+# IDEs
+.idea/
+*.iml
+.classpath
+.project
+.settings/

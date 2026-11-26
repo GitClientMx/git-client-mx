@@ -4,7 +4,6 @@ import (
 	"context"
 	"strings"
 	"unicode/utf8"
-
 )
 
 // maxRequestTemplate is hoe groot een sjabloon mag zijn; een groter bestand is geen sjabloon.
@@ -65,4 +64,3 @@ func (s *ForgeService) PullRequestTemplate(ctx context.Context, root, base strin
 
 	return "", nil
 }
-

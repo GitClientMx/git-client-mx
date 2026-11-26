@@ -56,3 +56,23 @@ export function DefaultBranch(): $CancellablePromise<string> {
 export function Init(parent: string, name: string, branch: string): $CancellablePromise<string> {
     return $Call.ByID(4199720454, parent, name, branch);
 }
+
+/**
+ * InitWith is Init met een .gitignore en een licentie uit de sjablonen van de app (StarterTemplates).
+ * De bestanden worden gemaakt, niet gecommit; een bestand dat al in de map staat, blijft zoals het is.
+ */
+export function InitWith(parent: string, name: string, branch: string, files: $models.StarterFiles): $CancellablePromise<string> {
+    return $Call.ByID(3400059586, parent, name, branch, files);
+}
+
+/**
+ * StarterTemplates geeft de sjablonen en het voorstel voor de naam bij de licentie.
+ */
+export function StarterTemplates(): $CancellablePromise<$models.StarterTemplates> {
+    return $Call.ByID(2876959242).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+// Private type creation functions
+const $$createType0 = $models.StarterTemplates.createFrom;

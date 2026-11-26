@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
-import { Backend } from '../../core/wails/backend';
+import { Backend, StarterTemplates } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { inputValue } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
@@ -75,6 +75,58 @@ export interface NewRepositoryContext {
         <p class="dialog__hint dialog__error">{{ error }}</p>
       }
 
+      <label class="field">
+        .gitignore
+        <select class="field__input" [disabled]="creating()" (change)="gitignore.set(value($event))">
+          <option value="" [selected]="gitignore() === ''">None</option>
+          @for (template of templates().gitignores; track template.id) {
+            <option [value]="template.id" [selected]="gitignore() === template.id">{{ template.name }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="field">
+        License
+        <select class="field__input" [disabled]="creating()" (change)="license.set(value($event))">
+          <option value="" [selected]="license() === ''">None</option>
+          @for (template of templates().licenses; track template.id) {
+            <option [value]="template.id" [selected]="license() === template.id">{{ template.name }}</option>
+          }
+        </select>
+      </label>
+
+      @if (needsHolder()) {
+        <div class="new-repository__holder">
+          <label class="field new-repository__holder-name">
+            Copyright holder
+            <input
+              class="field__input"
+              autocomplete="off"
+              spellcheck="false"
+              [value]="holder()"
+              [disabled]="creating()"
+              [attr.aria-invalid]="holderError() !== null"
+              (input)="customHolder.set(value($event))"
+            />
+          </label>
+          <label class="field new-repository__year">
+            Year
+            <input class="field__input" inputmode="numeric" autocomplete="off" [value]="year()" [disabled]="creating()" (input)="year.set(value($event))" />
+          </label>
+        </div>
+        @if (holderError(); as error) {
+          <p class="dialog__hint dialog__error">{{ error }}</p>
+        }
+      }
+
+      @if (gitignore() !== '' || license() !== '') {
+        <p class="dialog__hint">
+          The files are made next to git init and not committed; a file that is already in the folder stays as it is. The licenses are the
+          official texts (Apache 2.0, GPL 3.0 and MPL 2.0 as published, MIT with your name). The .gitignore templates were written for this
+          app, from the usual patterns of each ecosystem, and are free to use under the license of the app.
+        </p>
+      }
+
       @if (target(); as path) {
         <p class="dialog__hint">
           Runs git init in <span class="mono selectable">{{ path }}</span>, and creates that folder if it does not exist yet. Files already in it stay
@@ -102,6 +154,20 @@ export interface NewRepositoryContext {
       &__location {
         display: flex;
         gap: var(--space-2);
+      }
+
+      &__holder {
+        display: flex;
+        gap: var(--space-2);
+      }
+
+      &__holder-name {
+        flex: 1;
+        min-width: 0;
+      }
+
+      &__year {
+        width: 96px;
       }
 
       &__path {
@@ -140,6 +206,28 @@ export class NewRepositoryDialog {
   protected readonly customBranch = signal<string | null>(null);
   protected readonly branch = computed(() => this.customBranch() ?? this.defaultBranch());
 
+  /** De sjablonen van de app; leeg tot ze gelezen zijn. */
+  protected readonly templates = signal<StarterTemplates>({ gitignores: [], licenses: [], holder: '' });
+  protected readonly gitignore = signal('');
+  protected readonly license = signal('');
+  /** De naam die de gebruiker typte; zolang die er niet is, staat de naam uit git er. */
+  protected readonly customHolder = signal<string | null>(null);
+  protected readonly holder = computed(() => this.customHolder() ?? this.templates().holder);
+  protected readonly year = signal(String(new Date().getFullYear()));
+  /** Alleen de MIT-licentie heeft een naam en een jaar nodig; de andere zijn de officiële tekst. */
+  protected readonly needsHolder = computed(() => this.license() === 'MIT');
+  protected readonly holderError = computed(() => {
+    if (!this.needsHolder()) {
+      return null;
+    }
+
+    if (this.holder().trim() === '') {
+      return 'Fill in the name of the copyright holder.';
+    }
+
+    return /^\d{4}$/.test(this.year().trim()) ? null : 'Use a year of four digits.';
+  });
+
   protected readonly creating = signal(false);
   protected readonly error = signal<AppError | null>(null);
 
@@ -152,7 +240,7 @@ export class NewRepositoryDialog {
 
     return parent === '' || name === '' || this.nameError() !== null ? null : joinPath(parent, name);
   });
-  protected readonly canSubmit = computed(() => this.target() !== null && this.branch().trim() !== '' && this.branchError() === null && !this.creating());
+  protected readonly canSubmit = computed(() => this.target() !== null && this.branch().trim() !== '' && this.branchError() === null && this.holderError() === null && !this.creating());
   protected readonly problem = computed(() => {
     const error = this.error();
 
@@ -162,6 +250,7 @@ export class NewRepositoryDialog {
   constructor() {
 
     void this.loadDefaultBranch();
+    void this.loadTemplates();
   }
 
   protected async choose(): Promise<void> {
@@ -191,7 +280,12 @@ export class NewRepositoryDialog {
     this.error.set(null);
 
     try {
-      const path = await this.backend.initRepository(parent, this.name().trim(), this.branch().trim());
+      const path = await this.backend.initRepository(parent, this.name().trim(), this.branch().trim(), {
+        gitignore: this.gitignore(),
+        license: this.license(),
+        holder: this.needsHolder() ? this.holder().trim() : '',
+        year: this.needsHolder() ? Number(this.year().trim()) : 0,
+      });
 
       rememberLocation(parent);
       this.ref.close(path);
@@ -199,6 +293,15 @@ export class NewRepositoryDialog {
       this.error.set(toAppError(error));
     } finally {
       this.creating.set(false);
+    }
+  }
+
+  private async loadTemplates(): Promise<void> {
+
+    try {
+      this.templates.set(await this.backend.starterTemplates());
+    } catch {
+      // Zonder sjablonen blijven de lijsten op "None": de repository maken kan nog.
     }
   }
 

@@ -79,8 +79,43 @@ describe('NewRepositoryDialog', () => {
     dialog<HTMLFormElement>()?.requestSubmit();
 
     await expect(opened).resolves.toBe(true);
-    expect(backend.initRepository).toHaveBeenCalledWith('C:\\code', 'nieuw', 'trunk');
+    expect(backend.initRepository).toHaveBeenCalledWith('C:\\code', 'nieuw', 'trunk', { gitignore: '', license: '', holder: '', year: 0 });
     expect(backend.openRepository).toHaveBeenCalledWith('C:\\code\\nieuw');
+  });
+
+  it('maakt een .gitignore en een licentie met de naam uit git en het jaar van dit jaar', async () => {
+    rememberLocation('C:\\code');
+
+    await open();
+    await type(1, 'app');
+
+    function choose(index: number, value: string): Promise<void> {
+
+      const select = dialog()?.querySelectorAll<HTMLSelectElement>('select')[index];
+
+      select!.value = value;
+      select!.dispatchEvent(new Event('change'));
+
+      return settle();
+    }
+
+    await vi.waitFor(() => expect(dialog()?.querySelectorAll('select')[0].options.length).toBe(3));
+    await choose(0, 'Go');
+    await choose(1, 'MIT');
+
+    expect(inputs()[3].value).toBe('Ann Example');
+
+    await type(3, '');
+
+    expect(text()).toContain('Fill in the name of the copyright holder.');
+    expect(button('Create')?.disabled).toBe(true);
+
+    await type(3, 'Ann');
+    dialog<HTMLFormElement>()?.requestSubmit();
+
+    const year = new Date().getFullYear();
+
+    await vi.waitFor(() => expect(backend.initRepository).toHaveBeenCalledWith('C:\\code', 'app', 'main', { gitignore: 'Go', license: 'MIT', holder: 'Ann', year }));
   });
 
   it('gebruikt een zelf gekozen map en branch', async () => {
@@ -98,7 +133,7 @@ describe('NewRepositoryDialog', () => {
 
     dialog<HTMLFormElement>()?.requestSubmit();
 
-    await vi.waitFor(() => expect(backend.initRepository).toHaveBeenCalledWith('D:\\projecten', 'app', 'ontwikkel'));
+    await vi.waitFor(() => expect(backend.initRepository).toHaveBeenCalledWith('D:\\projecten', 'app', 'ontwikkel', { gitignore: '', license: '', holder: '', year: 0 }));
   });
 
   it('maakt niets met een ongeldige naam of branch', async () => {

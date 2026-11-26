@@ -86,6 +86,12 @@ first branch starts as the `init.defaultBranch` from your git config, or `main` 
 doesn't exist. Files already in the folder stay where they are, and nothing is committed. The
 repository then opens on **Changes**.
 
+Two lists below it can add a starting point: a **.gitignore** (Go, Node, Python, PHP, .NET, Java or Visual Studio) and a
+**License** (MIT, Apache 2.0, GPL 3.0 or MPL 2.0). Both are built into the app, so nothing is downloaded. The files are made
+next to `git init` and not committed, and a `.gitignore` or `LICENSE` that is already in the folder is left alone. MIT asks for the
+**Copyright holder** (your git name is filled in) and the **Year**; the other three licenses are the official text as published.
+The `.gitignore` templates were written for this app and are free to use.
+
 ### Remotes
 
 A remote is a copy of the repository on a server. Run **Remotes…** from the command palette (`Ctrl+K`) to see them with their

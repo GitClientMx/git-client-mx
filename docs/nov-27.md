@@ -391,7 +391,12 @@ Voorstel, per regel twee punten die elkaar niet raken:
   - Bewaar de keuzes in de instellingen, met **Reset to defaults**.
   - De pagina `shortcuts.md` van de handleiding moet de standaardtoetsen blijven noemen.
 
-### H15. `.gitignore` en een licentie bij New repository (S)
+### H15. `.gitignore` en een licentie bij New repository (S) — gedaan (26 nov. 2026)
+
+- **Gedaan:** `CloneService.InitWith` en `StarterTemplates` (`internal/services/clone_starter.go`, sjablonen in
+  `internal/services/starter/`); twee keuzelijsten plus houder en jaar (alleen MIT) in de dialoog. Licenties zijn de
+  officiële teksten; de `.gitignore`-sjablonen zijn eigen werk. Een bestaand bestand blijft staan. Handleiding: getting-started.
+
 
 - **Waarom:** GitHub Desktop biedt bij een nieuwe repository een `.gitignore`-sjabloon en een
   licentie.

@@ -225,6 +225,8 @@ import {
   PullRequestInput,
   PullRequestResult,
   PullRequestSupport,
+  StarterFiles,
+  StarterTemplates,
   RequestInfo,
   RepositoryActivity,
   ReviewThreads,
@@ -459,6 +461,8 @@ export type {
   PullRequestInput,
   PullRequestResult,
   PullRequestSupport,
+  StarterFiles,
+  StarterTemplates,
   RequestInfo,
   RepositoryActivity,
   RunInfo,
@@ -582,6 +586,9 @@ export interface Operation<T> {
   result: Promise<T>;
   cancel(): void;
 }
+
+/** Geen sjablonen bij een nieuwe repository. */
+const NO_STARTER_FILES: StarterFiles = { gitignore: '', license: '', holder: '', year: 0 };
 
 /**
  * De enige toegang tot de Go-backend. Components en stores praten met deze service, nooit
@@ -803,11 +810,18 @@ export class Backend {
 
   /**
    * Maakt een repository in de map `name` in `parent`, met `branch` als eerste branch; geeft het pad.
-   * Een bestaande map mag, met zijn bestanden, als het nog geen repository is.
+   * Een bestaande map mag, met zijn bestanden, als het nog geen repository is. `files` zijn de gekozen
+   * sjablonen (`.gitignore`, licentie); een bestand dat er al staat, blijft zoals het is.
    */
-  initRepository(parent: string, name: string, branch: string): Promise<string> {
+  initRepository(parent: string, name: string, branch: string, files: StarterFiles = NO_STARTER_FILES): Promise<string> {
 
-    return call(() => CloneService.Init(parent, name, branch));
+    return call(() => CloneService.InitWith(parent, name, branch, files));
+  }
+
+  /** De .gitignore-sjablonen en licenties van de app, en de naam uit git als voorstel voor de houder van de licentie. */
+  starterTemplates(): Promise<StarterTemplates> {
+
+    return call(() => CloneService.StarterTemplates());
   }
 
   /** De eerste branch voor een nieuwe repository: init.defaultBranch uit de config, of main. */

@@ -360,3 +360,54 @@ func TestToErrorRecognisesRemoteProblems(t *testing.T) {
 		t.Errorf("Remote = %q, want the host that did not answer", serviceErr.Remote)
 	}
 }
+
+func TestInitWithStarterFiles(t *testing.T) {
+	t.Parallel()
+
+	c := newCloneEnv(t)
+	ctx := context.Background()
+
+	// In een bestaande map met een eigen .gitignore blijft die staan.
+	project := filepath.Join(c.parent, "project")
+	if err := os.Mkdir(project, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(project, ".gitignore"), []byte("mine\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	files := StarterFiles{Gitignore: "Go", License: "MIT", Holder: "Ann Example", Year: 2026}
+	dest, err := c.clones.InitWith(ctx, c.parent, "project", "main", files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertEntries(t, dest, []string{".git", ".gitignore", "LICENSE"})
+
+	if got, _ := os.ReadFile(filepath.Join(dest, ".gitignore")); string(got) != "mine\n" { //nolint:errcheck // Een test.
+		t.Errorf(".gitignore = %q, want the existing file", got)
+	}
+	if got, _ := os.ReadFile(filepath.Join(dest, "LICENSE")); !strings.Contains(string(got), "Copyright (c) 2026 Ann Example") { //nolint:errcheck // Een test.
+		t.Errorf("LICENSE = %q", got)
+	}
+
+	// Een nieuwe map krijgt beide, en een licentie zonder houder hoeft geen naam.
+	dest, err = c.clones.InitWith(ctx, c.parent, "fresh", "main", StarterFiles{Gitignore: "Node", License: "GPL-3.0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(dest, ".gitignore")); !strings.Contains(string(got), "node_modules/") { //nolint:errcheck // Een test.
+		t.Errorf(".gitignore = %q", got)
+	}
+
+	// Onbekend sjabloon, of MIT zonder naam: een fout, en geen map erbij.
+	for _, bad := range []StarterFiles{{Gitignore: "../x"}, {License: "WTFPL"}, {License: "MIT", Year: 2026}, {License: "MIT", Holder: "Ann", Year: 0}} {
+		_, err = c.clones.InitWith(ctx, c.parent, "bad", "main", bad)
+		assertCode(t, err, CodeInvalidArgument)
+	}
+	assertEntries(t, filepath.Join(c.parent, "bad"), nil)
+
+	templates, err := c.clones.StarterTemplates(ctx)
+	if err != nil || len(templates.Gitignores) != 7 || len(templates.Licenses) != 4 {
+		t.Errorf("StarterTemplates = %+v, %v", templates, err)
+	}
+}

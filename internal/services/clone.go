@@ -113,7 +113,18 @@ func (s *CloneService) CloneWith(ctx context.Context, url, parent, name string, 
 // DefaultBranch), en geeft het pad. Bestaat de map nog niet, dan maakt de app hem; een bestaande map
 // mag, met de bestanden die erin staan, zolang het nog geen repository is (already_repository).
 func (s *CloneService) Init(ctx context.Context, parent, name, branch string) (string, error) {
+	return s.InitWith(ctx, parent, name, branch, StarterFiles{})
+}
+
+// InitWith is Init met een .gitignore en een licentie uit de sjablonen van de app (StarterTemplates).
+// De bestanden worden gemaakt, niet gecommit; een bestand dat al in de map staat, blijft zoals het is.
+func (s *CloneService) InitWith(ctx context.Context, parent, name, branch string, files StarterFiles) (string, error) {
 	dest, err := destination(parent, name)
+	if err != nil {
+		return "", err
+	}
+
+	starter, err := starterOutput(files)
 	if err != nil {
 		return "", err
 	}
@@ -146,6 +157,10 @@ func (s *CloneService) Init(ctx context.Context, parent, name, branch string) (s
 		}
 
 		return "", withCleanup(toError(err), leftover, func() error { return removeWithRetry(func() error { return os.RemoveAll(leftover) }) })
+	}
+	if _, err := writeStarterFiles(dest, starter); err != nil {
+		// De repository is er; alleen de sjablonen niet. Dat is een fout, geen reden om hem weg te halen.
+		return dest, toError(err)
 	}
 
 	return dest, nil

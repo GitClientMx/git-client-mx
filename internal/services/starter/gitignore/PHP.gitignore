@@ -1,0 +1,20 @@
+# Dependencies
+/vendor/
+node_modules/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Caches and build output
+.phpunit.result.cache
+.phpunit.cache/
+.php-cs-fixer.cache
+.phpstan.cache
+/public/build/
+/public/hot
+/storage/*.key
+
+# Logs
+*.log
