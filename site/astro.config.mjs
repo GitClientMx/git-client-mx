@@ -78,6 +78,7 @@ export default defineConfig({
           label: 'Reference',
           items: [
             { slug: 'shortcuts' },
+            { slug: 'git-cheat-sheet' },
             { slug: 'logins-and-privacy' },
             { slug: 'glossary' },
           ],
