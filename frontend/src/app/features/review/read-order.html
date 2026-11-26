@@ -23,7 +23,7 @@
         <h4 class="read__heading">{{ section.label }}</h4>
         <ul class="read__list">
           @for (entry of section.entries; track entry.path) {
-            <li class="read__file" [class.read__file--read]="entry.read" [attr.data-path]="entry.path">
+            <li class="read__file" [class.read__file--read]="entry.read" [class.read__file--selected]="entry.path === selected()" [attr.data-path]="entry.path">
               <input
                 type="checkbox"
                 [checked]="entry.read"
@@ -32,7 +32,11 @@
                 (change)="toggle(entry)"
               />
               <span class="read__badge" [title]="badge(entry.change, entry.origPath).title">{{ badge(entry.change, entry.origPath).letter }}</span>
-              <button type="button" class="read__name mono" [title]="entry.path">{{ entry.path }}</button>
+              @if (openable()) {
+                <button type="button" class="read__name read__name--link mono" title="Show the diff of this file" [attr.aria-current]="entry.path === selected() ? 'true' : null" (click)="openFile.emit(entry.path)">{{ entry.path }}</button>
+              } @else {
+                <span class="read__name mono" [title]="entry.path">{{ entry.path }}</span>
+              }
               <span class="read__stat">{{ stat(entry) }}</span>
               @if (entry.changed) {
                 <span class="read__changed" title="You marked an earlier version of this file as read; it changed since">changed since you read it</span>

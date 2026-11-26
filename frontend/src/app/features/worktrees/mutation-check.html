@@ -6,7 +6,8 @@
     <button checkAction type="button" class="button button--small" (click)="start()">Run the check</button>
   }
   <p class="mutation__line mutation__muted">
-    Flips a comparison (&lt; becomes &gt;=, == becomes !=) on the lines this branch changed, one at a time in a temporary worktree, and runs the Go tests of the package.
+    On the lines this branch changed it flips a comparison (&lt; becomes &gt;=), swaps &amp;&amp; and ||, moves a number in a comparison by one, or makes a return give the zero value, one at a time in a temporary worktree, and runs the Go tests of the package.
+    When there are more places than the limit, the ones most likely to go unnoticed (boundaries first) are tried.
     A mutation that no test notices survived. Only Go is checked; for other languages nothing is mutated. It is a hint, not a gate: a surviving mutation does not always mean a weak test,
     because some changes cannot be told apart by any test (equivalent mutants) and the line may be dead code.
   </p>

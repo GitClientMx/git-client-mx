@@ -53,6 +53,10 @@
     &--read {
       color: var(--color-text-muted);
     }
+
+    &--selected {
+      background: var(--color-bg-selected);
+    }
   }
 
   &__badge {
@@ -73,6 +77,15 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     cursor: default;
+
+    &--link {
+      cursor: pointer;
+
+      &:hover,
+      &:focus-visible {
+        text-decoration: underline;
+      }
+    }
   }
 
   &__stat {

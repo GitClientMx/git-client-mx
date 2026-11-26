@@ -9,6 +9,15 @@ import { ReadOrderList } from './read-order';
 import { readSections, readSummary } from './read-order-text';
 
 @Component({
+  selector: 'app-open-host',
+  imports: [ReadOrderList],
+  template: '<app-read-order branch="agent/one" [source]="{ kind: \'range\', base: \'b\', head: \'h\' }" [openable]="true" selected="b.go" (openFile)="opened = $event" />',
+})
+class OpenHost {
+  opened = '';
+}
+
+@Component({
   selector: 'app-host',
   imports: [ReadOrderList],
   template: '<app-read-order branch="agent/one" [source]="{ kind: \'range\', base: \'b\', head: \'h\' }" />',
@@ -98,5 +107,28 @@ describe('ReadOrderList', () => {
     expect(backend.previewFileReasons).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', 'b', 'h', true);
     expect(backend.sendFileReasons).toHaveBeenCalledWith(REPOSITORY.root, 'p2', []);
     expect(root.querySelectorAll('.read__why')).toHaveLength(1);
+  });
+
+  it('laat een bestandsnaam zonder diffpaneel gewone tekst blijven', async () => {
+    const root = await render();
+
+    expect(root.querySelectorAll('button.read__name')).toHaveLength(0);
+    expect(root.querySelectorAll('.read__file--selected')).toHaveLength(0);
+  });
+
+  it('geeft het gekozen bestand door en markeert het bestand waarvan de diff openstaat', async () => {
+    const fixture = TestBed.createComponent(OpenHost);
+
+    await fixture.whenStable();
+
+    const root = fixture.nativeElement as HTMLElement;
+
+    await vi.waitFor(() => expect(root.querySelector('.read__list')).not.toBeNull());
+
+    expect(root.querySelector('.read__file--selected')?.getAttribute('data-path')).toBe('b.go');
+
+    root.querySelector<HTMLButtonElement>('[data-path="b_test.go"] .read__name')?.click();
+
+    expect(fixture.componentInstance.opened).toBe('b_test.go');
   });
 });

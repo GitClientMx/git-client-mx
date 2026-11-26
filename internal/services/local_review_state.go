@@ -13,7 +13,8 @@ import (
 // De stand van een gesprek (nice 65, tweede stap): is de regel waarbij het stond veranderd sinds de commit van het gesprek?
 // De regel wordt gevolgd met gewone diffs: voor elke commit van de eerste-ouderketen tussen het gesprek en de tip een
 // `git diff -U0` van het bestand, met rename-detectie, en een eenvoudige regeltoewijzing (alles vóór de regel schuift mee,
-// raakt een hunk de regel dan is hij veranderd). De eerste commit die de regel raakt is de oplossing. Wat niet te volgen is,
+// raakt een hunk de regel dan is hij veranderd, tenzij git de regels als verplaatst blok herkent: dan lopen ze mee). De eerste
+// commit die de regel raakt is de oplossing. Wat niet te volgen is,
 // krijgt de stand "unknown": we verzinnen nooit een stand.
 
 // Standen van een gesprek.
@@ -277,7 +278,7 @@ func (s *LocalReviewService) followStep(ctx context.Context, root, a, b, path st
 			if fields[i+1] == path {
 				switch code[0] {
 				case 'D':
-					return stepResult{outcome: followChanged}, nil
+					return s.changedOrMoved(ctx, root, a, b, path, start, end), nil
 				case 'M':
 				default:
 					return stepResult{outcome: followLost, reason: "the file changed in a way that cannot be followed (" + code + ")"}, nil
@@ -319,7 +320,7 @@ func (s *LocalReviewService) followStep(ctx context.Context, root, a, b, path st
 			// Alleen toegevoegd, na regel oldStart: raakt de regels als dat tussen twee ervan in zit.
 			switch {
 			case oldStart >= start && oldStart < end:
-				return stepResult{outcome: followChanged}, nil
+				return s.changedOrMoved(ctx, root, a, b, path, start, end), nil
 			case oldStart < start:
 				shift += newCount
 			}
@@ -334,12 +335,37 @@ func (s *LocalReviewService) followStep(ctx context.Context, root, a, b, path st
 		case oldStart > end:
 			// Erachter: beïnvloedt de plek niet.
 		default:
-			return stepResult{outcome: followChanged}, nil
+			return s.changedOrMoved(ctx, root, a, b, path, start, end), nil
 		}
 	}
 	kept.path, kept.start, kept.end = newPath, start+shift, end+shift
 
 	return kept, nil
+}
+
+// changedOrMoved beslist wat er met de regels gebeurde die een diff raakte: zijn ze als blok verplaatst (naar elders in het
+// bestand of naar een ander bestand), dan lopen ze mee en is er niets veranderd; anders zijn ze veranderd. Git herkent een
+// verplaatsing alleen als de regels aan beide kanten gelijk zijn en het blok groot genoeg is (zie git.Structure), en we eisen dat
+// alle regels van het gesprek in één blok liggen: een halve verplaatsing is een wijziging.
+func (s *LocalReviewService) changedOrMoved(ctx context.Context, root, a, b, path string, start, end int) stepResult {
+	changed := stepResult{outcome: followChanged}
+	if !git.ValidHash(a) || !git.ValidHash(b) {
+		return changed
+	}
+
+	structure, err := s.workspace.git.StructureRange(ctx, root, a, b)
+	if err != nil || structure.TooLarge {
+		return changed
+	}
+	for _, block := range structure.Blocks {
+		if block.FromPath == path && start >= block.FromStart && end < block.FromStart+block.Lines {
+			offset := block.ToStart - block.FromStart
+
+			return stepResult{outcome: followKept, path: block.ToPath, start: start + offset, end: end + offset}
+		}
+	}
+
+	return changed
 }
 
 // atoiOr is de waarde van text als getal, of def als text leeg is.

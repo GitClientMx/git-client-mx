@@ -123,6 +123,38 @@ func TestLocalReviewStateInsertionInsideARangeCountsAsChange(t *testing.T) {
 	}
 }
 
+// Een blok dat alleen van plek verandert is geen oplossing: het gesprek loopt mee en blijft open, tot de regel
+// op zijn nieuwe plek verandert.
+func TestLocalReviewStateFollowsAMovedBlock(t *testing.T) {
+	t.Parallel()
+
+	e, worktree, service := stateRepo(t)
+	id := stateComment(t, e, service, "f.txt", 5)
+
+	var moved strings.Builder
+	for i := 1; i <= 20; i++ {
+		if i < 4 || i > 9 {
+			fmt.Fprintf(&moved, "regel %d\n", i)
+		}
+	}
+	for i := 4; i <= 9; i++ {
+		fmt.Fprintf(&moved, "regel %d\n", i)
+	}
+	reviewCommit(t, worktree, "f.txt", moved.String(), "move 4-9 to the end")
+
+	if got := threadState(t, e, service, id); got.State != ThreadOpen || got.Commit != "" {
+		t.Fatalf("na het verplaatsen = %+v, wil open", got)
+	}
+
+	// Op zijn nieuwe plek (regel 16) verandert de regel nu echt.
+	reviewCommit(t, worktree, "f.txt", strings.Replace(moved.String(), "regel 5\n", "vijf\n", 1), "change 5")
+	fix := worktreeHead(t, worktree)
+
+	if got := threadState(t, e, service, id); got.State != ThreadAddressed || got.Commit != fix {
+		t.Fatalf("na het wijzigen op de nieuwe plek = %+v, wil addressed door %s", got, fix)
+	}
+}
+
 func TestLocalReviewStateRemovedLineAndFileAreAddressed(t *testing.T) {
 	t.Parallel()
 

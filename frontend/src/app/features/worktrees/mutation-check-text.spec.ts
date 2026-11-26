@@ -36,7 +36,7 @@ describe('mutation-check-text', () => {
   });
 
   it('zegt dat er niets te proberen was als de gewijzigde regels geen vergelijking hebben', () => {
-    expect(mutationSummary(run({ candidates: 0 }))).toBe('Nothing to try: the changed Go lines have no comparison (< or ==) to flip');
+    expect(mutationSummary(run({ candidates: 0 }))).toBe('Nothing to try: the changed Go lines have no comparison, && or ||, number or return to change');
   });
 
   it('beschrijft een mutatie met bestand, regel en operator', () => {

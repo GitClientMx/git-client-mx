@@ -180,9 +180,18 @@ limiet op het aantal mutaties.
   totaal, afbreekbaar, en één run tegelijk per repository. Geen poort, niet in de wachtrij, geen Claude.
 - Eerlijk in de UI: alleen Go (veranderde code in andere talen wordt genoemd, niet gemuteerd), en een
   overlevende mutatie bewijst niet altijd een slechte test (gelijkwaardige mutanten, dode code).
-- Bewust niet: andere soorten mutaties (`return x` wordt `return 0`), andere talen, een poort of
-  automatische run in de wachtrij, en het kiezen van mutaties naar kans op overleven: de eerste N op
-  volgorde van bestand en regel.
+- Bewust niet: andere talen, en een poort of automatische run in de wachtrij.
+
+**Status (26 nov. 2026).** Tweede stap: vier soorten mutaties en een keuze naar kans op overleven.
+
+- Naast de omgedraaide vergelijking: `&&` wordt `||`, een geheel getal in een vergelijking schuift met 1
+  (`n < 3` wordt `n < 4`, alleen gewone decimale getallen), en een `return` met één resultaat geeft de
+  nulwaarde van het type (`false`, `0`, `""`, `nil`). Functies met meer resultaten, benoemde resultaten of
+  een eigen type slaan we over: daar is de nulwaarde niet zeker.
+- Zijn er meer plaatsen dan de limiet, dan kiest `pickMutations` niet de eerste N maar de plaatsen met de
+  grootste kans ongemerkt te blijven (grens, dan `&&`/`||`, dan `return`, dan vergelijking), verspreid over
+  bestanden en regels. Het gewicht is een rangorde uit ervaring, geen meting.
+- Open: andere talen.
 
 ## 70. Een leesvolgorde voor grote diffs
 
