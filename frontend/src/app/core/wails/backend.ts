@@ -114,6 +114,8 @@ import {
   AutoHealth,
   HealthReport,
   HealthService,
+  MaintenanceStatus,
+  SparseTree,
   DiffHotspots,
   HotspotQuery,
   HotspotReport,
@@ -340,6 +342,8 @@ export type {
   Head,
   AutoHealth,
   HealthReport,
+  MaintenanceStatus,
+  SparseTree,
   DiffHotspots,
   Hotspot,
   HotspotQuery,
@@ -884,6 +888,78 @@ export class Backend {
   checkHealth(root: string): Promise<HealthReport> {
 
     return call(() => HealthService.Check(root));
+  }
+
+  /**
+   * Hoe het onderhoud van de repository ervoor staat: `count-objects -v`, core.fsmonitor en
+   * core.untrackedCache, `git maintenance` op de achtergrond, en of het een partial clone is.
+   */
+  maintenanceStatus(root: string): Promise<MaintenanceStatus> {
+
+    return call(() => HealthService.Maintenance(root));
+  }
+
+  /** Zet core.fsmonitor aan of uit in de config van de repository, niet globaal. Kan ongedaan. */
+  setFSMonitor(root: string, on: boolean): Promise<void> {
+
+    return call(() => HealthService.SetFSMonitor(root, on));
+  }
+
+  /** Zet core.untrackedCache aan of uit in de config van de repository, niet globaal. Kan ongedaan. */
+  setUntrackedCache(root: string, on: boolean): Promise<void> {
+
+    return call(() => HealthService.SetUntrackedCache(root, on));
+  }
+
+  /**
+   * `git maintenance start`: onderhoud op de achtergrond. Git zet een planning klaar voor alle
+   * repositories met onderhoud; op Windows is dat een geplande taak. Kan ongedaan.
+   */
+  startMaintenance(root: string): Promise<void> {
+
+    return call(() => HealthService.StartMaintenance(root));
+  }
+
+  /** Haalt de repository uit het onderhoud op de achtergrond; de planning gaat weg als hij de laatste was. Kan ongedaan. */
+  stopMaintenance(root: string): Promise<void> {
+
+    return call(() => HealthService.StopMaintenance(root));
+  }
+
+  /**
+   * Draait één keer het onderhoud van git (commit-graph, losse objecten in een pack, packs
+   * samenvoegen). Er wordt niets weggegooid. Kan minuten duren, daarom afbreekbaar.
+   */
+  optimise(root: string): Operation<void> {
+
+    return operation(() => HealthService.Optimise(root));
+  }
+
+  /**
+   * De mappen van HEAD en de sparse checkout zoals die nu is. In een partial clone kan het wachten zijn
+   * op git: afbreekbaar.
+   */
+  sparseTree(root: string): Operation<SparseTree> {
+
+    return operation(() => HealthService.SparseTree(root));
+  }
+
+  /** Checkt alleen `dirs` uit (`git sparse-checkout set --cone`), met alles daarin. Kan ongedaan; afbreekbaar. */
+  setSparse(root: string, dirs: string[]): Operation<void> {
+
+    return operation(() => HealthService.SetSparse(root, dirs));
+  }
+
+  /** Zet sparse checkout uit: alle bestanden komen terug. Kan ongedaan; afbreekbaar. */
+  disableSparse(root: string): Operation<void> {
+
+    return operation(() => HealthService.DisableSparse(root));
+  }
+
+  /** Of de repository een partial clone is: git haalt dan ontbrekende objecten op bij een blame of diff (wachten, geen fout). */
+  isPartialClone(root: string): Promise<boolean> {
+
+    return call(() => HealthService.IsPartialClone(root));
   }
 
   /** Zet core.longpaths aan in de config van de repository, niet globaal. */

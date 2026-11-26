@@ -8,6 +8,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { BlameTarget, FileNavigation, blameParams } from '../../core/state/file-navigation';
 import { RepositoryStore } from '../../core/state/repository-store';
+import { PartialWait } from '../../shared/ui/partial-wait';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, Blame, BlameCommit, BlameMoves, BlameOptions } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
@@ -74,6 +75,7 @@ const MOVES: { value: BlameMoves; label: string; hint: string }[] = [
 @Component({
   selector: 'app-blame-page',
   imports: [
+    PartialWait,
     ScrollingModule,
     ViewportSize,
     CdkContextMenuTrigger,

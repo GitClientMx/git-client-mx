@@ -111,6 +111,39 @@ and git-lfs is missing.
 
 A **Note** is by definition fine to leave. The app never changes anything on its own.
 
+## Speed and upkeep
+
+Under the checks, **Speed and upkeep** is for big repositories. Nothing here is a problem to fix; they are
+choices. Each one explains itself in the dialog.
+
+- **Objects** shows what `git count-objects -vH` says: how many loose objects and pack files there are, and
+  how much disk they take. Many loose objects slow git down.
+- **File system monitor** (`core.fsmonitor`) lets git watch your working folder, so `git status` does not walk
+  every folder. Git only has its own monitor on Windows and macOS. The app itself always runs git with the
+  monitor off, for safety (a setting like this can be a program that a repository tells git to run), so your
+  terminal and other tools benefit, the app does not. If the setting is already a program of your own, the app
+  leaves it alone.
+- **Untracked cache** (`core.untrackedCache`) lets git remember which untracked files each folder had.
+- **Maintenance in the background** (`git maintenance start` and `stop`) lets git do upkeep every hour, day
+  and week. To do that, git sets up a schedule for **every** repository that has maintenance: on Windows a
+  **scheduled task** in Task Scheduler that keeps running when the app is closed, on macOS launchd agents, on
+  Linux a systemd timer or a crontab entry. The app asks first. **Stop** takes only this repository out; the
+  scheduled task goes away when no other repository is left.
+- **Optimise** runs that upkeep once, now: it writes the commit graph (faster log and graph), puts loose
+  objects together in a pack file, and merges small pack files into bigger ones. Nothing is deleted and
+  nothing goes over the network. On a big repository it can take minutes; you can stop it.
+- **Sparse checkout** opens a tree of the repository's folders with a checkbox each. A checked folder is
+  checked out with everything inside it; the files in the root are always there. Folders you leave unchecked
+  stay in the repository but not on your disk. Git refuses if you changed files in a folder you are removing.
+  **Turn off sparse checkout** brings every file back.
+
+### Partial clones
+
+In a partial clone (see [Getting started](../getting-started/)) git fetches missing file contents from the
+remote when it needs them: when you choose new folders for a sparse checkout, and for a blame or a diff. That
+is waiting, not failing. After a moment the app says so ("This repository is a partial clone: git is fetching
+the files it is missing…"), and for a sparse checkout you can press **Stop**.
+
 ## Undoing a fix
 
 **Turn on long paths** and **Write .gitattributes** appear in the Undo list, like other actions in the app.
@@ -119,11 +152,22 @@ second puts the old `.gitattributes` back, or deletes the file if there was none
 file has been changed again since, Undo refuses and leaves your newer choice alone. **Renormalize files**
 is not in the list: it only changes the staging area, so unstage the files if you want them back.
 
+The settings under **Speed and upkeep** are in the list too: the file system monitor and the untracked
+cache go back to what they were, **Choose folders** and **Turn off sparse checkout** go back to the
+folders you had (or to off), and **Start** and **Stop maintenance** undo each other. **Optimise** is not
+in the list: it deletes nothing, so there is nothing to put back.
+
 ## Under the hood
 
 - The file list: `git ls-files --stage --eol -z`, and one `git cat-file --batch-check` for all
   sizes. Never a process per file.
 - **Turn on long paths**: `git config --local --replace-all -- core.longpaths true`.
+- **Objects**: `git count-objects -v`. **File system monitor** and **Untracked cache**: `git config --local
+  core.fsmonitor` and `core.untrackedCache`. **Start** and **Stop maintenance**: `git maintenance start`,
+  and `git maintenance unregister` followed by `git maintenance stop` when no repository is left.
+  **Optimise**: `git maintenance run --task=commit-graph --task=loose-objects`, then
+  `--task=incremental-repack` if there is a pack file. **Sparse checkout**: `git sparse-checkout set --cone`
+  and `disable`; the folders come from `git ls-tree -d -r HEAD`.
 - **Renormalize files**: `git add --renormalize .` with `GIT_LITERAL_PATHSPECS=0`, because the app
   normally treats every path as literal and `.` would otherwise be a file called `.`.
 - **Write .gitattributes**: writes the file directly. If `.gitattributes` changed since the check,

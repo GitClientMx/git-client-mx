@@ -106,7 +106,7 @@
           } @else if (diff.oldPath && diff.newPath && diff.oldPath !== diff.newPath) {
             Only renamed; the content is the same.
           } @else if (loading()) {
-            Loading…
+            Loading… <app-partial-wait [active]="loading()" />
           } @else if (preferences.ignoreWhitespace()) {
             Only whitespace changed.
           } @else {
@@ -127,7 +127,7 @@
         />
       }
     } @else if (loading()) {
-      <p class="panel__message">Loading…</p>
+      <p class="panel__message">Loading… <app-partial-wait [active]="loading()" /></p>
     }
   </div>
 

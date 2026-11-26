@@ -41,7 +41,7 @@ Waarde is mijn inschatting voor iemand die dagelijks met Claude Code-agents werk
 | 48 | `.gitignore`, remotes, config en hooks | [Dagelijks](dagelijks.md) | M | Hoog | Klaar (eerste stap): `.gitignore`, hooks en remotes (Remotes… in het palette: adres wijzigen, hernoemen, verwijderen, toevoegen); config met herkomst nog niet |
 | 49 | Patches uitwisselen | [Dagelijks](dagelijks.md) | S | Laag | Klaar: kopiëren en opslaan; toepassen (`apply`) nog niet |
 | 50 | Conflictoplossingen onthouden (`rerere`) | [Dagelijks](dagelijks.md) | S | Midden | Klaar (eerste stap) |
-| 51 | Grote repositories: sparse, partial, onderhoud | [Dagelijks](dagelijks.md) | L | Midden | Eerste stap: partial en shallow clone; sparse, onderhoud en de graph op schaal nog niet |
+| 51 | Grote repositories: sparse, partial, onderhoud | [Dagelijks](dagelijks.md) | L | Midden | Partial en shallow clone, sparse checkout en onderhoud (Repository health) zitten erin; de graph op schaal nog niet |
 | 52 | Zoeken over alle repositories | [Dagelijks](dagelijks.md) | M | Midden | Eerste stap: zoeken in bestanden (`git grep`); `log -S` over alle repositories nog niet |
 | 53 | Bladeren door de boom van een commit | [Dagelijks](dagelijks.md) | S | Midden | Klaar: de boom en de inhoud, met History en Blame, kleuring van commentaar, tekst, getallen en sleutelwoorden (eigen kleurder, geen bibliotheek), en Open in editor (alleen-lezen kopie in een tijdelijke map; de editor staat onder Instellingen) |
 | 54 | CI-fout van de forge naar de agent | [Forge en teams](forge-en-teams.md) | M | Hoog | Klaar; tegen echte Codeberg geprobeerd op 21 nov. 2026 (Actions-taken als de commit geen statussen heeft; de Forgejo-API geeft geen log); GitHub en GitLab niet |

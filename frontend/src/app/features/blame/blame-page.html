@@ -85,7 +85,7 @@
         }
       </div>
     } @else if (loading() && !blame()) {
-      <p class="message">Loading…</p>
+      <p class="message">Loading… <app-partial-wait [active]="loading()" /></p>
     } @else if (blame()) {
       <cdk-virtual-scroll-viewport class="lines" appViewportSize [itemSize]="rowHeight">
         <div

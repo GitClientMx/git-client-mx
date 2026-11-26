@@ -40,6 +40,9 @@ const EFFECTS: Record<string, string> = {
   [UndoKind.UndoRestoreSnapshot]: 'The files go back to how they were before the snapshot was restored.',
   [UndoKind.UndoLongPaths]: 'core.longpaths goes back to how it was before; it only changes this repository.',
   [UndoKind.UndoGitattributes]: 'The .gitattributes file goes back to how it was, or is removed if it did not exist.',
+  [UndoKind.UndoRepoConfig]: 'The setting goes back to how it was before; it only changes this repository.',
+  [UndoKind.UndoSparse]: 'Sparse checkout goes back to the folders it had before, or is turned off if it was off. Files come and go in your working folder.',
+  [UndoKind.UndoMaintenance]: 'Maintenance in the background is started or stopped again for this repository.',
 };
 
 /** Waarom een actie niet meer ongedaan gemaakt kan worden, voor de gebruiker. */
