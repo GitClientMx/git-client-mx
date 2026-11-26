@@ -16,7 +16,7 @@ import {
   worktree,
   worktreeList,
 } from '../../testing/fake-backend';
-import { openBoard } from '../../testing/worktrees-page';
+import { fromMenu, openBoard } from '../../testing/worktrees-page';
 import { WorktreesPage } from './worktrees-page';
 
 function lessonEvent(id: string, overrides: Partial<LessonEvent> = {}): LessonEvent {
@@ -91,14 +91,14 @@ describe('Leerlus op de worktrees-pagina', () => {
     const root = await render();
 
     await openBoard(root, 'Merge queue');
-    await vi.waitFor(() => expect(button(root, 'Reject…')).toBeDefined());
-    button(root, 'Reject…')?.click();
+    // Afwijzen staat in het menu ⋯ van de kaart.
+    (await fromMenu(root, 'More for one', 'Reject…')).click();
     await typeIn('Skipped a test');
     await confirmPrompt('Reject');
     await vi.waitFor(() => expect(backend.rejectMerge).toHaveBeenCalledWith(REPOSITORY.root, agentWorktree('one').path, 'Skipped a test'));
 
     // Leeg bevestigen mag: de gebeurtenis heeft dan alleen de bestanden en smells.
-    button(root, 'Reject…')?.click();
+    (await fromMenu(root, 'More for one', 'Reject…')).click();
     await vi.waitFor(() => expect(document.querySelector('.prompt')).not.toBeNull());
     await confirmPrompt('Reject');
     await vi.waitFor(() => expect(backend.rejectMerge).toHaveBeenLastCalledWith(REPOSITORY.root, agentWorktree('one').path, ''));
@@ -116,8 +116,14 @@ describe('Leerlus op de worktrees-pagina', () => {
 
     const [ready, failed] = [...root.querySelectorAll<HTMLElement>('.card')];
 
-    expect(button(ready, 'Note…')).toBeUndefined();
-    button(failed, 'Note…')?.click();
+    // In het menu ⋯: bij een kaart die klaar is staat Note… er niet in, bij een mislukte wel.
+    const items = (): (string | undefined)[] => [...document.querySelectorAll('.cdk-overlay-container .menu__item')].map((item) => item.textContent?.trim());
+
+    await fromMenu(ready, 'More for one', 'Reject…');
+    expect(items()).not.toContain('Note…');
+    ready.querySelector<HTMLButtonElement>('[aria-label="More for one"]')?.click();
+    await vi.waitFor(() => expect(items()).toEqual([]));
+    (await fromMenu(failed, 'More for two', 'Note…')).click();
     await typeIn('Used fmt.Println again');
 
     await confirmPrompt('Note');

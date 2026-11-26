@@ -332,22 +332,26 @@ describe('WorktreesPage', () => {
 
     await openBoard(root, 'Merge queue');
     await vi.waitFor(() => expect(texts(root, '.card__name')).toEqual(['one', 'two']));
-    expect(texts(root, '.card app-state-dot')).toEqual(['Ready to merge', 'Failed']);
+    // Eerst het oordeel: wat klaar is met wat er te bekijken is, wat faalde met waarom.
+    expect(texts(root, '.card__title')).toEqual(['Ready to merge · 1 thing to look at', 'Tests failed']);
     // Checks zegt wat er aan staat; het commando zelf staat in het menu.
     expect(checks(root)?.textContent?.trim()).toBe('Checks: tests only');
 
     const [ready, failed] = [...root.querySelectorAll<HTMLElement>('.card')];
 
-    expect(ready.textContent).toContain('Tests passed in 1 min 12 s');
-    expect(ready.textContent).toContain('Claude: Adds a retry. (1 warning)');
+    // Eén regel per controle; wat Claude zwaar vond staat er meteen onder.
+    expect(texts(ready, '.check__name')).toEqual(['Trial merge', 'Tests', 'Lowered the bar?', "Claude's review"]);
+    expect(texts(ready, '.check--tests .check__outcome')).toEqual(['Passed in 1 min 12 s · task test']);
+    expect(texts(ready, '.check--review .check__outcome')).toEqual(['Adds a retry. · 1 warning']);
     expect(texts(ready, '.card__finding')).toEqual(['sync.go:12 Leftover debug print.']);
-    expect(ready.querySelector('.card__smells')).toBeNull();
-    expect(failed.textContent).toContain('Tests failed (exit code 1)');
+    expect(ready.querySelector('.detail--smells')).toBeNull();
+    expect(texts(failed, '.check--tests .check__outcome')).toEqual(['Failed after 5 s (exit code 1) · task test']);
     expect(button(failed, 'Merge into main')).toBeUndefined();
 
-    // De uitvoer van een mislukte test, op verzoek.
-    button(failed, 'Show output')?.click();
-    await vi.waitFor(() => expect(failed.querySelector('.card__output')?.textContent).toBe('FAIL TestX'));
+    // Bij een mislukte test staan de foutregels er meteen; de hele uitvoer, met het commando, op verzoek.
+    expect(failed.querySelector('.output')?.textContent?.trim()).toBe('FAIL TestX');
+    button(failed, 'Full output')?.click();
+    await vi.waitFor(() => expect(failed.querySelector('.card__output')?.textContent).toBe('$ task test\nFAIL TestX'));
 
     // In de lijst staat ook waar elke branch in de rij is: wat faalde vraagt je, wat klaar is staat bij Ready.
     expect(texts(root, '.worktree__line')).toContain('Tests failed in the merge queue');
@@ -357,7 +361,7 @@ describe('WorktreesPage', () => {
     // Opnieuw, en weghalen.
     button(failed, 'Retry')?.click();
     await vi.waitFor(() => expect(backend.retryMerge).toHaveBeenCalledWith(REPOSITORY.root, two.path));
-    button(failed, 'Remove')?.click();
+    (await fromMenu(failed, 'More for two', 'Remove')).click();
     await vi.waitFor(() => expect(backend.dequeueMerge).toHaveBeenCalledWith(REPOSITORY.root, two.path));
 
     // Mergen toont eerst het dossier, en zet dan de geteste proef-merge in main.
@@ -487,8 +491,8 @@ describe('WorktreesPage', () => {
     const card = root.querySelector<HTMLElement>('.card') as HTMLElement;
 
     // Een samenvatting per soort, en de eerste vijf met waar ze staan.
-    expect(texts(card, '.card__smells')).toEqual([
-      'Lowered the bar? 2 skipped tests, 1 removed test file, 1 suppressed warning, 1 swallowed error, 1 loosened config, 1 changed lint config',
+    expect(texts(card, '.check--smells .check__outcome')).toEqual([
+      '2 skipped tests, 1 removed test file, 1 suppressed warning, 1 swallowed error, 1 loosened config, 1 changed lint config',
     ]);
     expect(smellParts(card)).toEqual([
       'Skipped test | internal/b_test.go:7 | t.Skip | t.Skip("later")',
@@ -506,7 +510,7 @@ describe('WorktreesPage', () => {
     await vi.waitFor(() => expect(card.querySelectorAll('.card__smell').length).toBe(5));
 
     // Ze houden de merge niet tegen: de kaart is klaar, en het dossier noemt ze bovenaan.
-    expect(texts(card, 'app-state-dot')).toEqual(['Ready to merge']);
+    expect(texts(card, '.card__title')).toEqual(['Ready to merge · 1 thing to look at']);
     button(card, 'Merge into main')?.click();
     await vi.waitFor(() => expect(document.querySelector('.dossier .dialog__title')?.textContent).toBe('Merge agent/one into main?'));
     expect(document.querySelector('.dossier .dialog__message')?.textContent).toContain(

@@ -1,0 +1,465 @@
+# Wat concurrenten hebben en wij niet, als opdrachten voor agents (27 nov. 2026)
+
+Dit document komt uit een vergelijking op 26 nov. 2026 met GitKraken, Tower, Fork en GitButler (hun
+releases tot en met november 2026), en met GitHub Desktop en Sublime Merge. Elk punt is in onze code
+nagekeken: wat onder **Nu** staat, is gezocht, niet aangenomen. De bronnen staan onderaan.
+
+Elk punt is één opdracht voor één agent in een eigen worktree. Het werk dat al op de lijst stond
+(sparse checkout, een patch toepassen), staat in [nov-26.md](nov-26.md) als D4 en D1 en niet hier.
+
+## Hoe je dit leest
+
+- **Werkwijze.** Lees eerst de [werkwijze in nov-26.md](nov-26.md#werkwijze-voor-elke-agent). Die
+  geldt hier ook: tests van hooguit 2 minuten, de bindings, de controles, de MCP-tools, niet pushen,
+  en een handleidingpagina bij elke functie die de gebruiker ziet.
+- **Waarom** zegt wie het heeft en wat de gebruiker eraan heeft.
+- **Nu** zegt wat er in de code is, met bestand en regel.
+- **Opdracht** zegt wat er moet komen, **Let op** waar het mis kan gaan, **Klaar als** wanneer het
+  af is, en **Raakt** welke bestanden waarschijnlijk veranderen.
+- De grootte is **S** (een dag of minder), **M** (een paar dagen) of **L** (een week of meer).
+- Bij **eerst vragen** schrijf je eerst een kort ontwerp onder het punt in dit document en meld je
+  met `report_status` `waiting` (met `options`) dat de gebruiker moet kiezen. Bouw pas na een ja.
+
+## Uitgangspunten die hier extra tellen
+
+- **Forge-neutraal.** Wat je voor de ene forge bouwt, bouw je voor GitHub, GitLab en Forgejo
+  (Codeberg, Gitea) samen. Kan een forge het niet, zeg dat dan in de UI. Kies geen voorkeursforge.
+- **Geen kosten.** Geen diensten die geld kosten of tokens tellen. Graphite en een betaalde AI zijn
+  dus geen route.
+- **Niets naar buiten zonder klik.** Alles wat iets op de forge verandert (mergen, een reactie, een
+  repository aanmaken), krijgt een bevestiging die precies zegt wat er gebeurt en waar.
+- **Geen programma uit de config van een repository.** Een programma dat de app start (diff-tool,
+  editor), komt uit de instellingen van de app of uit de *globale* git-config, nooit uit
+  `.git/config`. Een repository van een ander kan anders een eigen programma laten starten. Zo
+  doet de app het nu ook met `gpg.program` (zie ROADMAP 37).
+- **Tokens.** Tokens staan in de kluis van de app (`TokenVault`, `internal/services/forge_accounts.go`),
+  per host. Ze verlaten de app alleen richting de forge zelf en komen nooit in een log.
+- **Verzoeken naar buiten** gaan via de `forge.Client` met de bescherming uit `internal/forge/safe.go`:
+  geen redirect naar een andere host, geen privé-adres zonder `AllowPrivate`.
+
+## Volgorde
+
+Werk met hooguit twee agents tegelijk. Dit zijn de knooppunten waar agents elkaar raken:
+
+- `internal/forge/`: H1, H6, H7, H9, H10, H12.
+- `frontend/src/app/features/history/`: H4 en H5.
+- `frontend/src/app/shared/diff/`: H2 en H3.
+- `internal/settings/settings.go`: H3, H5, H10, H12 en H14.
+- Altijd: de bindings, `backend.ts` en `fake-backend.ts`.
+
+Voorstel, per regel twee punten die elkaar niet raken:
+
+1. H2 + H8
+2. H3 + H16
+3. H5 + H11
+4. H4 (na H5) + H12
+5. H1 + H15
+6. H6 (na H1) + H14
+7. H7a + H9
+8. H7b + H13
+9. Als laatste H10, omdat het op de meeste andere punten leunt, en H17 (eerst vragen).
+
+---
+
+## Hoog: merk je dagelijks
+
+### H1. Pull requests afhandelen op de forge (L)
+
+- **Waarom:** GitKraken en Tower laten je een pull request mergen, goedkeuren en erop reageren
+  zonder de browser. Wij lezen de status en de gesprekken, maar de gebruiker moet voor elke handeling
+  alsnog naar de website.
+- **Nu:**
+  - Lezen gebeurt in `internal/forge/request_status.go` (`RequestReader`) en
+    `internal/forge/request_threads.go` (`CommentReader`).
+  - In de frontend staan de gesprekken in `features/requests/request-comments.ts`, met Send to
+    agent.
+  - Iets terugschrijven kan alleen als reactie bij het sluiten van een issue (`issue_close.go`).
+  - Een pull request aanmaken kan wel (`forge/request.go`, `PullRequester`;
+    `services/forge_request.go`).
+- **Opdracht:** in deze volgorde, elk deel een eigen commit.
+  1. **Merge…** met de keuze merge, squash of rebase (alleen de methoden die de forge toestaat), en
+     daarna het aanbod om de branch op te ruimen (47).
+  2. Een algemene reactie plaatsen, en antwoorden op een gesprek.
+  3. **Approve** en **Request changes**.
+  4. Een reactie bij een regel: vanuit Compare, of een lokaal gesprek uit "Your review" (65) op de
+     forge zetten.
+
+  Elk deel komt als capability-interface in `internal/forge` (zoals `IssueCloser`), voor GitHub,
+  GitLab en Forgejo.
+- **Let op:**
+  - Een weigering van de forge laat je zien met de reden: branch-bescherming, een verplichte review,
+    of CI die niet groen is. Zeg niet alleen "mislukt".
+  - Een token zonder de juiste rechten geeft een duidelijke melding met welk recht er mist.
+- **Klaar als:** er zijn Go-tests per adapter met nagebootste antwoorden, inclusief weigeringen,
+  Vitest voor de knoppen en bevestigingen, en een uitbreiding van de livetest (zie D6 in
+  nov-26.md) die de gebruiker met een token draait.
+- **Raakt:** `internal/forge/request*.go`, `services/forge_request*.go`, `features/requests/*`,
+  de bindings.
+
+### H2. Kleur voor code in de diff en in Blame (M)
+
+- **Waarom:** Tower 15 (Windows, 2026), Fork, Sublime Merge en GitKraken kleuren code in de diff.
+  Dat leest veel sneller, en we zien het elke dag.
+- **Nu:**
+  - De eigen kleurder `frontend/src/app/shared/syntax/highlight.ts` bestaat, maar alleen Browse
+    gebruikt hem (`features/browse/browse-page.ts:16`).
+  - De diff-rijen (`shared/diff/diff-rows.ts`, `diff-viewer.*`) en Blame (`features/blame/`) zijn
+    ongekleurd.
+- **Opdracht:** kleur de regels in de diff-weergave (Changes, History, Compare, stashes, snapshots)
+  en in Blame met dezelfde kleurder. Zet er een schakelaar bij in de diff-voorkeuren
+  (`diff-preferences.ts`), standaard aan.
+- **Let op:**
+  - De woordverschillen (`word-diff.ts`) en de gedempte verplaatste blokken (`structure.ts`) moeten
+    zichtbaar blijven boven de kleur.
+  - Een meerregelige string of opmerking die in een eerdere hunk begint, kleurt binnen één hunk
+    misschien fout. Neem de toestand mee binnen een hunk, en accepteer de rest.
+  - Houd grote bestanden snel: begrens het aantal regels dat gekleurd wordt, of kleur alleen wat
+    zichtbaar is.
+  - Contrast minstens 4,5:1, in het lichte en het donkere thema.
+- **Klaar als:** er is Vitest voor de combinatie van kleur met woordverschil en voor een groot
+  bestand, plus screenshots in de handleiding.
+- **Raakt:** `shared/diff/*`, `shared/syntax/*`, `features/blame/*`.
+
+### H3. Een externe diff- en merge-tool (M)
+
+- **Waarom:** Fork, Tower, SourceTree en SmartGit openen een diff of conflict in Beyond Compare,
+  KDiff3, Meld, WinMerge of VS Code. Wie zo'n tool gewend is, mist hem meteen.
+- **Nu:**
+  - Er is geen `difftool` of `mergetool` in de code.
+  - Wel is er "Open in editor" (`internal/services/browse_editor.go`). Die zet een alleen-lezen kopie
+    in een tijdelijke map en start de editor uit de instellingen van de gebruiker
+    (`features/settings/editor-settings.ts`). Volg dat patroon.
+- **Opdracht:**
+  - Onder Instellingen kies je een tool uit voorinstellingen (Beyond Compare, KDiff3, Meld,
+    WinMerge, VS Code met `code --wait --diff` en `--merge`), of je geeft zelf een programma met
+    argumenten en de plaatshouders `{base}`, `{local}`, `{remote}` en `{merged}`.
+  - **Open in diff tool** in het menu van een bestand in de diff: de app zet beide kanten als
+    alleen-lezen kopie in een tijdelijke map.
+  - **Open in merge tool** bij een conflict:
+    - Eerst een snapshot.
+    - Dan base, ours en theirs naar tijdelijke bestanden, en wachten tot de tool sluit.
+    - Daarna de vraag "Use the result?" voordat het bestand wordt overschreven en gestaged.
+- **Let op:**
+  - Lees nooit `diff.tool`, `merge.tool` of `mergetool.*.cmd` uit de config van de repository; zie
+    de uitgangspunten.
+  - Start het programma met losse argumenten, niet via een shell, zodat een bestandsnaam geen
+    commando kan worden.
+- **Klaar als:** er zijn Go-tests met een nep-tool (een klein testprogramma) voor diff, voor merge
+  met en zonder wijziging, en voor een tool die faalt, plus Vitest en een handleidingpagina.
+- **Raakt:** `browse_editor.go` (of een nieuwe `diff_tool.go`), de instellingen, `shared/diff/*`, de
+  merge-editor.
+
+### H4. Slepen in de graph (M)
+
+- **Waarom:** in GitKraken, Tower en Fork sleep je een branch op een branch (merge of rebase) of een
+  commit op een branch (cherry-pick). Dat is de snelste manier om te doen wat je ziet.
+- **Nu:** slepen kan alleen in de rebase-editor (`features/rebase/rebase-editor.ts`, met CDK
+  drag-drop). De graph staat in `features/history/commit-list.*`, `graph-cell.ts` en
+  `graph-paths.ts`. Merge, rebase en cherry-pick bestaan al als acties in de menu's.
+- **Opdracht:** maak de kop van een branch en een commit sleepbaar in de graph.
+  - Laat je los op een branch, dan verschijnt een klein menu: **Merge <A> into <B>**, **Rebase <A>
+    onto <B>** of **Cherry-pick <commit> onto <B>**.
+  - Staat B niet uitgecheckt, dan zegt het menu dat de app eerst naar B wisselt.
+  - Elke keuze gaat via de bestaande actie, met dezelfde bevestiging, snapshot en Ongedaan maken.
+- **Let op:**
+  - Slepen komt erbij en vervangt niets: elke actie blijft via het menu en het toetsenbord
+    bereikbaar.
+  - Een sleep die per ongeluk loslaat, doet niets zonder het menu.
+- **Hangt af van:** H5 (dezelfde bestanden).
+- **Klaar als:** er is Vitest voor slepen en loslaten, het menu en annuleren, en een e2e-test voor
+  één merge.
+- **Raakt:** `features/history/*`.
+
+### H5. Branches in de graph verbergen, alleen één tonen, en vastpinnen (S tot M)
+
+- **Waarom:** GitKraken (vastpinnen sinds 11.10) en Fork laten je branches verbergen, één branch
+  alleen tonen ("solo"), of een branch links in de graph vastzetten. Met veel agent-branches is de
+  graph anders onleesbaar.
+- **Nu:** niets daarvan. `HistoryQuery` (`internal/services/history.go`) kiest wat `git log` toont.
+  De lanes worden in `features/history/graph-paths.ts` verdeeld. Er zijn wel de schakelaars Agent
+  lanes en Only agents (`agent-lane-toggles.ts`).
+- **Opdracht:**
+  - In het menu van een branch: **Hide**, **Show only this** en **Pin to the left**.
+  - Bewaar de keuze per repository.
+  - Boven de graph staat een chip "3 branches hidden", met **Show all**.
+  - Verbergen betekent: de ref niet als startpunt van `git log` meegeven. Een commit die ook op een
+    zichtbare branch zit, blijft staan.
+- **Klaar als:** er zijn Go-tests voor de query met verborgen refs en Vitest voor de chip en het
+  vastpinnen.
+- **Raakt:** `history.go`, `features/history/*`, de instellingen.
+
+### H6. Gestapelde pull requests (M tot L)
+
+- **Waarom:** GitButler (0.22, met de gestapelde pull requests van GitHub) en Tower (via Graphite)
+  maken van een keten branches een stapel pull requests, elk tegen de branch eronder. Wij hebben
+  ketens van agents (44), maar alleen lokaal.
+- **Nu:** de ketens staan in `internal/services/agent_chains.go` en `chain_rebase.go` (Rebase onto).
+  Een pull request aanmaken gaat via `PullRequester` (`internal/forge/request.go`). Er is geen
+  pull-request-stapel.
+- **Opdracht:**
+  - **Open stacked pull requests** bij een keten. Elke branch krijgt een pull request met als basis
+    zijn ouder-branch; de onderste gaat tegen `main`. De beschrijving van elk pull request noemt de
+    stapel met links.
+  - Landt de ouder, dan zet de app de basis van het volgende pull request om naar `main`. Daar is
+    een nieuwe capability voor nodig: het doel van een pull request wijzigen, voor GitHub, GitLab
+    en Forgejo.
+  - Werkt de gestapelde pull request van GitHub via de API, gebruik dat dan voor GitHub, en val
+    elders terug op gewone pull requests met de juiste basis.
+- **Let op:** geen Graphite of andere externe dienst. Begin met ketens van agents. Een keten van
+  eigen branches is een tweede stap (eerst vragen).
+- **Hangt af van:** H1 (dezelfde bestanden in `internal/forge`).
+- **Klaar als:** er zijn Go-tests voor de volgorde van aanmaken, de beschrijving en het omzetten van
+  de basis, per forge.
+
+### H7. Bitbucket en Azure DevOps (twee opdrachten, elk L)
+
+- **Waarom:** GitKraken, Tower en Fork ondersteunen ze. Ons uitgangspunt is dat we geen forge
+  voortrekken; nu herkennen we deze twee wel, maar doen we er niets mee.
+- **Nu:**
+  - `internal/forge/detect.go:24` en `:39` herkennen Bitbucket (en Azure).
+  - `NewAdapter` (`internal/forge/ci.go:73`) geeft `ErrUnsupported` voor beide.
+  - De interfaces die een adapter kan implementeren:
+    - `Adapter` (CI-status, `ci.go:47`)
+    - `RequestReader`, `PullRequester`, `CommentReader`
+    - `RunLister`, `IssueLister`, `RequestLister`
+    - `IssueReader`, `IssueCreator`, `IssueCloser`
+    - `RepositoryLister`, `ReleaseFinder`, `SigningKeyUploader`, `LogFetcher`
+- **Opdracht H7a, Bitbucket Cloud:**
+  - Een adapter op `https://api.bitbucket.org/2.0`, in deze volgorde: CI-status (commit statuses),
+    pull requests lezen en aanmaken, de lijsten voor de tab Repository, en issues (als de
+    repository ze aan heeft staan).
+  - Inloggen met een API-token uit de kluis.
+  - Bitbucket Data Center (`/rest/api/1.0`) komt later.
+  - Ga ook na wat de nieuwe SSH-host van Bitbucket is: GitKraken meldt dat bitbucket.org vanaf
+    12 nov. 2026 geen SSH-verbindingen meer aanneemt. Voeg die host toe aan `detect.go`.
+- **Opdracht H7b, Azure DevOps:**
+  - Herken de vormen `https://dev.azure.com/<org>/<project>/_git/<repo>`,
+    `git@ssh.dev.azure.com:v3/<org>/<project>/<repo>` en de oude `<org>.visualstudio.com`.
+  - Een adapter op `https://dev.azure.com/<org>/<project>/_apis/...` met `api-version`, en een PAT
+    uit de kluis.
+  - Volgorde: build-status van een commit, pull requests lezen en aanmaken, de lijsten. Work items
+    (Boards) komen later.
+- **Let op:**
+  - Alles loopt via `forge.Client` en `safe.go`.
+  - Zeg in de UI wat een forge niet kan, in plaats van een lege lijst te tonen.
+- **Klaar als:** er zijn Go-tests per capability met nagebootste antwoorden, `TestLiveForge` is
+  uitgebreid met een publieke repository, en de status van 26 in ROADMAP en ONTWIKKELEN.md is
+  bijgewerkt.
+- **Raakt:** `internal/forge/*` (nieuwe bestanden, `detect.go`, `ci.go`). H7a en H7b raken allebei
+  `detect.go` en `ci.go`: draai ze na elkaar.
+
+---
+
+## Midden
+
+### H8. Commit-sjablonen en mede-auteurs (S tot M)
+
+- **Waarom:** Tower 11 kreeg commit-sjablonen; GitHub Desktop heeft mede-auteurs met een keuzelijst.
+  Teams met een vaste vorm of met pair-programming missen dat.
+- **Nu:** we lezen `commit.template` niet en er is niets met `Co-authored-by`. Het commitpaneel staat
+  in `features/changes/commit-panel.ts`, het committen in `internal/services/commit.go`. Er is een
+  commitconcept per repository (issue 7).
+- **Opdracht:**
+  - **Sjabloon:** is het bericht leeg en is er geen concept, vul het dan met het bestand uit
+    `commit.template`.
+    - Haal regels die met het commentteken beginnen (`core.commentChar`, standaard `#`) weg bij het
+      committen, zoals git dat doet.
+    - Een concept gaat altijd voor het sjabloon.
+  - **Mede-auteurs:** een veld "Co-authors". Suggesties komen uit `git shortlog -sne` over de
+    recente geschiedenis en uit eerder gekozen mede-auteurs. Bij het committen komen ze als
+    `--trailer "Co-authored-by: Naam <e-mail>"` mee (de app eist git 2.40, dat kan dit).
+- **Let op:**
+  - `commit.template` kan naar elk pad wijzen, ook uit de config van de repository. Lees alleen een
+    gewoon bestand van hoogstens 64 KiB.
+  - Gaat de tekst daarna naar Claude (commitbericht laten voorstellen), dan via `internal/redact`.
+- **Klaar als:** er zijn Go-tests voor sjabloon, commentregels en trailers, plus Vitest voor het
+  veld.
+- **Raakt:** `commit.go`, `commit-panel.ts`, `internal/git` (config lezen).
+
+### H9. Een lokale repository publiceren op de forge (M)
+
+- **Waarom:** GitHub Desktop en GitKraken hebben **Publish repository**: van een map zonder remote
+  maak je in één stap een repository op de forge. Wij kunnen alleen clonen uit een lijst.
+- **Nu:** `internal/forge/repos.go` (`RepositoryLister`) leest alleen de lijst. Remotes beheer je in
+  `internal/services/remotes.go`, pushen gebeurt in `sync.go`.
+- **Opdracht:** **Publish to…** bij een repository zonder remote, en in de palette.
+  - De gebruiker kiest een host waarvoor een token in de kluis staat, de eigenaar (zichzelf of een
+    organisatie of groep), een naam, of de repository privé is (standaard ja) en een beschrijving.
+  - De app maakt de repository aan via een nieuwe capability `RepositoryCreator`, voor GitHub,
+    GitLab en Forgejo. Daarna zet hij `origin` en pusht de huidige branch met upstream.
+- **Let op:**
+  - De bevestiging zegt of de repository publiek wordt.
+  - Lukt de push niet, dan blijft de lege repository op de forge staan. Zeg dat; verwijder niets
+    vanzelf.
+- **Klaar als:** er zijn Go-tests per forge met nagebootste antwoorden, Vitest voor de dialoog, en
+  een handleidingpagina.
+- **Raakt:** `internal/forge/repos.go` (of een nieuw bestand), `remotes.go`,
+  `features/start/new-repository-dialog.ts`.
+
+### H10. Overzicht over al je repositories (L, eerst vragen)
+
+- **Waarom:**
+  - GitKraken heeft Launchpad (pull requests, issues en CI van al je repositories op één plek) en
+    Workspaces (groepen van repositories).
+  - Fork 2.71 heeft workspaces per venster.
+  - Wij hebben tabs, en per repository de tab Repository.
+- **Nu:**
+  - Per repository geeft `forge_activity.go` de runs, issues en pull requests.
+  - `forge_watch.go` pollt de open repository.
+  - De recente repositories staan in de instellingen.
+- **Opdracht, in twee delen:**
+  1. **Groepen van repositories.** Een naam en een lijst mappen, in de instellingen. Een groep open
+     je in één keer als tabs, en Fetch werkt voor de hele groep.
+  2. **Across repositories**, een pagina die per repository uit een groep (of uit de open tabs)
+     toont:
+     - de CI van de hoofdbranch;
+     - open pull requests waar je om review gevraagd wordt of die van jou zijn;
+     - aan jou toegewezen issues.
+
+     De pagina gebruikt `RunLister`, `RequestLister` en `IssueLister`, en een klik opent de
+     repository op die plek.
+- **Let op:**
+  - Snelheidslimieten: alleen laden bij openen en bij **Refresh**, via de cache, en
+    `RateLimited` laten zien in plaats van stil te falen.
+  - Wie "jij" bent, verschilt per host: haal dat op met het token van die host.
+  - Gebruik de zoek-API van GitHub niet als enige route, want dat is niet forge-neutraal.
+- **Eerst vragen:** wat precies op de pagina komt, en of groepen ook een eigen venster krijgen.
+
+### H11. Een build voor Windows op ARM (S tot M)
+
+- **Waarom:** GitKraken (11.8) en Tower (11) leveren sinds 2026 een ARM-build. Op een Snapdragon-
+  laptop draait onze amd64-build via emulatie, en git-processen zijn daar duur.
+- **Nu:** `.forgejo/workflows/release.yml:147` bouwt alleen `GOARCH: amd64`. De updater kan al
+  kiezen: `internal/update/update.go:235` zoekt `-<arch>-installer.exe`, en `Arch` staat op
+  `update.go:111`.
+- **Opdracht:**
+  - Bouw in de release-workflow ook `GOARCH=arm64` (`CGO_ENABLED=0`, zoals nu): een eigen `.syso`
+    en een eigen NSIS-installer `…-arm64-installer.exe`.
+  - Neem beide op in `SHA256SUMS` met de handtekening, en laat `publish.sh` beide uploaden naar
+    Forgejo en Codeberg.
+  - Zorg dat een ARM-installatie alleen de ARM-installer kiest.
+- **Let op:**
+  - We hebben geen ARM-machine. Controleer in CI het machinetype in de PE-kop van de exe (0xAA64),
+    en laat de gebruiker hem op een echt apparaat proberen.
+  - De runner `knorretje` is Linux; cross-compileren werkt zonder cgo.
+- **Klaar als:** een release (of een droge run van de workflow) levert beide installers met
+  geldige `SHA256SUMS`, en er is een Go-test dat de updater de juiste installer kiest.
+- **Raakt:** `release.yml`, `publish.sh`, `internal/update/*`.
+
+### H12. Jira en Linear met API (M)
+
+- **Waarom:** GitKraken haalt titel en stand op uit Jira, Linear en Trello. Wij maken `PROJ-45` alleen
+  klikbaar.
+- **Nu:** een tracker is een URL-sjabloon (`internal/settings/settings.go:144`,
+  `features/issues/issue-trackers-dialog.ts`, `internal/services/issues.go`). Voor de forges halen we
+  de titel en de stand al op in de tooltip van `#123`, en in New agent from issue.
+- **Opdracht:** per tracker een optionele API-koppeling.
+  - **Jira Cloud:** `GET {basis}/rest/api/3/issue/{sleutel}?fields=summary,status`, met e-mail en
+    API-token.
+  - **Jira Data Center:** `/rest/api/2/issue/{sleutel}`, met een persoonlijk token.
+  - **Linear:** een GraphQL-vraag naar `https://api.linear.app/graphql`, met een API-sleutel.
+  - De sleutel staat in de kluis, per host.
+  - Gebruik de koppeling op dezelfde plekken als bij forge-issues: de tooltip en New agent from
+    issue.
+- **Let op:**
+  - Een eigen Jira staat vaak op een intern adres: dat mag alleen na `AllowPrivate` en een
+    bevestiging van de gebruiker.
+  - De tekst van een issue gaat door `internal/redact` voordat hij in een opdracht voor een agent
+    komt.
+- **Klaar als:** er zijn Go-tests met nagebootste antwoorden per tracker, Vitest voor de dialoog, en
+  een handleidingpagina.
+
+---
+
+## Laag
+
+### H13. git-flow (S, eerst vragen)
+
+- **Waarom:** SourceTree, GitKraken, Fork en Tower hebben knoppen voor git-flow (feature, release,
+  hotfix). Het wordt minder gebruikt, maar teams die het doen, zoeken het.
+- **Opdracht:** schrijf eerst op of de app `git flow` (als het geïnstalleerd is) aanroept, of zelf
+  branches maakt en mergt volgens de `gitflow.*`-config. Bouw pas na een keuze.
+
+### H14. Sneltoetsen zelf instellen (S)
+
+- **Waarom:** de meeste clients laten je sneltoetsen wijzigen.
+- **Nu:** de commando's staan met een id in `features/palette/commands.ts` (bijvoorbeeld
+  `view.worktrees`). Er is niets om ze te wijzigen.
+- **Opdracht:**
+  - Een lijst onder Instellingen waarin je per commando een toets zet of wist.
+  - Waarschuw bij een botsing.
+  - Bewaar de keuzes in de instellingen, met **Reset to defaults**.
+  - De pagina `shortcuts.md` van de handleiding moet de standaardtoetsen blijven noemen.
+
+### H15. `.gitignore` en een licentie bij New repository (S)
+
+- **Waarom:** GitHub Desktop biedt bij een nieuwe repository een `.gitignore`-sjabloon en een
+  licentie.
+- **Nu:** `features/start/new-repository-dialog.ts` doet `git init` met een branchnaam.
+- **Opdracht:** twee keuzelijsten in de dialoog. De sjablonen zitten in de app, zonder netwerk:
+  - een handvol `.gitignore`-sjablonen (Go, Node, Python, PHP, .NET, Java, VisualStudio);
+  - de licenties MIT, Apache-2.0, GPL-3.0, MPL-2.0 en "None".
+
+  De gebruiker vult zelf jaar en naam in, met de identiteit uit git als voorstel. Vermeld bij de
+  sjablonen waar ze vandaan komen en onder welke licentie ze staan.
+
+### H16. Het PR-sjabloon van de repository gebruiken (S)
+
+- **Waarom:** GitHub, GitLab en Forgejo vullen een nieuw pull request op de website met het sjabloon
+  van de repository. In onze dialoog ontbreekt dat.
+- **Nu:** `features/worktrees/worktree-actions.ts:431` vult titel en beschrijving uit het
+  merge-dossier (`requestText`). `features/worktrees/pull-request-dialog.ts` toont ze.
+- **Opdracht:** lees het sjabloon van de basis-branch. Zoek op de plekken die de forges kennen:
+  - `.github/pull_request_template.md` (en de hoofdlettervorm), in de root en in `docs/`;
+  - `.gitlab/merge_request_templates/Default.md`;
+  - `.gitea/` en `.forgejo/` met `pull_request_template.md`.
+
+  Zet de tekst uit het dossier onder een kop in het sjabloon, of eronder als het sjabloon geen
+  plek heeft. Lees het bestand uit git (de basis-branch), niet uit de werkmap.
+
+### H17. Meer AI-aanbieders (M, eerst vragen)
+
+- **Waarom:** GitKraken laat je kiezen tussen Claude, OpenAI en Gemini.
+- **Nu:** `internal/assistant` praat met Claude. Voor de kleine dingen is er een lokaal
+  OpenAI-compatibel eindpunt (`local.go`), met een bevestiging voor een adres dat niet loopback is.
+- **Eerst vragen:** past een andere betaalde aanbieder bij "geen kosten"? Zo ja, ga dan uit van het
+  OpenAI-compatibele pad van `local.go`, met de Prompt-bouwer, de redactie en de
+  bevestigingsinstelling van 72 ongewijzigd.
+
+---
+
+## Bewust anders (niet oppakken)
+
+- **Avatars via Gravatar.** Wij tonen initialen. Gravatar zou een hash van elk e-mailadres naar een
+  externe dienst sturen.
+- **Virtuele branches in één werkmap** (GitButler). Wij kozen voor worktrees, één per agent; dat
+  past bij de cockpit, de wachtrij en de snapshots.
+- **macOS en Linux.** Alle concurrenten hebben het, maar het is *won't do* (ROADMAP 38).
+
+## Wat we al hadden van hun nieuws in 2026
+
+Zodat niemand het opnieuw bouwt:
+
+| Bij hen | Bij ons |
+|---|---|
+| Worktrees en een agent starten vanuit een issue (GitKraken 12.1 en 12.4) | De cockpit (16) en New agent from issue (56) |
+| "Fully Merged": een branch herkennen die via squash of rebase al binnen is (Tower 14) | patch-id (85) |
+| Verouderde branches kiezen, en voor en achter in de werkbalk (Fork 2.62) | Clean up branches (47) en de Sync-balk |
+| Historie van een stuk code, en een review door Claude (Fork 2.59) | `log -L` (32) en de review (6) |
+| AI-commitberichten (Tower 16) | 4 |
+
+## Bronnen (stand 26 nov. 2026)
+
+- [GitKraken Desktop release notes](https://help.gitkraken.com/gitkraken-desktop/11x/),
+  [V12.1.0](https://www.componentsource.com/product/gitkraken/releases/2962616),
+  [V11.10.0](https://www.componentsource.com/product/gitkraken/releases/2951151),
+  [V11.8.0](https://www.componentsource.com/product/gitkraken/releases/2943716)
+- [Tower 11 for Windows](https://alternativeto.net/news/2026/2/tower-11-for-windows-brings-commit-templates-arm-native-support-and-other-improvements),
+  [Tower 14 for Windows](https://alternativeto.net/news/2026/9/tower-14-for-windows-launches-with-enhanced-branch-management-and-smarter-merge-detection/),
+  [Tower 15 beta for Windows](https://alternativeto.net/news/2026/10/tower-15-beta-brings-syntax-highlighting-across-diffs-and-the-blame-view-for-windows-users/),
+  [Tower 16 for Mac](https://alternativeto.net/news/2026/5/tower-16-for-mac-launches-with-ai-commit-messages-redesigned-working-copy-view-and-more/),
+  [Tower 10 met Graphite](https://alternativeto.net/news/2025/11/powerful-git-client-tower-10-for-windows-introduces-comprehensive-graphite-support)
+- [GitButler 0.22](https://blog.gitbutler.com/gitbutler-0-22),
+  [GitButler Agents tab](https://docs.gitbutler.com/features/agents-tab)
+- [Fork release notes (Releasebot)](https://releasebot.io/updates/git-fork),
+  [Fork release notes (fork.dev)](https://fork.dev/releasenotes)

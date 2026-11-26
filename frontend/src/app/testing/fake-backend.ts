@@ -78,7 +78,7 @@ import {
 import { noBisect } from './bisect-fixture';
 import { healthReport } from './fake-health';
 import { diffHotspots, hotspotReport } from './fake-hotspots';
-import { tour } from './fake-tour';
+import { tour, tourMapStatus, tourProposal } from './fake-tour';
 import { signingInfo, signingPlan } from './fake-signing';
 import { rebaseCommit, rebasePlan } from './rebase-fixture';
 import { noStructure } from './structure-fixture';
@@ -1333,6 +1333,14 @@ export function createFakeBackend(): FakeBackend {
     hotspots: vi.fn<Backend['hotspots']>(() => operation(hotspotReport())),
     diffHotspots: vi.fn<Backend['diffHotspots']>(() => Promise.resolve(diffHotspots())),
     repositoryTour: vi.fn<Backend['repositoryTour']>(() => operation(tour())),
+    tourMapStatus: vi.fn<Backend['tourMapStatus']>().mockResolvedValue(tourMapStatus()),
+    proposeTourMap: vi.fn<Backend['proposeTourMap']>(() => operation(tourProposal())),
+    fileCoChange: vi.fn<Backend['fileCoChange']>().mockResolvedValue([]),
+    previewTour: vi.fn<Backend['previewTour']>().mockResolvedValue({
+      prompt: { id: 'p3', function: 'tour', label: 'tour', model: 'claude-opus-5-5', provider: 'claude', destination: 'api.anthropic.com', remote: false, system: 'Orient.', parts: [] },
+      confirm: false,
+    }),
+    sendTour: vi.fn<Backend['sendTour']>(() => operation({ overview: '', folders: [] })),
     commitTwins: vi.fn<Backend['commitTwins']>().mockResolvedValue([]),
     backportTargets: vi.fn<Backend['backportTargets']>().mockResolvedValue([]),
     backportCheck: vi.fn<Backend['backportCheck']>((_root, target) => Promise.resolve({ target, commits: [] })),

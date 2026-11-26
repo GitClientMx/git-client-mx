@@ -1131,6 +1131,69 @@ export class SuggestedRule {
 }
 
 /**
+ * TourFolderNote is wat Claude van één map zegt.
+ */
+export class TourFolderNote {
+    /**
+     * Path is de map zoals in de kaart ("." voor de bestanden in de root).
+     */
+    "path": string;
+    "note": string;
+
+    /** Creates a new TourFolderNote instance. */
+    constructor($$source: Partial<TourFolderNote> = {}) {
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("note" in $$source)) {
+            this["note"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TourFolderNote instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TourFolderNote {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new TourFolderNote($$parsedSource as Partial<TourFolderNote>);
+    }
+}
+
+/**
+ * TourSummary is de samenvatting: een alinea over de repository en een zin per map die Claude kreeg.
+ */
+export class TourSummary {
+    "overview": string;
+    "folders": TourFolderNote[];
+
+    /** Creates a new TourSummary instance. */
+    constructor($$source: Partial<TourSummary> = {}) {
+        if (!("overview" in $$source)) {
+            this["overview"] = "";
+        }
+        if (!("folders" in $$source)) {
+            this["folders"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TourSummary instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TourSummary {
+        const $$createField1_0 = $$createType29;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("folders" in $$parsedSource) {
+            $$parsedSource["folders"] = $$createField1_0($$parsedSource["folders"]);
+        }
+        return new TourSummary($$parsedSource as Partial<TourSummary>);
+    }
+}
+
+/**
  * Trouble is de fout waar de gebruiker tegenaan liep, als hij Claude vanuit een melding opende.
  */
 export class Trouble {
@@ -1198,3 +1261,5 @@ const $$createType24 = $Create.Array($$createType23);
 const $$createType25 = SmallThings.createFrom;
 const $$createType26 = StorySentence.createFrom;
 const $$createType27 = $Create.Array($$createType26);
+const $$createType28 = TourFolderNote.createFrom;
+const $$createType29 = $Create.Array($$createType28);

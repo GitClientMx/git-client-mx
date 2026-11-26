@@ -88,16 +88,21 @@ opens **Repository tour**. It reads the history and shows, per folder:
 
 - the number of **Commits** and **Authors**,
 - who has the **most commits**, and who changed it **last**, and how long ago,
-- the **Hotspots** inside it (the files with a medium or high risk hint, at most three),
+- the **Hotspots** inside it (the files with a medium or high risk hint, at most three). Press **+** next to a hotspot to see the files that often change in the same commits as that file,
 - and, below, **Folders that often change together**: pairs that were changed in the same commit at least three times, with a few example commits.
 
-Click the arrow to look one level deeper. Every number is a button: a folder shows its commits in History, a commit count opens the newest
+Click the arrow to look one level deeper. Every number is a button: a folder shows its commits in History (**(root files)** shows the commits that changed files directly in the root), a commit count opens the newest
 commit that changed the folder. Choose **Window** to change the period, and press **Copy as Markdown** to take the whole map as text, for example for a README
 or an onboarding document.
 
 It is a **map from history**: it shows where changes happened, not how the code is really built, and it says so, with the date and the
-commit it was made on. Nothing is sent anywhere; no Claude is involved. It does not give a summary yet, does not write an `ARCHITECTURE.md`, and
-does not warn when it is out of date: press **Refresh**.
+commit it was made on. Counting the map sends nothing anywhere.
+
+Three buttons go further:
+
+- **Propose for ARCHITECTURE.md** shows a diff that adds the map to `ARCHITECTURE.md`, between two markers (`map-from-history:start` and `:end`). The app never writes the file: read the diff and apply it yourself, or press **Copy diff**. The next proposal replaces only what is between the markers, so your own text stays.
+- When `ARCHITECTURE.md` already holds a map that is **out of date** (50 or more commits behind, or older than 30 days), the tour says so and offers **Propose an update**.
+- **Summarize with Claude** asks Claude for a short orientation: a paragraph and a sentence per folder. It goes through **Show what is sent**, like Story: you see the counts, folder names and hotspot file names that go to Anthropic (no author names, no messages, no code), and can strike folders. Claude needs an API key. A folder that is not on the map is dropped from the answer.
 
 ## When it goes wrong
 

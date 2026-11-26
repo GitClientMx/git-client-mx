@@ -138,6 +138,16 @@ export function PreviewStory(root: string, path: string, rev: string, base: stri
 }
 
 /**
+ * PreviewTour bouwt de tekst die naar Claude zou gaan voor de samenvatting van de Repository tour (roadmap 79, via de
+ * preview van 72), en bewaart hem onder een id. SendTour verstuurt precies dit object.
+ */
+export function PreviewTour(root: string): $CancellablePromise<$models.PromptPreview> {
+    return $Call.ByID(733341037, root).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * RemoveKey haalt de sleutel weg.
  */
 export function RemoveKey(): $CancellablePromise<$models.Status> {
@@ -270,6 +280,15 @@ export function SendStory(root: string, id: string, excluded: string[]): $Cancel
 }
 
 /**
+ * SendTour verstuurt de Prompt van PreviewTour, zonder de stukken in excluded, en geeft de gecontroleerde samenvatting.
+ */
+export function SendTour(root: string, id: string, excluded: string[]): $CancellablePromise<$models.TourSummary> {
+    return $Call.ByID(624876997, root, id, excluded).then(($result: any) => {
+        return $$createType14($result);
+    });
+}
+
+/**
  * SetConfirmBeforeSending bewaart de keuze voor de repository.
  */
 export function SetConfirmBeforeSending(root: string, confirm: boolean): $CancellablePromise<void> {
@@ -360,3 +379,4 @@ const $$createType10 = $models.BlockResolution.createFrom;
 const $$createType11 = $Create.Array($$createType10);
 const $$createType12 = $models.RuleSuggestion.createFrom;
 const $$createType13 = $models.Story.createFrom;
+const $$createType14 = $models.TourSummary.createFrom;

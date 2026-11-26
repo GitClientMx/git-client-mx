@@ -297,6 +297,20 @@ Canvas D22, `features/shell/branch-menu`, `repository-menu` en `panel.scss`. Twe
   *Clone …*, dat de kloondialoog ingevuld opent. Onderaan *Open folder*, *Clone* en *New*, met een icoon en zonder
   puntjes. Het zoekveld heet `.finder`: `.field` is globaal een kolom voor dialogen.
 
+### De merge-wachtrij
+
+Canvas D23, `features/worktrees/merge-queue` en `queue-card.ts`. Per branch een kaart die eerst zegt hoe het ging:
+
+- **Het oordeel:** een tegel, een gekleurde rand (groen klaar, rood mislukt of conflict, blauw bezig, grijs wachtend) en
+  een kop: *Ready to merge*, *Tests failed*, *Conflicts with main*, *Testing…*, *Waiting*. Daaronder één zin met waarom.
+  Iets om naar te kijken maakt de kaart niet rood: *Ready to merge · 1 thing to look at*.
+- **De controles:** één regel elk, in vaste volgorde: *Trial merge*, *Tests*, *Lowered the bar?*, *Claude's review*;
+  met ✓, !, ✕ of – en de uitkomst. Het lange testcommando staat niet in beeld: de regel noemt de stappen
+  (`testSteps`), *Output* toont het commando en de uitvoer. Smells en zware bevindingen gaan vanzelf open; bij een
+  mislukte test de foutregels (`failureLines`) in een donker blok, *Full output* voor de rest.
+- **De knoppen:** wat bij de stand past is blauw (*Merge into main*, of *Send to agent*), *Retry* ernaast; *Note…*,
+  *Reject…* en *Remove* in ⋯. Rechts klein hoe lang de branch in de rij staat en hoe vaak de opdracht vanzelf ging.
+
 ### Het merge-dossier
 
 Canvas D20, `features/worktrees/merge-dossier-dialog` met `dossier-check.ts`. De beslissing om een branch te mergen, in
