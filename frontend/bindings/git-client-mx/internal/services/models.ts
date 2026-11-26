@@ -7314,6 +7314,12 @@ export class MergeQueueList {
      * uit.
      */
     "autoFeedback": number;
+
+    /**
+     * SkipRetest is of een klaar item na Land blijft staan als zijn merge schoon past en zijn
+     * bestanden niet overlappen met die van het gelande item.
+     */
+    "skipRetest": boolean;
     "items": QueueItem[];
 
     /** Creates a new MergeQueueList instance. */
@@ -7333,6 +7339,9 @@ export class MergeQueueList {
         if (!("autoFeedback" in $$source)) {
             this["autoFeedback"] = 0;
         }
+        if (!("skipRetest" in $$source)) {
+            this["skipRetest"] = false;
+        }
         if (!("items" in $$source)) {
             this["items"] = [];
         }
@@ -7345,13 +7354,13 @@ export class MergeQueueList {
      */
     static createFrom($$source: any = {}): MergeQueueList {
         const $$createField2_0 = $$createType120;
-        const $$createField5_0 = $$createType121;
+        const $$createField6_0 = $$createType121;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("testEnvironment" in $$parsedSource) {
             $$parsedSource["testEnvironment"] = $$createField2_0($$parsedSource["testEnvironment"]);
         }
         if ("items" in $$parsedSource) {
-            $$parsedSource["items"] = $$createField5_0($$parsedSource["items"]);
+            $$parsedSource["items"] = $$createField6_0($$parsedSource["items"]);
         }
         return new MergeQueueList($$parsedSource as Partial<MergeQueueList>);
     }
@@ -8915,6 +8924,17 @@ export class QueueItem {
     "review": QueueReview | null;
 
     /**
+     * ReviewState zegt of de review loopt, klaar is of niet kon. Hij kan nog lopen als State al
+     * QueueReady is: Land vraagt dan eerst een bevestiging in de UI.
+     */
+    "reviewState": ReviewState;
+
+    /**
+     * ReviewMs is hoe lang de review duurde; 0 zolang hij loopt of als er geen was.
+     */
+    "reviewMs": number;
+
+    /**
      * Smells zijn de tekenen in de proef-merge dat de agent de lat lager legde (queue_smells.go):
      * vaste patronen, geen oordeel. Leeg zolang er geen proef-merge is.
      */
@@ -8937,6 +8957,13 @@ export class QueueItem {
      * queue_feedback.go); leeg als er niets te herstellen is. List vult hem.
      */
     "feedback": string;
+
+    /**
+     * SkippedRetestAfter is de branch die landde waarna dit item niet opnieuw getest is (zie
+     * merge_queue_skip.go): de merge past schoon op de nieuwe basis en de bestanden overlappen niet.
+     * Leeg als de uitslag van de proef-merge op de huidige basis zelf is.
+     */
+    "skippedRetestAfter": string;
 
     /**
      * AutoSent telt hoe vaak de wachtrij de opdracht vanzelf aan de agent gaf (zie
@@ -8979,6 +9006,12 @@ export class QueueItem {
         if (!("review" in $$source)) {
             this["review"] = null;
         }
+        if (!("reviewState" in $$source)) {
+            this["reviewState"] = ReviewState.$zero;
+        }
+        if (!("reviewMs" in $$source)) {
+            this["reviewMs"] = 0;
+        }
         if (!("smells" in $$source)) {
             this["smells"] = [];
         }
@@ -8994,6 +9027,9 @@ export class QueueItem {
         if (!("feedback" in $$source)) {
             this["feedback"] = "";
         }
+        if (!("skippedRetestAfter" in $$source)) {
+            this["skippedRetestAfter"] = "";
+        }
         if (!("autoSent" in $$source)) {
             this["autoSent"] = 0;
         }
@@ -9008,8 +9044,8 @@ export class QueueItem {
         const $$createField8_0 = $$createType6;
         const $$createField9_0 = $$createType143;
         const $$createField10_0 = $$createType145;
-        const $$createField11_0 = $$createType147;
-        const $$createField13_0 = $Create.DateFromTime;
+        const $$createField13_0 = $$createType147;
+        const $$createField15_0 = $Create.DateFromTime;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("conflicts" in $$parsedSource) {
             $$parsedSource["conflicts"] = $$createField8_0($$parsedSource["conflicts"]);
@@ -9021,10 +9057,10 @@ export class QueueItem {
             $$parsedSource["review"] = $$createField10_0($$parsedSource["review"]);
         }
         if ("smells" in $$parsedSource) {
-            $$parsedSource["smells"] = $$createField11_0($$parsedSource["smells"]);
+            $$parsedSource["smells"] = $$createField13_0($$parsedSource["smells"]);
         }
         if ("queuedAt" in $$parsedSource) {
-            $$parsedSource["queuedAt"] = $$createField13_0($$parsedSource["queuedAt"]);
+            $$parsedSource["queuedAt"] = $$createField15_0($$parsedSource["queuedAt"]);
         }
         return new QueueItem($$parsedSource as Partial<QueueItem>);
     }
@@ -9162,6 +9198,16 @@ export class QueueTest {
      * Output is het eind van wat het commando schreef (stdout en stderr samen).
      */
     "output": string;
+
+    /**
+     * CheckoutMs is hoe lang het uitchecken van de proef-merge duurde: voor de tests, en zonder de
+     * kopie naar het Linux-bestandssysteem, die deel is van het commando in WSL en dus van DurationMs.
+     */
+    "checkoutMs": number;
+
+    /**
+     * DurationMs is de duur van het testcommando zelf; in WSL met de kopie erbij (wslTrialScript).
+     */
     "durationMs": number;
 
     /**
@@ -9187,6 +9233,9 @@ export class QueueTest {
         }
         if (!("output" in $$source)) {
             this["output"] = "";
+        }
+        if (!("checkoutMs" in $$source)) {
+            this["checkoutMs"] = 0;
         }
         if (!("durationMs" in $$source)) {
             this["durationMs"] = 0;
@@ -10925,6 +10974,37 @@ export class ReviewComment {
         return new ReviewComment($$parsedSource as Partial<ReviewComment>);
     }
 }
+
+/**
+ * ReviewState is waar de review van Claude van een item staat. Die loopt naast de tests en houdt
+ * het item niet tegen: Ready komt zodra de tests slagen, ook als de review nog bezig is.
+ */
+export enum ReviewState {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * ReviewNone: er is geen review, omdat er geen reviewer is of het item nog niet is klaargezet.
+     */
+    ReviewNone = "",
+
+    /**
+     * ReviewRunning is bezig; Review blijft nil tot hij klaar is.
+     */
+    ReviewRunning = "running",
+
+    /**
+     * ReviewDone is klaar; Review heeft de bevindingen.
+     */
+    ReviewDone = "done",
+
+    /**
+     * ReviewFailed kon niet, zoals zonder API-sleutel, of liep te lang; Review is nil.
+     */
+    ReviewFailed = "failed",
+};
 
 /**
  * ReviewThread is een gesprek: een opmerking met de antwoorden erop, op een regel van een bestand, of (zonder Path) onder

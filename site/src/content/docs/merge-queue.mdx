@@ -40,7 +40,8 @@ their turn.
    |---|---|
    | **Waiting** (grey) | Waits for its turn: one branch is tested at a time. The sentence says which branch goes first |
    | **Testing…** (blue) | The trial merge is made; the tests and Claude's review run now |
-   | **Ready to merge** (green) | The trial merge is clean and its tests passed |
+   | **Ready to merge** (green) | The trial merge is clean and its tests passed. Claude's review may still be running; see [below](#the-review-does-not-hold-it-back) |
+   | **Ready, not retested** (green) | It was ready before another branch landed, and you chose to [skip the retest](#skipping-the-retest-after-a-merge) |
    | **Conflicts with main** (red) | The branch conflicts with your branch; the sentence names the files |
    | **Tests failed** (red) | The tests failed, took too long or could not run, or the trial merge could not be made |
 
@@ -54,6 +55,30 @@ their turn.
 
 If it failed, press **Send to agent**. The failure goes to the agent in its terminal in the app, or is
 copied to the clipboard for its own session, so it can fix its mistake.
+
+A line under the checks says how long each phase of the last round took, for example *checkout 3 s · tests 44 s ·
+review 1 min 12 s*. It is also in the merge dossier, so you can see where the time goes: the tests are usually
+the long part, and on Windows the checkout and the copy into WSL are worth a look. In WSL the copy to Linux is
+part of the tests time.
+
+#### The review does not hold it back
+
+Claude's review runs next to your tests, but it does not decide when a branch is ready. As soon as the tests
+pass the card says **Ready to merge** and the next branch starts; the review line says *Still running* and
+fills in when Claude is done. If you press **Merge into main** while it runs, or when it found something,
+the merge dossier says so first, so you can wait for it or merge anyway.
+
+#### Skipping the retest after a merge
+
+When a branch lands, the queue normally tests every ready branch again on the new base, so what lands is
+exactly what was tested. With five agents that is a lot of rounds. In **Checks**, choose **Skip retest after a
+merge** to trade some certainty for speed (it asks you to confirm, and it is off by default).
+
+A ready branch then stays ready, marked **Ready, not retested**, when two things hold: it still merges
+cleanly on the new base, and it shares no files with the branch that just landed. The card and the dossier
+say which branch landed and that the tests ran before it. A clash between the two is still possible: one
+branch renames a function and the other calls it, without either touching the other's files. Branches that
+share a file, or that now conflict, are tested again as usual. The setting is per repository.
 
 #### Sending automatically
 

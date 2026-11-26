@@ -127,6 +127,12 @@
             </ul>
           }
 
+          @if (timingsText(item); as timings) {
+            <p class="card__timings" title="How long each phase of the last round took. The review runs next to the tests and does not hold the item back.">
+              {{ timings }}
+            </p>
+          }
+
           @if (item.error && item.test !== null) {
             <p class="card__error selectable">{{ item.error }}</p>
           }

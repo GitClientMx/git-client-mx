@@ -27,7 +27,8 @@ import { prompt } from '../../shared/ui/prompt-dialog';
 import { mergedBoundaryFiles } from './boundaries';
 import { MergeDossierChoice, confirmMergeDossier } from './merge-dossier-dialog';
 import { confirmRemove } from './remove-worktree-dialog';
-import { distroChoices, smellsText } from './merge-queue-text';
+import { distroChoices, reviewRunning, smellsText } from './merge-queue-text';
+import { retestText } from './queue-card';
 import { askPullRequest } from './pull-request-dialog';
 import { requestText, withTemplate } from './pull-request-text';
 import { listText, plural } from '../../shared/format';
@@ -492,6 +493,21 @@ export class WorktreeActions {
       `The trial merge of ${item.branch} is added to ${this.base()} exactly as it was tested: a merge commit, so History shows what came from this worktree.`,
     ];
 
+    // De review houdt het item niet meer tegen: wie nu mergt, hoort te weten dat hij nog loopt of iets vond.
+    if (reviewRunning(item)) {
+      lines.push("Claude's review is still running. Wait for it if you want its findings first.");
+    }
+
+    const findings = (item.review?.findings ?? []).filter((finding) => finding.severity !== 'info');
+
+    if (findings.length > 0) {
+      lines.push(`Claude found ${plural(findings.length, 'thing')} to look at. Check them below before you merge.`);
+    }
+
+    if (item.skippedRetestAfter !== '') {
+      lines.push(retestText(item.skippedRetestAfter));
+    }
+
     // De smells houden de merge niet tegen, maar wie mergt, hoort ze gezien te hebben; ze staan
     // ook per stuk in het dossier.
     if (item.smells.length > 0) {
@@ -625,6 +641,33 @@ export class WorktreeActions {
         ? `Copied the request for ${warning.second.name}: paste it into its Claude Code session. An agent in a terminal of the app gets it directly.`
         : 'One agent did not take the request in its terminal; it is on the clipboard: paste it into its Claude Code session.',
     );
+  }
+
+  /**
+   * Zet in of uit dat een klaar item na een Land niet opnieuw getest wordt, als zijn merge schoon op de nieuwe basis past en
+   * zijn bestanden niet overlappen met die van het gelande item. Aanzetten vraagt eerst een bevestiging: het breekt de
+   * belofte dat wat landt precies is wat getest is.
+   */
+  async toggleSkipRetest(): Promise<void> {
+
+    if (this.queue.skipRetest()) {
+      await this.queue.setSkipRetest(false);
+
+      return;
+    }
+
+    const ok = await confirm(this.dialog, {
+      title: 'Skip the retest after a merge?',
+      message: 'After a branch lands, the queue normally tests every ready branch again on the new base, so what lands is exactly what was tested. '
+        + 'With this on, a ready branch stays ready, marked "not retested", when it merges cleanly on the new base and shares no files with the branch that landed. '
+        + 'That is faster, but a clash between the two can slip through: one branch renames something the other calls.',
+      confirm: 'Skip the retest',
+      danger: true,
+    });
+
+    if (ok) {
+      await this.queue.setSkipRetest(true);
+    }
   }
 
   /**

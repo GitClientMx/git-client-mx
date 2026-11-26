@@ -62,7 +62,7 @@ describe('buildDossiers', () => {
   });
 
   it('laat de wachtrij zeggen hoe het met een agent-branch staat', () => {
-    const tested = { command: 'npm test', passed: true, exitCode: 0, timedOut: false, output: '', durationMs: 1000, wsl: false, distro: '' };
+    const tested = { command: 'npm test', passed: true, exitCode: 0, timedOut: false, output: '', checkoutMs: 0, durationMs: 1000, wsl: false, distro: '' };
     const overview = buildDossiers(sources({
       worktrees: [worktree(), agentWorktree('ready'), agentWorktree('clash'), agentWorktree('broken'), agentWorktree('fixing', { status: reported(AgentState.AgentWorking) }), agentWorktree('later')],
       queue: [

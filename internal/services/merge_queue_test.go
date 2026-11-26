@@ -21,7 +21,27 @@ type fakeTestCommands struct {
 	mu           sync.Mutex
 	commands     map[string]string
 	attempts     map[string]int
+	skip         map[string]bool
 	environments map[string]settings.TestEnvironment
+}
+
+func (f *fakeTestCommands) SkipRetest(repository string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.skip[pathKey(repository)], nil
+}
+
+func (f *fakeTestCommands) SetSkipRetest(repository string, skip bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.skip == nil {
+		f.skip = map[string]bool{}
+	}
+	f.skip[pathKey(repository)] = skip
+
+	return nil
 }
 
 func (f *fakeTestCommands) TestEnvironment(repository string) (settings.TestEnvironment, error) {
@@ -81,19 +101,33 @@ func (f *fakeTestCommands) SetAutoFeedbackAttempts(repository string, attempts i
 	return nil
 }
 
-// fakeReviewer geeft altijd dezelfde review, en onthoudt wat hij moest nakijken.
+// fakeReviewer geeft altijd dezelfde review, en onthoudt wat hij moest nakijken. Is gate gezet, dan
+// wacht elke review tot gate dicht gaat (of de context eindigt); finding vervangt de bevinding.
 type fakeReviewer struct {
 	mu      sync.Mutex
 	reviews []string
+	gate    chan struct{}
+	finding *QueueFinding
 }
 
-func (f *fakeReviewer) ReviewBranch(_ context.Context, _, base, head, branch string) (QueueReview, error) {
+func (f *fakeReviewer) ReviewBranch(ctx context.Context, _, base, head, branch string) (QueueReview, error) {
 	f.mu.Lock()
-	defer f.mu.Unlock()
-
 	f.reviews = append(f.reviews, branch+" "+base+".."+head)
+	gate, finding := f.gate, QueueFinding{Severity: "info", File: "b.txt", Message: "ok"}
+	if f.finding != nil {
+		finding = *f.finding
+	}
+	f.mu.Unlock()
 
-	return QueueReview{Summary: "Looks fine", Findings: []QueueFinding{{Severity: "info", File: "b.txt", Message: "ok"}}}, nil
+	if gate != nil {
+		select {
+		case <-gate:
+		case <-ctx.Done():
+			return QueueReview{}, ctx.Err()
+		}
+	}
+
+	return QueueReview{Summary: "Looks fine", Findings: []QueueFinding{finding}}, nil
 }
 
 type queueEnv struct {
@@ -202,6 +236,8 @@ func TestMergeQueueTestsTheTrialMergeAndLandsExactlyThat(t *testing.T) {
 	if item.Test == nil || !item.Test.Passed || item.Test.ExitCode != 0 || !strings.Contains(item.Test.Output, "uit one") {
 		t.Errorf("Test = %+v", item.Test)
 	}
+	// De review komt na ready, als hij er niet al is: hij houdt het item niet tegen.
+	item = itemOf(t, q.waitFor("gereviewd", func(l MergeQueueList) bool { return itemOf(t, l, "one").ReviewState == ReviewDone }), "one")
 	if item.Review == nil || item.Review.Summary != "Looks fine" {
 		t.Errorf("Review = %+v", item.Review)
 	}

@@ -1,4 +1,4 @@
-import { QueueItem, QueueState, QueueTest } from '../../core/wails/backend';
+import { QueueItem, QueueState, QueueTest, ReviewState } from '../../core/wails/backend';
 import { listText, plural } from '../../shared/format';
 import { durationText, findingsText, smellsText, wslLabel } from './merge-queue-text';
 
@@ -65,11 +65,26 @@ function readyVerdict(item: QueueItem, base: string): Verdict {
     const findings = serious(item);
 
     parts.push(findings === 0 ? 'Claude found nothing' : `Claude found ${findingsText(item.review)}`);
+  } else if (item.reviewState === ReviewState.ReviewRunning) {
+    parts.push("Claude's review is still running");
   }
 
-  const sentence = `${joinAnd(parts)}.${item.smells.length > 0 ? ` Look at the ${smellsText(item.smells)}.` : ''}`;
+  const smells = item.smells.length > 0 ? ` Look at the ${smellsText(item.smells)}.` : '';
+  const retest = item.skippedRetestAfter === '' ? '' : ` ${retestText(item.skippedRetestAfter)}`;
 
-  return { tone: 'ok', title: 'Ready to merge', look, sentence };
+  return {
+    tone: 'ok',
+    title: item.skippedRetestAfter === '' ? 'Ready to merge' : 'Ready, not retested',
+    look,
+    sentence: `${joinAnd(parts)}.${smells}${retest}`,
+  };
+}
+
+/** Wat er niet opnieuw getest is, en wat dat risico is: de keuze van de gebruiker, dus eerlijk gezegd. */
+export function retestText(landed: string): string {
+
+  return `Not tested again after ${landed} landed: it merges cleanly on the new base and they share no files. `
+    + 'A clash between the two is still possible, for example when one renames something the other calls.';
 }
 
 function failedTitle(item: QueueItem): string {
@@ -126,11 +141,17 @@ export function checksOf(item: QueueItem, base: string): QueueCheck[] {
 
   const review = item.review;
 
-  checks.push(
-    review === null
-      ? { id: 'review', mark: 'idle', name: "Claude's review", outcome: 'Not run', aside: '' }
-      : { id: 'review', mark: serious(item) > 0 ? 'warn' : 'claude', name: "Claude's review", outcome: review.summary, aside: findingsText(review) || 'no findings' },
-  );
+  if (review !== null) {
+    const aside = [findingsText(review) || 'no findings', item.reviewMs > 0 ? durationText(item.reviewMs) : ''].filter((part) => part !== '').join(' · ');
+
+    checks.push({ id: 'review', mark: serious(item) > 0 ? 'warn' : 'claude', name: "Claude's review", outcome: review.summary, aside });
+  } else if (item.reviewState === ReviewState.ReviewRunning) {
+    checks.push({ id: 'review', mark: 'claude', name: "Claude's review", outcome: 'Still running; the tests are done, so you can merge without waiting', aside: '' });
+  } else if (item.reviewState === ReviewState.ReviewFailed) {
+    checks.push({ id: 'review', mark: 'idle', name: "Claude's review", outcome: 'Could not run, for example without an API key', aside: '' });
+  } else {
+    checks.push({ id: 'review', mark: 'idle', name: "Claude's review", outcome: 'Not run', aside: '' });
+  }
 
   return checks;
 }

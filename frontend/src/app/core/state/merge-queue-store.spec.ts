@@ -58,6 +58,16 @@ describe('MergeQueueStore', () => {
     expect(store.actionError()).toBeNull();
   });
 
+  it('onthoudt of een klaar item na Land niet opnieuw getest wordt, en bewaart de keuze via Go', async () => {
+    backend.mergeQueue.mockResolvedValue(mergeQueueList([], '', 0, { skipRetest: true }));
+    await open();
+
+    await vi.waitFor(() => expect(store.skipRetest()).toBe(true));
+
+    expect(await store.setSkipRetest(false)).toBe(true);
+    expect(backend.setSkipRetest).toHaveBeenCalledWith(REPOSITORY.root, false);
+  });
+
   it('stelt een testcommando voor; lukt dat niet, dan is er gewoon geen voorstel', async () => {
     await open();
 

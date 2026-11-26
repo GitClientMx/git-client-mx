@@ -122,6 +122,13 @@ export function SetMessage(root: string, path: string, message: string): $Cancel
 }
 
 /**
+ * SetSkipRetest bewaart de keuze. Wat al klaarstaat, blijft staan zoals het is.
+ */
+export function SetSkipRetest(root: string, skip: boolean): $CancellablePromise<void> {
+    return $Call.ByID(758683581, root, skip);
+}
+
+/**
  * SetTestCommand bewaart het testcommando van de repository in root; leeg betekent geen tests.
  * Het geldt voor alles wat daarna klaargezet wordt; wat al klaarstaat, begint opnieuw.
  */
@@ -136,6 +143,14 @@ export function SetTestCommand(root: string, command: string): $CancellablePromi
  */
 export function SetTestEnvironment(root: string, environment: settings$0.TestEnvironment): $CancellablePromise<void> {
     return $Call.ByID(3245425820, root, environment);
+}
+
+/**
+ * SkipRetest zegt of de wachtrij van de repository in root na Land de klare items laat staan als
+ * hun merge schoon past en hun bestanden niet overlappen.
+ */
+export function SkipRetest(root: string): $CancellablePromise<boolean> {
+    return $Call.ByID(1267287431, root);
 }
 
 /**
