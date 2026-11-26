@@ -7,6 +7,14 @@
       }
     </select>
   </label>
+  <label class="bar__check" title="Count the history of a renamed file under its new name">
+    <input type="checkbox" [checked]="store.followRenames()" (change)="onFollowRenames($event)" />
+    Follow renames
+  </label>
+  <label class="bar__check" title="Count the commits of all local branches, not only those of the current branch">
+    <input type="checkbox" [checked]="store.allBranches()" (change)="onAllBranches($event)" />
+    All branches
+  </label>
   <button type="button" class="button button--small" title="Count again" [disabled]="store.loading()" (click)="store.refresh()">
     <app-icon name="refresh" [size]="14" />
     Refresh
@@ -22,6 +30,29 @@
     }
   </span>
 </div>
+
+<details class="thresholds">
+  <summary>Thresholds{{ store.customThresholds() ? ' (changed)' : '' }}</summary>
+  <p class="thresholds__hint">The numbers where a file becomes medium or high. Leave a field empty for the default.</p>
+  <div class="thresholds__grid">
+    @for (field of thresholdFields; track field.key) {
+      <label class="thresholds__field">
+        <span>{{ field.label }}</span>
+        <input
+          class="thresholds__input"
+          type="number"
+          min="1"
+          step="1"
+          [attr.aria-label]="field.label"
+          [placeholder]="field.fallback"
+          [value]="store.thresholds()[field.key] || ''"
+          (change)="onThreshold(field.key, $event)"
+        />
+      </label>
+    }
+  </div>
+  <button type="button" class="button button--small" [disabled]="!store.customThresholds()" (click)="store.resetThresholds()">Use defaults</button>
+</details>
 
 <p class="note">
   Files that changed often, by many people, or in many fixes. The risk hint comes from fixed rules and says where to look twice, not what will go wrong.

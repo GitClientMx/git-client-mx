@@ -64,7 +64,9 @@ you can always see where the number came from.
 
 - Merge commits do not count, and neither does a commit that changed 300 files or more (an import, a reformatting); the bar says how many it ignored.
 - At most the 5000 newest commits in the period are counted. The bar says when there were more.
-- Renames are not followed: a renamed file starts again.
+- Renames are not followed unless you tick **Follow renames**: then the history of a renamed file counts under its new name, and the old name is not listed.
+- Only the commits of the current branch count unless you tick **All branches**: then the commits of all local branches count, for the files that exist now.
+- Under **Thresholds** you set the numbers where a file becomes medium or high: commits, authors, fixes and reverts, and the size that makes a file large. A field you leave empty keeps the default (commits 8 and 20, authors 3 and 5, fixes and reverts 2 and 5, large from 100 kB). A medium number above the high one is lowered to it. **Use defaults** clears them. Changing a threshold does not count the history again, only the hint is worked out anew. Your choices are kept for next time.
 
 In [Changes](../changes-and-commits/), the header of the diff shows **Hotspot: high** (or *medium*) for the selected file, and **N hotspots in this change** for
 the whole change. If the count fails or there are no hotspots, nothing is shown. The merge dossier of an agent branch does not show it yet.

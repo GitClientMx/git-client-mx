@@ -543,9 +543,7 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 - **Nu:** `hotspots.go`, de tab Hotspots en het label in Changes.
 - **Open:**
   - Gebouwd 26 nov. 2026: het label in het merge-dossier (`DossierService.collectHotspots`, check Hotspots).
-  - Hernoemingen volgen (nu `--no-renames`).
-  - De drempels instelbaar maken.
-  - Een telling over alle branches.
+  - Gebouwd 26 nov. 2026 (#69): hernoemingen volgen (`HotspotOptions.FollowRenames`, een alias-kaart langs `git log`), de drempels instelbaar (`HotspotThresholds`, in de tab onder Thresholds, bewaard in localStorage) en een telling over alle branches (`AllBranches`, `--branches`). Alle drie staan standaard uit.
 
 ### F76. Welke tests raakt deze diff? ([geschiedenis](nice/geschiedenis.md))
 

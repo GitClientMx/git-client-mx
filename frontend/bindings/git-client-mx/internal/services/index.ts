@@ -238,6 +238,7 @@ export {
     Hotspot,
     HotspotQuery,
     HotspotReport,
+    HotspotThresholds,
     Hunk,
     Identity,
     IdentityInfo,
