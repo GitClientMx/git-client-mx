@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, afterNextRender, computed, inject, input, signal } from '@angular/core';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { toAppError } from '../../core/wails/app-error';
@@ -160,6 +160,8 @@ export class RoundDiff {
 
   /** De worktree van de agent. */
   readonly path = input.required<string>();
+  /** Draait de vergelijking meteen bij het tonen, voor de knop Changed since last round in het review-dossier. */
+  readonly auto = input(false);
 
   protected readonly result = signal<RoundDiffResult | null>(null);
   protected readonly loading = signal(false);
@@ -167,6 +169,15 @@ export class RoundDiff {
   protected readonly summary = roundSummary;
   protected readonly fromReview = RoundSource.RoundFromReview;
   protected readonly lines = computed(() => roundLines(this.result()?.output ?? ''));
+
+  constructor() {
+
+    afterNextRender(() => {
+      if (this.auto()) {
+        void this.run();
+      }
+    });
+  }
 
   /** Draait `git range-diff` en toont de uitvoer. */
   protected async run(): Promise<void> {

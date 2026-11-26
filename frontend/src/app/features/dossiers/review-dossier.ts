@@ -6,7 +6,7 @@ import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { toAppError } from '../../core/wails/app-error';
-import { Backend, MergeDossier, QueueItem, QueueState, ReadEntry, ReadOrder, WorktreeInfo } from '../../core/wails/backend';
+import { Backend, LocalThread, LocalThreadStatus, MergeDossier, QueueItem, QueueState, ReadEntry, ReadOrder, WorktreeInfo } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { DiffPanel } from '../../shared/diff/diff-panel';
 import { DossierLayout } from '../../shared/dossier/dossier-layout';
@@ -15,11 +15,13 @@ import { fileBadge } from '../../shared/file-badge';
 import { plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { LocalReview } from '../review/local-review';
+import { RoundDiff } from '../review/round-diff';
 import { readSections, readStat } from '../review/read-order-text';
 import { mergedBoundaryFiles } from '../worktrees/boundaries';
 import { confirmMergeDossier, dossierSummary } from '../worktrees/merge-dossier-dialog';
 import { WorktreeActions } from '../worktrees/worktree-actions';
 import { askedText, reviewEvidence, reviewSteps, ReviewSources } from './review-evidence';
+import { reviewNotes } from './review-notes';
 
 /**
  * Het review-dossier van een agent-branch (docs/ONTWERP-DOSSIERS.md, Review): links de bestanden in
@@ -33,7 +35,7 @@ import { askedText, reviewEvidence, reviewSteps, ReviewSources } from './review-
  */
 @Component({
   selector: 'app-review-dossier',
-  imports: [DiffPanel, DossierLayout, EvidenceCard, Icon, LocalReview, RouterLink],
+  imports: [DiffPanel, DossierLayout, EvidenceCard, Icon, LocalReview, RoundDiff, RouterLink],
   templateUrl: './review-dossier.html',
   styleUrl: './review-dossier.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -62,6 +64,12 @@ export class ReviewDossier {
   protected readonly dossierError = signal<string | null>(null);
   protected readonly order = signal<ReadOrder | null>(null);
   protected readonly orderError = signal<string | null>(null);
+  protected readonly threads = signal<LocalThread[]>([]);
+  protected readonly statuses = signal<LocalThreadStatus[]>([]);
+  /** Of de vergelijking met de vorige ronde onder de diff staat. */
+  protected readonly showRound = signal(false);
+  /** De opmerkingen van de gebruiker en van Claude bij het gekozen bestand, voor onder hun regel in de diff. */
+  protected readonly notes = computed(() => reviewNotes(this.store.selectedFile()?.path ?? null, this.threads(), this.statuses(), this.item()?.review?.findings ?? []));
 
   protected readonly sections = computed(() => readSections(this.order()?.entries ?? [], false));
   /** Of de leesvolgorde er is; tot dan zegt de pagina dat hij laadt, niet dat alles gelezen is. */
@@ -299,6 +307,17 @@ export class ReviewDossier {
       this.orderError.set(null);
     } catch (error) {
       this.orderError.set(describeError(toAppError(error)));
+    }
+
+    try {
+      const [threads, statuses] = await Promise.all([this.backend.localReviewThreads(root, agent.branch), this.backend.localReviewStatuses(root, agent.branch)]);
+
+      this.threads.set(threads);
+      this.statuses.set(statuses);
+    } catch {
+      // Zonder opmerkingen blijft de diff gewoon leesbaar; de lijst eronder meldt de fout zelf.
+      this.threads.set([]);
+      this.statuses.set([]);
     }
   }
 }

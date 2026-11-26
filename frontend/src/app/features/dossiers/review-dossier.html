@@ -55,6 +55,16 @@
       <div class="material__bar">
         <span class="material__hint">Read each file, then mark it: the next unread file opens.</span>
         <span class="material__spacer"></span>
+        <button
+          type="button"
+          class="button button--small"
+          [attr.aria-pressed]="showRound()"
+          title="What the agent changed since you last sent it comments, as git range-diff"
+          (click)="showRound.set(!showRound())"
+        >
+          <app-icon name="history" [size]="14" />
+          Changed since last round
+        </button>
         <button type="button" class="button button--small" [disabled]="selected() === null" (click)="markRead()">
           <app-icon name="check" [size]="14" />
           {{ selected()?.read ? 'Next unread' : 'Mark as read' }}
@@ -69,7 +79,13 @@
         [diff]="store.diff()"
         [loading]="store.diffLoading()"
         [error]="store.diffError()"
+        [notes]="notes()"
       />
+      @if (showRound()) {
+        <section class="material__round" aria-label="Changed since the previous round">
+          <app-round-diff [path]="w.path" [auto]="true" />
+        </section>
+      }
       <details class="comments">
         <summary class="comments__summary">Your comments on this branch</summary>
         <app-local-review [branch]="w.branch" [path]="w.path" />

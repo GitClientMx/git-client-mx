@@ -16,7 +16,25 @@ export interface Cell {
 export type DiffRow =
   | { type: 'hunk'; header: string; hunk: number }
   | { type: 'line'; kind: LineKind; oldNumber: number; newNumber: number; content: string; noNewline: boolean; hunk: number; line: number }
-  | { type: 'pair'; left: Cell | null; right: Cell | null };
+  | { type: 'pair'; left: Cell | null; right: Cell | null }
+  | { type: 'note'; note: DiffNote; hunk: number };
+
+/** Wie een opmerking schreef: de gebruiker of Claude (de review van de wachtrij). */
+export type NoteAuthor = 'you' | 'claude';
+
+/**
+ * Een opmerking bij een regel van het bestand dat de diff toont. `side` is `new` voor het regelnummer van de nieuwe
+ * versie en `old` voor dat van de oude; `line` is de laatste regel van een reeks.
+ */
+export interface DiffNote {
+  id: string;
+  author: NoteAuthor;
+  side: 'new' | 'old';
+  line: number;
+  text: string;
+  /** Een korte stand erachter, zoals "open" of "error"; leeg als er niets te zeggen is. */
+  badge: string;
+}
 
 /** De sleutel van een regel in een selectie: "hunk:regel". */
 export function lineKey(hunk: number, line: number): string {
