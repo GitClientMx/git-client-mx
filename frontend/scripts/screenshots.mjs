@@ -729,6 +729,17 @@ async function guideShots() {
     }
   });
   await shot(page, 'settings-mcp');
+
+  // De sneltoetsen: een toets die een ander commando al heeft, met de vraag wat er moet gebeuren.
+  await page.getByText('General', { exact: true }).first().click();
+
+  const shortcutRow = page.locator('.shortcuts__row', { hasText: 'Go to History' });
+
+  await shortcutRow.getByRole('button', { name: /^Change/ }).click();
+  await shortcutRow.getByRole('button', { name: /^Press/ }).press('Control+1');
+  await shortcutRow.getByText(/already runs/).waitFor();
+  await shortcutRow.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await shot(page, 'shortcut-settings');
   await page.context().close();
 
   // De tab Repository. De demo heeft geen forge, dus het antwoord van de forge wordt hier verzonnen:
