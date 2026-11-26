@@ -38,6 +38,12 @@ type HotspotOptions struct {
 	// MaxCommits is het grootste aantal commits dat meetelt, de nieuwste eerst; 0 is
 	// DefaultHotspotCommits.
 	MaxCommits int
+	// FollowRenames telt de geschiedenis van een hernoemd bestand onder zijn nieuwe naam mee. Zonder
+	// begint een hernoemd bestand opnieuw.
+	FollowRenames bool
+	// AllBranches telt de commits van alle lokale branches (en HEAD), niet alleen die van HEAD. Een
+	// bestand telt alleen mee als het op HEAD bestaat.
+	AllBranches bool
 }
 
 // FileChurn is wat de geschiedenis van één bestand zegt.
@@ -99,8 +105,8 @@ type churnAcc struct {
 	authors map[string]struct{}
 }
 
-// FileChurns telt per bestand de veranderingen in de geschiedenis van HEAD (zonder merge-commits,
-// zonder hernoemingen te volgen: een hernoemd bestand begint opnieuw). Het leest `git log
+// FileChurns telt per bestand de veranderingen in de geschiedenis van HEAD (zonder merge-commits;
+// een hernoemd bestand begint opnieuw, tenzij opt.FollowRenames staat). Het leest `git log
 // --numstat` als stroom en stopt bij ctx. Een repository zonder commits geeft een leeg rapport.
 func (r *Runner) FileChurns(ctx context.Context, root string, opt HotspotOptions) (ChurnReport, error) {
 	born, err := r.hasHead(ctx, root)
@@ -114,17 +120,27 @@ func (r *Runner) FileChurns(ctx context.Context, root string, opt HotspotOptions
 	}
 
 	// Eén commit meer vragen dan er meetellen, om te weten of er meer was.
+	renames := "--no-renames"
+	if opt.FollowRenames {
+		renames = "--find-renames"
+	}
 	args := []string{
-		"log", "--no-merges", "--no-renames", "--numstat", "--date-order",
+		"log", "--no-merges", renames, "--numstat", "--date-order",
 		"--max-count=" + strconv.Itoa(limit+1),
 		"--format=" + hotspotRecord + "%H" + hotspotSep + "%aE" + hotspotSep + "%at" + hotspotSep + "%s",
 	}
 	if !opt.Since.IsZero() {
 		args = append(args, "--since="+opt.Since.UTC().Format(time.RFC3339))
 	}
+	if opt.AllBranches {
+		args = append(args, "--branches")
+	}
 	args = append(args, "HEAD", "--")
 
 	files := map[string]*churnAcc{}
+	// movedTo onthoudt voor een oud pad onder welk pad het nu leeft. De log loopt van nieuw naar oud,
+	// dus een hernoeming is bekend voordat de oudere commits van het oude pad komen.
+	movedTo := map[string]string{}
 	var order []string
 	var report ChurnReport
 	var current []numstatLine
@@ -153,7 +169,10 @@ func (r *Runner) FileChurns(ctx context.Context, root string, opt HotspotOptions
 		}
 		fix, revert := IsFixSubject(subject), IsRevertSubject(subject)
 		for _, entry := range current {
-			path := entry.path
+			path := resolveMoved(movedTo, entry.path)
+			if entry.oldPath != "" {
+				movedTo[entry.oldPath] = path
+			}
 			acc := files[path]
 			if acc == nil {
 				acc = &churnAcc{FileChurn: FileChurn{Path: path, Size: -1, LastChange: when}, authors: map[string]struct{}{}}
@@ -200,7 +219,13 @@ func (r *Runner) FileChurns(ctx context.Context, root string, opt HotspotOptions
 		if !ok {
 			return
 		}
-		current = append(current, numstatLine{path: path, added: add, deleted: del})
+		entry := numstatLine{path: path, added: add, deleted: del}
+		if opt.FollowRenames {
+			if oldPath, newPath, renamed := splitRename(path); renamed {
+				entry.path, entry.oldPath = newPath, oldPath
+			}
+		}
+		current = append(current, entry)
 	})
 	if err != nil {
 		return ChurnReport{}, err
@@ -360,8 +385,50 @@ func (r *Runner) streamLines(ctx context.Context, dir string, args []string, onL
 	return nil
 }
 
-// numstatLine is één regel van --numstat.
+// numstatLine is één regel van --numstat. oldPath is gevuld bij een hernoeming, en path is dan de nieuwe naam.
 type numstatLine struct {
-	path           string
+	path, oldPath  string
 	added, deleted int
+}
+
+// splitRename leest het pad van een hernoeming zoals --numstat het schrijft: "oud => nieuw", of
+// "voor/{oud => nieuw}/na" als een deel gelijk blijft. Een gewoon pad geeft renamed false.
+func splitRename(spec string) (oldPath, newPath string, renamed bool) {
+	open := strings.Index(spec, "{")
+	closing := strings.LastIndex(spec, "}")
+	if open >= 0 && closing > open {
+		inner := spec[open+1 : closing]
+		before, after, found := strings.Cut(inner, " => ")
+		if !found {
+			return "", "", false
+		}
+		prefix, suffix := spec[:open], spec[closing+1:]
+		join := func(middle string) string {
+			// Een leeg deel ("{ => sub}") laat een dubbele slash achter.
+			return strings.ReplaceAll(prefix+middle+suffix, "//", "/")
+		}
+
+		return join(before), join(after), true
+	}
+
+	before, after, found := strings.Cut(spec, " => ")
+	if !found {
+		return "", "", false
+	}
+
+	return before, after, true
+}
+
+// resolveMoved volgt een pad langs de hernoemingen naar het pad waaronder het bestand nu leeft.
+func resolveMoved(movedTo map[string]string, path string) string {
+	// Een hernoeming kan een keten zijn (a -> b -> c); de grens voorkomt een eindeloze lus bij een kring.
+	for range len(movedTo) + 1 {
+		next, ok := movedTo[path]
+		if !ok || next == path {
+			break
+		}
+		path = next
+	}
+
+	return path
 }

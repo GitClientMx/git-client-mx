@@ -26,7 +26,7 @@ func TestScoreHotspot(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		got := scoreHotspot(tt.file)
+		got := scoreHotspot(tt.file, HotspotThresholds{}.resolved())
 		if got.Risk != tt.risk {
 			t.Errorf("%s: risk = %s (score %d), want %s", tt.name, got.Risk, got.Score, tt.risk)
 		}
@@ -130,4 +130,42 @@ func busyRepo(t *testing.T) *env {
 	commitFix(env, "fix2\n")
 
 	return env
+}
+
+func TestHotspotThresholdsResolved(t *testing.T) {
+	t.Parallel()
+
+	defaults := HotspotThresholds{}.resolved()
+	if defaults.CommitsHigh != churnHigh || defaults.CommitsMedium != churnMedium || defaults.LargeKB != sizeLarge>>10 {
+		t.Errorf("defaults = %+v", defaults)
+	}
+
+	// Een middelhoge drempel boven de hoge komt terug naar de hoge; een negatieve is de standaard.
+	got := HotspotThresholds{CommitsMedium: 50, CommitsHigh: 10, AuthorsHigh: -1}.resolved()
+	if got.CommitsMedium != 10 || got.CommitsHigh != 10 || got.AuthorsHigh != authorsHigh {
+		t.Errorf("resolved = %+v", got)
+	}
+}
+
+func TestScoreHotspotUsesThresholds(t *testing.T) {
+	t.Parallel()
+
+	file := git.FileChurn{Commits: 5, Authors: 2}
+	if got := scoreHotspot(file, HotspotThresholds{}.resolved()); got.Risk != RiskLow {
+		t.Fatalf("default risk = %s", got.Risk)
+	}
+
+	strict := HotspotThresholds{CommitsMedium: 3, CommitsHigh: 5, AuthorsMedium: 2, AuthorsHigh: 2}.resolved()
+	if got := scoreHotspot(file, strict); got.Risk != RiskHigh {
+		t.Errorf("strict risk = %s (score %d, %v)", got.Risk, got.Score, got.Reasons)
+	}
+}
+
+func TestNormalizeHotspotQueryResolvesThresholds(t *testing.T) {
+	t.Parallel()
+
+	got := normalizeHotspotQuery(HotspotQuery{Thresholds: HotspotThresholds{CommitsHigh: 4}})
+	if got.Thresholds.CommitsHigh != 4 || got.Thresholds.CommitsMedium != 4 || got.Thresholds.AuthorsHigh != authorsHigh {
+		t.Errorf("thresholds = %+v", got.Thresholds)
+	}
 }

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
-import { HotspotStore } from '../../core/state/hotspot-store';
+import { HOTSPOT_OPTIONS_KEY, HotspotStore, NO_HOTSPOT_THRESHOLDS } from '../../core/state/hotspot-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { createFakeBackend, entry, FakeBackend, page, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
@@ -37,10 +37,13 @@ describe('sortHotspots', () => {
   });
 });
 
+const NO_OPTIONS = { followRenames: false, allBranches: false, thresholds: NO_HOTSPOT_THRESHOLDS };
+
 describe('HotspotStore', () => {
   let backend: FakeBackend;
 
   beforeEach(async () => {
+    localStorage.removeItem(HOTSPOT_OPTIONS_KEY);
     backend = createFakeBackend();
     TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
     await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
@@ -56,10 +59,59 @@ describe('HotspotStore', () => {
     store.load();
 
     expect(backend.hotspots).toHaveBeenCalledTimes(1);
-    expect(backend.hotspots).toHaveBeenCalledWith(REPOSITORY.root, { months: 12, maxCommits: 0 });
+    expect(backend.hotspots).toHaveBeenCalledWith(REPOSITORY.root, { months: 12, maxCommits: 0, ...NO_OPTIONS });
 
     store.setMonths(3);
-    await vi.waitFor(() => expect(backend.hotspots).toHaveBeenLastCalledWith(REPOSITORY.root, { months: 3, maxCommits: 0 }));
+    await vi.waitFor(() => expect(backend.hotspots).toHaveBeenLastCalledWith(REPOSITORY.root, { months: 3, maxCommits: 0, ...NO_OPTIONS }));
+  });
+
+  it('telt opnieuw met hernoemingen, alle branches en eigen drempels, en bewaart die keuzes', async () => {
+    const store = TestBed.inject(HotspotStore);
+
+    store.load();
+    await vi.waitFor(() => expect(store.report()).not.toBeNull());
+
+    store.setFollowRenames(true);
+    await vi.waitFor(() => expect(backend.hotspots).toHaveBeenLastCalledWith(REPOSITORY.root, expect.objectContaining({ followRenames: true, allBranches: false })));
+
+    store.setAllBranches(true);
+    store.setThreshold('commitsHigh', 5);
+    await vi.waitFor(() => expect(backend.hotspots).toHaveBeenLastCalledWith(REPOSITORY.root, expect.objectContaining({
+      followRenames: true,
+      allBranches: true,
+      thresholds: { ...NO_HOTSPOT_THRESHOLDS, commitsHigh: 5 },
+    })));
+    expect(store.customThresholds()).toBe(true);
+
+    expect(JSON.parse(localStorage.getItem(HOTSPOT_OPTIONS_KEY) ?? '{}')).toEqual({
+      followRenames: true,
+      allBranches: true,
+      thresholds: { ...NO_HOTSPOT_THRESHOLDS, commitsHigh: 5 },
+    });
+
+    store.resetThresholds();
+    expect(store.customThresholds()).toBe(false);
+    expect(store.thresholds()).toEqual(NO_HOTSPOT_THRESHOLDS);
+  });
+
+  it('neemt een ongeldige drempel als de standaard', () => {
+    const store = TestBed.inject(HotspotStore);
+
+    store.setThreshold('authorsHigh', -3);
+    store.setThreshold('authorsMedium', Number.NaN);
+    store.setThreshold('fixesHigh', 2.5);
+
+    expect(store.thresholds()).toEqual(NO_HOTSPOT_THRESHOLDS);
+  });
+
+  it('leest bewaarde keuzes en negeert wat niet klopt', () => {
+    localStorage.setItem(HOTSPOT_OPTIONS_KEY, JSON.stringify({ followRenames: true, allBranches: 'ja', thresholds: { commitsHigh: 9, authorsHigh: -1, fixesHigh: 'x' } }));
+
+    const store = TestBed.inject(HotspotStore);
+
+    expect(store.followRenames()).toBe(true);
+    expect(store.allBranches()).toBe(false);
+    expect(store.thresholds()).toEqual({ ...NO_HOTSPOT_THRESHOLDS, commitsHigh: 9 });
   });
 
   it('meldt een fout van de telling', async () => {
@@ -104,6 +156,7 @@ describe('HotspotsTab', () => {
   let backend: FakeBackend;
 
   beforeEach(async () => {
+    localStorage.removeItem(HOTSPOT_OPTIONS_KEY);
     backend = createFakeBackend();
     backend.log.mockResolvedValue(page([entry('aaaaaaa1', { subject: 'Nieuwste' })]));
     TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
@@ -135,6 +188,32 @@ describe('HotspotsTab', () => {
     expect(rows[0].querySelectorAll('.list__count')[0].textContent?.trim()).toBe('30');
     expect(root.textContent).toContain('42 commits in the last 12 months');
     expect(root.textContent).not.toMatch(/chance|probability/i);
+  });
+
+  it('telt opnieuw als de gebruiker hernoemingen of alle branches kiest, en laat de drempels instellen', async () => {
+    const root = await render();
+    const checks = Array.from(root.querySelectorAll<HTMLInputElement>('.bar__check input'));
+
+    expect(checks.length).toBe(2);
+
+    checks[0].click();
+    await vi.waitFor(() => expect(backend.hotspots).toHaveBeenLastCalledWith(REPOSITORY.root, expect.objectContaining({ followRenames: true })));
+
+    checks[1].click();
+    await vi.waitFor(() => expect(backend.hotspots).toHaveBeenLastCalledWith(REPOSITORY.root, expect.objectContaining({ allBranches: true })));
+
+    const input = root.querySelector<HTMLInputElement>('.thresholds__input[aria-label="Commits: high from"]');
+
+    expect(input?.placeholder).toBe('20');
+
+    if (input) {
+      input.value = '6';
+      input.dispatchEvent(new Event('change'));
+    }
+
+    await vi.waitFor(() => expect(backend.hotspots).toHaveBeenLastCalledWith(REPOSITORY.root, expect.objectContaining({
+      thresholds: { ...NO_HOTSPOT_THRESHOLDS, commitsHigh: 6 },
+    })));
   });
 
   it('sorteert op een kolomkop', async () => {

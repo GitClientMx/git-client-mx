@@ -341,6 +341,7 @@ export type {
   Hotspot,
   HotspotQuery,
   HotspotReport,
+  HotspotThresholds,
   Tour,
   TourCoFile,
   TourDir,
