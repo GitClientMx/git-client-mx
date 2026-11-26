@@ -8,6 +8,7 @@ export {
 
 export {
     BlockResolution,
+    BranchTitle,
     Class,
     Command,
     CommitMessage,
@@ -28,11 +29,13 @@ export {
     Review,
     RuleSuggestion,
     Severity,
+    SmallFunction,
     SmallThings,
     Status,
     Story,
     StorySentence,
     SuggestedRule,
+    TaskLabel,
     TourFolderNote,
     TourSummary,
     Trouble

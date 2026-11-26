@@ -2,6 +2,7 @@ package assistant
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -45,7 +46,7 @@ func TestStrikingSingleLines(t *testing.T) {
 func TestSendingWithEveryLineStruckSendsNothing(t *testing.T) {
 	prompt := Prompt{Parts: []PromptPart{{ID: "diff", Text: "een\ntwee", Optional: true}}}
 
-	if _, err := prompt.Complete(context.Background(), nil, testKey, []string{"diff#0", "diff#1"}); err != ErrNothingSelected {
+	if _, err := prompt.Complete(context.Background(), nil, testKey, []string{"diff#0", "diff#1"}); !errors.Is(err, ErrNothingSelected) {
 		t.Errorf("Complete = %v, want ErrNothingSelected", err)
 	}
 }

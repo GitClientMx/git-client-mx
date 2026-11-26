@@ -5,7 +5,7 @@ import { ChangesStore } from '../../core/state/changes-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { ChangeKind, ConflictKind, OperationKind, Severity } from '../../core/wails/backend';
-import { assistantStatus, createFakeBackend, FakeBackend, file, HEAD, provideFakeBackend, REPOSITORY, runningOperation, status } from '../../testing/fake-backend';
+import { assistantStatus, createFakeBackend, FakeBackend, file, HEAD, provideFakeBackend, REPOSITORY, runningOperation, smallThings, status } from '../../testing/fake-backend';
 import { CommitPanel } from './commit-panel';
 
 describe('CommitPanel tijdens een bewerking', () => {
@@ -167,7 +167,7 @@ describe('CommitPanel met een voorstel van Claude', () => {
       backend.assistantStatus.mockResolvedValue(
         assistantStatus({
           hasKey: false,
-          smallThings: { provider: 'local', endpoint: 'http://127.0.0.1:11434', model: 'qwen2.5-coder', remote: false, remoteConfirmed: false, host: '127.0.0.1:11434' },
+          smallThings: smallThings({ provider: 'local', model: 'qwen2.5-coder' }),
         }),
       );
     });

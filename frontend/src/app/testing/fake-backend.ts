@@ -6,6 +6,7 @@ import {
   AskpassRequest,
   AssistantEventData,
   AssistantStatus,
+  SmallThings,
   Backend,
   BisectRun,
   BranchList,
@@ -535,6 +536,28 @@ export function endpointStatus(overrides: Partial<EndpointStatus> = {}): Endpoin
   };
 }
 
+/** Wie de kleine dingen doet; elke functie volgt `provider`, tenzij `functions` iets anders zegt. */
+export function smallThings(overrides: Partial<SmallThings> = {}): SmallThings {
+
+  const provider = overrides.provider ?? 'claude';
+
+  return {
+    provider,
+    endpoint: 'http://127.0.0.1:11434',
+    model: '',
+    remote: false,
+    remoteConfirmed: false,
+    host: '127.0.0.1:11434',
+    hasKey: false,
+    functions: [
+      { name: 'commit_message', label: 'Commit message', provider },
+      { name: 'branch_title', label: 'Branch title', provider },
+      { name: 'task_label', label: 'Task label', provider },
+    ],
+    ...overrides,
+  };
+}
+
 /** De assistent met een sleutel en Opus. */
 export function assistantStatus(overrides: Partial<AssistantStatus> = {}): AssistantStatus {
 
@@ -545,7 +568,7 @@ export function assistantStatus(overrides: Partial<AssistantStatus> = {}): Assis
       { id: 'claude-opus-5-5', name: 'Claude Opus 5.5' },
       { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5' },
     ],
-    smallThings: { provider: 'claude', endpoint: 'http://127.0.0.1:11434', model: '', remote: false, remoteConfirmed: false, host: '127.0.0.1:11434' },
+    smallThings: smallThings(),
     ...overrides,
   };
 }
@@ -1053,9 +1076,26 @@ export function createFakeBackend(): FakeBackend {
     reviewStaged: vi.fn<Backend['reviewStaged']>().mockResolvedValue({ summary: '', findings: [] }),
     saveSmallThings: vi.fn<Backend['saveSmallThings']>((provider, endpoint, model, confirmRemote) =>
       Promise.resolve(
-        assistantStatus({ smallThings: { provider, endpoint, model, remote: false, remoteConfirmed: confirmRemote, host: endpoint.replace(/^https?:\/\//, '') } }),
+        assistantStatus({ smallThings: smallThings({ provider, endpoint, model, remoteConfirmed: confirmRemote, host: endpoint.replace(/^https?:\/\//, '') }) }),
       ),
     ),
+    saveSmallFunction: vi.fn<Backend['saveSmallFunction']>((name, provider) => {
+      const base = smallThings();
+
+      return Promise.resolve(
+        assistantStatus({
+          smallThings: { ...base, functions: base.functions.map((f) => (f.name === name ? { ...f, provider: provider || base.provider } : f)) },
+        }),
+      );
+    }),
+    saveLocalKey: vi.fn<Backend['saveLocalKey']>((key) => Promise.resolve(assistantStatus({ smallThings: smallThings({ hasKey: key !== '' }) }))),
+    resolveApproval: vi.fn<Backend['resolveApproval']>().mockResolvedValue(undefined),
+    suggestBranchTitle: vi.fn<Backend['suggestBranchTitle']>().mockResolvedValue({ title: 'Fix the retry logic', slug: 'fix-the-retry-logic', provider: 'claude', model: 'claude-haiku-5-5' }),
+    previewBranchTitle: vi.fn<Backend['previewBranchTitle']>().mockResolvedValue(fakePreview('p6', 'branch_title', 'branch title')),
+    sendBranchTitle: vi.fn<Backend['sendBranchTitle']>().mockResolvedValue({ title: 'Fix the retry logic', slug: 'fix-the-retry-logic', provider: 'claude', model: 'claude-haiku-5-5' }),
+    suggestTaskLabel: vi.fn<Backend['suggestTaskLabel']>().mockResolvedValue({ label: 'Remember the session', provider: 'claude', model: 'claude-haiku-5-5' }),
+    previewTaskLabel: vi.fn<Backend['previewTaskLabel']>().mockResolvedValue(fakePreview('p7', 'task_label', 'task label')),
+    sendTaskLabel: vi.fn<Backend['sendTaskLabel']>().mockResolvedValue({ label: 'Remember the session', provider: 'claude', model: 'claude-haiku-5-5' }),
     suggestCommitMessage: vi.fn<Backend['suggestCommitMessage']>().mockResolvedValue({ summary: 'Voorstel', description: '', provider: 'claude', model: 'claude-haiku-5-5' }),
     previewCommitMessage: vi.fn<Backend['previewCommitMessage']>().mockResolvedValue({
       prompt: {
@@ -1101,6 +1141,7 @@ export function createFakeBackend(): FakeBackend {
         inputTokens: 0,
         cachedTokens: 0,
         outputTokens: 0,
+        approval: null,
         ...event,
       };
 

@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AssistantStore, describeLocalProblem } from '../../core/state/assistant-store';
-import { assistantStatus, createFakeBackend, FakeBackend, provideFakeBackend } from '../../testing/fake-backend';
+import { assistantStatus, createFakeBackend, FakeBackend, provideFakeBackend, smallThings } from '../../testing/fake-backend';
 import { SmallThingsSettings, isLocalEndpoint } from './small-things-settings';
 
 describe('isLocalEndpoint', () => {
@@ -127,12 +127,73 @@ describe('SmallThingsSettings', () => {
 
   it('laat de gekozen provider zien als de status al een lokaal model heeft', async () => {
     backend.assistantStatus.mockResolvedValue(
-      assistantStatus({ smallThings: { provider: 'local', endpoint: 'http://127.0.0.1:1234', model: 'm', remote: false, remoteConfirmed: false, host: '127.0.0.1:1234' } }),
+      assistantStatus({ smallThings: smallThings({ provider: 'local', endpoint: 'http://127.0.0.1:1234', model: 'm', host: '127.0.0.1:1234' }) }),
     );
 
     const root = await render();
 
     await vi.waitFor(() => expect(root.querySelector<HTMLInputElement>('input[value="local"]')?.checked).toBe(true));
     expect(root.querySelector<HTMLInputElement>('input[type="text"]')?.value).toBe('http://127.0.0.1:1234');
+  });
+
+  it('kiest per functie wie hem doet, en laat een functie die de standaard volgt de standaard volgen', async () => {
+    const root = await render();
+    const select = (name: string): HTMLSelectElement => root.querySelector<HTMLSelectElement>(`select[data-function="${name}"]`)!;
+
+    expect(root.querySelectorAll('.small__function select').length).toBe(3);
+    expect(select('branch_title').value).toBe('claude');
+
+    // Alleen de titel van een branch gaat naar het lokale model: de standaard blijft Claude.
+    select('branch_title').value = 'local';
+    select('branch_title').dispatchEvent(new Event('change'));
+    await settle();
+
+    expect(root.querySelector('.small__destination')?.textContent).toContain('127.0.0.1:11434');
+
+    const model = root.querySelector<HTMLInputElement>('input[placeholder="qwen2.5-coder"]')!;
+    const save = (): HTMLButtonElement => root.querySelector<HTMLButtonElement>('.small__actions button')!;
+
+    expect(save().disabled).toBe(true);
+    type(model, 'qwen2.5-coder');
+    await settle();
+    save().click();
+
+    await vi.waitFor(() => expect(backend.saveSmallFunction).toHaveBeenCalledWith('branch_title', 'local'));
+    expect(backend.saveSmallThings).toHaveBeenCalledWith('claude', 'http://127.0.0.1:11434', 'qwen2.5-coder', false);
+    expect(backend.saveSmallFunction).toHaveBeenCalledWith('commit_message', '');
+    expect(backend.saveSmallFunction).toHaveBeenCalledWith('task_label', '');
+  });
+
+  it('bewaart de sleutel van het eindpunt apart, en leegt het veld daarna', async () => {
+    const root = await render();
+
+    choose(root, 'local');
+    await settle();
+
+    const key = root.querySelector<HTMLInputElement>('input[type="password"]')!;
+    const saveKey = (): HTMLButtonElement => root.querySelector<HTMLButtonElement>('.small__key button')!;
+
+    expect(saveKey().disabled).toBe(true);
+    type(key, 'sk-local-1234');
+    await settle();
+    saveKey().click();
+
+    await vi.waitFor(() => expect(backend.saveLocalKey).toHaveBeenCalledWith('sk-local-1234'));
+    await vi.waitFor(() => expect(key.value).toBe(''));
+    expect(backend.saveSmallThings).not.toHaveBeenCalled();
+  });
+
+  it('toont Remove key als er een sleutel bewaard is', async () => {
+    backend.assistantStatus.mockResolvedValue(assistantStatus({ smallThings: smallThings({ provider: 'local', model: 'm', hasKey: true }) }));
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('.small__key')).not.toBeNull());
+
+    const remove = Array.from(root.querySelectorAll<HTMLButtonElement>('.small__key button')).find((b) => b.textContent?.trim() === 'Remove key');
+
+    remove?.click();
+
+    await vi.waitFor(() => expect(backend.saveLocalKey).toHaveBeenCalledWith(''));
   });
 });

@@ -21,7 +21,9 @@ text that the suggestion would send, and shows it first, in a dialog called **Wh
 - The **instructions** to Claude are in a folded part at the top, with the name of the model.
 - Below that the text is split in **parts**, one per file. Passwords and tokens that the app recognised are already
   replaced by `<redacted>`, highlighted, and a part says how many were hidden.
-- Untick a file to **strike** it: that part is left out. **Send to Claude** sends exactly what you see, and nothing else.
+- Untick a file to **strike** it: that part is left out. Under a file, **Strike single lines** opens the lines of that part, each with a tick box;
+  untick a line and only that line is left out. A part with every line struck is left out as a whole, and **Send to Claude** stays grey while nothing is
+  left to send. **Send to Claude** sends exactly what you see, and nothing else.
   The app builds the text once, shows it, and sends that same text, so there is no second route that could differ.
 - **Cancel** sends nothing.
 
@@ -38,7 +40,7 @@ really sent is not cut). It is gone when you close the app.
 
 ### What "always show this" covers
 
-With the box ticked, every function that sends repository text to Claude either shows this dialog first, or refuses.
+With the box ticked, every function that sends repository text to Claude shows this dialog first, or asks in it while it runs.
 Nothing goes around it. What you notice depends on the function.
 
 **These open the dialog first**, with the text split in parts you can strike:
@@ -52,29 +54,41 @@ Nothing goes around it. What you notice depends on the function.
 - **Story** (see [Get to know a repository](../repository-insights/#the-story-of-a-file));
 - **Why are these here?** in the [reading order of a dossier](../review-agent-work/#reading-order).
 
-**These refuse, without a dialog**, because they run when you are not looking at that screen. You get a message that this repository is
-set to show what is sent first, and that the function cannot show it beforehand; clear the box to use it:
+**These ask while they run**, in the same dialog, because they run when you are not looking at that screen. The dialog opens on top of whatever you are
+doing, and the function waits for your answer. The dialog has no tick box for the setting, only the line *This repository is set to show this first. Nothing is sent
+until you choose Send.* If you press **Cancel**, nothing is sent and the function reports that you chose not to send it; if you do not answer, it gives up after 15 minutes.
+If the merge queue gives up first (it has its own time limit), the dialog closes by itself.
 
-- the **Claude review** of a branch in the [merge queue](../merge-queue/): the queue skips that review while the box is ticked;
-- the suggested **merge message**: the template is used instead;
+- the **Claude review** of a branch in the [merge queue](../merge-queue/): the queue skips that review when you cancel;
+- the suggested **merge message**, for the queue and for **Merge into**: the template is used when you cancel;
 - **Compare with Claude** in the dossier, the check of a request against its diff.
 
-**These refuse, also without a preview, because Claude reads the repository itself** while it works: the conversation in the Claude panel
-and the questions to the history (**Ask**). Claude chooses its own git commands, step by step, so what it will see does not exist yet
-beforehand and there is nothing to show. If you want a conversation, you have to clear the box. They write no line in the command log either.
+**These ask for every round**, because Claude reads the repository itself while it works: the conversation in the Claude panel
+and the questions to the history (**Ask**). Claude chooses its own git commands, step by step, so the whole text does not exist beforehand. Before each round
+the dialog shows what is **new in that round**: first your question (with, in the conversation, what the app knows, which you can strike), and then the output of each
+git command Claude asked for, one part per command. A part you strike reaches Claude as *(left out by the user)*, so it knows something is missing and not what. What went before in
+the conversation goes along unchanged, as you already saw it. Cancel in a round ends the answer; nothing of that round is sent. Every round has its own line in the command log.
 
 For **Claude review** and **Compare with Claude**, only the diff per file is sent, without the summary of changed files, so a file that you
 struck is not mentioned by name either.
 
-You cannot strike single lines yet, only whole files. Removing recognised secrets is a safety net: a secret that the patterns do not
+Removing recognised secrets is a safety net: a secret that the patterns do not
 know goes along. The preview is how you can check that. Without the box, the same functions send their text straight away, as described under
 [What is sent to Anthropic](../claude-in-the-app/#what-is-sent-to-anthropic).
 
 ## A model on your own computer for the small jobs
 
-Writing a commit message is small work, and for some people the diff should not leave the computer for it. Under
-**Settings**, **Claude**, the section **Small things** lets you choose who writes the commit messages: **Claude** (the
-default) or **A local model**.
+Writing a commit message, a branch title or a task label is small work, and for some people the text should not leave the computer for it. Under
+**Settings**, **Claude**, the section **Small things** lets you choose who does it: **Small things are written by** **Claude** (the
+default) or **A local model**. Below that, a choice per function lets you send one function elsewhere than the others:
+
+- **Commit message**: the button in the commit panel.
+- **Branch title**: in **New branch…**, the button **Suggest a name from my changes** reads what you changed so far (the staged changes, or else every change to
+  tracked files) and the subjects of recent commits, and puts a short branch name in the field. You can still edit it.
+- **Task label**: in **Queue a task** (Worktrees), the button **Suggest a title from the task** reads the task text and fills **Title**.
+
+A function that has the same choice as the default follows the default: change the default and it changes with it. All three go through **Show what is sent** like the commit message, with the same strike-through of
+files and lines, and with the setting that makes it mandatory.
 
 For a local model you fill in:
 
@@ -84,6 +98,12 @@ For a local model you fill in:
 The server has to speak the OpenAI format (`POST /v1/chat/completions`), as Ollama, the llama.cpp server and LM Studio do.
 The app does not follow redirects, does not use a proxy, and never sends your Claude key to it. A line under the fields says where the text goes:
 *this computer* or *another machine*.
+
+Some servers ask for a key. **Key for this endpoint (optional)** takes it, and **Save key** keeps it encrypted for your Windows account, in the same file as your Claude key,
+and never in the settings file. Save the endpoint first: the key belongs to the saved address and goes only there, as a bearer token; if you change the address, the key is
+removed. **Remove key** deletes it. The command log says that a key was used, never what it was, and an error message from the server has it removed.
+
+A local model streams its answer: while it writes, the commit panel and the task dialog show the text as it comes in. A server that cannot stream gives the answer in one piece.
 
 After that, the button in the commit panel says **Suggest with local model** and a note says which model writes the
 messages and that **the quality can be lower than Claude's**. Every suggestion says who wrote it, for example
@@ -97,8 +117,8 @@ to the local model.
   The preview dialog repeats the warning each time.
 - **No fallback.** If the local server is not reachable, times out or answers nonsense, you get an error. The app
   never quietly sends the diff to Claude instead.
-- **Only the commit message** uses the local model. There is no setting yet for the other small things, and the heavy
-  work (resolving conflicts, review, questions about the history) always goes to Claude. **Claude review** keeps using Claude, with your key.
+- **Only the small things** use the local model: the commit message, the branch title and the task label. The heavy
+  work (resolving conflicts, review, questions about the history, the merge message) always goes to Claude. **Claude review** keeps using Claude, with your key.
 - It is not a guarantee of quality. A small model often writes worse messages than Claude does.
 
 ## A warning before you commit a secret
@@ -176,9 +196,10 @@ in a commit and never pushed; it stays on this computer. All worktrees of the re
 
 - **Show what is sent is grey.** There is nothing staged, or the suggestion is not possible at the moment. The button follows the Suggest button.
 - **"Always show this" is on and Suggest still seems to do nothing.** It opens the dialog; press **Send to Claude** in it.
-- **A message says the repository is set to show what is sent first, and the function cannot show it.** That is a function from the list above
-  that refuses (the conversation, **Ask**, the branch review and merge message in the queue, **Compare with Claude**). Clear the box in the dialog
-  of **Show what is sent** to use it, or leave it off-limits on purpose.
+- **A dialog opens that you did not ask for.** A function that runs in the background (the merge queue, the merge message, a conversation round) is waiting for your answer.
+  Press **Send to Claude** or **Cancel**; nothing is sent before.
+- **A message says you chose not to send it.** You pressed **Cancel**, or did not answer in time. Nothing was sent.
+- **A message says the repository is set to show what is sent first, and there was nobody to show it to.** The dialog could not open. Nothing was sent.
 - **The local model gives an error.** Check that the server runs, that the address and the model name are right, and that it speaks the OpenAI format. The app does not switch to Claude by itself.
 - **A warning for an example key keeps coming back.** Press **Not a secret**. It is remembered per line and per repository.
 

@@ -76,6 +76,16 @@ export function DiscardPreview(id: string): $CancellablePromise<void> {
 }
 
 /**
+ * PreviewBranchTitle bouwt de tekst die naar het model zou gaan voor de titel van een branch, en bewaart hem onder een id.
+ * SendBranchTitle verstuurt precies dit object.
+ */
+export function PreviewBranchTitle(root: string): $CancellablePromise<$models.PromptPreview> {
+    return $Call.ByID(1509291447, root).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * PreviewCommitMessage bouwt de tekst die naar Claude zou gaan voor een commitbericht, en bewaart hem onder een
  * id. SendCommitMessage verstuurt precies dit object; er wordt niets opnieuw opgebouwd.
  */
@@ -138,6 +148,15 @@ export function PreviewStory(root: string, path: string, rev: string, base: stri
 }
 
 /**
+ * PreviewTaskLabel bouwt de tekst die naar het model zou gaan voor het label van een taak, en bewaart hem onder een id.
+ */
+export function PreviewTaskLabel(root: string, task: string): $CancellablePromise<$models.PromptPreview> {
+    return $Call.ByID(3491954124, root, task).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * PreviewTour bouwt de tekst die naar Claude zou gaan voor de samenvatting van de Repository tour (roadmap 79, via de
  * preview van 72), en bewaart hem onder een id. SendTour verstuurt precies dit object.
  */
@@ -154,6 +173,14 @@ export function RemoveKey(): $CancellablePromise<$models.Status> {
     return $Call.ByID(1376755324).then(($result: any) => {
         return $$createType3($result);
     });
+}
+
+/**
+ * ResolveApproval is het antwoord van de gebruiker op een preview die de backend liet zien (Event type "approval"): send
+ * verstuurt, zonder de onderdelen in excluded; anders gaat er niets heen. Een id dat niet meer wacht, doet niets.
+ */
+export function ResolveApproval(id: string, send: boolean, excluded: string[]): $CancellablePromise<void> {
+    return $Call.ByID(3625287152, id, send, excluded);
 }
 
 /**
@@ -204,10 +231,31 @@ export function SaveKey(key: string): $CancellablePromise<$models.Status> {
 }
 
 /**
+ * SaveLocalKey bewaart de sleutel voor het lokale eindpunt dat nu is ingesteld, versleuteld in assistant-secrets.dat en
+ * nooit in settings.json. De sleutel hoort bij precies dit adres: een ander eindpunt krijgt hem niet. Leeg haalt hem weg.
+ */
+export function SaveLocalKey(key: string): $CancellablePromise<$models.Status> {
+    return $Call.ByID(2795395970, key).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
  * SaveModel bewaart het model; een onbekend model wordt de standaard.
  */
 export function SaveModel(model: string): $CancellablePromise<$models.Status> {
     return $Call.ByID(4069599053, model).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
+ * SaveSmallFunction bewaart wie één kleine functie doet: "claude", "local", of leeg om de standaard te volgen. Kiest de
+ * gebruiker "local" zonder dat er een bruikbaar eindpunt is, dan geldt dat pas als hij een model en eindpunt bewaart:
+ * de aanroep zelf weigert dan met een uitleg, en er gaat niets naar Claude.
+ */
+export function SaveSmallFunction($function: string, provider: string): $CancellablePromise<$models.Status> {
+    return $Call.ByID(2980984983, $function, provider).then(($result: any) => {
         return $$createType3($result);
     });
 }
@@ -223,12 +271,21 @@ export function SaveSmallThings(provider: string, endpoint: string, model: strin
 }
 
 /**
+ * SendBranchTitle verstuurt de Prompt van PreviewBranchTitle, zonder de stukken en regels in excluded.
+ */
+export function SendBranchTitle(root: string, id: string, excluded: string[]): $CancellablePromise<$models.BranchTitle> {
+    return $Call.ByID(2242835535, root, id, excluded).then(($result: any) => {
+        return $$createType8($result);
+    });
+}
+
+/**
  * SendCommitMessage verstuurt de Prompt van PreviewCommitMessage, zonder de stukken in excluded, en geeft het
  * voorgestelde bericht. Wat er verstuurd is, komt in het commandolog.
  */
 export function SendCommitMessage(root: string, id: string, excluded: string[]): $CancellablePromise<$models.CommitMessage> {
     return $Call.ByID(2045487341, root, id, excluded).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType9($result);
     });
 }
 
@@ -238,7 +295,7 @@ export function SendCommitMessage(root: string, id: string, excluded: string[]):
  */
 export function SendFileReasons(root: string, id: string, excluded: string[]): $CancellablePromise<$models.FileReasons> {
     return $Call.ByID(1134358066, root, id, excluded).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType10($result);
     });
 }
 
@@ -247,7 +304,7 @@ export function SendFileReasons(root: string, id: string, excluded: string[]): $
  */
 export function SendResolution(root: string, id: string, excluded: string[]): $CancellablePromise<$models.BlockResolution[]> {
     return $Call.ByID(860192309, root, id, excluded).then(($result: any) => {
-        return $$createType11($result);
+        return $$createType12($result);
     });
 }
 
@@ -265,7 +322,7 @@ export function SendReview(root: string, id: string, excluded: string[]): $Cance
  */
 export function SendRules(root: string, id: string, excluded: string[]): $CancellablePromise<$models.RuleSuggestion> {
     return $Call.ByID(2839570030, root, id, excluded).then(($result: any) => {
-        return $$createType12($result);
+        return $$createType13($result);
     });
 }
 
@@ -275,7 +332,16 @@ export function SendRules(root: string, id: string, excluded: string[]): $Cancel
  */
 export function SendStory(root: string, id: string, excluded: string[]): $CancellablePromise<$models.Story> {
     return $Call.ByID(4150119300, root, id, excluded).then(($result: any) => {
-        return $$createType13($result);
+        return $$createType14($result);
+    });
+}
+
+/**
+ * SendTaskLabel verstuurt de Prompt van PreviewTaskLabel, zonder de stukken en regels in excluded.
+ */
+export function SendTaskLabel(root: string, id: string, excluded: string[]): $CancellablePromise<$models.TaskLabel> {
+    return $Call.ByID(2270558868, root, id, excluded).then(($result: any) => {
+        return $$createType15($result);
     });
 }
 
@@ -284,7 +350,7 @@ export function SendStory(root: string, id: string, excluded: string[]): $Cancel
  */
 export function SendTour(root: string, id: string, excluded: string[]): $CancellablePromise<$models.TourSummary> {
     return $Call.ByID(624876997, root, id, excluded).then(($result: any) => {
-        return $$createType14($result);
+        return $$createType16($result);
     });
 }
 
@@ -319,6 +385,16 @@ export function Stop(id: string): $CancellablePromise<void> {
 }
 
 /**
+ * SuggestBranchTitle vraagt om een titel voor een branch, zonder preview. Vraagt de repository om bevestiging vooraf, dan
+ * weigert dit met CodeConfirmRequired: de frontend gaat dan via PreviewBranchTitle.
+ */
+export function SuggestBranchTitle(root: string): $CancellablePromise<$models.BranchTitle> {
+    return $Call.ByID(3245279009, root).then(($result: any) => {
+        return $$createType8($result);
+    });
+}
+
+/**
  * SuggestCommitMessage vraagt Claude om een commitbericht voor wat in root gestaged is. De
  * gestagede diff gaat daarvoor naar Anthropic. Vraagt de repository om bevestiging vooraf (roadmap
  * 72), dan weigert dit met CodeConfirmRequired: de frontend gaat dan via PreviewCommitMessage en
@@ -326,7 +402,7 @@ export function Stop(id: string): $CancellablePromise<void> {
  */
 export function SuggestCommitMessage(root: string): $CancellablePromise<$models.CommitMessage> {
     return $Call.ByID(907239075, root).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType9($result);
     });
 }
 
@@ -337,7 +413,7 @@ export function SuggestCommitMessage(root: string): $CancellablePromise<$models.
  */
 export function SuggestResolution(root: string, path: string, text: string, ours: string, theirs: string): $CancellablePromise<$models.BlockResolution[]> {
     return $Call.ByID(3756167623, root, path, text, ours, theirs).then(($result: any) => {
-        return $$createType11($result);
+        return $$createType12($result);
     });
 }
 
@@ -349,7 +425,16 @@ export function SuggestResolution(root: string, path: string, text: string, ours
  */
 export function SuggestRules(root: string): $CancellablePromise<$models.RuleSuggestion> {
     return $Call.ByID(4078820840, root).then(($result: any) => {
-        return $$createType12($result);
+        return $$createType13($result);
+    });
+}
+
+/**
+ * SuggestTaskLabel vraagt om een label voor een taak, zonder preview; zie SuggestBranchTitle.
+ */
+export function SuggestTaskLabel(root: string, task: string): $CancellablePromise<$models.TaskLabel> {
+    return $Call.ByID(3036402114, root, task).then(($result: any) => {
+        return $$createType15($result);
     });
 }
 
@@ -373,10 +458,12 @@ const $$createType4 = $models.RestorePoint.createFrom;
 const $$createType5 = $Create.Array($$createType4);
 const $$createType6 = services$0.QueueReview.createFrom;
 const $$createType7 = $models.Review.createFrom;
-const $$createType8 = $models.CommitMessage.createFrom;
-const $$createType9 = $models.FileReasons.createFrom;
-const $$createType10 = $models.BlockResolution.createFrom;
-const $$createType11 = $Create.Array($$createType10);
-const $$createType12 = $models.RuleSuggestion.createFrom;
-const $$createType13 = $models.Story.createFrom;
-const $$createType14 = $models.TourSummary.createFrom;
+const $$createType8 = $models.BranchTitle.createFrom;
+const $$createType9 = $models.CommitMessage.createFrom;
+const $$createType10 = $models.FileReasons.createFrom;
+const $$createType11 = $models.BlockResolution.createFrom;
+const $$createType12 = $Create.Array($$createType11);
+const $$createType13 = $models.RuleSuggestion.createFrom;
+const $$createType14 = $models.Story.createFrom;
+const $$createType15 = $models.TaskLabel.createFrom;
+const $$createType16 = $models.TourSummary.createFrom;

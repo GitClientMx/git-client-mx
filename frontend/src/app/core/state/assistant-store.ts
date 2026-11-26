@@ -48,9 +48,8 @@ const PROBLEMS: Record<string, string> = {
   refused: 'Claude declined to answer this.',
   tooLong: 'The answer got too long and was cut off; nothing was run. Ask a smaller question.',
   rounds: 'Claude needed too many steps and stopped. Ask it to continue where it left off.',
-  confirm:
-    'This repository is set to show what is sent to Claude first, and the chat cannot show that beforehand. ' +
-    'Clear "Always show this before sending anything" in the Show what is sent window (commit panel) to use it.',
+  confirm: 'This repository is set to show what is sent first, and there was nobody to show it to. Nothing was sent.',
+  declined: 'You chose not to send this to Claude, so nothing was sent.',
   api: 'The Anthropic API returned an error.',
 };
 
@@ -132,8 +131,10 @@ export class AssistantStore {
   readonly hasKey = computed(() => this.statusState()?.hasKey ?? false);
   /** Wie de kleine dingen doet (commitbericht): Claude, of een lokaal model. */
   readonly smallThings = computed(() => this.statusState()?.smallThings ?? null);
-  /** Of de kleine dingen naar een lokaal model gaan. */
-  readonly usesLocal = computed(() => this.statusState()?.smallThings.provider === 'local');
+  /** Of het commitbericht naar een lokaal model gaat. */
+  readonly usesLocal = computed(() => this.providerOf('commit_message') === 'local');
+  /** Het stuk antwoord dat een lokaal model tot nu toe streamde, per functie; leeg als er niets stroomt. */
+  readonly streamed = signal<{ name: string; text: string }>({ name: '', text: '' });
   /** Of een commitbericht voorgesteld kan worden: met Claude is een sleutel nodig, met het lokale model niet. */
   readonly canSuggestMessage = computed(() => this.usesLocal() || this.hasKey());
   readonly modelName = computed(() => {
@@ -209,6 +210,32 @@ export class AssistantStore {
   async saveSmallThings(provider: string, endpoint: string, model: string, confirmRemote: boolean): Promise<void> {
 
     this.statusState.set(await this.backend.saveSmallThings(provider, endpoint, model, confirmRemote));
+  }
+
+  /** Wie een kleine functie doet: "claude" of "local". */
+  providerOf(name: string): string {
+
+    const things = this.statusState()?.smallThings;
+
+    return things?.functions.find((entry) => entry.name === name)?.provider ?? things?.provider ?? 'claude';
+  }
+
+  /** Kiest wie één kleine functie doet; leeg laat hem de standaard volgen. */
+  async saveSmallFunction(name: string, provider: string): Promise<void> {
+
+    this.statusState.set(await this.backend.saveSmallFunction(name, provider));
+  }
+
+  /** Bewaart de sleutel van het lokale eindpunt in de kluis; leeg haalt hem weg. */
+  async saveLocalKey(key: string): Promise<void> {
+
+    this.statusState.set(await this.backend.saveLocalKey(key));
+  }
+
+  /** Wist het gestreamde antwoord, voor een nieuwe aanroep van een kleine functie. */
+  clearStreamed(): void {
+
+    this.streamed.set({ name: '', text: '' });
   }
 
   toggle(): void {
@@ -366,6 +393,15 @@ export class AssistantStore {
   }
 
   private receive(event: AssistantEventData): void {
+
+    // Een stuk van een antwoord dat een lokaal model streamt: het hoort bij een repository, niet bij het gesprek.
+    if (event.type === 'smallText') {
+      if (event.conversation === this.repositories.repository()?.root) {
+        this.streamed.update((current) => ({ name: event.detail, text: (current.name === event.detail ? current.text : '') + event.text }));
+      }
+
+      return;
+    }
 
     if (event.conversation !== this.conversation) {
       return;

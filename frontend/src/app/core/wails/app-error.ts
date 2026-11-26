@@ -111,6 +111,7 @@ export type ErrorCode =
   | 'assistant_confirm_required'
   | 'assistant_no_preview'
   | 'assistant_nothing_selected'
+  | 'assistant_declined'
   | 'update_failed'
   | 'update_checksum'
   | 'update_signature'
@@ -227,6 +228,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'assistant_confirm_required',
   'assistant_no_preview',
   'assistant_nothing_selected',
+  'assistant_declined',
   'update_failed',
   'update_checksum',
   'update_signature',

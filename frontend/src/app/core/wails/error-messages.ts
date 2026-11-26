@@ -120,6 +120,7 @@ const MESSAGES: Record<ErrorCode, string> = {
     'Clear "Always show this before sending anything" in the Show what is sent window to use it.',
   assistant_no_preview: 'That preview is no longer available. Ask again.',
   assistant_nothing_selected: 'Everything was left out, so there is nothing to send.',
+  assistant_declined: 'You chose not to send it, so nothing was sent.',
   update_failed: 'Codeberg could not be reached, or returned something unexpected.',
   update_checksum: 'The downloaded installer does not match the checksum of the release. It has been discarded; nothing was installed.',
   update_signature: 'The checksums of this release are not signed with the key of this app. Nothing was installed.',

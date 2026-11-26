@@ -23,6 +23,7 @@ import { askRelease } from './release-dialog';
 import { showTagDetails } from './tag-details-dialog';
 import { askCreateTag } from '../history/create-tag-dialog';
 import { AskClaude } from '../assistant/ask-claude';
+import { sentGate } from '../assistant/sent-dialog';
 import { openCompare } from '../compare/compare-link';
 import { StashRetry } from '../stash/stash-retry';
 import { SignatureMark } from '../history/signature-mark';
@@ -403,6 +404,7 @@ export class BranchesPage {
       confirm: 'Create',
       hint: 'For example feature/login. No spaces.',
       checkbox: { label: 'Switch to the new branch', value: true },
+      suggest: { label: 'Suggest a name from my changes', run: () => this.store.suggestName(sentGate(this.dialog)) },
     });
 
     if (result !== null) {

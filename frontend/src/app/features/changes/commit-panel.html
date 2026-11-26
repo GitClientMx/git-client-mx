@@ -60,6 +60,9 @@
             <span class="commit__provider-text">
               @if (commits.suggesting()) {
                 Writing from the staged diff…
+                @if (writing(); as live) {
+                  <span class="commit__live">{{ live }}</span>
+                }
               } @else if (suggestedBy(); as by) {
                 {{ by.provider === 'local' ? 'Written by the local model ' + by.model + ': check it.' : 'Written by Claude (' + by.model + ') from the diff' }}
               } @else if (assistant.usesLocal()) {

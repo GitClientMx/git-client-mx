@@ -21,7 +21,9 @@ import {
 } from '@bindings/events';
 import {
   BlockResolution,
+  BranchTitle,
   CommitMessage,
+  TaskLabel,
   PromptPreview,
   FileReasons,
   Event as AssistantEventData,
@@ -527,7 +529,9 @@ export type { AgentBoundary, LessonEvent, MCPActions, PromptRecord, QueuedTask, 
 export type { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
 export type {
   BlockResolution,
+  BranchTitle,
   CommitMessage,
+  TaskLabel,
   PromptPart,
   PromptPreview,
   FileReasons,
@@ -545,6 +549,7 @@ export type {
   PlanStep as AssistantPlanStep,
   Status as AssistantStatus,
   SmallThings,
+  SmallFunction,
   Finding,
   RestorePoint,
   Review,
@@ -2842,6 +2847,60 @@ export class Backend {
   saveSmallThings(provider: string, endpoint: string, model: string, confirmRemote: boolean): Promise<AssistantStatus> {
 
     return call(() => AssistantService.SaveSmallThings(provider, endpoint, model, confirmRemote));
+  }
+
+  /** Bewaart wie één kleine functie doet ("claude", "local", of leeg om de standaard te volgen). */
+  saveSmallFunction(name: string, provider: string): Promise<AssistantStatus> {
+
+    return call(() => AssistantService.SaveSmallFunction(name, provider));
+  }
+
+  /** Bewaart de sleutel van het lokale eindpunt in de kluis, nooit in de instellingen; leeg haalt hem weg. */
+  saveLocalKey(key: string): Promise<AssistantStatus> {
+
+    return call(() => AssistantService.SaveLocalKey(key));
+  }
+
+  /** Antwoordt op een preview die de backend zelf liet zien (event `approval`): versturen, zonder de doorgestreepte onderdelen, of niet. */
+  resolveApproval(id: string, send: boolean, excluded: string[]): Promise<void> {
+
+    return call(() => AssistantService.ResolveApproval(id, send, excluded));
+  }
+
+  /** Laat een model een titel voor een branch voorstellen; zonder preview, dus niet met "eerst bevestigen" aan. */
+  suggestBranchTitle(root: string): Promise<BranchTitle> {
+
+    return call(() => AssistantService.SuggestBranchTitle(root));
+  }
+
+  /** Bouwt de tekst die naar het model zou gaan voor de titel van een branch. */
+  previewBranchTitle(root: string): Promise<PromptPreview> {
+
+    return call(() => AssistantService.PreviewBranchTitle(root));
+  }
+
+  /** Verstuurt de geziene preview, zonder de doorgestreepte onderdelen, en geeft de titel. */
+  sendBranchTitle(root: string, id: string, excluded: string[]): Promise<BranchTitle> {
+
+    return call(() => AssistantService.SendBranchTitle(root, id, excluded));
+  }
+
+  /** Laat een model een label voor een taak voorstellen; zonder preview, dus niet met "eerst bevestigen" aan. */
+  suggestTaskLabel(root: string, task: string): Promise<TaskLabel> {
+
+    return call(() => AssistantService.SuggestTaskLabel(root, task));
+  }
+
+  /** Bouwt de tekst die naar het model zou gaan voor het label van een taak. */
+  previewTaskLabel(root: string, task: string): Promise<PromptPreview> {
+
+    return call(() => AssistantService.PreviewTaskLabel(root, task));
+  }
+
+  /** Verstuurt de geziene preview, zonder de doorgestreepte onderdelen, en geeft het label. */
+  sendTaskLabel(root: string, id: string, excluded: string[]): Promise<TaskLabel> {
+
+    return call(() => AssistantService.SendTaskLabel(root, id, excluded));
   }
 
   /** Begint een gesprek over een open repository, eventueel vanuit een fout; geeft het id. */
