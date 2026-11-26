@@ -236,7 +236,7 @@ export function mergeDossier(name: string, overrides: Partial<MergeDossier> = {}
     files: 2,
     insertions: 40,
     deletions: 3,
-    status: { state: AgentState.AgentDone, message: 'Rate limiting works, tests pass', options: [], at: new Date('2026-11-18T09:30:00Z') },
+    status: { state: AgentState.AgentDone, message: 'Rate limiting works, tests pass', options: [], plan: [], step: 0, at: new Date('2026-11-18T09:30:00Z') },
     queue: null,
     message: `Merge branch 'agent/${name}': Add rate limiting to the login\n\nWhy:\n- Add rate limiting to the login`,
     customMessage: false,

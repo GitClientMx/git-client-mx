@@ -38,6 +38,13 @@ const (
 	MaxAgentOption  = 80
 )
 
+// MaxAgentPlanSteps is het hoogste aantal stappen in het plan dat een agent meldt, en MaxAgentPlanStep de langste stap in tekens.
+// Het question-dossier toont het plan als de volgorde van het werk, met de stap waar de agent nu is.
+const (
+	MaxAgentPlanSteps = 12
+	MaxAgentPlanStep  = 120
+)
+
 // MaxAgentAnswer is het langste antwoord van de gebruiker op een vraag van een agent, in tekens.
 const MaxAgentAnswer = 2000
 
@@ -47,8 +54,12 @@ type AgentStatus struct {
 	Message string     `json:"message"`
 	// Options zijn de antwoorden die de agent bij een vraag voorstelt (alleen bij waiting); leeg
 	// zonder. De gebruiker kiest er een of schrijft zelf iets (WorktreeService.Answer).
-	Options []string  `json:"options"`
-	At      time.Time `json:"at"`
+	Options []string `json:"options"`
+	// Plan zijn de stappen die de agent van plan is, en Step de stap die nu loopt (vanaf 1; 0 als dat niet gemeld is). Het plan
+	// blijft staan als een latere melding het niet herhaalt; leeg als de agent er nooit een meldde.
+	Plan []string  `json:"plan"`
+	Step int       `json:"step"`
+	At   time.Time `json:"at"`
 }
 
 // AgentStatuses onthoudt per worktree de laatste melding van de agent erin. Alleen in het
@@ -90,10 +101,22 @@ func NewAgentStatuses(notifier Notifier) *AgentStatuses {
 // set bewaart een melding voor de worktree op path en meldt dat aan de frontend. path is een
 // pad dat git zelf gaf (zie AgentReporter); state, message en options zijn al gecontroleerd.
 func (s *AgentStatuses) set(path string, state AgentState, message string, options ...string) {
+	s.setWithPlan(path, state, message, options, nil, 0)
+}
+
+// setWithPlan is set met een plan: de stappen (nil laat het plan van de vorige melding staan) en de stap die nu loopt.
+func (s *AgentStatuses) setWithPlan(path string, state AgentState, message string, options, plan []string, step int) {
 	s.mu.Lock()
-	status := AgentStatus{State: state, Message: message, Options: slices.Clone(options), At: s.now()}
+	status := AgentStatus{State: state, Message: message, Options: slices.Clone(options), Plan: slices.Clone(plan), Step: step, At: s.now()}
 	if status.Options == nil {
 		status.Options = []string{}
+	}
+	if status.Plan == nil {
+		// Een melding zonder plan houdt het plan van de vorige; de agent hoeft het niet bij elke melding te herhalen.
+		status.Plan = slices.Clone(s.byPath[pathKey(path)].Plan)
+	}
+	if status.Plan == nil {
+		status.Plan = []string{}
 	}
 	s.byPath[pathKey(path)] = status
 	done := slices.Clone(s.done)
@@ -131,6 +154,14 @@ func (s *AgentStatuses) get(path string) (AgentStatus, bool) {
 	return status, ok
 }
 
+// planOf geeft de stappen van het plan dat de agent op path het laatst meldde.
+func (s *AgentStatuses) planOf(path string) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.byPath[pathKey(path)].Plan
+}
+
 // forget vergeet de melding van een worktree die weg is.
 func (s *AgentStatuses) forget(path string) {
 	s.mu.Lock()
@@ -156,11 +187,22 @@ func NewAgentReporter(workspace *Workspace, statuses *AgentStatuses) *AgentRepor
 // werkmap van de agent. Bij waiting mag de agent antwoorden voorstellen (options). Het resultaat is
 // het pad van die worktree.
 func (r *AgentReporter) Report(ctx context.Context, path string, state AgentState, message string, options ...string) (string, error) {
+	return r.ReportPlan(ctx, path, state, message, options, nil, 0)
+}
+
+// ReportPlan is Report met het plan van de agent: de stappen die hij van plan is (hoogstens MaxAgentPlanSteps, elk één regel
+// van hoogstens MaxAgentPlanStep tekens) en de stap die nu loopt, vanaf 1 (0 als hij dat niet zegt). Zonder plan blijft het plan
+// van de vorige melding staan; met alleen een stap verandert alleen de stap.
+func (r *AgentReporter) ReportPlan(ctx context.Context, path string, state AgentState, message string, options, plan []string, step int) (string, error) {
 	message = strings.TrimSpace(message)
 	if err := validAgentStatus(state, message); err != nil {
 		return "", err
 	}
 	options, err := validAgentOptions(state, options)
+	if err != nil {
+		return "", err
+	}
+	plan, err = validAgentPlan(plan)
 	if err != nil {
 		return "", err
 	}
@@ -173,9 +215,44 @@ func (r *AgentReporter) Report(ctx context.Context, path string, state AgentStat
 		return "", invalidArgument("not a worktree of a repository that is open in Git Client MX: " + cutText(path, 200))
 	}
 
-	r.statuses.set(best, state, message, options...)
+	if step < 0 || step > MaxAgentPlanSteps {
+		return "", invalidArgument("step counts from 1 and cannot be more than 12")
+	}
+	if step > 0 && len(plan) == 0 && len(r.statuses.planOf(best)) < step {
+		return "", invalidArgument("step is beyond the steps of the plan; send the plan with it")
+	}
+	if len(plan) > 0 && step > len(plan) {
+		return "", invalidArgument("step is beyond the steps of the plan")
+	}
+
+	r.statuses.setWithPlan(best, state, message, options, plan, step)
 
 	return best, nil
+}
+
+// validAgentPlan controleert de stappen van het plan: elk één regel zonder stuurtekens van hoogstens MaxAgentPlanStep tekens,
+// hoogstens MaxAgentPlanSteps stappen. Lege stappen vallen weg. Nil blijft nil: dan blijft het plan van de vorige melding staan.
+func validAgentPlan(plan []string) ([]string, error) {
+	if plan == nil {
+		return nil, nil
+	}
+
+	clean := make([]string, 0, len(plan))
+	for _, step := range plan {
+		step = strings.TrimSpace(step)
+		if step == "" {
+			continue
+		}
+		if !utf8.ValidString(step) || utf8.RuneCountInString(step) > MaxAgentPlanStep || strings.IndexFunc(step, unicode.IsControl) >= 0 {
+			return nil, invalidArgument("each step of the plan must be a single line of at most 120 characters")
+		}
+		clean = append(clean, step)
+	}
+	if len(clean) > MaxAgentPlanSteps {
+		return nil, invalidArgument("at most 12 steps in the plan")
+	}
+
+	return clean, nil
 }
 
 // validAgentOptions controleert de antwoorden die een agent bij een vraag voorstelt: alleen bij

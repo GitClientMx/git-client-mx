@@ -1,4 +1,5 @@
 import { Clipboard } from '@angular/cdk/clipboard';
+import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
@@ -10,10 +11,12 @@ import { Backend, MergeDossier } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { DossierLayout } from '../../shared/dossier/dossier-layout';
 import { EvidenceCard } from '../../shared/dossier/evidence-card';
+import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { timeAgo } from '../worktrees/worktree-text';
 import { askedText } from './review-evidence';
 import { agentQuestion, agentTerminal, chosenAnswer, questionEvidence, questionSteps } from './question-evidence';
+import { planSteps } from './question-plan';
 
 /**
  * Het question-dossier (docs/ONTWERP-DOSSIERS.md, Question): een agent die op de gebruiker wacht
@@ -39,6 +42,7 @@ export class QuestionDossier {
   private readonly repositories = inject(RepositoryStore);
   private readonly clipboard = inject(Clipboard);
   private readonly router = inject(Router);
+  private readonly dialog = inject(Dialog);
 
   /** Het pad van de worktree van de agent, uit `?worktree=`. */
   readonly worktree = input<string | null>(null);
@@ -57,6 +61,8 @@ export class QuestionDossier {
 
     return agent !== null && agentTerminal({ worktree: agent, terminals: this.terminals.terminals() }) !== null;
   });
+  /** Het plan van de agent als volgorde, met de stap waar hij nu is; leeg als hij er geen meldde. */
+  protected readonly plan = computed(() => planSteps(this.agent()?.status));
   protected readonly dossier = signal<MergeDossier | null>(null);
   protected readonly asked = computed(() => askedText(this.dossier()));
   protected readonly commits = computed(() => this.dossier()?.commits ?? []);
@@ -101,6 +107,36 @@ export class QuestionDossier {
 
       untracked(() => void this.loadDossier(path));
     });
+  }
+
+  /**
+   * Stop the agent…: stopt na een bevestiging Claude Code in de terminal van de app. Wat de agent niet gecommit heeft, blijft in de
+   * worktree staan; de bevestiging zegt dat. Een agent die buiten de app draait, kan de app niet stoppen: daar is de knop uit.
+   */
+  protected async stop(): Promise<void> {
+
+    const agent = this.agent();
+    const terminal = agent === null ? null : agentTerminal({ worktree: agent, terminals: this.terminals.terminals() });
+
+    if (agent === null || terminal === null) {
+      return;
+    }
+
+    const ok = await confirm(this.dialog, {
+      title: `Stop ${agent.name}?`,
+      message: `Claude Code in ${agent.name} stops, with everything it started. Work it has not committed stays in its worktree; nothing is deleted. ` +
+        'You can start an agent there again later.',
+      confirm: 'Stop the agent',
+      danger: true,
+    });
+
+    if (!ok) {
+      return;
+    }
+
+    await this.terminals.close(terminal.id);
+    await this.worktrees.load(true);
+    this.notice.set(`Stopped Claude Code in ${agent.name}. Its uncommitted work is still in the worktree.`);
   }
 
   protected pick(index: number): void {

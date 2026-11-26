@@ -475,6 +475,19 @@ func (t *Tools) agentTools() []tool {
 						"maxLength":   services.MaxAgentMessage,
 						"description": "One line about what you are doing or what you need, at most 200 characters",
 					},
+					"plan": map[string]any{
+						"type":     "array",
+						"maxItems": services.MaxAgentPlanSteps,
+						"items":    map[string]any{"type": "string", "maxLength": services.MaxAgentPlanStep},
+						"description": "Optional: the steps you plan to take, in order (at most 12, one line each). Send it once, when you start; " +
+							"later reports keep it and only need step. The user sees it in the dossier of your question.",
+					},
+					"step": map[string]any{
+						"type":        "integer",
+						"minimum":     0,
+						"maximum":     services.MaxAgentPlanSteps,
+						"description": "Optional: the number (from 1) of the step of the plan you are on now, or the one you wait at.",
+					},
 					"options": map[string]any{
 						"type":     "array",
 						"maxItems": services.MaxAgentOptions,
@@ -939,12 +952,14 @@ func (t *Tools) reportStatus(ctx context.Context, c call) (any, error) {
 		State    string   `json:"state"`
 		Message  string   `json:"message"`
 		Options  []string `json:"options"`
+		Plan     []string `json:"plan"`
+		Step     int      `json:"step"`
 	}
 	if err := decode(c.args, &in); err != nil {
 		return nil, err
 	}
 
-	path, err := t.services.Agents.Report(ctx, in.Worktree, services.AgentState(in.State), in.Message, in.Options...)
+	path, err := t.services.Agents.ReportPlan(ctx, in.Worktree, services.AgentState(in.State), in.Message, in.Options, in.Plan, in.Step)
 	if err != nil {
 		return nil, err
 	}

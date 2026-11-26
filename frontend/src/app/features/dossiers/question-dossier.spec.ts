@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
-import { AgentState } from '../../core/wails/backend';
+import { AgentState, PromptState } from '../../core/wails/backend';
 import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, worktree, worktreeList } from '../../testing/fake-backend';
 import { QuestionDossier } from './question-dossier';
 
@@ -21,7 +21,7 @@ describe('QuestionDossier', () => {
       worktreeList([
         worktree(),
         agentWorktree('api-docs', {
-          status: { state: AgentState.AgentWaiting, message: QUESTION, options: ['Use RFC 9457', 'Keep { error }'], at: new Date() },
+          status: { state: AgentState.AgentWaiting, message: QUESTION, options: ['Use RFC 9457', 'Keep { error }'], plan: [], step: 0, at: new Date() },
         }),
       ]),
     );
@@ -57,7 +57,57 @@ describe('QuestionDossier', () => {
     expect(text(root, '.answer')).toEqual(['Use RFC 9457', 'Keep { error }', 'Something else']);
     await vi.waitFor(() => expect(root.querySelector('.asked')?.textContent).toContain('Add rate limiting to the login'));
     expect(text(root, 'app-evidence-card .heading')).toEqual(['Not running in this app', '1 commit so far']);
-    expect(text(root, '.decision .button')).toEqual(['Open in Worktrees', 'Copy answer']);
+    expect(text(root, '.decision .button')).toEqual(['Stop the agent…', 'Open in Worktrees', 'Copy answer']);
+    // Het plan ontbreekt zolang de agent er geen meldde; Stop the agent… kan niet voor een agent buiten de app.
+    expect(root.querySelector('.plan')).toBeNull();
+    expect(root.querySelector<HTMLButtonElement>('.decision__quiet')?.disabled).toBe(true);
+  });
+
+  it('toont het plan van de agent als volgorde, met de stap waar hij op wacht', async () => {
+    backend.worktrees.mockResolvedValue(
+      worktreeList([
+        worktree(),
+        agentWorktree('api-docs', {
+          status: {
+            state: AgentState.AgentWaiting,
+            message: QUESTION,
+            options: [],
+            plan: ['Read the handlers', 'Choose the error format', 'Update the docs'],
+            step: 2,
+            at: new Date(),
+          },
+        }),
+      ]),
+    );
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(text(root, '.plan__step')).toHaveLength(3));
+    expect(root.querySelector('.plan__step--done')?.textContent).toContain('Read the handlers');
+    expect(root.querySelector('.plan__step--current')?.textContent).toContain('Choose the error format');
+    expect(root.querySelector('.plan__step--current')?.textContent).toContain('waits here');
+    expect(root.querySelector('.plan__step--current')?.getAttribute('aria-current')).toBe('step');
+  });
+
+  it('stopt de agent na een bevestiging die zegt dat ongecommit werk blijft staan', async () => {
+    backend.terminals.mockResolvedValue([{ id: 't1', title: 'api-docs', path: PATH, running: true, exitCode: -1, prompt: PromptState.$zero }]);
+
+    const root = await render();
+    const stop = (): HTMLButtonElement | null => root.querySelector<HTMLButtonElement>('.decision__quiet');
+    const dialogButton = (label: string): HTMLButtonElement | undefined =>
+      [...document.querySelectorAll<HTMLButtonElement>('.cdk-dialog-container button')].find((button) => button.textContent?.trim() === label);
+
+    await vi.waitFor(() => expect(stop()?.disabled).toBe(false));
+    stop()?.click();
+
+    await vi.waitFor(() => expect(dialogButton('Stop the agent')).toBeDefined());
+    expect(document.querySelector('.cdk-dialog-container')?.textContent).toContain('Work it has not committed stays in its worktree');
+    expect(backend.closeTerminal).not.toHaveBeenCalled();
+
+    dialogButton('Stop the agent')?.click();
+
+    await vi.waitFor(() => expect(backend.closeTerminal).toHaveBeenCalledWith('t1'));
+    await vi.waitFor(() => expect(root.querySelector('.material__notice')?.textContent).toContain('uncommitted work is still in the worktree'));
   });
 
   it('kopieert het gekozen antwoord als de agent niet in de app draait', async () => {
