@@ -3,7 +3,7 @@ import { stepSummary } from '../../shared/dossier/dossier-step';
 import { agentWorktree, mergeDossier, queueItem } from '../../testing/fake-backend';
 import { askedText, reviewEvidence, reviewSteps, ReviewSources } from './review-evidence';
 
-const PASSED = { command: 'npm test', passed: true, exitCode: 0, timedOut: false, output: '', durationMs: 4000, wsl: false, distro: '' };
+const PASSED = { command: 'npm test', passed: true, exitCode: 0, timedOut: false, output: '', checkoutMs: 0, durationMs: 4000, wsl: false, distro: '' };
 
 function sources(overrides: Partial<ReviewSources> = {}): ReviewSources {
 

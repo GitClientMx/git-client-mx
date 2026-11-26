@@ -18,7 +18,8 @@ import { RelatedTestsSection } from './related-tests';
 import { LocalReview } from '../review/local-review';
 import { ReadOrderList } from '../review/read-order';
 import { RoundDiff } from '../review/round-diff';
-import { findingsText, smellLabel, smellLocation, smellsText, testText } from './merge-queue-text';
+import { findingsText, reviewRunning, smellLabel, smellLocation, smellsText, testText, timingsText } from './merge-queue-text';
+import { retestText } from './queue-card';
 import { StateDot } from './state-dot';
 import { agentState, timeAgo } from './worktree-text';
 
@@ -99,6 +100,9 @@ export class MergeDossierDialog {
   protected readonly agentState = agentState;
   protected readonly timeAgo = timeAgo;
   protected readonly testText = testText;
+  protected readonly timingsText = timingsText;
+  protected readonly reviewRunning = reviewRunning;
+  protected readonly retestText = retestText;
   protected readonly findingsText = findingsText;
   protected readonly smellsText = smellsText;
   protected readonly smellLabel = smellLabel;

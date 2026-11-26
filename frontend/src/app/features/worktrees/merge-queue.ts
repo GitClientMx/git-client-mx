@@ -5,7 +5,7 @@ import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { QueueFinding, QueueItem, QueueSmell, QueueState } from '../../core/wails/backend';
 import { Icon } from '../../shared/ui/icon';
 import { checksOf, failureLines, isFailureLine, lookText, QueueCheck, verdictOf } from './queue-card';
-import { smellLabel, smellLocation } from './merge-queue-text';
+import { smellLabel, smellLocation, timingsText } from './merge-queue-text';
 import { timeAgo } from './worktree-text';
 import { WorktreeActions } from './worktree-actions';
 
@@ -141,6 +141,8 @@ export class MergeQueue {
   }
 
   /** Onderaan rechts, klein: hoe lang de branch in de rij staat, de ronde, en hoe vaak de opdracht vanzelf ging. */
+  protected readonly timingsText = timingsText;
+
   protected footText(item: QueueItem): string {
 
     const parts = [`queued ${timeAgo(new Date(item.queuedAt))}`];

@@ -1,13 +1,14 @@
-import { QueueState, QueueTest, SmellKind } from '../../core/wails/backend';
+import { QueueState, QueueTest, ReviewState, SmellKind } from '../../core/wails/backend';
 import { queueItem } from '../../testing/fake-backend';
 import { checksOf, failureLines, lookText, testSteps, verdictOf } from './queue-card';
+import { queueState, reviewRunning, timingsText } from './merge-queue-text';
 
 const COMMAND = 'CGO_ENABLED=0 go test -tags purego ./internal/... && cd frontend && npm ci --no-audit --no-fund && npm run lint '
   + '&& npx ng test --watch=false && npx ng build && cd .. && CGO_ENABLED=0 golangci-lint run --build-tags purego . ./internal/...';
 
 function test(overrides: Partial<QueueTest> = {}): QueueTest {
 
-  return { command: COMMAND, passed: true, exitCode: 0, timedOut: false, output: 'ok', durationMs: 187_000, wsl: true, distro: 'Ubuntu-24.04', ...overrides };
+  return { command: COMMAND, passed: true, exitCode: 0, timedOut: false, output: 'ok', checkoutMs: 3_000, durationMs: 187_000, wsl: true, distro: 'Ubuntu-24.04', ...overrides };
 }
 
 describe('testSteps', () => {
@@ -98,5 +99,70 @@ describe('failureLines', () => {
     const output = Array.from({ length: 12 }, (_, index) => `line ${index}`).join('\n');
 
     expect(failureLines(output)).toEqual(Array.from({ length: 8 }, (_, index) => `line ${index + 4}`));
+  });
+});
+
+describe('de review die na ready loopt', () => {
+  it('is ready terwijl de review loopt, en zegt dat de gebruiker niet hoeft te wachten', () => {
+    const item = queueItem('one', { test: test(), reviewState: ReviewState.ReviewRunning });
+
+    expect(reviewRunning(item)).toBe(true);
+    expect(verdictOf(item, 'main', [item])).toEqual(
+      expect.objectContaining({ title: 'Ready to merge', sentence: "Merges cleanly into main, tests pass and Claude's review is still running." }),
+    );
+    expect(checksOf(item, 'main')[3]).toEqual(
+      expect.objectContaining({ mark: 'claude', outcome: 'Still running; the tests are done, so you can merge without waiting' }),
+    );
+  });
+
+  it('toont een bevinding die na ready kwam, met de duur van de review', () => {
+    const review = { summary: 'Mostly fine.', findings: [{ severity: 'warning', file: 'a.go', line: 3, message: 'Risky' }] };
+    const item = queueItem('one', { test: test(), review, reviewState: ReviewState.ReviewDone, reviewMs: 72_000 });
+
+    expect(reviewRunning(item)).toBe(false);
+    expect(verdictOf(item, 'main', [item])).toEqual(expect.objectContaining({ look: 1, sentence: 'Merges cleanly into main, tests pass and Claude found 1 warning.' }));
+    expect(checksOf(item, 'main')[3]).toEqual(expect.objectContaining({ mark: 'warn', aside: '1 warning · 1 min 12 s' }));
+  });
+
+  it('zegt dat een mislukte review niet liep', () => {
+    const item = queueItem('one', { test: test(), reviewState: ReviewState.ReviewFailed });
+
+    expect(checksOf(item, 'main')[3]).toEqual(expect.objectContaining({ mark: 'idle', outcome: 'Could not run, for example without an API key' }));
+  });
+});
+
+describe('timingsText', () => {
+  it('noemt checkout, tests en review in die volgorde', () => {
+    const item = queueItem('one', { test: test({ checkoutMs: 3_000, durationMs: 44_000 }), reviewState: ReviewState.ReviewDone, reviewMs: 72_000 });
+
+    expect(timingsText(item)).toBe('checkout 3 s · tests 44 s · review 1 min 12 s');
+  });
+
+  it('zegt dat de review nog loopt en laat weg wat niet liep', () => {
+    expect(timingsText(queueItem('one', { test: test({ checkoutMs: 800, durationMs: 44_000 }), reviewState: ReviewState.ReviewRunning }))).toBe(
+      'checkout 800 ms · tests 44 s · review running',
+    );
+    expect(timingsText(queueItem('one'))).toBe('');
+  });
+});
+
+describe('niet opnieuw getest na Land', () => {
+  const item = queueItem('two', { test: test(), skippedRetestAfter: 'agent/one' });
+
+  it('heet ready, not retested, en zegt eerlijk wat het risico is', () => {
+    const verdict = verdictOf(item, 'main', [item]);
+
+    expect(verdict.title).toBe('Ready, not retested');
+    expect(verdict.tone).toBe('ok');
+    expect(verdict.sentence).toContain('Not tested again after agent/one landed');
+    expect(verdict.sentence).toContain('A clash between the two is still possible');
+    expect(queueState(item).label).toBe('Ready, not retested');
+  });
+
+  it('is gewoon ready zonder de markering', () => {
+    const normal = queueItem('two', { test: test() });
+
+    expect(verdictOf(normal, 'main', [normal]).title).toBe('Ready to merge');
+    expect(queueState(normal).label).toBe('Ready to merge');
   });
 });

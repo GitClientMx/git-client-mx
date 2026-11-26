@@ -139,7 +139,7 @@ func TestDiffDoesNotRunExternalProgram(t *testing.T) {
 	write(t, dir, ".gitattributes", "*.txt diff=evil\n")
 
 	// Zonder bescherming draait het programma echt; anders bewijst de test niets.
-	control := exec.Command("git", "diff", "--cached")
+	control := exec.CommandContext(context.Background(), "git", "diff", "--cached")
 	control.Dir = dir
 	if err := control.Run(); err != nil {
 		t.Fatal(err)

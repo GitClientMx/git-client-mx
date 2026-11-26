@@ -343,6 +343,7 @@ export {
     ReservedProblem,
     ResetMode,
     ReviewComment,
+    ReviewState,
     ReviewThread,
     ReviewThreads,
     RiskLevel,

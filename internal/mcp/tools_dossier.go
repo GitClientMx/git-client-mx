@@ -164,6 +164,10 @@ func writeDossierQueue(b *strings.Builder, item *services.QueueItem) {
 		}
 	}
 
+	if item.ReviewState == services.ReviewRunning {
+		b.WriteString("Claude is still reviewing your branch; findings may follow after the tests.\n")
+	}
+
 	if item.Review != nil {
 		if item.Review.Summary != "" {
 			fmt.Fprintf(b, "Review of Claude: %s\n", cut(item.Review.Summary, 500))

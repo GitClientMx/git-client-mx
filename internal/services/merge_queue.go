@@ -39,6 +39,21 @@ const (
 	QueueFailed QueueState = "failed"
 )
 
+// ReviewState is waar de review van Claude van een item staat. Die loopt naast de tests en houdt
+// het item niet tegen: Ready komt zodra de tests slagen, ook als de review nog bezig is.
+type ReviewState string
+
+const (
+	// ReviewNone betekent dat er geen review is, omdat er geen reviewer is of het item nog niet is klaargezet.
+	ReviewNone ReviewState = ""
+	// ReviewRunning is bezig; Review blijft nil tot hij klaar is.
+	ReviewRunning ReviewState = "running"
+	// ReviewDone is klaar; Review heeft de bevindingen.
+	ReviewDone ReviewState = "done"
+	// ReviewFailed kon niet, zoals zonder API-sleutel, of liep te lang; Review is nil.
+	ReviewFailed ReviewState = "failed"
+)
+
 // QueueItem is één agent-branch in de merge-wachtrij.
 type QueueItem struct {
 	// Path is de worktree van de agent; Name de naam van de map.
@@ -60,6 +75,11 @@ type QueueItem struct {
 	Test *QueueTest `json:"test"`
 	// Review is wat Claude ervan vond; nil zonder API-sleutel, of zolang hij bezig is.
 	Review *QueueReview `json:"review"`
+	// ReviewState zegt of de review loopt, klaar is of niet kon. Hij kan nog lopen als State al
+	// QueueReady is: Land vraagt dan eerst een bevestiging in de UI.
+	ReviewState ReviewState `json:"reviewState"`
+	// ReviewMs is hoe lang de review duurde; 0 zolang hij loopt of als er geen was.
+	ReviewMs int64 `json:"reviewMs"`
 	// Smells zijn de tekenen in de proef-merge dat de agent de lat lager legde (queue_smells.go):
 	// vaste patronen, geen oordeel. Leeg zolang er geen proef-merge is.
 	Smells []QueueSmell `json:"smells"`
@@ -72,6 +92,10 @@ type QueueItem struct {
 	// Feedback is de opdracht voor de agent om te herstellen wat de wachtrij vond (zie
 	// queue_feedback.go); leeg als er niets te herstellen is. List vult hem.
 	Feedback string `json:"feedback"`
+	// SkippedRetestAfter is de branch die landde waarna dit item niet opnieuw getest is (zie
+	// merge_queue_skip.go): de merge past schoon op de nieuwe basis en de bestanden overlappen niet.
+	// Leeg als de uitslag van de proef-merge op de huidige basis zelf is.
+	SkippedRetestAfter string `json:"skippedRetestAfter"`
 	// AutoSent telt hoe vaak de wachtrij de opdracht vanzelf aan de agent gaf (zie
 	// queue_autofeedback.go), sinds hij in de rij kwam of de gebruiker Retry koos.
 	AutoSent int `json:"autoSent"`
@@ -84,8 +108,12 @@ type QueueTest struct {
 	ExitCode int    `json:"exitCode"`
 	TimedOut bool   `json:"timedOut"`
 	// Output is het eind van wat het commando schreef (stdout en stderr samen).
-	Output     string `json:"output"`
-	DurationMs int64  `json:"durationMs"`
+	Output string `json:"output"`
+	// CheckoutMs is hoe lang het uitchecken van de proef-merge duurde: voor de tests, en zonder de
+	// kopie naar het Linux-bestandssysteem, die deel is van het commando in WSL en dus van DurationMs.
+	CheckoutMs int64 `json:"checkoutMs"`
+	// DurationMs is de duur van het testcommando zelf; in WSL met de kopie erbij (wslTrialScript).
+	DurationMs int64 `json:"durationMs"`
 	// WSL zegt of het commando in WSL draaide, in Distro (leeg: de standaarddistributie); zie
 	// settings.TestEnvironment.
 	WSL    bool   `json:"wsl"`
@@ -132,8 +160,11 @@ type MergeQueueList struct {
 	WSLSupported    bool                     `json:"wslSupported"`
 	// AutoFeedback is hoe vaak de wachtrij een fout hoogstens vanzelf aan de agent doorgeeft; 0 is
 	// uit.
-	AutoFeedback int         `json:"autoFeedback"`
-	Items        []QueueItem `json:"items"`
+	AutoFeedback int `json:"autoFeedback"`
+	// SkipRetest is of een klaar item na Land blijft staan als zijn merge schoon past en zijn
+	// bestanden niet overlappen met die van het gelande item.
+	SkipRetest bool        `json:"skipRetest"`
+	Items      []QueueItem `json:"items"`
 }
 
 // TestCommands bewaart per repository het testcommando; in de desktop-app de instellingen.
@@ -220,6 +251,8 @@ type queueEntry struct {
 	// generatie telt dan niet meer.
 	generation int
 	cancel     context.CancelFunc
+	// reviewCancel stopt de review, die na de tests doorloopt; hij leeft dus langer dan cancel.
+	reviewCancel context.CancelFunc
 	// message is het merge-commitbericht dat de gebruiker koos; leeg laat de app het voorstellen.
 	message string
 	// sent telt de opdrachten die de wachtrij vanzelf gaf; fresh is waar zolang de agent sinds de
@@ -292,6 +325,7 @@ func (q *MergeQueue) List(ctx context.Context, root string) (MergeQueueList, err
 		TestEnvironment: environment,
 		WSLSupported:    q.wsl != nil,
 		AutoFeedback:    q.autoAttempts(rq.main),
+		SkipRetest:      q.skipRetest(rq.main),
 		Items:           snapshot(rq.items),
 	}
 	q.mu.Unlock()
@@ -465,21 +499,21 @@ func (q *MergeQueue) Land(ctx context.Context, root, path string) error {
 		return &Error{Code: CodeQueueStale, Detail: item.Branch}
 	}
 
+	// Wat na deze landing mag blijven staan, moet nu beoordeeld worden: de nieuwe basis is item.Merge.
+	kept := q.keepable(ctx, root, rq, item)
+
 	err = q.workspace.conflictOr(ctx, root, q.workspace.git.FastForward(ctx, root, item.Merge))
 	q.workspace.afterOperation(ctx, root, UndoMerge, "Merged \""+item.Branch+"\" into "+headLabel(before), before, err)
 	if err != nil {
 		return toError(err)
 	}
 
-	// Gemerged: uit de rij. De rest is tegen de oude basis getest en begint opnieuw.
+	// Gemerged: uit de rij. De rest is tegen de oude basis getest en begint opnieuw, behalve wat de
+	// gebruiker liet staan als het schoon past en niet overlapt (SkipRetest).
 	q.mu.Lock()
 	entry.stop()
 	rq.items = slices.DeleteFunc(rq.items, func(e *queueEntry) bool { return e == entry })
-	for _, other := range rq.items {
-		if other.item.State != QueueWaiting {
-			other.restart()
-		}
-	}
+	q.settleAfterLand(rq, item, kept)
 	q.mu.Unlock()
 
 	// De eerste testronde is geen herstelronde.
@@ -629,13 +663,15 @@ func (q *MergeQueue) work(rq *repoQueue) {
 		entry.item.Rounds++
 		generation := entry.generation
 		ctx, cancel := context.WithTimeout(context.Background(), testTimeout+time.Minute)
-		entry.cancel = cancel
+		// De review loopt door nadat de tests klaar zijn, en heeft dus een eigen context.
+		reviewCtx, reviewCancel := context.WithTimeout(context.Background(), testTimeout+time.Minute)
+		entry.cancel, entry.reviewCancel = cancel, reviewCancel
 		root, item := rq.root, entry.item
 		item.Message = entry.message
 		q.mu.Unlock()
 		q.notifier.Emit(EventMergeQueue, rq.main)
 
-		result := q.prepare(ctx, rq.main, root, item)
+		result, pending := q.prepare(ctx, reviewCtx, rq.main, root, item)
 		cancel()
 
 		attempts := q.autoAttempts(rq.main)
@@ -648,6 +684,9 @@ func (q *MergeQueue) work(rq *repoQueue) {
 			entry.cancel = nil
 			auto = q.autoFeedbackDue(entry, attempts)
 			current = true
+		}
+		if !current || pending == nil {
+			reviewCancel()
 		}
 		finished := slices.Clone(q.finished)
 		q.mu.Unlock()
@@ -664,20 +703,58 @@ func (q *MergeQueue) work(rq *repoQueue) {
 			// De terminal kan seconden duren; de wachtrij gaat intussen door met het volgende item.
 			go q.sendAuto(rq, entry, generation)
 		}
+
+		if current && pending != nil {
+			// Het item is al ready: de review komt er later bij en houdt de wachtrij niet op.
+			go q.awaitReview(rq, entry, generation, pending)
+		}
+	}
+}
+
+// pendingReview is een review die nog loopt nadat prepare klaar is.
+type pendingReview struct {
+	done <-chan reviewResult
+}
+
+type reviewResult struct {
+	review *QueueReview
+	ms     int64
+}
+
+// awaitReview zet de uitslag van de review bij het item, als dat item nog hetzelfde is. Dat het
+// item al ready was, verandert niet: een review met bevindingen houdt Land niet tegen, de UI vraagt
+// er een bevestiging bij.
+func (q *MergeQueue) awaitReview(rq *repoQueue, entry *queueEntry, generation int, pending *pendingReview) {
+	result := <-pending.done
+
+	q.mu.Lock()
+	current := entry.generation == generation && slices.Contains(rq.items, entry)
+	if current {
+		entry.item.Review = result.review
+		entry.item.ReviewMs = result.ms
+		entry.item.ReviewState = ReviewDone
+		if result.review == nil {
+			entry.item.ReviewState = ReviewFailed
+		}
+		entry.reviewCancel = nil
+	}
+	q.mu.Unlock()
+
+	if current {
+		q.notifier.Emit(EventMergeQueue, rq.main)
 	}
 }
 
 // prepare maakt de proef-merge van item op de basis van root, zoekt daarin naar tekenen dat de
 // agent de lat lager legde, draait het testcommando en laat Claude het nakijken. Het geeft het item
-// zoals het daarna is.
-func (q *MergeQueue) prepare(ctx context.Context, main, root string, item QueueItem) QueueItem {
+// zoals het na de tests is. De review loopt in reviewCtx door als hij nog bezig is: dan staat de
+// uitslag in het tweede resultaat (en ReviewState op running), en wacht prepare er niet op.
+func (q *MergeQueue) prepare(ctx, reviewCtx context.Context, main, root string, item QueueItem) (QueueItem, *pendingReview) {
 	item.Test, item.Review, item.Error, item.Merge = nil, nil, "", ""
+	item.ReviewState, item.ReviewMs = ReviewNone, 0
 	item.Conflicts, item.Smells = []string{}, []QueueSmell{}
-	fail := func(err error) QueueItem {
-		item.State = QueueFailed
-		item.Error = err.Error()
-
-		return item
+	fail := func(err error) (QueueItem, *pendingReview) {
+		return item.failed(err), nil
 	}
 
 	runner := q.workspace.git
@@ -699,7 +776,7 @@ func (q *MergeQueue) prepare(ctx context.Context, main, root string, item QueueI
 		item.State = QueueConflict
 		item.Conflicts = conflicts
 
-		return item
+		return item, nil
 	}
 	item.Merge = merge
 
@@ -709,18 +786,23 @@ func (q *MergeQueue) prepare(ctx context.Context, main, root string, item QueueI
 		item.Smells = smells
 	}
 
-	// De review loopt naast de tests: die van Claude duurt vaak net zo lang.
-	var (
-		wg     sync.WaitGroup
-		review *QueueReview
-	)
+	// De review loopt naast de tests, maar houdt het item niet tegen: de tests bepalen of het ready
+	// is, de review komt er daarna bij (awaitReview).
+	var pending *pendingReview
 	if q.review != nil {
+		done := make(chan reviewResult, 1)
+		pending = &pendingReview{done: done}
+		item.ReviewState = ReviewRunning
 		branch := item.Branch
-		wg.Go(func() {
-			if result, err := q.review.ReviewBranch(ctx, root, head.Commit, wt.Head, branch); err == nil {
-				review = &result
+		go func() {
+			start := time.Now()
+			result := reviewResult{}
+			if review, err := q.review.ReviewBranch(reviewCtx, root, head.Commit, wt.Head, branch); err == nil {
+				result.review = &review
 			}
-		})
+			result.ms = time.Since(start).Milliseconds()
+			done <- result
+		}()
 	}
 
 	command, err := q.testCommand(main)
@@ -732,18 +814,23 @@ func (q *MergeQueue) prepare(ctx context.Context, main, root string, item QueueI
 			item.Test = &test
 		}
 	}
-	wg.Wait()
-	item.Review = review
-
 	if err != nil {
-		return fail(err)
+		return item.failed(err), pending
 	}
 	if item.Test != nil && !item.Test.Passed {
 		item.State = QueueFailed
 
-		return item
+		return item, pending
 	}
 	item.State = QueueReady
+
+	return item, pending
+}
+
+// failed is item als QueueFailed, met err als reden.
+func (item QueueItem) failed(err error) QueueItem {
+	item.State = QueueFailed
+	item.Error = err.Error()
 
 	return item
 }
@@ -768,6 +855,7 @@ func (q *MergeQueue) runTests(ctx context.Context, main, root, merge, command st
 	test := QueueTest{Command: command, ExitCode: -1, WSL: environment.WSL, Distro: environment.Distro}
 	out := &tailWriter{limit: maxTestOutput}
 
+	checkout := time.Now()
 	dir, err := trialPath(q.worktrees.trials)
 	switch {
 	case err != nil:
@@ -776,6 +864,7 @@ func (q *MergeQueue) runTests(ctx context.Context, main, root, merge, command st
 	default:
 		err = q.workspace.git.AddDetachedWorktree(ctx, root, dir, merge)
 	}
+	test.CheckoutMs = time.Since(checkout).Milliseconds()
 	if err != nil {
 		test.Output = "Could not check out the trial merge: " + err.Error()
 
@@ -946,6 +1035,8 @@ func (e *queueEntry) restart() {
 	e.item.Head, e.item.Base, e.item.Merge, e.item.Message, e.item.Error = "", "", "", "", ""
 	e.item.Conflicts, e.item.Smells = []string{}, []QueueSmell{}
 	e.item.Test, e.item.Review = nil, nil
+	e.item.ReviewState, e.item.ReviewMs = ReviewNone, 0
+	e.item.SkippedRetestAfter = ""
 }
 
 // stop breekt een lopende test af en maakt elke uitslag van nu oud.
@@ -954,6 +1045,10 @@ func (e *queueEntry) stop() {
 	if e.cancel != nil {
 		e.cancel()
 		e.cancel = nil
+	}
+	if e.reviewCancel != nil {
+		e.reviewCancel()
+		e.reviewCancel = nil
 	}
 }
 

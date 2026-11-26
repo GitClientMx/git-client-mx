@@ -41,6 +41,8 @@ export class MergeQueueStore {
   readonly wslSupported = computed(() => this.listState()?.wslSupported ?? false);
   /** Hoe vaak de wachtrij een fout hoogstens vanzelf aan de agent doorgeeft; 0 is uit. */
   readonly autoFeedback = computed(() => this.listState()?.autoFeedback ?? 0);
+  /** Of een klaar item na Land blijft staan als zijn merge schoon past en zijn bestanden niet overlappen. */
+  readonly skipRetest = computed(() => this.listState()?.skipRetest ?? false);
   /** De branch waarin gemerged wordt. */
   readonly base = computed(() => this.listState()?.base ?? '');
   /** Waarom de rij niet te laden was. */
@@ -244,6 +246,12 @@ export class MergeQueueStore {
   setAutoFeedback(attempts: number): Promise<boolean> {
 
     return this.act((root) => this.backend.setAutoFeedback(root, attempts));
+  }
+
+  /** Bewaart of de wachtrij na Land een klaar item niet opnieuw test als het schoon past en niet overlapt. */
+  setSkipRetest(skip: boolean): Promise<boolean> {
+
+    return this.act((root) => this.backend.setSkipRetest(root, skip));
   }
 
   /** Een voorstel uit de projectbestanden, voor als er nog geen testcommando is; null als dat niet lukte. */

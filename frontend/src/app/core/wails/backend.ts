@@ -564,6 +564,7 @@ export {
   PromptState,
   PullStrategy,
   QueueState,
+  ReviewState,
   ReleaseBump,
   RebaseAction,
   RefKind,
@@ -2474,6 +2475,12 @@ export class Backend {
   setAutoFeedback(root: string, attempts: number): Promise<void> {
 
     return call(() => MergeQueueService.SetAutoFeedback(root, attempts));
+  }
+
+  /** Of een klaar item na Land blijft staan als zijn merge schoon past en zijn bestanden niet overlappen. */
+  setSkipRetest(root: string, skip: boolean): Promise<void> {
+
+    return call(() => MergeQueueService.SetSkipRetest(root, skip));
   }
 
   /** Een testcommando afgeleid uit composer.json, package.json en go.mod; alleen een voorstel. */
