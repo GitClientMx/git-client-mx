@@ -53,6 +53,8 @@ const (
 	// SnapshotBisectRepro: vlak voordat een script van de gebruiker draait in de bisect met een
 	// reproductie.
 	SnapshotBisectRepro SnapshotReason = "bisectRepro"
+	// SnapshotApply: vlak voordat een patch wordt toegepast (zie PatchService.Apply).
+	SnapshotApply SnapshotReason = "applyPatch"
 )
 
 // Hoeveel de lijst er hoogstens toont, en hoe groot een niet-gevolgd bestand mag zijn om mee te
@@ -642,6 +644,7 @@ var snapshotSubjects = map[SnapshotReason]string{
 	SnapshotRemoveWorktree: "Snapshot before removing the worktree",
 	SnapshotPrompt:         "Snapshot before a prompt to the agent",
 	SnapshotBisectRepro:    "Snapshot before a bisect with a script",
+	SnapshotApply:          "Snapshot before applying a patch",
 }
 
 // maxSkippedInMessage is hoeveel te grote bestanden het bericht noemt.

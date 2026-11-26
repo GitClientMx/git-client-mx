@@ -412,6 +412,7 @@ func main() {
 			application.NewService(services.NewProvenanceService(workspace, store)),
 			application.NewService(services.NewTaskQueueService(workspace, store, worktrees)),
 			application.NewService(services.NewPatchService(workspace)),
+			application.NewService(services.NewConfigService(workspace)),
 			application.NewService(services.NewSearchService(workspace, store)),
 			application.NewService(services.NewBrowseService(workspace, desktop.OpenFile)),
 			application.NewService(services.NewIssueService(workspace, forges, store)),

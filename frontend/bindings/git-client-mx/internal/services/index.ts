@@ -14,6 +14,7 @@ import * as CIFeedbackService from "./cifeedbackservice.js";
 import * as ChangesService from "./changesservice.js";
 import * as CloneService from "./cloneservice.js";
 import * as CommitService from "./commitservice.js";
+import * as ConfigService from "./configservice.js";
 import * as ConflictService from "./conflictservice.js";
 import * as CredentialService from "./credentialservice.js";
 import * as DiagnosticsService from "./diagnosticsservice.js";
@@ -75,6 +76,7 @@ export {
     ChangesService,
     CloneService,
     CommitService,
+    ConfigService,
     ConflictService,
     CredentialService,
     DiagnosticsService,
@@ -136,6 +138,9 @@ export {
     AgentShare,
     AgentState,
     AgentStatus,
+    ApplyOptions,
+    ApplyPreview,
+    ApplyResult,
     AskpassRequest,
     AttentionKind,
     AttentionSetting,
@@ -183,6 +188,8 @@ export {
     CompareSide,
     Comparison,
     ConfigChange,
+    ConfigLine,
+    ConfigReport,
     ConflictFile,
     ConflictIntent,
     ConflictIntents,
@@ -286,6 +293,8 @@ export {
     OutgoingCommit,
     OutgoingFile,
     Patch,
+    PatchFile,
+    PatchInput,
     PatchKind,
     PatchSource,
     PathCommit,
