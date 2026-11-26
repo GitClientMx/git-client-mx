@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { createFakeBackend, FakeBackend, localStatus, localThread, noRound, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { LocalReview, describeStatus, localPlace, matchesFilter } from './local-review';
+import { ReviewComments } from './review-comments';
 import { RoundDiff, roundLines, roundSummary } from './round-diff';
 
 @Component({ selector: 'app-host', imports: [LocalReview, RoundDiff], template: '<app-local-review branch="agent/one" path="/work/one" /><app-round-diff path="/work/one" />' })
@@ -71,6 +72,17 @@ describe('LocalReview', () => {
 
     await vi.waitFor(() => expect(root.querySelector('.local__reply')?.textContent).toContain('The agent: Kept: <i>on purpose</i>'));
     expect(root.querySelector('.local__reply i')).toBeNull();
+  });
+
+  it('leest de lijst opnieuw als een gesprek elders, in de diff, is bewaard', async () => {
+    const root = await render();
+    const before = backend.localReviewThreads.mock.calls.length;
+
+    backend.localReviewThreads.mockResolvedValue([localThread(), localThread({ id: 't3', body: 'Written in the diff' })]);
+    TestBed.inject(ReviewComments).saved.update((count) => count + 1);
+
+    await vi.waitFor(() => expect(root.textContent).toContain('Written in the diff'));
+    expect(backend.localReviewThreads.mock.calls.length).toBeGreaterThan(before);
   });
 
   it('toont de stand per gesprek en filtert op Open en Addressed', async () => {

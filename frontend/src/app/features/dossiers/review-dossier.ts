@@ -8,13 +8,15 @@ import { WorktreeStore } from '../../core/state/worktree-store';
 import { toAppError } from '../../core/wails/app-error';
 import { Backend, LocalThread, LocalThreadStatus, MergeDossier, QueueItem, QueueState, ReadEntry, ReadOrder, WorktreeInfo } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { DiffPanel } from '../../shared/diff/diff-panel';
+import { DiffMenuAction, DiffPanel } from '../../shared/diff/diff-panel';
+import { DiffLines } from '../../shared/diff/diff-rows';
 import { DossierLayout } from '../../shared/dossier/dossier-layout';
 import { EvidenceCard } from '../../shared/dossier/evidence-card';
 import { fileBadge } from '../../shared/file-badge';
 import { plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { LocalReview } from '../review/local-review';
+import { ReviewComments } from '../review/review-comments';
 import { RoundDiff } from '../review/round-diff';
 import { readSections, readStat } from '../review/read-order-text';
 import { mergedBoundaryFiles } from '../worktrees/boundaries';
@@ -49,6 +51,7 @@ export class ReviewDossier {
   private readonly repositories = inject(RepositoryStore);
   private readonly dialog = inject(Dialog);
   private readonly router = inject(Router);
+  protected readonly reviews = inject(ReviewComments);
 
   /** Het pad van de worktree van de agent, uit `?worktree=`. */
   readonly worktree = input<string | null>(null);
@@ -144,9 +147,29 @@ export class ReviewDossier {
     return agent === null ? null : `${agent.path}\n${agent.head}`;
   });
 
+  /** Commentaar schrijven bij de geselecteerde regels, zoals in Compare: de actie staat in het menu van de diff. */
+  protected readonly diffLineMenu = computed(() => {
+    const agent = this.agent();
+    const path = this.store.selectedFile()?.path ?? null;
+    const diff = this.store.diff();
+
+    return (lines: DiffLines): DiffMenuAction[] => (agent === null || path === null ? [] : this.reviews.actions(agent.branch, path, diff, lines));
+  });
+
   constructor() {
 
     const destroyRef = inject(DestroyRef);
+
+    // Een gesprek dat in de diff geschreven is, staat meteen als rij onder zijn regel.
+    effect(() => {
+      const saved = this.reviews.saved();
+      const root = this.repositories.repository()?.root;
+      const agent = this.agent();
+
+      if (saved > 0 && root !== undefined && agent !== null) {
+        untracked(() => void this.loadThreads(root, agent.branch));
+      }
+    });
 
     destroyRef.onDestroy(this.store.watch());
     destroyRef.onDestroy(this.queue.watch());
@@ -309,8 +332,13 @@ export class ReviewDossier {
       this.orderError.set(describeError(toAppError(error)));
     }
 
+    await this.loadThreads(root, agent.branch);
+  }
+
+  private async loadThreads(root: string, branch: string): Promise<void> {
+
     try {
-      const [threads, statuses] = await Promise.all([this.backend.localReviewThreads(root, agent.branch), this.backend.localReviewStatuses(root, agent.branch)]);
+      const [threads, statuses] = await Promise.all([this.backend.localReviewThreads(root, branch), this.backend.localReviewStatuses(root, branch)]);
 
       this.threads.set(threads);
       this.statuses.set(statuses);

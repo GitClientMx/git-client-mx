@@ -23,6 +23,8 @@ export class ReviewComments {
 
   /** Wat de laatste keer gebeurde, voor een regel naast de diff; leeg als er niets te melden is. */
   readonly notice = signal('');
+  /** Telt de bewaarde gesprekken: lijsten die gesprekken tonen lezen opnieuw als dit verandert. */
+  readonly saved = signal(0);
 
   /**
    * De actie om commentaar te schrijven bij de geselecteerde regels van `path` in `diff`, voor `branch`; geen actie
@@ -69,6 +71,7 @@ export class ReviewComments {
 
     try {
       await this.backend.addLocalReviewComment(root, branch, path, target.line, target.endLine, target.side, target.code, result.value);
+      this.saved.update((count) => count + 1);
       this.notice.set(`Comment saved with ${branch}. Send it to the agent from its merge dossier.`);
     } catch (error) {
       this.notice.set(describeError(toAppError(error)));

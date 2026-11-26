@@ -8,6 +8,7 @@ import { Backend, LocalThread, LocalThreadStatus } from '../../core/wails/backen
 import { describeError } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
 import { MAX_SEND } from '../requests/request-comments';
+import { ReviewComments } from './review-comments';
 
 /** Waar een lokaal gesprek staat, in woorden: `internal/a.go, lines 12 to 15`. */
 export function localPlace(thread: LocalThread): string {
@@ -273,6 +274,7 @@ export class LocalReview {
   private readonly repositories = inject(RepositoryStore);
   private readonly clipboard = inject(Clipboard);
   private readonly terminals = inject(TerminalStore);
+  private readonly reviews = inject(ReviewComments);
 
   /** De branch waarvan de gesprekken getoond worden. */
   readonly branch = input.required<string>();
@@ -303,6 +305,17 @@ export class LocalReview {
       const branch = this.branch();
 
       untracked(() => void this.read(root, branch, true));
+    });
+
+    // Een gesprek dat elders (in de diff) is geschreven: de lijst leest opnieuw, en de keuze blijft staan.
+    effect(() => {
+      const saved = this.reviews.saved();
+      const root = this.repositories.repository()?.root;
+      const branch = this.branch();
+
+      if (saved > 0) {
+        untracked(() => void this.read(root, branch, false));
+      }
     });
 
     // Een agent antwoordt met reply_to_comment en meldt daarna zijn status: dan staan de antwoorden er.
