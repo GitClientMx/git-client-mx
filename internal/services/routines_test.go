@@ -501,3 +501,39 @@ func TestAfterMergeRoutineIsDueWhenMainMovesOn(t *testing.T) {
 		t.Error("nog aan de beurt direct na de run")
 	}
 }
+
+func TestDailyRoutineWithATimeIsDueAfterThatTime(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	ctx := context.Background()
+	// De klok staat op 3:00 en loopt per aanroep een minuut op.
+	if err := r.service.SetSchedule(ctx, r.root, BuiltinRoutineTests, "daily@06:30"); err != nil {
+		t.Fatal(err)
+	}
+	if r.info(BuiltinRoutineTests).Due {
+		t.Fatal("voor 6:30 aan de beurt")
+	}
+
+	r.clock = time.Date(2026, 11, 21, 6, 40, 0, 0, time.UTC)
+	started := r.run(BuiltinRoutineTests)
+	r.statuses.set(started.Paths[0], AgentDone, "nothing")
+	if r.info(BuiltinRoutineTests).Due {
+		t.Error("direct na de run van vandaag weer aan de beurt")
+	}
+
+	r.clock = time.Date(2026, 11, 22, 6, 0, 0, 0, time.UTC)
+	if r.info(BuiltinRoutineTests).Due {
+		t.Error("morgen voor 6:30 aan de beurt")
+	}
+	r.clock = time.Date(2026, 11, 22, 6, 35, 0, 0, time.UTC)
+	if !r.info(BuiltinRoutineTests).Due {
+		t.Error("morgen na 6:30 niet aan de beurt")
+	}
+
+	for _, bad := range []string{"daily@25:00", "daily@6:30", "daily@", "weekly"} {
+		if err := r.service.SetSchedule(ctx, r.root, BuiltinRoutineTests, bad); err == nil {
+			t.Errorf("ritme %q werd geaccepteerd", bad)
+		}
+	}
+}

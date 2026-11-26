@@ -52,12 +52,18 @@ interface RoutineContext {
       </label>
       <label class="field">
         When
-        <select class="field__input" (change)="schedule.set(scheduleValue($event))">
+        <select class="field__input" (change)="kind.set(scheduleValue($event))">
           @for (option of schedules; track option.value) {
-            <option [value]="option.value" [selected]="option.value === schedule()">{{ option.label }}</option>
+            <option [value]="option.value" [selected]="option.value === kind()">{{ option.label }}</option>
           }
         </select>
       </label>
+      @if (kind() === 'daily') {
+        <label class="field">
+          At what time? (optional, empty means every 24 hours)
+          <input class="field__input" type="time" [value]="time()" (input)="time.set(value($event))" />
+        </label>
+      }
       @if (taskProblem(); as problem) {
         <p class="dialog__hint dialog__error" role="alert">{{ problem }}</p>
       }
@@ -79,7 +85,10 @@ export class RoutineDialog {
 
   protected readonly title = signal(this.context.initial.title);
   protected readonly task = signal(this.context.initial.task);
-  protected readonly schedule = signal<RoutineSchedule>(this.context.initial.schedule);
+  /** Het soort ritme, zonder tijdstip: `daily@09:30` is hier `daily`. */
+  protected readonly kind = signal<RoutineSchedule>(this.context.initial.schedule.startsWith('daily@') ? 'daily' : this.context.initial.schedule);
+  protected readonly time = signal(this.context.initial.schedule.startsWith('daily@') ? this.context.initial.schedule.slice('daily@'.length) : '');
+  protected readonly schedule = computed<RoutineSchedule>(() => (this.kind() === 'daily' && this.time() !== '' ? `daily@${this.time()}` : this.kind()));
 
   protected readonly taskProblem = computed(() => (this.task().trim() === '' ? null : taskError(this.task())));
   protected readonly canSave = computed(

@@ -2,6 +2,7 @@ import { Injectable, effect, inject } from '@angular/core';
 
 import { Poller } from '../../core/state/poller';
 import { RepositoryStore } from '../../core/state/repository-store';
+import { WorktreeStore } from '../../core/state/worktree-store';
 import { RoutineStore } from '../../core/state/routine-store';
 import { WorktreeActions } from './worktree-actions';
 
@@ -21,6 +22,7 @@ export class RoutinePlanner {
 
   private readonly store = inject(RoutineStore);
   private readonly repositories = inject(RepositoryStore);
+  private readonly worktrees = inject(WorktreeStore);
   private readonly actions = inject(WorktreeActions);
   private readonly poller = new Poller();
   private readonly tried = new Map<string, number>();
@@ -58,9 +60,21 @@ export class RoutinePlanner {
     this.tried.set(key, now);
 
     try {
-      await this.actions.runRoutine(routine);
+      if (await this.actions.runRoutine(routine)) {
+        this.worktrees.announce(`Started the routine "${routine.title}" (${describeSchedule(routine.schedule)}). Its branch comes to the merge queue if it finds something.`);
+      }
     } finally {
       this.running = false;
     }
   }
+}
+
+/** Het ritme in een zin voor de melding. */
+function describeSchedule(schedule: string): string {
+
+  if (schedule.startsWith('daily@')) {
+    return `daily at ${schedule.slice('daily@'.length)}`;
+  }
+
+  return schedule === 'after_merge' ? 'after a merge' : 'daily';
 }

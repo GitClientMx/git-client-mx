@@ -86,7 +86,7 @@ type RoutineInfo struct {
 	// "proposed", "merged", "rejected" of "gone"; leeg zonder run.
 	LastRun    *time.Time `json:"lastRun"`
 	LastResult string     `json:"lastResult"`
-	// Schedule is het ritme (ScheduleManual, ScheduleDaily of ScheduleAfterMerge). Due is waar als de
+	// Schedule is het ritme (ScheduleManual, ScheduleDaily, "daily@HH:MM" voor een vast tijdstip, of ScheduleAfterMerge). Due is waar als de
 	// routine volgens zijn ritme nu aan de beurt is én kan starten; dan start de app hem.
 	Schedule string `json:"schedule"`
 	Due      bool   `json:"due"`
@@ -373,10 +373,30 @@ func (s *RoutineService) applySchedule(ctx context.Context, root string, routine
 	}
 }
 
+// parseDaily leest "daily" (ok, zonder tijdstip) en "daily@HH:MM" (ok, met tijdstip, in de tijdzone van de
+// gebruiker). ok is onwaar voor alles anders.
+func parseDaily(schedule string) (hour, minute int, timed, ok bool) {
+	if schedule == ScheduleDaily {
+		return 0, 0, false, true
+	}
+	clock, found := strings.CutPrefix(schedule, ScheduleDaily+"@")
+	if !found {
+		return 0, 0, false, false
+	}
+	at, err := time.Parse("15:04", clock)
+	if err != nil || at.Format("15:04") != clock {
+		return 0, 0, false, false
+	}
+
+	return at.Hour(), at.Minute(), true, true
+}
+
 // validSchedule weigert een onbekend ritme.
 func validSchedule(schedule string) error {
-	switch schedule {
-	case ScheduleManual, ScheduleDaily, ScheduleAfterMerge:
+	if schedule == ScheduleManual || schedule == ScheduleAfterMerge {
+		return nil
+	}
+	if _, _, _, ok := parseDaily(schedule); ok {
 		return nil
 	}
 
@@ -680,19 +700,29 @@ func (v routineView) whyNot(i int) string {
 
 // scheduleDue zegt of de routine volgens zijn ritme aan de beurt is, los van of hij mag starten.
 func (v routineView) scheduleDue(routine settings.Routine) bool {
-	switch routine.Schedule {
-	case ScheduleDaily:
-		last := routine.ScheduledAt
-		if n := len(routine.Runs); n > 0 && routine.Runs[n-1].Started.After(last) {
-			last = routine.Runs[n-1].Started
-		}
-
-		return !v.now.Before(last.Add(dailyInterval))
-	case ScheduleAfterMerge:
+	if routine.Schedule == ScheduleAfterMerge {
 		return v.head != "" && routine.SeenHead != "" && v.head != routine.SeenHead
 	}
+	hour, minute, timed, ok := parseDaily(routine.Schedule)
+	if !ok {
+		return false
+	}
 
-	return false
+	last := routine.ScheduledAt
+	if n := len(routine.Runs); n > 0 && routine.Runs[n-1].Started.After(last) {
+		last = routine.Runs[n-1].Started
+	}
+	if !timed {
+		return !v.now.Before(last.Add(dailyInterval))
+	}
+
+	// Vast tijdstip: aan de beurt als het laatste tijdstip dat al voorbij is, na de laatste run valt.
+	at := time.Date(v.now.Year(), v.now.Month(), v.now.Day(), hour, minute, 0, 0, v.now.Location())
+	if v.now.Before(at) {
+		at = at.AddDate(0, 0, -1)
+	}
+
+	return last.Before(at)
 }
 
 // list maakt de lijst voor de gebruiker.

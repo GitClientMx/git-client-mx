@@ -538,8 +538,8 @@ export { CIState } from '@bindings/git-client-mx/internal/forge';
 export { AttentionKind, IgnoreScope, MergeOutlookKind, PatchKind, RiskLevel } from '@bindings/git-client-mx/internal/services';
 
 /** De CI-status per commit-hash; een commit zonder status staat er niet in. */
-/** Het ritme van een routine: alleen op verzoek, dagelijks, of na elke merge in de hoofdbranch. */
-export type RoutineSchedule = '' | 'daily' | 'after_merge';
+/** Het ritme van een routine: alleen op verzoek, dagelijks (`daily@09:30` na een vast tijdstip), of na elke merge in de hoofdbranch. */
+export type RoutineSchedule = '' | 'daily' | `daily@${string}` | 'after_merge';
 
 export type CiStatuses = Partial<Record<string, CIState>>;
 /** De handtekening per commit-hash; een commit zonder handtekening staat er niet in. */

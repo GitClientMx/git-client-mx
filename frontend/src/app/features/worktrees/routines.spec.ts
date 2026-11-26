@@ -5,6 +5,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { RoutineInfo, RoutineList } from '../../core/wails/backend';
 import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, worktree, worktreeList } from '../../testing/fake-backend';
+import { WorktreeStore } from '../../core/state/worktree-store';
 import { RoutinePlanner } from './routine-planner';
 import { routineStatus } from './routines-text';
 import { openBoard } from '../../testing/worktrees-page';
@@ -156,10 +157,15 @@ describe('Routines op de worktrees-pagina', () => {
     await vi.waitFor(() => expect(when.options.length).toBe(3));
     when.selectedIndex = 1;
     when.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(dialog.querySelector('input[type="time"]')).not.toBeNull());
+    const time = dialog.querySelector<HTMLInputElement>('input[type="time"]')!;
+
+    time.value = '06:30';
+    time.dispatchEvent(new Event('input'));
     await vi.waitFor(() => expect(button(dialog, 'Save')?.disabled).toBe(false));
     button(dialog, 'Save')?.click();
 
-    await vi.waitFor(() => expect(backend.addRoutine).toHaveBeenCalledWith(REPOSITORY.root, 'Update deps', 'Update one dependency', 'daily'));
+    await vi.waitFor(() => expect(backend.addRoutine).toHaveBeenCalledWith(REPOSITORY.root, 'Update deps', 'Update one dependency', 'daily@06:30'));
   });
 
   it('stelt het maximum aan open branches in', async () => {
@@ -195,6 +201,7 @@ describe('RoutinePlanner', () => {
 
     await vi.waitFor(() => expect(backend.runRoutine).toHaveBeenCalledWith(REPOSITORY.root, 'tests'));
     expect(backend.runRoutine).toHaveBeenCalledTimes(1);
+    expect(TestBed.inject(WorktreeStore).notice()).toContain('Started the routine "Fix newly failing tests" (daily)');
   });
 
   it('start niets als geen routine aan de beurt is', async () => {
@@ -218,6 +225,7 @@ describe('routineStatus', () => {
 
   it('noemt het ritme', () => {
     expect(routineStatus(routine({ schedule: 'daily' }))).toBe('runs every day · never ran');
+    expect(routineStatus(routine({ schedule: 'daily@06:30' }))).toBe('runs every day at 06:30 · never ran');
     expect(routineStatus(routine({ schedule: 'after_merge' }))).toBe('runs after every merge · never ran');
   });
 

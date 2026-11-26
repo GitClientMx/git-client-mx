@@ -40,7 +40,7 @@ type Routine struct {
 	PausedAt     time.Time `json:"pausedAt"`
 	// ResumedAt: afwijzingen van vóór dit moment tellen niet meer mee voor het pauzeren.
 	ResumedAt time.Time `json:"resumedAt"`
-	// Schedule is het ritme: "" (alleen op verzoek), "daily" of "after_merge". De app start de routine
+	// Schedule is het ritme: "" (alleen op verzoek), "daily", "daily@HH:MM" (elke dag na dat tijdstip) of "after_merge". De app start de routine
 	// dan zelf, maar alleen terwijl hij open staat.
 	Schedule string `json:"schedule"`
 	// ScheduledAt is wanneer het ritme werd ingesteld; "daily" telt vanaf de laatste run of dit moment.

@@ -46,8 +46,11 @@ backend plant niets zelf, want Claude Code start in een terminal van de app: `Ro
 een routine `due` is, en start hem dan zoals Run now, één tegelijk. Een routine die de planner probeerde komt
 10 minuten niet terug, zodat een mislukte poging niet elke minuut herhaalt. Gevolg: alleen terwijl de app open is en
 voor de repository die open is; een gemiste beurt loopt bij het openen in. Het maximum aan open branches, het pauzeren
-na drie afwijzingen en "niet starten met een open branch" gelden ook voor de planner. Nog niet: meerdere routines
-tegelijk starten, vaste tijdstippen, een melding dat de planner een routine startte.
+na drie afwijzingen en "niet starten met een open branch" gelden ook voor de planner. Daarna ook af:
+een vast tijdstip voor dagelijks (`daily@HH:MM`, in de tijdzone van de gebruiker; aan de beurt zodra dat tijdstip voorbij is
+en de laatste run ervoor lag, dus na een gemist tijdstip start hij bij het openen) en een melding boven de lijst als de planner
+een routine startte. Routines die tegelijk aan de beurt zijn, starten na elkaar, niet naast elkaar (de grens voor open
+branches blijft gelden).
 
 **Status (22 nov. 2026, reparatie van het slot).** Een routine die niets vond houdt zijn slot niet meer
 vast. Meldt de agent van een routine-run done (`AgentStatuses`) terwijl de branch nog op zijn beginpunt

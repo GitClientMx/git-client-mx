@@ -376,13 +376,17 @@ export class WorktreeActions {
    * Draait een routine (80): maakt zijn worktree en begint Claude Code erin, zoals bij een taak uit de rij.
    * De agent mag alleen een branch voorstellen; die komt in de merge-wachtrij als hij klaar meldt.
    */
-  async runRoutine(routine: RoutineInfo): Promise<void> {
+  async runRoutine(routine: RoutineInfo): Promise<boolean> {
 
     const started = await this.routines.run(routine);
 
-    if (started !== null) {
-      await this.openStarted(started);
+    if (started === null) {
+      return false;
     }
+
+    await this.openStarted(started);
+
+    return true;
   }
 
   /** Past de titel en de opdracht van een routine aan. */

@@ -9,7 +9,9 @@ export function routineStatus(routine: RoutineInfo): string {
 
   const parts: string[] = [];
 
-  if (routine.schedule === 'daily') {
+  if (routine.schedule.startsWith('daily@')) {
+    parts.push(`runs every day at ${routine.schedule.slice('daily@'.length)}`);
+  } else if (routine.schedule === 'daily') {
     parts.push('runs every day');
   } else if (routine.schedule === 'after_merge') {
     parts.push('runs after every merge');
