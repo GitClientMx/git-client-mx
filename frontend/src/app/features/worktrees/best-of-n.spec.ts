@@ -76,7 +76,7 @@ describe('Best-of-N in de cockpit', () => {
       const form = document.querySelector<HTMLFormElement>('form.new-agent');
 
       // Pas na de eerste change detection staan de teksten erin.
-      expect(button(form as HTMLFormElement, 'Create')).toBeDefined();
+      expect(button(form as HTMLFormElement, 'Create agent')).toBeDefined();
 
       return form as HTMLFormElement;
     });
@@ -88,18 +88,30 @@ describe('Best-of-N in de cockpit', () => {
     field.dispatchEvent(new Event('input'));
   }
 
-  /** Vult de dialoog in: naam, opdracht, aantal pogingen en waar Claude Code start. */
-  async function fill(form: HTMLFormElement, name: string, task: string, attempts: number, start: 'terminal' | 'app' | 'none'): Promise<void> {
+  /** Het veld voor de naam: na `agent/`. */
+  function nameField(form: HTMLFormElement): HTMLInputElement {
 
-    type(form.querySelector('input.field__input') as HTMLInputElement, name);
+    return form.querySelector('#new-agent-name') as HTMLInputElement;
+  }
+
+  /** De schakelaar 1 | 2 | 3. */
+  function attemptOptions(form: HTMLFormElement): HTMLButtonElement[] {
+
+    return [...form.querySelectorAll<HTMLButtonElement>('.new-agent__attempts [role="radio"]')];
+  }
+
+  /** Vult de dialoog in: naam, opdracht, aantal pogingen en waar Claude Code start; zonder start blijft de standaard staan. */
+  async function fill(form: HTMLFormElement, name: string, task: string, attempts: number, start?: 'terminal' | 'app' | 'none'): Promise<void> {
+
+    type(nameField(form), name);
     type(form.querySelector('textarea') as HTMLTextAreaElement, task);
-    form.querySelectorAll<HTMLInputElement>('input[name="new-agent-attempts"]')[attempts - 1]?.click();
+    attemptOptions(form)[attempts - 1]?.click();
 
-    const select = form.querySelector('select') as HTMLSelectElement;
+    if (start !== undefined) {
+      form.querySelector<HTMLInputElement>(`input[name="new-agent-start"][value="${start}"]`)?.click();
+    }
 
-    select.value = start;
-    select.dispatchEvent(new Event('change'));
-    await vi.waitFor(() => expect(button(form, attempts === 1 ? 'Create' : `Create ${attempts} agents`)?.disabled).toBe(false));
+    await vi.waitFor(() => expect(button(form, attempts === 1 ? 'Create agent' : `Create ${attempts} agents`)?.disabled).toBe(false));
   }
 
   describe('de dialoog New agent', () => {
@@ -108,27 +120,66 @@ describe('Best-of-N in de cockpit', () => {
       const form = await openDialog(root);
 
       expect(form.querySelector('.dialog__title')?.textContent).toBe('New agent');
-      expect(button(form, 'Create')?.disabled).toBe(true);
-      expect(form.querySelectorAll('input[name="new-agent-attempts"]')).toHaveLength(3);
-      expect([...form.querySelectorAll('select option')].map((option) => option.textContent?.trim())).toEqual(['In a terminal window', 'In the app', 'Do not start it']);
+      expect(form.querySelector('.new-agent__sub')?.textContent).toBe('Claude Code works on its own branch from main; your working folder stays as it is.');
+      expect(form.querySelector('.new-agent__issue')).toBeNull();
+      expect(form.querySelector('.new-agent__prefix')?.textContent).toBe('agent/');
+      expect(button(form, 'Create agent')?.disabled).toBe(true);
+      expect(attemptOptions(form).map((option) => option.textContent?.trim())).toEqual(['1', '2', '3']);
+      expect(attemptOptions(form)[0]?.getAttribute('aria-checked')).toBe('true');
+      expect(texts(form, '.new-agent__start-title')).toEqual(['In the app default', 'In a terminal window', 'Do not start it']);
+      expect(texts(form, '.new-agent__start-line')).toEqual(['In the terminal panel, next to the cockpit', 'Its own window, outside the app', 'Only the branch and the worktree']);
+      expect(form.textContent).not.toContain('Best of');
 
       await fill(form, 'fix', 'Fix the parser', 3, 'terminal');
 
-      expect(texts(form, 'p.dialog__hint').join(' ')).toContain('Creates agent/fix-1 to agent/fix-3 from main. Each one starts on the same task.');
+      expect(attemptOptions(form)[2]?.getAttribute('aria-checked')).toBe('true');
+      expect(form.querySelector('.new-agent__best')?.textContent).toBe('Best of 3: side by side in the cockpit, keep the best');
+      expect(form.querySelector('.new-agent__summary')?.textContent).toBe('Creates agent/fix-1 to agent/fix-3 from main. Each one starts on the same task.');
+
+      attemptOptions(form)[0]?.click();
+      await vi.waitFor(() => expect(form.querySelector('.new-agent__summary')?.textContent).toBe('Creates agent/fix from main, in .claude/worktrees/fix.'));
+    });
+
+    it('start Claude Code standaard in de app', async () => {
+      const login = agentWorktree('login', { ahead: 0 });
+      const root = await render();
+
+      backend.worktrees.mockResolvedValue(worktreeList([worktree(), login]));
+
+      const form = await openDialog(root);
+
+      expect(form.querySelector<HTMLInputElement>('input[name="new-agent-start"][value="app"]')?.checked).toBe(true);
+      expect(form.querySelector('.new-agent__start--on .new-agent__start-title')?.textContent?.trim()).toBe('In the app default');
+
+      await fill(form, 'login', 'Fix the login form', 1);
+      button(form, 'Create agent')?.click();
+
+      await vi.waitFor(() => expect(backend.startTaskInApp).toHaveBeenCalledWith(REPOSITORY.root, login.path, 'Fix the login form'));
+      expect(backend.startTask).not.toHaveBeenCalled();
+    });
+
+    it('bevestigt met Ctrl+Enter in de opdracht', async () => {
+      const root = await render();
+      const form = await openDialog(root);
+
+      await fill(form, 'fix', 'Fix the parser', 1, 'none');
+      form.querySelector('textarea')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true }));
+
+      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'fix', base: '', attempts: 1, task: 'Fix the parser', label: '' }));
     });
 
     it('houdt een ongeldige naam of een opdracht van één woord tegen', async () => {
       const root = await render();
       const form = await openDialog(root);
 
-      type(form.querySelector('input.field__input') as HTMLInputElement, 'a b');
+      type(nameField(form), 'a b');
       await vi.waitFor(() => expect(texts(form, '.dialog__error')).toEqual(['Use letters, digits, "-" and "_", starting with a letter or digit.']));
-      expect(button(form, 'Create')?.disabled).toBe(true);
+      expect(button(form, 'Create agent')?.disabled).toBe(true);
 
-      type(form.querySelector('input.field__input') as HTMLInputElement, 'fix');
+      type(nameField(form), 'fix');
       type(form.querySelector('textarea') as HTMLTextAreaElement, 'update');
       await vi.waitFor(() => expect(texts(form, '.dialog__error')).toEqual(['Describe the task in more than one word.']));
-      expect(button(form, 'Create')?.disabled).toBe(true);
+      expect(button(form, 'Create agent')?.disabled).toBe(true);
 
       button(form, 'Cancel')?.click();
       await vi.waitFor(() => expect(document.querySelector('form.new-agent')).toBeNull());
@@ -140,18 +191,43 @@ describe('Best-of-N in de cockpit', () => {
 
       const root = await render();
       const form = await openDialog(root);
-      const label = form.querySelector('input[list="new-agent-labels"]') as HTMLInputElement;
+      const pressed = (): string[] => texts(form, '.new-agent__chip[aria-pressed="true"]');
 
-      expect([...form.querySelectorAll('#new-agent-labels option')].map((option) => option.getAttribute('value'))).toContain('refactor');
-      type(label, 'Refactor');
-      await vi.waitFor(() => expect(button(form, 'Create')?.disabled).toBe(true));
+      expect(texts(form, '.new-agent__chip')).toEqual(['refactor', 'test', 'ui', 'migration', 'bugfix', 'docs', '+ your own']);
+      expect(pressed()).toEqual([]);
+
+      // Eén soort tegelijk; nog eens klikken zet hem uit.
+      button(form, 'refactor')?.click();
+      await vi.waitFor(() => expect(pressed()).toEqual(['refactor']));
+      expect(form.textContent).not.toContain('landed without a repair round');
+      button(form, 'migration')?.click();
+      await vi.waitFor(() => expect(pressed()).toEqual(['migration']));
+      expect(form.textContent).toContain('For migration, opus landed without a repair round in 4 of 5.');
+      button(form, 'migration')?.click();
+      await vi.waitFor(() => expect(pressed()).toEqual([]));
       expect(form.textContent).not.toContain('landed without a repair round');
 
-      type(label, ' Migration ');
+      // Een eigen soort: een veldje in plaats van de knop; na Enter staat hij als chip naast de andere.
+      button(form, '+ your own')?.click();
+      await vi.waitFor(() => expect(form.querySelector('.new-agent__own')).not.toBeNull());
+
+      const own = form.querySelector('.new-agent__own') as HTMLInputElement;
+
+      await vi.waitFor(() => expect(document.activeElement).toBe(own));
+      type(own, ' Data Fix ');
+      own.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+      await vi.waitFor(() => expect(pressed()).toEqual(['data fix']));
+      expect(button(form, '+ your own')).toBeDefined();
+
+      // Een eigen soort die al een chip is, zet die chip aan.
+      button(form, '+ your own')?.click();
+      await vi.waitFor(() => expect(form.querySelector('.new-agent__own')).not.toBeNull());
+      type(form.querySelector('.new-agent__own') as HTMLInputElement, ' Migration ');
       await vi.waitFor(() => expect(form.textContent).toContain('For migration, opus landed without a repair round in 4 of 5.'));
+      expect(pressed()).toEqual(['migration']);
 
       await fill(form, 'move', 'Move the users table', 1, 'none');
-      button(form, 'Create')?.click();
+      button(form, 'Create agent')?.click();
       await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'move', base: '', attempts: 1, task: 'Move the users table', label: 'migration' }));
     });
 
@@ -162,7 +238,7 @@ describe('Best-of-N in de cockpit', () => {
 
       backend.worktrees.mockResolvedValue(worktreeList([worktree(), login]));
       await fill(await openDialog(root), 'login', task, 1, 'terminal');
-      button(document.querySelector('form.new-agent') as HTMLElement, 'Create')?.click();
+      button(document.querySelector('form.new-agent') as HTMLElement, 'Create agent')?.click();
 
       await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'login', base: '', attempts: 1, task, label: '' }));
       await vi.waitFor(() => expect(backend.startTask).toHaveBeenCalledWith(REPOSITORY.root, login.path, task));
@@ -176,12 +252,12 @@ describe('Best-of-N in de cockpit', () => {
 
       backend.worktrees.mockResolvedValue(worktreeList([worktree(), login]));
       await fill(await openDialog(root), 'login', '', 1, 'terminal');
-      button(document.querySelector('form.new-agent') as HTMLElement, 'Create')?.click();
+      button(document.querySelector('form.new-agent') as HTMLElement, 'Create agent')?.click();
       await vi.waitFor(() => expect(backend.startAgent).toHaveBeenCalledWith(REPOSITORY.root, login.path));
       expect(backend.startTask).not.toHaveBeenCalled();
 
       await fill(await openDialog(root), 'other', 'Do something else', 1, 'none');
-      button(document.querySelector('form.new-agent') as HTMLElement, 'Create')?.click();
+      button(document.querySelector('form.new-agent') as HTMLElement, 'Create agent')?.click();
       await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledTimes(2));
       expect(backend.startTask).not.toHaveBeenCalled();
       expect(backend.startAgent).toHaveBeenCalledTimes(1);

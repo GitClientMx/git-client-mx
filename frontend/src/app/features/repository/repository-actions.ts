@@ -8,7 +8,7 @@ import { IssueStore } from '../../core/state/issue-store';
 import { LandingStore } from '../../core/state/landing-store';
 import { RepositoryActivityStore } from '../../core/state/repository-activity-store';
 import { Backend, IssueDetails, IssueItem } from '../../core/wails/backend';
-import { issueAgentName, issueTask } from '../worktrees/issue-task';
+import { issueInitial } from '../worktrees/issue-task';
 import { askPullRequest } from '../worktrees/pull-request-dialog';
 import { WorktreeActions } from '../worktrees/worktree-actions';
 import { askCloseIssue } from './issue-close-dialog';
@@ -145,7 +145,7 @@ export class RepositoryActions {
   /** De dialoog New agent, met de issue als opdracht die de gebruiker nog kan lezen en aanpassen. */
   async newAgent(issue: IssueDetails): Promise<void> {
 
-    await this.worktrees.newAgent(null, { name: issueAgentName(issue.number), task: issueTask(issue) });
+    await this.worktrees.newAgent(null, issueInitial(issue));
   }
 
   /** Opent iets op de forge. Een adres dat ontbreekt of niet opent is geen reden voor een foutbalk. */

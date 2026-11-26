@@ -311,6 +311,24 @@ Canvas D23, `features/worktrees/merge-queue` en `queue-card.ts`. Per branch een 
 - **De knoppen:** wat bij de stand past is blauw (*Merge into main*, of *Send to agent*), *Retry* ernaast; *Note…*,
   *Reject…* en *Remove* in ⋯. Rechts klein hoe lang de branch in de rij staat en hoe vaak de opdracht vanzelf ging.
 
+### De nieuwe agent
+
+Canvas D24, `features/worktrees/new-agent-dialog` met `new-agent-dialog.scss`. Een dialoog van 600 px in de beeldtaal van
+de dossiers:
+
+- **De kop:** een paarse tegel met ✦ (`--graph-4`), *New agent* en één zin: "Claude Code works on its own branch from
+  main; your working folder stays as it is."
+- **Vanuit een issue** (`issueInitial`) staat bovenaan een kaartje met de status (*Open*), *#78* en de titel, en *Open
+  issue ↗* (de browser). De opdracht blijft zoals `issueTask` hem maakt.
+- **De opdracht eerst**, als grootste veld (*Task · its first prompt*, "Ctrl + Enter creates the agent."); daaronder
+  *Name* met een vaste `agent/` ervoor in mono, zodat je de branch ziet die het wordt.
+- ***Kind of task* als chips**, één tegelijk aan of uit (`aria-pressed`), en *+ your own* dat een klein veldje opent; een
+  eigen soort komt daarna als chip ernaast. De suggestie met aantallen staat eronder.
+- **Attempts** als `.view-switch` 1 | 2 | 3, met bij meer dan één "Best of N: side by side in the cockpit, keep the best".
+  Rechts *Start Claude Code* als drie radiokaarten met één regel uitleg; *In the app* is de standaard (was: een
+  terminalvenster).
+- **De voet:** links welke branch en map er komen, rechts *Cancel* en *Create agent* of *Create 3 agents*.
+
 ### Het merge-dossier
 
 Canvas D20, `features/worktrees/merge-dossier-dialog` met `dossier-check.ts`. De beslissing om een branch te mergen, in

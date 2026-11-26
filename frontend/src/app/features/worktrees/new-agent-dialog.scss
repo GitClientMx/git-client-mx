@@ -1,0 +1,306 @@
+// De nieuwe agent (canvas D24): een kop met tegel en één zin, de issue als kaartje, de opdracht eerst, de naam met agent/
+// ervoor, de soort taak als chips, de pogingen als schakelaar en waar Claude Code start als drie kaarten; onderaan een voet
+// met wat er gemaakt wordt en de knoppen. Alleen het midden scrollt.
+.new-agent {
+  width: 600px;
+  gap: 0;
+  overflow: hidden;
+  padding: 0;
+
+  &__head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-3);
+    padding: 18px 20px 14px;
+  }
+
+  &__tile {
+    display: flex;
+    flex: 0 0 36px;
+    align-items: center;
+    justify-content: center;
+    height: 36px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--graph-4) 14%, transparent);
+    color: var(--graph-4);
+
+    app-icon[data-icon] {
+      color: inherit;
+    }
+  }
+
+  &__intro {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+
+    .dialog__title {
+      margin: 0;
+    }
+  }
+
+  &__sub {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    overflow-wrap: anywhere;
+  }
+
+  &__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 20px 18px;
+  }
+
+  &__issue {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 6px 6px var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-bg-subtle);
+    font-size: var(--font-size-sm);
+  }
+
+  &__state {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--color-success) 14%, transparent);
+    color: var(--color-success);
+    font-size: 11px;
+    font-weight: 600;
+
+    &--closed {
+      background: color-mix(in srgb, var(--graph-4) 14%, transparent);
+      color: var(--graph-4);
+    }
+  }
+
+  &__issue-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    b {
+      font-weight: 600;
+    }
+  }
+
+  &__open {
+    color: var(--color-accent);
+    font-weight: 500;
+  }
+
+  &__part {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+    .dialog__hint {
+      margin: 0;
+    }
+  }
+
+  &__caps {
+    padding: 0;
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+
+    i {
+      font-style: normal;
+      font-weight: 500;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+  }
+
+  &__task {
+    min-height: 7lh;
+    padding: var(--space-2) 10px;
+    border-radius: 8px;
+    line-height: 1.5;
+    resize: vertical;
+  }
+
+  &__name {
+    display: flex;
+    align-items: stretch;
+    height: 32px;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-bg);
+
+    &:focus-within {
+      outline: 2px solid var(--color-focus);
+      outline-offset: 1px;
+    }
+
+    &--invalid {
+      border-color: var(--color-danger);
+    }
+  }
+
+  &__prefix {
+    display: flex;
+    flex: none;
+    align-items: center;
+    padding: 0 var(--space-2) 0 10px;
+    border-right: 1px solid var(--color-border);
+    background: var(--color-bg-subtle);
+    color: var(--color-text-muted);
+  }
+
+  &__name-input {
+    flex: 1;
+    min-width: 0;
+    padding: 0 10px;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--color-text);
+    font-size: var(--font-size-md);
+    user-select: text;
+  }
+
+  &__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  &__chip {
+    display: inline-flex;
+    align-items: center;
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 13px;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    cursor: pointer;
+
+    &:hover:not([aria-pressed='true']) {
+      background: var(--color-bg-hover);
+    }
+
+    &[aria-pressed='true'] {
+      border-color: var(--color-accent);
+      background: color-mix(in srgb, var(--color-accent) 10%, var(--color-bg));
+      color: var(--color-accent);
+      font-weight: 500;
+    }
+
+    &--add {
+      border-style: dashed;
+      color: var(--color-text-muted);
+    }
+  }
+
+  &__own {
+    width: 140px;
+    height: 26px;
+    border-radius: 13px;
+    font-size: var(--font-size-sm);
+  }
+
+  &__row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 20px;
+  }
+
+  &__attempts {
+    align-self: flex-start;
+
+    .view-switch__option {
+      min-width: 36px;
+      height: 28px;
+    }
+  }
+
+  &__best {
+    max-width: 150px;
+  }
+
+  // Een legend is geen flex-item: de ruimte eronder komt niet van gap.
+  &__starts > legend {
+    margin-bottom: 6px;
+  }
+
+  &__start {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr);
+    align-items: center;
+    gap: 2px 10px;
+    padding: var(--space-2) 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    cursor: pointer;
+
+    &--on {
+      border-color: var(--color-accent);
+      background: color-mix(in srgb, var(--color-accent) 6%, var(--color-bg));
+    }
+
+    input {
+      margin: 0;
+      accent-color: var(--color-accent);
+    }
+  }
+
+  &__start-title {
+    font-weight: 500;
+  }
+
+  &__start-line {
+    grid-column: 2;
+    color: var(--color-text-muted);
+    font-size: 11.5px;
+  }
+
+  &__default {
+    margin-left: 6px;
+    color: var(--color-success);
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  &__foot {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) 20px;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-bg-subtle);
+  }
+
+  &__summary {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
