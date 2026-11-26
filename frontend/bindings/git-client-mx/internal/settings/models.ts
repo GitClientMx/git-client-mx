@@ -223,6 +223,12 @@ export class PromptRecord {
     "path": string;
 
     /**
+     * Base is de tip van de branch toen de opdracht werd bewaard; leeg bij een branch buiten de app. Een
+     * branch waarvan de tip nog Base is, heeft geen eigen werk en telt niet als "in main gemerged".
+     */
+    "base"?: string;
+
+    /**
      * Task is de opdracht, door internal/redact en ingekort.
      */
     "task": string;
@@ -249,6 +255,12 @@ export class PromptRecord {
      */
     "rounds": number;
     "finished": Date;
+
+    /**
+     * Outside zegt dat de branch buiten de merge-wachtrij in main belandde: de app zag het achteraf, en weet
+     * niet hoeveel herstelrondes er waren. Zo'n opdracht telt als afgerond maar niet als "zonder herstelronde".
+     */
+    "outside"?: boolean;
 
     /** Creates a new PromptRecord instance. */
     constructor($$source: Partial<PromptRecord> = {}) {
@@ -290,14 +302,14 @@ export class PromptRecord {
      * Creates a new PromptRecord instance from a string or object.
      */
     static createFrom($$source: any = {}): PromptRecord {
-        const $$createField6_0 = $Create.DateFromTime;
-        const $$createField9_0 = $Create.DateFromTime;
+        const $$createField7_0 = $Create.DateFromTime;
+        const $$createField10_0 = $Create.DateFromTime;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("created" in $$parsedSource) {
-            $$parsedSource["created"] = $$createField6_0($$parsedSource["created"]);
+            $$parsedSource["created"] = $$createField7_0($$parsedSource["created"]);
         }
         if ("finished" in $$parsedSource) {
-            $$parsedSource["finished"] = $$createField9_0($$parsedSource["finished"]);
+            $$parsedSource["finished"] = $$createField10_0($$parsedSource["finished"]);
         }
         return new PromptRecord($$parsedSource as Partial<PromptRecord>);
     }

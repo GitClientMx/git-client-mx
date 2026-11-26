@@ -1,7 +1,7 @@
 import { PromptLabel, PromptLabelModel, PromptRecord, PromptSuggestion } from '../../core/wails/backend';
 
 /** De uitkomsten waarop de bibliotheek filtert; `all` toont alles. */
-export type PromptOutcome = 'open' | 'clean' | 'repaired' | 'rejected';
+export type PromptOutcome = 'open' | 'clean' | 'repaired' | 'rejected' | 'outside';
 
 /** Een stuk van een opdracht: gewone tekst, of een `{plaats}`-veld dat de gebruiker nog invult. */
 export interface PromptPart {
@@ -17,6 +17,10 @@ export function outcomeOf(record: PromptRecord): PromptOutcome {
 
   if (record.outcome === 'rejected') {
     return 'rejected';
+  }
+
+  if (record.outcome === 'merged' && record.outside) {
+    return 'outside';
   }
 
   if (record.outcome === 'merged') {
@@ -36,6 +40,8 @@ export function outcomeText(record: PromptRecord): string {
       return `Merged after ${record.rounds} ${record.rounds === 1 ? 'round' : 'rounds'}`;
     case 'rejected':
       return 'Rejected';
+    case 'outside':
+      return 'Merged outside the queue';
     default:
       return 'Open';
   }
@@ -51,6 +57,8 @@ export function outcomeFilterName(outcome: PromptOutcome | 'all'): string {
       return 'With rounds';
     case 'rejected':
       return 'Rejected';
+    case 'outside':
+      return 'Outside the queue';
     case 'open':
       return 'Open';
     default:

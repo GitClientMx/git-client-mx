@@ -127,6 +127,32 @@
           <p class="prompt-library__hint">Give a task a kind with + kind, so tasks of the same kind can be compared later.</p>
         }
 
+        <div class="prompt-library__card prompt-library__settings">
+          <h4 class="prompt-library__subtitle">Threshold</h4>
+          <label class="prompt-library__hint">
+            Compare from
+            <input
+              class="prompt-library__number"
+              type="number"
+              min="1"
+              max="100"
+              aria-label="Finished tasks needed before the counts say something"
+              [value]="prompts.minSample()"
+              [disabled]="prompts.busy()"
+              (change)="changeMinSample($event)"
+            />
+            finished tasks. Empty goes back to the default.
+          </label>
+        </div>
+
+        <div class="prompt-library__card prompt-library__add">
+          <h4 class="prompt-library__subtitle">A branch from outside the app</h4>
+          <span class="prompt-library__hint">Add a local branch you made yourself, with a kind, so it counts too. Its commit messages become the task.</span>
+          <input #branch class="prompt-library__label-input" placeholder="branch" aria-label="Branch name" spellcheck="false" autocomplete="off" />
+          <input #kind class="prompt-library__label-input" list="prompt-library-labels" placeholder="+ kind" aria-label="Kind of task for this branch" maxlength="30" spellcheck="false" autocomplete="off" />
+          <button type="button" class="button button--small" [disabled]="prompts.busy()" (click)="addBranch(branch, kind)">Add branch</button>
+        </div>
+
         <p class="prompt-library__hint">Nothing here says which task is better: it only counts how tasks ended.</p>
       </aside>
     </div>

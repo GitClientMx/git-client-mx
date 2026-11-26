@@ -8823,6 +8823,12 @@ export class PromptCounts {
     "repaired": number;
     "rejected": number;
 
+    /**
+     * Outside zijn de opdrachten waarvan de branch buiten de wachtrij in main belandde: gemerged, maar het
+     * aantal herstelrondes is onbekend, dus ze tellen niet als Clean en niet als Repaired.
+     */
+    "outside": number;
+
     /** Creates a new PromptCounts instance. */
     constructor($$source: Partial<PromptCounts> = {}) {
         if (!("open" in $$source)) {
@@ -8836,6 +8842,9 @@ export class PromptCounts {
         }
         if (!("rejected" in $$source)) {
             this["rejected"] = 0;
+        }
+        if (!("outside" in $$source)) {
+            this["outside"] = 0;
         }
 
         Object.assign(this, $$source);
@@ -8864,10 +8873,15 @@ export class PromptLabel {
     "clean": number;
     "repaired": number;
     "rejected": number;
+
+    /**
+     * Outside zijn de opdrachten die buiten de wachtrij landden (aantal herstelrondes onbekend).
+     */
+    "outside": number;
     "finished": number;
 
     /**
-     * Enough zegt of Finished de drempel MinPromptSample haalt; zo niet, dan zijn de aantallen te klein.
+     * Enough zegt of Finished de drempel van de repository haalt (standaard MinPromptSample); zo niet, dan zijn de aantallen te klein.
      */
     "enough": boolean;
 
@@ -8897,6 +8911,9 @@ export class PromptLabel {
         if (!("rejected" in $$source)) {
             this["rejected"] = 0;
         }
+        if (!("outside" in $$source)) {
+            this["outside"] = 0;
+        }
         if (!("finished" in $$source)) {
             this["finished"] = 0;
         }
@@ -8914,10 +8931,10 @@ export class PromptLabel {
      * Creates a new PromptLabel instance from a string or object.
      */
     static createFrom($$source: any = {}): PromptLabel {
-        const $$createField8_0 = $$createType141;
+        const $$createField9_0 = $$createType141;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("models" in $$parsedSource) {
-            $$parsedSource["models"] = $$createField8_0($$parsedSource["models"]);
+            $$parsedSource["models"] = $$createField9_0($$parsedSource["models"]);
         }
         return new PromptLabel($$parsedSource as Partial<PromptLabel>);
     }

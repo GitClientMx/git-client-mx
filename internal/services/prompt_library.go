@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -44,6 +45,18 @@ type PromptStore interface {
 	SetPromptRecords(repository string, records []settings.PromptRecord) error
 }
 
+// PromptSampleStore is de store die ook de drempel per repository bewaart. Het is een aparte interface:
+// een store zonder deze methoden houdt de standaard MinPromptSample.
+type PromptSampleStore interface {
+	PromptMinSample(repository string) (int, error)
+	SetPromptMinSample(repository string, n int) error
+}
+
+const (
+	// MaxPromptMinSample is de hoogste drempel die de gebruiker kan instellen.
+	MaxPromptMinSample = 100
+)
+
 // PromptCounts telt de opdrachten per uitkomst.
 type PromptCounts struct {
 	Open int `json:"open"`
@@ -51,6 +64,9 @@ type PromptCounts struct {
 	Clean    int `json:"clean"`
 	Repaired int `json:"repaired"`
 	Rejected int `json:"rejected"`
+	// Outside zijn de opdrachten waarvan de branch buiten de wachtrij in main belandde: gemerged, maar het
+	// aantal herstelrondes is onbekend, dus ze tellen niet als Clean en niet als Repaired.
+	Outside int `json:"outside"`
 }
 
 // PromptLibrary is de bibliotheek van een repository.
@@ -112,7 +128,52 @@ func (s *PromptService) List(ctx context.Context, root string) (PromptLibrary, e
 		return PromptLibrary{}, &Error{Code: CodeInternal, Detail: err.Error()}
 	}
 
-	return PromptLibraryOf(records), nil
+	records = s.reconcile(ctx, main, root, records)
+
+	return PromptLibraryWith(records, s.minSample(main)), nil
+}
+
+// MinSample is de drempel van de repository in root: hoeveel afgeronde opdrachten de aantallen minstens
+// nodig hebben. Zonder eigen instelling is dat MinPromptSample.
+func (s *PromptService) MinSample(ctx context.Context, root string) (int, error) {
+	main, err := s.mainOf(ctx, root)
+	if err != nil {
+		return 0, err
+	}
+
+	return s.minSample(main), nil
+}
+
+// SetMinSample stelt de drempel van de repository in root in, van 1 tot MaxPromptMinSample; 0 zet hem
+// terug op de standaard.
+func (s *PromptService) SetMinSample(ctx context.Context, root string, n int) error {
+	main, err := s.mainOf(ctx, root)
+	if err != nil {
+		return err
+	}
+	if n < 0 || n > MaxPromptMinSample {
+		return invalidArgument(fmt.Sprintf("the threshold is 1 to %d, or 0 for the default", MaxPromptMinSample))
+	}
+	store, ok := s.store.(PromptSampleStore)
+	if !ok {
+		return &Error{Code: CodeUnsupported, Detail: "the threshold can only be changed in the desktop app"}
+	}
+	if err := store.SetPromptMinSample(main, n); err != nil {
+		return &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+
+	return nil
+}
+
+// minSample is de drempel van de repository met hoofdwerkmap main; de standaard als er geen is.
+func (s *PromptService) minSample(main string) int {
+	if store, ok := s.store.(PromptSampleStore); ok {
+		if n, err := store.PromptMinSample(main); err == nil && n > 0 {
+			return min(n, MaxPromptMinSample)
+		}
+	}
+
+	return MinPromptSample
 }
 
 // Remove haalt de opdracht met id uit de bibliotheek.
@@ -135,7 +196,13 @@ func (s *PromptService) Remove(ctx context.Context, root, id string) error {
 // PromptLibraryOf zet records (de oudste eerst) om naar de bibliotheek voor de gebruiker: de nieuwste
 // eerst, met de aantallen per uitkomst. Vaste telling, geen oordeel.
 func PromptLibraryOf(records []settings.PromptRecord) PromptLibrary {
-	library := PromptLibrary{Records: slices.Clone(records), MinSample: MinPromptSample}
+	return PromptLibraryWith(records, MinPromptSample)
+}
+
+// PromptLibraryWith is PromptLibraryOf met een eigen drempel minSample (minstens 1).
+func PromptLibraryWith(records []settings.PromptRecord, minSample int) PromptLibrary {
+	minSample = max(minSample, 1)
+	library := PromptLibrary{Records: slices.Clone(records), MinSample: minSample}
 	slices.Reverse(library.Records)
 	if library.Records == nil {
 		library.Records = []settings.PromptRecord{}
@@ -145,6 +212,8 @@ func PromptLibraryOf(records []settings.PromptRecord) PromptLibrary {
 		switch {
 		case r.Outcome == PromptRejected:
 			library.Counts.Rejected++
+		case r.Outcome == PromptMerged && r.Outside:
+			library.Counts.Outside++
 		case r.Outcome == PromptMerged && r.Rounds == 0:
 			library.Counts.Clean++
 		case r.Outcome == PromptMerged:
@@ -153,9 +222,9 @@ func PromptLibraryOf(records []settings.PromptRecord) PromptLibrary {
 			library.Counts.Open++
 		}
 	}
-	library.Finished = library.Counts.Clean + library.Counts.Repaired + library.Counts.Rejected
-	library.Enough = library.Finished >= MinPromptSample
-	library.Labels, library.Suggestions = labelsOf(records)
+	library.Finished = library.Counts.Clean + library.Counts.Repaired + library.Counts.Rejected + library.Counts.Outside
+	library.Enough = library.Finished >= minSample
+	library.Labels, library.Suggestions = labelsOf(records, minSample)
 	if library.Suggestions == nil {
 		library.Suggestions = []PromptSuggestion{}
 	}
@@ -177,10 +246,16 @@ func (s *PromptService) recordTask(ctx context.Context, root, task, label string
 		now := time.Now().UTC()
 		err = s.update(main, func(records []settings.PromptRecord) ([]settings.PromptRecord, error) {
 			for i, branch := range branches {
+				// Zonder Base (git faalde) blijft de opdracht open: reconcile laat zo'n regel met rust.
+				base, err := s.workspace.git.ResolveCommit(ctx, root, "refs/heads/"+branch)
+				if err != nil {
+					slog.Warn("prompt library", "action", "resolve base", "branch", branch, "error", err)
+					base = ""
+				}
 				// Een branch die er opnieuw met dezelfde naam komt, vervangt zijn oude regel.
 				records = slices.DeleteFunc(records, func(r settings.PromptRecord) bool { return r.Branch == branch })
 				records = append(records, settings.PromptRecord{
-					ID: lessonID(), Branch: branch, Path: paths[i], Task: task, Label: label, Created: now, Outcome: PromptOpen,
+					ID: lessonID(), Branch: branch, Path: paths[i], Base: base, Task: task, Label: label, Created: now, Outcome: PromptOpen,
 				})
 			}
 			if len(records) > MaxPromptRecords {

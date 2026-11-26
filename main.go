@@ -293,6 +293,7 @@ func main() {
 	// controlecommando per repository uit de instellingen.
 	semantic := services.NewSemanticService(workspace, worktrees, store, runShell, notifier)
 	lessons = services.NewLessonService(workspace, store, queue)
+	services.RecordReviewLessons(localReviews, lessons)
 	// De promptbibliotheek: opdracht, model en uitkomst van elke agent-branch, lokaal per repository.
 	prompts := services.NewPromptService(workspace, store, worktrees, queue)
 	services.RecordModels(terminals, prompts)

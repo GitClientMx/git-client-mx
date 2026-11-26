@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -18,6 +19,7 @@ import (
 
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/redact"
+	"git-client-mx/internal/settings"
 )
 
 // Inline review op de diff van een agent-branch (nice 65): de gebruiker schrijft commentaar bij een regel, de app bewaart het
@@ -86,6 +88,8 @@ type localReviewFile struct {
 type LocalReviewService struct {
 	workspace *Workspace
 	worktrees *WorktreeService
+	// lessons noteert wat de gebruiker de agent meegeeft (zie RecordReviewLessons); nil noteert niets.
+	lessons *LessonService
 
 	// mu serialiseert het lezen en schrijven van de bestanden.
 	mu sync.Mutex
@@ -276,6 +280,8 @@ func (s *LocalReviewService) Send(ctx context.Context, root, path string, ids []
 		return FeedbackDelivery{}, err
 	}
 
+	s.noteComments(ctx, root, branch, chosen)
+
 	delivery := FeedbackDelivery{Prompt: localReviewPrompt(branch, chosen, "")}
 	if s.worktrees == nil || s.worktrees.terminals == nil {
 		return delivery, nil
@@ -286,6 +292,47 @@ func (s *LocalReviewService) Send(ctx context.Context, root, path string, ids []
 	delivery.Terminal, delivery.Sent = terminal.ID, sent
 
 	return delivery, nil
+}
+
+// RecordReviewLessons laat de opmerkingen die met Send to agent gaan een gebeurtenis worden in de leerlus
+// (docs/nice/leerlus.md, 62). Een functie en geen methode van een service: zo wordt hij geen binding.
+func RecordReviewLessons(reviews *LocalReviewService, lessons *LessonService) {
+	if reviews != nil {
+		reviews.lessons = lessons
+	}
+}
+
+// noteComments legt de verstuurde gesprekken vast als één gebeurtenis: de tekst van de gebruiker en de
+// bestanden waar de opmerkingen bij staan. Een fout houdt het versturen niet tegen; hij komt in het log.
+func (s *LocalReviewService) noteComments(ctx context.Context, root, branch string, chosen []ReviewThread) {
+	if s.lessons == nil {
+		return
+	}
+
+	var notes, files []string
+	for _, thread := range chosen {
+		for _, comment := range thread.Comments {
+			if comment.Author == localAuthor {
+				notes = append(notes, comment.Body)
+			}
+		}
+		if thread.Path != "" && !slices.Contains(files, thread.Path) {
+			files = append(files, thread.Path)
+		}
+	}
+	if len(notes) == 0 {
+		return
+	}
+
+	main, err := s.lessons.mainOf(ctx, root)
+	if err == nil {
+		err = s.lessons.record(main, settings.LessonEvent{
+			Kind: LessonComment, Branch: branch, Note: strings.Join(notes, "\n\n"), Files: files, Smells: []string{},
+		})
+	}
+	if err != nil {
+		slog.Warn("lessons", "action", "review comments", "branch", branch, "error", err)
+	}
 }
 
 // asReview is het gesprek in de vorm van de bouwer van de opdracht.

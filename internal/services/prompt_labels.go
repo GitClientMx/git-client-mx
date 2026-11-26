@@ -37,8 +37,10 @@ type PromptLabel struct {
 	Clean    int `json:"clean"`
 	Repaired int `json:"repaired"`
 	Rejected int `json:"rejected"`
+	// Outside zijn de opdrachten die buiten de wachtrij landden (aantal herstelrondes onbekend).
+	Outside  int `json:"outside"`
 	Finished int `json:"finished"`
-	// Enough zegt of Finished de drempel MinPromptSample haalt; zo niet, dan zijn de aantallen te klein.
+	// Enough zegt of Finished de drempel van de repository haalt (standaard MinPromptSample); zo niet, dan zijn de aantallen te klein.
 	Enough bool `json:"enough"`
 	// Models zijn de modellen die bij dit label bekend zijn, de meest gebruikte eerst. Opdrachten
 	// zonder bekend model tellen wel in het label maar staan hier niet.
@@ -84,7 +86,7 @@ func (s *PromptService) SetLabel(ctx context.Context, root, id, label string) er
 
 // labelsOf telt de opdrachten per label, en geeft de suggesties voor de labels die er genoeg
 // gegevens voor hebben. Opdrachten zonder label doen niet mee.
-func labelsOf(records []settings.PromptRecord) ([]PromptLabel, []PromptSuggestion) {
+func labelsOf(records []settings.PromptRecord, minSample int) ([]PromptLabel, []PromptSuggestion) {
 	byLabel := map[string]*PromptLabel{}
 	byModel := map[string]map[string]*PromptLabelModel{}
 
@@ -100,10 +102,12 @@ func labelsOf(records []settings.PromptRecord) ([]PromptLabel, []PromptSuggestio
 		}
 		l.Total++
 
-		clean := r.Outcome == PromptMerged && r.Rounds == 0
+		clean := r.Outcome == PromptMerged && r.Rounds == 0 && !r.Outside
 		switch {
 		case r.Outcome == PromptRejected:
 			l.Rejected++
+		case r.Outcome == PromptMerged && r.Outside:
+			l.Outside++
 		case clean:
 			l.Clean++
 		case r.Outcome == PromptMerged:
@@ -129,11 +133,11 @@ func labelsOf(records []settings.PromptRecord) ([]PromptLabel, []PromptSuggestio
 	labels := make([]PromptLabel, 0, len(byLabel))
 	var suggestions []PromptSuggestion
 	for name, l := range byLabel {
-		l.Finished = l.Clean + l.Repaired + l.Rejected
-		l.Enough = l.Finished >= MinPromptSample
+		l.Finished = l.Clean + l.Repaired + l.Rejected + l.Outside
+		l.Enough = l.Finished >= minSample
 		l.Models = []PromptLabelModel{}
 		for _, m := range byModel[name] {
-			m.Enough = m.Finished >= MinPromptSample
+			m.Enough = m.Finished >= minSample
 			l.Models = append(l.Models, *m)
 		}
 		slices.SortFunc(l.Models, func(a, b PromptLabelModel) int {

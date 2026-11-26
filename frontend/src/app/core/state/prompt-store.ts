@@ -6,7 +6,7 @@ import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
 
 /** De bibliotheek voordat er iets geladen is. */
-const EMPTY: PromptCounts = { open: 0, clean: 0, repaired: 0, rejected: 0 };
+const EMPTY: PromptCounts = { open: 0, clean: 0, repaired: 0, rejected: 0, outside: 0 };
 
 /**
  * De promptbibliotheek (`PromptService` in Go): per repository de opdracht van elke agent-branch met
@@ -100,6 +100,34 @@ export class PromptStore {
     }
 
     const result = await this.action.run(() => this.backend.setPromptLabel(root, record.id, label), { after: () => this.load() });
+
+    return result.ok;
+  }
+
+  /** Stelt de drempel in (1 tot 100); 0 zet hem terug op de standaard. */
+  async setMinSample(n: number): Promise<boolean> {
+
+    const root = this.root();
+
+    if (root === null || this.action.busy()) {
+      return false;
+    }
+
+    const result = await this.action.run(() => this.backend.setPromptMinSample(root, n), { after: () => this.load() });
+
+    return result.ok;
+  }
+
+  /** Zet een branch die niet via de app ontstond in de bibliotheek, met een label (mag leeg zijn). */
+  async addBranch(branch: string, label: string): Promise<boolean> {
+
+    const root = this.root();
+
+    if (root === null || this.action.busy()) {
+      return false;
+    }
+
+    const result = await this.action.run(() => this.backend.addPromptBranch(root, branch, label), { after: () => this.load() });
 
     return result.ok;
   }
