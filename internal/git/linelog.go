@@ -1,6 +1,7 @@
 package git
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -57,6 +58,14 @@ const lineLogFields = 6
 // Dat kan traag zijn: git leest daarvoor de diff van elke commit van het bestand. Breek af met
 // ctx.
 func (r *Runner) LineLog(ctx context.Context, root, path, rev string, lines LineRange, limit int) ([]LineCommit, error) {
+	return r.LineLogCounting(ctx, root, path, rev, lines, limit, nil)
+}
+
+// LineLogCounting is LineLog, en roept found aan met het aantal commits dat git tot nu toe vond,
+// elke keer dat dat getal groeit. Git weet vooraf niet hoeveel het er worden; een teller van wat
+// er al is, is de enige voortgang die er te geven is. found draait op de goroutine die de
+// uitvoer van git leest en mag dus niet blokkeren.
+func (r *Runner) LineLogCounting(ctx context.Context, root, path, rev string, lines LineRange, limit int, found func(count int)) ([]LineCommit, error) {
 	if !ValidRevision(rev) {
 		return nil, ErrInvalidRevision
 	}
@@ -76,12 +85,33 @@ func (r *Runner) LineLog(ctx context.Context, root, path, rev string, lines Line
 	}
 	args = append(args, "--end-of-options", rev)
 
-	out, err := r.Read(ctx, root, args...)
+	var out []byte
+	if found == nil {
+		out, err = r.Read(ctx, root, args...)
+	} else {
+		out, err = r.ReadTee(ctx, root, &commitCounter{found: found}, args...)
+	}
 	if err != nil {
 		return nil, err
 	}
 
 	return parseLineLog(out)
+}
+
+// commitCounter telt de commits in de uitvoer van LineLog terwijl die binnenkomt: elke commit
+// begint met een RS (0x1e), dat verder nergens in de uitvoer voorkomt.
+type commitCounter struct {
+	count int
+	found func(count int)
+}
+
+func (c *commitCounter) Write(p []byte) (int, error) {
+	if added := bytes.Count(p, []byte{0x1e}); added > 0 {
+		c.count += added
+		c.found(c.count)
+	}
+
+	return len(p), nil
 }
 
 // lineSpec is het argument van -L: "<start>,<eind>:<pad>" of ":<functie>:<pad>". Het pad mag een

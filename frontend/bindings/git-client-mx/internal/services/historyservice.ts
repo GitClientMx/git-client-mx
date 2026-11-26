@@ -154,6 +154,16 @@ export function LineHistory(root: string, query: $models.LineHistoryQuery): $Can
 }
 
 /**
+ * LineHistoryProgress geeft hoeveel commits de laatste LineHistory van root tot nu toe vond. De
+ * frontend vraagt dit tijdens het zoeken, want git geeft geen totaal; 0 als er niets liep.
+ */
+export function LineHistoryProgress(root: string): $CancellablePromise<$models.LineProgress> {
+    return $Call.ByID(3942686314, root).then(($result: any) => {
+        return $$createType9($result);
+    });
+}
+
+/**
  * Log geeft limit commits vanaf offset. Pagina's na elkaar opvragen (offset 0, dan waar de vorige
  * ophield) is snel; een andere offset rekent de graph vanaf het begin opnieuw uit. Afbreken kan
  * via ctx (in de frontend: de promise annuleren); dat stopt ook git.
@@ -174,7 +184,7 @@ export function Log(root: string, query: $models.HistoryQuery, offset: number, l
  */
 export function PredictMergeOf(root: string, into: string, ref: string): $CancellablePromise<$models.MergeTrial> {
     return $Call.ByID(2104847659, root, into, ref).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType10($result);
     });
 }
 
@@ -185,7 +195,7 @@ export function PredictMergeOf(root: string, into: string, ref: string): $Cancel
  */
 export function Reflog(root: string): $CancellablePromise<$models.Reflog> {
     return $Call.ByID(2414097840, root).then(($result: any) => {
-        return $$createType10($result);
+        return $$createType11($result);
     });
 }
 
@@ -195,7 +205,7 @@ export function Reflog(root: string): $CancellablePromise<$models.Reflog> {
  */
 export function SearchProgress(root: string): $CancellablePromise<$models.SearchProgress> {
     return $Call.ByID(1693537866, root).then(($result: any) => {
-        return $$createType11($result);
+        return $$createType12($result);
     });
 }
 
@@ -209,6 +219,7 @@ const $$createType5 = $models.Comparison.createFrom;
 const $$createType6 = $Create.Array($Create.Any);
 const $$createType7 = $models.LineSpan.createFrom;
 const $$createType8 = $models.LineHistory.createFrom;
-const $$createType9 = $models.MergeTrial.createFrom;
-const $$createType10 = $models.Reflog.createFrom;
-const $$createType11 = $models.SearchProgress.createFrom;
+const $$createType9 = $models.LineProgress.createFrom;
+const $$createType10 = $models.MergeTrial.createFrom;
+const $$createType11 = $models.Reflog.createFrom;
+const $$createType12 = $models.SearchProgress.createFrom;

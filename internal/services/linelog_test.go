@@ -217,3 +217,33 @@ func TestLineHistoryService(t *testing.T) {
 		assertCode(t, err, CodeInvalidArgument)
 	}
 }
+
+func TestLineHistoryProgressCountsTheFoundCommits(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	history := NewHistoryService(e.repos.workspace)
+
+	if progress := history.LineHistoryProgress(e.root); progress.Found != 0 {
+		t.Fatalf("before any search: %+v", progress)
+	}
+
+	for i := 1; i <= 7; i++ {
+		e.commit("a.txt", strings.Repeat("x", i)+"\n")
+	}
+	result, err := history.LineHistory(context.Background(), e.root, LineHistoryQuery{Path: "a.txt", Rev: "HEAD", Start: 1, End: 1})
+	if err != nil || len(result.Commits) != 7 {
+		t.Fatalf("history: %v, %d commits", err, len(result.Commits))
+	}
+	if progress := history.LineHistoryProgress(e.root); progress.Found != 7 {
+		t.Errorf("after the search: %+v, want 7 found", progress)
+	}
+
+	// Een nieuwe vraag begint opnieuw te tellen.
+	if _, err := history.LineHistory(context.Background(), e.root, LineHistoryQuery{Path: "a.txt", Rev: "HEAD", Start: 9, End: 9}); err == nil {
+		t.Fatal("a line outside the file should fail")
+	}
+	if progress := history.LineHistoryProgress(e.root); progress.Found != 0 {
+		t.Errorf("after a failed search: %+v, want 0", progress)
+	}
+}

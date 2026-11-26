@@ -265,6 +265,7 @@ export {
     LineHistory,
     LineHistoryQuery,
     LineKind,
+    LineProgress,
     LineSelection,
     LineSpan,
     LocalThread,

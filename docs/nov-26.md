@@ -384,7 +384,7 @@ Bron: [toekomst/README.md](toekomst/README.md), met de voorstellen in
 
 Bron: [ROADMAP.md](ROADMAP.md).
 
-### E1. Voortgang tijdens `log -L` (32, S)
+### E1. Voortgang tijdens `log -L` (32, S) — klaar (26 nov. 2026, issue 54)
 
 - **Nu:** `LineHistory` (`internal/services/linelog.go`) geeft pas iets terug als hij klaar is.
   Zoeken met `-S` toont wel voortgang (`SearchProgress` in `searchscan.go`).

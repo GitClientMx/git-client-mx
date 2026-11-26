@@ -1351,6 +1351,7 @@ export function createFakeBackend(): FakeBackend {
     blame: vi.fn<Backend['blame']>((_root, path, rev) =>
       Promise.resolve({ path, rev, lines: [], commits: [], ignoreRevsFile: false, ignoredRevs: false, ignoreRevsProblem: '' }),
     ),
+    lineHistoryProgress: vi.fn<Backend['lineHistoryProgress']>().mockResolvedValue({ found: 0 }),
     lineHistory: vi.fn<Backend['lineHistory']>(() => operation({ start: 0, end: 0, commits: [], more: false, uncommitted: false })),
     indexLinesAtHead: vi.fn<Backend['indexLinesAtHead']>((_root, _path, start, end) => Promise.resolve({ start, end })),
     reflog: vi.fn<Backend['reflog']>().mockResolvedValue({ entries: [], limited: false }),

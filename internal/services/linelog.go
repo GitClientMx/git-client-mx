@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"time"
 
 	"git-client-mx/internal/git"
@@ -46,6 +47,13 @@ type LineCommit struct {
 	Diff FileDiff `json:"diff"`
 }
 
+// LineProgress is hoe ver een LineHistory is. Git weet vooraf niet hoeveel commits er komen, dus er
+// is geen totaal: alleen wat er al gevonden is.
+type LineProgress struct {
+	// Found is het aantal commits dat git tot nu toe vond.
+	Found int `json:"found"`
+}
+
 // LineHistory zijn de commits die een stel regels veranderden, de nieuwste eerst.
 type LineHistory struct {
 	// Start en End zijn de gevolgde regels in de commit waar de geschiedenis begint: bij de
@@ -84,6 +92,20 @@ func (s *HistoryService) IndexLinesAtHead(ctx context.Context, root, path string
 	}
 
 	return LineSpan{Start: headStart, End: headEnd}, nil
+}
+
+// LineHistoryProgress geeft hoeveel commits de laatste LineHistory van root tot nu toe vond. De
+// frontend vraagt dit tijdens het zoeken, want git geeft geen totaal; 0 als er niets liep.
+func (s *HistoryService) LineHistoryProgress(root string) LineProgress {
+	s.searchMu.Lock()
+	found := s.lineFound[root]
+	s.searchMu.Unlock()
+
+	if found == nil {
+		return LineProgress{}
+	}
+
+	return LineProgress{Found: int(found.Load())}
 }
 
 // LineHistory geeft de commits die precies deze regels veranderden (`git log -L`), met per commit
@@ -138,8 +160,14 @@ func (s *HistoryService) LineHistory(ctx context.Context, root string, query Lin
 	}
 	result.Start, result.End = lines.Start, lines.End
 
+	// Een nieuwe teller per aanroep: een afgebroken aanroep die nog even doortelt, raakt de nieuwe niet.
+	found := &atomic.Int64{}
+	s.searchMu.Lock()
+	s.lineFound[root] = found
+	s.searchMu.Unlock()
+
 	// Eén meer dan de grens: zo is te zien of er meer zijn.
-	commits, err := s.workspace.git.LineLog(ctx, root, query.Path, rev, lines, MaxLineCommits+1)
+	commits, err := s.workspace.git.LineLogCounting(ctx, root, query.Path, rev, lines, MaxLineCommits+1, func(count int) { found.Store(int64(count)) })
 	switch {
 	case errors.Is(err, git.ErrInvalidLineRange):
 		return LineHistory{}, invalidArgument("invalid line range")

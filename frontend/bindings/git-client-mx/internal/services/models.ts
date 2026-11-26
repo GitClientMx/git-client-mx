@@ -6738,6 +6738,34 @@ export enum LineKind {
 };
 
 /**
+ * LineProgress is hoe ver een LineHistory is. Git weet vooraf niet hoeveel commits er komen, dus er
+ * is geen totaal: alleen wat er al gevonden is.
+ */
+export class LineProgress {
+    /**
+     * Found is het aantal commits dat git tot nu toe vond.
+     */
+    "found": number;
+
+    /** Creates a new LineProgress instance. */
+    constructor($$source: Partial<LineProgress> = {}) {
+        if (!("found" in $$source)) {
+            this["found"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new LineProgress instance from a string or object.
+     */
+    static createFrom($$source: any = {}): LineProgress {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new LineProgress($$parsedSource as Partial<LineProgress>);
+    }
+}
+
+/**
  * LineSelection kiest regels uit één hunk van de diff die de frontend toont.
  */
 export class LineSelection {
