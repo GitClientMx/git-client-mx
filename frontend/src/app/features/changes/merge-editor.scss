@@ -64,6 +64,15 @@
     font-weight: 400;
   }
 
+  // Eén zin van Claude onder het resultaat: waarom het conflict zo is opgelost.
+  &__why {
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    border-bottom: 1px solid var(--color-border);
+    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+    font-size: var(--font-size-sm);
+  }
+
   &__editor {
     flex: 1;
     min-height: 0;
@@ -93,7 +102,21 @@
     border-right: 0;
   }
 
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding-right: var(--space-2);
+  }
+
+  &__take {
+    flex: none;
+    margin-left: auto;
+  }
+
   &__title {
+    flex: 1;
+    min-width: 0;
     overflow: hidden;
     padding: var(--space-1) var(--space-2);
     font-size: var(--font-size-sm);
@@ -145,15 +168,15 @@
     white-space: pre;
   }
 
-  &--ours &__title {
+  &--ours &__head {
     background: var(--color-diff-hunk-bg);
   }
 
-  &--base &__title {
+  &--base &__head {
     background: var(--color-bg-sunken);
   }
 
-  &--theirs &__title {
+  &--theirs &__head {
     background: var(--color-diff-added-bg);
   }
 }

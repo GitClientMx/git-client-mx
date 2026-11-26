@@ -2,8 +2,11 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
+import { Clipboard } from '@angular/cdk/clipboard';
 import { ChangeKind, ConflictKind } from '../../core/wails/backend';
-import { createFakeBackend, FakeBackend, file, HEAD, provideFakeBackend, REPOSITORY, runningOperation, status } from '../../testing/fake-backend';
+import {
+  agentWorktree, createFakeBackend, FakeBackend, file, HEAD, provideFakeBackend, REPOSITORY, runningOperation, status, worktreeList,
+} from '../../testing/fake-backend';
 import { ConflictDossier } from './conflict-dossier';
 
 describe('ConflictDossier', () => {
@@ -45,6 +48,27 @@ describe('ConflictDossier', () => {
     expect(root.querySelector('.decision__text')?.textContent?.trim()).toBe('1 file left to resolve');
     expect(text(root, '.decision .button')).toEqual(['Abort merge…', 'Complete merge']);
     expect(root.querySelector<HTMLButtonElement>('.decision .button--primary')?.disabled).toBe(true);
+  });
+
+  it('biedt Hand back to <agent> alleen aan in de worktree van een agent, en stuurt het conflict dan als opdracht', async () => {
+    const plain = await render();
+
+    await vi.waitFor(() => expect(plain.querySelector('.decision__text')).not.toBeNull());
+    expect(text(plain, '.decision .button')).not.toContain('Hand back to rate-limit');
+
+    backend.worktrees.mockResolvedValue(worktreeList([agentWorktree('rate-limit', { current: true })]));
+    backend.handBackConflict.mockResolvedValue({ sent: false, terminal: '', prompt: 'Resolve the conflicts in src/api/server.ts' });
+
+    const copy = vi.spyOn(TestBed.inject(Clipboard), 'copy').mockReturnValue(true);
+    const root = await render();
+    const handBack = (): HTMLButtonElement | undefined => [...root.querySelectorAll<HTMLButtonElement>('.decision .button')].find((b) => b.textContent?.includes('Hand back to'));
+
+    await vi.waitFor(() => expect(handBack()?.textContent?.trim()).toBe('Hand back to rate-limit'));
+    handBack()?.click();
+
+    await vi.waitFor(() => expect(backend.handBackConflict).toHaveBeenCalledWith(REPOSITORY.root));
+    expect(copy).toHaveBeenCalledWith('Resolve the conflicts in src/api/server.ts');
+    await vi.waitFor(() => expect(root.querySelector('.decision__text')?.textContent).toContain('Copied the request for rate-limit'));
   });
 
   it('rondt de merge af als er geen conflict meer is', async () => {

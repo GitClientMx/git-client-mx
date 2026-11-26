@@ -1,7 +1,7 @@
 import { ChangeKind, ConflictKind } from '../../core/wails/backend';
 import { stepSummary } from '../../shared/dossier/dossier-step';
 import { file, HEAD, requestInfo, runningOperation, stash, status, worktree } from '../../testing/fake-backend';
-import { notInBase, openRequest, unpushed, workCounts, workEvidence, workSteps } from './work-evidence';
+import { notInBase, openRequest, stashOverlap, unpushed, workCounts, workEvidence, workSteps } from './work-evidence';
 
 const MODIFIED = file('src/a.ts', { unstaged: ChangeKind.ChangeModified });
 const STAGED = file('src/b.ts', { staged: ChangeKind.ChangeAdded });
@@ -12,8 +12,27 @@ describe('work-evidence', () => {
   it('telt gewijzigde, gestagede en nieuwe bestanden, zonder conflicten', () => {
     const conflicted = file('x.ts', { conflict: ConflictKind.ConflictBothModified });
 
-    expect(workCounts(status([MODIFIED, STAGED, NEW, conflicted]))).toEqual({ changed: 3, staged: 1, untracked: 1 });
-    expect(workCounts(null)).toEqual({ changed: 0, staged: 0, untracked: 0 });
+    expect(workCounts(status([MODIFIED, STAGED, NEW, conflicted]))).toEqual({ changed: 3, staged: 1, untracked: 1, kept: 0 });
+    expect(workCounts(null)).toEqual({ changed: 0, staged: 0, untracked: 0, kept: 0 });
+  });
+
+  it('telt wat de gebruiker buiten de commit houdt niet als vergeten, tenzij het toch gestaged is', () => {
+    expect(workCounts(status([MODIFIED, NEW]), ['src/c.ts'])).toEqual({ changed: 1, staged: 0, untracked: 0, kept: 1 });
+    expect(workCounts(status([STAGED]), ['src/b.ts'])).toEqual({ changed: 1, staged: 1, untracked: 0, kept: 0 });
+    expect(stepSummary(workSteps(status([NEW]), undefined, ['src/c.ts']))).toBe('Done');
+  });
+
+  it('zegt dat bestanden buiten de commit blijven, en waarschuwt voor een stash met dezelfde bestanden', () => {
+    const parked = stash({ message: 'half done' });
+    const overlapping = stashOverlap(status([MODIFIED, NEW]), [{ stash: parked, files: ['src/a.ts', 'src/other.ts'] }, { stash: stash({ index: 1, hash: 'd'.repeat(40) }), files: ['elsewhere.ts'] }]);
+
+    expect(overlapping).toEqual([{ stash: parked, paths: ['src/a.ts'] }]);
+
+    const evidence = workEvidence({ status: status([MODIFIED, NEW]), current: worktree(), stashes: [parked], keptOut: ['src/c.ts'], overlapping });
+
+    expect(evidence.map((card) => [card.id, card.tone])).toEqual(expect.arrayContaining([[`stash:${parked.hash}`, 'warning'], ['kept', 'muted']]));
+    expect(evidence.find((card) => card.id === 'kept')?.heading).toBe('1 file kept out of the commit');
+    expect(evidence.find((card) => card.id === 'untracked')).toBeUndefined();
   });
 
   it('zet Staged aan de beurt tot er iets gestaged is, dan Committed, dan Pushed', () => {

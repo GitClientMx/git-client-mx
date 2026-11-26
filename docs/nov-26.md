@@ -173,6 +173,8 @@ bouwstenen in `frontend/src/app/shared/dossier/`.
 
 ### B1. Review-dossier: opmerkingen bij de regel, en "Changed since round 1" (M)
 
+- **Gedaan (26 nov. 2026, #39):** opmerkingen van de gebruiker en bevindingen van Claude staan als rij onder hun regel (`shared/diff/diff-notes.ts`, `dossiers/review-notes.ts`); de knop heet **Changed since last round** (de app kent geen rondenummer) en opent `RoundDiff` met `auto`. Niet gedaan: commentaar schrijven in het dossier zelf, een opmerking over een regel buiten de hunks (die staat alleen in de lijst eronder), en opmerkingen van een forge-review in de diff.
+
 - **Nu:** opmerkingen staan onder de diff. De vergelijking met de vorige ronde bestaat in het
   merge-dossier (`features/review/round-diff.ts`), maar niet als knop in de kop van het materiaal.
 - **Opdracht:**
@@ -183,6 +185,8 @@ bouwstenen in `frontend/src/app/shared/dossier/`.
 - **Raakt:** `review-dossier.*`, `review-evidence.ts`, `features/review/*`.
 
 ### B2. Your work-dossier: voorgestelde commits, Kept out en geparkeerd werk (M)
+
+- **Gedaan (26 nov. 2026, #40):** **Grouped** (`dossiers/work-groups.ts`, op pakketbestanden, documentatie en map; **Stage only these**), **Kept out** (`internal/services/kept_out.go`, in de .git-map) en een kaart voor een van de vijf nieuwste stashes die dezelfde bestanden raakt. Bewust anders: `split.go` herschrijft bestaande commits en past dus niet op ongecommit werk, dus de groepen komen uit een pure functie (geen AI, geen kosten). Niet gedaan: een groep in één klik committen met eigen bericht, en groeperen op inhoud van de diff.
 
 - **Nu:** het dossier toont "In the commit" en "Not in the commit", met daaronder het commitbericht.
 - **Opdracht:**
@@ -195,6 +199,8 @@ bouwstenen in `frontend/src/app/shared/dossier/`.
 
 ### B3. Conflict-dossier: twee kanten naast elkaar, en "Hand back to <agent>" (M)
 
+- **Gedaan (26 nov. 2026, #41):** **Take this** bij elke kant van de merge-editor (ook in Changes), één zin van Claude onder het resultaat, en **Hand back to <agent>** (`internal/services/conflict_handback.go`) wanneer de worktree van de tab een agent is. Niet gedaan: Hand back voor een conflict in een andere worktree dan die van de tab, en de uitleg per conflict zodra de volgorde van de conflicten veranderd is.
+
 - **Nu:** het materiaal is de merge-editor zoals in Changes.
 - **Opdracht:**
   - Zet de twee kanten naast elkaar, elk met **Take this**. Daaronder staat het resultaat, met het
@@ -205,6 +211,8 @@ bouwstenen in `frontend/src/app/shared/dossier/`.
 - **Raakt:** `conflict-dossier.*`, `conflict-evidence.ts`, de componenten van de merge-editor.
 
 ### B4. Question-dossier: het plan als stappen, en "Stop the agent…" (M)
+
+- **Gedaan (26 nov. 2026, #42):** `report_status` kreeg optioneel `plan` en `step` (`AgentReporter.ReportPlan`, bewaard in `AgentStatus`, achterwaarts compatibel), het dossier toont **Its plan** (`dossiers/question-plan.ts`) en **Stop the agent…** sluit de terminal na een bevestiging. Niet gedaan: een plan dat de agent via de hooks meldt, en stoppen van een agent buiten de app.
 
 - **Nu:** links staan de commits tot nu toe. Het plan van de agent kan pas getoond worden als hij het
   meldt.
@@ -219,6 +227,8 @@ bouwstenen in `frontend/src/app/shared/dossier/`.
 - **Raakt:** `internal/mcp/tools.go`, `agent_status.go`, `terminals.go`, `question-dossier.*`.
 
 ### B5. Get it back-dossier: zoeken, Copy old code, één bestand terug, en bewijs (M)
+
+- **Gedaan (26 nov. 2026, #43):** zoekveld (`searchMoments`), **Copy old code**, **Restore <bestand>** (op `browseFile` en `restoreFile`) en bewijskaarten voor een agent die het bestand bewerkt en de tests naast het bestand (`DossierService.TestsForFile`, alleen op naam). Niet gedaan: zoeken in alle bestanden van een snapshot (alleen de eerste paden die hij bewaarde), tests via co-change, en één bestand terug uit een snapshot van een andere worktree.
 
 - **Nu:** er is een tijdlijn per dag met filter, plus Undo this, Restore these files en Restore as a
   branch.

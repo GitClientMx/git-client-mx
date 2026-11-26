@@ -62,9 +62,21 @@
     </div>
 
     <div dossierDecision class="decision">
-      <span class="decision__text" aria-live="polite">{{ openText() }}</span>
+      <span class="decision__text" aria-live="polite">{{ handBackNotice() || openText() }}</span>
       <span class="decision__spacer"></span>
       @if (supported()) {
+        @if (agent(); as a) {
+          <button
+            type="button"
+            class="button decision__quiet"
+            [disabled]="operations.busy() || handingBack() || left() === 0"
+            title="Sends the conflicts to the agent as a task, to resolve in its own worktree. Nothing is resolved or aborted here."
+            (click)="handBack()"
+          >
+            <app-icon name="send" [size]="14" />
+            Hand back to {{ a.name }}
+          </button>
+        }
         <button type="button" class="button decision__quiet decision__quiet--danger" [disabled]="operations.busy()" (click)="abort()">Abort {{ t.noun }}…</button>
         @if (canSkip()) {
           <button type="button" class="button" [disabled]="operations.busy()" (click)="skip()">Skip this commit…</button>

@@ -1,5 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { BranchStore } from '../../core/state/branch-store';
@@ -9,7 +9,7 @@ import { ForgeStore } from '../../core/state/forge-store';
 import { LandingStore } from '../../core/state/landing-store';
 import { OperationStore } from '../../core/state/operation-store';
 import { RepositoryStore } from '../../core/state/repository-store';
-import { Backend, CompareMode, MergeOutlook, MergeOutlookKind } from '../../core/wails/backend';
+import { Backend, ChangeKind, CompareMode, ConflictKind, MergeOutlook, MergeOutlookKind } from '../../core/wails/backend';
 import { StashStore } from '../../core/state/stash-store';
 import { SyncStore } from '../../core/state/sync-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
@@ -26,7 +26,11 @@ import { openCompare } from '../compare/compare-link';
 import { stashChanges } from '../stash/stash-dialog';
 import { askPullRequest } from '../worktrees/pull-request-dialog';
 import { requestText } from '../worktrees/pull-request-text';
-import { notInBase, openRequest, requestLabel, unpushed, workCounts, workEvidence, workSteps } from './work-evidence';
+import { notInBase, openRequest, requestLabel, StashOverlap, stashOverlap, unpushed, workCounts, workEvidence, workSteps } from './work-evidence';
+import { proposeGroups, WorkGroup } from './work-groups';
+
+/** Zoveel van de nieuwste stashes worden op overlap met de wijzigingen gecontroleerd. */
+const MAX_STASHES = 5;
 
 /**
  * Het Your work-dossier (docs/ONTWERP-DOSSIERS.md, Your work): het eigen werk in de werkmap van deze
@@ -65,7 +69,25 @@ export class WorkDossier {
   /** Het commitpaneel zonder eigen knop: de commit staat in de beslissing. */
   protected readonly panel = viewChild(CommitPanel);
 
-  protected readonly counts = computed(() => workCounts(this.changes.status()));
+  /** Welke bestanden de gebruiker in deze repository bewust buiten zijn commits houdt (Kept out). */
+  protected readonly keptOut = signal<string[]>([]);
+  /** De stashes die dezelfde bestanden raken als de wijzigingen nu. */
+  private readonly overlapping = signal<StashOverlap[]>([]);
+  /** Of de bestanden als lijst staan, of als voorgestelde commits (Grouped). */
+  protected readonly view = signal<'files' | 'grouped'>('files');
+  protected readonly counts = computed(() => workCounts(this.changes.status(), this.keptOut()));
+  /** De wijzigingen als voorgestelde commits, zonder wat buiten de commit blijft. */
+  protected readonly groups = computed<WorkGroup[]>(() => {
+    const files = (this.changes.status()?.files ?? []).filter((file) => file.conflict === ConflictKind.ConflictNone);
+
+    return proposeGroups(files, this.keptOut());
+  });
+  /** De bestanden die nu gewijzigd zijn en buiten de commit blijven, voor de lijst Kept out. */
+  protected readonly keptChanged = computed(() => {
+    const kept = new Set(this.keptOut());
+
+    return (this.changes.status()?.files ?? []).filter((file) => kept.has(file.path) && file.conflict === ConflictKind.ConflictNone).map((file) => file.path);
+  });
   private readonly current = computed(() => this.worktrees.worktrees().find((worktree) => worktree.current) ?? null);
   private readonly landing = this.landingStore.landing;
   /** De hoofdbranch waar eigen werk in landt, zoals "main". */
@@ -81,9 +103,16 @@ export class WorkDossier {
 
     return request === null ? '' : requestLabel(request);
   });
-  protected readonly steps = computed(() => workSteps(this.changes.status(), this.landing()));
+  protected readonly steps = computed(() => workSteps(this.changes.status(), this.landing(), this.keptOut()));
   protected readonly evidence = computed(() =>
-    workEvidence({ status: this.changes.status(), current: this.current(), stashes: this.stash.stashes(), landing: this.landing() }),
+    workEvidence({
+      status: this.changes.status(),
+      current: this.current(),
+      stashes: this.stash.stashes(),
+      landing: this.landing(),
+      keptOut: this.keptOut(),
+      overlapping: this.overlapping(),
+    }),
   );
   protected readonly branch = computed(() => {
     const head = this.repositories.repository()?.head;
@@ -156,6 +185,109 @@ export class WorkDossier {
 
     inject(DestroyRef).onDestroy(this.worktrees.watch());
     void this.changes.refresh();
+    void this.loadKeptOut();
+
+    // Raakt een stash dezelfde bestanden, dan zegt het bewijs dat. Alleen opnieuw kijken als de stashes of de bestanden veranderen.
+    effect(() => {
+      const hashes = this.stash.stashes().slice(0, MAX_STASHES).map((item) => item.hash);
+      const paths = (this.changes.status()?.files ?? []).map((file) => file.path).join('\n');
+
+      untracked(() => void this.loadOverlap(hashes, paths));
+    });
+  }
+
+  /** Zet een bestand buiten de commit of weer erin. Een gestaged bestand gaat dan eerst uit de commit. */
+  protected async keepOut(path: string, kept: boolean): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined) {
+      return;
+    }
+
+    try {
+      await this.backend.setKeptOut(root, path, kept);
+    } catch {
+      return;
+    }
+
+    this.keptOut.update((paths) => (kept ? [...new Set([...paths, path])].sort() : paths.filter((item) => item !== path)));
+
+    const staged = this.changes.status()?.files.some((file) => file.path === path && file.staged !== ChangeKind.ChangeNone) ?? false;
+
+    if (kept && staged) {
+      await this.changes.unstage([path]);
+    }
+  }
+
+  /**
+   * Alleen deze groep in de commit: de bestanden van de groep worden gestaged, al het andere dat gestaged was gaat eruit.
+   * Wat de gebruiker daarna commit, is precies deze voorgestelde commit.
+   */
+  protected async commitOnly(group: WorkGroup): Promise<void> {
+
+    const others = (this.changes.status()?.files ?? [])
+      .filter((file) => file.staged !== ChangeKind.ChangeNone && !group.paths.includes(file.path))
+      .map((file) => file.path);
+
+    if (others.length > 0 && !(await this.changes.unstage(others))) {
+      return;
+    }
+
+    await this.changes.stage(group.paths);
+  }
+
+  /** Toont de diff van een bestand uit de groepen of uit Kept out, in de lijst waar het nu in staat. */
+  protected show(path: string): void {
+
+    const file = this.changes.status()?.files.find((item) => item.path === path);
+
+    if (file !== undefined) {
+      this.changes.select({ path, area: file.unstaged !== ChangeKind.ChangeNone ? 'unstaged' : 'staged' });
+    }
+  }
+
+  private async loadKeptOut(): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined) {
+      return;
+    }
+
+    try {
+      this.keptOut.set(await this.backend.keptOut(root));
+    } catch {
+      this.keptOut.set([]);
+    }
+  }
+
+  /** Het nieuwste verzoek wint: een antwoord dat te laat komt, wordt weggegooid. */
+  private overlapRun = 0;
+
+  private async loadOverlap(hashes: string[], paths: string): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+    const run = ++this.overlapRun;
+
+    if (root === undefined || hashes.length === 0 || paths === '') {
+      this.overlapping.set([]);
+
+      return;
+    }
+
+    try {
+      const listed = this.stash.stashes().slice(0, MAX_STASHES);
+      const files = await Promise.all(listed.map(async (item) => ({ stash: item, files: (await this.backend.stashFiles(root, item.hash)).map((file) => file.path) })));
+
+      if (run === this.overlapRun) {
+        this.overlapping.set(stashOverlap(this.changes.status(), files));
+      }
+    } catch {
+      if (run === this.overlapRun) {
+        this.overlapping.set([]);
+      }
+    }
   }
 
   /** Park everything…: alles in een stash, na de vraag van Changes. */

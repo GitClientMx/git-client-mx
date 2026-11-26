@@ -15,6 +15,15 @@
       }
     </div>
 
+    <input
+      type="search"
+      class="search"
+      aria-label="Search the timeline"
+      placeholder="Search by file name or message"
+      [value]="query()"
+      (input)="query.set($any($event.target).value)"
+    />
+
     @for (day of days(); track day.label) {
       <h2 class="order__group">{{ day.label }}</h2>
       <ul class="moments">
@@ -33,7 +42,7 @@
         }
       </ul>
     } @empty {
-      <p class="order__hint">{{ loading() ? 'Loading…' : 'Nothing to get back yet.' }}</p>
+      <p class="order__hint">{{ loading() ? 'Loading…' : query() ? 'Nothing on the timeline matches “' + query() + '”.' : 'Nothing to get back yet.' }}</p>
     }
 
     <span class="order__spacer"></span>
@@ -116,9 +125,25 @@
   </div>
 
   <div dossierDecision class="decision">
-    <span class="decision__text" aria-live="polite">{{ undo.notice() || snapshots.notice() || (chosen() ? 'Restoring can be undone like any other action' : 'Nothing is changed until you restore') }}</span>
+    <span class="decision__text" aria-live="polite">{{ notice() || undo.notice() || snapshots.notice() || (chosen() ? 'Restoring can be undone like any other action' : 'Nothing is changed until you restore') }}</span>
     <span class="decision__spacer"></span>
     <a class="button decision__quiet" routerLink="/lost-found">Open Lost &amp; found</a>
+    @if (source(); as file) {
+      <button type="button" class="button" [disabled]="fileBusy()" title="Puts the text of this file, as it was then, on the clipboard" (click)="copyOld()">
+        <app-icon name="copy" [size]="14" />
+        Copy old code
+      </button>
+      <button
+        type="button"
+        class="button"
+        [disabled]="fileBusy() || !file.current"
+        [title]="file.current ? 'Puts only this file back; the current version is saved first' : 'This snapshot is from another worktree: open that worktree as a tab to restore the file there'"
+        (click)="restoreFile()"
+      >
+        <app-icon name="undo" [size]="14" />
+        Restore {{ file.name }}
+      </button>
+    }
     @if (chosen(); as moment) {
       <button type="button" class="button button--primary" [disabled]="!canRestore(moment)" (click)="restore(moment)">
         <app-icon name="undo" [size]="14" />

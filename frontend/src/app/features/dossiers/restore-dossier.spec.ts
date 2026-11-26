@@ -1,3 +1,4 @@
+import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -5,7 +6,7 @@ import { of } from 'rxjs';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { SnapshotReason, UndoKind } from '../../core/wails/backend';
-import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, worktree, worktreeList } from '../../testing/fake-backend';
 import { reflogEntry } from '../../testing/fake-reflog';
 import { snapshot } from '../../testing/fake-snapshot';
 import { RestoreDossier } from './restore-dossier';
@@ -64,6 +65,66 @@ describe('RestoreDossier', () => {
     [...root.querySelectorAll<HTMLButtonElement>('.filters__button')].find((button) => button.textContent?.includes('Lost commits'))?.click();
 
     await vi.waitFor(() => expect(text(root, '.moment__title')).toEqual(['Lost commit: Try a faster ranking']));
+  });
+
+  it('zoekt op bestandsnaam en op bericht', async () => {
+    backend.snapshots.mockResolvedValue([snapshot('s1', { reason: SnapshotReason.SnapshotReset, files: ['src/ranking.ts', 'src/a.ts'], fileCount: 2 })]);
+
+    const root = await render();
+    const search = (query: string): void => {
+      const input = root.querySelector<HTMLInputElement>('input.search')!;
+
+      input.value = query;
+      input.dispatchEvent(new Event('input'));
+    };
+
+    await vi.waitFor(() => expect(text(root, '.moment__title')).toHaveLength(3));
+
+    search('src/a.ts');
+    await vi.waitFor(() => expect(text(root, '.moment__title')).toEqual(['Before a reset']));
+
+    search('FASTER ranking');
+    await vi.waitFor(() => expect(text(root, '.moment__title')).toEqual(['Lost commit: Try a faster ranking']));
+
+    search('nothing like it');
+    await vi.waitFor(() => expect(root.querySelector('.order__hint')?.textContent).toContain('Nothing on the timeline matches'));
+  });
+
+  it('kopieert de oude code en zet één bestand terug, met een agent en tests in het bewijs', async () => {
+    const copied: string[] = [];
+
+    TestBed.inject(Clipboard).copy = (text: string): boolean => copied.push(text) > 0;
+    backend.worktrees.mockResolvedValue(
+      worktreeList([worktree({ editing: [{ name: 'rate-limit', path: 'C:\\x', files: ['a.txt'] }] }), agentWorktree('rate-limit')]),
+    );
+    backend.testsForFile.mockResolvedValue({
+      tests: [{ path: 'src/a.test.ts', reasons: [], runnable: false }],
+      more: 0,
+      command: '',
+      unrunnable: 0,
+    });
+    backend.browseFile.mockResolvedValue({ hash: '', path: 'a.txt', size: 3, text: 'old code\n', binary: false, tooLarge: false });
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(moment(root, 'Before a reset')).toBeTruthy());
+    moment(root, 'Before a reset').click();
+
+    const button = (label: string): HTMLButtonElement | undefined => [...root.querySelectorAll<HTMLButtonElement>('.decision .button')].find((b) => b.textContent?.includes(label));
+
+    await vi.waitFor(() => expect(button('Restore a.txt')).toBeDefined());
+    await vi.waitFor(() => expect(text(root, 'app-evidence-card .heading')).toContain('rate-limit edits this file too'));
+    await vi.waitFor(() => expect(text(root, 'app-evidence-card .heading')).toContain('1 test next to this file'));
+
+    button('Copy old code')?.click();
+    await vi.waitFor(() => expect(copied).toEqual(['old code\n']));
+    expect(backend.browseFile).toHaveBeenCalledWith(REPOSITORY.root, 's1'.padEnd(40, '0'), 'a.txt');
+
+    button('Restore a.txt')?.click();
+    await vi.waitFor(() => expect(backend.restoreFile).toHaveBeenCalledWith(REPOSITORY.root, 's1'.padEnd(40, '0'), 'a.txt'));
+    await vi.waitFor(() => expect(root.querySelector('.decision__text')?.textContent).toContain('Restored a.txt'));
+    // Zonder wijzigingen elders blijft de hele-snapshot-knop gewoon bestaan.
+    expect(backend.restoreSnapshot).not.toHaveBeenCalled();
   });
 
   it('maakt een actie ongedaan vanuit het dossier', async () => {
