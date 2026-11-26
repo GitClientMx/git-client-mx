@@ -653,9 +653,16 @@ async function guideShots() {
   // Het testcommando van de merge-wachtrij, met de keuze voor WSL (alleen de desktop-app op Windows heeft
   // WSL; de servermodus niet, dus die twee antwoorden zijn verzonnen).
   await fakeWsl(page);
+
+  // Zolang het (nagemaakte) antwoord van MergeQueue.List er niet is, geldt WSL als niet ondersteund en heeft de
+  // dialog hieronder geen vinkje Run in WSL. Wachten tot dat antwoord er is, geeft geen wisselende uitslag.
+  const queueLoaded = page.waitForResponse((response) => response.request().postData()?.includes('1340236541') === true);
+
   await page.reload();
   await page.getByRole('link', { name: 'Worktrees' }).click();
   await page.getByText(/^Loading/).first().waitFor({ state: 'detached' });
+  await queueLoaded;
+  await page.waitForTimeout(500);
   await page.locator('button[title^="What the merge queue checks"]').click();
   await shot(page, 'wsl-checks-menu');
   await page.getByRole('menuitem', { name: /^Tests/ }).click();
