@@ -84,6 +84,42 @@ export function describeBackport(result: BackportResult): string {
   }
 }
 
+/** Wat er van de testronde van een backport te zeggen is; leeg als er niet om gevraagd was. */
+export function describeTests(result: BackportResult, asked: boolean): string {
+
+  if (!asked || result.status !== BackportStatus.BackportClean) {
+    return '';
+  }
+
+  if (result.testError !== '') {
+    return `The tests could not run: ${result.testError} The backport itself is made.`;
+  }
+
+  const test = result.test;
+
+  if (test === null) {
+    return 'No test command is set for this repository, so nothing was tested.';
+  }
+
+  const where = test.wsl ? ` in WSL${test.distro === '' ? '' : ` (${test.distro})`}` : '';
+
+  if (test.passed) {
+    return `Tests passed${where}.`;
+  }
+
+  return test.timedOut ? `Tests timed out${where}.` : `Tests failed${where} (exit code ${test.exitCode}).`;
+}
+
+/** Het bericht bij één tak van een backport naar meerdere takken: de uitkomst, of waarom het niet lukte, en de tests. */
+export function describeRun(result: BackportResult, asked: boolean): string {
+
+  if (result.error !== '') {
+    return `${result.target}: no backport was made. ${result.error}`;
+  }
+
+  return [describeBackport(result), describeTests(result, asked)].filter((part) => part !== '').join(' ');
+}
+
 /** Wat er van een achtergebleven backport te zeggen is. */
 export function describePending(item: PendingBackport): string {
 
@@ -147,7 +183,25 @@ function samePath(a: string, b: string): boolean {
         </select>
         <label class="dialog__hint" for="backport-name">Branch name</label>
         <input id="backport-name" class="field__input" autocomplete="off" spellcheck="false" [value]="name()" (input)="name.set(text($event))" />
-        <p class="dialog__hint">The result is a new branch {{ branchPreview() }}. Each commit is added with a reference to where it came from (cherry-pick -x), oldest first.</p>
+        @if (otherTargets().length > 0) {
+          <fieldset class="backport__more">
+            <legend class="dialog__hint">Also backport to</legend>
+            @for (item of otherTargets(); track item.name) {
+              <label class="backport__option">
+                <input type="checkbox" [checked]="extra().includes(item.name)" (change)="toggle(item.name)" />
+                {{ item.name }}{{ item.release ? ' (release)' : '' }}
+              </label>
+            }
+          </fieldset>
+        }
+        <label class="backport__option">
+          <input type="checkbox" [checked]="runTests()" (change)="runTests.set(!runTests())" />
+          Run the tests of this repository on each clean result
+        </label>
+        <p class="dialog__hint">
+          The result is {{ allTargets().length > 1 ? 'a new branch per target, such as' : 'a new branch' }} {{ branchPreview() }}.
+          Each commit is added with a reference to where it came from (cherry-pick -x), oldest first.
+        </p>
         @if (skippedMerges() > 0) {
           <p class="dialog__hint backport__merges" role="status">
             {{ skippedMerges() === 1 ? '1 merge commit was' : skippedMerges() + ' merge commits were' }} left out of the selection: a merge cannot be cherry-picked.
@@ -166,6 +220,9 @@ function samePath(a: string, b: string): boolean {
                 } @else if (item.refs.length > 0) {
                   <span class="dialog__hint">in {{ item.refs.join(', ') }}</span>
                 }
+                @if (item.sameChangeIn.length > 0) {
+                  <span class="dialog__hint backport__same">same change in {{ item.sameChangeIn.join(', ') }}</span>
+                }
               </li>
             }
           </ul>
@@ -179,7 +236,9 @@ function samePath(a: string, b: string): boolean {
           <button type="button" class="button button--primary" [disabled]="!canRun()" (click)="run()">{{ busy() ? 'Working…' : 'Backport' }}</button>
         </div>
       } @else {
-        <p class="dialog__message" role="status">{{ message() }}</p>
+        @for (line of messages(); track $index) {
+          <p class="dialog__message" role="status">{{ line }}</p>
+        }
         @if (error() !== '') {
           <p class="dialog__error" role="alert">{{ error() }}</p>
         }
@@ -200,6 +259,20 @@ function samePath(a: string, b: string): boolean {
 
     .backport__there {
       color: var(--color-success);
+    }
+
+    .backport__more {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
+      border: 0;
+      padding: 0;
+    }
+
+    .backport__option {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
     }
 
     .backport__pending {
@@ -243,6 +316,13 @@ export class BackportDialog {
   protected readonly name = signal(backportSlug(this.options.commits[0]?.subject ?? '', this.options.commits[0]?.hash ?? ''));
   protected readonly check = signal<BackportCheck | null>(null);
   protected readonly result = signal<BackportResult | null>(null);
+  /** De uitkomst per tak bij een backport naar meerdere takken of met testronde; anders leeg en geldt `result`. */
+  protected readonly results = signal<BackportResult[]>([]);
+  /** De doeltakken naast `target` waar de backport ook naartoe gaat. */
+  protected readonly extra = signal<string[]>([]);
+  protected readonly runTests = signal(false);
+  /** Of de testronde gevraagd was bij de backport die nu zijn uitkomst toont. */
+  private readonly testsAsked = signal(false);
   protected readonly pending = signal<PendingBackport[]>([]);
   protected readonly error = signal('');
   protected readonly busy = signal(false);
@@ -250,17 +330,30 @@ export class BackportDialog {
   protected readonly skippedMerges = computed(() => this.options.skippedMerges ?? 0);
   protected readonly tooMany = computed(() => this.options.commits.length > MAX_BACKPORT_COMMITS);
 
+  protected readonly otherTargets = computed(() => (this.target() === '' ? [] : this.targets().filter((item) => item.name !== this.target())));
+  protected readonly allTargets = computed(() => (this.target() === '' ? [] : [this.target(), ...this.extra().filter((name) => name !== this.target())]));
+
   /** Vooraf alle achtergebleven backports; na een conflict alleen die van deze poging. */
   protected readonly items = computed(() => {
     const result = this.result();
 
-    return result === null ? this.pending() : this.pending().filter((item) => samePath(item.worktree, result.worktree));
+    if (result === null) {
+      return this.pending();
+    }
+
+    const worktrees = (this.results().length > 0 ? this.results() : [result]).map((item) => item.worktree);
+
+    return this.pending().filter((item) => worktrees.some((worktree) => worktree !== '' && samePath(item.worktree, worktree)));
   });
 
-  protected readonly message = computed(() => {
+  protected readonly messages = computed(() => {
     const result = this.result();
 
-    return result === null ? '' : describeBackport(result);
+    if (result === null) {
+      return [];
+    }
+
+    return this.results().length > 0 ? this.results().map((item) => describeRun(item, this.testsAsked())) : [describeBackport(result)];
   });
 
   protected readonly branchPreview = computed(() => {
@@ -309,6 +402,11 @@ export class BackportDialog {
     }
   }
 
+  protected toggle(name: string): void {
+
+    this.extra.update((names) => (names.includes(name) ? names.filter((item) => item !== name) : [...names, name]));
+  }
+
   protected async run(): Promise<void> {
 
     if (this.root === undefined || !this.canRun()) {
@@ -319,11 +417,24 @@ export class BackportDialog {
     this.error.set('');
 
     try {
-      this.result.set(await this.backend.backportRun(this.root, {
-        target: this.target(),
-        commits: this.options.commits.map((commit) => commit.hash),
-        name: this.name().trim(),
-      }));
+      const commits = this.options.commits.map((commit) => commit.hash);
+
+      if (this.allTargets().length > 1 || this.runTests()) {
+        // Meerdere takken of een testronde: één aanroep, één uitkomst per tak.
+        const results = await this.backend.backportRunMany(this.root, {
+          targets: this.allTargets(),
+          commits,
+          name: this.name().trim(),
+          test: this.runTests(),
+        });
+
+        this.testsAsked.set(this.runTests());
+        this.results.set(results);
+        this.result.set(results[0] ?? null);
+      } else {
+        this.result.set(await this.backend.backportRun(this.root, { target: this.target(), commits, name: this.name().trim() }));
+      }
+
       await this.loadPending();
     } catch (error) {
       this.error.set(describeError(toAppError(error)));

@@ -112,6 +112,16 @@ describe('BranchesPage', () => {
     return found;
   }
 
+  it('zegt bij een branch waarvan het werk al onder een andere hash in de huidige zit: already in main (same change)', async () => {
+    const list = branchList();
+
+    backend.branches.mockResolvedValue({ ...list, branches: list.branches.map((branch) => (branch.name === 'feature' ? { ...branch, sameChange: true } : branch)) });
+
+    const root = await render();
+
+    expect(row(root, 'feature').querySelector('.row__state')?.textContent?.trim()).toBe('already in main (same change)');
+  });
+
   it('toont één regel per branch, in groepen naar wat hij is ten opzichte van de huidige', async () => {
     const root = await render();
     const chips = (name: string): string[] => [...row(root, name).querySelectorAll('.where')].map((chip) => chip.textContent?.trim() ?? '');

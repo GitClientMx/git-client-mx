@@ -127,6 +127,7 @@ import {
   Twin,
   TwinService,
   BackportCheck,
+  BackportManyRequest,
   BackportRequest,
   BackportResult,
   BackportService,
@@ -353,6 +354,7 @@ export type {
   Twin,
   BackportCheck,
   BackportCommit,
+  BackportManyRequest,
   BackportRequest,
   BackportResult,
   BackportTarget,
@@ -965,6 +967,12 @@ export class Backend {
   backportRun(root: string, request: BackportRequest): Promise<BackportResult> {
 
     return call(() => BackportService.Run(root, request));
+  }
+
+  /** Dezelfde backport naar meerdere doeltakken, één voor één; met `test` ook het testcommando op elke schone branch. */
+  backportRunMany(root: string, request: BackportManyRequest): Promise<BackportResult[]> {
+
+    return call(() => BackportService.RunMany(root, request));
   }
 
   /** De achtergebleven backports van deze repository: worktrees met een conflict of een afgeronde pick (roadmap 86). */

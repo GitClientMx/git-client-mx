@@ -153,6 +153,7 @@ export {
     BackgroundFetch,
     BackportCheck,
     BackportCommit,
+    BackportManyRequest,
     BackportPendingState,
     BackportRequest,
     BackportResult,

@@ -260,7 +260,7 @@ step through the matches.
 
 ### What else you can do with a commit
 
-Right-click a commit for branch, tag, cherry-pick, **Backport to…**, revert, reset, interactive rebase and bisect actions. See
+Right-click a commit for branch, tag, cherry-pick, **Backport to…**, revert, reset, interactive rebase and bisect actions. **Backport to…** can send the commits to several target branches at once (**Also backport to**), shows which other branches already have the same change under another hash, and can run the repository's tests on each result. See
 [Actions on a commit](../history-actions/).
 
 ### Ask, Story and the tour

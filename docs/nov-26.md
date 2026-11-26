@@ -619,18 +619,14 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 
 ### F85. Is dit al binnen? ([git dieper](nice/git-dieper.md))
 
-- **Nu:** `branch_cleanup.go`, `twins.go`, het label bij Clean up branches.
-- **Open:**
-  - Het label "already in main (same change)" bij gewone branches in Branches.
-  - "In welke takken zit het", voor backports (86).
+- **Nu:** `branch_cleanup.go`, `twins.go`, het label bij Clean up branches en bij gewone branches in Branches (`BranchInfo.SameChange`), "same change in" per commit in de backport-dialoog.
+- **Open:** niets (26 nov. 2026).
 
 ### F86. Backports naar release-takken ([git dieper](nice/git-dieper.md))
 
-- **Nu:** `backport.go`, `backport_pending.go`, `features/history/backport-dialog.ts`. Eén doeltak.
+- **Nu:** `backport.go`, `backport_pending.go`, `features/history/backport-dialog.ts`. Meerdere doeltakken tegelijk (`RunMany`) en een testronde op elke schone backport.
 - **Open:**
-  - Een backport via de wachtrij.
-  - Meerdere doeltakken tegelijk.
-  - Een testronde op de doeltak.
+  - Een backport via de wachtrij (de wachtrij voegt een agent-worktree samen in de huidige tak van het tabblad; een backport-branch heeft geen worktree meer).
 
 ### F87. Een graph met agent-lanes ([git dieper](nice/git-dieper.md))
 

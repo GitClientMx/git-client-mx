@@ -19,6 +19,7 @@ function branch(name: string, overrides: Partial<BranchInfo> = {}): BranchInfo {
     commitTime: new Date('2026-11-24T10:00:00Z'),
     baseAhead: 0,
     baseBehind: 0,
+    sameChange: false,
     ...overrides,
   };
 }

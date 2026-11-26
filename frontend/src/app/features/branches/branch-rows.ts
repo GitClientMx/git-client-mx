@@ -25,6 +25,11 @@ export interface BranchRow {
   current: boolean;
   /** De meeste commits die hij op een van zijn plekken heeft en de huidige branch niet. */
   ahead: number;
+  /**
+   * Het werk dat de huidige branch mist, zit er al in onder een andere hash (rebase of cherry-pick, roadmap 85): elke plek
+   * met eigen commits is `sameChange`. Een squash-merge vindt dit niet.
+   */
+  sameChange: boolean;
   agent: boolean;
 }
 
@@ -77,6 +82,7 @@ export function branchRows(branches: readonly BranchInfo[], remotes: readonly st
       newest,
       current: local?.current ?? false,
       ahead: Math.max(...all.map((branch) => branch.baseAhead)),
+      sameChange: !(local?.current ?? false) && all.some((branch) => branch.baseAhead > 0) && all.every((branch) => branch.baseAhead === 0 || branch.sameChange),
       agent: name.startsWith('agent/'),
     });
   }

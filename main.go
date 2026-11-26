@@ -420,7 +420,7 @@ func main() {
 			application.NewService(hotspots),
 			application.NewService(tours),
 			application.NewService(services.NewTwinService(workspace)),
-			application.NewService(services.NewBackportService(workspace)),
+			application.NewService(services.NewBackportServiceWithTests(workspace, queue)),
 			application.NewService(services.NewStructureService(workspace)),
 			application.NewService(services.NewSubmoduleService(workspace, notifier)),
 			application.NewService(services.NewLFSService(workspace)),

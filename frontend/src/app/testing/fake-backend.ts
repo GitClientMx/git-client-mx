@@ -329,6 +329,7 @@ export function branchList(): BranchList {
     commitTime: new Date('2026-11-13T12:00:00Z'),
     baseAhead: 0,
     baseBehind: 0,
+    sameChange: false,
   };
 
   return {
@@ -785,6 +786,12 @@ function fakePreview(id: string, name: string, label: string): PromptPreview {
     prompt: { id, function: name, label, model: 'claude-haiku-5-5', provider: 'claude', destination: 'api.anthropic.com', remote: false, system: 'Instructions.', parts: [] },
     confirm: false,
   };
+}
+
+/** Een schone backport zonder branch of testuitslag, voor de standaardantwoorden van backportRun en backportRunMany. */
+function cleanBackport(target: string): Awaited<ReturnType<Backend['backportRun']>> {
+
+  return { status: BackportStatus.BackportClean, target, branch: '', picked: [], skipped: [], failedCommit: '', files: [], worktree: '', tip: '', test: null, testError: '', error: '' };
 }
 
 /**
@@ -1461,9 +1468,8 @@ export function createFakeBackend(): FakeBackend {
     commitTwins: vi.fn<Backend['commitTwins']>().mockResolvedValue([]),
     backportTargets: vi.fn<Backend['backportTargets']>().mockResolvedValue([]),
     backportCheck: vi.fn<Backend['backportCheck']>((_root, target) => Promise.resolve({ target, commits: [] })),
-    backportRun: vi.fn<Backend['backportRun']>((_root, request) => {
-      return Promise.resolve({ status: BackportStatus.BackportClean, target: request.target, branch: '', picked: [], skipped: [], failedCommit: '', files: [], worktree: '' });
-    }),
+    backportRun: vi.fn<Backend['backportRun']>((_root, request) => Promise.resolve(cleanBackport(request.target))),
+    backportRunMany: vi.fn<Backend['backportRunMany']>((_root, request) => Promise.resolve(request.targets.map(cleanBackport))),
     backportPending: vi.fn<Backend['backportPending']>().mockResolvedValue([]),
     backportFinish: vi.fn<Backend['backportFinish']>().mockResolvedValue(undefined),
     backportAbort: vi.fn<Backend['backportAbort']>().mockResolvedValue(undefined),

@@ -70,7 +70,13 @@ niet gelijkwaardig is maar waarvan de gewijzigde bestanden ook in de basis zijn 
 pull request blijft de bron. In Historie toont de Details-tab van een commit de tweeling
 (`TwinService`, `commit-twins.ts`): kandidaten zijn commits met dezelfde auteur en auteursdatum, het
 bewijs is de patch-id. Een commit die met een andere auteursdatum is herschreven vinden we dus niet.
-Nog niet: het label bij gewone branches (alleen Clean up) en "in welke takken zit het" voor backports (86).
+
+**Status (26 nov. 2026).** Beide open punten zijn gebouwd. `BranchService.List` zet `SameChange` op een branch die niet gemerged is maar
+waarvan elke commit die HEAD mist onder een andere hash in HEAD zit (dezelfde `sameChange` als bij Clean up; hoogstens 60 branches met elk
+hoogstens 50 eigen commits per lijst, een fout geeft alleen geen label). De Branches-pagina zegt dan "already in main (same change)" in plaats
+van "N commits ahead"; een branch waarvan niet elke plek (lokaal en remote) gelijk is, blijft "ahead". `BackportService.Check` noemt per commit in
+`SameChangeIn` de takken (hoogstens 12, release-takken eerst, de gekozen doeltak niet) die de wijziging wel hebben maar niet de commit zelf; de
+dialoog toont dat als "same change in release/1.3". Een squash-merge vindt dit niet, zoals gezegd.
 
 ## 86. Backports naar release-takken
 
@@ -134,8 +140,21 @@ een actie in het dossier. De API neemt wel een reeks commits; de dialoog in Hist
   zijn weggelaten en weigert meer dan 50. De reeks volgt de volgorde van de lijst, dus bij een vertakte
   geschiedenis kunnen er commits van een zijtak tussen zitten; de controle per commit (al in de doeltak?) toont het.
 
-Bewust nog niet: meerdere doeltakken tegelijk, de wachtrij, de testronde, een actie in het dossier, en een
+Bewust nog niet: de wachtrij, een actie in het dossier, en een
 "Finish" rechtstreeks vanuit de tab van de worktree.
+
+**Status (26 nov. 2026, derde stap).** Meerdere doeltakken en de testronde zijn gebouwd.
+
+- *Meerdere takken.* `RunMany` doet dezelfde reeks naar hoogstens acht doeltakken, één voor één (elk met `Run`: een eigen worktree en een eigen
+  branch `backport/<doel>/<naam>`). Een tak die mislukt (onbekende tak, een git-fout) zet de reden in `Error` van zijn uitslag; de rest gaat door.
+  Een conflict blijft staan zoals bij één tak en komt via `Pending` terug in de dialoog, die nu alle takken van de poging toont. In de dialoog
+  staat onder de doeltak "Also backport to" met een vinkje per andere tak.
+- *Testronde.* Met `test` draait na elke schone backport het testcommando van de repository op de punt van de nieuwe branch
+  (`MergeQueue.testCommit`, dus dezelfde omgeving, WSL-keuze en time-out als de proef-merge van de wachtrij). De uitslag staat in `Test`; kan er
+  niet getest worden (WSL ontbreekt) dan zegt `TestError` waarom, en zonder testcommando blijft `Test` leeg en meldt de dialoog dat. De backport
+  blijft in alle gevallen staan: een rode test is een uitslag, geen reden om de branch weg te halen. Een backport met een conflict wordt niet getest.
+- *Nog open:* de wachtrij. Die voegt een agent-worktree samen in de huidige tak van het tabblad en landt met een fast-forward; een schone
+  backport-branch heeft geen worktree meer en de doeltak staat meestal niet in een tab. Daar is een ontwerp voor nodig.
 
 ## 87. Een graph met agent-lanes
 
