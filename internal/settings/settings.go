@@ -156,6 +156,9 @@ type data struct {
 	// OriginRequest is per repository (zie repositoryKey) of de herkomst van een commit uit een agent-worktree ook de
 	// opdracht aan de agent bewaart (zie services.Origin).
 	OriginRequest map[string]bool `json:"originRequest,omitempty"`
+	// ConfigTrust is per repository (zie repositoryKey) de vingerafdruk van de risicovolle instellingen in de eigen
+	// config die de gebruiker vertrouwt (zie git.RiskyConfigFingerprint). Verandert die set, dan klopt de afdruk niet meer.
+	ConfigTrust map[string]string `json:"configTrust,omitempty"`
 }
 
 // IssueTracker is een tracker buiten de forge: een issue met sleutel Prefix-nummer (PROJ-45) is een link naar URL, waarin
@@ -858,6 +861,42 @@ func (s *Store) RemoveRecent(path string) error {
 		}
 	}
 	d.Recent = list
+
+	return s.save(d)
+}
+
+// ConfigTrust geeft de vingerafdruk van de risicovolle config die de gebruiker voor de repository met hoofdwerkmap
+// repository vertrouwt; leeg als hij niets vertrouwt.
+func (s *Store) ConfigTrust(repository string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return "", err
+	}
+
+	return d.ConfigTrust[repositoryKey(repository)], nil
+}
+
+// SetConfigTrust bewaart de vertrouwde vingerafdruk voor de repository; leeg haalt het vertrouwen weg.
+func (s *Store) SetConfigTrust(repository, fingerprint string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	key := repositoryKey(repository)
+	if fingerprint == "" {
+		delete(d.ConfigTrust, key)
+	} else {
+		if d.ConfigTrust == nil {
+			d.ConfigTrust = map[string]string{}
+		}
+		d.ConfigTrust[key] = fingerprint
+	}
 
 	return s.save(d)
 }

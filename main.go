@@ -178,6 +178,7 @@ func main() {
 	defer watcher.StopAll()
 
 	store := settings.NewStore(settingsPath)
+	workspace.SetConfigTrustStore(store)
 	// Wat agents via MCP melden (report_status), voor de cockpit van worktrees.
 	statuses := services.NewAgentStatuses(notifier)
 	// De cockpit voor worktrees, ook voor list_worktrees van het MCP-endpoint. In de servermodus opent de app geen terminals: daar draaien de

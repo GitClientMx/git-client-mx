@@ -29,6 +29,8 @@ type Workspace struct {
 	helper string
 	// origins onthoudt model en opdracht van de agents voor de herkomst van commits (zie provenance.go).
 	origins *originRegistry
+	// configTrust onthoudt welke risicovolle config de gebruiker vertrouwt (zie configtrust.go); nil als er geen is.
+	configTrust ConfigTrustStore
 }
 
 // NewWorkspace maakt een Workspace zonder open repositories.

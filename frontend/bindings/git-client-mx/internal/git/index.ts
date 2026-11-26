@@ -3,5 +3,6 @@
 
 export {
     ChangeKind,
-    CommandEntry
+    CommandEntry,
+    RiskyConfig
 } from "./models.js";

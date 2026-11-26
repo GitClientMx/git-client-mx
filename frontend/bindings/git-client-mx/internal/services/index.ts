@@ -347,6 +347,7 @@ export {
     ReviewThread,
     ReviewThreads,
     RiskLevel,
+    RiskyConfig,
     RoundDiffResult,
     RoundSource,
     RoutineInfo,

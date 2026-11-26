@@ -121,3 +121,32 @@ export class CommandEntry {
         return new CommandEntry($$parsedSource as Partial<CommandEntry>);
     }
 }
+
+/**
+ * RiskyConfig is een instelling in de config van een repository waarmee git een programma start. Een repository die
+ * met zijn eigen .git binnenkomt (zip, gedeelde schijf), kan zo code laten draaien zodra de app git aanroept.
+ */
+export class RiskyConfig {
+    "key": string;
+    "value": string;
+
+    /** Creates a new RiskyConfig instance. */
+    constructor($$source: Partial<RiskyConfig> = {}) {
+        if (!("key" in $$source)) {
+            this["key"] = "";
+        }
+        if (!("value" in $$source)) {
+            this["value"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new RiskyConfig instance from a string or object.
+     */
+    static createFrom($$source: any = {}): RiskyConfig {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new RiskyConfig($$parsedSource as Partial<RiskyConfig>);
+    }
+}
