@@ -21,7 +21,7 @@ func (r *Runner) CommitPatch(ctx context.Context, root, hash string, limit int) 
 		return nil, err
 	}
 	if len(parents) > 1 {
-		return r.capped(ctx, root, limit, "diff", "--binary", "--end-of-options", parents[0], hash)
+		return r.capped(ctx, root, limit, "diff", "--no-ext-diff", "--no-textconv", "--binary", "--end-of-options", parents[0], hash)
 	}
 
 	return r.capped(ctx, root, limit, "format-patch", "--stdout", "--no-signature", "-1", "--end-of-options", hash)
@@ -33,12 +33,12 @@ func (r *Runner) DiffPatch(ctx context.Context, root, from, to string, limit int
 		return nil, ErrInvalidRevision
 	}
 
-	return r.capped(ctx, root, limit, "diff", "--binary", "--end-of-options", from, to)
+	return r.capped(ctx, root, limit, "diff", "--no-ext-diff", "--no-textconv", "--binary", "--end-of-options", from, to)
 }
 
 // StagedPatch geeft de gestagede wijzigingen als diff tegenover HEAD (git diff --cached), ook binaire.
 func (r *Runner) StagedPatch(ctx context.Context, root string, limit int) ([]byte, error) {
-	return r.capped(ctx, root, limit, "diff", "--cached", "--binary")
+	return r.capped(ctx, root, limit, "diff", "--cached", "--no-ext-diff", "--no-textconv", "--binary")
 }
 
 // capped voert git uit en weigert een uitvoer groter dan limit bytes.

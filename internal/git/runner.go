@@ -174,7 +174,7 @@ func (r *Runner) runEnv(ctx context.Context, dir string, readOnly bool, input []
 		return nil, err
 	}
 
-	cmd := exec.CommandContext(ctx, binary, append(baseArgs(readOnly), args...)...)
+	cmd := exec.CommandContext(ctx, binary, append(baseArgs(readOnly), withSafeDiff(args)...)...)
 	cmd.Dir = dir
 	cmd.Env = append(r.environment(), extraEnv...)
 	cmd.SysProcAttr = sysProcAttr()
@@ -238,7 +238,7 @@ func (r *Runner) Exec(ctx context.Context, dir string, readOnly bool, args ...st
 		return Result{}, err
 	}
 
-	cmd := exec.CommandContext(ctx, binary, append(baseArgs(readOnly), args...)...)
+	cmd := exec.CommandContext(ctx, binary, append(baseArgs(readOnly), withSafeDiff(args)...)...)
 	cmd.Dir = dir
 	cmd.Env = append(r.environment(), noAbbreviations)
 	cmd.SysProcAttr = sysProcAttr()

@@ -201,7 +201,7 @@ describe('BackportDialog', () => {
   it('opens the worktree as a repository tab when asked to resolve', async () => {
 
     backend.backportPending.mockResolvedValue([conflictItem]);
-    backend.openRepository.mockResolvedValue({ root: WORKTREE, name: 'backport-abc123', head: REPOSITORY.head });
+    backend.openRepository.mockResolvedValue({ root: WORKTREE, name: 'backport-abc123', head: REPOSITORY.head, untrustedConfig: [] });
     await open();
     await vi.waitFor(() => expect(document.querySelector('.backport__item')).not.toBeNull());
 
@@ -213,7 +213,7 @@ describe('BackportDialog', () => {
   it('aborts a leftover backport after closing its tab, and only because the user chose it', async () => {
 
     backend.backportPending.mockResolvedValueOnce([conflictItem]).mockResolvedValue([]);
-    backend.openRepository.mockResolvedValue({ root: WORKTREE, name: 'backport-abc123', head: REPOSITORY.head });
+    backend.openRepository.mockResolvedValue({ root: WORKTREE, name: 'backport-abc123', head: REPOSITORY.head, untrustedConfig: [] });
     await TestBed.inject(RepositoryStore).open(WORKTREE);
     await TestBed.inject(RepositoryStore).activate(REPOSITORY.root);
     await open();

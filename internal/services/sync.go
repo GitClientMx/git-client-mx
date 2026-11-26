@@ -149,6 +149,9 @@ type BackgroundFetch struct {
 	// Offline zijn de remotes waarvan de server niet antwoordde of niet te vinden was: hij staat uit,
 	// of er is geen netwerk. Dat is geen fout; de volgende ronde probeert het weer.
 	Offline []string `json:"offline"`
+	// Untrusted: de repository heeft risicovolle config (zie RepositoryService.ConfigRisks) die de gebruiker nog niet
+	// vertrouwt; er is niets opgehaald.
+	Untrusted bool `json:"untrusted"`
 }
 
 // FetchInBackground haalt alle remotes op zonder iets te vragen, voor vanzelf ophalen, en zegt
@@ -164,6 +167,18 @@ func (s *SyncService) FetchInBackground(ctx context.Context, root string) (Backg
 		return result, err
 	}
 	defer release()
+
+	// Vanzelf ophalen start git zonder dat de gebruiker iets doet: met een niet-vertrouwde sshCommand of
+	// credential.helper in de config zou dat een programma uit de repository starten.
+	risks, err := s.workspace.untrustedConfig(ctx, root)
+	if err != nil {
+		return result, toError(err)
+	}
+	if len(risks) > 0 {
+		result.Untrusted = true
+
+		return result, nil
+	}
 
 	runner := s.workspace.git
 

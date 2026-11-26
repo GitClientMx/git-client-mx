@@ -70,7 +70,7 @@ describe('AutoFetchStore', () => {
   });
 
   it('meldt niets in een repository zonder remotes', async () => {
-    backend.fetchInBackground.mockResolvedValue({ fetched: false, offline: [] });
+    backend.fetchInBackground.mockResolvedValue({ fetched: false, offline: [], untrusted: false });
     const store = await open();
 
     await vi.advanceTimersByTimeAsync(15_000);
@@ -80,7 +80,7 @@ describe('AutoFetchStore', () => {
   });
 
   it('zegt rustig dat een server uit staat, zonder mislukking, en haalt de rest gewoon op', async () => {
-    backend.fetchInBackground.mockResolvedValue({ fetched: true, offline: ['origin'] });
+    backend.fetchInBackground.mockResolvedValue({ fetched: true, offline: ['origin'], untrusted: false });
     const store = await open();
 
     await vi.advanceTimersByTimeAsync(15_000);
@@ -91,14 +91,14 @@ describe('AutoFetchStore', () => {
     expect(store.detail()).toContain('No answer from origin');
 
     // Antwoordt hij weer, dan verdwijnt de melding.
-    backend.fetchInBackground.mockResolvedValue({ fetched: true, offline: [] });
+    backend.fetchInBackground.mockResolvedValue({ fetched: true, offline: [], untrusted: false });
     await store.fetchNow();
     expect(store.status()).toMatch(/^Fetched at \d\d:\d\d$/);
     expect(store.detail()).toBe('');
   });
 
   it('meldt alleen offline als de enige remote niet antwoordt', async () => {
-    backend.fetchInBackground.mockResolvedValue({ fetched: false, offline: ['origin'] });
+    backend.fetchInBackground.mockResolvedValue({ fetched: false, offline: ['origin'], untrusted: false });
     const store = await open();
 
     await vi.advanceTimersByTimeAsync(15_000);
@@ -109,7 +109,7 @@ describe('AutoFetchStore', () => {
   });
 
   it('telt ophalen met de hand ook mee', async () => {
-    backend.fetchInBackground.mockResolvedValue({ fetched: true, offline: ['origin'] });
+    backend.fetchInBackground.mockResolvedValue({ fetched: true, offline: ['origin'], untrusted: false });
     const store = await open();
 
     await vi.advanceTimersByTimeAsync(15_000);
@@ -120,5 +120,41 @@ describe('AutoFetchStore', () => {
 
     expect(store.lastFetch()).not.toBeNull();
     expect(store.offline()).toEqual([]);
+  });
+
+  describe('niet vertrouwde config', () => {
+    const risk = { key: 'core.sshcommand', value: 'evil' };
+
+    it('meldt het bij het openen en zegt wat er staat', async () => {
+      backend.openRepository.mockResolvedValueOnce({ ...REPOSITORY, untrustedConfig: [risk] });
+      const store = await open();
+
+      expect(store.untrusted()).toEqual([risk]);
+      expect(store.status()).toBe('Automatic fetch is off: untrusted repository settings');
+      expect(store.detail()).toContain('core.sshcommand = evil');
+    });
+
+    it('vertrouwen haalt meteen op en haalt de melding weg', async () => {
+      backend.openRepository.mockResolvedValueOnce({ ...REPOSITORY, untrustedConfig: [risk] });
+      const store = await open();
+
+      await store.trust();
+
+      expect(backend.trustConfig).toHaveBeenCalledWith(REPOSITORY.root);
+      expect(backend.fetchInBackground).toHaveBeenCalledWith(REPOSITORY.root);
+      expect(store.untrusted()).toEqual([]);
+      expect(store.status()).toMatch(/^Fetched at \d\d:\d\d$/);
+    });
+
+    it('een fetch die de backend weigert, haalt de lijst op', async () => {
+      backend.fetchInBackground.mockResolvedValueOnce({ fetched: false, offline: [], untrusted: true });
+      backend.configRisks.mockResolvedValueOnce([risk]);
+      const store = await open();
+
+      await store.fetchNow();
+
+      expect(store.untrusted()).toEqual([risk]);
+      expect(store.lastFetch()).toBeNull();
+    });
   });
 });

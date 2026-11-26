@@ -28,6 +28,10 @@ type Repository struct {
 	// Name is de naam van die map, voor in de titel en de zijbalk.
 	Name string `json:"name"`
 	Head Head   `json:"head"`
+	// UntrustedConfig zijn de instellingen in de eigen config van de repository waarmee git een programma start en
+	// die de gebruiker nog niet vertrouwt (zie RepositoryService.TrustConfig). Zolang er iets staat, haalt de app
+	// niet vanzelf op.
+	UntrustedConfig []RiskyConfig `json:"untrustedConfig"`
 }
 
 // RecentRepository is een eerder geopende repository.
@@ -94,7 +98,16 @@ func (s *RepositoryService) Open(ctx context.Context, path string) (Repository, 
 	}
 	s.watch(ctx, root)
 
-	return Repository{Root: root, Name: name, Head: Head(head)}, nil
+	// Een fout bij het lezen van de config blokkeert het openen niet; dan is er geen waarschuwing.
+	risks, err := s.workspace.untrustedConfig(ctx, root)
+	if err != nil {
+		slog.Warn("repository config", "root", root, "error", err)
+	}
+	if risks == nil {
+		risks = []RiskyConfig{}
+	}
+
+	return Repository{Root: root, Name: name, Head: Head(head), UntrustedConfig: risks}, nil
 }
 
 func (s *RepositoryService) watch(ctx context.Context, root string) {

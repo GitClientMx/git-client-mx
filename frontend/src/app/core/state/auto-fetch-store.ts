@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, SyncOperation } from '../wails/backend';
+import { Backend, RiskyConfig, SyncOperation } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 import { Poller } from './poller';
 import { RepositoryStore } from './repository-store';
@@ -41,9 +41,18 @@ export class AutoFetchStore {
   readonly error = signal<AppError | null>(null);
   /** De remotes waarvan de server de laatste keer niet antwoordde (uit, of geen netwerk). */
   readonly offline = signal<readonly string[]>([]);
+  /**
+   * De instellingen in de eigen config van de repository waarmee git een programma start (core.sshCommand,
+   * credential.helper, ...) en die de gebruiker nog niet vertrouwt. Zolang er iets staat, haalt de app niet vanzelf op.
+   */
+  readonly untrusted = signal<readonly RiskyConfig[]>([]);
 
   /** Een korte regel voor de statusbalk; leeg als er niets te melden is. */
   readonly status = computed(() => {
+    if (this.untrusted().length > 0) {
+      return 'Automatic fetch is off: untrusted repository settings';
+    }
+
     if (this.error() !== null) {
       return 'Automatic fetch failed';
     }
@@ -65,6 +74,14 @@ export class AutoFetchStore {
 
   /** De tooltip bij de regel in de statusbalk: de melding van git, of welke server niet antwoordde. */
   readonly detail = computed(() => {
+    const untrusted = this.untrusted();
+
+    if (untrusted.length > 0) {
+      const list = untrusted.map((item) => `${item.key} = ${item.value}`).join('\n');
+
+      return `This repository brings its own settings that make git start a program:\n${list}\nAutomatic fetch stays off until you trust them.`;
+    }
+
     const error = this.error();
 
     if (error !== null) {
@@ -89,6 +106,13 @@ export class AutoFetchStore {
       const minutes = this.minutes();
 
       untracked(() => this.schedule(root, minutes));
+    });
+
+    // Wat de repository bij het openen meebracht; een fetch kan het later bijwerken.
+    effect(() => {
+      const risks = this.repositories.repository()?.untrustedConfig ?? [];
+
+      untracked(() => this.untrusted.set(risks));
     });
 
     // Met de hand ophalen of pullen telt ook.
@@ -128,6 +152,13 @@ export class AutoFetchStore {
         return;
       }
 
+      // Niet vertrouwde config: niets opgehaald, en de statusbalk laat de knop Trust zien.
+      if (result.untrusted) {
+        this.untrusted.set(await this.backend.configRisks(root));
+
+        return;
+      }
+
       // Een server die uit staat is geen fout: de volgende ronde probeert het weer.
       this.offline.set(result.offline);
       this.error.set(null);
@@ -146,6 +177,24 @@ export class AutoFetchStore {
       }
     } finally {
       this.running = false;
+    }
+  }
+
+  /** Vertrouwt de instellingen van de repository en haalt meteen op. */
+  async trust(): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined) {
+      return;
+    }
+
+    try {
+      await this.backend.trustConfig(root);
+      this.untrusted.set([]);
+      await this.fetchNow();
+    } catch (error) {
+      this.error.set(toAppError(error));
     }
   }
 

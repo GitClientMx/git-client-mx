@@ -8,7 +8,7 @@ import { RepositoryStore } from './repository-store';
 
 function repository(name: string): Repository {
 
-  return { root: `C:\\projects\\${name}`, name, head: HEAD };
+  return { root: `C:\\projects\\${name}`, name, head: HEAD, untrustedConfig: [] };
 }
 
 /** De laatste map van een Windows-pad. */
