@@ -383,6 +383,9 @@ type TestEnvironment struct {
 	WSL bool `json:"wsl"`
 	// Distro is de WSL-distributie, zoals "Ubuntu-24.04"; leeg is de standaarddistributie van WSL.
 	Distro string `json:"distro"`
+	// Declined onthoudt dat de gebruiker het aanbod "Run tests in WSL (faster)" afsloeg, zodat het niet
+	// terugkomt. Alleen zonder WSL: wie WSL aanzet, heeft het aanbod aangenomen.
+	Declined bool `json:"declined"`
 }
 
 // TestEnvironment is waar het testcommando van de repository met hoofdwerkmap repository draait;
@@ -400,7 +403,7 @@ func (s *Store) TestEnvironment(repository string) (TestEnvironment, error) {
 }
 
 // SetTestEnvironment bewaart waar het testcommando van de repository draait; de nulwaarde haalt
-// de instelling weg. Een distributie zonder WSL telt niet: die valt weg.
+// de instelling weg, behalve dat het aanbod voor WSL is afgeslagen (Declined). Een distributie zonder WSL telt niet: die valt weg.
 func (s *Store) SetTestEnvironment(repository string, environment TestEnvironment) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -410,7 +413,7 @@ func (s *Store) SetTestEnvironment(repository string, environment TestEnvironmen
 		return err
 	}
 	key := repositoryKey(repository)
-	if !environment.WSL {
+	if !environment.WSL && !environment.Declined {
 		delete(d.TestEnvironments, key)
 	} else {
 		if d.TestEnvironments == nil {

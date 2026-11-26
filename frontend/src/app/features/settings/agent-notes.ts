@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 
+import { ActionState } from '../../core/state/action-state';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { AgentNote, Backend } from '../../core/wails/backend';
@@ -129,8 +130,12 @@ export class AgentNotes {
   protected readonly editing = signal<string | null>(null);
   protected readonly topic = signal('');
   protected readonly text = signal('');
-  protected readonly busy = signal(false);
-  protected readonly error = signal<AppError | null>(null);
+  private readonly state = new ActionState();
+  /** Waarom lezen niet lukte; los van de fout van een actie, want lezen loopt buiten een actie. */
+  private readonly loadError = signal<AppError | null>(null);
+
+  protected readonly busy = this.state.busy;
+  protected readonly error = computed(() => this.state.error() ?? this.loadError());
 
   protected readonly errorMessage = () => {
     const error = this.error();
@@ -195,7 +200,8 @@ export class AgentNotes {
 
   private async load(root: string | null): Promise<void> {
 
-    this.error.set(null);
+    this.loadError.set(null);
+    this.state.clear();
 
     if (root === null) {
       this.notes.set([]);
@@ -206,21 +212,14 @@ export class AgentNotes {
     try {
       this.notes.set(await this.backend.agentNotes(root));
     } catch (error) {
-      this.error.set(toAppError(error));
+      this.loadError.set(toAppError(error));
     }
   }
 
   private async run(action: () => Promise<void>): Promise<void> {
 
-    this.busy.set(true);
-    this.error.set(null);
+    this.loadError.set(null);
 
-    try {
-      await action();
-    } catch (error) {
-      this.error.set(toAppError(error));
-    } finally {
-      this.busy.set(false);
-    }
+    await this.state.run(action);
   }
 }

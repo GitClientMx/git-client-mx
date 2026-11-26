@@ -107,6 +107,11 @@ fase. Code: `internal/services/merge_queue.go` en `internal/services/wsl.go`.
 - **Klaar als:** het aanbod komt precies één keer, alleen als WSL bruikbaar is, en er zijn tests voor
   de keuze en het onthouden.
 - **Raakt:** `wsl.go`, de instellingen, de plek in de frontend waar het testcommando wordt ingesteld.
+- **Gedaan (26 nov. 2026, #34):** `settings.TestEnvironment.Declined` onthoudt een Nee (een Nee start niets
+  opnieuw). `WorktreeActions.offerWsl` (`worktree-actions.ts`) toont het aanbod na het opslaan van een
+  testcommando en bij de eerste `queueMerge`, alleen met `wslSupported`, een testcommando, een bruikbare
+  distributie en zonder eerder besluit. Go-tests in `wsl_test.go` en `testenvironment_test.go`, Vitest in
+  `worktrees-page.spec.ts`, handleiding `merge-queue.mdx`.
 
 ### A3. Eén blijvende proef-worktree per repository (M)
 
@@ -238,6 +243,9 @@ bouwstenen in `frontend/src/app/shared/dossier/`.
   `features/notices/notice-settings.ts` aan ("Clicking it opens the Worktrees…").
 - **Klaar als:** er is Vitest voor de drie gevallen.
 - **Raakt:** `app.ts`, `notice-settings.ts`, `dossier-list.ts`.
+- **Gedaan (26 nov. 2026, #44):** `attentionTarget` in `dossier-list.ts` kiest de route uit dezelfde `buildDossiers`
+  als de werkbak; `app.ts` navigeert ernaartoe met `?worktree=`. Vitest in `dossier-list.spec.ts`, tekst in
+  `notice-settings.ts` en handleiding `agent-cockpit.mdx`.
 
 ---
 
@@ -258,6 +266,9 @@ Bron: [PLAN-ANGULAR-HERGEBRUIK.md](PLAN-ANGULAR-HERGEBRUIK.md).
   `login-dialog` bewust over, omdat annuleren daar een eigen afhandeling heeft. Zet die alleen om als
   dat gedrag gelijk blijft.
 - **Klaar als:** de specs zijn ongewijzigd groen, ESLint is schoon, en de gebruiker ziet niets anders.
+- **Gedaan (26 nov. 2026, #45):** alle twaalf componenten gebruiken `ActionState`, ook `login-dialog`
+  (annuleren via `report`). Waar `load()` buiten een actie dezelfde fout vult, is er een apart `loadError`.
+  Specs ongewijzigd groen.
 
 ### C2. FileDiffSelection, punt 5.3 (M, eerst vragen)
 

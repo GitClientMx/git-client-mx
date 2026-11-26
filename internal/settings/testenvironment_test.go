@@ -30,6 +30,18 @@ func TestTestEnvironmentPerRepository(t *testing.T) {
 		t.Errorf("TestCommand na SetTestEnvironment = %q", command)
 	}
 
+	// Het afslaan van het aanbod blijft staan, ook zonder WSL; WSL aanzetten laat het aanbod weer los.
+	declined := TestEnvironment{Declined: true}
+	if err := store.SetTestEnvironment(repo, declined); err != nil {
+		t.Fatal(err)
+	}
+	if environment, _ := NewStore(path).TestEnvironment(repo); environment != declined {
+		t.Errorf("TestEnvironment na afslaan = %+v", environment)
+	}
+	if environment, _ := store.TestEnvironment(other); environment != (TestEnvironment{}) {
+		t.Errorf("het afslaan gold ook voor een andere repository: %+v", environment)
+	}
+
 	// Zonder WSL is er niets te bewaren, ook geen losse distributie.
 	if err := store.SetTestEnvironment(repo, TestEnvironment{Distro: "Debian"}); err != nil {
 		t.Fatal(err)
