@@ -80,6 +80,7 @@ export type ErrorCode =
   | 'parent_not_merged'
   | 'commit_hook_failed'
   | 'patch_too_large'
+  | 'patch_does_not_apply'
   | 'forge_unsupported'
   | 'forge_no_token'
   | 'forge_no_access'
@@ -195,6 +196,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'parent_not_merged',
   'commit_hook_failed',
   'patch_too_large',
+  'patch_does_not_apply',
   'forge_unsupported',
   'forge_no_token',
   'forge_no_access',

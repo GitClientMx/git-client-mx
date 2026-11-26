@@ -168,7 +168,13 @@ import {
   FixupPlan,
   MergeOutlook,
   MergeQueueList,
+  ApplyOptions,
+  ApplyPreview,
+  ApplyResult,
+  ConfigReport,
+  ConfigService,
   Patch,
+  PatchInput,
   PatchService,
   ProvenanceService,
   PatchSource,
@@ -388,7 +394,14 @@ export type {
   ChainRebasePlan,
   FixupPlan,
   MergeOutlook,
+  ApplyOptions,
+  ApplyPreview,
+  ApplyResult,
+  ConfigLine,
+  ConfigReport,
   Patch,
+  PatchFile,
+  PatchInput,
   PatchSource,
   LessonCandidate,
   LessonList,
@@ -3086,6 +3099,32 @@ export class Backend {
   savePatch(root: string, source: PatchSource, file: string): Promise<void> {
 
     return call(() => PatchService.Save(root, source, file));
+  }
+
+  /** Toont de open-dialoog voor een patchbestand; `null` als de gebruiker annuleert. */
+  async chooseOpenFile(title: string): Promise<string | null> {
+
+    const path = await call(() => DialogService.ChooseOpenFile(title));
+
+    return path === '' ? null : path;
+  }
+
+  /** Zegt wat het toepassen van een patch zou doen, zonder iets te veranderen (git apply --check). */
+  previewPatch(root: string, input: PatchInput, threeWay: boolean): Promise<ApplyPreview> {
+
+    return call(() => PatchService.Preview(root, input, threeWay));
+  }
+
+  /** Past een patch toe, met een snapshot vooraf en een regel in Ongedaan maken. */
+  applyPatch(root: string, input: PatchInput, options: ApplyOptions): Promise<ApplyResult> {
+
+    return call(() => PatchService.Apply(root, input, options));
+  }
+
+  /** De config van de repository met per regel scope en bestand; geheimen zijn weggepoetst. */
+  listConfig(root: string): Promise<ConfigReport> {
+
+    return call(() => ConfigService.List(root));
   }
 
   /** Toont de mapkiezer; `null` als de gebruiker annuleert. */

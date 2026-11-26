@@ -2,11 +2,13 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
 import { Injectable, inject } from '@angular/core';
 
+import { ChangesStore } from '../../core/state/changes-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { toAppError } from '../../core/wails/app-error';
 import { Backend, PatchKind, PatchSource } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { describeError, describeErrorDetailed } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
+import { askApplyPatch } from './apply-patch-dialog';
 
 /** Een commit als patch, met auteur en bericht, voor `git am`. */
 export function commitPatch(hash: string): PatchSource {
@@ -39,6 +41,7 @@ export class PatchActions {
   private readonly repositories = inject(RepositoryStore);
   private readonly clipboard = inject(Clipboard);
   private readonly dialog = inject(Dialog);
+  private readonly changes = inject(ChangesStore);
 
   /** Kopieert de patch van `source` naar het klembord. */
   async copy(source: PatchSource): Promise<void> {
@@ -100,6 +103,40 @@ export class PatchActions {
       }
     } catch (error) {
       await this.say('Could not save the patch', describeError(toAppError(error)));
+    }
+  }
+
+  /**
+   * Apply patch…: vraagt welke patch (bestand of tekst) en hoe, past hem toe en ververst Changes. Een patch met
+   * conflicten (na een driewegsamenvoeging) zegt waar ze staan; een mislukte toepassing zegt wat git meldde.
+   */
+  async apply(): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined) {
+      return;
+    }
+
+    const choice = await askApplyPatch(this.dialog);
+
+    if (choice === null) {
+      return;
+    }
+
+    try {
+      const result = await this.backend.applyPatch(root, choice.input, choice.options);
+
+      await this.changes.refresh();
+
+      if (result.conflicts.length > 0) {
+        await this.say(
+          'Applied with conflicts',
+          `The patch did not fit everywhere. Resolve the conflicts in Changes:\n\n${result.conflicts.join('\n')}`,
+        );
+      }
+    } catch (error) {
+      await this.say('Could not apply the patch', describeErrorDetailed(toAppError(error)));
     }
   }
 

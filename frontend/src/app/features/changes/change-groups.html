@@ -121,6 +121,10 @@
       <app-icon name="apply" [size]="14" />
       <span>Save staged changes as patch…</span>
     </button>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="patches.apply()">
+      <app-icon name="inbox" [size]="14" />
+      <span>Apply patch…</span>
+    </button>
   </div>
 </ng-template>
 
