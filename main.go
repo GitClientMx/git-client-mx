@@ -233,6 +233,8 @@ func main() {
 	toolServices.Reviews = localReviews
 	// De opdracht van een agent-groep staat boven de conflicten van zijn branch (roadmap 88).
 	services.KeepConflictGroupsIn(toolServices.Conflicts, store)
+	// De opdracht van een losse agent komt uit de promptbibliotheek, die de opdracht per branch bewaart.
+	services.KeepConflictPromptsIn(toolServices.Conflicts, store)
 
 	// attention haalt het venster naar voren als het endpoint de gebruiker iets vraagt of toont.
 	var attention func()

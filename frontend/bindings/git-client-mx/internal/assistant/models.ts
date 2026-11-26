@@ -13,6 +13,13 @@ export class BlockResolution {
     "text": string;
     "explanation": string;
 
+    /**
+     * IntentsExclude zegt dat de intenties van beide kanten elkaar uitsluiten (roadmap 88): ze kunnen niet allebei waar zijn
+     * in het resultaat, en Claude koos er een. De frontend toont dat als waarschuwing, zodat de gebruiker beslist. Alleen
+     * waar als beide kanten een intentie meekregen: zie CompleteResolution.
+     */
+    "intentsExclude": boolean;
+
     /** Creates a new BlockResolution instance. */
     constructor($$source: Partial<BlockResolution> = {}) {
         if (!("text" in $$source)) {
@@ -20,6 +27,9 @@ export class BlockResolution {
         }
         if (!("explanation" in $$source)) {
             this["explanation"] = "";
+        }
+        if (!("intentsExclude" in $$source)) {
+            this["intentsExclude"] = false;
         }
 
         Object.assign(this, $$source);

@@ -67,9 +67,17 @@
 @if (explanations(); as items) {
   <div class="conflict__claude" role="status">
     <p><strong>Claude's suggestion.</strong> Check the result before you save; Ctrl+Z in the editor undoes it.</p>
+    @if (excludingBlocks(); as blocks) {
+      @if (blocks.length > 0) {
+        <p class="conflict__claude-warning" role="alert">
+          <strong>The intents of both sides exclude each other</strong> in {{ blocks.length === 1 ? 'conflict' : 'conflicts' }} {{ blocks.join(', ') }}.
+          They cannot both hold in the result. Claude kept one side: decide for yourself which one you want.
+        </p>
+      }
+    }
     <ol class="conflict__claude-list">
       @for (item of items; track $index) {
-        <li>{{ item }}</li>
+        <li [class.conflict__claude-excluding]="exclusions()[$index]">{{ item }}</li>
       }
     </ol>
     <button type="button" class="button button--small" (click)="dismissSuggestion()">Close</button>

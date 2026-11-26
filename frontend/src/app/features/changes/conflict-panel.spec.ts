@@ -287,7 +287,7 @@ describe('ConflictPanel', () => {
   });
 
   it('zet een voorstel van Claude neer, met uitleg, en slaat pas op na een klik', async () => {
-    backend.suggestResolution.mockResolvedValue([{ text: 'twee van beide\n', explanation: 'Allebei samengevoegd.' }]);
+    backend.suggestResolution.mockResolvedValue([{ text: 'twee van beide\n', explanation: 'Allebei samengevoegd.', intentsExclude: false }]);
 
     const root = await render();
 
@@ -305,8 +305,33 @@ describe('ConflictPanel', () => {
     await vi.waitFor(() => expect(backend.saveConflict).toHaveBeenCalledWith(REPOSITORY.root, 'a.txt', 'een\ntwee van beide\ndrie\n'));
   });
 
+  it('waarschuwt als Claude zegt dat de intenties van beide kanten elkaar uitsluiten', async () => {
+    backend.suggestResolution.mockResolvedValue([{ text: 'twee van main\n', explanation: 'Ours wil x weg, theirs wil x erbij; ours gekozen.', intentsExclude: true }]);
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(button(root, 'Suggest with Claude')).toBeDefined());
+    button(root, 'Suggest with Claude')?.click();
+
+    await vi.waitFor(() => expect(root.querySelector('.conflict__claude-warning')?.textContent).toContain('exclude each other'));
+    expect(root.querySelector('.conflict__claude-warning')?.textContent).toContain('conflict 1');
+    expect(root.querySelector('.conflict__claude-excluding')?.textContent).toContain('ours gekozen');
+  });
+
+  it('toont geen waarschuwing als de intenties elkaar niet uitsluiten', async () => {
+    backend.suggestResolution.mockResolvedValue([{ text: 'twee van beide\n', explanation: 'Allebei samengevoegd.', intentsExclude: false }]);
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(button(root, 'Suggest with Claude')).toBeDefined());
+    button(root, 'Suggest with Claude')?.click();
+
+    await vi.waitFor(() => expect(root.querySelector('.conflict__claude li')).not.toBeNull());
+    expect(root.querySelector('.conflict__claude-warning')).toBeNull();
+  });
+
   it('zegt het als het voorstel niet meer past', async () => {
-    backend.suggestResolution.mockResolvedValue([{ text: 'a\n', explanation: '' }, { text: 'b\n', explanation: '' }]);
+    backend.suggestResolution.mockResolvedValue([{ text: 'a\n', explanation: '', intentsExclude: false }, { text: 'b\n', explanation: '', intentsExclude: false }]);
 
     const root = await render();
 

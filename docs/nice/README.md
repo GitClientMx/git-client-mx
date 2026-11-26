@@ -74,7 +74,7 @@ voor wat code laat draaien (68, 69, 77).
 | 85 | Is dit al binnen? (patch-id) | [Git dieper](git-dieper.md) | S | Midden | branches opruimen 47 | Klaar (eerste stap): het label bij Clean up branches en de tweeling in de commitdetails. Open: labels bij gewone branches |
 | 86 | Backports naar release-takken | [Git dieper](git-dieper.md) | M | Midden | cherry-pick 3, merge-editor 5 | Klaar (tweede stap): Backport to… naar één doeltak, ook voor een reeks commits; bij een conflict blijft de backport staan en los je het op in een nieuw tabblad met de merge-editor (Resolve, Abort, Finish). Open: de wachtrij, meerdere doeltakken en een testronde |
 | 87 | Een graph met agent-lanes | [Git dieper](git-dieper.md) | M | Midden | cockpit 16, Historie | Klaar (eerste stap): kleur en label bij de kop van een agent-branch. Open: een filter op één keten, een ouder-kindlijn |
-| 88 | Merge-conflicten met intentie | [Git dieper](git-dieper.md) | S | Hoog | merge-editor 5, intent-notes 18 | Klaar: de intentie per kant in de merge-editor en mee in het voorstel van Claude. Open: de opdracht van losse agents, een aparte vlag voor uitsluitende intenties |
+| 88 | Merge-conflicten met intentie | [Git dieper](git-dieper.md) | S | Hoog | merge-editor 5, intent-notes 18 | Klaar: de intentie per kant in de merge-editor en mee in het voorstel van Claude, de opdracht van losse agents uit de promptbibliotheek, de notes van originele commits bij een rebase, en een aparte vlag voor uitsluitende intenties |
 
 ## Waar ik mee zou beginnen
 

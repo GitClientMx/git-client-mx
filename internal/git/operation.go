@@ -39,6 +39,9 @@ type Operation struct {
 	HeadName string
 	// Onto is bij een rebase de commit waarop wordt opgebouwd.
 	Onto string
+	// OrigHead is bij een rebase de tip van de branch zoals die was voordat de rebase begon; leeg als git dat
+	// niet bijhoudt. Samen met Onto geeft hij het afsplitspunt van wat opnieuw wordt opgebouwd.
+	OrigHead string
 	// Incoming is de commit die binnenkomt: MERGE_HEAD, CHERRY_PICK_HEAD, REVERT_HEAD, of bij een
 	// rebase de commit die nu wordt toegepast. Bij een bisect de commit die getest wordt, zodra
 	// HEAD daarvoor los staat. Leeg als git dat niet bijhoudt.
@@ -88,6 +91,7 @@ func ReadOperation(gitDir string) Operation {
 			Kind:        OperationRebase,
 			HeadName:    headName(read("rebase-merge/head-name")),
 			Onto:        read("rebase-merge/onto"),
+			OrigHead:    firstLineOf(read("rebase-merge/orig-head")),
 			Incoming:    firstLineOf(read("REBASE_HEAD")),
 			Step:        number(read("rebase-merge/msgnum")),
 			Total:       number(read("rebase-merge/end")),
@@ -102,6 +106,7 @@ func ReadOperation(gitDir string) Operation {
 			Kind:     OperationRebase,
 			HeadName: headName(read("rebase-apply/head-name")),
 			Onto:     read("rebase-apply/onto"),
+			OrigHead: firstLineOf(read("rebase-apply/orig-head")),
 			Incoming: firstLineOf(read("REBASE_HEAD")),
 			Step:     number(read("rebase-apply/next")),
 			Total:    number(read("rebase-apply/last")),
@@ -238,4 +243,39 @@ func cleanMessage(message string) string {
 	}
 
 	return strings.TrimSpace(strings.Join(lines, "\n"))
+}
+
+// RewrittenCommits geeft bij een rebase welke commit uit welke is ontstaan: de sleutel is de nieuwe hash, de waarde
+// de originele. Git schrijft die paren op terwijl hij commits opnieuw toepast (rebase-merge/rewritten-list, bij het
+// apply-backend rebase-apply/rewritten); een commit die nog niet is toegepast, of een rebase die dit niet bijhoudt,
+// staat er niet in. Zonder rebase is de uitkomst leeg.
+func (r *Runner) RewrittenCommits(ctx context.Context, root string) map[string]string {
+	gitDir, _, err := r.GitDirs(ctx, root)
+	if err != nil {
+		return map[string]string{}
+	}
+
+	return ReadRewritten(gitDir)
+}
+
+// ReadRewritten leest de paren "oud nieuw" uit de bestanden van een rebase in gitDir, en geeft ze als nieuw naar oud.
+func ReadRewritten(gitDir string) map[string]string {
+	origins := map[string]string{}
+
+	for _, name := range []string{"rebase-merge/rewritten-list", "rebase-apply/rewritten"} {
+		data, err := os.ReadFile(filepath.Join(gitDir, name))
+		if err != nil {
+			continue
+		}
+
+		for _, line := range strings.Split(string(data), "\n") {
+			fields := strings.Fields(line)
+			// Een regel is "oud nieuw"; wat erachter staat, telt niet.
+			if len(fields) >= 2 && ValidHash(fields[0]) && ValidHash(fields[1]) && fields[0] != fields[1] {
+				origins[fields[1]] = fields[0]
+			}
+		}
+	}
+
+	return origins
 }
