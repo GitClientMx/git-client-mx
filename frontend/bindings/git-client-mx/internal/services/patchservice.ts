@@ -15,11 +15,30 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * Apply past de patch toe. Vooraf komt er een snapshot van de werkmap; bij een patch zonder commit ook een regel in
+ * Ongedaan maken met de bestanden zoals ze waren, bij een commit een met de oude HEAD.
+ */
+export function Apply(root: string, input: $models.PatchInput, options: $models.ApplyOptions): $CancellablePromise<$models.ApplyResult> {
+    return $Call.ByID(3253189513, root, input, options).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * Get geeft de patch van source als tekst, om te kopiëren.
  */
 export function Get(root: string, source: $models.PatchSource): $CancellablePromise<$models.Patch> {
     return $Call.ByID(892228689, root, source).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
+    });
+}
+
+/**
+ * Preview zegt wat Apply zou doen, zonder iets te veranderen.
+ */
+export function Preview(root: string, input: $models.PatchInput, threeWay: boolean): $CancellablePromise<$models.ApplyPreview> {
+    return $Call.ByID(1447620977, root, input, threeWay).then(($result: any) => {
+        return $$createType2($result);
     });
 }
 
@@ -33,4 +52,6 @@ export function Save(root: string, source: $models.PatchSource, file: string): $
 }
 
 // Private type creation functions
-const $$createType0 = $models.Patch.createFrom;
+const $$createType0 = $models.ApplyResult.createFrom;
+const $$createType1 = $models.Patch.createFrom;
+const $$createType2 = $models.ApplyPreview.createFrom;

@@ -25,6 +25,8 @@ import { prompt } from '../../shared/ui/prompt-dialog';
 import { openCompare } from '../compare/compare-link';
 import { lockFileWithPrompt } from '../submodules/lfs-lock-dialog';
 import { checkHealth } from '../health/health-dialog';
+import { PatchActions } from '../patches/patch-actions';
+import { showConfig } from '../settings/config-dialog';
 import { showDiagnostics } from '../diagnostics/diagnostics-dialog';
 import { showRepoTour } from '../history/repo-tour-dialog';
 import { editIssueTrackers } from '../issues/issue-trackers-dialog';
@@ -147,6 +149,7 @@ export class Commands {
 
   private readonly router = inject(Router);
   private readonly dialog = inject(Dialog);
+  private readonly patches = inject(PatchActions);
   private readonly repositories = inject(RepositoryStore);
   private readonly branches = inject(BranchStore);
   private readonly changes = inject(ChangesStore);
@@ -209,6 +212,10 @@ export class Commands {
         },
         this.command('changes.whyIgnored', 'Why is a file ignored…', 'Changes', () => this.whyIgnored()),
         {
+          ...this.command('changes.applyPatch', 'Apply patch…', 'Changes', () => this.patches.apply()),
+          detail: 'From a file or the clipboard, with a preview first',
+        },
+        {
           ...this.command('changes.stash', 'Stash changes…', 'Changes', () => stashChanges(this.dialog, this.stashes, this.changes)),
           disabled: (status?.files.length ?? 0) === 0 || this.changes.conflicted().length > 0,
           detail: 'Parks your changes so the working folder is clean',
@@ -267,6 +274,7 @@ export class Commands {
       commands.push(
         this.command('claude.toggle', this.assistant.open() ? 'Close Claude panel' : 'Open Claude panel', 'Claude', () => this.assistant.toggle()),
         this.command('repository.health', 'Repository health…', 'Repository', () => this.checkHealth()),
+        this.command('repository.config', 'Git config with origin…', 'Repository', () => showConfig(this.dialog)),
         this.command('repository.close', 'Close repository', 'Repository', () => this.closeRepository()),
       );
 

@@ -57,6 +57,29 @@ func (s *DialogService) ChooseSaveFile(title, name string) (string, error) {
 	return path, err
 }
 
+// ChooseOpenFile toont de open-dialoog voor een patchbestand. Een lege string betekent dat de gebruiker annuleerde.
+func (s *DialogService) ChooseOpenFile(title string) (string, error) {
+	app := application.Get()
+	dialog := app.Dialog.OpenFile().
+		CanChooseFiles(true).
+		CanChooseDirectories(false).
+		SetTitle(title).
+		AddFilter("Patch files", "*.patch;*.diff;*.mbox").
+		AddFilter("All files", "*.*")
+
+	// Aan het venster vastgemaakt blijft de dialoog erboven en blokkeert hij dat venster.
+	if window := app.Window.Current(); window != nil {
+		dialog.AttachToWindow(window)
+	}
+
+	path, err := dialog.PromptForSingleSelection()
+	if isCancelled(err) {
+		return "", nil
+	}
+
+	return path, err
+}
+
 // isCancelled zegt of err betekent dat de gebruiker de dialoog annuleerde. Dat is geen fout.
 func isCancelled(err error) bool {
 	return err != nil && err.Error() == cancelledMessage

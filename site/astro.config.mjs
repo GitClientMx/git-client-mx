@@ -36,6 +36,8 @@ export default defineConfig({
             { slug: 'repository-tab' },
             { slug: 'submodules-and-lfs' },
             { slug: 'signed-commits' },
+            { slug: 'apply-a-patch' },
+            { slug: 'search-in-files' },
           ],
         },
         {
@@ -56,6 +58,7 @@ export default defineConfig({
             { slug: 'history-actions' },
             { slug: 'interactive-rebase' },
             { slug: 'repository-health' },
+            { slug: 'git-config' },
           ],
         },
         {

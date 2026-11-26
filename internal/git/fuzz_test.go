@@ -364,3 +364,93 @@ func TestParseStatusRefusesARecordWithoutATwoLetterCode(t *testing.T) {
 		}
 	}
 }
+
+func FuzzParseConfigList(f *testing.F) {
+	fuzzBytes(f, []string{
+		"",
+		"global\x00file:/home/a/.gitconfig\x00user.name\nA B\x00local\x00file:.git/config\x00core.bare\x00",
+		"command\x00command line:\x00x.y\n\x00",
+		"system\x00file:C:/Program Files/Git/etc/gitconfig\x00a.b\nc\nd\x00",
+		"a\x00b\x00",
+		"a\x00b\x00\x00",
+		"\x00\x00\x00\x00\x00\x00",
+		"local\x00file:x\x00" + weird,
+	}, func(_ *testing.T, data []byte) {
+		for _, entry := range ParseConfigList(data) {
+			_ = entry.File()
+			_ = IsRiskyConfigKey(entry.Key)
+		}
+	})
+}
+
+func FuzzParseApplyNumstat(f *testing.F) {
+	fuzzBytes(f, []string{"", "1\t2\tfile.txt\x00-\t-\tbin.png\x000\t0\t\x00old\x00new\x00", "0\t0\t\x00old\x00", "0\t0\t\x00", "x\ty\tz\x00", "1\t2\t" + weird}, func(_ *testing.T, data []byte) {
+		_ = ParseApplyNumstat(data)
+	})
+}
+
+func TestParseConfigListReadsScopeOriginKeyAndValue(t *testing.T) {
+	t.Parallel()
+
+	raw := "global\x00file:/home/a/.gitconfig\x00user.name\nA B\x00local\x00file:.git/config\x00core.bare\x00local\x00file:.git/config\x00a.b\nmet\nregeleinde\x00"
+	got := ParseConfigList([]byte(raw))
+
+	want := []ConfigSetting{
+		{Scope: "global", Origin: "file:/home/a/.gitconfig", Key: "user.name", Value: "A B", HasValue: true},
+		{Scope: "local", Origin: "file:.git/config", Key: "core.bare"},
+		{Scope: "local", Origin: "file:.git/config", Key: "a.b", Value: "met\nregeleinde", HasValue: true},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %d entries: %+v", len(got), got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("entry %d = %+v, want %+v", i, got[i], want[i])
+		}
+	}
+	if got[0].File() != "/home/a/.gitconfig" {
+		t.Errorf("File() = %q", got[0].File())
+	}
+}
+
+func TestParseConfigListDropsATruncatedRecord(t *testing.T) {
+	t.Parallel()
+
+	if got := ParseConfigList([]byte("global\x00file:x\x00a.b\nc\x00local\x00file:y")); len(got) != 1 {
+		t.Errorf("got %+v", got)
+	}
+}
+
+func TestParseApplyNumstatReadsRenamesAndBinaries(t *testing.T) {
+	t.Parallel()
+
+	got := ParseApplyNumstat([]byte("1\t2\tsp ace.txt\x00-\t-\tbin.png\x000\t0\t\x00old.txt\x00new.txt\x00"))
+	want := []ApplyFile{
+		{Path: "sp ace.txt", Added: 1, Deleted: 2},
+		{Path: "bin.png", Binary: true},
+		{Path: "new.txt", OldPath: "old.txt"},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %+v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("file %d = %+v, want %+v", i, got[i], want[i])
+		}
+	}
+}
+
+func TestIsRiskyConfigKeyIncludesAliases(t *testing.T) {
+	t.Parallel()
+
+	for _, key := range []string{"core.editor", "core.sshCommand", "credential.helper", "credential.https://x.helper", "diff.x.textconv", "alias.st", "Alias.ST"} {
+		if !IsRiskyConfigKey(key) {
+			t.Errorf("%s must be risky", key)
+		}
+	}
+	for _, key := range []string{"user.name", "core.autocrlf", "remote.origin.url"} {
+		if IsRiskyConfigKey(key) {
+			t.Errorf("%s must not be risky", key)
+		}
+	}
+}

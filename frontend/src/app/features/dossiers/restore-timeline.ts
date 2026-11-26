@@ -35,6 +35,7 @@ const SNAPSHOT_TITLES: Partial<Record<SnapshotReason, string>> = {
   [SnapshotReason.SnapshotRebase]: 'Before a rebase',
   [SnapshotReason.SnapshotRestore]: 'Before restoring a snapshot',
   [SnapshotReason.SnapshotRemoveWorktree]: 'Before removing a worktree',
+  [SnapshotReason.SnapshotApply]: 'Before you applied a patch',
 };
 
 /**

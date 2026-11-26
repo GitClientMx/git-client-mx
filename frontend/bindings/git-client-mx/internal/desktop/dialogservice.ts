@@ -18,6 +18,13 @@ export function ChooseDirectory(title: string): $CancellablePromise<string> {
 }
 
 /**
+ * ChooseOpenFile toont de open-dialoog voor een patchbestand. Een lege string betekent dat de gebruiker annuleerde.
+ */
+export function ChooseOpenFile(title: string): $CancellablePromise<string> {
+    return $Call.ByID(1536987070, title);
+}
+
+/**
  * ChooseSaveFile toont de opslaan-dialoog, met name als voorgestelde bestandsnaam. Het geeft het gekozen pad, of een
  * lege string als de gebruiker annuleerde. De dialoog vraagt zelf of een bestaand bestand overschreven mag worden.
  */
