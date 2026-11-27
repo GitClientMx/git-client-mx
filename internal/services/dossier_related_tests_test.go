@@ -265,3 +265,104 @@ func TestRelatedTestsRunGoModulesInSubdirectories(t *testing.T) {
 		t.Errorf("commando's = %v", commands)
 	}
 }
+
+func TestScriptTestKindAndCommand(t *testing.T) {
+	t.Parallel()
+
+	for script, kind := range map[string]string{
+		"ng test":                      "angular",
+		"ng test --watch=false":        "angular",
+		"vitest":                       "vitest",
+		"vitest run":                   "vitest",
+		"jest --ci":                    "jest",
+		"echo no test && exit 1":       "",
+		"":                             "",
+		"node --test":                  "",
+		"cross-env CI=1 vitest run -c": "vitest",
+	} {
+		if got := scriptTestKind(script); got != kind {
+			t.Errorf("scriptTestKind(%q) = %q, want %q", script, got, kind)
+		}
+	}
+
+	for _, c := range []struct {
+		dir, script string
+		files       []string
+		want        string
+	}{
+		{".", "ng test", []string{"src/b.spec.ts", "src/a.spec.ts"}, "npm test -- --watch=false --include src/a.spec.ts --include src/b.spec.ts"},
+		{"web", "vitest", []string{"a.test.ts"}, "npm --prefix web test -- run a.test.ts"},
+		{"web", "vitest run", []string{"a.test.ts"}, "npm --prefix web test -- a.test.ts"},
+		{".", "jest", []string{"x/a.test.js"}, "npm test -- x/a.test.js"},
+	} {
+		if got := scriptTestCommand(c.dir, c.script, c.files); got != c.want {
+			t.Errorf("scriptTestCommand(%q, %q) = %q, want %q", c.dir, c.script, got, c.want)
+		}
+	}
+}
+
+func TestRelatedTestsRunScriptAndPHPTests(t *testing.T) {
+	t.Parallel()
+
+	var commands []string
+	var mu sync.Mutex
+	run := func(_ context.Context, _, command string, out io.Writer) (int, error) {
+		mu.Lock()
+		commands = append(commands, command)
+		mu.Unlock()
+		_, _ = io.WriteString(out, "ok\n")
+
+		return 0, nil
+	}
+	q, dossiers := newDossierEnv(t, run, nil)
+	ctx := context.Background()
+	commitFiles(t, q.root, map[string]string{
+		"composer.json": `{"require-dev": {"phpunit/phpunit": "^11"}}`,
+		"src/Foo.php":   "<?php\n", "tests/FooTest.php": "<?php\n",
+		"web/package.json": `{"scripts": {"test": "vitest"}}`,
+		"web/src/a.ts":     "export const a = 1\n", "web/src/a.spec.ts": "export {}\n",
+		"app/package.json": `{"scripts": {"test": "echo no tests"}}`,
+		"app/b.ts":         "export const b = 1\n", "app/b.spec.ts": "export {}\n",
+	})
+	one := q.create("one")
+	commitFiles(t, one, map[string]string{
+		"src/Foo.php": "<?php\n// x\n", "tests/FooTest.php": "<?php\n// x\n",
+		"web/src/a.ts": "export const a = 2\n", "app/b.ts": "export const b = 2\n",
+	})
+
+	got, err := dossiers.RelatedTests(ctx, q.root, one)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "npm --prefix web test -- run src/a.spec.ts && php vendor/bin/phpunit tests/FooTest.php"
+	// app/b.spec.ts staat in de lijst maar niet in de opdracht: zijn test-script zegt niets over hoe je hem draait.
+	if got.Command != want || got.Unrunnable != 1 {
+		t.Fatalf("RelatedTests = %+v, want command %q", got, want)
+	}
+
+	result, err := dossiers.RunRelatedTests(ctx, q.root, one)
+	if err != nil || !result.Passed || result.Command != want || result.Unrunnable != 1 {
+		t.Fatalf("RunRelatedTests = %+v, %v", result, err)
+	}
+}
+
+func TestRelatedTestsNeedPHPUnitInComposer(t *testing.T) {
+	t.Parallel()
+
+	q, dossiers := newDossierEnv(t, nil, nil)
+	ctx := context.Background()
+	commitFiles(t, q.root, map[string]string{
+		"composer.json": `{"require-dev": {"pestphp/pest": "^3"}}`,
+		"src/Foo.php":   "<?php\n", "tests/FooTest.php": "<?php\n",
+	})
+	one := q.create("one")
+	commitFiles(t, one, map[string]string{"src/Foo.php": "<?php\n// x\n"})
+
+	got, err := dossiers.RelatedTests(ctx, q.root, one)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Command != "" || got.Unrunnable != 1 || len(got.Tests) != 1 {
+		t.Fatalf("zonder phpunit/phpunit hoort de test niet te draaien: %+v", got)
+	}
+}
