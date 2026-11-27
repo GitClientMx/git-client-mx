@@ -15,7 +15,7 @@ class Host {
 /** Een tracker zonder API-koppeling, tenzij `kind` is gezet. */
 function tracker(prefix: string, url: string, kind = ''): IssueTracker {
 
-  return { prefix, url, kind, base: '', email: '', allowPrivate: false, token: '', hasToken: false };
+  return { prefix, url, kind, base: '', email: '', allowPrivate: false, key: '', hasKey: false };
 }
 
 describe('LinkedText', () => {

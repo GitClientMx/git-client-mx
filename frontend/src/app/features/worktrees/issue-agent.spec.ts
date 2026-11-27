@@ -98,7 +98,7 @@ describe('New agent from issue', () => {
   it('leest PROJ-45 bij de tracker met een API-koppeling en zet de sleutel in de opdracht', async () => {
     backend.issueLinks.mockResolvedValue({
       forgeUrl: 'https://codeberg.org/me/app/issues/{id}',
-      trackers: [{ prefix: 'PROJ', url: 'https://jira.example/browse/{id}', kind: 'jira-dc', base: 'https://jira.example', email: '', allowPrivate: false, token: '', hasToken: true }],
+      trackers: [{ prefix: 'PROJ', url: 'https://jira.example/browse/{id}', kind: 'jira-dc', base: 'https://jira.example', email: '', allowPrivate: false, key: '', hasKey: true }],
     });
     backend.trackerDetails.mockResolvedValue({
       supported: true, found: true, number: 0, url: 'https://jira.example/browse/PROJ-45', title: 'Fix the login', body: 'Details here.', state: 'open', author: '',
@@ -120,7 +120,7 @@ describe('New agent from issue', () => {
   it('meldt dat de tracker de sleutel weigerde, en opent de dialoog niet', async () => {
     backend.issueLinks.mockResolvedValue({
       forgeUrl: '',
-      trackers: [{ prefix: 'PROJ', url: 'https://jira.example/browse/{id}', kind: 'linear', base: '', email: '', allowPrivate: false, token: '', hasToken: true }],
+      trackers: [{ prefix: 'PROJ', url: 'https://jira.example/browse/{id}', kind: 'linear', base: '', email: '', allowPrivate: false, key: '', hasKey: true }],
     });
     backend.trackerDetails.mockRejectedValue(new AppError('forge_no_access', ''));
     const root = await render();

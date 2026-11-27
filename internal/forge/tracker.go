@@ -174,12 +174,15 @@ func (t Tracker) readLinear(ctx context.Context, key string) (TrackerIssue, bool
 	if err != nil {
 		return TrackerIssue{}, false, err
 	}
-	defer resp.Body.Close() //nolint:errcheck // Alleen gelezen.
+	defer closeBody(resp.Body)
 
 	if limit := client.rateLimit(resp); limit != nil {
 		return TrackerIssue{}, false, limit
 	}
-	data, _ := io.ReadAll(io.LimitReader(resp.Body, maxBody)) //nolint:errcheck // Een half antwoord geeft hieronder een fout.
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
+	if err != nil {
+		return TrackerIssue{}, false, fmt.Errorf("tracker: het antwoord is half aangekomen: %w", err)
+	}
 
 	var reply struct {
 		Data struct {
@@ -202,8 +205,11 @@ func (t Tracker) readLinear(ctx context.Context, key string) (TrackerIssue, bool
 			} `json:"extensions"`
 		} `json:"errors"`
 	}
-	// Linear antwoordt op een fout vaak met 400 en een body met "errors": die eerst lezen.
-	_ = json.Unmarshal(data, &reply) //nolint:errcheck // Zonder geldige JSON beslist de statuscode.
+	// Linear antwoordt op een fout vaak met 400 en een body met "errors": die eerst lezen. Geen geldige JSON is bij een
+	// fout van de server of een weigering niet erg (de statuscode beslist hieronder), bij een 200 wel.
+	if err := json.Unmarshal(data, &reply); err != nil && resp.StatusCode == http.StatusOK {
+		return TrackerIssue{}, false, fmt.Errorf("tracker: het antwoord is geen geldige JSON: %w", err)
+	}
 
 	for _, e := range reply.Errors {
 		code := strings.ToUpper(e.Extensions.Code + " " + e.Extensions.Type)
@@ -241,4 +247,11 @@ func trackerMissing(err error) (TrackerIssue, bool, error) {
 	}
 
 	return TrackerIssue{}, false, err
+}
+
+// closeBody sluit een antwoord dat al gelezen is. Een fout bij het sluiten verandert niets aan wat er gelezen is.
+func closeBody(body io.Closer) {
+	if err := body.Close(); err != nil {
+		return
+	}
 }

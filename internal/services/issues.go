@@ -45,11 +45,11 @@ type IssueTracker struct {
 	Email string `json:"email"`
 	// AllowPrivate: de gebruiker bevestigde dat deze tracker op een privé-adres staat en de app er mag vragen.
 	AllowPrivate bool `json:"allowPrivate"`
-	// Token is de sleutel die de gebruiker nu intikte. Alleen bij SaveTrackers: leeg laat de sleutel in de kluis staan, en
+	// Key is de API-sleutel van de tracker die de gebruiker nu intikte. Alleen bij SaveTrackers: leeg laat de sleutel in de kluis staan, en
 	// de app geeft hem nooit terug.
-	Token string `json:"token"`
-	// HasToken: er staat een sleutel voor de host van deze tracker in de kluis. Alleen in wat de app teruggeeft.
-	HasToken bool `json:"hasToken"`
+	Key string `json:"key"`
+	// HasKey: er staat een sleutel voor de host van deze tracker in de kluis. Alleen in wat de app teruggeeft.
+	HasKey bool `json:"hasKey"`
 }
 
 // IssueLinks is wat de weergave nodig heeft om verwijzingen in tekst klikbaar te maken.
@@ -134,8 +134,8 @@ func (s *IssueService) SaveTrackers(ctx context.Context, root string, trackers [
 			if err != nil {
 				return nil, err
 			}
-			if token := strings.TrimSpace(tracker.Token); token != "" {
-				pending = append(pending, pendingToken{host: host, token: token})
+			if typed := strings.TrimSpace(tracker.Key); typed != "" {
+				pending = append(pending, pendingToken{host: host, token: typed})
 			}
 		}
 
@@ -177,7 +177,7 @@ func (s *IssueService) trackerOf(tracker settings.IssueTracker) IssueTracker {
 		Prefix: tracker.Prefix, URL: tracker.URL, Kind: tracker.Kind, Base: tracker.Base, Email: tracker.Email, AllowPrivate: tracker.AllowPrivate,
 	}
 	if host, err := trackerHost(tracker); tracker.Kind != "" && err == nil && s.forge != nil && s.forge.vault != nil {
-		out.HasToken = s.forge.vault.Get(host) != ""
+		out.HasKey = s.forge.vault.Get(host) != ""
 	}
 
 	return out
@@ -319,7 +319,8 @@ func (s *IssueService) TrackerDetails(ctx context.Context, root, key string) (Is
 		AllowPrivate: tracker.AllowPrivate && !linear, HTTP: s.forge.http, UserAgent: s.forge.userAgent,
 	}
 	if s.forge.trackerBase != "" && linear {
-		connected.Base = s.forge.trackerBase
+		// Alleen in tests: een nagebootste server in plaats van api.linear.app, op een loopbackadres.
+		connected.Base, connected.AllowPrivate = s.forge.trackerBase, true
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, issueTimeout)

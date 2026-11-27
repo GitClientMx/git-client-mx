@@ -6469,15 +6469,15 @@ export class IssueTracker {
     "allowPrivate": boolean;
 
     /**
-     * Token is de sleutel die de gebruiker nu intikte. Alleen bij SaveTrackers: leeg laat de sleutel in de kluis staan, en
+     * Key is de API-sleutel van de tracker die de gebruiker nu intikte. Alleen bij SaveTrackers: leeg laat de sleutel in de kluis staan, en
      * de app geeft hem nooit terug.
      */
-    "token": string;
+    "key": string;
 
     /**
-     * HasToken: er staat een sleutel voor de host van deze tracker in de kluis. Alleen in wat de app teruggeeft.
+     * HasKey: er staat een sleutel voor de host van deze tracker in de kluis. Alleen in wat de app teruggeeft.
      */
-    "hasToken": boolean;
+    "hasKey": boolean;
 
     /** Creates a new IssueTracker instance. */
     constructor($$source: Partial<IssueTracker> = {}) {
@@ -6499,11 +6499,11 @@ export class IssueTracker {
         if (!("allowPrivate" in $$source)) {
             this["allowPrivate"] = false;
         }
-        if (!("token" in $$source)) {
-            this["token"] = "";
+        if (!("key" in $$source)) {
+            this["key"] = "";
         }
-        if (!("hasToken" in $$source)) {
-            this["hasToken"] = false;
+        if (!("hasKey" in $$source)) {
+            this["hasKey"] = false;
         }
 
         Object.assign(this, $$source);

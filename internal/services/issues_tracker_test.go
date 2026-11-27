@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -50,7 +51,7 @@ func (te *trackerEnv) save(t *testing.T, trackers ...IssueTracker) ([]IssueTrack
 }
 
 func jiraDC(base, token string, allow bool) IssueTracker {
-	return IssueTracker{Prefix: "OPS", URL: "https://jira.example/browse/{id}", Kind: "jira-dc", Base: base, Token: token, AllowPrivate: allow}
+	return IssueTracker{Prefix: "OPS", URL: "https://jira.example/browse/{id}", Kind: "jira-dc", Base: base, Key: token, AllowPrivate: allow}
 }
 
 func TestSavingATrackerKeepsTheKeyInTheVaultAndNeverGivesItBack(t *testing.T) {
@@ -59,7 +60,7 @@ func TestSavingATrackerKeepsTheKeyInTheVaultAndNeverGivesItBack(t *testing.T) {
 	te := newTrackerEnv(t, func(http.ResponseWriter, *http.Request) {})
 
 	saved, err := te.save(t, jiraDC(te.base, "pt-geheim", true))
-	if err != nil || len(saved) != 1 || !saved[0].HasToken || saved[0].Token != "" {
+	if err != nil || len(saved) != 1 || !saved[0].HasKey || saved[0].Key != "" {
 		t.Fatalf("SaveTrackers = %+v, %v", saved, err)
 	}
 	if got := te.vault.Get(te.host); got != "pt-geheim" {
@@ -72,7 +73,7 @@ func TestSavingATrackerKeepsTheKeyInTheVaultAndNeverGivesItBack(t *testing.T) {
 	}
 
 	links, err := te.service.Links(context.Background(), te.e.root)
-	if err != nil || len(links.Trackers) != 1 || !links.Trackers[0].HasToken || links.Trackers[0].Token != "" || !links.Trackers[0].AllowPrivate {
+	if err != nil || len(links.Trackers) != 1 || !links.Trackers[0].HasKey || links.Trackers[0].Key != "" || !links.Trackers[0].AllowPrivate {
 		t.Errorf("Links = %+v, %v", links, err)
 	}
 }
@@ -87,7 +88,7 @@ func TestSavingATrackerChecksTheConnection(t *testing.T) {
 		"http address":            jiraDC("http://jira.example", "t", false),
 		"no address":              jiraDC("", "t", false),
 		"a login in the address":  jiraDC("https://jan:pw@jira.example", "t", false),
-		"cloud without an e-mail": {Prefix: "OPS", URL: "https://x/{id}", Kind: "jira-cloud", Base: "https://acme.atlassian.net", Token: "t"},
+		"cloud without an e-mail": {Prefix: "OPS", URL: "https://x/{id}", Kind: "jira-cloud", Base: "https://acme.atlassian.net", Key: "t"},
 		"a private address":       jiraDC(te.base, "t", false),
 		"a private name":          jiraDC("https://localhost:8443", "t", false),
 	}
@@ -143,7 +144,7 @@ func TestTrackerDetailsForJiraCloudUsesTheEmail(t *testing.T) {
 		}
 		_, _ = io.WriteString(w, `{"key":"CLD-1","fields":{"summary":"Cloud title","status":{"name":"Done","statusCategory":{"key":"done"}}}}`)
 	})
-	if _, err := te.save(t, IssueTracker{Prefix: "CLD", URL: "https://x/{id}", Kind: "jira-cloud", Base: te.base, Email: "jan@example.org", Token: "api-geheim", AllowPrivate: true}); err != nil {
+	if _, err := te.save(t, IssueTracker{Prefix: "CLD", URL: "https://x/{id}", Kind: "jira-cloud", Base: te.base, Email: "jan@example.org", Key: "api-geheim", AllowPrivate: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -162,23 +163,30 @@ func TestTrackerDetailsForLinear(t *testing.T) {
 
 			return
 		}
-		_, _ = io.WriteString(w, `{"data":{"issue":{"identifier":"ENG-12","title":"Speed up","description":"Slow","url":"https://linear.app/acme/issue/ENG-12","state":{"name":"Todo","type":"unstarted"}}}}`)
+		_, _ = io.WriteString(w, `{"data":{"issue":{"identifier":"ENG-12","title":"Speed up","description":"Slow, see password = \"hunter2hunter2hunter2\"","url":"https://linear.app/acme/issue/ENG-12","state":{"name":"In Review","type":"started"}}}}`)
 	})
-	if _, err := te.save(t, IssueTracker{Prefix: "ENG", URL: "https://linear.app/acme/issue/{id}", Kind: "linear", Token: "lin_api_geheim"}); err != nil {
+	if _, err := te.save(t, IssueTracker{Prefix: "ENG", URL: "https://linear.app/acme/issue/{id}", Kind: "linear", Key: "lin_api_geheim"}); err != nil {
 		t.Fatal(err)
 	}
 	if te.vault.Get("api.linear.app") != "lin_api_geheim" {
 		t.Fatal("the Linear key belongs under api.linear.app")
 	}
 
-	// Het testadres is een loopbackadres: voor Linear staat AllowPrivate nooit aan. De test zet het via de
-	// verbinding, dus hier geeft de bescherming de fout.
-	_, err := te.service.TrackerDetails(context.Background(), te.e.root, "ENG-12")
-	if err == nil {
-		t.Fatal("Linear on a loopback address must be refused")
+	details, err := te.service.TrackerDetails(context.Background(), te.e.root, "ENG-12")
+	if err != nil || !details.Supported || !details.Found || details.Key != "ENG-12" || details.Title != "Speed up" || details.Status != "In Review" || details.State != "open" {
+		t.Fatalf("TrackerDetails = %+v, %v", details, err)
 	}
-	if len(te.logged) != 0 {
-		t.Errorf("the server was asked: %v", te.logged)
+	if details.URL != "https://linear.app/acme/issue/ENG-12" {
+		t.Errorf("URL = %q, want the one Linear gave", details.URL)
+	}
+	if strings.Contains(details.Body, "hunter2") || !strings.Contains(details.Body, redact.Marker) {
+		t.Errorf("the body is not redacted: %q", details.Body)
+	}
+	if everything := fmt.Sprintf("%+v", details); strings.Contains(everything, "lin_api_geheim") {
+		t.Errorf("the key is in the result: %s", everything)
+	}
+	if len(te.logged) != 1 || te.logged[0] != "POST /graphql" {
+		t.Errorf("requests = %v, want one POST /graphql", te.logged)
 	}
 }
 

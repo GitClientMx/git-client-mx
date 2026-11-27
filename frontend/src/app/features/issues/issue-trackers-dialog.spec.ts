@@ -47,7 +47,7 @@ describe('IssueTrackersDialog', () => {
 
     await expect(result).resolves.toBe(true);
     expect(backend.saveIssueTrackers).toHaveBeenCalledWith(REPOSITORY.root, [
-      { prefix: 'PROJ', url: 'https://jira.example/browse/{id}', kind: '', base: '', email: '', allowPrivate: false, token: '', hasToken: false },
+      { prefix: 'PROJ', url: 'https://jira.example/browse/{id}', kind: '', base: '', email: '', allowPrivate: false, key: '', hasKey: false },
     ]);
   });
 
@@ -83,7 +83,7 @@ describe('IssueTrackersDialog', () => {
     expect(backend.saveIssueTrackers).toHaveBeenCalledWith(REPOSITORY.root, [
       {
         prefix: 'PROJ', url: 'https://acme.atlassian.net/browse/{id}', kind: 'jira-cloud', base: 'https://acme.atlassian.net', email: 'jan@example.org',
-        allowPrivate: false, token: 'api-token', hasToken: false,
+        allowPrivate: false, key: 'api-token', hasKey: false,
       },
     ]);
   });
@@ -101,7 +101,7 @@ describe('IssueTrackersDialog', () => {
 
   it('toont nooit een bewaarde sleutel, alleen dat er een staat, en laat hem leeg staan bij opslaan', async () => {
     await TestBed.inject(IssueStore).save([
-      { prefix: 'OPS', url: 'https://x/{id}', kind: 'jira-dc', base: 'https://jira.example', email: '', allowPrivate: false, token: '', hasToken: true },
+      { prefix: 'OPS', url: 'https://x/{id}', kind: 'jira-dc', base: 'https://jira.example', email: '', allowPrivate: false, key: '', hasKey: true },
     ]);
     const { result, form } = await open();
 
@@ -110,7 +110,7 @@ describe('IssueTrackersDialog', () => {
     form.requestSubmit();
 
     await expect(result).resolves.toBe(true);
-    expect(backend.saveIssueTrackers).toHaveBeenLastCalledWith(REPOSITORY.root, [expect.objectContaining({ prefix: 'OPS', token: '', hasToken: true })]);
+    expect(backend.saveIssueTrackers).toHaveBeenLastCalledWith(REPOSITORY.root, [expect.objectContaining({ prefix: 'OPS', key: '', hasKey: true })]);
   });
 
   it('vraagt een bevestiging die zegt waar de app heen gaat voor een server op het eigen netwerk, en bewaart niets bij Cancel', async () => {

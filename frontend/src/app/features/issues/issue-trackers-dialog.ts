@@ -20,12 +20,12 @@ interface Row {
   email: string;
   allowPrivate: boolean;
   /** Wat de gebruiker nu intikte; leeg laat de sleutel in de kluis staan. */
-  token: string;
-  hasToken: boolean;
+  key: string;
+  hasKey: boolean;
 }
 
 /** De tekstvelden van een regel. */
-type TextField = 'prefix' | 'url' | 'base' | 'email' | 'token';
+type TextField = 'prefix' | 'url' | 'base' | 'email' | 'key';
 
 /** De keuzes voor de koppeling, met de naam die de gebruiker kent. */
 const CONNECTIONS = [
@@ -117,10 +117,10 @@ const CONNECTIONS = [
               type="password"
               autocomplete="off"
               spellcheck="false"
-              [placeholder]="row.hasToken ? 'Saved: type to replace' : tokenHint(row.kind)"
+              [placeholder]="row.hasKey ? 'Saved: type to replace' : tokenHint(row.kind)"
               [attr.aria-label]="'Key ' + (index + 1)"
-              [value]="row.token"
-              (input)="edit(row, 'token', $event)"
+              [value]="row.key"
+              (input)="edit(row, 'key', $event)"
             />
             @if (row.kind !== 'linear') {
               <label class="trackers__private">
@@ -246,7 +246,7 @@ export class IssueTrackersDialog {
     }
 
     const error = await this.store.save(
-      rows.map(({ prefix, url, kind, base, email, allowPrivate, token, hasToken }) => ({ prefix, url, kind, base, email, allowPrivate, token, hasToken })),
+      rows.map(({ prefix, url, kind, base, email, allowPrivate, key, hasKey }) => ({ prefix, url, kind, base, email, allowPrivate, key, hasKey })),
     );
 
     if (error === null) {
@@ -283,7 +283,7 @@ export class IssueTrackersDialog {
   /** Een regel uit een tracker. De sleutel zelf komt nooit terug uit de backend: hij begint leeg. */
   private row(from: Partial<Row>): Row {
 
-    return { id: this.nextId++, prefix: '', url: '', kind: '', base: '', email: '', allowPrivate: false, hasToken: false, ...from, token: '' };
+    return { id: this.nextId++, prefix: '', url: '', kind: '', base: '', email: '', allowPrivate: false, hasKey: false, ...from, key: '' };
   }
 }
 
