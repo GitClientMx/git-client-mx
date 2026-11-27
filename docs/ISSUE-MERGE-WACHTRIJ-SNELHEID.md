@@ -47,7 +47,7 @@ Overige vondsten:
 - [x] **Proef op ext4** in WSL: `wslTrialScript` kopieert de proef-checkout naar `~/.cache/git-client-mx/trials/` en draait het commando daar (25 nov. 2026). Bisect niet: die kan in de werkmap van de gebruiker testen.
 - [x] **Eén blijvende proef-worktree per repository** en `git checkout --detach <merge>`, zodat npm-/Go-caches warm blijven (26 nov. 2026, #35; zie "Blijvende proef-worktree" hieronder).
 - [x] **Niet opnieuw testen na `Land`** (26 nov. 2026, #36: instelling per repository, standaard uit; `merge_queue_skip.go`) als de nieuwe basis schoon onder de proef-merge past en de bestandssets niet overlappen (`predict_merge`/`compare_refs`); status "ready, niet opnieuw getest". Door de gebruiker te kiezen: snelheid tegen zekerheid.
-- [ ] **Speculatief testen**: item 2 testen op `base + item 1` (zoals GitHub's merge queue), zodat de rij pijplijnt.
+- [ ] **Speculatief testen**: item 2 testen op `base + item 1` (zoals GitHub's merge queue), zodat de rij pijplijnt.  Ontworpen (#37), bewust niet gebouwd: winst klein op 4 cores/4 GB.
 - [x] **Review niet blokkerend** (26 nov. 2026, #38): `ready` zodra de tests slagen, review loopt na met een eigen status.
 
 ## Voorstel voor volgorde
@@ -122,3 +122,89 @@ zelf wint niets: het wist `node_modules` en gebruikt de npm-cache in `~/.npm`, d
 warm bleef. De winst van de blijvende map zit dus vooral in de kopie, en in commando's die `node_modules` of
 `.angular` hergebruiken (`ng build` na `ng test`). Een repository met grotere bronnen wint meer: de kopie
 schaalt met het aantal bestanden, rsync met het aantal wijzigingen.
+
+## Speculatief testen (A5, 27 nov. 2026, #37) — ONTWERP, wacht op akkoord
+
+Nog niets gebouwd. Dit is het voorstel; de gebruiker kiest hieronder.
+
+### Wat de code nu doet (relevant voor het ontwerp)
+
+- `work` (merge_queue.go) pakt één `QueueWaiting`-item per keer; `prepare` maakt de proef-merge op de
+  *huidige HEAD van de basis* (`item.Base`) en draait de tests.
+- `Land` doet een fast-forward naar precies `item.Merge` en eist `before.Commit == item.Base`. Dat past
+  vanzelf bij speculatie: de proef-merge van item 2 heeft `item1.Merge` als eerste ouder, dus zodra item 1
+  landt (basis wordt `item1.Merge`) is `item2.Base == item1.Merge == nieuwe basis` en is de fast-forward
+  van item 2 geldig. Er hoeft aan `Land` zelf bijna niets te veranderen.
+- De blijvende proefmap (A3) is **één map + één slot per repository**. Twee tegelijk betekent een tweede map.
+
+### Ontwerp
+
+**1. Hoeveel items vooruit: diepte 2 (één speculatief item), instelbaar 1–3, standaard 1 (uit).**
+Item *k* wordt getest op `basis + item 1 … item k-1` (een keten: `Merge` van de vorige is `Base` van de
+volgende). Diepte 1 is het gedrag van nu. Standaard uit, als `SkipRetest` (#36): per repository te kiezen.
+Waarom niet dieper: de kans dat álle voorgangers slagen daalt snel, en elke mislukte voorganger gooit alle
+lopende speculatieve proeven weg. GitHub zelf adviseert ook kleine groepen.
+
+**2. Nieuwe toestand per item:** `QueueTesting` krijgt een veld `Behind []string` (branches waar de proef op
+steunt). Een item dat klaar is maar waarvan een voorganger nog niet geland is, is `ready` met
+`Behind != nil`: de kaart toont "getest op basis + <branch>"; **Land is dan uitgeschakeld** tot de
+voorganger geland is (Land weigert met `CodeQueueNotReady`). Zo kan er nooit iets landen buiten de volgorde.
+
+**3. De drie uitkomsten (hier komen de tests voor):**
+
+| Wat er met item 1 gebeurt | Wat er met item 2 gebeurt |
+|---|---|
+| **Landt** met dezelfde `Merge` als waarop item 2 steunde | Wordt een gewoon `ready` item (`Behind` leeg), geen hertest. Loopt de proef nog, dan loopt hij door en wordt hij daarna ready. |
+| **Faalt** (test rood, conflict, fout) of wordt verwijderd | Speculatieve proef stopt (`cancel`), `restart()`, begint opnieuw op de echte basis. Ook een al groene of rode uitslag vervalt: rood kon aan item 1 liggen. |
+| **Verschuift** (nieuw bericht, nieuwe commit van de agent, andere basis door een handmatige merge) | Zelfde als faalt: `Merge` van item 1 is niet meer wat item 2 gebruikte, dus opnieuw. (Met #36 aan mag de bestaande `keepable`-regel het nog redden als er geen overlap is.) |
+
+Extra: faalt item 2 terwijl item 1 nog loopt, dan blijft die uitslag *voorlopig*; zodra item 1 landt is hij
+definitief (precies de landing-basis getest), faalt item 1 dan wordt item 2 sowieso opnieuw getest.
+
+**4. Herstelronde.** Een agent die via `get_queue_feedback`/auto-feedback een fix pusht, krijgt een nieuw item
+dat achteraan de keten aansluit (zelfde regels als "verschuift"). Faalt item 1 en pusht de agent een fix, dan
+staat item 2 al opnieuw op de basis en wordt item 1 (fix) daarachter weer speculatief. De auto-feedback voor
+item 2 wordt pas verstuurd als zijn uitslag niet meer voorlopig is; anders krijgt een agent een melding over
+een fout die aan item 1 lag.
+
+**5. Techniek.**
+- `work` wordt een planner: per repository maximaal *diepte* lopende `prepare`-rondes, in volgorde van de rij.
+  `queueEntry` krijgt `parent *queueEntry` en `speculativeOn string` (de `Merge` van de voorganger).
+- `prepare` krijgt de `base` mee als parameter in plaats van `Head()` van de basis te lezen.
+- Elke parallelle ronde heeft een eigen proefmap: `persist-<hash>` voor slot 0, `persist-<hash>-s1`, `-s2`
+  voor de volgende (zelfde slotbestand-mechanisme als nu; een bezet slot valt terug op een wegwerpmap).
+  De WSL-kopie net zo (`…-wsl-s1`).
+- `Land` wordt alleen aangeroepen voor een item zonder `Behind`; na een landing roept `settleAfterLand` de
+  planner aan, die de keten herbouwt (kinderen van het geland item worden `Behind`-vrij).
+
+### Wat het kost op deze laptop (cijfers uit de metingen van 25–26 nov.)
+
+- **CPU:** één volledige testronde (`go test` + `ng test` + `ng build` + lint) verzadigt de 4 WSL-processors
+  (`processors=4`). Twee rondes tegelijk delen die 4 cores, dus elke ronde duurt ongeveer 1,6–2× langer
+  (2¾ min → ruim 4 min), en de totale doorlooptijd van twee items verbetert dus **nauwelijks (±10–20 %)**
+  zolang WSL op 4 cores staat. De winst komt uit wachttijd die géén CPU is: `npm ci`/netwerk, 9P-kopie,
+  de review, en het tijdverlies van "item 1 landt, item 2 begint pas dan". Wil je echte winst, dan hoger
+  `processors` in `.wslconfig` (de machine heeft er 16; docker houdt er dan minder over).
+  Op native Windows zonder WSL is er meer ruimte.
+- **Geheugen:** WSL heeft 4 GB. `ng build`/`ng test` pieken elk rond 1–1,5 GB, `go test` met linken van
+  `git.test` rond 1 GB. Twee rondes tegelijk zitten daar tegen aan; diepte 3 geeft een kans op OOM-kills
+  (een ronde die om een geheugenreden rood wordt, kost net zoveel als wat we willen besparen). Voorstel:
+  diepte 2 vereist dat `.wslconfig` ≥ 6 GB heeft, anders blijft de instelling op 1 en zegt de app waarom.
+- **Schijf:** per extra slot een `node_modules` (~0,5–1 GB) plus de kopie op ext4 (~100 MB). Slots ouder dan 14
+  dagen gaan weg zoals nu.
+- **Verspilde rondes:** bij een mislukte voorganger zijn ≤ *diepte − 1* rondes weggegooid. Bij een
+  slagingspercentage van 80 % per item is dat gemiddeld ~0,2 ronde extra per item; bij 50 % (veel
+  agent-fouten) wint speculatie niets en kost het alleen CPU. Daarom de standaard "uit".
+
+### Eerlijk oordeel
+
+Op dit systeem (4 cores, 4 GB in WSL) is de winst klein; de eerder gebouwde stappen (blijvende map #35,
+niet opnieuw testen na Land #36, review niet blokkerend #38) leveren meer per euro. Speculatie loont pas na
+meer cores/geheugen voor WSL, of bij veel agents tegelijk met langzame, niet-CPU-gebonden tests.
+
+### Keuze
+
+1. **Bouwen zoals hierboven**: diepte 2 als instelling per repository (standaard uit), geheugenvoorwaarde.
+2. **Bouwen, maar eerst `.wslconfig` verruimen** (aanbevolen als je dit echt wilt): zelfde ontwerp, en de
+   handleiding raadt `processors=8`, `memory=8GB` aan.
+3. **Niet bouwen** (nu): laat dit staan tot WSL meer middelen heeft; sluit #37 met dit ontwerp als resultaat.
