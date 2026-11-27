@@ -355,6 +355,13 @@ Canvas D26, `features/groups` (`group-view.ts`) en `features/across` (`across-vi
   per repository in kolommen. Een nul is een streepje, onbekend een vraagteken; een regel met iets voor jou valt op en staat open
   met de requests en issues zelf.
 
+### Git flow opzetten
+
+Canvas D27, `features/branches/gitflow-dialog` en `gitflow-setup.ts`. Een dialoog van 560 px: kop met tegel en één zin, één
+regel met hoe werk beweegt (met de eigen namen), de twee branches en zes voorvoegsels als velden (met of ze bestaan, en
+*Reset to the usual*), de config-sleutels uitgelijnd en alleen op verzoek, en onderaan of er een branch gemaakt wordt. Een
+naam die git niet wil of een voorvoegsel zonder "/" staat bij het veld; de knop wacht.
+
 ### Het merge-dossier
 
 Canvas D20, `features/worktrees/merge-dossier-dialog` met `dossier-check.ts`. De beslissing om een branch te mergen, in

@@ -2,11 +2,13 @@ import { Dialog } from '@angular/cdk/dialog';
 import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { BranchStore } from '../../core/state/branch-store';
 import { GitFlowStore } from '../../core/state/gitflow-store';
 import { GitFlowSettings } from '../../core/wails/backend';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { prompt } from '../../shared/ui/prompt-dialog';
-import { FlowBranch, FlowKind, conflictText, finishText, flowBranchOf, initText, prefixOf, startText } from './gitflow-text';
+import { askGitFlow } from './gitflow-dialog';
+import { FlowBranch, FlowKind, conflictText, finishText, flowBranchOf, prefixOf, startText } from './gitflow-text';
 
 /**
  * Start, rond af en zet git-flow op, met de vragen eromheen. De acties zelf (branch maken, wisselen, mergen, taggen)
@@ -19,6 +21,7 @@ export class GitFlowActions {
   private readonly dialog = inject(Dialog);
   private readonly router = inject(Router);
   private readonly flow = inject(GitFlowStore);
+  private readonly branches = inject(BranchStore);
 
   /** Vraagt om een naam en start een branch van dit soort, na een bevestiging die zegt waarvandaan. */
   async start(kind: FlowKind): Promise<void> {
@@ -74,7 +77,7 @@ export class GitFlowActions {
     }
   }
 
-  /** Laat zien welke sleutels er komen, en schrijft ze na een bevestiging. */
+  /** Vraagt in de dialoog hoe git flow opgezet wordt (de voorgestelde branches en voorvoegsels, aan te passen), en schrijft dat. */
   async initialize(): Promise<void> {
 
     const settings = await this.flow.load();
@@ -83,10 +86,11 @@ export class GitFlowActions {
       return;
     }
 
-    const text = initText(settings);
+    // De dialoog stelt de waarden van de backend voor, en laat ze aanpassen voordat ze in de config komen (canvas D27).
+    const chosen = await askGitFlow(this.dialog, settings, this.branches.local().map((branch) => branch.name));
 
-    if (await confirm(this.dialog, { title: text.title, message: text.message, confirm: text.confirm })) {
-      await this.flow.initialize(settings);
+    if (chosen !== null) {
+      await this.flow.initialize(chosen);
     }
   }
 

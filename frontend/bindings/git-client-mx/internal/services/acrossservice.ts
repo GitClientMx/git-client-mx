@@ -21,7 +21,7 @@ import * as $models from "./models.js";
  */
 export function Local(group: string, path: string): $CancellablePromise<$models.AcrossRepository> {
     return $Call.ByID(1566797239, group, path).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType0($result);
     });
 }
 
@@ -31,7 +31,7 @@ export function Local(group: string, path: string): $CancellablePromise<$models.
  */
 export function Members(name: string): $CancellablePromise<string[]> {
     return $Call.ByID(1730017751, name).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
 }
 
@@ -42,10 +42,10 @@ export function Members(name: string): $CancellablePromise<string[]> {
  */
 export function Repository(group: string, path: string, refresh: boolean): $CancellablePromise<$models.AcrossRepository> {
     return $Call.ByID(959917904, group, path, refresh).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType0($result);
     });
 }
 
 // Private type creation functions
-const $$createType0 = $Create.Array($Create.Any);
-const $$createType1 = $models.AcrossRepository.createFrom;
+const $$createType0 = $models.AcrossRepository.createFrom;
+const $$createType1 = $Create.Array($Create.Any);

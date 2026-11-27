@@ -161,7 +161,7 @@ describe('Git flow in het menu van een branch', () => {
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/changes'));
   });
 
-  it('biedt zonder configuratie alleen Set up git flow aan, met de sleutels in de bevestiging', async () => {
+  it('biedt zonder configuratie alleen Set up git flow aan, met het voorstel en de sleutels op verzoek', async () => {
     const proposal = gitFlowSettings({ configured: false, developExists: false });
 
     backend.gitFlowConfig.mockResolvedValue(proposal);
@@ -171,11 +171,40 @@ describe('Git flow in het menu van een branch', () => {
     expect(labels(menu).some((label) => label.startsWith('Start'))).toBe(false);
     item(menu, 'Set up git flow…').click();
 
-    await vi.waitFor(() => expect(dialog()?.textContent).toContain('gitflow.branch.master = main'));
-    expect(dialog()?.textContent).toContain('Also creates the branch develop from main.');
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('will be created from main'));
+    expect(dialog()?.textContent).toContain("Writes to this repository's config and creates develop");
+    expect(dialog()?.querySelector('.keys')).toBeNull();
+    dialogButton('Show the 8 config keys').click();
+    await vi.waitFor(() => expect(dialog()?.querySelector('.keys')?.textContent).toContain('gitflow.prefix.versiontag = v'));
     expect(backend.gitFlowInit).not.toHaveBeenCalled();
     dialogButton('Set up git flow').click();
 
     await vi.waitFor(() => expect(backend.gitFlowInit).toHaveBeenCalledWith(ROOT, proposal));
+  });
+
+  it('schrijft wat er in de dialoog is aangepast, en wacht bij een voorvoegsel zonder "/"', async () => {
+    backend.gitFlowConfig.mockResolvedValue(gitFlowSettings({ configured: false, developExists: false }));
+    const root = await render();
+
+    item(await openMenu(root, 'main'), 'Set up git flow…').click();
+    await vi.waitFor(() => expect(dialog()?.querySelectorAll('input')).toHaveLength(8));
+
+    const [, develop, feature] = [...(dialog()?.querySelectorAll<HTMLInputElement>('input') ?? [])];
+
+    feature.value = 'feat';
+    feature.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('End it with "/"'));
+    expect(dialogButton('Set up git flow').disabled).toBe(true);
+
+    feature.value = 'feat/';
+    feature.dispatchEvent(new Event('input'));
+    develop.value = 'dev';
+    develop.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(dialogButton('Set up git flow').disabled).toBe(false));
+    dialogButton('Set up git flow').click();
+
+    await vi.waitFor(() =>
+      expect(backend.gitFlowInit).toHaveBeenCalledWith(ROOT, expect.objectContaining({ develop: 'dev', feature: 'feat/', developExists: false })),
+    );
   });
 });

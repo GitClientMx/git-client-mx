@@ -31,11 +31,20 @@ only letters, digits and `. _ - /`. A value that does not pass is reported, and 
 ## Set it up
 
 A repository without the settings shows **Set up git flow…** in the **⋯** menu of a branch on **Branches**, and in the palette
-(`Ctrl+K`) as **Git flow: set up…**. The confirmation lists every key it will write, with the proposed values (`main` or
-`master`, whichever exists, and `develop`). When `develop` does not exist, it says that it will create it from the
-production branch.
+(`Ctrl+K`) as **Git flow: set up…**. The dialog shows:
 
-![The confirmation Set up git flow, listing the eight gitflow keys and saying that develop already exists](../../assets/screenshots/gitflow-init.png)
+- **How work moves**, in one line with your own names: a feature goes into `develop`, a release into `main` with a tag, and a
+  hotfix from `main` back into `develop`.
+- **Branches**: the production branch (`main` or `master`, whichever exists) and the development branch (`develop`). Next to each
+  it says whether it exists; when `develop` does not, it says that it will be created from the production branch.
+- **Prefixes**: feature, bugfix, release, hotfix and support, and the version tag, with an example (*Release 1.2 is tagged
+  v1.2*). **Reset to the usual** puts back `feature/`, `bugfix/` and so on, without a version tag.
+
+All of them can be changed before anything is written. A branch name git does not accept, or a prefix without `/` at the end,
+is pointed out at its field, and **Set up git flow** waits. **Show the 8 config keys** shows exactly what goes into the config of
+the repository. The line at the bottom says whether a branch is created.
+
+![The dialog Set up git flow: how work moves, the two branches, the prefixes and the version tag](../../assets/screenshots/gitflow-init.png)
 
 Nothing is written before you press **Set up git flow**.
 

@@ -458,10 +458,10 @@ async function flowShots() {
   await page.locator('.row', { hasText: 'develop' }).first().locator('.row__main').click();
   await page.locator('.dossier__more').click();
   await page.getByRole('menuitem', { name: /Set up git flow/ }).click();
-  await page.locator('app-confirm-dialog').waitFor();
+  await page.locator('app-gitflow-dialog').waitFor();
   await shot(page, 'gitflow-init');
   await page.getByRole('button', { name: 'Set up git flow' }).click();
-  await page.locator('app-confirm-dialog').waitFor({ state: 'detached' });
+  await page.locator('app-gitflow-dialog').waitFor({ state: 'detached' });
 
   await page.locator('.row', { hasText: 'release/1.2.0' }).first().locator('.row__main').click();
   await page.locator('.dossier__more').click();

@@ -1,0 +1,120 @@
+<form class="dialog gitflow" (submit)="submit($event)">
+  <div class="gitflow__head">
+    <span class="gitflow__tile" aria-hidden="true"><app-icon name="branch" [size]="17" /></span>
+    <span class="gitflow__headline">
+      <h2 id="gitflow-title" class="gitflow__title">Set up git flow</h2>
+      <span class="gitflow__lead">Two long-lived branches and a prefix per kind of work. The app does the work itself; it does not run git flow.</span>
+    </span>
+  </div>
+
+  <div class="gitflow__body">
+    <div class="flow" aria-label="How work moves">
+      <span class="b b--work">{{ example('feature', 'login') }}</span><span class="flow__arrow" aria-hidden="true">→</span>
+      <span class="b b--dev">{{ develop() || 'develop' }}</span><span class="flow__arrow" aria-hidden="true">→</span>
+      <span class="b b--rel">{{ example('release', '1.2') }}</span><span class="flow__arrow" aria-hidden="true">→</span>
+      <span class="b b--main">{{ master() || 'main' }}</span><span>tagged</span><span class="b b--main">{{ versionTag() }}1.2</span>
+      <span class="flow__break"></span>
+      <span class="b b--rel">{{ example('hotfix', '1.2.1') }}</span><span class="flow__arrow" aria-hidden="true">→</span>
+      <span class="b b--main">{{ master() || 'main' }}</span><span>and back into</span><span class="b b--dev">{{ develop() || 'develop' }}</span>
+    </div>
+
+    <div>
+      <h3 class="caps">Branches</h3>
+      <div class="rows">
+        <label class="row">
+          <span class="row__label">Production</span>
+          <input
+            class="input mono"
+            autocomplete="off"
+            spellcheck="false"
+            [class.input--bad]="masterError() !== null"
+            [value]="master()"
+            [attr.aria-invalid]="masterError() !== null"
+            (input)="master.set(value($event))"
+          />
+          @if (masterError(); as error) {
+            <span class="row__note row__note--bad">{{ error }}</span>
+          } @else if (masterExists()) {
+            <span class="row__note row__note--ok">✓ exists</span>
+          } @else {
+            <span class="row__note"></span>
+          }
+        </label>
+        <label class="row">
+          <span class="row__label">Development</span>
+          <input
+            class="input mono"
+            autocomplete="off"
+            spellcheck="false"
+            [class.input--bad]="developError() !== null"
+            [value]="develop()"
+            [attr.aria-invalid]="developError() !== null"
+            (input)="develop.set(value($event))"
+          />
+          @if (developError(); as error) {
+            <span class="row__note row__note--bad">{{ error }}</span>
+          } @else if (developExists()) {
+            <span class="row__note row__note--ok">✓ exists, stays as it is</span>
+          } @else {
+            <span class="row__note">will be created from {{ master() }}</span>
+          }
+        </label>
+      </div>
+    </div>
+
+    <div>
+      <div class="caps">
+        <h3 class="caps__title">Prefixes <span class="caps__hint">· what a new branch starts with</span></h3>
+        <button type="button" class="link" (click)="resetPrefixes()">Reset to the usual</button>
+      </div>
+      <div class="grid">
+        @for (prefix of prefixes; track prefix.key) {
+          @let error = prefixErrorOf(prefix.key);
+          <label class="cell">
+            <span class="cell__label">{{ prefix.label }}</span>
+            <input
+              class="input mono"
+              autocomplete="off"
+              spellcheck="false"
+              [class.input--bad]="error !== null"
+              [value]="values()[prefix.key]"
+              [attr.aria-invalid]="error !== null"
+              (input)="setPrefix(prefix.key, $event)"
+            />
+            @if (error) {
+              <small class="cell__note cell__note--bad">{{ error }}</small>
+            }
+          </label>
+        }
+        <label class="cell">
+          <span class="cell__label">Version tag</span>
+          <input
+            class="input mono"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="none, or v"
+            [class.input--bad]="versionError() !== null"
+            [value]="versionTag()"
+            (input)="versionTag.set(value($event))"
+          />
+          <small class="cell__note" [class.cell__note--bad]="versionError() !== null">{{ versionError() ?? tagExample() }}</small>
+        </label>
+      </div>
+    </div>
+
+    <div>
+      <button type="button" class="link" [attr.aria-expanded]="showKeys()" (click)="showKeys.set(!showKeys())">
+        {{ showKeys() ? 'Hide the config keys' : 'Show the ' + keys().length + ' config keys' }}
+      </button>
+      @if (showKeys()) {
+        <pre class="keys selectable">{{ keys().join('\n') }}</pre>
+      }
+    </div>
+  </div>
+
+  <div class="gitflow__foot">
+    <span class="gitflow__summary">{{ summary() }}</span>
+    <button type="button" class="button" (click)="ref.close(null)">Cancel</button>
+    <button type="submit" class="button button--primary" [disabled]="!canSubmit()">Set up git flow</button>
+  </div>
+</form>

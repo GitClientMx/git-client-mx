@@ -1,0 +1,257 @@
+// Git flow opzetten (canvas D27): een kop, het beeld van hoe werk beweegt, de branches en voorvoegsels als velden, en een voet.
+.gitflow {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: 560px;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+
+  &__head {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: center;
+    padding: 18px 20px 14px;
+  }
+
+  &__tile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+    color: var(--color-accent);
+  }
+
+  &__headline {
+    display: flex;
+    flex-direction: column;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  &__lead {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: 0 20px 18px;
+    overflow-y: auto;
+  }
+
+  &__foot {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) 20px;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-bg-subtle);
+  }
+
+  &__summary {
+    flex: 1;
+    min-width: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+}
+
+// Hoe werk beweegt: de branches als labels met pijlen.
+.flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 10px var(--space-3);
+  border-radius: 8px;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+
+  &__arrow {
+    opacity: 0.6;
+  }
+
+  &__break {
+    flex-basis: 100%;
+    height: 0;
+  }
+}
+
+.b {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+
+  &--main {
+    background: color-mix(in srgb, var(--color-success) 14%, transparent);
+    color: var(--color-success);
+  }
+
+  &--dev {
+    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+    color: var(--color-accent);
+  }
+
+  &--work {
+    background: color-mix(in srgb, var(--graph-4, #8250df) 14%, transparent);
+    color: var(--graph-4, #8250df);
+  }
+
+  &--rel {
+    background: color-mix(in srgb, var(--color-warning) 16%, transparent);
+    color: var(--color-warning);
+  }
+}
+
+.caps {
+  display: flex;
+  align-items: center;
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+
+  &__title {
+    flex: 1;
+    margin: 0;
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  &__hint {
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+}
+
+.rows {
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 110px 170px minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+
+  & + & {
+    border-top: 1px solid var(--color-border);
+  }
+
+  &__label {
+    font-weight: 500;
+  }
+
+  &__note {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+
+    &--ok {
+      color: var(--color-success);
+    }
+
+    &--bad {
+      color: var(--color-danger);
+    }
+  }
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  &__label {
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+  }
+
+  &__note {
+    color: var(--color-text-muted);
+    font-size: 11.5px;
+
+    &--bad {
+      color: var(--color-danger);
+    }
+  }
+}
+
+.input {
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 12.5px;
+
+  &:focus {
+    border-color: var(--color-accent);
+    outline: none;
+  }
+
+  &--bad,
+  &--bad:focus {
+    border-color: var(--color-danger);
+  }
+}
+
+.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.keys {
+  margin: var(--space-2) 0 0;
+  padding: 10px var(--space-3);
+  border-radius: 8px;
+  background: #16181d;
+  color: #e6e8ec;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.6;
+  white-space: pre;
+  overflow-x: auto;
+}

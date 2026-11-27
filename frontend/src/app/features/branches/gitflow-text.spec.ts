@@ -1,5 +1,5 @@
 import { gitFlowSettings } from '../../testing/fake-backend';
-import { conflictText, finishText, flowBranchOf, initText, startText } from './gitflow-text';
+import { conflictText, finishText, flowBranchOf, startText } from './gitflow-text';
 
 describe('git flow teksten', () => {
 
@@ -31,16 +31,6 @@ describe('git flow teksten', () => {
     expect(release).toContain('Merges release/1.0 into main');
     expect(release).toContain('Tags main as v1.0 ("Release 1.0")');
     expect(release).toContain('Merges v1.0 back into develop');
-  });
-
-  it('laat bij Initialize elke sleutel zien, en zegt of develop gemaakt wordt', () => {
-    const text = initText(gitFlowSettings({ configured: false, developExists: false })).message;
-
-    expect(text).toContain('gitflow.branch.master = main');
-    expect(text).toContain('gitflow.branch.develop = develop');
-    expect(text).toContain('gitflow.prefix.versiontag = v');
-    expect(text).toContain('Also creates the branch develop from main.');
-    expect(initText(gitFlowSettings({ developExists: true })).message).toContain('develop already exists');
   });
 
   it('zegt bij een conflict wat klaar is en wat nog moet', () => {

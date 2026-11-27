@@ -85,28 +85,6 @@ export function finishText(flow: FlowBranch, branch: string, settings: GitFlowSe
   };
 }
 
-/** De bevestiging van Initialize: welke sleutels er in de config van de repository komen, en of develop gemaakt wordt. */
-export function initText(settings: GitFlowSettings): FlowDialogText {
-
-  const keys = [
-    `gitflow.branch.master = ${settings.master}`,
-    `gitflow.branch.develop = ${settings.develop}`,
-    `gitflow.prefix.feature = ${settings.feature}`,
-    `gitflow.prefix.bugfix = ${settings.bugfix}`,
-    `gitflow.prefix.release = ${settings.release}`,
-    `gitflow.prefix.hotfix = ${settings.hotfix}`,
-    `gitflow.prefix.support = ${settings.support}`,
-    `gitflow.prefix.versiontag = ${settings.versionTag}`,
-  ];
-  const develop = settings.developExists ? `${settings.develop} already exists and stays as it is.` : `Also creates the branch ${settings.develop} from ${settings.master}.`;
-
-  return {
-    title: 'Set up git flow?',
-    message: `Writes these keys to the config of this repository:\n${keys.join('\n')}\n${develop}\nThe app does the work itself; it doesn't run git flow.`,
-    confirm: 'Set up git flow',
-  };
-}
-
 /** Wat Finish deed en wat nog moet, voor de melding bij een conflict. */
 export function conflictText(done: string[], remaining: string[]): string {
 
