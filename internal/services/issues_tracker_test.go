@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"git-client-mx/internal/forge"
 	"git-client-mx/internal/redact"
 )
 
@@ -302,3 +303,46 @@ func TestSavingTwoTrackersOnOneHostWithDifferentKeysIsRefused(t *testing.T) {
 		t.Errorf("unchanged rows: %q, %v, vault %q", prefixes(saved), err, te.vault.Get(te.host))
 	}
 }
+
+// Het eindpunt van Linear is vast. Een Base in de instellingen (met de hand bewerkt, of uit een oudere versie) mag het
+// niet vervangen: de sleutel zou naar een andere server gaan.
+func TestLinearAlwaysUsesTheFixedEndpoint(t *testing.T) {
+	t.Parallel()
+
+	te := newTrackerEnv(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"data":{"issue":{"identifier":"ENG-1","title":"T","state":{"name":"S","type":"started"}}}}`)
+	})
+	// Zonder testnaad: de service gebruikt dan het echte eindpunt.
+	te.forge.trackerBase = ""
+
+	// Via SaveTrackers wordt een Base voor Linear weggehaald.
+	saved, err := te.save(t, IssueTracker{Prefix: "ENG", URL: "https://x/{id}", Kind: "linear", Base: te.base + "/graphql", AllowPrivate: true, Key: "lin_api_geheim"})
+	if err != nil || len(saved) != 1 || saved[0].Base != "" || saved[0].AllowPrivate {
+		t.Fatalf("SaveTrackers = %+v, %v: Base and AllowPrivate mean nothing for Linear", saved, err)
+	}
+
+	// Via de instellingen zelf (het bestand is te bewerken) komt een Base er wel in; de koppeling negeert hem.
+	store := te.service.store.(*memoryTrackers)
+	main, err := te.service.mainOf(context.Background(), te.e.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.saved[main][0].Base, store.saved[main][0].AllowPrivate = te.base+"/graphql", true
+
+	// Een transport dat alleen opschrijft waarheen het verzoek ging.
+	var asked []string
+	te.forge.http = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		asked = append(asked, r.URL.String())
+
+		return &http.Response{StatusCode: http.StatusUnauthorized, Body: io.NopCloser(strings.NewReader("{}")), Header: http.Header{}, Request: r}, nil
+	})}
+
+	_, _ = te.service.TrackerDetails(context.Background(), te.e.root, "ENG-1")
+	if len(asked) != 1 || asked[0] != forge.LinearEndpoint || len(te.logged) != 0 {
+		t.Fatalf("requests = %v, server saw %v: Linear must always go to %s", asked, te.logged, forge.LinearEndpoint)
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }

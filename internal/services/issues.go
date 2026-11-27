@@ -328,6 +328,11 @@ func (s *IssueService) TrackerDetails(ctx context.Context, root, key string) (Is
 		Kind: forge.TrackerKind(tracker.Kind), Base: tracker.Base, Email: tracker.Email, Token: s.forge.vault.Get(host),
 		AllowPrivate: tracker.AllowPrivate && !linear, HTTP: s.forge.http, UserAgent: s.forge.userAgent,
 	}
+	if linear {
+		// Het eindpunt van Linear is vast: een Base in de instellingen (met de hand bewerkt) telt niet, anders ging de sleutel
+		// naar een andere server.
+		connected.Base = ""
+	}
 	if s.forge.trackerBase != "" && linear {
 		// Alleen in tests: een nagebootste server in plaats van api.linear.app, op een loopbackadres.
 		connected.Base, connected.AllowPrivate = s.forge.trackerBase, true
