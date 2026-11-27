@@ -213,6 +213,7 @@ describe('ChangesPage', () => {
         'Blame',
         'Copy path',
         'Ignore whitespace',
+        'Color the code',
         'Structure',
         'Unified',
         'Split',

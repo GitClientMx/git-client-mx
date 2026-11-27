@@ -1,3 +1,5 @@
+@use '../../../styles/syntax';
+
 // Breedte van een regelnummer, het vinkje en het +/- ervoor; samen met --diff-columns (langste
 // regel in tekens, gezet door de component) bepaalt dat de breedte van elke rij.
 $number-width: 6ch;
@@ -247,7 +249,10 @@ $gutter: $number-width * 2 + $check-width + $marker-width;
   opacity: 0.6;
 }
 
-// Wat er binnen een regel veranderde: een sterkere tint van dezelfde kleur.
+// Kleur van de code. Gedempte (verplaatste) regels houden hun kleur; de demping (opacity) ligt eroverheen.
+@include syntax.diff-tokens;
+
+// Wat er binnen een regel veranderde: een sterkere tint van dezelfde kleur, als achtergrond dus boven de kleur van de letters.
 .is-added .diff__word {
   border-radius: 2px;
   background: color-mix(in srgb, var(--color-success) 32%, transparent);

@@ -74,6 +74,18 @@ The buttons above the diff change how it looks, and the app remembers them:
 - Inside a changed line, the words that actually changed are highlighted, so you see the one word that
   moved and not only that the whole line is different. Lines that are too long (over 500 characters) or that
   have too little in common are not marked per word.
+- **Colors** colours the code itself: comments, strings, numbers and keywords, for the languages the app knows (Go,
+  TypeScript and JavaScript, Python, Rust, Java and C-like languages, CSS, HTML, shell, SQL, PHP, Ruby, JSON and YAML).
+  It is on by default, works in every diff (Changes, History, Compare, Parked work and Snapshots) and in
+  [Blame](../blame-and-line-history/), and is the same switch in both (also under **Options → Color the code** in Blame).
+  The colours work together with the rest: a changed word keeps its marker on top of the colour, and a moved block
+  in Structure stays muted. The text colours reach at least 4.5:1 contrast on every background, in the light and the dark theme.
+  The app does not parse the code, so a string or comment that starts in an earlier hunk can be coloured wrongly; inside
+  one hunk the colour carries over from line to line. Only the first 5,000 lines of a diff (or of a file in Blame) are
+  coloured, and a hunk with a line longer than 2,000 characters (a minified file) is left plain, to keep big files fast.
+
+  ![The diff of a TypeScript file in the dark theme: keywords, numbers and comments in colour, with the changed words marked on a green or red background](../../assets/screenshots/diff-colors-dark.png)
+
 - **Ignore whitespace** hides differences that are only spaces or indentation. It applies to every diff in
   the app (Changes, History and Parked work), and it turns line staging off while it is on.
 - **Structure** adds a summary above the diff of what git itself recognises, without reading the code:

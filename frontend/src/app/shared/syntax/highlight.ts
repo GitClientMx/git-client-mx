@@ -177,6 +177,23 @@ export function highlight(text: string, path: string): Token[][] {
   return splitLines(scan(lines.join('\n'), language));
 }
 
+/**
+ * Zoals `highlight`, voor de regels van één stuk (een hunk van een diff, of een bestand): de toestand loopt door van regel
+ * tot regel, dus een tekst of opmerking over meer regels blijft binnen het stuk één stuk. Een lege regel aan het eind blijft
+ * een regel. Een bestand dat de kleurder niet kent, geeft per regel één stuk zonder soort.
+ */
+export function highlightLines(lines: readonly string[], path: string): Token[][] {
+
+  const language = languageOf(path);
+
+  if (language === null) {
+
+    return lines.map((line) => (line === '' ? [] : [{ text: line, kind: '' }]));
+  }
+
+  return splitLines(scan(lines.join('\n'), language));
+}
+
 /** Loopt over de tekst en geeft stukken, waarvan een stuk (commentaar, tekst) over meer regels kan lopen. */
 function scan(text: string, language: Language): Token[] {
 

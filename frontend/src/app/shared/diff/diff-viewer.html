@@ -43,8 +43,8 @@
           }
           <span class="diff__marker">{{ marker(row.kind) }}</span>
           <!-- Op één regel: witruimte tussen de stukken zou zichtbaar worden. -->
-          @if (wordsOf(row.hunk, row.line); as words) {
-            <span class="diff__content selectable">@for (word of words; track $index) {<span [class.diff__word]="word.changed">{{ word.text }}</span>}</span>
+          @if (piecesOf(row.hunk, row.line, row.content); as pieces) {
+            <span class="diff__content selectable">@for (piece of pieces; track $index) {<span [class]="pieceClass(piece)">{{ piece.text }}</span>}</span>
           } @else {
             <span class="diff__content selectable">{{ row.content }}</span>
           }
@@ -86,8 +86,8 @@
                 <span class="diff__marker">{{ marker(cell.kind) }}</span>
                 <!-- Alleen de tekst schuift opzij als de kant horizontaal scrolt; nummer en +/- blijven staan. -->
                 <span class="diff__text">
-                  @if (wordsOf(cell.hunk, cell.line); as words) {
-                    <span class="diff__content selectable">@for (word of words; track $index) {<span [class.diff__word]="word.changed">{{ word.text }}</span>}</span>
+                  @if (piecesOf(cell.hunk, cell.line, cell.content); as pieces) {
+                    <span class="diff__content selectable">@for (piece of pieces; track $index) {<span [class]="pieceClass(piece)">{{ piece.text }}</span>}</span>
                   } @else {
                     <span class="diff__content selectable">{{ cell.content }}</span>
                   }

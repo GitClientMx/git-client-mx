@@ -1,3 +1,5 @@
+@use '../../../styles/syntax';
+
 // Blame (canvas D15): een kop met één zin en hoe je kijkt, een balk met de weg en zoeken, links de regels met per blok
 // wie en waarom en een gekleurde streep, rechts het bestand, de gekozen commit of de regelgeschiedenis.
 :host {
@@ -258,6 +260,9 @@
   flex: 1;
   min-height: 0;
 }
+
+// Kleur van de code; de markering van een zoekresultaat (--match) ligt als achtergrond onder de letters.
+@include syntax.diff-tokens;
 
 // Elke regel even hoog: virtual scroll rekent ermee.
 .row {

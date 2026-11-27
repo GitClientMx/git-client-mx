@@ -54,6 +54,35 @@ class WordHost {
   };
 }
 
+/** Een Go-bestand: kleur van de code en woordverschil in dezelfde regel. */
+@Component({
+  imports: [DiffViewer],
+  template: `<app-diff-viewer [diff]="diff" [mode]="mode()" [moved]="moved" />`,
+})
+class ColorHost {
+
+  readonly mode = signal<DiffMode>('unified');
+  readonly moved = { old: new Set<number>([1]), new: new Set<number>() };
+  readonly diff: FileDiff = {
+    ...TWO_HUNKS,
+    oldPath: 'cfg.go',
+    newPath: 'cfg.go',
+    hunks: [
+      {
+        header: '@@ -1 +1 @@',
+        oldStart: 1,
+        oldLines: 1,
+        newStart: 1,
+        newLines: 1,
+        lines: [
+          { kind: LineKind.LineDeleted, content: 'return 60 // oud', oldNumber: 1, newNumber: 0, noNewline: false },
+          { kind: LineKind.LineAdded, content: 'return 90 // oud', oldNumber: 0, newNumber: 1, noNewline: false },
+        ],
+      },
+    ],
+  };
+}
+
 describe('DiffViewer', () => {
   beforeEach(() => {
     // jsdom rekent geen layout uit; zonder hoogte tekent virtual scroll geen enkele rij.
@@ -125,6 +154,28 @@ describe('DiffViewer', () => {
     fixture.componentInstance.mode.set('split');
     await fixture.whenStable();
     await vi.waitFor(() => expect(root.querySelectorAll('.diff__cell .diff__word').length).toBe(2));
+  });
+
+  it('kleurt de code en houdt woordverschil en gedempte verplaatsing zichtbaar, en laat zich uitzetten', async () => {
+    const fixture = TestBed.createComponent(ColorHost);
+    const root = fixture.nativeElement as HTMLElement;
+    const texts = (selector: string): (string | null)[] => [...root.querySelectorAll(selector)].map((element) => element.textContent);
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.tok-keyword').length).toBe(2));
+    expect(texts('.is-added .tok-keyword')).toEqual(['return']);
+    expect(texts('.is-added .tok-comment')).toEqual(['// oud']);
+    // Het gewijzigde woord is een getal én gemarkeerd: kleur en markering liggen over elkaar.
+    expect(texts('.is-added .tok-number.diff__word')).toEqual(['90']);
+    expect(texts('.is-deleted .tok-number.diff__word')).toEqual(['60']);
+    expect(texts('.is-deleted .diff__content')).toEqual(['return 60 // oud']);
+    // De verplaatste (oude) regel blijft gedempt en gekleurd.
+    expect(root.querySelector('.is-deleted.is-moved .tok-keyword')).not.toBeNull();
+
+    TestBed.inject(DiffPreferences).syntax.set(false);
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(root.querySelectorAll('.tok-keyword').length).toBe(0));
+    expect(texts('.diff__word')).toEqual(['60', '90']);
+    localStorage.removeItem('diff-syntax');
   });
 
   describe('naast elkaar', () => {

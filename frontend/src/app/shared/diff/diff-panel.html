@@ -29,6 +29,18 @@
       }
       Whitespace
     </button>
+    <button
+      type="button"
+      class="quiet"
+      [attr.aria-pressed]="preferences.syntax()"
+      title="Color comments, strings, numbers and keywords in the diff and in Blame"
+      (click)="preferences.toggleSyntax()"
+    >
+      @if (preferences.syntax()) {
+        <app-icon name="check" [size]="12" />
+      }
+      Colors
+    </button>
     @if (structureScope() !== null) {
       <button
         type="button"
@@ -186,6 +198,10 @@
       >
         <app-icon name="check" [size]="14" />
         <span>Ignore whitespace</span>
+      </button>
+      <button type="button" class="menu__item" cdkMenuItemCheckbox [cdkMenuItemChecked]="preferences.syntax()" (cdkMenuItemTriggered)="preferences.toggleSyntax()">
+        <app-icon name="check" [size]="14" />
+        <span>Color the code</span>
       </button>
       @if (structureScope() !== null) {
         <button type="button" class="menu__item" cdkMenuItemCheckbox [cdkMenuItemChecked]="preferences.structure()" (cdkMenuItemTriggered)="preferences.toggleStructure()">
