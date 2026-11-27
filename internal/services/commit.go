@@ -21,18 +21,87 @@ func NewCommitService(workspace *Workspace) *CommitService {
 // Commit maakt een commit van wat gestaged is, of past met amend de laatste commit aan. Het
 // resultaat is de nieuwe HEAD.
 func (s *CommitService) Commit(ctx context.Context, root, message string, amend bool) (Head, error) {
-	return s.commit(ctx, root, message, amend, false)
+	return s.commit(ctx, root, message, amend, false, nil)
+}
+
+// CoAuthor is iemand die mee aan een commit werkte, voor de trailer Co-authored-by.
+type CoAuthor struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
+	// Commits is bij een suggestie het aantal commits van deze persoon in de recente geschiedenis.
+	Commits int `json:"commits"`
+}
+
+// CommitWithCoAuthors is Commit (met skipHooks: zonder hooks) waarbij elke mede-auteur als trailer
+// "Co-authored-by: Naam <e-mail>" onder het bericht komt.
+func (s *CommitService) CommitWithCoAuthors(ctx context.Context, root, message string, amend, skipHooks bool, coAuthors []CoAuthor) (Head, error) {
+	converted := make([]git.CoAuthor, 0, len(coAuthors))
+
+	for _, coAuthor := range coAuthors {
+		converted = append(converted, git.CoAuthor{Name: coAuthor.Name, Email: coAuthor.Email})
+	}
+
+	return s.commit(ctx, root, message, amend, skipHooks, converted)
+}
+
+// recentCoAuthorHistory is hoeveel commits terug de suggesties voor mede-auteurs kijken.
+const recentCoAuthorHistory = 500
+
+// CoAuthorSuggestions geeft de auteurs uit de recente geschiedenis (git shortlog -sne), de meeste
+// commits eerst, zonder de gebruiker zelf.
+func (s *CommitService) CoAuthorSuggestions(ctx context.Context, root string) ([]CoAuthor, error) {
+	if err := s.workspace.require(root); err != nil {
+		return nil, err
+	}
+
+	found, err := s.workspace.git.CoAuthorSuggestions(ctx, root, recentCoAuthorHistory)
+	if err != nil {
+		return nil, toError(err)
+	}
+
+	self, _ := s.workspace.git.IdentityKey(ctx, root, "user.email")
+	result := make([]CoAuthor, 0, len(found))
+
+	for _, author := range found {
+		if self.Value != "" && strings.EqualFold(author.Email, self.Value) {
+			continue
+		}
+
+		result = append(result, CoAuthor{Name: author.Name, Email: author.Email, Commits: author.Commits})
+	}
+
+	return result, nil
+}
+
+// Template geeft het commitsjabloon (commit.template) om een leeg bericht mee te vullen; leeg als er
+// geen is of het bestand niet bruikbaar is (geen gewoon bestand, of groter dan 64 KiB). De regels met
+// het commentteken blijven staan: ze gaan er bij het committen af, zoals git dat doet.
+func (s *CommitService) Template(ctx context.Context, root string) (string, error) {
+	if err := s.workspace.require(root); err != nil {
+		return "", err
+	}
+
+	template, err := s.workspace.git.CommitTemplate(ctx, root)
+
+	return template, toError(err)
 }
 
 // CommitSkippingHooks is Commit zonder de hooks pre-commit en commit-msg (git commit --no-verify): voor
 // een commit die een hook tegenhield en die de gebruiker toch wil maken, na een bevestiging van de gebruiker.
 func (s *CommitService) CommitSkippingHooks(ctx context.Context, root, message string, amend bool) (Head, error) {
-	return s.commit(ctx, root, message, amend, true)
+	return s.commit(ctx, root, message, amend, true, nil)
 }
 
-func (s *CommitService) commit(ctx context.Context, root, message string, amend, skipHooks bool) (Head, error) {
+func (s *CommitService) commit(ctx context.Context, root, message string, amend, skipHooks bool, coAuthors []git.CoAuthor) (Head, error) {
 	if err := s.workspace.require(root); err != nil {
 		return Head{}, err
+	}
+
+	// Regels met het commentteken (core.commentChar) horen niet in een nieuwe commit of merge, zoals bij git
+	// zelf (cleanup=strip). Bij een amend niet: dat bericht is al eerder gecommit en staat zo in het veld; een
+	// regel die met # begint (een kop, een issuenummer) is daar bedoelde tekst en zou stil verdwijnen.
+	if !amend {
+		message = git.StripComments(message, s.workspace.git.CommentPrefix(ctx, root))
 	}
 	if strings.TrimSpace(message) == "" {
 		return Head{}, invalidArgument("empty commit message")
@@ -42,12 +111,7 @@ func (s *CommitService) commit(ctx context.Context, root, message string, amend,
 	before, _ := s.workspace.git.Head(ctx, root)
 	op, _ := s.workspace.operation(ctx, root)
 
-	runner := s.workspace.git
-	commit := runner.Commit
-	if skipHooks {
-		commit = runner.CommitSkippingHooks
-	}
-	if err := commit(ctx, root, message, amend); err != nil {
+	if err := s.workspace.git.CommitWithCoAuthors(ctx, root, message, amend, skipHooks, coAuthors); err != nil {
 		return Head{}, s.hookFailure(ctx, root, toError(err))
 	}
 

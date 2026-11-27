@@ -3006,6 +3006,42 @@ export class CloneOptions {
 }
 
 /**
+ * CoAuthor is iemand die mee aan een commit werkte, voor de trailer Co-authored-by.
+ */
+export class CoAuthor {
+    "name": string;
+    "email": string;
+
+    /**
+     * Commits is bij een suggestie het aantal commits van deze persoon in de recente geschiedenis.
+     */
+    "commits": number;
+
+    /** Creates a new CoAuthor instance. */
+    constructor($$source: Partial<CoAuthor> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("email" in $$source)) {
+            this["email"] = "";
+        }
+        if (!("commits" in $$source)) {
+            this["commits"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new CoAuthor instance from a string or object.
+     */
+    static createFrom($$source: any = {}): CoAuthor {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new CoAuthor($$parsedSource as Partial<CoAuthor>);
+    }
+}
+
+/**
  * CommitDetails is één commit met volledig bericht en gewijzigde bestanden.
  */
 export class CommitDetails {

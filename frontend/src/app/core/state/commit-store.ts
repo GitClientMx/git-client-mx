@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, CommitMessage, PromptPreview, Review } from '../wails/backend';
+import { Backend, CoAuthor, CommitMessage, Head, PromptPreview, Review } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 import { SentGate, sendGated } from './prompt-gate';
 import { RepositoryStore } from './repository-store';
@@ -36,9 +36,11 @@ export class CommitStore {
   /**
    * Maakt een commit van wat gestaged is, of past met `amend` de laatste aan.
    *
+   * Met `coAuthors` komt elk als trailer Co-authored-by onder het bericht.
+   *
    * @returns of het gelukt is.
    */
-  async commit(message: string, amend: boolean, skipHooks = false): Promise<boolean> {
+  async commit(message: string, amend: boolean, skipHooks = false, coAuthors: CoAuthor[] = []): Promise<boolean> {
 
     const root = this.repositories.repository()?.root;
 
@@ -51,7 +53,7 @@ export class CommitStore {
 
     try {
       // De HEAD hoort bij de repository waarin gecommit werd, ook als de gebruiker intussen van tab wisselde.
-      this.repositories.updateHead(root, await (skipHooks ? this.backend.commitSkippingHooks(root, message, amend) : this.backend.commit(root, message, amend)));
+      this.repositories.updateHead(root, await this.send(root, message, amend, skipHooks, coAuthors));
 
       return true;
     } catch (error) {
@@ -65,6 +67,47 @@ export class CommitStore {
       if (root === this.repositories.repository()?.root) {
         await this.changes.refresh();
       }
+    }
+  }
+
+  private send(root: string, message: string, amend: boolean, skipHooks: boolean, coAuthors: CoAuthor[]): Promise<Head> {
+
+    if (coAuthors.length > 0) {
+      return this.backend.commitWithCoAuthors(root, message, amend, skipHooks, coAuthors);
+    }
+
+    return skipHooks ? this.backend.commitSkippingHooks(root, message, amend) : this.backend.commit(root, message, amend);
+  }
+
+  /** Het commitsjabloon (commit.template) van deze repository; leeg als er geen is of het niet te lezen is. */
+  async template(): Promise<string> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined) {
+      return '';
+    }
+
+    try {
+      return await this.backend.commitTemplate(root);
+    } catch {
+      return '';
+    }
+  }
+
+  /** De auteurs uit de recente geschiedenis, als suggestie voor mede-auteurs; leeg als dat niet lukt. */
+  async coAuthorSuggestions(): Promise<CoAuthor[]> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined) {
+      return [];
+    }
+
+    try {
+      return await this.backend.coAuthorSuggestions(root);
+    } catch {
+      return [];
     }
   }
 

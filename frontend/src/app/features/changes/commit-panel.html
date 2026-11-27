@@ -82,6 +82,50 @@
       }
     </section>
 
+    @if (into() !== 'earlier') {
+      <section class="commit__section" aria-labelledby="commit-coauthors-label">
+        <span id="commit-coauthors-label" class="commit__label">Co-authors</span>
+
+        @if (coAuthors().length > 0) {
+          <ul class="coauthors">
+            @for (author of coAuthors(); track author.email) {
+              <li class="coauthors__item">
+                <span class="coauthors__text" [title]="formatCoAuthor(author)">{{ author.name }}</span>
+                <button type="button" class="coauthors__remove" [attr.aria-label]="'Remove ' + author.name" (click)="removeCoAuthor(author)">
+                  <app-icon name="close" [size]="12" />
+                </button>
+              </li>
+            }
+          </ul>
+        }
+
+        <div class="coauthors__add">
+          <input
+            class="coauthors__input"
+            type="text"
+            list="commit-coauthor-options"
+            placeholder="Name <email> or pick from the list"
+            aria-label="Add a co-author"
+            [value]="coAuthorInput()"
+            (input)="onCoAuthorInput($event)"
+            (keydown)="onCoAuthorKeydown($event)"
+          />
+          <datalist id="commit-coauthor-options">
+            @for (option of coAuthorOptions(); track option.email) {
+              <option [value]="formatCoAuthor(option)"></option>
+            }
+          </datalist>
+          <button type="button" class="button button--small" [disabled]="coAuthorInput().trim() === ''" (click)="addCoAuthor()">Add</button>
+        </div>
+
+        @if (coAuthorProblem(); as problem) {
+          <p class="commit__suggest-error" role="alert">{{ problem }}</p>
+        } @else if (coAuthors().length > 0) {
+          <p class="commit__hint">Added to the message as Co-authored-by lines.</p>
+        }
+      </section>
+    }
+
     @if (showInto()) {
       <section class="commit__section" aria-labelledby="commit-into-label">
         <span id="commit-into-label" class="commit__label">Into</span>

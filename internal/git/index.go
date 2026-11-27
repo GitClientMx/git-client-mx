@@ -93,17 +93,31 @@ func (r *Runner) withPaths(ctx context.Context, root string, paths []string, arg
 // Commit maakt een commit van de index met message, of past met amend de laatste commit aan.
 // Hooks draaien gewoon, net als op de opdrachtregel.
 func (r *Runner) Commit(ctx context.Context, root, message string, amend bool) error {
-	return r.commit(ctx, root, message, amend, false)
+	return r.commit(ctx, root, message, amend, false, nil)
+}
+
+// CommitWithCoAuthors is Commit (met skipHooks: zonder hooks) met voor elke mede-auteur een trailer
+// Co-authored-by (git commit --trailer, vanaf git 2.32).
+func (r *Runner) CommitWithCoAuthors(ctx context.Context, root, message string, amend, skipHooks bool, coAuthors []CoAuthor) error {
+	return r.commit(ctx, root, message, amend, skipHooks, coAuthors)
 }
 
 // CommitSkippingHooks is Commit met --no-verify: de hooks pre-commit en commit-msg draaien niet. Voor
 // een commit die een hook tegenhield en die de gebruiker toch wil maken.
 func (r *Runner) CommitSkippingHooks(ctx context.Context, root, message string, amend bool) error {
-	return r.commit(ctx, root, message, amend, true)
+	return r.commit(ctx, root, message, amend, true, nil)
 }
 
-func (r *Runner) commit(ctx context.Context, root, message string, amend, skipHooks bool) error {
+func (r *Runner) commit(ctx context.Context, root, message string, amend, skipHooks bool, coAuthors []CoAuthor) error {
 	args := []string{"commit", "--quiet", "--file=-"}
+	for _, coAuthor := range coAuthors {
+		trailer, err := coAuthor.Trailer()
+		if err != nil {
+			return err
+		}
+
+		args = append(args, "--trailer", trailer)
+	}
 	if skipHooks {
 		args = append(args, "--no-verify")
 	}

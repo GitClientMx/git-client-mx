@@ -191,6 +191,7 @@ export {
     CleanupPlan,
     CleanupResult,
     CloneOptions,
+    CoAuthor,
     CommitDetails,
     CommitFile,
     CompareMode,
