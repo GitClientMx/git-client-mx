@@ -85,15 +85,31 @@ func (c *Client) postJSON(ctx context.Context, target string, header http.Header
 // sendJSON is postJSON met een andere methode: PATCH (GitHub, Forgejo) of PUT (GitLab) om iets te veranderen, zoals een
 // issue sluiten.
 func (c *Client) sendJSON(ctx context.Context, method, target string, header http.Header, body, into any) error {
+	return c.send(ctx, method, target, header, body, into, false)
+}
+
+// sendAction is sendJSON voor handelingen die iets op de forge veranderen (mergen, reageren, goedkeuren). Het verschilt
+// in drie dingen: een 403 komt terug als RejectedError met de melding van de forge, zodat de gebruiker leest welk recht
+// er mist (ErrNoAccess zegt dat niet); 204 en een leeg antwoord tellen als gelukt, want Forgejo geeft dat bij een merge;
+// en into mag nil zijn.
+func (c *Client) sendAction(ctx context.Context, method, target string, header http.Header, body, into any) error {
+	return c.send(ctx, method, target, header, body, into, true)
+}
+
+func (c *Client) send(ctx context.Context, method, target string, header http.Header, body, into any, action bool) error {
 	if c.Token == "" || c.rejected.Load() || !strings.HasPrefix(target, "https://") {
 		return ErrNoAccess
 	}
 
-	payload, err := json.Marshal(body)
-	if err != nil {
-		return err
+	var reader io.Reader
+	if body != nil {
+		payload, err := json.Marshal(body)
+		if err != nil {
+			return err
+		}
+		reader = bytes.NewReader(payload)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, target, bytes.NewReader(payload))
+	req, err := http.NewRequestWithContext(ctx, method, target, reader)
 	if err != nil {
 		return err
 	}
@@ -122,13 +138,21 @@ func (c *Client) sendJSON(ctx context.Context, method, target string, header htt
 
 	data, _ := io.ReadAll(io.LimitReader(resp.Body, maxBody)) //nolint:errcheck // Een half antwoord geeft hieronder een lege melding.
 	switch resp.StatusCode {
-	case http.StatusOK, http.StatusCreated:
+	case http.StatusOK, http.StatusCreated, http.StatusNoContent:
+		if into == nil || (action && len(bytes.TrimSpace(data)) == 0) {
+			return nil
+		}
+
 		return json.Unmarshal(data, into)
 	case http.StatusUnauthorized:
 		c.rejected.Store(true)
 
 		return ErrNoAccess
 	case http.StatusForbidden:
+		if action {
+			return &RejectedError{Status: resp.StatusCode, Message: forgeMessage(data)}
+		}
+
 		return ErrNoAccess
 	}
 

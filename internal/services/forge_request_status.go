@@ -30,8 +30,12 @@ type RequestInfo struct {
 	Draft  bool   `json:"draft"`
 	Author string `json:"author"`
 	// Head en Base zijn de branches van de request.
-	Head      string            `json:"head"`
-	Base      string            `json:"base"`
+	Head string `json:"head"`
+	Base string `json:"base"`
+	// HeadSHA is de tip van de bronbranch: wat de gebruiker zag toen hij besloot te mergen of goed te keuren.
+	HeadSHA string `json:"headSha"`
+	// Where is de repository op de forge ("codeberg.org/eigenaar/repo"), voor de bevestiging bij een handeling.
+	Where     string            `json:"where"`
 	Reviewers []RequestReviewer `json:"reviewers"`
 	// Comments is het aantal opmerkingen op de request.
 	Comments int `json:"comments"`
@@ -77,7 +81,7 @@ func (s *ForgeService) PullRequestStatus(ctx context.Context, root, branch strin
 	info.Found = true
 	info.Number, info.URL, info.Title = status.Number, status.URL, cutText(status.Title, 300)
 	info.State, info.Draft, info.Author = string(status.State), status.Draft, status.Author
-	info.Head, info.Base = status.Head, status.Base
+	info.Head, info.Base, info.HeadSHA, info.Where = status.Head, status.Base, status.HeadSHA, requestWhere(target)
 	info.Comments, info.Mergeable, info.CI = status.Comments, string(status.Mergeable), string(status.CI)
 	for _, reviewer := range status.Reviewers {
 		info.Reviewers = append(info.Reviewers, RequestReviewer{Name: reviewer.Name, Verdict: string(reviewer.Verdict)})

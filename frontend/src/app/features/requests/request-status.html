@@ -22,10 +22,62 @@
             >
               Comments
             </button>
+            @if (abilities()?.comment && shown.state !== 'merged') {
+              <button
+                type="button"
+                class="button button--small"
+                [disabled]="acting()"
+                [title]="'Write a comment under this ' + shown.name + ' on the forge, after a confirmation'"
+                (click)="comment(shown)"
+              >
+                Comment…
+              </button>
+            }
+            @if (shown.state === 'open' && abilities()?.approve) {
+              <button
+                type="button"
+                class="button button--small"
+                [disabled]="acting()"
+                [title]="'Approve this ' + shown.name + ' on the forge, after a confirmation'"
+                (click)="approve(shown)"
+              >
+                Approve…
+              </button>
+            }
+            @if (shown.state === 'open' && abilities()?.requestChanges) {
+              <button
+                type="button"
+                class="button button--small"
+                [disabled]="acting()"
+                [title]="'Ask for changes on this ' + shown.name + ' on the forge, after a confirmation'"
+                (click)="requestChanges(shown)"
+              >
+                Request changes…
+              </button>
+            }
+            @if (shown.state === 'open' && abilities()?.merge) {
+              <button
+                type="button"
+                class="button button--small button--primary"
+                [disabled]="acting() || shown.draft"
+                [title]="shown.draft ? 'A draft cannot be merged: mark it ready on the forge first' : 'Merge this ' + shown.name + ' on the forge, after a confirmation'"
+                (click)="merge(shown)"
+              >
+                Merge…
+              </button>
+            }
             <button type="button" class="button button--small" [disabled]="loading()" title="Read the status again" (click)="refresh()">Refresh</button>
           </span>
         </div>
         <p class="request__line">{{ facts().join(' · ') }}</p>
+        @if (shown.state === 'open') {
+          @for (limit of abilities()?.limits ?? []; track limit) {
+            <p class="request__line">{{ limit }}</p>
+          }
+        }
+        @if (notice(); as text) {
+          <p class="request__line" [class.request__line--error]="noticeFailed()" [attr.role]="noticeFailed() ? 'alert' : 'status'">{{ text }}</p>
+        }
         @if (shown.reviewers.length > 0) {
           <ul class="request__reviewers" aria-label="Reviewers">
             @for (reviewer of shown.reviewers; track reviewer.name) {
@@ -34,7 +86,7 @@
           </ul>
         }
         @if (showComments()) {
-          <app-request-comments [branch]="branch()" [path]="path()" />
+          <app-request-comments [branch]="branch()" [path]="path()" [request]="abilities()?.comment ? shown : null" />
         }
       } @else {
         <p class="request__line">

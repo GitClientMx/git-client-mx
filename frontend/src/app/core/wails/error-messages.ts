@@ -167,6 +167,20 @@ export function describeError(error: AppError): string {
   return MESSAGES[error.code];
 }
 
+/**
+ * De melding bij een handeling op de forge (mergen, reageren, goedkeuren). Bij een weigering is de uitleg van de app zelf
+ * al de melding: die zegt de reden van de forge of welk recht van het token mist, en "The forge refused the request"
+ * ervoor zou alleen herhalen.
+ */
+export function describeForgeAction(error: AppError): string {
+
+  if (error.code === 'forge_rejected' && error.detail) {
+    return error.detail;
+  }
+
+  return describeError(error);
+}
+
 /** De melding, met wat het backend erbij zegt tussen haakjes. */
 export function describeErrorDetailed(error: AppError): string {
 

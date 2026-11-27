@@ -70,6 +70,28 @@ export function CloseIssue(root: string, $number: number, comment: string): $Can
 }
 
 /**
+ * CommentOnLine zet een reactie bij de regels line tot en met endLine (0 voor één regel) van path in de diff van request number, aan
+ * de kant side ("new" of "old"). expectedSHA is de tip van de bronbranch waar de gebruiker naar keek; de forge hangt de reactie
+ * daaraan. Staat de regel niet in de diff van de forge (de branch is lokaal verder of anders), dan weigert de forge en komt zijn
+ * reden terug.
+ */
+export function CommentOnLine(root: string, $number: number, path: string, line: number, endLine: number, side: string, body: string, expectedSHA: string): $CancellablePromise<$models.PostedComment> {
+    return $Call.ByID(1393584220, root, $number, path, line, endLine, side, body, expectedSHA).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
+ * CommentOnRequest zet een algemene reactie onder request number op de forge achter de remote van root. Zonder token is de fout
+ * CodeForgeNoToken, voor er iets gevraagd wordt. De frontend vraagt eerst om een bevestiging.
+ */
+export function CommentOnRequest(root: string, $number: number, body: string): $CancellablePromise<$models.PostedComment> {
+    return $Call.ByID(3287508155, root, $number, body).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
  * CommitURL geeft de pagina op de forge waar de CI van commit hash te zien is, voor een klik op de
  * status. Leeg als de remote geen forge heeft die de app kent. De commit moet gepubliceerd zijn:
  * anders kent de forge hem niet.
@@ -96,8 +118,17 @@ export function CreateIssue(root: string, input: $models.IssueInput): $Cancellab
  */
 export function CreatePullRequest(root: string, input: $models.PullRequestInput): $CancellablePromise<$models.PullRequestResult> {
     return $Call.ByID(1396419822, root, input).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
     });
+}
+
+/**
+ * DeleteRequestBranch haalt de bronbranch van de gemergede request van branch weg op de forge: het aanbod na het mergen. Het
+ * werkt alleen voor een request die gemerged is; een andere branch is een ongeldig argument, zodat dit nooit de basis of een
+ * branch met open werk wegneemt. De lokale branch laat de frontend apart opruimen (BranchService.DeleteBranches).
+ */
+export function DeleteRequestBranch(root: string, branch: string): $CancellablePromise<void> {
+    return $Call.ByID(1310318262, root, branch);
 }
 
 /**
@@ -114,7 +145,29 @@ export function FileURL(root: string, hash: string, item: string, folder: boolea
  */
 export function ForgeAccounts(root: string): $CancellablePromise<$models.ForgeAccount[]> {
     return $Call.ByID(4119526089, root).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType6($result);
+    });
+}
+
+/**
+ * MergeOptions leest hoe de forge achter de remote van root laat mergen: welke manieren hij toestaat. Een forge die het niet
+ * kan, geeft Supported onwaar (geen fout). Alleen lezen.
+ */
+export function MergeOptions(root: string): $CancellablePromise<$models.MergeOptionsInfo> {
+    return $Call.ByID(239473672, root).then(($result: any) => {
+        return $$createType7($result);
+    });
+}
+
+/**
+ * MergeRequest merget request number met method ("merge", "squash" of "rebase"), op de forge achter de remote van root.
+ * expectedSHA is de tip van de branch zoals de gebruiker hem zag: is hij verschoven, dan weigert de forge. De frontend vraagt
+ * eerst om een bevestiging. Een manier die de forge niet toestaat is een ongeldig argument; een weigering van de forge komt
+ * terug met zijn reden (CodeForgeRejected, Detail), een token zonder recht met het recht dat mist.
+ */
+export function MergeRequest(root: string, $number: number, method: string, expectedSHA: string): $CancellablePromise<$models.MergeOutcome> {
+    return $Call.ByID(3396723467, root, $number, method, expectedSHA).then(($result: any) => {
+        return $$createType8($result);
     });
 }
 
@@ -125,7 +178,7 @@ export function ForgeAccounts(root: string): $CancellablePromise<$models.ForgeAc
  */
 export function PullRequestStatus(root: string, branch: string): $CancellablePromise<$models.RequestInfo> {
     return $Call.ByID(2743956924, root, branch).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType9($result);
     });
 }
 
@@ -135,7 +188,7 @@ export function PullRequestStatus(root: string, branch: string): $CancellablePro
  */
 export function PullRequestSupport(root: string): $CancellablePromise<$models.PullRequestSupport> {
     return $Call.ByID(306517841, root).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType10($result);
     });
 }
 
@@ -158,7 +211,17 @@ export function PullRequestTemplate(root: string, base: string): $CancellablePro
  */
 export function ReleasePage(root: string, tag: string): $CancellablePromise<$models.ReleasePageInfo> {
     return $Call.ByID(2052835748, root, tag).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType11($result);
+    });
+}
+
+/**
+ * ReplyToThread antwoordt op gesprek threadID van request number, zoals ReviewThreads het gaf. De app zoekt het gesprek zelf
+ * op de forge op, zodat de plek van het antwoord niet van de frontend komt. Een gesprek dat er niet meer is, is CodeNotFound.
+ */
+export function ReplyToThread(root: string, $number: number, threadID: string, body: string): $CancellablePromise<$models.PostedComment> {
+    return $Call.ByID(2606355295, root, $number, threadID, body).then(($result: any) => {
+        return $$createType3($result);
     });
 }
 
@@ -170,7 +233,7 @@ export function ReleasePage(root: string, tag: string): $CancellablePromise<$mod
  */
 export function Repositories(host: string): $CancellablePromise<$models.ForgeRepository[]> {
     return $Call.ByID(465936430, host).then(($result: any) => {
-        return $$createType10($result);
+        return $$createType13($result);
     });
 }
 
@@ -180,7 +243,29 @@ export function Repositories(host: string): $CancellablePromise<$models.ForgeRep
  */
 export function RepositoryActivity(root: string): $CancellablePromise<$models.RepositoryActivity> {
     return $Call.ByID(2341415131, root).then(($result: any) => {
-        return $$createType11($result);
+        return $$createType14($result);
+    });
+}
+
+/**
+ * RequestAbilities leest wat de forge achter de remote van root toelaat. Een remote zonder forge die de app kent geeft
+ * Supported onwaar, geen fout. Het doet geen verzoek naar de forge.
+ */
+export function RequestAbilities(root: string): $CancellablePromise<$models.RequestAbilities> {
+    return $Call.ByID(2815499551, root).then(($result: any) => {
+        return $$createType15($result);
+    });
+}
+
+/**
+ * ReviewRequest geeft het oordeel verdict ("approve" of "changes") over request number op de forge achter de remote van root.
+ * body is de toelichting: verplicht bij "changes". expectedSHA is de tip die de gebruiker zag. Een forge die het oordeel niet
+ * kent (GitLab kent geen "changes" in zijn API) geeft een melding die dat zegt; een weigering van de forge komt met zijn reden
+ * terug, en een token zonder recht met het recht dat mist.
+ */
+export function ReviewRequest(root: string, $number: number, verdict: string, body: string, expectedSHA: string): $CancellablePromise<$models.ReviewOutcome> {
+    return $Call.ByID(1962367699, root, $number, verdict, body, expectedSHA).then(($result: any) => {
+        return $$createType16($result);
     });
 }
 
@@ -198,7 +283,7 @@ export function SetForgeToken(host: string, token: string): $CancellablePromise<
  */
 export function SigningKeySupport(root: string): $CancellablePromise<$models.SigningKeySupport> {
     return $Call.ByID(3816798467, root).then(($result: any) => {
-        return $$createType12($result);
+        return $$createType17($result);
     });
 }
 
@@ -222,13 +307,18 @@ export function WatchActivity(root: string): $CancellablePromise<void> {
 const $$createType0 = $models.SigningKeyResult.createFrom;
 const $$createType1 = $Create.Map($Create.Any, $Create.Any);
 const $$createType2 = $models.IssueResult.createFrom;
-const $$createType3 = $models.PullRequestResult.createFrom;
-const $$createType4 = $models.ForgeAccount.createFrom;
-const $$createType5 = $Create.Array($$createType4);
-const $$createType6 = $models.RequestInfo.createFrom;
-const $$createType7 = $models.PullRequestSupport.createFrom;
-const $$createType8 = $models.ReleasePageInfo.createFrom;
-const $$createType9 = $models.ForgeRepository.createFrom;
-const $$createType10 = $Create.Array($$createType9);
-const $$createType11 = $models.RepositoryActivity.createFrom;
-const $$createType12 = $models.SigningKeySupport.createFrom;
+const $$createType3 = $models.PostedComment.createFrom;
+const $$createType4 = $models.PullRequestResult.createFrom;
+const $$createType5 = $models.ForgeAccount.createFrom;
+const $$createType6 = $Create.Array($$createType5);
+const $$createType7 = $models.MergeOptionsInfo.createFrom;
+const $$createType8 = $models.MergeOutcome.createFrom;
+const $$createType9 = $models.RequestInfo.createFrom;
+const $$createType10 = $models.PullRequestSupport.createFrom;
+const $$createType11 = $models.ReleasePageInfo.createFrom;
+const $$createType12 = $models.ForgeRepository.createFrom;
+const $$createType13 = $Create.Array($$createType12);
+const $$createType14 = $models.RepositoryActivity.createFrom;
+const $$createType15 = $models.RequestAbilities.createFrom;
+const $$createType16 = $models.ReviewOutcome.createFrom;
+const $$createType17 = $models.SigningKeySupport.createFrom;

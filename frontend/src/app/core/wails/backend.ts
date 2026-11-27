@@ -182,6 +182,8 @@ import {
   AbsorbPlan,
   ChainRebasePlan,
   FixupPlan,
+  MergeOptionsInfo,
+  MergeOutcome,
   MergeOutlook,
   MergeQueueList,
   ApplyOptions,
@@ -248,7 +250,10 @@ import {
   IssueInput,
   IssueResult,
   PullRequestInput,
+  PostedComment,
   PullRequestResult,
+  RequestAbilities,
+  ReviewOutcome,
   PullRequestSupport,
   StarterFiles,
   StarterTemplates,
@@ -422,6 +427,8 @@ export type {
   AbsorbPlan,
   ChainRebasePlan,
   FixupPlan,
+  MergeOptionsInfo,
+  MergeOutcome,
   MergeOutlook,
   ApplyOptions,
   ApplyPreview,
@@ -507,7 +514,10 @@ export type {
   IssueInput,
   IssueResult,
   PullRequestInput,
+  PostedComment,
   PullRequestResult,
+  RequestAbilities,
+  ReviewOutcome,
   PullRequestSupport,
   StarterFiles,
   StarterTemplates,
@@ -1739,6 +1749,73 @@ export class Backend {
   closeIssue(root: string, number: number, comment: string): Promise<IssueResult> {
 
     return call(() => ForgeService.CloseIssue(root, number, comment));
+  }
+
+  /** Hoe de forge deze repository laat mergen: alleen de manieren die hij toestaat. Alleen lezen. */
+  mergeOptions(root: string): Promise<MergeOptionsInfo> {
+
+    return call(() => ForgeService.MergeOptions(root));
+  }
+
+  /**
+   * Merget request `number` op de forge met `method` (`merge`, `squash` of `rebase`). `expectedSha` is de tip die de gebruiker zag. Vraag eerst om
+   * een bevestiging: dit verandert de forge. Een weigering komt als `forge_rejected` met de reden in `detail`.
+   */
+  mergeRequest(root: string, number: number, method: string, expectedSha: string): Promise<MergeOutcome> {
+
+    return call(() => ForgeService.MergeRequest(root, number, method, expectedSha));
+  }
+
+  /** Haalt de bronbranch van een gemergede request weg op de forge. */
+  deleteRequestBranch(root: string, branch: string): Promise<void> {
+
+    return call(() => ForgeService.DeleteRequestBranch(root, branch));
+  }
+
+  /** Wat de app op de forge achter de remote met een request kan doen, en wat de forge niet kan. Doet geen verzoek. */
+  requestAbilities(root: string): Promise<RequestAbilities> {
+
+    return call(() => ForgeService.RequestAbilities(root));
+  }
+
+  /** Zet een algemene reactie onder request `number` op de forge. Vraag eerst om een bevestiging: dit verandert de forge. */
+  commentOnRequest(root: string, number: number, body: string): Promise<PostedComment> {
+
+    return call(() => ForgeService.CommentOnRequest(root, number, body));
+  }
+
+  /** Antwoordt op gesprek `threadId` (zoals `reviewThreads` het gaf) van request `number` op de forge. Vraag eerst om een bevestiging. */
+  replyToThread(root: string, number: number, threadId: string, body: string): Promise<PostedComment> {
+
+    return call(() => ForgeService.ReplyToThread(root, number, threadId, body));
+  }
+
+  /**
+   * Geeft een oordeel over request `number` op de forge: `approve` of `changes` (met een toelichting). `expectedSha` is de tip die de
+   * gebruiker zag. Vraag eerst om een bevestiging. GitLab kent `changes` niet: dan komt `forge_rejected` met uitleg.
+   */
+  reviewRequest(root: string, number: number, verdict: string, body: string, expectedSha: string): Promise<ReviewOutcome> {
+
+    return call(() => ForgeService.ReviewRequest(root, number, verdict, body, expectedSha));
+  }
+
+  /**
+   * Zet een reactie bij de regels `line` tot en met `endLine` (0: één regel) van `path` in de diff van request `number`, aan de kant `side`
+   * (`new` of `old`). `expectedSha` is de tip die de gebruiker zag. Vraag eerst om een bevestiging. Staat de regel niet in de diff van de
+   * forge, dan komt `forge_rejected` met zijn reden.
+   */
+  commentOnLine(
+    root: string,
+    number: number,
+    path: string,
+    line: number,
+    endLine: number,
+    side: string,
+    body: string,
+    expectedSha: string,
+  ): Promise<PostedComment> {
+
+    return call(() => ForgeService.CommentOnLine(root, number, path, line, endLine, side, body, expectedSha));
   }
 
   /** Pusht de branch en maakt er bij de forge een pull of merge request van. */

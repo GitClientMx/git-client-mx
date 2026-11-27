@@ -8,6 +8,7 @@ import { describeError } from '../../core/wails/error-messages';
 import { DiffMenuAction } from '../../shared/diff/diff-panel';
 import { DiffLines } from '../../shared/diff/diff-rows';
 import { prompt } from '../../shared/ui/prompt-dialog';
+import { LineSpot, RequestActions } from '../requests/request-actions';
 import { reviewTarget } from './review-target';
 
 /**
@@ -20,6 +21,7 @@ export class ReviewComments {
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
   private readonly dialog = inject(Dialog);
+  private readonly requests = inject(RequestActions);
 
   /** Wat de laatste keer gebeurde, voor een regel naast de diff; leeg als er niets te melden is. */
   readonly notice = signal('');
@@ -40,12 +42,32 @@ export class ReviewComments {
 
     const many = target.endLine > 0;
 
-    return [{
-      label: many ? 'Comment on these lines…' : 'Comment on this line…',
-      icon: 'plus',
-      hint: many ? `${target.line} to ${target.endLine}` : `${target.line}`,
-      run: () => void this.write(branch, path, target),
-    }];
+    const hint = many ? `${target.line} to ${target.endLine}` : `${target.line}`;
+
+    return [
+      {
+        label: many ? 'Comment on these lines…' : 'Comment on this line…',
+        icon: 'plus',
+        hint,
+        run: () => void this.write(branch, path, target),
+      },
+      {
+        label: 'Comment on the pull request…',
+        icon: 'plus',
+        hint,
+        run: () => void this.postToForge(branch, { path, line: target.line, endLine: target.endLine, side: target.side, text: '' }),
+      },
+    ];
+  }
+
+  /** Zet een reactie bij deze regels op de pull of merge request van de branch, na een bevestiging. */
+  private async postToForge(branch: string, spot: LineSpot): Promise<void> {
+
+    const outcome = await this.requests.commentOnLine(branch, spot);
+
+    if (outcome !== null) {
+      this.notice.set(outcome.message);
+    }
   }
 
   private async write(branch: string, path: string, target: NonNullable<ReturnType<typeof reviewTarget>>): Promise<void> {

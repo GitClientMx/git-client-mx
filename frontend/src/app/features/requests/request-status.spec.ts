@@ -28,6 +28,8 @@ const FOUND: RequestInfo = {
     { name: 'bob', verdict: 'approved' },
     { name: 'carol', verdict: 'pending' },
   ],
+  headSha: 'abc123',
+  where: 'forge.example/o/r',
   comments: 3,
   mergeable: 'ready',
   ci: 'passed',

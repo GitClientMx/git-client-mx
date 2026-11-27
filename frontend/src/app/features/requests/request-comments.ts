@@ -4,9 +4,10 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
-import { Backend, ReviewThread } from '../../core/wails/backend';
+import { Backend, RequestInfo, ReviewThread } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
+import { RequestActions } from './request-actions';
 
 /** Hoeveel gesprekken in één opdracht kunnen; zoals `maxReviewSend` in Go. */
 export const MAX_SEND = 30;
@@ -90,6 +91,16 @@ export function threadPlace(thread: ReviewThread): string {
                 }
                 @if (thread.outdated) {
                   <span class="comments__badge">the code has changed</span>
+                }
+                @if (request(); as shown) {
+                  <button
+                    type="button"
+                    class="button button--small comments__open"
+                    title="Write a reply on the forge, after a confirmation"
+                    (click)="replyTo(shown, thread)"
+                  >
+                    Reply…
+                  </button>
                 }
                 @if (thread.comments[0]?.url; as url) {
                   <button type="button" class="button button--small comments__open" title="Open this conversation on the forge" (click)="open(url)">
@@ -196,11 +207,14 @@ export class RequestComments {
   private readonly repositories = inject(RepositoryStore);
   private readonly clipboard = inject(Clipboard);
   private readonly terminals = inject(TerminalStore);
+  private readonly actions = inject(RequestActions);
 
   /** De branch waarvan de request gezocht wordt. */
   readonly branch = input.required<string>();
   /** De worktree van de agent van deze branch; leeg als er geen is, dan is er geen Send to agent. */
   readonly path = input('');
+  /** De request, als de forge antwoorden toelaat: dan heeft elk gesprek een knop Reply…; anders niet. */
+  readonly request = input<RequestInfo | null>(null);
 
   protected readonly threads = signal<ReviewThread[]>([]);
   protected readonly loading = signal(false);
@@ -247,6 +261,22 @@ export class RequestComments {
 
       return next;
     });
+  }
+
+  /** Antwoordt op een gesprek op de forge na een bevestiging; daarna worden de gesprekken opnieuw gelezen. */
+  protected async replyTo(info: RequestInfo, thread: ReviewThread): Promise<void> {
+
+    this.notice.set('');
+
+    const outcome = await this.actions.reply(info, { id: thread.id, where: this.place(thread) });
+
+    if (outcome !== null) {
+      this.notice.set(outcome.message);
+
+      if (outcome.changed) {
+        this.load();
+      }
+    }
   }
 
   protected open(url: string): void {

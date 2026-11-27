@@ -2,10 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
-import { Backend, RequestInfo } from '../../core/wails/backend';
+import { Backend, RequestAbilities, RequestInfo } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
+import { ActionOutcome, RequestActions } from './request-actions';
 import { RequestComments } from './request-comments';
 
 /** Wat een oordeel van een reviewer in woorden is. */
@@ -46,14 +47,21 @@ export class RequestStatus {
 
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
+  private readonly actions = inject(RequestActions);
 
   /** De branch waarvan de request gezocht wordt. */
   readonly branch = input.required<string>();
   /** De worktree van de agent van deze branch; met hem kunnen opmerkingen naar de agent. */
   readonly path = input('');
   protected readonly showComments = signal(false);
+  /** Wat de laatste handeling op de forge opleverde, en of het mislukte. */
+  protected readonly notice = signal('');
+  protected readonly noticeFailed = signal(false);
+  protected readonly acting = signal(false);
 
   protected readonly info = signal<RequestInfo | null>(null);
+  /** Wat de forge via de app toelaat: bepaalt welke knoppen er zijn. */
+  protected readonly abilities = signal<RequestAbilities | null>(null);
   protected readonly loading = signal(false);
   protected readonly error = signal<AppError | null>(null);
   protected readonly describe = describeError;
@@ -109,6 +117,50 @@ export class RequestStatus {
     void this.load(this.repositories.repository()?.root, this.branch());
   }
 
+  /** Merget de request na een bevestiging; daarna wordt de stand opnieuw gelezen. */
+  protected async merge(info: RequestInfo): Promise<void> {
+
+    await this.act(() => this.actions.merge(info));
+  }
+
+  private async act(run: () => Promise<ActionOutcome | null>): Promise<void> {
+
+    this.acting.set(true);
+
+    try {
+      const outcome = await run();
+
+      if (outcome !== null) {
+        this.notice.set(outcome.message);
+        this.noticeFailed.set(outcome.failed);
+
+        if (outcome.changed) {
+          this.refresh();
+        }
+      }
+    } finally {
+      this.acting.set(false);
+    }
+  }
+
+  /** Keurt de request goed na een bevestiging. */
+  protected async approve(info: RequestInfo): Promise<void> {
+
+    await this.act(() => this.actions.approve(info));
+  }
+
+  /** Vraagt om wijzigingen na een bevestiging, met een toelichting. */
+  protected async requestChanges(info: RequestInfo): Promise<void> {
+
+    await this.act(() => this.actions.requestChanges(info));
+  }
+
+  /** Zet een algemene reactie onder de request na een bevestiging. */
+  protected async comment(info: RequestInfo): Promise<void> {
+
+    await this.act(() => this.actions.comment(info));
+  }
+
   protected open(url: string): void {
 
     void this.backend.openUrl(url);
@@ -132,6 +184,7 @@ export class RequestStatus {
       if (branch === this.branch()) {
         this.info.set(info);
       }
+
     } catch (error) {
       if (branch === this.branch()) {
         this.info.set(null);
@@ -139,6 +192,13 @@ export class RequestStatus {
       }
     } finally {
       this.loading.set(false);
+    }
+
+    // Wat de forge toelaat is er zonder verzoek naar de forge; zonder lukt het lezen van de stand toch.
+    const abilities = await this.backend.requestAbilities(root).catch(() => null);
+
+    if (branch === this.branch()) {
+      this.abilities.set(abilities);
     }
   }
 }

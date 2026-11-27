@@ -216,11 +216,62 @@ The forge decides what happens next: reviews, checks and the merge itself take p
 Once a branch has a pull or merge request, select its worktree and a box at the top shows the request: the title, whether
 it is open, merged or closed (or a draft), who wrote it, how many comments it has, whether the checks passed, whether it can
 be merged, and each reviewer with what they said (asked, approved, asked for changes, commented). **Open on forge** takes
-you there; **Refresh** reads it again. The app only reads: replying to a review or merging happens on the forge.
+you there; **Refresh** reads it again. What you can do to the request from here is described under [Handling the request](#handling-the-request).
 
 This works for GitHub, GitLab and Forgejo or Gitea (Codeberg). It finds the request by the name of the source branch, so a
 request from a fork is not found on GitHub. A public repository needs no token; a private one needs the same token as above.
 Nothing appears for a remote whose forge the app does not know.
+
+### Handling the request
+
+Everything in this section changes something on the forge, so each step first shows a confirmation that says exactly what will
+happen and where (for example *Merge pull request #7 "Add retries" (agent/retry into main) on codeberg.org/team/app*). Nothing is
+sent until you press the button in that confirmation, and **Cancel** is where the focus starts. These steps need a token that may
+write to the repository: see [Logins and privacy](../logins-and-privacy/#forge-tokens-for-ssh-remotes-and-your-own-server). When the
+forge refuses, the app shows the reason the forge gives, with a short explanation in front (branch protection, a review that is
+still missing, checks that are not green, a conflict, a branch that moved since you looked). When the token lacks a right, the
+message names the right that is missing for that forge.
+
+**Merge…** (on an open request that is not a draft) asks how to merge and offers only the ways the repository allows:
+
+- **Merge commit**, **Squash and merge** and **Rebase and merge** on GitHub and Forgejo or Codeberg, as far as the repository
+  allows them.
+- GitLab decides the way in the project settings (merge commit, rebase first, or fast-forward only). The app can only add a
+  squash, and only if the project allows it; the dialog says what the project does. GitLab has no *rebase and merge* choice
+  per merge, so it is not offered there.
+
+The app sends the tip of the branch as you saw it. If the branch moved in the meantime, the forge refuses and you look again.
+When the forge merges at once, the app offers to clean up: remove the branch on the forge, and remove it in this repository. Both
+are ticked, and you can untick either. Only the branch of a merged request can be removed this way, never another branch. When the
+forge only accepts the merge and waits (GitLab, until the pipeline succeeds), the app says that it is not merged yet.
+
+**Comment…** (on an open or closed request) writes a comment under the request. The confirmation names the request and the
+repository, and the button stays off until you have written something. The comment is posted under your account and everyone who can
+see the request can read it.
+
+**Reply…** sits next to each conversation under **Comments**. On GitHub and GitLab it answers in the conversation itself.
+Forgejo and Codeberg have no replies: the app adds a comment on the same line in a new review, which the conversation then shows.
+A conversation under the request itself gets a new comment under the request, because GitHub and Forgejo do not thread those.
+The app looks the conversation up on the forge again before it replies, so a reply never lands on a line it did not read.
+
+**Approve…** and **Request changes…** (on an open request) give your verdict as a reviewer. The confirmation says which request and
+repository, and that the verdict is given as the account of your token. The verdict is tied to the tip of the branch you saw, so it
+never counts for code you did not look at. **Request changes** needs an explanation and stays off until you wrote one; **Approve** takes
+an optional comment. A forge may refuse, for example because you cannot approve your own request; the app shows what the forge said.
+
+GitLab has no *Request changes* in its API (only on its website), so the button is missing there and the box says so; **Approve…**
+works, and a comment you add is placed under the request as a separate comment. GitHub and Forgejo or Codeberg offer both.
+
+**Comment on a line.** Two places put a comment on a line of the diff on the forge:
+
+- In **Compare**, select lines of the branch's diff and open the context menu: **Comment on the pull request…** sits next to
+  **Comment on this line…** (which only saves a note for the agent).
+- In the dossier under **Your review**, every comment you saved has **Post to forge…**. The text you wrote is already in the box.
+
+The confirmation names the file, the line and the request. The comment goes on the version the forge has, which is the pushed tip of
+the branch, so push first if the branch is ahead. When the line is not in the diff of the forge, the forge refuses and the app shows its
+reason. Forgejo and Codeberg only know one line per comment: for several lines the comment is placed on the last one and starts with
+*Lines 10 to 14:*. If the branch has no pull request yet, the app says so instead of asking anything.
 
 ### The comments of the reviewers
 
