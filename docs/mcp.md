@@ -72,8 +72,14 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
 
 ## 5. Kwaliteit en bediening
 
-- [ ] Contracttest: elke tool uit `tools/list` staat in de README, in `instructions` en (acties) op de
-  pagina Instellingen. `instructions` is al eens verouderd geraakt.
+- [x] Contracttest (27 nov. 2026, `contract_test.go`): met alle services erbij moet elke tool een geldige naam,
+  een beschrijving en een schema hebben; een actie zit in een groep met label en schakelaar in
+  `settings.MCPActions` (standaard uit), een leestool in geen enkele groep; elke tool staat met zijn naam in
+  `instructions` en op de handleidingpagina (`site/src/content/docs/mcp.md`), net als elke groep, prompt en
+  resource; en een naam in een beschrijving die op een tool lijkt maar er geen is, faalt. De eerste run vond
+  50 afwijkingen (26 tools en een groep ontbraken op de pagina, 23 tools stonden alleen in lopende tekst
+  in `instructions`); die zijn rechtgezet. Een nieuwe tool is dus pas af als hij daar staat.
+  Niet afgedwongen: de pagina Instellingen in de frontend (Angular), die los getest wordt.
 - [ ] Auditlog doorzoekbaar (per tool en client) en een telling van geweigerde aanroepen.
 - [ ] Handleidingpagina over MCP met een voorbeeld per prompt.
 - [ ] Testen tegen een andere client dan Claude Code (capabilities en sessiekop).

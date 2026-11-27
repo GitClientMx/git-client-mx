@@ -1,0 +1,208 @@
+package mcp
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"git-client-mx/internal/services"
+	"git-client-mx/internal/settings"
+)
+
+// Het contract van het endpoint: wat een tool is, moet overal kloppen waar hij genoemd wordt. Een tool die er bijkomt, is pas af als
+//   - hij in `instructions` staat (wat het model bij elke sessie leest),
+//   - hij op de handleidingpagina staat (wat de gebruiker leest),
+//   - zijn groep (bij een actie) een naam heeft en aan te zetten is.
+// De tekst van `instructions` is al eens verouderd geraakt; deze test is er om dat niet nog eens te laten gebeuren.
+
+// guidePage is de handleidingpagina over MCP, gezien vanuit dit pakket.
+var guidePage = filepath.Join("..", "..", "site", "src", "content", "docs", "mcp.md")
+
+// toolNamePattern is hoe een tool heet: kleine letters, met een liggend streepje tussen de woorden.
+var toolNamePattern = regexp.MustCompile(`^[a-z]+(_[a-z]+)*$`)
+
+// fullTools zijn alle tools die er kunnen zijn: elke service is er, zodat niets wegvalt. De services doen hier niets: de lijst vraagt alleen
+// of ze er zijn.
+func fullTools(t *testing.T) *Tools {
+	t.Helper()
+
+	r := newRepo(t)
+	svc := r.tools.services
+	reader := &fakeReader{}
+
+	svc.Snapshots = &services.SnapshotService{}
+	svc.Queue = &services.AgentQueue{}
+	svc.Dossier = &services.AgentDossier{}
+	svc.Reviews = &services.LocalReviewService{}
+	svc.Notes = &services.AgentNotes{}
+	svc.Issues = &fakeForge{}
+	svc.PullRequests, svc.Threads, svc.CI = reader, reader, reader
+	svc.Remotes = services.NewRemoteService(r.workspace)
+	svc.Submodules = services.NewSubmoduleService(r.workspace, nil)
+	svc.MergeQueue = fakeQueue{}
+	svc.Search = services.NewSearchService(r.workspace, nil)
+
+	return NewTools(r.app, svc)
+}
+
+// word zegt of name als los woord in text staat: "commit" telt niet in "committed", maar wel in "(stage, commit, push)".
+func word(text, name string) bool {
+	return regexp.MustCompile(`(^|[^A-Za-z0-9_])` + regexp.QuoteMeta(name) + `($|[^A-Za-z0-9_])`).MatchString(text)
+}
+
+func TestEveryToolIsWellFormed(t *testing.T) {
+	t.Parallel()
+
+	seen := map[string]bool{}
+	for _, item := range fullTools(t).tools {
+		name := item.Name
+
+		switch {
+		case !toolNamePattern.MatchString(name):
+			t.Errorf("%q: a tool name is lowercase words joined by _", name)
+		case seen[name]:
+			t.Errorf("%s: the name is used twice", name)
+		}
+		seen[name] = true
+
+		if len(item.Description) < 40 {
+			t.Errorf("%s: the description is too short for a model to choose the tool by (%d characters)", name, len(item.Description))
+		}
+		if item.InputSchema["type"] != "object" {
+			t.Errorf("%s: the input schema is not an object: %v", name, item.InputSchema["type"])
+		}
+		if item.run == nil {
+			t.Errorf("%s: no run function", name)
+		}
+		if item.ReadOnly && item.group != "" {
+			t.Errorf("%s: read-only, but in the action group %q", name, item.group)
+		}
+		if item.ReadOnly && item.Destructive {
+			t.Errorf("%s: both read-only and destructive", name)
+		}
+	}
+}
+
+// Elke groep acties heeft een naam voor Instellingen en een schakelaar in settings.MCPActions: anders kan de gebruiker haar niet aanzetten.
+func TestEveryActionGroupCanBeSwitchedOn(t *testing.T) {
+	t.Parallel()
+
+	var everything settings.MCPActions
+	value := reflect.ValueOf(&everything).Elem()
+	for i := range value.NumField() {
+		if value.Field(i).Kind() == reflect.Bool {
+			value.Field(i).SetBool(true)
+		}
+	}
+
+	groups := map[string]bool{}
+	for _, item := range fullTools(t).tools {
+		if item.group == "" {
+			continue
+		}
+		groups[item.group] = true
+
+		if groupLabels[item.group] == "" {
+			t.Errorf("%s: group %q has no label in groupLabels", item.Name, item.group)
+		}
+		if !allowed(everything, item.group) {
+			t.Errorf("%s: group %q has no switch in settings.MCPActions (or allowed() does not know it)", item.Name, item.group)
+		}
+		if allowed(settings.MCPActions{}, item.group) {
+			t.Errorf("%s: group %q is on by default; actions are off until the user turns them on", item.Name, item.group)
+		}
+		if item.ReadOnly {
+			t.Errorf("%s: in an action group, but read-only", item.Name)
+		}
+	}
+
+	for group := range groupLabels {
+		if !groups[group] {
+			t.Errorf("group %q has a label but no tool", group)
+		}
+	}
+}
+
+// Wat het model leest: elke tool staat met zijn naam in `instructions`, en een naam die daar of in een beschrijving genoemd wordt, is een
+// tool die er ook is (zodat een hernoemde tool geen dode verwijzing achterlaat).
+func TestInstructionsAndDescriptionsMatchTheTools(t *testing.T) {
+	t.Parallel()
+
+	all := fullTools(t).tools
+	names := make([]string, 0, len(all))
+	verbs := map[string]bool{}
+	for _, item := range all {
+		names = append(names, item.Name)
+		if verb, _, ok := strings.Cut(item.Name, "_"); ok {
+			verbs[verb] = true
+		}
+	}
+
+	for _, name := range names {
+		if !word(instructions, name) {
+			t.Errorf("%s is not named in `instructions` (internal/mcp/protocol.go): the model reads that at the start of each session", name)
+		}
+	}
+
+	// Een woord met een liggend streepje dat begint als een tool, maar geen tool is: een verwijzing naar iets wat er niet (meer) is.
+	reference := regexp.MustCompile(`\b[a-z]+(?:_[a-z]+)+\b`)
+	check := func(where, text string) {
+		for _, token := range reference.FindAllString(text, -1) {
+			verb, _, _ := strings.Cut(token, "_")
+			if verbs[verb] && !slices.Contains(names, token) {
+				t.Errorf("%s mentions %q, which looks like a tool but there is none", where, token)
+			}
+		}
+	}
+
+	check("instructions", instructions)
+	for _, item := range all {
+		check(item.Name+" (description)", item.Description)
+	}
+}
+
+// Wat de gebruiker leest: de handleidingpagina noemt elke tool, groep, prompt en resource.
+func TestGuidePageMatchesTheEndpoint(t *testing.T) {
+	t.Parallel()
+
+	data, err := os.ReadFile(guidePage)
+	if err != nil {
+		if os.IsNotExist(err) {
+			t.Skip("de handleidingpagina is er niet in deze checkout")
+		}
+		t.Fatal(err)
+	}
+	page := string(data)
+
+	for _, item := range fullTools(t).tools {
+		if !strings.Contains(page, "`"+item.Name+"`") {
+			t.Errorf("tool %s is not on the guide page (site/src/content/docs/mcp.md)", item.Name)
+		}
+	}
+
+	for group, label := range groupLabels {
+		if !strings.Contains(page, "**"+label+"**") {
+			t.Errorf("action group %q (%s) is not in the table of groups on the guide page", group, label)
+		}
+	}
+
+	for _, item := range prompts {
+		if !strings.Contains(page, "`"+item.Name+"`") {
+			t.Errorf("prompt %s is not on the guide page", item.Name)
+		}
+	}
+	for _, item := range resources {
+		if !strings.Contains(page, item.URI) {
+			t.Errorf("resource %s is not on the guide page", item.URI)
+		}
+	}
+	for _, item := range resourceTemplates {
+		if !strings.Contains(page, item.URITemplate) {
+			t.Errorf("resource template %s is not on the guide page", item.URITemplate)
+		}
+	}
+}

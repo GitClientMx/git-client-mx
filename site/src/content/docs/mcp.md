@@ -56,11 +56,15 @@ These tools need no setting. They only read, or they only make the app show some
 | Status and diffs | `get_status`, `get_diff` (without a path: a summary of lines added and removed per file) |
 | History | `get_log` (also searches message, author, path and the text of changes), `get_commit`, `compare_refs` (two branches, tags or commits against each other, with lines added and removed per file), `predict_merge` (would merging one into the other conflict, and in which files; nothing is touched) |
 | Blame | `get_blame` |
+| Search | `search_files` (the tracked files of the open repository, as text or a regular expression; never other repositories) |
+| Lost commits | `get_reflog` (where HEAD and the branches stood, and which commits are on no branch any more; see [Get back what you lost](../lost-and-found/)) |
 | Stashes | `list_stashes`, `get_stash` |
-| Branches | `list_branches` (local and remote branches, tags, remotes) |
+| Branches | `list_branches` (local and remote branches, the names of the tags, remotes) |
+| Tags, remotes, submodules | `list_tags` (with the commit, the message and whether it is signed), `list_remotes` (addresses never hold a password or token), `list_submodules` |
 | Conflicts | `get_conflict` (both sides, with the base between the markers) |
 | Safety net | `list_snapshots`, `get_snapshot`, `list_undo` (see [Get back what you lost](../lost-and-found/) and the Undo list) |
-| Agents | `list_worktrees`, `who_edits`, `get_queue_feedback`, `get_merge_dossier` |
+| Agents | `list_worktrees`, `who_edits`, `get_queue_feedback`, `get_merge_dossier`, `get_merge_queue` (the position and state of every branch in the [merge queue](../merge-queue/), without test output or review text) |
+| Forge | `get_pull_request`, `get_review_threads`, `get_ci_failure` (the pull or merge request of a branch, the conversations on it, and the failing CI job; read with the token the app holds, and never anything but reading) |
 | Notes | `recall`, `list_notes` (the shared notebook, see below) |
 
 Anything longer than 400,000 characters is cut off.
@@ -99,15 +103,16 @@ Under **Actions**, tick the groups Claude Code may ask for. A group that is off 
 
 | Group | What it allows |
 |---|---|
-| **Stage and unstage** | Whole files into or out of the index. |
-| **Commit** | A commit of what is staged, with the message the client suggests. |
-| **Switch and create branches** | Switch to an existing branch, or create a new one. |
-| **Fetch, pull and push** | Sync with the remote. Push publishes your commits and never forces. |
-| **Stash** | Put changes in a stash, apply a stash, drop one. |
-| **Cherry-pick and revert** | Apply or undo one commit on the current branch. Conflicts are left for you. |
-| **Undo** | Undo an action from the Undo list, such as a commit, a merge or a dropped stash. |
-| **Restore snapshots** | Put a snapshot of uncommitted work back in the working tree. It never overwrites newer changes. |
+| **Stage and unstage** | Whole files into or out of the index (`stage_files`, `unstage_files`). |
+| **Commit** | A commit of what is staged, with the message the client suggests (`commit`). |
+| **Switch and create branches** | Switch to an existing branch, or create a new one (`switch_branch`, `create_branch`). |
+| **Fetch, pull and push** | Sync with the remote (`fetch`, `pull`, `push`). Push publishes your commits and never forces. |
+| **Stash** | Put changes in a stash, apply a stash, drop one (`stash_push`, `stash_apply`, `stash_drop`). |
+| **Cherry-pick and revert** | Apply or undo one commit on the current branch (`cherry_pick`, `revert`). Conflicts are left for you. |
+| **Undo** | Undo an action from the Undo list, such as a commit, a merge or a dropped stash (`undo_action`; `list_undo` reads the list). |
+| **Restore snapshots** | Put a snapshot of uncommitted work back in the working tree (`restore_snapshot`). It never overwrites newer changes. |
 | **Write notes** | Let agents write notes in the shared notebook of the repository (`remember`). |
+| **Create and close issues** | Create an issue, or close one with a comment, on the forge behind the remote (`create_issue`, `close_issue`). The app uses the token you stored in it; the agent never sees a token. Labels, assignees and milestones are for you. |
 
 ### 6. Every action asks you first
 
@@ -134,6 +139,7 @@ Agents running in their own [worktrees](../agent-cockpit/) have a few more tools
 - **`report_status`** tells the cockpit what the agent is doing: working, waiting for you, done or blocked, with one line of text. You see it in the [agent cockpit](../agent-cockpit/). When it waits for you, it can add up to four short answers (`options`); in **Dossiers** you pick one or write your own, and the app puts your answer in its Claude Code when it runs in the app, or on the clipboard. It can also send its plan: `plan` is a list of at most 12 steps of one line each, and `step` the number (from 1) of the step it is on. Send the plan once; later reports keep it and only need `step`. A report without either behaves as before. The question dossier shows the plan as the order of its work. After `done`, the [merge queue](../merge-queue/) tests the branch, and the agent can ask what it found with `get_queue_feedback`.
 - **`get_merge_dossier`** shows an agent what you will see before you merge its branch: its commits (marking those without a recorded request), the questions and approaches from `record_intent`, its last report, the size of the change, what the merge queue found and the merge message. An agent uses it to check that its work tells the story it wants to tell. It only reads.
 - **`who_edits`** lets an agent ask, before it changes files, which other worktrees already change them, with uncommitted work or with commits that are not merged yet. It also names the files you marked as off limits for agents, with the reason, so the agent asks you first.
+- **`reply_to_comment`** answers a comment you left on a line of its branch in a local review, for when the agent disagrees, needs to know something, or wants to say how it dealt with it. You read the answer next to your comment.
 - **`record_intent`** is called after a commit. The agent writes down your request and its approach. The app keeps it as a git note on the commit (`refs/notes/agents`), on your machine only, and shows it as **Why this commit** in History and in [Blame](../blame-and-line-history/).
 
 ## Under the hood
