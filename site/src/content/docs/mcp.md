@@ -74,7 +74,7 @@ Under **Tools** at the bottom of the tab you can see the full list of names the 
 
 ### 4. Ready-made prompts
 
-The endpoint also offers eight prompts. Claude Code shows prompts from a connected MCP server in its slash-command menu, under the name `git-client-mx`. A prompt only tells Claude Code what to read and what to write back. It does not change anything.
+The endpoint also offers eight prompts. Claude Code shows prompts from a connected MCP server in its slash-command menu, under the name `git-client-mx`. A prompt only tells Claude Code what to read and what to write back. It does not change anything. A client that supports completion can suggest values while you type an argument: the hashes of recent commits for `explain_commit`, the names of branches and tags for `from`, `to` and `base`, and the files with a conflict for `resolve_conflict`. What you type is only used to filter that list on the spot; it is never sent to git or to a tool, and the suggestions are only hashes, names and paths, never a commit message or file content.
 
 | Prompt | Argument | What it does |
 |---|---|---|

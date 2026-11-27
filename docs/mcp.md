@@ -67,7 +67,17 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
   uitgeschakelde groep wordt pas bij de aanroep geweigerd (`allowed()`). Pas nodig als we tools van een
   uitgezette groep uit de lijst willen halen; dat is een keuze, geen gat. De vlaggen blijven `false`.
 - [ ] Paginering (`cursor`/`nextCursor`) op `resources/list` en tools met `limit`.
-- [ ] `completion/complete` voor `hash`, `path` en branchnamen.
+- [x] `completion/complete` (28 nov. 2026, `completion.go`, tests in `completion_test.go`): `initialize` meldt
+  `completions`. Aangevuld worden `hash` van `explain_commit` en van het template `gitmx://commit/{hash}` (de
+  12 eerste tekens van de 100 recente commits van HEAD), `path` van `resolve_conflict` (paden met een conflict) en
+  `from`, `to` en `base` (lokale branches, dan tags, dan remote branches). Kandidaten komen uit `get_log`,
+  `get_status` en `list_branches` via `Toolset.Call`; wat de gebruiker typt gaat nooit naar een tool, alleen
+  naar een lokaal filter (de test bewijst dat met een herkenbare marker). Kandidaten die de prompt zelf
+  zou weigeren (`checkRef`, `checkPath`) worden niet voorgesteld. Hoogstens 100 waarden, met `total` en
+  `hasMore`. Zonder open repository of bij een vrij-tekstargument: een lege lijst, geen fout. De activiteit
+  noemt `completion <soort> <naam>.<argument>`, zonder de waarde.
+  Niet gedaan: het template `gitmx://notes/{topic}` (`list_notes` geeft tekst en geen JSON), en
+  `context.arguments` van de client (geen enkel argument hangt van een ander af).
 - [ ] Outputschema's (`structuredContent`) naast de tekst.
 - [ ] `resources/subscribe` voor `gitmx://status` en `gitmx://worktrees`. Vraagt SSE (het endpoint geeft
   een GET nu 405): eerst beslissen of het de moeite waard is.

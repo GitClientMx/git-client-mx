@@ -188,6 +188,8 @@ func (p *Protocol) Handle(ctx context.Context, body []byte, sessionID string) Re
 		return Reply{Body: resultBody(id, map[string]any{"resourceTemplates": p.resourceTemplatesList()})}
 	case "resources/read":
 		return Reply{Body: p.readResource(ctx, id, message.Params, p.ClientOf(sessionID))}
+	case "completion/complete":
+		return Reply{Body: p.complete(ctx, id, message.Params, p.ClientOf(sessionID))}
 	default:
 		return Reply{Body: errorBody(id, codeMethodNotFound, "Method not found: "+cut(method, 100))}
 	}
@@ -280,6 +282,8 @@ func (p *Protocol) initialize(params json.RawMessage) map[string]any {
 			"prompts": map[string]any{"listChanged": false},
 			// Geen abonnementen en geen meldingen: het endpoint beantwoordt een GET met 405 (zie endpoint.go).
 			"resources": map[string]any{"subscribe": false, "listChanged": false},
+			// Aanvullen van argumenten van prompts en templates (completion.go): hashes, branches, tags en paden met een conflict.
+			"completions": map[string]any{},
 		},
 		"serverInfo":   map[string]any{"name": Name, "title": "Git Client MX", "version": p.version},
 		"instructions": instructions,
