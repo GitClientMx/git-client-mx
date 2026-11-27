@@ -81,6 +81,10 @@
   </app-error-banner>
 }
 
+@if (gitFlowErrorMessage() ?? gitFlowLoadMessage(); as message) {
+  <app-error-banner [message]="message" (dismissed)="gitFlow.dismissError()" />
+}
+
 @if (operationErrorMessage(); as message) {
   <app-error-banner [message]="message" [detail]="operations.error()?.detail ?? ''" (dismissed)="operations.dismissError()">
     <app-stash-retry [error]="operations.error()" />
@@ -344,6 +348,36 @@
       <span>Compare with…</span>
       <span class="menu__hint">Commits and changes between this branch and another one</span>
     </button>
+    <div class="menu__separator" role="separator"></div>
+    @if (gitFlow.configured()) {
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="!canIntegrate() || gitFlow.busy()" (cdkMenuItemTriggered)="startFlow('feature')">
+        <app-icon name="branch" [size]="14" />
+        <span>Start feature…</span>
+        <span class="menu__hint">Git flow: a branch from {{ gitFlow.settings()?.develop }}</span>
+      </button>
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="!canIntegrate() || gitFlow.busy()" (cdkMenuItemTriggered)="startFlow('release')">
+        <app-icon name="branch" [size]="14" />
+        <span>Start release…</span>
+        <span class="menu__hint">Git flow: a branch from {{ gitFlow.settings()?.develop }}</span>
+      </button>
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="!canIntegrate() || gitFlow.busy()" (cdkMenuItemTriggered)="startFlow('hotfix')">
+        <app-icon name="branch" [size]="14" />
+        <span>Start hotfix…</span>
+        <span class="menu__hint">Git flow: a branch from {{ gitFlow.settings()?.master }}</span>
+      </button>
+      @if (flowOf(branch); as flow) {
+        <button type="button" class="menu__item" cdkMenuItem [disabled]="!canIntegrate() || gitFlow.busy()" (cdkMenuItemTriggered)="finishFlow(branch)">
+          <app-icon name="merge" [size]="14" />
+          <span>Finish {{ flow.kind }} {{ flow.name }}…</span>
+        </button>
+      }
+    } @else {
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="!canIntegrate() || gitFlow.busy()" (cdkMenuItemTriggered)="setUpFlow()">
+        <app-icon name="branch" [size]="14" />
+        <span>Set up git flow…</span>
+        <span class="menu__hint">Shows the gitflow.* keys before it writes them</span>
+      </button>
+    }
     <div class="menu__separator" role="separator"></div>
     <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyName(branch)">
       <app-icon name="copy" [size]="14" />

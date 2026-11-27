@@ -22,6 +22,7 @@ import * as DiagnosticsService from "./diagnosticsservice.js";
 import * as DiffToolService from "./difftoolservice.js";
 import * as DossierService from "./dossierservice.js";
 import * as ForgeService from "./forgeservice.js";
+import * as GitFlowService from "./gitflowservice.js";
 import * as HandoverService from "./handoverservice.js";
 import * as HealthService from "./healthservice.js";
 import * as HistoryService from "./historyservice.js";
@@ -89,6 +90,7 @@ export {
     DiffToolService,
     DossierService,
     ForgeService,
+    GitFlowService,
     HandoverService,
     HealthService,
     HistoryService,
@@ -239,6 +241,8 @@ export {
     ForgeChanged,
     ForgeRepository,
     GPGKey,
+    GitFlowFinish,
+    GitFlowSettings,
     GitInfo,
     GraphEdge,
     GraphRow,

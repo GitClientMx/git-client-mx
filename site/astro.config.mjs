@@ -33,6 +33,7 @@ export default defineConfig({
             { slug: 'changes-and-commits' },
             { slug: 'history' },
             { slug: 'branches-and-sync' },
+            { slug: 'git-flow' },
             { slug: 'repository-tab' },
             { slug: 'jira-and-linear' },
             { slug: 'submodules-and-lfs' },

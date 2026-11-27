@@ -38,6 +38,7 @@ const lost = join(root, 'lost', 'tidewatch');
 const unhealthy = join(root, 'health', 'tidewatch');
 const home = join(root, 'home');
 const unpublished = join(root, 'publish', 'tidewatch');
+const flow = join(root, 'flow', 'tidewatch');
 
 if (!existsSync(serverBinary)) {
   console.error(`${serverBinary} bestaat niet; bouw de server eerst met \`npm run e2e:build\`.`);
@@ -432,6 +433,43 @@ function buildUnpublished() {
   commit(unpublished, 'Start the tide tables', { 'README.md': readme(''), 'src/tides.ts': tides() }, { who: 'sam', daysAgo: 1, hour: 9 });
 }
 
+/** Een repository met main, develop en een release-branch, nog zonder git-flow-configuratie. */
+function buildFlow() {
+
+  mkdirSync(flow, { recursive: true });
+  git(flow, ['init', '--quiet', '--initial-branch=main']);
+  commit(flow, 'Start the tide tables', { 'README.md': readme(''), 'src/tides.ts': tides() }, { who: 'sam', daysAgo: 6, hour: 9 });
+  git(flow, ['switch', '--quiet', '-c', 'develop']);
+  commit(flow, 'Show the next high tide', { 'src/next.ts': 'export const next = 1;\n' }, { who: 'priya', daysAgo: 4, hour: 11 });
+  git(flow, ['switch', '--quiet', '-c', 'release/1.2.0']);
+  commit(flow, 'Bump the version to 1.2.0', { 'VERSION': '1.2.0\n' }, { who: 'sam', daysAgo: 1, hour: 15 });
+  git(flow, ['switch', '--quiet', 'develop']);
+}
+
+/** Git flow zetten, starten en afronden: de bevestigingen die zeggen welke branches en welke tag het raakt. */
+async function flowShots() {
+
+  const page = await open(flow);
+
+  await goTo(page, 'Branches');
+  await page.locator('.row', { hasText: 'develop' }).first().locator('.row__main').click();
+  await page.locator('.dossier__more').click();
+  await page.getByRole('menuitem', { name: /Set up git flow/ }).click();
+  await page.locator('app-confirm-dialog').waitFor();
+  await shot(page, 'gitflow-init');
+  await page.getByRole('button', { name: 'Set up git flow' }).click();
+  await page.locator('app-confirm-dialog').waitFor({ state: 'detached' });
+
+  await page.locator('.row', { hasText: 'release/1.2.0' }).first().locator('.row__main').click();
+  await page.locator('.dossier__more').click();
+  await page.getByRole('menuitem', { name: /Finish release/ }).waitFor();
+  await shot(page, 'gitflow-menu');
+  await page.getByRole('menuitem', { name: /Finish release/ }).click();
+  await page.locator('app-confirm-dialog').waitFor();
+  await shot(page, 'gitflow-finish');
+  await page.context().close();
+}
+
 /**
  * Laat de app denken dat er een token is voor twee hosts en antwoordt zelf op Publish to…: de screenshots mogen niets naar een
  * echte forge sturen. De nummers zijn de methode-ID's uit frontend/bindings (PublishHosts, PublishOwners, PublishRepository).
@@ -625,6 +663,7 @@ if (guide) {
   buildUnhealthy();
   buildHome();
   buildUnpublished();
+  buildFlow();
 }
 
 const env = { ...baseEnv, GIT_CLIENT_MX_SETTINGS: join(root, 'settings.json'), WAILS_SERVER_PORT: String(port), ...(guide ? { HOME: home, USERPROFILE: home } : {}) };
@@ -1142,6 +1181,8 @@ async function readmeShots() {
   await shot(page, 'publish-push-failed');
   await page.context().close();
 
+  await flowShots();
+
   // Gestapelde pull requests bij een keten van agents: de bevestiging, de uitkomst, een mislukking en het omzetten na het landen.
   await stackShots();
 }
@@ -1150,7 +1191,9 @@ try {
   // De plaatjes van de gestapelde pull requests hebben de rest van de handleiding niet nodig.
   const stackOnly = guide && only.length > 0 && only.every((name) => name.startsWith('stack-'));
 
-  await (stackOnly ? stackShots() : guide ? guideShots() : readmeShots());
+  const flowOnly = guide && only.length > 0 && only.every((name) => name.startsWith('gitflow-'));
+
+  await (stackOnly ? stackShots() : flowOnly ? flowShots() : guide ? guideShots() : readmeShots());
 } finally {
   await browser.close();
   app.kill();

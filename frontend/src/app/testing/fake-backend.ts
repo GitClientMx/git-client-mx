@@ -10,6 +10,7 @@ import {
   Backend,
   BisectRun,
   BranchList,
+  GitFlowSettings,
   ChangeKind,
   CommitDetails,
   CommitFile,
@@ -373,6 +374,15 @@ export function file(path: string, overrides: Partial<FileStatus> = {}): FileSta
     submoduleModified: false,
     submoduleUntracked: false,
     ...overrides,
+  };
+}
+
+/** De git-flow-configuratie van een repository: ingesteld met de standaardwaarden, met een versietag "v". */
+export function gitFlowSettings(overrides: Partial<GitFlowSettings> = {}): GitFlowSettings {
+
+  return {
+    configured: true, master: 'main', develop: 'develop', feature: 'feature/', bugfix: 'bugfix/', release: 'release/', hotfix: 'hotfix/', support: 'support/',
+    versionTag: 'v', developExists: true, ...overrides,
   };
 }
 
@@ -1294,6 +1304,10 @@ export function createFakeBackend(): FakeBackend {
     unstageLines: vi.fn<Backend['unstageLines']>().mockResolvedValue(undefined),
     discardLines: vi.fn<Backend['discardLines']>().mockResolvedValue(undefined),
     merge: vi.fn<Backend['merge']>().mockResolvedValue(undefined),
+    gitFlowConfig: vi.fn<Backend['gitFlowConfig']>().mockResolvedValue(gitFlowSettings()),
+    gitFlowInit: vi.fn<Backend['gitFlowInit']>().mockResolvedValue(undefined),
+    gitFlowStart: vi.fn<Backend['gitFlowStart']>((_root, kind, name) => Promise.resolve(`${kind}/${name}`)),
+    gitFlowFinish: vi.fn<Backend['gitFlowFinish']>().mockResolvedValue({ conflict: false, done: [], remaining: [] }),
     fixupPlan: vi.fn<Backend['fixupPlan']>().mockResolvedValue({ head: 'h'.repeat(40), candidates: [], suggested: '' }),
     fixup: vi.fn<Backend['fixup']>().mockResolvedValue(undefined),
     absorbPlan: vi.fn<Backend['absorbPlan']>().mockResolvedValue({ head: 'h'.repeat(40), hunks: [] }),

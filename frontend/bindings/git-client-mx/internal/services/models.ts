@@ -5173,6 +5173,127 @@ export class GPGKey {
 }
 
 /**
+ * GitFlowFinish is wat Finish deed. Bij een conflict staat Conflict aan: de merge loopt nog, de gewone conflictafhandeling
+ * neemt het over, en Finish opnieuw aanroepen gaat verder waar het ophield.
+ */
+export class GitFlowFinish {
+    "conflict": boolean;
+
+    /**
+     * Done noemt de stappen die klaar zijn, in het Engels, voor in een melding.
+     */
+    "done": string[];
+
+    /**
+     * Remaining noemt de stappen die nog moeten.
+     */
+    "remaining": string[];
+
+    /** Creates a new GitFlowFinish instance. */
+    constructor($$source: Partial<GitFlowFinish> = {}) {
+        if (!("conflict" in $$source)) {
+            this["conflict"] = false;
+        }
+        if (!("done" in $$source)) {
+            this["done"] = [];
+        }
+        if (!("remaining" in $$source)) {
+            this["remaining"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new GitFlowFinish instance from a string or object.
+     */
+    static createFrom($$source: any = {}): GitFlowFinish {
+        const $$createField1_0 = $$createType6;
+        const $$createField2_0 = $$createType6;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("done" in $$parsedSource) {
+            $$parsedSource["done"] = $$createField1_0($$parsedSource["done"]);
+        }
+        if ("remaining" in $$parsedSource) {
+            $$parsedSource["remaining"] = $$createField2_0($$parsedSource["remaining"]);
+        }
+        return new GitFlowFinish($$parsedSource as Partial<GitFlowFinish>);
+    }
+}
+
+/**
+ * GitFlowSettings is de git-flow-configuratie van een repository, zoals de dialoog hem toont en schrijft.
+ */
+export class GitFlowSettings {
+    /**
+     * Configured is waar als de repository gitflow.branch.master en gitflow.branch.develop heeft. Anders zijn de
+     * waarden een voorstel (Init schrijft ze pas na bevestiging).
+     */
+    "configured": boolean;
+    "master": string;
+    "develop": string;
+    "feature": string;
+    "bugfix": string;
+    "release": string;
+    "hotfix": string;
+    "support": string;
+
+    /**
+     * VersionTag is het voorvoegsel van de tag bij een release of hotfix; mag leeg zijn.
+     */
+    "versionTag": string;
+
+    /**
+     * DevelopExists: de ontwikkelbranch bestaat al. Zo niet, dan maakt Init hem op de productiebranch.
+     */
+    "developExists": boolean;
+
+    /** Creates a new GitFlowSettings instance. */
+    constructor($$source: Partial<GitFlowSettings> = {}) {
+        if (!("configured" in $$source)) {
+            this["configured"] = false;
+        }
+        if (!("master" in $$source)) {
+            this["master"] = "";
+        }
+        if (!("develop" in $$source)) {
+            this["develop"] = "";
+        }
+        if (!("feature" in $$source)) {
+            this["feature"] = "";
+        }
+        if (!("bugfix" in $$source)) {
+            this["bugfix"] = "";
+        }
+        if (!("release" in $$source)) {
+            this["release"] = "";
+        }
+        if (!("hotfix" in $$source)) {
+            this["hotfix"] = "";
+        }
+        if (!("support" in $$source)) {
+            this["support"] = "";
+        }
+        if (!("versionTag" in $$source)) {
+            this["versionTag"] = "";
+        }
+        if (!("developExists" in $$source)) {
+            this["developExists"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new GitFlowSettings instance from a string or object.
+     */
+    static createFrom($$source: any = {}): GitFlowSettings {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new GitFlowSettings($$parsedSource as Partial<GitFlowSettings>);
+    }
+}
+
+/**
  * GitInfo beschrijft de gevonden git-installatie.
  */
 export class GitInfo {
