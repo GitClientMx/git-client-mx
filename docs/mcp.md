@@ -16,7 +16,8 @@ De gaten zitten op drie plekken: services zonder MCP-tool, protocolmogelijkheden
 
 Per tool: een entry, een `run`-methode en een test. De services bestaan al.
 
-- [ ] `reflog`: een agent kan zelf terugvinden wat hij kwijt is.
+- [x] `get_reflog` (27 nov. 2026, `tools_inspect.go`, test in `reflog_test.go`): `HistoryService.Reflog` met de
+  filters `limit`, `lostOnly` en `ref`. Herstellen gaat met `create_branch` en de hash als `start_point`.
 - [ ] Forge lezen (`forge_request`, `forge_issue`, `ci_feedback`, `review_feedback`): lijst en detail van
   PR's/MR's en issues, CI-status en reviewcommentaar. Forge-neutraal. Nu kan een agent wel `create_issue`
   en `close_issue`, maar niets lezen.
