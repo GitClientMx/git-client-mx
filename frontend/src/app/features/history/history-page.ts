@@ -17,6 +17,7 @@ import { OperationStore } from '../../core/state/operation-store';
 import { BisectVerdict, ChangeKind, HistoryQuery, RefKind } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { DiffMenuAction, DiffPanel } from '../../shared/diff/diff-panel';
+import { DiffToolActions, diffSide } from '../../shared/diff/diff-tool-actions';
 import { DiffLines } from '../../shared/diff/diff-rows';
 import { DiffSources, lineHistoryActions } from '../../shared/diff/line-history';
 import { StructureScope } from '../../shared/diff/structure';
@@ -122,6 +123,7 @@ export class HistoryPage {
   private readonly router = inject(Router);
   private readonly clipboard = inject(Clipboard);
   protected readonly navigation = inject(FileNavigation);
+  private readonly diffTool = inject(DiffToolActions);
 
   /** De hoogte van de lijst die de gebruiker koos; past die niet, dan geldt shownListHeight. */
   protected readonly listHeight = signal(Number(read(LIST_HEIGHT_KEY)) || 360);
@@ -168,6 +170,7 @@ export class HistoryPage {
   protected readonly diffMenu = computed<DiffMenuAction[][]>(() => {
     const file = this.store.selectedFile();
     const hash = this.store.selected() ?? '';
+    const parent = this.store.details()?.parents[0] ?? '';
 
     if (file === null) {
       return [];
@@ -178,6 +181,7 @@ export class HistoryPage {
         { label: 'History', icon: 'history', run: () => void this.navigation.showHistory(file.path) },
         { label: 'Blame', icon: 'blame', disabled: !this.canBlameFile(), run: () => void this.navigation.showBlame(file.path, hash) },
       ],
+      this.diffTool.action({ old: diffSide(parent, parent === '' ? '' : file.origPath || file.path), new: diffSide(hash, file.path) }),
     ];
   });
 

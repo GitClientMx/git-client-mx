@@ -8,6 +8,17 @@
       @for (choice of wholeChoices(); track choice.resolution) {
         <button type="button" class="button button--small" [disabled]="store.busy()" (click)="resolve(choice)">{{ choice.label }}</button>
       }
+      @if (file.editable) {
+        <button
+          type="button"
+          class="button button--small"
+          [disabled]="store.busy()"
+          title="Opens the base, ours and theirs in the merge tool from Settings and waits until it closes. You decide afterwards whether the result is used."
+          (click)="openMergeTool()"
+        >
+          Open in merge tool
+        </button>
+      }
       <button
         type="button"
         class="button button--small"
@@ -50,6 +61,10 @@
   <input type="checkbox" [checked]="store.remembering()" [disabled]="store.busy()" (change)="store.setRemember($any($event.target).checked)" />
   Remember how I resolve conflicts in this repository
 </label>
+
+@if (mergeNotice(); as notice) {
+  <p class="conflict__remember" role="status">{{ notice }}</p>
+}
 
 @if (actionErrorMessage(); as message) {
   <div class="conflict__error" role="alert">
