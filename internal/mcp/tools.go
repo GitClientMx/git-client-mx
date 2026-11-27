@@ -74,6 +74,8 @@ type Services struct {
 	Remotes    RemoteLister
 	Submodules SubmoduleLister
 	MergeQueue QueueLister
+	// Search is er voor search_files (zoeken in de gevolgde bestanden van de open repository); zonder ontbreekt die tool.
+	Search FileSearcher
 }
 
 // toolError is een fout voor het model, geen fout van de app.
@@ -135,6 +137,7 @@ func NewTools(app App, svc Services) *Tools {
 	}
 	t.tools = append(t.tools, t.forgeTools()...)
 	t.tools = append(t.tools, t.listTools()...)
+	t.tools = append(t.tools, t.searchTools()...)
 
 	return t
 }
@@ -259,6 +262,7 @@ var explanations = map[string]string{
 	services.CodeUndoBlocked:         "this can no longer be undone safely",
 	services.CodeForgeUnsupported:    "the remote is not a forge Git Client MX can talk to, or that forge cannot do this from the app",
 	services.CodeForgeNoToken:        "Git Client MX has no token for this forge; only the user can sign in to it, in the app",
+	services.CodeInvalidRegex:        "the regular expression is not valid",
 	services.CodeNoCIFailure:         "no job failed in the CI of the commit this worktree is on",
 	services.CodeForgeNoAccess:       "the forge refused the token, or the token may not do this; the user can sign in again in the app",
 }

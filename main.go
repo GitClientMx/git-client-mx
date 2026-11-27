@@ -363,6 +363,9 @@ func main() {
 	options.Services.Remotes = remotes
 	options.Services.Submodules = submodules
 	options.Services.MergeQueue = queue
+	// De zoekpagina en search_files delen de service; de tool zoekt nooit buiten de open repository.
+	search := services.NewSearchService(workspace, store)
+	options.Services.Search = search
 	// Een agent die op een andere agent voortbouwt, mag pas gemerged worden als die andere er is.
 	services.GuardMerges(toolServices.Operations, worktrees)
 	endpoint := mcp.NewEndpoint(options)
@@ -450,7 +453,7 @@ func main() {
 			application.NewService(services.NewTaskQueueService(workspace, store, worktrees)),
 			application.NewService(services.NewPatchService(workspace)),
 			application.NewService(services.NewConfigService(workspace)),
-			application.NewService(services.NewSearchService(workspace, store)),
+			application.NewService(search),
 			application.NewService(services.NewBrowseService(workspace, desktop.OpenFile)),
 			application.NewService(services.NewDiffToolService(workspace, toolServices.Conflicts, desktop.RunTool)),
 			application.NewService(services.NewIssueService(workspace, forges, store)),

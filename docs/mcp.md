@@ -27,7 +27,13 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
   (`forge_issue.go` kent alleen `CreateIssue` en `CloseIssue`); eerst een lees-methode op de
   `forge`-adapters, voor alle forges (GitHub, GitLab, Forgejo/Gitea/Codeberg). Daarna `list_issues` en
   `get_issue`. Ook een lijst van alle open requests (nu alleen per branch).
-- [ ] Zoeken (`file_search`, `search_context`).
+- [x] `search_files` (27 nov. 2026, `tools_search.go`, tests in `search_test.go`): `SearchService.Files` met
+  `query`, `regex`, `caseSensitive`, `wholeWord`, `paths` (ook met `!` om uit te sluiten) en `limit`. Bewust
+  anders dan de zoekpagina: nooit in andere repositories (`All` bestaat niet als argument, geweigerd door
+  `decode`), en zonder het pad op de schijf van de gebruiker in het antwoord. Zoekt de gevolgde bestanden
+  van de **open** repository, dus niet per se de worktree van de agent zelf.
+- Bewust niet gedaan: `search_context` (`SearchService.Context`). `get_blame` met `from` en `to` geeft
+  dezelfde regels met de commit die ze veranderde.
 - [x] Remotes, tags en submodules (27 nov. 2026, `tools_lists.go`, tests in `lists_test.go`): `list_remotes`
   (`RemoteService.List`), `list_submodules` (`SubmoduleService.List`, zonder het volledige pad op de schijf)
   en `list_tags` (`BranchService.List`, met `prefix` en `limit`; `list_branches` geeft alleen de namen). De
