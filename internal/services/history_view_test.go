@@ -2,7 +2,9 @@ package services
 
 import (
 	"context"
+	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 
 	"git-client-mx/internal/git"
@@ -193,13 +195,85 @@ func TestGraphViewIsKeptPerRepository(t *testing.T) {
 	if err := history.SetGraphView(ctx, e.root, set); err != nil {
 		t.Fatal(err)
 	}
-	want := GraphView{Hidden: []string{"refs/heads/side", "refs/remotes/origin/x"}, Pinned: []string{"refs/heads/main"}}
+	want := GraphView{Hidden: []string{"refs/heads/side", "refs/remotes/origin/x"}, Pinned: []string{"refs/heads/main"}, Only: []string{}}
 	if got, err := history.GraphView(ctx, e.root); err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("GraphView = %+v, %v; want %+v", got, err, want)
 	}
 
 	if err := history.SetGraphView(ctx, e.root, GraphView{Hidden: []string{"--all"}}); err == nil {
 		t.Error("een ongeldige naam is niet geweigerd")
+	}
+}
+
+func TestLogOnlyBranchesInRepositoryWithManyBranches(t *testing.T) {
+	t.Parallel()
+
+	e, history := viewEnv(t)
+	ctx := context.Background()
+
+	// Een zijtak met een eigen commit, en daarna 600 branches die ernaar wijzen: te veel om als HiddenRefs op te sommen.
+	e.git("switch", "--quiet", "--create", "many")
+	e.commit("m.txt", "m\n")
+
+	tip, err := git.NewRunner().ResolveCommit(ctx, e.dir, "refs/heads/many")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.git("switch", "--quiet", "main")
+
+	var hidden []string
+	for i := range 600 {
+		ref := fmt.Sprintf("refs/heads/bulk/%d", i)
+		e.git("update-ref", ref, tip)
+		hidden = append(hidden, ref)
+	}
+
+	if _, err := history.Log(ctx, e.root, HistoryQuery{All: true, HiddenRefs: hidden}, 0, 100); err == nil {
+		t.Error("600 verborgen refs zijn niet geweigerd")
+	}
+
+	// OnlyRefs past wel: alleen side (met HEAD, dus main); many en alle bulk-branches vallen weg.
+	page, err := history.Log(ctx, e.root, HistoryQuery{All: true, OnlyRefs: []string{"refs/heads/side"}}, 0, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := viewSubjects(page)
+	want := []string{"commit c.txt", "commit t.txt", "commit s.txt", "commit b.txt", "commit a.txt"}
+
+	slices.Sort(got)
+	slices.Sort(want)
+
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("alleen side = %v, want %v", got, want)
+	}
+
+	// Een branch die niet meer bestaat, geeft geen fout.
+	if _, err := history.Log(ctx, e.root, HistoryQuery{All: true, OnlyRefs: []string{"refs/heads/weg"}}, 0, 100); err != nil {
+		t.Errorf("OnlyRefs met een verdwenen branch: %v", err)
+	}
+
+	// Te veel branches voor alleen, en een glob, worden geweigerd.
+	if _, err := history.Log(ctx, e.root, HistoryQuery{All: true, OnlyRefs: hidden[:maxOnlyRefs+1]}, 0, 100); err == nil {
+		t.Error("te veel OnlyRefs zijn niet geweigerd")
+	}
+	if _, err := history.Log(ctx, e.root, HistoryQuery{All: true, OnlyRefs: []string{"refs/heads/*"}}, 0, 100); err == nil {
+		t.Error("een glob in OnlyRefs is niet geweigerd")
+	}
+}
+
+func TestGraphViewKeepsOnly(t *testing.T) {
+	t.Parallel()
+
+	e, history := viewEnv(t)
+	ctx := context.Background()
+	set := GraphView{Only: []string{"refs/heads/side", "refs/heads/side", "refs/remotes/origin/side"}}
+
+	if err := history.SetGraphView(ctx, e.root, set); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := history.GraphView(ctx, e.root); err != nil || !reflect.DeepEqual(got.Only, []string{"refs/heads/side", "refs/remotes/origin/side"}) {
+		t.Errorf("GraphView.Only = %+v, %v", got, err)
 	}
 }
 

@@ -1,6 +1,7 @@
 package git
 
 import (
+	"context"
 	"reflect"
 	"testing"
 )
@@ -29,5 +30,43 @@ func TestExcludeArgsOnlyPassesValidRefs(t *testing.T) {
 	}
 	if got, want := excludeArgs(hidden, "refs/remotes/"), []string{"--exclude=origin/b"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("excludeArgs remotes = %v, want %v", got, want)
+	}
+}
+
+func TestLogOnlyTips(t *testing.T) {
+	t.Parallel()
+
+	dir := newRepo(t)
+	runner := NewRunner()
+	ctx := context.Background()
+	base := commit(t, dir, "a.txt", "a\n")
+
+	git(t, dir, "switch", "--quiet", "--create", "side")
+	side := commit(t, dir, "s.txt", "s\n")
+	// Een branch waarvan de naam met die van een andere begint, hoort er niet bij.
+	git(t, dir, "switch", "--quiet", "--create", "sidekick", "main")
+	commit(t, dir, "d.txt", "d\n")
+	git(t, dir, "switch", "--quiet", "main")
+
+	tips, err := runner.onlyTips(ctx, dir, []string{"refs/heads/side", "refs/heads/weg", "refs/heads/*", "refs/heads/side*", "refs/tags/x", "-x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(tips, []string{side}) {
+		t.Errorf("onlyTips = %v, want [%s]", tips, side)
+	}
+
+	commits, err := runner.Log(ctx, dir, LogOptions{All: true, Only: []string{"refs/heads/side"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(commits) != 2 || commits[0].Hash != side || commits[1].Hash != base {
+		t.Errorf("log met Only = %+v", commits)
+	}
+
+	// Niets bruikbaars: alleen HEAD en de tags.
+	commits, err = runner.Log(ctx, dir, LogOptions{All: true, Only: []string{"refs/heads/*"}})
+	if err != nil || len(commits) != 1 || commits[0].Hash != base {
+		t.Errorf("log met alleen een glob = %+v, %v", commits, err)
 	}
 }

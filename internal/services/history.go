@@ -34,21 +34,27 @@ type HistoryQuery struct {
 	HiddenRefs []string `json:"hiddenRefs"`
 	// PinnedRefs zijn volledige namen van branches die hun baan links in de graph houden, de eerste het meest links.
 	PinnedRefs []string `json:"pinnedRefs"`
+	// OnlyRefs zijn volledige namen van branches die samen met HEAD en de tags als enige startpunt dienen, bij All; leeg: alle
+	// branches (min HiddenRefs). Dit is "Show only this", dat bij veel branches niet als lijst van verborgen refs past.
+	OnlyRefs []string `json:"onlyRefs"`
 }
 
-// maxViewRefs is hoeveel verborgen of vastgepinde refs een zoekopdracht hoogstens heeft.
-const maxViewRefs = 500
+// maxViewRefs is hoeveel verborgen of vastgepinde refs een zoekopdracht hoogstens heeft, en maxOnlyRefs hoeveel branches "alleen".
+const (
+	maxViewRefs = 500
+	maxOnlyRefs = 20
+)
 
 // options zijn de opties voor git log bij deze zoekopdracht.
 func (q HistoryQuery) options() git.LogOptions {
-	return git.LogOptions{All: q.All, Grep: q.Text, Author: q.Author, Path: q.Path, Content: q.Content, ContentRegex: q.ContentRegex, Hidden: q.HiddenRefs}
+	return git.LogOptions{All: q.All, Grep: q.Text, Author: q.Author, Path: q.Path, Content: q.Content, ContentRegex: q.ContentRegex, Hidden: q.HiddenRefs, Only: q.OnlyRefs}
 }
 
 // same zegt of q en other dezelfde commits en dezelfde graph geven. Een struct met lijsten is niet met == te vergelijken.
 func (q HistoryQuery) same(other HistoryQuery) bool {
 	return q.All == other.All && q.Text == other.Text && q.Author == other.Author && q.Path == other.Path &&
 		q.Content == other.Content && q.ContentRegex == other.ContentRegex &&
-		slices.Equal(q.HiddenRefs, other.HiddenRefs) && slices.Equal(q.PinnedRefs, other.PinnedRefs)
+		slices.Equal(q.HiddenRefs, other.HiddenRefs) && slices.Equal(q.PinnedRefs, other.PinnedRefs) && slices.Equal(q.OnlyRefs, other.OnlyRefs)
 }
 
 // RefKind is het soort ref dat naar een commit wijst.
@@ -475,18 +481,27 @@ func validQuery(q HistoryQuery) error {
 			return err
 		}
 	}
-	for _, refs := range [][]string{q.HiddenRefs, q.PinnedRefs} {
-		if len(refs) > maxViewRefs {
-			return invalidArgument("too many hidden or pinned branches")
-		}
+	if err := validViewRefs(q.HiddenRefs, q.PinnedRefs, q.OnlyRefs); err != nil {
+		return err
+	}
+	if q.Path != "" {
+		return validPath(q.Path)
+	}
+
+	return nil
+}
+
+// validViewRefs controleert de verborgen, vastgepinde en enige branches: volledige namen van branches, in beperkte aantallen.
+func validViewRefs(hidden, pinned, only []string) error {
+	if len(hidden) > maxViewRefs || len(pinned) > maxViewRefs || len(only) > maxOnlyRefs {
+		return invalidArgument("too many hidden, pinned or shown branches")
+	}
+	for _, refs := range [][]string{hidden, pinned, only} {
 		for _, ref := range refs {
 			if !git.ValidBranchRef(ref) {
 				return invalidArgument("invalid branch name")
 			}
 		}
-	}
-	if q.Path != "" {
-		return validPath(q.Path)
 	}
 
 	return nil

@@ -5,7 +5,6 @@ import (
 	"slices"
 	"sync"
 
-	"git-client-mx/internal/git"
 	"git-client-mx/internal/settings"
 )
 
@@ -14,6 +13,8 @@ import (
 type GraphView struct {
 	Hidden []string `json:"hidden"`
 	Pinned []string `json:"pinned"`
+	// Only zijn de branches die als enige getoond worden ("Show only this"); leeg: alle branches min Hidden.
+	Only []string `json:"only"`
 }
 
 // GraphViews bewaart per repository de keuze voor de graph; in de desktop-app de instellingen. repository is de
@@ -69,21 +70,14 @@ func (s *HistoryService) GraphView(ctx context.Context, root string) (GraphView,
 		return GraphView{}, toError(err)
 	}
 
-	return GraphView{Hidden: nonNil(view.Hidden), Pinned: nonNil(view.Pinned)}, nil
+	return GraphView{Hidden: nonNil(view.Hidden), Pinned: nonNil(view.Pinned), Only: nonNil(view.Only)}, nil
 }
 
 // SetGraphView bewaart de branches die Historie verbergt en vastpint. Namen die geen volledige branch-ref zijn,
 // weigert hij; dubbele namen laat hij weg.
 func (s *HistoryService) SetGraphView(ctx context.Context, root string, view GraphView) error {
-	for _, refs := range [][]string{view.Hidden, view.Pinned} {
-		if len(refs) > maxViewRefs {
-			return invalidArgument("too many hidden or pinned branches")
-		}
-		for _, ref := range refs {
-			if !git.ValidBranchRef(ref) {
-				return invalidArgument("invalid branch name")
-			}
-		}
+	if err := validViewRefs(view.Hidden, view.Pinned, view.Only); err != nil {
+		return err
 	}
 
 	repository, views, err := s.viewStore(ctx, root)
@@ -91,7 +85,7 @@ func (s *HistoryService) SetGraphView(ctx context.Context, root string, view Gra
 		return err
 	}
 
-	return toError(views.SetGraphView(repository, settings.GraphView{Hidden: unique(view.Hidden), Pinned: unique(view.Pinned)}))
+	return toError(views.SetGraphView(repository, settings.GraphView{Hidden: unique(view.Hidden), Pinned: unique(view.Pinned), Only: unique(view.Only)}))
 }
 
 // viewStore is de sleutel van de repository in de instellingen, met de plek waar de keuze staat.
