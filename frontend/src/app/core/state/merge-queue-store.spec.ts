@@ -89,6 +89,18 @@ describe('MergeQueueStore', () => {
     expect(backend.setSecretSmell).toHaveBeenCalledWith(REPOSITORY.root, false);
   });
 
+  it('draait de snelle ronde standaard niet, en bewaart het aanzetten via Go', async () => {
+    await open();
+
+    await vi.waitFor(() => expect(backend.mergeQueue).toHaveBeenCalled());
+    expect(store.quickRound()).toBe(false);
+
+    backend.mergeQueue.mockResolvedValue(mergeQueueList([], '', 0, { quickRound: true }));
+    expect(await store.setQuickRound(true)).toBe(true);
+    expect(backend.setQuickRound).toHaveBeenCalledWith(REPOSITORY.root, true);
+    await vi.waitFor(() => expect(store.quickRound()).toBe(true));
+  });
+
   it('stelt een testcommando voor; lukt dat niet, dan is er gewoon geen voorstel', async () => {
     await open();
 

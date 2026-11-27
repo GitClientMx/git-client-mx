@@ -316,12 +316,12 @@ describe('WorktreesPage', () => {
       mergeQueueList(
         [
           queueItem('one', {
-            test: { command: 'task test', passed: true, exitCode: 0, timedOut: false, output: 'ok', checkoutMs: 0, durationMs: 72_000, wsl: false, distro: '' },
+            test: { command: 'task test', passed: true, exitCode: 0, timedOut: false, output: 'ok', checkoutMs: 0, durationMs: 72_000, wsl: false, distro: '', quick: false },
             review: { summary: 'Adds a retry.', findings: [{ severity: 'warning', file: 'sync.go', line: 12, message: 'Leftover debug print.' }], smells: [] },
           }),
           queueItem('two', {
             state: QueueState.QueueFailed,
-            test: { command: 'task test', passed: false, exitCode: 1, timedOut: false, output: 'FAIL TestX', checkoutMs: 0, durationMs: 5_000, wsl: false, distro: '' },
+            test: { command: 'task test', passed: false, exitCode: 1, timedOut: false, output: 'FAIL TestX', checkoutMs: 0, durationMs: 5_000, wsl: false, distro: '', quick: false },
           }),
         ],
         'task test',
@@ -517,7 +517,7 @@ describe('WorktreesPage', () => {
     backend.mergeQueue.mockResolvedValue(
       mergeQueueList([
         queueItem('one', {
-          test: { command: 'task test', passed: true, exitCode: 0, timedOut: false, output: 'ok', checkoutMs: 0, durationMs: 2_000, wsl: false, distro: '' },
+          test: { command: 'task test', passed: true, exitCode: 0, timedOut: false, output: 'ok', checkoutMs: 0, durationMs: 2_000, wsl: false, distro: '', quick: false },
           // In de volgorde van de backend: de zwaarste soort eerst.
           smells: [
             smell(SmellKind.SmellSkippedTest, 'internal/b_test.go', 7, 't.Skip', 't.Skip("later")'),
@@ -985,7 +985,7 @@ describe('WorktreesPage', () => {
 
     backend.mergeQueue.mockResolvedValue(
       mergeQueueList(
-        [queueItem('one', { test: { command: 'go test ./...', passed: true, exitCode: 0, timedOut: false, output: 'ok', checkoutMs: 0, durationMs: 3_000, ...environment } })],
+        [queueItem('one', { test: { command: 'go test ./...', passed: true, exitCode: 0, timedOut: false, output: 'ok', checkoutMs: 0, durationMs: 3_000, quick: false, ...environment } })],
         'go test ./...',
         0,
         { wslSupported: true, testEnvironment: environment },
@@ -1053,7 +1053,7 @@ describe('merge-queue-text', () => {
   });
 
   it('vat de uitslag van de tests samen', () => {
-    const test = { command: 'x', passed: true, exitCode: 0, timedOut: false, output: '', checkoutMs: 0, durationMs: 2_000, wsl: false, distro: '' };
+    const test = { command: 'x', passed: true, exitCode: 0, timedOut: false, output: '', checkoutMs: 0, durationMs: 2_000, wsl: false, distro: '', quick: false };
 
     expect(testText(test)).toBe('Tests passed in 2 s');
     expect(testText({ ...test, passed: false, exitCode: 2 })).toBe('Tests failed (exit code 2)');

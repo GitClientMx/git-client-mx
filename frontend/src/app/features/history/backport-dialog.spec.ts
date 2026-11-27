@@ -60,7 +60,7 @@ describe('describeRun and describeTests', () => {
     status: BackportStatus.BackportClean, target: 'release/1.4', branch: 'backport/release/1.4/fix', picked: [], skipped: [], failedCommit: '', files: [], worktree: '',
     tip: HASH, test: null, testError: '', error: '',
   };
-  const test = { command: 'make test', passed: true, exitCode: 0, timedOut: false, output: '', checkoutMs: 1, durationMs: 1, wsl: true, distro: 'Ubuntu-24.04' };
+  const test = { command: 'make test', passed: true, exitCode: 0, timedOut: false, output: '', checkoutMs: 1, durationMs: 1, wsl: true, distro: 'Ubuntu-24.04', quick: false };
 
   it('says nothing about tests that were not asked for', () => {
     expect(describeTests({ ...clean, test }, false)).toBe('');
@@ -161,8 +161,8 @@ describe('BackportDialog', () => {
     const made = { status: BackportStatus.BackportClean, branch: '', picked: [HASH], skipped: [], failedCommit: '', files: [], worktree: '', tip: HASH, testError: '', error: '' };
 
     backend.backportRunMany.mockResolvedValue([
-      { ...made, target: 'release/1.4', test: { command: 'make test', passed: true, exitCode: 0, timedOut: false, output: '', checkoutMs: 1, durationMs: 1, wsl: false, distro: '' } },
-      { ...made, target: 'release/1.3', test: { command: 'make test', passed: false, exitCode: 1, timedOut: false, output: '', checkoutMs: 1, durationMs: 1, wsl: false, distro: '' } },
+      { ...made, target: 'release/1.4', test: { command: 'make test', passed: true, exitCode: 0, timedOut: false, output: '', checkoutMs: 1, durationMs: 1, wsl: false, distro: '', quick: false } },
+      { ...made, target: 'release/1.3', test: { command: 'make test', passed: false, exitCode: 1, timedOut: false, output: '', checkoutMs: 1, durationMs: 1, wsl: false, distro: '', quick: false } },
     ]);
     await open();
     await vi.waitFor(() => expect(select().options.length).toBe(3));

@@ -551,9 +551,10 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
   (composer.json in de root). Python niet. Co-change per regel (27 nov. 2026): `git log -L` over de oude regels die de
   branch veranderde (`git.Runner.ChangedRanges`, `LineLogHashes`) geeft de reden `line-change`, die boven co-change van het
   hele bestand staat.
-- **Open:**
-  - De snelle ronde als eerste stap in de wachtrij. Dat raakt `merge_queue.go`, dus pas na de
-    A-reeks.
+- **Gebouwd 27 nov. 2026:** de snelle ronde als eerste stap in de wachtrij (`queue_quick_round.go`): per repository, standaard uit,
+  alleen de Go-tests uit de lijst (een verse uitcheck heeft geen `node_modules` of `vendor`), en alleen met een volledig testcommando.
+  Faalt hij, dan faalt het item meteen en start de volledige ronde niet; slaagt hij, dan blijft de volledige ronde de laatste poort.
+- **Open:** niets meer uit het issue.
 
 ### F77. Bisect met een reproductie ([geschiedenis](nice/geschiedenis.md))
 

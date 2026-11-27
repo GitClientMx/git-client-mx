@@ -78,6 +78,13 @@ export function NoteRound(root: string, path: string, note: string): $Cancellabl
 }
 
 /**
+ * QuickRound zegt of de wachtrij van de repository in root eerst een snelle ronde draait.
+ */
+export function QuickRound(root: string): $CancellablePromise<boolean> {
+    return $Call.ByID(3163220064, root);
+}
+
+/**
  * Reject wijst de branch in de wachtrij af: hij gaat eruit zoals bij Remove, en de reden (mag
  * leeg zijn) wordt een gebeurtenis in de store, met de bestanden en smells van de branch. De
  * branch en de worktree blijven bestaan; de gebruiker beslist zelf wat ermee gebeurt.
@@ -135,6 +142,13 @@ export function SetAutoFeedback(root: string, attempts: number): $CancellablePro
  */
 export function SetMessage(root: string, path: string, message: string): $CancellablePromise<void> {
     return $Call.ByID(513340534, root, path, message);
+}
+
+/**
+ * SetQuickRound bewaart de keuze. Het geldt vanaf de volgende proef-merge van een item.
+ */
+export function SetQuickRound(root: string, on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(3839385722, root, on);
 }
 
 /**

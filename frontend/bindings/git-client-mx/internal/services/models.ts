@@ -8194,6 +8194,11 @@ export class MergeQueueList {
      * Standaard aan.
      */
     "secretSmell": boolean;
+
+    /**
+     * QuickRound is of de wachtrij eerst de Go-tests draait die bij de wijziging horen, vóór het volledige testcommando. Standaard uit.
+     */
+    "quickRound": boolean;
     "items": QueueItem[];
 
     /** Creates a new MergeQueueList instance. */
@@ -8219,6 +8224,9 @@ export class MergeQueueList {
         if (!("secretSmell" in $$source)) {
             this["secretSmell"] = false;
         }
+        if (!("quickRound" in $$source)) {
+            this["quickRound"] = false;
+        }
         if (!("items" in $$source)) {
             this["items"] = [];
         }
@@ -8231,13 +8239,13 @@ export class MergeQueueList {
      */
     static createFrom($$source: any = {}): MergeQueueList {
         const $$createField2_0 = $$createType135;
-        const $$createField7_0 = $$createType136;
+        const $$createField8_0 = $$createType136;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("testEnvironment" in $$parsedSource) {
             $$parsedSource["testEnvironment"] = $$createField2_0($$parsedSource["testEnvironment"]);
         }
         if ("items" in $$parsedSource) {
-            $$parsedSource["items"] = $$createField7_0($$parsedSource["items"]);
+            $$parsedSource["items"] = $$createField8_0($$parsedSource["items"]);
         }
         return new MergeQueueList($$parsedSource as Partial<MergeQueueList>);
     }
@@ -9983,9 +9991,15 @@ export class QueueItem {
     "conflicts": string[];
 
     /**
-     * Test is de uitslag van het testcommando; nil zonder testcommando, of zolang het loopt.
+     * Test is de uitslag van het testcommando; nil zonder testcommando, of zolang het loopt. Faalde de snelle ronde, dan is dit
+     * de uitslag daarvan (Quick is dan waar).
      */
     "test": QueueTest | null;
+
+    /**
+     * QuickTest is de uitslag van de snelle ronde (queue_quick_round.go); nil als die niet draaide.
+     */
+    "quickTest": QueueTest | null;
 
     /**
      * Review is wat Claude ervan vond; nil zonder API-sleutel, of zolang hij bezig is.
@@ -10078,6 +10092,9 @@ export class QueueItem {
         if (!("test" in $$source)) {
             this["test"] = null;
         }
+        if (!("quickTest" in $$source)) {
+            this["quickTest"] = null;
+        }
         if (!("review" in $$source)) {
             this["review"] = null;
         }
@@ -10121,10 +10138,11 @@ export class QueueItem {
     static createFrom($$source: any = {}): QueueItem {
         const $$createField8_0 = $$createType6;
         const $$createField9_0 = $$createType21;
-        const $$createField10_0 = $$createType158;
-        const $$createField13_0 = $$createType160;
-        const $$createField14_0 = $$createType162;
-        const $$createField16_0 = $Create.DateFromTime;
+        const $$createField10_0 = $$createType21;
+        const $$createField11_0 = $$createType158;
+        const $$createField14_0 = $$createType160;
+        const $$createField15_0 = $$createType162;
+        const $$createField17_0 = $Create.DateFromTime;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("conflicts" in $$parsedSource) {
             $$parsedSource["conflicts"] = $$createField8_0($$parsedSource["conflicts"]);
@@ -10132,17 +10150,20 @@ export class QueueItem {
         if ("test" in $$parsedSource) {
             $$parsedSource["test"] = $$createField9_0($$parsedSource["test"]);
         }
+        if ("quickTest" in $$parsedSource) {
+            $$parsedSource["quickTest"] = $$createField10_0($$parsedSource["quickTest"]);
+        }
         if ("review" in $$parsedSource) {
-            $$parsedSource["review"] = $$createField10_0($$parsedSource["review"]);
+            $$parsedSource["review"] = $$createField11_0($$parsedSource["review"]);
         }
         if ("smells" in $$parsedSource) {
-            $$parsedSource["smells"] = $$createField13_0($$parsedSource["smells"]);
+            $$parsedSource["smells"] = $$createField14_0($$parsedSource["smells"]);
         }
         if ("adversary" in $$parsedSource) {
-            $$parsedSource["adversary"] = $$createField14_0($$parsedSource["adversary"]);
+            $$parsedSource["adversary"] = $$createField15_0($$parsedSource["adversary"]);
         }
         if ("queuedAt" in $$parsedSource) {
-            $$parsedSource["queuedAt"] = $$createField16_0($$parsedSource["queuedAt"]);
+            $$parsedSource["queuedAt"] = $$createField17_0($$parsedSource["queuedAt"]);
         }
         return new QueueItem($$parsedSource as Partial<QueueItem>);
     }
@@ -10352,6 +10373,12 @@ export class QueueTest {
     "wsl": boolean;
     "distro": string;
 
+    /**
+     * Quick zegt dat dit de snelle ronde was (queue_quick_round.go): alleen de Go-tests die bij de wijziging horen, vóór het volledige
+     * testcommando. Faalde hij, dan is dit de uitslag van het item en liep de volledige ronde niet.
+     */
+    "quick": boolean;
+
     /** Creates a new QueueTest instance. */
     constructor($$source: Partial<QueueTest> = {}) {
         if (!("command" in $$source)) {
@@ -10380,6 +10407,9 @@ export class QueueTest {
         }
         if (!("distro" in $$source)) {
             this["distro"] = "";
+        }
+        if (!("quick" in $$source)) {
+            this["quick"] = false;
         }
 
         Object.assign(this, $$source);
@@ -15967,7 +15997,7 @@ export class TestReason {
     "source": string;
 
     /**
-     * Commits is bij co-change het aantal commits waarin test en Source samen veranderden.
+     * Commits is bij co-change en line-change het aantal commits waarin test en Source (die regels) samen veranderden.
      */
     "commits": number;
 
