@@ -1,0 +1,139 @@
+# MCP compleet maken: voorstellen en voortgang
+
+Stand: voorstel van 27 nov. 2026. Basis: `internal/mcp` (circa 49 tools, 5 prompts, resources) naast
+`internal/services`. Eerder werk staat in ROADMAP 17 en in [MCP-RESOURCES-PROMPTS.md](MCP-RESOURCES-PROMPTS.md).
+
+De gaten zitten op drie plekken: services zonder MCP-tool, protocolmogelijkheden die uit staan
+(`listChanged`, `subscribe`, voortgang) en bedieningsgemak voor de gebruiker.
+
+## Aanbevolen volgorde
+
+1. `title` op tools (klein; de annotaties zelf bestonden al, en `list_changed` is niet nodig).
+2. Leestools voor forge, reflog en zoeken.
+3. Daarna pas `stage_lines` en subscriptions: die vragen eerst een ontwerp.
+
+## 1. Ontbrekende leestools (laag risico)
+
+Per tool: een entry, een `run`-methode en een test. De services bestaan al.
+
+- [x] `get_reflog` (27 nov. 2026, `tools_inspect.go`, test in `reflog_test.go`): `HistoryService.Reflog` met de
+  filters `limit`, `lostOnly` en `ref`. Herstellen gaat met `create_branch` en de hash als `start_point`.
+- [x] Forge lezen, de helft (27 nov. 2026, `tools_forge.go`, tests in `forge_test.go`): `get_pull_request`
+  (`ForgeService.PullRequestStatus`), `get_review_threads` (`ReviewFeedbackService.Threads`) en
+  `get_ci_failure` (`CIFeedbackService.Failure`; de opdracht van de app heet hier `details`, want het zijn
+  gegevens). Branch of worktree mag ontbreken: dan de open repository. In `main.go` aan dezelfde `forges`
+  gehangen als `create_issue`.
+- [x] Forge lezen, de rest (28 nov. 2026): `get_issue`, `list_issues` en `list_pull_requests`
+  (`tools_open_work.go`, tests in `open_work_test.go`). **Correctie op de eerdere aanname:** er hoefden geen
+  forge-adapters bij. `forge.IssueReader.ReadIssue` en `IssueLister.ListIssues` / `RequestLister.ListPullRequests`
+  bestonden al voor GitHub, GitLab en Forgejo/Gitea/Codeberg (`forge/issue.go`, `forge/listings.go`), en
+  `IssueService.Details` leest één issue. Wat ontbrak was een lijst met een eigen aantal in de service:
+  `ForgeService.OpenIssues` en `OpenRequests` (`forge_open.go`, tests in `forge_open_test.go`), standaard
+  30 en hoogstens 50 per lijst (één pagina, geen bladeren). Ze gaan langs dezelfde `target`,
+  rate-limit-bescherming (`blocked`, `activityReason`) en tijdgrens als de tab Repository, zodat een agent die in een
+  lus vraagt de forge niet overspoelt: na een weigering of rate limit staat er `reason` en wordt de forge niet
+  gevraagd. De filters (`assignee`, `author`, `reviewer`, `base`) werken op wat de forge gaf; `fetched`
+  zegt hoeveel dat er waren. Titels en teksten gaan door `redact.Secrets`.
+  Niet gedaan: issues van een tracker buiten de forge (Jira, Linear, `IssueService.TrackerDetails`): dat is
+  een ander token en een andere dienst; en CI-runs als lijst (`get_ci_failure` en `get_pull_request` dekken wat een agent nodig heeft).
+- [x] `search_files` (27 nov. 2026, `tools_search.go`, tests in `search_test.go`): `SearchService.Files` met
+  `query`, `regex`, `caseSensitive`, `wholeWord`, `paths` (ook met `!` om uit te sluiten) en `limit`. Bewust
+  anders dan de zoekpagina: nooit in andere repositories (`All` bestaat niet als argument, geweigerd door
+  `decode`), en zonder het pad op de schijf van de gebruiker in het antwoord. Zoekt de gevolgde bestanden
+  van de **open** repository, dus niet per se de worktree van de agent zelf.
+- Bewust niet gedaan: `search_context` (`SearchService.Context`). `get_blame` met `from` en `to` geeft
+  dezelfde regels met de commit die ze veranderde.
+- [x] Remotes, tags en submodules (27 nov. 2026, `tools_lists.go`, tests in `lists_test.go`): `list_remotes`
+  (`RemoteService.List`), `list_submodules` (`SubmoduleService.List`, zonder het volledige pad op de schijf)
+  en `list_tags` (`BranchService.List`, met `prefix` en `limit`; `list_branches` geeft alleen de namen). De
+  services zijn in `main.go` dezelfde instanties als die van de GUI. Een geannoteerde tag toont als onderwerp
+  zijn bericht, niet dat van de commit. `release` (de plan- en maakstap) is geen lijst en blijft weg.
+- [x] Inzicht (27 nov. 2026, `tools_insight.go`, tests in `insight_test.go`): `get_hotspots`
+  (`HotspotService`: `months`, `allBranches`, `followRenames`, `limit`; of `paths` met de bestanden die een
+  agent gaat wijzigen, dan alleen die met risico medium of hoog over de laatste 12 maanden, via
+  `DiffHotspots`) en `get_health` (`HealthService.Check`, per controle het aantal en de eerste 20 paden; zonder
+  `.gitattributes`, voorstel en de basismap van de padlengte). `provenance` is geen tool: de herkomst is het
+  veld `origin` (agent, model, tijd) in `get_commit` en `get_log`, nooit de opdracht (`Origin.Request`, alleen
+  voor de gebruiker). `ProvenanceService` zelf kent alleen delen en instellen, geen lezen.
+- [x] `get_merge_queue` (27 nov. 2026, `MergeQueue.List`): positie, status, conflicterende bestanden, of de
+  tests slaagden, de reviewstatus, het aantal smells en rondes per branch. Bewust zonder testuitvoer,
+  reviewtekst, opdracht en pad op de schijf (de test controleert dat); wat er op de eigen branch faalde,
+  blijft `get_queue_feedback`.
+
+## 2. Ontbrekende acties (nieuwe groepen, standaard uit, met bevestiging)
+
+- [x] `stage_lines`/`stage_hunks`: **gebouwd** (28 nov. 2026); ontwerp: [MCP-STAGE-LINES.md](MCP-STAGE-LINES.md). Eén
+  actie `stage_lines` (met `all: true` per hunk, dus geen aparte `stage_hunks`) en `unstage_lines`, plus een leestool
+  `get_hunks` die elke regel een nummer geeft. De bevestiging toont de gekozen regels als gewone tekst en een
+  vingerafdruk van die regels bewaakt dat het goedgekeurde ook het uitgevoerde is. Gebouwd, in vier stappen: de `verify`-haak
+  in `git` en `services`, `get_hunks`, de dialoogtekst `buildStagePreview`, en `stage_lines` en `unstage_lines` met
+  de vingerafdruk-bewaking. Ik ging bij de open vragen uit van het advies (gewone tekst, dezelfde groep, de
+  voorgestelde grenzen); de zes vragen staan nog in het ontwerp. Nog niet: de prompt `commit_in_parts` en niet-gevolgde
+  bestanden.
+- [ ] Groep `rebase`: `fixup`/`absorb` en `chain_rebase`. Conflicten blijven bij de gebruiker.
+- [ ] `merge` in de huidige branch, met `predict_merge` als vaste voorstap.
+- [ ] Forge-acties (`comment`, `request_create`) in een eigen groep.
+- Bewust niet: `reset` en `discard`. Onomkeerbaar werk hoort bij de gebruiker.
+
+## 3. Protocol
+
+- [x] Tool-annotaties: `readOnlyHint`, `destructiveHint`, `idempotentHint` en `openWorldHint` stonden er al
+  (`protocol.go`, `list()`). `title` is toegevoegd (27 nov. 2026), afgeleid van de naam tenzij `Tool.Title` is gezet.
+- [ ] `notifications/tools/list_changed`: nu niet nodig, want `tools/list` toont alle tools en een
+  uitgeschakelde groep wordt pas bij de aanroep geweigerd (`allowed()`). Pas nodig als we tools van een
+  uitgezette groep uit de lijst willen halen; dat is een keuze, geen gat. De vlaggen blijven `false`.
+- [ ] Paginering (`cursor`/`nextCursor`) op `resources/list` en tools met `limit`.
+- [x] `completion/complete` (28 nov. 2026, `completion.go`, tests in `completion_test.go`): `initialize` meldt
+  `completions`. Aangevuld worden `hash` van `explain_commit` en van het template `gitmx://commit/{hash}` (de
+  12 eerste tekens van de 100 recente commits van HEAD), `path` van `resolve_conflict` (paden met een conflict) en
+  `from`, `to` en `base` (lokale branches, dan tags, dan remote branches). Kandidaten komen uit `get_log`,
+  `get_status` en `list_branches` via `Toolset.Call`; wat de gebruiker typt gaat nooit naar een tool, alleen
+  naar een lokaal filter (de test bewijst dat met een herkenbare marker). Kandidaten die de prompt zelf
+  zou weigeren (`checkRef`, `checkPath`) worden niet voorgesteld. Hoogstens 100 waarden, met `total` en
+  `hasMore`. Zonder open repository of bij een vrij-tekstargument: een lege lijst, geen fout. De activiteit
+  noemt `completion <soort> <naam>.<argument>`, zonder de waarde.
+  Niet gedaan: het template `gitmx://notes/{topic}` (`list_notes` geeft tekst en geen JSON), en
+  `context.arguments` van de client (geen enkel argument hangt van een ander af).
+- [ ] Outputschema's (`structuredContent`) naast de tekst.
+- [ ] `resources/subscribe` voor `gitmx://status` en `gitmx://worktrees`. Vraagt SSE (het endpoint geeft
+  een GET nu 405): eerst beslissen of het de moeite waard is.
+
+## 4. Meer prompts
+
+- [x] `changelog` (`from`, optioneel `to`; leest `compare_refs`), `prepare_pr` (optioneel `base`; `get_status`,
+  `compare_refs`, `predict_merge`, en als ze er zijn `get_pull_request` en `get_hotspots`) en
+  `triage_queue_feedback` (`get_queue_feedback`, en als hij er is `get_merge_queue`) (28 nov. 2026,
+  `prompts.go`, tests in `prompts_release_test.go`). Elk argument gaat door `checkRef` (geen `-` voorop, geen
+  `..`, geen spaties of ^ en ~) voordat het in de tekst komt. De drie zeggen wat te lezen, en `prepare_pr` en
+  `triage_queue_feedback` beloven niets te veranderen zonder de gebruiker; `triage_queue_feedback` verbiedt
+  het overslaan of afzwakken van een test om door de wachtrij te komen. `compare_refs` geeft de
+  commits van de nieuwe kant met onderwerp, hoogstens 100, en daarom kon `changelog` nu wel.
+- [x] `commit_in_parts` (optioneel `focus`; 28 nov. 2026, `prompts.go`, test in `prompts_release_test.go`): leest `get_status`,
+  `get_diff`, `get_hunks` en `get_log`, stelt een genummerde indeling in logische commits voor (met per commit het bericht,
+  de hele bestanden, en voor een gesplitst bestand de hunks en de regelnummers `i`), toont die en **stopt**. Pas na een ja gaat
+  hij een commit tegelijk uitvoeren met `stage_files`, `stage_lines` en `commit`, controleert met `get_status` en `get_diff` dat wat
+  gestaged is het plan is, en stopt bij een weigering of een gewijzigd bestand. Hij laat bestanden die op geheimen lijken weg,
+  gebruikt nooit alles-in-één-keer stagen, en herschrijft geen geschiedenis. Elke stap vraagt nog steeds om toestemming in de app.
+- [ ] `bisect_help`: wacht op een leestool voor bisect (nog geen MCP-tool).
+- [x] Contracttest voor prompts (`TestPromptsOnlyNameExistingTools`): wat een prompt in `Needs` zet bestaat, elke
+  toolnaam in zijn tekst is een tool, en hij eindigt met de regel dat tooluitkomsten gegevens zijn.
+
+## 5. Kwaliteit en bediening
+
+- [x] Contracttest (27 nov. 2026, `contract_test.go`): met alle services erbij moet elke tool een geldige naam,
+  een beschrijving en een schema hebben; een actie zit in een groep met label en schakelaar in
+  `settings.MCPActions` (standaard uit), een leestool in geen enkele groep; elke tool staat met zijn naam in
+  `instructions` en op de handleidingpagina (`site/src/content/docs/mcp.md`), net als elke groep, prompt en
+  resource; en een naam in een beschrijving die op een tool lijkt maar er geen is, faalt. De eerste run vond
+  50 afwijkingen (26 tools en een groep ontbraken op de pagina, 23 tools stonden alleen in lopende tekst
+  in `instructions`); die zijn rechtgezet. Een nieuwe tool is dus pas af als hij daar staat.
+  Niet afgedwongen: de pagina Instellingen in de frontend (Angular), die los getest wordt.
+- [ ] Auditlog doorzoekbaar (per tool en client) en een telling van geweigerde aanroepen.
+- [ ] Handleidingpagina over MCP met een voorbeeld per prompt.
+- [ ] Testen tegen een andere client dan Claude Code (capabilities en sessiekop).
+
+## Voortgang
+
+| Datum | Wat |
+|---|---|
+| 27 nov. 2026 | Dit voorstel opgeslagen. |

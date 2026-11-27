@@ -66,6 +66,22 @@ type Services struct {
 	Notes *services.AgentNotes
 	// Issues maakt en sluit issues op de forge (create_issue, close_issue), met het token uit de kluis van de app; zonder ontbreken die tools.
 	Issues IssueDesk
+	// PullRequests, Threads en CI lezen de forge (get_pull_request, get_review_threads, get_ci_failure); zonder ontbreekt de bijbehorende tool.
+	PullRequests PullRequestReader
+	Threads      ThreadReader
+	CI           CIReader
+	// Remotes, Submodules en MergeQueue geven list_remotes, list_submodules en get_merge_queue; zonder ontbreekt de bijbehorende tool.
+	Remotes    RemoteLister
+	Submodules SubmoduleLister
+	MergeQueue QueueLister
+	// Search is er voor search_files (zoeken in de gevolgde bestanden van de open repository); zonder ontbreekt die tool.
+	Search FileSearcher
+	// Hotspots en Health geven get_hotspots en get_health; zonder ontbreekt de bijbehorende tool.
+	Hotspots HotspotReader
+	Health   HealthChecker
+	// IssueLookup en OpenWork lezen de issues en requests van de forge (get_issue, list_issues, list_pull_requests); zonder ontbreken die tools.
+	IssueLookup IssueLookup
+	OpenWork    OpenWorkLister
 }
 
 // toolError is een fout voor het model, geen fout van de app.
@@ -101,8 +117,10 @@ type Tools struct {
 // NewTools maakt de tools.
 func NewTools(app App, svc Services) *Tools {
 	t := &Tools{app: app, services: svc}
-	t.tools = append(t.readTools(), t.inspectTools()...)
+	t.tools = append(t.readTools(), t.hunksTool())
+	t.tools = append(t.tools, t.inspectTools()...)
 	t.tools = append(t.tools, t.actionTools()...)
+	t.tools = append(t.tools, t.stageLineTools()...)
 	t.tools = append(t.tools, t.stashActionTools()...)
 	t.tools = append(t.tools, t.historyActionTools()...)
 	t.tools = append(t.tools, t.undoTools()...)
@@ -125,6 +143,11 @@ func NewTools(app App, svc Services) *Tools {
 	if svc.Issues != nil {
 		t.tools = append(t.tools, t.issueTools()...)
 	}
+	t.tools = append(t.tools, t.forgeTools()...)
+	t.tools = append(t.tools, t.listTools()...)
+	t.tools = append(t.tools, t.searchTools()...)
+	t.tools = append(t.tools, t.insightTools()...)
+	t.tools = append(t.tools, t.openWorkTools()...)
 
 	return t
 }
@@ -249,6 +272,10 @@ var explanations = map[string]string{
 	services.CodeUndoBlocked:         "this can no longer be undone safely",
 	services.CodeForgeUnsupported:    "the remote is not a forge Git Client MX can talk to, or that forge cannot do this from the app",
 	services.CodeForgeNoToken:        "Git Client MX has no token for this forge; only the user can sign in to it, in the app",
+	services.CodeInvalidRegex:        "the regular expression is not valid",
+	services.CodeStaleDiff:           "the diff of this file changed since you looked at it; call get_hunks again and choose again",
+	services.CodePartial:             "this change cannot be split into lines; take the whole file with stage_files or unstage_files",
+	services.CodeNoCIFailure:         "no job failed in the CI of the commit this worktree is on",
 	services.CodeForgeNoAccess:       "the forge refused the token, or the token may not do this; the user can sign in again in the app",
 }
 
@@ -757,6 +784,8 @@ type logCommit struct {
 	Date    time.Time `json:"date"`
 	Subject string    `json:"subject"`
 	Refs    []string  `json:"refs,omitempty"`
+	// Origin zegt welke agent de commit schreef, als hij in een agent-worktree ontstond.
+	Origin *originResult `json:"origin,omitempty"`
 }
 
 func (t *Tools) getLog(ctx context.Context, c call) (any, error) {
@@ -795,6 +824,7 @@ func (t *Tools) getLog(ctx context.Context, c call) (any, error) {
 	for _, e := range page.Entries {
 		result.Commits = append(result.Commits, logCommit{
 			Hash: e.Hash, Parents: e.Parents, Author: e.AuthorName, Date: e.AuthorTime, Subject: e.Subject, Refs: refNames(e.Refs),
+			Origin: originOf(e.Origin),
 		})
 	}
 
@@ -833,6 +863,8 @@ type commitResult struct {
 	Files      []fileChange `json:"files"`
 	// Intent is de vraag waarop een agent de commit schreef (record_intent).
 	Intent string `json:"intent,omitempty"`
+	// Origin zegt welke agent de commit schreef, als hij in een agent-worktree ontstond.
+	Origin *originResult `json:"origin,omitempty"`
 }
 
 func (t *Tools) getCommit(ctx context.Context, c call) (any, error) {
@@ -862,6 +894,7 @@ func (t *Tools) getCommit(ctx context.Context, c call) (any, error) {
 		Message:    message,
 		Files:      make([]fileChange, 0, len(details.Files)),
 		Intent:     details.Intent,
+		Origin:     originOf(details.Origin),
 	}
 	for _, f := range details.Files {
 		result.Files = append(result.Files, fileChange{Path: f.Path, OrigPath: f.OrigPath, Change: string(f.Change)})

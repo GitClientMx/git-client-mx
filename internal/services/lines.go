@@ -20,8 +20,20 @@ type LineSelection struct {
 	Lines []int `json:"lines"`
 }
 
+// DiffVerifier controleert de diff waarmee StageLinesVerified of UnstageLinesVerified een patch bouwt, vlak voor er iets
+// verandert; zie git.DiffVerifier. Een fout stopt de handeling en komt ongewijzigd terug, met zijn eigen type: dat is
+// anders dan bij de fouten van git, die in een *Error veranderen.
+type DiffVerifier func(FileDiff) error
+
 // StageLines zet de gekozen regels van path in de index.
 func (s *ChangesService) StageLines(ctx context.Context, root, path string, selection []LineSelection) error {
+	return s.StageLinesVerified(ctx, root, path, selection, nil)
+}
+
+// StageLinesVerified is StageLines met een controle van de diff vóór er iets verandert (verify mag nil zijn). Voor een
+// aanroeper die moet aantonen dat de regels die iemand goedkeurde, nog precies zo in de diff staan. De GUI gebruikt
+// StageLines.
+func (s *ChangesService) StageLinesVerified(ctx context.Context, root, path string, selection []LineSelection, verify DiffVerifier) error {
 	file, err := s.fileWithChanges(ctx, root, path)
 	if err != nil {
 		return err
@@ -30,11 +42,20 @@ func (s *ChangesService) StageLines(ctx context.Context, root, path string, sele
 		return invalidArgument("no unstaged changes: " + path)
 	}
 
-	return toError(s.workspace.git.StageLines(ctx, root, path, file.Unstaged == git.ChangeUntracked, toGitSelection(selection)))
+	verified := newVerification(verify)
+	err = s.workspace.git.StageLinesVerified(ctx, root, path, file.Unstaged == git.ChangeUntracked, toGitSelection(selection), verified.check)
+
+	return verified.result(err)
 }
 
 // UnstageLines haalt de gekozen regels van path uit de index.
 func (s *ChangesService) UnstageLines(ctx context.Context, root, path string, selection []LineSelection) error {
+	return s.UnstageLinesVerified(ctx, root, path, selection, nil)
+}
+
+// UnstageLinesVerified is UnstageLines met een controle van de diff vóór er iets verandert (verify mag nil zijn); zie
+// StageLinesVerified. verify krijgt de diff van de index tegen HEAD.
+func (s *ChangesService) UnstageLinesVerified(ctx context.Context, root, path string, selection []LineSelection, verify DiffVerifier) error {
 	file, err := s.fileWithChanges(ctx, root, path)
 	if err != nil {
 		return err
@@ -48,7 +69,44 @@ func (s *ChangesService) UnstageLines(ctx context.Context, root, path string, se
 		return &Error{Code: CodePartial}
 	}
 
-	return toError(s.workspace.git.UnstageLines(ctx, root, path, toGitSelection(selection)))
+	verified := newVerification(verify)
+	err = s.workspace.git.UnstageLinesVerified(ctx, root, path, toGitSelection(selection), verified.check)
+
+	return verified.result(err)
+}
+
+// verification zet een DiffVerifier van de service om in een git.DiffVerifier, en onthoudt wat die zei: wat git teruggeeft,
+// gaat door toError, maar een fout van de verifier moet ongewijzigd terug naar wie hem gaf.
+type verification struct {
+	verify DiffVerifier
+	failed error
+}
+
+func newVerification(verify DiffVerifier) *verification {
+	return &verification{verify: verify}
+}
+
+// check is de git.DiffVerifier; nil als er niets te controleren valt, zodat git niets omzet.
+func (v *verification) check(diff git.FileDiff) error {
+	if v.verify == nil {
+		return nil
+	}
+	if err := v.verify(toFileDiff(diff)); err != nil {
+		v.failed = err
+
+		return err
+	}
+
+	return nil
+}
+
+// result is de uitkomst van de handeling: de fout van de verifier zelf, anders die van git als service-fout.
+func (v *verification) result(err error) error {
+	if v.failed != nil {
+		return v.failed
+	}
+
+	return toError(err)
 }
 
 // DiscardLines zet de gekozen regels van path in de werkmap terug naar de index. Het hele bestand

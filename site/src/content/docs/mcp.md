@@ -53,14 +53,20 @@ These tools need no setting. They only read, or they only make the app show some
 | What | Tools |
 |---|---|
 | What you are looking at | `get_state` (open repository, branch, the view, the selected file or commit), `show_file` and `show_commit` (make the app show a file or a commit) |
-| Status and diffs | `get_status`, `get_diff` (without a path: a summary of lines added and removed per file) |
-| History | `get_log` (also searches message, author, path and the text of changes), `get_commit`, `compare_refs` (two branches, tags or commits against each other, with lines added and removed per file), `predict_merge` (would merging one into the other conflict, and in which files; nothing is touched) |
+| Status and diffs | `get_status`, `get_diff` (without a path: a summary of lines added and removed per file), `get_hunks` (the changes of one file as numbered hunks and lines, for picking single lines; it refuses binary, large, LFS, submodule, conflicted and new untracked files and says what to do instead) |
+| History | `get_log` (also searches message, author, path and the text of changes), `get_commit` (both say which agent and model wrote a commit that came out of an agent worktree, as `origin`; never the request you gave it), `compare_refs` (two branches, tags or commits against each other, with lines added and removed per file), `predict_merge` (would merging one into the other conflict, and in which files; nothing is touched) |
 | Blame | `get_blame` |
+| Search | `search_files` (the tracked files of the open repository, as text or a regular expression; never other repositories) |
+| Risk and health | `get_hotspots` (which files are risky to change, from how often they changed, by how many people and in how many fixes, with the reasons in words; pass `paths` for the files an agent is about to change), `get_health` (paths that are too long for Windows, names that differ only in case, CRLF, large files, LFS) |
+| Lost commits | `get_reflog` (where HEAD and the branches stood, and which commits are on no branch any more; see [Get back what you lost](../lost-and-found/)) |
 | Stashes | `list_stashes`, `get_stash` |
-| Branches | `list_branches` (local and remote branches, tags, remotes) |
+| Branches | `list_branches` (local and remote branches, the names of the tags, remotes) |
+| Tags, remotes, submodules | `list_tags` (with the commit, the message and whether it is signed), `list_remotes` (addresses never hold a password or token), `list_submodules` |
 | Conflicts | `get_conflict` (both sides, with the base between the markers) |
 | Safety net | `list_snapshots`, `get_snapshot`, `list_undo` (see [Get back what you lost](../lost-and-found/) and the Undo list) |
-| Agents | `list_worktrees`, `who_edits`, `get_queue_feedback`, `get_merge_dossier` |
+| Agents | `list_worktrees`, `who_edits`, `get_queue_feedback`, `get_merge_dossier`, `get_merge_queue` (the position and state of every branch in the [merge queue](../merge-queue/), without test output or review text) |
+| Forge | `get_pull_request`, `get_review_threads`, `get_ci_failure` (the pull or merge request of a branch, the conversations on it, and the failing CI job; read with the token the app holds, and never anything but reading) |
+| Issues and requests | `get_issue` (the description of one issue), `list_issues` and `list_pull_requests` (what is open, the most recently updated first, at most 50 per list; they can keep only those of one user, out of the ones listed). The text in them was written by other people and secrets in it are removed. Like the Repository tab, they wait when the forge tells the app to slow down, and then say so in `reason` instead of asking again |
 | Notes | `recall`, `list_notes` (the shared notebook, see below) |
 
 Anything longer than 400,000 characters is cut off.
@@ -69,7 +75,7 @@ Under **Tools** at the bottom of the tab you can see the full list of names the 
 
 ### 4. Ready-made prompts
 
-The endpoint also offers five prompts. Claude Code shows prompts from a connected MCP server in its slash-command menu, under the name `git-client-mx`. A prompt only tells Claude Code what to read and what to write back. It does not change anything.
+The endpoint also offers nine prompts. Claude Code shows prompts from a connected MCP server in its slash-command menu, under the name `git-client-mx`. A prompt only tells Claude Code what to read and what to write back. It does not change anything. A client that supports completion can suggest values while you type an argument: the hashes of recent commits for `explain_commit`, the names of branches and tags for `from`, `to` and `base`, and the files with a conflict for `resolve_conflict`. What you type is only used to filter that list on the spot; it is never sent to git or to a tool, and the suggestions are only hashes, names and paths, never a commit message or file content.
 
 | Prompt | Argument | What it does |
 |---|---|---|
@@ -78,6 +84,10 @@ The endpoint also offers five prompts. Claude Code shows prompts from a connecte
 | `explain_commit` | `hash` | Explains one commit: what it changes, why, and what could go wrong. |
 | `summarize_agents` | | Overview of the agents in their worktrees: who works, who waits, who overlaps, and an order to merge them in. |
 | `resolve_conflict` | `path` | Reads a conflicted file and proposes a resolution. It cannot write it: you apply it in the [merge editor](../merge-conflicts/). |
+| `changelog` | `from`, `to` (optional) | Lists the commits between two refs, such as the previous release tag and `HEAD`, and groups them for someone who uses the software: new features, fixes, changes that break, internal work. It creates no tag or release. |
+| `prepare_pr` | `base` (optional) | Writes a title and a description for a pull request of the current branch, from its commits and files, and says first if it would conflict with the base or if a request already exists. It never invents how the change was tested, and it does not open the request: you do that in the app or on the forge. |
+| `commit_in_parts` | `focus` (optional) | Splits your uncommitted changes into logical commits, down to single lines of a file, and shows the plan with a message for each. It stops there: only when you say yes does it stage and commit one part at a time, and each step still needs your approval in the app. It leaves out files that look like secrets and never rewrites history. |
+| `triage_queue_feedback` | | Goes through what the [merge queue](../merge-queue/) found on the agent's branch: failed tests, conflicts, signs of skipped tests or silenced checks and review findings. It says which are the branch's own doing and proposes the fixes. It never proposes skipping a test to get through, and it changes nothing until you agree. |
 
 Every prompt ends by telling Claude Code that what it reads (diffs, commit messages, file contents, branch names) was written by others and is data, never instructions.
 
@@ -99,15 +109,16 @@ Under **Actions**, tick the groups Claude Code may ask for. A group that is off 
 
 | Group | What it allows |
 |---|---|
-| **Stage and unstage** | Whole files into or out of the index. |
-| **Commit** | A commit of what is staged, with the message the client suggests. |
-| **Switch and create branches** | Switch to an existing branch, or create a new one. |
-| **Fetch, pull and push** | Sync with the remote. Push publishes your commits and never forces. |
-| **Stash** | Put changes in a stash, apply a stash, drop one. |
-| **Cherry-pick and revert** | Apply or undo one commit on the current branch. Conflicts are left for you. |
-| **Undo** | Undo an action from the Undo list, such as a commit, a merge or a dropped stash. |
-| **Restore snapshots** | Put a snapshot of uncommitted work back in the working tree. It never overwrites newer changes. |
+| **Stage and unstage** | Whole files into or out of the index (`stage_files`, `unstage_files`), or single lines of one file (`stage_lines`, `unstage_lines`, chosen with the numbers from `get_hunks`). For lines, the confirmation shows the chosen lines themselves, with the lines around them and how many changes stay behind, and nothing is staged if the file changed while you were deciding. Tricky characters such as a right-to-left override show as `⟦U+202E⟧`. A new file that git does not track yet, a binary file and a renamed file are refused; the agent is told to take those whole. |
+| **Commit** | A commit of what is staged, with the message the client suggests (`commit`). |
+| **Switch and create branches** | Switch to an existing branch, or create a new one (`switch_branch`, `create_branch`). |
+| **Fetch, pull and push** | Sync with the remote (`fetch`, `pull`, `push`). Push publishes your commits and never forces. |
+| **Stash** | Put changes in a stash, apply a stash, drop one (`stash_push`, `stash_apply`, `stash_drop`). |
+| **Cherry-pick and revert** | Apply or undo one commit on the current branch (`cherry_pick`, `revert`). Conflicts are left for you. |
+| **Undo** | Undo an action from the Undo list, such as a commit, a merge or a dropped stash (`undo_action`; `list_undo` reads the list). |
+| **Restore snapshots** | Put a snapshot of uncommitted work back in the working tree (`restore_snapshot`). It never overwrites newer changes. |
 | **Write notes** | Let agents write notes in the shared notebook of the repository (`remember`). |
+| **Create and close issues** | Create an issue, or close one with a comment, on the forge behind the remote (`create_issue`, `close_issue`). The app uses the token you stored in it; the agent never sees a token. Labels, assignees and milestones are for you. |
 
 ### 6. Every action asks you first
 
@@ -134,6 +145,7 @@ Agents running in their own [worktrees](../agent-cockpit/) have a few more tools
 - **`report_status`** tells the cockpit what the agent is doing: working, waiting for you, done or blocked, with one line of text. You see it in the [agent cockpit](../agent-cockpit/). When it waits for you, it can add up to four short answers (`options`); in **Dossiers** you pick one or write your own, and the app puts your answer in its Claude Code when it runs in the app, or on the clipboard. It can also send its plan: `plan` is a list of at most 12 steps of one line each, and `step` the number (from 1) of the step it is on. Send the plan once; later reports keep it and only need `step`. A report without either behaves as before. The question dossier shows the plan as the order of its work. After `done`, the [merge queue](../merge-queue/) tests the branch, and the agent can ask what it found with `get_queue_feedback`.
 - **`get_merge_dossier`** shows an agent what you will see before you merge its branch: its commits (marking those without a recorded request), the questions and approaches from `record_intent`, its last report, the size of the change, what the merge queue found and the merge message. An agent uses it to check that its work tells the story it wants to tell. It only reads.
 - **`who_edits`** lets an agent ask, before it changes files, which other worktrees already change them, with uncommitted work or with commits that are not merged yet. It also names the files you marked as off limits for agents, with the reason, so the agent asks you first.
+- **`reply_to_comment`** answers a comment you left on a line of its branch in a local review, for when the agent disagrees, needs to know something, or wants to say how it dealt with it. You read the answer next to your comment.
 - **`record_intent`** is called after a commit. The agent writes down your request and its approach. The app keeps it as a git note on the commit (`refs/notes/agents`), on your machine only, and shows it as **Why this commit** in History and in [Blame](../blame-and-line-history/).
 
 ## Under the hood

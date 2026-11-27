@@ -352,6 +352,29 @@ func main() {
 		AllowPrivate: func(string) bool { return false },
 	})
 	options.Services.Issues = forges
+	// Dezelfde forge, alleen lezen: de request van een branch, de gesprekken erop en de falende CI (get_pull_request,
+	// get_review_threads, get_ci_failure).
+	options.Services.PullRequests = forges
+	options.Services.Threads = services.NewReviewFeedbackService(workspace, forges, worktrees)
+	options.Services.CI = services.NewCIFeedbackService(workspace, forges, worktrees)
+	// De kleine lijsten (list_remotes, list_submodules, get_merge_queue): dezelfde instanties als de GUI.
+	remotes := services.NewRemoteService(workspace)
+	submodules := services.NewSubmoduleService(workspace, notifier)
+	options.Services.Remotes = remotes
+	options.Services.Submodules = submodules
+	options.Services.MergeQueue = queue
+	// De zoekpagina en search_files delen de service; de tool zoekt nooit buiten de open repository.
+	search := services.NewSearchService(workspace, store)
+	options.Services.Search = search
+	// Dezelfde hotspots (met hun cache per HEAD) en dezelfde controle als de GUI: get_hotspots en get_health.
+	health := services.NewHealthService(workspace)
+	options.Services.Hotspots = hotspots
+	options.Services.Health = health
+	// Wat er open staat op de forge: één issue lezen, en de lijsten met open issues en requests met een eigen aantal. Dezelfde forge, dus
+	// dezelfde bescherming tegen een rate limit als de tab Repository.
+	issues := services.NewIssueService(workspace, forges, store)
+	options.Services.IssueLookup = issues
+	options.Services.OpenWork = forges
 	// Een agent die op een andere agent voortbouwt, mag pas gemerged worden als die andere er is.
 	services.GuardMerges(toolServices.Operations, worktrees)
 	endpoint := mcp.NewEndpoint(options)
@@ -426,24 +449,24 @@ func main() {
 			application.NewService(services.NewSSHKeyService(sshkeys.Dir, trash.Move)),
 			application.NewService(services.NewIdentityService(workspace)),
 			application.NewService(services.NewSigningService(workspace, sshkeys.Dir, filepath.Dir(settingsPath))),
-			application.NewService(services.NewHealthService(workspace)),
+			application.NewService(health),
 			application.NewService(hotspots),
 			application.NewService(tours),
 			application.NewService(services.NewTwinService(workspace)),
 			application.NewService(services.NewBackportServiceWithTests(workspace, queue)),
 			application.NewService(services.NewStructureService(workspace)),
-			application.NewService(services.NewSubmoduleService(workspace, notifier)),
+			application.NewService(submodules),
 			application.NewService(services.NewLFSService(workspace)),
 			application.NewService(worktrees),
 			application.NewService(services.NewProvenanceService(workspace, store)),
 			application.NewService(services.NewTaskQueueService(workspace, store, worktrees)),
 			application.NewService(services.NewPatchService(workspace)),
 			application.NewService(services.NewConfigService(workspace)),
-			application.NewService(services.NewSearchService(workspace, store)),
+			application.NewService(search),
 			application.NewService(services.NewBrowseService(workspace, desktop.OpenFile)),
 			application.NewService(services.NewDiffToolService(workspace, toolServices.Conflicts, desktop.RunTool)),
-			application.NewService(services.NewIssueService(workspace, forges, store)),
-			application.NewService(services.NewRemoteService(workspace)),
+			application.NewService(issues),
+			application.NewService(remotes),
 			application.NewService(services.NewLaunchService(launches)),
 			application.NewService(services.NewDiagnosticsService(workspace, store, appVersion)),
 			application.NewService(boundaries),

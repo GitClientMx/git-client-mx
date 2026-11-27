@@ -20,6 +20,8 @@ const (
 	minStashHash = 4
 	// maxBlameLines: zoveel regels geeft get_blame per keer; voor meer geef je een bereik.
 	maxBlameLines = 2000
+	// defaultReflog: zoveel regels geeft get_reflog als limit ontbreekt.
+	defaultReflog = 50
 )
 
 // inspectTools zijn er alleen als de services erbij zijn meegegeven.
@@ -96,6 +98,23 @@ func (t *Tools) inspectTools() []tool {
 
 	list = append(list, tool{
 		Tool: Tool{
+			Name: "get_reflog",
+			Description: "Lost & found: where HEAD and the local branches stood during the last " + strconv.Itoa(services.ReflogDays) + " days, newest first: " +
+				"ref, hash, time, action, message and commit subject. lost: true means the commit is on no branch or tag any more; only the reflog " +
+				"still knows it, until git cleans it up. Use it to find work that seems gone after a reset, amend or rebase, also when that was " +
+				"done in a terminal. To recover a commit, call create_branch with its hash as start_point. Changes nothing.",
+			InputSchema: schema(map[string]any{
+				"limit":    map[string]any{"type": "integer", "minimum": 1, "maximum": services.MaxReflogEntries, "description": fmt.Sprintf("Number of entries (default %d)", defaultReflog)},
+				"lostOnly": map[string]any{"type": "boolean", "description": "Only entries whose commit is on no branch or tag any more"},
+				"ref":      stringProperty("Only entries of this ref: HEAD, a local branch name, or \"worktree <name>\""),
+			}),
+			ReadOnly: true,
+		},
+		run: t.getReflog,
+	})
+
+	list = append(list, tool{
+		Tool: Tool{
 			Name: "get_blame",
 			Description: "Who last changed each line of a file: the commits that occur in it, and per line the short hash, line number and text. " +
 				"Of the working tree (default) or at a commit (rev). Lines that are not committed yet show as uncommitted. " +
@@ -117,6 +136,49 @@ func (t *Tools) inspectTools() []tool {
 	})
 
 	return list
+}
+
+// reflogResult is wat get_reflog teruggeeft: Limited als er meer was dan de service teruggeeft of dan limit.
+type reflogResult struct {
+	Entries []services.ReflogEntry `json:"entries"`
+	Limited bool                   `json:"limited"`
+}
+
+func (t *Tools) getReflog(ctx context.Context, c call) (any, error) {
+	var in struct {
+		Limit    int    `json:"limit"`
+		LostOnly bool   `json:"lostOnly"`
+		Ref      string `json:"ref"`
+	}
+	if err := decode(c.args, &in); err != nil {
+		return nil, err
+	}
+	if in.Limit < 0 || in.Limit > services.MaxReflogEntries {
+		return nil, toolError(fmt.Sprintf("limit must be between 1 and %d.", services.MaxReflogEntries))
+	}
+	if in.Limit == 0 {
+		in.Limit = defaultReflog
+	}
+
+	reflog, err := t.services.History.Reflog(ctx, c.root)
+	if err != nil {
+		return nil, err
+	}
+
+	result := reflogResult{Entries: []services.ReflogEntry{}, Limited: reflog.Limited}
+	for _, entry := range reflog.Entries {
+		if (in.LostOnly && !entry.Lost) || (in.Ref != "" && entry.Ref != in.Ref) {
+			continue
+		}
+		if len(result.Entries) == in.Limit {
+			result.Limited = true
+
+			break
+		}
+		result.Entries = append(result.Entries, entry)
+	}
+
+	return result, nil
 }
 
 func (t *Tools) listWorktrees(ctx context.Context, c call) (any, error) {

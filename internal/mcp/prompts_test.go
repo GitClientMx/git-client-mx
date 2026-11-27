@@ -68,7 +68,7 @@ func TestPromptsList(t *testing.T) {
 		return list
 	}
 
-	if got := strings.Join(names(protocol), ","); got != "review_staged,suggest_commit_message,explain_commit,summarize_agents,resolve_conflict" {
+	if got := strings.Join(names(protocol), ","); got != "review_staged,suggest_commit_message,explain_commit,summarize_agents,resolve_conflict,changelog,prepare_pr,commit_in_parts" {
 		t.Errorf("prompts = %s", got)
 	}
 
