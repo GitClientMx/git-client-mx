@@ -45,6 +45,8 @@ func fullTools(t *testing.T) *Tools {
 	svc.Submodules = services.NewSubmoduleService(r.workspace, nil)
 	svc.MergeQueue = fakeQueue{}
 	svc.Search = services.NewSearchService(r.workspace, nil)
+	svc.Hotspots = services.NewHotspotService(r.workspace)
+	svc.Health = services.NewHealthService(r.workspace)
 
 	return NewTools(r.app, svc)
 }

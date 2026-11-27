@@ -54,9 +54,10 @@ These tools need no setting. They only read, or they only make the app show some
 |---|---|
 | What you are looking at | `get_state` (open repository, branch, the view, the selected file or commit), `show_file` and `show_commit` (make the app show a file or a commit) |
 | Status and diffs | `get_status`, `get_diff` (without a path: a summary of lines added and removed per file) |
-| History | `get_log` (also searches message, author, path and the text of changes), `get_commit`, `compare_refs` (two branches, tags or commits against each other, with lines added and removed per file), `predict_merge` (would merging one into the other conflict, and in which files; nothing is touched) |
+| History | `get_log` (also searches message, author, path and the text of changes), `get_commit` (both say which agent and model wrote a commit that came out of an agent worktree, as `origin`; never the request you gave it), `compare_refs` (two branches, tags or commits against each other, with lines added and removed per file), `predict_merge` (would merging one into the other conflict, and in which files; nothing is touched) |
 | Blame | `get_blame` |
 | Search | `search_files` (the tracked files of the open repository, as text or a regular expression; never other repositories) |
+| Risk and health | `get_hotspots` (which files are risky to change, from how often they changed, by how many people and in how many fixes, with the reasons in words; pass `paths` for the files an agent is about to change), `get_health` (paths that are too long for Windows, names that differ only in case, CRLF, large files, LFS) |
 | Lost commits | `get_reflog` (where HEAD and the branches stood, and which commits are on no branch any more; see [Get back what you lost](../lost-and-found/)) |
 | Stashes | `list_stashes`, `get_stash` |
 | Branches | `list_branches` (local and remote branches, the names of the tags, remotes) |

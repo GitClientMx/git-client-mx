@@ -366,6 +366,10 @@ func main() {
 	// De zoekpagina en search_files delen de service; de tool zoekt nooit buiten de open repository.
 	search := services.NewSearchService(workspace, store)
 	options.Services.Search = search
+	// Dezelfde hotspots (met hun cache per HEAD) en dezelfde controle als de GUI: get_hotspots en get_health.
+	health := services.NewHealthService(workspace)
+	options.Services.Hotspots = hotspots
+	options.Services.Health = health
 	// Een agent die op een andere agent voortbouwt, mag pas gemerged worden als die andere er is.
 	services.GuardMerges(toolServices.Operations, worktrees)
 	endpoint := mcp.NewEndpoint(options)
@@ -440,7 +444,7 @@ func main() {
 			application.NewService(services.NewSSHKeyService(sshkeys.Dir, trash.Move)),
 			application.NewService(services.NewIdentityService(workspace)),
 			application.NewService(services.NewSigningService(workspace, sshkeys.Dir, filepath.Dir(settingsPath))),
-			application.NewService(services.NewHealthService(workspace)),
+			application.NewService(health),
 			application.NewService(hotspots),
 			application.NewService(tours),
 			application.NewService(services.NewTwinService(workspace)),

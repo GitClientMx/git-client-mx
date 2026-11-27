@@ -39,7 +39,13 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
   en `list_tags` (`BranchService.List`, met `prefix` en `limit`; `list_branches` geeft alleen de namen). De
   services zijn in `main.go` dezelfde instanties als die van de GUI. Een geannoteerde tag toont als onderwerp
   zijn bericht, niet dat van de commit. `release` (de plan- en maakstap) is geen lijst en blijft weg.
-- [ ] Inzicht (`hotspots`, `health`, `provenance`).
+- [x] Inzicht (27 nov. 2026, `tools_insight.go`, tests in `insight_test.go`): `get_hotspots`
+  (`HotspotService`: `months`, `allBranches`, `followRenames`, `limit`; of `paths` met de bestanden die een
+  agent gaat wijzigen, dan alleen die met risico medium of hoog over de laatste 12 maanden, via
+  `DiffHotspots`) en `get_health` (`HealthService.Check`, per controle het aantal en de eerste 20 paden; zonder
+  `.gitattributes`, voorstel en de basismap van de padlengte). `provenance` is geen tool: de herkomst is het
+  veld `origin` (agent, model, tijd) in `get_commit` en `get_log`, nooit de opdracht (`Origin.Request`, alleen
+  voor de gebruiker). `ProvenanceService` zelf kent alleen delen en instellen, geen lezen.
 - [x] `get_merge_queue` (27 nov. 2026, `MergeQueue.List`): positie, status, conflicterende bestanden, of de
   tests slaagden, de reviewstatus, het aantal smells en rondes per branch. Bewust zonder testuitvoer,
   reviewtekst, opdracht en pad op de schijf (de test controleert dat); wat er op de eigen branch faalde,

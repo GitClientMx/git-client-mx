@@ -76,6 +76,9 @@ type Services struct {
 	MergeQueue QueueLister
 	// Search is er voor search_files (zoeken in de gevolgde bestanden van de open repository); zonder ontbreekt die tool.
 	Search FileSearcher
+	// Hotspots en Health geven get_hotspots en get_health; zonder ontbreekt de bijbehorende tool.
+	Hotspots HotspotReader
+	Health   HealthChecker
 }
 
 // toolError is een fout voor het model, geen fout van de app.
@@ -138,6 +141,7 @@ func NewTools(app App, svc Services) *Tools {
 	t.tools = append(t.tools, t.forgeTools()...)
 	t.tools = append(t.tools, t.listTools()...)
 	t.tools = append(t.tools, t.searchTools()...)
+	t.tools = append(t.tools, t.insightTools()...)
 
 	return t
 }
@@ -772,6 +776,8 @@ type logCommit struct {
 	Date    time.Time `json:"date"`
 	Subject string    `json:"subject"`
 	Refs    []string  `json:"refs,omitempty"`
+	// Origin zegt welke agent de commit schreef, als hij in een agent-worktree ontstond.
+	Origin *originResult `json:"origin,omitempty"`
 }
 
 func (t *Tools) getLog(ctx context.Context, c call) (any, error) {
@@ -810,6 +816,7 @@ func (t *Tools) getLog(ctx context.Context, c call) (any, error) {
 	for _, e := range page.Entries {
 		result.Commits = append(result.Commits, logCommit{
 			Hash: e.Hash, Parents: e.Parents, Author: e.AuthorName, Date: e.AuthorTime, Subject: e.Subject, Refs: refNames(e.Refs),
+			Origin: originOf(e.Origin),
 		})
 	}
 
@@ -848,6 +855,8 @@ type commitResult struct {
 	Files      []fileChange `json:"files"`
 	// Intent is de vraag waarop een agent de commit schreef (record_intent).
 	Intent string `json:"intent,omitempty"`
+	// Origin zegt welke agent de commit schreef, als hij in een agent-worktree ontstond.
+	Origin *originResult `json:"origin,omitempty"`
 }
 
 func (t *Tools) getCommit(ctx context.Context, c call) (any, error) {
@@ -877,6 +886,7 @@ func (t *Tools) getCommit(ctx context.Context, c call) (any, error) {
 		Message:    message,
 		Files:      make([]fileChange, 0, len(details.Files)),
 		Intent:     details.Intent,
+		Origin:     originOf(details.Origin),
 	}
 	for _, f := range details.Files {
 		result.Files = append(result.Files, fileChange{Path: f.Path, OrigPath: f.OrigPath, Change: string(f.Change)})
