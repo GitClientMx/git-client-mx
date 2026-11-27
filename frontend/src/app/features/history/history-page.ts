@@ -14,7 +14,7 @@ import { askHistory } from './ask-dialog';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { HistoryStore } from '../../core/state/history-store';
 import { OperationStore } from '../../core/state/operation-store';
-import { BisectVerdict, ChangeKind, HistoryQuery } from '../../core/wails/backend';
+import { BisectVerdict, ChangeKind, HistoryQuery, RefKind } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { DiffMenuAction, DiffPanel } from '../../shared/diff/diff-panel';
 import { DiffToolActions, diffSide } from '../../shared/diff/diff-tool-actions';
@@ -38,6 +38,7 @@ import { confirmMergeDossier } from '../worktrees/merge-dossier-dialog';
 import { AgentLanePreferences } from './agent-lane-preferences';
 import { AgentLaneStore } from './agent-lane-store';
 import { AgentLaneToggles } from './agent-lane-toggles';
+import { GraphViewStore, branchRef } from './graph-view-store';
 import { askBackport, backportRange } from './backport-dialog';
 import { showRepoTour } from './repo-tour-dialog';
 import { askCreateTag } from './create-tag-dialog';
@@ -114,6 +115,7 @@ export class HistoryPage {
   protected readonly operations = inject(OperationStore);
   protected readonly bisect = inject(BisectStore);
   protected readonly agentLanes = inject(AgentLaneStore);
+  protected readonly graphView = inject(GraphViewStore);
   private readonly lanePreferences = inject(AgentLanePreferences);
   protected readonly verdicts = BisectVerdict;
   private readonly changes = inject(ChangesStore);
@@ -205,6 +207,16 @@ export class HistoryPage {
     sources.fn = sources.new ?? sources.old;
 
     return (lines: DiffLines): DiffMenuAction[] => lineHistoryActions(lines, sources, this.navigation);
+  });
+
+  /** De branch waarop is rechtsgeklikt: dan toont het menu die branch in plaats van de commit; anders `null`. */
+  protected readonly menuRef = signal<{ name: string; kind: RefKind; current: boolean } | null>(null);
+  /** Wat het menu van een branch met die branch doet. */
+  protected readonly menuRefState = computed(() => {
+    const ref = this.menuRef();
+    const full = ref === null ? null : branchRef(ref.name, ref.kind);
+
+    return ref === null || full === null ? null : { ...ref, full, pinned: this.graphView.isPinned(full) };
   });
 
   /** De gekozen commit, voor het menu. */
@@ -348,6 +360,22 @@ export class HistoryPage {
     observer.observe(list);
     observer.observe(details);
     this.destroyRef.onDestroy(() => observer.disconnect());
+  }
+
+  /** Hide, Show only this en Pin to the left uit het menu van een branch. */
+  protected hideBranch(full: string): void {
+
+    this.graphView.hide(full);
+  }
+
+  protected showOnlyBranch(full: string): void {
+
+    this.graphView.showOnly(full);
+  }
+
+  protected pinBranch(full: string): void {
+
+    this.graphView.togglePin(full);
   }
 
   /** Alleen de huidige branch, of alle branches, remotes en tags. */

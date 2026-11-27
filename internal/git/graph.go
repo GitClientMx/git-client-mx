@@ -44,6 +44,23 @@ type Graph struct {
 	lanes     []string
 	colors    []int
 	nextColor int
+	// pinned is per hash van een vastgepinde tip de baan die voor hem vrijgehouden wordt; reserved
+	// is het aantal banen links dat alleen voor die tips is.
+	pinned   map[string]int
+	reserved int
+}
+
+// Pin houdt de meest linkse banen vrij voor de commits in tips, in die volgorde: staat zo'n
+// commit als tip (of als tweede ouder van een merge) nog nergens in een baan, dan krijgt hij zijn
+// eigen baan links en nemen andere branches een baan rechts daarvan. Roep het aan voor de eerste Next.
+func (g *Graph) Pin(tips []string) {
+	g.pinned = map[string]int{}
+	for _, tip := range tips {
+		if _, ok := g.pinned[tip]; !ok && tip != "" {
+			g.pinned[tip] = len(g.pinned)
+		}
+	}
+	g.reserved = len(g.pinned)
 }
 
 // Next legt commit hash met deze ouders in de graph en geeft de rij die erbij hoort.
@@ -102,12 +119,27 @@ func (g *Graph) Next(hash string, parents []string) GraphRow {
 	return row
 }
 
-// allocate zet hash in de eerste vrije baan, met een nieuwe kleur.
+// allocate zet hash in de eerste vrije baan, met een nieuwe kleur. Een vastgepinde tip krijgt de
+// baan die voor hem is vrijgehouden; de rest begint rechts van die banen.
 func (g *Graph) allocate(hash string) int {
 	color := g.nextColor
 	g.nextColor++
 
-	if lane := slices.Index(g.lanes, ""); lane != -1 {
+	// De vrijgehouden banen bestaan ook als er nog niets in staat.
+	for len(g.lanes) < g.reserved {
+		g.lanes = append(g.lanes, "")
+		g.colors = append(g.colors, 0)
+	}
+
+	if slot, ok := g.pinned[hash]; ok && g.lanes[slot] == "" {
+		g.lanes[slot] = hash
+		g.colors[slot] = color
+
+		return slot
+	}
+
+	if lane := slices.Index(g.lanes[g.reserved:], ""); lane != -1 {
+		lane += g.reserved
 		g.lanes[lane] = hash
 		g.colors[lane] = color
 

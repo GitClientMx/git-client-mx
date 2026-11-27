@@ -62,7 +62,7 @@ func (s *HistoryService) searchSessionFor(root string, query HistoryQuery, offse
 	s.searchMu.Lock()
 	defer s.searchMu.Unlock()
 
-	if session := s.searches[root]; session != nil && offset > 0 && session.query == query && session.delivered == offset {
+	if session := s.searches[root]; session != nil && offset > 0 && session.query.same(query) && session.delivered == offset {
 		return session
 	}
 

@@ -598,6 +598,18 @@ async function guideShots() {
   await shot(page, 'history-menu');
   await page.keyboard.press('Escape');
 
+  // Een branch in de graph: het menu met Hide, Show only this en Pin to the left, en daarna de chip met Show all.
+  await commitRow(page, 'Search stations by name').locator('[data-ref="feature/station-search"]').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: /Pin to the left/ }).waitFor();
+  await shot(page, 'history-branch-menu');
+  await page.getByRole('menuitem', { name: /^Hide/ }).click();
+  await page.getByRole('button', { name: 'Show all' }).waitFor();
+  await page.getByText(/^Loading/).first().waitFor({ state: 'detached' });
+  await shot(page, 'history-hidden-branch');
+  await page.getByRole('button', { name: 'Show all' }).click();
+  await page.getByRole('button', { name: 'Show all' }).waitFor({ state: 'detached' });
+  await commitRow(page, 'Merge branch fix/timezone').waitFor();
+
   // Interactive rebase: de tweede commit samenvoegen met de eerste.
   await commitRow(page, 'Fix the low tide detection').click({ button: 'right' });
   await page.getByRole('menuitem', { name: /Interactive rebase from here/ }).click();

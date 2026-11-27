@@ -163,6 +163,8 @@ type data struct {
 	IssueTrackers map[string][]IssueTracker `json:"issueTrackers,omitempty"`
 	// ShareNotes is per repository (zie repositoryKey) of de notes van agents bij een release meegaan.
 	ShareNotes map[string]bool `json:"shareNotes,omitempty"`
+	// GraphViews is per repository (zie repositoryKey) welke branches de graph van Historie verbergt en vastpint (zie graphview.go).
+	GraphViews map[string]GraphView `json:"graphViews,omitempty"`
 	// ConfirmSend is per repository (zie repositoryKey) of de app eerst laat zien en bevestigen wat er naar Claude gaat.
 	ConfirmSend map[string]bool `json:"confirmSend,omitempty"`
 	// SecretDismissals is per repository (zie repositoryKey) de sleutels van regels waarvan de gebruiker zei dat het geen
