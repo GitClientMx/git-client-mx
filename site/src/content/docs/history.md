@@ -78,6 +78,24 @@ Above the list a chip says how many branches are hidden (*1 branch hidden*), wit
 
 The choice is remembered per repository, in the settings of the app, not in the repository itself. Nothing is changed in git: no branch is deleted or moved.
 
+### Drag a branch or a commit onto a branch
+
+You can do the common things by dragging, as in other Git clients. Drag the label of a branch, or a commit (grab it anywhere in its row except on a label), and drop it on the label of a **local branch**. The branch you can drop on gets an outline while the mouse is over it.
+
+![Dragging the label of feature/station-search over the label of main: the label follows the mouse and main is outlined](../../assets/screenshots/history-drag.png)
+
+Letting go does nothing by itself. A small menu opens at the mouse with what is possible:
+
+- **Merge A into B** for a branch dropped on a branch.
+- **Rebase A onto B** for a branch dropped on a branch. The rebase happens on A, so the app checks out A first. Remote branches can't be rebased, and are greyed out.
+- **Cherry-pick abc1234 onto B** for a commit dropped on a branch. A merge commit can't be cherry-picked.
+
+![The menu after dropping feature/station-search on main: Merge feature/station-search into main, or Rebase feature/station-search onto main](../../assets/screenshots/history-drag-menu.png)
+
+Every choice is the same action as in the Branches view and the menu of a commit: the same confirmation (for a merge, whether it will conflict and whether to always create a merge commit), the same snapshot, and **Undo** in the same place. If the branch the action works on is not checked out, the menu says so (*The app switches to B first*). After your choice the app asks to switch, switches, and only then starts the action with its own confirmation. If the switch fails, for instance because of local changes, nothing else happens and the error is shown above the list. If you cancel the confirmation of the action itself after the switch, the branch stays checked out.
+
+To change your mind, press **Escape**, release the mouse anywhere other than on a branch label, or click outside the menu: nothing happens. A small wobble of the mouse (less than 6 pixels) is a click, not a drag. Dragging only adds a way to start these actions: all of them stay in the right-click menus and can be reached with the keyboard.
+
 ### The details of a commit
 
 Pick a commit and the bottom half fills in. On the left are two tabs, in a bar that lines up with the bar above the diff:

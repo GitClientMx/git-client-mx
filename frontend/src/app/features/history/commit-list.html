@@ -24,7 +24,7 @@
       @if (bisect()[entry.hash]; as mark) {
         <app-bisect-mark [mark]="mark" />
       }
-      <app-ref-chips [refs]="entry.refs" />
+      <app-ref-chips [refs]="entry.refs" [dropTarget]="drag()?.over ?? null" />
       @for (tag of tagsOf(entry); track tag.path) {
         <app-agent-label [tag]="tag" />
       }
@@ -38,3 +38,6 @@
     <span class="commit__hash mono">{{ entry.hash.slice(0, 7) }}</span>
   </div>
 </cdk-virtual-scroll-viewport>
+@if (drag(); as dragging) {
+  <div class="drag-ghost" aria-hidden="true" [style.left.px]="dragging.x + 24" [style.top.px]="dragging.y - 10">{{ ghost() }}</div>
+}

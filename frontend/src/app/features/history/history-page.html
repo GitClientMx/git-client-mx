@@ -215,6 +215,7 @@
       (openCi)="ci.open($event)"
       (openAgent)="openAgentDossier($event)"
       (refMenu)="menuRef.set($event)"
+      (dropped)="dropped.set($event)"
     />
   }
 </section>
@@ -265,6 +266,10 @@
 </div>
 
 </div>
+
+@if (dropped(); as drop) {
+  <app-graph-drop-menu [drop]="drop" [busy]="actionsBusy()" (choose)="chooseDrop(drop, $event)" (closed)="dropped.set(null)" />
+}
 
 <ng-template #commitMenu>
   @if (menuRefState(); as ref) {

@@ -610,6 +610,21 @@ async function guideShots() {
   await page.getByRole('button', { name: 'Show all' }).waitFor({ state: 'detached' });
   await commitRow(page, 'Merge branch fix/timezone').waitFor();
 
+  // Een branch op een branch slepen: het menu na het loslaten (er gebeurt nog niets).
+  const dragFrom = (await page.locator('app-commit-list [data-ref="feature/station-search"]').first().boundingBox());
+  const dragTo = (await page.locator('app-commit-list [data-ref="main"]').first().boundingBox());
+
+  await page.mouse.move(dragFrom.x + dragFrom.width / 2, dragFrom.y + dragFrom.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(dragFrom.x + 20, dragFrom.y + 30, { steps: 4 });
+  await page.mouse.move(dragTo.x + dragTo.width / 2, dragTo.y + dragTo.height / 2, { steps: 8 });
+  await shot(page, 'history-drag');
+  await page.mouse.up();
+  await page.locator('app-graph-drop-menu').waitFor();
+  await shot(page, 'history-drag-menu');
+  await page.keyboard.press('Escape');
+  await page.locator('app-graph-drop-menu').waitFor({ state: 'detached' });
+
   // Interactive rebase: de tweede commit samenvoegen met de eerste.
   await commitRow(page, 'Fix the low tide detection').click({ button: 'right' });
   await page.getByRole('menuitem', { name: /Interactive rebase from here/ }).click();

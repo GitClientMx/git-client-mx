@@ -22,6 +22,7 @@ const TITLES: Record<RefKind, string> = {
         class="ref"
         [class]="'ref--' + ref.kind"
         [class.ref--current]="ref.current"
+        [class.ref--target]="ref.kind === kinds.RefBranch && ref.name === dropTarget()"
         [title]="title(ref)"
         [attr.data-ref]="ref.kind === kinds.RefBranch || ref.kind === kinds.RefRemote ? ref.name : null"
         [attr.data-ref-kind]="ref.kind"
@@ -63,6 +64,12 @@ const TITLES: Record<RefKind, string> = {
       font-weight: 600;
     }
 
+    // Een branch waarop je nu zou loslaten, tijdens het slepen.
+    .ref--target {
+      outline: 2px solid var(--color-focus);
+      outline-offset: 1px;
+    }
+
     .ref--tag {
       border-color: var(--color-warning);
       color: var(--color-warning);
@@ -73,6 +80,8 @@ const TITLES: Record<RefKind, string> = {
 export class RefChips {
 
   readonly refs = input.required<Ref[]>();
+  /** De lokale branch waarboven een sleep nu hangt: die valt op. */
+  readonly dropTarget = input<string | null>(null);
 
   protected readonly kinds = RefKind;
 

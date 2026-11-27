@@ -11,6 +11,7 @@ import { AgentLabel } from './agent-label';
 import { AgentLanes, AgentTag } from './agent-lanes';
 import { CiStatus } from './ci-status';
 import { GraphCell } from './graph-cell';
+import { DragSource, DropTarget, GraphDrop, dragLabel, isDropTarget } from './graph-drop';
 import { LANE_WIDTH, ROW_HEIGHT } from './graph-paths';
 
 /** De hoogte van een rij in de compacte lijst: twee regels. */
@@ -18,6 +19,9 @@ const COMPACT_ROW_HEIGHT = 42;
 import { RefChips } from './ref-chips';
 import { OriginMark } from './origin-mark';
 import { SignatureMark } from './signature-mark';
+
+/** Zoveel pixels moet de muis bewegen voordat een klik een sleep wordt: een wiebelende klik doet dus niets. */
+const DRAG_THRESHOLD = 6;
 
 /** Zo dicht bij het einde van de geladen commits begint het laden van de volgende pagina. */
 const LOAD_AHEAD = 60;
@@ -36,6 +40,10 @@ const NO_TAGS: AgentTag[] = [];
  * Toetsenbord: pijltjes, Page Up/Down, Home en End kiezen een commit. Met `menu` opent een
  * rechtsklik (of de contextmenutoets) een menu voor de gekozen commit; de rechtsklik kiest hem eerst.
  * Ctrl+klik (Cmd op een Mac) kiest een tweede commit (`second`), om twee commits te vergelijken.
+ *
+ * Slepen: het label van een branch of een commit (elders in zijn rij) sleep je naar het label van een lokale branch;
+ * loslaten meldt `dropped`, de pagina toont dan een menu. Loslaten ergens anders, of Escape, doet niets. Slepen komt
+ * erbij: elke actie blijft via het menu van de rechtsklik bereikbaar.
  */
 @Component({
   selector: 'app-commit-list',
@@ -55,6 +63,12 @@ const NO_TAGS: AgentTag[] = [];
     '(keydown)': 'onKeydown($event)',
     // Eén handler voor alle rijen: de focus blijft op de lijst (aria-activedescendant).
     '(click)': 'onClick($event)',
+    '(pointerdown)': 'onPointerDown($event)',
+    '(document:pointermove)': 'onPointerMove($event)',
+    '(document:pointerup)': 'onPointerUp($event)',
+    '(document:pointercancel)': 'cancelDrag()',
+    '(document:keydown.escape)': 'cancelDrag()',
+    '[class.commit-list--dragging]': 'drag() !== null',
   },
 })
 export class CommitList {
@@ -94,6 +108,17 @@ export class CommitList {
    */
   readonly refMenu = output<{ name: string; kind: RefKind; current: boolean } | null>();
 
+  /** Een sleep op een branch of commit is losgelaten op een lokale branch. */
+  readonly dropped = output<GraphDrop>();
+
+  /** De sleep die bezig is: wat, waar de muis is, en boven welke branch (`over`). */
+  protected readonly drag = signal<{ source: DragSource; x: number; y: number; over: string | null } | null>(null);
+  protected readonly ghost = computed(() => {
+    const drag = this.drag();
+
+    return drag === null ? '' : dragLabel(drag.source);
+  });
+
   protected readonly rowHeight = computed(() => (this.compact() ? COMPACT_ROW_HEIGHT : ROW_HEIGHT));
   protected readonly visibleLanes = computed(() => Math.min(this.lanes(), MAX_LANES));
   protected readonly graphPixels = computed(() => (this.graph() ? this.visibleLanes() * LANE_WIDTH + 4 : 0));
@@ -102,6 +127,11 @@ export class CommitList {
 
     return selected === null ? null : `commit-${selected}`;
   });
+
+  /** Waar de muis is ingedrukt en op wat; nog geen sleep tot de muis DRAG_THRESHOLD ver is. */
+  private press: { x: number; y: number; source: DragSource } | null = null;
+  /** Na een sleep komt er nog een klik op de plek van het loslaten: die kiest niets. */
+  private suppressClick = false;
 
   private readonly viewport = viewChild.required(CdkVirtualScrollViewport);
 
@@ -170,6 +200,12 @@ export class CommitList {
 
   protected onClick(event: MouseEvent): void {
 
+    if (this.suppressClick) {
+      this.suppressClick = false;
+
+      return;
+    }
+
     const row = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-hash]') : null;
     const hash = row?.dataset['hash'];
 
@@ -204,11 +240,7 @@ export class CommitList {
     const chip = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-ref]') : null;
 
     if (chip !== null) {
-      const kind = chip.dataset['refKind'] === RefKind.RefRemote ? RefKind.RefRemote : RefKind.RefBranch;
-      const entry = this.entries().find((candidate) => candidate.hash === hash);
-      const name = chip.dataset['ref'] ?? '';
-
-      this.refMenu.emit({ name, kind, current: entry?.refs.some((ref) => ref.name === name && ref.kind === kind && ref.current) ?? false });
+      this.refMenu.emit(this.refOf(hash, chip));
 
       return;
     }
@@ -218,6 +250,82 @@ export class CommitList {
     if (hash !== this.selected() && hash !== this.second()) {
       this.selectCommit.emit(hash);
     }
+  }
+
+  protected onPointerDown(event: MouseEvent): void {
+
+    this.press = null;
+
+    if (event.button !== 0 || !(event.target instanceof Element) || event.ctrlKey || event.metaKey) {
+      return;
+    }
+
+    const hash = event.target.closest<HTMLElement>('[data-hash]')?.dataset['hash'];
+
+    // De labels van een agent en de CI-status zijn knoppen: die klikken, die slepen niet.
+    if (hash === undefined || event.target.closest('[data-agent-path], app-ci-status') !== null) {
+      return;
+    }
+
+    const chip = event.target.closest<HTMLElement>('[data-ref]');
+    const source = chip === null ? this.commitSource(hash) : this.branchSource(hash, chip);
+
+    if (source !== null) {
+      this.press = { x: event.clientX, y: event.clientY, source };
+    }
+  }
+
+  protected onPointerMove(event: MouseEvent): void {
+
+    const press = this.press;
+
+    if (press === null) {
+      return;
+    }
+
+    if (this.drag() === null && Math.hypot(event.clientX - press.x, event.clientY - press.y) < DRAG_THRESHOLD) {
+      return;
+    }
+
+    if (this.drag() === null) {
+      this.suppressClick = true;
+      window.getSelection()?.removeAllRanges();
+    }
+
+    this.drag.set({ source: press.source, x: event.clientX, y: event.clientY, over: this.targetAt(press.source, event.clientX, event.clientY)?.name ?? null });
+  }
+
+  protected onPointerUp(event: MouseEvent): void {
+
+    const press = this.press;
+    const dragging = this.drag() !== null;
+
+    this.press = null;
+    this.drag.set(null);
+
+    if (!dragging || press === null) {
+      return;
+    }
+
+    // De klik na het loslaten komt meteen; blijft hij uit (ander element), dan mag hij de volgende klik niet opeten.
+    setTimeout(() => (this.suppressClick = false));
+
+    const target = this.targetAt(press.source, event.clientX, event.clientY);
+
+    if (target !== null) {
+      this.dropped.emit({ source: press.source, target, x: event.clientX, y: event.clientY });
+    }
+  }
+
+  /** Escape of een afgebroken aanraking: de sleep is voorbij en doet niets. */
+  protected cancelDrag(): void {
+
+    if (this.drag() !== null) {
+      setTimeout(() => (this.suppressClick = false));
+    }
+
+    this.press = null;
+    this.drag.set(null);
   }
 
   protected onKeydown(event: KeyboardEvent): void {
@@ -249,6 +357,45 @@ export class CommitList {
 
     this.selectCommit.emit(entries[index].hash);
     this.scrollIntoView(index);
+  }
+
+  private commitSource(hash: string): DragSource | null {
+
+    const entry = this.entries().find((candidate) => candidate.hash === hash);
+
+    return entry === undefined ? null : { kind: 'commit', hash, subject: entry.subject, merge: entry.parents.length > 1 };
+  }
+
+  private branchSource(hash: string, chip: HTMLElement): DragSource {
+
+    const { name, kind, current } = this.refOf(hash, chip);
+
+    return { kind: 'branch', name, refKind: kind, current };
+  }
+
+  /** Het label van een branch in de rij van `hash`: naam, soort, en of HEAD erop staat. */
+  private refOf(hash: string, chip: HTMLElement): { name: string; kind: RefKind; current: boolean } {
+
+    const kind = chip.dataset['refKind'] === RefKind.RefRemote ? RefKind.RefRemote : RefKind.RefBranch;
+    const entry = this.entries().find((candidate) => candidate.hash === hash);
+    const name = chip.dataset['ref'] ?? '';
+
+    return { name, kind, current: entry?.refs.some((ref) => ref.name === name && ref.kind === kind && ref.current) ?? false };
+  }
+
+  /** De lokale branch onder de muis waarop `source` los te laten is, of `null`. */
+  private targetAt(source: DragSource, x: number, y: number): DropTarget | null {
+
+    const chip = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-ref]');
+    const hash = chip?.closest<HTMLElement>('[data-hash]')?.dataset['hash'];
+
+    if (chip === null || chip === undefined || hash === undefined) {
+      return null;
+    }
+
+    const { name, kind, current } = this.refOf(hash, chip);
+
+    return isDropTarget(source, name, kind) ? { name, current } : null;
   }
 
   /** Scrolt alleen als de rij buiten beeld valt, en dan zo weinig mogelijk. */

@@ -9,7 +9,7 @@ import { BranchStore } from '../../core/state/branch-store';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { Latest } from '../../core/state/latest';
 import { SyncStore } from '../../core/state/sync-store';
-import { OperationOutcome, OperationStore } from '../../core/state/operation-store';
+import { OperationStore } from '../../core/state/operation-store';
 import { ReleaseStore } from '../../core/state/release-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { Backend, BranchInfo, BrowseInfo, TagInfo } from '../../core/wails/backend';
@@ -18,7 +18,7 @@ import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { askCleanup } from './cleanup-dialog';
-import { confirmMerge } from './merge-dialog';
+import { IntegrateActions } from './integrate-actions';
 import { askRelease } from './release-dialog';
 import { showTagDetails } from './tag-details-dialog';
 import { askCreateTag } from '../history/create-tag-dialog';
@@ -73,6 +73,7 @@ export class BranchesPage {
   private readonly clipboard = inject(Clipboard);
   private readonly router = inject(Router);
   private readonly backend = inject(Backend);
+  private readonly integrate = inject(IntegrateActions);
   protected readonly sync = inject(SyncStore);
   protected readonly navigation = inject(FileNavigation);
 
@@ -519,31 +520,13 @@ export class BranchesPage {
   /** Merget een branch of tag in de huidige branch, na een dialoog met de keuze voor --no-ff. */
   protected async merge(ref: BranchInfo | TagInfo): Promise<void> {
 
-    const outlook = await this.operations.predictMerge(ref.name);
-    const choice = await confirmMerge(this.dialog, ref.name, this.current(), outlook);
-
-    if (choice !== null) {
-      await this.afterOperation(await this.operations.merge(ref.name, choice.noFF));
-    }
+    await this.integrate.merge(ref.name, this.current());
   }
 
   /** Bouwt de huidige branch opnieuw op bovenop een branch of tag. */
   protected async rebase(onto: BranchInfo | TagInfo): Promise<void> {
 
-    const current = this.current();
-    const branch = this.store.local().find((b) => b.current);
-    const pushed = branch !== undefined && branch.upstream !== '' && !branch.upstreamGone;
-    const ok = await confirm(this.dialog, {
-      title: `Rebase ${current} onto ${onto.name}?`,
-      message:
-        `The commits that are only on ${current} are reapplied on top of ${onto.name} and get new hashes.` +
-        (pushed ? `\nIf they're already on ${branch.upstream}, you'll need a force push afterwards; the app can't do that yet.` : ''),
-      confirm: 'Rebase',
-    });
-
-    if (ok) {
-      await this.afterOperation(await this.operations.rebase(onto.name));
-    }
+    await this.integrate.rebase(this.current(), onto.name);
   }
 
   /** De volledige naam, bij een remote branch met de remote ervoor (origin/main). */
@@ -575,14 +558,6 @@ export class BranchesPage {
     }
 
     return ref.current ? ref.upstream : this.current();
-  }
-
-  /** Bij conflicten naar Wijzigingen: daar staan ze, met de balk om verder te gaan. */
-  private async afterOperation(outcome: OperationOutcome): Promise<void> {
-
-    if (outcome === 'conflict') {
-      await this.router.navigateByUrl('/changes');
-    }
   }
 
   private matches(name: string): boolean {
