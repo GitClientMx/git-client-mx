@@ -394,7 +394,17 @@ Voorstel, per regel twee punten die elkaar niet raken:
   architectuur de juiste installer kiest. **Nog niet bewezen:** een echte workflow-run (met `makensis`) en
   een installatie op een ARM-apparaat.
 
-### H12. Jira en Linear met API (M)
+### H12. Jira en Linear met API (M) — gedaan (27 nov. 2026)
+
+- **Gedaan:** `forge.Tracker` (`internal/forge/tracker.go`) leest een issue van Jira Cloud (API 3, e-mail en token),
+  Jira Data Center (API 2, Bearer) en Linear (GraphQL, sleutel zonder Bearer); `IssueService.TrackerDetails`
+  (`internal/services/issues.go`) zoekt de tracker op voorvoegsel en haalt de sleutel uit de kluis onder de host
+  (`api.linear.app` voor Linear). `settings.IssueTracker` heeft `kind`, `base`, `email` en `allowPrivate`; de sleutel zelf
+  staat alleen in de kluis. De dialoog Issue trackers heeft per regel een koppeling; `LinkedText` (tooltip) en New agent
+  from issue (`PROJ-45`) gebruiken haar. De tekst gaat door `redact.Secrets`. Een privé-adres mag alleen met
+  `allowPrivate` na een bevestiging in de dialoog. Handleiding: `jira-and-linear.md`.
+  Niet gedaan: de beschrijving van Jira Cloud (ADF, geen platte tekst), Trello, zoeken of lijsten, en screenshots van de
+  nieuwe dialoog. Alleen een echte Jira of Linear bewijst dat de antwoordvormen kloppen.
 
 - **Waarom:** GitKraken haalt titel en stand op uit Jira, Linear en Trello. Wij maken `PROJ-45` alleen
   klikbaar.

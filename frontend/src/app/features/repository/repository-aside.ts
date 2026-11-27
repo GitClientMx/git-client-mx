@@ -84,7 +84,12 @@ export class RepositoryAside {
       return null;
     }
 
-    return this.details() ?? { supported: true, found: true, number: chosen.item.number, url: chosen.item.url, title: chosen.item.title, body: '', state: 'open', author: chosen.item.author };
+    return (
+      this.details() ?? {
+        supported: true, found: true, number: chosen.item.number, url: chosen.item.url, title: chosen.item.title, body: '', state: 'open',
+        author: chosen.item.author, key: '', status: '',
+      }
+    );
   });
 
   /** De run om als eerste te openen: de mislukte, anders de nieuwste. */

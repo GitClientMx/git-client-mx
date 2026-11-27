@@ -220,8 +220,8 @@ tracker, like `PROJ-45` for Jira or Linear, need a one-time setting: run **Issue
 `https://jira.example.com/browse/{id}`. The setting is per repository and stays in the app.
 
 Hover a `#123` link and the tooltip shows the title and whether the issue is open or closed. The app asks the forge once
-per issue; a private repository needs a login for it, like the other forge features. A `PROJ-45` key has no title, because
-trackers like Jira have no interface the app can read.
+per issue; a private repository needs a login for it, like the other forge features. A `PROJ-45` key has a title too once
+you connect the tracker with an API key: see [Jira and Linear issues](../jira-and-linear/).
 
 To start an agent on an issue, run **New agent from issue…** from the command palette (`Ctrl+K`). Type the number (`12`,
 `#12`) or paste the address of the issue. The New agent dialog opens with the issue as a card at the top (its state,

@@ -44,6 +44,18 @@ export function SaveTrackers(root: string, trackers: $models.IssueTracker[]): $C
     });
 }
 
+/**
+ * TrackerDetails leest de issue met sleutel key (PROJ-45) bij de tracker met dat voorvoegsel, als de gebruiker daar een
+ * API-koppeling voor instelde. Zonder koppeling is Supported onwaar. De tekst gaat door redact.Secrets: hij komt van een
+ * derde en kan in een opdracht voor een agent terechtkomen. Zonder sleutel in de kluis, of bij een weigering (ook een
+ * 401), is de fout CodeForgeNoAccess.
+ */
+export function TrackerDetails(root: string, key: string): $CancellablePromise<$models.IssueDetails> {
+    return $Call.ByID(1467523064, root, key).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
 // Private type creation functions
 const $$createType0 = $models.IssueDetails.createFrom;
 const $$createType1 = $models.IssueLinks.createFrom;

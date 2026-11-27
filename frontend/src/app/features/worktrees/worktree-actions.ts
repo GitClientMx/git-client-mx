@@ -14,7 +14,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { askNewAgent, NewAgentInitial } from './new-agent-dialog';
-import { issueInitial, parseIssueNumber } from './issue-task';
+import { issueInitial, parseIssueKey, parseIssueNumber } from './issue-task';
 import { askRoutine } from './routine-dialog';
 import { askTask } from './task-dialog';
 import { askHandover } from './handover-dialog';
@@ -905,7 +905,7 @@ export class WorktreeActions {
   /**
    * Vraagt om een issue (nummer of adres) en zet de titel en de beschrijving als opdracht in de dialoog van een nieuwe
    * agent, die `issue-<nummer>` heet. De tekst staat er om gelezen en aangepast te worden: hij komt van een derde. Werkt met
-   * de forge van de remote (GitHub, GitLab, Forgejo of Codeberg); bij een tracker buiten de forge is er geen API.
+   * de forge van de remote (GitHub, GitLab, Forgejo of Codeberg), of met een sleutel als PROJ-45 de tracker met een API-koppeling.
    */
   async newAgentFromIssue(): Promise<void> {
 
@@ -920,10 +920,27 @@ export class WorktreeActions {
       return;
     }
 
+    const key = parseIssueKey(answer.value);
+
+    // Een sleutel als PROJ-45 telt alleen bij een tracker met een API-koppeling; anders is het gewoon het eind van een adres.
+    if (key !== null && this.issues.readsTracker(key)) {
+      const found = await this.issues.trackerDetails(key);
+
+      if (found === null) {
+        this.store.announce(`Issue ${key} could not be read: it does not exist, or the tracker refused the key. Check the key under Issue trackers.`);
+
+        return;
+      }
+
+      await this.newAgent(null, issueInitial(found));
+
+      return;
+    }
+
     const number = parseIssueNumber(answer.value);
 
     if (number === null) {
-      this.store.announce('That is not an issue number. Type 12, #12 or the address of the issue.');
+      this.store.announce('That is not an issue number. Type 12, #12, PROJ-45 or the address of the issue.');
 
       return;
     }
