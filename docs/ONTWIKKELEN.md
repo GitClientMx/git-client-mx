@@ -67,6 +67,7 @@ elke push en pull request, behalve als alleen documentatie verandert, en met de 
   bij het starten), `golangci-lint` voor Linux en voor Windows, en een Windows-build.
 - **Frontend**: `npm ci`, ESLint, Vitest en de productiebuild met de budgetten.
 - **End-to-end**: de Playwright-tests hieronder, in de headless shell van Chromium.
+- **Prestaties** (`bench`): alleen op `main` of met de hand, zie [Prestatiemeting](#prestatiemeting).
 
 `origin` is de eigen Forgejo (`ssh://git@forgejo.thuisserver.local:2222/Martijn/git-client-mx.git`).
 Die zet elke push met een push mirror door naar Codeberg (remote `codeberg`). Push dus altijd naar
@@ -87,6 +88,38 @@ Secrets op de eigen Forgejo (per repository, of één keer per gebruiker voor al
 - `ACCESS_TOKEN`: een token van Codeberg met `read:user` en `write:repository`, voor de release en
   de handleiding.
 - `SIGN_PFX_BASE64` en `SIGN_PFX_PASSWORD`: alleen om te ondertekenen, zie hieronder.
+
+## Prestatiemeting
+
+Go-benchmarks voor `Log`, `Status` en de graph staan in `internal/git/bench_test.go`. Ze draaien op een
+testrepository van 100.000 commits (elke 50e is een merge van een zijtak, 1000 bestanden in de werkmap) die
+`git fast-import` in een paar seconden genereert, eenmaal, in `~/.cache/git-client-mx/bench/` en dus niet in de
+repo. `GITMX_BENCH_COMMITS` kiest een ander aantal (alleen om te proberen).
+
+```
+scripts/bench.sh              # meten in WSL en vergelijken met de basislijn
+scripts/bench.sh --no-check   # alleen meten; de cijfers staan in bin/bench.txt
+node scripts/bench-check.mjs bin/bench.txt --update   # basislijn vervangen door deze run
+```
+
+`scripts/bench-baseline.json` is de basislijn. De CI-job `bench` (alleen op `main` en met Run workflow) draait
+hetzelfde en faalt als een benchmark meer dan 3x zo traag is als de basislijn: ruim, omdat de runner en deze
+machine niet gelijk zijn. Het gaat om een duidelijke verslechtering, niet om procenten. Werk de basislijn bij
+na een bewuste verandering, of als de eerste run op de runner structureel anders uitkomt.
+
+Cijfers uit een run in WSL (Ubuntu 24.04, git 2.43, AMD Ryzen 7 8840U, 100.000 commits, gemiddelde van 3 runs):
+
+| Benchmark | Tijd | Opmerking |
+| --- | --- | --- |
+| `Log/pagina-eerste` (500 commits) | 350 ms | `--date-order` laat git de hele geschiedenis doorlopen |
+| `Log/pagina-diep` (500 commits, na 50.000) | 365 ms | vrijwel gelijk aan de eerste pagina |
+| `Log/alles` (100.000 commits) | 701 ms | 228 MB aan toewijzingen |
+| `Status/schoon` | 9,9 ms | |
+| `Status/wijzigingen` (50 gewijzigd, 50 nieuw) | 9,7 ms | |
+| `Graph` (100.000 rijen) | 14,7 ms | 414.000 toewijzingen |
+
+Wat dit zegt: de graph is geen knelpunt, en de eerste pagina van de log kost op een grote repository
+350 ms, bijna helemaal door `--date-order`. Wil iemand dat sneller maken, dan is dat de plek.
 
 ## De handleiding
 
