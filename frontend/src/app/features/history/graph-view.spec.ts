@@ -4,7 +4,7 @@ import { BranchStore } from '../../core/state/branch-store';
 import { PAGE_SIZE } from '../../core/state/history-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { RefKind } from '../../core/wails/backend';
-import { createFakeBackend, entry, FakeBackend, page, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { branchList, createFakeBackend, entry, FakeBackend, page, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { HistoryPage } from './history-page';
 
 const FEATURE = 'refs/heads/feature';
@@ -122,14 +122,31 @@ describe('HistoryPage, branches in the graph', () => {
     expect(menuItem('Show only this')?.disabled).toBe(false);
   });
 
-  it('Show only this verbergt elke andere branch, maar niet de huidige', async () => {
+  it('Show only this verbergt elke andere branch, maar niet de huidige en wat zij volgt', async () => {
+    backend.branches.mockResolvedValue({ ...branchList(), branches: [...branchList().branches, { ...branchList().branches[1], name: 'release', current: false }] });
+
     const root = await render();
 
     await openBranchMenu(root, 'feature');
     menuItem('Show only this')?.click();
 
-    // main is de huidige branch en blijft; de remote branch gaat weg.
-    await vi.waitFor(() => expect(backend.setGraphView).toHaveBeenLastCalledWith(REPOSITORY.root, { hidden: [ORIGIN_MAIN], pinned: [] }));
+    // main is de huidige branch en blijft, met origin/main die hij volgt; release gaat weg.
+    await vi.waitFor(() => expect(backend.setGraphView).toHaveBeenLastCalledWith(REPOSITORY.root, { hidden: ['refs/heads/release'], pinned: [] }));
+  });
+
+  it('verbergt met een lokale branch ook de remote branch die hij volgt, en telt ze als één', async () => {
+    backend.branches.mockResolvedValue({
+      ...branchList(),
+      branches: branchList().branches.map((branch) => (branch.name === 'feature' ? { ...branch, upstream: 'origin/feature' } : branch)).concat({ ...branchList().branches[2], name: 'origin/feature' }),
+    });
+
+    const root = await render();
+
+    await openBranchMenu(root, 'feature');
+    menuItem('Hide')?.click();
+
+    await vi.waitFor(() => expect(backend.setGraphView).toHaveBeenLastCalledWith(REPOSITORY.root, { hidden: [FEATURE, 'refs/remotes/origin/feature'], pinned: [] }));
+    await vi.waitFor(() => expect(chip(root)?.textContent).toContain('1 branch'));
   });
 
   it('pint een branch links vast, en maakt hem weer los', async () => {

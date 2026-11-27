@@ -49,11 +49,16 @@ export class GraphViewStore {
     ...this.branches.remote().map((branch) => `refs/remotes/${branch.name}`),
   ]);
 
-  /** Hoeveel branches er verborgen zijn; een verborgen branch die niet meer bestaat, telt niet mee. */
+  /**
+   * Hoeveel branches er verborgen zijn. Een verborgen branch die niet meer bestaat, telt niet mee, en de remote branch die een
+   * verborgen lokale branch volgt telt niet apart: die gaat er samen mee weg.
+   */
   readonly hiddenCount = computed(() => {
     const existing = this.existing();
+    const hidden = existing.length === 0 ? this.hiddenState() : this.hiddenState().filter((ref) => existing.includes(ref));
+    const followed = new Set(hidden.map((ref) => this.upstreamOf(ref)));
 
-    return existing.length === 0 ? this.hiddenState().length : this.hiddenState().filter((ref) => existing.includes(ref)).length;
+    return hidden.filter((ref) => !followed.has(ref)).length;
   });
 
   constructor() {
@@ -77,17 +82,22 @@ export class GraphViewStore {
     return this.pinnedState().includes(ref);
   }
 
-  /** Verbergt een branch; een vastgepinde branch is dan ook niet meer vast. */
+  /**
+   * Verbergt een branch; een vastgepinde branch is dan ook niet meer vast. Een lokale branch gaat samen met de remote branch die
+   * hij volgt: blijft die staan, dan blijven de commits en het label in beeld.
+   */
   hide(ref: string): void {
 
-    this.apply([...this.hiddenState().filter((hidden) => hidden !== ref), ref], this.pinnedState().filter((pinned) => pinned !== ref));
+    const gone = [ref, this.upstreamOf(ref)].filter((name): name is string => name !== null);
+
+    this.apply([...this.hiddenState().filter((hidden) => !gone.includes(hidden)), ...gone], this.pinnedState().filter((pinned) => pinned !== ref));
   }
 
   /** Verbergt elke andere branch; de huidige blijft zichtbaar. */
   showOnly(ref: string): void {
 
     const current = this.branches.local().find((branch) => branch.current);
-    const keep = new Set([ref, current === undefined ? '' : `refs/heads/${current.name}`]);
+    const keep = new Set([ref, this.upstreamOf(ref), current === undefined ? '' : `refs/heads/${current.name}`, this.upstreamOf(current === undefined ? '' : `refs/heads/${current.name}`)]);
     const hidden = this.existing().filter((other) => !keep.has(other));
 
     this.apply(hidden, this.pinnedState().filter((pinned) => !hidden.includes(pinned)));
@@ -106,6 +116,15 @@ export class GraphViewStore {
   showAll(): void {
 
     this.apply([], this.pinnedState());
+  }
+
+  /** De volledige naam van de remote branch die een lokale branch volgt; `null` als er geen is of het geen lokale branch is. */
+  private upstreamOf(ref: string): string | null {
+
+    const name = ref.startsWith('refs/heads/') ? ref.slice('refs/heads/'.length) : null;
+    const upstream = name === null ? undefined : this.branches.local().find((branch) => branch.name === name)?.upstream;
+
+    return upstream ? `refs/remotes/${upstream}` : null;
   }
 
   private apply(hidden: string[], pinned: string[]): void {
