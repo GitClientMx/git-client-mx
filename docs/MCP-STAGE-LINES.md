@@ -76,9 +76,23 @@ nodig voor `unstage_lines`. Geeft de structuur die `ChangesService.Diff` al heef
 `i` is dezelfde index als in `Hunk.Lines`, dus `stage_lines` hoeft niets om te rekenen. Eisen:
 
 - Een bestand dat `fileWithChanges` weigert (submodule, conflict: `CodePartial`), een binair of te groot (`TooLarge`)
-  bestand en een LFS-pointer geven een heldere melding in gewone taal en geen hunks.
+  bestand, een LFS-pointer, een bestand zonder inhoudswijziging (alleen modus of naam) en een **niet-gevolgd bestand**
+  geven een heldere melding in gewone taal ("use stage_files") en geen hunks. Het laatste volgt uit `stage_lines`: een
+  tool die nummers geeft waar `stage_lines` daarna op weigert, stuurt het model de verkeerde kant op.
 - Een regel van meer dan 300 tekens wordt in de uitvoer ingekort met `…`. Dat raakt alleen wat het model leest:
   het stagen gebruikt de inhoud van git, niet de tekst die het model terugstuurt.
+- Een `\r` aan het eind van een regel (een CRLF-bestand) staat niet in `text` maar als `cr: true`, en een bestand dat
+  na een regel eindigt zonder regeleinde geeft `noNewline: true`: dezelfde twee dingen die `validate` en de patch byte
+  voor byte laten kloppen, zodat de dialoog ze kan tonen.
+- Hoogstens 3000 regels (met context), in **hele hunks**: de rest staat in `moreHunks`, het nummer van elke hunk blijft
+  dat in de hele diff, en de eerste hunk wordt altijd gegeven, ook als die alleen al te groot is. Zo blijft de uitvoer
+  geldig JSON (`render()` kapt een te groot antwoord midden in af) en is elke hunk compleet.
+- Bij een hernoemd bestand (`staged: true`) staat het oude pad in `renamedFrom`: `unstage_lines` kan daar alleen het
+  geheel van terugzetten.
+- **Geen `redact.Secrets` op de regels.** In een eerdere versie van dit ontwerp stond dat wel, maar `get_diff`,
+  `get_blame` en `search_files` geven bestandsinhoud ook ongewijzigd, en het model leest die bestanden zelf. Een geheim
+  verbergen in één tool en tonen in drie andere beschermt niets en maakt de regel die het model terugkiest minder
+  herkenbaar. `redact.Secrets` is er voor wat niet uit de repository komt: tekst van de forge, adressen van remotes.
 - De uitkomst valt onder `maxResult` zoals elke tool, en tekst uit een bestand is gegevens, geen opdracht (zelfde
   zin als bij de andere leestools).
 
@@ -142,8 +156,8 @@ Not staged: 5 other changed lines in 2 hunks of this file.
   in de selectie, geeft een melding aan het model ("select fewer lines, or ask the user to stage this in the app")
   en er wordt niets gevraagd.
 - Geheimen: de gebruiker moet zien wat er gestaged wordt, dus de regels gaan **niet** door `redact.Secrets` in de
-  dialoog. Het auditlog krijgt de inhoud niet. (Wat een model over zijn eigen tool-uitvoer leest, doet dat wel: zie
-  `get_hunks`, waar de tekst door `redact.Secrets` gaat; de vingerafdruk hieronder rekent op de ruwe regels.)
+  dialoog. Het auditlog krijgt de inhoud niet. Ook `get_hunks` redigeert niet (zie daar): wat het model leest en wat de
+  dialoog toont zijn dezelfde regels, en de vingerafdruk hieronder rekent op de ruwe inhoud van git.
 
 ## De bewaking: wat goedgekeurd is, wordt uitgevoerd
 
@@ -210,8 +224,11 @@ dan getoond. Dat sluiten we alleen helemaal als de controle in dezelfde handelin
 In `internal/mcp`, naast `mcp_test.go`, op dezelfde `newRepo`:
 
 - `get_hunks`: de nummers komen overeen met `Hunk.Lines` (`i`), context/toegevoegd/verwijderd kloppen; `staged: true`
-  geeft de index; een binair, te groot, conflict- en submodulebestand geven een melding en geen hunks; een regel van
-  meer dan 300 tekens is ingekort; een geheim in een regel is weggehaald.
+  geeft de index; een binair, niet-gevolgd, ongewijzigd en alleen-modus-bestand geven een melding en geen hunks; een
+  regel van meer dan 300 tekens is ingekort; CRLF en een ontbrekend eind-regeleinde komen als `cr` en `noNewline`; een
+  hernoemd bestand geeft `renamedFrom`; een diff boven 3000 regels wordt in hele hunks afgekapt (`TestHunksOfStopsAtWholeHunks`).
+  De test `TestGetHunksNumbersAreTheIndexesTheServiceStagesWith` bewijst dat de nummers die van de service zijn: hij kiest met
+  de nummers uit `get_hunks`, stagt met `ChangesService.StageLines` en leest de index.
 - `stage_lines`: een deel van een hunk komt in de index (en rest ongestaged: `git diff --cached` en `git diff`
   vergeleken); `all: true`; twee hunks tegelijk; `unstage_lines` is het omgekeerde; een CRLF-bestand en een bestand
   zonder eind-regeleinde (`NoNewline`) kloppen byte voor byte.
@@ -234,7 +251,9 @@ In `internal/mcp`, naast `mcp_test.go`, op dezelfde `newRepo`:
    `internal/git/lines_verify_test.go` en `internal/services/lines_verify_test.go`. De test
    `TestStageLinesVerifiedRefusesAFileThatChangedWithTheSameHeader` draait hetzelfde geval met en zonder `verify`: zonder
    staat er een regel in de index die niemand goedkeurde, met wordt het geweigerd.
-2. **`get_hunks`**, met tests en de regel in `instructions` en op de pagina.
+2. **`get_hunks` (klaar, 28 nov. 2026)**, `internal/mcp/tools_hunks.go`, tests in `hunks_test.go`, met de regel in `instructions`
+   en op de pagina. Afwijkingen van het ontwerp van hierboven staan bij "Eisen": geen `redact.Secrets`, een niet-gevolgd
+   bestand wordt ook hier geweigerd, en `cr`, `noNewline`, `moreHunks` en `renamedFrom`.
 3. **De dialoogtekst** als losse, zuivere functie (diff + selectie → regels), met de golden-tests. Daar zit de meeste
    zorg; zonder tool is hij goed te testen.
 4. **`stage_lines` en `unstage_lines`**, met de bewaking, de weigeringen en de contracttests.

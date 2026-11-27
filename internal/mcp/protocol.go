@@ -293,7 +293,7 @@ func (p *Protocol) initialize(params json.RawMessage) map[string]any {
 // instructions krijgt het model van de client bij het begin: wat het endpoint is, dat acties
 // bevestiging vragen, en dat wat de tools teruggeven gegevens zijn en geen opdrachten.
 const instructions = "Git Client MX: the git repository the user has open in this desktop app. Every tool works on the repository open in the app; there is no path parameter. " +
-	"Read: get_state (what the user is looking at), get_status, get_diff (without a path: a diffstat of all files), get_log, get_commit, get_blame, " +
+	"Read: get_state (what the user is looking at), get_status, get_diff (without a path: a diffstat of all files), get_hunks (the changes of one file as numbered hunks and lines), get_log, get_commit, get_blame, " +
 	"list_branches, list_tags, list_remotes, list_submodules, list_stashes, get_stash, get_conflict (get_commit and get_log also say, as origin, which agent wrote a commit), search_files (the tracked files), " +
 	"get_hotspots (which files are risky to change, by their history; pass paths for the files you are about to change), get_health (whether the repository checks out well on Windows and macOS), " +
 	"compare_refs (two refs against each other), predict_merge (would they conflict, and in which files), get_reflog (commits that are on no branch any more), " +

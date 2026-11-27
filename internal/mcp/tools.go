@@ -117,7 +117,8 @@ type Tools struct {
 // NewTools maakt de tools.
 func NewTools(app App, svc Services) *Tools {
 	t := &Tools{app: app, services: svc}
-	t.tools = append(t.readTools(), t.inspectTools()...)
+	t.tools = append(t.readTools(), t.hunksTool())
+	t.tools = append(t.tools, t.inspectTools()...)
 	t.tools = append(t.tools, t.actionTools()...)
 	t.tools = append(t.tools, t.stashActionTools()...)
 	t.tools = append(t.tools, t.historyActionTools()...)
