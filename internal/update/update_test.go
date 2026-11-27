@@ -112,6 +112,35 @@ func (f *forge) client() *Client {
 	return &Client{HTTP: f.server.Client(), Source: Source{Host: "codeberg.org", Owner: "iemand", Repo: "app"}, API: f.server.URL + "/api/v1", Arch: "amd64", PublicKey: f.key, Current: "0.1.0"}
 }
 
+// TestLatestKiestInstallerPerArchitectuur: een release met een installer per architectuur geeft elke
+// installatie alleen de installer voor zijn eigen architectuur, en een onbekende architectuur er geen.
+func TestLatestKiestInstallerPerArchitectuur(t *testing.T) {
+	f := newForge(t)
+
+	cases := map[string]string{
+		"amd64": "git-client-mx-amd64-installer.exe",
+		"arm64": "git-client-mx-arm64-installer.exe",
+		"386":   "",
+		"":      "",
+	}
+
+	for arch, want := range cases {
+		client := f.client()
+		client.Arch = arch
+
+		release, err := client.Latest(context.Background())
+		if err != nil {
+			t.Fatalf("Latest(%q): %v", arch, err)
+		}
+		if release.Installer.Name != want {
+			t.Errorf("Arch %q kiest %q, wil %q", arch, release.Installer.Name, want)
+		}
+		if release.Checksums.Name != ChecksumsName || release.Signature.Name != SignatureName {
+			t.Errorf("Arch %q: sums %q en handtekening %q horen er altijd bij", arch, release.Checksums.Name, release.Signature.Name)
+		}
+	}
+}
+
 func TestLatestAndDownload(t *testing.T) {
 	f := newForge(t)
 	client := f.client()
