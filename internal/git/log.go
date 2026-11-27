@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -76,12 +77,29 @@ type LogOptions struct {
 	// en telt elke commit met een toegevoegde of verwijderde regel die erop past (-G).
 	Content      string
 	ContentRegex bool
+	// Hidden zijn volledige namen van refs ("refs/heads/x", "refs/remotes/origin/x") die niet als
+	// startpunt meegaan, alleen bij All. Een commit die ook vanaf een andere ref bereikbaar is, staat er wel.
+	Hidden []string
+	// Only zijn volledige namen van branches die als enige als startpunt dienen, in plaats van alle branches en remotes
+	// (alleen bij All; tags blijven). Voor "alleen deze branch" in een repository met zoveel branches dat Hidden niet past.
+	Only []string
 }
 
 // Filtered zegt of er gefilterd wordt. Een gefilterde log heeft gaten, en dan is een graph
 // misleidend.
 func (o LogOptions) Filtered() bool {
 	return o.Grep != "" || o.Author != "" || o.Path != "" || o.Content != ""
+}
+
+// ValidBranchRef zegt of name de volledige naam is van een lokale of remote branch ("refs/heads/x",
+// "refs/remotes/origin/x"), veilig om aan git door te geven.
+func ValidBranchRef(name string) bool {
+	rest, ok := strings.CutPrefix(name, "refs/heads/")
+	if !ok {
+		rest, ok = strings.CutPrefix(name, "refs/remotes/")
+	}
+
+	return ok && safeRefName(rest)
 }
 
 // Velden gescheiden door NUL, commits door RS (0x1e): een bericht kan elk ander teken bevatten.
@@ -126,7 +144,19 @@ func (r *Runner) Log(ctx context.Context, root string, opt LogOptions) ([]Commit
 	}
 	if opt.All {
 		// Niet --all: dat neemt ook refs/stash en refs/notes mee, met hun vreemde commits.
-		args = append(args, "--branches", "--remotes", "--tags")
+		if len(opt.Only) > 0 {
+			tips, err := r.onlyTips(ctx, root, opt.Only)
+			if err != nil {
+				return nil, err
+			}
+			args = append(args, tips...)
+			args = append(args, "--tags")
+		} else {
+			args = append(args, excludeArgs(opt.Hidden, "refs/heads/")...)
+			args = append(args, "--branches")
+			args = append(args, excludeArgs(opt.Hidden, "refs/remotes/")...)
+			args = append(args, "--remotes", "--tags")
+		}
 	} else if !born {
 		// Een branch zonder commits heeft geen geschiedenis.
 		return nil, nil
@@ -294,4 +324,48 @@ func ParseRefs(decoration string) []Ref {
 	}
 
 	return refs
+}
+
+// onlyTips zijn de commits waar de branches in only op staan, als startpunten voor git log. Een ref die niet (meer) bestaat
+// of geen geldige branchnaam is, slaat het over. Niet --glob: zonder glob-teken hangt git daar zelf /* aan.
+func (r *Runner) onlyTips(ctx context.Context, root string, only []string) ([]string, error) {
+	var patterns []string
+	for _, ref := range only {
+		if ValidBranchRef(ref) {
+			patterns = append(patterns, ref)
+		}
+	}
+	if len(patterns) == 0 {
+		return nil, nil
+	}
+
+	out, err := r.Read(ctx, root, append([]string{"for-each-ref", "--format=%(refname) %(objectname)"}, patterns...)...)
+	if err != nil {
+		return nil, err
+	}
+
+	var tips []string
+	for _, line := range strings.Split(string(out), "\n") {
+		// for-each-ref neemt een patroon ook als voorvoegsel van een map (refs/heads/a/b bij refs/heads/a): alleen exacte namen.
+		name, hash, ok := strings.Cut(strings.TrimSpace(line), " ")
+		if ok && slices.Contains(patterns, name) && ValidHash(hash) {
+			tips = append(tips, hash)
+		}
+	}
+
+	return tips, nil
+}
+
+// excludeArgs zijn de --exclude-opties voor de refs in hidden onder prefix. Git past ze toe op de eerstvolgende
+// --branches of --remotes, en daarbij zonder het voorvoegsel van de soort ref. De naam is voor git een glob-patroon:
+// alleen een geldige branchnaam gaat mee, zodat een teken als * of [ nooit een patroon wordt.
+func excludeArgs(hidden []string, prefix string) []string {
+	var args []string
+	for _, ref := range hidden {
+		if name, ok := strings.CutPrefix(ref, prefix); ok && ValidBranchRef(ref) {
+			args = append(args, "--exclude="+name)
+		}
+	}
+
+	return args
 }

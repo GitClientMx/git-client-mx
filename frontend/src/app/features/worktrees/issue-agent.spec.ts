@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
+import { AppError } from '../../core/wails/app-error';
 import { worktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, worktreeList } from '../../testing/fake-backend';
 import { WorktreesPage } from './worktrees-page';
 import { WorktreeActions } from './worktree-actions';
@@ -17,7 +18,7 @@ describe('New agent from issue', () => {
     backend.issueLinks.mockResolvedValue({ forgeUrl: 'https://codeberg.org/me/app/issues/{id}', trackers: [] });
     backend.issueDetails.mockResolvedValue({
       supported: true, found: true, number: 12, url: 'https://codeberg.org/me/app/issues/12', title: 'Retry on 503',
-      body: 'It gives up too early.', state: 'open', author: 'ann',
+      body: 'It gives up too early.', state: 'open', author: 'ann', key: '', status: '',
     });
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideFakeBackend(backend)] });
   });
@@ -84,13 +85,50 @@ describe('New agent from issue', () => {
   });
 
   it('meldt het als de issue niet te lezen is, en opent de dialoog niet', async () => {
-    backend.issueDetails.mockResolvedValue({ supported: true, found: false, number: 0, url: '', title: '', body: '', state: '', author: '' });
+    backend.issueDetails.mockResolvedValue({ supported: true, found: false, number: 0, url: '', title: '', body: '', state: '', author: '', key: '', status: '' });
     const root = await render();
     void TestBed.inject(WorktreeActions).newAgentFromIssue();
 
     await answer('99');
 
     await vi.waitFor(() => expect(root.textContent).toContain('Issue #99 could not be read'));
+    expect(document.querySelector('.new-agent')).toBeNull();
+  });
+
+  it('leest PROJ-45 bij de tracker met een API-koppeling en zet de sleutel in de opdracht', async () => {
+    backend.issueLinks.mockResolvedValue({
+      forgeUrl: 'https://codeberg.org/me/app/issues/{id}',
+      trackers: [{ prefix: 'PROJ', url: 'https://jira.example/browse/{id}', kind: 'jira-dc', base: 'https://jira.example', email: '', allowPrivate: false, key: '', hasKey: true }],
+    });
+    backend.trackerDetails.mockResolvedValue({
+      supported: true, found: true, number: 0, url: 'https://jira.example/browse/PROJ-45', title: 'Fix the login', body: 'Details here.', state: 'open', author: '',
+      key: 'PROJ-45', status: 'In Progress',
+    });
+    await render();
+    void TestBed.inject(WorktreeActions).newAgentFromIssue();
+
+    await answer('proj-45');
+
+    await vi.waitFor(() => expect(document.querySelector('.new-agent')).not.toBeNull());
+
+    expect(backend.trackerDetails).toHaveBeenCalledWith(REPOSITORY.root, 'PROJ-45');
+    expect(backend.issueDetails).not.toHaveBeenCalled();
+    expect(document.querySelector<HTMLTextAreaElement>('.new-agent__task')?.value).toContain('Work on issue PROJ-45: Fix the login');
+    expect(document.querySelector<HTMLInputElement>('.new-agent #new-agent-name')?.value).toBe('issue-proj-45');
+  });
+
+  it('meldt dat de tracker de sleutel weigerde, en opent de dialoog niet', async () => {
+    backend.issueLinks.mockResolvedValue({
+      forgeUrl: '',
+      trackers: [{ prefix: 'PROJ', url: 'https://jira.example/browse/{id}', kind: 'linear', base: '', email: '', allowPrivate: false, key: '', hasKey: true }],
+    });
+    backend.trackerDetails.mockRejectedValue(new AppError('forge_no_access', ''));
+    const root = await render();
+    void TestBed.inject(WorktreeActions).newAgentFromIssue();
+
+    await answer('PROJ-45');
+
+    await vi.waitFor(() => expect(root.textContent).toContain('Issue PROJ-45 could not be read'));
     expect(document.querySelector('.new-agent')).toBeNull();
   });
 

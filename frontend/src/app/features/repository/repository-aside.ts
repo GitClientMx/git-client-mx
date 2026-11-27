@@ -84,7 +84,12 @@ export class RepositoryAside {
       return null;
     }
 
-    return this.details() ?? { supported: true, found: true, number: chosen.item.number, url: chosen.item.url, title: chosen.item.title, body: '', state: 'open', author: chosen.item.author };
+    return (
+      this.details() ?? {
+        supported: true, found: true, number: chosen.item.number, url: chosen.item.url, title: chosen.item.title, body: '', state: 'open',
+        author: chosen.item.author, key: '', status: '',
+      }
+    );
   });
 
   /** De run om als eerste te openen: de mislukte, anders de nieuwste. */
@@ -158,7 +163,7 @@ export class RepositoryAside {
 
     const [details, log] = await Promise.all([
       this.issues.details(number, true).catch(() => null),
-      this.backend.log(root, { all: true, text: `#${number}`, author: '', path: '', content: '', contentRegex: false }, 0, 20).catch(() => null),
+      this.backend.log(root, { all: true, text: `#${number}`, author: '', path: '', content: '', contentRegex: false, hiddenRefs: [], pinnedRefs: [], onlyRefs: [] }, 0, 20).catch(() => null),
     ]);
 
     if (!isCurrent()) {

@@ -18,7 +18,14 @@ const TITLES: Record<RefKind, string> = {
   selector: 'app-ref-chips',
   template: `
     @for (ref of refs(); track ref.kind + ref.name) {
-      <span class="ref" [class]="'ref--' + ref.kind" [class.ref--current]="ref.current" [title]="title(ref)">
+      <span
+        class="ref"
+        [class]="'ref--' + ref.kind"
+        [class.ref--current]="ref.current"
+        [title]="title(ref)"
+        [attr.data-ref]="ref.kind === kinds.RefBranch || ref.kind === kinds.RefRemote ? ref.name : null"
+        [attr.data-ref-kind]="ref.kind"
+      >
         @if (ref.kind === kinds.RefTag) {
           <span aria-hidden="true">◆ </span>
         }

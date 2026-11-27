@@ -32,7 +32,7 @@ function activity(extra: Partial<RepositoryActivity> = {}): RepositoryActivity {
 }
 
 const DETAILS = {
-  supported: true, found: true, number: 7, url: 'https://forge/issues/7', title: 'Crash on start', body: 'It crashes when **offline**.', state: 'open', author: 'ada',
+  supported: true, found: true, number: 7, url: 'https://forge/issues/7', title: 'Crash on start', body: 'It crashes when **offline**.', state: 'open', author: 'ada', key: '', status: '',
 };
 
 describe('RepositoryPage', () => {

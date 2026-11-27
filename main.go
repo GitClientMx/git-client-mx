@@ -230,6 +230,8 @@ func main() {
 	toolServices.Notes = services.NewAgentNotes(notes)
 	// Of een nieuwe agent de onderwerpen van het notitieblok in zijn eerste prompt krijgt, staat per repository in de instellingen.
 	services.KeepNotesSharingIn(notes, store)
+	// Welke branches Historie verbergt en vastpint, staat per repository in de instellingen.
+	services.KeepGraphViewIn(toolServices.History, store)
 	services.GiveNotesTopicsTo(worktrees, notes)
 	// Eén LocalReviewService voor de GUI en de tool reply_to_comment: ze delen het slot op de bestanden van de gesprekken.
 	localReviews := services.NewLocalReviewService(workspace, worktrees)

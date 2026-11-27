@@ -1388,7 +1388,10 @@ export function createFakeBackend(): FakeBackend {
     setRemoteUrl: vi.fn<Backend['setRemoteUrl']>().mockResolvedValue([]),
     removeRemote: vi.fn<Backend['removeRemote']>().mockResolvedValue([]),
     issueDetails: vi.fn<Backend['issueDetails']>().mockResolvedValue({
-      supported: false, found: false, number: 0, url: '', title: '', body: '', state: '', author: '',
+      supported: false, found: false, number: 0, url: '', title: '', body: '', state: '', author: '', key: '', status: '',
+    }),
+    trackerDetails: vi.fn<Backend['trackerDetails']>().mockResolvedValue({
+      supported: false, found: false, number: 0, url: '', title: '', body: '', state: '', author: '', key: '', status: '',
     }),
     saveIssueTrackers: vi.fn<Backend['saveIssueTrackers']>().mockImplementation((_root, trackers) => Promise.resolve(trackers)),
     pullRequestStatus: vi.fn<Backend['pullRequestStatus']>().mockResolvedValue(requestInfo()),
@@ -1446,6 +1449,8 @@ export function createFakeBackend(): FakeBackend {
     coAuthorSuggestions: vi.fn<Backend['coAuthorSuggestions']>().mockResolvedValue([]),
     commitTemplate: vi.fn<Backend['commitTemplate']>().mockResolvedValue(''),
     lastCommitMessage: vi.fn<Backend['lastCommitMessage']>().mockResolvedValue(''),
+    graphView: vi.fn<Backend['graphView']>().mockResolvedValue({ hidden: [], pinned: [], only: [] }),
+    setGraphView: vi.fn<Backend['setGraphView']>().mockResolvedValue(undefined),
     log: vi.fn<Backend['log']>().mockResolvedValue({ entries: [], hasMore: false, graph: true }),
     commitDetails: vi.fn<Backend['commitDetails']>((_root, hash) => Promise.resolve(details(hash))),
     contentMatches: vi.fn<Backend['contentMatches']>().mockResolvedValue([]),

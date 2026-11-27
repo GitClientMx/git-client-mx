@@ -62,6 +62,22 @@ default, and remembered) and **Only agents** appear in the **Filters** panel whe
 The colouring follows the first parents over as many commits as the branch is ahead of its base. A branch that merged other branches in may
 be coloured a little too far. You cannot yet filter on a single chain of agents, and there is no line between a parent and a child branch.
 
+### Hide branches, show one, or pin one to the left
+
+With many branches (agents make a lot of them) the graph gets crowded. Right-click the label of a branch in the list. The menu has three choices:
+
+- **Hide** leaves the branch out of the graph. A commit that is also on a branch you still see stays: hiding only means the branch is no longer a place where the list starts. A local branch is hidden together with the remote branch it follows, otherwise its commits and label would stay in view. The branch you are on can't be hidden.
+- **Show only this** hides every other branch, except the one you are on (and the remote branch it follows). Tags stay.
+- **Pin to the left** keeps the lane of this branch at the left edge of the graph, with the other lanes to its right. Right-click the label again and choose **Unpin from the left**. A pinned branch that is not at a branch tip, because it has been merged into another lane, goes where git puts it.
+
+![The menu of a branch label, with Hide, Show only this and Pin to the left](../../assets/screenshots/history-branch-menu.png)
+
+Above the list a chip says how many branches are hidden (*1 branch hidden*), with **Show all**. The chip is there while **All branches** is on; **Show all** makes every branch visible again and leaves the pins as they are.
+
+![The history after hiding feature/station-search: a chip says 1 branch hidden, with Show all, and the commits of that branch are gone](../../assets/screenshots/history-hidden-branch.png)
+
+The choice is remembered per repository, in the settings of the app, not in the repository itself. Nothing is changed in git: no branch is deleted or moved.
+
 ### The details of a commit
 
 Pick a commit and the bottom half fills in. On the left are two tabs, in a bar that lines up with the bar above the diff:
@@ -204,8 +220,8 @@ tracker, like `PROJ-45` for Jira or Linear, need a one-time setting: run **Issue
 `https://jira.example.com/browse/{id}`. The setting is per repository and stays in the app.
 
 Hover a `#123` link and the tooltip shows the title and whether the issue is open or closed. The app asks the forge once
-per issue; a private repository needs a login for it, like the other forge features. A `PROJ-45` key has no title, because
-trackers like Jira have no interface the app can read.
+per issue; a private repository needs a login for it, like the other forge features. A `PROJ-45` key has a title too once
+you connect the tracker with an API key: see [Jira and Linear issues](../jira-and-linear/).
 
 To start an agent on an issue, run **New agent from issue…** from the command palette (`Ctrl+K`). Type the number (`12`,
 `#12`) or paste the address of the issue. The New agent dialog opens with the issue as a card at the top (its state,
@@ -273,7 +289,7 @@ folders without Claude. See
 ## Under the hood
 
 The list is `git log --date-order --decorate=full`, with `--branches --remotes --tags` when **All branches**
-is on. The filters are `--grep`, `--author` and `-- <path>`, all with `--fixed-strings` and
+is on (and `--exclude=<branch>` in front of them for each hidden branch). The filters are `--grep`, `--author` and `-- <path>`, all with `--fixed-strings` and
 `--regexp-ignore-case`. **Search changes** adds `-S<text>` or `-G<regex>`. The details are `git show
 --no-patch`. CI status is read from the forge's HTTP API, not from git.
 

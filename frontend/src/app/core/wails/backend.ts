@@ -145,6 +145,7 @@ import {
   IgnoreReason,
   IgnoreResult,
   IgnoreScope,
+  GraphView,
   HistoryQuery,
   HistoryService,
   IssueDetails,
@@ -388,6 +389,7 @@ export type {
   StructureSpan,
   IgnoreReason,
   IgnoreResult,
+  GraphView,
   HistoryQuery,
   Hunk,
   Identity,
@@ -1364,6 +1366,18 @@ export class Backend {
     return call(() => (signal === undefined ? promise : promise.cancelOn(signal)));
   }
 
+  /** Welke branches Historie in deze repository verbergt en vastpint, als volledige refnamen. */
+  graphView(root: string): Promise<GraphView> {
+
+    return call(() => HistoryService.GraphView(root));
+  }
+
+  /** Bewaart welke branches Historie verbergt en vastpint. */
+  setGraphView(root: string, view: GraphView): Promise<void> {
+
+    return call(() => HistoryService.SetGraphView(root, view));
+  }
+
   /** De bestanden in een commit waarvan de wijziging past bij een zoekopdracht in de inhoud (HistoryQuery.content). */
   contentMatches(root: string, hash: string, content: string, regex: boolean): Promise<string[]> {
 
@@ -1629,6 +1643,12 @@ export class Backend {
   issueDetails(root: string, number: number): Promise<IssueDetails> {
 
     return call(() => IssueService.Details(root, number));
+  }
+
+  /** Leest een issue bij een tracker buiten de forge (Jira of Linear, met de sleutel uit de kluis): titel, stand en beschrijving. */
+  trackerDetails(root: string, key: string): Promise<IssueDetails> {
+
+    return call(() => IssueService.TrackerDetails(root, key));
   }
 
   /** De remotes van de repository met hun adressen (zonder wachtwoord of token), op naam. */

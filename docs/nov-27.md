@@ -212,7 +212,7 @@ Voorstel, per regel twee punten die elkaar niet raken:
   één merge.
 - **Raakt:** `features/history/*`.
 
-### H5. Branches in de graph verbergen, alleen één tonen, en vastpinnen (S tot M)
+### H5. Branches in de graph verbergen, alleen één tonen, en vastpinnen (S tot M) — gedaan (27 nov. 2026)
 
 - **Waarom:** GitKraken (vastpinnen sinds 11.10) en Fork laten je branches verbergen, één branch
   alleen tonen ("solo"), of een branch links in de graph vastzetten. Met veel agent-branches is de
@@ -229,6 +229,18 @@ Voorstel, per regel twee punten die elkaar niet raken:
 - **Klaar als:** er zijn Go-tests voor de query met verborgen refs en Vitest voor de chip en het
   vastpinnen.
 - **Raakt:** `history.go`, `features/history/*`, de instellingen.
+- **Gedaan:** `HistoryQuery.HiddenRefs` en `PinnedRefs` (volledige refnamen). Verborgen refs gaan als `--exclude=<naam>` vóór
+  `--branches` en `--remotes` mee (`git.LogOptions.Hidden`); HEAD gaat altijd mee, dus de huidige branch blijft staan. Vastpinnen:
+  `git.Graph.Pin` houdt de meest linkse banen vrij voor de tips van de vastgepinde branches. De keuze staat per repository in
+  `settings.GraphViews` (`internal/settings/graphview.go`, aparte struct) en gaat via `HistoryService.GraphView` en `SetGraphView`.
+  Frontend: `GraphViewStore`, rechtsklik op een branchlabel in de lijst (menu **Hide**, **Show only this**, **Pin to the left** /
+  **Unpin from the left**) en een chip "N branches hidden" met **Show all**. Een lokale branch gaat samen met de remote branch die hij
+  volgt weg, anders blijft hij door die remote in beeld. Pagina: `history.md`, met twee screenshots.
+  - **Show only this** bewaart een korte lijst zichtbare branches (`HistoryQuery.OnlyRefs`, `GraphView.Only`; startpunten via `for-each-ref`, niet `--glob`)
+    in plaats van elke andere branch als verborgen te noemen: dat paste niet boven `maxViewRefs` (500). Hoogstens 20 branches.
+  - **Niet gedaan:** tags worden niet verborgen (**Show only this** laat ze staan); er is geen menu op een branch buiten de graph
+    (de Branches-pagina); een vastgepinde branch die geen tip is, maar al door een andere baan loopt, krijgt zijn baan niet links;
+    slepen (H4) volgt.
 
 ### H6. Gestapelde pull requests (M tot L)
 
@@ -402,7 +414,17 @@ Voorstel, per regel twee punten die elkaar niet raken:
   architectuur de juiste installer kiest. **Nog niet bewezen:** een echte workflow-run (met `makensis`) en
   een installatie op een ARM-apparaat.
 
-### H12. Jira en Linear met API (M)
+### H12. Jira en Linear met API (M) — gedaan (27 nov. 2026)
+
+- **Gedaan:** `forge.Tracker` (`internal/forge/tracker.go`) leest een issue van Jira Cloud (API 3, e-mail en token),
+  Jira Data Center (API 2, Bearer) en Linear (GraphQL, sleutel zonder Bearer); `IssueService.TrackerDetails`
+  (`internal/services/issues.go`) zoekt de tracker op voorvoegsel en haalt de sleutel uit de kluis onder de host
+  (`api.linear.app` voor Linear). `settings.IssueTracker` heeft `kind`, `base`, `email` en `allowPrivate`; de sleutel zelf
+  staat alleen in de kluis. De dialoog Issue trackers heeft per regel een koppeling; `LinkedText` (tooltip) en New agent
+  from issue (`PROJ-45`) gebruiken haar. De tekst gaat door `redact.Secrets`. Een privé-adres mag alleen met
+  `allowPrivate` na een bevestiging in de dialoog. Handleiding: `jira-and-linear.md`.
+  Niet gedaan: de beschrijving van Jira Cloud (ADF, geen platte tekst), Trello, zoeken of lijsten, en screenshots van de
+  nieuwe dialoog. Alleen een echte Jira of Linear bewijst dat de antwoordvormen kloppen.
 
 - **Waarom:** GitKraken haalt titel en stand op uit Jira, Linear en Trello. Wij maken `PROJ-45` alleen
   klikbaar.

@@ -240,6 +240,7 @@ export {
     GitInfo,
     GraphEdge,
     GraphRow,
+    GraphView,
     Handover,
     HandoverPart,
     Head,

@@ -5289,6 +5289,55 @@ export class GraphRow {
 }
 
 /**
+ * GraphView is welke branches de graph van Historie verbergt en welke hij links vastpint, als volledige refnamen
+ * ("refs/heads/x", "refs/remotes/origin/x"). De frontend zet ze in HistoryQuery.
+ */
+export class GraphView {
+    "hidden": string[];
+    "pinned": string[];
+
+    /**
+     * Only zijn de branches die als enige getoond worden ("Show only this"); leeg: alle branches min Hidden.
+     */
+    "only": string[];
+
+    /** Creates a new GraphView instance. */
+    constructor($$source: Partial<GraphView> = {}) {
+        if (!("hidden" in $$source)) {
+            this["hidden"] = [];
+        }
+        if (!("pinned" in $$source)) {
+            this["pinned"] = [];
+        }
+        if (!("only" in $$source)) {
+            this["only"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new GraphView instance from a string or object.
+     */
+    static createFrom($$source: any = {}): GraphView {
+        const $$createField0_0 = $$createType6;
+        const $$createField1_0 = $$createType6;
+        const $$createField2_0 = $$createType6;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("hidden" in $$parsedSource) {
+            $$parsedSource["hidden"] = $$createField0_0($$parsedSource["hidden"]);
+        }
+        if ("pinned" in $$parsedSource) {
+            $$parsedSource["pinned"] = $$createField1_0($$parsedSource["pinned"]);
+        }
+        if ("only" in $$parsedSource) {
+            $$parsedSource["only"] = $$createField2_0($$parsedSource["only"]);
+        }
+        return new GraphView($$parsedSource as Partial<GraphView>);
+    }
+}
+
+/**
  * Handover is de overdrachtsnotitie voor een agent.
  */
 export class Handover {
@@ -5565,6 +5614,24 @@ export class HistoryQuery {
     "content": string;
     "contentRegex": boolean;
 
+    /**
+     * HiddenRefs zijn volledige namen van branches ("refs/heads/x" of "refs/remotes/origin/x") die niet als
+     * startpunt van git log meegaan, bij All. Een commit die ook op een zichtbare branch zit, blijft staan. De
+     * branch waar HEAD op staat gaat altijd mee.
+     */
+    "hiddenRefs": string[];
+
+    /**
+     * PinnedRefs zijn volledige namen van branches die hun baan links in de graph houden, de eerste het meest links.
+     */
+    "pinnedRefs": string[];
+
+    /**
+     * OnlyRefs zijn volledige namen van branches die samen met HEAD en de tags als enige startpunt dienen, bij All; leeg: alle
+     * branches (min HiddenRefs). Dit is "Show only this", dat bij veel branches niet als lijst van verborgen refs past.
+     */
+    "onlyRefs": string[];
+
     /** Creates a new HistoryQuery instance. */
     constructor($$source: Partial<HistoryQuery> = {}) {
         if (!("all" in $$source)) {
@@ -5585,6 +5652,15 @@ export class HistoryQuery {
         if (!("contentRegex" in $$source)) {
             this["contentRegex"] = false;
         }
+        if (!("hiddenRefs" in $$source)) {
+            this["hiddenRefs"] = [];
+        }
+        if (!("pinnedRefs" in $$source)) {
+            this["pinnedRefs"] = [];
+        }
+        if (!("onlyRefs" in $$source)) {
+            this["onlyRefs"] = [];
+        }
 
         Object.assign(this, $$source);
     }
@@ -5593,7 +5669,19 @@ export class HistoryQuery {
      * Creates a new HistoryQuery instance from a string or object.
      */
     static createFrom($$source: any = {}): HistoryQuery {
+        const $$createField6_0 = $$createType6;
+        const $$createField7_0 = $$createType6;
+        const $$createField8_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("hiddenRefs" in $$parsedSource) {
+            $$parsedSource["hiddenRefs"] = $$createField6_0($$parsedSource["hiddenRefs"]);
+        }
+        if ("pinnedRefs" in $$parsedSource) {
+            $$parsedSource["pinnedRefs"] = $$createField7_0($$parsedSource["pinnedRefs"]);
+        }
+        if ("onlyRefs" in $$parsedSource) {
+            $$parsedSource["onlyRefs"] = $$createField8_0($$parsedSource["onlyRefs"]);
+        }
         return new HistoryQuery($$parsedSource as Partial<HistoryQuery>);
     }
 }
@@ -6242,6 +6330,16 @@ export class IssueDetails {
     "state": string;
     "author": string;
 
+    /**
+     * Key is de sleutel bij een tracker buiten de forge (PROJ-45); leeg bij een issue van de forge. Number is dan 0.
+     */
+    "key": string;
+
+    /**
+     * Status is de stand zoals de tracker hem toont ("In Progress"); leeg bij een issue van de forge.
+     */
+    "status": string;
+
     /** Creates a new IssueDetails instance. */
     constructor($$source: Partial<IssueDetails> = {}) {
         if (!("supported" in $$source)) {
@@ -6267,6 +6365,12 @@ export class IssueDetails {
         }
         if (!("author" in $$source)) {
             this["author"] = "";
+        }
+        if (!("key" in $$source)) {
+            this["key"] = "";
+        }
+        if (!("status" in $$source)) {
+            this["status"] = "";
         }
 
         Object.assign(this, $$source);
@@ -6425,11 +6529,43 @@ export class IssueResult {
 }
 
 /**
- * IssueTracker is een tracker buiten de forge. URL bevat {id}, dat de hele sleutel wordt (PROJ-45).
+ * IssueTracker is een tracker buiten de forge. URL bevat {id}, dat de hele sleutel wordt (PROJ-45). Met Kind leest de app
+ * ook de titel en de stand (zie TrackerDetails); de sleutel daarvoor staat in de kluis, per host.
  */
 export class IssueTracker {
     "prefix": string;
     "url": string;
+
+    /**
+     * Kind is "jira-cloud", "jira-dc" of "linear"; leeg voor alleen een link.
+     */
+    "kind": string;
+
+    /**
+     * Base is het adres van Jira, zoals https://acme.atlassian.net; leeg voor Linear.
+     */
+    "base": string;
+
+    /**
+     * Email hoort bij het API-token van Jira Cloud.
+     */
+    "email": string;
+
+    /**
+     * AllowPrivate: de gebruiker bevestigde dat deze tracker op een privé-adres staat en de app er mag vragen.
+     */
+    "allowPrivate": boolean;
+
+    /**
+     * Key is de API-sleutel van de tracker die de gebruiker nu intikte. Alleen bij SaveTrackers: leeg laat de sleutel in de kluis staan, en
+     * de app geeft hem nooit terug.
+     */
+    "key": string;
+
+    /**
+     * HasKey: er staat een sleutel voor de host van deze tracker in de kluis. Alleen in wat de app teruggeeft.
+     */
+    "hasKey": boolean;
 
     /** Creates a new IssueTracker instance. */
     constructor($$source: Partial<IssueTracker> = {}) {
@@ -6438,6 +6574,24 @@ export class IssueTracker {
         }
         if (!("url" in $$source)) {
             this["url"] = "";
+        }
+        if (!("kind" in $$source)) {
+            this["kind"] = "";
+        }
+        if (!("base" in $$source)) {
+            this["base"] = "";
+        }
+        if (!("email" in $$source)) {
+            this["email"] = "";
+        }
+        if (!("allowPrivate" in $$source)) {
+            this["allowPrivate"] = false;
+        }
+        if (!("key" in $$source)) {
+            this["key"] = "";
+        }
+        if (!("hasKey" in $$source)) {
+            this["hasKey"] = false;
         }
 
         Object.assign(this, $$source);

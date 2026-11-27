@@ -163,6 +163,8 @@ type data struct {
 	IssueTrackers map[string][]IssueTracker `json:"issueTrackers,omitempty"`
 	// ShareNotes is per repository (zie repositoryKey) of de notes van agents bij een release meegaan.
 	ShareNotes map[string]bool `json:"shareNotes,omitempty"`
+	// GraphViews is per repository (zie repositoryKey) welke branches de graph van Historie verbergt en vastpint (zie graphview.go).
+	GraphViews map[string]GraphView `json:"graphViews,omitempty"`
 	// ConfirmSend is per repository (zie repositoryKey) of de app eerst laat zien en bevestigen wat er naar Claude gaat.
 	ConfirmSend map[string]bool `json:"confirmSend,omitempty"`
 	// SecretDismissals is per repository (zie repositoryKey) de sleutels van regels waarvan de gebruiker zei dat het geen
@@ -181,6 +183,15 @@ type data struct {
 type IssueTracker struct {
 	Prefix string `json:"prefix"`
 	URL    string `json:"url"`
+	// Kind is de optionele API-koppeling: "jira-cloud", "jira-dc" of "linear"; leeg voor alleen een link. De sleutel
+	// staat in de kluis, nooit hier.
+	Kind string `json:"kind,omitempty"`
+	// Base is het adres van Jira (https://acme.atlassian.net); leeg voor Linear.
+	Base string `json:"base,omitempty"`
+	// Email hoort bij het API-token van Jira Cloud.
+	Email string `json:"email,omitempty"`
+	// AllowPrivate: de gebruiker bevestigde dat deze tracker op een privé-adres staat en de app er mag vragen.
+	AllowPrivate bool `json:"allowPrivate,omitempty"`
 }
 
 // IssueTrackers zijn de trackers van de repository met hoofdwerkmap repository, in de volgorde van de gebruiker.

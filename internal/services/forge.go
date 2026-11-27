@@ -77,6 +77,8 @@ type ForgeService struct {
 	userAgent string
 	now       func() time.Time
 	notifier  Notifier
+	// trackerBase vervangt in tests het adres van de GraphQL-API van Linear; leeg in de app.
+	trackerBase string
 	// poll is hoe vaak de poller van de tab Repository vraagt; tests zetten hem korter.
 	poll activityPoll
 
