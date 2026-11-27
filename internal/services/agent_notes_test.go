@@ -89,3 +89,35 @@ func TestNotesServiceEditAndDelete(t *testing.T) {
 		t.Errorf("list = %+v", list)
 	}
 }
+
+func TestNotesServiceAdd(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	dir := e.root
+	notes := NewNotesService(e.workspace)
+	agent := NewAgentNotes(notes)
+	ctx := t.Context()
+
+	added, err := notes.Add(ctx, dir, "  Build  ", "run task build first")
+	if err != nil || added.ID == "" || added.Topic != "Build" || added.Agent != "" || added.Created.IsZero() {
+		t.Fatalf("Add = %+v, %v", added, err)
+	}
+	if _, err := notes.Add(ctx, dir, "BUILD", "other"); err == nil {
+		t.Error("een onderwerp dat al bestaat hoort af te vallen")
+	}
+	if _, err := notes.Add(ctx, dir, "", "x"); err == nil {
+		t.Error("een notitie zonder onderwerp hoort af te vallen")
+	}
+	if _, err := notes.Add(ctx, dir, "x", strings.Repeat("a", MaxNoteText+1)); err == nil {
+		t.Error("een te lange notitie hoort af te vallen")
+	}
+
+	// Een agent ziet de notitie van de gebruiker.
+	if found, err := agent.Find(ctx, dir, "build"); err != nil || len(found) != 1 || found[0].ID != added.ID {
+		t.Errorf("Find = %+v, %v", found, err)
+	}
+	if list, _ := notes.List(ctx, dir); len(list) != 1 {
+		t.Errorf("list = %+v", list)
+	}
+}

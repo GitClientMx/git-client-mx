@@ -53,7 +53,7 @@ type notesFile struct {
 	Notes []AgentNote `json:"notes"`
 }
 
-// NotesService is de kant van het notitieblok die de gebruiker ziet: lijst, bewerken en verwijderen.
+// NotesService is de kant van het notitieblok die de gebruiker ziet: lijst, toevoegen, bewerken en verwijderen.
 type NotesService struct {
 	workspace *Workspace
 
@@ -77,6 +77,36 @@ func (s *NotesService) List(ctx context.Context, root string) ([]AgentNote, erro
 	}
 
 	return sortedNotes(file.Notes), nil
+}
+
+// Add voegt een notitie van de gebruiker toe. Net als bij Update is de gebruiker geen agent: geen redactie, een lege agentnaam,
+// wel dezelfde grenzen. Een onderwerp dat er al is, is een fout: bewerk die notitie dan.
+func (s *NotesService) Add(ctx context.Context, root, topic, text string) (AgentNote, error) {
+	topic, text, err := checkNote(topic, text)
+	if err != nil {
+		return AgentNote{}, err
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	file, path, err := s.read(ctx, root)
+	if err != nil {
+		return AgentNote{}, err
+	}
+
+	if slices.ContainsFunc(file.Notes, func(n AgentNote) bool { return sameTopic(n.Topic, topic) }) {
+		return AgentNote{}, invalidArgument("another note already has this topic")
+	}
+	if len(file.Notes) >= MaxNotes {
+		return AgentNote{}, invalidArgument(fmt.Sprintf("the notebook is full (%d notes): delete some first", MaxNotes))
+	}
+
+	now := time.Now().UTC()
+	note := AgentNote{ID: feedbackID() + feedbackID(), Topic: topic, Text: text, Created: now, Updated: now}
+	file.Notes = append(file.Notes, note)
+
+	return note, writeNotes(path, file)
 }
 
 // Update bewaart een bewerkte notitie van de gebruiker. De gebruiker is geen agent: geen redactie, wel dezelfde grenzen.

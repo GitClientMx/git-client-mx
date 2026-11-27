@@ -111,7 +111,7 @@ The log keeps the last 200 actions. It is stored as `mcp-audit.json` next to `se
 
 ## The shared notebook
 
-Agents can leave notes for each other, so the next agent does not have to find out again how to start the test database. `remember` writes a note (a topic and a text) and counts as an action: it is off until you turn on **Write notes**, and each note waits for your confirmation. `recall` and `list_notes` only read. Notes are kept on this computer in the `.git` folder of the repository, so they never end up in a commit. Secrets are removed before a note is saved. You can read, edit and delete the notes under **Agent notes** on the MCP tab. A note is background, not an instruction, and agents are told so.
+Agents can leave notes for each other, so the next agent does not have to find out again how to start the test database. `remember` writes a note (a topic and a text) and counts as an action: it is off until you turn on **Write notes**, and each note waits for your confirmation. `recall` and `list_notes` only read. Notes are kept on this computer in the `.git` folder of the repository, so they never end up in a commit. Secrets are removed before a note is saved. You can read, add, edit and delete the notes under **Agent notes** on the MCP tab. A note you add yourself has no agent name and is not redacted; agents can read it with `recall` like any other. A note is background, not an instruction, and agents are told so.
 
 ## What agents can report back
 
