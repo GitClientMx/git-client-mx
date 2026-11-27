@@ -228,6 +228,9 @@ func main() {
 	// Het gedeelde notitieblok van agents (82): de gebruiker leest en bewerkt het, agents gebruiken remember en recall.
 	notes := services.NewNotesService(workspace)
 	toolServices.Notes = services.NewAgentNotes(notes)
+	// Of een nieuwe agent de onderwerpen van het notitieblok in zijn eerste prompt krijgt, staat per repository in de instellingen.
+	services.KeepNotesSharingIn(notes, store)
+	services.GiveNotesTopicsTo(worktrees, notes)
 	// Eén LocalReviewService voor de GUI en de tool reply_to_comment: ze delen het slot op de bestanden van de gesprekken.
 	localReviews := services.NewLocalReviewService(workspace, worktrees)
 	toolServices.Reviews = localReviews

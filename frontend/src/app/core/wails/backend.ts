@@ -2460,6 +2460,18 @@ export class Backend {
     return call(() => NotesService.List(root));
   }
 
+  /** Of een nieuwe agent de onderwerpen van het notitieblok in zijn eerste prompt krijgt; standaard niet. */
+  agentNotesShared(root: string): Promise<boolean> {
+
+    return call(() => NotesService.ShareWithAgents(root));
+  }
+
+  /** Zet aan of uit dat een nieuwe agent de onderwerpen van het notitieblok krijgt. Geldt voor agents die daarna starten. */
+  setAgentNotesShared(root: string, on: boolean): Promise<void> {
+
+    return call(() => NotesService.SetShareWithAgents(root, on));
+  }
+
   /** Voegt een notitie van de gebruiker toe. */
   addAgentNote(root: string, topic: string, text: string): Promise<AgentNote> {
 

@@ -597,7 +597,9 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 - **Nu:** `agent_notes.go`, `internal/mcp/tools_notes.go`, `features/settings/agent-notes.ts`. De
   gebruiker kan notities lezen, toevoegen, bewerken, wissen en het CLAUDE.md inlezen (alleen die richting).
 - **Open:**
-  - Eerst vragen: notities automatisch meegeven aan nieuwe agents.
+  - Gebouwd 27 nov. 2026: notities automatisch meegeven aan nieuwe agents, na de vraag: alleen de onderwerpen (hoogstens 25,
+    nooit de tekst), per repository, standaard uit (`NotesService.ShareWithAgents`, `WorktreeService.withNotes`, schakelaar bij
+    Agent notes).
   - De resource `gitmx://notes` hangt af van MCP-resources (zie G).
 
 ### F83. Een overdracht tussen agents ([agents slimmer](nice/agents-slimmer.md))

@@ -1374,6 +1374,8 @@ export function createFakeBackend(): FakeBackend {
     reviewThreads: vi.fn<Backend['reviewThreads']>().mockResolvedValue({ supported: false, found: false, number: 0, url: '', name: 'pull request', threads: [] }),
     sendReviewComments: vi.fn<Backend['sendReviewComments']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
     agentNotes: vi.fn<Backend['agentNotes']>().mockResolvedValue([]),
+    agentNotesShared: vi.fn<Backend['agentNotesShared']>().mockResolvedValue(false),
+    setAgentNotesShared: vi.fn<Backend['setAgentNotesShared']>().mockResolvedValue(undefined),
     addAgentNote: vi.fn<Backend['addAgentNote']>().mockResolvedValue(agentNote()),
     importClaudeMd: vi.fn<Backend['importClaudeMd']>().mockResolvedValue(agentNote()),
     updateAgentNote: vi.fn<Backend['updateAgentNote']>().mockResolvedValue(agentNote()),

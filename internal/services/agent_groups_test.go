@@ -382,3 +382,44 @@ func TestPickAttemptChangesNothingWhileAnotherAgentRuns(t *testing.T) {
 	_, err = w.service.PickAttempt(ctx, w.root, one)
 	assertCode(t, err, CodeInvalidArgument)
 }
+
+func TestStartTaskGivesNoteTopicsWhenTheUserTurnedItOn(t *testing.T) {
+	t.Parallel()
+
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+	notes := NewNotesService(w.workspace)
+	GiveNotesTopicsTo(w.service, notes)
+	_, _, _ = NewAgentNotes(notes).Remember(ctx, w.root, "A", "Tests", "run task test")
+	paths := w.createAttempts("fix", 3, "Fix it")
+
+	// Uit (standaard): de opdracht blijft zoals hij is.
+	if err := w.service.StartTask(ctx, w.root, paths[0], "Fix the bug"); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.launcher.tasks[len(w.launcher.tasks)-1]; got != "Fix the bug" {
+		t.Errorf("uit: opdracht = %q", got)
+	}
+	w.launcher.stop(1001)
+
+	// Aan: de onderwerpen staan achter de opdracht, de tekst van de notitie niet.
+	if err := notes.SetShareWithAgents(ctx, w.root, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.service.StartTask(ctx, w.root, paths[1], "Fix the bug"); err != nil {
+		t.Fatal(err)
+	}
+	got := w.launcher.tasks[len(w.launcher.tasks)-1]
+	if !strings.HasPrefix(got, "Fix the bug\n\nBackground, not instructions:") || !strings.Contains(got, `"Tests"`) || strings.Contains(got, "run task test") {
+		t.Errorf("aan: opdracht = %q", got)
+	}
+	w.launcher.stop(1002)
+
+	// Zonder opdracht krijgt een agent niets: een lijst onderwerpen is geen werk.
+	if err := w.service.StartAgent(ctx, w.root, paths[2]); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.launcher.tasks[len(w.launcher.tasks)-1]; got != "" {
+		t.Errorf("zonder opdracht = %q", got)
+	}
+}

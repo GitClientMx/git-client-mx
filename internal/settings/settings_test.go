@@ -300,3 +300,28 @@ func TestCorruptSettingsFileIsSetAsideInsteadOfOverwritten(t *testing.T) {
 		t.Errorf("corrupt copy = %q (%v), want the original bytes", content, err)
 	}
 }
+
+func TestNotesToAgentsPerRepository(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	store := NewStore(path)
+	repo := filepath.Join(t.TempDir(), "Repo")
+
+	if on, err := store.NotesToAgents(repo); err != nil || on {
+		t.Fatalf("NotesToAgents zonder instelling = %v, %v; hoort uit", on, err)
+	}
+	if err := store.SetNotesToAgents(repo, true); err != nil {
+		t.Fatal(err)
+	}
+	if on, _ := NewStore(path).NotesToAgents(repo); !on {
+		t.Error("NotesToAgents na heropenen hoort aan")
+	}
+	if on, _ := store.NotesToAgents(filepath.Join(t.TempDir(), "Other")); on {
+		t.Error("een andere repository hoort uit te blijven")
+	}
+	if err := store.SetNotesToAgents(repo, false); err != nil {
+		t.Fatal(err)
+	}
+	if on, _ := NewStore(path).NotesToAgents(repo); on {
+		t.Error("NotesToAgents na uitzetten hoort uit")
+	}
+}
