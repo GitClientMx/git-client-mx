@@ -8,7 +8,7 @@ import { RepositoryStore } from './repository-store';
 
 const ROOT = REPOSITORY.root;
 /** De zoekopdracht van een repository zonder filters, met alle branches. */
-const QUERY = { all: true, text: '', author: '', path: '', content: '', contentRegex: false, hiddenRefs: [], pinnedRefs: [] };
+const QUERY = { all: true, text: '', author: '', path: '', content: '', contentRegex: false, hiddenRefs: [], pinnedRefs: [], onlyRefs: [] };
 
 describe('HistoryStore', () => {
   let backend: FakeBackend;

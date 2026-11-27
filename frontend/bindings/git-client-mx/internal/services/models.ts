@@ -5296,6 +5296,11 @@ export class GraphView {
     "hidden": string[];
     "pinned": string[];
 
+    /**
+     * Only zijn de branches die als enige getoond worden ("Show only this"); leeg: alle branches min Hidden.
+     */
+    "only": string[];
+
     /** Creates a new GraphView instance. */
     constructor($$source: Partial<GraphView> = {}) {
         if (!("hidden" in $$source)) {
@@ -5303,6 +5308,9 @@ export class GraphView {
         }
         if (!("pinned" in $$source)) {
             this["pinned"] = [];
+        }
+        if (!("only" in $$source)) {
+            this["only"] = [];
         }
 
         Object.assign(this, $$source);
@@ -5314,12 +5322,16 @@ export class GraphView {
     static createFrom($$source: any = {}): GraphView {
         const $$createField0_0 = $$createType6;
         const $$createField1_0 = $$createType6;
+        const $$createField2_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("hidden" in $$parsedSource) {
             $$parsedSource["hidden"] = $$createField0_0($$parsedSource["hidden"]);
         }
         if ("pinned" in $$parsedSource) {
             $$parsedSource["pinned"] = $$createField1_0($$parsedSource["pinned"]);
+        }
+        if ("only" in $$parsedSource) {
+            $$parsedSource["only"] = $$createField2_0($$parsedSource["only"]);
         }
         return new GraphView($$parsedSource as Partial<GraphView>);
     }
@@ -5614,6 +5626,12 @@ export class HistoryQuery {
      */
     "pinnedRefs": string[];
 
+    /**
+     * OnlyRefs zijn volledige namen van branches die samen met HEAD en de tags als enige startpunt dienen, bij All; leeg: alle
+     * branches (min HiddenRefs). Dit is "Show only this", dat bij veel branches niet als lijst van verborgen refs past.
+     */
+    "onlyRefs": string[];
+
     /** Creates a new HistoryQuery instance. */
     constructor($$source: Partial<HistoryQuery> = {}) {
         if (!("all" in $$source)) {
@@ -5640,6 +5658,9 @@ export class HistoryQuery {
         if (!("pinnedRefs" in $$source)) {
             this["pinnedRefs"] = [];
         }
+        if (!("onlyRefs" in $$source)) {
+            this["onlyRefs"] = [];
+        }
 
         Object.assign(this, $$source);
     }
@@ -5650,12 +5671,16 @@ export class HistoryQuery {
     static createFrom($$source: any = {}): HistoryQuery {
         const $$createField6_0 = $$createType6;
         const $$createField7_0 = $$createType6;
+        const $$createField8_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("hiddenRefs" in $$parsedSource) {
             $$parsedSource["hiddenRefs"] = $$createField6_0($$parsedSource["hiddenRefs"]);
         }
         if ("pinnedRefs" in $$parsedSource) {
             $$parsedSource["pinnedRefs"] = $$createField7_0($$parsedSource["pinnedRefs"]);
+        }
+        if ("onlyRefs" in $$parsedSource) {
+            $$parsedSource["onlyRefs"] = $$createField8_0($$parsedSource["onlyRefs"]);
         }
         return new HistoryQuery($$parsedSource as Partial<HistoryQuery>);
     }

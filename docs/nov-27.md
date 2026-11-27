@@ -218,6 +218,8 @@ Voorstel, per regel twee punten die elkaar niet raken:
   Frontend: `GraphViewStore`, rechtsklik op een branchlabel in de lijst (menu **Hide**, **Show only this**, **Pin to the left** /
   **Unpin from the left**) en een chip "N branches hidden" met **Show all**. Een lokale branch gaat samen met de remote branch die hij
   volgt weg, anders blijft hij door die remote in beeld. Pagina: `history.md`, met twee screenshots.
+  - **Show only this** bewaart een korte lijst zichtbare branches (`HistoryQuery.OnlyRefs`, `GraphView.Only`; startpunten via `for-each-ref`, niet `--glob`)
+    in plaats van elke andere branch als verborgen te noemen: dat paste niet boven `maxViewRefs` (500). Hoogstens 20 branches.
   - **Niet gedaan:** tags worden niet verborgen (**Show only this** laat ze staan); er is geen menu op een branch buiten de graph
     (de Branches-pagina); een vastgepinde branch die geen tip is, maar al door een andere baan loopt, krijgt zijn baan niet links;
     slepen (H4) volgt.

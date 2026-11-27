@@ -63,7 +63,7 @@ describe('HistoryPage, branches in the graph', () => {
   }
 
   it('toont de chip met het aantal verborgen branches en geeft ze mee aan de log', async () => {
-    backend.graphView.mockResolvedValue({ hidden: [FEATURE, ORIGIN_MAIN], pinned: [] });
+    backend.graphView.mockResolvedValue({ hidden: [FEATURE, ORIGIN_MAIN], pinned: [], only: [] });
 
     const root = await render();
 
@@ -75,7 +75,7 @@ describe('HistoryPage, branches in the graph', () => {
   });
 
   it('laadt bij het openen met verborgen branches de log één keer, al gefilterd', async () => {
-    backend.graphView.mockResolvedValue({ hidden: [FEATURE, ORIGIN_MAIN], pinned: ['refs/heads/main'] });
+    backend.graphView.mockResolvedValue({ hidden: [FEATURE, ORIGIN_MAIN], pinned: ['refs/heads/main'], only: [] });
 
     const root = await render();
 
@@ -87,7 +87,7 @@ describe('HistoryPage, branches in the graph', () => {
   });
 
   it('zegt "1 branch" bij één verborgen branch, en toont geen chip zonder', async () => {
-    backend.graphView.mockResolvedValue({ hidden: [FEATURE], pinned: [] });
+    backend.graphView.mockResolvedValue({ hidden: [FEATURE], pinned: [], only: [] });
 
     const root = await render();
 
@@ -99,7 +99,7 @@ describe('HistoryPage, branches in the graph', () => {
   });
 
   it('Show all toont alles weer, bewaart dat en laadt de log opnieuw', async () => {
-    backend.graphView.mockResolvedValue({ hidden: [FEATURE, ORIGIN_MAIN], pinned: ['refs/heads/main'] });
+    backend.graphView.mockResolvedValue({ hidden: [FEATURE, ORIGIN_MAIN], pinned: ['refs/heads/main'], only: [] });
 
     const root = await render();
 
@@ -109,7 +109,7 @@ describe('HistoryPage, branches in the graph', () => {
 
     showAll?.click();
 
-    await vi.waitFor(() => expect(backend.setGraphView).toHaveBeenLastCalledWith(REPOSITORY.root, { hidden: [], pinned: ['refs/heads/main'] }));
+    await vi.waitFor(() => expect(backend.setGraphView).toHaveBeenLastCalledWith(REPOSITORY.root, { hidden: [], pinned: ['refs/heads/main'], only: [] }));
     await vi.waitFor(() =>
       expect(backend.log).toHaveBeenLastCalledWith(REPOSITORY.root, expect.objectContaining({ hiddenRefs: [], pinnedRefs: ['refs/heads/main'] }), 0, PAGE_SIZE, expect.any(AbortSignal)),
     );
@@ -121,7 +121,7 @@ describe('HistoryPage, branches in the graph', () => {
     await openBranchMenu(root, 'feature');
     menuItem('Hide')?.click();
 
-    await vi.waitFor(() => expect(backend.setGraphView).toHaveBeenLastCalledWith(REPOSITORY.root, { hidden: [FEATURE], pinned: [] }));
+    await vi.waitFor(() => expect(backend.setGraphView).toHaveBeenLastCalledWith(REPOSITORY.root, { hidden: [FEATURE], pinned: [], only: [] }));
     await vi.waitFor(() => expect(chip(root)?.textContent).toContain('1 branch'));
   });
 
@@ -143,7 +143,47 @@ describe('HistoryPage, branches in the graph', () => {
     menuItem('Show only this')?.click();
 
     // main is de huidige branch en blijft, met origin/main die hij volgt; release gaat weg.
-    await vi.waitFor(() => expect(backend.setGraphView).toHaveBeenLastCalledWith(REPOSITORY.root, { hidden: ['refs/heads/release'], pinned: [] }));
+    await vi.waitFor(() => expect(backend.setGraphView).toHaveBeenLastCalledWith(REPOSITORY.root, { hidden: [], pinned: [], only: [FEATURE, 'refs/heads/main', ORIGIN_MAIN] }));
+  });
+
+  it('bewaart Show only this als lijst van zichtbare branches, ook bij meer dan 500 branches', async () => {
+    const template = branchList().branches[1];
+
+    backend.branches.mockResolvedValue({
+      ...branchList(),
+      branches: [...branchList().branches, ...Array.from({ length: 600 }, (_, i) => ({ ...template, name: `bulk/${i}`, current: false }))],
+    });
+
+    const root = await render();
+
+    await openBranchMenu(root, 'feature');
+    menuItem('Show only this')?.click();
+
+    // Een korte lijst die blijft staan, geen lijst van 600 verborgen branches die de backend zou weigeren.
+    await vi.waitFor(() => expect(backend.setGraphView).toHaveBeenLastCalledWith(REPOSITORY.root, { hidden: [], pinned: [], only: [FEATURE, 'refs/heads/main', ORIGIN_MAIN] }));
+    await vi.waitFor(() =>
+      expect(backend.log).toHaveBeenLastCalledWith(
+        REPOSITORY.root,
+        expect.objectContaining({ hiddenRefs: [], onlyRefs: [FEATURE, 'refs/heads/main', ORIGIN_MAIN] }),
+        0,
+        PAGE_SIZE,
+        expect.any(AbortSignal),
+      ),
+    );
+    // De chip telt wat er verborgen is: de 600 bulk-branches.
+    await vi.waitFor(() => expect(chip(root)?.textContent).toContain('600 branches'));
+
+    chip(root)?.querySelector('button')?.click();
+    await vi.waitFor(() => expect(backend.setGraphView).toHaveBeenLastCalledWith(REPOSITORY.root, { hidden: [], pinned: [], only: [] }));
+  });
+
+  it('laadt een bewaarde Show only this bij het openen, in één log-aanroep', async () => {
+    backend.graphView.mockResolvedValue({ hidden: [], pinned: [], only: [FEATURE] });
+
+    await render();
+
+    expect(backend.log).toHaveBeenCalledTimes(1);
+    expect(backend.log).toHaveBeenCalledWith(REPOSITORY.root, expect.objectContaining({ onlyRefs: [FEATURE] }), 0, PAGE_SIZE, expect.any(AbortSignal));
   });
 
   it('verbergt met een lokale branch ook de remote branch die hij volgt, en telt ze als één', async () => {
@@ -157,7 +197,7 @@ describe('HistoryPage, branches in the graph', () => {
     await openBranchMenu(root, 'feature');
     menuItem('Hide')?.click();
 
-    await vi.waitFor(() => expect(backend.setGraphView).toHaveBeenLastCalledWith(REPOSITORY.root, { hidden: [FEATURE, 'refs/remotes/origin/feature'], pinned: [] }));
+    await vi.waitFor(() => expect(backend.setGraphView).toHaveBeenLastCalledWith(REPOSITORY.root, { hidden: [FEATURE, 'refs/remotes/origin/feature'], pinned: [], only: [] }));
     await vi.waitFor(() => expect(chip(root)?.textContent).toContain('1 branch'));
   });
 
@@ -167,7 +207,7 @@ describe('HistoryPage, branches in the graph', () => {
     await openBranchMenu(root, 'feature');
     menuItem('Pin to the left')?.click();
 
-    await vi.waitFor(() => expect(backend.setGraphView).toHaveBeenLastCalledWith(REPOSITORY.root, { hidden: [], pinned: [FEATURE] }));
+    await vi.waitFor(() => expect(backend.setGraphView).toHaveBeenLastCalledWith(REPOSITORY.root, { hidden: [], pinned: [FEATURE], only: [] }));
     await vi.waitFor(() =>
       expect(backend.log).toHaveBeenLastCalledWith(REPOSITORY.root, expect.objectContaining({ pinnedRefs: [FEATURE] }), 0, PAGE_SIZE, expect.any(AbortSignal)),
     );
@@ -176,11 +216,11 @@ describe('HistoryPage, branches in the graph', () => {
     expect(menuItem('Unpin from the left')).toBeDefined();
     menuItem('Unpin from the left')?.click();
 
-    await vi.waitFor(() => expect(backend.setGraphView).toHaveBeenLastCalledWith(REPOSITORY.root, { hidden: [], pinned: [] }));
+    await vi.waitFor(() => expect(backend.setGraphView).toHaveBeenLastCalledWith(REPOSITORY.root, { hidden: [], pinned: [], only: [] }));
   });
 
   it('een verborgen branch wordt niet ook vastgepind, en vastpinnen haalt hem uit de verborgen', async () => {
-    backend.graphView.mockResolvedValue({ hidden: [FEATURE], pinned: [] });
+    backend.graphView.mockResolvedValue({ hidden: [FEATURE], pinned: [], only: [] });
 
     const root = await render();
 
@@ -188,7 +228,7 @@ describe('HistoryPage, branches in the graph', () => {
     await openBranchMenu(root, 'main');
     menuItem('Pin to the left')?.click();
 
-    await vi.waitFor(() => expect(backend.setGraphView).toHaveBeenLastCalledWith(REPOSITORY.root, { hidden: [FEATURE], pinned: ['refs/heads/main'] }));
+    await vi.waitFor(() => expect(backend.setGraphView).toHaveBeenLastCalledWith(REPOSITORY.root, { hidden: [FEATURE], pinned: ['refs/heads/main'], only: [] }));
   });
 
   it('geeft een rechtsklik op een commit nog steeds het menu van de commit', async () => {

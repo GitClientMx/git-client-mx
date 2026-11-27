@@ -22,6 +22,9 @@ export function branchRef(name: string, kind: RefKind): string | null {
  * Welke branches de graph in Historie verbergt en welke hij links vastpint, per repository bewaard in de instellingen.
  * Verbergen betekent dat de branch geen startpunt van git log is: een commit die ook op een zichtbare branch zit, blijft
  * staan. De branch waar HEAD op staat is altijd zichtbaar.
+ *
+ * Show only this verbergt niet elke andere branch een voor een: dat zijn er in een grote repository meer dan de backend aanneemt.
+ * Het bewaart de paar branches die zichtbaar blijven (`only`); alle andere zijn dan verborgen.
  */
 @Injectable({ providedIn: 'root' })
 export class GraphViewStore {
@@ -37,6 +40,8 @@ export class GraphViewStore {
   readonly hidden = computed(() => this.history.query().hiddenRefs);
   /** De volledige namen van de vastgepinde branches, de eerste het meest links. */
   readonly pinned = computed(() => this.history.query().pinnedRefs);
+  /** De branches die als enige zichtbaar zijn (Show only this); leeg: alle branches, behalve de verborgen. */
+  readonly only = computed(() => this.history.query().onlyRefs);
 
   /** Alle branches die nu bestaan, als volledige namen; leeg zolang de lijst niet geladen is. */
   private readonly existing = computed(() => [
@@ -50,17 +55,14 @@ export class GraphViewStore {
    */
   readonly hiddenCount = computed(() => {
     const existing = this.existing();
-    const hidden = existing.length === 0 ? this.hidden() : this.hidden().filter((ref) => existing.includes(ref));
-    const followed = new Set(hidden.map((ref) => this.upstreamOf(ref)));
+    const only = this.only();
+    const hidden = only.length > 0
+      ? existing.filter((ref) => !only.includes(ref))
+      : this.hidden().filter((ref) => existing.length === 0 || existing.includes(ref));
+    const followed = new Set(hidden.flatMap((ref) => this.upstreamOf(ref) ?? []));
 
     return hidden.filter((ref) => !followed.has(ref)).length;
   });
-
-  /** Of een branch verborgen is. */
-  isHidden(ref: string): boolean {
-
-    return this.hidden().includes(ref);
-  }
 
   /** Of een branch links vastgepind is. */
   isPinned(ref: string): boolean {
@@ -70,23 +72,25 @@ export class GraphViewStore {
 
   /**
    * Verbergt een branch; een vastgepinde branch is dan ook niet meer vast. Een lokale branch gaat samen met de remote branch die
-   * hij volgt: blijft die staan, dan blijven de commits en het label in beeld.
+   * hij volgt: blijft die staan, dan blijven de commits en het label in beeld. Na Show only this haalt het hem uit de zichtbare.
    */
   hide(ref: string): void {
 
-    const gone = [ref, this.upstreamOf(ref)].filter((name): name is string => name !== null);
+    const gone = this.withUpstream([ref]);
+    const only = this.only();
 
-    this.apply([...this.hidden().filter((hidden) => !gone.includes(hidden)), ...gone], this.pinned().filter((pinned) => pinned !== ref));
+    const hidden = only.length > 0 ? this.hidden() : [...this.hidden().filter((other) => !gone.includes(other)), ...gone];
+
+    this.apply(hidden, this.pinned().filter((pinned) => pinned !== ref), only.filter((shown) => !gone.includes(shown)));
   }
 
-  /** Verbergt elke andere branch; de huidige blijft zichtbaar. */
+  /** Toont alleen deze branch, met de remote branch die hij volgt, en de huidige branch; alle andere zijn verborgen. */
   showOnly(ref: string): void {
 
     const current = this.branches.local().find((branch) => branch.current);
-    const keep = new Set([ref, this.upstreamOf(ref), current === undefined ? '' : `refs/heads/${current.name}`, this.upstreamOf(current === undefined ? '' : `refs/heads/${current.name}`)]);
-    const hidden = this.existing().filter((other) => !keep.has(other));
+    const only = this.withUpstream([ref, ...(current === undefined ? [] : [`refs/heads/${current.name}`])]);
 
-    this.apply(hidden, this.pinned().filter((pinned) => !hidden.includes(pinned)));
+    this.apply([], this.pinned().filter((pinned) => only.includes(pinned)), only);
   }
 
   /** Pint een branch links vast, of maakt hem weer los. */
@@ -95,13 +99,28 @@ export class GraphViewStore {
     this.apply(
       this.hidden().filter((hidden) => hidden !== ref),
       this.isPinned(ref) ? this.pinned().filter((pinned) => pinned !== ref) : [...this.pinned(), ref],
+      this.only(),
     );
   }
 
   /** Toont alle branches weer; wat vastgepind is, blijft. */
   showAll(): void {
 
-    this.apply([], this.pinned());
+    this.apply([], this.pinned(), []);
+  }
+
+  /** De refs met, per lokale branch, de remote branch die hij volgt; zonder dubbelen. */
+  private withUpstream(refs: string[]): string[] {
+
+    return [
+      ...new Set(
+        refs.flatMap((ref) => {
+          const upstream = this.upstreamOf(ref);
+
+          return upstream === null ? [ref] : [ref, upstream];
+        }),
+      ),
+    ];
   }
 
   /** De volledige naam van de remote branch die een lokale branch volgt; `null` als er geen is of het geen lokale branch is. */
@@ -113,15 +132,15 @@ export class GraphViewStore {
     return upstream ? `refs/remotes/${upstream}` : null;
   }
 
-  private apply(hidden: string[], pinned: string[]): void {
+  private apply(hidden: string[], pinned: string[], only: string[]): void {
 
     const root = this.root();
 
-    this.history.setQuery({ hiddenRefs: hidden, pinnedRefs: pinned });
+    this.history.setQuery({ hiddenRefs: hidden, pinnedRefs: pinned, onlyRefs: only });
 
     if (root !== null) {
       // Een keuze die niet bleef staan, geldt alleen deze sessie.
-      void this.backend.setGraphView(root, { hidden, pinned }).catch(() => undefined);
+      void this.backend.setGraphView(root, { hidden, pinned, only }).catch(() => undefined);
     }
   }
 }

@@ -30,7 +30,7 @@ export class HistoryStore {
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
 
-  private readonly queryState = signal<HistoryQuery>({ all: readAll(), text: '', author: '', path: '', content: '', contentRegex: false, hiddenRefs: [], pinnedRefs: [] });
+  private readonly queryState = signal<HistoryQuery>({ all: readAll(), text: '', author: '', path: '', content: '', contentRegex: false, hiddenRefs: [], pinnedRefs: [], onlyRefs: [] });
   private readonly entriesState = signal<LogEntry[]>([]);
   private readonly hasMoreState = signal(false);
   private readonly graphState = signal(true);
@@ -157,7 +157,7 @@ export class HistoryStore {
     writeAll(next.all);
 
     // Een keuze van de gebruiker geldt, ook als de bewaarde nog niet geladen was.
-    if (change.hiddenRefs !== undefined || change.pinnedRefs !== undefined) {
+    if (change.hiddenRefs !== undefined || change.pinnedRefs !== undefined || change.onlyRefs !== undefined) {
       this.viewRoot = this.root();
     }
 
@@ -254,7 +254,7 @@ export class HistoryStore {
         return;
       }
 
-      this.queryState.update((query) => ({ ...query, hiddenRefs: view.hidden, pinnedRefs: view.pinned }));
+      this.queryState.update((query) => ({ ...query, hiddenRefs: view.hidden, pinnedRefs: view.pinned, onlyRefs: view.only }));
     } catch {
       // Zonder bewaarde keuze toont de graph alles.
     }
@@ -494,7 +494,7 @@ export class HistoryStore {
     void this.select(null);
 
     // De verborgen en vastgepinde branches horen bij een repository (zie GraphViewStore).
-    this.queryState.update((query) => ({ ...query, hiddenRefs: [], pinnedRefs: [] }));
+    this.queryState.update((query) => ({ ...query, hiddenRefs: [], pinnedRefs: [], onlyRefs: [] }));
     this.viewRoot = null;
 
     if (root === null) {
@@ -545,7 +545,7 @@ export class HistoryStore {
 function sameQuery(a: HistoryQuery, b: HistoryQuery): boolean {
 
   return a.all === b.all && a.text === b.text && a.author === b.author && a.path === b.path && a.content === b.content && a.contentRegex === b.contentRegex &&
-    sameList(a.hiddenRefs, b.hiddenRefs) && sameList(a.pinnedRefs, b.pinnedRefs);
+    sameList(a.hiddenRefs, b.hiddenRefs) && sameList(a.pinnedRefs, b.pinnedRefs) && sameList(a.onlyRefs, b.onlyRefs);
 }
 
 function sameList(a: string[], b: string[]): boolean {
