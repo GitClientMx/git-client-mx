@@ -198,6 +198,7 @@ func NewAdversaryService(workspace *Workspace, worktrees *WorktreeService, statu
 	}
 	if queue != nil {
 		queue.skip = s.owns
+		queue.adversary = s.gate
 	}
 	if statuses != nil {
 		statuses.observe(s.observe)
