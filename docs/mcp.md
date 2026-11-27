@@ -28,9 +28,16 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
   `forge`-adapters, voor alle forges (GitHub, GitLab, Forgejo/Gitea/Codeberg). Daarna `list_issues` en
   `get_issue`. Ook een lijst van alle open requests (nu alleen per branch).
 - [ ] Zoeken (`file_search`, `search_context`).
-- [ ] Remotes, tags en submodules (`remotes`, `release`, `submodules`): alleen lijsten.
+- [x] Remotes, tags en submodules (27 nov. 2026, `tools_lists.go`, tests in `lists_test.go`): `list_remotes`
+  (`RemoteService.List`), `list_submodules` (`SubmoduleService.List`, zonder het volledige pad op de schijf)
+  en `list_tags` (`BranchService.List`, met `prefix` en `limit`; `list_branches` geeft alleen de namen). De
+  services zijn in `main.go` dezelfde instanties als die van de GUI. Een geannoteerde tag toont als onderwerp
+  zijn bericht, niet dat van de commit. `release` (de plan- en maakstap) is geen lijst en blijft weg.
 - [ ] Inzicht (`hotspots`, `health`, `provenance`).
-- [ ] `merge_queue`: de stand van de wachtrij zelf. `get_queue_feedback` geeft alleen de feedback.
+- [x] `get_merge_queue` (27 nov. 2026, `MergeQueue.List`): positie, status, conflicterende bestanden, of de
+  tests slaagden, de reviewstatus, het aantal smells en rondes per branch. Bewust zonder testuitvoer,
+  reviewtekst, opdracht en pad op de schijf (de test controleert dat); wat er op de eigen branch faalde,
+  blijft `get_queue_feedback`.
 
 ## 2. Ontbrekende acties (nieuwe groepen, standaard uit, met bevestiging)
 

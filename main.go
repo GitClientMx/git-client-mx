@@ -357,6 +357,12 @@ func main() {
 	options.Services.PullRequests = forges
 	options.Services.Threads = services.NewReviewFeedbackService(workspace, forges, worktrees)
 	options.Services.CI = services.NewCIFeedbackService(workspace, forges, worktrees)
+	// De kleine lijsten (list_remotes, list_submodules, get_merge_queue): dezelfde instanties als de GUI.
+	remotes := services.NewRemoteService(workspace)
+	submodules := services.NewSubmoduleService(workspace, notifier)
+	options.Services.Remotes = remotes
+	options.Services.Submodules = submodules
+	options.Services.MergeQueue = queue
 	// Een agent die op een andere agent voortbouwt, mag pas gemerged worden als die andere er is.
 	services.GuardMerges(toolServices.Operations, worktrees)
 	endpoint := mcp.NewEndpoint(options)
@@ -437,7 +443,7 @@ func main() {
 			application.NewService(services.NewTwinService(workspace)),
 			application.NewService(services.NewBackportServiceWithTests(workspace, queue)),
 			application.NewService(services.NewStructureService(workspace)),
-			application.NewService(services.NewSubmoduleService(workspace, notifier)),
+			application.NewService(submodules),
 			application.NewService(services.NewLFSService(workspace)),
 			application.NewService(worktrees),
 			application.NewService(services.NewProvenanceService(workspace, store)),
@@ -448,7 +454,7 @@ func main() {
 			application.NewService(services.NewBrowseService(workspace, desktop.OpenFile)),
 			application.NewService(services.NewDiffToolService(workspace, toolServices.Conflicts, desktop.RunTool)),
 			application.NewService(services.NewIssueService(workspace, forges, store)),
-			application.NewService(services.NewRemoteService(workspace)),
+			application.NewService(remotes),
 			application.NewService(services.NewLaunchService(launches)),
 			application.NewService(services.NewDiagnosticsService(workspace, store, appVersion)),
 			application.NewService(boundaries),

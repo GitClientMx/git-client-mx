@@ -70,6 +70,10 @@ type Services struct {
 	PullRequests PullRequestReader
 	Threads      ThreadReader
 	CI           CIReader
+	// Remotes, Submodules en MergeQueue geven list_remotes, list_submodules en get_merge_queue; zonder ontbreekt de bijbehorende tool.
+	Remotes    RemoteLister
+	Submodules SubmoduleLister
+	MergeQueue QueueLister
 }
 
 // toolError is een fout voor het model, geen fout van de app.
@@ -130,6 +134,7 @@ func NewTools(app App, svc Services) *Tools {
 		t.tools = append(t.tools, t.issueTools()...)
 	}
 	t.tools = append(t.tools, t.forgeTools()...)
+	t.tools = append(t.tools, t.listTools()...)
 
 	return t
 }
