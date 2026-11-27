@@ -71,8 +71,11 @@ type QueueItem struct {
 	Message string `json:"message"`
 	// Conflicts zijn de bestanden die botsen (QueueConflict).
 	Conflicts []string `json:"conflicts"`
-	// Test is de uitslag van het testcommando; nil zonder testcommando, of zolang het loopt.
+	// Test is de uitslag van het testcommando; nil zonder testcommando, of zolang het loopt. Faalde de snelle ronde, dan is dit
+	// de uitslag daarvan (Quick is dan waar).
 	Test *QueueTest `json:"test"`
+	// QuickTest is de uitslag van de snelle ronde (queue_quick_round.go); nil als die niet draaide.
+	QuickTest *QueueTest `json:"quickTest"`
 	// Review is wat Claude ervan vond; nil zonder API-sleutel, of zolang hij bezig is.
 	Review *QueueReview `json:"review"`
 	// ReviewState zegt of de review loopt, klaar is of niet kon. Hij kan nog lopen als State al
@@ -121,6 +124,9 @@ type QueueTest struct {
 	// settings.TestEnvironment.
 	WSL    bool   `json:"wsl"`
 	Distro string `json:"distro"`
+	// Quick zegt dat dit de snelle ronde was (queue_quick_round.go): alleen de Go-tests die bij de wijziging horen, vóór het volledige
+	// testcommando. Faalde hij, dan is dit de uitslag van het item en liep de volledige ronde niet.
+	Quick bool `json:"quick"`
 }
 
 // Where zegt waar het testcommando draaide, voor wie de uitslag leest: "WSL (Ubuntu-24.04)", "WSL"
@@ -182,8 +188,10 @@ type MergeQueueList struct {
 	SkipRetest bool `json:"skipRetest"`
 	// SecretSmell is of de wachtrij een zekere vondst van de geheimenscan als smell "possible secret" meldt.
 	// Standaard aan.
-	SecretSmell bool        `json:"secretSmell"`
-	Items       []QueueItem `json:"items"`
+	SecretSmell bool `json:"secretSmell"`
+	// QuickRound is of de wachtrij eerst de Go-tests draait die bij de wijziging horen, vóór het volledige testcommando. Standaard uit.
+	QuickRound bool        `json:"quickRound"`
+	Items      []QueueItem `json:"items"`
 }
 
 // TestCommands bewaart per repository het testcommando; in de desktop-app de instellingen.
@@ -348,6 +356,7 @@ func (q *MergeQueue) List(ctx context.Context, root string) (MergeQueueList, err
 		AutoFeedback:    q.autoAttempts(rq.main),
 		SkipRetest:      q.skipRetest(rq.main),
 		SecretSmell:     q.secretSmell(rq.main),
+		QuickRound:      q.quickRoundOn(rq.main),
 		Items:           snapshot(rq.items),
 	}
 	q.mu.Unlock()
@@ -790,7 +799,7 @@ func (q *MergeQueue) awaitReview(rq *repoQueue, entry *queueEntry, generation in
 // zoals het na de tests is. De review loopt in reviewCtx door als hij nog bezig is: dan staat de
 // uitslag in het tweede resultaat (en ReviewState op running), en wacht prepare er niet op.
 func (q *MergeQueue) prepare(ctx, reviewCtx context.Context, main, root string, item QueueItem) (QueueItem, *pendingReview) {
-	item.Test, item.Review, item.Error, item.Merge = nil, nil, "", ""
+	item.Test, item.QuickTest, item.Review, item.Error, item.Merge = nil, nil, nil, "", ""
 	item.ReviewState, item.ReviewMs = ReviewNone, 0
 	item.Conflicts, item.Smells = []string{}, []QueueSmell{}
 	fail := func(err error) (QueueItem, *pendingReview) {
@@ -847,6 +856,17 @@ func (q *MergeQueue) prepare(ctx, reviewCtx context.Context, main, root string, 
 
 	command, err := q.testCommand(main)
 	if err == nil && command != "" {
+		// De snelle ronde eerst, als de gebruiker die aanzette: faalt hij, dan hoeft de volledige set niet meer.
+		if quick := q.quickRound(ctx, main, root, item); quick != nil {
+			item.QuickTest = quick
+			if !quick.Passed {
+				item.Test = quick
+				item.State = QueueFailed
+
+				return item, pending
+			}
+		}
+
 		// Een fout hier ligt niet aan de branch, zoals WSL dat ontbreekt: die staat op de kaart als
 		// Error, en gaat niet als falende test naar de agent.
 		var test QueueTest

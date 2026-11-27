@@ -86,6 +86,9 @@ type RelatedTests struct {
 	Command string `json:"command"`
 	// Unrunnable is hoeveel tests niet in Command zitten.
 	Unrunnable int `json:"unrunnable"`
+	// goCommand is het deel van Command met alleen de Go-tests: wat de snelle ronde van de wachtrij draait (queue_quick_round.go).
+	// Niet voor de frontend.
+	goCommand string
 }
 
 // RelatedTestRun is de uitslag van "Run these".
@@ -217,6 +220,22 @@ func (s *DossierService) relatedTests(ctx context.Context, root string, dossier 
 	return found.result(), nil
 }
 
+// quickCommand is de opdracht voor de snelle ronde van de wachtrij: de Go-tests die bij de wijziging van head tegenover base horen,
+// zoals RelatedTests ze kiest. Leeg als er geen zijn, of als er iets niet te lezen was: dan draait de wachtrij alleen de volledige
+// ronde.
+func (s *DossierService) quickCommand(ctx context.Context, root, base, head string) string {
+	mergeBase, err := s.workspace.git.MergeBase(ctx, root, base, head)
+	if err != nil {
+		return ""
+	}
+	related, err := s.relatedTests(ctx, root, MergeDossier{BaseCommit: mergeBase, Head: head})
+	if err != nil {
+		return ""
+	}
+
+	return related.goCommand
+}
+
 // hasTestLanguage zegt of we de tests van dit bestand kunnen vinden: de talen van isTestFile.
 func hasTestLanguage(file string) bool {
 	switch ext := path.Ext(file); {
@@ -326,6 +345,7 @@ func (f *testFinder) result() RelatedTests {
 	commands := []string{}
 	if command := goTestCommand(packages); command != "" {
 		commands = append(commands, command)
+		result.goCommand = command
 	}
 	dirs := make([]string, 0, len(scripts))
 	for dir := range scripts {

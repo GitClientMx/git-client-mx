@@ -325,3 +325,28 @@ func TestNotesToAgentsPerRepository(t *testing.T) {
 		t.Error("NotesToAgents na uitzetten hoort uit")
 	}
 }
+
+func TestQuickRoundPerRepository(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	store := NewStore(path)
+	repo := filepath.Join(t.TempDir(), "Repo")
+
+	if on, err := store.QuickRound(repo); err != nil || on {
+		t.Fatalf("QuickRound zonder instelling = %v, %v; hoort uit", on, err)
+	}
+	if err := store.SetQuickRound(repo, true); err != nil {
+		t.Fatal(err)
+	}
+	if on, _ := NewStore(path).QuickRound(repo); !on {
+		t.Error("QuickRound na heropenen hoort aan")
+	}
+	if on, _ := store.QuickRound(filepath.Join(t.TempDir(), "Other")); on {
+		t.Error("een andere repository hoort uit te blijven")
+	}
+	if err := store.SetQuickRound(repo, false); err != nil {
+		t.Fatal(err)
+	}
+	if on, _ := NewStore(path).QuickRound(repo); on {
+		t.Error("QuickRound na uitzetten hoort uit")
+	}
+}

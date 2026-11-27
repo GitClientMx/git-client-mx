@@ -140,6 +140,9 @@ type data struct {
 	// NotesToAgents is per repository (zie repositoryKey) of een nieuwe agent de onderwerpen van het gedeelde
 	// notitieblok in zijn eerste prompt krijgt. Alleen de repositories die het aanzetten staan erin: standaard uit.
 	NotesToAgents map[string]bool `json:"notesToAgents,omitempty"`
+	// QuickRound is per repository (zie repositoryKey) of de merge-wachtrij eerst de Go-tests draait die bij de wijziging horen, vóór het
+	// volledige testcommando. Alleen de repositories die het aanzetten staan erin: standaard uit.
+	QuickRound map[string]bool `json:"quickRound,omitempty"`
 	// AgentBoundaries zijn per repository (zie repositoryKey) de grenzen voor agents.
 	AgentBoundaries map[string][]AgentBoundary `json:"agentBoundaries,omitempty"`
 	// Lessons zijn per repository (zie repositoryKey) de gebeurtenissen waarvan een agent kan leren: een
@@ -614,6 +617,41 @@ func (s *Store) SetSecretSmell(repository string, on bool) error {
 			d.SecretSmellOff = map[string]bool{}
 		}
 		d.SecretSmellOff[key] = true
+	}
+
+	return s.save(d)
+}
+
+// QuickRound is of de merge-wachtrij van de repository met hoofdwerkmap repository eerst een snelle ronde draait (nice 76); standaard niet.
+func (s *Store) QuickRound(repository string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return false, err
+	}
+
+	return d.QuickRound[repositoryKey(repository)], nil
+}
+
+// SetQuickRound bewaart die keuze; uit haalt hem weg, want dat is de standaard.
+func (s *Store) SetQuickRound(repository string, on bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	key := repositoryKey(repository)
+	if on {
+		if d.QuickRound == nil {
+			d.QuickRound = map[string]bool{}
+		}
+		d.QuickRound[key] = true
+	} else {
+		delete(d.QuickRound, key)
 	}
 
 	return s.save(d)
