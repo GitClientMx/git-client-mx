@@ -66,6 +66,10 @@ type Services struct {
 	Notes *services.AgentNotes
 	// Issues maakt en sluit issues op de forge (create_issue, close_issue), met het token uit de kluis van de app; zonder ontbreken die tools.
 	Issues IssueDesk
+	// PullRequests, Threads en CI lezen de forge (get_pull_request, get_review_threads, get_ci_failure); zonder ontbreekt de bijbehorende tool.
+	PullRequests PullRequestReader
+	Threads      ThreadReader
+	CI           CIReader
 }
 
 // toolError is een fout voor het model, geen fout van de app.
@@ -125,6 +129,7 @@ func NewTools(app App, svc Services) *Tools {
 	if svc.Issues != nil {
 		t.tools = append(t.tools, t.issueTools()...)
 	}
+	t.tools = append(t.tools, t.forgeTools()...)
 
 	return t
 }
@@ -249,6 +254,7 @@ var explanations = map[string]string{
 	services.CodeUndoBlocked:         "this can no longer be undone safely",
 	services.CodeForgeUnsupported:    "the remote is not a forge Git Client MX can talk to, or that forge cannot do this from the app",
 	services.CodeForgeNoToken:        "Git Client MX has no token for this forge; only the user can sign in to it, in the app",
+	services.CodeNoCIFailure:         "no job failed in the CI of the commit this worktree is on",
 	services.CodeForgeNoAccess:       "the forge refused the token, or the token may not do this; the user can sign in again in the app",
 }
 

@@ -352,6 +352,11 @@ func main() {
 		AllowPrivate: func(string) bool { return false },
 	})
 	options.Services.Issues = forges
+	// Dezelfde forge, alleen lezen: de request van een branch, de gesprekken erop en de falende CI (get_pull_request,
+	// get_review_threads, get_ci_failure).
+	options.Services.PullRequests = forges
+	options.Services.Threads = services.NewReviewFeedbackService(workspace, forges, worktrees)
+	options.Services.CI = services.NewCIFeedbackService(workspace, forges, worktrees)
 	// Een agent die op een andere agent voortbouwt, mag pas gemerged worden als die andere er is.
 	services.GuardMerges(toolServices.Operations, worktrees)
 	endpoint := mcp.NewEndpoint(options)

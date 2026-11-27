@@ -18,9 +18,15 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
 
 - [x] `get_reflog` (27 nov. 2026, `tools_inspect.go`, test in `reflog_test.go`): `HistoryService.Reflog` met de
   filters `limit`, `lostOnly` en `ref`. Herstellen gaat met `create_branch` en de hash als `start_point`.
-- [ ] Forge lezen (`forge_request`, `forge_issue`, `ci_feedback`, `review_feedback`): lijst en detail van
-  PR's/MR's en issues, CI-status en reviewcommentaar. Forge-neutraal. Nu kan een agent wel `create_issue`
-  en `close_issue`, maar niets lezen.
+- [x] Forge lezen, de helft (27 nov. 2026, `tools_forge.go`, tests in `forge_test.go`): `get_pull_request`
+  (`ForgeService.PullRequestStatus`), `get_review_threads` (`ReviewFeedbackService.Threads`) en
+  `get_ci_failure` (`CIFeedbackService.Failure`; de opdracht van de app heet hier `details`, want het zijn
+  gegevens). Branch of worktree mag ontbreken: dan de open repository. In `main.go` aan dezelfde `forges`
+  gehangen als `create_issue`.
+- [ ] Forge lezen, de rest: **issues lezen en lijsten**. Daar bestaat geen service voor
+  (`forge_issue.go` kent alleen `CreateIssue` en `CloseIssue`); eerst een lees-methode op de
+  `forge`-adapters, voor alle forges (GitHub, GitLab, Forgejo/Gitea/Codeberg). Daarna `list_issues` en
+  `get_issue`. Ook een lijst van alle open requests (nu alleen per branch).
 - [ ] Zoeken (`file_search`, `search_context`).
 - [ ] Remotes, tags en submodules (`remotes`, `release`, `submodules`): alleen lijsten.
 - [ ] Inzicht (`hotspots`, `health`, `provenance`).

@@ -291,7 +291,7 @@ func (p *Protocol) initialize(params json.RawMessage) map[string]any {
 const instructions = "Git Client MX: the git repository the user has open in this desktop app. Read its status, " +
 	"diffs (without a path: a diffstat of all files), history, commits, blame, branches, stashes, worktrees " +
 	"(list_worktrees shows what parallel agents are doing), comparisons of two refs (compare_refs), trial merges of two refs " +
-	"(predict_merge: would they conflict, and in which files), the reflog with commits that are on no branch any more (get_reflog), the snapshots of uncommitted" +
+	"(predict_merge: would they conflict, and in which files), the reflog with commits that are on no branch any more (get_reflog), the pull or merge request of a branch with its review threads and a failing CI job (get_pull_request, get_review_threads, get_ci_failure), the snapshots of uncommitted" +
 	" work (list_snapshots, get_snapshot) and merge conflicts, see what the user is looking at " +
 	"(get_state), and show a file or commit in the app. Every tool works on the repository open in the app; there is " +
 	"no path parameter. Actions (stage, unstage, commit, switch or create a branch, fetch, pull, push, stash, " +
