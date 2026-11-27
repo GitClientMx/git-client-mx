@@ -52,21 +52,28 @@ export class LinkedText {
   protected readonly titles = signal<Record<string, string>>({});
 
   /**
-   * Vraagt de titel en de stand van `#123` bij de forge, de eerste keer dat de muis erop komt. Trackers buiten de forge
-   * (`PROJ-45`) hebben geen API en houden hun gewone tooltip.
+   * Vraagt de titel en de stand van `#123` bij de forge, of van `PROJ-45` bij de tracker, de eerste keer dat de muis erop
+   * komt. Een tracker zonder API-koppeling houdt zijn gewone tooltip.
    */
   protected async describe(reference: string): Promise<void> {
 
-    const number = /^#(\d{1,9})$/.exec(reference)?.[1];
-
-    if (number === undefined || reference in this.titles()) {
+    if (reference in this.titles()) {
       return;
     }
 
-    const details = await this.issues.details(Number(number));
+    const number = /^#(\d{1,9})$/.exec(reference)?.[1];
+    const isKey = number === undefined && this.issues.readsTracker(reference);
+
+    if (number === undefined && !isKey) {
+      return;
+    }
+
+    const details = number === undefined ? await this.issues.trackerDetails(reference.toUpperCase()) : await this.issues.details(Number(number));
 
     if (details !== null) {
-      this.titles.update((titles) => ({ ...titles, [reference]: `${reference} ${details.title} (${details.state})` }));
+      const state = details.status === '' ? details.state : details.status;
+
+      this.titles.update((titles) => ({ ...titles, [reference]: `${reference} ${details.title} (${state})` }));
     }
   }
 

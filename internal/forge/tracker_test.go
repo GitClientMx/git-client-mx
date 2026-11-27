@@ -12,19 +12,19 @@ import (
 )
 
 // trackerServer is een nagebootste tracker op https, op een loopbackadres: de test zet AllowPrivate aan.
-func trackerServer(t *testing.T, handler http.HandlerFunc) (*httptest.Server, Tracker) {
+func trackerServer(t *testing.T, handler http.HandlerFunc) Tracker {
 	t.Helper()
 
 	srv := httptest.NewTLSServer(handler)
 	t.Cleanup(srv.Close)
 
-	return srv, Tracker{Base: srv.URL, Token: "geheim-token", AllowPrivate: true, HTTP: srv.Client(), UserAgent: "test"}
+	return Tracker{Base: srv.URL, Token: "geheim-token", AllowPrivate: true, HTTP: srv.Client(), UserAgent: "test"}
 }
 
 func TestJiraCloudReadsTitleAndStatusWithBasicAuth(t *testing.T) {
 	t.Parallel()
 
-	srv, tracker := trackerServer(t, func(w http.ResponseWriter, r *http.Request) {
+	tracker := trackerServer(t, func(w http.ResponseWriter, r *http.Request) {
 		want := "Basic " + base64.StdEncoding.EncodeToString([]byte("jan@example.org:geheim-token"))
 		if r.URL.Path != "/rest/api/3/issue/PROJ-45" || r.URL.Query().Get("fields") != "summary,status" || r.Header.Get("Authorization") != want {
 			http.Error(w, "unexpected "+r.URL.String(), http.StatusBadRequest)
@@ -33,7 +33,6 @@ func TestJiraCloudReadsTitleAndStatusWithBasicAuth(t *testing.T) {
 		}
 		_, _ = io.WriteString(w, `{"key":"PROJ-45","fields":{"summary":"Fix the login","status":{"name":"In Progress","statusCategory":{"key":"indeterminate"}}}}`)
 	})
-	_ = srv
 	tracker.Kind, tracker.Email = JiraCloud, "jan@example.org"
 
 	issue, found, err := tracker.ReadIssue(context.Background(), "PROJ-45")
@@ -45,7 +44,7 @@ func TestJiraCloudReadsTitleAndStatusWithBasicAuth(t *testing.T) {
 func TestJiraDataCenterUsesAPI2WithABearerToken(t *testing.T) {
 	t.Parallel()
 
-	_, tracker := trackerServer(t, func(w http.ResponseWriter, r *http.Request) {
+	tracker := trackerServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/rest/api/2/issue/OPS-7" || r.Header.Get("Authorization") != "Bearer geheim-token" {
 			http.Error(w, "unexpected "+r.URL.String(), http.StatusBadRequest)
 
@@ -70,7 +69,7 @@ func TestJiraErrorsAreNotFoundNoAccessOrRejected(t *testing.T) {
 		http.StatusForbidden:           func(found bool, err error) bool { return !found && errors.Is(err, ErrNoAccess) },
 		http.StatusInternalServerError: func(found bool, err error) bool { return !found && err != nil && !errors.Is(err, ErrNoAccess) },
 	} {
-		_, tracker := trackerServer(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) })
+		tracker := trackerServer(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) })
 		tracker.Kind, tracker.Email = JiraCloud, "jan@example.org"
 
 		_, found, err := tracker.ReadIssue(context.Background(), "PROJ-1")
@@ -105,7 +104,7 @@ func TestTrackerRefusesAPrivateAddressUnlessAllowed(t *testing.T) {
 	t.Parallel()
 
 	called := false
-	_, tracker := trackerServer(t, func(http.ResponseWriter, *http.Request) { called = true })
+	tracker := trackerServer(t, func(http.ResponseWriter, *http.Request) { called = true })
 	tracker.Kind, tracker.AllowPrivate = JiraDataCenter, false
 
 	_, _, err := tracker.ReadIssue(context.Background(), "PROJ-1")
@@ -122,7 +121,7 @@ func TestTrackerDoesNotFollowARedirectToAnotherHost(t *testing.T) {
 	}))
 	t.Cleanup(other.Close)
 
-	_, tracker := trackerServer(t, func(w http.ResponseWriter, r *http.Request) {
+	tracker := trackerServer(t, func(w http.ResponseWriter, r *http.Request) {
 		// 127.0.0.1 en localhost zijn verschillende hosts voor checkRedirect.
 		http.Redirect(w, r, strings.Replace(other.URL, "127.0.0.1", "localhost", 1)+"/x", http.StatusFound)
 	})
@@ -136,7 +135,7 @@ func TestTrackerDoesNotFollowARedirectToAnotherHost(t *testing.T) {
 func TestLinearReadsAnIssueWithAGraphQLQuery(t *testing.T) {
 	t.Parallel()
 
-	_, tracker := trackerServer(t, func(w http.ResponseWriter, r *http.Request) {
+	tracker := trackerServer(t, func(w http.ResponseWriter, r *http.Request) {
 		data, _ := io.ReadAll(r.Body)
 		if r.Method != http.MethodPost || r.Header.Get("Authorization") != "geheim-token" || !strings.Contains(string(data), `"id":"ENG-12"`) {
 			http.Error(w, "unexpected", http.StatusBadRequest)
@@ -172,7 +171,7 @@ func TestLinearErrors(t *testing.T) {
 		"server failure": {http.StatusBadGateway, `bad gateway`, func(f bool, err error) bool { return !f && err != nil && !errors.Is(err, ErrNoAccess) }},
 	}
 	for name, c := range cases {
-		_, tracker := trackerServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		tracker := trackerServer(t, func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(c.status)
 			_, _ = io.WriteString(w, c.body)
 		})
@@ -192,7 +191,7 @@ func TestLinearClosedStates(t *testing.T) {
 	t.Parallel()
 
 	for stateType, closed := range map[string]bool{"completed": true, "canceled": true, "started": false, "backlog": false} {
-		_, tracker := trackerServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		tracker := trackerServer(t, func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = io.WriteString(w, `{"data":{"issue":{"identifier":"ENG-1","title":"T","state":{"name":"S","type":"`+stateType+`"}}}}`)
 		})
 		tracker.Kind = Linear

@@ -31,6 +31,8 @@ export interface NewAgentChoice {
 /** De issue waar een agent vandaan komt: staat als kaartje bovenaan de dialoog. */
 export interface NewAgentIssue {
   number: number;
+  /** De sleutel bij een tracker buiten de forge (`PROJ-45`); dan staat die op het kaartje in plaats van het nummer. */
+  key?: string;
   title: string;
   url: string;
   /** "open" of "closed", zoals de forge het zegt. */
@@ -128,7 +130,7 @@ export function taskError(task: string): string | null {
         @if (issue; as from) {
           <div class="new-agent__issue">
             <span class="new-agent__state" [class.new-agent__state--closed]="from.state === 'closed'">{{ stateText(from.state) }}</span>
-            <span class="new-agent__issue-title" [title]="from.title"><b>#{{ from.number }}</b> {{ from.title }}</span>
+            <span class="new-agent__issue-title" [title]="from.title"><b>{{ from.key ?? '#' + from.number }}</b> {{ from.title }}</span>
             @if (from.url !== '') {
               <button type="button" class="quiet new-agent__open" (click)="openIssue(from.url)">Open issue ↗</button>
             }
