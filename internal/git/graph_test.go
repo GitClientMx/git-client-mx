@@ -36,6 +36,67 @@ func TestGraphPinReservesLaneEvenWhenUnused(t *testing.T) {
 	}
 }
 
+func TestGraphPinNeverPutsOthersInReservedLanes(t *testing.T) {
+	t.Parallel()
+
+	// Drie gereserveerde banen, maar er komen vijf gewone tips tegelijk: geen enkele hoort in baan 0 tot en met 2,
+	// ook niet als de lijst met banen korter is dan het aantal gereserveerde (reserved > aantal banen).
+	var g Graph
+	g.Pin([]string{"p1", "p2", "p3"})
+
+	for i, hash := range []string{"a", "b", "c", "d", "e"} {
+		if row := g.Next(hash, []string{"root" + hash}); row.Column != 3+i {
+			t.Errorf("tip %s op baan %d, wil %d", hash, row.Column, 3+i)
+		}
+	}
+
+	// Een vrijgekomen gewone baan wordt hergebruikt, maar nooit een gereserveerde.
+	g.Next("roota", nil)
+	if row := g.Next("f", []string{"rootf"}); row.Column != 3 {
+		t.Errorf("tip f op baan %d, wil de vrijgekomen baan 3", row.Column)
+	}
+
+	// De gepinde tips zelf krijgen hun eigen plek links.
+	for i, hash := range []string{"p1", "p2", "p3"} {
+		if row := g.Next(hash, nil); row.Column != i {
+			t.Errorf("gepinde tip %s op baan %d, wil %d", hash, row.Column, i)
+		}
+	}
+}
+
+func TestGraphPinTakenSlotFallsBackToOrdinaryLane(t *testing.T) {
+	t.Parallel()
+
+	// p1 en p2 wijzen naar dezelfde ouderketen: q (de tweede tip, ook gepind) is al verwacht door een kind in een
+	// gewone baan, dus staat hij niet op zijn vrijgehouden plek; en een tweede tip met een bezette plek gaat naar een gewone baan.
+	var g Graph
+	g.Pin([]string{"p", "q"})
+
+	first := g.Next("p", []string{"x"})
+	if first.Column != 0 {
+		t.Fatalf("p op baan %d, wil 0", first.Column)
+	}
+
+	// De plek van p is bezet door x; nog een tip die op die plek zou moeten, gaat naar een gewone baan.
+	g2 := Graph{}
+	g2.Pin([]string{"p"})
+	g2.Next("p", []string{"x"})
+	g2.pinned["y"] = 0
+
+	if row := g2.Next("y", nil); row.Column < g2.reserved {
+		t.Errorf("y op gereserveerde baan %d terwijl die bezet is", row.Column)
+	}
+
+	// Een gepinde tip die een kind in een gewone baan al verwachtte, blijft in die baan.
+	var g3 Graph
+	g3.Pin([]string{"q"})
+	g3.Next("m", []string{"q", "r"})
+
+	if row := g3.Next("q", nil); row.Column != 1 {
+		t.Errorf("q op baan %d, wil 1: de eerste ouder blijft in de baan van zijn kind", row.Column)
+	}
+}
+
 func TestGraphLinear(t *testing.T) {
 	t.Parallel()
 
