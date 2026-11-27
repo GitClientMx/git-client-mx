@@ -43,6 +43,13 @@ describe('Commands', () => {
     return event;
   }
 
+  it('biedt Publish to… aan bij een repository zonder remote', () => {
+    const publish = commands.list().find((command) => command.id === 'repository.publish');
+
+    expect(publish?.label).toBe('Publish to…');
+    expect(publish?.disabled).toBeFalsy();
+  });
+
   it('zoekt op woorden in naam en groep, wat ermee begint eerst', () => {
     const list: Command[] = [
       { id: 'a', label: 'Go to History', group: 'View', run: () => undefined },

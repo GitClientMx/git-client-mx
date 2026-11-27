@@ -172,13 +172,44 @@ export function MergeRequest(root: string, $number: number, method: string, expe
 }
 
 /**
+ * PublishHosts geeft de hosts waarvoor een token in de kluis staat. Een host waarvan de app de forge niet kent of waar hij
+ * geen repository kan aanmaken, staat er ook, met een Note, zodat de gebruiker ziet waarom hij ontbreekt in de keuze.
+ */
+export function PublishHosts(): $CancellablePromise<$models.PublishHost[]> {
+    return $Call.ByID(36504628).then(($result: any) => {
+        return $$createType10($result);
+    });
+}
+
+/**
+ * PublishOwners geeft de plekken waar de gebruiker bij host een repository mag aanmaken, hijzelf eerst.
+ */
+export function PublishOwners(host: string): $CancellablePromise<$models.PublishOwner[]> {
+    return $Call.ByID(1520921221, host).then(($result: any) => {
+        return $$createType12($result);
+    });
+}
+
+/**
+ * PublishRepository maakt de repository aan op de forge, zet origin en pusht de huidige branch met upstream. Het kan alleen
+ * bij een repository zonder remote, met een branch (niet detached) en minstens één commit. De volgorde is vast: eerst de
+ * forge, dan origin, dan de push; zo staat er nooit een origin zonder dat de repository bestaat. Mislukt de push, dan is er
+ * geen fout maar Pushed onwaar en PushError gevuld: de lege repository blijft op de forge staan en origin blijft gezet.
+ */
+export function PublishRepository(root: string, input: $models.PublishInput): $CancellablePromise<$models.PublishResult> {
+    return $Call.ByID(1339614773, root, input).then(($result: any) => {
+        return $$createType13($result);
+    });
+}
+
+/**
  * PullRequestStatus zoekt de pull of merge request met branch als bron en geeft zijn stand: titel, status, reviewers,
  * checks en of hij te mergen is. Er is geen token nodig voor een publieke repository; zonder toegang is de fout
  * CodeForgeNoAccess. Staat er geen request, dan is Found onwaar.
  */
 export function PullRequestStatus(root: string, branch: string): $CancellablePromise<$models.RequestInfo> {
     return $Call.ByID(2743956924, root, branch).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType14($result);
     });
 }
 
@@ -188,7 +219,7 @@ export function PullRequestStatus(root: string, branch: string): $CancellablePro
  */
 export function PullRequestSupport(root: string): $CancellablePromise<$models.PullRequestSupport> {
     return $Call.ByID(306517841, root).then(($result: any) => {
-        return $$createType10($result);
+        return $$createType15($result);
     });
 }
 
@@ -211,7 +242,7 @@ export function PullRequestTemplate(root: string, base: string): $CancellablePro
  */
 export function ReleasePage(root: string, tag: string): $CancellablePromise<$models.ReleasePageInfo> {
     return $Call.ByID(2052835748, root, tag).then(($result: any) => {
-        return $$createType11($result);
+        return $$createType16($result);
     });
 }
 
@@ -233,7 +264,7 @@ export function ReplyToThread(root: string, $number: number, threadID: string, b
  */
 export function Repositories(host: string): $CancellablePromise<$models.ForgeRepository[]> {
     return $Call.ByID(465936430, host).then(($result: any) => {
-        return $$createType13($result);
+        return $$createType18($result);
     });
 }
 
@@ -243,7 +274,7 @@ export function Repositories(host: string): $CancellablePromise<$models.ForgeRep
  */
 export function RepositoryActivity(root: string): $CancellablePromise<$models.RepositoryActivity> {
     return $Call.ByID(2341415131, root).then(($result: any) => {
-        return $$createType14($result);
+        return $$createType19($result);
     });
 }
 
@@ -253,7 +284,7 @@ export function RepositoryActivity(root: string): $CancellablePromise<$models.Re
  */
 export function RequestAbilities(root: string): $CancellablePromise<$models.RequestAbilities> {
     return $Call.ByID(2815499551, root).then(($result: any) => {
-        return $$createType15($result);
+        return $$createType20($result);
     });
 }
 
@@ -265,7 +296,7 @@ export function RequestAbilities(root: string): $CancellablePromise<$models.Requ
  */
 export function ReviewRequest(root: string, $number: number, verdict: string, body: string, expectedSHA: string): $CancellablePromise<$models.ReviewOutcome> {
     return $Call.ByID(1962367699, root, $number, verdict, body, expectedSHA).then(($result: any) => {
-        return $$createType16($result);
+        return $$createType21($result);
     });
 }
 
@@ -283,7 +314,7 @@ export function SetForgeToken(host: string, token: string): $CancellablePromise<
  */
 export function SigningKeySupport(root: string): $CancellablePromise<$models.SigningKeySupport> {
     return $Call.ByID(3816798467, root).then(($result: any) => {
-        return $$createType17($result);
+        return $$createType22($result);
     });
 }
 
@@ -313,12 +344,17 @@ const $$createType5 = $models.ForgeAccount.createFrom;
 const $$createType6 = $Create.Array($$createType5);
 const $$createType7 = $models.MergeOptionsInfo.createFrom;
 const $$createType8 = $models.MergeOutcome.createFrom;
-const $$createType9 = $models.RequestInfo.createFrom;
-const $$createType10 = $models.PullRequestSupport.createFrom;
-const $$createType11 = $models.ReleasePageInfo.createFrom;
-const $$createType12 = $models.ForgeRepository.createFrom;
-const $$createType13 = $Create.Array($$createType12);
-const $$createType14 = $models.RepositoryActivity.createFrom;
-const $$createType15 = $models.RequestAbilities.createFrom;
-const $$createType16 = $models.ReviewOutcome.createFrom;
-const $$createType17 = $models.SigningKeySupport.createFrom;
+const $$createType9 = $models.PublishHost.createFrom;
+const $$createType10 = $Create.Array($$createType9);
+const $$createType11 = $models.PublishOwner.createFrom;
+const $$createType12 = $Create.Array($$createType11);
+const $$createType13 = $models.PublishResult.createFrom;
+const $$createType14 = $models.RequestInfo.createFrom;
+const $$createType15 = $models.PullRequestSupport.createFrom;
+const $$createType16 = $models.ReleasePageInfo.createFrom;
+const $$createType17 = $models.ForgeRepository.createFrom;
+const $$createType18 = $Create.Array($$createType17);
+const $$createType19 = $models.RepositoryActivity.createFrom;
+const $$createType20 = $models.RequestAbilities.createFrom;
+const $$createType21 = $models.ReviewOutcome.createFrom;
+const $$createType22 = $models.SigningKeySupport.createFrom;

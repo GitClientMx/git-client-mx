@@ -199,6 +199,10 @@ import {
   NoticeService,
   NewAgents,
   OperationService,
+  PublishHost,
+  PublishInput,
+  PublishOwner,
+  PublishResult,
   PullOutcome,
   PullStrategy,
   RebasePlan,
@@ -623,6 +627,10 @@ export {
   LineKind,
   LoginProblem,
   OperationKind,
+  PublishHost,
+  PublishInput,
+  PublishOwner,
+  PublishResult,
   PullOutcome,
   PromptState,
   PullStrategy,
@@ -2384,6 +2392,24 @@ export class Backend {
   forgeRepositories(host: string): Promise<ForgeRepository[]> {
 
     return call(() => ForgeService.Repositories(host));
+  }
+
+  /** De hosts met een token in de kluis, voor Publish to…; `supported` zegt of de app er een repository kan aanmaken. */
+  publishHosts(): Promise<PublishHost[]> {
+
+    return call(() => ForgeService.PublishHosts());
+  }
+
+  /** De plekken waar de gebruiker bij een host een repository mag aanmaken: hijzelf eerst, dan zijn organisaties of groepen. */
+  publishOwners(host: string): Promise<PublishOwner[]> {
+
+    return call(() => ForgeService.PublishOwners(host));
+  }
+
+  /** Maakt de repository aan op de forge, zet origin en pusht de huidige branch. Een mislukte push is geen fout: zie `pushError`. */
+  publishRepository(root: string, input: PublishInput): Promise<PublishResult> {
+
+    return call(() => ForgeService.PublishRepository(root, input));
   }
 
   /** De forge-hosts voor Instellingen: die van de geopende repository, onthouden en met een token. */

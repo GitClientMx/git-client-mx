@@ -10,6 +10,7 @@ import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { prompt } from '../../shared/ui/prompt-dialog';
+import { publishRepository } from '../publish/publish-dialog';
 
 /**
  * De remotes van de repository: het adres wijzigen, hernoemen, verwijderen en toevoegen. Bij een fork staan naast `origin`
@@ -31,6 +32,10 @@ import { prompt } from '../../shared/ui/prompt-dialog';
         <p class="dialog__hint">Loading…</p>
       } @else if (remotes().length === 0) {
         <p class="dialog__hint">This repository has no remotes yet.</p>
+        <div>
+          <button type="button" class="button button--small" [disabled]="busy() || !canPublish()" (click)="publish()">Publish to…</button>
+          <span class="dialog__hint">Creates the repository on a forge, sets origin and pushes the current branch.</span>
+        </div>
       }
 
       @for (remote of remotes(); track remote.name) {
@@ -198,6 +203,29 @@ export class RemotesDialog {
 
     if (ok) {
       await this.run(() => this.backend.removeRemote(this.root(), remote.name));
+    }
+  }
+
+  /** Publish to… kan alleen op een branch met een commit; de backend controleert het ook. */
+  protected canPublish(): boolean {
+
+    const head = this.repositories.repository()?.head;
+
+    return head !== undefined && !head.detached && !head.unborn;
+  }
+
+  protected async publish(): Promise<void> {
+
+    const repository = this.repositories.repository();
+
+    if (repository === null) {
+      return;
+    }
+
+    const result = await publishRepository(this.dialog, { root: repository.root, name: repository.name, branch: repository.head.branch });
+
+    if (result !== null) {
+      await this.run(() => this.backend.remotes(repository.root));
     }
   }
 

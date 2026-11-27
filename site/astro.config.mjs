@@ -38,6 +38,7 @@ export default defineConfig({
             { slug: 'submodules-and-lfs' },
             { slug: 'signed-commits' },
             { slug: 'apply-a-patch' },
+            { slug: 'publish-to-a-forge' },
             { slug: 'search-in-files' },
           ],
         },
