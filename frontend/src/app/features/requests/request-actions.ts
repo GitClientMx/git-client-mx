@@ -78,7 +78,10 @@ export class RequestActions {
 
       const picked = await confirmForgeAction(this.dialog, {
         title: `Merge ${info.name}…`,
-        summary: `Merge ${requestLabel(info)} (${info.head} into ${info.base}) on ${place(info)}.\nThis changes the repository on the forge and cannot be undone from here.`,
+        summary: [
+          `Merge ${requestLabel(info)} (${info.head} into ${info.base}) on ${place(info)}.`,
+          'This changes the repository on the forge and cannot be undone from here.',
+        ].join('\n'),
         choices: {
           label: 'How to merge',
           options: options.methods.map((method) => ({ value: method.id, label: method.label, description: method.description })),
@@ -120,7 +123,10 @@ export class RequestActions {
 
     const picked = await confirmForgeAction(this.dialog, {
       title: 'Comment on the request',
-      summary: `Post a comment under ${requestLabel(info)} on ${place(info)}.\nEveryone who can see the ${info.name} can read it, and under your name.`,
+      summary: [
+        `Post a comment under ${requestLabel(info)} on ${place(info)}.`,
+        `Everyone who can see the ${info.name} can read it, and under your name.`,
+      ].join('\n'),
       text: { label: 'Your comment', required: true },
       confirm: 'Post comment',
     });
@@ -149,7 +155,10 @@ export class RequestActions {
 
     const picked = await confirmForgeAction(this.dialog, {
       title: 'Reply to the conversation',
-      summary: `Reply to the conversation at ${thread.where} of ${requestLabel(info)} on ${place(info)}.\nEveryone who can see the ${info.name} can read it, and under your name.`,
+      summary: [
+        `Reply to the conversation at ${thread.where} of ${requestLabel(info)} on ${place(info)}.`,
+        `Everyone who can see the ${info.name} can read it, and under your name.`,
+      ].join('\n'),
       text: { label: 'Your reply', required: true },
       confirm: 'Post reply',
     });
@@ -240,11 +249,15 @@ export class RequestActions {
     const approve = verdict === 'approve';
     const picked = await confirmForgeAction(this.dialog, {
       title: approve ? `Approve ${info.name}` : 'Request changes',
-      summary: approve
-        ? `Approve ${requestLabel(info)} on ${place(info)} as the account of your token.
-Your approval counts for the version you see now (${info.headSha.slice(0, 7) || 'the latest'}) and is visible to everyone.`
-        : `Ask for changes on ${requestLabel(info)} on ${place(info)} as the account of your token.
-The author sees your explanation, and the forge may block the merge until you approve.`,
+      summary: (approve
+        ? [
+          `Approve ${requestLabel(info)} on ${place(info)} as the account of your token.`,
+          `Your approval counts for the version you see now (${info.headSha.slice(0, 7) || 'the latest'}) and is visible to everyone.`,
+        ]
+        : [
+          `Ask for changes on ${requestLabel(info)} on ${place(info)} as the account of your token.`,
+          'The author sees your explanation, and the forge may block the merge until you approve.',
+        ]).join('\n'),
       text: { label: approve ? 'Comment (optional)' : 'What should change?', required: !approve },
       confirm: approve ? 'Approve' : 'Request changes',
     });

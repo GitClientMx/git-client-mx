@@ -29,7 +29,12 @@ func actionServer(t *testing.T, routes map[string]actionReply) (*httptest.Server
 	var mu sync.Mutex
 	var calls []actionCall
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		data, _ := io.ReadAll(r.Body) //nolint:errcheck // Een test.
+		data, err := io.ReadAll(r.Body)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+
+			return
+		}
 		call := actionCall{method: r.Method, path: r.URL.EscapedPath(), auth: r.Header.Get("Authorization")}
 		_ = json.Unmarshal(data, &call.body)
 

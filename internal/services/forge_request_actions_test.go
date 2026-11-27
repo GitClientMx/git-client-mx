@@ -39,7 +39,12 @@ func newRouteForge(t *testing.T, routes map[string]routeReply) *routeForge {
 			return
 		}
 
-		data, _ := io.ReadAll(r.Body) //nolint:errcheck // Een test.
+		data, err := io.ReadAll(r.Body)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+
+			return
+		}
 		key := r.Method + " " + strings.TrimPrefix(r.URL.Path, "/api/v1")
 
 		f.mu.Lock()
