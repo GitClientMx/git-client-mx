@@ -3,6 +3,7 @@ package services
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path"
@@ -67,8 +68,9 @@ type TestReason struct {
 type RelatedTest struct {
 	Path    string       `json:"path"`
 	Reasons []TestReason `json:"reasons"`
-	// Runnable zegt of "Run these" dit bestand kan draaien: nu alleen Go, via zijn pakket, ook als de
-	// module in een submap staat.
+	// Runnable zegt of "Run these" dit bestand kan draaien: Go via zijn pakket (ook als de module in een
+	// submap staat), JavaScript en TypeScript via het `test`-script van het package.json erboven (Angular,
+	// Vitest of Jest), en PHP met PHPUnit als composer.json in de root het vraagt.
 	Runnable bool `json:"runnable"`
 }
 
@@ -106,8 +108,8 @@ func (s *DossierService) RelatedTests(ctx context.Context, root, worktree string
 	return s.relatedTests(ctx, root, dossier)
 }
 
-// RunRelatedTests draait de tests uit RelatedTests die betrouwbaar te draaien zijn: nu de Go-tests,
-// met `go test` over hun pakketten, in de worktree zelf. Dat is de snelle ronde. Het draait niet
+// RunRelatedTests draait de tests uit RelatedTests die betrouwbaar te draaien zijn: de Go-tests met `go test`
+// over hun pakketten, de JavaScript-tests met `npm test` en de PHP-tests met PHPUnit, in de worktree zelf. Dat is de snelle ronde. Het draait niet
 // via de wachtrij en op de proef-merge, en komt niet in de uitslag van de wachtrij: de volledige
 // ronde van de wachtrij blijft de laatste poort.
 func (s *DossierService) RunRelatedTests(ctx context.Context, root, worktree string) (RelatedTestRun, error) {
@@ -176,6 +178,14 @@ func (s *DossierService) relatedTests(ctx context.Context, root string, dossier 
 	}
 
 	found := newTestFinder(tree)
+	found.read = func(file string) []byte {
+		out, err := runner.Read(ctx, root, "show", dossier.Head+":"+file)
+		if err != nil {
+			return nil
+		}
+
+		return out
+	}
 	for _, test := range changed {
 		found.add(test, TestReason{Kind: TestReasonChanged})
 	}
@@ -210,6 +220,12 @@ type testFinder struct {
 	paths map[string]bool
 	tests map[string]*RelatedTest
 	order []string
+	// read geeft de inhoud van een bestand op de tip van de branch (voor package.json en composer.json); nil of
+	// een lege uitkomst betekent: niet te lezen.
+	read func(file string) []byte
+	// scripts en composers onthouden per map wat er in het package.json of composer.json staat.
+	scripts   map[string]string
+	composers map[string]bool
 }
 
 func newTestFinder(tree []string) *testFinder {
@@ -218,7 +234,7 @@ func newTestFinder(tree []string) *testFinder {
 		paths[p] = true
 	}
 
-	return &testFinder{paths: paths, tests: map[string]*RelatedTest{}}
+	return &testFinder{paths: paths, tests: map[string]*RelatedTest{}, scripts: map[string]string{}, composers: map[string]bool{}}
 }
 
 func (f *testFinder) exists(test string) bool { return f.paths[test] }
@@ -227,7 +243,8 @@ func (f *testFinder) add(test string, reason TestReason) {
 	entry, ok := f.tests[test]
 	if !ok {
 		_, pkg := goTestPackage(test, f.paths)
-		entry = &RelatedTest{Path: test, Reasons: []TestReason{}, Runnable: pkg != ""}
+		_, _, script := f.scriptTest(test)
+		entry = &RelatedTest{Path: test, Reasons: []TestReason{}, Runnable: pkg != "" || script != "" || f.phpTest(test)}
 		f.tests[test] = entry
 		f.order = append(f.order, test)
 	}
@@ -265,20 +282,46 @@ func (f *testFinder) result() RelatedTests {
 	sort.SliceStable(list, func(i, j int) bool { return strength(list[i]) > strength(list[j]) })
 
 	result := RelatedTests{Tests: []RelatedTest{}}
-	// De pakketten per module: elke module krijgt zijn eigen `go test`, want go draait per module.
+	// De pakketten per module: elke module krijgt zijn eigen `go test`, want go draait per module. De
+	// JavaScript-tests staan per package.json-map, de PHP-tests per bestand.
 	packages := map[string][]string{}
+	scripts := map[string][]string{}
+	var php []string
 	for _, test := range list {
 		if !test.Runnable {
 			result.Unrunnable++
 
 			continue
 		}
-		module, pkg := goTestPackage(test.Path, f.paths)
-		if !slices.Contains(packages[module], pkg) {
-			packages[module] = append(packages[module], pkg)
+		if module, pkg := goTestPackage(test.Path, f.paths); pkg != "" {
+			if !slices.Contains(packages[module], pkg) {
+				packages[module] = append(packages[module], pkg)
+			}
+
+			continue
 		}
+		if dir, rel, script := f.scriptTest(test.Path); script != "" {
+			scripts[dir] = append(scripts[dir], rel)
+
+			continue
+		}
+		php = append(php, test.Path)
 	}
-	result.Command = goTestCommand(packages)
+
+	commands := []string{}
+	if command := goTestCommand(packages); command != "" {
+		commands = append(commands, command)
+	}
+	dirs := make([]string, 0, len(scripts))
+	for dir := range scripts {
+		dirs = append(dirs, dir)
+	}
+	sort.Strings(dirs)
+	for _, dir := range dirs {
+		commands = append(commands, scriptTestCommand(dir, f.scripts[dir], scripts[dir]))
+	}
+	commands = append(commands, phpTestCommands(php)...)
+	result.Command = strings.Join(commands, " && ")
 
 	if len(list) > MaxRelatedTests {
 		result.More = len(list) - MaxRelatedTests
@@ -347,6 +390,136 @@ func goTestPackage(test string, paths map[string]bool) (module, pkg string) {
 	}
 
 	return module, pkg
+}
+
+// scriptTest zegt of een JavaScript- of TypeScript-test via `npm test` te draaien is: dir is de map van het
+// package.json erboven ("." voor de root), rel het pad van de test daarin, en script het `test`-script. Alle drie
+// zijn leeg als dat niet betrouwbaar kan: geen test in een script-taal, geen package.json erboven, geen
+// `test`-script dat we kennen (zie scriptTestKind), of een pad met vreemde tekens.
+func (f *testFinder) scriptTest(test string) (dir, rel, script string) {
+	if !isTestFile(test) || !isScript(test) {
+		return "", "", ""
+	}
+
+	for dir = path.Dir(test); ; dir = path.Dir(dir) {
+		if f.paths[path.Join(dir, "package.json")] {
+			break
+		}
+		if dir == "." {
+			return "", "", ""
+		}
+	}
+
+	script, ok := f.scripts[dir]
+	if !ok {
+		var manifest struct {
+			Scripts map[string]string `json:"scripts"`
+		}
+		if f.read != nil {
+			_ = json.Unmarshal(f.read(path.Join(dir, "package.json")), &manifest)
+		}
+		script = manifest.Scripts["test"]
+		f.scripts[dir] = script
+	}
+	if scriptTestKind(script) == "" {
+		return "", "", ""
+	}
+
+	rel = path.Clean(strings.TrimPrefix(strings.TrimPrefix(test, dir), "/"))
+	for _, part := range []string{dir, rel} {
+		if part != "." && (!safeGoDir.MatchString(part) || strings.Contains(part, "..")) {
+			return "", "", ""
+		}
+	}
+
+	return dir, rel, script
+}
+
+// scriptTestKind herkent de testrunner in het `test`-script van een package.json: "angular" (`ng test`), "vitest"
+// of "jest". Alles anders, ook een script dat alleen iets meldt, is leeg: dan weten we niet hoe één bestand
+// gedraaid wordt.
+func scriptTestKind(script string) string {
+	script = strings.TrimSpace(script)
+
+	switch {
+	case strings.HasPrefix(script, "ng test"):
+		return "angular"
+	case strings.Contains(script, "vitest"):
+		return "vitest"
+	case strings.Contains(script, "jest"):
+		return "jest"
+	}
+
+	return ""
+}
+
+// scriptTestCommand is de opdracht die de tests in één package.json-map draait: het eigen `test`-script, met de
+// bestanden erachter. `npm --prefix <map> test` draait in die map en blijft dus ook in een submap goed werken, in
+// elke shell en zonder `cd`. Een script dat op de kijkstand staat (`vitest`, `ng test`) krijgt het argument dat hem
+// eenmalig laat draaien.
+func scriptTestCommand(dir, script string, files []string) string {
+	sort.Strings(files)
+
+	prefix := "npm test --"
+	if dir != "." {
+		prefix = "npm --prefix " + dir + " test --"
+	}
+
+	switch scriptTestKind(script) {
+	case "angular":
+		args := []string{"--watch=false"}
+		for _, file := range files {
+			args = append(args, "--include", file)
+		}
+
+		return prefix + " " + strings.Join(args, " ")
+	case "vitest":
+		if !strings.Contains(script, "vitest run") && !strings.Contains(script, "--run") {
+			files = append([]string{"run"}, files...)
+		}
+	}
+
+	return prefix + " " + strings.Join(files, " ")
+}
+
+// phpTest zegt of een PHP-test met PHPUnit te draaien is: composer.json in de root vraagt phpunit/phpunit, en het
+// pad heeft geen vreemde tekens. Een composer.json in een submap telt niet mee: PHPUnit zoekt zijn configuratie
+// vanuit de werkmap, en een opdracht zonder `cd` kan die niet verzetten.
+func (f *testFinder) phpTest(test string) bool {
+	if !isTestFile(test) || path.Ext(test) != ".php" || !f.paths["composer.json"] || !safeGoDir.MatchString(test) || strings.Contains(test, "..") {
+		return false
+	}
+
+	have, ok := f.composers["."]
+	if !ok {
+		var manifest struct {
+			Require    map[string]string `json:"require"`
+			RequireDev map[string]string `json:"require-dev"`
+		}
+		if f.read != nil {
+			_ = json.Unmarshal(f.read("composer.json"), &manifest)
+		}
+		_, inRequire := manifest.Require["phpunit/phpunit"]
+		_, inDev := manifest.RequireDev["phpunit/phpunit"]
+		have = inRequire || inDev
+		f.composers["."] = have
+	}
+
+	return have
+}
+
+// phpTestCommands geeft per PHP-test een `php vendor/bin/phpunit <bestand>`: PHPUnit draait één pad per aanroep.
+// `php` en een pad met / werken ook in cmd.exe, waar `vendor/bin/phpunit` zelf een schakelaar zou lijken.
+func phpTestCommands(tests []string) []string {
+	sorted := slices.Clone(tests)
+	sort.Strings(sorted)
+
+	commands := make([]string, 0, len(sorted))
+	for _, test := range sorted {
+		commands = append(commands, "php vendor/bin/phpunit "+test)
+	}
+
+	return commands
 }
 
 // goTestCommand is de opdracht die de pakketten per module draait: de root-module met `go test`, elke

@@ -547,12 +547,12 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 
 ### F76. Welke tests raakt deze diff? ([geschiedenis](nice/geschiedenis.md))
 
-- **Nu:** `dossier_related_tests.go`, `features/worktrees/related-tests.ts`.
+- **Nu:** `dossier_related_tests.go`, `features/worktrees/related-tests.ts`. "Run these" draait Go (ook een module
+  in een submap), JS/TS via het `test`-script van het package.json erboven (`ng test`, Vitest, Jest) en PHP met PHPUnit
+  (composer.json in de root). Python niet.
 - **Open:**
   - De snelle ronde als eerste stap in de wachtrij. Dat raakt `merge_queue.go`, dus pas na de
     A-reeks.
-  - Een Go-module in een submap.
-  - JS- en PHP-tests draaien.
   - `linelog` gebruiken voor co-change per regel.
 
 ### F77. Bisect met een reproductie ([geschiedenis](nice/geschiedenis.md))

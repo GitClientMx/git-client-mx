@@ -145,8 +145,13 @@ as it was before it last moved, read from the reflog.
 
 The detection of test files covers Go, JavaScript and TypeScript, PHP and Python. **Run these** runs `go test` for the
 packages of the Go tests in the list, in the agent's worktree. A Go module in a subfolder works too: its tests run with
-`go -C <folder> test`, after those of the root module, and the first failing module stops the round. Tests in other
-languages are listed but not run, and the heading says how many can be run here. The result says **Quick round passed** or **failed**, with the output.
+`go -C <folder> test`, after those of the root module, and the first failing module stops the round.
+
+JavaScript and TypeScript tests run through the `test` script of the `package.json` above them (`npm test`, in that
+folder, so a subfolder works too), when that script uses `ng test`, Vitest or Jest; the app adds the file names and, for
+a script that watches, the option to run once. PHP tests run with `php vendor/bin/phpunit <file>` when the
+`composer.json` in the root of the repository requires `phpunit/phpunit`. Python tests and tests that do not match this
+are listed but not run, and the heading says how many can be run here. The result says **Quick round passed** or **failed**, with the output.
 
 It is a quick round, not a replacement: a test that is not in the list can still break, and the full test run of
 the merge queue stays the last gate. The result is not stored in the queue.
@@ -201,8 +206,11 @@ part of the cockpit and described under [the merge queue](../merge-queue/#two-ag
 - **There is no "Request and diff" section.** The agent recorded no request. Agents add one with `record_intent`; the
   dossier says so under **Why**.
 - **Compare with Claude is missing.** It needs a recorded request and an API key in **Settings**.
-- **Run these does nothing for my tests.** Only Go tests can be run, and only when a `go.mod` sits in the test's folder or above it.
-  The heading says how many of the listed tests can.
+- **Run these does nothing for my tests.** Go tests need a `go.mod` in the test's folder or above it. JavaScript and
+  TypeScript tests need a `package.json` above them whose `test` script uses `ng test`, Vitest or Jest (a script that only
+  prints a message is not enough). PHP tests need `phpunit/phpunit` in the `composer.json` in the root. Python is not run.
+  The heading says how many of the listed tests can. The dependencies (`node_modules`, `vendor`) have to be installed in
+  the agent's worktree: a new worktree has none, and the round then fails with the error of `npm` or `php`.
 - **Check the tests finds nothing to mutate.** The branch changed no Go comparison, `&&` or `||`, number or return. The result says *Nothing to try: the changed Go lines have no comparison, && or ||, number or return to change*, and lists what was left out.
 - **Try to break it says Unverified.** Only Go can be verified, and only when the adversary added a new test file that
   can be run.
