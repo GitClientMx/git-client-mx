@@ -101,6 +101,15 @@ export function CreatePullRequest(root: string, input: $models.PullRequestInput)
 }
 
 /**
+ * DeleteRequestBranch haalt de bronbranch van de gemergede request van branch weg op de forge: het aanbod na het mergen. Het
+ * werkt alleen voor een request die gemerged is; een andere branch is een ongeldig argument, zodat dit nooit de basis of een
+ * branch met open werk wegneemt. De lokale branch laat de frontend apart opruimen (BranchService.DeleteBranches).
+ */
+export function DeleteRequestBranch(root: string, branch: string): $CancellablePromise<void> {
+    return $Call.ByID(1310318262, root, branch);
+}
+
+/**
  * FileURL geeft de pagina op de forge van bestand of map item zoals het in commit hash stond, om te delen. Leeg als de
  * remote geen forge heeft die de app kent. De commit moet gepubliceerd zijn: anders kent de forge hem niet.
  */
@@ -119,13 +128,35 @@ export function ForgeAccounts(root: string): $CancellablePromise<$models.ForgeAc
 }
 
 /**
+ * MergeOptions leest hoe de forge achter de remote van root laat mergen: welke manieren hij toestaat. Een forge die het niet
+ * kan, geeft Supported onwaar (geen fout). Alleen lezen.
+ */
+export function MergeOptions(root: string): $CancellablePromise<$models.MergeOptionsInfo> {
+    return $Call.ByID(239473672, root).then(($result: any) => {
+        return $$createType6($result);
+    });
+}
+
+/**
+ * MergeRequest merget request number met method ("merge", "squash" of "rebase"), op de forge achter de remote van root.
+ * expectedSHA is de tip van de branch zoals de gebruiker hem zag: is hij verschoven, dan weigert de forge. De frontend vraagt
+ * eerst om een bevestiging. Een manier die de forge niet toestaat is een ongeldig argument; een weigering van de forge komt
+ * terug met zijn reden (CodeForgeRejected, Detail), een token zonder recht met het recht dat mist.
+ */
+export function MergeRequest(root: string, $number: number, method: string, expectedSHA: string): $CancellablePromise<$models.MergeOutcome> {
+    return $Call.ByID(3396723467, root, $number, method, expectedSHA).then(($result: any) => {
+        return $$createType7($result);
+    });
+}
+
+/**
  * PullRequestStatus zoekt de pull of merge request met branch als bron en geeft zijn stand: titel, status, reviewers,
  * checks en of hij te mergen is. Er is geen token nodig voor een publieke repository; zonder toegang is de fout
  * CodeForgeNoAccess. Staat er geen request, dan is Found onwaar.
  */
 export function PullRequestStatus(root: string, branch: string): $CancellablePromise<$models.RequestInfo> {
     return $Call.ByID(2743956924, root, branch).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType8($result);
     });
 }
 
@@ -135,7 +166,7 @@ export function PullRequestStatus(root: string, branch: string): $CancellablePro
  */
 export function PullRequestSupport(root: string): $CancellablePromise<$models.PullRequestSupport> {
     return $Call.ByID(306517841, root).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType9($result);
     });
 }
 
@@ -158,7 +189,7 @@ export function PullRequestTemplate(root: string, base: string): $CancellablePro
  */
 export function ReleasePage(root: string, tag: string): $CancellablePromise<$models.ReleasePageInfo> {
     return $Call.ByID(2052835748, root, tag).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType10($result);
     });
 }
 
@@ -170,7 +201,7 @@ export function ReleasePage(root: string, tag: string): $CancellablePromise<$mod
  */
 export function Repositories(host: string): $CancellablePromise<$models.ForgeRepository[]> {
     return $Call.ByID(465936430, host).then(($result: any) => {
-        return $$createType10($result);
+        return $$createType12($result);
     });
 }
 
@@ -180,7 +211,7 @@ export function Repositories(host: string): $CancellablePromise<$models.ForgeRep
  */
 export function RepositoryActivity(root: string): $CancellablePromise<$models.RepositoryActivity> {
     return $Call.ByID(2341415131, root).then(($result: any) => {
-        return $$createType11($result);
+        return $$createType13($result);
     });
 }
 
@@ -198,7 +229,7 @@ export function SetForgeToken(host: string, token: string): $CancellablePromise<
  */
 export function SigningKeySupport(root: string): $CancellablePromise<$models.SigningKeySupport> {
     return $Call.ByID(3816798467, root).then(($result: any) => {
-        return $$createType12($result);
+        return $$createType14($result);
     });
 }
 
@@ -225,10 +256,12 @@ const $$createType2 = $models.IssueResult.createFrom;
 const $$createType3 = $models.PullRequestResult.createFrom;
 const $$createType4 = $models.ForgeAccount.createFrom;
 const $$createType5 = $Create.Array($$createType4);
-const $$createType6 = $models.RequestInfo.createFrom;
-const $$createType7 = $models.PullRequestSupport.createFrom;
-const $$createType8 = $models.ReleasePageInfo.createFrom;
-const $$createType9 = $models.ForgeRepository.createFrom;
-const $$createType10 = $Create.Array($$createType9);
-const $$createType11 = $models.RepositoryActivity.createFrom;
-const $$createType12 = $models.SigningKeySupport.createFrom;
+const $$createType6 = $models.MergeOptionsInfo.createFrom;
+const $$createType7 = $models.MergeOutcome.createFrom;
+const $$createType8 = $models.RequestInfo.createFrom;
+const $$createType9 = $models.PullRequestSupport.createFrom;
+const $$createType10 = $models.ReleasePageInfo.createFrom;
+const $$createType11 = $models.ForgeRepository.createFrom;
+const $$createType12 = $Create.Array($$createType11);
+const $$createType13 = $models.RepositoryActivity.createFrom;
+const $$createType14 = $models.SigningKeySupport.createFrom;

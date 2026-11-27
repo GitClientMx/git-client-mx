@@ -1,0 +1,144 @@
+import { Dialog } from '@angular/cdk/dialog';
+import { Injectable, inject } from '@angular/core';
+
+import { RepositoryStore } from '../../core/state/repository-store';
+import { toAppError } from '../../core/wails/app-error';
+import { Backend, RequestInfo } from '../../core/wails/backend';
+import { describeForgeAction } from '../../core/wails/error-messages';
+import { confirmForgeAction } from './forge-action-dialog';
+
+/** Wat een handeling op de forge opleverde: een regel voor de gebruiker, en of de forge veranderde. */
+export interface ActionOutcome {
+  message: string;
+  /** De forge is veranderd: de stand van de request moet opnieuw gelezen worden. */
+  changed: boolean;
+  failed: boolean;
+}
+
+/** De request en de plek ("codeberg.org/team/app") in woorden, voor de bevestigingen. */
+function requestLabel(info: RequestInfo): string {
+
+  return `${info.name} #${info.number} "${info.title}"`;
+}
+
+function place(info: RequestInfo): string {
+
+  return info.where === '' ? 'the forge' : info.where;
+}
+
+/**
+ * De handelingen op een pull of merge request die iets op de forge veranderen (H1): mergen en daarna de branch opruimen.
+ * Elke handeling vraagt eerst om een bevestiging die zegt wat er gebeurt en waar, en geeft `null` als de gebruiker annuleert.
+ * Een weigering van de forge komt met zijn reden terug; een token zonder recht met het recht dat mist.
+ */
+@Injectable({ providedIn: 'root' })
+export class RequestActions {
+
+  private readonly backend = inject(Backend);
+  private readonly repositories = inject(RepositoryStore);
+  private readonly dialog = inject(Dialog);
+
+  /**
+   * Merget de request, met de manier die de gebruiker kiest uit wat de forge toestaat, en biedt daarna aan de branch op te ruimen.
+   */
+  async merge(info: RequestInfo): Promise<ActionOutcome | null> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined) {
+      return null;
+    }
+
+    try {
+      const options = await this.backend.mergeOptions(root);
+
+      if (!options.supported) {
+        return { message: `This forge cannot merge a ${info.name} from the app. Open it on the forge.`, changed: false, failed: true };
+      }
+
+      if (!options.hasToken) {
+        return { message: 'The app has no token for this forge. Add one under Settings → Forge tokens to merge from here.', changed: false, failed: true };
+      }
+
+      if (options.methods.length === 0) {
+        return { message: 'The repository allows no way of merging. Change that in its settings on the forge.', changed: false, failed: true };
+      }
+
+      const picked = await confirmForgeAction(this.dialog, {
+        title: `Merge ${info.name}…`,
+        summary: `Merge ${requestLabel(info)} (${info.head} into ${info.base}) on ${place(info)}.\nThis changes the repository on the forge and cannot be undone from here.`,
+        choices: {
+          label: 'How to merge',
+          options: options.methods.map((method) => ({ value: method.id, label: method.label, description: method.description })),
+          value: options.methods.some((method) => method.id === options.default) ? options.default : options.methods[0].id,
+        },
+        note: options.note === '' ? undefined : options.note,
+        confirm: 'Merge',
+        danger: true,
+      });
+
+      if (picked === null) {
+        return null;
+      }
+
+      const result = await this.backend.mergeRequest(root, info.number, picked.choice, info.headSha);
+
+      if (!result.merged) {
+        return {
+          message: `The forge accepted the merge of ${requestLabel(info)} but has not merged it yet: it waits for the checks. Refresh later.`,
+          changed: true,
+          failed: false,
+        };
+      }
+
+      return { message: `Merged ${requestLabel(info)} into ${info.base} on ${place(info)}.${await this.offerCleanup(root, info)}`, changed: true, failed: false };
+    } catch (error) {
+      return { message: describeForgeAction(toAppError(error)), changed: false, failed: true };
+    }
+  }
+
+  /** Biedt aan de branch van een gemergede request op te ruimen, op de forge en hier; geeft een zin voor wat er gebeurde. */
+  private async offerCleanup(root: string, info: RequestInfo): Promise<string> {
+
+    if (info.head === '' || info.head === info.base) {
+      return '';
+    }
+
+    const picked = await confirmForgeAction(this.dialog, {
+      title: 'Clean up the branch?',
+      summary: `${info.name} #${info.number} is merged. The branch ${info.head} is no longer needed.`,
+      checks: [
+        { value: 'remote', label: `Remove ${info.head} on ${place(info)}`, checked: true },
+        { value: 'local', label: `Remove ${info.head} in this repository`, checked: true },
+      ],
+      confirm: 'Remove',
+    });
+
+    if (picked === null || picked.checks.length === 0) {
+      return '';
+    }
+
+    const done: string[] = [];
+
+    if (picked.checks.includes('remote')) {
+      try {
+        await this.backend.deleteRequestBranch(root, info.head);
+        done.push(`removed ${info.head} on ${place(info)}`);
+      } catch (error) {
+        done.push(`could not remove it on the forge: ${describeForgeAction(toAppError(error))}`);
+      }
+    }
+
+    if (picked.checks.includes('local')) {
+      try {
+        const result = await this.backend.deleteBranches(root, [info.head]);
+
+        done.push(result.failed.length === 0 ? `removed ${info.head} here` : `could not remove it here: ${result.failed[0].error}`);
+      } catch (error) {
+        done.push(`could not remove it here: ${describeForgeAction(toAppError(error))}`);
+      }
+    }
+
+    return ` Cleanup: ${done.join('; ')}.`;
+  }
+}

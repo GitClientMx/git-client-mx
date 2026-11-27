@@ -490,6 +490,8 @@ export function requestInfo(overrides: Partial<RequestInfo> = {}): RequestInfo {
     base: '',
     reviewers: [],
     comments: 0,
+    headSha: '',
+    where: '',
     mergeable: '',
     ci: '',
     ...overrides,
@@ -1383,6 +1385,9 @@ export function createFakeBackend(): FakeBackend {
     }),
     saveIssueTrackers: vi.fn<Backend['saveIssueTrackers']>().mockImplementation((_root, trackers) => Promise.resolve(trackers)),
     pullRequestStatus: vi.fn<Backend['pullRequestStatus']>().mockResolvedValue(requestInfo()),
+    mergeOptions: vi.fn<Backend['mergeOptions']>().mockResolvedValue({ supported: false, name: 'pull request', where: '', hasToken: false, methods: [], default: '', note: '' }),
+    mergeRequest: vi.fn<Backend['mergeRequest']>().mockResolvedValue({ merged: true, sha: '', name: 'pull request' }),
+    deleteRequestBranch: vi.fn<Backend['deleteRequestBranch']>().mockResolvedValue(undefined),
     repositoryActivity: vi.fn<Backend['repositoryActivity']>().mockResolvedValue({
       supported: false, name: 'pull request', runs: [], issues: [], requests: [], reason: 'no-forge', running: false, host: '', hasToken: false,
     }),

@@ -181,6 +181,8 @@ import {
   AbsorbPlan,
   ChainRebasePlan,
   FixupPlan,
+  MergeOptionsInfo,
+  MergeOutcome,
   MergeOutlook,
   MergeQueueList,
   ApplyOptions,
@@ -420,6 +422,8 @@ export type {
   AbsorbPlan,
   ChainRebasePlan,
   FixupPlan,
+  MergeOptionsInfo,
+  MergeOutcome,
   MergeOutlook,
   ApplyOptions,
   ApplyPreview,
@@ -1719,6 +1723,27 @@ export class Backend {
   closeIssue(root: string, number: number, comment: string): Promise<IssueResult> {
 
     return call(() => ForgeService.CloseIssue(root, number, comment));
+  }
+
+  /** Hoe de forge deze repository laat mergen: alleen de manieren die hij toestaat. Alleen lezen. */
+  mergeOptions(root: string): Promise<MergeOptionsInfo> {
+
+    return call(() => ForgeService.MergeOptions(root));
+  }
+
+  /**
+   * Merget request `number` op de forge met `method` (`merge`, `squash` of `rebase`). `expectedSha` is de tip die de gebruiker zag. Vraag eerst om
+   * een bevestiging: dit verandert de forge. Een weigering komt als `forge_rejected` met de reden in `detail`.
+   */
+  mergeRequest(root: string, number: number, method: string, expectedSha: string): Promise<MergeOutcome> {
+
+    return call(() => ForgeService.MergeRequest(root, number, method, expectedSha));
+  }
+
+  /** Haalt de bronbranch van een gemergede request weg op de forge. */
+  deleteRequestBranch(root: string, branch: string): Promise<void> {
+
+    return call(() => ForgeService.DeleteRequestBranch(root, branch));
   }
 
   /** Pusht de branch en maakt er bij de forge een pull of merge request van. */

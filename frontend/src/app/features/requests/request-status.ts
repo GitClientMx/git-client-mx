@@ -6,6 +6,7 @@ import { Backend, RequestInfo } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
+import { ActionOutcome, RequestActions } from './request-actions';
 import { RequestComments } from './request-comments';
 
 /** Wat een oordeel van een reviewer in woorden is. */
@@ -46,12 +47,17 @@ export class RequestStatus {
 
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
+  private readonly actions = inject(RequestActions);
 
   /** De branch waarvan de request gezocht wordt. */
   readonly branch = input.required<string>();
   /** De worktree van de agent van deze branch; met hem kunnen opmerkingen naar de agent. */
   readonly path = input('');
   protected readonly showComments = signal(false);
+  /** Wat de laatste handeling op de forge opleverde, en of het mislukte. */
+  protected readonly notice = signal('');
+  protected readonly noticeFailed = signal(false);
+  protected readonly acting = signal(false);
 
   protected readonly info = signal<RequestInfo | null>(null);
   protected readonly loading = signal(false);
@@ -107,6 +113,32 @@ export class RequestStatus {
   protected refresh(): void {
 
     void this.load(this.repositories.repository()?.root, this.branch());
+  }
+
+  /** Merget de request na een bevestiging; daarna wordt de stand opnieuw gelezen. */
+  protected async merge(info: RequestInfo): Promise<void> {
+
+    await this.act(() => this.actions.merge(info));
+  }
+
+  private async act(run: () => Promise<ActionOutcome | null>): Promise<void> {
+
+    this.acting.set(true);
+
+    try {
+      const outcome = await run();
+
+      if (outcome !== null) {
+        this.notice.set(outcome.message);
+        this.noticeFailed.set(outcome.failed);
+
+        if (outcome.changed) {
+          this.refresh();
+        }
+      }
+    } finally {
+      this.acting.set(false);
+    }
   }
 
   protected open(url: string): void {

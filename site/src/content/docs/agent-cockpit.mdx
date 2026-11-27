@@ -216,11 +216,34 @@ The forge decides what happens next: reviews, checks and the merge itself take p
 Once a branch has a pull or merge request, select its worktree and a box at the top shows the request: the title, whether
 it is open, merged or closed (or a draft), who wrote it, how many comments it has, whether the checks passed, whether it can
 be merged, and each reviewer with what they said (asked, approved, asked for changes, commented). **Open on forge** takes
-you there; **Refresh** reads it again. The app only reads: replying to a review or merging happens on the forge.
+you there; **Refresh** reads it again. What you can do to the request from here is described under [Handling the request](#handling-the-request).
 
 This works for GitHub, GitLab and Forgejo or Gitea (Codeberg). It finds the request by the name of the source branch, so a
 request from a fork is not found on GitHub. A public repository needs no token; a private one needs the same token as above.
 Nothing appears for a remote whose forge the app does not know.
+
+### Handling the request
+
+Everything in this section changes something on the forge, so each step first shows a confirmation that says exactly what will
+happen and where (for example *Merge pull request #7 "Add retries" (agent/retry into main) on codeberg.org/team/app*). Nothing is
+sent until you press the button in that confirmation, and **Cancel** is where the focus starts. These steps need a token that may
+write to the repository: see [Logins and privacy](../logins-and-privacy/#forge-tokens-for-ssh-remotes-and-your-own-server). When the
+forge refuses, the app shows the reason the forge gives, with a short explanation in front (branch protection, a review that is
+still missing, checks that are not green, a conflict, a branch that moved since you looked). When the token lacks a right, the
+message names the right that is missing for that forge.
+
+**Merge…** (on an open request that is not a draft) asks how to merge and offers only the ways the repository allows:
+
+- **Merge commit**, **Squash and merge** and **Rebase and merge** on GitHub and Forgejo or Codeberg, as far as the repository
+  allows them.
+- GitLab decides the way in the project settings (merge commit, rebase first, or fast-forward only). The app can only add a
+  squash, and only if the project allows it; the dialog says what the project does. GitLab has no *rebase and merge* choice
+  per merge, so it is not offered there.
+
+The app sends the tip of the branch as you saw it. If the branch moved in the meantime, the forge refuses and you look again.
+When the forge merges at once, the app offers to clean up: remove the branch on the forge, and remove it in this repository. Both
+are ticked, and you can untick either. Only the branch of a merged request can be removed this way, never another branch. When the
+forge only accepts the merge and waits (GitLab, until the pipeline succeeds), the app says that it is not merged yet.
 
 ### The comments of the reviewers
 
