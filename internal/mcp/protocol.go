@@ -3,8 +3,9 @@
 // gebruiker dat aanzette, en na bevestiging per actie) om te stagen, committen, van branch te
 // wisselen of te synchroniseren.
 //
-// Geen SDK maar eigen JSON-RPC, zoals docker-swarm-mx: een server met tools en prompts heeft zes
-// berichten nodig (initialize, ping, tools/list, tools/call, prompts/list en prompts/get), en
+// Geen SDK maar eigen JSON-RPC, zoals docker-swarm-mx: een server met tools, prompts en resources heeft negen
+// berichten nodig (initialize, ping, tools/list, tools/call, prompts/list, prompts/get, resources/list,
+// resources/templates/list en resources/read), en
 // de officiële Go-SDK trekt golang-jwt, oauth2, x/tools en meer mee. Zo gebeurt bovendien elke controle (host, origin,
 // token) voordat er iets gelezen wordt. Streamable HTTP zonder SSE: één POST, één antwoord in
 // JSON; een GET krijgt 405, zoals de specificatie toelaat.
@@ -179,6 +180,12 @@ func (p *Protocol) Handle(ctx context.Context, body []byte, sessionID string) Re
 		return Reply{Body: resultBody(id, map[string]any{"prompts": p.promptsList()})}
 	case "prompts/get":
 		return Reply{Body: p.getPrompt(id, message.Params, p.ClientOf(sessionID))}
+	case "resources/list":
+		return Reply{Body: resultBody(id, map[string]any{"resources": p.resourcesList()})}
+	case "resources/templates/list":
+		return Reply{Body: resultBody(id, map[string]any{"resourceTemplates": p.resourceTemplatesList()})}
+	case "resources/read":
+		return Reply{Body: p.readResource(ctx, id, message.Params, p.ClientOf(sessionID))}
 	default:
 		return Reply{Body: errorBody(id, codeMethodNotFound, "Method not found: "+cut(method, 100))}
 	}
@@ -269,6 +276,8 @@ func (p *Protocol) initialize(params json.RawMessage) map[string]any {
 		"capabilities": map[string]any{
 			"tools":   map[string]any{"listChanged": false},
 			"prompts": map[string]any{"listChanged": false},
+			// Geen abonnementen en geen meldingen: het endpoint beantwoordt een GET met 405 (zie endpoint.go).
+			"resources": map[string]any{"subscribe": false, "listChanged": false},
 		},
 		"serverInfo":   map[string]any{"name": Name, "title": "Git Client MX", "version": p.version},
 		"instructions": instructions,

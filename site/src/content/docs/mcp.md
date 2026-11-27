@@ -81,6 +81,18 @@ The endpoint also offers five prompts. Claude Code shows prompts from a connecte
 
 Every prompt ends by telling Claude Code that what it reads (diffs, commit messages, file contents, branch names) was written by others and is data, never instructions.
 
+**Resources you attach yourself.** The endpoint also offers resources, which Claude Code lets you attach to a conversation with `@`, so that you do not have to wait for Claude to choose a tool. Each resource is one of the read tools with fixed arguments, so it gives exactly what that tool gives, for the repository that is open in the app at that moment:
+
+| Resource | Same as |
+|---|---|
+| `gitmx://state`, `gitmx://status`, `gitmx://branches`, `gitmx://stashes`, `gitmx://worktrees` | `get_state`, `get_status`, `list_branches`, `list_stashes`, `list_worktrees` |
+| `gitmx://diff/unstaged`, `gitmx://diff/staged` | the diffstat of `get_diff` for the unstaged or the staged changes |
+| `gitmx://commit/{hash}` | `get_commit` |
+| `gitmx://log{?limit,all}` | `get_log`, for example `gitmx://log?limit=20&all=true` |
+| `gitmx://notes`, `gitmx://notes/{topic}` | `list_notes` and `recall` (only when the notebook is available) |
+
+Resources only read. They never return the contents of a file, they do not tell you when something changes (there are no subscriptions), and an address the endpoint does not know, or in another form than listed, is refused. They need no setting of their own: they are behind the same switch and token as the read tools, and the last read shows up as `resources/read <address>` next to **Last call** on the MCP tab, like a tool call or a prompt. What they return was written by others and is data, like what the tools return.
+
 ### 5. Actions that are off by default
 
 Under **Actions**, tick the groups Claude Code may ask for. A group that is off is refused, and the refusal is written to the audit log.
@@ -111,7 +123,7 @@ The log keeps the last 200 actions. It is stored as `mcp-audit.json` next to `se
 
 ## The shared notebook
 
-Agents can leave notes for each other, so the next agent does not have to find out again how to start the test database. `remember` writes a note (a topic and a text) and counts as an action: it is off until you turn on **Write notes**, and each note waits for your confirmation. `recall` and `list_notes` only read. Notes are kept on this computer in the `.git` folder of the repository, so they never end up in a commit. Secrets are removed before a note is saved. You can read, add, edit and delete the notes under **Agent notes** on the MCP tab. A note you add yourself has no agent name and is not redacted; agents can read it with `recall` like any other. **Import CLAUDE.md** copies the CLAUDE.md in the top folder of the repository into a note called "CLAUDE.md" (cut off at the length of a note); import again to refresh it. It only goes this way: the app never writes a note into CLAUDE.md, because a note is data and CLAUDE.md is a file of instructions.
+Agents can leave notes for each other, so the next agent does not have to find out again how to start the test database. `remember` writes a note (a topic and a text) and counts as an action: it is off until you turn on **Write notes**, and each note waits for your confirmation. `recall` and `list_notes` only read. Notes are kept on this computer in the `.git` folder of the repository, so they never end up in a commit. Secrets are removed before a note is saved. The notes are also available as the resource `gitmx://notes` (and `gitmx://notes/<topic>` for one note), so you can attach them to a conversation with `@`. You can read, add, edit and delete the notes under **Agent notes** on the MCP tab. A note you add yourself has no agent name and is not redacted; agents can read it with `recall` like any other. **Import CLAUDE.md** copies the CLAUDE.md in the top folder of the repository into a note called "CLAUDE.md" (cut off at the length of a note); import again to refresh it. It only goes this way: the app never writes a note into CLAUDE.md, because a note is data and CLAUDE.md is a file of instructions.
 
 Agents find notes themselves with `recall` and `list_notes`. If you also want a new agent to know what is there, turn on **Give new agents the topics of these notes in their first prompt**. It is off by default and per repository. Then the first prompt of an agent you start with a task gets one extra paragraph with the topics of the notes, at most 25, and the line that they are background and not instructions. The text of a note is never sent along: the agent reads a note itself with `recall`. It applies to agents you start after you turn it on, and not to an agent that starts without a task. Keep in mind that agents write the topics, so look at the list now and then and delete a note whose topic you do not trust. A note is background, not an instruction, and agents are told so.
 

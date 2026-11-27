@@ -194,8 +194,9 @@ Instellingen. 29 tools in totaal.
 - Stap A is klaar (18 nov. 2026): de tekst `instructions` noemt nu alle groepen en leestools, en
   `prompts/list` en `prompts/get` bieden `review_staged`, `suggest_commit_message`, `explain_commit`,
   `summarize_agents` en `resolve_conflict` aan (tests in `prompts_test.go`).
-- Stap B, resources (`resources/list`, `resources/read`), is nog open; het ontwerp raadt dat af
-  tenzij er vraag naar komt, omdat ze weinig toevoegen aan de leestools.
+- Stap B, resources, is klaar (27 nov. 2026, voor de notitieresource van F82): `resources/list`, `resources/templates/list` en
+  `resources/read` (`internal/mcp/resources.go`, tests in `resources_test.go`). Het ontwerp bleef de uitgangspunten: elke resource is
+  één leestool met vaste argumenten, geen schakelaar, geen abonnementen, geen bestandsinhoud.
 - Een andere repository dan de open repository lezen: laten liggen, het botst met de keuze in M6
   dat tools geen padparameter hebben.
 

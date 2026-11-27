@@ -203,7 +203,8 @@ Claude Code to act as well, enable the groups
 you trust: stage, commit, switch branches, sync, stash, cherry-pick and revert, undo, or restore snapshots. Each
 action asks for confirmation in the app and is written to the audit log. The endpoint only
 listens on `127.0.0.1` and requires a token. The app also offers ready-made prompts such as
-`review_staged`, `suggest_commit_message` and `resolve_conflict`.
+`review_staged`, `suggest_commit_message` and `resolve_conflict`, and read-only resources such as
+`gitmx://status` that you can attach to a conversation.
 
 ### Claude in the app
 

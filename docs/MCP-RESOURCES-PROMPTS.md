@@ -1,6 +1,6 @@
 # Ontwerp: MCP-resources en -prompts (roadmap 17, fase 3)
 
-Stand: ontwerp van 18 nov. 2026. **Stap A (A1 en A2) is gebouwd** (`internal/mcp/prompts.go`); stap B, resources, nog niet. Het gaat over `internal/mcp`, dat nu alleen
+Stand: ontwerp van 18 nov. 2026. **Stap A (A1 en A2) is gebouwd** (`internal/mcp/prompts.go`), en **stap B, resources, ook** (27 nov. 2026, `internal/mcp/resources.go`). Het gaat over `internal/mcp`, dat nu alleen
 `tools` aanbiedt (`protocol.go`: `capabilities: {tools}`, vier berichten plus `tools/list` en
 `tools/call`).
 
@@ -157,7 +157,19 @@ In `internal/mcp`, naast `mcp_test.go`, op dezelfde `newRepo`:
 
 A1 en A2 samen zijn een halve dag werk; B ongeveer even veel.
 
-## Open vragen
+## Wat er gebouwd is, en de open vragen
+
+Stap B is gebouwd zoals hierboven staat, met drie aanvullingen: de resource `gitmx://notes` (`list_notes`, `text/plain`) en het template
+`gitmx://notes/{topic}` (`recall`) voor het gedeelde notitieblok van F82, beide alleen als `Services.Notes` er is; een hash in
+`gitmx://commit/{hash}` gaat al in de URI door `git.ValidHash`, zodat een ongeldige hash `-32002` geeft en niet pas een toolfout; en een tool
+die faalt (geen open repository) geeft `-32603` met zijn tekst. De open vragen zijn zo beantwoord, volgens het advies:
+
+- Geen schakelaar (vraag 1).
+- Het schema blijft `gitmx://` (vraag 2). Omdat het schema zichtbaar is bij `@`-vermeldingen, is het veranderen later wel zichtbaar.
+- De lijst prompts blijft zoals hij is (vraag 3).
+- Geen resources voor een andere repository (vraag 4).
+
+De oorspronkelijke vragen:
 
 1. **Schakelaar of niet?** Ik adviseer geen schakelaar (leesacties, zelfde endpoint). De keuze is
    gebruikerskant: wil je prompts en resources apart kunnen uitzetten op de pagina Instellingen?

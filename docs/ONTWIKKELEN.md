@@ -947,6 +947,17 @@ van de vorm `/mcp__git-client-mx__review_staged` (controleer de schrijfwijze in 
 bevat alleen instructies: Claude haalt de gegevens zelf op met de tools hierboven, en voor een
 actie, zoals committen, vraagt de app daarna nog steeds toestemming.
 
+Resources (`resources/list`, `resources/templates/list`, `resources/read`; `internal/mcp/resources.go`) zijn gegevens die je zelf met `@`
+aan een gesprek hangt. Elke resource is één leestool met vaste argumenten (`gitmx://status` is `get_status`, `gitmx://diff/staged` is
+`get_diff` met `staged`, `gitmx://notes` is `list_notes`, en de templates `gitmx://commit/{hash}`, `gitmx://log{?limit,all}` en
+`gitmx://notes/{topic}`), zodat er geen tweede leesroute naast de tools komt: dezelfde validatie, dezelfde foutcodes, dezelfde
+`maxResult`, en de controles van het endpoint (host, origin, token) staan ervoor. `resolveResource` ontleedt de URI streng: alleen het
+schema `gitmx://`, een vaste lijst paden en templates, geen ongeplande queryvelden, geen fragment, en een hash gaat eerst door
+`git.ValidHash`. Een onbekende of ongeldige URI is `-32002`; een tool die faalt (geen open repository) is `-32603` met zijn tekst. Een
+resource staat alleen in de lijst als de tool erachter er is (zonder `Services.Notes` dus geen notitieresources). `initialize` meldt
+`resources: {subscribe: false, listChanged: false}`: het endpoint beantwoordt een GET met 405, dus er zijn geen meldingen. Elke
+lezing komt in de activiteit als `resources/read <uri>` en telt mee voor `maxInFlight`.
+
 Het token staat met DPAPI versleuteld in `mcp-secrets.dat`, het auditlog in `mcp-audit.json`,
 beide naast `settings.json`.
 
