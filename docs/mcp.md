@@ -1,0 +1,65 @@
+# MCP compleet maken: voorstellen en voortgang
+
+Stand: voorstel van 27 nov. 2026. Basis: `internal/mcp` (circa 49 tools, 5 prompts, resources) naast
+`internal/services`. Eerder werk staat in ROADMAP 17 en in [MCP-RESOURCES-PROMPTS.md](MCP-RESOURCES-PROMPTS.md).
+
+De gaten zitten op drie plekken: services zonder MCP-tool, protocolmogelijkheden die uit staan
+(`listChanged`, `subscribe`, voortgang) en bedieningsgemak voor de gebruiker.
+
+## Aanbevolen volgorde
+
+1. `title` op tools (klein; de annotaties zelf bestonden al, en `list_changed` is niet nodig).
+2. Leestools voor forge, reflog en zoeken.
+3. Daarna pas `stage_lines` en subscriptions: die vragen eerst een ontwerp.
+
+## 1. Ontbrekende leestools (laag risico)
+
+Per tool: een entry, een `run`-methode en een test. De services bestaan al.
+
+- [ ] `reflog`: een agent kan zelf terugvinden wat hij kwijt is.
+- [ ] Forge lezen (`forge_request`, `forge_issue`, `ci_feedback`, `review_feedback`): lijst en detail van
+  PR's/MR's en issues, CI-status en reviewcommentaar. Forge-neutraal. Nu kan een agent wel `create_issue`
+  en `close_issue`, maar niets lezen.
+- [ ] Zoeken (`file_search`, `search_context`).
+- [ ] Remotes, tags en submodules (`remotes`, `release`, `submodules`): alleen lijsten.
+- [ ] Inzicht (`hotspots`, `health`, `provenance`).
+- [ ] `merge_queue`: de stand van de wachtrij zelf. `get_queue_feedback` geeft alleen de feedback.
+
+## 2. Ontbrekende acties (nieuwe groepen, standaard uit, met bevestiging)
+
+- [ ] `stage_lines`/`stage_hunks`: eerst een ontwerp van de bevestiging, die moet de regels zelf tonen.
+- [ ] Groep `rebase`: `fixup`/`absorb` en `chain_rebase`. Conflicten blijven bij de gebruiker.
+- [ ] `merge` in de huidige branch, met `predict_merge` als vaste voorstap.
+- [ ] Forge-acties (`comment`, `request_create`) in een eigen groep.
+- Bewust niet: `reset` en `discard`. Onomkeerbaar werk hoort bij de gebruiker.
+
+## 3. Protocol
+
+- [x] Tool-annotaties: `readOnlyHint`, `destructiveHint`, `idempotentHint` en `openWorldHint` stonden er al
+  (`protocol.go`, `list()`). `title` is toegevoegd (27 nov. 2026), afgeleid van de naam tenzij `Tool.Title` is gezet.
+- [ ] `notifications/tools/list_changed`: nu niet nodig, want `tools/list` toont alle tools en een
+  uitgeschakelde groep wordt pas bij de aanroep geweigerd (`allowed()`). Pas nodig als we tools van een
+  uitgezette groep uit de lijst willen halen; dat is een keuze, geen gat. De vlaggen blijven `false`.
+- [ ] Paginering (`cursor`/`nextCursor`) op `resources/list` en tools met `limit`.
+- [ ] `completion/complete` voor `hash`, `path` en branchnamen.
+- [ ] Outputschema's (`structuredContent`) naast de tekst.
+- [ ] `resources/subscribe` voor `gitmx://status` en `gitmx://worktrees`. Vraagt SSE (het endpoint geeft
+  een GET nu 405): eerst beslissen of het de moeite waard is.
+
+## 4. Meer prompts
+
+- [ ] `changelog` (kan nu via `compare_refs`), `prepare_pr`, `triage_queue_feedback`, `bisect_help`.
+
+## 5. Kwaliteit en bediening
+
+- [ ] Contracttest: elke tool uit `tools/list` staat in de README, in `instructions` en (acties) op de
+  pagina Instellingen. `instructions` is al eens verouderd geraakt.
+- [ ] Auditlog doorzoekbaar (per tool en client) en een telling van geweigerde aanroepen.
+- [ ] Handleidingpagina over MCP met een voorbeeld per prompt.
+- [ ] Testen tegen een andere client dan Claude Code (capabilities en sessiekop).
+
+## Voortgang
+
+| Datum | Wat |
+|---|---|
+| 27 nov. 2026 | Dit voorstel opgeslagen. |
