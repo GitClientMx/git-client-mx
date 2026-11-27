@@ -1,0 +1,21 @@
+// Kleur van code in de diff en in Blame, op de tinten van een toegevoegde of verwijderde regel en van een gewijzigd
+// woord. De kleuren zijn de diff-syntax-tokens: die halen op al die achtergronden 4,5:1 (zie shared/diff/diff-syntax.spec.ts).
+@mixin diff-tokens {
+  .tok-comment {
+    color: var(--color-diff-syntax-comment);
+    font-style: italic;
+  }
+
+  .tok-string {
+    color: var(--color-diff-syntax-string);
+  }
+
+  .tok-number {
+    color: var(--color-diff-syntax-number);
+  }
+
+  .tok-keyword {
+    color: var(--color-diff-syntax-keyword);
+    font-weight: 600;
+  }
+}

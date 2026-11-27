@@ -22,6 +22,12 @@ $light: (
   diff-added-bg: #e6f6ea,
   diff-deleted-bg: #fdebec,
   diff-hunk-bg: #eef3fc,
+  // Kleur van code in de diff en in Blame: donkerder (licht) of lichter (donker) dan syntax-*, zodat ook op de
+  // sterke tint van een gewijzigd woord het contrast minstens 4,5:1 is (zie shared/diff/diff-syntax.spec.ts).
+  diff-syntax-comment: #434b55,
+  diff-syntax-keyword: #82071e,
+  diff-syntax-string: #0a3069,
+  diff-syntax-number: #033d8b,
 );
 
 $dark: (
@@ -45,6 +51,10 @@ $dark: (
   diff-added-bg: #1b3326,
   diff-deleted-bg: #3d2224,
   diff-hunk-bg: #1f2a3d,
+  diff-syntax-comment: #d0d5dc,
+  diff-syntax-keyword: #ffc1ba,
+  diff-syntax-string: #cae8ff,
+  diff-syntax-number: #b6dcff,
 );
 
 // Kleuren van de banen in de commit-graph, op volgorde; daarna begint het weer bij 0. Goed uit

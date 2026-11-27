@@ -12,10 +12,13 @@ import { PartialWait } from '../../shared/ui/partial-wait';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, Blame, BlameCommit, BlameMoves, BlameOptions } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
+import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { LineRange } from '../../shared/diff/diff-rows';
+import { MAX_COLORED_LINES } from '../../shared/diff/diff-syntax';
 import { functionLineAbove } from '../../shared/diff/function-line';
 import { functionLabel, rangeLabel } from '../../shared/diff/line-history';
 import { plural } from '../../shared/format';
+import { Token, canHighlight, highlightLines } from '../../shared/syntax/highlight';
 import { Icon } from '../../shared/ui/icon';
 import { beforeContextMenus, linesAt, selectedTextAt } from '../../shared/ui/selection';
 import { Splitter } from '../../shared/ui/splitter';
@@ -108,6 +111,7 @@ export class BlamePage {
   protected readonly navigation = inject(FileNavigation);
   protected readonly clipboard = inject(Clipboard);
   protected readonly preferences = inject(BlamePreferences);
+  protected readonly diffPreferences = inject(DiffPreferences);
 
   private readonly params = toSignal(this.route.queryParamMap);
   private readonly viewport = viewChild(CdkVirtualScrollViewport);
@@ -279,6 +283,22 @@ export class BlamePage {
     });
   });
 
+  /**
+   * De kleur van de code per regel van het bestand (index = regelnummer - 1). Leeg als de schakelaar uit staat of de taal
+   * onbekend is; alleen de eerste regels (MAX_COLORED_LINES) worden gekleurd, zodat een groot bestand vlot blijft.
+   */
+  private readonly tokens = computed<Token[][]>(() => {
+
+    const blame = this.blame();
+
+    if (blame === null || !this.diffPreferences.syntax() || !canHighlight(this.path())) {
+
+      return [];
+    }
+
+    return highlightLines(blame.lines.slice(0, MAX_COLORED_LINES).map((line) => line.text), this.path());
+  });
+
   /** De kopregel van de functie bij de gekozen regels, voor "History of this function"; `null` als die er niet is. */
   protected readonly functionLine = computed(() => {
     const selection = this.selection();
@@ -369,6 +389,14 @@ export class BlamePage {
   }
 
   /** Of de regel van de gekozen commit is (en niet zelf gekozen): die zijn gemarkeerd. */
+  /** De gekleurde stukken van een regel, of `null` als die gewone tekst is. */
+  protected tokensOf(line: number): Token[] | null {
+
+    const tokens = this.tokens()[line - 1];
+
+    return tokens === undefined || tokens.length === 0 ? null : tokens;
+  }
+
   protected isMarked(row: BlameRow): boolean {
 
     const hash = this.chosenCommit();

@@ -562,7 +562,18 @@ async function guideShots() {
   page = await open(demo);
   await page.getByRole('link', { name: 'Changes' }).click();
   await page.locator('[data-path="src/tides.ts"]').first().click();
+  // Wacht op de gekleurde diff van tides.ts: anders staat er nog de diff van het vorige bestand.
+  await page.locator('app-diff-viewer .tok-keyword').first().waitFor();
   await shot(page, 'changes');
+
+  // De kleur van code in de diff, in het donkere thema (het lichte staat al in 'changes').
+  const dark = await open(demo, { theme: 'dark' });
+
+  await dark.getByRole('link', { name: 'Changes' }).click();
+  await dark.locator('[data-path="src/tides.ts"]').first().click();
+  await dark.locator('app-diff-viewer .tok-keyword').first().waitFor();
+  await shot(dark,'diff-colors-dark');
+  await dark.context().close();
 
   await page.keyboard.press('Control+k');
   await shot(page, 'command-palette');

@@ -15,7 +15,7 @@ lines are grouped in blocks: lines next to each other that the same commit last 
 the short hash and the subject of that commit (often the *why*), the second who made it and how long ago. A coloured edge
 along the block shows its age, so you see at a glance which parts are new.
 
-![The blame view of a file: per block of lines the commit, the author and how long ago, with a coloured edge](../../assets/screenshots/blame.png)
+![The blame view of a file: per block of lines the commit, the author and how long ago, with a coloured edge and the code in colour](../../assets/screenshots/blame.png)
 
 The name is unfortunate: it isn't about blaming anyone. It answers *"where did this line come
 from?"*.
@@ -26,7 +26,8 @@ author · last changed 4 days ago*. Next to it:
 - **Color the lines by Age, Commit or Author.** *Age* makes newer lines darker and older ones lighter, with a legend
   *Older → Newer* in the bar; *Commit* and *Author* give each commit or each author its own colour.
 - **Options**, which also says what it changed (*moved lines followed*): how to treat moved lines, and whether to skip
-  listed commits (see below).
+  listed commits (see below). **Color the code** here colours comments, strings, numbers and keywords in the lines; it is
+  the same switch as **Colors** above the diff, and it is on by default.
 - **Browse files** opens the files of this commit with this file open, and **File history** shows every commit of the file.
 
 **The bar** has **Back**, the path (every folder in it opens Browse files), and **Find, or :42 for a line**: type text to

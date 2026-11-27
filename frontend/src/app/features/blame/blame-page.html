@@ -123,7 +123,11 @@
           </span>
           <!-- Een klik kiest de regel, Shift-klik een reeks (onClick op de host); alleen met de muis, zoals in de diff. -->
           <span class="row__number mono" [attr.data-number]="row.line" title="Click to select this line; Shift-click to select a range">{{ row.line }}</span>
-          <span class="row__text mono selectable">{{ row.text }}</span>
+          @if (tokensOf(row.line); as tokens) {
+            <span class="row__text mono selectable">@for (token of tokens; track $index) {<span [class]="'tok-' + token.kind">{{ token.text }}</span>}</span>
+          } @else {
+            <span class="row__text mono selectable">{{ row.text }}</span>
+          }
         </div>
       </cdk-virtual-scroll-viewport>
     }
@@ -252,6 +256,12 @@
         <span class="menu__hint">{{ move.hint }}</span>
       </button>
     }
+    <div class="menu__separator" role="separator"></div>
+    <button type="button" class="menu__item" cdkMenuItemCheckbox [cdkMenuItemChecked]="diffPreferences.syntax()" (cdkMenuItemTriggered)="diffPreferences.toggleSyntax()">
+      <app-icon name="check" [size]="14" />
+      <span>Color the code</span>
+      <span class="menu__hint">Comments, strings, numbers and keywords; the same switch as in the diff</span>
+    </button>
     @if (blame()?.ignoreRevsFile) {
       <div class="menu__separator" role="separator"></div>
       <button

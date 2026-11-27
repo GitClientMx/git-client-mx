@@ -119,6 +119,17 @@ Voorstel, per regel twee punten die elkaar niet raken:
 - **Klaar als:** er is Vitest voor de combinatie van kleur met woordverschil en voor een groot
   bestand, plus screenshots in de handleiding.
 - **Raakt:** `shared/diff/*`, `shared/syntax/*`, `features/blame/*`.
+- **Status: af (27 nov. 2026).**
+  - Af: de schakelaar **Colors** in `DiffPreferences.syntax` (standaard aan, ook in het menu van het diff-paneel en
+    onder Options in Blame); `highlightLines` in `highlight.ts` en `shared/diff/diff-syntax.ts` (kleur per hunk, per
+    kant, met de toestand binnen de hunk); `mergePieces` legt de woordmarkering over de kleur; verplaatste blokken
+    blijven gedempt en gekleurd; grens van 5000 regels per diff of bestand en geen kleur voor een hunk met een regel
+    langer dan 2000 tekens; eigen tokens `diff-syntax-*` die in beide thema's 4,5:1 halen op alle achtergronden
+    (getest in `diff-syntax.spec.ts`); Vitest voor kleur + woordverschil, het grote bestand en Blame; handleiding en
+    screenshots (`changes`, `blame`, `diff-colors-dark`).
+  - Nog niet: een tekst of opmerking die in een eerdere hunk begint, kleurt fout (bewust geaccepteerd); in Blame
+    alleen de eerste 5000 regels; geen taal buiten de lijst van `highlight.ts`; de demping van verplaatste blokken
+    (opacity 0.6) valt buiten de 4,5:1.
 
 ### H3. Een externe diff- en merge-tool (M)
 

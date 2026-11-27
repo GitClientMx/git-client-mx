@@ -340,7 +340,7 @@ describe('BlamePage', () => {
 
     expect(button?.textContent?.trim()).toBe('Options');
     button?.click();
-    await vi.waitFor(() => expect(menuLabels()).toEqual(["Don't follow", 'Within this file', 'From other files too']));
+    await vi.waitFor(() => expect(menuLabels()).toEqual(["Don't follow", 'Within this file', 'From other files too', 'Color the code']));
 
     let answer: (blame: Blame) => void = () => undefined;
 
@@ -356,6 +356,23 @@ describe('BlamePage', () => {
 
     answer({ ...BLAME, lines: BLAME.lines.slice(0, 2) });
     await vi.waitFor(() => expect(root.querySelectorAll('.row').length).toBe(2));
+  });
+
+  it('kleurt de code van een bekende taal, en laat zich uitzetten in het menu Options', async () => {
+    backend.blame.mockResolvedValue({ ...BLAME, path: 'src/a.go' });
+    const root = await render('/blame?path=src%2Fa.go');
+    const kinds = (): (string | null)[] => [...root.querySelectorAll('.row__text .tok-keyword')].map((token) => token.textContent);
+
+    expect(kinds()).toEqual(['func', 'return']);
+    expect(root.querySelectorAll('.row__text')[0].textContent).toBe('func Een() {');
+
+    options(root)?.click();
+    await vi.waitFor(() => expect(menuItem('Color the code')).toBeDefined());
+    menuItem('Color the code')?.click();
+
+    await vi.waitFor(() => expect(kinds()).toEqual([]));
+    expect(root.querySelectorAll('.row__text')[0].textContent).toBe('func Een() {');
+    expect(localStorage.getItem('diff-syntax')).toBe('false');
   });
 
   it('houdt de gekozen regels als het paneel sluit', async () => {

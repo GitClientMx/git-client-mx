@@ -2,6 +2,7 @@ import { CdkVirtualScrollViewport, ScrollingModule } from '@angular/cdk/scrollin
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 
 import { FileDiff, LineKind } from '../../core/wails/backend';
+import { Token } from '../syntax/highlight';
 import { IconName } from '../ui/icon';
 import { Splitter } from '../ui/splitter';
 import { ViewportSize } from '../ui/viewport-size';
@@ -9,7 +10,8 @@ import { DiffPreferences } from './diff-preferences';
 import { DiffNote, DiffRow, lineKey, longestLine, longestSides, splitRows, unifiedRows } from './diff-rows';
 import { withNotes } from './diff-notes';
 import { MovedSets } from './structure';
-import { Segment, lineSegments } from './word-diff';
+import { Piece, diffTokens, mergePieces } from './diff-syntax';
+import { lineSegments } from './word-diff';
 
 /** Onder elkaar of naast elkaar. */
 export type DiffMode = 'unified' | 'split';
@@ -94,6 +96,8 @@ export class DiffViewer {
   protected readonly columns = computed(() => Math.max(longestLine(this.diff()), 20));
   /** Wat er binnen gekoppelde regels veranderde, per regel. */
   private readonly segments = computed(() => lineSegments(this.diff()));
+  /** De kleur van de code per regel; leeg als de schakelaar uit staat, de taal onbekend is of de diff te groot is. */
+  private readonly tokens = computed(() => (this.preferences.syntax() ? diffTokens(this.diff()) : new Map<string, Token[]>()));
 
   private readonly viewport = viewChild.required<CdkVirtualScrollViewport, ElementRef<HTMLElement>>(CdkVirtualScrollViewport, { read: ElementRef });
   private readonly probe = viewChild.required<ElementRef<HTMLElement>>('probe');
@@ -278,9 +282,17 @@ export class DiffViewer {
       this.toggleLine.emit({ key, extend: event.shiftKey });
     }
   }
-  /** De stukken van een regel voor de markering per woord, of `null`. */
-  protected wordsOf(hunk: number, line: number): Segment[] | null {
 
-    return this.segments().get(lineKey(hunk, line)) ?? null;
+  /** De stukken van een regel met kleur en woordmarkering samen, of `null` als de regel gewone tekst is. */
+  protected piecesOf(hunk: number, line: number, content: string): Piece[] | null {
+
+    const key = lineKey(hunk, line);
+
+    return mergePieces(content, this.tokens().get(key), this.segments().get(key) ?? null);
+  }
+
+  protected pieceClass(piece: Piece): string {
+
+    return (piece.kind === '' ? '' : `tok-${piece.kind}`) + (piece.changed ? ' diff__word' : '');
   }
 }
