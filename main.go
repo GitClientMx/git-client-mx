@@ -54,6 +54,7 @@ func init() {
 	application.RegisterEvent[string](EventRepositoryChanged)
 	application.RegisterEvent[services.SyncProgress](services.EventSyncProgress)
 	application.RegisterEvent[services.ForgeChanged](services.EventForgeChanged)
+	application.RegisterEvent[services.GroupFetchProgress](services.EventGroupFetch)
 	application.RegisterEvent[services.AskpassRequest](services.EventAskpass)
 	application.RegisterEvent[mcp.ConfirmRequest](mcp.EventConfirm)
 	application.RegisterEvent[string](mcp.EventConfirmClosed)
@@ -461,6 +462,8 @@ func main() {
 			application.NewService(dossiers),
 			application.NewService(handovers),
 			application.NewService(forges),
+			application.NewService(services.NewGroupService(workspace, store, toolServices.Sync, notifier)),
+			application.NewService(services.NewAcrossService(workspace, forges, store)),
 			application.NewService(releases),
 			application.NewService(services.NewCIFeedbackService(workspace, forges, worktrees)),
 			application.NewService(services.NewStackService(workspace, forges, worktrees)),

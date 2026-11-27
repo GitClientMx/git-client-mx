@@ -106,6 +106,16 @@ export const routes: Routes = [
     title: 'Repository — Git Client MX',
   },
   {
+    path: 'groups',
+    loadComponent: () => import('./features/groups/groups-page').then((m) => m.GroupsPage),
+    title: 'Repository groups — Git Client MX',
+  },
+  {
+    path: 'across',
+    loadComponent: () => import('./features/across/across-page').then((m) => m.AcrossPage),
+    title: 'Across repositories — Git Client MX',
+  },
+  {
     path: 'command-log',
     loadComponent: () => import('./features/command-log/command-log-page').then((m) => m.CommandLogPage),
     title: 'Command log — Git Client MX',

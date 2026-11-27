@@ -1,5 +1,6 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 
 import { ForgeStore } from '../../core/state/forge-store';
 import { LandingStore } from '../../core/state/landing-store';
@@ -52,11 +53,14 @@ export class RepositoryPage {
   protected readonly actionMessage = errorText(this.forge.actionError);
   protected readonly shortTime = shortTime;
 
-  protected readonly view = signal<RepositoryView>(readView());
+  private readonly route = inject(ActivatedRoute);
+
+  /** Een klik op de pagina Across repositories opent de tab bij de juiste lijst (`?view=requests`) en het juiste ding (`&choose=request:12`). */
+  protected readonly view = signal<RepositoryView>(requestedView(this.route) ?? readView());
   /** In Runs alleen de commits met een run die faalde. */
   protected readonly onlyFailed = signal(false);
   /** Wat gekozen is, als sleutel: `issue:7`, `request:12` of `run:<sha>`. */
-  private readonly chosenKey = signal<string | null>(null);
+  private readonly chosenKey = signal<string | null>(this.route.snapshot.queryParamMap.get('choose'));
 
   protected readonly host = computed(() => this.store.activity().host || 'the forge');
   protected readonly requestName = computed(() => this.store.activity().name);
@@ -224,6 +228,14 @@ function forgeName(host: string): string {
   }
 
   return 'the forge';
+}
+
+/** De lijst die een link vroeg met `?view=`; `null` zonder, of als de naam niet bestaat. */
+function requestedView(route: ActivatedRoute): RepositoryView | null {
+
+  const value = route.snapshot.queryParamMap.get('view');
+
+  return value === 'issues' || value === 'requests' || value === 'runs' || value === 'everything' ? value : null;
 }
 
 function readView(): RepositoryView {

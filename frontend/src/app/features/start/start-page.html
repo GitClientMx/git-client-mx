@@ -13,6 +13,7 @@
     </button>
     <button type="button" class="button button--large" [disabled]="!system.gitUsable() || repository.opening()" (click)="clone()">Clone repository…</button>
     <button type="button" class="button button--large" [disabled]="!system.gitUsable() || repository.opening()" (click)="create()">New repository…</button>
+    <button type="button" class="button button--large" [disabled]="!system.gitUsable()" (click)="groups()">Repository groups…</button>
   </div>
 
   @if (openProblem(); as problem) {

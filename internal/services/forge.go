@@ -116,6 +116,8 @@ type ciTarget struct {
 	expires  time.Time
 	// blocked: tot dan vraagt de app niets (rate limit, geen toegang). Onder ForgeService.mu.
 	blocked time.Time
+	// user is de gebruikersnaam van het token op deze host, na de eerste vraag (forge.UserLooker). Onder ForgeService.mu.
+	user string
 }
 
 type cachedStatus struct {

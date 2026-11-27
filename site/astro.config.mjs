@@ -40,6 +40,8 @@ export default defineConfig({
             { slug: 'signed-commits' },
             { slug: 'apply-a-patch' },
             { slug: 'publish-to-a-forge' },
+            { slug: 'repository-groups' },
+            { slug: 'across-repositories' },
             { slug: 'search-in-files' },
           ],
         },

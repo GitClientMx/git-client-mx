@@ -34,6 +34,11 @@ export const BisectRun = "bisect:run";
 export const ForgeChanged = "forge:changed";
 
 /**
+ * Name of the custom event "group:fetch".
+ */
+export const GroupFetch = "group:fetch";
+
+/**
  * Name of the custom event "launch:open".
  */
 export const LaunchOpen = "launch:open";

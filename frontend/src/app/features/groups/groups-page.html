@@ -1,0 +1,97 @@
+<header class="head">
+  <span class="tile" aria-hidden="true"><app-icon name="repository" [size]="15" /></span>
+  <span class="head__text">
+    <h1 class="head__title">Repository groups</h1>
+    <span class="head__summary">Open, fetch and follow several repositories together</span>
+  </span>
+  <span class="head__spacer"></span>
+  <button type="button" class="button" (click)="acrossTabs()">Across open tabs</button>
+  <button type="button" class="button button--primary" [disabled]="store.busy()" (click)="create()"><app-icon name="plus" [size]="12" /> New group…</button>
+</header>
+
+@if (errorMessage(); as message) {
+  <app-error-banner [message]="message" (dismissed)="store.dismissError()" />
+}
+
+@if (notOpened(); as skipped) {
+  <p class="note note--warning" role="status">
+    <span>
+      {{ skipped.folders.length | plural: 'folder' : 'folders' }} of {{ skipped.group }} could not be opened:
+      @for (folder of skipped.folders; track folder.path) {
+        <b>{{ folder.name }}</b>{{ $last ? '.' : ', ' }}
+      }
+      Check the folders below.
+    </span>
+    <button type="button" class="button button--small" (click)="notOpened.set(null)">Close</button>
+  </p>
+}
+
+@if (!store.loaded()) {
+  <p class="message">Loading the groups…</p>
+} @else if (store.groups().length === 0) {
+  <div class="empty">
+    <p class="empty__title">No groups yet</p>
+    <p>A group is a name and a list of repositories. Open it as tabs in one go, and fetch all of it at once.</p>
+    <button type="button" class="button button--primary" (click)="create()">New group…</button>
+  </div>
+} @else {
+  <div class="groups">
+    @for (group of store.groups(); track group.name) {
+      <section class="group" [attr.aria-label]="group.name">
+        <div class="group__head">
+          <h2 class="group__name">{{ group.name }}</h2>
+          <span class="group__count">{{ group.folders.length | plural: 'repository' : 'repositories' }}</span>
+          <span class="head__spacer"></span>
+          <button type="button" class="button button--small" [disabled]="group.folders.length === 0 || store.busy()" (click)="openAll(group)">Open as tabs</button>
+          @if (fetchOf(group)?.running) {
+            <button type="button" class="button button--small" (click)="store.cancelFetch()">Stop fetching</button>
+          } @else {
+            <button type="button" class="button button--small" [disabled]="group.folders.length === 0 || store.busy()" (click)="fetch(group)">Fetch all</button>
+          }
+          <button type="button" class="button button--small" [disabled]="group.folders.length === 0" (click)="across(group)">Across repositories</button>
+          <button type="button" class="button button--small" [disabled]="store.busy()" (click)="addFolder(group)"><app-icon name="plus" [size]="12" /> Add repository…</button>
+          <button type="button" class="quiet" [disabled]="store.busy()" [attr.aria-label]="'Rename ' + group.name" (click)="rename(group)">Rename…</button>
+          <button type="button" class="quiet" [disabled]="store.busy()" [attr.aria-label]="'Delete ' + group.name" (click)="remove(group)">Delete…</button>
+        </div>
+
+        @if (fetchOf(group); as view) {
+          <p class="fetch" role="status" aria-live="polite">
+            @if (view.running) {
+              Fetching… {{ view.done }} of {{ view.total }} done
+            } @else if (view.summary) {
+              <b>Fetch finished:</b> {{ fetchSummary(view.summary) }}
+              <button type="button" class="quiet" (click)="store.dismissFetch()">Dismiss</button>
+            } @else {
+              Fetch did not finish.
+              <button type="button" class="quiet" (click)="store.dismissFetch()">Dismiss</button>
+            }
+          </p>
+        }
+
+        @if (group.folders.length === 0) {
+          <p class="group__empty">No repositories in this group yet. Add one with "Add repository…".</p>
+        } @else {
+          <ul class="folders">
+            @for (folder of group.folders; track folder.path) {
+              <li class="folder" [class.folder--problem]="folder.status !== 'ok'">
+                <span class="folder__text">
+                  <span class="folder__name">{{ folder.name }}</span>
+                  <span class="folder__path mono">{{ folder.path }}</span>
+                  @if (folderProblem(folder); as problem) {
+                    <span class="folder__problem">{{ problem }}</span>
+                  }
+                  @if (fetchOf(group)?.rows?.[folder.path]; as progress) {
+                    <span class="folder__fetch folder__fetch--{{ progress.state }}">{{ fetchLabel(progress) }}</span>
+                  }
+                </span>
+                <button type="button" class="quiet" [disabled]="store.busy()" [attr.aria-label]="'Remove ' + folder.name + ' from ' + group.name" (click)="removeFolder(group, folder)">
+                  Remove
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    }
+  </div>
+}

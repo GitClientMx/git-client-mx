@@ -1,0 +1,123 @@
+// Repository groups: een kaart per groep met zijn mappen. Een map die verdwenen is, valt op met een regel tekst, niet met kleur alleen.
+@use 'chrome';
+
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+}
+
+.group {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg);
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  &__name {
+    margin: 0;
+    font-size: var(--font-size-md);
+    font-weight: 600;
+  }
+
+  &__count {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  &__empty {
+    margin: 0;
+    padding: var(--space-3);
+    color: var(--color-text-muted);
+  }
+}
+
+.head__spacer {
+  flex: 1 1 12px;
+}
+
+.fetch {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg-subtle);
+  font-size: var(--font-size-sm);
+}
+
+.folders {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.folder {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+
+  & + & {
+    border-top: 1px solid var(--color-border);
+  }
+
+  &__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__name {
+    font-weight: 600;
+  }
+
+  &__path {
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__problem {
+    color: var(--color-warning);
+    font-size: var(--font-size-sm);
+  }
+
+  &__fetch {
+    font-size: var(--font-size-sm);
+
+    &--done {
+      color: var(--color-success);
+    }
+
+    &--failed {
+      color: var(--color-danger);
+    }
+
+    &--fetching {
+      color: var(--color-accent);
+    }
+
+    &--waiting,
+    &--skipped {
+      color: var(--color-text-muted);
+    }
+  }
+}

@@ -420,7 +420,7 @@ Voorstel, per regel twee punten die elkaar niet raken:
     GitLab `internal` als zichtbaarheid, meer dan 100 organisaties of groepen, en een SSH-adres als `origin` (het is het
     https-adres, want het token en de login van git gaan over https).
 
-### H10. Overzicht over al je repositories (L, eerst vragen)
+### H10. Overzicht over al je repositories (L) — deel 1 en 2 klaar met nagebootste antwoorden (27 nov. 2026); deel 3 (eigen venster) niet gebouwd; echte forge nog niet bewezen
 
 - **Waarom:**
   - GitKraken heeft Launchpad (pull requests, issues en CI van al je repositories op één plek) en
@@ -448,6 +448,35 @@ Voorstel, per regel twee punten die elkaar niet raken:
   - Wie "jij" bent, verschilt per host: haal dat op met het token van die host.
   - Gebruik de zoek-API van GitHub niet als enige route, want dat is niet forge-neutraal.
 - **Eerst vragen:** wat precies op de pagina komt, en of groepen ook een eigen venster krijgen.
+- **Besluiten van de gebruiker (27 nov.):** de pagina toont per repository de CI van de hoofdbranch, de open pull requests
+  waar om jouw review gevraagd wordt of die van jou zijn, de aan jou toegewezen issues en de lokale stand (branch,
+  onopgeslagen wijzigingen, voor/achter). Een groep krijgt later ook een eigen venster (deel 3, niet gebouwd).
+- **Af, deel 1 (27 nov.):** groepen van repositories.
+  - `internal/settings/groups.go` (de lijst `repositoryGroups`, één additief veld in `settings.go`) en
+    `internal/services/groups.go` (`GroupService`): aanmaken, hernoemen, verwijderen, mappen toevoegen en weghalen, en
+    `Fetch` voor de hele groep (drie tegelijk, voortgang via `group:fetch`, een samenvatting per repository; een
+    mislukking stopt de rest niet, en het vraagt nooit om een wachtwoord). `SyncService.fetchQuietly` is de gedeelde kern met
+    het vanzelf ophalen.
+  - Een map die niet meer bestaat of geen repository meer is, wordt gemeld (`missing`, `not-repository`) en blijft staan
+    tot de gebruiker hem weghaalt.
+  - Pagina `/groups` (startscherm en palette: Repository groups…), handleiding `repository-groups`.
+- **Af, deel 2 (27 nov.):** de pagina Across repositories (`/across`, palette: Across repositories…).
+  - `AcrossService` (`internal/services/across.go`) geeft per map van de groep (of van de open tabs) de lokale stand en het
+    forge-deel (`forge_across.go`): de nieuwste run op de hoofdbranch (`origin/HEAD`, anders `main` of `master`), de open
+    requests waar om jouw review gevraagd wordt of die van jou zijn, en de aan jou toegewezen issues. Het gebruikt de lijsten
+    en de cache van `forge_activity.go` (een eigen aanroep per repository, drie tegelijk, alleen bij openen en bij Refresh).
+  - "Jij" komt van de nieuwe capability `forge.UserLooker` (`CurrentUser`, `/user` bij GitHub en Forgejo, `username` bij
+    GitLab), met het token van die host en onthouden bij de target; geen zoek-API. `IssueSummary.Assignees` en
+    `RequestSummary.Reviewers` (ook GitLab) zijn nieuw; het filter loopt in de service.
+  - Zonder forge, zonder token, geweigerd (`no-access`), `rate-limited` of `unreachable` komt als reden terug naast de lokale
+    stand; een map die niet bestaat of geen repository is, geeft één regel (`missing`, `not-repository`). Een klik opent de repository
+    in de tab Repository op de juiste lijst en het juiste ding (`?view=…&choose=…`), of in Changes bij de lokale stand.
+  - Bewezen met nagebootste antwoorden: CI, requests en issues, "jij" per host, `rate-limited` (en daarna met rust laten), een
+    repository zonder token, zonder forge, een geweigerd token, een ontbrekende map, een map buiten de groep, de grens van drie
+    tegelijk, en `CurrentUser` per forge. Niet bewezen: een echte GitHub, GitLab of Forgejo (de velden `requested_reviewers` en
+    `reviewers`, het gedrag bij echte tokens en echte limieten).
+  - Niet gedaan: de lijsten hebben de limiet van 15 van de tab Repository, dus een oud toegewezen issue in een drukke
+    repository kan ontbreken; teams als reviewer (GitHub `requested_teams`) tellen niet mee; deel 3 (een eigen venster).
 
 ### H11. Een build voor Windows op ARM (S tot M)
 
