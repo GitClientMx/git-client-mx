@@ -70,6 +70,16 @@ export function CloseIssue(root: string, $number: number, comment: string): $Can
 }
 
 /**
+ * CommentOnRequest zet een algemene reactie onder request number op de forge achter de remote van root. Zonder token is de fout
+ * CodeForgeNoToken, voor er iets gevraagd wordt. De frontend vraagt eerst om een bevestiging.
+ */
+export function CommentOnRequest(root: string, $number: number, body: string): $CancellablePromise<$models.PostedComment> {
+    return $Call.ByID(3287508155, root, $number, body).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
  * CommitURL geeft de pagina op de forge waar de CI van commit hash te zien is, voor een klik op de
  * status. Leeg als de remote geen forge heeft die de app kent. De commit moet gepubliceerd zijn:
  * anders kent de forge hem niet.
@@ -96,7 +106,7 @@ export function CreateIssue(root: string, input: $models.IssueInput): $Cancellab
  */
 export function CreatePullRequest(root: string, input: $models.PullRequestInput): $CancellablePromise<$models.PullRequestResult> {
     return $Call.ByID(1396419822, root, input).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
     });
 }
 
@@ -123,7 +133,7 @@ export function FileURL(root: string, hash: string, item: string, folder: boolea
  */
 export function ForgeAccounts(root: string): $CancellablePromise<$models.ForgeAccount[]> {
     return $Call.ByID(4119526089, root).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType6($result);
     });
 }
 
@@ -133,7 +143,7 @@ export function ForgeAccounts(root: string): $CancellablePromise<$models.ForgeAc
  */
 export function MergeOptions(root: string): $CancellablePromise<$models.MergeOptionsInfo> {
     return $Call.ByID(239473672, root).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType7($result);
     });
 }
 
@@ -145,7 +155,7 @@ export function MergeOptions(root: string): $CancellablePromise<$models.MergeOpt
  */
 export function MergeRequest(root: string, $number: number, method: string, expectedSHA: string): $CancellablePromise<$models.MergeOutcome> {
     return $Call.ByID(3396723467, root, $number, method, expectedSHA).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType8($result);
     });
 }
 
@@ -156,7 +166,7 @@ export function MergeRequest(root: string, $number: number, method: string, expe
  */
 export function PullRequestStatus(root: string, branch: string): $CancellablePromise<$models.RequestInfo> {
     return $Call.ByID(2743956924, root, branch).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType9($result);
     });
 }
 
@@ -166,7 +176,7 @@ export function PullRequestStatus(root: string, branch: string): $CancellablePro
  */
 export function PullRequestSupport(root: string): $CancellablePromise<$models.PullRequestSupport> {
     return $Call.ByID(306517841, root).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType10($result);
     });
 }
 
@@ -189,7 +199,17 @@ export function PullRequestTemplate(root: string, base: string): $CancellablePro
  */
 export function ReleasePage(root: string, tag: string): $CancellablePromise<$models.ReleasePageInfo> {
     return $Call.ByID(2052835748, root, tag).then(($result: any) => {
-        return $$createType10($result);
+        return $$createType11($result);
+    });
+}
+
+/**
+ * ReplyToThread antwoordt op gesprek threadID van request number, zoals ReviewThreads het gaf. De app zoekt het gesprek zelf
+ * op de forge op, zodat de plek van het antwoord niet van de frontend komt. Een gesprek dat er niet meer is, is CodeNotFound.
+ */
+export function ReplyToThread(root: string, $number: number, threadID: string, body: string): $CancellablePromise<$models.PostedComment> {
+    return $Call.ByID(2606355295, root, $number, threadID, body).then(($result: any) => {
+        return $$createType3($result);
     });
 }
 
@@ -201,7 +221,7 @@ export function ReleasePage(root: string, tag: string): $CancellablePromise<$mod
  */
 export function Repositories(host: string): $CancellablePromise<$models.ForgeRepository[]> {
     return $Call.ByID(465936430, host).then(($result: any) => {
-        return $$createType12($result);
+        return $$createType13($result);
     });
 }
 
@@ -211,7 +231,17 @@ export function Repositories(host: string): $CancellablePromise<$models.ForgeRep
  */
 export function RepositoryActivity(root: string): $CancellablePromise<$models.RepositoryActivity> {
     return $Call.ByID(2341415131, root).then(($result: any) => {
-        return $$createType13($result);
+        return $$createType14($result);
+    });
+}
+
+/**
+ * RequestAbilities leest wat de forge achter de remote van root toelaat. Een remote zonder forge die de app kent geeft
+ * Supported onwaar, geen fout. Het doet geen verzoek naar de forge.
+ */
+export function RequestAbilities(root: string): $CancellablePromise<$models.RequestAbilities> {
+    return $Call.ByID(2815499551, root).then(($result: any) => {
+        return $$createType15($result);
     });
 }
 
@@ -229,7 +259,7 @@ export function SetForgeToken(host: string, token: string): $CancellablePromise<
  */
 export function SigningKeySupport(root: string): $CancellablePromise<$models.SigningKeySupport> {
     return $Call.ByID(3816798467, root).then(($result: any) => {
-        return $$createType14($result);
+        return $$createType16($result);
     });
 }
 
@@ -253,15 +283,17 @@ export function WatchActivity(root: string): $CancellablePromise<void> {
 const $$createType0 = $models.SigningKeyResult.createFrom;
 const $$createType1 = $Create.Map($Create.Any, $Create.Any);
 const $$createType2 = $models.IssueResult.createFrom;
-const $$createType3 = $models.PullRequestResult.createFrom;
-const $$createType4 = $models.ForgeAccount.createFrom;
-const $$createType5 = $Create.Array($$createType4);
-const $$createType6 = $models.MergeOptionsInfo.createFrom;
-const $$createType7 = $models.MergeOutcome.createFrom;
-const $$createType8 = $models.RequestInfo.createFrom;
-const $$createType9 = $models.PullRequestSupport.createFrom;
-const $$createType10 = $models.ReleasePageInfo.createFrom;
-const $$createType11 = $models.ForgeRepository.createFrom;
-const $$createType12 = $Create.Array($$createType11);
-const $$createType13 = $models.RepositoryActivity.createFrom;
-const $$createType14 = $models.SigningKeySupport.createFrom;
+const $$createType3 = $models.PostedComment.createFrom;
+const $$createType4 = $models.PullRequestResult.createFrom;
+const $$createType5 = $models.ForgeAccount.createFrom;
+const $$createType6 = $Create.Array($$createType5);
+const $$createType7 = $models.MergeOptionsInfo.createFrom;
+const $$createType8 = $models.MergeOutcome.createFrom;
+const $$createType9 = $models.RequestInfo.createFrom;
+const $$createType10 = $models.PullRequestSupport.createFrom;
+const $$createType11 = $models.ReleasePageInfo.createFrom;
+const $$createType12 = $models.ForgeRepository.createFrom;
+const $$createType13 = $Create.Array($$createType12);
+const $$createType14 = $models.RepositoryActivity.createFrom;
+const $$createType15 = $models.RequestAbilities.createFrom;
+const $$createType16 = $models.SigningKeySupport.createFrom;

@@ -245,6 +245,15 @@ When the forge merges at once, the app offers to clean up: remove the branch on 
 are ticked, and you can untick either. Only the branch of a merged request can be removed this way, never another branch. When the
 forge only accepts the merge and waits (GitLab, until the pipeline succeeds), the app says that it is not merged yet.
 
+**Comment…** (on an open or closed request) writes a comment under the request. The confirmation names the request and the
+repository, and the button stays off until you have written something. The comment is posted under your account and everyone who can
+see the request can read it.
+
+**Reply…** sits next to each conversation under **Comments**. On GitHub and GitLab it answers in the conversation itself.
+Forgejo and Codeberg have no replies: the app adds a comment on the same line in a new review, which the conversation then shows.
+A conversation under the request itself gets a new comment under the request, because GitHub and Forgejo do not thread those.
+The app looks the conversation up on the forge again before it replies, so a reply never lands on a line it did not read.
+
 ### The comments of the reviewers
 
 Press **Comments** in that box to read the conversations on the request: the comments on a line of the diff, with the file

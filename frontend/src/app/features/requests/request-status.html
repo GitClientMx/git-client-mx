@@ -22,7 +22,18 @@
             >
               Comments
             </button>
-            @if (shown.state === 'open') {
+            @if (abilities()?.comment && shown.state !== 'merged') {
+              <button
+                type="button"
+                class="button button--small"
+                [disabled]="acting()"
+                [title]="'Write a comment under this ' + shown.name + ' on the forge, after a confirmation'"
+                (click)="comment(shown)"
+              >
+                Comment…
+              </button>
+            }
+            @if (shown.state === 'open' && abilities()?.merge) {
               <button
                 type="button"
                 class="button button--small button--primary"
@@ -48,7 +59,7 @@
           </ul>
         }
         @if (showComments()) {
-          <app-request-comments [branch]="branch()" [path]="path()" />
+          <app-request-comments [branch]="branch()" [path]="path()" [request]="abilities()?.comment ? shown : null" />
         }
       } @else {
         <p class="request__line">

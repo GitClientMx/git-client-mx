@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { MergeOptionsInfo } from '../../core/wails/backend';
-import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, requestInfo } from '../../testing/fake-backend';
+import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, requestAbilities, requestInfo } from '../../testing/fake-backend';
 import { RequestStatus } from './request-status';
 
 @Component({ selector: 'app-host', imports: [RequestStatus], template: '<app-request-status [branch]="branch" />' })
@@ -44,6 +44,7 @@ describe('Merge… in RequestStatus', () => {
     backend = createFakeBackend();
     backend.pullRequestStatus.mockResolvedValue(OPEN);
     backend.mergeOptions.mockResolvedValue(OPTIONS);
+    backend.requestAbilities.mockResolvedValue(requestAbilities({ supported: true, hasToken: true, merge: true, comment: true }));
     TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
     await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
   });
@@ -59,6 +60,9 @@ describe('Merge… in RequestStatus', () => {
     const root = fixture.nativeElement as HTMLElement;
 
     await vi.waitFor(() => expect(root.querySelector('.request__title')).not.toBeNull());
+    // De knoppen komen als de forge zegt wat hij toelaat.
+    await vi.waitFor(() => expect(backend.requestAbilities).toHaveBeenCalled());
+    await fixture.whenStable();
 
     return root;
   }
@@ -81,7 +85,7 @@ describe('Merge… in RequestStatus', () => {
     const root = await render();
 
     button(root, 'Merge…').click();
-    await vi.waitFor(() => expect(dialog().querySelector('.dialog__title')).not.toBeNull());
+    await vi.waitFor(() => expect(dialog().querySelector('.dialog__message')?.textContent).toBeTruthy());
 
     expect(backend.mergeRequest).not.toHaveBeenCalled();
     expect(dialog().querySelector('.dialog__message')?.textContent).toContain('Merge pull request #7 "Add retries" (agent/retry into main) on codeberg.org/team/app.');
@@ -97,7 +101,7 @@ describe('Merge… in RequestStatus', () => {
     const root = await render();
 
     button(root, 'Merge…').click();
-    await vi.waitFor(() => expect(dialog().querySelector('.dialog__title')).not.toBeNull());
+    await vi.waitFor(() => expect(dialog().querySelector('.dialog__message')?.textContent).toBeTruthy());
 
     expect(dialog().querySelectorAll('input[type=radio]')).toHaveLength(1);
   });
@@ -106,7 +110,7 @@ describe('Merge… in RequestStatus', () => {
     const root = await render();
 
     button(root, 'Merge…').click();
-    await vi.waitFor(() => expect(dialog().querySelector('.dialog__title')).not.toBeNull());
+    await vi.waitFor(() => expect(dialog().querySelector('.dialog__message')?.textContent).toBeTruthy());
     button(dialog(), 'Cancel').click();
     await vi.waitFor(() => expect(dialog().querySelector('.dialog__title')).toBeNull());
 
@@ -119,7 +123,7 @@ describe('Merge… in RequestStatus', () => {
     const root = await render();
 
     button(root, 'Merge…').click();
-    await vi.waitFor(() => expect(dialog().querySelector('.dialog__title')).not.toBeNull());
+    await vi.waitFor(() => expect(dialog().querySelector('.dialog__message')?.textContent).toBeTruthy());
     button(dialog(), 'Merge').click();
 
     await vi.waitFor(() => expect(dialog().textContent).toContain('Clean up the branch?'));
@@ -140,7 +144,7 @@ describe('Merge… in RequestStatus', () => {
     const root = await render();
 
     button(root, 'Merge…').click();
-    await vi.waitFor(() => expect(dialog().querySelector('.dialog__title')).not.toBeNull());
+    await vi.waitFor(() => expect(dialog().querySelector('.dialog__message')?.textContent).toBeTruthy());
     button(dialog(), 'Merge').click();
 
     await vi.waitFor(() => expect(root.querySelector('.request__line--error')?.textContent).toContain('A required review is missing'));
@@ -166,6 +170,7 @@ describe('Merge… in RequestStatus', () => {
     TestBed.resetTestingModule();
     backend = createFakeBackend();
     backend.pullRequestStatus.mockResolvedValue({ ...OPEN, state: 'merged' });
+    backend.requestAbilities.mockResolvedValue(requestAbilities({ supported: true, hasToken: true, merge: true, comment: true }));
     TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
     await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
 

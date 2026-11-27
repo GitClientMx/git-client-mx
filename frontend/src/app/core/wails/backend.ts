@@ -249,7 +249,9 @@ import {
   IssueInput,
   IssueResult,
   PullRequestInput,
+  PostedComment,
   PullRequestResult,
+  RequestAbilities,
   PullRequestSupport,
   StarterFiles,
   StarterTemplates,
@@ -509,7 +511,9 @@ export type {
   IssueInput,
   IssueResult,
   PullRequestInput,
+  PostedComment,
   PullRequestResult,
+  RequestAbilities,
   PullRequestSupport,
   StarterFiles,
   StarterTemplates,
@@ -1744,6 +1748,24 @@ export class Backend {
   deleteRequestBranch(root: string, branch: string): Promise<void> {
 
     return call(() => ForgeService.DeleteRequestBranch(root, branch));
+  }
+
+  /** Wat de app op de forge achter de remote met een request kan doen, en wat de forge niet kan. Doet geen verzoek. */
+  requestAbilities(root: string): Promise<RequestAbilities> {
+
+    return call(() => ForgeService.RequestAbilities(root));
+  }
+
+  /** Zet een algemene reactie onder request `number` op de forge. Vraag eerst om een bevestiging: dit verandert de forge. */
+  commentOnRequest(root: string, number: number, body: string): Promise<PostedComment> {
+
+    return call(() => ForgeService.CommentOnRequest(root, number, body));
+  }
+
+  /** Antwoordt op gesprek `threadId` (zoals `reviewThreads` het gaf) van request `number` op de forge. Vraag eerst om een bevestiging. */
+  replyToThread(root: string, number: number, threadId: string, body: string): Promise<PostedComment> {
+
+    return call(() => ForgeService.ReplyToThread(root, number, threadId, body));
   }
 
   /** Pusht de branch en maakt er bij de forge een pull of merge request van. */

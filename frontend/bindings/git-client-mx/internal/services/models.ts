@@ -9601,6 +9601,53 @@ export class PendingBackport {
 }
 
 /**
+ * PostedComment is de reactie die de forge nu heeft.
+ */
+export class PostedComment {
+    /**
+     * ID is het kenmerk bij de forge; URL de plek ervan, als de forge die geeft.
+     */
+    "id": string;
+    "url": string;
+    "author": string;
+    "body": string;
+
+    /**
+     * Name is "pull request" of "merge request".
+     */
+    "name": string;
+
+    /** Creates a new PostedComment instance. */
+    constructor($$source: Partial<PostedComment> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("url" in $$source)) {
+            this["url"] = "";
+        }
+        if (!("author" in $$source)) {
+            this["author"] = "";
+        }
+        if (!("body" in $$source)) {
+            this["body"] = "";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PostedComment instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PostedComment {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new PostedComment($$parsedSource as Partial<PostedComment>);
+    }
+}
+
+/**
  * PromptCounts telt de opdrachten per uitkomst.
  */
 export class PromptCounts {
@@ -12197,6 +12244,78 @@ export class ReproWriterState {
             $$parsedSource["result"] = $$createField5_0($$parsedSource["result"]);
         }
         return new ReproWriterState($$parsedSource as Partial<ReproWriterState>);
+    }
+}
+
+/**
+ * RequestAbilities zegt wat de app op de forge achter de remote met een request kan doen, zodat de interface alleen knoppen
+ * toont die werken en zegt wat een forge niet kan.
+ */
+export class RequestAbilities {
+    /**
+     * Supported: de forge is er een die de app kent en waarmee hij requests kan lezen.
+     */
+    "supported": boolean;
+
+    /**
+     * HasToken: de app heeft een token voor de forge. Zonder kan niets veranderen.
+     */
+    "hasToken": boolean;
+
+    /**
+     * Name is "pull request" of "merge request"; Where de repository op de forge, voor de bevestigingen.
+     */
+    "name": string;
+    "where": string;
+
+    /**
+     * Merge en Comment zijn de handelingen die de forge via de app toelaat; de rest volgt in latere delen van H1.
+     */
+    "merge": boolean;
+    "comment": boolean;
+
+    /**
+     * Limits zegt in woorden wat deze forge niet kan, voor in de interface; leeg als alles kan.
+     */
+    "limits": string[];
+
+    /** Creates a new RequestAbilities instance. */
+    constructor($$source: Partial<RequestAbilities> = {}) {
+        if (!("supported" in $$source)) {
+            this["supported"] = false;
+        }
+        if (!("hasToken" in $$source)) {
+            this["hasToken"] = false;
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("where" in $$source)) {
+            this["where"] = "";
+        }
+        if (!("merge" in $$source)) {
+            this["merge"] = false;
+        }
+        if (!("comment" in $$source)) {
+            this["comment"] = false;
+        }
+        if (!("limits" in $$source)) {
+            this["limits"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new RequestAbilities instance from a string or object.
+     */
+    static createFrom($$source: any = {}): RequestAbilities {
+        const $$createField6_0 = $$createType6;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("limits" in $$parsedSource) {
+            $$parsedSource["limits"] = $$createField6_0($$parsedSource["limits"]);
+        }
+        return new RequestAbilities($$parsedSource as Partial<RequestAbilities>);
     }
 }
 

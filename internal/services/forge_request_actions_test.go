@@ -133,7 +133,7 @@ func TestMergeRequestSendsTheMethodAndTheTip(t *testing.T) {
 	t.Parallel()
 
 	f := newRouteForge(t, map[string]routeReply{
-		"GET /repos/team/app":          {200, `{"allow_merge_commits":true,"allow_squash_merge":true}`},
+		"GET /repos/team/app":                {200, `{"allow_merge_commits":true,"allow_squash_merge":true}`},
 		"POST /repos/team/app/pulls/5/merge": {200, ``},
 	})
 	service, e := routeService(t, f, "geheim")
@@ -208,7 +208,7 @@ func TestMergeRequestShowsWhyTheForgeRefused(t *testing.T) {
 	}
 	for _, test := range cases {
 		f := newRouteForge(t, map[string]routeReply{
-			"GET /repos/team/app":          {200, `{}`},
+			"GET /repos/team/app":                {200, `{}`},
 			"POST /repos/team/app/pulls/5/merge": {test.status, test.body},
 		})
 		service, e := routeService(t, f, "geheim")
@@ -231,7 +231,7 @@ func TestMergeRequestNamesTheMissingRightOfTheToken(t *testing.T) {
 	t.Parallel()
 
 	f := newRouteForge(t, map[string]routeReply{
-		"GET /repos/team/app":          {200, `{}`},
+		"GET /repos/team/app":                {200, `{}`},
 		"POST /repos/team/app/pulls/5/merge": {403, `{"message":"user should have write permission"}`},
 	})
 	service, e := routeService(t, f, "geheim")
@@ -250,7 +250,7 @@ func TestDeleteRequestBranchOnlyForAMergedRequest(t *testing.T) {
 	t.Parallel()
 
 	f := newRouteForge(t, map[string]routeReply{
-		"GET /repos/team/app/pulls":                {200, mergedPull},
+		"GET /repos/team/app/pulls":                 {200, mergedPull},
 		"DELETE /repos/team/app/branches/agent/one": {204, ``},
 	})
 	service, e := routeService(t, f, "geheim")

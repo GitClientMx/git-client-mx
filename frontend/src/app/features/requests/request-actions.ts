@@ -97,6 +97,64 @@ export class RequestActions {
     }
   }
 
+  /** Zet een algemene reactie onder de request, na een bevestiging die zegt waar hij komt. */
+  async comment(info: RequestInfo): Promise<ActionOutcome | null> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined) {
+      return null;
+    }
+
+    const picked = await confirmForgeAction(this.dialog, {
+      title: 'Comment on the request',
+      summary: `Post a comment under ${requestLabel(info)} on ${place(info)}.\nEveryone who can see the ${info.name} can read it, and under your name.`,
+      text: { label: 'Your comment', required: true },
+      confirm: 'Post comment',
+    });
+
+    if (picked === null) {
+      return null;
+    }
+
+    try {
+      await this.backend.commentOnRequest(root, info.number, picked.text);
+
+      return { message: `Posted your comment under ${info.name} #${info.number} on ${place(info)}.`, changed: true, failed: false };
+    } catch (error) {
+      return { message: describeForgeAction(toAppError(error)), changed: false, failed: true };
+    }
+  }
+
+  /** Antwoordt op een gesprek van de request, na een bevestiging die zegt waar het antwoord komt. */
+  async reply(info: RequestInfo, thread: { id: string; where: string }): Promise<ActionOutcome | null> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined) {
+      return null;
+    }
+
+    const picked = await confirmForgeAction(this.dialog, {
+      title: 'Reply to the conversation',
+      summary: `Reply to the conversation at ${thread.where} of ${requestLabel(info)} on ${place(info)}.\nEveryone who can see the ${info.name} can read it, and under your name.`,
+      text: { label: 'Your reply', required: true },
+      confirm: 'Post reply',
+    });
+
+    if (picked === null) {
+      return null;
+    }
+
+    try {
+      await this.backend.replyToThread(root, info.number, thread.id, picked.text);
+
+      return { message: `Posted your reply at ${thread.where} on ${place(info)}.`, changed: true, failed: false };
+    } catch (error) {
+      return { message: describeForgeAction(toAppError(error)), changed: false, failed: true };
+    }
+  }
+
   /** Biedt aan de branch van een gemergede request op te ruimen, op de forge en hier; geeft een zin voor wat er gebeurde. */
   private async offerCleanup(root: string, info: RequestInfo): Promise<string> {
 

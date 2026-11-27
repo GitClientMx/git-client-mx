@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
-import { Backend, RequestInfo } from '../../core/wails/backend';
+import { Backend, RequestAbilities, RequestInfo } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
@@ -60,6 +60,8 @@ export class RequestStatus {
   protected readonly acting = signal(false);
 
   protected readonly info = signal<RequestInfo | null>(null);
+  /** Wat de forge via de app toelaat: bepaalt welke knoppen er zijn. */
+  protected readonly abilities = signal<RequestAbilities | null>(null);
   protected readonly loading = signal(false);
   protected readonly error = signal<AppError | null>(null);
   protected readonly describe = describeError;
@@ -141,6 +143,12 @@ export class RequestStatus {
     }
   }
 
+  /** Zet een algemene reactie onder de request na een bevestiging. */
+  protected async comment(info: RequestInfo): Promise<void> {
+
+    await this.act(() => this.actions.comment(info));
+  }
+
   protected open(url: string): void {
 
     void this.backend.openUrl(url);
@@ -164,6 +172,7 @@ export class RequestStatus {
       if (branch === this.branch()) {
         this.info.set(info);
       }
+
     } catch (error) {
       if (branch === this.branch()) {
         this.info.set(null);
@@ -171,6 +180,13 @@ export class RequestStatus {
       }
     } finally {
       this.loading.set(false);
+    }
+
+    // Wat de forge toelaat is er zonder verzoek naar de forge; zonder lukt het lezen van de stand toch.
+    const abilities = await this.backend.requestAbilities(root).catch(() => null);
+
+    if (branch === this.branch()) {
+      this.abilities.set(abilities);
     }
   }
 }
