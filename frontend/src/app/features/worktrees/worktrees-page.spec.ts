@@ -376,6 +376,55 @@ describe('WorktreesPage', () => {
     expect(backend.setMergeMessage).not.toHaveBeenCalled();
   });
 
+  it('waarschuwt in het dossier voor een test van de tegenspeler en merget dan bewust met landAnyway', async () => {
+    const one = agentWorktree('one', { ahead: 1 });
+    const item = queueItem('one', { adversary: { blocking: true, proposal: 'adversary/one', files: ['lib_test.go'] } });
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
+    backend.mergeQueue.mockResolvedValue(mergeQueueList([item], 'task test'));
+    backend.mergeDossier.mockResolvedValue(mergeDossier('one', { queue: item, message: item.message }));
+
+    const root = await render();
+
+    await openBoard(root, 'Merge queue');
+    await vi.waitFor(() => expect(texts(root, '.card__name')).toEqual(['one']));
+    button(root.querySelector('.card') as HTMLElement, 'Merge into main')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.dossier textarea')).not.toBeNull());
+
+    const message = document.querySelector('.dossier .dialog__message')?.textContent ?? '';
+
+    expect(message).toContain('An adversary found a test that fails on this branch (saved on branch adversary/one)');
+    expect(message).toContain('confirming merges the branch anyway');
+
+    button(document.querySelector('.dossier') as HTMLElement, 'Merge into main')?.click();
+
+    await vi.waitFor(() => expect(backend.landMergeAnyway).toHaveBeenCalledWith(REPOSITORY.root, one.path));
+    expect(backend.landMerge).not.toHaveBeenCalled();
+  });
+
+  it('merget gewoon met Land als de tegenspeler niets hield', async () => {
+    const one = agentWorktree('one', { ahead: 1 });
+    const item = queueItem('one');
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
+    backend.mergeQueue.mockResolvedValue(mergeQueueList([item], 'task test'));
+    backend.mergeDossier.mockResolvedValue(mergeDossier('one', { queue: item, message: item.message }));
+
+    const root = await render();
+
+    await openBoard(root, 'Merge queue');
+    await vi.waitFor(() => expect(texts(root, '.card__name')).toEqual(['one']));
+    button(root.querySelector('.card') as HTMLElement, 'Merge into main')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.dossier textarea')).not.toBeNull());
+
+    expect(document.querySelector('.dossier .dialog__message')?.textContent).not.toContain('adversary');
+
+    button(document.querySelector('.dossier') as HTMLElement, 'Merge into main')?.click();
+
+    await vi.waitFor(() => expect(backend.landMerge).toHaveBeenCalledWith(REPOSITORY.root, one.path));
+    expect(backend.landMergeAnyway).not.toHaveBeenCalled();
+  });
+
   it('maakt in de wachtrij een nieuwe proef-merge als het bericht verandert, in plaats van te mergen', async () => {
     const one = agentWorktree('one', { ahead: 1 });
     const item = queueItem('one');

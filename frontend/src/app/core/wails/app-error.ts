@@ -71,6 +71,7 @@ export type ErrorCode =
   | 'nothing_to_merge'
   | 'queue_not_ready'
   | 'queue_stale'
+  | 'queue_adversary'
   | 'no_queue_feedback'
   | 'no_ci_failure'
   | 'split_mismatch'
@@ -189,6 +190,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'nothing_to_merge',
   'queue_not_ready',
   'queue_stale',
+  'queue_adversary',
   'no_queue_feedback',
   'no_ci_failure',
   'split_mismatch',

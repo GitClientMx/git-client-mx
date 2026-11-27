@@ -138,7 +138,7 @@ export class MergeDossierDialog {
   protected readonly checkingScope = signal(false);
   protected readonly scopeError = signal<string | null>(null);
   /** Wanneer het getoonde oordeel bewaard is, en of het nog bij de huidige stand van de branch hoort; null als het net gevraagd is. */
-  protected readonly scopeSaved = signal<{ at: string; current: boolean } | null>(null);
+  protected readonly scopeSaved = signal<{ at: Date; current: boolean } | null>(null);
   protected readonly notingRejection = signal(false);
   protected readonly rejectionNoted = signal(false);
 
@@ -316,7 +316,7 @@ export class MergeDossierDialog {
   }
 
   /** De zin bij een bewaard oordeel: wanneer het is, en dat het over een eerdere stand gaat als de branch sindsdien veranderde. */
-  protected savedScopeText(saved: { at: string; current: boolean }): string {
+  protected savedScopeText(saved: { at: Date; current: boolean }): string {
 
     const when = new Date(saved.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 

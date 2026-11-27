@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input
 import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { toAppError } from '../../core/wails/app-error';
-import { AdversaryState, Backend } from '../../core/wails/backend';
+import { AdversaryProposal, AdversaryState, Backend } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { checkText, untouchedText, verdictLabel } from './adversary-text';
 import { CheckTone, DossierCheck } from './dossier-check';
@@ -32,6 +32,8 @@ export class AdversarySection {
 
   protected readonly state = signal<AdversaryState | null>(null);
   protected readonly busy = signal(false);
+  /** De voorstel-branch die net gemaakt is; de stand zelf noemt hem pas bij de volgende verversing. */
+  protected readonly proposal = signal<AdversaryProposal | null>(null);
   protected readonly problem = signal<string | null>(null);
   protected readonly verdict = verdictLabel;
   protected readonly checkLine = checkText;
@@ -73,6 +75,12 @@ export class AdversarySection {
     queueMicrotask(() => void this.refresh());
   }
 
+  /** Waar de test staat als de gebruiker er een voorstel-branch van maakte; leeg als nog niet. */
+  protected proposed(current: AdversaryState): string {
+
+    return current.proposal !== '' ? current.proposal : (this.proposal()?.branch ?? '');
+  }
+
   /** Haalt de stand op; het paneel volgt de melding van de tegenspeler en het einde van de controle. */
   private async refresh(): Promise<void> {
 
@@ -104,6 +112,14 @@ export class AdversarySection {
 
     await this.act(async () => {
       this.state.set(await this.backend.finishAdversary(this.root(), this.path()));
+    });
+  }
+
+  /** Zet de gevonden test als commit op een nieuwe voorstel-branch. De branch van de agent verandert niet en er wordt niets gemerged. */
+  protected async propose(): Promise<void> {
+
+    await this.act(async () => {
+      this.proposal.set(await this.backend.proposeAdversaryTest(this.root(), this.path()));
     });
   }
 

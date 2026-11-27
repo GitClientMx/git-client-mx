@@ -268,7 +268,7 @@ describe('MergeDossierDialog', () => {
     backend.savedDossierScope.mockResolvedValue({
       check: { summary: 'Old judgement.', belongs: [], outside: [{ file: 'src/b.go', why: 'Unrelated.' }] },
       head: 'abc123',
-      at: '2026-11-27T10:00:00Z',
+      at: new Date('2026-11-27T10:00:00Z'),
       current: false,
     });
 
@@ -285,7 +285,7 @@ describe('MergeDossierDialog', () => {
     backend.savedDossierScope.mockResolvedValue({
       check: { summary: 'Fine.', belongs: [], outside: [] },
       head: 'abc123',
-      at: '2026-11-27T10:00:00Z',
+      at: new Date('2026-11-27T10:00:00Z'),
       current: true,
     });
 

@@ -45,6 +45,7 @@ import { AuditEntry, ConfirmRequest, EndpointService, EndpointStatus, GuiState, 
 import {
   AskpassRequest,
   AdversaryService,
+  AdversaryProposal,
   AdversaryState,
   AskpassService,
   AutostartService,
@@ -287,6 +288,7 @@ export type {
   AdversaryFile,
   AdversaryResult,
   AdversaryRunResult,
+  AdversaryProposal,
   AdversaryState,
   AgentShare,
   AgentStatus,
@@ -774,6 +776,12 @@ export class Backend {
   discardAdversary(root: string, path: string): Promise<void> {
 
     return call(() => AdversaryService.Discard(root, path));
+  }
+
+  /** Zet de test die de tegenspeler vond als commit op een nieuwe voorstel-branch (adversary/<naam>); de branch van de agent verandert niet. */
+  proposeAdversaryTest(root: string, path: string): Promise<AdversaryProposal> {
+
+    return call(() => AdversaryService.Propose(root, path));
   }
 
   /** De routines van de repository (80), de ingebouwde erbij, met of ze nu kunnen starten. */
@@ -2610,6 +2618,12 @@ export class Backend {
   landMerge(root: string, path: string): Promise<void> {
 
     return call(() => MergeQueueService.Land(root, path));
+  }
+
+  /** Zoals `landMerge`, ook als een tegenspeler een test vond die op deze branch faalt: de keuze van de gebruiker, na het dossier. */
+  landMergeAnyway(root: string, path: string): Promise<void> {
+
+    return call(() => MergeQueueService.LandAnyway(root, path));
   }
 
   /**

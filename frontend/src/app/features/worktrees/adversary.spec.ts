@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { AppError } from '../../core/wails/app-error';
 import { AdversaryResult, AdversaryState, AgentState } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { AdversarySection } from './adversary';
@@ -28,7 +29,7 @@ function result(overrides: Partial<AdversaryResult> = {}): AdversaryResult {
 
 function state(phase: string, overrides: Partial<AdversaryState> = {}): AdversaryState {
 
-  return { phase, started: new Date(0), status: null, result: null, ...overrides };
+  return { phase, started: new Date(0), status: null, result: null, restored: false, head: 'a'.repeat(40), current: true, proposal: '', ...overrides };
 }
 
 describe('AdversarySection', () => {
@@ -89,8 +90,68 @@ describe('AdversarySection', () => {
     expect(host.textContent).toContain('The adversary says: Empty input breaks it.');
     expect(host.querySelector('details summary')?.textContent).toBe('lib_test.go');
     expect(host.querySelector('.adversary__code')?.textContent).toBe('package x\n');
-    expect(host.textContent).toContain('nothing was committed');
+    expect(host.textContent).toContain('Save the test as a branch');
     expect(button(host, 'Try again')).toBeDefined();
+  });
+
+  it('zegt dat een uitkomst uit een eerdere sessie komt en over een eerdere stand van de branch gaat', async () => {
+    const host = await show(state('finished', { result: result(), restored: true, current: false }));
+
+    expect(host.textContent).toContain('kept from an earlier session');
+    expect(host.textContent).toContain('about an earlier state of it');
+    expect(host.textContent).toContain('does not hold up a merge');
+  });
+
+  it('zegt niets over een eerdere stand als de uitkomst nog klopt', async () => {
+    const host = await show(state('finished', { result: result(), restored: false, current: true }));
+
+    expect(host.textContent).not.toContain('earlier session');
+    expect(host.textContent).not.toContain('earlier state');
+  });
+
+  it('bewaart een gevonden test op een voorstel-branch, en toont de branch daarna', async () => {
+    backend.proposeAdversaryTest.mockResolvedValue({ branch: 'adversary/one', commit: 'c'.repeat(40) });
+    const host = await show(state('finished', { result: result() }));
+
+    expect(host.textContent).toContain('The agent\'s branch is not touched and nothing is merged');
+    backend.adversaryState.mockResolvedValue(state('finished', { result: result(), proposal: 'adversary/one' }));
+    button(host, 'Save the test as a branch')?.click();
+
+    await vi.waitFor(() => expect(backend.proposeAdversaryTest).toHaveBeenCalledWith(REPOSITORY.root, PATH));
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+
+      expect(host.textContent).toContain('The test is saved on the branch adversary/one');
+    });
+    expect(button(host, 'Save the test as a branch')).toBeUndefined();
+  });
+
+  it('toont de voorstel-branch die uit een eerdere sessie komt, zonder knop', async () => {
+    const host = await show(state('finished', { result: result(), proposal: 'adversary/one', restored: true }));
+
+    expect(host.textContent).toContain('adversary/one');
+    expect(button(host, 'Save the test as a branch')).toBeUndefined();
+  });
+
+  it('biedt geen voorstel-branch aan als er niets gevonden is', async () => {
+    const host = await show(state('finished', { result: result({ verdict: 'nothing_found', files: [] }) }));
+
+    expect(button(host, 'Save the test as a branch')).toBeUndefined();
+    expect(host.textContent).toContain('Nothing was committed');
+  });
+
+  it('meldt een fout van het voorstel zonder de uitkomst kwijt te raken', async () => {
+    backend.proposeAdversaryTest.mockRejectedValue(new AppError('invalid_argument', 'only a test that was shown to fail can be proposed'));
+    const host = await show(state('finished', { result: result() }));
+
+    button(host, 'Save the test as a branch')?.click();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+
+      expect(host.textContent).toContain('Could not run the adversary');
+    });
+    expect(host.textContent).toContain('Empty input breaks it.');
   });
 });
 

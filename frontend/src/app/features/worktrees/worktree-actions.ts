@@ -577,13 +577,22 @@ export class WorktreeActions {
       lines.push(`The agent may have lowered the bar: ${smellsText(item.smells)}. Check them below before you merge.`);
     }
 
+    // Een test van de tegenspeler die op deze branch faalt, houdt Land tegen; bevestigen in dit dossier is de keuze om het toch te doen.
+    const found = item.adversary?.blocking === true;
+
+    if (found) {
+      const saved = item.adversary?.proposal ?? '';
+
+      lines.push(`An adversary found a test that fails on this branch${saved === '' ? '' : ` (saved on branch ${saved})`}. Look at it under Try to break it; confirming merges the branch anyway.`);
+    }
+
     // De grenzen voor agents: wat de branch in eigen commits verandert, komt mee met de proef-merge.
     const guarded = mergedBoundaryFiles(this.store.worktrees().find((worktree) => worktree.path === item.path));
     const choice = await this.confirmDossier(item.path, item.branch, lines, true, guarded);
 
     if (choice?.action === 'retest') {
       await this.queue.setMessage(item, choice.message);
-    } else if (choice !== null && (await this.queue.land(item))) {
+    } else if (choice !== null && (await (found ? this.queue.landAnyway(item) : this.queue.land(item)))) {
       await this.store.load(true);
     }
   }

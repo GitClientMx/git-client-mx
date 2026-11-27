@@ -471,12 +471,11 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 
 ### F68. Een tegenspeler-reviewer ([review](nice/review.md))
 
-- **Nu:** `adversary.go`, `features/worktrees/adversary.*`. Alleen Go.
+- **Nu:** `adversary.go`, `adversary_saved.go`, `queue_adversary_gate.go`, `features/worktrees/adversary.*`. Alleen Go.
+- **Gebouwd 27 nov. 2026, na de vraag:** de uitkomst bewaren over een herstart, de gevonden test als commit op een voorstel-branch
+  (`adversary/<naam>`) en een extra poort in de wachtrij (`Land` weigert, `LandAnyway` is de keuze van de gebruiker).
 - **Open (eerst vragen):**
-  - De gevonden test als commit op een voorstel-branch.
-  - Een extra poort in de wachtrij.
-  - De uitkomst bewaren over een herstart.
-  - Andere talen dan Go.
+  - Andere talen dan Go (niet gekozen).
 
 ### F69. Mutatiecheck op nieuwe tests ([review](nice/review.md))
 

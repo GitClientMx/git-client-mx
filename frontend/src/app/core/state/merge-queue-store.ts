@@ -208,6 +208,12 @@ export class MergeQueueStore {
     return this.act((root) => this.backend.landMerge(root, item.path));
   }
 
+  /** Zoals `land`, ook als een tegenspeler een test vond die op deze branch faalt: wie dit roept, zag de bevinding in het dossier. */
+  landAnyway(item: QueueItem): Promise<boolean> {
+
+    return this.act((root) => this.backend.landMergeAnyway(root, item.path));
+  }
+
   /**
    * Kiest het merge-commitbericht; leeg laat de app het weer voorstellen. Het bericht zit in de
    * proef-merge, dus de wachtrij maakt een nieuwe en test opnieuw.
